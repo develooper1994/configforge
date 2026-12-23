@@ -162,6 +162,7 @@ cfi_builder_create_predicted
 cfi_builder_open_run
 cfi_cand_source
 cfi_doc_editor
+cfi_doc_editor_for
 cfi_doc_find
 cfi_doc_home
 cfi_doc_splice

@@ -91,7 +91,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 20
 - [`cf_define.h`](#cf_defineh) - 35
-- [`cf_docedit_engine.h`](#cf_docedit_engineh) - 5
+- [`cf_docedit_engine.h`](#cf_docedit_engineh) - 6
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_dom.h`](#cf_domh) - 11
 - [`cf_edit.h`](#cf_edith) - 9
@@ -2512,9 +2512,21 @@ CF_API const cf_doc_editor* cfi_doc_editor(const char* format);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_doc_editor` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L27).
+Implementation: [`cfi_doc_editor` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L28).
 
 The editor of the format called `format`, NULL when it has none.
+Guarantee: nothrow.
+
+```c
+CF_API const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_doc_editor_for` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L56).
+
+The editor of what `codec` reads: a codec of the library by its name, one
+cf_tlv_codec made by its layout; NULL for any other of a program's.
 Guarantee: nothrow.
 
 ```c
@@ -2523,7 +2535,7 @@ CF_NODISCARD CF_API cf_bool cfi_doc_splice(cf_doc_text* t, size_t from, size_t t
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_doc_splice` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L85).
+Implementation: [`cfi_doc_splice` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L98).
 
 The bytes from..to (to not among them) replaced by the `n` at `bytes`,
 which are not the text's own. CF_FALSE, and t->failed, for a pair out of
@@ -2536,7 +2548,7 @@ CF_API size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_doc_find` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L55).
+Implementation: [`cfi_doc_find` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L68).
 
 The index of the value at `key`, or 0, the document's own, for none.
 Guarantee: nothrow.
@@ -2547,7 +2559,7 @@ CF_API size_t cfi_doc_home(const cf_doc_pos* pos, size_t npos, const char* key, 
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_doc_home` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L68).
+Implementation: [`cfi_doc_home` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L81).
 
 The index of the innermost table a value at `key`, which is not there, goes
 into, and *rest what is left of the key inside it.
@@ -2559,7 +2571,7 @@ CF_NODISCARD CF_API cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_edit
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1060).
+Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1073).
 
 `count` changes made one after another in the document `in`, read through
 `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())
@@ -6895,7 +6907,7 @@ is wave 6's.
 CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size, const cf_tlv_layout* layout, cf_error*            err);
 ```
 
-Implementation: [`cf_tlv_codec_sized` (lib/serialize/src/tlv.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/tlv.c#L1184).
+Implementation: [`cf_tlv_codec_sized` (lib/serialize/src/tlv.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/tlv.c#L1190).
 
 A codec that reads `layout`, made in `out`: the program owns `out`,
 the layout, and every table and key it points to, and each must

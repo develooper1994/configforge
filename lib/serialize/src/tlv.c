@@ -18,6 +18,7 @@
  */
 
 #include "doc_sink_internal.h"
+#include "tlv_internal.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
@@ -52,7 +53,7 @@ static void tlv_hex(char out[9], cf_u32 v, unsigned width) {
  * ------------------------------------------------------------------ */
 
 /* The type's word, with its article: "an int". */
-static const char* tlv_type_word(int type) {
+const char* cfi_tlv_type_word(int type) {
     static const char* const words[] = {"a text", "an int",   "a uint",
                                         "a bool", "a real",   "a bcd",
                                         "a hex",  "a record", "a nest"};
@@ -254,7 +255,7 @@ static cf_bool tlv_check_tag(const cf_tlv_layout* l, const cf_tlv_tag* t,
     if (!tlv_width_ok(t->type, t->width)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
                             "layout '%s': tag 0x%s: %s of %u bytes", tlv_name(l), hex,
-                            tlv_type_word(t->type), t->width);
+                            cfi_tlv_type_word(t->type), t->width);
     }
     if (t->order != 0 && t->order != CF_TLV_BIG && t->order != CF_TLV_LITTLE) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
@@ -1170,6 +1171,11 @@ static cf_bool tlv_decode(const cf_codec* self, const cf_blob* in,
         return CF_FALSE;
     }
     return CF_TRUE;
+}
+
+const cf_tlv_layout* cfi_tlv_layout_of(const cf_codec* c) {
+    return (c != NULL && c->decode_self == tlv_decode) ? (const cf_tlv_layout*)c->data
+                                                       : NULL;
 }
 
 /* A layout with its size: CF_TLV_LAYOUT_INIT's, or a later one's. */

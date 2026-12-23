@@ -12,6 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - INI and `.properties` have theirs: an added key goes to the end of its section, with the blanks its neighbours have; a changed or removed `.properties` value takes its continuation lines with it. It is the first time the library writes `.properties` (F-3c)
 - TOML has its editor: a value changed or removed in a table, a dotted key, an inline table or an array, and a key added after its table's last one, dotted where the table is written dotted, or under a new header (F-3d, F-3e)
 - YAML has its editor, with the built-in parser: a value changed, a member removed or added, in block and flow collections, with anchors, comments, tags that still fit and every other line kept. A value read through an alias is refused by name (F-3f, F-3g)
+- TLV documents are edited by their bytes through their layout: the lengths of the nests around a changed entry are written again, and what the layout skips stays as it was (F-3h, D-131)
 
 ### Changed
 

@@ -681,11 +681,14 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     const size_t target = cfi_doc_find(pos, npos, ch->key);
     cf_blob      in;
     cf_yp_events ev;
-    ye_walk      w;
+    ye_walk*     w = (ye_walk*)cf_arena_calloc(t->ar, sizeof *w);
     ye_new       put;
     size_t       home;
 
-    (void)memset(&w, 0, sizeof w);
+    if (w == NULL) {
+        t->failed = CF_TRUE;
+        return CF_TRUE; /* the engine says so */
+    }
     (void)memset(&put, 0, sizeof put);
     put.value = &ch->value;
     put.lead  = "";
@@ -701,18 +704,18 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
         }
     }
     if (target != 0u) {
-        w.name = ch->key + ((home != 0u) ? (pos[home].plen + 1u) : 0u);
+        w->name = ch->key + ((home != 0u) ? (pos[home].plen + 1u) : 0u);
     }
-    w.t            = t;
-    w.want         = ye_tag_of(ch->value.type);
-    w.in[0].below  = pos[home].path;
-    w.open_name    = YE_NONE;
-    w.name_end     = YE_NONE;
-    w.block        = YE_NONE;
-    w.before       = YE_NONE;
-    w.before_block = YE_NONE;
+    w->t            = t;
+    w->want         = ye_tag_of(ch->value.type);
+    w->in[0].below  = pos[home].path;
+    w->open_name    = YE_NONE;
+    w->name_end     = YE_NONE;
+    w->block        = YE_NONE;
+    w->before       = YE_NONE;
+    w->before_block = YE_NONE;
     cf_blob_mem(&in, t->p, t->n, NULL);
-    ev.ctx        = &w;
+    ev.ctx        = w;
     ev.document   = ye_place;
     ev.node       = ye_node;
     ev.alias      = ye_alias;
@@ -721,8 +724,8 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     if (!cf_yaml_parse(&in, "yaml", &ev, err)) {
         return CF_FALSE;
     }
-    if ((target != 0u && !w.found) || (w.home == 0u && home != 0u)) {
-        if (w.aliased) {
+    if ((target != 0u && !w->found) || (w->home == 0u && home != 0u)) {
+        if (w->aliased) {
             return cf_error_set(err, CF_E_CAPABILITY, ch->key, "yaml",
                                 "'%s' is in an alias of an anchor; change the anchor's "
                                 "own",
@@ -732,7 +735,7 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                             "the place of '%s' was not found", ch->key);
     }
     if (ch->op == CF_DOC_UNSET) {
-        return ye_unset(t, &w);
+        return ye_unset(t, w);
     }
     if (target == 0u) {
         if (ye_nameless(put.rest)) {
@@ -740,14 +743,14 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                 err, CF_E_KEY, ch->key, "yaml",
                 "'%s' has an empty name in it, which 'yaml' cannot hold", ch->key);
         }
-        return ye_add(t, &w, &put);
+        return ye_add(t, w, &put);
     }
-    if (w.m.alias) {
+    if (w->m.alias) {
         return cf_error_set(err, CF_E_CAPABILITY, ch->key, "yaml",
                             "'%s' is an alias of an anchor; set the anchor's own key",
                             ch->key);
     }
-    return ye_set(t, &w, &put);
+    return ye_set(t, w, &put);
 }
 
 #endif /* CF_WITH_YAML && CF_WITH_EMIT && CF_WITH_DOM, and the built-in parser */

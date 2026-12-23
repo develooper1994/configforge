@@ -924,6 +924,313 @@ static void test_properties(void) {
     prop_is("", set_int("#a b:c=\\", 1), "\\#a\\ b\\:c\\=\\\\ = 1\n");
 }
 #endif /* CF_WITH_PROPERTIES */
+#if CF_WITH_TLV
+
+/* ------------------------------------------------------------------ *
+ * TLV: the bytes are written in hexadecimal, blanks between them
+ * ------------------------------------------------------------------ */
+
+static const cf_tlv_tag tlv_inner[] = {
+    {0x01, "addr", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x02, "port", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL}};
+
+/* One-byte tags and lengths. */
+static const cf_tlv_tag tlv_net[] = {
+    {0x01, "host", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x02, "servers", CF_TLV_NEST, 0, 0, CF_TLV_LIST, tlv_inner, 2, NULL},
+    {0x03, "amount", CF_TLV_BCD, 0, 0, 0, NULL, 0, NULL},
+    {0x04, "mac", CF_TLV_HEX, 2, 0, 0, NULL, 0, NULL},
+    {0x05, "up", CF_TLV_NEST, 0, 0, 0, tlv_inner, 2, NULL},
+    {0x06, "id", CF_TLV_TEXT, 4, 0, 0, NULL, 0, NULL},
+    {0x07, NULL, CF_TLV_RECORD, 0, 0, CF_TLV_SKIP, NULL, 0, NULL}};
+
+/* Two-byte ones, little-endian, an end tag. */
+static const cf_tlv_tag tlv_dev[] = {
+    {0x0001, "name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x0002, "net.port", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
+    {0x0003, "net.dhcp", CF_TLV_BOOL, 1, 0, 0, NULL, 0, NULL},
+    {0x0004, "offset", CF_TLV_INT, 4, CF_TLV_BIG, 0, NULL, 0, NULL},
+#if CF_WITH_REAL
+    {0x0005, "gain", CF_TLV_REAL, 4, 0, 0, NULL, 0, NULL},
+#endif
+    {0x0010, NULL, CF_TLV_RECORD, 0, 0, CF_TLV_SKIP, NULL, 0, NULL}};
+
+/* BER, as a card's record is. */
+static const cf_tlv_tag tlv_app[] = {
+    {0x50, "label", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x9F02, "amount", CF_TLV_BCD, 6, 0, 0, NULL, 0, NULL},
+    {0x9F36, "atc", CF_TLV_UINT, 0, 0, 0, NULL, 0, NULL}};
+
+static const cf_tlv_tag tlv_card[] = {
+    {0x5A, "pan", CF_TLV_HEX, 0, 0, 0, NULL, 0, NULL},
+    {0x70, "record", CF_TLV_NEST, 0, 0, 0, tlv_app, 3, NULL},
+    {0x82, "ok", CF_TLV_BOOL, 1, 0, 0, NULL, 0, NULL}};
+
+static cf_tlv_layout tlv_l;
+static cf_codec      tlv_c;
+
+static void tlv_use(int kind, unsigned width, const cf_tlv_tag* tags, size_t n) {
+    static const cf_tlv_layout fresh = CF_TLV_LAYOUT_INIT;
+    cf_error                   err   = CF_ERROR_INIT;
+
+    tlv_l      = fresh;
+    tlv_l.name = "tl";
+    tlv_l.kind = kind;
+    if (kind == CF_TLV_FIXED) {
+        tlv_l.tag_width    = width;
+        tlv_l.length_width = width;
+        tlv_l.order        = (width == 1u) ? CF_TLV_BIG : CF_TLV_LITTLE;
+    }
+    if (width == 2u) {
+        tlv_l.flags   = CF_TLV_END;
+        tlv_l.end_tag = 0xFFFFu;
+    }
+    tlv_l.unknown = CF_TLV_UNKNOWN_KEEP;
+    tlv_l.tags    = tags;
+    tlv_l.ntags   = n;
+    check(cf_tlv_codec(&tlv_c, &tlv_l, &err), "the layout is one");
+}
+
+static size_t tlv_bytes(const char* hex, char* out) {
+    static const char digits[] = "0123456789ABCDEF";
+    size_t            n        = 0u;
+    size_t            i;
+
+    for (i = 0u; hex[i] != '\0'; ++i) {
+        if (hex[i] != ' ') {
+            const size_t d = (size_t)(strchr(digits, hex[i]) - digits);
+
+            out[n / 2u] = (char)(unsigned char)(((n % 2u) == 0u)
+                                                    ? (d << 4)
+                                                    : ((unsigned char)out[n / 2u] | d));
+            ++n;
+        }
+    }
+    return n / 2u;
+}
+
+/* The change makes `want`, or is refused with a message that holds `why`. */
+static void tlv_try(const char* doc, cf_doc_change ch, const char* want,
+                    const char* why) {
+    const cf_allocator* a   = cf_default_allocator();
+    cf_error            err = CF_ERROR_INIT;
+    char                was[400];
+    char                now[400];
+    cf_blob             in;
+    char*               out = NULL;
+    size_t              n   = 0u;
+    cf_bool             ok;
+
+    cf_blob_mem(&in, was, tlv_bytes(doc, was), "doc");
+    ok = cfi_docedit(&tlv_c, cfi_doc_editor_for(&tlv_c), &in, &ch, 1u, NULL, &out, &n,
+                     &err);
+    if (want == NULL) {
+        check(!ok && out == NULL, why);
+        has(err.message, why, "in those words");
+    } else if (!ok) {
+        printf("%s: %s\n", ch.key, err.message);
+        check(0, want);
+    } else {
+        const size_t size = tlv_bytes(want, now);
+
+        check(n == size && memcmp(out, now, size) == 0, want);
+    }
+    if (out != NULL) {
+        a->release(a->ctx, out);
+    }
+    cf_error_clear(&err);
+}
+
+static void tlv_is(const char* doc, cf_doc_change ch, const char* want) {
+    tlv_try(doc, ch, want, NULL);
+}
+
+static void tlv_not(const char* doc, cf_doc_change ch, const char* why) {
+    tlv_try(doc, ch, NULL, why);
+}
+
+static void test_tlv_fixed(void) {
+    /* host "web"; servers {addr "a", port 80}, {addr "b"}; amount 1234; a
+       skipped record; an unknown tag; up {port 1} */
+    static const char net[] = "01 03 776562  02 07 010161 02020050  02 03 010162  "
+                              "03 02 1234  07 03 FFFFFF  44 01 AB  05 04 02020001";
+
+    tlv_use(CF_TLV_FIXED, 1u, tlv_net, sizeof tlv_net / sizeof tlv_net[0]);
+    tlv_is(net, set_text("host", "longer"),
+           "01 06 6C6F6E676572  02 07 010161 02020050  02 03 010162  "
+           "03 02 1234  07 03 FFFFFF  44 01 AB  05 04 02020001");
+    tlv_is(net, set_text("servers.1.addr", "xyz"),
+           "01 03 776562  02 07 010161 02020050  02 05 010378797A  "
+           "03 02 1234  07 03 FFFFFF  44 01 AB  05 04 02020001");
+    tlv_is(net, set_int("servers.0.port", 258),
+           "01 03 776562  02 07 010161 02020102  02 03 010162  "
+           "03 02 1234  07 03 FFFFFF  44 01 AB  05 04 02020001");
+    tlv_is(net, set_int("amount", 7),
+           "01 03 776562  02 07 010161 02020050  02 03 010162  "
+           "03 02 0007  07 03 FFFFFF  44 01 AB  05 04 02020001");
+    tlv_is(net, set_int("amount", 12345),
+           "01 03 776562  02 07 010161 02020050  02 03 010162  "
+           "03 03 012345  07 03 FFFFFF  44 01 AB  05 04 02020001");
+    tlv_is(net, set_text("tag-44", "0102"),
+           "01 03 776562  02 07 010161 02020050  02 03 010162  "
+           "03 02 1234  07 03 FFFFFF  44 02 0102  05 04 02020001");
+    tlv_is(net, set_text("up.addr", "c"),
+           "01 03 776562  02 07 010161 02020050  02 03 010162  "
+           "03 02 1234  07 03 FFFFFF  44 01 AB  05 07 02020001 010163");
+    tlv_is(net, unset("amount"),
+           "01 03 776562  02 07 010161 02020050  02 03 010162  "
+           "07 03 FFFFFF  44 01 AB  05 04 02020001");
+    tlv_is(net, unset("up.port"),
+           "01 03 776562  02 07 010161 02020050  02 03 010162  "
+           "03 02 1234  07 03 FFFFFF  44 01 AB  05 00");
+    tlv_is("01 01 61", set_int("up.port", 1), "01 01 61  05 04 02020001");
+    tlv_is("01 01 61", set_text("mac", "0aff"), "01 01 61  04 02 0AFF");
+    tlv_is("06 04 61620000", set_text("id", "xyz"), "06 04 78797A00");
+    tlv_is("01 04 61620000", set_text("host", "xyz"), "01 04 78797A00");
+    tlv_is("01 02 6100", set_text("host", "xyz"), "01 04 78797A00");
+    tlv_not("01 01 61", set_int("servers.0.port", 1), "is in an array");
+    tlv_not(net, unset("servers.0.port"), "is in an array");
+    tlv_not("01 01 61", set_int("nope", 1), "is not in the layout 'tl'");
+    tlv_not("01 01 61", set_int("host", 1), "'host' is a text in this layout");
+    tlv_not("01 01 61", set_int("up", 1), "'up' is a nest in this layout");
+    tlv_not("01 01 61", set_text("mac", "0AFF"), "in lowercase, two a byte");
+    tlv_not("01 01 61", set_text("mac", "0a"), "does not fit in the 2 bytes");
+    tlv_not("01 01 61", set_text("id", "abcde"), "does not fit in the 4 bytes");
+    tlv_not("01 01 61", set_int("amount", -1), "does not fit in the 1 bytes");
+    tlv_not("01 01 61", set_int("up.port", 65536), "does not fit in the 2 bytes");
+    tlv_not("01 01 61", set_text("host", "\xC3("), "text that is not UTF-8");
+    {
+        static char big[300];
+
+        (void)memset(big, 'x', 256u);
+        tlv_not("01 01 61", set_text("host", big), "is too long for a length field");
+        /* Its own field holds 253 bytes, its nest's does not hold the entry. */
+        big[254] = '\0';
+        tlv_not("05 03 010161", set_text("up.addr", big), "is too long for a length");
+    }
+}
+
+static void test_tlv_end(void) {
+    cf_doc_change ch;
+
+    tlv_use(CF_TLV_FIXED, 2u, tlv_dev, sizeof tlv_dev / sizeof tlv_dev[0]);
+    tlv_is("0100 0100 61 FFFF", set_int("net.port", 400),
+           "0100 0100 61 0200 0200 9001 FFFF");
+    tlv_is("0100 0100 61 0400 0400 00000001 FFFF", set_int("offset", -2),
+           "0100 0100 61 0400 0400 FFFFFFFE FFFF");
+    ch = set_int("net.dhcp", 0);
+    cf_value_bool(&ch.value, CF_TRUE);
+    tlv_is("0100 0100 61 FFFF", ch, "0100 0100 61 0300 0100 01 FFFF");
+#if CF_WITH_REAL
+    ch = set_int("gain", 0);
+    cf_value_real(&ch.value, 1.5);
+    tlv_is("0100 0100 61 FFFF", ch, "0100 0100 61 0500 0400 0000C03F FFFF");
+    cf_value_real(&ch.value, 0.1);
+    tlv_not("0100 0100 61 FFFF", ch, "does not fit in the 4 bytes");
+    cf_value_real(&ch.value, 1e300);
+    tlv_not("0100 0100 61 FFFF", ch, "does not fit in the 4 bytes");
+#endif
+}
+
+static void test_tlv_ber(void) {
+    cf_doc_change ch;
+    char          big[140];
+
+    tlv_use(CF_TLV_BER, 0u, tlv_card, sizeof tlv_card / sizeof tlv_card[0]);
+    tlv_l.flags = CF_TLV_PADDING;
+    tlv_is("5A 02 1234 00 70 05 9F36 02 0001 00", set_int("record.atc", 300),
+           "5A 02 1234 00 70 05 9F36 02 012C 00");
+    tlv_is("5A 02 1234 00 70 05 9F36 02 0001 00", set_int("record.atc", 65536),
+           "5A 02 1234 00 70 06 9F36 03 010000 00");
+    tlv_is("5A 02 1234 00 70 00 00", set_int("record.amount", 1234),
+           "5A 02 1234 00 70 09 9F02 06 000000001234 00");
+    /* What came as a longer form than it needs stays one. */
+    tlv_is("70 8105 9F36 02 0001", unset("record.atc"), "70 8100");
+    tlv_is("70 03 500161  9F10 02 AABB", set_text("tag-9f10", "cc"),
+           "70 03 500161  9F10 01 CC");
+    tlv_is("6F 03 850101", set_text("tag-6f.tag-85", "0203"), "6F 04 85020203");
+    /* A nest's length that grows by a byte: 70 7F becomes 70 81 80. */
+    (void)memset(big, 'x', 126u);
+    big[125] = '\0';
+    ch       = set_text("record.label", big);
+    {
+        const cf_allocator* a   = cf_default_allocator();
+        cf_error            err = CF_ERROR_INIT;
+        cf_blob             in;
+        char*               out;
+        size_t              n;
+
+        cf_blob_mem(&in,
+                    "\x70\x03\x50\x01"
+                    "a\x5A\x01\x12",
+                    8u, "doc");
+        check(cfi_docedit(&tlv_c, cfi_doc_editor_for(&tlv_c), &in, &ch, 1u, NULL, &out,
+                          &n, &err) &&
+                  n == 132u && memcmp(out, "\x70\x7F\x50\x7D", 4u) == 0,
+              "127 bytes in the short form");
+        a->release(a->ctx, out);
+        big[125] = 'x';
+        big[126] = '\0';
+        ch       = set_text("record.label", big);
+        check(cfi_docedit(&tlv_c, cfi_doc_editor_for(&tlv_c), &in, &ch, 1u, NULL, &out,
+                          &n, &err) &&
+                  n == 134u && memcmp(out, "\x70\x81\x80\x50\x7E", 5u) == 0 &&
+                  memcmp(out + n - 3u, "\x5A\x01\x12", 3u) == 0,
+              "128 in the next one");
+        a->release(a->ctx, out);
+        cf_error_clear(&err);
+    }
+    tlv_l.flags = CF_TLV_DER;
+    ch          = set_int("ok", 0);
+    cf_value_bool(&ch.value, CF_TRUE);
+    tlv_is("5A 01 12", ch, "5A 01 12 82 01 FF");
+    tlv_is("70 05 9F36 02 0200", set_int("record.atc", 1), "70 04 9F36 01 01");
+}
+
+static void test_tlv_simple(void) {
+    char          big[300];
+    cf_doc_change ch;
+
+    tlv_use(CF_TLV_SIMPLE, 0u, tlv_net, sizeof tlv_net / sizeof tlv_net[0]);
+    tlv_is("01 FF0001 61", set_text("host", "ab"), "01 FF0002 6162");
+    tlv_is("05 07 010161 02020050", unset("up.addr"), "05 04 02020050");
+    (void)memset(big, 'x', 255u);
+    big[255] = '\0';
+    ch       = set_text("host", big);
+    {
+        const cf_allocator* a   = cf_default_allocator();
+        cf_error            err = CF_ERROR_INIT;
+        cf_blob             in;
+        char*               out;
+        size_t              n;
+
+        cf_blob_mem(&in,
+                    "\x01\x01"
+                    "a",
+                    3u, "doc");
+        check(cfi_docedit(&tlv_c, cfi_doc_editor_for(&tlv_c), &in, &ch, 1u, NULL, &out,
+                          &n, &err) &&
+                  n == 259u && memcmp(out, "\x01\xFF\x00\xFF", 4u) == 0,
+              "255 bytes in the three of the long form");
+        a->release(a->ctx, out);
+        cf_error_clear(&err);
+    }
+}
+
+static void test_tlv(void) {
+    cf_codec own;
+
+    test_tlv_fixed();
+    test_tlv_end();
+    test_tlv_ber();
+    test_tlv_simple();
+    own = tlv_c;
+    check(cfi_doc_editor_for(&own) == cfi_doc_editor_for(&tlv_c),
+          "a copy of the codec has the layout as well");
+    own.decode_self = NULL;
+    check(cfi_doc_editor_for(&own) == NULL, "another codec of a program's has none");
+}
+#endif /* CF_WITH_TLV */
 #endif
 
 static void test_splice(void) {
@@ -1007,6 +1314,9 @@ int main(void) {
 #if CF_WITH_EMIT && CF_WITH_YAML && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
     test_yaml();
     test_yaml_add();
+#endif
+#if CF_WITH_EMIT && CF_WITH_TLV
+    test_tlv();
 #endif
 #if CF_WITH_EMIT && CF_WITH_PROPERTIES
     test_properties();

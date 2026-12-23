@@ -180,6 +180,7 @@ gets reopened every six months.
 | [D-128](decisions/D-128.md) | An override file is a file source that cf_write commits to | — | **Decided** (D-225); built in F-2a. |
 | [D-129](decisions/D-129.md) | A document edit is a splice, and it is checked by reading it back | — | Built: the engine, F-3a. |
 | [D-130](decisions/D-130.md) | What a wave 6 editor changes, adds and removes | — | Built: the engine's part, F-3a. |
+| [D-131](decisions/D-131.md) | A TLV document is edited by its bytes | — | Built: F-3h. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
 | [D-135](decisions/D-135.md) | Other parsers' weaknesses are rows, each with a test (K-2) | — | Built: K-2b. |
 | [D-136](decisions/D-136.md) | A proof names its bound, and stands on the library's own code (K-3) | — | Built: K-3a, K-3b. |

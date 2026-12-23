@@ -34,6 +34,7 @@ set(cf_serialize_sources
     src/ini_edit.c
     src/toml_edit.c
     src/yaml_edit.c
+    src/tlv_edit.c
     src/properties_edit.c
     src/version.c)
 foreach(

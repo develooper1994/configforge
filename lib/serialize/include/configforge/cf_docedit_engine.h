@@ -55,11 +55,12 @@ typedef struct cf_doc_pos {
 
 /* The document so far. An editor changes it through cfi_doc_splice only. */
 typedef struct cf_doc_text {
-    char*     p;
-    size_t    n;
-    size_t    cap;
-    cf_arena* ar;
-    cf_bool   failed; /* a splice was refused: out of range, or no room */
+    char*           p;
+    size_t          n;
+    size_t          cap;
+    cf_arena*       ar;
+    cf_bool         failed; /* a splice was refused: out of range, or no room */
+    const cf_codec* codec;  /* what reads it; a TLV layout is its */
 } cf_doc_text;
 
 /* An editor, one for a format: `apply` makes one change in `t`, given the
@@ -77,6 +78,11 @@ typedef struct cf_doc_editor {
 /* The editor of the format called `format`, NULL when it has none.
    Guarantee: nothrow. */
 CF_API const cf_doc_editor* cfi_doc_editor(const char* format);
+
+/* The editor of what `codec` reads: a codec of the library by its name, one
+   cf_tlv_codec made by its layout; NULL for any other of a program's.
+   Guarantee: nothrow. */
+CF_API const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec);
 
 /* The bytes from..to (to not among them) replaced by the `n` at `bytes`,
    which are not the text's own. CF_FALSE, and t->failed, for a pair out of
@@ -106,7 +112,7 @@ const char* cfi_doc_newline(const cf_doc_text* t);
 
 /* The editors' `apply`: json_edit.c, for JSON and JSON5, ini_edit.c,
    properties_edit.c, toml_edit.c and yaml_edit.c, which is there with the
-   built-in parser alone. */
+   built-in parser alone, and tlv_edit.c, by the layout of t->codec. */
 cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                       const cf_doc_change* ch, cf_error* err);
 cf_bool cfi_ini_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
@@ -117,6 +123,8 @@ cf_bool cfi_toml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                       const cf_doc_change* ch, cf_error* err);
 cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                       const cf_doc_change* ch, cf_error* err);
+cf_bool cfi_tlv_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
+                     const cf_doc_change* ch, cf_error* err);
 
 /* `count` changes made one after another in the document `in`, read through
    `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())

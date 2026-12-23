@@ -66,7 +66,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -91,7 +91,7 @@ SOURCES = [
     "config/src/core/relation.c",
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/window.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_emit.c",
-    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/docedit.c", "serialize/src/json_edit.c", "serialize/src/ini_edit.c", "serialize/src/toml_edit.c", "serialize/src/yaml_edit.c", "serialize/src/properties_edit.c", "serialize/src/version.c",
+    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/docedit.c", "serialize/src/json_edit.c", "serialize/src/ini_edit.c", "serialize/src/toml_edit.c", "serialize/src/yaml_edit.c", "serialize/src/tlv_edit.c", "serialize/src/properties_edit.c", "serialize/src/version.c",
     "compress/src/compress.c",
     "compress/src/stream.c",
     "compress/src/inflate.c",

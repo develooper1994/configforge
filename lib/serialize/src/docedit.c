@@ -11,6 +11,7 @@
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_yamlparse.h"
 #include "docedit_internal.h"
+#include "tlv_internal.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_dom.h"
@@ -50,6 +51,18 @@ const cf_doc_editor* cfi_doc_editor(const char* format) {
         ++e;
     }
     return (e->format != NULL) ? e : NULL;
+}
+
+const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec) {
+#if CF_WITH_TLV && CF_WITH_EMIT && CF_WITH_DOM
+    static const cf_doc_editor tlv = {"tlv", cfi_tlv_edit, CF_FALSE};
+
+    if (cfi_tlv_layout_of(codec) != NULL) {
+        return &tlv;
+    }
+#endif
+    return (cf_codec_by_name(codec->name) == codec) ? cfi_doc_editor(codec->name)
+                                                    : NULL;
 }
 
 size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key) {
@@ -1090,7 +1103,8 @@ cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blo
         return CF_FALSE;
     }
     (void)memset(&t, 0, sizeof t);
-    t.ar = cf_arena_new(a, 0);
+    t.ar    = cf_arena_new(a, 0);
+    t.codec = codec;
     ok =
         (t.ar != NULL && cfi_doc_splice(&t, 0u, 0u, in->p, in->n)) ? CF_TRUE : CF_FALSE;
     if (!ok) {

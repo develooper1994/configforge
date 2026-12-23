@@ -431,6 +431,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_tlv|test_fuzz"` exit 0, and `fuzz.tlv`/`fuzz.ber` for a minute each (`cmake -DMODE=quick -DEXTRA="fuzz" -DFUZZ_SECONDS=60 ... verify.cmake`, as P-3's step 4e) still pass: the readers are unchanged.
 * **stop if**: `tlv.c`'s decoder cannot give the entry boundaries (its entry loop is not callable apart from the sink): then the editor needs a reader change; stop and write which function; a BER length of the indefinite form (`80`) is already refused by the reader and stays refused.
 * **docs**: `CHANGELOG.md`, "### Added": TLV documents are edited in place by their bytes, keeping what a layout skips (F-3h, D-131). `docs/Decisions.md`: D-131.
+* **notes**: a real is set by a real only, an integer by an integer: the type is the layout's. Text over text that ended in NUL bytes ends in one as well. The editor's own fuzzer (random layouts of the three kinds, chains of changes, skipped bytes counted) found a shift by a width of 0 for a new integer with no width in the layout; 460,000 changes after that found nothing.
 
 ---
 
