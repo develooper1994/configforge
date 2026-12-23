@@ -53,7 +53,7 @@ for p in configforge configforge-doctor doctor; do install -s -m 755 "build/tool
 m=$(apk info musl | sed -n '1s/^musl-\([0-9.]*\)-r.*/\1/p')
 d="stage/configforge-$v/share/doc/configforge/third-party"
 mkdir -p "$d"
-wget -q -O "$d/musl-COPYRIGHT" "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v$m"
+cp "scripts/release/musl-$m-COPYRIGHT" "$d/musl-COPYRIGHT"
 grep -q "MIT license" "$d/musl-COPYRIGHT"
 tar -C stage -czf "configforge-$v-linux-x86_64-musl.tar.gz" "configforge-$v"
 EOF

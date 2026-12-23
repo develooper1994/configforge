@@ -139,11 +139,11 @@ jobs:
           trap 'rm -rf "$work"' EXIT
 
           # Linked statically, the tools carry musl, whose MIT licence asks
-          # for its notice in every copy; Alpine does not ship the text,
-          # so it comes from musl's own repository, at the version used.
+          # for its notice in every copy; Alpine does not ship the text, so
+          # it is kept here, by the version it belongs to: another musl
+          # fails here until its own text is added.
           m=$(apk info musl | sed -n '1s/^musl-\([0-9.]*\)-r.*/\1/p')
-          notice="$work/musl-COPYRIGHT"
-          wget -q -O "$notice" "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v$m"
+          notice="$source_a/scripts/release/musl-$m-COPYRIGHT"
           grep -q "MIT license" "$notice"
 
           sh "$source_a/scripts/release/linux_musl.sh" \
