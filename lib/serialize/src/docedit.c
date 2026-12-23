@@ -354,6 +354,9 @@ static cf_bool same_value(const cf_value* a, const cf_value* b) {
                 (a->u.t.n == 0u || memcmp(a->u.t.p, b->u.t.p, a->u.t.n) == 0))
                    ? CF_TRUE
                    : CF_FALSE;
+#if !CF_WITH_REAL
+    case CF_TYPE_REAL:
+#endif
     case CF_TYPE_NULL:
     default:
         return CF_TRUE;
