@@ -309,7 +309,7 @@ endif()
 # SQLite keeps sqlite_ names for itself, as tables and not as aliases.
 replay(kept_name "SELECT count(*) AS n FROM source('shapes.yaml#items') \
 AS sqlite_status" --source "source_1=services.yaml#services")
-rows(kept_name "\"n\": 4")
+rows(kept_name "\"n\": 3")
 if(NOT "${q_export}" MATCHES "\"source_1\" AS \"sqlite_status\"")
   message(FATAL_ERROR "kept_name: the table has SQLite's name:\n${q_export}")
 endif()

@@ -303,7 +303,7 @@ static void big_shl(cf_big* a, int bits) {
     int i;
 
     big_clamp(a);
-    if (a->n == 0 || bits == 0) {
+    if (a->n == 0 || bits <= 0) {
         return;
     }
     if (rem != 0) {
@@ -383,24 +383,24 @@ static void big_mul_pow2(cf_big* a, int k) {
 /* a -= q * b, requires a >= q * b */
 static void big_sub_mul(cf_big* a, const cf_big* b, cf_u32 q) {
     cf_u64 carry  = 0;
-    cf_u32 borrow = 0;
+    cf_u64 borrow = 0;
     int    bn     = big_count(b);
     int    i;
 
     big_clamp(a);
     for (i = 0; i < a->n; ++i) {
         cf_u64 take = carry;
-        cf_u32 low, had, left;
+        cf_u64 left;
 
         if (i < bn) {
             take += (cf_u64)b->d[i] * (cf_u64)q;
         }
-        low     = (cf_u32)(take & (cf_u64)0xFFFFFFFF);
-        carry   = take >> 32;
-        had     = a->d[i];
-        left    = (had - low) - borrow;
-        borrow  = ((had < low) || ((had == low) && (borrow != 0u))) ? 1u : 0u;
-        a->d[i] = left;
+        carry = take >> 32;
+        /* One more in the 33rd bit, so that nothing goes below zero. */
+        left    = (((cf_u64)1 << 32) + (cf_u64)a->d[i]) - borrow;
+        left    = left - (take & (cf_u64)0xFFFFFFFF);
+        borrow  = (cf_u64)1 - (left >> 32);
+        a->d[i] = (cf_u32)(left & (cf_u64)0xFFFFFFFF);
     }
     big_trim(a);
 }
@@ -487,7 +487,7 @@ static cf_bool gen_digits_short(double v, cf_digits* out) {
         return CF_FALSE;
     }
     if (v >= 1.0) {
-        while (v >= cf_pow10_exact[15 - d]) {
+        while (d > 0 && v >= cf_pow10_exact[15 - d]) {
             --d;
         }
     } else {
@@ -504,10 +504,11 @@ static cf_bool gen_digits_short(double v, cf_digits* out) {
     if (m == (cf_u64)0 || whole < v || whole > v) {
         return CF_FALSE;
     }
-    while ((m % (cf_u64)10) == (cf_u64)0) {
+    /* Fewer than sixteen: m is not zero and below 10^15. */
+    for (i = 0; i < 16 && (m % (cf_u64)10) == (cf_u64)0; ++i) {
         m /= (cf_u64)10;
-        --d;
     }
+    d -= i;
     while (n < 16 && m != (cf_u64)0) {
         out->d[n++] = (char)('0' + (int)(m % (cf_u64)10));
         m /= (cf_u64)10;
@@ -985,16 +986,15 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg,
     return neg ? -r : r;
 }
 
-/* The first CF_PARSE_DIGITS significant digits of a number's text, nine at
-   a time; its sign is gone. */
-static void big_read(cf_big* b, const char* s, size_t len) {
+/* The first CF_PARSE_DIGITS significant digits of a number's text from `i`,
+   past its sign, nine at a time. */
+static void big_read(cf_big* b, const char* s, size_t i, size_t len) {
     cf_u32 part  = 0;
     cf_u32 scale = 1;
     int    n     = 0;
-    size_t i;
 
     big_zero(b);
-    for (i = 0; i < len && n < CF_PARSE_DIGITS; ++i) {
+    for (; i < len && n < CF_PARSE_DIGITS; ++i) {
         if (s[i] == '.' || (s[i] == '0' && n == 0)) {
             continue;
         }
@@ -1183,7 +1183,7 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
         if (ndig <= 19) {
             big_set_u64(&digits, fast);
         } else {
-            big_read(&digits, whole.s, whole.len);
+            big_read(&digits, s, signs, len);
         }
         r = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {

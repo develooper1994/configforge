@@ -156,7 +156,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
         buf[0] = '\0';
         return 0;
     }
-    memcpy(buf, tmp + at, n);
+    (void)memcpy(buf, &tmp[at], n);
     buf[n] = '\0';
     return n;
 }
