@@ -12,16 +12,22 @@
 
 #define Q_MAX_SOURCES 32
 
-/* One entry: [name=|schema.name=]<locator>[#<selector>], or a SQLite
-   table, sqlite:<path>/<table>. */
+typedef enum q_ekind { Q_E_DOCUMENT, Q_E_SQLITE, Q_E_POSTGRES } q_ekind;
+
+/* One entry: [name=|schema.name=]<locator>[#<selector>], a SQLite table,
+   sqlite:<path>/<table>, or a PostgreSQL one,
+   postgres:<profile>/<schema>.<table>. */
 typedef struct q_entry {
-    char* schema;   /* NULL: main */
-    char* name;     /* the table's name: the alias, the file's stem or the table */
-    char* locator;  /* a document's path, or a database's */
-    char* selector; /* a document's records, by path; NULL: its node view */
-    char* table;    /* a SQLite source's table */
-    int   is_sqlite;
-    int   aliased; /* the entry gave the name itself */
+    char* schema;     /* NULL: main */
+    char* name;       /* the table's name: the alias, the file's stem or the table */
+    char* locator;    /* a document's path, a database's, or the whole of
+                         postgres:... */
+    char*   selector; /* a document's records, by path; NULL: its node view */
+    char*   table;    /* a database's table */
+    char*   profile;  /* a PostgreSQL source's connection profile */
+    char*   space;    /* and its table's schema */
+    q_ekind kind;
+    int     aliased; /* the entry gave the name itself */
 } q_entry;
 
 typedef struct q_entries {
@@ -50,7 +56,7 @@ void q_entries_free(q_entries* list);
 /* The entry's schema attached, as an in-memory database, unless it is
    main or already there. */
 int q_schema(sqlite3* db, const q_entry* e, char* err, size_t cap);
-/* The entry staged as a table of the coordinator: 0, or 2. */
+/* The entry staged whole as a table of the coordinator: 0, or 2. */
 int q_stage(sqlite3* db, const q_entry* e, q_budget* b, char* err, size_t cap);
 
 /* ------------------------------------------------------------------ *

@@ -972,22 +972,26 @@ language is written here, because it would not be tested.
 ## configforge query
 
 One read-only SQL statement over documents read by ConfigForge's own
-readers and SQLite tables, with no JSON in between (D-246). Built only
-with `CF_WITH_SQLITE` (the `full` profile turns it on), from the sqlite3
-the library's build found; the library gains nothing from it.
+readers and tables of SQLite and PostgreSQL, with no JSON in between
+(D-246). Built only with `CF_WITH_SQLITE` (the `full` profile turns it on),
+from the sqlite3 the library's build found; the library gains nothing from
+it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)).
 
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--format table|json|csv] [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
+                  [--pushdown on|off] [--explain]
 ```
 
 The first argument is a file of SQL when a file of that name exists, and
 the statement itself otherwise. An entry is
 `[name=|schema.name=]<file>[#<selector>]`, a document read by the reader
-its name picks, or `[name=|schema.name=]sqlite:<db>/<table>`, a table of a
-database opened read-only. A document's table is named by its file's stem
-unless the entry names it; a database's by its table. `\,` is a comma
+its name picks, `[name=|schema.name=]sqlite:<db>/<table>`, a table of a
+database opened read-only, or
+`[name=|schema.name=]postgres:<profile>/<schema>.<table>`. A document's table is named by its file's stem
+unless the entry names it; a SQLite table by its own name, and a PostgreSQL
+one by its schema and its name. `\,` is a comma
 inside an entry; an empty entry, and two entries with one name, are exit 2.
 A statement reads at least one `--source` or one [`source()`](#source).
 
@@ -1009,6 +1013,68 @@ tables: one row a member, its columns every member's scalar keys in order
 of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
+
+### PostgreSQL
+
+A build with `CF_WITH_PQ` (off by default; it needs libpq) also reads a
+table, a view or a foreign table of a PostgreSQL server:
+
+```sh
+configforge query "SELECT r.name, r.port FROM inventory.registrations AS r
+    WHERE r.port = 444 ORDER BY r.name" \
+  --source postgres:stock/inventory.registrations
+```
+
+`stock` is a connection profile, the file `profiles/stock.conf` of the
+tool's configuration directory: `$CONFIGFORGE_CONFIG_DIR`, or else
+`$XDG_CONFIG_HOME/configforge` (`~/.config/configforge`), and
+`%APPDATA%/configforge` on Windows.
+
+```ini
+host = db.example.org
+port = 5432
+database = stock
+user = reader
+password_env = STOCK_PASSWORD
+```
+
+| Key | What it is |
+| --- | --- |
+| `host`, `port` | The server; `localhost` and 5432 without them. |
+| `database`, `user` | Required. The user needs no right but to read the table. |
+| `password_env` | The name of the environment variable that holds the password, never the password. Without it libpq looks where it always does, such as `~/.pgpass`. |
+| `sslmode`, `sslrootcert` | libpq's own. Without `sslmode` a server on this machine is `prefer` and any other is `verify-full`: its certificate must be good for its name. |
+
+The password is never on the command line, in the SQL, in an export or in
+a message, and an error names the profile. The connection is read-only by
+the server's own setting, which the tool asks back before it reads. A
+connection that fails, a table that is not there and a scan that passes the
+run's deadline are each exit 2, never an empty table.
+
+Integers, booleans (as 0 and 1), `real` and `double precision`, `text`,
+`varchar`, `char` and `bytea` are read. A column of any other type, such as
+`numeric` or a date, has no value here that keeps all of it: a statement
+that reads one is exit 2 naming it, and a view on the server that casts it
+to text is the way round. So is a NaN.
+
+The server is asked only for the columns the statement reads, and for the
+rows of a condition it judges as the tool does: a column and a literal with
+`=`, `<>`, `<`, `<=`, `>` or `>=`, over an integer, a boolean, or a text in
+the `C` collation, and `IS [NOT] NULL`, where the condition is one of those
+`AND` joins in `WHERE`. A table that is the right side of a `LEFT JOIN`, or
+that the statement reads twice, is given no condition. All else - text in
+another collation, reals, joins, sorts - is done here, and the whole
+statement always is, so the rows are the same with `--pushdown off`, which
+reads the whole table. `--explain` prints on standard error the scan the
+server was given, its values, and each condition it was not given with the
+reason:
+
+```text
+query: postgres:stock/inventory.registrations: SELECT name, port::int8 FROM inventory.registrations WHERE port = $1 [$1 = 444]
+```
+
+The [limits](#running-and-limits) of a source hold for what the server
+sends, so a condition that is sent can bring a large table within them.
 
 ### The portable subset
 
@@ -1114,10 +1180,10 @@ A relation of the manifest has:
 | Key | What it is |
 | --- | --- |
 | `name`, `schema` | The relation the statement reads; `schema` is `null` for the default one. |
-| `adapter` | `sqlite` (a database's table), `<reader>-nodes` or `<reader>-records`, such as `yaml-nodes`. |
-| `profile` | A connection profile's name; `null`, as the tool has none yet. A manifest never holds a credential. |
-| `locator` | The file, as it was given: a relative one is relative to the directory the export ran in. |
-| `selector` | The `#selector`, or a database's table; `null` for a whole document. |
+| `adapter` | `sqlite` or `postgres` (a database's table), `<reader>-nodes` or `<reader>-records`, such as `yaml-nodes`. |
+| `profile` | A PostgreSQL table's connection profile, by name; `null` for the rest. A manifest never holds a credential. |
+| `locator` | The file, or the whole `postgres:` entry, as it was given: a relative one is relative to the directory the export ran in. |
+| `selector` | The `#selector`, or a SQLite table; `null` for a whole document and for PostgreSQL. |
 | `columns` | Each column's `name` and declared `type`; `""` is none, each value keeping its own. |
 
 `parameters` is empty: the tool binds none, so a statement with a

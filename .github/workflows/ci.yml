@@ -455,6 +455,45 @@ jobs:
       - run: cmake --preset ${{ matrix.profile }} && cmake --build --preset ${{ matrix.profile }}
       - run: ctest --preset ${{ matrix.profile }}
 
+  # configforge query against a real PostgreSQL (Y-45, D-246). The password
+  # is the container's, which ends with the job.
+  query-remote:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    services:
+      postgres:
+        image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+        env:
+          POSTGRES_PASSWORD: cf-test-word
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s
+          --health-timeout 5s --health-retries 30
+    env:
+      CF_TEST_PG: ci
+      CF_TEST_PG_PASSWORD: cf-test-word
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev libpq-dev postgresql-client
+      - run: cmake --preset full -DCF_WITH_PQ=ON && cmake --build --preset full
+      - name: Make the tables and the connection profile
+        env:
+          PGPASSWORD: cf-test-word
+        run: |
+          mkdir -p "$RUNNER_TEMP/cf/profiles"
+          printf '%s\n' 'host = 127.0.0.1' 'port = 55432' 'database = postgres' \
+            'user = postgres' 'password_env = CF_TEST_PG_PASSWORD' \
+            > "$RUNNER_TEMP/cf/profiles/ci.conf"
+          echo "CONFIGFORGE_CONFIG_DIR=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
+          psql -h 127.0.0.1 -p 55432 -U postgres -v ON_ERROR_STOP=1 \
+            -f tests/query/data/remote.sql
+      # A skip would pass: the run must say that the test ran.
+      - run: |
+          ctest --preset full -R '^query[.]' --no-tests=error -V | tee query.txt
+          grep -E 'query[.]remote [.]+ +Passed' query.txt
+
   sizes:
     needs: changes
     if: needs.changes.outputs.full == 'true' || needs.changes.outputs.arm_sizes == 'true'

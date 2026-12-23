@@ -2209,6 +2209,11 @@ configforge query query.sql \
 
 `#services` makes each member of the `services` array a row with its
 keys as columns. The statement may only read, and every limit is finite.
+Where the inventory is a PostgreSQL server's, the SQL stays as it is and
+the entry names a connection profile, in a build with `CF_WITH_PQ`:
+`inventory.registrations=postgres:stock/inventory.registrations`. The
+profile is a file that names the server and where the password is, and
+[Tools](Tools.md#postgresql) shows one.
 
 A statement can also name a document itself, as the table of its nodes:
 

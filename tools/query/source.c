@@ -1,10 +1,10 @@
 /*
  * source.c - the --source entries, and each source staged into the
- * coordinator as a table (Y-43, D-246): a document's node view or its
- * records, or a SQLite table copied from a database opened read-only.
+ * coordinator as a table (Y-43, D-246), its rows given by its provider
+ * (provider.h).
  */
 
-#include "source.h"
+#include "provider.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +53,40 @@ static char* stem_of(const char* path) {
     dot = strrchr(base, '.');
     return dup_n(base,
                  (dot != NULL && dot != base) ? (size_t)(dot - base) : strlen(base));
+}
+
+/* postgres:<profile>/<schema>.<table>. The profile names a file, so it is
+   letters, digits, '_' and '-' only. */
+static int postgres_parse(const char* loc, size_t n, q_entry* e, char* err,
+                          size_t cap) {
+    const char* body  = loc + 9;
+    const char* end   = loc + n;
+    const char* slash = (const char*)memchr(body, '/', (size_t)(end - body));
+    const char* dot =
+        (slash != NULL) ? (const char*)memchr(slash, '.', (size_t)(end - slash)) : NULL;
+    const char* p = body;
+
+    while (p != slash && dot != NULL &&
+           ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+            (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) {
+        ++p;
+    }
+    if (dot == NULL || p != slash || slash == body || dot == slash + 1 ||
+        dot + 1 == end) {
+        (void)cf_fmt(err, cap, "'%S' is not postgres:<profile>/<schema>.<table>", loc,
+                     n);
+        return 2;
+    }
+    e->kind    = Q_E_POSTGRES;
+    e->locator = dup_n(loc, n);
+    e->profile = dup_n(body, (size_t)(slash - body));
+    e->space   = dup_n(slash + 1, (size_t)(dot - slash) - 1u);
+    e->table   = dup_n(dot + 1, (size_t)(end - dot) - 1u);
+    if (e->name == NULL && e->table != NULL && e->space != NULL) {
+        e->name   = dup_n(e->table, strlen(e->table));
+        e->schema = dup_n(e->space, strlen(e->space));
+    }
+    return 0;
 }
 
 int q_entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap) {
@@ -104,13 +138,16 @@ int q_entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap) {
             (void)cf_fmt(err, cap, "'%S' is not sqlite:<path>/<table>", loc, loc_n);
             return 2;
         }
-        e->is_sqlite = 1;
-        e->locator   = dup_n(body, (size_t)(slash - body));
-        e->table     = dup_n(slash + 1, bn - (size_t)(slash - body) - 1u);
+        e->kind    = Q_E_SQLITE;
+        e->locator = dup_n(body, (size_t)(slash - body));
+        e->table   = dup_n(slash + 1, bn - (size_t)(slash - body) - 1u);
         if (e->name == NULL) {
             e->name = dup_n(e->table, strlen(e->table));
         }
         return 0;
+    }
+    if (loc_n > 9 && memcmp(loc, "postgres:", 9) == 0) {
+        return postgres_parse(loc, loc_n, e, err, cap);
     }
     hash = (const char*)memchr(loc, '#', loc_n);
     if (hash != NULL) {
@@ -130,6 +167,8 @@ void q_entry_free(q_entry* e) {
     free(e->locator);
     free(e->selector);
     free(e->table);
+    free(e->profile);
+    free(e->space);
 }
 
 int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap) {
@@ -163,7 +202,9 @@ int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap) {
         }
         rc = q_entry_parse(buf, n, &e, err, cap);
         if (rc == 0 &&
-            (e.name == NULL || e.locator == NULL || (e.is_sqlite && e.table == NULL))) {
+            (e.name == NULL || e.locator == NULL ||
+             (e.kind != Q_E_DOCUMENT && e.table == NULL) ||
+             (e.kind == Q_E_POSTGRES && (e.profile == NULL || e.space == NULL)))) {
             (void)cf_fmt(err, cap, "no room for the sources");
             rc = 2;
         }
@@ -307,512 +348,171 @@ static int charge(q_budget* b, size_t n, const q_entry* e, char* err, size_t cap
     return 0;
 }
 
-static int bind_node_value(sqlite3_stmt* st, int col, const q_node* r) {
-    switch (r->type) {
-    case Q_INT:
-        return sqlite3_bind_int64(st, col, (sqlite3_int64)r->value.u.i);
-    case Q_BOOL:
-        return sqlite3_bind_int(st, col, r->value.u.b ? 1 : 0);
-#if CF_WITH_REAL
-    case Q_REAL:
-        return sqlite3_bind_double(st, col, r->value.u.r);
-#endif
-    case Q_STRING:
-        return sqlite3_bind_text(st, col, r->value.u.t.p, (int)r->value.u.t.n,
-                                 SQLITE_TRANSIENT);
-#if !CF_WITH_REAL
-    case Q_REAL:
-#endif
-    case Q_TABLE:
-    case Q_ARRAY:
-    case Q_NULL:
-    case Q_BINARY:
-        return sqlite3_bind_null(st, col);
-    }
-    return sqlite3_bind_null(st, col);
-}
+/* What a table is made and filled from. */
+typedef struct stage_ctx {
+    const q_entry*         e;
+    const q_relation_desc* d;
+} stage_ctx;
 
-static size_t node_bytes(const q_node* r) {
-    return (r->type == Q_STRING) ? r->value.u.t.n : 8u;
-}
-
-static const char* sql_type(q_type t) {
-    switch (t) {
-    case Q_INT:
-    case Q_BOOL:
-        return "INTEGER";
-    case Q_REAL:
-        return "REAL";
-    case Q_STRING:
-        return "TEXT";
-    case Q_BINARY:
-        return "BLOB";
-    case Q_TABLE:
-    case Q_ARRAY:
-    case Q_NULL:
-        return "";
-    }
-    return "";
-}
-
-/* The node view as a table: (path, type, value, present). */
-static void nodes_create(cf_sink* out, const void* ctx) {
-    cf_sink_puts(out, "CREATE TABLE ");
-    table_name(out, (const q_entry*)ctx);
-    cf_sink_puts(out, "(path TEXT, type TEXT, value, present INTEGER)");
-}
-
-static void nodes_insert(cf_sink* out, const void* ctx) {
-    cf_sink_puts(out, "INSERT INTO ");
-    table_name(out, (const q_entry*)ctx);
-    cf_sink_puts(out, " VALUES (?, ?, ?, 1)");
-}
-
-static int stage_nodes(sqlite3* db, const q_entry* e, const q_view* v, q_budget* b,
-                       char* err, size_t cap) {
-    char*         sql = sql_of(nodes_create, e);
-    sqlite3_stmt* st  = NULL;
-    size_t        i;
-    int           rc = exec(db, sql, err, cap);
-
-    free(sql);
-    if (rc != 0) {
-        return rc;
-    }
-    sql = sql_of(nodes_insert, e);
-    if (sql == NULL || sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) {
-        (void)cf_fmt(err, cap, "%s", (sql == NULL) ? "no room" : sqlite3_errmsg(db));
-        free(sql);
-        return 2;
-    }
-    free(sql);
-    for (i = 0; i < v->count && rc == 0; ++i) {
-        const q_node* r = &v->rows[i];
-        rc              = charge(b, strlen(r->path) + node_bytes(r), e, err, cap);
-        if (rc == 0 &&
-            (sqlite3_bind_text(st, 1, r->path, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
-             sqlite3_bind_text(st, 2, q_type_name(r->type), -1, SQLITE_STATIC) !=
-                 SQLITE_OK ||
-             bind_node_value(st, 3, r) != SQLITE_OK ||
-             sqlite3_step(st) != SQLITE_DONE || sqlite3_reset(st) != SQLITE_OK)) {
-            (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
-            rc = 2;
-        }
-    }
-    (void)sqlite3_finalize(st);
-    return rc;
-}
-
-/* The records under a selector: the members' scalar keys, in order of
-   first appearance across every member, each typed by its first non-null
-   value. */
-typedef struct rec_cols {
-    const q_entry* e;
-    const char**   name;
-    q_type*        type;
-    size_t         count;
-} rec_cols;
-
-static void recs_create(cf_sink* out, const void* ctx) {
-    const rec_cols* c = (const rec_cols*)ctx;
-    size_t          i;
+static void create_sql(cf_sink* out, const void* ctx) {
+    const stage_ctx* c = (const stage_ctx*)ctx;
+    size_t           i;
 
     cf_sink_puts(out, "CREATE TABLE ");
     table_name(out, c->e);
     cf_sink_putc(out, '(');
-    for (i = 0; i < c->count; ++i) {
+    for (i = 0; i < c->d->count; ++i) {
         cf_sink_puts(out, (i == 0) ? "" : ", ");
-        quote_ident(out, c->name[i]);
-        if (sql_type(c->type[i])[0] != '\0') {
+        quote_ident(out, c->d->column[i].name);
+        if (c->d->column[i].type[0] != '\0') {
             cf_sink_putc(out, ' ');
-            cf_sink_puts(out, sql_type(c->type[i]));
+            cf_sink_puts(out, c->d->column[i].type);
         }
     }
     cf_sink_putc(out, ')');
 }
 
-static void recs_insert(cf_sink* out, const void* ctx) {
-    const rec_cols* c = (const rec_cols*)ctx;
-    size_t          i;
+static void insert_sql(cf_sink* out, const void* ctx) {
+    const stage_ctx* c = (const stage_ctx*)ctx;
+    size_t           i;
 
     cf_sink_puts(out, "INSERT INTO ");
     table_name(out, c->e);
     cf_sink_puts(out, " VALUES (");
-    for (i = 0; i < c->count; ++i) {
+    for (i = 0; i < c->d->count; ++i) {
         cf_sink_puts(out, (i == 0) ? "?" : ", ?");
     }
     cf_sink_putc(out, ')');
 }
 
-static long col_of(const rec_cols* c, const char* key) {
-    size_t i;
+/* The value, bound for the step that follows: SQLite copies it into the
+   table then. */
+static int bind_datum(sqlite3_stmt* st, int col, const q_datum* d) {
+    const char* p = (d->p != NULL) ? d->p : "";
 
-    for (i = 0; i < c->count; ++i) {
-        if (strcmp(c->name[i], key) == 0) {
-            return (long)i;
-        }
+    switch (d->kind) {
+    case Q_D_INT:
+        return sqlite3_bind_int64(st, col, (sqlite3_int64)d->i);
+    case Q_D_REAL:
+#if CF_WITH_REAL
+        return sqlite3_bind_double(st, col, d->r);
+#else
+        return sqlite3_bind_null(st, col);
+#endif
+    case Q_D_TEXT:
+        return sqlite3_bind_text(st, col, p, (int)d->n, SQLITE_STATIC);
+    case Q_D_BLOB:
+        return sqlite3_bind_blob(st, col, p, (int)d->n, SQLITE_STATIC);
+    case Q_D_NULL:
+    default:
+        return sqlite3_bind_null(st, col);
     }
-    return -1;
 }
 
-static int stage_records(sqlite3* db, const q_entry* e, const q_view* v, q_budget* b,
-                         char* err, size_t cap) {
-    long          sel = q_view_find(v, e->selector);
-    rec_cols      c;
-    size_t        i, j;
-    int           rc = 0;
-    char*         sql;
-    sqlite3_stmt* st = NULL;
+/* NULL when the build has none for the entry. */
+static const q_provider* provider_of(const q_entry* e) {
+    if (e->kind == Q_E_SQLITE) {
+        return &q_provider_sqlite;
+    }
+    if (e->kind == Q_E_POSTGRES) {
+#if defined(CF_WITH_PQ) && CF_WITH_PQ
+        return &q_provider_postgres;
+#else
+        return NULL;
+#endif
+    }
+    return &q_provider_documents;
+}
 
-    if (sel < 0 || (v->rows[sel].type != Q_TABLE && v->rows[sel].type != Q_ARRAY)) {
-        (void)cf_fmt(err, cap, "%s: '#%s' names no table or array", e->locator,
-                     e->selector);
+int q_relate(sqlite3* db, const q_entry* e, q_budget* b, q_staged* s, char* err,
+             size_t cap) {
+    stage_ctx c;
+    char*     sql;
+    int       rc;
+
+    s->e = e;
+    s->p = provider_of(e);
+    if (s->p == NULL) {
+        (void)cf_fmt(err, cap,
+                     "%s: this configforge-query was built without CF_WITH_PQ",
+                     e->locator);
         return 2;
     }
-    memset(&c, 0, sizeof c);
-    c.e    = e;
-    c.name = (const char**)calloc(v->count + 1u, sizeof *c.name);
-    c.type = (q_type*)calloc(v->count + 1u, sizeof *c.type);
-    if (c.name == NULL || c.type == NULL) {
-        free((void*)c.name);
-        free(c.type);
-        (void)cf_fmt(err, cap, "no room for the records");
+    if (q_schema(db, e, err, cap) != 0 ||
+        s->p->open(&s->state, e, b, &s->d, err, cap) != 0) {
         return 2;
     }
-    /* Every member is a table; its scalar keys are columns. */
-    for (i = 0; i < v->count && rc == 0; ++i) {
-        const q_node* m = &v->rows[i];
-        if (m->parent != sel) {
-            continue;
-        }
-        if (m->type != Q_TABLE) {
-            (void)cf_fmt(err, cap, "%s: '%s' is a member of '#%s' and not a table",
-                         e->locator, m->path, e->selector);
-            rc = 2;
-            break;
-        }
-        for (j = i + 1u; j < v->count; ++j) {
-            const q_node* k = &v->rows[j];
-            long          at;
-            if (k->parent < (long)i) {
-                break; /* past the member's subtree */
-            }
-            if (k->parent != (long)i || k->key == NULL) {
-                continue;
-            }
-            if (memchr(k->key, '\0', k->keylen) != NULL) {
-                (void)cf_fmt(err, cap, "%s: '%s' cannot be a column: NUL in key",
-                             e->locator, k->path);
-                rc = 2;
-                break;
-            }
-            if (k->type == Q_TABLE || k->type == Q_ARRAY) {
-                continue;
-            }
-            at = col_of(&c, k->key);
-            if (at < 0) {
-                c.name[c.count] = k->key;
-                c.type[c.count] = k->type;
-                ++c.count;
-            } else if (k->type != Q_NULL) {
-                if (c.type[at] == Q_NULL) {
-                    c.type[at] = k->type;
-                } else if (c.type[at] != k->type) {
-                    (void)cf_fmt(err, cap, "%s: '%s' is %s where '%s' is %s",
-                                 e->locator, k->path, q_type_name(k->type), k->key,
-                                 q_type_name(c.type[at]));
-                    rc = 2;
-                    break;
-                }
-            }
-        }
-    }
-    if (rc == 0 && c.count == 0) {
-        (void)cf_fmt(err, cap, "%s: '#%s' has no member with a value", e->locator,
-                     e->selector);
+    c.e = e;
+    c.d = &s->d;
+    sql = sql_of(create_sql, &c);
+    rc  = exec(db, sql, err, cap);
+    free(sql);
+    return rc;
+}
+
+int q_fill(sqlite3* db, q_staged* s, const q_scan* want, q_budget* b, char* err,
+           size_t cap) {
+    const q_entry* e  = s->e;
+    sqlite3_stmt*  st = NULL;
+    stage_ctx      c;
+    q_batch        rows;
+    char*          sql;
+    size_t         i, j;
+    int            rc = 0;
+
+    c.e = e;
+    c.d = &s->d;
+    sql = sql_of(insert_sql, &c);
+    if (sql == NULL || sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) {
+        (void)cf_fmt(err, cap, "%s", (sql == NULL) ? "no room" : sqlite3_errmsg(db));
         rc = 2;
     }
-    if (rc == 0) {
-        sql = sql_of(recs_create, &c);
-        rc  = exec(db, sql, err, cap);
-        free(sql);
+    free(sql);
+    if (rc == 0 && s->p->scan != NULL) {
+        rc = s->p->scan(s->state, want, err, cap);
     }
-    if (rc == 0) {
-        sql = sql_of(recs_insert, &c);
-        if (sql == NULL || sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) {
-            (void)cf_fmt(err, cap, "%s",
-                         (sql == NULL) ? "no room" : sqlite3_errmsg(db));
-            rc = 2;
-        }
-        free(sql);
-    }
-    /* One row a member; a key a member lacks is NULL. */
-    for (i = 0; i < v->count && rc == 0; ++i) {
-        if (v->rows[i].parent != sel) {
-            continue;
-        }
-        for (j = 0; j < c.count; ++j) {
-            (void)sqlite3_bind_null(st, (int)j + 1);
-        }
-        for (j = i + 1u; j < v->count && rc == 0; ++j) {
-            const q_node* k = &v->rows[j];
-            long          at;
-            if (k->parent < (long)i) {
-                break; /* past the member's subtree */
-            }
-            if (k->parent != (long)i || k->key == NULL) {
-                continue;
-            }
-            at = col_of(&c, k->key);
-            if (at >= 0) {
-                if (k->type == Q_TABLE || k->type == Q_ARRAY) {
-                    (void)cf_fmt(err, cap, "%s: '%s' is %s where a scalar is required",
-                                 e->locator, k->path, q_type_name(k->type));
-                    rc = 2;
-                    break;
-                }
-                rc = charge(b, node_bytes(k), e, err, cap);
-                if (rc == 0 && bind_node_value(st, (int)at + 1, k) != SQLITE_OK) {
+    rows.rows = 1u;
+    while (rc == 0 && rows.rows != 0u) {
+        rc = s->p->next(s->state, &rows, err, cap);
+        for (i = 0; rc == 0 && i < rows.rows; ++i) {
+            const q_datum* row = rows.at + (i * s->d.count);
+
+            for (j = 0; rc == 0 && j < s->d.count; ++j) {
+                rc = charge(b, row[j].cost, e, err, cap);
+                if (rc == 0 && bind_datum(st, (int)j + 1, &row[j]) != SQLITE_OK) {
                     (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
                     rc = 2;
                 }
             }
-        }
-        if (rc == 0 &&
-            (sqlite3_step(st) != SQLITE_DONE || sqlite3_reset(st) != SQLITE_OK)) {
-            (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
-            rc = 2;
-        }
-    }
-    (void)sqlite3_finalize(st);
-    free((void*)c.name);
-    free(c.type);
-    return rc;
-}
-
-/* ------------------------------------------------------------------ *
- * A SQLite table, copied from its database opened read-only
- * ------------------------------------------------------------------ */
-
-typedef struct copy_ctx {
-    const q_entry* e;
-    sqlite3_stmt*  from;
-    int            cols;
-    int            strict;
-} copy_ctx;
-
-/* A declared type written as it is only when it is words, digits and a
-   size: anything else is left out, and the column has no affinity. */
-static cf_bool plain_type(const char* t) {
-    for (; *t != '\0'; ++t) {
-        char c = *t;
-        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-              (c >= '0' && c <= '9') || c == '_' || c == ' ' || c == '(' || c == ')' ||
-              c == ',')) {
-            return CF_FALSE;
-        }
-    }
-    return CF_TRUE;
-}
-
-static void copy_create(cf_sink* out, const void* ctx) {
-    const copy_ctx* c = (const copy_ctx*)ctx;
-    int             i;
-
-    cf_sink_puts(out, "CREATE TABLE ");
-    table_name(out, c->e);
-    cf_sink_putc(out, '(');
-    for (i = 0; i < c->cols; ++i) {
-        const char* decl = sqlite3_column_decltype(c->from, i);
-        cf_sink_puts(out, (i == 0) ? "" : ", ");
-        quote_ident(out, sqlite3_column_name(c->from, i));
-        /* In a STRICT table ANY preserves the inserted storage class.
-           The equivalent staging column in a non-STRICT table has no type. */
-        if (decl != NULL && plain_type(decl) &&
-            !(c->strict && sqlite3_stricmp(decl, "ANY") == 0)) {
-            cf_sink_putc(out, ' ');
-            cf_sink_puts(out, decl);
-        }
-    }
-    cf_sink_putc(out, ')');
-}
-
-static void copy_insert(cf_sink* out, const void* ctx) {
-    const copy_ctx* c = (const copy_ctx*)ctx;
-    int             i;
-
-    cf_sink_puts(out, "INSERT INTO ");
-    table_name(out, c->e);
-    cf_sink_puts(out, " VALUES (");
-    for (i = 0; i < c->cols; ++i) {
-        cf_sink_puts(out, (i == 0) ? "?" : ", ?");
-    }
-    cf_sink_putc(out, ')');
-}
-
-static void copy_select(cf_sink* out, const void* ctx) {
-    cf_sink_puts(out, "SELECT * FROM ");
-    quote_ident(out, ((const q_entry*)ctx)->table);
-}
-
-/* STRICT was introduced with PRAGMA table_list. An older SQLite cannot
-   read a STRICT table and does not need the metadata query. */
-static int copy_strict(sqlite3* src, const char* table, int* strict) {
-    sqlite3_stmt* st = NULL;
-    int           rc;
-    if (sqlite3_libversion_number() < 3037000) {
-        return SQLITE_OK;
-    }
-    rc = sqlite3_prepare_v2(src,
-                            "SELECT strict FROM pragma_table_list "
-                            "WHERE schema = 'main' AND name = ? COLLATE NOCASE",
-                            -1, &st, NULL);
-    if (rc == SQLITE_OK) {
-        rc = sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
-    }
-    if (rc == SQLITE_OK) {
-        rc = sqlite3_step(st);
-        if (rc == SQLITE_ROW) {
-            *strict = sqlite3_column_int(st, 0);
-            rc      = SQLITE_OK;
-        } else if (rc == SQLITE_DONE) {
-            rc = SQLITE_OK;
-        }
-    }
-    (void)sqlite3_finalize(st);
-    return rc;
-}
-
-/* The deadline, checked while the source database runs its SELECT: a view
-   that computes for long, rows or none, is stopped there. */
-static int source_progress(void* ctx) {
-    q_budget* b = (q_budget*)ctx;
-
-    if (!b->late && q_expired(b->lim)) {
-        b->late = 1;
-    }
-    return b->late;
-}
-
-static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
-                        size_t cap) {
-    sqlite3*      src = NULL;
-    sqlite3_stmt* to  = NULL;
-    copy_ctx      c;
-    char*         sql;
-    long          rows  = 0;
-    size_t        input = 0; /* the bytes of the values copied */
-    int           rc = 0, step = SQLITE_DONE;
-
-    memset(&c, 0, sizeof c);
-    c.e = e;
-    if (sqlite3_open_v2(e->locator, &src, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
-        (void)cf_fmt(err, cap, "cannot open the database '%s': %s", e->locator,
-                     (src != NULL) ? sqlite3_errmsg(src) : "no room");
-        (void)sqlite3_close(src);
-        return 2;
-    }
-    sqlite3_progress_handler(src, 1000, source_progress, b);
-    sql = sql_of(copy_select, e);
-    if (sql == NULL || sqlite3_prepare_v2(src, sql, -1, &c.from, NULL) != SQLITE_OK) {
-        (void)cf_fmt(err, cap, "%s: %s", e->locator,
-                     (sql == NULL) ? "no room" : sqlite3_errmsg(src));
-        free(sql);
-        (void)sqlite3_close(src);
-        return 2;
-    }
-    free(sql);
-    c.cols = sqlite3_column_count(c.from);
-    {
-        int i;
-        for (i = 0; i < c.cols; ++i) {
-            const char* decl = sqlite3_column_decltype(c.from, i);
-            if (decl != NULL && sqlite3_stricmp(decl, "ANY") == 0) {
-                if (copy_strict(src, e->table, &c.strict) != SQLITE_OK) {
-                    (void)cf_fmt(err, cap, "%s: cannot read table metadata: %s",
-                                 e->locator, sqlite3_errmsg(src));
-                    (void)sqlite3_finalize(c.from);
-                    (void)sqlite3_close(src);
-                    return 2;
-                }
-                break;
-            }
-        }
-    }
-    sql = sql_of(copy_create, &c);
-    rc  = exec(db, sql, err, cap);
-    free(sql);
-    if (rc == 0) {
-        sql = sql_of(copy_insert, &c);
-        if (sql == NULL || sqlite3_prepare_v2(db, sql, -1, &to, NULL) != SQLITE_OK) {
-            (void)cf_fmt(err, cap, "%s",
-                         (sql == NULL) ? "no room" : sqlite3_errmsg(db));
-            rc = 2;
-        }
-        free(sql);
-    }
-    while (rc == 0 && (step = sqlite3_step(c.from)) == SQLITE_ROW) {
-        int i;
-        if (++rows > Q_MAX_ROWS) {
-            (void)cf_fmt(err, cap, "%s/%s: more than %d rows, the limit of a source",
-                         e->locator, e->table, (int)Q_MAX_ROWS);
-            rc = 2;
-            break;
-        }
-        for (i = 0; i < c.cols && rc == 0; ++i) {
-            sqlite3_value* val = sqlite3_column_value(c.from, i);
-            size_t         n   = (size_t)sqlite3_value_bytes(val);
-            if (n > b->lim->table_bytes - input) {
-                (void)cf_fmt(err, cap,
-                             "%s/%s: more than %zu bytes, the limit of a source",
-                             e->locator, e->table, b->lim->table_bytes);
-                rc = 2;
-                break;
-            }
-            input += n;
-            rc = charge(b, n + 8u, e, err, cap);
-            if (rc == 0 && sqlite3_bind_value(to, i + 1, val) != SQLITE_OK) {
+            if (rc == 0 &&
+                (sqlite3_step(st) != SQLITE_DONE || sqlite3_reset(st) != SQLITE_OK)) {
                 (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
                 rc = 2;
             }
         }
-        if (rc == 0 &&
-            (sqlite3_step(to) != SQLITE_DONE || sqlite3_reset(to) != SQLITE_OK)) {
-            (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
-            rc = 2;
-        }
     }
-    if (rc == 0 && step != SQLITE_DONE) {
-        if (b->late) {
-            (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
-                         (size_t)b->lim->timeout_ms);
-        } else {
-            (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(src));
-        }
-        rc = 2;
-    }
-    (void)sqlite3_finalize(to);
-    (void)sqlite3_finalize(c.from);
-    (void)sqlite3_close(src);
+    (void)sqlite3_finalize(st);
     return rc;
 }
 
-int q_stage(sqlite3* db, const q_entry* e, q_budget* b, char* err, size_t cap) {
-    q_view v;
-    int    rc = q_schema(db, e, err, cap);
+void q_staged_free(q_staged* s) {
+    if (s->p != NULL) {
+        s->p->close(s->state);
+    }
+    memset(s, 0, sizeof *s);
+}
 
-    if (rc != 0) {
-        return rc;
-    }
-    if (e->is_sqlite) {
-        return stage_sqlite(db, e, b, err, cap);
-    }
-    rc = q_view_read(&v, e->locator, NULL, Q_STAGING_BYTES - b->staged, b->lim, err,
-                     cap);
+int q_stage(sqlite3* db, const q_entry* e, q_budget* b, char* err, size_t cap) {
+    q_staged s;
+    q_scan   all;
+    int      rc;
+
+    memset(&s, 0, sizeof s);
+    memset(&all, 0, sizeof all);
+    rc = q_relate(db, e, b, &s, err, cap);
     if (rc == 0) {
-        rc = (e->selector != NULL) ? stage_records(db, e, &v, b, err, cap)
-                                   : stage_nodes(db, e, &v, b, err, cap);
+        rc = q_fill(db, &s, &all, b, err, cap);
     }
-    q_view_free(&v);
+    q_staged_free(&s);
     return rc;
 }

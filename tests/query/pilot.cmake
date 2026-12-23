@@ -104,6 +104,11 @@ if(JSON_READER)
             --source "sample=${RECORDS}#records")
 endif()
 
+if(NOT PQ)
+  q_refused(no_libpq "built without CF_WITH_PQ" "SELECT a FROM t" --source
+            "t=postgres:p/s.t")
+endif()
+
 string(
   CONCAT TABLE "name        configured_port  registered_port\n"
          "changed     443              444\n"

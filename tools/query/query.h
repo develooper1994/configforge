@@ -161,6 +161,7 @@ typedef struct q_table {
     const char*  adapter; /* "yaml-records", "yaml-nodes", "sqlite", ... */
     const char*  locator;
     const char*  selector; /* or NULL */
+    const char*  profile;  /* a connection's, or NULL */
     size_t       ncols;
     const char** column;
     const char** type; /* the declared type; "" for none */

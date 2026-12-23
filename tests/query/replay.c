@@ -170,14 +170,15 @@ static int bind_relation(sqlite3* db, const q_view* v, long rel, size_t i, q_bud
     nodes = strstr(adapter, "-nodes") != NULL;
     (void)cf_fmt(staged, sizeof staged, "cf_staged_%d", (int)i);
     memset(&e, 0, sizeof e);
-    e.name      = staged;
-    e.locator   = dup_text(locator);
-    e.is_sqlite = strcmp(adapter, "sqlite") == 0;
-    if (e.is_sqlite && sel == NULL) {
+    e.name    = staged;
+    e.locator = dup_text(locator);
+    e.kind    = (strcmp(adapter, "sqlite") == 0) ? Q_E_SQLITE : Q_E_DOCUMENT;
+    if (e.kind == Q_E_SQLITE && sel == NULL) {
         return fail("a sqlite relation has no selector", name);
     }
-    e.table    = e.is_sqlite ? dup_text(sel) : NULL;
-    e.selector = (!e.is_sqlite && !nodes && sel != NULL) ? dup_text(sel) : NULL;
+    e.table = (e.kind == Q_E_SQLITE) ? dup_text(sel) : NULL;
+    e.selector =
+        (e.kind == Q_E_DOCUMENT && !nodes && sel != NULL) ? dup_text(sel) : NULL;
     if (q_stage(db, &e, b, err, sizeof err) != 0) {
         return fail("cannot bind", err);
     }

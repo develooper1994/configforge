@@ -195,7 +195,7 @@ int q_source_locator(const char* locator, q_entry* e, char* err, size_t cap) {
                      locator);
         return 2;
     }
-    if (e->is_sqlite) {
+    if (e->kind != Q_E_DOCUMENT) {
         (void)cf_fmt(err, cap,
                      "source() reads documents; bind a database's table with "
                      "--source");

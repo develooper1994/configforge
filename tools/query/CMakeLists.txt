@@ -6,6 +6,9 @@ add_executable(
   configforge_query
   main.c
   source.c
+  documents.c
+  lite.c
+  push.c
   source_fn.c
   subset.c
   emit.c
@@ -14,6 +17,24 @@ add_executable(
 target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
 target_link_libraries(configforge_query PRIVATE configforge
                                                 ${CF_SQLITE_LIBRARY})
+# Y-45: a PostgreSQL table, through libpq. The tool's own option: the library
+# and its profiles gain nothing from it.
+option(CF_WITH_PQ "configforge query reads PostgreSQL (requires libpq)" OFF)
+if(CF_WITH_PQ)
+  find_package(PostgreSQL)
+  if(NOT PostgreSQL_FOUND)
+    message(FATAL_ERROR "CF_WITH_PQ needs libpq: install it (libpq-dev, "
+                        "brew install libpq) or turn the option off")
+  endif()
+  target_sources(configforge_query PRIVATE pg.c)
+  target_compile_definitions(configforge_query PRIVATE CF_WITH_PQ=1)
+  target_include_directories(configforge_query SYSTEM
+                             PRIVATE ${PostgreSQL_INCLUDE_DIRS})
+  target_link_libraries(configforge_query PRIVATE ${PostgreSQL_LIBRARIES})
+  if(WIN32)
+    target_link_libraries(configforge_query PRIVATE ws2_32)
+  endif()
+endif()
 if(MINGW)
   target_link_libraries(configforge_query PRIVATE -municode) # args.c has wmain
 endif()

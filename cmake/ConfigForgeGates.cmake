@@ -317,6 +317,9 @@ function(configforge_add_gates tgt)
     # configforge-query and its tests exist only with sqlite3 (D-246).
     if(CF_WITH_SQLITE AND CF_BUILD_TOOLS)
       list(APPEND trace_scopes sqlite)
+      if(CF_WITH_PQ)
+        list(APPEND trace_scopes postgres)
+      endif()
     endif()
     # lib/compress is built, and its test registered, only when asked (D-221).
     if(CF_WITH_COMPRESS)

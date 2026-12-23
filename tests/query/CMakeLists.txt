@@ -33,12 +33,15 @@ add_test(
   COMMAND
     ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
     -DMAKE_DB=$<TARGET_FILE:query_make_db>
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/pilot_work -DYAML=${CF_WITH_YAML}
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/pilot_work -DPQ=${CF_WITH_PQ}
+    -DYAML=${CF_WITH_YAML}
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
 
 # Y-44: the other side of --emit-sql standard, and query.replay.
 add_executable(query_replay replay.c ${CMAKE_SOURCE_DIR}/tools/query/source.c
+                            ${CMAKE_SOURCE_DIR}/tools/query/documents.c
+                            ${CMAKE_SOURCE_DIR}/tools/query/lite.c
                             ${CMAKE_SOURCE_DIR}/tools/query/node_view.c)
 target_link_libraries(query_replay PRIVATE configforge ${CF_SQLITE_LIBRARY})
 target_include_directories(query_replay PRIVATE ${CMAKE_SOURCE_DIR}/tools/query
@@ -60,3 +63,15 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/replay_work -DYAML=${CF_WITH_YAML}
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/replay.cmake)
+
+# Y-45: against a server, which the environment names (remote.cmake).
+if(CF_WITH_PQ)
+  add_test(
+    NAME query.remote
+    COMMAND
+      ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/remote_work -DYAML=${CF_WITH_YAML} -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/remote.cmake)
+  set_tests_properties(query.remote PROPERTIES SKIP_REGULAR_EXPRESSION
+                                               "skipped: CF_TEST_PG")
+endif()

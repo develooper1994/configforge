@@ -265,8 +265,8 @@ static void member(cf_sink* out, const char* key, const char* value) {
     }
 }
 
-/* One relation; its keys always in this order. A connection would be its
-   profile's name, never a credential: no source here has one. */
+/* One relation; its keys always in this order. A connection is its
+   profile's name, never a credential. */
 static void relation(cf_sink* out, const q_relation* r) {
     const q_table* t = r->table;
     size_t         i;
@@ -282,7 +282,7 @@ static void relation(cf_sink* out, const q_relation* r) {
     cf_sink_puts(out, ", ");
     member(out, "adapter", t->adapter);
     cf_sink_puts(out, ", ");
-    member(out, "profile", NULL);
+    member(out, "profile", t->profile);
     cf_sink_puts(out, ", ");
     member(out, "locator", t->locator);
     cf_sink_puts(out, ", ");

@@ -1,11 +1,12 @@
 /*
- * main.c - configforge-query (Y-43, Y-44, D-246): one read-only SQL
- * statement over documents and SQLite tables.
+ * main.c - configforge-query (Y-43, Y-44, Y-45, D-246): one read-only SQL
+ * statement over documents and tables of SQLite and PostgreSQL.
  *
  *     configforge query <sql-or-file> --source <entry>[,<entry>...]
  *                       [--source ...] [--format table|json|csv]
  *                       [--emit-sql standard] [--max-rows <n>]
  *                       [--max-input-bytes <n>] [--timeout-ms <n>]
+ *                       [--pushdown on|off] [--explain]
  *
  * The statement is read by the parser of the portable subset (subset.c).
  * Each source is staged into an in-memory SQLite, the coordinator, as a
@@ -18,7 +19,7 @@
  */
 
 #include "../args.h"
-#include "source.h"
+#include "provider.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -408,7 +409,7 @@ static void print_csv(const q_result* r) {
 
 static int usage(void) {
     fputs("ConfigForge query: one read-only SQL statement over documents and "
-          "SQLite tables\n\n",
+          "database tables\n\n",
           stderr);
     fputs("  configforge query <sql-or-file> --source <entry>[,<entry>...] "
           "[--source ...]\n",
@@ -416,10 +417,12 @@ static int usage(void) {
     fputs("                    [--format table|json|csv] [--emit-sql standard]\n",
           stderr);
     fputs("                    [--max-rows <n>] [--max-input-bytes <n>] "
-          "[--timeout-ms <n>]\n\n",
+          "[--timeout-ms <n>]\n",
           stderr);
+    fputs("                    [--pushdown on|off] [--explain]\n\n", stderr);
     fputs("An entry is [name=|schema.name=]<file>[#<selector>] or "
-          "[name=|schema.name=]sqlite:<db>/<table>.\n",
+          "[name=|schema.name=]sqlite:<db>/<table>\n"
+          "or [name=|schema.name=]postgres:<profile>/<schema>.<table>.\n",
           stderr);
     fputs("source('<file>[#<selector>]') reads a document inside this directory.\n",
           stderr);
@@ -473,7 +476,9 @@ typedef enum q_format { Q_FORMAT_TABLE, Q_FORMAT_JSON, Q_FORMAT_CSV } q_format;
 /* What the command line asked for. */
 typedef struct q_options {
     q_format format;
-    int      emit; /* --emit-sql standard */
+    int      emit;  /* --emit-sql standard */
+    cf_bool  whole; /* --pushdown off */
+    cf_bool  explain;
     q_limits lim;
 } q_options;
 
@@ -596,9 +601,11 @@ static int catalog_sources(sqlite3* db, cf_arena* ar, const q_entries* list,
         t->schema   = (e->schema != NULL) ? e->schema : "main";
         t->name     = e->name;
         t->locator  = e->locator;
-        t->selector = e->is_sqlite ? e->table : e->selector;
-        t->adapter  = e->is_sqlite
-                          ? "sqlite"
+        t->selector = (e->kind == Q_E_SQLITE) ? e->table : e->selector;
+        t->profile  = e->profile;
+        t->adapter  = (e->kind == Q_E_SQLITE) ? "sqlite"
+                      : (e->kind == Q_E_POSTGRES)
+                          ? "postgres"
                           : adapter_of(ar, e->locator,
                                        (e->selector != NULL) ? "records" : "nodes");
         if (t->adapter == NULL) {
@@ -710,9 +717,35 @@ static int execute(sqlite3* db, const q_plan* plan, q_result* r, q_guard* g, cha
     return rc;
 }
 
+/* The rows of the sources whose scan waited for the statement. */
+static int fill_rest(sqlite3* db, cf_arena* ar, const q_plan* plan, const q_catalog* c,
+                     q_staged* staged, const q_options* opt, q_budget* b, char* err,
+                     size_t cap) {
+    q_scan want;
+    size_t i;
+    int    rc = 0;
+
+    for (i = 0; i < Q_MAX_SOURCES && rc == 0; ++i) {
+        if (staged[i].p == NULL) {
+            continue;
+        }
+        memset(&want, 0, sizeof want);
+        want.explain = opt->explain;
+        rc = q_push_plan(ar, plan, &c->table[i], &staged[i].d, !opt->whole, &want, err,
+                         cap);
+        if (rc == 0) {
+            rc = q_fill(db, &staged[i], &want, b, err, cap);
+        }
+        q_staged_free(&staged[i]);
+    }
+    return rc;
+}
+
 static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_options* opt,
                char* err, size_t cap) {
     static q_catalog c;
+    static q_staged  staged[Q_MAX_SOURCES];
+    q_scan           want;
     sqlite3*         db      = NULL;
     q_sources*       sources = NULL;
     char*            text    = NULL;
@@ -739,7 +772,13 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         return 2;
     }
     for (i = 0; i < list->count && rc == 0; ++i) {
-        rc = q_stage(db, &list->e[i], &b, err, cap);
+        rc = q_relate(db, &list->e[i], &b, &staged[i], err, cap);
+        if (rc == 0 && !staged[i].p->pushes) {
+            /* Its rows do not depend on the statement. */
+            memset(&want, 0, sizeof want);
+            rc = q_fill(db, &staged[i], &want, &b, err, cap);
+            q_staged_free(&staged[i]);
+        }
         if (rc == 0 && q_late(&g)) {
             (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
                          (size_t)opt->lim.timeout_ms);
@@ -760,7 +799,13 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         text = q_emit(plan, err, cap);
         rc   = (text == NULL) ? 2 : 0;
     } else if (rc == 0) {
-        rc = execute(db, plan, &r, &g, err, cap);
+        rc = fill_rest(db, ar, plan, &c, staged, opt, &b, err, cap);
+        if (rc == 0) {
+            rc = execute(db, plan, &r, &g, err, cap);
+        }
+    }
+    for (i = 0; i < Q_MAX_SOURCES; ++i) {
+        q_staged_free(&staged[i]);
     }
     (void)sqlite3_close(db);
     q_sources_free(sources);
@@ -830,6 +875,10 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
     if (strcmp(flag, "--emit-sql") == 0) {
         opt->emit = 1;
         return (strcmp(value, "standard") == 0) ? 0 : -1;
+    }
+    if (strcmp(flag, "--pushdown") == 0) {
+        opt->whole = (strcmp(value, "off") == 0) ? CF_TRUE : CF_FALSE;
+        return (opt->whole || strcmp(value, "on") == 0) ? 0 : -1;
     }
     if (strcmp(flag, "--max-rows") == 0) {
         rc = budget(flag, value, (unsigned long)Q_RESULT_ROWS, &n, err, cap);
@@ -917,7 +966,9 @@ int tool_main(int argc, char** argv) {
     }
     q_limits_init(&opt.lim);
     for (i = 1; i < argc && rc == 0; ++i) {
-        if (strncmp(argv[i], "--", 2) == 0) {
+        if (strcmp(argv[i], "--explain") == 0) {
+            opt.explain = CF_TRUE;
+        } else if (strncmp(argv[i], "--", 2) == 0) {
             rc = (i + 1 < argc)
                      ? option(argv[i], argv[i + 1], &opt, &list, err, sizeof err)
                      : -1;
