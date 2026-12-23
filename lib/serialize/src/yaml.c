@@ -45,6 +45,7 @@
  * which is a value here, as JSON's null is.
  */
 
+#include "window_internal.h"
 #include "yaml_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
@@ -171,6 +172,7 @@ typedef struct yaml_scan {
     int           nopen;
     unsigned long read, replayed;
     size_t        bytes, max_bytes; /* scalar text replayed, and its bound */
+    size_t        size; /* the document's, or how much of a stream is read */
 } yaml_scan;
 
 static cf_bool yaml_fail_off(yaml_scan* s, unsigned line, unsigned col, size_t off,
@@ -747,6 +749,15 @@ static cf_bool yaml_handle(yaml_scan* s, const yaml_ev* e) {
     return ok;
 }
 
+/* The bound of the text aliases may expand to. Saturated rather than wrapped, for a
+   document near SIZE_MAX. */
+static void yaml_budget(yaml_scan* s) {
+    s->max_bytes =
+        (s->size > ((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR)
+            ? (size_t)-1
+            : s->size * YAML_ALIAS_BYTES_FACTOR + YAML_ALIAS_BYTES_FLOOR;
+}
+
 /* An alias: its anchor's events again, where the alias stands. Each value
    keeps the place it was written at, which is the anchor's: explain()
    names the one line the value came from. */
@@ -864,11 +875,8 @@ static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* o
     s->kcap    = sizeof s->key_inl;
     s->klimit  = cf_sink_key_limit(out);
     s->numbers = cfi_sink_numbers(out);
-    /* Saturated rather than wrapped, for a document near SIZE_MAX. */
-    s->max_bytes =
-        (in->n > ((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR)
-            ? (size_t)-1
-            : in->n * YAML_ALIAS_BYTES_FACTOR + YAML_ALIAS_BYTES_FLOOR;
+    s->size    = in->n;
+    yaml_budget(s);
     s->work =
         (out->size >= offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work &&
          out->reserve_work != NULL)
@@ -1401,6 +1409,7 @@ static cf_bool yaml_b_stream_end(void* ctx, unsigned line, unsigned col) {
 
 static cf_bool yaml_b_alias(void* ctx, const char* name, size_t n, unsigned line,
                             unsigned col) {
+    yaml_budget((yaml_scan*)ctx); /* a stream's grows as it is read */
     return yaml_alias((yaml_scan*)ctx, name, n, line, col);
 }
 
@@ -1430,21 +1439,49 @@ static void* yaml_b_work(void* ctx, size_t n) {
     return s->work ? s->out->reserve_work(s->out->ctx, n) : NULL;
 }
 
+static void yaml_b_events(cf_yp_events* ev, yaml_scan* s) {
+    ev->ctx        = s;
+    ev->document   = yaml_b_document;
+    ev->node       = yaml_b_node;
+    ev->alias      = yaml_b_alias;
+    ev->stream_end = yaml_b_stream_end;
+    ev->work       = yaml_b_work;
+}
+
 static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     yaml_scan    s;
     cf_yp_events ev;
 
     yaml_scan_init(&s, in, out, err);
-    ev.ctx        = &s;
-    ev.document   = yaml_b_document;
-    ev.node       = yaml_b_node;
-    ev.alias      = yaml_b_alias;
-    ev.stream_end = yaml_b_stream_end;
-    ev.work       = yaml_b_work;
+    yaml_b_events(&ev, &s);
     return cf_yaml_parse(in, s.file, &ev, err);
 }
 
+/* The same document from a feed. */
+static cf_bool yaml_decode_stream(const cf_codec* self, cf_feed* in,
+                                  const cf_doc_sink* out, cf_error* err) {
+    cfi_window   w;
+    yaml_scan    s;
+    cf_yp_events ev;
+    cf_blob      none;
+
+    (void)self;
+    if (!cfi_window_sink(&w, in, out, err)) {
+        return CF_FALSE;
+    }
+    cfi_window_utf8(&w);
+    cf_blob_mem(&none, "", 0u, (in->name != NULL) ? in->name : "<feed>");
+    yaml_scan_init(&s, &none, out, err);
+    yaml_b_events(&ev, &s);
+    return cfi_yaml_parse_window(&w, s.file, &ev, &s.size, err);
+}
+#define YAML_STREAM yaml_decode_stream
+
 #endif /* the YAML parser */
+
+#ifndef YAML_STREAM
+#define YAML_STREAM NULL /* the libraries' are given the whole input */
+#endif
 
 /* ================================================================== *
  * Encoding
@@ -1473,7 +1510,7 @@ const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 sizeof(yaml_enc),
                                 NULL,
                                 NULL,
-                                NULL};
+                                YAML_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -1486,7 +1523,7 @@ const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                NULL};
+                                YAML_STREAM};
 
 #endif /* CF_WITH_EMIT */
 

@@ -1,5 +1,5 @@
 /*
- * test_stream_native.c - the readers that read a feed themselves (M-6 to M-8): CBOR,
+ * test_stream_native.c - the readers that read a feed themselves (M-6 to M-9): CBOR,
  * MessagePack, TLV, JSON, JSON5 and .properties. Each document is read whole and
  * through feeds of 1, 7 and 4096 bytes a call, and the two must agree: the events with
  * their places, or the refusal's code, reason, words and byte. A short document is read
@@ -21,7 +21,7 @@
 #include "cf_test.h"
 
 #if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                  \
-    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML
+    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML
 
 #define WINDOW ((size_t)CF_STREAM_WINDOW)
 #define ROOM (WINDOW * 24u + 65536u)
@@ -370,7 +370,7 @@ static size_t held(const cf_codec* c, const bytes* b, const char* what) {
 
 #endif
 
-#if CF_WITH_JSON || CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML
+#if CF_WITH_JSON || CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML
 
 /* `doc` after so many `unit`s that the window ends before it, at each of its bytes
    and after it: every item and every look ahead is cut everywhere. */
@@ -712,6 +712,89 @@ static void test_toml(bytes* b) {
 }
 
 #endif /* CF_WITH_TOML */
+
+#if CF_WITH_YAML
+
+/* ------------------------------------------------------------------ *
+ * YAML
+ * ------------------------------------------------------------------ */
+
+static const char g_yaml[] =
+    "%YAML 1.2\r\n%TAG !e! tag:yaml.org,2002:\n# one\n--- # two\n"
+    "a: &x\n  b: plain  text\r\n   goes\n\n\n    on # no more\n  c: !e!str 12\n"
+    "\"d\\x41\" : \"q\\\n   \\\"r\\L \n\n  s\"\n? 'e''f'\n: 'g\n  h'\n"
+    "i: |2-\n   j\n\n  k\n\nl: >+ # m\n   n\n   o\n\n    p\n\n"
+    "q: 1\r";
+
+static const char g_yaml_flow[] =
+    "s:\n- - 1\n  - &a\n    t\n-\n- *a\n- { u: [1, 2 , \"v\": w ], ? x : y,\n"
+    "   z: 'a\n    b', c, }\n- &b !!map\n  k: ~\n- *b\n-\t2 \n"
+    "\xef\xbb\xbf# past the end\n\n# of it\n";
+
+static void yaml_long(const cf_codec* c, bytes* b, const char* before, const char* unit,
+                      size_t n, const char* after, const char* says, const char* what) {
+    size_t at;
+
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        fill(b, "\n", at);
+        text(b, before);
+        fill(b, unit, n - n % strlen(unit));
+        text(b, after);
+        same(c, b, says, what);
+        cuts(c, b, what);
+    }
+}
+
+static void test_yaml(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("yaml");
+    const size_t    n = WINDOW * 2u + 9u;
+    size_t          at, few = 0;
+
+    b->n = 0;
+    text(b, g_yaml);
+    text(b, "\n\xef\xbb\xbfr: 1\n");
+    same(c, b, "a byte order mark may stand only", "yaml: a mark inside a block");
+    b->n = 0;
+    text(b, g_yaml);
+    same(c, b, NULL, "yaml: every kind of block");
+    every_change(c, b, "yaml: each byte changed, and a cut at each");
+    every_failure(c, b, "yaml: a read that fails at each byte");
+    slid(c, b, "#\r\n", g_yaml_flow, "yaml: the window ends at each byte");
+    b->n = 0;
+    text(b, g_yaml_flow);
+    same(c, b, NULL, "yaml: every kind of flow");
+    every_change(c, b, "yaml: each byte of flow changed, and a cut at each");
+    slid(c, b, "a: 1\n", "b: c\n\n\n d\n", "yaml: in a plain scalar");
+    slid(c, b, "a: 1\n", "\xef\xbb\xbf# b\n\n---\n", "yaml: in what follows a mark");
+
+    yaml_long(c, b, "a: ", "xyz\xc3\xa7 ", n, "\nb: 1\n", NULL, "yaml: a long line");
+    yaml_long(c, b, "a: x\n", " y\n\n", n, "b: [\n", "not closed",
+              "yaml: a long plain scalar");
+    yaml_long(c, b, "a: x\n", "\n", n, "b: 1\n", NULL, "yaml: many empty lines");
+    yaml_long(c, b, "a: x\n", "\n", n, " y\nb: }", "", "yaml: many empty lines inside");
+    yaml_long(c, b, "a: \"", "\\L\n  ", n, "\"\n", NULL, "yaml: a long quoted scalar");
+    yaml_long(c, b, "a: >\n", "  b\n\n", n, " c\n", "", "yaml: a long block scalar");
+    yaml_long(c, b, "a: &", "k", n, " 1\nb: *k", "not defined",
+              "yaml: a long anchor's name");
+    yaml_long(c, b, "a: 1 # ", "\xc3\xa7", n, "\x01\n", "does not print",
+              "yaml: a long comment");
+    yaml_long(c, b, "", "k", n, ": 1\n", "", "yaml: a long key");
+    yaml_long(c, b, "a: {", "k: v, ", n, "\n }\n", NULL, "yaml: a long flow line");
+
+    for (at = 200u; at <= WINDOW * 2u; at += WINDOW * 2u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        text(b, "a:\n");
+        fill(b, "- 'x' # y\n# z\n\n", at * 5u);
+        took = held(c, b, "yaml: a long sequence");
+        few  = (few == 0) ? took : few;
+        check(took <= few, "yaml: more entries hold no more");
+    }
+}
+
+#endif /* CF_WITH_YAML */
 
 #if CF_WITH_CBOR
 
@@ -1163,7 +1246,7 @@ static void test_tlv(bytes* b) {
 
 int main(void) {
 #if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                  \
-    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML
+    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML
     bytes b;
 
     b.p    = (unsigned char*)malloc(ROOM);
@@ -1184,6 +1267,11 @@ int main(void) {
 #endif
 #if CF_WITH_TOML
         test_toml(&b);
+#endif
+#if CF_WITH_YAML
+        if (cf_codec_by_name("yaml")->decode_stream != NULL) {
+            test_yaml(&b);
+        }
 #endif
 #if CF_WITH_CBOR
         test_cbor(&b);
