@@ -488,7 +488,7 @@ of a card's CI.
 | 183 | [M-31](plan/M-maintainer.md#m-31) The monthly count of downloads, traffic and issues | 2.2.0 | small | nothing | done (186c80b04cbef30c6ce364bdba62637a66356ab5) |
 | 184 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | [G-3](plan/G-guides.md#g-3), [G-8](plan/G-guides.md#g-8), [L-15b](plan/L-tools-2.md#l-15b) | parked: not now |
 | 185 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | [X-21](plan/X-formats.md#x-21), [M-13](plan/M-maintainer.md#m-13) | parked: not now |
-| 186 | [P-3](plan/P-word-at-a-time.md#p-3) The readers' scans on lanes' four kept operations, kept only where they win | 2.7.0 | large | P-2 | open |
+| 186 | [P-3](plan/P-word-at-a-time.md#p-3) The readers' scans on lanes' four kept operations, kept only where they win | 2.4.0 | large | P-2 | open |
 | 187 | [P-7](plan/P-measured.md#p-7) Why a real number costs 2000 instructions a byte in JSON and TOML | 2.2.0 | large | [P-6](plan/P-measured.md#p-6) | done (7f200b00) |
 | 188 | [P-8](plan/P-measured.md#p-8) CBOR writes a place for every scalar: build it by hand, same bytes | 2.1.0 | small | nothing | done (5769c89) |
 | 189 | [P-9](plan/P-measured.md#p-9) The second profile: the formats and the lines P-1 did not look at | 2.4.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3), [P-7](plan/P-measured.md#p-7), [P-8](plan/P-measured.md#p-8) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |

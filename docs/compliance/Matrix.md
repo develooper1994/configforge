@@ -10,8 +10,8 @@ Directives and rules: 221 (21 directives, 200 rules).
 | Status | Count |
 | ------ | ----- |
 | `ignored` | 4 |
-| `backlog` | 48 |
-| `deviation` | 4 |
+| `backlog` | 47 |
+| `deviation` | 5 |
 | `tool` | 3 |
 | `clean` | 72 |
 | `not checked` | 90 |
@@ -306,7 +306,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.21.12 | clean | - | - | - |
 | R.21.13 | not checked | - | - | review |
 | R.21.14 | backlog | 46 | 14 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.21.15 | backlog | 1 | 1 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.21.15 | deviation | 1 | 1 | a word of the text is read into a cf_u64 with memcpy: the type has no invalid value, no alignment is asked for, and the byte order does not change the answer (docs/Compliance.md, "Reading a word at a time") |
 | R.21.16 | backlog | 82 | 23 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.21.17 | not checked | - | - | review |
 | R.21.18 | not checked | - | - | review |

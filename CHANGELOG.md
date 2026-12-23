@@ -28,11 +28,14 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_lazy.h`: a few values of a large JSON, JSON5 or CBOR document, read when they are asked for and the rest stepped over (`CF_WITH_LAZY`, off in `minimal`; M-15, D-180)
 - `cf_format_reads`: the ways a format is read, as events, a tree, a stream, lazily or in situ; `configforge codec formats` and `docs/Formats.md` list them (K-7b, M-17)
 - `cf_bench ways`: what each way of reading costs, on JSON and CBOR (M-17)
+- `cf_bench lanes-simd`: SSE2 and NEON forms of lanes' operations measured against its word backend; no backend comes of it (P-13, D-169)
 
 ### Changed
 
 - `cf_file_source_options_init_sized`, `cf_builder_overrides` and `cf_builder_pattern_budget`, experimental in 2.3, are promised unchanged (D-255)
 - Fewer instructions than 2.2.0 at 5,000 keys: building from definitions -35%, `cf_emit` -37%, the report -27%, reading JSON, INI, TOML, YAML and XML -3 to -6%, and a small program of the embedded profiles is 4% smaller (L-33)
+- lanes, the vector library, is no longer compiled into ConfigForge's libraries, its single file or its Rust crate: nothing called it any more (D-258)
+- Reading takes fewer instructions: INI's mixed document -21%, one of records -50% and JSON's -24%, TOML's comments and blank space -68%, JSON's -40%, strings with escapes -16 to -23%, and no document more (P-3, D-258)
 
 ### Fixed
 

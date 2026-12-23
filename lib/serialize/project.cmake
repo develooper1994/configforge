@@ -73,13 +73,6 @@ macro(cf_serialize_target)
 
   # Use the same component-level serialization leaf lists as the full build.
   # These directories own the files; standalone does not add the config layer.
-  include("${CF_REPO_ROOT}/lib/lanes/lanes_sources.cmake")
-  target_sources(configforge_serialize PRIVATE ${LANES_SOURCES})
-  target_include_directories(configforge_serialize
-                             PRIVATE "${CF_REPO_ROOT}/lib/lanes/include")
-  target_compile_definitions(
-    configforge_serialize PRIVATE LANES_PREFIX_CF=1 LANES_BUILDING_LIBRARY=1
-                                  ${LANES_DEFINITIONS})
   foreach(
     component
     port

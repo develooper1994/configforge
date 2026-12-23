@@ -320,23 +320,29 @@ static double simd_rate(const lanes_ops* o, int op, const unsigned char* d, size
     return best;
 }
 
+/* Read again before each measurement: a compiler that saw which function is
+   called would inline it here and take it out of the loop, and the library's
+   own backends, in other files, would be measured by another rule. */
+static const lanes_ops* volatile g_simd;
+
 int run_lanes_simd(int argc, char** argv) {
     static const size_t        spans[] = {8, 16, 64, 256, 4096};
     static const unsigned char c[OPS]  = {';', 0x20, 0, ';'};
     static unsigned char       d[4096];
-    lanes_ops                  simd;
+    static lanes_ops           simd;
     size_t                     s, i;
     int                        op;
 
     simd_table(&simd);
+    g_simd = &simd;
     if (argc > 2 && strcmp(argv[2], "--check") == 0) {
-        return simd_check(&simd);
+        return simd_check(g_simd);
     }
     if (lanes_swar() == NULL) {
         printf("cf_bench lanes-simd: this build has no word backend\n");
         return 0;
     }
-    printf("| Operation | %s against |", simd.name);
+    printf("| Operation | %s against |", g_simd->name);
     for (s = 0; s < sizeof spans / sizeof spans[0]; ++s) {
         printf(" %lu |", (unsigned long)spans[s]);
     }
@@ -352,7 +358,7 @@ int run_lanes_simd(int argc, char** argv) {
                                     : "abcdefghijklmnopqrstuvwxyz0123456789"[i % 36u]);
         }
         for (s = 0; s < 5u; ++s) {
-            const double v = simd_rate(&simd, op, d, spans[s], c[op]);
+            const double v = simd_rate(g_simd, op, d, spans[s], c[op]);
 
             swar[s]  = v / simd_rate(lanes_swar(), op, d, spans[s], c[op]);
             loops[s] = v / simd_rate(lanes_scalar(), op, d, spans[s], c[op]);

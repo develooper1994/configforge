@@ -2906,13 +2906,13 @@
 - mp_key 336-357
 - mp_map 359-398
 - mp_array 400-421
-- mp_ext 425-444
-- mp_item 446-561
-- mp_document 564-600
-- mp_decode_with 602-615
-- mp_decode_stream 619-637
-- mp_decode 643-645
-- cfi_msgpack_decode_writeback 648-651
+- mp_ext 425-445
+- mp_item 447-562
+- mp_document 565-601
+- mp_decode_with 603-616
+- mp_decode_stream 620-638
+- mp_decode 644-646
+- cfi_msgpack_decode_writeback 649-652
 `lib/serialize/src/msgpack_emit.c`
 - mp_put 26-35
 - mp_put_str_head 38-51
@@ -3478,10 +3478,11 @@
 `lib/text/src/encoding_mark.h`
 - cfi_encoding_mark 10-27
 `lib/text/src/escape.c`
-- esc_in 20-22
-- esc_fail 24-27
-- cf_text_esc_decode 29-128
-- cf_text_escape 130-160
+- esc_in 19-26
+- esc_hex 30-51
+- esc_fail 53-56
+- cf_text_esc_decode 58-153
+- cf_text_escape 155-185
 `lib/text/src/fail.c`
 - cf_text_fail_at 13-32
 - cf_text_fail 34-46
@@ -3549,17 +3550,20 @@
 - cf_text_blanks 38-46
 - cf_text_trim 48-57
 - cf_text_is_ecma_space 59-65
-- cf_text_comment 67-97
-- text_block_comment 100-121
-- cf_text_skip 123-176
+- cf_text_comment 67-104
+- text_block_comment 107-128
+- cf_text_skip 130-188
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
 - cf_text_track_col 17-19
 `lib/text/src/utf8.c`
 - cf_text_utf8_decode 15-56
-- cf_text_utf8_valid 58-60
-- cf_text_utf8_encode 62-83
+- utf8_load 63-68
+- utf8_ascii 72-86
+- utf8_length 90-118
+- cf_text_utf8_valid 120-132
+- cf_text_utf8_encode 134-155
 `tools/args.c`
 - args_utf8 18-48
 - wmain 52-66

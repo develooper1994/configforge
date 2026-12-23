@@ -82,8 +82,6 @@ SOURCES = [
     "numeric/src/numeric.c", "base/src/alloc.c",
     "text/src/utf8.c", "text/src/hex.c", "text/src/hash.c", "text/src/plain.c", "text/src/encoding.c", "text/src/place.c", "text/src/escape.c", "text/src/refs.c",
     "text/src/space.c", "text/src/track.c", "text/src/fail.c", "text/src/regex.c",
-    "lanes/src/lanes.c", "lanes/src/scalar.c", "lanes/src/swar.c",
-    "lanes/src/avx2.c",  # remains dormant in the default single-file build
     "base/src/value.c", "config/src/core/keyspace.c", "config/src/core/sha256.c", "config/src/core/define.c",
     "config/src/core/validate.c",
     "config/src/core/config.c", "config/src/core/iterate.c", "config/src/core/live.c",
@@ -113,11 +111,9 @@ SOURCES = [
 # lib/<component>/src/.  A header is looked for in each in turn.
 COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compress", "baked", "config", "cxx"]
 
-# lanes is not ConfigForge's (D-101): "lanes/..." and <lanes/...> are local
-# includes too. Its header is put into configforge.c under its prefix, and
-# its sources are among SOURCES.
+# What a source includes of ours, by its public name or from beside it.
 LOCAL_INCLUDE = re.compile(
-    r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
+    r'^\s*#\s*include\s*(?:"configforge/([^"]+)"'
     r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|window_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
@@ -145,7 +141,7 @@ def resolve(line, incdirs):
     m = LOCAL_INCLUDE.match(line)
     if m is None:
         return [line]
-    name = m.group(1) or m.group(2) or m.group(3)
+    name = m.group(1) or m.group(2)
     if not name.endswith(".def"):
         return []
     with open(find_header(incdirs, name), encoding="utf-8") as f:
@@ -258,7 +254,7 @@ def check_complete(src):
     """
     on_disk = set()
     lib = os.path.join(src, "lib")
-    for c in COMPONENTS + ["lanes"]:
+    for c in COMPONENTS:
         for root, _dirs, files in os.walk(os.path.join(lib, c, "src")):
             for name in files:
                 if name.endswith(".c"):
@@ -338,13 +334,6 @@ def main():
         "#define CF_INTERNAL_API 1\n\n"
         '#include <configforge/configforge.h>\n'
     ]
-    # lanes under ConfigForge's prefix (cf_lanes_*), its header read from
-    # its own directory, before the sources that include it.
-    with open(os.path.join(src, "lib", "lanes", "include", "lanes", "lanes.h"),
-              encoding="utf-8") as f:
-        body.append(banner("lanes/lanes.h"))
-        body.append("#define LANES_PREFIX_CF 1\n\n")
-        body.append(strip_header(f.read(), incdirs))
     seen = set()
     for h in PRIVATE_HEADERS:
         with open(os.path.join(src, "lib", h), encoding="utf-8") as f:

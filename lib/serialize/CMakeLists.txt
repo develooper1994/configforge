@@ -71,7 +71,6 @@ cf_component(
   numeric
   base
   text
-  lanes
   platform:cf_platform_file.h
   SOURCES
   ${cf_serialize_sources}

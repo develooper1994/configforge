@@ -347,6 +347,140 @@ Its timings are for the conversion primitive, not for a complete parser,
 and do not establish speedups on other targets. A backend that falls
 back to scalar is comparing two scalar paths.
 
+### The readers' runs, a word at a time (P-3)
+
+Instructions of one read of a 4 MiB document, in millions, before and after
+the round of 2.4.0, with GCC 13.3.0 and Clang 18.1.3 (`cfb_compare --mode
+count` under callgrind, the flags the library ships with). What changed: the
+UTF-8 check of a document takes ASCII sixteen bytes at a time and any other
+character by the length of its sequence; an escape is decoded without a call
+a digit; a space is passed over before the other blanks are asked for; and
+the inside of a TOML comment is a run like a string's (D-258).
+
+| Document | GCC before | after | | Clang before | after | |
+| -------- | ---------: | ----: | -: | -----------: | ----: | -: |
+| CBOR `mixed` | 285.0 | 276.5 | -3% | 289.9 | 272.8 | -6% |
+| CBOR `records` | 72.4 | 46.2 | -36% | 80.0 | 45.3 | -43% |
+| CBOR `strings-utf8` | 43.2 | 41.4 | -4% | 51.8 | 38.7 | -25% |
+| INI `mixed` | 152.1 | 120.9 | -21% | 160.4 | 120.5 | -25% |
+| INI `records` | 58.5 | 29.0 | -50% | 66.8 | 28.4 | -57% |
+| INI `strings-plain` | 34.7 | 3.5 | -90% | 43.1 | 3.3 | -92% |
+| INI `strings-utf8` | 42.4 | 40.4 | -5% | 51.0 | 37.7 | -26% |
+| INI `whitespace` | 64.5 | 33.3 | -48% | 79.6 | 39.8 | -50% |
+| JSON `mixed` | 305.9 | 274.8 | -10% | 310.0 | 270.2 | -13% |
+| JSON `records` | 135.7 | 103.3 | -24% | 139.8 | 99.1 | -29% |
+| JSON `strings-escape` | 529.7 | 423.6 | -20% | 568.5 | 470.9 | -17% |
+| JSON `strings-plain` | 53.7 | 22.5 | -58% | 57.3 | 17.5 | -70% |
+| JSON `strings-utf8` | 62.4 | 60.3 | -3% | 66.2 | 52.9 | -20% |
+| JSON `whitespace` | 104.0 | 57.9 | -44% | 130.4 | 78.8 | -40% |
+| TOML `mixed` | 461.1 | 426.7 | -7% | 466.2 | 421.1 | -10% |
+| TOML `records` | 184.4 | 152.2 | -17% | 187.0 | 146.1 | -22% |
+| TOML `strings-escape` | 503.6 | 388.5 | -23% | 519.7 | 417.2 | -20% |
+| TOML `strings-utf8` | 321.0 | 318.9 | -1% | 339.1 | 325.8 | -4% |
+| TOML `whitespace` | 152.6 | 48.9 | -68% | 181.5 | 56.3 | -69% |
+| XML `mixed` | 1037.0 | 1036.4 | 0% | 1032.6 | 1034.2 | 0% |
+| XML `whitespace` | 873.1 | 873.1 | 0% | 879.3 | 879.4 | 0% |
+| YAML `mixed` | 599.0 | 567.8 | -5% | 630.7 | 590.9 | -6% |
+| YAML `records` | 232.4 | 202.7 | -13% | 241.1 | 203.0 | -16% |
+| YAML `strings-escape` | 413.2 | 340.0 | -18% | 448.2 | 377.0 | -16% |
+| YAML `strings-utf8` | 84.0 | 81.9 | -2% | 83.5 | 70.2 | -16% |
+| YAML `whitespace` | 89.6 | 58.4 | -35% | 105.8 | 65.9 | -38% |
+
+No document costs more. XML is Expat's, but for the few percent below. What
+was tried and taken back is in D-258: a change stayed only where its own
+document fell by 5% or more with both compilers and no other rose by more
+than 1%.
+
+### The second profile (P-9)
+
+The first profile looked at the mixed document of five formats. This one is
+of the others, after the round above: the share of the instructions in each
+function itself, in percent, with the hottest line of the first three; GCC
+13.3.0, an Intel Xeon at 2.1 GHz, 4 MiB each. The last column is Clang's first
+function where it is another one.
+
+| Document | Instructions, M | Functions | Clang |
+| -------- | --------------: | --------- | ----- |
+| INI `strings-plain` | 3.5 | `utf8_ascii` (utf8.c:75) 67, `memchr` 15, `ini_document` (ini.c:448) 10, `cf_text_trim` 3, `cf_text_blanks` 2 | `cf_text_utf8_valid` 56 |
+| INI `whitespace` | 33.3 | `cf_text_blanks` (space.c:39) 45, `ini_document` (ini.c:363) 32, `utf8_ascii` (utf8.c:75) 7, `cf_text_track_line` 6, `memchr` 4 |  |
+| INI `records` | 29.0 | `ini_document` (ini.c:448) 42, `cf_text_trim` (space.c:52) 13, `utf8_ascii` (utf8.c:75) 11, `cf_text_blanks` 7, `memchr` 7, `cf_text_utf8_valid` 6 |  |
+| JSON `strings-escape` | 423.6 | `cf_text_esc_decode` (escape.c:90) 48, `js_escape` (json.c:151) 24, `js_string` (json.c:270) 14, `cf_text_utf8_encode` 5, `memcpy` 3, `cf_text_break` 3 |  |
+| JSON `whitespace` | 57.9 | `cf_text_skip` (space.c:138) 68, `cf_text_blanks` (space.c:39) 15, `cf_text_track_line` (track.c:12) 7, `utf8_ascii` 4 |  |
+| JSON `records` | 103.3 | `cf_text_plain` (plain.c:46) 27, `js_value` (json.c:925) 10, `js_string` (json.c:270) 6, `cf_text_to_u64` 6, `cf_text_esc_decode` 6, `js_space` 6 |  |
+| TOML `strings-escape` | 388.5 | `cf_text_esc_decode` (escape.c:90) 53, `toml_string` (toml.c:519) 29, `cf_text_utf8_encode` (utf8.c:135) 6, `memcpy` 4, `cf_text_break` 3 |  |
+| TOML `whitespace` | 48.9 | `cf_text_skip` (space.c:138) 38, `cf_text_plain_ascii` (plain.c:59) 28, `cf_text_blanks` (space.c:39) 8, `utf8_ascii` 5, `cf_text_track_line` 4, `cf_text_comment` 3 |  |
+| TOML `records` | 152.2 | `cf_text_plain_ascii` (plain.c:59) 31, `toml_value` (toml.c:1750) 10, `toml_string` (toml.c:408) 8, `cf_text_to_u64` 4, `cf_text_esc_decode` 4, `toml_digits` 4 |  |
+| YAML `strings-escape` | 340.0 | `cf_text_esc_decode` (escape.c:90) 45, `yp_is_key` (yamlparse.c:1446) 19, `yp_quoted` (yamlparse.c:1057) 16, `yp_put` 9, `cf_text_break` 4, `cf_text_utf8_encode` 3 |  |
+| YAML `whitespace` | 58.4 | `cf_text_blanks` (space.c:39) 23, `yp_skip` (yamlparse.c:375) 22, `cf_text_break` (space.c:11) 18, `yp_comment` 13, `utf8_ascii` 4, `cf_text_track_line` 3 |  |
+| YAML `records` | 202.7 | `yp_is_key` (yamlparse.c:1427) 16, `cf_text_plain` (plain.c:41) 15, `yp_plain_line` (yamlparse.c:829) 12, `yp_emit` 5, `yp_plain` 5, `yp_block_node` 5 |  |
+| CBOR `records` | 46.2 | `cf_u64_to_text` (port.c:141) 21, `cbor_item` (cbor.c:845) 13, `cbor_head_read` (cbor.c:159) 11, `utf8_ascii` 9, `cbor_emit` 9, `cbor_tagged` 8 |  |
+| XML `mixed` | 1038.3 | Expat 80, `xml_scan_start` (xml.c:334) 2, `xml_slot_of` (xml.c:217) 2, `memcpy` 1, `xml_emit_start` 1, `xml_emit_end` 1 |  |
+| XML `strings-plain` | 141.7 | Expat 96, `memcpy` 1 |  |
+| XML `strings-escape` | 690.9 | Expat 88, `xml_emit_text` (xml.c:576) 3, `xml_grow` (xml.c:175) 2, `memcpy` 2, `xml_scan_text` 2 |  |
+| XML `whitespace` | 873.1 | Expat 89, `xml_scan_text` (xml.c:447) 4, `xml_emit_text` (xml.c:576) 3 |  |
+
+What the first function of each format is:
+
+* **INI**: its own loop over a line, and the blanks and the UTF-8 check around
+  it. The loops are scans already as short as they get in C; the runs are too
+  short for a word.
+* **JSON** and **TOML**: with escapes, the decoder, which is a conversion;
+  without, the runs, which are a word at a time already.
+* **YAML**: the same, and the question asked of each line, whether it is a
+  key (`yp_is_key`): the line is read once for the answer and once more for
+  the key.
+* **CBOR**: the text of a number. It is an array's index written as a name,
+  which is work that could be left out, not made faster.
+* **XML**: Expat. Between 4 and 20% is the library's.
+
+The candidates it leaves, for a card to take or leave:
+
+| # | Function | Share | The form | Must improve | Must not regress |
+| -: | -------- | ----: | -------- | ------------ | ---------------- |
+| 1 | `yp_is_key` (yamlparse.c:1446) | 16 to 19% of YAML | remove work: keep the end the answer found | YAML `records`, `mixed` | YAML `strings-escape` |
+| 2 | `cf_u64_to_text` (port.c:141) | 21% of CBOR `records` | remove work: count an index up in its text | CBOR `records` | CBOR `mixed` |
+| 3 | `cf_text_esc_decode` (escape.c:90) | 45 to 53% of `strings-escape` | restate: a letter's class from a table | the three `strings-escape` | the `records` |
+| 4 | `cf_text_blanks` (space.c:39) | 45% of INI `whitespace` | leave: tried, other documents lose | INI `whitespace` | INI `records` |
+| 5 | `ini_document` (ini.c:448) | 42% of INI `records` | leave: tried, 3 to 4% | INI `mixed` | INI `whitespace` |
+
+### SSE2 and NEON against the word backend (P-13)
+
+`cf_bench lanes-simd` runs SSE2 and NEON forms of four of lanes' operations
+through a table, as a backend would be, against the word backend and the
+loops; `--check` holds each to the loops' answers first, and is a test. The
+ratio of the speeds, above 1 is faster; best of fifteen runs, `-O2`, an Intel
+Xeon at 2.1 GHz.
+
+| Operation | Compiler | SSE2 against | 8 | 16 | 64 | 256 | 4096 |
+| --------- | -------- | ------------ | -: | -: | -: | -: | ---: |
+| `find_byte` | GCC | `swar64` | 0.40 | 1.80 | 1.23 | 1.30 | 1.83 |
+| | Clang | `swar64` | 0.57 | 1.62 | 1.74 | 1.88 | 1.84 |
+| | GCC | the loop | 0.92 | 3.95 | 6.05 | 5.56 | 9.18 |
+| `find_lt` | GCC | `swar64` | 0.46 | 1.54 | 1.19 | 1.73 | 1.72 |
+| | Clang | `swar64` | 0.55 | 1.56 | 1.99 | 2.43 | 1.66 |
+| | GCC | the loop | 0.97 | 3.09 | 5.80 | 7.43 | 8.73 |
+| `ascii_run` | GCC | `swar64` | 0.37 | 1.67 | 1.28 | 1.06 | 1.29 |
+| | Clang | `swar64` | 0.39 | 1.14 | 1.06 | 1.08 | 1.14 |
+| | GCC | the loop | 0.95 | 4.18 | 7.63 | 7.84 | 9.78 |
+| `count_byte` | GCC | `swar64` | 0.59 | 1.00 | 1.89 | 3.31 | 4.08 |
+| | Clang | `swar64` | 0.54 | 0.87 | 2.34 | 4.92 | 5.87 |
+| | GCC | the loop | 0.96 | 1.60 | 4.02 | 7.25 | 9.11 |
+
+NEON's speed is not measured: no Arm hardware. Its form compiles and answers
+as the loops do under qemu, which says nothing of speed.
+
+**Recommendation: no backend.** By D-169's rule an operation needs 1.5 times
+the word backend's speed at 64 bytes and longer, and at most a 5% loss at 16,
+under both compilers. `find_byte` and `find_lt` miss the first with GCC,
+`ascii_run` with both, and `count_byte`, whose gain on long spans is real,
+misses the second with Clang. Below 16 bytes, where a configuration's names
+and values are, SSE2 is half as fast. And the readers no longer call lanes
+(D-258), so nothing would move by a backend under it.
+
+**`CF_WITH_SIMD`.** Its shape was decided before the numbers: an option of
+its own beside `CF_LANES_BACKENDS`, off by default, never in `misra` or
+`minimal`. With nothing to put behind it, it is not added.
+
 ## The ways to read
 
 `cf_bench ways` reads one 4 MiB document in each way the reader has (M-17):

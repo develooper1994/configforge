@@ -14,11 +14,40 @@
 
 #include <stddef.h>
 
-#include <string.h>
-
-/* Whether c is one of the letters in the list. */
+/* Whether c, never '\0' where it is asked, is one of the letters in the list:
+   a list is empty or one letter long, and a call to strchr costs more. */
 static int esc_in(const char* letters, char c) {
-    return c != '\0' && strchr(letters, c) != NULL;
+    const char* q = letters;
+
+    while (*q != '\0' && *q != c) {
+        ++q;
+    }
+    return *q != '\0';
+}
+
+/* The value of n hexadecimal digits at p, *bad the index of the first byte that
+   is none (n: every one is). */
+static cf_u32 esc_hex(const char* p, const char* end, size_t n, size_t* bad) {
+    const size_t room = (size_t)(end - p);
+    const size_t want = (n < room) ? n : room;
+    cf_u32       v    = 0;
+    size_t       k;
+
+    for (k = 0; k < want; ++k) {
+        const unsigned char c     = (unsigned char)p[k];
+        const unsigned      digit = (unsigned)c - (unsigned)'0';
+        const unsigned      alpha = ((unsigned)c | 0x20u) - (unsigned)'a';
+
+        if (digit <= 9u) {
+            v = (v << 4) | (cf_u32)digit;
+        } else if (alpha <= 5u) {
+            v = (v << 4) | (cf_u32)(alpha + 10u);
+        } else {
+            break;
+        }
+    }
+    *bad = k;
+    return v;
 }
 
 static void esc_fail(cf_text_esc* r, int kind, size_t at) {
@@ -66,6 +95,9 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
             return;
         }
     }
+    if (c == '\0') {
+        return;
+    }
     if (esc_in(f->hex2, c)) {
         n = 2;
     } else if (esc_in(f->hex4, c)) {
@@ -75,34 +107,27 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
     } else {
         return;
     }
-    for (k = 0; k < n; ++k) {
-        int d = (p + 1 + k < end) ? cf_text_hex_value((unsigned char)p[1 + k]) : -1;
-        if (d < 0) {
-            size_t at = 0;
+    v = esc_hex(p + 1, end, n, &k);
+    if (k != n) {
+        size_t at = 0;
 
-            if (f->place == CF_ESC_AT_DIGITS) {
-                at = 1;
-            } else if (f->place == CF_ESC_AT_BAD) {
-                at = 1 + k;
-            }
-            r->letter = c;
-            esc_fail(r, CF_ESC_E_DIGITS, at);
-            return;
+        if (f->place == CF_ESC_AT_DIGITS) {
+            at = 1;
+        } else if (f->place == CF_ESC_AT_BAD) {
+            at = 1 + k;
         }
-        v = (v << 4) | (cf_u32)d;
+        r->letter = c;
+        esc_fail(r, CF_ESC_E_DIGITS, at);
+        return;
     }
     if ((f->flags & CF_ESC_PAIRS) != 0 && esc_in(f->hex4, c)) {
         if (v >= 0xD800u && v <= 0xDBFFu) {
             cf_u32 lo = 0;
             int    ok = (end - (p + 5) >= 6 && p[5] == '\\' && p[6] == 'u');
 
-            for (k = 0; ok && k < 4; ++k) {
-                int d = cf_text_hex_value((unsigned char)p[7 + k]);
-                if (d < 0) {
-                    ok = 0;
-                } else {
-                    lo = (lo << 4) | (cf_u32)d;
-                }
+            if (ok) {
+                lo = esc_hex(p + 7, end, 4, &k);
+                ok = (k == 4);
             }
             if (!ok || lo < 0xDC00u || lo > 0xDFFFu) {
                 esc_fail(r, CF_ESC_E_HIGH, 5);

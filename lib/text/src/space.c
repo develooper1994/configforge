@@ -73,10 +73,17 @@ int cf_text_comment(const cf_text_syntax* sy, const char** pp, const char* end,
         return CF_SKIP_OK;
     }
     while (p < end && *p != '\n') {
-        unsigned char c = (unsigned char)*p;
+        unsigned char c;
         cf_u32        cp;
         size_t        n;
 
+        /* It stops at a backslash too, which is a byte like another here. */
+        n = cf_text_plain_ascii(p, (size_t)(end - p), '\\');
+        if (n != 0) {
+            p += n;
+            continue;
+        }
+        c = (unsigned char)*p;
         if (c == '\r' && end - p >= 2 && p[1] == '\n') {
             ++p;
             continue;
@@ -125,9 +132,14 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
     const char* p = *pp;
 
     while (p < end) {
-        size_t      n = cf_text_break(sy->rule, p, end);
+        size_t      n;
         const char* next;
 
+        if (*p == ' ') { /* a blank of every set: the indentation */
+            ++p;
+            continue;
+        }
+        n = cf_text_break(sy->rule, p, end);
         if (n != 0) {
             p += n;
             cf_text_track_line(t, p);
