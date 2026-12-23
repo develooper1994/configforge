@@ -32,12 +32,13 @@
 #define TEXT "port = 8080\nname = \"web\"\n"
 
 static void put(const char* path, const void* p, size_t n) {
-    FILE* f = fopen(path, "wb");
+    FILE*   f  = fopen(path, "wb");
+    cf_bool ok = (cf_bool)(f != NULL && fwrite(p, 1, n, f) == n);
 
-    check(f != NULL && fwrite(p, 1, n, f) == n, "the file is written");
-    if (f != NULL) {
-        check(fclose(f) == 0, "and closed");
+    if (f != NULL && fclose(f) != 0) {
+        ok = CF_FALSE;
     }
+    check(ok, "the file is written");
 }
 
 /* The two keys every configuration here has. */
@@ -86,6 +87,9 @@ static const cf_unpacker rl = {sizeof(cf_unpacker),
                                sizeof rl_magic,
                                {sizeof(cf_unpack_options), 0, 0, 0, 0},
                                rl_unpack,
+                               NULL,
+                               NULL,
+                               NULL,
                                NULL};
 
 static size_t rl_pack(const void* in, size_t n, unsigned char* out) {

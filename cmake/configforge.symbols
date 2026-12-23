@@ -240,7 +240,11 @@ cf_number_options_init
 cf_outcome_can_win
 cf_outcome_name
 cf_pack compress
+cf_pack_close compress
+cf_pack_finish compress
+cf_pack_open compress
 cf_pack_options_init compress
+cf_pack_write compress
 cf_platform_has_dir_list
 cf_platform_has_environ
 cf_platform_has_fd_io
@@ -348,9 +352,13 @@ cf_unit_parse
 cf_unit_size_get
 cf_unit_table_read
 cf_unpack compress
+cf_unpack_chain_init compress
+cf_unpack_close compress
 cf_unpack_detect compress
 cf_unpack_limit compress
+cf_unpack_open compress
 cf_unpack_options_init compress
+cf_unpack_read compress
 cf_usage
 cf_value_bool
 cf_value_cmp

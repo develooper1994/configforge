@@ -130,6 +130,9 @@ static const cf_unpacker rle_unpacker = {
     {sizeof(cf_unpack_options), CF_UNPACK_DEFAULT_MAX, CF_UNPACK_DEFAULT_RATIO,
      CF_UNPACK_DEFAULT_FLOOR, 0},
     rl_unpack,
+    NULL,
+    NULL,
+    NULL,
     NULL};
 
 /* Its own defaults, which win over the macros. */
@@ -141,6 +144,9 @@ static const cf_unpacker rle_big = {
     0,
     {sizeof(cf_unpack_options), 1073741824u, 1000u, 4194304u, 0},
     rl_unpack,
+    NULL,
+    NULL,
+    NULL,
     NULL};
 
 /* The same method under another name, to see which of two wins. */
@@ -153,6 +159,9 @@ static const cf_unpacker rle_copy = {sizeof(cf_unpacker),
                                       CF_UNPACK_DEFAULT_RATIO, CF_UNPACK_DEFAULT_FLOOR,
                                       0},
                                      rl_unpack,
+                                     NULL,
+                                     NULL,
+                                     NULL,
                                      NULL};
 
 static const cf_unpacker liar = {sizeof(cf_unpacker),
@@ -162,6 +171,9 @@ static const cf_unpacker liar = {sizeof(cf_unpacker),
                                  0,
                                  {sizeof(cf_unpack_options), 1000u, 0u, 0u, 0},
                                  liar_unpack,
+                                 NULL,
+                                 NULL,
+                                 NULL,
                                  NULL};
 
 static const cf_unpacker rle_none = {sizeof(cf_unpacker),
@@ -171,14 +183,32 @@ static const cf_unpacker rle_none = {sizeof(cf_unpacker),
                                      2,
                                      {sizeof(cf_unpack_options), 0u, 0u, 0u, 0},
                                      NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL,
                                      NULL};
 
-static const cf_packer rle_packer = {
-    sizeof(cf_packer), "rle", ".rl", {sizeof(cf_pack_options), -1, 0, 0},
-    rl_pack,           NULL};
+static const cf_packer rle_packer = {sizeof(cf_packer),
+                                     "rle",
+                                     ".rl",
+                                     {sizeof(cf_pack_options), -1, 0, 0},
+                                     rl_pack,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL};
 
-static const cf_packer rle_cannot = {
-    sizeof(cf_packer), "rle", ".rl", {sizeof(cf_pack_options), -1, 0, 0}, NULL, NULL};
+static const cf_packer rle_cannot = {sizeof(cf_packer),
+                                     "rle",
+                                     ".rl",
+                                     {sizeof(cf_pack_options), -1, 0, 0},
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL};
 
 /* (a) Detection over the list the program passes, and nothing else. */
 static void test_detect(void) {

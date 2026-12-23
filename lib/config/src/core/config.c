@@ -1298,8 +1298,10 @@ cf_bool cf_builder_unpacker(cf_builder* b, const struct cf_unpacker* u) {
         return CF_FALSE;
     }
 #if CF_WITH_COMPRESS
-    if (u == NULL || u->size < sizeof(cf_unpacker) || u->name == NULL ||
-        u->name[0] == '\0' || u->unpack == NULL) {
+    /* The one-call form, or the streaming one where the struct reaches it. */
+    if (u == NULL || u->size < offsetof(cf_unpacker, open) || u->name == NULL ||
+        u->name[0] == '\0' ||
+        (u->unpack == NULL && (u->size < sizeof *u || u->open == NULL))) {
         (void)cf_error_set(&e, CF_E_SOURCE, NULL, NULL,
                            "an unpacker needs its size, a name and a way to unpack "
                            "(D-200)");

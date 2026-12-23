@@ -46,3 +46,6 @@ cf_image_share_create|test_share.c:test_sweep
 cf_platform_share_create|-|allocates nothing: the bytes go into an object of the system (memfd, shm_open, a section), sized by ftruncate or by the mapping; cf_image_share_create, which calls it, is swept in test_share.c
 cf_codec_decode_stream|test_oom_decode.c:sweep_stream
 cf_write_new_file|-|shares cf_emit_file's emit_file_mode and default-allocator buffer; the buffer cannot be failed by the injected allocator, cf_emit is swept by test_emit, and the default no-replace path takes no injected allocator (publication and refusal are checked in test_emit.c)
+cf_pack_open|test_compress_stream.c:test_oom
+cf_pack_write|test_compress_stream.c:test_oom
+cf_unpack_open|test_compress_stream.c:test_oom

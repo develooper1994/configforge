@@ -57,6 +57,25 @@ typedef struct cf_pack_options {
     size_t max_size; /* output bytes at most; 0: unlimited */
 } cf_pack_options;
 
+/* Bytes from a source, for a stream: how many were put in `buf`, at most
+   `cap`; 0 is the end; -1 a failure, with `err` set. */
+typedef long (*cf_read_fn)(void* ctx, unsigned char* buf, size_t cap, cf_error* err);
+/* Bytes to a sink: CF_TRUE when all `n` were taken, else CF_FALSE with `err`
+   set. */
+typedef cf_bool (*cf_write_fn)(void* ctx, const unsigned char* p, size_t n,
+                               cf_error* err);
+
+/* A method has a one-call form (`unpack`, `pack`), a streaming form (`open`
+   and the members after it, all of them), or both; each call below works with
+   either. A member past the value's `size` is taken as NULL (D-51).
+
+   The streaming form of a cf_unpacker. `open` gets options with no member
+   left at CF_COMPRESS_DEFAULT, takes its memory from `a` alone and returns its
+   state, or NULL with `err` set in the words `unpack` uses; it may read from
+   `src` already. `read` puts at most `cap` bytes, never 0, in `buf` and
+   answers as a cf_read_fn; it holds no bound against a bomb: the stream around
+   it does. A failure of `src` is returned as a failure of its own. */
+
 /* A method that decompresses. `unpack` gets options with no member left at
    CF_COMPRESS_DEFAULT and `limit`, the most it may make: it may stop once it
    has made more than `limit` (cf_unpack refuses whatever is over it), and
@@ -76,9 +95,15 @@ typedef struct cf_unpacker {
                       const unsigned char* in, size_t n, size_t limit, cf_arena* ar,
                       unsigned char** out, size_t* out_n, cf_error* err);
     const void* data;
+    void* (*open)(const struct cf_unpacker* self, const cf_unpack_options* o,
+                  cf_read_fn src, void* src_ctx, const cf_allocator* a, cf_error* err);
+    long (*read)(void* state, unsigned char* buf, size_t cap, cf_error* err);
+    void (*close)(void* state);
 } cf_unpacker;
 
-/* A method that compresses, as cf_unpacker. */
+/* A method that compresses, as cf_unpacker. Its streaming form takes bytes
+   with `write`, and `finish` writes what is still held; the output goes to
+   `dst` as it is made. */
 typedef struct cf_packer {
     size_t          size; /* sizeof(cf_packer) */
     const char*     name;
@@ -88,6 +113,11 @@ typedef struct cf_packer {
                     const unsigned char* in, size_t n, cf_arena* ar,
                     unsigned char** out, size_t* out_n, cf_error* err);
     const void* data;
+    void* (*open)(const struct cf_packer* self, const cf_pack_options* o,
+                  cf_write_fn dst, void* dst_ctx, const cf_allocator* a, cf_error* err);
+    cf_bool (*write)(void* state, const unsigned char* p, size_t n, cf_error* err);
+    cf_bool (*finish)(void* state, cf_error* err);
+    void (*close)(void* state);
 } cf_packer;
 
 /* `size` set, every other member CF_COMPRESS_DEFAULT: the method decides.
@@ -128,6 +158,82 @@ CF_NODISCARD CF_API cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_opti
 CF_NODISCARD CF_API cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o,
                                     const unsigned char* in, size_t n, cf_arena* ar,
                                     unsigned char** out, size_t* out_n, cf_error* err);
+
+/* ------------------------------------------------------------------ *
+ * Streams: the same methods, without the whole input and output in memory
+ * (Y-15b)
+ * ------------------------------------------------------------------ */
+
+typedef struct cf_unpack_stream cf_unpack_stream;
+typedef struct cf_pack_stream   cf_pack_stream;
+
+/* clang-format off */
+/* `u` opened over the bytes `src` gives, under `o` as cf_unpack resolves it.
+   Memory comes from `a`; NULL is cf_default_allocator(), and with none of
+   either it is CF_E_CAPABILITY. A method with only the one-call form is served
+   all the same, but not in constant memory: its whole input is read and
+   unpacked here. `u`, `src_ctx` and `a` must stay until cf_unpack_close.
+   Guarantee: strong. NULL with `err` set as cf_unpack sets it; bytes may
+   have been taken from `src`. */
+CF_NODISCARD CF_API cf_unpack_stream* cf_unpack_open(
+    const cf_unpacker* u, const cf_unpack_options* o, cf_read_fn src, void* src_ctx,
+    const cf_allocator* a, cf_error* err);
+/* clang-format on */
+
+/* The next bytes, at most `cap`: how many, 0 at the end, -1 refused. The
+   input's length is not known, so the bound is cf_unpack_limit for the bytes
+   taken from `src` so far, checked before each piece is handed on. A failure
+   of `src` keeps its code, reason and words, after the method's name.
+   Guarantee: basic. The stream is valid: the bytes handed on stay handed on,
+   and after a failure each read fails with the same error. */
+CF_NODISCARD CF_API long cf_unpack_read(cf_unpack_stream* s, unsigned char* buf,
+                                        size_t cap, cf_error* err);
+
+/* Guarantee: nothrow. NULL is ignored. */
+CF_API void cf_unpack_close(cf_unpack_stream* s);
+
+/* `p` opened over the sink `dst`, as cf_unpack_open. A method with only the
+   one-call form keeps the whole input until cf_pack_finish.
+   Guarantee: strong. NULL with `err` set as cf_pack sets it; bytes may have
+   been given to `dst`. */
+CF_NODISCARD CF_API cf_pack_stream* cf_pack_open(const cf_packer*       p,
+                                                 const cf_pack_options* o,
+                                                 cf_write_fn dst, void* dst_ctx,
+                                                 const cf_allocator* a, cf_error* err);
+
+/* `n` more bytes to pack. Output past max_size is CF_E_VALIDATE and not
+   written.
+   Guarantee: basic. The stream is valid: the bytes already written stay
+   written, and after a failure each call fails with the same error. */
+CF_NODISCARD CF_API cf_bool cf_pack_write(cf_pack_stream* s, const unsigned char* p,
+                                          size_t n, cf_error* err);
+
+/* The end of the input: what is held is written. The output is whole only
+   after this; nothing can be written, or finished, again.
+   Guarantee: basic. As cf_pack_write. */
+CF_NODISCARD CF_API cf_bool cf_pack_finish(cf_pack_stream* s, cf_error* err);
+
+/* Finishes nothing.
+   Guarantee: nothrow. NULL is ignored. */
+CF_API void cf_pack_close(cf_pack_stream* s);
+
+/* Methods one after another as one method: give `&c->as_unpacker` wherever an
+   unpacker goes. A chain may be a method of another. */
+typedef struct cf_unpack_chain {
+    cf_unpacker               as_unpacker;
+    const cf_unpacker* const* list;
+    size_t                    count;
+} cf_unpack_chain;
+
+/* `list[0]` reads the outer bytes and each next one what the one before it
+   makes. Each layer enforces its own options against its own input: the ratio
+   therefore compounds across the layers, and max_size bounds each layer's
+   output. An option given for the chain is given to every layer. `c` holds its
+   own address and `list`: neither may move while it is used.
+   Guarantee: strong. CF_E_DEFINITION for no method, or a NULL one. */
+CF_NODISCARD CF_API cf_bool cf_unpack_chain_init(cf_unpack_chain*          c,
+                                                 const cf_unpacker* const* list,
+                                                 size_t count, cf_error* err);
 
 /* The method of `list` that `path` or the bytes name: first the last
    '.'-suffix of `path` against each method's extensions (';' between them,

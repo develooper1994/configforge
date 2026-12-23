@@ -178,8 +178,8 @@
 | D-193 | A worker may hold a reader handle that caches a snapshot | `unit.test_reader`, `unit.test_oom_paths`, `unit.test_wrapper_reader`, `unit.test_wrapper_reader_cxx11`. |
 | D-194 | Workers are told of a swap by a function on the driving thread | `unit.test_live`. |
 | D-195 | A shared image is a sealed read-only object handed over by the program | `unit.test_share`. |
-| D-196 | Compression is a component with two interfaces, bounded once | `unit.test_compress` [compress], `unit.test_reason`. |
-| D-197 | The bound of an unpacking: four options and one formula | `unit.test_compress` [compress]. |
+| D-196 | Compression is a component with two interfaces, bounded once | `unit.test_compress` [compress], `unit.test_compress_stream` [compress], `unit.test_reason`. |
+| D-197 | The bound of an unpacking: four options and one formula | `unit.test_compress` [compress], `unit.test_compress_stream` [compress]. |
 | D-198 | gzip is read by our header code over raw inflate | `unit.test_gzip` [compress]. |
 | D-199 | zstd is read with a window bound and a loop of frames | `unit.test_zstd` [compress]. |
 | D-200 | A compressed file is read through the layer, by name, extension or magic | `unit.test_compressed`. |

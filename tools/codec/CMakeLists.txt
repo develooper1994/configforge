@@ -27,8 +27,8 @@ target_include_directories(configforge_codec_packed
 if(CF_WITH_COMPRESS)
   target_sources(
     configforge_codec_packed
-    PRIVATE ${codec_compress}/src/compress.c ${codec_compress}/src/gzip.c
-            ${codec_compress}/src/zstd.c)
+    PRIVATE ${codec_compress}/src/compress.c ${codec_compress}/src/stream.c
+            ${codec_compress}/src/gzip.c ${codec_compress}/src/zstd.c)
   foreach(method ZLIB ZSTD)
     if(CF_WITH_${method})
       target_include_directories(configforge_codec_packed

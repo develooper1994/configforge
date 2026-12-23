@@ -21,6 +21,7 @@ cf_component(
   base
   SOURCES
   src/compress.c
+  src/stream.c
   src/gzip.c
   src/zstd.c)
 

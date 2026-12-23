@@ -370,6 +370,9 @@ const cf_unpacker* cf_gzip_unpacker(void) {
                                         CF_UNPACK_DEFAULT_MAX, CF_UNPACK_DEFAULT_RATIO,
                                         CF_UNPACK_DEFAULT_FLOOR, 0},
                                        gzip_unpack,
+                                       NULL,
+                                       NULL,
+                                       NULL,
                                        NULL};
 
     return &method;

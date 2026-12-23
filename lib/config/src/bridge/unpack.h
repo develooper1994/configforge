@@ -7,7 +7,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 
-struct cf_unpacker;
+#include <stddef.h>
 
 /* The program's own methods, borrowed; the built-in ones come after them. */
 typedef struct cfi_unpackers {

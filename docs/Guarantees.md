@@ -427,7 +427,11 @@ allocation words (the default where its header says none).
 | `cf_outcome_can_win` | `cf_keyspace.h` | strong | distinct objects | unsafe | may |
 | `cf_outcome_name` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
 | `cf_pack` | `cf_compress.h` | strong | distinct objects | unsafe | may |
+| `cf_pack_close` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
+| `cf_pack_finish` | `cf_compress.h` | basic | distinct objects | unsafe | may |
+| `cf_pack_open` | `cf_compress.h` | strong | distinct objects | unsafe | may |
 | `cf_pack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
+| `cf_pack_write` | `cf_compress.h` | basic | distinct objects | unsafe | may |
 | `cf_platform_has_dir_list` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_environ` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_fd_io` | `cf_platform.h` | strong | distinct objects | unsafe | may |
@@ -535,9 +539,13 @@ allocation words (the default where its header says none).
 | `cf_unit_size_get` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
 | `cf_unit_table_read` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_unpack` | `cf_compress.h` | strong | distinct objects | unsafe | may |
+| `cf_unpack_chain_init` | `cf_compress.h` | strong | distinct objects | unsafe | may |
+| `cf_unpack_close` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_unpack_detect` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_unpack_limit` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
+| `cf_unpack_open` | `cf_compress.h` | strong | distinct objects | unsafe | may |
 | `cf_unpack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
+| `cf_unpack_read` | `cf_compress.h` | basic | distinct objects | unsafe | may |
 | `cf_usage` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_value_bool` | `cf_value.h` | nothrow | distinct objects | unsafe | may |
 | `cf_value_cmp` | `cf_value.h` | nothrow | distinct objects | unsafe | may |
@@ -565,7 +573,7 @@ allocation words (the default where its header says none).
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 191, strong 126, basic 85, not yet 0
+nothrow 193, strong 129, basic 88, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

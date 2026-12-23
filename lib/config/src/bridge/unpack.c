@@ -14,9 +14,13 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_source.h"
+#if CF_WITH_COMPRESS
+#include "configforge/cf_compress.h"
+
+#include <string.h>
+#endif
 
 #include <stddef.h>
-#include <string.h>
 
 unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
                           const cf_codec* const* codecs, size_t ncodecs,
@@ -29,8 +33,6 @@ unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
 }
 
 #if CF_WITH_COMPRESS
-
-#include "configforge/cf_compress.h"
 
 #define UP_BUILTIN 2u
 

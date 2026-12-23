@@ -33,6 +33,7 @@ SCOPED_TESTS = {
     "query.path": "sqlite",
     "query.replay": "sqlite",
     "unit.test_compress": "compress",
+    "unit.test_compress_stream": "compress",
     "unit.test_gzip": "compress",
     "unit.test_zstd": "compress",
 }

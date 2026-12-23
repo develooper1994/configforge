@@ -312,6 +312,9 @@ const cf_unpacker* cf_zstd_unpacker(void) {
                                         CF_UNPACK_DEFAULT_MAX, CF_UNPACK_DEFAULT_RATIO,
                                         CF_UNPACK_DEFAULT_FLOOR, ZS_WINDOW},
                                        zstd_unpack,
+                                       NULL,
+                                       NULL,
+                                       NULL,
                                        NULL};
 
     return &method;

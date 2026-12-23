@@ -6,9 +6,11 @@
  * a method is not trusted to count.
  */
 
-#include "configforge/cf_compress.h"
+#include "compress_internal.h"
+
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
+#include "configforge/cf_compress.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 
@@ -16,8 +18,6 @@
 #include <string.h>
 
 #if CF_WITH_COMPRESS
-
-#define CF_SIZE_MAX ((size_t)-1)
 
 /* The caller's member at `offset` where its struct (`caller_size` bytes)
    reaches the member and it is not CF_COMPRESS_DEFAULT; the method's
@@ -34,8 +34,8 @@ static size_t member(const void* caller, size_t caller_size, size_t offset,
 }
 
 /* Every member of the options settled: the caller's, else the method's. */
-static void unpack_resolve(const cf_unpacker* u, const cf_unpack_options* o,
-                           cf_unpack_options* r) {
+void cfi_unpack_resolve(const cf_unpacker* u, const cf_unpack_options* o,
+                        cf_unpack_options* r) {
     size_t n = (o != NULL) ? o->size : 0;
 
     r->size = sizeof *r;
@@ -48,8 +48,8 @@ static void unpack_resolve(const cf_unpacker* u, const cf_unpack_options* o,
     r->window = member(o, n, offsetof(cf_unpack_options, window), u->defaults.window);
 }
 
-static void pack_resolve(const cf_packer* p, const cf_pack_options* o,
-                         cf_pack_options* r) {
+void cfi_pack_resolve(const cf_packer* p, const cf_pack_options* o,
+                      cf_pack_options* r) {
     size_t n = (o != NULL) ? o->size : 0;
 
     r->size  = sizeof *r;
@@ -64,14 +64,14 @@ static void pack_resolve(const cf_packer* p, const cf_pack_options* o,
 }
 
 /* The bound of resolved options for `n` input bytes, saturated. */
-static size_t limit_of(const cf_unpack_options* r, size_t n) {
+size_t cfi_unpack_bound(const cf_unpack_options* r, size_t n) {
     size_t ratio_bound;
 
     if (r->max_ratio == 0) {
-        return (r->max_size == 0) ? CF_SIZE_MAX : r->max_size;
+        return (r->max_size == 0) ? CFI_SIZE_MAX : r->max_size;
     }
-    if (n > (CF_SIZE_MAX - r->min_floor) / r->max_ratio) {
-        ratio_bound = CF_SIZE_MAX;
+    if (n > (CFI_SIZE_MAX - r->min_floor) / r->max_ratio) {
+        ratio_bound = CFI_SIZE_MAX;
     } else {
         ratio_bound = r->max_ratio * n + r->min_floor;
     }
@@ -108,13 +108,50 @@ size_t cf_unpack_limit(const cf_unpacker* u, const cf_unpack_options* o, size_t 
     if (u == NULL) {
         return 0;
     }
-    unpack_resolve(u, o, &r);
-    return limit_of(&r, n);
+    cfi_unpack_resolve(u, o, &r);
+    return cfi_unpack_bound(&r, n);
 }
 
-/* A method's name for a message. */
-static const char* name_of(const char* name) {
+const char* cfi_method_name(const char* name) {
     return (name != NULL) ? name : "?";
+}
+
+void cfi_unpack_bomb(cf_error* err, const char* name, size_t limit, size_t n) {
+    (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                       "'%s' would make more than %zu bytes (the bound for %zu "
+                       "compressed bytes)",
+                       cfi_method_name(name), limit, n);
+    cf_error_place(err, CF_REASON_UNPACK_BOMB, 0, 0);
+}
+
+void cfi_unpack_refused(cf_error* err, const char* name, const cf_error* inner) {
+    const char* who = cfi_method_name(name);
+
+    if (inner->code == CF_E_MEMORY) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to unpack '%s'", who);
+    } else if (inner->code == CF_E_CAPABILITY) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "'%s' cannot unpack: %s",
+                           who, inner->message);
+    } else if (inner->reason == CF_REASON_UNPACK_BOMB) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' %s", who,
+                           inner->message);
+        cf_error_place(err, CF_REASON_UNPACK_BOMB, 0, 0);
+    } else {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' is damaged: %s", who,
+                           inner->message);
+        cf_error_place(err, CF_REASON_UNPACK_CORRUPT, 0, 0);
+    }
+}
+
+void cfi_pack_refused(cf_error* err, const char* name, const cf_error* inner) {
+    const char* who = cfi_method_name(name);
+
+    if (inner->code == CF_E_MEMORY) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to pack '%s'", who);
+    } else {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' cannot pack this: %s",
+                           who, inner->message);
+    }
 }
 
 cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_options* o,
@@ -126,51 +163,29 @@ cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_options* o,
     size_t            made_n = 0;
     size_t            limit;
 
-    if (u == NULL || u->unpack == NULL) {
+    if (u == NULL || (u->unpack == NULL && !cfi_unpack_streams(u))) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "'%s' cannot unpack",
-                            name_of((u != NULL) ? u->name : NULL));
+                            cfi_method_name((u != NULL) ? u->name : NULL));
     }
     if (ar == NULL || out == NULL || out_n == NULL || (in == NULL && n != 0)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                            "'%s' was given nothing to unpack into", name_of(u->name));
+                            "'%s' was given nothing to unpack into",
+                            cfi_method_name(u->name));
     }
-    unpack_resolve(u, o, &r);
-    limit = limit_of(&r, n);
+    if (u->unpack == NULL) {
+        return cfi_unpack_drain(u, o, in, n, ar, out, out_n, err);
+    }
+    cfi_unpack_resolve(u, o, &r);
+    limit = cfi_unpack_bound(&r, n);
     if (!u->unpack(u, &r, in, n, limit, ar, &made, &made_n, &inner)) {
-        if (inner.code == CF_E_MEMORY) {
-            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to unpack '%s'",
-                               name_of(u->name));
-            cf_error_clear(&inner);
-            return CF_FALSE;
-        }
-        if (inner.code == CF_E_CAPABILITY) {
-            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                               "'%s' cannot unpack: %s", name_of(u->name),
-                               inner.message);
-            cf_error_clear(&inner);
-            return CF_FALSE;
-        }
-        if (inner.reason == CF_REASON_UNPACK_BOMB) {
-            (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' %s",
-                               name_of(u->name), inner.message);
-            cf_error_clear(&inner);
-            cf_error_place(err, CF_REASON_UNPACK_BOMB, 0, 0);
-            return CF_FALSE;
-        }
-        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' is damaged: %s",
-                           name_of(u->name), inner.message);
+        cfi_unpack_refused(err, u->name, &inner);
         cf_error_clear(&inner);
-        cf_error_place(err, CF_REASON_UNPACK_CORRUPT, 0, 0);
         return CF_FALSE;
     }
     cf_error_clear(&inner);
     /* A method is not trusted to count. */
     if (made_n > limit || (made == NULL && made_n != 0)) {
-        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                           "'%s' would make more than %zu bytes (the bound for %zu "
-                           "compressed bytes)",
-                           name_of(u->name), limit, n);
-        cf_error_place(err, CF_REASON_UNPACK_BOMB, 0, 0);
+        cfi_unpack_bomb(err, u->name, limit, n);
         return CF_FALSE;
     }
     *out   = made;
@@ -186,24 +201,21 @@ cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o, const unsigned cha
     unsigned char*  made   = NULL;
     size_t          made_n = 0;
 
-    if (p == NULL || p->pack == NULL) {
+    if (p == NULL || (p->pack == NULL && !cfi_pack_streams(p))) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "'%s' cannot pack",
-                            name_of((p != NULL) ? p->name : NULL));
+                            cfi_method_name((p != NULL) ? p->name : NULL));
     }
     if (ar == NULL || out == NULL || out_n == NULL || (in == NULL && n != 0)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                            "'%s' was given nothing to pack into", name_of(p->name));
+                            "'%s' was given nothing to pack into",
+                            cfi_method_name(p->name));
     }
-    pack_resolve(p, o, &r);
+    if (p->pack == NULL) {
+        return cfi_pack_drain(p, o, in, n, ar, out, out_n, err);
+    }
+    cfi_pack_resolve(p, o, &r);
     if (!p->pack(p, &r, in, n, ar, &made, &made_n, &inner)) {
-        if (inner.code == CF_E_MEMORY) {
-            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to pack '%s'",
-                               name_of(p->name));
-            cf_error_clear(&inner);
-            return CF_FALSE;
-        }
-        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' cannot pack this: %s",
-                           name_of(p->name), inner.message);
+        cfi_pack_refused(err, p->name, &inner);
         cf_error_clear(&inner);
         return CF_FALSE;
     }
@@ -211,7 +223,7 @@ cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o, const unsigned cha
     if (r.max_size != 0 && made_n > r.max_size) {
         return cf_error_set(err, CF_E_VALIDATE, NULL, NULL,
                             "'%s' would write more than %zu bytes (%zu)",
-                            name_of(p->name), r.max_size, made_n);
+                            cfi_method_name(p->name), r.max_size, made_n);
     }
     *out   = made;
     *out_n = made_n;
