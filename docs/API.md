@@ -3763,7 +3763,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_image_verify(const cf_image* img, cf_error* err
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_image_verify` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L761).
+Implementation: [`cf_image_verify` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L767).
 
 Holds the image's keys and values to the digest it was written with: one
 pass over it, no allocation. For a program that reads the image in place;
@@ -3798,7 +3798,7 @@ CF_NODISCARD CF_API cf_bool cf_image_at(const cf_image* img, size_t i, const cha
 CF_NODISCARD CF_API cf_bool cf_image_get(const cf_image* img, const char* key, size_t klen, cf_value* v);
 ```
 
-Implementation: [`cf_image_at` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L600), [`cf_image_get` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L636).
+Implementation: [`cf_image_at` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L607), [`cf_image_get` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L642).
 
 Guarantee: strong. A read of the image; false for an index past the end, a NULL
 image or a record that points outside it, and then `key`, `klen` and `v` are
@@ -3808,7 +3808,7 @@ unspecified.
 CF_NODISCARD CF_API cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* err);
 ```
 
-Implementation: [`cf_image_load` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L802).
+Implementation: [`cf_image_load` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L808).
 
 Load an image into a key space at a rank, which is what a source
 does, once cf_image_verify finds nothing wrong. Text values point into
@@ -3822,7 +3822,7 @@ a refusal; the image is only read, and `err` says why.
 CF_API size_t cf_source_image_state_size(void);
 ```
 
-Implementation: [`cf_source_image_state_size` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L958).
+Implementation: [`cf_source_image_state_size` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L964).
 
 Guarantee: nothrow. A size.
 
@@ -3830,7 +3830,7 @@ Guarantee: nothrow. A size.
 CF_NODISCARD CF_API cf_bool cf_source_image_mem(cf_source* s, const char* name, int rank, const char* buf, size_t n, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_image_mem` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L978).
+Implementation: [`cf_source_image_mem` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L984).
 
 From memory: a build-time image linked into the program. No file, no
 parser, no allocation - the freestanding path.
@@ -3841,7 +3841,7 @@ CF_FALSE leaves both as they were. The image is read at load, not here.
 CF_NODISCARD CF_API cf_bool cf_source_image_file(cf_source* s, const char* name, int rank, const char* path, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_image_file` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L991).
+Implementation: [`cf_source_image_file` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L997).
 
 From a file, for hosted targets.
 Guarantee: strong. As cf_source_image_mem.
@@ -3850,7 +3850,7 @@ Guarantee: strong. As cf_source_image_mem.
 CF_API const cf_error* cf_source_image_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L1000).
+Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L1006).
 
 Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
 an image source).

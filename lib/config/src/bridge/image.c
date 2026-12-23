@@ -560,6 +560,17 @@ size_t cf_image_count(const cf_image* img) {
     return (img != NULL) ? (size_t)img->count : 0;
 }
 
+/* Whether the image holds a string of `len` bytes at `off`, and its NUL.
+   Written with no sum of the two before both are known to be small: they come
+   from the file, and where size_t is 32 bits a wrapped bound passes every
+   check it was meant to fail. */
+static cf_bool image_has_text(const cf_image* img, cf_u32 off, cf_u32 len) {
+    if ((size_t)off >= img->size || (size_t)len >= img->size - (size_t)off) {
+        return CF_FALSE;
+    }
+    return (img->base[(size_t)off + len] == '\0') ? CF_TRUE : CF_FALSE;
+}
+
 static cf_bool read_value(const cf_image* img, const char* rec, cf_value* v) {
     cf_type t = (cf_type)(unsigned char)rec[0];
 
@@ -583,11 +594,7 @@ static cf_bool read_value(const cf_image* img, const char* rec, cf_value* v) {
     case CF_TYPE_TEXT: {
         cf_u32 off = (cf_u32)get_u64(rec + 8);
         cf_u32 len = get_u32(rec + 4);
-        /* Written so it cannot overflow where size_t is 32 bits: two
-           u32 values and a one can wrap there, and a wrapped bound
-           passes every check it was meant to fail. */
-        if ((size_t)off > img->size || (size_t)len + 1 > img->size - (size_t)off ||
-            img->base[(size_t)off + len] != '\0') {
+        if (!image_has_text(img, off, len)) {
             return CF_FALSE;
         }
         cf_value_text(v, img->base + off, len);
@@ -608,8 +615,7 @@ cf_bool cf_image_at(const cf_image* img, size_t i, const char** key, size_t* kle
     rec = img->index + i * IDX_SIZE;
     off = get_u32(rec);
     len = get_u32(rec + 4);
-    if ((size_t)off > img->size || (size_t)len + 1 > img->size - (size_t)off ||
-        img->base[(size_t)off + len] != '\0') {
+    if (!image_has_text(img, off, len)) {
         return CF_FALSE;
     }
     if (key != NULL) {

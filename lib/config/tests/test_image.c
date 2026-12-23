@@ -608,6 +608,14 @@ static void test_overlap(void) {
     check(!cf_image_get(&img, "short", 5, &v), "a text that does not end is refused");
     g_img.b[(v.u.t.p - img.base) + 1] = '\0';
     check(cf_image_at(&img, 0, &key, &klen, NULL) && klen == 4, "the key");
+    /* The longest length there is, after a NUL: with 32 bits a bound that adds
+       one to it wraps, and the byte it then looks at is that NUL. */
+    memcpy(save, index + 4, 4);
+    memset(index + 4, 0xff, 4);
+    index[0] = (char)(index[0] + 5);
+    check(!cf_image_at(&img, 0, NULL, NULL, NULL), "nor a length that wraps");
+    index[0] = (char)(index[0] - 5);
+    memcpy(index + 4, save, 4);
     g_img.b[(key - img.base) + 4] = 'A';
     check(!cf_image_at(&img, 0, &key, &klen, NULL), "and a key that does not");
 }
