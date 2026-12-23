@@ -475,7 +475,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-14 (the node vocabulary)
 * **size**: large
 * **version**: 2.4.0
-* **status**: done (HASH)
+* **status**: done (d86244e3)
 * **decided**:
   * **Decided: which formats.** (a) JSON and CBOR only (JSON's structure is found by a scan for `{ } [ ] , : "`; CBOR's by item heads). (b) Every text codec. **Chosen: ()**: TOML, YAML and INI's structure depends on line context and is not found without parsing (YAML's `yp_is_key` looks ahead, `yamlparse.c`). The others refuse: `CF_E_CAPABILITY`, "lazy reading is for JSON and CBOR". Rejected: (b) every text codec, because TOML, YAML and INI structure depends on line context.
   * **Names.** `typedef struct cf_lazy cf_lazy;` `CF_API cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err)` (the blob must outlive the `cf_lazy`: it is borrowed, said in the header); `cf_lazy_free`; `cf_lazy_root(const cf_lazy*)` a `cf_lazy_ref` (a small value struct: index position); `cf_lazy_member(cf_lazy_ref table, const char* name, size_t n, cf_lazy_ref* out)` (false when absent); `cf_lazy_element(cf_lazy_ref array, size_t i, cf_lazy_ref* out)`; `cf_lazy_count(cf_lazy_ref)`; `cf_lazy_value(cf_lazy_ref, cf_value*, cf_error*)` (parses that one scalar: a bad number refuses here, with its place). The index is validated at open only as far as structure goes: unbalanced brackets, a string never closed, depth past `CF_MAX_DEPTH` refuse at `cf_lazy_open`; a malformed value inside refuses when asked for, never earlier. **Said in the header and the Guide**: a lazy read accepts some documents the event read refuses, until the value is touched; the event read is the validator.
