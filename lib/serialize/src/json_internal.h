@@ -31,6 +31,9 @@ typedef char js_enc_fits[(sizeof(js_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 /* The encoder of cf_codec_json and cf_codec_json5: json_emit.c. */
 cf_bool cfi_json_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
 
+/* A finite value as JSON spells it: json_emit.c. */
+void cfi_json_put_value(cf_sink* out, const cf_value* v);
+
 #endif /* CF_WITH_JSON && CF_WITH_EMIT */
 
 #endif /* CONFIGFORGE_JSON_INTERNAL_H */

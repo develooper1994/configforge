@@ -7,7 +7,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- An internal engine that changes a document in its own bytes: a value set, added or removed is spliced in at the place the reader gives, and the result is returned only when it reads back as the document with that change and no other. CBOR and MessagePack are written again and checked the same way. No format has its editor yet (wave 6; F-3a, D-129, D-130)
+- An internal engine that changes a document in its own bytes: a value set, added or removed is spliced in, and the result is returned only when it reads back as the document with that change and no other. CBOR and MessagePack are written again and checked the same way (wave 6; F-3a, D-129, D-130)
+- JSON, JSON5 and JSONC have their editor: comments, indentation, line endings, single quotes and trailing commas stay (F-3b)
 
 ### Changed
 

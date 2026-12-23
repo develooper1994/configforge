@@ -163,6 +163,7 @@ cfi_builder_open_run
 cfi_cand_source
 cfi_doc_editor
 cfi_doc_find
+cfi_doc_home
 cfi_doc_splice
 cfi_docedit
 cfi_emit_keyspace

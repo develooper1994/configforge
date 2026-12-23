@@ -87,6 +87,16 @@ CF_NODISCARD CF_API cf_bool cfi_doc_splice(cf_doc_text* t, size_t from, size_t t
    Guarantee: nothrow. */
 CF_API size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key);
 
+/* The index of the innermost table a value at `key`, which is not there, goes
+   into, and *rest what is left of the key inside it.
+   Guarantee: nothrow. */
+CF_API size_t cfi_doc_home(const cf_doc_pos* pos, size_t npos, const char* key,
+                           const char** rest);
+
+/* The editors' `apply`, one a file: json_edit.c, for JSON and JSON5. */
+cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
+                      const cf_doc_change* ch, cf_error* err);
+
 /* `count` changes made one after another in the document `in`, read through
    `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())
    and the caller's to release, a NUL after them, and their number in *n.

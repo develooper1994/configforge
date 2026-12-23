@@ -2460,42 +2460,43 @@
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
 `lib/serialize/src/docedit.c`
-- cfi_doc_editor 23-26
-- cfi_doc_find 28-39
-- cfi_doc_splice 41-79
-- struct doc_view 84-90
-- view_free 92-97
-- no_room 99-101
-- view_path 104-134
-- view_add 136-174
-- view_list 177-203
-- view_bytes 208-234
-- view_read 236-252
-- same_path 254-256
-- path_holds 259-262
-- struct doc_format 265-270
-- same_value 272-293
-- has_type 296-314
-- set_as 317-329
-- struct doc_place 332-338
-- place_of 340-361
-- value_fits 364-390
-- change_look 393-434
-- same_node 440-450
-- is_added 454-476
-- would_change 478-483
-- change_check 487-532
-- put_added 541-559
-- put_events 562-600
-- rewrite_pass 602-609
-- rewrite 611-639
-- rewritten 643-663
-- rewrite 667-675
-- rewritten 677-681
-- change_make 686-720
-- give 723-737
-- cfi_docedit 739-788
-- cfi_docedit 792-806
+- cfi_doc_editor 31-38
+- cfi_doc_find 40-51
+- cfi_doc_home 53-68
+- cfi_doc_splice 70-108
+- struct doc_view 113-119
+- view_free 121-126
+- no_room 128-130
+- view_path 133-163
+- view_add 165-203
+- view_list 206-232
+- view_bytes 237-263
+- view_read 265-281
+- same_path 283-285
+- path_holds 288-291
+- struct doc_format 294-299
+- same_value 301-322
+- has_type 325-343
+- set_as 346-358
+- struct doc_place 361-366
+- place_of 368-389
+- value_fits 392-418
+- change_look 421-462
+- same_node 468-478
+- is_added 482-504
+- would_change 506-511
+- change_check 515-560
+- put_added 569-587
+- put_events 590-629
+- rewrite_pass 631-638
+- rewrite 640-668
+- rewritten 672-692
+- rewrite 696-704
+- rewritten 706-710
+- change_make 715-749
+- give 752-766
+- cfi_docedit 768-817
+- cfi_docedit 821-835
 `lib/serialize/src/dom.c`
 - struct dom_names 30-34
 - struct cf_dom_node 36-52
@@ -2593,6 +2594,28 @@
 - cfi_json_projection_probe 949-955
 - json5_decode 958-965
 - cfi_json_decode_insitu 968-979
+`lib/serialize/src/json_edit.c`
+- struct je_member 31-38
+- struct je_walk 40-53
+- je_blank 55-57
+- je_break 59-61
+- je_skip 64-73
+- je_token 76-99
+- je_begin 102-109
+- je_find 113-207
+- je_line 214-219
+- je_own_line 222-227
+- je_blanks 230-237
+- je_break_len 240-245
+- je_newline 248-258
+- je_tail 262-286
+- struct je_new 293-306
+- je_put 308-343
+- je_write 346-360
+- je_add_first 363-403
+- je_add_after 406-431
+- je_remove 433-471
+- cfi_json_edit 473-508
 `lib/serialize/src/json_emit.c`
 - js_indent 27-36
 - js_sep 38-46
@@ -2601,9 +2624,10 @@
 - js_enc_table 77-87
 - js_enc_array 89-91
 - js5_native_number 94-103
-- js_enc_scalar 105-143
-- js_enc_end 145-164
-- cfi_json_encoder 166-183
+- cfi_json_put_value 105-125
+- js_enc_scalar 127-148
+- js_enc_end 150-169
+- cfi_json_encoder 171-188
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-26
 - typedef js_enc_fits 29

@@ -30,6 +30,7 @@ set(cf_serialize_sources
     src/compose.c
     src/dom.c
     src/docedit.c
+    src/json_edit.c
     src/version.c)
 foreach(
   f

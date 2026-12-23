@@ -282,6 +282,7 @@ static void test_refused(void) {
         refused(c, &no, doc, &ch, CF_E_CAPABILITY, "'a.count' is in an array");
         ch = set_int("a.1.y", 3);
         refused(c, &no, doc, &ch, CF_E_CAPABILITY, "'a.1.y' is in an array");
+        ch = set_int("t.v", 1);
         refused(c, NULL, doc, &ch, CF_E_CAPABILITY, "'json' cannot be edited in place");
     }
 #endif
@@ -364,6 +365,252 @@ static void test_rewritten(const char* format) {
 }
 #endif
 
+#if CF_WITH_EMIT && CF_WITH_JSON
+
+/* ------------------------------------------------------------------ *
+ * JSON and JSON5
+ * ------------------------------------------------------------------ */
+
+static const char* const js_docs[] = {
+    "{\"a\":1,\"b\":{\"x\":true,\"y\":\"t\"},\"c\":[1,2]}",
+    "{\n  \"a\": 1,\n  \"b\": {\n    \"x\": -2.5e3,\n    \"y\": null\n  },\n"
+    "  \"c\": [\n    1,\n    {\"z\": false}\n  ]\n}\n",
+    "{\n    \"a\" : 1 ,\n    \"b\" : { \"x\" : 2 , \"y\" : 3 }\n}",
+    "{\n\t\"a\": \"}\",\n\t\"b\": {\n\t\t\"x\": \"a\\\"b,\\\\\"\n\t}\n}\n",
+    "{\r\n  \"a\": 1,\r\n  \"b\": {\r\n    \"x\": 2\r\n  }\r\n}\r\n",
+    "{\"a\": 1, \"b\": {\"x\": 2}, \"c\": 3,\n \"d\": 4, \"e\": 5}\n",
+    "{\"a\": [[1, 2], [], {\"q\": [3]}], \"b\": {}, \"s\": \"\\ud83d\\ude00\\n\"}",
+    "\xEF\xBB\xBF{\"a\": 0, \"b\": 1e-7, \"c\": 9223372036854775807}"};
+
+static const char* const js5_docs[] = {"// top\n{\n  // before a\n  a: 1, // of a\n  "
+                                       "/* b's */ 'b': {x: +2, y: .5,}, // of b\n"
+                                       "  c: [0x10, 'it\\'s', \"l\\\n2\",], /* of\n c "
+                                       "*/\n  $d: Infinity,\n  // last\n}\n// end\n",
+                                       "{a:1/*,*/,b/*:*/:2//}\n,c:NaN}",
+                                       "{\r  a: 1,\r  b: {\r    x: 2, // }\r  },\r}\r",
+                                       "\xC2\xA0{\xC2\xA0"
+                                       "a\xC2\xA0:\xC2\xA0"
+                                       "1\xC2\xA0,\xC3\xB6:\xC2\xA0"
+                                       "2\v,\fc:3\xE2\x80\xA8}"};
+
+/* Whether `s` is `of` with some bytes left out. */
+static cf_bool is_part(const char* s, const char* of) {
+    for (; *of != '\0'; ++of) {
+        if (*s == *of) {
+            ++s;
+        }
+    }
+    return (*s == '\0') ? CF_TRUE : CF_FALSE;
+}
+
+typedef struct sweep {
+    const cf_codec*      codec;
+    const cf_doc_editor* ed;
+    const char*          doc;
+    size_t               count;
+} sweep;
+
+static char* edited(const sweep* w, const cf_doc_change* ch, size_t* n) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    char*    out;
+
+    cf_blob_mem(&in, w->doc, strlen(w->doc), "doc");
+    if (!cfi_docedit(w->codec, w->ed, &in, ch, 1u, NULL, &out, n, &err)) {
+        printf("%s of '%s' in:\n%s\n%s\n", (ch->op == CF_DOC_SET) ? "set" : "unset",
+               ch->key, w->doc, err.message);
+        check(0, "an edit is taken");
+        cf_error_clear(&err);
+    }
+    return out;
+}
+
+/* One value set to each of three, and the bytes on both sides of it as they
+   were; then removed, and nothing written in its place. */
+static void sweep_value(sweep* w, const char* key, cf_bool in_array) {
+    static const char* const spelt[] = {"\"n\\\"\\\\,}\"", "-7", "null"};
+    const cf_allocator*      a       = cf_default_allocator();
+    const size_t             size    = strlen(w->doc);
+    cf_doc_change            ch;
+    char*                    out;
+    size_t                   n;
+    size_t                   i;
+
+    ++w->count;
+    for (i = 0; i < 3u; ++i) {
+        const size_t len = strlen(spelt[i]);
+        size_t       at  = 0u;
+        size_t       end = 0u;
+
+        ch = (i == 0u) ? set_text(key, "n\"\\,}") : set_int(key, -7);
+        if (i == 2u) {
+            cf_value_null(&ch.value);
+        }
+        out = edited(w, &ch, &n);
+        if (out == NULL) {
+            continue;
+        }
+        while (at < n && at < size && out[at] == w->doc[at]) {
+            ++at;
+        }
+        while (end < (n - at) && end < (size - at) &&
+               out[n - 1u - end] == w->doc[size - 1u - end]) {
+            ++end;
+        }
+        /* What differs is within the new token, and within the old one. */
+        check((n - at - end) <= len, "no more than the value is written");
+        check(memchr(w->doc + at, '\n', size - at - end) == NULL ||
+                  strstr(w->doc + at, "l\\\n2") != NULL || w->doc[at - 1u] == '"',
+              "and no line is lost");
+        check(strstr(out, spelt[i]) != NULL, "as JSON spells it");
+        a->release(a->ctx, out);
+    }
+    if (!in_array) {
+        ch  = unset(key);
+        out = edited(w, &ch, &n);
+        if (out != NULL) {
+            check(is_part(out, w->doc) && n < size,
+                  "nothing is written for a value removed");
+            a->release(a->ctx, out);
+        }
+    }
+}
+
+/* Every value under `n`, by its path. */
+static void sweep_node(sweep* w, const cf_dom_node* n, const char* path,
+                       cf_bool in_array) {
+    const cf_dom_node* m;
+    char               key[128];
+    size_t             i = 0u;
+
+    if (cf_dom_kind(n) == CF_DOM_SCALAR) {
+        sweep_value(w, path, in_array);
+        return;
+    }
+    for (m = cf_dom_first(n); m != NULL; m = cf_dom_next(m), ++i) {
+        size_t      len;
+        const char* name = cf_dom_name(m, &len);
+        cf_bool     arr  = (cf_dom_kind(n) == CF_DOM_ARRAY) ? CF_TRUE : in_array;
+
+        if (cf_dom_kind(n) == CF_DOM_ARRAY) {
+            sprintf(key, "%s.%lu", path, (unsigned long)i);
+        } else {
+            sprintf(key, "%s%s%.*s", path, (path[0] != '\0') ? "." : "", (int)len,
+                    name);
+        }
+        sweep_node(w, m, key, arr);
+    }
+}
+
+static void sweep_doc(const char* format, const char* doc) {
+    static const char* const absent[] = {"new", "b.new", "new.x.y", "b.new.y"};
+    const cf_allocator*      a        = cf_default_allocator();
+    cf_error                 err      = CF_ERROR_INIT;
+    cf_blob                  in;
+    cf_dom*                  dom;
+    sweep                    w;
+    size_t                   i;
+
+    w.codec = cf_codec_by_name(format);
+    w.ed    = cfi_doc_editor(format);
+    w.doc   = doc;
+    w.count = 0u;
+    check(w.ed != NULL, "the format has an editor");
+    cf_blob_mem(&in, doc, strlen(doc), "doc");
+    dom = cf_dom_read(w.codec, &in, NULL, &err);
+    if (dom == NULL) {
+        printf("%s\n", err.message);
+    }
+    check(dom != NULL, "the document reads");
+    sweep_node(&w, cf_dom_root(dom), "", CF_FALSE);
+    check(w.count >= 2u, "and has values");
+    for (i = 0; i < sizeof absent / sizeof absent[0]; ++i) {
+        const cf_dom_node* b  = cf_dom_find(cf_dom_root(dom), "b", 1u);
+        cf_doc_change      ch = set_int(absent[i], 5);
+        size_t             n;
+        char*              out;
+
+        if (absent[i][0] == 'b' && (b == NULL || cf_dom_kind(b) != CF_DOM_TABLE)) {
+            continue;
+        }
+        out = edited(&w, &ch, &n);
+        if (out != NULL) {
+            check(is_part(doc, out), "a member added takes nothing away");
+            a->release(a->ctx, out);
+        }
+    }
+    cf_dom_free(dom);
+    cf_error_clear(&err);
+}
+
+/* One change of a JSON5 document, exactly. */
+static void js_is(const char* doc, cf_doc_change ch, const char* want) {
+    edits(cf_codec_by_name("json5"), cfi_doc_editor("json5"), doc, &ch, 1u, want, want);
+}
+
+static void test_json(void) {
+    cf_doc_change ch;
+    size_t        i;
+
+    for (i = 0; i < sizeof js_docs / sizeof js_docs[0]; ++i) {
+        sweep_doc("json", js_docs[i]);
+        sweep_doc("json5", js_docs[i]);
+    }
+    for (i = 0; i < sizeof js5_docs / sizeof js5_docs[0]; ++i) {
+        sweep_doc("json5", js5_docs[i]);
+    }
+    /* Added: into an empty object, on one line, on lines of their own. */
+    js_is("{}", set_int("a.b", 1), "{\n  \"a\": {\"b\": 1}\n}");
+    js_is("{ }\n", set_int("a", 1), "{\n  \"a\": 1\n}\n");
+    js_is("{\"o\":{}}", set_int("o.a", 1), "{\"o\":{\"a\":1}}");
+    js_is("{\"o\": { /* c */ }}", set_int("o.a", 1), "{\"o\": { /* c */ \"a\": 1 }}");
+    js_is("{o: { // c\n}}", set_int("o.a", 1), "{o: { // c\n  \"a\": 1\n}}");
+    js_is("{\n\t\"o\": {}\n}", set_int("o.a", 1),
+          "{\n\t\"o\": {\n\t\t\"a\": 1\n\t}\n}");
+    js_is("{\n  \"o\": {\n    // none\n  }\n}", set_int("o.a", 1),
+          "{\n  \"o\": {\n    // none\n    \"a\": 1\n  }\n}");
+    js_is("{\"x\":1}", set_int("c", 2), "{\"x\":1,\"c\":2}");
+    js_is("{\"x\": 1 }", set_int("c", 2), "{\"x\": 1, \"c\": 2 }");
+    js_is("{x: 1,}", set_int("c", 2), "{x: 1, \"c\": 2,}");
+    js_is("{\n  a: 1 // of a\n  // end\n}", set_int("c.d", 2),
+          "{\n  a: 1, // of a\n  \"c\": {\"d\": 2}\n  // end\n}");
+    js_is("{\r\n  a: 1, /* of a */\r\n}", set_int("c", 2),
+          "{\r\n  a: 1, /* of a */\r\n  \"c\": 2,\r\n}");
+    js_is("{\n  a: {\n    x: 1\n  }\n}", set_int("c", 2),
+          "{\n  a: {\n    x: 1\n  },\n  \"c\": 2\n}");
+    js_is("{\n  a: 1 }", set_int("c", 2), "{\n  a: 1,\n  \"c\": 2 }");
+    js_is("{\n  a: 1 /* of\n a */\n}", set_int("c", 2),
+          "{\n  a: 1,\n  \"c\": 2 /* of\n a */\n}");
+    /* Removed: with its comma, its line and that line's comment. */
+    js_is("{\"a\":1}", unset("a"), "{}");
+    js_is("{\n  \"a\": 1\n}\n", unset("a"), "{}\n");
+    js_is("{ a: 1, }", unset("a"), "{}");
+    js_is("{\n  // kept\n  a: 1\n}", unset("a"), "{\n  // kept\n}");
+    js_is("{\"a\": 1, \"b\": 2}", unset("a"), "{\"b\": 2}");
+    js_is("{\"a\": 1, \"b\": 2}", unset("b"), "{\"a\": 1}");
+    js_is("{\"a\": 1, /* b's */ \"b\": 2}", unset("b"), "{\"a\": 1 /* b's */ }");
+    js_is("{\n  a: 1, // of a\n  // before b\n  b: 2 // of b\n}\n", unset("b"),
+          "{\n  a: 1 // of a\n  // before b\n}\n");
+    js_is("{\n  a: 1, // of a\n  b: 2, // of b\n}\n", unset("a"),
+          "{\n  b: 2, // of b\n}\n");
+    js_is("{\n  a: 1, b: 2,\n  c: 3\n}", unset("b"), "{\n  a: 1, \n  c: 3\n}");
+    js_is("{o: {a: 1}, b: 2}", unset("o.a"), "{o: {}, b: 2}");
+    /* Changed. */
+    js_is("{a: [1, 'x' /* x */]}", set_text("a.1", "y"), "{a: [1, \"y\" /* x */]}");
+    js_is("{'a': +0x1F,}", set_int("a", 3), "{'a': 3,}");
+    /* Of two members of one name the engine edits neither. */
+    ch = set_int("a", 1);
+    refused(cf_codec_by_name("json5"), cfi_doc_editor("json5"), "{a: 1, a: 2}", &ch,
+            CF_E_KEY, "more than once");
+#if CF_WITH_REAL
+    ch = set_int("a", 1);
+    cf_value_real(&ch.value, 1e308 * 10.0);
+    refused(cf_codec_by_name("json5"), cfi_doc_editor("json5"), "{a: 1}", &ch,
+            CF_E_CAPABILITY, "not finite");
+#endif
+}
+#endif
+
 static void test_splice(void) {
     cf_doc_text t;
 
@@ -431,6 +678,9 @@ int main(void) {
 #endif
 #if CF_WITH_EMIT && CF_WITH_JSON && CF_WITH_MSGPACK
     test_rewritten("msgpack");
+#endif
+#if CF_WITH_EMIT && CF_WITH_JSON
+    test_json();
 #endif
     (void)cf_oom_sweep("cfi_docedit", try_edit, NULL);
 #else

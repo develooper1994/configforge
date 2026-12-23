@@ -102,11 +102,31 @@ static cf_bool js5_native_number(const char* p, size_t n) {
                : CF_FALSE;
 }
 
+void cfi_json_put_value(cf_sink* out, const cf_value* v) {
+    char   tmp[CF_VALUE_TEXT_MAX];
+    size_t len;
+
+    switch (v->type) {
+    case CF_TYPE_TEXT:
+        cf_sink_json_string(out, v->u.t.p, v->u.t.n);
+        break;
+    case CF_TYPE_NULL:
+        cf_sink_puts(out, "null");
+        break;
+    case CF_TYPE_BOOL:
+        cf_sink_puts(out, v->u.b ? "true" : "false");
+        break;
+    case CF_TYPE_INT:
+    case CF_TYPE_REAL:
+        len = cf_value_to_text(v, tmp, sizeof tmp);
+        cf_sink_write(out, tmp, len);
+        break;
+    }
+}
+
 static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                              cf_bool textual, const cf_loc* at) {
     js_enc* e = (js_enc*)ctx;
-    char    tmp[CF_VALUE_TEXT_MAX];
-    size_t  len;
 
     (void)at;
     if (cfi_value_nonfinite(v)) {
@@ -115,29 +135,14 @@ static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     js_sep(e);
     js_name(e, name, n);
 
-    switch (v->type) {
-    case CF_TYPE_TEXT:
-        if (textual == CFI_TEXTUAL_NUMBER) {
-            return cfi_sink_literal(e->out, v->u.t.p, v->u.t.n);
-        }
-        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
-            js5_native_number(v->u.t.p, v->u.t.n)) {
-            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
-        } else {
-            cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
-        }
-        break;
-    case CF_TYPE_NULL:
-        cf_sink_puts(e->out, "null");
-        break;
-    case CF_TYPE_BOOL:
-        cf_sink_puts(e->out, v->u.b ? "true" : "false");
-        break;
-    case CF_TYPE_INT:
-    case CF_TYPE_REAL:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(e->out, tmp, len);
-        break;
+    if (v->type == CF_TYPE_TEXT && textual == CFI_TEXTUAL_NUMBER) {
+        return cfi_sink_literal(e->out, v->u.t.p, v->u.t.n);
+    }
+    if (v->type == CF_TYPE_TEXT && (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 &&
+        textual && js5_native_number(v->u.t.p, v->u.t.n)) {
+        cf_sink_write(e->out, v->u.t.p, v->u.t.n);
+    } else {
+        cfi_json_put_value(e->out, v);
     }
     return CF_TRUE;
 }

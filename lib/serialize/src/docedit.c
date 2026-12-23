@@ -20,9 +20,21 @@
 #include <stddef.h>
 #include <string.h>
 
+/* A format's `apply`, by the name of its codec. */
+static const cf_doc_editor doc_editors[] = {
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM
+    {"json", cfi_json_edit},
+    {"json5", cfi_json_edit},
+#endif
+    {NULL, NULL}};
+
 const cf_doc_editor* cfi_doc_editor(const char* format) {
-    (void)format;
-    return NULL;
+    const cf_doc_editor* e = doc_editors;
+
+    while (e->format != NULL && strcmp(e->format, format) != 0) {
+        ++e;
+    }
+    return (e->format != NULL) ? e : NULL;
 }
 
 size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key) {
@@ -36,6 +48,23 @@ size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key) {
         }
     }
     return 0u;
+}
+
+size_t cfi_doc_home(const cf_doc_pos* pos, size_t npos, const char* key,
+                    const char** rest) {
+    const size_t len  = strlen(key);
+    size_t       home = 0u;
+    size_t       i;
+
+    for (i = 1u; i < npos; ++i) {
+        if (pos[i].kind == CF_DOM_TABLE && pos[i].plen >= pos[home].plen &&
+            pos[i].plen < len && key[pos[i].plen] == '.' &&
+            memcmp(pos[i].path, key, pos[i].plen) == 0) {
+            home = i;
+        }
+    }
+    *rest = key + ((home != 0u) ? (pos[home].plen + 1u) : 0u);
+    return home;
 }
 
 cf_bool cfi_doc_splice(cf_doc_text* t, size_t from, size_t to, const char* bytes,
@@ -331,7 +360,6 @@ static cf_bool set_as(const doc_format* f, const cf_value* set, const cf_value* 
 /* What the document says of a change's key. */
 typedef struct doc_place {
     size_t at;       /* the value, or 0 */
-    size_t in;       /* the innermost table that holds the key */
     size_t array;    /* an array that holds it, or 0 */
     size_t scalar;   /* a value it is inside, or 0 */
     size_t matching; /* how many nodes have the key itself */
@@ -353,8 +381,8 @@ static void place_of(const doc_view* v, const char* key, doc_place* p) {
                 p->array = i;
             } else if (e->kind == CF_DOM_SCALAR) {
                 p->scalar = i;
-            } else if (e->plen >= v->pos[p->in].plen) {
-                p->in = i;
+            } else {
+                /* A table: cfi_doc_home. */
             }
         }
     }
@@ -561,17 +589,18 @@ static cf_bool put_added(const cf_doc_sink* s, const char* rest, const cf_value*
 /* The document's events with the change in them. */
 static cf_bool put_events(const cf_doc_sink* s, const doc_view* v, const doc_place* p,
                           const cf_doc_change* ch) {
-    size_t  in = 0u;
-    size_t  i  = 1u;
-    cf_bool ok = s->begin_table(s->ctx, NULL, 0u);
+    const char*  rest;
+    const size_t home = cfi_doc_home(v->pos, v->n, ch->key, &rest);
+    size_t       in   = 0u;
+    size_t       i    = 1u;
+    cf_bool      ok   = s->begin_table(s->ctx, NULL, 0u);
 
     while (ok) {
         const cf_doc_pos* e = (i < v->n) ? &v->pos[i] : NULL;
 
         if (e == NULL || e->up != in) {
-            if (p->at == 0u && in == p->in) {
-                ok = put_added(s, ch->key + ((in != 0u) ? (v->pos[in].plen + 1u) : 0u),
-                               &ch->value);
+            if (p->at == 0u && in == home) {
+                ok = put_added(s, rest, &ch->value);
             }
             ok = (cf_bool)(ok && s->end(s->ctx));
             if (in == 0u) {
