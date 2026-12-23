@@ -509,7 +509,8 @@ int main(void) {
 
 #else
 
-#if !CF_WITH_COMPRESS && CF_WITH_EMIT && CF_WITH_JSON
+#if !CF_WITH_COMPRESS && CF_WITH_EMIT && CF_WITH_JSON &&                               \
+    !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 /* Whether the file is the four bytes that were there. */
 static cf_bool untouched(const char* path) {
     char    got[8] = "";
@@ -557,7 +558,8 @@ int main(void) {
     cf_builder* b   = begin();
     cf_config*  c;
 
-#if !CF_WITH_COMPRESS && CF_WITH_EMIT && CF_WITH_JSON
+#if !CF_WITH_COMPRESS && CF_WITH_EMIT && CF_WITH_JSON &&                               \
+    !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
     test_named_packed();
 #endif
 #if !CF_WITH_COMPRESS

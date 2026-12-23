@@ -2091,7 +2091,7 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_unpacker* cf_xz_unpacker(void);
 ```
 
-Implementation: [`cf_xz_unpacker` (lib/compress/src/xz.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/xz.c#L223).
+Implementation: [`cf_xz_unpacker` (lib/compress/src/xz.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/xz.c#L254).
 
 xz, through liblzma 5.2.0 or later, never 5.6.0 or 5.6.1 (CVE-2024-3094):
 every stream of the input, its check verified, and bytes after the last one

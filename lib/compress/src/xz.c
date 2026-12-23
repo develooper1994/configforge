@@ -1,9 +1,10 @@
 /*
  * xz.c - .xz files through liblzma, read (Y-22-m, D-203). liblzma's own
  * decoder reads the streams, checks them and holds itself to a bound on its
- * memory; here is the loop around it. It works in an arena of its own, freed
- * before the call returns, so that a dictionary of megabytes does not stay
- * with the document.
+ * memory; here is the loop around it. Its memory comes from the arena's
+ * allocator and goes back when liblzma gives it back, zeroed: a bound on what
+ * it holds at once says nothing of an arena, which would keep each stream's
+ * dictionary beside the next.
  *
  * Without CF_WITH_LZMA the method is still there, so a program links and
  * detects a .xz file by name, and unpacking says which option it needs.
@@ -53,16 +54,43 @@ typedef struct xz_run {
     size_t         most; /* one byte past the limit: enough to refuse */
 } xz_run;
 
+/* Before each block of liblzma's, its size: a block goes back zeroed, as an
+   arena's does. */
+#define XZ_HEAD 16u
+
+/* Through a pointer the compiler must read, so that zeroing what is about to
+   be freed is not dropped. */
+static void* (*const volatile xz_memset)(void*, int, size_t) = memset;
+
 static void* xz_alloc(void* ctx, size_t items, size_t size) {
-    if (size != 0 && items > XZ_SIZE_MAX / size) {
+    const cf_allocator* a = (const cf_allocator*)ctx;
+    unsigned char*      p;
+    size_t              n;
+
+    if (size != 0 && items > (XZ_SIZE_MAX - XZ_HEAD) / size) {
         return NULL;
     }
-    return cf_arena_alloc((cf_arena*)ctx, items * size);
+    n = items * size;
+    p = (unsigned char*)a->alloc(a->ctx, n + XZ_HEAD);
+    if (p == NULL) {
+        return NULL;
+    }
+    memcpy(p, &n, sizeof n);
+    return p + XZ_HEAD;
 }
 
 static void xz_free(void* ctx, void* p) {
-    (void)ctx;
-    (void)p;
+    const cf_allocator* a = (const cf_allocator*)ctx;
+    unsigned char*      block;
+    size_t              n;
+
+    if (p == NULL) {
+        return;
+    }
+    block = (unsigned char*)p - XZ_HEAD;
+    memcpy(&n, block, sizeof n);
+    (void)xz_memset(block, 0, n + XZ_HEAD);
+    a->release(a->ctx, block);
 }
 
 /* The liblzma in use, which a shared one can change after the build. */
@@ -163,8 +191,9 @@ static cf_bool xz_unpack(const cf_unpacker* self, const cf_unpack_options* o,
                          const unsigned char* in, size_t n, size_t limit, cf_arena* ar,
                          unsigned char** out, size_t* out_n, cf_error* err) {
     static const lzma_stream fresh = LZMA_STREAM_INIT;
+    const cf_allocator*      a     = cf_arena_allocator(ar);
+    cf_allocator             from;
     lzma_allocator           own;
-    cf_arena*                work;
     lzma_ret                 rc;
     xz_run                   x;
     cf_bool                  ok;
@@ -173,13 +202,16 @@ static cf_bool xz_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     if (!xz_version_ok(err)) {
         return CF_FALSE;
     }
-    work = cf_arena_new(cf_arena_allocator(ar), 0);
-    if (work == NULL) {
+    if (a == NULL) {
+        a = cf_default_allocator(); /* a fixed arena has none to lend */
+    }
+    if (a == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for liblzma");
     }
+    from          = *a;
     own.alloc     = xz_alloc;
     own.free      = xz_free;
-    own.opaque    = work;
+    own.opaque    = &from;
     x.s           = fresh;
     x.s.allocator = &own;
     x.s.next_in   = in;
@@ -195,7 +227,6 @@ static cf_bool xz_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     ok = (rc == LZMA_OK) ? xz_streams(&x, n, o->window, err)
                          : xz_refuse(&x, rc, o->window, err);
     lzma_end(&x.s);
-    cf_arena_free(work);
     *out   = x.out;
     *out_n = x.used;
     return ok;

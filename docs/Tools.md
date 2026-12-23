@@ -1073,7 +1073,7 @@ server was given, its values, and each condition it was not given with the
 reason:
 
 ```text
-query: postgres:stock/inventory.registrations: SELECT name, port::int8 FROM inventory.registrations WHERE port = $1 [$1 = 444]
+query: postgres:stock/inventory.registrations: SELECT name, port FROM inventory.registrations WHERE port = $1 [$1 = 444]
 ```
 
 The [limits](#running-and-limits) of a source hold for what the server

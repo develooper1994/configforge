@@ -51,25 +51,24 @@ typedef struct pg_state {
    has no value that keeps all of it. */
 typedef struct pg_type {
     const char* name;
-    const char* as; /* the cast that makes its binary form one of four */
+    Oid         oid; /* what the server says a result is; it never changes */
     const char* staged;
     q_dkind     kind;
     q_push      push;
 } pg_type;
 
-static const pg_type pg_types[] = {
-    {"int2", "::int8", "INTEGER", Q_D_INT, Q_PUSH_INT},
-    {"int4", "::int8", "INTEGER", Q_D_INT, Q_PUSH_INT},
-    {"int8", "", "INTEGER", Q_D_INT, Q_PUSH_INT},
-    {"bool", "", "INTEGER", Q_D_INT, Q_PUSH_BOOL},
+static const pg_type pg_types[] = {{"int2", 21u, "INTEGER", Q_D_INT, Q_PUSH_INT},
+                                   {"int4", 23u, "INTEGER", Q_D_INT, Q_PUSH_INT},
+                                   {"int8", 20u, "INTEGER", Q_D_INT, Q_PUSH_INT},
+                                   {"bool", 16u, "INTEGER", Q_D_INT, Q_PUSH_BOOL},
 #if CF_WITH_REAL
-    {"float4", "::float8", "REAL", Q_D_REAL, Q_PUSH_NULL},
-    {"float8", "", "REAL", Q_D_REAL, Q_PUSH_NULL},
+                                   {"float4", 700u, "REAL", Q_D_REAL, Q_PUSH_NULL},
+                                   {"float8", 701u, "REAL", Q_D_REAL, Q_PUSH_NULL},
 #endif
-    {"text", "", "TEXT", Q_D_TEXT, Q_PUSH_TEXT},
-    {"varchar", "", "TEXT", Q_D_TEXT, Q_PUSH_TEXT},
-    {"bpchar", "", "TEXT", Q_D_TEXT, Q_PUSH_NULL},
-    {"bytea", "", "BLOB", Q_D_BLOB, Q_PUSH_NULL}};
+                                   {"text", 25u, "TEXT", Q_D_TEXT, Q_PUSH_TEXT},
+                                   {"varchar", 1043u, "TEXT", Q_D_TEXT, Q_PUSH_TEXT},
+                                   {"bpchar", 1042u, "TEXT", Q_D_TEXT, Q_PUSH_NULL},
+                                   {"bytea", 17u, "BLOB", Q_D_BLOB, Q_PUSH_NULL}};
 
 static const pg_type* type_of(const char* name) {
     size_t i;
@@ -501,7 +500,6 @@ static void scan_sql(cf_sink* out, pg_state* s, const q_scan* want) {
         }
         cf_sink_puts(out, (n == 0) ? "" : ", ");
         cf_sink_puts(out, PQgetvalue(s->desc, (int)i, 1));
-        cf_sink_puts(out, t->as);
         /* Sent and not read: its values are nobody's to refuse. */
         if (read) {
             s->from[i] = n;
@@ -599,10 +597,10 @@ static int pg_scan(void* state, const q_scan* want, char* err, size_t cap) {
                 : said(s, "cannot start the scan", PQerrorMessage(s->conn), err, cap);
 }
 
-/* `n` bytes, the first the most significant, as an integer in two's
+/* `n` bytes, 1 to 8, the first the most significant, as an integer in two's
    complement. */
 static cf_i64 big_endian(const char* p, size_t n) {
-    cf_u64 v = 0u;
+    cf_u64 v = (((unsigned char)p[0] & 0x80u) != 0u) ? ~(cf_u64)0 : 0u;
     cf_i64 out;
     size_t i;
 
@@ -623,7 +621,23 @@ static int is_nan(cf_i64 bits) {
 }
 #endif
 
-/* One value of the row in the binary form its cast has: 0, or 2 when it is
+/* The bytes of a number of the type. */
+static size_t width_of(const pg_type* t) {
+    switch (t->oid) {
+    case 16u: /* bool */
+        return 1u;
+    case 21u: /* int2 */
+        return 2u;
+    case 23u:  /* int4 */
+    case 700u: /* float4 */
+        return 4u;
+    default:
+        break;
+    }
+    return 8u;
+}
+
+/* One value of the row in the binary form of its type: 0, or 2 when it is
    not in that form or is no value here. */
 static int pg_datum(const pg_state* s, int at, const pg_type* t, q_datum* d) {
     if (t == NULL) {
@@ -634,7 +648,7 @@ static int pg_datum(const pg_state* s, int at, const pg_type* t, q_datum* d) {
     d->kind = t->kind;
     switch (t->kind) {
     case Q_D_INT:
-        if (d->n != ((t->push == Q_PUSH_BOOL) ? 1u : 8u)) {
+        if (d->n != width_of(t)) {
             return 2;
         }
         d->i = big_endian(d->p, d->n);
@@ -644,11 +658,16 @@ static int pg_datum(const pg_state* s, int at, const pg_type* t, q_datum* d) {
     {
         cf_i64 bits;
 
-        if (d->n != 8u) {
+        if (d->n != width_of(t)) {
             return 2;
         }
-        bits = big_endian(d->p, 8u);
-        memcpy(&d->r, &bits, sizeof d->r);
+        bits = big_endian(d->p, d->n);
+        if (d->n == 4u) {
+            d->r = cf_f64_from_f32_bits((cf_u32)((cf_u64)bits & 0xffffffffu));
+            memcpy(&bits, &d->r, sizeof bits);
+        } else {
+            memcpy(&d->r, &bits, sizeof d->r);
+        }
         if (is_nan(bits)) {
             return 2; /* SQLite has none: it would be NULL */
         }
@@ -664,16 +683,54 @@ static int pg_datum(const pg_state* s, int at, const pg_type* t, q_datum* d) {
     return 0;
 }
 
+/* Whether the columns read still have the types that the table was described
+   with: nothing held it between the two questions. */
+static int same_types(const pg_state* s, char* err, size_t cap) {
+    size_t i;
+
+    for (i = 0; i < s->count; ++i) {
+        const pg_type* t = column_type(s, i);
+
+        if (s->from[i] >= 0 && t != NULL && PQftype(s->rows, s->from[i]) != t->oid) {
+            (void)cf_fmt(err, cap,
+                         "%s: the type of the column '%s' changed while it was read",
+                         s->e->locator, s->column[i].name);
+            return 2;
+        }
+    }
+    return 0;
+}
+
+/* The bytes of the row's values, the unread ones too, into the source's. */
+static int count_input(pg_state* s, char* err, size_t cap) {
+    const int fields = PQnfields(s->rows);
+    int       at;
+
+    for (at = 0; at < fields; ++at) {
+        const size_t n = (size_t)PQgetlength(s->rows, 0, at);
+
+        if (n > s->b->lim->table_bytes - s->input) {
+            (void)cf_fmt(err, cap, "%s: more than %zu bytes, the limit of a source",
+                         s->e->locator, s->b->lim->table_bytes);
+            return 2;
+        }
+        s->input += n;
+    }
+    return 0;
+}
+
 static int pg_next(void* state, q_batch* out, char* err, size_t cap) {
-    pg_state*       s   = (pg_state*)state;
-    const q_limits* lim = s->b->lim;
-    size_t          i;
-    int             rc;
+    pg_state* s = (pg_state*)state;
+    size_t    i;
+    int       rc;
 
     PQclear(s->rows);
     out->at   = s->row;
     out->rows = 0u;
     rc        = pg_result(s, &s->rows, err, cap);
+    if (rc == 0 && s->rows != NULL && s->given == 0u) {
+        rc = same_types(s, err, cap);
+    }
     /* The last result of a scan has no row, only its end. */
     if (rc != 0 || s->rows == NULL || PQntuples(s->rows) == 0) {
         return rc;
@@ -681,6 +738,9 @@ static int pg_next(void* state, q_batch* out, char* err, size_t cap) {
     if (++s->given > Q_MAX_ROWS) {
         (void)cf_fmt(err, cap, "%s: more than %d rows, the limit of a source",
                      s->e->locator, (int)Q_MAX_ROWS);
+        return 2;
+    }
+    if (count_input(s, err, cap) != 0) {
         return 2;
     }
     memset(s->row, 0, s->count * sizeof *s->row);
@@ -695,12 +755,6 @@ static int pg_next(void* state, q_batch* out, char* err, size_t cap) {
                          s->e->locator, s->column[i].name);
             return 2;
         }
-        if (d->n > lim->table_bytes - s->input) {
-            (void)cf_fmt(err, cap, "%s: more than %zu bytes, the limit of a source",
-                         s->e->locator, lim->table_bytes);
-            return 2;
-        }
-        s->input += d->n;
         d->cost = d->n + 8u;
     }
     out->rows = 1u;
