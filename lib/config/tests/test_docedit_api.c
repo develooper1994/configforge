@@ -126,7 +126,9 @@ static void test_bytes(void) {
         say(!run("toml", "a = ", NULL, 0u, CF_COMMENTS_KEEP), "no document");
     }
     say(!run("nosuch", doc, NULL, 0u, CF_COMMENTS_KEEP), "no format");
-    has(got, "no format called 'nosuch'", "in those words");
+    has(got,
+        cf_has_feature("docedit") ? "no format called 'nosuch'" : "CF_WITH_DOCEDIT",
+        "in those words");
     say(!cf_docedit_bytes("toml", NULL, 3u, NULL, 0u, &out, &n, NULL, &err),
         "no bytes");
     say(!cf_docedit_bytes("toml", "a=1", 3u, NULL, 0u, NULL, &n, NULL, &err),

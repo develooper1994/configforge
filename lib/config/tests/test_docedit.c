@@ -37,6 +37,7 @@ static wrong  how     = RIGHT;
 static int    reached = 0;
 static size_t seen_at = 0; /* the first value's place */
 
+#if CF_WITH_DOCEDIT
 static size_t line_end(const cf_doc_text* t, size_t at) {
     while (at < t->n && t->p[at] != '\n') {
         ++at;
@@ -102,6 +103,18 @@ static cf_bool kv_apply(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     }
     return cfi_doc_splice(t, from, to, text, n);
 }
+#else
+static cf_bool kv_apply(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
+                        const cf_doc_change* ch, cf_error* err) {
+    (void)t;
+    (void)ch;
+    (void)err;
+    (void)how;
+    ++reached;
+    seen_at = (npos > 1u) ? pos[1].byte : 0u;
+    return CF_FALSE;
+}
+#endif
 
 static const cf_doc_editor kv_editor = {"kv", kv_apply, CF_FALSE};
 

@@ -65,6 +65,8 @@ const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec) {
                                                     : NULL;
 }
 
+#if CF_WITH_DOCEDIT
+
 size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key) {
     const size_t len = strlen(key);
     size_t       i;
@@ -308,8 +310,6 @@ cf_bool cfi_doc_drop(cf_doc_text* t, const cf_doc_member* m, char comment) {
     }
     return CF_TRUE;
 }
-
-#if CF_WITH_DOCEDIT
 
 /* The document read once: its tree, and its nodes in one list. */
 typedef struct doc_view {

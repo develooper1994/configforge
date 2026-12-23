@@ -4,11 +4,22 @@
  * replaced, with no rule of its own. C89.
  */
 
+#include "configforge/cf_build_options.h"
 #include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_platform_file.h"
 
 #include <string.h>
+
+void cf_docedit_options_init(cf_docedit_options* o) {
+    if (o != NULL) {
+        (void)memset(o, 0, sizeof *o);
+        o->size     = sizeof *o;
+        o->comments = CF_COMMENTS_KEEP;
+    }
+}
+
+#if CF_WITH_DOCEDIT
 
 /* The least a cf_docedit_options may be: the members of its first release. */
 #define DOCEDIT_OPTIONS_FLOOR sizeof(cf_docedit_options)
@@ -25,14 +36,6 @@ struct cf_docedit {
     cf_error           first; /* the first refused change, which commit reports */
     cf_bool            failed;
 };
-
-void cf_docedit_options_init(cf_docedit_options* o) {
-    if (o != NULL) {
-        (void)memset(o, 0, sizeof *o);
-        o->size     = sizeof *o;
-        o->comments = CF_COMMENTS_KEEP;
-    }
-}
 
 static cf_bool docedit_options(cf_docedit_options* to, const cf_docedit_options* o,
                                cf_error* err) {
@@ -311,3 +314,95 @@ void cf_docedit_abort(cf_docedit* e) {
         cf_arena_free(e->ar);
     }
 }
+
+#else /* !CF_WITH_DOCEDIT */
+
+/* No edit is ever open: every call but these two is given NULL. */
+static cf_bool docedit_none(cf_error* err) {
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "a document's edit, and this build was compiled without "
+                        "CF_WITH_DOCEDIT");
+}
+
+cf_bool cf_docedit_bytes(const char* format, const char* in, size_t n,
+                         const cf_doc_change* ch, size_t count, char** out,
+                         size_t* outn, const cf_docedit_options* o, cf_error* err) {
+    (void)format;
+    (void)in;
+    (void)n;
+    (void)ch;
+    (void)count;
+    (void)o;
+    if (out != NULL) {
+        *out = NULL;
+    }
+    if (outn != NULL) {
+        *outn = 0u;
+    }
+    return docedit_none(err);
+}
+
+void cf_docedit_free(char* out) {
+    (void)out;
+}
+
+cf_docedit* cf_docedit_open(const char* path, const char* format,
+                            const cf_docedit_options* o, cf_error* err) {
+    (void)path;
+    (void)format;
+    (void)o;
+    (void)docedit_none(err);
+    return NULL;
+}
+
+cf_bool cf_docedit_set_text(cf_docedit* e, const char* key, const char* value) {
+    (void)e;
+    (void)key;
+    (void)value;
+    return CF_FALSE;
+}
+
+cf_bool cf_docedit_set_int(cf_docedit* e, const char* key, cf_i64 value) {
+    (void)e;
+    (void)key;
+    (void)value;
+    return CF_FALSE;
+}
+
+cf_bool cf_docedit_set_bool(cf_docedit* e, const char* key, cf_bool value) {
+    (void)e;
+    (void)key;
+    (void)value;
+    return CF_FALSE;
+}
+
+#if CF_WITH_REAL
+cf_bool cf_docedit_set_real(cf_docedit* e, const char* key, double value) {
+    (void)e;
+    (void)key;
+    (void)value;
+    return CF_FALSE;
+}
+#endif
+
+cf_bool cf_docedit_unset(cf_docedit* e, const char* key) {
+    (void)e;
+    (void)key;
+    return CF_FALSE;
+}
+
+size_t cf_docedit_count(const cf_docedit* e) {
+    (void)e;
+    return 0u;
+}
+
+cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err) {
+    (void)e;
+    return docedit_none(err);
+}
+
+void cf_docedit_abort(cf_docedit* e) {
+    (void)e;
+}
+
+#endif /* CF_WITH_DOCEDIT */
