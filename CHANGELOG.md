@@ -21,6 +21,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON, JSON5 and `.properties` read as a stream; a string, a number or a line longer than the window is gathered, and a refusal names the place the whole read names (M-7, D-173)
 - INI and TOML read as a stream; an array of tables reopened after another table is refused there, as a stream is read once (M-8, D-173)
 - YAML read as a stream; `CF_STREAM` for a file source: the file is read a window at a time, and whole where its format has no stream (M-9, D-174)
+- `CF_WITH_STREAM` (on; off in `minimal`, `embedded-json` and `embedded-cbor`, whose program is 7 KB smaller for it): the window readers left out of the build, and a stream read whole (L-34)
 - `configforge codec train`: a zstd dictionary from files of one kind, and what it is worth on them (Y-49)
 - `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
 

@@ -146,7 +146,7 @@ static cf_bool mp_fits(mp_scan* s, size_t start, cf_u64 n, size_t unit,
     if (n <= (cf_u64)(mp_left(s) / unit)) {
         return CF_TRUE;
     }
-    if (s->v.w != NULL) {
+    if (cfi_streamed(s->v.w)) {
         cfi_view_fill(&s->v, n * (cf_u64)unit);
         if (n <= (cf_u64)(mp_left(s) / unit) ||
             mp_left(s) >= (size_t)CF_STREAM_WINDOW) {
@@ -229,7 +229,7 @@ static cf_bool mp_gather(mp_scan* s, size_t start, cf_u64 n, cfi_gather* g) {
    `kept` for longer. */
 static cf_bool mp_str_bytes(mp_scan* s, size_t start, cf_u64 n, cfi_gather* g,
                             cf_bool kept, const char** p, size_t* len) {
-    if (s->v.w != NULL && (kept || n > (cf_u64)CF_STREAM_WINDOW)) {
+    if (cfi_streamed(s->v.w) && (kept || n > (cf_u64)CF_STREAM_WINDOW)) {
         if (!mp_gather(s, start, n, g)) {
             return CF_FALSE;
         }
@@ -596,7 +596,7 @@ static cf_bool mp_document(mp_scan* s) {
     if (cfi_view_has(&s->v, 1u)) {
         return mp_fail(s, mp_at(s), CF_REASON_TRAILING, "data after the document");
     }
-    return (cf_bool)(s->v.w == NULL || !cfi_window_failed(s->v.w));
+    return (cf_bool)(!cfi_streamed(s->v.w) || !cfi_window_failed(s->v.w));
 }
 
 static cf_bool mp_decode_with(const cf_blob* in, const cf_doc_sink* out,
@@ -614,6 +614,7 @@ static cf_bool mp_decode_with(const cf_blob* in, const cf_doc_sink* out,
     return mp_document(&s);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool mp_decode_stream(const cf_codec* self, cf_feed* in,
                                 const cf_doc_sink* out, cf_error* err) {
@@ -634,6 +635,10 @@ static cf_bool mp_decode_stream(const cf_codec* self, cf_feed* in,
     s.err    = err;
     return mp_document(&s);
 }
+#define MP_STREAM mp_decode_stream
+#else
+#define MP_STREAM NULL
+#endif
 
 static cf_bool mp_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     return mp_decode_with(in, out, CF_FALSE, err);
@@ -658,7 +663,7 @@ const cf_codec cf_codec_msgpack = {sizeof(cf_codec),
                                    sizeof(mp_enc),
                                    NULL,
                                    NULL,
-                                   mp_decode_stream};
+                                   MP_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -672,7 +677,7 @@ const cf_codec cf_codec_msgpack = {sizeof(cf_codec),
                                    0,
                                    NULL,
                                    NULL,
-                                   mp_decode_stream};
+                                   MP_STREAM};
 
 #endif /* CF_WITH_EMIT */
 

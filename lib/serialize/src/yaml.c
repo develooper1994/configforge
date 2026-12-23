@@ -1457,6 +1457,7 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     return cf_yaml_parse(in, s.file, &ev, err);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool yaml_decode_stream(const cf_codec* self, cf_feed* in,
                                   const cf_doc_sink* out, cf_error* err) {
@@ -1476,11 +1477,12 @@ static cf_bool yaml_decode_stream(const cf_codec* self, cf_feed* in,
     return cfi_yaml_parse_window(&w, s.file, &ev, &s.size, err);
 }
 #define YAML_STREAM yaml_decode_stream
+#endif
 
 #endif /* the YAML parser */
 
 #ifndef YAML_STREAM
-#define YAML_STREAM NULL /* the libraries' are given the whole input */
+#define YAML_STREAM NULL /* a library is given the whole input */
 #endif
 
 /* ================================================================== *

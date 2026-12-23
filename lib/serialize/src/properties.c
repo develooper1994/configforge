@@ -273,6 +273,7 @@ static cf_bool prop_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     return prop_document(&s, out, err);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool prop_decode_stream(const cf_codec* self, cf_feed* in,
                                   const cf_doc_sink* out, cf_error* err) {
@@ -291,6 +292,10 @@ static cf_bool prop_decode_stream(const cf_codec* self, cf_feed* in,
     s.err  = err;
     return prop_document(&s, out, err);
 }
+#define PROP_STREAM prop_decode_stream
+#else
+#define PROP_STREAM NULL
+#endif
 
 const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       "properties",
@@ -301,6 +306,6 @@ const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       0,
                                       NULL,
                                       NULL,
-                                      prop_decode_stream};
+                                      PROP_STREAM};
 
 #endif /* CF_WITH_PROPERTIES */

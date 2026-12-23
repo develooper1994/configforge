@@ -117,9 +117,13 @@ typedef struct source_in {
 /* The document through its codec, by the way it is given. */
 static cf_bool source_decode(cf_flatten* flat, const cf_codec* codec,
                              const source_in* in, const char* path, cf_error* err) {
+#if CF_WITH_STREAM
     if (in->blob == NULL) {
         return cfi_flatten_decode_stream(flat, codec, in->feed, in->work, path, err);
     }
+#else
+    (void)path;
+#endif
 #if CF_WITH_WRITEBACK
     if (in->writeback != CF_FALSE) {
         return cfi_flatten_decode_overrides(flat, codec, in->blob, in->blob->name, err);
@@ -592,6 +596,7 @@ static cf_bool file_choose(file_state* st, cf_bool writable, unsigned packing,
     return CF_TRUE;
 }
 
+#if CF_WITH_STREAM
 /* ------------------------------------------------------------------ *
  * As a stream (D-174)
  * ------------------------------------------------------------------ */
@@ -711,6 +716,7 @@ static int file_stream(file_state* st, const cf_source* s, cf_keyspace* ks,
     }
     return ok ? 1 : 0;
 }
+#endif
 
 /* One load, with `bytes` for what is needed only while it is read (D-61). */
 static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
@@ -728,6 +734,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     if (!file_choose(st, writable, packing, &codec, bytes)) {
         return CF_FALSE;
     }
+#if CF_WITH_STREAM
     if ((st->flags & CF_STREAM) != 0 && !writable && !st->document) {
         const int r = file_stream(st, s, ks, codec, packing, bytes);
 
@@ -735,6 +742,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
             return (r == 1) ? CF_TRUE : CF_FALSE;
         }
     }
+#endif
     if (!file_bytes(st, &raw, bytes)) {
         return (st->err.code == CF_OK) ? CF_TRUE : CF_FALSE;
     }

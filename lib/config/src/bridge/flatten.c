@@ -910,6 +910,7 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
     return flatten_verdict(f, ok, blob->n, tighter, path, err);
 }
 
+#if CF_WITH_STREAM
 /* A stream's length is not known before its end, so its budget is that of the
    bytes read so far and grows with them. */
 typedef struct fl_metered {
@@ -959,6 +960,7 @@ cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed*
     f->work = NULL;
     return ok;
 }
+#endif
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {

@@ -341,7 +341,7 @@ void cfi_view_fill(cfi_view* v, cf_u64 n) {
     size_t want = (n > (cf_u64)CF_STREAM_WINDOW) ? (size_t)CF_STREAM_WINDOW : (size_t)n;
     size_t got;
 
-    if (v->w == NULL) {
+    if (!cfi_streamed(v->w)) {
         return;
     }
     cfi_window_take(v->w, (size_t)(v->p - v->base));
@@ -353,7 +353,7 @@ void cfi_view_fill(cfi_view* v, cf_u64 n) {
 }
 
 cf_bool cfi_view_ended(cfi_view* v) {
-    if (v->w != NULL) {
+    if (cfi_streamed(v->w)) {
         if (cfi_window_failed(v->w)) {
             return CF_FALSE;
         }
@@ -426,7 +426,7 @@ void cfi_text_more(cfi_text* t, size_t n) {
     const char*        p      = NULL;
     size_t             got;
 
-    if (t->w == NULL || (t->held && t->p != t->end)) {
+    if (!cfi_streamed(t->w) || (t->held && t->p != t->end)) {
         return;
     }
     if (!t->held) {
@@ -481,7 +481,7 @@ cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out, cfi_text_ends ends,
     const unsigned first = state;
     size_t         i     = 0;
 
-    if (t->w == NULL || t->held) {
+    if (!cfi_streamed(t->w) || t->held) {
         return CF_TRUE;
     }
     while (!ends(t->p, (size_t)(t->end - t->p), &i, &state)) {
@@ -558,7 +558,7 @@ int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy) {
 int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy) {
     const char* bad = NULL;
 
-    if (t->w == NULL) {
+    if (!cfi_streamed(t->w)) {
         const int r = cf_text_skip(sy, &t->tr, &t->p, t->end, &bad);
 
         return r;

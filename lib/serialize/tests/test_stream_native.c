@@ -20,8 +20,9 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                  \
-    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML
+#if CF_WITH_STREAM &&                                                                  \
+    (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
+     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML)
 
 #define WINDOW ((size_t)CF_STREAM_WINDOW)
 #define ROOM (WINDOW * 24u + 65536u)
@@ -370,7 +371,8 @@ static size_t held(const cf_codec* c, const bytes* b, const char* what) {
 
 #endif
 
-#if CF_WITH_JSON || CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML
+#if CF_WITH_STREAM && (CF_WITH_JSON || CF_WITH_PROPERTIES || CF_WITH_INI ||            \
+                       CF_WITH_TOML || CF_WITH_YAML)
 
 /* `doc` after so many `unit`s that the window ends before it, at each of its bytes
    and after it: every item and every look ahead is cut everywhere. */
@@ -396,7 +398,7 @@ static void text(bytes* b, const char* s) {
 
 #endif
 
-#if CF_WITH_JSON
+#if CF_WITH_STREAM && CF_WITH_JSON
 
 /* ------------------------------------------------------------------ *
  * JSON and JSON5
@@ -510,7 +512,7 @@ static void test_json(bytes* b) {
 
 #endif /* CF_WITH_JSON */
 
-#if CF_WITH_PROPERTIES
+#if CF_WITH_STREAM && CF_WITH_PROPERTIES
 
 /* ------------------------------------------------------------------ *
  * .properties
@@ -562,7 +564,7 @@ static void test_properties(bytes* b) {
 
 #endif /* CF_WITH_PROPERTIES */
 
-#if CF_WITH_INI
+#if CF_WITH_STREAM && CF_WITH_INI
 
 /* ------------------------------------------------------------------ *
  * INI
@@ -622,7 +624,7 @@ static void test_ini(bytes* b) {
 
 #endif /* CF_WITH_INI */
 
-#if CF_WITH_TOML
+#if CF_WITH_STREAM && CF_WITH_TOML
 
 /* ------------------------------------------------------------------ *
  * TOML
@@ -713,7 +715,7 @@ static void test_toml(bytes* b) {
 
 #endif /* CF_WITH_TOML */
 
-#if CF_WITH_YAML
+#if CF_WITH_STREAM && CF_WITH_YAML
 
 /* ------------------------------------------------------------------ *
  * YAML
@@ -796,7 +798,7 @@ static void test_yaml(bytes* b) {
 
 #endif /* CF_WITH_YAML */
 
-#if CF_WITH_CBOR
+#if CF_WITH_STREAM && CF_WITH_CBOR
 
 /* ------------------------------------------------------------------ *
  * CBOR
@@ -947,7 +949,7 @@ static void test_cbor(bytes* b) {
 
 #endif /* CF_WITH_CBOR */
 
-#if CF_WITH_MSGPACK
+#if CF_WITH_STREAM && CF_WITH_MSGPACK
 
 /* ------------------------------------------------------------------ *
  * MessagePack
@@ -1036,7 +1038,7 @@ static void test_msgpack(bytes* b) {
 
 #endif /* CF_WITH_MSGPACK */
 
-#if CF_WITH_TLV
+#if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
  * TLV
@@ -1245,8 +1247,9 @@ static void test_tlv(bytes* b) {
 #endif /* CF_WITH_TLV */
 
 int main(void) {
-#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                  \
-    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML
+#if CF_WITH_STREAM &&                                                                  \
+    (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
+     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML)
     bytes b;
 
     b.p    = (unsigned char*)malloc(ROOM);

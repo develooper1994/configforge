@@ -141,7 +141,10 @@ static void test_peak(void) {
     (void)load("cf_stream_s.json", NULL, CF_STREAM, &small);
     (void)load("cf_stream_l.json", NULL, CF_STREAM, &large);
     (void)load("cf_stream_l.json", NULL, 0u, &whole);
-    check(small > 0 && large <= small + 65536u, "the peak does not grow with the file");
+    if (cf_has_feature("stream")) {
+        check(small > 0 && large <= small + 65536u,
+              "the peak does not grow with the file");
+    }
     check(whole > PADDING, "as it does when the file is read whole");
     c = load("cf_stream_l.json", NULL, CF_STREAM, NULL);
     check(c != NULL && cf_get_int(c, "a", 0) == 1, "the first value");
@@ -221,8 +224,12 @@ static void test_reopened(void) {
         check(spill("cf_stream.toml", "[[a]]\nx = 1\n[b]\ny = 1\n[[a]]\nx = 2\n"),
               "a file that opens an array again");
         c = load("cf_stream.toml", NULL, CF_STREAM, NULL);
-        check(c == NULL, "is refused as a stream");
-        has(g_seen, "keep its [[blocks]] together", "which says what to do");
+        if (cf_has_feature("stream")) {
+            check(c == NULL, "is refused as a stream");
+            has(g_seen, "keep its [[blocks]] together", "which says what to do");
+        } else {
+            check(c != NULL, "is read, whole");
+        }
         cf_config_free(c);
         (void)remove("cf_stream.toml");
     }
@@ -271,7 +278,9 @@ static void test_meddled(void) {
                                 CF_STREAM);
     c = cf_builder_create(b, &err);
     check(c == NULL && err.code == CF_E_SOURCE, "a file that changes is refused");
-    has(err.message, "'cf_stream.own' changed while it was read", "in those words");
+    if (cf_has_feature("stream")) {
+        has(err.message, "'cf_stream.own' changed while it was read", "in those words");
+    }
     cf_config_free(c);
     (void)remove("cf_stream.own");
 }

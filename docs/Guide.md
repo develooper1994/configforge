@@ -1519,6 +1519,10 @@ is told by its content, it is compressed, it is not in UTF-8, it includes others
 or it is an overrides file - are read whole as without the flag. The flag is
 never an error.
 
+The stream readers are 7 KB of a small program. The profiles `minimal`,
+`embedded-json` and `embedded-cbor` leave them out: `CF_WITH_STREAM=ON` brings
+them back, and without them every file and every feed is read whole.
+
 ### A document as a tree
 
 A configuration is keys and values; a document is what a file holds,
@@ -2421,10 +2425,11 @@ For such a target:
 
 * turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
-  you leave out refuses by name if something still asks for it. Four
+  you leave out refuses by name if something still asks for it. Five
   options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),
   `CF_WITH_SCHEMA` (a JSON Schema as the contract), `CF_WITH_INCLUDE`
-  (`$include`, `$import` and expressions) and `CF_WITH_LIVE` (`cf_live`);
+  (`$include`, `$import` and expressions), `CF_WITH_LIVE` (`cf_live`)
+  and `CF_WITH_STREAM` (documents read a window at a time);
 * shorten the limits (`CF_KEY_MAX`, `CF_MESSAGE_MAX`, `CF_PATH_MAX`,
   `CF_MAX_DEPTH`) and set `CF_STACK_BUDGET`: the build measures every
   function's frame and says which ones do not fit and what to turn off;

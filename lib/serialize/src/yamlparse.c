@@ -129,7 +129,7 @@ static yp_place yp_here(const yp* y, const char* q) {
 
 /* Whether the feed failed: its own error is then the read's. */
 static cf_bool yp_lost(const yp* y) {
-    return (cf_bool)(y->w != NULL && cfi_window_failed(y->w));
+    return (cf_bool)(cfi_streamed(y->w) && cfi_window_failed(y->w));
 }
 
 static cf_bool yp_fail_at(yp* y, const char* q, int reason, const char* what) {
@@ -235,7 +235,7 @@ static void yp_more(yp* y) {
 /* The next line begins at y->p. */
 static void yp_line(yp* y) {
     cf_text_track_line(&y->tr, y->p);
-    if (y->p >= y->end && y->w != NULL) {
+    if (y->p >= y->end && cfi_streamed(y->w)) {
         yp_more(y);
     }
 }
@@ -441,7 +441,7 @@ static int yp_bom_document(yp* y) {
     for (;;) {
         const char* q;
 
-        if (y->p + i >= y->end && y->w != NULL) {
+        if (y->p + i >= y->end && cfi_streamed(y->w)) {
             yp_more(y);
         }
         q = y->p + i;
@@ -701,7 +701,7 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
                                (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
                                                          : "an anchor has a name");
             }
-            if (y->w != NULL) {
+            if (cfi_streamed(y->w)) {
                 /* Its line may be gone when the node is handed over, which is
                    before the next anchor is read. */
                 if (pr->alen > y->name.cap &&
@@ -743,7 +743,7 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
  * ------------------------------------------------------------------ */
 
 static cf_bool yp_put(yp* y, size_t* n, int c) {
-    if (*n + 1 >= y->cap && y->w != NULL) {
+    if (*n + 1 >= y->cap && cfi_streamed(y->w)) {
         if (!yp_grow(y, &y->buf, &y->cap, *n, *n + 2u)) {
             return CF_FALSE;
         }
@@ -1983,7 +1983,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         if (y->ntags >= YP_TAGS) {
             return yp_fail(y, CF_REASON_SYNTAX, "too many TAG directives");
         }
-        if (y->w != NULL) {
+        if (cfi_streamed(y->w)) {
             /* Its line goes: a copy. */
             char*  own = NULL;
             size_t cap = 0;

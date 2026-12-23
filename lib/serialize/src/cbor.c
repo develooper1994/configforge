@@ -376,7 +376,7 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     size_t               total = 0;
     char*                buf;
 
-    if (s->v.w != NULL &&
+    if (cfi_streamed(s->v.w) &&
         (h->indef || which == CBOR_KEY || h->arg > (cf_u64)CF_STREAM_WINDOW)) {
         return cbor_gathered(s, h, which, p, n);
     }
@@ -522,7 +522,7 @@ static cf_bool cbor_counted(cbor_scan* s, const cbor_head* h) {
     if (h->indef) {
         return CF_TRUE;
     }
-    if (s->v.w != NULL && h->arg > (cf_u64)(cbor_left(s) / 2u)) {
+    if (cfi_streamed(s->v.w) && h->arg > (cf_u64)(cbor_left(s) / 2u)) {
         cfi_view_fill(&s->v,
                       (h->arg > (cf_u64)CF_STREAM_WINDOW) ? h->arg : h->arg * 2u);
         if (cbor_left(s) >= (size_t)CF_STREAM_WINDOW) {
@@ -860,7 +860,7 @@ static cf_bool cbor_document(cbor_scan* s) {
     if (cfi_view_has(&s->v, 1u)) {
         return cbor_fail(s, cbor_at(s), CF_REASON_TRAILING, "bytes after the document");
     }
-    return (cf_bool)(s->v.w == NULL || !cfi_window_failed(s->v.w));
+    return (cf_bool)(!cfi_streamed(s->v.w) || !cfi_window_failed(s->v.w));
 }
 
 #ifdef CF_CBOR_PROJECTION_PILOT
@@ -906,6 +906,7 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     return cbor_decode_in(in, out, NULL, CF_FALSE, err);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool cbor_decode_stream(const cf_codec* self, cf_feed* in,
                                   const cf_doc_sink* out, cf_error* err) {
@@ -926,6 +927,10 @@ static cf_bool cbor_decode_stream(const cf_codec* self, cf_feed* in,
     s.v.w    = &w;
     return cbor_document(&s);
 }
+#define CBOR_STREAM cbor_decode_stream
+#else
+#define CBOR_STREAM NULL
+#endif
 
 #ifdef CF_CBOR_PROJECTION_PILOT
 cf_bool cfi_cbor_projection_pilot(const cf_blob* in, const cf_doc_sink* out,
@@ -962,7 +967,7 @@ const cf_codec cf_codec_cbor = {sizeof(cf_codec),
                                 sizeof(cbor_enc),
                                 NULL,
                                 NULL,
-                                cbor_decode_stream};
+                                CBOR_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -976,7 +981,7 @@ const cf_codec cf_codec_cbor = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                cbor_decode_stream};
+                                CBOR_STREAM};
 
 #endif /* CF_WITH_EMIT */
 

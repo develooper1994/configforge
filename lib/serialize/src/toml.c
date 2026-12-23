@@ -1755,7 +1755,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     if (s->t.p >= s->t.end) {
         return toml_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
     }
-    if (s->t.w != NULL && !toml_hold(s)) {
+    if (cfi_streamed(s->t.w) && !toml_hold(s)) {
         return CF_FALSE;
     }
     start = s->t.p;
@@ -2464,7 +2464,7 @@ static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err
     s->nsections = 0;
     s->body      = 0;
     ok           = toml_track_init(s);
-    if ((ok == CF_TRUE) && (s->track == CF_TRUE) && (s->t.w == NULL) &&
+    if ((ok == CF_TRUE) && (s->track == CF_TRUE) && (!cfi_streamed(s->t.w)) &&
         cfi_toml_has_tables(s->t.p, (size_t)(s->t.end - s->t.p))) {
         ok = toml_plan(s, &tr);
     }
@@ -2489,6 +2489,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     return toml_document(s, out, err, position, position_ctx);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool toml_decode_stream(const cf_codec* self, cf_feed* in,
                                   const cf_doc_sink* out, cf_error* err) {
@@ -2506,6 +2507,10 @@ static cf_bool toml_decode_stream(const cf_codec* self, cf_feed* in,
     s.file = (in->name != NULL) ? in->name : "<feed>";
     return toml_document(&s, out, err, NULL, NULL);
 }
+#define TOML_STREAM toml_decode_stream
+#else
+#define TOML_STREAM NULL
+#endif
 
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
@@ -2548,7 +2553,7 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 sizeof(toml_enc),
                                 NULL,
                                 NULL,
-                                toml_decode_stream};
+                                TOML_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -2561,7 +2566,7 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                toml_decode_stream};
+                                TOML_STREAM};
 
 #endif /* CF_WITH_EMIT */
 

@@ -349,7 +349,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
     size_t klimit = cf_sink_key_limit(out);
 
     memset(&run, 0, sizeof run);
-    ini_names_init(&names, out, s->t.base, (cf_bool)(s->t.w != NULL));
+    ini_names_init(&names, out, s->t.base, cfi_streamed(s->t.w));
     section_start = s->t.p;
 
     if (!out->begin_table(out->ctx, NULL, 0)) {
@@ -607,6 +607,7 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     return ini_document(&s, out, err);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool ini_decode_stream(const cf_codec* self, cf_feed* in,
                                  const cf_doc_sink* out, cf_error* err) {
@@ -624,6 +625,10 @@ static cf_bool ini_decode_stream(const cf_codec* self, cf_feed* in,
     s.file = (in->name != NULL) ? in->name : "<feed>";
     return ini_document(&s, out, err);
 }
+#define INI_STREAM ini_decode_stream
+#else
+#define INI_STREAM NULL
+#endif
 
 #if CF_WITH_EMIT
 
@@ -637,7 +642,7 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                sizeof(ini_enc),
                                NULL,
                                NULL,
-                               ini_decode_stream};
+                               INI_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -650,7 +655,7 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                0,
                                NULL,
                                NULL,
-                               ini_decode_stream};
+                               INI_STREAM};
 
 #endif /* CF_WITH_EMIT */
 

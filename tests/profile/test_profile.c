@@ -30,6 +30,7 @@ int main(int argc, char** argv) {
                     {"schema", CF_WITH_SCHEMA},
                     {"include", CF_WITH_INCLUDE},
                     {"live", CF_WITH_LIVE},
+                    {"stream", CF_WITH_STREAM},
                     {"image", CF_WITH_IMAGE},
                     {"image-share", CF_WITH_IMAGE_SHARE},
                     {"insitu", CF_WITH_INSITU},

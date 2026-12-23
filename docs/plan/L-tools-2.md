@@ -756,7 +756,7 @@ section at its end).
 ## L-34 - Build options for the parts a program can do without: document edit, schema, include, live reload
 
 * **id**: L-34
-* **goal**: `CF_WITH_DOCEDIT`, `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE` and `CF_WITH_LIVE` each take their part out of the build, and a program that calls into a part that is out is told so at run time by `CF_E_CAPABILITY`, as with the options there are.
+* **goal**: `CF_WITH_DOCEDIT`, `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE`, `CF_WITH_LIVE` and `CF_WITH_STREAM` each take their part out of the build, and a program that calls into a part that is out is told so at run time by `CF_E_CAPABILITY`, as with the options there are.
 * **why**: the maintainer asked (2026-12-23) that added features can be turned on and off from CMake. Measured at 36ef1bf0 (x86-64, gcc, `-Os`, text bytes of the object files): the document editors 21 K (`docedit.c` 9.7, `toml_edit.c` 4.6, `json_edit.c` 3.4, `ini_edit.c` 2.7, and `.properties`), `schema.c` 14.3 K, `include.c` with `expr.c` 14.5 K, `live.c` 10.4 K. None of them has an option.
 * **needs**: L-33, F-3g, F-3h
 * **size**: medium

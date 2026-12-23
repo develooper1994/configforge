@@ -445,7 +445,7 @@ static cf_bool tlv_more(tlv_scan* s, size_t at, size_t want, size_t* end, cf_boo
     const char* p = NULL;
     size_t      got;
 
-    if (s->w == NULL) {
+    if (!cfi_streamed(s->w)) {
         return CF_TRUE;
     }
     if (want > *end - at) {
@@ -642,7 +642,7 @@ static void tlv_pad(const tlv_scan* s, size_t* at, size_t end) {
 static cf_bool tlv_next(tlv_scan* s, size_t* at, size_t* end, cf_bool top) {
     size_t from;
 
-    if (s->w == NULL) {
+    if (!cfi_streamed(s->w)) {
         tlv_pad(s, at, *end);
         return CF_TRUE;
     }
@@ -1020,8 +1020,8 @@ static cf_bool tlv_element(tlv_scan* s, const cf_tlv_tag* e, const char* key,
     char                 hex[9];
     cf_value             v;
 
-    if (s->w != NULL && n > (size_t)CF_STREAM_WINDOW && !tlv_descends(s, e, tag) &&
-        !tlv_long(s, e, at, n, &p)) {
+    if (cfi_streamed(s->w) && n > (size_t)CF_STREAM_WINDOW &&
+        !tlv_descends(s, e, tag) && !tlv_long(s, e, at, n, &p)) {
         return CF_FALSE;
     }
     tlv_hex(hex, tag, tlv_tag_bytes(s->l, tag));
@@ -1131,8 +1131,8 @@ static cf_bool tlv_list(tlv_scan* s, const cf_tlv_tag* e, const cf_tlv_tag** ope
     if (*open == e) {
         return CF_TRUE;
     }
-    ended = (s->w != NULL) ? ((const size_t*)(const void*)s->ran.p)[slot]
-                           : tlv_ran_before(s, level, start, e->tag);
+    ended = (cfi_streamed(s->w)) ? ((const size_t*)(const void*)s->ran.p)[slot]
+                                 : tlv_ran_before(s, level, start, e->tag);
     if (ended != 0) {
         char hex[9];
         tlv_hex(hex, e->tag, tlv_tag_bytes(s->l, e->tag));
@@ -1172,7 +1172,7 @@ static cf_bool tlv_close(tlv_scan* s, const cf_tlv_tag** open) {
 
 /* A place for the end of each list of a stream's level, `n` tags. */
 static cf_bool tlv_lists(tlv_scan* s, size_t n) {
-    if (s->w == NULL || n == 0u) {
+    if (!cfi_streamed(s->w) || n == 0u) {
         return CF_TRUE;
     }
     if (!cf_sink_grow(s->out, &s->ran.p, &s->ran.cap, s->nran * sizeof(size_t),
@@ -1200,7 +1200,7 @@ static cf_bool tlv_over(tlv_scan* s, size_t start, cf_u32 tag, cf_u64 len,
 
 /* Nothing may follow the end tag, which ended at `at`. */
 static cf_bool tlv_done(tlv_scan* s, size_t at, size_t end) {
-    if (s->w != NULL) {
+    if (cfi_streamed(s->w)) {
         cfi_window_take(s->w, at - s->off);
         s->off = at;
         end    = at + cfi_window_skip(s->w, ~(cf_u64)0);
@@ -1301,7 +1301,7 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
                                    : CF_FALSE;
         }
         at += (size_t)len;
-        if (s->w != NULL && tlv_is_list(e)) {
+        if (cfi_streamed(s->w) && tlv_is_list(e)) {
             ((size_t*)(void*)s->ran.p)[slot] = at;
         }
     }
@@ -1362,6 +1362,7 @@ static cf_bool tlv_decode(const cf_codec* self, const cf_blob* in,
     return tlv_document(&s, (in->p != NULL) ? in->n : 0);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool tlv_decode_stream(const cf_codec* self, cf_feed* in,
                                  const cf_doc_sink* out, cf_error* err) {
@@ -1381,6 +1382,10 @@ static cf_bool tlv_decode_stream(const cf_codec* self, cf_feed* in,
     s.w     = &w;
     return tlv_document(&s, TLV_UNKNOWN_END);
 }
+#define TLV_STREAM tlv_decode_stream
+#else
+#define TLV_STREAM NULL
+#endif
 
 const cf_tlv_layout* cfi_tlv_layout_of(const cf_codec* c) {
     return (c != NULL && c->decode_self == tlv_decode) ? (const cf_tlv_layout*)c->data
@@ -1424,7 +1429,7 @@ cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size, const cf_tlv_layout* 
     out->decode_self = tlv_decode;
     out->data        = layout;
     if (out_size >= offsetof(cf_codec, decode_stream) + sizeof out->decode_stream) {
-        out->decode_stream = tlv_decode_stream;
+        out->decode_stream = TLV_STREAM;
     }
     return CF_TRUE;
 }

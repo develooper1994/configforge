@@ -1,6 +1,7 @@
 #ifndef CONFIGFORGE_WINDOW_INTERNAL_H
 #define CONFIGFORGE_WINDOW_INTERNAL_H
 
+#include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
@@ -9,6 +10,17 @@
    workspace. CF_FALSE with `err` when the sink lends none, or has no room. */
 CF_NODISCARD cf_bool cfi_window_sink(cfi_window* w, cf_feed* feed,
                                      const cf_doc_sink* out, cf_error* err);
+
+/* Whether a reader has a stream's window. Never, in a build without the native
+   stream readers: the compiler then drops what they alone use. */
+CF_INLINE cf_bool cfi_streamed(const cfi_window* w) {
+#if CF_WITH_STREAM
+    return (cf_bool)(w != NULL);
+#else
+    (void)w;
+    return CF_FALSE;
+#endif
+}
 
 /* A buffer from the sink's workspace that one item after another uses. */
 typedef struct cfi_gather {
@@ -103,7 +115,7 @@ CF_INLINE unsigned int cfi_text_col(const cfi_text* t, const char* at) {
 
 /* Whether the feed failed; its error is then the read's. */
 CF_INLINE cf_bool cfi_text_failed(const cfi_text* t) {
-    return (cf_bool)(t->w != NULL && cfi_window_failed(t->w));
+    return (cf_bool)(cfi_streamed(t->w) && cfi_window_failed(t->w));
 }
 
 /* Whether t->p is near the end of what is in hand and there may be more. */

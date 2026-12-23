@@ -716,7 +716,7 @@ static size_t js_member_name(js_scan* s) {
     cf_bool       quoted = (*s->t.p == '"' || *s->t.p == '\'') ? CF_TRUE : CF_FALSE;
     size_t        n;
 
-    if (s->t.w != NULL && !js_hold(s)) {
+    if (cfi_streamed(s->t.w) && !js_hold(s)) {
         return (size_t)-1;
     }
 
@@ -932,7 +932,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
     if (s->t.p >= s->t.end) {
         return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
     }
-    if (s->t.w != NULL && !js_hold(s)) {
+    if (cfi_streamed(s->t.w) && !js_hold(s)) {
         return CF_FALSE;
     }
     start = s->t.p;
@@ -1052,6 +1052,7 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     return js_document(&s, out, err, json5);
 }
 
+#if CF_WITH_STREAM
 /* The same document from a feed. */
 static cf_bool js_decode_feed(cf_feed* in, const cf_doc_sink* out, cf_error* err,
                               cf_bool json5) {
@@ -1084,6 +1085,12 @@ static cf_bool json5_decode_stream(const cf_codec* self, cf_feed* in,
     (void)self;
     return js_decode_feed(in, out, err, CF_TRUE);
 }
+#define JSON_STREAM json_decode_stream
+#define JSON5_STREAM json5_decode_stream
+#else
+#define JSON_STREAM NULL
+#define JSON5_STREAM NULL
+#endif
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     return js_decode(in, out, err, CF_FALSE, NULL
@@ -1140,7 +1147,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 sizeof(js_enc),
                                 NULL,
                                 NULL,
-                                json_decode_stream};
+                                JSON_STREAM};
 
 /* Written as JSON, which every JSON5 reader reads. */
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
@@ -1153,7 +1160,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  sizeof(js_enc),
                                  NULL,
                                  NULL,
-                                 json5_decode_stream};
+                                 JSON5_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -1166,7 +1173,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                json_decode_stream};
+                                JSON_STREAM};
 
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  "json5",
@@ -1177,7 +1184,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  0,
                                  NULL,
                                  NULL,
-                                 json5_decode_stream};
+                                 JSON5_STREAM};
 
 #endif /* CF_WITH_EMIT */
 
