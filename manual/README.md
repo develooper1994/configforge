@@ -27,3 +27,5 @@ Automated CI continues to own `runs/`. This archive does not enable or copy any 
 - [MinGW stack diagnosis](mingw-stack-diagnosis/README.md)
 
 [Consolidated codec and performance experiments](codec-experiments/README.md): full, pinned original source snapshots.
+
+[Compact writing, numeric and CBOR snapshots](compact-numeric-cbor/README.md): original tips of superseded branches and current dev lineage.
