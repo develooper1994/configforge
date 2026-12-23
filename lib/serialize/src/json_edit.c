@@ -17,6 +17,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
+#include "docedit_internal.h"
 #include "json_internal.h"
 #include "number_internal.h"
 
@@ -207,72 +208,6 @@ static cf_bool je_find(je_walk* w) {
 }
 
 /* ------------------------------------------------------------------ *
- * Lines
- * ------------------------------------------------------------------ */
-
-/* Where the line `at` is in starts. */
-static size_t je_line(const cf_doc_text* t, size_t at) {
-    while (at > 0u && !je_break(t->p[at - 1u])) {
-        --at;
-    }
-    return at;
-}
-
-/* Whether only blanks are before `at` on its line, and a line is before it. */
-static cf_bool je_own_line(const cf_doc_text* t, size_t at) {
-    while (at > 0u && je_blank(t->p[at - 1u])) {
-        --at;
-    }
-    return (at > 0u && je_break(t->p[at - 1u])) ? CF_TRUE : CF_FALSE;
-}
-
-/* How many bytes the blanks at `at` are. */
-static size_t je_blanks(const cf_doc_text* t, size_t at) {
-    size_t n = 0u;
-
-    while ((at + n) < t->n && je_blank(t->p[at + n])) {
-        ++n;
-    }
-    return n;
-}
-
-/* How long the line break at `at` is, 0 for none. */
-static size_t je_break_len(const cf_doc_text* t, size_t at) {
-    if (at >= t->n || !je_break(t->p[at])) {
-        return 0u;
-    }
-    return (t->p[at] == '\r' && (at + 1u) < t->n && t->p[at + 1u] == '\n') ? 2u : 1u;
-}
-
-/* Past the blanks and the comments that end on `at`'s line; a comment that
-   goes on past it is not that line's. */
-static size_t je_tail(const cf_doc_text* t, size_t at) {
-    size_t end = at;
-
-    for (;;) {
-        size_t i = end + je_blanks(t, end);
-
-        if ((i + 1u) >= t->n || t->p[i] != '/') {
-            return end;
-        }
-        if (t->p[i + 1u] == '/') {
-            while (i < t->n && !je_break(t->p[i])) {
-                ++i;
-            }
-            return i;
-        }
-        i += 2u;
-        while ((i + 1u) < t->n && !(t->p[i] == '*' && t->p[i + 1u] == '/')) {
-            if (je_break(t->p[i])) {
-                return end;
-            }
-            ++i;
-        }
-        end = (i + 2u <= t->n) ? (i + 2u) : t->n;
-    }
-}
-
-/* ------------------------------------------------------------------ *
  * What is written
  * ------------------------------------------------------------------ */
 
@@ -332,7 +267,7 @@ static void je_put(cf_sink* s, const void* what) {
 
 /* The first member of an object: `w` holds its name and value. */
 static cf_bool je_add_first(cf_doc_text* t, const je_walk* at, je_new* w) {
-    const size_t line  = je_line(t, at->open);
+    const size_t line  = cfi_doc_line(t, at->open);
     size_t       end   = at->close;
     cf_bool      lines = CF_FALSE;
 
@@ -345,18 +280,18 @@ static cf_bool je_add_first(cf_doc_text* t, const je_walk* at, je_new* w) {
     }
     /* On a line of its own when the object has one, or the document is laid out
        in lines. */
-    if (at->first == JE_NONE || je_own_line(t, at->first)) {
+    if (at->first == JE_NONE || cfi_doc_own_line(t, at->first)) {
         lines = CF_TRUE;
     }
     w->spaced = (at->first == JE_NONE) ? CF_TRUE : at->spaced;
     if (lines) {
         w->newline = cfi_doc_newline(t);
         w->indent  = t->p + line;
-        w->nindent = je_blanks(t, line);
+        w->nindent = cfi_doc_blanks(t, line);
         w->more    = "  ";
         w->nmore   = 2u;
-        if (at->first != JE_NONE && je_own_line(t, at->first)) {
-            const size_t first = je_line(t, at->first);
+        if (at->first != JE_NONE && cfi_doc_own_line(t, at->first)) {
+            const size_t first = cfi_doc_line(t, at->first);
 
             if (at->first > first) {
                 w->more  = t->p + first;
@@ -379,7 +314,7 @@ static cf_bool je_add_after(cf_doc_text* t, const je_walk* at, je_new* w) {
     const cf_bool    comma = (m->after != JE_NONE) ? CF_TRUE : CF_FALSE;
 
     w->spaced = (m->colon < t->n && t->p[m->colon] != ' ') ? CF_FALSE : CF_TRUE;
-    if (!je_own_line(t, m->name)) {
+    if (!cfi_doc_own_line(t, m->name)) {
         const size_t end = comma ? (m->after + 1u) : m->to;
 
         w->lead  = comma ? " " : ", ";
@@ -388,8 +323,8 @@ static cf_bool je_add_after(cf_doc_text* t, const je_walk* at, je_new* w) {
         return cfi_doc_write(t, end, end, je_put, w);
     }
     {
-        const size_t line = je_line(t, m->name);
-        const size_t end  = je_tail(t, comma ? (m->after + 1u) : m->to);
+        const size_t line = cfi_doc_line(t, m->name);
+        const size_t end  = cfi_doc_tail(t, comma ? (m->after + 1u) : m->to, '/');
 
         w->newline = cfi_doc_newline(t);
         w->indent  = t->p + line;
@@ -401,46 +336,6 @@ static cf_bool je_add_after(cf_doc_text* t, const je_walk* at, je_new* w) {
                    ? CF_TRUE
                    : CF_FALSE;
     }
-}
-
-static cf_bool je_remove(cf_doc_text* t, const je_walk* at) {
-    const je_member* m    = &at->m;
-    const cf_bool    last = (m->after == JE_NONE) ? CF_TRUE : CF_FALSE;
-    size_t           from = m->name;
-    size_t           to   = last ? m->to : (m->after + 1u);
-    const size_t     tail = je_tail(t, to);
-    const size_t     rest = tail + je_blanks(t, tail);
-
-    if (je_own_line(t, from) && (rest >= t->n || je_break(t->p[rest]))) {
-        /* Its lines, whole. */
-        from = je_line(t, from);
-        to   = rest + je_break_len(t, rest);
-    } else if (!last) {
-        to += je_blanks(t, to);
-    } else if (m->before != JE_NONE &&
-               (m->before + 1u + je_blanks(t, m->before + 1u)) == from) {
-        return cfi_doc_splice(t, m->before, to, "", 0u);
-    } else {
-        /* The value alone, and its comma apart from it. */
-    }
-    if (!cfi_doc_splice(t, from, to, "", 0u)) {
-        return CF_FALSE;
-    }
-    if (last && m->before != JE_NONE) {
-        return cfi_doc_splice(t, m->before, m->before + 1u, "", 0u);
-    }
-    if (m->before == JE_NONE) {
-        /* An object with nothing left in it but blanks is `{}`. */
-        size_t i = at->open + 1u;
-
-        while (i < t->n && (je_blank(t->p[i]) || je_break(t->p[i]))) {
-            ++i;
-        }
-        if (i < t->n && t->p[i] == '}') {
-            return cfi_doc_splice(t, at->open + 1u, i, "", 0u);
-        }
-    }
-    return CF_TRUE;
 }
 
 cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
@@ -471,7 +366,14 @@ cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     put.value = &ch->value;
     put.lead  = "";
     if (ch->op == CF_DOC_UNSET) {
-        return je_remove(t, &w);
+        cf_doc_member m;
+
+        m.open   = w.open;
+        m.from   = w.m.name;
+        m.to     = w.m.to;
+        m.before = w.m.before;
+        m.after  = w.m.after;
+        return cfi_doc_drop(t, &m, '/');
     }
     if (w.target != 0u) {
         return cfi_doc_write(t, w.m.from, w.m.to, je_put, &put);

@@ -303,6 +303,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_toml|conformance"` exit 0.
 * **stop if**: the reader's `at` for a value inside an inline table or a multi-line array is not its first byte (the F-3a stop-if); a TOML 1.1 form the lexer cannot span.
 * **docs**: `CHANGELOG.md`, "### Added": TOML values are changed and keys removed in place (F-3d). No new D-number.
+* **notes**: the editor finds a value by the reader's byte, not by the list's order, which an array of tables reopened changes. Formats that give one table several times (INI, TOML) have their tables checked by path (`tables_check`), the values by place. What the JSON editor had for lines and members is in `docedit.c` for both (`docedit_internal.h`).
 
 ---
 
@@ -332,6 +333,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_toml|conformance"` exit 0.
 * **stop if**: a document where the rules cannot place a key without changing another (list it under notes; the checker's refusal is the right behaviour and the case becomes a named refusal).
 * **docs**: `CHANGELOG.md`, "### Added": TOML keys are added in place (F-3e). No new D-number.
+* **notes**: done with F-3d in one file. The table a key goes into is found by its name in the text, a header's and a line's together; a table that only `[a.b]` implies gets its own `[a]` at the end.
 
 ---
 

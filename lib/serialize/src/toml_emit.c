@@ -69,7 +69,7 @@ static cf_bool toml_name_ok(const char* p, size_t n) {
 }
 
 /* One segment of a key: bare where TOML allows it, else quoted. */
-static void toml_name(cf_sink* out, const char* p, size_t n) {
+void cfi_toml_put_name(cf_sink* out, const char* p, size_t n) {
     size_t i = 0;
 
     while (i < n && (cf_is_alnum((unsigned char)p[i]) || p[i] == '_' || p[i] == '-')) {
@@ -92,7 +92,7 @@ static void toml_enc_dotted(toml_enc* e) {
         const size_t from = (size_t)e->stack[i] + 1u;
         const size_t to   = (i + 1 < e->depth) ? (size_t)e->stack[i + 1] : e->plen;
 
-        toml_name(e->out, e->path + from, to - from);
+        cfi_toml_put_name(e->out, e->path + from, to - from);
         cf_sink_putc(e->out, '.');
     }
 }
@@ -132,7 +132,7 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
         }
         e->first[e->inl] = CF_FALSE;
         if (!e->is_array[e->inl] && name != NULL) {
-            toml_name(e->out, name, n);
+            cfi_toml_put_name(e->out, name, n);
             cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
         }
         return CF_TRUE;
@@ -144,14 +144,14 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
     }
     if (e->header_pending) {
         cf_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
-        toml_name(e->out, e->path, e->hlen);
+        cfi_toml_put_name(e->out, e->path, e->hlen);
         cf_sink_puts(e->out, "]\n");
         e->header_pending = CF_FALSE;
         e->headed         = CF_TRUE;
     }
     toml_enc_dotted(e);
     if (name != NULL) {
-        toml_name(e->out, name, n);
+        cfi_toml_put_name(e->out, name, n);
     }
     cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
     return CF_TRUE;
@@ -241,11 +241,27 @@ static cf_bool toml_radix(cf_sink* out, const char* p, size_t n) {
     return CF_TRUE;
 }
 
+void cfi_toml_put_value(cf_sink* out, const cf_value* v) {
+    char   tmp[CF_VALUE_TEXT_MAX];
+    size_t n;
+
+    if (v->type == CF_TYPE_TEXT) {
+        toml_quote(out, v->u.t.p, v->u.t.n);
+        return;
+    }
+    n = cf_value_to_text(v, tmp, sizeof tmp);
+    cf_sink_write(out, tmp, n);
+    /* A real must look like one, or it reads back as an integer. */
+    if (v->type == CF_TYPE_REAL && !cfi_value_nonfinite(v) &&
+        memchr(tmp, '.', n) == NULL && memchr(tmp, 'e', n) == NULL &&
+        memchr(tmp, 'E', n) == NULL) {
+        cf_sink_puts(out, ".0");
+    }
+}
+
 static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
     toml_enc* e = (toml_enc*)ctx;
-    char      tmp[CF_VALUE_TEXT_MAX + 2];
-    size_t    len;
     size_t    k;
 
     (void)at;
@@ -275,24 +291,13 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
             }
             cf_sink_write(e->out, v->u.t.p, v->u.t.n);
         } else {
-            toml_quote(e->out, v->u.t.p, v->u.t.n);
+            cfi_toml_put_value(e->out, v);
         }
         break;
     case CF_TYPE_BOOL:
-        cf_sink_puts(e->out, v->u.b ? "true" : "false");
-        break;
     case CF_TYPE_INT:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(e->out, tmp, len);
-        break;
     case CF_TYPE_REAL:
-        /* A real must look like one, or it reads back as an integer. */
-        k = cf_value_to_text(v, tmp, sizeof tmp - 2);
-        cf_sink_write(e->out, tmp, k);
-        if (!cfi_value_nonfinite(v) && memchr(tmp, '.', k) == NULL &&
-            memchr(tmp, 'e', k) == NULL && memchr(tmp, 'E', k) == NULL) {
-            cf_sink_puts(e->out, ".0");
-        }
+        cfi_toml_put_value(e->out, v);
         break;
     case CF_TYPE_NULL:
         break;

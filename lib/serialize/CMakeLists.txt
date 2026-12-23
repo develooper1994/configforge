@@ -32,6 +32,7 @@ set(cf_serialize_sources
     src/docedit.c
     src/json_edit.c
     src/ini_edit.c
+    src/toml_edit.c
     src/properties_edit.c
     src/version.c)
 foreach(

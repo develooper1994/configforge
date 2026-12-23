@@ -76,8 +76,8 @@ typedef cf_u16 toml_len;
 static const cf_text_esc_simple toml_simple[] = {{'"', 34}, {'\\', 92}, {'b', 8},
                                                  {'t', 9},  {'n', 10},  {'f', 12},
                                                  {'r', 13}, {'e', 27},  {0, 0}};
-static const cf_text_esc_family toml_family   = {
-    toml_simple, "x", "u", "U", 0u, CF_ESC_AT_DIGITS, CF_NL_NONE};
+const cf_text_esc_family cfi_toml_family = {toml_simple,      "x",       "u", "U", 0u,
+                                            CF_ESC_AT_DIGITS, CF_NL_NONE};
 
 /* What the open path is made of. A table segment is one header segment;
    an array of tables is one segment plus an element that has no name. */
@@ -523,7 +523,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                           "escape at the end of the input");
                 return (size_t)-1;
             }
-            cf_text_esc_decode(&toml_family, s->p, s->end, &r);
+            cf_text_esc_decode(&cfi_toml_family, s->p, s->end, &r);
             if (r.kind == CF_ESC_OTHER) {
                 toml_fail(s, s->p, CF_REASON_ESCAPE, "unknown escape");
                 return (size_t)-1;

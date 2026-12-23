@@ -9,6 +9,7 @@
  */
 
 #include "configforge/cf_docedit_engine.h"
+#include "docedit_internal.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_dom.h"
@@ -16,6 +17,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
@@ -30,6 +32,9 @@ const cf_doc_editor* cfi_doc_editor(const char* format) {
 #endif
 #if CF_WITH_INI && CF_WITH_EMIT && CF_WITH_DOM
         {"ini", cfi_ini_edit, CF_TRUE},
+#endif
+#if CF_WITH_TOML && CF_WITH_EMIT && CF_WITH_DOM
+        {"toml", cfi_toml_edit, CF_TRUE},
 #endif
 #if CF_WITH_PROPERTIES && CF_WITH_EMIT && CF_WITH_DOM
         {"properties", cfi_properties_edit, CF_FALSE},
@@ -140,6 +145,144 @@ const char* cfi_doc_newline(const cf_doc_text* t) {
         return ((i + 1u) < t->n && t->p[i + 1u] == '\n') ? "\r\n" : "\r";
     }
     return "\n";
+}
+
+/* ------------------------------------------------------------------ *
+ * Lines, and members with commas between them, for the editors
+ * ------------------------------------------------------------------ */
+
+static cf_bool doc_blank(char c) {
+    return (c == ' ' || c == '\t') ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool doc_break(char c) {
+    return (c == '\n' || c == '\r') ? CF_TRUE : CF_FALSE;
+}
+
+/* Where the line `at` is in starts. */
+size_t cfi_doc_line(const cf_doc_text* t, size_t at) {
+    while (at > 0u && !doc_break(t->p[at - 1u])) {
+        --at;
+    }
+    return at;
+}
+
+/* Whether only blanks are before `at` on its line, and a line is before it. */
+cf_bool cfi_doc_own_line(const cf_doc_text* t, size_t at) {
+    while (at > 0u && doc_blank(t->p[at - 1u])) {
+        --at;
+    }
+    return (at > 0u && doc_break(t->p[at - 1u])) ? CF_TRUE : CF_FALSE;
+}
+
+/* How many bytes the blanks at `at` are. */
+size_t cfi_doc_blanks(const cf_doc_text* t, size_t at) {
+    size_t n = 0u;
+
+    while ((at + n) < t->n && doc_blank(t->p[at + n])) {
+        ++n;
+    }
+    return n;
+}
+
+/* How long the line break at `at` is, 0 for none. */
+size_t cfi_doc_break(const cf_doc_text* t, size_t at) {
+    if (at >= t->n || !doc_break(t->p[at])) {
+        return 0u;
+    }
+    return (t->p[at] == '\r' && (at + 1u) < t->n && t->p[at + 1u] == '\n') ? 2u : 1u;
+}
+
+/* Past the blanks and the comments that end on `at`'s line; a comment that
+   goes on past it is not that line's. */
+size_t cfi_doc_tail(const cf_doc_text* t, size_t at, char comment) {
+    size_t end = at;
+
+    for (;;) {
+        size_t i = end + cfi_doc_blanks(t, end);
+
+        if (i >= t->n || t->p[i] != comment || (comment == '/' && (i + 1u) >= t->n)) {
+            return end;
+        }
+        if (comment == '#' || t->p[i + 1u] == '/') {
+            while (i < t->n && !doc_break(t->p[i])) {
+                ++i;
+            }
+            return i;
+        }
+        i += 2u;
+        while ((i + 1u) < t->n && !(t->p[i] == '*' && t->p[i + 1u] == '/')) {
+            if (doc_break(t->p[i])) {
+                return end;
+            }
+            ++i;
+        }
+        end = (i + 2u <= t->n) ? (i + 2u) : t->n;
+    }
+}
+
+/* Where a value before every header goes in a document that has none yet:
+   above the first header, and above the comment on it when a blank line is
+   between that comment and what is before it. */
+size_t cfi_doc_top(const cf_doc_text* t, size_t header) {
+    size_t at = header;
+
+    while (at > 0u) {
+        size_t start = at - 1u;
+        size_t i;
+
+        while (start > 0u && t->p[start - 1u] != '\n') {
+            --start;
+        }
+        i = start;
+        while (i < at && (doc_blank(t->p[i]) || t->p[i] == '\r')) {
+            ++i;
+        }
+        if (t->p[i] == '\n') {
+            return at;
+        }
+        at = start;
+    }
+    return header; /* the comment begins the file: it is the file's */
+}
+
+cf_bool cfi_doc_drop(cf_doc_text* t, const cf_doc_member* m, char comment) {
+    const cf_bool last = (m->after == CF_DOC_NOWHERE) ? CF_TRUE : CF_FALSE;
+    size_t        from = m->from;
+    size_t        to   = last ? m->to : (m->after + 1u);
+    const size_t  tail = cfi_doc_tail(t, to, comment);
+    const size_t  rest = tail + cfi_doc_blanks(t, tail);
+
+    if (cfi_doc_own_line(t, from) && (rest >= t->n || doc_break(t->p[rest]))) {
+        /* Its lines, whole. */
+        from = cfi_doc_line(t, from);
+        to   = rest + cfi_doc_break(t, rest);
+    } else if (!last) {
+        to += cfi_doc_blanks(t, to);
+    } else if (m->before != CF_DOC_NOWHERE &&
+               (m->before + 1u + cfi_doc_blanks(t, m->before + 1u)) == from) {
+        return cfi_doc_splice(t, m->before, to, "", 0u);
+    } else {
+        /* The value alone, and its comma apart from it. */
+    }
+    if (!cfi_doc_splice(t, from, to, "", 0u)) {
+        return CF_FALSE;
+    }
+    if (last && m->before != CF_DOC_NOWHERE) {
+        return cfi_doc_splice(t, m->before, m->before + 1u, "", 0u);
+    }
+    if (m->before == CF_DOC_NOWHERE) {
+        /* A table with nothing left in it but blanks is `{}`. */
+        size_t i = m->open + 1u;
+
+        while (i < t->n && (doc_blank(t->p[i]) || doc_break(t->p[i]))) {
+            ++i;
+        }
+        if (i < t->n && t->p[i] == '}') {
+            return cfi_doc_splice(t, m->open + 1u, i, "", 0u);
+        }
+    }
+    return CF_TRUE;
 }
 
 #if CF_WITH_DOM
@@ -540,7 +683,7 @@ static cf_bool is_added(const doc_format* f, const doc_view* was, const cf_doc_p
     if (e->kind != CF_DOM_TABLE || !path_holds(e, ch->key, len)) {
         return CF_FALSE;
     }
-    for (i = 1u; i < was->n && !(f->ed != NULL && f->ed->again); ++i) {
+    for (i = 1u; i < was->n; ++i) {
         if (same_path(&was->pos[i], e->path, e->plen)) {
             return CF_FALSE; /* a second table of the name */
         }
@@ -555,6 +698,92 @@ static cf_bool would_change(const doc_format* f, const cf_doc_change* ch,
                         ch->key, e->path, how);
 }
 
+/* The tables of a list by their paths: a slot holds an entry's index, or 0. */
+typedef struct doc_index {
+    const doc_view* v;
+    size_t*         slot;
+    size_t          cap; /* a power of two */
+    size_t          seed;
+} doc_index;
+
+/* The slot of the table `e` is, or the free one where it would go. */
+static size_t* index_slot(const doc_index* x, const cf_doc_pos* e) {
+    size_t i = cf_text_hash(x->seed, e->path, e->plen) & (x->cap - 1u);
+
+    while (x->slot[i] != 0u && !same_node(&x->v->pos[x->slot[i]], e)) {
+        i = (i + 1u) & (x->cap - 1u);
+    }
+    return &x->slot[i];
+}
+
+static cf_bool index_make(doc_index* x, const doc_view* v) {
+    size_t i;
+
+    x->v    = v;
+    x->cap  = 16u;
+    x->seed = cf_text_seed(x);
+    while ((x->cap / 2u) < v->n) {
+        x->cap *= 2u;
+    }
+    x->slot = (x->cap < ((size_t)-1 / sizeof *x->slot))
+                  ? (size_t*)cf_arena_alloc(v->ar, x->cap * sizeof *x->slot)
+                  : NULL;
+    if (x->slot == NULL) {
+        return CF_FALSE;
+    }
+    (void)memset(x->slot, 0, x->cap * sizeof *x->slot);
+    for (i = 1u; i < v->n; ++i) {
+        if (v->pos[i].kind == CF_DOM_TABLE) {
+            size_t* at = index_slot(x, &v->pos[i]);
+
+            *at = (*at == 0u) ? i : *at;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The tables of two lists, each held against the other: only those the change's
+   value is in may be of one alone. A format whose table is in several places
+   gives it several times, and where depends on what else is there. */
+static cf_bool tables_check(const doc_format* f, const doc_view* was,
+                            const doc_view* now, const cf_doc_change* ch,
+                            cf_error* err) {
+    const size_t len = strlen(ch->key);
+    doc_index    old;
+    doc_index    fresh;
+    size_t       i;
+
+    if (!index_make(&old, was) || !index_make(&fresh, now)) {
+        return no_room(err);
+    }
+    for (i = 1u; i < was->n; ++i) {
+        const cf_doc_pos* e = &was->pos[i];
+
+        if (e->kind == CF_DOM_TABLE && *index_slot(&fresh, e) == 0u &&
+            !(ch->op == CF_DOC_UNSET && path_holds(e, ch->key, len))) {
+            return would_change(f, ch, e, "it is not there", err);
+        }
+    }
+    for (i = 1u; i < now->n; ++i) {
+        const cf_doc_pos* e = &now->pos[i];
+
+        if (e->kind == CF_DOM_TABLE && *index_slot(&old, e) == 0u &&
+            !(ch->op == CF_DOC_SET && path_holds(e, ch->key, len))) {
+            return would_change(f, ch, e, "it was not there", err);
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The next entry from `i` that is held against the other list's by its place. */
+static size_t next_placed(const doc_format* f, const doc_view* v, size_t i) {
+    while (f->ed != NULL && f->ed->again && i < v->n &&
+           v->pos[i].kind == CF_DOM_TABLE) {
+        ++i;
+    }
+    return i;
+}
+
 /* The document `now` is `was` with the change `ch`, of the value was[at] or
    of none, and nothing else. */
 static cf_bool change_check(const doc_format* f, const doc_view* was,
@@ -562,9 +791,12 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
                             cf_error* err) {
     const size_t len  = strlen(ch->key);
     cf_bool      seen = (at != 0u || ch->op == CF_DOC_UNSET) ? CF_TRUE : CF_FALSE;
-    size_t       i    = 1u;
-    size_t       j    = 1u;
+    size_t       i    = next_placed(f, was, 1u);
+    size_t       j    = next_placed(f, now, 1u);
 
+    if (f->ed != NULL && f->ed->again && !tables_check(f, was, now, ch, err)) {
+        return CF_FALSE;
+    }
     while (i < was->n) {
         const cf_doc_pos* a    = &was->pos[i];
         const cf_doc_pos* b    = (j < now->n) ? &now->pos[j] : NULL;
@@ -574,19 +806,19 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
                                                    path_holds(a, ch->key, len)))) {
             /* The value, or a table it leaves empty: were it not, its other
                members would be missed. */
-            ++i;
+            i = next_placed(f, was, i + 1u);
         } else if (i == at) {
             if (b == NULL || b->kind != CF_DOM_SCALAR ||
                 !same_path(b, a->path, a->plen) || !set_as(f, &ch->value, &b->value)) {
                 return would_change(f, ch, a, "it does not read as the new value", err);
             }
-            ++i;
-            ++j;
+            i = next_placed(f, was, i + 1u);
+            j = next_placed(f, now, j + 1u);
         } else if (same) {
-            ++i;
-            ++j;
+            i = next_placed(f, was, i + 1u);
+            j = next_placed(f, now, j + 1u);
         } else if (b != NULL && is_added(f, was, b, ch, &seen)) {
-            ++j;
+            j = next_placed(f, now, j + 1u);
         } else {
             return would_change(f, ch, a, "it is not as it was", err);
         }
@@ -595,7 +827,7 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
         if (!is_added(f, was, &now->pos[j], ch, &seen)) {
             return would_change(f, ch, &now->pos[j], "it was not there", err);
         }
-        ++j;
+        j = next_placed(f, now, j + 1u);
     }
     if (!seen) {
         return cf_error_set(err, CF_E_SOURCE, ch->key, f->codec->name,

@@ -2460,45 +2460,61 @@
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
 `lib/serialize/src/docedit.c`
-- cfi_doc_editor 24-44
-- cfi_doc_find 46-57
-- cfi_doc_home 59-74
-- cfi_doc_splice 76-114
-- cfi_doc_write 116-131
-- cfi_doc_newline 133-143
-- struct doc_view 148-154
-- view_free 156-161
-- no_room 163-165
-- view_path 168-198
-- view_add 200-238
-- view_list 241-267
-- view_bytes 272-298
-- view_read 300-317
-- same_path 319-321
-- path_holds 324-328
-- struct doc_format 331-336
-- same_value 338-361
-- has_type 364-382
-- set_as 385-397
-- struct doc_place 400-405
-- place_of 407-428
-- value_fits 431-457
-- change_look 460-501
-- same_node 507-519
-- is_added 523-546
-- would_change 548-553
-- change_check 557-603
-- put_added 612-630
-- put_events 633-672
-- rewrite_pass 674-682
-- rewrite 684-712
-- rewritten 716-736
-- rewrite 740-748
-- rewritten 750-754
-- change_make 759-793
-- give 796-810
-- cfi_docedit 812-860
-- cfi_docedit 864-878
+- cfi_doc_editor 26-49
+- cfi_doc_find 51-62
+- cfi_doc_home 64-79
+- cfi_doc_splice 81-119
+- cfi_doc_write 121-136
+- cfi_doc_newline 138-148
+- doc_blank 154-156
+- doc_break 158-160
+- cfi_doc_line 163-168
+- cfi_doc_own_line 171-176
+- cfi_doc_blanks 179-186
+- cfi_doc_break 189-194
+- cfi_doc_tail 198-222
+- cfi_doc_top 227-247
+- cfi_doc_drop 249-286
+- struct doc_view 291-297
+- view_free 299-304
+- no_room 306-308
+- view_path 311-341
+- view_add 343-381
+- view_list 384-410
+- view_bytes 415-441
+- view_read 443-460
+- same_path 462-464
+- path_holds 467-471
+- struct doc_format 474-479
+- same_value 481-507
+- has_type 510-528
+- set_as 531-543
+- struct doc_place 546-551
+- place_of 553-574
+- value_fits 577-603
+- change_look 606-647
+- same_node 653-665
+- is_added 669-692
+- would_change 694-699
+- struct doc_index 702-707
+- index_slot 710-717
+- index_make 719-743
+- tables_check 748-776
+- next_placed 779-785
+- change_check 789-838
+- put_added 847-865
+- put_events 868-907
+- rewrite_pass 909-917
+- rewrite 919-947
+- rewritten 951-971
+- rewrite 975-983
+- rewritten 985-989
+- change_make 994-1028
+- give 1031-1045
+- cfi_docedit 1047-1095
+- cfi_docedit 1099-1113
+`lib/serialize/src/docedit_internal.h`
+- struct cf_doc_member 37-43
 `lib/serialize/src/dom.c`
 - struct dom_names 30-34
 - struct cf_dom_node 36-52
@@ -2549,21 +2565,20 @@
 - ini_names_seen 301-309
 - ini_decode 311-547
 `lib/serialize/src/ini_edit.c`
-- struct ie_line 29-37
-- struct ie_walk 39-47
-- ie_blank 49-51
-- ie_line_end 53-58
-- ie_newline 61-65
-- ie_split 68-90
-- ie_is_section 93-105
-- ie_find 110-159
-- struct ie_new 162-172
-- ie_put 174-202
-- ie_top 207-227
-- ie_add 229-257
-- ie_set 259-273
-- ie_name_ok 276-297
-- cfi_ini_edit 299-339
+- struct ie_line 30-38
+- struct ie_walk 40-48
+- ie_blank 50-52
+- ie_line_end 54-59
+- ie_newline 62-66
+- ie_split 69-91
+- ie_is_section 94-106
+- ie_find 111-160
+- struct ie_new 163-173
+- ie_put 175-203
+- ie_add 205-233
+- ie_set 235-249
+- ie_name_ok 252-273
+- cfi_ini_edit 275-315
 `lib/serialize/src/ini_emit.c`
 - ini_blank 33-35
 - ini_name_bytes 39-52
@@ -2615,25 +2630,19 @@
 - json5_decode 958-965
 - cfi_json_decode_insitu 968-979
 `lib/serialize/src/json_edit.c`
-- struct je_member 31-38
-- struct je_walk 40-53
-- je_blank 55-57
-- je_break 59-61
-- je_skip 64-73
-- je_token 76-99
-- je_begin 102-109
-- je_find 113-207
-- je_line 214-219
-- je_own_line 222-227
-- je_blanks 230-237
-- je_break_len 240-245
-- je_tail 249-273
-- struct je_new 280-293
-- je_put 295-331
-- je_add_first 334-374
-- je_add_after 377-404
-- je_remove 406-444
-- cfi_json_edit 446-481
+- struct je_member 32-39
+- struct je_walk 41-54
+- je_blank 56-58
+- je_break 60-62
+- je_skip 65-74
+- je_token 77-100
+- je_begin 103-110
+- je_find 114-208
+- struct je_new 215-228
+- je_put 230-266
+- je_add_first 269-309
+- je_add_after 312-339
+- cfi_json_edit 341-383
 `lib/serialize/src/json_emit.c`
 - js_indent 27-36
 - js_sep 38-46
@@ -2836,10 +2845,35 @@
 - cfi_toml_decode_ordered 2247-2253
 - cfi_toml_decode_include 2258-2270
 - toml_decode 2272-2274
+`lib/serialize/src/toml_edit.c`
+- te_at 33-38
+- te_line_end 40-45
+- te_string 48-70
+- te_skip 73-86
+- te_nest 89-114
+- te_value 117-139
+- struct te_match 146-153
+- te_char 157-171
+- te_name 174-207
+- te_key 210-233
+- struct te_line 240-247
+- struct te_find 250-258
+- te_split 261-271
+- te_look 274-330
+- te_member 333-382
+- struct te_new 388-404
+- te_put_header 408-443
+- te_put 445-475
+- te_literal_ok 478-493
+- te_lost 499-502
+- te_unset 504-520
+- te_set 522-525
+- te_add 530-575
+- cfi_toml_edit 577-606
 `lib/serialize/src/toml_emit.c`
 - toml_quote 48-63
 - toml_name_ok 67-69
-- toml_name 72-83
+- cfi_toml_put_name 72-83
 - toml_enc_dotted 88-98
 - toml_compact 100-102
 - toml_key_fits 107-119
@@ -2848,12 +2882,13 @@
 - toml_enc_table 177-207
 - toml_enc_array 209-211
 - toml_radix 216-242
-- toml_enc_scalar 244-304
-- toml_enc_end 306-327
-- cfi_toml_encoder 329-344
+- cfi_toml_put_value 244-260
+- toml_enc_scalar 262-309
+- toml_enc_end 311-332
+- cfi_toml_encoder 334-349
 `lib/serialize/src/toml_internal.h`
-- struct toml_enc 17-30
-- typedef toml_enc_fits 33
+- struct toml_enc 23-36
+- typedef toml_enc_fits 39
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22

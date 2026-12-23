@@ -423,7 +423,11 @@ static void sweep_value(sweep* w, const char* key, cf_bool in_array) {
 
         ch = (i == 0u) ? set_text(key, "n\"\\,}") : set_int(key, -7);
         if (i == 2u) {
-            cf_value_null(&ch.value);
+            if (strcmp(w->spelt[2], "null") == 0) {
+                cf_value_null(&ch.value);
+            } else {
+                cf_value_bool(&ch.value, CF_TRUE);
+            }
         }
         out = edited(w, &ch, &n);
         if (out == NULL) {
@@ -440,9 +444,12 @@ static void sweep_value(sweep* w, const char* key, cf_bool in_array) {
         /* " = " as well, after a key alone on its line. */
         check((n - at - end) <= (len + 3u), "no more than the value is written");
         check(memchr(w->doc + at, '\n', size - at - end) == NULL ||
-                  strstr(w->doc + at, "\\\n") != NULL || w->doc[at - 1u] == '"',
+                  strstr(w->doc + at, "\\\n") != NULL || w->doc[at - 1u] == '"' ||
+                  strstr(w->doc, "'''") != NULL,
               "and no line is lost");
-        check(strstr(out, w->spelt[i]) != NULL, "as the format spells it");
+        check(strstr(out, w->spelt[i]) != NULL ||
+                  (i == 0u && strstr(out, "'n\"\\,}'") != NULL),
+              "as the format spells it");
         a->release(a->ctx, out);
     }
     if (!in_array) {
@@ -497,7 +504,7 @@ static void sweep_doc(const char* format, const char* doc, const char* text) {
     w.count    = 0u;
     w.spelt[0] = text;
     w.spelt[1] = "-7";
-    w.spelt[2] = "null";
+    w.spelt[2] = (strcmp(format, "toml") == 0) ? "true" : "null"; /* it has none */
     check(w.ed != NULL, "the format has an editor");
     cf_blob_mem(&in, doc, strlen(doc), "doc");
     dom = cf_dom_read(w.codec, &in, NULL, &err);
@@ -684,6 +691,82 @@ static void test_ini(void) {
 }
 #endif /* CF_WITH_INI */
 
+#if CF_WITH_TOML
+
+/* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
+static const char* const toml_docs[] = {
+    "a = 1\nb = \"x\" # of b\n\n# of t\n[t]\nc = 'lit'\n  d.e = 2\n  d.f = 3.5\n",
+    "# only\r\na = true\r\n\r\n[ \"q k\" . b ] # h\r\n\"x y\" = 1\r\n'z' = [1,\r\n "
+    "2]\r\n",
+    "p = {x = 1, y = 2, z = {w = 3}}\nq = { }\nr = [ { a = 1 }, {a = 2, b = '}'} ]\n",
+    "s = \"\"\"a # not\n\"quoted\"\\\n  b\"\"\"\"\nu = '''\n[no]\n'' '''''\nv = 1",
+    "[[x]]\nn = 1\n[x.in]\nk = 1\n[y]\n[[x]]\nn = 2\n",
+    "d = 1979-05-27\ne = 1979-05-27 07:32:00Z # t\nf = [07:32:00, 1e3, 0xFF, 1_000]\n",
+    "[a.b]\nk = 1\n[a]\nk = 2\n[a.c]\n",
+    "m = {\n  a = 1, # one\n  # two\n  b = 2,\n  c = 3 # three\n}\n",
+    "\xEF\xBB\xBF[t]\n\"\\u0061.b\" = 1\nc=0b1",
+    "a.b.c = 1\na.b.d = 2\n[a.e]\nz = -0.0\n"};
+/* NOLINTEND(bugprone-suspicious-missing-comma) */
+
+static void toml_is(const char* doc, cf_doc_change ch, const char* want) {
+    edits(cf_codec_by_name("toml"), cfi_doc_editor("toml"), doc, &ch, 1u, want, want);
+}
+
+static void toml_not(const char* doc, cf_doc_change ch, const char* why) {
+    refused(cf_codec_by_name("toml"), cfi_doc_editor("toml"), doc, &ch, CF_E_CAPABILITY,
+            why);
+}
+
+static void test_toml(void) {
+    cf_doc_change ch;
+    size_t        i;
+
+    for (i = 0; i < sizeof toml_docs / sizeof toml_docs[0]; ++i) {
+        sweep_doc("toml", toml_docs[i], "\"n\\\"\\\\,}\"");
+    }
+    toml_is("a = 'x' # c\n", set_text("a", "y\\"), "a = 'y\\' # c\n");
+    toml_is("a = 'x'\n", set_text("a", "it's"), "a = \"it's\"\n");
+    toml_is("a = '''x\ny'''\n", set_text("a", "l\n"), "a = \"l\\n\"\n");
+    toml_is("a = 1979-05-27 07:32:00\n", set_int("a", 1), "a = 1\n");
+    toml_is("a = [1, 2 , 3]\n", set_int("a.1", 9), "a = [1, 9 , 3]\n");
+    ch = set_int("a", 1);
+    cf_value_null(&ch.value);
+    toml_not("a = 1\n", ch, "null");
+    toml_is("p = {x = 1, y = 2}\n", unset("p.x"), "p = {y = 2}\n");
+    toml_is("p = {x = 1, y = 2}\n", unset("p.y"), "p = {x = 1}\n");
+    toml_is("p = { x = 1 }\n", unset("p.x"), "p = {}\n");
+    toml_is("m = {\n  a = 1, # one\n  b = 2,\n}\n", unset("m.a"),
+            "m = {\n  b = 2,\n}\n");
+    toml_is("a = 1\ns = \"\"\"x\n]\"\"\" # c\nb = 2\n", unset("s"), "a = 1\nb = 2\n");
+    toml_is("a.b = 1\na.c = 2\n", unset("a.b"), "a.c = 2\n");
+    toml_is("[a]\nb = 1\n", unset("a.b"), "[a]\n");
+}
+
+/* Where a key that is not there goes. */
+static void test_toml_add(void) {
+    toml_is("", set_int("a", 1), "a = 1\n");
+    toml_is("a = 1 # c\n\n[t]\n", set_int("b", 2), "a = 1 # c\nb = 2\n\n[t]\n");
+    toml_is("a=1", set_int("b c", 2), "a=1\n\"b c\"=2\n");
+    toml_is("# c\n\n# of t\n[t]\n", set_int("a", 1), "# c\n\na = 1\n\n# of t\n[t]\n");
+    /* The table has a header, */
+    toml_is("[t]\n  a = [1,\n 2]\n\n# u\n[u]\n", set_int("t.b", 2),
+            "[t]\n  a = [1,\n 2]\n  b = 2\n\n# u\n[u]\n");
+    toml_is("[t.\"\\u0061\"] # c\n[u]\n", set_int("t.a.b", 1),
+            "[t.\"\\u0061\"] # c\nb = 1\n[u]\n");
+    /* or dotted keys, */
+    toml_is("a.b = 1\nc = 2\n", set_int("a.d", 3), "a.b = 1\na.d = 3\nc = 2\n");
+    toml_is("[t]\na.b.c = 1\n", set_int("t.a.d", 3), "[t]\na.b.c = 1\na.d = 3\n");
+    /* or neither. */
+    toml_is("a = 1", set_int("n.m o.x", 1), "a = 1\n\n[n.\"m o\"]\nx = 1\n");
+    toml_is("[a.b]\nx = 1\n", set_int("a.y", 1), "[a.b]\nx = 1\n\n[a]\ny = 1\n");
+    toml_is("[a.b]\nx = 1\n", set_int("a.c.y", 1), "[a.b]\nx = 1\n\n[a.c]\ny = 1\n");
+    toml_not("p = {q.x = 1}\n", set_int("p.q.z", 1), "is in an inline table");
+    toml_not("p = {}\n", set_int("p.z", 1), "is in an inline table");
+    toml_not("p = {}\n", set_int("p.z.y", 1), "is in an inline table");
+    toml_not("[[x]]\na = 1\n", set_int("x.0.z", 1), "is in an array");
+}
+#endif /* CF_WITH_TOML */
+
 #if CF_WITH_PROPERTIES
 
 /* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
@@ -800,6 +883,10 @@ int main(void) {
 #endif
 #if CF_WITH_EMIT && CF_WITH_INI
     test_ini();
+#endif
+#if CF_WITH_EMIT && CF_WITH_TOML
+    test_toml();
+    test_toml_add();
 #endif
 #if CF_WITH_EMIT && CF_WITH_PROPERTIES
     test_properties();

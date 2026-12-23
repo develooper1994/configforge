@@ -10,6 +10,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - An internal engine that changes a document in its own bytes: a value set, added or removed is spliced in, and the result is returned only when it reads back as the document with that change and no other. CBOR and MessagePack are written again and checked the same way (wave 6; F-3a, D-129, D-130)
 - JSON, JSON5 and JSONC have their editor: comments, indentation, line endings, single quotes and trailing commas stay (F-3b)
 - INI and `.properties` have theirs: an added key goes to the end of its section, with the blanks its neighbours have; a changed or removed `.properties` value takes its continuation lines with it. It is the first time the library writes `.properties` (F-3c)
+- TOML has its editor: a value changed or removed in a table, a dotted key, an inline table or an array, and a key added after its table's last one, dotted where the table is written dotted, or under a new header (F-3d, F-3e)
 
 ### Changed
 

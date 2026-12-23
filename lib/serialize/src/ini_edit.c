@@ -15,6 +15,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
+#include "docedit_internal.h"
 #include "ini_internal.h"
 #include "number_internal.h"
 
@@ -201,31 +202,6 @@ static void ie_put(cf_sink* s, const void* what) {
     cf_sink_puts(s, w->after);
 }
 
-/* Where a value before every header goes in a document that has none yet:
-   above the first header, and above the comment on it when a blank line is
-   between that comment and what is before it. */
-static size_t ie_top(const cf_doc_text* t, size_t header) {
-    size_t at = header;
-
-    while (at > 0u) {
-        size_t start = at - 1u;
-        size_t i;
-
-        while (start > 0u && t->p[start - 1u] != '\n') {
-            --start;
-        }
-        i = start;
-        while (i < at && ie_blank(t->p[i])) {
-            ++i;
-        }
-        if (t->p[i] == '\n') {
-            return at;
-        }
-        at = start;
-    }
-    return header; /* the comment begins the file: it is the file's */
-}
-
 static cf_bool ie_add(cf_doc_text* t, const ie_walk* w, ie_new* put) {
     size_t at;
 
@@ -235,7 +211,7 @@ static cf_bool ie_add(cf_doc_text* t, const ie_walk* w, ie_new* put) {
     } else if (w->header != IE_NONE) {
         at = w->header;
     } else if (put->nsection == 0u && w->first != IE_NONE) {
-        at         = ie_top(t, w->first);
+        at         = cfi_doc_top(t, w->first);
         put->after = put->newline;
     } else {
         at = t->n;
