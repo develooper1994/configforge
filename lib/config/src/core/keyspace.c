@@ -945,19 +945,26 @@ static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
     return 0;
 }
 
+static cf_bool cand_ordered(const cf_cand_rec* a, const cf_cand_rec* b,
+                            cf_bool by_position) {
+    if (by_position == CF_TRUE) {
+        return (a->seq <= b->seq) ? CF_TRUE : CF_FALSE;
+    }
+    return (cand_cmp(a, b) <= 0) ? CF_TRUE : CF_FALSE;
+}
+
 static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t mid,
                        size_t hi, cf_bool by_position) {
     size_t i = lo, j = mid, k = lo;
 
+    /* Two halves already in order, as a file with its names in order and the
+       elements of an array are for the most part, are copied. */
+    if (mid < hi && cand_ordered(src[mid - 1u], src[mid], by_position) == CF_TRUE) {
+        memcpy(&dst[lo], &src[lo], (hi - lo) * sizeof *dst);
+        return;
+    }
     while (i < mid && j < hi) {
-        cf_bool take_left;
-
-        if (by_position == CF_TRUE) {
-            take_left = (src[i]->seq <= src[j]->seq) ? CF_TRUE : CF_FALSE;
-        } else {
-            take_left = (cand_cmp(src[i], src[j]) <= 0) ? CF_TRUE : CF_FALSE;
-        }
-        if (take_left == CF_TRUE) {
+        if (cand_ordered(src[i], src[j], by_position) == CF_TRUE) {
             dst[k++] = src[i++];
         } else {
             dst[k++] = src[j++];
