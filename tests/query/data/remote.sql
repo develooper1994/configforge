@@ -26,6 +26,10 @@ INSERT INTO inventory.kinds VALUES
 CREATE TABLE inventory.amounts(id integer, amount numeric, ratio double precision);
 INSERT INTO inventory.amounts VALUES (1, 1.10, 'NaN');
 
+-- The same type in the first column, which a scan must not ask for unasked.
+CREATE TABLE inventory.spent(amount numeric, id integer);
+INSERT INTO inventory.spent VALUES (1.10, 1);
+
 -- A scan that is held.
 CREATE VIEW inventory.held AS
     SELECT CASE WHEN pg_sleep(20) IS NULL THEN 0 ELSE 1 END AS n;

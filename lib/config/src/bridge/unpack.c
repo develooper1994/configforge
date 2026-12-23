@@ -200,6 +200,7 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
 
 #else
 
+/* The other build writes to it. NOLINTNEXTLINE(readability-non-const-parameter) */
 cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
                      cf_error* err) {
     (void)path;

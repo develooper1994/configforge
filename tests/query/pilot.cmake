@@ -59,6 +59,11 @@ string(
          "ORDER BY s.name;")
 set(INV "inventory.registrations=sqlite:${DB}/registrations")
 
+# A real of the source is staged as it is, in a build without CF_WITH_REAL too.
+q_run(real 0 "SELECT x, count(x) AS n FROM readings GROUP BY x" --source
+      "inventory.readings=sqlite:${DB}/readings" --format csv)
+expect(real "${q_out}" "1\\.25,1")
+
 # Output must remain typed even for SQLite cells with no native JSON type.
 set(BLOB_SQL "SELECT X'4142' AS data, X'' AS empty")
 q_run(blob_json 0 "${BLOB_SQL}" --source "${INV}" --format json)

@@ -116,10 +116,10 @@
 - typedef cf_write_fn 67
 - struct cf_unpacker 89-104
 - struct cf_packer 109-123
-- typedef cf_unpack_stream 169
-- typedef cf_pack_stream 170
-- struct cf_unpack_chain 224-228
-- struct cf_zstd_dictionary 273-278
+- typedef cf_unpack_stream 170
+- typedef cf_pack_stream 171
+- struct cf_unpack_chain 225-229
+- struct cf_zstd_dictionary 274-279
 `lib/compress/src/compress.c`
 - member 25-34
 - cfi_unpack_resolve 37-49
@@ -222,32 +222,32 @@
 - flow_source 157-179
 - flow_unpack_whole 183-212
 - flow_unpack_refused 220-228
-- cf_unpack_open 230-282
-- flow_unpack_piece 285-309
-- cf_unpack_read 311-347
-- cf_unpack_close 349-359
-- cfi_pack_streams 365-369
-- flow_sink 373-393
-- flow_pack_whole 396-410
-- flow_pack_answer 413-423
-- cf_pack_open 425-470
-- flow_pack_ready 473-485
-- cf_pack_write 487-517
-- cf_pack_finish 519-535
-- cf_pack_close 537-547
-- flow_arena_alloc 554-556
-- flow_arena_release 558-561
-- struct flow_memory 564-567
-- flow_memory_read 569-580
-- flow_memory_write 582-588
-- cfi_unpack_drain 590-629
-- cfi_pack_drain 631-655
-- struct chain_state 661-665
-- chain_layer 668-670
-- chain_close 672-680
-- chain_open 682-718
-- chain_read 721-725
-- cf_unpack_chain_init 727-749
+- cf_unpack_open 230-287
+- flow_unpack_piece 290-314
+- cf_unpack_read 316-352
+- cf_unpack_close 354-364
+- cfi_pack_streams 370-374
+- flow_sink 378-398
+- flow_pack_whole 401-415
+- flow_pack_answer 418-428
+- cf_pack_open 430-475
+- flow_pack_ready 478-490
+- cf_pack_write 492-522
+- cf_pack_finish 524-540
+- cf_pack_close 542-552
+- flow_arena_alloc 559-561
+- flow_arena_release 563-566
+- struct flow_memory 569-572
+- flow_memory_read 574-585
+- flow_memory_write 587-593
+- cfi_unpack_drain 595-634
+- cfi_pack_drain 636-660
+- struct chain_state 666-670
+- chain_layer 673-675
+- chain_close 677-685
+- chain_open 687-723
+- chain_read 726-730
+- cf_unpack_chain_init 732-754
 `lib/compress/src/xz.c`
 - struct xz_run 47-54
 - xz_alloc 56-61
@@ -949,10 +949,10 @@
 - up_named 114-127
 - up_shown 130-138
 - cfi_unpack 140-199
-- cfi_pack_for 203-211
-- cfi_unpack_inner 213-220
-- cfi_unpack 222-237
-- cfi_path_is_cfx_in 241-250
+- cfi_pack_for 204-212
+- cfi_unpack_inner 214-221
+- cfi_unpack 223-238
+- cfi_path_is_cfx_in 242-251
 `lib/config/src/bridge/unpack.h`
 - struct cfi_unpackers 13-16
 `lib/config/src/core/config.c`
@@ -3177,8 +3177,8 @@
 - codec_pack_method 99-121
 - codec_pack 123-137
 - codec_pack_method 141-150
-- codec_pack 152-158
-- codec_unpack 160-168
+- codec_pack 153-159
+- codec_unpack 161-169
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58
@@ -3864,9 +3864,9 @@
 - source_progress 67-74
 - lite_columns 77-112
 - lite_open 114-161
-- lite_datum 165-190
-- lite_next 192-235
-- lite_close 237-247
+- lite_datum 165-188
+- lite_next 190-233
+- lite_close 235-245
 `tools/query/main.c`
 - struct q_guard 39-43
 - q_authorize 50-70
@@ -3960,15 +3960,15 @@
 - pg_next 626-667
 - pg_close 669-682
 `tools/query/provider.h`
-- enum q_dkind 16-28
-- enum q_push 32-38
-- struct q_column 40-45
-- struct q_relation_desc 47-51
-- struct q_filter 54-60
-- struct q_scan 63-70
-- struct q_batch 72-75
-- struct q_provider 79-88
-- struct q_staged 98-103
+- enum q_dkind 16-26
+- enum q_push 30-36
+- struct q_column 38-43
+- struct q_relation_desc 45-49
+- struct q_filter 52-58
+- struct q_scan 61-68
+- struct q_batch 70-73
+- struct q_provider 77-86
+- struct q_staged 96-101
 `tools/query/push.c`
 - wanted 14-22
 - whole 26-35
@@ -3978,7 +3978,7 @@
 - filter 92-137
 - not_sent 139-144
 - only_use 147-166
-- q_push_plan 168-228
+- q_push_plan 168-231
 `tools/query/query.h`
 - struct q_limits 29-36
 - enum q_type 44-53
@@ -4014,12 +4014,12 @@
 - struct stage_ctx 352-355
 - create_sql 357-373
 - insert_sql 375-386
-- bind_datum 390-410
-- provider_of 413-425
-- q_relate 427-451
-- q_fill 453-501
-- q_staged_free 503-508
-- q_stage 510-523
+- bind_datum 390-406
+- provider_of 409-421
+- q_relate 423-447
+- q_fill 449-497
+- q_staged_free 499-504
+- q_stage 506-519
 `tools/query/source.h`
 - enum q_ekind 15-31
 - struct q_entries 33-36

@@ -270,6 +270,11 @@ cf_unpack_stream* cf_unpack_open(const cf_unpacker* u, const cf_unpack_options* 
             flow_unpack_refused(s, &inner);
         }
         cf_error_clear(&inner);
+        /* Each layer holds its ratio to its own input, so a chain's own would
+           hold the last one's output to the first one's. */
+        if (u->open == chain_open) {
+            s->r.max_ratio = 0;
+        }
     } else {
         ok = flow_unpack_whole(s);
     }

@@ -1923,7 +1923,8 @@ The most `u` may make of `n` input bytes under `o`, each member the
 caller's where `o` reaches it and it is not CF_COMPRESS_DEFAULT, else the
 method's: max_size and max_ratio both 0 is SIZE_MAX; max_ratio 0 is
 max_size; max_size 0 is max_ratio * n + min_floor; else the smaller of
-the two. The arithmetic saturates at SIZE_MAX.
+the two. The arithmetic saturates at SIZE_MAX. For a chain it is what one
+layer may make of `n` bytes, not what all of them may.
 Guarantee: nothrow. A NULL `u` is 0.
 
 ```c
@@ -1975,7 +1976,7 @@ have been taken from `src`.
 CF_NODISCARD CF_API long cf_unpack_read(cf_unpack_stream* s, unsigned char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_unpack_read` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L311).
+Implementation: [`cf_unpack_read` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L316).
 
 The next bytes, at most `cap`: how many, 0 at the end, -1 refused. The
 input's length is not known, so the bound is cf_unpack_limit for the bytes
@@ -1988,7 +1989,7 @@ and after a failure each read fails with the same error.
 CF_API void cf_unpack_close(cf_unpack_stream* s);
 ```
 
-Implementation: [`cf_unpack_close` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L349).
+Implementation: [`cf_unpack_close` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L354).
 
 Guarantee: nothrow. NULL is ignored.
 
@@ -1996,7 +1997,7 @@ Guarantee: nothrow. NULL is ignored.
 CF_NODISCARD CF_API cf_pack_stream* cf_pack_open(const cf_packer* p, const cf_pack_options* o, cf_write_fn dst, void* dst_ctx, const cf_allocator* a, cf_error* err);
 ```
 
-Implementation: [`cf_pack_open` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L425).
+Implementation: [`cf_pack_open` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L430).
 
 `p` opened over the sink `dst`, as cf_unpack_open. A method with only the
 one-call form keeps the whole input until cf_pack_finish.
@@ -2007,7 +2008,7 @@ been given to `dst`.
 CF_NODISCARD CF_API cf_bool cf_pack_write(cf_pack_stream* s, const unsigned char* p, size_t n, cf_error* err);
 ```
 
-Implementation: [`cf_pack_write` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L487).
+Implementation: [`cf_pack_write` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L492).
 
 `n` more bytes to pack. Output past max_size is CF_E_VALIDATE and not
 written.
@@ -2018,7 +2019,7 @@ written, and after a failure each call fails with the same error.
 CF_NODISCARD CF_API cf_bool cf_pack_finish(cf_pack_stream* s, cf_error* err);
 ```
 
-Implementation: [`cf_pack_finish` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L519).
+Implementation: [`cf_pack_finish` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L524).
 
 The end of the input: what is held is written. The output is whole only
 after this; nothing can be written, or finished, again.
@@ -2028,7 +2029,7 @@ Guarantee: basic. As cf_pack_write.
 CF_API void cf_pack_close(cf_pack_stream* s);
 ```
 
-Implementation: [`cf_pack_close` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L537).
+Implementation: [`cf_pack_close` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L542).
 
 Finishes nothing.
 Guarantee: nothrow. NULL is ignored.
@@ -2037,7 +2038,7 @@ Guarantee: nothrow. NULL is ignored.
 CF_NODISCARD CF_API cf_bool cf_unpack_chain_init(cf_unpack_chain* c, const cf_unpacker* const* list, size_t count, cf_error* err);
 ```
 
-Implementation: [`cf_unpack_chain_init` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L727).
+Implementation: [`cf_unpack_chain_init` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L732).
 
 `list[0]` reads the outer bytes and each next one what the one before it
 makes. Each layer enforces its own options against its own input: the ratio

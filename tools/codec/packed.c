@@ -149,6 +149,7 @@ int codec_pack_method(const char* named, const char* out, const char** method) {
     return 0;
 }
 
+/* The other build writes to it. NOLINTNEXTLINE(readability-non-const-parameter) */
 int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n) {
     (void)method;
     (void)ar;

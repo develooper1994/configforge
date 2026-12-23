@@ -550,19 +550,22 @@ static void test_pack(void) {
 
 /* (e) The chain: two layers, one, a chain of chains, none. */
 static void test_chain(void) {
-    static unsigned char out[1024];
-    const cf_unpacker*   two[2];
-    const cf_unpacker*   nested[2];
-    cf_unpack_chain      c;
-    cf_unpack_chain      outer;
-    cf_unpack_options    o;
-    cf_error             err   = CF_ERROR_INIT;
-    cf_arena*            ar    = cf_arena_new(NULL, 0);
-    unsigned char*       twice = NULL;
-    unsigned char*       got   = NULL;
-    size_t               n = 0, m = 0;
-    cf_unpack_stream*    s;
-    feed                 f;
+    /* The outer layer makes "RL" and a hundred 'a', which the inner one reads as
+       fifty runs of 97. */
+    static const unsigned char deep[] = {'R', 'L', 'R', 1, 'L', 1, 'a', 100};
+    static unsigned char       out[1024];
+    const cf_unpacker*         two[2];
+    const cf_unpacker*         nested[2];
+    cf_unpack_chain            c;
+    cf_unpack_chain            outer;
+    cf_unpack_options          o;
+    cf_error                   err   = CF_ERROR_INIT;
+    cf_arena*                  ar    = cf_arena_new(NULL, 0);
+    unsigned char*             twice = NULL;
+    unsigned char*             got   = NULL;
+    size_t                     n = 0, m = 0;
+    cf_unpack_stream*          s;
+    feed                       f;
 
     two[0] = &steps;
     two[1] = &once;
@@ -591,6 +594,17 @@ static void test_chain(void) {
                "'once' would make more than 100 bytes (the bound for 10 compressed "
                "bytes)",
                "is the layer's that passes it");
+    /* The ratio is each layer's too: 8 bytes make 102, and those 4850. */
+    cf_unpack_options_init(&o);
+    o.max_ratio = 48;
+    o.min_floor = 0;
+    check(cf_unpack(&c.as_unpacker, &o, deep, sizeof deep, ar, &got, &m, &err) &&
+              m == 4850,
+          "the chain's max_ratio compounds");
+    o.max_ratio = 40;
+    check(!cf_unpack(&c.as_unpacker, &o, deep, sizeof deep, ar, &got, &m, &err) &&
+              err.reason == CF_REASON_UNPACK_BOMB,
+          "and still holds each layer");
     /* The outer layer's failure, through the inner one. */
     check(!cf_unpack(&c.as_unpacker, NULL, twice, n - 1, ar, &got, &m, &err) &&
               err.reason == CF_REASON_UNPACK_CORRUPT,

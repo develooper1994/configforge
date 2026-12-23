@@ -16,11 +16,9 @@
 typedef enum q_dkind { Q_D_NULL, Q_D_INT, Q_D_REAL, Q_D_TEXT, Q_D_BLOB } q_dkind;
 
 typedef struct q_datum {
-    q_dkind kind;
-    cf_i64  i;
-#if CF_WITH_REAL
-    double r;
-#endif
+    q_dkind     kind;
+    cf_i64      i;
+    double      r; /* in every build: a real of SQLite's is no value of CF_WITH_REAL */
     const char* p; /* a text's or a blob's bytes, the provider's until its next
                       batch */
     size_t n;

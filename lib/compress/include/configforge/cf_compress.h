@@ -134,7 +134,8 @@ CF_API void cf_pack_options_init(cf_pack_options* o);
    caller's where `o` reaches it and it is not CF_COMPRESS_DEFAULT, else the
    method's: max_size and max_ratio both 0 is SIZE_MAX; max_ratio 0 is
    max_size; max_size 0 is max_ratio * n + min_floor; else the smaller of
-   the two. The arithmetic saturates at SIZE_MAX.
+   the two. The arithmetic saturates at SIZE_MAX. For a chain it is what one
+   layer may make of `n` bytes, not what all of them may.
    Guarantee: nothrow. A NULL `u` is 0. */
 CF_API size_t cf_unpack_limit(const cf_unpacker* u, const cf_unpack_options* o,
                               size_t n);

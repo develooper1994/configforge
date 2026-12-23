@@ -394,11 +394,7 @@ static int bind_datum(sqlite3_stmt* st, int col, const q_datum* d) {
     case Q_D_INT:
         return sqlite3_bind_int64(st, col, (sqlite3_int64)d->i);
     case Q_D_REAL:
-#if CF_WITH_REAL
         return sqlite3_bind_double(st, col, d->r);
-#else
-        return sqlite3_bind_null(st, col);
-#endif
     case Q_D_TEXT:
         return sqlite3_bind_text(st, col, p, (int)d->n, SQLITE_STATIC);
     case Q_D_BLOB:

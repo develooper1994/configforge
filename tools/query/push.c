@@ -192,7 +192,10 @@ int q_push_plan(cf_arena* ar, const q_plan* plan, const q_table* t,
         wanted(plan, t, it->e, out->want);
     }
     for (o = plan->order; o != NULL; o = o->next) {
-        wanted(plan, t, o->e, out->want);
+        /* A result column's name is bound to no relation: its item is above. */
+        if (o->output == NULL) {
+            wanted(plan, t, o->e, out->want);
+        }
     }
     for (i = 0; i < plan->nrel; ++i) {
         wanted(plan, t, plan->rel[i].on, out->want);

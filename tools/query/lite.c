@@ -170,10 +170,8 @@ static void lite_datum(sqlite3_stmt* st, int i, q_datum* d) {
         d->i    = (cf_i64)sqlite3_column_int64(st, i);
         break;
     case SQLITE_FLOAT:
-#if CF_WITH_REAL
         d->kind = Q_D_REAL;
         d->r    = sqlite3_column_double(st, i);
-#endif
         break;
     case SQLITE_TEXT:
         d->kind = Q_D_TEXT;

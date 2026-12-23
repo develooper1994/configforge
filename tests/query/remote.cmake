@@ -171,6 +171,8 @@ q_same(real "[\n  {\"id\": -9223372036854775808}\n]\n" "in its own way"
 
 # A column of a type that is not read is refused only where it is read.
 q_run(unread 0 "SELECT id FROM amounts" --source "${PG}.amounts")
+q_run(unread_first 0 "SELECT id AS item FROM spent ORDER BY item" --source
+      "${PG}.spent")
 q_refused(numeric "'amount' is of the type numeric" "SELECT amount FROM amounts"
           --source "${PG}.amounts")
 q_refused(nan "'ratio' has a value the tool cannot hold"
