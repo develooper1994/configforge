@@ -2041,7 +2041,7 @@ Guarantee: strong. CF_E_DEFINITION for no method, or a NULL one.
 CF_API const cf_unpacker* cf_unpack_detect(const cf_unpacker* const* list, size_t count, const unsigned char* in, size_t n, const char* path);
 ```
 
-Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L269).
+Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L270).
 
 The method of `list` that `path` or the bytes name: first the last
 '.'-suffix of `path` against each method's extensions (';' between them,

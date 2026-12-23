@@ -633,7 +633,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-15a
 * **size**: large
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (73788751)
 * **decided**:
   * **The stream types** (appended to `cf_compress.h`).
     ```c
@@ -682,7 +682,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-15a
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (362551bf)
 * **decided**:
   * **Decided 2 (new optional dependencies): both zlib and libzstd** (this card and Y-17), both OFF by default, ON in the `full` and `server` profiles (`CMakePresets.json:123-137`), a built-in inflate (Y-21-m, `CF_WITH_INFLATE`, OFF by default) after them. **Rejected**: zlib only; none (a built-in inflate first). Both need `CF_WITH_COMPRESS` (D-221 point 6b).
   * **The option**: `option(CF_WITH_ZLIB "gzip through zlib (requires zlib >= 1.2.13; zlib-ng in compat mode also)" OFF)` in `cmake/ConfigForgeOptions.cmake` after `CF_WITH_SQLITE` (line 23); `cmake/ConfigForgeProfile.cmake:20` lists the option for profiles (add `CF_WITH_ZLIB:BOOL` as `CF_WITH_SQLITE:BOOL` is); `lib/compress/CMakeLists.txt` finds zlib as `lib/config/CMakeLists.txt:62-68` finds sqlite3 and fails with `CF_WITH_ZLIB needs zlib: install it (zlib1g-dev, brew install zlib, vcpkg zlib)`. The profiles `minimal` and `misra` keep it OFF. `CF_WITH_ZLIB=ON` with `CF_WITH_COMPRESS=OFF` is a configure `FATAL_ERROR` (`CF_WITH_ZLIB needs CF_WITH_COMPRESS`).
@@ -721,7 +721,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-16 (its option wiring and fixtures' pattern; the choice of both libraries is made there)
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (c5a2c676)
 * **decided**:
   * **The option**: `CF_WITH_ZSTD` OFF by default, ON in `full` and `server`, wired exactly as Y-16 wires `CF_WITH_ZLIB` (it also needs `CF_WITH_COMPRESS`); the floor is the zstd release the research names in section 4.4 (read it: it is one number; the card's worker copies it into the three checks, configure, `#if ZSTD_VERSION_NUMBER < <n>` `#error`, and `ZSTD_versionNumber()` at run time).
   * **The backend** `lib/compress/src/zstd.c`: the exported value `const cf_unpacker cf_zstd_unpacker` (declared in `cf_compress.h` under `#if CF_WITH_ZSTD`; `cf_zstd_packer` is Y-20's, another value), `name "zstd"`, `extensions ".zst;.zstd"`, magic `28 b5 2f fd`, its `defaults` with `window` 8 MiB (D-221 point 4). Streaming decompression (`ZSTD_createDCtx`, `ZSTD_DCtx_setParameter(d, ZSTD_d_windowLogMax, <the log2 of the resolved `window` option, 23 by default: a program that raises `cf_unpack_options.window` accepts a larger window>)`, `ZSTD_decompressStream` into the arena in doubling steps up to the limit); a frame that asks for more window is refused with `unpack-bomb` and the size it asked for in the message (`'%s' (zstd) asks for a window of <n> bytes; the bound is 8388608`). Frames in a loop; a skippable frame (magic `5e 2a 4d 18` to `5f 2a 4d 18`) skipped by its length; other trailing bytes `unpack-corrupt`. The decompressed size in the frame header is never trusted: the limit is checked as bytes come out. zstd's allocator hooks are the arena's.
@@ -759,7 +759,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-15a; Y-16 or Y-17 for a real backend (the tests use a run-length test backend where neither is built)
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (b1a7f3f6)
 * **decided**:
   * **Decided 3 (detection by magic bytes when built in): (a).** On, refusable per source with `CF_COMPRESSED_NONE`: a magic is a declaration like a BOM, the bounds hold in both cases, and a program that built the backend in asked for it. **Rejected**: (b) off unless the source names a compression or the outer extension does (the safer default for a program that never expects compressed input but links a build that has one; it can pass `CF_COMPRESSED_NONE`). Detection looks at the unpackers the builder holds (`cf_builder_unpacker`) and then at the built-in values, never a global registry.
   * **Flags** (`lib/config/include/configforge/cf_source.h`, source flags; beside the encoding value `CF_ENCODING_*` which takes bits 24-27, `lib/text/include/configforge/cf_encoding.h:27-28`): `CF_COMPRESSED_SHIFT 28`, `CF_COMPRESSED_MASK (3u << 28)`, values `CF_COMPRESSED_AUTO = 0` (the default), `CF_COMPRESSED_NONE = 1u << 28` (refuse compressed bytes: `'%s' is compressed and this source takes none`, reason `unpack-corrupt`'s sibling is not needed: `CF_E_SOURCE`, no reason), `CF_COMPRESSED_GZIP = 2u << 28`, `CF_COMPRESSED_ZSTD = 3u << 28`. They are accepted where `CF_ENCODING_MASK` is: `CF_FILE_SOURCE_FLAGS` and `CF_DROPIN_SOURCE_FLAGS` (`cf_source.h:249-255`) gain `CF_COMPRESSED_MASK`; other sources refuse them by name as they refuse any flag. If bits 28-29 are taken by a flag the worker finds (`grep -n "1u << 2[89]\|<< 28\|<< 29" lib/*/include/configforge/*.h`), stop and report.
@@ -796,7 +796,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-18
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (519ff530)
 * **decided**:
   * **Where**: `tools/codec/codec.c` (`detect` at line 76; find `check` and `dump` by name). Each calls `cf_unpack_detect` on the input as the source does, over the list of the built-in values the build has (`&cf_gzip_unpacker` under `CF_WITH_ZLIB`, `&cf_zstd_unpacker` under `CF_WITH_ZSTD`; the tool has no builder to hold a program's own); when it answers, `detect` prints `gzip, then TOML by the extension` (or `by the content`), `check` and `dump` read the unpacked bytes.
   * **A flag `--no-unpack`** on the three commands refuses compressed input: it sets `CF_COMPRESSED_NONE` as the sources do. No other flag.
@@ -825,7 +825,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-16, Y-17, Y-19, F-1b (the public file write)
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (7d1142fe)
 * **decided**:
   * **gzip** (`lib/compress/src/gzip.c`, Y-16): the `cf_packer` value `cf_gzip_packer` (beside `cf_gzip_unpacker`, D-221: two interfaces, two values; declared under `#if CF_WITH_ZLIB`) has a `pack` that sets `deflateInit2(&zs, level, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY)` and writes the 10-byte header itself (`1f 8b 08 00 00 00 00 00 <xfl> ff`: no name, MTIME 0, OS 255, XFL 2 for level 9, 4 for level 1, else 0), the deflate body, then CRC-32 and ISIZE; the default level is 6 (`cf_pack_options.level` at `CF_COMPRESS_LEVEL_DEFAULT`, -1, takes the packer's own `defaults.level`, 6; `1` to `9` are zlib's). Deterministic: the same input and level give the same bytes on any platform with zlib 1.2.13 or later and zlib-ng does not (zlib-ng's deflate output differs): the page and D-201 say determinism holds for one zlib implementation, and the test compares with a fixture only when `ZLIB_VERSION` is not zlib-ng's (`#ifdef ZLIBNG_VERSION`).
   * **zstd** (`cf_zstd_packer`, `lib/compress/src/zstd.c`, Y-17): `ZSTD_compressStream2` with `ZSTD_c_compressionLevel` (default 3; `level` 1 to 19), `ZSTD_c_checksumFlag` 1, `ZSTD_c_contentSizeFlag` 1, `ZSTD_c_nbWorkers` 0 (a thread count changes nothing in the bytes, but 0 keeps the library thread-free, D-14), no dictionary; one frame.

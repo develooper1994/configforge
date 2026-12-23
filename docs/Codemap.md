@@ -132,8 +132,8 @@
 - cfi_pack_refused 146-158
 - cf_unpack 160-197
 - cf_pack 199-234
-- ext_among 238-267
-- cf_unpack_detect 269-303
+- ext_among 238-268
+- cf_unpack_detect 270-304
 `lib/compress/src/compress_internal.h`
 `lib/compress/src/gzip.c`
 - struct gz_run 51-61
