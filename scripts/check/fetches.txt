@@ -9,7 +9,6 @@
 .github/workflows/ci.yml	https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/	sha256 the next line, sha256sum -c (job lint)
 .github/workflows/ci.yml	https://github.com/facebook/infer/releases/download/v1.3.0/	sha256 the next line, sha256sum -c (job infer)
 .github/workflows/docs.yml	https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/	sha256 the next line, sha256sum -c
-.github/workflows/release.yml	https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v	data musl's COPYRIGHT text, shipped in the archive's third-party notices; only grep -q reads it, nothing runs from it
 .github/workflows/release.yml	https://crates.io/api/v1/crates/configforge/	data only the HTTP status is read (is this version already published); nothing runs from it
 scripts/bench/publish.sh	-	data git fetch of this repository's own bench-history branch (benchmark numbers); nothing runs from it
 scripts/buildenv/freebsd.sh	-	sha256 CHECKSUM.SHA256 from the same server, compared with sha256sum before the image is used (the lines after the download)
@@ -20,7 +19,6 @@ scripts/buildenv/setup.sh	https://github.com/google/osv-scanner/releases/downloa
 scripts/buildenv/setup.sh	https://github.com/facebook/infer/releases/download/v	sha256 INFER_SHA256 pinned in this file, sha256sum -c on the next line
 scripts/buildenv/setup.sh	https://github.com/mull-project/mull/releases/download/	sha256 MULL_SHA256 and MULL21_SHA256 pinned in this file, sha256sum -c on the line after each download
 scripts/buildenv/wsl-distro.ps1	-	sha256 SHA256SUMS from the same server, compared with Get-FileHash before the tarball is imported (the lines after the download)
-scripts/release/release_local.sh	https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v	data musl's COPYRIGHT text, shipped in the archive's third-party notices; only grep -q reads it, nothing runs from it
 scripts/work/land.sh	-	data git fetch of this repository's origin, run by the maintainer's own landing script; no foreign code
 scripts/work/work.py	-	data git fetch of this repository's origin, run by the maintainer's own landing step; no foreign code
 .github/workflows/ci.yml	https://github.com/microsoft/vcpkg.git	commit 2f8bf7a5bad48aaef99d80b221fca712f016ab8f (job vcpkg, fetched by commit)
