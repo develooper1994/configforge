@@ -109,3 +109,4 @@ if(FRONT AND CODEC)
     dump
     "${name}.json")
 endif()
+file(REMOVE_RECURSE "${WORK}")
