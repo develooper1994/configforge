@@ -176,6 +176,12 @@ CF_API void cf_text_track_line(cf_text_track* t, const char* after);
 /* The 1-based column in bytes. */
 CF_API unsigned int cf_text_track_col(const cf_text_track* t, const char* at);
 
+/* How many bytes from p a quoted string takes as they are: up to the first
+   that is a control byte (below 0x20), `quote` or a backslash, n when there
+   is none. The second stops at DEL and at any byte past ASCII as well. */
+CF_API size_t cf_text_plain(const char* p, size_t n, char quote);
+CF_API size_t cf_text_plain_ascii(const char* p, size_t n, char quote);
+
 /* Past blanks, comments and line breaks, counting each break in t.
    On refusal, bad and pp point at the refused byte or the end of an
    unclosed comment. On success, bad is untouched. */

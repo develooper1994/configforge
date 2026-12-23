@@ -132,6 +132,8 @@ cf_text_hash
 cf_text_hex_value
 cf_text_is_ecma_space
 cf_text_place
+cf_text_plain
+cf_text_plain_ascii
 cf_text_ref_count
 cf_text_ref_next
 cf_text_ref_unescape
