@@ -244,19 +244,6 @@ static size_t je_break_len(const cf_doc_text* t, size_t at) {
     return (t->p[at] == '\r' && (at + 1u) < t->n && t->p[at + 1u] == '\n') ? 2u : 1u;
 }
 
-/* The document's first line break. */
-static const char* je_newline(const cf_doc_text* t) {
-    size_t i = 0u;
-
-    while (i < t->n && !je_break(t->p[i])) {
-        ++i;
-    }
-    if (je_break_len(t, i) == 2u) {
-        return "\r\n";
-    }
-    return (i < t->n && t->p[i] == '\r') ? "\r" : "\n";
-}
-
 /* Past the blanks and the comments that end on `at`'s line; a comment that
    goes on past it is not that line's. */
 static size_t je_tail(const cf_doc_text* t, size_t at) {
@@ -305,10 +292,11 @@ typedef struct je_new {
     cf_bool         closed; /* its line's break and `indent` again after it */
 } je_new;
 
-static void je_put(cf_sink* s, const je_new* w) {
-    const char* colon = w->spaced ? ": " : ":";
-    const char* rest  = w->rest;
-    size_t      depth = 0u;
+static void je_put(cf_sink* s, const void* what) {
+    const je_new* w     = (const je_new*)what;
+    const char*   colon = w->spaced ? ": " : ":";
+    const char*   rest  = w->rest;
+    size_t        depth = 0u;
 
     cf_sink_write(s, w->lead, w->nlead);
     if (w->newline != NULL) {
@@ -342,23 +330,6 @@ static void je_put(cf_sink* s, const je_new* w) {
     }
 }
 
-/* The bytes from..to replaced by the member. */
-static cf_bool je_write(cf_doc_text* t, size_t from, size_t to, const je_new* w) {
-    cf_sink s;
-    char*   buf;
-
-    cf_sink_init(&s, NULL, 0u);
-    je_put(&s, w);
-    buf = (char*)cf_arena_alloc(t->ar, s.len + 1u);
-    if (buf == NULL) {
-        t->failed = CF_TRUE;
-        return CF_FALSE;
-    }
-    cf_sink_init(&s, buf, s.len + 1u);
-    je_put(&s, w);
-    return cfi_doc_splice(t, from, to, buf, s.len);
-}
-
 /* The first member of an object: `w` holds its name and value. */
 static cf_bool je_add_first(cf_doc_text* t, const je_walk* at, je_new* w) {
     const size_t line  = je_line(t, at->open);
@@ -379,7 +350,7 @@ static cf_bool je_add_first(cf_doc_text* t, const je_walk* at, je_new* w) {
     }
     w->spaced = (at->first == JE_NONE) ? CF_TRUE : at->spaced;
     if (lines) {
-        w->newline = je_newline(t);
+        w->newline = cfi_doc_newline(t);
         w->indent  = t->p + line;
         w->nindent = je_blanks(t, line);
         w->more    = "  ";
@@ -393,13 +364,13 @@ static cf_bool je_add_first(cf_doc_text* t, const je_walk* at, je_new* w) {
             }
         }
         w->closed = CF_TRUE;
-        return je_write(t, end, at->close, w);
+        return cfi_doc_write(t, end, at->close, je_put, w);
     }
     if (end > (at->open + 1u)) {
         w->lead  = " "; /* after a comment */
         w->nlead = 1u;
     }
-    return je_write(t, end, end, w);
+    return cfi_doc_write(t, end, end, je_put, w);
 }
 
 /* A member after the object's last. */
@@ -414,18 +385,18 @@ static cf_bool je_add_after(cf_doc_text* t, const je_walk* at, je_new* w) {
         w->lead  = comma ? " " : ", ";
         w->nlead = (comma ? 0u : 1u) + (w->spaced ? 1u : 0u);
         w->comma = comma;
-        return je_write(t, end, end, w);
+        return cfi_doc_write(t, end, end, je_put, w);
     }
     {
         const size_t line = je_line(t, m->name);
         const size_t end  = je_tail(t, comma ? (m->after + 1u) : m->to);
 
-        w->newline = je_newline(t);
+        w->newline = cfi_doc_newline(t);
         w->indent  = t->p + line;
         w->nindent = m->name - line;
         w->comma   = comma;
         /* The later place first, so that the earlier one stays. */
-        return (je_write(t, end, end, w) &&
+        return (cfi_doc_write(t, end, end, je_put, w) &&
                 (comma || cfi_doc_splice(t, m->to, m->to, ",", 1u)))
                    ? CF_TRUE
                    : CF_FALSE;
@@ -503,7 +474,7 @@ cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
         return je_remove(t, &w);
     }
     if (w.target != 0u) {
-        return je_write(t, w.m.from, w.m.to, &put);
+        return cfi_doc_write(t, w.m.from, w.m.to, je_put, &put);
     }
     return (w.m.from == JE_NONE) ? je_add_first(t, &w, &put)
                                  : je_add_after(t, &w, &put);

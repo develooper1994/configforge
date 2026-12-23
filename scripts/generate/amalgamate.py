@@ -91,7 +91,7 @@ SOURCES = [
     "config/src/core/relation.c",
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/window.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_emit.c",
-    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/docedit.c", "serialize/src/json_edit.c", "serialize/src/version.c",
+    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/docedit.c", "serialize/src/json_edit.c", "serialize/src/ini_edit.c", "serialize/src/properties_edit.c", "serialize/src/version.c",
     "compress/src/compress.c",
     "compress/src/stream.c",
     "compress/src/inflate.c",

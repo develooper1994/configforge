@@ -40,6 +40,12 @@ typedef char ini_enc_fits[(sizeof(ini_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 /* The encoder of cf_codec_ini: ini_emit.c. */
 cf_bool cfi_ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
 
+/* For ini_edit.c: whether the reader gives back a value's name, or a segment
+   of a section's; and a finite value with no line break as INI spells it. */
+cf_bool cfi_ini_key_ok(const char* p, size_t n, cf_bool array);
+cf_bool cfi_ini_segment_ok(const char* p, size_t n);
+void    cfi_ini_put_value(cf_sink* out, const cf_value* v);
+
 #endif /* CF_WITH_INI && CF_WITH_EMIT */
 
 #endif /* CONFIGFORGE_INI_INTERNAL_H */

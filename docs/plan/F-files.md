@@ -272,6 +272,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_properties|codec.formats"` exit 0.
 * **stop if**: the INI reader strips an inline comment from a value (it does not today: `ini.c:300-470`): then the token ends where the reader's does and the card's decided text is wrong only in that sentence: write it under notes and follow the reader; two readings of `at` for a key with an `[]`.
 * **docs**: `CHANGELOG.md`, "### Added": INI and `.properties` files are edited in place (F-3c). `docs/Formats.md`: the "Write" cell of the `.properties` row. No new D-number.
+* **notes**: a file whose last byte is the `\` of a continuation gets a line break of its own before a line added after it. A carriage return alone ends no INI line, so INI's line break is taken from a line feed. Two runs of one `name[]<CR>=` array (the only spelling whose second run the reader takes) become one when the line between them is removed; the check refuses that edit. A key's section that INI cannot spell (`x].a`) and a `name[]` to add are refused by name.
 
 ---
 

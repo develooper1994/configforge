@@ -2263,7 +2263,7 @@
 - struct cf_doc_pos 41-52
 - #define CF_DOC_NOWHERE 54
 - struct cf_doc_text 57-63
-- struct cf_doc_editor 69-73
+- struct cf_doc_editor 69-75
 `lib/serialize/include/configforge/cf_dom.h`
 - #define CONFIGFORGE_CF_DOM_H 25
 - typedef cf_dom 33
@@ -2460,43 +2460,45 @@
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
 `lib/serialize/src/docedit.c`
-- cfi_doc_editor 24-38
-- cfi_doc_find 40-51
-- cfi_doc_home 53-68
-- cfi_doc_splice 70-108
-- struct doc_view 113-119
-- view_free 121-126
-- no_room 128-130
-- view_path 133-163
-- view_add 165-203
-- view_list 206-232
-- view_bytes 237-263
-- view_read 265-282
-- same_path 284-286
-- path_holds 289-293
-- struct doc_format 296-301
-- same_value 303-326
-- has_type 329-347
-- set_as 350-362
-- struct doc_place 365-370
-- place_of 372-393
-- value_fits 396-422
-- change_look 425-466
-- same_node 472-484
-- is_added 488-511
-- would_change 513-518
-- change_check 522-568
-- put_added 577-595
-- put_events 598-637
-- rewrite_pass 639-647
-- rewrite 649-677
-- rewritten 681-701
-- rewrite 705-713
-- rewritten 715-719
-- change_make 724-758
-- give 761-775
-- cfi_docedit 777-825
-- cfi_docedit 829-843
+- cfi_doc_editor 24-44
+- cfi_doc_find 46-57
+- cfi_doc_home 59-74
+- cfi_doc_splice 76-114
+- cfi_doc_write 116-131
+- cfi_doc_newline 133-143
+- struct doc_view 148-154
+- view_free 156-161
+- no_room 163-165
+- view_path 168-198
+- view_add 200-238
+- view_list 241-267
+- view_bytes 272-298
+- view_read 300-317
+- same_path 319-321
+- path_holds 324-328
+- struct doc_format 331-336
+- same_value 338-361
+- has_type 364-382
+- set_as 385-397
+- struct doc_place 400-405
+- place_of 407-428
+- value_fits 431-457
+- change_look 460-501
+- same_node 507-519
+- is_added 523-546
+- would_change 548-553
+- change_check 557-603
+- put_added 612-630
+- put_events 633-672
+- rewrite_pass 674-682
+- rewrite 684-712
+- rewritten 716-736
+- rewrite 740-748
+- rewritten 750-754
+- change_make 759-793
+- give 796-810
+- cfi_docedit 812-860
+- cfi_docedit 864-878
 `lib/serialize/src/dom.c`
 - struct dom_names 30-34
 - struct cf_dom_node 36-52
@@ -2546,11 +2548,27 @@
 - ini_names_add 277-295
 - ini_names_seen 301-309
 - ini_decode 311-547
+`lib/serialize/src/ini_edit.c`
+- struct ie_line 29-37
+- struct ie_walk 39-47
+- ie_blank 49-51
+- ie_line_end 53-58
+- ie_newline 61-65
+- ie_split 68-90
+- ie_is_section 93-105
+- ie_find 110-159
+- struct ie_new 162-172
+- ie_put 174-202
+- ie_top 207-227
+- ie_add 229-257
+- ie_set 259-273
+- ie_name_ok 276-297
+- cfi_ini_edit 299-339
 `lib/serialize/src/ini_emit.c`
 - ini_blank 33-35
 - ini_name_bytes 39-52
-- ini_key_ok 56-71
-- ini_segment_ok 74-76
+- cfi_ini_key_ok 56-71
+- cfi_ini_segment_ok 74-76
 - ini_enc_push 78-94
 - ini_compact 96-98
 - ini_enc_header 102-115
@@ -2559,9 +2577,11 @@
 - ini_text_form 155-172
 - ini_text_form_long 175-201
 - ini_name_eq 205-233
-- ini_enc_scalar 235-286
-- ini_enc_end 288-300
-- cfi_ini_encoder 302-319
+- ini_put_value 235-251
+- cfi_ini_put_value 253-256
+- ini_enc_scalar 258-295
+- ini_enc_end 297-309
+- cfi_ini_encoder 311-328
 `lib/serialize/src/ini_internal.h`
 - struct ini_enc 21-35
 - typedef ini_enc_fits 38
@@ -2607,15 +2627,13 @@
 - je_own_line 222-227
 - je_blanks 230-237
 - je_break_len 240-245
-- je_newline 248-258
-- je_tail 262-286
-- struct je_new 293-306
-- je_put 308-343
-- je_write 346-360
-- je_add_first 363-403
-- je_add_after 406-433
-- je_remove 435-473
-- cfi_json_edit 475-510
+- je_tail 249-273
+- struct je_new 280-293
+- je_put 295-331
+- je_add_first 334-374
+- je_add_after 377-404
+- je_remove 406-444
+- cfi_json_edit 446-481
 `lib/serialize/src/json_emit.c`
 - js_indent 27-36
 - js_sep 38-46
@@ -2684,6 +2702,19 @@
 - prop_next_line 62-65
 - prop_element 81-153
 - prop_decode 155-229
+`lib/serialize/src/properties_edit.c`
+- struct pe_line 25-33
+- pe_blank 35-37
+- pe_blanks 39-44
+- pe_break 47-49
+- pe_at_break 51-53
+- pe_element 56-74
+- pe_split 77-88
+- pe_find 92-118
+- pe_put_text 122-143
+- struct pe_new 145-152
+- pe_put 154-170
+- cfi_properties_edit 172-227
 `lib/serialize/src/tlv.c`
 - tlv_hex 40-48
 - tlv_type_word 55-60

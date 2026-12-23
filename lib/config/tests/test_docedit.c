@@ -102,7 +102,7 @@ static cf_bool kv_apply(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     return cfi_doc_splice(t, from, to, text, n);
 }
 
-static const cf_doc_editor kv_editor = {"kv", kv_apply};
+static const cf_doc_editor kv_editor = {"kv", kv_apply, CF_FALSE};
 
 /* ------------------------------------------------------------------ *
  * One edit
@@ -152,7 +152,8 @@ static void edits(const cf_codec* c, const cf_doc_editor* ed, const char* doc,
         cf_error_clear(&err);
         return;
     }
-    check(n == strlen(want) && memcmp(out, want, n + 1u) == 0, what);
+    check_text(out, want, what);
+    check(n == strlen(want), "and its length");
     a->release(a->ctx, out);
 }
 
@@ -254,7 +255,7 @@ static cf_bool never(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
 }
 
 static void test_refused(void) {
-    static const cf_doc_editor no = {"any", never};
+    static const cf_doc_editor no = {"any", never, CF_FALSE};
     cf_doc_change              ch = set_int("", 1);
 
     refused(&kv_codec, &no, KV, &ch, CF_E_KEY, "needs a key");
@@ -365,37 +366,11 @@ static void test_rewritten(const char* format) {
 }
 #endif
 
-#if CF_WITH_EMIT && CF_WITH_JSON
+#if CF_WITH_EMIT
 
 /* ------------------------------------------------------------------ *
- * JSON and JSON5
+ * A format's editor over every value of a document
  * ------------------------------------------------------------------ */
-
-/* A document a string, on several lines of the source.
-   NOLINTBEGIN(bugprone-suspicious-missing-comma) */
-static const char* const js_docs[] = {
-    "{\"a\":1,\"b\":{\"x\":true,\"y\":\"t\"},\"c\":[1,2]}",
-    "{\n  \"a\": 1,\n  \"b\": {\n    \"x\": -2.5e3,\n    \"y\": null\n  },\n"
-    "  \"c\": [\n    1,\n    {\"z\": false}\n  ]\n}\n",
-    "{\n    \"a\" : 1 ,\n    \"b\" : { \"x\" : 2 , \"y\" : 3 }\n}",
-    "{\n\t\"a\": \"}\",\n\t\"b\": {\n\t\t\"x\": \"a\\\"b,\\\\\"\n\t}\n}\n",
-    "{\r\n  \"a\": 1,\r\n  \"b\": {\r\n    \"x\": 2\r\n  }\r\n}\r\n",
-    "{\"a\": 1, \"b\": {\"x\": 2}, \"c\": 3,\n \"d\": 4, \"e\": 5}\n",
-    "{\"a\": [[1, 2], [], {\"q\": [3]}], \"b\": {}, \"s\": \"\\ud83d\\ude00\\n\"}",
-    "\xEF\xBB\xBF{\"a\": 0, \"b\": 1e-7, \"c\": 9223372036854775807}"};
-
-static const char* const js5_docs[] = {"// top\n{\n  // before a\n  a: 1, // of a\n  "
-                                       "/* b's */ 'b': {x: +2, y: .5,}, // of b\n"
-                                       "  c: [0x10, 'it\\'s', \"l\\\n2\",], /* of\n c "
-                                       "*/\n  $d: Infinity,\n  // last\n}\n// end\n",
-                                       "{a:1/*,*/,b/*:*/:2//}\n,c:NaN}",
-                                       "{\r  a: 1,\r  b: {\r    x: 2, // }\r  },\r}\r",
-                                       "\xC2\xA0{\xC2\xA0"
-                                       "a\xC2\xA0:\xC2\xA0"
-                                       "1\xC2\xA0,\xC3\xB6:\xC2\xA0"
-                                       "2\v,\fc:3\xE2\x80\xA8}"};
-
-/* NOLINTEND(bugprone-suspicious-missing-comma) */
 
 /* Whether `s` is `of` with some bytes left out. */
 static cf_bool is_part(const char* s, const char* of) {
@@ -412,6 +387,7 @@ typedef struct sweep {
     const cf_doc_editor* ed;
     const char*          doc;
     size_t               count;
+    const char*          spelt[3]; /* the three values, as the format has them */
 } sweep;
 
 static char* edited(const sweep* w, const cf_doc_change* ch, size_t* n) {
@@ -432,17 +408,16 @@ static char* edited(const sweep* w, const cf_doc_change* ch, size_t* n) {
 /* One value set to each of three, and the bytes on both sides of it as they
    were; then removed, and nothing written in its place. */
 static void sweep_value(sweep* w, const char* key, cf_bool in_array) {
-    static const char* const spelt[] = {"\"n\\\"\\\\,}\"", "-7", "null"};
-    const cf_allocator*      a       = cf_default_allocator();
-    const size_t             size    = strlen(w->doc);
-    cf_doc_change            ch;
-    char*                    out;
-    size_t                   n;
-    size_t                   i;
+    const cf_allocator* a    = cf_default_allocator();
+    const size_t        size = strlen(w->doc);
+    cf_doc_change       ch;
+    char*               out;
+    size_t              n;
+    size_t              i;
 
     ++w->count;
     for (i = 0; i < 3u; ++i) {
-        const size_t len = strlen(spelt[i]);
+        const size_t len = strlen(w->spelt[i]);
         size_t       at  = 0u;
         size_t       end = 0u;
 
@@ -462,11 +437,12 @@ static void sweep_value(sweep* w, const char* key, cf_bool in_array) {
             ++end;
         }
         /* What differs is within the new token, and within the old one. */
-        check((n - at - end) <= len, "no more than the value is written");
+        /* " = " as well, after a key alone on its line. */
+        check((n - at - end) <= (len + 3u), "no more than the value is written");
         check(memchr(w->doc + at, '\n', size - at - end) == NULL ||
-                  strstr(w->doc + at, "l\\\n2") != NULL || w->doc[at - 1u] == '"',
+                  strstr(w->doc + at, "\\\n") != NULL || w->doc[at - 1u] == '"',
               "and no line is lost");
-        check(strstr(out, spelt[i]) != NULL, "as JSON spells it");
+        check(strstr(out, w->spelt[i]) != NULL, "as the format spells it");
         a->release(a->ctx, out);
     }
     if (!in_array) {
@@ -506,7 +482,7 @@ static void sweep_node(sweep* w, const cf_dom_node* n, const char* path,
     }
 }
 
-static void sweep_doc(const char* format, const char* doc) {
+static void sweep_doc(const char* format, const char* doc, const char* text) {
     static const char* const absent[] = {"new", "b.new", "new.x.y", "b.new.y"};
     const cf_allocator*      a        = cf_default_allocator();
     cf_error                 err      = CF_ERROR_INIT;
@@ -515,10 +491,13 @@ static void sweep_doc(const char* format, const char* doc) {
     sweep                    w;
     size_t                   i;
 
-    w.codec = cf_codec_by_name(format);
-    w.ed    = cfi_doc_editor(format);
-    w.doc   = doc;
-    w.count = 0u;
+    w.codec    = cf_codec_by_name(format);
+    w.ed       = cfi_doc_editor(format);
+    w.doc      = doc;
+    w.count    = 0u;
+    w.spelt[0] = text;
+    w.spelt[1] = "-7";
+    w.spelt[2] = "null";
     check(w.ed != NULL, "the format has an editor");
     cf_blob_mem(&in, doc, strlen(doc), "doc");
     dom = cf_dom_read(w.codec, &in, NULL, &err);
@@ -547,6 +526,40 @@ static void sweep_doc(const char* format, const char* doc) {
     cf_error_clear(&err);
 }
 
+#if CF_WITH_JSON
+
+/* ------------------------------------------------------------------ *
+ * JSON and JSON5
+ * ------------------------------------------------------------------ */
+
+/* A document a string, on several lines of the source.
+   NOLINTBEGIN(bugprone-suspicious-missing-comma) */
+static const char* const js_docs[] = {
+    "{\"a\":1,\"b\":{\"x\":true,\"y\":\"t\"},\"c\":[1,2]}",
+    "{\n  \"a\": 1,\n  \"b\": {\n    \"x\": -2.5e3,\n    \"y\": null\n  },\n"
+    "  \"c\": [\n    1,\n    {\"z\": false}\n  ]\n}\n",
+    "{\n    \"a\" : 1 ,\n    \"b\" : { \"x\" : 2 , \"y\" : 3 }\n}",
+    "{\n\t\"a\": \"}\",\n\t\"b\": {\n\t\t\"x\": \"a\\\"b,\\\\\"\n\t}\n}\n",
+    "{\r\n  \"a\": 1,\r\n  \"b\": {\r\n    \"x\": 2\r\n  }\r\n}\r\n",
+    "{\"a\": 1, \"b\": {\"x\": 2}, \"c\": 3,\n \"d\": 4, \"e\": 5}\n",
+    "{\"a\": [[1, 2], [], {\"q\": [3]}], \"b\": {}, \"s\": \"\\ud83d\\ude00\\n\"}",
+    "\xEF\xBB\xBF{\"a\": 0, \"b\": 1e-7, \"c\": 9223372036854775807}"};
+
+static const char* const js5_docs[] = {"// top\n{\n  // before a\n  a: 1, // of a\n  "
+                                       "/* b's */ 'b': {x: +2, y: .5,}, // of b\n"
+                                       "  c: [0x10, 'it\\'s', \"l\\\n2\",], /* of\n c "
+                                       "*/\n  $d: Infinity,\n  // last\n}\n// end\n",
+                                       "{a:1/*,*/,b/*:*/:2//}\n,c:NaN}",
+                                       "{\r  a: 1,\r  b: {\r    x: 2, // }\r  },\r}\r",
+                                       "\xC2\xA0{\xC2\xA0"
+                                       "a\xC2\xA0:\xC2\xA0"
+                                       "1\xC2\xA0,\xC3\xB6:\xC2\xA0"
+                                       "2\v,\fc:3\xE2\x80\xA8}"};
+
+/* NOLINTEND(bugprone-suspicious-missing-comma) */
+
+#define JS_TEXT "\"n\\\"\\\\,}\""
+
 /* One change of a JSON5 document, exactly. */
 static void js_is(const char* doc, cf_doc_change ch, const char* want) {
     edits(cf_codec_by_name("json5"), cfi_doc_editor("json5"), doc, &ch, 1u, want, want);
@@ -557,11 +570,11 @@ static void test_json(void) {
     size_t        i;
 
     for (i = 0; i < sizeof js_docs / sizeof js_docs[0]; ++i) {
-        sweep_doc("json", js_docs[i]);
-        sweep_doc("json5", js_docs[i]);
+        sweep_doc("json", js_docs[i], JS_TEXT);
+        sweep_doc("json5", js_docs[i], JS_TEXT);
     }
     for (i = 0; i < sizeof js5_docs / sizeof js5_docs[0]; ++i) {
-        sweep_doc("json5", js5_docs[i]);
+        sweep_doc("json5", js5_docs[i], JS_TEXT);
     }
     /* Added: into an empty object, on one line, on lines of their own. */
     js_is("{}", set_int("a.b", 1), "{\n  \"a\": {\"b\": 1}\n}");
@@ -613,6 +626,105 @@ static void test_json(void) {
             CF_E_CAPABILITY, "not finite");
 #endif
 }
+#endif /* CF_WITH_JSON */
+
+#if CF_WITH_INI
+
+/* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
+static const char* const ini_docs[] = {
+    "a = 1\nb = 2\n",
+    "; top\n\n# of a\na=1\n\n; of b\n[b]\nx = 2\ny=\n\n# of c\n[c.d]\nz = \"q \"\n",
+    "a = 1\r\n\r\n[b]\r\n  x = 2  \r\n  y = a = b ; not a comment\r\n",
+    "\xEF\xBB\xBF"
+    "a = 1\n[ b ]\nx\t=\t2\n[c]\n[b]\ny = 3",
+    "p[] = 1\np[] = 2\nq[1] = x\nq[0] = y\na.b = 5\n[b]\nr[] = 1\nr[] = \n",
+    "[b.x]\nk = 1\n[b]\nm = 'z'\n[e]\n"};
+/* NOLINTEND(bugprone-suspicious-missing-comma) */
+
+static void ini_is(const char* doc, cf_doc_change ch, const char* want) {
+    edits(cf_codec_by_name("ini"), cfi_doc_editor("ini"), doc, &ch, 1u, want, want);
+}
+
+static void test_ini(void) {
+    static const char* const unspelt[] = {"a=b", "#a",  "s[].a", "x].a",
+                                          " a",  "a[]", ""};
+    cf_doc_change            ch;
+    size_t                   i;
+
+    for (i = 0; i < sizeof ini_docs / sizeof ini_docs[0]; ++i) {
+        sweep_doc("ini", ini_docs[i], "\"n\"\\,}\"");
+    }
+    ini_is("", set_int("a", 1), "a = 1\n");
+    ini_is("", set_int("s.t.a", 1), "[s.t]\na = 1\n");
+    ini_is("a=1", set_int("b", 2), "a=1\nb=2\n");
+    ini_is("a=1\n", set_int("s.b", 2), "a=1\n\n[s]\nb=2\n");
+    ini_is("# c\n\n; of s\n[s]\n", set_int("a", 1), "# c\n\na = 1\n\n; of s\n[s]\n");
+    ini_is("# c\n[s]\n", set_int("a", 1), "# c\na = 1\n\n[s]\n");
+    ini_is("[s]\n\n# of t\n[t]\n", set_int("s.a", 1), "[s]\na = 1\n\n# of t\n[t]\n");
+    ini_is("[s]\n  a = 1 \n\n# of t\n[t]\nb=2\n", set_int("s.c", 3),
+           "[s]\n  a = 1 \n  c = 3\n\n# of t\n[t]\nb=2\n");
+    /* A section that is only the parent of one: it has no header yet. */
+    ini_is("[s.t]\na = 1\n", set_int("s.b", 2), "[s.t]\na = 1\n\n[s]\nb = 2\n");
+    ini_is("a =\nb=\nc = \r\n", set_int("a", 1), "a = 1\nb=\nc = \r\n");
+    ini_is("a =\nb=\nc = \r\n", set_int("b", 1), "a =\nb=1\nc = \r\n");
+    ini_is("a =\nb=\nc = \r\n", set_int("c", 1), "a =\nb=\nc = 1\r\n");
+    ini_is("[s]\na = 1", unset("s.a"), "[s]\n");
+    ini_is("a\r= 1\n", set_int("b", 2), "a\r= 1\nb\r= 2\n");
+    ini_is("[s]\na = 1\n", set_text("s.a", ""), "[s]\na = \"\"\n");
+    ini_is("q[1] = x\nq[0] = y\n", unset("q.1"), "q[0] = y\n");
+    for (i = 0; i < sizeof unspelt / sizeof unspelt[0]; ++i) {
+        ch = set_int(unspelt[i], 1);
+        refused(cf_codec_by_name("ini"), cfi_doc_editor("ini"), "z = 1\n", &ch,
+                (unspelt[i][0] == '\0') ? CF_E_KEY : CF_E_CAPABILITY,
+                (unspelt[i][0] == '\0') ? "needs a key" : "has no spelling");
+    }
+    ch = set_text("z", "a\nb");
+    refused(cf_codec_by_name("ini"), cfi_doc_editor("ini"), "z = 1\n", &ch,
+            CF_E_CAPABILITY, "a line break");
+}
+#endif /* CF_WITH_INI */
+
+#if CF_WITH_PROPERTIES
+
+/* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
+static const char* const prop_docs[] = {
+    "a = 1\nb: 2\nc 3\nd=4\n",
+    "# top\n! too\n\n  a\\ b = 1\r\n\r\nserver.port \t:\t 8080 \r\n",
+    "a = first \\\n    second\nb = c\\\\\nc = d\\\\\\\n   # not a comment\n",
+    "a = \\u00e9 \\t\nb = \xC3\xA9\nc\\=d = \\ e\n",
+    "a=1\r\rb=2\rc",
+    "k\\\n  ey = 1\nb\nc =\n"};
+/* NOLINTEND(bugprone-suspicious-missing-comma) */
+
+static void prop_is(const char* doc, cf_doc_change ch, const char* want) {
+    edits(cf_codec_by_name("properties"), cfi_doc_editor("properties"), doc, &ch, 1u,
+          want, want);
+}
+
+static void test_properties(void) {
+    size_t i;
+
+    for (i = 0; i < sizeof prop_docs / sizeof prop_docs[0]; ++i) {
+        sweep_doc("properties", prop_docs[i], "n\"\\\\,}");
+    }
+    prop_is("", set_int("a.b", 1), "a.b = 1\n");
+    prop_is("a=1", set_int("b", 2), "a=1\nb=2\n");
+    prop_is("a: 1\r\n", set_int("b", 2), "a: 1\r\nb: 2\r\n");
+    prop_is("a\nb=\n", set_int("a", 1), "a = 1\nb=\n");
+    prop_is("a\nb=\n", set_int("b", 1), "a\nb=1\n");
+    prop_is("a\\", set_int("a", 1), "a = 1");
+    prop_is("a = x \\\n  y\nb = 1\n", set_text("a", "z"), "a = z\nb = 1\n");
+    prop_is("a = x \\\n  y\nb = 1\n", unset("a"), "b = 1\n");
+    /* The file ends in a continuation: a line added must not be its next. */
+    prop_is("a = x\\", set_int("b", 1), "a = x\\\n\nb = 1\n");
+    prop_is("a = x\\\n", set_int("b", 1), "a = x\\\n\nb = 1\n");
+    prop_is("a\\\n", set_int("b", 1), "a\\\n\nb = 1\n");
+    prop_is("c=1\na\\\r", set_int("b", 1), "c=1\na\\\r\rb=1\n");
+    prop_is("a = 1\n", set_text("a", "  \\x\n\r\t\f y"),
+            "a = \\  \\\\x\\n\\r\\t\\f y\n");
+    prop_is("", set_int("#a b:c=\\", 1), "\\#a\\ b\\:c\\=\\\\ = 1\n");
+}
+#endif /* CF_WITH_PROPERTIES */
 #endif
 
 static void test_splice(void) {
@@ -685,6 +797,12 @@ int main(void) {
 #endif
 #if CF_WITH_EMIT && CF_WITH_JSON
     test_json();
+#endif
+#if CF_WITH_EMIT && CF_WITH_INI
+    test_ini();
+#endif
+#if CF_WITH_EMIT && CF_WITH_PROPERTIES
+    test_properties();
 #endif
     (void)cf_oom_sweep("cfi_docedit", try_edit, NULL);
 #else

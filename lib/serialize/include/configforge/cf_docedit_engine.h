@@ -70,6 +70,8 @@ typedef struct cf_doc_editor {
     const char* format;
     cf_bool (*apply)(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                      const cf_doc_change* ch, cf_error* err);
+    cf_bool again; /* the format has a table's members in more than one place, so
+                      that a value may come under a second table of one name */
 } cf_doc_editor;
 
 /* The editor of the format called `format`, NULL when it has none.
@@ -93,9 +95,23 @@ CF_API size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key);
 CF_API size_t cfi_doc_home(const cf_doc_pos* pos, size_t npos, const char* key,
                            const char** rest);
 
-/* The editors' `apply`, one a file: json_edit.c, for JSON and JSON5. */
+/* The bytes from..to replaced by what `writer(sink, what)` writes. It is called
+   twice, the first time to measure.
+   Guarantee: strong. As cfi_doc_splice. */
+cf_bool cfi_doc_write(cf_doc_text* t, size_t from, size_t to,
+                      void (*writer)(cf_sink* s, const void* what), const void* what);
+
+/* The document's first line break, "\n" when it has none. */
+const char* cfi_doc_newline(const cf_doc_text* t);
+
+/* The editors' `apply`: json_edit.c, for JSON and JSON5, ini_edit.c and
+   properties_edit.c. */
 cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                       const cf_doc_change* ch, cf_error* err);
+cf_bool cfi_ini_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
+                     const cf_doc_change* ch, cf_error* err);
+cf_bool cfi_properties_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
+                            const cf_doc_change* ch, cf_error* err);
 
 /* `count` changes made one after another in the document `in`, read through
    `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())

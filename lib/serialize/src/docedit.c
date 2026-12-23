@@ -25,10 +25,16 @@ const cf_doc_editor* cfi_doc_editor(const char* format) {
     /* A format's `apply`, by the name of its codec. */
     static const cf_doc_editor doc_editors[] = {
 #if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM
-        {"json", cfi_json_edit},
-        {"json5", cfi_json_edit},
+        {"json", cfi_json_edit, CF_FALSE},
+        {"json5", cfi_json_edit, CF_FALSE},
 #endif
-        {NULL, NULL}};
+#if CF_WITH_INI && CF_WITH_EMIT && CF_WITH_DOM
+        {"ini", cfi_ini_edit, CF_TRUE},
+#endif
+#if CF_WITH_PROPERTIES && CF_WITH_EMIT && CF_WITH_DOM
+        {"properties", cfi_properties_edit, CF_FALSE},
+#endif
+        {NULL, NULL, CF_FALSE}};
     const cf_doc_editor* e = doc_editors;
 
     while (e->format != NULL && strcmp(e->format, format) != 0) {
@@ -105,6 +111,35 @@ cf_bool cfi_doc_splice(cf_doc_text* t, size_t from, size_t to, const char* bytes
     t->n       = kept + n;
     t->p[t->n] = '\0';
     return CF_TRUE;
+}
+
+cf_bool cfi_doc_write(cf_doc_text* t, size_t from, size_t to,
+                      void (*writer)(cf_sink* s, const void* what), const void* what) {
+    cf_sink s;
+    char*   buf;
+
+    cf_sink_init(&s, NULL, 0u);
+    writer(&s, what);
+    buf = (char*)cf_arena_alloc(t->ar, s.len + 1u);
+    if (buf == NULL) {
+        t->failed = CF_TRUE;
+        return CF_FALSE;
+    }
+    cf_sink_init(&s, buf, s.len + 1u);
+    writer(&s, what);
+    return cfi_doc_splice(t, from, to, buf, s.len);
+}
+
+const char* cfi_doc_newline(const cf_doc_text* t) {
+    size_t i = 0u;
+
+    while (i < t->n && t->p[i] != '\n' && t->p[i] != '\r') {
+        ++i;
+    }
+    if (i < t->n && t->p[i] == '\r') {
+        return ((i + 1u) < t->n && t->p[i + 1u] == '\n') ? "\r\n" : "\r";
+    }
+    return "\n";
 }
 
 #if CF_WITH_DOM
@@ -502,7 +537,7 @@ static cf_bool is_added(const doc_format* f, const doc_view* was, const cf_doc_p
     if (e->kind != CF_DOM_TABLE || !path_holds(e, ch->key, len)) {
         return CF_FALSE;
     }
-    for (i = 1u; i < was->n; ++i) {
+    for (i = 1u; i < was->n && !(f->ed != NULL && f->ed->again); ++i) {
         if (same_path(&was->pos[i], e->path, e->plen)) {
             return CF_FALSE; /* a second table of the name */
         }
