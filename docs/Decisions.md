@@ -260,6 +260,7 @@ gets reopened every six months.
 | [D-253](decisions/D-253.md) | The CWE table is a page of rows a gate reads | — | Built: L-29. |
 | [D-254](decisions/D-254.md) | 2.3.0 promises the sixteen functions that were experimental in 2.2 | — | Built: no card (the version that opens 2.3.0). |
 | [D-255](decisions/D-255.md) | 2.4.0 promises the three functions that were experimental in 2.3 | — | Built: no card (the version that opens 2.4.0). |
+| [D-256](decisions/D-256.md) | One struct, one call: the program's own type is the contract, in each language's own way | bindings, C++, C | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

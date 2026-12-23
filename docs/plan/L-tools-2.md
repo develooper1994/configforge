@@ -751,3 +751,30 @@ section at its end).
   3. An option is added only for what is still above 4 KB and has no other way out.
 * **measured** (step 1; `embedded-json`, MinSizeRel, gcc 13, a program that defines two keys and reads one file, linked with `--gc-sections`): 2.1.0 118,028 bytes, before this card 139,553. The relations' check, the fingerprint by a function of the program's own (and SHA-256 with it) and the events of a build are now reached through a pointer that the call asking for them sets: 130,659. Next: the check of a trusted directory's include (about 850 bytes), then the archives.
 * **accept**: `docs/sizes.txt` from the hosted job is lower in the three profiles, and the instruction counts of parse, build, get, report and emit at 16 and 5,000 keys are not above 2.2.0's.
+
+<a id="l-34"></a>
+## L-34 - Build options for the parts a program can do without: document edit, schema, include, live reload
+
+* **id**: L-34
+* **goal**: `CF_WITH_DOCEDIT`, `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE` and `CF_WITH_LIVE` each take their part out of the build, and a program that calls into a part that is out is told so at run time by `CF_E_CAPABILITY`, as with the options there are.
+* **why**: the maintainer asked (2026-12-23) that added features can be turned on and off from CMake. Measured at 36ef1bf0 (x86-64, gcc, `-Os`, text bytes of the object files): the document editors 21 K (`docedit.c` 9.7, `toml_edit.c` 4.6, `json_edit.c` 3.4, `ini_edit.c` 2.7, and `.properties`), `schema.c` 14.3 K, `include.c` with `expr.c` 14.5 K, `live.c` 10.4 K. None of them has an option.
+* **needs**: L-33, F-3g, F-3h
+* **size**: medium
+* **version**: 2.4.0
+* **status**: open
+* **decided**:
+  * **What earns an option**: a part of 4 KB or more that a program can do without and that has a clear edge (functions of its own). Below that, or where the linker already drops it from a program that does not call it (L-33), no option: every option doubles what must be tested.
+  * **The defaults change nothing**: ON in `default`, `server` and `full`. The `minimal`, `misra` and embedded profiles have them OFF only where the profile does not have the part's use today; a profile whose user can call the part now keeps it until a major version.
+  * **The interface stays**: every public function is there in every build and answers `CF_E_CAPABILITY` with the option's name in the message, so a header and an ABI do not depend on the options; a binding sees the same error.
+  * **Dependencies are said at configure time**: `CF_WITH_DOCEDIT` needs `CF_WITH_EMIT` and `CF_WITH_DOM`; asked for without them it is an error that names them, never a silent OFF.
+  * **For a feature added from now on** the card that adds it says whether it earns an option by the first rule.
+  * **Rejected**: an option for each format's editor (the format's own option already removes it); an option for relations (5.1 K, but `validate.c` calls it: no clear edge).
+* **files**: `cmake/ConfigForgeOptions.cmake`, `cmake/ConfigForgeProfile.cmake`, `cmake/profiles/`, `lib/serialize/src/docedit.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/bridge/include.c`, `lib/config/src/core/live.c`, `docs/sizes.txt`
+* **steps**:
+  1. Test first: for each option a build with it OFF whose program calls the part and gets `CF_E_CAPABILITY`; see it fail to configure.
+  2. One option a commit, in the order of the title; the tests that need the part guarded by the option, not removed.
+  3. An `off|CF_WITH_...` row each in the size tables, taken from the hosted job.
+* **accept**: the standard ACCEPT; the suite green with each option OFF alone and with all four OFF; `docs/sizes.txt` shows what each saves.
+* **stop if**: a part cannot be taken out without changing what a build with it ON does.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; the options' table in the Guide.
+* **notes**: empty.
