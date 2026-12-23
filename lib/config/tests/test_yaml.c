@@ -442,7 +442,7 @@ static void test_fuzz_finds(void) {
        more than its key: the line is no content, so no blank line is indented
        too far for it (YAML 1.2.2 8.1.1.1; found by the editor's fuzzer). */
     c = load("a: |\n   \nb: 1\n", &err);
-    check(c != NULL && strcmp(cf_get_text(c, "a", "-"), "\n") == 0 &&
+    check(c != NULL && cf_get_text(c, "a", "-")[0] == '\0' &&
               cf_get_int(c, "b", 0) == 1,
           "a block scalar of a blank line, and a key after it");
     cf_config_free(c);
