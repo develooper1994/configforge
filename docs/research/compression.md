@@ -1071,6 +1071,8 @@ first.
    D-91's writer does now). Packed CBOR (draft 19, expired) and
    Ion 1.1: not until an RFC. FlatBuffers, Cap'n Proto, MessagePack,
    BSON: no. Touches no card except Y-20's wording. Size S.
+   Answered by G-11: the writer is the preferred serialization with
+   indefinite-length containers, not the core deterministic form.
 
 6. **A built-in inflate stays Y-21-m, and may be cheaper than its size
    says.** The plain inflate is about 1.6 KB to 2.9 KB of object code

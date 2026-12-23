@@ -539,6 +539,27 @@ if(CBOR)
   if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
     message(FATAL_ERROR "cbor: standard output is not the file's bytes")
   endif()
+  # What the Guide's "Small files" says of the writer (G-11).
+  file(READ "${WORK}/a.cbor" head LIMIT 1 HEX)
+  if(NOT head STREQUAL "bf")
+    message(FATAL_ERROR "cbor: the Guide says maps are indefinite-length")
+  endif()
+  file(WRITE "${WORK}/ord1.json" "{\"a\":1,\"b\":2}")
+  file(WRITE "${WORK}/ord2.json" "{\"b\":2,\"a\":1}")
+  foreach(ord ord1 ord2)
+    execute_process(
+      COMMAND ${CODEC} convert ${ord}.json --to cbor --out ${ord}.cbor
+      WORKING_DIRECTORY ${WORK}
+      RESULT_VARIABLE rc)
+    if(NOT rc EQUAL 0)
+      message(FATAL_ERROR "cbor: ${ord}.json is not converted")
+    endif()
+  endforeach()
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/ord1.cbor
+                          ${WORK}/ord2.cbor RESULT_VARIABLE same)
+  if(same EQUAL 0)
+    message(FATAL_ERROR "cbor: the Guide says key order is kept")
+  endif()
 endif()
 
 # MessagePack the same way (X-1): to a file and back is the same document,

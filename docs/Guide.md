@@ -1427,6 +1427,39 @@ because it is the program's bound, not the library's. The composed codec
 is named only, so it is never chosen from content, and read only. It
 shares no bound with anything else.
 
+### Small files
+
+A compressed file has a fixed cost. gzip puts 18 bytes around the data; a
+zstd frame has a mark of 4 bytes, a header of at least 2, 3 for each block
+and, as this library writes it, a checksum of 4. A file of a few dozen
+bytes comes out longer than it went in.
+
+On this repository's own 119 configuration files (2026-12-15,
+[the table](research/compression.md#86-measured-on-this-repositorys-own-files-y-48)):
+
+* Under 128 bytes gzip made the files 145.2% of the text's size and zstd
+  131.6%. The same content as CBOR was 59.2%, and that packed with zstd
+  92.2%.
+* From 128 to 1,023 bytes gzip made them 48.0% and zstd 49.0%. CBOR alone
+  was 68.4%, and packed with zstd 42.4%.
+* The larger the file, the more both methods save: 26.8% and 28.8% from
+  8,192 bytes on.
+
+So a file under about 128 bytes is best left as it is, or written as CBOR
+(`configforge codec convert app.toml --to cbor`) or as an image
+(`cf_image_write`), and not compressed. A larger one is worth compressing
+as text: gzip is what every tool opens, zstd is what a program that reads
+both through this library may as well take. CBOR packed with zstd is smaller
+still, but the comments and the layout of the text are gone from it.
+
+What `convert --to cbor` writes is RFC 8949's preferred serialization
+(section 4.1): each number in the shortest form that holds it. Its maps and
+arrays have no length in front, and its keys are in the document's order, so
+it is **not** the deterministic encoding of section 4.2. One document gives
+the same bytes on every run; two with the same content and another order of
+keys do not. A digest of the file is a digest of that file, and
+`cf_fingerprint` is the one of the content.
+
 ### A document as a tree
 
 A configuration is keys and values; a document is what a file holds,
