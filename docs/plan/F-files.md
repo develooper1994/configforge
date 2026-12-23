@@ -639,6 +639,6 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: nothing
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (cb1a85a5)
 * **decided**: the mode is the temporary's own from its `open`, never changed after the bytes are written; a file that exists keeps its mode; `cf_emit_file` and `--out` stay as they are, since who writes them names the file. On Windows nothing changes.
 * **accept**: with umask 022 a sensitive key gives 0600, any other 0644, and a second write keeps either; every step that can fail is failed in turn and leaves no file.
