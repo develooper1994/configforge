@@ -991,7 +991,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-23-m, Y-19, Y-17
 * **size**: small
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (e04bcaa4)
 * **decided**:
   * Only under `CF_WITH_ZSTD` (the command uses libzstd's `ZDICT_trainFromBuffer`, declared in `zdict.h`): a build without it answers `codec: train needs CF_WITH_ZSTD` and exits 2. `tools/codec/CMakeLists.txt` says today that the tool is linked to `configforge_serialize` alone, "the proof that the serialization library is enough"; Y-19 already puts the compress layer under it, so the command is behind the option and the proof is kept for the default build.
   * Says plainly when the samples are too few or too small: the message names the number of files read, their total size and what the library asked for; the dictionary is not written. Y-48's table (section 8.6 of the research) shows what the repository's own files give; the card quotes its figure for "too few".
