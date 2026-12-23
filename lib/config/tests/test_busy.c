@@ -66,10 +66,12 @@ static void seen_give(const cf_locker* self, cf_lock* held) {
 static void put(const char* path, const char* text) {
     FILE* f = fopen(path, "wb");
 
-    check(f != NULL && fputs(text, f) >= 0, "the file is written");
-    if (f != NULL) {
-        check(fclose(f) == 0, "and closed");
+    if (f == NULL) {
+        check(0, "the file is opened");
+        return;
     }
+    check(fputs(text, f) >= 0, "the file is written");
+    check(fclose(f) == 0, "and closed");
 }
 
 static cf_bool holds(const char* path, const char* text) {

@@ -113,6 +113,7 @@ int doctor_import_dotnet(int argc, char** argv) {
     static char             line[8192];
     static char             path[DOTNET_DEPTH][CF_KEY_MAX];
     static size_t           plens[DOTNET_DEPTH];
+    static char             first_skipped[CF_KEY_MAX];
     static char*            names[DOTNET_SOURCES];
     static cf_source        src[DOTNET_SOURCES];
     static cf_source_vtable vts[DOTNET_SOURCES];
@@ -126,8 +127,7 @@ int doctor_import_dotnet(int argc, char** argv) {
     const char*             profile  = NULL;
     size_t                  nsources = 0;
     unsigned long           skipped  = 0;
-    char                    first_skipped[CF_KEY_MAX];
-    int                     lineno = 0, k;
+    int                     lineno   = 0, k;
     size_t                  i, n;
     char*                   out;
 

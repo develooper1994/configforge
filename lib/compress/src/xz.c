@@ -213,7 +213,7 @@ static cf_bool xz_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     (void)limit;
     (void)ar;
     (void)out;
-    (void)out_n;
+    *out_n = 0u;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                         "this build has no xz: it needs CF_WITH_LZMA");
 }

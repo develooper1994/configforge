@@ -112,8 +112,9 @@ static size_t rl_pack(const void* in, size_t n, unsigned char* out) {
 
 static void put_rl(const char* path, const char* text) {
     unsigned char packed[512];
+    const size_t  n = rl_pack(text, strlen(text), packed);
 
-    put(path, packed, rl_pack(text, strlen(text), packed));
+    put(path, packed, n);
 }
 
 /* The configuration of one file, or NULL with `err`. */
@@ -196,7 +197,8 @@ static void test_refused(void) {
     refused("cf_ct_bad.toml.rl", NULL, 0, CF_REASON_SYNTAX,
             "cf_ct_bad.toml.rl (rle):2:", "an error's place is in what was unpacked");
     n = rl_pack("port = 1\n", 9, once);
-    put("cf_ct_bad.toml.rl", twice, rl_pack(once, n, twice));
+    n = rl_pack(once, n, twice);
+    put("cf_ct_bad.toml.rl", twice, n);
     refused("cf_ct_bad.toml.rl", NULL, 0, CF_REASON_NESTED, "one layer only",
             "compressed twice");
 }

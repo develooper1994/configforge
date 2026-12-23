@@ -115,6 +115,17 @@ static void refuses(const unsigned char* in, size_t n, const char* what) {
     free(io.out);
 }
 
+/* A stream stopped at `most` bytes, which are those of `want`. */
+static void full(const unsigned char* in, size_t n, const char* want, size_t most,
+                 const char* what) {
+    cfi_inflate_io io;
+    cfi_inflated   got = run(&io, in, n, 64, most);
+
+    check(got == CFI_INFLATE_FULL && io.used == most && memcmp(io.out, want, most) == 0,
+          what);
+    free(io.out);
+}
+
 static void test_blocks(void) {
     static const unsigned char stored[] = {0x00, 0x03, 0x00, 0xfc, 0xff, 'a', 'b', 'c',
                                            0x01, 0x02, 0x00, 0xfd, 0xff, 'd', 'e'};
@@ -123,7 +134,6 @@ static void test_blocks(void) {
     /* 'a', then 258 bytes from one back. */
     static const unsigned char same[] = {0x4b, 0x1c, 0x05, 0x00};
     char                       a[259];
-    cfi_inflate_io             io;
 
     makes(dynamic, sizeof dynamic, text, sizeof text - 1, "a dynamic block");
     makes(fixed, sizeof fixed, text, sizeof text - 1, "a block of the fixed codes");
@@ -133,16 +143,9 @@ static void test_blocks(void) {
     memset(a, 'a', sizeof a);
     makes(same, sizeof same, a, sizeof a, "a match longer than its distance");
 
-    check(run(&io, dynamic, sizeof dynamic, 64, 100) == CFI_INFLATE_FULL &&
-              io.used == 100 && memcmp(io.out, text, 100) == 0,
-          "a limit, with what is before it");
-    free(io.out);
-    check(run(&io, same, sizeof same, 64, 1) == CFI_INFLATE_FULL && io.used == 1,
-          "a limit inside a match");
-    free(io.out);
-    check(run(&io, stored, sizeof stored, 64, 2) == CFI_INFLATE_FULL && io.used == 2,
-          "and inside a stored block");
-    free(io.out);
+    full(dynamic, sizeof dynamic, text, 100, "a limit, with what is before it");
+    full(same, sizeof same, a, 1, "a limit inside a match");
+    full(stored, sizeof stored, "ab", 2, "and inside a stored block");
 }
 
 /* Bits, first bit lowest, as RFC 1951 numbers them. */
