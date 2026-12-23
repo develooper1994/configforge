@@ -34,7 +34,7 @@ hand.
 | space | `json.c` | `js_space` | 15 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_blank` | 3 | `cf_text_blanks` | shared |
 | space | `toml.c` | `toml_comment` | 6 | `cf_text_comment` | shared |
-| space | `toml.c` | `toml_space_lines` | 6 | `cf_text_skip` | shared |
+| space | `toml.c` | `toml_space_lines` | 12 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_end_of_line` | 10 | `cf_text_blanks` | keep (TOML's rule: only a comment may follow) |
 | space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | keep (one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions) |
 | space | `yamlparse.c` | `yp_blanks` | 3 | `cf_text_blanks` | shared |
@@ -52,6 +52,6 @@ hand.
 | utf8 | 5 | 234 | 0 |
 | escape | 2 | 66 | 0 |
 | number | 6 | 297 | 0 |
-| space | 12 | 119 | 0 |
+| space | 12 | 125 | 0 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->
