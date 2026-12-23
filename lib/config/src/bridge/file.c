@@ -555,7 +555,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     if (!file_bytes(st, &raw, bytes)) {
         return (st->err.code == CF_OK) ? CF_TRUE : CF_FALSE;
     }
-    if ((writable || st->envvar != NULL) && packing != CFI_UNPACK_LEAVE) {
+    if ((writable || (st->envvar != NULL)) && (packing != CFI_UNPACK_LEAVE)) {
         packing = CF_COMPRESSED_NONE; /* not written back, and never a variable's */
     }
     /* Unpacked, then as UTF-8, and the format when the name gave none
