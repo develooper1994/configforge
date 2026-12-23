@@ -279,6 +279,18 @@ allocation words (the default where its header says none).
 | `cf_diff_json` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_diff_text` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_digest` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_abort` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_bytes` | `cf_docedit.h` | strong | distinct objects | unsafe | may |
+| `cf_docedit_commit` | `cf_docedit.h` | strong | distinct objects | unsafe | may |
+| `cf_docedit_count` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_free` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_open` | `cf_docedit.h` | strong | distinct objects | unsafe | may |
+| `cf_docedit_options_init` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_set_bool` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_set_int` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_set_real` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_set_text` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_unset` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
 | `cf_dom_at` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
 | `cf_dom_find` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
 | `cf_dom_first` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
@@ -579,7 +591,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 193, strong 135, basic 88, not yet 0
+nothrow 197, strong 138, basic 93, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

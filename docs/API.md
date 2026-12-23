@@ -2530,11 +2530,12 @@ Guarantee: nothrow. A NULL `o` does nothing.
 CF_NODISCARD CF_API cf_bool cf_docedit_bytes(const char* format, const char* in, size_t n, const cf_doc_change* ch, size_t count, char** out, size_t* outn, const cf_docedit_options* o, cf_error*                 err);
 ```
 
-Implementation: [`cf_docedit_bytes` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L79).
+Implementation: [`cf_docedit_bytes` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L80).
 
 `count` changes made one after another in the `n` bytes at `in`, a document in
 the format called `format` ("toml"); the new bytes in *out, a NUL after them,
-and their number in *outn. Free them with cf_docedit_free. No file is touched,
+and their number in *outn. Free them with cf_docedit_free, or with the options'
+own allocator where one was given. No file is touched,
 and `in` is not. With no change and CF_COMMENTS_DROP only the comments go.
 Guarantee: strong. *out is NULL and nothing is allocated on failure.
 
@@ -2542,7 +2543,7 @@ Guarantee: strong. *out is NULL and nothing is allocated on failure.
 CF_API void cf_docedit_free(char* out);
 ```
 
-Implementation: [`cf_docedit_free` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L114).
+Implementation: [`cf_docedit_free` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L123).
 
 What cf_docedit_bytes gave, released.
 Guarantee: nothrow. NULL does nothing.
@@ -2551,7 +2552,7 @@ Guarantee: nothrow. NULL does nothing.
 CF_NODISCARD CF_API cf_docedit* cf_docedit_open(const char* path, const char* format, const cf_docedit_options* o, cf_error*                 err);
 ```
 
-Implementation: [`cf_docedit_open` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L122).
+Implementation: [`cf_docedit_open` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L127).
 
 `path` read, and read through its codec, so that a file that is no document is
 refused here. `format` NULL: told by the name and then by the content.
@@ -2564,7 +2565,7 @@ CF_NODISCARD CF_API cf_bool cf_docedit_set_bool(cf_docedit* e, const char* key, 
 CF_NODISCARD CF_API cf_bool cf_docedit_set_real(cf_docedit* e, const char* key, double value);
 ```
 
-Implementation: [`cf_docedit_set_text` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L234), [`cf_docedit_set_int` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L245), [`cf_docedit_set_bool` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L252), [`cf_docedit_set_real` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L260).
+Implementation: [`cf_docedit_set_text` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L239), [`cf_docedit_set_int` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L251), [`cf_docedit_set_bool` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L258), [`cf_docedit_set_real` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L266).
 
 A value of that type set, whatever type was there. Strings are copied. CF_FALSE
 for a NULL argument or no memory, which commit reports.
@@ -2574,7 +2575,7 @@ Guarantee: basic. The changes before it stay.
 CF_NODISCARD CF_API cf_bool cf_docedit_unset(cf_docedit* e, const char* key);
 ```
 
-Implementation: [`cf_docedit_unset` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L268).
+Implementation: [`cf_docedit_unset` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L274).
 
 The key removed.
 Guarantee: basic. As cf_docedit_set_text.
@@ -2583,7 +2584,7 @@ Guarantee: basic. As cf_docedit_set_text.
 CF_API size_t cf_docedit_count(const cf_docedit* e);
 ```
 
-Implementation: [`cf_docedit_count` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L272).
+Implementation: [`cf_docedit_count` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L278).
 
 How many changes are gathered.
 Guarantee: nothrow. 0 for NULL.
@@ -2592,19 +2593,19 @@ Guarantee: nothrow. 0 for NULL.
 CF_NODISCARD CF_API cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err);
 ```
 
-Implementation: [`cf_docedit_commit` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L276).
+Implementation: [`cf_docedit_commit` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L282).
 
-Every change made and the file replaced whole (cf_file_replace, with what it
-refuses: a symbolic link is one). A document that comes out as it was is not
-written. What another program wrote since cf_docedit_open is replaced too:
-hold a lock (cf_lock.h) where that can be. `e` is freed either way.
+Every change made and the file replaced whole (as cf_file_replace does, with
+what it refuses: a symbolic link is one). A document that comes out as it was is
+not written. A file another program wrote since cf_docedit_open is left as that
+program left it, CF_E_SOURCE: open it again. `e` is freed either way.
 Guarantee: strong. The file is as it was on failure.
 
 ```c
 CF_API void cf_docedit_abort(cf_docedit* e);
 ```
 
-Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L299).
+Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L308).
 
 The changes dropped and `e` freed; nothing is written.
 Guarantee: nothrow. NULL does nothing.
@@ -3096,7 +3097,7 @@ document.
 Guarantee: basic. The tree is not changed; `out` may hold a part.
 
 ```c
-CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
+CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.

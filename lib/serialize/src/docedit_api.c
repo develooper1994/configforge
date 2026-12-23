@@ -6,7 +6,7 @@
 
 #include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
-#include "configforge/cf_file.h"
+#include "configforge/cf_platform_file.h"
 
 #include <string.h>
 
@@ -44,8 +44,9 @@ static cf_bool docedit_options(cf_docedit_options* to, const cf_docedit_options*
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                             "edit options that cf_docedit_options_init did not set");
     }
-    to->comments = o->comments;
-    to->codec    = o->codec;
+    to->comments  = o->comments;
+    to->codec     = o->codec;
+    to->allocator = o->allocator;
     return CF_TRUE;
 }
 
@@ -72,8 +73,8 @@ static cf_bool docedit_make(const cf_codec* c, const cf_blob* in,
     const cf_doc_editor* ed = cfi_doc_editor_for(c);
 
     return (o->comments == CF_COMMENTS_DROP)
-               ? cfi_docedit_bare(c, ed, in, ch, count, NULL, out, outn, err)
-               : cfi_docedit(c, ed, in, ch, count, NULL, out, outn, err);
+               ? cfi_docedit_bare(c, ed, in, ch, count, o->allocator, out, outn, err)
+               : cfi_docedit(c, ed, in, ch, count, o->allocator, out, outn, err);
 }
 
 cf_bool cf_docedit_bytes(const char* format, const char* in, size_t n,
@@ -111,12 +112,16 @@ cf_bool cf_docedit_bytes(const char* format, const char* in, size_t n,
     return docedit_make(c, &blob, ch, count, out, outn, &with, err);
 }
 
-void cf_docedit_free(char* out) {
-    const cf_allocator* a = cf_default_allocator();
+static void docedit_release(const cf_allocator* own, char* out) {
+    const cf_allocator* a = (own != NULL) ? own : cf_default_allocator();
 
     if (out != NULL && a != NULL) {
         a->release(a->ctx, out);
     }
+}
+
+void cf_docedit_free(char* out) {
+    docedit_release(NULL, out);
 }
 
 cf_docedit* cf_docedit_open(const char* path, const char* format,
@@ -134,7 +139,7 @@ cf_docedit* cf_docedit_open(const char* path, const char* format,
     if (!docedit_options(&with, o, err)) {
         return NULL;
     }
-    ar = cf_arena_new(NULL, 0);
+    ar = cf_arena_new(with.allocator, 0);
     e  = (ar != NULL) ? (cf_docedit*)cf_arena_calloc(ar, sizeof *e) : NULL;
     if (e != NULL) {
         e->path = cf_arena_dup(ar, path, strlen(path));
@@ -166,11 +171,11 @@ cf_docedit* cf_docedit_open(const char* path, const char* format,
     }
     /* No change: the document reads and its format has an editor, or not. */
     if (e->codec == NULL || !cfi_docedit(e->codec, cfi_doc_editor_for(e->codec), &e->in,
-                                         NULL, 0u, NULL, &was, &n, err)) {
+                                         NULL, 0u, with.allocator, &was, &n, err)) {
         cf_arena_free(ar);
         return NULL;
     }
-    cf_docedit_free(was);
+    docedit_release(with.allocator, was);
     return e;
 }
 
@@ -235,8 +240,9 @@ cf_bool cf_docedit_set_text(cf_docedit* e, const char* key, const char* value) {
     cf_value v;
 
     if (value == NULL) {
-        return (e != NULL) ? docedit_refuse(e, CF_E_VALIDATE, key, "a text that is NULL")
-                           : CF_FALSE;
+        return (e != NULL)
+                   ? docedit_refuse(e, CF_E_VALIDATE, key, "a text that is NULL")
+                   : CF_FALSE;
     }
     cf_value_text(&v, value, strlen(value));
     return docedit_put(e, key, CF_DOC_SET, &v);
@@ -289,9 +295,12 @@ cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err) {
         ok = docedit_make(e->codec, &e->in, e->ch, e->count, &out, &n, &e->o, err);
     }
     if (ok && (n != e->in.n || memcmp(out, e->in.p, n) != 0)) {
-        ok = cf_file_replace(e->path, out, n, NULL, err);
+        ok = (cf_platform_write_file_if(e->path, out, n, e->in.p, e->in.n, NULL, err) ==
+              1)
+                 ? CF_TRUE
+                 : CF_FALSE;
     }
-    cf_docedit_free(out);
+    docedit_release(e->o.allocator, out);
     cf_docedit_abort(e);
     return ok;
 }

@@ -62,6 +62,8 @@ typedef struct cf_docedit_options {
     /* The codec that reads the document, for one that has no name of its own: a
        TLV layout's (cf_tlv_codec). NULL: `format` says. */
     const cf_codec* codec;
+    /* Where the memory comes from. NULL: cf_default_allocator(). */
+    const cf_allocator* allocator;
 } cf_docedit_options;
 
 /* Every member's default, and `size`. NULL options in the calls below are these.
@@ -70,7 +72,8 @@ CF_API void cf_docedit_options_init(cf_docedit_options* o);
 
 /* `count` changes made one after another in the `n` bytes at `in`, a document in
    the format called `format` ("toml"); the new bytes in *out, a NUL after them,
-   and their number in *outn. Free them with cf_docedit_free. No file is touched,
+   and their number in *outn. Free them with cf_docedit_free, or with the options'
+   own allocator where one was given. No file is touched,
    and `in` is not. With no change and CF_COMMENTS_DROP only the comments go.
    Guarantee: strong. *out is NULL and nothing is allocated on failure. */
 CF_NODISCARD CF_API cf_bool cf_docedit_bytes(const char* format, const char* in,
@@ -115,10 +118,10 @@ CF_NODISCARD CF_API cf_bool cf_docedit_unset(cf_docedit* e, const char* key);
    Guarantee: nothrow. 0 for NULL. */
 CF_API size_t cf_docedit_count(const cf_docedit* e);
 
-/* Every change made and the file replaced whole (cf_file_replace, with what it
-   refuses: a symbolic link is one). A document that comes out as it was is not
-   written. What another program wrote since cf_docedit_open is replaced too:
-   hold a lock (cf_lock.h) where that can be. `e` is freed either way.
+/* Every change made and the file replaced whole (as cf_file_replace does, with
+   what it refuses: a symbolic link is one). A document that comes out as it was is
+   not written. A file another program wrote since cf_docedit_open is left as that
+   program left it, CF_E_SOURCE: open it again. `e` is freed either way.
    Guarantee: strong. The file is as it was on failure. */
 CF_NODISCARD CF_API cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err);
 

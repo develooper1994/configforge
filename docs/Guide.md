@@ -1875,7 +1875,8 @@ if (!cf_docedit_commit(e, &err)) {
 }
 ```
 
-A NULL `e` is refused by every call, so one test at commit is enough. JSON,
+A file that another program wrote in the meantime is not overwritten: commit
+says so, and the program opens it again. A NULL `e` is refused by every call, so one test at commit is enough. JSON,
 JSON5, TOML, YAML, INI, `.properties`, CBOR and MessagePack are edited, and a
 TLV document through its layout's codec. This is a file and not a
 configuration: no contract types the value and no policy is asked; what is held

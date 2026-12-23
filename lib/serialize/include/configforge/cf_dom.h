@@ -114,7 +114,7 @@ CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c,
 #if CF_INTERNAL_API
 /* The reader's flag of a value, as it gave it: the document has no types, or
    this one is spelt as text. CF_FALSE for a table, an array and NULL. */
-CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
+CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
 #endif
 
 #ifdef __cplusplus

@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cf_oom.h"
 #include "cf_test.h"
 
 #define PATH "docedit_api.toml"
@@ -186,6 +187,31 @@ static void file_is(const char* what, const char* want) {
     check_text(buf, want, what);
 }
 
+/* A file opened, changed and committed with every allocation refused in turn. */
+static int try_file(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    cf_docedit_options o;
+    cf_docedit*        e;
+
+    (void)ctx;
+    spill(PATH, "a = 1 # one\nb = 2\n");
+    cf_docedit_options_init(&o);
+    o.comments  = CF_COMMENTS_DROP;
+    o.allocator = a;
+    e           = cf_docedit_open(PATH, NULL, &o, err);
+    if (e == NULL) {
+        return CF_OOM_FAILED;
+    }
+    (void)cf_docedit_set_text(e, "c", "three");
+    (void)cf_docedit_unset(e, "b");
+    if (!cf_docedit_commit(e, err)) {
+        file_is("a refused commit", "a = 1 # one\nb = 2\n");
+        return CF_OOM_FAILED;
+    }
+    file_is("a commit", "a = 1\nc = \"three\"\n");
+    *digest = 1;
+    return CF_OOM_DONE;
+}
+
 static void test_file(void) {
     static const char  doc[] = "# mine\n[s]\nport = 80 # http\nold = 1\n";
     cf_error           err   = CF_ERROR_INIT;
@@ -247,6 +273,16 @@ static void test_file(void) {
     cf_docedit_abort(e);
     file_is("as it was", "a = 40\n");
 
+    /* What another program wrote in the meantime is not written over. */
+    e = cf_docedit_open(PATH, NULL, NULL, &err);
+    check(cf_docedit_set_int(e, "a", 1), "a change");
+    spill(PATH, "a = 41\n");
+    check(!cf_docedit_commit(e, &err), "written since");
+    has(err.message, "changed while", "in those words");
+    file_is("the other program's", "a = 41\n");
+
+    (void)cf_oom_sweep("cf_docedit_commit", try_file, NULL);
+
     /* What is no document is refused at open. */
     say(cf_docedit_open("nosuch.toml", NULL, NULL, &err) == NULL, "no file");
     say(cf_docedit_open(NULL, NULL, NULL, &err) == NULL, "no name");
@@ -283,5 +319,6 @@ int main(void) {
     !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
     test_file();
 #endif
+    (void)&cf_oom_sweep;
     return cf_test_done();
 }

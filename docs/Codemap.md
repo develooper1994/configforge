@@ -2261,8 +2261,8 @@
 - #define CONFIGFORGE_CF_DOCEDIT_H 28
 - enum cf_doc_op 42-50
 - enum cf_comments 53-57
-- struct cf_docedit_options 59-65
-- typedef cf_docedit 87
+- struct cf_docedit_options 59-67
+- typedef cf_docedit 90
 `lib/serialize/include/configforge/cf_docedit_engine.h`
 - #define CONFIGFORGE_CF_DOCEDIT_ENGINE_H 18
 - struct cf_doc_pos 32-43
@@ -2463,26 +2463,26 @@
 - cf_check_file 464-468
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/doc_comments.c`
-- struct dc_cut 27-34
-- dc_blank 36-38
-- dc_line_end 41-46
-- dc_keep 48-54
-- dc_cut_out 58-92
-- dc_bom 94-99
-- dc_string 105-122
-- dc_json5 127-153
-- dc_toml 157-179
-- dc_line 186-203
-- dc_lines 206-240
-- dc_gap 248-262
-- struct dc_yaml 264-267
-- dc_node 269-282
-- dc_alias 284-292
-- dc_place 294-299
-- dc_work 301-303
-- dc_yaml_cut 305-324
-- cfi_doc_uncomment 328-375
-- typedef cfi_doc_comments_unused 379
+- struct dc_cut 30-37
+- dc_keep 39-45
+- dc_blank 49-51
+- dc_line_end 54-59
+- dc_cut_out 63-97
+- dc_bom 102-107
+- dc_string 114-131
+- dc_json5 136-162
+- dc_toml 166-188
+- dc_line 195-212
+- dc_lines 215-249
+- dc_gap 257-271
+- struct dc_yaml 273-276
+- dc_node 278-291
+- dc_alias 293-301
+- dc_place 303-308
+- dc_work 310-312
+- dc_yaml_cut 314-333
+- cfi_doc_uncomment 337-384
+- typedef cfi_doc_comments_unused 388
 `lib/serialize/src/doc_sink_internal.h`
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
@@ -2548,22 +2548,23 @@
 `lib/serialize/src/docedit_api.c`
 - struct cf_docedit 16-27
 - cf_docedit_options_init 29-35
-- docedit_options 37-50
-- docedit_codec 53-66
-- docedit_make 69-77
-- cf_docedit_bytes 79-112
-- cf_docedit_free 114-120
-- cf_docedit_open 122-175
-- docedit_refuse 177-184
-- docedit_put 187-232
-- cf_docedit_set_text 234-243
-- cf_docedit_set_int 245-250
-- cf_docedit_set_bool 252-257
-- cf_docedit_set_real 260-265
-- cf_docedit_unset 268-270
-- cf_docedit_count 272-274
-- cf_docedit_commit 276-297
-- cf_docedit_abort 299-304
+- docedit_options 37-51
+- docedit_codec 54-67
+- docedit_make 70-78
+- cf_docedit_bytes 80-113
+- docedit_release 115-121
+- cf_docedit_free 123-125
+- cf_docedit_open 127-180
+- docedit_refuse 182-189
+- docedit_put 192-237
+- cf_docedit_set_text 239-249
+- cf_docedit_set_int 251-256
+- cf_docedit_set_bool 258-263
+- cf_docedit_set_real 266-271
+- cf_docedit_unset 274-276
+- cf_docedit_count 278-280
+- cf_docedit_commit 282-306
+- cf_docedit_abort 308-313
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`

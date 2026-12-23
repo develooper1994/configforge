@@ -23,6 +23,9 @@
 #define DC_YAML 0
 #endif
 
+#define DC_TEXT                                                                        \
+    (CF_WITH_JSON || CF_WITH_TOML || CF_WITH_INI || CF_WITH_PROPERTIES || DC_YAML)
+
 /* The bytes kept so far: the copy is never longer than the document. */
 typedef struct dc_cut {
     const char* p;
@@ -32,6 +35,16 @@ typedef struct dc_cut {
     size_t      from; /* what is before it is copied or cut */
     cf_arena*   ar;
 } dc_cut;
+
+static void dc_keep(dc_cut* c, size_t to) {
+    if (to > c->from) {
+        (void)memmove(c->out + c->outn, c->p + c->from, to - c->from);
+        c->outn += to - c->from;
+        c->from = to;
+    }
+}
+
+#if DC_TEXT
 
 static cf_bool dc_blank(char c) {
     return (c == ' ' || c == '\t') ? CF_TRUE : CF_FALSE;
@@ -43,14 +56,6 @@ static size_t dc_line_end(const dc_cut* c, size_t at) {
     size_t      to = (nl != NULL) ? (size_t)(nl - c->p) : c->n;
 
     return (nl != NULL && to > at && c->p[to - 1u] == '\r') ? (to - 1u) : to;
-}
-
-static void dc_keep(dc_cut* c, size_t to) {
-    if (to > c->from) {
-        (void)memmove(c->out + c->outn, c->p + c->from, to - c->from);
-        c->outn += to - c->from;
-        c->from = to;
-    }
 }
 
 /* The comment [at, to) cut: with its line where the line holds nothing else, with
@@ -91,12 +96,16 @@ static void dc_cut_out(dc_cut* c, size_t at, size_t to) {
     c->from = end;
 }
 
+#endif
+
+#if CF_WITH_INI || CF_WITH_PROPERTIES || DC_YAML
 static size_t dc_bom(const dc_cut* c) {
     cf_blob in;
 
     cf_blob_mem(&in, c->p, c->n, NULL);
     return cf_blob_skip_bom(&in);
 }
+#endif
 
 #if CF_WITH_JSON || CF_WITH_TOML
 
