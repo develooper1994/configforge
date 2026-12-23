@@ -105,7 +105,8 @@ cf_bool cfi_doc_write(cf_doc_text* t, size_t from, size_t to,
 const char* cfi_doc_newline(const cf_doc_text* t);
 
 /* The editors' `apply`: json_edit.c, for JSON and JSON5, ini_edit.c,
-   properties_edit.c and toml_edit.c. */
+   properties_edit.c, toml_edit.c and yaml_edit.c, which is there with the
+   built-in parser alone. */
 cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                       const cf_doc_change* ch, cf_error* err);
 cf_bool cfi_ini_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
@@ -113,6 +114,8 @@ cf_bool cfi_ini_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
 cf_bool cfi_properties_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                             const cf_doc_change* ch, cf_error* err);
 cf_bool cfi_toml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
+                      const cf_doc_change* ch, cf_error* err);
+cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                       const cf_doc_change* ch, cf_error* err);
 
 /* `count` changes made one after another in the document `in`, read through

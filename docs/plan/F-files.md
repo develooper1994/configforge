@@ -363,6 +363,12 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_yaml|conformance"` exit 0 in the default build, and the same target builds with `-DCF_YAML_LIBYAML=ON` where libyaml is installed (the test then expects the refusal).
 * **stop if**: `cf_yp_node.line/col` is not the scalar's first byte for a quoted or block scalar (the F-3a stop-if); a case the style list above misses.
 * **docs**: `CHANGELOG.md`, "### Added": YAML values are changed and keys removed in place (F-3f). No new D-number.
+* **notes**: found while it was written:
+  * The parser's node now says where its token begins and ends (`cf_yp_node.tok`, `to`), so the editor has no second scanner. A table given twice, or by an alias, is why the member is found by its path in the walk and not by the engine's order.
+  * A tag the new value does not fit is taken out (`a: !!str x` set to 2 is `a: 2`): kept, the value would read back as text. One that fits stays.
+  * A member of a flow mapping is changed, removed and added as in JSON, through `cfi_doc_drop`; only an element of an array is refused.
+  * An anchor that an alias reads is refused by the check ("would change"), and an anchor removed while an alias needs it by the reader ("an alias of an anchor not defined before it").
+  * An emptied block mapping is `key: {}` on the parent's line, behind its tag and anchor.
 
 ---
 
@@ -392,6 +398,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_yaml|conformance"` exit 0.
 * **stop if**: a document where the end of a mapping cannot be found without a second lexer (a block scalar's last line, an anchor on the mapping): write it under notes and refuse it by name.
 * **docs**: `CHANGELOG.md`, "### Added": YAML keys are added in place (F-3g). No new D-number.
+* **notes**: a flow parent takes the key as `{a: 1, b: 2}`. After a `|+` the key goes below its empty lines. After a block scalar that ends the file with no line break the key goes before that member: a break added there would be the scalar's. A name that is empty is refused (the reader takes none).
 
 ---
 

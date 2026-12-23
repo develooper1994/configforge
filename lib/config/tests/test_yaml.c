@@ -438,6 +438,16 @@ static void test_fuzz_finds(void) {
     c = load("a: |\n  x\n\xef\xbb\xbf", &err);
     check(c != NULL, "a BOM at the stream's end ends a block scalar's document");
     cf_config_free(c);
+    /* A block scalar of blank lines alone ends at a line that is not indented
+       more than its key: the line is no content, so no blank line is indented
+       too far for it (YAML 1.2.2 8.1.1.1; found by the editor's fuzzer). */
+    c = load("a: |\n   \nb: 1\n", &err);
+    check(c != NULL && strcmp(cf_get_text(c, "a", "-"), "\n") == 0 &&
+              cf_get_int(c, "b", 0) == 1,
+          "a block scalar of a blank line, and a key after it");
+    cf_config_free(c);
+    refused("a: |\n   \n x\n", "is indented more than the content",
+            "a blank line indented more than the content");
     c = load("\xef\xbb\xbf"
              "a: \"\\uFEFFx\"\n",
              &err);

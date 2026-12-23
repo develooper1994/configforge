@@ -58,6 +58,7 @@ typedef struct yp {
     int                 style;       /* the next node's, for the event */
     const char*         empty_at;    /* where the last empty node was emitted */
     int                 empty_depth; /* and at which depth */
+    const char*         gap;         /* and where one with content would be */
 } yp;
 
 /* A node's properties: an anchor in the document, and a tag resolved
@@ -365,6 +366,14 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
     y->style    = 0;
     node.anchor = (pr != NULL) ? pr->anchor : NULL;
     node.alen   = (pr != NULL) ? pr->alen : 0;
+    if (at != NULL) {
+        node.tok = (size_t)(at - y->begin);
+        node.to  = (size_t)(y->p - y->begin);
+    } else { /* an empty one */
+        node.tok = (y->gap != NULL) ? (size_t)(y->gap - y->begin) : CF_YP_NOWHERE;
+        node.to  = node.tok;
+        at       = y->p;
+    }
     if (pr != NULL && pr->at != NULL && kind != CF_YP_END) {
         at = pr->at;
     }
@@ -377,11 +386,13 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
     return y->ev->node(y->ev->ctx, &node);
 }
 
-/* A node with no content: an empty plain scalar, null to the reader. */
-static cf_bool yp_empty(yp* y, const yp_props* pr) {
+/* A node with no content: an empty plain scalar, null to the reader. One
+   written would be at `gap`, NULL when no ':' or '-' is there for it. */
+static cf_bool yp_empty(yp* y, const yp_props* pr, const char* gap) {
     y->empty_at    = y->p;
     y->empty_depth = y->depth;
-    return yp_emit(y, CF_YP_SCALAR, pr, "", 0, CF_TRUE, y->p);
+    y->gap         = gap;
+    return yp_emit(y, CF_YP_SCALAR, pr, "", 0, CF_TRUE, NULL);
 }
 
 static cf_bool yp_end(yp* y) {
@@ -1071,7 +1082,8 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             if (indent < n + 1) {
                 indent = n + 1; /* at the top, n is -1: column 0 is content */
             }
-            if (y->p < y->end && !yp_brk(*y->p) &&
+            /* A line at the key's own column, or left of it, is no content. */
+            if (y->p < y->end && !yp_brk(*y->p) && (int)(y->p - y->tr.line_start) > n &&
                 max_empty > (int)(y->p - y->tr.line_start)) {
                 return yp_fail(y, CF_REASON_SYNTAX,
                                "an empty line before the content is indented more "
@@ -1374,16 +1386,17 @@ static cf_bool yp_flow_pair_value(yp* y, int n, int close) {
         return CF_FALSE;
     }
     if (y->p < y->end && *y->p == ':') {
-        ++y->p;
+        const char* gap = ++y->p;
+
         if (!yp_flow_skip(y, n)) {
             return CF_FALSE;
         }
         if (y->p >= y->end || *y->p == ',' || *y->p == close) {
-            return yp_empty(y, NULL);
+            return yp_empty(y, NULL, gap);
         }
         return yp_flow_node(y, n);
     }
-    return yp_empty(y, NULL);
+    return yp_empty(y, NULL, NULL);
 }
 
 static cf_bool yp_flow_key(yp* y, int n, int close) {
@@ -1393,12 +1406,12 @@ static cf_bool yp_flow_key(yp* y, int n, int close) {
             return CF_FALSE;
         }
         if (y->p >= y->end || yp_colon(y) || *y->p == ',' || *y->p == close) {
-            return yp_empty(y, NULL);
+            return yp_empty(y, NULL, NULL);
         }
         return yp_flow_node(y, n);
     }
     if (yp_colon(y)) {
-        return yp_empty(y, NULL); /* an empty key */
+        return yp_empty(y, NULL, NULL); /* an empty key */
     }
     return yp_flow_node(y, n);
 }
@@ -1472,16 +1485,21 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
 
 /* A node inside flow. */
 static cf_bool yp_flow_node(yp* y, int n) {
-    yp_props pr;
-    int      c;
+    yp_props    pr;
+    const char* gap;
+    int         c;
 
     memset(&pr, 0, sizeof pr);
-    if (!yp_props_read(y, &pr) || !yp_flow_skip(y, n)) {
+    if (!yp_props_read(y, &pr)) {
+        return CF_FALSE;
+    }
+    gap = y->p;
+    if (!yp_flow_skip(y, n)) {
         return CF_FALSE;
     }
     c = yp_c(y, 0);
     if (c < 0 || c == ',' || c == ']' || c == '}' || yp_colon(y)) {
-        return yp_empty(y, &pr);
+        return yp_empty(y, &pr, gap);
     }
     if (c == '*') {
         return yp_alias(y, &pr);
@@ -1506,7 +1524,7 @@ static cf_bool yp_block_key(yp* y) {
     }
     c = yp_c(y, 0);
     if (yp_colon(y)) {
-        return yp_empty(y, &pr);
+        return yp_empty(y, &pr, NULL);
     }
     if (c == '*') {
         return yp_alias(y, &pr);
@@ -1555,7 +1573,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                     return CF_FALSE;
                 }
                 empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
-            } else if (!yp_empty(y, NULL)) {
+            } else if (!yp_empty(y, NULL, NULL)) {
                 return CF_FALSE;
             }
         } else {
@@ -1668,6 +1686,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     int         props_inline = 0; /* 1: a key follows; 2: the node does */
     int         compact      = (ctx == YP_ENTRY || ctx == YP_EXPLICIT);
     const char* entry;
+    const char* gap = y->p;
     int         c;
 
     memset(&pr, 0, sizeof pr);
@@ -1678,7 +1697,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         }
     }
     if (yp_none_here(y, n, ctx)) {
-        return yp_empty(y, &pr);
+        return yp_empty(y, &pr, gap);
     }
     fresh = yp_fresh(y);
     entry = y->p;
@@ -1692,6 +1711,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         if (!yp_props_read(y, &pr)) {
             return CF_FALSE;
         }
+        gap = y->p;
         if (y->p < y->end && !yp_brk(*y->p) && !yp_comment_here(y)) {
             props_inline = 2;
             break;
@@ -1700,7 +1720,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
             return CF_FALSE;
         }
         if (yp_none_here(y, n, ctx)) {
-            return yp_empty(y, &pr);
+            return yp_empty(y, &pr, gap);
         }
         fresh = 1;
         entry = y->p;

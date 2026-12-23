@@ -9,6 +9,7 @@
  */
 
 #include "configforge/cf_docedit_engine.h"
+#include "configforge/cf_yamlparse.h"
 #include "docedit_internal.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
@@ -38,6 +39,9 @@ const cf_doc_editor* cfi_doc_editor(const char* format) {
 #endif
 #if CF_WITH_PROPERTIES && CF_WITH_EMIT && CF_WITH_DOM
         {"properties", cfi_properties_edit, CF_FALSE},
+#endif
+#if CF_WITH_YAML && CF_WITH_EMIT && CF_WITH_DOM && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
+        {"yaml", cfi_yaml_edit, CF_FALSE},
 #endif
         {NULL, NULL, CF_FALSE}};
     const cf_doc_editor* e = doc_editors;
@@ -263,6 +267,9 @@ cf_bool cfi_doc_drop(cf_doc_text* t, const cf_doc_member* m, char comment) {
         to   = rest + cfi_doc_break(t, rest);
     } else if (!last) {
         to += cfi_doc_blanks(t, to);
+        if (to > (m->after + 1u) && to < t->n && t->p[to] == '#') {
+            --to; /* a '#' right after a bracket begins no comment in YAML */
+        }
     } else if (m->before != CF_DOC_NOWHERE &&
                (m->before + 1u + cfi_doc_blanks(t, m->before + 1u)) == from) {
         return cfi_doc_splice(t, m->before, to, "", 0u);

@@ -11,6 +11,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON, JSON5 and JSONC have their editor: comments, indentation, line endings, single quotes and trailing commas stay (F-3b)
 - INI and `.properties` have theirs: an added key goes to the end of its section, with the blanks its neighbours have; a changed or removed `.properties` value takes its continuation lines with it. It is the first time the library writes `.properties` (F-3c)
 - TOML has its editor: a value changed or removed in a table, a dotted key, an inline table or an array, and a key added after its table's last one, dotted where the table is written dotted, or under a new header (F-3d, F-3e)
+- YAML has its editor, with the built-in parser: a value changed, a member removed or added, in block and flow collections, with anchors, comments, tags that still fit and every other line kept. A value read through an alias is refused by name (F-3f, F-3g)
 
 ### Changed
 
@@ -18,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- A YAML block scalar made of blank lines alone, with a line after it that is not indented more than its key, is read by the built-in parser; it was refused ("an empty line before the content is indented more than the content")
 - TOML read by a program's own sink that lends no workspace (`cf_doc_sink.reserve_work`): a table or an array added to an array of tables that is already closed is refused, whatever came between. It was noticed only for the array closed last; otherwise the sink was told of a second array or table of the same name. Two arrays whose last names are the same (`[[a]]`, `[[x.a]]`) are no longer taken for one. More closed arrays than the reader can remember without workspace are refused. A configuration always lends workspace and was not affected.
 
 ## 2.3.0 — unreleased

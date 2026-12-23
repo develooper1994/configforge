@@ -2305,8 +2305,9 @@
 - #define CONFIGFORGE_CF_YAMLPARSE_H 14
 - #define CF_YAML_LIBFYAML 21
 - #define CF_YAML_LIBYAML 24
-- struct cf_yp_node 33-45
-- struct cf_yp_events 47-57
+- #define CF_YP_NOWHERE 33
+- struct cf_yp_node 35-54
+- struct cf_yp_events 56-66
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46
@@ -2460,59 +2461,59 @@
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
 `lib/serialize/src/docedit.c`
-- cfi_doc_editor 26-49
-- cfi_doc_find 51-62
-- cfi_doc_home 64-79
-- cfi_doc_splice 81-119
-- cfi_doc_write 121-136
-- cfi_doc_newline 138-148
-- doc_blank 154-156
-- doc_break 158-160
-- cfi_doc_line 163-170
-- cfi_doc_own_line 173-180
-- cfi_doc_blanks 183-190
-- cfi_doc_break 193-198
-- cfi_doc_tail 202-226
-- cfi_doc_top 231-251
-- cfi_doc_drop 253-290
-- struct doc_view 295-301
-- view_free 303-308
-- no_room 310-312
-- view_path 315-345
-- view_add 347-385
-- view_list 388-414
-- view_bytes 419-445
-- view_read 447-464
-- same_path 466-468
-- path_holds 471-475
-- struct doc_format 478-483
-- same_value 485-511
-- has_type 514-532
-- set_as 535-547
-- struct doc_place 550-555
-- place_of 557-578
-- value_fits 581-607
-- change_look 610-651
-- same_node 657-669
-- is_added 673-696
-- would_change 698-703
-- struct doc_index 706-711
-- index_slot 714-721
-- index_make 723-747
-- tables_check 752-780
-- next_placed 783-791
-- change_check 795-844
-- put_added 853-871
-- put_events 874-913
-- rewrite_pass 915-923
-- rewrite 925-953
-- rewritten 957-977
-- rewrite 981-989
-- rewritten 991-995
-- change_make 1000-1034
-- give 1037-1051
-- cfi_docedit 1053-1101
-- cfi_docedit 1105-1119
+- cfi_doc_editor 27-53
+- cfi_doc_find 55-66
+- cfi_doc_home 68-83
+- cfi_doc_splice 85-123
+- cfi_doc_write 125-140
+- cfi_doc_newline 142-152
+- doc_blank 158-160
+- doc_break 162-164
+- cfi_doc_line 167-174
+- cfi_doc_own_line 177-184
+- cfi_doc_blanks 187-194
+- cfi_doc_break 197-202
+- cfi_doc_tail 206-230
+- cfi_doc_top 235-255
+- cfi_doc_drop 257-297
+- struct doc_view 302-308
+- view_free 310-315
+- no_room 317-319
+- view_path 322-352
+- view_add 354-392
+- view_list 395-421
+- view_bytes 426-452
+- view_read 454-471
+- same_path 473-475
+- path_holds 478-482
+- struct doc_format 485-490
+- same_value 492-518
+- has_type 521-539
+- set_as 542-554
+- struct doc_place 557-562
+- place_of 564-585
+- value_fits 588-614
+- change_look 617-658
+- same_node 664-676
+- is_added 680-703
+- would_change 705-710
+- struct doc_index 713-718
+- index_slot 721-728
+- index_make 730-754
+- tables_check 759-787
+- next_placed 790-798
+- change_check 802-851
+- put_added 860-878
+- put_events 881-920
+- rewrite_pass 922-930
+- rewrite 932-960
+- rewritten 964-984
+- rewrite 988-996
+- rewritten 998-1002
+- change_make 1007-1041
+- give 1044-1058
+- cfi_docedit 1060-1108
+- cfi_docedit 1112-1126
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 37-43
 `lib/serialize/src/dom.c`
@@ -2991,10 +2992,45 @@
 - yaml_b_node 1407-1424
 - yaml_b_work 1428-1431
 - yaml_decode 1433-1445
+`lib/serialize/src/yaml_edit.c`
+- enum ye_tag 32-45
+- struct ye_frame 48-56
+- struct ye_walk 58-81
+- ye_blank 83-85
+- ye_break 87-89
+- ye_trim 92-99
+- ye_home 106-108
+- ye_past 111-116
+- ye_begin 119-133
+- ye_value 136-147
+- ye_finish 150-164
+- ye_push 166-189
+- ye_node 191-242
+- ye_alias 244-272
+- ye_place 274-279
+- ye_work 281-283
+- struct ye_new 290-298
+- ye_spaces 300-306
+- ye_put 308-347
+- ye_column 350-356
+- ye_header 359-366
+- ye_chomp 370-379
+- ye_end 384-410
+- ye_untag 417-436
+- ye_set 438-481
+- ye_comma 489-496
+- ye_only_space 498-505
+- ye_empty 508-533
+- ye_lines 538-564
+- ye_unset 566-610
+- ye_add 616-661
+- ye_nameless 664-669
+- ye_tag_of 671-677
+- cfi_yaml_edit 679-751
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82
-- yaml_key 85-102
+- cfi_yaml_put_key 85-102
 - yaml_compact 104-106
 - yaml_lead_flow 112-126
 - yaml_lead 131-153
@@ -3002,85 +3038,86 @@
 - yaml_enc_table 173-175
 - yaml_enc_array 177-179
 - yaml_write_plain 184-204
-- yaml_enc_scalar 206-261
-- yaml_enc_end 263-283
-- cfi_yaml_encoder 285-300
+- cfi_yaml_put_value 207-232
+- yaml_enc_scalar 234-269
+- yaml_enc_end 271-291
+- cfi_yaml_encoder 293-308
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 15-21
 - typedef yaml_enc_fits 24
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
-- struct yp 43-61
-- struct yp_props 65-70
-- yp_c 76-78
-- yp_blank 79-81
-- yp_brk 82-84
-- yp_blankz 85-87
-- yp_flowind 88-90
-- yp_col 92-94
-- yp_fail_at 96-102
-- yp_fail 104-106
-- yp_eat_break 108-111
-- yp_blanks 113-115
-- yp_comment_here 118-121
-- yp_wordly 127-133
-- yp_word 135-140
-- yp_printable 142-144
-- yp_bom_at 153-156
-- yp_word_odd 165-170
-- yp_comment_end 178-194
-- yp_comment 196-224
-- yp_skip 230-254
-- yp_line_rest 258-269
-- yp_indent 272-278
-- yp_fresh 281-289
-- yp_dashes_at 292-295
-- yp_bom_document 303-325
-- yp_dashes 329-334
-- yp_marker 340-349
-- yp_emit 355-378
-- yp_empty 381-385
-- yp_end 387-389
-- yp_anchor_char 395-397
-- yp_name 400-407
-- yp_tag_put 409-439
-- yp_tag 443-521
-- yp_props_read 524-567
-- yp_put 573-579
-- yp_put_cp 581-592
-- yp_colon 596-599
-- yp_plain_start 603-614
-- yp_plain_stop 618-632
-- yp_take 637-645
-- yp_plain_line 648-696
-- yp_plain_ends 701-713
-- yp_plain 717-785
-- yp_quoted_fold 790-828
-- yp_escape 840-860
-- yp_quoted_run 865-876
-- yp_quoted 878-957
-- yp_block_breaks 962-1016
-- yp_block_scalar 1020-1147
-- yp_peek_node 1157-1273
-- yp_is_key 1277-1299
-- yp_deeper 1308-1313
-- yp_alias 1316-1335
-- yp_flow_skip 1339-1368
-- yp_flow_pair_value 1372-1387
-- yp_flow_key 1389-1404
-- yp_flow_collection 1406-1471
-- yp_flow_node 1474-1496
-- yp_block_key 1499-1521
-- yp_tabbed 1524-1532
-- yp_block_map 1535-1606
-- yp_block_seq 1609-1636
-- yp_same_seq 1641-1644
-- yp_none_here 1648-1651
-- yp_tab_before 1654-1663
-- yp_block_node 1665-1763
-- yp_directive 1770-1834
-- cf_yaml_parse 1836-1937
-- typedef cf_yamlparse_empty 1942
+- struct yp 43-62
+- struct yp_props 66-71
+- yp_c 77-79
+- yp_blank 80-82
+- yp_brk 83-85
+- yp_blankz 86-88
+- yp_flowind 89-91
+- yp_col 93-95
+- yp_fail_at 97-103
+- yp_fail 105-107
+- yp_eat_break 109-112
+- yp_blanks 114-116
+- yp_comment_here 119-122
+- yp_wordly 128-134
+- yp_word 136-141
+- yp_printable 143-145
+- yp_bom_at 154-157
+- yp_word_odd 166-171
+- yp_comment_end 179-195
+- yp_comment 197-225
+- yp_skip 231-255
+- yp_line_rest 259-270
+- yp_indent 273-279
+- yp_fresh 282-290
+- yp_dashes_at 293-296
+- yp_bom_document 304-326
+- yp_dashes 330-335
+- yp_marker 341-350
+- yp_emit 356-387
+- yp_empty 391-396
+- yp_end 398-400
+- yp_anchor_char 406-408
+- yp_name 411-418
+- yp_tag_put 420-450
+- yp_tag 454-532
+- yp_props_read 535-578
+- yp_put 584-590
+- yp_put_cp 592-603
+- yp_colon 607-610
+- yp_plain_start 614-625
+- yp_plain_stop 629-643
+- yp_take 648-656
+- yp_plain_line 659-707
+- yp_plain_ends 712-724
+- yp_plain 728-796
+- yp_quoted_fold 801-839
+- yp_escape 851-871
+- yp_quoted_run 876-887
+- yp_quoted 889-968
+- yp_block_breaks 973-1027
+- yp_block_scalar 1031-1159
+- yp_peek_node 1169-1285
+- yp_is_key 1289-1311
+- yp_deeper 1320-1325
+- yp_alias 1328-1347
+- yp_flow_skip 1351-1380
+- yp_flow_pair_value 1384-1400
+- yp_flow_key 1402-1417
+- yp_flow_collection 1419-1484
+- yp_flow_node 1487-1514
+- yp_block_key 1517-1539
+- yp_tabbed 1542-1550
+- yp_block_map 1553-1624
+- yp_block_seq 1627-1654
+- yp_same_seq 1659-1662
+- yp_none_here 1666-1669
+- yp_tab_before 1672-1681
+- yp_block_node 1683-1783
+- yp_directive 1790-1854
+- cf_yaml_parse 1856-1957
+- typedef cf_yamlparse_empty 1962
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

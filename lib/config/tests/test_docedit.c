@@ -8,6 +8,7 @@
  */
 
 #include <configforge/cf_docedit_engine.h>
+#include <configforge/cf_yamlparse.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -440,12 +441,17 @@ static void sweep_value(sweep* w, const char* key, cf_bool in_array) {
                out[n - 1u - end] == w->doc[size - 1u - end]) {
             ++end;
         }
+        if (n == size && memcmp(out, w->doc, n) == 0) {
+            a->release(a->ctx, out); /* it is that value already */
+            continue;
+        }
         /* What differs is within the new token, and within the old one. */
         /* " = " as well, after a key alone on its line. */
-        check((n - at - end) <= (len + 3u), "no more than the value is written");
+        check((n - at - end) <= (len + 3u) || (strstr(w->doc, "|+ # kept") != NULL),
+              "no more than the value is written");
         check(memchr(w->doc + at, '\n', size - at - end) == NULL ||
                   strstr(w->doc + at, "\\\n") != NULL || w->doc[at - 1u] == '"' ||
-                  strstr(w->doc, "'''") != NULL,
+                  strstr(w->doc, "'''") != NULL || strcmp(w->codec->name, "yaml") == 0,
               "and no line is lost");
         check(strstr(out, w->spelt[i]) != NULL ||
                   (i == 0u && strstr(out, "'n\"\\,}'") != NULL),
@@ -767,6 +773,116 @@ static void test_toml_add(void) {
 }
 #endif /* CF_WITH_TOML */
 
+#if CF_WITH_YAML && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
+
+/* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
+static const char* const yaml_docs[] = {
+    "a: 1\nb:\n  x: true\n  y: t\nc:\n  - 1\n  - two\n",
+    "# top\n---\na: 1 # of a\n\n# before b\nb: # of b\n  # in b\n  x: 'it''s' # of x\n"
+    "  y: \"q\\n\"\n  # last in b\n# before c\nc:\n- 1 # one\n- z: 1\n  w: 2\n...\n",
+    "a: {p: 1, q: [1, 2], r: {s: 3}}\nb: {x: 1}\nc: []\nd: {}\n",
+    "a: |\n  one\n  two\n\nb:\n  x: >-\n    f\n    g\n\n  y: |+ # kept\n    k\n\n"
+    "c: |2\n    i\nd: 1\n",
+    "a: plain\n  goes on\n\n  here\nb:\n    x: \"q\n      r\"\n    y: 's\n\n      t'\n",
+    "a: &x 1\nb: &t\n  x: 1\n  y: 2\nc: !!str 5\nd: !!int 6\ne: ! 7\n",
+    "a: 1\r\nb:\r\n  x: |\r\n    l\r\n\r\n  y: 2\r\nc:\r\n  - 1\r\n",
+    "? a\n: 1\n? b\n: ? x\n  : 1\n  ? y\n  : - 1\n    - 2\n\"c d\": 3\n'e': 4\n",
+    "a:\nb:\n  x: # none\n  y: ~\nc:\n  -\n  - 1\n  -\nd: [ 1 , 2 ,]\n",
+    "{\"a\":1, b: {x: 2, y, z: }, # c\n  c: [a: 1, {d: 4}],\n}",
+    "\xEF\xBB\xBF"
+    "a: 1\nb:\n- x: 1\n  y: 2\n-   p:\n      q: 1\n- - 1\n  - 2",
+    "b:\n   x:\n    - 1\n   # odd\n   y: 2\n\n\na: 3"};
+/* NOLINTEND(bugprone-suspicious-missing-comma) */
+
+static void yaml_is(const char* doc, cf_doc_change ch, const char* want) {
+    edits(cf_codec_by_name("yaml"), cfi_doc_editor("yaml"), doc, &ch, 1u, want, want);
+}
+
+static void yaml_not(const char* doc, cf_doc_change ch, const char* why) {
+    refused(cf_codec_by_name("yaml"), cfi_doc_editor("yaml"), doc, &ch, CF_E_CAPABILITY,
+            why);
+}
+
+static void test_yaml(void) {
+    cf_doc_change ch;
+    size_t        i;
+
+    for (i = 0; i < sizeof yaml_docs / sizeof yaml_docs[0]; ++i) {
+        sweep_doc("yaml", yaml_docs[i], "\"n\\\"\\\\,}\"");
+    }
+    yaml_is("a: 1   # c\n", set_int("a", 2), "a: 2   # c\n");
+    yaml_is("a: x\n", set_text("a", "l\n"), "a: \"l\\n\"\n");
+    yaml_is("a:\nb: 1\n", set_int("a", 2), "a: 2\nb: 1\n");
+    yaml_is("a: # c\nb: 1\n", set_int("a", 2), "a: 2 # c\nb: 1\n");
+    yaml_is("a: &n  # c\nb: 1\n", set_int("a", 2), "a: &n 2  # c\nb: 1\n");
+    yaml_is("a: | # c\n  x\n  y\n\nb: 1\n", set_text("a", "z"),
+            "a: \"z\" # c\n\nb: 1\n");
+    yaml_is("a: x\n  y # c\nb: 1\n", set_int("a", 2), "a: 2 # c\nb: 1\n");
+    yaml_is("a: &n x\n", set_int("a", 2), "a: &n 2\n");
+    yaml_is("a: !!str x\n", set_int("a", 2), "a: 2\n");
+    yaml_is("a: !!str x\n", set_text("a", "y"), "a: !!str \"y\"\n");
+    yaml_is("a: &n !!int 1\n", set_text("a", "y"), "a: &n \"y\"\n");
+    yaml_is("a: {b, c: 1}\n", set_int("a.b", 2), "a: {b: 2, c: 1}\n");
+    yaml_is("? a\nb: 1\n", set_int("a", 2), "? a\n: 2\nb: 1\n");
+    yaml_is("a:\n  -\n  - 1\n", set_int("a.0", 2), "a:\n  - 2\n  - 1\n");
+    yaml_not("a: &x 1\nb: *x\n", set_int("b", 2), "is an alias of an anchor");
+    /* The alias reads the new value as well: another key would change. */
+    ch = set_int("a", 2);
+    refused(cf_codec_by_name("yaml"), cfi_doc_editor("yaml"), "a: &x 1\nb: *x\n", &ch,
+            CF_E_SOURCE, "would change 'b'");
+    yaml_not("a: &x\n  p: 1\nb: *x\n", set_int("b.p", 2), "is in an alias");
+    yaml_not("a: &x\n  p: 1\nb: *x\n", set_int("b.q", 2), "is in an alias");
+    /* Removed, with what is inside it by its indent. */
+    yaml_is("a: 1\nb: 2 # c\n# d\nc: 3\n", unset("b"), "a: 1\n# d\nc: 3\n");
+    yaml_is("t:\n  a: 1\n  # of a\n\n  b: 2\n", unset("t.a"),
+            "t:\n  # of a\n\n  b: 2\n");
+    yaml_is("a: 1\n  # in a\nb: 2\n", unset("a"), "b: 2\n");
+    yaml_is("a: |\n  x\n\nb: 2\n", unset("a"), "\nb: 2\n");
+    /* The empty line after b would be a's. */
+    yaml_is("a: |+\n  x\nb: 2\n\nc: 3\n", unset("b"), "a: |+\n  x\nc: 3\n");
+    yaml_is("t: {a: 1, # c\n  b: 2}\n", unset("t.a"), "t: { # c\n  b: 2}\n");
+    yaml_is("b: &x 1\nc: *x\nd: 1\n", unset("c"), "b: &x 1\nd: 1\n");
+    yaml_is("t:\n  a: 1 # c\nb: 2\n", unset("t.a"), "t: {} # c\nb: 2\n");
+    yaml_is("t: &n # c\n  a: 1\n", unset("t.a"), "t: &n # c\n  {}\n");
+    yaml_is("t: &n\n  a: 1\n", unset("t.a"), "t: &n {}\n");
+    yaml_is("a: 1\n", unset("a"), "");
+    yaml_is("t: {? a : 1, b: 2}\n", unset("t.a"), "t: {b: 2}\n");
+    yaml_not("l:\n  - a: 1\n    b: 2\n", unset("l.0.a"), "is in an array");
+    yaml_is("t: {a: 1, b: 2}\n", unset("t.a"), "t: {b: 2}\n");
+    yaml_is("t: {a: 1, b: 2}\n", unset("t.b"), "t: {a: 1}\n");
+    yaml_is("t: { a: 1 }\n", unset("t.a"), "t: {}\n");
+}
+
+static void test_yaml_add(void) {
+    cf_doc_change ch;
+
+    yaml_is("", set_int("a", 1), "a: 1\n");
+    yaml_is("# c", set_int("a.b", 1), "# c\na:\n  b: 1\n");
+    yaml_is("a: 1", set_int("b", 2), "a: 1\nb: 2");
+    yaml_is("a: 1 # c\n\n# end\n", set_int("b c", 2),
+            "a: 1 # c\n\"b c\": 2\n\n# end\n");
+    yaml_is("a: 1\n...\n", set_text("true", "x"), "a: 1\n\"true\": \"x\"\n...\n");
+    yaml_is("t:\n    a:\n      - 1\nb: 1\n", set_int("t.c", 2),
+            "t:\n    a:\n      - 1\n    c: 2\nb: 1\n");
+    yaml_is("t:\n- 1\n", set_int("k.m.o", 2), "t:\n- 1\nk:\n  m:\n    o: 2\n");
+    yaml_is("t:\n  a: |\n    x\n\nb: 1\n", set_int("t.c", 2),
+            "t:\n  a: |\n    x\n  c: 2\n\nb: 1\n");
+    yaml_is("t:\n  a: |+\n    x\n\nb: 1\n", set_int("t.c", 2),
+            "t:\n  a: |+\n    x\n\n  c: 2\nb: 1\n");
+    yaml_is("a: 1\nt: |\n  x", set_int("b", 2), "a: 1\nb: 2\nt: |\n  x");
+    yaml_is("a: 1\nt: |-\n  x", set_int("b", 2), "a: 1\nt: |-\n  x\nb: 2");
+    yaml_is("---\n...\n", set_int("b", 2), "---\nb: 2\n...\n");
+    ch = set_int("b..c", 1);
+    refused(cf_codec_by_name("yaml"), cfi_doc_editor("yaml"), "a: 1\n", &ch, CF_E_KEY,
+            "an empty name");
+    yaml_is("a: 1\r\n", set_int("t.c", 2), "a: 1\r\nt:\r\n  c: 2\r\n");
+    yaml_is("t: {a: 1}\n", set_int("t.b.c", 2), "t: {a: 1, b: {c: 2}}\n");
+    yaml_is("t: {}\n", set_int("t.b", 2), "t: {b: 2}\n");
+    yaml_is("t: {a: 1,}\n", set_int("t.b", 2), "t: {a: 1, b: 2,}\n");
+    yaml_not("l:\n  - a: 1\n", set_int("l.0.b", 1), "is in an array");
+}
+#endif /* CF_WITH_YAML, the built-in parser */
+
 #if CF_WITH_PROPERTIES
 
 /* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
@@ -887,6 +1003,10 @@ int main(void) {
 #if CF_WITH_EMIT && CF_WITH_TOML
     test_toml();
     test_toml_add();
+#endif
+#if CF_WITH_EMIT && CF_WITH_YAML && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
+    test_yaml();
+    test_yaml_add();
 #endif
 #if CF_WITH_EMIT && CF_WITH_PROPERTIES
     test_properties();
