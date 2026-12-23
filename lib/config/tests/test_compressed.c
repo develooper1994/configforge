@@ -7,9 +7,11 @@
  */
 
 #include <configforge/configforge.h>
-#include <configforge/cf_compress.h>
 #include <configforge/cf_image.h>
 #include <configforge/cf_report.h>
+#if CF_WITH_COMPRESS
+#include <configforge/cf_compress.h>
+#endif
 
 #include <stdio.h>
 #include <string.h>

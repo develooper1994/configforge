@@ -11,7 +11,6 @@
 #include "configforge/cf_platform.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
-#include "configforge/cf_compress.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_edit.h"
 #include "configforge/cf_entry.h"
@@ -25,6 +24,10 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_report.h"
 #include "configforge/cf_value.h"
+
+#if CF_WITH_COMPRESS
+#include "configforge/cf_compress.h"
+#endif
 
 #include <stddef.h>
 #include <string.h>
