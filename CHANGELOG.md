@@ -77,6 +77,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The TOML writer refuses a key whose path is longer than its reader takes, `CF_KEY_MAX - 2` bytes, where it wrote a document that did not read back; a configuration read with a raised key limit writes its long keys as before (#336)
 - A negative zero is written `-0.0`; it was written `0.0`. Of two shortest texts as near to a real, the one ending in an even digit is written, as Python's `repr` does: 2 to the power -25 is `2.9802322387695312e-08`, not `...313e-08` (#337)
 - The TOML and INI tree writers refuse a name they cannot spell; TOML writes a name that is not a bare key in quotes
+- A chain of references whose last one has no value is one error with `cf_builder_errors`: the second, "its references lead back to it", was not true
 
 ## 2.1.0 — 2026-12-15
 

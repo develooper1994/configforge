@@ -8,6 +8,8 @@
 
 #include "source.h"
 
+#include <configforge/cf_text.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -606,6 +608,14 @@ static q_expr* primary(ps* p) {
     return NULL;
 }
 
+/* One character of UTF-8, however many bytes it takes. */
+static int one_character(const char* s) {
+    const size_t n = strlen(s);
+    cf_u32       cp;
+
+    return n != 0u && cf_text_utf8_decode(s, s + n, &cp) == n;
+}
+
 /* "a value", then at most one test of it. */
 static q_expr* predicate(ps* p) {
     q_expr*    left = primary(p);
@@ -697,7 +707,7 @@ static q_expr* predicate(ps* p) {
         }
         left->next = pattern;
         if (accept_word(p, "escape")) {
-            if (peek(p, 0)->kind != T_STRING || strlen(peek(p, 0)->value) != 1u) {
+            if (peek(p, 0)->kind != T_STRING || !one_character(peek(p, 0)->value)) {
                 fail_tok(p, peek(p, 0), "- ESCAPE takes one character");
             }
             pattern->next = primary(p);
@@ -1208,6 +1218,19 @@ static const q_table* find_table(binder* b, const q_relation* r, const q_table* 
     return found;
 }
 
+/* Whether SQLite keeps the name for itself: an alias may be it, no table. */
+static int reserved_name(const char* name) {
+    static const char prefix[] = "sqlite_";
+    size_t            i;
+
+    for (i = 0; i < sizeof prefix - 1u; ++i) {
+        if (lower((unsigned char)name[i]) != prefix[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* Whether a relation of the manifest's default namespace has the name. */
 static int name_taken(const q_plan* p, const char* name) {
     size_t i;
@@ -1285,7 +1308,7 @@ static void name_relations(binder* b) {
             continue;
         }
         ++k;
-        if (r->alias != NULL && !name_taken(p, r->alias)) {
+        if (r->alias != NULL && !reserved_name(r->alias) && !name_taken(p, r->alias)) {
             r->lowered = r->alias;
         } else {
             for (next = k;; ++next) {

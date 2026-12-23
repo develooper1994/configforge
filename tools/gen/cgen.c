@@ -88,6 +88,23 @@ static const char* cg_base(const char* path) {
     return base;
 }
 
+cf_bool gen_c_header(const char* path) {
+    const char* s;
+
+    for (s = cg_base(path); *s != '\0'; ++s) {
+        if ((unsigned char)*s < 0x20u || *s == 0x7F || *s == '"') {
+            return CF_FALSE;
+        }
+    }
+#if !defined(_WIN32)
+    /* A backslash is part of a name here, and undefined between the quotes. */
+    if (strchr(path, '\\') != NULL) {
+        return CF_FALSE;
+    }
+#endif
+    return CF_TRUE;
+}
+
 static void cg_head(cg_ctx* g, const char* target) {
     cf_sink_fmt(&g->out, "/* Made by `configforge gen build --target %s` from ",
                 target);
@@ -520,9 +537,9 @@ static cf_bool cg_plain(cg_ctx* g, cg_part part) {
                     symbol, upper);
         cf_sink_puts(&g->out, "#ifdef __cplusplus\n}\n#endif\n\n#endif\n");
     } else {
-        cf_sink_puts(&g->out, "#include ");
-        cg_literal(&g->out, cg_base(g->o->header), strlen(cg_base(g->o->header)));
-        cf_sink_puts(&g->out, "\n\n");
+        /* As it is: a header's name is no string literal and has no escapes.
+           gen_c_header has refused the names that cannot be written. */
+        cf_sink_fmt(&g->out, "#include \"%s\"\n\n", cg_base(g->o->header));
         cg_long_texts(g);
         cf_sink_fmt(&g->out, "const struct %s_config %s_CONFIG = {\n", symbol, upper);
         ok = cg_members(g, part, 0, g->count, 0, 1);

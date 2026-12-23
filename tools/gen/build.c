@@ -267,6 +267,10 @@ static cf_bool build_c_sound(const build_args* a) {
               stderr);
         return CF_FALSE;
     }
+    if (build_is_plain(a) && !gen_c_header(a->out)) {
+        fprintf(stderr, "gen: '%s' cannot be named in an #include\n", a->out);
+        return CF_FALSE;
+    }
     return CF_TRUE;
 }
 

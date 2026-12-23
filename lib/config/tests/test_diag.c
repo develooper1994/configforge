@@ -100,9 +100,11 @@ static void test_first(void) {
 }
 
 static void test_every(void) {
-    static const cf_pair two[] = {{"port", "0"}, {"name", "n"}};
-    cf_builder*          b     = contract(CF_TRUE, CF_TRUE);
-    cf_config*           c;
+    static const cf_pair two[]   = {{"port", "0"}, {"name", "n"}};
+    static const cf_pair chain[] = {
+        {"name", "n"}, {"a", "${b}"}, {"b", "${c}"}, {"c", "${nothing}"}};
+    cf_builder* b = contract(CF_TRUE, CF_TRUE);
+    cf_config*  c;
 
     cf_builder_memory(b, "args", CF_RANK_CLI, bad, 4);
     cf_builder_memory(b, "env", CF_RANK_ENV, two, 2);
@@ -121,6 +123,13 @@ static void test_every(void) {
     check(c == NULL && got.errors == 2 &&
               strstr(got.text, "'name' is required and has no value") != NULL,
           "collect: a missing key beside a refused one");
+
+    /* What a reference needs has failed: once, and it is no circle. */
+    b = contract(CF_TRUE, CF_TRUE);
+    cf_builder_memory(b, "args", CF_RANK_CLI, chain, 4);
+    c = made(b);
+    check(c == NULL && got.errors == 1 && strstr(got.text, "lead back") == NULL,
+          "collect: one error for a chain of references");
 
     b = contract(CF_TRUE, CF_FALSE);
     cf_builder_memory(b, "args", CF_RANK_CLI, bad, 4);

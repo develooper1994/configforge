@@ -157,5 +157,7 @@ char* gen_c_make(const cf_config* c, const gen_c_options* o, gen_c_part part, si
    something of the program's in both. */
 cf_bool gen_c_reserved_word(const char* s);
 cf_bool gen_c_symbol(const char* s);
+/* Whether an #include can name the file (cgen.c). */
+cf_bool gen_c_header(const char* path);
 
 #endif /* CONFIGFORGE_GEN_H */
