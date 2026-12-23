@@ -41,6 +41,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `configforge query` puts a source's rows in the coordinator in one transaction: a third of the time it took for 66,000 rows, and a third off the whole run.
 - An overrides file that changed under every attempt of a write, and a store another writer holds, are refused with `CF_E_BUSY`, not `CF_E_SOURCE` (Y-4)
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)

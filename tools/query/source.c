@@ -468,6 +468,10 @@ int q_fill(sqlite3* db, q_staged* s, const q_scan* want, q_budget* b, char* err,
         rc = 2;
     }
     free(sql);
+    /* One transaction for all: a step alone would make and end its own. */
+    if (rc == 0) {
+        rc = exec(db, "BEGIN", err, cap);
+    }
     if (rc == 0 && s->p->scan != NULL) {
         rc = s->p->scan(s->state, want, err, cap);
     }
@@ -492,7 +496,7 @@ int q_fill(sqlite3* db, q_staged* s, const q_scan* want, q_budget* b, char* err,
         }
     }
     (void)sqlite3_finalize(st);
-    return rc;
+    return (rc == 0) ? exec(db, "COMMIT", err, cap) : rc;
 }
 
 void q_staged_free(q_staged* s) {
