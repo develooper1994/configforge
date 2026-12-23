@@ -624,6 +624,8 @@ section "Measured" of `docs/Maintaining.md` stay and are linked there.
 | Blanks tested before breaks in `cf_text_skip` and `cf_text_blanks` | `json/whitespace` 1 MiB, GCC | 17939041 | 19679128 (+9.7%) | reverted | - |
 | A document node cleared by assignment, not `memset` | `cf_dom_read`, `json/array-huge` 1 MiB, GCC | 392627292 | 383793178 (-2.3%) | reverted: no difference in time | - |
 | An alias replayed inside another anchor is recorded by where its text already is, not copied again | `yaml/aliases` 1 MiB, GCC | 2730671789 | 1528336700 (-44%) | kept | batch 10 |
+| A value's place (`file:line:column`) put together without `cf_fmt` | a load of 40,000 array elements, 300 KB of JSON, GCC | 178081675 | 163462685 (-8%) | kept | batch 10 |
+| Two halves already in order copied, not merged, in the sort of the keys | the same load | 163462685 | 148790468 (-9%) | kept; 20,000 names in no order cost 2% more | batch 10 |
 
 <!-- bench:static:begin -->
 

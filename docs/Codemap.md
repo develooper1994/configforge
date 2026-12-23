@@ -1051,36 +1051,37 @@
 - cf_ks_append_list 812-896
 - cf_ks_reject 898-901
 - cand_cmp 919-946
-- cand_merge 948-972
-- cand_buffer 974-976
-- cand_sort 980-1001
-- cfi_ks_mark_order 1004-1010
-- cfi_ks_finish_order 1015-1060
-- cf_ks_candidate_count 1067-1069
-- cf_ks_resolve 1071-1172
-- cf_ks_infer_untyped 1176-1195
-- cf_ks_at_mut 1197-1202
-- cf_ks_reselect 1204-1228
-- cf_ks_is_sorted 1230-1243
-- cf_ks_lower_bound 1245-1263
-- cf_ks_find 1265-1286
-- cf_ks_get 1288-1294
-- cf_ks_count 1296-1298
-- cf_ks_at 1300-1305
-- fnv1a 1316-1328
-- ks_value_bytes 1332-1339
-- cf_ks_value_digest 1341-1347
-- cf_ks_digest_text 1351-1366
-- struct sip_state 1375-1377
-- sip_round 1379-1394
-- sip_word 1398-1409
-- cf_siphash24 1411-1445
-- ks_hex_digits 1449-1457
-- cf_ks_secret_digest_text 1459-1480
-- cfi_ks_digest_add 1482-1498
-- ks_digest 1504-1516
-- cf_ks_digest 1518-1520
-- cfi_ks_digest_except 1522-1524
+- cand_ordered 948-954
+- cand_merge 956-979
+- cand_buffer 981-983
+- cand_sort 987-1008
+- cfi_ks_mark_order 1011-1017
+- cfi_ks_finish_order 1022-1067
+- cf_ks_candidate_count 1074-1076
+- cf_ks_resolve 1078-1179
+- cf_ks_infer_untyped 1183-1202
+- cf_ks_at_mut 1204-1209
+- cf_ks_reselect 1211-1235
+- cf_ks_is_sorted 1237-1250
+- cf_ks_lower_bound 1252-1270
+- cf_ks_find 1272-1293
+- cf_ks_get 1295-1301
+- cf_ks_count 1303-1305
+- cf_ks_at 1307-1312
+- fnv1a 1323-1335
+- ks_value_bytes 1339-1346
+- cf_ks_value_digest 1348-1354
+- cf_ks_digest_text 1358-1373
+- struct sip_state 1382-1384
+- sip_round 1386-1401
+- sip_word 1405-1416
+- cf_siphash24 1418-1452
+- ks_hex_digits 1456-1464
+- cf_ks_secret_digest_text 1466-1487
+- cfi_ks_digest_add 1489-1505
+- ks_digest 1511-1523
+- cf_ks_digest 1525-1527
+- cfi_ks_digest_except 1529-1531
 `lib/config/src/core/live.c`
 - struct cf_live 22-85
 - live_lock 95-99
@@ -2099,7 +2100,7 @@
 - literal_digits 401-422
 - literal_pass 425-462
 - cfi_sink_literal 464-467
-- cf_loc_text 473-484
+- cf_loc_text 476-500
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
