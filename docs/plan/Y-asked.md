@@ -861,7 +861,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-16, Y-20
 * **size**: large
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (15681a6c)
 * **decided**:
   * **Decided (whether to build it): build**, a small inflate (about 400 lines, as `tinfl` or `puff.c` shows; research section 4.5) behind `option(CF_WITH_INFLATE "gzip reading with no dependency (built-in inflate)" OFF)`, OFF by default and in every profile; a build turns it on. **Rejected:** never (an embedded target that wants a compressed image would have no way without zlib); only the program's own inflate through Y-14's recipe (stays the way for a program that has zlib; it does not help one that cannot link it).
   * **The shape**: `lib/compress/src/inflate.c`, one function of the `cf_unpacker` interface under the name `"gzip"` when `CF_WITH_ZLIB` is OFF and `CF_WITH_INFLATE` is ON (never both: a configure error `CF_WITH_INFLATE and CF_WITH_ZLIB both provide gzip`); reads only; the bounds of Y-15 and the header/trailer code of Y-16 are shared (`gzip_header.c`, moved out of `gzip.c` by the card, with no behaviour change); fixed and dynamic Huffman blocks, stored blocks, a 32 KiB window in the arena; no allocation outside the arena; a differential fuzz target `tests/fuzz/inflate_diff.c` comparing against zlib on every input (the `yamldiff` pattern: `tests/fuzz/yamldiff*.c`), required to find no difference in an hour.
