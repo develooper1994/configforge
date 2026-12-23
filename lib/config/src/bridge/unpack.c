@@ -234,7 +234,7 @@ cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
     (void)p;
     (void)n;
     (void)ar;
-    for (i = 0; (path != NULL) && (i < (sizeof known / sizeof known[0])); ++i) {
+    for (i = 0; (path != NULL) && (i < (sizeof(known) / sizeof(known[0]))); ++i) {
         if (up_ends(path, known[i]) == CF_TRUE) {
             plain = cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                                  "'%s' names a compressed file: this build was "

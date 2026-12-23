@@ -950,11 +950,11 @@
 - up_skippable 130-135
 - up_shown 138-146
 - cfi_unpack 148-208
-- up_ends 213-227
-- cfi_pack_for 231-250
-- cfi_unpack_inner 252-259
-- cfi_unpack 261-276
-- cfi_path_is_cfx_in 280-289
+- up_ends 213-224
+- cfi_pack_for 228-246
+- cfi_unpack_inner 248-255
+- cfi_unpack 257-272
+- cfi_path_is_cfx_in 276-285
 `lib/config/src/bridge/unpack.h`
 - struct cfi_unpackers 13-16
 `lib/config/src/core/config.c`
