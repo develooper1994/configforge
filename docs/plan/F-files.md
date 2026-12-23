@@ -411,7 +411,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: large (a length that changes in every enclosing nest, three value kinds, a layout)
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (e7f3d1ac)
 * **decided**:
   * **Editor from the layout.** TLV editing needs the layout, which a codec made by `cf_tlv_codec_sized` carries in `cf_codec.data` (`cf_serialize.h:243`, read by `decode_self`). `cf_doc_editor.apply` therefore takes the codec: add `const cf_codec* codec` to `cf_doc_text` (F-3a's struct; set by the engine; NULL changes nothing for the other editors). `cfi_doc_editor` returns the TLV editor for a codec that has `CF_CODEC_SCHEMA` and a TLV layout (`cf_tlv_layout`, `cf_serialize.h:401`), keyed by the codec's pointer rather than by name: `cfi_doc_editor_for(const cf_codec* c)` (new, replaces the call by name in the engine; the name call stays for the other formats).
   * **Places are bytes** (`cf_loc` is `byte N`, `docs/Tools.md:276`): the engine parses it. The editor re-reads the entry at that offset with the layout's widths, byte order and BER rules (`lib/serialize/src/tlv.c`) and finds the entry's tag, length field and value bytes, and the chain of enclosing nests from the document's start.
