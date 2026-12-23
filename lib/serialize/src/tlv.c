@@ -972,10 +972,13 @@ static cf_bool tlv_unknown(tlv_scan* s, cf_u32 tag, const char* hex, size_t star
 /* Whether the element's value is elements, read one by one. */
 static cf_bool tlv_descends(const tlv_scan* s, const cf_tlv_tag* e, cf_u32 tag) {
     if (e != NULL) {
-        return (cf_bool)((e->flags & CF_TLV_SKIP) == 0 && e->type == CF_TLV_NEST);
+        return ((e->flags & CF_TLV_SKIP) == 0 && e->type == CF_TLV_NEST) ? CF_TRUE
+                                                                         : CF_FALSE;
     }
-    return (cf_bool)(s->l->unknown == CF_TLV_UNKNOWN_KEEP && s->l->kind == CF_TLV_BER &&
-                     tlv_ber_constructed(tag));
+    return (s->l->unknown == CF_TLV_UNKNOWN_KEEP && s->l->kind == CF_TLV_BER &&
+            tlv_ber_constructed(tag))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The `n` bytes at `at` of a stream's value longer than the window: gathered
@@ -988,10 +991,12 @@ static cf_bool tlv_long(tlv_scan* s, const cf_tlv_tag* e, size_t at, size_t n,
     size_t  got;
 
     if (e == NULL) {
-        reads = (cf_bool)(s->l->unknown == CF_TLV_UNKNOWN_KEEP);
+        reads = (s->l->unknown == CF_TLV_UNKNOWN_KEEP) ? CF_TRUE : CF_FALSE;
     } else {
-        reads = (cf_bool)((e->flags & CF_TLV_SKIP) == 0 &&
-                          (e->type == CF_TLV_TEXT || e->type == CF_TLV_HEX));
+        reads = ((e->flags & CF_TLV_SKIP) == 0 &&
+                 (e->type == CF_TLV_TEXT || e->type == CF_TLV_HEX))
+                    ? CF_TRUE
+                    : CF_FALSE;
     }
     *p = NULL;
     if (reads) {
@@ -1009,7 +1014,7 @@ static cf_bool tlv_long(tlv_scan* s, const cf_tlv_tag* e, size_t at, size_t n,
         s->cut   = CF_TRUE;
         s->total = at + got;
     }
-    return (cf_bool)(got == n);
+    return (got == n) ? CF_TRUE : CF_FALSE;
 }
 
 /* One element whose entry is `e`, under `key` (NULL: a list's element):

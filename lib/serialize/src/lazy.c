@@ -176,10 +176,11 @@ static cf_bool lazy_index(const cf_lazy* z, cfi_lazy_index* ix, cf_error* err) {
 
 #if CF_WITH_JSON
     if (z->format != LAZY_CBOR) {
-        ok = (cf_bool)(cf_encoding_check(z->in.name, z->in.p, z->in.n, err) &&
-                       cfi_json_lazy_index(
-                           &z->in, (z->format == LAZY_JSON5) ? CF_TRUE : CF_FALSE, ix,
-                           err));
+        ok = (cf_encoding_check(z->in.name, z->in.p, z->in.n, err) &&
+              cfi_json_lazy_index(
+                  &z->in, (z->format == LAZY_JSON5) ? CF_TRUE : CF_FALSE, ix, err))
+                 ? CF_TRUE
+                 : CF_FALSE;
     }
 #endif
 #if CF_WITH_CBOR
@@ -360,8 +361,10 @@ cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out) {
 }
 
 cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out) {
-    return (cf_bool)(r.doc != NULL && out != NULL &&
-                     lazy_ref(r.doc, lazy_after(r.doc, r.at), r.end, out));
+    return (r.doc != NULL && out != NULL &&
+            lazy_ref(r.doc, lazy_after(r.doc, r.at), r.end, out))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap) {

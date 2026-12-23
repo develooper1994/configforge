@@ -405,7 +405,7 @@ cf_bool cfi_text_stream(cfi_text* t, cfi_window* w) {
     t->end  = t->base;
     cf_text_track_init(&t->tr, t->p);
     cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);
-    return (cf_bool)!cfi_window_failed(w);
+    return (!cfi_window_failed(w)) ? CF_TRUE : CF_FALSE;
 }
 
 /* The document from offset `at`, `before` bytes into its line, is `n` bytes at p. */
@@ -473,7 +473,7 @@ static cf_bool text_gather(cfi_text* t, const cf_doc_sink* out, cfi_text_ends en
     text_move(t, t->item.p, have, at, before);
     t->soft = t->end;
     t->held = CF_TRUE;
-    return (cf_bool)!cfi_window_failed(t->w);
+    return (!cfi_window_failed(t->w)) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out, cfi_text_ends ends,
@@ -494,7 +494,7 @@ cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out, cfi_text_ends ends,
             /* No more: the input's end, or the window is full, but for a sequence
                of UTF-8 that its end cuts. */
             if (t->w->eof || cfi_window_failed(t->w)) {
-                return (cf_bool)!cfi_window_failed(t->w);
+                return (!cfi_window_failed(t->w)) ? CF_TRUE : CF_FALSE;
             }
             return text_gather(t, out, ends, first, err);
         }
@@ -504,7 +504,7 @@ cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out, cfi_text_ends ends,
 
 /* Past the comment at t->p, its first two bytes in hand. */
 static int text_skip_comment(cfi_text* t, unsigned rule) {
-    const cf_bool block = (cf_bool)(t->p[1] == '*');
+    const cf_bool block = (t->p[1] == '*') ? CF_TRUE : CF_FALSE;
 
     t->p += 2;
     for (;;) {

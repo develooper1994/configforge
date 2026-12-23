@@ -15,7 +15,7 @@ CF_NODISCARD cf_bool cfi_window_sink(cfi_window* w, cf_feed* feed,
    stream readers: the compiler then drops what they alone use. */
 CF_INLINE cf_bool cfi_streamed(const cfi_window* w) {
 #if CF_WITH_STREAM
-    return (cf_bool)(w != NULL);
+    return (w != NULL) ? CF_TRUE : CF_FALSE;
 #else
     (void)w;
     return CF_FALSE;
@@ -115,12 +115,12 @@ CF_INLINE unsigned int cfi_text_col(const cfi_text* t, const char* at) {
 
 /* Whether the feed failed; its error is then the read's. */
 CF_INLINE cf_bool cfi_text_failed(const cfi_text* t) {
-    return (cf_bool)(cfi_streamed(t->w) && cfi_window_failed(t->w));
+    return (cfi_streamed(t->w) && cfi_window_failed(t->w)) ? CF_TRUE : CF_FALSE;
 }
 
 /* Whether t->p is near the end of what is in hand and there may be more. */
 CF_INLINE cf_bool cfi_text_short(const cfi_text* t) {
-    return (cf_bool)(t->p >= t->soft && (t->soft != t->end || t->held));
+    return (t->p >= t->soft && (t->soft != t->end || t->held)) ? CF_TRUE : CF_FALSE;
 }
 
 /* `n` bytes at t->p, or a window's worth, or all there are. */

@@ -99,7 +99,7 @@ static cf_bool js_space(js_scan* s) {
     if (cfi_text_skip(&s->t, s->json5 ? &js5_syntax : &js_syntax) == CF_SKIP_UNCLOSED) {
         return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "a comment is not closed");
     }
-    return (cf_bool)!cfi_text_failed(&s->t);
+    return (!cfi_text_failed(&s->t)) ? CF_TRUE : CF_FALSE;
 }
 
 /* k bytes onto a string being decoded, or measured with a NULL
@@ -1045,7 +1045,7 @@ static cf_bool js_bottom(js_scan* s) {
 static cf_bool js_document(js_scan* s, const cf_doc_sink* out, cf_error* err,
                            cf_bool json5) {
     js_start(s, out, err, json5);
-    return (cf_bool)(js_top(s) && js_object(s, NULL, 0) && js_bottom(s));
+    return (js_top(s) && js_object(s, NULL, 0) && js_bottom(s)) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
@@ -1407,7 +1407,7 @@ cf_bool cfi_json_lazy_named(const cf_blob* in, cf_bool json5, size_t at,
             want = js_lazy_same(want, &left, e, k);
         }
     }
-    return (cf_bool)(want != NULL && left == 0u);
+    return (want != NULL && left == 0u) ? CF_TRUE : CF_FALSE;
 }
 
 /* The value at s->t.p. */
@@ -1468,8 +1468,10 @@ cf_bool cfi_json_lazy_value(const cf_blob* in, cf_bool json5, size_t at,
     }
     /* Again, from the document's start, for the line. */
     js_lazy_scan(&s, in, json5, err);
-    return (cf_bool)(js_lazy_walk(&s, NULL, in->p + at) &&
-                     js_lazy_read(&s, in_table, ar, v, &sink));
+    return (js_lazy_walk(&s, NULL, in->p + at) &&
+            js_lazy_read(&s, in_table, ar, v, &sink))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 #endif /* CF_WITH_LAZY */
 

@@ -603,8 +603,9 @@ static cf_bool cbor_key(cbor_scan* s, const char** key, size_t* klen) {
     cbor_head h;
 
     memset(&h, 0, sizeof h);
-    return (cf_bool)(cbor_key_head(s, &h) &&
-                     cbor_string(s, &h, CBOR_KEY, NULL, 0, key, klen));
+    return (cbor_key_head(s, &h) && cbor_string(s, &h, CBOR_KEY, NULL, 0, key, klen))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* A key that nothing follows. */
@@ -846,7 +847,8 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     cbor_head    h;
 
     memset(&h, 0, sizeof h);
-    return (cf_bool)(cbor_tagged(s, &h) && cbor_value(s, &h, start, name, nlen));
+    return (cbor_tagged(s, &h) && cbor_value(s, &h, start, name, nlen)) ? CF_TRUE
+                                                                        : CF_FALSE;
 }
 
 /* The document's map: its head. */
@@ -905,7 +907,7 @@ static cf_bool cbor_document(cbor_scan* s) {
     if (cfi_view_has(&s->v, 1u)) {
         return cbor_fail(s, cbor_at(s), CF_REASON_TRAILING, "bytes after the document");
     }
-    return (cf_bool)(!cfi_streamed(s->v.w) || !cfi_window_failed(s->v.w));
+    return (!cfi_streamed(s->v.w) || !cfi_window_failed(s->v.w)) ? CF_TRUE : CF_FALSE;
 }
 
 #ifdef CF_CBOR_PROJECTION_PILOT
@@ -1113,7 +1115,8 @@ static cf_bool cbor_lazy_item(cbor_scan* s, cfi_lazy_index* ix) {
         /* No one asks for a container's value, so what a tag says of it is
            looked at here. */
         s->v.p = s->v.base + start;
-        return (cf_bool)(cbor_tagged(s, &h) && cbor_lazy_enter(s, ix, &h, start));
+        return (cbor_tagged(s, &h) && cbor_lazy_enter(s, ix, &h, start)) ? CF_TRUE
+                                                                         : CF_FALSE;
     }
     if (!cfi_lazy_add(ix, (unsigned)CFI_LAZY_SCALAR, start)) {
         return CF_FALSE;
@@ -1174,7 +1177,7 @@ cf_bool cfi_cbor_lazy_named(const cf_blob* in, size_t at, const char* name, size
         return CF_FALSE;
     }
     if (!h.indef) {
-        return (cf_bool)(h.arg == (cf_u64)n && memcmp(s.v.p, name, n) == 0);
+        return (h.arg == (cf_u64)n && memcmp(s.v.p, name, n) == 0) ? CF_TRUE : CF_FALSE;
     }
     for (;;) {
         if (!cbor_head_read(&s, &h)) {
@@ -1189,7 +1192,7 @@ cf_bool cfi_cbor_lazy_named(const cf_blob* in, size_t at, const char* name, size
         }
         done += k;
     }
-    return (cf_bool)(done == n);
+    return (done == n) ? CF_TRUE : CF_FALSE;
 }
 
 size_t cfi_cbor_lazy_name(const cf_blob* in, size_t at, char* buf, size_t cap) {
