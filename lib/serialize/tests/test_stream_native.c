@@ -1,9 +1,9 @@
 /*
- * test_stream_native.c - the readers that read a feed themselves (M-6): CBOR,
- * MessagePack and TLV. Each document is read whole and through feeds of 1, 7 and 4096
- * bytes a call, and the two must agree: the events with their places, or the
- * refusal's code, reason, words and byte. A short document is read so with
- * every byte changed and cut at every byte. A document longer than the window
+ * test_stream_native.c - the readers that read a feed themselves (M-6 to M-8): CBOR,
+ * MessagePack, TLV, JSON, JSON5 and .properties. Each document is read whole and
+ * through feeds of 1, 7 and 4096 bytes a call, and the two must agree: the events with
+ * their places, or the refusal's code, reason, words and byte. A short document is read
+ * so with every byte changed and cut at every byte. A document longer than the window
  * may have given its events before a refusal that the whole read makes at
  * once, so there the refusal alone is compared. Last, what is held: a window
  * and the longest value, however long the document.
@@ -20,7 +20,8 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV
+#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                  \
+    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML
 
 #define WINDOW ((size_t)CF_STREAM_WINDOW)
 #define ROOM (WINDOW * 24u + 65536u)
@@ -119,6 +120,8 @@ static cf_bool on_scalar(void* ctx, const char* name, size_t n, const cf_value* 
 #endif
     }
     fold(h, at->file, strlen(at->file));
+    fold(h, &at->line, sizeof at->line);
+    fold(h, &at->col, sizeof at->col);
     ++h->scalars;
     return CF_TRUE;
 }
@@ -239,8 +242,28 @@ static cf_bool agree(const heard* a, const heard* b, cf_bool events) {
     if (a->ok != b->ok || ((a->ok || events) && a->events != b->events)) {
         return CF_FALSE;
     }
+    /* The whole read goes on to guess the encoding from all of the text. */
+    if (a->reason == (int)CF_REASON_UTF8 && strstr(a->words, "; it may be ") != NULL) {
+        const size_t n = (size_t)(strstr(a->words, "; it may be ") - a->words);
+
+        return (cf_bool)(b->reason == a->reason && b->offset == a->offset &&
+                         strlen(b->words) == n && memcmp(a->words, b->words, n) == 0);
+    }
     return (cf_bool)(a->code == b->code && a->reason == b->reason &&
                      a->offset == b->offset && strcmp(a->words, b->words) == 0);
+}
+
+/* A TOML document with a [[ is read whole in two readings, and one the first
+   refuses gives no event at all; a stream has given what came before. */
+static cf_bool planned(const cf_codec* c, const unsigned char* p, size_t n) {
+    size_t i;
+
+    for (i = 1; i < n; ++i) {
+        if (p[i - 1u] == (unsigned char)'[' && p[i] == (unsigned char)'[') {
+            return (cf_bool)(strcmp(c->name, "toml") == 0);
+        }
+    }
+    return CF_FALSE;
 }
 
 static const size_t g_steps[] = {1, 7, 4096};
@@ -254,7 +277,9 @@ static int differs(const cf_codec* c, const unsigned char* p, size_t n, heard* w
     read_whole(c, p, n, whole);
     for (i = 0; i < sizeof g_steps / sizeof g_steps[0]; ++i) {
         read_pieces(c, p, n, g_steps[i], 0u, &piece);
-        if (!agree(whole, &piece, (cf_bool)(n <= WINDOW))) {
+        if (!agree(whole, &piece,
+                   (cf_bool)(n <= WINDOW && whole->reason != (int)CF_REASON_UTF8 &&
+                             !planned(c, p, n)))) {
             if (bad == 0) {
                 printf(
                     "  %lu bytes, %lu a read:\n    whole:  %d %s\n    pieces: %d %s\n",
@@ -344,6 +369,349 @@ static size_t held(const cf_codec* c, const bytes* b, const char* what) {
 }
 
 #endif
+
+#if CF_WITH_JSON || CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML
+
+/* `doc` after so many `unit`s that the window ends before it, at each of its bytes
+   and after it: every item and every look ahead is cut everywhere. */
+static void slid(const cf_codec* c, bytes* b, const char* unit, const char* doc,
+                 const char* what) {
+    static heard whole;
+    const size_t n   = strlen(doc);
+    int          bad = 0;
+    size_t       k;
+
+    for (k = 0; k <= n + 20u; ++k) {
+        b->n = 0;
+        fill(b, unit, WINDOW + 20u - k);
+        put(b, doc, n);
+        bad += differs(c, b->p, b->n, &whole);
+    }
+    check(bad == 0, what);
+}
+
+static void text(bytes* b, const char* s) {
+    put(b, s, strlen(s));
+}
+
+#endif
+
+#if CF_WITH_JSON
+
+/* ------------------------------------------------------------------ *
+ * JSON and JSON5
+ * ------------------------------------------------------------------ */
+
+static const char g_json[] =
+    "{\"a\": [1, -2, {\"in\": [\"\\ud834\\udd1e \\\"\\\\ \\n\"]}, []],\r\n"
+    " \"i\": 12345678901,\n\"t\": true, \"f\": false, \"n\": null,"
+    "\"\xc3\xa7\": \"\xf0\x9d\x84\x9e\"}\n ";
+
+static const char g_json5[] =
+    "\xef\xbb\xbf// one\r\n/* two\r\n * ** / */{a: +0x1F, 'b\\\r\nc':\xc2\xa0"
+    "'x\\\ny\\x41', \xe2\x80\xa8$d_1: Infinity,"
+    "\\u0061b: [NaN, -5,],/**/}// end";
+
+static void test_json_short(bytes* b) {
+    const cf_codec* c  = cf_codec_by_name("json");
+    const cf_codec* c5 = cf_codec_by_name("json5");
+
+    b->n = 0;
+    text(b, g_json);
+    same(c, b, NULL, "json: every kind of item");
+    every_change(c, b, "json: each byte changed, and a cut at each");
+    every_failure(c, b, "json: a read that fails at each byte");
+    slid(c, b, " ", g_json, "json: the window ends at each byte");
+    slid(c, b, " \r\n", g_json, "json: and after many lines");
+    b->n = 0;
+    same(c, b, "the document is empty", "json: nothing");
+    put(b, "\xff\xfe{\0}\0", 6u);
+    same(c, b, "0xFF is not valid UTF-8", "json: UTF-16");
+
+    b->n = 0;
+    text(b, g_json5);
+    same(c5, b, NULL, "json5: every kind of item");
+    every_change(c5, b, "json5: each byte changed, and a cut at each");
+    every_failure(c5, b, "json5: a read that fails at each byte");
+    slid(c5, b, "/**/\r\n", g_json5 + 3, "json5: the window ends at each byte");
+    slid(c5, b, "\xe2\x80\xa8", g_json5 + 3, "json5: and after wide breaks");
+    slid(c5, b, " ", "{a: 1} /* open", "json5: a comment that is not closed");
+}
+
+/* An item longer than the window, wherever the window ends in it. */
+static void json_long(const cf_codec* c, bytes* b, const char* before, const char* unit,
+                      size_t n, const char* after, const char* says, const char* what) {
+    size_t at;
+
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        fill(b, " ", at);
+        text(b, before);
+        fill(b, unit, n - n % strlen(unit));
+        text(b, after);
+        same(c, b, says, what);
+        cuts(c, b, what);
+    }
+}
+
+static void test_json_long(bytes* b) {
+    const cf_codec* c  = cf_codec_by_name("json");
+    const cf_codec* c5 = cf_codec_by_name("json5");
+    const size_t    n  = WINDOW * 2u + 9u;
+    size_t          at, few = 0;
+
+    json_long(c, b, "{\"a\": \"", "xyz\xf0\x9d\x84\x9e", n, "\", \"b\": 1}", NULL,
+              "json: a long string");
+    json_long(c, b, "{\"a\": \"", "\\n\\u00e7\\\"", n, "\", \"b\": 1}", NULL,
+              "json: a long string of escapes");
+    json_long(c, b, "{\"a\": \"", "x", n, "\n\", \"b\": 1}", "raw newline",
+              "json: a long string that a line ends in");
+    json_long(c, b, "{\"a\": 0.", "0", n, "1, \"b\": 1}",
+#if CF_WITH_REAL
+              "out of a real's range",
+#else
+              "no floating point",
+#endif
+              "json: a long number");
+    json_long(c, b, "{\"a\": 1.0", "0", n, "x, \"b\": 1}",
+#if CF_WITH_REAL
+              "expected ','",
+#else
+              "no floating point",
+#endif
+              "json: a long number and a letter");
+    json_long(c, b, "{\"", "k", n, "\": 1}", "string is too long", "json: a long name");
+    json_long(c5, b, "{", "k\xc3\xa7", n, "\xc2\xa0: 1}", "string is too long",
+              "json5: a long name");
+    json_long(c5, b, "{a: '", "ab\\\r\n", n, "', b: x}", "expected a value",
+              "json5: a long string over lines");
+    json_long(c5, b, "/*", "*\r\n", n, "*/{a: x}", "expected a value",
+              "json5: a long comment");
+    json_long(c5, b, "//", "\xc3\xa7", n, "\n{a: x}", "expected a value",
+              "json5: a long line of comment");
+
+    for (at = 200u; at <= WINDOW * 2u; at += WINDOW * 2u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        text(b, "{\"a\": [0");
+        fill(b, ",{\"k\":1}", at * 8u);
+        text(b, "]}");
+        took = held(c, b, "json: an array of objects");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "json: more items hold no more");
+    }
+}
+
+static void test_json(bytes* b) {
+    test_json_short(b);
+    test_json_long(b);
+}
+
+#endif /* CF_WITH_JSON */
+
+#if CF_WITH_PROPERTIES
+
+/* ------------------------------------------------------------------ *
+ * .properties
+ * ------------------------------------------------------------------ */
+
+static const char g_properties[] =
+    "# one\r\n! two\r\n\r\n a.b = 1\ra\\u00e7: x\\\\\nlong\\\r\n  er \\\n\t v\\\r"
+    " w\\ud834\\udd1e\n\f=\n\n k\\=y\\tz\n#\xc3\xa7\nlast=\\";
+
+static void test_properties(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("properties");
+    static heard    whole;
+    size_t          at, few = 0;
+
+    b->n = 0;
+    text(b,
+         "# one\r\n! two\r\n\r\n a.b = 1\rlong\\\r\n  er \\\n\t v\\\r w\\u00e7\nk\n");
+    same(c, b, NULL, "properties: every kind of line");
+    every_change(c, b, "properties: each byte changed, and a cut at each");
+    every_failure(c, b, "properties: a read that fails at each byte");
+    b->n = 0;
+    text(b, g_properties);
+    same(c, b, "empty key", "properties: a line without a key");
+    slid(c, b, "#\r\n", g_properties, "properties: the window ends at each byte");
+    slid(c, b, " ", "k=v\\\r\n w\r\n#\r\nl = \\", "properties: in blanks");
+    slid(c, b, "#", "\r\nk=v", "properties: in a comment");
+
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        fill(b, "\n", at);
+        text(b, "a=1\nb=");
+        fill(b, "\\\r\n ", WINDOW * 2u);
+        text(b, "2\nc=");
+        fill(b, "x", WINDOW * 2u);
+        check(differs(c, b->p, b->n, &whole) == 0,
+              "properties: a line longer than the window");
+        has(whole.words, "too long", "properties: a value that is too long");
+    }
+    for (at = 200u; at <= WINDOW * 2u; at += WINDOW * 2u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        fill(b, "k.a = 1\n", at * 8u);
+        took = held(c, b, "properties: many lines");
+        few  = (few == 0) ? took : few;
+        check(took <= few, "properties: more lines hold no more");
+    }
+}
+
+#endif /* CF_WITH_PROPERTIES */
+
+#if CF_WITH_INI
+
+/* ------------------------------------------------------------------ *
+ * INI
+ * ------------------------------------------------------------------ */
+
+static const char g_ini[] =
+    "; one\r\n# two\r\n top = \" x \"\r\n[ s.t ] ; three\n a[] = 1\na[] = 2\n"
+    "b[1] = q\r\n\n[u]\na[] = \xc3\xa7\nc = a=b\r\r\n a [] = 3";
+
+static void test_ini(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("ini");
+    static heard    whole;
+    size_t          at, few = 0;
+
+    b->n = 0;
+    text(b, g_ini);
+    same(c, b, NULL, "ini: every kind of line");
+    every_change(c, b, "ini: each byte changed, and a cut at each");
+    every_failure(c, b, "ini: a read that fails at each byte");
+    slid(c, b, "#\r\n", g_ini, "ini: the window ends at each byte");
+    slid(c, b, " ", "[s] # c", "ini: in blanks");
+    slid(c, b, ";", "\r\nk=v\n", "ini: in a comment");
+
+    /* An array's earlier lines are gone from the window when its name comes
+       again, and forgotten with their section. */
+    b->n = 0;
+    text(b, "[s]\nab[] = 1\nb[] = 1\nc[] = 1\n");
+    fill(b, "x = 1\n", WINDOW * 2u - (WINDOW * 2u) % 6u);
+    at = b->n;
+    text(b, "[t]\nab[] = 1\n[s]\nab[] = 1\n");
+    same(c, b, NULL, "ini: an array of the same name in another section");
+    b->n = at;
+    text(b, "b[] = 2\n");
+    same(c, b, "'b[]' again after line 3", "ini: an array again, windows later");
+
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        fill(b, "\n", at);
+        text(b, "a[] = ");
+        fill(b, "xy", WINDOW * 2u);
+        text(b, "\na[] = 1\nlonger");
+        fill(b, "k", WINDOW);
+        text(b, "[] = 1\na[] = 2\n");
+        check(differs(c, b->p, b->n, &whole) == 0, "ini: lines longer than the window");
+        check(!whole.ok, "ini: a key that is too long");
+    }
+    for (at = 200u; at <= WINDOW * 2u; at += WINDOW * 2u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        fill(b, "k.a[] = 1\n", at * 10u);
+        took = held(c, b, "ini: many lines");
+        few  = (few == 0) ? took : few;
+        check(took <= few, "ini: more lines hold no more");
+    }
+}
+
+#endif /* CF_WITH_INI */
+
+#if CF_WITH_TOML
+
+/* ------------------------------------------------------------------ *
+ * TOML
+ * ------------------------------------------------------------------ */
+
+static const char g_toml[] =
+    "# one\r\ntitle = \"a\\u00e7\\\"\" # two\n\"q=]\" . 'r' = +1_000\r\n"
+    "[ s . \"t]\" ]#x\nd = 1979-05-27 07:32:00Z\ne = 1979-05-27 # day\n"
+    "f = -inf\ng = ''\nh = \"\"\n[[a.b]]\r\nm = \"\"\"\r\nx \\\r\n  "
+    "y\"\"\\\"z\"\"\"\"\"\n"
+    "n = '''\n'q'\\'''\n[[a.b]]\no = [1, [0x1F,\n# in\n], {p.q = true, "
+    "r=\"\xc3\xa7\"},]\nz = {\n i = 07:32:00.5, }";
+
+static void toml_long(const cf_codec* c, bytes* b, const char* before, const char* unit,
+                      size_t n, const char* after, const char* says, const char* what) {
+    size_t at;
+
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        fill(b, "\n", at);
+        text(b, before);
+        fill(b, unit, n - n % strlen(unit));
+        text(b, after);
+        same(c, b, says, what);
+        cuts(c, b, what);
+    }
+}
+
+static void test_toml_long(const cf_codec* c, bytes* b) {
+    const size_t n = WINDOW * 2u + 9u;
+
+    toml_long(c, b, "a = \"", "xyz\xc3\xa7\\n", n, "\"\nb = 1\n", NULL,
+              "toml: a long string");
+    toml_long(c, b, "a = '", "xyz", n, "\nb = 1\n", "not closed on its line",
+              "toml: a long string that a line ends in");
+    toml_long(c, b, "a = \"\"\"", "x\"\"\\\r\n \\\"", n, "\"\"\"\"\"\nb = x\n",
+              "expected a value", "toml: a long string of many lines");
+    toml_long(c, b, "a = '''", "''\n", n, "''''''\n", "more than two quotes",
+              "toml: a long string and too many quotes");
+    toml_long(c, b, "a = 1", "_0", n, "\n", "", "toml: a long number");
+    toml_long(c, b, "a.'", "k", n, "' = 1\n", "too long", "toml: a long key");
+    toml_long(c, b, "[a.\"", "\\\\]", n, "\"]\n", "too long", "toml: a long header");
+    toml_long(c, b, "a = [ #", "\xc3\xa7", n, "\n, 1]\n", "expected a value",
+              "toml: a long comment");
+    toml_long(c, b, "k = 1", " ", n, "x", "expected the end of the line",
+              "toml: long blanks");
+}
+
+static void test_toml(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("toml");
+    static heard    piece;
+    size_t          at, few = 0;
+
+    b->n = 0;
+    text(b, g_toml);
+    same(c, b, NULL, "toml: every kind of item");
+    every_change(c, b, "toml: each byte changed, and a cut at each");
+    every_failure(c, b, "toml: a read that fails at each byte");
+    slid(c, b, "#\r\n", g_toml, "toml: the window ends at each byte");
+    slid(c, b, " ", "k = 1\r\n", "toml: in blanks");
+    slid(c, b, "#", "\r\nk = 1", "toml: in a comment");
+    slid(c, b, "#", "x\r", "toml: in a comment that ends in CR");
+    slid(c, b, "\n", "k = \"\"\"a\"\"", "toml: in a string that is not closed");
+    test_toml_long(c, b);
+
+    /* What a stream cannot go back for. */
+    b->n = 0;
+    text(b, "[[a]]\nx = 1\n[b]\n[[a]]\nx = 2\n");
+    read_whole(c, b->p, b->n, &piece);
+    check(piece.ok, "toml: an array of tables reopened is read whole");
+    read_pieces(c, b->p, b->n, 7u, 0u, &piece);
+    check(!piece.ok && piece.reason == (int)CF_REASON_STRUCTURE && piece.offset == 16u,
+          "toml: and refused in a stream, where it is reopened");
+    has(piece.words, "keep its [[blocks]] together", "toml: in these words");
+
+    for (at = 200u; at <= WINDOW * 2u; at += WINDOW * 2u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        text(b, "a = [0");
+        fill(b, ", 'x'", at * 5u);
+        text(b, "]\n");
+        took = held(c, b, "toml: a long array");
+        few  = (few == 0) ? took : few;
+        check(took <= few, "toml: more elements hold no more");
+    }
+}
+
+#endif /* CF_WITH_TOML */
 
 #if CF_WITH_CBOR
 
@@ -794,7 +1162,8 @@ static void test_tlv(bytes* b) {
 #endif /* CF_WITH_TLV */
 
 int main(void) {
-#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV
+#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                  \
+    CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML
     bytes b;
 
     b.p    = (unsigned char*)malloc(ROOM);
@@ -804,6 +1173,18 @@ int main(void) {
     if (b.p == NULL || g_text == NULL || g_work == NULL) {
         check(0, "room for the documents");
     } else {
+#if CF_WITH_JSON
+        test_json(&b);
+#endif
+#if CF_WITH_PROPERTIES
+        test_properties(&b);
+#endif
+#if CF_WITH_INI
+        test_ini(&b);
+#endif
+#if CF_WITH_TOML
+        test_toml(&b);
+#endif
 #if CF_WITH_CBOR
         test_cbor(&b);
 #endif

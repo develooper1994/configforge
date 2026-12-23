@@ -29,10 +29,16 @@
  * A value that holds a line break is not written. INI has no escape for
  * one, the line would end at it, and a file that reads back as something
  * else than what was written is worse than an error that says which key.
+ *
+ * Read as a stream (M-8), one line is had whole before it is read, in the
+ * window over the feed or gathered when it is longer, and a comment goes by in
+ * pieces. The names of a section's arrays are then copied, since the lines
+ * they are on are gone.
  */
 
 #include "doc_sink_internal.h"
 #include "ini_internal.h"
+#include "window_internal.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -46,10 +52,8 @@
 #if CF_WITH_INI
 
 typedef struct ini_scan {
-    const char*   p;
-    const char*   end;
-    const char*   file;
-    cf_text_track tr;
+    cfi_text    t;
+    const char* file;
 } ini_scan;
 
 /* INI treats only LF as a line break: retain CR for the existing trim. */
@@ -133,11 +137,12 @@ size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index) {
 
 /* An open run of `name[]` lines: the array the sink has begun. */
 typedef struct ini_run {
-    const char*  name; /* in the blob, which outlives the decode */
+    const char*  name; /* in the blob, which outlives the decode, or `copy` */
     size_t       n;
     cf_bool      open;
     cf_bool      noted; /* its name is in the section's table */
     unsigned int line;  /* where it began */
+    cfi_gather   copy;
 } ini_run;
 
 static cf_bool ini_run_close(ini_run* r, const cf_doc_sink* out) {
@@ -184,7 +189,8 @@ static unsigned int ini_earlier_run(const char* from, const char* upto,
 /* The array names a section has had, so that a run's start asks a hash
    and not every line above it: the look back costs the whole section
    each time, and a section of distinct names made reading quadratic.
-   A name is where it lies in the blob, so nothing is copied. The table
+   A name is where it lies in the blob, so nothing is copied; a stream's
+   are copied, one after another, and `base` is where. The table
    lives in the sink's workspace (cf_doc_sink.reserve_work); a sink that
    lends none, or runs out, sends the reader back to the look back, which
    answers the same. A slot belongs to the section numbered `gen`, so a
@@ -205,17 +211,20 @@ typedef struct ini_names {
     size_t             gen;
     cf_bool            off;
     size_t             seed; /* what every hash of a name starts from */
+    cf_bool            copies;
+    cfi_gather         copy;
+    size_t             copied; /* bytes of it, in this section */
 } ini_names;
 
-static void ini_names_init(ini_names* t, const cf_doc_sink* out, const char* base) {
-    t->out  = out;
-    t->base = base;
-    t->slot = NULL;
-    t->cap  = 0;
-    t->used = 0;
-    t->gen  = 1;
-    t->off  = CF_TRUE;
-    t->seed = cf_text_seed(t);
+static void ini_names_init(ini_names* t, const cf_doc_sink* out, const char* base,
+                           cf_bool copies) {
+    memset(t, 0, sizeof *t);
+    t->copies = copies;
+    t->out    = out;
+    t->base   = base;
+    t->gen    = 1;
+    t->off    = CF_TRUE;
+    t->seed   = cf_text_seed(t);
     if (cfi_doc_sink_has_work(out)) {
         t->off = CF_FALSE;
     }
@@ -284,8 +293,20 @@ static void ini_names_add(ini_names* t, const char* name, size_t n, unsigned int
         t->off = CF_TRUE;
         return;
     }
+    if (t->copies) {
+        if (!cf_sink_grow(t->out, &t->copy.p, &t->copy.cap, t->copied, t->copied + n)) {
+            t->off = CF_TRUE;
+            return;
+        }
+        t->base = t->copy.p;
+    }
     x = ini_names_slot(t, name, n);
     if (x->gen != t->gen) {
+        if (t->copies) {
+            memcpy(t->copy.p + t->copied, name, n);
+            name = t->copy.p + t->copied;
+            t->copied += n;
+        }
         x->at   = (size_t)(name - t->base);
         x->gen  = t->gen;
         x->line = line;
@@ -308,8 +329,15 @@ static cf_bool ini_names_seen(const char* after, const char* eq) {
     return CF_TRUE;
 }
 
-static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    ini_scan     s;
+/* A line ends before its LF. */
+static cf_bool ini_line_ends(const char* p, size_t n, size_t* i, unsigned* state) {
+    (void)state;
+    *i = (size_t)(ini_lf_end(p + *i, p + n) - p);
+    return (cf_bool)(*i < n);
+}
+
+/* The document, its text at s->t. */
+static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) {
     int          depth = 0;
     ini_run      run;
     ini_names    names;
@@ -320,110 +348,117 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     size_t fcap   = sizeof flat_inl;
     size_t klimit = cf_sink_key_limit(out);
 
-    run.name  = NULL;
-    run.open  = CF_FALSE;
-    run.noted = CF_FALSE;
-    run.n     = 0;
-    ini_names_init(&names, out, in->p);
-    s.p    = in->p + cf_blob_skip_bom(in);
-    s.end  = in->p + in->n;
-    s.file = (in->name != NULL) ? in->name : "<ini>";
-    cf_text_track_init(&s.tr, s.p);
-    section_start = s.p;
+    memset(&run, 0, sizeof run);
+    ini_names_init(&names, out, s->t.base, (cf_bool)(s->t.w != NULL));
+    section_start = s->t.p;
 
     if (!out->begin_table(out->ctx, NULL, 0)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.file, "sink refused");
+        cf_error_set(err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
     }
 
-    while (s.p < s.end) {
-        s.p = cf_text_blanks(CF_BLANK_INI, s.p, s.end);
-        if (s.p >= s.end) {
+    for (;;) {
+        s->t.p = cf_text_blanks(CF_BLANK_INI, s->t.p, s->t.end);
+        if (cfi_text_short(&s->t)) {
+            cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
+            continue;
+        }
+        if (s->t.p >= s->t.end) {
             break;
         }
-        if (*s.p == '\n') {
-            ++s.p;
-            cf_text_track_line(&s.tr, s.p);
+        if (*s->t.p == '\n') {
+            ++s->t.p;
+            cf_text_track_line(&s->t.tr, s->t.p);
             continue;
         }
-        if (*s.p == '#' || *s.p == ';') {
-            s.p = ini_lf_end(s.p, s.end);
+        if (*s->t.p == '#' || *s->t.p == ';') {
+            s->t.p = ini_lf_end(s->t.p, s->t.end);
+            while (s->t.p >= s->t.end && cfi_text_short(&s->t)) {
+                cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
+                s->t.p = ini_lf_end(s->t.p, s->t.end);
+            }
             continue;
+        }
+        if (!cfi_text_hold(&s->t, out, ini_line_ends, 0u, err)) {
+            return CF_FALSE;
         }
 
-        if (*s.p == '[') {
+        if (*s->t.p == '[') {
             const char* start;
             const char* trimmed;
             size_t      n;
 
             if (!ini_run_close(&run, out)) {
-                return cf_text_fail(err, CF_E_SOURCE, s.file, s.tr.line, 0,
+                return cf_text_fail(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                     CF_REASON_STORAGE,
                                     "the document could not be recorded");
             }
-            ++s.p;
-            start = s.p;
-            while (s.p < s.end && *s.p != ']' && *s.p != '\n') {
-                ++s.p;
+            ++s->t.p;
+            start = s->t.p;
+            while (s->t.p < s->t.end && *s->t.p != ']' && *s->t.p != '\n') {
+                ++s->t.p;
             }
-            if (s.p >= s.end || *s.p != ']') {
-                return cf_text_fail_at(err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                       (size_t)(s.p - in->p), CF_REASON_TRUNCATED,
+            if (s->t.p >= s->t.end || *s->t.p != ']') {
+                return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                                       cfi_text_offset(&s->t, s->t.p),
+                                       CF_REASON_TRUNCATED,
                                        "section header is not closed");
             }
-            n = cf_text_trim(start, (size_t)(s.p - start), &trimmed);
-            ++s.p;
+            n = cf_text_trim(start, (size_t)(s->t.p - start), &trimmed);
+            ++s->t.p;
             if (n == 0) {
-                return cf_text_fail_at(err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                       (size_t)(start - 1 - in->p), CF_REASON_SYNTAX,
-                                       "empty section header");
+                return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                                       cfi_text_offset(&s->t, start - 1),
+                                       CF_REASON_SYNTAX, "empty section header");
             }
-            if (!ini_emit_path(out, trimmed, n, &depth, err, s.file, s.tr.line,
-                               (size_t)(start - 1 - in->p))) {
+            if (!ini_emit_path(out, trimmed, n, &depth, err, s->file, s->t.tr.line,
+                               cfi_text_offset(&s->t, start - 1))) {
                 return CF_FALSE;
             }
-            s.p = cf_text_blanks(CF_BLANK_INI, s.p, s.end);
-            if (s.p < s.end && *s.p != '\n' && *s.p != '#' && *s.p != ';') {
-                return cf_text_fail_at(err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                       (size_t)(s.p - in->p), CF_REASON_SYNTAX,
+            s->t.p = cf_text_blanks(CF_BLANK_INI, s->t.p, s->t.end);
+            if (s->t.p < s->t.end && *s->t.p != '\n' && *s->t.p != '#' &&
+                *s->t.p != ';') {
+                return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                                       cfi_text_offset(&s->t, s->t.p), CF_REASON_SYNTAX,
                                        "trailing text after a section "
                                        "header");
             }
-            s.p           = ini_lf_end(s.p, s.end);
-            section_start = s.p;
-            section_line  = s.tr.line;
+            s->t.p        = ini_lf_end(s->t.p, s->t.end);
+            section_start = s->t.p;
+            section_line  = s->t.tr.line;
             ++names.gen;
-            names.used = 0;
+            names.used   = 0;
+            names.copied = 0;
             continue;
         }
 
         {
-            const char*  kstart = s.p;
+            const char*  kstart = s->t.p;
             const char*  eq;
             const char*  key;
             const char*  val;
             size_t       klen, vlen;
             cf_value     v;
             cf_loc       at;
-            unsigned int col = cf_text_track_col(&s.tr, s.p);
+            unsigned int col = cfi_text_col(&s->t, s->t.p);
 
-            while (s.p < s.end && *s.p != '=' && *s.p != '\n') {
-                ++s.p;
+            while (s->t.p < s->t.end && *s->t.p != '=' && *s->t.p != '\n') {
+                ++s->t.p;
             }
-            if (s.p >= s.end || *s.p != '=') {
-                return cf_text_fail_at(err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                       (size_t)(s.p - in->p), CF_REASON_SYNTAX,
+            if (s->t.p >= s->t.end || *s->t.p != '=') {
+                return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                                       cfi_text_offset(&s->t, s->t.p), CF_REASON_SYNTAX,
                                        "expected 'key = value'");
             }
-            klen = cf_text_trim(kstart, (size_t)(s.p - kstart), &key);
-            eq   = s.p;
-            ++s.p;
+            klen = cf_text_trim(kstart, (size_t)(s->t.p - kstart), &key);
+            eq   = s->t.p;
+            ++s->t.p;
 
             {
-                const char* vstart = s.p;
-                s.p                = ini_lf_end(s.p, s.end);
-                vlen               = cf_text_trim(vstart, (size_t)(s.p - vstart), &val);
+                const char* vstart = s->t.p;
+                s->t.p             = ini_lf_end(s->t.p, s->t.end);
+                vlen = cf_text_trim(vstart, (size_t)(s->t.p - vstart), &val);
             }
             /* Quotes are stripped when they wrap the whole value.
                They are never required, so a value that merely contains
@@ -434,13 +469,13 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
                 vlen -= 2;
             }
             if (klen == 0) {
-                return cf_text_fail_at(err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                       (size_t)(kstart - in->p), CF_REASON_KEY,
+                return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                                       cfi_text_offset(&s->t, kstart), CF_REASON_KEY,
                                        "empty key");
             }
 
-            at.file = s.file;
-            at.line = s.tr.line;
+            at.file = s->file;
+            at.line = s->t.tr.line;
             at.col  = col;
             cf_value_text(&v, val, vlen);
 
@@ -454,47 +489,61 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
                         memcmp(run.name, key, nlen) != 0) {
                         unsigned int earlier;
                         if (!ini_run_close(&run, out)) {
-                            return cf_text_fail(err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                                CF_REASON_STORAGE,
+                            return cf_text_fail(err, CF_E_SOURCE, s->file, s->t.tr.line,
+                                                0, CF_REASON_STORAGE,
                                                 "the document could not be recorded");
+                        }
+                        if (names.off && names.copies) {
+                            return cf_error_set(err, CF_E_MEMORY, NULL, s->file,
+                                                "no room for the names of a "
+                                                "section's arrays");
                         }
                         earlier = names.off ? ini_earlier_run(section_start, kstart,
                                                               section_line, key, nlen)
                                             : ini_names_line(&names, key, nlen);
                         if (earlier != 0) {
                             return cf_text_fail_at(
-                                err, CF_E_SOURCE, s.file, s.tr.line, 0,
-                                (size_t)(kstart - in->p), CF_REASON_STRUCTURE,
+                                err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                                cfi_text_offset(&s->t, kstart), CF_REASON_STRUCTURE,
                                 "'%S[]' again after line %u; an array's "
                                 "lines go together, or name each index",
                                 key, nlen, earlier);
                         }
                         if (nlen > klimit || !out->begin_array(out->ctx, key, nlen)) {
                             return cf_text_fail_at(
-                                err, CF_E_KEY, s.file, s.tr.line, 0,
-                                (size_t)(kstart - in->p), CF_REASON_KEY,
+                                err, CF_E_KEY, s->file, s->t.tr.line, 0,
+                                cfi_text_offset(&s->t, kstart), CF_REASON_KEY,
                                 "'%S' is not a valid key", key, nlen);
                         }
-                        run.name  = key;
+                        run.name = key;
+                        if (names.copies) {
+                            if (!cf_sink_grow(out, &run.copy.p, &run.copy.cap, 0,
+                                              nlen)) {
+                                return cf_error_set(err, CF_E_MEMORY, NULL, s->file,
+                                                    "no room for an array's name");
+                            }
+                            memcpy(run.copy.p, key, nlen);
+                            run.name = run.copy.p;
+                        }
                         run.n     = nlen;
                         run.open  = CF_TRUE;
                         run.noted = CF_FALSE;
-                        run.line  = s.tr.line;
+                        run.line  = s->t.tr.line;
                     }
                     if (!run.noted && ini_names_seen(key + klen, eq)) {
-                        ini_names_add(&names, key, nlen, s.tr.line);
+                        ini_names_add(&names, key, nlen, s->t.tr.line);
                         run.noted = CF_TRUE;
                     }
                     if (!out->scalar(out->ctx, NULL, 0, &v, CF_TRUE, &at)) {
-                        return cf_text_fail_at(err, CF_E_KEY, s.file, s.tr.line, 0,
-                                               (size_t)(kstart - in->p),
+                        return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
+                                               cfi_text_offset(&s->t, kstart),
                                                CF_REASON_STORAGE,
                                                "'%S' could not be recorded", key, klen);
                     }
                     continue;
                 }
                 if (!ini_run_close(&run, out)) {
-                    return cf_text_fail(err, CF_E_SOURCE, s.file, s.tr.line, 0,
+                    return cf_text_fail(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                         CF_REASON_STORAGE,
                                         "the document could not be recorded");
                 }
@@ -502,8 +551,8 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
                     /* name[i]: the flat name.i every format's element is */
                     if (klen + 1 > klimit + 1u ||
                         !cf_sink_grow(out, &flat, &fcap, 0, klen + 1)) {
-                        return cf_text_fail_at(err, CF_E_KEY, s.file, s.tr.line, 0,
-                                               (size_t)(kstart - in->p),
+                        return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
+                                               cfi_text_offset(&s->t, kstart),
                                                CF_REASON_TOO_LONG, "'%S' is too long",
                                                key, klen);
                     }
@@ -514,36 +563,66 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
                     klen = klen - 1;
                 }
                 if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
-                    return cf_text_fail_at(err, CF_E_KEY, s.file, s.tr.line, 0,
-                                           (size_t)(kstart - in->p), CF_REASON_KEY,
-                                           "'%S' is not a valid key", key, klen);
+                    return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
+                                           cfi_text_offset(&s->t, kstart),
+                                           CF_REASON_KEY, "'%S' is not a valid key",
+                                           key, klen);
                 }
             }
         }
     }
 
+    if (cfi_text_failed(&s->t)) {
+        return CF_FALSE;
+    }
     if (!ini_run_close(&run, out)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.file,
-                     "%s: the document could not be recorded", s.file);
+        cf_error_set(err, CF_E_SOURCE, NULL, s->file,
+                     "%s: the document could not be recorded", s->file);
         cf_error_place(err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
     }
     while (depth > 0) {
         if (!out->end(out->ctx)) {
-            cf_error_set(err, CF_E_SOURCE, NULL, s.file,
-                         "%s: the document could not be recorded", s.file);
+            cf_error_set(err, CF_E_SOURCE, NULL, s->file,
+                         "%s: the document could not be recorded", s->file);
             cf_error_place(err, CF_REASON_STORAGE, 0, 0);
             return CF_FALSE;
         }
         --depth;
     }
     if (!out->end(out->ctx)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.file,
-                     "%s: the document could not be recorded", s.file);
+        cf_error_set(err, CF_E_SOURCE, NULL, s->file,
+                     "%s: the document could not be recorded", s->file);
         cf_error_place(err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
     }
     return CF_TRUE;
+}
+
+static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    ini_scan s;
+
+    cfi_text_open(&s.t, in);
+    s.file = (in->name != NULL) ? in->name : "<ini>";
+    return ini_document(&s, out, err);
+}
+
+/* The same document from a feed. */
+static cf_bool ini_decode_stream(const cf_codec* self, cf_feed* in,
+                                 const cf_doc_sink* out, cf_error* err) {
+    cfi_window w;
+    ini_scan   s;
+
+    (void)self;
+    if (!cfi_window_sink(&w, in, out, err)) {
+        return CF_FALSE;
+    }
+    cfi_window_utf8(&w);
+    if (!cfi_text_stream(&s.t, &w)) {
+        return CF_FALSE;
+    }
+    s.file = (in->name != NULL) ? in->name : "<feed>";
+    return ini_document(&s, out, err);
 }
 
 #if CF_WITH_EMIT
@@ -558,7 +637,7 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                sizeof(ini_enc),
                                NULL,
                                NULL,
-                               NULL};
+                               ini_decode_stream};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -571,7 +650,7 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                0,
                                NULL,
                                NULL,
-                               NULL};
+                               ini_decode_stream};
 
 #endif /* CF_WITH_EMIT */
 

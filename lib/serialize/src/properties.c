@@ -24,10 +24,16 @@
  * format has no quoting, so text written as 8080 would read back as a
  * number.
  *
+ * Read as a stream (M-7), one logical line is had whole before it is read
+ * (prop_line_ends): in the window over the feed, or gathered when it is
+ * longer. A comment goes by in pieces.
+ *
  * Written here rather than taken from a library: there is no C reader
  * for it, and the grammar is a page.
  */
 
+#include "doc_sink_internal.h"
+#include "window_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
@@ -40,28 +46,25 @@
 #if CF_WITH_PROPERTIES
 
 typedef struct prop_scan {
-    const char*   p;
-    const char*   end;
-    const char*   file;
-    cf_text_track tr;
-    cf_error*     err;
-    const char*   begin; /* the input's first byte, for an offset */
+    cfi_text    t;
+    const char* file;
+    cf_error*   err;
 } prop_scan;
 
 static cf_bool prop_fail(prop_scan* s, int reason, const char* what) {
-    return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, s->tr.line, 0,
-                           (size_t)(s->p - s->begin), reason, "%s", what);
+    return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
+                           cfi_text_offset(&s->t, s->t.p), reason, "%s", what);
 }
 
-/* The end of the physical line at s->p, without moving. */
+/* The end of the physical line at s->t.p, without moving. */
 static const char* prop_eol(const prop_scan* s) {
-    return cf_text_eol(CF_NL_ANY, s->p, s->end);
+    return cf_text_eol(CF_NL_ANY, s->t.p, s->t.end);
 }
 
 /* Past a line break, counting it. */
 static void prop_next_line(prop_scan* s) {
-    s->p += cf_text_break(CF_NL_ANY, s->p, s->end);
-    cf_text_track_line(&s->tr, s->p);
+    s->t.p += cf_text_break(CF_NL_ANY, s->t.p, s->t.end);
+    cf_text_track_line(&s->t.tr, s->t.p);
 }
 
 /* The escapes of a .properties file, as data (D-102): the letters for a
@@ -84,8 +87,8 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
 
     for (;;) {
         const char* eol = prop_eol(s);
-        while (s->p < eol) {
-            char        c = *s->p;
+        while (s->t.p < eol) {
+            char        c = *s->t.p;
             cf_text_esc r;
             if (is_key &&
                 (c == '=' || c == ':' || c == ' ' || c == '\t' || c == '\f')) {
@@ -93,11 +96,11 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
                 return CF_TRUE;
             }
             if (c == '\\') {
-                if (s->p + 1 == eol) {
+                if (s->t.p + 1 == eol) {
                     break; /* a continuation, handled below */
                 }
-                ++s->p;
-                cf_text_esc_decode(&prop_family, s->p, eol, &r);
+                ++s->t.p;
+                cf_text_esc_decode(&prop_family, s->t.p, eol, &r);
                 if (r.kind == CF_ESC_E_DIGITS) {
                     return prop_fail(s, CF_REASON_ESCAPE,
                                      "\\"
@@ -119,11 +122,11 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
                     }
                     memcpy(out + n, enc, ek);
                     n += ek;
-                    s->p += r.used;
+                    s->t.p += r.used;
                     continue;
                 }
                 /* No escape of this format: the letter stands for itself. */
-                c = *s->p;
+                c = *s->t.p;
             }
             if (n >= cap) {
                 return prop_fail(s, CF_REASON_TOO_LONG,
@@ -131,20 +134,20 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
                                         : "the value is too long");
             }
             out[n++] = c;
-            ++s->p;
+            ++s->t.p;
         }
         /* Escaped backslashes went in pairs above, so a backslash left
            alone at the end of the line is the one that continues it;
            stopping anywhere else ended the element. */
-        if (!(s->p + 1 == eol && *s->p == '\\')) {
+        if (!(s->t.p + 1 == eol && *s->t.p == '\\')) {
             break;
         }
         /* A continuation: past the backslash and the break, and past the
            next line's leading whitespace. */
-        s->p = eol;
+        s->t.p = eol;
         prop_next_line(s);
-        s->p = cf_text_blanks(CF_BLANK_PROP, s->p, s->end);
-        if (s->p >= s->end) {
+        s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
+        if (s->t.p >= s->t.end) {
             break;
         }
     }
@@ -152,80 +155,141 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
     return CF_TRUE;
 }
 
-static cf_bool prop_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    prop_scan s;
-    char      key[CF_KEY_MAX];
+/* A logical line ends before the break that no odd run of backslashes escapes:
+   the first bit of the state is an escaping backslash, the second a CR whose LF
+   may follow. */
+static cf_bool prop_line_ends(const char* p, size_t n, size_t* i, unsigned* state) {
+    size_t k = *i;
+
+    for (; k < n; ++k) {
+        const char c = p[k];
+
+        if (*state == 2u) {
+            *state = 0u;
+            if (c == '\n') {
+                continue;
+            }
+        }
+        if (*state == 1u) {
+            *state = (c == '\r') ? 2u : 0u;
+        } else if (c == '\\') {
+            *state = 1u;
+        } else if (c == '\n' || c == '\r') {
+            break;
+        }
+    }
+    *i = k;
+    return (cf_bool)(k < n);
+}
+
+/* The document, its text at s->t. */
+static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err) {
+    char key[CF_KEY_MAX];
     /* A value as long as two paths: room for a file name or a URL with
        its parameters, and a frame that grows and shrinks with the build's
        limits (D-37), as the minimal preset's 1 KB budget needs. A longer
        value is refused as too long, by name. */
     char val[CF_PATH_MAX * 2];
 
-    /* A byte order mark is not part of the first key. */
-    s.p     = in->p + cf_blob_skip_bom(in);
-    s.begin = in->p;
-    s.end   = in->p + in->n;
-    s.file  = (in->name != NULL) ? in->name : "<properties>";
-    cf_text_track_init(&s.tr, s.p);
-    s.err = err;
-
     if (!out->begin_table(out->ctx, NULL, 0)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.file, "sink refused");
+        cf_error_set(err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
     }
-    while (s.p < s.end) {
+    for (;;) {
         size_t       klen = 0, vlen = 0;
         unsigned int line;
         unsigned int col;
         cf_value     v;
         cf_loc       at;
-        const char*  kstart;
+        size_t       kstart;
 
-        s.p = cf_text_blanks(CF_BLANK_PROP, s.p, s.end);
-        if (s.p >= s.end) {
+        /* Blanks go by in pieces, and what follows has the two bytes that a
+           line break may be. */
+        s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
+        if (cfi_text_short(&s->t)) {
+            cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
+            continue;
+        }
+        if (s->t.p >= s->t.end) {
             break;
         }
-        if (*s.p == '\n' || *s.p == '\r') {
-            prop_next_line(&s);
+        if (*s->t.p == '\n' || *s->t.p == '\r') {
+            prop_next_line(s);
             continue;
         }
-        if (*s.p == '#' || *s.p == '!') {
-            s.p = prop_eol(&s);
+        if (*s->t.p == '#' || *s->t.p == '!') {
+            s->t.p = prop_eol(s);
+            while (s->t.p >= s->t.end && cfi_text_short(&s->t)) {
+                cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
+                s->t.p = prop_eol(s);
+            }
             continue;
         }
-        line   = s.tr.line;
-        col    = cf_text_track_col(&s.tr, s.p);
-        kstart = s.p;
-        if (!prop_element(&s, CF_TRUE, key, sizeof key, &klen)) {
+        if (!cfi_text_hold(&s->t, out, prop_line_ends, 0u, err)) {
+            return CF_FALSE;
+        }
+        line   = s->t.tr.line;
+        col    = cfi_text_col(&s->t, s->t.p);
+        kstart = cfi_text_offset(&s->t, s->t.p);
+        if (!prop_element(s, CF_TRUE, key, sizeof key, &klen)) {
             return CF_FALSE;
         }
         /* Whitespace, then at most one '=' or ':', then whitespace. */
-        s.p = cf_text_blanks(CF_BLANK_PROP, s.p, s.end);
-        if (s.p < s.end && (*s.p == '=' || *s.p == ':')) {
-            ++s.p;
-            s.p = cf_text_blanks(CF_BLANK_PROP, s.p, s.end);
+        s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
+        if (s->t.p < s->t.end && (*s->t.p == '=' || *s->t.p == ':')) {
+            ++s->t.p;
+            s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
         }
-        if (!prop_element(&s, CF_FALSE, val, sizeof val, &vlen)) {
+        if (!prop_element(s, CF_FALSE, val, sizeof val, &vlen)) {
             return CF_FALSE;
         }
         if (klen == 0) {
-            return cf_text_fail_at(err, CF_E_SOURCE, s.file, line, 0,
-                                   (size_t)(kstart - s.begin), CF_REASON_KEY,
-                                   "empty key");
+            return cf_text_fail_at(err, CF_E_SOURCE, s->file, line, 0, kstart,
+                                   CF_REASON_KEY, "empty key");
         }
-        at.file = s.file;
+        at.file = s->file;
         at.line = line;
         at.col  = col;
         cf_value_text(&v, val, vlen);
         if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
-            return cf_text_fail_at(err, CF_E_KEY, s.file, line, 0,
-                                   (size_t)(kstart - s.begin), CF_REASON_KEY,
-                                   "'%S' is not a valid key", key, klen);
+            return cf_text_fail_at(err, CF_E_KEY, s->file, line, 0, kstart,
+                                   CF_REASON_KEY, "'%S' is not a valid key", key, klen);
         }
+    }
+    if (cfi_text_failed(&s->t)) {
+        return CF_FALSE;
     }
     out->end(out->ctx);
     return CF_TRUE;
+}
+
+static cf_bool prop_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    prop_scan s;
+
+    cfi_text_open(&s.t, in); /* a byte order mark is not part of the first key */
+    s.file = (in->name != NULL) ? in->name : "<properties>";
+    s.err  = err;
+    return prop_document(&s, out, err);
+}
+
+/* The same document from a feed. */
+static cf_bool prop_decode_stream(const cf_codec* self, cf_feed* in,
+                                  const cf_doc_sink* out, cf_error* err) {
+    cfi_window w;
+    prop_scan  s;
+
+    (void)self;
+    if (!cfi_window_sink(&w, in, out, err)) {
+        return CF_FALSE;
+    }
+    cfi_window_utf8(&w);
+    if (!cfi_text_stream(&s.t, &w)) {
+        return CF_FALSE;
+    }
+    s.file = (in->name != NULL) ? in->name : "<feed>";
+    s.err  = err;
+    return prop_document(&s, out, err);
 }
 
 const cf_codec cf_codec_properties = {sizeof(cf_codec),
@@ -237,6 +301,6 @@ const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       0,
                                       NULL,
                                       NULL,
-                                      NULL};
+                                      prop_decode_stream};
 
 #endif /* CF_WITH_PROPERTIES */

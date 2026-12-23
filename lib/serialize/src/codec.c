@@ -360,7 +360,8 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
                             "cf_feed_file)");
     }
     name = (in->name != NULL) ? in->name : "<feed>";
-    if (c != NULL && c->size >= CODEC_SIZE_1_0 && codec_has_stream(c)) {
+    if (c != NULL && c->size >= CODEC_SIZE_1_0 && (c->caps & CF_CODEC_READ) != 0 &&
+        codec_has_stream(c)) {
         return c->decode_stream(c, in, out, err);
     }
     if (!cf_codec_can_read(c)) {

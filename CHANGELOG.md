@@ -18,6 +18,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `CF_WITH_DOCEDIT` (on; off where `CF_WITH_EMIT` or `CF_WITH_DOM` is): the editing of documents left out of the build (L-34)
 - `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE` and `CF_WITH_LIVE` (all on): the schema reader, the include and expression layer and the reloading left out of the build; a call into one that is out fails by the option's name (L-34)
 - CBOR, MessagePack and TLV read as a stream (`cf_codec_decode_stream`): what is held is the window and the longest value, however long the document (M-6, D-173)
+- JSON, JSON5 and `.properties` read as a stream; a string, a number or a line longer than the window is gathered, and a refusal names the place the whole read names (M-7, D-173)
+- INI and TOML read as a stream; an array of tables reopened after another table is refused there, as a stream is read once (M-8, D-173)
 - `configforge codec train`: a zstd dictionary from files of one kind, and what it is worth on them (Y-49)
 - `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
 

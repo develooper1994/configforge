@@ -185,7 +185,7 @@ function(cf_limits_section2 out)
     CONCAT
       bounds_CF_STREAM_WINDOW
       "bytes a streaming reader looks back and ahead over a `cf_feed`; a "
-      "value or a look-back longer is refused with the reason \"budget\" "
+      "value, a key or a line longer is gathered in the sink's workspace "
       "(D-173)")
   string(
     CONCAT

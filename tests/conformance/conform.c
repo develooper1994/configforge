@@ -30,6 +30,7 @@
 #include "wrap.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Windows writes a text stream's line feed as CR LF, which would end up
@@ -278,6 +279,50 @@ static int conform_detect(const char* path) {
     return rc;
 }
 
+/* The document in pieces, for the codec's reader of a feed (--feed, D-173). */
+typedef struct conform_pieces {
+    const char* p;
+    size_t      n;
+    size_t      step;
+} conform_pieces;
+
+static size_t conform_give(void* ctx, char* buf, size_t cap, cf_error* err) {
+    conform_pieces* f = (conform_pieces*)ctx;
+    size_t          k = (f->step < cap) ? f->step : cap;
+
+    (void)err;
+    k = (k < f->n) ? k : f->n;
+    if (k != 0) {
+        memcpy(buf, f->p, k);
+        f->p += k;
+        f->n -= k;
+    }
+    return k;
+}
+
+static cf_bool conform_decode(const cf_codec* codec, const cf_blob* blob, size_t step,
+                              const cf_doc_sink* out, cf_error* err) {
+    conform_pieces pieces;
+    cf_feed        feed;
+
+    if (step == 0) {
+        return cf_codec_decode(codec, blob, out, err);
+    }
+    if (codec->size < sizeof *codec || codec->decode_stream == NULL) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, codec->name,
+                            "stream not native");
+    }
+    pieces.p    = blob->p;
+    pieces.n    = blob->n;
+    pieces.step = step;
+    memset(&feed, 0, sizeof feed);
+    feed.size = sizeof feed;
+    feed.read = conform_give;
+    feed.ctx  = &pieces;
+    feed.name = blob->name;
+    return cf_codec_decode_stream(codec, &feed, out, err);
+}
+
 int main(int argc, char** argv) {
     const cf_codec* codec;
     cf_arena*       ar;
@@ -285,13 +330,14 @@ int main(int argc, char** argv) {
     cf_error        err = CF_ERROR_INIT;
     cf_doc_sink     any;
     cf_bool         keys = CF_FALSE;
+    size_t          step = 0; /* the bytes a feed gives at once; 0: read whole */
     int             i;
 
     if (argc == 3 && strcmp(argv[1], "--detect") == 0) {
         return conform_detect(argv[2]);
     }
     if (argc < 3) {
-        fprintf(stderr, "usage: conform <format> <file> [--keys] "
+        fprintf(stderr, "usage: conform <format> <file> [--keys] [--feed <bytes>] "
                         "[--codec <library> <symbol>]\n"
                         "       conform --detect <file>\n");
         return 2;
@@ -301,6 +347,8 @@ int main(int argc, char** argv) {
     for (i = 3; i < argc; ++i) {
         if (strcmp(argv[i], "--keys") == 0) {
             keys = CF_TRUE;
+        } else if (strcmp(argv[i], "--feed") == 0 && i + 1 < argc) {
+            step = (size_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--codec") == 0 && i + 2 < argc) {
             codec = conform_load(argv[i + 1], argv[i + 2]);
             if (codec == NULL) {
@@ -339,7 +387,7 @@ int main(int argc, char** argv) {
     any.ctx          = &g_sink;
     any.reserve_text = any_reserve;
     any.reserve_work = any_work;
-    if (!cf_codec_decode(codec, &blob, &any, &err)) {
+    if (!conform_decode(codec, &blob, step, &any, &err)) {
         printf("refused: %s\n", err.message);
         cf_arena_free(ar);
         return 1;

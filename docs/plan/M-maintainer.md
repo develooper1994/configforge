@@ -231,6 +231,10 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; conformance at three feed sizes equals the floor; fuzz clean.
 * **stop if**: a conformance case differs at a feed size (a verdict or a refusal's place): note file and size, stop. A string longer than the window that the whole read accepts and the stream refuses is the card's decision (M-5's refusal), not a stop.
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "JSON, JSON5 and `.properties` read as a stream". Roadmap: nothing until M-9.
+* **notes** (2026-12-23):
+  * A string, a number or a line longer than the window is gathered in `reserve_work`, not refused (D-173): the whole read accepts it, and what is held is still one item.
+  * The text readers share `cfi_text` (`lib/serialize/src/window_internal.h`): the item whole in hand (`cfi_text_hold`), then the functions of the whole read.
+  * `conformance.py --feed 1`, `7` and `4096` give the scores of the whole read for JSON, JSON5 and `.properties`, and `test_fuzz.c` reads every input a second time as a stream and compares: libFuzzer found one fault, a string gathered while the window's end cut a UTF-8 sequence, fixed before the commit.
 
 <a id="m-8"></a>
 ## M-8 - The stream, native: INI and TOML (the readers that look back)
@@ -258,6 +262,10 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; toml-test at the two feed sizes equal to the floor; fuzz clean.
 * **stop if**: a TOML date-time or number needs a look-ahead past 64 bytes that a mark cannot give: stop, name the production.
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "INI and TOML read as a stream". Roadmap: nothing until M-9.
+* **notes** (2026-12-23):
+  * As in M-7, what is longer than the window is gathered, so `CF_STREAM_WINDOW` needs no floor of a key's length. A TOML string is still measured and read again: it is whole in hand.
+  * INI has no mark to rewind: the names of a section's arrays are copied into the workspace instead, for a stream only.
+  * A valid document a stream refuses: a TOML array of tables reopened after another table (D-173). toml-test has none: 218 of 218 and 502 of 502 at feeds of 1, 7 and 4096 bytes.
 
 <a id="m-9"></a>
 ## M-9 - The stream, native: YAML, and the file source that uses it

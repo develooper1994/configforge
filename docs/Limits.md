@@ -44,7 +44,7 @@ These are the options of "Limits and the stack budget" in the [README](../README
 | `CF_MESSAGE_MAX` | 256 | 64 to 65535 | longest error message; every `cf_error` holds one, and a builder call keeps one on its frame |
 | `CF_PATH_MAX` | 512 | 64 to 65535 | longest file path; the directory source and the platform layer hold two or three at once |
 | `CF_MAX_DEPTH` | 32 | 4 to 1024 | deepest nesting in the configuration layer, counting the document as the first level (see the depth rule below) |
-| `CF_STREAM_WINDOW` | 4096 | 256 to 1048576 | bytes a streaming reader looks back and ahead over a `cf_feed`; a value or a look-back longer is refused with the reason "budget" (D-173) |
+| `CF_STREAM_WINDOW` | 4096 | 256 to 1048576 | bytes a streaming reader looks back and ahead over a `cf_feed`; a value, a key or a line longer is gathered in the sink's workspace (D-173) |
 | `CF_STACK_BUDGET` | 2048 | 0 to 1048576 | bytes a library function's stack frame may take; `0` measures without checking |
 
 `CF_KEY_MAX`, `CF_MESSAGE_MAX` and `CF_SOURCE_MAX` size `cf_error`'s inline text store and so belong to a build's ABI (D-45): `cf_build_limit()` says which numbers a library was built with. A text past the store lives in a block the error owns (D-176): `cf_error_set` still cuts at these limits and `cf_error_set_long` does not.

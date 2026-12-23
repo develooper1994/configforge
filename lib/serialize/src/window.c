@@ -376,3 +376,237 @@ size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_
     v->off  = cfi_window_mark(v->w);
     return got;
 }
+
+/* ------------------------------------------------------------------ *
+ * The text a reader has in hand
+ * ------------------------------------------------------------------ */
+
+void cfi_text_open(cfi_text* t, const cf_blob* in) {
+    memset(t, 0, sizeof *t);
+    t->p    = in->p + cf_blob_skip_bom(in);
+    t->base = in->p;
+    t->end  = in->p + in->n;
+    t->soft = t->end;
+    cf_text_track_init(&t->tr, t->p);
+}
+
+cf_bool cfi_text_stream(cfi_text* t, cfi_window* w) {
+    const char* p   = NULL;
+    size_t      got = cfi_window_peek(w, &p, 3u);
+    cf_blob     b;
+
+    memset(t, 0, sizeof *t);
+    cf_blob_mem(&b, p, got, NULL);
+    cfi_window_take(w, cf_blob_skip_bom(&b));
+    t->w    = w;
+    t->off  = cfi_window_mark(w);
+    t->base = w->buf;
+    t->p    = t->base;
+    t->end  = t->base;
+    cf_text_track_init(&t->tr, t->p);
+    cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);
+    return (cf_bool)!cfi_window_failed(w);
+}
+
+/* The document from offset `at`, `before` bytes into its line, is `n` bytes at p. */
+static void text_move(cfi_text* t, const char* p, size_t n, size_t at,
+                      unsigned int before) {
+    t->p             = p;
+    t->base          = p;
+    t->end           = p + n;
+    t->off           = at;
+    t->tr.line_start = p;
+    t->cut_line      = t->tr.line;
+    t->cut_col       = before;
+}
+
+void cfi_text_more(cfi_text* t, size_t n) {
+    const unsigned int before = cfi_text_col(t, t->p) - 1u;
+    const size_t       at     = cfi_text_offset(t, t->p);
+    const char*        p      = NULL;
+    size_t             got;
+
+    if (t->w == NULL || (t->held && t->p != t->end)) {
+        return;
+    }
+    if (!t->held) {
+        cfi_window_take(t->w, (size_t)(t->p - t->base));
+    }
+    t->held = CF_FALSE;
+    got     = cfi_window_peek(t->w, &p, n);
+    text_move(t, p, got, at, before);
+    t->soft = (t->w->eof || got < (size_t)CFI_TEXT_AHEAD)
+                  ? t->end
+                  : t->end - (CFI_TEXT_AHEAD - 1u);
+}
+
+/* The item at t->p, longer than the window. */
+static cf_bool text_gather(cfi_text* t, const cf_doc_sink* out, cfi_text_ends ends,
+                           unsigned state, cf_error* err) {
+    const unsigned int before = cfi_text_col(t, t->p) - 1u;
+    const size_t       at     = cfi_text_offset(t, t->p);
+    size_t             have   = 0;
+    size_t             left   = 0; /* bytes in hand that the rule wants more after */
+    cf_bool            done   = CF_FALSE;
+
+    cfi_window_take(t->w, (size_t)(t->p - t->base));
+    while (!done) {
+        const char* p    = NULL;
+        size_t      got  = cfi_window_peek(t->w, &p, left + 1u);
+        size_t      i    = 0;
+        cf_bool     full = CF_FALSE;
+
+        done = ends(p, got, &i, &state);
+        if (!done && got <= left) {
+            i    = got; /* the input ends here */
+            done = CF_TRUE;
+        }
+        left = got - i;
+        have += cfi_window_gather(t->w, out, &t->item, have, (cf_u64)i, &full);
+        if (full) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, t->w->feed->name,
+                                "no room for a value longer than the read window "
+                                "(%zu bytes so far)",
+                                have);
+        }
+    }
+    text_move(t, t->item.p, have, at, before);
+    t->soft = t->end;
+    t->held = CF_TRUE;
+    return (cf_bool)!cfi_window_failed(t->w);
+}
+
+cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out, cfi_text_ends ends,
+                      unsigned state, cf_error* err) {
+    const unsigned first = state;
+    size_t         i     = 0;
+
+    if (t->w == NULL || t->held) {
+        return CF_TRUE;
+    }
+    while (!ends(t->p, (size_t)(t->end - t->p), &i, &state)) {
+        const size_t had = (size_t)(t->end - t->p);
+
+        if (had < (size_t)CF_STREAM_WINDOW) {
+            cfi_text_more(t, had + 1u);
+        }
+        if ((size_t)(t->end - t->p) == had) {
+            /* No more: the input's end, or the window is full, but for a sequence
+               of UTF-8 that its end cuts. */
+            if (t->w->eof || cfi_window_failed(t->w)) {
+                return (cf_bool)!cfi_window_failed(t->w);
+            }
+            return text_gather(t, out, ends, first, err);
+        }
+    }
+    return CF_TRUE;
+}
+
+/* Past the comment at t->p, its first two bytes in hand. */
+static int text_skip_comment(cfi_text* t, unsigned rule) {
+    const cf_bool block = (cf_bool)(t->p[1] == '*');
+
+    t->p += 2;
+    for (;;) {
+        size_t n;
+
+        if (t->p >= t->soft) {
+            cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);
+            if (t->p >= t->end) {
+                return block ? CF_SKIP_UNCLOSED : CF_SKIP_OK;
+            }
+        }
+        n = cf_text_break(rule, t->p, t->end);
+        if (!block && n != 0) {
+            return CF_SKIP_OK;
+        }
+        if (block && *t->p == '*' && t->end - t->p >= 2 && t->p[1] == '/') {
+            t->p += 2;
+            return CF_SKIP_OK;
+        }
+        if (n != 0) {
+            t->p += n;
+            cf_text_track_line(&t->tr, t->p);
+        } else {
+            ++t->p;
+        }
+    }
+}
+
+int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy) {
+    int result;
+
+    for (;;) {
+        const char* bad = NULL;
+        const char* to  = t->end;
+
+        if (cfi_text_short(t)) {
+            cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);
+            to = t->end;
+        }
+        /* A break of two bytes is not cut. */
+        if (t->soft != t->end && to[-1] == '\r') {
+            --to;
+        }
+        result = cf_text_comment(sy, &t->p, to, &bad);
+        if (result != CF_SKIP_OK || t->p < to || !cfi_text_short(t)) {
+            return result;
+        }
+    }
+}
+
+int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy) {
+    const char* bad = NULL;
+
+    if (t->w == NULL) {
+        const int r = cf_text_skip(sy, &t->tr, &t->p, t->end, &bad);
+
+        return r;
+    }
+    for (;;) {
+        const char* from;
+        const char* to;
+        const char* mark;
+
+        if (t->p >= t->soft) {
+            cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);
+        }
+        if (t->held || t->p >= t->end) {
+            return CF_SKIP_OK;
+        }
+        if ((sy->flags & CF_SYN_SLASH) != 0u && *t->p == '/') {
+            if (t->end - t->p < 2 || (t->p[1] != '/' && t->p[1] != '*')) {
+                return CF_SKIP_OK;
+            }
+            if (text_skip_comment(t, sy->rule) != CF_SKIP_OK) {
+                return CF_SKIP_UNCLOSED;
+            }
+            continue;
+        }
+        if ((sy->flags & CF_SYN_HASH) != 0u && *t->p == '#') {
+            const int result = cfi_text_comment(t, sy);
+
+            if (result != CF_SKIP_OK) {
+                return result;
+            }
+            continue;
+        }
+        /* As far as nothing is cut: a comment's start, a break of two bytes. */
+        from = t->p;
+        to   = t->end;
+        mark = ((sy->flags & (CF_SYN_SLASH | CF_SYN_HASH)) != 0u)
+                   ? (const char*)memchr(from,
+                                         ((sy->flags & CF_SYN_HASH) != 0u) ? '#' : '/',
+                                         (size_t)(to - from))
+                   : NULL;
+        if (mark != NULL) {
+            to = mark;
+        } else if (t->soft != t->end && to[-1] == '\r') {
+            --to;
+        }
+        (void)cf_text_skip(sy, &t->tr, &t->p, to, &bad);
+        if (t->p == from) {
+            return CF_SKIP_OK;
+        }
+    }
+}

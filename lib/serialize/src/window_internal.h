@@ -3,6 +3,7 @@
 
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_text.h"
 
 /* A window of CF_STREAM_WINDOW bytes over `feed`, its buffer from the sink's
    workspace. CF_FALSE with `err` when the sink lends none, or has no room. */
@@ -62,6 +63,73 @@ CF_NODISCARD cf_bool cfi_view_ended(cfi_view* v);
 /* cfi_window_gather for the bytes at v->p. */
 size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_t have,
                        cf_u64 n, cf_bool* full);
+
+/* The same for a text reader, with its lines: the whole document, or a stream's
+   window of UTF-8. The reader's pointers are good until it asks for more. */
+typedef struct cfi_text {
+    const char* p;
+    const char* end;
+    const char* soft; /* before it, CFI_TEXT_AHEAD bytes are in hand; `end` when
+                         there are no more to come */
+    const char*   base;
+    cf_text_track tr;
+    cfi_window*   w;
+    size_t        off;      /* where `base` is in the document */
+    unsigned int  cut_line; /* a line that began before `base`, */
+    unsigned int  cut_col;  /* and how many of its bytes tr.line_start is after */
+    cf_bool       held;     /* the bytes are `item`'s, not the window's */
+    cfi_gather    item;
+} cfi_text;
+
+/* The longest a reader looks ahead in one step. */
+#define CFI_TEXT_AHEAD 16u
+
+/* The whole document, past its byte order mark. */
+void cfi_text_open(cfi_text* t, const cf_blob* in);
+
+/* A feed's, whose window `w` was opened, past its byte order mark. CF_FALSE when
+   the feed failed. */
+CF_NODISCARD cf_bool cfi_text_stream(cfi_text* t, cfi_window* w);
+
+CF_INLINE size_t cfi_text_offset(const cfi_text* t, const char* at) {
+    return t->off + (size_t)(at - t->base);
+}
+
+CF_INLINE unsigned int cfi_text_col(const cfi_text* t, const char* at) {
+    const unsigned int col = cf_text_track_col(&t->tr, at);
+
+    return (t->tr.line == t->cut_line) ? col + t->cut_col : col;
+}
+
+/* Whether the feed failed; its error is then the read's. */
+CF_INLINE cf_bool cfi_text_failed(const cfi_text* t) {
+    return (cf_bool)(t->w != NULL && cfi_window_failed(t->w));
+}
+
+/* Whether t->p is near the end of what is in hand and there may be more. */
+CF_INLINE cf_bool cfi_text_short(const cfi_text* t) {
+    return (cf_bool)(t->p >= t->soft && (t->soft != t->end || t->held));
+}
+
+/* `n` bytes at t->p, or a window's worth, or all there are. */
+void cfi_text_more(cfi_text* t, size_t n);
+
+/* Whether an item that starts at p ends before p[n], read on from p[*i]: *i is
+   then where it ends, or where to read on when more bytes are in hand. `state`
+   is the rule's own, the caller's at first. */
+typedef cf_bool (*cfi_text_ends)(const char* p, size_t n, size_t* i, unsigned* state);
+
+/* The whole item at t->p in hand: in the window, or gathered when it is longer. An
+   item the input ends in is in hand as far as it goes. CF_FALSE when the feed
+   failed, or there is no room (`err`). */
+CF_NODISCARD cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out,
+                                   cfi_text_ends ends, unsigned state, cf_error* err);
+
+/* The '#' comment at t->p, to its line's end, as cf_text_comment has it; and white
+   space and comments, as cf_text_skip has them. Refused, t->p is at the byte, or at
+   the end of the input for a comment that is not closed. */
+int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy);
+int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy);
 
 /* Past the next `n` bytes, none kept: how many there were. */
 size_t cfi_window_skip(cfi_window* w, cf_u64 n);

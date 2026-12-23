@@ -487,7 +487,9 @@ CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf,
    without its size or its read. A failing read's `err` is returned as it
    set it.
    Guarantee: basic. `out` may have been given the events before the
-   refusal; the feed has been read up to the failure. */
+   refusal; the feed has been read up to the failure. A feed is read once:
+   a TOML array of tables reopened after another table, which a whole read
+   takes, is refused. */
 CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream(
     const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
 
