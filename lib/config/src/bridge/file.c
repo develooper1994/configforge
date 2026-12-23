@@ -537,7 +537,7 @@ static cf_bool file_choose(file_state* st, cf_bool writable, unsigned packing,
 /* One load, with `bytes` for what is needed only while it is read (D-61). */
 static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
                             cf_bool writable, cf_arena* bytes) {
-    const cf_codec* codec;
+    const cf_codec* codec = NULL;
     cf_blob         raw;
     cf_blob         blob; /* raw, unpacked */
     cf_blob         text; /* the same bytes as UTF-8 */
