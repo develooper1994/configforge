@@ -1360,9 +1360,6 @@ cf_bool cfi_defset_fingerprint_store(cf_defset* ds, const cf_keyspace* ks,
     cf_fp_state st;
     char        text[CFI_FP_TEXT_MAX];
 
-    if (ds->digest_fn == NULL) {
-        return CF_TRUE;
-    }
     text[0] = '\0';
     /* SHA-256's stream, given to the program's function instead. */
     st.kind = CF_FP_SHA256;

@@ -749,4 +749,5 @@ section at its end).
   1. For each of these, what a program that does not call the feature still links: a linked `embedded-json` program is measured with `-Wl,--gc-sections`, not only the archive.
   2. What is reached without being called is cut loose first (a file of its own, or a pointer set by the call that needs it); then tables and unrolled loops that no benchmark misses at `MinSizeRel`.
   3. An option is added only for what is still above 4 KB and has no other way out.
+* **measured** (step 1; `embedded-json`, MinSizeRel, gcc 13, a program that defines two keys and reads one file, linked with `--gc-sections`): 2.1.0 118,028 bytes, before this card 139,553. The relations' check, the fingerprint by a function of the program's own (and SHA-256 with it) and the events of a build are now reached through a pointer that the call asking for them sets: 130,659. Next: the check of a trusted directory's include (about 850 bytes), then the archives.
 * **accept**: `docs/sizes.txt` from the hosted job is lower in the three profiles, and the instruction counts of parse, build, get, report and emit at 16 and 5,000 keys are not above 2.2.0's.

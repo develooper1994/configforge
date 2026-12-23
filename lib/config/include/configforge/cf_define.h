@@ -243,6 +243,8 @@ typedef enum cf_relation {
    declared only under CF_INTERNAL_API (D-51, D-88); a program defines
    keys through cf_builder_define and the cf_builder_ shorthands. */
 struct cf_regex;
+struct cfi_names;
+struct cf_keyspace;
 
 typedef struct cf_rel {
     struct cf_rel*     next;
@@ -297,6 +299,14 @@ typedef struct cf_defset {
     struct cf_schema_unit* schema_units;
     cf_rel*                relations; /* in the order they were added, or NULL */
     unsigned long pattern_steps; /* most steps of one match; 0: unlimited (D-218) */
+
+    /* Code that only a program that asks for it links (L-33): each is set by
+       the call that gives it something to do, and NULL without one. */
+    cf_bool (*relate)(const struct cf_keyspace* ks, const struct cf_defset* ds,
+                      const struct cfi_names* names, cf_bool open,
+                      cf_error* err); /* cfi_defs_relations, with `relations` */
+    cf_bool (*fp_store)(struct cf_defset* ds, const struct cf_keyspace* ks,
+                        cf_arena* arena); /* ..._fingerprint_store, with `digest_fn` */
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -401,8 +411,8 @@ CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
    the program's own, the text stored when the configuration was created. */
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks,
                                          char* buf, size_t cap);
-/* Runs the program's function over `ks` once and stores its text in
-   `arena`; true and nothing done without one. False: no memory. */
+/* Runs the program's function, which `ds` has, over `ks` once and stores its
+   text in `arena`. False: no memory. */
 cf_bool cfi_defset_fingerprint_store(cf_defset* ds, const cf_keyspace* ks,
                                      cf_arena* arena);
 #endif /* CF_INTERNAL_API */

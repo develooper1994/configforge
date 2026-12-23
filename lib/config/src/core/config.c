@@ -105,6 +105,10 @@ struct cf_builder {
        at its first error and only returns it. */
     cfi_errors* errors;
 
+    /* config_log_events once either was asked for, else NULL: a program that
+       asks for neither does not link it (L-33). */
+    void (*tell)(const cf_config* c, const cfi_errors* errors);
+
     /* The program's own codecs (cf_builder_codec, D-68), borrowed. */
     const cf_codec* codecs[CF_BUILDER_CODECS];
     size_t          ncodecs;
@@ -1873,6 +1877,7 @@ cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn) {
             *copy             = *fn;
             copy->name        = name;
             b->defs.digest_fn = copy;
+            b->defs.fp_store  = cfi_defset_fingerprint_store;
             ok                = CF_TRUE;
         } else {
             (void)cf_error_set(
@@ -1972,6 +1977,8 @@ void cf_error_options_init(cf_error_options* o) {
     }
 }
 
+static void config_log_events(const cf_config* c, const cfi_errors* errors);
+
 cf_bool cf_builder_errors(cf_builder* b, const cf_error_options* o) {
     cf_bool ok = CF_FALSE;
 
@@ -1997,6 +2004,7 @@ cf_bool cf_builder_errors(cf_builder* b, const cf_error_options* o) {
             s->user       = o->user;
             s->first.size = sizeof s->first;
             b->errors     = s;
+            b->tell       = config_log_events;
             ok            = CF_TRUE;
         }
     } else {
@@ -2010,6 +2018,7 @@ void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min) {
         b->log      = fn;
         b->log_user = user;
         b->log_min  = min;
+        b->tell     = config_log_events;
     }
 }
 
@@ -2846,7 +2855,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         }
     }
     if (b->errors != NULL && b->errors->count != 0u) {
-        config_log_events(c, b->errors);
+        b->tell(c, b->errors);
         cf_error_copy(e, &b->errors->first);
         cf_error_clear(&b->errors->first);
         b->errors = NULL; /* every one was handed over */
@@ -2856,7 +2865,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
         return create_failed(b, err, e, e);
     }
-    if (!cfi_defset_fingerprint_store(&c->defs, &c->keys, c->arena)) {
+    if (c->defs.fp_store != NULL && !c->defs.fp_store(&c->defs, &c->keys, c->arena)) {
         cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the fingerprint");
         return create_failed(b, err, e, e);
     }
@@ -2879,7 +2888,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         }
     }
     cf_error_clear(e);
-    config_log_events(c, b->errors);
+    if (b->tell != NULL) {
+        b->tell(c, b->errors);
+    }
     return c;
 }
 

@@ -1686,11 +1686,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     }
     /* A write has only the keys it writes; the rest of a relation is not
        here to be asked. */
-    return (ds->partial != CF_FALSE)
+    return ((ds->partial != CF_FALSE) || (ds->relate == NULL))
                ? CF_TRUE
-               : cfi_defs_relations(ks, ds, names,
-                                    (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
-                                    err);
+               : ds->relate(ks, ds, names,
+                            (predicted || ds->open_run) ? CF_TRUE : CF_FALSE, err);
 }
 
 cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names,

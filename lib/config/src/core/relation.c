@@ -153,6 +153,7 @@ static cf_bool relation_keep(cf_defset* ds, const cf_rel* made, cf_error* err) {
         return cf_error_set(err, CF_E_MEMORY, made->key, NULL,
                             "no room to keep the relation");
     }
+    ds->relate = cfi_defs_relations;
     if (end == NULL) {
         ds->relations = r;
     } else {
