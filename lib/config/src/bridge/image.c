@@ -562,6 +562,17 @@ size_t cf_image_count(const cf_image* img) {
     return (img != NULL) ? (size_t)img->count : 0;
 }
 
+/* Whether the image holds a string of `len` bytes at `off`, and its NUL.
+   Written with no sum of the two before both are known to be small: they come
+   from the file, and where size_t is 32 bits a wrapped bound passes every
+   check it was meant to fail. */
+static cf_bool image_has_text(const cf_image* img, cf_u32 off, cf_u32 len) {
+    if ((size_t)off >= img->size || (size_t)len >= img->size - (size_t)off) {
+        return CF_FALSE;
+    }
+    return (img->base[(size_t)off + len] == '\0') ? CF_TRUE : CF_FALSE;
+}
+
 static cf_bool read_value(const cf_image* img, const char* rec, cf_value* v) {
     cf_type t = (cf_type)(unsigned char)rec[0];
 
@@ -585,10 +596,7 @@ static cf_bool read_value(const cf_image* img, const char* rec, cf_value* v) {
     case CF_TYPE_TEXT: {
         cf_u32 off = (cf_u32)get_u64(rec + 8);
         cf_u32 len = get_u32(rec + 4);
-        /* Written so it cannot overflow where size_t is 32 bits: two
-           u32 values and a one can wrap there, and a wrapped bound
-           passes every check it was meant to fail. */
-        if ((size_t)off > img->size || (size_t)len + 1 > img->size - (size_t)off) {
+        if (!image_has_text(img, off, len)) {
             return CF_FALSE;
         }
         cf_value_text(v, img->base + off, len);
@@ -609,7 +617,7 @@ cf_bool cf_image_at(const cf_image* img, size_t i, const char** key, size_t* kle
     rec = img->index + i * IDX_SIZE;
     off = get_u32(rec);
     len = get_u32(rec + 4);
-    if ((size_t)off > img->size || (size_t)len + 1 > img->size - (size_t)off) {
+    if (!image_has_text(img, off, len)) {
         return CF_FALSE;
     }
     if (key != NULL) {
@@ -734,14 +742,40 @@ static cf_bool image_unset(const cf_image* img, size_t i) {
     return CF_TRUE;
 }
 
+/* A string of `n` bytes and its NUL taken from what the blob holds. */
+static cf_bool image_spends(size_t* left, size_t n) {
+    if (n >= *left) {
+        return CF_FALSE;
+    }
+    *left -= n + 1u;
+    return CF_TRUE;
+}
+
+/* Whether the i-th key's candidates, if it has any, begin at or after those
+   of the keys before it. */
+static cf_bool image_forward(const cf_image* img, size_t i, size_t* chain) {
+    const cf_u32 from = get_u32(img->index + i * IDX_SIZE + 12);
+
+    if (from == 0xFFFFFFFFu) {
+        return CF_TRUE;
+    }
+    if ((size_t)from < *chain) {
+        return CF_FALSE;
+    }
+    *chain = from;
+    return CF_TRUE;
+}
+
 cf_bool cf_image_verify(const cf_image* img, cf_error* err) {
     cf_u64  h     = cf_ks_digest(NULL);
     cf_bool reals = CF_FALSE;
-    size_t  i;
+    size_t  chain = 0; /* where the candidates of the keys so far begin */
+    size_t  text, i;
 
     if (img == NULL || img->base == NULL) {
         return bad(err, "no image to verify");
     }
+    text = get_u32(img->base + 28); /* the string blob, each string in it once */
     for (i = 0; i < img->count; ++i) {
         const char* key;
         size_t      klen;
@@ -749,6 +783,13 @@ cf_bool cf_image_verify(const cf_image* img, cf_error* err) {
 
         if (!cf_image_at(img, i, &key, &klen, &v)) {
             return bad(err, "image entry is malformed");
+        }
+        /* Many entries that share one long text, or candidates that go back,
+           would make this pass, and a load, cost more than the image is long. */
+        if (!image_spends(&text, klen) ||
+            (v.type == CF_TYPE_TEXT && !image_spends(&text, v.u.t.n)) ||
+            !image_forward(img, i, &chain)) {
+            return bad(err, "image entries overlap");
         }
         if (v.type == CF_TYPE_REAL) {
             reals = CF_TRUE;

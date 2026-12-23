@@ -1103,11 +1103,17 @@ static size_t schema_write(const cf_defset* ds, const char* title, cf_bool close
     }
     schema_object(&s, "", 0, CF_FALSE, 0);
     for (r = ds->relations; r != NULL; r = r->next) {
-        if (r->kind != CF_REL_MATCHES) { /* written with its key */
-            cf_sink_puts(&out, any ? ",\n    " : ",\n  \"allOf\": [\n    ");
-            schema_relation(&out, r);
-            any = CF_TRUE;
+        const cf_def* d = cf_defset_find(ds, r->key, strlen(r->key));
+
+        /* A pattern is written with its key. The value of a sensitive key is
+           left out, as its default is, and with it what it is compared for. */
+        if (r->kind == CF_REL_MATCHES || (r->kind == CF_REL_IF_EQUALS && d != NULL &&
+                                          (d->flags & CF_SENSITIVE) != 0)) {
+            continue;
         }
+        cf_sink_puts(&out, any ? ",\n    " : ",\n  \"allOf\": [\n    ");
+        schema_relation(&out, r);
+        any = CF_TRUE;
     }
     cf_sink_puts(&out, any ? "\n  ]" : "");
     cf_sink_puts(&out, "\n}\n");

@@ -357,6 +357,15 @@ static void test_read_refusals(void) {
     schema_refused(
         "{\"properties\": {\"a\": {\"type\": \"string\", \"x-sources\": \"env\"}}}",
         "x-sources is an array", "an x-sources that is no list");
+    schema_refused(
+        "{\"properties\": {\"a\": {\"type\": \"string\", \"writeOnly\": \"true\"}}}",
+        "writeOnly is true or false", "a writeOnly that is a text");
+    schema_refused(
+        "{\"properties\": {\"a\": {\"type\": \"string\", \"writeOnly\": [true]}}}",
+        "writeOnly is true or false", "a writeOnly that is a list");
+    schema_refused(
+        "{\"properties\": {\"a\": {\"type\": \"string\", \"deprecated\": 1}}}",
+        "deprecated is true or false", "a deprecated that is a number");
     schema_refused("{\"properties\": {\"a\": {}}}", "has no type",
                    "a property with no type");
     schema_refused("{\"properties\": ", "s.json", "JSON that does not close");

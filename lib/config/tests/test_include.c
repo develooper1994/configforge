@@ -380,6 +380,14 @@ static void test_paths(void) {
     }
     options(&o, CF_EXT_INCLUDE);
 
+    /* A root above the working directory is left the same way. */
+    o.root = "..";
+    check(spill(D "up2.toml", "\"$include\" = \"../../../x.toml\"\n"), "wrote up2");
+    check(load(D "up2.toml", &o, &err) == NULL, "a path above a root of '..'");
+    has(err_text, "outside the directory this file may include from (..)",
+        "is refused, too");
+    options(&o, CF_EXT_INCLUDE);
+
     check(spill(D "abs.toml", "\"$include\" = \"/etc/x.toml\"\n"), "wrote abs");
     check(load(D "abs.toml", &o, &err) == NULL, "an absolute path is refused");
     has(err_text, "outside the directory", "as outside");

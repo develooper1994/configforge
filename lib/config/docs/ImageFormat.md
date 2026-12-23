@@ -130,7 +130,13 @@ every target that cares and silence on the ones that do not.
 
 **Strings are NUL-terminated as well as length-carrying**, matching the
 in-memory model, so the convenience accessor stays free and an embedded
-NUL is caught when the image is written rather than much later.
+NUL is caught when the image is written rather than much later. A reader refuses a
+string that does not end in one.
+
+**Every entry has its own strings, and candidates follow the keys' order.** The
+writer stores a text twice when two keys hold it. `cf_image_verify` and a load
+refuse an image whose keys and texts add up to more than the string blob, or
+whose candidates go back: reading it would cost more than its length.
 
 **A compressed image is an image inside.** The header, the sections and
 the digest are those of the uncompressed bytes; the format has no

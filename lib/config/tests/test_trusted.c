@@ -217,6 +217,58 @@ static void test_dropin(void) {
     rmdir("conf.d");
 }
 
+#if CF_WITH_TOML
+/* The drop-in read under CF_TRUSTED_DIR: whether it builds. */
+static cf_bool reads_dropin(cf_error* err) {
+    cf_builder* b = cf_build(NULL);
+    cf_config*  c;
+
+    cf_error_clear(err);
+    cf_builder_dir(b, "d", CF_RANK_SYS_FILE, "conf.d", NULL, CF_TRUSTED_DIR);
+    c = cf_builder_create(b, err);
+    if (c == NULL) {
+        return CF_FALSE;
+    }
+    check(cf_get_int(c, "port", 0) == 2, "what is included is read");
+    cf_config_free(c);
+    return CF_TRUE;
+}
+
+/* 7: what a drop-in includes is held to the same, on every step to it. */
+static void test_dropin_include(void) {
+    cf_error err = CF_ERROR_INIT;
+
+    check(mkdir("conf.d", 0755) == 0 && mkdir("conf.d/sub", 0755) == 0 &&
+              spill("conf.d/a.cfx.toml", "'$include' = 'sub/.b.toml'\n") &&
+              spill("conf.d/sub/.b.toml", "port = 2\n") && chmod("conf.d", 0755) == 0 &&
+              chmod("conf.d/sub", 0755) == 0 && chmod("conf.d/a.cfx.toml", 0644) == 0 &&
+              chmod("conf.d/sub/.b.toml", 0644) == 0,
+          "made conf.d with an include below it");
+    check(reads_dropin(&err), "an include nobody else can write");
+    check(chmod("conf.d/sub/.b.toml", 0666) == 0 && !reads_dropin(&err),
+          "a file others can write to is refused");
+    has(err.message, "conf.d/sub/.b.toml' can be written by users other", "named");
+    check(chmod("conf.d/sub/.b.toml", 0644) == 0 && chmod("conf.d/sub", 0777) == 0 &&
+              !reads_dropin(&err),
+          "and a directory on the way to it");
+    has(err.message, "conf.d/sub' can be written by users other", "named");
+    check(chmod("conf.d/sub", 01777) == 0 && reads_dropin(&err),
+          "a sticky one holding the program's own file is read");
+    if (geteuid() == 0) {
+        check(chown("conf.d/sub/.b.toml", (uid_t)65534, (gid_t)65534) == 0 &&
+                  !reads_dropin(&err),
+              "and holding a stranger's it is not");
+        has(err.message, "belongs to user 65534", "naming its owner");
+    }
+    check(remove("conf.d/sub/.b.toml") == 0 && !reads_dropin(&err), "a file not there");
+
+    chmod("conf.d/sub", 0755);
+    rmdir("conf.d/sub");
+    remove("conf.d/a.cfx.toml");
+    rmdir("conf.d");
+}
+#endif
+
 /* 8: in a sticky directory others can write to, a file of a user who
    is neither root, its owner nor the program's. Only root can give a
    file away. */
@@ -275,6 +327,9 @@ int main(void) {
     test_file_writable();
     test_own_group();
     test_dropin();
+#if CF_WITH_TOML
+    test_dropin_include();
+#endif
     test_stranger();
 #else
     test_cannot_say();

@@ -298,15 +298,6 @@ static cf_bool sn_text(const snode* s, const char* text) {
                : CF_FALSE;
 }
 
-/* A keyword that is there and true: "deprecated": true. */
-static cf_bool sn_true(const snode* s, const char* name) {
-    const snode* c = sn_child(s, name);
-    return (c != NULL && c->kind == SN_SCALAR && c->value.type == CF_TYPE_BOOL &&
-            c->value.u.b)
-               ? CF_TRUE
-               : CF_FALSE;
-}
-
 /* One of the names, or false. */
 static cf_bool sn_among(const snode* s, const char* const* names) {
     size_t i;
@@ -316,6 +307,25 @@ static cf_bool sn_among(const snode* s, const char* const* names) {
         }
     }
     return CF_FALSE;
+}
+
+/* The keyword `name`, which is true or false: `flag` set in `flags` when it
+   is true. Anything else is refused: "writeOnly": "true" read as false would
+   make a secret an ordinary value. */
+static cf_bool sw_flag(const swalk* w, const snode* s, const char* name,
+                       const char* what, unsigned flag, unsigned* flags) {
+    const snode* c = sn_child(s, name);
+
+    if (c == NULL) {
+        return CF_TRUE;
+    }
+    if (c->kind != SN_SCALAR || c->value.type != CF_TYPE_BOOL) {
+        return sw_fail(w, c, what, NULL, 0);
+    }
+    if (c->value.u.b) {
+        *flags |= flag;
+    }
+    return CF_TRUE;
 }
 
 /* Every keyword of a schema is one this reader knows, or the schema is
@@ -660,11 +670,11 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         desc = sn_child(s, "title");
     }
     d.description = sw_dup(w, desc);
-    if (sn_true(s, "deprecated")) {
-        d.flags |= CF_DEPRECATED;
-    }
-    if (sn_true(s, "writeOnly")) {
-        d.flags |= CF_SENSITIVE;
+    if (!sw_flag(w, s, "deprecated", "deprecated is true or false", CF_DEPRECATED,
+                 &d.flags) ||
+        !sw_flag(w, s, "writeOnly", "writeOnly is true or false", CF_SENSITIVE,
+                 &d.flags)) {
+        return CF_FALSE;
     }
     if (required) {
         d.flags |= CF_REQUIRED;

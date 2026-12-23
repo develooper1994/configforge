@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.2.0 — unreleased
+## 2.2.0 — 2026-12-23
 
 ### Added
 
@@ -50,6 +50,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - An overrides file that changed under every attempt of a write, and a store another writer holds, are refused with `CF_E_BUSY`, not `CF_E_SOURCE` (Y-4)
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)
+- Keys are compared many bytes at a time: a program of 100 to 1,000 keys is defined in about a quarter less time
 - The TOML reader takes up to a third fewer instructions on a document of many keys: the names it has seen are hashed a word at a time
 - The readers are faster: JSON of tables and short values at 295 MiB/s where it was 197, CBOR at 318 where it was 162, a document of long strings in a fifth of the instructions in JSON, YAML and TOML and a tenth in INI. Strings are taken eight bytes at a time, and integers are written two digits a division. A YAML document of aliases inside anchors takes 44% fewer instructions and does not copy a repeated text again. Loading a file into a configuration takes a tenth to a sixth fewer instructions for the places and the order of its keys. A document of nothing but escapes takes 1 to 3% more
 - Reals are read and written with a fraction of the work, to the same digits: `3.25` in 8 ns where it took 28, a 17-digit real in 82 ns where it took 470, and the smallest and largest written in under 1 us where they took over 20
@@ -61,6 +62,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- An included path is held to its root when the root is above the working directory, too; under `CF_TRUSTED_DIR` an included file and the directories on the way to it are held to the rules of the drop-ins
+- `${...}` of a key that is not defined and is named almost as a sensitive one is refused from a key that is not sensitive, as one of the sensitive key itself is
+- A schema's `writeOnly` and `deprecated` that are not true or false are refused; `cf_schema` leaves out a relation that compares a sensitive key with a value, as it leaves out its default; a default outside its range is refused without the number when the key is sensitive
+- `cf_image_verify` and a load refuse an image whose entries share their text or whose candidates go back, and every reader a string that does not end in its NUL (docs/ImageFormat.md)
+- Replacing a file on POSIX keeps its owner and group where the program may give files away; where it may not, the group's permissions go when the group is another
 - On Windows every program takes a path its code page cannot spell: `codec`, `diff`, `doctor`, `gen` and `query` take their arguments as the C runtime has them in UTF-16 and open the files they name by them, as the front door and the library do
 - `configforge query`: a schema's and a table's name have no case, as in SQLite: `Cfg.x` and `cfg.y` are of one schema, and `MAIN.t` is `t`
 - `cf_defs_apply` with no error to write to no longer reads one after a reference that names nothing

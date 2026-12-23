@@ -829,6 +829,14 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
                         "itself, so it would show the secret",
                         e->key, name, nlen);
                 }
+                if (td == NULL && (t->selected->flags & CF_CAND_SECRET_LIKE) != 0 &&
+                    (d == NULL || (d->flags & CF_SENSITIVE) == 0)) {
+                    return cf_error_set(
+                        x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
+                        "%s refers to %S, which is not defined and is named almost "
+                        "as a sensitive key, and is not sensitive itself",
+                        e->key, name, nlen);
+                }
                 /* A key with an error has said so: the ones that need it end
                    here without a second one. */
                 if (cfi_entry_failed(t)) {

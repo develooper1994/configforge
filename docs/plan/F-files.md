@@ -629,3 +629,16 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   byte-identical, and same-path simultaneous creators do not replace the
   winner. Verify native Windows and POSIX and the no-files profile before
   shipping. This is not an authorization to change managed-source policy.
+
+<a id="f-9"></a>
+## F-9 - A managed file made 0600 when it takes a sensitive key
+
+* **id**: F-9
+* **goal**: the first `cf_write` to an overrides file that is not there makes it with mode 0600 when a key it writes is sensitive, in the one step that puts it in place.
+* **why**: a store is made 0600 because it may hold secrets (docs/Guide.md); an overrides file takes the umask's mode, which the Guide now tells the program to prepare for.
+* **needs**: nothing
+* **size**: small
+* **version**: 2.3.0
+* **status**: open
+* **decided**: the mode is the temporary's own from its `open`, never changed after the bytes are written; a file that exists keeps its mode; `cf_emit_file` and `--out` stay as they are, since who writes them names the file. On Windows nothing changes.
+* **accept**: with umask 022 a sensitive key gives 0600, any other 0644, and a second write keeps either; every step that can fail is failed in turn and leaves no file.

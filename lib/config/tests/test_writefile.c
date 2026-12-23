@@ -20,6 +20,7 @@
 #if CF_PLATFORM_POSIX
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <unistd.h>
 #endif
 
 #include "cf_test.h"
@@ -117,6 +118,13 @@ static void test_replace(void) {
               "replace a 0640 file");
         check(stat("cf_wf.txt", &st) == 0 && (st.st_mode & 07777) == 0640,
               "the mode is still 0640");
+        if (geteuid() == 0) {
+            check(chown("cf_wf.txt", (uid_t)1234, (gid_t)2345) == 0 &&
+                      cf_file_replace("cf_wf.txt", "again\n", 6, NULL, &err) &&
+                      stat("cf_wf.txt", &st) == 0 && st.st_uid == 1234 &&
+                      st.st_gid == 2345 && (st.st_mode & 07777) == 0640,
+                  "and so are its owner and group, for who may give a file away");
+        }
     }
 #endif
 

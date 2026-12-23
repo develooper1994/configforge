@@ -572,6 +572,26 @@ static void test_written(void) {
     check(n > 0 && strcmp(first, second) == 0, "written: twice the same");
     cf_config_free(c);
     breaks(from_schema(first), on, 2, cert, "written: the rules hold as before");
+
+    /* What a sensitive key is compared with stays out, wherever the rule is. */
+    b = cf_build(NULL);
+    cf_builder_text(b, "db.mode", "m", CF_SENSITIVE);
+    cf_builder_text(b, "db.host", "h", 0);
+    cf_builder_text(b, "db.url", "u", 0);
+    check(
+        cf_builder_relation(b, CF_REL_IF_EQUALS, "db.mode", url, 1, "WITHHELD", &err) &&
+            cf_builder_relation(b, CF_REL_REQUIRES, "db.host", url, 1, NULL, &err) &&
+            cf_builder_relation(b, CF_REL_IF_EQUALS, "db.mode", url, 1, "WITHHELD",
+                                &err),
+        "written: three relations, two on a sensitive value");
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_schema(c, NULL, first, sizeof first) != 0,
+          "written: their schema");
+    lacks(first, "WITHHELD", "written: without the value");
+    check(strstr(first, "\"allOf\": [\n    { \"if\"") != NULL &&
+              strstr(first, "}\n  ]\n}") != NULL,
+          "written: with the other relation, alone in its list");
+    cf_config_free(c);
 }
 #endif /* CF_WITH_REPORT */
 #endif /* CF_WITH_JSON */

@@ -25,6 +25,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
+#include "configforge/cf_platform.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
@@ -235,6 +236,12 @@ static cf_bool inc_same(const char* a, const char* b, size_t n) {
     return CF_TRUE;
 }
 
+/* Whether `p` starts with a step up. */
+static cf_bool inc_up(const char* p) {
+    return (p[0] == '.' && p[1] == '.' && (p[2] == '\0' || p[2] == '/')) ? CF_TRUE
+                                                                         : CF_FALSE;
+}
+
 /* Whether the normalised `p` lies below the normalised `root`. Of the
    path as written: a link that points out of the directory is the
    operator's choice (docs/Safety.md). */
@@ -246,13 +253,19 @@ static cf_bool inc_under(const char* root, const char* p) {
         if (inc_absolute(p)) { /* a drive is absolute there too */
             return CF_FALSE;
         }
-        return (p[0] == '.' && p[1] == '.' && (p[2] == '\0' || p[2] == '/')) ? CF_FALSE
-                                                                             : CF_TRUE;
+        return inc_up(p) ? CF_FALSE : CF_TRUE;
     }
     if (pl <= rl || !inc_same(root, p, rl)) {
         return CF_FALSE;
     }
-    return (root[rl - 1] == '/' || p[rl] == '/') ? CF_TRUE : CF_FALSE;
+    if (root[rl - 1] != '/') {
+        if (p[rl] != '/') {
+            return CF_FALSE;
+        }
+        ++rl;
+    }
+    /* A root of ".." is where "../../x" starts, too, and that is above it. */
+    return inc_up(p + rl) ? CF_FALSE : CF_TRUE;
 }
 
 cf_bool cfi_path_is_cfx(const char* path) {
@@ -395,6 +408,10 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
     }
     if (norm[0] == '\0' || !inc_under(inc->root != NULL ? inc->root : "", norm)) {
         return inc_outside(inc, err, ref);
+    }
+    if ((inc->io->flags & CF_TRUSTED_DIR) != 0 &&
+        !cf_platform_file_trusted(inc->root, norm, err)) {
+        return CF_FALSE;
     }
     if (!cf_file_read_stable(out, ar, norm, 0, NULL, NULL, err)) {
         return CF_FALSE;

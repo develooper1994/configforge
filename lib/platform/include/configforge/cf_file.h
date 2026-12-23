@@ -150,8 +150,10 @@ CF_NODISCARD CF_API cf_bool cf_file_writer_close(cf_file_writer* w, cf_error* er
  *
  * A symbolic link is refused (name the file it points to), as is a path
  * that is not a regular file and, on Windows, a read-only one. The mode of
- * the file replaced is kept on POSIX; on Windows no attribute or ACL is
- * copied and the new file takes the directory's.
+ * the file replaced is kept on POSIX, and its owner and group where the
+ * program may give a file away; where it may not, the group's permissions
+ * go when the group is another, and set-user-ID when the owner is; on Windows no
+ * attribute or ACL is copied and the new file takes the directory's.
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. On failure the target is as it was and no temporary is left. */

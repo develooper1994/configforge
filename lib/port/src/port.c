@@ -84,15 +84,11 @@ cf_i32 cf_ref_get(const cf_refcount* rc) {
  * ------------------------------------------------------------------ */
 
 int cf_cmp_bytes(const char* a, size_t alen, const char* b, size_t blen) {
-    size_t n = (alen < blen) ? alen : blen;
-    size_t i;
+    const size_t n = (alen < blen) ? alen : blen;
+    const int    c = (n != 0) ? memcmp(a, b, n) : 0;
 
-    for (i = 0; i < n; ++i) {
-        unsigned char ca = (unsigned char)a[i];
-        unsigned char cb = (unsigned char)b[i];
-        if (ca != cb) {
-            return (ca < cb) ? -1 : 1;
-        }
+    if (c != 0) {
+        return (c < 0) ? -1 : 1;
     }
     if (alen == blen) {
         return 0;
