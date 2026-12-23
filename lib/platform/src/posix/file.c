@@ -295,6 +295,8 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     int      fd    = -1;
     int      flags = O_WRONLY | O_CREAT | O_EXCL;
     int      rc;
+    /* The mode is the temporary's from its birth: nobody opens it between. */
+    const int narrow = (exists || (x->guard != NULL && x->guard->owner_only)) ? 1 : 0;
 
     /* 1: the temporary, exclusively, so that nobody else's is ever touched */
     if (fail_at == 1u) {
@@ -309,7 +311,7 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
             x->raw = 1;
             return 0;
         }
-        fd = open(x->tmp, flags, (mode_t)(exists ? 0600 : 0666));
+        fd = open(x->tmp, flags, (mode_t)(narrow ? 0600 : 0666));
         if (fd >= 0 || errno != EEXIST) {
             break;
         }
@@ -523,9 +525,9 @@ cf_bool cfi_file_replace_deferred(const char* path, const void* data, size_t siz
 
 int cf_platform_write_file_if_with(const char* path, const void* data, size_t size,
                                    const void* expect, size_t expect_size,
-                                   const cf_file_options* o, unsigned fail_at,
-                                   void (*between)(void* user), void* user,
-                                   cf_error* err) {
+                                   const cf_file_options* o, cf_bool owner_only,
+                                   unsigned fail_at, void (*between)(void* user),
+                                   void* user, cf_error* err) {
     cfi_file_guard g;
 
     g.expect      = expect;
@@ -533,6 +535,7 @@ int cf_platform_write_file_if_with(const char* path, const void* data, size_t si
     g.between     = between;
     g.user        = user;
     g.only_new    = 0;
+    g.owner_only  = owner_only;
     return file_core(path, data, size, o, fail_at, &g, CF_FALSE, err);
 }
 
@@ -546,6 +549,7 @@ int cf_platform_write_file_new(const char* path, const void* data, size_t size,
     g.between     = NULL;
     g.user        = NULL;
     g.only_new    = 1;
+    g.owner_only  = CF_FALSE;
     return file_core(path, data, size, o, fail_at, &g, CF_FALSE, err);
 }
 

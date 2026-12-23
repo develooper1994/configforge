@@ -63,8 +63,10 @@ typedef struct cfi_file_guard {
     const void* expect;
     size_t      expect_size;
     void (*between)(void* user);
-    void* user;
-    int   only_new; /* with no `expect`: refuse where no-replace cannot be had */
+    void*   user;
+    int     only_new;   /* with no `expect`: refuse where no-replace cannot be had */
+    cf_bool owner_only; /* a file that was not there is made 0600 (F-9); Windows: no
+                           effect */
 } cfi_file_guard;
 
 /* True when `path` can be read and holds exactly `size` bytes of `expect`

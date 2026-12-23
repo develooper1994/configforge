@@ -122,10 +122,13 @@ CF_API int cf_platform_write_file_if(const char* path, const void* data, size_t 
 
 /* The same, calling `between(user)` once, after the temporary is complete
    and before the comparison: for the test, which changes the file there. No
-   global state (D-101). NULL: no call. */
+   global state (D-101). NULL: no call. `owner_only`: a file that was not there
+   is made with mode 0600, the temporary's own from its open, whatever the umask
+   (F-9); one that is there keeps its mode. Windows: no effect. */
 CF_API int cf_platform_write_file_if_hook(const char* path, const void* data,
                                           size_t size, const void* expect,
                                           size_t expect_size, const cf_file_options* o,
+                                          cf_bool owner_only,
                                           void (*between)(void* user), void* user,
                                           cf_error* err);
 
@@ -134,8 +137,9 @@ CF_API int cf_platform_write_file_if_hook(const char* path, const void* data,
 CF_API int cf_platform_write_file_if_with(const char* path, const void* data,
                                           size_t size, const void* expect,
                                           size_t expect_size, const cf_file_options* o,
-                                          unsigned fail_at, void (*between)(void* user),
-                                          void* user, cf_error* err);
+                                          cf_bool owner_only, unsigned       fail_at,
+                                          void (*between)(void* user), void* user,
+                                          cf_error* err);
 
 /* 1 when `path` is a new file that holds the data; -1 when an entry of that
    name exists, which is left as it is; 0 for any other failure. The name is

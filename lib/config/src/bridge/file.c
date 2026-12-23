@@ -919,6 +919,19 @@ static cf_bool overrides_keep_candidates(const cf_keyspace* ks, const char* cons
     return CF_TRUE;
 }
 
+/* Whether what is written holds a sensitive key: then a file that was not there
+   is its owner's alone, as a store is. */
+static cf_bool overrides_secret(const cf_defset* ds, const cf_keyspace* ks) {
+    size_t i;
+
+    for (i = 0; i < ks->count; ++i) {
+        if (cfi_entry_secret(ds, cf_ks_at(ks, i))) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
@@ -1031,8 +1044,10 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
                                          emit_err) == n &&
                        emit_err->code == CF_OK &&
                        overrides_readback(rd, codec, path, ks, buf, n, emit_err)) {
-                r = cf_platform_write_file_if_hook(path, buf, n, expect, expect_n, NULL,
-                                                   between, user, err);
+                r = cf_platform_write_file_if_hook(
+                    path, buf, n, expect, expect_n, NULL,
+                    (expect == NULL) ? overrides_secret(rd->ref, ks) : CF_FALSE,
+                    between, user, err);
             }
         }
         if (err == NULL) {

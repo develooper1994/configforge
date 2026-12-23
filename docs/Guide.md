@@ -1667,10 +1667,10 @@ same file between the read and the replace makes the write start again, up
 to three times, and only then is it refused. And `meta` is not kept, since
 a file has no place for it; a store keeps it (D-128).
 
-The first write makes the file with the mode the program's umask leaves, and
-every later one keeps the mode it has. A file that will hold a sensitive key is
-to be made beforehand, empty of keys (`{}` for JSON) and with mode 0600, or the
-umask set to 077 for the first write.
+The first write makes the file with the mode the program's umask leaves or, when
+it writes a sensitive key, with mode 0600 whatever the umask; every later one keeps
+the mode it has. A file made without a secret that will take one later is to be
+given mode 0600 beforehand. Windows gives the file its directory's access list.
 
 A writable source cannot use include, import or expression extensions; a
 whole-document rewrite cannot preserve their origin. Removing only part of

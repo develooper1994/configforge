@@ -517,8 +517,8 @@ static void test_if(void) {
 
     /* (p) the race: another writer between the temporary and the rename */
     (void)spill("cf_wi.txt", "old");
-    check(cf_platform_write_file_if_hook("cf_wi.txt", "new", 3, "old", 3, NULL, mine,
-                                         g_wi, &err) == -1,
+    check(cf_platform_write_file_if_hook("cf_wi.txt", "new", 3, "old", 3, NULL,
+                                         CF_FALSE, mine, g_wi, &err) == -1,
           "if: a write in the window returns -1");
     check(holds("cf_wi.txt", "mine"), "if: the other writer's bytes stand");
     check(!exists(".cf_wi.txt.cf-tmp-0"), "if: the race leaves no temporary");
@@ -527,11 +527,16 @@ static void test_if(void) {
     for (step = 1; step <= steps; ++step) {
         (void)spill("cf_wi.txt", "old");
         check(cf_platform_write_file_if_with("cf_wi.txt", "new", 3, "old", 3, NULL,
-                                             step, NULL, NULL, &err) == 0,
+                                             CF_FALSE, step, NULL, NULL, &err) == 0,
               "if: a failed step returns 0");
         check(err.code == CF_E_SOURCE, "if: a failed step is CF_E_SOURCE");
         check(holds("cf_wi.txt", "old"), "if: a failed step: the old file is intact");
         check(!exists(".cf_wi.txt.cf-tmp-0"), "if: a failed step: no temporary");
+        (void)remove("cf_wi.txt");
+        check(cf_platform_write_file_if_with("cf_wi.txt", "new", 3, NULL, 0, NULL,
+                                             CF_TRUE, step, NULL, NULL, &err) == 0 &&
+                  !exists("cf_wi.txt") && !exists(".cf_wi.txt.cf-tmp-0"),
+              "if: a failed step of a file for its owner alone leaves none");
     }
     (void)remove("cf_wi.txt");
 
@@ -551,8 +556,8 @@ static void test_if(void) {
               "new: refused where the name cannot be given without replacing");
         check(!exists("cf_wi.txt") && !exists(".cf_wi.txt.cf-tmp-0"),
               "new: and nothing is left");
-        check(cf_platform_write_file_if_with("cf_wi.txt", "new", 3, NULL, 0, NULL, 7u,
-                                             NULL, NULL, &err) == 1,
+        check(cf_platform_write_file_if_with("cf_wi.txt", "new", 3, NULL, 0, NULL,
+                                             CF_FALSE, 7u, NULL, NULL, &err) == 1,
               "if: no file expected, and no hard links: written by a rename");
         check(holds("cf_wi.txt", "new"), "if: with the new bytes");
         check(!exists(".cf_wi.txt.cf-tmp-0"), "if: and no temporary");

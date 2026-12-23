@@ -225,18 +225,18 @@ cf_bool cfi_file_holds(const char* path, const void* expect, size_t size) {
 
 int cf_platform_write_file_if_hook(const char* path, const void* data, size_t size,
                                    const void* expect, size_t expect_size,
-                                   const cf_file_options* o,
+                                   const cf_file_options* o, cf_bool  owner_only,
                                    void (*between)(void* user), void* user,
                                    cf_error* err) {
-    return cf_platform_write_file_if_with(path, data, size, expect, expect_size, o, 0u,
-                                          between, user, err);
+    return cf_platform_write_file_if_with(path, data, size, expect, expect_size, o,
+                                          owner_only, 0u, between, user, err);
 }
 
 int cf_platform_write_file_if(const char* path, const void* data, size_t size,
                               const void* expect, size_t expect_size,
                               const cf_file_options* o, cf_error* err) {
-    return cf_platform_write_file_if_with(path, data, size, expect, expect_size, o, 0u,
-                                          NULL, NULL, err);
+    return cf_platform_write_file_if_with(path, data, size, expect, expect_size, o,
+                                          CF_FALSE, 0u, NULL, NULL, err);
 }
 
 #ifdef CF_NO_STDIO

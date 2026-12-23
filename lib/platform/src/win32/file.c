@@ -430,9 +430,9 @@ int cf_platform_write_file_with(const char* path, const void* data, size_t size,
 
 int cf_platform_write_file_if_with(const char* path, const void* data, size_t size,
                                    const void* expect, size_t expect_size,
-                                   const cf_file_options* o, unsigned fail_at,
-                                   void (*between)(void* user), void* user,
-                                   cf_error* err) {
+                                   const cf_file_options* o, cf_bool owner_only,
+                                   unsigned fail_at, void (*between)(void* user),
+                                   void* user, cf_error* err) {
     cfi_file_guard g;
 
     g.expect      = expect;
@@ -440,6 +440,7 @@ int cf_platform_write_file_if_with(const char* path, const void* data, size_t si
     g.between     = between;
     g.user        = user;
     g.only_new    = 0;
+    g.owner_only  = owner_only;
     return file_core(path, data, size, o, fail_at, NULL, NULL, &g, err);
 }
 
@@ -453,6 +454,7 @@ int cf_platform_write_file_new(const char* path, const void* data, size_t size,
     g.between     = NULL;
     g.user        = NULL;
     g.only_new    = 1;
+    g.owner_only  = CF_FALSE;
     return file_core(path, data, size, o, fail_at, NULL, NULL, &g, err);
 }
 

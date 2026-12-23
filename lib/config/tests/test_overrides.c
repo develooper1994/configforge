@@ -7,6 +7,10 @@
  * hold all leave the bytes as they were.
  */
 
+#if defined(__linux__) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200112L /* umask, chmod, stat */
+#endif
+
 #include <configforge/configforge.h>
 #include <configforge/cf_source.h>
 #include <configforge/cf_numeric.h>
@@ -16,6 +20,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#if CF_PLATFORM_POSIX && !defined(__wasi__)
+#include <sys/stat.h>
+#include <sys/types.h>
+#endif
 
 #include "cf_test.h"
 
@@ -1514,6 +1523,53 @@ static void test_number_policy(void) {
 }
 #endif
 
+#if CF_WITH_WRITEBACK && CF_WITH_JSON && CF_PLATFORM_POSIX && !defined(__wasi__)
+static int mode_of(const char* path) {
+    struct stat st;
+
+    return (stat(path, &st) == 0) ? (int)(st.st_mode & 0777) : -1;
+}
+
+/* The mode of the overrides file after `key` is written to it. */
+static int mode_after(const char* path, const char* key) {
+    cf_builder*   b   = cf_build(NULL);
+    cf_error      err = CF_ERROR_INIT;
+    cf_config*    c;
+    cf_write_item one;
+
+    (void)cf_builder_text(b, "log.level", "info", 0);
+    (void)cf_builder_text(b, "db.password", "", CF_SENSITIVE);
+    (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path);
+    (void)cf_builder_writable(b, "user");
+    c = cf_builder_create(b, &err);
+    set_text(&one, key, "x");
+    check(c != NULL && cf_write(c, "user", &one, 1, "t", &err), "a write");
+    cf_config_free(c);
+    return mode_of(path);
+}
+
+/* F-9: a file made to hold a secret is its owner's alone, one that is there
+   keeps the mode it has. */
+static void test_new_secret_mode(void) {
+    static const char path[] = "cf_ov_mode.json";
+    const mode_t      old    = umask(022);
+
+    (void)remove(path);
+    check(mode_after(path, "log.level") == 0644, "no secret: the umask's mode");
+    check(mode_after(path, "db.password") == 0644, "a file that is there keeps it");
+    (void)remove(path);
+    check(mode_after(path, "db.password") == 0600, "a secret: the owner's alone");
+    check(mode_after(path, "log.level") == 0600, "and that stays, too");
+    check(chmod(path, 0640) == 0 && mode_after(path, "db.password") == 0640,
+          "as does a mode the operator gave");
+    (void)remove(path);
+    umask(0);
+    check(mode_after(path, "db.password") == 0600, "whatever the umask");
+    umask(old);
+    (void)remove(path);
+}
+#endif
+
 int main(void) {
 #if CF_WITH_WRITEBACK && CF_WITH_JSON
     if (cf_platform_write_steps() == 0u) {
@@ -1538,6 +1594,9 @@ int main(void) {
         return cf_test_done();
     }
     test_create_keep_delete();
+#if CF_PLATFORM_POSIX && !defined(__wasi__)
+    test_new_secret_mode();
+#endif
     test_refusals();
     test_derived();
     test_formats();
