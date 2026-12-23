@@ -1,0 +1,38 @@
+name: Linux staged acceptance evidence
+on:
+  push:
+    branches: [work/acceptance-2.1.0-linux]
+    paths: ['.github/workflows/linux-staged-acceptance-evidence.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  staged-five-presets:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the evidence wrapper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install standard Linux acceptance prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck locales ninja-build
+          sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8
+      - name: Run the Plan's exact staged five profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/cf-product" 'd2a170969f1f30b2ea803a276461e9e53509076d'
+          cd "$RUNNER_TEMP/cf-product"
+          git add -A
+          test "$(git rev-parse HEAD)" = 'd2a170969f1f30b2ea803a276461e9e53509076d'
+          test "$(git write-tree)" = 'bbaa44006945e1bf73fd4ef16b0dccac917d7628'
+          test -z "$(git status --porcelain)"
+          gcc --version
+          cppcheck --version
+          cmake --version
+          cmake -DSOURCE=index -DJOBS=3 -DWORK="$RUNNER_TEMP/cfv" -P scripts/verify.cmake

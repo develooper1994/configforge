@@ -1,0 +1,44 @@
+name: Windows default-preset acceptance evidence
+on:
+  push:
+    branches: [work/acceptance-2.1.0-windows]
+    paths: [.github/workflows/windows-default-preset-evidence.yml]
+permissions:
+  contents: read
+jobs:
+  windows-default-preset:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      CTEST_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: d2a170969f1f30b2ea803a276461e9e53509076d
+          persist-credentials: false
+      - name: Verify pinned candidate and locate Visual Studio x64 tools
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -ne 'd2a170969f1f30b2ea803a276461e9e53509076d') { throw 'Wrong candidate commit' }
+          if ((git rev-parse 'HEAD^{tree}') -ne 'bbaa44006945e1bf73fd4ef16b0dccac917d7628') { throw 'Wrong candidate tree' }
+          if (git status --porcelain) { throw 'Checkout is not clean' }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $install) { throw 'Visual Studio x64 tools not found' }
+          $vcvars = Join-Path $install 'VC\Auxiliary\Build\vcvars64.bat'
+          if (-not (Test-Path $vcvars -PathType Leaf)) { throw 'vcvars64.bat not found' }
+          "CF_VCVARS64=$vcvars" >> $env:GITHUB_ENV
+      - name: Run the Plan's literal Windows accept sequence
+        shell: cmd
+        run: |
+          call "%CF_VCVARS64%" || exit /b 1
+          cmake --preset default && cmake --build --preset default && ctest --preset default
+      - name: Verify exact editor schema and file test names
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $names = @((ctest --preset default -N --show-only=json-v1 -R '^(gen_hover[.]schema|gen[.]schema|unit[.]test_file)$' | ConvertFrom-Json).tests.name)
+          if ($names.Count -ne 3 -or 'gen_hover.schema' -cnotin $names -or 'gen.schema' -cnotin $names -or 'unit.test_file' -cnotin $names) { throw 'Expected exactly the three acceptance tests' }
+          ctest --preset default --no-tests=error -R '^(gen_hover[.]schema|gen[.]schema|unit[.]test_file)$' --output-on-failure

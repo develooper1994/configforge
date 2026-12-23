@@ -20,3 +20,5 @@ Automated CI continues to own `runs/`. This archive does not enable or copy any 
 | [shared-interpolation-literal-runs](shared-interpolation-literal-runs/) | [8f0ea5d9](https://github.com/develooper1994/configforge/commit/8f0ea5d908a9df1418b254a5c4c56e456168f40f) | 1 | 7 |
 | [struct-layout-research](struct-layout-research/) | [704223c9](https://github.com/develooper1994/configforge/commit/704223c9f975104d3b053a3f3d0cb5e667743a0b) | 2 | 37 |
 | [yaml-mode-rival-evidence](yaml-mode-rival-evidence/) | [e9e3364f](https://github.com/develooper1994/configforge/commit/e9e3364ff5edfadcbae17e9cb5784262faedd0c0) | 1 | 6 |
+
+[Historical 2.1.0 release rehearsal recipes](release-rehearsals/2.1.0/README.md) are archived separately from benchmark measurements.
