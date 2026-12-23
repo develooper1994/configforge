@@ -33,4 +33,10 @@ int out_file_same(const char* a, const char* b);
    take both outputs. */
 int out_file_collide(const char* a, const char* b);
 
+/* Nonzero when `path` names something that is there. */
+int out_file_there(const char* path);
+
+/* A file a tool has made and takes back. Nonzero when it is gone. */
+int out_file_remove(const char* path);
+
 #endif

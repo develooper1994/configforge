@@ -687,3 +687,25 @@ cv_case(
   o.json
   --to
   toml)
+
+# What stood bare in a file is bare when the file is rewritten in its own format,
+# and what stood in quotes is in quotes: to who reads the types, two things.
+if(YAML)
+  file(WRITE ${WORK}/bare.yaml
+       "a: true\nb: 'true'\nc: 0x1F\nd: 2020-01-02\ne: [1, '1']\nf: 'a: b'\n")
+  cv_case(bare_yaml 0 "" format bare.yaml)
+  foreach(line "a: true" "b: \"true\"" "c: 0x1F" "d: 2020-01-02" "- 1" "- \"1\""
+               "f: \"a: b\"")
+    cv_has("${cv_out}" "${line}\n")
+  endforeach()
+  cv_case(bare_yaml_compact 0 "" format bare.yaml --compact)
+  cv_has("${cv_out}" "{a: true,b: \"true\"")
+  cv_has("${cv_out}" "e: [1,\"1\"]")
+endif()
+if(TOML)
+  file(WRITE ${WORK}/bare.toml "d = 2020-01-02\ns = '2020-01-02'\nn = nan\n")
+  cv_case(bare_toml 0 "" format bare.toml)
+  cv_has("${cv_out}" "d = 2020-01-02\ns = \"2020-01-02\"\nn = nan\n")
+  cv_case(bare_toml_json 0 "" convert bare.toml --to json)
+  cv_has("${cv_out}" "\"d\": \"2020-01-02\"")
+endif()

@@ -378,6 +378,37 @@ time made it slower than the events, 19.9 ms against 14.9 ms, with a quarter
 fewer instructions. It now takes its room from how many bytes an entry
 has taken so far, and is copied once or twice.
 
+## Combine and split
+
+`configforge combine` and `split` beside `configforge codec convert` of the
+same document, JSON to JSON: what they add is the merge or the cut, since the
+reading, the checking and the writing are convert's own (C-43). Medians of 25
+runs, shuffled, GCC 13.3.0, Release, 2026-12-23; `convert` is there twice, and
+how far the two are apart is the noise.
+
+| Document | Command | Wall, ms | Processor, ms | Peak, KiB | Written |
+|---|---|---|---|---|---|
+| 1 KiB | convert | 2.1 | 1.4 | 1,988 | 1,724 |
+| 1 KiB | convert, again | 2.2 | 1.3 | 1,988 | 1,724 |
+| 1 KiB | combine, 2 files | 2.1 | 1.4 | 1,996 | 1,724 |
+| 1 KiB | split, 2 files | 2.6 | 1.5 | 2,052 | 1,727 |
+| 1 MiB | convert | 32.5 | 30.9 | 15,824 | 1,327,105 |
+| 1 MiB | convert, again | 32.9 | 31.2 | 15,828 | 1,327,105 |
+| 1 MiB | combine, 64 files | 34.1 | 31.8 | 16,320 | 1,327,105 |
+| 1 MiB | split, 2 files | 32.8 | 30.8 | 15,816 | 1,327,108 |
+| 8 MiB | convert | 288.5 | 283.0 | 113,336 | 10,570,423 |
+| 8 MiB | convert, again | 288.3 | 282.5 | 113,476 | 10,570,423 |
+| 8 MiB | combine, 4 files | 290.5 | 284.7 | 113,464 | 10,570,423 |
+| 8 MiB | split, 2 files | 288.9 | 283.2 | 113,604 | 10,570,426 |
+
+Nothing of either shows above the noise but the opening of the files: 64 of
+them, or a second one written. The first `combine` copied what it took from
+each file into the merged document, and cost 27% more time and 60% more memory
+than `convert` on the 8 MiB document; the documents now share one member
+table, and a table or value of a later one is moved to its place. The samples
+and the way to make them are in
+[evidence/2.4.0/edit-cost](../evidence/2.4.0/edit-cost/README.md).
+
 ## Against the other libraries
 
 A reader that is faster than itself last month is not shown to be fast;

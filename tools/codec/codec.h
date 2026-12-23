@@ -43,12 +43,21 @@ int codec_unset(int argc, char** argv);
 /* Its comments cut out and nothing else (F-3j). */
 int codec_uncomment(int argc, char** argv);
 
+/* Documents merged into one by their values, and one taken apart (combine.c,
+   split.c; C-41, C-42). */
+int codec_combine(int argc, char** argv);
+int codec_split(int argc, char** argv);
+
 /* A zstd dictionary made from files of one kind (train.c, Y-49). */
 int codec_train(int argc, char** argv);
 
 /* The built-in codec called `name`: 0 with *out set, else 2 with the
    reason on stderr (no such format, or one this build left out). */
 int codec_named(const char* name, const cf_codec** out);
+
+/* 0 when `c` writes and its state fits, else 2 with the reason on stderr
+   (convert.c). */
+int codec_writes(const cf_codec* c);
 
 /* A refusal's reason on stderr, one line after the message, when the error has
    one: "  reason: depth (warning, CWE-674)" (K-6b, D-107). */

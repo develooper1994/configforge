@@ -52,4 +52,12 @@ int cv_convert(cf_arena* ar, const cf_blob* in, const cf_codec* from,
                const cf_codec* to, cv_result* res, unsigned encode_flags,
                cf_error* err);
 
+/* The notes about the formats, the same for every file, and so no findings: a
+   comment is not kept, and what has no types comes as text (convert.c). */
+void codec_notes(const char* cmd, const cf_codec* target, const cf_codec* from,
+                 const char* in);
+/* What `res` says `target` could not hold, on stderr, a line each: how many
+   (convert.c). */
+size_t codec_losses(const char* cmd, const cf_codec* target, const cv_result* res);
+
 #endif /* CONFIGFORGE_CODEC_CONVERT_CORE_H */

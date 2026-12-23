@@ -19,7 +19,8 @@ The program is `configforge-<name>` (`configforge-<name>.exe` on Windows).
 It is found beside `configforge` first, then on the `PATH`; never in the
 current directory, unless the `PATH` names it. A program of your own,
 `configforge-<name>` on the `PATH`, is run the same way the shipped ones
-are.
+are. Three names are commands of `configforge-codec` and need no `codec`
+before them: `combine`, `split` and `convert`.
 
 **The help.** `configforge help`, `--help` or `-h` alone prints it on
 stdout and exits 0; no argument prints it on stderr and exits 2.
@@ -322,6 +323,10 @@ configforge codec unset <file> <key> [--as <format>] [--out <file>]
                                the file without that key
 configforge codec uncomment <file> [--as <format>] [--out <file>]
                                the file without its comments
+configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--overwrite] [--dry-run]
+                               documents merged into one by their values
+configforge split <file> --part </path>=<file> [--to <format>]... [--rest <file> [--to <format>]] [--as <format>] [--overwrite] [--dry-run]
+                               a document taken apart into files, and nothing of it lost
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
@@ -470,6 +475,56 @@ is written in place). What is not a regular file (a device, a FIFO,
 `/dev/stdout`) is written through, and nothing is removed. This holds for
 `--out` of `convert`, `format`, `recode`, `configforge gen`, `gen schema`
 and `gen hover`.
+
+A document written in its own format keeps what stood without quotes so:
+YAML's `true` and TOML's date come out as they were, and a `"true"` in quotes
+stays in quotes. `configforge convert` is the same command as
+`configforge codec convert`.
+
+### Combining and splitting documents
+
+`configforge combine` merges documents of any formats into one, and
+`configforge split` takes one apart into files (D-257). Both go by the values,
+as `convert` does, so comments are not kept (a note says so).
+
+```text
+$ configforge combine base.toml site.yaml local.json --out app.toml
+combine: embedded depth: N=0 (outer document only)
+/server/port: base.toml:4 an integer, local.json:3 an integer
+combine: 1 conflict(s); nothing written; --on-conflict first or last takes one
+$ configforge combine base.toml local.json --out app.toml --on-conflict last
+$ configforge split app.toml --part /server=server.yaml --part /log=log.json --rest rest.toml
+```
+
+* **Combine.** Tables are merged member by member, in the order of the files;
+  a name stands where it first came. Two values that are equal and of one type
+  are one. An array is one value: equal or not, in its order. Anything else at
+  the same path is a conflict: `--on-conflict error`, the default, names every
+  one with both places and writes nothing (exit 1); `first` keeps what an
+  earlier file has and `last` takes what a later one has. A format without
+  types (INI, YAML by D-39) gives texts, so its `80` conflicts with JSON's.
+* **Split.** `--part /path=file` names a value by its path, a JSON pointer:
+  `/server/port`, with `~1` for a slash in a name and `~0` for a tilde. A path
+  goes through tables only; an array is taken whole. The part is written with
+  the tables it is in, so `combine` of all the files is the document again.
+  What no part takes needs `--rest`, or nothing is written (exit 1).
+* **The format** of an output is `--to`, which for `split` belongs to the
+  `--part` or `--rest` before it, else the extension's; a part whose file has
+  no extension takes the document's own. `.gz` and `.zst` pack as `convert`
+  does.
+* **Nothing is written before all of it can be**: what a format cannot hold is
+  a finding with its path, and refuses the output. A file that is there needs
+  `--overwrite`. `split` refuses two outputs that are one file, and an output
+  that is the document. When a later output of `split` cannot be written, the
+  earlier ones are taken back; a crash between two of them can still leave
+  some, since no file system replaces several files at once.
+* **`--dry-run`** checks the same and prints what would be written, where and
+  as what. No message and no preview shows a value, only paths, places and
+  kinds. A text that itself holds a document is a text: that is what the
+  `embedded depth` line says.
+
+Exit 0 done; 1 a conflict, a rest without `--rest`, a value the output cannot
+hold or a document refused; 2 unusable input or options; 3 a bug.
 
 ### Editing a document
 

@@ -181,7 +181,7 @@ static cf_bool yaml_enc_array(void* ctx, const char* name, size_t n) {
 /* Only in block-style writeback. A plain token is not equivalent to
    quoting it, and a token parsed in another context may not be safe
    in block style. Refuse values we cannot preserve there. */
-static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
+static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n, cf_bool flow) {
     size_t i;
 
     if (n == 0 || p[0] == ' ' || p[n - 1] == ' ' ||
@@ -191,7 +191,8 @@ static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
     }
     for (i = 0; i < n; ++i) {
         unsigned char c = (unsigned char)p[i];
-        if (c < 0x20 || c == 0x7F || (c == ':' && (i + 1 == n || p[i + 1] == ' ')) ||
+        if (c < 0x20 || c == 0x7F || (flow && strchr(",[]{}", (int)c) != NULL) ||
+            (c == ':' && (i + 1 == n || p[i + 1] == ' ')) ||
             (c == '#' && i != 0 && p[i - 1] == ' ') ||
             (c == 0xC2 && i + 1 < n && (unsigned char)p[i + 1] == 0x85) ||
             (c == 0xE2 && n - i > 2 && (unsigned char)p[i + 1] == 0x80 &&
@@ -254,7 +255,7 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
             return CF_FALSE;
         }
     } else if ((v->type == CF_TYPE_TEXT) && writeback && textual) {
-        if (yaml_compact(e) || !yaml_write_plain(e->out, v->u.t.p, v->u.t.n)) {
+        if (!yaml_write_plain(e->out, v->u.t.p, v->u.t.n, yaml_compact(e))) {
             return CF_FALSE;
         }
     } else if (!cfi_yaml_put_value(e->out, v)) {

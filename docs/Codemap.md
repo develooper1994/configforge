@@ -2437,33 +2437,33 @@
 - cbor_close 561-570
 - cbor_stray 572-576
 - cbor_key_head 579-599
-- cbor_key 602-608
-- cbor_key_alone 611-615
-- cbor_map 617-663
-- cbor_array 665-695
-- cbor_value 698-765
-- cbor_tagged 771-841
-- cbor_item 844-850
-- cbor_top 853-889
-- cbor_document 892-909
-- cbor_decode_with 912-938
-- cbor_decode_in 941-948
-- cbor_decode 950-952
-- cbor_decode_stream 956-974
-- cfi_cbor_projection_pilot 981-985
-- cfi_cbor_decode_insitu 989-995
-- cbor_lazy_scan 1004-1012
-- cbor_lazy_bytes 1015-1021
-- cbor_lazy_string 1024-1045
-- cbor_lazy_name 1048-1058
-- cbor_lazy_next 1061-1079
-- cbor_lazy_enter 1082-1096
-- cbor_lazy_item 1099-1122
-- cfi_cbor_lazy_index 1124-1161
-- cfi_cbor_lazy_named 1163-1193
-- cfi_cbor_lazy_name 1195-1218
-- cfi_cbor_lazy_value 1220-1246
-- cfi_cbor_decode_writeback 1251-1254
+- cbor_key 602-609
+- cbor_key_alone 612-616
+- cbor_map 618-664
+- cbor_array 666-696
+- cbor_value 699-766
+- cbor_tagged 772-842
+- cbor_item 845-852
+- cbor_top 855-891
+- cbor_document 894-911
+- cbor_decode_with 914-940
+- cbor_decode_in 943-950
+- cbor_decode 952-954
+- cbor_decode_stream 958-976
+- cfi_cbor_projection_pilot 983-987
+- cfi_cbor_decode_insitu 991-997
+- cbor_lazy_scan 1006-1014
+- cbor_lazy_bytes 1017-1023
+- cbor_lazy_string 1026-1047
+- cbor_lazy_name 1050-1060
+- cbor_lazy_next 1063-1081
+- cbor_lazy_enter 1084-1098
+- cbor_lazy_item 1101-1125
+- cfi_cbor_lazy_index 1127-1164
+- cfi_cbor_lazy_named 1166-1196
+- cfi_cbor_lazy_name 1198-1221
+- cfi_cbor_lazy_value 1223-1249
+- cfi_cbor_decode_writeback 1254-1257
 `lib/serialize/src/cbor_emit.c`
 - cbor_put 33-42
 - cbor_put_head 46-60
@@ -2813,7 +2813,7 @@
 - js_lazy_same 1349-1355
 - cfi_json_lazy_named 1357-1411
 - js_lazy_read 1414-1456
-- cfi_json_lazy_value 1458-1473
+- cfi_json_lazy_value 1458-1475
 `lib/serialize/src/json_edit.c`
 - struct je_member 32-39
 - struct je_walk 41-54
@@ -2854,31 +2854,31 @@
 - lazy_text 137-143
 - cfi_lazy_sink 145-153
 - lazy_format 157-172
-- lazy_index 174-194
-- cf_lazy_open 196-251
-- cf_lazy_free 253-258
-- lazy_what 260-262
-- lazy_after 264-266
-- lazy_ref 269-277
-- cf_lazy_root 279-286
-- cf_lazy_kind 288-303
-- lazy_named 305-324
-- cf_lazy_member 326-341
-- cf_lazy_element 343-360
-- cf_lazy_next 362-365
-- cf_lazy_name 367-391
-- cf_lazy_count 393-407
-- cf_lazy_value 409-440
-- cf_lazy_open 444-453
-- cf_lazy_free 455-457
-- cf_lazy_root 459-465
-- cf_lazy_kind 467-470
-- cf_lazy_member 472-479
-- cf_lazy_element 481-486
-- cf_lazy_next 488-492
-- cf_lazy_name 494-499
-- cf_lazy_count 501-504
-- cf_lazy_value 506-510
+- lazy_index 174-195
+- cf_lazy_open 197-252
+- cf_lazy_free 254-259
+- lazy_what 261-263
+- lazy_after 265-267
+- lazy_ref 270-278
+- cf_lazy_root 280-287
+- cf_lazy_kind 289-304
+- lazy_named 306-325
+- cf_lazy_member 327-342
+- cf_lazy_element 344-361
+- cf_lazy_next 363-368
+- cf_lazy_name 370-394
+- cf_lazy_count 396-410
+- cf_lazy_value 412-443
+- cf_lazy_open 447-456
+- cf_lazy_free 458-460
+- cf_lazy_root 462-468
+- cf_lazy_kind 470-473
+- cf_lazy_member 475-482
+- cf_lazy_element 484-489
+- cf_lazy_next 491-495
+- cf_lazy_name 497-502
+- cf_lazy_count 504-507
+- cf_lazy_value 509-513
 `lib/serialize/src/lazy_internal.h`
 - struct cfi_lazy_entry 21-24
 - struct cfi_lazy_level 27-31
@@ -3001,25 +3001,25 @@
 - tlv_leave 917-926
 - tlv_nest 930-942
 - tlv_unknown 947-970
-- tlv_descends 973-979
-- tlv_long 984-1013
-- tlv_element 1017-1094
-- tlv_ran_before 1098-1121
-- tlv_ran_at 1124-1128
-- tlv_list 1134-1161
-- tlv_is_list 1164-1169
-- tlv_close 1172-1178
-- tlv_lists 1181-1193
-- tlv_over 1196-1206
-- tlv_done 1209-1226
-- tlv_seq 1230-1329
-- tlv_document 1332-1357
-- tlv_decode 1359-1371
-- tlv_decode_stream 1375-1392
-- cfi_tlv_layout_of 1398-1401
-- tlv_sized 1404-1410
-- cf_tlv_codec_sized 1412-1443
-- cf_tlv_codec_sized 1447-1460
+- tlv_descends 973-982
+- tlv_long 987-1018
+- tlv_element 1022-1099
+- tlv_ran_before 1103-1126
+- tlv_ran_at 1129-1133
+- tlv_list 1139-1166
+- tlv_is_list 1169-1174
+- tlv_close 1177-1183
+- tlv_lists 1186-1198
+- tlv_over 1201-1211
+- tlv_done 1214-1231
+- tlv_seq 1235-1334
+- tlv_document 1337-1362
+- tlv_decode 1364-1376
+- tlv_decode_stream 1380-1397
+- cfi_tlv_layout_of 1403-1406
+- tlv_sized 1409-1415
+- cf_tlv_codec_sized 1417-1448
+- cf_tlv_codec_sized 1452-1465
 `lib/serialize/src/tlv_edit.c`
 - struct tl_entry 30-37
 - struct tl_nest 40-48
@@ -3351,11 +3351,11 @@
 - yaml_enc_open 155-171
 - yaml_enc_table 173-175
 - yaml_enc_array 177-179
-- yaml_write_plain 184-204
-- cfi_yaml_put_value 207-232
-- yaml_enc_scalar 234-269
-- yaml_enc_end 271-291
-- cfi_yaml_encoder 293-308
+- yaml_write_plain 184-205
+- cfi_yaml_put_value 208-233
+- yaml_enc_scalar 235-270
+- yaml_enc_end 272-292
+- cfi_yaml_encoder 294-309
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 24-30
 - typedef yaml_enc_fits 33
@@ -3567,66 +3567,86 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 36-44
-- usage 46-102
-- codec_command 104-153
-- tool_main 155-157
+- usage 46-111
+- codec_command 113-168
+- tool_main 170-172
 `tools/codec/codec.h`
-- enum codec_packing 63-67
+- enum codec_packing 72-76
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
+`tools/codec/combine.c`
+- struct cb_args 15-21
+- cb_rule 23-34
+- cb_parse 37-74
+- cb_read 77-96
+- cb_conflicts 100-113
+- cb_merge 115-156
+- codec_combine 158-185
 `tools/codec/convert.c`
 - struct cv_say 20-23
 - struct cv_args 25-33
 - cv_parse 38-70
 - cv_has_comments 73-84
 - cv_compact_ok 87-93
-- cv_notes 97-111
-- cv_what 114-147
-- cv_print 150-160
-- cv_target 163-173
-- cv_report 177-216
-- codec_convert 218-288
+- codec_notes 95-109
+- cv_what 112-145
+- cv_print 148-158
+- codec_writes 161-171
+- codec_losses 173-191
+- cv_report 195-223
+- codec_convert 225-295
 `tools/codec/convert_core.c`
-- enum cv_nkind 38-55
-- struct cv_tree 58-70
-- struct cv_check 73-85
-- struct cv_out 90-96
-- cv_max_name 107-112
-- cv_fnv 114-122
-- cv_hash 124-132
-- cv_slot 136-149
-- cv_room 152-178
-- cv_new 183-221
-- cv_member 228-292
-- cv_open 294-302
-- cv_rec_table 304-306
-- cv_rec_array 308-310
-- cv_rec_scalar 312-327
-- cv_rec_end 329-337
-- cv_rec_text 340-342
-- cv_rec_work 344-346
-- cv_esc 354-377
-- cv_path 381-406
-- cv_note 410-457
-- cv_plain_name 461-473
-- cv_pass_names 476-489
-- cv_pass_arrays 493-524
-- cv_array_kind 529-549
-- cv_pass_bits 559-618
-- cv_as_text 629-650
-- cv_refused 653-667
-- cv_emit_members 672-690
-- cv_emit 692-718
-- cv_run 722-748
-- cv_record 755-782
-- cv_drop_empty 788-808
-- cv_find 811-836
-- cv_bytes 839-867
-- cv_convert 869-907
+- struct cv_check 43-55
+- struct cv_out 60-68
+- cv_max_name 79-84
+- cv_fnv 86-94
+- cv_hash 96-104
+- cv_slot 108-121
+- cv_look 123-126
+- cv_room 129-155
+- cv_adopt 157-188
+- cv_beside 190-195
+- cv_shared 197-202
+- cv_new 207-247
+- cv_member 254-318
+- cv_open 320-328
+- cv_rec_table 330-332
+- cv_rec_array 334-336
+- cv_rec_scalar 338-353
+- cv_rec_end 355-363
+- cv_rec_text 366-368
+- cv_rec_work 370-372
+- cv_esc 380-403
+- cv_path 407-432
+- cv_note 436-483
+- cv_plain_name 487-499
+- cv_pass_names 502-515
+- cv_pass_arrays 519-550
+- cv_array_kind 555-575
+- cv_pass_bits 585-644
+- cv_as_text 655-676
+- cv_refused 679-693
+- cv_emit_members 698-716
+- cv_bare 722-740
+- cv_emit 742-776
+- cv_run 780-810
+- cv_record 817-844
+- cv_drop_empty 850-870
+- cv_find 873-898
+- cv_bytes 901-929
+- cv_read_into 932-945
+- cv_read 947-952
+- cv_read_beside 954-962
+- cv_write 964-990
+- cv_convert 992-1000
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
 - struct cv_result 37-42
+`tools/codec/convert_tree.h`
+- enum cv_nkind 12-18
+- struct cv_node 20-38
+- struct cv_tree 41-54
 `tools/codec/detect.c`
 - ignore_value_text 17-22
 - keep_table 27-32
@@ -3677,6 +3697,39 @@
 - codec_set 331-333
 - codec_unset 335-337
 - codec_uncomment 339-341
+`tools/codec/edit_out.c`
+- eo_depth 12-14
+- eo_format 16-56
+- eo_may 58-64
+- eo_make 66-91
+- eo_back 94-107
+- eo_publish 109-136
+`tools/codec/edit_out.h`
+- struct eo_file 11-21
+`tools/codec/edit_tree.c`
+- et_put 16-21
+- et_write 25-53
+- et_pointer 55-63
+- et_kind 65-82
+- et_place 84-90
+- et_step 94-111
+- et_find 113-157
+- et_live 163-171
+- et_typed 173-175
+- et_same_value 180-206
+- et_same 210-236
+- et_merge_init 242-247
+- et_conflicts 249-265
+- et_table 268-291
+- et_merge_add 293-295
+- et_overlap 301-315
+- et_open 318-324
+- et_take 326-351
+- et_left 353-361
+`tools/codec/edit_tree.h`
+- enum et_rule 17-21
+- struct et_conflict 23-28
+- struct et_merge 30-36
 `tools/codec/formats.c`
 - ext_list 16-28
 - tag_bit 70-78
@@ -3713,6 +3766,16 @@
 - rc_check 100-123
 - rc_recode 126-152
 - codec_recode 154-228
+`tools/codec/split.c`
+- struct sp_part 17-21
+- struct sp_args 23-31
+- sp_add 34-58
+- sp_parse 61-111
+- sp_places 115-142
+- sp_find 145-168
+- sp_apart 171-200
+- sp_split 202-255
+- codec_split 257-280
 `tools/codec/train.c`
 - struct tr_set 29-35
 - tr_usage 37-40
@@ -3725,9 +3788,10 @@
 - codec_train 214-219
 `tools/configforge/front.h`
 `tools/configforge/main.c`
-- help 32-51
-- is_name 54-67
-- main 69-101
+- help 32-57
+- is_name 60-73
+- is_edit 77-80
+- main 82-116
 `tools/configforge/run_posix.c`
 - out_of_memory 31-34
 - runnable 37-46
@@ -4341,23 +4405,29 @@
 - out_target 57-92
 - out_file_same 94-100
 - out_regular 102-106
-- out_create 111-118
-- out_open 121-129
-- out_attributes 131-138
-- out_target 141-163
-- out_file_same 165-185
-- out_regular 188-191
-- out_target 195-197
-- out_file_same 199-201
-- out_regular 203-206
-- out_create 211-213
-- out_split 217-235
-- out_name_is 238-249
-- out_file_collide 251-269
-- out_through 272-287
-- out_file_write 289-309
-- out_file_stage 311-349
-- out_file_commit 351-376
+- out_file_there 109-113
+- out_file_remove 115-117
+- out_create 122-129
+- out_open 132-140
+- out_attributes 142-149
+- out_target 152-174
+- out_file_same 176-196
+- out_regular 199-202
+- out_file_there 204-206
+- out_file_remove 208-213
+- out_target 217-219
+- out_file_same 221-223
+- out_regular 225-228
+- out_file_there 230-238
+- out_file_remove 240-242
+- out_create 247-249
+- out_split 253-271
+- out_name_is 274-285
+- out_file_collide 287-305
+- out_through 308-323
+- out_file_write 325-345
+- out_file_stage 347-385
+- out_file_commit 387-412
 `tools/out_file.h`
 `tools/query/documents.c`
 - struct doc_state 13-22

@@ -302,9 +302,9 @@ static wchar_t* build_command_line(const wchar_t* path, wchar_t** args, int n) {
     return line;
 }
 
-/* Runs `path` with this program's own arguments after the first two
-   (this program and the command), waits and returns its exit code. */
-static int spawn(const wchar_t* path, const char* program) {
+/* Runs `path` with this program's own arguments from the one numbered
+   `first`, waits and returns its exit code. */
+static int spawn(const wchar_t* path, const char* program, int first) {
     STARTUPINFOW        si;
     PROCESS_INFORMATION pi;
     wchar_t**           args;
@@ -316,11 +316,11 @@ static int spawn(const wchar_t* path, const char* program) {
     if (args == NULL) {
         return cannot_run(program);
     }
-    if (n < 2) {
+    if (n < first) {
         LocalFree(args);
         return cannot_run(program);
     }
-    line = build_command_line(path, args + 2, n - 2);
+    line = build_command_line(path, args + first, n - first);
     LocalFree(args);
     if (line == NULL) {
         return out_of_memory();
@@ -344,7 +344,7 @@ static int spawn(const wchar_t* path, const char* program) {
     return (int)code;
 }
 
-int front_run(const char* program, int argc, char** argv) {
+int front_run(const char* program, int first, int argc, char** argv) {
     wchar_t* wide;
     wchar_t* path = NULL;
     int      found;
@@ -364,7 +364,7 @@ int front_run(const char* program, int argc, char** argv) {
     if (found == 0) {
         return not_found(program);
     }
-    rc = spawn(path, program);
+    rc = spawn(path, program, first);
     free(path);
     return rc;
 }

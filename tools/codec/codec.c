@@ -81,6 +81,15 @@ static int usage(void) {
         "                                 the file without that key\n",
         "  configforge codec uncomment <file> [--as <format>] [--out <file>]\n",
         "                                 the file without its comments\n",
+        "  configforge combine <file> <file>... [--out <file>] [--to <format>]\n",
+        "                                 [--on-conflict error|first|last]\n",
+        "                                 [--overwrite] [--dry-run]\n",
+        "                                 documents merged into one by their values\n",
+        "  configforge split <file> --part </path>=<file> [--to <format>]...\n",
+        "                                 [--rest <file> [--to <format>]]\n",
+        "                                 [--as <format>] [--overwrite] [--dry-run]\n",
+        "                                 a document taken apart into files, and\n",
+        "                                 nothing of it lost\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
@@ -138,6 +147,12 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "uncomment") == 0) {
         return codec_uncomment(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "combine") == 0) {
+        return codec_combine(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "split") == 0) {
+        return codec_split(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "train") == 0) {
         return codec_train(argc - 2, argv + 2);

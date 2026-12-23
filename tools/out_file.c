@@ -105,6 +105,17 @@ static int out_regular(const char* path) {
     return stat(path, &st) == 0 && S_ISREG(st.st_mode);
 }
 
+/* A link that leads nowhere is there. */
+int out_file_there(const char* path) {
+    struct stat st;
+
+    return lstat(path, &st) == 0;
+}
+
+int out_file_remove(const char* path) {
+    return unlink(path) == 0;
+}
+
 #elif defined(_WIN32)
 
 /* fopen takes the active code page: `path` is UTF-8. */
@@ -190,6 +201,17 @@ static int out_regular(const char* path) {
     return 1;
 }
 
+int out_file_there(const char* path) {
+    return out_attributes(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+int out_file_remove(const char* path) {
+    wchar_t wide[CF_PATH_MAX];
+
+    return MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, CF_PATH_MAX) != 0 &&
+           DeleteFileW(wide);
+}
+
 #else /* no operating system: no links, and no files to compare */
 
 static int out_target(const char* path, char* to) {
@@ -203,6 +225,20 @@ int out_file_same(const char* a, const char* b) {
 static int out_regular(const char* path) {
     (void)path;
     return 1;
+}
+
+int out_file_there(const char* path) {
+    FILE* f = fopen(path, "rb");
+
+    if (f == NULL) {
+        return 0;
+    }
+    (void)fclose(f);
+    return 1;
+}
+
+int out_file_remove(const char* path) {
+    return remove(path) == 0;
 }
 
 #endif

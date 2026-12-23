@@ -8,14 +8,18 @@
 add_executable(
   configforge_codec
   codec.c
+  combine.c
   convert.c
   convert_core.c
   detect.c
   dump.c
   edit.c
+  edit_out.c
+  edit_tree.c
   formats.c
   pairs.c
   recode.c
+  split.c
   ../args.c
   ../out_file.c)
 set_source_files_properties(edit.c PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)

@@ -13,7 +13,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.4.0
-* **status**: parked: open after the 2.2.0 tag when the optional Edit slice is scheduled
+* **status**: open
 * **decided**: Existing codec readers and writers remain the only format implementation. Paths use slash-delimited segments with escaped slash and tilde; stop traversal at a scalar and report the full path. Plans contain paths, source locations, formats and destinations, never values by default. Reuse current whole-file replacement; no new public ABI. Select the outer-only path once before parsing.
 * **files**: tools/codec/CMakeLists.txt, tools/codec/edit_plan.c, tools/codec/edit_plan.h, codec tests, docs/Roadmap.md
 * **steps**: Start with failing tests for path escape, root, scalar traversal and preview without writes. Factor format checks from convert without changing its CLI or output. Build the private plan and run legacy codec tests.

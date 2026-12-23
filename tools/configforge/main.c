@@ -41,6 +41,12 @@ static void help(FILE* to) {
     fputs("  configforge diff ...               compare two documents by value\n"
           "  configforge query ...              one SQL statement over documents\n"
           "                                     and SQLite tables (CF_WITH_SQLITE)\n"
+          "\n"
+          "  Edit: files changed by their values, in every format\n"
+          "  configforge combine ...            documents merged into one\n"
+          "  configforge split ...              one taken apart into files\n"
+          "  configforge convert ...            one written in another format\n"
+          "\n"
           "  configforge help\n"
           "  configforge --version\n"
           "\n",
@@ -66,9 +72,17 @@ static int is_name(const char* s) {
     return 1;
 }
 
+/* The commands of configforge-codec that change files, which have no "codec"
+   to type before them (D-257). */
+static int is_edit(const char* s) {
+    return strcmp(s, "combine") == 0 || strcmp(s, "split") == 0 ||
+           strcmp(s, "convert") == 0;
+}
+
 int main(int argc, char** argv) {
-    char   program[FRONT_PROGRAM_MAX];
-    size_t n;
+    char        program[FRONT_PROGRAM_MAX];
+    const char* name;
+    size_t      n;
 
     if (argc < 2) {
         help(stderr);
@@ -88,14 +102,15 @@ int main(int argc, char** argv) {
         return 2;
     }
     /* The name is at most FRONT_NAME_MAX bytes, so this fits. */
-    n = strlen(argv[1]);
+    name = is_edit(argv[1]) ? "codec" : argv[1];
+    n    = strlen(name);
     memcpy(program, "configforge-", 12);
-    memcpy(program + 12, argv[1], n);
+    memcpy(program + 12, name, n);
     n += 12;
 #if CF_PLATFORM_WIN32
     memcpy(program + n, ".exe", 4);
     n += 4;
 #endif
     program[n] = '\0';
-    return front_run(program, argc, argv);
+    return front_run(program, is_edit(argv[1]) ? 1 : 2, argc, argv);
 }

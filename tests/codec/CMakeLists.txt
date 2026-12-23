@@ -41,7 +41,7 @@ set(cf_codec_scripts
     textconv
     train)
 if(CF_WITH_EMIT)
-  list(APPEND cf_codec_scripts convert)
+  list(APPEND cf_codec_scripts combine convert split)
   if(CF_WITH_DOCEDIT)
     list(APPEND cf_codec_scripts edit)
   endif()

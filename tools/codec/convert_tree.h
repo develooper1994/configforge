@@ -1,0 +1,85 @@
+/*
+ * convert_tree.h - the tree convert_core.c records a document in, for the
+ * commands that change it before it is written: combine and split
+ * (edit_tree.c, D-257). C89.
+ */
+
+#ifndef CONFIGFORGE_CODEC_CONVERT_TREE_H
+#define CONFIGFORGE_CODEC_CONVERT_TREE_H
+
+#include "convert_core.h"
+
+typedef enum cv_nkind { CVN_TABLE, CVN_ARRAY, CVN_VALUE } cv_nkind;
+
+/* A document, for the messages about what came from it. */
+typedef struct cv_file {
+    const char*     name;
+    const cf_codec* codec;
+} cv_file;
+
+typedef struct cv_node {
+    struct cv_node* parent;
+    struct cv_node* first;
+    struct cv_node* last;
+    struct cv_node* next;
+    struct cv_node* prev;
+    char*           name; /* NULL for the document and inside an array */
+    size_t          nlen;
+    cf_value        value;
+    const cv_file*  file;  /* the document it was read from */
+    size_t          line;  /* of a value, in it; 0 when the format has none */
+    unsigned long   id;    /* creation order: what the member table is keyed by */
+    unsigned long   hash;  /* of the parent's id and the name */
+    size_t          pos;   /* inside an array: its index */
+    size_t          count; /* members so far */
+    cv_nkind        kind;
+    cf_bool         textual;
+    cf_bool         left_out;
+} cv_node;
+
+/* The recording sink's state, all in one arena. */
+typedef struct cv_tree {
+    cf_arena* ar;
+    cv_file*  file; /* in `ar`: the nodes point to it */
+    cv_node*  root;
+    cv_node*  cur;
+    cv_node** slots; /* members of tables, open addressing */
+    size_t    cap;
+    size_t    used;
+    size_t    serial;
+    size_t    spent;
+    size_t    budget;
+    cf_bool   over;
+    cf_bool   nomem;
+} cv_tree;
+
+/* A member of the open node, or NULL with `over` or `nomem` set, or for an
+   event out of place. */
+cv_node* cv_member(cv_tree* t, cv_nkind kind, const char* name, size_t n,
+                   const cf_value* v);
+/* The member of `parent` called `name`, or NULL. */
+cv_node* cv_look(const cv_tree* t, const cv_node* parent, const char* name, size_t n);
+
+/* `n`, which is in no list, under the table `parent` with all it holds, and in
+   the place of `old` when that is a member of `parent` it replaces. `t` must share
+   its member table with the tree `n` was read into (cv_read_beside, cv_beside). False
+   when there is no memory. */
+cf_bool cv_adopt(cv_tree* t, cv_node* parent, cv_node* n, cv_node* old);
+/* A tree with nothing in it that shares `t`'s arena, file, budget and members. */
+void cv_beside(cv_tree* made, const cv_tree* t);
+/* After `made` was filled: `t` has the members the two share. */
+void cv_shared(cv_tree* t, const cv_tree* made);
+
+/* `in` read through `from` into `t`, which is made here: 0, or the exit code
+   convert would give with `err` set (cv_convert). */
+int cv_read(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,
+            cf_error* err);
+/* The same into `t`, whose nodes `with` can then adopt. */
+int cv_read_beside(cv_tree* with, const cf_blob* in, const cf_codec* from, cv_tree* t,
+                   cf_error* err);
+/* `t` written through `to`, as cv_convert does. Its nodes the target cannot hold
+   are left out of it. */
+int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_flags,
+             cf_error* err);
+
+#endif /* CONFIGFORGE_CODEC_CONVERT_TREE_H */
