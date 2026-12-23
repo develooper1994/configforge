@@ -3938,35 +3938,36 @@
 - q_view_free 614-621
 - q_view_find 623-632
 `tools/query/pg.c`
-- struct pg_state 34-48
-- struct pg_type 52-58
-- type_of 73-82
-- env_dir 91-122
-- profile_path 127-150
-- profile_read 152-180
-- local_host 183-188
-- left_ms 194-198
-- wait_for 202-232
-- late 234-238
-- said 242-253
-- no_notice 256-259
-- pg_connect 261-324
-- pg_result 327-362
-- column_type 393-399
-- describe 401-454
-- pg_open 456-482
-- scan_sql 488-524
-- explain 526-534
-- oid_of 537-546
-- pg_scan 548-598
-- big_endian 602-612
-- is_nan 616-621
-- width_of 625-638
-- pg_datum 642-684
-- same_types 688-702
-- count_input 705-720
-- pg_next 722-762
-- pg_close 764-777
+- struct pg_state 36-52
+- struct pg_type 56-62
+- type_of 77-86
+- env_dir 95-126
+- profile_path 131-154
+- profile_read 156-184
+- local_host 187-192
+- left_ms 198-202
+- wait_for 206-236
+- late 238-242
+- said 246-257
+- no_notice 260-263
+- addresses 268-300
+- pg_connect 302-370
+- pg_result 373-408
+- column_type 439-445
+- describe 447-500
+- pg_open 502-528
+- scan_sql 534-570
+- explain 572-580
+- oid_of 583-592
+- pg_scan 594-644
+- big_endian 648-658
+- is_nan 662-667
+- width_of 671-684
+- pg_datum 688-730
+- same_types 734-748
+- count_input 751-766
+- pg_next 768-808
+- pg_close 810-823
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -4000,6 +4001,14 @@
 - struct q_item 186-193
 - struct q_sort 195-201
 - struct q_plan 203-213
+`tools/query/resolve.c`
+- look_up 31-62
+- struct lookup 66-70
+- look_up_there 72-77
+- q_resolve 79-110
+- hear 115-140
+- q_resolve 142-168
+`tools/query/resolve.h`
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40

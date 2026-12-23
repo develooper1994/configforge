@@ -16,6 +16,7 @@
 #endif
 
 #include "provider.h"
+#include "resolve.h"
 
 #include <libpq-fe.h>
 
@@ -30,6 +31,7 @@
 
 #define PG_PATH 1024
 #define PG_OPTIONS 128
+#define PG_HOST 253u /* the longest a host's name may be */
 
 typedef struct pg_state {
     const q_entry* e;
@@ -45,6 +47,8 @@ typedef struct pg_state {
     size_t         count;
     long           given;
     size_t         input;
+    char           hosts[Q_ADDRESSES * (PG_HOST + 1u)]; /* what is connected to */
+    char           addrs[Q_ADDRESSES_MAX];
 } pg_state;
 
 /* What a type is read as, and how it is asked for. A type that is not here
@@ -258,6 +262,43 @@ static void no_notice(void* ctx, const PGresult* r) {
     (void)r;
 }
 
+/* The addresses that the host's name has, and the name beside each: libpq then has
+   nothing to look up, which it would do past any deadline, and the certificate is
+   still held to the name. A socket's directory has none. */
+static int addresses(pg_state* s, const char* host, char* err, size_t cap) {
+    const size_t n    = strlen(host);
+    size_t       used = 0u;
+    const char*  p;
+    int          rc;
+
+    s->addrs[0] = '\0';
+    if (n == 0u || n > PG_HOST || strchr(host, ',') != NULL) {
+        (void)cf_fmt(err, cap, "%s: the profile's host is one name or address",
+                     s->e->locator);
+        return 2;
+    }
+    if (host[0] != '/' && host[0] != '@') {
+        rc = q_resolve(host, left_ms(s->b->lim), s->addrs);
+        if (rc == Q_LATE) {
+            return late(s, "the look-up of the server's name", err, cap);
+        }
+        if (rc != Q_FOUND) {
+            (void)cf_fmt(err, cap, "%s: the server's name '%s' has no address",
+                         s->e->locator, host);
+            return 2;
+        }
+    }
+    memcpy(s->hosts, host, n);
+    used = n;
+    for (p = strchr(s->addrs, ','); p != NULL; p = strchr(p + 1, ',')) {
+        s->hosts[used] = ',';
+        memcpy(s->hosts + used + 1u, host, n);
+        used += n + 1u;
+    }
+    s->hosts[used] = '\0';
+    return 0;
+}
+
 static int pg_connect(pg_state* s, const cf_config* c, char* err, size_t cap) {
     static const char* const  key[] = {"host",
                                        "port",
@@ -269,6 +310,7 @@ static int pg_connect(pg_state* s, const cf_config* c, char* err, size_t cap) {
                                        "options",
                                        "client_encoding",
                                        "fallback_application_name",
+                                       "hostaddr",
                                        NULL};
     const char*               value[sizeof key / sizeof key[0]];
     const char*               host = cf_get_text(c, "host", "localhost");
@@ -286,13 +328,16 @@ static int pg_connect(pg_state* s, const cf_config* c, char* err, size_t cap) {
             return 2;
         }
     }
+    if (addresses(s, host, err, cap) != 0) {
+        return 2;
+    }
     (void)cf_fmt(port, sizeof port, "%I", cf_get_int(c, "port", 5432));
     /* The names of the scan are the catalogue's and the table's own. */
     (void)cf_fmt(options, sizeof options,
                  "-c default_transaction_read_only=on -c search_path=pg_catalog "
                  "-c statement_timeout=%zu",
                  (size_t)left_ms(s->b->lim) + 1u);
-    value[0] = host;
+    value[0] = s->hosts;
     value[1] = port;
     value[2] = cf_get_text(c, "database", "");
     value[3] = cf_get_text(c, "user", "");
@@ -304,7 +349,8 @@ static int pg_connect(pg_state* s, const cf_config* c, char* err, size_t cap) {
     value[7]  = options;
     value[8]  = "UTF8";
     value[9]  = "configforge-query";
-    value[10] = NULL;
+    value[10] = (s->addrs[0] != '\0') ? s->addrs : NULL;
+    value[11] = NULL;
     s->conn   = PQconnectStartParams(key, value, 0);
     if (s->conn == NULL) {
         return said(s, "cannot connect", NULL, err, cap);

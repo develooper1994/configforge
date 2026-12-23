@@ -32,6 +32,7 @@ file(WRITE "${WORK}/profiles/password.conf" "${other}")
 string(REPLACE "CF_TEST_PG_WRONG" "CF_TEST_PG_UNSET" other "${other}")
 file(WRITE "${WORK}/profiles/unset.conf" "${other}")
 file(WRITE "${WORK}/profiles/part.conf" "host = 127.0.0.1\n")
+file(WRITE "${WORK}/profiles/two.conf" "host = a,b\ndatabase = x\nuser = x\n")
 set(ENV{CONFIGFORGE_CONFIG_DIR} "${WORK}")
 set(ENV{CF_TEST_PG_WRONG} "not-the-word-9471")
 unset(ENV{CF_TEST_PG_UNSET})
@@ -196,6 +197,8 @@ q_refused(unset_password "names 'CF_TEST_PG_UNSET', which is not set" "${ONE}"
           --source "postgres:unset/inventory.registrations")
 q_refused(part "postgres:part.*database" "${ONE}" --source
           "postgres:part/inventory.registrations")
+q_refused(two_hosts "host is one name or address" "${ONE}" --source
+          "postgres:two/inventory.registrations")
 q_refused(no_profile "postgres:none" "${ONE}" --source
           "postgres:none/inventory.registrations")
 q_refused(no_table "no such table" "SELECT a FROM nowhere" --source
