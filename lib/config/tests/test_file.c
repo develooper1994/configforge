@@ -140,6 +140,7 @@ static void test_missing_file(void) {
     check(cfg == NULL && err.code == CF_E_SOURCE,
           "an optional file that is a directory");
     cf_config_free(cfg);
+#if CF_WITH_DIR
     check(spill("cf_there", "x"), "a file is written");
     b = cf_build(NULL);
     cf_builder_dir(b, "dir", CF_RANK_USER_FILE, "cf_there", NULL, CF_OPTIONAL);
@@ -153,6 +154,8 @@ static void test_missing_file(void) {
     cfg = cf_builder_create(b, &err);
     check(cfg == NULL && err.code == CF_E_SOURCE, "nor a secrets directory");
     cf_config_free(cfg);
+    remove("cf_there");
+#endif
 #if CF_WITH_DOTENV
     b = cf_build(NULL);
     cf_builder_dotenv(b, ".env", CF_RANK_USER_FILE, ".", NULL, CF_OPTIONAL);
@@ -160,7 +163,6 @@ static void test_missing_file(void) {
     check(cfg == NULL && err.code == CF_E_SOURCE, "nor a .env file");
     cf_config_free(cfg);
 #endif
-    remove("cf_there");
 #endif
 }
 
