@@ -2044,23 +2044,23 @@
 - struct cf_doc_sink 186-234
 - typedef cfi_toml_observer 241
 - typedef cfi_toml_position_fn 242
-- struct cf_codec 364-396
-- #define CF_ENCODER_STATE_MAX 402
-- struct cf_encoder_head 410-412
-- #define CFI_ENCODE_TEXT_WRITEBACK 415
-- #define CFI_ENCODE_LONG_KEYS 418
-- #define CFI_TEXTUAL_NUMBER 423
-- struct cfi_window 500-516
-- typedef cfi_compose_leaf_fn 563
-- struct cf_tlv_tag 678-695
-- struct cf_tlv_layout 700-714
-- #define CF_TLV_LAYOUT_INIT 716
-- #define cf_tlv_codec 735
-- struct cf_compose 739-748
-- #define CF_COMPOSE_INIT 750
-- #define cf_codec_compose 762
-- enum cf_detect_how 781-787
-- struct cf_detect 792-796
+- struct cf_codec 364-399
+- #define CF_ENCODER_STATE_MAX 405
+- struct cf_encoder_head 413-415
+- #define CFI_ENCODE_TEXT_WRITEBACK 418
+- #define CFI_ENCODE_LONG_KEYS 421
+- #define CFI_TEXTUAL_NUMBER 426
+- struct cfi_window 503-519
+- typedef cfi_compose_leaf_fn 566
+- struct cf_tlv_tag 681-698
+- struct cf_tlv_layout 703-717
+- #define CF_TLV_LAYOUT_INIT 719
+- #define cf_tlv_codec 738
+- struct cf_compose 742-751
+- #define CF_COMPOSE_INIT 753
+- #define cf_codec_compose 765
+- enum cf_detect_how 784-790
+- struct cf_detect 795-799
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2576,57 +2576,57 @@
 - xml_decode 679-741
 `lib/serialize/src/yaml.c`
 - struct yaml_level 80-83
-- struct yaml_ev 90-98
-- struct yaml_rec 101-107
-- struct yaml_anchor 111-121
-- struct yaml_scan 141-173
-- yaml_fail_off 175-179
-- yaml_fail_at 181-184
-- yaml_no_room 186-189
-- yaml_grow 193-211
-- yaml_keep 213-228
-- yaml_record 231-257
-- yaml_find 261-275
-- yaml_open_at 278-281
-- yaml_anchor_open 284-361
-- yaml_anchor_close 364-375
-- yaml_name 379-397
-- yaml_known_tag 404-423
-- yaml_open 425-463
-- yaml_is_null 466-472
-- yaml_nonfinite 476-490
-- yaml_past_range 495-521
-- yaml_is_digits 524-532
-- yaml_tagged 536-615
-- yaml_scalar 617-713
-- yaml_handle 717-742
-- yaml_alias 747-836
-- yaml_node 839-845
-- yaml_document 847-853
-- yaml_stream_end 857-865
-- yaml_scan_init 867-889
-- yaml_ev_init 892-902
-- yaml_header_hash 909-920
-- yaml_header_candidate 922-942
-- yaml_header_error 945-958
-- yaml_fy_text 970-977
-- yaml_fy_tag 981-993
-- yaml_fy_event 995-1054
-- yaml_fy_fail 1057-1074
-- yaml_fy_version_ok 1088-1115
-- yaml_fy_headers 1120-1170
-- yaml_decode 1172-1237
-- yaml_line 1245-1247
-- yaml_col 1248-1250
-- yaml_header_check 1252-1291
-- yaml_event 1296-1346
-- yaml_decode 1348-1395
-- yaml_b_document 1404-1406
-- yaml_b_stream_end 1408-1410
-- yaml_b_alias 1412-1415
-- yaml_b_node 1417-1433
-- yaml_b_work 1437-1440
-- yaml_decode 1442-1454
+- struct yaml_rec 91-97
+- struct yaml_ev 99-108
+- struct yaml_anchor 112-122
+- struct yaml_scan 142-174
+- yaml_fail_off 176-180
+- yaml_fail_at 182-185
+- yaml_no_room 187-190
+- yaml_grow 194-212
+- yaml_keep 214-229
+- yaml_record 232-263
+- yaml_find 267-281
+- yaml_open_at 284-287
+- yaml_anchor_open 290-367
+- yaml_anchor_close 370-381
+- yaml_name 385-403
+- yaml_known_tag 410-429
+- yaml_open 431-469
+- yaml_is_null 472-478
+- yaml_nonfinite 482-496
+- yaml_past_range 501-527
+- yaml_is_digits 530-538
+- yaml_tagged 542-621
+- yaml_scalar 623-719
+- yaml_handle 723-748
+- yaml_alias 753-815
+- yaml_node 818-824
+- yaml_document 826-832
+- yaml_stream_end 836-844
+- yaml_scan_init 846-868
+- yaml_ev_init 871-881
+- yaml_header_hash 888-899
+- yaml_header_candidate 901-921
+- yaml_header_error 924-937
+- yaml_fy_text 949-956
+- yaml_fy_tag 960-972
+- yaml_fy_event 974-1034
+- yaml_fy_fail 1037-1054
+- yaml_fy_version_ok 1068-1095
+- yaml_fy_headers 1100-1150
+- yaml_decode 1152-1217
+- yaml_line 1225-1227
+- yaml_col 1228-1230
+- yaml_header_check 1232-1271
+- yaml_event 1276-1327
+- yaml_decode 1329-1376
+- yaml_b_document 1385-1387
+- yaml_b_stream_end 1389-1391
+- yaml_b_alias 1393-1396
+- yaml_b_node 1398-1415
+- yaml_b_work 1419-1422
+- yaml_decode 1424-1436
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82
