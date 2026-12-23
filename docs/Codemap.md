@@ -1917,14 +1917,15 @@
 - file_publish 222-243
 - file_give 254-263
 - file_as_original 270-292
-- file_steps 297-396
-- file_sync_directory 403-423
-- file_policy 428-438
-- file_core 442-513
-- cf_platform_write_file_with 515-524
-- cfi_file_replace_deferred 526-530
-- cf_platform_write_file_if_with 532-546
-- cf_platform_write_file_new 548-560
+- file_owner_rw 296-303
+- file_steps 308-409
+- file_sync_directory 416-436
+- file_policy 441-451
+- file_core 455-526
+- cf_platform_write_file_with 528-537
+- cfi_file_replace_deferred 539-543
+- cf_platform_write_file_if_with 545-559
+- cf_platform_write_file_new 561-573
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
@@ -3939,28 +3940,29 @@
 - struct pg_state 34-48
 - struct pg_type 52-58
 - type_of 74-83
-- profile_path 92-115
-- profile_read 117-145
-- local_host 148-153
-- left_ms 159-163
-- wait_for 167-197
-- late 199-203
-- said 207-218
-- no_notice 221-224
-- pg_connect 226-289
-- pg_result 292-327
-- column_type 358-364
-- describe 366-419
-- pg_open 421-447
-- scan_sql 453-485
-- explain 487-495
-- oid_of 498-507
-- pg_scan 509-559
-- big_endian 563-573
-- is_nan 577-582
-- pg_datum 587-624
-- pg_next 626-667
-- pg_close 669-682
+- env_dir 92-123
+- profile_path 128-151
+- profile_read 153-181
+- local_host 184-189
+- left_ms 195-199
+- wait_for 203-233
+- late 235-239
+- said 243-254
+- no_notice 257-260
+- pg_connect 262-325
+- pg_result 328-363
+- column_type 394-400
+- describe 402-455
+- pg_open 457-483
+- scan_sql 489-521
+- explain 523-531
+- oid_of 534-543
+- pg_scan 545-595
+- big_endian 599-609
+- is_nan 613-618
+- pg_datum 623-660
+- pg_next 662-703
+- pg_close 705-718
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36

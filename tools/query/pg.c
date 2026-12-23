@@ -86,28 +86,64 @@ static const pg_type* type_of(const char* name) {
  * The profile
  * ------------------------------------------------------------------ */
 
+/* A directory the environment names, as UTF-8, into `out`; 0 when it names none,
+   and `cap` when it does not fit. Windows' getenv gives the process's code page,
+   which the library does not take for a path. */
+static size_t env_dir(const char* name, char* out, size_t cap) {
+#if defined(_WIN32)
+    wchar_t  wname[32];
+    wchar_t  wide[PG_PATH];
+    unsigned i = 0u;
+    DWORD    n;
+    int      len;
+
+    for (; name[i] != '\0' && i < (sizeof wname / sizeof wname[0]) - 1u; ++i) {
+        wname[i] = (wchar_t)name[i]; /* ASCII */
+    }
+    wname[i] = L'\0';
+    n        = GetEnvironmentVariableW(wname, wide, PG_PATH);
+    if (n == 0u) {
+        return 0u;
+    }
+    if (n >= PG_PATH) {
+        return cap;
+    }
+    len = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, (int)n, out,
+                              (int)cap - 1, NULL, NULL);
+    if (len <= 0) {
+        return cap;
+    }
+    out[len] = '\0';
+    return (size_t)len;
+#else
+    const char* dir = getenv(name);
+
+    return (dir != NULL) ? cf_fmt(out, cap, "%s", dir) : 0u;
+#endif
+}
+
 /* The profile's file: <dir>/profiles/<profile>.conf, <dir> being
    CONFIGFORGE_CONFIG_DIR, or configforge in the user's configuration
    directory. */
 static int profile_path(const char* profile, char* out, size_t cap) {
-    const char* dir  = getenv("CONFIGFORGE_CONFIG_DIR");
+    char        dir[PG_PATH];
     const char* tail = "";
-    size_t      n;
+    size_t      n    = env_dir("CONFIGFORGE_CONFIG_DIR", dir, sizeof dir);
 
-    if (dir == NULL || dir[0] == '\0') {
+    if (n == 0u) {
 #if defined(_WIN32)
-        dir  = getenv("APPDATA");
+        n    = env_dir("APPDATA", dir, sizeof dir);
         tail = "/configforge";
 #else
-        dir  = getenv("XDG_CONFIG_HOME");
+        n    = env_dir("XDG_CONFIG_HOME", dir, sizeof dir);
         tail = "/configforge";
-        if (dir == NULL || dir[0] != '/') {
-            dir  = getenv("HOME");
+        if (n == 0u || dir[0] != '/') {
+            n    = env_dir("HOME", dir, sizeof dir);
             tail = "/.config/configforge";
         }
 #endif
     }
-    if (dir == NULL || dir[0] == '\0') {
+    if (n == 0u || n >= sizeof dir) {
         return 2;
     }
     n = cf_fmt(out, cap, "%s%s/profiles/%s.conf", dir, tail, profile);

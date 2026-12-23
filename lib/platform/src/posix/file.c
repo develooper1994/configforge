@@ -291,6 +291,17 @@ static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
     return 0;
 }
 
+/* Whether the owner may read and write the file, made so where it is not: a file
+   system that has no modes says it is, and is not asked to change one. */
+static int file_owner_rw(int fd) {
+    struct stat st;
+
+    if (fstat(fd, &st) != 0) {
+        return 0;
+    }
+    return ((st.st_mode & 0600) == 0600 || fchmod(fd, 0600) == 0) ? 1 : 0;
+}
+
 /* The temporary made, written, synced, given the original's mode and put in
    place: 1, or 0 with x->why set and whatever it holds still to be undone.
    Steps 1 to 6 are numbered as `fail_at` counts them. */
@@ -335,7 +346,9 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
 #if !defined(O_CLOEXEC)
     (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
 #endif
-    x->fp = fdopen(fd, "wb");
+    /* An umask that takes the owner's own bits would leave a file its owner cannot
+       open; an existing file's mode is set in step 4. */
+    x->fp = (exists || !narrow || file_owner_rw(fd)) ? fdopen(fd, "wb") : NULL;
     if (x->fp == NULL) {
         rc = errno;
         (void)close(fd);
