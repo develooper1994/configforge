@@ -492,16 +492,21 @@ static void scan_sql(cf_sink* out, pg_state* s, const q_scan* want) {
 
     cf_sink_puts(out, "SELECT ");
     for (i = 0; i < s->count; ++i) {
-        const pg_type* t = column_type(s, i);
+        const pg_type* t    = column_type(s, i);
+        const int      read = want->want == NULL || want->want[i];
 
         s->from[i] = -1;
-        if (t == NULL || (want->project && want->want != NULL && !want->want[i])) {
+        if (t == NULL || (want->project && !read)) {
             continue;
         }
         cf_sink_puts(out, (n == 0) ? "" : ", ");
         cf_sink_puts(out, PQgetvalue(s->desc, (int)i, 1));
         cf_sink_puts(out, t->as);
-        s->from[i] = n++;
+        /* Sent and not read: its values are nobody's to refuse. */
+        if (read) {
+            s->from[i] = n;
+        }
+        ++n;
     }
     /* count(*) reads no column. */
     cf_sink_puts(out, (n == 0) ? "NULL FROM " : " FROM ");

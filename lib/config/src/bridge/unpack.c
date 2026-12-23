@@ -16,11 +16,10 @@
 #include "configforge/cf_source.h"
 #if CF_WITH_COMPRESS
 #include "configforge/cf_compress.h"
-
-#include <string.h>
 #endif
 
 #include <stddef.h>
+#include <string.h>
 
 unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
                           const cf_codec* const* codecs, size_t ncodecs,
@@ -210,15 +209,44 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
 
 #else
 
-/* The other build writes to it. NOLINTNEXTLINE(readability-non-const-parameter) */
+/* Whether `path` ends in `ext`, which is in small letters, in any case. */
+static cf_bool up_ends(const char* path, const char* ext) {
+    const size_t n    = strlen(path);
+    const size_t len  = strlen(ext);
+    cf_bool      same = (n >= len) ? CF_TRUE : CF_FALSE;
+    size_t       i;
+
+    for (i = 0; same && (i < len); ++i) {
+        const char c = path[(n - len) + i];
+
+        same = ((((c >= 'A') && (c <= 'Z')) ? (char)(c + ('a' - 'A')) : c) == ext[i])
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
+    return same;
+}
+
+/* A name that says "compressed" gets no plain document (D-201). The other build
+   writes to `p`. NOLINTNEXTLINE(readability-non-const-parameter) */
 cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
                      cf_error* err) {
-    (void)path;
+    static const char known[][6] = {".gz", ".zst", ".zstd", ".xz", ".lz4"};
+    cf_bool           plain      = CF_TRUE;
+    size_t            i;
+
     (void)p;
     (void)n;
     (void)ar;
-    (void)err;
-    return CF_TRUE;
+    for (i = 0; plain && (path != NULL) && (i < (sizeof known / sizeof known[0]));
+         ++i) {
+        if (up_ends(path, known[i])) {
+            plain = cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                                 "'%s' names a compressed file: this build was "
+                                 "compiled without CF_WITH_COMPRESS",
+                                 path);
+        }
+    }
+    return plain;
 }
 
 const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,

@@ -940,20 +940,21 @@
 - cf_source_store 385-403
 - cf_source_store_error 405-413
 `lib/config/src/bridge/unpack.c`
-- cfi_unpack_flags 25-33
-- up_builtin 39-44
-- up_packer 47-52
-- up_find 56-68
-- cfi_unpack_inner 70-86
-- cfi_pack_for 88-111
-- up_named 114-127
-- up_skippable 131-136
-- up_shown 139-147
-- cfi_unpack 149-209
-- cfi_pack_for 214-222
-- cfi_unpack_inner 224-231
-- cfi_unpack 233-248
-- cfi_path_is_cfx_in 252-261
+- cfi_unpack_flags 24-32
+- up_builtin 38-43
+- up_packer 46-51
+- up_find 55-67
+- cfi_unpack_inner 69-85
+- cfi_pack_for 87-110
+- up_named 113-126
+- up_skippable 130-135
+- up_shown 138-146
+- cfi_unpack 148-208
+- up_ends 213-227
+- cfi_pack_for 231-250
+- cfi_unpack_inner 252-259
+- cfi_unpack 261-276
+- cfi_path_is_cfx_in 280-289
 `lib/config/src/bridge/unpack.h`
 - struct cfi_unpackers 13-16
 `lib/config/src/core/config.c`
@@ -3954,15 +3955,15 @@
 - column_type 394-400
 - describe 402-455
 - pg_open 457-483
-- scan_sql 489-521
-- explain 523-531
-- oid_of 534-543
-- pg_scan 545-595
-- big_endian 599-609
-- is_nan 613-618
-- pg_datum 623-660
-- pg_next 662-703
-- pg_close 705-718
+- scan_sql 489-526
+- explain 528-536
+- oid_of 539-548
+- pg_scan 550-600
+- big_endian 604-614
+- is_nan 618-623
+- pg_datum 628-665
+- pg_next 667-708
+- pg_close 710-723
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
