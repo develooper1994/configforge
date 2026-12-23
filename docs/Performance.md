@@ -623,7 +623,7 @@ section "Measured" of `docs/Maintaining.md` stay and are linked there.
 | An INI line's end by `memchr` | `ini/records` 1 MiB, GCC | 10408381 | 5112597 (-50.9%) | kept | batch 9 |
 | Blanks tested before breaks in `cf_text_skip` and `cf_text_blanks` | `json/whitespace` 1 MiB, GCC | 17939041 | 19679128 (+9.7%) | reverted | - |
 | A document node cleared by assignment, not `memset` | `cf_dom_read`, `json/array-huge` 1 MiB, GCC | 392627292 | 383793178 (-2.3%) | reverted: no difference in time | - |
-| An alias replayed inside another anchor is recorded by where its text already is, not copied again | yaml-aliases 1 MiB, instructions | 2731 M | 1528 M | kept | batch 10 |
+| An alias replayed inside another anchor is recorded by where its text already is, not copied again | `yaml/aliases` 1 MiB, GCC | 2730671789 | 1528336700 (-44%) | kept | batch 10 |
 
 <!-- bench:static:begin -->
 
