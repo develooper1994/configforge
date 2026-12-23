@@ -14,7 +14,6 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
-#include "configforge/cf_port.h"
 
 #include <stddef.h>
 
@@ -276,8 +275,11 @@ static void rx_named(rx_item* it, const rx_range* set, size_t count, cf_bool neg
 /* What an escape is, the place after its '\'. */
 static void rx_escape(rx_build* b, rx_item* it) {
     const size_t where = b->at - 1u;
-    const char   c     = (b->at < b->n) ? b->p[b->at] : '\0';
+    char         c     = '\0';
 
+    if (b->at < b->n) {
+        c = b->p[b->at];
+    }
     ++b->at;
     switch (c) {
     case 'd':
@@ -532,7 +534,7 @@ static void rx_alternative(rx_build* b, rx_group* g) {
 static void rx_close(rx_build* b, const rx_group* g) {
     size_t j = g->jumps;
 
-    while (j != 0u) {
+    while ((j != 0u) && (b->code != NULL)) {
         rx_inst* jump = &b->code[j - 1u];
 
         jump->x = (long)(b->used - (j - 1u));

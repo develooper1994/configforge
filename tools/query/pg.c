@@ -496,7 +496,14 @@ static void explain(const pg_state* s, const char* const* value, int n) {
 
 /* The types of the literals sent, by the oids that never change. */
 static Oid oid_of(q_push push) {
-    return (push == Q_PUSH_INT) ? 20u : (push == Q_PUSH_BOOL) ? 16u : 25u;
+    Oid oid = 25u; /* text */
+
+    if (push == Q_PUSH_INT) {
+        oid = 20u; /* int8 */
+    } else if (push == Q_PUSH_BOOL) {
+        oid = 16u;
+    }
+    return oid;
 }
 
 static int pg_scan(void* state, const q_scan* want, char* err, size_t cap) {

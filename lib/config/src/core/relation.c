@@ -327,14 +327,19 @@ static cf_bool relation_matches(const relation_view* w, const cf_rel* r,
     if ((c != NULL) && (c->value.type == CF_TYPE_TEXT)) {
         /* What a match needs goes with it, unless the arena is all there is. */
         const cf_allocator* heap = cf_arena_allocator(cf_ks_arena(w->ks));
-        cf_arena*           tmp  = (heap != NULL) ? cf_arena_new(heap, 0u) : NULL;
+        cf_arena*           room = cf_ks_arena(w->ks);
 
-        got = ((heap != NULL) && (tmp == NULL))
-                  ? CF_REGEX_MEMORY
-                  : cf_regex_match(r->regex, c->value.u.t.p, c->value.u.t.n,
-                                   w->ds->pattern_steps,
-                                   (tmp != NULL) ? tmp : cf_ks_arena(w->ks));
-        cf_arena_free(tmp);
+        if (heap != NULL) {
+            room = cf_arena_new(heap, 0u);
+        }
+        got = CF_REGEX_MEMORY;
+        if (room != NULL) {
+            got = cf_regex_match(r->regex, c->value.u.t.p, c->value.u.t.n,
+                                 w->ds->pattern_steps, room);
+        }
+        if (heap != NULL) {
+            cf_arena_free(room);
+        }
     }
     if (got == CF_REGEX_NONE) {
         return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,

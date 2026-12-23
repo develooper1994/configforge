@@ -97,6 +97,9 @@ static int filter(cf_arena* ar, const q_plan* p, const q_table* t,
     const char*   op = e->text;
 
     *why = NULL;
+    if (a == NULL) {
+        return 0;
+    }
     if (e->kind == QX_COMPARE && a->kind != QX_COLUMN) {
         const q_expr* side = a;
         a                  = v;

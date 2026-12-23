@@ -18,6 +18,7 @@
 #include "configforge/cf_explain.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_live.h"
+#include "configforge/cf_lock.h"
 #include "configforge/cf_log.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
