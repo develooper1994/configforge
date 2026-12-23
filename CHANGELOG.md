@@ -115,6 +115,28 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A negative zero is written `-0.0`; it was written `0.0`. Of two shortest texts as near to a real, the one ending in an even digit is written, as Python's `repr` does: 2 to the power -25 is `2.9802322387695312e-08`, not `...313e-08` (#337)
 - The TOML and INI tree writers refuse a name they cannot spell; TOML writes a name that is not a bare key in quotes, and `configforge codec convert` and `cf_format_holds` know it
 
+### Security
+
+Six faults of 2.1.0, each fixed in 2.2.0 and each tried on both versions.
+Moving to 2.2.0 is the fix; only the newest minor version receives them
+(SECURITY.md).
+
+- An included file could be outside the directory `root` names, when that
+  root is above the working directory (`..`): the path was checked only
+  against a root below it. A program that reads a document it does not trust
+  with `CF_EXT_INCLUDE` or `CF_EXT_IMPORT` and such a root is affected
+- Under `CF_TRUSTED_DIR` a file that a drop-in includes, and the directories
+  on the way to it, were not held to the drop-ins' rules, so a file another
+  user can write to could supply values
+- `${...}` of a key whose name is one letter from a sensitive one was put
+  into a key that is not sensitive, and `explain` and a report showed it
+- A schema's `writeOnly` that is not true or false (`"true"`, `[true]`) was
+  read as absent, so the key was not sensitive and its value was shown
+- A key's `policy` was judged by the first source of a rank: with two sources
+  of one rank, a source the policy does not name could set the key
+- With `CF_EXT_EXPR`, off by default, an expression opened inside another
+  (`${= ${=1} }`) in a document ended the program
+
 ## 2.1.0 — 2026-12-15
 
 ### Added
