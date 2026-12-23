@@ -126,28 +126,28 @@ static size_t env_dir(const char* name, char* out, size_t cap) {
    CONFIGFORGE_CONFIG_DIR, or configforge in the user's configuration
    directory. */
 static int profile_path(const char* profile, char* out, size_t cap) {
-    char        dir[PG_PATH];
     const char* tail = "";
-    size_t      n    = env_dir("CONFIGFORGE_CONFIG_DIR", dir, sizeof dir);
+    size_t      n    = env_dir("CONFIGFORGE_CONFIG_DIR", out, cap);
 
     if (n == 0u) {
 #if defined(_WIN32)
-        n    = env_dir("APPDATA", dir, sizeof dir);
+        n    = env_dir("APPDATA", out, cap);
         tail = "/configforge";
 #else
-        n    = env_dir("XDG_CONFIG_HOME", dir, sizeof dir);
+        n    = env_dir("XDG_CONFIG_HOME", out, cap);
         tail = "/configforge";
-        if (n == 0u || dir[0] != '/') {
-            n    = env_dir("HOME", dir, sizeof dir);
+        if (n == 0u || out[0] != '/') {
+            n    = env_dir("HOME", out, cap);
             tail = "/.config/configforge";
         }
 #endif
     }
-    if (n == 0u || n >= sizeof dir) {
+    if (n == 0u || n >= cap) {
         return 2;
     }
-    n = cf_fmt(out, cap, "%s%s/profiles/%s.conf", dir, tail, profile);
-    return (n < cap) ? 0 : 2;
+    return (cf_fmt(out + n, cap - n, "%s/profiles/%s.conf", tail, profile) < (cap - n))
+               ? 0
+               : 2;
 }
 
 static cf_config* profile_read(const q_entry* e, char* err, size_t cap) {
