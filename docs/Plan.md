@@ -398,7 +398,7 @@ of a card's CI.
 | 103 | [Y-17](plan/Y-asked.md#y-17) zstd through libzstd: CF_WITH_ZSTD | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16) | done (c5a2c676) |
 | 104 | [Y-18](plan/Y-asked.md#y-18) The sources read through the layer: flags, extensions, provenance, bindings | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a), [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17) | done (b1a7f3f6) |
 | 105 | [Y-21-m](plan/Y-asked.md#y-21-m) A built-in inflate for the embedded presets | 2.3.0 | large | [Y-16](plan/Y-asked.md#y-16), [Y-20](plan/Y-asked.md#y-20) | open |
-| 106 | [Y-22-m](plan/Y-asked.md#y-22-m) xz and lz4 frames | 2.3.0 | medium | [Y-17](plan/Y-asked.md#y-17) | open |
+| 106 | [Y-22-m](plan/Y-asked.md#y-22-m) xz and lz4 frames | 2.3.0 | medium | [Y-17](plan/Y-asked.md#y-17) | done (cb292483) |
 | 107 | [Y-23-m](plan/Y-asked.md#y-23-m) zstd dictionaries on a source | 2.3.0 | medium | [Y-18](plan/Y-asked.md#y-18), [Y-20](plan/Y-asked.md#y-20) | done (f0cc5467) |
 | 108 | [Y-19](plan/Y-asked.md#y-19) `configforge codec` through the layer, and a bomb corpus | 2.3.0 | small | [Y-18](plan/Y-asked.md#y-18) | done (519ff530) |
 | 109 | [Y-49](plan/Y-asked.md#y-49) `configforge codec train`: a zstd dictionary from a directory of files | 2.3.0 | small | [Y-23-m](plan/Y-asked.md#y-23-m), [Y-19](plan/Y-asked.md#y-19), [Y-17](plan/Y-asked.md#y-17) | parked: steps are written when the card opens |

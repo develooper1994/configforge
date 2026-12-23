@@ -896,7 +896,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-17
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (cb292483)
 * **decided**:
   * **Decided (whether to build, and which): both, xz first**, each its own option OFF by default and in every profile but `full`: `CF_WITH_LZMA` (liblzma) and `CF_WITH_LZ4` (liblz4); two commits on the one branch, xz then lz4. Configuration archives from distributions are xz; lz4 is for a program whose own files are lz4. **Rejected:** xz only or lz4 only (the second is the same pattern at little more cost, and the card is opened once); neither (leaves a common archive format unread).
   * **The shape**: as Y-17: `lib/compress/src/xz.c` (`name "xz"`, `.xz`, magic `fd 37 7a 58 5a 00`, `lzma_stream_decoder` with a `memlimit` whose default is 8 MiB (D-220: `CF_UNPACK_DEFAULT_*` in `cf_compress.h` beside the others, an option of the backend's `defaults`), `LZMA_CONCATENATED`, `lzma_version_number()` refusing `50060002` to `50060012`, i.e. 5.6.0 and 5.6.1, at run time as well as at configure time: `liblzma 5.6.0 and 5.6.1 are refused (CVE-2024-3094)`) and `lib/compress/src/lz4.c` (`name "lz4"`, `.lz4`, magic `04 22 4d 18`, `LZ4F_decompress` with a frame-size check against the bomb guard); fuzz target and fixtures for each; Dependencies rows. Errors (D-223) and refusal reasons as Y-17's.
