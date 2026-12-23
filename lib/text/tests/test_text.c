@@ -76,6 +76,40 @@ static void test_valid(void) {
     check(cf_text_utf8_valid("\xF4\x90\x80\x80", 4) == 0, "valid: past U+10FFFF");
 }
 
+/* The check reads words and pairs of words, and the decoder a sequence: every
+   first two bytes, whole and cut short, wherever they fall among them. */
+static void test_valid_places(void) {
+    char   b[40];
+    size_t at, n, want;
+    cf_u32 cp;
+    int    lead, next;
+    int    bad = 0;
+
+    for (lead = 0x7F; lead <= 0xFF; ++lead) {
+        for (next = 0x00; next <= 0xFF; next += (next == 0x3F) ? 0x30 : 1) {
+            for (at = 0; at < 20u; ++at) {
+                memset(b, 'a', sizeof b);
+                b[at]      = (char)lead;
+                b[at + 1u] = (char)next;
+                b[at + 2u] = (char)((next & 1) ? 0xBF : 0x80);
+                b[at + 3u] = (char)((next & 2) ? 0x80 : 'z');
+                for (n = at + 1u; n <= at + 20u; n += (n < at + 4u) ? 1u : 8u) {
+                    for (want = 0; want < n;) {
+                        const size_t k = cf_text_utf8_decode(b + want, b + n, &cp);
+
+                        if (k == 0) {
+                            break;
+                        }
+                        want += k;
+                    }
+                    bad += (cf_text_utf8_valid(b, n) == want) ? 0 : 1;
+                }
+            }
+        }
+    }
+    check(bad == 0, "valid: the decoder's answer at every place");
+}
+
 /* Every code point, the encoder's bytes read back by the decoder. */
 static void test_encode(void) {
     char   b[4];
@@ -205,6 +239,7 @@ int main(void) {
     test_decode_valid();
     test_decode_refused();
     test_valid();
+    test_valid_places();
     test_encode();
     test_hex();
     test_hash();

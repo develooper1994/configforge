@@ -9,6 +9,9 @@
 #                                                 CBOR (M-17)
 #   build-bench/bench/cf_bench lanes              the word backend of lanes
 #                                                 against its scalar loops (P-2)
+#   build-bench/bench/cf_bench lanes-simd         SSE2 or NEON forms of four of
+#                                                 its operations, against both
+#                                                 (P-13)
 #   build-bench/bench/cf_bench --emit-docs <dir>  the documents as files, which
 #                                                 bench/compare/ reads (P-1b)
 #   build-bench/bench/cf_bench replace <dir> [n]  n replaces of a 4 KiB file,
@@ -24,7 +27,7 @@ add_definitions(-DCF_INTERNAL_API=1)
 # lanes is compiled in unprefixed, so that `cf_bench lanes` measures the
 # library as a program would use it (lanes.c, P-2).
 include(${CMAKE_SOURCE_DIR}/lib/lanes/lanes_sources.cmake)
-add_executable(cf_bench bench.c lanes.c ${LANES_SOURCES})
+add_executable(cf_bench bench.c lanes.c lanes_simd.c ${LANES_SOURCES})
 target_compile_definitions(cf_bench PRIVATE ${LANES_DEFINITIONS})
 target_link_libraries(cf_bench PRIVATE configforge configforge_doctor)
 set_target_properties(
@@ -51,6 +54,9 @@ if(CMAKE_USE_PTHREADS_INIT AND NOT CF_SINGLE_THREADED)
   target_compile_definitions(cf_bench PRIVATE CF_BENCH_PTHREADS=1)
   target_link_libraries(cf_bench PRIVATE Threads::Threads)
 endif()
+
+# What `lanes-simd` measures answers as the loops do.
+add_test(NAME bench.lanes_simd COMMAND cf_bench lanes-simd --check)
 
 # The documents are the ones committed (bench/docs-1mib.fnv).
 add_test(

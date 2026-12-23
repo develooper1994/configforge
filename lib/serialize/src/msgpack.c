@@ -423,7 +423,8 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
 /* An extension (ext 8/16/32, fixext 1 to 16): refused by its type, which
    is read first, so the message names it. */
 static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
-    cf_u64 len, type;
+    cf_u64 len;
+    cf_u64 type = 0u;
 
     if (b >= 0xC7u && b <= 0xC9u) {
         static const size_t widths[] = {1, 2, 4};

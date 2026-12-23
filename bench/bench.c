@@ -2975,6 +2975,7 @@ static int run_ways(int argc, char** argv) {
 
 /* lanes.c: the word backend of lanes against its scalar loops (P-2). */
 int run_lanes(int argc, char** argv);
+int run_lanes_simd(int argc, char** argv);
 
 /* `cf_bench replace <dir> [count]`: count cf_file_replace calls of one 4 KiB
    file in dir (1000 by default), which the default options sync before the
@@ -3026,6 +3027,9 @@ int main(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "lanes") == 0) {
         return run_lanes(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "lanes-simd") == 0) {
+        return run_lanes_simd(argc, argv);
     }
     if (argc >= 2 && strcmp(argv[1], "replace") == 0) {
         return run_replace(argc, argv);

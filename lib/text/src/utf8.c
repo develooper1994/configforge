@@ -7,10 +7,10 @@
 
 #include "configforge/cf_text.h"
 
-#include "lanes/lanes.h"
 #include "configforge/cf_port.h"
 
 #include <stddef.h>
+#include <string.h>
 
 size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     const unsigned char* u;
@@ -55,8 +55,80 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     return k;
 }
 
+/* Eight bytes as they lie: only their top bits are asked for, all at once, so the
+   byte order means nothing. */
+#define UTF8_WORD 8u
+#define UTF8_TOP ((((cf_u64)0x80808080u) << 32) | (cf_u64)0x80808080u)
+
+static cf_u64 utf8_load(const char* p) {
+    cf_u64 w;
+
+    (void)memcpy((void*)&w, (const void*)p, sizeof w);
+    return w;
+}
+
+/* The bytes below 0x80 that begin at p, two words at a time while they last:
+   most documents are nothing else. */
+static size_t utf8_ascii(const char* p, size_t n) {
+    size_t i = 0u;
+
+    while (((n - i) >= (2u * UTF8_WORD)) &&
+           (((utf8_load(&p[i]) | utf8_load(&p[i + UTF8_WORD])) & UTF8_TOP) == 0u)) {
+        i += 2u * UTF8_WORD;
+    }
+    while (((n - i) >= UTF8_WORD) && ((utf8_load(&p[i]) & UTF8_TOP) == 0u)) {
+        i += UTF8_WORD;
+    }
+    while ((i < n) && ((unsigned char)p[i] < 0x80u)) {
+        ++i;
+    }
+    return i;
+}
+
+/* The length of the sequence that begins at p, whose first byte is not below
+   0x80, or 0: cf_text_utf8_decode's answer without the code point. */
+static size_t utf8_length(const unsigned char* p, size_t n) {
+    size_t k = 0u;
+
+    if ((n >= 2u) && ((p[1] & 0xC0u) == 0x80u)) {
+        const unsigned char a = p[0];
+        const unsigned char b = p[1];
+
+        if (a < 0xE0u) {
+            k = (a >= 0xC2u) ? 2u : 0u;
+        } else if ((n >= 3u) && ((p[2] & 0xC0u) == 0x80u)) {
+            if (a < 0xF0u) {
+                /* no overlong form, no surrogate */
+                k = (((a == 0xE0u) && (b < 0xA0u)) || ((a == 0xEDu) && (b > 0x9Fu)))
+                        ? 0u
+                        : 3u;
+            } else if ((a <= 0xF4u) && (n >= 4u) && ((p[3] & 0xC0u) == 0x80u)) {
+                /* no overlong form, nothing above U+10FFFF */
+                k = (((a == 0xF0u) && (b < 0x90u)) || ((a == 0xF4u) && (b > 0x8Fu)))
+                        ? 0u
+                        : 4u;
+            } else {
+                /* no lead byte, or cut off */
+            }
+        } else {
+            /* cut off */
+        }
+    }
+    return k;
+}
+
 size_t cf_text_utf8_valid(const char* p, size_t n) {
-    return lanes_scalar()->utf8_valid((const unsigned char*)p, n);
+    size_t i = utf8_ascii(p, n);
+    size_t k = 1u;
+
+    while ((i < n) && (k != 0u)) {
+        k = utf8_length((const unsigned char*)&p[i], n - i);
+        i += k;
+        if ((i < n) && ((unsigned char)p[i] < 0x80u)) {
+            i += utf8_ascii(&p[i], n - i);
+        }
+    }
+    return i;
 }
 
 size_t cf_text_utf8_encode(cf_u32 cp, char out[4]) {
