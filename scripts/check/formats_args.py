@@ -201,7 +201,8 @@ def types(root, build, files, where):
     # The build's commands may name the tree through a link.
     names = sorted({os.path.abspath(root), os.path.realpath(root)}, reverse=True)
     root = os.path.realpath(root)
-    commands = commands_of(os.path.realpath(build), root)
+    build = os.path.realpath(build)  # the compiler runs in another directory
+    commands = commands_of(build, root)
     if not commands:
         return ["no source of lib/ or tools/ is in compile_commands.json"], 0
     scratch = tempfile.mkdtemp(prefix="formats-", dir=build)

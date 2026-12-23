@@ -56,12 +56,13 @@ class Formats(unittest.TestCase):
             ]
             entry = {"directory": str(root), "file": str(path), "arguments": command}
             (root / "build/compile_commands.json").write_text(json.dumps([entry]))
-            more = ["--types", str(root / "build")] if types else []
+            more = ["--types", "build"] if types else []
             done = subprocess.run(
                 [sys.executable, str(SCRIPT), str(root), *more],
                 capture_output=True,
                 text=True,
                 check=False,
+                cwd=root,
             )
             left = sorted(p.name for p in (root / "build").iterdir())
             self.assertEqual(left, ["compile_commands.json"])
