@@ -178,6 +178,8 @@ gets reopened every six months.
 | [D-119](decisions/D-119.md) | The sample file and the man page are written from the contract | — | **Decided** |
 | [D-127](decisions/D-127.md) | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
 | [D-128](decisions/D-128.md) | An override file is a file source that cf_write commits to | — | **Decided** (D-225); built in F-2a. |
+| [D-129](decisions/D-129.md) | A document edit is a splice, and it is checked by reading it back | — | Built: the engine, F-3a. |
+| [D-130](decisions/D-130.md) | What a wave 6 editor changes, adds and removes | — | Built: the engine's part, F-3a. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
 | [D-135](decisions/D-135.md) | Other parsers' weaknesses are rows, each with a test (K-2) | — | Built: K-2b. |
 | [D-136](decisions/D-136.md) | A proof names its bound, and stands on the library's own code (K-3) | — | Built: K-3a, K-3b. |
@@ -257,6 +259,7 @@ gets reopened every six months.
 | [D-252](decisions/D-252.md) | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | — | Built: no card (the version that opens 2.2.0). |
 | [D-253](decisions/D-253.md) | The CWE table is a page of rows a gate reads | — | Built: L-29. |
 | [D-254](decisions/D-254.md) | 2.3.0 promises the sixteen functions that were experimental in 2.2 | — | Built: no card (the version that opens 2.3.0). |
+| [D-255](decisions/D-255.md) | 2.4.0 promises the three functions that were experimental in 2.3 | — | Built: no card (the version that opens 2.4.0). |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

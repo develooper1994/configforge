@@ -91,6 +91,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 20
 - [`cf_define.h`](#cf_defineh) - 35
+- [`cf_docedit_engine.h`](#cf_docedit_engineh) - 4
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_dom.h`](#cf_domh) - 11
 - [`cf_edit.h`](#cf_edith) - 9
@@ -336,10 +337,8 @@ The macro below passes the size known to the caller.
 Guarantee: nothrow. A NULL `o` is ignored.
 
 ```c
-CF_EXPERIMENTAL(2, 3) void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
+CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
 ```
-
-Experimental since 2.3: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1044).
 
@@ -366,10 +365,8 @@ that does not reach `flags` (a member is read only where `size` reaches it).
 Guarantee: basic. the failure is held by the builder; cf_builder_create reports it.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 3) cf_bool cf_builder_overrides(cf_builder* b, const char* name, int         rank, const char* path);
+CF_NODISCARD CF_API cf_bool cf_builder_overrides(cf_builder* b, const char* name, int rank, const char* path);
 ```
-
-Experimental since 2.3: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_overrides` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L990).
 
@@ -666,10 +663,8 @@ Guarantee: basic. the builder stays valid and holds its first failure, this one 
 cf_builder_create reports it.
 
 ```c
-CF_EXPERIMENTAL(2, 3) cf_bool cf_builder_pattern_budget(cf_builder* b, unsigned long steps);
+CF_NODISCARD CF_API cf_bool cf_builder_pattern_budget(cf_builder* b, unsigned long steps);
 ```
-
-Experimental since 2.3: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_pattern_budget` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1449).
 
@@ -2495,6 +2490,76 @@ Give the command-line source the key list, which is what unlocks
 a value, because nothing else can be parsed correctly.
 Guarantee: nothrow. As cf_source_env_defs.
 
+## cf_docedit_engine.h
+
+cf_docedit_engine.h - a document changed in its own bytes (wave 6, F-3a,
+D-129, D-130). Internal: every function is under CF_INTERNAL_API.
+
+A change is spliced into the document by its format's editor, which
+starts at the place the reader gave the value and touches nothing else,
+so comments, spacing and line endings stay. An editor is not trusted: the
+result is read back after each change, and is given to the caller only
+when it holds the document as it was with that change and no other.
+
+CBOR and MessagePack have no layout to keep and no editor: they are
+written again through their encoder, and checked the same way.
+
+Each change reads the document once: O(size times changes).
+
+```c
+CF_API const cf_doc_editor* cfi_doc_editor(const char* format);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_doc_editor` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L23).
+
+The editor of the format called `format`, NULL when it has none.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_doc_splice(cf_doc_text* t, size_t from, size_t to, const char* bytes, size_t n);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_doc_splice` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L41).
+
+The bytes from..to (to not among them) replaced by the `n` at `bytes`,
+which are not the text's own. CF_FALSE, and t->failed, for a pair out of
+range or reversed, an editor's fault, and for no room.
+Guarantee: strong. The text is as it was on CF_FALSE.
+
+```c
+CF_API size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_doc_find` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L28).
+
+The index of the value at `key`, or 0, the document's own, for none.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blob* in, const cf_doc_change* ch, size_t count, const cf_allocator* alloc, char** out, size_t* n, cf_error* err);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L739).
+
+`count` changes made one after another in the document `in`, read through
+`codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())
+and the caller's to release, a NUL after them, and their number in *n.
+`ed` NULL is a format with no editor. Removing a value that is not there
+and setting one to what it is change nothing.
+Refused, CF_E_KEY: a key that is a table or an array, one inside a value,
+one given more than once. CF_E_CAPABILITY: a format that cannot be edited
+or cannot hold the value, and an array's length changed. CF_E_SOURCE: a
+document the reader refuses, and an edit the check refuses.
+Guarantee: strong. *out is NULL and nothing is allocated on CF_FALSE.
+
 ## cf_doctor.h
 
 cf_doctor.h - ConfigForge Doctor's rules, as a library.
@@ -2859,7 +2924,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L580).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L584).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events

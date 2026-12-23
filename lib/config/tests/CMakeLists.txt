@@ -71,6 +71,7 @@ set(CF_UNIT_TESTS
     test_properties
     test_weaknesses
     test_write
+    test_docedit
     test_overrides
     test_registry
     test_preferences

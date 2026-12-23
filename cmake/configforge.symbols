@@ -63,6 +63,8 @@ cf_builder_memory
 cf_builder_numbers
 cf_builder_on_invalid
 cf_builder_open
+cf_builder_overrides
+cf_builder_pattern_budget
 cf_builder_preferences
 cf_builder_real real
 cf_builder_registry
@@ -160,6 +162,7 @@ cf_feature_count
 cf_file_options_init
 cf_file_replace
 cf_file_source_options_init
+cf_file_source_options_init_sized
 cf_file_writer_close
 cf_file_writer_flush
 cf_file_writer_open

@@ -3,6 +3,16 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.4.0 — unreleased
+
+### Added
+
+- An internal engine that changes a document in its own bytes: a value set, added or removed is spliced in at the place the reader gives, and the result is returned only when it reads back as the document with that change and no other. CBOR and MessagePack are written again and checked the same way. No format has its editor yet (wave 6; F-3a, D-129, D-130)
+
+### Changed
+
+- `cf_file_source_options_init_sized`, `cf_builder_overrides` and `cf_builder_pattern_budget`, experimental in 2.3, are promised unchanged (D-255)
+
 ## 2.3.0 — unreleased
 
 ### Added

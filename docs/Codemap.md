@@ -460,49 +460,49 @@
 - #define CF_EXT_EXPR 224
 - struct cf_include_loader 233-238
 - struct cf_file_source_options 279-293
-- #define cf_file_source_options_init 305
-- #define CF_BUILDER_CODECS 397
-- struct cf_limit_options 572-576
-- cf_define_b_ 642-644
-- cf_define_i_ 645-647
-- cf_define_t_ 648-650
-- cf_define_r_ 652-654
-- #define CF_DEFINE_REAL_ 655
-- #define CF_DEFINE_REAL_ 657
-- #define CF_DEFINE 659
-- cf_define_tl_ 682-692
-- #define CF_C11_KEY_ 701
-- #define CF_C11_RANGE_ 704
-- #define CF_C11_LEN_ 710
-- #define CF_C11_DEFAULTED_ 717
-- #define CF_C11_CHECKED_ 720
-- #define CF_DEFINE_INT 727
-- #define CF_DEFINE_TEXT 732
-- typedef cf_error_handler 762
-- struct cf_error_options 766-774
-- enum cf_sizing 834-838
-- struct cf_sizing_options 840-845
-- #define CF_UNDERFLOW_ZERO 871
-- #define CF_UNDERFLOW_REFUSE 872
-- #define CF_NONFINITE_REFUSE 873
-- #define CF_NONFINITE_ACCEPT 874
-- #define CF_OVERFLOW_REFUSE 877
-- #define CF_OVERFLOW_TEXT 878
-- struct cf_number_options 884-891
-- cf_get_int_ 1009-1019
-- cf_get_long_ 1020-1030
-- cf_get_llong_ 1031-1038
-- cf_get_bool_ 1039-1046
-- cf_get_text_ 1047-1050
-- #define CF_GET_REAL_ 1052
-- #define CF_GET_REAL_ 1054
-- #define cf_get 1056
-- enum cf_misread_kind 1083-1086
-- enum cf_change 1138-1143
-- typedef cf_diff_fn 1150
-- struct cf_serve_options 1260-1264
-- #define CF_SERVE_OPTIONS_INIT 1267
-- typedef cf_watcher 1508
+- #define cf_file_source_options_init 304
+- #define CF_BUILDER_CODECS 394
+- struct cf_limit_options 569-573
+- cf_define_b_ 639-641
+- cf_define_i_ 642-644
+- cf_define_t_ 645-647
+- cf_define_r_ 649-651
+- #define CF_DEFINE_REAL_ 652
+- #define CF_DEFINE_REAL_ 654
+- #define CF_DEFINE 656
+- cf_define_tl_ 679-689
+- #define CF_C11_KEY_ 698
+- #define CF_C11_RANGE_ 701
+- #define CF_C11_LEN_ 707
+- #define CF_C11_DEFAULTED_ 714
+- #define CF_C11_CHECKED_ 717
+- #define CF_DEFINE_INT 724
+- #define CF_DEFINE_TEXT 729
+- typedef cf_error_handler 759
+- struct cf_error_options 763-771
+- enum cf_sizing 831-835
+- struct cf_sizing_options 837-842
+- #define CF_UNDERFLOW_ZERO 868
+- #define CF_UNDERFLOW_REFUSE 869
+- #define CF_NONFINITE_REFUSE 870
+- #define CF_NONFINITE_ACCEPT 871
+- #define CF_OVERFLOW_REFUSE 874
+- #define CF_OVERFLOW_TEXT 875
+- struct cf_number_options 881-888
+- cf_get_int_ 1006-1016
+- cf_get_long_ 1017-1027
+- cf_get_llong_ 1028-1035
+- cf_get_bool_ 1036-1043
+- cf_get_text_ 1044-1047
+- #define CF_GET_REAL_ 1049
+- #define CF_GET_REAL_ 1051
+- #define cf_get 1053
+- enum cf_misread_kind 1080-1083
+- enum cf_change 1135-1140
+- typedef cf_diff_fn 1147
+- struct cf_serve_options 1257-1261
+- #define CF_SERVE_OPTIONS_INIT 1264
+- typedef cf_watcher 1505
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-49
 - typedef dir_name 62
@@ -2257,6 +2257,13 @@
 - cf_fmt 326-339
 - cf_fmt_append 341-363
 - cf_port_description 369-379
+`lib/serialize/include/configforge/cf_docedit_engine.h`
+- #define CONFIGFORGE_CF_DOCEDIT_ENGINE_H 18
+- enum cf_doc_op 29-37
+- struct cf_doc_pos 41-52
+- #define CF_DOC_NOWHERE 54
+- struct cf_doc_text 57-63
+- struct cf_doc_editor 69-73
 `lib/serialize/include/configforge/cf_dom.h`
 - #define CONFIGFORGE_CF_DOM_H 25
 - typedef cf_dom 33
@@ -2452,6 +2459,43 @@
 `lib/serialize/src/doc_sink_internal.h`
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
+`lib/serialize/src/docedit.c`
+- cfi_doc_editor 23-26
+- cfi_doc_find 28-39
+- cfi_doc_splice 41-79
+- struct doc_view 84-90
+- view_free 92-97
+- no_room 99-101
+- view_path 104-134
+- view_add 136-174
+- view_list 177-203
+- view_bytes 208-234
+- view_read 236-252
+- same_path 254-256
+- path_holds 259-262
+- struct doc_format 265-270
+- same_value 272-293
+- has_type 296-314
+- set_as 317-329
+- struct doc_place 332-338
+- place_of 340-361
+- value_fits 364-390
+- change_look 393-434
+- same_node 440-450
+- is_added 454-476
+- would_change 478-483
+- change_check 487-532
+- put_added 541-559
+- put_events 562-600
+- rewrite_pass 602-609
+- rewrite 611-639
+- rewritten 643-663
+- rewrite 667-675
+- rewritten 677-681
+- change_make 686-720
+- give 723-737
+- cfi_docedit 739-788
+- cfi_docedit 792-806
 `lib/serialize/src/dom.c`
 - struct dom_names 30-34
 - struct cf_dom_node 36-52
@@ -2482,7 +2526,8 @@
 - cf_dom_find 412-424
 - cf_dom_value 426-432
 - cf_dom_at 434-444
-- dom_put 447-455
+- cfi_dom_textual 446-448
+- dom_put 451-459
 `lib/serialize/src/ini.c`
 - struct ini_scan 48-53
 - ini_lf_end 56-60
