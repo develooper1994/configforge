@@ -2280,7 +2280,7 @@ CF_API const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_find` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1020).
+Implementation: [`cf_defset_find` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1022).
 
 Authored descriptors are returned for exact keys. A declared list's
 count and canonical decimal indices return immutable scalar
@@ -2293,7 +2293,7 @@ CF_API const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_list` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1045).
+Implementation: [`cf_defset_list` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1047).
 
 The declared list containing a key, including its root. Unlike find,
 this also finds a list whose caller supplied an invalid member name,
@@ -2306,7 +2306,7 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1400).
+Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1402).
 
 The fingerprint of `ks` under these definitions (cf_fingerprint): as
 cf_ks_digest, except that a key defined CF_SENSITIVE enters by its
@@ -2321,7 +2321,7 @@ CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1301), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1314), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1330).
+Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1303), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1316), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1332).
 
 ```c
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf, size_t cap);
@@ -2329,7 +2329,7 @@ CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace*
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1407).
+Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1409).
 
 The fingerprint of `ks` as text, of the kind `ds` was given
 (cf_builder_fingerprint; FNV-1a when `ds` is NULL). With a function of
@@ -2340,7 +2340,7 @@ CF_API cf_u64 cf_fingerprint_seed(void);
 CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char* type, const char* text, size_t n);
 ```
 
-Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1255), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1261).
+Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1257), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1263).
 
 The fingerprint a step at a time, for a reader that holds keys as text -
 Doctor, recomputing a report's - and not as a key space: start from the
@@ -2357,7 +2357,7 @@ CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_count` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1050), [`cf_defset_at` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1054).
+Implementation: [`cf_defset_count` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1052), [`cf_defset_at` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1056).
 
 ```c
 CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t keylen, size_t* distance);
@@ -2365,7 +2365,7 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1204).
+Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1206).
 
 Nearest defined key by edit distance, or NULL when nothing is close.
 This is what turns "unknown key server.pot" into "did you mean
@@ -2522,7 +2522,7 @@ read back as the document with those changes and no other (CF_E_SOURCE).
 CF_API void cf_docedit_options_init(cf_docedit_options* o);
 ```
 
-Implementation: [`cf_docedit_options_init` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L14).
+Implementation: [`cf_docedit_options_init` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L18).
 
 Every member's default, and `size`. NULL options in the calls below are these.
 Guarantee: nothrow. A NULL `o` does nothing.
@@ -2531,7 +2531,7 @@ Guarantee: nothrow. A NULL `o` does nothing.
 CF_NODISCARD CF_API cf_bool cf_docedit_bytes(const char* format, const char* in, size_t n, const cf_doc_change* ch, size_t count, char** out, size_t* outn, const cf_docedit_options* o, cf_error*                 err);
 ```
 
-Implementation: [`cf_docedit_bytes` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L83).
+Implementation: [`cf_docedit_bytes` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L87).
 
 `count` changes made one after another in the `n` bytes at `in`, a document in
 the format called `format` ("toml"); the new bytes in *out, a NUL after them,
@@ -2544,7 +2544,7 @@ Guarantee: strong. *out is NULL and nothing is allocated on failure.
 CF_API void cf_docedit_free(char* out);
 ```
 
-Implementation: [`cf_docedit_free` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L126).
+Implementation: [`cf_docedit_free` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L130).
 
 What cf_docedit_bytes gave, released.
 Guarantee: nothrow. NULL does nothing.
@@ -2553,7 +2553,7 @@ Guarantee: nothrow. NULL does nothing.
 CF_NODISCARD CF_API cf_docedit* cf_docedit_open(const char* path, const char* format, const cf_docedit_options* o, cf_error*                 err);
 ```
 
-Implementation: [`cf_docedit_open` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L130).
+Implementation: [`cf_docedit_open` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L134).
 
 `path` read, and read through its codec, so that a file that is no document is
 refused here. `format` NULL: told by the name and then by the content.
@@ -2566,7 +2566,7 @@ CF_NODISCARD CF_API cf_bool cf_docedit_set_bool(cf_docedit* e, const char* key, 
 CF_NODISCARD CF_API cf_bool cf_docedit_set_real(cf_docedit* e, const char* key, double value);
 ```
 
-Implementation: [`cf_docedit_set_text` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L242), [`cf_docedit_set_int` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L254), [`cf_docedit_set_bool` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L261), [`cf_docedit_set_real` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L269).
+Implementation: [`cf_docedit_set_text` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L246), [`cf_docedit_set_int` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L258), [`cf_docedit_set_bool` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L265), [`cf_docedit_set_real` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L273).
 
 A value of that type set, whatever type was there. Strings are copied. CF_FALSE
 for a NULL argument or no memory, which commit reports.
@@ -2576,7 +2576,7 @@ Guarantee: basic. The changes before it stay.
 CF_NODISCARD CF_API cf_bool cf_docedit_unset(cf_docedit* e, const char* key);
 ```
 
-Implementation: [`cf_docedit_unset` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L277).
+Implementation: [`cf_docedit_unset` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L281).
 
 The key removed.
 Guarantee: basic. As cf_docedit_set_text.
@@ -2585,7 +2585,7 @@ Guarantee: basic. As cf_docedit_set_text.
 CF_API size_t cf_docedit_count(const cf_docedit* e);
 ```
 
-Implementation: [`cf_docedit_count` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L281).
+Implementation: [`cf_docedit_count` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L285).
 
 How many changes are gathered.
 Guarantee: nothrow. 0 for NULL.
@@ -2594,7 +2594,7 @@ Guarantee: nothrow. 0 for NULL.
 CF_NODISCARD CF_API cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err);
 ```
 
-Implementation: [`cf_docedit_commit` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L285).
+Implementation: [`cf_docedit_commit` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L289).
 
 Every change made and the file replaced whole (as cf_file_replace does, with
 what it refuses: a symbolic link is one). A document that comes out as it was is
@@ -2606,7 +2606,7 @@ Guarantee: strong. The file is as it was on failure.
 CF_API void cf_docedit_abort(cf_docedit* e);
 ```
 
-Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L311).
+Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L315).
 
 The changes dropped and `e` freed; nothing is written.
 Guarantee: nothrow. NULL does nothing.

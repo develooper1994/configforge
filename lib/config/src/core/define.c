@@ -1008,8 +1008,10 @@ static const cf_def* defset_projected(const cf_defset* ds, const char* key,
         return NULL;
     }
     for (; i < keylen; ++i) {
-        unsigned digit = (unsigned char)key[i] - (unsigned)'0';
-        if (digit > 9 || index > ((cf_u64)CF_I64_MAX - digit) / 10) {
+        const unsigned char c     = (unsigned char)key[i];
+        const unsigned      digit = (c > '0') ? (c - (unsigned)'0') : 0u;
+
+        if (c < '0' || c > '9' || index > ((cf_u64)CF_I64_MAX - digit) / 10) {
             return NULL;
         }
         index = index * 10 + digit;

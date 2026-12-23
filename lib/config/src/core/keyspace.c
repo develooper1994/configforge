@@ -1276,7 +1276,7 @@ cf_bool cfi_near(const void* table, size_t n, cfi_near_cmp cmp, const char* key,
                  size_t keylen, size_t* walk, size_t* found) {
     size_t lo   = 0;
     size_t hi   = n;
-    size_t i    = (*walk < n) ? *walk : (n - 1u);
+    size_t i    = (*walk < n) ? *walk : ((n != 0u) ? (n - 1u) : 0u);
     int    step = 0; /* the first two looks are at the place and beside it */
 
     while (lo < hi) {

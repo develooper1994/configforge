@@ -1188,32 +1188,32 @@
 - defset_inherit_sensitive 897-939
 - defset_exact 941-975
 - defset_list_projection 978-990
-- defset_projected 993-1018
-- cf_defset_find 1020-1024
-- defset_near_cmp 1026-1031
-- cfi_defset_near 1033-1043
-- cf_defset_list 1045-1048
-- cf_defset_count 1050-1052
-- cf_defset_at 1054-1059
-- edit_distance 1077-1121
-- nearest_cutoff 1125-1134
-- cfi_defset_secrets 1136-1157
-- cfi_defset_nearest_secret 1159-1188
-- entry_secret_as 1190-1197
-- cfi_entry_secret 1199-1202
-- cf_defset_nearest 1204-1229
-- fp_mix 1242-1253
-- cf_fingerprint_seed 1255-1257
-- cf_fingerprint_step 1261-1269
-- fp_update 1274-1280
-- fp_sha_field 1282-1297
-- cf_fp_begin 1301-1311
-- cf_fp_entry 1314-1325
-- cf_fp_text 1330-1367
-- fp_walk 1370-1398
-- cf_defset_fingerprint 1400-1405
-- cf_defset_fingerprint_text 1407-1423
-- cfi_defset_fingerprint_store 1425-1440
+- defset_projected 993-1020
+- cf_defset_find 1022-1026
+- defset_near_cmp 1028-1033
+- cfi_defset_near 1035-1045
+- cf_defset_list 1047-1050
+- cf_defset_count 1052-1054
+- cf_defset_at 1056-1061
+- edit_distance 1079-1123
+- nearest_cutoff 1127-1136
+- cfi_defset_secrets 1138-1159
+- cfi_defset_nearest_secret 1161-1190
+- entry_secret_as 1192-1199
+- cfi_entry_secret 1201-1204
+- cf_defset_nearest 1206-1231
+- fp_mix 1244-1255
+- cf_fingerprint_seed 1257-1259
+- cf_fingerprint_step 1263-1271
+- fp_update 1276-1282
+- fp_sha_field 1284-1299
+- cf_fp_begin 1303-1313
+- cf_fp_entry 1316-1327
+- cf_fp_text 1332-1369
+- fp_walk 1372-1400
+- cf_defset_fingerprint 1402-1407
+- cf_defset_fingerprint_text 1409-1425
+- cfi_defset_fingerprint_store 1427-1442
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -2557,26 +2557,26 @@
 - cf_check_file 464-468
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/doc_comments.c`
-- struct dc_cut 30-37
-- dc_keep 39-45
-- dc_blank 49-51
-- dc_line_end 54-59
-- dc_cut_out 63-97
-- dc_bom 102-107
-- dc_string 114-131
-- dc_json5 136-162
-- dc_toml 166-188
-- dc_line 195-212
-- dc_lines 215-249
-- dc_gap 257-271
-- struct dc_yaml 273-276
-- dc_node 278-291
-- dc_alias 293-301
-- dc_place 303-308
-- dc_work 310-312
-- dc_yaml_cut 314-333
-- cfi_doc_uncomment 337-384
-- typedef cfi_doc_comments_unused 388
+- struct dc_cut 34-41
+- dc_keep 43-49
+- dc_blank 53-55
+- dc_line_end 58-63
+- dc_cut_out 67-101
+- dc_bom 106-111
+- dc_string 118-135
+- dc_json5 140-166
+- dc_toml 170-192
+- dc_line 199-216
+- dc_lines 219-253
+- dc_gap 261-275
+- struct dc_yaml 277-280
+- dc_node 282-295
+- dc_alias 297-305
+- dc_place 307-312
+- dc_work 314-316
+- dc_yaml_cut 318-337
+- cfi_doc_uncomment 341-388
+- typedef cfi_doc_comments_unused 392
 `lib/serialize/src/doc_sink_internal.h`
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
@@ -2643,37 +2643,37 @@
 - cfi_doc_home 1213-1219
 - cfi_doc_splice 1221-1229
 `lib/serialize/src/docedit_api.c`
-- cf_docedit_options_init 14-20
-- struct cf_docedit 27-38
-- docedit_options 40-54
-- docedit_codec 57-70
-- docedit_make 73-81
-- cf_docedit_bytes 83-116
-- docedit_release 118-124
-- cf_docedit_free 126-128
-- cf_docedit_open 130-183
-- docedit_refuse 185-192
-- docedit_put 195-240
-- cf_docedit_set_text 242-252
-- cf_docedit_set_int 254-259
-- cf_docedit_set_bool 261-266
-- cf_docedit_set_real 269-274
-- cf_docedit_unset 277-279
-- cf_docedit_count 281-283
-- cf_docedit_commit 285-309
-- cf_docedit_abort 311-316
-- docedit_none 321-325
-- cf_docedit_bytes 327-343
-- cf_docedit_free 345-347
-- cf_docedit_open 349-356
-- cf_docedit_set_text 358-363
-- cf_docedit_set_int 365-370
-- cf_docedit_set_bool 372-377
-- cf_docedit_set_real 380-385
-- cf_docedit_unset 388-392
-- cf_docedit_count 394-397
-- cf_docedit_commit 399-402
-- cf_docedit_abort 404-406
+- cf_docedit_options_init 18-24
+- struct cf_docedit 31-42
+- docedit_options 44-58
+- docedit_codec 61-74
+- docedit_make 77-85
+- cf_docedit_bytes 87-120
+- docedit_release 122-128
+- cf_docedit_free 130-132
+- cf_docedit_open 134-187
+- docedit_refuse 189-196
+- docedit_put 199-244
+- cf_docedit_set_text 246-256
+- cf_docedit_set_int 258-263
+- cf_docedit_set_bool 265-270
+- cf_docedit_set_real 273-278
+- cf_docedit_unset 281-283
+- cf_docedit_count 285-287
+- cf_docedit_commit 289-313
+- cf_docedit_abort 315-320
+- docedit_none 325-329
+- cf_docedit_bytes 331-347
+- cf_docedit_free 349-351
+- cf_docedit_open 353-360
+- cf_docedit_set_text 362-367
+- cf_docedit_set_int 369-374
+- cf_docedit_set_bool 376-381
+- cf_docedit_set_real 384-389
+- cf_docedit_unset 392-396
+- cf_docedit_count 398-401
+- cf_docedit_commit 403-406
+- cf_docedit_abort 408-410
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`

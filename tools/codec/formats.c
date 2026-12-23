@@ -135,7 +135,7 @@ static void print_row(const char* name, const char* ext, const char* kind,
     } else {
         printf("%-11s %-22s %s", name, ext, kind);
         if (reads[0] != '\0') {
-            printf("; as %s", reads);
+            printf(" (as %s)", reads);
         }
     }
     if (show_tags) {

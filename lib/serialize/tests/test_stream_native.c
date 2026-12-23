@@ -72,7 +72,7 @@ static void fill(bytes* b, const char* unit, size_t n) {
 
 typedef struct heard {
     cf_bool  ok;
-    cf_u64   events; /* FNV-1a */
+    cf_u64   events; /* a checksum of what was heard */
     int      code;
     int      reason;
     size_t   offset;
@@ -86,7 +86,11 @@ static void fold(heard* h, const void* p, size_t n) {
     size_t               i;
 
     for (i = 0; i < n; ++i) {
-        h->events = (h->events ^ c[i]) * (((cf_u64)0x100u << 32) + 0x1b3u);
+        /* Two sums under 2^32, as Adler has them, so that nothing wraps. */
+        const cf_u64 lo = ((h->events & 0xFFFFFFFFu) + c[i] + 1u) % 4294967291u;
+        const cf_u64 hi = ((h->events >> 32) + lo) % 4294967291u;
+
+        h->events = (hi << 32) | lo;
     }
 }
 
