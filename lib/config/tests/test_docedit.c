@@ -147,7 +147,7 @@ static void edits(const cf_codec* c, const cf_doc_editor* ed, const char* doc,
 
     cf_blob_mem(&in, doc, strlen(doc), "doc");
     if (!cfi_docedit(c, ed, &in, ch, count, NULL, &out, &n, &err)) {
-        fprintf(stderr, "%s: %s\n", what, err.message);
+        printf("%s: %s\n", what, err.message);
         check(0, what);
         cf_error_clear(&err);
         return;
@@ -371,6 +371,8 @@ static void test_rewritten(const char* format) {
  * JSON and JSON5
  * ------------------------------------------------------------------ */
 
+/* A document a string, on several lines of the source.
+   NOLINTBEGIN(bugprone-suspicious-missing-comma) */
 static const char* const js_docs[] = {
     "{\"a\":1,\"b\":{\"x\":true,\"y\":\"t\"},\"c\":[1,2]}",
     "{\n  \"a\": 1,\n  \"b\": {\n    \"x\": -2.5e3,\n    \"y\": null\n  },\n"
@@ -392,6 +394,8 @@ static const char* const js5_docs[] = {"// top\n{\n  // before a\n  a: 1, // of 
                                        "a\xC2\xA0:\xC2\xA0"
                                        "1\xC2\xA0,\xC3\xB6:\xC2\xA0"
                                        "2\v,\fc:3\xE2\x80\xA8}"};
+
+/* NOLINTEND(bugprone-suspicious-missing-comma) */
 
 /* Whether `s` is `of` with some bytes left out. */
 static cf_bool is_part(const char* s, const char* of) {
@@ -493,10 +497,10 @@ static void sweep_node(sweep* w, const cf_dom_node* n, const char* path,
         cf_bool     arr  = (cf_dom_kind(n) == CF_DOM_ARRAY) ? CF_TRUE : in_array;
 
         if (cf_dom_kind(n) == CF_DOM_ARRAY) {
-            sprintf(key, "%s.%lu", path, (unsigned long)i);
+            (void)sprintf(key, "%s.%lu", path, (unsigned long)i);
         } else {
-            sprintf(key, "%s%s%.*s", path, (path[0] != '\0') ? "." : "", (int)len,
-                    name);
+            (void)sprintf(key, "%s%s%.*s", path, (path[0] != '\0') ? "." : "", (int)len,
+                          name);
         }
         sweep_node(w, m, key, arr);
     }

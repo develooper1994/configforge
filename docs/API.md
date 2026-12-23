@@ -2512,7 +2512,7 @@ CF_API const cf_doc_editor* cfi_doc_editor(const char* format);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_doc_editor` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L31).
+Implementation: [`cfi_doc_editor` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L24).
 
 The editor of the format called `format`, NULL when it has none.
 Guarantee: nothrow.
@@ -2559,7 +2559,7 @@ CF_NODISCARD CF_API cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_edit
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L768).
+Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L777).
 
 `count` changes made one after another in the document `in`, read through
 `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())

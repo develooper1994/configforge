@@ -13,6 +13,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_dom.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
@@ -20,15 +21,14 @@
 #include <stddef.h>
 #include <string.h>
 
-/* A format's `apply`, by the name of its codec. */
-static const cf_doc_editor doc_editors[] = {
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM
-    {"json", cfi_json_edit},
-    {"json5", cfi_json_edit},
-#endif
-    {NULL, NULL}};
-
 const cf_doc_editor* cfi_doc_editor(const char* format) {
+    /* A format's `apply`, by the name of its codec. */
+    static const cf_doc_editor doc_editors[] = {
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM
+        {"json", cfi_json_edit},
+        {"json5", cfi_json_edit},
+#endif
+        {NULL, NULL}};
     const cf_doc_editor* e = doc_editors;
 
     while (e->format != NULL && strcmp(e->format, format) != 0) {
@@ -272,7 +272,8 @@ static cf_bool view_read(doc_view* v, const cf_codec* codec, const cf_blob* in,
     v->ar = cf_arena_new(alloc, 0);
     if (v->ar == NULL || !view_list(v)) {
         view_free(v);
-        return no_room(err);
+        (void)no_room(err);
+        return CF_FALSE;
     }
     if ((codec->caps & CF_CODEC_BINARY) == 0u) {
         view_bytes(v, in);
@@ -281,13 +282,14 @@ static cf_bool view_read(doc_view* v, const cf_codec* codec, const cf_blob* in,
 }
 
 static cf_bool same_path(const cf_doc_pos* e, const char* key, size_t len) {
-    return (cf_bool)(e->plen == len && memcmp(e->path, key, len) == 0);
+    return (e->plen == len && memcmp(e->path, key, len) == 0) ? CF_TRUE : CF_FALSE;
 }
 
 /* Whether `key` names something inside e's path. */
 static cf_bool path_holds(const cf_doc_pos* e, const char* key, size_t len) {
-    return (cf_bool)(e->plen < len && key[e->plen] == '.' &&
-                     memcmp(e->path, key, e->plen) == 0);
+    return (e->plen < len && key[e->plen] == '.' && memcmp(e->path, key, e->plen) == 0)
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The codec being edited, with what its format can hold. */
@@ -304,17 +306,19 @@ static cf_bool same_value(const cf_value* a, const cf_value* b) {
     }
     switch (a->type) {
     case CF_TYPE_BOOL:
-        return (cf_bool)((a->u.b != CF_FALSE) == (b->u.b != CF_FALSE));
+        return ((a->u.b != CF_FALSE) == (b->u.b != CF_FALSE)) ? CF_TRUE : CF_FALSE;
     case CF_TYPE_INT:
-        return (cf_bool)(a->u.i == b->u.i);
+        return (a->u.i == b->u.i) ? CF_TRUE : CF_FALSE;
 #if CF_WITH_REAL
     case CF_TYPE_REAL:
         /* By its bits: -0.0 is not 0.0, and a NaN is itself. */
-        return (cf_bool)(memcmp(&a->u.r, &b->u.r, sizeof a->u.r) == 0);
+        return (cf_f64_bits(a->u.r) == cf_f64_bits(b->u.r)) ? CF_TRUE : CF_FALSE;
 #endif
     case CF_TYPE_TEXT:
-        return (cf_bool)(a->u.t.n == b->u.t.n &&
-                         (a->u.t.n == 0u || memcmp(a->u.t.p, b->u.t.p, a->u.t.n) == 0));
+        return (a->u.t.n == b->u.t.n &&
+                (a->u.t.n == 0u || memcmp(a->u.t.p, b->u.t.p, a->u.t.n) == 0))
+                   ? CF_TRUE
+                   : CF_FALSE;
     case CF_TYPE_NULL:
     default:
         return CF_TRUE;
@@ -326,7 +330,7 @@ static cf_bool has_type(const doc_format* f, cf_type type) {
     unsigned bit = 0u;
 
     if (!f->known) {
-        return (cf_bool)((f->codec->caps & CF_CODEC_TYPED) != 0u);
+        return ((f->codec->caps & CF_CODEC_TYPED) != 0u) ? CF_TRUE : CF_FALSE;
     }
     if (type == CF_TYPE_INT) {
         bit = CF_HOLDS_INT;
@@ -339,7 +343,7 @@ static cf_bool has_type(const doc_format* f, cf_type type) {
     } else {
         return CF_TRUE;
     }
-    return (cf_bool)((f->holds & bit) != 0u);
+    return ((f->holds & bit) != 0u) ? CF_TRUE : CF_FALSE;
 }
 
 /* Whether `got` is what `set` reads back as. */
@@ -354,7 +358,7 @@ static cf_bool set_as(const doc_format* f, const cf_value* set, const cf_value* 
         return CF_FALSE;
     }
     n = cf_value_to_text(set, text, sizeof text);
-    return (cf_bool)(got->u.t.n == n && memcmp(got->u.t.p, text, n) == 0);
+    return (got->u.t.n == n && memcmp(got->u.t.p, text, n) == 0) ? CF_TRUE : CF_FALSE;
 }
 
 /* What the document says of a change's key. */
@@ -472,9 +476,11 @@ static cf_bool same_node(const cf_doc_pos* a, const cf_doc_pos* b) {
     /* The name as well: `a.b` may be one name or two. */
     (void)cf_dom_name(a->node, &an);
     (void)cf_dom_name(b->node, &bn);
-    return (cf_bool)(a->kind == b->kind && an == bn && same_path(a, b->path, b->plen) &&
-                     (a->kind != CF_DOM_SCALAR ||
-                      (a->textual == b->textual && same_value(&a->value, &b->value))));
+    return (a->kind == b->kind && an == bn && same_path(a, b->path, b->plen) &&
+            (a->kind != CF_DOM_SCALAR ||
+             (a->textual == b->textual && same_value(&a->value, &b->value))))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* Whether `e`, which is not in the document before, is the change's own: the
@@ -488,8 +494,9 @@ static cf_bool is_added(const doc_format* f, const doc_view* was, const cf_doc_p
         return CF_FALSE;
     }
     if (e->kind == CF_DOM_SCALAR) {
-        *seen =
-            (cf_bool)(same_path(e, ch->key, len) && set_as(f, &ch->value, &e->value));
+        *seen = (same_path(e, ch->key, len) && set_as(f, &ch->value, &e->value))
+                    ? CF_TRUE
+                    : CF_FALSE;
         return *seen;
     }
     if (e->kind != CF_DOM_TABLE || !path_holds(e, ch->key, len)) {
@@ -516,15 +523,19 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
                             const doc_view* now, const cf_doc_change* ch, size_t at,
                             cf_error* err) {
     const size_t len  = strlen(ch->key);
-    cf_bool      seen = (cf_bool)(at != 0u || ch->op == CF_DOC_UNSET);
+    cf_bool      seen = (at != 0u || ch->op == CF_DOC_UNSET) ? CF_TRUE : CF_FALSE;
     size_t       i    = 1u;
     size_t       j    = 1u;
 
     while (i < was->n) {
-        const cf_doc_pos* a = &was->pos[i];
-        const cf_doc_pos* b = (j < now->n) ? &now->pos[j] : NULL;
+        const cf_doc_pos* a    = &was->pos[i];
+        const cf_doc_pos* b    = (j < now->n) ? &now->pos[j] : NULL;
+        const cf_bool     same = (b != NULL && same_node(a, b)) ? CF_TRUE : CF_FALSE;
 
-        if (i == at && ch->op == CF_DOC_UNSET) {
+        if (ch->op == CF_DOC_UNSET && (i == at || (!same && a->kind == CF_DOM_TABLE &&
+                                                   path_holds(a, ch->key, len)))) {
+            /* The value, or a table it leaves empty: were it not, its other
+               members would be missed. */
             ++i;
         } else if (i == at) {
             if (b == NULL || b->kind != CF_DOM_SCALAR ||
@@ -533,14 +544,11 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
             }
             ++i;
             ++j;
-        } else if (b != NULL && same_node(a, b)) {
+        } else if (same) {
             ++i;
             ++j;
         } else if (b != NULL && is_added(f, was, b, ch, &seen)) {
             ++j;
-        } else if (ch->op == CF_DOC_UNSET && a->kind == CF_DOM_TABLE &&
-                   path_holds(a, ch->key, len)) {
-            ++i; /* the table it leaves empty: its other members would be missed */
         } else {
             return would_change(f, ch, a, "it is not as it was", err);
         }
@@ -602,7 +610,7 @@ static cf_bool put_events(const cf_doc_sink* s, const doc_view* v, const doc_pla
             if (p->at == 0u && in == home) {
                 ok = put_added(s, rest, &ch->value);
             }
-            ok = (cf_bool)(ok && s->end(s->ctx));
+            ok = (ok && s->end(s->ctx)) ? CF_TRUE : CF_FALSE;
             if (in == 0u) {
                 return ok;
             }
@@ -634,7 +642,8 @@ static cf_bool rewrite_pass(const cf_codec* c, cf_sink* out, void* state,
     cf_doc_sink sink;
 
     (void)memset(&sink, 0, sizeof sink);
-    return (cf_bool)(c->encoder(out, state, &sink) && put_events(&sink, v, p, ch));
+    return (c->encoder(out, state, &sink) && put_events(&sink, v, p, ch)) ? CF_TRUE
+                                                                          : CF_FALSE;
 }
 
 static cf_bool rewrite(const doc_format* f, cf_doc_text* t, const doc_view* v,
@@ -722,7 +731,7 @@ static cf_bool change_make(const doc_format* f, cf_doc_text* t, doc_view* v,
     int       look = change_look(f, v, ch, &p, err);
 
     if (look <= 0) {
-        return (cf_bool)(look == 0);
+        return (look == 0) ? CF_TRUE : CF_FALSE;
     }
     if (f->ed == NULL) {
         ok = rewrite(f, t, v, &p, ch, err);
@@ -768,12 +777,13 @@ static cf_bool give(const cf_doc_text* t, const cf_allocator* alloc, char** out,
 cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blob* in,
                     const cf_doc_change* ch, size_t count, const cf_allocator* alloc,
                     char** out, size_t* n, cf_error* err) {
-    doc_format  f;
-    cf_codec    own;
-    cf_doc_text t;
-    doc_view    v;
-    cf_bool     ok;
-    size_t      i;
+    const cf_allocator* a = (alloc != NULL) ? alloc : cf_default_allocator();
+    doc_format          f;
+    cf_codec            own;
+    cf_doc_text         t;
+    doc_view            v;
+    cf_bool             ok;
+    size_t              i;
 
     *out = NULL;
     *n   = 0u;
@@ -789,27 +799,25 @@ cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blo
         f.codec = &own;
     }
     f.known = cf_format_holds(codec->name, &f.holds);
-    if (alloc == NULL) {
-        alloc = cf_default_allocator();
-    }
-    if (alloc == NULL) {
+    if (a == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, codec->name,
                             "this build has no allocator to edit a document with");
     }
-    if (!view_read(&v, f.codec, in, alloc, err)) {
+    if (!view_read(&v, f.codec, in, a, err)) {
         return CF_FALSE;
     }
     (void)memset(&t, 0, sizeof t);
-    t.ar = cf_arena_new(alloc, 0);
-    ok   = (cf_bool)(t.ar != NULL && cfi_doc_splice(&t, 0u, 0u, in->p, in->n));
+    t.ar = cf_arena_new(a, 0);
+    ok =
+        (t.ar != NULL && cfi_doc_splice(&t, 0u, 0u, in->p, in->n)) ? CF_TRUE : CF_FALSE;
     if (!ok) {
         (void)no_room(err);
     }
     for (i = 0u; ok && i < count; ++i) {
-        ok = change_make(&f, &t, &v, in->name, &ch[i], alloc, err);
+        ok = change_make(&f, &t, &v, in->name, &ch[i], a, err);
     }
     if (ok) {
-        ok = give(&t, alloc, out, n, err);
+        ok = give(&t, a, out, n, err);
     }
     cf_arena_free(t.ar);
     view_free(&v);

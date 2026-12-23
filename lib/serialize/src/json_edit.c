@@ -425,8 +425,10 @@ static cf_bool je_add_after(cf_doc_text* t, const je_walk* at, je_new* w) {
         w->nindent = m->name - line;
         w->comma   = comma;
         /* The later place first, so that the earlier one stays. */
-        return (cf_bool)(je_write(t, end, end, w) &&
-                         (comma || cfi_doc_splice(t, m->to, m->to, ",", 1u)));
+        return (je_write(t, end, end, w) &&
+                (comma || cfi_doc_splice(t, m->to, m->to, ",", 1u)))
+                   ? CF_TRUE
+                   : CF_FALSE;
     }
 }
 

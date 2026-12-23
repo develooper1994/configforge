@@ -2460,7 +2460,7 @@
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
 `lib/serialize/src/docedit.c`
-- cfi_doc_editor 31-38
+- cfi_doc_editor 24-38
 - cfi_doc_find 40-51
 - cfi_doc_home 53-68
 - cfi_doc_splice 70-108
@@ -2471,32 +2471,32 @@
 - view_add 165-203
 - view_list 206-232
 - view_bytes 237-263
-- view_read 265-281
-- same_path 283-285
-- path_holds 288-291
-- struct doc_format 294-299
-- same_value 301-322
-- has_type 325-343
-- set_as 346-358
-- struct doc_place 361-366
-- place_of 368-389
-- value_fits 392-418
-- change_look 421-462
-- same_node 468-478
-- is_added 482-504
-- would_change 506-511
-- change_check 515-560
-- put_added 569-587
-- put_events 590-629
-- rewrite_pass 631-638
-- rewrite 640-668
-- rewritten 672-692
-- rewrite 696-704
-- rewritten 706-710
-- change_make 715-749
-- give 752-766
-- cfi_docedit 768-817
-- cfi_docedit 821-835
+- view_read 265-282
+- same_path 284-286
+- path_holds 289-293
+- struct doc_format 296-301
+- same_value 303-326
+- has_type 329-347
+- set_as 350-362
+- struct doc_place 365-370
+- place_of 372-393
+- value_fits 396-422
+- change_look 425-466
+- same_node 472-484
+- is_added 488-511
+- would_change 513-518
+- change_check 522-568
+- put_added 577-595
+- put_events 598-637
+- rewrite_pass 639-647
+- rewrite 649-677
+- rewritten 681-701
+- rewrite 705-713
+- rewritten 715-719
+- change_make 724-758
+- give 761-775
+- cfi_docedit 777-825
+- cfi_docedit 829-843
 `lib/serialize/src/dom.c`
 - struct dom_names 30-34
 - struct cf_dom_node 36-52
@@ -2613,9 +2613,9 @@
 - je_put 308-343
 - je_write 346-360
 - je_add_first 363-403
-- je_add_after 406-431
-- je_remove 433-471
-- cfi_json_edit 473-508
+- je_add_after 406-433
+- je_remove 435-473
+- cfi_json_edit 475-510
 `lib/serialize/src/json_emit.c`
 - js_indent 27-36
 - js_sep 38-46
