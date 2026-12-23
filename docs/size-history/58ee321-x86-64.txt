@@ -1,0 +1,26 @@
+# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
+tool|x86_64|GNU 15.2.0|MinSizeRel|58ee321|2026-12-23
+base|default|404298
+off|CF_WITH_INI|7041
+off|CF_WITH_JSON|24047
+off|CF_WITH_TOML|23774
+off|CF_WITH_PROPERTIES|1862
+off|CF_WITH_CBOR|9352
+off|CF_WITH_MSGPACK|7625
+off|CF_WITH_TLV|13307
+off|CF_WITH_YAML|28405
+off|CF_WITH_DIR|3834
+off|CF_WITH_DOTENV|1533
+off|CF_WITH_EMIT|27748
+off|CF_WITH_IMAGE|6514
+off|CF_WITH_REPORT|13787
+off|CF_WITH_REAL|13360
+all|parts|313300
+profile|full|448442
+profile|default|404298
+profile|minimal|323041
+profile|misra|332347
+profile|embedded-json|254980
+profile|embedded-cbor|240542
+profile|server|441080
+##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
