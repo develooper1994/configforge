@@ -119,7 +119,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/platform/src/file_layer.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/platform/src/posix/posix.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/port/src/port.c | 15 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/serialize/src/blob.c | 24 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/serialize/src/blob.c | 26 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/cbor.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/codec.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/detect.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -245,7 +245,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.1 | lib/config/src/core/define.c | 82 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/config/src/core/edit.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/config/src/core/iterate.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/config/src/core/keyspace.c | 98 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/config/src/core/keyspace.c | 99 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/config/src/core/live.c | 45 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/config/src/core/misread.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/config/src/core/validate.c | 115 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -285,7 +285,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.1 | lib/serialize/src/toml.c | 166 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/version.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/window.c | 18 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/yaml.c | 61 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/yaml.c | 60 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/yamlparse.c | 233 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/text/src/encoding.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/text/src/encoding_mark.h | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -438,7 +438,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/config/src/core/edit.c | 17 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/errors.c | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/iterate.c | 11 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/config/src/core/keyspace.c | 79 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/config/src/core/keyspace.c | 81 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/live.c | 44 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/misread.c | 9 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/relation.c | 12 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -465,7 +465,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/platform/src/posix/file.c | 35 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/platform/src/posix/posix.c | 23 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/port/src/port.c | 10 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/blob.c | 19 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/blob.c | 20 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/cbor.c | 70 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/codec.c | 38 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/compose.c | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -580,7 +580,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 17.7 | lib/serialize/src/tlv.c | 37 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/toml.c | 34 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/window.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.7 | lib/serialize/src/yaml.c | 9 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.7 | lib/serialize/src/yaml.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/yamlparse.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/text/src/encoding.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/text/src/fail.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -647,7 +647,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 18.4 | lib/serialize/src/tlv.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/toml.c | 94 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/window.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/serialize/src/yaml.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/yaml.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/yamlparse.c | 69 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/text/src/encoding.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/text/src/escape.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation

@@ -960,7 +960,7 @@ static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t m
     /* Two halves already in order, as a file with its names in order and the
        elements of an array are for the most part, are copied. */
     if (mid < hi && cand_ordered(src[mid - 1u], src[mid], by_position) == CF_TRUE) {
-        memcpy(&dst[lo], &src[lo], (hi - lo) * sizeof *dst);
+        (void)memcpy((void*)&dst[lo], (const void*)&src[lo], (hi - lo) * sizeof *dst);
         return;
     }
     while (i < mid && j < hi) {

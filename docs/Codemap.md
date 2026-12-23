@@ -2100,7 +2100,7 @@
 - literal_digits 401-422
 - literal_pass 425-462
 - cfi_sink_literal 464-467
-- cf_loc_text 476-500
+- cf_loc_text 476-502
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`

@@ -488,12 +488,14 @@ size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap) {
     /* Every value of a file gets its place, so where there is room it is
        put together here; cut short, it is as cf_fmt cuts it. */
     n = strlen(at->file);
-    if (buf != NULL && cap >= PLACE_MAX && n <= cap - PLACE_MAX) {
-        memcpy(buf, at->file, n);
-        buf[n++] = ':';
-        n += cf_u64_to_text((cf_u64)at->line, buf + n, cap - n);
-        buf[n++] = ':';
-        n += cf_u64_to_text((cf_u64)at->col, buf + n, cap - n);
+    if ((buf != NULL) && (cap >= PLACE_MAX) && (n <= (cap - PLACE_MAX))) {
+        (void)memcpy(buf, at->file, n);
+        buf[n] = ':';
+        ++n;
+        n += cf_u64_to_text((cf_u64)at->line, &buf[n], cap - n);
+        buf[n] = ':';
+        ++n;
+        n += cf_u64_to_text((cf_u64)at->col, &buf[n], cap - n);
         return n;
     }
     return cf_fmt(buf, cap, "%s:%u:%u", at->file, at->line, at->col);
