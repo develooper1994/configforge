@@ -196,7 +196,7 @@ int main(void) {
     }
 #else
     not_built(cf_gzip_packer(),
-              "'gzip' cannot pack: this build has no gzip: it needs CF_WITH_ZLIB");
+              "'gzip' cannot pack: this build writes no gzip: it needs CF_WITH_ZLIB");
 #endif
 #if CF_WITH_ZSTD
     {

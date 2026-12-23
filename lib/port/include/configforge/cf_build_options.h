@@ -63,6 +63,9 @@
 #ifndef CF_WITH_ZLIB
 #define CF_WITH_ZLIB 0
 #endif
+#ifndef CF_WITH_INFLATE
+#define CF_WITH_INFLATE 0
+#endif
 #ifndef CF_WITH_ZSTD
 #define CF_WITH_ZSTD 0
 #endif

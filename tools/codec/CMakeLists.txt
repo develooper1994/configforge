@@ -28,7 +28,8 @@ if(CF_WITH_COMPRESS)
   target_sources(
     configforge_codec_packed
     PRIVATE ${codec_compress}/src/compress.c ${codec_compress}/src/stream.c
-            ${codec_compress}/src/gzip.c ${codec_compress}/src/zstd.c
+            ${codec_compress}/src/gzip.c ${codec_compress}/src/inflate.c
+            ${codec_compress}/src/zstd.c
             ${codec_compress}/src/xz.c ${codec_compress}/src/lz4.c)
   foreach(method ZLIB ZSTD LZMA LZ4)
     if(CF_WITH_${method})

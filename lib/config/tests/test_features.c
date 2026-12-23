@@ -52,6 +52,8 @@ static void test_listed(void) {
           "compress as built");
     check(cf_has_feature("zlib") == (CF_WITH_ZLIB ? CF_TRUE : CF_FALSE),
           "gzip through zlib as built");
+    check(cf_has_feature("inflate") == (CF_WITH_INFLATE ? CF_TRUE : CF_FALSE),
+          "the built-in inflate as built");
     check(cf_has_feature("zstd") == (CF_WITH_ZSTD ? CF_TRUE : CF_FALSE),
           "zstd through libzstd as built");
     check(cf_has_feature("lzma") == (CF_WITH_LZMA ? CF_TRUE : CF_FALSE),

@@ -23,9 +23,15 @@ cf_component(
   src/compress.c
   src/stream.c
   src/gzip.c
+  src/inflate.c
   src/zstd.c
   src/xz.c
   src/lz4.c)
+
+# Two readers of gzip in one build would be one too many (D-202).
+if(CF_WITH_INFLATE AND CF_WITH_ZLIB)
+  message(FATAL_ERROR "CF_WITH_INFLATE and CF_WITH_ZLIB both provide gzip")
+endif()
 
 # gzip through zlib (D-198), found as a header and a library like the other
 # dependencies. Without it the method still exists and refuses by name.

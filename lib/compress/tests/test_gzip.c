@@ -1,7 +1,7 @@
 /*
- * test_gzip.c - gzip through zlib (Y-16, D-198): the framing read here, the
- * check values, the members in a loop, the bound, zlib's least version, and
- * what a build without CF_WITH_ZLIB says.
+ * test_gzip.c - gzip through zlib (Y-16, D-198) or the built-in inflate
+ * (Y-21-m, D-202): the framing read here, the check values, the members in a
+ * loop, the bound, zlib's least version, and what a build with neither says.
  */
 
 #include <configforge/cf_compress.h>
@@ -32,7 +32,7 @@ static void test_named(void) {
           "gzip: the default bound");
 }
 
-#if CF_WITH_ZLIB
+#if CF_WITH_ZLIB || CF_WITH_INFLATE
 
 /* The same, with an extra field, a name, a comment and a header CRC. */
 static const unsigned char fields[] = {
@@ -169,6 +169,7 @@ static void test_bound(void) {
     cf_arena_free(ar);
 }
 
+#if CF_WITH_ZLIB
 static cf_bool with_version(const char* version, cf_error* err) {
     cf_unpacker    u     = *cf_gzip_unpacker();
     cf_arena*      ar    = cf_arena_new(NULL, 0);
@@ -200,6 +201,7 @@ static void test_version(void) {
               !with_version("", &err),
           "gzip: older ones, and none");
 }
+#endif
 
 int main(void) {
     unpack_case c;
@@ -208,7 +210,9 @@ int main(void) {
     test_members();
     test_damaged();
     test_bound();
+#if CF_WITH_ZLIB
     test_version();
+#endif
     c.u  = cf_gzip_unpacker();
     c.in = zeros;
     c.n  = sizeof zeros;
@@ -221,7 +225,8 @@ int main(void) {
 int main(void) {
     test_named();
     not_built(cf_gzip_unpacker(), good, sizeof good,
-              "'gzip' cannot unpack: this build has no gzip: it needs CF_WITH_ZLIB");
+              "'gzip' cannot unpack: this build has no gzip: it needs CF_WITH_ZLIB "
+              "or CF_WITH_INFLATE");
     return unpack_test_done();
 }
 

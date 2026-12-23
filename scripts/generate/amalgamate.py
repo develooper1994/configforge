@@ -65,7 +65,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -93,6 +93,7 @@ SOURCES = [
     "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/version.c",
     "compress/src/compress.c",
     "compress/src/stream.c",
+    "compress/src/inflate.c",
     "compress/src/gzip.c",
     "compress/src/zstd.c",
     "compress/src/xz.c",
@@ -114,7 +115,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|json_internal|toml_internal|yaml_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|json_internal|toml_internal|yaml_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

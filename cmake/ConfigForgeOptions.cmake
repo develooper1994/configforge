@@ -33,6 +33,10 @@ option(
 option(CF_WITH_ZLIB
        "gzip through zlib (requires zlib 1.2.13 or later and CF_WITH_COMPRESS)"
        OFF)
+option(
+  CF_WITH_INFLATE
+  "gzip read with no dependency, by a built-in inflate (requires CF_WITH_COMPRESS, and never with CF_WITH_ZLIB)"
+  OFF)
 option(CF_WITH_ZSTD
        "zstd through libzstd (requires zstd 1.5.0 or later and CF_WITH_COMPRESS)"
        OFF)
@@ -194,6 +198,7 @@ set(CF_FEATURES
     COMPOSE
     COMPRESS
     ZLIB
+    INFLATE
     ZSTD
     LZMA
     LZ4

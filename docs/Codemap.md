@@ -138,28 +138,63 @@
 - cf_unpack_detect 270-304
 `lib/compress/src/compress_internal.h`
 `lib/compress/src/gzip.c`
-- struct gz_run 51-61
-- gz_corrupt 63-65
-- no_room 67-69
-- gz_alloc 72-77
-- gz_free 79-82
-- version_ok 86-104
-- le32 106-109
-- skip_text 112-126
-- member_header 129-172
-- first_room 176-186
-- grow 189-206
-- member_body 210-248
-- member_trailer 251-274
-- members 277-300
-- gzip_unpack 304-340
-- gz_put 342-347
-- gz_deflate 350-380
-- gzip_pack 382-422
-- gzip_unpack 426-440
-- gzip_pack 442-454
-- cf_gzip_unpacker 458-475
-- cf_gzip_packer 477-490
+- struct gz_run 63-78
+- gz_corrupt 80-82
+- no_room 84-86
+- le32 88-91
+- skip_text 94-108
+- member_header 111-154
+- first_room 158-168
+- grow 171-188
+- gz_alloc 196-201
+- gz_free 203-206
+- version_ok 210-228
+- member_body 232-270
+- gz_crc 272-282
+- body_begin 286-299
+- body_again 301-305
+- body_end 307-309
+- gz_more 314-329
+- member_body 333-371
+- gz_crc 374-387
+- body_begin 389-394
+- body_again 396-400
+- body_end 402-404
+- member_trailer 409-424
+- members 427-450
+- gzip_unpack 452-475
+- gz_put 479-484
+- gz_deflate 487-517
+- gzip_pack 519-559
+- gzip_unpack 565-580
+- gzip_pack 586-598
+- cf_gzip_unpacker 602-619
+- cf_gzip_packer 621-634
+`lib/compress/src/inflate.c`
+- struct if_code 30-35
+- struct if_work 37-41
+- struct if_run 43-47
+- cfi_inflate_work 49-51
+- if_fill 54-62
+- if_drop 64-67
+- if_take 70-80
+- if_enter 83-93
+- if_build 97-139
+- if_symbol_slow 142-165
+- if_symbol 167-180
+- if_room 183-185
+- if_copy 188-211
+- if_extra 214-222
+- if_codes 225-281
+- if_fixed 284-296
+- if_lengths 299-329
+- if_dynamic 332-367
+- if_align 370-374
+- if_stored 377-409
+- cfi_inflate 411-444
+`lib/compress/src/inflate.h`
+- enum cfi_inflated 13-18
+- struct cfi_inflate_io 20-30
 `lib/compress/src/lz4.c`
 - struct l4_walk 42-48
 - l4_corrupt 50-52
@@ -1400,11 +1435,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 135-141
-- cf_feature_count 149-151
-- cf_feature_at 153-159
-- cf_build_limit 161-178
-- cf_has_feature 180-193
+- compiled_count 138-144
+- cf_feature_count 152-154
+- cf_feature_at 156-162
+- cf_build_limit 164-181
+- cf_has_feature 183-196
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2074,30 +2109,31 @@
 - #define CF_WITH_COMPOSE 58
 - #define CF_WITH_COMPRESS 61
 - #define CF_WITH_ZLIB 64
-- #define CF_WITH_ZSTD 67
-- #define CF_WITH_LZMA 70
-- #define CF_WITH_LZ4 73
-- #define CF_WITH_PATTERN 76
-- #define CF_WITH_XML 79
-- #define CF_WITH_YAML 84
-- #define CF_WITH_SQLITE 87
-- #define CF_WITH_DIR 93
-- #define CF_WITH_DOTENV 96
-- #define CF_WITH_PREFERENCES 99
-- #define CF_WITH_EMIT 102
-- #define CF_WITH_DOM 105
-- #define CF_WITH_WRITEBACK 108
-- #define CF_WITH_IMAGE 111
-- #define CF_WITH_INSITU 114
-- #define CF_WITH_IMAGE_SHARE 119
-- #define CF_WITH_REPORT 122
-- #define CF_KEY_MAX 150
-- #define CF_MESSAGE_MAX 153
-- #define CF_PATH_MAX 156
-- #define CF_MAX_DEPTH 159
-- #define CF_STREAM_WINDOW 162
-- #define CF_FIXED_LIMITS 165
-- #define CF_BUILD_PROFILE 168
+- #define CF_WITH_INFLATE 67
+- #define CF_WITH_ZSTD 70
+- #define CF_WITH_LZMA 73
+- #define CF_WITH_LZ4 76
+- #define CF_WITH_PATTERN 79
+- #define CF_WITH_XML 82
+- #define CF_WITH_YAML 87
+- #define CF_WITH_SQLITE 90
+- #define CF_WITH_DIR 96
+- #define CF_WITH_DOTENV 99
+- #define CF_WITH_PREFERENCES 102
+- #define CF_WITH_EMIT 105
+- #define CF_WITH_DOM 108
+- #define CF_WITH_WRITEBACK 111
+- #define CF_WITH_IMAGE 114
+- #define CF_WITH_INSITU 117
+- #define CF_WITH_IMAGE_SHARE 122
+- #define CF_WITH_REPORT 125
+- #define CF_KEY_MAX 153
+- #define CF_MESSAGE_MAX 156
+- #define CF_PATH_MAX 159
+- #define CF_MAX_DEPTH 162
+- #define CF_STREAM_WINDOW 165
+- #define CF_FIXED_LIMITS 168
+- #define CF_BUILD_PROFILE 171
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30

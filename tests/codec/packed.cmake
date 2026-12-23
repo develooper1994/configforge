@@ -62,7 +62,7 @@ if(EXISTS "${WORK}/app.toml.xz")
 endif()
 endif()
 
-if(NOT ZLIB)
+if(NOT ZLIB AND NOT INFLATE)
   packed_case(2 "^$" "CF_WITH_ZLIB" detect app.toml.gz)
   return()
 endif()
@@ -82,7 +82,7 @@ packed_case(1 "^$" "reason: unpack-corrupt" check
 packed_case(1 "^$" "reason: unpack-bomb" check
             ../../conformance/bombs/gzip-1000x.gz)
 
-if(NOT EMIT OR NOT JSON)
+if(NOT EMIT OR NOT JSON OR NOT ZLIB)
   return()
 endif()
 file(MAKE_DIRECTORY "${WORK}")

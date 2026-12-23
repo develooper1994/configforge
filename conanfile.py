@@ -28,6 +28,7 @@ FEATURES = {
     "sqlite": False,
     "compress": False,
     "zlib": False,
+    "inflate": False,
     "zstd": False,
     "lzma": False,
     "lz4": False,
@@ -73,7 +74,7 @@ class ConfigForgeConan(ConanFile):
             del self.options.fPIC
 
     def configure(self):
-        methods = ("zlib", "zstd", "lzma", "lz4")
+        methods = ("zlib", "inflate", "zstd", "lzma", "lz4")
         if any(self.options.get_safe("with_" + m) for m in methods):  # the component's
             self.options.with_compress = True
         if self.options.shared:

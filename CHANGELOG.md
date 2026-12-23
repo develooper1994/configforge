@@ -14,6 +14,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `lib/compress` streams: `cf_unpack_open` and `cf_pack_open`, the bound checked as bytes flow, and `cf_unpack_chain` that makes one method of several (Y-15b, D-196, D-197).
 - `cf_gzip_packer()` and `cf_zstd_packer()` for `cf_pack`: gzip and zstd written the same on every run, with no name and no time. `cf_emit_file`, `cf_write_file` and `cf_write_new_file` pack a path that ends in `.gz` or `.zst`, and `configforge codec convert` and `format` read compressed files and write them with `--compress gzip|zstd` or by the extension of `--out` (Y-20, D-201).
 - `lock`, `wait_ms`, `write_attempts` and `read_attempts` of `cf_file_source_options`, and `cf_builder_write_wait`: a write of an overrides file takes the locker the program chose, waits as long as the program says, and is then refused as busy (`CF_E_BUSY`); a store waits the same time for another writer (Y-4, D-188).
+- `CF_WITH_INFLATE`: gzip read with no dependency, OFF by default (Y-21-m, D-202)
 - `CF_WITH_LZMA` and `CF_WITH_LZ4`: xz and lz4 frames read, each OFF by default; liblzma 5.6.0 and 5.6.1 are refused (Y-22-m, D-203)
 - zstd dictionaries, through the descriptor's `data`: `cf_zstd_dictionary` (Y-23-m, D-204).
 - `docs/Guide.md` "Small files": when to compress a small file, and what the CBOR writer promises, held by `codec.convert` (G-11).

@@ -25,6 +25,8 @@ vcpkg_check_features(
   CF_WITH_ZLIB
   zstd
   CF_WITH_ZSTD
+  inflate
+  CF_WITH_INFLATE
   xz
   CF_WITH_LZMA
   lz4

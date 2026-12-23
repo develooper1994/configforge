@@ -2081,7 +2081,7 @@ Guarantee: nothrow. A query; NULL entries of `list` are skipped.
 CF_API const cf_unpacker* cf_gzip_unpacker(void);
 ```
 
-Implementation: [`cf_gzip_unpacker` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L458).
+Implementation: [`cf_gzip_unpacker` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L602).
 
 gzip, through zlib 1.2.13 or later: every member of the input, its CRC-32
 and its length checked, and bytes after the last one refused. The bounds
@@ -2136,7 +2136,7 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_packer* cf_gzip_packer(void);
 ```
 
-Implementation: [`cf_gzip_packer` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L477).
+Implementation: [`cf_gzip_packer` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L621).
 
 gzip, written through zlib: one member with no name, no time and OS 255, at
 a level of 1 to 9 (6 when none is given), so that the same bytes, level and
@@ -8083,7 +8083,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L149), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L153), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L180).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L152), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L156), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L183).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -8098,7 +8098,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L161).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L164).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

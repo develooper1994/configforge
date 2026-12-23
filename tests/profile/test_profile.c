@@ -32,6 +32,7 @@ int main(int argc, char** argv) {
                     {"report", CF_WITH_REPORT},
                     {"compress", CF_WITH_COMPRESS},
                     {"zlib", CF_WITH_ZLIB},
+                    {"inflate", CF_WITH_INFLATE},
                     {"zstd", CF_WITH_ZSTD},
                     {"lzma", CF_WITH_LZMA},
                     {"lz4", CF_WITH_LZ4},

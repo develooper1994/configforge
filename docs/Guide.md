@@ -1404,7 +1404,9 @@ neither is written: a path that ends in `.xz` is refused. liblzma may take
 16 MiB while it works, which `xz -6` (its default) and below fit; for a file
 made at `-7` and up, register a copy with a larger `defaults.window`.
 
-gzip needs `CF_WITH_ZLIB` and zstd `CF_WITH_ZSTD`. Every member or frame is
+gzip needs `CF_WITH_ZLIB` and zstd `CF_WITH_ZSTD`. Where zlib cannot be linked,
+`CF_WITH_INFLATE` reads gzip with a decoder of the library's own: about 3 KB of
+code, slower, and with nothing to write gzip with. Every member or frame is
 read, its check values held to, under a bound that refuses a bomb: 64 bytes
 out for one in, past the first 1 MiB, and 256 MiB at most, each a member of
 `cf_unpack_options`. Without a source, the result is a buffer for any reader:

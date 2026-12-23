@@ -2094,6 +2094,7 @@ CF_WITH_XML        OFF    vendored C parser
 CF_WITH_YAML       OFF    links libyaml; the subset and its typing are D-39
 CF_WITH_SQLITE     OFF    links libsqlite3
 CF_WITH_ZLIB       OFF    links zlib; needs CF_WITH_COMPRESS
+CF_WITH_INFLATE    OFF    gzip read by an inflate of our own; needs CF_WITH_COMPRESS, never with CF_WITH_ZLIB
 CF_WITH_ZSTD       OFF    links libzstd; needs CF_WITH_COMPRESS
 CF_WITH_LZMA       OFF    links liblzma, for xz; needs CF_WITH_COMPRESS
 CF_WITH_LZ4        OFF    links liblz4; needs CF_WITH_COMPRESS

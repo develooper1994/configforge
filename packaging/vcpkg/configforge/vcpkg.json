@@ -39,6 +39,12 @@
         "zstd"
       ]
     },
+    "inflate": {
+      "description": "gzip read by a built-in inflate, without zlib (CF_WITH_INFLATE)",
+      "dependencies": [
+        { "name": "configforge", "default-features": false, "features": ["compress"] }
+      ]
+    },
     "xz": {
       "description": "xz, through liblzma (CF_WITH_LZMA)",
       "dependencies": [

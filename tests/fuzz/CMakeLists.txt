@@ -175,7 +175,7 @@ endif()
 # Y-16, Y-17: any bytes to a built-in unpacking method. The seeds are files:
 # a document, one with every optional part, two in a row and one of zeros.
 set(unpack_methods "")
-if(CF_WITH_ZLIB)
+if(CF_WITH_ZLIB OR CF_WITH_INFLATE)
   list(APPEND unpack_methods gzip)
 endif()
 if(CF_WITH_ZSTD)
@@ -205,6 +205,33 @@ foreach(method ${unpack_methods})
   set_tests_properties(fuzz.unpack_${method} PROPERTIES LABELS fuzz TIMEOUT
                                                         ${limit})
 endforeach()
+
+# Y-21-m: the built-in inflate and zlib over the same bytes, whatever the
+# build's own gzip is; there is no difference to document.
+if(CF_WITH_COMPRESS)
+  find_path(CF_FUZZ_ZLIB_INCLUDE_DIR zlib.h)
+  find_library(CF_FUZZ_ZLIB_LIBRARY NAMES z zlib)
+  if(CF_FUZZ_ZLIB_INCLUDE_DIR AND CF_FUZZ_ZLIB_LIBRARY)
+    add_executable(fuzz_inflate_diff inflate_diff.c)
+    target_include_directories(
+      fuzz_inflate_diff PRIVATE ${CF_FUZZ_ZLIB_INCLUDE_DIR}
+                                ${CMAKE_SOURCE_DIR}/lib/compress/src)
+    target_link_libraries(fuzz_inflate_diff PRIVATE configforge
+                                                    ${CF_FUZZ_ZLIB_LIBRARY})
+    configforge_apply_analysis(fuzz_inflate_diff)
+    cf_fuzz_engine(fuzz_inflate_diff)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_inflate_diff")
+    add_test(
+      NAME fuzz.inflate_diff
+      COMMAND
+        fuzz_inflate_diff corpus_inflate_diff
+        "${CMAKE_CURRENT_SOURCE_DIR}/inflate"
+        -max_total_time=${CF_FUZZ_SECONDS} -max_len=4096 -print_final_stats=1)
+    math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+    set_tests_properties(fuzz.inflate_diff PROPERTIES LABELS fuzz TIMEOUT
+                                                      ${limit})
+  endif()
+endif()
 
 # Y-39-m: a pattern and a text, with a NUL between them.
 if(CF_WITH_PATTERN)

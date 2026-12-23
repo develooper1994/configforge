@@ -148,9 +148,11 @@ static void test_found(void) {
     check(c != NULL && cf_get_int(c, "port", -1) == 8080, "by its extension");
     info.mode = CF_REPORT_FULL;
     check(cf_report(c, &info, buf, sizeof buf) < sizeof buf, "its report fits");
+#if CF_WITH_REPORT
     has(buf, "cf_ct.toml.rl (rle):1", "a value's place names the method");
     has(buf, "\"compression\": \"rle\"", "and so does the source");
     has(buf, "\"format_how\": \"extension\"", "the inner extension chose the format");
+#endif
     plain = one("cf_ct_plain.toml", NULL, 0, &err);
     check(plain != NULL && cf_fingerprint(plain) == cf_fingerprint(c),
           "the fingerprint is of what it holds, not of how it is packed");
@@ -350,7 +352,7 @@ static void test_image(void) {
 }
 #endif
 
-#if CF_WITH_ZLIB
+#if CF_WITH_ZLIB || CF_WITH_INFLATE
 static void test_gzip(void) {
     /* "port = 8080\n" */
     static const unsigned char gz[] = {0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -444,7 +446,7 @@ int main(void) {
 #if CF_WITH_IMAGE
     test_image();
 #endif
-#if CF_WITH_ZLIB
+#if CF_WITH_ZLIB || CF_WITH_INFLATE
     test_gzip();
 #endif
 #if CF_WITH_EMIT
