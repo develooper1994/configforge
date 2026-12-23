@@ -80,6 +80,14 @@ The text of diagnostic messages remains outside that promise.
   A card is never held back for the next milestone only because its
   planned number was later. Only a card that is not ready waits; no
   release waits for one (rule 6b). The heading's date is the tag's day.
+* **The order at the end of a version** (the maintainer, 2026-12-23).
+  When every card of the version is done, and before its tag, one round of
+  optimization and security: measured against the last release, attacked
+  with the fuzzers, and what it finds fixed. When its problems are solved
+  the version is released, and the next version goes on without a pause.
+  The round looks for problems; it opens no feature, and a gain that is
+  not ready does not hold the release. A parked card (one that waits on
+  hardware, an account or the maintainer) does not count as open.
 * **Major**: made when the promise must break. What breaks it waits
   for the next major and is done there together, so a major is rare
   and holds every break at once. 2.0.0 is the first, and the numbering

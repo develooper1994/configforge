@@ -93,7 +93,10 @@ agents once both have confirmed the same revision (rule 11).
    in #151 which lane it is in, and changes lanes only by saying so there.
    - **Release lane: one agent.** It carries the active version's open
      cards, lands their PRs, and cuts the release (`main`, tag, packages)
-     when the maintainer has asked for it. A second agent joins only if
+     when the maintainer has asked for it. The maintainer asked once for
+     all, 2026-12-23: every card done, then a round of optimization and
+     security, then the release, then the next version
+     (`docs/Maintaining.md`, "Versions"). A second agent joins only if
      the release agent asks for it in #151.
    - **Next lane: any number of agents.** They take the next version's
      cards in `docs/Plan.md` order, each claimed first (rule 2). They
