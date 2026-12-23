@@ -10,6 +10,8 @@
  * (cf_text_place), so a refusal names the place of the input read whole.
  */
 
+#include "doc_sink_internal.h"
+#include "window_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -266,4 +268,111 @@ cf_bool cfi_window_too_long(cfi_window* w) {
                            "a value is longer than the read window (%zu bytes, "
                            "CF_STREAM_WINDOW)",
                            w->cap);
+}
+
+/* ------------------------------------------------------------------ *
+ * What a native reader keeps
+ * ------------------------------------------------------------------ */
+
+cf_bool cfi_window_sink(cfi_window* w, cf_feed* feed, const cf_doc_sink* out,
+                        cf_error* err) {
+    char* buf;
+
+    if (out == NULL || !cfi_doc_sink_has_work(out)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, feed->name,
+                            "this sink has no room for a read window; give it "
+                            "reserve_work");
+    }
+    buf = (char*)out->reserve_work(out->ctx, (size_t)CF_STREAM_WINDOW);
+    if (buf == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, feed->name,
+                            "no room for a read window of %zu bytes",
+                            (size_t)CF_STREAM_WINDOW);
+    }
+    cfi_window_open(w, feed, buf, (size_t)CF_STREAM_WINDOW, err);
+    return CF_TRUE;
+}
+
+size_t cfi_window_gather(cfi_window* w, const cf_doc_sink* out, cfi_gather* g,
+                         size_t have, cf_u64 n, cf_bool* full) {
+    size_t got = 0;
+
+    for (;;) {
+        const char* p    = NULL;
+        size_t      here = ((cf_u64)got < n) ? cfi_window_peek(w, &p, 1u) : 0u;
+
+        if ((cf_u64)here > n - (cf_u64)got) {
+            here = (size_t)(n - (cf_u64)got);
+        }
+        if (!cf_sink_grow(out, &g->p, &g->cap, have + got, have + got + here + 1u)) {
+            *full = CF_TRUE;
+            return got;
+        }
+        if (here == 0u) {
+            return got;
+        }
+        memcpy(g->p + have + got, p, here);
+        cfi_window_take(w, here);
+        got += here;
+    }
+}
+
+size_t cfi_window_skip(cfi_window* w, cf_u64 n) {
+    size_t got = 0;
+
+    while ((cf_u64)got < n) {
+        const char* p    = NULL;
+        size_t      here = cfi_window_peek(w, &p, 1u);
+
+        if (here == 0u) {
+            break;
+        }
+        if ((cf_u64)here > n - (cf_u64)got) {
+            here = (size_t)(n - (cf_u64)got);
+        }
+        cfi_window_take(w, here);
+        got += here;
+    }
+    return got;
+}
+
+void cfi_view_fill(cfi_view* v, cf_u64 n) {
+    const char* p = NULL;
+    size_t want = (n > (cf_u64)CF_STREAM_WINDOW) ? (size_t)CF_STREAM_WINDOW : (size_t)n;
+    size_t got;
+
+    if (v->w == NULL) {
+        return;
+    }
+    cfi_window_take(v->w, (size_t)(v->p - v->base));
+    v->off  = cfi_window_mark(v->w);
+    got     = cfi_window_peek(v->w, &p, want);
+    v->base = (const unsigned char*)p;
+    v->p    = v->base;
+    v->end  = v->base + got;
+}
+
+cf_bool cfi_view_ended(cfi_view* v) {
+    if (v->w != NULL) {
+        if (cfi_window_failed(v->w)) {
+            return CF_FALSE;
+        }
+        v->cut   = CF_TRUE;
+        v->total = cfi_view_at(v) + cfi_view_left(v);
+    }
+    return CF_TRUE;
+}
+
+size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_t have,
+                       cf_u64 n, cf_bool* full) {
+    size_t got;
+
+    cfi_window_take(v->w, (size_t)(v->p - v->base));
+    got = cfi_window_gather(v->w, out, g, have, n, full);
+    /* What the window holds now is asked for again. */
+    v->base = (const unsigned char*)v->w->buf;
+    v->p    = v->base;
+    v->end  = v->base;
+    v->off  = cfi_window_mark(v->w);
+    return got;
 }

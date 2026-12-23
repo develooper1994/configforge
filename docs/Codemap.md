@@ -2374,34 +2374,44 @@
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 43-59
-- struct cbor_head 64-71
-- cbor_left 77-79
-- cbor_at 81-83
-- cbor_fail 86-91
-- cbor_kind 94-114
-- cbor_head_read 118-175
-- cbor_place 178-196
-- cbor_refused 199-207
-- cbor_emit 209-218
-- cbor_definite 222-238
-- cbor_chunks 244-275
-- cbor_string 280-332
-- cbor_text_value 334-363
-- cbor_float 369-401
-- cbor_enter 409-418
-- cbor_close 420-429
-- cbor_key 433-453
-- cbor_map 455-511
-- cbor_array 513-551
-- cbor_value 554-612
-- cbor_item 618-690
-- cbor_decode_with 693-757
-- cbor_decode_in 760-767
-- cbor_decode 769-771
-- cfi_cbor_projection_pilot 774-778
-- cfi_cbor_decode_insitu 782-788
-- cfi_cbor_decode_writeback 793-796
+- struct cbor_scan 51-66
+- struct cbor_head 71-78
+- cbor_left 84-86
+- cbor_at 88-90
+- cbor_fail 93-98
+- cbor_short 101-107
+- cbor_kind 110-130
+- cbor_head_read 134-189
+- cbor_place 192-210
+- cbor_refused 213-221
+- cbor_emit 223-232
+- cbor_long 235-244
+- cbor_definite 248-263
+- cbor_chunk_ok 266-273
+- cbor_chunks 279-308
+- cbor_take 312-328
+- cbor_gathered 332-368
+- cbor_string 373-429
+- cbor_text_value 431-460
+- cbor_float 466-498
+- cbor_count 506-517
+- cbor_counted 521-536
+- cbor_recount 541-546
+- cbor_enter 550-559
+- cbor_close 561-570
+- cbor_key 574-594
+- cbor_map 596-644
+- cbor_array 646-676
+- cbor_value 679-738
+- cbor_item 744-816
+- cbor_document 819-864
+- cbor_decode_with 867-893
+- cbor_decode_in 896-903
+- cbor_decode 905-907
+- cbor_decode_stream 910-928
+- cfi_cbor_projection_pilot 931-935
+- cfi_cbor_decode_insitu 939-945
+- cfi_cbor_decode_writeback 950-953
 `lib/serialize/src/cbor_emit.c`
 - cbor_put 33-42
 - cbor_put_head 46-60
@@ -2742,29 +2752,34 @@
 - struct js_enc 17-26
 - typedef js_enc_fits 29
 `lib/serialize/src/msgpack.c`
-- struct mp_scan 39-50
-- mp_left 52-54
-- mp_at 56-58
-- mp_fail 61-66
-- mp_kind 70-102
-- mp_arg 106-120
-- mp_fits 124-134
-- mp_place 136-154
-- mp_refused 157-165
-- mp_emit 167-176
-- mp_str_bytes 180-192
-- mp_str_len 196-214
-- mp_float 218-248
-- mp_enter 254-263
-- mp_close 265-274
-- mp_key 278-299
-- mp_map 301-338
-- mp_array 340-360
-- mp_ext 364-383
-- mp_item 385-500
-- mp_decode_with 502-547
-- mp_decode 549-551
-- cfi_msgpack_decode_writeback 554-557
+- struct mp_scan 45-56
+- mp_left 58-60
+- mp_at 62-64
+- mp_fail 67-75
+- mp_kind 79-111
+- mp_arg 115-129
+- mp_over 132-139
+- mp_fits 144-157
+- mp_recount 162-168
+- mp_place 170-188
+- mp_refused 191-199
+- mp_emit 201-210
+- mp_gather 213-225
+- mp_str_bytes 230-250
+- mp_str_len 254-272
+- mp_float 276-306
+- mp_enter 312-321
+- mp_close 323-332
+- mp_key 336-357
+- mp_map 359-398
+- mp_array 400-421
+- mp_ext 425-444
+- mp_item 446-561
+- mp_document 564-600
+- mp_decode_with 602-615
+- mp_decode_stream 618-636
+- mp_decode 638-640
+- cfi_msgpack_decode_writeback 643-646
 `lib/serialize/src/msgpack_emit.c`
 - mp_put 26-35
 - mp_put_str_head 38-51
@@ -2808,56 +2823,66 @@
 - pe_put 154-170
 - cfi_properties_edit 172-227
 `lib/serialize/src/tlv.c`
-- tlv_hex 41-49
-- cfi_tlv_type_word 56-61
-- tlv_name 63-65
-- tlv_bad 67-70
-- tlv_ber_bytes 74-81
-- tlv_tag_bytes 83-88
-- tlv_ber_first 92-94
-- tlv_ber_constructed 96-98
-- tlv_ber_ident 103-125
-- tlv_fits 129-137
-- tlv_name_ok 140-145
-- tlv_width_ok 148-162
-- tlv_check_ber 166-190
-- tlv_check_tag 193-287
-- tlv_on_path 292-302
-- tlv_check_table 306-329
-- tlv_check 332-401
-- struct tlv_scan 407-417
-- tlv_fail 420-425
-- tlv_number 428-436
-- tlv_ber_tag 440-478
-- tlv_ber_len 482-528
-- tlv_simple_tag 531-543
-- tlv_simple_len 548-574
-- tlv_pad 578-585
-- tlv_tag_read 588-607
-- tlv_len_read 610-630
-- tlv_find 633-648
-- tlv_refused 651-659
-- tlv_emit 662-675
-- tlv_bcd 678-706
-- tlv_hexval 710-739
-- tlv_text 741-764
-- tlv_integer 766-798
-- tlv_real 803-822
-- tlv_enter 830-840
-- tlv_leave 842-851
-- tlv_nest 855-867
-- tlv_unknown 872-895
-- tlv_element 899-972
-- tlv_ran_before 976-999
-- tlv_list 1004-1030
-- tlv_is_list 1033-1038
-- tlv_close 1041-1047
-- tlv_seq 1051-1140
-- tlv_decode 1142-1174
-- cfi_tlv_layout_of 1176-1179
-- tlv_sized 1182-1188
-- cf_tlv_codec_sized 1190-1218
-- cf_tlv_codec_sized 1222-1235
+- tlv_hex 48-56
+- cfi_tlv_type_word 63-68
+- tlv_name 70-72
+- tlv_bad 74-77
+- tlv_ber_bytes 81-88
+- tlv_tag_bytes 90-95
+- tlv_ber_first 99-101
+- tlv_ber_constructed 103-105
+- tlv_ber_ident 110-132
+- tlv_fits 136-144
+- tlv_name_ok 147-152
+- tlv_width_ok 155-169
+- tlv_check_ber 173-197
+- tlv_check_tag 200-294
+- tlv_on_path 299-309
+- tlv_check_table 313-336
+- tlv_check 339-408
+- struct tlv_scan 414-431
+- tlv_ptr 437-439
+- tlv_more 444-471
+- tlv_fail 474-479
+- tlv_number 482-490
+- tlv_ber_tag 494-532
+- tlv_ber_len 536-582
+- tlv_simple_tag 585-597
+- tlv_simple_len 602-628
+- tlv_pad 632-639
+- tlv_next 642-660
+- tlv_tag_read 663-682
+- tlv_len_read 685-705
+- tlv_find 708-723
+- tlv_refused 726-734
+- tlv_emit 737-750
+- tlv_bcd 753-781
+- tlv_hexval 785-814
+- tlv_text 816-839
+- tlv_integer 841-873
+- tlv_real 878-897
+- tlv_enter 905-915
+- tlv_leave 917-926
+- tlv_nest 930-942
+- tlv_unknown 947-970
+- tlv_descends 973-979
+- tlv_long 984-1013
+- tlv_element 1017-1094
+- tlv_ran_before 1098-1121
+- tlv_list 1127-1154
+- tlv_is_list 1157-1162
+- tlv_close 1165-1171
+- tlv_lists 1174-1186
+- tlv_over 1189-1199
+- tlv_done 1202-1219
+- tlv_seq 1223-1321
+- tlv_document 1324-1349
+- tlv_decode 1351-1363
+- tlv_decode_stream 1366-1383
+- cfi_tlv_layout_of 1385-1388
+- tlv_sized 1391-1397
+- cf_tlv_codec_sized 1399-1430
+- cf_tlv_codec_sized 1434-1447
 `lib/serialize/src/tlv_edit.c`
 - struct tl_entry 30-37
 - struct tl_nest 40-48
@@ -3011,20 +3036,32 @@
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
 `lib/serialize/src/window.c`
-- utf8_len 30-44
-- utf8_could_finish 49-67
-- window_place_of 70-83
-- window_check 88-118
-- cfi_window_open 124-140
-- cfi_window_utf8 142-144
-- window_make_room 151-178
-- cfi_window_peek 180-213
-- cfi_window_take 215-228
-- cfi_window_mark 230-232
-- cfi_window_rewind 234-248
-- cfi_window_failed 250-252
-- cfi_window_place 254-257
-- cfi_window_too_long 259-269
+- utf8_len 32-46
+- utf8_could_finish 51-69
+- window_place_of 72-85
+- window_check 90-120
+- cfi_window_open 126-142
+- cfi_window_utf8 144-146
+- window_make_room 153-180
+- cfi_window_peek 182-215
+- cfi_window_take 217-230
+- cfi_window_mark 232-234
+- cfi_window_rewind 236-250
+- cfi_window_failed 252-254
+- cfi_window_place 256-259
+- cfi_window_too_long 261-271
+- cfi_window_sink 277-294
+- cfi_window_gather 296-318
+- cfi_window_skip 320-337
+- cfi_view_fill 339-353
+- cfi_view_ended 355-364
+- cfi_view_gather 366-378
+`lib/serialize/src/window_internal.h`
+- struct cfi_gather 13-16
+- struct cfi_view 27-35
+- cfi_view_left 37-39
+- cfi_view_at 42-44
+- cfi_view_has 51-56
 `lib/serialize/src/xml.c`
 - struct xml_name 70-75
 - struct xml_slot 85-89

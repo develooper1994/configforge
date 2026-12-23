@@ -162,7 +162,7 @@
 | D-170 | The Scorecard is read from its API | `gate.scorecard`. |
 | D-171 | The Go binding is cgo over the amalgamation | none: the Go binding is tested by `go test` (`-DCF_GO=ON` adds `go.test`), which the default CTest preset does not run; the CI's Go job (M-2) will hold it. |
 | D-172 | The .NET binding is P/Invoke over a shared library per runtime identifier | `dotnet.test` [shared-dotnet]. |
-| D-173 | A stream is a pull feed and a bounded window | `unit.test_stream`. |
+| D-173 | A stream is a pull feed and a bounded window | `unit.test_stream`, `unit.test_stream_native`. |
 | D-175 | Sizing is a mode of the builder | `unit.test_sizing`. |
 | D-176 | Sizing grows what the allocator holds, and `cf_error` owns its text | `unit.test_sizing`. |
 | D-177 | Image major 2: a 128-byte header with the build's limits and id | `unit.test_image`. |

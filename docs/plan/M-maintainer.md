@@ -200,6 +200,11 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; `ctest -R test_stream` exit 0; the fuzz minute clean.
 * **stop if**: the whole read's refusal message cannot be reproduced at a byte of a stream (an indefinite-length string): stop, note the case; do not change the whole read's.
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "CBOR and TLV read as a stream". Roadmap: nothing until M-9.
+* **notes** (2026-12-23):
+  * No function pointers: the scan keeps its pointers, and where it wants more than is in hand it asks (`cfi_view_has`), which a document in memory never does. MessagePack is read so too; it is the same work.
+  * What outlives the window (a key until its value begins, a string longer than the window) is in a buffer used again, that grows as bytes arrive and never by what a length claims.
+  * The step "stop if" does not come up. A count or a length that says more than the window can show is believed until the input ends, and the refusal is then the outermost one's, as the whole read has it. Only a document with two faults, longer than the window, may be refused for the other one.
+  * Tests in `test_stream_native.c`: every byte changed and a cut at every byte, whole against pieces.
 
 <a id="m-7"></a>
 ## M-7 - The stream, native: JSON, JSON5 and `.properties`

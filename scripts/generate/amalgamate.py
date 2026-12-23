@@ -67,7 +67,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/window_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -117,7 +117,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|docedit_internal|json_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|window_internal|docedit_internal|json_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 
