@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.2.0 — 2026-12-23
+## 2.3.0 — unreleased
 
 ### Added
 
@@ -21,6 +21,18 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge query --stats` and a measured comparison with a staged import, `docs/research/query-cost.md` (Y-46, D-246).
 - `configforge query` reads PostgreSQL through a connection profile, built with `CF_WITH_PQ`: read-only, the password only in the environment, and a condition sent to the server only where it is judged there as here; `--pushdown on|off`, `--explain` (Y-45, D-246).
 - The schema's `pattern`, and `CF_REL_MATCHES` for `cf_builder_relation`: a key's text matches a regular expression, checked by an engine of the library's own whose time is bounded, with `cf_builder_pattern_budget` for the bound. `CF_WITH_PATTERN`, off by default, on in the `full` and `server` profiles (Y-39-m, D-218).
+
+### Changed
+
+- A program linked with `--gc-sections` no longer carries the check of relations, SHA-256 or the build's events unless it asks for them: 8.9 KB less in an `embedded-json` program (L-33)
+- An overrides file that `cf_write` makes to hold a sensitive key is made with mode 0600 (POSIX), whatever the umask; a file that is there keeps its mode (F-9)
+- `configforge query` puts a source's rows in the coordinator in one transaction: a third of the time it took for 66,000 rows, and a third off the whole run.
+- An overrides file that changed under every attempt of a write, and a store another writer holds, are refused with `CF_E_BUSY`, not `CF_E_SOURCE` (Y-4)
+
+## 2.2.0 — 2026-12-23
+
+### Added
+
 - `gen build --target c`: a configuration as plain typed C89, with no library to link; `--target c-baked`: as constant tables with their origins, read by `cf_baked.h` (experimental) from `configforge_baked`, a library of its own with no parser (Y-27, D-208)
 - `cf_builder_errors` (experimental): every error of a build with its place, as `cf_error`; `gen build --json` and `gen check --all` print them (Y-28, D-209)
 - `cf_builder_relation` and the schema's `dependentRequired`, `if`/`then`, `oneOf` of `required` and `x-configforge-atleast`: relations between keys (Y-30-m, D-211)
@@ -46,10 +58,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
-- A program linked with `--gc-sections` no longer carries the check of relations, SHA-256 or the build's events unless it asks for them: 8.9 KB less in an `embedded-json` program (L-33)
-- An overrides file that `cf_write` makes to hold a sensitive key is made with mode 0600 (POSIX), whatever the umask; a file that is there keeps its mode (F-9)
-- `configforge query` puts a source's rows in the coordinator in one transaction: a third of the time it took for 66,000 rows, and a third off the whole run.
-- An overrides file that changed under every attempt of a write, and a store another writer holds, are refused with `CF_E_BUSY`, not `CF_E_SOURCE` (Y-4)
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)
 - Keys are compared many bytes at a time: a program of 100 to 1,000 keys is defined in about a quarter less time
