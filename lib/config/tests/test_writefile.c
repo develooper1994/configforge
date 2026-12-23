@@ -27,7 +27,7 @@
 
 /* Whether a process that may give files away but not change those of others
    can be made: CAP_FOWNER (3) out of the effective set, and back. */
-#if defined(__linux__)
+#if defined(__linux__) && CF_PLATFORM_POSIX
 #include <sys/syscall.h>
 #if defined(SYS_capget) && defined(SYS_capset)
 extern long syscall(long number, ...);
