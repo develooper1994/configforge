@@ -35,6 +35,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)
 - The TOML reader takes up to a third fewer instructions on a document of many keys: the names it has seen are hashed a word at a time
+- The readers are faster: JSON of tables and short values at 295 MiB/s where it was 197, CBOR at 318 where it was 162, a document of long strings in a fifth of the instructions in JSON, YAML and TOML and a tenth in INI. Strings are taken eight bytes at a time, and integers are written two digits a division. A document of nothing but escapes takes 1 to 3% more
+- Reals are read and written with a fraction of the work, to the same digits: `3.25` in 8 ns where it took 28, a 17-digit real in 82 ns where it took 470, and the smallest and largest written in under 1 us where they took over 20
+- `gen check` writes a refused value's file, line and column before the reason, as it does for a file it cannot read
 - The TOML reader refuses a bare key with a byte past ASCII by saying so ("a bare key holds only ASCII letters, digits, '_' and '-'; quote it") rather than "expected a key", and a quoted key too long to hold as "the key is too long" rather than in the string scanner's words (K-4b)
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
 - The unit table reader is `cf_unit_table_read`, and `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; a table whose `size` does not reach its last member is refused, so the table can grow in a later 2.x. 2.1's experimental `cf_unit_table_parse` is removed: a program built against 2.1 that calls it fails to load, rather than having its table read at the new offsets. Its source renames the call and sets `t.size = sizeof t;` (D-252)
@@ -74,7 +77,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The YAML writer escapes U+2028 and U+2029 in names and values: written raw, a YAML 1.1 reader (libyaml, PyYAML) took them for line breaks, changing the value or refusing the document (#335)
 - The TOML writer refuses a key whose path is longer than its reader takes, `CF_KEY_MAX - 2` bytes, where it wrote a document that did not read back; a configuration read with a raised key limit writes its long keys as before (#336)
 - A negative zero is written `-0.0`; it was written `0.0`. Of two shortest texts as near to a real, the one ending in an even digit is written, as Python's `repr` does: 2 to the power -25 is `2.9802322387695312e-08`, not `...313e-08` (#337)
-- The TOML and INI tree writers refuse a name they cannot spell; TOML writes a name that is not a bare key in quotes
+- The TOML and INI tree writers refuse a name they cannot spell; TOML writes a name that is not a bare key in quotes, and `configforge codec convert` and `cf_format_holds` know it
 
 ## 2.1.0 — 2026-12-15
 

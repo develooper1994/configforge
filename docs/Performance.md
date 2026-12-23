@@ -614,6 +614,15 @@ section "Measured" of `docs/Maintaining.md` stay and are linked there.
 | same | `cbor/mixed` 4 MiB, Clang | 475339130 | 286569106 (-39.7%) | kept | P-8 |
 | same | `cbor/numbers-edge` 4 MiB, GCC | 494138491 | 250462187 (-49.3%) | kept | P-8 |
 | same | `cbor/numbers-edge` 4 MiB, Clang | 504841428 | 267427962 (-47.0%) | kept | P-8 |
+| Reals read and written without a big number where 64 bits settle it, and with powers of five where they do not | `json/numbers-edge` 1 MiB, GCC | 861147564 | 218402686 (-74.6%) | kept | batch 9 |
+| `cf_text_plain`: a quoted string's plain bytes eight at a time (JSON, TOML, YAML) | `json/strings-plain` 1 MiB, GCC | 25959164 | 5348137 (-79.4%) | kept | batch 9 |
+| same | `json/strings-escape` 1 MiB, GCC | 105468908 | 107352288 (+1.8%) | kept; +24% before the scan was left out at a backslash | batch 9 |
+| same | `yaml/strings-escape` 1 MiB, GCC | 86542567 | 89235112 (+3.1%) | kept | batch 9 |
+| The skipper is not called where there is nothing to skip (JSON, TOML) | `toml/array-huge` 1 MiB, GCC | 246322843 | 219391055 (-10.9%) | kept | batch 9 |
+| Two digits a division in `cf_u64_to_text`, and the part CBOR's places share written once | `cbor/numbers-int` 1 MiB, GCC | 162250704 | 127094203 (-21.7%) | kept | batch 9 |
+| An INI line's end by `memchr` | `ini/records` 1 MiB, GCC | 10408381 | 5112597 (-50.9%) | kept | batch 9 |
+| Blanks tested before breaks in `cf_text_skip` and `cf_text_blanks` | `json/whitespace` 1 MiB, GCC | 17939041 | 19679128 (+9.7%) | reverted | - |
+| A document node cleared by assignment, not `memset` | `cf_dom_read`, `json/array-huge` 1 MiB, GCC | 392627292 | 383793178 (-2.3%) | reverted: no difference in time | - |
 
 <!-- bench:static:begin -->
 

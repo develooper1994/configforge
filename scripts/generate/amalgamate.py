@@ -77,7 +77,7 @@ SOURCES = [
     "config/src/core/version.c", "port/src/port.c", "base/src/error.c",
     "base/src/key.c",
     "numeric/src/numeric.c", "base/src/alloc.c",
-    "text/src/utf8.c", "text/src/hex.c", "text/src/hash.c", "text/src/encoding.c", "text/src/place.c", "text/src/escape.c", "text/src/refs.c",
+    "text/src/utf8.c", "text/src/hex.c", "text/src/hash.c", "text/src/plain.c", "text/src/encoding.c", "text/src/place.c", "text/src/escape.c", "text/src/refs.c",
     "text/src/space.c", "text/src/track.c", "text/src/fail.c",
     "lanes/src/lanes.c", "lanes/src/scalar.c", "lanes/src/swar.c",
     "lanes/src/avx2.c",  # remains dormant in the default single-file build

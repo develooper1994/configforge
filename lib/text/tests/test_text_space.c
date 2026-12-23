@@ -249,8 +249,55 @@ static void failures(void) {
           "failure without error storage");
 }
 
+/* As the bulk scan's answer reads, one byte at a time. */
+static size_t plain_bytewise(const char* p, size_t n, char quote, cf_bool ascii) {
+    size_t i = 0;
+
+    while (i < n && (unsigned char)p[i] >= 0x20u && p[i] != quote && p[i] != '\\' &&
+           p[i] != '\x7F' && !(ascii && (unsigned char)p[i] >= 0x80u)) {
+        ++i;
+    }
+    return i;
+}
+
+/* Every byte at every place of a text of every length to three words, from
+   every alignment, among neighbours that a borrow or a carry would reach. */
+static void plain(void) {
+    static const char around[] = {'a', '\x7E', '\x21', '\x23', '\x5B', '\x5D', ' '};
+    char              buf[40];
+    size_t            a, n, at;
+    unsigned          c;
+    int               bad = 0;
+
+    for (a = 0; a < sizeof around; ++a) {
+        for (n = 0; n <= 24; ++n) {
+            for (at = 0; at < n; ++at) {
+                for (c = 0; c < 256u; ++c) {
+                    char* p = buf + (c + at) % 8u;
+
+                    memset(buf, around[a], sizeof buf);
+                    p[at] = (char)c;
+                    p[n]  = '"';
+                    bad +=
+                        cf_text_plain(p, n, '"') != plain_bytewise(p, n, '"', CF_FALSE);
+                    bad += cf_text_plain(p, n, '\'') !=
+                           plain_bytewise(p, n, '\'', CF_FALSE);
+                    bad += cf_text_plain_ascii(p, n, '"') !=
+                           plain_bytewise(p, n, '"', CF_TRUE);
+                    bad += cf_text_plain_ascii(p, n, '\'') !=
+                           plain_bytewise(p, n, '\'', CF_TRUE);
+                }
+            }
+        }
+    }
+    check(bad == 0, "the plain run, eight at a time and one at a time");
+    check(cf_text_plain("", 0, '"') == 0 && cf_text_plain_ascii("", 0, '"') == 0,
+          "an empty one");
+}
+
 int main(void) {
     breaks();
+    plain();
     blanks();
     track_breaks();
     track_corpus();

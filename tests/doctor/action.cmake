@@ -215,7 +215,7 @@ execute_process(
   OUTPUT_VARIABLE text)
 if(NOT rc EQUAL 1
    OR NOT text MATCHES "cf_fx_contract_ok.json: ok"
-   OR NOT text MATCHES "cf_fx_contract_typo.json: unknown key 'server.prot'")
+   OR NOT text MATCHES "cf_fx_contract_typo.json:1:21: unknown key 'server.prot'")
   fail("the contract hook should pass one file and refuse the other, "
        "got ${rc}:\n${text}")
 endif()

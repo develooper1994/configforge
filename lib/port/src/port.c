@@ -123,24 +123,40 @@ int cf_cmp_ascii_ci(const char* a, size_t alen, const char* b, size_t blen) {
 
 size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     char   tmp[CF_I64_DIGITS];
-    size_t n = 0;
-    size_t i;
+    size_t at = sizeof tmp;
+    cf_u32 low;
+    size_t n;
 
     if (buf == NULL || cap == 0) {
         return 0;
     }
-    do {
-        tmp[n++] = (char)('0' + (int)(v % (cf_u64)10));
-        v /= (cf_u64)10;
-    } while (v != 0 && n < sizeof tmp);
+    /* Two digits a division, and none wider than what is left needs. */
+    while (v > (cf_u64)0xFFFFFFFFu) {
+        low       = (cf_u32)(v % (cf_u64)100);
+        v         = v / (cf_u64)100;
+        tmp[--at] = (char)('0' + (int)(low % 10u));
+        tmp[--at] = (char)('0' + (int)(low / 10u));
+    }
+    low = (cf_u32)v;
+    while (low >= 100u) {
+        const cf_u32 pair = low % 100u;
+
+        low       = low / 100u;
+        tmp[--at] = (char)('0' + (int)(pair % 10u));
+        tmp[--at] = (char)('0' + (int)(pair / 10u));
+    }
+    if (low >= 10u) {
+        tmp[--at] = (char)('0' + (int)(low % 10u));
+        low       = low / 10u;
+    }
+    tmp[--at] = (char)('0' + (int)low);
+    n         = sizeof tmp - at;
 
     if (n + 1 > cap) {
         buf[0] = '\0';
         return 0;
     }
-    for (i = 0; i < n; ++i) {
-        buf[i] = tmp[n - 1 - i];
-    }
+    (void)memcpy(buf, &tmp[at], n);
     buf[n] = '\0';
     return n;
 }

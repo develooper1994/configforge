@@ -87,6 +87,12 @@ static cf_bool js_space(js_scan* s) {
     const char*           bad;
     const cf_text_syntax* sy = s->json5 ? &js5_syntax : &js_syntax;
 
+    /* Most often there is nothing to skip: white space and comments begin
+       with a control byte, a space, a slash or a byte past ASCII. */
+    if (s->p < s->end && (unsigned char)(*s->p - '!') < (unsigned char)('~' - '!') &&
+        *s->p != '/') {
+        return CF_TRUE;
+    }
     if (cf_text_skip(sy, &s->tr, &s->p, s->end, &bad) == CF_SKIP_UNCLOSED) {
         return js_fail(s, bad, CF_REASON_TRUNCATED, "a comment is not closed");
     }
@@ -198,8 +204,28 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
     }
     quote = *s->p++;
     while (s->p < s->end) {
-        unsigned char c = (unsigned char)*s->p;
+        const size_t  run = (*s->p == '\\' || *s->p == quote)
+                                ? 0u
+                                : cf_text_plain(s->p, (size_t)(s->end - s->p), quote);
+        unsigned char c;
 
+        if (run != 0) {
+            if (run >= cap - n) {
+                s->p += cap - n - 1u;
+                js_too_long(s);
+                return (size_t)-1;
+            }
+            /* In situ the two may overlap. */
+            if (dst != NULL) {
+                (void)memmove(dst + n, s->p, run);
+            }
+            n += run;
+            s->p += run;
+            if (s->p >= s->end) {
+                break;
+            }
+        }
+        c = (unsigned char)*s->p;
         if (c == (unsigned char)quote) {
             ++s->p;
             if (dst != NULL && n < cap) {
@@ -219,7 +245,7 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
             return (size_t)-1;
         }
         if (c != '\\') {
-            /* js_put of one byte, written out: the loop's every byte. */
+            /* DEL, or another control byte in JSON5. */
             if (1u >= cap - n) {
                 js_too_long(s);
                 return (size_t)-1;

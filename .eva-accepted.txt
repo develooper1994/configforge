@@ -63,8 +63,8 @@ lib/base/src/alloc.c cf_arena_capacity initialization
 lib/base/src/alloc.c cf_arena_is_fixed initialization
 
 # The float readers (card L-14a, D-154; tests/eva/eva_numeric_float.c).
-# cf_big (numeric.c:115-118) keeps its limbs d[0..n-1] written: every writer
-# stores a limb before it raises n (big_set_u64, big_add, big_mul_u32,
+# cf_big keeps its limbs d[0..n-1] written: every writer
+# stores a limb before it raises n (big_set_u64, big_add, big_muladd_u32,
 # big_shl), and every reader stays below n (or below the count big_count
 # and big_clamp hold to CF_BIG_LIMBS). EVA is not relational: it does not
 # tie the count n to the written prefix of d, so each read of a limb is
@@ -77,25 +77,27 @@ lib/numeric/src/numeric.c big_bitlen initialization
 lib/numeric/src/numeric.c big_cmp initialization
 lib/numeric/src/numeric.c big_add initialization
 lib/numeric/src/numeric.c big_sub initialization
-lib/numeric/src/numeric.c big_mul_u32 initialization
+lib/numeric/src/numeric.c big_muladd_u32 initialization
+lib/numeric/src/numeric.c big_sub_mul initialization
+lib/numeric/src/numeric.c big_div_small initialization
 lib/numeric/src/numeric.c big_shl initialization
 
 # The digit loops of cf_text_to_f64_flags test each byte with cf_is_digit, an
 # inline function: EVA does not carry its result back to the byte, so it
-# takes s[i] - '0' as -176..79, not 0..9, and widens exppart below zero
-# (numeric.c:833). exppart is in 0..999999 (it grows only while under
+# takes s[i] - '0' as -176..79, not 0..9, and widens exppart below zero.
+# exppart is in 0..999999 (it grows only while under
 # 100000), exp10 is held to +-10000000 by the digit loops, so exp10 +
-# exppart (:841) and exp10 + ndig (:881) fit an int. The loss of the
+# exppart and exp10 + ndig fit an int. The loss of the
 # byte's range is the loop abstraction's, as with a terminator; the
 # sanitize presets run "1e999999999" and the long runs of
 # unit.test_lex_edges under the undefined behaviour sanitizer.
 lib/numeric/src/numeric.c cf_text_to_f64_flags signed_overflow
 
-# cf_slow_path rounds once and scales with ldexp (numeric.c:724). Between
+# cf_slow_path rounds once and scales with ldexp. Between
 # DBL_MAX and 10^309 the rounding can reach 2^1024, and ldexp then returns
 # an infinity (a range error, defined by C); Frama-C's libc names a finite
 # result as the call's precondition. cf_text_to_f64 refuses that infinity
-# on the next line (:894-896): "1.7976931348623159e308", "a value that
+# on the next line: "1.7976931348623159e308", "a value that
 # rounds up to infinity" in unit.test_lex_edges, is refused.
 lib/numeric/src/numeric.c cf_slow_path precondition_of_ldexp
 
@@ -115,14 +117,14 @@ lib/numeric/src/numeric.c cf_f64_from_f32_bits is_nan_or_infinite
 # cf_gen_digits: frexp and ldexp have only Frama-C's libc contracts, which
 # give EVA no range for m (0.5 <= m < 1), for e2 (-1021..1024 for a finite
 # normal v) or for the scaled mantissa (2^52 <= scaled < 2^53). It takes
-# (cf_u64)scaled as possibly outside 0..2^64-1 (numeric.c:399), and e2 - 53,
-# -e and e + 2 (:400, :418) as possibly overflowing an int. The unit tests'
+# (cf_u64)scaled as possibly outside 0..2^64-1, and e2 - 53
+# and what is counted from it (k, up and down) as possibly overflowing an int. The unit tests'
 # round-trip oracle (lib/numeric/tests) runs the boundary doubles, the
 # powers of two and the subnormals through this code under the sanitizers.
 lib/numeric/src/numeric.c cf_gen_digits float_to_int
 lib/numeric/src/numeric.c cf_gen_digits signed_overflow
 
-# The subnormal branch scales with ldexp(v, 1074) (numeric.c:390). Frama-C's
+# The subnormal branch scales with ldexp(v, 1074). Frama-C's
 # contract for ldexp states its precondition in double arithmetic,
 # \is_finite(x * pow(2.0, exp)), and 2.0^1074 is an infinity in a double, so
 # the precondition is false for every x and EVA cuts the branch: the lines
@@ -135,14 +137,13 @@ lib/numeric/src/numeric.c cf_gen_digits precondition_of_ldexp
 # The digits d[0..n-1] of cf_digits are written before n is raised (the
 # digit loop, the carry loop, cf_f64_to_text's reads stay below g.n), but
 # EVA does not tie n to the written prefix of d: the same abstraction as
-# cf_big's limbs above. The reads at numeric.c:491, :495, :505 and
-# :570-:610 are reported as possibly uninitialized.
+# cf_big's limbs above. The reads of the carry loop and
+# of cf_f64_to_text are reported as possibly uninitialized.
 lib/numeric/src/numeric.c cf_gen_digits initialization
 lib/numeric/src/numeric.c cf_f64_to_text initialization
 
-# The decimal exponent k of cf_gen_digits counts the scaling steps of its
-# first loop (one per power of ten between v and 1, at most 324 either way);
-# EVA widens the loop's counter, so ++k and --k (:430, :440, :501), k - 1
-# (:559) and -exp10 (:605) are reported as possibly overflowing. The loop
-# abstraction loses the bound, as with the exponent of cf_text_to_f64.
+# The decimal exponent k of cf_gen_digits is e2 times log10 of 2, put right by a
+# step or two of its first loop: -324..309. EVA has no range for e2 (above) and
+# widens the loop's counter, so ++k, --k and, in cf_f64_to_text, k - 1 and -exp10
+# are reported as possibly overflowing.
 lib/numeric/src/numeric.c cf_f64_to_text signed_overflow

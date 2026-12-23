@@ -45,6 +45,16 @@ int build_usage(void) {
     return 2;
 }
 
+void gen_error_print(const cf_error* err) {
+    const size_t n = strlen(err->source);
+
+    /* A refused value's source is its place, as explain writes one. */
+    if (n != 0 && strncmp(err->message, err->source, n) != 0) {
+        printf("%s: ", err->source);
+    }
+    printf("%s\n", err->message);
+}
+
 /* The rank `n` bytes at `s` name, or NULL with what is one on stderr. */
 const build_rank* build_rank_of(const char* s, size_t n) {
     size_t i;
@@ -265,6 +275,10 @@ static cf_bool build_c_sound(const build_args* a) {
         fputs("gen: the target c is two files: name the header with --out, <name>.h, "
               "and <name>.c is written beside it\n",
               stderr);
+        return CF_FALSE;
+    }
+    if (build_is_plain(a) && !gen_c_header(a->out)) {
+        fprintf(stderr, "gen: '%s' cannot be named in an #include\n", a->out);
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -833,7 +847,7 @@ static cf_config* build_create(const build_args* a, cf_arena* arena, const char*
         fprintf(stderr, "gen: %s\n", err.message);
         *rc = 2;
     } else {
-        printf("%s\n", err.message);
+        gen_error_print(&err);
         *rc = 1;
     }
     return NULL;

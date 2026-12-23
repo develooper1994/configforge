@@ -306,6 +306,14 @@ if(NOT "${q_export}" MATCHES "\"source_2\" AS \"source_2\"")
 ${q_export}")
 endif()
 
+# SQLite keeps sqlite_ names for itself, as tables and not as aliases.
+replay(kept_name "SELECT count(*) AS n FROM source('shapes.yaml#items') \
+AS sqlite_status" --source "source_1=services.yaml#services")
+rows(kept_name "\"n\": 3")
+if(NOT "${q_export}" MATCHES "\"source_1\" AS \"sqlite_status\"")
+  message(FATAL_ERROR "kept_name: the table has SQLite's name:\n${q_export}")
+endif()
+
 # ---- the portable subset, each replayed ----------------------------------
 replay(ranges "SELECT r.name FROM inventory.registrations AS r WHERE r.port \
 BETWEEN 443 AND 443 OR r.port IN (444, -1) ORDER BY r.name DESC" ${INV})
@@ -390,6 +398,9 @@ rows(like_one "\"name\": \"B\"")
 replay(like_escape "SELECT name FROM h WHERE label LIKE 'a!_b' ESCAPE '!'"
        ${HOSTS})
 rows(like_escape)
+replay(like_escape_wide "SELECT name FROM h WHERE label LIKE 'aé_b' ESCAPE 'é'"
+       ${HOSTS})
+rows(like_escape_wide)
 
 # A quoted name keeps its spaces and quotes, a literal its quote.
 replay(quoted_names "SELECT \"two words\" AS \"a \"\"b\"\"\" FROM t.ports \

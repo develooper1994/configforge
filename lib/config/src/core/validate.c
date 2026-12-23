@@ -828,7 +828,12 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
                 }
                 /* A key with an error has said so: the ones that need it end
                    here without a second one. */
-                if (cfi_entry_failed(t) || !expand_entry(x, t, depth + 1)) {
+                if (cfi_entry_failed(t)) {
+                    cfi_entry_fail(e);
+                    return CF_FALSE;
+                }
+                if (!expand_entry(x, t, depth + 1)) {
+                    cfi_entry_fail(t);
                     cfi_entry_fail(e);
                     return CF_FALSE;
                 }

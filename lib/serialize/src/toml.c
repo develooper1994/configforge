@@ -323,9 +323,16 @@ static cf_bool toml_comment(toml_scan* s) {
 }
 
 static cf_bool toml_space_lines(toml_scan* s) {
-    const char* bad    = NULL;
-    int         result = cf_text_skip(&toml_syntax, &s->tr, &s->p, s->end, &bad);
+    const char* bad = NULL;
+    const char* p   = s->p; /* never NULL, which the analyzer is not sure of */
+    int         result;
 
+    /* Most often there is nothing to skip: a blank, a break and a comment
+       are all below '$'. */
+    if (p != NULL && p < s->end && (unsigned char)*p >= (unsigned char)'$') {
+        return CF_TRUE;
+    }
+    result = cf_text_skip(&toml_syntax, &s->tr, &s->p, s->end, &bad);
     return toml_comment_result(s, result, bad);
 }
 
@@ -390,7 +397,30 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
         ++s->p;
     }
     while (s->p < s->end) {
-        unsigned char c = (unsigned char)*s->p;
+        /* A backslash is a plain byte between single quotes, and goes one at a
+           time there. */
+        size_t plain = (*s->p == '\\' || *s->p == q)
+                           ? 0u
+                           : cf_text_plain_ascii(s->p, (size_t)(s->end - s->p), q);
+        unsigned char c;
+
+        if (plain != 0) {
+            if (n + plain + 1 > cap) {
+                s->p += cap - n - 1;
+                toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                          multi ? "the string is too long" : "the key is too long");
+                return (size_t)-1;
+            }
+            if (dst != NULL) {
+                memcpy(dst + n, s->p, plain);
+            }
+            n += plain;
+            s->p += plain;
+            if (s->p >= s->end) {
+                break;
+            }
+        }
+        c = (unsigned char)*s->p;
         if (c == (unsigned char)q) {
             size_t run = 1;
             if (ml) {
