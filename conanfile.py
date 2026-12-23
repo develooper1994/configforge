@@ -28,6 +28,7 @@ FEATURES = {
     "sqlite": False,
     "compress": False,
     "zlib": False,
+    "zstd": False,
     "real": True,
     "dir": True,
     "dotenv": True,
@@ -69,7 +70,7 @@ class ConfigForgeConan(ConanFile):
             del self.options.fPIC
 
     def configure(self):
-        if self.options.with_zlib:  # the method is part of the component
+        if self.options.with_zlib or self.options.with_zstd:  # the methods are the component's
             self.options.with_compress = True
         if self.options.shared:
             self.options.rm_safe("fPIC")
@@ -84,6 +85,8 @@ class ConfigForgeConan(ConanFile):
             self.requires("sqlite3/[>=3.35 <4]")
         if self.options.with_zlib:
             self.requires("zlib/[>=1.2.13 <2]")
+        if self.options.with_zstd:
+            self.requires("zstd/[>=1.5 <2]")
 
     def layout(self):
         cmake_layout(self)
@@ -129,5 +132,7 @@ class ConfigForgeConan(ConanFile):
             lib.requires.append("sqlite3::sqlite3")
         if self.options.with_zlib:
             lib.requires.append("zlib::zlib")
+        if self.options.with_zstd:
+            lib.requires.append("zstd::zstd")
         # No defines: the installed cf_build_options.h states this build's
         # options, CF_SHARED among them, so a consumer cannot disagree.

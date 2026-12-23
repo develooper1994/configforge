@@ -21,7 +21,8 @@ cf_component(
   base
   SOURCES
   src/compress.c
-  src/gzip.c)
+  src/gzip.c
+  src/zstd.c)
 
 # gzip through zlib (D-198), found as a header and a library like the other
 # dependencies. Without it the method still exists and refuses by name.
@@ -49,5 +50,35 @@ if(CF_WITH_ZLIB)
   # CMakeLists.txt in the whole project.
   if(NOT CF_WHOLE_PROJECT)
     target_link_libraries(cf_compress PRIVATE ${CF_ZLIB_LIBRARY})
+  endif()
+endif()
+
+# zstd through libzstd (D-199), in the same way.
+if(CF_WITH_ZSTD)
+  find_path(CF_ZSTD_INCLUDE_DIR zstd.h)
+  find_library(CF_ZSTD_LIBRARY NAMES zstd libzstd zstd_static libzstd_static)
+  if(NOT CF_ZSTD_INCLUDE_DIR OR NOT CF_ZSTD_LIBRARY)
+    message(
+      FATAL_ERROR
+        "CF_WITH_ZSTD needs zstd: install it (libzstd-dev, brew install "
+        "zstd, vcpkg install zstd) or point CMAKE_PREFIX_PATH at it")
+  endif()
+  set(zstd_version "")
+  foreach(part MAJOR MINOR RELEASE)
+    file(STRINGS "${CF_ZSTD_INCLUDE_DIR}/zstd.h" line
+         REGEX "^#[ \t]*define[ \t]+ZSTD_VERSION_${part}[ \t]+[0-9]+")
+    string(REGEX MATCH "[0-9]+" line "${line}")
+    list(APPEND zstd_version "${line}")
+  endforeach()
+  string(REPLACE ";" "." zstd_version "${zstd_version}")
+  if(zstd_version VERSION_LESS 1.5.0)
+    message(FATAL_ERROR "CF_WITH_ZSTD needs zstd 1.5.0 or later; "
+                        "${CF_ZSTD_INCLUDE_DIR} has ${zstd_version}")
+  endif()
+  foreach(t ${CF_TARGETS})
+    target_include_directories(${t} PRIVATE ${CF_ZSTD_INCLUDE_DIR})
+  endforeach()
+  if(NOT CF_WHOLE_PROJECT)
+    target_link_libraries(cf_compress PRIVATE ${CF_ZSTD_LIBRARY})
   endif()
 endif()

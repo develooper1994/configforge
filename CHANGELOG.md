@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `CF_WITH_ZLIB`: gzip through zlib 1.2.13 or later, `cf_gzip_unpacker()` for `cf_unpack`: the framing read by the library, each member's CRC-32 and length checked, under the bound against a bomb (Y-16, D-198). On in the `full` and `server` profiles, which now need zlib
+- `CF_WITH_ZSTD`: zstd through libzstd 1.5.0 or later, `cf_zstd_unpacker()`: frames in a loop, decoded into one buffer, a window over 8 MiB refused unless asked for (Y-17, D-199). On in the same two profiles
 - `gen build --target c`: a configuration as plain typed C89, with no library to link; `--target c-baked`: as constant tables with their origins, read by `cf_baked.h` (experimental) from `configforge_baked`, a library of its own with no parser (Y-27, D-208)
 - `cf_builder_errors` (experimental): every error of a build with its place, as `cf_error`; `gen build --json` and `gen check --all` print them (Y-28, D-209)
 - `cf_builder_relation` and the schema's `dependentRequired`, `if`/`then`, `oneOf` of `required` and `x-configforge-atleast`: relations between keys (Y-30-m, D-211)

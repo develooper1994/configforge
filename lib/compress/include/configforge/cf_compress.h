@@ -62,7 +62,8 @@ typedef struct cf_pack_options {
    has made more than `limit` (cf_unpack refuses whatever is over it), and
    it allocates its output in `ar`. A refusal of its own sets `err` in its
    words (CF_E_MEMORY when `ar` has no room, CF_E_CAPABILITY when it cannot
-   work at all, whatever the bytes); cf_unpack says which method it
+   work at all, whatever the bytes; the reason CF_REASON_UNPACK_BOMB when they
+   ask for more than an option allows); cf_unpack says which method it
    was. `data` is the method's: a dictionary, a program's state. */
 typedef struct cf_unpacker {
     size_t               size;       /* sizeof(cf_unpacker) */
@@ -145,6 +146,14 @@ CF_API const cf_unpacker* cf_unpack_detect(const cf_unpacker* const* list, size_
    CF_E_CAPABILITY, saying so (Y-16, D-198).
    Guarantee: nothrow. A constant, never NULL. */
 CF_API const cf_unpacker* cf_gzip_unpacker(void);
+
+/* zstd, through libzstd 1.5.0 or later: every frame of the input, the
+   skippable ones passed over, and bytes after the last one refused. The
+   bounds are CF_UNPACK_DEFAULT_* and a window of 8 MiB, past which a frame
+   is refused as a bomb; a frame that is one segment has no window. No
+   dictionary. Without CF_WITH_ZSTD as cf_gzip_unpacker (Y-17, D-199).
+   Guarantee: nothrow. A constant, never NULL. */
+CF_API const cf_unpacker* cf_zstd_unpacker(void);
 
 #ifdef __cplusplus
 }

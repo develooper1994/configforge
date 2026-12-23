@@ -184,7 +184,7 @@ execute_process(
     ${link_c} -std=c89 -pedantic ${werror} -I "${prefix}/include"
     -DCF_EXPECT_REAL=${EXPECT_REAL} -DCF_EXPECT_JSON=${EXPECT_JSON} -o
     "${work}/options" "${SRC}/tests/consumer/options.c" ${installed_lib}
-    ${YAML_LIB} ${XML_LIB} ${ZLIB_LIB} ${SQLITE_LIB} ${PREFS_LIB}
+    ${YAML_LIB} ${XML_LIB} ${ZLIB_LIB} ${ZSTD_LIB} ${SQLITE_LIB} ${PREFS_LIB}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)

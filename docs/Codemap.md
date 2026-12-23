@@ -111,8 +111,8 @@
 - #define CF_UNPACK_DEFAULT_MAX 40
 - struct cf_unpack_options 44-50
 - struct cf_pack_options 53-58
-- struct cf_unpacker 67-78
-- struct cf_packer 81-90
+- struct cf_unpacker 68-79
+- struct cf_packer 82-91
 `lib/compress/src/compress.c`
 - member 25-34
 - unpack_resolve 37-49
@@ -122,28 +122,44 @@
 - cf_pack_options_init 95-103
 - cf_unpack_limit 105-113
 - name_of 116-118
-- cf_unpack 120-172
-- cf_pack 174-212
-- ext_among 216-245
-- cf_unpack_detect 247-281
+- cf_unpack 120-179
+- cf_pack 181-219
+- ext_among 223-252
+- cf_unpack_detect 254-288
 `lib/compress/src/gzip.c`
 - struct gz_run 51-61
-- corrupt 63-65
+- gz_corrupt 63-65
 - no_room 67-69
 - gz_alloc 72-77
 - gz_free 79-82
 - version_ok 86-104
 - le32 106-109
-- skip_text 112-125
-- member_header 128-171
-- first_room 175-185
-- grow 188-205
-- member_body 209-247
-- member_trailer 250-273
-- members 276-299
-- gzip_unpack 303-339
-- gzip_unpack 343-357
-- cf_gzip_unpacker 361-375
+- skip_text 112-126
+- member_header 129-172
+- first_room 176-186
+- grow 189-206
+- member_body 210-248
+- member_trailer 251-274
+- members 277-300
+- gzip_unpack 304-340
+- gzip_unpack 344-358
+- cf_gzip_unpacker 362-376
+`lib/compress/src/zstd.c`
+- struct zs_walk 42-48
+- zs_corrupt 50-52
+- le 55-66
+- add 68-70
+- is_skippable 73-80
+- is_frame 82-89
+- take 92-98
+- window_of 101-109
+- frame_header 113-155
+- frame_blocks 158-183
+- walk_frame 186-207
+- decode 210-235
+- zstd_unpack 240-282
+- zstd_unpack 286-300
+- cf_zstd_unpacker 304-318
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -1248,11 +1264,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 123-129
-- cf_feature_count 137-139
-- cf_feature_at 141-147
-- cf_build_limit 149-166
-- cf_has_feature 168-181
+- compiled_count 126-132
+- cf_feature_count 140-142
+- cf_feature_at 144-150
+- cf_build_limit 152-169
+- cf_has_feature 171-184
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -1921,26 +1937,27 @@
 - #define CF_WITH_COMPOSE 58
 - #define CF_WITH_COMPRESS 61
 - #define CF_WITH_ZLIB 64
-- #define CF_WITH_XML 67
-- #define CF_WITH_YAML 72
-- #define CF_WITH_SQLITE 75
-- #define CF_WITH_DIR 81
-- #define CF_WITH_DOTENV 84
-- #define CF_WITH_PREFERENCES 87
-- #define CF_WITH_EMIT 90
-- #define CF_WITH_DOM 93
-- #define CF_WITH_WRITEBACK 96
-- #define CF_WITH_IMAGE 99
-- #define CF_WITH_INSITU 102
-- #define CF_WITH_IMAGE_SHARE 107
-- #define CF_WITH_REPORT 110
-- #define CF_KEY_MAX 138
-- #define CF_MESSAGE_MAX 141
-- #define CF_PATH_MAX 144
-- #define CF_MAX_DEPTH 147
-- #define CF_STREAM_WINDOW 150
-- #define CF_FIXED_LIMITS 153
-- #define CF_BUILD_PROFILE 156
+- #define CF_WITH_ZSTD 67
+- #define CF_WITH_XML 70
+- #define CF_WITH_YAML 75
+- #define CF_WITH_SQLITE 78
+- #define CF_WITH_DIR 84
+- #define CF_WITH_DOTENV 87
+- #define CF_WITH_PREFERENCES 90
+- #define CF_WITH_EMIT 93
+- #define CF_WITH_DOM 96
+- #define CF_WITH_WRITEBACK 99
+- #define CF_WITH_IMAGE 102
+- #define CF_WITH_INSITU 105
+- #define CF_WITH_IMAGE_SHARE 110
+- #define CF_WITH_REPORT 113
+- #define CF_KEY_MAX 141
+- #define CF_MESSAGE_MAX 144
+- #define CF_PATH_MAX 147
+- #define CF_MAX_DEPTH 150
+- #define CF_STREAM_WINDOW 153
+- #define CF_FIXED_LIMITS 156
+- #define CF_BUILD_PROFILE 159
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -3837,26 +3854,26 @@
 - What is deliberately not here 449-466
 `scripts/verify.cmake`
 - sizes 498-510
-- profiles 511-549
-- kqueue 550-578
-- tidy 579-593
-- clang 594-611
-- abi 612-731
-- wasm 732-761
-- proofs 762-776
-- eva 777-792
-- mutation 793-837
-- valgrind 838-873
-- shared 874-884
-- components 885-908
-- compilers 909-960
-- yaml 961-988
-- fuzz 989-1021
-- coverage 1022-1059
-- mcdc 1060-1112
-- tsan 1113-1147
-- msan 1148-1181
-- ubsan-strict 1182-1196
-- afl 1197-1224
-- infer 1225-1303
-- conformance 1304-1535
+- profiles 511-550
+- kqueue 551-579
+- tidy 580-594
+- clang 595-612
+- abi 613-732
+- wasm 733-762
+- proofs 763-777
+- eva 778-793
+- mutation 794-838
+- valgrind 839-874
+- shared 875-885
+- components 886-909
+- compilers 910-961
+- yaml 962-989
+- fuzz 990-1028
+- coverage 1029-1066
+- mcdc 1067-1119
+- tsan 1120-1154
+- msan 1155-1188
+- ubsan-strict 1189-1203
+- afl 1204-1231
+- infer 1232-1310
+- conformance 1311-1542

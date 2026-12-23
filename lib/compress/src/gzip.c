@@ -60,7 +60,7 @@ typedef struct gz_run {
     z_stream             zs;
 } gz_run;
 
-static cf_bool corrupt(cf_error* err, const char* what) {
+static cf_bool gz_corrupt(cf_error* err, const char* what) {
     return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "%s", what);
 }
 
@@ -116,9 +116,10 @@ static cf_bool skip_text(gz_run* g, cf_error* err) {
         (look == 0) ? NULL : (const unsigned char*)memchr(g->in + g->at, 0, look);
 
     if (end == NULL) {
-        return corrupt(err, (left > GZ_TEXT_MAX)
-                                ? "a gzip header's name or comment is over 4096 bytes"
-                                : "a gzip header is cut short");
+        return gz_corrupt(err,
+                          (left > GZ_TEXT_MAX)
+                              ? "a gzip header's name or comment is over 4096 bytes"
+                              : "a gzip header is cut short");
     }
     g->at = (size_t)(end - g->in) + 1u;
     return CF_TRUE;
@@ -130,28 +131,28 @@ static cf_bool member_header(gz_run* g, cf_error* err) {
     unsigned             flags;
 
     if (g->n - g->at < 10u) {
-        return corrupt(err, "a gzip header is cut short");
+        return gz_corrupt(err, "a gzip header is cut short");
     }
     if (h[0] != 0x1fu || h[1] != 0x8bu) {
-        return corrupt(err, "no gzip mark");
+        return gz_corrupt(err, "no gzip mark");
     }
     if (h[2] != 8u) {
-        return corrupt(err, "a gzip member's method is not deflate");
+        return gz_corrupt(err, "a gzip member's method is not deflate");
     }
     flags = h[3];
     if ((flags & GZ_RESERVED) != 0) {
-        return corrupt(err, "a gzip header sets a reserved flag");
+        return gz_corrupt(err, "a gzip header sets a reserved flag");
     }
     g->at += 10u; /* the time, the level and the system tell nothing here */
     if ((flags & GZ_FEXTRA) != 0) {
         size_t len;
         if (g->n - g->at < 2u) {
-            return corrupt(err, "a gzip header is cut short");
+            return gz_corrupt(err, "a gzip header is cut short");
         }
         len = (size_t)g->in[g->at] | ((size_t)g->in[g->at + 1u] << 8);
         g->at += 2u;
         if (g->n - g->at < len) {
-            return corrupt(err, "a gzip header is cut short");
+            return gz_corrupt(err, "a gzip header is cut short");
         }
         g->at += len;
     }
@@ -163,7 +164,7 @@ static cf_bool member_header(gz_run* g, cf_error* err) {
     }
     if ((flags & GZ_FHCRC) != 0) {
         if (g->n - g->at < 2u) {
-            return corrupt(err, "a gzip header is cut short");
+            return gz_corrupt(err, "a gzip header is cut short");
         }
         g->at += 2u;
     }
@@ -237,10 +238,10 @@ static cf_bool member_body(gz_run* g, cf_bool* over, cf_error* err) {
             return no_room(err);
         }
         if (rc == Z_BUF_ERROR || (rc == Z_OK && g->at == g->n && g->used < g->room)) {
-            return corrupt(err, "the compressed data is cut short");
+            return gz_corrupt(err, "the compressed data is cut short");
         }
         if (rc != Z_OK && rc != Z_STREAM_END) {
-            return corrupt(err, "the compressed data is not deflate");
+            return gz_corrupt(err, "the compressed data is not deflate");
         }
     }
     return CF_TRUE;
@@ -254,7 +255,7 @@ static cf_bool member_trailer(gz_run* g, size_t from, cf_error* err) {
     size_t               at   = from;
 
     if (g->n - g->at < 8u) {
-        return corrupt(err, "a gzip trailer is cut short");
+        return gz_corrupt(err, "a gzip trailer is cut short");
     }
     while (at < g->used) {
         size_t len = g->used - at;
@@ -263,10 +264,10 @@ static cf_bool member_trailer(gz_run* g, size_t from, cf_error* err) {
         at += len;
     }
     if (crc != le32(t)) {
-        return corrupt(err, "a gzip member's CRC-32 does not match its data");
+        return gz_corrupt(err, "a gzip member's CRC-32 does not match its data");
     }
     if (((unsigned long)made & 0xfffffffful) != le32(t + 4)) {
-        return corrupt(err, "a gzip member's length does not match its data");
+        return gz_corrupt(err, "a gzip member's length does not match its data");
     }
     g->at += 8u;
     return CF_TRUE;
@@ -289,10 +290,10 @@ static cf_bool members(gz_run* g, cf_error* err) {
         }
         if (g->at < g->n && (g->n - g->at < 2u || g->in[g->at] != 0x1fu ||
                              g->in[g->at + 1u] != 0x8bu)) {
-            return corrupt(err, "trailing bytes after the last gzip member");
+            return gz_corrupt(err, "trailing bytes after the last gzip member");
         }
         if (inflateReset(&g->zs) != Z_OK) {
-            return corrupt(err, "zlib refused to start again");
+            return gz_corrupt(err, "zlib refused to start again");
         }
     } while (g->at < g->n);
     return CF_TRUE;

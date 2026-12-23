@@ -370,3 +370,4 @@ cf_watcher_handle
 cf_watcher_open
 cf_watcher_wait
 cf_write
+cf_zstd_unpacker compress

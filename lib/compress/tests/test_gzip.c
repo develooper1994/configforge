@@ -11,8 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cf_oom.h"
-#include "cf_test.h"
+#include "unpack_test.h"
 
 /* "port = 8080\n" */
 static const unsigned char good[] = {0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -54,53 +53,24 @@ static const unsigned char empty[] = {0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00,
                                       0x00, 0x02, 0x03, 0x03, 0x00, 0x00, 0x00,
                                       0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
-/* The first `n` bytes at `in` unpack to `want`. */
-static void unpacks(const unsigned char* in, size_t n, const char* want,
-                    const char* what) {
-    cf_error       err   = CF_ERROR_INIT;
-    cf_arena*      ar    = cf_arena_new(NULL, 0);
-    unsigned char* out   = NULL;
-    size_t         out_n = 0;
-    const cf_bool  ok    = ar != NULL && cf_unpack(cf_gzip_unpacker(), NULL, in, n, ar,
-                                                   &out, &out_n, &err);
-
-    check(ok && out_n == strlen(want) && memcmp(out, want, out_n) == 0, what);
-    if (!ok) {
-        printf("  %s\n", err.message);
-    }
-    cf_arena_free(ar);
-}
-
-/* They are refused as damaged, in words that hold `says`. */
-static void refuses(const unsigned char* in, size_t n, const char* says,
-                    const char* what) {
-    cf_error       err   = CF_ERROR_INIT;
-    cf_arena*      ar    = cf_arena_new(NULL, 0);
-    unsigned char* out   = NULL;
-    size_t         out_n = 0;
-
-    check(ar != NULL &&
-              !cf_unpack(cf_gzip_unpacker(), NULL, in, n, ar, &out, &out_n, &err) &&
-              err.code == CF_E_SOURCE && err.reason == CF_REASON_UNPACK_CORRUPT,
-          what);
-    has(err.message, says, what);
-    cf_arena_free(ar);
-}
-
 static void test_members(void) {
     unsigned char two[2 * sizeof good + sizeof empty];
 
-    unpacks(good, sizeof good, "port = 8080\n", "gzip: one member");
-    unpacks(fields, sizeof fields, "port = 8080\n", "gzip: every optional field");
-    unpacks(empty, sizeof empty, "", "gzip: an empty document");
+    unpacks(cf_gzip_unpacker(), good, sizeof good, "port = 8080\n", "gzip: one member");
+    unpacks(cf_gzip_unpacker(), fields, sizeof fields, "port = 8080\n",
+            "gzip: every optional field");
+    unpacks(cf_gzip_unpacker(), empty, sizeof empty, "", "gzip: an empty document");
     memcpy(two, good, sizeof good);
     memcpy(two + sizeof good, empty, sizeof empty);
     memcpy(two + sizeof good + sizeof empty, good, sizeof good);
-    unpacks(two, sizeof two, "port = 8080\nport = 8080\n", "gzip: three members");
+    unpacks(cf_gzip_unpacker(), two, sizeof two, "port = 8080\nport = 8080\n",
+            "gzip: three members");
     two[sizeof good] = 'x';
-    refuses(two, sizeof good + 1u, "trailing bytes after the last gzip member",
+    refuses(cf_gzip_unpacker(), two, sizeof good + 1u,
+            "trailing bytes after the last gzip member",
             "gzip: bytes after the last member");
-    refuses(two, sizeof two, "trailing bytes after the last gzip member",
+    refuses(cf_gzip_unpacker(), two, sizeof two,
+            "trailing bytes after the last gzip member",
             "gzip: a second member without its mark");
 }
 
@@ -110,26 +80,14 @@ static void changed(size_t at, unsigned char to, const char* says, const char* w
 
     memcpy(b, good, sizeof good);
     b[at] = to;
-    refuses(b, sizeof b, says, what);
+    refuses(cf_gzip_unpacker(), b, sizeof b, says, what);
 }
 
 static void test_damaged(void) {
     unsigned char* big;
-    size_t         i;
 
-    for (i = 0; i < sizeof fields; ++i) {
-        cf_error       err   = CF_ERROR_INIT;
-        cf_arena*      ar    = cf_arena_new(NULL, 0);
-        unsigned char* out   = NULL;
-        size_t         out_n = 0;
-        if (ar == NULL ||
-            cf_unpack(cf_gzip_unpacker(), NULL, fields, i, ar, &out, &out_n, &err) ||
-            err.reason != CF_REASON_UNPACK_CORRUPT) {
-            printf("  cut at %lu: %s\n", (unsigned long)i, err.message);
-            check(0, "gzip: cut anywhere, it is refused as damaged");
-        }
-        cf_arena_free(ar);
-    }
+    refuses_every_cut(cf_gzip_unpacker(), fields, sizeof fields,
+                      "gzip: cut anywhere, it is refused as damaged");
     changed(0, 0x1e, "no gzip mark", "gzip: no mark");
     changed(2, 7, "method is not deflate", "gzip: another method");
     changed(3, 0x20, "reserved flag", "gzip: a reserved flag");
@@ -148,10 +106,12 @@ static void test_damaged(void) {
     memset(big + 10, 'n', 5000);
     big[5010] = '\0';
     memcpy(big + 5011, good + 10, sizeof good - 10u);
-    refuses(big, 5001u + sizeof good, "over 4096 bytes", "gzip: a name too long");
+    refuses(cf_gzip_unpacker(), big, 5001u + sizeof good, "over 4096 bytes",
+            "gzip: a name too long");
     big[4106] = '\0';
     memcpy(big + 4107, good + 10, sizeof good - 10u);
-    unpacks(big, 4097u + sizeof good, "port = 8080\n", "gzip: the longest name");
+    unpacks(cf_gzip_unpacker(), big, 4097u + sizeof good, "port = 8080\n",
+            "gzip: the longest name");
     free(big);
 }
 
@@ -194,9 +154,11 @@ static void test_bound(void) {
     memcpy(lies, zeros, sizeof zeros);
     lies[sizeof zeros - 4u] = 1;
     lies[sizeof zeros - 3u] = 0;
-    refuses(lies, sizeof lies, "length does not match", "gzip: a length too small");
+    refuses(cf_gzip_unpacker(), lies, sizeof lies, "length does not match",
+            "gzip: a length too small");
     memset(lies + sizeof zeros - 4u, 0xff, 4);
-    refuses(lies, sizeof lies, "length does not match", "gzip: a length too large");
+    refuses(cf_gzip_unpacker(), lies, sizeof lies, "length does not match",
+            "gzip: a length too large");
     cf_arena_free(ar);
     ar = cf_arena_new(NULL, 0);
     check(ar != NULL &&
@@ -239,57 +201,28 @@ static void test_version(void) {
           "gzip: older ones, and none");
 }
 
-/* Every allocation refused in turn, zlib's own among them. */
-static int try_unpack(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
-    cf_arena*      ar  = cf_arena_new(a, 64);
-    unsigned char* out = NULL;
-    size_t         n   = 0;
-    int            rc  = CF_OOM_FAILED;
-
-    (void)ctx;
-    *digest = 0;
-    if (ar == NULL) {
-        cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for an arena");
-        return CF_OOM_FAILED;
-    }
-    if (cf_unpack(cf_gzip_unpacker(), NULL, zeros, sizeof zeros, ar, &out, &n, err)) {
-        *digest = (cf_u64)n;
-        rc      = CF_OOM_DONE;
-    }
-    cf_arena_free(ar);
-    return rc;
-}
-
 int main(void) {
+    unpack_case c;
+
     test_named();
     test_members();
     test_damaged();
     test_bound();
     test_version();
-    (void)cf_oom_sweep("cf_unpack gzip", try_unpack, NULL);
-    return cf_test_done();
+    c.u  = cf_gzip_unpacker();
+    c.in = zeros;
+    c.n  = sizeof zeros;
+    (void)cf_oom_sweep("cf_unpack gzip", try_unpack, &c);
+    return unpack_test_done();
 }
 
 #else
 
 int main(void) {
-    cf_error       err   = CF_ERROR_INIT;
-    cf_arena*      ar    = cf_arena_new(NULL, 0);
-    unsigned char* out   = NULL;
-    size_t         out_n = 0;
-
     test_named();
-    check(ar != NULL &&
-              !cf_unpack(cf_gzip_unpacker(), NULL, good, sizeof good, ar, &out, &out_n,
-                         &err) &&
-              err.code == CF_E_CAPABILITY,
-          "gzip: not in this build");
-    check_text(err.message,
-               "'gzip' cannot unpack: this build has no gzip: it needs CF_WITH_ZLIB",
-               "gzip: the option it needs, in the message");
-    cf_arena_free(ar);
-    (void)cf_oom_sweep;
-    return cf_test_done();
+    not_built(cf_gzip_unpacker(), good, sizeof good,
+              "'gzip' cannot unpack: this build has no gzip: it needs CF_WITH_ZLIB");
+    return unpack_test_done();
 }
 
 #endif

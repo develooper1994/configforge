@@ -22,9 +22,22 @@
       "description": "The SQLite store, through sqlite3 (CF_WITH_SQLITE)",
       "dependencies": ["sqlite3"]
     },
+    "compress": {
+      "description": "The compression interfaces and their bounds (CF_WITH_COMPRESS)"
+    },
     "gzip": {
-      "description": "The compression interfaces, and gzip through zlib (CF_WITH_COMPRESS, CF_WITH_ZLIB)",
-      "dependencies": ["zlib"]
+      "description": "gzip, through zlib (CF_WITH_ZLIB)",
+      "dependencies": [
+        { "name": "configforge", "default-features": false, "features": ["compress"] },
+        "zlib"
+      ]
+    },
+    "zstd": {
+      "description": "zstd, through libzstd (CF_WITH_ZSTD)",
+      "dependencies": [
+        { "name": "configforge", "default-features": false, "features": ["compress"] },
+        "zstd"
+      ]
     }
   }
 }

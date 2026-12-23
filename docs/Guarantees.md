@@ -558,8 +558,9 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
+| `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 186, strong 126, basic 84, not yet 0
+nothrow 187, strong 126, basic 84, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

@@ -43,6 +43,7 @@ not, and has to be asked for:
 | sqlite3 | public domain | `CF_WITH_SQLITE=ON`, off by default | the store: a source that reads typed values with their writer's note, and `cf_store_set`, which writes them in one transaction. Found as `sqlite3.h` and a library named `sqlite3` |
 | expat | MIT | `CF_WITH_XML=ON`, off by default | reading XML, which is read only (D-23). Found as `expat.h` and a library named `expat`; its memory is expat's own, so the library still allocates nothing outside its arenas |
 | zlib 1.2.13 or later | Zlib | `CF_WITH_ZLIB=ON`, with `CF_WITH_COMPRESS`; off by default | gzip: the deflate bodies and the CRC-32, the framing being read here (D-198). Found as `zlib.h` and a library named `z`; an older one (CVE-2022-37434) is refused when the build is configured, when it is compiled and when it runs. zlib-ng in its compatible build does as well. Its memory is the arena's |
+| libzstd 1.5.0 or later | BSD-3-Clause, or GPL-2.0; ConfigForge takes the BSD one | `CF_WITH_ZSTD=ON`, with `CF_WITH_COMPRESS`; off by default | zstd: the frames, walked here first (D-199). Found as `zstd.h` and a library named `zstd`; an older one is refused at the same three times as zlib. Only its whole-buffer call is used: the streaming decoder before 1.6.0 has CVE-2026-124851. Its context (about 160 KB) is libzstd's own memory, freed before `cf_unpack` returns; the library itself still allocates nothing outside its arenas |
 
 The formats the design names and the build does not yet have - XML and
 SQLite (D-23) - would each add a row here when they arrive.

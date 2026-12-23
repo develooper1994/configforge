@@ -33,6 +33,9 @@ option(
 option(CF_WITH_ZLIB
        "gzip through zlib (requires zlib 1.2.13 or later and CF_WITH_COMPRESS)"
        OFF)
+option(CF_WITH_ZSTD
+       "zstd through libzstd (requires zstd 1.5.0 or later and CF_WITH_COMPRESS)"
+       OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
@@ -182,6 +185,7 @@ set(CF_FEATURES
     COMPOSE
     COMPRESS
     ZLIB
+    ZSTD
     XML
     YAML
     SQLITE

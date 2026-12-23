@@ -61,7 +61,7 @@
 #   yaml     the whole suite with CF_WITH_YAML, where libyaml is installed
 #   sizes    compare library sizes with the recorded binutils measurement
 #   profiles the five additional build profiles, with full and server
-#            requiring expat and zlib, and full also requiring sqlite3
+#            requiring expat, zlib and zstd, and full also requiring sqlite3
 #   compilers the whole suite against musl (musl-gcc) and with the Tiny C
 #            Compiler and the Portable C Compiler, each where installed:
 #            the claim that the library needs a C89 compiler and a C
@@ -517,6 +517,7 @@ foreach(x ${EXTRA})
     find_path(CF_PROFILE_SQLITE_INCLUDE_DIR sqlite3.h
               PATHS ${profile_include_paths})
     find_path(CF_PROFILE_ZLIB_INCLUDE_DIR zlib.h PATHS ${profile_include_paths})
+    find_path(CF_PROFILE_ZSTD_INCLUDE_DIR zstd.h PATHS ${profile_include_paths})
     foreach(
       p
       full
@@ -530,8 +531,8 @@ foreach(x ${EXTRA})
         continue()
       endif()
       if((p STREQUAL "full" OR p STREQUAL "server")
-         AND NOT CF_PROFILE_ZLIB_INCLUDE_DIR)
-        message("${p} skipped: zlib.h is required")
+         AND (NOT CF_PROFILE_ZLIB_INCLUDE_DIR OR NOT CF_PROFILE_ZSTD_INCLUDE_DIR))
+        message("${p} skipped: zlib.h and zstd.h are required")
         continue()
       endif()
       if(p STREQUAL "full" AND NOT CF_PROFILE_SQLITE_INCLUDE_DIR)
@@ -995,14 +996,20 @@ foreach(x ${EXTRA})
     if(NOT DEFINED FUZZ_SECONDS)
       set(FUZZ_SECONDS 10)
     endif()
-    # The gzip method's target, where zlib is. Script mode has no platform
-    # search path (see the yaml step).
-    find_path(CF_FUZZ_ZLIB_INCLUDE_DIR zlib.h
-              PATHS /usr/include /usr/local/include /opt/homebrew/include
-                    /opt/local/include)
-    set(fuzz_zlib "")
-    if(CF_FUZZ_ZLIB_INCLUDE_DIR)
-      set(fuzz_zlib -DCF_WITH_COMPRESS=ON -DCF_WITH_ZLIB=ON)
+    # The targets of gzip and zstd, where their libraries are. Script mode
+    # has no platform search path (see the yaml step).
+    set(fuzz_methods "")
+    foreach(method ZLIB ZSTD)
+      string(TOLOWER ${method} header)
+      find_path(CF_FUZZ_${method}_INCLUDE_DIR ${header}.h
+                PATHS /usr/include /usr/local/include /opt/homebrew/include
+                      /opt/local/include)
+      if(CF_FUZZ_${method}_INCLUDE_DIR)
+        list(APPEND fuzz_methods -DCF_WITH_${method}=ON)
+      endif()
+    endforeach()
+    if(fuzz_methods)
+      list(APPEND fuzz_methods -DCF_WITH_COMPRESS=ON)
     endif()
     step(
       "fuzz configure"
@@ -1010,7 +1017,7 @@ foreach(x ${EXTRA})
       --preset
       fuzz
       -DCF_FUZZ_SECONDS=${FUZZ_SECONDS}
-      ${fuzz_zlib})
+      ${fuzz_methods})
     step(
       "fuzz build"
       ${CMAKE_COMMAND}

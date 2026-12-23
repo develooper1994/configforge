@@ -19,10 +19,12 @@ vcpkg_check_features(
   CF_WITH_XML
   sqlite
   CF_WITH_SQLITE
-  gzip
+  compress
   CF_WITH_COMPRESS
   gzip
-  CF_WITH_ZLIB)
+  CF_WITH_ZLIB
+  zstd
+  CF_WITH_ZSTD)
 
 vcpkg_cmake_configure(
   SOURCE_PATH

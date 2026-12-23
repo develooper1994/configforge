@@ -451,7 +451,7 @@ jobs:
         profile: [full, default, minimal, misra, embedded-json, embedded-cbor, server]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev zlib1g-dev cppcheck
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev cppcheck
       - run: cmake --preset ${{ matrix.profile }} && cmake --build --preset ${{ matrix.profile }}
       - run: ctest --preset ${{ matrix.profile }}
 
@@ -480,7 +480,7 @@ jobs:
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
       - if: steps.changed.outputs.run == 'true'
-        run: sudo apt-get update; sudo apt-get install -y binutils libexpat1-dev libsqlite3-dev zlib1g-dev
+        run: sudo apt-get update; sudo apt-get install -y binutils libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev
       - if: steps.changed.outputs.run == 'true'
         run: cmake -DCHECK=ON -DWORK="$RUNNER_TEMP/size-builds" -P scripts/check/sizes.cmake
       - id: measure
@@ -765,8 +765,8 @@ jobs:
           path: build-fuzz/tests/fuzz/corpus_*
           key: fuzz-corpus-${{ github.run_id }}
           restore-keys: fuzz-corpus-
-      # The gzip method is fuzzed where zlib is.
-      - run: bash scripts/buildenv/ubuntu-ci-apt.sh zlib1g-dev
+      # gzip and zstd are fuzzed where their libraries are.
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh zlib1g-dev libzstd-dev
       - run: cmake -DEXTRA=fuzz -DFUZZ_SECONDS="$FUZZ_SECONDS" -DMODE=quick -DJOBS=4 -P scripts/verify.cmake
       # Minimised before it is saved: only the inputs that still reach
       # something no other input does, so the cache does not grow with

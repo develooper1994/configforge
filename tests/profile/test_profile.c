@@ -31,7 +31,8 @@ int main(int argc, char** argv) {
                     {"insitu", CF_WITH_INSITU},
                     {"report", CF_WITH_REPORT},
                     {"compress", CF_WITH_COMPRESS},
-                    {"zlib", CF_WITH_ZLIB}};
+                    {"zlib", CF_WITH_ZLIB},
+                    {"zstd", CF_WITH_ZSTD}};
     static const struct {
         const char* name;
         size_t      limit;

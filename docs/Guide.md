@@ -1321,22 +1321,27 @@ every profile but `minimal` (M-16, D-181).
 
 ### Compressed input
 
-With `CF_WITH_COMPRESS` and `CF_WITH_ZLIB` the library unpacks gzip itself:
-every member, its CRC-32 and its length checked, under a bound that refuses
-a bomb: 64 bytes out for one in, past the first 1 MiB, and 256 MiB at most,
+With `CF_WITH_COMPRESS` the library unpacks gzip itself (`CF_WITH_ZLIB`) and
+zstd (`CF_WITH_ZSTD`): every member or frame, its check values held to, under
+a bound that refuses a bomb: 64 bytes out for one in, past the first 1 MiB, and 256 MiB at most,
 each a member of `cf_unpack_options`. The result is a buffer for any reader:
 
 ```c
-cf_arena*      ar = cf_arena_new(NULL, 0);
-unsigned char* text;
-size_t         n;
+const cf_unpacker* known[2];
+const cf_unpacker* u;
+cf_arena*          ar = cf_arena_new(NULL, 0);
+unsigned char*     text;
+size_t             n;
 
-if (!cf_unpack(cf_gzip_unpacker(), NULL, gz, gz_n, ar, &text, &n, &err)) {
-    fprintf(stderr, "%s\n", err.message); /* damaged, a bomb, or no zlib */
+known[0] = cf_gzip_unpacker();
+known[1] = cf_zstd_unpacker();
+u        = cf_unpack_detect(known, 2, in, in_n, "app.toml.zst");
+if (u != NULL && !cf_unpack(u, NULL, in, in_n, ar, &text, &n, &err)) {
+    fprintf(stderr, "%s\n", err.message); /* damaged, a bomb, not built in */
 }
 ```
 
-A source does not unpack by itself. A build without the two options links no
+A source does not unpack by itself. A build without these options links no
 compressor, and a program that has zlib of its own reads a `.toml.gz`
 with the recipe above: a composition whose repair inflates. The repair
 receives the compressed bytes in `in`, which are not text, and lends the

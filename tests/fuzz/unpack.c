@@ -1,5 +1,6 @@
 /*
- * unpack_gzip.c - any bytes through the gzip method (Y-16): never a crash,
+ * unpack.c - any bytes through a method, CF_FUZZ_METHOD (cf_gzip_unpacker,
+ * Y-16, or cf_zstd_unpacker, Y-17): never a crash,
  * never more than the bound, and no memory for a length that is only
  * claimed. The bound is small, so that a run spends its time in the framing
  * and not in making zeros.
@@ -24,8 +25,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     }
     cf_unpack_options_init(&o);
     o.min_floor = 4096;
-    if (cf_unpack(cf_gzip_unpacker(), &o, data, size, ar, &out, &out_n, &err)) {
-        if (out_n > cf_unpack_limit(cf_gzip_unpacker(), &o, size) ||
+    if (cf_unpack(CF_FUZZ_METHOD(), &o, data, size, ar, &out, &out_n, &err)) {
+        if (out_n > cf_unpack_limit(CF_FUZZ_METHOD(), &o, size) ||
             (out_n != 0 && out == NULL)) {
             abort();
         }

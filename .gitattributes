@@ -18,7 +18,8 @@ tests/profile/data/ok_list.txt -text
 tests/profile/data/empty_list.txt -text
 tests/profile/data/c99_list.txt -text
 tests/profile/data/stale_list.txt -text
-# Y-16: gzip members that seed a fuzz target.
+# Y-16, Y-17: compressed documents that seed a fuzz target.
 *.gz binary
+*.zst binary
 # M-12: the major 1 image fixture, byte for byte.
 *.cfgb binary
