@@ -19,6 +19,9 @@ void cfi_pack_resolve(const cf_packer* p, const cf_pack_options* o, cf_pack_opti
 /* The bound of resolved options for `n` input bytes, saturated. */
 size_t cfi_unpack_bound(const cf_unpack_options* r, size_t n);
 
+/* The method that reads the bytes `u` is given: `u`, or a chain's first. */
+const cf_unpacker* cfi_unpack_first(const cf_unpacker* u);
+
 /* A method's name for a message. */
 const char* cfi_method_name(const char* name);
 

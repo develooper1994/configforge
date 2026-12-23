@@ -1088,7 +1088,7 @@ password_env = STOCK_PASSWORD
 
 | Key | What it is |
 | --- | --- |
-| `host`, `port` | The server; `localhost` and 5432 without them. |
+| `host`, `port` | The server, one name or address; `localhost` and 5432 without them. |
 | `database`, `user` | Required. The user needs no right but to read the table. |
 | `password_env` | The name of the environment variable that holds the password, never the password. Without it libpq looks where it always does, such as `~/.pgpass`. |
 | `sslmode`, `sslrootcert` | libpq's own. Without `sslmode` a server on this machine is `prefer` and any other is `verify-full`: its certificate must be good for its name. |

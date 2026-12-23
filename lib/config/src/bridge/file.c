@@ -527,6 +527,16 @@ static void file_hint(file_state* st, const cf_codec* tried, const cf_blob* blob
     cf_error_place_at(&st->err, reason, where.line, where.col, offset);
 }
 
+cf_bool cfi_source_excused(unsigned flags, const char* path, cf_error* err) {
+    cf_stamp st;
+
+    if ((flags & (unsigned)CF_OPTIONAL) == 0 || cf_platform_stamp(path, &st)) {
+        return CF_FALSE;
+    }
+    cf_error_clear(err);
+    return CF_TRUE;
+}
+
 /* The bytes to read, into `bytes` or borrowed: the variable's, the
    document's or the file's. CF_FALSE with no error set for one that is
    optional and not there. */
@@ -549,12 +559,7 @@ static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
         cf_blob_mem(blob, st->bytes, st->nbytes, st->path);
     } else if (!cf_file_read_stable(blob, bytes, st->path, st->read_attempts, NULL,
                                     NULL, &st->err)) {
-        if ((st->flags & CF_OPTIONAL) != 0) {
-            /* A missing optional file is not an error, and it is also
-               not silence: it shows up in explain() as a source that
-               supplied nothing. */
-            cf_error_clear(&st->err);
-        }
+        (void)cfi_source_excused(st->flags, st->path, &st->err);
         return CF_FALSE;
     }
     return CF_TRUE;

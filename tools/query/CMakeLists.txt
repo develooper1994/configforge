@@ -31,7 +31,7 @@ if(CF_WITH_PQ)
     message(FATAL_ERROR "CF_WITH_PQ needs libpq: install it (libpq-dev, "
                         "brew install libpq) or turn the option off")
   endif()
-  target_sources(configforge_query PRIVATE pg.c)
+  target_sources(configforge_query PRIVATE pg.c resolve.c)
   target_compile_definitions(configforge_query PRIVATE CF_WITH_PQ=1)
   target_include_directories(configforge_query SYSTEM
                              PRIVATE ${PostgreSQL_INCLUDE_DIRS})

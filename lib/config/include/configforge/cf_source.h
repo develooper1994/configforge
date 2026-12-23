@@ -375,6 +375,12 @@ cfi_include* cfi_include_open(cf_arena* ar, struct cf_flatten* f, const char* pa
                               cfi_include_opts* io);
 void         cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err);
 
+/* Internal: what could not be opened is excused: CF_OPTIONAL is among `flags` and
+   nothing is at `path`. `err` is cleared then. It is no error, and no silence either:
+   explain() shows a source that supplied nothing. What is there and cannot be
+   read is never excused. */
+cf_bool cfi_source_excused(unsigned flags, const char* path, cf_error* err);
+
 /* Internal: cf_source_read_blob with the extensions of `io` (NULL: none). The
    key space's arena holds what the include's own state needs and the list
    of files it leaves in `io`. */

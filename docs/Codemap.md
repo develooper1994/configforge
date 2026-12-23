@@ -247,7 +247,8 @@
 - chain_close 677-685
 - chain_open 687-723
 - chain_read 726-730
-- cf_unpack_chain_init 732-754
+- cfi_unpack_first 734-741
+- cf_unpack_chain_init 743-765
 `lib/compress/src/xz.c`
 - struct xz_run 48-55
 - xz_alloc 65-80
@@ -276,12 +277,12 @@
 - dictionary 257-274
 - context 277-294
 - zstd_unpack 296-343
-- window_log 346-354
-- zstd_pack 356-398
-- zstd_unpack 402-416
-- zstd_pack 418-430
-- cf_zstd_unpacker 434-451
-- cf_zstd_packer 453-466
+- window_log 348-356
+- zstd_pack 358-400
+- zstd_unpack 404-418
+- zstd_pack 420-432
+- cf_zstd_unpacker 436-453
+- cf_zstd_packer 455-468
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -435,11 +436,11 @@
 - #define CF_DROPIN_SOURCE_FLAGS 315
 - struct cfi_include_opts 351-365
 - typedef cfi_include 367
-- enum cf_app_platform 413-417
-- struct cf_app_place 418-422
-- #define CF_APP_PLACES_MAX 423
-- struct cfi_write_how 505-509
-- struct cfi_overrides_ghost 522-526
+- enum cf_app_platform 419-423
+- struct cf_app_place 424-428
+- #define CF_APP_PLACES_MAX 429
+- struct cfi_write_how 511-515
+- struct cfi_overrides_ghost 528-532
 `lib/config/include/configforge/cf_version.h`
 - #define CONFIGFORGE_CF_VERSION_H 24
 - #define CF_VERSION_MAJOR 32
@@ -508,28 +509,28 @@
 - typedef dir_name 62
 - dir_sort 64-80
 - dir_note 89-119
-- dir_read 123-256
-- dir_load 258-276
-- dir_load 285-294
-- dir_destroy 298-300
-- dir_path 302-305
-- dir_extra_paths 308-313
-- cf_source_dir_state_size 319-321
-- cf_source_dir 323-344
-- cf_source_dir_error 346-354
-- cf_source_dir_codecs 356-366
-- cf_source_dir_unpackers 368-378
+- dir_read 123-255
+- dir_load 257-275
+- dir_load 284-293
+- dir_destroy 297-299
+- dir_path 301-304
+- dir_extra_paths 307-312
+- cf_source_dir_state_size 318-320
+- cf_source_dir 322-343
+- cf_source_dir_error 345-353
+- cf_source_dir_codecs 355-365
+- cf_source_dir_unpackers 367-377
 `lib/config/src/bridge/dotenv.c`
 - struct dotenv_state 21-27
-- dotenv_read 32-87
-- dotenv_load 89-101
-- dotenv_load 106-115
-- dotenv_destroy 119-121
-- dotenv_path 123-126
-- cf_source_dotenv_state_size 136-138
-- cf_source_dotenv 140-161
-- cf_source_dotenv_error 163-171
-- cf_source_dotenv_defs 173-177
+- dotenv_read 32-83
+- dotenv_load 85-97
+- dotenv_load 102-111
+- dotenv_destroy 115-117
+- dotenv_path 119-122
+- cf_source_dotenv_state_size 132-134
+- cf_source_dotenv 136-157
+- cf_source_dotenv_error 159-167
+- cf_source_dotenv_defs 169-173
 `lib/config/src/bridge/emit.c`
 - struct emit_filter 37-46
 - drop_order 48-50
@@ -602,56 +603,57 @@
 - cfi_source_recode 390-447
 - cfi_source_text 449-497
 - file_hint 502-528
-- file_bytes 533-561
-- file_choose 564-588
-- struct file_feed 599-606
-- file_feed_read 608-624
-- file_head_plain 628-642
-- file_feed_open 646-676
-- file_stream 680-708
-- file_load_in 711-764
-- file_load_as 766-790
-- file_load 792-794
-- overrides_load 796-798
-- file_destroy 800-802
-- file_path 804-807
-- file_extra_paths 811-816
-- file_state_of 854-861
-- cf_source_file_overrides 863-870
-- cfi_source_file_attempts 872-878
-- cfi_source_overrides_format 880-889
-- overrides_codec 896-903
-- overrides_literal 907-932
-- overrides_value 937-986
-- overrides_policy 993-998
-- overrides_readback 1003-1019
-- struct overrides_edit 1022-1025
-- overrides_edit_order 1028-1037
-- overrides_key_order 1039-1041
-- overrides_dropped 1046-1075
-- overrides_keep_candidates 1080-1100
-- overrides_secret 1104-1113
-- overrides_once 1115-1240
-- overrides_apply 1246-1290
-- overrides_write 1294-1298
-- cfi_overrides_write 1300-1310
-- cfi_source_is_overrides_write 1312-1315
-- cfi_overrides_write 1319-1335
-- cfi_source_is_overrides_write 1337-1340
-- cfi_file_write_how 1344-1351
-- cf_source_file 1353-1375
-- cf_source_file_codec 1377-1388
-- cf_source_document 1390-1404
-- cf_source_env_document 1406-1419
-- cf_source_file_codecs 1423-1431
-- cf_source_file_format 1433-1440
-- cf_source_file_defs 1445-1449
-- cfi_source_file_include 1451-1463
-- cf_source_file_compression 1465-1469
-- cf_source_file_unpackers 1473-1481
-- cf_source_file_state_size 1483-1485
-- cf_source_file_error 1487-1491
-- cf_source_file_encoding 1493-1497
+- cfi_source_excused 530-538
+- file_bytes 543-566
+- file_choose 569-593
+- struct file_feed 604-611
+- file_feed_read 613-629
+- file_head_plain 633-647
+- file_feed_open 651-681
+- file_stream 685-713
+- file_load_in 716-769
+- file_load_as 771-795
+- file_load 797-799
+- overrides_load 801-803
+- file_destroy 805-807
+- file_path 809-812
+- file_extra_paths 816-821
+- file_state_of 859-866
+- cf_source_file_overrides 868-875
+- cfi_source_file_attempts 877-883
+- cfi_source_overrides_format 885-894
+- overrides_codec 901-908
+- overrides_literal 912-937
+- overrides_value 942-991
+- overrides_policy 998-1003
+- overrides_readback 1008-1024
+- struct overrides_edit 1027-1030
+- overrides_edit_order 1033-1042
+- overrides_key_order 1044-1046
+- overrides_dropped 1051-1080
+- overrides_keep_candidates 1085-1105
+- overrides_secret 1109-1118
+- overrides_once 1120-1245
+- overrides_apply 1251-1295
+- overrides_write 1299-1303
+- cfi_overrides_write 1305-1315
+- cfi_source_is_overrides_write 1317-1320
+- cfi_overrides_write 1324-1340
+- cfi_source_is_overrides_write 1342-1345
+- cfi_file_write_how 1349-1356
+- cf_source_file 1358-1380
+- cf_source_file_codec 1382-1393
+- cf_source_document 1395-1409
+- cf_source_env_document 1411-1424
+- cf_source_file_codecs 1428-1436
+- cf_source_file_format 1438-1445
+- cf_source_file_defs 1450-1454
+- cfi_source_file_include 1456-1468
+- cf_source_file_compression 1470-1474
+- cf_source_file_unpackers 1478-1486
+- cf_source_file_state_size 1488-1490
+- cf_source_file_error 1492-1496
+- cf_source_file_encoding 1498-1502
 `lib/config/src/bridge/flatten.c`
 - fl_fit 37-67
 - fl_name_valid 71-81
@@ -1555,12 +1557,12 @@
 - cf_report_write 1178-1182
 - cfi_report_reads 1184-1198
 - struct replay_state 1206-1211
-- replay_load 1220-1343
-- replay_load 1347-1356
-- replay_destroy 1360-1362
-- cf_source_replay_state_size 1367-1369
-- cf_source_replay 1371-1389
-- cf_source_replay_error 1391-1399
+- replay_load 1220-1340
+- replay_load 1344-1353
+- replay_destroy 1357-1359
+- cf_source_replay_state_size 1364-1366
+- cf_source_replay 1368-1386
+- cf_source_replay_error 1388-1396
 `lib/config/src/diag/serve.c`
 - enum srv_verdict 26-31
 - srv_wipe 34-40
@@ -4355,35 +4357,36 @@
 - q_view_free 614-621
 - q_view_find 623-632
 `tools/query/pg.c`
-- struct pg_state 34-48
-- struct pg_type 52-58
-- type_of 73-82
-- env_dir 91-122
-- profile_path 127-150
-- profile_read 152-180
-- local_host 183-188
-- left_ms 194-198
-- wait_for 202-232
-- late 234-238
-- said 242-253
-- no_notice 256-259
-- pg_connect 261-324
-- pg_result 327-362
-- column_type 393-399
-- describe 401-454
-- pg_open 456-482
-- scan_sql 488-524
-- explain 526-534
-- oid_of 537-546
-- pg_scan 548-598
-- big_endian 602-612
-- is_nan 616-621
-- width_of 625-638
-- pg_datum 642-684
-- same_types 688-702
-- count_input 705-720
-- pg_next 722-762
-- pg_close 764-777
+- struct pg_state 36-55
+- struct pg_type 59-65
+- type_of 80-89
+- env_text 98-129
+- profile_path 134-157
+- profile_read 159-187
+- local_host 190-195
+- left_ms 201-205
+- wait_for 209-239
+- late 241-245
+- said 249-260
+- no_notice 263-266
+- addresses 271-303
+- pg_connect 305-385
+- pg_result 388-423
+- column_type 454-460
+- describe 462-515
+- pg_open 517-543
+- scan_sql 549-585
+- explain 587-595
+- oid_of 598-607
+- pg_scan 609-659
+- big_endian 663-673
+- is_nan 677-682
+- width_of 686-699
+- pg_datum 703-745
+- same_types 749-763
+- count_input 766-781
+- pg_next 783-823
+- pg_close 825-841
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -4417,6 +4420,14 @@
 - struct q_item 186-193
 - struct q_sort 195-201
 - struct q_plan 203-213
+`tools/query/resolve.c`
+- look_up 31-62
+- struct lookup 66-70
+- look_up_there 72-77
+- q_resolve 79-110
+- hear 115-140
+- q_resolve 142-168
+`tools/query/resolve.h`
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40

@@ -108,7 +108,7 @@ size_t cf_unpack_limit(const cf_unpacker* u, const cf_unpack_options* o, size_t 
     if (u == NULL) {
         return 0;
     }
-    cfi_unpack_resolve(u, o, &r);
+    cfi_unpack_resolve(cfi_unpack_first(u), o, &r);
     return cfi_unpack_bound(&r, n);
 }
 

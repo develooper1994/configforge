@@ -342,7 +342,9 @@ static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     return ok;
 }
 
-/* The largest power of two that is at most `window`, as its exponent. */
+/* The largest power of two that is at most `window`, as its exponent. Never 0,
+   which zstd takes for a window of its own choice: 1 is refused, as every other
+   window too small for it is. */
 static int window_log(size_t window) {
     int log = 0;
 
@@ -350,7 +352,7 @@ static int window_log(size_t window) {
         window >>= 1;
         ++log;
     }
-    return log;
+    return (log > 0) ? log : 1;
 }
 
 static cf_bool zstd_pack(const cf_packer* self, const cf_pack_options* o,

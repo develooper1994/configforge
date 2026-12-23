@@ -43,11 +43,7 @@ static cf_bool dotenv_read(dotenv_state* st, const cf_source* s, cf_keyspace* ks
                             "no room to read '%s'", st->path);
     }
     if (!cf_blob_file(&blob, bytes, st->path, &st->err)) {
-        if ((st->flags & CF_OPTIONAL) != 0) {
-            /* A missing optional file is not an error, and it is also
-               not silence: it shows up in explain() as a source that
-               supplied nothing. */
-            cf_error_clear(&st->err);
+        if (cfi_source_excused(st->flags, st->path, &st->err)) {
             return CF_TRUE;
         }
         st->failed = CF_TRUE;

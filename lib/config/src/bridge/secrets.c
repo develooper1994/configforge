@@ -141,8 +141,8 @@ static cf_bool secrets_load(const cf_source* s, cf_keyspace* ks) {
            secret, which optional does not cover (cf_platform.h). Nor
            does it cover credentials systemd said are in a directory
            that is not there: optional is for the variable. */
-        if (n == -1 && (st->flags & CF_OPTIONAL) != 0 && st->variable == NULL) {
-            cf_error_clear(&st->err);
+        if (n == -1 && st->variable == NULL &&
+            cfi_source_excused(st->flags, st->path, &st->err)) {
             return CF_TRUE;
         }
         st->failed = CF_TRUE;
