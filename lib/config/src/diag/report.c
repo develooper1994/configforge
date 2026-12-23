@@ -1237,10 +1237,7 @@ static cf_bool replay_load(const cf_source* s, cf_keyspace* ks) {
                             "compiled without CF_WITH_JSON");
     }
     if (!cf_blob_file(&blob, ar, st->path, &st->err)) {
-        if ((st->flags & CF_OPTIONAL) != 0) {
-            /* Absent, and said so by explain(): a source that supplied
-               nothing, as an optional file is. */
-            cf_error_clear(&st->err);
+        if (cfi_source_excused(st->flags, st->path, &st->err)) {
             return CF_TRUE;
         }
         st->failed = CF_TRUE;

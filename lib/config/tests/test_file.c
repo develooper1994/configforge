@@ -131,6 +131,37 @@ static void test_missing_file(void) {
     has(buf, "source 'file' supplied nothing",
         "an absent optional file is visible, not silent");
     cf_config_free(cfg);
+
+    /* There, and not to be read as what it was given for: never excused. */
+#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
+    b = cf_build(NULL);
+    cf_builder_file(b, "file", CF_RANK_USER_FILE, ".", "ini", CF_OPTIONAL);
+    cfg = cf_builder_create(b, &err);
+    check(cfg == NULL && err.code == CF_E_SOURCE,
+          "an optional file that is a directory");
+    cf_config_free(cfg);
+    check(spill("cf_there", "x"), "a file is written");
+    b = cf_build(NULL);
+    cf_builder_dir(b, "dir", CF_RANK_USER_FILE, "cf_there", NULL, CF_OPTIONAL);
+    cfg = cf_builder_create(b, &err);
+    check(cfg == NULL && err.code == CF_E_SOURCE,
+          "an optional directory that is a file");
+    cf_config_free(cfg);
+    b = cf_build(NULL);
+    cf_builder_secrets(b, "secrets", CF_RANK_USER_FILE, "cf_there", NULL,
+                       CF_OPTIONAL | CF_ANY_WRITER);
+    cfg = cf_builder_create(b, &err);
+    check(cfg == NULL && err.code == CF_E_SOURCE, "nor a secrets directory");
+    cf_config_free(cfg);
+#if CF_WITH_DOTENV
+    b = cf_build(NULL);
+    cf_builder_dotenv(b, ".env", CF_RANK_USER_FILE, ".", NULL, CF_OPTIONAL);
+    cfg = cf_builder_create(b, &err);
+    check(cfg == NULL && err.code == CF_E_SOURCE, "nor a .env file");
+    cf_config_free(cfg);
+#endif
+    remove("cf_there");
+#endif
 }
 
 static void test_uncompiled_format(void) {

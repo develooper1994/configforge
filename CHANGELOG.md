@@ -31,6 +31,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge query` puts a source's rows in the coordinator in one transaction: a third of the time it took for 66,000 rows, and a third off the whole run.
 - An overrides file that changed under every attempt of a write, and a store another writer holds, are refused with `CF_E_BUSY`, not `CF_E_SOURCE` (Y-4)
 
+### Fixed
+
+- `CF_OPTIONAL` excuses a source that is not there, as documented, and no longer one that is there and cannot be read: a file without permission, a directory in a file's place, a store that does not open (files, `.env`, drop-in and secrets directories, stores, replayed reports)
+
 ## 2.2.0 — 2026-12-23
 
 ### Added

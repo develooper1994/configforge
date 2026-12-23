@@ -152,8 +152,7 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
         /* -2 is a directory read but not whole: more files than fit, or
            one that cannot be read as a file. Optional is for a directory
            that is not there, never for one missing a file. */
-        if (n == -1 && (st->flags & CF_OPTIONAL) != 0) {
-            cf_error_clear(&st->err);
+        if (n == -1 && cfi_source_excused(st->flags, st->path, &st->err)) {
             return CF_TRUE;
         }
         return CF_FALSE;
