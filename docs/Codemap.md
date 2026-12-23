@@ -295,17 +295,17 @@
 - #define CF_PATTERN_STEPS 228
 - enum cf_relation 232-238
 - struct cf_rel 249-259
-- struct cf_defset 261-310
-- #define CFI_DIGEST_MAX 397
-- #define CFI_FP_TEXT_MAX 398
-- struct cf_fp_state 399-404
-- enum cf_fp_kind 422-440
-- #define CF_RANGE_TEXT_MAX 472
-- enum cf_unknown_policy 530-534
-- struct cf_apply_report 536-542
-- struct cf_rank_names 559-562
-- struct cfi_names 577-582
-- struct cfi_errors 585-592
+- struct cf_defset 261-315
+- #define CFI_DIGEST_MAX 402
+- #define CFI_FP_TEXT_MAX 403
+- struct cf_fp_state 404-409
+- enum cf_fp_kind 427-445
+- #define CF_RANGE_TEXT_MAX 477
+- enum cf_unknown_policy 535-539
+- struct cf_apply_report 541-547
+- struct cf_rank_names 564-567
+- struct cfi_names 582-587
+- struct cfi_errors 590-597
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -1141,50 +1141,53 @@
 - index_reserve 129-153
 - index_find_hashed 155-167
 - index_find 169-171
-- cf_def_range_text 181-206
-- def_check_default 208-234
-- def_check 236-400
-- defset_dup_list 404-428
-- defset_dup 430-440
-- defset_under 442-444
-- defset_project_list 446-485
-- cf_define 487-663
-- cf_def_bool 669-679
-- cf_def_int 681-696
-- cf_def_text 698-708
-- cf_def_real 711-726
-- defset_open_room 735-756
-- cf_defset_open 758-781
-- cf_defset_is_open 783-800
-- def_order 802-806
-- cfi_split_source 811-819
-- cfi_split_error 821-826
-- cf_defset_seal 832-843
-- defset_inherit_sensitive 854-896
-- defset_exact 898-932
-- defset_list_projection 935-947
-- cf_defset_find 949-976
-- cf_defset_list 978-981
-- cf_defset_count 983-985
-- cf_defset_at 987-992
-- edit_distance 1010-1054
-- nearest_cutoff 1058-1067
-- cfi_defset_secrets 1069-1090
-- cfi_defset_nearest_secret 1092-1121
-- cfi_entry_secret 1123-1136
-- cf_defset_nearest 1138-1163
-- fp_mix 1176-1187
-- cf_fingerprint_seed 1189-1191
-- cf_fingerprint_step 1195-1203
-- fp_update 1208-1214
-- fp_sha_field 1216-1231
-- cf_fp_begin 1235-1245
-- cf_fp_entry 1248-1259
-- cf_fp_text 1264-1301
-- fp_walk 1304-1331
-- cf_defset_fingerprint 1333-1338
-- cf_defset_fingerprint_text 1340-1356
-- cfi_defset_fingerprint_store 1358-1373
+- pattern_slot 174-182
+- cfi_defset_pattern 184-188
+- cfi_defset_pattern_add 190-214
+- cf_def_range_text 224-249
+- def_check_default 251-277
+- def_check 279-443
+- defset_dup_list 447-471
+- defset_dup 473-483
+- defset_under 485-487
+- defset_project_list 489-528
+- cf_define 530-706
+- cf_def_bool 712-722
+- cf_def_int 724-739
+- cf_def_text 741-751
+- cf_def_real 754-769
+- defset_open_room 778-799
+- cf_defset_open 801-824
+- cf_defset_is_open 826-843
+- def_order 845-849
+- cfi_split_source 854-862
+- cfi_split_error 864-869
+- cf_defset_seal 875-886
+- defset_inherit_sensitive 897-939
+- defset_exact 941-975
+- defset_list_projection 978-990
+- cf_defset_find 992-1019
+- cf_defset_list 1021-1024
+- cf_defset_count 1026-1028
+- cf_defset_at 1030-1035
+- edit_distance 1053-1097
+- nearest_cutoff 1101-1110
+- cfi_defset_secrets 1112-1133
+- cfi_defset_nearest_secret 1135-1164
+- cfi_entry_secret 1166-1179
+- cf_defset_nearest 1181-1206
+- fp_mix 1219-1230
+- cf_fingerprint_seed 1232-1234
+- cf_fingerprint_step 1238-1246
+- fp_update 1251-1257
+- fp_sha_field 1259-1274
+- cf_fp_begin 1278-1288
+- cf_fp_entry 1291-1302
+- cf_fp_text 1307-1344
+- fp_walk 1347-1374
+- cf_defset_fingerprint 1376-1381
+- cf_defset_fingerprint_text 1383-1399
+- cfi_defset_fingerprint_store 1401-1416
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -1368,22 +1371,22 @@
 - relation_def 34-38
 - relation_shape 41-62
 - relation_types 65-81
-- relation_pattern 85-106
-- relation_names 110-127
-- relation_keep 130-166
-- cfi_defset_relation 168-233
-- struct relation_view 240-244
-- relation_winner 248-261
-- relation_given 264-267
-- relation_place 269-280
-- relation_requires 283-296
-- relation_at_least 298-321
-- relation_matches 324-360
-- relation_append 363-370
-- relation_member 374-376
-- relation_one_of 378-418
-- relation_failed 420-429
-- cfi_defs_relations 431-476
+- relation_pattern 85-100
+- relation_names 104-121
+- relation_keep 124-160
+- cfi_defset_relation 162-227
+- struct relation_view 234-238
+- relation_winner 242-255
+- relation_given 258-261
+- relation_place 263-274
+- relation_requires 277-290
+- relation_at_least 292-315
+- relation_matches 318-354
+- relation_append 357-364
+- relation_member 368-370
+- relation_one_of 372-412
+- relation_failed 414-423
+- cfi_defs_relations 425-470
 `lib/config/src/core/sha256.c`
 - sha_rotr 18-22
 - sha_block 24-93
@@ -1495,27 +1498,27 @@
 - schema_next 721-763
 - schema_indent 765-770
 - schema_annotations 775-806
-- schema_pattern 809-818
-- schema_scalar 820-857
-- schema_leaf 859-875
-- schema_object 882-998
-- schema_term 1003-1041
-- schema_relation 1045-1075
-- schema_write 1077-1128
-- cf_schema_write 1130-1133
-- cf_schema_write_hover 1135-1139
-- cf_schema_write 1143-1155
-- cf_schema_write_hover 1157-1162
-- cf_report_key_write 1164-1177
-- cf_report_write 1181-1185
-- cfi_report_reads 1187-1201
-- struct replay_state 1209-1214
-- replay_load 1223-1346
-- replay_load 1350-1359
-- replay_destroy 1363-1365
-- cf_source_replay_state_size 1370-1372
-- cf_source_replay 1374-1392
-- cf_source_replay_error 1394-1402
+- schema_pattern 809-815
+- schema_scalar 817-854
+- schema_leaf 856-872
+- schema_object 879-995
+- schema_term 1000-1038
+- schema_relation 1042-1072
+- schema_write 1074-1125
+- cf_schema_write 1127-1130
+- cf_schema_write_hover 1132-1136
+- cf_schema_write 1140-1152
+- cf_schema_write_hover 1154-1159
+- cf_report_key_write 1161-1174
+- cf_report_write 1178-1182
+- cfi_report_reads 1184-1198
+- struct replay_state 1206-1211
+- replay_load 1220-1343
+- replay_load 1347-1356
+- replay_destroy 1360-1362
+- cf_source_replay_state_size 1367-1369
+- cf_source_replay 1371-1389
+- cf_source_replay_error 1391-1399
 `lib/config/src/diag/serve.c`
 - enum srv_verdict 26-31
 - srv_wipe 34-40

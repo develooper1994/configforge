@@ -807,11 +807,8 @@ static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
 
 /* The key's CF_REL_MATCHES, which is a keyword of its own place. */
 static void schema_pattern(schema_ctx* s, const cf_def* d) {
-    const cf_rel* r = s->ds->relations;
+    const cf_rel* r = cfi_defset_pattern(s->ds, d->key);
 
-    while (r != NULL && (r->kind != CF_REL_MATCHES || strcmp(r->key, d->key) != 0)) {
-        r = r->next;
-    }
     if (r != NULL) {
         report_z_field(s->out, ", \"pattern\": ", r->text);
     }

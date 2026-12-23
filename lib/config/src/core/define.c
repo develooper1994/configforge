@@ -170,6 +170,49 @@ static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
     return index_find_hashed(ds, key, n, index_hash(key, n));
 }
 
+/* The slot of `key` among `cap` patterns: its own, or the empty one it takes. */
+static size_t pattern_slot(const cf_rel* const* slots, size_t cap, const char* key) {
+    const size_t mask = cap - 1u;
+    size_t       at   = index_hash(key, strlen(key)) & mask;
+
+    while ((slots[at] != NULL) && (strcmp(slots[at]->key, key) != 0)) {
+        at = (at + 1u) & mask;
+    }
+    return at;
+}
+
+const cf_rel* cfi_defset_pattern(const cf_defset* ds, const char* key) {
+    return (ds->patterns_cap != 0u)
+               ? ds->patterns[pattern_slot(ds->patterns, ds->patterns_cap, key)]
+               : NULL;
+}
+
+cf_bool cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r) {
+    if ((ds->pattern_count + 1u) > (ds->patterns_cap / 2u)) {
+        const size_t   cap = (ds->patterns_cap != 0u) ? (ds->patterns_cap * 2u) : 8u;
+        const cf_rel** slots;
+        size_t         i;
+
+        if (cap > ((size_t)-1 / sizeof *slots)) {
+            return CF_FALSE;
+        }
+        slots = (const cf_rel**)cf_arena_calloc(ds->arena, cap * sizeof *slots);
+        if (slots == NULL) {
+            return CF_FALSE;
+        }
+        for (i = 0u; i < ds->patterns_cap; ++i) {
+            if (ds->patterns[i] != NULL) {
+                slots[pattern_slot(slots, cap, ds->patterns[i]->key)] = ds->patterns[i];
+            }
+        }
+        ds->patterns     = slots;
+        ds->patterns_cap = cap;
+    }
+    ds->patterns[pattern_slot(ds->patterns, ds->patterns_cap, r->key)] = r;
+    ++ds->pattern_count;
+    return CF_TRUE;
+}
+
 /* ------------------------------------------------------------------ *
  * Self-consistency
  *

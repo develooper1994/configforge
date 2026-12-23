@@ -298,7 +298,12 @@ typedef struct cf_defset {
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
     struct cf_schema_unit* schema_units;
     cf_rel*                relations; /* in the order they were added, or NULL */
-    unsigned long pattern_steps; /* most steps of one match; 0: unlimited (D-218) */
+    cf_rel*                last_relation;
+    /* The CF_REL_MATCHES of them by key: open addressing, under half full. */
+    const cf_rel** patterns;
+    size_t         patterns_cap;
+    size_t         pattern_count;
+    unsigned long  pattern_steps; /* most steps of one match; 0: unlimited (D-218) */
 
     /* Code that only a program that asks for it links (L-33): each is set by
        the call that gives it something to do, and NULL without one. */
@@ -602,6 +607,11 @@ cf_bool cfi_entry_failed(const cf_entry* e);
 
 /* The name of the source of `c`, or NULL. */
 const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
+
+/* The CF_REL_MATCHES of a key, or NULL; and one more, whose key has none.
+   False without memory for it. */
+const cf_rel* cfi_defset_pattern(const cf_defset* ds, const char* key);
+cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
 
 /* The relations' check, once every winner is chosen: with `open`, a key
    without a value is one that a later source may give, as in a build before

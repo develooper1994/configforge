@@ -84,17 +84,11 @@ static const char* relation_types(cf_relation kind, const cf_def* d,
    has room for one. The pattern is compiled for `made`. */
 static cf_bool relation_pattern(const cf_defset* ds, const cf_def* d, cf_rel* made,
                                 cf_error* err) {
-    const cf_rel* r = ds->relations;
-
     if ((d->list_mode != CF_LIST_NONE) || (d->type != CF_TYPE_TEXT)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': a pattern is for a key of one text", d->key);
     }
-    while ((r != NULL) &&
-           ((r->kind != CF_REL_MATCHES) || (strcmp(r->key, d->key) != 0))) {
-        r = r->next;
-    }
-    if (r != NULL) {
+    if (cfi_defset_pattern(ds, d->key) != NULL) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s' has a pattern already", d->key);
     }
@@ -128,9 +122,8 @@ static const char* const* relation_names(cf_arena* ar, const char* const* names,
 
 /* The relation, in the arena and at the end of the set's list. */
 static cf_bool relation_keep(cf_defset* ds, const cf_rel* made, cf_error* err) {
-    cf_rel* r   = (cf_rel*)cf_arena_alloc(ds->arena, sizeof *r);
-    cf_bool ok  = CF_FALSE;
-    cf_rel* end = ds->relations;
+    cf_rel* r  = (cf_rel*)cf_arena_alloc(ds->arena, sizeof *r);
+    cf_bool ok = CF_FALSE;
 
     if (r != NULL) {
         *r        = *made;
@@ -149,19 +142,20 @@ static cf_bool relation_keep(cf_defset* ds, const cf_rel* made, cf_error* err) {
             r->value.u.t.n = n;
         }
     }
+    if ((ok == CF_TRUE) && (made->kind == CF_REL_MATCHES)) {
+        ok = cfi_defset_pattern_add(ds, r);
+    }
     if (ok == CF_FALSE) {
         return cf_error_set(err, CF_E_MEMORY, made->key, NULL,
                             "no room to keep the relation");
     }
     ds->relate = cfi_defs_relations;
-    if (end == NULL) {
+    if (ds->last_relation == NULL) {
         ds->relations = r;
     } else {
-        while (end->next != NULL) {
-            end = end->next;
-        }
-        end->next = r;
+        ds->last_relation->next = r;
     }
+    ds->last_relation = r;
     return CF_TRUE;
 }
 

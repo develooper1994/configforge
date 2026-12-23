@@ -6,6 +6,10 @@
  * neither, or without CF_WITH_COMPRESS, says is here too.
  */
 
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200112L /* setenv */
+#endif
+
 #include <configforge/configforge.h>
 #include <configforge/cf_image.h>
 #include <configforge/cf_report.h>
@@ -15,6 +19,7 @@
 #endif
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef _WIN32
@@ -194,6 +199,35 @@ static void test_refused(void) {
     put("cf_ct_bad.toml.rl", twice, rl_pack(once, n, twice));
     refused("cf_ct_bad.toml.rl", NULL, 0, CF_REASON_NESTED, "one layer only",
             "compressed twice");
+}
+
+/* A variable whose bytes start as a method's do: they are not unpacked. */
+static void test_variable(void) {
+    cf_error      err = CF_ERROR_INIT;
+    unsigned char packed[128];
+    size_t        n = rl_pack(TEXT, strlen(TEXT), packed);
+    cf_builder*   b = begin();
+    cf_config*    c;
+
+    packed[n] = '\0';
+#ifdef _WIN32
+    _putenv_s("CF_CT_DOC", (const char*)packed);
+#else
+    setenv("CF_CT_DOC", (const char*)packed, 1);
+#endif
+    cf_builder_unpacker(b, &rl);
+    cf_builder_env_document(b, "env", CF_RANK_ENV, "CF_CT_DOC", "toml", 0);
+    c = cf_builder_create(b, &err);
+    check(c == NULL, "a variable that holds packed bytes");
+    has(err.message, "'CF_CT_DOC' is compressed and this source takes none",
+        "is refused, and says so");
+    cf_config_free(c);
+    cf_error_clear(&err);
+#ifdef _WIN32
+    _putenv_s("CF_CT_DOC", "");
+#else
+    unsetenv("CF_CT_DOC");
+#endif
 }
 
 static void test_others(void) {
@@ -435,6 +469,7 @@ static void test_emitted(void) {
 int main(void) {
     test_found();
     test_refused();
+    test_variable();
     test_others();
 #if CF_WITH_DIR
     test_dir();

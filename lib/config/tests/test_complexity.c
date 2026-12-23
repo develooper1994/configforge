@@ -452,10 +452,68 @@ static void test_unknown_keys_are_not_quadratic(void) {
           "an unknown key costs no more against four times the definitions");
 }
 
+#if CF_WITH_PATTERN
+/* Give `n` keys a pattern each, WORK / n times: the one pattern of a key is
+   found, and the last relation, without a walk over them all. */
+static double time_patterns(size_t n) {
+    double best = 0.0;
+    int    r;
+
+    for (r = 0; r < REPEATS; ++r) {
+        double t0 = now_ms();
+        double spent;
+        size_t k, i;
+
+        for (k = 0; k < WORK / n; ++k) {
+            cf_arena* ar = cf_arena_new(NULL, 0);
+            cf_defset ds;
+            cf_error  err = CF_ERROR_INIT;
+            cf_bool   ok =
+                (ar != NULL && cf_defset_init(&ds, ar, n)) ? CF_TRUE : CF_FALSE;
+
+            for (i = 0; ok && i < n; ++i) {
+                const char* name = key_of(i);
+                ok =
+                    (cf_def_text(&ds, name, NULL, 0, &err) &&
+                     cfi_defset_relation(&ds, CF_REL_MATCHES, name, NULL, 0, "a", &err))
+                        ? CF_TRUE
+                        : CF_FALSE;
+            }
+            cf_arena_free(ar);
+            if (!ok) {
+                return -1.0;
+            }
+        }
+        spent = now_ms() - t0;
+        if (r == 0 || spent < best) {
+            best = spent;
+        }
+    }
+    return best;
+}
+
+static void test_patterns_are_not_quadratic(void) {
+    double small = time_patterns(SMALL);
+    double large = time_patterns(LARGE);
+
+    check(small >= 0.0 && large >= 0.0, "both sizes take their patterns");
+    printf("  %d patterns as %d x %d: %.1f ms, as %d x %d: %.1f ms\n", WORK,
+           WORK / SMALL, SMALL, small, WORK / LARGE, LARGE, large);
+    if (small < 2.0 || under_valgrind()) {
+        printf("  (too fast to compare; ratio not checked)\n");
+        return;
+    }
+    check(large < small * 2.5, "a pattern costs no more after four times as many");
+}
+#endif
+
 int main(void) {
     test_resolution_is_not_quadratic();
     test_defining_is_not_quadratic();
     test_unknown_keys_are_not_quadratic();
+#if CF_WITH_PATTERN
+    test_patterns_are_not_quadratic();
+#endif
     test_lookup_is_a_binary_search();
     test_read_cost();
 
