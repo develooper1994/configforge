@@ -470,7 +470,12 @@ cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n) {
  * Locations
  * ------------------------------------------------------------------ */
 
+/* Two colons, two unsigned numbers and the NUL, at their longest. */
+#define PLACE_MAX (2u + (2u * CF_I64_DIGITS) + 1u)
+
 size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap) {
+    size_t n;
+
     if (at == NULL || at->file == NULL) {
         if (buf != NULL && cap > 0) {
             buf[0] = '\0';
@@ -479,6 +484,19 @@ size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap) {
     }
     if (at->line == 0) {
         return cf_fmt(buf, cap, "%s", at->file);
+    }
+    /* Every value of a file gets its place, so where there is room it is
+       put together here; cut short, it is as cf_fmt cuts it. */
+    n = strlen(at->file);
+    if ((buf != NULL) && (cap >= PLACE_MAX) && (n <= (cap - PLACE_MAX))) {
+        (void)memcpy(buf, at->file, n);
+        buf[n] = ':';
+        ++n;
+        n += cf_u64_to_text((cf_u64)at->line, &buf[n], cap - n);
+        buf[n] = ':';
+        ++n;
+        n += cf_u64_to_text((cf_u64)at->col, &buf[n], cap - n);
+        return n;
     }
     return cf_fmt(buf, cap, "%s:%u:%u", at->file, at->line, at->col);
 }

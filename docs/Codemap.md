@@ -1051,36 +1051,37 @@
 - cf_ks_append_list 812-896
 - cf_ks_reject 898-901
 - cand_cmp 919-946
-- cand_merge 948-972
-- cand_buffer 974-976
-- cand_sort 980-1001
-- cfi_ks_mark_order 1004-1010
-- cfi_ks_finish_order 1015-1060
-- cf_ks_candidate_count 1067-1069
-- cf_ks_resolve 1071-1172
-- cf_ks_infer_untyped 1176-1195
-- cf_ks_at_mut 1197-1202
-- cf_ks_reselect 1204-1228
-- cf_ks_is_sorted 1230-1243
-- cf_ks_lower_bound 1245-1263
-- cf_ks_find 1265-1286
-- cf_ks_get 1288-1294
-- cf_ks_count 1296-1298
-- cf_ks_at 1300-1305
-- fnv1a 1316-1328
-- ks_value_bytes 1332-1339
-- cf_ks_value_digest 1341-1347
-- cf_ks_digest_text 1351-1366
-- struct sip_state 1375-1377
-- sip_round 1379-1394
-- sip_word 1398-1409
-- cf_siphash24 1411-1445
-- ks_hex_digits 1449-1457
-- cf_ks_secret_digest_text 1459-1480
-- cfi_ks_digest_add 1482-1498
-- ks_digest 1504-1516
-- cf_ks_digest 1518-1520
-- cfi_ks_digest_except 1522-1524
+- cand_ordered 948-954
+- cand_merge 956-979
+- cand_buffer 981-983
+- cand_sort 987-1008
+- cfi_ks_mark_order 1011-1017
+- cfi_ks_finish_order 1022-1067
+- cf_ks_candidate_count 1074-1076
+- cf_ks_resolve 1078-1179
+- cf_ks_infer_untyped 1183-1202
+- cf_ks_at_mut 1204-1209
+- cf_ks_reselect 1211-1235
+- cf_ks_is_sorted 1237-1250
+- cf_ks_lower_bound 1252-1270
+- cf_ks_find 1272-1293
+- cf_ks_get 1295-1301
+- cf_ks_count 1303-1305
+- cf_ks_at 1307-1312
+- fnv1a 1323-1335
+- ks_value_bytes 1339-1346
+- cf_ks_value_digest 1348-1354
+- cf_ks_digest_text 1358-1373
+- struct sip_state 1382-1384
+- sip_round 1386-1401
+- sip_word 1405-1416
+- cf_siphash24 1418-1452
+- ks_hex_digits 1456-1464
+- cf_ks_secret_digest_text 1466-1487
+- cfi_ks_digest_add 1489-1505
+- ks_digest 1511-1523
+- cf_ks_digest 1525-1527
+- cfi_ks_digest_except 1529-1531
 `lib/config/src/core/live.c`
 - struct cf_live 22-85
 - live_lock 95-99
@@ -2044,23 +2045,23 @@
 - struct cf_doc_sink 186-234
 - typedef cfi_toml_observer 241
 - typedef cfi_toml_position_fn 242
-- struct cf_codec 364-396
-- #define CF_ENCODER_STATE_MAX 402
-- struct cf_encoder_head 410-412
-- #define CFI_ENCODE_TEXT_WRITEBACK 415
-- #define CFI_ENCODE_LONG_KEYS 418
-- #define CFI_TEXTUAL_NUMBER 423
-- struct cfi_window 500-516
-- typedef cfi_compose_leaf_fn 563
-- struct cf_tlv_tag 678-695
-- struct cf_tlv_layout 700-714
-- #define CF_TLV_LAYOUT_INIT 716
-- #define cf_tlv_codec 735
-- struct cf_compose 739-748
-- #define CF_COMPOSE_INIT 750
-- #define cf_codec_compose 762
-- enum cf_detect_how 781-787
-- struct cf_detect 792-796
+- struct cf_codec 364-399
+- #define CF_ENCODER_STATE_MAX 405
+- struct cf_encoder_head 413-415
+- #define CFI_ENCODE_TEXT_WRITEBACK 418
+- #define CFI_ENCODE_LONG_KEYS 421
+- #define CFI_TEXTUAL_NUMBER 426
+- struct cfi_window 503-519
+- typedef cfi_compose_leaf_fn 566
+- struct cf_tlv_tag 681-698
+- struct cf_tlv_layout 703-717
+- #define CF_TLV_LAYOUT_INIT 719
+- #define cf_tlv_codec 738
+- struct cf_compose 742-751
+- #define CF_COMPOSE_INIT 753
+- #define cf_codec_compose 765
+- enum cf_detect_how 784-790
+- struct cf_detect 795-799
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2099,7 +2100,7 @@
 - literal_digits 401-422
 - literal_pass 425-462
 - cfi_sink_literal 464-467
-- cf_loc_text 473-484
+- cf_loc_text 476-502
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -2576,57 +2577,57 @@
 - xml_decode 679-741
 `lib/serialize/src/yaml.c`
 - struct yaml_level 80-83
-- struct yaml_ev 90-98
-- struct yaml_rec 101-107
-- struct yaml_anchor 111-121
-- struct yaml_scan 141-173
-- yaml_fail_off 175-179
-- yaml_fail_at 181-184
-- yaml_no_room 186-189
-- yaml_grow 193-211
-- yaml_keep 213-228
-- yaml_record 231-257
-- yaml_find 261-275
-- yaml_open_at 278-281
-- yaml_anchor_open 284-361
-- yaml_anchor_close 364-375
-- yaml_name 379-397
-- yaml_known_tag 404-423
-- yaml_open 425-463
-- yaml_is_null 466-472
-- yaml_nonfinite 476-490
-- yaml_past_range 495-521
-- yaml_is_digits 524-532
-- yaml_tagged 536-615
-- yaml_scalar 617-713
-- yaml_handle 717-742
-- yaml_alias 747-836
-- yaml_node 839-845
-- yaml_document 847-853
-- yaml_stream_end 857-865
-- yaml_scan_init 867-889
-- yaml_ev_init 892-902
-- yaml_header_hash 909-920
-- yaml_header_candidate 922-942
-- yaml_header_error 945-958
-- yaml_fy_text 970-977
-- yaml_fy_tag 981-993
-- yaml_fy_event 995-1054
-- yaml_fy_fail 1057-1074
-- yaml_fy_version_ok 1088-1115
-- yaml_fy_headers 1120-1170
-- yaml_decode 1172-1237
-- yaml_line 1245-1247
-- yaml_col 1248-1250
-- yaml_header_check 1252-1291
-- yaml_event 1296-1346
-- yaml_decode 1348-1395
-- yaml_b_document 1404-1406
-- yaml_b_stream_end 1408-1410
-- yaml_b_alias 1412-1415
-- yaml_b_node 1417-1433
-- yaml_b_work 1437-1440
-- yaml_decode 1442-1454
+- struct yaml_rec 91-97
+- struct yaml_ev 99-108
+- struct yaml_anchor 112-122
+- struct yaml_scan 142-174
+- yaml_fail_off 176-180
+- yaml_fail_at 182-185
+- yaml_no_room 187-190
+- yaml_grow 194-212
+- yaml_keep 214-229
+- yaml_record 232-263
+- yaml_find 267-281
+- yaml_open_at 284-287
+- yaml_anchor_open 290-367
+- yaml_anchor_close 370-381
+- yaml_name 385-403
+- yaml_known_tag 410-429
+- yaml_open 431-469
+- yaml_is_null 472-478
+- yaml_nonfinite 482-496
+- yaml_past_range 501-527
+- yaml_is_digits 530-538
+- yaml_tagged 542-621
+- yaml_scalar 623-719
+- yaml_handle 723-748
+- yaml_alias 753-824
+- yaml_node 827-833
+- yaml_document 835-841
+- yaml_stream_end 845-853
+- yaml_scan_init 855-877
+- yaml_ev_init 880-890
+- yaml_header_hash 897-908
+- yaml_header_candidate 910-930
+- yaml_header_error 933-946
+- yaml_fy_text 958-965
+- yaml_fy_tag 969-981
+- yaml_fy_event 983-1043
+- yaml_fy_fail 1046-1063
+- yaml_fy_version_ok 1077-1104
+- yaml_fy_headers 1109-1159
+- yaml_decode 1161-1226
+- yaml_line 1234-1236
+- yaml_col 1237-1239
+- yaml_header_check 1241-1280
+- yaml_event 1285-1336
+- yaml_decode 1338-1385
+- yaml_b_document 1394-1396
+- yaml_b_stream_end 1398-1400
+- yaml_b_alias 1402-1405
+- yaml_b_node 1407-1424
+- yaml_b_work 1428-1431
+- yaml_decode 1433-1445
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82

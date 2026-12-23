@@ -792,7 +792,36 @@ static void test_window_utf8_refused(void) {
     }
 }
 
+/* A place is the same text at every room, cut where the room ends. */
+static void test_place_text(void) {
+    static const char full[] = "a.toml:4294967295:4294967295";
+    const size_t      len    = sizeof full - 1u;
+    char              buf[96];
+    cf_loc            at;
+    size_t            cap;
+    int               ok = 1;
+
+    memset(&at, 0, sizeof at);
+    at.file = "a.toml";
+    at.line = 4294967295u;
+    at.col  = 4294967295u;
+    for (cap = 1; cap <= sizeof buf; ++cap) {
+        const size_t kept = (cap - 1u < len) ? cap - 1u : len;
+
+        memset(buf, 'x', sizeof buf);
+        ok = ok && cf_loc_text(&at, buf, cap) == len && strlen(buf) == kept &&
+             memcmp(buf, full, kept) == 0;
+    }
+    check(ok, "a place is whole or cut at its room");
+    check(cf_loc_text(&at, NULL, 0) == len, "and measured with none");
+    at.line = 7u;
+    at.col  = 0u;
+    check(cf_loc_text(&at, buf, sizeof buf) == 10u && strcmp(buf, "a.toml:7:0") == 0,
+          "a column of zero is written");
+}
+
 int main(void) {
+    test_place_text();
     test_whole_and_pieces();
     test_refusals();
     test_window_copy();
