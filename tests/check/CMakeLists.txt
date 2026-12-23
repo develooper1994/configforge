@@ -85,3 +85,23 @@ if(NOT CMAKE_CROSSCOMPILING
       "${CMAKE_CURRENT_SOURCE_DIR}/warnings"
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/warnings")
 endif()
+
+# What docs/compliance/Cwe.md says a warning refuses, and the two halves of
+# gate.fmt: how many arguments, and their types. Nothing is run, so a cross
+# compiler does as well; they skip where the compiler is not GCC or Clang.
+add_test(
+  NAME check.weaknesses
+  COMMAND
+    ${CMAKE_COMMAND} "-DCC=${CMAKE_C_COMPILER}" -DCC_ID=${CMAKE_C_COMPILER_ID}
+    "-DFLAGS=${_CF_WARNING_FLAGS}"
+    "-DBIN=${CMAKE_CURRENT_BINARY_DIR}/weaknesses" -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/weaknesses/check.cmake)
+if(Python3_Interpreter_FOUND)
+  add_test(
+    NAME check.fmt
+    COMMAND
+      ${CMAKE_COMMAND} -E env "CC=${CMAKE_C_COMPILER}"
+      "CC_ID=${CMAKE_C_COMPILER_ID}" ${Python3_EXECUTABLE} -m unittest
+      scripts/check/test_formats_args.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+endif()

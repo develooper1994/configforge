@@ -1798,7 +1798,7 @@ static int rs_distinct(const rs_key* keys, size_t n, const gen_lang* lang) {
 /* The schema's bytes, in memory the caller frees; NULL when they cannot
    be read. */
 static char* gen_slurp(const char* path, size_t* n) {
-    FILE*  f = fopen(path, "rb");
+    FILE*  f = (FILE*)cf_platform_fopen(path, "rb");
     char*  buf;
     size_t cap = 4096;
     size_t len = 0;

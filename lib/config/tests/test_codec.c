@@ -173,6 +173,7 @@ static void test_registered_dir(void) {
     cf_builder* b   = cf_build(NULL);
     cf_config*  c;
 
+    remove("cf_codec.d/a.kvs"); /* a run that was stopped may leave it */
     check(spill("cf_codec.d/10-base.kv", "server.port: 9000\n"),
           "a .kv file in a drop-in directory");
     cf_builder_codec(b, &kv_codec);
@@ -237,6 +238,7 @@ static void test_self_document(void) {
 static void test_self_dir(void) {
     cf_builder* b = cf_build(NULL);
 
+    remove("cf_codec.d/10-base.kv");
     check(spill("cf_codec.d/a.kvs", "x: 1\n"), "a .kvs file in a drop-in directory");
     cf_builder_codec(b, &cf_kv_self_codec);
     cf_builder_dir(b, "conf.d", CF_RANK_USER_FILE, "cf_codec.d", NULL, 0);

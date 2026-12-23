@@ -86,6 +86,29 @@ if(CF_BUILD_TOOLS AND TARGET configforge_query)
   add_subdirectory(query)
 endif()
 
+# Every program with paths beyond a code page, on its command line.
+if(CF_BUILD_TOOLS AND CF_WITH_JSON)
+  set(utf8_programs "")
+  foreach(program codec diff gen query front)
+    if(TARGET configforge_${program})
+      string(TOUPPER ${program} upper)
+      list(APPEND utf8_programs
+           "-D${upper}=$<TARGET_FILE:configforge_${program}>")
+    endif()
+  endforeach()
+  if(TARGET doctor)
+    list(APPEND utf8_programs "-DDOCTOR=$<TARGET_FILE:doctor>")
+  endif()
+  if(utf8_programs)
+    add_test(
+      NAME tools.utf8
+      COMMAND
+        ${CMAKE_COMMAND} ${utf8_programs} -DEMIT=${CF_WITH_EMIT}
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/tools_utf8" -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/utf8.cmake")
+  endif()
+endif()
+
 # The front door, `configforge <command>`, and the programs it runs.
 if(CF_BUILD_TOOLS AND TARGET configforge_front)
   add_subdirectory(front)

@@ -202,11 +202,12 @@ static int bind_relation(sqlite3* db, const q_view* v, long rel, size_t i, q_bud
         return 1;
     }
     if (schema != NULL) {
-        for (k = 0; k < *nschemas && strcmp(schemas[k], schema) != 0; ++k) {
+        for (k = 0; k < *nschemas && sqlite3_stricmp(schemas[k], schema) != 0; ++k) {
         }
         if (k == *nschemas) {
             schemas[(*nschemas)++] = dup_text(schema);
-            if (strcmp(schema, "temp") != 0 && strcmp(schema, "main") != 0) {
+            if (sqlite3_stricmp(schema, "temp") != 0 &&
+                sqlite3_stricmp(schema, "main") != 0) {
                 (void)cf_fmt(sql, sizeof sql, "ATTACH ':memory:' AS \"%s\"", schema);
                 if (run(db, sql) != 0) {
                     return 1;

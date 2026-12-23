@@ -20,6 +20,8 @@ Held by is one or more of, each in backticks and separated by "; ":
   proof <file>       tests/proofs/<file> exists
   weakness KW-<nn>   a row of docs/compliance/known-weaknesses.md
   cert <rule>        a rule of docs/compliance/cert.txt
+  misra <rule>       a rule docs/compliance/Matrix.md has as clean, which
+                     gate.misra keeps so
   review             a person reads for it at a release (the note says what)
   n/a                no such facility (the note starts with the grep)
 
@@ -77,6 +79,10 @@ def missing_target(root: Path, tests: set, kind: str, arg: str):
         page = "docs/compliance/cert.txt"
         if not holds_line(root / page, f"{arg} |"):
             return f"no such rule in {page}"
+    elif kind == "misra":
+        page = "docs/compliance/Matrix.md"
+        if not holds_line(root / page, f"| R.{arg} | clean |"):
+            return f"not a clean rule in {page}"
     else:
         raise AssertionError(kind)
     return None
@@ -94,7 +100,15 @@ def held_faults(root: Path, tests: set, held: str, note: str):
                 yield f"{kind} takes no argument: {item[1:-1]}"
             elif kind == "n/a" and not note.startswith(("grep", "`grep")):
                 yield "an n/a note starts with grep"
-        elif kind not in ("design", "test", "fuzz", "proof", "weakness", "cert"):
+        elif kind not in (
+            "design",
+            "test",
+            "fuzz",
+            "proof",
+            "weakness",
+            "cert",
+            "misra",
+        ):
             yield f"unknown kind: {kind}"
         elif len(words) != 2:
             yield f"{kind} takes one argument: {item[1:-1]}"

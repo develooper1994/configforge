@@ -630,7 +630,7 @@ static void baseline_load(cf_doctor* D, const char* path) {
     char  line[CF_KEY_MAX + 32];
 
     D->base.loaded = CF_TRUE;
-    f              = fopen(path, "rb");
+    f              = (FILE*)cf_platform_fopen(path, "rb");
     if (f == NULL) {
         /* A missing baseline is an empty one: the first run of a tool
            should not need a file to exist before it says anything. */
@@ -706,7 +706,7 @@ cf_bool doctor_level_known(const char* l) {
    that is half understood is worse than none, because the half that was
    not would be silently at its default. */
 static cf_bool severity_load(cf_doctor* D, const char* path, cf_error* err) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = (FILE*)cf_platform_fopen(path, "rb");
     char  line[256];
     int   n = 0;
 
@@ -2903,7 +2903,7 @@ static report* reports_load(cf_doctor* d, const char* const* paths, size_t n,
     memset(rs, 0, n * sizeof(report));
     for (i = 0; i < n; ++i) {
         if (paths[i] == NULL) {
-            cf_error_set(err, CF_E_SOURCE, NULL, NULL, "report %u has no path", i + 1);
+            cf_error_set(err, CF_E_SOURCE, NULL, NULL, "report %zu has no path", i + 1);
             reports_release(rs, i);
             return NULL;
         }

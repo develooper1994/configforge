@@ -476,6 +476,10 @@ static void test_dir(void) {
     cf_config*  c;
     char        ex[512];
 
+    /* What a run that was stopped left would be read with them. */
+    remove("cf_detect.d/50-site.toml~");
+    remove("cf_detect.d/60-junk");
+    remove("cf_detect.d/cbor_doc");
     check(spill("cf_detect.d/10-base", "[server]\nport = 1000\n") &&
               spill("cf_detect.d/50-site", "{\"server\": {\"port\": 9443}}\n"),
           "wrote two files with no extension");
@@ -561,6 +565,10 @@ static void test_cbor(void) {
         cf_config*  c;
         char        ex[512];
 
+        remove("cf_detect.d/10-base");
+        remove("cf_detect.d/50-site");
+        remove("cf_detect.d/50-site.toml~");
+        remove("cf_detect.d/60-junk");
         check(spill("cf_detect.d/cbor_doc", g_detect_cbor), "wrote a CBOR file");
         cf_builder_dir(b, "conf.d", CF_RANK_USER_FILE, "cf_detect.d", NULL, 0);
         cf_builder_int(b, "server.port", 1, 1, 65535, 0);

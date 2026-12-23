@@ -2,6 +2,7 @@
    or scalar arrays is compared by element: element i of the array a has
    path ["a"][i]. Each member of an indexed table is an entry, and each
    indexed array is one entry. Only one indexed level is supported. */
+#include "../args.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
@@ -946,7 +947,7 @@ static int run_all(int argc, char** argv) {
     return rc;
 }
 
-int main(int argc, char** argv) {
+int tool_main(int argc, char** argv) {
     const char* formats[2] = {NULL, NULL};
     const char* schema     = NULL;
     side        left, right;

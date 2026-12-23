@@ -27,6 +27,7 @@
  * the command line and prints.
  */
 
+#include "../args.h"
 #include "../stdout_done.h"
 #include "adapters.h"
 #include "engine.h"
@@ -498,12 +499,13 @@ static int run(cf_doctor* D, int argc, char** argv);
    reuse a scratch slot and keep counting for the library's diagnostic. */
 static char** read_list(const char* file, char* const* reports, size_t* count) {
     const size_t slots = DRIFT_MAX_REPORTS + 1;
-    FILE*        input = (strcmp(file, "-") == 0) ? stdin : fopen(file, "rb");
-    char**       paths;
-    char*        line;
-    size_t       n     = 0;
-    const char*  error = NULL;
-    int          ch;
+    FILE*        input =
+        (strcmp(file, "-") == 0) ? stdin : (FILE*)cf_platform_fopen(file, "rb");
+    char**      paths;
+    char*       line;
+    size_t      n     = 0;
+    const char* error = NULL;
+    int         ch;
 
     if (input == NULL) {
         fprintf(stderr, "doctor: cannot read %s\n", file);
@@ -607,7 +609,7 @@ static int doctor_command(int argc, char** argv) {
     return rc;
 }
 
-int main(int argc, char** argv) {
+int tool_main(int argc, char** argv) {
     return tool_stdout_done("doctor", doctor_command(argc, argv));
 }
 

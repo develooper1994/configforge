@@ -45,6 +45,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- On Windows every program takes a path its code page cannot spell: `codec`, `diff`, `doctor`, `gen` and `query` take their arguments as the C runtime has them in UTF-16 and open the files they name by them, as the front door and the library do
+- `configforge query`: a schema's and a table's name have no case, as in SQLite: `Cfg.x` and `cfg.y` are of one schema, and `MAIN.t` is `t`
 - `cf_defs_apply` with no error to write to no longer reads one after a reference that names nothing
 - A schema's `if` refuses a `const` or an `enum` value of another JSON type than the key's: `"1"` was taken for the integer 1
 - `gen build --target c` tells a table with a `count` and index members from a list as every writer does, and refuses a list with a null, which it had shortened; its manifest names the header and the source, each with its own SHA-256; with `--json` the list has the reason a target could not be written

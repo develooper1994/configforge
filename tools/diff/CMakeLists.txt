@@ -1,5 +1,8 @@
-add_executable(configforge_diff main.c)
+add_executable(configforge_diff main.c ../args.c)
 target_link_libraries(configforge_diff PRIVATE configforge)
+if(MINGW)
+  target_link_libraries(configforge_diff PRIVATE -municode) # args.c has wmain
+endif()
 # The contract is read through the definition set (D-51, D-88).
 target_compile_definitions(configforge_diff PRIVATE CF_INTERNAL_API=1)
 set_target_properties(

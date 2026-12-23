@@ -176,8 +176,11 @@ static size_t expr_extent(const char* p, size_t n, size_t start) {
         } else if (p[j] == '$' && j + 1 < n && p[j + 1] == '{') {
             ++depth;
             ++j;
-        } else if (p[j] == '}' && --depth == 0) {
-            return j;
+        } else if (p[j] == '}') {
+            --depth;
+            if (depth == 0u) {
+                return j;
+            }
         }
     }
     return (size_t)-1;

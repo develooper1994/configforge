@@ -17,6 +17,7 @@
  * output. Exit 0 with rows or without, 2 for any error.
  */
 
+#include "../args.h"
 #include "source.h"
 
 #include <stdlib.h>
@@ -429,7 +430,7 @@ static int usage(void) {
 /* The statement: a file's text when a file of that name exists, else the
    argument itself. */
 static char* statement_of(const char* arg, char* err, size_t cap) {
-    FILE*  f = fopen(arg, "rb");
+    FILE*  f = (FILE*)cf_platform_fopen(arg, "rb");
     char*  text;
     long   size;
     size_t got;
@@ -897,7 +898,7 @@ static int answer(const char* what, const q_entries* list, const q_options* opt,
     return rc;
 }
 
-int main(int argc, char** argv) {
+int tool_main(int argc, char** argv) {
     static q_entries list;
     static q_options opt;
     const char*      what      = NULL;

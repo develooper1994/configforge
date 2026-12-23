@@ -156,10 +156,18 @@ function(configforge_add_gates tgt)
     set_tests_properties(gate.scorecard PROPERTIES WORKING_DIRECTORY
                                                    "${CMAKE_SOURCE_DIR}")
     # Each call of cf_fmt and of what is built on it gives as many arguments as
-    # its text takes: %S and %I are this library's, so no compiler looks.
+    # its text takes: %S and %I are this library's, so no compiler looks. Where
+    # the compiler is GCC or Clang it reads a copy in printf's conversions, for
+    # the arguments' types.
+    set(fmt_types "")
+    if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$"
+       AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles"
+       AND NOT WIN32)
+      set(fmt_types --types ${CMAKE_BINARY_DIR})
+    endif()
     add_test(
       NAME gate.fmt
-      COMMAND ${Python3_EXECUTABLE} scripts/check/formats_args.py
+      COMMAND ${Python3_EXECUTABLE} scripts/check/formats_args.py ${fmt_types}
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     add_test(
       NAME bench.page
