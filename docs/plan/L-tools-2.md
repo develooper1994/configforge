@@ -743,7 +743,7 @@ section at its end).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.4.0
-* **status**: done (HASH)
+* **status**: done (1ba0fb12)
 * **where it is** (Release, x86-64, text bytes, 2.1.0 to 2.2.0): `file.c` of the platform +13.1 K, `schema.c` +10.4 K, `config.c` +10.4 K, `numeric.c` +9.0 K, `flatten.c` +8.6 K, `relation.c` +7.0 K (new), `report.c` +6.5 K, `dom.c` +6.2 K (new), `keyspace.c` +6.0 K, `baked.c` +5.1 K (new).
 * **steps**:
   1. For each of these, what a program that does not call the feature still links: a linked `embedded-json` program is measured with `-Wl,--gc-sections`, not only the archive.
