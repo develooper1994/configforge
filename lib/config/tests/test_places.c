@@ -230,12 +230,34 @@ static void cases(const char* format, const place_case* table, size_t count) {
 #define CASES(format, table)                                                           \
     cases((format), (table), sizeof(table) / sizeof((table)[0]))
 
+/* A value whose tag stands on the line before it is placed at itself. */
+static void test_yaml_tagged(void) {
+    static const char text[] = "a: !!str\n  text and more\n";
+    cf_error          err    = CF_ERROR_INIT;
+    char              said[512];
+    cf_config*        c;
+    cf_builder*       b = cf_build(NULL);
+
+    (void)cf_builder_document(b, "f", CF_RANK_USER_FILE, text, sizeof text - 1u, "yaml",
+                              0u);
+    c       = cf_builder_create(b, &err);
+    said[0] = '\0';
+    if (c != NULL) {
+        (void)cf_explain(c, "a", said, sizeof said);
+    }
+    has(said, "f:2:3", "a tagged value's place");
+    cf_config_free(c);
+}
+
 int main(void) {
     CASES("json", json_cases);
     CASES("json5", json5_cases);
     CASES("toml", toml_cases);
     if (!CF_YAML_LIBYAML && !CF_YAML_LIBFYAML) {
         CASES("yaml", yaml_cases);
+        if (cf_has_feature("yaml")) {
+            test_yaml_tagged();
+        }
     }
     CASES("ini", ini_cases);
     CASES("properties", properties_cases);

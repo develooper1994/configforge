@@ -1493,6 +1493,32 @@ the same bytes on every run; two with the same content and another order of
 keys do not. A digest of the file is a digest of that file, and
 `cf_fingerprint` is the one of the content.
 
+### Reading a large file
+
+A file source is read whole, and its bytes are given back when its keys have
+been taken. On a machine with no room for the file even that long, ask for a
+stream:
+
+```c
+cf_builder_file(b, "limits", CF_RANK_USER_FILE, "limits.json", NULL, CF_STREAM);
+```
+
+The file is then read a window at a time (`CF_STREAM_WINDOW`, 4096 bytes), and
+what is held is the window, the longest value and the keys that are kept. The
+keys, their places and the refusals are the same but for this:
+
+* The file is read once. One that is written to meanwhile is refused with
+  "changed while it was read", where the whole read tries again.
+* In TOML an array of tables that is opened again after another table is
+  refused; write its `[[blocks]]` together.
+* A refusal does not guess at what else the file may be, or in which encoding.
+
+Every format reads as a stream but XML, and YAML through libyaml or libfyaml.
+Those files, and one that has to be seen whole for another reason - its format
+is told by its content, it is compressed, it is not in UTF-8, it includes others,
+or it is an overrides file - are read whole as without the flag. The flag is
+never an error.
+
 ### A document as a tree
 
 A configuration is keys and values; a document is what a file holds,

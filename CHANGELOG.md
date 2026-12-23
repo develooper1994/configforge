@@ -20,6 +20,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - CBOR, MessagePack and TLV read as a stream (`cf_codec_decode_stream`): what is held is the window and the longest value, however long the document (M-6, D-173)
 - JSON, JSON5 and `.properties` read as a stream; a string, a number or a line longer than the window is gathered, and a refusal names the place the whole read names (M-7, D-173)
 - INI and TOML read as a stream; an array of tables reopened after another table is refused there, as a stream is read once (M-8, D-173)
+- YAML read as a stream; `CF_STREAM` for a file source: the file is read a window at a time, and whole where its format has no stream (M-9, D-174)
 - `configforge codec train`: a zstd dictionary from files of one kind, and what it is worth on them (Y-49)
 - `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
 
@@ -29,6 +30,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- The place of a YAML value whose tag or anchor stands on an earlier line is the value's own, not the end of it (built-in parser)
 - A YAML block scalar made of blank lines alone, with a line after it that is not indented more than its key, is read by the built-in parser; it was refused ("an empty line before the content is indented more than the content")
 - TOML read by a program's own sink that lends no workspace (`cf_doc_sink.reserve_work`): a table or an array added to an array of tables that is already closed is refused, whatever came between. It was noticed only for the array closed last; otherwise the sink was told of a second array or table of the same name. Two arrays whose last names are the same (`[[a]]`, `[[x.a]]`) are no longer taken for one. More closed arrays than the reader can remember without workspace are refused. A configuration always lends workspace and was not affected.
 

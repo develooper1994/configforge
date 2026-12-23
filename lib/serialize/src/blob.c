@@ -96,6 +96,35 @@ void cf_feed_file(cf_feed* f, void* file, const char* name) {
     f->name = (name != NULL) ? name : "<file>";
 }
 
+#ifndef CF_NO_STDIO
+cf_bool cfi_feed_open(cf_feed* f, const char* path, cf_error* err) {
+    /* Through the platform, so a path is UTF-8 on every system. */
+    void* file = cf_platform_fopen(path, "rb");
+
+    if (file == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot open '%s'", path);
+    }
+    cf_feed_file(f, file, path);
+    return CF_TRUE;
+}
+
+void cfi_feed_close(cf_feed* f) {
+    (void)fclose((FILE*)f->ctx); /* only read: nothing is lost */
+    f->ctx = NULL;
+}
+#else
+cf_bool cfi_feed_open(cf_feed* f, const char* path, cf_error* err) {
+    (void)f;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                        "this build has no files to read");
+}
+
+/* cppcheck-suppress constParameterPointer */
+void cfi_feed_close(cf_feed* f) {
+    (void)f;
+}
+#endif
+
 size_t cf_blob_skip_bom(const cf_blob* b) {
     if (b != NULL && b->n >= 3 && (unsigned char)b->p[0] == 0xEFu &&
         (unsigned char)b->p[1] == 0xBBu && (unsigned char)b->p[2] == 0xBFu) {

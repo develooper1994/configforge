@@ -77,6 +77,9 @@ type FileOption uint
 // still is.
 const Optional = FileOption(C.CF_OPTIONAL)
 
+// Stream: a large file is read a window at a time and not whole (CF_STREAM).
+const Stream = FileOption(C.CF_STREAM)
+
 // Error is the C library's one error, with the key and the source. Its
 // Error() is the message a person reads.
 type Error struct {

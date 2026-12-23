@@ -110,7 +110,8 @@ set(CF_UNIT_TESTS
     test_appfiles
     test_app_profile
     test_serve
-    test_misreads)
+    test_misreads
+    test_stream_file)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.
 cf_unit_test_executable(test_cloexec ${CF_TEST_LIB})

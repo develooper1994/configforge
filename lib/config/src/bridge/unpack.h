@@ -36,6 +36,9 @@ cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
 const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,
                              cf_bool* packed, cf_arena* ar);
 
+/* Whether a method would take a document that begins with `head`. */
+cf_bool cfi_unpack_seen(unsigned flags, const cfi_unpackers* own, const cf_blob* head);
+
 /* `raw` as a reader wants it: itself, `*used` NULL, or what a method made of
    it in `ar`, `*used` that method's name and out->name "app.toml.gz (gzip)".
    The flags decide, then the last extension of raw->name, then the first

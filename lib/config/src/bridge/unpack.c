@@ -66,6 +66,11 @@ static const cf_unpacker* up_find(const cfi_unpackers* own, const cf_blob* bytes
     return u;
 }
 
+cf_bool cfi_unpack_seen(unsigned flags, const cfi_unpackers* own, const cf_blob* head) {
+    return (flags != CFI_UNPACK_LEAVE && up_find(own, head, NULL) != NULL) ? CF_TRUE
+                                                                           : CF_FALSE;
+}
+
 const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,
                              cf_bool* packed, cf_arena* ar) {
     const char* dot;
@@ -243,6 +248,13 @@ cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
         }
     }
     return plain;
+}
+
+cf_bool cfi_unpack_seen(unsigned flags, const cfi_unpackers* own, const cf_blob* head) {
+    (void)flags;
+    (void)own;
+    (void)head;
+    return CF_FALSE;
 }
 
 const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,

@@ -30,6 +30,7 @@ pub const CF_RANK_DEFAULT: c_int = 40;
 pub const CF_OPTIONAL: u32 = 1 << 16;
 pub const CF_TRUSTED_DIR: u32 = 1 << 17;
 pub const CF_ANY_WRITER: u32 = 1 << 18;
+pub const CF_STREAM: u32 = 1 << 19;
 pub const CF_COMPRESSED_NONE: u32 = 1 << 28;
 pub const CF_COMPRESSED_GZIP: u32 = 2 << 28;
 pub const CF_COMPRESSED_ZSTD: u32 = 3 << 28;

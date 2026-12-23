@@ -189,9 +189,9 @@ the plan, the library's own code first:
   megabytes a second for each codec; a reader hands the sink text where
   it lies in the document when the format stores it whole. Kept where
   measured, as D-76 was.
-* ⬜ **Whole or as a stream, in every format that can.** One interface
-  for reading in pieces, designed once (D-61 left it for 2.0), the
-  length-prefixed binary formats first.
+* 🟩 **Whole or as a stream, in every format that can.** One interface
+  for reading in pieces, `cf_codec_decode_stream`, and `CF_STREAM` for a
+  file source (D-173, D-174); every reader of the library's own but XML's.
 
 Rules for these: a format may start on a dependency where one is truly
 needed and lose it later; one that cannot be written in C89 may leave

@@ -64,6 +64,9 @@ pub mod flag {
 /// A file or directory that may be absent.
 pub const OPTIONAL: u32 = sys::CF_OPTIONAL;
 
+/// A file read a window at a time and not whole, for a large one (D-174).
+pub const STREAM: u32 = sys::CF_STREAM;
+
 /// A drop-in directory held to the check a secrets directory is: nobody but
 /// its owner and root may be able to change what it hands over (D-83).
 pub const TRUSTED_DIR: u32 = sys::CF_TRUSTED_DIR;

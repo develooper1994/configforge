@@ -271,6 +271,14 @@ enum {
        known and accepted (D-83). */
     CF_ANY_WRITER = 0x00040000u,
 
+    /* A file read a window at a time and not whole (D-174): for a large one,
+       whose bytes then never lie in memory together. Nothing is refused for
+       it: where the file must be seen whole - a format with no stream, one
+       the content decides, compressed bytes, another encoding than UTF-8,
+       includes, an overrides file - it is read whole as without it. A file
+       written to meanwhile is refused, not read again. */
+    CF_STREAM = 0x00080000u,
+
     /* Every flag a directory source knows. */
     CF_DIR_SOURCE_FLAGS = CF_OPTIONAL | CF_TRUSTED_DIR | CF_ANY_WRITER,
 
@@ -297,7 +305,8 @@ enum {
 #define CF_COMPRESSED_ZSTD 0x30000000u /* the bytes are zstd, or refused */
 
 /* Every flag a file or a document knows. */
-#define CF_FILE_SOURCE_FLAGS ((unsigned)CF_TEXT_SOURCE_FLAGS | CF_COMPRESSED_MASK)
+#define CF_FILE_SOURCE_FLAGS                                                           \
+    ((unsigned)CF_TEXT_SOURCE_FLAGS | (unsigned)CF_STREAM | CF_COMPRESSED_MASK)
 
 /* A drop-in directory: its own flags, the encoding of every file in it that
    has one to name, and the compression of every file. A secrets or

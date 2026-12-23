@@ -244,7 +244,8 @@ typedef struct cf_include_loader {
      size:       sizeof(cf_file_source_options), set by the init.
      format:     as cf_builder_file's: NULL is the name's extension, then the
                  content.
-     flags:      as cf_builder_file's (CF_OPTIONAL, the encoding bits); 0.
+     flags:      as cf_builder_file's (CF_OPTIONAL, CF_STREAM, the encoding
+                 bits); 0.
      extensions: CF_EXT_* bits; CF_EXT_REF by default: include and import off.
      max_depth:  how deep includes and imports nest; 16 by default, 0 is
                  unlimited, chosen explicitly.

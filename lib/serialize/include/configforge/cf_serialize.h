@@ -494,6 +494,10 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream(
     const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
 
 #if CF_INTERNAL_API
+/* The file at `path` opened as a feed, and closed again (D-174). */
+CF_NODISCARD CF_API cf_bool cfi_feed_open(cf_feed* f, const char* path, cf_error* err);
+CF_API void                 cfi_feed_close(cf_feed* f);
+
 /* The read window (2.4, D-173): a streaming reader's bounded view of a
    feed, over a buffer of `cap` bytes the reader supplies (CF_STREAM_WINDOW
    is the size a reader asks for). peek fills it from the feed; take moves
