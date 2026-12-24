@@ -69,6 +69,7 @@ high, and the documents they miss are named by `--list`.
 | Smile (D-142) | no corpus; documents written by Jackson are `test_smile` | every byte that begins no token, and the malformed ones there | 8 / 8 documents of Jackson 2.17.2 |
 | Ion (D-142) | 48 / 48 of amazon-ion/ion-tests' binary files, and 39 refused by the model | 96 / 96 | 49 / 49 as `amazon.ion` reads them |
 | Bencode (D-142) | no corpus; BEP 3's examples are `test_bencode` | the malformed ones there | 4 / 4 documents of the `bencode.py` package |
+| Property lists, both forms (D-143) | no corpus; the elements and objects are `test_plist` and `test_bplist` | the malformed ones there | 6 / 6 documents of Python's `plistlib` |
 | YAML, the built-in parser (D-69) | 122 / 122 | 94 / 94 | 109 / 109, against the suite's `in.json`, and 1 more differing by design (below) |
 | YAML, through libfyaml 0.9.6 | 122 / 122 | 94 / 94 | 110 / 110, against the suite's `in.json` |
 | YAML, through libyaml 0.2.5 | 100 / 133 | 87 / 94 | 90 / 93, against the suite's `in.json` |

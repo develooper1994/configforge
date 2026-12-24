@@ -837,6 +837,38 @@ def bencode_reference(conform, wrong_out):
     return good, len(docs)
 
 
+def plist_reference(conform, wrong_out):
+    """Compare property lists written by Python's plistlib, each in the binary form and
+    in XML, with the keys and values read by conform: (good, compared). There is no
+    corpus of either."""
+    import plistlib
+    docs = ({"Label": "org.example.agent", "KeepAlive": True, "StartInterval": 300,
+             "ProgramArguments": ["/usr/local/bin/agent", "--log=\"a & b\"", "<x>"]},
+            {"name": "g\u00f6ky\u00fcz\u00fc \U0001d11e", "line": "a\nb\tc",
+             "neg": -70000, "least": -2 ** 63, "most": 2 ** 63 - 1, "ratio": 0.1,
+             "small": 5e-324, "empty": "", "none": [], "table": {},
+             "deep": [[1, [2, {"k": "v"}]], False]},
+            {f"key{n}": {"n": n, "again": "the same", "to": [n, n + 1]}
+             for n in range(300)})
+    good = 0
+    forms = (("bplist", plistlib.FMT_BINARY), ("plist", plistlib.FMT_XML))
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, doc in enumerate(docs):
+            want = {}
+            flat(doc, None, want)
+            for fmt, how in forms:
+                p = os.path.join(tmp, f"ref{n}.{fmt}")
+                with open(p, "wb") as f:
+                    f.write(plistlib.dumps(doc, fmt=how, sort_keys=False))
+                got = keys_of(conform, fmt, p)
+                if (got is not None and set(want) == set(got) and
+                        all(same(want[k], got[k]) for k in want)):
+                    good += 1
+                else:
+                    wrong_out.append(f"plistlib.dumps document {n} as {fmt}")
+    return good, len(docs) * len(forms)
+
+
 # The project's own configuration, read as a user's would be: each file
 # through its reader, and every key and value compared with what the
 # reference reader for its format makes of it.
@@ -1318,6 +1350,7 @@ def score(tmp):
     ub_wrong, ub_good, ub_all = [], 0, 0
     ion_wrong, ion_good, ion_all = [], 0, 0
     be_wrong, be_good, be_all = [], 0, 0
+    pl_wrong, pl_good, pl_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1403,6 +1436,8 @@ def score(tmp):
             print("bencode-values: skipped, no bencode.py package")
         else:
             be_good, be_all = ref
+    if only in (None, "plist"):
+        pl_good, pl_all = plist_reference(conform, pl_wrong)
     v, i = ion_suite(root, tmp) if only in (None, "ion") else ([], [])
     if v and run(conform, "ion", v[0])[0] == 2:
         print("ion: this build has no Ion reader (CF_WITH_ION), skipped")
@@ -1512,7 +1547,8 @@ def score(tmp):
             ("ubjson-values", ub_good, ub_all, ub_wrong, "the ubjson package writes"),
             ("ion-values", ion_good, ion_all, ion_wrong, "the amazon.ion package reads"),
             ("bencode-values", be_good, be_all, be_wrong,
-             "the bencode.py package writes")):
+             "the bencode.py package writes"),
+            ("plist-values", pl_good, pl_all, pl_wrong, "Python's plistlib writes")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

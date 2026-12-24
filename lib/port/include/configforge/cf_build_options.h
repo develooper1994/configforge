@@ -66,6 +66,9 @@
 #ifndef CF_WITH_BENCODE
 #define CF_WITH_BENCODE 1
 #endif
+#ifndef CF_WITH_PLIST
+#define CF_WITH_PLIST 1
+#endif
 #ifndef CF_WITH_TLV
 #define CF_WITH_TLV 1
 #endif

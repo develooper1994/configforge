@@ -1550,11 +1550,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 171-177
-- cf_feature_count 185-187
-- cf_feature_at 189-195
-- cf_build_limit 197-214
-- cf_has_feature 216-229
+- compiled_count 174-180
+- cf_feature_count 188-190
+- cf_feature_at 192-198
+- cf_build_limit 200-217
+- cf_has_feature 219-232
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2232,41 +2232,42 @@
 - #define CF_WITH_SMILE 61
 - #define CF_WITH_ION 64
 - #define CF_WITH_BENCODE 67
-- #define CF_WITH_TLV 70
-- #define CF_WITH_COMPOSE 73
-- #define CF_WITH_COMPRESS 76
-- #define CF_WITH_ZLIB 79
-- #define CF_WITH_INFLATE 82
-- #define CF_WITH_ZSTD 85
-- #define CF_WITH_LZMA 88
-- #define CF_WITH_LZ4 91
-- #define CF_WITH_PATTERN 94
-- #define CF_WITH_XML 97
-- #define CF_WITH_YAML 102
-- #define CF_WITH_SQLITE 105
-- #define CF_WITH_DIR 111
-- #define CF_WITH_DOTENV 114
-- #define CF_WITH_PREFERENCES 117
-- #define CF_WITH_EMIT 120
-- #define CF_WITH_DOM 123
-- #define CF_WITH_WRITEBACK 126
-- #define CF_WITH_DOCEDIT 129
-- #define CF_WITH_SCHEMA 135
-- #define CF_WITH_INCLUDE 141
-- #define CF_WITH_LIVE 144
-- #define CF_WITH_STREAM 147
-- #define CF_WITH_IMAGE 150
-- #define CF_WITH_INSITU 153
-- #define CF_WITH_LAZY 156
-- #define CF_WITH_IMAGE_SHARE 161
-- #define CF_WITH_REPORT 164
-- #define CF_KEY_MAX 192
-- #define CF_MESSAGE_MAX 195
-- #define CF_PATH_MAX 198
-- #define CF_MAX_DEPTH 201
-- #define CF_STREAM_WINDOW 204
-- #define CF_FIXED_LIMITS 207
-- #define CF_BUILD_PROFILE 210
+- #define CF_WITH_PLIST 70
+- #define CF_WITH_TLV 73
+- #define CF_WITH_COMPOSE 76
+- #define CF_WITH_COMPRESS 79
+- #define CF_WITH_ZLIB 82
+- #define CF_WITH_INFLATE 85
+- #define CF_WITH_ZSTD 88
+- #define CF_WITH_LZMA 91
+- #define CF_WITH_LZ4 94
+- #define CF_WITH_PATTERN 97
+- #define CF_WITH_XML 100
+- #define CF_WITH_YAML 105
+- #define CF_WITH_SQLITE 108
+- #define CF_WITH_DIR 114
+- #define CF_WITH_DOTENV 117
+- #define CF_WITH_PREFERENCES 120
+- #define CF_WITH_EMIT 123
+- #define CF_WITH_DOM 126
+- #define CF_WITH_WRITEBACK 129
+- #define CF_WITH_DOCEDIT 132
+- #define CF_WITH_SCHEMA 138
+- #define CF_WITH_INCLUDE 144
+- #define CF_WITH_LIVE 147
+- #define CF_WITH_STREAM 150
+- #define CF_WITH_IMAGE 153
+- #define CF_WITH_INSITU 156
+- #define CF_WITH_LAZY 159
+- #define CF_WITH_IMAGE_SHARE 164
+- #define CF_WITH_REPORT 167
+- #define CF_KEY_MAX 195
+- #define CF_MESSAGE_MAX 198
+- #define CF_PATH_MAX 201
+- #define CF_MAX_DEPTH 204
+- #define CF_STREAM_WINDOW 207
+- #define CF_FIXED_LIMITS 210
+- #define CF_BUILD_PROFILE 213
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2508,6 +2509,22 @@
 - cfi_sink_literal 493-496
 - cfi_sink_text_refs 499-512
 - cf_loc_text 522-551
+`lib/serialize/src/bplist.c`
+- struct bp_level 42-47
+- struct bp_scan 49-61
+- bp_big 64-72
+- bp_trailer_fail 74-80
+- bp_open 83-142
+- bp_goto 146-169
+- bp_count 172-187
+- bp_spend 190-197
+- bp_text 200-241
+- bp_begin 244-280
+- bp_int 283-307
+- bp_foreign 310-325
+- bp_value 328-376
+- bp_item 379-405
+- bp_decode 407-441
 `lib/serialize/src/bson.c`
 - struct bs_level 41-44
 - struct bs_scan 46-50
@@ -2619,34 +2636,34 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 104-110
-- cf_codec_at 112-114
-- cf_codec_select 116-132
-- kind_add 136-144
-- cf_codec_kind 146-183
-- cf_codec_by_name 185-198
-- path_ext 210-225
-- ext_matches 227-243
-- cf_codec_by_path 245-258
-- cf_codec_among 260-277
-- codec_has_self 288-293
-- cf_codec_can_read 295-300
-- cfi_codec_decode_raw 302-315
-- cf_codec_decode 317-328
-- cf_codec_decode_insitu 330-366
-- codec_has_stream 373-378
-- cf_codec_decode_stream 384-443
-- struct cf_format_info 453-461
-- cf_format_of_path 510-523
-- cf_format_at 525-532
-- cf_format_holds 534-550
-- cf_format_reads 552-565
-- cf_format_limits 567-581
-- cf_format_option 583-595
-- cf_sink_key_limit 601-608
-- cfi_sink_numbers 610-615
-- cf_sink_number 617-625
-- cf_sink_grow 627-652
+- cf_codec_count 112-118
+- cf_codec_at 120-122
+- cf_codec_select 124-140
+- kind_add 144-152
+- cf_codec_kind 154-191
+- cf_codec_by_name 193-206
+- path_ext 218-233
+- ext_matches 235-251
+- cf_codec_by_path 253-266
+- cf_codec_among 268-285
+- codec_has_self 296-301
+- cf_codec_can_read 303-308
+- cfi_codec_decode_raw 310-323
+- cf_codec_decode 325-336
+- cf_codec_decode_insitu 338-374
+- codec_has_stream 381-386
+- cf_codec_decode_stream 392-451
+- struct cf_format_info 461-469
+- cf_format_of_path 520-533
+- cf_format_at 535-542
+- cf_format_holds 544-560
+- cf_format_reads 562-575
+- cf_format_limits 577-591
+- cf_format_option 593-605
+- cf_sink_key_limit 611-618
+- cfi_sink_numbers 620-625
+- cf_sink_number 627-635
+- cf_sink_grow 637-662
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -2678,19 +2695,19 @@
 - trial_reserve_work 127-130
 - trial_read 134-159
 - is_space 167-169
-- look_at 172-243
-- is_loose 247-250
-- cf_codec_detect 252-342
-- doc_check_keep_table 347-352
-- doc_check_keep_scalar 354-364
-- doc_check_keep_end 366-369
-- doc_check_lend_text 371-373
-- doc_check_lend_work 375-377
-- cf_codec_check 379-398
-- inspect_blob 400-437
-- run_file_inspection 439-467
-- cf_inspect_file 469-472
-- cf_check_file 474-478
+- look_at 172-248
+- is_loose 252-255
+- cf_codec_detect 257-347
+- doc_check_keep_table 352-357
+- doc_check_keep_scalar 359-369
+- doc_check_keep_end 371-374
+- doc_check_lend_text 376-378
+- doc_check_lend_work 380-382
+- cf_codec_check 384-403
+- inspect_blob 405-442
+- run_file_inspection 444-472
+- cf_inspect_file 474-477
+- cf_check_file 479-483
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/doc_comments.c`
 - struct dc_cut 35-43
@@ -3096,6 +3113,50 @@
 - typedef mp_enc_fits 31
 `lib/serialize/src/number_internal.h`
 - cfi_value_nonfinite 20-24
+`lib/serialize/src/plist_xml.c`
+- enum px_name 36-49
+- struct px_tag 56-64
+- struct px_scan 66-79
+- struct px_place 82-86
+- px_here 88-92
+- px_fail_at 94-97
+- px_fail_tag 100-105
+- px_fail 107-112
+- px_is_space 114-117
+- px_says 120-131
+- px_step 134-141
+- px_steps 143-149
+- px_spaces 151-155
+- px_sees 158-163
+- px_past 166-178
+- px_comment 181-191
+- px_declaration 194-226
+- px_doctype 230-257
+- px_misc 262-293
+- px_name_byte 295-304
+- px_name_len 306-314
+- px_attribute 317-350
+- px_tag_read 353-401
+- px_is_char 404-409
+- px_number_char 412-453
+- px_reference 456-477
+- px_put 480-491
+- px_plain 495-515
+- px_piece 518-554
+- px_text 558-609
+- px_refused 612-620
+- px_emit 622-633
+- px_integer 636-694
+- px_not_finite 698-713
+- px_real 715-759
+- px_scalar 762-794
+- px_open 797-816
+- px_close 818-823
+- px_value 826-858
+- px_inner 861-873
+- px_item 876-906
+- px_document 909-979
+- px_decode 981-1004
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`

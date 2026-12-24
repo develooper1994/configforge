@@ -28,6 +28,7 @@ option(CF_WITH_UBJSON "the UBJSON codec" ON)
 option(CF_WITH_SMILE "the SMILE codec" ON)
 option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
+option(CF_WITH_PLIST "the property list codecs" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
        ON)
@@ -62,7 +63,7 @@ if(NOT CF_WITH_TEXT_FORMATS)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -221,6 +222,7 @@ set(CF_FEATURES
     SMILE
     ION
     BENCODE
+    PLIST
     TLV
     COMPOSE
     COMPRESS

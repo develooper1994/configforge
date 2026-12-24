@@ -57,6 +57,10 @@ extern const cf_codec cf_codec_ion;
 #if CF_WITH_BENCODE
 extern const cf_codec cf_codec_bencode;
 #endif
+#if CF_WITH_PLIST
+extern const cf_codec cf_codec_plist;
+extern const cf_codec cf_codec_bplist;
+#endif
 
 static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_INI
@@ -98,6 +102,10 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_BENCODE
     &cf_codec_bencode,
+#endif
+#if CF_WITH_PLIST
+    &cf_codec_plist,
+    &cf_codec_bplist,
 #endif
     NULL};
 
@@ -505,6 +513,8 @@ static const cf_format_info cf_formats[] = {
     {"ion", ".ion;.10n", "CF_WITH_ION", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE", 0u, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
+    {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {

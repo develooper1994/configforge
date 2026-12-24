@@ -427,6 +427,38 @@ static void test_smile_detected(void) {
 #endif
 }
 
+/* A binary property list; a text that begins with its name is none. */
+static void test_bplist_detected(void) {
+#if CF_WITH_PLIST
+    static const char doc[] =
+        "bplist00\xd1\1\2QaQb\x08\x0b\x0d\0\0\0\0\0\0\1\1\0\0\0\0\0\0\0\3\0\0\0"
+        "\0\0\0\0\0\0\0\0\0\0\0\0\x0f";
+    static const char xml[]   = "<?xml version=\"1.0\"?><plist><dict><key>a</key>"
+                                "<true/></dict></plist>";
+    static const char other[] = "<config><a>1</a></config>";
+    static const char text[] =
+        "bplist00 = a\n[section of a file]\nkey = 1\nother = 2\n";
+    cf_blob         blob;
+    cf_detect       d;
+    const cf_codec* c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "bplist") == 0, "a binary property list");
+    cf_blob_mem(&blob, xml, sizeof xml - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "plist") == 0, "and one of XML");
+    cf_blob_mem(&blob, other, sizeof other - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "plist") != 0, "XML of another kind is not");
+    cf_blob_mem(&blob, text, sizeof text - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "bplist") != 0,
+          "an INI file that says so is not");
+#endif
+}
+
 /* Nor does any text begin as Ion's version marker does. */
 static void test_ion_detected(void) {
 #if CF_WITH_ION
@@ -865,6 +897,7 @@ int main(void) {
     test_ubjson_not_detected();
     test_smile_detected();
     test_ion_detected();
+    test_bplist_detected();
 #ifdef DETECT_DOC
     test_source_says();
 #else

@@ -195,6 +195,11 @@ static int look_at(const char* p, size_t n) {
         (unsigned char)p[3] == 0xEAu) {
         return 6;
     }
+    /* A binary property list, with a trailer after its name: a text that begins with
+       the name is refused by the trailer, and the next is asked. */
+    if (n >= 40 && memcmp(p, "bplist00", 8u) == 0) {
+        return 7;
+    }
     if (n >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&
         (unsigned char)p[2] == 0xBF) {
         i = 3;

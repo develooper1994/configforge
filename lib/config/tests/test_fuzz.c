@@ -791,6 +791,23 @@ static const char g_ion[] =
     "\x82hi\x11\x85\x31\x05\x86\x44\x3f\xc0\x00\x00\x87S\xc2\x84\xc9\x88"
     "q\x0b\x89\xe4\x81\x84!\x07\x81\x0f\x82\x00\x83\xd1\x82\x8a\x10";
 
+/* And one of XML: each element, entities, CDATA, a comment, a document type. */
+static const char g_plist[] =
+    "<?xml version='1.0' encoding='UTF-8'?>\n<!DOCTYPE plist SYSTEM \"a\">\n"
+    "<plist version='1.0'><!-- c --><dict>\n<key>s</key><string>a&lt;&#x41;"
+    "<![CDATA[<b>]]>\r\n</string><key>n</key><array><integer>-0x1F</integer>"
+    "<real>1.5e3</real><real>nan</real><true/><false></false></array>"
+    "<key>d</key><dict/><key>s</key><string/></dict></plist>\n";
+
+/* A binary property list, as Python's plistlib writes it. */
+static const char g_bplist[] =
+    "bplist00\xd4\x01\x02\x03\x04\x05\x0d\x0e\x01QsQrQnQa\xd2\x06\x07\x08"
+    "\x0cQpQt\xa3\x09\x0a\x0b\x10P\x13\xff\xff\xff\xff\xff\xff\xff\xff\x13"
+    "\x00\x00\x01\x00\x00\x00\x00\x00\x09#\x3f\xe0\x00\x00\x00\x00\x00\x00"
+    "a\x00\xe9\x08\x11\x13\x15\x17\x19\x1e \x22&(1:;D\x00\x00\x00\x00\x00"
+    "\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00"
+    "\x00\x00\x00\x00\x00\x00\x00\x00\x00G";
+
 /* Bencode: each kind of value, keys out of order, and a key twice. */
 static const char g_bencode[] =
     "d4:name6:edge-15:ports"
@@ -955,6 +972,8 @@ static void fuzz_from_nothing(void) {
         feed_codec("smile", &v);
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
+        feed_codec("bplist", &v);
+        feed_codec("plist", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -980,6 +999,8 @@ static void fuzz_from_nothing(void) {
         feed_codec("smile", &v);
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
+        feed_codec("bplist", &v);
+        feed_codec("plist", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -1112,6 +1133,8 @@ int main(void) {
     write_seed("seed_smile", g_smile, sizeof g_smile - 1u);
     write_seed("seed_ion", g_ion, sizeof g_ion - 1u);
     write_seed("seed_bencode", g_bencode, sizeof g_bencode - 1u);
+    write_seed("seed_bplist", g_bplist, sizeof g_bplist - 1u);
+    write_seed("seed_plist", g_plist, sizeof g_plist - 1u);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_der", (const char*)g_der, sizeof g_der);
@@ -1185,6 +1208,10 @@ int main(int argc, char** argv) {
     fuzz_bytes(cf_codec_by_name("ion"), (const unsigned char*)g_ion, sizeof g_ion - 1u);
     fuzz_bytes(cf_codec_by_name("bencode"), (const unsigned char*)g_bencode,
                sizeof g_bencode - 1u);
+    fuzz_bytes(cf_codec_by_name("bplist"), (const unsigned char*)g_bplist,
+               sizeof g_bplist - 1u);
+    fuzz_bytes(cf_codec_by_name("plist"), (const unsigned char*)g_plist,
+               sizeof g_plist - 1u);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
     seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");

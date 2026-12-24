@@ -166,8 +166,12 @@ the numbers above are those of the table there.
 After wave 4's CBOR and TLV. To be written as cards in
 the plan, the library's own code first:
 
-* ⬜ **Formats a configuration is really kept in**: Apple property
-  lists (binary and XML), HCL, HOCON, KDL.
+* 🟨 **Formats a configuration is really kept in**: Apple property
+  lists (binary and XML) done ([X-7](plan/X-formats.md#x-7), [X-8](plan/X-formats.md#x-8), D-143); HCL, HOCON, KDL.
+* ⬜ **Names that are no keys.** `Label`, `creation date`: a file of
+  another program has names that D-06 does not have as keys, and a
+  configuration refuses it. A source could be asked to fold them, one
+  rule for each source, two names that fold to one refused.
 * ⬜ **Formats bound to a schema**: Avro (a container file carries its
   schema as JSON), Protobuf through a descriptor set rather than a
   `.proto` parser, Thrift (binary and compact), then FlatBuffers by its

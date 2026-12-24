@@ -1193,6 +1193,10 @@ static void kw_82_libcbor_declared(void) {
     KW_REFUSED("ion", "\xe0\1\0\xea\xde\x86\x84\x8e\x7f\x7f\x7f\xff", KW_ANY,
                "KW-82: and an Ion string longer than its struct");
     KW_REFUSED("bencode", "d1:a9999999999:x", KW_ANY, "KW-82: and a torrent's");
+    KW_REFUSED("bplist",
+               "bplist00\xd1\1\2Qa_\x12\xff\xff\xff\xffx\x08\x0b\x0d\0\0\0\0\0\0\1\1"
+               "\0\0\0\0\0\0\0\3\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x14",
+               KW_ANY, "KW-82: and one of a property list");
 }
 
 static void kw_83_libcbor_nesting(void) {

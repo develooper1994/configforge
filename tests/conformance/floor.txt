@@ -42,6 +42,8 @@ ion 48 96
 ion-values 49
 # four documents from the bencode.py package, where it is installed (D-142)
 bencode-values 4
+# three documents from Python's plistlib, each binary and in XML (D-143)
+plist-values 6
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
