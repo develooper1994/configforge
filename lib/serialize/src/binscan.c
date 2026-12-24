@@ -258,8 +258,8 @@ cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
     return CF_TRUE;
 }
 
-#if CF_WITH_SMILE || CF_WITH_ION
-static void* seen_reserve(const cfi_bin* s, size_t n) {
+#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO
+void* cfi_bin_work(const cfi_bin* s, size_t n) {
     const cf_doc_sink* out = s->out;
 
     return ((out->size >=
@@ -268,12 +268,14 @@ static void* seen_reserve(const cfi_bin* s, size_t n) {
                ? out->reserve_work(out->ctx, n)
                : NULL;
 }
+#endif
 
+#if CF_WITH_SMILE || CF_WITH_ION
 /* Room for one string more of `n` bytes. */
 static cf_bool seen_room(const cfi_bin* s, cfi_seen* t, size_t n) {
     if (t->n == t->cap) {
         const size_t cap  = (t->cap == 0u) ? 32u : (t->cap * 2u);
-        cfi_seen_at* more = (cfi_seen_at*)seen_reserve(s, cap * sizeof *more);
+        cfi_seen_at* more = (cfi_seen_at*)cfi_bin_work(s, cap * sizeof *more);
 
         if (more == NULL) {
             return CF_FALSE;
@@ -286,7 +288,7 @@ static cf_bool seen_room(const cfi_bin* s, cfi_seen* t, size_t n) {
     }
     if (cfi_streamed(s->v.w) && ((t->pool.cap - t->used) < n)) {
         const size_t cap  = (t->pool.cap * 2u) + n + 512u;
-        char*        more = (char*)seen_reserve(s, cap);
+        char*        more = (char*)cfi_bin_work(s, cap);
 
         if (more == NULL) {
             return CF_FALSE;

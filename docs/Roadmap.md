@@ -172,10 +172,10 @@ the plan, the library's own code first:
   another program has names that D-06 does not have as keys, and a
   configuration refuses it. A source could be asked to fold them, one
   rule for each source, two names that fold to one refused.
-* ⬜ **Formats bound to a schema**: Avro (a container file carries its
+* 🟨 **Formats bound to a schema**: Avro (a container file carries its
   schema as JSON), Protobuf through a descriptor set rather than a
   `.proto` parser, Thrift (binary and compact), then FlatBuffers by its
-  binary schema and Cap'n Proto. Avro is [X-14](plan/X-formats.md#x-14); the interface the other
+  binary schema and Cap'n Proto. Avro is done ([X-14](plan/X-formats.md#x-14), D-148); the interface the other
   four share and Protobuf are [X-22](plan/X-formats.md#x-22); Thrift [X-23](plan/X-formats.md#x-23), FlatBuffers [X-24](plan/X-formats.md#x-24) and
   Cap'n Proto [X-25](plan/X-formats.md#x-25).
 * 🟨 **TLV as it is met, not only as the standards have it.** Standards done ([X-12](plan/X-formats.md#x-12): DER, SIMPLE-TLV, EMV as BER; D-147), the device freedoms done ([X-13](plan/X-formats.md#x-13)); KLV is X-12b. The

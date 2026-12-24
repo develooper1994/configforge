@@ -66,6 +66,12 @@
 #ifndef CF_WITH_BENCODE
 #define CF_WITH_BENCODE 1
 #endif
+#ifndef CF_WITH_AVRO
+#define CF_WITH_AVRO CF_WITH_JSON
+#endif
+#if CF_WITH_AVRO && !CF_WITH_JSON
+#error "CF_WITH_AVRO needs CF_WITH_JSON"
+#endif
 #ifndef CF_WITH_HCL
 #define CF_WITH_HCL 1
 #endif

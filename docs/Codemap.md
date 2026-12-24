@@ -1550,11 +1550,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 183-189
-- cf_feature_count 197-199
-- cf_feature_at 201-207
-- cf_build_limit 209-226
-- cf_has_feature 228-241
+- compiled_count 186-192
+- cf_feature_count 200-202
+- cf_feature_at 204-210
+- cf_build_limit 212-229
+- cf_has_feature 231-244
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2232,45 +2232,46 @@
 - #define CF_WITH_SMILE 61
 - #define CF_WITH_ION 64
 - #define CF_WITH_BENCODE 67
-- #define CF_WITH_HCL 70
-- #define CF_WITH_HOCON 73
-- #define CF_WITH_KDL 76
-- #define CF_WITH_PLIST 79
-- #define CF_WITH_TLV 82
-- #define CF_WITH_COMPOSE 85
-- #define CF_WITH_COMPRESS 88
-- #define CF_WITH_ZLIB 91
-- #define CF_WITH_INFLATE 94
-- #define CF_WITH_ZSTD 97
-- #define CF_WITH_LZMA 100
-- #define CF_WITH_LZ4 103
-- #define CF_WITH_PATTERN 106
-- #define CF_WITH_XML 109
-- #define CF_WITH_YAML 114
-- #define CF_WITH_SQLITE 117
-- #define CF_WITH_DIR 123
-- #define CF_WITH_DOTENV 126
-- #define CF_WITH_PREFERENCES 129
-- #define CF_WITH_EMIT 132
-- #define CF_WITH_DOM 135
-- #define CF_WITH_WRITEBACK 138
-- #define CF_WITH_DOCEDIT 141
-- #define CF_WITH_SCHEMA 147
-- #define CF_WITH_INCLUDE 153
-- #define CF_WITH_LIVE 156
-- #define CF_WITH_STREAM 159
-- #define CF_WITH_IMAGE 162
-- #define CF_WITH_INSITU 165
-- #define CF_WITH_LAZY 168
-- #define CF_WITH_IMAGE_SHARE 173
-- #define CF_WITH_REPORT 176
-- #define CF_KEY_MAX 204
-- #define CF_MESSAGE_MAX 207
-- #define CF_PATH_MAX 210
-- #define CF_MAX_DEPTH 213
-- #define CF_STREAM_WINDOW 216
-- #define CF_FIXED_LIMITS 219
-- #define CF_BUILD_PROFILE 222
+- #define CF_WITH_AVRO 70
+- #define CF_WITH_HCL 76
+- #define CF_WITH_HOCON 79
+- #define CF_WITH_KDL 82
+- #define CF_WITH_PLIST 85
+- #define CF_WITH_TLV 88
+- #define CF_WITH_COMPOSE 91
+- #define CF_WITH_COMPRESS 94
+- #define CF_WITH_ZLIB 97
+- #define CF_WITH_INFLATE 100
+- #define CF_WITH_ZSTD 103
+- #define CF_WITH_LZMA 106
+- #define CF_WITH_LZ4 109
+- #define CF_WITH_PATTERN 112
+- #define CF_WITH_XML 115
+- #define CF_WITH_YAML 120
+- #define CF_WITH_SQLITE 123
+- #define CF_WITH_DIR 129
+- #define CF_WITH_DOTENV 132
+- #define CF_WITH_PREFERENCES 135
+- #define CF_WITH_EMIT 138
+- #define CF_WITH_DOM 141
+- #define CF_WITH_WRITEBACK 144
+- #define CF_WITH_DOCEDIT 147
+- #define CF_WITH_SCHEMA 153
+- #define CF_WITH_INCLUDE 159
+- #define CF_WITH_LIVE 162
+- #define CF_WITH_STREAM 165
+- #define CF_WITH_IMAGE 168
+- #define CF_WITH_INSITU 171
+- #define CF_WITH_LAZY 174
+- #define CF_WITH_IMAGE_SHARE 179
+- #define CF_WITH_REPORT 182
+- #define CF_KEY_MAX 210
+- #define CF_MESSAGE_MAX 213
+- #define CF_PATH_MAX 216
+- #define CF_MAX_DEPTH 219
+- #define CF_STREAM_WINDOW 222
+- #define CF_FIXED_LIMITS 225
+- #define CF_BUILD_PROFILE 228
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2440,6 +2441,67 @@
 - #define CF_YP_NOWHERE 33
 - struct cf_yp_node 35-54
 - struct cf_yp_events 56-66
+`lib/serialize/src/avro.c`
+- enum av_kind 38-55
+- struct av_str 57-60
+- struct av_type 73-86
+- struct av_schema 88-96
+- struct av_open 99-105
+- struct av_scan 107-115
+- av_at 117-119
+- av_syntax 121-123
+- av_is 125-128
+- enum av_place 135-151
+- struct av_level 153-156
+- struct av_build 158-168
+- av_bad 170-174
+- av_no_room 176-179
+- av_copy 181-188
+- av_more 191-216
+- av_once 219-228
+- av_child 231-253
+- av_symbol 255-275
+- av_where 278-326
+- av_push 328-337
+- av_wrong 339-342
+- av_described 345-354
+- av_begin_table 356-378
+- av_begin_array 380-409
+- av_end 411-416
+- av_word 419-439
+- av_scalar 441-496
+- av_reserve_text 498-511
+- av_reserve_work 513-515
+- av_named 521-525
+- av_full 529-548
+- av_find 551-564
+- av_whole 567-589
+- av_link 593-650
+- av_read_schema 653-694
+- av_long 701-721
+- av_size 723-734
+- av_text 736-743
+- av_block 746-769
+- av_measured 772-777
+- av_past 784-802
+- av_meta 805-846
+- av_magic 849-867
+- av_header 869-902
+- av_hollow 909-919
+- av_open_one 921-939
+- av_boolean 941-953
+- av_number 955-970
+- av_real 974-991
+- av_enum 994-1011
+- av_branch 1014-1028
+- av_unsupported 1030-1032
+- av_value 1035-1089
+- av_item 1092-1112
+- av_datum 1115-1147
+- av_records 1150-1189
+- av_document 1191-1217
+- av_decode_stream 1221-1229
+- av_decode 1235-1240
 `lib/serialize/src/bencode.c`
 - struct be_scan 29-33
 - be_at 35-37
@@ -2471,15 +2533,15 @@
 - cfi_bin_fail_u 227-233
 - cfi_bin_next 235-243
 - cfi_bin_big 245-259
-- seen_reserve 262-270
-- seen_room 273-301
-- cfi_seen_keep 303-322
-- cfi_seen_get 324-329
-- cfi_bin_end 332-338
+- cfi_bin_work 262-270
+- seen_room 275-303
+- cfi_seen_keep 305-324
+- cfi_seen_get 326-331
+- cfi_bin_end 334-340
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 23-34
-- struct cfi_seen_at 94-97
-- struct cfi_seen 99-106
+- struct cfi_seen_at 99-102
+- struct cfi_seen 104-111
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46
@@ -2639,34 +2701,34 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 130-136
-- cf_codec_at 138-140
-- cf_codec_select 142-158
-- kind_add 162-170
-- cf_codec_kind 172-209
-- cf_codec_by_name 211-224
-- path_ext 236-251
-- ext_matches 253-269
-- cf_codec_by_path 271-284
-- cf_codec_among 286-303
-- codec_has_self 314-319
-- cf_codec_can_read 321-326
-- cfi_codec_decode_raw 328-341
-- cf_codec_decode 343-354
-- cf_codec_decode_insitu 356-392
-- codec_has_stream 399-404
-- cf_codec_decode_stream 410-469
-- struct cf_format_info 479-487
-- cf_format_of_path 541-554
-- cf_format_at 556-563
-- cf_format_holds 565-581
-- cf_format_reads 583-596
-- cf_format_limits 598-612
-- cf_format_option 614-626
-- cf_sink_key_limit 632-639
-- cfi_sink_numbers 641-646
-- cf_sink_number 648-656
-- cf_sink_grow 658-683
+- cf_codec_count 136-142
+- cf_codec_at 144-146
+- cf_codec_select 148-164
+- kind_add 168-176
+- cf_codec_kind 178-215
+- cf_codec_by_name 217-230
+- path_ext 242-257
+- ext_matches 259-275
+- cf_codec_by_path 277-290
+- cf_codec_among 292-309
+- codec_has_self 320-325
+- cf_codec_can_read 327-332
+- cfi_codec_decode_raw 334-347
+- cf_codec_decode 349-360
+- cf_codec_decode_insitu 362-398
+- codec_has_stream 405-410
+- cf_codec_decode_stream 416-475
+- struct cf_format_info 485-493
+- cf_format_of_path 548-561
+- cf_format_at 563-570
+- cf_format_holds 572-588
+- cf_format_reads 590-603
+- cf_format_limits 605-619
+- cf_format_option 621-633
+- cf_sink_key_limit 639-646
+- cfi_sink_numbers 648-653
+- cf_sink_number 655-663
+- cf_sink_grow 665-690
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -2698,19 +2760,19 @@
 - trial_reserve_work 127-130
 - trial_read 134-159
 - is_space 167-169
-- look_at 172-248
-- is_loose 252-255
-- cf_codec_detect 257-347
-- doc_check_keep_table 352-357
-- doc_check_keep_scalar 359-369
-- doc_check_keep_end 371-374
-- doc_check_lend_text 376-378
-- doc_check_lend_work 380-382
-- cf_codec_check 384-403
-- inspect_blob 405-442
-- run_file_inspection 444-472
-- cf_inspect_file 474-477
-- cf_check_file 479-483
+- look_at 172-252
+- is_loose 256-259
+- cf_codec_detect 261-351
+- doc_check_keep_table 356-361
+- doc_check_keep_scalar 363-373
+- doc_check_keep_end 375-378
+- doc_check_lend_text 380-382
+- doc_check_lend_work 384-386
+- cf_codec_check 388-407
+- inspect_blob 409-446
+- run_file_inspection 448-476
+- cf_inspect_file 478-481
+- cf_check_file 483-487
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/doc_comments.c`
 - struct dc_cut 35-43
@@ -3180,22 +3242,22 @@
 - struct mp_scan 46-49
 - mp_at 51-53
 - mp_kind 57-89
-- mp_arg 93-107
-- mp_recount 112-118
-- mp_str_len 122-140
-- mp_float 144-155
-- mp_enter 161-163
-- mp_close 165-168
-- mp_key 172-194
-- mp_map 196-235
-- mp_array 237-258
-- mp_ext 262-282
-- mp_item 284-400
-- mp_document 403-436
-- mp_decode_with 438-446
-- mp_decode_stream 450-461
-- mp_decode 467-469
-- cfi_msgpack_decode_writeback 472-475
+- mp_arg 93-109
+- mp_recount 114-120
+- mp_str_len 124-142
+- mp_float 146-157
+- mp_enter 163-165
+- mp_close 167-170
+- mp_key 174-196
+- mp_map 198-237
+- mp_array 239-260
+- mp_ext 264-284
+- mp_item 286-402
+- mp_document 405-438
+- mp_decode_with 440-448
+- mp_decode_stream 452-463
+- mp_decode 469-471
+- cfi_msgpack_decode_writeback 474-477
 `lib/serialize/src/msgpack_emit.c`
 - mp_put 26-35
 - mp_put_str_head 38-51

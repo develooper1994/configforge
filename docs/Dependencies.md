@@ -124,6 +124,7 @@ system, no generated header, no options.
 | GNU binutils: `nm`, `objdump`, `size` | GPL-3.0-or-later | `gate.symbols`, `gate.abi`, library size measurements |
 | JSONTestSuite, toml-test, yaml-test-suite, json5-tests, cbor-test-vectors (test data, fetched and never vendored) | MIT, MIT, MIT, MIT, none stated | `EXTRA=conformance` (tier 2): each reader against its standard's own suite (`docs/Conformance.md`); the documents are read, never run |
 | json5 0.17.3 (PyPI, pinned by `setup.sh` in its Python environment, `/opt/cf-tools`) | Apache-2.0 | `EXTRA=conformance`: the reference reader JSON5's values are compared with; without it that column is skipped |
+| fastavro 1.14.0 (PyPI) | MIT | `scripts/check/avro_fixtures.py`, run by hand to write `tests/conformance/avro_values.json`; neither the build nor a test runs it |
 
 The serialization SDK provides a second first-party CMake package,
 `ConfigForgeSerialize`. Its installed-consumer test uses `find_package`

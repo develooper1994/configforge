@@ -29,6 +29,7 @@ option(CF_WITH_UBJSON "the UBJSON codec" ON)
 option(CF_WITH_SMILE "the SMILE codec" ON)
 option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
+option(CF_WITH_AVRO "the Avro container codec" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
 option(CF_WITH_HOCON "the HOCON codec" ON)
 option(CF_WITH_KDL "the KDL codec" ON)
@@ -67,9 +68,12 @@ if(NOT CF_WITH_TEXT_FORMATS)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
+endif()
+if(CF_WITH_AVRO AND NOT CF_WITH_JSON)
+  set(CF_WITH_AVRO OFF) # an Avro file's schema is JSON
 endif()
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
 option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
@@ -226,6 +230,7 @@ set(CF_FEATURES
     SMILE
     ION
     BENCODE
+    AVRO
     HCL
     HOCON
     KDL

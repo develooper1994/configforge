@@ -95,8 +95,10 @@ static cf_bool mp_arg(mp_scan* s, size_t start, size_t n, cf_u64* arg) {
     cf_u64 v = 0;
 
     if (!cfi_view_has(&s->b.v, n)) {
-        return cfi_bin_fail(&s->b, start, CF_REASON_TRUNCATED,
-                            "the document ends inside an item");
+        /* false in sight of the caller, for a compiler that asks what *arg is */
+        (void)cfi_bin_fail(&s->b, start, CF_REASON_TRUNCATED,
+                           "the document ends inside an item");
+        return CF_FALSE;
     }
     for (i = 0; i < n; ++i) {
         v = (v << 8) | (cf_u64)s->b.v.p[i];

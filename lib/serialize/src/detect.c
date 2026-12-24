@@ -200,6 +200,10 @@ static int look_at(const char* p, size_t n) {
     if (n >= 40 && memcmp(p, "bplist00", 8u) == 0) {
         return 7;
     }
+    /* An Avro container: 01 is in no text. */
+    if (n >= 4 && memcmp(p, "Obj\1", 4u) == 0) {
+        return 8;
+    }
     if (n >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&
         (unsigned char)p[2] == 0xBF) {
         i = 3;

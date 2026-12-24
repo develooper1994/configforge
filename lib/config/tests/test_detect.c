@@ -427,6 +427,35 @@ static void test_smile_detected(void) {
 #endif
 }
 
+/* Avro's container has 01 after its name, which no text has. */
+static void test_avro_detected(void) {
+#if CF_WITH_AVRO
+    static const char doc[] =
+        "Obj\1\2\26avro.schema\204\1{\"type\":\"record\",\"name\":\"R\",\"fields\":[{"
+        "\"name\":\"a\",\"type\":\"null\"}]}";
+    static const char text[] = "Obj: 1\n";
+    static char       whole[sizeof doc + 40u];
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    memcpy(whole, doc, sizeof doc - 1u);
+    memcpy(&whole[sizeof doc - 1u],
+           "\0"
+           "0123456789abcdef"
+           "\2\0"
+           "0123456789abcdef",
+           35u);
+    cf_blob_mem(&blob, whole, sizeof doc - 1u + 35u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "avro") == 0, "4f 62 6a 01 is Avro");
+    cf_blob_mem(&blob, text, sizeof text - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "avro") != 0, "a text that begins so is not");
+#endif
+}
+
 /* A binary property list; a text that begins with its name is none. */
 static void test_bplist_detected(void) {
 #if CF_WITH_PLIST
@@ -896,6 +925,7 @@ int main(void) {
     test_bson_not_detected();
     test_ubjson_not_detected();
     test_smile_detected();
+    test_avro_detected();
     test_ion_detected();
     test_bplist_detected();
 #ifdef DETECT_DOC

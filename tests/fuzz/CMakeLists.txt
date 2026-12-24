@@ -81,6 +81,9 @@ endif()
 if(CF_WITH_BENCODE)
   list(APPEND readers bencode)
 endif()
+if(CF_WITH_AVRO)
+  list(APPEND readers avro)
+endif()
 if(CF_WITH_HCL)
   list(APPEND readers hcl)
 endif()
@@ -131,7 +134,8 @@ set(all_readers
     hcl
     hocon
     kdl
-    tlv_free)
+    tlv_free
+    avro)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers

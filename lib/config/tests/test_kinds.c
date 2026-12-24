@@ -60,6 +60,9 @@ static void test_select(void) {
 #if CF_WITH_BENCODE
     check(has_name(got, n, "bencode"), "binary: BENCODE");
 #endif
+#if CF_WITH_AVRO
+    check(has_name(got, n, "avro"), "binary: AVRO");
+#endif
 #if CF_WITH_PLIST
     check(has_name(got, n, "bplist"), "binary: BPLIST");
 #endif

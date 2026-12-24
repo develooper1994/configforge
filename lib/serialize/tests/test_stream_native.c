@@ -1435,6 +1435,96 @@ static void test_ion(bytes* b) {
 
 #endif /* CF_WITH_ION */
 
+#if CF_WITH_STREAM && CF_WITH_AVRO
+
+/* ------------------------------------------------------------------ *
+ * Avro
+ * ------------------------------------------------------------------ */
+
+static void av_number(bytes* b, unsigned long n) {
+    unsigned long z = n * 2u;
+
+    for (; z >= 0x80u; z >>= 7) {
+        byte(b, (unsigned)((z & 0x7Fu) | 0x80u));
+    }
+    byte(b, (unsigned)z);
+}
+
+static void av_text(bytes* b, const char* s) {
+    av_number(b, strlen(s));
+    put(b, s, strlen(s));
+}
+
+/* A file whose record has a string, a list of maps and a bool; `doc` bytes that no
+   reader needs are in the schema, and as many in an entry of the header. */
+static void av_file(bytes* b, size_t doc, size_t n, size_t maps) {
+    static const char head[] = "{\"type\":\"record\",\"name\":\"R\",\"doc\":\"";
+    static const char tail[] =
+        "\",\"fields\":[{\"name\":\"s\",\"type\":\"string\"},{\"name\":\"l\",\"type\":{"
+        "\"type\":\"array\",\"items\":{\"type\":\"map\",\"values\":[\"null\",\"int\"]}}"
+        "},"
+        "{\"name\":\"b\",\"type\":\"boolean\"}]}";
+    static unsigned char store[WINDOW * 10u];
+    bytes                data;
+    size_t               i;
+
+    data.p = store;
+    data.n = 0;
+    av_number(&data, n);
+    fill(&data, "\xf0\x9d\x84\x9e", n);
+    av_number(&data, maps);
+    for (i = 0; i < maps; ++i) {
+        put(&data, "\2\2k\2\6\0", 6u); /* one key, the union's int, no more */
+    }
+    put(&data, "\0\1", 2u);
+
+    b->n = 0;
+    put(b, "Obj\1\4", 5u);
+    av_text(b, "other");
+    av_number(b, doc);
+    fill(b, "\xff", doc);
+    av_text(b, "avro.schema");
+    av_number(b, sizeof head - 1u + doc + sizeof tail - 1u);
+    put(b, head, sizeof head - 1u);
+    fill(b, "d", doc);
+    put(b, tail, sizeof tail - 1u);
+    put(b,
+        "\0"
+        "0123456789abcdef"
+        "\2",
+        18u);
+    av_number(b, data.n);
+    put(b, (const char*)data.p, data.n);
+    put(b, "0123456789abcdef", 16u);
+}
+
+static void test_avro(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("avro");
+    size_t          at, few = 0;
+
+    av_file(b, 5u, 4u, 2u);
+    same(c, b, NULL, "avro: every kind of container");
+    every_failure(c, b, "avro: a read that fails at each byte");
+    every_change(c, b, "avro: each byte changed, and a cut at each");
+    byte(b, 'x');
+    same(c, b, "the document ends inside a value", "avro: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "avro: nothing");
+    av_file(b, WINDOW * 2u + 9u, WINDOW * 3u - (WINDOW * 3u) % 4u, 3u);
+    same(c, b, NULL, "avro: a schema and a string longer than the window");
+    cuts(c, b, "avro: and cut");
+    for (at = 100u; at <= WINDOW; at += WINDOW - 100u) {
+        size_t took;
+
+        av_file(b, 5u, 4u, at);
+        took = held(c, b, "avro: an array of maps");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "avro: more items hold no more");
+    }
+}
+
+#endif /* CF_WITH_AVRO */
+
 #if CF_WITH_STREAM && CF_WITH_BENCODE
 
 /* ------------------------------------------------------------------ *
@@ -1751,6 +1841,9 @@ int main(void) {
 #endif
 #if CF_WITH_BENCODE
         test_bencode(&b);
+#endif
+#if CF_WITH_AVRO
+        test_avro(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

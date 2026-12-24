@@ -57,6 +57,10 @@ hocon-values 60
 kdl 192 95
 kdl-equiv 192
 kdl-values 60
+# Avro (D-148): the documents that fastavro wrote (tests/conformance/avro_values.json)
+# and those of INVALID_AVRO, then their values.
+avro 8 15
+avro-values 8
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
@@ -81,5 +85,6 @@ detect-ion 48 48
 detect-hcl 0 20
 detect-hocon 0 115
 detect-kdl 0 192
+detect-avro 8 8
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
 properties-java 60 60

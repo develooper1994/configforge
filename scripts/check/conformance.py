@@ -865,8 +865,9 @@ def recorded_values(conform, fmt, wrong_out):
     with tempfile.TemporaryDirectory() as tmp:
         for n, doc in enumerate(docs):
             p = os.path.join(tmp, f"{n}.{fmt}")
-            with open(p, "w", encoding="utf-8", newline="") as f:
-                f.write(doc["text"])
+            with open(p, "wb") as f:
+                f.write(bytes.fromhex(doc["hex"]) if "hex" in doc
+                        else doc["text"].encode("utf-8"))
             want = {}
             flat(doc["values"], None, want)
             got = keys_of(conform, fmt, p)
@@ -876,6 +877,62 @@ def recorded_values(conform, fmt, wrong_out):
             else:
                 wrong_out.append(f"{fmt}_values.json, document {n}")
     return good, len(docs)
+
+
+AVRO_SCHEMA = (b'{"type":"record","name":"R","fields":[{"name":"a","type":%s}]}')
+
+
+def avro_file(kind, data, *, count=1, size=None, sync=b"0123456789abcdef"):
+    """A container of one field `a` of the type `kind` (JSON), its bytes `data`."""
+    def long(i):
+        z = i * 2 if i >= 0 else -i * 2 - 1
+        out = bytearray()
+        while z >= 128:
+            out.append(z & 127 | 128)
+            z >>= 7
+        return bytes(out) + bytes([z])
+    schema = AVRO_SCHEMA % kind
+    return (b"Obj\x01" + long(1) + long(11) + b"avro.schema" + long(len(schema)) + schema
+            + long(0) + b"0123456789abcdef" + long(count)
+            + long(len(data) if size is None else size) + data + sync)
+
+
+# What an Avro reader must refuse, by hand: there is no corpus.
+INVALID_AVRO = (
+    ("a bad magic", b"Obj\x02" + avro_file(b'"int"', b"\x02")[4:]),
+    ("a sync marker of another file", avro_file(b'"int"', b"\x02", sync=b"x" * 16)),
+    ("a block's size past the file", avro_file(b'"int"', b"\x02", size=1 << 40)),
+    ("a block's size that is not its record's", avro_file(b'"int"', b"\x02\x02")),
+    ("a negative size", avro_file(b'"int"', b"\x02", size=-1)),
+    ("a union's number past its branches", avro_file(b'["null","int"]', b"\x04")),
+    ("an enum's number past its symbols",
+     avro_file(b'{"type":"enum","name":"E","symbols":["s"]}', b"\x02")),
+    ("a type that is not defined", avro_file(b'"P"', b"\x02")),
+    ("a union in a union", avro_file(b'["null",["int"]]', b"\x00")),
+    ("a schema that is not JSON", avro_file(b'"int', b"\x02")),
+    ("a boolean of 2", avro_file(b'"boolean"', b"\x02")),
+    ("an int past 32 bits", avro_file(b'"int"', b"\x80\x80\x80\x80\x10")),
+    ("a long past 64 bits", avro_file(b'"long"', b"\xff" * 9 + b"\x02")),
+    ("a string that is not UTF-8", avro_file(b'"string"', b"\x02\xff")),
+    ("a string past the file", avro_file(b'"string"', b"\x80\x80\x80\x80\x04")),
+)
+
+
+def avro_suite(tmp):
+    """The recorded documents as files in `tmp`, and INVALID_AVRO's: (valid, invalid)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "..", "tests", "conformance", "avro_values.json"),
+              encoding="utf-8") as f:
+        docs = json.load(f)["documents"]
+    found = ([], [])
+    for kind, blobs in enumerate(([bytes.fromhex(d["hex"]) for d in docs],
+                                  [b for _what, b in INVALID_AVRO])):
+        for n, b in enumerate(blobs):
+            p = os.path.join(tmp, f"{'vx'[kind]}{n:03d}.avro")
+            with open(p, "wb") as f:
+                f.write(b)
+            found[kind].append(p)
+    return found
 
 
 def plain_ion(v):
@@ -1513,6 +1570,7 @@ def score(tmp):
     ho_wrong, ho_good, ho_all = [], 0, 0
     ke_wrong, ke_good, ke_all = [], 0, 0
     kd_wrong, kd_good, kd_all = [], 0, 0
+    av_wrong, av_good, av_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1634,6 +1692,13 @@ def score(tmp):
         report("kdl", "kdl", conform, v, i, out, accepted)
         ke_good, ke_all = kdl_equiv(conform, v, ke_wrong)
         kd_good, kd_all = recorded_values(conform, "kdl", kd_wrong)
+    v, i = avro_suite(tmp) if only in (None, "avro") else ([], [])
+    if v and run(conform, "avro", v[0])[0] == 2:
+        print("avro: this build has no Avro reader (CF_WITH_AVRO), skipped")
+        v = []
+    if v:
+        report("avro", "avro", conform, v, i, out, accepted)
+        av_good, av_all = recorded_values(conform, "avro", av_wrong)
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1738,7 +1803,8 @@ def score(tmp):
             ("hocon-equiv", he_good, he_all, he_wrong, "the original.json beside it"),
             ("hocon-values", ho_good, ho_all, ho_wrong, "lightbend/config reads"),
             ("kdl-equiv", ke_good, ke_all, ke_wrong, "the form expected of it"),
-            ("kdl-values", kd_good, kd_all, kd_wrong, "@bgotink/kdl reads")):
+            ("kdl-values", kd_good, kd_all, kd_wrong, "@bgotink/kdl reads"),
+            ("avro-values", av_good, av_all, av_wrong, "fastavro reads")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

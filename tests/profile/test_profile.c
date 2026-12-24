@@ -19,6 +19,7 @@ int main(int argc, char** argv) {
                     {"smile", CF_WITH_SMILE},
                     {"ion", CF_WITH_ION},
                     {"bencode", CF_WITH_BENCODE},
+                    {"avro", CF_WITH_AVRO},
                     {"hcl", CF_WITH_HCL},
                     {"hocon", CF_WITH_HOCON},
                     {"kdl", CF_WITH_KDL},

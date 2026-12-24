@@ -873,6 +873,23 @@ static const char g_bplist[] =
     "\x00\x00\x00\x00\x00\x00\x00\x00\x00G";
 
 /* Bencode: each kind of value, keys out of order, and a key twice. */
+static const char g_avro[] =
+    "Obj\1\004\024avro.codec\010null\026avro.schema"
+    "\372\004"
+    "{\"type\":\"record\",\"name\":\"R\",\"fields\":[{\"name\":\"a\",\"type\":[\"n"
+    "ull\",\"string\"]},{\"name\":\"m\",\"type\":{\"type\":\"map\",\"values\":{\""
+    "type\":\"array\",\"items\":\"double\"}}},{\"name\":\"e\",\"type\":{\"type\""
+    ":\"enum\",\"name\":\"E\",\"symbols\":[\"x\",\"y\\u00e9\"]}},{\"name\":\"r\","
+    "\"type\""
+    ":[\"null\",\"R\"]},{\"name\":\"b\",\"type\":\"boolean\"},{\"name\":\"i\",\"ty"
+    "pe\":\"int\"}]}"
+    "\0"
+    "0123456789abcdef"
+    "\2\116"
+    "\002\004\150\151\001\050\002\153\004\000\000\000\000\000\000\340\077\000\000\000"
+    "\000\000\000\340\077\000\000\002\002\002\002\161\000\002\000\000\124\001\015"
+    "0123456789abcdef";
+
 static const char g_bencode[] =
     "d4:name6:edge-15:ports"
     "li80ei-8443e0:e3:tlsd2:on4:truee4:deepllleee4:name1:xe";
@@ -1066,6 +1083,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("smile", &v);
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
+        feed_codec("avro", &v);
         feed_codec("hcl", &v);
         feed_codec("hocon", &v);
         feed_codec("kdl", &v);
@@ -1097,6 +1115,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("smile", &v);
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
+        feed_codec("avro", &v);
         feed_codec("hcl", &v);
         feed_codec("hocon", &v);
         feed_codec("kdl", &v);
@@ -1240,6 +1259,7 @@ int main(void) {
     write_seed("seed_smile", g_smile, sizeof g_smile - 1u);
     write_seed("seed_ion", g_ion, sizeof g_ion - 1u);
     write_seed("seed_bencode", g_bencode, sizeof g_bencode - 1u);
+    write_seed("seed_avro", g_avro, sizeof g_avro - 1u);
     write_seed("seed_hcl", g_hcl, sizeof g_hcl - 1u);
     write_seed("seed_hocon", g_hocon, sizeof g_hocon - 1u);
     write_seed("seed_kdl", g_kdl, sizeof g_kdl - 1u);
@@ -1329,6 +1349,8 @@ int main(int argc, char** argv) {
     fuzz_bytes(cf_codec_by_name("ion"), (const unsigned char*)g_ion, sizeof g_ion - 1u);
     fuzz_bytes(cf_codec_by_name("bencode"), (const unsigned char*)g_bencode,
                sizeof g_bencode - 1u);
+    fuzz_bytes(cf_codec_by_name("avro"), (const unsigned char*)g_avro,
+               sizeof g_avro - 1u);
     fuzz_bytes(cf_codec_by_name("hcl"), (const unsigned char*)g_hcl, sizeof g_hcl - 1u);
     fuzz_bytes(cf_codec_by_name("hocon"), (const unsigned char*)g_hocon,
                sizeof g_hocon - 1u);
@@ -1339,6 +1361,10 @@ int main(int argc, char** argv) {
                sizeof g_plist - 1u);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
+#if CF_WITH_AVRO && CF_WITH_REAL
+    seed_reads(cf_codec_by_name("avro"), (const unsigned char*)g_avro,
+               sizeof g_avro - 1u, "the Avro seed reads");
+#endif
     seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");
     seed_reads(fz_simple(), g_simple, sizeof g_simple, "the SIMPLE-TLV seed reads");
     fuzz_bytes(fz_der(), g_der, sizeof g_der);
