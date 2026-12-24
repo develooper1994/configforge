@@ -631,6 +631,7 @@ static cf_bool cp_get_node(cp_schema* c, cf_u64 i, cp_def* d) {
     const cp_msg* const m = &c->m;
     const cp_struct     t = cp_element(&c->nodes, i);
     size_t              k;
+    size_t              own = 0u; /* where its own name begins, past the file's */
 
     (void)memset(d, 0, sizeof *d);
     d->id   = cp_bits(m, &t, 0u, 64u);
@@ -641,9 +642,12 @@ static cf_bool cp_get_node(cp_schema* c, cf_u64 i, cp_def* d) {
     d->name = d->path;
     for (k = 0u; k < d->path.n; ++k) {
         if (d->path.p[k] == ':') {
-            d->name.p = &d->path.p[k + 1u];
-            d->name.n = d->path.n - k - 1u;
+            own = k + 1u;
         }
+    }
+    if (own < d->path.n) {
+        d->name.p = &d->path.p[own];
+        d->name.n = d->path.n - own;
     }
     if (d->kind == CP_NODE_STRUCT) {
         d->words    = (unsigned)cp_bits(m, &t, 7u, 16u);
@@ -677,6 +681,7 @@ static cf_bool cp_open_schema(cp_schema* c, const cf_codec_schema* schema) {
     const char* wrong;
 
     (void)memset(c, 0, sizeof *c);
+    (void)memset(&root, 0, sizeof root);
     wrong = cp_open(&c->m, (const unsigned char*)schema->bytes, schema->n, &at);
     if (wrong != NULL) {
         return cp_bad(c, 0u, none);

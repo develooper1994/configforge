@@ -936,7 +936,7 @@ static cf_bool th_varint(th_scan* s, size_t start, cf_u64* u) {
 
 /* The bytes of an integer of `kind`; of the compact protocol, the most it has. */
 static size_t th_wide(th_kind kind) {
-    size_t n = 8u;
+    size_t n;
 
     if (kind == TH_BYTE) {
         n = 1u;
@@ -1077,7 +1077,7 @@ static cf_bool th_sized(th_scan* s, size_t start, th_open* o) {
 
 /* What a kind of the schema's is on the wire. */
 static th_kind th_wire(th_kind kind) {
-    th_kind wire = kind;
+    th_kind wire;
 
     if (kind == TH_ENUM) {
         wire = TH_I32;

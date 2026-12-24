@@ -47,15 +47,16 @@
 /* The digits of the longest tag there is, and a NUL. */
 #define TLV_HEX (2u * TLV_KEY + 1u)
 
+static const char tlv_digits[] = "0123456789ABCDEF";
+
 /* `v` as two uppercase hexadecimal digits for each of `width` bytes:
    cf_fmt's %x takes an unsigned int, which may be 16 bits, so the digits
    are made here. */
 static void tlv_hex(char out[TLV_HEX], cf_u32 v, unsigned width) {
-    static const char digits[] = "0123456789ABCDEF";
-    unsigned          i, n = (width > 4u) ? 8u : width * 2u;
+    unsigned i, n = (width > 4u) ? 8u : width * 2u;
 
     for (i = 0; i < n; ++i) {
-        out[i] = digits[(v >> (4u * (n - 1u - i))) & 0xFu];
+        out[i] = tlv_digits[(v >> (4u * (n - 1u - i))) & 0xFu];
     }
     out[n] = '\0';
 }
@@ -183,8 +184,10 @@ static void tlv_show(char out[TLV_HEX], const cf_tlv_layout* l, const tlv_set* i
         return;
     }
     for (i = 0u; i < TLV_KEY; ++i) {
-        tlv_hex(&out[2u * i], key[i], 1u);
+        out[2u * i]        = tlv_digits[key[i] >> 4];
+        out[(2u * i) + 1u] = tlv_digits[key[i] & 0xFu];
     }
+    out[2u * TLV_KEY] = '\0';
 }
 
 /* A BER tag's first identifier byte: its class, its constructed bit and
