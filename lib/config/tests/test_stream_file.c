@@ -131,6 +131,7 @@ static int spill_padded(const char* path, unsigned long padding) {
     return fclose(f) == 0;
 }
 
+#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 static void test_peak(void) {
     size_t     small = 0, large = 0, whole = 0;
     cf_config* c;
@@ -154,6 +155,7 @@ static void test_peak(void) {
     (void)remove("cf_stream_s.json");
     (void)remove("cf_stream_l.json");
 }
+#endif
 
 typedef struct doc {
     const char* format;
@@ -196,7 +198,8 @@ static void test_same(void) {
 
 /* What a stream cannot serve is read whole, and nothing is refused for it. */
 static void test_whole(void) {
-    static const char utf16[] = "\xFF\xFE{\0\"\0a\0\"\0:\0001\0}\0";
+    static const char utf16[] = "\xFF\xFE{\0\"\0a\0\"\0:\0"
+                                "1\0}\0";
 
     same("cf_stream_absent.json", NULL, 0u, "a file that is not there");
     same("cf_stream_absent.json", NULL, CF_OPTIONAL, "and may be");
@@ -216,6 +219,7 @@ static void test_whole(void) {
     }
 }
 
+#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 /* The document budget is a document's, read in however many pieces. */
 static void test_budget(void) {
     static const unsigned flags[] = {0u, CF_STREAM};
@@ -247,6 +251,7 @@ static void test_budget(void) {
     }
     (void)remove("cf_stream_big.json");
 }
+#endif
 
 /* An array of tables that is opened again needs the whole of a document. */
 static void test_reopened(void) {
@@ -271,6 +276,7 @@ static void test_reopened(void) {
  * A file written to while it is read
  * ------------------------------------------------------------------ */
 
+#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 static cf_bool meddle_whole(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     (void)in;
     (void)out;
@@ -316,6 +322,7 @@ static void test_meddled(void) {
     cf_config_free(c);
     (void)remove("cf_stream.own");
 }
+#endif
 
 int main(void) {
 #if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)

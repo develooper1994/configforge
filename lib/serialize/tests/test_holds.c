@@ -475,6 +475,12 @@ static void test_reads(void) {
             continue; /* not in this build */
         }
 #if CF_WITH_STREAM
+#if defined(CF_YAML_LIBYAML) || defined(CF_YAML_LIBFYAML)
+        if (strcmp(name, "yaml") == 0) {
+            check(c->decode_stream == NULL, "another library reads YAML whole");
+            continue;
+        }
+#endif
         check(((reads & CF_READS_STREAM) != 0u) == (c->decode_stream != NULL), name);
 #endif
 #if CF_WITH_LAZY

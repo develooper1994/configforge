@@ -29,6 +29,8 @@ add_definitions(-DCF_INTERNAL_API=1)
 include(${CMAKE_SOURCE_DIR}/lib/lanes/lanes_sources.cmake)
 add_executable(cf_bench bench.c lanes.c lanes_simd.c ${LANES_SOURCES})
 target_compile_definitions(cf_bench PRIVATE ${LANES_DEFINITIONS})
+target_include_directories(cf_bench
+                           PRIVATE ${CMAKE_SOURCE_DIR}/lib/lanes/include)
 target_link_libraries(cf_bench PRIVATE configforge configforge_doctor)
 set_target_properties(
   cf_bench

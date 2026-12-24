@@ -102,3 +102,11 @@ jobs:
             says 2 'toml: not in this build of the SDK' "use-$name/checkdoc" toml ok.json
           done
           says 0 'ok.xml: valid xml' use-xml/checkdoc xml ok.xml
+          # Every other format alone: what only one of them uses, and what
+          # none does, shows itself as a warning here.
+          for f in TOML YAML INI PROPERTIES CBOR MSGPACK TLV; do
+            # shellcheck disable=SC2086
+            cmake -S lib/serialize -B "build-$f" -DCMAKE_BUILD_TYPE=MinSizeRel ${only_json/-DCF_WITH_$f=OFF/} -DCF_WITH_JSON=OFF
+            cmake --build "build-$f" --parallel
+            ctest --test-dir "build-$f" --output-on-failure --no-tests=error
+          done

@@ -424,12 +424,14 @@ static void test_fixtures(void) {
             free(text);
         }
     }
-#if CF_WITH_EMIT
+#if CF_WITH_EMIT && CF_WITH_JSON
     check(g_compared >= 10u, "at least ten documents written both ways");
-#else
+#elif !CF_WITH_EMIT
     check(g_compared == 0u, "no encoders in a read-only build");
 #endif
+#if CF_WITH_JSON
     check(g_refusals >= 1u, "at least one refusal compared");
+#endif
 }
 
 /* ------------------------------------------------------------------ *

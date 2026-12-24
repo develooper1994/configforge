@@ -541,7 +541,7 @@ each file into the merged document, and cost 27% more time and 60% more memory
 than `convert` on the 8 MiB document; the documents now share one member
 table, and a table or value of a later one is moved to its place. The samples
 and the way to make them are in
-[evidence/2.4.0/edit-cost](../evidence/2.4.0/edit-cost/README.md).
+`evidence/2.4.0/edit-cost/README.md`.
 
 ## Against the other libraries
 

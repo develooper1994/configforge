@@ -15,7 +15,8 @@
  *
  * JSON, JSON5, TOML, YAML, INI, .properties, CBOR and MessagePack are edited,
  * and TLV through its layout's codec. A key is the names joined by '.', and an
- * array's element is its index from 0 (`ports.0`).
+ * array's element is its index from 0 (`ports.0`). YAML's editor is the
+ * built-in parser's: a build with libyaml or libfyaml has none for it.
  *
  * Refused, and nothing changed: a key that is a table or an array, one inside a
  * value, one the document has twice (CF_E_KEY); an array made longer or

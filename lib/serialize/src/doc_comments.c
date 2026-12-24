@@ -28,7 +28,7 @@
 #define DC_YAML 0
 #endif
 
-#define DC_TEXT                                                                        \
+#define DC_LINES                                                                       \
     (CF_WITH_JSON || CF_WITH_TOML || CF_WITH_INI || CF_WITH_PROPERTIES || DC_YAML)
 
 /* The bytes kept so far: the copy is never longer than the document. */
@@ -50,7 +50,7 @@ static void dc_keep(dc_cut* c, size_t to) {
     }
 }
 
-#if DC_TEXT
+#if DC_LINES
 
 static cf_bool dc_blank(char c) {
     return (c == ' ' || c == '\t') ? CF_TRUE : CF_FALSE;

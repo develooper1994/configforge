@@ -299,7 +299,7 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
 
 cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name,
                                const cf_doc_sink* out, cf_error* err) {
-#if CF_WITH_INSITU
+#if CF_WITH_INSITU && (CF_WITH_JSON || CF_WITH_CBOR)
     if (c != NULL && buf != NULL) {
 #if CF_WITH_JSON
         if (c == &cf_codec_json) {
@@ -323,9 +323,15 @@ cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const cha
     (void)buf;
     (void)n;
     (void)out;
+#if CF_WITH_INSITU
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                        "in-situ reading is for JSON and CBOR, and this build has "
+                        "neither");
+#else
     return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
                         "in-situ reading, and this build was compiled without "
                         "CF_WITH_INSITU");
+#endif
 #endif
 }
 

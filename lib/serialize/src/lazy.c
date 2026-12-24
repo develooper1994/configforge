@@ -209,7 +209,8 @@ cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* 
                            (c != NULL && c->name != NULL) ? c->name : "");
         return NULL;
     }
-    if ((cf_u64)in->n > (cf_u64)0xFFFFFFFFu) {
+    /* Two shifts: a size_t of 32 bits has no comparison with 4 GiB to make. */
+    if (((in->n >> 16) >> 16) != 0u) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, in->name,
                            "a lazy read is of less than 4 GiB");
         cf_error_place_at(err, CF_REASON_BUDGET, 0, 0, 0);

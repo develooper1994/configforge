@@ -2318,11 +2318,11 @@
 - cf_fmt_append 369-391
 - cf_port_description 397-407
 `lib/serialize/include/configforge/cf_docedit.h`
-- #define CONFIGFORGE_CF_DOCEDIT_H 28
-- enum cf_doc_op 42-50
-- enum cf_comments 53-57
-- struct cf_docedit_options 59-67
-- typedef cf_docedit 90
+- #define CONFIGFORGE_CF_DOCEDIT_H 29
+- enum cf_doc_op 43-51
+- enum cf_comments 54-58
+- struct cf_docedit_options 60-68
+- typedef cf_docedit 91
 `lib/serialize/include/configforge/cf_docedit_engine.h`
 - #define CONFIGFORGE_CF_DOCEDIT_ENGINE_H 18
 - struct cf_doc_pos 32-43
@@ -2355,15 +2355,15 @@
 - #define CFI_TEXTUAL_NUMBER 440
 - struct cfi_window 524-540
 - typedef cfi_compose_leaf_fn 587
-- struct cf_tlv_tag 708-725
-- struct cf_tlv_layout 730-744
-- #define CF_TLV_LAYOUT_INIT 746
-- #define cf_tlv_codec 765
-- struct cf_compose 769-778
-- #define CF_COMPOSE_INIT 780
-- #define cf_codec_compose 792
-- enum cf_detect_how 811-817
-- struct cf_detect 822-826
+- struct cf_tlv_tag 709-726
+- struct cf_tlv_layout 731-745
+- #define CF_TLV_LAYOUT_INIT 747
+- #define cf_tlv_codec 766
+- struct cf_compose 770-779
+- #define CF_COMPOSE_INIT 781
+- #define cf_codec_compose 793
+- enum cf_detect_how 812-818
+- struct cf_detect 823-827
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2498,20 +2498,20 @@
 - cf_codec_can_read 265-270
 - cfi_codec_decode_raw 272-285
 - cf_codec_decode 287-298
-- cf_codec_decode_insitu 300-330
-- codec_has_stream 337-342
-- cf_codec_decode_stream 348-407
-- struct cf_format_info 417-425
-- cf_format_of_path 466-479
-- cf_format_at 481-488
-- cf_format_holds 490-506
-- cf_format_reads 508-521
-- cf_format_limits 523-537
-- cf_format_option 539-551
-- cf_sink_key_limit 557-564
-- cfi_sink_numbers 566-571
-- cf_sink_number 573-581
-- cf_sink_grow 583-608
+- cf_codec_decode_insitu 300-336
+- codec_has_stream 343-348
+- cf_codec_decode_stream 354-413
+- struct cf_format_info 423-431
+- cf_format_of_path 472-485
+- cf_format_at 487-494
+- cf_format_holds 496-512
+- cf_format_reads 514-527
+- cf_format_limits 529-543
+- cf_format_option 545-557
+- cf_sink_key_limit 563-570
+- cfi_sink_numbers 572-577
+- cf_sink_number 579-587
+- cf_sink_grow 589-614
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -2859,30 +2859,30 @@
 - cfi_lazy_sink 145-153
 - lazy_format 157-172
 - lazy_index 174-195
-- cf_lazy_open 197-252
-- cf_lazy_free 254-259
-- lazy_what 261-263
-- lazy_after 265-267
-- lazy_ref 270-278
-- cf_lazy_root 280-287
-- cf_lazy_kind 289-304
-- lazy_named 306-325
-- cf_lazy_member 327-342
-- cf_lazy_element 344-361
-- cf_lazy_next 363-368
-- cf_lazy_name 370-394
-- cf_lazy_count 396-410
-- cf_lazy_value 412-443
-- cf_lazy_open 447-456
-- cf_lazy_free 458-460
-- cf_lazy_root 462-468
-- cf_lazy_kind 470-473
-- cf_lazy_member 475-482
-- cf_lazy_element 484-489
-- cf_lazy_next 491-495
-- cf_lazy_name 497-502
-- cf_lazy_count 504-507
-- cf_lazy_value 509-513
+- cf_lazy_open 197-253
+- cf_lazy_free 255-260
+- lazy_what 262-264
+- lazy_after 266-268
+- lazy_ref 271-279
+- cf_lazy_root 281-288
+- cf_lazy_kind 290-305
+- lazy_named 307-326
+- cf_lazy_member 328-343
+- cf_lazy_element 345-362
+- cf_lazy_next 364-369
+- cf_lazy_name 371-395
+- cf_lazy_count 397-411
+- cf_lazy_value 413-444
+- cf_lazy_open 448-457
+- cf_lazy_free 459-461
+- cf_lazy_root 463-469
+- cf_lazy_kind 471-474
+- cf_lazy_member 476-483
+- cf_lazy_element 485-490
+- cf_lazy_next 492-496
+- cf_lazy_name 498-503
+- cf_lazy_count 505-508
+- cf_lazy_value 510-514
 `lib/serialize/src/lazy_internal.h`
 - struct cfi_lazy_entry 21-24
 - struct cfi_lazy_level 27-31
@@ -3037,24 +3037,25 @@
 - tl_find 156-163
 - tl_match 167-197
 - tl_seek 201-253
-- tl_put 260-268
-- tl_length 273-308
-- tl_too_long 310-314
-- tl_lengths 318-340
-- struct tl_value 347-350
-- tl_unfit 352-357
-- tl_int_fits 360-371
-- tl_int 374-394
-- tl_bcd 397-423
-- tl_hex 425-454
-- tl_text 458-486
-- tl_real 489-513
-- tl_encode 518-558
-- tl_set 564-583
-- tl_route 587-639
-- tl_tag_put 642-654
-- tl_add 656-692
-- cfi_tlv_edit 694-725
+- tl_width 260-262
+- tl_put 265-273
+- tl_length 278-313
+- tl_too_long 315-319
+- tl_lengths 323-345
+- struct tl_value 352-355
+- tl_unfit 357-362
+- tl_int_fits 365-376
+- tl_int 379-399
+- tl_bcd 402-428
+- tl_hex 430-459
+- tl_text 463-491
+- tl_real 494-518
+- tl_encode 523-563
+- tl_set 569-588
+- tl_route 592-644
+- tl_tag_put 647-659
+- tl_add 661-697
+- cfi_tlv_edit 699-730
 `lib/serialize/src/tlv_internal.h`
 `lib/serialize/src/toml.c`
 - typedef toml_len 72
@@ -3637,16 +3638,16 @@
 - cv_emit_members 698-716
 - cv_bare 722-740
 - cv_emit 742-776
-- cv_run 780-810
-- cv_record 817-844
-- cv_drop_empty 850-870
-- cv_find 873-898
-- cv_bytes 901-929
-- cv_read_into 932-945
-- cv_read 947-952
-- cv_read_beside 954-962
-- cv_write 964-990
-- cv_convert 992-1000
+- cv_run 780-811
+- cv_record 818-845
+- cv_drop_empty 851-871
+- cv_find 874-899
+- cv_bytes 902-930
+- cv_read_into 933-946
+- cv_read 948-953
+- cv_read_beside 955-963
+- cv_write 965-991
+- cv_convert 993-1001
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35

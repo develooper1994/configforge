@@ -2527,7 +2527,8 @@ layers. A change that is held to a contract is cf_edit's (cf_edit.h).
 
 JSON, JSON5, TOML, YAML, INI, .properties, CBOR and MessagePack are edited,
 and TLV through its layout's codec. A key is the names joined by '.', and an
-array's element is its index from 0 (`ports.0`).
+array's element is its index from 0 (`ports.0`). YAML's editor is the
+built-in parser's: a build with libyaml or libfyaml has none for it.
 
 Refused, and nothing changed: a key that is a table or an array, one inside a
 value, one the document has twice (CF_E_KEY); an array made longer or
@@ -4956,7 +4957,7 @@ Guarantee: strong. NULL and nothing allocated on failure.
 CF_API void cf_lazy_free(cf_lazy* z);
 ```
 
-Implementation: [`cf_lazy_free` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L254).
+Implementation: [`cf_lazy_free` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L255).
 
 The index and the decoded texts given back, the texts zeroed. NULL does
 nothing.
@@ -4966,7 +4967,7 @@ Guarantee: nothrow.
 CF_API cf_lazy_ref cf_lazy_root(const cf_lazy* z);
 ```
 
-Implementation: [`cf_lazy_root` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L280).
+Implementation: [`cf_lazy_root` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L281).
 
 The document's table; no place for NULL.
 Guarantee: nothrow.
@@ -4975,7 +4976,7 @@ Guarantee: nothrow.
 CF_API cf_dom_node_kind cf_lazy_kind(cf_lazy_ref r);
 ```
 
-Implementation: [`cf_lazy_kind` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L289).
+Implementation: [`cf_lazy_kind` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L290).
 
 What is at `r`: CF_DOM_SCALAR for no place, as cf_dom_kind.
 Guarantee: nothrow.
@@ -4984,7 +4985,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_lazy_member(cf_lazy_ref table, const char* name, size_t n, cf_lazy_ref* out);
 ```
 
-Implementation: [`cf_lazy_member` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L327).
+Implementation: [`cf_lazy_member` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L328).
 
 The first member of `table` called `name` (n bytes), as cf_dom_find: *out,
 or CF_FALSE with *out untouched when there is none and when `table` is not
@@ -4995,7 +4996,7 @@ Guarantee: strong. *out is written only on success.
 CF_NODISCARD CF_API cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out);
 ```
 
-Implementation: [`cf_lazy_element` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L344).
+Implementation: [`cf_lazy_element` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L345).
 
 Element `i`, from 0, of an array, or member `i` of a table; CF_FALSE with
 out untouched past the last. Linear in `i`: cf_lazy_next walks.
@@ -5005,7 +5006,7 @@ out untouched past the last. Linear in `i`: cf_lazy_next walks.
 CF_NODISCARD CF_API cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out);
 ```
 
-Implementation: [`cf_lazy_next` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L363).
+Implementation: [`cf_lazy_next` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L364).
 
 The element or member after `r` in its array or table; `out` may be `r`'s.
 CF_FALSE with *out untouched after the last.
@@ -5015,7 +5016,7 @@ Guarantee: strong. *out is written only on success.
 CF_API size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_lazy_name` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L370).
+Implementation: [`cf_lazy_name` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L371).
 
 The name of the member `r`, decoded into `buf` with a NUL when its length,
 which is what is returned, is below `cap`; else `buf` is untouched. 0 for
@@ -5026,7 +5027,7 @@ Guarantee: nothrow.
 CF_API size_t cf_lazy_count(cf_lazy_ref r);
 ```
 
-Implementation: [`cf_lazy_count` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L396).
+Implementation: [`cf_lazy_count` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L397).
 
 How many members or elements `r` has; 0 for a value. Linear in them.
 Guarantee: nothrow.
@@ -5035,7 +5036,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_lazy_value(cf_lazy_ref r, cf_value* v, cf_error* err);
 ```
 
-Implementation: [`cf_lazy_value` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L412).
+Implementation: [`cf_lazy_value` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L413).
 
 The value at `r` read into *v, as the reader reads it: a malformed one is
 refused here, in the reader's words and with its line and column (which are
@@ -6884,7 +6885,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L557).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L563).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -6895,7 +6896,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L583).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L589).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -6908,7 +6909,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_number(const cf_doc_sink* out, const char* n
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L573).
+Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L579).
 
 A typed number to the sink, with its literal: the sink's number when it
 reaches that member and sets it, otherwise scalar (not textual).
@@ -6987,7 +6988,7 @@ events before the refusal.
 CF_NODISCARD CF_API cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error*          err);
 ```
 
-Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L348).
+Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L354).
 
 Reads `in` through `c` in pieces (2.4, D-173): the codec's
 decode_stream when its size reaches that member and it is set; else
@@ -7110,7 +7111,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L466).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L472).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -7120,7 +7121,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L539).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L545).
 
 Guarantee: nothrow.
 
@@ -7128,7 +7129,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_at(size_t i);
 ```
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L481).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L487).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -7140,7 +7141,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L490).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L496).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
@@ -7152,18 +7153,19 @@ Guarantee: strong. `holds` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 ```
 
-Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L508).
+Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L514).
 
 CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
 whether or not this build has its codec; CF_FALSE, *reads untouched, for
-a name this library does not know. (2.4)
+a name this library does not know. YAML's stream is the built-in parser's:
+a build that reads YAML with libyaml or libfyaml reads it whole. (2.4)
 Guarantee: strong. `reads` is written only on success.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L523).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L529).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,

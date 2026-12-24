@@ -616,7 +616,8 @@ CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds)
 
 /* CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
    whether or not this build has its codec; CF_FALSE, *reads untouched, for
-   a name this library does not know. (2.4)
+   a name this library does not know. YAML's stream is the built-in parser's:
+   a build that reads YAML with libyaml or libfyaml reads it whole. (2.4)
    Guarantee: strong. `reads` is written only on success. */
 CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 

@@ -4,6 +4,7 @@
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>
 #   -DJSON, -DTOML, -DYAML, -DINI, -DCBOR=ON|OFF
+#   -DYAML_OTHER=1 where libyaml or libfyaml reads YAML
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -91,7 +92,8 @@ if(JSON)
   is(a.json "{\n  \"a\": {\"c\": 2.5},\n  \"d\": \"x\"\n}\n")
 endif()
 
-if(YAML)
+# YAML's editor is the built-in parser's.
+if(YAML AND NOT YAML_OTHER)
   file(WRITE ${WORK}/a.yaml "a:\n  b: 1 # one\n  c: x\n")
   ed(0 "1\n" "^$" get a.yaml a.b)
   ed(0 "" "^$" set a.yaml a.b 2)

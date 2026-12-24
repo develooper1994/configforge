@@ -49,6 +49,7 @@ static void byte(bytes* b, unsigned v) {
     put(b, &c, 1u);
 }
 
+#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV
 /* `width` bytes of `v`, the first the most significant. */
 static void number(bytes* b, size_t v, unsigned width) {
     while (width > 0) {
@@ -56,6 +57,7 @@ static void number(bytes* b, size_t v, unsigned width) {
         byte(b, (width < sizeof v) ? (unsigned)((v >> (8u * width)) & 0xffu) : 0u);
     }
 }
+#endif
 
 static void fill(bytes* b, const char* unit, size_t n) {
     const size_t k = strlen(unit);
@@ -343,6 +345,8 @@ static void every_failure(const cf_codec* c, const bytes* b, const char* what) {
     check(bad == 0, what);
 }
 
+#if CF_WITH_JSON || CF_WITH_TOML || CF_WITH_YAML || CF_WITH_CBOR || CF_WITH_MSGPACK || \
+    CF_WITH_TLV
 /* A long document cut near its start, at each window's edge and at its end. */
 static void cuts(const cf_codec* c, const bytes* b, const char* what) {
     static heard whole;
@@ -363,6 +367,7 @@ static void cuts(const cf_codec* c, const bytes* b, const char* what) {
     }
     check(bad == 0, what);
 }
+#endif
 
 /* What a stream holds at most for `b`. */
 static size_t held(const cf_codec* c, const bytes* b, const char* what) {
