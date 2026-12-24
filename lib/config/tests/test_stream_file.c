@@ -96,7 +96,8 @@ static void same(const char* path, const char* format, unsigned flags,
     cf_config*  s;
 
     memcpy(whole, g_seen, sizeof whole);
-    s = load(path, format, flags | (unsigned)CF_STREAM, NULL);
+    whole[sizeof whole - 1u] = '\0';
+    s                        = load(path, format, flags | (unsigned)CF_STREAM, NULL);
     check((c == NULL) == (s == NULL), what);
     if (s == NULL && strncmp(whole, g_seen, strlen(g_seen)) == 0) {
         whole[strlen(g_seen)] = '\0';
@@ -253,15 +254,22 @@ static void test_budget(void) {
 }
 #endif
 
-/* An array of tables that is opened again needs the whole of a document. */
+/* An array of tables that is opened again needs the whole of a document. A target
+   that cannot say a file's size reads every file whole. */
 static void test_reopened(void) {
+#if defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE
+    const cf_bool streams = CF_FALSE;
+#else
+    const cf_bool streams = cf_has_feature("stream");
+#endif
+
     if (cf_has_feature("toml")) {
         cf_config* c;
 
         check(spill("cf_stream.toml", "[[a]]\nx = 1\n[b]\ny = 1\n[[a]]\nx = 2\n"),
               "a file that opens an array again");
         c = load("cf_stream.toml", NULL, CF_STREAM, NULL);
-        if (cf_has_feature("stream")) {
+        if (streams) {
             check(c == NULL, "is refused as a stream");
             has(g_seen, "keep its [[blocks]] together", "which says what to do");
         } else {
