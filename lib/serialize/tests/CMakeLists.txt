@@ -12,12 +12,14 @@ set_tests_properties(unit.test_dom PROPERTIES WORKING_DIRECTORY
 # M-16: it reads its JSON documents from the source root.
 set_tests_properties(unit.test_insitu PROPERTIES WORKING_DIRECTORY
                                                   ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
-# A-7: its YAML cases are the built-in parser's: the test must know when
-# libyaml or libfyaml reads instead.
+# A-7: its YAML cases are the built-in parser's, as YAML's stream is: the
+# tests must know when libyaml or libfyaml reads instead.
 if(_CF_YAML_LIBYAML)
+  target_compile_definitions(test_holds PRIVATE CF_YAML_LIBYAML=1)
   target_compile_definitions(test_text_escape PRIVATE CF_YAML_LIBYAML=1)
 endif()
 if(_CF_YAML_LIBFYAML)
+  target_compile_definitions(test_holds PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_text_escape PRIVATE CF_YAML_LIBFYAML=1)
 endif()
 

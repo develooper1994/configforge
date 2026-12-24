@@ -63,6 +63,11 @@ static void bare(const char* format, const char* in, const char* want) {
     if (cf_codec_by_name(format) == NULL) {
         return;
     }
+#if defined(CF_YAML_LIBYAML) || defined(CF_YAML_LIBFYAML)
+    if (strcmp(format, "yaml") == 0) {
+        return; /* its editor is the built-in parser's */
+    }
+#endif
     say(run(format, in, NULL, 0u, CF_COMMENTS_DROP), "%s: cut: %s\n%s", format, got,
         in);
     check_text(got, want, format);

@@ -256,6 +256,11 @@ static cf_bool tl_seek(tl_walk* w, const char* key, cf_bool nest, tl_entry* x,
  * Lengths
  * ------------------------------------------------------------------ */
 
+/* A width a layout gives: 1, 2 or 4, which its registration checked. */
+static size_t tl_width(size_t w) {
+    return (w < 4u) ? w : 4u;
+}
+
 /* `v` in `w` bytes at `out`. */
 static void tl_put(unsigned char* out, cf_u64 v, size_t w, int order) {
     size_t i;
@@ -276,7 +281,7 @@ static size_t tl_length(const cf_tlv_layout* l, size_t n, size_t had,
     size_t       w = 1u;
 
     if (l->kind == CF_TLV_FIXED) {
-        w = l->length_width;
+        w = tl_width(l->length_width);
         tl_put(out, v, w, l->order);
         return ((v >> (8u * w)) == 0u) ? w : 0u;
     }
@@ -643,7 +648,7 @@ static size_t tl_tag_put(const cf_tlv_layout* l, cf_u32 tag, unsigned char* out)
     size_t n = 1u;
 
     if (l->kind == CF_TLV_FIXED) {
-        n = l->tag_width;
+        n = tl_width(l->tag_width);
     } else {
         while (n < 4u && (tag >> (8u * n)) != 0u) {
             ++n;

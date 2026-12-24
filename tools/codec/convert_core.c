@@ -784,8 +784,9 @@ static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink
     /* The encoder's state, as cf_emit holds it, aligned through the
        union because a char array is not aligned for a struct. */
     union {
-        cf_i64 align;
-        char   b[CF_ENCODER_STATE_MAX];
+        cf_i64          align;
+        cf_encoder_head head; /* what every encoder's state begins with */
+        char            b[CF_ENCODER_STATE_MAX];
     } state;
 
     memset(&sink, 0, sizeof sink);
@@ -794,13 +795,13 @@ static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink
         return CF_FALSE;
     }
     if (encode_flags != 0u) {
-        ((cf_encoder_head*)state.b)->flags |= encode_flags;
+        state.head.flags |= encode_flags;
     }
     o.sink   = &sink;
     o.check  = check;
     o.target = c;
     if ((c->caps & CF_CODEC_COMPACT) != 0u) {
-        o.head = (cf_encoder_head*)state.b;
+        o.head = &state.head;
     }
     cv_emit(&o, root);
     if (non_text != NULL) {

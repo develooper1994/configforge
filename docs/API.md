@@ -2513,7 +2513,8 @@ layers. A change that is held to a contract is cf_edit's (cf_edit.h).
 
 JSON, JSON5, TOML, YAML, INI, .properties, CBOR and MessagePack are edited,
 and TLV through its layout's codec. A key is the names joined by '.', and an
-array's element is its index from 0 (`ports.0`).
+array's element is its index from 0 (`ports.0`). YAML's editor is the
+built-in parser's: a build with libyaml or libfyaml has none for it.
 
 Refused, and nothing changed: a key that is a table or an array, one inside a
 value, one the document has twice (CF_E_KEY); an array made longer or
@@ -4942,7 +4943,7 @@ Guarantee: strong. NULL and nothing allocated on failure.
 CF_API void cf_lazy_free(cf_lazy* z);
 ```
 
-Implementation: [`cf_lazy_free` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L254).
+Implementation: [`cf_lazy_free` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L255).
 
 The index and the decoded texts given back, the texts zeroed. NULL does
 nothing.
@@ -4952,7 +4953,7 @@ Guarantee: nothrow.
 CF_API cf_lazy_ref cf_lazy_root(const cf_lazy* z);
 ```
 
-Implementation: [`cf_lazy_root` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L280).
+Implementation: [`cf_lazy_root` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L281).
 
 The document's table; no place for NULL.
 Guarantee: nothrow.
@@ -4961,7 +4962,7 @@ Guarantee: nothrow.
 CF_API cf_dom_node_kind cf_lazy_kind(cf_lazy_ref r);
 ```
 
-Implementation: [`cf_lazy_kind` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L289).
+Implementation: [`cf_lazy_kind` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L290).
 
 What is at `r`: CF_DOM_SCALAR for no place, as cf_dom_kind.
 Guarantee: nothrow.
@@ -4970,7 +4971,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_lazy_member(cf_lazy_ref table, const char* name, size_t n, cf_lazy_ref* out);
 ```
 
-Implementation: [`cf_lazy_member` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L327).
+Implementation: [`cf_lazy_member` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L328).
 
 The first member of `table` called `name` (n bytes), as cf_dom_find: *out,
 or CF_FALSE with *out untouched when there is none and when `table` is not
@@ -4981,7 +4982,7 @@ Guarantee: strong. *out is written only on success.
 CF_NODISCARD CF_API cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out);
 ```
 
-Implementation: [`cf_lazy_element` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L344).
+Implementation: [`cf_lazy_element` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L345).
 
 Element `i`, from 0, of an array, or member `i` of a table; CF_FALSE with
 out untouched past the last. Linear in `i`: cf_lazy_next walks.
@@ -4991,7 +4992,7 @@ out untouched past the last. Linear in `i`: cf_lazy_next walks.
 CF_NODISCARD CF_API cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out);
 ```
 
-Implementation: [`cf_lazy_next` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L363).
+Implementation: [`cf_lazy_next` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L364).
 
 The element or member after `r` in its array or table; `out` may be `r`'s.
 CF_FALSE with *out untouched after the last.
@@ -5001,7 +5002,7 @@ Guarantee: strong. *out is written only on success.
 CF_API size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_lazy_name` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L370).
+Implementation: [`cf_lazy_name` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L371).
 
 The name of the member `r`, decoded into `buf` with a NUL when its length,
 which is what is returned, is below `cap`; else `buf` is untouched. 0 for
@@ -5012,7 +5013,7 @@ Guarantee: nothrow.
 CF_API size_t cf_lazy_count(cf_lazy_ref r);
 ```
 
-Implementation: [`cf_lazy_count` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L396).
+Implementation: [`cf_lazy_count` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L397).
 
 How many members or elements `r` has; 0 for a value. Linear in them.
 Guarantee: nothrow.
@@ -5021,7 +5022,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_lazy_value(cf_lazy_ref r, cf_value* v, cf_error* err);
 ```
 
-Implementation: [`cf_lazy_value` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L412).
+Implementation: [`cf_lazy_value` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L413).
 
 The value at `r` read into *v, as the reader reads it: a malformed one is
 refused here, in the reader's words and with its line and column (which are
@@ -7150,7 +7151,8 @@ Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.c
 
 CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
 whether or not this build has its codec; CF_FALSE, *reads untouched, for
-a name this library does not know. (2.4)
+a name this library does not know. YAML's stream is the built-in parser's:
+a build that reads YAML with libyaml or libfyaml reads it whole. (2.4)
 Guarantee: strong. `reads` is written only on success.
 
 ```c
