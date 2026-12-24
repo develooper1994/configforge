@@ -123,6 +123,22 @@ if(INI)
      /y=true --to json)
 endif()
 
+# A number that a double does not hold is the one it was, and two of them are two.
+file(WRITE ${WORK}/long.json
+     "{\"id\": 12345678901234567890, \"r\": 3.14159265358979323846, \"a\": 1}")
+file(WRITE ${WORK}/near.json "{\"id\": 12345678901234567891}")
+ed(0
+   "{\n  \"id\": 12345678901234567890,\n  \"r\": 3.14159265358979323846,\n  \"a\": 2\n}\n"
+   "-" patch long.json --set /a=2)
+ed(1 "" "/id: long.json:1 a real number, near.json:1 a real number" combine long.json
+   near.json --to json)
+ed(1 "" "toml has no integers past 64 bits: 1 are written as the nearest real number"
+   convert long.json --to toml --strict)
+ed(0 "id = 1.2345678901234567e+19\nr = 3.14159265358979323846\na = 1\n" "-" convert
+   long.json --to toml)
+ed(2 "" "operation 1, --set /b: what follows the = is no integer that is held" patch
+   app.json --set /b=9223372036854775808 --out w.json)
+
 ed(2 "" "codec: patch <file>" patch app.json)
 ed(2 "" "codec: patch <file>" patch --set /a=1)
 ed(2 "" "codec: patch <file>" patch app.json --set /a)

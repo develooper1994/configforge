@@ -244,6 +244,7 @@ static int sp_split(sp_args* a, cf_arena* ar) {
     }
     rc = em_into(&a->em, &t, CF_FALSE);
     if (rc == 0) {
+        em_promoted(&a->em, a->out[0].codec);
         rc = sp_find(a, &t);
     }
     if (rc == 0) {

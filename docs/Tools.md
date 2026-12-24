@@ -488,7 +488,9 @@ every conversion out of TOML: that the source's format can hold comments,
 which no reader keeps, and that an untyped source's values are written to
 a typed target as text (INI's `port = 8080` is the JSON string `"8080"`).
 A target with no types written values that were numbers, booleans or
-nulls as their text is a finding, since a type was lost. A `${` is
+nulls as their text is a finding, since a type was lost, and so is a target
+that writes an integer past 64 bits as the nearest real number. Between text
+formats a number of more digits than a double holds keeps them all. A `${` is
 written as it was read, neither expanded nor doubled: a document is
 converted, not a configuration. A name met again in a table is the same
 member: a table reopened is one table, and anything else is replaced by
@@ -570,7 +572,7 @@ remove /debug: a boolean
 
 * `--set /path=value` gives the type `codec set` gives: text where a text is,
   else what the value reads as (`80`, `1.5`, `true`, `null`), and always text in
-  a format without types. `--set-text` gives a text, `--set-json` any JSON value,
+  a format without types. An integer past 64 bits is refused. `--set-text` gives a text, `--set-json` any JSON value,
   an array or a table too. Tables on the way that are not there are made.
 * `--remove /path` takes a value or a whole table out; one that is not there is
   an error. `--move /from=/to` takes it elsewhere, where nothing may be.
@@ -579,7 +581,8 @@ remove /debug: a boolean
   document itself, replaced whole. `--to` writes another format.
 * An operation that cannot be made is named by its number and its path, and
   nothing is written (exit 2); nor is it when the format cannot hold the result
-  (exit 1).
+  (exit 1). A table that `--remove` or `--move` took the last value from is left
+  out, and named, where the format has no empty one (INI).
 
 Comments are not kept. To change one value and keep them, use `codec set`
 ([below](#editing-a-document)).
@@ -598,7 +601,9 @@ $ configforge redact app.toml --mask /db/password --mask /tokens --remove /inter
 * `--mask /path` puts `REDACTED` in the place of every value under the path,
   numbers too, and keeps the names; `--mask /path=text` puts another text.
 * A path that is not there is an error, and nothing is written. Neither command
-  writes over the document it reads.
+  writes over the document it reads. One that cannot be read is named with the
+  line, and not with what the reader found there, which could be the secret:
+  `codec check` says it.
 * `redact` changes what you name and nothing else. The same secret at another
   path, or inside a text such as a connection string, is still there: look at the
   copy before you send it.
@@ -618,7 +623,8 @@ patch: 1 embedded document(s) opened, 1 deep
 * No text is opened that you do not name, and none is looked at.
 * An opened document is written back as a text in its own format. One in which
   nothing changed is the text it was, with its comments; one that was a single
-  line stays one, in JSON. `--promote /path=format` leaves it a table of the
+  line stays one, in JSON. One that is written anew loses its comments, and a
+  line says so; `select` and `redact` write each anew. `--promote /path=format` leaves it a table of the
   document instead: `configforge convert map.yaml --to toml --promote
   /data/app.json=json`.
 * `combine`, `split`, `patch`, `select`, `redact` and `convert` take the options.

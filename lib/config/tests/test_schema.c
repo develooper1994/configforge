@@ -326,6 +326,10 @@ static void schema_refused(const char* text, const char* needle, const char* wha
 
 /* A constraint the library cannot enforce is refused, never dropped. */
 static void test_read_refusals(void) {
+    schema_refused("{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"object\","
+                   "\"properties\":{\"*\":{\"type\":\"object\",\"properties\":{\"x\":"
+                   "{\"type\":\"integer\"}}}}}}}",
+                   "has a '*' in its name", "a property that is called '*'");
     schema_refused("{\"properties\": {\"a\": {\"$ref\": \"#/$defs/a\"}}}",
                    "'$ref' is a JSON Schema keyword this library does not read",
                    "a $ref");

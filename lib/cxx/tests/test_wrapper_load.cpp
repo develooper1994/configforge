@@ -283,6 +283,18 @@ static void test_secret() {
     lacks(err.message(), "host:port", "or what the type said of it");
 }
 
+struct Marked {
+    std::vector<Hidden> many;
+};
+CF_FIELDS(Marked, (many, cf::secret))
+
+static void test_marked_list() {
+    Marked    m;
+    cf::Error err;
+    check(!from({}, m, err), "a list of structs that is marked");
+    has(err.message(), "a list of structs is not secret; their members are", "says so");
+}
+
 static void test_throws() {
     static char arg0[] = "app", arg1[] = "--port=3", arg2[] = "--port=30";
     char*       good[] = {arg0, arg1, nullptr};
@@ -458,6 +470,7 @@ int main() {
 #endif
 #if CF_CPP_EXCEPTIONS
     test_secret();
+    test_marked_list();
     test_throws();
 #endif
     test_contract();

@@ -194,6 +194,10 @@ def _hints(cls: type[Any]) -> dict[str, Any]:
     return typing.get_type_hints(cls, include_extras=True)
 
 
+def _name(extra: Any) -> str:
+    return "Secret" if extra is Secret else type(extra).__name__
+
+
 def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _Field:
     where = f"{cls.__name__}.{f.name}"
     spec = f.metadata.get(_META)
@@ -219,6 +223,11 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             raise TypeError(f"{where}: a section is there or its fields are optional, "
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
+        for e in extras:
+            if e is Secret or isinstance(e, (Secret, Check, Range)):
+                raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
+        if spec and (spec.flags or spec.range is not None):
+            raise TypeError(f"{where}: a section has no flags and no range; its fields have")
         return out
 
     if typing.get_origin(tp) in (list, collections.abc.Sequence) or tp is list:
@@ -236,11 +245,22 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                     raise TypeError(f"{where}: the default of a list of a dataclass is empty")
             elif not out.optional:
                 out.flags |= flag.REQUIRED
+            if spec:
+                out.flags |= spec.flags
+                out.doc = spec.doc
+                if spec.range is not None:
+                    out.min, out.max = spec.range
             for e in extras:
                 if isinstance(e, Doc):
                     out.doc = e.text
                 elif isinstance(e, Range):
                     out.min, out.max = e.min, e.max
+                elif e is Secret or isinstance(e, (Secret, Check)):
+                    raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
+                                    "the dataclass's fields have")
+            if out.flags & flag.SENSITIVE:
+                raise TypeError(f"{where}: a list of a dataclass is not sensitive; "
+                                "the dataclass's fields are")
             return out
         if _ANNOTATED is not None and typing.get_origin(tp) is _ANNOTATED:
             tp, *more = typing.get_args(tp)

@@ -29,13 +29,6 @@
 #define DEF_SIZE_MIGRATE_FROM (offsetof(cf_def, migrate_from_user) + sizeof(void*))
 #define DEF_SIZE_CHECK (offsetof(cf_def, check_user) + sizeof(void*))
 
-struct cf_list_projection {
-    cf_def                     count;
-    cf_def                     item;
-    size_t                     keylen;
-    struct cf_list_projection* next;
-};
-
 void cf_def_init_sized(cf_def* d, size_t size, cf_type type, const char* key) {
     if (d == NULL || size < DEF_SIZE_1_0) {
         if (d != NULL && size >= sizeof d->size) {
@@ -169,6 +162,65 @@ static cf_def* index_find_hashed(const cf_defset* ds, const char* key, size_t n,
 
 static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
     return index_find_hashed(ds, key, n, index_hash(key, n));
+}
+
+/* The slot of the list key[0, n), whose hash this is: its own, or the empty one
+   it takes. */
+static size_t lists_slot(struct cf_list_projection* const* slots, size_t cap,
+                         const char* key, size_t n, size_t hash) {
+    const size_t mask = cap - 1u;
+    size_t       at   = hash & mask;
+
+    while ((slots[at] != NULL) &&
+           ((slots[at]->keylen != n) || (memcmp(slots[at]->count.key, key, n) != 0))) {
+        at = (at + 1u) & mask;
+    }
+    return at;
+}
+
+cf_bool cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
+                      struct cf_list_projection* p) {
+    struct cfi_lists* s = *set;
+    size_t            i;
+
+    if (s == NULL) {
+        s = (struct cfi_lists*)cf_arena_calloc(arena, sizeof *s);
+        if (s == NULL) {
+            return CF_FALSE;
+        }
+        *set = s;
+    }
+    if (((s->count + 1u) * 2u) > s->cap) {
+        const size_t                cap = (s->cap != 0u) ? (s->cap * 2u) : 8u;
+        struct cf_list_projection** slots =
+            (struct cf_list_projection**)cf_arena_calloc(arena, cap * sizeof *slots);
+
+        if (slots == NULL) {
+            return CF_FALSE;
+        }
+        for (i = 0u; i < s->cap; ++i) {
+            struct cf_list_projection* const q = s->slots[i];
+
+            if (q != NULL) {
+                slots[lists_slot(slots, cap, q->count.key, q->keylen,
+                                 index_hash(q->count.key, q->keylen))] = q;
+            }
+        }
+        s->slots = slots;
+        s->cap   = cap;
+    }
+    s->slots[lists_slot(s->slots, s->cap, p->count.key, p->keylen,
+                        index_hash(p->count.key, p->keylen))] = p;
+    ++s->count;
+    return CF_TRUE;
+}
+
+const struct cf_list_projection* cfi_lists_find(const struct cfi_lists* set,
+                                                const char* key, size_t n) {
+    return ((set != NULL) && (set->cap != 0u))
+               ? set->slots[lists_slot(set->slots, set->cap, key, n,
+                                       index_hash(key, n))]
+               : NULL;
 }
 
 /* The slot of `key` among `cap` patterns: its own, or the empty one it takes. */
@@ -555,9 +607,7 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     p->item.list_defaults      = NULL;
     p->item.list_default_count = 0;
     p->keylen                  = klen;
-    p->next                    = ds->lists;
-    ds->lists                  = p;
-    return CF_TRUE;
+    return cfi_lists_add(ds->arena, &ds->lists, p);
 }
 
 cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
@@ -972,9 +1022,8 @@ void cf_defset_seal(cf_defset* ds) {
    chain of renames too, so it is repeated until nothing changes; each
    round marks one more or stops, so it ends. */
 static void defset_inherit_sensitive(cf_defset* ds) {
-    struct cf_list_projection* p;
-    cf_bool                    changed = CF_TRUE;
-    size_t                     i;
+    cf_bool changed = CF_TRUE;
+    size_t  i;
 
     while (changed) {
         changed = CF_FALSE;
@@ -1006,8 +1055,10 @@ static void defset_inherit_sensitive(cf_defset* ds) {
     }
     /* A list's elements and length are read by their projections, which
        copied the flags when the list was defined. */
-    for (p = ds->lists; p != NULL; p = p->next) {
-        const cf_def* d = cfi_defset_exact(ds, p->item.key, p->keylen);
+    for (i = 0u; (ds->lists != NULL) && (i < ds->lists->cap); ++i) {
+        struct cf_list_projection* const p = ds->lists->slots[i];
+        const cf_def*                    d =
+            (p != NULL) ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
         if (d != NULL && (d->flags & CF_SENSITIVE) != 0) {
             p->item.flags |= CF_SENSITIVE;
             p->count.flags |= CF_SENSITIVE;
@@ -1053,17 +1104,26 @@ cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
 
 static const struct cf_list_projection*
 defset_list_projection(const cf_defset* ds, const char* key, size_t keylen) {
-    const struct cf_list_projection* p;
-    if (ds == NULL || key == NULL) {
+    const struct cf_list_projection* p    = NULL;
+    cf_u64                           hash = index_hash_start();
+    size_t                           from = 0u;
+
+    if (ds == NULL || key == NULL || ds->lists == NULL || ds->lists->cap == 0u) {
         return NULL;
     }
-    for (p = ds->lists; p != NULL; p = p->next) {
-        if ((keylen == p->keylen && memcmp(key, p->item.key, keylen) == 0) ||
-            defset_under(key, keylen, p->item.key, p->keylen)) {
-            return p;
+    /* The key, and each table it is in: no list has a list in it. */
+    while ((p == NULL) && (from < keylen)) {
+        size_t to = from + 1u;
+
+        while ((to < keylen) && (key[to] != '.')) {
+            ++to;
         }
+        hash = index_hash_extend(hash, &key[from], to - from);
+        p    = ds->lists->slots[lists_slot(ds->lists->slots, ds->lists->cap, key, to,
+                                           index_hash_fold(hash))];
+        from = to;
     }
-    return NULL;
+    return p;
 }
 
 /* A declared list's count or element, or NULL. */

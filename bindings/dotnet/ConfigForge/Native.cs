@@ -162,6 +162,18 @@ internal static partial class Native
     internal static partial IntPtr cf_defs(ConfigHandle c);
 
     [LibraryImport(Library)]
+    internal static unsafe partial NativeDefHead* cf_defset_find(IntPtr defs, byte* key, nuint length);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial void cf_number_options_init(NativeNumbers* o);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_builder_numbers(IntPtr b, NativeNumbers* o);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr cf_get_number_text(ConfigHandle c, string key, IntPtr length);
+
+    [LibraryImport(Library)]
     internal static unsafe partial IntPtr cf_defset_list(IntPtr defs, byte* key, nuint length);
 
     internal static string Text(IntPtr p) => Marshal.PtrToStringUTF8(p) ?? "";
@@ -321,6 +333,17 @@ internal struct NativeDefHead
     internal int HasRange;
     internal long Low;
     internal long High;
+}
+
+/// <summary>cf_number_options.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeNumbers
+{
+    internal nuint Size;
+    internal int KeepText;
+    internal int Underflow;
+    internal int NonFinite;
+    internal int Overflow;
 }
 
 /// <summary>The rest of cf_def as 2.5 has it.</summary>

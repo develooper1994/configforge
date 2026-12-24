@@ -29,12 +29,15 @@ typedef struct cv_node {
     const cv_file*  file;  /* the document it was read from */
     size_t          line;  /* of a value, in it; 0 when the format has none */
     unsigned long   id;    /* creation order: what the member table is keyed by */
-    unsigned long   hash;  /* of the parent's id and the name */
+    size_t          hash;  /* of the parent's id and the name */
     size_t          pos;   /* inside an array: its index */
     size_t          count; /* members so far */
     cv_nkind        kind;
-    cf_bool         textual;
-    cf_bool         left_out;
+    const char*     digits; /* of a real, the number as it was spelt when a double does
+                               not hold all of it; else NULL */
+    size_t  ndigits;
+    cf_bool textual;
+    cf_bool left_out;
 } cv_node;
 
 /* The recording sink's state, all in one arena. */
@@ -46,6 +49,7 @@ typedef struct cv_tree {
     cv_node** slots; /* members of tables, open addressing */
     size_t    cap;
     size_t    used;
+    size_t    seed;  /* of the names' hashes: a document cannot choose its slots */
     cf_bool   moved; /* a member is in a slot it had before (cv_adopt) */
     size_t    serial;
     size_t    spent;
@@ -82,5 +86,9 @@ int cv_read_beside(cv_tree* with, const cf_blob* in, const cf_codec* from, cv_tr
    are left out of it. */
 int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_flags,
              cf_error* err);
+
+/* The tables under `n` that hold nothing any more, because all that was in them was
+   taken out, left out of it when `to` has no empty table; each is said on stderr. */
+void cv_emptied(cf_arena* ar, cv_node* n, const cf_codec* to, const char* cmd);
 
 #endif /* CONFIGFORGE_CODEC_CONVERT_TREE_H */

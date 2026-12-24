@@ -38,6 +38,7 @@ typedef struct cv_result {
     const cv_finding* findings;
     size_t            nfindings;
     size_t            as_text; /* values written as their text */
+    size_t            rounded; /* integers past 64 bits, written as a real */
     cf_blob           out;     /* the target's bytes, in the arena */
 } cv_result;
 

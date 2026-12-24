@@ -173,5 +173,48 @@ ed(2 "" "no codec|format 'nosuch'|nosuch" patch map.yaml --decode /data/app.json
 ed(2 "" "codec: patch <file>" patch map.yaml --decode /data/app.json --set /a=1)
 ed(2 "" "codec: patch <file>" patch map.yaml --set /a=1 --decode)
 ed(2 "" "codec: format <file>" format map.yaml --decode /data/app.json=json)
+# A document in a document: both are texts again, whichever is taken or moved.
+file(WRITE ${WORK}/two.json
+     "{\"o\": \"{\\\"i\\\":\\\"{\\\\\\\"p\\\\\\\":1}\\\",\\\"z\\\":3}\"}")
+set(two --embedded-depth 2 --decode /o=json --decode /o/i=json)
+ed(0 "" "2 embedded document" split two.json ${two} --part /o/i=in.json --rest
+   out.json)
+is(in.json "{\n  \"o\": \"{\\\"i\\\":\\\"{\\\\\\\"p\\\\\\\":1}\\\"}\"\n}\n")
+ed(0 "{\n  \"o\": \"{\\\"i\\\":\\\"{\\\\\\\"p\\\\\\\":1}\\\",\\\"z\\\":3}\"\n}\n" "-"
+   combine in.json out.json ${two} --to json)
+file(WRITE ${WORK}/move.json "{\"a\": \"{\\\"p\\\":1}\", \"bb\": \"{\\\"q\\\":1}\"}")
+ed(0
+   "{\n  \"bb\": \"{\\\"q\\\":1,\\\"a\\\":\\\"{\\\\\\\"p\\\\\\\":2}\\\"}\"\n}\n"
+   "-" patch move.json --decode /a=json --decode /bb=json --move /a=/bb/a --set
+   /bb/a/p=2)
+
+# What a word without quotes is counts as a change, and a line says what is lost with
+# the text that is written anew.
+file(WRITE ${WORK}/word.json "{\"o\": \"# note\\nport: 8080\\nv: '1'\\n\"}")
+ed(0 "{\n  \"o\": \"port: \\\"8080\\\"\\nv: \\\"1\\\"\\n\"\n}\n"
+   "yaml can hold comments, and no reader keeps them: any in /o" patch word.json
+   --decode /o=yaml --set-text /o/port=8080)
+ed(0 "{\n  \"o\": {\n    \"port\": \"8080\",\n    \"v\": \"1\"\n  }\n}\n"
+   "any in /o are.*yaml carries no types, so its values are written to json" convert
+   word.json --to json --promote /o=yaml)
+
+# A copy has no value that was not named, nor one that a reader passed over, and no
+# message has one.
+file(WRITE ${WORK}/dup.json "{\"o\": \"{\\\"a\\\":\\\"hunter2\\\",\\\"a\\\":2}\"}")
+ed(0 "{\n  \"o\": \"{\\\"a\\\":2}\"\n}\n" "-" select dup.json --decode /o=json --keep
+   /o/a)
+file(WRITE ${WORK}/tag.json "{\"o\": \"password: !hunter2\\n\"}")
+file(WRITE ${WORK}/tag.yaml "password: !hunter2\n")
+ed(1 "" "redact: .*tag.json:/o:2:1: this is no yaml; what is wrong with it is not shown"
+   redact tag.json --mask /o/password --decode /o=yaml)
+ed(1 "" "redact: tag.yaml:2:1: this is no yaml" redact tag.yaml --mask /password)
+
+if(INI)
+  # The table that the last value went from.
+  file(WRITE ${WORK}/last.json "{\"o\": \"[s]\\na = 1\\n[t]\\nb = 2\\n\"}")
+  ed(0 "{\n  \"o\": \"\\n[t]\\nb = 2\\n\"\n}\n"
+     "s: nothing is left in this table, and ini has no empty one; left out" patch
+     last.json --decode /o=ini --remove /o/s/a)
+endif()
 none(n.json)
 is(map.yaml "${map}")

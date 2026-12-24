@@ -194,6 +194,13 @@ size_t codec_losses(const char* cmd, const cf_codec* target, const cv_result* re
                 cmd, target->name, (unsigned long)res->as_text);
         ++findings;
     }
+    if (res->rounded > 0) {
+        fprintf(stderr,
+                "%s: %s has no integers past 64 bits: %lu are written as the nearest "
+                "real number\n",
+                cmd, target->name, (unsigned long)res->rounded);
+        ++findings;
+    }
     return findings;
 }
 
@@ -253,6 +260,7 @@ static int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in, const cf_codec
     }
     rc = em_into(&a->em, &t, CF_FALSE);
     if (rc == 0) {
+        em_promoted(&a->em, to);
         rc = em_close(&a->em, &t, t.root);
     }
     if (rc != 0) {

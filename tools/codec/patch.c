@@ -164,6 +164,12 @@ static cf_bool pt_parse(int argc, char** argv, pt_args* a, cf_arena* ar) {
    reader gives every plain scalar as its text, so what that one reads as is asked. */
 static const char* pt_type(const cf_codec* from, const cv_node* now, const char* s) {
     const char* as = codec_reads_as(s);
+    const char* d  = (*s == '-') ? s + 1 : s;
+
+    if (strcmp(as, "text") == 0 && *d != '\0' && d[strspn(d, "0123456789")] == '\0' &&
+        *d != '0') {
+        as = "int"; /* one that 64 bits do not hold, which is then said */
+    }
 
     if ((from->caps & CF_CODEC_TYPED) == 0u && strcmp(from->name, "yaml") != 0) {
         return "text";
@@ -257,7 +263,8 @@ static int pt_set(const em_set* em, cv_tree* t, pt_op* op, cf_error* err) {
             if (et_find(t, op->path, &now, err) != 0) {
                 now = NULL; /* et_set says what is wrong with a path */
             }
-            type = pt_type(em_codec(em, op->path, t->file->codec), now, op->arg);
+            type = pt_type(em_codec(em, et_toward(t, op->path), t->file->codec), now,
+                           op->arg);
         }
         if (!codec_value_as(type, op->arg, &v)) {
             (void)cf_error_set(err, CF_E_CONVERT, NULL, NULL,
@@ -283,6 +290,7 @@ static unsigned long pt_mask(cv_node* n, const char* mask) {
 
     if (n->kind == CVN_VALUE) {
         cf_value_text(&n->value, mask, strlen(mask));
+        n->digits  = NULL;
         n->textual = CF_FALSE;
         return 1;
     }
@@ -434,12 +442,12 @@ static int pt_patch(pt_args* a, cf_arena* ar) {
     codec_notes(a->verb->cmd, a->out.codec, from, a->in);
     rc = cv_read(ar, &blob, from, &t, &err);
     if (rc != 0) {
-        fprintf(stderr, "%s: ", a->verb->cmd);
-        tool_line(stderr, err.message);
+        em_refused(&a->em, &err, a->in, from);
         return rc;
     }
     rc = em_into(&a->em, &t, CF_FALSE);
     if (rc == 0) {
+        em_promoted(&a->em, a->out.codec);
         rc = pt_apply(a, &t);
     }
     if (rc == 0) {
@@ -470,8 +478,9 @@ static int pt_run(const pt_verb* verb, const char* usage, int argc, char** argv)
     em_init(&a.em, verb->cmd);
     /* A copy to give away has no text of the document's that was not looked into: what
        a reader passes over in one, a name that is there twice, is not known to be
-       masked. */
-    a.em.anew = verb->first == PT_REMOVE;
+       masked, nor is it one that was named to be kept. */
+    a.em.anew  = verb->copies;
+    a.em.quiet = verb->copies;
     if (ar != NULL) {
         a.op = (pt_op*)cf_arena_calloc(ar, ((size_t)argc + 1u) * sizeof *a.op);
     }

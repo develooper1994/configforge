@@ -183,6 +183,35 @@ func TestLoadPlace(t *testing.T) {
 	}
 }
 
+type loud int
+
+func (l *loud) UnmarshalText(b []byte) error { return errors.New("no loud is " + string(b)) }
+
+// Get has no tag to go by, and asks the contract.
+func TestGetHidesASecret(t *testing.T) {
+	var s struct {
+		Token string `cf:",secret"`
+		Up    []struct {
+			Key string `cf:",secret"`
+		} `cf:",optional"`
+	}
+	c, err := New().Memory("m", RankUserFile, map[string]any{
+		"token": "hunter2", "up.0.key": "hunter2", "up.count": 1}).DefineStruct(&s).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for _, key := range []string{"token", "up.0.key"} {
+		_, made := Get[loud](c, key)
+		_, addr := Get[netip.Addr](c, key)
+		for _, err := range []error{made, addr} {
+			if e := refusal(t, err); strings.Contains(e.Message, "hunter2") {
+				t.Fatalf("a secret in %q", e.Message)
+			}
+		}
+	}
+}
+
 type itself struct{ In []int }
 
 func TestLoadDefinitions(t *testing.T) {
@@ -193,6 +222,9 @@ func TestLoadDefinitions(t *testing.T) {
 		{&struct {
 			N int8 `cf:",max=300"`
 		}{}, "wider than a int8"},
+		{&struct {
+			N []struct{ A int } `cf:",secret"`
+		}{}, "a list of tables is no secret"},
 		{&struct {
 			N int `cf:",least=3"`
 		}{}, `no option "least=3"`},

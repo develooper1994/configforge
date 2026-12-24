@@ -1,6 +1,7 @@
 package configforge
 
 // #include <stdlib.h>
+// #include <string.h>
 // #include <configforge/configforge.h>
 //
 // static cf_def* cfgo_def(int type, const char* key) {
@@ -10,6 +11,12 @@ package configforge
 // }
 // static cf_value* cfgo_values(size_t n) { return (cf_value*)calloc(n + 1, sizeof(cf_value)); }
 // static cf_value* cfgo_value_at(cf_value* v, size_t i) { return v + i; }
+// /* The internal header's, of the library that is in this package. */
+// extern const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t n);
+// static int cfgo_sensitive(const cf_config* c, const char* key) {
+//     const cf_def* d = cf_defset_find(cf_defs(c), key, strlen(key));
+//     return d != NULL && (d->flags & CF_SENSITIVE) != 0;
+// }
 // static void cfgo_allowed(cf_def* d, char** a) { d->allowed = (const char* const*)a; }
 import "C"
 
@@ -566,6 +573,9 @@ func (b *Builder) defineTables(f *field, x reflect.Value) error {
 	if x.Len() != 0 {
 		return argument(f.key, "a list of tables has no default")
 	}
+	if f.flags&Sensitive != 0 {
+		return argument(f.key, "a list of tables is no secret; its fields are")
+	}
 	if !f.optional || f.min != "" || f.max != "" || f.doc != "" || f.flags != 0 {
 		length := *f
 		length.key, length.tables = f.key+".count", nil
@@ -652,9 +662,15 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 // ---- reading ----
 
 // refuse is the error of a value the contract took and the type does not;
-// a secret's says nothing of the value.
+// a secret's says nothing of the value, and Get has only the contract to ask
+// whether it is one.
 func (c *Config) refuse(f *field, key string, why string) error {
-	if f.flags&Sensitive != 0 {
+	secret := f.flags&Sensitive != 0
+	_ = c.read(key, func(h *C.cf_config, k *C.char) C.cf_code {
+		secret = secret || C.cfgo_sensitive(h, k) != 0
+		return C.CF_OK
+	})
+	if secret {
 		why = "the value is not of its type"
 	}
 	place := c.Where(key)

@@ -46,6 +46,9 @@ Console.WriteLine(cfg.Explain("server.port"));
 The environment is captured when `Env` is called. In the example,
 `MYAPP_SERVER__PORT` supplies `server.port`; the double underscore becomes a dot.
 
+A `decimal` is read from the document's own digits, not through a `double`; its
+range is compared as a `double`, as the contract has it.
+
 ## Microsoft.Extensions.Configuration
 
 `ConfigForge.Extensions.Configuration` is a provider of it, an assembly of its

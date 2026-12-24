@@ -32,14 +32,16 @@ typedef struct em_rule {
     cf_bool         table; /* a document had one there, and no text */
 } em_rule;
 
-/* A document that was opened and is to be a text again. */
+/* A document that was opened, and is to be a text again unless its rule promotes it. */
 typedef struct em_open {
-    struct em_open* next; /* the inner document's is before the outer's */
+    struct em_open* next;
     cv_node*        node;
     const em_rule*  rule;
-    cf_value        was; /* what it was opened from, when `whole` */
+    cf_value        was;  /* what it was opened from, when `whole` */
+    unsigned long   deep; /* of `node` in its tree, when it is written */
     cf_bool         whole;
     cf_bool         textual;
+    cf_bool         closed;
 } em_open;
 
 typedef struct em_set {
@@ -50,8 +52,10 @@ typedef struct em_set {
     size_t        bytes;
     unsigned long docs;
     unsigned      reached;
-    cf_bool       anew; /* each is written again, unchanged or not (redact) */
-    cf_bool       nomem;
+    cf_bool       anew;  /* each is written again, unchanged or not (redact, select) */
+    cf_bool       quiet; /* what a reader says of a document is not shown: it may quote
+                            the document */
+    cf_bool nomem;
 } em_set;
 
 /* What the usage of a command that takes the options ends with. */
@@ -75,8 +79,15 @@ int em_all(const em_set* s);
 /* `part` got the value at `path`: the opened documents on the way to it are documents
    in `part` too. False when there is no memory. */
 cf_bool em_follow(em_set* s, const cv_tree* part, const char* path);
-/* The codec of the innermost opened document that `path` goes into, else `outer`. */
-const cf_codec* em_codec(const em_set* s, const char* path, const cf_codec* outer);
+/* The codec of the innermost opened document that `n` is, or is in; else `outer`. */
+const cf_codec* em_codec(const em_set* s, const cv_node* n, const cf_codec* outer);
+/* The notes about the formats (codec_notes) for each document that became a part of one
+   written to `to`. */
+void em_promoted(const em_set* s, const cf_codec* to);
+/* What the reader of `codec` says is wrong with a document called `name`, as a line on
+   stderr. */
+void em_refused(const em_set* s, const cf_error* err, const char* name,
+                const cf_codec* codec);
 /* The opened documents under `root` as texts again: one in which nothing was changed
    as the text it was. `t` is the tree whose member table is the newest. 0, or the exit
    code with the reason on stderr. */

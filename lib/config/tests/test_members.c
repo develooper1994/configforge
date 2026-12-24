@@ -437,6 +437,174 @@ static void test_definitions(void) {
     cf_error_clear(&err);
 }
 
+/* ------------------------------------------------------------------ *
+ * Whose the list is, when a policy, a refused value or a table without a
+ * member is in it
+ * ------------------------------------------------------------------ */
+
+static void policed(cf_builder* b, cf_type type, const char* key,
+                    const char* const* policy) {
+    cf_def d;
+
+    cf_def_init(&d, type, key);
+    d.policy = policy;
+    cf_builder_define(b, &d);
+}
+
+static cf_config* made(cf_builder* b, cf_error* err) {
+    cf_config* c = cf_builder_create(b, err);
+
+    check(c != NULL, err->message);
+    cf_error_clear(err);
+    return c;
+}
+
+static void test_policy(void) {
+    static const char* const file_first[] = {"file", "env", NULL};
+    static const cf_pair     file[]       = {{"u.0.host", "file"}, {"u.count", "1"}};
+    static const cf_pair     env[]        = {{"u.0.host", "env"}};
+    static const cf_pair     whole[]      = {{"u.0.host", "env"}, {"u.count", "1"}};
+    cf_error                 err          = CF_ERROR_INIT;
+    cf_builder*              b            = cf_build(NULL);
+    cf_config*               c;
+    char                     why[1024];
+
+    policed(b, CF_TYPE_TEXT, "u.*.host", file_first);
+    cf_builder_memory(b, "file", CF_RANK_USER_FILE, file, N(file));
+    cf_builder_memory(b, "env", CF_RANK_ENV, env, N(env));
+    c = made(b, &err);
+    check_text(cf_get_text(c, "u.0.host", ""), "file", "a member's policy holds");
+    cf_explain(c, "u.0.host", why, sizeof why);
+    has(why, "policy puts file first", "and explain() says so");
+    check(strstr(why, "selected: ") == NULL, "of the one that lost");
+    cf_config_free(c);
+
+    /* A list that is replaced: the policy is among what is left. */
+    b = cf_build(NULL);
+    policed(b, CF_TYPE_TEXT, "u.*.host", file_first);
+    cf_builder_memory(b, "file", CF_RANK_USER_FILE, file, N(file));
+    cf_builder_memory(b, "env", CF_RANK_ENV, whole, N(whole));
+    c = made(b, &err);
+    check_text(cf_get_text(c, "u.0.host", ""), "env", "of the list that is there");
+    cf_config_free(c);
+}
+
+/* A list in an element of a list that is replaced goes with it, its defaults too. */
+static void test_replaced(void) {
+    static const cf_pair low[]  = {{"upstream.0.host", "a"},
+                                   {"upstream.0.path.0.name", "/"},
+                                   {"upstream.0.path.count", "1"},
+                                   {"upstream.count", "1"}};
+    static const cf_pair high[] = {{"upstream.0.host", "b"}, {"upstream.count", "1"}};
+    cf_error             err    = CF_ERROR_INIT;
+    cf_config*           c      = from(low, N(low), high, N(high), &err);
+
+    check(c != NULL, err.message);
+    check_text(cf_get_text(c, "upstream.0.host", ""), "b", "the list above");
+    check(!cf_has(c, "upstream.0.path.0.max") && !cf_has(c, "upstream.0.path.count"),
+          "without the list of the one below");
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
+/* A table that no member is left of is a table still, whatever its members were. */
+static void test_empty_tables(void) {
+    static const cf_pair low[] = {
+        {"u.0.host", "x"}, {"u.1.host", "y"}, {"u.count", "2"}};
+    static const cf_pair high[] = {{"u.0.host", "a"}, {"u.count", "2"}};
+    static const cf_pair past[] = {{"u.5.host", "x"}};
+    static const cf_pair late[] = {{"u.1.host", "b"}, {"u.count", "2"}};
+    static const cf_pair word[] = {{"u.count", "x"}};
+    static const cf_pair gap[]  = {
+        {"u.0.host", "a"}, {"u.7.host", "b"}, {"u.count", "2"}, {"u.note", "n"}};
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_build(NULL);
+    cf_config*  c;
+    cf_def      d;
+
+    member(b, CF_TYPE_TEXT, "u.*.host", 0, NULL);
+    member(b, CF_TYPE_INT, "u.*.port", 0, "80");
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, low, N(low));
+    cf_builder_memory(b, "high", CF_RANK_ENV, high, N(high));
+    c = made(b, &err);
+    check(cf_get_int(c, "u.count", 0) == 2 && !cf_has(c, "u.1.host") &&
+              cf_get_int(c, "u.1.port", 0) == 80,
+          "over a table that a source below had");
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    member(b, CF_TYPE_TEXT, "u.*.host", 0, NULL);
+    member(b, CF_TYPE_INT, "u.*.port", 0, "80");
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, high, N(high));
+    cf_builder_memory(b, "high", CF_RANK_ENV, past, N(past));
+    c = made(b, &err);
+    check(cf_get_int(c, "u.1.port", 0) == 80 && !cf_has(c, "u.5.host"),
+          "beside one past the end");
+    cf_config_free(c);
+
+    /* A length that is refused leaves the list to the source below. */
+    b = cf_build(NULL);
+    member(b, CF_TYPE_TEXT, "u.*.host", 0, NULL);
+    member(b, CF_TYPE_INT, "u.*.port", 0, "80");
+    cf_def_init(&d, CF_TYPE_INT, "u.count");
+    d.on_invalid = CF_INVALID_FALLBACK;
+    cf_builder_define(b, &d);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, late, N(late));
+    cf_builder_memory(b, "high", CF_RANK_ENV, word, N(word));
+    c = made(b, &err);
+    check(cf_get_int(c, "u.0.port", 0) == 80, "whose empty table has its default");
+    cf_config_free(c);
+
+    /* What stands beside the elements does not make the list a table. */
+    b = cf_build(NULL);
+    member(b, CF_TYPE_TEXT, "u.*.host", CF_REQUIRED, NULL);
+    cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, gap, N(gap));
+    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_REQUIRED,
+          "a gap beside an unknown key");
+    check_text(err.key, "u.1.host", "is the table that is not there");
+    cf_error_clear(&err);
+}
+
+static void test_said(void) {
+    static const cf_pair secret[] = {{"u.0.host", "a"}, {"u.count", "31337"}};
+    static char          name[CF_KEY_MAX];
+    static char          at[CF_KEY_MAX];
+    cf_pair              deep[2];
+    cf_error             err = CF_ERROR_INIT;
+    cf_builder*          b   = cf_build(NULL);
+    cf_config*           c;
+    size_t               n;
+
+    member(b, CF_TYPE_TEXT, "u.*.host", 0, NULL);
+    cf_builder_int(b, "u.count", 0, 0, 100000, CF_SENSITIVE);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, secret, N(secret));
+    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_VALIDATE,
+          "a secret length that is not the list's");
+    check(strstr(err.message, "31337") == NULL, "is not shown");
+    cf_error_clear(&err);
+
+    /* A default whose key does not fit: past the end it is nothing, and in the list
+       it is a key that is too long. */
+    n = cf_fmt(name, sizeof name, "u.*.");
+    memset(&name[n], 'm', (sizeof name / 2u) - n);
+    n = cf_fmt(at, sizeof at, "u.");
+    memset(&at[n], '1', sizeof name / 2u);
+    (void)cf_fmt(&at[n + (sizeof name / 2u)], sizeof at - n - (sizeof name / 2u),
+                 ".host");
+    deep[0].key   = at;
+    deep[0].value = "x";
+    deep[1].key   = "u.count";
+    deep[1].value = "1";
+    b             = cf_build(NULL);
+    member(b, CF_TYPE_TEXT, "u.*.host", 0, NULL);
+    member(b, CF_TYPE_INT, name, 0, "80");
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, deep, 2u);
+    c = made(b, &err);
+    check(cf_get_int(c, "u.count", 0) == 1, "an index past the end is not a refusal");
+    cf_config_free(c);
+}
+
 int main(void) {
     test_read();
     test_refused();
@@ -445,6 +613,10 @@ int main(void) {
     test_values();
     test_length();
     test_definitions();
+    test_policy();
+    test_replaced();
+    test_empty_tables();
+    test_said();
 #if CF_WITH_JSON && CF_WITH_SCHEMA
     test_schema();
 #endif

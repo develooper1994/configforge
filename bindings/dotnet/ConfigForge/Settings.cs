@@ -192,8 +192,9 @@ internal sealed class Scalar
         }
     }
 
-    /// <summary>The key's value. False when it has none.</summary>
-    internal bool Read(Config c, string key, bool secret, out object? value)
+    /// <summary>The key's value. False when it has none. <paramref name="initial"/> is
+    /// its default, of which the contract has what a double holds.</summary>
+    internal bool Read(Config c, string key, bool secret, object? initial, out object? value)
     {
         value = null;
         if (!c.Has(key))
@@ -215,7 +216,9 @@ internal sealed class Scalar
                 value = Convert_(c, key, secret, () => TimeSpan.FromTicks(checked(c.GetInt(key) * TimeSpan.TicksPerMillisecond)));
                 return true;
             case Kind.Real:
-                value = Convert_(c, key, secret, () => Narrow(c.GetReal(key)));
+                value = Convert_(c, key, secret, () => Type == typeof(decimal)
+                    ? Exact(c, key, initial)
+                    : Narrow(c.GetReal(key)));
                 return true;
             case Kind.Enumeration:
                 value = Convert_(c, key, secret, () => Named(c.GetText(key)));
@@ -224,6 +227,21 @@ internal sealed class Scalar
                 value = Convert_(c, key, secret, () => Make(c.GetText(key)));
                 return true;
         }
+    }
+
+    // A decimal has more digits than a double: they are in the document's text.
+    private static object Exact(Config c, string key, object? initial)
+    {
+        double r = c.GetReal(key);
+        if (initial is decimal d && Convert.ToDouble(d) == r && c.Where(key) == "default")
+        {
+            return d;
+        }
+        const NumberStyles style = NumberStyles.Float;
+        string? text = c.NumberText(key)?.Replace("_", "", StringComparison.Ordinal);
+        return decimal.TryParse(text, style, CultureInfo.InvariantCulture, out decimal exact)
+            ? exact
+            : decimal.Parse(r.ToString("R", CultureInfo.InvariantCulture), style, CultureInfo.InvariantCulture);
     }
 
     private object Narrow(double r)
@@ -292,17 +310,18 @@ internal sealed class Setting
         string key = KeyAt(at);
         if (!List)
         {
-            return Item.Read(c, key, Secret, out object? v) ? v : null;
+            return Item.Read(c, key, Secret, Default, out object? v) ? v : null;
         }
         if (!c.TryGetInt(key + ".count", out long n))
         {
             return null;
         }
         var array = Array.CreateInstance(Item.Type, checked((int)n));
+        object[] own = Default is IEnumerable all ? all.Cast<object>().ToArray() : [];
         for (int i = 0; i < array.Length; ++i)
         {
             string one = key + "." + i.ToString(CultureInfo.InvariantCulture);
-            if (!Item.Read(c, one, Secret, out object? v))
+            if (!Item.Read(c, one, Secret, i < own.Length ? own[i] : null, out object? v))
             {
                 throw Config.Refused(1, one); // CF_E_KEY
             }
@@ -495,7 +514,9 @@ internal sealed class Contract
             throw Wrong(prefix.TrimEnd('.'), $"no configuration value is a {t.Name}; give it a static Parse(string)");
         }
         List<Type> inside = [.. within, t];
-        if (!t.IsValueType && t.GetConstructor(Type.EmptyTypes) is null)
+        // A struct can be made without its constructor, and has then none of the
+        // defaults that a record struct's parameters give.
+        if (t.GetConstructor(Type.EmptyTypes) is null && (!t.IsValueType || t.GetConstructors().Length > 0))
         {
             constructor = t.GetConstructors().OrderByDescending(c => c.GetParameters().Length).FirstOrDefault()
                 ?? throw Wrong(prefix.TrimEnd('.'), $"a {t.Name} has no public constructor");
@@ -563,12 +584,20 @@ internal sealed class Contract
                 {
                     throw Wrong(key, "how many tables there may be is MinLength and MaxLength");
                 }
+                if (Say<SecretAttribute>() is not null)
+                {
+                    throw Wrong(key, "a list of tables is no secret; their properties are");
+                }
                 m.Tables = new Contract(element, null, key + ".*.", inside);
                 item = Scalar.Of(typeof(long))!;
             }
         }
         if (item is null)
         {
+            if (Say<SecretAttribute>() is not null || Say<RestartAttribute>() is not null || Say<RangeAttribute>() is not null)
+            {
+                throw Wrong(key, "a section is not marked; its properties are");
+            }
             m.Section = new Contract(t, value, key + ".", inside);
             members.Add(m);
             return;
@@ -659,10 +688,17 @@ internal sealed class Contract
     private static ArgumentException Wrong(string key, string why) =>
         new($"configforge: {(key.Length > 0 ? key : "the type")}: {why}");
 
-    internal void Define(IntPtr builder, Pins pins)
+    internal unsafe void Define(IntPtr builder, Pins pins)
     {
         foreach (Member m in members)
         {
+            if (m.Setting?.Item.Type == typeof(decimal))
+            {
+                NativeNumbers o;
+                Native.cf_number_options_init(&o);
+                o.KeepText = 1;
+                _ = Native.cf_builder_numbers(builder, &o);
+            }
             m.Section?.Define(builder, pins);
             m.Tables?.Define(builder, pins);
             if (m.Tables is not null && !m.Measured)
@@ -717,6 +753,6 @@ internal sealed class Contract
             }
             return m.Setting.Collection(all);
         }
-        return v is null && m.Setting.Required ? throw Config.Refused(5, m.Setting.Key) /* CF_E_REQUIRED */ : v;
+        return v is null && m.Setting.Required ? throw Config.Refused(5, m.Setting.KeyAt(at)) /* CF_E_REQUIRED */ : v;
     }
 }

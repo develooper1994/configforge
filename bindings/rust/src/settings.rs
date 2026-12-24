@@ -661,6 +661,14 @@ pub fn define_tables<T: Settings>(
         definition(&mut b, key, "a struct inside itself".to_string());
         return b;
     }
+    if spec.flags & flag::SENSITIVE != 0 {
+        definition(
+            &mut b,
+            key,
+            "a list of structs is not sensitive; their fields are".to_string(),
+        );
+        return b;
+    }
     if dflt.is_none() || spec.range.is_some() || spec.flags != 0 || !spec.doc.is_empty() {
         let mut def = Def::new(sys::CF_TYPE_INT, &format!("{key}.count"));
         def.flags = spec.flags | if dflt.is_none() { flag::REQUIRED } else { 0 };

@@ -3063,8 +3063,12 @@ template <typename S> class definer {
         for (const chain* c = &within_; c != nullptr; c = c->up) {
             itself = itself || c->id == type_id<T>();
         }
-        if (itself || !s.why.empty()) {
-            refuse_definition(b_, err_, key, itself ? "a struct inside itself" : s.why);
+        if (itself || !s.why.empty() || (s.bits & CF_SENSITIVE) != 0u) {
+            refuse_definition(b_, err_, key,
+                              itself           ? "a struct inside itself"
+                              : !s.why.empty() ? s.why
+                                               : "a list of structs is not secret; "
+                                                 "their members are");
             return;
         }
         define_length(b_, key + ".count", s);

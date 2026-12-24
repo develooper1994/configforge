@@ -157,7 +157,7 @@ int em_ready(em_set* s) {
     return 0;
 }
 
-/* `node`, which `rule` says is a document, remembered: the last one first. */
+/* `node`, which `rule` says is a document, remembered. */
 static em_open* em_note(em_set* s, cf_arena* ar, cv_node* node, const em_rule* rule) {
     em_open* o = (em_open*)cf_arena_calloc(ar, sizeof *o);
 
@@ -221,8 +221,7 @@ static int em_read(em_set* s, cv_tree* t, em_rule* r, cv_node* n) {
     cf_blob_mem(&blob, n->value.u.t.p, n->value.u.t.n, (name != NULL) ? name : r->path);
     rc = cv_read_beside(t, &blob, r->codec, &made, &err);
     if (rc != 0) {
-        fprintf(stderr, "%s: ", s->cmd);
-        tool_line(stderr, err.message);
+        em_refused(s, &err, blob.name, r->codec);
         return rc;
     }
     made.root->name = n->name;
@@ -234,10 +233,7 @@ static int em_read(em_set* s, cv_tree* t, em_rule* r, cv_node* n) {
     r->opened = CF_TRUE;
     em_line(r, &n->value);
     s->reached = (r->depth > s->reached) ? r->depth : s->reached;
-    if (r->promote) {
-        return 0;
-    }
-    o = em_note(s, t->ar, made.root, r);
+    o          = em_note(s, t->ar, made.root, r);
     if (o == NULL) {
         return 2;
     }
@@ -315,15 +311,41 @@ cf_bool em_follow(em_set* s, const cv_tree* part, const char* path) {
     return CF_TRUE;
 }
 
-const cf_codec* em_codec(const em_set* s, const char* path, const cf_codec* outer) {
-    const em_rule* r;
+const cf_codec* em_codec(const em_set* s, const cv_node* n, const cf_codec* outer) {
+    for (; n != NULL; n = n->parent) {
+        const em_open* o = s->open;
 
-    for (r = s->rules; r != NULL; r = r->next) {
-        if (em_within(path, r->path) && strcmp(path, r->path) != 0) {
-            outer = r->codec;
+        while (o != NULL && o->node != n) {
+            o = o->next;
+        }
+        if (o != NULL) {
+            return o->rule->codec;
         }
     }
     return outer;
+}
+
+void em_promoted(const em_set* s, const cf_codec* to) {
+    const em_rule* r;
+
+    for (r = s->rules; r != NULL; r = r->next) {
+        if (r->promote && r->opened) {
+            codec_notes(s->cmd, to, r->codec, r->path);
+        }
+    }
+}
+
+void em_refused(const em_set* s, const cf_error* err, const char* name,
+                const cf_codec* codec) {
+    fprintf(stderr, "%s: ", s->cmd);
+    if (!s->quiet || err->code == (int)CF_E_MEMORY) {
+        tool_line(stderr, err->message);
+        return;
+    }
+    fprintf(stderr, "%s:%lu:%lu: this is no %s; what is wrong with it is not shown, ",
+            name, (unsigned long)err->where.line, (unsigned long)err->where.col,
+            codec->name);
+    fputs("since that can quote the document: codec check says it\n", stderr);
 }
 
 /* Whether `n` is still in the document `root`. */
@@ -339,15 +361,18 @@ static cf_bool em_in(const cv_node* n, const cv_node* root) {
 /* Whether the text it was opened from still says all that is in it. */
 static cf_bool em_same(const em_open* o, cv_tree* t) {
     static cf_error err = CF_ERROR_INIT; /* the frames stay under 2 KB */
-    cv_tree         again;
-    cf_blob         blob;
+    /* A format that can write a word without quotes means something by them. */
+    const cf_bool bare =
+        ((o->rule->codec->caps & CF_CODEC_COMPACT) != 0u) ? CF_TRUE : CF_FALSE;
+    cv_tree again;
+    cf_blob blob;
 
     if (!o->whole) {
         return CF_FALSE;
     }
     cf_blob_mem(&blob, o->was.u.t.p, o->was.u.t.n, o->rule->path);
     return (cv_read_beside(t, &blob, o->rule->codec, &again, &err) == 0 &&
-            et_same(t, again.root, o->node))
+            et_same(t, again.root, o->node, bare))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -380,6 +405,7 @@ static int em_write(const em_set* s, const em_open* o, cv_tree* t) {
         n->value   = o->was;
         n->textual = o->textual;
     } else {
+        codec_notes(s->cmd, o->rule->codec, o->rule->codec, o->rule->path);
         inner.root = n;
         n->parent  = NULL;
         n->name    = NULL;
@@ -405,19 +431,38 @@ static int em_write(const em_set* s, const em_open* o, cv_tree* t) {
     return 0;
 }
 
-int em_close(em_set* s, cv_tree* t, const cv_node* root) {
-    const em_open* o;
+/* The deepest of the documents in `root` that are not texts yet, or NULL. */
+static em_open* em_deepest(const em_set* s, const cv_node* root) {
+    em_open* most = NULL;
+    em_open* o;
 
     for (o = s->open; o != NULL; o = o->next) {
-        if (em_in(o->node, root)) {
-            const int rc = em_write(s, o, t);
-
-            if (rc != 0) {
-                return rc;
-            }
+        if (!o->closed && !o->rule->promote && (most == NULL || o->deep > most->deep) &&
+            em_in(o->node, root)) {
+            most = o;
         }
     }
-    return 0;
+    return most;
+}
+
+/* An outer document is written when those in it are texts, wherever an operation has
+   put them: from the deepest up. */
+int em_close(em_set* s, cv_tree* t, const cv_node* root) {
+    em_open* o;
+    int      rc = 0;
+
+    for (o = s->open; o != NULL; o = o->next) {
+        const cv_node* n = o->node;
+
+        for (o->deep = 0ul; n != NULL; n = n->parent) {
+            ++o->deep;
+        }
+    }
+    for (o = em_deepest(s, root); rc == 0 && o != NULL; o = em_deepest(s, root)) {
+        rc        = em_write(s, o, t);
+        o->closed = CF_TRUE;
+    }
+    return rc;
 }
 
 void em_say(const em_set* s) {

@@ -146,6 +146,7 @@ static int cb_merge(char** in, int n, cb_args* a, cf_arena* ar) {
     }
     if (rc == 0) {
         rc = em_all(&a->em);
+        em_promoted(&a->em, a->out.codec);
     }
     if (rc == 0 && m.n != 0u) {
         cb_conflicts((a->dry_run && a->rule != ET_ERROR) ? stdout : stderr, &m);

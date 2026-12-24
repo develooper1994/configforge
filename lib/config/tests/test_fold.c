@@ -181,20 +181,14 @@ static void quota_release(void* ctx, void* p) {
     free(p);
 }
 
-static void test_memory(void) {
-    static char  text[8192];
-    size_t       n = 0u;
-    int          i;
-    long         k;
-    cf_bool      done = CF_FALSE;
+/* The document is read when enough allocations are granted, and until then each
+   refusal is one of memory. */
+static void sweep(const char* text, size_t n, unsigned flags, const char* key) {
     cf_allocator a;
     quota        q;
+    cf_bool      done = CF_FALSE;
+    long         k;
 
-    n += cf_fmt(&text[n], sizeof text - n, "{\"The Table\": {");
-    for (i = 0; i < 200; ++i) {
-        n += cf_fmt(&text[n], sizeof text - n, "\"Name %d\": %d,\n", i, i);
-    }
-    n += cf_fmt(&text[n], sizeof text - n, "\"Z\": {}}}");
     a.alloc   = quota_alloc;
     a.release = quota_release;
     a.ctx     = &q;
@@ -205,10 +199,10 @@ static void test_memory(void) {
         q.left = k;
         cf_error_clear(&g_err);
         b = cf_build(&a);
-        (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, text, n, "json", FOLD);
+        (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, text, n, "json", flags);
         c = cf_builder_create(b, &g_err);
         if (c != NULL) {
-            check(cf_get_int(c, "the_table.name_199", 0) == 199, "read at last");
+            check(cf_get_int(c, key, 0) == 199, "read at last");
             done = CF_TRUE;
         } else if (g_err.code != CF_E_MEMORY) {
             check(CF_FALSE, g_err.message);
@@ -219,6 +213,70 @@ static void test_memory(void) {
     }
     check(done && k > 3, "the sweep reached an end");
 }
+
+static void test_memory(void) {
+    static char text[8192];
+    size_t      n = 0u;
+    int         i;
+    int         most;
+
+    n += cf_fmt(&text[n], sizeof text - n, "{\"The Table\": {");
+    for (i = 0; i < 200; ++i) {
+        n += cf_fmt(&text[n], sizeof text - n, "\"Name %d\": %d,\n", i, i);
+    }
+    n += cf_fmt(&text[n], sizeof text - n, "\"Z\": {}}}");
+    sweep(text, n, FOLD, "the_table.name_199");
+    /* The length of an array is put there when it ends, and may be what there is
+       no room for. */
+    for (most = 16; most <= 128; most += 16) {
+        n = cf_fmt(text, sizeof text, "{\"a\":[");
+        for (i = 1; i < most; ++i) {
+            n += cf_fmt(&text[n], sizeof text - n, "1,");
+        }
+        n += cf_fmt(&text[n], sizeof text - n, "199]}");
+        (void)cf_fmt(&text[n + 1u], sizeof text - n - 1u, "a.%d", most - 1);
+        sweep(text, n, 0u, &text[n + 1u]);
+    }
+}
+
+/* A file is read with the flag when it is read without it. */
+static void test_deep_names(void) {
+    static char text[1500u * (CF_KEY_MAX + 32u)];
+    size_t      n = 0u;
+    int         i;
+    int         k;
+    cf_builder* b = cf_build(NULL);
+    cf_config*  c;
+
+    n += cf_fmt(&text[n], sizeof text - n, "{");
+    for (i = 0; i < 1500; ++i) {
+        n += cf_fmt(&text[n], sizeof text - n, "%s\"", (i != 0) ? "," : "");
+        for (k = 0; k < (CF_KEY_MAX / 2) - 28; ++k) {
+            n += cf_fmt(&text[n], sizeof text - n, "a.");
+        }
+        n += cf_fmt(&text[n], sizeof text - n, "b%d\":%d", i, i);
+    }
+    n += cf_fmt(&text[n], sizeof text - n, "}");
+    cf_error_clear(&g_err);
+    (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, text, n, "json", FOLD);
+    c = cf_builder_create(b, &g_err);
+    check(c != NULL, g_err.message);
+    cf_config_free(c);
+}
+
+#if CF_WITH_YAML
+static void test_merge_key(void) {
+    static const char text[] = "x:\n  <<: {A: 1}\n  B: 2\n";
+    cf_builder*       b      = cf_build(NULL);
+
+    cf_error_clear(&g_err);
+    (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, text, sizeof text - 1u,
+                              "yaml", FOLD);
+    check(cf_builder_create(b, &g_err) == NULL, "a merge is not a key '_'");
+    has(g_err.message, "not a valid key", "but refused, as without the flag");
+    cf_error_clear(&g_err);
+}
+#endif
 
 #if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 static void test_files(void) {
@@ -300,6 +358,10 @@ int main(void) {
 #if CF_WITH_JSON
     test_sources();
     test_memory();
+    test_deep_names();
+#if CF_WITH_YAML
+    test_merge_key();
+#endif
 #if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
     test_files();
 #endif

@@ -19,7 +19,7 @@ import logging
 from typing import Any, Callable
 
 from . import _native as n
-from ._config import Builder, Config, Error, log_sink
+from ._config import Builder, Config, Error, _raise_on, log_sink
 
 
 class Mode(enum.IntEnum):
@@ -87,6 +87,7 @@ class Live:
         o.probation = n.fit(probation, ctypes.c_uint)
         e = n.new_error()
         self._l = n.lib.cf_live_open_with(ctypes.byref(o), ctypes.byref(e))
+        _raise_on(self._kept)
         if not self._l:
             raise self._error(e)
 
@@ -99,9 +100,10 @@ class Live:
             return None
         # The library copies every name and path, and reads the rest only
         # while it creates: an earlier build's strings can go. Its log
-        # functions cannot - a snapshot built with one may still call it.
+        # functions and checks cannot - a snapshot built with one may still
+        # call it, or one derived from that.
         for old in self._kept:
-            old.items[:] = [x for x in old.items if isinstance(x, n.LOG_FN)]
+            old.items[:] = [x for x in old.items if isinstance(x, (n.LOG_FN, n.VALUE_CHECK_FN))]
         self._kept[:] = [k for k in self._kept if k.items]
         self._kept.append(keep)
         return raw
@@ -130,6 +132,7 @@ class Live:
         return err
 
     def _result(self, r: int, e: n.cf_error) -> Reload:
+        _raise_on(self._kept)
         if r < 0:
             raise self._error(e)
         return Reload(r)

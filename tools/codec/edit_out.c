@@ -64,8 +64,10 @@ int eo_encode(cv_tree* t, const cf_codec* to, const char* cmd, const char* where
               unsigned encode_flags, cf_blob* out) {
     static cf_error err = CF_ERROR_INIT; /* the frames stay under 2 KB */
     cv_result       res;
-    int             rc = cv_write(t, to, &res, encode_flags, &err);
+    int             rc;
 
+    cv_emptied(t->ar, t->root, to, cmd);
+    rc = cv_write(t, to, &res, encode_flags, &err);
     if (rc != 0 && rc != 3) {
         fprintf(stderr, "%s: ", cmd);
         tool_line(stderr, err.message);

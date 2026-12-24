@@ -292,10 +292,10 @@ typedef struct cf_defset {
     const char** open_prefixes; /* grown in the arena, first 8 then doubled */
     size_t       open_count;
     size_t       open_capacity;
-    size_t       open_limit; /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
-    struct cf_list_projection* lists;
-    struct cf_member_table*    tables; /* lists whose members have "*" keys, or NULL */
-    cf_bool partial; /* write authorization checks only the supplied keys */
+    size_t       open_limit;   /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
+    struct cfi_lists* lists;   /* of values, or NULL */
+    struct cfi_lists* tables;  /* whose members have "*" keys, or NULL */
+    cf_bool           partial; /* write authorization checks only the supplied keys */
     /* Built before the program runs: a source of its run may still give a
        required key, so one with no value is not refused (gen build, D-206). */
     cf_bool open_run;
@@ -532,7 +532,28 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
 
 /* A table in a list, members.c. Internal (D-270). */
-cf_def*       cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen);
+cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen);
+
+/* What a declared list's length is, and an element of a list of values; the
+   list's own key is count.key[0, keylen). */
+struct cf_list_projection {
+    cf_def count;
+    cf_def item;
+    size_t keylen;
+};
+
+/* Lists by their keys: open addressing, under half full. */
+struct cfi_lists {
+    struct cf_list_projection** slots;
+    size_t                      cap;
+    size_t                      count;
+};
+
+cf_bool                          cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
+                                               struct cf_list_projection* p);
+const struct cf_list_projection* cfi_lists_find(const struct cfi_lists* set,
+                                                const char* key, size_t n);
+
 cf_bool       cfi_member_key(const char* key);
 cf_bool       cfi_member_key_valid(const char* key, size_t n);
 size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
@@ -661,6 +682,11 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
 /* CF_RANK_DEFAULT, for what is below cf_source.h. */
 #define CFI_DEFAULT_RANK 40
 
+/* The winner of `e` among those that can win: the policy of `d`, which may be
+   NULL, or else the rank says which. */
+void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
+                      cf_arena* arena);
+
 /* A declared list whose elements are all there, as its length says. */
 cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
                        cf_bool* default_used, cf_error* err);
@@ -669,9 +695,11 @@ cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* c
 CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
 
 /* The three steps of a contract for tables in lists, run where ds->tables is
-   set: before the contract, before arrays are cut, and after. */
+   set: before the contract, before arrays are cut, and after; and whether an
+   entry is the length of such a list. */
 cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err);
-void    cfi_members_own(cf_keyspace* ks, const cf_defset* ds);
+void    cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names);
+cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e);
 cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
                           cf_apply_report* report, cfi_errors* errors, cf_error* err);
 

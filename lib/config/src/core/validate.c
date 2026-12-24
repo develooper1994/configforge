@@ -1104,6 +1104,27 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
     e->selected = best;
 }
 
+void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
+                      cf_arena* arena) {
+    cf_candidate* c;
+
+    e->selected = NULL;
+    for (c = e->chain; c != NULL; c = c->next) {
+        if (!cf_outcome_can_win(c->outcome)) {
+            continue;
+        }
+        if (e->selected == NULL) {
+            c->outcome  = CF_OUT_SELECTED;
+            e->selected = c;
+        } else {
+            c->outcome = CF_OUT_SHADOWED;
+        }
+    }
+    if ((d != NULL) && (d->policy != NULL)) {
+        apply_policy(e, d, names, arena);
+    }
+}
+
 /* ------------------------------------------------------------------ *
  * The length of an array
  *
@@ -1219,7 +1240,9 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
         }
         ++last;
     }
-    for (i = first; i < last; ++i) {
+    /* A contract says that it is a list, whatever stands beside its elements. */
+    for (i = (ds->tables != NULL && cfi_members_length(ds, length)) ? last : first;
+         i < last; ++i) {
         const cf_entry* m = cf_ks_at(ks, i);
         if (m->selected != NULL && array_member(m, plen + 1, &n) == ARRAY_OTHER) {
             return;
@@ -1661,7 +1684,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
        was cut then fails as naming a key with no value, and does not
        read what a program asking for that key would not get. */
     if (whole && ds->tables != NULL && !ds->partial) {
-        cfi_members_own(ks, ds);
+        cfi_members_own(ks, ds, names);
     }
     if (whole) {
         cut_arrays(ks, ds, names);

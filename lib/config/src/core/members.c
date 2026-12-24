@@ -25,13 +25,6 @@
 #define COUNT_TAIL ".count"
 #define COUNT_TAIL_LEN (sizeof(COUNT_TAIL) - 1u)
 
-/* A list of tables: what its length is, under "<list>.count". */
-struct cf_member_table {
-    cf_def                  count;
-    size_t                  keylen; /* the list's own */
-    struct cf_member_table* next;
-};
-
 /* ------------------------------------------------------------------ *
  * Keys
  * ------------------------------------------------------------------ */
@@ -124,21 +117,17 @@ size_t cfi_member_pattern(const char* key, size_t n, char* out, size_t cap) {
     return (found != CF_FALSE) ? k : 0u;
 }
 
-static const struct cf_member_table* table_of(const cf_defset* ds, const char* list,
-                                              size_t n) {
-    const struct cf_member_table* t = ds->tables;
-
-    while ((t != NULL) && ((t->keylen != n) || (memcmp(t->count.key, list, n) != 0))) {
-        t = t->next;
-    }
-    return t;
+/* The list of tables key[0, n): what its length is, under "<list>.count". */
+static const struct cf_list_projection* table_of(const cf_defset* ds, const char* list,
+                                                 size_t n) {
+    return cfi_lists_find(ds->tables, list, n);
 }
 
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
-    char                          pattern[CF_KEY_MAX];
-    const struct cf_member_table* t  = NULL;
-    const char*                   as = key;
-    const cf_def*                 d  = NULL;
+    char                             pattern[CF_KEY_MAX];
+    const struct cf_list_projection* t  = NULL;
+    const char*                      as = key;
+    const cf_def*                    d  = NULL;
     const size_t len = cfi_member_pattern(key, n, pattern, sizeof pattern);
     size_t       k   = n;
 
@@ -188,8 +177,8 @@ const char* cfi_member_refused(const cf_def* d) {
 }
 
 /* The list of tables whose length the key is, or NULL. */
-static const struct cf_member_table* table_measured(const cf_defset* ds,
-                                                    const char* key, size_t n) {
+static const struct cf_list_projection* table_measured(const cf_defset* ds,
+                                                       const char* key, size_t n) {
     return ((n > COUNT_TAIL_LEN) &&
             (memcmp(&key[n - COUNT_TAIL_LEN], COUNT_TAIL, COUNT_TAIL_LEN) == 0))
                ? table_of(ds, key, n - COUNT_TAIL_LEN)
@@ -267,9 +256,9 @@ cf_bool cfi_member_defined(cf_defset* ds, const char* key) {
         const size_t to = segment_end(key, n, from);
 
         if ((key[from] == '*') && (table_of(ds, key, from - 1u) == NULL)) {
-            const size_t            len = from - 1u;
-            struct cf_member_table* t =
-                (struct cf_member_table*)cf_arena_calloc(ds->arena, sizeof *t);
+            const size_t               len = from - 1u;
+            struct cf_list_projection* t =
+                (struct cf_list_projection*)cf_arena_calloc(ds->arena, sizeof *t);
             char* length = (char*)cf_arena_alloc(ds->arena, len + sizeof COUNT_TAIL);
 
             if ((t == NULL) || (length == NULL)) {
@@ -282,8 +271,9 @@ cf_bool cfi_member_defined(cf_defset* ds, const char* key) {
             t->count.imin      = 0;
             t->count.imax      = CF_I64_MAX;
             t->keylen          = len;
-            t->next            = ds->tables;
-            ds->tables         = t;
+            if (!cfi_lists_add(ds->arena, &ds->tables, t)) {
+                return CF_FALSE;
+            }
         }
         from = to + 1u;
     }
@@ -408,7 +398,7 @@ cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d) {
 }
 
 /* Whether `e` is the length of a list of tables. */
-static cf_bool is_length(const cf_defset* ds, const cf_entry* e) {
+cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e) {
     char   pattern[CF_KEY_MAX];
     size_t n;
 
@@ -419,25 +409,35 @@ static cf_bool is_length(const cf_defset* ds, const cf_entry* e) {
     return ((n != 0u) && (table_measured(ds, pattern, n) != NULL)) ? CF_TRUE : CF_FALSE;
 }
 
-/* The length of a list of tables that `e` is, as its winner has it, before
-   or after that is an integer; 0 when it is none, or is not one yet. */
-static cf_u64 table_count(const cf_defset* ds, const cf_entry* e) {
-    cf_value v;
+/* The length that `c` gives a list, before or after it is an integer; 0 when it
+   is not one. */
+static cf_u64 length_of(const cf_candidate* c) {
+    cf_value v = c->value;
 
-    if ((e->selected == NULL) || !is_length(ds, e)) {
-        return 0u;
-    }
-    v = e->selected->value;
-    if ((v.type == CF_TYPE_TEXT) && ((e->selected->flags & CF_CAND_TEXTUAL) != 0u) &&
+    if ((v.type == CF_TYPE_TEXT) && ((c->flags & CF_CAND_TEXTUAL) != 0u) &&
         !cf_value_infer(v.u.t.p, v.u.t.n, &v)) {
         return 0u;
     }
     return ((v.type == CF_TYPE_INT) && (v.u.i > 0)) ? (cf_u64)v.u.i : 0u;
 }
 
-/* The elements that have an entry under a list's length, and a value where
-   that is asked. */
-static size_t elements_of(const cf_keyspace* ks, const cf_entry* length,
+/* Whether the index key[from, to) is below a length. */
+static cf_bool index_below(const char* key, size_t from, size_t to, cf_u64 length) {
+    cf_u64 index = 0u;
+    size_t i;
+
+    if ((to - from) > 19u) {
+        return CF_FALSE; /* past what a length may be */
+    }
+    for (i = from; i < to; ++i) {
+        index = (index * 10u) + ((cf_u64)(unsigned char)key[i] - (cf_u64)'0');
+    }
+    return (index < length) ? CF_TRUE : CF_FALSE;
+}
+
+/* The elements below `count` that have an entry under a list's length, and a value
+   where that is asked. */
+static size_t elements_of(const cf_keyspace* ks, const cf_entry* length, cf_u64 count,
                           cf_bool valued) {
     const size_t    n     = length->keylen - (COUNT_TAIL_LEN - 1u);
     size_t          k     = cf_ks_lower_bound(ks, length->key, n);
@@ -448,7 +448,8 @@ static size_t elements_of(const cf_keyspace* ks, const cf_entry* length,
     while ((e != NULL) && shares(length, e->key, n) && (e->keylen >= n)) {
         const size_t to = segment_end(e->key, e->keylen, n);
 
-        if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to)) {
+        if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
+            index_below(e->key, n, to, count)) {
             if (!shares(last, e->key, (to < e->keylen) ? (to + 1u) : to)) {
                 ++found;
             }
@@ -467,23 +468,38 @@ typedef struct empty_walk {
     char      key[CF_KEY_MAX];
     cf_u64    index;
     cf_u64    count;
+    cf_bool   valued; /* one with members that have no value is empty too */
 } empty_walk;
 
 /* Such elements in one configuration: a length is a few bytes, and this is
    the most that it can ask for. */
 #define EMPTY_TABLES_MAX 4096u
 
-static void empty_start(const cf_keyspace* ks, const cf_defset* ds,
-                        const cf_entry* length, size_t* room, empty_walk* w) {
-    const cf_u64 count = table_count(ds, length);
-    const size_t found = (count != 0u) ? elements_of(ks, length, CF_FALSE) : 0u;
+static void empty_start(cf_u64 count, cf_bool valued, empty_walk* w) {
+    w->index  = 0u;
+    w->count  = count;
+    w->valued = valued;
+}
 
-    w->index = 0u;
-    w->count = 0u;
-    if ((count > (cf_u64)found) && ((count - (cf_u64)found) <= (cf_u64)*room)) {
-        *room -= (size_t)(count - (cf_u64)found);
-        w->count = count;
+/* Whether the element key[0, n), which ends in a dot, has an entry of its own or of
+   a member, and a value where that is asked. */
+static cf_bool element_there(const cf_keyspace* ks, const char* key, size_t n,
+                             cf_bool valued) {
+    size_t          k = cf_ks_lower_bound(ks, key, n - 1u);
+    const cf_entry* e = cf_ks_at(ks, k);
+    cf_bool there = ((e != NULL) && (e->keylen == (n - 1u)) && shares(e, key, n - 1u) &&
+                     (!valued || (e->selected != NULL)))
+                        ? CF_TRUE
+                        : CF_FALSE;
+
+    k = cf_ks_lower_bound(ks, key, n);
+    e = cf_ks_at(ks, k);
+    while (!there && shares(e, key, n)) {
+        there = (!valued || (e->selected != NULL)) ? CF_TRUE : CF_FALSE;
+        ++k;
+        e = cf_ks_at(ks, k);
     }
+    return there;
 }
 
 static cf_bool empty_next(const cf_keyspace* ks, const cf_defset* ds,
@@ -498,12 +514,8 @@ static cf_bool empty_next(const cf_keyspace* ks, const cf_defset* ds,
         if (n >= sizeof w->key) {
             w->index = w->count;
         } else {
-            const cf_entry* e = cf_ks_at(ks, cf_ks_lower_bound(ks, w->key, n - 1u));
-
             ++w->index;
-            if (!((e != NULL) && (e->keylen == (n - 1u)) &&
-                  shares(e, w->key, n - 1u)) &&
-                !shares(cf_ks_at(ks, cf_ks_lower_bound(ks, w->key, n)), w->key, n)) {
+            if (!element_there(ks, w->key, n, w->valued)) {
                 w->m.key    = w->key;
                 w->m.keylen = n;
                 next        = element_at(ds, &w->m, list + 1u, n - 1u);
@@ -511,6 +523,36 @@ static cf_bool empty_next(const cf_keyspace* ks, const cf_defset* ds,
         }
     }
     return next;
+}
+
+/* The length up to which the empty elements of the list are given their defaults,
+   or 0. It is not settled yet: a winner that is refused leaves the list to a source
+   below, whose length counts too. What is past the end in the end is cut. `room` is
+   what the winners may ask for, `spare` the others. */
+static cf_u64 empty_length(const cf_keyspace* ks, const cf_defset* ds,
+                           const cf_entry* e, size_t* room, size_t* spare) {
+    const cf_candidate* c;
+    cf_u64              most = 0u;
+    cf_u64              cost = 0u;
+
+    if (!cfi_members_length(ds, e)) {
+        return 0u;
+    }
+    for (c = e->chain; c != NULL; c = c->next) {
+        const cf_u64 count = length_of(c);
+        size_t*      from  = (c == e->selected) ? room : spare;
+
+        if (count > most) {
+            const cf_u64 empty = count - (cf_u64)elements_of(ks, e, count, CF_FALSE);
+
+            if (empty <= (cf_u64)*from) {
+                *from -= (size_t)empty;
+                most = count;
+                cost = empty;
+            }
+        }
+    }
+    return (cost != 0u) ? most : 0u;
 }
 
 static cf_bool has_default(const cf_keyspace* ks, const char* key, size_t n) {
@@ -523,9 +565,11 @@ static cf_bool has_default(const cf_keyspace* ks, const char* key, size_t n) {
     return (c != NULL) ? CF_TRUE : CF_FALSE;
 }
 
+/* One whose key is longer than this configuration's may be is not given, and asked
+   for when it is known that the element is in the list. */
 static cf_bool default_add(cf_keyspace* ks, const char* key, size_t n,
                            const cf_value* v) {
-    return (has_default(ks, key, n) ||
+    return ((n > cfi_ks_key_limit(ks)) || has_default(ks, key, n) ||
             cf_ks_add_default(ks, key, n, CFI_DEFAULT_RANK, v))
                ? CF_TRUE
                : CF_FALSE;
@@ -541,22 +585,22 @@ static cf_bool member_default(cf_keyspace* ks, const member_at* m, const cf_def*
     cf_value count;
 
     if (n == 0u) {
-        return CF_FALSE;
+        return CF_TRUE;
     }
     if (d->list_mode == CF_LIST_NONE) {
         return default_add(ks, key, n, &d->default_value);
     }
     for (i = 0u; i < d->list_default_count; ++i) {
         k = cf_fmt(&key[n], sizeof key - n, ".%zu", i);
-        if ((k >= (sizeof key - n)) ||
+        if ((k < (sizeof key - n)) &&
             !default_add(ks, key, n + k, &d->list_defaults[i])) {
             return CF_FALSE;
         }
     }
     k = cf_fmt(&key[n], sizeof key - n, COUNT_TAIL);
     cf_value_int(&count, (cf_i64)d->list_default_count);
-    return ((k < (sizeof key - n)) && default_add(ks, key, n + k, &count)) ? CF_TRUE
-                                                                           : CF_FALSE;
+    return ((k >= (sizeof key - n)) || default_add(ks, key, n + k, &count)) ? CF_TRUE
+                                                                            : CF_FALSE;
 }
 
 static cf_bool element_defaults(cf_keyspace* ks, const cf_defset* ds,
@@ -583,6 +627,7 @@ cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err
     const size_t count  = cf_ks_count(ks);
     const size_t before = cf_ks_candidate_count(ks);
     size_t       room   = EMPTY_TABLES_MAX;
+    size_t       spare  = EMPTY_TABLES_MAX;
     member_at    m;
     empty_walk   w;
     size_t       i;
@@ -596,7 +641,7 @@ cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err
                 return CF_FALSE;
             }
         }
-        empty_start(ks, ds, e, &room, &w);
+        empty_start(empty_length(ks, ds, e, &room, &spare), CF_FALSE, &w);
         while (empty_next(ks, ds, e, &w)) {
             if (!element_defaults(ks, ds, &w.m, err)) {
                 return CF_FALSE;
@@ -616,7 +661,7 @@ cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err
 /* Whether `e` is the length of a list with a contract, settled. */
 static cf_bool table_length(const cf_defset* ds, const cf_entry* e) {
     return ((e->selected != NULL) && (e->selected->value.type == CF_TYPE_INT) &&
-            is_length(ds, e))
+            cfi_members_length(ds, e))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -635,31 +680,36 @@ static cf_bool is_below(const cf_candidate* c, const cf_candidate* list) {
                : CF_FALSE;
 }
 
-static void drop_below(cf_entry* e, const cf_candidate* list) {
+/* What of `e` is not of the list whose settled length is `list`, or of any when that
+   is NULL: what a source under the list's says, or a default for an element of a
+   list that nothing is left of. */
+static void drop_others(cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
+                        const cf_candidate* list, const cfi_names* names) {
     cf_candidate* c;
-    cf_candidate* chosen = NULL;
+    cf_bool       dropped = CF_FALSE;
 
     for (c = e->chain; c != NULL; c = c->next) {
-        if (cf_outcome_can_win(c->outcome)) {
-            if (is_below(c, list)) {
-                c->outcome = CF_OUT_TRUNCATED;
-                c->reason  = "of a list that a source above it replaces";
-            } else if (chosen == NULL) {
-                c->outcome = CF_OUT_SELECTED;
-                chosen     = c;
-            } else {
-                c->outcome = CF_OUT_SHADOWED;
-            }
+        if (cf_outcome_can_win(c->outcome) &&
+            ((list != NULL) ? is_below(c, list)
+                            : ((c->flags & CF_CAND_DEFAULT) != 0u))) {
+            c->outcome = CF_OUT_TRUNCATED;
+            c->reason  = (list != NULL) ? "of a list that a source above it replaces"
+                                        : "of a list that has no length";
+            dropped    = CF_TRUE;
         }
     }
-    e->selected = chosen;
+    if (dropped != CF_FALSE) {
+        cfi_entry_choose(e, cf_defset_find(ds, e->key, e->keylen), names,
+                         cf_ks_arena(ks));
+    }
 }
 
 /* A list comes whole from the source that has its length: a member that an
    element there leaves out is not taken from the element of the same index
    in a source below, which is another. What is above it changes members. An
-   outer list's length sorts after those in it, so it is met first. */
-void cfi_members_own(cf_keyspace* ks, const cf_defset* ds) {
+   outer list's length sorts after those in it, so it is met first, and a list
+   in an element that is replaced has no length when it is met itself. */
+void cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names) {
     size_t i = cf_ks_count(ks);
 
     while (i > 0u) {
@@ -667,20 +717,40 @@ void cfi_members_own(cf_keyspace* ks, const cf_defset* ds) {
 
         --i;
         length = cf_ks_at(ks, i);
-        if (table_length(ds, length)) {
+        if (((length->selected == NULL) ||
+             (length->selected->value.type == CF_TYPE_INT)) &&
+            cfi_members_length(ds, length)) {
             const size_t n = length->keylen - (COUNT_TAIL_LEN - 1u);
             size_t       k = cf_ks_lower_bound(ks, length->key, n);
             cf_entry*    e = cf_ks_at_mut(ks, k);
 
             while ((e != NULL) && shares(length, e->key, n)) {
                 if ((e->keylen > n) && cf_is_digit((unsigned char)e->key[n])) {
-                    drop_below(e, length->selected);
+                    drop_others(ks, ds, e, length->selected, names);
                 }
                 ++k;
                 e = cf_ks_at_mut(ks, k);
             }
         }
     }
+}
+
+/* A member with a default or a required one, which an element has no key or no
+   entry for: the default was not given. */
+static cf_bool member_missed(const cf_keyspace* ks, const member_at* m, const cf_def* d,
+                             const char* at, cf_error* err) {
+    const size_t limit = cfi_ks_key_limit(ks);
+    const size_t n     = m->end + strlen(&d->key[m->patlen]) +
+                         ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u);
+
+    return ((n > limit) || (n >= CF_KEY_MAX))
+               ? cf_error_set(err, CF_E_KEY, d->key, at,
+                              "a key of '%s' has %zu bytes here, and may have %zu",
+                              d->key, n, limit)
+               : cf_error_set(err, CF_E_VALIDATE, d->key, at,
+                              "no default for '%s': more than %u tables without a "
+                              "member",
+                              d->key, EMPTY_TABLES_MAX);
 }
 
 /* What is asked of the members of one element when all of them are read: a
@@ -694,11 +764,13 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
 
     for (; d != NULL; d = member_next(ds, m->pattern, m->patlen, &k)) {
         char            key[CF_KEY_MAX];
-        size_t          n = element_key(m, d, key, sizeof key);
-        const cf_entry* e;
+        size_t          n  = element_key(m, d, key, sizeof key);
+        const cf_entry* e  = NULL;
         cf_bool         ok = CF_TRUE;
 
-        if (d->list_mode != CF_LIST_NONE) {
+        if (n == 0u) {
+            /* too long for a key */
+        } else if (d->list_mode != CF_LIST_NONE) {
             char    length[CF_KEY_MAX];
             cf_def  here         = *d;
             cf_bool default_used = CF_FALSE;
@@ -706,15 +778,19 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
             here.key = key;
             n        = cf_fmt(length, sizeof length, "%s.count", key);
             e        = cf_ks_find(ks, length, (n < sizeof length) ? n : 0u);
-            if (!cfi_entry_failed(e)) {
+            if ((n < sizeof length) && !cfi_entry_failed(e)) {
                 ok = cfi_list_whole(ks, &here, e, &default_used, err);
             }
             report->defaults_used += default_used ? 1u : 0u;
         } else {
             e = cf_ks_find(ks, key, n);
         }
-        if (ok && !open && ((d->flags & CF_REQUIRED) != 0u) &&
-            ((e == NULL) || (e->selected == NULL)) && !cfi_entry_failed(e)) {
+        if ((n == 0u) || (n >= sizeof key) || (d->has_default && (e == NULL) && ok)) {
+            if (d->has_default || ((d->flags & CF_REQUIRED) != 0u)) {
+                ok = member_missed(ks, m, d, at, err);
+            }
+        } else if (ok && !open && ((d->flags & CF_REQUIRED) != 0u) &&
+                   ((e == NULL) || (e->selected == NULL)) && !cfi_entry_failed(e)) {
             ok = cf_error_set(err, CF_E_REQUIRED, key, at,
                               "'%s' is required and has no value", key);
         }
@@ -731,19 +807,28 @@ static cf_bool table_whole(const cf_keyspace* ks, const cf_defset* ds,
                            const cf_entry* length, cf_bool open, size_t* room,
                            cf_apply_report* report, cfi_errors* errors, cf_error* err) {
     const cf_i64 count = length->selected->value.u.i;
-    const size_t found = elements_of(ks, length, CF_TRUE);
+    const size_t found = elements_of(ks, length, (cf_u64)count, CF_TRUE);
     empty_walk   w;
 
     if ((cf_u64)found == (cf_u64)count) {
         return CF_TRUE;
     }
-    empty_start(ks, ds, length, room, &w);
-    if (w.count == 0u) {
-        (void)cf_error_set(err, CF_E_VALIDATE, length->key, length->selected->at,
-                           "'%s' is %I, and %zu elements have a value", length->key,
-                           count, found);
+    if (((cf_u64)count - (cf_u64)found) > (cf_u64)*room) {
+        const cf_def* d = cf_defset_find(ds, length->key, length->keylen);
+
+        if ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) {
+            (void)cf_error_set(err, CF_E_VALIDATE, length->key, length->selected->at,
+                               "'%s' is not the %zu elements that have a value",
+                               length->key, found);
+        } else {
+            (void)cf_error_set(err, CF_E_VALIDATE, length->key, length->selected->at,
+                               "'%s' is %I, and %zu elements have a value", length->key,
+                               count, found);
+        }
         return cfi_errors_keep(errors, err);
     }
+    *room -= (size_t)((cf_u64)count - (cf_u64)found);
+    empty_start((cf_u64)count, CF_TRUE, &w);
     while (empty_next(ks, ds, length, &w)) {
         if (!element_whole(ks, ds, &w.m, open, length->selected->at, report, errors,
                            err)) {

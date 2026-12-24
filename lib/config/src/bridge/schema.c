@@ -1363,6 +1363,12 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             return sw_fail(w, p, "makes a key longer than CF_KEY_MAX", p->name,
                            p->nlen);
         }
+        if ((p->nlen != 0u) && (memchr(p->name, '*', p->nlen) != NULL)) {
+            return sw_fail(w, p,
+                           "has a '*' in its name, which stands for the index of a "
+                           "table in a list",
+                           p->name, p->nlen);
+        }
         if (klen > 0) {
             key[klen] = '.';
         }

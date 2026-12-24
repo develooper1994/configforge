@@ -183,6 +183,29 @@ int et_find(const cv_tree* t, const char* path, cv_node** out, cf_error* err) {
     return rc;
 }
 
+const cv_node* et_toward(const cv_tree* t, const char* path) {
+    static cf_error err = CF_ERROR_INIT; /* the frames stay under 2 KB */
+    const cv_node*  n   = t->root;
+    const char*     p   = path;
+
+    cf_error_clear(&err);
+    while (*p == '/') {
+        const cv_node* m;
+        char*          name;
+        size_t         len;
+
+        if (et_next(t, n, path, &p, &name, &len, &err) != 0 || *p != '/') {
+            break;
+        }
+        m = et_member(t, n, name, len);
+        if (m == NULL) {
+            break;
+        }
+        n = m;
+    }
+    return n;
+}
+
 /* ------------------------------------------------------------------ *
  * Comparing
  * ------------------------------------------------------------------ */
@@ -204,7 +227,13 @@ static cf_bool et_typed(const cv_node* n) {
 /* Equal and of one type. A text a typed format has as something else (a TOML
    date, a number no 64 bits hold) is no string of the same characters; one from
    a format with no types is only its characters. */
-static cf_bool et_same_value(const cv_node* a, const cv_node* b) {
+static cf_bool et_same_value(const cv_node* a, const cv_node* b, cf_bool spelt) {
+    if (a->digits != NULL || b->digits != NULL) { /* the doubles may be one */
+        return (a->digits != NULL && b->digits != NULL && a->ndigits == b->ndigits &&
+                memcmp(a->digits, b->digits, a->ndigits) == 0)
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
     if (a->value.type != b->value.type) {
         return CF_FALSE;
     }
@@ -230,14 +259,15 @@ static cf_bool et_same_value(const cv_node* a, const cv_node* b) {
     case CF_TYPE_TEXT:
         return (a->value.u.t.n == b->value.u.t.n &&
                 memcmp(a->value.u.t.p, b->value.u.t.p, a->value.u.t.n) == 0 &&
-                (a->textual == b->textual || !et_typed(a) || !et_typed(b)))
+                (a->textual == b->textual ||
+                 (!spelt && (!et_typed(a) || !et_typed(b)))))
                    ? CF_TRUE
                    : CF_FALSE;
     }
     return CF_TRUE;
 }
 
-cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b) {
+cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b, cf_bool spelt) {
     const cv_node* x;
     const cv_node* y = b->first;
 
@@ -245,7 +275,7 @@ cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b) {
         return CF_FALSE;
     }
     if (a->kind == CVN_VALUE) {
-        return et_same_value(a, b);
+        return et_same_value(a, b, spelt);
     }
     if (et_live(a) != et_live(b)) {
         return CF_FALSE;
@@ -257,7 +287,7 @@ cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b) {
         if (a->kind == CVN_TABLE) {
             y = cv_look(t, b, x->name, x->nlen);
         }
-        if (y == NULL || y->left_out || !et_same(t, x, y)) {
+        if (y == NULL || y->left_out || !et_same(t, x, y, spelt)) {
             return CF_FALSE;
         }
         y = y->next;
@@ -309,7 +339,7 @@ static cf_bool et_table(et_merge* m, cv_node* a, cv_node* b) {
                 ok = cv_adopt(m->into, a, c, NULL);
             } else if (mine->kind == CVN_TABLE && c->kind == CVN_TABLE) {
                 ok = et_table(m, mine, c);
-            } else if (!et_same(m->into, mine, c)) {
+            } else if (!et_same(m->into, mine, c, CF_FALSE)) {
                 ok = et_conflicts(m, mine, c);
             } else {
                 /* both have it */

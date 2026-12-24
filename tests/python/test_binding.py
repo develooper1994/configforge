@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import enum
+import gc
 import json
 import logging
 import os
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import typing
 import unittest
 from typing import Annotated, List, Literal, Optional, Union
 from unittest import mock
@@ -448,6 +450,18 @@ class Own:
     open: Annotated[int | None, cf.Check(even)] = None
 
 
+def leave(v):
+    if v == 7:
+        raise KeyboardInterrupt
+    if v == 9:
+        sys.exit(3)
+
+
+@dataclasses.dataclass
+class In:
+    host: str = "h"
+
+
 class Loading(unittest.TestCase):
     maxDiff = None
 
@@ -568,6 +582,66 @@ class Loading(unittest.TestCase):
         with self.assertRaises(cf.Error) as e:
             cf.load(Off, builder=cf.Builder())
         self.assertIn("its own check", str(e.exception))
+
+    def test_a_check_that_is_left(self):
+        @dataclasses.dataclass
+        class Left:
+            port: Annotated[int, cf.Check(leave)] = 1
+
+        for text, left in (("7", KeyboardInterrupt), ("9", SystemExit)):
+            with self.assertRaises(left):
+                cf.load(Left, builder=of({"port": text}))
+        c = cf.define(of({"port": "2"}), Left).create()
+        with self.assertRaises(KeyboardInterrupt):
+            c.derive("d", {"port": "7"})
+        self.assertEqual(c.derive("d", {"port": "3"})["port"], 3)
+
+    def test_checks_of_earlier_builds(self):
+        """A snapshot of a Live has its checks as long as it is there."""
+        port = ["2"]
+
+        def build():
+            @dataclasses.dataclass
+            class Even:
+                port: Annotated[int, cf.Check(lambda v: v % 2 == 0)] = 2
+
+            return cf.define(of({"port": port[0]}), Even)
+
+        live = cf.Live(cf.Mode.MANUAL, build)
+        first = live.get()
+        port[0] = "7"
+        with self.assertRaises(cf.Error):
+            live.reload()
+        gc.collect()
+        self.assertEqual(live.get().derive("d", {"port": "4"})["port"], 4)
+        port[0] = "8"
+        live.reload()
+        gc.collect()
+        self.assertEqual(first.derive("d", {"port": "6"})["port"], 6)
+        with self.assertRaises(cf.Error):
+            first.derive("d", {"port": "5"})
+        live.close()
+
+    def test_marks_a_section_cannot_have(self):
+        def factory(tp):
+            return list if typing.get_origin(typing.get_args(tp)[0]) is list else In
+
+        for tp in (Annotated[In, cf.Secret], Annotated[In, cf.Range(1, 2)],
+                   Annotated[In, cf.Check(len)], Annotated[list[In], cf.Secret],
+                   Annotated[list[In], cf.Check(len)]):
+            out = dataclasses.make_dataclass(
+                "Out", [("server", tp, dataclasses.field(default_factory=factory(tp)))])
+            with self.assertRaises(TypeError) as e:
+                cf.load(out, builder=cf.Builder())
+            self.assertIn("Out.server", str(e.exception))
+
+        @dataclasses.dataclass
+        class Many:
+            server: list[In] = setting("srv", None, range=(1, 2))
+
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Many, builder=of({"srv.count": "3"}))
+        self.assertIn("outside 1..2", str(e.exception))
 
     def test_a_list_of_a_dataclass(self):
         def load(text):

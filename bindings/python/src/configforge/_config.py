@@ -98,10 +98,12 @@ class _Keep:
     """What the C side borrows - strings, pair arrays, argv - kept alive
     with every configuration that may point into it."""
 
-    __slots__ = ("items",)
+    __slots__ = ("items", "raised")
 
     def __init__(self) -> None:
         self.items: list[Any] = []
+        # What a check raised that is no Exception: Ctrl-C, sys.exit().
+        self.raised: list[BaseException] = []
 
     def s(self, v: str | None) -> bytes | None:
         b = n.encode(v)
@@ -125,6 +127,19 @@ class _Keep:
             arr[i].value = self.s(_text_of(v))
         self.items.append(arr)
         return arr, len(items)
+
+
+def _raise_on(keep: Any) -> None:
+    """A KeyboardInterrupt or SystemExit out of a check, which could not pass
+    the C frames, goes on from here. ``keep`` is a _Keep, or some of them."""
+    if isinstance(keep, _Keep):
+        if keep.raised:
+            exc = keep.raised[0]
+            keep.raised.clear()
+            raise exc
+        return
+    for k in keep:
+        _raise_on(k)
 
 
 def _text_of(v: Any) -> str:
@@ -437,11 +452,17 @@ class Builder:
         if not n.HAVE_CHECK:
             raise RuntimeError("a Check needs libconfigforge 2.6 (cf_def.check)")
 
+        raised = self._keep.raised
+
         def call(value: Any, _user: Any, why: Any, cap: int) -> int:
             v = value.contents
-            said = check(bool(v.u.b) if v.type == n.TYPE_BOOL else v.u.i
-                         if v.type == n.TYPE_INT else v.u.r if v.type == n.TYPE_REAL
-                         else ctypes.string_at(v.u.t.p, v.u.t.n).decode("utf-8", "replace"))
+            try:
+                said = check(bool(v.u.b) if v.type == n.TYPE_BOOL else v.u.i
+                             if v.type == n.TYPE_INT else v.u.r if v.type == n.TYPE_REAL
+                             else ctypes.string_at(v.u.t.p, v.u.t.n).decode("utf-8", "replace"))
+            except BaseException as exc:  # noqa: BLE001 - never across the C frame
+                raised.append(exc)
+                said = f"its check was left by {type(exc).__name__}"
             if said is None:
                 return 1
             text = said.encode("utf-8", "replace")[:cap - 1]
@@ -574,9 +595,11 @@ class Builder:
         e = n.new_error()
         raw = n.lib.cf_builder_create(self._live(), ctypes.byref(e))
         self._b = None  # consumed either way
-        if not raw:
+        cfg = Config(raw, self._keep) if raw else None
+        _raise_on(self._keep)
+        if cfg is None:
             raise Error._from(e)
-        return Config(raw, self._keep)
+        return cfg
 
     def _release(self) -> tuple[int, _Keep]:
         """The C builder, uncreated, and what it borrows: for cf_live."""
@@ -841,9 +864,11 @@ class Config(collections.abc.Mapping):
         arr, count = keep.pairs(values)
         e = n.new_error()
         raw = n.lib.cf_derive(self._c, keep.s(source), arr, count, ctypes.byref(e))
-        if not raw:
+        cfg = Config(raw, (self._keep, keep)) if raw else None
+        _raise_on(self._keep)
+        if cfg is None:
             raise Error._from(e)
-        return Config(raw, (self._keep, keep))
+        return cfg
 
     def __enter__(self) -> Config:  # noqa: PYI034 - typing_extensions is no dependency
         return self

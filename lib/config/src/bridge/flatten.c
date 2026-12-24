@@ -119,6 +119,13 @@ struct cfi_fold {
     char*       key; /* the name as a key: at most the key limit */
     size_t      cap;
 
+    /* The last name with a dot in it, and the key it became: the tables that the
+       next one has with it are in `names`. */
+    char*  dotted;
+    size_t dotted_cap;
+    size_t dotted_name; /* the name's length; its key is after it */
+    size_t dotted_key;
+
     /* The name of each open table, and how many of the outer ones are in
        `names`: one is put there by its first value, which has a place. */
     const char* open[CF_FLATTEN_MAX_DEPTH];
@@ -146,7 +153,8 @@ static void fold_name(cf_flatten* f, const char** name, size_t* n) {
     size_t           k = 0u;
     size_t           i;
 
-    if (*n > cfi_ks_key_limit(f->ks)) {
+    /* YAML's "<<" is no name but a merge, which is refused, folded or not. */
+    if ((*n > cfi_ks_key_limit(f->ks)) || ((*n == 2u) && (memcmp(p, "<<", 2u) == 0))) {
         return;
     }
     if (*n > o->cap) {
@@ -178,14 +186,48 @@ static void fold_name(cf_flatten* f, const char** name, size_t* n) {
     *n    = k;
 }
 
+/* Whether the table f->path[0, kend), of the name name[0, nend), is one that the
+   last dotted name was in too, which is noted. */
+static cf_bool fold_known(const cf_flatten* f, size_t kend, const char* name,
+                          size_t nend) {
+    const struct cfi_fold* o = f->fold;
+
+    return ((nend < o->dotted_name) && (kend < o->dotted_key) &&
+            (o->dotted[nend] == '.') && (o->dotted[o->dotted_name + kend] == '.') &&
+            (memcmp(o->dotted, name, nend) == 0) &&
+            (memcmp(&o->dotted[o->dotted_name], f->path, kend) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+static cf_bool fold_keep(cf_flatten* f, size_t plen, const char* name, size_t n) {
+    struct cfi_fold* o = f->fold;
+
+    if ((plen + n) > o->dotted_cap) {
+        o->dotted_name = 0u;
+        o->dotted      = (char*)cf_arena_alloc(o->names.arena, (plen + n) * 2u);
+        o->dotted_cap  = (o->dotted != NULL) ? ((plen + n) * 2u) : 0u;
+        if (o->dotted == NULL) {
+            o->failed = CF_TRUE;
+            return CF_FALSE;
+        }
+    }
+    (void)memcpy(o->dotted, name, n);
+    (void)memcpy(&o->dotted[n], f->path, plen);
+    o->dotted_name = n;
+    o->dotted_key  = plen;
+    return CF_TRUE;
+}
+
 /* Note that the key f->path[0, plen) was `name`. Each has as many dots, and a
    dot is a table: "A.b" is a table too, and its name is "A". */
 static cf_bool fold_note(cf_flatten* f, size_t plen, const char* name, size_t n,
                          const char* at) {
-    struct cfi_fold* o    = f->fold;
-    size_t           kend = plen;
-    size_t           nend = n;
-    cf_bool          more = CF_TRUE;
+    struct cfi_fold* o      = f->fold;
+    size_t           kend   = plen;
+    size_t           nend   = n;
+    cf_bool          more   = CF_TRUE;
+    cf_bool          dotted = CF_FALSE;
 
     while (more) {
         size_t   k = kend;
@@ -206,11 +248,15 @@ static cf_bool fold_note(cf_flatten* f, size_t plen, const char* name, size_t n,
             o->failed = CF_TRUE;
             return CF_FALSE;
         }
-        more = ((m > 0u) && (k > 0u)) ? CF_TRUE : CF_FALSE;
-        kend = (k > 0u) ? (k - 1u) : 0u;
-        nend = (m > 0u) ? (m - 1u) : 0u;
+        more   = ((m > 0u) && (k > 0u)) ? CF_TRUE : CF_FALSE;
+        kend   = (k > 0u) ? (k - 1u) : 0u;
+        nend   = (m > 0u) ? (m - 1u) : 0u;
+        dotted = ((dotted != CF_FALSE) || (more != CF_FALSE)) ? CF_TRUE : CF_FALSE;
+        if ((more != CF_FALSE) && fold_known(f, kend, name, nend)) {
+            more = CF_FALSE;
+        }
     }
-    return CF_TRUE;
+    return ((dotted == CF_FALSE) || fold_keep(f, plen, name, n)) ? CF_TRUE : CF_FALSE;
 }
 
 /* The table that was opened last is called `name`; NULL for an element. */

@@ -37,6 +37,10 @@ configforge::settings! {
         right: Vec<Tree>,
     }
 
+    struct Marked {
+        each: Vec<Path> = _ with configforge::flag::SENSITIVE => vec![],
+    }
+
     struct Named {
         each: Vec<Whole> => vec![],
     }
@@ -114,4 +118,10 @@ fn what_is_no_list_of_tables() {
     assert!(e.to_string().contains("inside itself"), "{e}");
     let e = load_from::<Named>(Builder::new()).err().unwrap();
     assert!(e.to_string().contains("whole key"), "{e}");
+    let e = load_from::<Marked>(Builder::new()).err().unwrap();
+    assert!(
+        e.to_string()
+            .contains("each: a list of structs is not sensitive"),
+        "{e}"
+    );
 }
