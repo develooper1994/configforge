@@ -1,7 +1,8 @@
 # A false positive of Infer (scripts/check/infer.py): a '#' line with the
 # reason, then '<bug_type> <file> <procedure>' on one line. Never a whole
 # file, never a bare bug type. A real finding is fixed in the code. An entry
-# that no finding matches is an error: a fix removes its line.
+# that no finding matches is an error: a fix removes its line. A '?' before the
+# bug type marks one that Infer reports in some runs of the same source only.
 
 # a->n <= CF_BIG_LIMBS is the number's invariant and the lines above clamp
 # a->n to CF_BIG_LIMBS - limbs, so i + limbs < CF_BIG_LIMBS; Infer has no
@@ -118,12 +119,12 @@ INTEGER_OVERFLOW_L1 lib/serialize/src/yaml_edit.c cfi_yaml_edit
 
 # The key is copied by its length, and what is longer than the buffer of
 # CF_KEY_MAX is in a block of its own (`target`, `renamed`); Infer pairs the
-# length of the one with the room of the other.
-BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cf_ks_append_list
-BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cf_ks_rename_impl
+# length of the one with the room of the other (not in full run 51522084729).
+?BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cf_ks_append_list
+?BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cf_ks_rename_impl
 
 # n < sizeof key is asked before the call, so n + 1 bytes are in `key`.
-BUFFER_OVERRUN_L2 lib/config/src/sources/defaults.c cf_defaults_load
+?BUFFER_OVERRUN_L2 lib/config/src/sources/defaults.c cf_defaults_load
 
 # nlen < (size_t)-1 - head is asked before the block of head + nlen + 1 bytes
 # is taken.
