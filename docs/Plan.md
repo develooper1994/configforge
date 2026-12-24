@@ -468,7 +468,7 @@ of a card's CI.
 | 163 | [X-22](plan/X-formats.md#x-22) `cf_schema_codec`: the interface, and Protobuf through a descriptor set | 2.5.0 | large | [X-14](plan/X-formats.md#x-14) | done (9e250cf7) |
 | 164 | [X-23](plan/X-formats.md#x-23) Thrift (binary and compact protocols) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | done (c6449811) |
 | 165 | [X-24](plan/X-formats.md#x-24) FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | done (0aa96a21) |
-| 166 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | open |
+| 166 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | done (0a79c453) |
 | 167 | [M-1](plan/M-maintainer.md#m-1) Go (cgo): the module over the C library | 2.2.0 | large | nothing | done (0f27e727) |
 | 168 | [M-2](plan/M-maintainer.md#m-2) Go: an example and a CI job | 2.6.0 | medium | [M-1](plan/M-maintainer.md#m-1) | done (fdc400e4) |
 | 169 | [M-3](plan/M-maintainer.md#m-3) .NET (P/Invoke): the assembly over the C library | 2.2.0 | large | nothing | done (dfae03a9211cb81604324b531ba6de16dd828102) |

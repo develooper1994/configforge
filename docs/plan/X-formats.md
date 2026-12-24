@@ -707,7 +707,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: large
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (0a79c453)
 * **decided**:
   * Built on X-22's interface; read only. The compiled schema is itself a Cap'n Proto message (a `CodeGeneratorRequest`), so the schema reader is a pointer-and-segment reader, with every pointer checked against its segment and a traversal limit as the Cap'n Proto specification asks for.
   * **Decided when the card opened (D-266)**: packed messages are read, by a kind of their own; a group is a table; the member of a union that is set is a key beside the others.
