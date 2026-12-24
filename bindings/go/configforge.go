@@ -91,6 +91,7 @@ type Error struct {
 	Reason  string // the refusal's reason ("syntax", ...), "" when unset
 	Line    int    // 0 when unknown
 	Col     int
+	absent  bool // a read of a key that has no value
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -428,6 +429,7 @@ func refused(code C.cf_code, key string) error {
 		Name:    goText(C.cf_code_name(code)),
 		Key:     key,
 		Message: key + ": " + goText(C.cf_code_description(code)),
+		absent:  code == C.CF_E_KEY,
 	}
 }
 

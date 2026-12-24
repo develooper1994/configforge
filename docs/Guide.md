@@ -24,7 +24,7 @@ and the reason it has that value, in [C](start/c.md),
 10. [Changing, saving, reloading](#10-changing-saving-reloading)
 11. [The editor, the report and Doctor](#11-the-editor-the-report-and-doctor)
 12. [Small targets](#12-small-targets)
-13. [C++](#13-c), [Rust](#rust) and [Python](#python)
+13. [C++](#13-c), [Rust](#rust), [Python](#python) and [Go](#go)
 14. [Threads](#14-threads)
 15. [Threads and processes](#15-threads-and-processes)
 
@@ -2860,6 +2860,48 @@ and the read-status queries return false or zero.
 Doctor (section 11). `python -I tests/python/test_package.py` checks an
 installed wheel and runs the binding suite against its bundled library,
 without importing from the source checkout.
+
+### Go
+
+`bindings/go` is the C library compiled into a package by cgo. A struct
+is the contract, and one call fills it (D-256):
+
+```go
+import configforge "github.com/develooper1994/configforge/bindings/go"
+
+type Settings struct {
+	Token   string        `cf:",secret"` // no default: required
+	Server  Server        // a section: server.port
+	Level   string        `cf:"log_level,oneof=debug|info" default:"info"`
+	Timeout time.Duration `default:"30s"`
+	Workers *int          `cf:",min=1,max=64"` // nil when unset
+}
+type Server struct {
+	Port uint16 `cf:",min=1" default:"8080" doc:"where to listen"`
+}
+
+var s Settings
+if err := configforge.Load(&s, "myapp"); err != nil { // --server.port=9000, MYAPP_SERVER__PORT
+	log.Fatal(err)
+}
+```
+
+The key is the field's name in lower case, its words joined by an
+underscore (`HTTPPort` is `http_port`), or the first part of the `cf`
+tag; `cf:"-"` leaves a field out. The options after it are `min=`,
+`max=`, `oneof=a|b`, `secret`, `restart` and `optional`. The default is
+the `default` tag's, or the value the struct already has when that is
+not zero; a field with neither is required, a pointer is nil and an
+`optional` one stays as it is. A field is a bool, a number (at least its
+type's range holds), a string, a `time.Duration`, a type with
+`UnmarshalText`, or a slice of one.
+
+`LoadFrom(&s, builder)` takes files and other sources.
+`builder.DefineStruct(&s)` and `cfg.Fill(&s)` are its two halves, for a
+program that keeps its `Config`. `configforge.Get[int](cfg, key)` reads one
+value and `GetOr` has a fallback; `errors.Is(err, configforge.ErrMissing)`
+tells an absent key from a wrong one, and `cfg.Where(key)` is where the
+value was set. The rest is in `bindings/go/README.md`.
 
 ### In C11 and later
 
