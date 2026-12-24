@@ -447,7 +447,7 @@ of a card's CI.
 | 142 | [Y-53](plan/Y-asked.md#y-53) C++: `cf::load<Settings>` and one field list (D-256) | 2.5.0 | medium | nothing | done (7e5c05fe) |
 | 143 | [Y-54](plan/Y-asked.md#y-54) Go: `Load(&s)` from struct tags (D-256) | 2.5.0 | medium | nothing | done (a8b24f22) |
 | 144 | [Y-55](plan/Y-asked.md#y-55) .NET: `Load<T>()` and a configuration provider (D-256) | 2.5.0 | medium | nothing | done (70e99b63) |
-| 145 | [Y-56](plan/Y-asked.md#y-56) C: a struct filled from one table, `cf_load` (D-256) | 2.5.0 | medium | nothing | open |
+| 145 | [Y-56](plan/Y-asked.md#y-56) C: a struct filled from one table, `cf_load` (D-256) | 2.5.0 | medium | nothing | done (0ad9c69a) |
 | 146 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.2.0 | large | nothing | done (21696c95723979eb1b3addf6948147c51f2a8197) |
 | 147 | [X-2](plan/X-formats.md#x-2) BSON | 2.5.0 | large | [X-1](plan/X-formats.md#x-1) | open |
 | 148 | [X-3](plan/X-formats.md#x-3) UBJSON | 2.5.0 | medium | [X-2](plan/X-formats.md#x-2), [X-2](plan/X-formats.md#x-2) | waits: [X-2](plan/X-formats.md#x-2) |

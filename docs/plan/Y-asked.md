@@ -2034,7 +2034,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (0ad9c69a)
 * **decided**:
   * A table of `cf_field` made by macros over `offsetof`: `CF_FIELD_INT(Settings, port, "server.port", 8080, 1, 65535)`, `_BOOL`, `_TEXT` (a `char` array of the struct, its size checked: a longer text is refused, never cut), `_REAL`; C89, `const`, no allocation of its own, so it can lie in flash.
   * `cf_fields_define(builder, fields, n)` and `cf_fields_read(cfg, fields, n, &settings, &err)` are the two halves, `cf_load` the two with `cf_app`'s builder between them; the struct is written only when every field was read.
