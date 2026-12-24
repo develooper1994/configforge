@@ -548,9 +548,9 @@ static const cf_codec* fz_protobuf(int skips) {
 /* The bytes as a schema, by which every vector is read. */
 static void feed_schema(const blob* v) {
     static blob     doc;
+    static cf_codec c;
     cf_codec_schema s   = CF_CODEC_SCHEMA_INIT;
     cf_error        err = CF_ERROR_INIT;
-    cf_codec        c;
     int             i;
 
     s.kind    = CF_SCHEMA_PROTOBUF;

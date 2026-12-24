@@ -16,7 +16,8 @@
 
 #define CFI_WITH_BINSCAN                                                               \
     (CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE ||             \
-     CF_WITH_ION || CF_WITH_BENCODE || CF_WITH_AVRO || CF_WITH_PROTOBUF)
+     CF_WITH_ION || CF_WITH_BENCODE || CF_WITH_AVRO || CF_WITH_PROTOBUF ||             \
+     CF_WITH_PLIST)
 
 #if CFI_WITH_BINSCAN
 

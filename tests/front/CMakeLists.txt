@@ -29,11 +29,16 @@ if(have_doctor)
   set_tests_properties(front.run PROPERTIES FIXTURES_REQUIRED DOCTOR_REPORTS)
 endif()
 
+# Its aliases convert a document, for which the build has to write one.
+set(have_convert OFF)
+if(have_codec AND CF_WITH_EMIT)
+  set(have_convert ON)
+endif()
 add_test(
   NAME front.alias
   COMMAND
     ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
-    -DHAVE_CODEC=${have_codec} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/alias -P
+    -DHAVE_CODEC=${have_convert} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/alias -P
     ${CMAKE_CURRENT_SOURCE_DIR}/alias.cmake)
 
 if(TARGET configforge_front AND CF_WITH_JSON)

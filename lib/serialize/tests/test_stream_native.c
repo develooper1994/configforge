@@ -22,7 +22,9 @@
 
 #if CF_WITH_STREAM &&                                                                  \
     (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
-     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML)
+     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML ||              \
+     CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || \
+     CF_WITH_BENCODE)
 
 #define WINDOW ((size_t)CF_STREAM_WINDOW)
 #define ROOM (WINDOW * 24u + 65536u)
@@ -49,7 +51,7 @@ static void byte(bytes* b, unsigned v) {
     put(b, &c, 1u);
 }
 
-#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV
+#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_UBJSON || CF_WITH_TLV
 /* `width` bytes of `v`, the first the most significant. */
 static void number(bytes* b, size_t v, unsigned width) {
     while (width > 0) {
@@ -359,7 +361,8 @@ static void every_failure(const cf_codec* c, const bytes* b, const char* what) {
 }
 
 #if CF_WITH_JSON || CF_WITH_TOML || CF_WITH_YAML || CF_WITH_CBOR || CF_WITH_MSGPACK || \
-    CF_WITH_TLV
+    CF_WITH_TLV || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION ||   \
+    CF_WITH_AVRO || CF_WITH_BENCODE
 /* A long document cut near its start, at each window's edge and at its end. Not a
    byte a read, which same() has done and which is most of what this test costs. */
 static void cuts(const cf_codec* c, const bytes* b, const char* what) {
@@ -1451,7 +1454,7 @@ static void av_number(bytes* b, unsigned long n) {
 }
 
 static void av_text(bytes* b, const char* s) {
-    av_number(b, strlen(s));
+    av_number(b, (unsigned long)strlen(s));
     put(b, s, strlen(s));
 }
 
@@ -1470,9 +1473,9 @@ static void av_file(bytes* b, size_t doc, size_t n, size_t maps) {
 
     data.p = store;
     data.n = 0;
-    av_number(&data, n);
+    av_number(&data, (unsigned long)n);
     fill(&data, "\xf0\x9d\x84\x9e", n);
-    av_number(&data, maps);
+    av_number(&data, (unsigned long)maps);
     for (i = 0; i < maps; ++i) {
         put(&data, "\2\2k\2\6\0", 6u); /* one key, the union's int, no more */
     }
@@ -1794,7 +1797,9 @@ static void test_tlv(bytes* b) {
 int main(void) {
 #if CF_WITH_STREAM &&                                                                  \
     (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
-     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML)
+     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML ||              \
+     CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || \
+     CF_WITH_BENCODE)
     bytes b;
 
     b.p    = (unsigned char*)malloc(ROOM);

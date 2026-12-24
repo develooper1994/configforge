@@ -315,7 +315,9 @@ static void test_contract() {
                                .create();
     check(static_cast<bool>(cfg), cfg.error().message());
     lacks(cfg.explain("token").c_str(), "hunter2", "a secret is not shown");
+#if CF_WITH_EMIT
     has(cfg.schema("t").c_str(), "The port to listen on", "a member's text");
+#endif
 }
 
 #if CF_CPP17

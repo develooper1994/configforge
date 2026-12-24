@@ -257,9 +257,12 @@ static cf_bool file_named(file_state* st, const char* path, const cf_codec** cod
         *codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, path);
         if (st->format != NULL) {
             if (*codec == NULL) {
+                const char* option = cf_format_option(st->format);
+
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
-                                    "format '%s' is not compiled into this build",
-                                    st->format);
+                                    "format '%s' is not compiled into this build%s%s",
+                                    st->format, (option != NULL) ? "; turn on " : "",
+                                    (option != NULL) ? option : "");
             }
             st->how = CF_DETECT_NAMED;
         } else if (*codec != NULL) {

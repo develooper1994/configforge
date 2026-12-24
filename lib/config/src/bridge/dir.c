@@ -198,9 +198,12 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
                                     full, fmt, cf_format_option(fmt));
             }
             if (st->format != NULL) {
+                const char* option = cf_format_option(st->format);
+
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, full,
-                                    "format '%s' is not compiled into this build",
-                                    st->format);
+                                    "format '%s' is not compiled into this build%s%s",
+                                    st->format, (option != NULL) ? "; turn on " : "",
+                                    (option != NULL) ? option : "");
             }
             /* In a directory only a name with no extension at all is for
                the content to decide. An extension no format claims is
