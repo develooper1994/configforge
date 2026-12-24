@@ -22,7 +22,7 @@ extern "C" {
    to them. */
 #define CF_SERIALIZE_VERSION_MAJOR 2
 #define CF_SERIALIZE_VERSION_MINOR 4
-#define CF_SERIALIZE_VERSION_PATCH 0
+#define CF_SERIALIZE_VERSION_PATCH 1
 
 #define CF_SERIALIZE_VERSION_NUMBER                                                    \
     (CF_SERIALIZE_VERSION_MAJOR * 10000 + CF_SERIALIZE_VERSION_MINOR * 100 +           \

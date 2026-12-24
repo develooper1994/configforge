@@ -125,6 +125,21 @@ cv_node* cv_look(const cv_tree* t, const cv_node* parent, const char* name, size
                          : NULL;
 }
 
+/* Whether slot `i` is the one its member is looked up in. A member moved to another
+   table (cv_adopt) is still in the slot it had, and one that was replaced can be too:
+   put into a larger table, that one could be met before the member of its name. */
+static cf_bool cv_current(cv_node* const* slots, size_t cap, size_t i) {
+    const cv_node* n  = slots[i];
+    size_t         at = (size_t)n->hash & (cap - 1u);
+
+    while (at != i && slots[at] != NULL &&
+           !(slots[at]->parent == n->parent && slots[at]->nlen == n->nlen &&
+             memcmp(slots[at]->name, n->name, n->nlen) == 0)) {
+        at = (at + 1u) & (cap - 1u);
+    }
+    return (at == i) ? CF_TRUE : CF_FALSE;
+}
+
 /* Doubled at three quarters full. False when there is no room. */
 static cf_bool cv_room(cv_tree* t) {
     cv_node** old;
@@ -142,7 +157,7 @@ static cf_bool cv_room(cv_tree* t) {
         return CF_FALSE;
     }
     for (i = 0; i < old_cap; ++i) {
-        if (old[i] != NULL) {
+        if (old[i] != NULL && (!t->moved || cv_current(old, old_cap, i))) {
             size_t at = (size_t)old[i]->hash & (t->cap - 1u);
 
             while (t->slots[at] != NULL) {
@@ -167,6 +182,7 @@ cf_bool cv_adopt(cv_tree* t, cv_node* parent, cv_node* n, cv_node* old) {
         ++t->used;
     }
     *slot     = n;
+    t->moved  = CF_TRUE;
     n->parent = parent;
     n->pos    = parent->count++;
     n->prev   = (old != NULL) ? old : parent->last;
@@ -198,6 +214,7 @@ void cv_shared(cv_tree* t, const cv_tree* made) {
     t->slots  = made->slots;
     t->cap    = made->cap;
     t->used   = made->used;
+    t->moved  = made->moved;
     t->serial = made->serial;
 }
 
