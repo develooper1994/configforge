@@ -546,9 +546,9 @@ of a card's CI.
 | 241 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | done (12923f5f) |
 | 242 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (46fd0446) |
 | 243 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (39b5fa01) |
-| 244 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.6.0 | small | [C-42](plan/C-edit.md#c-42) | parked: promote only with a distinct user workflow |
-| 245 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.6.0 | small | [C-44](plan/C-edit.md#c-44) | parked: promote only with a distinct user workflow |
-| 246 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | parked: needs a confirmed embedded-document workflow |
+| 244 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.6.0 | small | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
+| 245 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.6.0 | small | [C-44](plan/C-edit.md#c-44) | done (c5498b96) |
+| 246 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
 | 247 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.4.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
 | 248 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
 | 249 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
