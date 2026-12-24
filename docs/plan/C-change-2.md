@@ -716,7 +716,7 @@ Shared by every card here:
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (b4379a2c)
 * **decided**: D-269.
 * **files**: `cf_define.h`, `define.c`, `validate.c`, `keyspace.c`, `lib/config/tests/test_check.c`, the Python and Rust bindings, `docs/Guide.md`, `docs/Doctor.md`
 * **steps**: The test first; the member and its size; the question at the end of `validate_value` and of a default's check; the bindings.

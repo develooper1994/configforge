@@ -547,7 +547,7 @@ of a card's CI.
 | 242 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | done (12923f5f) |
 | 243 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (46fd0446) |
 | 244 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (39b5fa01) |
-| 245 | [C-49](plan/C-change-2.md#c-49) A program's own check in the contract | 2.6.0 | medium | nothing | open |
+| 245 | [C-49](plan/C-change-2.md#c-49) A program's own check in the contract | 2.6.0 | medium | nothing | done (b4379a2c) |
 | 246 | [C-50](plan/C-change-2.md#c-50) A contract for a table in a list | 2.6.0 | large | nothing | open |
 | 247 | [C-51](plan/C-change-2.md#c-51) Names that are no keys, folded where a source asks | 2.6.0 | medium | nothing | open |
 | 248 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.6.0 | small | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
