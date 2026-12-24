@@ -2418,15 +2418,15 @@
 - #define CFI_TEXTUAL_NUMBER 458
 - struct cfi_window 546-562
 - typedef cfi_compose_leaf_fn 609
-- struct cf_tlv_tag 731-748
-- struct cf_tlv_layout 753-767
-- #define CF_TLV_LAYOUT_INIT 769
-- #define cf_tlv_codec 788
-- struct cf_compose 792-801
-- #define CF_COMPOSE_INIT 803
-- #define cf_codec_compose 815
-- enum cf_detect_how 834-840
-- struct cf_detect 845-849
+- struct cf_tlv_tag 738-755
+- struct cf_tlv_layout 760-780
+- #define CF_TLV_LAYOUT_INIT 782
+- #define cf_tlv_codec 801
+- struct cf_compose 805-814
+- #define CF_COMPOSE_INIT 816
+- #define cf_codec_compose 828
+- enum cf_detect_how 847-853
+- struct cf_detect 858-862
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2740,67 +2740,67 @@
 - cfi_doc_sink_has_work 17-23
 `lib/serialize/src/docedit.c`
 - cfi_doc_editor 29-55
-- cfi_doc_editor_for 57-67
-- cfi_doc_find 71-82
-- cfi_doc_home 84-99
-- cfi_doc_splice 101-139
-- cfi_doc_write 141-156
-- cfi_doc_newline 158-168
-- doc_blank 174-176
-- doc_break 178-180
-- cfi_doc_line 183-190
-- cfi_doc_own_line 193-200
-- cfi_doc_blanks 203-210
-- cfi_doc_break 213-218
-- cfi_doc_tail 222-246
-- cfi_doc_top 251-271
-- cfi_doc_drop 273-313
-- struct doc_view 316-322
-- view_free 324-329
-- view_no_room 331-333
-- view_path 336-366
-- view_add 368-406
-- view_list 409-435
-- view_lines 439-458
-- view_bytes 463-481
-- view_read 483-502
-- same_path 504-506
-- path_holds 509-513
-- struct doc_format 516-521
-- same_value 523-549
-- has_type 552-570
-- set_as 573-585
-- struct doc_place 588-593
-- place_of 595-616
-- value_fits 619-645
-- change_look 648-689
-- same_node 695-707
-- is_added 711-734
-- would_change 736-741
-- struct doc_index 744-749
-- index_slot 752-759
-- index_make 761-785
-- tables_check 790-818
-- next_placed 821-829
-- change_check 833-882
-- put_added 891-909
-- put_events 912-951
-- rewrite_pass 953-961
-- rewrite 963-991
-- rewritten 995-1030
-- rewrite 1034-1042
-- rewritten 1044-1048
-- change_make 1053-1087
-- give 1090-1104
-- comments_cut 1108-1143
-- docedit 1145-1198
-- cfi_docedit 1200-1204
-- cfi_docedit_bare 1206-1211
-- cfi_docedit 1215-1229
-- cfi_docedit_bare 1231-1236
-- cfi_doc_find 1239-1244
-- cfi_doc_home 1246-1252
-- cfi_doc_splice 1254-1262
+- cfi_doc_editor_for 57-72
+- cfi_doc_find 76-87
+- cfi_doc_home 89-104
+- cfi_doc_splice 106-144
+- cfi_doc_write 146-161
+- cfi_doc_newline 163-173
+- doc_blank 179-181
+- doc_break 183-185
+- cfi_doc_line 188-195
+- cfi_doc_own_line 198-205
+- cfi_doc_blanks 208-215
+- cfi_doc_break 218-223
+- cfi_doc_tail 227-251
+- cfi_doc_top 256-276
+- cfi_doc_drop 278-318
+- struct doc_view 321-327
+- view_free 329-334
+- view_no_room 336-338
+- view_path 341-371
+- view_add 373-411
+- view_list 414-440
+- view_lines 444-463
+- view_bytes 468-486
+- view_read 488-507
+- same_path 509-511
+- path_holds 514-518
+- struct doc_format 521-526
+- same_value 528-554
+- has_type 557-575
+- set_as 578-590
+- struct doc_place 593-598
+- place_of 600-621
+- value_fits 624-650
+- change_look 653-694
+- same_node 700-712
+- is_added 716-739
+- would_change 741-746
+- struct doc_index 749-754
+- index_slot 757-764
+- index_make 766-790
+- tables_check 795-823
+- next_placed 826-834
+- change_check 838-887
+- put_added 896-914
+- put_events 917-956
+- rewrite_pass 958-966
+- rewrite 968-996
+- rewritten 1000-1035
+- rewrite 1039-1047
+- rewritten 1049-1053
+- change_make 1058-1092
+- give 1095-1109
+- comments_cut 1113-1148
+- docedit 1150-1203
+- cfi_docedit 1205-1209
+- cfi_docedit_bare 1211-1216
+- cfi_docedit 1220-1234
+- cfi_docedit_bare 1236-1241
+- cfi_doc_find 1244-1249
+- cfi_doc_home 1251-1257
+- cfi_doc_splice 1259-1267
 `lib/serialize/src/docedit_api.c`
 - cf_docedit_options_init 19-25
 - struct cf_docedit 32-43
@@ -3327,63 +3327,73 @@
 - cfi_tlv_type_word 63-68
 - tlv_name 70-72
 - tlv_bad 74-77
-- tlv_ber_bytes 81-88
-- tlv_tag_bytes 90-95
-- tlv_ber_first 99-101
-- tlv_ber_constructed 103-105
-- tlv_ber_ident 110-132
-- tlv_fits 136-144
-- tlv_name_ok 147-152
-- tlv_width_ok 155-169
-- tlv_check_ber 173-197
-- tlv_check_tag 200-294
-- tlv_on_path 299-309
-- tlv_check_table 313-336
-- tlv_check 339-408
-- struct tlv_scan 414-431
-- tlv_ptr 437-439
-- tlv_more 444-471
-- tlv_fail 474-479
-- tlv_number 482-490
-- tlv_ber_tag 494-532
-- tlv_ber_len 536-582
-- tlv_simple_tag 585-597
-- tlv_simple_len 602-628
-- tlv_pad 632-639
-- tlv_next 642-660
-- tlv_tag_read 663-682
-- tlv_len_read 685-705
-- tlv_find 708-723
-- tlv_refused 726-734
-- tlv_emit 737-750
-- tlv_bcd 753-781
-- tlv_hexval 785-814
-- tlv_text 816-839
-- tlv_integer 841-873
-- tlv_real 878-897
-- tlv_enter 905-915
-- tlv_leave 917-926
-- tlv_nest 930-942
-- tlv_unknown 947-970
-- tlv_descends 973-982
-- tlv_long 987-1018
-- tlv_element 1022-1099
-- tlv_ran_before 1103-1126
-- tlv_ran_at 1129-1133
-- tlv_list 1139-1166
-- tlv_is_list 1169-1174
-- tlv_close 1177-1183
-- tlv_lists 1186-1198
-- tlv_over 1201-1211
-- tlv_done 1214-1231
-- tlv_seq 1235-1334
-- tlv_document 1337-1362
-- tlv_decode 1364-1376
-- tlv_decode_stream 1380-1397
-- cfi_tlv_layout_of 1403-1406
-- tlv_sized 1409-1415
-- cf_tlv_codec_sized 1417-1448
-- cf_tlv_codec_sized 1452-1465
+- tlv_field 79-86
+- cfi_tlv_more_of 88-101
+- tlv_ber_bytes 105-112
+- tlv_tag_bytes 114-122
+- tlv_ber_first 126-128
+- tlv_ber_constructed 130-132
+- tlv_ber_ident 137-159
+- tlv_fits 163-177
+- tlv_name_ok 180-185
+- tlv_width_ok 188-202
+- tlv_check_ber 206-230
+- tlv_check_tag 233-334
+- tlv_on_path 339-349
+- tlv_check_table 353-376
+- tlv_check_widths 379-394
+- tlv_check_packed 397-417
+- tlv_check_more 420-463
+- tlv_check 466-532
+- struct tlv_scan 538-556
+- tlv_ptr 562-564
+- tlv_more 569-596
+- tlv_fail 599-604
+- tlv_number 607-615
+- tlv_ber_tag 619-657
+- tlv_ber_len 661-707
+- tlv_simple_tag 710-722
+- tlv_simple_len 727-753
+- tlv_pad 757-764
+- tlv_next 767-785
+- tlv_tag_read 788-807
+- tlv_len_read 810-830
+- tlv_find 833-848
+- tlv_refused 851-859
+- tlv_emit 862-875
+- tlv_bcd 878-906
+- tlv_hexval 910-939
+- tlv_text 941-964
+- tlv_integer 966-998
+- tlv_real 1003-1022
+- tlv_enter 1030-1040
+- tlv_leave 1042-1051
+- tlv_nest 1055-1067
+- tlv_unknown 1072-1095
+- tlv_descends 1098-1107
+- tlv_long 1112-1143
+- tlv_element 1147-1224
+- struct tlv_head 1227-1232
+- tlv_packed 1235-1246
+- tlv_by_width 1249-1265
+- tlv_head_read 1269-1297
+- tlv_tail 1300-1316
+- tlv_ran_before 1320-1340
+- tlv_ran_at 1343-1347
+- tlv_list 1353-1381
+- tlv_is_list 1384-1389
+- tlv_close 1392-1398
+- tlv_lists 1401-1413
+- tlv_over 1416-1434
+- tlv_done 1437-1454
+- tlv_seq 1458-1557
+- tlv_document 1560-1585
+- tlv_decode 1587-1600
+- tlv_decode_stream 1604-1622
+- cfi_tlv_layout_of 1628-1631
+- tlv_sized 1634-1640
+- cf_tlv_codec_sized 1642-1673
+- cf_tlv_codec_sized 1677-1690
 `lib/serialize/src/tlv_edit.c`
 - struct tl_entry 31-38
 - struct tl_nest 41-49
@@ -3417,6 +3427,7 @@
 - tl_add 661-697
 - cfi_tlv_edit 699-730
 `lib/serialize/src/tlv_internal.h`
+- struct cfi_tlv_more 20-26
 `lib/serialize/src/toml.c`
 - typedef toml_len 72
 - enum toml_kind 91-101

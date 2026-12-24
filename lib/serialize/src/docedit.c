@@ -58,8 +58,13 @@ const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec) {
 #if CF_WITH_TLV && CF_WITH_DOCEDIT
     static const cf_doc_editor tlv = {"tlv", cfi_tlv_edit, CF_FALSE};
 
-    if (cfi_tlv_layout_of(codec) != NULL) {
-        return &tlv;
+    const cf_tlv_layout* l = cfi_tlv_layout_of(codec);
+    cfi_tlv_more         more;
+
+    if (l != NULL) {
+        /* It writes a tag, a length and a value, whole bytes each (D-147). */
+        cfi_tlv_more_of(l, &more);
+        return more.any ? NULL : &tlv;
     }
 #endif
     return (cf_codec_by_name(codec->name) == codec) ? cfi_doc_editor(codec->name)

@@ -1028,7 +1028,17 @@ kept under `tag-` and its digits, as hex. A nest is a table, a tag
 flagged `CF_TLV_LIST` an array, and `CF_TLV_BER` reads BER-TLV as ISO/IEC
 7816-4 and EMV write it; `CF_TLV_DER` on it reads only DER's shortest
 forms, and `kind = CF_TLV_SIMPLE` reads ISO/IEC 7816-4's SIMPLE-TLV
-(D-147). The layout, its tables and the codec are yours
+(D-147). What devices do to save bytes a `CF_TLV_FIXED` layout can say:
+
+| The device writes | The layout says |
+|---|---|
+| a tag or a length of 1 to 4 bytes | `tag_width`, `length_width` |
+| the length before the tag | `field_order = CF_TLV_ORDER_LTV` |
+| the length after the value | `field_order = CF_TLV_ORDER_TVL`, and a `width` in every entry |
+| no length where the size is known | `CF_TLV_IMPLIED_LENGTH`: an entry with a `width` has none |
+| tag and length in one byte | `tag_bits` and `length_bits`, 8 together, with the widths and `order` 0; `CF_TLV_TAG_LOW` when the tag is in the low bits |
+
+The layout, its tables and the codec are yours
 and must outlive the configurations read with them; `static` is the usual
 way. A TLV codec is chosen by its name or its extensions, never from
 content.

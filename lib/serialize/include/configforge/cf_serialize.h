@@ -718,10 +718,17 @@ enum { CF_TLV_SKIP = 1u << 0, CF_TLV_LIST = 1u << 1 }; /* a tag's flags */
 enum {
     CF_TLV_END        = 1u << 0,
     CF_TLV_END_LENGTH = 1u << 1,
-    CF_TLV_PADDING    = 1u << 2, /* 00 and FF between elements: BER, SIMPLE */
-    CF_TLV_DER        = 1u << 3  /* BER's shortest forms only, and a bool of
-                                    00 or FF (X.690 section 10) */
+    CF_TLV_PADDING    = 1u << 2,     /* 00 and FF between elements: BER, SIMPLE */
+    CF_TLV_DER        = 1u << 3,     /* BER's shortest forms only, and a bool of
+                                        00 or FF (X.690 section 10) */
+    CF_TLV_IMPLIED_LENGTH = 1u << 4, /* a tag whose entry has a width is
+                                        written without a length. (2.5) */
+    CF_TLV_TAG_LOW = 1u << 5         /* a packed head's tag is in the low
+                                        bits, not in the high. (2.5) */
 }; /* a layout's */
+/* The order of an element's three fields: the length counts the value alone
+   in each. (2.5) */
+enum { CF_TLV_ORDER_TLV = 0, CF_TLV_ORDER_LTV = 1, CF_TLV_ORDER_TVL = 2 };
 enum { CF_TLV_UNKNOWN_REFUSE = 0, CF_TLV_UNKNOWN_SKIP = 1, CF_TLV_UNKNOWN_KEEP = 2 };
 
 /* One tag of a layout. Fixed for 1.x, as cf_pair is: it is an array's
@@ -755,20 +762,26 @@ typedef struct cf_tlv_layout {
     const char* name;          /* the format's name: "devcfg"    */
     const char* extensions;    /* ".dcfg", or NULL: by name only */
     int         kind;          /* CF_TLV_FIXED, _BER or _SIMPLE  */
-    unsigned    tag_width;     /* CF_TLV_FIXED: 1, 2 or 4        */
-    unsigned    length_width;  /* CF_TLV_FIXED: 1, 2 or 4        */
+    unsigned    tag_width;     /* CF_TLV_FIXED: 1 to 4           */
+    unsigned    length_width;  /* CF_TLV_FIXED: 1 to 4           */
     int         order;         /* CF_TLV_FIXED: BIG or LITTLE    */
     unsigned    flags;         /* CF_TLV_END, _END_LENGTH, _PADDING,
-                                  _DER                           */
+                                  _DER, _IMPLIED_LENGTH, _TAG_LOW */
     cf_u32            end_tag; /* with CF_TLV_END                */
     int               unknown; /* CF_TLV_UNKNOWN_REFUSE ...      */
     const cf_tlv_tag* tags;    /* the top level's                */
     size_t            ntags;
+    /* The freedoms of CF_TLV_FIXED, 0 in every other (2.5, D-147). */
+    unsigned field_order; /* CF_TLV_ORDER_TLV, _LTV or _TVL; TVL needs
+                             the width of each tag                */
+    unsigned tag_bits;    /* a head packed into one byte: its bits of */
+    unsigned length_bits; /* tag and of length, 8 together; the two
+                             widths and the order are then 0          */
 } cf_tlv_layout;
 
 #define CF_TLV_LAYOUT_INIT                                                             \
-    {sizeof(cf_tlv_layout), NULL, NULL, CF_TLV_FIXED, 0, 0, 0, 0, 0,                   \
-     CF_TLV_UNKNOWN_REFUSE, NULL, 0}
+    {sizeof(cf_tlv_layout), NULL, NULL, CF_TLV_FIXED,     0, 0, 0, 0, 0,               \
+     CF_TLV_UNKNOWN_REFUSE, NULL, 0,    CF_TLV_ORDER_TLV, 0, 0}
 
 /* A codec that reads `layout`, made in `out`: the program owns `out`,
    the layout, and every table and key it points to, and each must

@@ -428,7 +428,59 @@ static const cf_codec* fz_simple(void) {
     }
     return (made == 1) ? &c : NULL;
 }
+
+/* X-13: what a fixed layout may say beyond its widths, a layout for each. */
+static const cf_tlv_tag fz_wide_tags[] = {
+    {0x01, "a", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
+    {0x02, "b", CF_TLV_HEX, 5, 0, 0, NULL, 0, NULL},
+    {0x03, "l", CF_TLV_INT, 1, 0, CF_TLV_LIST, NULL, 0, NULL},
+    {0x04, NULL, CF_TLV_RECORD, 3, 0, CF_TLV_SKIP, NULL, 0, NULL}};
+
+static const cf_tlv_tag fz_any_tags[] = {
+    {0x01, "a", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
+    {0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x05, "n", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_wide_tags, 4, NULL}};
+
+#define FZ_FREE 5
+
+static const cf_codec* fz_free(unsigned which) {
+    static const char* const names[FZ_FREE] = {"fz-wide", "fz-ltv", "fz-tvl",
+                                               "fz-implied", "fz-packed"};
+    static cf_tlv_layout     l[FZ_FREE];
+    static cf_codec          c[FZ_FREE];
+    static int               made = 0;
+    int                      i;
+
+    for (i = 0; !made && i < FZ_FREE; ++i) {
+        const cf_tlv_layout init = CF_TLV_LAYOUT_INIT;
+        cf_error            err  = CF_ERROR_INIT;
+
+        l[i]              = init;
+        l[i].name         = names[i];
+        l[i].tag_width    = (i == 0) ? 3u : ((i == 4) ? 0u : 1u);
+        l[i].length_width = (i == 0) ? 3u : ((i == 4) ? 0u : ((i == 2) ? 2u : 1u));
+        l[i].order        = (i == 4) ? 0 : CF_TLV_LITTLE;
+        l[i].tags         = (i == 2) ? fz_wide_tags : fz_any_tags;
+        l[i].ntags        = (i == 2) ? 4u : 3u;
+        l[i].flags        = (i == 1) ? (CF_TLV_END | CF_TLV_END_LENGTH)
+                                     : ((i == 3) ? CF_TLV_IMPLIED_LENGTH : 0u);
+        l[i].unknown = (i == 2 || i == 3) ? CF_TLV_UNKNOWN_REFUSE : CF_TLV_UNKNOWN_KEEP;
+        l[i].field_order = (i == 1)   ? CF_TLV_ORDER_LTV
+                           : (i == 2) ? CF_TLV_ORDER_TVL
+                                      : CF_TLV_ORDER_TLV;
+        l[i].tag_bits    = (i == 4) ? 3u : 0u;
+        l[i].length_bits = (i == 4) ? 5u : 0u;
+        check(cf_tlv_codec(&c[i], &l[i], &err), err.message);
+    }
+    made = 1;
+    return &c[which % FZ_FREE];
+}
 #else
+static const cf_codec* fz_free(unsigned which) {
+    (void)which;
+    return NULL;
+}
+
 static const cf_codec* fz_tlv(void) {
     return NULL;
 }
@@ -449,6 +501,18 @@ static const cf_codec* fz_simple(void) {
 /* The bytes through a codec made from a layout. */
 static void feed_tlv(const cf_codec* c, const blob* v) {
     feed_through(c, v);
+}
+
+/* The same, by the layout of fz_free that the first byte says. */
+static void feed_free(const blob* v) {
+    static blob rest;
+
+    if (v->n == 0u) {
+        return;
+    }
+    rest.n = v->n - 1u;
+    memcpy(rest.b, &v->b[1], rest.n);
+    feed_through(fz_free((unsigned char)v->b[0]), &rest);
 }
 
 static void feed_dotenv(const blob* v) {
@@ -898,6 +962,15 @@ static const unsigned char g_simple[] = {
     0x02, 0x02, 0x1F, 0x90, 0x03, 0x01, 0x01,      /* port, on */
     0x07, 0x04, 0x01, 0x02, 'o',  'k'};            /* inner */
 
+/* A document under each layout of fz_free, the layout's number first. */
+static const unsigned char g_free[FZ_FREE][24] = {
+    {0, 1, 0, 0, 2, 0, 0, 7, 1, 2, 0, 0, 1, 0, 0, 'x'},
+    {1, 2, 1, 7, 1, 3, 2, 'a', 'b', 'c', 6, 5, 1, 3, 9, 1, 3, 8, 0, 0},
+    {2, 1, 7, 1, 2, 0, 4, 1, 2, 3, 3, 0, 3, 9, 1, 0, 3, 8, 1, 0},
+    {3, 1, 7, 1, 2, 3, 'a', 'b', 'c', 5, 7, 1, 7, 1, 3, 9, 3, 8},
+    {4, 0x22, 1, 7, 0x43, 'a', 'b', 'c', 0xA7, 0x61, 9, 0x61, 8, 0x22, 1, 0}};
+static const size_t g_free_n[FZ_FREE] = {16u, 20u, 20u, 18u, 16u};
+
 static const char* const g_env = "# comment\n"
                                  "export SERVER__PORT=8080\n"
                                  "SERVER__HOST=\"0.0.0.0\"\n"
@@ -1002,6 +1075,7 @@ static void fuzz_from_nothing(void) {
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
         feed_tlv(fz_simple(), &v);
+        feed_free(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1032,6 +1106,7 @@ static void fuzz_from_nothing(void) {
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
         feed_tlv(fz_simple(), &v);
+        feed_free(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -1134,6 +1209,8 @@ static const char g_bad_kdl[]        = "name \"caf\xE9\"\n";
 static const char g_bad_env[]        = "APP_NAME=caf\xE9\n";
 
 int main(void) {
+    int i;
+
     static const char argv_seed[] = "--server.port=8080 --no-tls -p 1 @none";
 
     write_seed("seed_json", g_json, strlen(g_json));
@@ -1172,6 +1249,12 @@ int main(void) {
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_der", (const char*)g_der, sizeof g_der);
     write_seed("seed_simple", (const char*)g_simple, sizeof g_simple);
+    for (i = 0; i < FZ_FREE; ++i) {
+        char name[24];
+
+        cf_fmt(name, sizeof name, "seed_free_%d", i);
+        write_seed(name, (const char*)g_free[i], g_free_n[i]);
+    }
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1203,6 +1286,8 @@ int main(void) {
 #elif !defined(CF_LIBFUZZER)
 
 int main(int argc, char** argv) {
+    int i;
+
     cf_u64 s = 20260913;
 
     /* A failing seed is the bug report, so it can be given back. */
@@ -1258,6 +1343,11 @@ int main(int argc, char** argv) {
     seed_reads(fz_simple(), g_simple, sizeof g_simple, "the SIMPLE-TLV seed reads");
     fuzz_bytes(fz_der(), g_der, sizeof g_der);
     fuzz_bytes(fz_simple(), g_simple, sizeof g_simple);
+    for (i = 0; i < FZ_FREE; ++i) {
+        seed_reads(fz_free((unsigned)i), &g_free[i][1], g_free_n[i] - 1u,
+                   "a seed of the freedoms reads");
+        fuzz_bytes(fz_free((unsigned)i), &g_free[i][1], g_free_n[i] - 1u);
+    }
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE
     fuzz_image();

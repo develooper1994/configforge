@@ -195,7 +195,7 @@ gets reopened every six months.
 | [D-144](decisions/D-144.md) | HCL: values, not code (X-9) | text formats | **Decided**; built in X-9. |
 | [D-145](decisions/D-145.md) | HOCON: the document alone (X-10) | text formats | **Decided**; built in X-10. |
 | [D-146](decisions/D-146.md) | KDL: a node is a key (X-11) | text formats | **Decided**; built in X-11. |
-| [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12. KLV is X-12b, a fixed layout's freedoms X-13. |
+| [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13. KLV is X-12b. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |

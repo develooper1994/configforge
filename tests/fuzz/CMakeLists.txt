@@ -94,7 +94,7 @@ if(CF_WITH_PLIST)
   list(APPEND readers plist bplist)
 endif()
 if(CF_WITH_TLV)
-  list(APPEND readers tlv ber der simple)
+  list(APPEND readers tlv ber der simple tlv_free)
 endif()
 if(CF_WITH_LAZY AND CF_WITH_DOM)
   list(APPEND readers lazy)
@@ -130,7 +130,8 @@ set(all_readers
     plist
     hcl
     hocon
-    kdl)
+    kdl
+    tlv_free)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -156,6 +157,10 @@ foreach(reader ${readers})
     if(CF_WITH_CBOR)
       set(seeds ${seeds},seed_cbor)
     endif()
+  endif()
+  if(reader STREQUAL "tlv_free")
+    # X-13: a document for each layout of test_fuzz.c's fz_free.
+    set(seeds seed_free_0,seed_free_1,seed_free_2,seed_free_3,seed_free_4)
   endif()
   if(reader IN_LIST utf8_readers)
     set(seeds ${seeds},seed_${reader}_utf8)
