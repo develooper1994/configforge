@@ -477,7 +477,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-15; X-8 to X-11 and X-5, X-14 (the codecs that landed)
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (b7635cbe)
 * **decided**: The text formats' documents are written by the benchmark as `json_rec` and `toml_rec` are (`bench.c`, the same record in each syntax: `hcl_rec` (attributes `text = "..."`, `esc = "..."`, `nums = [..]`, a labelled block `rec "r<i>" { ... }` per record, so the top has `i` blocks), `hocon_rec` (`r<i> { text = "...", ... }`), `kdl_rec` (`r<i> { text "..."; nums 1 2 3; deep { ... } }`: arguments only, so the mapping reads it), `plist_rec` (an XML `<dict>` per record under `<key>r<i></key>`)). Ion and Avro have no encoder in the library and none is added: the benchmark writes their bytes itself in a function each, `ion_rec` (the binary marker, a local symbol table naming the record's fields once, then one struct holding the records as a field each) and `avro_doc` (a container of one record, the header with its schema JSON written once, the record's fields as the schema says; **one** record whose fields are the benchmark's `rec`s as an array of records, since a configuration is one record). The size of each document is the same `want` as the other formats'. Comparison libraries: none (as X-15). `scripts/bench/page.py` and the enum of `bench.c` take letters `H`, `O`, `K`, `P`, `I`, `V`.
   * The page: the speed table gets the rows; `docs/Performance.md` gets "The text formats and the read-only codecs (X-16)", one table of MiB/s with GCC and Clang.
   * D-149's first paragraph already holds; this card adds nothing to it.
