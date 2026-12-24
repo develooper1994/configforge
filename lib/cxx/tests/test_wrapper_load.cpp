@@ -1,0 +1,372 @@
+/*
+ * test_wrapper_load.cpp - cf::load (Y-53, D-256): a struct whose CF_FIELDS is its
+ * contract, each type a member can have, what is refused and in which words, and that
+ * a struct is not touched by a read that failed.
+ */
+
+#include <configforge/configforge.hpp>
+
+#include "cf_test.h"
+
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#if CF_CPP17
+#include <filesystem>
+#include <optional>
+#endif
+
+namespace app {
+
+enum class Level { debug, info, warn };
+CF_ENUM(Level, (debug), (info), (warn, "warning"))
+
+/* A type of the program's own, read from a text. */
+class Address {
+  public:
+    Address() : port(0) {
+    }
+    explicit Address(const std::string& s) : port(0) {
+        const size_t colon = s.rfind(':');
+        if (colon == std::string::npos) {
+            refuse("an address is host:port");
+        }
+        host = s.substr(0, colon);
+        port = std::stoi(s.substr(colon + 1));
+    }
+    std::string host;
+    int         port;
+
+  private:
+    static void refuse(const char* why) {
+#if CF_CPP_EXCEPTIONS
+        throw std::invalid_argument(why);
+#else
+        std::fprintf(stderr, "%s\n", why);
+        std::abort();
+#endif
+    }
+};
+
+struct Server {
+    std::string          host;
+    std::uint16_t        port;
+    std::chrono::seconds timeout;
+};
+CF_FIELDS(Server, (host, "0.0.0.0"),
+          (port, 8080, 1, 65535, cf::doc("The port to listen on"),
+           cf::flags(CF_RESTART)),
+          (timeout, std::chrono::seconds(30), std::chrono::seconds(1),
+           std::chrono::hours(1)))
+
+struct Settings {
+    std::string              token;
+    Server                   server;
+    Level                    level;
+    Address                  peer;
+    std::vector<int>         ports;
+    std::vector<std::string> tags;
+    std::vector<Level>       levels;
+    bool                     tls;
+    std::int64_t             big;
+    std::string              mode;
+    int                      own  = 7;
+    std::vector<int>         mine = {1, 2};
+};
+CF_FIELDS(Settings, (token, cf::secret), (server), (level, Level::info),
+          (peer, "localhost:1"), (ports, cf::list(80, 443), cf::in(1, 65535)),
+          (tags, cf::list("a", "b")), (levels, cf::list(Level::warn)), (tls, false),
+          (big, 5000000000LL), (mode, "r", cf::among("r", "w"), cf::key("open.mode")),
+          (own, cf::own, 0, 10), (mine, cf::own))
+
+} // namespace app
+
+/* At the global scope as well, and one member. */
+struct One {
+    int port;
+};
+CF_FIELDS(One, (port, cf::in(1, 9)))
+
+template <typename S>
+static bool from(const std::vector<cf_pair>& pairs, S& out, cf::Error& err) {
+    cf::Builder b;
+    b.memory("file", CF_RANK_USER_FILE, pairs.data(), pairs.size())
+        .unknown(CF_UNKNOWN_REJECT);
+    return cf::try_load(out, err, b);
+}
+
+template <typename S>
+static void refused(const std::vector<cf_pair>& pairs, const char* key,
+                    const char* says) {
+    S         s = S();
+    cf::Error err;
+    check(!from(pairs, s, err), says);
+    check_text(err.key(), key, "the key it is about");
+    has(err.message(), says, "and why");
+}
+
+static void test_defaults() {
+    app::Settings s = app::Settings();
+    cf::Error     err;
+    check(from({{"token", "t"}}, s, err), err.message());
+    check(s.token == "t" && s.server.host == "0.0.0.0" && s.server.port == 8080,
+          "texts and integers");
+    check(s.server.timeout == std::chrono::seconds(30), "a duration");
+    check(s.level == app::Level::info, "an enumeration");
+    check(s.peer.host == "localhost" && s.peer.port == 1,
+          "a type of the program's own");
+    check(s.ports == std::vector<int>({80, 443}) && s.tags.size() == 2 &&
+              s.tags[1] == "b" &&
+              s.levels == std::vector<app::Level>({app::Level::warn}),
+          "lists");
+    check(!s.tls && s.big == 5000000000LL && s.mode == "r",
+          "a bool, 64 bits, a choice");
+    check(s.own == 7 && s.mine == std::vector<int>({1, 2}), "the struct's own values");
+}
+
+static void test_values() {
+    app::Settings s = app::Settings();
+    cf::Error     err;
+    check(from({{"token", "t"},
+                {"server.host", "h"},
+                {"server.port", "9"},
+                {"server.timeout", "1m30s"},
+                {"level", "warning"},
+                {"peer", "web:443"},
+                {"ports.count", "1"},
+                {"ports.0", "7"},
+                {"levels.count", "2"},
+                {"levels.0", "debug"},
+                {"levels.1", "info"},
+                {"tls", "true"},
+                {"open.mode", "w"},
+                {"own", "3"}},
+               s, err),
+          err.message());
+    check(s.server.host == "h" && s.server.port == 9 &&
+              s.server.timeout == std::chrono::seconds(90),
+          "a section");
+    check(s.level == app::Level::warn && s.peer.port == 443, "by its text");
+    check(s.ports == std::vector<int>({7}) && s.levels.size() == 2 &&
+              s.levels[0] == app::Level::debug,
+          "lists replaced");
+    check(s.tls && s.mode == "w" && s.own == 3, "and the rest");
+}
+
+static void test_refusals() {
+    refused<app::Settings>({}, "token", "required");
+    refused<app::Settings>({{"token", "t"}, {"server.port", "70000"}}, "server.port",
+                           "65535");
+    refused<app::Settings>({{"token", "t"}, {"server.port", "0"}}, "server.port", "1");
+    refused<app::Settings>({{"token", "t"}, {"server.timeout", "2h"}}, "server.timeout",
+                           "");
+    refused<app::Settings>({{"token", "t"}, {"server.timeout", "1500"}},
+                           "server.timeout", "not a whole number of its type's units");
+    refused<app::Settings>({{"token", "t"}, {"level", "loud"}}, "level", "warning");
+#if CF_CPP_EXCEPTIONS
+    refused<app::Settings>({{"token", "t"}, {"peer", "nowhere"}}, "peer",
+                           "file: peer: an address is host:port");
+#endif
+    refused<app::Settings>({{"token", "t"}, {"open.mode", "x"}}, "open.mode", "");
+    refused<app::Settings>({{"token", "t"}, {"nope", "1"}}, "nope", "nope");
+    refused<app::Settings>({{"token", "t"}, {"ports.count", "1"}, {"ports.0", "0"}},
+                           "ports", "");
+    refused<One>({}, "port", "required");
+    refused<One>({{"port", "10"}}, "port", "9");
+
+    One       o = {5};
+    cf::Error err;
+    check(!from({{"port", "x"}}, o, err) && o.port == 5, "the struct is as it was");
+    check(from({{"port", "4"}}, o, err) && o.port == 4, "and filled when it reads");
+}
+
+/* Definitions no contract can have. */
+struct Half {
+    int n;
+};
+CF_FIELDS(Half, (n, 1, 0))
+struct Wide {
+    std::uint8_t n;
+};
+CF_FIELDS(Wide, (n, 1, 0, 256))
+struct Outside {
+    std::uint8_t n;
+};
+CF_FIELDS(Outside, (n, 300))
+struct Unnamed {
+    app::Level l;
+};
+CF_FIELDS(Unnamed, (l, static_cast<app::Level>(9)))
+struct Untaken {
+    app::Address a;
+};
+CF_FIELDS(Untaken, (a, "nowhere"))
+struct Above {
+    std::uint64_t n;
+};
+CF_FIELDS(Above, (n, 18446744073709551615ULL))
+struct Fine {
+    std::chrono::milliseconds t;
+};
+CF_FIELDS(Fine, (t, std::chrono::microseconds(1500)))
+
+static void test_definitions() {
+    refused<Half>({}, "n", "two ends");
+    refused<Wide>({}, "n", "wider than its type");
+    refused<Outside>({}, "n", "");
+    refused<Unnamed>({}, "l", "not among the values");
+#if CF_CPP_EXCEPTIONS
+    refused<Untaken>({}, "a", "host:port");
+#endif
+    refused<Above>({}, "n", "greatest integer");
+    refused<Fine>({}, "t", "whole number of milliseconds");
+
+    const cf::Contract<Half> half;
+    check(!cf::Builder().define(half).create(), "and create() refuses it too");
+}
+
+#if CF_WITH_REAL
+struct Numbers {
+    signed char                   small;
+    std::uint64_t                 big;
+    float                         single;
+    double                        real;
+    std::chrono::microseconds     fine;
+    std::chrono::hours            coarse;
+    std::chrono::duration<double> part;
+};
+CF_FIELDS(Numbers, (small, -5), (big, 0u), (single, 0.5), (real, 2, 0, 10),
+          (fine, std::chrono::seconds(1)), (coarse, std::chrono::minutes(120)),
+          (part, std::chrono::milliseconds(1500)))
+
+static void test_numbers() {
+    Numbers   n = Numbers();
+    cf::Error err;
+    check(from({}, n, err), err.message());
+    check(n.small == -5 && n.big == 0 && n.single == 0.5f && n.real == 2.0,
+          "their defaults");
+    check(n.fine.count() == 1000000 && n.coarse.count() == 2 && n.part.count() == 1.5,
+          "durations of any unit");
+    check(from({{"small", "-128"},
+                {"big", "9223372036854775807"},
+                {"real", "9.5"},
+                {"fine", "3ms"},
+                {"part", "250ms"}},
+               n, err),
+          err.message());
+    check(n.small == -128 && n.big == 9223372036854775807ULL && n.real == 9.5 &&
+              n.fine.count() == 3000 && n.part.count() == 0.25,
+          "their values");
+    refused<Numbers>({{"small", "128"}}, "small", "127");
+    refused<Numbers>({{"big", "-1"}}, "big", "0");
+    refused<Numbers>({{"single", "1e300"}}, "single", "outside its type's range");
+    refused<Numbers>({{"coarse", "90m"}}, "coarse", "units");
+}
+#endif
+
+#if CF_CPP_EXCEPTIONS
+/* A secret's refusal has nothing of the value. */
+struct Hidden {
+    app::Address a;
+};
+CF_FIELDS(Hidden, (a, cf::secret))
+
+static void test_secret() {
+    Hidden    h;
+    cf::Error err;
+    check(!from({{"a", "hunter2"}}, h, err), "refused");
+    lacks(err.message(), "hunter2", "without the value");
+    lacks(err.message(), "host:port", "or what the type said of it");
+}
+
+static void test_throws() {
+    static char arg0[] = "app", arg1[] = "--port=3", arg2[] = "--port=30";
+    char*       good[] = {arg0, arg1, nullptr};
+    char*       bad[]  = {arg0, arg2, nullptr};
+    cf::Builder b("app", 2, good);
+    check(cf::load<One>("app", 2, good).port == 3, "one call");
+    check(cf::load<One>(b).port == 3, "and with a builder");
+    try {
+        (void)cf::load<One>("app", 2, bad);
+        check(0, "refused");
+    } catch (const cf::Error& e) {
+        check_text(e.key(), "port", "as a cf::Error");
+    }
+    try {
+        (void)cf::load<One>("app", 2, bad);
+        check(0, "refused");
+    } catch (const std::exception& e) {
+        has(e.what(), "port", "as a std::exception");
+    }
+}
+#endif
+
+/* What the contract says of a member is what it was given. */
+static void test_contract() {
+    const cf_pair                     token = {"token", "hunter2"};
+    const cf::Contract<app::Settings> contract;
+    const cf::Config cfg = cf::Builder()
+                               .define(contract)
+                               .memory("file", CF_RANK_USER_FILE, &token, 1)
+                               .create();
+    check(static_cast<bool>(cfg), cfg.error().message());
+    lacks(cfg.explain("token").c_str(), "hunter2", "a secret is not shown");
+    has(cfg.schema("t").c_str(), "The port to listen on", "a member's text");
+}
+
+#if CF_CPP17
+struct Modern {
+    std::optional<int>                 workers;
+    std::optional<std::string>         name;
+    std::optional<int>                 given = 5;
+    std::optional<app::Level>          level;
+    std::filesystem::path              dir;
+    std::vector<std::filesystem::path> files;
+};
+CF_FIELDS(Modern, (workers, cf::in(1, 64)), (name), (given, cf::own), (level),
+          (dir, std::filesystem::path("/var") / "app"), (files, cf::list("a", "b")))
+
+static void test_modern() {
+    Modern    m;
+    cf::Error err;
+    check(from({}, m, err), err.message());
+    check(!m.workers && !m.name && m.given == 5 && !m.level, "nothing when unset");
+    check(m.dir == std::filesystem::path("/var/app") && m.files.size() == 2, "paths");
+    check(from({{"workers", "8"}, {"level", "debug"}, {"dir", "/t\xc3\xbc"}}, m, err),
+          err.message());
+    check(m.workers == 8 && m.level == app::Level::debug, "what is set");
+    const auto u = m.dir.u8string();
+    check(std::string(u.begin(), u.end()) == "/t\xc3\xbc", "a path is UTF-8");
+    refused<Modern>({{"workers", "65"}}, "workers", "64");
+}
+#endif
+
+#ifdef CF_TEST_REFUSED
+struct Bare {
+    int n;
+};
+static const cf::Contract<Bare> bare;
+#endif
+
+int main() {
+    test_defaults();
+    test_values();
+    test_refusals();
+    test_definitions();
+#if CF_WITH_REAL
+    test_numbers();
+#endif
+#if CF_CPP_EXCEPTIONS
+    test_secret();
+    test_throws();
+#endif
+    test_contract();
+#if CF_CPP17
+    test_modern();
+#endif
+    return cf_test_done();
+}

@@ -61,6 +61,7 @@ lines.
 | `policy.c`, `policy.cpp` | a Windows editor: the user's Registry settings, the administrator's policy over them, one key only policy may set | 4 |
 | `flags.c`, `flags.cpp`, `flags.rs` | feature flags shipped off, a canary drop-in turning some on, an environment kill switch, the flags discovered by iteration | 6 |
 | `migration.c`, `migration.cpp` | a key renamed in version 2, and the files written for version 1 still working | 3 |
+| `settings.cpp`, `settings.rs` | the program's own struct, filled in one call | 13 |
 | `embedded.c` | a fixed buffer and an image, no heap, still explaining itself | 12 |
 
 ## 1. Getting it into a build
@@ -2518,6 +2519,57 @@ feature, is one table: [Features by platform](Architecture.md#features-by-platfo
 
 ## 13. C++
 
+The shortest way: a struct, its members named once beside it, and one
+call (C++11, `examples/cpp/settings.cpp`; D-256):
+
+```cpp
+enum class Level { debug, info, warn };
+CF_ENUM(Level, (debug), (info), (warn, "warning"))
+
+struct Server { std::string host; std::uint16_t port; std::chrono::seconds timeout; };
+CF_FIELDS(Server, (host, "0.0.0.0"), (port, 8080, 1, 65535),
+          (timeout, std::chrono::seconds(30)))
+
+struct Settings { std::string token; Server server; Level log; std::vector<int> peers; };
+CF_FIELDS(Settings, (token, cf::secret), (server), (log, Level::info),
+          (peers, cf::list(1, 2)))
+
+Settings s = cf::load<Settings>("myapp", argc, argv);   // --server.port=9000, MYAPP_SERVER__PORT
+```
+
+A member's name is its key, and a member whose struct has a `CF_FIELDS`
+is a section. After the name come the default and the range, then, in
+any order, what else there is to say:
+
+| In the parentheses | Says |
+| ------------------ | ---- |
+| `8080` | the default; a member without one is required, a `std::optional` empty |
+| `8080, 1, 65535` | the default and the range |
+| `cf::in(1, 65535)` | the range alone |
+| `cf::own` | the default is the struct's own (`int port = 8080;`) |
+| `cf::list(80, 443)` | a `std::vector`'s default |
+| `cf::among("r", "w")` | the only texts it can be |
+| `cf::secret`, `cf::flags(CF_RESTART)` | the flags of the key |
+| `cf::key("a.b")`, `cf::doc("...")` | another key; its text in `--help` and the schema |
+
+A member is a bool, any integer (at least its type's range holds), a
+float or a double, a `std::string`, an enumeration with `CF_ENUM`, a
+`std::chrono::duration`, a type made from a `std::string` as
+`std::filesystem::path` is - what its constructor throws is the refusal,
+with the file and the line - or a `std::vector` or `std::optional` of one.
+
+`load` throws `cf::Refused`, which is a `cf::Error` and a
+`std::exception`. `cf::try_load(s, err, "myapp", argc, argv)` is false
+instead, needs no exceptions, and leaves `s` as it was; under C++23
+`cf::try_load<Settings>(...)` is a `std::expected`. Each also takes a
+`cf::Builder&`, for files and other sources. A program that keeps its
+`Config` uses the two halves: `Builder::define(cf::Contract<Settings>())`
+and `Contract::read`.
+
+With C++26's reflection (GCC 16, `-freflection`) neither macro is needed:
+the public members are the fields, their initializers the defaults, and
+`[[=cf::secret]]` or `[[=cf::in(1, 65535)]]` before a member says the rest.
+
 `<configforge/configforge.hpp>` is one header over the same library,
 from C++98 to C++23 (D-47): a `Builder` with chained calls, a
 reference-counted `Config`, `get<T>`, ranges over keys and children, `explain()`, `emit()`,
@@ -2602,7 +2654,7 @@ the program has: 98, 11, 17, 20 or 23.
 | Standard | Adds |
 | -------- | ---- |
 | C++98 | everything above |
-| C++11 | move, `explicit operator bool`, `derive("admin", {{"k", "v"}})`, `cf::Live` with lambdas |
+| C++11 | `cf::load` and `CF_FIELDS`, move, `explicit operator bool`, `derive("admin", {{"k", "v"}})`, `cf::Live` with lambdas |
 | C++17 | `cf::find<T>` as `std::optional`, `cf::value` as a `std::variant`, `cf::items` for structured bindings, `cf::fields` over member pointers |
 | C++20 | the `cf::readable` concept, `cf::Items` as a view, `std::format` of a `cf::Setting`, a `std::span` of pairs |
 | C++23 | `cf::lookup<T>` as `std::expected` |

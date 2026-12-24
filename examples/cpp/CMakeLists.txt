@@ -198,3 +198,28 @@ add_test(
     "-DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run"
     "-DEXPECT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/start.expected" -P
     "${CMAKE_SOURCE_DIR}/examples/start-exact.cmake")
+
+# cf::load is the header's C++11 part, so this one has no C twin.
+if("cxx_std_11" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
+  add_executable(settings_cpp settings.cpp)
+  target_link_libraries(settings_cpp PRIVATE configforge)
+  set_target_properties(
+    settings_cpp
+    PROPERTIES CXX_STANDARD 11
+               CXX_STANDARD_REQUIRED ON
+               CXX_EXTENSIONS OFF)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    target_compile_options(settings_cpp PRIVATE -pedantic -Werror -Wall -Wextra)
+  endif()
+  configforge_apply_analysis(settings_cpp)
+  set(settings_args
+      "-E|||env|||SETTINGS_TOKEN=x|||$<TARGET_FILE:settings_cpp>"
+      "|||--server.port=7000|||--server.timeout=2m")
+  string(REPLACE ";" "" settings_args "${settings_args}")
+  add_test(
+    NAME example.settings_cpp
+    COMMAND
+      ${CMAKE_COMMAND} -DEXE=${CMAKE_COMMAND} "-DARGS=${settings_args}"
+      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/settings-run
+      "-DEXPECT=0.0.0.0:7000, timeout 120s, 2 peers" -P ${CF_EXAMPLE_EXPECT})
+endif()

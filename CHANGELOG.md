@@ -11,6 +11,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Rust: `configforge::load::<Settings>("myapp")` fills the program's own struct in one call. `settings!` takes nested structs, enumerations, `Option`, `Vec`, `f64`, `Duration`, `PathBuf`, `Secret` and `Text<T>` for any `FromStr`; a field without a key has its name as its key, one without a default is required, and its documentation is the key's description (Y-52, D-256)
 - Rust: the feature `serde`, off by default: `cfg.deserialize::<T>()` fills any `Deserialize` type and names the key and place of a value the type does not take (Y-52)
 - Rust: `Def::real`, `Def::duration` and `Def::description`, `Config::place` and `Config::description`, `Error::exit` (Y-52)
+- C++: `cf::load<Settings>("myapp", argc, argv)` fills the program's own struct, whose `CF_FIELDS` names each member once: sections, enumerations (`CF_ENUM`), `std::optional`, `std::vector`, `std::chrono` durations, paths and types made from a text; `cf::try_load` where nothing is thrown, `cf::Contract<S>` for a program that keeps its `Config`; no macro with C++26's reflection (Y-53, D-256)
 - `cf_where`: where the value of a key was set, for a program's own refusal of it (experimental, Y-52)
 
 ### Changed
@@ -18,6 +19,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_feed_mem`, `cf_feed_file`, `cf_codec_decode_stream` and `cf_format_reads`, experimental in 2.4, are promised unchanged (D-259)
 - Python: a dataclass field without `setting()` takes its name as its key, where `define` and `read` refused it (Y-51)
 - Rust: a `Key` or a `settings!` field of an integer type narrower than 64 bits has the type's own range when it is given none, so a value it cannot hold is refused with its place, where it was read as the default; a range on a `bool` or a text field no longer compiles, where it was ignored (Y-52)
+
+### Fixed
+
+- C++: the header compiles without exceptions (`-fno-exceptions`); `cf::Live`'s callbacks made it refuse from C++11 on
 
 ## 2.4.0 — unreleased
 

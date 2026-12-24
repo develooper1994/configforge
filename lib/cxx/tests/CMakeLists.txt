@@ -237,3 +237,61 @@ if(TARGET test_wrapper_cxx20)
     EXPECT
     a_default_outside_its_own_range)
 endif()
+
+# cf::load (Y-53) in every standard that has it, without exceptions, and by
+# C++26's reflection where a compiler has that (GCC 16 with -freflection).
+function(cf_load_test name source std)
+  add_executable(${name} ${source})
+  target_link_libraries(${name} PRIVATE ${CF_TEST_LIB})
+  set_target_properties(
+    ${name}
+    PROPERTIES CXX_STANDARD ${std}
+               CXX_STANDARD_REQUIRED ON
+               CXX_EXTENSIONS OFF)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    target_compile_options(${name} PRIVATE -pedantic -Werror -Wall -Wextra
+                                           ${ARGN})
+  elseif(MSVC)
+    configforge_apply_warnings(${name})
+  endif()
+  configforge_apply_analysis(${name})
+  add_test(NAME unit.${name} COMMAND ${name})
+endfunction()
+foreach(std 11 17 20)
+  if("cxx_std_${std}" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
+    cf_load_test(test_wrapper_load_cxx${std} test_wrapper_load.cpp ${std})
+  endif()
+endforeach()
+if(TARGET test_wrapper_load_cxx11)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    cf_load_test(test_wrapper_load_no_exceptions test_wrapper_load.cpp 11
+                 -fno-exceptions -fno-rtti)
+  endif()
+  cf_must_not_compile(
+    unit.refused.load.cxx11
+    SOURCE
+    test_wrapper_load.cpp
+    LANG
+    CXX
+    STD
+    11
+    DEFINE
+    CF_TEST_REFUSED=1
+    EXPECT
+    "the struct needs a CF_FIELDS beside it")
+endif()
+set(CMAKE_REQUIRED_FLAGS "-std=c++26 -freflection")
+set(CMAKE_REQUIRED_INCLUDES ${CF_STAGED_DIR})
+check_cxx_source_compiles(
+  "#include <configforge/configforge.hpp>
+#if !CF_CPP_REFLECTION
+#error off
+#endif
+int main(){return 0;}"
+  CF_WRAPPER_REFLECTION)
+unset(CMAKE_REQUIRED_FLAGS)
+unset(CMAKE_REQUIRED_INCLUDES)
+if(CF_WRAPPER_REFLECTION)
+  cf_load_test(test_wrapper_reflect test_wrapper_reflect.cpp 20 -std=c++26
+               -freflection)
+endif()
