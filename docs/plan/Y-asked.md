@@ -1900,7 +1900,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (8c2861cc)
 * **decided**:
   * `setting()` and `section()` stay; a field without them takes its key from its name and a nested dataclass is a section.
   * Annotations: `Annotated[int, cf.Range(1, 65535)]`, `Annotated[str, cf.Secret]`; `Literal["a", "b"]` and `enum.Enum` give the allowed texts; `X | None` is an optional value; `list[T]` is a list; `pathlib.Path` and `datetime.timedelta` are converted by the binding (a duration through the library's own duration text when the build has it, else refused at definition).
