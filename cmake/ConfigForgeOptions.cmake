@@ -32,6 +32,7 @@ option(CF_WITH_BENCODE "the BENCODE codec" ON)
 option(CF_WITH_AVRO "the Avro container codec" ON)
 option(CF_WITH_PROTOBUF "the Protocol Buffers codec made from a descriptor set" ON)
 option(CF_WITH_THRIFT "the Thrift codec made from the compiler's JSON" ON)
+option(CF_WITH_FLATBUFFERS "the FlatBuffers codec made from a binary schema" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
 option(CF_WITH_HOCON "the HOCON codec" ON)
 option(CF_WITH_KDL "the KDL codec" ON)
@@ -70,7 +71,7 @@ if(NOT CF_WITH_TEXT_FORMATS)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF THRIFT TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF THRIFT FLATBUFFERS TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -238,6 +239,7 @@ set(CF_FEATURES
     AVRO
     PROTOBUF
     THRIFT
+    FLATBUFFERS
     HCL
     HOCON
     KDL

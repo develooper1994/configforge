@@ -930,6 +930,7 @@ a log.
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read only, by its compiler's JSON (`cf_schema_codec`); `binary` refused by name (D-264) |
+| FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
 | HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read only; code is refused by name (D-144) |
 | HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read only; substitutions, includes and `+=` are refused by name (D-145) |
@@ -939,7 +940,7 @@ a log.
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
 MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol
-Buffers, Thrift, TLV). JSON belongs to neither. An embedded build that reads only
+Buffers, Thrift, FlatBuffers, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
@@ -1114,6 +1115,27 @@ The file is one struct, as the serializers of Thrift's libraries write it,
 and the bytes do not say in which protocol: you do. `merge` puts the types
 of included files in the JSON too. The keys, a field that is absent and
 one that the schema does not have are as for Protocol Buffers.
+
+### A FlatBuffers table
+
+By the binary schema that FlatBuffers' compiler writes (D-265):
+
+```sh
+flatc --binary --schema settings.fbs     # settings.bfbs
+```
+
+```c
+s.kind = CF_SCHEMA_FLATBUFFERS;       s.name = "settings";
+s.bytes = bfbs;                       s.n = bfbs_n;
+s.message = "acme.Settings";          /* the table, with its namespace */
+cf_schema_codec(&settings, &s, &err);
+```
+
+A writer leaves a scalar out when it has the schema's default, so give
+the same defaults in your contract, or declare the field `= null` in the
+schema where the difference matters. A union is two keys, `shape_type` and
+`shape`. When the schema has a `file_identifier`, a file without it is
+refused.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,

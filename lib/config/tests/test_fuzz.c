@@ -205,7 +205,7 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
     static const size_t steps[] = {1, 3, 100, MAX_INPUT};
     cf_arena*           ar;
     cf_keyspace         ks;
-    cf_flatten          fl;
+    static cf_flatten   fl;
     cf_feed             feed;
     pieces              f;
     cf_error            err = CF_ERROR_INIT;
@@ -250,13 +250,13 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
 /* The bytes read through `codec`, by cf_codec_decode: a built-in one, or
    one made from a layout (feed_tlv). */
 static void feed_through(const cf_codec* codec, const blob* v) {
-    cf_arena*   ar;
-    cf_keyspace ks;
-    cf_flatten  fl;
-    cf_blob     b;
-    cf_error    err = CF_ERROR_INIT;
-    size_t      used;
-    outcome     whole;
+    cf_arena*         ar;
+    cf_keyspace       ks;
+    static cf_flatten fl;
+    cf_blob           b;
+    cf_error          err = CF_ERROR_INIT;
+    size_t            used;
+    outcome           whole;
 
     if (codec == NULL) {
         return;
@@ -658,6 +658,77 @@ static void feed_thrift(const blob* v) {
     for (i = 0; i < 4; ++i) {
         feed_through(fz_thrift(i), v);
     }
+}
+
+/* FlatBuffers by flatbuffers_vectors.h's schema: the fields that it does not have
+   refused, or passed over. */
+#if CF_WITH_FLATBUFFERS
+#include "flatbuffers_vectors.h"
+
+#define FV_VECTORS ((int)(sizeof fv_vectors / sizeof fv_vectors[0]))
+
+static const cf_codec* fz_flatbuffers(int skips) {
+    static cf_codec_schema s[2];
+    static cf_codec        c[2];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 2 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = CF_SCHEMA_FLATBUFFERS;
+        s[i].name    = "fz-flatbuffers";
+        s[i].bytes   = fv_schema;
+        s[i].n       = sizeof fv_schema;
+        s[i].message = "app.All";
+        s[i].unknown = (i == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[skips];
+}
+
+/* The bytes as a schema, by which every vector is read. */
+static void feed_flatbuffers_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+    int                   i;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_FLATBUFFERS;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "app.All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    for (i = 0; i < FV_VECTORS; ++i) {
+        doc.n = fv_vectors[i].n;
+        memcpy(doc.b, fv_vectors[i].p, doc.n);
+        feed_through(&c, &doc);
+    }
+}
+#else
+static const cf_codec* fz_flatbuffers(int skips) {
+    (void)skips;
+    return NULL;
+}
+
+static void feed_flatbuffers_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_flatbuffers(const blob* v) {
+    feed_through(fz_flatbuffers(0), v);
+    feed_through(fz_flatbuffers(1), v);
 }
 
 static void feed_dotenv(const blob* v) {
@@ -1244,6 +1315,8 @@ static void fuzz_from_nothing(void) {
         feed_schema(&v);
         feed_thrift(&v);
         feed_thrift_schema(&v);
+        feed_flatbuffers(&v);
+        feed_flatbuffers_schema(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1280,6 +1353,8 @@ static void fuzz_from_nothing(void) {
         feed_schema(&v);
         feed_thrift(&v);
         feed_thrift_schema(&v);
+        feed_flatbuffers(&v);
+        feed_flatbuffers_schema(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -1325,6 +1400,25 @@ static void fuzz_thrift_schema(void) {
                                               : (char)(next() & 0xFF);
         }
         feed_thrift_schema(&v);
+    }
+}
+#endif
+
+#if CF_WITH_FLATBUFFERS
+static void fuzz_flatbuffers_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof fv_schema;
+        memcpy(v.b, fv_schema, v.n);
+        for (; k > 0u; --k) {
+            v.b[pick(sizeof fv_schema)] =
+                (pick(2) != 0u) ? (char)(pick(16) * 4u) : (char)(next() & 0xFF);
+        }
+        feed_flatbuffers_schema(&v);
     }
 }
 #endif
@@ -1492,6 +1586,15 @@ int main(void) {
         write_seed(name, (const char*)tv_vectors[i].compact, tv_vectors[i].ncompact);
     }
 #endif
+#if CF_WITH_FLATBUFFERS
+    write_seed("seed_flatbuffers_schema", (const char*)fv_schema, sizeof fv_schema);
+    for (i = 0; i < FV_VECTORS; ++i) {
+        char name[32];
+
+        cf_fmt(name, sizeof name, "seed_flatbuffers_%d", i);
+        write_seed(name, (const char*)fv_vectors[i].p, fv_vectors[i].n);
+    }
+#endif
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1607,6 +1710,12 @@ int main(int argc, char** argv) {
         fuzz_bytes(fz_thrift(2 + i % 2), tv_vectors[i].compact, tv_vectors[i].ncompact);
     }
     fuzz_thrift_schema();
+#endif
+#if CF_WITH_FLATBUFFERS
+    for (i = 0; i < FV_VECTORS; ++i) {
+        fuzz_bytes(fz_flatbuffers(i % 2), fv_vectors[i].p, fv_vectors[i].n);
+    }
+    fuzz_flatbuffers_schema();
 #endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE

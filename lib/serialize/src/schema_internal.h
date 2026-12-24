@@ -31,7 +31,16 @@ CF_NODISCARD cf_bool cfi_thrift_decode(const cf_codec* self, const cf_blob* in,
                                        const cf_doc_sink* out, cf_error* err);
 #endif
 
-#define CFI_WITH_SCHEMA (CF_WITH_PROTOBUF || CF_WITH_THRIFT)
+#if CF_WITH_FLATBUFFERS
+/* Whether the schema is what `flatc --binary --schema` writes, with its table in it. */
+CF_NODISCARD cf_bool cfi_flatbuffers_check(const cf_codec_schema* schema,
+                                           cf_error*              err);
+
+CF_NODISCARD cf_bool cfi_flatbuffers_decode(const cf_codec* self, const cf_blob* in,
+                                            const cf_doc_sink* out, cf_error* err);
+#endif
+
+#define CFI_WITH_SCHEMA (CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_FLATBUFFERS)
 
 #if CFI_WITH_SCHEMA
 /* The refusal of a schema, at `p` in it: the program's, when its codec is made. */

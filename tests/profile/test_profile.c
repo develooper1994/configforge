@@ -22,6 +22,7 @@ int main(int argc, char** argv) {
                     {"avro", CF_WITH_AVRO},
                     {"protobuf", CF_WITH_PROTOBUF},
                     {"thrift", CF_WITH_THRIFT},
+                    {"flatbuffers", CF_WITH_FLATBUFFERS},
                     {"hcl", CF_WITH_HCL},
                     {"hocon", CF_WITH_HOCON},
                     {"kdl", CF_WITH_KDL},

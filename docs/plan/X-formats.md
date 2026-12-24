@@ -686,17 +686,17 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: parked: steps are written when the card opens
+* **status**: open
 * **decided**:
   * Built on X-22's interface; read only. The schema is the compiled binary schema, itself a FlatBuffer, so the schema reader is a small FlatBuffers reader (offsets and vtables, every offset checked against the bytes left).
   * A FlatBuffers buffer holds offsets, so a hostile buffer can point anywhere: every read is bounded by the buffer's length and a cycle or a depth past `CF_MAX_DEPTH` is a refusal with a reason (a reason name is chosen when the card opens, from `cf_reason.def`).
-  * **TO DECIDE (maintainer)**: whether the file identifier (the four-character tag some buffers carry) is checked when the schema names one.
-* **files**: known so far: `lib/serialize/src/flatbuffers.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens.
-* **stop if**: written when the card opens.
+  * **Decided when the card opened (D-265)**: the identifier is looked for when the schema names one and the document is the schema's root table, as `flatc` does. A scalar that was left out, since it has the schema's default, stays out.
+* **files**: `lib/serialize/src/flatbuffers.c`, the files X-23 touched for a kind, `lib/config/tests/schema_test.h`, `scripts/check/flatbuffers_fixtures.py`, `docs/decisions/D-265.md`.
+* **steps**: the reader, the comparison with `flatc`, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_flatbuffers`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a buffer's offsets cannot be held to a cost; they are.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
-* **notes**: empty.
+* **notes**: the vectors are a header of the unit test and not a row of `floor.txt`, as X-22's are.
 
 <a id="x-25"></a>
 ## X-25 - Cap'n Proto by its compiled schema through `cf_schema_codec`

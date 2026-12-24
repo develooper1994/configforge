@@ -11,34 +11,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#if CF_WITH_THRIFT
+#define SCHEMA_READS
+#endif
 #include "cf_test.h"
-
-/* The name says what the codec is for. */
-static cf_codec_schema named(int kind, const void* bytes, size_t n, const char* top) {
-    cf_codec_schema s = CF_CODEC_SCHEMA_INIT;
-
-    s.kind    = kind;
-    s.name    = "settings";
-    s.bytes   = bytes;
-    s.n       = n;
-    s.message = top;
-    return s;
-}
-
-static void no_codec(const cf_codec_schema* s, int code, const char* words) {
-    cf_codec c;
-    cf_error err = CF_ERROR_INIT;
-
-    check(!cf_schema_codec(&c, s, &err), words);
-    has(err.message, words, words);
-    check(err.code == code, words);
-    check(c.decode_self == NULL && c.caps == 0u, "and `out` reads nothing");
-    cf_error_clear(&err);
-}
+#include "schema_test.h"
 
 #if CF_WITH_THRIFT
 
-#include "schema_sink.h"
 #include "thrift_vectors.h"
 
 #define BINARY CF_SCHEMA_THRIFT_BINARY
@@ -68,19 +48,10 @@ static void codecs(void) {
 
 static void one_vector(const cf_codec* c, const unsigned char* p, size_t n,
                        const char* const* is) {
-    cf_error err   = CF_ERROR_INIT;
-    long     lines = 0;
+    cf_error err = CF_ERROR_INIT;
     size_t   k;
 
-    check(read_by(c, p, n, &err), err.message);
-    for (k = 0; is[k] != NULL; ++k) {
-        char want[512];
-
-        sprintf(want, "%s\n", is[k]);
-        has(g_h.lines, want, want);
-        ++lines;
-    }
-    check(g_h.values + g_h.empties == lines, "no value that was not written");
+    says(c, p, n, is);
     for (k = 0; k < n; ++k) {
         check(!read_by(c, p, k, &err), "a struct that was cut");
         check(err.reason == CF_REASON_TRUNCATED || err.reason == CF_REASON_EMPTY,
@@ -103,25 +74,6 @@ static void test_vectors(void) {
         one_vector(&g_b, v->binary, v->nbinary, v->is);
         one_vector(&g_c, v->compact, v->ncompact, v->is);
     }
-}
-
-#define READS(c, bytes, lines) reads(c, bytes, sizeof(bytes) - 1u, lines)
-#define REFUSED(c, bytes, words) refused(c, bytes, sizeof(bytes) - 1u, words)
-
-static void reads(const cf_codec* c, const void* p, size_t n, const char* lines) {
-    cf_error err = CF_ERROR_INIT;
-
-    check(read_by(c, p, n, &err), err.message);
-    check_text(g_h.lines, lines, lines);
-    cf_error_clear(&err);
-}
-
-static void refused(const cf_codec* c, const void* p, size_t n, const char* words) {
-    cf_error err = CF_ERROR_INIT;
-
-    check(!read_by(c, p, n, &err), words);
-    has(err.message, words, words);
-    cf_error_clear(&err);
 }
 
 /* A struct may be written in more ways than one. */
@@ -408,21 +360,7 @@ static void test_types(void) {
 
 /* A sink that lends nothing is told so. */
 static void test_no_storage(void) {
-    cf_error err = CF_ERROR_INIT;
-    int      left;
-
-    for (left = 0; left < 64; ++left) {
-        g_lends = left;
-        if (read_by(&g_c, "\x45\x0E\x9B\x00\x00", 5u, &err)) {
-            break;
-        }
-        check(err.reason == CF_REASON_STORAGE || err.code == CF_E_MEMORY ||
-                  err.code == CF_E_DEFINITION,
-              err.message);
-    }
-    check(left > 5 && left < 64, "each block that it asks for may be the one too many");
-    g_lends = -1;
-    cf_error_clear(&err);
+    starved(&g_c, "\x45\x0E\x9B\x00\x00", 5u, 5);
 }
 
 /* As a configuration's document, with the program's default for what is not there. */

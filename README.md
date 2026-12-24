@@ -351,6 +351,7 @@ What each profile sets:
 | `CF_WITH_AVRO` | on | on | off | on | off | off | on |
 | `CF_WITH_PROTOBUF` | on | on | off | on | off | off | on |
 | `CF_WITH_THRIFT` | on | on | off | on | off | off | on |
+| `CF_WITH_FLATBUFFERS` | on | on | off | on | off | off | on |
 | `CF_WITH_HCL` | on | on | off | on | off | off | on |
 | `CF_WITH_HOCON` | on | on | off | on | off | off | on |
 | `CF_WITH_KDL` | on | on | off | on | off | off | on |

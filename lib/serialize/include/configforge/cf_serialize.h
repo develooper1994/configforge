@@ -820,14 +820,17 @@ CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size,
 
 /* The kind of schema. */
 enum {
-    CF_SCHEMA_PROTOBUF = 1,      /* Protocol Buffers: a FileDescriptorSet, as
-                                    `protoc --include_imports
-                                    --descriptor_set_out` writes it
-                                    (CF_WITH_PROTOBUF) */
-    CF_SCHEMA_THRIFT_BINARY = 2, /* Apache Thrift's binary protocol: the JSON
-                                    of `thrift --gen json:merge`
-                                    (CF_WITH_THRIFT; 2.6, D-264) */
-    CF_SCHEMA_THRIFT_COMPACT = 3 /* and its compact protocol, by the same */
+    CF_SCHEMA_PROTOBUF = 1,       /* Protocol Buffers: a FileDescriptorSet, as
+                                     `protoc --include_imports
+                                     --descriptor_set_out` writes it
+                                     (CF_WITH_PROTOBUF) */
+    CF_SCHEMA_THRIFT_BINARY = 2,  /* Apache Thrift's binary protocol: the JSON
+                                     of `thrift --gen json:merge`
+                                     (CF_WITH_THRIFT; 2.6, D-264) */
+    CF_SCHEMA_THRIFT_COMPACT = 3, /* and its compact protocol, by the same */
+    CF_SCHEMA_FLATBUFFERS    = 4  /* FlatBuffers: the .bfbs that
+                                    `flatc --binary --schema` writes
+                                    (CF_WITH_FLATBUFFERS; 2.6, D-265) */
 };
 
 /* A field that the document has and the schema does not. */

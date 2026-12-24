@@ -144,6 +144,15 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
         option = "CF_WITH_THRIFT";
 #endif
         break;
+    case CF_SCHEMA_FLATBUFFERS:
+#if CF_WITH_FLATBUFFERS
+        if (cfi_flatbuffers_check(s, err)) {
+            reader = cfi_flatbuffers_decode;
+        }
+#else
+        option = "CF_WITH_FLATBUFFERS";
+#endif
+        break;
     default:
         (void)cf_error_set(err, CF_E_DEFINITION, NULL, s->name,
                            "schema '%s': no kind of schema is numbered %d", s->name,
