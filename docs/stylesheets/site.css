@@ -7,3 +7,21 @@ table {
     max-width: 100%;
     overflow-x: auto;
 }
+
+.play label {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.play textarea,
+.play input {
+    box-sizing: border-box;
+    display: block;
+    font-family: monospace;
+    font-size: 13px;
+    width: 100%;
+}
+
+.play-out {
+    white-space: pre-wrap;
+}

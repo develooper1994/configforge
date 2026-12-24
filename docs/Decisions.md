@@ -202,6 +202,7 @@ gets reopened every six months.
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
+| [D-162](decisions/D-162.md) | The playground is the library, in the page | documents | **Decided** |
 | [D-172](decisions/D-172.md) | The .NET binding is P/Invoke over a shared library per runtime identifier | — | **Decided**; built in M-3. |
 | [D-173](decisions/D-173.md) | A stream is a pull feed and a bounded window | serialization interface | **Decided**; the interface and its fallback built in M-5. |
 | [D-174](decisions/D-174.md) | A file source reads as a stream when asked, and is never refused for it | file sources | **Decided**; built in M-9. |

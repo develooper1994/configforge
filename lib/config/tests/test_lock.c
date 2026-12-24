@@ -121,7 +121,7 @@ static void test_sidecar(void) {
     s->give(s, &never);
     check(never.handle == -1, "sidecar: give of a lock never taken is harmless");
 
-#if CF_PLATFORM_POSIX
+#if CF_PLATFORM_POSIX && !defined(__wasi__)
     (void)remove(".cf_lk.txt.cf-lock");
     if (system("ln -s cf_other .cf_lk.txt.cf-lock") == 0) {
         check(!s->take(s, &a, "cf_lk.txt", 0, &err2), "link: the take is refused");

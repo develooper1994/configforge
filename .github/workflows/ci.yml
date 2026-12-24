@@ -693,6 +693,19 @@ jobs:
           brew install --build-from-source --HEAD ci/configforge/configforge
           brew test ci/configforge/configforge
 
+  # WebAssembly (tier 2, D-55): the unit tests built for wasm32-wasi and run
+  # under Node, and the playground's library (D-162).
+  wasm:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld wasi-libc libclang-rt-21-dev-wasm32 ninja-build nodejs
+      - run: cmake -DEXTRA=wasm -DMODE=quick -DJOBS=4 -P scripts/verify.cmake
+
   # The registries' recipes of packaging/ (M-27, M-28), each as its registry
   # would hold it but for this checkout's sources (packaging.py stage), used
   # by a program as a consumer would.

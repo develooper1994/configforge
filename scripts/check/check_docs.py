@@ -1,6 +1,7 @@
 """Validate the rendered pages and searchable API before deployment."""
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -19,6 +20,11 @@ def main() -> None:
         "search.html",
         "docs/stylesheets/site.css",
         "LICENSE",
+        "docs/playground/index.html",
+        "docs/playground/play.js",
+        "docs/playground/shim.js",
+        # The workflow builds the playground's library before the pages.
+        *(["docs/playground/configforge.wasm"] if os.getenv("CF_PLAYGROUND") else []),
     ):
         if not (site / name).is_file():
             raise SystemExit("docs: missing rendered file " + name)

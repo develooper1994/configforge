@@ -4,7 +4,7 @@
 #   cmake -S . -B build-wasm --toolchain cmake/toolchains/wasm32-wasi.cmake
 #
 # clang's own wasm32 target and wasi-libc's sysroot - in Ubuntu,
-# clang, lld, wasi-libc and libclang-rt-18-dev-wasm32. Single-threaded
+# clang, lld, wasi-libc and libclang-rt-21-dev-wasm32. Single-threaded
 # (WASI preview 1 has no threads) and without a change handle (it has no
 # file notification either): cf_changed still works, by polling. Tests
 # run under Node's WASI, through scripts/check/wasi_run.js.
@@ -28,8 +28,11 @@ set(CMAKE_SYSROOT "${WASI_SYSROOT}")
 # complexity checks). The library itself needs neither.
 set(CMAKE_C_FLAGS_INIT
     "-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS")
-set(CMAKE_EXE_LINKER_FLAGS_INIT
-    "-fuse-ld=lld -lwasi-emulated-signal -lwasi-emulated-process-clocks")
+# The linker's own stack is 64 KiB, which a chain of includes at its bound
+# overruns without a word.
+string(CONCAT CMAKE_EXE_LINKER_FLAGS_INIT
+              "-fuse-ld=lld -Wl,-z,stack-size=1048576 -Wl,--stack-first "
+              "-lwasi-emulated-signal -lwasi-emulated-process-clocks")
 set(CMAKE_EXECUTABLE_SUFFIX ".wasm")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 

@@ -128,9 +128,11 @@ set(CF_UNIT_TESTS
     test_stream_file)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.
-cf_unit_test_executable(test_cloexec ${CF_TEST_LIB})
-add_test(NAME unit.test_cloexec COMMAND test_cloexec
-                                        ${CMAKE_CROSSCOMPILING_EMULATOR})
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
+  cf_unit_test_executable(test_cloexec ${CF_TEST_LIB})
+  add_test(NAME unit.test_cloexec COMMAND test_cloexec
+                                          ${CMAKE_CROSSCOMPILING_EMULATOR})
+endif()
 
 # The directories test_starve's every-source run reads. C89 has no mkdir.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_starve.d
@@ -182,9 +184,11 @@ set(cf_expr ${CMAKE_CURRENT_BINARY_DIR}/expr)
 file(MAKE_DIRECTORY ${cf_expr}/cf_expr)
 # WebAssembly (WASI preview 1) has no file notification, so nothing for
 # test_watch to watch with; and no shell, so test_file's drop-in
-# directory is made here rather than by the test.
+# directory is made here rather than by the test. No processes, sockets or
+# file modes either, which three tests are about.
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  list(REMOVE_ITEM CF_UNIT_TESTS test_watch)
+  list(REMOVE_ITEM CF_UNIT_TESTS test_watch test_fork test_serve
+       test_writefile)
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_confd)
 endif()
 

@@ -58,6 +58,7 @@ nav:
       - Python: docs/start/python.md
       - Go: docs/start/go.md
       - .NET: docs/start/dotnet.md
+  - Playground: docs/playground.md
   - Guide: docs/Guide.md
   - API: docs/API.md
   - Doctor: docs/Doctor.md

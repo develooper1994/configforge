@@ -186,6 +186,7 @@ endif()
 if(CF_BUILD_TESTING)
   enable_testing()
   add_subdirectory(tests)
+  add_subdirectory(playground)
 endif()
 
 if(CF_BUILD_EXAMPLES)

@@ -41,7 +41,20 @@ jobs:
           path: bench-history
       - name: Draw the benchmark's history
         run: python3 scripts/bench/page.py --history "$PWD/bench-history" --out docs/performance
+      # The library for WebAssembly, tried under Node and put beside its page
+      # (G-8, D-162), never committed.
+      - name: Build the playground
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld wasi-libc libclang-rt-21-dev-wasm32 ninja-build nodejs
+          cmake -S . -B "$RUNNER_TEMP/wasm" -G Ninja --toolchain cmake/toolchains/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=MinSizeRel
+          cmake --build "$RUNNER_TEMP/wasm" --target playground
+          ctest --test-dir "$RUNNER_TEMP/wasm" -R '^playground' --no-tests=error --output-on-failure
+          cp "$RUNNER_TEMP/wasm/playground/playground.wasm" docs/playground/configforge.wasm
+          ls -l docs/playground/configforge.wasm
       - name: Check and build the documentation
+        env:
+          CF_PLAYGROUND: "1"
         run: |
           cmake -DSRC="$PWD" -DBIN="$RUNNER_TEMP/docs-api" -P cmake/gates/GateApiref.cmake
           "$RUNNER_TEMP/docs-env/bin/python" -m mkdocs build --strict

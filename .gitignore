@@ -64,3 +64,6 @@ __pycache__/
 
 # The benchmark's charts, drawn by the docs build alone (scripts/bench/page.py)
 /docs/performance/
+
+# The playground's library, built by the docs build alone (playground/)
+/docs/playground/configforge.wasm
