@@ -1,0 +1,84 @@
+/*
+ * binscan_internal.h - what the readers of the binary formats share: the document or
+ * a stream's window under a cursor, the refusals placed by their byte, and the values
+ * handed to the sink (D-141's pattern, D-142). Private to lib/serialize/src: not
+ * CF_API, not installed, not a promise. C89.
+ */
+
+#ifndef CONFIGFORGE_BINSCAN_INTERNAL_H
+#define CONFIGFORGE_BINSCAN_INTERNAL_H
+
+#include "configforge/cf_serialize.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_port.h"
+#include "configforge/cf_value.h"
+#include "window_internal.h"
+
+#define CFI_WITH_BINSCAN (CF_WITH_MSGPACK || CF_WITH_BSON)
+
+#if CFI_WITH_BINSCAN
+
+typedef struct cfi_bin {
+    cfi_view           v;
+    const char*        name;
+    const char*        format; /* "BSON", for the messages */
+    const cf_doc_sink* out;
+    cf_error*          err;
+    cf_bool            writeback; /* for a file that is written back */
+    cfi_gather         text;      /* a stream's string longer than its window */
+    cfi_gather         key;       /* and its keys */
+    size_t placed; /* how much of `where` every place has, 0 before the first */
+    char   where[CF_PATH_MAX + 32];
+} cfi_bin;
+
+/* Over a whole document; `unnamed` is what a blob with no name is called. */
+void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
+                  const char* format, const char* unnamed, cf_error* err);
+
+#if CF_WITH_STREAM
+/* Over a feed, by the window `w`. CF_FALSE when the sink lends none. */
+CF_NODISCARD cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in,
+                                  const cf_doc_sink* out, const char* format,
+                                  cf_error* err);
+#endif
+
+/* The refusals: each returns CF_FALSE, with the error, and leaves a failed feed's
+   own error as it is.
+   "<name>, byte <n>: <what>" */
+cf_bool cfi_bin_fail(cfi_bin* s, size_t off, int reason, const char* what);
+/* "a length of <n> <of>, <left> bytes are left" */
+cf_bool cfi_bin_over(cfi_bin* s, size_t start, cf_u64 n, const char* of, size_t left);
+/* The nesting is past CF_MAX_DEPTH. */
+cf_bool cfi_bin_deep(cfi_bin* s, size_t start);
+/* The sink refused a value: its name is no key, or there was no room. */
+cf_bool cfi_bin_refused(cfi_bin* s, size_t off, const char* name, size_t nlen);
+/* The sink refused a container's end. */
+cf_bool cfi_bin_unrecorded(cfi_bin* s);
+
+/* Whether `n` units of `unit` bytes can be there: held to the bytes that are left. A
+   stream shows what a window holds. */
+CF_NODISCARD cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                                  const char* of);
+
+/* The next `n` bytes, UTF-8: a slice of the document; of a stream, a slice of the
+   window, or gathered in `g` when they are more or `kept` for longer. */
+CF_NODISCARD cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g,
+                                  cf_bool kept, const char** p, size_t* len);
+
+/* A value to the sink, placed at `start`. */
+CF_NODISCARD cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name,
+                                  size_t nlen, const cf_value* v, cf_bool textual);
+
+#if CF_WITH_REAL
+/* A real; an infinity and a NaN as their text (D-62), and refused where the document
+   is written back. */
+CF_NODISCARD cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
+                                  size_t nlen);
+#endif
+
+/* The end of a read that went well: nothing may follow. */
+CF_NODISCARD cf_bool cfi_bin_end(cfi_bin* s);
+
+#endif /* CFI_WITH_BINSCAN */
+
+#endif /* CONFIGFORGE_BINSCAN_INTERNAL_H */

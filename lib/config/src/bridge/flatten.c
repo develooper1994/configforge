@@ -852,6 +852,11 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
             return cfi_msgpack_decode_writeback(blob, sink, err);
         }
 #endif
+#if CF_WITH_BSON
+        if (codec == cf_codec_by_name("bson")) {
+            return cfi_bson_decode_writeback(blob, sink, err);
+        }
+#endif
     }
 #else
     (void)writeback;

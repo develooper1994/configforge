@@ -46,9 +46,9 @@ string(SUBSTRING "${plain}" ${from} -1 second)
 string(REPLACE "\n" ";" lines "${second}")
 list(REMOVE_ITEM lines "")
 list(LENGTH lines n_lines)
-if(NOT n_lines EQUAL 42)
+if(NOT n_lines EQUAL 56)
   message(
-    FATAL_ERROR "the second table has ${n_lines} lines, not 42:\n${second}")
+    FATAL_ERROR "the second table has ${n_lines} lines, not 56:\n${second}")
 endif()
 
 file(READ ${PAGE} page)

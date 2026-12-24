@@ -1354,6 +1354,9 @@ foreach(x ${EXTRA})
     # malformed items are in scripts/check/conformance.py (D-141).
     set(url_msgpack-test-suite https://github.com/kawanet/msgpack-test-suite)
     set(commit_msgpack-test-suite e04f6edeaae589c768d6b70fcce80aa786b7800e)
+    # The bson-corpus of the MongoDB specifications (D-142).
+    set(url_specifications https://github.com/mongodb/specifications)
+    set(commit_specifications 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d)
     foreach(
       sname
       JSONTestSuite
@@ -1361,7 +1364,8 @@ foreach(x ${EXTRA})
       yaml-test-suite-data
       json5-tests
       cbor-test-vectors
-      msgpack-test-suite)
+      msgpack-test-suite
+      specifications)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")

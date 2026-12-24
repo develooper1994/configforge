@@ -47,7 +47,8 @@ foreach(
   TOML:toml
   PROPERTIES:properties
   CBOR:cbor
-  MSGPACK:msgpack)
+  MSGPACK:msgpack
+  BSON:bson)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)
@@ -59,6 +60,10 @@ foreach(
     endif()
   endif()
 endforeach()
+# What the readers of the binary formats share.
+if(CF_WITH_MSGPACK OR CF_WITH_BSON)
+  list(APPEND cf_serialize_sources src/binscan.c)
+endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
 if(CF_SERIALIZE_PROJECT)
   cf_serialize_target()

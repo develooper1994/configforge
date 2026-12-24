@@ -3,7 +3,7 @@
 # its own inputs.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DCBOR=ON|OFF
-#   -DMSGPACK=ON|OFF
+#   -DMSGPACK=ON|OFF  -DBSON=ON|OFF
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -609,6 +609,55 @@ if(MSGPACK)
                           ${WORK}/piped.msgpack RESULT_VARIABLE same)
   if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
     message(FATAL_ERROR "msgpack: standard output is not the file's bytes")
+  endif()
+endif()
+
+# And BSON (X-2).
+if(BSON)
+  cv_case(
+    bson_to
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    bson
+    --out
+    a.bson)
+  cv_case(
+    bson_back
+    0
+    "^$"
+    convert
+    a.bson
+    --to
+    json
+    --out
+    bson_back.json)
+  cv_case(
+    bson_same
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    json
+    --out
+    bson_same.json)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/bson_back.json
+                          ${WORK}/bson_same.json RESULT_VARIABLE same)
+  if(NOT same EQUAL 0)
+    message(FATAL_ERROR "bson: the round trip is not the same bytes")
+  endif()
+  execute_process(
+    COMMAND ${CODEC} convert a.json --to bson
+    WORKING_DIRECTORY ${WORK}
+    OUTPUT_FILE ${WORK}/piped.bson
+    RESULT_VARIABLE rc)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/a.bson
+                          ${WORK}/piped.bson RESULT_VARIABLE same)
+  if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
+    message(FATAL_ERROR "bson: standard output is not the file's bytes")
   endif()
 endif()
 

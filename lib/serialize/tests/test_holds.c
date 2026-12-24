@@ -27,8 +27,8 @@ static void check(int ok, const char* what) {
     }
 }
 
-static const char* const g_writers[] = {"ini",  "json", "json5",  "toml",
-                                        "yaml", "cbor", "msgpack"};
+static const char* const g_writers[] = {"ini",  "json", "json5",   "toml",
+                                        "yaml", "cbor", "msgpack", "bson"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -138,14 +138,16 @@ static void test_every_writer(void) {
 static char   g_doc[4096];
 static size_t g_len;
 
-static void put(const char* s) {
-    size_t n = strlen(s);
-
+static void put_bytes(const char* s, size_t n) {
     if (g_len + n < sizeof g_doc) {
         memcpy(g_doc + g_len, s, n);
         g_len += n;
         g_doc[g_len] = '\0';
     }
+}
+
+static void put(const char* s) {
+    put_bytes(s, strlen(s));
 }
 
 static void rep(const char* s, size_t times) {
@@ -265,6 +267,29 @@ static void deep(const char* format, size_t count) {
             put("\x81\xa1\x61");
         }
         put("\x81\xa1\x6b\x01");
+    } else if (strcmp(format, "bson") == 0) {
+        /* each document is the one in it, its length, 03 61 00 before it and 00 */
+        static const char inner[] = "\x10k\0\1\0\0";
+        size_t            size;
+
+        for (i = 0; i <= count; ++i) {
+            size = 12u + 8u * (count - i);
+            if (i > 0) {
+                put_bytes("\3a\0", 3u);
+            }
+            {
+                char n[4];
+                n[0] = (char)(unsigned char)(size & 0xFFu);
+                n[1] = (char)(unsigned char)((size >> 8) & 0xFFu);
+                n[2] = '\0';
+                n[3] = '\0';
+                put_bytes(n, 4u);
+            }
+        }
+        put_bytes(inner, 7u);
+        for (i = 0; i <= count; ++i) {
+            put_bytes("", 1u);
+        }
     } else if (strcmp(format, "xml") == 0) {
         put("<r>");
         rep("<a>", count);
@@ -307,8 +332,8 @@ static void split_doc(size_t max_path, size_t split, size_t extra) {
 }
 
 static void test_limits(void) {
-    static const char* const names[] = {"ini",  "json", "json5",   "toml",
-                                        "yaml", "cbor", "msgpack", "xml"};
+    static const char* const names[] = {"ini",  "json",    "json5", "toml", "yaml",
+                                        "cbor", "msgpack", "bson",  "xml"};
     size_t                   i;
 
     for (i = 0; i < sizeof names / sizeof names[0]; ++i) {

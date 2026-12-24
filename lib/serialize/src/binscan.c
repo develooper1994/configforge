@@ -1,0 +1,219 @@
+/*
+ * binscan.c - what the readers of the binary formats share (binscan_internal.h). C89.
+ */
+
+#include "binscan_internal.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_numeric.h"
+#include "configforge/cf_port.h"
+#include "configforge/cf_serialize.h"
+#include "configforge/cf_text.h"
+#include "configforge/cf_value.h"
+#include "window_internal.h"
+
+#include <stddef.h>
+#include <string.h>
+
+#if CFI_WITH_BINSCAN
+
+void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
+                  const char* format, const char* unnamed, cf_error* err) {
+    (void)memset(s, 0, offsetof(cfi_bin, where));
+    s->v.base = (const unsigned char*)in->p;
+    s->v.p    = s->v.base;
+    s->v.end  = s->v.base;
+    if (in->p != NULL) {
+        s->v.end = &s->v.base[in->n];
+    }
+    s->name   = (in->name != NULL) ? in->name : unnamed;
+    s->format = format;
+    s->out    = out;
+    s->err    = err;
+}
+
+#if CF_WITH_STREAM
+cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* out,
+                     const char* format, cf_error* err) {
+    if (!cfi_window_sink(w, in, out, err)) {
+        return CF_FALSE;
+    }
+    (void)memset(s, 0, offsetof(cfi_bin, where));
+    s->v.base = (const unsigned char*)w->buf;
+    s->v.p    = s->v.base;
+    s->v.end  = s->v.base;
+    s->v.w    = w;
+    s->name   = (in->name != NULL) ? in->name : "<feed>";
+    s->format = format;
+    s->out    = out;
+    s->err    = err;
+    return CF_TRUE;
+}
+#endif
+
+cf_bool cfi_bin_fail(cfi_bin* s, size_t off, int reason, const char* what) {
+    if ((reason == CF_REASON_TRUNCATED) && !cfi_view_ended(&s->v)) {
+        return CF_FALSE;
+    }
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s", s->name,
+                       off, what);
+    cf_error_place_at(s->err, reason, 0, 0, off);
+    return CF_FALSE;
+}
+
+cf_bool cfi_bin_over(cfi_bin* s, size_t start, cf_u64 n, const char* of, size_t left) {
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                       "%s, byte %zu: a length of %U %s, %zu bytes are left", s->name,
+                       start, n, of, left);
+    cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
+    return CF_FALSE;
+}
+
+cf_bool cfi_bin_deep(cfi_bin* s, size_t start) {
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                       "%s, byte %zu: nests deeper than %d levels", s->name, start,
+                       (int)CF_MAX_DEPTH);
+    cf_error_place_at(s->err, CF_REASON_DEPTH, 0, 0, start);
+    return CF_FALSE;
+}
+
+cf_bool cfi_bin_refused(cfi_bin* s, size_t off, const char* name, size_t nlen) {
+    if (name == NULL) {
+        return cfi_bin_fail(s, off, CF_REASON_STORAGE,
+                            "the value could not be recorded");
+    }
+    (void)cf_error_set(s->err, CF_E_KEY, NULL, s->name,
+                       "%s, byte %zu: '%S' is not a valid key", s->name, off, name,
+                       nlen);
+    cf_error_place_at(s->err, CF_REASON_KEY, 0, 0, off);
+    return CF_FALSE;
+}
+
+cf_bool cfi_bin_unrecorded(cfi_bin* s) {
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                       "%s: the document could not be recorded", s->name);
+    cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
+    return CF_FALSE;
+}
+
+cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit, const char* of) {
+    if (n <= (cf_u64)(cfi_view_left(&s->v) / unit)) {
+        return CF_TRUE;
+    }
+    if (cfi_streamed(s->v.w)) {
+        cfi_view_fill(&s->v, n * (cf_u64)unit);
+        if ((n <= (cf_u64)(cfi_view_left(&s->v) / unit)) ||
+            (cfi_view_left(&s->v) >= (size_t)CF_STREAM_WINDOW)) {
+            return CF_TRUE;
+        }
+    }
+    return cfi_view_ended(&s->v) ? cfi_bin_over(s, start, n, of, cfi_view_left(&s->v))
+                                 : CF_FALSE;
+}
+
+/* A stream's string that a slice of the window cannot be. */
+static cf_bool bin_gather(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g) {
+    cf_bool      whole = CF_FALSE;
+    const size_t got   = cfi_view_gather(&s->v, s->out, g, 0u, n, &whole);
+
+    if (whole != CF_FALSE) {
+        return cf_error_set(s->err, CF_E_MEMORY, NULL, s->name,
+                            "no room to decode a %s string", s->format);
+    }
+    if ((cf_u64)got == n) {
+        return CF_TRUE;
+    }
+    return cfi_view_ended(&s->v) ? cfi_bin_over(s, start, n, "bytes", got) : CF_FALSE;
+}
+
+cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool kept,
+                     const char** p, size_t* len) {
+    if (cfi_streamed(s->v.w) &&
+        ((kept != CF_FALSE) || (n > (cf_u64)CF_STREAM_WINDOW))) {
+        if (!bin_gather(s, start, n, g)) {
+            return CF_FALSE;
+        }
+        *p   = g->p;
+        *len = (size_t)n;
+    } else {
+        if (!cfi_bin_fits(s, start, n, 1, "bytes")) {
+            return CF_FALSE;
+        }
+        *p     = (const char*)s->v.p;
+        *len   = (size_t)n;
+        s->v.p = &s->v.p[*len];
+    }
+    if (!cf_text_is_utf8(*p, *len)) {
+        return cfi_bin_fail(s, start, CF_REASON_UTF8, "a string that is not UTF-8");
+    }
+    return CF_TRUE;
+}
+
+static void bin_place(cfi_bin* s, size_t off, cf_loc* at) {
+    if (s->placed == 0u) {
+        /* What every place begins with, written once. */
+        static const char tail[] = ", byte ";
+        const size_t      room   = sizeof s->where - 1u - (sizeof tail - 1u) - 20u;
+        size_t            n      = strlen(s->name);
+
+        if (n > room) {
+            n = room;
+        }
+        (void)memcpy(s->where, s->name, n);
+        (void)memcpy(&s->where[n], tail, sizeof tail - 1u);
+        s->placed = n + (sizeof tail - 1u);
+    }
+    (void)cf_u64_to_text((cf_u64)off, &s->where[s->placed],
+                         sizeof s->where - s->placed);
+    at->file = s->where;
+    at->line = 0;
+    at->col  = 0;
+}
+
+cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name, size_t nlen,
+                     const cf_value* v, cf_bool textual) {
+    cf_loc at;
+
+    bin_place(s, start, &at);
+    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual, &at)) {
+        return cfi_bin_refused(s, start, name, nlen);
+    }
+    return CF_TRUE;
+}
+
+#if CF_WITH_REAL
+cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
+                     size_t nlen) {
+    const cf_u64 bits = cf_f64_bits(d);
+    cf_value     v;
+
+    if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
+        const char* t = "nan";
+
+        if (s->writeback != CF_FALSE) {
+            (void)cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
+                               "%s, byte %zu: cannot write back a non-finite %s number",
+                               s->name, start, s->format);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, start);
+            return CF_FALSE;
+        }
+        if ((bits & (((cf_u64)1 << 52) - 1u)) == 0u) {
+            t = ((bits >> 63) != 0u) ? "-inf" : "inf";
+        }
+        cf_value_text(&v, t, strlen(t));
+        return cfi_bin_emit(s, start, name, nlen, &v, CF_TRUE);
+    }
+    cf_value_real(&v, d);
+    return cfi_bin_emit(s, start, name, nlen, &v, CF_FALSE);
+}
+#endif
+
+cf_bool cfi_bin_end(cfi_bin* s) {
+    if (cfi_view_has(&s->v, 1u)) {
+        return cfi_bin_fail(s, cfi_view_at(&s->v), CF_REASON_TRAILING,
+                            "data after the document");
+    }
+    return (!cfi_streamed(s->v.w) || !cfi_window_failed(s->v.w)) ? CF_TRUE : CF_FALSE;
+}
+
+#endif /* CFI_WITH_BINSCAN */

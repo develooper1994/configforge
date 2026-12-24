@@ -885,7 +885,7 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
  * A format with no layout, written again
  * ------------------------------------------------------------------ */
 
-#if (CF_WITH_CBOR || CF_WITH_MSGPACK)
+#if (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_BSON)
 
 /* The tables of `rest`, but for its last name, and the value in them. */
 static cf_bool put_added(const cf_doc_sink* s, const char* rest, const cf_value* v) {
@@ -990,8 +990,8 @@ static cf_bool rewrite(const doc_format* f, cf_doc_text* t, const doc_view* v,
     return CF_TRUE;
 }
 
-/* The codec that reads what is written again: the library's own CBOR or
-   MessagePack, refusing what its writer would lose. CF_FALSE for another. */
+/* The codec that reads what is written again: the library's own CBOR,
+   MessagePack or BSON, refusing what its writer would lose. CF_FALSE for another. */
 static cf_bool rewritten(const cf_codec* c, cf_codec* own) {
     cf_bool (*decode)(const cf_blob*, const cf_doc_sink*, cf_error*) = NULL;
 
@@ -1003,6 +1003,11 @@ static cf_bool rewritten(const cf_codec* c, cf_codec* own) {
 #if CF_WITH_MSGPACK
     if (c == cf_codec_by_name("msgpack")) {
         decode = cfi_msgpack_decode_writeback;
+    }
+#endif
+#if CF_WITH_BSON
+    if (c == cf_codec_by_name("bson")) {
+        decode = cfi_bson_decode_writeback;
     }
 #endif
     if (decode == NULL) {

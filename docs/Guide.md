@@ -744,7 +744,7 @@ to its own big-number or decimal library. With
 the document spelt it (`6.62607015e-34`, TOML's `1_000`), and
 `cf_get_number_text` returns it. The JSON, TOML and YAML readers keep
 the literal (YAML's plain and `!!int`/`!!float` tagged numbers, and an
-included file's too); every other value (a number from CBOR, MessagePack or TLV, a
+included file's too); every other value (a number from CBOR, BSON or TLV, a
 default, a `${}` reference, a unit such as `1h30m`, a renamed key) gives
 the shortest form that reads back exactly. The default keeps nothing and
 costs nothing: `cf_get_number_text` returns NULL.
@@ -907,11 +907,13 @@ a log.
 | XML | `CF_WITH_XML`, off by default | through expat, read only; typed by the contract, mapped as D-23 declares |
 | Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
+| MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; byte strings, extension types and the timestamp refused by name (D-141) |
+| BSON | `CF_WITH_BSON` | the same model; ObjectId, datetime, byte strings and the other database types refused by name (D-142) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
-MessagePack, TLV). JSON belongs to neither. An embedded build that reads only
+MessagePack, BSON, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
@@ -2008,7 +2010,7 @@ if (!cf_docedit_commit(e, &err)) {
 
 A file that another program wrote in the meantime is not overwritten: commit
 says so, and the program opens it again. A NULL `e` is refused by every call, so one test at commit is enough. JSON,
-JSON5, TOML, YAML, INI, `.properties`, CBOR and MessagePack are edited, and a
+JSON5, TOML, YAML, INI, `.properties`, CBOR, MessagePack and BSON are edited, and a
 TLV document through its layout's codec. This is a file and not a
 configuration: no contract types the value and no policy is asked; what is held
 to one is `cf_edit`'s. `cf_docedit_bytes` does the same on bytes in memory, for

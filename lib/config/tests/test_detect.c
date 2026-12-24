@@ -372,6 +372,24 @@ static void test_msgpack_not_detected(void) {
 #endif
 }
 
+/* Nor BSON (D-142): its first byte is a length's low byte, which any may be. */
+static void test_bson_not_detected(void) {
+#if CF_WITH_BSON
+    static const char doc[] = "\x0c\x00\x00\x00\x10\x61\x00\x01\x00\x00\x00";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "bson") != 0, "0c 00 00 00 is not detected");
+    cf_blob_mem(&blob, doc, sizeof doc, "settings.bson");
+    c = cf_codec_detect(NULL, 0, &blob, "settings.bson", NULL, &d);
+    check(c != NULL && strcmp(c->name, "bson") == 0, "BSON is chosen by its extension");
+#endif
+}
+
 static void test_document(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b;
@@ -791,6 +809,7 @@ int main(void) {
 #endif
     test_each_format();
     test_msgpack_not_detected();
+    test_bson_not_detected();
 #ifdef DETECT_DOC
     test_source_says();
 #else

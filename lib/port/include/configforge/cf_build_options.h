@@ -51,6 +51,9 @@
 #ifndef CF_WITH_MSGPACK
 #define CF_WITH_MSGPACK 1
 #endif
+#ifndef CF_WITH_BSON
+#define CF_WITH_BSON 1
+#endif
 #ifndef CF_WITH_TLV
 #define CF_WITH_TLV 1
 #endif

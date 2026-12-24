@@ -46,7 +46,7 @@ function(family name off on)
 endfunction()
 
 set(text INI TOML YAML XML PROPERTIES)
-set(binary CBOR MSGPACK TLV)
+set(binary CBOR MSGPACK BSON TLV)
 family(binary-only "${text}" "JSON;${binary}" -DCF_WITH_TEXT_FORMATS=OFF
        -DCF_WITH_TOML=ON -DCF_WITH_XML=ON)
 family(text-only "${binary}" "JSON;INI;TOML;YAML;PROPERTIES"

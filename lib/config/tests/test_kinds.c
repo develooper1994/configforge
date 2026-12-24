@@ -45,6 +45,9 @@ static void test_select(void) {
 #if CF_WITH_MSGPACK
     check(has_name(got, n, "msgpack"), "binary: MessagePack");
 #endif
+#if CF_WITH_BSON
+    check(has_name(got, n, "bson"), "binary: BSON");
+#endif
     check(!has_name(got, n, "json"), "binary: not JSON");
     for (i = 0; i < n; ++i) {
         check(got[i] != NULL && (got[i]->caps & CF_CODEC_BINARY) != 0,

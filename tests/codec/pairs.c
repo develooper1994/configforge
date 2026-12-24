@@ -33,8 +33,8 @@
 
 #define PR_SHOWN 20 /* failures printed */
 
-static const char* const g_writers[] = {"ini",  "json", "json5",  "toml",
-                                        "yaml", "cbor", "msgpack"};
+static const char* const g_writers[] = {"ini",  "json", "json5",   "toml",
+                                        "yaml", "cbor", "msgpack", "bson"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 

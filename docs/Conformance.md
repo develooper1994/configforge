@@ -53,6 +53,7 @@ high, and the documents they miss are named by `--list`.
 | [json5-tests](https://github.com/json5/json5-tests) | JSON5 1.0.0 | `ceb24d4080137d70833f86c25659c1331b80a387` |
 | [cbor-test-vectors](https://github.com/cbor/test-vectors), its `appendix_a.json` | RFC 8949 Appendix A (and F.1's malformed items, typed into the script) | `aba89b653e484bc8573c22f3ff35641d79dfd8c1` |
 | [msgpack-test-suite](https://github.com/kawanet/msgpack-test-suite), its `dist/msgpack-test-suite.json` | MessagePack (`spec.md`); malformed items typed into the script (`INVALID_MSGPACK`) | `e04f6edeaae589c768d6b70fcce80aa786b7800e` |
+| [bson-corpus](https://github.com/mongodb/specifications), its `source/bson-corpus/tests` | BSON 1.1; `valid` and `decodeErrors`; its `parseErrors` are of extended JSON | `49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d` |
 
 ## The scores
 
@@ -63,6 +64,7 @@ high, and the documents they miss are named by `--list`.
 | TOML 1.1.0 | 218 / 218 | 502 / 502 | 218 / 218, against toml-test's stated values |
 | CBOR (D-91) | 68 / 68 | 94 / 94 | 55 / 55, against the vectors' stated values |
 | MessagePack (D-141) | 192 / 192, and 41 more refused by name for the model | 7 / 7 | 188 / 188, against the suite's stated values |
+| BSON (D-142) | 52 / 52, and 679 more refused by name for the model | 75 / 75 | 52 / 52, against the corpus's extended JSON |
 | YAML, the built-in parser (D-69) | 122 / 122 | 94 / 94 | 109 / 109, against the suite's `in.json`, and 1 more differing by design (below) |
 | YAML, through libfyaml 0.9.6 | 122 / 122 | 94 / 94 | 110 / 110, against the suite's `in.json` |
 | YAML, through libyaml 0.2.5 | 100 / 133 | 87 / 94 | 90 / 93, against the suite's `in.json` |

@@ -1063,6 +1063,126 @@ static void test_msgpack(bytes* b) {
 
 #endif /* CF_WITH_MSGPACK */
 
+#if CF_WITH_STREAM && CF_WITH_BSON
+
+/* ------------------------------------------------------------------ *
+ * BSON
+ * ------------------------------------------------------------------ */
+
+/* `v` in four bytes at `at`, the low one first. */
+static void bson_length(bytes* b, size_t at, size_t v) {
+    size_t i;
+
+    for (i = 0; i < 4u; ++i) {
+        b->p[at + i] = (unsigned char)((v >> (8u * i)) & 0xFFu);
+    }
+}
+
+/* An element's type and name, and room for a length; where the length is. */
+static size_t bson_open(bytes* b, unsigned type, const char* name) {
+    const size_t at = b->n + ((type != 0u) ? strlen(name) + 2u : 0u);
+
+    if (type != 0u) {
+        byte(b, type);
+        put(b, name, strlen(name) + 1u);
+    }
+    put(b, "\0\0\0\0", 4u);
+    return at;
+}
+
+static void bson_close(bytes* b, size_t at) {
+    byte(b, 0u);
+    bson_length(b, at, b->n - at);
+}
+
+static void bson_text(bytes* b, const char* name, const char* unit, size_t n) {
+    const size_t at = bson_open(b, 2u, name);
+
+    fill(b, unit, n);
+    byte(b, 0u);
+    bson_length(b, at, n + 1u);
+}
+
+static void test_bson_short(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("bson");
+    size_t          doc, in, list;
+
+    b->n = 0;
+    doc  = bson_open(b, 0u, NULL);
+    in   = bson_open(b, 3u, "s");
+    put(b, "\x10p\0\x90\x1f\0\0", 7u);
+    list = bson_open(b, 4u, "h");
+    bson_text(b, "0", "\xf0\x9d\x84\x9e", 4u);
+    put(b, "\x0a\x31\0", 3u);
+    bson_close(b, list);
+    bson_close(b, in);
+    put(b, "\x08t\0\1", 4u);
+#if CF_WITH_REAL
+    put(b, "\x01r\0\0\0\0\0\0\0\xf8\x3f", 11u);
+#endif
+    put(b, "\x12l\0\0\0\0\0\1\0\0\0", 11u);
+    bson_close(b, doc);
+    same(c, b, NULL, "bson: every kind of element");
+    every_failure(c, b, "bson: a read that fails at each byte");
+    every_change(c, b, "bson: each byte changed, and a cut at each");
+    byte(b, 0u);
+    same(c, b, "data after the document", "bson: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "bson: nothing");
+}
+
+static void test_bson_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("bson");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, doc, few = 0;
+
+    for (at = 1u; at <= 4u; ++at) {
+        b->n = 0;
+        doc  = bson_open(b, 0u, NULL);
+        bson_text(b, &"kkkk"[4u - at], "\xf0\x9d\x84\x9e", n);
+        byte(b, 0x10u);
+        fill(b, "key", WINDOW + 7u);
+        put(b, "\0\7\0\0\0", 5u);
+        bson_close(b, doc);
+        same(c, b, NULL, "bson: a string and a name longer than the window");
+        cuts(c, b, "bson: and cut");
+    }
+    b->n = 0;
+    doc  = bson_open(b, 0u, NULL);
+    at   = bson_open(b, 2u, "k");
+    fill(b, "x", WINDOW * 2u);
+    bson_length(b, at, WINDOW * 4u);
+    bson_close(b, doc);
+    same(c, b, "longer than its document", "bson: a string past it, past the window");
+
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t list, i, took;
+        char   name[24];
+
+        b->n = 0;
+        doc  = bson_open(b, 0u, NULL);
+        list = bson_open(b, 4u, "a");
+        for (i = 0; i < at; ++i) {
+            sprintf(name, "%lu", (unsigned long)i);
+            byte(b, 8u);
+            put(b, name, strlen(name) + 1u);
+            byte(b, 1u);
+        }
+        bson_close(b, list);
+        bson_close(b, doc);
+        took = held(c, b, "bson: an array of booleans");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "bson: more elements hold no more");
+    }
+}
+
+static void test_bson(bytes* b) {
+    test_bson_short(b);
+    test_bson_long(b);
+}
+
+#endif /* CF_WITH_BSON */
+
 #if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
@@ -1306,6 +1426,9 @@ int main(void) {
 #endif
 #if CF_WITH_MSGPACK
         test_msgpack(&b);
+#endif
+#if CF_WITH_BSON
+        test_bson(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

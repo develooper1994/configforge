@@ -343,6 +343,7 @@ What each profile sets:
 | `CF_WITH_PROPERTIES` | on | on | on | on | off | off | on |
 | `CF_WITH_CBOR` | on | on | on | on | off | on | on |
 | `CF_WITH_MSGPACK` | on | on | off | on | off | off | on |
+| `CF_WITH_BSON` | on | on | off | on | off | off | on |
 | `CF_WITH_TLV` | on | on | on | on | off | off | on |
 | `CF_WITH_COMPOSE` | on | on | off | off | off | off | on |
 | `CF_WITH_COMPRESS` | on | off | off | off | off | off | on |
@@ -402,7 +403,7 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_PLATFORM` `CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
 `CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD`
 `CF_SINGLE_THREADED` `CF_STREAM_WINDOW` `CF_WAKE_KQUEUE` `CF_WERROR`
-`CF_WITH_BINARY_FORMATS` `CF_WITH_CBOR` `CF_WITH_COMPOSE`
+`CF_WITH_BINARY_FORMATS` `CF_WITH_BSON` `CF_WITH_CBOR` `CF_WITH_COMPOSE`
 `CF_WITH_COMPRESS` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOCEDIT`
 `CF_WITH_DOM` `CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_IMAGE`
 `CF_WITH_IMAGE_SHARE` `CF_WITH_INCLUDE` `CF_WITH_INFLATE` `CF_WITH_INI`

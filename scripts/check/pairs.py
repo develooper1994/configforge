@@ -45,6 +45,8 @@ def manifest_lines(root, tmp):
         lines.append(("cbor", path, "wrap"))
     for path in conformance.msgpack_suite(root, tmp)[0]:
         lines.append(("msgpack", path, "wrap"))
+    for path in conformance.bson_suite(root, tmp)[0]:
+        lines.append(("bson", path, "-"))
     return lines
 
 

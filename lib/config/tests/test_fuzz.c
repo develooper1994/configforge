@@ -749,6 +749,22 @@ static const unsigned char g_cbor[] = {
     0x61, 0x6B, 0xF9, 0x00, 0x01, 0xFF /* the map's end */
 };
 
+/* BSON: an element of each type the reader takes, in a document and an array. */
+static const unsigned char g_bson[] = {
+    0x57, 0x00, 0x00, 0x00, /* 87 bytes */
+    /* "s": {"p": 8080, "h": ["a", "b"]} */
+    0x03, 0x73, 0x00, 0x26, 0x00, 0x00, 0x00, 0x10, 0x70, 0x00, 0x90, 0x1F, 0x00, 0x00,
+    0x04, 0x68, 0x00, 0x17, 0x00, 0x00, 0x00, 0x02, 0x30, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x61, 0x00, 0x02, 0x31, 0x00, 0x02, 0x00, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00,
+    /* "n": null, "t": true, "r": 1.5 */
+    0x0A, 0x6E, 0x00, 0x08, 0x74, 0x00, 0x01, 0x01, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0xF8, 0x3F,
+    /* "l": 2^32 as int64, "e": "" */
+    0x12, 0x6C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02, 0x65, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x00,
+    /* "u": false */
+    0x08, 0x75, 0x00, 0x00, 0x00};
+
 /* MessagePack: a map 16 holding a member of each kind the reader takes -
    nested fixmap and fixarray, str 8, nil, the booleans, int 8, uint 32,
    both floats, array 16, map 32 and a negative fixint (X-1). */
@@ -903,6 +919,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
         feed_codec("msgpack", &v);
+        feed_codec("bson", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -923,6 +940,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
         feed_codec("msgpack", &v);
+        feed_codec("bson", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -1050,6 +1068,7 @@ int main(void) {
     write_seed("seed_dotenv_space", g_space_env, sizeof g_space_env - 1);
     write_seed("seed_cbor", (const char*)g_cbor, sizeof g_cbor);
     write_seed("seed_msgpack", (const char*)g_msgpack, sizeof g_msgpack);
+    write_seed("seed_bson", (const char*)g_bson, sizeof g_bson);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_der", (const char*)g_der, sizeof g_der);
@@ -1115,6 +1134,7 @@ int main(int argc, char** argv) {
     fuzz_text(NULL, g_space_env, -1);
     fuzz_bytes(cf_codec_by_name("cbor"), g_cbor, sizeof g_cbor);
     fuzz_bytes(cf_codec_by_name("msgpack"), g_msgpack, sizeof g_msgpack);
+    fuzz_bytes(cf_codec_by_name("bson"), g_bson, sizeof g_bson);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
     seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");

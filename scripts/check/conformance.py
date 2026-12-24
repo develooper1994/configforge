@@ -25,6 +25,7 @@ docs/Conformance.md:
     json5-tests      github.com/json5/json5-tests         (JSON5 1.0.0)
     cbor-test-vectors github.com/cbor/test-vectors        (RFC 8949 Appendix A)
     msgpack-test-suite github.com/kawanet/msgpack-test-suite (MessagePack)
+    specifications   github.com/mongodb/specifications    (BSON, its bson-corpus)
 
 For each: how many documents the standard calls valid were accepted,
 and how many it calls invalid were refused; with --list, the ones that
@@ -595,6 +596,93 @@ def msgpack_reference(conform, wrong_out):
     return 0, 1
 
 
+def bson_suite(root, tmp):
+    """The MongoDB specifications' bson-corpus, each document a file of bytes in
+    `tmp`: (valid, invalid, {path: canonical extended JSON}). Its parseErrors are
+    of extended JSON and are not BSON's."""
+    import json
+    valid, invalid, vectors = [], [], {}
+    d = os.path.join(root, "specifications", "source", "bson-corpus", "tests")
+    if not os.path.isdir(d):
+        return valid, invalid, vectors
+    for name in sorted(os.listdir(d)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(d, name), encoding="utf-8") as f:
+            suite = json.load(f)
+        stem = name[:-len(".json")]
+        for kind, cases, field, into in (
+                ("v", suite.get("valid", []), "canonical_bson", valid),
+                ("x", suite.get("decodeErrors", []), "bson", invalid)):
+            for n, case in enumerate(cases):
+                p = os.path.join(tmp, f"{stem}-{kind}{n:03d}.bson")
+                with open(p, "wb") as out:
+                    out.write(bytes.fromhex(case[field]))
+                into.append(p)
+                if kind == "v":
+                    vectors[p] = case["canonical_extjson"]
+    return valid, invalid, vectors
+
+
+def plain_extjson(v):
+    """The JSON a canonical extended JSON value stands for, for the kinds that a
+    configuration holds."""
+    if isinstance(v, list):
+        return [plain_extjson(x) for x in v]
+    if isinstance(v, dict):
+        if len(v) == 1:
+            k, x = next(iter(v.items()))
+            if k in ("$numberInt", "$numberLong"):
+                return int(x)
+            if k == "$numberDouble":
+                words = {"NaN": "nan", "Infinity": "inf", "-Infinity": "-inf"}
+                return words[x] if x in words else float(x)
+        return {k: plain_extjson(x) for k, x in v.items()}
+    return v
+
+
+def bson_values(conform, valid, vectors, wrong_out):
+    """Of the documents that were read, how many were read to the value the corpus
+    states: (good, compared)."""
+    import json
+    good = compared = 0
+    for path in valid:
+        got = keys_of(conform, "bson", path)
+        if got is None:
+            continue  # refused: counted by report()
+        compared += 1
+        want = {}
+        flat(plain_extjson(json.loads(vectors[path])), None, want)
+        if set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+            good += 1
+        else:
+            wrong_out.append(path)
+    return good, compared
+
+
+def bson_reference(conform, wrong_out):
+    """Compare a document written by the bson package (pymongo) with the keys and
+    values read by conform: (good, compared), or None where it is absent."""
+    try:
+        from bson import Int64, encode
+    except ImportError:
+        return None
+    doc = {"server": {"port": 8080, "hosts": ["a", "b"], "tls": True},
+           "ratio": 0.5, "name": "x" * 40, "none": None, "neg": -70000,
+           "big": 2 ** 40, "wide": Int64(1), "nested": [[1, 2], {"k": "v"}]}
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "ref.bson")
+        with open(p, "wb") as f:
+            f.write(encode(doc))
+        got = keys_of(conform, "bson", p)
+    want = {}
+    flat(doc, None, want)
+    if got is not None and set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+        return 1, 1
+    wrong_out.append("bson.encode document")
+    return 0, 1
+
+
 # The project's own configuration, read as a user's would be: each file
 # through its reader, and every key and value compared with what the
 # reference reader for its format makes of it.
@@ -1071,6 +1159,8 @@ def score(tmp):
     cbor_wrong, cbor_good, cbor_all = [], 0, 0
     mp_wrong, mp_good, mp_all = [], 0, 0
     mpref_wrong, mpref_good, mpref_all = [], 0, 0
+    bson_wrong, bson_good, bson_all = [], 0, 0
+    bsref_wrong, bsref_good, bsref_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1132,6 +1222,18 @@ def score(tmp):
             print("msgpack-values-reference: skipped, no msgpack package")
         else:
             mpref_good, mpref_all = ref
+    v, i, vectors = bson_suite(root, tmp) if only in (None, "bson") else ([], [], {})
+    if v and run(conform, "bson", v[0])[0] == 2:
+        print("bson: this build has no BSON reader (CF_WITH_BSON), skipped")
+        v, i = [], []
+    if v or i:
+        report("bson", "bson", conform, v, i, out, accepted)
+        bson_good, bson_all = bson_values(conform, v, vectors, bson_wrong)
+        ref = bson_reference(conform, bsref_wrong) if only is None else None
+        if ref is None:
+            print("bson-values-reference: skipped, no bson package")
+        else:
+            bsref_good, bsref_all = ref
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1223,7 +1325,10 @@ def score(tmp):
             ("cbor-values", cbor_good, cbor_all, cbor_wrong, "RFC 8949 Appendix A states"),
             ("msgpack-values", mp_good, mp_all, mp_wrong, "msgpack-test-suite states"),
             ("msgpack-reference", mpref_good, mpref_all, mpref_wrong,
-             "the msgpack package writes")):
+             "the msgpack package writes"),
+            ("bson-values", bson_good, bson_all, bson_wrong, "bson-corpus states"),
+            ("bson-reference", bsref_good, bsref_all, bsref_wrong,
+             "the bson package writes")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")
