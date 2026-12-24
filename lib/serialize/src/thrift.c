@@ -220,8 +220,11 @@ cf_bool cfi_thrift_check(const cf_codec_schema* schema, cf_error* err) {
                 ++deep;
                 name = CF_FALSE;
             } else if ((c == '}') || (c == ']')) {
-                ok = (deep != 0u) ? CF_TRUE : CF_FALSE;
-                --deep;
+                if (deep == 0u) {
+                    ok = CF_FALSE;
+                } else {
+                    --deep;
+                }
             } else {
                 /* a number, a comma, a word */
             }

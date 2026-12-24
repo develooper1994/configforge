@@ -87,13 +87,13 @@ static size_t cv_max_name(const char* format) {
                : (size_t)-1;
 }
 
-/* Of the parent and the name, from the tree's seed. An odd factor keeps two parents'
-   seeds apart. */
+/* Of the parent and the name, from the tree's seed. The factor keeps two parents'
+   seeds apart by more than a byte of a name does; their product is within 64 bits. */
 static size_t cv_hash(const cv_tree* t, unsigned long parent, const char* name,
                       size_t n) {
-    const size_t odd = ((size_t)-1 / 5u) * 2u + 1u;
+    const cf_u64 apart = (cf_u64)(parent & 0xFFFFFFFFul) * 0x9E3779B1u;
 
-    return cf_text_hash(t->seed + ((size_t)parent * odd), name, n);
+    return cf_text_hash(t->seed ^ (size_t)(apart & (size_t)-1), name, n);
 }
 
 /* The slot a member of `parent` called `name` is in, or the empty one it

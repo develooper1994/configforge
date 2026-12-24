@@ -882,7 +882,7 @@ static cf_u64 fb_widened(cf_u64 bits, unsigned width, cf_bool is_signed) {
     const unsigned top = (width * 8u) - 1u;
 
     return ((is_signed != CF_FALSE) && (width < 8u) && (((bits >> top) & 1u) != 0u))
-               ? (bits | (CF_U64_MAX << top))
+               ? (bits | ~(((cf_u64)1u << top) - 1u))
                : bits;
 }
 

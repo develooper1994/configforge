@@ -503,10 +503,10 @@ static cf_bool element_there(const cf_keyspace* ks, const char* key, size_t n,
 
 static cf_bool empty_next(const cf_keyspace* ks, const cf_defset* ds,
                           const cf_entry* length, empty_walk* w) {
-    const size_t list = length->keylen - COUNT_TAIL_LEN;
-    cf_bool      next = CF_FALSE;
+    cf_bool next = CF_FALSE;
 
     while (!next && (w->index < w->count)) {
+        const size_t list = length->keylen - COUNT_TAIL_LEN;
         const size_t n =
             cf_fmt(w->key, sizeof w->key, "%S.%U.", length->key, list, w->index);
 
