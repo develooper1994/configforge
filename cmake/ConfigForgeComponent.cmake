@@ -52,33 +52,6 @@ function(cf_component_whole dir sources serialize_sources)
       PARENT_SCOPE)
 endfunction()
 
-# lanes is not ConfigForge's (D-101): its own CMakeLists.txt reads nothing
-# of ours, so a component built alone that depends on it compiles its
-# LANES_SOURCES under ConfigForge's prefix, as the static library cf_lanes,
-# whose symbols are cf_lanes_*. Only `cmake -S lib/lanes` builds the
-# unprefixed library `lanes`.
-function(cf_component_lanes lanes_dir)
-  get_filename_component(lanes_dir "${lanes_dir}" REALPATH)
-  include("${lanes_dir}/lanes_sources.cmake")
-  add_library(cf_lanes STATIC ${LANES_SOURCES})
-  target_include_directories(cf_lanes
-                             PUBLIC $<BUILD_INTERFACE:${lanes_dir}/include>)
-  # The prefix is PUBLIC: a component built against cf_lanes must call the
-  # names cf_lanes defines (text's utf8.c called lanes_scalar, unprefixed).
-  target_compile_definitions(
-    cf_lanes
-    PUBLIC LANES_PREFIX_CF=1
-    PRIVATE LANES_BUILDING_LIBRARY=1 ${LANES_DEFINITIONS})
-  configforge_apply_warnings(cf_lanes)
-  configforge_apply_hardening(cf_lanes)
-  configforge_apply_analysis(cf_lanes)
-  set_target_properties(
-    cf_lanes
-    PROPERTIES C_STANDARD 90
-               C_STANDARD_REQUIRED ON
-               C_EXTENSIONS OFF)
-endfunction()
-
 # What cf_component does alone: the components it depends on, from the
 # directories beside it, and a library cf_<name> of its own, static, or an
 # interface library where there is nothing to compile (cxx). Sets
@@ -94,11 +67,7 @@ function(
   set(CF_COMPONENT_DEPENDENCY ON)
   foreach(d ${deps})
     if(NOT TARGET cf_${d})
-      if(d STREQUAL "lanes")
-        cf_component_lanes("${dir}/../lanes")
-      else()
-        add_subdirectory("${dir}/../${d}" "${CMAKE_BINARY_DIR}/${d}")
-      endif()
+      add_subdirectory("${dir}/../${d}" "${CMAKE_BINARY_DIR}/${d}")
     endif()
   endforeach()
 

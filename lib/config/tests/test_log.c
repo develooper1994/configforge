@@ -231,7 +231,9 @@ static void test_live_quiet(void) {
 
 int main(void) {
     test_create();
-    test_live();
-    test_live_quiet();
+    if (cf_has_feature("live")) {
+        test_live();
+        test_live_quiet();
+    }
     return cf_test_done();
 }

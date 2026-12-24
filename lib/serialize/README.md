@@ -60,7 +60,8 @@ Each format is an option of the first command:
 | `CF_WITH_XML` | OFF | XML, through Expat |
 
 These serve several formats at once: `CF_WITH_EMIT` (every writer),
-`CF_WITH_REAL` (floating point), `CF_WITH_DOM` (the read-only tree) and
+`CF_WITH_REAL` (floating point), `CF_WITH_DOM` (the read-only tree),
+`CF_WITH_LAZY` (a few values of a large document) and
 `CF_WITH_COMPOSE` (codecs made of others). An SDK for JSON alone:
 
 ```sh

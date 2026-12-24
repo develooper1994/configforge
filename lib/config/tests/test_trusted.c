@@ -48,20 +48,21 @@ static void test_not_a_file_flag(void) {
 
 #if defined(CF_TEST_POSIX)
 
+static void remove_secrets(void) {
+    chmod("sec", 0755);
+    remove("sec/db.password");
+    rmdir("sec");
+}
+
 /* A secrets directory `sec` of this mode holding db.password of that
    one, both made under umask 022 and then set. */
 static int make_secrets(unsigned dir_mode, unsigned file_mode) {
+    remove_secrets(); /* a run that was cut short leaves them */
     if (mkdir("sec", 0755) != 0 || !spill("sec/db.password", "s3cret\n")) {
         return 0;
     }
     return chmod("sec/db.password", (mode_t)file_mode) == 0 &&
            chmod("sec", (mode_t)dir_mode) == 0;
-}
-
-static void remove_secrets(void) {
-    chmod("sec", 0755);
-    remove("sec/db.password");
-    rmdir("sec");
 }
 
 /* The secrets directory read with these flags: the configuration, or
@@ -328,7 +329,9 @@ int main(void) {
     test_own_group();
     test_dropin();
 #if CF_WITH_TOML
-    test_dropin_include();
+    if (cf_has_feature("include")) {
+        test_dropin_include();
+    }
 #endif
     test_stranger();
 #else

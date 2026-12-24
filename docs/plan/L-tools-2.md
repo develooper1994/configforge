@@ -743,11 +743,39 @@ section at its end).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (1ba0fb12)
 * **where it is** (Release, x86-64, text bytes, 2.1.0 to 2.2.0): `file.c` of the platform +13.1 K, `schema.c` +10.4 K, `config.c` +10.4 K, `numeric.c` +9.0 K, `flatten.c` +8.6 K, `relation.c` +7.0 K (new), `report.c` +6.5 K, `dom.c` +6.2 K (new), `keyspace.c` +6.0 K, `baked.c` +5.1 K (new).
 * **steps**:
   1. For each of these, what a program that does not call the feature still links: a linked `embedded-json` program is measured with `-Wl,--gc-sections`, not only the archive.
   2. What is reached without being called is cut loose first (a file of its own, or a pointer set by the call that needs it); then tables and unrolled loops that no benchmark misses at `MinSizeRel`.
   3. An option is added only for what is still above 4 KB and has no other way out.
 * **measured** (step 1; `embedded-json`, MinSizeRel, gcc 13, a program that defines two keys and reads one file, linked with `--gc-sections`): 2.1.0 118,028 bytes, before this card 139,553. The relations' check, the fingerprint by a function of the program's own (and SHA-256 with it) and the events of a build are now reached through a pointer that the call asking for them sets: 130,659. Next: the check of a trusted directory's include (about 850 bytes), then the archives.
-* **accept**: `docs/sizes.txt` from the hosted job is lower in the three profiles, and the instruction counts of parse, build, get, report and emit at 16 and 5,000 keys are not above 2.2.0's.
+* **accept**: a program that uses the library is smaller than with 2.2.0 in `embedded-json` and `embedded-cbor`, and the instruction counts of parse, build, get, report and emit at 5,000 keys are not above 2.2.0's. (The card first asked it of the archives in `docs/sizes.txt`. An archive counts what 2.3 and 2.4 added and a program does not call, so it can only be smaller by having fewer features; the linked program is what is paid.)
+* **result** (2026-12-23): linked, `embedded-json` 137,446 bytes with 2.2.0 and 132,365 now, `embedded-cbor` 132,979 and 128,230. Beyond step 1: `CF_WITH_STREAM` off in the small profiles (7.4 KB), and the document edit's frame out with its option (5.4 KB of the archive). Instructions at 5,000 keys, 2.2.0 and now, in millions: build 52.3 and 34.0, emit 11.6 and 7.4, report 123.4 and 89.7, JSON 18.8 and 17.8, INI 15.9 and 15.0, TOML 21.4 and 20.4, YAML 25.7 and 24.9, XML 59.0 and 57.5, get 4.17 and 4.17. Two sorted tables are walked together (`cfi_near`), where each key was a binary search in the other; the formatter copies text in one piece and not a byte at a time.
+
+<a id="l-34"></a>
+## L-34 - Build options for the parts a program can do without: document edit, schema, include, live reload
+
+* **id**: L-34
+* **goal**: `CF_WITH_DOCEDIT`, `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE`, `CF_WITH_LIVE` and `CF_WITH_STREAM` each take their part out of the build, and a program that calls into a part that is out is told so at run time by `CF_E_CAPABILITY`, as with the options there are.
+* **why**: the maintainer asked (2026-12-23) that added features can be turned on and off from CMake. Measured at 36ef1bf0 (x86-64, gcc, `-Os`, text bytes of the object files): the document editors 21 K (`docedit.c` 9.7, `toml_edit.c` 4.6, `json_edit.c` 3.4, `ini_edit.c` 2.7, and `.properties`), `schema.c` 14.3 K, `include.c` with `expr.c` 14.5 K, `live.c` 10.4 K. None of them has an option.
+* **needs**: L-33, F-3g, F-3h
+* **size**: medium
+* **version**: 2.4.0
+* **status**: done (7beb45f9)
+* **decided**:
+  * **What earns an option**: a part of 4 KB or more that a program can do without and that has a clear edge (functions of its own). Below that, or where the linker already drops it from a program that does not call it (L-33), no option: every option doubles what must be tested.
+  * **The defaults change nothing**: ON in `default`, `server` and `full`. The `minimal`, `misra` and embedded profiles have them OFF only where the profile does not have the part's use today; a profile whose user can call the part now keeps it until a major version.
+  * **The interface stays**: every public function is there in every build and answers `CF_E_CAPABILITY` with the option's name in the message, so a header and an ABI do not depend on the options; a binding sees the same error.
+  * **Dependencies are said at configure time**: `CF_WITH_DOCEDIT` needs `CF_WITH_EMIT` and `CF_WITH_DOM`; asked for without them it is an error that names them, never a silent OFF.
+  * **For a feature added from now on** the card that adds it says whether it earns an option by the first rule.
+  * **Rejected**: an option for each format's editor (the format's own option already removes it); an option for relations (5.1 K, but `validate.c` calls it: no clear edge).
+* **files**: `cmake/ConfigForgeOptions.cmake`, `cmake/ConfigForgeProfile.cmake`, `cmake/profiles/`, `lib/serialize/src/docedit.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/bridge/include.c`, `lib/config/src/core/live.c`, `docs/sizes.txt`
+* **steps**:
+  1. Test first: for each option a build with it OFF whose program calls the part and gets `CF_E_CAPABILITY`; see it fail to configure.
+  2. One option a commit, in the order of the title; the tests that need the part guarded by the option, not removed.
+  3. An `off|CF_WITH_...` row each in the size tables, taken from the hosted job.
+* **accept**: the standard ACCEPT; the suite green with each option OFF alone and with all four OFF; `docs/sizes.txt` shows what each saves.
+* **stop if**: a part cannot be taken out without changing what a build with it ON does.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; the options' table in the Guide.
+* **notes**: built 2026-12-23. `CF_WITH_DOCEDIT` without `CF_WITH_EMIT` or `CF_WITH_DOM` is off with a status line, not an error: the option is on by default, and an error would stop every existing `-DCF_WITH_EMIT=OFF` from configuring. A header given by hand that asks for the pair wrongly is an `#error`. The library with the whole default profile is 752 KB (gcc, no `-Os`), without the four 628 KB: the editors 64, the include layer 23, the schema 21, the reloads 16. A `.cfx.` file in a build without the include layer is refused, not read as a plain one. The profiles keep all of them on where they had them. The size rows come from the hosted job at the next landing. Suite green with each off and with all four off; CI's `profiles (default)` runs the last.

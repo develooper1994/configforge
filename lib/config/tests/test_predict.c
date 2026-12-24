@@ -279,7 +279,9 @@ int main(void) {
     test_guess_too_large();
     test_fixed_arena();
     test_guess_bounded_by_the_bytes();
-    test_reload_after_a_different_size();
+    if (cf_has_feature("live")) {
+        test_reload_after_a_different_size();
+    }
     return cf_test_done();
 }
 

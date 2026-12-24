@@ -1,7 +1,8 @@
 # A false positive of Infer (scripts/check/infer.py): a '#' line with the
 # reason, then '<bug_type> <file> <procedure>' on one line. Never a whole
 # file, never a bare bug type. A real finding is fixed in the code. An entry
-# that no finding matches is an error: a fix removes its line.
+# that no finding matches is an error: a fix removes its line. A '?' before the
+# bug type marks one that Infer reports in some runs of the same source only.
 
 # a->n <= CF_BIG_LIMBS is the number's invariant and the lines above clamp
 # a->n to CF_BIG_LIMBS - limbs, so i + limbs < CF_BIG_LIMBS; Infer has no
@@ -47,8 +48,8 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_two_digests
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_bool
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_fn
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_errors
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_codec
@@ -73,6 +74,14 @@ BUFFER_OVERRUN_L2 lib/config/src/core/live.c live_build
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_cli_expand
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_cli
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_env
+BUFFER_OVERRUN_L2 lib/serialize/src/docedit_api.c cf_docedit_bytes
+BUFFER_OVERRUN_L2 lib/serialize/src/ini_edit.c cfi_ini_edit
+BUFFER_OVERRUN_L2 lib/serialize/src/json_edit.c cfi_json_edit
+BUFFER_OVERRUN_L2 lib/serialize/src/properties_edit.c cfi_properties_edit
+BUFFER_OVERRUN_L2 lib/serialize/src/toml_edit.c cfi_toml_edit
+BUFFER_OVERRUN_L2 lib/serialize/src/toml_edit.c te_add
+BUFFER_OVERRUN_L2 lib/serialize/src/toml_edit.c te_lost
+BUFFER_OVERRUN_L2 lib/serialize/src/yaml_edit.c cfi_yaml_edit
 
 # cf_sink_json_string (lib/serialize/src/blob.c, #294) writes the plain
 # run p[first..i) before each escape and p[first..n) at the end, with
@@ -91,3 +100,35 @@ BUFFER_OVERRUN_L2 lib/base/src/value.c cf_value_to_text
 # cf_builder_digest_fn takes; Infer has no bound for the function's fields and
 # takes "sha256" for the name (Size: 7).
 BUFFER_OVERRUN_L2 lib/config/src/core/define.c cfi_defset_fingerprint_store
+
+# cbor_lazy_scan clears the scan with memset up to its member `where`, which
+# `placed` = 0 marks as empty; Infer does not follow a memset of a part of a
+# struct and takes every member after it for unset.
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_index
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_name
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_named
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_value
+
+# The feed owns the file: cfi_feed_close closes what cfi_feed_open opened.
+PULSE_RESOURCE_LEAK lib/serialize/src/blob.c cfi_feed_open
+
+# The places it adds to are those of the member the walk found, or of the last
+# one it closed; the refusals above leave where there is none. Infer sees only
+# the YE_NONE they begin with.
+INTEGER_OVERFLOW_L1 lib/serialize/src/yaml_edit.c cfi_yaml_edit
+
+# The key is copied by its length, and what is longer than the buffer of
+# CF_KEY_MAX is in a block of its own (`target`, `renamed`); Infer pairs the
+# length of the one with the room of the other (not in full run 51522084729).
+?BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cf_ks_append_list
+?BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cf_ks_rename_impl
+
+# n < sizeof key is asked before the call, so n + 1 bytes are in `key`.
+?BUFFER_OVERRUN_L2 lib/config/src/sources/defaults.c cf_defaults_load
+
+# nlen < (size_t)-1 - head is asked before the block of head + nlen + 1 bytes
+# is taken.
+BUFFER_OVERRUN_L2 lib/serialize/src/docedit.c view_path
+
+# cf_yaml_parse's error text (as cf_error_clear above).
+BUFFER_OVERRUN_L2 lib/serialize/src/doc_comments.c dc_yaml_cut

@@ -71,6 +71,8 @@ set(CF_UNIT_TESTS
     test_properties
     test_weaknesses
     test_write
+    test_docedit
+    test_docedit_api
     test_overrides
     test_registry
     test_preferences
@@ -108,7 +110,8 @@ set(CF_UNIT_TESTS
     test_appfiles
     test_app_profile
     test_serve
-    test_misreads)
+    test_misreads
+    test_stream_file)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.
 cf_unit_test_executable(test_cloexec ${CF_TEST_LIB})
@@ -277,6 +280,8 @@ if(_CF_YAML_LIBYAML)
   target_compile_definitions(test_reason PRIVATE CF_YAML_LIBYAML=1)
   target_compile_definitions(test_yaml PRIVATE CF_YAML_LIBYAML=1)
   target_compile_definitions(test_weaknesses PRIVATE CF_YAML_LIBYAML=1)
+  target_compile_definitions(test_docedit PRIVATE CF_YAML_LIBYAML=1)
+  target_compile_definitions(test_docedit_api PRIVATE CF_YAML_LIBYAML=1)
 endif()
 if(_CF_YAML_LIBFYAML)
   target_compile_definitions(test_reader_corpus PRIVATE CF_YAML_LIBFYAML=1)
@@ -284,6 +289,8 @@ if(_CF_YAML_LIBFYAML)
   target_compile_definitions(test_reason PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_yaml PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_weaknesses PRIVATE CF_YAML_LIBFYAML=1)
+  target_compile_definitions(test_docedit PRIVATE CF_YAML_LIBFYAML=1)
+  target_compile_definitions(test_docedit_api PRIVATE CF_YAML_LIBFYAML=1)
 endif()
 # And the inputs a YAML parser once hung on, which test_yaml reads: a hang
 # is this test's timeout.

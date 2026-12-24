@@ -100,7 +100,7 @@ doctor_case(moved_check 2 check|--schema|${contract}|cf_fx_contract_ok.json)
 if(CMAKE_HOST_UNIX)
   find_program(CF_BASH bash)
   find_program(CF_GIT git)
-  if(CF_BASH)
+  if(CF_BASH AND TARGET configforge_gen)
     set(cf_action_git)
     if(CF_GIT)
       set(cf_action_git -DDIFF=$<TARGET_FILE:configforge_diff> -DGIT=${CF_GIT})
@@ -174,7 +174,7 @@ add_test(NAME doctor.severity
 set_tests_properties(doctor.severity PROPERTIES FIXTURES_REQUIRED
                                                 DOCTOR_REPORTS)
 
-if(CF_WITH_TOML)
+if(CF_WITH_TOML AND TARGET configforge_gen)
   add_test(
     NAME doctor.predicted
     COMMAND

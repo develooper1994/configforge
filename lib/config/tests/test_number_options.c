@@ -118,7 +118,7 @@ static void no_emits(const cf_config* c, const char* format, const char* want) {
     cf_error err = CF_ERROR_INIT;
     size_t   n;
 
-    if (cf_codec_by_name(format) == NULL) {
+    if (!cf_has_feature("emit") || cf_codec_by_name(format) == NULL) {
         return;
     }
     n = cf_emit(c, format, CF_EMIT_ALL, 0, buf, sizeof buf, &err);
@@ -164,10 +164,14 @@ static void no_nonfinite(void) {
         no_emits(c, "yaml", "a: .inf\nb: -.inf\nc: .nan\nd: .inf\ne: .nan\n");
         no_emits(c, "json", NULL);
         no_emits(c, "ini", NULL);
-        check(cf_emit(c, format, CF_EMIT_ALL, 0, buf, sizeof buf, &err) != 0, format);
-        again = no_accepted(format, buf, 0, CF_NONFINITE_ACCEPT, 0, NO_NONE);
-        check(cf_try_real(again, "b", &b) == CF_OK && b < -DBL_MAX, "it reads back");
-        cf_config_free(again);
+        if (cf_has_feature("emit")) {
+            check(cf_emit(c, format, CF_EMIT_ALL, 0, buf, sizeof buf, &err) != 0,
+                  format);
+            again = no_accepted(format, buf, 0, CF_NONFINITE_ACCEPT, 0, NO_NONE);
+            check(cf_try_real(again, "b", &b) == CF_OK && b < -DBL_MAX,
+                  "it reads back");
+            cf_config_free(again);
+        }
         cf_config_free(c);
         cf_error_clear(&err);
 

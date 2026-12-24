@@ -1555,7 +1555,9 @@ int main(int argc, char** argv) {
         return cf_test_done();
     }
     test_lint();
-    test_gate();
+    if (cf_has_feature("live")) { /* the gate is a reload's check */
+        test_gate();
+    }
     test_secret_unshown();
     test_baseline_and_severity();
     test_diff();

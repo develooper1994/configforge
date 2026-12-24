@@ -12,12 +12,20 @@
  * the bytes left before its value is read, so a length of four gigabytes
  * costs nothing; a tag is found in its table by binary search.
  *
+ * Read as a stream (M-6), the bytes in hand are a window over the feed, moved
+ * up before each element's head and value; the input's end is not known, and
+ * is where the feed says so. A value longer than the window is gathered when
+ * its type wants its bytes, and passed over when it does not; a nest is read
+ * element by element, however long.
+ *
  * With the other readers since the serialization library was made a
  * target of its own: the layout's keys are checked by the key space's
  * rule, copied.
  */
 
 #include "doc_sink_internal.h"
+#include "tlv_internal.h"
+#include "window_internal.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
@@ -52,7 +60,7 @@ static void tlv_hex(char out[9], cf_u32 v, unsigned width) {
  * ------------------------------------------------------------------ */
 
 /* The type's word, with its article: "an int". */
-static const char* tlv_type_word(int type) {
+const char* cfi_tlv_type_word(int type) {
     static const char* const words[] = {"a text", "an int",   "a uint",
                                         "a bool", "a real",   "a bcd",
                                         "a hex",  "a record", "a nest"};
@@ -254,7 +262,7 @@ static cf_bool tlv_check_tag(const cf_tlv_layout* l, const cf_tlv_tag* t,
     if (!tlv_width_ok(t->type, t->width)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
                             "layout '%s': tag 0x%s: %s of %u bytes", tlv_name(l), hex,
-                            tlv_type_word(t->type), t->width);
+                            cfi_tlv_type_word(t->type), t->width);
     }
     if (t->order != 0 && t->order != CF_TLV_BIG && t->order != CF_TLV_LITTLE) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
@@ -410,10 +418,57 @@ typedef struct tlv_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth; /* the document is 1, each nest and list one more */
+    size_t               off;   /* where `base` is in the document */
+    cfi_window*          w;     /* a stream: `base` is its window; else NULL */
+    size_t               total; /* the document's size, once `cut` */
+    cf_bool              cut;   /* the input ended inside a nest or a value */
+    cfi_gather           keep;  /* a value longer than the window */
+    cfi_gather           ran;   /* size_t: where each open level's lists ended */
+    size_t               nran;
     char                 where[CF_PATH_MAX + 32];
     char                 text[256]; /* hex text, without the sink's storage */
     char                 ukey[16];  /* "tag-" and an unknown tag's digits   */
 } tlv_scan;
+
+#define TLV_UNKNOWN_END ((size_t)-1)
+/* The longest head: a tag of four bytes and a length of five. */
+#define TLV_HEAD 9u
+
+static const unsigned char* tlv_ptr(const tlv_scan* s, size_t at) {
+    return s->base + (at - s->off);
+}
+
+/* A stream's window moved up to `at`, with `want` bytes there or as many as the
+   level has. Where the input ends first, the top level ends there; a nest was
+   cut. */
+static cf_bool tlv_more(tlv_scan* s, size_t at, size_t want, size_t* end, cf_bool top) {
+    const char* p = NULL;
+    size_t      got;
+
+    if (!cfi_streamed(s->w)) {
+        return CF_TRUE;
+    }
+    if (want > *end - at) {
+        want = *end - at;
+    }
+    cfi_window_take(s->w, at - s->off);
+    got     = cfi_window_peek(s->w, &p, want);
+    s->base = (const unsigned char*)p;
+    s->off  = at;
+    if (got >= want) {
+        return CF_TRUE;
+    }
+    if (cfi_window_failed(s->w)) {
+        return CF_FALSE;
+    }
+    if (top) {
+        *end = at + got;
+        return CF_TRUE;
+    }
+    s->cut   = CF_TRUE;
+    s->total = at + got;
+    return CF_FALSE;
+}
 
 /* "<name>, byte <n>: <what>" */
 static cf_bool tlv_fail(tlv_scan* s, size_t off, int reason, const char* what) {
@@ -446,7 +501,7 @@ static cf_bool tlv_ber_tag(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, *at);
         return CF_FALSE;
     }
-    b    = s->base[(*at)++];
+    b    = *tlv_ptr(s, (*at)++);
     *tag = b;
     if ((b & 0x1Fu) != 0x1Fu) {
         return CF_TRUE;
@@ -462,7 +517,7 @@ static cf_bool tlv_ber_tag(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
         if (*at - start >= 4u) {
             return tlv_fail(s, start, CF_REASON_SYNTAX, "a tag longer than 4 bytes");
         }
-        b = s->base[(*at)++];
+        b = *tlv_ptr(s, (*at)++);
         /* DER (X.690 section 10.1): the number in the fewest bytes, so no
            leading 80, and the long form only for 31 and more. */
         if ((s->l->flags & CF_TLV_DER) != 0 &&
@@ -490,7 +545,7 @@ static cf_bool tlv_ber_len(tlv_scan* s, size_t start, size_t* at, size_t end,
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
         return CF_FALSE;
     }
-    b = s->base[(*at)++];
+    b = *tlv_ptr(s, (*at)++);
     if (b < 0x80u) {
         *len = b;
         return CF_TRUE;
@@ -514,10 +569,10 @@ static cf_bool tlv_ber_len(tlv_scan* s, size_t start, size_t* at, size_t end,
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
         return CF_FALSE;
     }
-    *len = tlv_number(s->base + *at, k, CF_TLV_BIG);
+    *len = tlv_number(tlv_ptr(s, *at), k, CF_TLV_BIG);
     /* DER (X.690 section 10.1): the short form when it holds the length,
        and no leading zero byte in the long one. */
-    if ((s->l->flags & CF_TLV_DER) != 0 && (*len < 0x80u || s->base[*at] == 0)) {
+    if ((s->l->flags & CF_TLV_DER) != 0 && (*len < 0x80u || *tlv_ptr(s, *at) == 0)) {
         return tlv_fail(s, start, CF_REASON_SYNTAX,
                         "a length that is not the shortest form, which DER does not "
                         "allow");
@@ -534,10 +589,10 @@ static cf_bool tlv_simple_tag(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) 
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, *at);
         return CF_FALSE;
     }
-    if (s->base[*at] == 0x00u || s->base[*at] == 0xFFu) {
+    if (*tlv_ptr(s, *at) == 0x00u || *tlv_ptr(s, *at) == 0xFFu) {
         return tlv_fail(s, *at, CF_REASON_SYNTAX, "a SIMPLE-TLV tag of 00 or FF");
     }
-    *tag = s->base[(*at)++];
+    *tag = *tlv_ptr(s, (*at)++);
     return CF_TRUE;
 }
 
@@ -555,7 +610,7 @@ static cf_bool tlv_simple_len(tlv_scan* s, size_t start, size_t* at, size_t end,
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
         return CF_FALSE;
     }
-    b = s->base[(*at)++];
+    b = *tlv_ptr(s, (*at)++);
     if (b != 0xFFu) {
         *len = b;
         return CF_TRUE;
@@ -567,7 +622,7 @@ static cf_bool tlv_simple_len(tlv_scan* s, size_t start, size_t* at, size_t end,
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
         return CF_FALSE;
     }
-    *len = tlv_number(s->base + *at, 2u, CF_TLV_BIG);
+    *len = tlv_number(tlv_ptr(s, *at), 2u, CF_TLV_BIG);
     *at += 2u;
     return CF_TRUE;
 }
@@ -578,9 +633,30 @@ static void tlv_pad(const tlv_scan* s, size_t* at, size_t end) {
     if ((s->l->flags & CF_TLV_PADDING) == 0) {
         return;
     }
-    while (*at < end && (s->base[*at] == 0x00 || s->base[*at] == 0xFF)) {
+    while (*at < end && (*tlv_ptr(s, *at) == 0x00 || *tlv_ptr(s, *at) == 0xFF)) {
         ++*at;
     }
+}
+
+/* The next element's head in hand, the padding before it passed over. */
+static cf_bool tlv_next(tlv_scan* s, size_t* at, size_t* end, cf_bool top) {
+    size_t from;
+
+    if (!cfi_streamed(s->w)) {
+        tlv_pad(s, at, *end);
+        return CF_TRUE;
+    }
+    do {
+        size_t seen;
+
+        if (!tlv_more(s, *at, TLV_HEAD, end, top)) {
+            return CF_FALSE;
+        }
+        from = *at;
+        seen = (*end - from > TLV_HEAD) ? from + TLV_HEAD : *end;
+        tlv_pad(s, at, seen);
+    } while (*at != from);
+    return CF_TRUE;
 }
 
 /* The tag at `*at`, advancing past it. */
@@ -600,7 +676,7 @@ static cf_bool tlv_tag_read(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, *at);
         return CF_FALSE;
     }
-    *tag = (cf_u32)tlv_number(s->base + *at, w, s->l->order);
+    *tag = (cf_u32)tlv_number(tlv_ptr(s, *at), w, s->l->order);
     *at += w;
     return CF_TRUE;
 }
@@ -623,7 +699,7 @@ static cf_bool tlv_len_read(tlv_scan* s, size_t start, size_t* at, size_t end,
         cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
         return CF_FALSE;
     }
-    *len = tlv_number(s->base + *at, w, s->l->order);
+    *len = tlv_number(tlv_ptr(s, *at), w, s->l->order);
     *at += w;
     return CF_TRUE;
 }
@@ -869,7 +945,7 @@ static cf_bool tlv_nest(tlv_scan* s, const char* key, const cf_tlv_tag* tags,
    under "tag-" and its digits, as hex - or, a BER constructed one, as a
    table whose members are unknown too. */
 static cf_bool tlv_unknown(tlv_scan* s, cf_u32 tag, const char* hex, size_t start,
-                           size_t at, size_t n) {
+                           const unsigned char* p, size_t at, size_t n) {
     size_t i;
 
     if (s->l->unknown == CF_TLV_UNKNOWN_SKIP) {
@@ -890,20 +966,72 @@ static cf_bool tlv_unknown(tlv_scan* s, cf_u32 tag, const char* hex, size_t star
     if (s->l->kind == CF_TLV_BER && tlv_ber_constructed(tag)) {
         return tlv_nest(s, s->ukey, NULL, 0, start, at, n);
     }
-    return tlv_hexval(s, s->ukey, hex, start, s->base + at, n);
+    return tlv_hexval(s, s->ukey, hex, start, p, n);
+}
+
+/* Whether the element's value is elements, read one by one. */
+static cf_bool tlv_descends(const tlv_scan* s, const cf_tlv_tag* e, cf_u32 tag) {
+    if (e != NULL) {
+        return ((e->flags & CF_TLV_SKIP) == 0 && e->type == CF_TLV_NEST) ? CF_TRUE
+                                                                         : CF_FALSE;
+    }
+    return (s->l->unknown == CF_TLV_UNKNOWN_KEEP && s->l->kind == CF_TLV_BER &&
+            tlv_ber_constructed(tag))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The `n` bytes at `at` of a stream's value longer than the window: gathered
+   when its type reads bytes of any number, else passed over, NULL - every other
+   type refuses such a length before it reads one. */
+static cf_bool tlv_long(tlv_scan* s, const cf_tlv_tag* e, size_t at, size_t n,
+                        const unsigned char** p) {
+    cf_bool full = CF_FALSE;
+    cf_bool reads;
+    size_t  got;
+
+    if (e == NULL) {
+        reads = (s->l->unknown == CF_TLV_UNKNOWN_KEEP) ? CF_TRUE : CF_FALSE;
+    } else {
+        reads = ((e->flags & CF_TLV_SKIP) == 0 &&
+                 (e->type == CF_TLV_TEXT || e->type == CF_TLV_HEX))
+                    ? CF_TRUE
+                    : CF_FALSE;
+    }
+    *p = NULL;
+    if (reads) {
+        got = cfi_window_gather(s->w, s->out, &s->keep, 0u, (cf_u64)n, &full);
+        *p  = (const unsigned char*)s->keep.p;
+    } else {
+        got = cfi_window_skip(s->w, (cf_u64)n);
+    }
+    s->off = at + got;
+    if (full) {
+        return cf_error_set(s->err, CF_E_MEMORY, NULL, s->name,
+                            "no room for a TLV value of %zu bytes", n);
+    }
+    if (got < n && !cfi_window_failed(s->w)) {
+        s->cut   = CF_TRUE;
+        s->total = at + got;
+    }
+    return (got == n) ? CF_TRUE : CF_FALSE;
 }
 
 /* One element whose entry is `e`, under `key` (NULL: a list's element):
    its value is `n` bytes at `at`. */
 static cf_bool tlv_element(tlv_scan* s, const cf_tlv_tag* e, const char* key,
                            cf_u32 tag, size_t start, size_t at, size_t n) {
-    const unsigned char* p = s->base + at;
+    const unsigned char* p = tlv_ptr(s, at);
     char                 hex[9];
     cf_value             v;
 
+    if (cfi_streamed(s->w) && n > (size_t)CF_STREAM_WINDOW &&
+        !tlv_descends(s, e, tag) && !tlv_long(s, e, at, n, &p)) {
+        return CF_FALSE;
+    }
     tlv_hex(hex, tag, tlv_tag_bytes(s->l, tag));
     if (e == NULL) {
-        return tlv_unknown(s, tag, hex, start, at, n);
+        return tlv_unknown(s, tag, hex, start, p, at, n);
     }
     if ((e->flags & CF_TLV_SKIP) != 0) {
         return CF_TRUE; /* the layout knows it, and chose not to read it */
@@ -997,17 +1125,26 @@ static size_t tlv_ran_before(tlv_scan* s, size_t from, size_t upto, cf_u32 tag) 
     return ended;
 }
 
+/* The gathered bytes as what they are: a place a slot. */
+static size_t* tlv_ran_at(const tlv_scan* s) {
+    void* at = s->ran.p;
+
+    return (size_t*)at;
+}
+
 /* The element of a list tag `e`, at `start`: the array opens at its first
    element, and a second run of it is refused, as INI's name[] lines are
-   (D-60) - it would restart the count. `*open` is the list open here. */
+   (D-60) - it would restart the count. `*open` is the list open here; `slot`
+   is where a stream, which cannot read the level again, notes the list's end. */
 static cf_bool tlv_list(tlv_scan* s, const cf_tlv_tag* e, const cf_tlv_tag** open,
-                        size_t level, size_t start) {
+                        size_t level, size_t slot, size_t start) {
     size_t ended;
 
     if (*open == e) {
         return CF_TRUE;
     }
-    ended = tlv_ran_before(s, level, start, e->tag);
+    ended = (cfi_streamed(s->w)) ? tlv_ran_at(s)[slot]
+                                 : tlv_ran_before(s, level, start, e->tag);
     if (ended != 0) {
         char hex[9];
         tlv_hex(hex, e->tag, tlv_tag_bytes(s->l, e->tag));
@@ -1045,23 +1182,77 @@ static cf_bool tlv_close(tlv_scan* s, const cf_tlv_tag** open) {
     return tlv_leave(s);
 }
 
+/* A place for the end of each list of a stream's level, `n` tags. */
+static cf_bool tlv_lists(tlv_scan* s, size_t n) {
+    if (!cfi_streamed(s->w) || n == 0u) {
+        return CF_TRUE;
+    }
+    if (!cf_sink_grow(s->out, &s->ran.p, &s->ran.cap, s->nran * sizeof(size_t),
+                      (s->nran + n) * sizeof(size_t))) {
+        return cf_error_set(s->err, CF_E_MEMORY, NULL, s->name,
+                            "no room for a level of %zu tags", n);
+    }
+    memset(s->ran.p + s->nran * sizeof(size_t), 0, n * sizeof(size_t));
+    s->nran += n;
+    return CF_TRUE;
+}
+
+/* An element that says more bytes than the `left` there are. */
+static cf_bool tlv_over(tlv_scan* s, size_t start, cf_u32 tag, cf_u64 len,
+                        size_t left) {
+    char hex[9];
+
+    tlv_hex(hex, tag, tlv_tag_bytes(s->l, tag));
+    cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                 "%s, byte %zu: tag 0x%s says %U bytes, and %zu are left", s->name,
+                 start, hex, len, left);
+    cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
+    return CF_FALSE;
+}
+
+/* Nothing may follow the end tag, which ended at `at`. */
+static cf_bool tlv_done(tlv_scan* s, size_t at, size_t end) {
+    if (cfi_streamed(s->w)) {
+        cfi_window_take(s->w, at - s->off);
+        s->off = at;
+        end    = at + cfi_window_skip(s->w, ~(cf_u64)0);
+        if (cfi_window_failed(s->w)) {
+            return CF_FALSE;
+        }
+    }
+    if (at != end) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                     "%s, byte %zu: %zu bytes after the end tag", s->name, at,
+                     end - at);
+        cf_error_place_at(s->err, CF_REASON_TRAILING, 0, 0, at);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 /* The elements from `at` to `end` of one table; the top level ends at the
    end tag when the layout has one. */
 static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tags,
                        size_t n, cf_bool top) {
     const cf_tlv_layout* l     = s->l;
     const cf_tlv_tag*    open  = NULL;
-    size_t               level = at;
-    char                 hex[9];
+    const size_t         level = at;
+    const size_t         slots = s->nran;
 
+    if (!tlv_lists(s, n)) {
+        return CF_FALSE;
+    }
     for (;;) {
         size_t            start;
         cf_u32            tag = 0;
         cf_u64            len = 0;
         const cf_tlv_tag* e;
         const char*       key;
+        size_t            slot;
 
-        tlv_pad(s, &at, end);
+        if (!tlv_next(s, &at, &end, top)) {
+            return CF_FALSE;
+        }
         if (at >= end) {
             break;
         }
@@ -1086,27 +1277,23 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
                     return CF_FALSE;
                 }
             }
-            if (at != end) {
-                cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                             "%s, byte %zu: %zu bytes after the end tag", s->name, at,
-                             end - at);
-                cf_error_place_at(s->err, CF_REASON_TRAILING, 0, 0, at);
-                return CF_FALSE;
-            }
-            return CF_TRUE;
+            return tlv_done(s, at, end);
         }
         if (!tlv_len_read(s, start, &at, end, &len)) {
             return CF_FALSE;
         }
-        if (len > (cf_u64)(end - at)) {
-            tlv_hex(hex, tag, tlv_tag_bytes(l, tag));
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag 0x%s says %U bytes, and %zu are left",
-                         s->name, start, hex, len, end - at);
-            cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
+        if (len <= (cf_u64)(end - at) &&
+            !tlv_more(s, at,
+                      (len > (cf_u64)CF_STREAM_WINDOW) ? (size_t)CF_STREAM_WINDOW
+                                                       : (size_t)len,
+                      &end, top)) {
             return CF_FALSE;
         }
-        e = tlv_find(tags, n, tag);
+        if (len > (cf_u64)(end - at)) {
+            return tlv_over(s, start, tag, len, end - at);
+        }
+        e    = tlv_find(tags, n, tag);
+        slot = (e != NULL) ? slots + (size_t)(e - tags) : slots;
         if (open != NULL && e != open) {
             if (!tlv_close(s, &open)) {
                 return CF_FALSE;
@@ -1114,20 +1301,28 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
         }
         key = (e != NULL) ? e->key : NULL;
         if (tlv_is_list(e)) {
-            if (!tlv_list(s, e, &open, level, start)) {
+            if (!tlv_list(s, e, &open, level, slot, start)) {
                 return CF_FALSE;
             }
             key = NULL; /* an element of the list's array */
         }
         if (!tlv_element(s, e, key, tag, start, at, (size_t)len)) {
-            return CF_FALSE;
+            /* The whole read has it that the outermost says too much. */
+            return (top && s->cut) ? tlv_over(s, start, tag, len, s->total - at)
+                                   : CF_FALSE;
         }
         at += (size_t)len;
+        if (cfi_streamed(s->w) && tlv_is_list(e)) {
+            tlv_ran_at(s)[slot] = at;
+        }
     }
+    s->nran = slots;
     if (!tlv_close(s, &open)) {
         return CF_FALSE;
     }
     if (top && (l->flags & CF_TLV_END) != 0) {
+        char hex[9];
+
         tlv_hex(hex, l->end_tag, tlv_tag_bytes(l, l->end_tag));
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                      "%s: the document ends at byte %zu without the end tag 0x%s",
@@ -1138,38 +1333,76 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
     return CF_TRUE;
 }
 
+/* The document, `n` bytes of it where that is known. */
+static cf_bool tlv_document(tlv_scan* s, size_t n) {
+    if (!tlv_more(s, 0u, 1u, &n, CF_TRUE)) {
+        return CF_FALSE;
+    }
+    if (n == 0) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s: the document is empty",
+                     s->name);
+        cf_error_place_at(s->err, CF_REASON_EMPTY, 0, 0, 0);
+        return CF_FALSE;
+    }
+    if (!s->out->begin_table(s->out->ctx, NULL, 0)) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s: sink refused", s->name);
+        cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
+        return CF_FALSE;
+    }
+    if (!tlv_seq(s, 0, n, s->l->tags, s->l->ntags, CF_TRUE)) {
+        return CF_FALSE;
+    }
+    if (!s->out->end(s->out->ctx)) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                     "%s: the document could not be recorded", s->name);
+        cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool tlv_decode(const cf_codec* self, const cf_blob* in,
                           const cf_doc_sink* out, cf_error* err) {
     tlv_scan s;
-    size_t   n = (in->p != NULL) ? in->n : 0;
 
+    memset(&s, 0, offsetof(tlv_scan, where));
     s.base  = (const unsigned char*)in->p;
     s.l     = (const cf_tlv_layout*)self->data;
     s.name  = (in->name != NULL) ? in->name : "<tlv>";
     s.out   = out;
     s.err   = err;
     s.depth = 1;
-    if (n == 0) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: the document is empty",
-                     s.name);
-        cf_error_place_at(err, CF_REASON_EMPTY, 0, 0, 0);
+    return tlv_document(&s, (in->p != NULL) ? in->n : 0);
+}
+
+#if CF_WITH_STREAM
+/* The same document from a feed. */
+static cf_bool tlv_decode_stream(const cf_codec* self, cf_feed* in,
+                                 const cf_doc_sink* out, cf_error* err) {
+    cfi_window w;
+    tlv_scan   s;
+
+    if (!cfi_window_sink(&w, in, out, err)) {
         return CF_FALSE;
     }
-    if (!out->begin_table(out->ctx, NULL, 0)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: sink refused", s.name);
-        cf_error_place(err, CF_REASON_STORAGE, 0, 0);
-        return CF_FALSE;
-    }
-    if (!tlv_seq(&s, 0, n, s.l->tags, s.l->ntags, CF_TRUE)) {
-        return CF_FALSE;
-    }
-    if (!out->end(out->ctx)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.name,
-                     "%s: the document could not be recorded", s.name);
-        cf_error_place(err, CF_REASON_STORAGE, 0, 0);
-        return CF_FALSE;
-    }
-    return CF_TRUE;
+    memset(&s, 0, offsetof(tlv_scan, where));
+    s.base  = (const unsigned char*)w.buf;
+    s.l     = (const cf_tlv_layout*)self->data;
+    s.name  = (in->name != NULL) ? in->name : "<feed>";
+    s.out   = out;
+    s.err   = err;
+    s.depth = 1;
+    s.w     = &w;
+    return tlv_document(&s, TLV_UNKNOWN_END);
+}
+#define TLV_STREAM tlv_decode_stream
+#else
+#define TLV_STREAM NULL
+#endif
+
+const cf_tlv_layout* cfi_tlv_layout_of(const cf_codec* c) {
+    return (c != NULL && c->decode_self == tlv_decode) ? (const cf_tlv_layout*)c->data
+                                                       : NULL;
 }
 
 /* A layout with its size: CF_TLV_LAYOUT_INIT's, or a later one's. */
@@ -1208,6 +1441,9 @@ cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size, const cf_tlv_layout* 
                 CF_CODEC_SCHEMA | CF_CODEC_NAMED_ONLY;
     out->decode_self = tlv_decode;
     out->data        = layout;
+    if (out_size >= offsetof(cf_codec, decode_stream) + sizeof out->decode_stream) {
+        out->decode_stream = TLV_STREAM;
+    }
     return CF_TRUE;
 }
 

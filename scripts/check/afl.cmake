@@ -39,6 +39,10 @@ function(run_reader name)
   file(MAKE_DIRECTORY "${seeds}")
   if(reader STREQUAL "chain")
     file(GLOB found "${fuzzdir}/fuzz_chain_seed*")
+  elseif(reader STREQUAL "lazy")
+    # The documents of the formats it takes, as tests/fuzz gives libFuzzer.
+    file(GLOB found "${fuzzdir}/seed_json" "${fuzzdir}/seed_json5"
+         "${fuzzdir}/seed_cbor")
   else()
     file(GLOB found "${fuzzdir}/seed_${reader}"
          "${fuzzdir}/seed_${reader}_utf8")

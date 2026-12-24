@@ -69,6 +69,9 @@ endif()
 if(CF_WITH_TLV)
   list(APPEND readers tlv ber der simple)
 endif()
+if(CF_WITH_LAZY AND CF_WITH_DOM)
+  list(APPEND readers lazy)
+endif()
 # Each reader's number is its place in the whole list, not in the list
 # this build has: with YAML out and XML in, counting would have given
 # XML the number libfuzzer.c reads as YAML's.
@@ -89,7 +92,8 @@ set(all_readers
     ber
     msgpack
     der
-    simple)
+    simple
+    lazy)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -105,6 +109,13 @@ foreach(reader ${readers})
   if(reader STREQUAL "image")
     # M-12: a major 1 image beside the major 2 one the seeds program writes.
     set(seeds ${seeds},${CF_REPO_ROOT}/tests/support/data/image-v1.cfgb)
+  endif()
+  if(reader STREQUAL "lazy")
+    # M-15: JSON, JSON5 and CBOR, each input read as all three.
+    set(seeds seed_json,seed_json5)
+    if(CF_WITH_CBOR)
+      set(seeds ${seeds},seed_cbor)
+    endif()
   endif()
   if(reader IN_LIST utf8_readers)
     set(seeds ${seeds},seed_${reader}_utf8)
@@ -301,7 +312,7 @@ if(CF_WITH_YAML)
     cf_fuzz_engine(fuzz_yamldiff_rules)
     # name and whether the run aborts; the inputs are in yamldiff_rules/
     foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 flowc:1 flowqcomm:1 ubreak.alone:0
-                          anchor.alone:0 flowq.alone:0 flowqcomm.alone:0 flowc.alone:0 last.alone:0)
+                          anchor.alone:0 anchorbom.alone:0 flowq.alone:0 flowqcomm.alone:0 flowc.alone:0 last.alone:0)
       string(REPLACE ":" ";" parts "${case}")
       list(GET parts 0 name)
       list(GET parts 1 fails)

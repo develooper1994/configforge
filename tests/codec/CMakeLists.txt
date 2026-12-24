@@ -38,9 +38,13 @@ set(cf_codec_scripts
     dump
     packed
     recode
-    textconv)
+    textconv
+    train)
 if(CF_WITH_EMIT)
-  list(APPEND cf_codec_scripts convert)
+  list(APPEND cf_codec_scripts combine convert split)
+  if(CF_WITH_DOCEDIT)
+    list(APPEND cf_codec_scripts edit)
+  endif()
   if(CF_WITH_JSON)
     list(APPEND cf_codec_scripts write_output)
   endif()
@@ -54,7 +58,8 @@ foreach(script ${cf_codec_scripts})
       -DMSGPACK=${CF_WITH_MSGPACK}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DZLIB=${CF_WITH_ZLIB}
-      -DINFLATE=${CF_WITH_INFLATE}
+      "-DYAML_OTHER=$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>"
+      -DINFLATE=${CF_WITH_INFLATE} -DZSTD=${CF_WITH_ZSTD}
       -DCOMPRESS=${CF_WITH_COMPRESS} -DEMIT=${CF_WITH_EMIT} -DKEY_MAX=${CF_KEY_MAX}
       -DDATA=${CMAKE_CURRENT_SOURCE_DIR}/data -P
       ${CMAKE_CURRENT_SOURCE_DIR}/${script}.cmake)

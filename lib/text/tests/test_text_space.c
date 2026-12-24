@@ -295,9 +295,51 @@ static void plain(void) {
           "an empty one");
 }
 
+/* The inside of a TOML comment is taken in runs: every byte at every place of a
+   comment of three words, against the rule read one character at a time. */
+static void comment_runs(void) {
+    static const cf_text_syntax toml = {CF_BLANK_TOML, CF_NL_TOML,
+                                        CF_SYN_HASH | CF_SYN_TOML_COMMENT};
+    char                        buf[32];
+    size_t                      at;
+    unsigned                    c;
+    int                         bad = 0;
+
+    for (at = 1; at < 25u; ++at) {
+        for (c = 0; c < 256u; ++c) {
+            const char* p     = buf;
+            const char* where = NULL;
+            const char* want  = buf + 26;
+            int         kind  = CF_SKIP_OK;
+
+            memset(buf, '\\', sizeof buf);
+            buf[0]  = '#';
+            buf[at] = (char)c;
+            buf[26] = '\n';
+            if (c == (unsigned)'\n') {
+                want = buf + at;
+            } else if ((c < 0x20u && c != (unsigned)'\t') || c == 0x7Fu) {
+                want = buf + at;
+                kind = CF_SKIP_CONTROL;
+            } else if (c >= 0x80u) {
+                want = buf + at;
+                kind = CF_SKIP_UTF8;
+            } else {
+                /* a comment's own */
+            }
+            bad += (cf_text_comment(&toml, &p, buf + sizeof buf, &where) != kind ||
+                    p != want || (kind != CF_SKIP_OK && where != want))
+                       ? 1
+                       : 0;
+        }
+    }
+    check(bad == 0, "a comment in runs and one character at a time");
+}
+
 int main(void) {
     breaks();
     plain();
+    comment_runs();
     blanks();
     track_breaks();
     track_corpus();

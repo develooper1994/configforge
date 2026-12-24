@@ -72,6 +72,9 @@ OPTIONAL = 1 << 16
 TRUSTED_DIR = 1 << 17
 """A drop-in directory held to the check a secrets directory is (D-83)."""
 
+STREAM = 1 << 19
+"""A file read a window at a time and not whole, for a large one (D-174)."""
+
 ANY_WRITER = 1 << 18
 """A secrets or credentials directory others may write to, read all the same (D-83)."""
 

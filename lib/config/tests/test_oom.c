@@ -388,7 +388,9 @@ int main(void) {
     check(g_not_growing == 0, "a bigger configuration took strictly more allocations");
 
     test_sweep_with_sources();
-    test_list_reload_sweep();
+    if (cf_has_feature("live")) {
+        test_list_reload_sweep();
+    }
     test_list_write_sweep();
 
     return cf_test_done();

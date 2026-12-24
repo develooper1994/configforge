@@ -30,6 +30,8 @@ extern "C" {
 
 enum { CF_YP_MAP, CF_YP_SEQ, CF_YP_SCALAR, CF_YP_END };
 
+#define CF_YP_NOWHERE ((size_t)-1)
+
 typedef struct cf_yp_node {
     int         kind;
     const char* text; /* a scalar's value, decoded; lives until the call returns */
@@ -42,6 +44,13 @@ typedef struct cf_yp_node {
     unsigned    line; /* 1-based */
     unsigned    col;  /* 1-based */
     size_t      off;  /* the byte offset of the node, from 0 */
+    /* For an editor (F-3f): the node's own first byte, past its tag and its
+       anchor, and the byte after it: a scalar's, or a collection's at
+       CF_YP_END, where it is in brackets. Both are where the value would go for
+       an empty one: after its ':' or '-' and its properties, or CF_YP_NOWHERE
+       when it has no such sign. */
+    size_t tok;
+    size_t to;
 } cf_yp_node;
 
 typedef struct cf_yp_events {

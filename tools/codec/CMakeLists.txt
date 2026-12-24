@@ -2,24 +2,32 @@
 # documents and never a configuration, so it is linked to
 # configforge_serialize alone and is compiled without the internal API tier
 # (D-51, D-88; Doctor's and gen's directories define it, this one does
-# not): it is the proof that the serialization library is enough.
+# not): it is the proof that the serialization library is enough. edit.c alone
+# is compiled with that tier, for the editor's engine, which the same library
+# holds (F-3i).
 add_executable(
   configforge_codec
   codec.c
+  combine.c
   convert.c
   convert_core.c
   detect.c
   dump.c
+  edit.c
+  edit_out.c
+  edit_tree.c
   formats.c
   pairs.c
   recode.c
+  split.c
   ../args.c
   ../out_file.c)
+set_source_files_properties(edit.c PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)
 # Compressed input (Y-19). The serialization library knows no compression, so
 # the program carries lib/compress itself, in a static library of its own: its
 # functions are then no imports of a DLL (CF_LINKS_STATIC).
 set(codec_compress ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress)
-add_library(configforge_codec_packed STATIC packed.c)
+add_library(configforge_codec_packed STATIC packed.c train.c)
 target_link_libraries(configforge_codec_packed PUBLIC configforge_serialize)
 target_compile_definitions(configforge_codec_packed PRIVATE CF_LINKS_STATIC=1)
 target_include_directories(configforge_codec_packed

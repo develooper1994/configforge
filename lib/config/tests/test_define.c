@@ -90,6 +90,7 @@ static void test_lookup_and_nearest(cf_arena* ar) {
 
     d = cf_defset_nearest(&ds, "server.prot", 11, &dist);
     check(d != NULL && strcmp(d->key, "server.port") == 0, "transposition found");
+    check(dist == 1, "two letters that changed places are one slip");
 
     /* Something four edits away is noise, not a suggestion. */
     check(cf_defset_nearest(&ds, "completely.other", 16, &dist) == NULL,

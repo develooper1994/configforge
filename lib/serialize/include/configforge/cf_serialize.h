@@ -160,7 +160,8 @@ CF_API void cf_sink_json_value(cf_sink* out, const cf_value* v);
  * Locations
  * ------------------------------------------------------------------ */
 
-/* "app.toml:14:3", or just the file when there is no position.
+/* "app.toml:14:3"; "app.toml:14" when the column is 0, not counted, and
+   just the file when there is no position.
    Guarantee: nothrow. Cut to `cap`; the return is the full length. */
 CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
 
@@ -326,6 +327,19 @@ enum {
     CF_CODEC_COMPACT = 0x0200u
 };
 
+/* The ways a format's reader is used, the words `reads` of cf_format_reads
+   is made of. A build may leave a way out by its option (CF_WITH_DOM,
+   CF_WITH_STREAM, CF_WITH_LAZY, CF_WITH_INSITU): its call then says so. */
+enum {
+    CF_READS_EVENTS = 1u << 0, /* cf_codec_decode into a cf_doc_sink */
+    /* cf_codec_decode_stream holds a window of the document and not all of
+       it: a format without this bit is read whole by that call */
+    CF_READS_STREAM  = 1u << 1,
+    CF_READS_DOM     = 1u << 2, /* cf_dom_read */
+    CF_READS_LAZY    = 1u << 3, /* cf_lazy_open */
+    CF_READS_IN_SITU = 1u << 4  /* cf_codec_decode_insitu */
+};
+
 /* What a format's syntax can carry, the words `holds` of
    cf_format_holds is made of. A format that lacks a bit does not
    fail to write: a type it lacks is written as the value's text
@@ -487,11 +501,17 @@ CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf,
    without its size or its read. A failing read's `err` is returned as it
    set it.
    Guarantee: basic. `out` may have been given the events before the
-   refusal; the feed has been read up to the failure. */
+   refusal; the feed has been read up to the failure. A feed is read once:
+   a TOML array of tables reopened after another table, which a whole read
+   takes, is refused. */
 CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream(
     const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
 
 #if CF_INTERNAL_API
+/* The file at `path` opened as a feed, and closed again (D-174). */
+CF_NODISCARD CF_API cf_bool cfi_feed_open(cf_feed* f, const char* path, cf_error* err);
+CF_API void                 cfi_feed_close(cf_feed* f);
+
 /* The read window (2.4, D-173): a streaming reader's bounded view of a
    feed, over a buffer of `cap` bytes the reader supplies (CF_STREAM_WINDOW
    is the size a reader asks for). peek fills it from the feed; take moves
@@ -592,6 +612,14 @@ CF_API const char* cf_format_at(size_t i);
    name it does not know. (1.8)
    Guarantee: strong. `holds` is written only on success. */
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
+
+/* CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
+   whether or not this build has its codec; CF_FALSE, *reads untouched, for
+   a name this library does not know. YAML's stream is the built-in parser's:
+   a build that reads YAML with libyaml or libfyaml reads it whole. (2.4)
+   Guarantee: strong. `reads` is written only on success. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format,
+                                                           unsigned*   reads);
 
 /* CF_TRUE and the limits of the reader of the format called `format`:
    *max_path the longest joined path of names (dots counted) to a table,

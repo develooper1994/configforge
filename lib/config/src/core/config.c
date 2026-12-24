@@ -6,6 +6,7 @@
  * never has to know that.
  */
 
+#include "configforge/cf_iterate.h"
 #include "configforge/cf_encoding.h"
 #include "configforge/configforge.h"
 #include "configforge/cf_platform.h"
@@ -2074,6 +2075,7 @@ static void config_log(const cf_config* c, const cfi_errors* errors, cf_log_leve
    after the fact, so the resolver itself stays free of side effects. */
 static void config_log_events(const cf_config* c, const cfi_errors* errors) {
     size_t i;
+    size_t walk = 0;
     char   msg[CF_MESSAGE_MAX];
 
     if ((c->log == NULL || c->log_min > CF_LOG_WARN) &&
@@ -2090,7 +2092,7 @@ static void config_log_events(const cf_config* c, const cfi_errors* errors) {
             continue;
         }
         from = config_name_of(&c->sv, e->selected);
-        d    = cf_defset_find(&c->defs, e->key, e->keylen);
+        d    = cfi_defset_near(&c->defs, e->key, e->keylen, &walk);
         if (d == NULL) {
             if (c->unknown == CF_UNKNOWN_WARN &&
                 !cf_defset_is_open(&c->defs, e->key, e->keylen)) {
@@ -3880,14 +3882,33 @@ size_t cf_read_count(const cf_config* c) {
  * ------------------------------------------------------------------ */
 
 size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
+    cf_iter it;
+    size_t  n;
+
     if (c == NULL || key == NULL) {
         if (buf != NULL && cap > 0) {
             buf[0] = '\0';
         }
         return 0;
     }
-    return cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, key, strlen(key), buf,
-                                  cap);
+    n = cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, key, strlen(key), buf, cap);
+    if (n == 0u && key[0] != '\0') {
+        /* A list or a table: each key it holds. */
+        cf_bool more = cf_iter_keys(&it, c, key);
+
+        while (more && cf_iter_next(&it)) {
+            const size_t at = n + ((n != 0u) ? 1u : 0u);
+
+            if (n != 0u && buf != NULL && at < cap) {
+                buf[n]  = '\n';
+                buf[at] = '\0';
+            }
+            n = at + cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, it.key,
+                                            it.keylen, (at < cap) ? buf + at : NULL,
+                                            (at < cap) ? cap - at : 0u);
+        }
+    }
+    return n;
 }
 
 size_t cf_inspect(const cf_config* c, char* buf, size_t cap) {

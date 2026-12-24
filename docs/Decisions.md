@@ -155,6 +155,7 @@ gets reopened every six months.
 | [D-166](decisions/D-166.md) | Optimisation ideas are surveyed against source, and each has one verdict | benchmark | **Decided** |
 | [D-167](decisions/D-167.md) | Print speed is timed on a tree that already exists | benchmark | **Decided** |
 | [D-168](decisions/D-168.md) | A lead line is computed, not written | benchmark | **Decided** |
+| [D-169](decisions/D-169.md) | A SIMD backend is measured outside the library first | benchmark | **Decided**; measured in P-13: no backend. |
 | [D-46](decisions/D-46.md) | Reading a value without repeating its default | — | **Decided** |
 | [D-47](decisions/D-47.md) | One C++ header, whatever the standard | — | **Decided** |
 | [D-48](decisions/D-48.md) | Reloading: who decides, and what cannot change live | — | **Decided** |
@@ -178,6 +179,9 @@ gets reopened every six months.
 | [D-119](decisions/D-119.md) | The sample file and the man page are written from the contract | — | **Decided** |
 | [D-127](decisions/D-127.md) | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
 | [D-128](decisions/D-128.md) | An override file is a file source that cf_write commits to | — | **Decided** (D-225); built in F-2a. |
+| [D-129](decisions/D-129.md) | A document edit is a splice, and it is checked by reading it back | — | Built: the engine, F-3a. |
+| [D-130](decisions/D-130.md) | What a wave 6 editor changes, adds and removes | — | Built: the engine's part, F-3a. |
+| [D-131](decisions/D-131.md) | A TLV document is edited by its bytes | — | Built: F-3h. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
 | [D-135](decisions/D-135.md) | Other parsers' weaknesses are rows, each with a test (K-2) | — | Built: K-2b. |
 | [D-136](decisions/D-136.md) | A proof names its bound, and stands on the library's own code (K-3) | — | Built: K-3a, K-3b. |
@@ -192,11 +196,13 @@ gets reopened every six months.
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
 | [D-172](decisions/D-172.md) | The .NET binding is P/Invoke over a shared library per runtime identifier | — | **Decided**; built in M-3. |
 | [D-173](decisions/D-173.md) | A stream is a pull feed and a bounded window | serialization interface | **Decided**; the interface and its fallback built in M-5. |
+| [D-174](decisions/D-174.md) | A file source reads as a stream when asked, and is never refused for it | file sources | **Decided**; built in M-9. |
 | [D-175](decisions/D-175.md) | Sizing is a mode of the builder | — | **Decided**; built in M-10. |
 | [D-176](decisions/D-176.md) | Sizing grows what the allocator holds, and `cf_error` owns its text | — | **Decided**; sizing was built in M-11a and error-owned text in M-11b. |
 | [D-177](decisions/D-177.md) | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |
 | [D-178](decisions/D-178.md) | 2.0 breaks once, and says so | — | **Decided**; built in M-13. |
 | [D-179](decisions/D-179.md) | A DOM is a read-only node tree built from the events | — | Built: M-14. |
+| [D-180](decisions/D-180.md) | Lazy reading indexes the structure and reads a value when it is asked for | — | Built: M-15. |
 | [D-181](decisions/D-181.md) | In-situ reading gives the buffer up | — | Built: M-16. |
 | [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
 | [D-185](decisions/D-185.md) | The program's own digest is a streaming triple with a name | — | Built: M-33. |
@@ -238,6 +244,7 @@ gets reopened every six months.
 | [D-221](decisions/D-221.md) | Compression, its own component (the maintainer, 2026-11-26) | — | **Decided**; built in part in Y-15a. |
 | [D-223](decisions/D-223.md) | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
+| [D-226](decisions/D-226.md) | A program edits a document through one call on bytes, and a file through a layer on it | — | Built: F-3j. |
 | [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |
 | [D-233](decisions/D-233.md) | MC/DC is measured with GCC and held by a floor | — | Built: L-25. |
 | [D-235](decisions/D-235.md) | The safety manual is a checked document, and claims nothing it does not cite | — | Built: L-27. |
@@ -253,10 +260,14 @@ gets reopened every six months.
 | [D-247](decisions/D-247.md) | Drift over files can say which values break the contract | — | Built: C-12. |
 | [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
 | [D-249](decisions/D-249.md) | A candidate records the source that gave it, apart from its rank | — | Built: no card (#222's report finding). |
-| [D-250](decisions/D-250.md) | P-3's scans live in `lib/text/` and use the program's table | P-3 | Decided: card P-3; not built. |
+| [D-250](decisions/D-250.md) | P-3's scans live in `lib/text/` and use the program's table | P-3 | **Decided**; the table is taken back by D-258. |
 | [D-252](decisions/D-252.md) | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | — | Built: no card (the version that opens 2.2.0). |
 | [D-253](decisions/D-253.md) | The CWE table is a page of rows a gate reads | — | Built: L-29. |
 | [D-254](decisions/D-254.md) | 2.3.0 promises the sixteen functions that were experimental in 2.2 | — | Built: no card (the version that opens 2.3.0). |
+| [D-255](decisions/D-255.md) | 2.4.0 promises the three functions that were experimental in 2.3 | — | Built: no card (the version that opens 2.4.0). |
+| [D-256](decisions/D-256.md) | One struct, one call: the program's own type is the contract, in each language's own way | bindings, C++, C | **Decided** |
+| [D-257](decisions/D-257.md) | Documents combined and split by their values | configforge-codec | **Decided** |
+| [D-258](decisions/D-258.md) | The readers' runs are the library's own, not a table's | P-3 | **Decided**; amends D-250 and D-101. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

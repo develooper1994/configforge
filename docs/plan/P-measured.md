@@ -183,7 +183,7 @@ Left out on purpose, with the reason:
 * **why**: "A wave that finds nothing worth keeping ends with its profile written down, and the next wave starts from it" (P-word-at-a-time.md, "In waves"): the waves are opened by a profile since the last one moved where the time is. P-1's profile covered `mixed` for five formats and no XML (docs/Performance.md:231-247).
 * **needs**: P-3, P-7, P-8 (it profiles the code as it will stay)
 * **size**: medium
-* **status**: open
+* **status**: done (786c5fdd)
 * **version**: 2.4.0
 * **decided**:
   * **The command is P-7's, not `profile.py`'s** (`cf_bench docs` makes one document for each of JSON, YAML, TOML, CBOR and INI, none for XML, `bench/bench.c:812-838`, 1016-1040, so it cannot reach the documents below). The documents: `<build-bench>/bench/cf_bench --emit-docs $HOME/p9-docs --size 4`. For each (format, document) pair of the list below and for GCC (`build-cfb`) and Clang (`build-cfb-clang`), built fresh as P-7 says: `valgrind --tool=callgrind --collect-atstart=no --toggle-collect=cfb_cell --callgrind-out-file=cg-<format>-<doc>-<gcc|clang>.out <build>/cfb_compare --lib configforge --doc $HOME/p9-docs/<file> --mode count`, then `callgrind_annotate --inclusive=no <out> | head -30`. **The pairs (17)**: XML: `mixed`, `strings-plain`, `strings-escape`, `whitespace`; INI: `strings-plain`, `whitespace`, `records`; JSON, YAML and TOML each: `strings-escape`, `whitespace`, `records` (the first profile's `mixed` is not repeated); CBOR: `records`. Per-function lines: `callgrind_annotate --auto=yes --inclusive=no <out> <source file>` for the top three functions of each pair.
@@ -385,7 +385,7 @@ Left out on purpose, with the reason:
 * **why**: the Roadmap puts "a measured case for SSE2 and NEON backends behind the same `lanes_ops` table (both are the baseline of their targets, so no detection is needed there)" after P-3, and says the `CF_WITH_SIMD` decision is the maintainer's (taken under the standing approval, 2026-11-27: a build option, OFF by default). A decision needs numbers; SSE2 is in every x86-64 and NEON in every AArch64, so these two need no run-time detection, which makes them the cheapest to carry.
 * **needs**: P-3 (the readers' own scans decide which operations matter; if P-3 closed with no kept change, this card still runs, on the operations' own table)
 * **size**: large
-* **status**: open
+* **status**: done (786c5fdd)
 * **version**: 2.4.0
 * **decided**:
   * **D-169 (text to copy).** "D-169 — A SIMD backend is measured outside the library first. The SSE2 and NEON forms of lanes' operations are written in `bench/lanes_simd.c` only, never in `lib/lanes/`, until a card wires them behind `CF_WITH_SIMD`, a build option OFF by default; they are measured with `cf_bench lanes-simd` against `swar64` and scalar. A backend is recommended only where it is at least 1.5 times faster than `swar64` on spans of 64 bytes and longer, for every kind of input measured, and no slower than `swar64` by more than 5% on 16 bytes; and the readers' own cells must then move (P-3's rule) once it sits under them, which is the card after the decision. Rejected: AVX2 and wider in this card (they need run-time detection, D-101: one more decision)."
@@ -522,7 +522,7 @@ Left out on purpose, with the reason:
 * **needs**: P-13, P-3
 * **size**: medium (SSE2 and NEON; AVX2, AVX-512, SVE and run-time dispatch are a further card, not written)
 * **version**: 2.7.0
-* **status**: parked: steps are written when P-13's numbers exist
+* **status**: done (786c5fdd)
 * **decided**:
   * **The option is P-13's, decided there**: `CF_WITH_SIMD` (ON or OFF) beside `CF_LANES_BACKENDS` (`lib/lanes/lanes_sources.cmake`), default OFF, so a build without the flag is today's build; the `misra` and `minimal` profiles never build it, and `misra` stays forced to scalar (`cmake/profiles/misra.cmake` sets `CF_LANES_BACKENDS` to `scalar`). Rejected there: `CF_LANES_BACKENDS=all` gaining the SIMD sources (it would change what an existing `all` build runs).
   * **A backend goes in only where P-13's table meets D-169's rule** (at least 1.5 times faster than `swar64` on spans of 64 bytes and longer for every kind of input measured, and no slower than `swar64` by more than 5% on 16 bytes). An operation that fails the rule stays on the word backend. If no operation passes, nothing is wired: the option may still be added (OFF, with nothing behind it) or not, and the card's notes say which and why.
@@ -534,4 +534,4 @@ Left out on purpose, with the reason:
 * **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the equality tests in a build with `CF_WITH_SIMD=ON`.
 * **stop if**: P-13's table shows no operation passing D-169's rule (close the card with nothing wired and say so); a SIMD form differs from the scalar one on a length or an offset the check covers.
 * **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added" (if anything is wired); `docs/Performance.md`; `docs/Roadmap.md` ("The vector library carried further").
-* **notes**: empty.
+* **notes**: closed by its own "stop if": no operation of P-13's table meets D-169's rule with both compilers, so nothing is wired and `CF_WITH_SIMD` is not added (D-258).

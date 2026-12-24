@@ -29,6 +29,16 @@ set(cf_serialize_sources
     src/tlv.c
     src/compose.c
     src/dom.c
+    src/lazy.c
+    src/doc_comments.c
+    src/docedit.c
+    src/docedit_api.c
+    src/json_edit.c
+    src/ini_edit.c
+    src/toml_edit.c
+    src/yaml_edit.c
+    src/tlv_edit.c
+    src/properties_edit.c
     src/version.c)
 foreach(
   f
@@ -61,7 +71,6 @@ cf_component(
   numeric
   base
   text
-  lanes
   platform:cf_platform_file.h
   SOURCES
   ${cf_serialize_sources}

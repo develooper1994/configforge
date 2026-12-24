@@ -170,7 +170,7 @@ if(CF_WITH_INI AND CF_WITH_DIR)
 endif()
 
 # The reloading gateway, from C++.
-if(CF_WITH_INI)
+if(CF_WITH_INI AND CF_WITH_LIVE)
   example_expect(
     live_cpp
     ${CMAKE_CURRENT_BINARY_DIR}/live-run

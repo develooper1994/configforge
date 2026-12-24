@@ -499,7 +499,9 @@ int main() {
     test_one_define();
     test_settings();
     test_binding();
-    test_live();
+    if (cf_has_feature("live")) {
+        test_live();
+    }
     test_edit();
     test_lists();
     test_codecs();

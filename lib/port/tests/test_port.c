@@ -37,8 +37,10 @@ static void test_compare(void) {
 }
 
 static void test_fmt(void) {
-    char   buf[64];
-    size_t n;
+    static const char unknown[] = "%d %q %s %d";
+    static const char wide[]    = "%lf %s";
+    char              buf[64];
+    size_t            n;
 
     n = cf_fmt(buf, sizeof buf, "port=%d host=%s", 8080, "localhost");
     check_text(buf, "port=8080 host=localhost", "fmt basic");
@@ -46,6 +48,16 @@ static void test_fmt(void) {
 
     cf_fmt(buf, sizeof buf, "%I", CF_I64_MIN);
     check_text(buf, "-9223372036854775808", "fmt i64 min");
+
+    cf_fmt(buf, sizeof buf, "%ld %li %lu.", LONG_MIN + 1, -2L, ULONG_MAX);
+    check(strncmp(buf, "-", 1) == 0 && strstr(buf, " -2 ") != NULL &&
+              strchr(buf, '%') == NULL && buf[strlen(buf) - 1] == '.',
+          "a long is read as one");
+    /* What follows a conversion it does not have is not read either. */
+    cf_fmt(buf, sizeof buf, unknown, 7, 1, "x", 2);
+    check(strcmp(buf, "7 %q %s %d") == 0, "an unknown conversion ends the reading");
+    cf_fmt(buf, sizeof buf, wide, 1.0, "x");
+    check(strcmp(buf, "%lf %s") == 0, "and one with a length");
 
     cf_fmt(buf, sizeof buf, "100%%");
     check_text(buf, "100%", "fmt percent");

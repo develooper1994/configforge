@@ -991,18 +991,20 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-23-m, Y-19, Y-17
 * **size**: small
 * **version**: 2.4.0
-* **status**: parked: steps are written when the card opens
+* **status**: done (e04bcaa4)
 * **decided**:
   * Only under `CF_WITH_ZSTD` (the command uses libzstd's `ZDICT_trainFromBuffer`, declared in `zdict.h`): a build without it answers `codec: train needs CF_WITH_ZSTD` and exits 2. `tools/codec/CMakeLists.txt` says today that the tool is linked to `configforge_serialize` alone, "the proof that the serialization library is enough"; Y-19 already puts the compress layer under it, so the command is behind the option and the proof is kept for the default build.
   * Says plainly when the samples are too few or too small: the message names the number of files read, their total size and what the library asked for; the dictionary is not written. Y-48's table (section 8.6 of the research) shows what the repository's own files give; the card quotes its figure for "too few".
   * The Guide sentence goes in the "Compressed input" subsection, with Y-23-m's paragraph. The fixture of Y-23-m (twenty files) is described there as a test of the mechanism, not of the gain.
-  * **TO DECIDE (maintainer)**: the dictionary's default size (libzstd's own default is 112,640 bytes; Y-48 trains with 4,096), the name of the command (`train`), and whether the files are read as bytes (any file) or only files a codec detects.
+  * **Decided 2026-12-23** (the maintainer asked for no questions): the command is `train`; the dictionary is 4,096 bytes unless `--size` says 256 to 1,048,576, what Y-48 measured and what fits a collection of configuration files; every file is read as its bytes.
+  * **It takes files, not a directory**: the shell lists them, and the program stays linked to the serialization library alone, which lists no directory.
+  * It says what the dictionary is worth on the files it was made from: their size at `zstd -19` with it and without.
 * **files**: known so far: `tools/codec/codec.c`, a new `tools/codec/train.c`, `tools/codec/CMakeLists.txt`, `tests/codec/` (the codec tool's tests), `docs/Tools.md` (the codec page), `docs/Guide.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens.
-* **stop if**: written when the card opens.
+* **steps**: `tests/codec/train.cmake` first, then `tools/codec/train.c`.
+* **accept**: the standard ACCEPT; the same files give the same dictionary; too few files write nothing and exit 1.
+* **stop if**: libzstd does not promise the function in its shared library (it does).
 * **docs**: `docs/Tools.md`, `docs/Guide.md`, `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release).
-* **notes**: empty.
+* **notes**: the repository's 26 TOML files (10,375 bytes) go from 5,630 to 2,824 bytes with a dictionary of 4,096.
 
 <a id="y-50-m"></a>
 ## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)
@@ -1887,4 +1889,166 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; `ctest --preset full -R "query.pilot"` exit 0; `python scripts/bench/query_cost.py` exit 0 and writes both files.
 * **stop if**: D-246 is still marked "Proposed"; Y-43 has not landed; the two pipelines return different rows for any size (report the first differing row); the `sqlite3` shell is not on the machine (report: the baseline needs it).
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`configforge query --stats` and a measured comparison with a staged import (D-246)". `docs/research/query-cost.md`.
+* **notes**: empty.
+
+<a id="y-51"></a>
+## Y-51 - Python: `load(Settings)` from a plain dataclass (D-256)
+
+* **id**: Y-51
+* **goal**: `cf.load(Settings, app="myapp")` returns a filled instance of a plain dataclass whose fields need no `setting()`, and `cfg.server.port` and `cfg["server.port"]` both read a value.
+* **why**: the maintainer asked (2026-12-23) for interfaces that make use very easy, built on the ones that exist and on each language's own means (D-256).
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * `setting()` and `section()` stay; a field without them takes its key from its name and a nested dataclass is a section.
+  * Annotations: `Annotated[int, cf.Range(1, 65535)]`, `Annotated[str, cf.Secret]`; `Literal["a", "b"]` and `enum.Enum` give the allowed texts; `X | None` is an optional value; `list[T]` is a list; `pathlib.Path` and `datetime.timedelta` are converted by the binding (a duration through the library's own duration text when the build has it, else refused at definition).
+  * `load(cls, *, app=None, builder=None, argv=None)`; `Config` is a context manager and a `collections.abc.Mapping` over its flat keys; the stubs give `load` the type `type[T] -> T`.
+  * **Rejected**: pydantic as a dependency; evaluating defaults from the environment at import.
+* **files**: `bindings/python/src/configforge/_settings.py`, `bindings/python/src/configforge/_config.py`, `bindings/python/src/configforge/__init__.py`, `tests/python/test_binding.py`, `examples/python/start.py`
+* **steps**:
+  1. Tests first in `tests/python/test_binding.py`: each annotation accepted and refused, a missing required field, a conversion that fails naming its key and place; see them fail.
+  2. The fields' reader in `_settings.py`, then `load`, then the mapping.
+  3. `mypy --strict` over the example: `load(Settings)` is a `Settings`.
+  4. The example and the documents.
+* **accept**: the standard ACCEPT; the binding's tests on the oldest and newest Python CI has.
+* **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Python.
+* **notes**: empty.
+
+<a id="y-52"></a>
+## Y-52 - Rust: `load::<Settings>`, nested structs and serde as a feature (D-256)
+
+* **id**: Y-52
+* **goal**: `configforge::load::<Settings>("myapp")?` returns the struct; `settings!` takes nested structs, `Option`, `Vec` and enumerations; with the feature `serde`, `cfg.deserialize::<T>()` reads any `Deserialize` type.
+* **why**: the maintainer asked (2026-12-23) for interfaces that make use very easy, built on the ones that exist and on each language's own means (D-256).
+* **needs**: nothing
+* **size**: large
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * `settings!` stays a `macro_rules!` macro: no procedural-macro crate. A field without `= "key"` takes its name.
+  * A trait `Settings { fn define(Builder) -> Builder; fn read(&Config) -> Result<Self, Error>; }` that the macro implements beside its present functions; `load` and `load_from(builder)` take it.
+  * The feature `serde` (off by default) gives a `Deserializer` over the resolved values: it reads and never defines, so the contract comes from the macro or a schema.
+  * `Duration` and `PathBuf` implement `Value`; `Value` stays open to the program's own types through `FromStr` in a wrapper `Text<T>`.
+  * **Rejected**: a derive crate (a second crate to publish for what the macro does); `serde` on by default.
+* **files**: `bindings/rust/src/typed.rs`, `bindings/rust/src/lib.rs`, `bindings/rust/src/de.rs` (new), `bindings/rust/Cargo.toml`, `examples/rust/start.rs`
+* **steps**:
+  1. Tests first in `typed.rs`: nested, optional, list, enumeration, a required field; see them fail to compile or to pass.
+  2. The macro and the trait, then `load`.
+  3. `de.rs` behind the feature, its tests run by `cargo test --features serde`.
+  4. The example and the documents.
+* **accept**: the standard ACCEPT; `cargo test`, `cargo test --features serde`, `cargo clippy` with no warning; the minimum Rust version of `Cargo.toml` unchanged without the feature.
+* **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Rust.
+* **notes**: empty.
+
+<a id="y-53"></a>
+## Y-53 - C++: `cf::load<Settings>` and one field list (D-256)
+
+* **id**: Y-53
+* **goal**: `auto s = cf::load<Settings>("myapp", argc, argv);` returns the filled struct from a field list written once beside it, in C++03 through C++23.
+* **why**: the maintainer asked (2026-12-23) for interfaces that make use very easy, built on the ones that exist and on each language's own means (D-256).
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * `CF_FIELDS(Settings, (port, 8080, 1, 65535), (host, "0.0.0.0"), (server))` beside the struct, in the program's namespace, defines what `Binding<Settings>` lists today; the key is the member's name and a member with its own `CF_FIELDS` is a section. It needs variadic macros (C++11); C++03 keeps `Binding`.
+  * `load` throws `cf::Error` as `Config` does; `try_load` returns `std::expected` under C++23 and takes a `cf::Error&` before it.
+  * Members: the present types, `std::optional` (C++17), `std::vector` (C++11), `std::chrono::duration`, `std::filesystem::path`, and an enumeration with a program's `cf_enum(E, const char*)`.
+  * Structured reflection is used only when a compiler has it (`__cpp_impl_reflection`), giving the same fields without the macro; nothing waits for it.
+  * **Rejected**: aggregate tricks that count fields without names (the key would be lost).
+* **files**: `lib/cxx/include/configforge/configforge.hpp`, `lib/cxx/tests/`, `examples/cpp/start.cpp`
+* **steps**:
+  1. Tests first beside the wrapper's present ones, for each standard the suite builds; see them fail.
+  2. The macro over `Binding`, then `load`, then the added member types.
+  3. The size gate and every compiler of CI: the header adds nothing to a program that does not use it.
+  4. The example and the documents.
+* **accept**: the standard ACCEPT; the wrapper's tests in every standard; clang-tidy clean.
+* **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for C++.
+* **notes**: empty.
+
+<a id="y-54"></a>
+## Y-54 - Go: `Load(&s)` from struct tags (D-256)
+
+* **id**: Y-54
+* **goal**: `err := configforge.Load(&s, "myapp")` fills a struct whose fields carry tags, and `configforge.Get[int](cfg, "server.port")` reads one value.
+* **why**: the maintainer asked (2026-12-23) for interfaces that make use very easy, built on the ones that exist and on each language's own means (D-256).
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * Tag: `cf:"port,min=1,max=65535,secret"`, `default:"8080"`, `doc:"..."`; the key is the tag's first part or the field's name as D-256 says; a value already in the struct is the default when no tag gives one; a pointer field is optional; an embedded or nested struct is a section.
+  * Types: bool, the integer and float kinds with a range check, string, `time.Duration`, slices, and any `encoding.TextUnmarshaler`.
+  * `Load` uses `os.Args`; `LoadFrom(&s, builder)` takes a builder. `Get[T]` and `GetOr[T]` are generic functions (Go 1.21 has them).
+  * An error is the present `*Error`, so `errors.As` works; `errors.Is(err, ErrMissing)` for an absent key.
+  * **Rejected**: code generation; reading the struct with a second parser.
+* **files**: `bindings/go/settings.go` (new), `bindings/go/configforge.go`, `bindings/go/configforge_test.go`, `bindings/go/README.md`
+* **steps**:
+  1. Tests first in `configforge_test.go`, a table over types, tags and refusals; see them fail.
+  2. The reflection reader once per type, cached; `Load`, `LoadFrom`, `Get`, `GetOr`.
+  3. `go vet` and `go test -race`.
+  4. The README and the documents.
+* **accept**: the standard ACCEPT; `go vet ./...` and `go test -race ./...` in `bindings/go`.
+* **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Go.
+* **notes**: empty.
+
+<a id="y-55"></a>
+## Y-55 - .NET: `Load<T>()` and a configuration provider (D-256)
+
+* **id**: Y-55
+* **goal**: `var s = ConfigForge.Load<Settings>("myapp", args);` fills a class or record, and `builder.Configuration.AddConfigForge(...)` puts the library under Microsoft.Extensions.Configuration.
+* **why**: the maintainer asked (2026-12-23) for interfaces that make use very easy, built on the ones that exist and on each language's own means (D-256).
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * Attributes from `System.ComponentModel.DataAnnotations` where one exists (`[Range]`, `[AllowedValues]`, `[Required]`) and `[Key("...")]`, `[Secret]` of our own; the default is the property's initial value; a nullable property is optional.
+  * Types: the integer kinds, bool, double, string, enumerations, `TimeSpan`, `Uri`, lists; records through their constructor.
+  * A generic `Get<T>(key)`, `TryGet<T>(key, out T)` and an indexer on `Config` beside the present methods.
+  * The provider is an assembly of its own, `ConfigForge.Extensions.Configuration`, so the base keeps no dependency; it maps `a.b` to `a:b` and reloads through a change token when the program asks.
+  * Trimming: `Load<T>` carries `DynamicallyAccessedMembers`; a source generator is not in this card.
+* **files**: `bindings/dotnet/ConfigForge/Settings.cs` (new), `bindings/dotnet/ConfigForge/Config.cs`, `bindings/dotnet/ConfigForge.Extensions.Configuration/` (new), `bindings/dotnet/ConfigForge.Tests/`, `bindings/dotnet/README.md`
+* **steps**:
+  1. Tests first in `ConfigForge.Tests`; see them fail.
+  2. `Load<T>`, then `Get<T>`, then the provider with a test through `IOptions<T>`.
+  3. A build with trimming warnings as errors.
+  4. The README and the documents.
+* **accept**: the standard ACCEPT; `dotnet test` green, no trimming warning.
+* **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for .NET.
+* **notes**: empty.
+
+<a id="y-56"></a>
+## Y-56 - C: a struct filled from one table, `cf_load` (D-256)
+
+* **id**: Y-56
+* **goal**: `cf_load("myapp", argc, argv, fields, &settings, &err)` defines, resolves and fills a plain C struct from one static table, with no code generated and no configuration to free.
+* **why**: the maintainer asked (2026-12-23) for interfaces that make use very easy, built on the ones that exist and on each language's own means (D-256).
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * A table of `cf_field` made by macros over `offsetof`: `CF_FIELD_INT(Settings, port, "server.port", 8080, 1, 65535)`, `_BOOL`, `_TEXT` (a `char` array of the struct, its size checked: a longer text is refused, never cut), `_REAL`; C89, `const`, no allocation of its own, so it can lie in flash.
+  * `cf_fields_define(builder, fields, n)` and `cf_fields_read(cfg, fields, n, &settings, &err)` are the two halves, `cf_load` the two with `cf_app`'s builder between them; the struct is written only when every field was read.
+  * A member's width comes from `sizeof`: a value it cannot hold is refused with the key and the place, and a range outside the width is refused at definition.
+  * New names are `CF_EXPERIMENTAL` for their first minor version (D-89).
+  * `gen build` stays the answer where there is no run-time reading; the Guide says when each fits.
+  * **Rejected**: `char*` members (nothing would say who frees them); an X-macro the program includes twice.
+* **files**: `lib/config/include/configforge/cf_fields.h` (new), `lib/config/src/core/fields.c` (new), `lib/config/tests/test_fields.c` (new), `examples/c/start.c`, `scripts/generate/amalgamate.py`
+* **steps**:
+  1. Test first: `test_fields.c`, each type, a width too small, a text too long, a refusal that leaves the struct as it was; see it fail.
+  2. The table, the two halves, `cf_load`; the option and its row in the size table if it is not free where unused.
+  3. The MISRA profile, the embedded profile and the amalgamation.
+  4. The example and the documents.
+* **accept**: the standard ACCEPT; `ctest -R unit.fields`; `gate.misra`, `gate.abi`, the size gate.
+* **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
+* **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for C.
 * **notes**: empty.

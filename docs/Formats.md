@@ -10,12 +10,12 @@ by `verify -DEXTRA=conformance` against floors that only rise.
 | JSON | RFC 8259 (ECMA-404, 2nd edition) | built in | yes | JSONTestSuite: 95/95 valid, 188/188 invalid, 95/95 values | a root that is not an object, refused by name (a configuration is a table) |
 | JSON5, JSONC | JSON5 1.0.0; JSONC as its subset | built in (D-66) | as JSON | json5-tests: 83/83, 31/31, 83/83 values | identifier characters past ASCII are any non-space character, not Unicode's letter classes; Infinity and NaN are text |
 | TOML | TOML 1.1.0, which takes in 1.0.0 | built in | yes | toml-test 1.1.0: 218/218, 502/502, 218/218 values | dates and times, inf and nan are their text, typed by the contract (D-62) |
-| YAML | YAML 1.2.2 | built in (D-69); libfyaml 0.9.1+ or libyaml by choice | yes, block style | yaml-test-suite: 308/308 events, 122/122, 94/94, 110/110 values | several documents, a top level that is not a mapping, a key that is not a scalar, an empty key, an application's tag - each refused by name (D-39, D-63); YAML 1.1's booleans (yes/no) are text |
+| YAML | YAML 1.2.2 | built in (D-69); libfyaml 0.9.1+ or libyaml by choice | yes, block style | yaml-test-suite: 308/308 events, 122/122, 94/94, 110/110 values | several documents, a top level that is not a mapping, a key that is not a scalar, an empty key, an application's tag - each refused by name (D-39, D-63); YAML 1.1's booleans (yes/no) are text; read as a stream by the built-in reader only |
 | INI | none: PHP's `parse_ini_file` for arrays (D-60) | built in | yes | the unit tests, and Python's `configparser`: 36/36 documents read the same, 12 more differing by design (below) | interpolation, multi-line values, escapes; a value with a line break is not written, by name |
 | CBOR | RFC 8949 | built in (`CF_WITH_CBOR`, D-91) | yes: indefinite-length maps and arrays, numbers in preferred serialization | RFC 8949 Appendix A: 68/68 read and the rest refused by name; Appendix F.1: 94/94 refused; 55/55 values | byte strings, tags other than 0, 1, 32 and 55799, undefined and the other simple values, a key that is not text, an integer past 64 bits - each refused by name; Infinity and NaN are their text |
 | MessagePack | MessagePack (`spec.md`) | built in (`CF_WITH_MSGPACK`, D-141) | yes: array 32 and map 32 heads, their counts patched; numbers and text in their shortest forms | msgpack-test-suite: 192/192 read and the rest refused by name; 7/7 malformed refused; 188/188 values | bin, ext and the timestamp, a key that is not a string, a uint 64 past 63 bits, the byte 0xc1 - refused by name; not detected from content |
-| TLV | a layout the program gives; BER-TLV as X.690 section 8.1 and ISO/IEC 7816-4, DER (`CF_TLV_DER`), SIMPLE-TLV (`CF_TLV_SIMPLE`) | `CF_WITH_TLV`, by `cf_tlv_codec` (D-93, D-147) | no (wave 6) | the unit tests, fuzzed | indefinite BER lengths, a tag past 4 bytes, an unknown tag unless the layout skips or keeps it, under DER a form that is not the shortest - each refused by name |
-| Java `.properties` | what `java.util.Properties.load` reads, as UTF-8 | built in | no | the unit tests, and Java's `Properties`: 60 of 60 documents read the same, 4 more differing by design | writing (no quoting, so text would read back as a number) |
+| TLV | a layout the program gives; BER-TLV as X.690 section 8.1 and ISO/IEC 7816-4, DER (`CF_TLV_DER`), SIMPLE-TLV (`CF_TLV_SIMPLE`) | `CF_WITH_TLV`, by `cf_tlv_codec` (D-93, D-147) | edited in place (D-131) | the unit tests, fuzzed | indefinite BER lengths, a tag past 4 bytes, an unknown tag unless the layout skips or keeps it, under DER a form that is not the shortest - each refused by name |
+| Java `.properties` | what `java.util.Properties.load` reads, as UTF-8 | built in | edited in place (wave 6) | the unit tests, and Java's `Properties`: 60 of 60 documents read the same, 4 more differing by design | writing a document from nothing (no quoting, so text would read back as a number) |
 | XML | XML 1.0, through expat | `CF_WITH_XML` | no | the unit tests | DOCTYPE and entities, namespaces, mixed content, an attribute and a child of one name - refused by name (D-23) |
 | `.env` | none: the common dotenv convention | built in | no | the unit tests | variable expansion: `${...}` is the library's own references (D-10) |
 | SQLite store | SQLite 3.35+ | `CF_WITH_SQLITE` | yes (`cf_write`) | the unit tests | - |
@@ -27,20 +27,23 @@ or bound to a schema, typed or not, with arrays or without, read, written or
 both - is its capability flags (`cf_codec.caps`), which a program asks with
 `cf_codec_kind` and searches with `cf_codec_select` (D-97). This table is
 generated from them by `configforge codec formats --format markdown`, and a test fails
-when the page and the codecs differ:
+when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
+(2.4): events are `cf_codec_decode`, a tree `cf_dom_read`, a stream
+`cf_codec_decode_stream` in a fixed window, lazily `cf_lazy_open`, in situ
+`cf_codec_decode_insitu`, and a build may leave any but the first out:
 
 <!-- formats:begin -->
-| Format | Extensions | Kind |
-| ------ | ---------- | ---- |
-| ini | .ini, .cfg, .conf | text, self-describing, untyped, arrays of values, read and written |
-| json | .json, .jsn | text, self-describing, typed, arrays, read and written |
-| json5 | .json5, .jsonc | text, self-describing, typed, arrays, read and written |
-| toml | .toml | text, self-describing, typed, arrays, read and written |
-| yaml | .yaml, .yml | text, self-describing, untyped, arrays, read and written |
-| xml | .xml | text, self-describing, untyped, arrays, read |
-| properties | .properties | text, self-describing, untyped, no arrays, read |
-| cbor | .cbor | binary, self-describing, typed, arrays, read and written |
-| msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written |
+| Format | Extensions | Kind | Read as |
+| ------ | ---------- | ---- | ------- |
+| ini | .ini, .cfg, .conf | text, self-describing, untyped, arrays of values, read and written | events, tree, stream |
+| json | .json, .jsn | text, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
+| json5 | .json5, .jsonc | text, self-describing, typed, arrays, read and written | events, tree, stream, lazily |
+| toml | .toml | text, self-describing, typed, arrays, read and written | events, tree, stream |
+| yaml | .yaml, .yml | text, self-describing, untyped, arrays, read and written | events, tree, stream |
+| xml | .xml | text, self-describing, untyped, arrays, read | events, tree |
+| properties | .properties | text, self-describing, untyped, no arrays, read | events, tree, stream |
+| cbor | .cbor | binary, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
+| msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written | events, tree, stream |
 <!-- formats:end -->
 
 `CF_WITH_TEXT_FORMATS=OFF` and `CF_WITH_BINARY_FORMATS=OFF` leave out all

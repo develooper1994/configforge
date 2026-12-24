@@ -132,7 +132,7 @@ enum { CF_SKIP_OK = 0, CF_SKIP_UNCLOSED, CF_SKIP_CONTROL, CF_SKIP_UTF8 };
    no surrogate, nothing above U+10FFFF. */
 CF_API size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp);
 
-/* The length of the longest valid prefix of p[0..n), through lanes_scalar(). */
+/* The length of the longest valid prefix of p[0..n). */
 CF_API size_t cf_text_utf8_valid(const char* p, size_t n);
 
 /* Writes cp into out[0..3] and returns 1 to 4; the caller has refused

@@ -333,7 +333,7 @@ static void test_matches(void) {
 }
 #endif
 
-#if CF_WITH_JSON
+#if CF_WITH_SCHEMA
 #define PROPS                                                                          \
     "\"properties\": {\"mode\": {\"type\": \"string\"},"                               \
     " \"tls\": {\"properties\": {\"on\": {\"type\": \"boolean\"},"                     \
@@ -594,7 +594,7 @@ static void test_written(void) {
     cf_config_free(c);
 }
 #endif /* CF_WITH_REPORT */
-#endif /* CF_WITH_JSON */
+#endif /* CF_WITH_SCHEMA */
 
 int main(void) {
     test_requires();
@@ -604,7 +604,7 @@ int main(void) {
     test_refused();
     test_derive();
     test_matches();
-#if CF_WITH_JSON
+#if CF_WITH_SCHEMA
     test_schema_pattern();
     test_schema();
     test_schema_refused();

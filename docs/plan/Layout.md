@@ -48,11 +48,13 @@ last column; the "not now" section's cards are `not now`.
    - module: Y-48 (measured first: gzip, zstd, a dictionary and CBOR on this repository's own files; written 2026-12-11), Y-15a (`lib/compress`: the two interfaces, their options, the one-call shortcuts), Y-15b (streams and the chain), Y-16, Y-17, Y-18, Y-21-m (built-in inflate), Y-22-m (xz, lz4), Y-23-m (zstd dictionaries; opened 2026-11-27); tool: Y-19, Y-49 (`codec train`, a zstd dictionary from a directory; moved to 2.4.0); documents: Y-14, G-11 ("Small files" and what the CBOR writer promises; after Y-20); parked: Y-50-m (OpenZL, when asked); all four written 2026-12-11
 5. {2.4.0} **serialize: written back** (wave 6) and **config: written back**
    - module: F-3a, F-3b, F-3c, F-3d, F-3e, F-3f, F-3g, F-3h, F-3j; tool: F-3i
+   - build: L-34 (options for the parts a program can do without; asked for 2026-12-23)
    - {2.3.0} done with compress: Y-20; config: F-2a, F-2b, Y-4, Y-12
 6. **serialize: ways to read** (the stream and its modes)
    - the breaks moved to stage 0, row 0.9 (2.0.0)
    - {2.4.0} the additions: M-5, M-6, M-7, M-8, M-9, M-14, M-15, M-16, K-7b (the ways in the formats' table), M-17, Y-13-m (a shared image across processes; opened 2026-11-27)
-7. {2.5.0} **serialize: more formats** - X-1, X-2, X-3, X-4, X-5, X-6, X-7, X-8, X-9, X-10, X-11, X-12, X-13, X-14, X-15, X-16, X-17, X-22 (`cf_schema_codec` and Protobuf; written 2026-12-11)
+7. {2.5.0} **one struct, one call** (D-256; asked for 2026-12-23) - Y-51, Y-52, Y-53, Y-54, Y-55, Y-56
+   - **serialize: more formats** - X-1, X-2, X-3, X-4, X-5, X-6, X-7, X-8, X-9, X-10, X-11, X-12, X-13, X-14, X-15, X-16, X-17, X-22 (`cf_schema_codec` and Protobuf; written 2026-12-11)
    - {2.6.0} X-23 (Thrift), X-24 (FlatBuffers), X-25 (Cap'n Proto): each after X-22; steps written when the card opens
 8. {2.6.0} **bindings and documents across the library** - M-1, M-2, M-3, M-4 (Go, .NET), G-3, G-4, G-5, G-6, G-7, G-8
    - {2.4.0} G-9 (a fork moved onto the library; opened 2026-11-27)

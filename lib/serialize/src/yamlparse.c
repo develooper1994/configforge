@@ -8,7 +8,13 @@
  * scalar is decoded into one buffer the length of the document, which
  * the sink lends, and the recursion is bounded by the nesting limit.
  * Every event carries its line and column, so explain() names the place
- * a value was written. What a configuration makes of the events - and
+ * a value was written.
+ *
+ * Read as a stream (M-9), what is in hand ends where a line does: a pointer
+ * is good until the next line is asked for (yp_line), and what is kept for
+ * longer is a place. The window over the feed grows to hold a longer line,
+ * and the empty lines after a plain scalar, which may go on past them. What
+ * a configuration makes of the events - and
  * anchors, which are replayed - is yaml.c's.
  */
 
@@ -18,6 +24,8 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "window_internal.h"
+#include "yaml_internal.h"
 
 #include <string.h>
 
@@ -40,10 +48,18 @@ typedef struct yp_tagdef {
     size_t      pn;
 } yp_tagdef;
 
+/* A byte of the document, good whatever is in hand. */
+typedef struct yp_place {
+    size_t   off;
+    size_t   ls; /* where its line starts */
+    unsigned line;
+} yp_place;
+
 typedef struct yp {
     const char*         p;
     const char*         end;
-    const char*         begin; /* the input's first byte, for an offset */
+    const char*         base; /* the first byte in hand, */
+    size_t              off;  /* and where it is in the document */
     cf_text_track       tr;
     const char*         file;
     cf_error*           err;
@@ -56,8 +72,13 @@ typedef struct yp {
     int                 depth;
     int                 flow;
     int                 style;       /* the next node's, for the event */
-    const char*         empty_at;    /* where the last empty node was emitted */
+    size_t              empty_at;    /* where the last empty node was emitted */
     int                 empty_depth; /* and at which depth */
+    size_t              gap;         /* and where one with content would be */
+    cfi_window*         w;           /* a stream's, or NULL */
+    size_t              keep;        /* a stream keeps the text from here, if set */
+    cfi_gather          name;        /* an anchor's, copied */
+    size_t*             read;        /* told how far the document is read */
 } yp;
 
 /* A node's properties: an anchor in the document, and a tag resolved
@@ -66,7 +87,7 @@ typedef struct yp_props {
     const char* anchor;
     size_t      alen;
     cf_bool     has_tag;
-    const char* at; /* where the first property was, or NULL */
+    yp_place    at; /* where the first property was; line 0 for none */
 } yp_props;
 
 /* ------------------------------------------------------------------ *
@@ -93,21 +114,135 @@ static unsigned yp_col(const yp* y, const char* q) {
     return cf_text_track_col(&y->tr, q);
 }
 
+static size_t yp_off(const yp* y, const char* q) {
+    return y->off + (size_t)(q - y->base);
+}
+
+static yp_place yp_here(const yp* y, const char* q) {
+    yp_place at;
+
+    at.off  = yp_off(y, q);
+    at.ls   = yp_off(y, y->tr.line_start);
+    at.line = y->tr.line;
+    return at;
+}
+
+/* Whether the feed failed: its own error is then the read's. */
+static cf_bool yp_lost(const yp* y) {
+    return (cfi_streamed(y->w) && cfi_window_failed(y->w)) ? CF_TRUE : CF_FALSE;
+}
+
 static cf_bool yp_fail_at(yp* y, const char* q, int reason, const char* what) {
+    if (yp_lost(y)) {
+        return CF_FALSE;
+    }
     if (q < y->tr.line_start || q > y->end) {
         q = y->p;
     }
     return cf_text_fail_at(y->err, CF_E_SOURCE, y->file, y->tr.line, yp_col(y, q),
-                           (size_t)(q - y->begin), reason, "%s", what);
+                           yp_off(y, q), reason, "%s", what);
 }
 
 static cf_bool yp_fail(yp* y, int reason, const char* what) {
     return yp_fail_at(y, y->p, reason, what);
 }
 
+static cf_bool yp_no_room(yp* y) {
+    if (yp_lost(y)) {
+        return CF_FALSE;
+    }
+    return cf_error_set(y->err, CF_E_MEMORY, NULL, y->file,
+                        "%s: no room to read YAML: the reader needs its "
+                        "workspace (cf_doc_sink.reserve_work)",
+                        y->file);
+}
+
+/* A larger block for a buffer, its first `used` bytes copied. What was outgrown
+   stays where the sink put it until the read is over. */
+static cf_bool yp_grow(yp* y, char** buf, size_t* cap, size_t used, size_t need) {
+    size_t c = (*cap < 128u) ? 128u : *cap;
+    char*  b;
+
+    while (c < need || c == *cap) {
+        if (c > (size_t)-1 / 2u) {
+            return yp_no_room(y);
+        }
+        c *= 2u;
+    }
+    b = (char*)y->ev->work(y->ev->ctx, c);
+    if (b == NULL) {
+        return yp_no_room(y);
+    }
+    if (used != 0) {
+        memcpy(b, *buf, used);
+    }
+    *buf = b;
+    *cap = c;
+    return CF_TRUE;
+}
+
+/* The end of the last whole line of p[from..n), or `from` when none ends there. A
+   CR is a line's end when what follows it is known. */
+static size_t yp_lines(const char* p, size_t from, size_t n) {
+    size_t i = n;
+
+    while (i > from && !(p[i - 1u] == '\n' || (p[i - 1u] == '\r' && i < n))) {
+        --i;
+    }
+    return i;
+}
+
+/* One line more of a stream, at least, after what is in hand; at the end of the
+   input, what there is. The text before y->keep, or before y->p, is let go. */
+static void yp_more(yp* y) {
+    const size_t line = yp_off(y, y->tr.line_start);
+    const size_t at   = yp_off(y, y->p);
+    const size_t from = (y->keep < at) ? y->keep : at;
+    const size_t had  = yp_off(y, y->end) - from; /* whole lines */
+    size_t       seen = had;                      /* and what holds no more */
+    size_t       whole;
+    const char*  p = NULL;
+
+    cfi_window_take(y->w, from - cfi_window_mark(y->w));
+    for (;;) {
+        /* A CR that ended what was seen is looked at again. */
+        const size_t lo  = (seen > had) ? seen - 1u : had;
+        const size_t got = cfi_window_peek(y->w, &p, seen + 1u);
+
+        whole = yp_lines(p, lo, got);
+        if (whole > lo) {
+            break;
+        }
+        if (got > seen) {
+            seen = got;
+            continue;
+        }
+        if (y->w->eof || cfi_window_failed(y->w) ||
+            !yp_grow(y, &y->w->buf, &y->w->cap, y->w->end, y->w->cap * 2u)) {
+            /* Nothing is made of a line the feed failed in. */
+            y->w->failed = (y->w->failed || !y->w->eof) ? CF_TRUE : CF_FALSE;
+            whole        = y->w->failed ? had : got;
+            break;
+        }
+    }
+    y->base          = p;
+    y->off           = from;
+    y->end           = p + whole;
+    y->p             = p + (at - from);
+    y->tr.line_start = p + (line - from);
+}
+
+/* The next line begins at y->p. */
+static void yp_line(yp* y) {
+    cf_text_track_line(&y->tr, y->p);
+    if (y->p >= y->end && cfi_streamed(y->w)) {
+        yp_more(y);
+    }
+}
+
 static void yp_eat_break(yp* y) {
     y->p += cf_text_break(CF_NL_ANY, y->p, y->end);
-    cf_text_track_line(&y->tr, y->p);
+    yp_line(y);
 }
 
 static void yp_blanks(yp* y) {
@@ -234,7 +369,7 @@ static cf_bool yp_skip(yp* y) {
 
         if (n != 0) {
             y->p += n;
-            cf_text_track_line(&y->tr, y->p);
+            yp_line(y);
             continue;
         }
         next = cf_text_blanks(CF_BLANK_SPTAB, y->p, y->end);
@@ -300,9 +435,16 @@ static int yp_dashes_at(const yp* y, const char* q) {
    it are looked at as far as the first that is neither blank nor a
    comment, which is a "---" when it begins a document, or the stream's
    end, where the explicit document is optional. */
-static int yp_bom_document(const yp* y, const char* mark) {
-    const char* q = mark + 3;
+static int yp_bom_document(yp* y) {
+    size_t i = 3; /* from the mark, at y->p */
+
     for (;;) {
+        const char* q;
+
+        if (y->p + i >= y->end && cfi_streamed(y->w)) {
+            yp_more(y);
+        }
+        q = y->p + i;
         if (yp_dashes_at(y, q) != 0) {
             return 1;
         }
@@ -321,6 +463,7 @@ static int yp_bom_document(const yp* y, const char* mark) {
             return (q >= y->end) ? 1 : 0;
         }
         q += ((*q == '\r') && ((y->end - q) > 1) && (q[1] == '\n')) ? 2 : 1;
+        i = (size_t)(q - y->p);
     }
 }
 
@@ -337,13 +480,13 @@ static int yp_dashes(const yp* y) {
    document (yp_bom_document), which ends this one as a marker does: the
    document loop skips the mark. Inside a quoted value the mark is text
    (D-248), so yp_quoted_fold asks yp_dashes alone. */
-static int yp_marker(const yp* y) {
+static int yp_marker(yp* y) {
     if (y->p != y->tr.line_start) {
         return 0;
     }
     if ((y->p < y->end) && ((unsigned char)*y->p == 0xEFu) &&
         (yp_bom_at(y, y->p) != 0)) {
-        return yp_bom_document(y, y->p);
+        return yp_bom_document(y);
     }
     return yp_dashes(y);
 }
@@ -353,9 +496,13 @@ static int yp_marker(const yp* y) {
  * ------------------------------------------------------------------ */
 
 static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, size_t n,
-                       cf_bool plain, const char* at) {
-    cf_yp_node node;
+                       cf_bool plain, const yp_place* at) {
+    const yp_place here = yp_here(y, y->p);
+    cf_yp_node     node;
 
+    if (yp_lost(y)) {
+        return CF_FALSE;
+    }
     node.kind   = kind;
     node.text   = text;
     node.n      = n;
@@ -365,27 +512,42 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
     y->style    = 0;
     node.anchor = (pr != NULL) ? pr->anchor : NULL;
     node.alen   = (pr != NULL) ? pr->alen : 0;
-    if (pr != NULL && pr->at != NULL && kind != CF_YP_END) {
-        at = pr->at;
+    if (at != NULL) {
+        node.tok = at->off;
+        node.to  = here.off;
+    } else { /* an empty one */
+        node.tok = y->gap;
+        node.to  = node.tok;
+        at       = &here;
     }
-    if (!(at >= y->tr.line_start && at <= y->end)) {
-        at = y->p;
+    /* A node is where its properties begin, when they are on its line. */
+    if (pr != NULL && pr->at.line == at->line && kind != CF_YP_END) {
+        at = &pr->at;
     }
-    node.line = y->tr.line;
-    node.col  = yp_col(y, at);
-    node.off  = (size_t)(at - y->begin);
+    node.line = at->line;
+    node.col  = (unsigned)(at->off - at->ls) + 1u;
+    node.off  = at->off;
     return y->ev->node(y->ev->ctx, &node);
 }
 
-/* A node with no content: an empty plain scalar, null to the reader. */
-static cf_bool yp_empty(yp* y, const yp_props* pr) {
-    y->empty_at    = y->p;
+/* A collection opens here, or ends. */
+static cf_bool yp_emit_here(yp* y, int kind, const yp_props* pr) {
+    const yp_place here = yp_here(y, y->p);
+
+    return yp_emit(y, kind, pr, NULL, 0, CF_FALSE, &here);
+}
+
+/* A node with no content: an empty plain scalar, null to the reader. One
+   written would be at `gap`, CF_YP_NOWHERE when no ':' or '-' is there for it. */
+static cf_bool yp_empty(yp* y, const yp_props* pr, size_t gap) {
+    y->empty_at    = yp_off(y, y->p);
     y->empty_depth = y->depth;
-    return yp_emit(y, CF_YP_SCALAR, pr, "", 0, CF_TRUE, y->p);
+    y->gap         = gap;
+    return yp_emit(y, CF_YP_SCALAR, pr, "", 0, CF_TRUE, NULL);
 }
 
 static cf_bool yp_end(yp* y) {
-    return yp_emit(y, CF_YP_END, NULL, NULL, 0, CF_FALSE, y->p);
+    return yp_emit_here(y, CF_YP_END, NULL);
 }
 
 /* ------------------------------------------------------------------ *
@@ -528,8 +690,8 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
             if (pr->anchor != NULL) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a node has one anchor");
             }
-            if (pr->at == NULL) {
-                pr->at = y->p;
+            if (pr->at.line == 0u) {
+                pr->at = yp_here(y, y->p);
             }
             ++y->p;
             pr->anchor = y->p;
@@ -539,12 +701,22 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
                                (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
                                                          : "an anchor has a name");
             }
+            if (cfi_streamed(y->w)) {
+                /* Its line may be gone when the node is handed over, which is
+                   before the next anchor is read. */
+                if (((y->name.p == NULL) || (pr->alen > y->name.cap)) &&
+                    !yp_grow(y, &y->name.p, &y->name.cap, 0u, pr->alen)) {
+                    return CF_FALSE;
+                }
+                memcpy(y->name.p, pr->anchor, pr->alen);
+                pr->anchor = y->name.p;
+            }
         } else if (c == '!') {
             if (pr->has_tag) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a node has one tag");
             }
-            if (pr->at == NULL) {
-                pr->at = y->p;
+            if (pr->at.line == 0u) {
+                pr->at = yp_here(y, y->p);
             }
             if (!yp_tag(y)) {
                 return CF_FALSE;
@@ -571,6 +743,11 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
  * ------------------------------------------------------------------ */
 
 static cf_bool yp_put(yp* y, size_t* n, int c) {
+    if (*n + 1 >= y->cap && cfi_streamed(y->w)) {
+        if (!yp_grow(y, &y->buf, &y->cap, *n, *n + 2u)) {
+            return CF_FALSE;
+        }
+    }
     if (*n + 1 >= y->cap) {
         return yp_fail(y, CF_REASON_BUDGET, "a value is longer than the document");
     }
@@ -647,11 +824,17 @@ static int yp_take(yp* y, size_t* n, size_t k) {
 /* One line of a plain scalar, decoded; white space at its end dropped. */
 static cf_bool yp_plain_line(yp* y, size_t* n) {
     for (;;) {
+        /* Most of it, without asking of each byte where the line stops. */
+        const size_t left = (size_t)(y->end - y->p);
+        const size_t room = (*n + 1u < y->cap) ? (y->cap - *n - 1u) : 0u;
+        const size_t word =
+            (size_t)(yp_word(y->p, y->p + ((left < room) ? left : room)) - y->p);
         int c;
 
-        /* Most of it, without asking of each byte where the line stops. */
-        while (y->p < y->end && *n + 1 < y->cap && yp_wordly(*y->p)) {
-            y->buf[(*n)++] = *y->p++;
+        if (word != 0u) {
+            memcpy(y->buf + *n, y->p, word);
+            *n += word;
+            y->p += word;
         }
         if (yp_plain_stop(y)) {
             break;
@@ -715,25 +898,20 @@ static int yp_plain_ends(const yp* y, int n) {
 /* A plain scalar, perhaps over several lines more indented than n, each
    line break folded to a space and each empty line kept as one. */
 static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
-    const char* at = y->p;
-    size_t      k  = 0;
-    unsigned    first_line;
-    const char* first_ls;
+    const yp_place at = yp_here(y, y->p);
+    size_t         k  = 0;
 
     if (!yp_plain_start(y)) {
         return yp_fail(y, CF_REASON_SYNTAX, "a value cannot start with this character");
     }
-    first_line = y->tr.line;
-    first_ls   = y->tr.line_start;
     if (!yp_plain_line(y, &k)) {
         return CF_FALSE;
     }
     while (!key && y->p < y->end && yp_brk(*y->p) && !yp_plain_ends(y, n)) {
-        const char* save_p    = y->p;
-        const char* save_ls   = y->tr.line_start;
-        unsigned    save_line = y->tr.line;
-        int         empty     = 0;
+        const yp_place save  = yp_here(y, y->p);
+        int            empty = 0;
 
+        y->keep = save.ls;
         yp_eat_break(y);
         for (;;) {
             yp_blanks(y);
@@ -750,11 +928,12 @@ static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
         }
         if (y->p >= y->end || yp_marker(y) || (y->flow == 0 && yp_indent(y) <= n) ||
             (yp_blanks(y), y->p >= y->end) || *y->p == '#' || yp_plain_stop(y)) {
-            y->p             = save_p;
-            y->tr.line_start = save_ls;
-            y->tr.line       = save_line;
+            y->p             = y->base + (save.off - y->off);
+            y->tr.line_start = y->base + (save.ls - y->off);
+            y->tr.line       = save.line;
             break;
         }
+        y->keep = CF_YP_NOWHERE;
         if (empty == 0) {
             if (!yp_put(y, &k, ' ')) {
                 return CF_FALSE;
@@ -769,19 +948,9 @@ static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
             return CF_FALSE;
         }
     }
+    y->keep   = CF_YP_NOWHERE;
     y->buf[k] = '\0';
-    {
-        /* The event is placed where the scalar began. */
-        const char* now_ls   = y->tr.line_start;
-        unsigned    now_line = y->tr.line;
-        cf_bool     ok;
-        y->tr.line_start = first_ls;
-        y->tr.line       = first_line;
-        ok               = yp_emit(y, CF_YP_SCALAR, pr, y->buf, k, CF_TRUE, at);
-        y->tr.line_start = now_ls;
-        y->tr.line       = now_line;
-        return ok;
-    }
+    return yp_emit(y, CF_YP_SCALAR, pr, y->buf, k, CF_TRUE, &at);
 }
 
 /* Folding inside a quoted scalar, at a line break: the break is a space,
@@ -876,11 +1045,9 @@ static size_t yp_quoted_run(const yp* y, int quote) {
 }
 
 static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
-    const char*   at    = y->p;
-    int           quote = (unsigned char)*y->p;
-    size_t        k     = 0;
-    cf_text_track first = y->tr;
-    cf_bool       ok;
+    const yp_place at    = yp_here(y, y->p);
+    int            quote = (unsigned char)*y->p;
+    size_t         k     = 0;
 
     ++y->p;
     for (;;) {
@@ -946,14 +1113,8 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
         ++y->p;
     }
     y->buf[k] = '\0';
-    {
-        cf_text_track now = y->tr;
-        y->tr             = first;
-        y->style          = quote;
-        ok                = yp_emit(y, CF_YP_SCALAR, pr, y->buf, k, CF_FALSE, at);
-        y->tr             = now;
-    }
-    return ok;
+    y->style  = quote;
+    return yp_emit(y, CF_YP_SCALAR, pr, y->buf, k, CF_FALSE, &at);
 }
 
 /* Line ends and the indentation before a block scalar's next content
@@ -1018,20 +1179,17 @@ static cf_bool yp_block_breaks(yp* y, int least, int* indent, int* breaks,
 /* A literal (|) or folded (>) block scalar, with its chomping and
    indentation indicators, in a block indented n. */
 static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
-    const char* at            = y->p;
-    unsigned    at_line       = y->tr.line;
-    const char* at_ls         = y->tr.line_start;
-    cf_bool     folded        = (*y->p == '>') ? CF_TRUE : CF_FALSE;
-    int         chomp         = 0; /* -1 strip, 0 clip, +1 keep */
-    int         inc           = 0;
-    int         indent        = -1; /* not known yet */
-    int         breaks        = 0;
-    int         max_empty     = 0;
-    int         leading_break = 0;
-    int         leading_blank = 0;
-    size_t      k             = 0;
-    int         i;
-    cf_bool     ok;
+    const yp_place at            = yp_here(y, y->p);
+    cf_bool        folded        = (*y->p == '>') ? CF_TRUE : CF_FALSE;
+    int            chomp         = 0; /* -1 strip, 0 clip, +1 keep */
+    int            inc           = 0;
+    int            indent        = -1; /* not known yet */
+    int            breaks        = 0;
+    int            max_empty     = 0;
+    int            leading_break = 0;
+    int            leading_blank = 0;
+    size_t         k             = 0;
+    int            i;
 
     ++y->p;
     for (i = 0; i < 2; ++i) {
@@ -1071,7 +1229,8 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             if (indent < n + 1) {
                 indent = n + 1; /* at the top, n is -1: column 0 is content */
             }
-            if (y->p < y->end && !yp_brk(*y->p) &&
+            /* A line at the key's own column, or left of it, is no content. */
+            if (y->p < y->end && !yp_brk(*y->p) && (int)(y->p - y->tr.line_start) > n &&
                 max_empty > (int)(y->p - y->tr.line_start)) {
                 return yp_fail(y, CF_REASON_SYNTAX,
                                "an empty line before the content is indented more "
@@ -1133,17 +1292,8 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
         }
     }
     y->buf[k] = '\0';
-    {
-        const char* now_ls   = y->tr.line_start;
-        unsigned    now_line = y->tr.line;
-        y->tr.line_start     = at_ls;
-        y->tr.line           = at_line;
-        y->style             = folded ? '>' : '|';
-        ok                   = yp_emit(y, CF_YP_SCALAR, pr, y->buf, k, CF_FALSE, at);
-        y->tr.line_start     = now_ls;
-        y->tr.line           = now_line;
-    }
-    return ok;
+    y->style  = folded ? '>' : '|';
+    return yp_emit(y, CF_YP_SCALAR, pr, y->buf, k, CF_FALSE, &at);
 }
 
 /* ------------------------------------------------------------------ *
@@ -1318,9 +1468,10 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
     const char* name;
     size_t      nlen;
 
-    if (pr->at != NULL) {
-        return yp_fail_at(y, pr->at, CF_REASON_SYNTAX,
-                          "an alias has no properties of its own");
+    if (pr->at.line != 0u) {
+        return yp_fail_at(
+            y, (pr->at.line == y->tr.line) ? y->base + (pr->at.off - y->off) : at,
+            CF_REASON_SYNTAX, "an alias has no properties of its own");
     }
     ++y->p;
     name = y->p;
@@ -1330,6 +1481,12 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
         return (yp_bom_at(y, y->p) != 0)
                    ? yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside)
                    : yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
+    }
+    if (yp_lost(y)) {
+        return CF_FALSE;
+    }
+    if (y->read != NULL) {
+        *y->read = yp_off(y, y->p);
     }
     return y->ev->alias(y->ev->ctx, name, nlen, y->tr.line, yp_col(y, at));
 }
@@ -1374,16 +1531,17 @@ static cf_bool yp_flow_pair_value(yp* y, int n, int close) {
         return CF_FALSE;
     }
     if (y->p < y->end && *y->p == ':') {
-        ++y->p;
+        const size_t gap = yp_off(y, ++y->p);
+
         if (!yp_flow_skip(y, n)) {
             return CF_FALSE;
         }
         if (y->p >= y->end || *y->p == ',' || *y->p == close) {
-            return yp_empty(y, NULL);
+            return yp_empty(y, NULL, gap);
         }
         return yp_flow_node(y, n);
     }
-    return yp_empty(y, NULL);
+    return yp_empty(y, NULL, CF_YP_NOWHERE);
 }
 
 static cf_bool yp_flow_key(yp* y, int n, int close) {
@@ -1393,12 +1551,12 @@ static cf_bool yp_flow_key(yp* y, int n, int close) {
             return CF_FALSE;
         }
         if (y->p >= y->end || yp_colon(y) || *y->p == ',' || *y->p == close) {
-            return yp_empty(y, NULL);
+            return yp_empty(y, NULL, CF_YP_NOWHERE);
         }
         return yp_flow_node(y, n);
     }
     if (yp_colon(y)) {
-        return yp_empty(y, NULL); /* an empty key */
+        return yp_empty(y, NULL, CF_YP_NOWHERE); /* an empty key */
     }
     return yp_flow_node(y, n);
 }
@@ -1408,8 +1566,7 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
     cf_bool map   = (close == '}') ? CF_TRUE : CF_FALSE;
 
     y->style = map ? '{' : '[';
-    if (!yp_deeper(y) ||
-        !yp_emit(y, map ? CF_YP_MAP : CF_YP_SEQ, pr, NULL, 0, CF_FALSE, y->p)) {
+    if (!yp_deeper(y) || !yp_emit_here(y, map ? CF_YP_MAP : CF_YP_SEQ, pr)) {
         return CF_FALSE;
     }
     ++y->p;
@@ -1437,9 +1594,8 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
         } else if ((*y->p == '?' && yp_blankz(yp_c(y, 1))) || yp_is_key(y)) {
             /* a single pair: a mapping of one key, inside the sequence */
             y->style = '{';
-            if (!yp_emit(y, CF_YP_MAP, NULL, NULL, 0, CF_FALSE, y->p) ||
-                !yp_flow_key(y, n, close) || !yp_flow_pair_value(y, n, close) ||
-                !yp_end(y)) {
+            if (!yp_emit_here(y, CF_YP_MAP, NULL) || !yp_flow_key(y, n, close) ||
+                !yp_flow_pair_value(y, n, close) || !yp_end(y)) {
                 return CF_FALSE;
             }
         } else if (!yp_flow_node(y, n)) {
@@ -1473,15 +1629,20 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
 /* A node inside flow. */
 static cf_bool yp_flow_node(yp* y, int n) {
     yp_props pr;
+    size_t   gap;
     int      c;
 
     memset(&pr, 0, sizeof pr);
-    if (!yp_props_read(y, &pr) || !yp_flow_skip(y, n)) {
+    if (!yp_props_read(y, &pr)) {
+        return CF_FALSE;
+    }
+    gap = yp_off(y, y->p);
+    if (!yp_flow_skip(y, n)) {
         return CF_FALSE;
     }
     c = yp_c(y, 0);
     if (c < 0 || c == ',' || c == ']' || c == '}' || yp_colon(y)) {
-        return yp_empty(y, &pr);
+        return yp_empty(y, &pr, gap);
     }
     if (c == '*') {
         return yp_alias(y, &pr);
@@ -1506,7 +1667,7 @@ static cf_bool yp_block_key(yp* y) {
     }
     c = yp_c(y, 0);
     if (yp_colon(y)) {
-        return yp_empty(y, &pr);
+        return yp_empty(y, &pr, CF_YP_NOWHERE);
     }
     if (c == '*') {
         return yp_alias(y, &pr);
@@ -1535,7 +1696,7 @@ static int yp_tabbed(const yp* y) {
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
     int empty_value = 0; /* the last entry's value was empty */
 
-    if (!yp_deeper(y) || !yp_emit(y, CF_YP_MAP, pr, NULL, 0, CF_FALSE, y->p)) {
+    if (!yp_deeper(y) || !yp_emit_here(y, CF_YP_MAP, pr)) {
         return CF_FALSE;
     }
     for (;;) {
@@ -1554,8 +1715,9 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 if (!yp_block_node(y, m, YP_EXPLICIT)) {
                     return CF_FALSE;
                 }
-                empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
-            } else if (!yp_empty(y, NULL)) {
+                empty_value =
+                    (y->empty_at == yp_off(y, y->p) && y->empty_depth == y->depth);
+            } else if (!yp_empty(y, NULL, CF_YP_NOWHERE)) {
                 return CF_FALSE;
             }
         } else {
@@ -1583,7 +1745,8 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
             if (!yp_block_node(y, m, YP_VALUE)) {
                 return CF_FALSE;
             }
-            empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
+            empty_value =
+                (y->empty_at == yp_off(y, y->p) && y->empty_depth == y->depth);
         }
         if (!yp_skip(y)) {
             return CF_FALSE;
@@ -1607,7 +1770,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
 
 /* The entries of a block sequence at column s. */
 static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
-    if (!yp_deeper(y) || !yp_emit(y, CF_YP_SEQ, pr, NULL, 0, CF_FALSE, y->p)) {
+    if (!yp_deeper(y) || !yp_emit_here(y, CF_YP_SEQ, pr)) {
         return CF_FALSE;
     }
     for (;;) {
@@ -1645,7 +1808,7 @@ static int yp_same_seq(const yp* y, int n, int ctx) {
 
 /* Whether no node is here, below a block indented n: the end, a
    document marker, or a line not indented enough. */
-static int yp_none_here(const yp* y, int n, int ctx) {
+static int yp_none_here(yp* y, int n, int ctx) {
     return y->p >= y->end || yp_marker(y) ||
            (yp_fresh(y) && yp_indent(y) <= n && !yp_same_seq(y, n, ctx));
 }
@@ -1668,6 +1831,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     int         props_inline = 0; /* 1: a key follows; 2: the node does */
     int         compact      = (ctx == YP_ENTRY || ctx == YP_EXPLICIT);
     const char* entry;
+    size_t      gap = yp_off(y, y->p);
     int         c;
 
     memset(&pr, 0, sizeof pr);
@@ -1678,7 +1842,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         }
     }
     if (yp_none_here(y, n, ctx)) {
-        return yp_empty(y, &pr);
+        return yp_empty(y, &pr, gap);
     }
     fresh = yp_fresh(y);
     entry = y->p;
@@ -1692,6 +1856,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         if (!yp_props_read(y, &pr)) {
             return CF_FALSE;
         }
+        gap = yp_off(y, y->p);
         if (y->p < y->end && !yp_brk(*y->p) && !yp_comment_here(y)) {
             props_inline = 2;
             break;
@@ -1700,7 +1865,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
             return CF_FALSE;
         }
         if (yp_none_here(y, n, ctx)) {
-            return yp_empty(y, &pr);
+            return yp_empty(y, &pr, gap);
         }
         fresh = 1;
         entry = y->p;
@@ -1824,6 +1989,19 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         if (y->ntags >= YP_TAGS) {
             return yp_fail(y, CF_REASON_SYNTAX, "too many TAG directives");
         }
+        if (cfi_streamed(y->w)) {
+            /* Its line goes: a copy. */
+            char*  own = NULL;
+            size_t cap = 0;
+
+            if (!yp_grow(y, &own, &cap, 0u, d.hn + d.pn) || own == NULL) {
+                return CF_FALSE;
+            }
+            memcpy(own, d.h, d.hn);
+            memcpy(own + d.hn, d.pre, d.pn);
+            d.h   = own;
+            d.pre = own + d.hn;
+        }
         y->tags[y->ntags++] = d;
     } else {
         while (y->p < y->end && !yp_brk(*y->p)) {
@@ -1833,107 +2011,135 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
     return yp_line_rest(y);
 }
 
-cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* ev,
-                      cf_error* err) {
-    yp y;
+static void yp_init(yp* y, const char* file, const cf_yp_events* ev, cf_error* err) {
+    memset(y, 0, sizeof *y);
+    y->file = file;
+    y->err  = err;
+    y->ev   = ev;
+    y->keep = CF_YP_NOWHERE;
+}
 
-    memset(&y, 0, sizeof y);
-    y.p     = in->p;
-    y.begin = in->p;
-    y.end   = in->p + in->n;
-    cf_text_track_init(&y.tr, in->p);
-    y.file = file;
-    y.err  = err;
-    y.ev   = ev;
-    /* One value at a time, and a value may outgrow its own text: "\L" and
-       "\P" are two bytes for a three-byte character (YAML 1.2.2 5.7), so
-       the most a value can be is half as long again as the document. */
-    y.cap = in->n + (in->n / 2u) + 2u;
-    y.buf = (ev->work != NULL) ? (char*)ev->work(ev->ctx, y.cap) : NULL;
-    if (y.buf == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, file,
-                            "%s: no room to read YAML: the reader needs its "
-                            "workspace (cf_doc_sink.reserve_work)",
-                            file);
-    }
-    y.p += cf_blob_skip_bom(in);
-    y.tr.line_start = y.p;
+/* The documents, from y->p. */
+static cf_bool yp_documents(yp* y) {
+    cf_text_track_init(&y->tr, y->p);
     for (;;) {
         int seen_yaml  = 0;
         int directives = 0;
 
-        y.ntags = 0;
-        if (!yp_skip(&y)) {
+        y->ntags = 0;
+        if (!yp_skip(y)) {
             return CF_FALSE;
         }
         /* a document may start with a byte order mark, after "..." or
            before its "---" (yp_bom_document); the stream's own is skipped
            above, and the line starts after the mark, as that one does */
-        if ((y.p == y.tr.line_start) && (yp_bom_at(&y, y.p) != 0)) {
-            y.p += 3;
-            y.tr.line_start = y.p;
-            if (!yp_skip(&y)) {
+        if ((y->p == y->tr.line_start) && (yp_bom_at(y, y->p) != 0)) {
+            y->p += 3;
+            y->tr.line_start = y->p;
+            if (!yp_skip(y)) {
                 return CF_FALSE;
             }
         }
-        while (y.p < y.end && y.p == y.tr.line_start && *y.p == '%') {
+        while (y->p < y->end && y->p == y->tr.line_start && *y->p == '%') {
             directives = 1;
-            if (!yp_directive(&y, &seen_yaml)) {
+            if (!yp_directive(y, &seen_yaml)) {
                 return CF_FALSE;
             }
-            if (!yp_skip(&y)) {
+            if (!yp_skip(y)) {
                 return CF_FALSE;
             }
         }
-        if (y.p >= y.end) {
+        if (y->p >= y->end) {
             if (directives) {
-                return yp_fail(&y, CF_REASON_TRUNCATED,
+                return yp_fail(y, CF_REASON_TRUNCATED,
                                "directives without a document after them");
             }
             break;
         }
-        if (yp_marker(&y) && *y.p == '.') {
+        if (yp_marker(y) && *y->p == '.') {
             if (directives) {
-                return yp_fail(&y, CF_REASON_SYNTAX,
-                               "directives need '---' after them");
+                return yp_fail(y, CF_REASON_SYNTAX, "directives need '---' after them");
             }
-            y.p += 3;
-            if (!yp_line_rest(&y)) {
+            y->p += 3;
+            if (!yp_line_rest(y)) {
                 return CF_FALSE;
             }
             continue;
         }
-        if (!yp_marker(&y) && directives) {
-            return yp_fail(&y, CF_REASON_SYNTAX, "directives need '---' after them");
+        if (!yp_marker(y) && directives) {
+            return yp_fail(y, CF_REASON_SYNTAX, "directives need '---' after them");
         }
-        if (!ev->document(ev->ctx, y.tr.line, yp_col(&y, y.p))) {
+        if (yp_lost(y) || !y->ev->document(y->ev->ctx, y->tr.line, yp_col(y, y->p))) {
             return CF_FALSE;
         }
-        if (yp_marker(&y)) {
-            y.p += 3;
+        if (yp_marker(y)) {
+            y->p += 3;
         }
-        if (!yp_block_node(&y, -1, YP_DOC)) {
+        if (!yp_block_node(y, -1, YP_DOC)) {
             return CF_FALSE;
         }
-        if (!yp_skip(&y)) {
+        if (!yp_skip(y)) {
             return CF_FALSE;
         }
-        if (y.p >= y.end) {
+        if (y->p >= y->end) {
             break;
         }
-        if (yp_marker(&y) && *y.p == '.') {
-            y.p += 3;
-            if (!yp_line_rest(&y)) {
+        if (yp_marker(y) && *y->p == '.') {
+            y->p += 3;
+            if (!yp_line_rest(y)) {
                 return CF_FALSE;
             }
             continue;
         }
-        if (yp_marker(&y)) {
+        if (yp_marker(y)) {
             continue;
         }
-        return yp_fail(&y, CF_REASON_SYNTAX, "expected the end of the document");
+        return yp_fail(y, CF_REASON_SYNTAX, "expected the end of the document");
     }
-    return ev->stream_end(ev->ctx, y.tr.line, yp_col(&y, y.p));
+    if (yp_lost(y)) {
+        return CF_FALSE;
+    }
+    return y->ev->stream_end(y->ev->ctx, y->tr.line, yp_col(y, y->p));
+}
+
+cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* ev,
+                      cf_error* err) {
+    yp y;
+
+    yp_init(&y, file, ev, err);
+    y.base = in->p;
+    y.p    = in->p + cf_blob_skip_bom(in);
+    y.end  = in->p + in->n;
+    /* One value at a time, and a value may outgrow its own text: "\L" and
+       "\P" are two bytes for a three-byte character (YAML 1.2.2 5.7), so
+       the most a value can be is half as long again as the document. */
+    y.cap = in->n + (in->n / 2u) + 2u;
+    y.buf = (ev->work != NULL) ? (char*)ev->work(ev->ctx, y.cap) : NULL;
+    return (y.buf != NULL) ? yp_documents(&y) : yp_no_room(&y);
+}
+
+cf_bool cfi_yaml_parse_window(cfi_window* w, const char* file, const cf_yp_events* ev,
+                              size_t* read, cf_error* err) {
+    const char* p   = NULL;
+    size_t      got = cfi_window_peek(w, &p, 3u);
+    cf_blob     b;
+    yp          y;
+
+    yp_init(&y, file, ev, err);
+    y.w    = w;
+    y.read = read;
+    if (cfi_window_failed(w) || !yp_grow(&y, &y.buf, &y.cap, 0u, 256u)) {
+        return CF_FALSE;
+    }
+    cf_blob_mem(&b, p, got, NULL);
+    cfi_window_take(w, cf_blob_skip_bom(&b));
+    y.off           = cfi_window_mark(w);
+    y.base          = p;
+    y.p             = p;
+    y.end           = p;
+    y.tr.line_start = p;
+    yp_more(&y);
+    return yp_documents(&y);
 }
 
 #else

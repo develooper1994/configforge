@@ -5,8 +5,8 @@ length of the valid UTF-8 prefix, eight digits to their value - with a
 scalar reference for each and the processor's detection. C89, no
 allocation, no global state.
 
-lanes is **not ConfigForge's**. ConfigForge is one of its users (D-101); it
-includes nothing of ConfigForge's, reads none of its build variables, and
+lanes is **not ConfigForge's**. It is kept, tested and measured here, and
+ConfigForge's own libraries do not contain it (D-101, D-258); it includes nothing of ConfigForge's, reads none of its build variables, and
 `cmake -S lib/lanes` builds it alone. Its own license is in `LICENSE`.
 
 * **Depends on**: nothing

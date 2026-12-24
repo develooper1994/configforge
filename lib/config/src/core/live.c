@@ -19,6 +19,17 @@
 #include <stddef.h>
 #include <string.h>
 
+void cf_live_options_init(cf_live_options* o) {
+    if (o != NULL) {
+        (void)memset(o, 0, sizeof *o);
+        o->size    = sizeof(cf_live_options);
+        o->mode    = CF_LIVE_MANUAL;
+        o->log_min = CF_LOG_INFO;
+    }
+}
+
+#if CF_WITH_LIVE
+
 struct cf_live {
     const cf_allocator* a;
     cf_live_mode        mode;
@@ -800,7 +811,10 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
         l->health_user = o->health_user;
         l->probation   = o->probation;
     }
-    if (LIVE_OPTIONS_HAS(o, settle)) {
+    /* A struct that ends at `probation` has bytes where `settle` came to be:
+       its padding, which holds anything. Its size is the same with them and
+       without, so only the member after says that the caller's struct has it. */
+    if (LIVE_OPTIONS_HAS(o, swapped)) {
         l->settle = o->settle;
     }
     if (LIVE_OPTIONS_HAS(o, swapped_user)) {
@@ -829,15 +843,6 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
         live_watch(l);
     }
     return l;
-}
-
-void cf_live_options_init(cf_live_options* o) {
-    if (o != NULL) {
-        (void)memset(o, 0, sizeof *o);
-        o->size    = sizeof(cf_live_options);
-        o->mode    = CF_LIVE_MANUAL;
-        o->log_min = CF_LOG_INFO;
-    }
 }
 
 void cf_live_close(cf_live* l) {
@@ -1222,3 +1227,140 @@ size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap) {
     }
     return n;
 }
+
+#else /* !CF_WITH_LIVE */
+
+/* No cf_live is ever made, so every call that takes one is given NULL and does
+   what it does for NULL. */
+
+static cf_live_result live_without(cf_error* err) {
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                       "reloading a configuration needs CF_WITH_LIVE, and this build "
+                       "was compiled without it");
+    return CF_LIVE_FAILED;
+}
+
+cf_live* cf_live_open(cf_live_mode mode, cf_live_build_fn build, cf_live_check_fn check,
+                      void* user, const cf_allocator* a, cf_error* err) {
+    (void)mode;
+    (void)build;
+    (void)check;
+    (void)user;
+    (void)a;
+    (void)live_without(err);
+    return NULL;
+}
+
+cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
+    (void)o;
+    (void)live_without(err);
+    return NULL;
+}
+
+void cf_live_close(cf_live* l) {
+    (void)l;
+}
+
+cf_config* cf_live_get(cf_live* l) {
+    (void)l;
+    return NULL;
+}
+
+cf_live_reader* cf_live_reader_open(cf_live* l, cf_error* err) {
+    (void)l;
+    (void)live_without(err);
+    return NULL;
+}
+
+const cf_config* cf_live_reader_get(cf_live_reader* r) {
+    (void)r;
+    return NULL;
+}
+
+cf_u64 cf_live_reader_generation(const cf_live_reader* r) {
+    (void)r;
+    return 0u;
+}
+
+void cf_live_reader_release(cf_live_reader* r) {
+    (void)r;
+}
+
+void cf_live_reader_close(cf_live_reader* r) {
+    (void)r;
+}
+
+const cf_config* cf_live_pending(const cf_live* l) {
+    (void)l;
+    return NULL;
+}
+
+cf_live_result cf_live_poll(cf_live* l, cf_error* err) {
+    (void)l;
+    return live_without(err);
+}
+
+cf_live_result cf_live_reload(cf_live* l, cf_error* err) {
+    (void)l;
+    return live_without(err);
+}
+
+cf_live_result cf_live_wait(cf_live* l, long timeout_ms, cf_error* err) {
+    (void)l;
+    (void)timeout_ms;
+    return live_without(err);
+}
+
+cf_live_result cf_live_approve(cf_live* l, cf_error* err) {
+    (void)l;
+    return live_without(err);
+}
+
+void cf_live_reject(cf_live* l) {
+    (void)l;
+}
+
+cf_live_result cf_live_rollback(cf_live* l, const char* reason, cf_error* err) {
+    (void)l;
+    (void)reason;
+    return live_without(err);
+}
+
+cf_bool cf_live_confirm(cf_live* l) {
+    (void)l;
+    return CF_FALSE;
+}
+
+cf_live_result cf_live_commit(cf_live* l, cf_edit* e, const char* note, cf_error* err) {
+    (void)l;
+    (void)note;
+    cf_edit_abort(e);
+    return live_without(err);
+}
+
+cf_bool cf_live_status_get(cf_live* l, cf_live_status* out) {
+    (void)l;
+    (void)out;
+    return CF_FALSE;
+}
+
+cf_bool cf_live_last_error(cf_live* l, cf_error* err) {
+    (void)l;
+    (void)err;
+    return CF_FALSE;
+}
+
+cf_u64 cf_live_generation(cf_live* l) {
+    (void)l;
+    return 0u;
+}
+
+size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap) {
+    (void)l;
+    if (buf != NULL && cap > 0u) {
+        buf[0] = '\0';
+    }
+    return 0u;
+}
+
+#endif /* CF_WITH_LIVE */

@@ -12,6 +12,7 @@
 #undef CF_INTERNAL_API
 #define CF_INTERNAL_API 0
 
+#include <configforge/cf_lazy.h>
 #include <configforge/cf_serialize.h>
 
 #include <stdio.h>
@@ -453,8 +454,56 @@ static void test_cbor_place(void) {
           "an array item's place");
 }
 
+/* The table's word on each way of reading is what the build's codecs do:
+   it is written by hand, and this keeps it from drifting. */
+static void test_reads(void) {
+    unsigned    reads = 0x55u;
+    const char* name;
+    size_t      i;
+
+    check(!cf_format_reads("nosuch", &reads) && reads == 0x55u,
+          "an unknown name has no ways of reading, and nothing is written");
+    check(!cf_format_reads(NULL, &reads) && !cf_format_reads("json", NULL),
+          "no name or no place for the answer is refused");
+    for (i = 0; (name = cf_format_at(i)) != NULL; ++i) {
+        const cf_codec* c = cf_codec_by_name(name);
+
+        check(cf_format_reads(name, &reads) && (reads & CF_READS_EVENTS) != 0u &&
+                  (reads & CF_READS_DOM) != 0u,
+              name);
+        if (c == NULL) {
+            continue; /* not in this build */
+        }
+#if CF_WITH_STREAM
+#if defined(CF_YAML_LIBYAML) || defined(CF_YAML_LIBFYAML)
+        if (strcmp(name, "yaml") == 0) {
+            check(c->decode_stream == NULL, "another library reads YAML whole");
+            continue;
+        }
+#endif
+        check(((reads & CF_READS_STREAM) != 0u) == (c->decode_stream != NULL), name);
+#endif
+#if CF_WITH_LAZY
+        {
+            cf_error err = CF_ERROR_INIT;
+            cf_blob  in;
+            cf_lazy* z;
+
+            /* An empty document: refused for what it is, or for the format. */
+            cf_blob_mem(&in, "", 0, name);
+            z = cf_lazy_open(c, &in, NULL, &err);
+            check(((reads & CF_READS_LAZY) != 0u) ==
+                      (z != NULL || err.code != (int)CF_E_CAPABILITY),
+                  name);
+            cf_lazy_free(z);
+        }
+#endif
+    }
+}
+
 int main(void) {
     test_known();
+    test_reads();
     test_caps();
     test_every_writer();
     test_limits();

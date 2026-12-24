@@ -279,6 +279,18 @@ allocation words (the default where its header says none).
 | `cf_diff_json` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_diff_text` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_digest` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_abort` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_bytes` | `cf_docedit.h` | strong | distinct objects | unsafe | may |
+| `cf_docedit_commit` | `cf_docedit.h` | strong | distinct objects | unsafe | may |
+| `cf_docedit_count` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_free` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_open` | `cf_docedit.h` | strong | distinct objects | unsafe | may |
+| `cf_docedit_options_init` | `cf_docedit.h` | nothrow | distinct objects | unsafe | may |
+| `cf_docedit_set_bool` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_set_int` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_set_real` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_set_text` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
+| `cf_docedit_unset` | `cf_docedit.h` | basic | distinct objects | unsafe | may |
 | `cf_dom_at` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
 | `cf_dom_find` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
 | `cf_dom_first` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
@@ -345,6 +357,7 @@ allocation words (the default where its header says none).
 | `cf_format_limits` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_format_of_path` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_format_option` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
+| `cf_format_reads` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_get_bool` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_int` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_number_text` | `configforge.h` | strong | safe | safe | none |
@@ -390,6 +403,16 @@ allocation words (the default where its header says none).
 | `cf_ks_add_resolved` | `cf_keyspace.h` | basic | distinct objects | unsafe | may |
 | `cf_ks_add_text` | `cf_keyspace.h` | basic | distinct objects | unsafe | may |
 | `cf_ks_arena` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_count` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_element` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_free` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_kind` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_member` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_name` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_next` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_open` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_root` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_value` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
 | `cf_lex_cli` | `cf_entry.h` | basic | distinct objects | unsafe | may |
 | `cf_lex_dotenv` | `cf_entry.h` | basic | distinct objects | unsafe | may |
 | `cf_lex_env` | `cf_entry.h` | basic | distinct objects | unsafe | may |
@@ -579,7 +602,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 193, strong 135, basic 88, not yet 0
+nothrow 202, strong 144, basic 93, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

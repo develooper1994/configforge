@@ -19,10 +19,16 @@
  * signed, Infinity and NaN numbers, and Unicode white space. A JSONC
  * file - JSON with comments and trailing commas - is JSON5, so
  * `.jsonc` chooses it too. Writing is JSON's, which is valid JSON5.
+ *
+ * Read as a stream (M-7), the text is a window over the feed. White space
+ * and comments go by in pieces; a name, a string and a number are had whole
+ * first (js_hold), in the window or gathered when they are longer, and are
+ * then read as the whole document's are.
  */
 
 #include "doc_sink_internal.h"
 #include "json_internal.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
@@ -34,7 +40,9 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "lazy_internal.h"
 #include "number_internal.h"
+#include "window_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -46,11 +54,8 @@
  * ================================================================== */
 
 typedef struct js_scan {
-    const char*        p;
-    const char*        end;
-    const char*        begin; /* the input's first byte, for an offset */
+    cfi_text           t;
     const char*        file;
-    cf_text_track      tr;
     const cf_doc_sink* out;
     cf_error*          err;
     char               scratch[CF_KEY_MAX];
@@ -71,32 +76,31 @@ static const cf_text_syntax js5_syntax = {CF_BLANK_SPTAB, CF_NL_JSON5, CF_SYN_SL
 
 static void js_loc(const js_scan* s, const char* at, cf_loc* out) {
     out->file = s->file;
-    out->line = s->tr.line;
-    out->col  = cf_text_track_col(&s->tr, at);
+    out->line = s->t.tr.line;
+    out->col  = cfi_text_col(&s->t, at);
 }
 
 static cf_bool js_fail(js_scan* s, const char* at, int reason, const char* what) {
-    unsigned int col = cf_text_track_col(&s->tr, at);
-
-    return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, s->tr.line, col,
-                           (size_t)(at - s->begin), reason, "%s", what);
+    if (cfi_text_failed(&s->t)) {
+        return CF_FALSE; /* the feed's own error is why */
+    }
+    return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, s->t.tr.line,
+                           cfi_text_col(&s->t, at), cfi_text_offset(&s->t, at), reason,
+                           "%s", what);
 }
 
 /* White space and, in JSON5, comments. */
 static cf_bool js_space(js_scan* s) {
-    const char*           bad;
-    const cf_text_syntax* sy = s->json5 ? &js5_syntax : &js_syntax;
-
     /* Most often there is nothing to skip: white space and comments begin
        with a control byte, a space, a slash or a byte past ASCII. */
-    if (s->p < s->end && (unsigned char)(*s->p - '!') < (unsigned char)('~' - '!') &&
-        *s->p != '/') {
+    if (s->t.p < s->t.soft &&
+        (unsigned char)(*s->t.p - '!') < (unsigned char)('~' - '!') && *s->t.p != '/') {
         return CF_TRUE;
     }
-    if (cf_text_skip(sy, &s->tr, &s->p, s->end, &bad) == CF_SKIP_UNCLOSED) {
-        return js_fail(s, bad, CF_REASON_TRUNCATED, "a comment is not closed");
+    if (cfi_text_skip(&s->t, s->json5 ? &js5_syntax : &js_syntax) == CF_SKIP_UNCLOSED) {
+        return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "a comment is not closed");
     }
-    return CF_TRUE;
+    return (!cfi_text_failed(&s->t)) ? CF_TRUE : CF_FALSE;
 }
 
 /* k bytes onto a string being decoded, or measured with a NULL
@@ -105,7 +109,7 @@ static cf_bool js_space(js_scan* s) {
    to be inlined in js_string's loop (bench-gate: a call and a memcpy a
    byte cost JSON's plain strings 78% more instructions). */
 static cf_bool js_too_long(js_scan* s) {
-    return js_fail(s, s->p, CF_REASON_TOO_LONG, "string is too long");
+    return js_fail(s, s->t.p, CF_REASON_TOO_LONG, "string is too long");
 }
 
 static cf_bool js_put(js_scan* s, char* dst, size_t cap, size_t* n, const char* b,
@@ -144,50 +148,51 @@ static const cf_text_esc_family js5_family = {
     js5_simple,       "x",        "u", "", CF_ESC_PAIRS | CF_ESC_NO_OCTAL,
     CF_ESC_AT_LETTER, CF_NL_JSON5};
 
-/* With s->p on the letter after the backslash. */
+/* With s->t.p on the letter after the backslash. */
 static cf_bool js_escape(js_scan* s, char* dst, size_t cap, size_t* n) {
     cf_text_esc r;
     char        e;
 
-    cf_text_esc_decode(s->json5 ? &js5_family : &js_family, s->p, s->end, &r);
+    cf_text_esc_decode(s->json5 ? &js5_family : &js_family, s->t.p, s->t.end, &r);
     switch (r.kind) {
     case CF_ESC_CP:
-        s->p += r.used;
+        s->t.p += r.used;
         return js_put_cp(s, dst, cap, n, r.cp);
     case CF_ESC_BREAK:
-        s->p += r.used;
-        cf_text_track_line(&s->tr, s->p);
+        s->t.p += r.used;
+        cf_text_track_line(&s->t.tr, s->t.p);
         return CF_TRUE;
     case CF_ESC_E_DIGITS:
         /* Split after the backslash, as toml.c explains. */
         if (r.letter == 'u') {
-            return js_fail(s, s->p + r.at, CF_REASON_ESCAPE,
+            return js_fail(s, s->t.p + r.at, CF_REASON_ESCAPE,
                            "\\"
                            "u needs four hexadecimal digits");
         }
-        return js_fail(s, s->p + r.at, CF_REASON_ESCAPE,
+        return js_fail(s, s->t.p + r.at, CF_REASON_ESCAPE,
                        "\\"
                        "x needs two hexadecimal digits");
     case CF_ESC_E_HIGH:
-        return js_fail(s, s->p + r.at, CF_REASON_ESCAPE,
+        return js_fail(s, s->t.p + r.at, CF_REASON_ESCAPE,
                        "high surrogate without a low one");
     case CF_ESC_E_LOW:
-        return js_fail(s, s->p + r.at, CF_REASON_ESCAPE, "unpaired low surrogate");
+        return js_fail(s, s->t.p + r.at, CF_REASON_ESCAPE, "unpaired low surrogate");
     case CF_ESC_E_NUL_DIGIT:
-        return js_fail(s, s->p + r.at, CF_REASON_ESCAPE,
+        return js_fail(s, s->t.p + r.at, CF_REASON_ESCAPE,
                        "\\0 may not be followed by a digit");
     case CF_ESC_E_DIGIT:
-        return js_fail(s, s->p + r.at, CF_REASON_ESCAPE, "a digit may not be escaped");
+        return js_fail(s, s->t.p + r.at, CF_REASON_ESCAPE,
+                       "a digit may not be escaped");
     default:
         break;
     }
     if (!s->json5) {
-        return js_fail(s, s->p, CF_REASON_ESCAPE, "unknown escape");
+        return js_fail(s, s->t.p, CF_REASON_ESCAPE, "unknown escape");
     }
     /* Any other byte, the first of a longer character included: the
        rest of it follows as ordinary string bytes. */
-    e = *s->p;
-    ++s->p;
+    e = *s->t.p;
+    ++s->t.p;
     return js_put(s, dst, cap, n, &e, 1);
 }
 
@@ -198,48 +203,49 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
     size_t n = 0;
     char   quote;
 
-    if (s->p >= s->end || !(*s->p == '"' || (s->json5 && *s->p == '\''))) {
-        js_fail(s, s->p, CF_REASON_SYNTAX, "expected a string");
+    if (s->t.p >= s->t.end || !(*s->t.p == '"' || (s->json5 && *s->t.p == '\''))) {
+        js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a string");
         return (size_t)-1;
     }
-    quote = *s->p++;
-    while (s->p < s->end) {
-        const size_t  run = (*s->p == '\\' || *s->p == quote)
-                                ? 0u
-                                : cf_text_plain(s->p, (size_t)(s->end - s->p), quote);
+    quote = *s->t.p++;
+    while (s->t.p < s->t.end) {
+        const size_t run =
+            (*s->t.p == '\\' || *s->t.p == quote)
+                ? 0u
+                : cf_text_plain(s->t.p, (size_t)(s->t.end - s->t.p), quote);
         unsigned char c;
 
         if (run != 0) {
             if (run >= cap - n) {
-                s->p += cap - n - 1u;
+                s->t.p += cap - n - 1u;
                 js_too_long(s);
                 return (size_t)-1;
             }
             /* In situ the two may overlap. */
             if (dst != NULL) {
-                (void)memmove(dst + n, s->p, run);
+                (void)memmove(dst + n, s->t.p, run);
             }
             n += run;
-            s->p += run;
-            if (s->p >= s->end) {
+            s->t.p += run;
+            if (s->t.p >= s->t.end) {
                 break;
             }
         }
-        c = (unsigned char)*s->p;
+        c = (unsigned char)*s->t.p;
         if (c == (unsigned char)quote) {
-            ++s->p;
+            ++s->t.p;
             if (dst != NULL && n < cap) {
                 dst[n] = '\0';
             }
             return n;
         }
         if (c == '\n' || (s->json5 && c == '\r')) {
-            js_fail(s, s->p, CF_REASON_CONTROL,
+            js_fail(s, s->t.p, CF_REASON_CONTROL,
                     "a string may not contain a raw newline");
             return (size_t)-1;
         }
         if (c < 0x20u && !s->json5) {
-            js_fail(s, s->p, CF_REASON_CONTROL,
+            js_fail(s, s->t.p, CF_REASON_CONTROL,
                     "a string may not contain a raw control "
                     "character");
             return (size_t)-1;
@@ -254,19 +260,19 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
                 dst[n] = (char)c;
             }
             ++n;
-            ++s->p;
+            ++s->t.p;
             continue;
         }
-        ++s->p;
-        if (s->p >= s->end) {
-            js_fail(s, s->p, CF_REASON_TRUNCATED, "escape at end of input");
+        ++s->t.p;
+        if (s->t.p >= s->t.end) {
+            js_fail(s, s->t.p, CF_REASON_TRUNCATED, "escape at end of input");
             return (size_t)-1;
         }
         if (!js_escape(s, dst, cap, &n)) {
             return (size_t)-1;
         }
     }
-    js_fail(s, s->p, CF_REASON_TRUNCATED, "string is not closed");
+    js_fail(s, s->t.p, CF_REASON_TRUNCATED, "string is not closed");
     return (size_t)-1;
 }
 
@@ -296,19 +302,19 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
 
     for (;;) {
         cf_u32      cp = 0;
-        const char* at = s->p;
+        const char* at = s->t.p;
 
-        if (s->p < s->end && *s->p == '\\') {
+        if (s->t.p < s->t.end && *s->t.p == '\\') {
             cf_text_esc r;
 
-            cf_text_esc_decode(&js5_name_family, s->p + 1, s->end, &r);
+            cf_text_esc_decode(&js5_name_family, s->t.p + 1, s->t.end, &r);
             if (r.kind != CF_ESC_CP && r.kind != CF_ESC_E_SCALAR) {
                 js_fail(s, at, CF_REASON_ESCAPE,
                         "an escape in a name is \\"
                         "u and four hexadecimal digits");
                 return (size_t)-1;
             }
-            s->p += 1 + r.used;
+            s->t.p += 1 + r.used;
             cp = r.cp;
             if (r.kind != CF_ESC_CP || !js5_is_id(cp, first)) {
                 js_fail(s, at, CF_REASON_ESCAPE,
@@ -316,11 +322,11 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
                 return (size_t)-1;
             }
         } else {
-            size_t k = cf_text_utf8_decode(s->p, s->end, &cp);
+            size_t k = cf_text_utf8_decode(s->t.p, s->t.end, &cp);
             if (k == 0 || !js5_is_id(cp, first)) {
                 break;
             }
-            s->p += k;
+            s->t.p += k;
         }
         if (!js_put_cp(s, dst, cap, &n, cp)) {
             return (size_t)-1;
@@ -328,7 +334,7 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
         first = CF_FALSE;
     }
     if (first) {
-        js_fail(s, s->p, CF_REASON_SYNTAX, "expected a member name");
+        js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a member name");
         return (size_t)-1;
     }
     if (dst != NULL && n < cap) {
@@ -337,14 +343,14 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
     return n;
 }
 
-/* A decimal number's text, start to s->p, as a value. JSON has one
+/* A decimal number's text, start to s->t.p, as a value. JSON has one
    numeric type; ConfigForge has two. The rule is mechanical rather than
    a guess: a fractional part or an exponent makes it real, and an
    integer that does not fit becomes real with the loss recorded rather
    than silently wrapping. */
 static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
                                cf_value* v) {
-    size_t len = (size_t)(s->p - start);
+    size_t len = (size_t)(s->t.p - start);
 
     if (!is_real) {
         cf_i64 i;
@@ -386,7 +392,7 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
 }
 
 static cf_bool js_number(js_scan* s, cf_value* v) {
-    const char* start   = s->p;
+    const char* start   = s->t.p;
     cf_bool     is_real = CF_FALSE;
 
     /* RFC 8259, section 6, and nothing looser - the JSON Test Suite
@@ -395,68 +401,69 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
            int    = "0" / digit1-9 *DIGIT
            frac   = "." 1*DIGIT
            exp    = ("e" / "E") [ "-" / "+" ] 1*DIGIT */
-    if (s->p < s->end && *s->p == '-') {
-        ++s->p;
+    if (s->t.p < s->t.end && *s->t.p == '-') {
+        ++s->t.p;
     }
-    if (s->p >= s->end || !cf_is_digit((unsigned char)*s->p)) {
-        return js_fail(s, start, (s->p == start) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
-                       (s->p == start) ? "expected a value" : "malformed number");
+    if (s->t.p >= s->t.end || !cf_is_digit((unsigned char)*s->t.p)) {
+        return js_fail(s, start,
+                       (s->t.p == start) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
+                       (s->t.p == start) ? "expected a value" : "malformed number");
     }
-    if (*s->p == '0') {
-        ++s->p;
-        if (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
+    if (*s->t.p == '0') {
+        ++s->t.p;
+        if (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: a leading zero");
         }
     } else {
-        while (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
-            ++s->p;
+        while (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
+            ++s->t.p;
         }
     }
-    if (s->p < s->end && *s->p == '.') {
+    if (s->t.p < s->t.end && *s->t.p == '.') {
         is_real = CF_TRUE;
-        ++s->p;
-        if (s->p >= s->end || !cf_is_digit((unsigned char)*s->p)) {
+        ++s->t.p;
+        if (s->t.p >= s->t.end || !cf_is_digit((unsigned char)*s->t.p)) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: no digit after the point");
         }
-        while (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
-            ++s->p;
+        while (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
+            ++s->t.p;
         }
     }
-    if (s->p < s->end && (*s->p == 'e' || *s->p == 'E')) {
+    if (s->t.p < s->t.end && (*s->t.p == 'e' || *s->t.p == 'E')) {
         is_real = CF_TRUE;
-        ++s->p;
-        if (s->p < s->end && (*s->p == '+' || *s->p == '-')) {
-            ++s->p;
+        ++s->t.p;
+        if (s->t.p < s->t.end && (*s->t.p == '+' || *s->t.p == '-')) {
+            ++s->t.p;
         }
-        if (s->p >= s->end || !cf_is_digit((unsigned char)*s->p)) {
+        if (s->t.p >= s->t.end || !cf_is_digit((unsigned char)*s->t.p)) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: no digit in the exponent");
         }
-        while (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
-            ++s->p;
+        while (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
+            ++s->t.p;
         }
     }
     return js_number_value(s, start, is_real, v);
 }
 
-/* A hexadecimal integer, s->p on its first digit: an integer where it
+/* A hexadecimal integer, s->t.p on its first digit: an integer where it
    fits, else real, as a decimal one is. */
 static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) {
-    const char* digits = s->p;
+    const char* digits = s->t.p;
     cf_u64      mag    = 0;
     cf_bool     over   = CF_FALSE;
 
-    while (s->p < s->end && cf_text_hex_value((unsigned char)*s->p) >= 0) {
+    while (s->t.p < s->t.end && cf_text_hex_value((unsigned char)*s->t.p) >= 0) {
         if (mag > (CF_U64_MAX >> 4)) {
             over = CF_TRUE;
         } else {
-            mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
+            mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->t.p);
         }
-        ++s->p;
+        ++s->t.p;
     }
-    if (s->p == digits) {
+    if (s->t.p == digits) {
         return js_fail(s, start, CF_REASON_NUMBER,
                        "malformed number: no hexadecimal digit");
     }
@@ -469,14 +476,14 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
         return CF_TRUE;
     }
     if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
-        cf_value_text(v, start, (size_t)(s->p - start));
+        cf_value_text(v, start, (size_t)(s->t.p - start));
         return CF_TRUE;
     }
 #if CF_WITH_REAL
     {
         double      d = 0.0;
         const char* p;
-        for (p = digits; p < s->p; ++p) {
+        for (p = digits; p < s->t.p; ++p) {
             int digit = cf_text_hex_value((unsigned char)*p);
             d         = d * 16.0 + (double)digit;
         }
@@ -494,71 +501,172 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
    are their text, as TOML's inf and nan are: the library holds no value
    that is not finite, so a key defined as real refuses one by name. */
 static cf_bool js5_number(js_scan* s, cf_value* v, cf_bool* textual) {
-    const char* start   = s->p;
+    const char* start   = s->t.p;
     cf_bool     neg     = CF_FALSE;
     cf_bool     is_real = CF_FALSE;
     cf_bool     any     = CF_FALSE;
     size_t      left;
 
-    if (*s->p == '+' || *s->p == '-') {
-        neg = (*s->p == '-') ? CF_TRUE : CF_FALSE;
-        ++s->p;
+    if (*s->t.p == '+' || *s->t.p == '-') {
+        neg = (*s->t.p == '-') ? CF_TRUE : CF_FALSE;
+        ++s->t.p;
     }
-    left = (size_t)(s->end - s->p);
-    if ((left >= 8 && memcmp(s->p, "Infinity", 8) == 0) ||
-        (left >= 3 && memcmp(s->p, "NaN", 3) == 0)) {
-        s->p += (*s->p == 'I') ? 8 : 3;
+    left = (size_t)(s->t.end - s->t.p);
+    if ((left >= 8 && memcmp(s->t.p, "Infinity", 8) == 0) ||
+        (left >= 3 && memcmp(s->t.p, "NaN", 3) == 0)) {
+        s->t.p += (*s->t.p == 'I') ? 8 : 3;
         *textual = CF_TRUE;
-        cf_value_text(v, start, (size_t)(s->p - start));
+        cf_value_text(v, start, (size_t)(s->t.p - start));
         return CF_TRUE;
     }
-    if (left >= 2 && s->p[0] == '0' && (s->p[1] == 'x' || s->p[1] == 'X')) {
-        s->p += 2;
+    if (left >= 2 && s->t.p[0] == '0' && (s->t.p[1] == 'x' || s->t.p[1] == 'X')) {
+        s->t.p += 2;
         return js5_hex(s, start, neg, v);
     }
-    if (s->p < s->end && *s->p == '0') {
-        ++s->p;
+    if (s->t.p < s->t.end && *s->t.p == '0') {
+        ++s->t.p;
         any = CF_TRUE;
-        if (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
+        if (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: a leading zero");
         }
     } else {
-        while (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
-            ++s->p;
+        while (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
+            ++s->t.p;
             any = CF_TRUE;
         }
     }
-    if (s->p < s->end && *s->p == '.') {
+    if (s->t.p < s->t.end && *s->t.p == '.') {
         is_real = CF_TRUE;
-        ++s->p;
-        while (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
-            ++s->p;
+        ++s->t.p;
+        while (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
+            ++s->t.p;
             any = CF_TRUE;
         }
     }
     if (!any) {
-        return js_fail(s, start, (s->p == start) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
-                       (s->p == start) ? "expected a value" : "malformed number");
+        return js_fail(s, start,
+                       (s->t.p == start) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
+                       (s->t.p == start) ? "expected a value" : "malformed number");
     }
-    if (s->p < s->end && (*s->p == 'e' || *s->p == 'E')) {
+    if (s->t.p < s->t.end && (*s->t.p == 'e' || *s->t.p == 'E')) {
         is_real = CF_TRUE;
-        ++s->p;
-        if (s->p < s->end && (*s->p == '+' || *s->p == '-')) {
-            ++s->p;
+        ++s->t.p;
+        if (s->t.p < s->t.end && (*s->t.p == '+' || *s->t.p == '-')) {
+            ++s->t.p;
         }
-        if (s->p >= s->end || !cf_is_digit((unsigned char)*s->p)) {
+        if (s->t.p >= s->t.end || !cf_is_digit((unsigned char)*s->t.p)) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: no digit in the exponent");
         }
-        while (s->p < s->end && cf_is_digit((unsigned char)*s->p)) {
-            ++s->p;
+        while (s->t.p < s->t.end && cf_is_digit((unsigned char)*s->t.p)) {
+            ++s->t.p;
         }
     }
     return js_number_value(s, start, is_real, v);
 }
 
 static cf_bool js_value(js_scan* s, const char* name, size_t nlen);
+
+enum {
+    JS_IN_ESC    = 1u,
+    JS_IN_CR     = 2u,
+    JS_IN_BODY   = 4u, /* past the opening quote */
+    JS_IN_JSON5  = 8u,
+    JS_IN_SINGLE = 16u
+};
+
+/* A quoted string ends after its quote, or after the byte that may not be in it:
+   what a missing quote makes of the rest of the document is not gathered. */
+static cf_bool js_string_ends(const char* p, size_t n, size_t* i, unsigned* state) {
+    const char quote = ((*state & JS_IN_SINGLE) != 0u) ? '\'' : '"';
+    size_t     k     = *i;
+
+    if (n != 0 && (*state & JS_IN_BODY) == 0u) {
+        *state |= (unsigned)JS_IN_BODY;
+        ++k;
+    }
+    while (k < n) {
+        const char c = p[k];
+
+        if ((*state & (JS_IN_ESC | JS_IN_CR)) != 0u) {
+            /* A continuation's break may be two bytes. */
+            if ((*state & JS_IN_CR) == 0u) {
+                *state = (*state & ~(unsigned)JS_IN_ESC) |
+                         ((c == '\r') ? (unsigned)JS_IN_CR : 0u);
+                ++k;
+                continue;
+            }
+            *state &= ~(unsigned)JS_IN_CR;
+            if (c == '\n') {
+                ++k;
+                continue;
+            }
+        }
+        if (c == '\\') {
+            *state |= (unsigned)JS_IN_ESC;
+        } else if (c == quote || c == '\n' ||
+                   ((*state & JS_IN_JSON5) != 0u ? c == '\r'
+                                                 : (unsigned char)c < 0x20u)) {
+            *i = k + 1u;
+            return CF_TRUE;
+        } else {
+            k += cf_text_plain(p + k, n - k, quote);
+            if (k < n && p[k] == c) {
+                ++k;
+            }
+            continue;
+        }
+        ++k;
+    }
+    *i = k;
+    return CF_FALSE;
+}
+
+/* A number, a word or an unquoted name ends before a byte that none of them
+   holds. Past ASCII it is a character that is looked at, whole.
+   NOLINTNEXTLINE(readability-non-const-parameter): `state` as js_string_ends has it */
+static cf_bool js_word_ends(const char* p, size_t n, size_t* i, unsigned* state) {
+    (void)state;
+    for (; *i < n; ++*i) {
+        const unsigned char c = (unsigned char)p[*i];
+
+        if (c >= 0x80u) {
+            cf_u32       cp = 0;
+            const size_t k  = cf_text_utf8_decode(p + *i, p + n, &cp);
+
+            if (k == 0) {
+                return CF_FALSE;
+            }
+            if (cf_text_is_ecma_space(cp)) {
+                return CF_TRUE;
+            }
+            *i += k - 1u;
+        } else if (!(cf_is_digit(c) || (c >= 'a' && c <= 'z') ||
+                     (c >= 'A' && c <= 'Z') || c == '+' || c == '-' || c == '.' ||
+                     c == '_' || c == '$' || c == '\\')) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* A stream's name or value at s->t.p, whole in hand but for a container. */
+static cf_bool js_hold(js_scan* s) {
+    const unsigned mode = s->json5 ? (unsigned)JS_IN_JSON5 : 0u;
+
+    if (*s->t.p == '{' || *s->t.p == '[') {
+        return CF_TRUE;
+    }
+    if (*s->t.p == '"') {
+        return cfi_text_hold(&s->t, s->out, js_string_ends, mode, s->err);
+    }
+    if (s->json5 && *s->t.p == '\'') {
+        return cfi_text_hold(&s->t, s->out, js_string_ends, mode | JS_IN_SINGLE,
+                             s->err);
+    }
+    return cfi_text_hold(&s->t, s->out, js_word_ends, 0u, s->err);
+}
 
 /* Before a member or an element: past white space and the comma that
    separates them, with *done set where the container closes. JSON5
@@ -569,30 +677,30 @@ static cf_bool js_between(js_scan* s, cf_bool* first, char close, const char* un
     if (!js_space(s)) {
         return CF_FALSE;
     }
-    if (s->p >= s->end) {
-        return js_fail(s, s->p, CF_REASON_TRUNCATED, unclosed);
+    if (s->t.p >= s->t.end) {
+        return js_fail(s, s->t.p, CF_REASON_TRUNCATED, unclosed);
     }
-    if (*s->p == close) {
-        ++s->p;
+    if (*s->t.p == close) {
+        ++s->t.p;
         *done = CF_TRUE;
         return CF_TRUE;
     }
     if (!*first) {
-        if (*s->p != ',') {
-            return js_fail(s, s->p, CF_REASON_SYNTAX, expected);
+        if (*s->t.p != ',') {
+            return js_fail(s, s->t.p, CF_REASON_SYNTAX, expected);
         }
-        ++s->p;
+        ++s->t.p;
         if (!js_space(s)) {
             return CF_FALSE;
         }
-        if (s->p >= s->end) {
-            return js_fail(s, s->p, CF_REASON_TRUNCATED, unclosed);
+        if (s->t.p >= s->t.end) {
+            return js_fail(s, s->t.p, CF_REASON_TRUNCATED, unclosed);
         }
-        if (*s->p == close) {
+        if (*s->t.p == close) {
             if (!s->json5) {
-                return js_fail(s, s->p, CF_REASON_SYNTAX, "trailing comma");
+                return js_fail(s, s->t.p, CF_REASON_SYNTAX, "trailing comma");
             }
-            ++s->p;
+            ++s->t.p;
             *done = CF_TRUE;
             return CF_TRUE;
         }
@@ -608,15 +716,19 @@ static cf_bool js_between(js_scan* s, cf_bool* first, char close, const char* un
 static size_t js_member_name(js_scan* s) {
     const char*   start;
     cf_text_track saved;
-    cf_bool       quoted = (*s->p == '"' || *s->p == '\'') ? CF_TRUE : CF_FALSE;
+    cf_bool       quoted = (*s->t.p == '"' || *s->t.p == '\'') ? CF_TRUE : CF_FALSE;
     size_t        n;
+
+    if (cfi_streamed(s->t.w) && !js_hold(s)) {
+        return (size_t)-1;
+    }
 
     if (s->klimit <= (size_t)CF_KEY_MAX - 1u) {
         return (s->json5 && !quoted) ? js5_name(s, s->kbuf, s->kcap)
                                      : js_string(s, s->kbuf, s->kcap);
     }
-    start = s->p;
-    saved = s->tr;
+    start = s->t.p;
+    saved = s->t.tr;
     n     = (s->json5 && !quoted) ? js5_name(s, NULL, (size_t)-1)
                                   : js_string(s, NULL, (size_t)-1);
     if (n == (size_t)-1) {
@@ -631,8 +743,8 @@ static size_t js_member_name(js_scan* s) {
                      "no room to decode a JSON member name");
         return (size_t)-1;
     }
-    s->p  = start;
-    s->tr = saved;
+    s->t.p  = start;
+    s->t.tr = saved;
     return (s->json5 && !quoted) ? js5_name(s, s->kbuf, s->kcap)
                                  : js_string(s, s->kbuf, s->kcap);
 }
@@ -642,12 +754,12 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     cf_bool done  = CF_FALSE;
 
     if (++s->depth > JS_MAX_DEPTH) {
-        return js_fail(s, s->p, CF_REASON_DEPTH, "nesting is too deep");
+        return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!s->out->begin_table(s->out->ctx, name, nlen)) {
-        return js_fail(s, s->p, CF_REASON_KEY, "key is not valid");
+        return js_fail(s, s->t.p, CF_REASON_KEY, "key is not valid");
     }
-    ++s->p; /* '{' */
+    ++s->t.p; /* '{' */
     for (;;) {
         size_t klen;
         if (!js_between(s, &first, '}', "object is not closed", "expected ',' or '}'",
@@ -661,10 +773,10 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
         if (klen == (size_t)-1 || !js_space(s)) {
             return CF_FALSE;
         }
-        if (s->p >= s->end || *s->p != ':') {
-            return js_fail(s, s->p, CF_REASON_SYNTAX, "expected ':'");
+        if (s->t.p >= s->t.end || *s->t.p != ':') {
+            return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
         }
-        ++s->p;
+        ++s->t.p;
         {
             /* The member name has to survive the nested parse, which
                reuses the scratch buffer for the next string. */
@@ -687,7 +799,7 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     --s->depth;
     return s->out->end(s->out->ctx)
                ? CF_TRUE
-               : js_fail(s, s->p, CF_REASON_STORAGE, "sink refused");
+               : js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
 }
 
 static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
@@ -695,12 +807,12 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     cf_bool done  = CF_FALSE;
 
     if (++s->depth > JS_MAX_DEPTH) {
-        return js_fail(s, s->p, CF_REASON_DEPTH, "nesting is too deep");
+        return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!s->out->begin_array(s->out->ctx, name, nlen)) {
-        return js_fail(s, s->p, CF_REASON_KEY, "key is not valid");
+        return js_fail(s, s->t.p, CF_REASON_KEY, "key is not valid");
     }
-    ++s->p; /* '[' */
+    ++s->t.p; /* '[' */
     for (;;) {
         if (!js_between(s, &first, ']', "array is not closed", "expected ',' or ']'",
                         &done)) {
@@ -716,7 +828,7 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     --s->depth;
     return s->out->end(s->out->ctx)
                ? CF_TRUE
-               : js_fail(s, s->p, CF_REASON_STORAGE, "sink refused");
+               : js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
 }
 
 static cf_bool js_text_scalar(js_scan* s, const char* name, size_t nlen,
@@ -730,7 +842,7 @@ static cf_bool js_text_scalar(js_scan* s, const char* name, size_t nlen,
     return s->out->scalar(s->out->ctx, name, nlen, &v, CF_FALSE, at)
                ? CF_TRUE
                : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
-                                 (size_t)(start - s->begin), CF_REASON_KEY,
+                                 cfi_text_offset(&s->t, start), CF_REASON_KEY,
                                  "key is not valid");
 }
 
@@ -741,9 +853,9 @@ static cf_bool js_text_scalar(js_scan* s, const char* name, size_t nlen,
    NUL lands where the closing quote was. */
 static cf_bool js_text_insitu(js_scan* s, const char* name, size_t nlen,
                               const cf_loc* at) {
-    const char* start = s->p;
-    char*       text  = s->wbase + (start + 1 - s->begin);
-    size_t      n     = js_string(s, text, (size_t)(s->end - start));
+    const char* start = s->t.p;
+    char*       text  = s->wbase + (start + 1 - s->t.base);
+    size_t      n     = js_string(s, text, (size_t)(s->t.end - start));
 
     if (n == (size_t)-1) {
         return CF_FALSE;
@@ -754,11 +866,12 @@ static cf_bool js_text_insitu(js_scan* s, const char* name, size_t nlen,
 
 /* A string value: measured, then decoded where it fits. */
 static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
-    const char* start = s->p;
-    char        local[256];
-    char*       text     = local;
-    char*       reserved = NULL;
-    size_t      n;
+    const char*         start = s->t.p;
+    const cf_text_track saved = s->t.tr;
+    char                local[256];
+    char*               text     = local;
+    char*               reserved = NULL;
+    size_t              n;
 
 #if CF_WITH_INSITU
     if (s->wbase != NULL) {
@@ -778,7 +891,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     if (n >= sizeof local) {
         if (!cfi_doc_sink_has_text(s->out)) {
             return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
-                                   (size_t)(start - s->begin), CF_REASON_STORAGE,
+                                   cfi_text_offset(&s->t, start), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
         }
         reserved = s->out->reserve_text(s->out->ctx, n + 1);
@@ -791,7 +904,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     /* Every strict JSON escape shrinks, so equal lengths prove the
        validated payload is already decoded. Keep the sink's NUL/storage
        contract; JSON5 can have continuations and uses its original path. */
-    if ((s->json5 == CF_FALSE) && (&start[n] == &s->p[-2])) {
+    if ((s->json5 == CF_FALSE) && (&start[n] == &s->t.p[-2])) {
         if (n < sizeof local) {
             (void)memmove(local, &start[1], n);
             local[n] = '\0';
@@ -801,9 +914,8 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
         }
     } else {
         /* Measuring counted the lines a continuation holds: count again. */
-        s->p             = start;
-        s->tr.line       = at->line;
-        s->tr.line_start = start - (at->col - 1u);
+        s->t.p  = start;
+        s->t.tr = saved;
         if (js_string(s, text, n + 1) == (size_t)-1) {
             return CF_FALSE;
         }
@@ -820,13 +932,16 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
     if (!js_space(s)) {
         return CF_FALSE;
     }
-    if (s->p >= s->end) {
-        return js_fail(s, s->p, CF_REASON_SYNTAX, "expected a value");
+    if (s->t.p >= s->t.end) {
+        return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
     }
-    start = s->p;
+    if (cfi_streamed(s->t.w) && !js_hold(s)) {
+        return CF_FALSE;
+    }
+    start = s->t.p;
     js_loc(s, start, &at);
 
-    switch (*s->p) {
+    switch (*s->t.p) {
     case '{':
         return js_object(s, name, nlen);
     case '[':
@@ -835,31 +950,31 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         return js_text(s, name, nlen, &at);
 
     case 't':
-        if ((size_t)(s->end - s->p) < 4 || memcmp(s->p, "true", 4) != 0) {
+        if ((size_t)(s->t.end - s->t.p) < 4 || memcmp(s->t.p, "true", 4) != 0) {
             return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
         }
-        s->p += 4;
+        s->t.p += 4;
         cf_value_bool(&v, CF_TRUE);
         break;
 
     case 'f':
-        if ((size_t)(s->end - s->p) < 5 || memcmp(s->p, "false", 5) != 0) {
+        if ((size_t)(s->t.end - s->t.p) < 5 || memcmp(s->t.p, "false", 5) != 0) {
             return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
         }
-        s->p += 5;
+        s->t.p += 5;
         cf_value_bool(&v, CF_FALSE);
         break;
 
     case 'n':
-        if ((size_t)(s->end - s->p) < 4 || memcmp(s->p, "null", 4) != 0) {
+        if ((size_t)(s->t.end - s->t.p) < 4 || memcmp(s->t.p, "null", 4) != 0) {
             return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
         }
-        s->p += 4;
+        s->t.p += 4;
         cf_value_null(&v);
         break;
 
     default:
-        if (s->json5 && *s->p == '\'') {
+        if (s->json5 && *s->t.p == '\'') {
             return js_text(s, name, nlen, &at);
         }
         cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
@@ -870,14 +985,14 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
     }
 #ifdef CF_PROJECTION_PILOT
     if (s->probe != NULL && s->probe->note_int != NULL && v.type == CF_TYPE_INT) {
-        s->probe->note_int(s->out->ctx, name, nlen, (size_t)(start - s->begin),
-                           (size_t)(s->p - start));
+        s->probe->note_int(s->out->ctx, name, nlen, cfi_text_offset(&s->t, start),
+                           (size_t)(s->t.p - start));
     }
 #endif
     if (!textual &&
         (v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL || v.type == CF_TYPE_TEXT)) {
         /* The literal goes with the value, or is it (D-241). */
-        return cf_sink_number(s->out, name, nlen, &v, start, (size_t)(s->p - start),
+        return cf_sink_number(s->out, name, nlen, &v, start, (size_t)(s->t.p - start),
                               &at)
                    ? CF_TRUE
                    : js_fail(s, start, CF_REASON_KEY, "key is not valid");
@@ -885,6 +1000,53 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
                : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+}
+
+static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool json5) {
+    s->out     = out;
+    s->err     = err;
+    s->depth   = 0;
+    s->json5   = json5;
+    s->kbuf    = s->scratch;
+    s->kcap    = sizeof s->scratch;
+    s->klimit  = cf_sink_key_limit(out);
+    s->numbers = cfi_sink_numbers(out);
+}
+
+/* To the document's '{'. */
+static cf_bool js_top(js_scan* s) {
+    if (!js_space(s)) {
+        return CF_FALSE;
+    }
+    if (s->t.p >= s->t.end) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->file, "%s: the document is empty",
+                     s->file);
+        cf_error_place_at(s->err, CF_REASON_EMPTY, 0, 0,
+                          cfi_text_offset(&s->t, s->t.p));
+        return CF_FALSE;
+    }
+    if (*s->t.p != '{') {
+        return js_fail(s, s->t.p, CF_REASON_TOP_LEVEL,
+                       "a configuration document must be an object");
+    }
+    return CF_TRUE;
+}
+
+/* Nothing but white space after it. */
+static cf_bool js_bottom(js_scan* s) {
+    if (!js_space(s)) {
+        return CF_FALSE;
+    }
+    return (s->t.p == s->t.end) ? CF_TRUE
+                                : js_fail(s, s->t.p, CF_REASON_TRAILING,
+                                          "trailing text after the document");
+}
+
+/* The document, its text at s->t. */
+static cf_bool js_document(js_scan* s, const cf_doc_sink* out, cf_error* err,
+                           cf_bool json5) {
+    js_start(s, out, err, json5);
+    return (js_top(s) && js_object(s, NULL, 0) && js_bottom(s)) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
@@ -899,42 +1061,51 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     s.probe = probe;
 #endif
 
-    s.p     = in->p + cf_blob_skip_bom(in);
-    s.begin = in->p;
-    s.end   = in->p + in->n;
+    cfi_text_open(&s.t, in);
     s.file  = (in->name != NULL) ? in->name : json5 ? "<json5>" : "<json>";
-    cf_text_track_init(&s.tr, s.p);
-    s.out     = out;
-    s.err     = err;
-    s.depth   = 0;
-    s.json5   = json5;
-    s.wbase   = wbase;
-    s.kbuf    = s.scratch;
-    s.kcap    = sizeof s.scratch;
-    s.klimit  = cf_sink_key_limit(out);
-    s.numbers = cfi_sink_numbers(out);
-
-    if (!js_space(&s)) {
-        return CF_FALSE;
-    }
-    if (s.p >= s.end) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s.file, "%s: the document is empty",
-                     s.file);
-        cf_error_place_at(err, CF_REASON_EMPTY, 0, 0, (size_t)(s.p - s.begin));
-        return CF_FALSE;
-    }
-    if (*s.p != '{') {
-        return js_fail(&s, s.p, CF_REASON_TOP_LEVEL,
-                       "a configuration document must be an object");
-    }
-    if (!js_object(&s, NULL, 0) || !js_space(&s)) {
-        return CF_FALSE;
-    }
-    if (s.p != s.end) {
-        return js_fail(&s, s.p, CF_REASON_TRAILING, "trailing text after the document");
-    }
-    return CF_TRUE;
+    s.wbase = wbase;
+    return js_document(&s, out, err, json5);
 }
+
+#if CF_WITH_STREAM
+/* The same document from a feed. */
+static cf_bool js_decode_feed(cf_feed* in, const cf_doc_sink* out, cf_error* err,
+                              cf_bool json5) {
+    cfi_window w;
+    js_scan    s;
+#ifdef CF_PROJECTION_PILOT
+    s.probe = NULL;
+#endif
+
+    if (!cfi_window_sink(&w, in, out, err)) {
+        return CF_FALSE;
+    }
+    cfi_window_utf8(&w);
+    if (!cfi_text_stream(&s.t, &w)) {
+        return CF_FALSE;
+    }
+    s.file  = (in->name != NULL) ? in->name : "<feed>";
+    s.wbase = NULL;
+    return js_document(&s, out, err, json5);
+}
+
+static cf_bool json_decode_stream(const cf_codec* self, cf_feed* in,
+                                  const cf_doc_sink* out, cf_error* err) {
+    (void)self;
+    return js_decode_feed(in, out, err, CF_FALSE);
+}
+
+static cf_bool json5_decode_stream(const cf_codec* self, cf_feed* in,
+                                   const cf_doc_sink* out, cf_error* err) {
+    (void)self;
+    return js_decode_feed(in, out, err, CF_TRUE);
+}
+#define JSON_STREAM json_decode_stream
+#define JSON5_STREAM json5_decode_stream
+#else
+#define JSON_STREAM NULL
+#define JSON5_STREAM NULL
+#endif
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     return js_decode(in, out, err, CF_FALSE, NULL
@@ -979,6 +1150,332 @@ cf_bool cfi_json_decode_insitu(char* buf, size_t n, const char* name,
 }
 #endif
 
+#if CF_WITH_LAZY
+/* ------------------------------------------------------------------ *
+ * A lazy read (D-180): the structure by the same steps as above, with a
+ * value stepped over where js_value reads it.
+ * ------------------------------------------------------------------ */
+
+static void js_lazy_scan(js_scan* s, const cf_blob* in, cf_bool json5, cf_error* err) {
+#ifdef CF_PROJECTION_PILOT
+    s->probe = NULL;
+#endif
+    cfi_text_open(&s->t, in);
+    s->file  = (in->name != NULL) ? in->name : json5 ? "<json5>" : "<json>";
+    s->wbase = NULL;
+    js_start(s, NULL, err, json5);
+}
+
+/* Past a string. Where it ends is structure: what ends it wrongly is refused
+   here, and an escape is looked at when the string is asked for. */
+static cf_bool js_lazy_string(js_scan* s) {
+    const char quote = *s->t.p++;
+
+    while (s->t.p < s->t.end) {
+        unsigned char c;
+
+        s->t.p += cf_text_plain(s->t.p, (size_t)(s->t.end - s->t.p), quote);
+        if (s->t.p >= s->t.end) {
+            break;
+        }
+        c = (unsigned char)*s->t.p;
+        if (c == (unsigned char)quote) {
+            ++s->t.p;
+            return CF_TRUE;
+        }
+        if (c == '\n' || (s->json5 && c == '\r')) {
+            return js_fail(s, s->t.p, CF_REASON_CONTROL,
+                           "a string may not contain a raw newline");
+        }
+        if (c < 0x20u && !s->json5) {
+            return js_fail(s, s->t.p, CF_REASON_CONTROL,
+                           "a string may not contain a raw control "
+                           "character");
+        }
+        ++s->t.p; /* a backslash, DEL, or a control byte in JSON5 */
+        if (c != '\\') {
+            continue;
+        }
+        if (s->t.p >= s->t.end) {
+            return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "escape at end of input");
+        }
+        if (s->json5) {
+            cf_text_esc r;
+
+            cf_text_esc_decode(&js5_family, s->t.p, s->t.end, &r);
+            if (r.kind == CF_ESC_BREAK) {
+                s->t.p += r.used;
+                cf_text_track_line(&s->t.tr, s->t.p);
+                continue;
+            }
+        } else if ((unsigned char)*s->t.p < 0x20u) {
+            return js_fail(s, s->t.p, CF_REASON_ESCAPE, "unknown escape");
+        } else {
+            /* the byte may be a quote, and is stepped over */
+        }
+        ++s->t.p;
+    }
+    return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "string is not closed");
+}
+
+/* Past a number or a word, malformed or not, that begins at `at`. */
+static size_t js_lazy_word(const js_scan* s, const char* at) {
+    unsigned state = 0u;
+    size_t   n     = 0;
+
+    (void)js_word_ends(at, (size_t)(s->t.end - at), &n, &state);
+    return n;
+}
+
+/* A member's name and its colon, to its value. */
+static cf_bool js_lazy_name(js_scan* s, cfi_lazy_index* ix) {
+    const cf_bool quoted = (*s->t.p == '"' || *s->t.p == '\'') ? CF_TRUE : CF_FALSE;
+    size_t        n;
+
+    if (!cfi_lazy_add(ix, (unsigned)CFI_LAZY_NAME, cfi_text_offset(&s->t, s->t.p))) {
+        return CF_FALSE;
+    }
+    n = (s->json5 && !quoted) ? js5_name(s, NULL, (size_t)-1)
+                              : js_string(s, NULL, (size_t)-1);
+    if (n == (size_t)-1 || !js_space(s)) {
+        return CF_FALSE;
+    }
+    if (s->t.p >= s->t.end || *s->t.p != ':') {
+        return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
+    }
+    ++s->t.p;
+    if (!js_space(s)) {
+        return CF_FALSE;
+    }
+    return (s->t.p < s->t.end)
+               ? CF_TRUE
+               : js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
+}
+
+/* The whole structure into `ix`; or, without one, to the value at `stop`, which
+   leaves s->t.tr at its line. */
+static cf_bool js_lazy_walk(js_scan* s, cfi_lazy_index* ix, const char* stop) {
+    char    close[JS_MAX_DEPTH + 1] = {0};
+    int     depth                   = 0;
+    cf_bool first                   = CF_TRUE;
+    cf_bool done                    = CF_FALSE;
+
+    if (!js_top(s)) {
+        return CF_FALSE;
+    }
+    do {
+        const char*  start = s->t.p;
+        const char   c     = *start;
+        const size_t at    = cfi_text_offset(&s->t, start);
+
+        if (c == '{' || c == '[') {
+            if (depth >= JS_MAX_DEPTH) {
+                return js_fail(s, start, CF_REASON_DEPTH, "nesting is too deep");
+            }
+            ++depth;
+            close[depth] = (c == '{') ? '}' : ']';
+            if (!cfi_lazy_add(
+                    ix, (unsigned)((c == '{') ? CFI_LAZY_TABLE : CFI_LAZY_ARRAY), at)) {
+                return CF_FALSE;
+            }
+            ++s->t.p;
+            first = CF_TRUE;
+        } else if (start == stop) {
+            return CF_TRUE;
+        } else {
+            if (!cfi_lazy_add(ix, (unsigned)CFI_LAZY_SCALAR, at)) {
+                return CF_FALSE;
+            }
+            if (c == '"' || (s->json5 && c == '\'')) {
+                if (!js_lazy_string(s)) {
+                    return CF_FALSE;
+                }
+            } else {
+                s->t.p += js_lazy_word(s, start);
+                if (s->t.p == start) {
+                    return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
+                }
+            }
+        }
+        /* To the next value, past every bracket that closes. */
+        do {
+            const cf_bool table = (close[depth] == '}') ? CF_TRUE : CF_FALSE;
+
+            if (!js_between(s, &first, close[depth],
+                            table ? "object is not closed" : "array is not closed",
+                            table ? "expected ',' or '}'" : "expected ',' or ']'",
+                            &done)) {
+                return CF_FALSE;
+            }
+            if (done) {
+                cfi_lazy_close(ix);
+                --depth;
+                first = CF_FALSE;
+            } else if (table && !js_lazy_name(s, ix)) {
+                return CF_FALSE;
+            } else {
+                /* an element, or the member's value */
+            }
+        } while (done && depth > 0);
+    } while (depth > 0);
+    return js_bottom(s);
+}
+
+cf_bool cfi_json_lazy_index(const cf_blob* in, cf_bool json5, cfi_lazy_index* ix,
+                            cf_error* err) {
+    js_scan s;
+
+    js_lazy_scan(&s, in, json5, err);
+    return js_lazy_walk(&s, ix, NULL);
+}
+
+size_t cfi_json_lazy_name(const cf_blob* in, cf_bool json5, size_t at, char* buf,
+                          size_t cap) {
+    const char*   start  = in->p + at;
+    const cf_bool quoted = (*start == '"' || *start == '\'') ? CF_TRUE : CF_FALSE;
+    js_scan       s;
+    size_t        n;
+
+    js_lazy_scan(&s, in, json5, NULL);
+    s.t.p = start;
+    n     = quoted ? js_string(&s, NULL, (size_t)-1) : js5_name(&s, NULL, (size_t)-1);
+    if (n < cap) {
+        s.t.p = start;
+        (void)(quoted ? js_string(&s, buf, cap) : js5_name(&s, buf, cap));
+    }
+    return n;
+}
+
+/* The next `k` bytes of a name are `p`: the rest of what is looked for, or NULL. */
+static const char* js_lazy_same(const char* name, size_t* n, const char* p, size_t k) {
+    if (k > *n || memcmp(name, p, k) != 0) {
+        return NULL;
+    }
+    *n -= k;
+    return name + k;
+}
+
+cf_bool cfi_json_lazy_named(const cf_blob* in, cf_bool json5, size_t at,
+                            const char* name, size_t n) {
+    js_scan     s;
+    const char* p      = in->p + at;
+    const char* want   = name;
+    size_t      left   = n;
+    cf_bool     quoted = (*p == '"' || *p == '\'') ? CF_TRUE : CF_FALSE;
+    const char  quote  = *p;
+
+    if (quoted) {
+        ++p;
+        if (n != 0u && *p != *name && *p != '\\') {
+            return CF_FALSE; /* most names */
+        }
+    }
+    js_lazy_scan(&s, in, json5, NULL);
+    s.t.p = p;
+    /* The name was read when the document was opened: every escape is good. */
+    while (want != NULL) {
+        char   e[8];
+        size_t k = 0;
+
+        if (quoted) {
+            if (*s.t.p == quote) {
+                break;
+            }
+            k = (*s.t.p == '\\')
+                    ? 0u
+                    : cf_text_plain(s.t.p, (size_t)(s.t.end - s.t.p), quote);
+            if (k == 0u && *s.t.p != '\\') {
+                k = 1u; /* DEL, or a control byte in JSON5 */
+            }
+        } else if (*s.t.p != '\\') {
+            cf_u32 cp = 0;
+
+            k = cf_text_utf8_decode(s.t.p, s.t.end, &cp);
+            if (k == 0u || !js5_is_id(cp, CF_FALSE)) {
+                break;
+            }
+        } else {
+            /* an escape */
+        }
+        if (k != 0u) {
+            want = js_lazy_same(want, &left, s.t.p, k);
+            s.t.p += k;
+        } else {
+            ++s.t.p;
+            if (!js_escape(&s, e, sizeof e, &k)) {
+                return CF_FALSE;
+            }
+            want = js_lazy_same(want, &left, e, k);
+        }
+    }
+    return (want != NULL && left == 0u) ? CF_TRUE : CF_FALSE;
+}
+
+/* The value at s->t.p. */
+static cf_bool js_lazy_read(js_scan* s, cf_bool in_table, cf_arena* ar, cf_value* v,
+                            cf_doc_sink* sink) {
+    const char*  start = s->t.p;
+    cfi_lazy_got got;
+
+    if (*start == '"' || (s->json5 && *start == '\'')) {
+        const cf_text_track saved = s->t.tr;
+        const size_t        n     = js_string(s, NULL, (size_t)-1);
+        char*               text;
+
+        if (n == (size_t)-1) {
+            return CF_FALSE;
+        }
+        if (n + 2u == (size_t)(s->t.p - start)) {
+            cf_value_text(v, &start[1], n); /* no escape: each is longer */
+            return CF_TRUE;
+        }
+        text = (char*)cf_arena_alloc(ar, n + 1u);
+        if (text == NULL) {
+            return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
+                                "no room to decode a JSON string");
+        }
+        s->t.p  = start;
+        s->t.tr = saved;
+        if (js_string(s, text, n + 1u) == (size_t)-1) {
+            return CF_FALSE;
+        }
+        cf_value_text(v, text, n);
+        return CF_TRUE;
+    }
+    cfi_lazy_sink(&got, ar, sink);
+    got.slice = CF_TRUE; /* JSON5's Infinity and NaN */
+    s->out    = sink;
+    if (!js_value(s, NULL, 0)) {
+        return CF_FALSE;
+    }
+    if (s->t.p != start + js_lazy_word(s, start)) {
+        return js_fail(s, s->t.p, CF_REASON_SYNTAX,
+                       in_table ? "expected ',' or '}'" : "expected ',' or ']'");
+    }
+    *v = got.v;
+    return CF_TRUE;
+}
+
+cf_bool cfi_json_lazy_value(const cf_blob* in, cf_bool json5, size_t at,
+                            cf_bool in_table, cf_arena* ar, cf_value* v,
+                            cf_error* err) {
+    js_scan     s;
+    cf_doc_sink sink;
+
+    js_lazy_scan(&s, in, json5, NULL);
+    s.t.p = in->p + at;
+    if (js_lazy_read(&s, in_table, ar, v, &sink)) {
+        return CF_TRUE;
+    }
+    /* Again, from the document's start, for the line. */
+    js_lazy_scan(&s, in, json5, err);
+    return (js_lazy_walk(&s, NULL, in->p + at) &&
+            js_lazy_read(&s, in_table, ar, v, &sink))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+#endif /* CF_WITH_LAZY */
+
 #if CF_WITH_EMIT
 
 const cf_codec cf_codec_json = {sizeof(cf_codec),
@@ -991,7 +1488,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 sizeof(js_enc),
                                 NULL,
                                 NULL,
-                                NULL};
+                                JSON_STREAM};
 
 /* Written as JSON, which every JSON5 reader reads. */
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
@@ -1004,7 +1501,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  sizeof(js_enc),
                                  NULL,
                                  NULL,
-                                 NULL};
+                                 JSON5_STREAM};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -1017,7 +1514,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                NULL};
+                                JSON_STREAM};
 
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  "json5",
@@ -1028,7 +1525,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  0,
                                  NULL,
                                  NULL,
-                                 NULL};
+                                 JSON5_STREAM};
 
 #endif /* CF_WITH_EMIT */
 

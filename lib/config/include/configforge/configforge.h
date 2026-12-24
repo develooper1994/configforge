@@ -46,6 +46,7 @@
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
 #include "configforge/cf_lock.h"
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_edit.h"
 
 #ifdef __cplusplus
@@ -243,7 +244,8 @@ typedef struct cf_include_loader {
      size:       sizeof(cf_file_source_options), set by the init.
      format:     as cf_builder_file's: NULL is the name's extension, then the
                  content.
-     flags:      as cf_builder_file's (CF_OPTIONAL, the encoding bits); 0.
+     flags:      as cf_builder_file's (CF_OPTIONAL, CF_STREAM, the encoding
+                 bits); 0.
      extensions: CF_EXT_* bits; CF_EXT_REF by default: include and import off.
      max_depth:  how deep includes and imports nest; 16 by default, 0 is
                  unlimited, chosen explicitly.
@@ -300,8 +302,7 @@ CF_API void cf_file_source_options_init(cf_file_source_options* o);
 /* Set the defaults within the supplied extent, bounded by the library's
    known size. NULL and extents smaller than the 2.1 layout are ignored.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 3) void cf_file_source_options_init_sized(cf_file_source_options* o,
-                                                             size_t size);
+CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
 #define cf_file_source_options_init(o)                                                 \
     cf_file_source_options_init_sized((o), sizeof(cf_file_source_options))
 
@@ -330,10 +331,8 @@ CF_NODISCARD CF_API cf_bool cf_builder_file_with(
    nothing (D-128).
    Guarantee: basic. the failure is held by the builder; cf_builder_create
    reports it. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 3) cf_bool cf_builder_overrides(cf_builder* b,
-                                                                const char* name,
-                                                                int         rank,
-                                                                const char* path);
+CF_NODISCARD CF_API cf_bool cf_builder_overrides(cf_builder* b, const char* name,
+                                                 int rank, const char* path);
 
 /* The extensions a text names, as the bits of cf_file_source_options.extensions:
    "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
@@ -556,8 +555,8 @@ CF_NODISCARD CF_API cf_bool cf_builder_relation(cf_builder* b, cf_relation kind,
    is refused with CF_E_VALIDATE: 1,000,000 by default, 0 is unlimited. The steps
    a match needs grow with the text's length times the pattern's, never faster.
    Guarantee: strong. CF_FALSE for a NULL builder, which is all that fails. */
-CF_EXPERIMENTAL(2, 3) cf_bool cf_builder_pattern_budget(cf_builder*   b,
-                                                        unsigned long steps);
+CF_NODISCARD CF_API cf_bool cf_builder_pattern_budget(cf_builder*   b,
+                                                      unsigned long steps);
 
 /* Exempt a prefix from unknown-key rejection, for a key space the
    program cannot know in advance: a plugin's settings are not in the
@@ -1110,6 +1109,9 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
  * A key defined CF_SENSITIVE has its chain shown in full and its values
  * shown as "<sensitive, N bytes>": which source won and where it was
  * set is the question, and it is not the secret.
+ *
+ * The name of a list or a table explains each key it holds, a blank line
+ * between them (2.4).
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. The configuration is untouched; the size needed is returned and

@@ -183,7 +183,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (637edd8a)
 * **decided**:
   * `cbor.c` (969 lines) and `tlv.c` get a `decode_stream`. Each reads an item's head with `cfi_window_peek(w, &p, 9)` (the longest CBOR head). A text or byte string longer than the window goes whole to the sink's `reserve_text` buffer (`cf_serialize.h:135-140`), copied chunk by chunk from the feed and UTF-8-checked as copied (`cfi_window_utf8`).
   * One parse, not two: a local `struct cbor_src` with `peek`/`take` function pointers; the whole-blob `decode` points them at a `memcpy` over the blob, `decode_stream` at the window. The depth, count and size refusals are the whole read's (`grep -n "CF_REASON_" lib/serialize/src/cbor.c`), at the same bytes with the same messages.
@@ -200,6 +200,11 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; `ctest -R test_stream` exit 0; the fuzz minute clean.
 * **stop if**: the whole read's refusal message cannot be reproduced at a byte of a stream (an indefinite-length string): stop, note the case; do not change the whole read's.
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "CBOR and TLV read as a stream". Roadmap: nothing until M-9.
+* **notes** (2026-12-23):
+  * No function pointers: the scan keeps its pointers, and where it wants more than is in hand it asks (`cfi_view_has`), which a document in memory never does. MessagePack is read so too; it is the same work.
+  * What outlives the window (a key until its value begins, a string longer than the window) is in a buffer used again, that grows as bytes arrive and never by what a length claims.
+  * The step "stop if" does not come up. A count or a length that says more than the window can show is believed until the input ends, and the refusal is then the outermost one's, as the whole read has it. Only a document with two faults, longer than the window, may be refused for the other one.
+  * Tests in `test_stream_native.c`: every byte changed and a cut at every byte, whole against pieces.
 
 <a id="m-7"></a>
 ## M-7 - The stream, native: JSON, JSON5 and `.properties`
@@ -210,7 +215,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5; M-6 lands first so the source pattern is settled
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (0257980d)
 * **decided**:
   * JSON: `js_scan` (`lib/serialize/src/json.c:41-51`) holds `p` and `end` into the blob; the stream form keeps them into the window's buffer, refilled by `cfi_window_peek(w, &s->p, 1)` when `p == end`. Every function that reads more than one byte ahead (`true`, `false`, `null`, a number's end, `\uXXXX` and a surrogate pair's second half, up to 12 bytes) peeks the bytes it needs first. A string longer than the window is copied piecewise into the `reserve_text` buffer. Positions go through the window's counters (`js_fail`, `json.c:103-105`).
   * `.properties` (`lib/serialize/src/properties.c`, 235 lines): a line with its continuation lines is one value that must fit `reserve_text`; the line end is `cf_text_eol` (`lib/text/src/space.c:31-36`) over the window's bytes, a longer line read in several peeks and copied as it goes.
@@ -226,6 +231,10 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; conformance at three feed sizes equals the floor; fuzz clean.
 * **stop if**: a conformance case differs at a feed size (a verdict or a refusal's place): note file and size, stop. A string longer than the window that the whole read accepts and the stream refuses is the card's decision (M-5's refusal), not a stop.
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "JSON, JSON5 and `.properties` read as a stream". Roadmap: nothing until M-9.
+* **notes** (2026-12-23):
+  * A string, a number or a line longer than the window is gathered in `reserve_work`, not refused (D-173): the whole read accepts it, and what is held is still one item.
+  * The text readers share `cfi_text` (`lib/serialize/src/window_internal.h`): the item whole in hand (`cfi_text_hold`), then the functions of the whole read.
+  * `conformance.py --feed 1`, `7` and `4096` give the scores of the whole read for JSON, JSON5 and `.properties`, and `test_fuzz.c` reads every input a second time as a stream and compares: libFuzzer found one fault, a string gathered while the window's end cut a UTF-8 sequence, fixed before the commit.
 
 <a id="m-8"></a>
 ## M-8 - The stream, native: INI and TOML (the readers that look back)
@@ -236,7 +245,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5; M-7
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (483ce470)
 * **decided**:
   * TOML: `toml_scan` (`lib/serialize/src/toml.c:115-142`) holds pointers; `toml_string` measures then reads again. In stream mode a single-line string is copied piecewise into `reserve_text` once, with no measure pass; multi-line strings, arrays and inline tables go through the window. A key path and a table header must fit the window: the option's check (M-5) adds `CF_STREAM_WINDOW >= CF_KEY_MAX + 8`. TOML's record of what the document defined lives in `reserve_work` (`cf_serialize.h:142-149`), not in the window; its growth is part of the peak and is said in the `docs/Limits.md` row.
   * INI (`lib/serialize/src/ini.c`): the array run looks back one line; a `cfi_window_mark` is taken at each line start and rewound at most once per line. A line longer than the window is refused (M-5's reason).
@@ -253,6 +262,10 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; toml-test at the two feed sizes equal to the floor; fuzz clean.
 * **stop if**: a TOML date-time or number needs a look-ahead past 64 bytes that a mark cannot give: stop, name the production.
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "INI and TOML read as a stream". Roadmap: nothing until M-9.
+* **notes** (2026-12-23):
+  * As in M-7, what is longer than the window is gathered, so `CF_STREAM_WINDOW` needs no floor of a key's length. A TOML string is still measured and read again: it is whole in hand.
+  * INI has no mark to rewind: the names of a section's arrays are copied into the workspace instead, for a stream only.
+  * A valid document a stream refuses: a TOML array of tables reopened after another table (D-173). toml-test has none: 218 of 218 and 502 of 502 at feeds of 1, 7 and 4096 bytes.
 
 <a id="m-9"></a>
 ## M-9 - The stream, native: YAML, and the file source that uses it
@@ -263,7 +276,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5, M-7, M-8
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (aae922e5)
 * **decided**:
   * YAML: `yp` (`lib/serialize/src/yamlparse.c:43-58`) looks ahead in `yp_is_key` and `yp_peek_node`; in stream mode the look-ahead is a window mark at the node's start, rewound once; a node whose line is longer than the window is refused (M-5's reason). The libyaml and libfyaml builds (`CF_YAML_LIBYAML`, `CF_YAML_LIBFYAML`) have no stream: their `decode_stream` is NULL and the fallback serves (said in `docs/Formats.md`'s YAML row).
   * `CF_STREAM` is a new `cf_builder_file` flag, the next free bit of the flags enum (`grep -n "CF_OPTIONAL" lib/config/include/configforge/*.h`); it applies to a file read by path (not `document`, not an environment variable). With it `file.c` makes a `cf_feed` by `cf_feed_file` and calls `cf_codec_decode_stream`, never `cf_blob_file`; the window buffer is wiped before it is freed, as the arena's bytes are (D-61, `cf_blob_arena_done`, `file.c:421`). A codec with no native stream reads the whole file as now: the flag is never refused. `cf_live` and Doctor use the same call and need no change.
@@ -462,7 +475,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-14 (the node vocabulary)
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (d86244e3)
 * **decided**:
   * **Decided: which formats.** (a) JSON and CBOR only (JSON's structure is found by a scan for `{ } [ ] , : "`; CBOR's by item heads). (b) Every text codec. **Chosen: ()**: TOML, YAML and INI's structure depends on line context and is not found without parsing (YAML's `yp_is_key` looks ahead, `yamlparse.c`). The others refuse: `CF_E_CAPABILITY`, "lazy reading is for JSON and CBOR". Rejected: (b) every text codec, because TOML, YAML and INI structure depends on line context.
   * **Names.** `typedef struct cf_lazy cf_lazy;` `CF_API cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err)` (the blob must outlive the `cf_lazy`: it is borrowed, said in the header); `cf_lazy_free`; `cf_lazy_root(const cf_lazy*)` a `cf_lazy_ref` (a small value struct: index position); `cf_lazy_member(cf_lazy_ref table, const char* name, size_t n, cf_lazy_ref* out)` (false when absent); `cf_lazy_element(cf_lazy_ref array, size_t i, cf_lazy_ref* out)`; `cf_lazy_count(cf_lazy_ref)`; `cf_lazy_value(cf_lazy_ref, cf_value*, cf_error*)` (parses that one scalar: a bad number refuses here, with its place). The index is validated at open only as far as structure goes: unbalanced brackets, a string never closed, depth past `CF_MAX_DEPTH` refuse at `cf_lazy_open`; a malformed value inside refuses when asked for, never earlier. **Said in the header and the Guide**: a lazy read accepts some documents the event read refuses, until the value is touched; the event read is the validator.
@@ -520,7 +533,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-9, M-14, M-15, M-16, K-7b
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (a57d449e)
 * **decided**:
   * The table is generated, like `docs/Limits.md` and the feature matrix (`scripts/generate/matrix.cmake`, `limits.cmake`): `scripts/generate/readmodes.cmake` writes the part of `docs/Formats.md` between `<!-- readmodes:begin -->` and `<!-- readmodes:end -->`, from the table of formats in `lib/serialize/src/codec.c` through `cf_format_reads` (K-7b: the bits `CF_READS_EVENTS`, `CF_READS_STREAM`, `CF_READS_DOM`, `CF_READS_LAZY` and `CF_READS_IN_SITU`; no second array) printed by `configforge codec modes` (a one-line addition to `tools/codec`: `grep -n "\"list\"" tools/codec/*.c` for where the sub-commands are), so the document cannot drift from the code; a `gate.readmodes` test fails when the generated part is stale (as `gate.apiref` does).
   * Benchmark cells: in `bench/bench.c` (cells at `bench/bench.c:1448-1455` show the pattern) four new `mode` values for `json` and `cbor` at 4 MiB: `dom`, `stream`, `lazy3` (three keys), `insitu`, counted under callgrind like the others (`scripts/bench/run.py:157-174`); they are not in the quick scope's gated set until their first baseline is written from CI's artifact (never a laptop, `scripts/bench/gate.py`'s docstring).

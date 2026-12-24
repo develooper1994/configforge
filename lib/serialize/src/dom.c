@@ -443,6 +443,10 @@ cf_loc cf_dom_at(const cf_dom_node* n) {
     return none;
 }
 
+cf_bool cfi_dom_textual(const cf_dom_node* n) {
+    return (n != NULL && n->kind == CF_DOM_SCALAR) ? n->textual : CF_FALSE;
+}
+
 /* One node's opening event, or its value. */
 static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
     if (n->kind == CF_DOM_TABLE) {
@@ -707,6 +711,11 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                         "a document tree, and this build was compiled without "
                         "CF_WITH_DOM");
+}
+
+cf_bool cfi_dom_textual(const cf_dom_node* n) {
+    (void)n;
+    return CF_FALSE;
 }
 
 #endif /* CF_WITH_DOM */

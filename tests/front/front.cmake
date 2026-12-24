@@ -56,6 +56,7 @@ front_case(0 "^ConfigForge [0-9]+\\.[0-9]+\\.[0-9]+\n$" - --version)
 # 2. The help: on stdout when asked for, on stderr when it is not.
 front_case(0 "configforge doctor" - help)
 front_case(0 "configforge doctor" - --help)
+front_case(0 "configforge combine" - help)
 front_case(0 "configforge doctor" - -h)
 front_case(2 - "configforge doctor")
 
@@ -120,6 +121,13 @@ endif()
 
 # 8c. The serialization library's program. It lists the formats the build
 # has, one a row ("json   .json, ..."), whichever they are.
+if(HAVE_CODEC)
+  # The codec's commands that need no "codec" before them (D-257).
+  front_case(2 - "codec: combine <file> <file>" combine)
+  front_case(2 - "codec: split <file> --part" split)
+  front_case(2 - "codec: convert <file> --to" convert)
+endif()
+
 if(HAVE_CODEC)
   front_case(
     0

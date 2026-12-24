@@ -7,8 +7,17 @@
 #define CONFIGFORGE_YAML_INTERNAL_H
 
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_yamlparse.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
+
+#if CF_WITH_YAML && !CF_YAML_LIBFYAML && !CF_YAML_LIBYAML
+/* cf_yaml_parse over a feed (yamlparse.c), its window from ev->work, which grows
+   it for a longer line. `*read` is how far the document is read when an alias is
+   met. */
+cf_bool cfi_yaml_parse_window(cfi_window* w, const char* file, const cf_yp_events* ev,
+                              size_t* read, cf_error* err);
+#endif
 
 #if CF_WITH_YAML && CF_WITH_EMIT
 
@@ -25,6 +34,11 @@ typedef char yaml_enc_fits[(sizeof(yaml_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 
 /* The encoder of cf_codec_yaml: yaml_emit.c. */
 cf_bool cfi_yaml_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
+
+/* A key, and a value, as the encoder writes them, for the editor
+   (yaml_edit.c): CF_FALSE for text that is not UTF-8, with less written. */
+cf_bool cfi_yaml_put_key(cf_sink* out, const char* p, size_t n);
+cf_bool cfi_yaml_put_value(cf_sink* out, const cf_value* v);
 
 #endif /* CF_WITH_YAML && CF_WITH_EMIT */
 

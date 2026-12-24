@@ -29,7 +29,6 @@ number | lib/serialize/src/toml.c | toml_number | cf_text_to_i64 | keep | TOML's
 number | lib/serialize/src/yaml.c | yaml_fy_version_ok | - | keep | a library version, not a configuration number; inline
 space | lib/serialize/src/json.c | js_space | cf_text_skip | shared
 space | lib/serialize/src/toml.c | toml_blank | cf_text_blanks | shared
-space | lib/serialize/src/toml.c | toml_comment | cf_text_comment | shared
 space | lib/serialize/src/toml.c | toml_space_lines | cf_text_skip | shared
 space | lib/serialize/src/toml.c | toml_end_of_line | cf_text_blanks | keep | TOML's rule: only a comment may follow
 space | lib/serialize/src/yamlparse.c | yp_blank | cf_text_blanks | keep | one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions

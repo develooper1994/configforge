@@ -65,7 +65,7 @@ each review.
 | **C version** | MISRA C:2012 targets C90 and C99; MISRA C:2023 adds C11 | the project's floor is C89 (D-72) | `cf_source_needs_c` declares when a file needs C99 or C11. The MISRA profile refuses these declarations at configure time. |
 | **Floating point** | MISRA rules on float comparison and conversion | configuration values can be reals | Real values are optional (`CF_WITH_REAL`); the MISRA profile can leave them out. Where they are in, the parser and printer are listed in Safety.md's "Not yet proven". |
 | **The environment** | MISRA C keeps to the standard language and library (Rule 1.2, advisory, on extensions; Rule 8.5 on where an external object is declared; the numbers are to be confirmed against the edition the matrix names) | a configuration library reads environment variables, and the platform layer reads them through POSIX's `environ` (`lib/platform/src/posix/posix.c`), not `getenv` | To decide with the matrix: a deviation confined to the platform layer, or the environment source left out of the MISRA profile. A program that reads only from memory calls none of it. |
-| **Reading a word at a time** | MISRA C Rule 21.15 (required; to be confirmed as above): `memcpy`'s pointers are to compatible types; the Rule 11 group forbids the cast that would replace it | the word-at-a-time scans (`docs/plan/P-word-at-a-time.md`) read an `unsigned long` from bytes with `memcpy` | No deviation: the MISRA profile builds the vector library's scalar reference alone (`CF_LANES_BACKENDS=scalar`, D-101), the byte loops. |
+| **Reading a word at a time** | MISRA C Rule 21.15 (required; to be confirmed as above): `memcpy`'s pointers are to compatible types; the Rule 11 group forbids the cast that would replace it | the word-at-a-time scans (`lib/text/src/plain.c`, `lib/text/src/utf8.c`, `lib/serialize/src/yamlparse.c`) read a `cf_u64` from bytes with `memcpy` | Deviation from 21.15, confined to the one function of each file that loads a word. The type has no invalid value and no padding, `memcpy` needs no alignment, the bound is checked before each word, and no answer depends on the byte order. Tests hold them to the byte loops at every place of a word (`unit.test_text_space`, `unit.test_text`). |
 
 ## The MISRA profile
 
@@ -74,8 +74,7 @@ defined in `cmake/profiles/misra.cmake`. Configure it with
 `cmake --preset misra`. It includes the core, memory
 and document sources, a fixed arena, no directories (`CF_WITH_DIR=OFF`),
 no threads (`CF_SINGLE_THREADED`), no reals unless asked
-(`CF_WITH_REAL=OFF`), and the byte loops rather than the word-at-a-time
-or SIMD scans (`CF_LANES_BACKENDS=scalar`). The matrix
+(`CF_WITH_REAL=OFF`). The matrix
 and the gate are checked against this profile first; the full library is
 reported against too, with its extra deviations listed separately.
 

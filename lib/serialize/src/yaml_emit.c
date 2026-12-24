@@ -82,7 +82,7 @@ static cf_bool yaml_reserved(const char* p, size_t n) {
 }
 
 /* False for a name that is not UTF-8, as yaml_quote says it. */
-static cf_bool yaml_key(cf_sink* out, const char* p, size_t n) {
+cf_bool cfi_yaml_put_key(cf_sink* out, const char* p, size_t n) {
     size_t  i;
     cf_bool bare = (n > 0 && !yaml_reserved(p, n) && cf_is_alpha((unsigned char)p[0]))
                        ? CF_TRUE
@@ -117,7 +117,7 @@ static cf_bool yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
     }
     e->empty[e->depth] = 0;
     if (!e->is_seq[e->depth]) {
-        if (!yaml_key(e->out, name, n)) {
+        if (!cfi_yaml_put_key(e->out, name, n)) {
             return CF_FALSE;
         }
         cf_sink_puts(e->out, ": ");
@@ -144,7 +144,7 @@ static cf_bool yaml_lead(yaml_enc* e, const char* name, size_t n) {
     if (e->is_seq[e->depth]) {
         cf_sink_putc(e->out, '-');
     } else {
-        if (!yaml_key(e->out, name, n)) {
+        if (!cfi_yaml_put_key(e->out, name, n)) {
             return CF_FALSE;
         }
         cf_sink_putc(e->out, ':');
@@ -181,7 +181,7 @@ static cf_bool yaml_enc_array(void* ctx, const char* name, size_t n) {
 /* Only in block-style writeback. A plain token is not equivalent to
    quoting it, and a token parsed in another context may not be safe
    in block style. Refuse values we cannot preserve there. */
-static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
+static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n, cf_bool flow) {
     size_t i;
 
     if (n == 0 || p[0] == ' ' || p[n - 1] == ' ' ||
@@ -191,7 +191,8 @@ static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
     }
     for (i = 0; i < n; ++i) {
         unsigned char c = (unsigned char)p[i];
-        if (c < 0x20 || c == 0x7F || (c == ':' && (i + 1 == n || p[i + 1] == ' ')) ||
+        if (c < 0x20 || c == 0x7F || (flow && strchr(",[]{}", (int)c) != NULL) ||
+            (c == ':' && (i + 1 == n || p[i + 1] == ' ')) ||
             (c == '#' && i != 0 && p[i - 1] == ' ') ||
             (c == 0xC2 && i + 1 < n && (unsigned char)p[i + 1] == 0x85) ||
             (c == 0xE2 && n - i > 2 && (unsigned char)p[i + 1] == 0x80 &&
@@ -203,11 +204,37 @@ static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
     return CF_TRUE;
 }
 
+/* A value but text, or text quoted. */
+cf_bool cfi_yaml_put_value(cf_sink* out, const cf_value* v) {
+    char   tmp[CF_VALUE_TEXT_MAX];
+    size_t len;
+
+    switch (v->type) {
+    case CF_TYPE_NULL:
+        cf_sink_puts(out, "null");
+        break;
+    case CF_TYPE_BOOL:
+        cf_sink_puts(out, v->u.b ? "true" : "false");
+        break;
+    case CF_TYPE_INT:
+    case CF_TYPE_REAL:
+        len = cf_value_to_text(v, tmp, sizeof tmp);
+        if (cfi_value_nonfinite(v)) { /* .inf, -.inf, .nan */
+            cf_sink_puts(out, (tmp[0] == '-') ? "-." : ".");
+            cf_sink_puts(out, (tmp[0] == '-') ? tmp + 1 : tmp);
+            break;
+        }
+        cf_sink_write(out, tmp, len);
+        break;
+    case CF_TYPE_TEXT:
+        return yaml_quote(out, v->u.t.p, v->u.t.n);
+    }
+    return CF_TRUE;
+}
+
 static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
-    yaml_enc*     e = (yaml_enc*)ctx;
-    char          tmp[CF_VALUE_TEXT_MAX];
-    size_t        len;
+    yaml_enc*     e         = (yaml_enc*)ctx;
     const cf_bool writeback = (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0;
 
     (void)at;
@@ -217,42 +244,24 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     if (!yaml_compact(e)) {
         cf_sink_putc(e->out, ' ');
     }
-    switch (v->type) {
-    case CF_TYPE_NULL:
-        cf_sink_puts(e->out, "null");
-        break;
-    case CF_TYPE_BOOL:
-        if (writeback) {
-            cf_sink_puts(e->out, "!!bool ");
-        }
-        cf_sink_puts(e->out, v->u.b ? "true" : "false");
-        break;
-    case CF_TYPE_INT:
-    case CF_TYPE_REAL:
-        if (writeback) {
-            cf_sink_puts(e->out, v->type == CF_TYPE_INT ? "!!int " : "!!float ");
-        }
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        if (cfi_value_nonfinite(v)) { /* .inf, -.inf, .nan */
-            cf_sink_puts(e->out, (tmp[0] == '-') ? "-." : ".");
-            cf_sink_puts(e->out, (tmp[0] == '-') ? tmp + 1 : tmp);
-            break;
-        }
-        cf_sink_write(e->out, tmp, len);
-        break;
-    case CF_TYPE_TEXT:
-        if (textual == CFI_TEXTUAL_NUMBER) {
-            if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
-                return CF_FALSE;
-            }
-        } else if (writeback && textual) {
-            if (yaml_compact(e) || !yaml_write_plain(e->out, v->u.t.p, v->u.t.n)) {
-                return CF_FALSE;
-            }
-        } else if (!yaml_quote(e->out, v->u.t.p, v->u.t.n)) {
+    if (writeback) {
+        cf_sink_puts(e->out, (v->type == CF_TYPE_BOOL)   ? "!!bool "
+                             : (v->type == CF_TYPE_INT)  ? "!!int "
+                             : (v->type == CF_TYPE_REAL) ? "!!float "
+                                                         : "");
+    }
+    if ((v->type == CF_TYPE_TEXT) && (textual == CFI_TEXTUAL_NUMBER)) {
+        if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
             return CF_FALSE;
         }
-        break;
+    } else if ((v->type == CF_TYPE_TEXT) && writeback && textual) {
+        if (!yaml_write_plain(e->out, v->u.t.p, v->u.t.n, yaml_compact(e))) {
+            return CF_FALSE;
+        }
+    } else if (!cfi_yaml_put_value(e->out, v)) {
+        return CF_FALSE;
+    } else {
+        /* written */
     }
     if (!yaml_compact(e)) {
         cf_sink_putc(e->out, '\n');

@@ -121,11 +121,29 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_WRITEBACK
                                           "writeback",
 #endif
+#if CF_WITH_DOCEDIT
+                                          "docedit",
+#endif
+#if CF_WITH_SCHEMA
+                                          "schema",
+#endif
+#if CF_WITH_INCLUDE
+                                          "include",
+#endif
+#if CF_WITH_LIVE
+                                          "live",
+#endif
+#if CF_WITH_STREAM
+                                          "stream",
+#endif
 #if CF_WITH_IMAGE
                                           "image",
 #endif
 #if CF_WITH_INSITU
                                           "insitu",
+#endif
+#if CF_WITH_LAZY
+                                          "lazy",
 #endif
 #if CF_WITH_IMAGE_SHARE
                                           "image-share",

@@ -20,9 +20,9 @@ tell a comment from code would make the reasons unwritable.
 import re
 import sys
 
-# %s %c %d %i %u %x %% plus %zu, and the ConfigForge extensions
+# %s %c %d %i %u %x %% plus %ld %li %lu %zu, and the ConfigForge extensions
 # %I (cf_i64), %U (cf_u64), %S (pointer and length).
-SUPPORTED = {"%s", "%c", "%d", "%i", "%u", "%x", "%%", "%zu", "%I", "%U", "%S"}
+SUPPORTED = {"%s", "%c", "%d", "%i", "%u", "%x", "%%", "%zu", "%ld", "%li", "%lu", "%I", "%U", "%S"}
 
 CONVERSION = re.compile(r"%[-+ #0-9.*]*(?:zu|hh?[diouxX]|ll?[diouxX]|[a-zA-Z%])")
 

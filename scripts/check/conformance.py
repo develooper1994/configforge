@@ -2,7 +2,7 @@
 measured with the standard's own test suite rather than claimed.
 
     python3 scripts/check/conformance.py <conform> <suites-dir> [--floor F] [--list]
-                                   [--yaml-name NAME]
+                                   [--yaml-name NAME] [--feed N]
                                    [--codec <library> <symbol> <format>]
     python3 scripts/check/conformance.py --properties-java <conform> <floor> <java>
     python3 scripts/check/conformance.py --self <conform> <repository>
@@ -10,6 +10,10 @@ measured with the standard's own test suite rather than claimed.
 With --codec, a codec from a shared library is scored instead of this
 library's reader, on <format>'s suite alone and against its floors: a
 format of one's own measured as the built-in ones are (D-68).
+
+With --feed, each document is read as a stream, N bytes at a time, and is
+held to the same floors; a format whose reader has no stream of its own
+scores nothing (D-173).
 
 <conform> is the program tests/conformance/conform.c builds into;
 <suites-dir> holds the suites, each at the commit recorded in
@@ -1049,6 +1053,10 @@ def score(tmp):
         EXTRA[:] = ["--codec", args[k + 1], args[k + 2]]
         only = args[k + 3]
         del args[k:k + 4]
+    if "--feed" in args:
+        k = args.index("--feed")
+        EXTRA.extend(["--feed", args[k + 1]])
+        del args[k:k + 2]
     if args and args[0] == "--properties-java":
         return check_properties_java(*args[1:])
     if args and args[0] == "--self":

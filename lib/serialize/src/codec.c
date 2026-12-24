@@ -299,7 +299,7 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
 
 cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name,
                                const cf_doc_sink* out, cf_error* err) {
-#if CF_WITH_INSITU
+#if CF_WITH_INSITU && (CF_WITH_JSON || CF_WITH_CBOR)
     if (c != NULL && buf != NULL) {
 #if CF_WITH_JSON
         if (c == &cf_codec_json) {
@@ -323,9 +323,15 @@ cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const cha
     (void)buf;
     (void)n;
     (void)out;
+#if CF_WITH_INSITU
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                        "in-situ reading is for JSON and CBOR, and this build has "
+                        "neither");
+#else
     return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
                         "in-situ reading, and this build was compiled without "
                         "CF_WITH_INSITU");
+#endif
 #endif
 }
 
@@ -360,7 +366,8 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
                             "cf_feed_file)");
     }
     name = (in->name != NULL) ? in->name : "<feed>";
-    if (c != NULL && c->size >= CODEC_SIZE_1_0 && codec_has_stream(c)) {
+    if (c != NULL && c->size >= CODEC_SIZE_1_0 && (c->caps & CF_CODEC_READ) != 0 &&
+        codec_has_stream(c)) {
         return c->decode_stream(c, in, out, err);
     }
     if (!cf_codec_can_read(c)) {
@@ -418,6 +425,7 @@ typedef struct cf_format_info {
     const char* extensions;
     const char* option;
     unsigned    holds;     /* what the format's syntax can carry (D-109) */
+    unsigned    reads;     /* the ways its reader is used (M-17) */
     size_t      max_path;  /* its reader's longest joined table path */
     size_t      max_depth; /* and deepest nesting below the document */
 } cf_format_info;
@@ -433,25 +441,33 @@ typedef struct cf_format_info {
     (CF_HOLDS_ARRAYS | CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |                  \
      CF_HOLDS_NESTED_ARRAYS)
 
+/* Every reader gives events, and a tree is made of events. */
+#define READS_WHOLE (CF_READS_EVENTS | CF_READS_DOM)
+#define READS_STREAM (READS_WHOLE | CF_READS_STREAM)
+#define READS_ALL (READS_STREAM | CF_READS_LAZY | CF_READS_IN_SITU)
+
 static const cf_format_info cf_formats[] = {
     {"ini", ".ini;.cfg;.conf", "CF_WITH_INI", CF_HOLDS_ARRAYS | CF_HOLDS_NUL,
-     (size_t)CF_KEY_MAX - 2u, DEPTH_MAX},
-    {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
-    {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
+     READS_STREAM, (size_t)CF_KEY_MAX - 2u, DEPTH_MAX},
+    {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, READS_ALL, NO_LIMIT,
+     DEPTH_MAX},
+    {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL,
+     READS_STREAM | CF_READS_LAZY, NO_LIMIT, DEPTH_MAX},
     {"toml", ".toml", "CF_WITH_TOML",
      HOLDS_SCALARS | HOLDS_ARRAYS | CF_HOLDS_ANY_NAME | CF_HOLDS_EMPTY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL | CF_REFUSES_NULL,
-     (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
+     READS_STREAM, (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
     /* XML: the leaf is an element too, so one table fewer than the others */
-    {"xml", ".xml", "CF_WITH_XML", 0u, NO_LIMIT, DEPTH_MAX - 1},
+    {"xml", ".xml", "CF_WITH_XML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1},
     {"yaml", ".yaml;.yml", "CF_WITH_YAML",
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
+     READS_STREAM, NO_LIMIT, DEPTH_MAX},
+    {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, READS_STREAM, NO_LIMIT, 0u},
+    {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, READS_ALL, NO_LIMIT, DEPTH_MAX},
+    {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, READS_STREAM,
      NO_LIMIT, DEPTH_MAX},
-    {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, NO_LIMIT, 0u},
-    {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
-    {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
-    {NULL, NULL, NULL, 0u, 0u, 0u}};
+    {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {
     const char* ext = path_ext(path);
@@ -489,6 +505,21 @@ cf_bool cf_format_holds(const char* format, unsigned* holds) {
                 return CF_FALSE;
             }
             *holds = cf_formats[i].holds;
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+cf_bool cf_format_reads(const char* format, unsigned* reads) {
+    size_t i;
+
+    if (format == NULL || reads == NULL) {
+        return CF_FALSE;
+    }
+    for (i = 0; cf_formats[i].format != NULL; ++i) {
+        if (strcmp(cf_formats[i].format, format) == 0) {
+            *reads = cf_formats[i].reads;
             return CF_TRUE;
         }
     }

@@ -3,6 +3,54 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.4.0 — 2026-12-24
+
+### Added
+
+- An internal engine that changes a document in its own bytes: a value set, added or removed is spliced in, and the result is returned only when it reads back as the document with that change and no other. CBOR and MessagePack are written again and checked the same way (wave 6; F-3a, D-129, D-130)
+- JSON, JSON5 and JSONC have their editor: comments, indentation, line endings, single quotes and trailing commas stay (F-3b)
+- INI and `.properties` have theirs: an added key goes to the end of its section, with the blanks its neighbours have; a changed or removed `.properties` value takes its continuation lines with it. It is the first time the library writes `.properties` (F-3c)
+- TOML has its editor: a value changed or removed in a table, a dotted key, an inline table or an array, and a key added after its table's last one, dotted where the table is written dotted, or under a new header (F-3d, F-3e)
+- YAML has its editor, with the built-in parser: a value changed, a member removed or added, in block and flow collections, with anchors, comments, tags that still fit and every other line kept. A value read through an alias is refused by name (F-3f, F-3g)
+- TLV documents are edited by their bytes through their layout: the lengths of the nests around a changed entry are written again, and what the layout skips stays as it was (F-3h, D-131)
+- `configforge codec get`, `set` and `unset`: one value of a document read, changed or removed from the command line, with every comment and byte around it kept (F-3i)
+- `cf_docedit.h`: a program changes a document in its own bytes, `cf_docedit_bytes` in memory and `cf_docedit_open` ... `cf_docedit_commit` a file, with every comment and line around the change kept, or the comments cut on request (F-3j, D-226)
+- `CF_WITH_DOCEDIT` (on; off where `CF_WITH_EMIT` or `CF_WITH_DOM` is): the editing of documents left out of the build (L-34)
+- `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE` and `CF_WITH_LIVE` (all on): the schema reader, the include and expression layer and the reloading left out of the build; a call into one that is out fails by the option's name (L-34)
+- CBOR, MessagePack and TLV read as a stream (`cf_codec_decode_stream`): what is held is the window and the longest value, however long the document (M-6, D-173)
+- JSON, JSON5 and `.properties` read as a stream; a string, a number or a line longer than the window is gathered, and a refusal names the place the whole read names (M-7, D-173)
+- INI and TOML read as a stream; an array of tables reopened after another table is refused there, as a stream is read once (M-8, D-173)
+- YAML read as a stream; `CF_STREAM` for a file source: the file is read a window at a time, and whole where its format has no stream (M-9, D-174)
+- `CF_WITH_STREAM` (on; off in `minimal`, `embedded-json` and `embedded-cbor`, whose program is 7 KB smaller for it): the window readers left out of the build, and a stream read whole (L-34)
+- `configforge codec train`: a zstd dictionary from files of one kind, and what it is worth on them (Y-49)
+- `configforge combine` and `configforge split`: documents of any formats merged into one by their typed values, and one taken apart into files by path, with conflicts named by path and place, `--dry-run`, and nothing written before all of it can be (C-40, C-41, C-42, D-257); `configforge convert` without `codec`
+- `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
+- `cf_lazy.h`: a few values of a large JSON, JSON5 or CBOR document, read when they are asked for and the rest stepped over (`CF_WITH_LAZY`, off in `minimal`; M-15, D-180)
+- `cf_format_reads`: the ways a format is read, as events, a tree, a stream, lazily or in situ; `configforge codec formats` and `docs/Formats.md` list them (K-7b, M-17)
+- `cf_bench ways`: what each way of reading costs, on JSON and CBOR (M-17)
+- `cf_bench lanes-simd`: SSE2 and NEON forms of lanes' operations measured against its word backend; no backend comes of it (P-13, D-169)
+
+- `examples/c/directives.c` and "A format of your own" in the Guide: a daemon's `Directive arguments` file through a codec the program supplies (G-9)
+
+### Changed
+
+- `cf_explain` of a list's or a table's name explains each key it holds; it printed nothing (G-9)
+- `cf_file_source_options_init_sized`, `cf_builder_overrides` and `cf_builder_pattern_budget`, experimental in 2.3, are promised unchanged (D-255)
+- Fewer instructions than 2.2.0 at 5,000 keys: building from definitions -35%, `cf_emit` -37%, the report -27%, reading JSON, INI, TOML, YAML and XML -3 to -6%, and a small program of the embedded profiles is 4% smaller (L-33)
+- lanes, the vector library, is no longer compiled into ConfigForge's libraries, its single file or its Rust crate: nothing called it any more (D-258)
+- Reading takes fewer instructions: INI's mixed document -21%, one of records -50% and JSON's -24%, TOML's comments and blank space -68%, JSON's -40%, strings with escapes -16 to -23%, and no document more (P-3, D-258)
+
+### Fixed
+
+- Rust: a `Live` read a change at once, some polls later or never, by what was on the stack: the options were handed over without the member `settle`, which the library then read out of the padding at their end. `Options::settle` sets it, and the library takes it from no struct that ends before it (since 1.3)
+- `configforge codec format`, and a conversion into the format read, write what stood without quotes so: YAML's `true` and `80` and TOML's dates came out as texts in quotes, which is another type to other readers (D-257)
+- The place of a YAML value whose tag or anchor stands on an earlier line is the value's own, not the end of it (built-in parser)
+- A YAML block scalar made of blank lines alone, with a line after it that is not indented more than its key, is read by the built-in parser; it was refused ("an empty line before the content is indented more than the content")
+- TOML read by a program's own sink that lends no workspace (`cf_doc_sink.reserve_work`): a table or an array added to an array of tables that is already closed is refused, whatever came between. It was noticed only for the array closed last; otherwise the sink was told of a second array or table of the same name. Two arrays whose last names are the same (`[[a]]`, `[[x.a]]`) are no longer taken for one. More closed arrays than the reader can remember without workspace are refused. A configuration always lends workspace and was not affected.
+- `cf_error_set` and the other calls that take `cf_fmt`'s format read `%ld`, `%li` and `%lu`; one was written out and the next argument taken for another, which crashed at a `%s`. After a conversion it does not have, `cf_fmt` reads no more arguments (G-9)
+- A program's own codec that gives a line and no file, or no column, has its values placed at `file:line`; the place was dropped, or its column was 0 (G-9)
+- A key with two neighbouring letters swapped is one slip for "did you mean", so a short one has its suggestion: `prot`, `port` (G-9)
+
 ## 2.3.0 — 2026-12-24
 
 ### Added

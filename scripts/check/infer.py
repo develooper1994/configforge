@@ -9,7 +9,9 @@ and for each entry that no finding matches: a stale entry is an error, so
 that a fix removes its line.
 
 An entry is a '#' line with the reason, then '<bug_type> <file> <procedure>'
-on one line; never a whole file, never a bare bug type.
+on one line; never a whole file, never a bare bug type. A '?' before the bug
+type says that Infer reports it in some runs and not in others of the same
+source, and such an entry is not stale when no finding matches.
 """
 
 import fnmatch
@@ -19,7 +21,8 @@ import sys
 
 
 def read_ignore(path):
-    """Return the (bug_type, file, procedure) entries and the errors found."""
+    """Return the ((bug_type, file, procedure), line, sometimes) entries and the
+    errors found."""
     entries = []
     errors = []
     if not os.path.exists(path):
@@ -40,7 +43,9 @@ def read_ignore(path):
                 continue
             if not reason:
                 errors.append(f"{path}:{number}: an entry needs a '#' line with its reason before it")
-            entries.append((tuple(parts), number))
+            sometimes = parts[0].startswith("?")
+            parts[0] = parts[0].lstrip("?")
+            entries.append((tuple(parts), number, sometimes))
     return entries, errors
 
 
@@ -64,7 +69,7 @@ def main(argv):
 
     ignore_path = os.path.join(repo, ".infer-ignore.txt")
     entries, errors = read_ignore(ignore_path)
-    keys = {key for key, _ in entries}
+    keys = {key for key, _, _ in entries}
     used = set()
     failures = list(errors)
     seen = set()
@@ -81,8 +86,8 @@ def main(argv):
         if text not in seen:
             seen.add(text)
             failures.append(text)
-    for key, number in entries:
-        if key not in used:
+    for key, number, sometimes in entries:
+        if key not in used and not sometimes:
             failures.append(f"{ignore_path}:{number}: stale entry, no finding matches: {' '.join(key)}")
 
     for text in failures:

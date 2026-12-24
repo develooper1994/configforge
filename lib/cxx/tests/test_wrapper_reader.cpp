@@ -8,6 +8,8 @@
 
 #include <configforge/configforge.hpp>
 
+#include <cstdio>
+
 #include "cf_test.h"
 
 static cf_i64 g_port = 8000;
@@ -57,6 +59,10 @@ static void test_reader_cxx11() {
 #endif
 
 int main() {
+    if (!cf_has_feature("live")) {
+        std::puts("skipped: no reloads in this build");
+        return 0;
+    }
     test_reader();
 #if CF_CPP11
     test_reader_cxx11();

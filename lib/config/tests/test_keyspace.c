@@ -505,6 +505,45 @@ static void test_candidate_custom_allocation_limit(void) {
     cf_arena_free(ar);
 }
 
+/* Whatever the place it starts from, a walk finds what the search finds. */
+static void test_near(cf_arena* ar) {
+    enum { KEYS = 9 };
+    cf_keyspace ks;
+    size_t      n, start, k;
+    int         wrong = 0;
+
+    for (n = 0; n <= (size_t)KEYS; ++n) {
+        check(cf_ks_init(&ks, ar, 4), "keyspace init");
+        for (k = 0; k < n; ++k) {
+            char key[4];
+
+            key[0] = 'k';
+            key[1] = (char)('1' + 2 * (int)(k % 4u)); /* 1 3 5 7: absent between */
+            key[2] = (char)('a' + (int)(k / 4u));
+            key[3] = '\0';
+            add_int(&ks, key, SRC_CLI, (cf_i64)k, NULL);
+        }
+        check(cf_ks_resolve(&ks), "resolved");
+        for (start = 0; start <= n + 1u; ++start) {
+            for (k = 0; k < 9u * 4u; ++k) {
+                size_t          walk = start;
+                char            key[4];
+                const cf_entry* e;
+
+                key[0] = 'k';
+                key[1] = (char)('0' + (int)(k % 9u));
+                key[2] = (char)('a' + (int)(k / 9u));
+                key[3] = '\0';
+                e      = cf_ks_find(&ks, key, 3);
+                wrong += cfi_ks_near(&ks, key, 3, &walk) != e;
+                wrong += e != NULL && walk != (size_t)(e - cf_ks_at(&ks, 0)) + 1u;
+                wrong += walk > n;
+            }
+        }
+    }
+    check(wrong == 0, "a walk finds what the search finds");
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -517,6 +556,7 @@ int main(void) {
     test_exhaustion();
     test_fixed_candidate_strings();
     test_candidate_custom_allocation_limit();
+    test_near(ar);
     test_group_boundaries(ar);
     test_group_resolution_exhaustion();
 

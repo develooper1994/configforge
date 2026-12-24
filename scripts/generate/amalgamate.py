@@ -38,6 +38,9 @@ HEADERS = [
     "cf_serialize_version.h",
     "cf_serialize.h",
     "cf_dom.h",
+    "cf_lazy.h",
+    "cf_docedit.h",
+    "cf_docedit_engine.h",
     "cf_compress.h",
     "cf_baked.h",
     "cf_yamlparse.h",
@@ -65,7 +68,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/window_internal.h", "serialize/src/lazy_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -79,8 +82,6 @@ SOURCES = [
     "numeric/src/numeric.c", "base/src/alloc.c",
     "text/src/utf8.c", "text/src/hex.c", "text/src/hash.c", "text/src/plain.c", "text/src/encoding.c", "text/src/place.c", "text/src/escape.c", "text/src/refs.c",
     "text/src/space.c", "text/src/track.c", "text/src/fail.c", "text/src/regex.c",
-    "lanes/src/lanes.c", "lanes/src/scalar.c", "lanes/src/swar.c",
-    "lanes/src/avx2.c",  # remains dormant in the default single-file build
     "base/src/value.c", "config/src/core/keyspace.c", "config/src/core/sha256.c", "config/src/core/define.c",
     "config/src/core/validate.c",
     "config/src/core/config.c", "config/src/core/iterate.c", "config/src/core/live.c",
@@ -90,7 +91,7 @@ SOURCES = [
     "config/src/core/relation.c",
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/window.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_emit.c",
-    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/version.c",
+    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/lazy.c", "serialize/src/doc_comments.c", "serialize/src/docedit.c", "serialize/src/docedit_api.c", "serialize/src/json_edit.c", "serialize/src/ini_edit.c", "serialize/src/toml_edit.c", "serialize/src/yaml_edit.c", "serialize/src/tlv_edit.c", "serialize/src/properties_edit.c", "serialize/src/version.c",
     "compress/src/compress.c",
     "compress/src/stream.c",
     "compress/src/inflate.c",
@@ -110,12 +111,10 @@ SOURCES = [
 # lib/<component>/src/.  A header is looked for in each in turn.
 COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compress", "baked", "config", "cxx"]
 
-# lanes is not ConfigForge's (D-101): "lanes/..." and <lanes/...> are local
-# includes too. Its header is put into configforge.c under its prefix, and
-# its sources are among SOURCES.
+# What a source includes of ours, by its public name or from beside it.
 LOCAL_INCLUDE = re.compile(
-    r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|json_internal|toml_internal|yaml_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'^\s*#\s*include\s*(?:"configforge/([^"]+)"'
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|window_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 
@@ -142,7 +141,7 @@ def resolve(line, incdirs):
     m = LOCAL_INCLUDE.match(line)
     if m is None:
         return [line]
-    name = m.group(1) or m.group(2) or m.group(3)
+    name = m.group(1) or m.group(2)
     if not name.endswith(".def"):
         return []
     with open(find_header(incdirs, name), encoding="utf-8") as f:
@@ -255,7 +254,7 @@ def check_complete(src):
     """
     on_disk = set()
     lib = os.path.join(src, "lib")
-    for c in COMPONENTS + ["lanes"]:
+    for c in COMPONENTS:
         for root, _dirs, files in os.walk(os.path.join(lib, c, "src")):
             for name in files:
                 if name.endswith(".c"):
@@ -335,13 +334,6 @@ def main():
         "#define CF_INTERNAL_API 1\n\n"
         '#include <configforge/configforge.h>\n'
     ]
-    # lanes under ConfigForge's prefix (cf_lanes_*), its header read from
-    # its own directory, before the sources that include it.
-    with open(os.path.join(src, "lib", "lanes", "include", "lanes", "lanes.h"),
-              encoding="utf-8") as f:
-        body.append(banner("lanes/lanes.h"))
-        body.append("#define LANES_PREFIX_CF 1\n\n")
-        body.append(strip_header(f.read(), incdirs))
     seen = set()
     for h in PRIVATE_HEADERS:
         with open(os.path.join(src, "lib", h), encoding="utf-8") as f:

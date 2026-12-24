@@ -50,6 +50,10 @@ static bool checker(const cf_config*, const cf_config*, cf_error*) {
 }
 
 int main() {
+    if (!cf_has_feature("live")) {
+        std::puts("skipped: no reloads in this build");
+        return 0;
+    }
     cf::Live live(CF_LIVE_MANUAL, build, checker);
     check(live.valid(), "opens: nothing threw yet");
 

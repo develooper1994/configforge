@@ -21,7 +21,6 @@ cf_component(
   numeric
   base
   text
-  lanes
   platform
   serialize
   compress

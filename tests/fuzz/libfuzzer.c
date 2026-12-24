@@ -17,6 +17,9 @@
 
 #define CF_LIBFUZZER 1
 #include "../../lib/config/tests/test_fuzz.c"
+#if CF_FUZZ_TARGET == 18
+#include "lazy_same.h"
+#endif
 
 int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size);
 
@@ -61,6 +64,19 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_tlv(fz_der(), &v);
 #elif CF_FUZZ_TARGET == 17
     feed_tlv(fz_simple(), &v);
+#elif CF_FUZZ_TARGET == 18
+    {
+        static const char* const lazily[] = {"json", "json5", "cbor"};
+        size_t                   i;
+
+        for (i = 0; i < sizeof lazily / sizeof lazily[0]; ++i) {
+            const cf_codec* c = cf_codec_by_name(lazily[i]);
+
+            if (c != NULL && lazy_same(c, v.b, v.n) != 0) {
+                abort();
+            }
+        }
+    }
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

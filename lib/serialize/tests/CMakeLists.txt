@@ -3,20 +3,23 @@
 cf_component_tests(serialize configforge_serialize)
 
 # D-109: what each format can hold, held to what its codec says.
-cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu
-              test_stream)
+cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu test_lazy
+              test_stream
+              test_stream_native)
 # M-14: it reads tests/codec/pairs.manifest and its documents from the root.
 set_tests_properties(unit.test_dom PROPERTIES WORKING_DIRECTORY
                                                 ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 # M-16: it reads its JSON documents from the source root.
 set_tests_properties(unit.test_insitu PROPERTIES WORKING_DIRECTORY
                                                   ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
-# A-7: its YAML cases are the built-in parser's: the test must know when
-# libyaml or libfyaml reads instead.
+# A-7: its YAML cases are the built-in parser's, as YAML's stream is: the
+# tests must know when libyaml or libfyaml reads instead.
 if(_CF_YAML_LIBYAML)
+  target_compile_definitions(test_holds PRIVATE CF_YAML_LIBYAML=1)
   target_compile_definitions(test_text_escape PRIVATE CF_YAML_LIBYAML=1)
 endif()
 if(_CF_YAML_LIBFYAML)
+  target_compile_definitions(test_holds PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_text_escape PRIVATE CF_YAML_LIBFYAML=1)
 endif()
 

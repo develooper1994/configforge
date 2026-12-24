@@ -1540,10 +1540,42 @@ static void test_number_text(void) {
     cf_config_free(c);
 }
 
+/* A build without the layer reads no document that asks for it, and every
+   other one as before. */
+static int without_include(void) {
+    cf_file_source_options o;
+    cf_error               err = CF_ERROR_INIT;
+    cf_builder*            b;
+    cf_config*             c;
+
+    check(spill(D "asks.cfx.toml", "a = 1\n") && spill(D "plain.toml", "a = 1\n"),
+          "two files");
+    b = cf_build(NULL);
+    cf_builder_file(b, "f", CF_RANK_USER_FILE, D "asks.cfx.toml", NULL, 0u);
+    c = cf_builder_create(b, &err);
+    check(c == NULL && err.code == CF_E_CAPABILITY, "a .cfx. file is refused");
+    has(err.message, "CF_WITH_INCLUDE", "the option is named");
+    cf_file_source_options_init(&o);
+    o.extensions |= CF_EXT_EXPR;
+    b = cf_build(NULL);
+    (void)cf_builder_file_with(b, "f", CF_RANK_USER_FILE, D "plain.toml", &o);
+    c = cf_builder_create(b, &err);
+    check(c == NULL && err.code == CF_E_CAPABILITY, "so is one read with expr");
+    b = cf_build(NULL);
+    cf_builder_file(b, "f", CF_RANK_USER_FILE, D "plain.toml", NULL, 0u);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_get_int(c, "a", 0) == 1, "and a plain one is read");
+    cf_config_free(c);
+    return cf_test_done();
+}
+
 int main(void) {
     if (!cf_platform_has_files() || !spill(D "probe", "x")) {
         puts("skipped: no files to write here");
         return 0;
+    }
+    if (!cf_has_feature("include")) {
+        return without_include();
     }
     test_include_basic();
     puts("include: reopened TOML order");

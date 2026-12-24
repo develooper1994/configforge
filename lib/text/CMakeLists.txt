@@ -12,7 +12,6 @@ cf_component(
   port
   numeric
   base
-  lanes
   SOURCES
   src/utf8.c
   src/hex.c

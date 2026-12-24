@@ -58,7 +58,7 @@ static int join(char* path, size_t cap, const char* dir, size_t n, const char* p
     return 1;
 }
 
-int front_run(const char* program, int argc, char** argv) {
+int front_run(const char* program, int first, int argc, char** argv) {
     size_t      plen = strlen(program);
     const char* env  = getenv("PATH");
     const char* slash;
@@ -71,8 +71,8 @@ int front_run(const char* program, int argc, char** argv) {
     int         failed = 0;
     int         i;
 
-    /* program, argv[2] to argv[argc - 1], NULL: argc entries. */
-    args = (char**)malloc((size_t)argc * sizeof *args);
+    /* program, argv[first] to argv[argc - 1], NULL; `first` is 1 or 2. */
+    args = (char**)malloc(((size_t)argc + 1u) * sizeof *args);
     name = (char*)malloc(plen + 1);
     if (env == NULL) {
         env = "/usr/bin:/bin";
@@ -88,10 +88,10 @@ int front_run(const char* program, int argc, char** argv) {
     }
     memcpy(name, program, plen + 1);
     args[0] = name;
-    for (i = 2; i < argc; i++) {
-        args[i - 1] = argv[i];
+    for (i = first; i < argc; i++) {
+        args[i - first + 1] = argv[i];
     }
-    args[argc - 1] = NULL;
+    args[argc - first + 1] = NULL;
 
     slash = strrchr(argv[0], '/');
     if (slash != NULL) {

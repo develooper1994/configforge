@@ -95,12 +95,48 @@ static cf_bool tags_match(unsigned bits, unsigned wanted, cf_bool any) {
                                                                        : CF_FALSE;
 }
 
+/* The ways the format called `name` is read, as a person lists them. */
+static void reads_list(const char* name, char* out, size_t cap) {
+    static const struct {
+        const char* name;
+        unsigned    bit;
+    } ways[]       = {{"events", CF_READS_EVENTS},
+                      {"tree", CF_READS_DOM},
+                      {"stream", CF_READS_STREAM},
+                      {"lazily", CF_READS_LAZY},
+                      {"in situ", CF_READS_IN_SITU}};
+    unsigned reads = 0u;
+    size_t   n     = 0;
+    size_t   i;
+
+    (void)cf_format_reads(name, &reads);
+    for (i = 0; i < sizeof ways / sizeof ways[0]; ++i) {
+        const size_t len = strlen(ways[i].name);
+
+        if ((reads & ways[i].bit) != 0u && n + len + 3u < cap) {
+            if (n != 0) {
+                memcpy(out + n, ", ", 2);
+                n += 2;
+            }
+            memcpy(out + n, ways[i].name, len);
+            n += len;
+        }
+    }
+    out[n] = '\0';
+}
+
 static void print_row(const char* name, const char* ext, const char* kind,
                       unsigned bits, cf_bool markdown, cf_bool show_tags) {
+    char reads[64];
+
+    reads_list(name, reads, sizeof reads);
     if (markdown) {
-        printf("| %s | %s | %s |", name, ext, kind);
+        printf("| %s | %s | %s | %s |", name, ext, kind, reads);
     } else {
         printf("%-11s %-22s %s", name, ext, kind);
+        if (reads[0] != '\0') {
+            printf(" (as %s)", reads);
+        }
     }
     if (show_tags) {
         size_t i;
@@ -182,11 +218,12 @@ int codec_formats(int argc, char** argv) {
     }
     if (markdown) {
         if (show_tags) {
-            fputs("| Format | Extensions | Kind | Tags |\n"
-                  "| ------ | ---------- | ---- | ---- |\n",
+            fputs("| Format | Extensions | Kind | Read as | Tags |\n"
+                  "| ------ | ---------- | ---- | ------- | ---- |\n",
                   stdout);
         } else {
-            fputs("| Format | Extensions | Kind |\n| ------ | ---------- | ---- |\n",
+            fputs("| Format | Extensions | Kind | Read as |\n"
+                  "| ------ | ---------- | ---- | ------- |\n",
                   stdout);
         }
     }

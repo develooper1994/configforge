@@ -63,6 +63,8 @@ cf_builder_memory
 cf_builder_numbers
 cf_builder_on_invalid
 cf_builder_open
+cf_builder_overrides
+cf_builder_pattern_budget
 cf_builder_preferences
 cf_builder_real real
 cf_builder_registry
@@ -116,6 +118,18 @@ cf_diff
 cf_diff_json
 cf_diff_text
 cf_digest
+cf_docedit_abort
+cf_docedit_bytes
+cf_docedit_commit
+cf_docedit_count
+cf_docedit_free
+cf_docedit_open
+cf_docedit_options_init
+cf_docedit_set_bool
+cf_docedit_set_int
+cf_docedit_set_real real
+cf_docedit_set_text
+cf_docedit_unset
 cf_dom_at
 cf_dom_find
 cf_dom_first
@@ -160,6 +174,7 @@ cf_feature_count
 cf_file_options_init
 cf_file_replace
 cf_file_source_options_init
+cf_file_source_options_init_sized
 cf_file_writer_close
 cf_file_writer_flush
 cf_file_writer_open
@@ -222,6 +237,16 @@ cf_ks_add_default
 cf_ks_add_resolved
 cf_ks_add_text
 cf_ks_arena
+cf_lazy_count
+cf_lazy_element
+cf_lazy_free
+cf_lazy_kind
+cf_lazy_member
+cf_lazy_name
+cf_lazy_next
+cf_lazy_open
+cf_lazy_root
+cf_lazy_value
 cf_lex_cli
 cf_lex_dotenv
 cf_lex_env

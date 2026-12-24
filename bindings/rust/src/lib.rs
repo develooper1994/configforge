@@ -64,6 +64,9 @@ pub mod flag {
 /// A file or directory that may be absent.
 pub const OPTIONAL: u32 = sys::CF_OPTIONAL;
 
+/// A file read a window at a time and not whole, for a large one (D-174).
+pub const STREAM: u32 = sys::CF_STREAM;
+
 /// A drop-in directory held to the check a secrets directory is: nobody but
 /// its owner and root may be able to change what it hands over (D-83).
 pub const TRUSTED_DIR: u32 = sys::CF_TRUSTED_DIR;
@@ -189,7 +192,11 @@ fn new_error() -> sys::cf_error {
         cfi_key: [0; sys::CF_KEY_MAX],
         cfi_source: [0; sys::CF_SOURCE_MAX],
         cfi_message: [0; sys::CF_MESSAGE_MAX],
-        where_: sys::cf_loc { file: std::ptr::null(), line: 0, col: 0 },
+        where_: sys::cf_loc {
+            file: std::ptr::null(),
+            line: 0,
+            col: 0,
+        },
         reason: 0,
     }
 }
@@ -1176,7 +1183,10 @@ mod list_tests {
         for p in [&unnamed, &misleading] {
             std::fs::write(p, br#"{"port":9090}"#).unwrap();
         }
-        let auto = Builder::new().read(unnamed.to_str().unwrap()).create().unwrap();
+        let auto = Builder::new()
+            .read(unnamed.to_str().unwrap())
+            .create()
+            .unwrap();
         let explicit = Builder::new()
             .read_as(misleading.to_str().unwrap(), "json")
             .create()
@@ -1196,12 +1206,21 @@ mod list_tests {
         assert!(bad_format.message.contains("format"));
         assert!(!output.exists());
         auto.write_file(output.to_str().unwrap(), None).unwrap();
-        assert!(auto.write_file(unknown_output.to_str().unwrap(), None).is_err());
+        assert!(auto
+            .write_file(unknown_output.to_str().unwrap(), None)
+            .is_err());
         assert!(!unknown_output.exists());
-        auto.write_file(unknown_output.to_str().unwrap(), Some("json")).unwrap();
-        let readback = Builder::new().read(output.to_str().unwrap()).create().unwrap();
+        auto.write_file(unknown_output.to_str().unwrap(), Some("json"))
+            .unwrap();
+        let readback = Builder::new()
+            .read(output.to_str().unwrap())
+            .create()
+            .unwrap();
         assert_eq!(readback.int("port", 0), 9090);
-        assert_eq!(std::fs::read(&output).unwrap(), std::fs::read(&unknown_output).unwrap());
+        assert_eq!(
+            std::fs::read(&output).unwrap(),
+            std::fs::read(&unknown_output).unwrap()
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1566,7 +1585,13 @@ mod encoding_tests {
         let path = std::env::temp_dir().join(format!("cf_rust_gz_{}.ini", std::process::id()));
         std::fs::write(&path, b"port=1\n").unwrap();
         let result = Builder::new()
-            .file("f", rank::USER_FILE, path.to_str().unwrap(), COMPRESSED_GZIP, None)
+            .file(
+                "f",
+                rank::USER_FILE,
+                path.to_str().unwrap(),
+                COMPRESSED_GZIP,
+                None,
+            )
             .create();
         let _ = std::fs::remove_file(&path);
         // "is not gzip", or a build that names the option it needs.
@@ -1709,10 +1734,8 @@ mod number_text_tests {
 
     #[test]
     fn a_number_past_the_range_is_its_text() {
-        let path = std::env::temp_dir().join(format!(
-            "cf_rust_number_over_{}.json",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("cf_rust_number_over_{}.json", std::process::id()));
         std::fs::write(&path, br#"{"a": 123456789012345678901234567890}"#).unwrap();
         let cfg = Builder::new()
             .numbers_with(super::NumberOptions {

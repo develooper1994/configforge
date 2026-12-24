@@ -52,7 +52,8 @@ fn main() {
     let mut components: Vec<PathBuf> = fs::read_dir(&lib)
         .unwrap_or_else(|e| panic!("cannot read {}: {}", lib.display(), e))
         .map(|e| e.expect("a directory entry").path())
-        .filter(|p| p.is_dir())
+        // lanes is a library of its own that nothing of ours calls (D-258).
+        .filter(|p| p.is_dir() && !p.ends_with("lanes"))
         .collect();
     components.sort();
 
@@ -72,9 +73,6 @@ fn main() {
     }
     build
         .define("CF_INTERNAL_API", Some("1"))
-        // lanes is compiled in under ConfigForge's prefix, so that the
-        // crate exports no unprefixed `lanes_` symbol (D-101).
-        .define("LANES_PREFIX_CF", Some("1"))
         .files(&files)
         // The library's own warnings are its build's business; this one
         // only compiles it.

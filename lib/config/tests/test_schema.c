@@ -16,7 +16,7 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_REPORT && CF_WITH_JSON
+#if CF_WITH_REPORT && CF_WITH_SCHEMA
 
 static cf_config* contract(cf_unknown_policy unknown) {
     static const char* const levels[]   = {"debug", "info", "warn", NULL};
@@ -427,10 +427,10 @@ static void test_hover_writer(void) {
     cf_arena_free(ar);
 }
 
-#endif /* CF_WITH_REPORT && CF_WITH_JSON */
+#endif /* CF_WITH_REPORT && CF_WITH_SCHEMA */
 
 int main(void) {
-#if CF_WITH_REPORT && CF_WITH_JSON
+#if CF_WITH_REPORT && CF_WITH_SCHEMA
     test_keywords();
     test_structure();
     test_read_round_trip();
@@ -442,7 +442,7 @@ int main(void) {
     cf_config*  none = NULL;
     check(cf_schema(none, "x", out, sizeof out) == 0,
           "nothing without a configuration");
-    printf("skipped: this build has no JSON Schema (CF_WITH_REPORT or CF_WITH_JSON "
+    printf("skipped: this build has no JSON Schema (CF_WITH_REPORT or CF_WITH_SCHEMA "
            "off)\n");
 #endif
     return cf_test_done();

@@ -37,6 +37,7 @@
 typedef struct emit_filter {
     cf_emit_what       what;
     int                rank;
+    size_t*            walk; /* where `defs` was last asked (cfi_near) */
     const cf_defset*   defs; /* NULL: no definitions, nothing is transient */
     const char* const* drop; /* keys left out, in strcmp order (F-2a)      */
     size_t             ndrop;
@@ -63,7 +64,7 @@ static cf_bool keep(const void* ctx, const cf_entry* e) {
        file that records it would ask the question again on every run
        that reads the file. */
     if (f->defs != NULL) {
-        const cf_def* d = cf_defset_find(f->defs, e->key, e->keylen);
+        const cf_def* d = cfi_defset_near(f->defs, e->key, e->keylen, f->walk);
         if (d != NULL && (d->flags & CF_TRANSIENT) != 0) {
             return CF_FALSE;
         }
@@ -361,6 +362,7 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
                char* buf, size_t cap, cf_error* err) {
     const cf_codec* codec;
     emit_filter     f;
+    size_t          walk = 0;
 
     if (buf != NULL && cap > 0) {
         buf[0] = '\0';
@@ -384,6 +386,7 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
         }
         return 0;
     }
+    f.walk  = &walk;
     f.what  = what;
     f.rank  = rank;
     f.defs  = cf_defs(c);
@@ -398,6 +401,7 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
                          const char* const* drop, size_t ndrop, char* buf, size_t cap,
                          cf_error* err) {
     emit_filter f;
+    size_t      walk = 0;
 
     if (buf != NULL && cap > 0) {
         buf[0] = '\0';
@@ -406,6 +410,7 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
         cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to write");
         return 0;
     }
+    f.walk  = &walk;
     f.what  = CF_EMIT_ALL;
     f.rank  = 0;
     f.defs  = NULL;

@@ -22,8 +22,8 @@ set(native "${stage}/native")
 file(MAKE_DIRECTORY "${native}")
 # What build.rs compiles (D-70): the components, headers and C sources.
 file(COPY "${root}/lib" DESTINATION "${native}")
-# lanes is not ConfigForge's, and its tests are its own (D-101).
-file(REMOVE_RECURSE "${native}/lib/lanes/tests")
+# lanes is not ConfigForge's, and nothing of ours calls it (D-101, D-258).
+file(REMOVE_RECURSE "${native}/lib/lanes")
 foreach(name LICENSE README.md CHANGELOG.md)
   file(COPY "${root}/${name}" DESTINATION "${native}")
 endforeach()

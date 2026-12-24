@@ -149,6 +149,104 @@ static char g_arena[1 << 16];
    is measured or exhausts the arena, and is then over it too. */
 static char g_codec_arena[(size_t)1 << 22];
 
+/* What a read of the bytes came to. */
+typedef struct outcome {
+    cf_bool ok;
+    cf_u64  digest;
+    int     reason;
+    size_t  offset;
+} outcome;
+
+typedef struct pieces {
+    const char* p;
+    size_t      n;
+    size_t      step;
+} pieces;
+
+static size_t give(void* ctx, char* buf, size_t cap, cf_error* err) {
+    pieces* f = (pieces*)ctx;
+    size_t  k = (f->step < cap) ? f->step : cap;
+
+    (void)err;
+    k = (k < f->n) ? k : f->n;
+    memcpy(buf, f->p, k);
+    f->p += k;
+    f->n -= k;
+    return k;
+}
+
+/* Whether a stream may refuse what the whole read came to otherwise: a TOML
+   document with a [[ is read whole in two readings, so that an array of tables may
+   be reopened, which a stream refuses; and the first of them finds a later fault
+   before the sink is asked for an earlier key. */
+static cf_bool read_twice(const cf_codec* codec, const blob* v, const cf_error* err,
+                          const outcome* whole) {
+    size_t i;
+
+    if (strcmp(codec->name, "toml") != 0 ||
+        (whole->ok ? (int)err->reason != (int)CF_REASON_STRUCTURE
+                   : err->offset > whole->offset)) {
+        return CF_FALSE;
+    }
+    for (i = 1; i < v->n; ++i) {
+        if (v->b[i - 1u] == '[' && v->b[i] == '[') {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* The bytes read again as a stream by a codec with a reader of its own for one
+   (D-173): it reads the same key space, or refuses at the same byte. It may find
+   another of several faults: one before a byte that is not UTF-8, and in a binary
+   document longer than its window one inside the container that is the whole read's
+   refusal. */
+static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* whole) {
+    static const size_t steps[] = {1, 3, 100, MAX_INPUT};
+    cf_arena*           ar;
+    cf_keyspace         ks;
+    cf_flatten          fl;
+    cf_feed             feed;
+    pieces              f;
+    cf_error            err = CF_ERROR_INIT;
+    cf_bool             ok;
+
+    if (codec->size < sizeof *codec || codec->decode_stream == NULL) {
+        return;
+    }
+    ar = cf_arena_fixed(g_codec_arena, sizeof g_codec_arena);
+    if (ar == NULL || !cf_ks_init(&ks, ar, 32)) {
+        return;
+    }
+    f.p    = v->b;
+    f.n    = v->n;
+    f.step = steps[v->n % (sizeof steps / sizeof steps[0])];
+    memset(&feed, 0, sizeof feed);
+    feed.size = sizeof feed;
+    feed.read = give;
+    feed.ctx  = &f;
+    feed.name = "fuzz";
+    cf_flatten_init(&fl, &ks, 0);
+    ok = cf_codec_decode_stream(codec, &feed, cf_flatten_sink(&fl), &err);
+    if (ok && whole->ok) {
+        cf_ks_resolve(&ks);
+        cf_ks_infer_untyped(&ks);
+    }
+    if (!ok && read_twice(codec, v, &err, whole)) {
+        return;
+    }
+    if (ok != whole->ok || (ok && cf_ks_digest(&ks) != whole->digest) ||
+        (!ok && err.offset != whole->offset && whole->reason != (int)CF_REASON_UTF8 &&
+         ((codec->caps & CF_CODEC_BINARY) == 0 || v->n <= (size_t)CF_STREAM_WINDOW))) {
+        printf(
+            "  %s, %lu bytes, %lu at a time: whole %d at %lu, stream %d at %lu: %s\n",
+            codec->name, (unsigned long)v->n, (unsigned long)f.step, (int)whole->ok,
+            (unsigned long)whole->offset, (int)ok, (unsigned long)err.offset,
+            err.message);
+        check(0, "a stream reads what the whole document reads");
+    }
+}
+
 /* The bytes read through `codec`, by cf_codec_decode: a built-in one, or
    one made from a layout (feed_tlv). */
 static void feed_through(const cf_codec* codec, const blob* v) {
@@ -158,6 +256,7 @@ static void feed_through(const cf_codec* codec, const blob* v) {
     cf_blob     b;
     cf_error    err = CF_ERROR_INIT;
     size_t      used;
+    outcome     whole;
 
     if (codec == NULL) {
         return;
@@ -173,13 +272,17 @@ static void feed_through(const cf_codec* codec, const blob* v) {
        a parser that refuses a corrupted document is doing its job, and
        one that accepts it has produced a configuration from garbage,
        which is also legal - the garbage was a valid document. */
-    if (cf_codec_decode(codec, &b, cf_flatten_sink(&fl), &err)) {
+    whole.digest = 0;
+    whole.ok     = cf_codec_decode(codec, &b, cf_flatten_sink(&fl), &err);
+    whole.reason = (int)err.reason;
+    whole.offset = err.offset;
+    if (whole.ok) {
         cf_ks_resolve(&ks);
         cf_ks_infer_untyped(&ks);
         /* Reading what it produced is part of the target: a key space
            built from nonsense must still be searchable. */
         (void)cf_ks_get(&ks, "a", 1);
-        (void)cf_ks_digest(&ks);
+        whole.digest = cf_ks_digest(&ks);
     } else {
         check(err.message[0] != '\0', "a refusal always says why");
     }
@@ -189,6 +292,7 @@ static void feed_through(const cf_codec* codec, const blob* v) {
                (unsigned long)v->n, (unsigned long)used);
         check(0, "no reader spends a multiple of its input");
     }
+    feed_streamed(codec, v, &whole);
 }
 
 static void feed_codec(const char* format, const blob* v) {

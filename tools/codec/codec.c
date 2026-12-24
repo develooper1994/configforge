@@ -11,6 +11,11 @@
  *         [--strict] [--compact] [--compress gzip|zstd]
  *     configforge codec format <file> [--as <format>] [--out F] [--strict]
  *         [--compact] [--compress gzip|zstd]
+ *     configforge codec get <file> <key> [--as <format>]
+ *     configforge codec set <file> <key> <value> [--type <type>]
+ *         [--as <format>] [--out F]
+ *     configforge codec unset <file> <key> [--as <format>] [--out F]
+ *     configforge codec uncomment <file> [--as <format>] [--out F]
  *     configforge codec recode <file> --from <encoding> [--out F]
  *     configforge codec recode <file> --check
  *     configforge codec --version
@@ -66,12 +71,33 @@ static int usage(void) {
         "  configforge codec format <file> [--as <format>] [--out <file>] [--strict]\n",
         "                                 [--compact] [--compress gzip|zstd]\n",
         "                                 the document rewritten in its own format\n",
+        "  configforge codec get <file> <key> [--as <format>]\n",
+        "                                 the value of one key\n",
+        "  configforge codec set <file> <key> <value> [--as <format>] [--out <file>]\n",
+        "                                 [--type text|int|real|bool|null]\n",
+        "                                 the file with that value and every other\n",
+        "                                 byte as it was\n",
+        "  configforge codec unset <file> <key> [--as <format>] [--out <file>]\n",
+        "                                 the file without that key\n",
+        "  configforge codec uncomment <file> [--as <format>] [--out <file>]\n",
+        "                                 the file without its comments\n",
+        "  configforge combine <file> <file>... [--out <file>] [--to <format>]\n",
+        "                                 [--on-conflict error|first|last]\n",
+        "                                 [--overwrite] [--dry-run]\n",
+        "                                 documents merged into one by their values\n",
+        "  configforge split <file> --part </path>=<file> [--to <format>]...\n",
+        "                                 [--rest <file> [--to <format>]]\n",
+        "                                 [--as <format>] [--overwrite] [--dry-run]\n",
+        "                                 a document taken apart into files, and\n",
+        "                                 nothing of it lost\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
         "  configforge codec recode <file> --check\n",
         "                                 whether the file is UTF-8, and if not what\n",
         "                                 it may be\n",
+        "  configforge codec train <file>... --out <file> [--size <bytes>]\n",
+        "                                 a zstd dictionary from files of one kind\n",
         "  configforge codec --version\n",
         "\n",
         "Exit codes: 0 done (check: every file is well formed), 1 a file is\n",
@@ -109,6 +135,27 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "format") == 0) {
         return codec_convert(argc - 2, argv + 2, CF_TRUE);
+    }
+    if (argc >= 2 && strcmp(argv[1], "get") == 0) {
+        return codec_get(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "set") == 0) {
+        return codec_set(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "unset") == 0) {
+        return codec_unset(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "uncomment") == 0) {
+        return codec_uncomment(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "combine") == 0) {
+        return codec_combine(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "split") == 0) {
+        return codec_split(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "train") == 0) {
+        return codec_train(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);

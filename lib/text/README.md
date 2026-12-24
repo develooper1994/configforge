@@ -5,7 +5,7 @@ hexadecimal digit read, and the seeded hash of a reader's name table (D-102).
 It is internal: every declaration of `cf_text.h` is inside `CF_INTERNAL_API`,
 outside the 1.x promise.
 
-* **Depends on**: port, numeric, base, lanes
+* **Depends on**: port, numeric, base
 * **Public headers**: `cf_text.h`
 * **Version**: ConfigForge's: `CF_VERSION_*` in `cf_version.h` (`lib/config`).
 * **Tests**: `tests/`
@@ -19,6 +19,5 @@ ctest --test-dir build-text
 ```
 
 This builds a static library `cf_text` with what it depends on (the
-directories beside it; lanes under ConfigForge's prefix, as `cf_lanes`) and
-runs its tests. Inside ConfigForge the same sources go into `libconfigforge`
+directories beside it) and runs its tests. Inside ConfigForge the same sources go into `libconfigforge`
 and `libconfigforge_serialize` (D-100).

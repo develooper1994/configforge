@@ -229,6 +229,10 @@ static void test_threads(void) {
 #endif
 
 int main(void) {
+    if (!cf_has_feature("live")) {
+        puts("skipped: no reloads in this build");
+        return 0;
+    }
     test_one_reader();
     test_rollback();
     test_null();

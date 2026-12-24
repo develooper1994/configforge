@@ -33,6 +33,8 @@
 
 #include <configforge/configforge.h>
 #include <configforge/cf_doctor.h>
+#include <configforge/cf_dom.h>
+#include <configforge/cf_lazy.h>
 #include <configforge/cf_live.h>
 #include <configforge/cf_port.h>
 
@@ -2805,8 +2807,175 @@ static int run_allocation(void) {
     return 0;
 }
 
+/* `cf_bench ways [json|cbor] [events|tree|stream|lazy|insitu]`: the ways one
+   4 MiB document is read (M-17), each beside the events every reader gives.
+   "lazy" opens the document and reads three values: one of its first record,
+   one of the middle and one of the last. A way this build leaves out says so.
+   Each way is a function of its own, which callgrind can be told to count. */
+enum { WAY_EVENTS, WAY_TREE, WAY_STREAM, WAY_LAZY, WAY_INSITU, WAY_COUNT };
+
+static const char* const way_name[WAY_COUNT] = {"events", "tree", "stream", "lazy",
+                                                "insitu"};
+
+static CF_NOINLINE cf_bool way_events(const cf_codec* c, const cf_blob* in,
+                                      const cf_doc_sink* s, cf_error* err) {
+    return cf_codec_decode(c, in, s, err);
+}
+
+static CF_NOINLINE cf_bool way_tree(const cf_codec* c, const cf_blob* in,
+                                    cf_error* err) {
+    cf_dom* d  = cf_dom_read(c, in, NULL, err);
+    cf_bool ok = (d != NULL) ? CF_TRUE : CF_FALSE;
+
+    cf_dom_free(d);
+    return ok;
+}
+
+static CF_NOINLINE cf_bool way_stream(const cf_codec* c, const cf_blob* in,
+                                      const cf_doc_sink* s, cf_error* err) {
+    cf_feed_memory m;
+
+    return cf_codec_decode_stream(c, cf_feed_mem(&m, in->p, in->n, in->name), s, err);
+}
+
+static CF_NOINLINE cf_bool way_lazy(const cf_codec* c, const cf_blob* in,
+                                    cf_error* err) {
+    cf_lazy* z  = cf_lazy_open(c, in, NULL, err);
+    cf_bool  ok = (z != NULL) ? CF_TRUE : CF_FALSE;
+    size_t   n  = (z != NULL) ? cf_lazy_count(cf_lazy_root(z)) : 0u;
+    size_t   k;
+
+    for (k = 0; ok && k < 3u; ++k) {
+        cf_lazy_ref at;
+        cf_value    v;
+
+        ok = (cf_lazy_element(cf_lazy_root(z), k * (n - 1u) / 2u, &at) &&
+              cf_lazy_member(at, "port", 4, &at) && cf_lazy_value(at, &v, err))
+                 ? CF_TRUE
+                 : CF_FALSE;
+    }
+    cf_lazy_free(z);
+    return ok;
+}
+
+static CF_NOINLINE cf_bool way_insitu(const cf_codec* c, char* bytes, size_t n,
+                                      const cf_doc_sink* s, cf_error* err) {
+    return cf_codec_decode_insitu(c, bytes, n, "insitu", s, err);
+}
+
+static int ways_one(const cf_codec* c, int way, const char* bytes, size_t len,
+                    char* room, double* events) {
+    double      v[REPS];
+    tally       t;
+    cf_blob     blob;
+    cf_doc_sink sink;
+    double      m;
+    int         r;
+
+    cf_blob_mem(&blob, bytes, len, c->name);
+    (void)memset(&t, 0, sizeof t);
+    (void)memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = t_open;
+    sink.begin_array  = t_open;
+    sink.scalar       = t_scalar;
+    sink.end          = t_end;
+    sink.ctx          = &t;
+    sink.reserve_text = t_text;
+    sink.reserve_work = t_work;
+    for (r = 0; r < REPS; ++r) {
+        cf_error err = CF_ERROR_INIT;
+        clock_t  t0;
+        cf_bool  ok = CF_FALSE;
+
+        (void)memcpy(room, bytes, len); /* in situ writes over it */
+        t0 = clock();
+        switch (way) {
+        case WAY_EVENTS:
+            ok = way_events(c, &blob, &sink, &err);
+            break;
+        case WAY_TREE:
+            ok = way_tree(c, &blob, &err);
+            break;
+        case WAY_STREAM:
+            ok = way_stream(c, &blob, &sink, &err);
+            break;
+        case WAY_LAZY:
+            ok = way_lazy(c, &blob, &err);
+            break;
+        default:
+            ok = way_insitu(c, room, len, &sink, &err);
+            break;
+        }
+        v[r] = seconds_since(t0);
+        t_done(&t);
+        if (!ok) {
+            free(t.room);
+            printf("%-5s %-7s %s\n", c->name, way_name[way], err.message);
+            /* A way left out of the build is an answer; another refusal is not. */
+            r = (err.code == (int)CF_E_CAPABILITY) ? 0 : 1;
+            cf_error_clear(&err);
+            return r;
+        }
+    }
+    free(t.room);
+    m = median(v, REPS);
+    if (way == WAY_EVENTS) {
+        *events = m;
+    }
+    printf("%-5s %-7s %8.2f ms  %9.1f MiB/s", c->name, way_name[way], m * 1e3,
+           (double)len / 1048576.0 / m);
+    if (*events > 0.0) {
+        printf("  %5.2f of events", m / *events);
+    }
+    putchar('\n');
+    return 0;
+}
+
+static int run_ways(int argc, char** argv) {
+    static const int formats[] = {F_JSON, F_CBOR};
+    size_t           f;
+
+    for (f = 0; f < sizeof formats / sizeof formats[0]; ++f) {
+        const char*     name   = fname[formats[f]];
+        const cf_codec* c      = cf_codec_by_name(name);
+        size_t          len    = 0;
+        double          events = 0.0;
+        unsigned char*  bytes;
+        char*           room;
+        int             way;
+        int             rc = 0;
+
+        if (argc > 2 && strcmp(argv[2], name) != 0) {
+            continue;
+        }
+        if (c == NULL) {
+            printf("%-5s not built in\n", name);
+            continue;
+        }
+        bytes = bench_doc(formats[f], D_MIXED, 4, &len);
+        room  = (char*)malloc((len > 0u) ? len : 1u);
+        if (bytes == NULL || room == NULL) {
+            fprintf(stderr, "bench: cannot make a 4 MiB %s document\n", name);
+            rc = 1;
+        }
+        for (way = 0; rc == 0 && way < WAY_COUNT; ++way) {
+            if (argc <= 3 || strcmp(argv[3], way_name[way]) == 0) {
+                rc = ways_one(c, way, (const char*)bytes, len, room, &events);
+            }
+        }
+        free(room);
+        free(bytes);
+        if (rc != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* lanes.c: the word backend of lanes against its scalar loops (P-2). */
 int run_lanes(int argc, char** argv);
+int run_lanes_simd(int argc, char** argv);
 
 /* `cf_bench replace <dir> [count]`: count cf_file_replace calls of one 4 KiB
    file in dir (1000 by default), which the default options sync before the
@@ -2859,8 +3028,14 @@ int main(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "lanes") == 0) {
         return run_lanes(argc, argv);
     }
+    if (argc >= 2 && strcmp(argv[1], "lanes-simd") == 0) {
+        return run_lanes_simd(argc, argv);
+    }
     if (argc >= 2 && strcmp(argv[1], "replace") == 0) {
         return run_replace(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "ways") == 0) {
+        return run_ways(argc, argv);
     }
     if (argc >= 2 && strcmp(argv[1], "docs") == 0) {
         return run_docs(argc, argv);

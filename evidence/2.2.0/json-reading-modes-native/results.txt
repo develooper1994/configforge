@@ -1,0 +1,16 @@
+848 mode runs checked
+small dom 36083.0 0.012 0.098 948.0 - -
+small sax 36083.0 0.012 0.077 948.0 - -
+small select 36083.0 0.013 0.073 920.0 - -
+small index 36083.0 0.012 0.073 944.0 0.019 0.223
+small SAX A/A median absolute % 1.32
+plain dom 9011721.0 4.115 24.571 27060.0 - -
+plain sax 9011721.0 4.272 16.487 9648.0 - -
+plain select 9011721.0 4.211 16.486 9652.0 - -
+plain index 9011721.0 4.31 16.101 9646.0 2.114 0.231
+plain SAX A/A median absolute % 4.36
+escaped dom 7174733.0 4.013 107.967 18348.0 - -
+escaped sax 7174733.0 3.729 101.476 7860.0 - -
+escaped select 7174733.0 3.821 49.925 7856.0 - -
+escaped index 7174733.0 3.756 49.602 7848.0 2.178 0.243
+escaped SAX A/A median absolute % 4.08

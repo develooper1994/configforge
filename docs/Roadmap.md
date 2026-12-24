@@ -57,7 +57,7 @@ stays here, marked, so what is finished is seen beside what is not.
 | 🟩 | Native OS sources: systemd's credentials (D-80) and macOS's user defaults (D-87), in C, C++, Rust and Python | plan item 9 |
 | 🟨 | Go and .NET bindings, when asked: the .NET assembly is built (`bindings/dotnet`, D-172); its CI job ([M-4](plan/M-maintainer.md#m-4)) and Go wait | plan item 9 |
 | 🟩 | Binary configuration: a layout-driven TLV codec, BER-TLV, CBOR | D-91, D-93 |
-| ⬜ | Every operation on a file's data, written back in its format | assessment |
+| 🟩 | Every operation on a file's data, written back in its format | [F-3a](plan/F-files.md#f-3a) to [F-3j](plan/F-files.md#f-3j) |
 | 🟩 | Converting between formats | D-94 |
 | 🟩 | Code for each binding from a contract | D-95, D-96 |
 | 🟩 | 2.0: what the sizing modes break, once | plan item 10 |
@@ -146,9 +146,11 @@ short keeps its branch, unmerged, and says so here.
    D-94); code for each binding from a contract (`configforge gen --lang
    c|cpp|rust|python`, D-95) and a contract drafted from a sample
    (`configforge gen schema --from`, D-96).
-6. ⬜ **Wave 6**: every operation on a file's data through its codec -
+6. 🟩 **Wave 6**: every operation on a file's data through its codec -
    read, add, change, remove, written back in its own format, keeping
-   the layout where the format can. **2.2.0.**
+   the layout where the format can: the editors ([F-3b](plan/F-files.md#f-3b) to [F-3h](plan/F-files.md#f-3h)),
+   `configforge codec get`, `set`, `unset` and `uncomment` ([F-3i](plan/F-files.md#f-3i)) and
+   `cf_docedit.h` ([F-3j](plan/F-files.md#f-3j)). **2.4.0.**
 7. 🟨 **Wave 7**: Go (cgo) and .NET (P/Invoke) bindings, each with its
    tests, an example and a CI job. The .NET assembly and its tests are in
    `bindings/dotnet` ([M-3](plan/M-maintainer.md#m-3), D-172). **2.3.0.**
@@ -187,9 +189,9 @@ the plan, the library's own code first:
   megabytes a second for each codec; a reader hands the sink text where
   it lies in the document when the format stores it whole. Kept where
   measured, as D-76 was.
-* ⬜ **Whole or as a stream, in every format that can.** One interface
-  for reading in pieces, designed once (D-61 left it for 2.0), the
-  length-prefixed binary formats first.
+* 🟩 **Whole or as a stream, in every format that can.** One interface
+  for reading in pieces, `cf_codec_decode_stream`, and `CF_STREAM` for a
+  file source (D-173, D-174); every reader of the library's own but XML's.
 
 Rules for these: a format may start on a dependency where one is truly
 needed and lose it later; one that cannot be written in C89 may leave
@@ -225,9 +227,9 @@ binary and depends only on the report's schema), and so do the Rust and
 Python bindings, tested with the C they wrap. The platform layer, the
 sources and diag are not split: without the core they mean nothing.
 
-## Document Edit commands (proposed)
+## Document Edit commands
 
-See the [design](research/codec-edit-commands.md) and [implementation cards](plan/C-edit.md). Flat Combine and Split commands are an optional post-2.2.0 slice; no current release requirement changes. The first slice handles outer documents only.
+`configforge combine` and `split` are in 2.4.0 (D-257, [Tools.md](Tools.md#combining-and-splitting-documents)), for outer documents only. What the [design](research/codec-edit-commands.md) has beyond them, `patch` and the aliases, is in the [cards](plan/C-edit.md) for 2.5.0.
 
 ## Release follow-up
 
@@ -660,6 +662,18 @@ accepted.
   `scripts/check/conformance.py` runs both and lists the differences
   kept by design.
 
+### Found by porting tinyproxy (2026-12-24)
+
+The fixes are in 2.4.0 ([G-9](plan/G-guides.md#g-9)'s notes). What is left are ideas:
+
+* ⬜ **A contract for a table in a list.** `upstream.*.host`: a definition for
+  the members of each element, as serde and pydantic have by a type. Today such
+  a list is under an open prefix, unchecked, or a list of text.
+* ⬜ **The place of a value.** `cf_where(cfg, key, buf, cap)`: `file:line` of the
+  source that won, for a program's own warning.
+* ⬜ **A program's own check in the contract.** A function on a definition, run
+  where the range is, whose refusal has the key and the place.
+
 ### From a review of the whole, 2026-11-14
 
 Read against the code: the secret digest, `--redact-all`, a mistyped
@@ -671,8 +685,8 @@ under a key, as H-8a has it, is a keyed pseudorandom function, which is
 what a digest that cannot be tested against guesses needs; an HMAC over
 SHA-256 would add a hash to the library for no gain here. What was new:
 
-* ⬜ **A file written whole or not at all.** The library writes no file
-  today, but wave 6 will, and `examples/c/settings.c` already writes its
+* 🟩 **A file written whole or not at all** (F-1a, [F-1b](plan/F-files.md#f-1b), [F-2b](plan/F-files.md#f-2b), [F-3j](plan/F-files.md#f-3j)). The library wrote no file
+  then, but wave 6 will, and `examples/c/settings.c` already writes its
   settings with `fopen(..., "wb")` over the old ones: a crash or a full
   disk halfway leaves a file that is neither, and the next start reads
   it. One function in the platform layer: a temporary file in the same
@@ -704,12 +718,13 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   This is the other comparison, of whole configuration libraries: the
   one of the readers is "The aim: beat the others at everything" below
   (P-1b), and this stays open.
-* ⬜ **Used by a program not written for it.** Every example here was
+* 🟨 **Used by a program not written for it.** Every example here was
   written for the library. One small open-source daemon whose
   configuration code is replaced by this library, in a fork, shows what
   the guide does not: what is awkward, what is missing, how much code
   goes. Done when the change is published with what it found, and each
-  finding is a fix or an idea here.
+  finding is a fix or an idea here. tinyproxy is ported and what it found is
+  below and in 2.4.0 ([G-9](plan/G-guides.md#g-9)); publishing it is [G-9-m](plan/G-guides.md#g-9-m).
 * A format is added for what it brings: each card in "More formats"
   says which of the categories (D-97) it fills that no codec here fills
   yet, or which programs keep their configuration in it, and what it
@@ -1057,7 +1072,7 @@ first user meets. In the order proposed:
   state, and `gate.cwe` ([L-29](plan/L-tools-2.md#l-29)) checks that each named test exists. First
   step: the NVD and each project's tracker searched, and the list
   counted.
-* ⬜ **Ways to read: DOM, SAX, lazy, in-situ.** Corrected on
+* 🟩 **Ways to read: DOM, SAX, lazy, in-situ.** Done in 2.4.0 ([M-14](plan/M-maintainer.md#m-14) to [M-17](plan/M-maintainer.md#m-17), and [M-6](plan/M-maintainer.md#m-6) to [M-9](plan/M-maintainer.md#m-9) for streams): `docs/Formats.md` has which format is read in which way, `docs/Performance.md` what each costs. Corrected on
   2026-11-19 against the code: the readers today give **events**, and
   that interface is already public (`cf_doc_sink` in `cf_serialize.h`,
   a callback per table, array and value); the configuration library
@@ -1095,7 +1110,7 @@ first user meets. In the order proposed:
   commit it ran ([L-19b](plan/L-tools-2.md#l-19b), D-158). Built-only
   targets are still built in CI so they do not rot. Its per-target list is
   `docs/targets.txt`.
-* 🟨 **Formats registered, with what each can do.** What each writer can hold is done, as one table the converter, the tests and the page read (D-109); the ways to read it are left. `docs/Limits.md` links the pair table and does not copy it (A-13). The codecs already
+* 🟩 **Formats registered, with what each can do.** What each writer can hold is one table the converter, the tests and the page read (D-109), and `cf_format_reads` gives the ways each is read ([K-7b](plan/K-correctness.md#k-7b)). `docs/Limits.md` links the pair table and does not copy it (A-13). The codecs already
   are a table (`cf_codecs[]` and `cf_formats[]` in
   `lib/serialize/src/codec.c`, read through `cf_codec_by_name` and
   `cf_codec_at`). What is left is the capabilities beside each entry:
@@ -1271,7 +1286,8 @@ After the features above (the maintainer, 2026-11-24):
 * **The vector library carried further** (the maintainer, 2026-11-24: it
   can pay). P-2 (on its branch, waiting for 1.9.0) gives lanes a
   word-at-a-time backend; four of six operations won by 1.4 to 7 times on
-  their own. Next, in order: [P-3](plan/P-word-at-a-time.md#p-3) puts those operations under the readers'
+  their own. How it ended (2.4.0): the readers' scans are word loops of
+  their own, not lanes' (D-258), and SSE2 and NEON do not pay (D-169). As it was planned: [P-3](plan/P-word-at-a-time.md#p-3) puts those operations under the readers'
   own scans (JSON strings, YAML plain scalars, the UTF-8 check) and keeps
   each only where the readers' benchmark shows it; then a measured case
   for SSE2 and NEON backends ([P-13](plan/P-measured.md#p-13), then [P-17](plan/P-measured.md#p-17) behind `CF_WITH_SIMD`) behind the same `lanes_ops` table (both are

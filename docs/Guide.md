@@ -46,6 +46,7 @@ lines.
 | `references.c`, `references.cpp`, `references.rs` | one value made from others, `${key}`, and a cycle refused | 5 |
 | `plugins.c` | a strict contract with one prefix handed to plugins, discovered by iteration; lists | 6 |
 | `mistakes.c`, `mistakes.cpp`, `mistakes.rs` | what the person running the program sees for each kind of mistake | 7 |
+| `directives.c` | a file format of the program's own, `Directive arguments`: typed, refused and explained as any other | 8 |
 | `secrets.c` | a password only the environment may set, never printed, never in a report, wiped | 9 |
 | `settings.c` | read, explain, set, save, notice the file change | 10 |
 | `runtime.c`, `runtime.cpp`, `runtime.rs` | an admin changing a setting in a running service: readers unaffected, the change explained | 10 |
@@ -526,6 +527,8 @@ db.url = <sensitive, 26 bytes>  (text)
   env         not present
   cli         not present
 ```
+
+The name of a table or a list explains each key it holds.
 
 Every candidate, from every source, in precedence order, with the file,
 line and column it came from; and every source that had nothing, which
@@ -1028,6 +1031,44 @@ The keys are `fci.df_name`, `fci.pt.sfi` and `fci.pt.lang`. Leave
 `CF_TLV_DER` off for EMV: its two-byte tags such as `9F02` are BER's
 long form for a number below 31, which DER refuses.
 
+### A format of your own
+
+A program that has a file format already keeps it: it supplies a `cf_codec`,
+one function that says what it reads. `examples/c/directives.c` is a whole one,
+for the `Port 8888`, `Syslog yes`, `Listen ::1` that many daemons read:
+
+```c
+static cf_bool read_directives(const cf_blob* in, const cf_doc_sink* out, cf_error* err);
+
+cf_builder_codec(b, &directives_codec);          /* or cf_builder_file_codec, for one file */
+cf_builder_document(b, "daemon.conf", CF_RANK_USER_FILE, text, n, "directives", 0);
+```
+
+The function calls `begin_table` for the document, `scalar` for each value
+with its name, `begin_array` and `end` for a list, and `end` at last. Three
+things are worth knowing:
+
+* `at`, the last argument of `scalar`, is the line and column. With them
+  `explain()` and every refusal say `daemon.conf:4`; the file's name may be
+  left NULL and is then the document's.
+* `textual`, the one before it, says that the format has no types and the
+  contract decides. A word of the format's own, `yes`, becomes a value of the
+  type here, for the contract reads `true` and `false` alone.
+* What the function itself refuses it says with `cf_error_set`: the document's
+  name, `in->name`, as the source, and `file:line: ` before the message, as
+  every other reader has it. The format is `cf_fmt`'s, not all of printf's.
+
+A directive given again is an element of a list, and a list is one piece: the
+example looks for those lines a second time. The contract, precedence, the
+suggestion for a typo and the reports need nothing of the codec.
+
+```text
+refused: unknown key 'prot'; did you mean 'port'?
+  set at daemon.conf:1
+refused: daemon.conf:1: syslog takes yes or no
+  set at daemon.conf
+```
+
 ### Reading what is almost a format
 
 1. A dialect with a standard has its own codec, as JSON5 and JSONC do.
@@ -1381,8 +1422,11 @@ cf_builder_unpacker(b, &small);
 ```
 
 Many small files of one kind are compressed best with a zstd dictionary
-made from them (`zstd --train`, then `zstd -D`). To read them, a copy of the
-built-in method points to its bytes:
+made from them: `configforge codec train conf/*.toml --out conf.dict` (or
+`zstd --train`), then `zstd -D conf.dict`. zstd advises samples of about a
+hundred times the dictionary's size. Any file is a dictionary, too: one
+document, or better the version of the file the reader already has, needs no
+training. To read them, a copy of the built-in method points to its bytes:
 
 ```c
 static cf_unpacker        mine;
@@ -1490,6 +1534,37 @@ the same bytes on every run; two with the same content and another order of
 keys do not. A digest of the file is a digest of that file, and
 `cf_fingerprint` is the one of the content.
 
+### Reading a large file
+
+A file source is read whole, and its bytes are given back when its keys have
+been taken. On a machine with no room for the file even that long, ask for a
+stream:
+
+```c
+cf_builder_file(b, "limits", CF_RANK_USER_FILE, "limits.json", NULL, CF_STREAM);
+```
+
+The file is then read a window at a time (`CF_STREAM_WINDOW`, 4096 bytes), and
+what is held is the window, the longest value and the keys that are kept. The
+keys, their places and the refusals are the same but for this:
+
+* The file is read once. One that is written to meanwhile is refused with
+  "changed while it was read", where the whole read tries again.
+* In TOML an array of tables that is opened again after another table is
+  refused; write its `[[blocks]]` together.
+* A refusal does not guess at what else the file may be, or in which encoding.
+
+Every format reads as a stream but XML, and YAML through libyaml or libfyaml.
+Those files, and one that has to be seen whole for another reason - its format
+is told by its content, it is compressed, it is not in UTF-8, it includes others,
+or it is an overrides file - are read whole as without the flag, and so is every
+file on `CF_PLATFORM=none`, which cannot say how large a file is or whether it was
+written to meanwhile. The flag is never an error.
+
+The stream readers are 7 KB of a small program. The profiles `minimal`,
+`embedded-json` and `embedded-cbor` leave them out: `CF_WITH_STREAM=ON` brings
+them back, and without them every file and every feed is read whole.
+
 ### A document as a tree
 
 A configuration is keys and values; a document is what a file holds,
@@ -1515,6 +1590,33 @@ The tree refuses what the reader refuses, in its words, and is never
 partial. Each value keeps its place (`cf_dom_at`); a table or an array
 has none, because no reader gives one for opening it. To edit a file
 and keep its comments, use `cf_edit`; the tree has no setters (D-179).
+
+### A few values of a large document
+
+A program that wants three keys of a five-megabyte JSON or CBOR document need
+not read the rest. `cf_lazy_open` (`configforge/cf_lazy.h`, `CF_WITH_LAZY`, off
+only in the minimal profile) finds where every value is and reads none;
+`cf_lazy_value` reads the one it is given:
+
+```c
+cf_lazy* z = cf_lazy_open(cf_codec_by_name("json"), &blob, NULL, &err);
+cf_lazy_ref at;
+cf_value    v;
+if (z != NULL && cf_lazy_member(cf_lazy_root(z), "server", 6, &at) &&
+    cf_lazy_member(at, "port", 4, &at) && cf_lazy_value(at, &v, &err)) {
+    /* v.u.i */
+}
+cf_lazy_free(z);   /* the blob is borrowed until here */
+```
+
+Three keys of a large document cost half or less of what its whole tree
+costs, and an eighth of the memory (`docs/Performance.md`, "The ways to read"). What is
+found out is found out when it is needed: brackets, commas, names and the ends
+of strings when the document is opened, and whether a number is a number when
+it is asked for. A malformed value nobody asks for is therefore never
+reported: to validate a document, read it whole. A refusal is the reader's own,
+with its line and column. JSON5 is read this way too; TOML, YAML, INI and the
+others refuse, since their structure is only known by reading them (D-180).
 
 ## 9. Secrets
 
@@ -1857,6 +1959,49 @@ whole change, and writes it in one transaction or not at all. Under
 `cf_live`, `cf_live_commit(live, e, note, &err)` commits and reloads in
 one step, so the change reaches readers through the same build, check
 and mode an edited file does (D-54).
+
+### Editing a user's file
+
+A file a person wrote, with their comments and their order, is changed in its
+own bytes. `cf_docedit` reads the file, gathers the changes and replaces it
+whole or not at all:
+
+```c
+cf_docedit* e = cf_docedit_open("app.toml", NULL, NULL, &err);
+
+cf_docedit_set_int(e, "server.port", 9090);
+cf_docedit_set_text(e, "server.host", "web");   /* added at the table's end */
+cf_docedit_unset(e, "server.debug");
+if (!cf_docedit_commit(e, &err)) {
+    /* the file is as it was; err names the key and why */
+}
+```
+
+A file that another program wrote in the meantime is not overwritten: commit
+says so, and the program opens it again. A NULL `e` is refused by every call, so one test at commit is enough. JSON,
+JSON5, TOML, YAML, INI, `.properties`, CBOR and MessagePack are edited, and a
+TLV document through its layout's codec. This is a file and not a
+configuration: no contract types the value and no policy is asked; what is held
+to one is `cf_edit`'s. `cf_docedit_bytes` does the same on bytes in memory, for
+a program that keeps its documents elsewhere.
+
+Before anything is written the new document is read back: it must be the old one
+with those changes and no other.
+
+Some readers refuse a comment. `CF_COMMENTS_DROP` in the options cuts them out,
+and nothing else:
+
+```c
+cf_docedit_options o;
+
+cf_docedit_options_init(&o);
+o.comments = CF_COMMENTS_DROP;
+e = cf_docedit_open("app.json5", NULL, &o, &err);
+```
+
+From a shell the same is `configforge codec set`, `unset` and `uncomment`, and
+`configforge combine` and `split` merge documents and take one apart
+([Tools.md](Tools.md)).
 
 ### Reloading, in the mode the operators chose
 
@@ -2350,7 +2495,11 @@ For such a target:
 
 * turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
-  you leave out refuses by name if something still asks for it;
+  you leave out refuses by name if something still asks for it. Five
+  options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),
+  `CF_WITH_SCHEMA` (a JSON Schema as the contract), `CF_WITH_INCLUDE`
+  (`$include`, `$import` and expressions), `CF_WITH_LIVE` (`cf_live`)
+  and `CF_WITH_STREAM` (documents read a window at a time);
 * shorten the limits (`CF_KEY_MAX`, `CF_MESSAGE_MAX`, `CF_PATH_MAX`,
   `CF_MAX_DEPTH`) and set `CF_STACK_BUDGET`: the build measures every
   function's frame and says which ones do not fit and what to turn off;

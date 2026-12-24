@@ -21,6 +21,7 @@ from ._config import (
     COMPRESSED_NONE,
     COMPRESSED_ZSTD,
     OPTIONAL,
+    STREAM,
     TRUSTED_DIR,
     UNKNOWN_IGNORE,
     UNKNOWN_REJECT,
@@ -42,6 +43,7 @@ __all__ = [
     "COMPRESSED_NONE",
     "COMPRESSED_ZSTD",
     "OPTIONAL",
+    "STREAM",
     "TRUSTED_DIR",
     "UNKNOWN_IGNORE",
     "UNKNOWN_REJECT",
@@ -65,7 +67,7 @@ __all__ = [
     "version",
 ]
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 
 
 def version() -> str:

@@ -110,11 +110,35 @@
 #ifndef CF_WITH_WRITEBACK
 #define CF_WITH_WRITEBACK CF_WITH_EMIT
 #endif
+#ifndef CF_WITH_DOCEDIT
+#define CF_WITH_DOCEDIT (CF_WITH_EMIT && CF_WITH_DOM)
+#endif
+#if CF_WITH_DOCEDIT && !(CF_WITH_EMIT && CF_WITH_DOM)
+#error "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM"
+#endif
+#ifndef CF_WITH_SCHEMA
+#define CF_WITH_SCHEMA CF_WITH_JSON
+#endif
+#if CF_WITH_SCHEMA && !CF_WITH_JSON
+#error "CF_WITH_SCHEMA needs CF_WITH_JSON"
+#endif
+#ifndef CF_WITH_INCLUDE
+#define CF_WITH_INCLUDE 1
+#endif
+#ifndef CF_WITH_LIVE
+#define CF_WITH_LIVE 1
+#endif
+#ifndef CF_WITH_STREAM
+#define CF_WITH_STREAM 1
+#endif
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif
 #ifndef CF_WITH_INSITU
 #define CF_WITH_INSITU 1
+#endif
+#ifndef CF_WITH_LAZY
+#define CF_WITH_LAZY 1
 #endif
 /* Off by default: the platform code that shares an image with a child
    process (D-195) is for a program that asks for it. */

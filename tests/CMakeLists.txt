@@ -49,7 +49,9 @@ if(CF_BUILD_TOOLS
    AND CF_WITH_JSON
    AND CF_WITH_REPORT)
   add_subdirectory(doctor)
-  add_subdirectory(gen)
+  if(TARGET configforge_gen)
+    add_subdirectory(gen)
+  endif()
 endif()
 
 # The Guide's front ends (examples/frontends/): each tool that is on the PATH

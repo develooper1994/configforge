@@ -340,8 +340,13 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
         f->plen      = saved;
         return CF_FALSE;
     }
-    if (at != NULL && at->file != NULL) {
-        cf_loc_text(at, where, sizeof where);
+    if (at != NULL && (at->file != NULL || (f->doc != NULL && at->line != 0u))) {
+        cf_loc here = *at;
+
+        if (here.file == NULL) {
+            here.file = f->doc;
+        }
+        cf_loc_text(&here, where, sizeof where);
         at_text = where;
     }
     if (f->lists != NULL && textual && v->type == CF_TYPE_TEXT &&
@@ -469,9 +474,13 @@ static char* fl_reserve_text(void* ctx, size_t n) {
 }
 
 /* The reader's bookkeeping, from the arena the keys go to: a fixed arena
-   bounds it with everything else, and it is released with them. */
+   bounds it with everything else, and it is released with them. A stream's
+   window and what it gathers are the document's bytes: they go to `work`,
+   which is wiped as soon as the document is read. */
 static void* fl_reserve_work(void* ctx, size_t n) {
-    return cf_arena_alloc(((cf_flatten*)ctx)->ks->arena, n);
+    const cf_flatten* f = (const cf_flatten*)ctx;
+
+    return cf_arena_alloc((f->work != NULL) ? f->work : f->ks->arena, n);
 }
 
 cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
@@ -850,18 +859,11 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
     return cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
 }
 
-static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
-                                 const cf_blob* blob, const cf_doc_sink* sink,
-                                 const char* path, cf_bool writeback, cf_error* err) {
-    cf_bool       ok;
-    const size_t  cap     = f->ks->document_budget;
-    const size_t  budget  = (f->budget != 0) ? f->budget : cf_decode_budget(blob->n);
-    const cf_bool tighter = (cap != 0 && cap < budget) ? CF_TRUE : CF_FALSE;
-
-    if (f->budget == 0 || tighter) {
-        cf_flatten_budget(f, tighter ? cap : budget);
-    }
-    ok = flatten_decode_as(f, codec, blob, sink, writeback, err);
+/* What a read of `n` bytes says: the reader's `ok` and `err`, unless a bound of
+   this flattener stopped it, which the reader can only take for a key it could
+   not add. */
+static cf_bool flatten_verdict(const cf_flatten* f, cf_bool ok, size_t n,
+                               cf_bool tighter, const char* path, cf_error* err) {
     if (f->over_depth) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': nesting exceeds the document depth limit of %U", path,
@@ -883,13 +885,13 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
                          path, (cf_u64)f->budget);
         } else {
             cf_error_set(err, CF_E_SOURCE, NULL, path, fl_over_budget, path,
-                         (cf_u64)f->budget, (cf_u64)blob->n,
-                         (unsigned)CF_DECODE_FACTOR);
+                         (cf_u64)f->budget, (cf_u64)n, (unsigned)CF_DECODE_FACTOR);
         }
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
     }
-    if (!ok && cfi_arena_refused(f->ks->arena)) {
+    if (!ok && (cfi_arena_refused(f->ks->arena) ||
+                (f->work != NULL && cfi_arena_refused(f->work)))) {
         /* The sink said no because it had no room, and the reader can only
            say that what it was given was refused: a key not valid. */
         cf_error_set(err, CF_E_MEMORY, NULL, path, "'%s': no room to read it", path);
@@ -897,6 +899,77 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
     }
     return ok;
 }
+
+static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
+                                 const cf_blob* blob, const cf_doc_sink* sink,
+                                 const char* path, cf_bool writeback, cf_error* err) {
+    cf_bool       ok;
+    const size_t  cap     = f->ks->document_budget;
+    const size_t  budget  = (f->budget != 0) ? f->budget : cf_decode_budget(blob->n);
+    const cf_bool tighter = (cap != 0 && cap < budget) ? CF_TRUE : CF_FALSE;
+
+    if (f->budget == 0 || tighter) {
+        cf_flatten_budget(f, tighter ? cap : budget);
+    }
+    f->doc = blob->name;
+    ok     = flatten_decode_as(f, codec, blob, sink, writeback, err);
+    f->doc = NULL;
+    return flatten_verdict(f, ok, blob->n, tighter, path, err);
+}
+
+#if CF_WITH_STREAM
+/* A stream's length is not known before its end, so its budget is that of the
+   bytes read so far and grows with them. */
+typedef struct fl_metered {
+    cf_feed     feed;
+    cf_feed*    from;
+    cf_flatten* flat;
+    size_t      n;
+    cf_bool     tighter; /* the document budget is the smaller bound */
+} fl_metered;
+
+static void fl_meter(fl_metered* m, size_t more) {
+    const size_t cap = m->flat->ks->document_budget;
+    size_t       budget;
+
+    m->n       = (more > (size_t)-1 - m->n) ? (size_t)-1 : m->n + more;
+    budget     = cf_decode_budget(m->n);
+    m->tighter = (cap != 0 && cap < budget) ? CF_TRUE : CF_FALSE;
+    /* The bound alone: what the document has taken so far is still taken. */
+    m->flat->budget = m->tighter ? cap : budget;
+}
+
+static size_t fl_metered_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    fl_metered*  m   = (fl_metered*)ctx;
+    const size_t got = m->from->read(m->from->ctx, buf, cap, err);
+
+    if (got != (size_t)-1) {
+        fl_meter(m, got);
+    }
+    return got;
+}
+
+cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed* in,
+                                  cf_arena* work, const char* path, cf_error* err) {
+    fl_metered m;
+    cf_bool    ok;
+
+    m.feed.size = sizeof m.feed;
+    m.feed.read = fl_metered_read;
+    m.feed.ctx  = &m;
+    m.feed.name = path;
+    m.from      = in;
+    m.flat      = f;
+    m.n         = 0;
+    cf_flatten_budget(f, 0);
+    fl_meter(&m, 0);
+    f->work = work;
+    ok      = cf_codec_decode_stream(codec, &m.feed, cf_flatten_sink(f), err);
+    ok      = flatten_verdict(f, ok, m.n, m.tighter, path, err);
+    f->work = NULL;
+    return ok;
+}
+#endif
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {

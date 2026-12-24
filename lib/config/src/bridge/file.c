@@ -34,6 +34,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 /* iwyu asks for this include and against it by turns (cf_keyspace.h
@@ -106,17 +107,47 @@ cf_bool cf_source_read_blob(const cf_source* s, cf_keyspace* ks, const cf_codec*
     return cfi_source_read(s, ks, codec, &named, path, NULL, err);
 }
 
+/* A document to read: whole, or as a feed (D-174). */
+typedef struct source_in {
+    const cf_blob* blob; /* NULL: the feed */
+    cf_feed*       feed;
+    cf_arena*      work; /* the feed's: where its window goes */
+    cf_bool        writeback;
+} source_in;
+
+/* The document through its codec, by the way it is given. */
+static cf_bool source_decode(cf_flatten* flat, const cf_codec* codec,
+                             const source_in* in, const char* path, cf_error* err) {
+#if CF_WITH_STREAM
+    if (in->blob == NULL) {
+        return cfi_flatten_decode_stream(flat, codec, in->feed, in->work, path, err);
+    }
+#else
+    (void)path;
+#endif
+#if CF_WITH_WRITEBACK
+    if (in->writeback != CF_FALSE) {
+        return cfi_flatten_decode_overrides(flat, codec, in->blob, in->blob->name, err);
+    }
+#endif
+    return cf_flatten_decode(flat, codec, in->blob, in->blob->name, err);
+}
+
 /* `path` is the file; blob->name is what a location calls it, which says how
    its bytes were unpacked (D-200). */
 static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
-                                const cf_codec* codec, const cf_blob* blob,
-                                const char* path, cfi_include_opts* io,
-                                cf_bool writeback, cf_error* err) {
-    cf_flatten   flat;
+                                const cf_codec* codec, const source_in* in,
+                                const char* path, cfi_include_opts* io, cf_error* err) {
+    cf_flatten flat;
+#if CF_WITH_INCLUDE
     cfi_include* inc = NULL;
-    cf_bool      ok;
+#endif
+    cf_bool ok;
 
-    cfi_ks_expect_lines(ks, blob->p, blob->n); /* sizes the key space once; a guess */
+    if (in->blob != NULL) {
+        /* Sizes the key space once; a guess. */
+        cfi_ks_expect_lines(ks, in->blob->p, in->blob->n);
+    }
     if (!cf_flatten_init(&flat, ks, s->rank)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "cannot start reading '%s'",
                             path);
@@ -127,6 +158,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if (io != NULL) {
         io->files  = NULL;
         io->nfiles = 0;
+#if CF_WITH_INCLUDE
         if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
             inc = cfi_include_open(cf_ks_arena(ks), &flat, path, io);
             if (inc == NULL) {
@@ -134,17 +166,10 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                                     "no room to read '%s'", path);
             }
         }
-    }
-#if CF_WITH_WRITEBACK
-    if (writeback != CF_FALSE) {
-        ok = cfi_flatten_decode_overrides(&flat, codec, blob, blob->name, err);
-    } else {
-        ok = cf_flatten_decode(&flat, codec, blob, blob->name, err);
-    }
-#else
-    (void)writeback;
-    ok = cf_flatten_decode(&flat, codec, blob, blob->name, err);
 #endif
+    }
+    ok = source_decode(&flat, codec, in, path, err);
+#if CF_WITH_INCLUDE
     if (inc != NULL) {
         /* A budget or a key refused by the key space says so itself, naming
            this document; every other refusal is the include's own. */
@@ -154,6 +179,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                 ? NULL
                 : err);
     }
+#endif
     if (!ok) {
         return CF_FALSE;
     }
@@ -166,24 +192,54 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     return CF_TRUE;
 }
 
-cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
-                        const cf_blob* blob, const char* path, cfi_include_opts* io,
-                        cf_error* err) {
+static cf_bool source_read_in(const cf_source* s, cf_keyspace* ks,
+                              const cf_codec* codec, const source_in* in,
+                              const char* path, cfi_include_opts* io, cf_error* err) {
     cf_bool was = ks->expr_on;
     cf_bool ok;
 
+#if !CF_WITH_INCLUDE
+    if (io != NULL &&
+        (io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) != 0u) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s' asks for include, import or expr, and this build was "
+                            "compiled without CF_WITH_INCLUDE",
+                            path);
+    }
+#endif
     /* The candidates of a source that has `expr` on say so (Y-41-m): its
        "${= ...}" is read, by the evaluator handed over here, after the
        references are in. Another source's are not marked. */
     ks->expr_on = CF_FALSE;
+#if CF_WITH_INCLUDE
     if (io != NULL && (io->extensions & CF_EXT_EXPR) != 0) {
         ks->expr_eval    = cfi_expr_eval;
         ks->expr_max_ops = io->expr_max_ops;
         ks->expr_on      = CF_TRUE;
     }
-    ok          = source_read_with(s, ks, codec, blob, path, io, CF_FALSE, err);
+#endif
+    ok          = source_read_with(s, ks, codec, in, path, io, err);
     ks->expr_on = was;
     return ok;
+}
+
+/* `blob` as source_read_in and source_read_with take it. */
+static source_in source_whole(const cf_blob* blob, cf_bool writeback) {
+    source_in in;
+
+    in.blob      = blob;
+    in.feed      = NULL;
+    in.work      = NULL;
+    in.writeback = writeback;
+    return in;
+}
+
+cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
+                        const cf_blob* blob, const char* path, cfi_include_opts* io,
+                        cf_error* err) {
+    const source_in in = source_whole(blob, CF_FALSE);
+
+    return source_read_in(s, ks, codec, &in, path, io, err);
 }
 
 /* The codec the name or the program chooses, and how: the codec handed
@@ -543,6 +599,128 @@ static cf_bool file_choose(file_state* st, cf_bool writable, unsigned packing,
     return CF_TRUE;
 }
 
+#if CF_WITH_STREAM
+/* ------------------------------------------------------------------ *
+ * As a stream (D-174)
+ * ------------------------------------------------------------------ */
+
+/* What is looked at before a file is read as a stream: enough for the first
+   bytes of every compression's and every encoding's mark. */
+#define FILE_HEAD 512u
+
+/* The file, its first bytes given again before the rest. */
+typedef struct file_feed {
+    cf_feed     file;
+    cf_feed     feed;
+    const char* path;
+    size_t      at;
+    size_t      n;
+    char        head[FILE_HEAD];
+} file_feed;
+
+static size_t file_feed_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    file_feed* f   = (file_feed*)ctx;
+    size_t     got = f->n - f->at;
+
+    if (got != 0) {
+        got = (got < cap) ? got : cap;
+        memcpy(buf, f->head + f->at, got);
+        f->at += got;
+        return got;
+    }
+    got = f->file.read(f->file.ctx, buf, cap, err);
+    if (got == (size_t)-1) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, f->path, "error while reading '%s'",
+                           f->path);
+    }
+    return got;
+}
+
+/* Whether the first bytes are a document's own, as UTF-8 or as a format that
+   declares its encoding, and no compression's. */
+static cf_bool file_head_plain(const file_state* st, const cf_codec* codec,
+                               unsigned packing, const file_feed* f) {
+    cf_blob  head;
+    unsigned enc;
+    size_t   skip;
+
+    cf_blob_mem(&head, f->head, f->n, f->path);
+    if (cfi_unpack_seen(packing, &st->unpackers, &head)) {
+        return CF_FALSE;
+    }
+    return (file_declares(codec) || (cfi_encoding_mark(f->head, f->n, &enc, &skip) &&
+                                     enc == (unsigned)CF_ENCODING_UTF8))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The file opened to be read as a stream, or NULL when it has to be read whole:
+   nothing is said then, since the whole read says it. */
+static file_feed* file_feed_open(const file_state* st, const cf_codec* codec,
+                                 unsigned packing, cf_arena* work) {
+    file_feed* f;
+    cf_error   quiet = CF_ERROR_INIT;
+    size_t     got   = 1;
+
+    if (codec == NULL ||
+        codec->size < offsetof(cf_codec, decode_stream) + sizeof codec->decode_stream ||
+        codec->decode_stream == NULL || (st->flags & CF_ENCODING_MASK) != 0 ||
+        (st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+        return NULL;
+    }
+    f = (file_feed*)cf_arena_calloc(work, sizeof *f);
+    if (f == NULL || !cfi_feed_open(&f->file, st->path, &quiet)) {
+        return NULL;
+    }
+    f->path      = st->path;
+    f->feed.size = sizeof f->feed;
+    f->feed.read = file_feed_read;
+    f->feed.ctx  = f;
+    f->feed.name = st->path;
+    while (got != 0 && got != (size_t)-1 && f->n < FILE_HEAD) {
+        got = f->file.read(f->file.ctx, f->head + f->n, FILE_HEAD - f->n, &quiet);
+        f->n += (got != (size_t)-1) ? got : 0;
+    }
+    if (got == (size_t)-1 || !file_head_plain(st, codec, packing, f)) {
+        cfi_feed_close(&f->file);
+        return NULL;
+    }
+    return f;
+}
+
+/* The file read as a stream: 1, 0 with the error set, or -1 when it has to be
+   read whole. Only a file with a size is tried: a pipe cannot be read again. */
+static int file_stream(file_state* st, const cf_source* s, cf_keyspace* ks,
+                       const cf_codec* codec, unsigned packing, cf_arena* work) {
+    cf_stamp   before = {0, 0, CF_FALSE};
+    cf_stamp   after;
+    source_in  in = source_whole(NULL, CF_FALSE);
+    file_feed* f;
+    cf_bool    ok;
+
+    if (!cf_platform_stamp(st->path, &before) || !before.present || before.size <= 0) {
+        return -1;
+    }
+    f = file_feed_open(st, codec, packing, work);
+    if (f == NULL) {
+        return -1;
+    }
+    st->used     = codec;
+    st->encoding = cf_encoding_name(CF_ENCODING_UTF8);
+    in.feed      = &f->feed;
+    in.work      = work;
+    ok           = source_read_in(s, ks, codec, &in, st->path, &st->inc, &st->err);
+    cfi_feed_close(&f->file);
+    /* What was read is in the key space already: it cannot be read again. */
+    if (cf_platform_stamp(st->path, &after) &&
+        (before.mtime != after.mtime || before.size != after.size || !after.present)) {
+        ok = cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,
+                          "'%s' changed while it was read", st->path);
+    }
+    return ok ? 1 : 0;
+}
+#endif
+
 /* One load, with `bytes` for what is needed only while it is read (D-61). */
 static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
                             cf_bool writable, cf_arena* bytes) {
@@ -559,6 +737,15 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     if (!file_choose(st, writable, packing, &codec, bytes)) {
         return CF_FALSE;
     }
+#if CF_WITH_STREAM
+    if ((st->flags & CF_STREAM) != 0 && !writable && !st->document) {
+        const int r = file_stream(st, s, ks, codec, packing, bytes);
+
+        if (r >= 0) {
+            return (r == 1) ? CF_TRUE : CF_FALSE;
+        }
+    }
+#endif
     if (!file_bytes(st, &raw, bytes)) {
         return (st->err.code == CF_OK) ? CF_TRUE : CF_FALSE;
     }
@@ -835,6 +1022,7 @@ static cf_bool overrides_readback(const cf_source* rd, const cf_codec* codec,
     cf_arena*    ar     = cf_ks_arena(written);
     cf_keyspace* reread = (cf_keyspace*)cf_arena_calloc(ar, sizeof *reread);
     cf_blob      blob;
+    source_in    in;
 
     if (reread == NULL || !cf_ks_init(reread, ar, 1)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path,
@@ -842,7 +1030,8 @@ static cf_bool overrides_readback(const cf_source* rd, const cf_codec* codec,
     }
     overrides_policy(reread, written);
     cf_blob_mem(&blob, bytes, n, path);
-    return source_read_with(rd, reread, codec, &blob, path, NULL, CF_TRUE, err);
+    in = source_whole(&blob, CF_TRUE);
+    return source_read_with(rd, reread, codec, &in, path, NULL, err);
 }
 
 /* One item of a batch, to find what was last said of each key. */
@@ -949,7 +1138,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
     const char**        drop;
     size_t              ndrop = 0;
     size_t              i;
-    cf_blob             blob;
+    cf_blob             blob = {NULL, 0, NULL};
+    source_in           in   = source_whole(&blob, CF_TRUE);
     cf_stamp            st;
     const void*         expect   = NULL;
     size_t              expect_n = 0;
@@ -974,7 +1164,7 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         /* In this private key space 1 means the document, 0 a write item. */
         ks->loading = 1;
         if (!cf_blob_file(&blob, ar, path, err) || !overrides_utf8(codec, &blob, err) ||
-            !source_read_with(rd, ks, codec, &blob, path, NULL, CF_TRUE, err)) {
+            !source_read_with(rd, ks, codec, &in, path, NULL, err)) {
             cf_arena_free(ar);
             if (err != NULL && err->code == CF_OK) {
                 cf_error_set(err, CF_E_SOURCE, NULL, rd->name, "cannot read '%s'",

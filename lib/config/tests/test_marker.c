@@ -769,6 +769,10 @@ static void mk_live(void) {
     mk_log_at  = 0;
     mk_log[0]  = '\0';
     l          = cf_live_open_with(&o, &err);
+    if (!cf_has_feature("live")) {
+        check(l == NULL && err.code == CF_E_CAPABILITY, "live: not in this build");
+        return;
+    }
     check(l != NULL, "live: opens on the empty configuration");
     if (l == NULL) {
         return;

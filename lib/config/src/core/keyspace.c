@@ -270,24 +270,27 @@ void cfi_ks_expect(cf_keyspace* ks, size_t more) {
 #define CF_KS_MIN_KEY_BYTES 4
 
 void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
-    size_t  keys = 0;
-    size_t  i;
-    cf_bool start = CF_TRUE;
+    size_t keys = 0;
+    size_t i    = 0;
 
     if (ks == NULL || text == NULL || n == 0) {
         return;
     }
-    for (i = 0; i < n; ++i) {
-        char c = text[i];
-        if (c == '\n') {
-            start = CF_TRUE;
-        } else if (start && c != ' ' && c != '\t' && c != '\r') {
-            start = CF_FALSE;
-            if (c != '#' && c != ';' && c != '!' && c != '/' && c != '[' && c != ']' &&
-                c != '{' && c != '}') {
-                ++keys;
-            }
+    while (i < n) {
+        const char  c = text[i];
+        const char* line;
+
+        if (c == '\n' || c == ' ' || c == '\t' || c == '\r') {
+            ++i;
+            continue;
         }
+        /* The line's first byte that is no blank tells what it is. */
+        if (c != '#' && c != ';' && c != '!' && c != '/' && c != '[' && c != ']' &&
+            c != '{' && c != '}') {
+            ++keys;
+        }
+        line = (const char*)memchr(text + i, '\n', n - i);
+        i    = (line != NULL) ? ((size_t)(line - text) + 1u) : n;
     }
     if (keys > n / CF_KS_MIN_KEY_BYTES) {
         keys = n / CF_KS_MIN_KEY_BYTES;
@@ -1267,6 +1270,54 @@ size_t cf_ks_lower_bound(const cf_keyspace* ks, const char* key, size_t keylen) 
         }
     }
     return lo;
+}
+
+cf_bool cfi_near(const void* table, size_t n, cfi_near_cmp cmp, const char* key,
+                 size_t keylen, size_t* walk, size_t* found) {
+    size_t lo   = 0;
+    size_t hi   = n;
+    size_t i    = (*walk < n) ? *walk : ((n != 0u) ? (n - 1u) : 0u);
+    int    step = 0; /* the first two looks are at the place and beside it */
+
+    while (lo < hi) {
+        const int r = cmp(table, i, key, keylen);
+
+        if (r == 0) {
+            *walk  = i + 1u;
+            *found = i;
+            return CF_TRUE;
+        }
+        if (r < 0) {
+            lo = i + 1u;
+        } else {
+            hi = i;
+        }
+        if (step == 0) {
+            i    = (r < 0) ? lo : ((hi > 0u) ? (hi - 1u) : 0u);
+            step = 1;
+        } else {
+            i = lo + ((hi - lo) / 2u);
+        }
+    }
+    *walk = lo;
+    return CF_FALSE;
+}
+
+static int ks_near_cmp(const void* table, size_t i, const char* key, size_t keylen) {
+    const cf_entry* e = &((const cf_entry*)table)[i];
+
+    return cf_key_cmp(e->key, e->keylen, key, keylen);
+}
+
+const cf_entry* cfi_ks_near(const cf_keyspace* ks, const char* key, size_t keylen,
+                            size_t* walk) {
+    size_t i = 0;
+
+    if (ks == NULL || !ks->resolved || key == NULL ||
+        !cfi_near(ks->entries, ks->count, ks_near_cmp, key, keylen, walk, &i)) {
+        return NULL;
+    }
+    return &ks->entries[i];
 }
 
 const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key, size_t keylen) {

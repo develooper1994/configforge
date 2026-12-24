@@ -80,6 +80,7 @@ type Health = Box<dyn FnMut(&Config) -> Result<(), String> + Send>;
 pub struct Options {
     log: Option<(crate::Level, crate::log::SharedLogger)>,
     probation: u32,
+    settle: u32,
     health: Option<Health>,
 }
 
@@ -101,6 +102,14 @@ impl Options {
     /// Polls a swap stays on probation; 0, the default, is none.
     pub fn probation(mut self, polls: u32) -> Options {
         self.probation = polls;
+        self
+    }
+
+    /// Polls a change waits after it is seen before it is read, so that a
+    /// burst of writes is read once, when it is done; 0, the default, reads it
+    /// at the poll that sees it.
+    pub fn settle(mut self, polls: u32) -> Options {
+        self.settle = polls;
         self
     }
 
@@ -380,6 +389,7 @@ impl Live {
         let Options {
             log,
             probation,
+            settle,
             health,
         } = options;
         let has_health = health.is_some();
@@ -412,6 +422,9 @@ impl Live {
             health: has_health.then_some(health_trampoline as sys::cf_live_health_fn),
             health_user: state as *mut c_void,
             probation,
+            settle,
+            swapped: std::ptr::null(),
+            swapped_user: std::ptr::null_mut(),
         };
         let mut e = new_error();
         let l = unsafe { sys::cf_live_open_with(&o, &mut e) };
@@ -636,6 +649,26 @@ mod tests {
         // It keeps the live's state alive past the Live.
         drop(live);
         assert_eq!(local.get().text("log.level").as_deref(), Some("debug"));
+    }
+
+    #[test]
+    fn a_change_settles_for_as_long_as_it_is_told() {
+        use super::Options;
+        let path = std::env::temp_dir().join(format!("cf_settle_{}.ini", std::process::id()));
+        for (polls, seen) in [(0, Reload::Swapped), (2, Reload::Unchanged)] {
+            let name = path.to_str().unwrap().to_string();
+            std::fs::write(&path, "a = 1\n").unwrap();
+            let build = move || crate::Builder::new().file("f", 20, &name, 0, None);
+            let mut live =
+                Live::open_with(Mode::Auto, build, Options::new().settle(polls)).unwrap();
+            std::fs::write(&path, "a = 22\n").unwrap();
+            assert_eq!(live.poll().unwrap(), seen);
+            for _ in 0..polls {
+                live.poll().unwrap();
+            }
+            assert_eq!(live.get().int("a", 0), 22);
+        }
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

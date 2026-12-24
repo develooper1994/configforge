@@ -989,15 +989,14 @@ defset_list_projection(const cf_defset* ds, const char* key, size_t keylen) {
     return NULL;
 }
 
-const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen) {
-    const cf_def*                    d = defset_exact(ds, key, keylen);
+/* A key no definition has: a declared list's count or element, or NULL. */
+static const cf_def* defset_projected(const cf_defset* ds, const char* key,
+                                      size_t keylen) {
     const struct cf_list_projection* p;
     size_t                           i;
     cf_u64                           index = 0;
-    if (d != NULL) {
-        return d;
-    }
-    p = defset_list_projection(ds, key, keylen);
+
+    p = (key != NULL) ? defset_list_projection(ds, key, keylen) : NULL;
     if (p == NULL || keylen <= p->keylen + 1) {
         return NULL;
     }
@@ -1009,13 +1008,40 @@ const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen
         return NULL;
     }
     for (; i < keylen; ++i) {
-        unsigned digit = (unsigned char)key[i] - (unsigned)'0';
-        if (digit > 9 || index > ((cf_u64)CF_I64_MAX - digit) / 10) {
+        const unsigned char c     = (unsigned char)key[i];
+        const unsigned      digit = (c > '0') ? (c - (unsigned)'0') : 0u;
+
+        if (c < '0' || c > '9' || index > ((cf_u64)CF_I64_MAX - digit) / 10) {
             return NULL;
         }
         index = index * 10 + digit;
     }
     return &p->item;
+}
+
+const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen) {
+    const cf_def* d = defset_exact(ds, key, keylen);
+
+    return (d != NULL) ? d : defset_projected(ds, key, keylen);
+}
+
+static int defset_near_cmp(const void* table, size_t i, const char* key,
+                           size_t keylen) {
+    const char* name = ((const cf_def*)table)[i].key;
+
+    return cf_key_cmp(name, strlen(name), key, keylen);
+}
+
+const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,
+                              size_t* walk) {
+    size_t i = 0;
+
+    if (ds == NULL || key == NULL || !ds->sealed) {
+        return cf_defset_find(ds, key, keylen);
+    }
+    return cfi_near(ds->defs, ds->count, defset_near_cmp, key, keylen, walk, &i)
+               ? &ds->defs[i]
+               : defset_projected(ds, key, keylen);
 }
 
 const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen) {
@@ -1058,6 +1084,16 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
 
     if (alen >= CF_EDIT_MAX || blen >= CF_EDIT_MAX) {
         return cutoff + 1;
+    }
+    /* Two neighbours that changed places are one slip, not two edits:
+       "prot" is "port". */
+    if (alen == blen) {
+        for (i = 0; i < alen && a[i] == b[i]; ++i) {
+        }
+        if (alen - i >= 2u && a[i] == b[i + 1u] && a[i + 1u] == b[i] &&
+            memcmp(a + i + 2u, b + i + 2u, alen - i - 2u) == 0) {
+            return 1u;
+        }
     }
     /* A length difference alone already exceeds the cutoff. */
     if ((alen > blen ? alen - blen : blen - alen) > cutoff) {
@@ -1163,17 +1199,18 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     return best;
 }
 
-cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e) {
-    const cf_def* d;
-
-    if (ds == NULL || e == NULL) {
-        return CF_FALSE;
-    }
-    d = cf_defset_find(ds, e->key, e->keylen);
+static cf_bool entry_secret_as(const cf_def* d, const cf_entry* e) {
     if (d != NULL) {
         return ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
     }
     return (e->chain != NULL && (e->chain->flags & CF_CAND_SECRET_LIKE) != 0)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e) {
+    return (ds != NULL && e != NULL &&
+            entry_secret_as(cf_defset_find(ds, e->key, e->keylen), e))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -1346,6 +1383,7 @@ size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
 /* The selected entries of `ks` in key order, a secret by its digest text. */
 static void fp_walk(const cf_defset* ds, const cf_keyspace* ks, cf_fp_state* st) {
     size_t i;
+    size_t walk = 0;
     char   buf[CF_VALUE_TEXT_MAX > 64 ? CF_VALUE_TEXT_MAX : 64];
 
     for (i = 0; i < cf_ks_count(ks); ++i) {
@@ -1356,9 +1394,9 @@ static void fp_walk(const cf_defset* ds, const cf_keyspace* ks, cf_fp_state* st)
         if (e == NULL || e->selected == NULL) {
             continue;
         }
-        if (cfi_entry_secret(ds, e)) {
-            n    = cf_ks_secret_digest_text(&e->selected->value,
-                                            (ds != NULL) ? ds->digest_key : NULL, buf,
+        if (ds != NULL &&
+            entry_secret_as(cfi_defset_near(ds, e->key, e->keylen, &walk), e)) {
+            n    = cf_ks_secret_digest_text(&e->selected->value, ds->digest_key, buf,
                                             sizeof buf);
             text = buf;
         } else if (e->selected->value.type == CF_TYPE_TEXT) {

@@ -107,6 +107,13 @@ typedef struct cf_flatten {
        a reader per level. */
     const char* lit;
     size_t      litlen;
+
+    /* Where the reader's bookkeeping goes; NULL: the key space's arena. */
+    cf_arena* work;
+
+    /* The document's name, for a reader of the program's own that gives a
+       line and no file. NULL when there is no document. */
+    const char* doc;
 } cf_flatten;
 
 #if CF_INTERNAL_API
@@ -145,6 +152,11 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
 /* The internal ConfigForge reader adjusts TOML replay precedence. */
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
                          const cf_doc_sink* sink, cf_error* err, cf_arena* scratch);
+
+/* As cf_flatten_decode, from a feed: `work` holds the window and what is longer
+   than it, for as long as this call. */
+cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed* in,
+                                  cf_arena* work, const char* path, cf_error* err);
 
 #if CF_WITH_EMIT
 cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,

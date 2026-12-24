@@ -503,6 +503,10 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
                                         size_t n, const char* key, size_t keylen);
 
+/* cf_defset_find for a walk over a key space: cfi_near's *walk. Internal. */
+const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,
+                              size_t* walk);
+
 /* Whether `e` is shown as a secret: its definition is CF_SENSITIVE,
    or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);

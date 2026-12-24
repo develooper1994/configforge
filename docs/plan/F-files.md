@@ -164,10 +164,11 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **id**: F-3a
 * **goal**: an internal engine, `cfi_docedit` in `lib/serialize`, applies a list of changes (set a scalar, remove a key) to a document's bytes by splicing only the bytes a format's editor names, reads the result back through the codec, and returns it only when it holds exactly the old document's keys and values with the changes applied; a codec with no layout (CBOR) is rewritten through its encoder instead; a format with neither is refused by name.
 * **why**: wave 6 is "every operation on a file's data through its codec - read, add, change, remove, written back in its own format, keeping the layout where the format can" (`docs/Roadmap.md:144-146`, and the assessment's item, `docs/Roadmap.md:437-440`). `cf_emit.h:1-13` and `docs/Design.md:1943-1969` give the reason it was never attempted: a writer that gets the layout slightly wrong destroys what a person wrote. This card makes that impossible to do silently: nothing is returned that the reader does not read back as the old document plus the change.
-* **needs**: nothing (the writes through F-1a are F-3i's and F-3j's)
+* **needs**: nothing
 * **size**: large (the engine, its checker, the editor interface, a toy editor for the tests, the decisions)
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (2137d2c9)
+* **notes**: built over `cf_dom`, which came after this card: the comparison is of the tree in document order, tables included, and the engine needs `CF_WITH_DOM`; `cf_doc_pos` carries the node, its parent and its number of members in place of a line and a column
 * **decided**:
   * **Not in the readers.** A reader already gives each scalar's place: `cf_doc_sink.scalar`'s `at` (`cf_serialize.h:126-150`, line and column in bytes from 1, after a byte order mark, `docs/Formats.md`), as the readers emit it (`json.c:663`, `725`; `toml.c:1285`, `1310`; `ini.c:469`, `494`; `properties.c:216`; `yaml.c:570`); a binary reader gives `byte N`. The engine uses that place to start; each editor finds where its own token ends by lexing that one token. No reader changes (the hot loops are P-3's), and a mistake of an editor's lexing is caught by the check below, not trusted.
   * **Where.** `lib/serialize/include/configforge/cf_docedit_engine.h` (new, every function under `#if CF_INTERNAL_API`, D-51) and `lib/serialize/src/docedit.c` (new). In `lib/serialize` because `configforge codec` links `configforge_serialize` and nothing else (`docs/Tools.md:208-212`); no key space, so the engine has its own path recorder: a `cf_doc_sink` that keeps, for every scalar, `path` (the names joined by `.`, an array's members by their index from 0, as `configforge codec dump` writes them, `docs/Tools.md:268-275`), its `cf_value`, `textual` and `at`.
@@ -222,7 +223,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (e86ad517)
 * **decided**:
   * One editor, `lib/serialize/src/json_edit.c` (new), registered for `json` and `json5`, with `js_` helpers for the token it must skip: a string (escapes, JSON5's single quotes and line continuations), a number (JSON5's hex, `+`, `.5`, `Infinity`, `NaN`), `true`, `false`, `null`, an object or array (balanced, strings and comments skipped), a JSON5 comment (`//`, `/* */`). It does not use the reader's `js_scan` (`json.c:41-51`, static): the checker is what guards it.
   * **Set existing**: from `at` (the first byte of the value) to the end of that one token, replaced by `cfi_json_put_value` (factored out of `js_enc_scalar`, `json.c:859`, which writes through `cf_sink_json_value`, `cf_serialize.h:98`).
@@ -253,7 +254,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (b28e8331)
 * **decided**:
   * Two editors in `lib/serialize/src/ini_edit.c` and `properties_edit.c` (new). Both are untyped: every value is text; `cf_value` of any type is written as its text (`cf_value_text`'s forms), and a null as the text `null` (INI's encoder already does, `CF_HOLDS_NULL` absent, `cf_serialize.h:304`).
   * **INI set existing**: the value token is from the first byte after the `=` and its blanks (the reader's own, `ini_decode`, `ini.c:300-470`: the value is the rest of the line trimmed with `cf_text_trim`, a pair of double quotes wrapping the whole of it is stripped, there is no inline comment, and a whole-line comment starts with `#` or `;`, line 334) to the end of the line, trailing blanks excluded, the wrapping quotes inside the token; replaced by `cfi_ini_put_value` (factored from `ini_enc_scalar`, `ini.c:640`). A value with a line break is refused as the encoder refuses it (`docs/Formats.md`, INI row). **Add** `a.b` = v: INI's naming (the encoder's: `ini.c:56-132`, a path's last segment is the key, the rest the section, `[a]`): after the last key line of section `a` (before the next `[`, so a blank or comment line that belongs to the next section stays after it); a missing section is appended at the end of the file as a blank line, `[a]`, `b = v`; a key with no section goes before the first `[` of the file. **Unset**: the line, whole. An array member `name[] = x` is set through its place and not added or removed.
@@ -271,6 +272,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_properties|codec.formats"` exit 0.
 * **stop if**: the INI reader strips an inline comment from a value (it does not today: `ini.c:300-470`): then the token ends where the reader's does and the card's decided text is wrong only in that sentence: write it under notes and follow the reader; two readings of `at` for a key with an `[]`.
 * **docs**: `CHANGELOG.md`, "### Added": INI and `.properties` files are edited in place (F-3c). `docs/Formats.md`: the "Write" cell of the `.properties` row. No new D-number.
+* **notes**: a file whose last byte is the `\` of a continuation gets a line break of its own before a line added after it. A carriage return alone ends no INI line, so INI's line break is taken from a line feed. Two runs of one `name[]<CR>=` array (the only spelling whose second run the reader takes) become one when the line between them is removed; the check refuses that edit. A key's section that INI cannot spell (`x].a`) and a `name[]` to add are refused by name.
 
 ---
 
@@ -283,7 +285,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (03c96b05)
 * **decided**:
   * `lib/serialize/src/toml_edit.c` (new), registered for `toml`; its token lexer covers basic and literal strings (and their `"""`/`'''` forms, which span lines), integers (`_`, hex, octal, binary), floats, booleans, dates and times, inline tables and arrays (balanced), and a comment. The reader's `toml_scan` (`toml.c:115-142`) is static and is not reused.
   * **Set existing**: `at` to the token's end, replaced by `cfi_toml_put_value` (from `toml_enc_scalar`, `toml.c:1641`): a text is written as a basic string (a literal one when the old token was a literal and the text allows it), an integer and a bool as themselves, a real by the encoder's form. Dates and times are text typed by the contract (D-62): a text that reads as one is written as a string, which reads back as the same text. `null` is refused (`CF_REFUSES_NULL`). A member of an inline table or an array is replaced the same way.
@@ -301,6 +303,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_toml|conformance"` exit 0.
 * **stop if**: the reader's `at` for a value inside an inline table or a multi-line array is not its first byte (the F-3a stop-if); a TOML 1.1 form the lexer cannot span.
 * **docs**: `CHANGELOG.md`, "### Added": TOML values are changed and keys removed in place (F-3d). No new D-number.
+* **notes**: the editor finds a value by the reader's byte, not by the list's order, which an array of tables reopened changes. Formats that give one table several times (INI, TOML) have their tables checked by path (`tables_check`), the values by place. What the JSON editor had for lines and members is in `docedit.c` for both (`docedit_internal.h`).
 
 ---
 
@@ -313,7 +316,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3d
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (03c96b05)
 * **decided**:
   * **Where.** Root key: after the last root entry line (a key line before the first header), else at the top of the file after the leading comment lines. Into `[a.b]`: after the last line of that table's last entry (a multi-line value included), before the next header and before the blank and comment lines that lead to it. A parent defined only by dotted keys (`a.x = 1` at the root, no `[a]`): the new key is `a.c = v` after the last dotted key of `a`. A missing parent: at the end of the file, a blank line if the file does not end with one, `[a.b]`, `c = v`; for a key whose first segments exist as tables and the last parent does not, the header is the whole path.
   * **Written** as `name = value` (key bare when it is `A-Za-z0-9_-` only, else a basic string), with the table's own habit of spacing around `=` (taken from the line before it; ` = ` when none) and the file's line ending (the first one found).
@@ -330,6 +333,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_toml|conformance"` exit 0.
 * **stop if**: a document where the rules cannot place a key without changing another (list it under notes; the checker's refusal is the right behaviour and the case becomes a named refusal).
 * **docs**: `CHANGELOG.md`, "### Added": TOML keys are added in place (F-3e). No new D-number.
+* **notes**: done with F-3d in one file. The table a key goes into is found by its name in the text, a header's and a line's together; a table that only `[a.b]` implies gets its own `[a]` at the end.
 
 ---
 
@@ -342,7 +346,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (950aaf71)
 * **decided**:
   * `lib/serialize/src/yaml_edit.c` (new), registered for `yaml`; one reading of the document, by the built-in parser's events (`cf_yaml_parse`, `cf_yamlparse.h:57-60`, whose `cf_yp_node` has `style` (`':'` plain, a quote, `'|'` or `'>'` block, `'['` or `'{'` flow), `anchor`, `line`, `col`): the editor takes the style of the node at the position and finds the token's end by it. It works in the default build only: `#if !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML` (the guard `test_text_escape.c:811` uses); in a libyaml or libfyaml build `cfi_doc_editor("yaml")` is NULL and the engine says `cannot be edited in place: it has no editor`.
   * **Set existing**: plain, single- and double-quoted scalars on one line: the token replaced by `cfi_yaml_put_value` (from `yaml_enc_scalar`, `yaml.c:1253`: the style the encoder picks so that the text reads back as itself, plain when it can); a multi-line plain or quoted scalar: from its first byte to its last line; a block scalar (`|`, `>`): from the indicator to the end of its indented lines, replaced by a quoted scalar on the key's line (a text with line breaks as a double-quoted string with `\n`). A scalar with an anchor (`&a`) keeps the anchor; its tag stays. An **alias** (`*a`) is refused: `'<key>' is an alias of an anchor; set the anchor's own key` (`CF_E_CAPABILITY`). A key that has an anchor which an alias elsewhere uses is set: the aliases read the new value, and the check, which compares the whole list, then refuses it as changing other keys: the card lets the check say so, with F-3a's words. An element of a flow collection is replaced as a scalar.
@@ -359,6 +363,12 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_yaml|conformance"` exit 0 in the default build, and the same target builds with `-DCF_YAML_LIBYAML=ON` where libyaml is installed (the test then expects the refusal).
 * **stop if**: `cf_yp_node.line/col` is not the scalar's first byte for a quoted or block scalar (the F-3a stop-if); a case the style list above misses.
 * **docs**: `CHANGELOG.md`, "### Added": YAML values are changed and keys removed in place (F-3f). No new D-number.
+* **notes**: found while it was written:
+  * The parser's node now says where its token begins and ends (`cf_yp_node.tok`, `to`), so the editor has no second scanner. A table given twice, or by an alias, is why the member is found by its path in the walk and not by the engine's order.
+  * A tag the new value does not fit is taken out (`a: !!str x` set to 2 is `a: 2`): kept, the value would read back as text. One that fits stays.
+  * A member of a flow mapping is changed, removed and added as in JSON, through `cfi_doc_drop`; only an element of an array is refused.
+  * An anchor that an alias reads is refused by the check ("would change"), and an anchor removed while an alias needs it by the reader ("an alias of an anchor not defined before it").
+  * An emptied block mapping is `key: {}` on the parent's line, behind its tag and anchor.
 
 ---
 
@@ -371,7 +381,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3f
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (950aaf71)
 * **decided**:
   * **Where.** After the last line of the parent mapping's last entry (its children included), at the indentation of the mapping's first key; a top-level key after the last top-level entry and before a `...` end marker. A missing parent: the new mapping is written as nested block mappings, each level two spaces deeper than the one before, from the last existing parent. The line ending is the file's first.
   * **Written** `name: value` with the value as `cfi_yaml_put_value` writes it; a key that needs quoting (`:` , `#`, a leading special character, or reads as a non-text scalar) is written as a double-quoted string.
@@ -388,6 +398,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_yaml|conformance"` exit 0.
 * **stop if**: a document where the end of a mapping cannot be found without a second lexer (a block scalar's last line, an anchor on the mapping): write it under notes and refuse it by name.
 * **docs**: `CHANGELOG.md`, "### Added": YAML keys are added in place (F-3g). No new D-number.
+* **notes**: a flow parent takes the key as `{a: 1, b: 2}`. After a `|+` the key goes below its empty lines. After a block scalar that ends the file with no line break the key goes before that member: a break added there would be the scalar's. A name that is empty is refused (the reader takes none).
 
 ---
 
@@ -400,7 +411,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: large (a length that changes in every enclosing nest, three value kinds, a layout)
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (e7f3d1ac)
 * **decided**:
   * **Editor from the layout.** TLV editing needs the layout, which a codec made by `cf_tlv_codec_sized` carries in `cf_codec.data` (`cf_serialize.h:243`, read by `decode_self`). `cf_doc_editor.apply` therefore takes the codec: add `const cf_codec* codec` to `cf_doc_text` (F-3a's struct; set by the engine; NULL changes nothing for the other editors). `cfi_doc_editor` returns the TLV editor for a codec that has `CF_CODEC_SCHEMA` and a TLV layout (`cf_tlv_layout`, `cf_serialize.h:401`), keyed by the codec's pointer rather than by name: `cfi_doc_editor_for(const cf_codec* c)` (new, replaces the call by name in the engine; the name call stays for the other formats).
   * **Places are bytes** (`cf_loc` is `byte N`, `docs/Tools.md:276`): the engine parses it. The editor re-reads the entry at that offset with the layout's widths, byte order and BER rules (`lib/serialize/src/tlv.c`) and finds the entry's tag, length field and value bytes, and the chain of enclosing nests from the document's start.
@@ -420,6 +431,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_docedit|test_tlv|test_fuzz"` exit 0, and `fuzz.tlv`/`fuzz.ber` for a minute each (`cmake -DMODE=quick -DEXTRA="fuzz" -DFUZZ_SECONDS=60 ... verify.cmake`, as P-3's step 4e) still pass: the readers are unchanged.
 * **stop if**: `tlv.c`'s decoder cannot give the entry boundaries (its entry loop is not callable apart from the sink): then the editor needs a reader change; stop and write which function; a BER length of the indefinite form (`80`) is already refused by the reader and stays refused.
 * **docs**: `CHANGELOG.md`, "### Added": TLV documents are edited in place by their bytes, keeping what a layout skips (F-3h, D-131). `docs/Decisions.md`: D-131.
+* **notes**: a real is set by a real only, an integer by an integer: the type is the layout's. Text over text that ended in NUL bytes ends in one as well. The editor's own fuzzer (random layouts of the three kinds, chains of changes, skipped bytes counted) found a shift by a width of 0 for a new integer with no width in the layout; 460,000 changes after that found nothing.
 
 ---
 
@@ -432,7 +444,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-1a, F-3b, F-3c, F-3d, F-3e, F-3f, F-3g (F-3h by its row: a TLV file needs a layout and is not reachable from the tool, as for `dump`)
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (040137e8)
 * **decided**:
   * **Decided (the internal tier in the codec tool): A.** `tools/codec/CMakeLists.txt:1-6` says the tool is compiled without the internal tier (D-51, D-88) as the proof that the serialization library is enough, and the engine (F-3a) and `cf_platform_write_file` (F-1a) are declared only under `CF_INTERNAL_API`. So `edit.c` alone is compiled with `CF_INTERNAL_API=1` (`set_source_files_properties(edit.c PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)`; Doctor's and gen's directories define it for all their files, `bench/CMakeLists.txt:15`); the rest of the tool, and its link line (`configforge_serialize` only), stay as they are. The promise the comment protects is that the tool links `configforge_serialize` and nothing else, which A keeps; the define is scoped to the one file that needs the engine, and the symbols are in `configforge_serialize`'s library already. Rejected: **B** wait for F-3j's public call and make `edit.c` use it (it reorders F-3i after F-3j, and `cf_docedit` lives in `lib/config`, which `configforge_codec` does not link, so the tool would link the library: against D-51's comment); **C** `get` only, no `set`/`unset` (the wave would have no command a person can run to change a file).
   * Usage, added to `tools/codec/codec.c:80-92`'s dispatch and its usage text, and to `docs/Tools.md:218-236`:
@@ -458,6 +470,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "codec"` exit 0 and `codec.usage` includes the three new commands.
 * **stop if**: `configforge_serialize` alone cannot give `cf_infer_scalar` (it is in `lib/numeric`: if the tool does not link it, take the default type as text and say so); an editor is missing for a format the card lists.
 * **docs**: `CHANGELOG.md`, "## 2.2.0 — unreleased", "### Added": `configforge codec get`, `set` and `unset` (F-3i). `docs/Tools.md`: the commands.
+* **notes**: text over a text stays text without `--type`; in YAML a plain scalar that read as a number, a boolean or null takes what the new value reads as. A compressed file is packed again by its own method. `cfi_dom_textual` is exported with the internal tier for it.
 
 ---
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number.
@@ -472,7 +485,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3i, F-1b
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (b67cfb33)
 * **decided**:
   * **Decided (the shape of the public interface), D-226: the brick is B, A is a thin layer on it.** In a new public header `lib/config/include/configforge/cf_docedit.h`:
     ```c
@@ -497,6 +510,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **docs**: `CHANGELOG.md`, "## 2.2.0 — unreleased", "### Added": `cf_docedit_bytes` and `cf_docedit`: a program edits a document or a file in its own format, keeping its layout and its comments, or dropping the comments on request (F-3j, D-226; wave 6). `docs/Roadmap.md`: the three marks above. D-226 as written under the answers.
 
 ---
+* **notes**: the header is the serialization library's, not `lib/config`'s, so a program of `configforge_serialize` alone has it. DROP cuts the comments out of the bytes and does not write the document again, which changed values (D-226). No `dropped` flag: it would need the same scan to say what the caller asked for. `cf_docedit_options.codec` was added for a TLV layout. The cutter's fuzzer (`100,000` documents a seed, seven seeds) found that a vertical tab is no blank to the INI reader; after that one YAML document in 340,000 is refused, none is changed.
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "I approve"; "files may hold comments, but on request the comments must be removable: another reader may refuse them"), written as **D-226**: option B is the brick and A is built on it. `cf_docedit_bytes(format, in, n, changes, count, out, outn, options, err)` knows neither files nor configuration; `cf_docedit_open`, `_set_*`, `_unset`, `_count`, `_commit`, `_abort` are a thin layer (read, `cf_docedit_bytes`, `cf_file_replace` of D-224) with no logic of its own. An option `cf_docedit_options.comments`: `CF_COMMENTS_KEEP` (the default: comments and layout kept) or `CF_COMMENTS_DROP` (every comment removed); the same option, by the same name, on `cf_emit` and `configforge convert`. A target format that cannot hold comments (JSON, CBOR) drops them even under KEEP, and the report carries a warning: never silently. The card follows D-226.
   * 2026-11-27, the organiser: F-3j follows D-226 as above; the DROP mechanism (a re-emit through the writer), the `dropped` out-parameter and leaving `cf_emit` and `convert` for the card that next changes their options are the card's own choices (the maintainer's standing approval, 2026-11-27).
 

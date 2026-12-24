@@ -20,22 +20,21 @@ hand.
 | --- | --- | --- | ---: | --- | --- |
 | utf8 | `blob.c` | `cf_text_is_utf8` | 3 | `cf_text_utf8_valid` | shared (public name over the one validator) |
 | utf8 | `json.c` | `js_put_cp` | 6 | `cf_text_utf8_encode` | shared |
-| utf8 | `toml.c` | `toml_string` | 185 | `cf_text_utf8_decode` | shared (inline) |
+| utf8 | `toml.c` | `toml_string` | 186 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yaml_emit.c` | `yaml_quote` | 28 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yamlparse.c` | `yp_put_cp` | 12 | `cf_text_utf8_encode` | shared |
-| escape | `json.c` | `js_escape` | 45 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
+| escape | `json.c` | `js_escape` | 46 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | escape | `yamlparse.c` | `yp_escape` | 21 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | number | `json.c` | `js_number_value` | 42 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
-| number | `json.c` | `js_number` | 55 | - | keep (JSON's number grammar) |
+| number | `json.c` | `js_number` | 56 | - | keep (JSON's number grammar) |
 | number | `toml.c` | `toml_digits` | 22 | `cf_text_hex_value` | keep (underscores between digits, TOML's grammar) |
 | number | `toml.c` | `toml_fixed` | 13 | - | keep (fixed-width date and time digits) |
-| number | `toml.c` | `toml_number` | 137 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
+| number | `toml.c` | `toml_number` | 139 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
 | number | `yaml.c` | `yaml_fy_version_ok` | 28 | - | keep (a library version, not a configuration number; inline) |
-| space | `json.c` | `js_space` | 15 | `cf_text_skip` | shared |
+| space | `json.c` | `js_space` | 12 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_blank` | 3 | `cf_text_blanks` | shared |
-| space | `toml.c` | `toml_comment` | 6 | `cf_text_comment` | shared |
-| space | `toml.c` | `toml_space_lines` | 13 | `cf_text_skip` | shared |
-| space | `toml.c` | `toml_end_of_line` | 10 | `cf_text_blanks` | keep (TOML's rule: only a comment may follow) |
+| space | `toml.c` | `toml_space_lines` | 10 | `cf_text_skip` | shared |
+| space | `toml.c` | `toml_end_of_line` | 11 | `cf_text_blanks` | keep (TOML's rule: only a comment may follow) |
 | space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | keep (one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions) |
 | space | `yamlparse.c` | `yp_blanks` | 3 | `cf_text_blanks` | shared |
 | space | `yamlparse.c` | `yp_comment` | 29 | `cf_text_comment` | keep (a word at a time: the library's per-byte search costs far more) |
@@ -45,13 +44,13 @@ hand.
 | space | `properties.c` | `prop_next_line` | 4 | `cf_text_break` | shared |
 | line | `toml.c` | `toml_newline` | 9 | `cf_text_break` | shared (TOML's two-byte break) |
 | line | `yamlparse.c` | `yp_eat_break` | 4 | `cf_text_break` | shared |
-| line | `ini.c` | `ini_decode` | 237 | `cf_text_track_line` | shared (inline) |
+| line | `ini.c` | `ini_decode` | 7 | `cf_text_track_line` | shared (inline) |
 
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
-| utf8 | 5 | 234 | 0 |
-| escape | 2 | 66 | 0 |
-| number | 6 | 297 | 0 |
-| space | 12 | 126 | 0 |
-| line | 3 | 250 | 0 |
+| utf8 | 5 | 235 | 0 |
+| escape | 2 | 67 | 0 |
+| number | 6 | 300 | 0 |
+| space | 11 | 115 | 0 |
+| line | 3 | 20 | 0 |
 <!-- helpers:end -->

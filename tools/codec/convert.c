@@ -92,21 +92,19 @@ static int cv_compact_ok(const cv_say* k, const cv_args* a) {
     return 0;
 }
 
-/* The notes, said once each: about the formats, the same for every file,
-   and so not findings. */
-static void cv_notes(const cv_say* k, const cf_codec* from, const char* in) {
+void codec_notes(const char* cmd, const cf_codec* target, const cf_codec* from,
+                 const char* in) {
     if (cv_has_comments(from->name)) {
         fprintf(stderr,
                 "%s: note: %s can hold comments, and no reader keeps them: any in %s "
                 "are not in the output\n",
-                k->cmd, from->name, in);
+                cmd, from->name, in);
     }
-    if ((from->caps & CF_CODEC_TYPED) == 0u &&
-        (k->target->caps & CF_CODEC_TYPED) != 0u) {
+    if ((from->caps & CF_CODEC_TYPED) == 0u && (target->caps & CF_CODEC_TYPED) != 0u) {
         fprintf(stderr,
                 "%s: note: %s carries no types, so its values are written to %s as "
                 "text\n",
-                k->cmd, from->name, k->target->name);
+                cmd, from->name, target->name);
     }
 }
 
@@ -160,7 +158,7 @@ static void cv_print(const cv_say* k, const cv_finding* f) {
 }
 
 /* The target must write, and its state must fit. */
-static int cv_target(const cf_codec* c) {
+int codec_writes(const cf_codec* c) {
     if ((c->caps & CF_CODEC_WRITE) == 0u || c->encoder == NULL) {
         fprintf(stderr, "codec: format '%s' can be read but not written\n", c->name);
         return 2;
@@ -172,12 +170,31 @@ static int cv_target(const cf_codec* c) {
     return 0;
 }
 
+size_t codec_losses(const char* cmd, const cf_codec* target, const cv_result* res) {
+    size_t findings = res->nfindings;
+    size_t i;
+    cv_say k;
+
+    k.cmd    = cmd;
+    k.target = target;
+    for (i = 0; i < res->nfindings; ++i) {
+        cv_print(&k, &res->findings[i]);
+    }
+    if (res->as_text > 0) {
+        fprintf(stderr,
+                "%s: %s carries no types: %lu value(s) that were numbers, booleans or "
+                "nulls are written as their text\n",
+                cmd, target->name, (unsigned long)res->as_text);
+        ++findings;
+    }
+    return findings;
+}
+
 /* The core's answer said: its notes and findings, and the exit code for
    a refusal. 0 when the bytes are to be written. */
 static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, int rc,
                      const cv_result* res, const cf_error* err) {
-    size_t findings = 0;
-    size_t i;
+    size_t findings;
 
     if (rc == 1) {
         fprintf(stderr, "codec: %s\n", err->message);
@@ -191,21 +208,11 @@ static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, in
         }
         return 2;
     }
-    cv_notes(k, from, a->in);
-    for (i = 0; i < res->nfindings; ++i) {
-        cv_print(k, &res->findings[i]);
-    }
-    findings = res->nfindings;
+    codec_notes(k->cmd, k->target, from, a->in);
+    findings = codec_losses(k->cmd, k->target, res);
     if (rc == 3) {
         fprintf(stderr, "%s: %s\n", k->cmd, err->message);
         return 3;
-    }
-    if (res->as_text > 0) {
-        fprintf(stderr,
-                "%s: %s carries no types: %lu value(s) that were numbers, booleans or "
-                "nulls are written as their text\n",
-                k->cmd, k->target->name, (unsigned long)res->as_text);
-        ++findings;
     }
     if (a->strict && findings > 0) {
         fprintf(stderr, "%s: %lu finding(s); nothing written (--strict)\n", k->cmd,
@@ -246,7 +253,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     if (!same_format) {
         rc = codec_named(a.to, &k.target);
         if (rc == 0) {
-            rc = cv_target(k.target);
+            rc = codec_writes(k.target);
         }
         if (rc == 0) {
             rc = cv_compact_ok(&k, &a);
@@ -263,7 +270,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
     if (rc == 0 && same_format) {
         k.target = from;
-        rc       = cv_target(from);
+        rc       = codec_writes(from);
         if (rc == 0) {
             rc = cv_compact_ok(&k, &a);
         }

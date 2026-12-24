@@ -53,7 +53,7 @@ static cf_bool ini_name_bytes(const char* p, size_t n, char no1, char no2) {
 
 /* Whether the reader gives back the name of a "name = value" line, or of the
    "name[] = value" lines of an array. INI has no quoting for a name. */
-static cf_bool ini_key_ok(const char* p, size_t n, cf_bool array) {
+cf_bool cfi_ini_key_ok(const char* p, size_t n, cf_bool array) {
     size_t index = 0;
 
     /* For an array "[]" comes after the name, and a '[' of its own would be
@@ -71,7 +71,7 @@ static cf_bool ini_key_ok(const char* p, size_t n, cf_bool array) {
 }
 
 /* Whether a table's name is one segment of a header as the reader splits it. */
-static cf_bool ini_segment_ok(const char* p, size_t n) {
+cf_bool cfi_ini_segment_ok(const char* p, size_t n) {
     return (n > 0 && ini_name_bytes(p, n, '.', ']')) ? CF_TRUE : CF_FALSE;
 }
 
@@ -119,7 +119,7 @@ static cf_bool ini_enc_header(ini_enc* e) {
    the last line of defence, not the way it is found. */
 static cf_bool ini_enc_table(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
-    if (e->arrays || (name != NULL && !ini_segment_ok(name, n))) {
+    if (e->arrays || (name != NULL && !cfi_ini_segment_ok(name, n))) {
         return CF_FALSE;
     }
     return ini_enc_push(e, name, n);
@@ -132,7 +132,7 @@ static cf_bool ini_enc_array(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
     size_t   from;
 
-    if (e->arrays || !ini_key_ok(name, n, CF_TRUE) || !ini_enc_header(e)) {
+    if (e->arrays || !cfi_ini_key_ok(name, n, CF_TRUE) || !ini_enc_header(e)) {
         return CF_FALSE;
     }
     from = (e->plen > 0) ? e->plen + 1 : 0;
@@ -232,6 +232,29 @@ static void ini_name_eq(cf_sink* out, const char* name, size_t n, cf_bool compac
     cf_sink_puts(out, compact ? "=" : " = ");
 }
 
+static void ini_put_value(cf_sink* out, const cf_value* v, int form) {
+    if (v->type == CF_TYPE_TEXT) {
+        /* The quotes are the only escape INI has, and what is between
+           them is written as it is. */
+        if (form) {
+            cf_sink_putc(out, '"');
+        }
+        cf_sink_write(out, v->u.t.p, v->u.t.n);
+        if (form) {
+            cf_sink_putc(out, '"');
+        }
+    } else {
+        char   tmp[CF_VALUE_TEXT_MAX];
+        size_t len = cf_value_to_text(v, tmp, sizeof tmp);
+        cf_sink_write(out, tmp, len);
+    }
+}
+
+void cfi_ini_put_value(cf_sink* out, const cf_value* v) {
+    ini_put_value(out, v,
+                  (v->type == CF_TYPE_TEXT) ? ini_text_form(v->u.t.p, v->u.t.n) : 0);
+}
+
 static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                               cf_bool textual, const cf_loc* at) {
     ini_enc* e    = (ini_enc*)ctx;
@@ -255,7 +278,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     }
     /* An array's elements have its name, and are in the section its own
        opening saw to. */
-    if (!e->arrays && (!ini_key_ok(name, n, CF_FALSE) || !ini_enc_header(e))) {
+    if (!e->arrays && (!cfi_ini_key_ok(name, n, CF_FALSE) || !ini_enc_header(e))) {
         return CF_FALSE;
     }
     if (e->arrays) {
@@ -266,21 +289,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
         ini_name_eq(e->out, name, n, ini_compact(e));
     }
 
-    if (v->type == CF_TYPE_TEXT) {
-        /* The quotes are the only escape INI has, and what is between
-           them is written as it is. */
-        if (form) {
-            cf_sink_putc(e->out, '"');
-        }
-        cf_sink_write(e->out, v->u.t.p, v->u.t.n);
-        if (form) {
-            cf_sink_putc(e->out, '"');
-        }
-    } else {
-        char   tmp[CF_VALUE_TEXT_MAX];
-        size_t len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(e->out, tmp, len);
-    }
+    ini_put_value(e->out, v, form);
     cf_sink_putc(e->out, '\n');
     return CF_TRUE;
 }
