@@ -27,12 +27,14 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - .NET: `Config.Load<T>("myapp", args)` fills a class or a record, with .NET's own attributes (`[Range]`, `[Required]`, `[AllowedValues]`) and `[Secret]`, `[Restart]`, `[ConfigKey]`; `Get<T>`, `TryGet<T>`, an indexer, `Values` and `Where`; and `ConfigForge.Extensions.Configuration`, a provider for `IConfiguration` and `IOptions<T>` with a timed reload (Y-55, D-256)
 - C: `cf_load("myapp", argc, argv, CF_FIELDS_OF(fields), &s, &err)` fills the program's own struct from a table with one line a member (`CF_FIELD_UINT(settings, port, "server.port", 8080, 1, 65535)`); `cf_fields_define` and `cf_fields_read` do the same around any builder. A text is copied into its array, never cut, and a member of the wrong type does not compile with GCC and Clang (Y-56, D-256)
 - `cf_where`: where the value of a key was set, for a program's own refusal of it (experimental, Y-52)
+- The benchmark measures every format: MessagePack, BSON, UBJSON, Smile, Bencode, Ion, Avro, HCL, HOCON, KDL and both property lists, and CI counts their instructions (D-149)
 
 ### Changed
 
 - `cf_feed_mem`, `cf_feed_file`, `cf_codec_decode_stream` and `cf_format_reads`, experimental in 2.4, are promised unchanged (D-259)
 - Python: a dataclass field without `setting()` takes its name as its key, where `define` and `read` refused it (Y-51)
 - Rust: a `Key` or a `settings!` field of an integer type narrower than 64 bits has the type's own range when it is given none, so a value it cannot hold is refused with its place, where it was read as the default; a range on a `bool` or a text field no longer compiles, where it was ignored (Y-52)
+- Strings of KDL, HOCON, HCL and XML property lists are looked through a run at a time: 50, 31, 35 and 19% fewer instructions (D-149)
 
 ### Fixed
 

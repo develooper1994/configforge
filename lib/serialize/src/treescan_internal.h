@@ -64,6 +64,14 @@ cf_bool cfi_cur_refused(cfi_cur* c, const cfi_spot* w, const char* name, size_t 
 /* Past one byte, and past `n` that are there, counting the lines. */
 void cfi_cur_step(cfi_cur* c);
 void cfi_cur_steps(cfi_cur* c, size_t n);
+/* Past `n` that are there and have no line feed among them; to the next line feed, or
+   the end. */
+void cfi_cur_past(cfi_cur* c, size_t n);
+void cfi_cur_line(cfi_cur* c);
+
+/* How many bytes at the cursor stand in quotes as they are: up to a quote, a backslash
+   or a control below 20. */
+size_t cfi_cur_plain(const cfi_cur* c);
 
 /* Whether the bytes at the cursor are `what`. */
 CF_NODISCARD cf_bool cfi_cur_sees(const cfi_cur* c, const char* what);

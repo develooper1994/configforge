@@ -105,9 +105,7 @@ static cf_bool hc_blanks(hc_scan* s, cf_bool lines, cf_bool* broke) {
     *broke = CF_FALSE;
     while (c->p < c->end) {
         if ((*c->p == '#') || cfi_cur_sees(c, "//")) {
-            while ((c->p < c->end) && (*c->p != '\n')) {
-                cfi_cur_step(c);
-            }
+            cfi_cur_line(c);
         } else if (cfi_cur_sees(c, "/*")) {
             cfi_spot w;
 
@@ -153,6 +151,33 @@ static cf_bool hc_dollar(hc_scan* s, size_t* have) {
     return cfi_cur_put(&s->c, &s->text, have, &c, 1u);
 }
 
+/* The first `b` of the `n` bytes at `p`, or n. */
+static size_t hc_before(const char* p, size_t n, char b) {
+    const char* const at = (n != 0u) ? (const char*)memchr(p, (int)b, n) : NULL;
+
+    return (at != NULL) ? (size_t)(at - p) : n;
+}
+
+/* How many bytes at the cursor a string has as they are. A piece at a time, so that a
+   string of nothing but dollars costs each of them no more than one. */
+static size_t hc_plain(const cfi_cur* c) {
+    const size_t left = (size_t)(c->end - c->p);
+    size_t       n    = 0u;
+
+    while (n < left) {
+        const char* const p    = &c->p[n];
+        const size_t      most = ((left - n) < 256u) ? (left - n) : 256u;
+        const size_t      run =
+            hc_before(p, hc_before(p, cf_text_plain(p, most, '"'), '$'), '%');
+
+        n += run;
+        if (run < most) {
+            break;
+        }
+    }
+    return n;
+}
+
 /* The quoted string at the cursor: a slice of the document where nothing in it stands
    for something else, and otherwise bytes that stay. */
 static cf_bool hc_string(hc_scan* s, const char** p, size_t* len) {
@@ -166,21 +191,17 @@ static cf_bool hc_string(hc_scan* s, const char** p, size_t* len) {
     for (;;) {
         const size_t left = (size_t)(c->end - c->p);
 
-        n = 0u;
-        while ((n < left) && ((unsigned char)c->p[n] >= 0x20u) && (c->p[n] != '"') &&
-               (c->p[n] != '\\') && (c->p[n] != '$') && (c->p[n] != '%')) {
-            ++n;
-        }
+        n = hc_plain(c);
         if ((have == 0u) && (n < left) && (c->p[n] == '"') && (c->p == &w.at[1])) {
             *p   = c->p;
             *len = n;
-            cfi_cur_steps(c, n + 1u);
+            cfi_cur_past(c, n + 1u);
             return CF_TRUE;
         }
         if (!cfi_cur_put(c, &s->text, &have, c->p, n)) {
             return CF_FALSE;
         }
-        cfi_cur_steps(c, n);
+        cfi_cur_past(c, n);
         if (c->p >= c->end) {
             return cfi_cur_fail_at(c, &w, CF_REASON_TRUNCATED,
                                    "a string that does not end");

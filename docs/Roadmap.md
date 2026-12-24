@@ -185,8 +185,8 @@ the plan, the library's own code first:
   (TLV, LTV, TVL), each field's width down to one byte and its byte
   order, a tag whose length is fixed and so not written, a tag and a
   length packed into one byte.
-* ⬜ **Fast, and without copying where it can be.** A benchmark first,
-  megabytes a second for each codec; a reader hands the sink text where
+* 🟨 **Fast, and without copying where it can be.** The benchmark, megabytes a
+  second for each codec, is done ([X-15](plan/X-formats.md#x-15), D-149); a reader hands the sink text where
   it lies in the document when the format stores it whole. Kept where
   measured, as D-76 was.
 * 🟩 **Whole or as a stream, in every format that can.** One interface

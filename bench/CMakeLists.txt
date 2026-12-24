@@ -4,6 +4,8 @@
 #   cmake --build build-bench --target cf_bench && build-bench/bench/cf_bench
 #
 #   build-bench/bench/cf_bench docs [--large]     large documents (P-1)
+#   build-bench/bench/cf_bench docs-same          the same records in every format
+#                                                 are the same values (X-15)
 #   build-bench/bench/cf_bench ways               events, tree, stream, lazy
 #                                                 and in situ, over JSON and
 #                                                 CBOR (M-17)
@@ -59,6 +61,9 @@ endif()
 
 # What `lanes-simd` measures answers as the loops do.
 add_test(NAME bench.lanes_simd COMMAND cf_bench lanes-simd --check)
+
+# One content in every format, whose speeds the page compares (X-15).
+add_test(NAME bench.same COMMAND cf_bench docs-same)
 
 # The documents are the ones committed (bench/docs-1mib.fnv).
 add_test(

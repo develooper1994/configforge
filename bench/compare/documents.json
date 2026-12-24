@@ -6,7 +6,19 @@
     "T": "toml",
     "C": "cbor",
     "I": "ini",
-    "X": "xml"
+    "X": "xml",
+    "M": "msgpack",
+    "B": "bson",
+    "U": "ubjson",
+    "S": "smile",
+    "E": "bencode",
+    "L": "bplist",
+    "N": "ion",
+    "A": "avro",
+    "H": "hcl",
+    "O": "hocon",
+    "K": "kdl",
+    "P": "plist"
   },
   "sizes_mib": [
     1,
@@ -82,7 +94,7 @@
     {
       "name": "records",
       "what": "P-1's records (docs/Performance.md, Large documents): strings of 40 to 240 bytes and, once in 64 records, of 16 to 64 KiB, escapes, non-ASCII, 8 to 31 small numbers, a chain of nested tables",
-      "formats": "JYTCI"
+      "formats": "JYTCIMBUSELNAHOKP"
     },
     {
       "name": "yaml-aliases",

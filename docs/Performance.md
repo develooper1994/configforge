@@ -144,6 +144,38 @@ numbers are the codec's alone: no configuration is built, so the
 flattener's bound (D-82) is not what a document meets here, only each
 reader's own limits, and none of them refused 256 MiB.
 
+### The other formats (X-15, X-16)
+
+The same records in the formats that came after CBOR, with CBOR and JSON
+beside them. MiB of document per second, medians; one virtual machine (Xeon,
+2.10 GHz, Linux), GCC 13.3 and Clang 18.1, Release. A binary document of one
+size holds more or fewer records than a text one, so a row says how fast bytes
+are read and not how fast the same content is.
+
+| Format | GCC, 1 MiB | GCC, 16 MiB | Clang, 1 MiB | Clang, 16 MiB |
+| ------ | ---------- | ----------- | ------------ | ------------- |
+| MessagePack | 1983 | 1554 | 1695 | 1303 |
+| Avro | 1809 | 1364 | 1684 | 1264 |
+| CBOR | 1772 | 1396 | 1821 | 1374 |
+| UBJSON | 1727 | 1359 | 1584 | 1228 |
+| Bencode | 1588 | 1218 | 1528 | 1172 |
+| BSON | 1553 | 1196 | 1541 | 1166 |
+| Smile | 1517 | 1192 | 1610 | 1239 |
+| Ion | 1481 | 1127 | 1457 | 1067 |
+| Property list, binary | 950 | 754 | 955 | 740 |
+| JSON | 576 | 442 | 557 | 418 |
+| Property list, XML | 448 | 362 | 426 | 350 |
+| HCL | 354 | 212 | 364 | 205 |
+| HOCON | 299 | 177 | 302 | 178 |
+| KDL | 245 | 146 | 242 | 148 |
+
+HCL, HOCON, KDL and both property lists hold their values in a tree before
+they give them out, since a later line may add to an earlier table or an
+object may be anywhere in the file; the others give each value as it is read.
+KDL's reader looks at every byte twice, because a few characters may not stand
+in a document even in a comment. `cf_bench docs <format>` measures again;
+`cf_bench docs-same` checks that every format says the same.
+
 ### Baseline, before any change (P-1)
 
 | | |

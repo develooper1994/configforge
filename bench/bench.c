@@ -935,8 +935,6 @@ static void ini_rec(doc* d, unsigned long i, const rec* r) {
 /* ---- CBOR: a definite map of records; its head is written last, into
    the room left before the first byte. ---- */
 
-#define CBOR_HEAD 9
-
 static void cbor_head(doc* d, int major, unsigned long n) {
     unsigned char h[5];
     size_t        len;
@@ -1001,7 +999,7 @@ static void cbor_gen_text(doc* d, size_t len, int kind, int nonascii,
 }
 
 static void cbor_rec(doc* d, unsigned long i, const rec* r) {
-    char key[16];
+    char key[24];
     int  k;
 
     sprintf(key, "r%lu", i);
@@ -1032,72 +1030,1074 @@ static void cbor_rec(doc* d, unsigned long i, const rec* r) {
     }
 }
 
-typedef void (*rec_fn)(doc*, unsigned long, const rec*);
+/* ---- The other binary formats and the other text formats (X-15, X-16): the
+   same record in each one's own encoding, with its shortest forms, as its
+   writers write it. None is written through the library. A head that says a
+   length is put before the bytes it counts by moving them: a record is at
+   most 64 KiB or so. What only the whole document knows - a count, a table
+   of names - goes into the room that make_doc leaves at the front. ---- */
 
-/* A document of at least `want` bytes in `name`'s syntax; `at` is where
-   its first byte is (CBOR's head goes before it). NULL when out of
-   memory. */
-static char* make_doc(const char* name, size_t want, size_t* start, size_t* len) {
-    static const struct {
-        const char* name;
-        rec_fn      fn;
-    } fmt[]          = {{"json", json_rec},
-                        {"toml", toml_rec},
-                        {"yaml", yaml_rec},
-                        {"ini", ini_rec},
-                        {"cbor", cbor_rec}};
-    rec_fn        fn = NULL;
-    doc           d;
-    unsigned long i = 0;
-    size_t        k;
+/* `n` bytes before those written since `at`. */
+static void insert(doc* d, size_t at, const char* p, size_t n) {
+    size_t held = d->n;
 
-    for (k = 0; k < sizeof fmt / sizeof fmt[0]; ++k) {
-        if (strcmp(fmt[k].name, name) == 0) {
-            fn = fmt[k].fn;
+    put(d, p, n);
+    if (!d->over && at < held) {
+        char h[16]; /* no head is longer */
+        memcpy(h, p, n);
+        memmove(d->p + at + n, d->p + at, held - at);
+        memcpy(d->p + at, h, n);
+    }
+}
+
+/* `v` in `n` bytes, the last or the first the lowest. */
+static void big(char* p, unsigned long v, int n) {
+    while (n > 0) {
+        p[--n] = (char)(v & 0xFFul);
+        v >>= 8;
+    }
+}
+
+static void put_big(doc* d, unsigned long v, int n) {
+    char b[4];
+    big(b, v, n);
+    put(d, b, (size_t)n);
+}
+
+static void put_little(doc* d, unsigned long v) {
+    char b[4];
+    int  k;
+    for (k = 0; k < 4; ++k) {
+        b[k] = (char)((v >> (8 * k)) & 0xFFul);
+    }
+    put(d, b, 4);
+}
+
+static void put1(doc* d, unsigned c) {
+    char b = (char)c;
+    put(d, &b, 1);
+}
+
+enum { S_TEXT, S_ESC, S_UTF };
+
+static const char* const s_name[] = {"text", "esc", "utf"};
+
+/* The record's string `which` as it is, the bytes that a text format escapes
+   unescaped: what cbor_gen_text writes. */
+static void raw_text(doc* d, const rec* r, int which) {
+    if (which == S_TEXT) {
+        plain(d, r->text, r->seed);
+    } else if (which == S_UTF) {
+        utf(d, 200, r->nonasc, r->seed);
+    } else {
+        static const char* const part[] = {"\n", "\t", "\"", "\\", "\xc3\xa9", "/"};
+        unsigned long            seed   = r->seed;
+        int                      k;
+        for (k = 0; k < 12; ++k) {
+            size_t n = 6 + next(&seed) % 10;
+            plain(d, n, seed + (unsigned long)k);
+            puts_(d, part[next(&seed) % 6]);
         }
     }
-    d.cap  = want + (1u << 20) + CBOR_HEAD;
-    d.p    = (char*)malloc(d.cap);
-    d.n    = 0;
-    d.over = 0;
-    if (d.p == NULL || fn == NULL) {
-        free(d.p);
+}
+
+static int is_ascii(const doc* d, size_t at) {
+    for (; at < d->n; ++at) {
+        if ((d->p[at] & 0x80) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* ---- MessagePack ---- */
+
+static void mp_text_head(doc* d, size_t at) {
+    size_t n = d->n - at;
+    char   h[3];
+
+    if (n < 32u) {
+        h[0] = (char)(0xA0u | n);
+        insert(d, at, h, 1);
+    } else if (n < 256u) {
+        h[0] = (char)0xD9;
+        h[1] = (char)n;
+        insert(d, at, h, 2);
+    } else {
+        h[0] = (char)0xDA;
+        big(h + 1, (unsigned long)n, 2);
+        insert(d, at, h, 3);
+    }
+}
+
+static void mp_text(doc* d, const char* s) {
+    size_t at = d->n;
+    puts_(d, s);
+    mp_text_head(d, at);
+}
+
+static void msgpack_rec(doc* d, unsigned long i, const rec* r) {
+    char key[24];
+    int  k;
+
+    sprintf(key, "r%lu", i);
+    mp_text(d, key);
+    put1(d, (r->deep > 0) ? 0x85u : 0x84u);
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        size_t at;
+        mp_text(d, s_name[k]);
+        at = d->n;
+        raw_text(d, r, k);
+        mp_text_head(d, at);
+    }
+    mp_text(d, "nums");
+    if (r->nnum < 16) {
+        put1(d, 0x90u | (unsigned)r->nnum);
+    } else {
+        put1(d, 0xDCu);
+        put_big(d, (unsigned long)r->nnum, 2);
+    }
+    for (k = 0; k < r->nnum; ++k) {
+        long v = r->num[k];
+        if (v >= -32 && v < 128) {
+            put1(d, (unsigned)(v & 0xFF));
+        } else if (v >= 0 && v < 256) {
+            put1(d, 0xCCu);
+            put1(d, (unsigned)v);
+        } else if (v < 0 && v >= -128) {
+            put1(d, 0xD0u);
+            put1(d, (unsigned)(v & 0xFF));
+        } else {
+            put1(d, (v < 0) ? 0xD1u : 0xCDu);
+            put_big(d, (unsigned long)(v & 0xFFFF), 2);
+        }
+    }
+    if (r->deep > 0) {
+        mp_text(d, "deep");
+        for (k = 0; k < r->deep; ++k) {
+            put(d,
+                "\x81\xA1"
+                "d",
+                3);
+        }
+        put1(d, 1u);
+    }
+}
+
+/* ---- BSON ---- */
+
+/* The document whose items were written since `at`: its length before, its end after.
+ */
+static void bson_close(doc* d, size_t at) {
+    char h[4];
+    int  k;
+
+    put1(d, 0u);
+    for (k = 0; k < 4; ++k) {
+        h[k] = (char)(((d->n - at + 4u) >> (8 * k)) & 0xFFu);
+    }
+    insert(d, at, h, 4);
+}
+
+static void bson_rec(doc* d, unsigned long i, const rec* r) {
+    char   key[24];
+    size_t whole, at;
+    int    k;
+
+    sprintf(key, "r%lu", i);
+    put1(d, 3u);
+    put(d, key, strlen(key) + 1u);
+    whole = d->n;
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        size_t len;
+        put1(d, 2u);
+        put(d, s_name[k], strlen(s_name[k]) + 1u);
+        len = d->n;
+        put_little(d, 0ul);
+        at = d->n;
+        raw_text(d, r, k);
+        put1(d, 0u);
+        if (!d->over) {
+            doc h = *d;
+            h.n   = len;
+            put_little(&h, (unsigned long)(d->n - at));
+        }
+    }
+    put(d, "\4nums", 6);
+    at = d->n;
+    for (k = 0; k < r->nnum; ++k) {
+        sprintf(key, "%d", k);
+        put1(d, 0x10u);
+        put(d, key, strlen(key) + 1u);
+        put_little(d, (unsigned long)r->num[k] & 0xFFFFFFFFul);
+    }
+    bson_close(d, at);
+    if (r->deep > 0) {
+        put(d, "\3deep", 6);
+        at = d->n;
+        for (k = 1; k < r->deep; ++k) {
+            put(d, "\3d", 3);
+        }
+        put(d,
+            "\x10"
+            "d\0\1\0\0",
+            7);
+        /* each level is 4 + 3 bytes more than the one inside it */
+        for (k = r->deep; k > 0; --k) {
+            bson_close(d, at + (size_t)(k - 1) * 3u);
+        }
+    }
+    bson_close(d, whole);
+}
+
+/* ---- UBJSON ---- */
+
+static void ub_number(doc* d, long v) {
+    if (v >= -128 && v < 128) {
+        put1(d, 'i');
+        put1(d, (unsigned)(v & 0xFF));
+    } else if (v >= 0 && v < 256) {
+        put1(d, 'U');
+        put1(d, (unsigned)v);
+    } else if (v >= -32768L && v < 32768L) {
+        put1(d, 'I');
+        put_big(d, (unsigned long)(v & 0xFFFF), 2);
+    } else {
+        put1(d, 'l');
+        put_big(d, (unsigned long)v & 0xFFFFFFFFul, 4);
+    }
+}
+
+static void ub_key(doc* d, const char* s) {
+    ub_number(d, (long)strlen(s));
+    puts_(d, s);
+}
+
+static void ubjson_rec(doc* d, unsigned long i, const rec* r) {
+    char key[24];
+    int  k;
+
+    sprintf(key, "r%lu", i);
+    ub_key(d, key);
+    put1(d, '{');
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        size_t at;
+        doc    h;
+        char   head[8];
+
+        ub_key(d, s_name[k]);
+        put1(d, 'S');
+        at = d->n;
+        raw_text(d, r, k);
+        h.p    = head;
+        h.n    = 0;
+        h.cap  = sizeof head;
+        h.over = 0;
+        ub_number(&h, (long)(d->n - at));
+        insert(d, at, head, h.n);
+    }
+    ub_key(d, "nums");
+    put1(d, '[');
+    for (k = 0; k < r->nnum; ++k) {
+        ub_number(d, r->num[k]);
+    }
+    put1(d, ']');
+    if (r->deep > 0) {
+        ub_key(d, "deep");
+        for (k = 0; k < r->deep; ++k) {
+            put1(d, '{');
+            ub_key(d, "d");
+        }
+        ub_number(d, 1);
+        for (k = 0; k < r->deep; ++k) {
+            put1(d, '}');
+        }
+    }
+    put1(d, '}');
+}
+
+/* ---- Smile, no name or text shared: what the library's own writer writes. ---- */
+
+static void smile_key(doc* d, const char* s) {
+    put1(d, 0x80u + (unsigned)strlen(s) - 1u);
+    puts_(d, s);
+}
+
+static void smile_number(doc* d, long v) {
+    unsigned long z =
+        (v < 0) ? (((unsigned long)(-1 - v)) << 1) | 1ul : (unsigned long)v << 1;
+    char b[5];
+    int  n = 4;
+
+    if (z < 32ul) {
+        put1(d, 0xC0u + (unsigned)z);
+        return;
+    }
+    b[4] = (char)(0x80ul | (z & 0x3Ful));
+    for (z >>= 6; z != 0; z >>= 7) {
+        b[--n] = (char)(z & 0x7Ful);
+    }
+    put1(d, 0x24u);
+    put(d, b + n, (size_t)(5 - n));
+}
+
+static void smile_rec(doc* d, unsigned long i, const rec* r) {
+    char key[24];
+    int  k;
+
+    if (i == 0) {
+        put(d, ":)\n\0\xFA", 5); /* nothing shared */
+    }
+    sprintf(key, "r%lu", i);
+    smile_key(d, key);
+    put1(d, 0xFAu);
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        size_t at, n;
+        int    ascii;
+        char   h;
+
+        smile_key(d, s_name[k]);
+        at = d->n;
+        raw_text(d, r, k);
+        n     = d->n - at;
+        ascii = is_ascii(d, at);
+        if (ascii && n <= 64u) {
+            h = (char)(0x3Fu + n); /* 40 on to 32 bytes, 60 on to 64 */
+        } else {
+            h = (char)(ascii ? 0xE0 : 0xE4);
+            put1(d, 0xFCu);
+        }
+        insert(d, at, &h, 1);
+    }
+    smile_key(d, "nums");
+    put1(d, 0xF8u);
+    for (k = 0; k < r->nnum; ++k) {
+        smile_number(d, r->num[k]);
+    }
+    put1(d, 0xF9u);
+    if (r->deep > 0) {
+        smile_key(d, "deep");
+        for (k = 0; k < r->deep; ++k) {
+            put1(d, 0xFAu);
+            smile_key(d, "d");
+        }
+        smile_number(d, 1);
+        for (k = 0; k < r->deep; ++k) {
+            put1(d, 0xFBu);
+        }
+    }
+    put1(d, 0xFBu);
+}
+
+/* ---- Bencode: the keys of a record in their order. ---- */
+
+static void benc_text(doc* d, const rec* r, int which) {
+    size_t at = d->n;
+    char   h[24];
+
+    raw_text(d, r, which);
+    sprintf(h, "%lu:", (unsigned long)(d->n - at));
+    insert(d, at, h, strlen(h));
+}
+
+static void bencode_rec(doc* d, unsigned long i, const rec* r) {
+    char key[24];
+    int  k;
+
+    sprintf(key, "r%lu", i);
+    putnum(d, (long)strlen(key));
+    puts_(d, ":");
+    puts_(d, key);
+    puts_(d, "d");
+    if (r->deep > 0) {
+        puts_(d, "4:deep");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "d1:d");
+        }
+        puts_(d, "i1e");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "e");
+        }
+    }
+    puts_(d, "3:esc");
+    benc_text(d, r, S_ESC);
+    puts_(d, "4:numsl");
+    for (k = 0; k < r->nnum; ++k) {
+        puts_(d, "i");
+        putnum(d, r->num[k]);
+        puts_(d, "e");
+    }
+    puts_(d, "e4:text");
+    benc_text(d, r, S_TEXT);
+    puts_(d, "3:utf");
+    benc_text(d, r, S_UTF);
+    puts_(d, "e");
+}
+
+/* ---- The binary property list: the objects, then where each is, then the
+   trailer. The names of a record's fields are written once. ---- */
+
+typedef struct bplist {
+    unsigned long* at;  /* of each object */
+    unsigned long* top; /* each record's name and value */
+    size_t         n, cap, ntop, captop;
+    int            bad;
+} bplist;
+
+static bplist g_bp;
+
+static void bp_keep(unsigned long** list, size_t* n, size_t* cap, unsigned long v) {
+    if (*n == *cap) {
+        size_t         more = (*cap == 0) ? 1024u : *cap * 2u;
+        unsigned long* p    = (unsigned long*)realloc(*list, more * sizeof *p);
+        if (p == NULL) {
+            g_bp.bad = 1;
+            return;
+        }
+        *list = p;
+        *cap  = more;
+    }
+    (*list)[(*n)++] = v;
+}
+
+/* The number of the object that begins here. */
+static unsigned long bp_object(doc* d) {
+    bp_keep(&g_bp.at, &g_bp.n, &g_bp.cap, (unsigned long)d->n);
+    return (unsigned long)g_bp.n - 1ul;
+}
+
+static void bp_number(doc* d, long v) {
+    if (v < 0) {
+        put1(d, 0x13u);
+        put(d, "\xff\xff\xff\xff", 4);
+        put_big(d, (unsigned long)v & 0xFFFFFFFFul, 4);
+    } else if (v < 256) {
+        put1(d, 0x10u);
+        put1(d, (unsigned)v);
+    } else {
+        put1(d, 0x11u);
+        put_big(d, (unsigned long)v, 2);
+    }
+}
+
+static void bp_head(doc* d, unsigned kind, unsigned long n) {
+    if (n < 15ul) {
+        put1(d, kind | (unsigned)n);
+        return;
+    }
+    put1(d, kind | 0x0Fu);
+    if (n < 256ul) {
+        put1(d, 0x10u);
+        put1(d, (unsigned)n);
+    } else if (n < 65536ul) {
+        put1(d, 0x11u);
+        put_big(d, n, 2);
+    } else {
+        put1(d, 0x12u);
+        put_big(d, n, 4);
+    }
+}
+
+static unsigned long bp_text(doc* d, const char* s) {
+    unsigned long o = bp_object(d);
+    bp_head(d, 0x50u, (unsigned long)strlen(s));
+    puts_(d, s);
+    return o;
+}
+
+/* ASCII as it is, any other as UTF-16, big-endian. */
+static unsigned long bp_string(doc* d, const rec* r, int which) {
+    static char   store[70000];
+    doc           t;
+    unsigned long o     = bp_object(d);
+    unsigned long units = 0;
+    size_t        k;
+    int           pass;
+
+    t.p    = store;
+    t.n    = 0;
+    t.cap  = sizeof store;
+    t.over = 0;
+    raw_text(&t, r, which);
+    if (is_ascii(&t, 0)) {
+        bp_head(d, 0x50u, (unsigned long)t.n);
+        put(d, t.p, t.n);
+        return o;
+    }
+    for (pass = 0; pass < 2; ++pass) {
+        for (k = 0; k < t.n;) {
+            unsigned long c = (unsigned char)t.p[k++];
+            int few = (c >= 0xF0ul) ? 3 : (c >= 0xE0ul) ? 2 : (c >= 0xC0ul) ? 1 : 0;
+
+            c &= (few == 3)   ? 0x07ul
+                 : (few == 2) ? 0x0Ful
+                 : (few == 1) ? 0x1Ful
+                              : 0x7Ful;
+            for (; few > 0; --few) {
+                c = (c << 6) | ((unsigned char)t.p[k++] & 0x3Ful);
+            }
+            if (pass == 0) {
+                units += (c >= 0x10000ul) ? 2ul : 1ul;
+            } else if (c >= 0x10000ul) {
+                put_big(d, 0xD800ul + ((c - 0x10000ul) >> 10), 2);
+                put_big(d, 0xDC00ul + ((c - 0x10000ul) & 0x3FFul), 2);
+            } else {
+                put_big(d, c, 2);
+            }
+        }
+        if (pass == 0) {
+            bp_head(d, 0x60u, units);
+        }
+    }
+    return o;
+}
+
+static void bplist_rec(doc* d, unsigned long i, const rec* r) {
+    static unsigned long name[6]; /* text, esc, utf, nums, deep, d */
+    unsigned long        value[5], num[NNUM_MAX], me;
+    char                 key[24];
+    int                  k, n = (r->deep > 0) ? 5 : 4;
+
+    if (i == 0) {
+        static const char* const all[] = {"text", "esc", "utf", "nums", "deep", "d"};
+        puts_(d, "bplist00");
+        g_bp.n    = 0;
+        g_bp.ntop = 0;
+        g_bp.bad  = 0;
+        for (k = 0; k < 6; ++k) {
+            name[k] = bp_text(d, all[k]);
+        }
+    }
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        value[k] = bp_string(d, r, k);
+    }
+    for (k = 0; k < r->nnum; ++k) {
+        num[k] = bp_object(d);
+        bp_number(d, r->num[k]);
+    }
+    value[3] = bp_object(d);
+    bp_head(d, 0xA0u, (unsigned long)r->nnum);
+    for (k = 0; k < r->nnum; ++k) {
+        put_big(d, num[k], 4);
+    }
+    if (r->deep > 0) {
+        value[4] = bp_object(d);
+        bp_number(d, 1);
+        for (k = 0; k < r->deep; ++k) {
+            unsigned long o = bp_object(d);
+            put1(d, 0xD1u);
+            put_big(d, name[5], 4);
+            put_big(d, value[4], 4);
+            value[4] = o;
+        }
+    }
+    me = bp_object(d);
+    put1(d, 0xD0u | (unsigned)n);
+    for (k = 0; k < n; ++k) {
+        put_big(d, name[k], 4);
+    }
+    for (k = 0; k < n; ++k) {
+        put_big(d, value[k], 4);
+    }
+    sprintf(key, "r%lu", i);
+    bp_keep(&g_bp.top, &g_bp.ntop, &g_bp.captop, bp_text(d, key));
+    bp_keep(&g_bp.top, &g_bp.ntop, &g_bp.captop, me);
+}
+
+static void bplist_end(doc* d) {
+    unsigned long top = bp_object(d);
+    unsigned long table;
+    size_t        k;
+
+    bp_head(d, 0xD0u, (unsigned long)(g_bp.ntop / 2u));
+    for (k = 0; k < g_bp.ntop; k += 2u) {
+        put_big(d, g_bp.top[k], 4);
+    }
+    for (k = 1u; k < g_bp.ntop; k += 2u) {
+        put_big(d, g_bp.top[k], 4);
+    }
+    table = (unsigned long)d->n;
+    for (k = 0; k < g_bp.n; ++k) {
+        put_big(d, g_bp.at[k], 4);
+    }
+    put(d, "\0\0\0\0\0\0\4\4\0\0\0\0", 12);
+    put_big(d, (unsigned long)g_bp.n, 4);
+    put(d, "\0\0\0\0", 4);
+    put_big(d, top, 4);
+    put(d, "\0\0\0\0", 4);
+    put_big(d, table, 4);
+    if (g_bp.bad) {
+        d->over = 1;
+    }
+    free(g_bp.at);
+    free(g_bp.top);
+    memset(&g_bp, 0, sizeof g_bp);
+}
+
+/* ---- Ion, binary: the names are a symbol table at the front, which is made
+   when the records are counted. ---- */
+
+enum { ION_FIRST = 10, ION_RECORD = 16 }; /* text ... d are 10 to 15, r<i> is 16 + i */
+
+static size_t ion_long(char* p, unsigned long v) {
+    char   t[5];
+    int    n = 5;
+    size_t len;
+
+    t[--n] = (char)(0x80ul | (v & 0x7Ful));
+    for (v >>= 7; v != 0; v >>= 7) {
+        t[--n] = (char)(v & 0x7Ful);
+    }
+    len = (size_t)(5 - n);
+    memcpy(p, t + n, len);
+    return len;
+}
+
+/* The head of a value of kind `kind` whose bytes were written since `at`. */
+static void ion_head(doc* d, size_t at, unsigned kind) {
+    size_t n = d->n - at;
+    char   h[6];
+    size_t k = 1;
+
+    if (n < 14u) {
+        h[0] = (char)(kind | n);
+    } else {
+        h[0] = (char)(kind | 14u);
+        k += ion_long(h + 1, (unsigned long)n);
+    }
+    insert(d, at, h, k);
+}
+
+static void ion_symbol(doc* d, unsigned long id) {
+    char b[5];
+    put(d, b, ion_long(b, id));
+}
+
+static void ion_rec(doc* d, unsigned long i, const rec* r) {
+    size_t whole, at;
+    int    k;
+
+    ion_symbol(d, ION_RECORD + i);
+    whole = d->n;
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        ion_symbol(d, ION_FIRST + (unsigned long)k);
+        at = d->n;
+        raw_text(d, r, k);
+        ion_head(d, at, 0x80u);
+    }
+    ion_symbol(d, ION_FIRST + 3ul);
+    at = d->n;
+    for (k = 0; k < r->nnum; ++k) {
+        unsigned long v    = (unsigned long)((r->num[k] < 0) ? -r->num[k] : r->num[k]);
+        int           size = (v == 0ul) ? 0 : (v < 256ul) ? 1 : 2;
+        put1(d, ((r->num[k] < 0) ? 0x30u : 0x20u) | (unsigned)size);
+        put_big(d, v, size);
+    }
+    ion_head(d, at, 0xB0u);
+    if (r->deep > 0) {
+        ion_symbol(d, ION_FIRST + 4ul);
+        at = d->n;
+        for (k = 0; k < r->deep; ++k) {
+            ion_symbol(d, ION_FIRST + 5ul);
+        }
+        put(d, "\x21\1", 2);
+        for (k = r->deep; k > 0; --k) {
+            ion_head(d, at + (size_t)(k - 1), 0xD0u);
+        }
+    }
+    ion_head(d, whole, 0xD0u);
+}
+
+/* What is before the records: the version, the table of names, the head of the
+   struct they are in, whose bytes are `len`. */
+static void ion_front(doc* h, unsigned long n, size_t len) {
+    static const char* const all[] = {"text", "esc", "utf", "nums", "deep", "d"};
+    unsigned long            i;
+    size_t                   at, k;
+    char                     b[6];
+
+    put(h, "\xE0\1\0\xEA", 4);
+    at = h->n;
+    for (k = 0; k < 6u; ++k) {
+        size_t s = h->n;
+        puts_(h, all[k]);
+        ion_head(h, s, 0x80u);
+    }
+    for (i = 0; i < n; ++i) {
+        char key[24];
+        sprintf(key, "r%lu", i);
+        put1(h, 0x80u | (unsigned)strlen(key));
+        puts_(h, key);
+    }
+    ion_head(h, at, 0xB0u);
+    insert(h, at, "\x87", 1); /* symbols: */
+    ion_head(h, at, 0xD0u);
+    insert(h, at, "\x81\x83", 2); /* $ion_symbol_table:: */
+    ion_head(h, at, 0xE0u);
+    b[0] = (char)0xDE;
+    k    = 1u + ion_long(b + 1, (unsigned long)len);
+    put(h, b, k);
+}
+
+/* ---- Avro: a container of one record, whose field is a map of the records;
+   one with "deep" is another type than one without. ---- */
+
+static void avro_long(doc* d, long v) {
+    unsigned long z =
+        (v < 0) ? (((unsigned long)(-1 - v)) << 1) | 1ul : (unsigned long)v << 1;
+
+    for (; z >= 128ul; z >>= 7) {
+        put1(d, (unsigned)(z & 0x7Ful) | 0x80u);
+    }
+    put1(d, (unsigned)z);
+}
+
+static void avro_text(doc* d, const char* s) {
+    avro_long(d, (long)strlen(s));
+    puts_(d, s);
+}
+
+static void avro_rec(doc* d, unsigned long i, const rec* r) {
+    char key[24];
+    int  k;
+
+    sprintf(key, "r%lu", i);
+    avro_text(d, key);
+    avro_long(d, (r->deep > 0) ? 1 : 0);
+    for (k = S_TEXT; k <= S_UTF; ++k) {
+        size_t at = d->n;
+        doc    h;
+        char   head[8];
+
+        raw_text(d, r, k);
+        h.p    = head;
+        h.n    = 0;
+        h.cap  = sizeof head;
+        h.over = 0;
+        avro_long(&h, (long)(d->n - at));
+        insert(d, at, head, h.n);
+    }
+    avro_long(d, r->nnum);
+    for (k = 0; k < r->nnum; ++k) {
+        avro_long(d, r->num[k]);
+    }
+    avro_long(d, 0);
+    if (r->deep > 0) {
+        for (k = 1; k < r->deep; ++k) {
+            avro_long(d, 0); /* the union's record, once more */
+        }
+        avro_long(d, 1);
+        avro_long(d, 1);
+    }
+}
+
+static const char avro_sync[] = "cf_bench's sync.";
+
+static void avro_front(doc* h, unsigned long n, size_t len) {
+#define AVRO_FIELDS                                                                    \
+    "{\"name\":\"text\",\"type\":\"string\"},{\"name\":\"esc\",\"type\":\"string\"},"  \
+    "{\"name\":\"utf\",\"type\":\"string\"},"                                          \
+    "{\"name\":\"nums\",\"type\":{\"type\":\"array\",\"items\":\"int\"}}"
+    static const char part1[] = "{\"type\":\"record\",\"name\":\"Document\",\"fields\":"
+                                "[{\"name\":\"r\",\"type\":{"
+                                "\"type\":\"map\",\"values\":[{\"type\":\"record\","
+                                "\"name\":\"Flat\",\"fields\":[";
+    static const char part2[] =
+        "]},{\"type\":\"record\",\"name\":\"Deep\",\"fields\":[";
+    static const char part3[] =
+        ",{\"name\":\"deep\",\"type\":{\"type\":\"record\",\"name\":\"D\",\"fields\":["
+        "{\"name\":\"d\",\"type\":[\"D\",\"int\"]}]}}]}]}}]}";
+    static const char fields[] = AVRO_FIELDS;
+    char              count[8];
+    doc               c;
+
+    c.p    = count;
+    c.n    = 0;
+    c.cap  = sizeof count;
+    c.over = 0;
+    avro_long(&c, (long)n);
+    put(h, "Obj\1\2", 5);
+    avro_text(h, "avro.schema");
+    avro_long(h, (long)(sizeof part1 + sizeof part2 + sizeof part3 +
+                        2u * sizeof fields - 5u));
+    puts_(h, part1);
+    puts_(h, fields);
+    puts_(h, part2);
+    puts_(h, fields);
+    puts_(h, part3);
+    put1(h, 0u);
+    puts_(h, avro_sync);
+    avro_long(h, 1);
+    avro_long(h, (long)(c.n + len + 1u)); /* and the map's end */
+    put(h, count, c.n);
+}
+
+/* ---- HCL: a block with a label to a record. ---- */
+
+static void nums_with_commas(doc* d, const rec* r) {
+    int k;
+    for (k = 0; k < r->nnum; ++k) {
+        puts_(d, (k == 0) ? "" : ", ");
+        putnum(d, r->num[k]);
+    }
+}
+
+static void hcl_rec(doc* d, unsigned long i, const rec* r) {
+    int k;
+
+    puts_(d, "rec \"r");
+    putnum(d, (long)i);
+    puts_(d, "\" {\n  text = \"");
+    plain(d, r->text, r->seed);
+    puts_(d, "\"\n  esc  = \"");
+    escaped(d, r->seed, 5);
+    puts_(d, "\"\n  utf  = \"");
+    utf(d, 200, r->nonasc, r->seed);
+    puts_(d, "\"\n  nums = [");
+    nums_with_commas(d, r);
+    puts_(d, "]\n");
+    if (r->deep > 0) {
+        puts_(d, "  deep = ");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "{ d = ");
+        }
+        puts_(d, "1");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, " }");
+        }
+        puts_(d, "\n");
+    }
+    puts_(d, "}\n");
+}
+
+/* ---- HOCON: no braces at the root, a line to a field. ---- */
+
+static void hocon_rec(doc* d, unsigned long i, const rec* r) {
+    int k;
+
+    puts_(d, "r");
+    putnum(d, (long)i);
+    puts_(d, " {\n  text = \"");
+    plain(d, r->text, r->seed);
+    puts_(d, "\"\n  esc = \"");
+    escaped(d, r->seed, 6);
+    puts_(d, "\"\n  utf = \"");
+    utf(d, 200, r->nonasc, r->seed);
+    puts_(d, "\"\n  nums = [");
+    nums_with_commas(d, r);
+    puts_(d, "]\n");
+    if (r->deep > 0) {
+        puts_(d, "  deep ");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "{ d ");
+        }
+        puts_(d, "= 1");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, " }");
+        }
+        puts_(d, "\n");
+    }
+    puts_(d, "}\n");
+}
+
+/* ---- KDL: a node to a key, the numbers its arguments. ---- */
+
+static void kdl_rec(doc* d, unsigned long i, const rec* r) {
+    static const char* const part[] = {"\\n", "\\t", "\\\"", "\\\\", "\\u{e9}", "/"};
+    unsigned long            seed   = r->seed;
+    int                      k;
+
+    puts_(d, "r");
+    putnum(d, (long)i);
+    puts_(d, " {\n    text \"");
+    plain(d, r->text, r->seed);
+    puts_(d, "\"\n    esc \"");
+    for (k = 0; k < 12; ++k) {
+        size_t n = 6 + next(&seed) % 10;
+        plain(d, n, seed + (unsigned long)k);
+        puts_(d, part[next(&seed) % 6]);
+    }
+    puts_(d, "\"\n    utf \"");
+    utf(d, 200, r->nonasc, r->seed);
+    puts_(d, "\"\n    nums");
+    for (k = 0; k < r->nnum; ++k) {
+        puts_(d, " ");
+        putnum(d, r->num[k]);
+    }
+    puts_(d, "\n");
+    if (r->deep > 0) {
+        puts_(d, "    deep ");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "{ d ");
+        }
+        puts_(d, "1");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "; }");
+        }
+        puts_(d, "\n");
+    }
+    puts_(d, "}\n");
+}
+
+/* ---- The XML property list, indented as Apple's writer does. ---- */
+
+static void plist_rec(doc* d, unsigned long i, const rec* r) {
+    static const char* const part[] = {"\n", "\t", "&lt;", "&amp;", "\xc3\xa9", "/"};
+    unsigned long            seed   = r->seed;
+    int                      k;
+
+    if (i == 0) {
+        puts_(d, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                 "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+                 "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                 "<plist version=\"1.0\">\n<dict>\n");
+    }
+    puts_(d, "\t<key>r");
+    putnum(d, (long)i);
+    puts_(d, "</key>\n\t<dict>\n\t\t<key>text</key>\n\t\t<string>");
+    plain(d, r->text, r->seed);
+    puts_(d, "</string>\n\t\t<key>esc</key>\n\t\t<string>");
+    for (k = 0; k < 12; ++k) {
+        size_t n = 6 + next(&seed) % 10;
+        plain(d, n, seed + (unsigned long)k);
+        puts_(d, part[next(&seed) % 6]);
+    }
+    puts_(d, "</string>\n\t\t<key>utf</key>\n\t\t<string>");
+    utf(d, 200, r->nonasc, r->seed);
+    puts_(d, "</string>\n\t\t<key>nums</key>\n\t\t<array>\n");
+    for (k = 0; k < r->nnum; ++k) {
+        puts_(d, "\t\t\t<integer>");
+        putnum(d, r->num[k]);
+        puts_(d, "</integer>\n");
+    }
+    puts_(d, "\t\t</array>\n");
+    if (r->deep > 0) {
+        puts_(d, "\t\t<key>deep</key>\n\t\t");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "<dict><key>d</key>");
+        }
+        puts_(d, "<integer>1</integer>");
+        for (k = 0; k < r->deep; ++k) {
+            puts_(d, "</dict>");
+        }
+        puts_(d, "\n");
+    }
+    puts_(d, "\t</dict>\n");
+}
+
+typedef void (*rec_fn)(doc*, unsigned long, const rec*);
+
+/* What goes before the records when they are all written, `n` of them in `len`
+   bytes, into the room left for it. */
+typedef void (*front_fn)(doc*, unsigned long n, size_t len);
+
+static void cbor_front(doc* h, unsigned long n, size_t len) {
+    (void)len;
+    cbor_head(h, 5, n);
+}
+
+static void msgpack_front(doc* h, unsigned long n, size_t len) {
+    (void)len;
+    put1(h, 0xDFu);
+    put_big(h, n, 4);
+}
+
+static void bson_front(doc* h, unsigned long n, size_t len) {
+    (void)n;
+    put_little(h, (unsigned long)len + 4ul); /* its end is one of the bytes */
+}
+
+/* A format's document: its first bytes, a record, its last bytes. */
+typedef struct doc_kind {
+    const char* name;
+    rec_fn      rec;
+    const char* first;
+    const char* last;
+    size_t      nlast;
+    front_fn    front;
+} doc_kind;
+
+static const doc_kind g_kind[] = {
+    {"json", json_rec, "{", "\n}\n", 3, NULL},
+    {"toml", toml_rec, "", "", 0, NULL},
+    {"yaml", yaml_rec, "", "", 0, NULL},
+    {"ini", ini_rec, "", "", 0, NULL},
+    {"cbor", cbor_rec, "", "", 0, cbor_front},
+    {"msgpack", msgpack_rec, "", "", 0, msgpack_front},
+    {"bson", bson_rec, "", "\0", 1, bson_front},
+    {"ubjson", ubjson_rec, "{", "}", 1, NULL},
+    {"smile", smile_rec, "", "\xFB", 1, NULL},
+    {"bencode", bencode_rec, "d", "e", 1, NULL},
+    {"bplist", bplist_rec, "", "", 0, NULL},
+    {"ion", ion_rec, "", "", 0, ion_front},
+    {"avro", avro_rec, "", "\0cf_bench's sync.", 17, avro_front},
+    {"hcl", hcl_rec, "", "", 0, NULL},
+    {"hocon", hocon_rec, "", "", 0, NULL},
+    {"kdl", kdl_rec, "", "", 0, NULL},
+    {"plist", plist_rec, "", "</dict>\n</plist>\n", 17, NULL}};
+
+/* A document of at least `want` bytes in `name`'s syntax, or of `most` records
+   when they are fewer; `at` is where its first byte is (the room for what goes
+   before the records is before it). NULL when out of memory. */
+static char* make_records(const char* name, size_t want, unsigned long most,
+                          size_t* start, size_t* len) {
+    const doc_kind* kind = NULL;
+    doc             d;
+    unsigned long   i = 0;
+    size_t          k, room;
+
+    for (k = 0; k < sizeof g_kind / sizeof g_kind[0]; ++k) {
+        if (strcmp(g_kind[k].name, name) == 0) {
+            kind = &g_kind[k];
+        }
+    }
+    if (kind == NULL) {
         return NULL;
     }
-    if (strcmp(name, "cbor") == 0) {
-        d.n = CBOR_HEAD;
+    room   = (kind->front != NULL) ? want / 32u + 4096u : 0;
+    d.cap  = want + want / 4u + (1u << 20) + room;
+    d.p    = (char*)malloc(d.cap);
+    d.n    = room;
+    d.over = 0;
+    if (d.p == NULL) {
+        return NULL;
     }
-    if (strcmp(name, "json") == 0) {
-        puts_(&d, "{");
-    }
-    while (d.n < want) {
+    puts_(&d, kind->first);
+    while (d.n - room < want && i < most) {
         rec r;
         make_rec(&r, i);
-        fn(&d, i, &r);
+        kind->rec(&d, i, &r);
         ++i;
     }
-    if (strcmp(name, "json") == 0) {
-        puts_(&d, "\n}\n");
+    if (kind->rec == bplist_rec) {
+        bplist_end(&d);
     }
-    *start = 0;
-    if (strcmp(name, "cbor") == 0) {
-        /* the head of a map of i pairs, ending where the records begin */
-        doc  h;
-        char tmp[CBOR_HEAD];
-        h.p    = tmp;
+    *start = room;
+    if (kind->front != NULL) {
+        doc h;
+        h.p    = (char*)malloc(room);
         h.n    = 0;
-        h.cap  = sizeof tmp;
+        h.cap  = room;
         h.over = 0;
-        cbor_head(&h, 5, i);
-        memcpy(d.p + CBOR_HEAD - h.n, tmp, h.n);
-        *start = CBOR_HEAD - h.n;
+        if (h.p != NULL) {
+            kind->front(&h, i, d.n - room + ((kind->front == bson_front) ? 1u : 0u));
+            memcpy(d.p + room - h.n, h.p, h.n);
+        }
+        d.over = d.over || h.over || h.p == NULL;
+        *start = room - h.n;
+        free(h.p);
     }
+    put(&d, kind->last, kind->nlast);
     if (d.over) {
         free(d.p);
         return NULL;
     }
     *len = d.n - *start;
     return d.p;
+}
+
+static char* make_doc(const char* name, size_t want, size_t* start, size_t* len) {
+    return make_records(name, want, ~0ul, start, len);
 }
 
 /* A sink that counts: the values, and the bytes of text. */
@@ -1170,6 +2170,18 @@ static void t_done(tally* t) {
     }
 }
 
+static void tally_sink(cf_doc_sink* sink, tally* t) {
+    memset(sink, 0, sizeof *sink);
+    sink->size         = sizeof *sink;
+    sink->begin_table  = t_open;
+    sink->begin_array  = t_open;
+    sink->scalar       = t_scalar;
+    sink->end          = t_end;
+    sink->ctx          = t;
+    sink->reserve_text = t_text;
+    sink->reserve_work = t_work;
+}
+
 static int run_doc(const char* name, size_t mib) {
     const cf_codec* c     = cf_codec_by_name(name);
     size_t          start = 0, len = 0;
@@ -1198,19 +2210,11 @@ static int run_doc(const char* name, size_t mib) {
         cf_bool     ok;
 
         cf_blob_mem(&blob, bytes + start, len, name);
-        memset(&sink, 0, sizeof sink);
-        sink.size         = sizeof sink;
-        sink.begin_table  = t_open;
-        sink.begin_array  = t_open;
-        sink.scalar       = t_scalar;
-        sink.end          = t_end;
-        sink.ctx          = &t;
-        sink.reserve_text = t_text;
-        sink.reserve_work = t_work;
-        t.values          = 0;
-        t.text            = 0;
-        ok                = CF_TRUE;
-        t0                = clock();
+        tally_sink(&sink, &t);
+        t.values = 0;
+        t.text   = 0;
+        ok       = CF_TRUE;
+        t0       = clock();
         for (k = 0; k < inner && ok; ++k) {
             t.values = 0;
             t.text   = 0;
@@ -1239,11 +2243,64 @@ static int run_doc(const char* name, size_t mib) {
     return 0;
 }
 
+/* `docs-same`: the same 300 records in every format are the same values, so that
+   the formats' speeds are of one content (X-15). INI has no array and is left
+   out; TOML and HCL have no escaped slash, so their texts are of other bytes. */
+static int run_same(void) {
+    unsigned long values = 0, text = 0;
+    size_t        k;
+    int           bad = 0;
+
+    for (k = 0; k < sizeof g_kind / sizeof g_kind[0]; ++k) {
+        const char*     name  = g_kind[k].name;
+        const cf_codec* c     = cf_codec_by_name(name);
+        size_t          start = 0, len = 0;
+        char*           bytes;
+        tally           t;
+        cf_blob         blob;
+        cf_doc_sink     sink;
+        cf_error        err = CF_ERROR_INIT;
+
+        if (c == NULL || !cf_codec_can_read(c) || strcmp(name, "ini") == 0) {
+            continue;
+        }
+        bytes = make_records(name, 4u << 20, 300ul, &start, &len);
+        if (bytes == NULL) {
+            fprintf(stderr, "bench: cannot make 300 records of %s\n", name);
+            return 1;
+        }
+        memset(&t, 0, sizeof t);
+        tally_sink(&sink, &t);
+        cf_blob_mem(&blob, bytes + start, len, name);
+        if (!cf_codec_decode(c, &blob, &sink, &err)) {
+            fprintf(stderr, "bench: %s: %s\n", name, err.message);
+            bad = 1;
+        } else if (values == 0) {
+            values = t.values;
+            text   = t.text;
+        } else if (t.values != values || (t.text != text && strcmp(name, "toml") != 0 &&
+                                          strcmp(name, "hcl") != 0)) {
+            fprintf(stderr,
+                    "bench: %s has %lu values, %lu text bytes; %lu, %lu expected\n",
+                    name, t.values, t.text, values, text);
+            bad = 1;
+        }
+        t_done(&t);
+        free(t.room);
+        free(bytes);
+    }
+    printf("%lu values, %lu text bytes in every format\n", values, text);
+    return bad;
+}
+
 /* `docs [--large] [format ...]`: every format at 1 and 16 MiB, and at
    256 MiB with --large (CI's run stays short without it). */
 static int run_docs(int argc, char** argv) {
-    static const char* const all[] = {"json", "yaml", "toml", "cbor", "ini"};
-    const char*              want[8];
+    static const char* const all[] = {"json",    "yaml", "toml",   "cbor",  "ini",
+                                      "msgpack", "bson", "ubjson", "smile", "bencode",
+                                      "bplist",  "ion",  "avro",   "hcl",   "hocon",
+                                      "kdl",     "plist"};
+    const char*              want[32];
     size_t                   nwant   = 0, i, s;
     int                      large   = 0, j;
     static const size_t      sizes[] = {1, 16, 256};
@@ -1251,7 +2308,7 @@ static int run_docs(int argc, char** argv) {
     for (j = 2; j < argc; ++j) {
         if (strcmp(argv[j], "--large") == 0) {
             large = 1;
-        } else if (nwant < 8) {
+        } else if (nwant < 32) {
             want[nwant++] = argv[j];
         }
     }
@@ -1359,13 +2416,38 @@ static u64 doc_seed(int which) {
     return s;
 }
 
-enum { F_JSON, F_YAML, F_TOML, F_CBOR, F_INI, F_XML, F_COUNT };
+/* The formats after F_XML exist as `records` alone, and no other library is
+   measured with them (X-15, X-16). */
+enum {
+    F_JSON,
+    F_YAML,
+    F_TOML,
+    F_CBOR,
+    F_INI,
+    F_XML,
+    F_MSGPACK,
+    F_BSON,
+    F_UBJSON,
+    F_SMILE,
+    F_BENCODE,
+    F_BPLIST,
+    F_ION,
+    F_AVRO,
+    F_HCL,
+    F_HOCON,
+    F_KDL,
+    F_PLIST,
+    F_COUNT
+};
 
-static const char* const fname[F_COUNT]       = {"json", "yaml", "toml",
-                                                 "cbor", "ini",  "xml"};
-static const char* const fext[F_COUNT]        = {".json", ".yaml", ".toml",
-                                                 ".cbor", ".ini",  ".xml"};
-static const char        fletter[F_COUNT + 1] = "JYTCIX";
+static const char* const fname[F_COUNT] = {
+    "json",  "yaml",    "toml",   "cbor", "ini",  "xml", "msgpack", "bson", "ubjson",
+    "smile", "bencode", "bplist", "ion",  "avro", "hcl", "hocon",   "kdl",  "plist"};
+static const char* const fext[F_COUNT] = {
+    ".json",    ".yaml", ".toml",   ".cbor",  ".ini",     ".xml",
+    ".msgpack", ".bson", ".ubjson", ".smile", ".bencode", ".bplist",
+    ".ion",     ".avro", ".hcl",    ".hocon", ".kdl",     ".plist"};
+static const char fletter[F_COUNT + 1] = "JYTCIXMBUSELNAHOKP";
 
 enum {
     D_MIXED,
@@ -1394,8 +2476,9 @@ static const char* const dname[D_COUNT] = {
 /* The formats a document exists in: the letters of the table in
    docs/plan/P-word-at-a-time.md. */
 static const char* const dhas[D_COUNT] = {
-    "JYTCIX", "JYTCIX", "JYTX",  "JYTCIX", "JYTC",   "JYTC",  "JYTCX", "JYTCIX",
-    "JYTCIX", "JYTCI",  "JYTIX", "JYTCIX", "JYTCIX", "JYTCI", "Y"};
+    "JYTCIX", "JYTCIX", "JYTX",  "JYTCIX", "JYTC",   "JYTC",   "JYTCX",
+    "JYTCIX", "JYTCIX", "JYTCI", "JYTIX",  "JYTCIX", "JYTCIX", "JYTCIMBUSELNAHOKP",
+    "Y"};
 
 static int doc_exists(int format, int docn) {
     return strchr(dhas[docn], fletter[format]) != NULL;
@@ -3036,6 +4119,9 @@ int main(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "ways") == 0) {
         return run_ways(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "docs-same") == 0) {
+        return run_same();
     }
     if (argc >= 2 && strcmp(argv[1], "docs") == 0) {
         return run_docs(argc, argv);

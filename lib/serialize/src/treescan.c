@@ -90,16 +90,52 @@ void cfi_cur_step(cfi_cur* c) {
 }
 
 void cfi_cur_steps(cfi_cur* c, size_t n) {
-    size_t i;
+    const char* const stop = &c->p[n];
 
-    for (i = 0u; i < n; ++i) {
-        cfi_cur_step(c);
+    while (c->p < stop) {
+        const char* const nl =
+            (const char*)memchr(c->p, (int)'\n', (size_t)(stop - c->p));
+
+        if (nl == NULL) {
+            c->p = stop;
+        } else {
+            c->p = &nl[1];
+            cf_text_track_line(&c->tr, c->p);
+        }
     }
 }
 
-cf_bool cfi_cur_sees(const cfi_cur* c, const char* what) {
-    const size_t n = strlen(what);
+void cfi_cur_past(cfi_cur* c, size_t n) {
+    c->p = &c->p[n];
+}
 
+void cfi_cur_line(cfi_cur* c) {
+    const char* const nl =
+        (c->p < c->end) ? (const char*)memchr(c->p, (int)'\n', (size_t)(c->end - c->p))
+                        : NULL;
+
+    c->p = (nl != NULL) ? nl : c->end;
+}
+
+size_t cfi_cur_plain(const cfi_cur* c) {
+    const size_t left = (size_t)(c->end - c->p);
+    size_t       n    = cf_text_plain(c->p, left, '"');
+
+    /* DEL is a character here. */
+    while ((n < left) && (c->p[n] == '\x7F')) {
+        ++n;
+        n += cf_text_plain(&c->p[n], left - n, '"');
+    }
+    return n;
+}
+
+cf_bool cfi_cur_sees(const cfi_cur* c, const char* what) {
+    size_t n;
+
+    if ((c->p >= c->end) || (*c->p != *what)) {
+        return CF_FALSE;
+    }
+    n = strlen(what);
     return (((size_t)(c->end - c->p) >= n) && (memcmp(c->p, what, n) == 0)) ? CF_TRUE
                                                                             : CF_FALSE;
 }

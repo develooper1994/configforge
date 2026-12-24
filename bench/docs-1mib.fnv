@@ -79,3 +79,15 @@ xml-whitespace-1.xml 1048691 e8b47e16c6bd65ac
 xml-many-tiny-1.bin 1048619 d24714fd3ba65e6a
 xml-many-tiny-1.idx 76480 02662494be6b73a8
 xml-invalid-late-1.xml 1047231 da217516b143ae14
+msgpack-records-1.msgpack 1048591 06f481301f7cbfd0
+bson-records-1.bson 1092809 f780cc28abf60525
+ubjson-records-1.ubjson 1048636 3435fc6d7d69e0d2
+smile-records-1.smile 1048753 18816148d973aad7
+bencode-records-1.bencode 1064900 2b8a2a2ae690b5dd
+bplist-records-1.bplist 1150142 b3de3d9c3e97567a
+ion-records-1.ion 1102715 521b32fd9ac9e59b
+avro-records-1.avro 1082022 bf9157839e23888f
+hcl-records-1.hcl 1092942 95c62d3820262252
+hocon-records-1.hocon 1084884 7bfe9b5b6855953c
+kdl-records-1.kdl 1069750 7ac07f06e9ce5539
+plist-records-1.plist 1067790 06ae7d4d4764720e

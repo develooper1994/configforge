@@ -126,11 +126,17 @@ static size_t kd_word(const char* p, const char* end) {
     size_t n = 0u;
 
     while (&p[n] < end) {
-        if ((p[n] != '\0') && (strchr("\\/(){};[]\"#=", (int)p[n]) != NULL)) {
+        const char b = p[n];
+
+        if ((unsigned char)b >= 0x80u) {
+            if ((kd_blank(&p[n], end) != 0u) || (kd_newline(&p[n], end) != 0u)) {
+                break;
+            }
+        } else if ((b == ' ') || ((b >= '\t') && (b <= '\r')) ||
+                   ((b != '\0') && (strchr("\\/(){};[]\"#=", (int)b) != NULL))) {
             break;
-        }
-        if ((kd_blank(&p[n], end) != 0u) || (kd_newline(&p[n], end) != 0u)) {
-            break;
+        } else {
+            /* of the word */
         }
         ++n;
     }
@@ -142,8 +148,10 @@ static cf_bool kd_checked(kd_scan* s) {
     cfi_cur*    c = &s->c;
     const char* p = c->p;
 
+    p = &p[cf_text_plain_ascii(p, (size_t)(c->end - p), '"')];
     while ((p < c->end) && !kd_is_forbidden(p, c->end)) {
         ++p;
+        p = &p[cf_text_plain_ascii(p, (size_t)(c->end - p), '"')];
     }
     if (p == c->end) {
         return CF_TRUE;
@@ -331,6 +339,11 @@ static cf_bool kd_line(kd_scan* s, const cfi_spot* w, size_t hashes, const char*
         size_t   n = 0u;
         size_t   used;
 
+        cfi_cur_past(c, cf_text_plain_ascii(c->p, (size_t)(c->end - c->p), '"'));
+        while ((c->p < c->end) && ((unsigned char)*c->p >= 0x80u) &&
+               (kd_newline(c->p, c->end) == 0u)) {
+            cfi_cur_past(c, 1u);
+        }
         if (c->p >= c->end) {
             return cfi_cur_fail_at(c, w, CF_REASON_TRUNCATED,
                                    "a string that does not end");

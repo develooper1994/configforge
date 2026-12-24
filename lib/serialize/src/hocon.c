@@ -119,9 +119,7 @@ static cf_bool ho_blanks(ho_scan* s) {
     for (;;) {
         (void)ho_spaces(s);
         if (cfi_cur_sees(c, "#") || cfi_cur_sees(c, "//")) {
-            while ((c->p < c->end) && (*c->p != '\n')) {
-                cfi_cur_step(c);
-            }
+            cfi_cur_line(c);
         } else if (cfi_cur_sees(c, "\n")) {
             broke = CF_TRUE;
             cfi_cur_step(c);
@@ -237,17 +235,12 @@ static cf_bool ho_string(ho_scan* s) {
     }
     cfi_cur_step(c);
     for (;;) {
-        const size_t left = (size_t)(c->end - c->p);
-        size_t       n    = 0u;
+        const size_t n = cfi_cur_plain(c);
 
-        while ((n < left) && ((unsigned char)c->p[n] >= 0x20u) && (c->p[n] != '"') &&
-               (c->p[n] != '\\')) {
-            ++n;
-        }
         if (!ho_join(s, c->p, n)) {
             return CF_FALSE;
         }
-        cfi_cur_steps(c, n);
+        cfi_cur_past(c, n);
         if (c->p >= c->end) {
             return cfi_cur_fail_at(c, &w, CF_REASON_TRUNCATED,
                                    "a string that does not end");

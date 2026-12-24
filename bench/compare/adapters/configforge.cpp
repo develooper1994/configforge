@@ -106,7 +106,7 @@ void release_work(Ctx& x) {
 
 Ctx g_ctx;
 
-bool run(const char* format, const char* p, size_t n, bool strict, Touch& t) {
+bool run(const char* format, const char* p, size_t n, bool work, Touch& t) {
     const cf_codec* codec = cf_codec_by_name(format);
     cf_blob         blob;
     cf_doc_sink     sink;
@@ -124,9 +124,7 @@ bool run(const char* format, const char* p, size_t n, bool strict, Touch& t) {
     g_ctx.depth       = 0;
     sink.ctx          = &g_ctx;
     sink.reserve_text = reserve_text;
-    // TOML checks what it defined twice only when it is given room; YAML cannot
-    // read without it
-    if (strict || std::strcmp(format, "yaml") == 0)
+    if (work)
         sink.reserve_work = reserve_work;
     bool ok = cf_codec_decode(codec, &blob, &sink, &err) != 0;
     release_work(g_ctx);
@@ -137,8 +135,10 @@ bool parse_json(const char* p, size_t n, bool s, Touch& t) {
     return run("json", p, n, s, t);
 }
 bool parse_yaml(const char* p, size_t n, bool s, Touch& t) {
-    return run("yaml", p, n, s, t);
+    (void)s; // it cannot read without room to work in
+    return run("yaml", p, n, true, t);
 }
+// TOML checks what it defined twice only when it is given room.
 bool parse_toml(const char* p, size_t n, bool s, Touch& t) {
     return run("toml", p, n, s, t);
 }
@@ -148,6 +148,27 @@ bool parse_cbor(const char* p, size_t n, bool s, Touch& t) {
 bool parse_ini(const char* p, size_t n, bool s, Touch& t) {
     return run("ini", p, n, s, t);
 }
+// The formats that no other library is measured with (D-149): `records` alone.
+#define CFB_ALONE(format)                                                                \
+    bool parse_##format(const char* p, size_t n, bool, Touch& t) {                       \
+        return run(#format, p, n, true, t);                                              \
+    }                                                                                    \
+    const Adapter   a_##format = {"configforge", "configforge", #format, CFB_CF_VERSION, \
+                                  parse_##format};                                       \
+    const Registrar r_##format(&a_##format);
+CFB_ALONE(msgpack)
+CFB_ALONE(bson)
+CFB_ALONE(ubjson)
+CFB_ALONE(smile)
+CFB_ALONE(bencode)
+CFB_ALONE(bplist)
+CFB_ALONE(ion)
+CFB_ALONE(avro)
+CFB_ALONE(hcl)
+CFB_ALONE(hocon)
+CFB_ALONE(kdl)
+CFB_ALONE(plist)
+#undef CFB_ALONE
 #if CFB_WITH_XML
 bool parse_xml(const char* p, size_t n, bool s, Touch& t) {
     return run("xml", p, n, s, t);

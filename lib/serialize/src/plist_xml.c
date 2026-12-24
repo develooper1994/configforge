@@ -315,7 +315,8 @@ static cf_bool px_tag_read(px_scan* s, px_tag* t) {
     }
     cfi_cur_steps(&s->c, t->n);
     for (i = 0u; i < (unsigned)PX_OTHER; ++i) {
-        if ((strlen(px_names[i]) == t->n) && (memcmp(px_names[i], t->p, t->n) == 0)) {
+        if ((px_names[i][0] == t->p[0]) && (strlen(px_names[i]) == t->n) &&
+            (memcmp(px_names[i], t->p, t->n) == 0)) {
             t->name = (px_name)i;
         }
     }
@@ -423,25 +424,49 @@ static cf_bool px_reference(px_scan* s, cf_u32* c) {
         "&apos;");
 }
 
+/* How far one look for a text's end goes, so that a text of nothing but references
+   costs each of them no more than this. */
+#define PX_PIECE 256u
+
+/* The first `b` of the `n` bytes at `p`, or n. */
+static size_t px_before(const char* p, size_t n, char b) {
+    const char* const at = (n != 0u) ? (const char*)memchr(p, (int)b, n) : NULL;
+
+    return (at != NULL) ? (size_t)(at - p) : n;
+}
+
+/* Whether a byte at which cf_text_plain stops is one of a text. */
+static cf_bool px_stands(char b, cf_bool in_cdata) {
+    return ((b == '\t') || (b == '\n') || (b == '\\') || (b == '\x7F') ||
+            ((b == '<') && (in_cdata != CF_FALSE)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* How many bytes from the cursor stand for themselves: up to a '<', an '&', a carriage
    return, a "]]>" or a control. `in_cdata`, a '<' and an '&' do too. */
 static size_t px_plain(const px_scan* s, cf_bool in_cdata) {
-    const size_t left = (size_t)(s->c.end - s->c.p);
-    size_t       n;
+    const char* const p    = s->c.p;
+    const size_t      left = (size_t)(s->c.end - p);
+    size_t            n    = 0u;
 
-    for (n = 0u; n < left; ++n) {
-        const unsigned char c = (unsigned char)s->c.p[n];
+    while (n < left) {
+        const size_t most  = ((left - n) < PX_PIECE) ? (left - n) : PX_PIECE;
+        const size_t run   = cf_text_plain(&p[n], most, '<');
+        const size_t amp   = (in_cdata == CF_FALSE) ? px_before(&p[n], run, '&') : run;
+        size_t       close = px_before(&p[n], amp, ']');
 
-        if ((c < 0x20u) && (c != 9u) && (c != 10u)) {
+        while ((close < amp) &&
+               (((left - n - close) < 3u) || (memcmp(&p[n + close], "]]>", 3u) != 0))) {
+            ++close;
+            close += px_before(&p[n + close], amp - close, ']');
+        }
+        n += close;
+        if ((close < run) || ((run < most) && !px_stands(p[n], in_cdata))) {
             break;
         }
-        if ((in_cdata == CF_FALSE) &&
-            ((c == (unsigned char)'<') || (c == (unsigned char)'&'))) {
-            break;
-        }
-        if ((c == (unsigned char)']') && ((left - n) >= 3u) &&
-            (memcmp(&s->c.p[n], "]]>", 3u) == 0)) {
-            break;
+        if (run < most) {
+            ++n;
         }
     }
     return n;
