@@ -230,7 +230,7 @@ sources and diag are not split: without the core they mean nothing.
 
 ## Document Edit commands
 
-`configforge combine` and `split` are in 2.4.0 (D-257, [Tools.md](Tools.md#combining-and-splitting-documents)), for outer documents only. What the [design](research/codec-edit-commands.md) has beyond them, `patch` and the aliases, is in the [cards](plan/C-edit.md) for 2.5.0.
+`configforge combine` and `split` are in 2.4.0 (D-257, [Tools.md](Tools.md#combining-and-splitting-documents)), for outer documents only. `configforge patch` is in 2.5.0 (D-260). What the [design](research/codec-edit-commands.md) has beyond them, the aliases, is in the [cards](plan/C-edit.md) for 2.5.0.
 
 ## Release follow-up
 

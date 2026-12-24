@@ -1,5 +1,5 @@
 /*
- * edit_out.h - what `combine` and `split` write: each output made in memory
+ * edit_out.h - what `combine`, `split` and `patch` write: each output made in memory
  * and checked before the first of them is written (D-257). C89.
  */
 

@@ -27,6 +27,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - .NET: `Config.Load<T>("myapp", args)` fills a class or a record, with .NET's own attributes (`[Range]`, `[Required]`, `[AllowedValues]`) and `[Secret]`, `[Restart]`, `[ConfigKey]`; `Get<T>`, `TryGet<T>`, an indexer, `Values` and `Where`; and `ConfigForge.Extensions.Configuration`, a provider for `IConfiguration` and `IOptions<T>` with a timed reload (Y-55, D-256)
 - C: `cf_load("myapp", argc, argv, CF_FIELDS_OF(fields), &s, &err)` fills the program's own struct from a table with one line a member (`CF_FIELD_UINT(settings, port, "server.port", 8080, 1, 65535)`); `cf_fields_define` and `cf_fields_read` do the same around any builder. A text is copied into its array, never cut, and a member of the wrong type does not compile with GCC and Clang (Y-56, D-256)
 - `cf_where`: where the value of a key was set, for a program's own refusal of it (experimental, Y-52)
+- `configforge patch`: values of a document set, removed and moved by a list of operations, all of them in order or none, in any format that is written (D-260)
 - The benchmark measures every format: MessagePack, BSON, UBJSON, Smile, Bencode, Ion, Avro, HCL, HOCON, KDL and both property lists, and CI counts their instructions (D-149)
 
 ### Changed

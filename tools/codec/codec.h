@@ -47,6 +47,8 @@ int codec_uncomment(int argc, char** argv);
    split.c; C-41, C-42). */
 int codec_combine(int argc, char** argv);
 int codec_split(int argc, char** argv);
+/* One changed by a list of operations, all of them or none (patch.c, C-44). */
+int codec_patch(int argc, char** argv);
 
 /* A zstd dictionary made from files of one kind (train.c, Y-49). */
 int codec_train(int argc, char** argv);
@@ -58,6 +60,13 @@ int codec_named(const char* name, const cf_codec** out);
 /* 0 when `c` writes and its state fits, else 2 with the reason on stderr
    (convert.c). */
 int codec_writes(const cf_codec* c);
+
+/* What the text of a scalar reads as: "text", "int", "real", "bool" or "null"
+   (value_arg.c). */
+const char* codec_reads_as(const char* s);
+/* `s` as a value of the type called `type`; CF_FALSE when it is none. A text is
+   `s` itself. */
+cf_bool codec_value_as(const char* type, const char* s, cf_value* v);
 
 /* A refusal's reason on stderr, one line after the message, when the error has
    one: "  reason: depth (warning, CWE-674)" (K-6b, D-107). */

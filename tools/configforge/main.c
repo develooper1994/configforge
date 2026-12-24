@@ -27,7 +27,7 @@
 /* "configforge-", a name of FRONT_NAME_MAX, ".exe" and a NUL. */
 #define FRONT_PROGRAM_MAX (11 + 1 + FRONT_NAME_MAX + 4 + 1)
 
-/* In two calls: C90 requires support for string literals only up to
+/* In several calls: C90 requires support for string literals only up to
    509 characters. */
 static void help(FILE* to) {
     fputs("ConfigForge\n"
@@ -41,10 +41,12 @@ static void help(FILE* to) {
     fputs("  configforge diff ...               compare two documents by value\n"
           "  configforge query ...              one SQL statement over documents\n"
           "                                     and SQLite tables (CF_WITH_SQLITE)\n"
-          "\n"
-          "  Edit: files changed by their values, in every format\n"
+          "\n",
+          to);
+    fputs("  Edit: files changed by their values, in every format\n"
           "  configforge combine ...            documents merged into one\n"
           "  configforge split ...              one taken apart into files\n"
+          "  configforge patch ...              values set, removed and moved\n"
           "  configforge convert ...            one written in another format\n"
           "\n"
           "  configforge help\n"
@@ -76,7 +78,7 @@ static int is_name(const char* s) {
    to type before them (D-257). */
 static int is_edit(const char* s) {
     return strcmp(s, "combine") == 0 || strcmp(s, "split") == 0 ||
-           strcmp(s, "convert") == 0;
+           strcmp(s, "patch") == 0 || strcmp(s, "convert") == 0;
 }
 
 int main(int argc, char** argv) {

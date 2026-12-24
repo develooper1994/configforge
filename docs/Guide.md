@@ -2051,7 +2051,8 @@ e = cf_docedit_open("app.json5", NULL, &o, &err);
 ```
 
 From a shell the same is `configforge codec set`, `unset` and `uncomment`, and
-`configforge combine` and `split` merge documents and take one apart
+`configforge combine`, `split` and `patch` merge documents, take one apart and
+make a list of changes to one
 ([Tools.md](Tools.md)).
 
 ### Reloading, in the mode the operators chose

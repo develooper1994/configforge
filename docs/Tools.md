@@ -20,7 +20,7 @@ It is found beside `configforge` first, then on the `PATH`; never in the
 current directory, unless the `PATH` names it. A program of your own,
 `configforge-<name>` on the `PATH`, is run the same way the shipped ones
 are. Three names are commands of `configforge-codec` and need no `codec`
-before them: `combine`, `split` and `convert`.
+before them: `combine`, `split`, `patch` and `convert`.
 
 **The help.** `configforge help`, `--help` or `-h` alone prints it on
 stdout and exits 0; no argument prints it on stderr and exits 2.
@@ -327,6 +327,8 @@ configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-confli
                                documents merged into one by their values
 configforge split <file> --part </path>=<file> [--to <format>]... [--rest <file> [--to <format>]] [--as <format>] [--overwrite] [--dry-run]
                                a document taken apart into files, and nothing of it lost
+configforge patch <file> [--set </path>=<value>] [--set-text </path>=<text>] [--set-json </path>=<json>] [--remove </path>] [--move </path>=</path>]... [--out <file> | --in-place] [--to <format>] [--as <format>] [--overwrite] [--dry-run]
+                               the document with these changes, made in their order: all of them, or none
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
@@ -525,6 +527,35 @@ $ configforge split app.toml --part /server=server.yaml --part /log=log.json --r
 
 Exit 0 done; 1 a conflict, a rest without `--rest`, a value the output cannot
 hold or a document refused; 2 unusable input or options; 3 a bug.
+
+### A list of changes
+
+`configforge patch` makes several changes to one document, in the order they are
+given, and writes it when all of them could be made (D-260).
+
+```text
+$ configforge patch app.json --set /server/port=8443 --move /server/tls=/tls --remove /debug --in-place --dry-run
+patch: embedded depth: N=0 (outer document only)
+set /server/port: an integer in the place of an integer
+move /server/tls to /tls: a table
+remove /debug: a boolean
+3 operation(s), as json to app.json; nothing written
+```
+
+* `--set /path=value` gives the type `codec set` gives: text where a text is,
+  else what the value reads as (`80`, `1.5`, `true`, `null`), and always text in
+  a format without types. `--set-text` gives a text, `--set-json` any JSON value,
+  an array or a table too. Tables on the way that are not there are made.
+* `--remove /path` takes a value or a whole table out; one that is not there is
+  an error. `--move /from=/to` takes it elsewhere, where nothing may be.
+* The paths are `split`'s. The first `=` ends one.
+* The output is standard output, `--out <file>` or, with `--in-place`, the
+  document itself, replaced whole. `--to` writes another format.
+* An operation that cannot be made is named by its number and its path, and
+  nothing is written (exit 2); nor is it when the format cannot hold the result
+  (exit 1).
+
+Comments are not kept. To change one value and keep them, use `codec set`:
 
 ### Editing a document
 

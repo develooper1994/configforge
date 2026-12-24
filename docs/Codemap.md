@@ -4094,11 +4094,11 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 36-44
-- usage 46-111
-- codec_command 113-168
-- tool_main 170-172
+- usage 46-121
+- codec_command 123-181
+- tool_main 183-185
 `tools/codec/codec.h`
-- enum codec_packing 72-76
+- enum codec_packing 81-85
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
@@ -4215,16 +4215,14 @@
 - ed_parse 42-74
 - ed_find 77-106
 - ed_get 108-131
-- ed_as 134-168
-- ed_reads_as 171-188
-- ed_type 193-207
-- ed_value 210-232
-- ed_change 235-283
-- ed_run 285-325
-- codec_get 327-329
-- codec_set 331-333
-- codec_unset 335-337
-- codec_uncomment 339-341
+- ed_type 136-151
+- ed_value 154-176
+- ed_change 179-227
+- ed_run 229-269
+- codec_get 271-273
+- codec_set 275-277
+- codec_unset 279-281
+- codec_uncomment 283-285
 `tools/codec/edit_out.c`
 - eo_depth 12-14
 - eo_format 16-56
@@ -4241,23 +4239,35 @@
 - et_kind 65-82
 - et_place 84-90
 - et_step 94-111
-- et_find 113-157
-- et_live 163-171
-- et_typed 173-175
-- et_same_value 180-211
-- et_same 215-241
-- et_merge_init 247-252
-- et_conflicts 254-270
-- et_table 273-296
-- et_merge_add 298-300
-- et_overlap 306-320
-- et_open 323-329
-- et_take 331-356
-- et_left 358-366
+- et_next 115-141
+- et_is_path 143-150
+- et_member 153-158
+- et_find 160-183
+- et_live 189-197
+- et_typed 199-201
+- et_same_value 206-237
+- et_same 241-267
+- et_merge_init 273-278
+- et_conflicts 280-296
+- et_table 299-322
+- et_merge_add 324-326
+- et_overlap 332-346
+- et_unlink 349-362
+- et_open 365-371
+- et_take 373-389
+- et_left 391-399
+- et_no_memory 405-408
+- et_put_in 411-416
+- et_made 419-430
+- et_value 432-434
+- et_reach 437-460
+- et_set 462-476
+- et_remove 478-487
+- et_move 489-519
 `tools/codec/edit_tree.h`
-- enum et_rule 17-21
-- struct et_conflict 23-28
-- struct et_merge 30-36
+- enum et_rule 18-22
+- struct et_conflict 24-29
+- struct et_merge 31-37
 `tools/codec/formats.c`
 - ext_list 16-28
 - tag_bit 70-78
@@ -4285,6 +4295,21 @@
 - pr_load 66-85
 - pr_lost 88-102
 - codec_pairs 104-170
+`tools/codec/patch.c`
+- enum pt_kind 15-26
+- struct pt_args 28-37
+- pt_add 41-57
+- pt_flag 59-70
+- pt_option 73-96
+- pt_parse 98-129
+- pt_type 134-146
+- pt_json 149-183
+- pt_set 185-215
+- pt_apply 219-243
+- pt_say 246-265
+- pt_target 269-286
+- pt_patch 288-322
+- codec_patch 324-346
 `tools/codec/recode.c`
 - rc_usage 19-24
 - rc_is_utf16 26-31
@@ -4314,12 +4339,15 @@
 - tr_make 128-160
 - codec_train 162-210
 - codec_train 214-219
+`tools/codec/value_arg.c`
+- codec_value_as 13-47
+- codec_reads_as 49-66
 `tools/configforge/front.h`
 `tools/configforge/main.c`
-- help 32-57
-- is_name 60-73
-- is_edit 77-80
-- main 82-116
+- help 32-59
+- is_name 62-75
+- is_edit 79-82
+- main 84-118
 `tools/configforge/run_posix.c`
 - out_of_memory 31-34
 - runnable 37-46

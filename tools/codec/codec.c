@@ -90,6 +90,16 @@ static int usage(void) {
         "                                 [--as <format>] [--overwrite] [--dry-run]\n",
         "                                 a document taken apart into files, and\n",
         "                                 nothing of it lost\n",
+        "  configforge patch <file> [--set </path>=<value>]\n",
+        "                                 [--set-text </path>=<text>]\n",
+        "                                 [--set-json </path>=<json>]\n",
+        "                                 [--remove </path>] [--move "
+        "</path>=</path>]\n",
+        "                                 [--out <file> | --in-place] [--to "
+        "<format>]\n",
+        "                                 [--as <format>] [--overwrite] [--dry-run]\n",
+        "                                 the document with these changes, made in\n",
+        "                                 their order: all of them, or none\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
@@ -153,6 +163,9 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "split") == 0) {
         return codec_split(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "patch") == 0) {
+        return codec_patch(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "train") == 0) {
         return codec_train(argc - 2, argv + 2);
