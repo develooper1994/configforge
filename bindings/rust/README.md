@@ -6,7 +6,39 @@ other interfaces, and cargo builds it as any Rust crate with C in it is
 built: `build.rs` compiles the library's C sources with the `cc` crate
 and links them statically (D-70). Cargo and a C compiler are all it
 needs - no CMake. `cc` is the one build dependency, pinned with its
-checksum in `Cargo.lock`; the crate has no other dependency.
+checksum in `Cargo.lock`; the crate has no other dependency but `serde`,
+and that one only with the feature of its name.
+
+The program's own struct is its contract, and one call fills it from the
+command line, the environment and its defaults:
+
+```rust
+use std::time::Duration;
+
+configforge::settings! {
+    #[derive(Debug)]
+    struct Settings {
+        token: configforge::Secret,          // no default: required
+        server: Server,                      // server.port, MYAPP_SERVER__PORT
+        level: Level => Level::Info,
+        workers: Option<u32>,                // None when unset
+    }
+    #[derive(Debug)]
+    struct Server {
+        /// The port to listen on.
+        port: u16 = _ in 1..=65535 => 8080,
+        timeout: Duration => Duration::from_secs(30),
+    }
+    #[derive(Debug, Clone, Copy)]
+    enum Level { Debug = "debug", Info = "info" }
+}
+
+let settings: Settings = configforge::load("myapp").unwrap_or_else(|e| e.exit());
+```
+
+With files or ranks of its own, `configforge::load_from(builder)`. With
+the feature `serde`, `cfg.deserialize::<T>()` fills any `Deserialize`
+type from a configuration.
 
 From a checkout:
 

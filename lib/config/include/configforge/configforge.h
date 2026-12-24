@@ -1118,6 +1118,13 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
  * `buf` is the caller's. */
 CF_API size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap);
 
+/* Where the value `key` has was set, as every message of this library says it:
+ * "app.toml:3:8", "MYAPP_PORT", or the source's name when it has no places of
+ * its own. For a program's own refusal of a value it converts itself. NULL when
+ * the key has no value; the text is the configuration's and lives as long.
+ * Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 5) const char* cf_where(const cf_config* c, const char* key);
+
 /* The same chain as JSON, for an administration endpoint or a tool:
    cf_report_key_write says what it holds. CF_REPORT_BLIND is what an
    endpoint wants - presence, origin, length and digest for a sensitive

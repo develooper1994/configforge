@@ -8,11 +8,16 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - Python: `cf.load(Settings, app="myapp")` fills a plain dataclass in one call. A field's name is its key and its default the default; `Annotated[int, cf.Range(1, 65535)]`, `cf.Secret` and `cf.Doc`, `Literal`, `Enum`, `Optional`, `list`, `pathlib.Path` and `timedelta` are read; a `Config` is a context manager (Y-51, D-256)
+- Rust: `configforge::load::<Settings>("myapp")` fills the program's own struct in one call. `settings!` takes nested structs, enumerations, `Option`, `Vec`, `f64`, `Duration`, `PathBuf`, `Secret` and `Text<T>` for any `FromStr`; a field without a key has its name as its key, one without a default is required, and its documentation is the key's description (Y-52, D-256)
+- Rust: the feature `serde`, off by default: `cfg.deserialize::<T>()` fills any `Deserialize` type and names the key and place of a value the type does not take (Y-52)
+- Rust: `Def::real`, `Def::duration` and `Def::description`, `Config::place` and `Config::description`, `Error::exit` (Y-52)
+- `cf_where`: where the value of a key was set, for a program's own refusal of it (experimental, Y-52)
 
 ### Changed
 
 - `cf_feed_mem`, `cf_feed_file`, `cf_codec_decode_stream` and `cf_format_reads`, experimental in 2.4, are promised unchanged (D-259)
 - Python: a dataclass field without `setting()` takes its name as its key, where `define` and `read` refused it (Y-51)
+- Rust: a `Key` or a `settings!` field of an integer type narrower than 64 bits has the type's own range when it is given none, so a value it cannot hold is refused with its place, where it was read as the default; a range on a `bool` or a text field no longer compiles, where it was ignored (Y-52)
 
 ## 2.4.0 — unreleased
 

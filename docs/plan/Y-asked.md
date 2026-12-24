@@ -1942,7 +1942,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; `cargo test`, `cargo test --features serde`, `cargo clippy` with no warning; the minimum Rust version of `Cargo.toml` unchanged without the feature.
 * **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Rust.
-* **notes**: empty.
+* **notes**: built as decided, in a module of its own, `settings.rs`. The macro takes several structs and enumerations in one call. A field's default is written after `=>`, as it was, so a key is `= "key"` and `= _` stands for the field's name where a range or flags follow. `Secret` hides its text from `{:?}` and is read by `expose()`. A `Text<T>` can fail after the contract let a value through, so the trait's `read` returns a `Result`; the struct's own `read`, which cannot, panics there. The place of such a value comes from a new C function, `cf_where`, which the Roadmap had as an idea and the bindings to come need too. An `Option` of a nested struct is refused by the compiler: a section is there or its fields are optional.
 
 <a id="y-53"></a>
 ## Y-53 - C++: `cf::load<Settings>` and one field list (D-256)

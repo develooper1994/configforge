@@ -500,11 +500,11 @@
 - #define CF_GET_REAL_ 1053
 - #define cf_get 1055
 - enum cf_misread_kind 1082-1085
-- enum cf_change 1140-1145
-- typedef cf_diff_fn 1152
-- struct cf_serve_options 1262-1266
-- #define CF_SERVE_OPTIONS_INIT 1269
-- typedef cf_watcher 1510
+- enum cf_change 1147-1152
+- typedef cf_diff_fn 1159
+- struct cf_serve_options 1269-1273
+- #define CF_SERVE_OPTIONS_INIT 1276
+- typedef cf_watcher 1517
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-49
 - typedef dir_name 62
@@ -1136,20 +1136,21 @@
 - cf_was_read 3855-3864
 - cf_read_count 3866-3878
 - cf_explain 3884-3912
-- cf_inspect 3914-3922
-- cf_schema 3924-3936
-- cf_digest 3938-3940
-- cf_fingerprint 3942-3945
-- cf_fingerprint_format 3947-3949
-- cf_fingerprint_text 3951-3954
-- cf_count 3956-3958
-- cf_apply_stats 3960-3962
-- cf_sources 3964-3966
-- cf_defs 3968-3970
-- cf_explain_json 3972-3982
-- cf_report 3984-4013
-- cf_keys 4015-4017
-- cf_log_level_name 4019-4031
+- cf_where 3914-3929
+- cf_inspect 3931-3939
+- cf_schema 3941-3953
+- cf_digest 3955-3957
+- cf_fingerprint 3959-3962
+- cf_fingerprint_format 3964-3966
+- cf_fingerprint_text 3968-3971
+- cf_count 3973-3975
+- cf_apply_stats 3977-3979
+- cf_sources 3981-3983
+- cf_defs 3985-3987
+- cf_explain_json 3989-3999
+- cf_report 4001-4030
+- cf_keys 4032-4034
+- cf_log_level_name 4036-4048
 `lib/config/src/core/define.c`
 - struct cf_list_projection 31-36
 - cf_def_init_sized 38-50

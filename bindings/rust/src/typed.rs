@@ -1,14 +1,15 @@
 //! Reading a value as the type the program wants, and writing its
-//! default once (D-46): [`Config::get`] for any [`Value`] type,
-//! [`Key`] for a key declared with its type and default, and
-//! [`settings!`](crate::settings) for the program's own struct, whose
-//! field list is also the contract.
+//! default once (D-46): [`Config::get`] for any [`Value`] type and
+//! [`Key`] for a key declared with its type and default.
 
 use crate::{c, flag, sys, Builder, Config};
 use std::os::raw::{c_char, c_int};
+use std::path::PathBuf;
 use std::ptr;
+use std::time::Duration;
 
-/// A type a key can be read as: `bool`, the integer types and `String`.
+/// A type a key can be read as: `bool`, the integer types, `f64`, `String`,
+/// `PathBuf` and `Duration`.
 ///
 /// An integer the type cannot hold reads as nothing, never as a wrapped
 /// or truncated number - a value is the configured one or absent.
@@ -53,6 +54,29 @@ macro_rules! integer_value {
         }
     )*};
 }
+impl Value for f64 {
+    fn read(cfg: &Config, key: &str) -> Option<f64> {
+        let k = c(key);
+        let mut v = 0.0;
+        (unsafe { sys::cf_try_real(cfg.c, k.as_ptr(), &mut v) } == sys::CF_OK).then_some(v)
+    }
+}
+
+/// A text, taken as a path.
+impl Value for PathBuf {
+    fn read(cfg: &Config, key: &str) -> Option<PathBuf> {
+        cfg.get::<String>(key).map(PathBuf::from)
+    }
+}
+
+/// An integer, taken as milliseconds, which is what a key defined with
+/// [`Def::duration`](crate::Def::duration) holds. None when it is negative.
+impl Value for Duration {
+    fn read(cfg: &Config, key: &str) -> Option<Duration> {
+        cfg.get::<u64>(key).map(Duration::from_millis)
+    }
+}
+
 integer_value!(i8, i16, i32, i64, isize, u8, u16, u32, u64, usize);
 
 impl Config {
@@ -74,8 +98,8 @@ impl Config {
     }
 }
 
-/// How a type is defined in the contract and read back: what [`Key`]
-/// and [`settings!`](crate::settings) are built on.
+/// How a type is defined in the contract and read back: what [`Key`] is
+/// built on.
 pub trait Field: Value {
     /// How its default is written: `&'static str` for `String`, so a
     /// key can be a constant.
@@ -124,7 +148,12 @@ macro_rules! integer_field {
             type Default = $t;
             fn define(b: Builder, key: &str, d: &$t, range: Option<(i64, i64)>, flags: u32)
                 -> Builder {
-                let (lo, hi) = range.unwrap_or((0, 0));
+                // Without a range of its own, the type's: a value it cannot
+                // hold is refused with its place, not read as the default.
+                let (lo, hi) = range.unwrap_or(match int_width!($t) {
+                    (i64::MIN, i64::MAX) => (0, 0),
+                    ends => ends,
+                });
                 b.define_int(key, *d as i64, lo, hi, flags)
             }
             fn read(cfg: &Config, key: &str, d: &$t) -> $t {
@@ -308,73 +337,6 @@ macro_rules! integer_default {
 }
 integer_default!(i8, i16, i32, i64, u8, u16, u32);
 
-/// A struct of the program's own, whose fields are read from a
-/// configuration and whose field list is the contract:
-///
-/// ```no_run
-/// configforge::settings! {
-///     pub struct Settings {
-///         pub port: u16 = "server.port" in 1..=65535 with configforge::flag::RESTART => 8080,
-///         pub host: String = "server.host" => "0.0.0.0",
-///         pub tls: bool = "tls.enabled" => false,
-///     }
-/// }
-///
-/// let cfg = Settings::define(configforge::Builder::app("myapp")).create().unwrap();
-/// let settings = Settings::read(&cfg);
-/// println!("{}:{}", settings.host, settings.port);
-/// ```
-///
-/// A field's type is one [`Field`] has: bool, String, or an integer up to
-/// 32 bits unsigned or 64 signed. `in lo..=hi` gives an integer its range,
-/// and `with` its definition flags: `with flag::RESTART | flag::SENSITIVE`.
-#[macro_export]
-macro_rules! settings {
-    (
-        $(#[$meta:meta])*
-        $vis:vis struct $name:ident {
-            $(
-                $(#[$fmeta:meta])*
-                $fvis:vis $field:ident : $ty:ty = $key:literal
-                    $(in $lo:literal ..= $hi:literal)? $(with $flags:expr)? => $default:expr
-            ),* $(,)?
-        }
-    ) => {
-        $(#[$meta])*
-        $vis struct $name {
-            $( $(#[$fmeta])* $fvis $field: $ty, )*
-        }
-
-        impl $name {
-            /// Every field's definition, added to `b`.
-            #[allow(unused_mut)]
-            pub fn define(mut b: $crate::Builder) -> $crate::Builder {
-                $(
-                    let d: <$ty as $crate::Field>::Default = $default;
-                    #[allow(unused_assignments, unused_mut)]
-                    let mut range: Option<(i64, i64)> = None;
-                    $( range = Some(($lo, $hi)); )?
-                    #[allow(unused_assignments, unused_mut)]
-                    let mut flags: u32 = 0;
-                    $( flags = $flags; )?
-                    b = <$ty as $crate::Field>::define(b, $key, &d, range, flags);
-                )*
-                b
-            }
-
-            /// Every field, read from `cfg`; an unset one has its default.
-            pub fn read(cfg: &$crate::Config) -> $name {
-                $name {
-                    $( $field: {
-                        let d: <$ty as $crate::Field>::Default = $default;
-                        <$ty as $crate::Field>::read(cfg, $key, &d)
-                    }, )*
-                }
-            }
-        }
-    };
-}
-
 #[cfg(test)]
 mod tests {
     use crate::{rank, Builder, Key};
@@ -525,5 +487,212 @@ mod tests {
         ))
         .create();
         assert!(refused.is_err(), "a field's range refuses");
+    }
+
+    mod one_call {
+        use crate::{load_from, rank, Builder, Error, Secret, Text, Unknown};
+        use std::net::SocketAddr;
+        use std::path::PathBuf;
+        use std::time::Duration;
+
+        crate::settings! {
+            #[derive(Debug)]
+            struct Settings {
+                token: Secret,
+                server: Server,
+                level: Level = "log.level" => Level::Info,
+                workers: Option<u32> = _ in 1..=64,
+                spare: Option<u8> => 3,
+                hosts: Vec<String> => vec!["localhost"],
+                ports: Vec<u16> = _ in 1..=9000 => vec![],
+                ratio: f64 = _ in 0.0..=1.0 => 0.5,
+                listen: Text<SocketAddr> => "127.0.0.1:80",
+                r#type: String => "a",
+            }
+
+            #[derive(Debug)]
+            pub(crate) struct Server {
+                /// The port
+                /// to listen on.
+                port: u16 = _ => 8080,
+                #[allow(dead_code)]
+                offset: i32 = _ in -5..=5 => -1,
+                timeout: Duration = _ in "1s"..="1h" => Duration::from_secs(30),
+                root: PathBuf => "/srv",
+                tls: Tls,
+            }
+
+            #[derive(Debug)]
+            struct Tls { on: bool = "tls" => false }
+
+            #[derive(Debug, Clone, Copy, PartialEq)]
+            enum Level { Debug = "debug", Info = "info" }
+        }
+
+        fn from(pairs: &[(&str, &str)]) -> Result<Settings, Error> {
+            load_from(
+                Builder::new()
+                    .memory("m", rank::USER_FILE, pairs)
+                    .unknown(Unknown::Reject),
+            )
+        }
+
+        fn why(pairs: &[(&str, &str)]) -> String {
+            let mut all = vec![("token", "hunter2")];
+            all.extend_from_slice(pairs);
+            let e = from(&all).expect_err("refused").message;
+            assert!(!e.contains("hunter2"), "{e}");
+            e
+        }
+
+        #[test]
+        fn the_defaults_are_the_fields_own() {
+            let s = from(&[("token", "hunter2")]).unwrap();
+            assert_eq!(s.token.expose(), "hunter2");
+            assert_eq!((s.server.port, s.server.offset), (8080, -1));
+            assert_eq!(s.server.timeout, Duration::from_secs(30));
+            assert_eq!(s.server.root, PathBuf::from("/srv"));
+            assert!(!s.server.tls.on);
+            assert_eq!((s.level, s.workers, s.spare), (Level::Info, None, Some(3)));
+            assert_eq!((s.hosts, s.ports), (vec!["localhost".to_string()], vec![]));
+            assert_eq!(
+                (s.ratio, s.listen.port(), s.r#type.as_str()),
+                (0.5, 80, "a")
+            );
+        }
+
+        #[test]
+        fn a_field_is_its_key() {
+            let s = from(&[
+                ("token", "hunter2"),
+                ("server.port", "9443"),
+                ("server.offset", "-5"),
+                ("server.timeout", "2m"),
+                ("server.root", "/x"),
+                ("tls", "true"),
+                ("log.level", "debug"),
+                ("workers", "8"),
+                ("hosts.0", "a"),
+                ("hosts.1", "b"),
+                ("hosts.count", "2"),
+                ("ports.0", "80"),
+                ("ports.count", "1"),
+                ("ratio", "0.25"),
+                ("listen", "[::1]:9"),
+                ("type", "b"),
+            ])
+            .unwrap();
+            assert_eq!((s.server.port, s.server.offset), (9443, -5));
+            assert_eq!(s.server.timeout, Duration::from_secs(120));
+            assert_eq!(
+                (s.server.root, s.server.tls.on),
+                (PathBuf::from("/x"), true)
+            );
+            assert_eq!((s.level, s.workers), (Level::Debug, Some(8)));
+            assert_eq!(
+                (s.hosts, s.ports),
+                (vec!["a".to_string(), "b".into()], vec![80])
+            );
+            assert_eq!(
+                (s.ratio, s.listen.port(), s.r#type.as_str()),
+                (0.25, 9, "b")
+            );
+        }
+
+        #[test]
+        fn a_refusal_has_the_key_and_the_place() {
+            let e = from(&[]).expect_err("a field without a default is required");
+            assert_eq!(
+                (e.name.as_str(), e.key.as_str()),
+                ("required", "token"),
+                "{e}"
+            );
+            for (key, value, says) in [
+                ("server.port", "70000", "outside 0..65535"),
+                ("server.offset", "6", "outside -5..5"),
+                ("server.timeout", "2h", "outside"),
+                ("workers", "65", "outside 1..64"),
+                ("log.level", "loud", "debug"),
+                ("ratio", "1.5", "outside"),
+                ("server.pot", "1", "server.port"),
+                (
+                    "listen",
+                    "nowhere",
+                    "m: listen: invalid socket address syntax",
+                ),
+            ] {
+                let e = why(&[(key, value)]);
+                assert!(e.contains(key) && e.contains(says), "{key}: {e}");
+            }
+            let e = why(&[("ports.0", "9001"), ("ports.count", "1")]);
+            assert!(e.contains("ports") && e.contains("9001"), "{e}");
+        }
+
+        #[test]
+        fn nothing_shows_a_secret() {
+            crate::settings! {
+                struct Card { pin: Text<u16> = "pin" with crate::flag::SENSITIVE => "1" }
+            }
+            let s = from(&[("token", "hunter2")]).unwrap();
+            assert!(format!("{s:?}").contains("token: <secret>"), "{s:?}");
+            let e = load_from::<Card>(Builder::new().memory("m", 0, &[("pin", "hunter2")]))
+                .map(|c| *c.pin)
+                .expect_err("not a number");
+            assert_eq!((e.key.as_str(), e.name.as_str()), ("pin", "convert"));
+            assert!(
+                !e.message.contains("hunter2") && !e.message.contains("digit"),
+                "{e}"
+            );
+        }
+
+        #[test]
+        fn a_default_the_contract_cannot_hold_is_refused() {
+            crate::settings! {
+                struct Late { wait: Duration => Duration::from_nanos(1) }
+                struct Wide { port: u8 = _ in 0..=256 => 1 }
+                struct Bad { at: Text<SocketAddr> => "x" }
+                struct Flags { tls: Tls = _ with crate::flag::RESTART }
+            }
+            let of = |e: Result<(), Error>| e.expect_err("refused").to_string();
+            let b = Builder::new;
+            assert!(
+                of(load_from::<Late>(b()).map(|s| assert!(std::mem::size_of_val(&s.wait) > 0)))
+                    .contains("wait: 1ns is not")
+            );
+            assert!(
+                of(load_from::<Wide>(b()).map(|s| assert!(std::mem::size_of_val(&s.port) > 0)))
+                    .contains("port: its range")
+            );
+            assert!(
+                of(load_from::<Bad>(b()).map(|s| assert!(std::mem::size_of_val(&s.at) > 0)))
+                    .contains("at: invalid socket")
+            );
+            assert!(
+                of(load_from::<Flags>(b()).map(|s| assert!(std::mem::size_of_val(&s.tls) > 0)))
+                    .contains("tls: a struct has")
+            );
+        }
+
+        #[test]
+        fn a_field_s_documentation_is_the_key_s() {
+            let cfg = Settings::define(Builder::new().memory("m", 0, &[("token", "x")]))
+                .create()
+                .unwrap();
+            let d = cfg.description("server.port");
+            assert_eq!(d.as_deref(), Some("The port to listen on."));
+            assert_eq!(cfg.place("token").as_deref(), Some("m"));
+            assert_eq!(cfg.place("nosuch"), None);
+        }
+
+        #[test]
+        fn a_key_too_wide_for_its_type_is_refused() {
+            const PORT: crate::Key<u16> = crate::Key::new("port", 1);
+            let e = Builder::new()
+                .memory("m", 0, &[("port", "70000")])
+                .key(&PORT)
+                .create()
+                .expect_err("and not read as its default");
+            assert!(e.message.contains("70000"), "{e}");
+        }
     }
 }

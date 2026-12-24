@@ -3911,6 +3911,23 @@ size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
     return n;
 }
 
+const char* cf_where(const cf_config* c, const char* key) {
+    const cf_entry* e = NULL;
+    const char*     at;
+
+    if (c != NULL && key != NULL) {
+        e = cf_ks_find(&c->keys, key, strlen(key));
+    }
+    if (e == NULL || e->selected == NULL) {
+        return NULL;
+    }
+    at = e->selected->at;
+    if (at == NULL) {
+        at = config_name_of(&c->sv, e->selected);
+    }
+    return (at != NULL) ? at : "?";
+}
+
 size_t cf_inspect(const cf_config* c, char* buf, size_t cap) {
     if (c == NULL) {
         if (buf != NULL && cap > 0) {

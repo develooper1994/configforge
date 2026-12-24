@@ -2641,9 +2641,40 @@ hold one in an `Arc` while the next is derived.
 
 Values are read as the type the program wants, and a default is written
 once (D-46): `cfg.get::<u16>("server.port")` is `None` for a value a
-`u16` cannot hold, never a truncated one; a `Key` is a constant that
-defines and reads; and `settings!` declares the program's own struct,
-whose field list is the contract:
+`u16` cannot hold, never a truncated one, and a `Key` is a constant that
+defines and reads. `settings!` declares the program's own struct, whose
+field list is the contract, and `load` fills it in one call (D-256):
+
+```rust
+configforge::settings! {
+    #[derive(Debug)]
+    struct Settings {
+        token: configforge::Secret,              // no default: required
+        server: Server,                          // server.port, MYAPP_SERVER__PORT
+        level: Level => Level::Info,
+        workers: Option<u32> = _ in 1..=64,      // None when unset
+        hosts: Vec<String> => vec!["localhost"],
+    }
+    #[derive(Debug)]
+    struct Server {
+        /// The port to listen on.               // the key's description
+        port: u16 = _ in 1..=65535 => 8080,
+        timeout: Duration => Duration::from_secs(30),   // "1m30s"
+        listen: Text<SocketAddr> => "127.0.0.1:80",     // any FromStr
+    }
+    #[derive(Debug, Clone, Copy)]
+    enum Level { Debug = "debug", Info = "info" }
+}
+
+let settings: Settings = configforge::load("myapp").unwrap_or_else(|e| e.exit());
+```
+
+A field's name is its key and a nested struct a section; `= "key"` gives
+it another. `load_from(builder)` takes a builder, with the program's files.
+The feature `serde` adds `cfg.deserialize::<T>()`, which fills any type
+serde can from a configuration and names the key and the place of a value
+the type does not take. To keep the `Config`, for `explain()` or `Live`,
+the struct has `define` and `read` of its own:
 
 ```rust
 const PORT: configforge::Key<u16> = configforge::Key::new("server.port", 8080).range(1, 65535);

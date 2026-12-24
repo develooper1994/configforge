@@ -21,9 +21,13 @@
 //! A [`Config`] is an immutable snapshot (D-14), so it is `Send` and
 //! `Sync`: read it from any thread, change it with [`Config::derive`].
 
+#[cfg(feature = "serde")]
+mod de;
 mod edit;
 mod live;
 mod log;
+#[macro_use]
+mod settings;
 /// The C declarations the safe layer is written over. Hidden, and not part
 /// of this crate's semver: they follow the C headers, and a program that
 /// reaches for them has left what the crate promises.
@@ -34,6 +38,15 @@ mod typed;
 pub use edit::{Edit, EditValue};
 pub use live::{Live, LiveReader, LocalReader, Mode, Options as LiveOptions, Reload, Status};
 pub use log::{Level, LogEvent};
+pub use settings::{load, load_from, NoDefault, NoRange, Secret, Setting, Settings, Single, Text};
+/// What the macro `settings!` writes into a program, and no program itself.
+#[doc(hidden)]
+pub mod made {
+    pub use crate::settings::{
+        define_section, define_single, doc_of, key_of, not_among, read_single, Number, Spec,
+    };
+    pub use crate::DefValue;
+}
 pub use typed::{key_is_valid, DefDefault, Field, Key, Value};
 
 use std::ffi::{CStr, CString};
@@ -116,6 +129,26 @@ fn text_of(p: *const c_char) -> String {
 }
 
 impl Error {
+    fn of(code: c_int, key: &str, source: &str, message: String) -> Error {
+        Error {
+            code,
+            name: text_of(unsafe { sys::cf_code_name(code) }),
+            key: key.to_string(),
+            source: source.to_string(),
+            message,
+            reason: String::new(),
+            line: 0,
+            column: 0,
+        }
+    }
+
+    /// Say it on standard error and end the program with status 1: what a
+    /// `main` does with a configuration it cannot start with.
+    pub fn exit(&self) -> ! {
+        eprintln!("{self}");
+        std::process::exit(1)
+    }
+
     fn from_raw(e: &sys::cf_error) -> Error {
         Error {
             code: e.code,
@@ -192,7 +225,11 @@ fn new_error() -> sys::cf_error {
         cfi_key: [0; sys::CF_KEY_MAX],
         cfi_source: [0; sys::CF_SOURCE_MAX],
         cfi_message: [0; sys::CF_MESSAGE_MAX],
-        where_: sys::cf_loc { file: std::ptr::null(), line: 0, col: 0 },
+        where_: sys::cf_loc {
+            file: std::ptr::null(),
+            line: 0,
+            col: 0,
+        },
         reason: 0,
     }
 }
@@ -223,6 +260,8 @@ struct Keep {
     /// The first encoding name handed over that the library does not
     /// know: refused at create or derive, with the name.
     bad_encoding: Option<String>,
+    /// The first definition this binding refuses by itself.
+    refused: Option<Error>,
     /// The log this builder's configurations call, kept with each of
     /// them - and with every one derived - so it outlives the calls.
     logger: Option<log::SharedLogger>,
@@ -231,6 +270,9 @@ struct Keep {
 impl Keep {
     /// The error for a string with a NUL, if one was handed over.
     fn refusal(&self) -> Option<Error> {
+        if self.refused.is_some() {
+            return self.refused.clone();
+        }
         if let Some(name) = &self.bad_encoding {
             return Some(Error {
                 code: sys::CF_E_POLICY,
@@ -347,6 +389,9 @@ pub struct Def {
     policy: Vec<String>,
     replaced_by: Option<String>,
     range: Option<(i64, i64)>,
+    real_range: Option<(f64, f64)>,
+    description: Option<String>,
+    duration: bool,
     list_mode: Option<ListMode>,
     list_separator: u8,
     list_defaults: Option<Vec<DefValue>>,
@@ -361,10 +406,12 @@ pub enum ListMode {
     Append,
 }
 
-enum DefValue {
+#[doc(hidden)]
+pub enum DefValue {
     Text(String),
     Int(i64),
     Bool(bool),
+    Real(f64),
 }
 
 impl DefValue {
@@ -375,6 +422,7 @@ impl DefValue {
                 DefValue::Text(t) => sys::cf_value_text(&mut value, keep.s(t), t.len()),
                 DefValue::Int(i) => sys::cf_value_int(&mut value, *i),
                 DefValue::Bool(b) => sys::cf_value_bool(&mut value, *b as sys::cf_bool),
+                DefValue::Real(r) => sys::cf_value_real(&mut value, *r),
             }
             value
         }
@@ -393,6 +441,9 @@ impl Def {
             policy: Vec::new(),
             replaced_by: None,
             range: None,
+            real_range: None,
+            description: None,
+            duration: false,
             list_mode: None,
             list_separator: 0,
             list_defaults: None,
@@ -407,6 +458,21 @@ impl Def {
     }
     pub fn boolean(key: &str) -> Def {
         Def::new(sys::CF_TYPE_BOOL, key)
+    }
+    pub fn real(key: &str) -> Def {
+        Def::new(sys::CF_TYPE_REAL, key)
+    }
+    /// An integer of milliseconds, which a source can write as "1m30s";
+    /// `cfg.get::<Duration>(key)` reads it.
+    pub fn duration(key: &str) -> Def {
+        let mut def = Def::int(key);
+        def.duration = true;
+        def
+    }
+    /// What the usage text and the schema say of the key.
+    pub fn description(mut self, text: &str) -> Def {
+        self.description = Some(text.to_string());
+        self
     }
     /// Make this element contract a list. A zero separator disables
     /// environment splitting; CLI occurrences are separate elements.
@@ -432,6 +498,10 @@ impl Def {
         self.list_defaults = Some(values.iter().map(|v| DefValue::Bool(*v)).collect());
         self
     }
+    pub fn default_real_list(mut self, values: &[f64]) -> Def {
+        self.list_defaults = Some(values.iter().map(|v| DefValue::Real(*v)).collect());
+        self
+    }
     /// Command-line aliases, without dashes.
     pub fn aliases(mut self, items: &[&str]) -> Def {
         self.aliases = items.iter().map(|s| s.to_string()).collect();
@@ -453,8 +523,16 @@ impl Def {
         self.default = Some(DefValue::Bool(v));
         self
     }
+    pub fn default_real(mut self, v: f64) -> Def {
+        self.default = Some(DefValue::Real(v));
+        self
+    }
     pub fn range(mut self, min: i64, max: i64) -> Def {
         self.range = Some((min, max));
+        self
+    }
+    pub fn real_range(mut self, min: f64, max: f64) -> Def {
+        self.real_range = Some((min, max));
         self
     }
     /// The permitted spellings of a text value: an enum.
@@ -621,6 +699,7 @@ impl Builder {
     /// and `max_depth` how deep includes nest (0: unlimited; 16 is the
     /// library's default). A name that is not an extension is the error
     /// `create` returns.
+    #[allow(clippy::too_many_arguments)]
     pub fn file_with(
         mut self,
         name: &str,
@@ -735,6 +814,11 @@ impl Builder {
         self
     }
 
+    /// Refuse, at `create`, a definition that cannot be handed over.
+    fn refuse(&mut self, e: Error) {
+        self.keep.refused.get_or_insert(e);
+    }
+
     /// A full definition ([`Def`]).
     pub fn define(mut self, def: Def) -> Builder {
         check_limits();
@@ -776,6 +860,17 @@ impl Builder {
                 d.has_range = 1;
                 d.imin = lo;
                 d.imax = hi;
+            }
+            if let Some((lo, hi)) = def.real_range {
+                d.has_range = 1;
+                d.rmin = lo;
+                d.rmax = hi;
+            }
+            if let Some(text) = &def.description {
+                d.description = self.keep.s(text);
+            }
+            if def.duration {
+                d.unit = sys::cf_unit_duration_get();
             }
             if !def.allowed.is_empty() {
                 let items: Vec<&str> = def.allowed.iter().map(|s| s.as_str()).collect();
@@ -1089,6 +1184,33 @@ impl Config {
     }
 
     /// Every candidate for one key, the winner and why.
+    /// Where the value of `key` was set, as an error says it: "app.toml:3:8",
+    /// "MYAPP_PORT", or the source's name. None when it has no value.
+    pub fn place(&self, key: &str) -> Option<String> {
+        let k = c(key);
+        let p = unsafe { sys::cf_where(self.c, k.as_ptr()) };
+        (!p.is_null()).then(|| text_of(p))
+    }
+
+    /// What the contract says of `key` ([`Def::description`]).
+    pub fn description(&self, key: &str) -> Option<String> {
+        self.definition(key)
+            .filter(|d| !d.description.is_null())
+            .map(|d| text_of(d.description))
+    }
+
+    fn definition(&self, key: &str) -> Option<&sys::cf_def> {
+        let k = c(key);
+        unsafe { sys::cf_defset_find(sys::cf_defs(self.c), k.as_ptr(), key.len()).as_ref() }
+    }
+
+    /// Whether the contract says that `key`'s value is not to be shown.
+    fn is_sensitive(&self, key: &str) -> bool {
+        self.definition(key)
+            .is_some_and(|d| d.flags & flag::SENSITIVE != 0)
+    }
+
+    /// Why `key` has the value it has: every source that set it.
     pub fn explain(&self, key: &str) -> String {
         let k = c(key);
         render(|buf, cap| unsafe { sys::cf_explain(self.c, k.as_ptr(), buf, cap) })
@@ -1179,7 +1301,10 @@ mod list_tests {
         for p in [&unnamed, &misleading] {
             std::fs::write(p, br#"{"port":9090}"#).unwrap();
         }
-        let auto = Builder::new().read(unnamed.to_str().unwrap()).create().unwrap();
+        let auto = Builder::new()
+            .read(unnamed.to_str().unwrap())
+            .create()
+            .unwrap();
         let explicit = Builder::new()
             .read_as(misleading.to_str().unwrap(), "json")
             .create()
@@ -1199,12 +1324,21 @@ mod list_tests {
         assert!(bad_format.message.contains("format"));
         assert!(!output.exists());
         auto.write_file(output.to_str().unwrap(), None).unwrap();
-        assert!(auto.write_file(unknown_output.to_str().unwrap(), None).is_err());
+        assert!(auto
+            .write_file(unknown_output.to_str().unwrap(), None)
+            .is_err());
         assert!(!unknown_output.exists());
-        auto.write_file(unknown_output.to_str().unwrap(), Some("json")).unwrap();
-        let readback = Builder::new().read(output.to_str().unwrap()).create().unwrap();
+        auto.write_file(unknown_output.to_str().unwrap(), Some("json"))
+            .unwrap();
+        let readback = Builder::new()
+            .read(output.to_str().unwrap())
+            .create()
+            .unwrap();
         assert_eq!(readback.int("port", 0), 9090);
-        assert_eq!(std::fs::read(&output).unwrap(), std::fs::read(&unknown_output).unwrap());
+        assert_eq!(
+            std::fs::read(&output).unwrap(),
+            std::fs::read(&unknown_output).unwrap()
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1569,11 +1703,17 @@ mod encoding_tests {
         let path = std::env::temp_dir().join(format!("cf_rust_gz_{}.ini", std::process::id()));
         std::fs::write(&path, b"port=1\n").unwrap();
         let result = Builder::new()
-            .file("f", rank::USER_FILE, path.to_str().unwrap(), COMPRESSED_GZIP, None)
+            .file(
+                "f",
+                rank::USER_FILE,
+                path.to_str().unwrap(),
+                COMPRESSED_GZIP,
+                None,
+            )
             .create();
         let _ = std::fs::remove_file(&path);
         // "is not gzip", or a build that names the option it needs.
-        let err = result.err().expect("plain text is not gzip");
+        let err = result.expect_err("plain text is not gzip");
         assert!(
             err.message.contains("not gzip") || err.message.contains("CF_WITH_COMPRESS"),
             "{}",
@@ -1589,7 +1729,7 @@ mod encoding_tests {
             .file("doc", rank::USER_FILE, path.to_str().unwrap(), 0, None)
             .create();
         std::fs::remove_file(path).unwrap();
-        let error = result.err().expect("missing colon");
+        let error = result.expect_err("missing colon");
         assert_eq!(error.reason, "syntax");
         assert_eq!((error.line, error.column), (1, 6));
     }
@@ -1712,10 +1852,8 @@ mod number_text_tests {
 
     #[test]
     fn a_number_past_the_range_is_its_text() {
-        let path = std::env::temp_dir().join(format!(
-            "cf_rust_number_over_{}.json",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("cf_rust_number_over_{}.json", std::process::id()));
         std::fs::write(&path, br#"{"a": 123456789012345678901234567890}"#).unwrap();
         let cfg = Builder::new()
             .numbers_with(super::NumberOptions {
