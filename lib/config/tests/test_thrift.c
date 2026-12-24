@@ -94,6 +94,7 @@ static void test_freedoms(void) {
     READS(&g_c, "\xA9\xF8\x00\x00", "texts/{}\n");
     READS(&g_c, "\xB9\x21\x01\x02\x00", "flags/0=true\nflags/1=false\n");
     READS(&g_c, "\xB9\x22\x01\x02\x00", "flags/0=true\nflags/1=false\n");
+    READS(&g_c, "\xB9\x21\x01\x00\x00", "flags/0=true\nflags/1=false\n");
     /* a map of nothing does not say its types; in the binary protocol it does */
     READS(&g_c, "\xDB\x00\x00", "counts/{}\n");
     READS(&g_b, "\x0D\x00\x0D\x0B\x08\x00\x00\x00\x00\x00", "counts/{}\n");
@@ -140,7 +141,7 @@ static void test_refusals(void) {
     REFUSED(&g_c, "\x1E", "Thrift has no type numbered 14");
     REFUSED(&g_c, "\x10", "Thrift has no type numbered 0");
     REFUSED(&g_b, "\x02\x00\x01\x02", "byte 3: a boolean of 2");
-    REFUSED(&g_c, "\xB9\x11\x00", "byte 2: a boolean of 0");
+    REFUSED(&g_c, "\xB9\x11\x03", "byte 2: a boolean of 3");
     REFUSED(&g_b, "\x08\x00\x01\x00\x00\x00\x01",
             "byte 0: the field 'b' of another type than the schema's");
     REFUSED(&g_c, "\x45\x02\x05\x08\x02\x00", "byte 2: the field 'i32' a second time");

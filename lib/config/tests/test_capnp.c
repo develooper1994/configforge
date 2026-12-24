@@ -30,6 +30,7 @@ enum {
     OLD_SKIP,
     TAG,
     TAG_SKIP,
+    DEFT,
     PACKED,
     PACKED_NODE,
     TOPS
@@ -39,14 +40,14 @@ static cf_codec_schema g_s[TOPS];
 static cf_codec        g_c[TOPS];
 
 static void codecs(void) {
-    static const char* const top[TOPS] = {"All", "all.capnp:All", "Rule", "Node",
-                                          "Old", "Old",           "Tag",  "Tag",
-                                          "All", "Node"};
+    static const char* const top[TOPS] = {"All",  "all.capnp:All", "Rule", "Node",
+                                          "Old",  "Old",           "Tag",  "Tag",
+                                          "Deft", "All",           "Node"};
     cf_error                 err       = CF_ERROR_INIT;
     int                      i;
 
     for (i = 0; i < TOPS; ++i) {
-        const int more = (i >= NODE && i <= TAG_SKIP) || i == PACKED_NODE;
+        const int more = (i >= NODE && i <= DEFT) || i == PACKED_NODE;
 
         g_s[i] = named((i >= PACKED) ? CF_SCHEMA_CAPNP_PACKED : CF_SCHEMA_CAPNP,
                        more ? cv_more : cv_schema,
@@ -137,6 +138,23 @@ static void test_by_hand(void) {
           "in/0/yes=true\nin/1/{}\n");
     /* packed: a word of zeros and no more of them, and one that is as it is */
     READS(&g_c[PACKED_NODE], "\x10\x02\x10\x01\x01\x01", "yes=true\n");
+}
+
+/* Deft: { u: union { none, li = [1, 2], st: New = (a = 7), tx = "t", no: List },
+   after: Text }, of one word and two pointers: a member that the tag names and whose
+   pointer is null has the schema's default. */
+static void test_defaults(void) {
+#define DEFT_OF(tag, after)                                                            \
+    ONE("\x05")                                                                        \
+    TO("\x00", "\x01", "\x02") tag "\x00\x00\x00\x00\x00\x00\x00" ZERO after
+#define AFTER                                                                          \
+    "\x01\x00\x00\x00\x12\x00\x00\x00"                                                 \
+    "z\x00\x00\x00\x00\x00\x00\x00"
+    READS(&g_c[DEFT], DEFT_OF("\x00", AFTER), "after=z\n");
+    READS(&g_c[DEFT], DEFT_OF("\x01", AFTER), "u/li/0=1\nu/li/1=2\nafter=z\n");
+    READS(&g_c[DEFT], DEFT_OF("\x02", AFTER), "u/st/a=7\nafter=z\n");
+    READS(&g_c[DEFT], DEFT_OF("\x03", AFTER), "u/tx=t\nafter=z\n");
+    READS(&g_c[DEFT], DEFT_OF("\x04", AFTER), "u/no/{}\nafter=z\n");
 }
 
 static void test_refusals(void) {
@@ -309,6 +327,7 @@ int main(void) {
     test_vectors();
     test_unknown();
     test_by_hand();
+    test_defaults();
     test_refusals();
     test_costs();
     test_schemas();

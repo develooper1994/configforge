@@ -40,6 +40,8 @@ struct New { a @0 :Int32; b @1 :Text; c @2 :Int64; }
 struct Tag { union { a @0 :Int32; b @1 :Int32; } }
 struct Tags { union { a @0 :Int32; b @1 :Int32; c @2 :Int32; } }
 struct Twin { a @0 :Import.Twin; }
+struct Deft { u :union { none @0 :Void; li @1 :List(Int32) = [1, 2]; st @2 :New = (a = 7);
+    tx @3 :Text = "t"; no @4 :List(Int32); } after @5 :Text; }
 using Import = import "other.capnp";
 """
 

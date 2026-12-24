@@ -351,11 +351,13 @@ static void test_schema(void) {
     static const char good[] =
         "{\"up\":[{\"host\":\"x\",\"tags\":[\"p\",\"q\"],\"in\":[{\"a\":false},{}]},"
         "{\"host\":\"y\",\"port\":2,\"more\":3}],\"b\":4,\"any\":[{\"q\":1}]}";
-    static char text[2][2048];
-    cf_error    err = CF_ERROR_INIT;
-    size_t      k;
+    /* a build without reports reads a schema, and writes none */
+    const size_t rounds = CF_WITH_REPORT ? 2u : 1u;
+    static char  text[2][2048];
+    cf_error     err = CF_ERROR_INIT;
+    size_t       k;
 
-    for (k = 0; k < 2u; ++k) {
+    for (k = 0; k < rounds; ++k) {
         const char* from_ = (k == 0u) ? schema : text[0];
         cf_builder* b     = cf_build(NULL);
         cf_config*  c;
@@ -373,17 +375,21 @@ static void test_schema(void) {
         check(c != NULL && cf_array_count(c, "up.0.tags") == 2, "and lists of values");
         check(c != NULL && cf_get_int(c, "up.1.more", 0) == 3,
               "a member that an open table has of its own");
+#if CF_WITH_REPORT
         check(c != NULL && cf_schema_write(cf_defs(c), NULL, CF_TRUE, text[k],
                                            sizeof text[k], &err) < sizeof text[k],
               "the contract as a schema");
+#endif
         cf_config_free(c);
         cf_error_clear(&err);
     }
+#if CF_WITH_REPORT
     has(text[0],
         "\"up\": { \"type\": \"array\", \"description\": \"The servers.\", "
         "\"minItems\": 1, \"maxItems\": 9, \"items\": {",
         "a list of tables");
     check(strcmp(text[0], text[1]) == 0, "which reads back as it was written");
+#endif
 }
 #endif
 

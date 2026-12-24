@@ -20,15 +20,15 @@
 
 #include "flatbuffers_vectors.h"
 
-enum { ALL, ALL_SKIP, NODE, OLD, OLD_SKIP, HOLDER, HOLDER_SKIP, RULE, TOPS };
+enum { ALL, ALL_SKIP, NODE, OLD, OLD_SKIP, HOLDER, HOLDER_SKIP, RULE, HOLDS, TOPS };
 
 static cf_codec_schema g_s[TOPS];
 static cf_codec        g_c[TOPS];
 
 static void codecs(void) {
-    static const char* const top[TOPS] = {"app.All",    "app.All", "app.Node",
-                                          "app.Old",    "app.Old", "app.Holder",
-                                          "app.Holder", "app.Rule"};
+    static const char* const top[TOPS] = {"app.All",    "app.All",  "app.Node",
+                                          "app.Old",    "app.Old",  "app.Holder",
+                                          "app.Holder", "app.Rule", "app.Holds"};
     cf_error                 err       = CF_ERROR_INIT;
     int                      i;
 
@@ -234,7 +234,31 @@ static size_t nested(unsigned char* doc, size_t levels, size_t wide) {
     return sizeof head + (levels * each);
 }
 
+/* Holds: a list of `n` offsets to one Held, whose Blob is a thousand numbers. */
+static size_t heaped(unsigned char* doc, size_t n) {
+    static const unsigned char head[] = {12, 0, 0, 0, 6, 0, 8, 0, 4, 0,
+                                         0,  0, 8, 0, 0, 0, 4, 0, 0, 0};
+    const size_t               list   = sizeof head;
+    const size_t               fields = list + 4u + (n * 4u);
+    const size_t               held   = fields + 8u;
+    size_t                     k;
+
+    memset(doc, 0, held + 1004u);
+    memcpy(doc, head, sizeof head);
+    put(doc + list, n);
+    for (k = 0; k < n; ++k) {
+        put(doc + list + 4u + (k * 4u), held - (list + 4u + (k * 4u)));
+    }
+    doc[fields]      = 6u;
+    doc[fields + 2u] = (unsigned char)(1004u % 256u);
+    doc[fields + 3u] = (unsigned char)(1004u / 256u);
+    doc[fields + 4u] = 4u;
+    put(doc + held, 8u);
+    return held + 1004u;
+}
+
 static void test_costs(void) {
+    static unsigned char held[4096];
     static unsigned char doc[4096];
     cf_error             err = CF_ERROR_INIT;
 
@@ -247,6 +271,10 @@ static void test_costs(void) {
     has(err.message, "parts that offsets share, to more bytes than", "and says so");
     check(!read_by(&g_c[NODE], doc, nested(doc, 100u, 1u), &err), "a hundred deep");
     has(err.message, "nests deeper than", "and says so");
+    check(read_by(&g_c[HOLDS], held, heaped(held, 2u), &err), err.message);
+    check(!read_by(&g_c[HOLDS], held, heaped(held, 500u), &err),
+          "a struct of a thousand numbers, by five hundred offsets");
+    has(err.message, "parts that offsets share, to more bytes than", "and says so");
     cf_error_clear(&err);
 }
 
@@ -281,6 +309,15 @@ static void test_schemas(void) {
         s = named(CF_SCHEMA_FLATBUFFERS, fv_schema, i, "app.All");
         check(!cf_schema_codec(&c, &s, &err), "a schema that was cut");
     }
+    /* a field's name that is not UTF-8 */
+    memcpy(s_bytes, fv_schema, sizeof s_bytes);
+    for (i = 0; i + 5u < sizeof s_bytes; ++i) {
+        if (memcmp(&s_bytes[i], "maybe", 6u) == 0) {
+            s_bytes[i] = 0xFFu;
+        }
+    }
+    s = named(CF_SCHEMA_FLATBUFFERS, s_bytes, sizeof s_bytes, "app.All");
+    no_codec(&s, CF_E_DEFINITION, "a name that is not UTF-8");
     /* Any byte of it another: it is refused, or a document is read or is not. */
     s = named(CF_SCHEMA_FLATBUFFERS, s_bytes, sizeof s_bytes, "app.All");
     for (i = 0; i < 4u * sizeof s_bytes; ++i) {

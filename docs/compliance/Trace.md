@@ -265,6 +265,6 @@
 | D-266 | Cap'n Proto by its compiled schema | `unit.test_capnp`, `unit.test_fuzz`, `unit.test_features`. |
 | D-267 | The values that are named, and a copy without what is secret | `codec.select`, `front.run`, `front.alias`. |
 | D-268 | A text that is a document, opened where one is named | `codec.embed`, `codec.select`, `codec.combine`, `codec.split`, `codec.patch`. |
-| D-269 | A program's own check is a function on the definition, asked last | `unit.test_check`, `python.binding`. |
-| D-270 | A member of a table in a list is defined once, with "*" for the index | `unit.test_members`, `unit.test_live`, `gen.helpfiles`, `unit.test_wrapper_load_cxx11`, `python.binding`, `go.test`. |
+| D-269 | A program's own check is a function on the definition, asked last | `unit.test_check`, `python.binding` [shared-python-ini]. |
+| D-270 | A member of a table in a list is defined once, with "*" for the index | `unit.test_members`, `unit.test_live`, `gen.helpfiles`, `unit.test_wrapper_load_cxx11`, `python.binding` [shared-python-ini]. |
 | D-271 | A source is asked to make names into keys, by one rule | `unit.test_fold`. |

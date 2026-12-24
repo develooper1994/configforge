@@ -34,6 +34,9 @@ table Node { in:[Node]; yes:bool; }
 table Old { a:int; }
 table New { a:int; b:string; }
 table Holder { u:Choice; us:[Choice]; }
+struct Blob { b:[ubyte:1000]; }
+table Held { blob:Blob; }
+table Holds { all:[Held]; }
 """
 
 # A buffer: the table it is, its JSON, and the values that are read of it.

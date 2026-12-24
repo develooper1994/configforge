@@ -433,6 +433,9 @@ static cf_bool fb_check_field(fb_schema* c, size_t list, cf_u64 i, cf_u64 n) {
         !fb_get_type(c, &t, FB_FIELD_TYPE, &type)) {
         return CF_FALSE;
     }
+    if (!cf_text_is_utf8(name.p, name.n)) {
+        return fb_bad(c, t.at, "a name that is not UTF-8");
+    }
     if (!fb_sound(&type)) {
         return fb_bad(c, t.at, "a field of a type that no field has");
     }
@@ -454,6 +457,9 @@ static cf_bool fb_get_object(fb_schema* c, cf_u64 i, fb_def* d) {
     if (!fb_get_nth(c, c->object, i, &t) || !fb_get_name(c, &t, FB_NAME, &d->name) ||
         !fb_get_list(c, &t, FB_MEMBERS, &n, &d->list)) {
         return CF_FALSE;
+    }
+    if (!cf_text_is_utf8(d->name.p, d->name.n)) {
+        return fb_bad(c, t.at, "a name that is not UTF-8");
     }
     d->is_struct =
         (fb_get(c, &t, FB_OBJECT_IS_STRUCT, 1u, 0u) != 0u) ? CF_TRUE : CF_FALSE;
@@ -649,6 +655,11 @@ static cf_bool fb_walk(fb_scan* s, size_t at, cf_u64 n) {
                ? CF_TRUE
                : cfi_bin_fail_u(&s->b, at, CF_REASON_BUDGET,
                                 "parts that offsets share, to more bytes than", most);
+}
+
+/* What a value called `name` costs: it is more work than its bytes. */
+static cf_u64 fb_cost(const fb_str* name) {
+    return (name->n < 16u) ? 16u : (cf_u64)name->n;
 }
 
 /* The bytes of a value of `type` where it is. */
@@ -985,7 +996,10 @@ static cf_bool fb_value(fb_scan* s, size_t at, const fb_type* type, size_t which
     case FB_DOUBLE:
         return fb_real(s, at, type->base, name);
     case FB_ARRAY:
-        return fb_list(s, at, at, (cf_u64)type->fixed, type, 0u, name);
+        return (fb_walk(s, at, (cf_u64)type->fixed * 16u) &&
+                fb_list(s, at, at, (cf_u64)type->fixed, type, 0u, name))
+                   ? CF_TRUE
+                   : CF_FALSE;
     case FB_UNION:
         return fb_union(s, at, which, type->index, name);
     case FB_OBJECT:
@@ -1086,7 +1100,7 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
         return cfi_bin_fail(&s->b, at, CF_REASON_UNSUPPORTED,
                             "a value past an offset of 64 bits, which is not read");
     }
-    return (fb_walk(s, at, (cf_u64)f->name.n) &&
+    return (fb_walk(s, at, fb_cost(&f->name)) &&
             fb_value(s, at, &f->type, which, &f->name))
                ? CF_TRUE
                : CF_FALSE;
@@ -1117,7 +1131,7 @@ static cf_bool fb_step(fb_scan* s) {
         const fb_field* const f = &s->defs[o->of - 1u].fields[(size_t)o->next];
 
         ++o->next;
-        good = (fb_walk(s, o->at, (cf_u64)f->name.n) &&
+        good = (fb_walk(s, o->at, fb_cost(&f->name)) &&
                 fb_value(s, o->at + f->at, &f->type, 0u, &f->name))
                    ? CF_TRUE
                    : CF_FALSE;

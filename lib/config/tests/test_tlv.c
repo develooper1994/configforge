@@ -1274,7 +1274,11 @@ static void test_klv_layouts(void) {
                "0x060E2B34010101020702000000000000",
                "keys out of order");
     t[1] = t[0];
+#if CF_MESSAGE_MAX >= 256 /* a short message is cut before its end */
     bad_layout(&l, "in ascending order, each once", "a key listed twice");
+#else
+    bad_layout(&l, " is listed after ", "a key listed twice");
+#endif
     l.ntags  = 1;
     t[0].tag = 9;
     bad_layout(&l, "entry 0 has a tag beside its key", "a key and a number");

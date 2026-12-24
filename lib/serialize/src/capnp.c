@@ -42,6 +42,7 @@ typedef struct cp_msg {
     const unsigned char* p;
     size_t               n;
     unsigned             segments;
+    const size_t*        starts; /* of each segment, and the end of the last; or NULL */
 } cp_msg;
 
 typedef struct cp_str {
@@ -115,6 +116,11 @@ static cp_seg cp_segment(const cp_msg* m, unsigned i) {
     cp_seg   s;
     unsigned k;
 
+    if (m->starts != NULL) {
+        s.lo = m->starts[i];
+        s.hi = m->starts[i + 1u];
+        return s;
+    }
     s.lo = cp_head(m->segments);
     for (k = 0u; k < i; ++k) {
         s.lo += (size_t)cp_half(m, 4u + ((size_t)k * 4u)) * 8u;
@@ -132,6 +138,7 @@ static const char* cp_open(cp_msg* m, const unsigned char* p, size_t n, size_t* 
     m->p        = p;
     m->n        = n;
     m->segments = 0u;
+    m->starts   = NULL;
     *at         = 0u;
     if (n < 8u) {
         return "a message that is not whole";
@@ -814,21 +821,24 @@ cf_bool cfi_capnp_check(const cf_codec_schema* schema, cf_error* err) {
 
 /* What is open: a struct, a group of one, or a list. */
 typedef struct cp_frame {
-    unsigned  of; /* a struct's and a group's node */
-    cf_bool   is_list;
-    cf_bool   told; /* the sink has been told of it */
-    cp_str    name;
-    cp_struct is;
-    unsigned  tag; /* of its union */
-    cp_list   list;
-    cp_type   type; /* of an element */
-    cf_u64    next; /* the field, or the element, that is next */
-    cf_u64    n;    /* how many there are */
+    const cp_msg* m;  /* the message that it is in: the schema's for a default */
+    unsigned      of; /* a struct's and a group's node */
+    cf_bool       is_list;
+    cf_bool       told; /* the sink has been told of it */
+    cp_str        name;
+    cp_struct     is;
+    unsigned      tag; /* of its union */
+    cp_list       list;
+    cp_type       type; /* of an element */
+    cf_u64        next; /* the field, or the element, that is next */
+    cf_u64        n;    /* how many there are */
 } cp_frame;
 
 typedef struct cp_scan {
     cfi_bin                b;
     cp_msg                 doc;
+    const cp_msg*          m;     /* the message that is read from: `doc` or `c.m` */
+    size_t                 shown; /* where in `doc` what is read from `c.m` stands */
     cp_schema              c;
     const cf_codec_schema* schema;
     cp_def*                defs;
@@ -838,8 +848,13 @@ typedef struct cp_scan {
     cf_u64                 walked;
 } cp_scan;
 
+/* The place of the document that `at`, a place of the message read from, is told by. */
+static size_t cp_where(const cp_scan* s, const cp_msg* m, size_t at) {
+    return (m == &s->doc) ? at : s->shown;
+}
+
 static cf_bool cp_wrong(cp_scan* s, size_t at, const char* wrong) {
-    return cfi_bin_fail(&s->b, at, CF_REASON_STRUCTURE, wrong);
+    return cfi_bin_fail(&s->b, cp_where(s, s->m, at), CF_REASON_STRUCTURE, wrong);
 }
 
 /* The schema does not say what it has to: the program's fault, not the document's. */
@@ -856,7 +871,7 @@ static cf_bool cp_walk(cp_scan* s, size_t at, cf_u64 n) {
     s->walked += n;
     return (s->walked <= most)
                ? CF_TRUE
-               : cfi_bin_fail_u(&s->b, at, CF_REASON_BUDGET,
+               : cfi_bin_fail_u(&s->b, cp_where(s, s->m, at), CF_REASON_BUDGET,
                                 "parts that pointers share, to more bytes than", most);
 }
 
@@ -871,7 +886,8 @@ static cf_bool cp_tell(cp_scan* s) {
         if (!((o->is_list != CF_FALSE)
                   ? out->begin_array(out->ctx, o->name.p, o->name.n)
                   : out->begin_table(out->ctx, o->name.p, o->name.n))) {
-            return cfi_bin_refused(&s->b, o->is.at, o->name.p, o->name.n);
+            return cfi_bin_refused(&s->b, cp_where(s, o->m, o->is.at), o->name.p,
+                                   o->name.n);
         }
         o->told = CF_TRUE;
         ++s->told;
@@ -883,12 +899,13 @@ static cp_frame* cp_push(cp_scan* s, size_t at, const cp_str* name) {
     cp_frame* o;
 
     if ((s->depth + 1) >= CF_MAX_DEPTH) {
-        (void)cfi_bin_deep(&s->b, at);
+        (void)cfi_bin_deep(&s->b, cp_where(s, s->m, at));
         return NULL;
     }
     ++s->depth;
     o = &s->stack[s->depth];
     (void)memset(o, 0, sizeof *o);
+    o->m     = s->m;
     o->name  = *name;
     o->is.at = at;
     return o;
@@ -928,12 +945,12 @@ static cf_bool cp_later(const cp_scan* s, const cp_struct* t, const cp_def* d) {
     cf_u32       i;
 
     for (i = (cf_u32)d->words; i < words; ++i) {
-        if (cp_bits(&s->doc, t, i, 64u) != 0u) {
+        if (cp_bits(s->m, t, i, 64u) != 0u) {
             return CF_TRUE;
         }
     }
     for (i = (cf_u32)d->ptrs; i < (cf_u32)t->ptrs; ++i) {
-        if (cp_number(&s->doc, cp_ptr_at(t, (unsigned)i), 8u) != 0u) {
+        if (cp_number(s->m, cp_ptr_at(t, (unsigned)i), 8u) != 0u) {
             return CF_TRUE;
         }
     }
@@ -965,7 +982,7 @@ static cf_bool cp_enter(cp_scan* s, const cp_struct* t, unsigned of,
     o->of  = of;
     o->is  = *t;
     o->n   = d->list.n;
-    o->tag = (d->tags != 0u) ? (unsigned)cp_bits(&s->doc, t, d->tag_at, 16u) : 0u;
+    o->tag = (d->tags != 0u) ? (unsigned)cp_bits(s->m, t, d->tag_at, 16u) : 0u;
     if ((o->tag >= d->tags) && (o->tag != 0u) &&
         (s->schema->unknown != CF_SCHEMA_UNKNOWN_SKIP)) {
         return cfi_bin_fail_u(&s->b, t->at, CF_REASON_STRUCTURE,
@@ -977,7 +994,8 @@ static cf_bool cp_enter(cp_scan* s, const cp_struct* t, unsigned of,
 }
 
 static cf_bool cp_emit(cp_scan* s, size_t at, const cp_str* name, const cf_value* v) {
-    return (cp_tell(s) && cfi_bin_emit(&s->b, at, name->p, name->n, v, CF_FALSE))
+    return (cp_tell(s) &&
+            cfi_bin_emit(&s->b, cp_where(s, s->m, at), name->p, name->n, v, CF_FALSE))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -1016,8 +1034,10 @@ static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits
         const double d = (width == 32u) ? cf_f64_from_f32_bits((cf_u32)bits)
                                         : cf_f64_from_bits(bits);
 
-        return (cp_tell(s) && cfi_bin_real(&s->b, at, d, name->p, name->n)) ? CF_TRUE
-                                                                            : CF_FALSE;
+        return (cp_tell(s) &&
+                cfi_bin_real(&s->b, cp_where(s, s->m, at), d, name->p, name->n))
+                   ? CF_TRUE
+                   : CF_FALSE;
 #else
         return cfi_bin_fail(&s->b, at, CF_REASON_UNSUPPORTED,
                             "this build has no floating point support");
@@ -1036,7 +1056,7 @@ static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits
         }
         cf_value_text(&v, symbol.p, symbol.n);
     } else if ((type->base == CP_UINT64) && (bits > (cf_u64)CF_I64_MAX)) {
-        return cfi_bin_fail_u(&s->b, at, CF_REASON_NUMBER_RANGE,
+        return cfi_bin_fail_u(&s->b, cp_where(s, s->m, at), CF_REASON_NUMBER_RANGE,
                               "a number past 63 bits,", bits);
     } else {
         const unsigned top  = width - 1u;
@@ -1052,8 +1072,7 @@ static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits
     return cp_emit(s, at, name, &v);
 }
 
-static cf_bool cp_text(cp_scan* s, size_t at, const cp_msg* m, const cp_ref* r,
-                       const cp_str* name) {
+static cf_bool cp_text(cp_scan* s, size_t at, const cp_ref* r, const cp_str* name) {
     const char* wrong = NULL;
     cp_str      t;
     cf_value    v;
@@ -1061,7 +1080,7 @@ static cf_bool cp_text(cp_scan* s, size_t at, const cp_msg* m, const cp_ref* r,
     t.p = "";
     t.n = 0u;
     if (r->kind != CP_NULL) {
-        wrong = cp_text_at(m, r, &t);
+        wrong = cp_text_at(s->m, r, &t);
     }
     if (wrong != NULL) {
         return cp_wrong(s, at, wrong);
@@ -1070,7 +1089,8 @@ static cf_bool cp_text(cp_scan* s, size_t at, const cp_msg* m, const cp_ref* r,
         return CF_FALSE;
     }
     if (!cf_text_is_utf8(t.p, t.n)) {
-        return cfi_bin_fail(&s->b, at, CF_REASON_UTF8, "a text that is not UTF-8");
+        return cfi_bin_fail(&s->b, cp_where(s, s->m, at), CF_REASON_UTF8,
+                            "a text that is not UTF-8");
     }
     cf_value_text(&v, t.p, t.n);
     return cp_emit(s, at, name, &v);
@@ -1108,7 +1128,7 @@ static cf_bool cp_enter_list(cp_scan* s, size_t at, const cp_type* type,
         return cp_senseless(s);
     }
     if (r->kind != CP_NULL) {
-        wrong = cp_list_at(&s->doc, r, &l);
+        wrong = cp_list_at(s->m, r, &l);
         if ((wrong == NULL) && !cp_reads(&l, elem.base)) {
             wrong = "a list of other elements than the schema's";
         }
@@ -1151,7 +1171,7 @@ static cf_bool cp_pointer(cp_scan* s, const cp_type* type, const cp_ref* r, size
         return cp_wrong(s, at, "a pointer to another kind of thing than the schema's");
     }
     if (type->base == CP_TEXT) {
-        return cp_text(s, at, &s->doc, r, name);
+        return cp_text(s, at, r, name);
     }
     if (type->base == CP_OF_LIST) {
         return cp_enter_list(s, at, type, r, name);
@@ -1197,18 +1217,26 @@ static cf_bool cp_member(cp_scan* s, const cp_struct* t, unsigned tag,
                    : CF_FALSE;
     }
     if ((width != 0u) || (f->type.base == CP_VOID)) {
-        bits = (width != 0u) ? cp_bits(&s->doc, t, f->at, width) : 0u;
+        const cf_u64 cost = (width == 1u) ? 4u : 16u;
+
+        bits = (width != 0u) ? cp_bits(s->m, t, f->at, width) : 0u;
         if (((cf_u64)f->at * (cf_u64)width) < (cf_u64)t->bits) {
             at += ((size_t)f->at * width) / 8u;
         }
-        return ((bits == 0u) && (said == CF_FALSE))
+        if ((bits == 0u) && (said == CF_FALSE)) {
+            return CF_TRUE;
+        }
+        /* As in a list, a value is more work than its bytes, or than a short name. */
+        return ((((cf_u64)f->name.n >= cost) ||
+                 cp_walk(s, at, cost - (cf_u64)f->name.n)) &&
+                cp_scalar(s, at, &f->type, bits ^ f->none, &f->name))
                    ? CF_TRUE
-                   : cp_scalar(s, at, &f->type, bits ^ f->none, &f->name);
+                   : CF_FALSE;
     }
     (void)memset(&r, 0, sizeof r);
     if (f->at < (cf_u32)t->ptrs) {
         at    = cp_ptr_at(t, (unsigned)f->at);
-        wrong = cp_follow(&s->doc, t->seg, at, &r);
+        wrong = cp_follow(s->m, t->seg, at, &r);
     }
     if (wrong != NULL) {
         return cp_wrong(s, at, wrong);
@@ -1217,10 +1245,14 @@ static cf_bool cp_member(cp_scan* s, const cp_struct* t, unsigned tag,
         if (said == CF_FALSE) {
             return CF_TRUE;
         }
-        if (f->type.base == CP_TEXT) {
-            return (cp_get(&s->c, &f->unless, 0u, &r))
-                       ? cp_text(s, at, &s->c.m, &r, &f->name)
-                       : cp_senseless(s);
+        /* The value of a null one is the field's default, which the schema has. */
+        if ((f->type.base == CP_TEXT) || (f->type.base == CP_OF_LIST) ||
+            (f->type.base == CP_OF_STRUCT)) {
+            if (!cp_get(&s->c, &f->unless, 0u, &r)) {
+                return cp_senseless(s);
+            }
+            s->shown = cp_where(s, s->m, at);
+            s->m     = &s->c.m;
         }
     }
     return cp_pointer(s, &f->type, &r, at, &f->name);
@@ -1240,17 +1272,16 @@ static cf_bool cp_item(cp_scan* s, const cp_frame* o, cf_u64 i) {
     }
     if (type.base == CP_BOOL) {
         t.bits = 8u;
-        return cp_scalar(s, at, &type, cp_bits(&s->doc, &t, (cf_u32)(i % 8u), 1u),
-                         &none);
+        return cp_scalar(s, at, &type, cp_bits(s->m, &t, (cf_u32)(i % 8u), 1u), &none);
     }
     if ((type.base == CP_VOID) || (cp_width(type.base) != 0u)) {
         return cp_scalar(
             s, at, &type,
-            (type.base == CP_VOID) ? 0u : cp_bits(&s->doc, &t, 0u, cp_width(type.base)),
+            (type.base == CP_VOID) ? 0u : cp_bits(s->m, &t, 0u, cp_width(type.base)),
             &none);
     }
     at    = cp_ptr_at(&t, 0u);
-    wrong = cp_follow(&s->doc, t.seg, at, &r);
+    wrong = cp_follow(s->m, t.seg, at, &r);
     return (wrong == NULL) ? cp_pointer(s, &type, &r, at, &none)
                            : cp_wrong(s, at, wrong);
 }
@@ -1261,6 +1292,7 @@ static cf_bool cp_step(cp_scan* s) {
     const int       depth = s->depth;
     cf_bool         good  = CF_TRUE;
 
+    s->m = o->m;
     if (o->next == o->n) {
         const cf_bool told = o->told;
 
@@ -1279,6 +1311,7 @@ static cf_bool cp_step(cp_scan* s) {
         const cp_field* const f = &s->defs[o->of].fields[(size_t)o->next];
 
         ++o->next;
+        s->m = o->m; /* a default was read from the schema's */
         good = cp_member(s, &o->is, o->tag, f);
     }
     return good;
@@ -1351,6 +1384,29 @@ static cf_bool cp_bytes(cp_scan* s, const cf_blob* in, const unsigned char** p,
     return CF_TRUE;
 }
 
+/* Where each segment begins, for a message with a pointer from one to another: a
+   list of those would add the table up for each. */
+static cf_bool cp_starts(cp_scan* s) {
+    const unsigned count  = s->doc.segments;
+    size_t*        starts = NULL;
+    size_t         at     = cp_head(count);
+    unsigned       i;
+
+    if (count > 1u) {
+        starts = (size_t*)cfi_schema_again(&s->b, count + 1u, sizeof *starts);
+        if (starts == NULL) {
+            return CF_FALSE;
+        }
+        for (i = 0u; i < count; ++i) {
+            starts[i] = at;
+            at += (size_t)cp_half(&s->doc, 4u + ((size_t)i * 4u)) * 8u;
+        }
+        starts[count] = at;
+    }
+    s->doc.starts = starts;
+    return CF_TRUE;
+}
+
 cf_bool cfi_capnp_decode(const cf_codec* self, const cf_blob* in,
                          const cf_doc_sink* out, cf_error* err) {
     static const cp_str  none  = {NULL, 0u};
@@ -1378,10 +1434,14 @@ cf_bool cfi_capnp_decode(const cf_codec* self, const cf_blob* in,
     if ((s.stack == NULL) || !cp_load(&s, &which) || !cp_bytes(&s, in, &p, &n)) {
         return CF_FALSE;
     }
+    s.m   = &s.doc;
     wrong = cp_open(&s.doc, p, n, &at);
     if (wrong != NULL) {
         return cfi_bin_fail(
             &s.b, at, (at == 0u) ? CF_REASON_TRUNCATED : CF_REASON_STRUCTURE, wrong);
+    }
+    if (!cp_starts(&s)) {
+        return CF_FALSE;
     }
     wrong = cp_follow(&s.doc, cp_segment(&s.doc, 0u), at, &r);
     if (wrong != NULL) {

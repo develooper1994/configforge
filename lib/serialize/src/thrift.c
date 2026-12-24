@@ -1004,8 +1004,10 @@ static cf_bool th_boolean(th_scan* s, size_t start, cf_bool* yes) {
     } else {
         /* the byte is the value */
     }
+    /* The compact protocol has 2 for false; older writers have 0 in a list, and
+       Apache's readers take it. */
     *yes = (c == 1u) ? CF_TRUE : CF_FALSE;
-    return ((c == 1u) || (c == ((s->compact != CF_FALSE) ? 2u : 0u)))
+    return ((c <= 1u) || ((c == 2u) && (s->compact != CF_FALSE)))
                ? CF_TRUE
                : cfi_bin_fail_u(&s->b, start, CF_REASON_SYNTAX, "a boolean of",
                                 (cf_u64)c);
