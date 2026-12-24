@@ -59,9 +59,10 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
         char          natural[CF_KEY_MAX], mapped[CF_KEY_MAX];
-        size_t        n, m;
+        size_t        n;
+        size_t        m;
 
-        if (cfi_member_key(d->key)) {
+        if (cfi_member_key(d->key) != CF_FALSE) {
             continue; /* an element is named with its index, and "__" */
         }
         n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,
@@ -105,7 +106,8 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
     list = cfi_member_key(d->key) ? key : d->key;
     if (out->repeated) {
         struct cf_list_input* p;
-        for (p = out->lists; p != NULL && (p->def != d || strcmp(p->key, list) != 0);
+        for (p = out->lists;
+             (p != NULL) && ((p->def != d) || (strcmp(p->key, list) != 0));
              p = p->next) {
         }
         if (p == NULL) {

@@ -159,19 +159,20 @@ static cf_bool live_member(const cf_entry* e, const char* root, size_t n) {
 static cf_bool live_tables_differ(const cf_config* a, const cf_config* b,
                                   const char* root, size_t n) {
     const cf_keyspace* ks = cf_keys(a);
-    size_t             i  = cf_ks_lower_bound(ks, root, n + 1);
+    size_t             i  = cf_ks_lower_bound(ks, root, n + 1u);
     const cf_entry*    e;
 
-    for (; live_member((e = cf_ks_at(ks, i)), root, n); ++i) {
+    for (e = cf_ks_at(ks, i); live_member(e, root, n); e = cf_ks_at(ks, i)) {
         const cf_def* d = cf_defset_find(cf_defs(b), e->key, e->keylen);
 
-        if (e->selected != NULL && d != NULL && (d->flags & CF_RESTART) != 0) {
+        if ((e->selected != NULL) && (d != NULL) && ((d->flags & CF_RESTART) != 0u)) {
             const cf_value* v = cf_ks_get(cf_keys(b), e->key, e->keylen);
 
-            if (v == NULL || !cf_value_equal(&e->selected->value, v)) {
+            if ((v == NULL) || !cf_value_equal(&e->selected->value, v)) {
                 return CF_TRUE;
             }
         }
+        ++i;
     }
     return CF_FALSE;
 }
@@ -183,32 +184,34 @@ static size_t live_tables(const cf_config* running, const cf_config* next, size_
     const cf_defset*   ds   = cf_defs(next);
     const cf_keyspace* old  = cf_keys(running);
     const char*        root = ds->defs[at].key;
-    const size_t       len  = (size_t)(strchr(root, '*') - root) - 1u;
+    const size_t       len  = strcspn(root, "*") - 1u;
     const cf_entry*    e;
+    size_t             held = n;
     size_t             i;
 
     for (i = 0; i < at; ++i) {
         const cf_def* d = &ds->defs[i];
 
-        if ((d->flags & CF_RESTART) != 0 && strncmp(d->key, root, len + 2u) == 0) {
+        if (((d->flags & CF_RESTART) != 0u) && (strncmp(d->key, root, len + 2u) == 0)) {
             return n; /* that one had the list */
         }
     }
-    i = cf_ks_lower_bound(old, root, len + 1);
+    i = cf_ks_lower_bound(old, root, len + 1u);
     if (!live_member(cf_ks_at(old, i), root, len) ||
         (!live_tables_differ(running, next, root, len) &&
          !live_tables_differ(next, running, root, len))) {
         return n;
     }
-    for (; live_member((e = cf_ks_at(old, i)), root, len); ++i) {
+    for (e = cf_ks_at(old, i); live_member(e, root, len); e = cf_ks_at(old, i)) {
         if (e->selected != NULL) {
-            if (keys != NULL && n < cap) {
-                keys[n] = e->key;
+            if ((keys != NULL) && (held < cap)) {
+                keys[held] = e->key;
             }
-            ++n;
+            ++held;
         }
+        ++i;
     }
-    return n;
+    return held;
 }
 
 /* A list is kept whole when any member changes. A previously absent
@@ -228,7 +231,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
             continue;
         }
         klen = strlen(d->key);
-        if (cfi_member_key(d->key)) {
+        if (cfi_member_key(d->key) != CF_FALSE) {
             n = live_tables(running, next, i, keys, cap, n);
             continue;
         }

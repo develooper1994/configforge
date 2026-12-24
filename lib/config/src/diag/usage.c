@@ -64,11 +64,13 @@ static void put_range(usage_items* u, const cf_def* d) {
 
 /* A key as a person types it: the "*" of a table in a list is a number. */
 static void put_key(cf_sink* out, const char* key) {
-    for (; *key != '\0'; ++key) {
-        if (*key == '*') {
+    const char* p;
+
+    for (p = key; *p != '\0'; ++p) {
+        if (*p == '*') {
             cf_sink_puts(out, "<n>");
         } else {
-            cf_sink_putc(out, *key);
+            cf_sink_putc(out, *p);
         }
     }
 }

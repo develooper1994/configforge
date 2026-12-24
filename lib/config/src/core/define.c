@@ -304,7 +304,7 @@ const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap) {
 /* What the program's own check has against `v`, or NULL. */
 const char* cfi_def_asked(const cf_def* d, const cf_value* v, char* why, size_t cap) {
     why[0] = '\0';
-    if (d->check(v, d->check_user, why, cap)) {
+    if (d->check(v, d->check_user, why, cap) != CF_FALSE) {
         return NULL;
     }
     why[cap - 1u] = '\0';
@@ -717,7 +717,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         }
     }
     member = cfi_member_key(d->key);
-    if ((ds->tables != NULL || member) && cfi_member_clash(ds, d)) {
+    if (((ds->tables != NULL) || member) && cfi_member_clash(ds, d)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': a list of tables has its elements under its key "
                             "and their number, .count, and nothing else",
@@ -902,7 +902,7 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "an open prefix must name something");
     }
-    if (cfi_member_key(prefix)) {
+    if (cfi_member_key(prefix) != CF_FALSE) {
         cf_def as;
 
         cf_def_init(&as, CF_TYPE_TEXT, prefix);
@@ -941,8 +941,9 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
 static cf_bool open_over(const char* prefix, const char* key, size_t keylen) {
     const size_t n = strlen(prefix);
 
-    return (keylen > n && memcmp(key, prefix, n) == 0 && key[n] == '.') ? CF_TRUE
-                                                                        : CF_FALSE;
+    return ((keylen > n) && (memcmp(key, prefix, n) == 0) && (key[n] == '.'))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* Under "upstream.*", which opens the tables of a list. */
@@ -1108,7 +1109,8 @@ defset_list_projection(const cf_defset* ds, const char* key, size_t keylen) {
     cf_u64                           hash = index_hash_start();
     size_t                           from = 0u;
 
-    if (ds == NULL || key == NULL || ds->lists == NULL || ds->lists->cap == 0u) {
+    if ((ds == NULL) || (key == NULL) || (ds->lists == NULL) ||
+        (ds->lists->cap == 0u)) {
         return NULL;
     }
     /* The key, and each table it is in: no list has a list in it. */
@@ -1161,11 +1163,12 @@ static const cf_def* defset_projected(const cf_defset* ds, const char* key,
     const cf_def* d;
 
     /* Most contracts have neither, and this is asked for every open key. */
-    if (ds == NULL || key == NULL || (ds->lists == NULL && ds->tables == NULL)) {
+    if ((ds == NULL) || (key == NULL) ||
+        ((ds->lists == NULL) && (ds->tables == NULL))) {
         return NULL;
     }
     d = cfi_defset_in_list(ds, key, keylen);
-    return (d == NULL && ds->tables != NULL) ? cfi_member_find(ds, key, keylen) : d;
+    return ((d == NULL) && (ds->tables != NULL)) ? cfi_member_find(ds, key, keylen) : d;
 }
 
 const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen) {
@@ -1196,13 +1199,13 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
 const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen) {
     const struct cf_list_projection* p = defset_list_projection(ds, key, keylen);
 
-    if (p == NULL && ds != NULL && key != NULL && ds->tables != NULL) {
+    if ((p == NULL) && (ds != NULL) && (key != NULL) && (ds->tables != NULL)) {
         char         pattern[CF_KEY_MAX];
         const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
 
         p = (n != 0u) ? defset_list_projection(ds, pattern, n) : NULL;
     }
-    return p != NULL ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
+    return (p != NULL) ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
 }
 
 size_t cf_defset_count(const cf_defset* ds) {
@@ -1341,6 +1344,7 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
                                         size_t n, const char* key, size_t keylen) {
     char          pattern[CF_KEY_MAX];
+    const char*   asked;
     const cf_def* best = NULL;
     size_t        cutoff;
     size_t        best_d;
@@ -1350,7 +1354,7 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
         cf_defset_is_open(ds, key, keylen)) {
         return NULL;
     }
-    key    = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
+    asked  = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
     cutoff = nearest_cutoff(keylen);
     best_d = cutoff + 1;
     if (only == NULL) {
@@ -1362,7 +1366,7 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
         if ((def->flags & CF_SENSITIVE) == 0) {
             continue;
         }
-        d = edit_distance(key, keylen, def->key, strlen(def->key), cutoff);
+        d = edit_distance(asked, keylen, def->key, strlen(def->key), cutoff);
         if (d < best_d) {
             best_d = d;
             best   = def;
@@ -1390,6 +1394,7 @@ cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e) {
 const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t keylen,
                                 size_t* distance) {
     char          pattern[CF_KEY_MAX];
+    const char*   asked;
     const cf_def* best   = NULL;
     size_t        best_d = 0;
     size_t        cutoff;
@@ -1398,13 +1403,13 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     if (ds == NULL || key == NULL || keylen == 0) {
         return NULL;
     }
-    key    = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
+    asked  = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
     cutoff = nearest_cutoff(keylen);
     best_d = cutoff + 1;
 
     for (i = 0; i < ds->count; ++i) {
         const char* k = ds->defs[i].key;
-        size_t      d = edit_distance(key, keylen, k, strlen(k), cutoff);
+        size_t      d = edit_distance(asked, keylen, k, strlen(k), cutoff);
         if (d < best_d) {
             best_d = d;
             best   = &ds->defs[i];

@@ -84,7 +84,7 @@ static cf_bool fl_name_valid(cf_flatten* f, const char* name, size_t n) {
    holding `textlen` bytes of text. Once refused, every later key is. */
 static cf_bool fl_charge(cf_flatten* f, size_t keylen, size_t textlen) {
     size_t cost = keylen + textlen + CF_DECODE_KEY_COST;
-    if (f->budget == 0) {
+    if (f->budget == 0u) {
         return CF_TRUE;
     }
     if (f->over_budget || cost < keylen || cost > f->budget - f->spent) {
@@ -169,7 +169,7 @@ static void fold_name(cf_flatten* f, const char** name, size_t* n) {
         const unsigned char c = (unsigned char)p[i];
 
         if ((c >= (unsigned char)'A') && (c <= (unsigned char)'Z')) {
-            o->key[k] = (char)(c - (unsigned char)'A' + (unsigned char)'a');
+            o->key[k] = (char)(unsigned char)(c | 0x20u);
             ++k;
         } else if (cf_is_lower(c) || cf_is_digit(c) || (p[i] == '-') || (p[i] == '_') ||
                    (p[i] == '.')) {
@@ -229,7 +229,7 @@ static cf_bool fold_note(cf_flatten* f, size_t plen, const char* name, size_t n,
     cf_bool          more   = CF_TRUE;
     cf_bool          dotted = CF_FALSE;
 
-    while (more) {
+    while (more != CF_FALSE) {
         size_t   k = kend;
         size_t   m = nend;
         cf_value was;

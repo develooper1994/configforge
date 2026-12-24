@@ -187,7 +187,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if (!ok) {
         return CF_FALSE;
     }
-    if (cfi_arena_refused(cf_ks_arena(ks))) {
+    if (cfi_arena_refused(cf_ks_arena(ks)) != CF_FALSE) {
         /* The length of the last array is added when no reader asks. */
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "'%s': no room to read it",
                             path);

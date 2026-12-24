@@ -609,7 +609,7 @@ static cf_bool sw_relate(const swalk* w, const snode* at, cf_relation kind,
 static cf_bool sw_defined(const swalk* w, const snode* s, const cf_def* d) {
     char why[CF_MESSAGE_MAX];
 
-    if (cf_define(w->ds, d, w->err)) {
+    if (cf_define(w->ds, d, w->err) != CF_FALSE) {
         return CF_TRUE;
     }
     /* The definition's own refusal, with the schema's place first. */
@@ -664,7 +664,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
             return sw_fail(w, s, "is an array without one schema for its items",
                            s->name, s->nlen);
         }
-        if (sn_text(sn_child(body, "type"), "array")) {
+        if (sn_text(sn_child(body, "type"), "array") != CF_FALSE) {
             return sw_fail(w, body,
                            "is a list of lists, which a definition cannot describe; "
                            "each element is its own key",
@@ -1381,7 +1381,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             }
         } else if (sw_tables(p) != NULL) {
             /* The tables of a list: their members are under "<key>.*". */
-            if ((n + sizeof ".count") > CF_KEY_MAX) {
+            if ((n + sizeof ".count") > (size_t)CF_KEY_MAX) {
                 return sw_fail(w, p, "makes a key longer than CF_KEY_MAX", p->name,
                                p->nlen);
             }

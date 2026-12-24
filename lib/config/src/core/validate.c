@@ -101,9 +101,9 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
         }
         if (d->allowed != NULL) {
             size_t i = 0;
-            while (d->allowed[i] != NULL &&
-                   cf_cmp_bytes(v->u.t.p, v->u.t.n, d->allowed[i],
-                                strlen(d->allowed[i])) != 0) {
+            while ((d->allowed[i] != NULL) &&
+                   (cf_cmp_bytes(v->u.t.p, v->u.t.n, d->allowed[i],
+                                 strlen(d->allowed[i])) != 0)) {
                 ++i;
             }
             if (d->allowed[i] != NULL) {
@@ -471,7 +471,7 @@ static cf_bool apply_entry(cf_keyspace* ks, const cf_def* d, cf_entry* e,
         if (why == NULL) {
             why = apply_candidate(ks, d, c, rep, reason, sizeof reason, &kind);
         }
-        if (why != NULL && !reject(ks, d, e, c, why, kind, rep, err)) {
+        if ((why != NULL) && !reject(ks, d, e, c, why, kind, rep, err)) {
             if (!cfi_errors_keep(errors, err)) {
                 return CF_FALSE;
             }
@@ -1241,7 +1241,7 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
         ++last;
     }
     /* A contract says that it is a list, whatever stands beside its elements. */
-    for (i = (ds->tables != NULL && cfi_members_length(ds, length)) ? last : first;
+    for (i = ((ds->tables != NULL) && cfi_members_length(ds, length)) ? last : first;
          i < last; ++i) {
         const cf_entry* m = cf_ks_at(ks, i);
         if (m->selected != NULL && array_member(m, plen + 1, &n) == ARRAY_OTHER) {
@@ -1544,11 +1544,11 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
     }
 
-    if (ds->tables != NULL && !ds->partial && !cfi_members_defaults(ks, ds, err)) {
+    if ((ds->tables != NULL) && !ds->partial && !cfi_members_defaults(ks, ds, err)) {
         return CF_FALSE;
     }
 
-    lists = (ds->lists != NULL || ds->tables != NULL) ? CF_TRUE : CF_FALSE;
+    lists = ((ds->lists != NULL) || (ds->tables != NULL)) ? CF_TRUE : CF_FALSE;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
         const cf_def* d;
@@ -1559,7 +1559,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         d = cfi_defset_near(ds, e->key, e->keylen, &walk);
 
         if ((d != NULL && d->list_mode != CF_LIST_NONE) ||
-            (d == NULL && lists && cf_defset_list(ds, e->key, e->keylen) != NULL)) {
+            ((d == NULL) && lists && (cf_defset_list(ds, e->key, e->keylen) != NULL))) {
             cf_error_set(err, CF_E_KEY, e->key, NULL,
                          "'%s': a declared list uses .count and canonical "
                          "decimal indices, not scalar or nested members",
@@ -1683,7 +1683,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
        before references are read: a value that names an element which
        was cut then fails as naming a key with no value, and does not
        read what a program asking for that key would not get. */
-    if (whole && ds->tables != NULL && !ds->partial) {
+    if (whole && (ds->tables != NULL) && !ds->partial) {
         cfi_members_own(ks, ds, names);
     }
     if (whole) {
@@ -1707,7 +1707,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         const cf_def*   d            = &ds->defs[i];
         const cf_entry* e            = cfi_ks_near(ks, d->key, strlen(d->key), &walk);
         cf_bool         list_default = CF_FALSE;
-        if (cfi_member_key(d->key)) {
+        if (cfi_member_key(d->key) != CF_FALSE) {
             continue; /* asked of each element, below */
         }
         if (d->list_mode != CF_LIST_NONE) {
@@ -1743,7 +1743,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             ++report->defaults_used;
         }
     }
-    if (whole && ds->tables != NULL && !ds->partial &&
+    if (whole && (ds->tables != NULL) && !ds->partial &&
         !cfi_members_whole(ks, ds, (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
                            report, errors, err)) {
         return CF_FALSE;

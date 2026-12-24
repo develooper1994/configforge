@@ -71,10 +71,10 @@ cf_bool cfi_member_key_valid(const char* key, size_t n) {
     while (from < n) {
         const size_t to = segment_end(key, n, from);
 
-        if (segment_index(key, from, to)) {
+        if (segment_index(key, from, to) != CF_FALSE) {
             return CF_FALSE;
         }
-        if ((to - from == 1u) && (key[from] == '*')) {
+        if (((to - from) == 1u) && (key[from] == '*')) {
             if ((from == 0u) || (to == n)) {
                 return CF_FALSE;
             }
@@ -316,7 +316,7 @@ static const cf_def* member_next(const cf_defset* ds, const char* pattern, size_
             if (strchr(&d->key[n], '*') == NULL) {
                 found = d;
             }
-        } else if (ds->sealed) {
+        } else if (ds->sealed != CF_FALSE) {
             *i = ds->count;
             break;
         } else {
@@ -591,16 +591,17 @@ static cf_bool member_default(cf_keyspace* ks, const member_at* m, const cf_def*
         return default_add(ks, key, n, &d->default_value);
     }
     for (i = 0u; i < d->list_default_count; ++i) {
-        k = cf_fmt(&key[n], sizeof key - n, ".%zu", i);
-        if ((k < (sizeof key - n)) &&
+        k = cf_fmt(&key[n], (sizeof key) - n, ".%zu", i);
+        if ((k < ((sizeof key) - n)) &&
             !default_add(ks, key, n + k, &d->list_defaults[i])) {
             return CF_FALSE;
         }
     }
-    k = cf_fmt(&key[n], sizeof key - n, COUNT_TAIL);
+    k = cf_fmt(&key[n], (sizeof key) - n, COUNT_TAIL);
     cf_value_int(&count, (cf_i64)d->list_default_count);
-    return ((k >= (sizeof key - n)) || default_add(ks, key, n + k, &count)) ? CF_TRUE
-                                                                            : CF_FALSE;
+    return ((k >= ((sizeof key) - n)) || default_add(ks, key, n + k, &count))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 static cf_bool element_defaults(cf_keyspace* ks, const cf_defset* ds,
@@ -636,13 +637,13 @@ cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err
         const cf_entry* e = cf_ks_at(ks, i);
 
         element_start(&m, e, (i != 0u) ? cf_ks_at(ks, i - 1u) : NULL);
-        while (element_next(ds, &m)) {
+        while (element_next(ds, &m) != CF_FALSE) {
             if (!element_defaults(ks, ds, &m, err)) {
                 return CF_FALSE;
             }
         }
         empty_start(empty_length(ks, ds, e, &room, &spare), CF_FALSE, &w);
-        while (empty_next(ks, ds, e, &w)) {
+        while (empty_next(ks, ds, e, &w) != CF_FALSE) {
             if (!element_defaults(ks, ds, &w.m, err)) {
                 return CF_FALSE;
             }
@@ -691,7 +692,7 @@ static void drop_others(cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
     for (c = e->chain; c != NULL; c = c->next) {
         if (cf_outcome_can_win(c->outcome) &&
             ((list != NULL) ? is_below(c, list)
-                            : ((c->flags & CF_CAND_DEFAULT) != 0u))) {
+                            : ((c->flags & (unsigned)CF_CAND_DEFAULT) != 0u))) {
             c->outcome = CF_OUT_TRUNCATED;
             c->reason  = (list != NULL) ? "of a list that a source above it replaces"
                                         : "of a list that has no length";
@@ -743,7 +744,7 @@ static cf_bool member_missed(const cf_keyspace* ks, const member_at* m, const cf
     const size_t n     = m->end + strlen(&d->key[m->patlen]) +
                          ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u);
 
-    return ((n > limit) || (n >= CF_KEY_MAX))
+    return ((n > limit) || (n >= (size_t)CF_KEY_MAX))
                ? cf_error_set(err, CF_E_KEY, d->key, at,
                               "a key of '%s' has %zu bytes here, and may have %zu",
                               d->key, n, limit)
@@ -793,6 +794,8 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
                    ((e == NULL) || (e->selected == NULL)) && !cfi_entry_failed(e)) {
             ok = cf_error_set(err, CF_E_REQUIRED, key, at,
                               "'%s' is required and has no value", key);
+        } else {
+            /* it has a value, or need have none */
         }
         if (!ok && !cfi_errors_keep(errors, err)) {
             return CF_FALSE;
@@ -829,7 +832,7 @@ static cf_bool table_whole(const cf_keyspace* ks, const cf_defset* ds,
     }
     *room -= (size_t)((cf_u64)count - (cf_u64)found);
     empty_start((cf_u64)count, CF_TRUE, &w);
-    while (empty_next(ks, ds, length, &w)) {
+    while (empty_next(ks, ds, length, &w) != CF_FALSE) {
         if (!element_whole(ks, ds, &w.m, open, length->selected->at, report, errors,
                            err)) {
             return CF_FALSE;
@@ -869,7 +872,7 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool op
             continue;
         }
         element_start(&m, e, before);
-        while (element_next(ds, &m)) {
+        while (element_next(ds, &m) != CF_FALSE) {
             if ((!shares(before, e->key, m.list + 1u) &&
                  !table_unmeasured(ks, &m, e, errors, err)) ||
                 !element_whole(ks, ds, &m, open, e->selected->at, report, errors,

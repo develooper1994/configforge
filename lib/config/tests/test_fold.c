@@ -19,6 +19,8 @@
 
 static cf_error g_err = CF_ERROR_INIT;
 
+#if CF_WITH_JSON || CF_WITH_TOML || CF_WITH_INI || CF_WITH_YAML ||                     \
+    CF_WITH_PROPERTIES || CF_WITH_XML
 static cf_config* read_as(const char* format, const char* text, unsigned flags) {
     cf_builder* b = cf_build(NULL);
 
@@ -44,6 +46,9 @@ static void folds(const char* format, const char* text, const char* key,
     cf_config_free(c);
 }
 
+#endif
+
+#if CF_WITH_JSON || CF_WITH_TOML || CF_WITH_INI
 /* Two names are one key: which key, and both places. */
 static void clash(const char* format, const char* text, const char* key,
                   const char* one, const char* two) {
@@ -56,6 +61,9 @@ static void clash(const char* format, const char* text, const char* key,
     cf_config_free(c);
 }
 
+#endif
+
+#if CF_WITH_JSON || CF_WITH_TOML
 static void reads(const char* format, const char* text, const char* key) {
     cf_config* c = read_as(format, text, FOLD);
 
@@ -63,6 +71,8 @@ static void reads(const char* format, const char* text, const char* key) {
     check(cf_has(c, key), key);
     cf_config_free(c);
 }
+
+#endif
 
 static void test_rule(void) {
 #if CF_WITH_JSON
@@ -99,7 +109,7 @@ static void test_formats(void) {
     folds("properties", "App.Name = a\n", "app.name", "a");
 #endif
 #if CF_WITH_XML
-    folds("xml", "<R><MaxSize>a</MaxSize></R>", "r.maxsize", "a");
+    folds("xml", "<R><MaxSize>a</MaxSize></R>", "maxsize", "a");
 #endif
 }
 

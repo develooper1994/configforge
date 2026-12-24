@@ -45,7 +45,7 @@
 /* A KLV key: a SMPTE universal label (ST 298), 16 bytes. */
 #define TLV_KEY 16u
 /* The digits of the longest tag there is, and a NUL. */
-#define TLV_HEX (2u * TLV_KEY + 1u)
+#define TLV_HEX ((2u * TLV_KEY) + 1u)
 
 static const char tlv_digits[] = "0123456789ABCDEF";
 
@@ -53,7 +53,8 @@ static const char tlv_digits[] = "0123456789ABCDEF";
    cf_fmt's %x takes an unsigned int, which may be 16 bits, so the digits
    are made here. */
 static void tlv_hex(char out[TLV_HEX], cf_u32 v, unsigned width) {
-    unsigned i, n = (width > 4u) ? 8u : width * 2u;
+    const unsigned n = (width > 4u) ? 8u : (width * 2u);
+    unsigned       i;
 
     for (i = 0; i < n; ++i) {
         out[i] = tlv_digits[(v >> (4u * (n - 1u - i))) & 0xFu];
@@ -346,7 +347,7 @@ static cf_bool tlv_check_set(const cf_tlv_layout* l, const cf_tlv_tag* t,
 /* Whether `t` is listed after `prev`, as it has to be. */
 static cf_bool tlv_ascends(const tlv_set* in, const cf_tlv_tag* prev,
                            const cf_tlv_tag* t) {
-    if (in->keyed) {
+    if (in->keyed != CF_FALSE) {
         return (memcmp(tlv_key_of(prev), tlv_key_of(t), TLV_KEY) < 0) ? CF_TRUE
                                                                       : CF_FALSE;
     }
@@ -361,7 +362,7 @@ static cf_bool tlv_check_tag(const cf_tlv_layout* l, const tlv_set* in,
     char before[TLV_HEX];
 
     tlv_show(hex, l, in, in->keyed ? tlv_key_of(t) : NULL, t->tag);
-    if (prev != NULL && !tlv_ascends(in, prev, t)) {
+    if ((prev != NULL) && !tlv_ascends(in, prev, t)) {
         tlv_show(before, l, in, in->keyed ? tlv_key_of(prev) : NULL, prev->tag);
         return cf_error_set(
             err, CF_E_DEFINITION, NULL, l->name,
@@ -495,8 +496,8 @@ static cf_bool tlv_check_table(const cf_tlv_layout* l, size_t n, tlv_level* path
         if (path[depth].in.keyed && !tlv_check_key(l, &tags[i], i, err)) {
             return CF_FALSE;
         }
-        if (!tlv_check_tag(l, &path[depth].in, &tags[i], (i > 0) ? &tags[i - 1] : NULL,
-                           err)) {
+        if (!tlv_check_tag(l, &path[depth].in, &tags[i],
+                           (i > 0u) ? &tags[i - 1u] : NULL, err)) {
             return CF_FALSE;
         }
         if (tags[i].type != CF_TLV_NEST) {
@@ -504,10 +505,10 @@ static cf_bool tlv_check_table(const cf_tlv_layout* l, size_t n, tlv_level* path
         }
         next.tags = tags[i].inner;
         next.in   = path[depth].in;
-        if (next.in.keyed) {
+        if (next.in.keyed != CF_FALSE) {
             (void)tlv_set_of(tlv_key_of(&tags[i]), &next.in);
         }
-        if (tlv_on_path(path, depth + 1, &next)) {
+        if (tlv_on_path(path, depth + 1, &next) != CF_FALSE) {
             continue;
         }
         if ((depth + 1) >= CF_MAX_DEPTH) {
@@ -633,8 +634,8 @@ static cf_bool tlv_check(const cf_tlv_layout* l, cf_error* err) {
                             "CF_TLV_SIMPLE or CF_TLV_KLV",
                             tlv_name(l), l->kind);
     }
-    if (l->kind == CF_TLV_KLV &&
-        (l->tag_width != 0 || l->length_width != 0 || l->order != 0)) {
+    if ((l->kind == CF_TLV_KLV) &&
+        ((l->tag_width != 0u) || (l->length_width != 0u) || (l->order != 0))) {
         return tlv_bad(err, l,
                        "KLV has no widths to set: its keys say them; leave tag_width, "
                        "length_width and order 0");
@@ -663,8 +664,8 @@ static cf_bool tlv_check(const cf_tlv_layout* l, cf_error* err) {
     if ((l->kind == CF_TLV_KLV) && ((l->flags & CF_TLV_END) != 0u)) {
         return tlv_bad(err, l, "KLV has no end tag");
     }
-    if ((l->flags & CF_TLV_PADDING) != 0 &&
-        (l->kind == CF_TLV_FIXED || l->kind == CF_TLV_KLV)) {
+    if (((l->flags & CF_TLV_PADDING) != 0u) &&
+        ((l->kind == CF_TLV_FIXED) || (l->kind == CF_TLV_KLV))) {
         return tlv_bad(err, l, "CF_TLV_PADDING is BER-TLV's and SIMPLE-TLV's");
     }
     if (((l->flags & CF_TLV_TAG_LOW) != 0u) && (m.tag_bits == 0u)) {
@@ -673,7 +674,7 @@ static cf_bool tlv_check(const cf_tlv_layout* l, cf_error* err) {
     if ((l->flags & CF_TLV_DER) != 0 && l->kind != CF_TLV_BER) {
         return tlv_bad(err, l, "CF_TLV_DER is BER-TLV's: its shortest forms");
     }
-    if ((l->flags & CF_TLV_END) != 0 && !tlv_fits(l, &path[0].in, l->end_tag)) {
+    if (((l->flags & CF_TLV_END) != 0u) && !tlv_fits(l, &path[0].in, l->end_tag)) {
         char hex[TLV_HEX];
         tlv_hex(hex, l->end_tag, 4u);
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
@@ -947,7 +948,7 @@ static cf_bool tlv_next(tlv_scan* s, size_t* at, size_t* end, cf_bool top) {
             return CF_FALSE;
         }
         from = *at;
-        seen = (*end - from > s->head) ? from + s->head : *end;
+        seen = ((*end - from) > s->head) ? (from + s->head) : *end;
         tlv_pad(s, at, seen);
     } while (*at != from);
     return CF_TRUE;
@@ -1020,7 +1021,7 @@ static cf_bool tlv_tag_read(tlv_scan* s, size_t* at, size_t end, tlv_head* h) {
     if (end - *at < w) {
         return tlv_tag_cut(s, *at, end);
     }
-    if (s->in.keyed) {
+    if (s->in.keyed != CF_FALSE) {
         h->tag = 0u;
         (void)memcpy(h->key, tlv_ptr(s, *at), TLV_KEY);
     } else {
@@ -1321,7 +1322,7 @@ static cf_bool tlv_nest(tlv_scan* s, const char* key, const cf_tlv_tag* tags,
     if (!s->out->begin_table(s->out->ctx, key, (key != NULL) ? strlen(key) : 0)) {
         return tlv_refused(s, start, key);
     }
-    if (around.keyed) {
+    if (around.keyed != CF_FALSE) {
         (void)tlv_set_of(h->key, &s->in); /* it is a set: the layout was checked */
     }
     if (!tlv_seq(s, at, at + n, tags, ntags, CF_FALSE)) {
@@ -1353,7 +1354,7 @@ static cf_bool tlv_unknown(tlv_scan* s, const tlv_head* h, const char* hex,
         s->ukey[4u + i] = (char)cf_to_lower((unsigned char)hex[i]);
     }
     s->ukey[4u + i] = '\0';
-    if (s->l->kind == CF_TLV_BER && tlv_ber_constructed(h->tag)) {
+    if ((s->l->kind == CF_TLV_BER) && tlv_ber_constructed(h->tag)) {
         return tlv_nest(s, s->ukey, NULL, 0, start, at, n, h);
     }
     return tlv_hexval(s, s->ukey, hex, start, p, n);
@@ -1850,7 +1851,10 @@ static cf_bool tlv_document(tlv_scan* s, size_t n) {
 static void tlv_begin(tlv_scan* s) {
     cfi_tlv_more_of(s->l, &s->more);
     tlv_set_top(s->l, &s->in);
-    s->head = (s->l->kind == CF_TLV_KLV) ? (size_t)TLV_HEAD_KLV : (size_t)TLV_HEAD;
+    s->head = TLV_HEAD;
+    if (s->l->kind == CF_TLV_KLV) {
+        s->head = TLV_HEAD_KLV;
+    }
 }
 
 static cf_bool tlv_decode(const cf_codec* self, const cf_blob* in,
