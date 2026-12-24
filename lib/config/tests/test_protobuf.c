@@ -591,6 +591,15 @@ static void test_orders(void) {
           "\x3A\x06\x08\x07\x12\x02\x08\x01\x3A\x02\x08\x08"
           "\x3A\x06\x08\x07\x12\x02\x10\x02",
           "i/8/{}\ni/7/y=2\n");
+    /* one that is replaced is read all the same, and what is wrong with it is said */
+    REFUSED(&c,
+            "\x1A\x06\x0A\x01\x61\x12\x01\x08"
+            "\x1A\x07\x0A\x01\x61\x12\x02\x08\x01",
+            "byte 7: ");
+    REFUSED(&c,
+            "\x1A\x07\x0A\x01\x61\x12\x02\x38\x01"
+            "\x1A\x07\x0A\x01\x61\x12\x02\x08\x01",
+            "a field numbered 7, which the message");
     /* the empty message that an entry leaves out is where the entry is */
     REFUSED(&c, "\x1A\x00\x22\x03\x0A\x01\x61", "byte 4: a message without 'x'");
 

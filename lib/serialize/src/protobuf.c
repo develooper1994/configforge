@@ -601,6 +601,9 @@ struct pb_scan {
     unsigned*              names; /* and the definitions' by their full names */
     unsigned               cnames;
     char                   key[32]; /* a map's, when it is a number */
+    const cf_doc_sink*     out;     /* the document's, while `mute` is in its place */
+    cf_doc_sink            mute;
+    int                    muted; /* the map in which that is so */
 };
 
 /* Room for one more after the `n` of `*cap` at `old`, each of `each` bytes: `old`, or
@@ -1547,6 +1550,50 @@ static cf_bool pb_gather(pb_scan* s, unsigned type, unsigned first, cf_bool one)
     return (required == t->required) ? CF_TRUE : pb_missing(s, t, s->items[first].at);
 }
 
+/* A sink that takes everything and keeps nothing, for an entry of a map that a later
+   one replaces: it is read as any other, so that what is wrong with it is said. */
+static cf_bool pb_mute_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                              cf_bool textual, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    (void)at;
+    return CF_TRUE;
+}
+
+static cf_bool pb_mute_begin(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool pb_mute_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+/* The map that is open gives an entry to nobody. */
+static void pb_mute(pb_scan* s) {
+    if (s->out == NULL) {
+        const size_t has  = s->b.out->size;
+        const size_t size = (has < sizeof s->mute) ? has : sizeof s->mute;
+
+        (void)memset(&s->mute, 0, sizeof s->mute);
+        (void)memcpy(&s->mute, s->b.out, size);
+        s->mute.size        = size;
+        s->mute.scalar      = pb_mute_scalar;
+        s->mute.begin_table = pb_mute_begin;
+        s->mute.begin_array = pb_mute_begin;
+        s->mute.end         = pb_mute_end;
+        s->out              = s->b.out;
+        s->b.out            = &s->mute;
+        s->muted            = s->depth;
+    }
+}
+
 /* A container more, at the byte `at`. */
 static pb_open* pb_push(pb_scan* s, pb_state state, size_t at, const char* name,
                         size_t nlen) {
@@ -1609,7 +1656,8 @@ static pb_rec pb_raw_key(const pb_scan* s, unsigned i) {
 }
 
 /* Of the entries of a map from the item `first` that have one key, all but the last are
-   left out: it is not joined to them, as two pieces of a message are. */
+   marked as given to nobody: it is not joined to them, as two pieces of a message are.
+ */
 static cf_bool pb_latest(pb_scan* s, unsigned first) {
     unsigned n = 0u;
     unsigned i;
@@ -1644,7 +1692,7 @@ static cf_bool pb_latest(pb_scan* s, unsigned first) {
                 ((key.u == 0u) || ((was.p == NULL) && (key.p == NULL)) ||
                  ((was.p != NULL) && (key.p != NULL) &&
                   (memcmp(was.p, key.p, (size_t)key.u) == 0)))) {
-                s->items[s->marks[k]].wire = PB_END; /* which no value has */
+                s->items[s->marks[k]].wire = PB_END; /* which no entry has */
                 met                        = CF_TRUE;
             } else {
                 k = (k + 1u) & (s->cmarks - 1u);
@@ -1773,12 +1821,12 @@ static cf_bool pb_entry(pb_scan* s, pb_open* o, cf_bool* done) {
     size_t          nlen  = 0u;
     unsigned        i     = o->item;
 
-    while ((i != 0u) && (s->items[i].wire == PB_END)) { /* a later one has its key */
-        i = s->items[i].next;
-    }
     if (i == 0u) {
         *done = CF_TRUE;
         return CF_TRUE;
+    }
+    if (s->items[i].wire == PB_END) { /* a later one has its key */
+        pb_mute(s);
     }
     o->item = s->items[i].next;
     key     = &s->fields[s->types[type].first];
@@ -1852,6 +1900,10 @@ static cf_bool pb_step(pb_scan* s) {
         --s->depth;
         if (!s->b.out->end(s->b.out->ctx)) {
             return cfi_bin_unrecorded(&s->b);
+        }
+        if ((s->out != NULL) && (s->depth == s->muted)) {
+            s->b.out = s->out;
+            s->out   = NULL;
         }
     }
     return CF_TRUE;
