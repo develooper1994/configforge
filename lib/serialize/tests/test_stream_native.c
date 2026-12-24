@@ -1262,6 +1262,81 @@ static void test_ubjson(bytes* b) {
 
 #endif /* CF_WITH_UBJSON */
 
+#if CF_WITH_STREAM && CF_WITH_SMILE
+
+/* ------------------------------------------------------------------ *
+ * Smile
+ * ------------------------------------------------------------------ */
+
+static void test_smile_short(bytes* b) {
+    static const char doc[] =
+        ":)\n\3\xfa\x80s\xfa\x83port\x24\2\xbd\x81hi\xf8\x40x\x80\xc3\xa9\1\xf9"
+        "\xfb\x80n\x21\x80t\x23\x80l\xe4long\xfc\x80L\x25\1\0\0\0\0\0\x80\x34name"
+        "\xfc\xc5\x80o\xfa\x40\2\x41\x42zzz\xfb\xfb\xff";
+    const cf_codec* c = cf_codec_by_name("smile");
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "smile: every kind of value");
+    every_failure(c, b, "smile: a read that fails at each byte");
+    every_change(c, b, "smile: each byte changed, and a cut at each");
+    byte(b, 0xFFu);
+    same(c, b, "data after the document", "smile: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "smile: nothing");
+}
+
+static void test_smile_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("smile");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, few = 0, i;
+
+    for (at = 1u; at <= 4u; ++at) {
+        b->n = 0;
+        put(b, ":)\n\3\xfa", 5u);
+        byte(b, 0x80u + ((unsigned)at - 1u));
+        fill(b, "k", at);
+        byte(b, 0xE4u);
+        fill(b, "\xf0\x9d\x84\x9e", n);
+        put(b, "\xfc\x34", 2u);
+        fill(b, "key", WINDOW + 7u);
+        put(b, "\xfc\xc2\xfb", 3u);
+        same(c, b, NULL, "smile: a string and a name longer than the window");
+        cuts(c, b, "smile: and cut");
+    }
+    /* Shared strings outlive the windows they came in. */
+    b->n = 0;
+    put(b, ":)\n\3\xfa\x80k\xf8", 8u);
+    for (i = 0; i < 31u; ++i) {
+        put(b, "\x43shr", 4u);
+        byte(b, (unsigned)'a' + (unsigned)(i % 26u));
+    }
+    for (i = 0; i < WINDOW * 2u; ++i) {
+        byte(b, 1u + (unsigned)(i % 31u));
+    }
+    put(b, "\xf9\xfb", 2u);
+    same(c, b, NULL, "smile: texts by their numbers, windows later");
+    cuts(c, b, "smile: and those cut");
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        put(b, ":)\n\3\xfa\x80k\xf8\xfa\x81kk\x41vv\xfb", 16u);
+        fill(b, "\xfa\x41\1\xfb", at * 4u);
+        put(b, "\xf9\xfb", 2u);
+        took = held(c, b, "smile: an array of objects of one shared name");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "smile: more items hold no more");
+    }
+}
+
+static void test_smile(bytes* b) {
+    test_smile_short(b);
+    test_smile_long(b);
+}
+
+#endif /* CF_WITH_SMILE */
+
 #if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
@@ -1511,6 +1586,9 @@ int main(void) {
 #endif
 #if CF_WITH_UBJSON
         test_ubjson(&b);
+#endif
+#if CF_WITH_SMILE
+        test_smile(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

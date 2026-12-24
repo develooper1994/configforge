@@ -345,6 +345,7 @@ What each profile sets:
 | `CF_WITH_MSGPACK` | on | on | off | on | off | off | on |
 | `CF_WITH_BSON` | on | on | off | on | off | off | on |
 | `CF_WITH_UBJSON` | on | on | off | on | off | off | on |
+| `CF_WITH_SMILE` | on | on | off | on | off | off | on |
 | `CF_WITH_TLV` | on | on | on | on | off | off | on |
 | `CF_WITH_COMPOSE` | on | on | off | off | off | off | on |
 | `CF_WITH_COMPRESS` | on | off | off | off | off | off | on |
@@ -411,10 +412,10 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_WITH_INSITU` `CF_WITH_JSON` `CF_WITH_LAZY` `CF_WITH_LIVE`
 `CF_WITH_LZ4` `CF_WITH_LZMA` `CF_WITH_MSGPACK` `CF_WITH_PATTERN`
 `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_REAL`
-`CF_WITH_REPORT` `CF_WITH_SCHEMA` `CF_WITH_SQLITE` `CF_WITH_STREAM`
-`CF_WITH_TEXT_FORMATS` `CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_UBJSON`
-`CF_WITH_WRITEBACK` `CF_WITH_XML` `CF_WITH_YAML` `CF_WITH_ZLIB`
-`CF_WITH_ZSTD` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
+`CF_WITH_REPORT` `CF_WITH_SCHEMA` `CF_WITH_SMILE` `CF_WITH_SQLITE`
+`CF_WITH_STREAM` `CF_WITH_TEXT_FORMATS` `CF_WITH_TLV` `CF_WITH_TOML`
+`CF_WITH_UBJSON` `CF_WITH_WRITEBACK` `CF_WITH_XML` `CF_WITH_YAML`
+`CF_WITH_ZLIB` `CF_WITH_ZSTD` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
 `CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->

@@ -408,6 +408,25 @@ static void test_ubjson_not_detected(void) {
 #endif
 }
 
+/* Smile has a header of its own, whose flags no text has. */
+static void test_smile_detected(void) {
+#if CF_WITH_SMILE
+    static const char doc[]  = ":)\n\1\xfa\x80k\xc2\xfb";
+    static const char text[] = ":)\nkey: 1\n";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "smile") == 0, "3a 29 0a 01 is Smile");
+    cf_blob_mem(&blob, text, sizeof text - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "smile") != 0, "a text of a smiley is not");
+#endif
+}
+
 static void test_document(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b;
@@ -829,6 +848,7 @@ int main(void) {
     test_msgpack_not_detected();
     test_bson_not_detected();
     test_ubjson_not_detected();
+    test_smile_detected();
 #ifdef DETECT_DOC
     test_source_says();
 #else

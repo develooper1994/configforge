@@ -61,22 +61,12 @@ static cf_bool bs_head(bs_enc* e, unsigned type, const char* name, size_t n) {
    as $${, which the length counts. */
 static cf_bool bs_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape) {
     const size_t extra = (escape != CF_FALSE) ? cf_text_ref_count(p, n) : 0u;
-    size_t       from  = 0;
 
     if (((cf_u64)n + (cf_u64)extra) >= (cf_u64)BS_LENGTH_MAX) {
         return CF_FALSE;
     }
     bs_put(out, (cf_u64)n + (cf_u64)extra + 1u, 4u);
-    if (extra != 0u) {
-        size_t i;
-
-        for (i = cf_text_ref_next(p, n, 0); i < n; i = cf_text_ref_next(p, n, i + 1u)) {
-            cf_sink_write(out, &p[from], i + 1u - from);
-            cf_sink_putc(out, '$');
-            from = i + 1u;
-        }
-    }
-    cf_sink_write(out, &p[from], n - from);
+    cfi_sink_text_refs(out, p, n, extra);
     cf_sink_putc(out, '\0');
     return CF_TRUE;
 }

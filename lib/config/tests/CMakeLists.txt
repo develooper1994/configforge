@@ -103,6 +103,7 @@ set(CF_UNIT_TESTS
     test_msgpack
     test_bson
     test_ubjson
+    test_smile
     test_tlv
     test_compose
     test_kinds
@@ -178,6 +179,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
 endif()
 
 cf_unit_tests(${CF_UNIT_TESTS})
+
+# Jackson's document with more shared names than a table holds.
+target_compile_definitions(
+  test_smile
+  PRIVATE
+    CF_TEST_SMILE_MANY="${PROJECT_SOURCE_DIR}/tests/fixtures/smile/many.smile")
 
 # test_busy holds a store as another writer does, with a connection of its own.
 if(CF_WITH_SQLITE)

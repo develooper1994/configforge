@@ -51,6 +51,9 @@ static void test_select(void) {
 #if CF_WITH_UBJSON
     check(has_name(got, n, "ubjson"), "binary: UBJSON");
 #endif
+#if CF_WITH_SMILE
+    check(has_name(got, n, "smile"), "binary: SMILE");
+#endif
     check(!has_name(got, n, "json"), "binary: not JSON");
     for (i = 0; i < n; ++i) {
         check(got[i] != NULL && (got[i]->caps & CF_CODEC_BINARY) != 0,

@@ -910,11 +910,12 @@ a log.
 | MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; byte strings, extension types and the timestamp refused by name (D-141) |
 | BSON | `CF_WITH_BSON` | the same model; ObjectId, datetime, byte strings and the other database types refused by name (D-142) |
 | UBJSON | `CF_WITH_UBJSON` | the same model; the high-precision number refused by name (D-142) |
+| Smile | `CF_WITH_SMILE` | the same model; shared names and texts are read; big integers, big decimals and byte strings refused by name (D-142) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
-MessagePack, BSON, UBJSON, TLV). JSON belongs to neither. An embedded build that reads only
+MessagePack, BSON, UBJSON, Smile, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
@@ -2012,7 +2013,7 @@ if (!cf_docedit_commit(e, &err)) {
 
 A file that another program wrote in the meantime is not overwritten: commit
 says so, and the program opens it again. A NULL `e` is refused by every call, so one test at commit is enough. JSON,
-JSON5, TOML, YAML, INI, `.properties`, CBOR, MessagePack, BSON and UBJSON are edited, and a
+JSON5, TOML, YAML, INI, `.properties`, CBOR, MessagePack, BSON, UBJSON and Smile are edited, and a
 TLV document through its layout's codec. This is a file and not a
 configuration: no contract types the value and no policy is asked; what is held
 to one is `cf_edit`'s. `cf_docedit_bytes` does the same on bytes in memory, for

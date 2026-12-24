@@ -773,6 +773,16 @@ static const char g_ubjson[] =
     "L\0\0\0\1\0\0\0\0i\1u[$U#i\3\1\2\xff"
     "i\1#[#i\2ZNFi\1o{$i#i\2i\1x\1i\1y\2i\1b[$T#U\2}";
 
+/* Smile: each kind of token, a shared name and a shared text, and the end mark. */
+static const char g_smile[] =
+    ":)\n\3\xfa\x80s\xfa\x83port\x24\2\xbd\x90\x81hi\xf8\x40x\x80\xc3\xa9\1\xf9\xfb"
+    "\x80n\x21\x80t\x23\x80"
+    "f\x22\x80r\x28\3\x7d\0\0\0"
+    "\x80"
+    "d\x29\0\x3f\x78\x66\x33\x19\x4c\x66\x33\x1a"
+    "\x80l\xe4long\xfc\x80L\x25\1\0\0\0\0\0\x80\x34name\xfc\xc5\xc0\xc3\xa9\x20"
+    "\x80o\xfa\x40\2\xfb\xfb\xff";
+
 /* MessagePack: a map 16 holding a member of each kind the reader takes -
    nested fixmap and fixarray, str 8, nil, the booleans, int 8, uint 32,
    both floats, array 16, map 32 and a negative fixint (X-1). */
@@ -929,6 +939,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("msgpack", &v);
         feed_codec("bson", &v);
         feed_codec("ubjson", &v);
+        feed_codec("smile", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -951,6 +962,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("msgpack", &v);
         feed_codec("bson", &v);
         feed_codec("ubjson", &v);
+        feed_codec("smile", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -1080,6 +1092,7 @@ int main(void) {
     write_seed("seed_msgpack", (const char*)g_msgpack, sizeof g_msgpack);
     write_seed("seed_bson", (const char*)g_bson, sizeof g_bson);
     write_seed("seed_ubjson", g_ubjson, sizeof g_ubjson - 1u);
+    write_seed("seed_smile", g_smile, sizeof g_smile - 1u);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_der", (const char*)g_der, sizeof g_der);
@@ -1148,6 +1161,8 @@ int main(int argc, char** argv) {
     fuzz_bytes(cf_codec_by_name("bson"), g_bson, sizeof g_bson);
     fuzz_bytes(cf_codec_by_name("ubjson"), (const unsigned char*)g_ubjson,
                sizeof g_ubjson - 1u);
+    fuzz_bytes(cf_codec_by_name("smile"), (const unsigned char*)g_smile,
+               sizeof g_smile - 1u);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
     seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");

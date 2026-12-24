@@ -48,6 +48,9 @@ extern const cf_codec cf_codec_bson;
 #if CF_WITH_UBJSON
 extern const cf_codec cf_codec_ubjson;
 #endif
+#if CF_WITH_SMILE
+extern const cf_codec cf_codec_smile;
+#endif
 
 static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_INI
@@ -80,6 +83,9 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_UBJSON
     &cf_codec_ubjson,
+#endif
+#if CF_WITH_SMILE
+    &cf_codec_smile,
 #endif
     NULL};
 
@@ -481,6 +487,8 @@ static const cf_format_info cf_formats[] = {
      NO_LIMIT, DEPTH_MAX},
     {"bson", ".bson", "CF_WITH_BSON", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"ubjson", ".ubj;.ubjson", "CF_WITH_UBJSON", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
+     DEPTH_MAX},
+    {"smile", ".smile;.sml", "CF_WITH_SMILE", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 

@@ -185,6 +185,11 @@ static int look_at(const char* p, size_t n) {
         (unsigned char)p[2] == 0xF7) {
         return 4;
     }
+    /* Smile's header, whose flags are a control byte: YAML's ":)" has text there. */
+    if (n >= 4 && p[0] == ':' && p[1] == ')' && p[2] == '\n' &&
+        ((unsigned char)p[3] & 0xF8u) == 0u) {
+        return 5;
+    }
     if (n >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&
         (unsigned char)p[2] == 0xBF) {
         i = 3;

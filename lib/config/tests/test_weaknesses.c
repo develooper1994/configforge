@@ -1188,6 +1188,8 @@ static void kw_82_libcbor_declared(void) {
                "{i\1"
                "a[$i#l\x7F\xFF\xFF\xFF",
                KW_ANY, "KW-82: and in UBJSON");
+    KW_REFUSED("smile", ":)\n\1\xfa\x33\xff\xc2\xfb", KW_ANY,
+               "KW-82: and a name's number past those that Smile has seen");
 }
 
 static void kw_83_libcbor_nesting(void) {

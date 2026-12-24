@@ -237,6 +237,7 @@ static void no_overflow(void) {
         no_emits(c, "msgpack", NULL);
         no_emits(c, "bson", NULL);
         no_emits(c, "ubjson", NULL);
+        no_emits(c, "smile", NULL);
 
         /* a derived configuration has the literal still */
         d = cf_derive(c, "test", more, 1, &err);

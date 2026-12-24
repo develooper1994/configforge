@@ -57,6 +57,9 @@
 #ifndef CF_WITH_UBJSON
 #define CF_WITH_UBJSON 1
 #endif
+#ifndef CF_WITH_SMILE
+#define CF_WITH_SMILE 1
+#endif
 #ifndef CF_WITH_TLV
 #define CF_WITH_TLV 1
 #endif

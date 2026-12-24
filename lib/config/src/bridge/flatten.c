@@ -862,6 +862,11 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
             return cfi_ubjson_decode_writeback(blob, sink, err);
         }
 #endif
+#if CF_WITH_SMILE
+        if (codec == cf_codec_by_name("smile")) {
+            return cfi_smile_decode_writeback(blob, sink, err);
+        }
+#endif
     }
 #else
     (void)writeback;

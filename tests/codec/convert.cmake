@@ -3,7 +3,7 @@
 # its own inputs.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DCBOR=ON|OFF
-#   -DMSGPACK=ON|OFF  -DBSON=ON|OFF  -DUBJSON=ON|OFF
+#   -DMSGPACK=ON|OFF  -DBSON=ON|OFF  -DUBJSON=ON|OFF  -DSMILE=ON|OFF
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -661,7 +661,7 @@ if(BSON)
   endif()
 endif()
 
-# And UBJSON (X-2).
+# And UBJSON (X-3).
 if(UBJSON)
   cv_case(
     ubjson_to
@@ -707,6 +707,55 @@ if(UBJSON)
                           ${WORK}/piped.ubjson RESULT_VARIABLE same)
   if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
     message(FATAL_ERROR "ubjson: standard output is not the file's bytes")
+  endif()
+endif()
+
+# And Smile (X-4).
+if(SMILE)
+  cv_case(
+    smile_to
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    smile
+    --out
+    a.smile)
+  cv_case(
+    smile_back
+    0
+    "^$"
+    convert
+    a.smile
+    --to
+    json
+    --out
+    smile_back.json)
+  cv_case(
+    smile_same
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    json
+    --out
+    smile_same.json)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/smile_back.json
+                          ${WORK}/smile_same.json RESULT_VARIABLE same)
+  if(NOT same EQUAL 0)
+    message(FATAL_ERROR "smile: the round trip is not the same bytes")
+  endif()
+  execute_process(
+    COMMAND ${CODEC} convert a.json --to smile
+    WORKING_DIRECTORY ${WORK}
+    OUTPUT_FILE ${WORK}/piped.smile
+    RESULT_VARIABLE rc)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/a.smile
+                          ${WORK}/piped.smile RESULT_VARIABLE same)
+  if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
+    message(FATAL_ERROR "smile: standard output is not the file's bytes")
   endif()
 endif()
 

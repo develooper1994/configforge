@@ -49,6 +49,8 @@ static void test_listed(void) {
           "bson as built");
     check(cf_has_feature("ubjson") == (CF_WITH_UBJSON ? CF_TRUE : CF_FALSE),
           "ubjson as built");
+    check(cf_has_feature("smile") == (CF_WITH_SMILE ? CF_TRUE : CF_FALSE),
+          "smile as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");

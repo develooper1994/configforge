@@ -27,8 +27,8 @@ static void check(int ok, const char* what) {
     }
 }
 
-static const char* const g_writers[] = {"ini",  "json",    "json5", "toml",  "yaml",
-                                        "cbor", "msgpack", "bson",  "ubjson"};
+static const char* const g_writers[] = {"ini",  "json",    "json5", "toml",   "yaml",
+                                        "cbor", "msgpack", "bson",  "ubjson", "smile"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -297,6 +297,17 @@ static void deep(const char* format, size_t count) {
         put("{i\1ki\1");
         for (i = 0; i <= count; ++i) {
             put("}");
+        }
+    } else if (strcmp(format, "smile") == 0) {
+        put(":)\n");
+        put_bytes("\0", 1u);
+        for (i = 0; i <= count; ++i) {
+            put((i == count) ? "\xfa\x80k\xc2"
+                             : "\xfa\x80"
+                               "a");
+        }
+        for (i = 0; i <= count; ++i) {
+            put("\xfb");
         }
     } else if (strcmp(format, "xml") == 0) {
         put("<r>");

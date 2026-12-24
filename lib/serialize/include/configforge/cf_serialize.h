@@ -279,6 +279,12 @@ cf_bool cfi_ubjson_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
                                     cf_error* err);
 #endif
 
+#if CF_WITH_SMILE && CF_WITH_EMIT
+/* The same for SMILE. */
+cf_bool cfi_smile_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                   cf_error* err);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
@@ -457,6 +463,10 @@ enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
    binary integer has none: CF_FALSE, and nothing is written, as for a text
    that is no number. */
 cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n);
+
+/* The bytes of a text, each ${ in it as $${ when `extra` is not 0: cf_text_ref_count
+   of them, which a format whose length comes first has counted already. */
+void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra);
 #endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build
