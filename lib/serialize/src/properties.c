@@ -179,7 +179,7 @@ static cf_bool prop_line_ends(const char* p, size_t n, size_t* i, unsigned* stat
         }
     }
     *i = k;
-    return (cf_bool)(k < n);
+    return (k < n) ? CF_TRUE : CF_FALSE;
 }
 
 /* The document, its text at s->t. */

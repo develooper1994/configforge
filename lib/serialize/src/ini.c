@@ -334,7 +334,7 @@ static cf_bool ini_names_seen(const char* after, const char* eq) {
 static cf_bool ini_line_ends(const char* p, size_t n, size_t* i, unsigned* state) {
     (void)state;
     *i = (size_t)(ini_lf_end(p + *i, p + n) - p);
-    return (cf_bool)(*i < n);
+    return (*i < n) ? CF_TRUE : CF_FALSE;
 }
 
 /* The document, its text at s->t. */

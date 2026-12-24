@@ -34,14 +34,12 @@ static cf_u32 esc_hex(const char* p, const char* end, size_t n, size_t* bad) {
     size_t       k;
 
     for (k = 0; k < want; ++k) {
-        const unsigned char c     = (unsigned char)p[k];
-        const unsigned      digit = (unsigned)c - (unsigned)'0';
-        const unsigned      alpha = ((unsigned)c | 0x20u) - (unsigned)'a';
+        const unsigned c = (unsigned)(unsigned char)p[k];
 
-        if (digit <= 9u) {
-            v = (v << 4) | (cf_u32)digit;
-        } else if (alpha <= 5u) {
-            v = (v << 4) | (cf_u32)(alpha + 10u);
+        if ((c >= 0x30u) && (c <= 0x39u)) { /* 0 to 9 */
+            v = (v << 4) | (c & 0x0Fu);
+        } else if (((c | 0x20u) >= 0x61u) && ((c | 0x20u) <= 0x66u)) { /* a to f */
+            v = (v << 4) | ((c & 0x0Fu) + 9u);
         } else {
             break;
         }

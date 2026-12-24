@@ -8050,7 +8050,7 @@ CF_API void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_esc_decode` (lib/text/src/escape.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/escape.c#L58).
+Implementation: [`cf_text_esc_decode` (lib/text/src/escape.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/escape.c#L56).
 
 Decodes the escape whose letter is at p (the byte after the
 backslash), reading nothing at or past end. Moves nothing.
@@ -8061,7 +8061,7 @@ CF_API size_t cf_text_escape(const cf_text_escaper* e, cf_u32 cp, char out[8]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_escape` (lib/text/src/escape.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/escape.c#L155).
+Implementation: [`cf_text_escape` (lib/text/src/escape.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/escape.c#L153).
 
 The escape for cp into out (at most 6 bytes are written; out holds
 8) and its length, or 0 when cp is written as it is.

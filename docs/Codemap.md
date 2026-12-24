@@ -3479,10 +3479,10 @@
 - cfi_encoding_mark 10-27
 `lib/text/src/escape.c`
 - esc_in 19-26
-- esc_hex 30-51
-- esc_fail 53-56
-- cf_text_esc_decode 58-153
-- cf_text_escape 155-185
+- esc_hex 30-49
+- esc_fail 51-54
+- cf_text_esc_decode 56-151
+- cf_text_escape 153-183
 `lib/text/src/fail.c`
 - cf_text_fail_at 13-32
 - cf_text_fail 34-46
