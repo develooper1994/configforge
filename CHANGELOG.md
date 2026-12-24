@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.5.0 — unreleased
+## 2.5.0 — 2026-12-24
 
 ### Added
 
@@ -45,10 +45,13 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - The library compiles for WebAssembly (wasm32-wasi) again, and the toolchain file gives a program 1 MiB of stack
 - C++: the header compiles without exceptions (`-fno-exceptions`); `cf::Live`'s callbacks made it refuse from C++11 on
+- Python: `setting(..., range=(5, 5))` permits 5 alone; a range whose ends are equal was taken for none
+
+### Security
+
 - `configforge codec get` compares a key with the whole of a name, one with a NUL in it too, and gives the later of two members of one name, which is the one a configuration has
 - `configforge codec`, `doctor` and `diff` show a control character in a name of a document, U+0080 to U+009F too, as `\x1b` or `\xc2\x80` in the paths of a dump and in every message: a terminal may obey one, and a line's end began a line of its own
 - Names that differ only where the hash of the readers' tables did not reach no longer share a bucket: a document made of them was read in time that grew with their square
-- Python: `setting(..., range=(5, 5))` permits 5 alone; a range whose ends are equal was taken for none
 
 ## 2.4.1 — 2026-12-24
 
