@@ -310,7 +310,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-9
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (2c88dd7a)
 * **Organiser's answers** (2026-11-27): no open choice; the card's decisions stand (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_HOCON`, `lib/serialize/src/hocon.c`, `cf_codec_hocon`, `"hocon"`, `".conf"` is INI's (the `ini` row of `cf_formats[]`, `lib/serialize/src/codec.c:321`: `.ini;.cfg;.conf`), so HOCON's extension is `".hocon"` only and an `application.conf` is read by name (`cf_codec_by_name("hocon")`), as a TLV codec is; `test_hocon.c`; fuzz number 24 (utf8 seed too); read only, caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS`.
   * **Read**: the root braces may be omitted; `//` and `#` comments; keys unquoted (any run of characters not in `$"{}[]:=,+#`, the caret, the question mark, `!@*&\` and not whitespace), quoted, or a path `a.b."c d"` that nests tables (`a.b : 1` is `a` containing `b`); the separator `:` or `=` or none before `{`; commas or newlines between members and items, with one trailing comma allowed; values: JSON's (numbers keep their JSON grammar: an unquoted `1.5e3` is a real, `0x10` is **text**, as the specification has it), `true`, `false`, `null`, strings quoted with JSON escapes, `"""` multi-line strings (no escapes), unquoted strings; arrays and objects. **Concatenation** on one line: adjacent strings, numbers, booleans and null join as a string (`foo bar` is the text `foo bar`, whitespace between kept; a number next to a string is text); two arrays join into one array; two objects merge; any other mix is refused "values of different kinds cannot be joined" (`CF_REASON_STRUCTURE`).
