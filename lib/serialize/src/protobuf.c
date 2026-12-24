@@ -598,6 +598,8 @@ struct pb_scan {
     cf_u64                 turn;
     unsigned*              marks; /* a table by a hash, for as long as it is asked */
     unsigned               cmarks;
+    struct pb_keyed*       keys; /* the entries of a map, as long */
+    unsigned               ckeys;
     unsigned*              names; /* and the definitions' by their full names */
     unsigned               cnames;
     char                   key[32]; /* a map's, when it is a number */
@@ -1655,12 +1657,69 @@ static pb_rec pb_raw_key(const pb_scan* s, unsigned i) {
     return key;
 }
 
+/* An entry of a map by its key. */
+typedef struct pb_keyed {
+    const unsigned char* p; /* the key, a text's; of a number NULL */
+    cf_u64               u; /* its length, or the number */
+    unsigned             item;
+} pb_keyed;
+
+/* Below 0, 0 or above it, as `a`'s key is before, is, or is after `b`'s. One that is
+   not there is 0, and the empty text. */
+static int pb_key_order(const pb_keyed* a, const pb_keyed* b) {
+    if (a->u != b->u) {
+        return (a->u < b->u) ? -1 : 1;
+    }
+    return ((a->u == 0u) || (a->p == NULL) || (b->p == NULL))
+               ? 0
+               : memcmp(a->p, b->p, (size_t)a->u);
+}
+
+/* The `n` entries of `of` by their keys, those of one in the order they came, as
+   pb_merge has numbers. */
+static const pb_keyed* pb_key_merge(pb_keyed* of, unsigned n) {
+    pb_keyed* from = of;
+    pb_keyed* to   = &of[n];
+    unsigned  run  = 1u;
+
+    while (run < n) {
+        pb_keyed* const was = from;
+        unsigned        i   = 0u;
+
+        while (i < n) {
+            const unsigned mid = ((n - i) > run) ? (i + run) : n;
+            const unsigned end = ((n - mid) > run) ? (mid + run) : n;
+            unsigned       a   = i;
+            unsigned       b   = mid;
+
+            while (i < end) {
+                if ((b == end) ||
+                    ((a < mid) && (pb_key_order(&from[a], &from[b]) <= 0))) {
+                    to[i] = from[a];
+                    ++a;
+                } else {
+                    to[i] = from[b];
+                    ++b;
+                }
+                ++i;
+            }
+        }
+        from = to;
+        to   = was;
+        run  = (run > (n / 2u)) ? n : (run * 2u);
+    }
+    return from;
+}
+
 /* Of the entries of a map from the item `first` that have one key, all but the last are
    marked as given to nobody: it is not joined to them, as two pieces of a message are.
- */
+   Each key is read once, and they are put in order, not in a table by a hash: the
+   document chooses them. */
 static cf_bool pb_latest(pb_scan* s, unsigned first) {
-    unsigned n = 0u;
-    unsigned i;
+    const pb_keyed* by;
+    unsigned        n     = 0u;
+    cf_bool         apart = CF_TRUE; /* each after the one before it, as most are */
+    unsigned        i;
 
     for (i = first; i != 0u; i = s->items[i].next) {
         ++n;
@@ -1668,37 +1727,33 @@ static cf_bool pb_latest(pb_scan* s, unsigned first) {
     if (n < 2u) {
         return CF_TRUE;
     }
-    s->marks = pb_slots(s, s->marks, n, &s->cmarks);
-    if (s->marks == NULL) {
-        return CF_FALSE;
+    if ((s->keys == NULL) || (n > s->ckeys)) {
+        s->keys = (pb_keyed*)pb_again(s, n, 2u * sizeof *s->keys);
+        if (s->keys == NULL) {
+            return CF_FALSE;
+        }
+        s->ckeys = n;
     }
+    n = 0u;
     for (i = first; i != 0u; i = s->items[i].next) {
         const pb_rec key = pb_raw_key(s, i);
-        unsigned     k   = 0u; /* of a key that is not there, and of the empty text */
-        cf_bool      met = CF_FALSE;
 
-        if (key.p != NULL) {
-            k = (unsigned)pb_hash(2166136261u, (const char*)key.p, (size_t)key.u);
-        } else {
-            k = (unsigned)((((key.u ^ (key.u >> 32)) & (cf_u64)PB_U32_MAX) *
-                            2654435761u) >>
-                           32);
+        s->keys[n].p    = key.p;
+        s->keys[n].u    = key.u;
+        s->keys[n].item = i;
+        if ((n != 0u) && (pb_key_order(&s->keys[n - 1u], &s->keys[n]) >= 0)) {
+            apart = CF_FALSE;
         }
-        k = (key.u != 0u) ? (k & (s->cmarks - 1u)) : 0u;
-        while ((s->marks[k] != 0u) && (met == CF_FALSE)) {
-            const pb_rec was = pb_raw_key(s, s->marks[k]);
-
-            if ((was.u == key.u) &&
-                ((key.u == 0u) || ((was.p == NULL) && (key.p == NULL)) ||
-                 ((was.p != NULL) && (key.p != NULL) &&
-                  (memcmp(was.p, key.p, (size_t)key.u) == 0)))) {
-                s->items[s->marks[k]].wire = PB_END; /* which no entry has */
-                met                        = CF_TRUE;
-            } else {
-                k = (k + 1u) & (s->cmarks - 1u);
-            }
+        ++n;
+    }
+    if (apart != CF_FALSE) {
+        return CF_TRUE;
+    }
+    by = pb_key_merge(s->keys, n);
+    for (i = 1u; i < n; ++i) {
+        if (pb_key_order(&by[i - 1u], &by[i]) == 0) {
+            s->items[by[i - 1u].item].wire = PB_END; /* as no entry has */
         }
-        s->marks[k] = i;
     }
     return CF_TRUE;
 }

@@ -16,6 +16,7 @@
 
 #include "configforge/cf_compress.h"
 #include "configforge/cf_port.h"
+#include "../say.h"
 
 #include <stdlib.h>
 #include <zdict.h>
@@ -144,7 +145,8 @@ static int tr_make(const tr_set* s, size_t size, const char* out) {
                 ZDICT_getErrorName(n));
         rc = 1;
     } else if (out_file_write(out, dict, n, &err) != 0) {
-        fprintf(stderr, "codec: cannot write %s: %s\n", out, err.message);
+        fprintf(stderr, "codec: cannot write %s: ", out);
+        tool_line(stderr, err.message);
         cf_error_clear(&err);
         rc = 2;
     } else if (tr_worth(s, dict, n, &with, &without)) {

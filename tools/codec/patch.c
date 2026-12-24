@@ -6,6 +6,7 @@
 #include "codec.h"
 #include "edit_out.h"
 #include "edit_tree.h"
+#include "../say.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -264,9 +265,9 @@ static int pt_apply(pt_args* a, cv_tree* t) {
             rc = pt_set(t, op, &err);
         }
         if (rc != 0) {
-            fprintf(stderr, "patch: operation %lu, %s %s: %s\n",
-                    (unsigned long)(i + 1u), pt_options[op->kind], op->path,
-                    err.message);
+            fprintf(stderr, "patch: operation %lu, %s %s: ", (unsigned long)(i + 1u),
+                    pt_options[op->kind], op->path);
+            tool_line(stderr, err.message);
             return rc;
         }
     }
@@ -335,7 +336,8 @@ static int pt_patch(pt_args* a, cf_arena* ar) {
     codec_notes(pt_cmd, a->out.codec, from, a->in);
     rc = cv_read(ar, &blob, from, &t, &err);
     if (rc != 0) {
-        fprintf(stderr, "patch: %s\n", err.message);
+        fputs("patch: ", stderr);
+        tool_line(stderr, err.message);
         return rc;
     }
     rc = pt_apply(a, &t);

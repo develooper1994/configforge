@@ -3391,60 +3391,63 @@
 - struct pb_item 542-547
 - struct pb_have 550-554
 - enum pb_state 556-570
-- struct pb_scan 572-607
-- pb_room 611-639
-- pb_slots 643-661
-- pb_keep 663-673
-- pb_senseless 676-679
-- pb_called 682-707
-- pb_table 710-726
-- pb_names 729-745
-- pb_refer 748-781
-- pb_legacy 785-803
-- pb_typed 806-811
-- pb_field_of 814-883
-- pb_choices 886-901
-- struct pb_order 904-907
-- pb_again 910-914
-- pb_merge 919-950
-- pb_sorted 953-982
-- pb_apart 986-1010
-- pb_is_entry 1013-1024
-- pb_load_message 1026-1089
-- pb_narrow 1092-1100
-- pb_symbol_of 1103-1139
-- pb_ranked 1142-1171
-- pb_load_enum 1173-1199
-- pb_load 1202-1218
-- pb_fail 1224-1226
-- pb_wire 1229-1236
-- pb_integer 1239-1278
-- pb_string 1281-1284
-- pb_enum 1287-1306
-- pb_boolean 1308-1314
-- pb_emit 1317-1365
-- pb_find 1373-1400
-- pb_message_kind 1402-1404
-- pb_fits 1408-1415
-- pb_has 1418-1449
-- pb_unknown 1451-1460
-- pb_join 1463-1495
-- pb_missing 1498-1509
-- pb_gather 1513-1551
-- pb_mute_scalar 1555-1564
-- pb_mute_begin 1566-1571
-- pb_mute_end 1573-1576
-- pb_mute 1579-1595
-- pb_push 1598-1619
-- pb_enter 1623-1637
-- pb_raw_key 1640-1656
-- pb_latest 1661-1704
-- pb_give 1707-1734
-- pb_element 1737-1777
-- pb_key 1780-1807
-- pb_entry 1811-1872
-- pb_step 1875-1910
-- cfi_protobuf_decode 1912-1952
+- struct pb_scan 572-609
+- pb_room 613-641
+- pb_slots 645-663
+- pb_keep 665-675
+- pb_senseless 678-681
+- pb_called 684-709
+- pb_table 712-728
+- pb_names 731-747
+- pb_refer 750-783
+- pb_legacy 787-805
+- pb_typed 808-813
+- pb_field_of 816-885
+- pb_choices 888-903
+- struct pb_order 906-909
+- pb_again 912-916
+- pb_merge 921-952
+- pb_sorted 955-984
+- pb_apart 988-1012
+- pb_is_entry 1015-1026
+- pb_load_message 1028-1091
+- pb_narrow 1094-1102
+- pb_symbol_of 1105-1141
+- pb_ranked 1144-1173
+- pb_load_enum 1175-1201
+- pb_load 1204-1220
+- pb_fail 1226-1228
+- pb_wire 1231-1238
+- pb_integer 1241-1280
+- pb_string 1283-1286
+- pb_enum 1289-1308
+- pb_boolean 1310-1316
+- pb_emit 1319-1367
+- pb_find 1375-1402
+- pb_message_kind 1404-1406
+- pb_fits 1410-1417
+- pb_has 1420-1451
+- pb_unknown 1453-1462
+- pb_join 1465-1497
+- pb_missing 1500-1511
+- pb_gather 1515-1553
+- pb_mute_scalar 1557-1566
+- pb_mute_begin 1568-1573
+- pb_mute_end 1575-1578
+- pb_mute 1581-1597
+- pb_push 1600-1621
+- pb_enter 1625-1639
+- pb_raw_key 1642-1658
+- struct pb_keyed 1661-1665
+- pb_key_order 1669-1676
+- pb_key_merge 1680-1712
+- pb_latest 1718-1759
+- pb_give 1762-1789
+- pb_element 1792-1832
+- pb_key 1835-1862
+- pb_entry 1866-1927
+- pb_step 1930-1965
+- cfi_protobuf_decode 1967-2007
 `lib/serialize/src/schema_codec.c`
 - typedef sc_decode 15
 - sc_reader 19-39
@@ -4121,7 +4124,7 @@
 - hash_step 37-43
 - hash_word 46-51
 - hash_half 54-59
-- cf_text_hash 64-84
+- cf_text_hash 66-87
 `lib/text/src/hex.c`
 - cf_text_hex_value 7-18
 `lib/text/src/place.c`
@@ -4209,26 +4212,26 @@
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
-- struct cb_args 15-21
-- cb_rule 23-34
-- cb_parse 37-74
-- cb_read 77-96
-- cb_conflicts 100-113
-- cb_merge 115-156
-- codec_combine 158-185
+- struct cb_args 16-22
+- cb_rule 24-35
+- cb_parse 38-75
+- cb_read 78-98
+- cb_conflicts 102-115
+- cb_merge 117-158
+- codec_combine 160-187
 `tools/codec/convert.c`
-- struct cv_say 20-23
-- struct cv_args 25-33
-- cv_parse 38-70
-- cv_has_comments 73-84
-- cv_compact_ok 87-93
-- codec_notes 95-109
-- cv_what 112-145
-- cv_print 148-158
-- codec_writes 161-171
-- codec_losses 173-191
-- cv_report 195-223
-- codec_convert 225-295
+- struct cv_say 21-24
+- struct cv_args 26-34
+- cv_parse 39-71
+- cv_has_comments 74-85
+- cv_compact_ok 88-94
+- codec_notes 96-110
+- cv_what 113-146
+- cv_print 149-159
+- codec_writes 162-172
+- codec_losses 174-192
+- cv_report 196-227
+- codec_convert 229-299
 `tools/codec/convert_core.c`
 - struct cv_check 44-56
 - struct cv_out 61-69
@@ -4283,60 +4286,60 @@
 - struct cv_node 20-38
 - struct cv_tree 41-55
 `tools/codec/detect.c`
-- ignore_value_text 17-22
-- keep_table 27-32
-- keep_scalar 34-43
-- keep_end 45-48
-- lend_text 50-52
-- lend_work 54-56
-- check_strict_json 59-73
-- read_stdin 86-121
-- codec_named 123-140
-- codec_read 142-200
-- codec_detect 202-241
-- codec_check 243-321
+- ignore_value_text 18-23
+- keep_table 28-33
+- keep_scalar 35-44
+- keep_end 46-49
+- lend_text 51-53
+- lend_work 55-57
+- check_strict_json 60-74
+- read_stdin 87-122
+- codec_named 124-141
+- codec_read 143-201
+- codec_detect 203-242
+- codec_check 244-323
 `tools/codec/dump.c`
-- struct dp_frame 31-36
-- struct dp_ctx 38-47
-- dp_out_n 51-55
-- dp_out_s 57-59
-- dp_out_c 61-65
-- dp_put 69-84
-- dp_member 88-100
-- dp_path 102-111
-- dp_open 113-135
-- dp_table 137-139
-- dp_array 141-143
-- dp_quoted 146-196
-- dp_scalar 198-234
-- dp_end 236-245
-- dp_text 248-250
-- dp_work 252-254
-- dp_args 258-281
-- dp_run 286-307
-- codec_dump 309-349
-- dp_raw 353-360
-- codec_textconv 362-417
+- struct dp_frame 32-37
+- struct dp_ctx 39-48
+- dp_out_n 52-56
+- dp_out_s 58-60
+- dp_out_c 62-66
+- dp_put 70-85
+- dp_member 89-101
+- dp_escaped 106-160
+- dp_path 162-171
+- dp_open 173-195
+- dp_table 197-199
+- dp_array 201-203
+- dp_scalar 205-243
+- dp_end 245-254
+- dp_text 257-259
+- dp_work 261-263
+- dp_args 267-290
+- dp_run 295-316
+- codec_dump 318-359
+- dp_raw 363-370
+- codec_textconv 372-428
 `tools/codec/edit.c`
-- enum ed_op 21-32
-- ed_parse 42-74
-- ed_find 78-109
-- ed_get 111-134
-- ed_type 139-154
-- ed_value 157-179
-- ed_change 182-230
-- ed_run 232-272
-- codec_get 274-276
-- codec_set 278-280
-- codec_unset 282-284
-- codec_uncomment 286-288
+- enum ed_op 22-33
+- ed_parse 43-75
+- ed_find 80-111
+- ed_get 113-136
+- ed_type 141-156
+- ed_value 159-181
+- ed_change 184-233
+- ed_run 235-276
+- codec_get 278-280
+- codec_set 282-284
+- codec_unset 286-288
+- codec_uncomment 290-292
 `tools/codec/edit_out.c`
-- eo_depth 12-14
-- eo_format 16-56
-- eo_may 58-64
-- eo_make 66-91
-- eo_back 94-109
-- eo_publish 111-142
+- eo_depth 13-15
+- eo_format 17-57
+- eo_may 59-65
+- eo_make 67-94
+- eo_back 97-112
+- eo_publish 114-146
 `tools/codec/edit_out.h`
 - struct eo_file 11-21
 `tools/codec/edit_tree.c`
@@ -4385,16 +4388,16 @@
 - formats_usage 155-160
 - codec_formats 162-265
 `tools/codec/packed.c`
-- pk_find 20-29
-- pk_shown 32-39
-- codec_unpack 41-90
-- pk_packer 92-97
-- codec_pack_method 99-121
-- codec_pack 123-137
-- pk_named 143-163
-- codec_pack_method 165-180
-- codec_pack 183-189
-- codec_unpack 191-199
+- pk_find 21-30
+- pk_shown 33-40
+- codec_unpack 42-92
+- pk_packer 94-99
+- codec_pack_method 101-123
+- codec_pack 125-140
+- pk_named 146-166
+- codec_pack_method 168-183
+- codec_pack 186-192
+- codec_unpack 194-202
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58
@@ -4403,50 +4406,50 @@
 - pr_lost 88-102
 - codec_pairs 104-170
 `tools/codec/patch.c`
-- enum pt_kind 15-26
-- struct pt_args 28-37
-- pt_add 41-57
-- pt_flag 59-70
-- pt_option 73-96
-- pt_parse 98-129
-- pt_type 134-146
-- pt_is_one 151-173
-- pt_json 176-210
-- pt_set 212-246
-- pt_apply 250-274
-- pt_say 277-296
-- pt_target 300-317
-- pt_patch 319-353
-- codec_patch 355-377
+- enum pt_kind 16-27
+- struct pt_args 29-38
+- pt_add 42-58
+- pt_flag 60-71
+- pt_option 74-97
+- pt_parse 99-130
+- pt_type 135-147
+- pt_is_one 152-174
+- pt_json 177-211
+- pt_set 213-247
+- pt_apply 251-275
+- pt_say 278-297
+- pt_target 301-318
+- pt_patch 320-355
+- codec_patch 357-379
 `tools/codec/recode.c`
-- rc_usage 19-24
-- rc_is_utf16 26-31
-- rc_place 36-59
-- rc_refuse 63-88
-- rc_utf32 90-96
-- rc_check 100-123
-- rc_recode 126-152
-- codec_recode 154-228
+- rc_usage 20-25
+- rc_is_utf16 27-32
+- rc_place 37-60
+- rc_refuse 64-89
+- rc_utf32 91-97
+- rc_check 101-125
+- rc_recode 128-154
+- codec_recode 156-230
 `tools/codec/split.c`
-- struct sp_part 17-21
-- struct sp_args 23-31
-- sp_add 34-59
-- sp_parse 62-112
-- sp_places 116-143
-- sp_find 146-169
-- sp_apart 172-201
-- sp_split 203-256
-- codec_split 258-281
+- struct sp_part 18-22
+- struct sp_args 24-32
+- sp_add 35-60
+- sp_parse 63-113
+- sp_places 117-144
+- sp_find 147-171
+- sp_apart 174-203
+- sp_split 205-259
+- codec_split 261-284
 `tools/codec/train.c`
-- struct tr_set 29-35
-- tr_usage 37-40
-- tr_no_room 42-45
-- tr_size 48-59
-- tr_add 62-97
-- tr_worth 101-126
-- tr_make 128-160
-- codec_train 162-210
-- codec_train 214-219
+- struct tr_set 30-36
+- tr_usage 38-41
+- tr_no_room 43-46
+- tr_size 49-60
+- tr_add 63-98
+- tr_worth 102-127
+- tr_make 129-162
+- codec_train 164-212
+- codec_train 216-221
 `tools/codec/value_arg.c`
 - codec_value_as 13-47
 - codec_reads_as 49-66
@@ -4490,10 +4493,10 @@
 - alias_path 187-218
 - front_alias_open 220-229
 - make_dirs 232-242
-- alias_real 246-259
-- alias_new 263-279
-- front_alias_write 281-325
-- typedef front_run_posix_unused 329
+- alias_real 247-263
+- alias_new 268-289
+- front_alias_write 291-336
+- typedef front_run_posix_unused 340
 `tools/configforge/run_win32.c`
 - out_of_memory 29-32
 - cannot_run 34-37
@@ -4515,82 +4518,84 @@
 - front_has 412-420
 - alias_path 429-450
 - front_alias_open 452-460
-- front_alias_write 462-491
-- typedef front_run_win32_unused 495
+- alias_real 463-487
+- alias_beside 490-500
+- front_alias_write 502-544
+- typedef front_run_win32_unused 548
 `tools/control.h`
 - tool_is_control 12-23
 `tools/diff/main.c`
-- struct seg 19-22
-- struct node 25-29
-- struct array_item 34-37
-- struct entry 39-48
-- struct side 50-68
-- reserve_work 70-81
-- reserve_text 83-85
-- copy_span 87-93
-- make_node 95-104
-- make_name 107-114
-- append_entry 117-133
-- begin_table 135-182
-- record_indexed 185-190
-- begin_array 192-227
-- end_container 229-258
-- copy_value 260-267
-- scalar 269-297
-- seg_order 300-312
-- path_order 317-335
-- key_order 337-339
-- entry_order 341-349
-- next_key 351-357
-- no_repeated_tables 361-377
-- keep_last 383-422
-- read_side 424-481
-- refused_input 485-490
-- write_segment 492-518
-- path_segments 521-525
-- entry_def 529-551
-- unit_value 555-562
-- write_head 569-582
-- write_change 584-596
-- value_equal 598-606
-- entry_equal 608-634
-- value_refused 639-648
-- flags_for_def 652-676
-- entry_flags 678-680
-- compare 682-713
-- usage 715-721
-- write_drift 730-787
-- drift 791-905
-- run_all 907-948
-- tool_main 950-1029
+- struct seg 20-23
+- struct node 26-30
+- struct array_item 35-38
+- struct entry 40-49
+- struct side 51-69
+- reserve_work 71-82
+- reserve_text 84-86
+- copy_span 88-94
+- make_node 96-105
+- make_name 108-115
+- append_entry 118-134
+- begin_table 136-183
+- record_indexed 186-191
+- begin_array 193-228
+- end_container 230-259
+- copy_value 261-268
+- scalar 270-298
+- seg_order 301-313
+- path_order 318-336
+- key_order 338-340
+- entry_order 342-350
+- next_key 352-358
+- no_repeated_tables 362-378
+- keep_last 384-423
+- read_side 425-482
+- refused_input 486-491
+- write_segment 493-519
+- path_segments 522-526
+- entry_def 530-552
+- unit_value 556-563
+- write_head 570-583
+- write_change 585-597
+- value_equal 599-607
+- entry_equal 609-635
+- value_refused 640-649
+- flags_for_def 653-677
+- entry_flags 679-681
+- compare 683-714
+- usage 716-722
+- write_drift 731-788
+- drift 792-906
+- run_all 908-949
+- tool_main 951-1030
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
-- text_field 49-74
-- baseline_stale 76-90
-- sarif_text 92-104
-- sarif_quote 106-110
-- sarif_level 112-116
-- predicted_note 118-122
-- print_predicted_notes 124-133
-- print_sarif 135-217
-- md_cell 228-251
-- print_markdown 256-315
-- print_text 317-326
-- cand_line 334-345
-- type_field 349-355
-- cmd_dump 357-390
-- cmd_explain 392-422
-- usage 424-481
-- load 484-491
-- read_list 500-568
-- doctor_command 570-610
-- tool_main 612-614
-- run 616-858
+- text_field 51-79
+- baseline_stale 81-95
+- sarif_text 97-109
+- sarif_quote 111-115
+- sarif_level 117-121
+- predicted_note 123-127
+- print_predicted_notes 129-138
+- print_sarif 140-222
+- md_cell 233-256
+- print_markdown 261-320
+- print_text 322-331
+- cand_line 339-350
+- type_field 354-360
+- cmd_dump 362-395
+- cmd_explain 397-427
+- usage 429-486
+- load 489-497
+- read_list 506-574
+- doctor_command 576-616
+- tool_main 618-620
+- run 622-867
 `tools/doctor/dotnet.c`
-- dotnet_usage 49-58
-- dotnet_kind 61-80
-- dotnet_provider 86-110
-- doctor_import_dotnet 112-332
+- dotnet_usage 50-59
+- dotnet_kind 62-81
+- dotnet_provider 87-111
+- doctor_import_dotnet 113-334
 `tools/doctor/engine.c`
 - text_at 29-61
 - flag_at 67-78
@@ -4731,10 +4736,10 @@
 - gate_stops 21-26
 - cf_doctor_live_check 35-78
 `tools/doctor/git.c`
-- git_scope 47-55
-- git_origin 61-78
-- git_usage 80-89
-- doctor_import_git 91-265
+- git_scope 48-56
+- git_origin 62-79
+- git_usage 81-90
+- doctor_import_git 92-267
 `tools/doctor/include/configforge/cf_doctor.h`
 - #define CONFIGFORGE_CF_DOCTOR_H 31
 - #define CF_DOCTOR_API 42
@@ -4777,24 +4782,24 @@
 - pull_network 700-747
 - doctor_pull 752-794
 `tools/doctor/spring.c`
-- struct spring_scan 39-60
-- spring_note_skip 62-68
-- spring_origin 73-85
-- spring_property 88-106
-- spring_table 108-137
-- spring_array 139-151
-- spring_scalar 153-186
-- spring_end 188-204
-- spring_kind 209-224
-- spring_read_all 226-252
-- spring_reserve_text 254-256
-- spring_usage 258-267
-- doctor_import_spring 269-374
+- struct spring_scan 40-61
+- spring_note_skip 63-69
+- spring_origin 74-86
+- spring_property 89-107
+- spring_table 109-138
+- spring_array 140-152
+- spring_scalar 154-187
+- spring_end 189-205
+- spring_kind 210-225
+- spring_read_all 227-253
+- spring_reserve_text 255-257
+- spring_usage 259-268
+- doctor_import_spring 270-376
 `tools/doctor/systemd.c`
-- systemd_usage 57-66
-- systemd_space 68-70
-- systemd_key 73-89
-- doctor_import_systemd 91-316
+- systemd_usage 58-67
+- systemd_space 69-71
+- systemd_key 74-90
+- doctor_import_systemd 92-318
 `tools/gen/build.c`
 - build_usage 36-46
 - gen_error_print 48-56
@@ -5458,6 +5463,8 @@
 - name_items 1398-1418
 - bind_sort 1421-1442
 - q_bind 1444-1509
+`tools/say.h`
+- tool_line 15-27
 `tools/stdout_done.h`
 - tool_stdout_done 12-18
 `docs/Architecture.md`

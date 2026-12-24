@@ -7,6 +7,7 @@
 #include "edit_out.h"
 #include "edit_tree.h"
 #include "../out_file.h"
+#include "../say.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -155,7 +156,8 @@ static int sp_find(sp_args* a, const cv_tree* t) {
             continue;
         }
         if (et_find(t, p->path, &p->node, &err) != 0) {
-            fprintf(stderr, "split: %s\n", err.message);
+            fputs("split: ", stderr);
+            tool_line(stderr, err.message);
             return 2;
         }
         for (j = 0; j < i; ++j) {
@@ -229,7 +231,8 @@ static int sp_split(sp_args* a, cf_arena* ar) {
     }
     rc = cv_read(ar, &blob, from, &t, &err);
     if (rc != 0) {
-        fprintf(stderr, "split: %s\n", err.message);
+        fputs("split: ", stderr);
+        tool_line(stderr, err.message);
         return rc;
     }
     rc = sp_find(a, &t);

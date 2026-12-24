@@ -472,9 +472,12 @@ class Loading(unittest.TestCase):
         class Five:
             x: list[Annotated[int, cf.Range(5, 5)]]
             zero: list[Annotated[int, cf.Range(0, 0)]] = dataclasses.field(default_factory=list)
+            y: int = cf.setting("y", 7, range=(7, 7))
+            z: list[int] = cf.setting("z", None, range=(3, 3))
 
         self.assertEqual(cf.load(Five, app="app", argv=["app", "--x=5"]).x, [5])
-        for bad in (["--x=1"], ["--x=5", "--zero=1"]):
+        for bad in (["--x=1"], ["--x=5", "--zero=1"], ["--x=5", "--y=1"],
+                    ["--x=5", "--z=1"]):
             with self.assertRaises(cf.Error):
                 cf.load(Five, app="app", argv=["app", *bad])
 

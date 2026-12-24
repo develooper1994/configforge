@@ -6,6 +6,7 @@
 #include "configforge/cf_define.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
+#include "../say.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -936,8 +937,8 @@ static int run_all(int argc, char** argv) {
         arena        = cf_arena_new(NULL, 0);
         if (arena == NULL || !cf_defset_init(&ds, arena, 0) ||
             !cf_defset_schema_file(&ds, schema, &err)) {
-            (void)fprintf(stderr, "diff: schema refused: %s\n",
-                          arena == NULL ? "cannot start" : err.message);
+            (void)fputs("diff: schema refused: ", stderr);
+            tool_line(stderr, arena == NULL ? "cannot start" : err.message);
             cf_arena_free(arena);
             return 2;
         }
@@ -1006,8 +1007,8 @@ int tool_main(int argc, char** argv) {
         schema_arena = cf_arena_new(NULL, 0);
         if (schema_arena == NULL || !cf_defset_init(&ds, schema_arena, 0) ||
             !cf_defset_schema_file(&ds, schema, &err)) {
-            (void)fprintf(stderr, "diff: schema refused: %s\n",
-                          schema_arena == NULL ? "cannot start" : err.message);
+            (void)fputs("diff: schema refused: ", stderr);
+            tool_line(stderr, schema_arena == NULL ? "cannot start" : err.message);
             cf_arena_free(schema_arena);
             return 2;
         }

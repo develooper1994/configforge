@@ -242,10 +242,13 @@ static void make_dirs(char* path) {
 }
 
 /* The file at `path` past every link, malloc'd, or NULL when it is not there; one that
-   a link names, which is not there yet, is made. */
-static char* alias_real(const char* path) {
+   a link names, which is not there yet, is made, and where it cannot be, `*lost`: the
+   link is not to be written over. */
+static char* alias_real(const char* path, int* lost) {
     struct stat st;
     char*       real = realpath(path, NULL);
+
+    *lost = 0;
 
     if (real == NULL && lstat(path, &st) == 0 && S_ISLNK(st.st_mode)) {
         const int fd = open(path, O_WRONLY | O_CREAT, 0600);
@@ -254,21 +257,28 @@ static char* alias_real(const char* path) {
             (void)close(fd);
             real = realpath(path, NULL);
         }
+        *lost = (real == NULL) ? 1 : 0;
     }
     return real;
 }
 
-/* The file at `made`, new, with the permissions of the one at `real`; of none, the
-   user's alone, for an argument may be a secret. */
+/* The file at `made`, new, with the permissions and the owner of the one at `real`; of
+   none, the user's alone, for an argument may be a secret. A group that cannot be kept
+   is not given to another. */
 static FILE* alias_new(const char* made, const char* real) {
-    struct stat  st;
-    const mode_t mode = (stat(real, &st) == 0) ? (st.st_mode & 0777) : 0600;
-    FILE*        f    = NULL;
-    int          fd;
+    struct stat st;
+    const int   was  = (stat(real, &st) == 0) ? 1 : 0;
+    mode_t      mode = (was != 0) ? (st.st_mode & 0777) : 0600;
+    FILE*       f    = NULL;
+    int         fd;
 
     (void)remove(made); /* what an earlier run that was stopped left */
     fd = open(made, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (fd >= 0) {
+        if (was != 0 && fchown(fd, st.st_uid, st.st_gid) != 0 &&
+            fchown(fd, (uid_t)-1, st.st_gid) != 0) {
+            mode &= (mode_t)~070;
+        }
         f = (fchmod(fd, mode) == 0) ? fdopen(fd, "wb") : NULL;
         if (f == NULL) {
             (void)close(fd);
@@ -285,6 +295,7 @@ int front_alias_write(const char* text, size_t n) {
     char*             made     = NULL;
     FILE*             f        = NULL;
     int               ok       = 0;
+    int               lost     = 0;
     size_t            to;
 
     if (path == NULL) {
@@ -296,13 +307,13 @@ int front_alias_write(const char* text, size_t n) {
     make_dirs(path);
     /* A link to the file, as those who keep their dot files in one place have it,
        stays one. */
-    real = alias_real(path);
+    real = alias_real(path, &lost);
     if (real == NULL) {
         real = path;
         path = NULL;
     }
     to   = strlen(real);
-    made = (char*)malloc(to + sizeof suffix);
+    made = (lost == 0) ? (char*)malloc(to + sizeof suffix) : NULL;
     if (made != NULL) {
         memcpy(made, real, to);
         memcpy(made + to, suffix, sizeof suffix);

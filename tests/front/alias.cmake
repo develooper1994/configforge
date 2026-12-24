@@ -126,6 +126,18 @@ if(CMAKE_HOST_UNIX AND SH)
   al(0 "" "-" alias set tj -- codec)
   sh("test -h \"$1\"")
   is("tj\n\tcodec\n")
+  # What it names cannot be made: that is said, and the link is still there.
+  sh("rm \"$1\" && ln -s no-such-directory/aliases \"$1\"")
+  al(2 "" "cannot write" alias set tj -- codec)
+  sh("test -h \"$1\" && rm \"$1\"")
+  # Root's change of a user's file leaves it the user's.
+  execute_process(COMMAND id -u OUTPUT_VARIABLE uid OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if("${uid}" STREQUAL "0")
+    al(0 "" "-" alias set tj -- codec)
+    sh("chown 65534:65533 \"$1\"")
+    al(0 "" "-" alias set tk -- codec)
+    sh("ls -ln \"$1\" | grep -q '65534 *65533'")
+  endif()
 endif()
 
 # One in the directory it runs in is no file of the user's.

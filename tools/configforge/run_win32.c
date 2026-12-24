@@ -459,15 +459,68 @@ FILE* front_alias_open(int* none) {
     return f;
 }
 
+/* The file at `path` past every link, malloc'd, or NULL when there is none. */
+static wchar_t* alias_real(const wchar_t* path) {
+    const HANDLE h =
+        CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    wchar_t* real = NULL;
+    DWORD    n;
+
+    if (h == INVALID_HANDLE_VALUE) {
+        return NULL;
+    }
+    n = GetFinalPathNameByHandleW(h, NULL, 0, 0);
+    if (n != 0) {
+        real = (wchar_t*)malloc(((size_t)n + 1u) * sizeof *real);
+    }
+    if (real != NULL) {
+        const DWORD got = GetFinalPathNameByHandleW(h, real, n + 1u, 0);
+
+        if (got == 0 || got > n) {
+            free(real);
+            real = NULL;
+        }
+    }
+    (void)CloseHandle(h);
+    return real;
+}
+
+/* `path` with ".new" after it, malloc'd, or NULL. */
+static wchar_t* alias_beside(const wchar_t* path) {
+    static const wchar_t suffix[] = L".new";
+    const size_t         n        = wcslen(path);
+    wchar_t* made = (wchar_t*)malloc((n + 1u) * sizeof *made + sizeof suffix);
+
+    if (made != NULL) {
+        wmemcpy(made, path, n);
+        wmemcpy(made + n, suffix, sizeof suffix / sizeof suffix[0]);
+    }
+    return made;
+}
+
 int front_alias_write(const char* text, size_t n) {
     wchar_t* dir  = alias_path(L"\\configforge");
     wchar_t* path = alias_path(L"\\configforge\\aliases");
-    wchar_t* made = alias_path(L"\\configforge\\aliases.new");
+    wchar_t* made = NULL;
     FILE*    f    = NULL;
     int      ok   = 0;
 
-    if (dir != NULL && path != NULL && made != NULL) {
+    if (dir != NULL && path != NULL) {
+        wchar_t* real;
+
         (void)CreateDirectoryW(dir, NULL); /* what is there already is no error */
+        /* A link to the file stays one, and so does one that leads nowhere. */
+        real = alias_real(path);
+        if (real != NULL) {
+            free(path);
+            path = real;
+        }
+        if (real != NULL || GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
+            made = alias_beside(path);
+        }
+    }
+    if (made != NULL) {
         f = _wfopen(made, L"wb");
     }
     if (f != NULL) {

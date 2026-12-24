@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "codec_output.h"
+#include "../say.h"
 
 typedef enum ed_op { ED_GET, ED_SET, ED_UNSET, ED_UNCOMMENT } ed_op;
 
@@ -74,7 +75,8 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
 }
 
 /* The node at `key` under `n`: names joined by '.', elements by their index. Of two
-   the later, which is the one that a configuration has. */
+   the later, which is the one that a configuration has; an array takes the place of
+   what was there, and with it the elements that it has not. */
 static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
     const size_t       left  = strlen(key);
     const cf_dom_node* found = NULL;
@@ -100,7 +102,7 @@ static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
             if (key[len] == '.') {
                 at = ed_find(m, key + len + 1);
             }
-            if (at != NULL) {
+            if (at != NULL || (key[len] == '.' && cf_dom_kind(m) == CF_DOM_ARRAY)) {
                 found = at;
             }
         }
@@ -204,7 +206,8 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
     if (!((op == ED_UNCOMMENT)
               ? cfi_docedit_bare(c, ed, in, NULL, 0u, NULL, &out, &n, &err)
               : cfi_docedit(c, ed, in, &ch, 1u, NULL, &out, &n, &err))) {
-        fprintf(stderr, "%s: %s\n", cmds[op], err.message);
+        fprintf(stderr, "%s: ", cmds[op]);
+        tool_line(stderr, err.message);
         /* The document reads, so a source's error is the check's. */
         return (err.code == (int)CF_E_MEMORY)   ? 2
                : (err.code == (int)CF_E_SOURCE) ? 3
@@ -257,7 +260,8 @@ static int ed_run(int argc, char** argv, ed_op op) {
     if (rc == 0) {
         dom = cf_dom_read(c, &blob, NULL, &err);
         if (dom == NULL) {
-            fprintf(stderr, "codec: %s\n", err.message);
+            fputs("codec: ", stderr);
+            tool_line(stderr, err.message);
             codec_report(&err);
             rc = 1;
         }

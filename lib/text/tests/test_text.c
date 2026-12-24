@@ -206,6 +206,35 @@ static void test_hash(void) {
     check(worst <= 24u, "hash: one byte's difference reaches the low bits");
 }
 
+/* Names of a word whose two halves are one, that differ in two bytes of each: with
+   whatever seed, the 1024 of them do not share a bucket. */
+static void test_hash_halves(void) {
+    static unsigned short bucket[1024];
+    const size_t          half = sizeof(size_t) / 2u;
+    char                  name[sizeof(size_t)];
+    unsigned              worst = 0;
+    unsigned              from;
+    unsigned              i;
+
+    for (from = 0; from < 4u; ++from) { /* by either end of a half, with two seeds */
+        const size_t seed = cf_text_seed(name) + from;
+        const size_t at   = ((from & 1u) != 0u) ? 0u : (half - 2u);
+
+        memset(bucket, 0, sizeof bucket);
+        memset(name, 'k', sizeof name);
+        for (i = 0; i < 1024u; ++i) {
+            size_t b;
+
+            name[at] = name[half + at] = (char)(0x40u + (i & 31u));
+            name[at + 1u] = name[half + at + 1u] = (char)(0x40u + (i >> 5));
+            b = cf_text_hash(seed, name, sizeof name) & 1023u;
+            ++bucket[b];
+            worst = (bucket[b] > worst) ? bucket[b] : worst;
+        }
+    }
+    check(worst <= 32u, "hash: equal halves do not cancel");
+}
+
 static void test_encoding_mark(void) {
     static const struct {
         const char* p;
@@ -243,6 +272,7 @@ int main(void) {
     test_encode();
     test_hex();
     test_hash();
+    test_hash_halves();
     test_encoding_mark();
     return cf_test_done();
 }

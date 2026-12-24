@@ -209,7 +209,7 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
     if spec:
         out.flags |= spec.flags
         out.doc = spec.doc
-        if spec.range and spec.range[0] != spec.range[1]:
+        if spec.range is not None:
             out.min, out.max = spec.range
     for e in extras:
         if isinstance(e, Range):

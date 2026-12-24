@@ -137,6 +137,10 @@ if(JSON)
   file(WRITE ${WORK}/two.json "{\"a\": 1, \"b\": {\"x\": 1, \"x\": 2}, \"a\": 3}")
   ed(0 "3\n" "^$" get two.json a)
   ed(0 "2\n" "^$" get two.json b.x)
+  # A later array takes the place of the one before it, with all its elements.
+  file(WRITE ${WORK}/arrays.json "{\"a\": [1, 2, 3], \"a\": [9]}")
+  ed(0 "9\n" "^$" get arrays.json a.0)
+  ed(1 "" "key not found: a.2" get arrays.json a.2)
 endif()
 if(KDL)
   file(WRITE ${WORK}/two.kdl "a 1\na 2\nb x=1 x=2\n")
@@ -146,6 +150,12 @@ if(KDL)
   string(REPEAT "x" 100000 long)
   file(WRITE ${WORK}/nul.kdl "\"a\\u{0}${long}\" 1\n")
   ed(1 "" "key not found: a" get nul.kdl a)
+endif()
+
+# A message that quotes a name shows what a terminal would obey.
+if(TOML)
+  file(WRITE ${WORK}/esc.toml "\"\\u001b[31m\" = 1\n\"\\u001b[31m\" = 2\n")
+  ed(1 "" "x1b.31m' is already defined" get esc.toml a)
 endif()
 
 # The usage of each.

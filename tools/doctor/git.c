@@ -35,6 +35,7 @@
 #include <string.h>
 
 #include "adapters.h"
+#include "../say.h"
 
 #define GIT_SCOPES 5
 
@@ -220,7 +221,8 @@ int doctor_import_git(int argc, char** argv) {
             /* In the arena, because a definition keeps its key. */
             const char* key = cf_arena_dup(ar, e->key, e->keylen);
             if (key == NULL || !cf_def_text(&ds, key, NULL, CF_SENSITIVE, &err)) {
-                fprintf(stderr, "doctor: %s\n", err.message);
+                fputs("doctor: ", stderr);
+                tool_line(stderr, err.message);
                 cf_arena_free(ar);
                 return 3;
             }

@@ -53,6 +53,12 @@ if(NOT command STREQUAL "")
   fail("a line of the output begins with '::', a workflow command")
 endif()
 
+# The one-character form of ESC [ is shown as well.
+doctor_run(lint cf_fx_csi.json)
+if(NOT all MATCHES "app.mode[^\n]*x9b31m")
+  fail("U+009B was not shown as an escape")
+endif()
+
 # Markdown: neither the mention nor the link survives as one.
 doctor_run(lint cf_fx_inject.json --format markdown)
 if(NOT all MATCHES "CFD006")

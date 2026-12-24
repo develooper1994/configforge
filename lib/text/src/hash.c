@@ -60,7 +60,9 @@ static size_t hash_half(const char* s) {
 
 /* A word at a time; the last word of a longer name overlaps the one before
    it. A name shorter than a word is read as its two overlapping halves, or by
-   its bytes. */
+   its bytes. The upper bits are folded down once more: of the step alone the low
+   ones do not have all of theirs, and names that differ there would share a bucket
+   whatever the seed is. */
 size_t cf_text_hash(size_t seed, const char* s, size_t n) {
     size_t h = seed ^ n;
     size_t word;
@@ -80,5 +82,6 @@ size_t cf_text_hash(size_t seed, const char* s, size_t n) {
             word = (word << 8) | (size_t)(unsigned char)s[i];
         }
     }
-    return hash_step(h, word);
+    h = hash_step(h, word);
+    return h ^ (h >> ((unsigned)sizeof h * 6u));
 }

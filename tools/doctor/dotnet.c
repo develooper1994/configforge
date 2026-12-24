@@ -42,6 +42,7 @@
 #include <string.h>
 
 #include "adapters.h"
+#include "../say.h"
 
 #define DOTNET_SOURCES CF_MAX_SOURCES
 #define DOTNET_DEPTH CF_MAX_DEPTH
@@ -290,7 +291,8 @@ int doctor_import_dotnet(int argc, char** argv) {
             cf_error        err = CF_ERROR_INIT;
             const char*     key = cf_arena_dup(ar, e->key, e->keylen);
             if (key == NULL || !cf_def_text(&ds, key, NULL, CF_SENSITIVE, &err)) {
-                fprintf(stderr, "doctor: %s\n", err.message);
+                fputs("doctor: ", stderr);
+                tool_line(stderr, err.message);
                 cf_arena_free(ar);
                 return 3;
             }
