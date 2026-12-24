@@ -262,7 +262,7 @@ cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
 }
 
 #if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO ||  \
-    CF_WITH_PROTOBUF || CF_WITH_PLIST
+    CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_PLIST
 void* cfi_bin_work(const cfi_bin* s, size_t n) {
     const cf_doc_sink* out = s->out;
 
@@ -274,7 +274,7 @@ void* cfi_bin_work(const cfi_bin* s, size_t n) {
 }
 #endif
 
-#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO
+#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || CF_WITH_THRIFT
 cf_bool cfi_bin_share(cfi_bin* s, size_t start, size_t n) {
     const size_t floor = (size_t)1 << 20;
 

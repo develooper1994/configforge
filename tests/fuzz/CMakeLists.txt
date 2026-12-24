@@ -102,6 +102,9 @@ endif()
 if(CF_WITH_PROTOBUF)
   list(APPEND readers protobuf protobuf_set)
 endif()
+if(CF_WITH_THRIFT)
+  list(APPEND readers thrift thrift_schema)
+endif()
 if(CF_WITH_LAZY AND CF_WITH_DOM)
   list(APPEND readers lazy)
 endif()
@@ -140,7 +143,9 @@ set(all_readers
     tlv_free
     avro
     protobuf
-    protobuf_set)
+    protobuf_set
+    thrift
+    thrift_schema)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -176,6 +181,13 @@ foreach(reader ${readers})
     set(seeds
         seed_protobuf_0,seed_protobuf_1,seed_protobuf_2,seed_protobuf_3,seed_protobuf_4
     )
+  endif()
+  if(reader STREQUAL "thrift")
+    # X-23: what Apache's library wrote (thrift_vectors.h).
+    set(seeds seed_thrift_0)
+    foreach(n RANGE 1 7)
+      set(seeds ${seeds},seed_thrift_${n})
+    endforeach()
   endif()
   if(reader IN_LIST utf8_readers)
     set(seeds ${seeds},seed_${reader}_utf8)

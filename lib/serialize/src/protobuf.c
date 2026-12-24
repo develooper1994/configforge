@@ -314,20 +314,9 @@ typedef struct pb_walk {
     pb_level               open[PB_SCHEMA_DEPTH];
 } pb_walk;
 
-static cf_u32 pb_hash(cf_u32 h, const char* p, size_t n) {
-    cf_u32 x = h;
-    size_t i;
-
-    for (i = 0u; i < n; ++i) {
-        x = (cf_u32)(((cf_u64)(x ^ (cf_u32)(unsigned char)p[i]) * 16777619u) &
-                     (cf_u64)PB_U32_MAX);
-    }
-    return x;
-}
-
 /* The hash of `up`'s full name, a dot, and `s`. */
 static cf_u32 pb_hash_in(cf_u32 up, const pb_str* s) {
-    return pb_hash(pb_hash(up, ".", 1u), s->p, s->n);
+    return cfi_schema_hash(cfi_schema_hash(up, ".", 1u), s->p, s->n);
 }
 
 /* How much of the wanted name `met`, a dot where one is due, and `s` are. */
@@ -352,17 +341,6 @@ static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n);
 
 static const char pb_not_utf8[] = "a name that is not UTF-8";
 
-/* The refusal of a schema, at `p` in it: the program's, when its codec is made. */
-static cf_bool pb_schema_bad(const cf_codec_schema* schema, const unsigned char* p,
-                             int reason, const char* what, cf_error* err) {
-    const size_t at = (size_t)(p - (const unsigned char*)schema->bytes);
-
-    (void)cf_error_set(err, CF_E_DEFINITION, NULL, schema->name,
-                       "schema '%s', byte %zu: %s", schema->name, at, what);
-    cf_error_place_at(err, reason, 0, 0, at);
-    return CF_FALSE;
-}
-
 /* A message or an enum met in the level that is open: kept, and a message opened. */
 static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error* err) {
     const pb_level* const in = &w->open[w->depth];
@@ -380,11 +358,11 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
     d.hash    = pb_hash_in(in->hash, &d.name);
     met       = pb_meets(&w->want, in->met, &d.name);
     if (d.name.n == 0u) {
-        return pb_schema_bad(w->schema, r->p, CF_REASON_SYNTAX,
-                             "a message or an enum without a name", err);
+        return cfi_schema_bad(w->schema, r->p, CF_REASON_SYNTAX,
+                              "a message or an enum without a name", err);
     }
     if (!cf_text_is_utf8(d.name.p, d.name.n)) {
-        return pb_schema_bad(w->schema, r->p, CF_REASON_UTF8, pb_not_utf8, err);
+        return cfi_schema_bad(w->schema, r->p, CF_REASON_UTF8, pb_not_utf8, err);
     }
     if ((w->s != NULL) && !pb_keep(w->s, &d, w->n)) {
         return CF_FALSE;
@@ -397,8 +375,8 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
         return CF_TRUE;
     }
     if ((w->depth + 1) >= PB_SCHEMA_DEPTH) {
-        return pb_schema_bad(w->schema, r->p, CF_REASON_DEPTH,
-                             "messages defined in one another past the limit", err);
+        return cfi_schema_bad(w->schema, r->p, CF_REASON_DEPTH,
+                              "messages defined in one another past the limit", err);
     }
     ++w->depth;
     to       = &w->open[w->depth];
@@ -459,17 +437,17 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
         }
         bad = pb_next(&w.c, &r);
         if (bad != NULL) {
-            return pb_schema_bad(schema, w.c.p, w.c.reason, bad, err);
+            return cfi_schema_bad(schema, w.c.p, w.c.reason, bad, err);
         }
         if (r.wire != PB_LEN) {
             continue;
         }
         if (w.depth == 0) {
             if (r.number != 1u) {
-                return pb_schema_bad(schema, r.p, CF_REASON_SYNTAX,
-                                     "this is no FileDescriptorSet, which protoc "
-                                     "--descriptor_set_out writes",
-                                     err);
+                return cfi_schema_bad(schema, r.p, CF_REASON_SYNTAX,
+                                      "this is no FileDescriptorSet, which protoc "
+                                      "--descriptor_set_out writes",
+                                      err);
             }
             pb_file(&w, &r);
         } else if (r.number == ((w.depth == 1) ? 4u : 3u)) {
@@ -608,38 +586,6 @@ struct pb_scan {
     int                    muted; /* the map in which that is so */
 };
 
-/* Room for one more after the `n` of `*cap` at `old`, each of `each` bytes: `old`, or
-   what they were moved to; NULL when there is none, with the error. */
-static void* pb_room(pb_scan* s, void* old, unsigned n, unsigned* cap, size_t each) {
-    unsigned more;
-    void*    p;
-
-    if (n < *cap) {
-        return old;
-    }
-    if (n > ((unsigned)UINT_MAX / 4u)) {
-        (void)cfi_bin_fail(&s->b, 0u, CF_REASON_BUDGET,
-                           "a message of more fields than can be counted");
-        return NULL;
-    }
-    more = (n == 0u) ? 16u : (n * 2u);
-    p    = NULL;
-    if ((size_t)more <= (((size_t)-1) / each)) {
-        p = cfi_bin_work(&s->b, (size_t)more * each);
-    }
-    if (p == NULL) {
-        (void)cfi_bin_fail(&s->b, 0u, CF_REASON_STORAGE,
-                           "a Protobuf message needs work storage of its sink, which "
-                           "lends none");
-        return NULL;
-    }
-    if (n != 0u) {
-        (void)memcpy(p, old, (size_t)n * each);
-    }
-    *cap = more;
-    return p;
-}
-
 /* Slots for `n` by a hash, all of them 0 and more than half of them to stay so: in
    `*cap` how many, a power of two. NULL with the error. */
 static unsigned* pb_slots(pb_scan* s, unsigned* old, unsigned n, unsigned* cap) {
@@ -652,7 +598,8 @@ static unsigned* pb_slots(pb_scan* s, unsigned* old, unsigned n, unsigned* cap) 
     if ((p == NULL) || (want > *cap)) {
         unsigned got = 0u;
 
-        p = (unsigned*)pb_room(s, NULL, 0u, &got, (size_t)(want / 16u) * sizeof *p);
+        p = (unsigned*)cfi_schema_room(&s->b, NULL, 0u, &got,
+                                       (size_t)(want / 16u) * sizeof *p);
         if (p == NULL) {
             return NULL;
         }
@@ -663,7 +610,8 @@ static unsigned* pb_slots(pb_scan* s, unsigned* old, unsigned n, unsigned* cap) 
 }
 
 static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n) {
-    pb_def* const to = (pb_def*)pb_room(s, s->defs, n, &s->cdefs, sizeof *to);
+    pb_def* const to =
+        (pb_def*)cfi_schema_room(&s->b, s->defs, n, &s->cdefs, sizeof *to);
 
     if (to == NULL) {
         return CF_FALSE;
@@ -677,7 +625,7 @@ static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n) {
 /* The schema does not make sense, found by the document that needs it. */
 static cf_bool pb_senseless(const pb_scan* s, const unsigned char* p,
                             const char* what) {
-    return pb_schema_bad(s->schema, p, CF_REASON_SYNTAX, what, s->b.err);
+    return cfi_schema_bad(s->schema, p, CF_REASON_SYNTAX, what, s->b.err);
 }
 
 /* Whether the full name of the definition `d` is `want`, which has no dot before it. */
@@ -711,8 +659,8 @@ static cf_bool pb_called(const pb_scan* s, unsigned d, const pb_str* want) {
 /* The table of the definition `d`: a new one, whose turn comes, or the one it has. */
 static cf_bool pb_table(pb_scan* s, unsigned d, unsigned* type) {
     if (s->defs[d].type == 0u) {
-        pb_type* const to =
-            (pb_type*)pb_room(s, s->types, s->ntypes, &s->ctypes, sizeof *to);
+        pb_type* const to = (pb_type*)cfi_schema_room(&s->b, s->types, s->ntypes,
+                                                      &s->ctypes, sizeof *to);
 
         if (to == NULL) {
             return CF_FALSE;
@@ -759,7 +707,7 @@ static cf_bool pb_refer(pb_scan* s, const pb_str* name, pb_field* f) {
     }
     want.p = &name->p[1];
     want.n = name->n - 1u;
-    hash   = pb_hash(2166136261u, name->p, name->n);
+    hash   = cfi_schema_hash(CFI_SCHEMA_HASH, name->p, name->n);
     at     = (unsigned)hash & (s->cnames - 1u);
     while ((s->names[at] != 0u) && ((s->defs[s->names[at] - 1u].hash != hash) ||
                                     !pb_called(s, s->names[at] - 1u, &want))) {
@@ -874,7 +822,8 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
     if (pb_typed(kind) && !pb_refer(s, &type, &f)) {
         return CF_FALSE;
     }
-    to = (pb_field*)pb_room(s, s->fields, s->nfields, &s->cfields, sizeof *to);
+    to = (pb_field*)cfi_schema_room(&s->b, s->fields, s->nfields, &s->cfields,
+                                    sizeof *to);
     if (to == NULL) {
         return CF_FALSE;
     }
@@ -889,8 +838,8 @@ static cf_bool pb_choices(pb_scan* s, unsigned n) {
     unsigned i;
 
     for (i = 0u; i < n; ++i) {
-        pb_oneof* const to =
-            (pb_oneof*)pb_room(s, s->oneofs, s->noneofs, &s->coneofs, sizeof *to);
+        pb_oneof* const to = (pb_oneof*)cfi_schema_room(&s->b, s->oneofs, s->noneofs,
+                                                        &s->coneofs, sizeof *to);
 
         if (to == NULL) {
             return CF_FALSE;
@@ -902,63 +851,14 @@ static cf_bool pb_choices(pb_scan* s, unsigned n) {
     return CF_TRUE;
 }
 
-/* A number, and which of the fields or the symbols has it. */
-typedef struct pb_order {
-    cf_i64   number;
-    unsigned at;
-} pb_order;
-
-/* Room in the work storage for `n` of `each` bytes, and NULL with the error. */
-static void* pb_again(pb_scan* s, unsigned n, size_t each) {
-    unsigned cap = 0u;
-
-    return pb_room(s, NULL, 0u, &cap, (size_t)((n / 16u) + 1u) * each);
-}
-
-/* The `n` numbers of `of` from the least, those that are one in the order they came:
-   runs of 1, 2, 4... are merged from one half of the room to the other, and the half
-   that has them all is returned. */
-static const pb_order* pb_merge(pb_order* of, unsigned n) {
-    pb_order* from = of;
-    pb_order* to   = &of[n];
-    unsigned  run  = 1u;
-
-    while (run < n) {
-        pb_order* const was = from;
-        unsigned        i   = 0u;
-
-        while (i < n) {
-            const unsigned mid = ((n - i) > run) ? (i + run) : n;
-            const unsigned end = ((n - mid) > run) ? (mid + run) : n;
-            unsigned       a   = i;
-            unsigned       b   = mid;
-
-            while (i < end) {
-                if ((b == end) || ((a < mid) && (from[a].number <= from[b].number))) {
-                    to[i] = from[a];
-                    ++a;
-                } else {
-                    to[i] = from[b];
-                    ++b;
-                }
-                ++i;
-            }
-        }
-        from = to;
-        to   = was;
-        run  = ((n - run) > run) ? (run * 2u) : n;
-    }
-    return from;
-}
-
 /* The fields from `first` in the order of their numbers. */
 static cf_bool pb_sorted(pb_scan* s, unsigned first) {
-    const unsigned  n = s->nfields - first;
-    pb_field* const f = (n != 0u) ? &s->fields[first] : NULL;
-    const pb_order* by;
-    pb_order*       order;
-    pb_field*       was;
-    unsigned        i = 1u;
+    const unsigned          n = s->nfields - first;
+    pb_field* const         f = (n != 0u) ? &s->fields[first] : NULL;
+    const cfi_schema_order* by;
+    cfi_schema_order*       order;
+    pb_field*               was;
+    unsigned                i = 1u;
 
     while ((i < n) && (f[i - 1u].number <= f[i].number)) {
         ++i;
@@ -966,8 +866,8 @@ static cf_bool pb_sorted(pb_scan* s, unsigned first) {
     if (i >= n) {
         return CF_TRUE;
     }
-    order = (pb_order*)pb_again(s, n, 2u * sizeof *order);
-    was   = (pb_field*)pb_again(s, n, sizeof *was);
+    order = (cfi_schema_order*)cfi_schema_again(&s->b, n, 2u * sizeof *order);
+    was   = (pb_field*)cfi_schema_again(&s->b, n, sizeof *was);
     if ((order == NULL) || (was == NULL)) {
         return CF_FALSE;
     }
@@ -976,7 +876,7 @@ static cf_bool pb_sorted(pb_scan* s, unsigned first) {
         order[i].number = (cf_i64)f[i].number;
         order[i].at     = i;
     }
-    by = pb_merge(order, n);
+    by = cfi_schema_merge(order, n);
     for (i = 0u; i < n; ++i) {
         f[i] = was[by[i].at];
     }
@@ -994,8 +894,8 @@ static cf_bool pb_apart(pb_scan* s, unsigned first, const unsigned char* at) {
     }
     for (i = first; i < s->nfields; ++i) {
         const pb_field* const f = &s->fields[i];
-        unsigned              k =
-            (unsigned)pb_hash(2166136261u, f->name.p, f->name.n) & (s->cmarks - 1u);
+        unsigned k = (unsigned)cfi_schema_hash(CFI_SCHEMA_HASH, f->name.p, f->name.n) &
+                     (s->cmarks - 1u);
 
         if ((i != first) && (s->fields[i - 1u].number == f->number)) {
             return pb_senseless(s, at, "a message with two fields of one number");
@@ -1127,7 +1027,8 @@ static cf_bool pb_symbol_of(pb_scan* s, unsigned type, unsigned first,
     if (!cf_text_is_utf8(sym.name.p, sym.name.n)) {
         return pb_senseless(s, of->p, pb_not_utf8);
     }
-    to = (pb_symbol*)pb_room(s, s->symbols, s->nsymbols, &s->csymbols, sizeof *to);
+    to = (pb_symbol*)cfi_schema_room(&s->b, s->symbols, s->nsymbols, &s->csymbols,
+                                     sizeof *to);
     if (to == NULL) {
         return CF_FALSE;
     }
@@ -1142,12 +1043,12 @@ static cf_bool pb_symbol_of(pb_scan* s, unsigned type, unsigned first,
 
 /* The symbols from `first` in the order of their numbers. */
 static cf_bool pb_ranked(pb_scan* s, unsigned first) {
-    const unsigned   n = s->nsymbols - first;
-    pb_symbol* const y = (n != 0u) ? &s->symbols[first] : NULL;
-    const pb_order*  by;
-    pb_order*        order;
-    pb_symbol*       was;
-    unsigned         i = 1u;
+    const unsigned          n = s->nsymbols - first;
+    pb_symbol* const        y = (n != 0u) ? &s->symbols[first] : NULL;
+    const cfi_schema_order* by;
+    cfi_schema_order*       order;
+    pb_symbol*              was;
+    unsigned                i = 1u;
 
     while ((i < n) && (y[i - 1u].number <= y[i].number)) {
         ++i;
@@ -1155,8 +1056,8 @@ static cf_bool pb_ranked(pb_scan* s, unsigned first) {
     if (i >= n) {
         return CF_TRUE;
     }
-    order = (pb_order*)pb_again(s, n, 2u * sizeof *order);
-    was   = (pb_symbol*)pb_again(s, n, sizeof *was);
+    order = (cfi_schema_order*)cfi_schema_again(&s->b, n, 2u * sizeof *order);
+    was   = (pb_symbol*)cfi_schema_again(&s->b, n, sizeof *was);
     if ((order == NULL) || (was == NULL)) {
         return CF_FALSE;
     }
@@ -1165,7 +1066,7 @@ static cf_bool pb_ranked(pb_scan* s, unsigned first) {
         order[i].number = y[i].number;
         order[i].at     = i;
     }
-    by = pb_merge(order, n);
+    by = cfi_schema_merge(order, n);
     for (i = 0u; i < n; ++i) {
         y[i] = was[by[i].at];
     }
@@ -1430,8 +1331,8 @@ static pb_have* pb_has(pb_scan* s, pb_field* f, unsigned* required) {
         o->field = index;
     }
     if (f->turn != s->turn) {
-        pb_have* const to =
-            (pb_have*)pb_room(s, s->haves, s->nhaves, &s->chaves, sizeof *to);
+        pb_have* const to = (pb_have*)cfi_schema_room(&s->b, s->haves, s->nhaves,
+                                                      &s->chaves, sizeof *to);
 
         if (to == NULL) {
             return NULL;
@@ -1475,7 +1376,8 @@ static cf_bool pb_join(pb_scan* s, pb_field* f, const pb_rec* r, size_t at,
         i  = h->first; /* the last of them is the value */
         to = s->items;
     } else {
-        to = (pb_item*)pb_room(s, s->items, s->nitems, &s->citems, sizeof *to);
+        to = (pb_item*)cfi_schema_room(&s->b, s->items, s->nitems, &s->citems,
+                                       sizeof *to);
         if (to == NULL) {
             return CF_FALSE;
         }
@@ -1676,7 +1578,7 @@ static int pb_key_order(const pb_keyed* a, const pb_keyed* b) {
 }
 
 /* The `n` entries of `of` by their keys, those of one in the order they came, as
-   pb_merge has numbers. */
+   cfi_schema_merge has numbers. */
 static const pb_keyed* pb_key_merge(pb_keyed* of, unsigned n) {
     pb_keyed* from = of;
     pb_keyed* to   = &of[n];
@@ -1728,7 +1630,7 @@ static cf_bool pb_latest(pb_scan* s, unsigned first) {
         return CF_TRUE;
     }
     if ((s->keys == NULL) || (n > s->ckeys)) {
-        s->keys = (pb_keyed*)pb_again(s, n, 2u * sizeof *s->keys);
+        s->keys = (pb_keyed*)cfi_schema_again(&s->b, n, 2u * sizeof *s->keys);
         if (s->keys == NULL) {
             return CF_FALSE;
         }
@@ -1908,8 +1810,8 @@ static cf_bool pb_entry(pb_scan* s, pb_open* o, cf_bool* done) {
     }
     if (pb_message_kind(value)) {
         if (first == 0u) { /* an empty message, where its entry is */
-            pb_item* const to =
-                (pb_item*)pb_room(s, s->items, s->nitems, &s->citems, sizeof *to);
+            pb_item* const to = (pb_item*)cfi_schema_room(&s->b, s->items, s->nitems,
+                                                          &s->citems, sizeof *to);
 
             if (to == NULL) {
                 return CF_FALSE;
@@ -1978,7 +1880,7 @@ cf_bool cfi_protobuf_decode(const cf_codec* self, const cf_blob* in,
     s.schema = (const cf_codec_schema*)self->data;
     s.depth  = -1;
     s.stack  = (pb_open*)cfi_bin_work(&s.b, (size_t)CF_MAX_DEPTH * sizeof *s.stack);
-    s.items  = (pb_item*)pb_room(&s, NULL, 0u, &s.citems, sizeof *s.items);
+    s.items  = (pb_item*)cfi_schema_room(&s.b, NULL, 0u, &s.citems, sizeof *s.items);
     if (s.items == NULL) {
         return CF_FALSE;
     }

@@ -31,6 +31,7 @@ option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
 option(CF_WITH_AVRO "the Avro container codec" ON)
 option(CF_WITH_PROTOBUF "the Protocol Buffers codec made from a descriptor set" ON)
+option(CF_WITH_THRIFT "the Thrift codec made from the compiler's JSON" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
 option(CF_WITH_HOCON "the HOCON codec" ON)
 option(CF_WITH_KDL "the KDL codec" ON)
@@ -69,9 +70,12 @@ if(NOT CF_WITH_TEXT_FORMATS)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF THRIFT TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
+endif()
+if(CF_WITH_THRIFT AND NOT CF_WITH_JSON)
+  set(CF_WITH_THRIFT OFF) # and so is Thrift's
 endif()
 if(CF_WITH_AVRO AND NOT CF_WITH_JSON)
   set(CF_WITH_AVRO OFF) # an Avro file's schema is JSON
@@ -233,6 +237,7 @@ set(CF_FEATURES
     BENCODE
     AVRO
     PROTOBUF
+    THRIFT
     HCL
     HOCON
     KDL

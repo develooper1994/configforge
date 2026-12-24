@@ -108,6 +108,7 @@ set(CF_UNIT_TESTS
     test_bencode
     test_avro
     test_protobuf
+    test_thrift
     test_hcl
     test_hocon
     test_kdl

@@ -820,9 +820,14 @@ CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size,
 
 /* The kind of schema. */
 enum {
-    CF_SCHEMA_PROTOBUF = 1 /* Protocol Buffers: a FileDescriptorSet, as
-                              `protoc --include_imports --descriptor_set_out`
-                              writes it (CF_WITH_PROTOBUF) */
+    CF_SCHEMA_PROTOBUF = 1,      /* Protocol Buffers: a FileDescriptorSet, as
+                                    `protoc --include_imports
+                                    --descriptor_set_out` writes it
+                                    (CF_WITH_PROTOBUF) */
+    CF_SCHEMA_THRIFT_BINARY = 2, /* Apache Thrift's binary protocol: the JSON
+                                    of `thrift --gen json:merge`
+                                    (CF_WITH_THRIFT; 2.6, D-264) */
+    CF_SCHEMA_THRIFT_COMPACT = 3 /* and its compact protocol, by the same */
 };
 
 /* A field that the document has and the schema does not. */
@@ -835,7 +840,7 @@ enum {
    CF_CODEC_SCHEMA_INIT. */
 typedef struct cf_codec_schema {
     size_t      size;       /* sizeof(cf_codec_schema)                   */
-    int         kind;       /* CF_SCHEMA_PROTOBUF                        */
+    int         kind;       /* CF_SCHEMA_PROTOBUF ...                    */
     const char* name;       /* the codec's                               */
     const char* extensions; /* ".pb", as a cf_codec's; NULL for none     */
     const void* bytes;      /* the schema, `n` bytes                     */

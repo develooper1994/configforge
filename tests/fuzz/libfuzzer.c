@@ -105,6 +105,10 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_protobuf(&v);
 #elif CF_FUZZ_TARGET == 32
     feed_schema(&v);
+#elif CF_FUZZ_TARGET == 33
+    feed_thrift(&v);
+#elif CF_FUZZ_TARGET == 34
+    feed_thrift_schema(&v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

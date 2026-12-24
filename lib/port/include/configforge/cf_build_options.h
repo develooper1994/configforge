@@ -72,6 +72,12 @@
 #ifndef CF_WITH_PROTOBUF
 #define CF_WITH_PROTOBUF 1
 #endif
+#ifndef CF_WITH_THRIFT
+#define CF_WITH_THRIFT CF_WITH_JSON
+#endif
+#if CF_WITH_THRIFT && !CF_WITH_JSON
+#error "CF_WITH_THRIFT needs CF_WITH_JSON"
+#endif
 #if CF_WITH_AVRO && !CF_WITH_JSON
 #error "CF_WITH_AVRO needs CF_WITH_JSON"
 #endif

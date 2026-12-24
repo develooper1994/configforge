@@ -56,6 +56,7 @@ foreach(
   BENCODE:bencode
   AVRO:avro
   PROTOBUF:protobuf
+  THRIFT:thrift
   PLIST:bplist
   PLIST:plist_xml
   HCL:hcl
@@ -73,7 +74,7 @@ foreach(
   endif()
 endforeach()
 # What the readers of the binary formats share.
-if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH_ION OR CF_WITH_BENCODE OR CF_WITH_AVRO OR CF_WITH_PROTOBUF OR CF_WITH_PLIST)
+if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH_ION OR CF_WITH_BENCODE OR CF_WITH_AVRO OR CF_WITH_PROTOBUF OR CF_WITH_THRIFT OR CF_WITH_PLIST)
   list(APPEND cf_serialize_sources src/binscan.c)
 endif()
 # What the readers of the configuration languages share.

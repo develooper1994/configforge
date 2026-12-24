@@ -64,6 +64,8 @@ static void test_listed(void) {
           "plist as built");
     check(cf_has_feature("protobuf") == (CF_WITH_PROTOBUF ? CF_TRUE : CF_FALSE),
           "protobuf as built");
+    check(cf_has_feature("thrift") == (CF_WITH_THRIFT ? CF_TRUE : CF_FALSE),
+          "thrift as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");

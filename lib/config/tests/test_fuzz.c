@@ -586,6 +586,80 @@ static void feed_protobuf(const blob* v) {
     feed_through(fz_protobuf(1), v);
 }
 
+/* Thrift by thrift_vectors.h's schema: the two protocols, each with the fields that it
+   does not have refused, or passed over. */
+#if CF_WITH_THRIFT
+#include "thrift_vectors.h"
+
+#define TV_VECTORS ((int)(sizeof tv_vectors / sizeof tv_vectors[0]))
+
+static const cf_codec* fz_thrift(int which) {
+    static cf_codec_schema s[4];
+    static cf_codec        c[4];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 4 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = (i < 2) ? CF_SCHEMA_THRIFT_BINARY : CF_SCHEMA_THRIFT_COMPACT;
+        s[i].name    = "fz-thrift";
+        s[i].bytes   = tv_schema;
+        s[i].n       = sizeof tv_schema;
+        s[i].message = "All";
+        s[i].unknown = (i % 2 == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[which];
+}
+
+/* The bytes as a schema, by which two of the vectors are read. */
+static void feed_thrift_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_THRIFT_COMPACT;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    doc.n = tv_vectors[2].ncompact;
+    memcpy(doc.b, tv_vectors[2].compact, doc.n);
+    feed_through(&c, &doc);
+    doc.n = tv_vectors[3].ncompact;
+    memcpy(doc.b, tv_vectors[3].compact, doc.n);
+    feed_through(&c, &doc);
+}
+#else
+static const cf_codec* fz_thrift(int which) {
+    (void)which;
+    return NULL;
+}
+
+static void feed_thrift_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_thrift(const blob* v) {
+    int i;
+
+    for (i = 0; i < 4; ++i) {
+        feed_through(fz_thrift(i), v);
+    }
+}
+
 static void feed_dotenv(const blob* v) {
     cf_arena*   ar = cf_arena_fixed(g_arena, sizeof g_arena);
     cf_keyspace ks;
@@ -1167,6 +1241,8 @@ static void fuzz_from_nothing(void) {
         feed_free(&v);
         feed_protobuf(&v);
         feed_schema(&v);
+        feed_thrift(&v);
+        feed_thrift_schema(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1201,6 +1277,8 @@ static void fuzz_from_nothing(void) {
         feed_free(&v);
         feed_protobuf(&v);
         feed_schema(&v);
+        feed_thrift(&v);
+        feed_thrift_schema(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -1225,6 +1303,27 @@ static void fuzz_schema(void) {
             v.n = pick(sizeof pv_schema);
         }
         feed_schema(&v);
+    }
+}
+#endif
+
+#if CF_WITH_THRIFT
+static void fuzz_thrift_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS / 2; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof tv_schema;
+        memcpy(v.b, tv_schema, v.n);
+        for (; k > 0u; --k) {
+            /* a byte of the text's own more often than any */
+            v.b[pick(sizeof tv_schema)] = (pick(4) != 0u)
+                                              ? (char)tv_schema[pick(sizeof tv_schema)]
+                                              : (char)(next() & 0xFF);
+        }
+        feed_thrift_schema(&v);
     }
 }
 #endif
@@ -1381,6 +1480,17 @@ int main(void) {
         write_seed(name, (const char*)pv_vectors[i].p, pv_vectors[i].n);
     }
 #endif
+#if CF_WITH_THRIFT
+    write_seed("seed_thrift_schema", (const char*)tv_schema, sizeof tv_schema);
+    for (i = 0; i < TV_VECTORS; ++i) {
+        char name[24];
+
+        cf_fmt(name, sizeof name, "seed_thrift_%d", 2 * i);
+        write_seed(name, (const char*)tv_vectors[i].binary, tv_vectors[i].nbinary);
+        cf_fmt(name, sizeof name, "seed_thrift_%d", 2 * i + 1);
+        write_seed(name, (const char*)tv_vectors[i].compact, tv_vectors[i].ncompact);
+    }
+#endif
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1485,6 +1595,13 @@ int main(int argc, char** argv) {
         fuzz_bytes(fz_protobuf(i % 2), pv_vectors[i].p, pv_vectors[i].n);
     }
     fuzz_schema();
+#endif
+#if CF_WITH_THRIFT
+    for (i = 0; i < TV_VECTORS; ++i) {
+        fuzz_bytes(fz_thrift(i % 2), tv_vectors[i].binary, tv_vectors[i].nbinary);
+        fuzz_bytes(fz_thrift(2 + i % 2), tv_vectors[i].compact, tv_vectors[i].ncompact);
+    }
+    fuzz_thrift_schema();
 #endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE
