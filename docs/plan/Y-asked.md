@@ -1926,7 +1926,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (7e814baa)
 * **decided**:
   * `settings!` stays a `macro_rules!` macro: no procedural-macro crate. A field without `= "key"` takes its name.
   * A trait `Settings { fn define(Builder) -> Builder; fn read(&Config) -> Result<Self, Error>; }` that the macro implements beside its present functions; `load` and `load_from(builder)` take it.

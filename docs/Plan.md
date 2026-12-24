@@ -443,7 +443,7 @@ of a card's CI.
 | 138 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | done (a57d449e) |
 | 139 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.2.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | done (ccff2a2f) |
 | 140 | [Y-51](plan/Y-asked.md#y-51) Python: `load(Settings)` from a plain dataclass (D-256) | 2.5.0 | medium | nothing | done (8c2861cc) |
-| 141 | [Y-52](plan/Y-asked.md#y-52) Rust: `load::<Settings>`, nested structs and serde as a feature (D-256) | 2.5.0 | large | nothing | open |
+| 141 | [Y-52](plan/Y-asked.md#y-52) Rust: `load::<Settings>`, nested structs and serde as a feature (D-256) | 2.5.0 | large | nothing | done (7e814baa) |
 | 142 | [Y-53](plan/Y-asked.md#y-53) C++: `cf::load<Settings>` and one field list (D-256) | 2.5.0 | medium | nothing | open |
 | 143 | [Y-54](plan/Y-asked.md#y-54) Go: `Load(&s)` from struct tags (D-256) | 2.5.0 | medium | nothing | open |
 | 144 | [Y-55](plan/Y-asked.md#y-55) .NET: `Load<T>()` and a configuration provider (D-256) | 2.5.0 | medium | nothing | open |
