@@ -4468,10 +4468,12 @@
 - al_usage 283-289
 - al_show 293-317
 - al_list 319-346
-- al_put 350-372
-- al_change 376-437
-- al_set 439-463
-- front_alias 465-476
+- struct al_out 350-354
+- al_add 356-361
+- al_put 364-378
+- al_change 382-438
+- al_set 440-464
+- front_alias 466-477
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 30-58
