@@ -14,7 +14,7 @@
 #include "configforge/cf_value.h"
 #include "window_internal.h"
 
-#define CFI_WITH_BINSCAN (CF_WITH_MSGPACK || CF_WITH_BSON)
+#define CFI_WITH_BINSCAN (CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON)
 
 #if CFI_WITH_BINSCAN
 

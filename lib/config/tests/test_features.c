@@ -47,6 +47,8 @@ static void test_listed(void) {
           "msgpack as built");
     check(cf_has_feature("bson") == (CF_WITH_BSON ? CF_TRUE : CF_FALSE),
           "bson as built");
+    check(cf_has_feature("ubjson") == (CF_WITH_UBJSON ? CF_TRUE : CF_FALSE),
+          "ubjson as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");

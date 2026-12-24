@@ -857,6 +857,11 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
             return cfi_bson_decode_writeback(blob, sink, err);
         }
 #endif
+#if CF_WITH_UBJSON
+        if (codec == cf_codec_by_name("ubjson")) {
+            return cfi_ubjson_decode_writeback(blob, sink, err);
+        }
+#endif
     }
 #else
     (void)writeback;

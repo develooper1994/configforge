@@ -102,6 +102,7 @@ set(CF_UNIT_TESTS
     test_cbor
     test_msgpack
     test_bson
+    test_ubjson
     test_tlv
     test_compose
     test_kinds

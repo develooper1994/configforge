@@ -683,6 +683,38 @@ def bson_reference(conform, wrong_out):
     return 0, 1
 
 
+def ubjson_reference(conform, wrong_out):
+    """Compare documents written by the ubjson package (py-ubjson) with the keys and
+    values read by conform, plain and with counts and types: (good, compared), or None
+    where it is absent. There is no corpus of UBJSON's own."""
+    try:
+        import ubjson
+    except ImportError:
+        return None
+    doc = {"server": {"port": 8080, "hosts": ["a", "b"], "tls": True},
+           "ratio": 0.5, "third": 1 / 3, "name": "x" * 400, "none": None, "neg": -70000,
+           "big": 2 ** 40, "small": [1, 2, 3], "nested": [[1, 2], {"k": "v"}],
+           "empty": [], "table": {}, "flags": [True, True], "c": "c"}
+    good = 0
+    ways = ({}, {"container_count": True}, {"no_float32": False})
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, how in enumerate(ways):
+            if how == {"no_float32": False}:
+                del doc["third"]  # the package itself rounds it
+            want = {}
+            flat(doc, None, want)
+            p = os.path.join(tmp, f"ref{n}.ubj")
+            with open(p, "wb") as f:
+                f.write(ubjson.dumpb(doc, **how))
+            got = keys_of(conform, "ubjson", p)
+            if (got is not None and set(want) == set(got) and
+                    all(same(want[k], got[k]) for k in want)):
+                good += 1
+            else:
+                wrong_out.append(f"ubjson.dumpb document {n}")
+    return good, len(ways)
+
+
 # The project's own configuration, read as a user's would be: each file
 # through its reader, and every key and value compared with what the
 # reference reader for its format makes of it.
@@ -1161,6 +1193,7 @@ def score(tmp):
     mpref_wrong, mpref_good, mpref_all = [], 0, 0
     bson_wrong, bson_good, bson_all = [], 0, 0
     bsref_wrong, bsref_good, bsref_all = [], 0, 0
+    ub_wrong, ub_good, ub_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1234,6 +1267,12 @@ def score(tmp):
             print("bson-values-reference: skipped, no bson package")
         else:
             bsref_good, bsref_all = ref
+    if only in (None, "ubjson"):
+        ref = ubjson_reference(conform, ub_wrong)
+        if ref is None:
+            print("ubjson-values: skipped, no ubjson package")
+        else:
+            ub_good, ub_all = ref
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1328,7 +1367,8 @@ def score(tmp):
              "the msgpack package writes"),
             ("bson-values", bson_good, bson_all, bson_wrong, "bson-corpus states"),
             ("bson-reference", bsref_good, bsref_all, bsref_wrong,
-             "the bson package writes")):
+             "the bson package writes"),
+            ("ubjson-values", ub_good, ub_all, ub_wrong, "the ubjson package writes")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

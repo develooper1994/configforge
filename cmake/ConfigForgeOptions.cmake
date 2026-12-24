@@ -24,6 +24,7 @@ option(CF_WITH_PROPERTIES "the Java .properties reader" ON)
 option(CF_WITH_CBOR "the CBOR codec" ON)
 option(CF_WITH_MSGPACK "the MessagePack codec" ON)
 option(CF_WITH_BSON "the BSON codec" ON)
+option(CF_WITH_UBJSON "the UBJSON codec" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
        ON)
@@ -58,7 +59,7 @@ if(NOT CF_WITH_TEXT_FORMATS)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -213,6 +214,7 @@ set(CF_FEATURES
     CBOR
     MSGPACK
     BSON
+    UBJSON
     TLV
     COMPOSE
     COMPRESS

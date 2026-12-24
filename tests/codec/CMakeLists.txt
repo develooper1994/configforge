@@ -56,6 +56,7 @@ foreach(script ${cf_codec_scripts})
       ${CMAKE_COMMAND} -DCODEC=$<TARGET_FILE:configforge_codec>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/${script} -DCBOR=${CF_WITH_CBOR}
       -DMSGPACK=${CF_WITH_MSGPACK} -DBSON=${CF_WITH_BSON}
+      -DUBJSON=${CF_WITH_UBJSON}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DZLIB=${CF_WITH_ZLIB}
       "-DYAML_OTHER=$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>"
@@ -88,7 +89,8 @@ if(CF_WITH_EMIT
    AND CF_WITH_YAML
    AND CF_WITH_CBOR
    AND CF_WITH_MSGPACK
-   AND CF_WITH_BSON)
+   AND CF_WITH_BSON
+   AND CF_WITH_UBJSON)
   add_executable(codec_pairs pairs.c
                              ${CMAKE_SOURCE_DIR}/tools/codec/convert_core.c)
   target_include_directories(codec_pairs

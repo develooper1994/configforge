@@ -3,7 +3,7 @@
 # its own inputs.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DCBOR=ON|OFF
-#   -DMSGPACK=ON|OFF  -DBSON=ON|OFF
+#   -DMSGPACK=ON|OFF  -DBSON=ON|OFF  -DUBJSON=ON|OFF
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -658,6 +658,55 @@ if(BSON)
                           ${WORK}/piped.bson RESULT_VARIABLE same)
   if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
     message(FATAL_ERROR "bson: standard output is not the file's bytes")
+  endif()
+endif()
+
+# And UBJSON (X-2).
+if(UBJSON)
+  cv_case(
+    ubjson_to
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    ubjson
+    --out
+    a.ubjson)
+  cv_case(
+    ubjson_back
+    0
+    "^$"
+    convert
+    a.ubjson
+    --to
+    json
+    --out
+    ubjson_back.json)
+  cv_case(
+    ubjson_same
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    json
+    --out
+    ubjson_same.json)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/ubjson_back.json
+                          ${WORK}/ubjson_same.json RESULT_VARIABLE same)
+  if(NOT same EQUAL 0)
+    message(FATAL_ERROR "ubjson: the round trip is not the same bytes")
+  endif()
+  execute_process(
+    COMMAND ${CODEC} convert a.json --to ubjson
+    WORKING_DIRECTORY ${WORK}
+    OUTPUT_FILE ${WORK}/piped.ubjson
+    RESULT_VARIABLE rc)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/a.ubjson
+                          ${WORK}/piped.ubjson RESULT_VARIABLE same)
+  if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
+    message(FATAL_ERROR "ubjson: standard output is not the file's bytes")
   endif()
 endif()
 

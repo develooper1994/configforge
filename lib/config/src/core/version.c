@@ -61,6 +61,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_BSON
                                           "bson",
 #endif
+#if CF_WITH_UBJSON
+                                          "ubjson",
+#endif
 #if CF_WITH_TLV
                                           "tlv",
 #endif

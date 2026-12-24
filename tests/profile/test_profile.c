@@ -15,6 +15,7 @@ int main(int argc, char** argv) {
                     {"cbor", CF_WITH_CBOR},
                     {"msgpack", CF_WITH_MSGPACK},
                     {"bson", CF_WITH_BSON},
+                    {"ubjson", CF_WITH_UBJSON},
                     {"tlv", CF_WITH_TLV},
                     {"compose", CF_WITH_COMPOSE},
                     {"xml", CF_WITH_XML},

@@ -273,6 +273,12 @@ cf_bool cfi_bson_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
                                   cf_error* err);
 #endif
 
+#if CF_WITH_UBJSON && CF_WITH_EMIT
+/* The same for UBJSON. */
+cf_bool cfi_ubjson_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                    cf_error* err);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);

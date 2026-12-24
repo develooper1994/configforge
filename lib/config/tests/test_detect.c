@@ -390,6 +390,24 @@ static void test_bson_not_detected(void) {
 #endif
 }
 
+/* Nor UBJSON (D-142): its first byte is JSON's. */
+static void test_ubjson_not_detected(void) {
+#if CF_WITH_UBJSON
+    static const char doc[] = "{i\1ai\1}";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "ubjson") != 0, "7b 69 01 61 is not detected");
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "settings.ubj");
+    c = cf_codec_detect(NULL, 0, &blob, "settings.ubj", NULL, &d);
+    check(c != NULL && strcmp(c->name, "ubjson") == 0, "UBJSON by its extension");
+#endif
+}
+
 static void test_document(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b;
@@ -810,6 +828,7 @@ int main(void) {
     test_each_format();
     test_msgpack_not_detected();
     test_bson_not_detected();
+    test_ubjson_not_detected();
 #ifdef DETECT_DOC
     test_source_says();
 #else

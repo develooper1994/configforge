@@ -1184,6 +1184,10 @@ static void kw_82_libcbor_declared(void) {
                "\x0D\0\0\0\x02"
                "a\0\xFF\xFF\xFF\x7F\0",
                KW_ANY, "KW-82: and a BSON string of 2 GiB");
+    KW_REFUSED("ubjson",
+               "{i\1"
+               "a[$i#l\x7F\xFF\xFF\xFF",
+               KW_ANY, "KW-82: and in UBJSON");
 }
 
 static void kw_83_libcbor_nesting(void) {

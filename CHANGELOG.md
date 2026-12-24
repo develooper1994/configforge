@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - BSON: `CF_WITH_BSON`, read whole or as a stream, written and edited, held to the MongoDB bson-corpus (D-142)
+- UBJSON: `CF_WITH_UBJSON`, read whole or as a stream, written and edited (D-142)
 - Python: `cf.load(Settings, app="myapp")` fills a plain dataclass in one call. A field's name is its key and its default the default; `Annotated[int, cf.Range(1, 65535)]`, `cf.Secret` and `cf.Doc`, `Literal`, `Enum`, `Optional`, `list`, `pathlib.Path` and `timedelta` are read; a `Config` is a context manager (Y-51, D-256)
 - Rust: `configforge::load::<Settings>("myapp")` fills the program's own struct in one call. `settings!` takes nested structs, enumerations, `Option`, `Vec`, `f64`, `Duration`, `PathBuf`, `Secret` and `Text<T>` for any `FromStr`; a field without a key has its name as its key, one without a default is required, and its documentation is the key's description (Y-52, D-256)
 - Rust: the feature `serde`, off by default: `cfg.deserialize::<T>()` fills any `Deserialize` type and names the key and place of a value the type does not take (Y-52)

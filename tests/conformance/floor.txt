@@ -33,6 +33,9 @@ bson 52 75
 bson-values 52
 # one document from the bson package, where it is installed
 bson-reference 1
+# UBJSON (D-142) has no corpus: three documents from the ubjson package, where it is
+# installed
+ubjson-values 3
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed

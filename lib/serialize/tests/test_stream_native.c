@@ -1183,6 +1183,85 @@ static void test_bson(bytes* b) {
 
 #endif /* CF_WITH_BSON */
 
+#if CF_WITH_STREAM && CF_WITH_UBJSON
+
+/* ------------------------------------------------------------------ *
+ * UBJSON
+ * ------------------------------------------------------------------ */
+
+static void ub_str(bytes* b, const char* unit, size_t n) {
+    byte(b, (unsigned)'l');
+    number(b, n, 4u);
+    fill(b, unit, n);
+}
+
+static void test_ubjson_short(bytes* b) {
+    static const char doc[] =
+        "{i\1s{i\1pI\x1f\x90i\1h[Si\1aSU\4\xf0\x9d\x84\x9e]}i\1nZi\1tTNi\1c"
+        "Cxi\1l"
+        "l\xff\xff\0\0i\1u[$U#i\3\1\2\xffi\1#[#i\2ZNFi\1o{$i#i\2i\1x\1i\1y\2"
+        "i\1b[$T#U\2}";
+    const cf_codec* c = cf_codec_by_name("ubjson");
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "ubjson: every kind of value");
+    every_failure(c, b, "ubjson: a read that fails at each byte");
+    every_change(c, b, "ubjson: each byte changed, and a cut at each");
+    byte(b, (unsigned)'}');
+    same(c, b, "data after the document", "ubjson: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "ubjson: nothing");
+}
+
+static void test_ubjson_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("ubjson");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, few = 0;
+
+    for (at = 1u; at <= 4u; ++at) {
+        b->n = 0;
+        byte(b, (unsigned)'{');
+        ub_str(b, "k", at);
+        byte(b, (unsigned)'S');
+        ub_str(b, "\xf0\x9d\x84\x9e", n);
+        ub_str(b, "key", WINDOW + 7u);
+        put(b, "i\7}", 3u);
+        same(c, b, NULL, "ubjson: a string and a key longer than the window");
+        cuts(c, b, "ubjson: and cut");
+    }
+    b->n = 0;
+    put(b, "{i\1a[#l", 7u);
+    number(b, WINDOW * 4u, 4u);
+    put(b, "[$i#l", 5u);
+    number(b, WINDOW * 3u, 4u);
+    fill(b, "\1", WINDOW * 2u);
+    same(c, b, "items", "ubjson: more items than bytes, past the window");
+    b->n = 0;
+    put(b, "{$i#l", 5u);
+    number(b, WINDOW * 4u, 4u);
+    fill(b, "i\1k\1", WINDOW * 3u);
+    same(c, b, "items", "ubjson: more pairs than bytes, past the window");
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        put(b, "{i\1a[", 5u);
+        fill(b, "{i\1kT}", at * 6u);
+        put(b, "]}", 2u);
+        took = held(c, b, "ubjson: an array of objects");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "ubjson: more items hold no more");
+    }
+}
+
+static void test_ubjson(bytes* b) {
+    test_ubjson_short(b);
+    test_ubjson_long(b);
+}
+
+#endif /* CF_WITH_UBJSON */
+
 #if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
@@ -1429,6 +1508,9 @@ int main(void) {
 #endif
 #if CF_WITH_BSON
         test_bson(&b);
+#endif
+#if CF_WITH_UBJSON
+        test_ubjson(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

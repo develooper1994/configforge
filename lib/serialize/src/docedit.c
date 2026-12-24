@@ -885,7 +885,7 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
  * A format with no layout, written again
  * ------------------------------------------------------------------ */
 
-#if (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_BSON)
+#if (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON)
 
 /* The tables of `rest`, but for its last name, and the value in them. */
 static cf_bool put_added(const cf_doc_sink* s, const char* rest, const cf_value* v) {
@@ -1008,6 +1008,11 @@ static cf_bool rewritten(const cf_codec* c, cf_codec* own) {
 #if CF_WITH_BSON
     if (c == cf_codec_by_name("bson")) {
         decode = cfi_bson_decode_writeback;
+    }
+#endif
+#if CF_WITH_UBJSON
+    if (c == cf_codec_by_name("ubjson")) {
+        decode = cfi_ubjson_decode_writeback;
     }
 #endif
     if (decode == NULL) {

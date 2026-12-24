@@ -190,7 +190,7 @@ gets reopened every six months.
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
 | [D-140](decisions/D-140.md) | The YAML reader's three differences from libyaml, judged by YAML 1.2.2 (K-8) | — | **Decided**; K-8.2 and K-8.3 built, K-8.1 stopped (yaml-test-suite L24T/01). |
 | [D-141](decisions/D-141.md) | MessagePack, and what a binary codec after CBOR follows (X-1) | binary formats | **Decided**; built in X-1. |
-| [D-142](decisions/D-142.md) | The other self-describing binary formats, one model (X-2) | binary formats | **Decided**; BSON built in X-2. |
+| [D-142](decisions/D-142.md) | The other self-describing binary formats, one model (X-2) | binary formats | **Decided**; BSON built in X-2, UBJSON in X-3. |
 | [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12. KLV is X-12b, a fixed layout's freedoms X-13. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
