@@ -496,7 +496,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-16 (the cells to measure); P-1's benchmark in the tree
 * **size**: large (four readers, one commit each)
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (20f9d746)
 * **decided**:
   * **The rule.** A reader may hand `cf_value_text(&v, p, n)` with `p` inside the document (`in->p` to `in->p + in->n`) when the string's bytes are exactly the value: no escape, no line folding, no key look-up that changes them, and the text is valid UTF-8 already checked by the reader. The sink copies what it keeps (`cf_doc_sink.scalar` contract: the text need not outlive the call, `cf_serialize.h:135-141`), as it does for CBOR's text today, so no sink changes. The value is not NUL-terminated: `cf_value_text` carries `n` (as CBOR's does); a sink that needs a NUL adds it.
   * **Candidates, each its own commit** (lines of `main` at e4fff61):
