@@ -76,7 +76,7 @@ system, no generated header, no options.
 | Frama-C 33.0 (`frama-c`; opam) | LGPL-2.1-only | `EXTRA=eva` (tier 2) and the workflow `eva`: EVA over `port`, `numeric` and `base` (`tests/eva`, `.eva-accepted.txt`); not linked |
 | opam 2.6.1 (`opam`) | LGPL-2.1-only with linking exception | installs Frama-C for `eva` (release binary checked by SHA-256); not linked |
 | libabigail (`abidiff`) | Apache-2.0 WITH LLVM-exception | `verify -DEXTRA=abi` (tier 2): the shared library against the last release's (D-56); not linked |
-| wasi-libc, lld (`wasm-ld`), Node.js (`node`) | Apache-2.0 WITH LLVM-exception, MIT | `verify -DEXTRA=wasm` (tier 2): the library and its unit tests for wasm32-wasi, run under Node's WASI (`scripts/check/wasi_run.js`); wasi-libc is linked into what is built for wasm32 |
+| wasi-libc, lld (`wasm-ld`), Node.js (`node`) | Apache-2.0 WITH LLVM-exception, MIT | `verify -DEXTRA=wasm` (tier 2): the library and its unit tests for wasm32-wasi (and the playground, D-162), run under Node's WASI (`scripts/check/wasi_run.js`); wasi-libc is linked into what is built for wasm32 |
 | GNU Bash (`bash`) | GPL-3.0-or-later | `doctor.action`: the GitHub Action's and the pre-commit hook's scripts (`actions/doctor`), on a Unix host; not linked, and not needed to build |
 | Ninja (`ninja`), `ccache` (optional) | Apache-2.0, GPL-3.0-or-later | `scripts/verify.cmake` uses them where installed (D-50): faster, not required; neither is linked |
 | a C89 compiler: GCC, Clang or MSVC | GPL-3.0-or-later with the GCC Runtime Library Exception; Apache-2.0 WITH LLVM-exception; proprietary | compiling. None of their code ends up in a program except each one's own runtime support, under its exception |

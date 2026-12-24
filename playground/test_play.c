@@ -56,7 +56,7 @@ int main(void) {
 
     /* What refuses it is the answer. */
     has(run(g_schema, "[server]\nport = 99999\n", "", "", ""),
-        "refused: server.port: 99999 is outside 1..65535");
+        "refused: server.port: 99999 is outside 1..65535\n  at app.toml:2:8\n");
     has(run(g_schema, "[server\n", "", "", ""), "refused: app.toml:1:");
     has(run("{", "", "", "", ""), "refused: ");
     has(run(g_schema, "[server]\npot = 1\n", "", "", ""), "server.port");

@@ -773,7 +773,7 @@ first user meets. In the order proposed:
 
 ### Tools, distribution and digests, 2026-11-14
 
-* ⬜ **Distribution, as infrastructure.** Publishing from the release
+* 🟨 **Distribution, as infrastructure.** (The workflows, the wheels, the recipes and their CI are in the tree, D-183 and D-263; the accounts and the submissions are the maintainer's.) Publishing from the release
   workflow by trusted publishing (OIDC: PyPI and crates.io accept it,
   so no token is kept in the repository), wheels for each platform;
   recipes submitted to vcpkg, ConanCenter, Meson's WrapDB, the Bazel
@@ -784,7 +784,7 @@ first user meets. In the order proposed:
   open; downloads, traffic and issues counted once a month into
   Maintaining.md. Done when each channel installs a release on a clean
   machine in CI.
-* ⬜ **Being found.** A playground on the documentation site: the
+* 🟨 **Being found.** (The playground is done, G-8; the rest is [G-12-m](plan/G-guides.md#g-12-m).) A playground on the documentation site: the
   library built to WebAssembly, a few files and a contract pasted in,
   `explain()` and the provenance shown, nothing installed ([G-8](plan/G-guides.md#g-8)). An honest
   comparison page (libconfig, inih, toml++, figment, .NET's
