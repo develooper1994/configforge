@@ -293,7 +293,10 @@ static void test_schemas(void) {
             good += read_by(&c, v->p, v->n, &err) ? 1 : 0;
         }
     }
-    check(good > 0 && good < (long)(4u * sizeof s_bytes), "some are, and some are not");
+    check(good < (long)(4u * sizeof s_bytes), "some are not");
+#if CF_WITH_REAL
+    check(good > 0, "and some are"); /* the messages have reals in them */
+#endif
     cf_error_clear(&err);
 }
 
