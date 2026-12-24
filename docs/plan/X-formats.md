@@ -665,7 +665,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (c6449811)
 * **decided**:
   * Built on X-22's interface and data model; a read-only codec. X-14's text says the Thrift schema is a struct definition the program describes, "Thrift's JSON-described struct" (X-14, "How a program gives a schema"): the schema bytes are that JSON text, read with the library's own JSON reader. A `.thrift` file is not parsed.
   * **Decided when the card opened (D-264)**: the schema is what Thrift's own compiler writes, `thrift --gen json:merge`, and not a shape of ours; the two protocols are two kinds, since the bytes do not say which they are in.

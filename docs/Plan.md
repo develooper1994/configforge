@@ -466,7 +466,7 @@ of a card's CI.
 | 161 | [X-16](plan/X-formats.md#x-16) The benchmark learns the text formats and the read-only ones | 2.5.0 | medium | [X-15](plan/X-formats.md#x-15), [X-8](plan/X-formats.md#x-8), [X-11](plan/X-formats.md#x-11), [X-5](plan/X-formats.md#x-5), [X-14](plan/X-formats.md#x-14) | done (b7635cbe) |
 | 162 | [X-17](plan/X-formats.md#x-17) Text handed to the sink where it lies | 2.5.0 | large | [X-16](plan/X-formats.md#x-16), P-1 | done (20f9d746) |
 | 163 | [X-22](plan/X-formats.md#x-22) `cf_schema_codec`: the interface, and Protobuf through a descriptor set | 2.5.0 | large | [X-14](plan/X-formats.md#x-14) | done (9e250cf7) |
-| 164 | [X-23](plan/X-formats.md#x-23) Thrift (binary and compact protocols) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | open |
+| 164 | [X-23](plan/X-formats.md#x-23) Thrift (binary and compact protocols) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | done (c6449811) |
 | 165 | [X-24](plan/X-formats.md#x-24) FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 166 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 167 | [M-1](plan/M-maintainer.md#m-1) Go (cgo): the module over the C library | 2.2.0 | large | nothing | done (0f27e727) |
