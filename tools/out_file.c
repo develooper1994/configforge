@@ -99,7 +99,7 @@ int out_file_same(const char* a, const char* b) {
            x.st_ino == y.st_ino;
 }
 
-static int out_regular(const char* path) {
+int out_file_regular(const char* path) {
     struct stat st;
 
     return stat(path, &st) == 0 && S_ISREG(st.st_mode);
@@ -196,7 +196,7 @@ int out_file_same(const char* a, const char* b) {
 }
 
 /* Only a file has the information out_file_same compares. */
-static int out_regular(const char* path) {
+int out_file_regular(const char* path) {
     (void)path;
     return 1;
 }
@@ -222,7 +222,7 @@ int out_file_same(const char* a, const char* b) {
     return strcmp(a, b) == 0;
 }
 
-static int out_regular(const char* path) {
+int out_file_regular(const char* path) {
     (void)path;
     return 1;
 }
@@ -293,7 +293,7 @@ int out_file_collide(const char* a, const char* b) {
     const char* yname;
 
     if (out_file_same(a, b)) {
-        return out_regular(a);
+        return out_file_regular(a);
     }
     if (out_target(a, x) != 1 || out_target(b, y) != 1) {
         return 0;

@@ -763,6 +763,7 @@ static void test_toml(void) {
 
 /* Where a key that is not there goes. */
 static void test_toml_add(void) {
+    toml_not("['']\n", set_int(".e", 1), "a table with an empty name");
     toml_is("", set_int("a", 1), "a = 1\n");
     toml_is("a = 1 # c\n\n[t]\n", set_int("b", 2), "a = 1 # c\nb = 2\n\n[t]\n");
     toml_is("a=1", set_int("b c", 2), "a=1\n\"b c\"=2\n");
@@ -868,6 +869,25 @@ static void test_yaml(void) {
 
 static void test_yaml_add(void) {
     cf_doc_change ch;
+    size_t        i;
+    static char   doc[2000];
+    static char   want[2000];
+
+    yaml_is("\xEF\xBB\xBF"
+            "a: 1\nb: 2\n",
+            unset("a"),
+            "\xEF\xBB\xBF"
+            "b: 2\n");
+    yaml_is("s:\n  f:\n    d: |+\n      x\n\n  g: 1\n", set_int("s.f.a", 2),
+            "s:\n  f:\n    d: |+\n      x\n\n    a: 2\n  g: 1\n");
+    /* Aliases have their anchor's line, before the lines of the names after it. */
+    (void)strcpy(doc, "b: &b x\n");
+    for (i = 0; i < 50u; ++i) {
+        (void)sprintf(doc + strlen(doc), "k%u: v\nj%u: *b\n", (unsigned)i, (unsigned)i);
+    }
+    (void)strcpy(want, doc);
+    (void)strcpy(strstr(want, "k49: v"), "k49: \"w\"\nj49: *b\n");
+    yaml_is(doc, set_text("k49", "w"), want);
 
     yaml_is("", set_int("a", 1), "a: 1\n");
     yaml_is("# c", set_int("a.b", 1), "# c\na:\n  b: 1\n");
@@ -934,6 +954,10 @@ static void test_properties(void) {
     prop_is("c=1\na\\\r", set_int("b", 1), "c=1\na\\\r\rb=1\n");
     prop_is("a = 1\n", set_text("a", "  \\x\n\r\t\f y"),
             "a = \\  \\\\x\\n\\r\\t\\f y\n");
+    /* After a blank, a value's '=' would be what parts it from its key. */
+    prop_is("a b\n", set_text("a", "=x"), "a \\=x\n");
+    prop_is("a b\n", set_text("c", ":x"), "a b\nc \\:x\n");
+    prop_is("a=b\n", set_text("a", "x=:"), "a=x=:\n");
     prop_is("", set_int("#a b:c=\\", 1), "\\#a\\ b\\:c\\=\\\\ = 1\n");
 }
 #endif /* CF_WITH_PROPERTIES */

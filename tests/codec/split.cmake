@@ -121,6 +121,12 @@ ed(2 "" "cannot write nodir/r.json.*new.json: removed again.*old.json: put back"
 is(old.json "old")
 none(new.json)
 
+# What is no file is written through, and is not asked what it held.
+if(UNIX)
+  ed(0 "{\n  \"server\": {\n    \"port\": 80\n  }\n}\n" "-" split app.json --part /server/port=/dev/stdout --to json --rest
+     through.json --overwrite)
+endif()
+
 ed(0 "/log as toml to d.toml\nthe rest as json to d\nnothing written\n" "-" split
    app.json --part /log=d.toml --rest d --dry-run)
 none(d.toml d)

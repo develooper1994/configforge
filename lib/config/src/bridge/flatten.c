@@ -935,7 +935,8 @@ static void fl_meter(fl_metered* m, size_t more) {
     m->n       = (more > (size_t)-1 - m->n) ? (size_t)-1 : m->n + more;
     budget     = cf_decode_budget(m->n);
     m->tighter = (cap != 0 && cap < budget) ? CF_TRUE : CF_FALSE;
-    cf_flatten_budget(m->flat, m->tighter ? cap : budget);
+    /* The bound alone: what the document has taken so far is still taken. */
+    m->flat->budget = m->tighter ? cap : budget;
 }
 
 static size_t fl_metered_read(void* ctx, char* buf, size_t cap, cf_error* err) {
@@ -960,6 +961,7 @@ cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed*
     m.from      = in;
     m.flat      = f;
     m.n         = 0;
+    cf_flatten_budget(f, 0);
     fl_meter(&m, 0);
     f->work = work;
     ok      = cf_codec_decode_stream(codec, &m.feed, cf_flatten_sink(f), err);

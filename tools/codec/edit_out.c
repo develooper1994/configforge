@@ -116,7 +116,8 @@ int eo_publish(eo_file* f, size_t n, const char* cmd, cf_arena* ar) {
     }
     for (i = 0; i < n; ++i) {
         f[i].was = out_file_there(f[i].path);
-        if (f[i].was) {
+        /* A device, a FIFO or /dev/stdout is no text to put back. */
+        if (f[i].was && out_file_regular(f[i].path)) {
             static cf_error err = CF_ERROR_INIT;
             cf_blob         blob;
 

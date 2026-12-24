@@ -134,8 +134,8 @@ static void pe_put_text(cf_sink* s, const char* p, size_t n, cf_bool is_key) {
             cf_sink_putc(s, to[e - from]);
         } else {
             if ((c == ' ' && (is_key || i == 0u)) ||
-                (is_key &&
-                 (c == '=' || c == ':' || (i == 0u && (c == '#' || c == '!'))))) {
+                ((c == '=' || c == ':') && (is_key || i == 0u)) ||
+                (is_key && i == 0u && (c == '#' || c == '!'))) {
                 cf_sink_putc(s, '\\');
             }
             cf_sink_putc(s, c);

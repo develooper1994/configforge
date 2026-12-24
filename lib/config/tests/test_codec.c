@@ -66,6 +66,10 @@ static void test_explain_held(void) {
     static char       part[1024];
     size_t            whole, cap;
 
+    if (!cf_has_feature("json")) {
+        cf_builder_abort(b);
+        return;
+    }
     cf_builder_document(b, "a.json", CF_RANK_USER_FILE, doc, sizeof doc - 1, "json", 0);
     c = cf_builder_create(b, &err);
     check(c != NULL, "a list in a table");
