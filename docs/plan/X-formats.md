@@ -167,7 +167,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-3
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (25c73d75)
 * **decided**: Names: `CF_WITH_SMILE`, `smile.c`, `cf_codec_smile`, `"smile"`, `".smile"`, `test_smile.c`, fuzz number 18.
   * **Header**: `3a 29 0a` then a flags byte: version in the high nibble (must be 0, else "a Smile version of <n>", `CF_REASON_UNSUPPORTED`), bit 0 shared key names, bit 1 shared string values, bit 2 raw binary allowed; bit 3 must be 0. An optional end mark `ff` after the document is read and nothing may follow it.
   * **Read, by a table.** The reader is a loop over one `static const` table of 256 entries in `smile.c` (token kind and length class), which the worker transcribes from the specification's token-class sections; a test walks all 256 bytes and requires each to be a defined token or refused "an unused byte <n>" (`CF_REASON_SYNTAX`). Values: empty string, null, false, true, int32 and int64 (zigzag VInt), floats of 32 and 64 bits in Smile's 7-bit packing (5 and 10 bytes), tiny, short and long ASCII and Unicode strings, shared string back-references, start and end of object and array. Keys: short and long names, shared name back-references, end marker. **Refused by name**: BigInteger ("an integer past 64 bits signed", `CF_REASON_NUMBER_RANGE`), BigDecimal, raw binary and 7-bit binary ("a byte string, which a configuration has no type for"). A back-reference to an entry not yet seen: "a reference to the shared name <n>, which has not been seen" (`CF_REASON_SYNTAX`).
