@@ -83,8 +83,14 @@ public sealed class Builder : IDisposable
 
     private Builder(BuilderHandle handle) => b = handle;
 
-    /// <summary>The usual sources for an application: its command line, its
-    /// environment and its files, by the library's conventions.</summary>
+    /// <summary>The usual sources for an application: this process's command
+    /// line, its environment and its files, by the library's
+    /// conventions.</summary>
+    public static Builder App(string name) => App(name, Environment.GetCommandLineArgs());
+
+    /// <summary>The same with a command line that is given. As in C,
+    /// <paramref name="argv"/> begins with the program's name, which
+    /// <c>Main</c>'s <c>args</c> do not: <c>[name, .. args]</c>.</summary>
     public static Builder App(string name, string[] argv)
     {
         ArgumentNullException.ThrowIfNull(name);

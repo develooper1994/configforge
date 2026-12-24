@@ -32,9 +32,15 @@ endif()
 if(CF_RUST)
   add_subdirectory(rust)
 endif()
-# Python through bindings/python, which loads the shared library.
+# Go through bindings/go, which compiles the library itself, when asked.
+if(CF_GO)
+  add_subdirectory(go)
+endif()
+# Python and .NET through bindings/python and bindings/dotnet, which load the
+# shared library.
 if(BUILD_SHARED_LIBS)
   add_subdirectory(python)
+  add_subdirectory(dotnet)
 endif()
 
 # The editor/CI recipes need the contract tool, which writes a schema

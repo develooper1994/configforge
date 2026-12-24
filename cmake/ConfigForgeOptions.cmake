@@ -275,7 +275,7 @@ option(
   OFF)
 option(
   CF_GO
-  "Run the Go binding's tests (needs go, which compiles the library itself)"
+  "Run the Go binding's tests and example (needs go, which compiles the library itself)"
   OFF)
 option(CF_ENABLE_GATES "Run conformance and symbol gates in CI" ON)
 

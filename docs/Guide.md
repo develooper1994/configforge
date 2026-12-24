@@ -10,7 +10,8 @@ Internal is promised for 1.x.
 
 New to the library? Start here: five minutes from the build to a value
 and the reason it has that value, in [C](start/c.md),
-[C++](start/cpp.md), [Rust](start/rust.md) or [Python](start/python.md).
+[C++](start/cpp.md), [Rust](start/rust.md), [Python](start/python.md),
+[Go](start/go.md) or [.NET](start/dotnet.md).
 
 1. [Getting it into a build](#1-getting-it-into-a-build)
 2. [The first program](#2-the-first-program)

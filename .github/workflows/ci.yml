@@ -288,6 +288,49 @@ jobs:
           "$py" -I tests/python/test_package.py
           cmake "-DWORK=$RUNNER_TEMP/rust-package" -P scripts/release/package_rust.cmake
 
+  # The Go binding's tests and example (M-2). The package compiles the
+  # library itself with cgo, so nothing is built by CMake here. The oldest Go
+  # it promises (bindings/go/go.mod) once, the newest on every system.
+  go:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest, windows-latest]
+        go: [stable]
+        include:
+          - os: ubuntu-26.04
+            go: "1.21"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - run: cmake -S . -B bg -DCF_GO=ON
+      - run: ctest --test-dir bg -C Debug --no-tests=error --output-on-failure -R "^(go[.]test|example[.]start_go)$"
+
+  # The .NET binding's tests and example (M-4), over a shared library of
+  # each system.
+  dotnet:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 8.0.x
+      - run: cmake -S . -B bn -DBUILD_SHARED_LIBS=ON
+      - run: cmake --build bn --config Debug --target configforge
+      - run: ctest --test-dir bn -C Debug --no-tests=error --output-on-failure -R "^(dotnet[.](test|trim)|example[.]start_dotnet)$"
+
   # Each component of lib/ built alone, `cmake -S lib/<c>`, with only what
   # its declaration names, and its own tests run (D-100): the proof that
   # each one can be taken out by a copy. Not a ctest gate, since nine

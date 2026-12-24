@@ -113,6 +113,17 @@ public class BuilderTests
         Assert.Contains("9090", text, StringComparison.Ordinal);
     }
 
+    // The command line is this process's, or a given one with the program's name first.
+    [Fact]
+    public void AppReadsACommandLine()
+    {
+        using Config given = Builder.App("app", ["app", "--server.port=7000"])
+            .DefineInt("server.port", 8080, 1, 65535).Create();
+        Assert.Equal(7000, given.GetInt("server.port"));
+        using Config own = Builder.App("app").DefineInt("server.port", 8080, 1, 65535).Create();
+        Assert.Equal(8080, own.GetInt("server.port"));
+    }
+
     // A C text ends at its first NUL: such a text is refused, not cut.
     [Fact]
     public void NulRefused()
