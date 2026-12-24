@@ -20,6 +20,9 @@ without a default is required, one that may be ``None`` is ``None``, and a
 value the contract refuses is refused with its key and place before any of
 it is read. ``setting()`` gives a field another key, and ``section()`` is a
 nested dataclass whose fields keep the whole keys ``setting()`` gave them.
+``list[Server]`` is a list of tables, ``[[server]]`` in TOML, whose every
+table has the contract; ``Annotated[list[Server], Range(1, 8)]`` says how
+many there may be.
 """
 
 from __future__ import annotations
@@ -194,6 +197,8 @@ def _hints(cls: type[Any]) -> dict[str, Any]:
 def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _Field:
     where = f"{cls.__name__}.{f.name}"
     spec = f.metadata.get(_META)
+    if spec and ".*." in prefix:
+        raise TypeError(f"{where}: setting() names a whole key, and a table in a list has none")
     out = _Field(f.name, spec.key if spec else prefix + f.name)
     extras: list[Any] = []
 
@@ -222,6 +227,21 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
         if len(args) != 1:
             raise TypeError(f"{where}: a list names the type of its elements, list[str]")
         tp = args[0]
+        if dataclasses.is_dataclass(tp):  # a list of tables (D-270)
+            if not n.HAVE_CHECK:  # of the same version
+                raise RuntimeError(f"{where}: a list of a dataclass needs libconfigforge 2.6")
+            out.section = typing.cast("type[Any]", tp)
+            if f.default_factory is not dataclasses.MISSING:
+                if f.default_factory():
+                    raise TypeError(f"{where}: the default of a list of a dataclass is empty")
+            elif not out.optional:
+                out.flags |= flag.REQUIRED
+            for e in extras:
+                if isinstance(e, Doc):
+                    out.doc = e.text
+                elif isinstance(e, Range):
+                    out.min, out.max = e.min, e.max
+            return out
         if _ANNOTATED is not None and typing.get_origin(tp) is _ANNOTATED:
             tp, *more = typing.get_args(tp)
             extras += more
@@ -267,6 +287,12 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
 
 def _define(builder: Builder, cls: type[Any], prefix: str) -> None:
     for f in _fields(cls, prefix):
+        if f.section is not None and f.is_list:
+            if f.flags or f.doc or f.min is not None or f.max is not None:
+                builder._define_scalar(f.key + ".count", int, None, f.flags, f.min or 0, f.max,
+                                       None, f.doc, None, None)
+            _define(builder, f.section, f.key + ".*.")
+            continue
         if f.section is not None:
             _define(builder, f.section, f.key + ".")
             continue
@@ -313,7 +339,14 @@ def _back(cfg: Config, f: _Field, key: str, value: Any) -> Any:
 def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
     values: dict[str, Any] = {}
     for f in _fields(cls, prefix):
-        if f.section is not None:
+        if f.section is not None and f.is_list:
+            count = cfg.get(f.key + ".count", type=int)
+            if count is not None or not f.optional:
+                values[f.name] = [_read(cfg, f.section, f"{f.key}.{i}.")
+                                  for i in range(count or 0)]
+            else:
+                values[f.name] = None
+        elif f.section is not None:
             values[f.name] = _read(cfg, f.section, f.key + ".")
         elif f.is_list:
             count = cfg.get(f.key + ".count", type=int)

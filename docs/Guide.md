@@ -754,10 +754,10 @@ reads the tables in order with `cf_array_count` and `cf_array_key`.
 The whole list is that of the source that has its length: a file above another
 replaces the list, and no member of a table comes from the table of the same
 number below. A source above that one changes one member with its key,
-`--upstream.0.port=9` or `APP_UPSTREAM__0__PORT=9`. A member is one value or, as
-`upstream.*.path.*.name`, in a list of tables again; a list of values in a table
-is under an open prefix, `cf_builder_open(b, "upstream.*.tags")`. In a schema the
-list is an array whose items are an object.
+`--upstream.0.port=9` or `APP_UPSTREAM__0__PORT=9`. A member is one value, a
+declared list of values, or in a list of tables again, as
+`upstream.*.path.*.name`. In a schema the list is an array whose items are an
+object.
 
 ### Which keys the program reads
 

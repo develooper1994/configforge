@@ -382,10 +382,12 @@ static void sample_member(FILE* out, const cf_def* d, const char* key, help_form
     } else {
         fprintf(out, "%s = ", key);
     }
-    if (active(d)) {
-        value(out, &d->default_value, fmt);
-    } else {
+    if (!active(d)) {
         placeholder(out, d);
+    } else if (d->list_mode != CF_LIST_NONE) {
+        inline_list(out, d, fmt);
+    } else {
+        value(out, &d->default_value, fmt);
     }
     fputc('\n', out);
 }
@@ -477,7 +479,8 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
             for (j = i; j < n; ++j) {
                 const cf_def* d = cf_defset_at(ds, j);
 
-                if (under(d->key, key, len) && star_length(d->key, level + 1u) == 0) {
+                if (under(d->key, key, len) && star_length(d->key, level + 1u) == 0 &&
+                    !cfi_table_length(ds, d)) {
                     sample_member(out, d, d->key + len + 1, HELP_TOML, 0, CF_FALSE);
                 }
             }
@@ -499,7 +502,8 @@ int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
         size_t      len = parent_length(key);
         size_t      j;
 
-        if (len == 0 || in_table(cf_defset_at(ds, i))) {
+        if (len == 0 || in_table(cf_defset_at(ds, i)) ||
+            cfi_table_length(ds, cf_defset_at(ds, i))) {
             continue;
         }
         for (j = i; j > 0; --j) {
@@ -581,7 +585,7 @@ int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
         size_t        depth   = 0;
         cf_bool       dash    = CF_FALSE;
 
-        if (end == NULL) {
+        if (end == NULL || cfi_table_length(ds, d)) {
             continue;
         }
         gap(out, &first);

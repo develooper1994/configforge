@@ -536,9 +536,10 @@ cf_def*       cfi_defset_exact(const cf_defset* ds, const char* key, size_t keyl
 cf_bool       cfi_member_key(const char* key);
 cf_bool       cfi_member_key_valid(const char* key, size_t n);
 size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
+const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen);
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n);
 const char*   cfi_member_refused(const cf_def* d);
-cf_bool       cfi_member_clash(const cf_defset* ds, const char* key);
+cf_bool       cfi_member_clash(const cf_defset* ds, const cf_def* d);
 cf_bool       cfi_member_prefix_valid(const char* prefix, size_t n);
 cf_bool       cfi_member_defined(cf_defset* ds, const char* key);
 
@@ -659,6 +660,13 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
 
 /* CF_RANK_DEFAULT, for what is below cf_source.h. */
 #define CFI_DEFAULT_RANK 40
+
+/* A declared list whose elements are all there, as its length says. */
+cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
+                       cf_bool* default_used, cf_error* err);
+
+/* Whether d is the length of a list of tables: "upstream.count". */
+CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
 
 /* The three steps of a contract for tables in lists, run where ds->tables is
    set: before the contract, before arrays are cut, and after. */

@@ -650,8 +650,6 @@ accepted.
 
 The fixes are in 2.4.0 ([G-9](plan/G-guides.md#g-9)'s notes). What is left are ideas:
 
-* ⬜ **A list of values in a table of a list.** `upstream.*.tags` as a declared
-  list: what D-270 leaves out. Until then it is opened, and unchecked.
 * 🟩 **The place of a value** ([Y-52](plan/Y-asked.md#y-52)). `cf_where(cfg, key)`: `file:line:column` of
   the source that won, for a program's own warning.
 

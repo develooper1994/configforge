@@ -1443,9 +1443,8 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
     return CF_TRUE;
 }
 
-static cf_bool validate_list_shape(const cf_keyspace* ks, const cf_def* d,
-                                   const cf_entry* count, cf_bool* default_used,
-                                   cf_error* err) {
+cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
+                       cf_bool* default_used, cf_error* err) {
     size_t  i, members = 0, n = strlen(d->key);
     cf_bool present = count != NULL && count->selected != NULL;
     *default_used   = present && (count->selected->flags & CF_CAND_DEFAULT) != 0;
@@ -1693,7 +1692,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             if (!whole) {
                 continue; /* a list is whole or nothing is known of it */
             }
-            if (!ds->partial && !validate_list_shape(ks, d, e, &list_default, err)) {
+            if (!ds->partial && !cfi_list_whole(ks, d, e, &list_default, err)) {
                 if (!cfi_errors_keep(errors, err)) {
                     return CF_FALSE;
                 }

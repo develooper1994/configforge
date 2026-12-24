@@ -663,11 +663,10 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
     }
-    if ((ds->tables != NULL || cfi_member_key(d->key)) &&
-        cfi_member_clash(ds, d->key)) {
+    if ((ds->tables != NULL || cfi_member_key(d->key)) && cfi_member_clash(ds, d)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
-                            "'%s': a list of tables has its elements under its key, "
-                            "and nothing else",
+                            "'%s': a list of tables has its elements under its key "
+                            "and their number, .count, and nothing else",
                             d->key);
     }
     if (ds->count == ds->capacity && !defset_grow(ds)) {
@@ -850,8 +849,11 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
                             "an open prefix must name something");
     }
     if (cfi_member_key(prefix)) {
+        cf_def as;
+
+        cf_def_init(&as, CF_TYPE_TEXT, prefix);
         if (!cfi_member_prefix_valid(prefix, strlen(prefix)) ||
-            cfi_member_clash(ds, prefix)) {
+            cfi_member_clash(ds, &as)) {
             return cf_error_set(err, CF_E_DEFINITION, prefix, NULL,
                                 "'%s' does not open the tables of a list", prefix);
         }
@@ -1060,17 +1062,12 @@ defset_list_projection(const cf_defset* ds, const char* key, size_t keylen) {
     return NULL;
 }
 
-/* A key no definition has: a declared list's count or element, or NULL. */
-static const cf_def* defset_projected(const cf_defset* ds, const char* key,
-                                      size_t keylen) {
-    const struct cf_list_projection* p;
+/* A declared list's count or element, or NULL. */
+const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen) {
+    const struct cf_list_projection* p = defset_list_projection(ds, key, keylen);
     size_t                           i;
     cf_u64                           index = 0;
 
-    p = (key != NULL) ? defset_list_projection(ds, key, keylen) : NULL;
-    if (p == NULL && key != NULL && ds != NULL && ds->tables != NULL) {
-        return cfi_member_find(ds, key, keylen);
-    }
     if (p == NULL || keylen <= p->keylen + 1) {
         return NULL;
     }
@@ -1091,6 +1088,17 @@ static const cf_def* defset_projected(const cf_defset* ds, const char* key,
         index = index * 10 + digit;
     }
     return &p->item;
+}
+
+/* A key no definition has: what is in a declared list, or in a table of a
+   list, or NULL. */
+static const cf_def* defset_projected(const cf_defset* ds, const char* key,
+                                      size_t keylen) {
+    const cf_def* d = cfi_defset_in_list(ds, key, keylen);
+
+    return (d == NULL && key != NULL && ds != NULL && ds->tables != NULL)
+               ? cfi_member_find(ds, key, keylen)
+               : d;
 }
 
 const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen) {
@@ -1120,6 +1128,13 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
 
 const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen) {
     const struct cf_list_projection* p = defset_list_projection(ds, key, keylen);
+
+    if (p == NULL && ds != NULL && key != NULL && ds->tables != NULL) {
+        char         pattern[CF_KEY_MAX];
+        const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
+
+        p = (n != 0u) ? defset_list_projection(ds, pattern, n) : NULL;
+    }
     return p != NULL ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
 }
 

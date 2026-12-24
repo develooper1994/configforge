@@ -28,7 +28,8 @@
  *             build with CF_WITH_PATTERN)
  *   boolean   -
  *   array     items, one schema, of the scalar types above: a list; or an
- *             object, a contract for each table of a list (D-270)
+ *             object, a contract for each table of a list, with minItems and
+ *             maxItems (D-270)
  *   root      $schema (2020-12 or 2019-09), $id, title
  *
  * The JSON is read by this library's own JSON reader (held to RFC 8259,
@@ -605,6 +606,20 @@ static cf_bool sw_relate(const swalk* w, const snode* at, cf_relation kind,
                          const char* value);
 #endif
 
+static cf_bool sw_defined(const swalk* w, const snode* s, const cf_def* d) {
+    char why[CF_MESSAGE_MAX];
+
+    if (cf_define(w->ds, d, w->err)) {
+        return CF_TRUE;
+    }
+    /* The definition's own refusal, with the schema's place first. */
+    if (w->err == NULL) {
+        return CF_FALSE;
+    }
+    cf_fmt(why, sizeof why, "%s", w->err->message);
+    return sw_fail(w, s, why, NULL, 0);
+}
+
 /* A property that is a value or a list of values. */
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
@@ -720,15 +735,8 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         }
         d.has_default = CF_TRUE;
     }
-    if (!cf_define(w->ds, &d, w->err)) {
-        /* The definition's own refusal, with the schema's place first. */
-        char why[CF_MESSAGE_MAX];
-
-        if (w->err == NULL) {
-            return CF_FALSE;
-        }
-        cf_fmt(why, sizeof why, "%s", w->err->message);
-        return sw_fail(w, s, why, NULL, 0);
+    if (!sw_defined(w, s, &d)) {
+        return CF_FALSE;
     }
 #if CF_WITH_PATTERN
     c = sn_child(body, "pattern");
@@ -1237,6 +1245,42 @@ static const snode* sw_tables(const snode* p) {
                : NULL;
 }
 
+/* What an array of tables says of itself: how many there may be, whether the
+   file must have it, and what it is for. That is a definition of its length,
+   `key`, and none where it says nothing. */
+static cf_bool sw_length(const swalk* w, const snode* p, const char* key,
+                         cf_bool required) {
+    static const char* const k_tables[] = {"type", "items", "minItems", "maxItems",
+                                           NULL};
+    const snode*             lo         = sn_child(p, "minItems");
+    const snode*             hi         = sn_child(p, "maxItems");
+    const snode*             desc       = sn_child(p, "description");
+    cf_def                   d;
+
+    if (!sw_known(w, p, k_tables)) {
+        return CF_FALSE;
+    }
+    cf_def_init(&d, CF_TYPE_INT, key);
+    d.has_range = CF_TRUE;
+    d.imin      = 0;
+    d.imax      = CF_I64_MAX;
+    if ((lo != NULL) && (!sw_int(lo, &d.imin) || (d.imin < 0))) {
+        return sw_fail(w, lo, "minItems is a count", NULL, 0);
+    }
+    if ((hi != NULL) && (!sw_int(hi, &d.imax) || (d.imax < 0))) {
+        return sw_fail(w, hi, "maxItems is a count", NULL, 0);
+    }
+    if (desc == NULL) {
+        desc = sn_child(p, "title");
+    }
+    if ((lo == NULL) && (hi == NULL) && (desc == NULL) && !required) {
+        return CF_TRUE;
+    }
+    d.description = sw_dup(w, desc);
+    d.flags       = required ? (unsigned)CF_REQUIRED : 0u;
+    return sw_defined(w, p, &d);
+}
+
 static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                          int depth) {
     static const char* const k_root[] = {"$schema",
@@ -1331,14 +1375,13 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             }
         } else if (sw_tables(p) != NULL) {
             /* The tables of a list: their members are under "<key>.*". */
-            static const char* const k_tables[] = {"type", "items", NULL};
-
-            if (!sw_known(w, p, k_tables)) {
-                return CF_FALSE;
-            }
-            if ((n + 2u) >= CF_KEY_MAX) {
+            if ((n + sizeof ".count") > CF_KEY_MAX) {
                 return sw_fail(w, p, "makes a key longer than CF_KEY_MAX", p->name,
                                p->nlen);
+            }
+            (void)memcpy(&key[n], ".count", sizeof ".count");
+            if (!sw_length(w, p, key, sw_required(s, p->name, p->nlen))) {
+                return CF_FALSE;
             }
             (void)memcpy(&key[n], ".*", 3u);
             if (!sw_object(w, sw_tables(p), key, n + 2u, depth + 1)) {

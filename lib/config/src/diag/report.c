@@ -906,6 +906,25 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink_puts(s->out, " }");
 }
 
+/* What a definition of a list of tables' length says, in its array. */
+static void schema_length(schema_ctx* s, const char* name, size_t len) {
+    char          key[CF_KEY_MAX];
+    const size_t  n = cf_fmt(key, sizeof key, "%S.count", name, len);
+    const cf_def* d = (n < sizeof key) ? cfi_defset_exact(s->ds, key, n) : NULL;
+
+    if (d != NULL) {
+        const char* md = (s->md != NULL) ? s->md[(size_t)(d - s->ds->defs)] : NULL;
+
+        schema_annotations(s->out, d, md);
+        if (d->has_range && d->imin > 0) {
+            cf_sink_fmt(s->out, ", \"minItems\": %I", d->imin);
+        }
+        if (d->has_range && d->imax < CF_I64_MAX) {
+            cf_sink_fmt(s->out, ", \"maxItems\": %I", d->imax);
+        }
+    }
+}
+
 /* The members of the object for the prefix (p, plen): its type, its
    properties in byte order of their names, and whether it is closed.
    Each property is the smallest name after the previous one, found by
@@ -1001,7 +1020,9 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
         } else if (below && (key = schema_tables(s, bestkey, clen, &opened)) != NULL) {
-            cf_sink_puts(out, "{ \"type\": \"array\", \"items\": {\n");
+            cf_sink_puts(out, "{ \"type\": \"array\"");
+            schema_length(s, bestkey, clen);
+            cf_sink_puts(out, ", \"items\": {\n");
             schema_object(s, key, clen + 2u, (open || opened) ? CF_TRUE : CF_FALSE,
                           depth + 2);
             cf_sink_puts(out, "\n");

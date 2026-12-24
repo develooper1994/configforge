@@ -399,6 +399,28 @@ def short(v):
 
 
 @dataclasses.dataclass
+class Path:
+    name: str
+    max: Annotated[int, cf.Range(1, 100)] = 10
+
+
+@dataclasses.dataclass
+class Upstream:
+    host: str
+    port: Annotated[int, cf.Range(1, 65535)] = 80
+    wait: datetime.timedelta = datetime.timedelta(seconds=1)
+    tags: list[str] = dataclasses.field(default_factory=lambda: ["x"])
+    path: list[Path] = dataclasses.field(default_factory=list)
+    secret: Optional[Annotated[str, cf.Secret]] = None  # noqa: UP045
+
+
+@dataclasses.dataclass
+class Balancer:
+    upstream: Annotated[list[Upstream], cf.Range(1, 2), cf.Doc("The servers.")]
+    spare: Optional[list[Path]] = None  # noqa: UP045
+
+
+@dataclasses.dataclass
 class Own:
     port: Annotated[int, cf.Range(1, 65535), cf.Check(even)] = 8080
     wait: Annotated[datetime.timedelta, cf.Check(short)] = datetime.timedelta(seconds=1)
@@ -529,6 +551,37 @@ class Loading(unittest.TestCase):
         with self.assertRaises(cf.Error) as e:
             cf.load(Off, builder=cf.Builder())
         self.assertIn("its own check", str(e.exception))
+
+    def test_a_list_of_a_dataclass(self):
+        def load(text):
+            with tempfile.TemporaryDirectory() as d:
+                path = pathlib.Path(d, "b.json")
+                path.write_text(text, encoding="utf-8")
+                b = cf.Builder().unknown(cf.UNKNOWN_REJECT).read(str(path))
+                return cf.load(Balancer, builder=b)
+
+        got = load('{"upstream": [{"host": "a", "tags": ["p", "q"], "secret": "s",'
+                   ' "path": [{"name": "/"}, {"name": "/x", "max": 3}]},'
+                   ' {"host": "b", "port": 9, "wait": "2s"}]}')
+        second = datetime.timedelta(seconds=1)
+        self.assertEqual(got, Balancer([
+            Upstream("a", tags=["p", "q"], path=[Path("/"), Path("/x", 3)], secret="s"),
+            Upstream("b", 9, 2 * second)]))
+        for text, key in (('{"upstream": [{"host": "a"}, {}]}', "upstream.1.host"),
+                          ('{"upstream": [{"host": "a", "port": 0}]}', "upstream.0.port"),
+                          ('{"upstream": [{"host": "a", "prt": 1}]}', "upstream.0.prt"),
+                          ('{"upstream": []}', "upstream.count"),
+                          ("{}", "upstream.count")):
+            with self.subTest(text=text), self.assertRaises(cf.Error) as e:
+                load(text)
+            self.assertEqual(e.exception.key, key)
+
+        @dataclasses.dataclass
+        class Full:
+            up: list[Path] = dataclasses.field(default_factory=lambda: [Path("/")])
+
+        with self.assertRaises(TypeError):
+            cf.load(Full, builder=cf.Builder())
 
     def test_the_ends_of_a_lists_range_may_be_equal(self):
         @dataclasses.dataclass

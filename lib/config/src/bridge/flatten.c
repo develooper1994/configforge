@@ -353,7 +353,8 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
         !f->stack[f->depth].is_array) {
         const cf_def* d = cf_defset_find(f->lists, f->path, f->plen);
         if (d != NULL && d->list_mode != CF_LIST_NONE && d->list_separator != 0 &&
-            cf_key_cmp(d->key, strlen(d->key), f->path, f->plen) == 0) {
+            (cfi_member_key(d->key) ||
+             cf_key_cmp(d->key, strlen(d->key), f->path, f->plen) == 0)) {
             ok      = fl_split(f, d, v, at_text, yaml_writeback);
             f->plen = saved;
             return ok;

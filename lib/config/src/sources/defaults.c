@@ -51,6 +51,13 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
             continue;
         }
         if (cfi_member_key(d->key)) {
+            size_t j;
+
+            for (j = 0; j < d->list_default_count; ++j) {
+                if (!defaults_utf8(ks, d->key, &d->list_defaults[j])) {
+                    return CF_FALSE;
+                }
+            }
             if (!defaults_utf8(ks, d->key, &d->default_value)) {
                 return CF_FALSE;
             }

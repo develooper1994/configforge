@@ -183,6 +183,127 @@ static void test_secret(void) {
     cf_config_free(c);
 }
 
+/* A list of values in a table, whose members all have a default. */
+static cf_builder* values(cf_bool required) {
+    static cf_value initial[2];
+    cf_builder*     b = cf_build(NULL);
+    cf_def          d;
+
+    member(b, CF_TYPE_INT, "u.*.port", 0, "80");
+    cf_value_text(&initial[0], "x", 1);
+    cf_value_text(&initial[1], "y", 1);
+    cf_def_init(&d, CF_TYPE_TEXT, "u.*.tags");
+    d.list_mode          = CF_LIST_REPLACE;
+    d.list_separator     = ',';
+    d.has_default        = CF_TRUE;
+    d.list_defaults      = initial;
+    d.list_default_count = 2;
+    d.max_len            = 3;
+    cf_builder_define(b, &d);
+    cf_def_init(&d, CF_TYPE_INT, "u.*.n");
+    d.list_mode = CF_LIST_REPLACE;
+    d.flags     = required ? (unsigned)CF_REQUIRED : 0u;
+    cf_builder_define(b, &d);
+    cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+    return b;
+}
+
+static void test_values(void) {
+    static const cf_pair low[]  = {{"u.0.tags.0", "a"},
+                                   {"u.0.tags.count", "1"},
+                                   {"u.1.port", "8"},
+                                   {"u.count", "3"}};
+    static const cf_pair hole[] = {
+        {"u.0.n.0", "1"}, {"u.0.n.count", "2"}, {"u.count", "1"}};
+    static const cf_pair wide[] = {
+        {"u.0.tags.0", "long"}, {"u.0.tags.count", "1"}, {"u.count", "1"}};
+    static const cf_pair more[]     = {{"u.count", "5000"}};
+    static char          arg[5][16] = {"prog", "--u.1.n=4", "--u.1.n=5", "--u.0.n=6",
+                                       "--u.2.port=9"};
+    char*                argv[5];
+    int                  i;
+    cf_error             err = CF_ERROR_INIT;
+    cf_builder*          b   = values(CF_FALSE);
+    cf_config*           c;
+    cf_config*           d;
+
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, low, N(low));
+    for (i = 0; i < 5; ++i) {
+        argv[i] = arg[i];
+    }
+    cf_builder_cli(b, "cli", CF_RANK_CLI, 5, argv);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "lists of values in tables");
+    if (c == NULL) {
+        cf_error_clear(&err);
+        return;
+    }
+    check(cf_array_count(c, "u.0.tags") == 1 && !cf_has(c, "u.0.tags.1"),
+          "one that is given is that one");
+    check(cf_array_count(c, "u.1.tags") == 2 &&
+              strcmp(cf_get_text(c, "u.1.tags.1", ""), "y") == 0,
+          "one that is not is the default");
+    check(cf_array_count(c, "u.1.n") == 2 && cf_get_int(c, "u.1.n.1", 0) == 5 &&
+              cf_array_count(c, "u.0.n") == 1 && cf_get_int(c, "u.0.n.0", 0) == 6,
+          "a repeated argument is a list of its own table");
+    check(cf_get_int(c, "u.2.port", 0) == 9 && cf_array_count(c, "u.2.tags") == 2,
+          "a table no file has a member of");
+    d = cf_derive(c, "same", low, 0, &err);
+    check(d != NULL && cf_fingerprint(d) == cf_fingerprint(c), "derived, the same");
+    cf_config_free(d);
+    cf_config_free(c);
+
+    b = values(CF_FALSE);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, more, 1);
+    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_VALIDATE,
+          "a length alone does not make thousands of tables");
+    cf_error_clear(&err);
+    b = values(CF_FALSE);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, hole, N(hole));
+    check(cf_builder_create(b, &err) == NULL && strcmp(err.key, "u.0.n") == 0,
+          "a list with a hole");
+    cf_error_clear(&err);
+    b = values(CF_FALSE);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, wide, N(wide));
+    check(cf_builder_create(b, &err) == NULL && strcmp(err.key, "u.0.tags.0") == 0,
+          "an element of the wrong length");
+    cf_error_clear(&err);
+    b = values(CF_TRUE);
+    cf_builder_memory(b, "low", CF_RANK_USER_FILE, low, N(low));
+    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_REQUIRED &&
+              strcmp(err.key, "u.0.n") == 0,
+          "a required list");
+    cf_error_clear(&err);
+}
+
+/* How many tables there may be, and whether there must be a list. */
+static void test_length(void) {
+    static const cf_pair three[] = {{"u.count", "3"}};
+    cf_error             err     = CF_ERROR_INIT;
+    int                  k;
+
+    for (k = 0; k < 2; ++k) {
+        cf_builder* b = values(CF_FALSE);
+
+        cf_builder_int(b, "u.count", 1, 1, 2, 0);
+        if (k == 1) {
+            cf_builder_memory(b, "low", CF_RANK_USER_FILE, three, 1);
+        }
+        {
+            cf_config* c = cf_builder_create(b, &err);
+            if (k == 0) {
+                check(c != NULL && cf_get_int(c, "u.0.port", 0) == 80,
+                      "a length with a default makes the table");
+            } else {
+                check(c == NULL, "more than there may be");
+                has(err.message, "u.count: 3 is outside 1..2", "is said");
+            }
+            cf_config_free(c);
+        }
+        cf_error_clear(&err);
+    }
+}
+
 static void refuse_def(cf_type type, const char* key, void (*more)(cf_def* d),
                        const char* words) {
     cf_def      d;
@@ -203,7 +324,7 @@ static void refuse_def(cf_type type, const char* key, void (*more)(cf_def* d),
 }
 
 static void as_list(cf_def* d) {
-    d->list_mode = CF_LIST_REPLACE;
+    d->list_mode = CF_LIST_APPEND;
 }
 
 static void as_old(cf_def* d) {
@@ -216,9 +337,11 @@ static void as_old(cf_def* d) {
 static void test_schema(void) {
     static const char schema[] =
         "{\"type\":\"object\",\"properties\":{\"up\":{\"type\":\"array\","
-        "\"description\":\"The servers.\",\"items\":{\"type\":\"object\","
+        "\"description\":\"The servers.\",\"minItems\":1,"
+        "\"maxItems\":9,\"items\":{\"type\":\"object\","
         "\"required\":[\"host\"],\"additionalProperties\":true,\"properties\":{"
         "\"host\":{\"type\":\"string\"},"
+        "\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},"
         "\"port\":{\"type\":\"integer\",\"default\":80,\"minimum\":1},"
         "\"in\":{\"type\":\"array\",\"items\":{\"properties\":{"
         "\"a\":{\"type\":\"boolean\",\"default\":true}}}}}}},"
@@ -226,7 +349,7 @@ static void test_schema(void) {
         "\"additionalProperties\":true}},"
         "\"b\":{\"type\":\"integer\"}}}";
     static const char good[] =
-        "{\"up\":[{\"host\":\"x\",\"in\":[{\"a\":false},{\"z\":1}]},"
+        "{\"up\":[{\"host\":\"x\",\"tags\":[\"p\",\"q\"],\"in\":[{\"a\":false},{}]},"
         "{\"host\":\"y\",\"port\":2,\"more\":3}],\"b\":4,\"any\":[{\"q\":1}]}";
     static char text[2][2048];
     cf_error    err = CF_ERROR_INIT;
@@ -247,6 +370,7 @@ static void test_schema(void) {
         check(c != NULL && !cf_get_bool(c, "up.0.in.0.a", 1) &&
                   cf_get_bool(c, "up.0.in.1.a", 0),
               "and tables in them");
+        check(c != NULL && cf_array_count(c, "up.0.tags") == 2, "and lists of values");
         check(c != NULL && cf_get_int(c, "up.1.more", 0) == 3,
               "a member that an open table has of its own");
         check(c != NULL && cf_schema_write(cf_defs(c), NULL, CF_TRUE, text[k],
@@ -255,7 +379,10 @@ static void test_schema(void) {
         cf_config_free(c);
         cf_error_clear(&err);
     }
-    has(text[0], "\"up\": { \"type\": \"array\", \"items\": {", "a list of tables");
+    has(text[0],
+        "\"up\": { \"type\": \"array\", \"description\": \"The servers.\", "
+        "\"minItems\": 1, \"maxItems\": 9, \"items\": {",
+        "a list of tables");
     check(strcmp(text[0], text[1]) == 0, "which reads back as it was written");
 }
 #endif
@@ -273,7 +400,7 @@ static void test_definitions(void) {
     for (i = 0; i < N(wrong); ++i) {
         refuse_def(CF_TYPE_INT, wrong[i], NULL, "'*' stands for the index");
     }
-    refuse_def(CF_TYPE_INT, "a.*.b", as_list, "one value, not a list");
+    refuse_def(CF_TYPE_INT, "a.*.b", as_list, "not appended to it");
     refuse_def(CF_TYPE_INT, "a.*.b", as_old, "no other name");
 
     for (i = 0; i < N(beside); ++i) {
@@ -284,7 +411,7 @@ static void test_definitions(void) {
             member(b, CF_TYPE_INT, (k == 0) ? "u.v.*.w" : beside[i], 0, NULL);
             member(b, CF_TYPE_INT, (k == 0) ? beside[i] : "u.v.*.w", 0, NULL);
             c = cf_builder_create(b, &err);
-            check((c == NULL) == (i < 3u), beside[i]);
+            check((c == NULL) == (i < 2u), beside[i]);
             cf_config_free(c);
             cf_error_clear(&err);
         }
@@ -309,6 +436,8 @@ int main(void) {
     test_refused();
     test_layers();
     test_secret();
+    test_values();
+    test_length();
     test_definitions();
 #if CF_WITH_JSON && CF_WITH_SCHEMA
     test_schema();
