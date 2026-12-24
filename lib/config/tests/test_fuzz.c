@@ -1218,7 +1218,7 @@ static void fuzz_schema(void) {
 
         v.n = sizeof pv_schema;
         memcpy(v.b, pv_schema, v.n);
-        while (k-- > 0u) {
+        for (; k > 0u; --k) {
             v.b[pick(sizeof pv_schema)] = (char)(next() & 0xFF);
         }
         if (pick(8) == 0u) {
