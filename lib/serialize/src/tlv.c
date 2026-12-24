@@ -179,15 +179,18 @@ static void tlv_show(char out[TLV_HEX], const cf_tlv_layout* l, const tlv_set* i
                      const unsigned char* key, cf_u32 tag) {
     size_t i;
 
-    if (!in->keyed) {
+    if (!in->keyed || (key == NULL)) {
         tlv_hex(out, tag, tlv_tag_bytes(l, in, tag));
         return;
     }
     for (i = 0u; i < TLV_KEY; ++i) {
-        out[2u * i]        = tlv_digits[key[i] >> 4];
-        out[(2u * i) + 1u] = tlv_digits[key[i] & 0xFu];
+        /* a level that is keyed read the key before it read anything else */
+        const unsigned c = key[i]; /* NOLINT(clang-analyzer-*) */
+
+        out[2u * i]        = tlv_digits[c >> 4];
+        out[(2u * i) + 1u] = tlv_digits[c & 0xFu];
     }
-    out[2u * TLV_KEY] = '\0';
+    out[(size_t)TLV_KEY * 2u] = '\0';
 }
 
 /* A BER tag's first identifier byte: its class, its constructed bit and

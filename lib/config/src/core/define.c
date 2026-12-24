@@ -308,18 +308,20 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL, "definition has no key");
     }
     klen = strlen(d->key);
-    if (cfi_member_key(d->key)) {
-        const char* why = cfi_member_refused(d);
+    if (!cf_key_valid(d->key, klen)) {
+        const char* why;
 
+        if (!cfi_member_key(d->key)) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s' is not a valid key: canonical keys are "
+                                "dotted lowercase ASCII",
+                                d->key);
+        }
+        why = cfi_member_refused(d);
         if (why != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL, "'%s': %s", d->key,
                                 why);
         }
-    } else if (!cf_key_valid(d->key, klen)) {
-        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
-                            "'%s' is not a valid key: canonical keys are "
-                            "dotted lowercase ASCII",
-                            d->key);
     }
     if (d->size < DEF_SIZE_1_0) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
@@ -563,6 +565,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     const char* key;
     size_t      i;
     cf_bool     copied = CF_TRUE;
+    cf_bool     member;
     cf_def*     kept;
     cf_def      normalized;
     size_t      bytes;
@@ -663,7 +666,8 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
     }
-    if ((ds->tables != NULL || cfi_member_key(d->key)) && cfi_member_clash(ds, d)) {
+    member = cfi_member_key(d->key);
+    if ((ds->tables != NULL || member) && cfi_member_clash(ds, d)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': a list of tables has its elements under its key "
                             "and their number, .count, and nothing else",
@@ -739,7 +743,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
                                 "no room to copy the list definition");
         }
     }
-    if (cfi_member_key(key) && !cfi_member_defined(ds, key)) {
+    if (member && !cfi_member_defined(ds, key)) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                             "no room for the list of a table's member");
     }
@@ -1094,11 +1098,14 @@ const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t ke
    list, or NULL. */
 static const cf_def* defset_projected(const cf_defset* ds, const char* key,
                                       size_t keylen) {
-    const cf_def* d = cfi_defset_in_list(ds, key, keylen);
+    const cf_def* d;
 
-    return (d == NULL && key != NULL && ds != NULL && ds->tables != NULL)
-               ? cfi_member_find(ds, key, keylen)
-               : d;
+    /* Most contracts have neither, and this is asked for every open key. */
+    if (ds == NULL || key == NULL || (ds->lists == NULL && ds->tables == NULL)) {
+        return NULL;
+    }
+    d = cfi_defset_in_list(ds, key, keylen);
+    return (d == NULL && ds->tables != NULL) ? cfi_member_find(ds, key, keylen) : d;
 }
 
 const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen) {

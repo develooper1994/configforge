@@ -1490,6 +1490,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     size_t          i;
     size_t          walk = 0;
     cf_bool         whole;
+    cf_bool         lists; /* whether the contract has any, of values or tables */
     const cf_def**  secrets  = NULL;
     size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
     cfi_errors*     errors   = names->errors;
@@ -1524,6 +1525,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         return CF_FALSE;
     }
 
+    lists = (ds->lists != NULL || ds->tables != NULL) ? CF_TRUE : CF_FALSE;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
         const cf_def* d;
@@ -1534,7 +1536,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         d = cfi_defset_near(ds, e->key, e->keylen, &walk);
 
         if ((d != NULL && d->list_mode != CF_LIST_NONE) ||
-            (d == NULL && cf_defset_list(ds, e->key, e->keylen) != NULL)) {
+            (d == NULL && lists && cf_defset_list(ds, e->key, e->keylen) != NULL)) {
             cf_error_set(err, CF_E_KEY, e->key, NULL,
                          "'%s': a declared list uses .count and canonical "
                          "decimal indices, not scalar or nested members",

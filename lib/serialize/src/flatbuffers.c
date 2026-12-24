@@ -148,7 +148,7 @@ static const char* fb_vector_at(const fb_bytes* b, size_t at, cf_u64 width, cf_u
     }
     *n     = fb_number(b, at, 4u);
     *first = at + 4u;
-    return (*n <= ((cf_u64)(b->n - *first) / width))
+    return ((width != 0u) && (*n <= ((cf_u64)(b->n - *first) / width)))
                ? NULL
                : "a vector of more elements than there are bytes for";
 }
@@ -315,6 +315,7 @@ static cf_bool fb_get_nth(fb_schema* c, size_t first, cf_u64 i, fb_table* t) {
     size_t            to    = 0u;
     const char* const wrong = fb_follow(&c->b, from, &to);
 
+    (void)memset(t, 0, sizeof *t);
     return (wrong == NULL) ? fb_get_table(c, to, t) : fb_bad(c, from, wrong);
 }
 

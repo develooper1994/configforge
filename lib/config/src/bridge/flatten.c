@@ -238,7 +238,8 @@ static cf_bool fold_tables(cf_flatten* f, size_t plen, const char* at) {
         const size_t end = (d < f->depth) ? (size_t)f->stack[d + 1].saved_len : plen;
 
         ++o->noted;
-        if ((o->open[d] != NULL) && !fold_note(f, end, o->open[d], o->openlen[d], at)) {
+        if ((d >= 0) && (o->open[d] != NULL) &&
+            !fold_note(f, end, o->open[d], o->openlen[d], at)) {
             return CF_FALSE;
         }
     }

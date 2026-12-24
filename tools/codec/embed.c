@@ -182,7 +182,8 @@ static const char* em_name(cf_arena* ar, const cv_tree* t, const char* path) {
     if (name != NULL) {
         memcpy(name, outer, n);
         name[n] = ':';
-        memcpy(name + n + 1u, path, m + 1u);
+        memcpy(name + n + 1u, path, m);
+        name[n + 1u + m] = '\0';
     }
     return name;
 }

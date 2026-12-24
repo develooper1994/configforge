@@ -958,10 +958,11 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         const char*   best    = NULL;
         const char*   bestkey = NULL;
         size_t        bestn   = 0;
-        const cf_def* leaf    = NULL;
-        size_t        leafi   = 0;
-        cf_bool       below   = CF_FALSE;
-        cf_bool       opened  = CF_FALSE;
+        const char*   tables;
+        const cf_def* leaf   = NULL;
+        size_t        leafi  = 0;
+        cf_bool       below  = CF_FALSE;
+        cf_bool       opened = CF_FALSE;
         size_t        clen;
         size_t        i;
         const char*   key;
@@ -1013,17 +1014,19 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
             }
         }
 
+        tables = below ? schema_tables(s, bestkey, clen, &opened) : NULL;
+
         cf_sink_puts(out, first ? "\n" : ",\n");
         schema_indent(out, depth + 2);
         cf_sink_json_string(out, best, bestn);
         cf_sink_puts(out, ": ");
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
-        } else if (below && (key = schema_tables(s, bestkey, clen, &opened)) != NULL) {
+        } else if (tables != NULL) {
             cf_sink_puts(out, "{ \"type\": \"array\"");
             schema_length(s, bestkey, clen);
             cf_sink_puts(out, ", \"items\": {\n");
-            schema_object(s, key, clen + 2u, (open || opened) ? CF_TRUE : CF_FALSE,
+            schema_object(s, tables, clen + 2u, (open || opened) ? CF_TRUE : CF_FALSE,
                           depth + 2);
             cf_sink_puts(out, "\n");
             schema_indent(out, depth + 2);
