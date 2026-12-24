@@ -2023,16 +2023,17 @@
 - file_unchanged 205-215
 - file_publish 222-243
 - file_give 254-263
-- file_as_original 270-292
-- file_owner_rw 296-305
-- file_steps 310-411
-- file_sync_directory 418-438
-- file_policy 443-453
-- file_core 457-528
-- cf_platform_write_file_with 530-539
-- cfi_file_replace_deferred 541-545
-- cf_platform_write_file_if_with 547-561
-- cf_platform_write_file_new 563-575
+- file_mode 266-274
+- file_as_original 281-303
+- file_owner_rw 307-316
+- file_steps 321-422
+- file_sync_directory 429-449
+- file_policy 454-464
+- file_core 468-539
+- cf_platform_write_file_with 541-550
+- cfi_file_replace_deferred 552-556
+- cf_platform_write_file_if_with 558-572
+- cf_platform_write_file_new 574-586
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
