@@ -46,6 +46,7 @@ typedef struct cv_tree {
     cv_node** slots; /* members of tables, open addressing */
     size_t    cap;
     size_t    used;
+    cf_bool   moved; /* a member is in a slot it had before (cv_adopt) */
     size_t    serial;
     size_t    spent;
     size_t    budget;
