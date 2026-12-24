@@ -1034,11 +1034,12 @@ static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits
         return cfi_bin_fail_u(&s->b, at, CF_REASON_NUMBER_RANGE,
                               "a number past 63 bits,", bits);
     } else {
-        const cf_u64  sign = (cf_u64)1u << (width - 1u);
-        const cf_bool less = ((type->base >= CP_INT8) && (type->base <= CP_INT64) &&
-                              ((bits & sign) != 0u))
-                                 ? CF_TRUE
-                                 : CF_FALSE;
+        const unsigned top  = width - 1u;
+        const cf_u64   sign = (cf_u64)1u << top;
+        const cf_bool  less = ((type->base >= CP_INT8) && (type->base <= CP_INT64) &&
+                               ((bits & sign) != 0u))
+                                  ? CF_TRUE
+                                  : CF_FALSE;
 
         cf_value_int(&v, (less != CF_FALSE) ? cp_signed(bits | ~(sign - 1u))
                                             : (cf_i64)bits);

@@ -673,7 +673,7 @@ static cf_bool th_load(th_scan* s) {
             (void)cf_error_set(s->b.err, CF_E_DEFINITION, NULL, s->schema->name,
                                "schema '%s': %s", s->schema->name, b.bad);
             cf_error_place(s->b.err, CF_REASON_STRUCTURE, 0, 0);
-        } else if ((s->b.err != NULL) && (s->b.err->code == CF_E_SOURCE)) {
+        } else if ((s->b.err != NULL) && (s->b.err->code == (int)CF_E_SOURCE)) {
             s->b.err->code = CF_E_DEFINITION; /* the program's, as the schema is */
         } else {
             /* no storage, or nowhere to say it */
@@ -953,9 +953,10 @@ static size_t th_wide(th_kind kind) {
 /* An integer of TH_BYTE to TH_I64. */
 static cf_bool th_integer(th_scan* s, size_t start, th_kind kind, cf_i64* i) {
     const unsigned bits = (unsigned)th_wide(kind) * 8u;
-    const cf_u64 most = ((cf_u64)1u << (bits - 1u)) - 1u; /* the largest of the kind */
-    cf_u64       u    = 0u;
-    cf_bool      less;
+    const unsigned top  = bits - 1u;
+    const cf_u64   most = ((cf_u64)1u << top) - 1u; /* the largest of the kind */
+    cf_u64         u    = 0u;
+    cf_bool        less;
 
     if ((s->compact != CF_FALSE) && (kind != TH_BYTE)) {
         if (!th_varint(s, start, &u)) {
