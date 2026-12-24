@@ -647,7 +647,7 @@ static unsigned* pb_slots(pb_scan* s, unsigned* old, unsigned n, unsigned* cap) 
     while (((want / 2u) <= n) && (want <= ((unsigned)UINT_MAX / 4u))) {
         want *= 2u;
     }
-    if (want > *cap) {
+    if ((p == NULL) || (want > *cap)) {
         unsigned got = 0u;
 
         p = (unsigned*)pb_room(s, NULL, 0u, &got, (size_t)(want / 16u) * sizeof *p);
