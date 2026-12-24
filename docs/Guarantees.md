@@ -334,6 +334,8 @@ allocation words (the default where its header says none).
 | `cf_feature_count` | `cf_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_feed_file` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_feed_mem` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
+| `cf_fields_define` | `cf_fields.h` | basic | distinct objects | unsafe | may |
+| `cf_fields_read` | `cf_fields.h` | strong | distinct objects | unsafe | may |
 | `cf_file_options_init` | `cf_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_replace` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_replace_deferred` | `cf_file.h` | strong | distinct objects | unsafe | may |
@@ -443,6 +445,7 @@ allocation words (the default where its header says none).
 | `cf_live_rollback` | `cf_live.h` | strong | distinct objects | unsafe | may |
 | `cf_live_status_get` | `cf_live.h` | strong | distinct objects | unsafe | may |
 | `cf_live_wait` | `cf_live.h` | strong | distinct objects | unsafe | may |
+| `cf_load` | `cf_fields.h` | strong | distinct objects | unsafe | may |
 | `cf_loc_text` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_lock_none` | `cf_lock.h` | nothrow | distinct objects | unsafe | may |
 | `cf_lock_sidecar` | `cf_lock.h` | nothrow | distinct objects | unsafe | may |
@@ -603,7 +606,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 203, strong 144, basic 93, not yet 0
+nothrow 203, strong 146, basic 94, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

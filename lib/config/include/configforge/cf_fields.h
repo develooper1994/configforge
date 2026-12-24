@@ -1,0 +1,210 @@
+/*
+ * cf_fields.h - a program's own struct, filled from one table (D-256).
+ *
+ *     typedef struct settings {
+ *         char           host[64];
+ *         unsigned short port;
+ *         cf_i64         timeout_ms;
+ *         cf_bool        tls;
+ *         char           token[80];
+ *     } settings;
+ *
+ *     static const cf_field fields[] = {
+ *         CF_FIELD_TEXT(settings, host, "server.host", "0.0.0.0"),
+ *         CF_FIELD_UINT(settings, port, "server.port", 8080, 1, 65535),
+ *         CF_FIELD_DURATION(settings, timeout_ms, "server.timeout", 30000, 1, 3600000),
+ *         CF_FIELD_BOOL(settings, tls, "tls", 0),
+ *         CF_FIELD_TEXT_WITH(settings, token, "token", NULL, CF_REQUIRED |
+ * CF_SENSITIVE, "The access token")
+ *     };
+ *
+ *     settings s;
+ *     cf_error err = CF_ERROR_INIT;
+ *     if (!cf_load("myapp", argc, argv, CF_FIELDS_OF(fields), &s, &err)) {
+ *         fprintf(stderr, "%s\n", err.message);
+ *         return 1;
+ *     }
+ *
+ * Nothing is left to free, and no member points anywhere: a text is copied
+ * into its array, and one that is longer is refused, never cut. The table is
+ * a constant, so it can lie in flash. Each entry is one key of the contract;
+ * its key is written out, since C has no name of a member at run time.
+ *
+ * A member can be in a struct inside the struct:
+ * CF_FIELD_UINT(settings, server.port, "server.port", 8080, 1, 65535).
+ */
+
+#ifndef CONFIGFORGE_CF_FIELDS_H
+#define CONFIGFORGE_CF_FIELDS_H
+
+#include "configforge/cf_define.h"
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct cf_config;
+struct cf_builder;
+
+/* What a member is. An integer has its own width, which its value and its
+   range have to fit. */
+typedef enum cf_field_kind {
+    CF_FIELD_KIND_BOOL = 1, /* an integer type: 1 or 0                    */
+    CF_FIELD_KIND_INT,      /* a signed integer type                      */
+    CF_FIELD_KIND_UINT,     /* an unsigned one                            */
+    CF_FIELD_KIND_DURATION, /* signed, in milliseconds; "1m30s" as text   */
+    CF_FIELD_KIND_BYTES,    /* unsigned, in bytes; "512MiB" as text       */
+    CF_FIELD_KIND_REAL,     /* float or double                            */
+    CF_FIELD_KIND_TEXT,     /* an array of char                           */
+    CF_FIELD_KIND_CHOICE    /* an integer or enum: which of `names` it is */
+} cf_field_kind;
+
+/* One key and the member it fills; made by the macros below, whose order of
+   members is theirs to know. */
+typedef struct cf_field {
+    const char*   key;
+    cf_field_kind kind;
+    size_t        offset; /* of the member in the struct                   */
+    size_t        size;   /* of the member                                 */
+    unsigned      flags;  /* CF_REQUIRED: no default; CF_SENSITIVE, ...    */
+    const char*   description;
+    cf_i64        dflt;
+    cf_i64        min; /* min == max == 0: the member's whole width      */
+    cf_i64        max;
+    const char*   text;       /* a text's default; NULL and not required: "",
+                                 and no value is none                            */
+    const char* const* names; /* a choice's, NULL after the last           */
+#if CF_WITH_REAL
+    double real;
+    double real_min; /* both 0: no range                                   */
+    double real_max;
+#endif
+} cf_field;
+
+/* The table and its length, as the functions below take them. */
+#define CF_FIELDS_OF(table) (table), (sizeof(table) / sizeof((table)[0]))
+
+/* clang-format off */
+/* NOLINTBEGIN(bugprone-macro-parentheses) */
+#if CF_WITH_REAL
+#define CF_FIELD_NO_REAL_ , 0.0, 0.0, 0.0
+#else
+#define CF_FIELD_NO_REAL_
+#endif
+
+/* The member's size, once it is a type the entry can fill: GCC and Clang
+   refuse another by the name below. No C89 expression can tell a char array
+   from a char*, so elsewhere a pointer the size of an array is not seen. */
+#if CF_GNUC && !defined(__cplusplus)
+#define CF_FIELD_TYPE_(S, m) __typeof__(((S*)0)->m)
+#define CF_FIELD_CHECK_(S, m, name, is)                                                \
+    (sizeof(((S*)0)->m) + 0u * sizeof(struct { int name : ((is) ? 1 : -1); }))
+#define CF_FIELD_WHOLE_(S, m)                                                          \
+    CF_FIELD_CHECK_(S, m, this_member_is_no_integer, (CF_FIELD_TYPE_(S, m))0.5 == 0 || \
+                        sizeof(((S*)0)->m) == 1u)
+#define CF_FIELD_SIGNED_(S, m)                                                         \
+    CF_FIELD_CHECK_(S, m, this_member_is_no_signed_integer,                            \
+                    (CF_FIELD_TYPE_(S, m))0.5 == 0 && (CF_FIELD_TYPE_(S, m))-1 < 1)
+#define CF_FIELD_UNSIGNED_(S, m)                                                       \
+    CF_FIELD_CHECK_(S, m, this_member_is_no_unsigned_integer,                          \
+                    (CF_FIELD_TYPE_(S, m))0.5 == 0 && (CF_FIELD_TYPE_(S, m))-1 > 1)
+#define CF_FIELD_FLOATING_(S, m)                                                       \
+    CF_FIELD_CHECK_(S, m, this_member_is_no_float_or_double,                           \
+                    __builtin_types_compatible_p(CF_FIELD_TYPE_(S, m), float) ||       \
+                        __builtin_types_compatible_p(CF_FIELD_TYPE_(S, m), double))
+#define CF_FIELD_ARRAY_(S, m)                                                          \
+    CF_FIELD_CHECK_(S, m, this_member_is_no_array_of_char,                             \
+                    __builtin_types_compatible_p(CF_FIELD_TYPE_(S, m)*,                \
+                                                 char (*)[sizeof(((S*)0)->m)]))
+#else
+#define CF_FIELD_WHOLE_(S, m) sizeof(((S*)0)->m)
+#define CF_FIELD_SIGNED_(S, m) sizeof(((S*)0)->m)
+#define CF_FIELD_UNSIGNED_(S, m) sizeof(((S*)0)->m)
+#define CF_FIELD_FLOATING_(S, m) sizeof(((S*)0)->m)
+#define CF_FIELD_ARRAY_(S, m) sizeof(((S*)0)->m)
+#endif
+#define CF_FIELD_WHOLE_OF_(S, m, kind, size, key, dflt, min, max, flags, about)        \
+    { (key), (kind), offsetof(S, m), (size), (flags), (about), (cf_i64)(dflt),         \
+      (cf_i64)(min), (cf_i64)(max), NULL, NULL CF_FIELD_NO_REAL_ }
+
+/* CF_FIELD_X(struct, member, key, default, ...): with the default, not required
+   and with no description. CF_FIELD_X_WITH takes both after the rest; with
+   CF_REQUIRED in the flags the default is not looked at. */
+#define CF_FIELD_BOOL_WITH(S, m, key, dflt, flags, about)                              \
+    CF_FIELD_WHOLE_OF_(S, m, CF_FIELD_KIND_BOOL, CF_FIELD_WHOLE_(S, m), key,           \
+                       (dflt) ? 1 : 0, 0, 0, flags, about)
+#define CF_FIELD_INT_WITH(S, m, key, dflt, min, max, flags, about)                     \
+    CF_FIELD_WHOLE_OF_(S, m, CF_FIELD_KIND_INT, CF_FIELD_SIGNED_(S, m), key, dflt,     \
+                       min, max, flags, about)
+#define CF_FIELD_UINT_WITH(S, m, key, dflt, min, max, flags, about)                    \
+    CF_FIELD_WHOLE_OF_(S, m, CF_FIELD_KIND_UINT, CF_FIELD_UNSIGNED_(S, m), key, dflt,  \
+                       min, max, flags, about)
+#define CF_FIELD_DURATION_WITH(S, m, key, dflt, min, max, flags, about)                \
+    CF_FIELD_WHOLE_OF_(S, m, CF_FIELD_KIND_DURATION, CF_FIELD_SIGNED_(S, m), key,      \
+                       dflt, min, max, flags, about)
+#define CF_FIELD_BYTES_WITH(S, m, key, dflt, min, max, flags, about)                   \
+    CF_FIELD_WHOLE_OF_(S, m, CF_FIELD_KIND_BYTES, CF_FIELD_UNSIGNED_(S, m), key, dflt, \
+                       min, max, flags, about)
+#define CF_FIELD_TEXT_WITH(S, m, key, dflt, flags, about)                              \
+    { (key), CF_FIELD_KIND_TEXT, offsetof(S, m), CF_FIELD_ARRAY_(S, m), (flags),       \
+      (about), 0, 0, 0, (dflt), NULL CF_FIELD_NO_REAL_ }
+#define CF_FIELD_CHOICE_WITH(S, m, key, dflt, names, flags, about)                     \
+    { (key), CF_FIELD_KIND_CHOICE, offsetof(S, m), CF_FIELD_WHOLE_(S, m), (flags),     \
+      (about), (cf_i64)(dflt), 0, 0, NULL, (names) CF_FIELD_NO_REAL_ }
+#if CF_WITH_REAL
+#define CF_FIELD_REAL_WITH(S, m, key, dflt, min, max, flags, about)                    \
+    { (key), CF_FIELD_KIND_REAL, offsetof(S, m), CF_FIELD_FLOATING_(S, m), (flags),    \
+      (about), 0, 0, 0, NULL, NULL, (dflt), (min), (max) }
+#define CF_FIELD_REAL(S, m, key, dflt, min, max)                                       \
+    CF_FIELD_REAL_WITH(S, m, key, dflt, min, max, 0u, NULL)
+#endif
+
+#define CF_FIELD_BOOL(S, m, key, dflt) CF_FIELD_BOOL_WITH(S, m, key, dflt, 0u, NULL)
+#define CF_FIELD_INT(S, m, key, dflt, min, max)                                        \
+    CF_FIELD_INT_WITH(S, m, key, dflt, min, max, 0u, NULL)
+#define CF_FIELD_UINT(S, m, key, dflt, min, max)                                       \
+    CF_FIELD_UINT_WITH(S, m, key, dflt, min, max, 0u, NULL)
+#define CF_FIELD_DURATION(S, m, key, dflt, min, max)                                   \
+    CF_FIELD_DURATION_WITH(S, m, key, dflt, min, max, 0u, NULL)
+#define CF_FIELD_BYTES(S, m, key, dflt, min, max)                                      \
+    CF_FIELD_BYTES_WITH(S, m, key, dflt, min, max, 0u, NULL)
+#define CF_FIELD_TEXT(S, m, key, dflt) CF_FIELD_TEXT_WITH(S, m, key, dflt, 0u, NULL)
+/* `names` is a constant array of texts with NULL after the last; the member is
+   the index of the one the key has. */
+#define CF_FIELD_CHOICE(S, m, key, dflt, names)                                        \
+    CF_FIELD_CHOICE_WITH(S, m, key, dflt, names, 0u, NULL)
+/* NOLINTEND(bugprone-macro-parentheses) */
+/* clang-format on */
+
+/* The struct from the command line, the environment and the defaults, the
+   sources of cf_app; a key the table does not have is refused. For files and
+   other sources, the two functions below around a builder of one's own.
+   Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
+   with `err` set, otherwise. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 5) cf_bool cf_load(const char* name, int argc,
+                                                   char* const*    argv,
+                                                   const cf_field* fields, size_t count,
+                                                   void* out, cf_error* err);
+
+/* A definition for each field. CF_FALSE for an entry that contradicts itself -
+   a range its member cannot hold, a default with no name - which
+   cf_builder_create then says, as of any definition.
+   Guarantee: basic. The fields before the wrong one are defined. */
+CF_EXPERIMENTAL(2, 5) cf_bool cf_fields_define(struct cf_builder* b,
+                                               const cf_field* fields, size_t count);
+
+/* Each field from a configuration.
+   Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
+   with `err` naming the key and where its value was set, otherwise. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 5) cf_bool cf_fields_read(const struct cf_config* c,
+                                                          const cf_field* fields,
+                                                          size_t count, void* out,
+                                                          cf_error* err);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* CONFIGFORGE_CF_FIELDS_H */

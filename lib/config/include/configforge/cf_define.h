@@ -605,6 +605,9 @@ typedef struct cfi_errors {
 cf_bool cfi_errors_keep(cfi_errors* s, cf_error* e);
 /* Hands the error that stops the build over. */
 void cfi_errors_hand(cfi_errors* s, const cf_error* e);
+/* The first refusal of a builder, which cf_builder_create says; `e` is cleared. */
+struct cf_builder;
+void cfi_builder_refuse(struct cf_builder* b, cf_error* e);
 /* The key has an error, and whether it has one. */
 void    cfi_entry_fail(cf_entry* e);
 cf_bool cfi_entry_failed(const cf_entry* e);

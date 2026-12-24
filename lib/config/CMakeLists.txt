@@ -32,6 +32,7 @@ cf_component(
   src/core/validate.c
   src/core/config.c
   src/core/iterate.c
+  src/core/fields.c
   src/core/live.c
   src/core/edit.c
   src/core/misread.c

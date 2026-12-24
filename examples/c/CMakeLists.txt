@@ -56,6 +56,33 @@ add_test(
     -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tier1-help -DARGS=--help
     "-DEXPECT=${tier1_help_expect}" -P ${CF_EXAMPLE_EXPECT})
 
+# One struct, one call (cf_load, D-256): the defaults with the command line over
+# them, then the two refusals.
+add_executable(fields fields.c)
+target_link_libraries(fields PRIVATE configforge)
+set_target_properties(
+  fields
+  PROPERTIES C_STANDARD 90
+             C_STANDARD_REQUIRED ON
+             C_EXTENSIONS OFF)
+configforge_apply_warnings(fields)
+configforge_apply_analysis(fields)
+string(
+  CONCAT fields_args "-E|||env|||APP_TOKEN=x|||$<TARGET_FILE:fields>"
+         "|||--server.port=7000|||--server.timeout=2m|||--log.level=warn")
+add_test(
+  NAME example.fields
+  COMMAND
+    ${CMAKE_COMMAND} -DEXE=${CMAKE_COMMAND} "-DARGS=${fields_args}"
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/fields-run
+    "-DEXPECT=0.0.0.0:7000, warn, timeout 120000 ms, tls off" -P
+    ${CF_EXAMPLE_EXPECT})
+add_test(NAME example.fields.required COMMAND fields)
+add_test(NAME example.fields.range COMMAND fields --token=x
+                                           --server.port=70000)
+set_tests_properties(example.fields.required example.fields.range
+                     PROPERTIES WILL_FAIL TRUE)
+
 # The examples docs/Guide.md walks through. Each is built in every build,
 # so it compiles against any set of options, and run where the parts it
 # uses are compiled in - checked for a clean exit and for the lines that

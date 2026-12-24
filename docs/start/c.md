@@ -73,6 +73,8 @@ server.port = 7000  (int)
 
 ## 6. Where next
 
+- [Your own struct](../Guide.md#2-the-first-program), filled from one table in
+  one call: `cf_load`.
 - [A contract](../Guide.md#3-a-contract): types, ranges, required keys,
   descriptions and `--help`.
 - [Asking why](../Guide.md#5-asking-why): explain for every key, and what

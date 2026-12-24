@@ -61,7 +61,7 @@ lines.
 | `policy.c`, `policy.cpp` | a Windows editor: the user's Registry settings, the administrator's policy over them, one key only policy may set | 4 |
 | `flags.c`, `flags.cpp`, `flags.rs` | feature flags shipped off, a canary drop-in turning some on, an environment kill switch, the flags discovered by iteration | 6 |
 | `migration.c`, `migration.cpp` | a key renamed in version 2, and the files written for version 1 still working | 3 |
-| `settings.cpp`, `settings.rs` | the program's own struct, filled in one call | 13 |
+| `fields.c`, `settings.cpp`, `settings.rs` | the program's own struct, filled in one call | 2, 13 |
 | `embedded.c` | a fixed buffer and an image, no heap, still explaining itself | 12 |
 
 ## 1. Getting it into a build
@@ -128,6 +128,35 @@ MYAPP_SERVER__PORT=9090 ./app            # environment: double underscore is a d
 ./app --server.port=7000                 # command line beats environment
 ./app --server.port 7000                 # the same, once there is a contract (3)
 ```
+
+**One struct, one call.** A table names a key for each member, and `cf_load`
+fills the struct from the same two sources (`examples/c/fields.c`, D-256):
+
+```c
+typedef struct settings { char host[64]; unsigned short port; char token[80]; } settings;
+
+static const cf_field fields[] = {
+    CF_FIELD_TEXT(settings, host, "server.host", "0.0.0.0"),
+    CF_FIELD_UINT(settings, port, "server.port", 8080, 1, 65535),
+    CF_FIELD_TEXT_WITH(settings, token, "token", NULL, CF_REQUIRED | CF_SENSITIVE,
+                       "The access token")};
+
+settings s;
+if (!cf_load("myapp", argc, argv, CF_FIELDS_OF(fields), &s, &err)) {
+    fprintf(stderr, "%s\n", err.message);
+    return 1;
+}
+```
+
+There is a macro for a bool, a signed and an unsigned integer of any width, a
+duration, a size, a real, a choice (an enum from its names) and a text. A text
+lies in the struct's own array, so nothing is left to free, and one that is too
+long is refused, never cut. A number outside its member's range is refused with
+the key and the place, a range the member cannot hold when the table is defined.
+The struct is written only when every member was read. With files or other
+sources, `cf_fields_define` and `cf_fields_read` stand around a builder of your
+own. Where nothing may be read at run time, `gen build` writes such a struct as
+constants instead.
 
 Keys are lowercase, dotted paths: `server.port`, `upstream.1.host`. A
 key is the same key in every source - that is what makes "which source

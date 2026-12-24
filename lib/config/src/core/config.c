@@ -256,6 +256,11 @@ static void builder_fail(cf_builder* b, cf_error* e) {
     cf_error_clear(e);
 }
 
+/* For fields.c, whose definitions are refused before one is made. */
+void cfi_builder_refuse(cf_builder* b, cf_error* e) {
+    builder_fail(b, e);
+}
+
 /* A stateful source takes zeroed state in the builder's arena. Store
    its first allocation error directly: the builder owns the diagnostic.
    No temporary error needs to be copied or cleared. */

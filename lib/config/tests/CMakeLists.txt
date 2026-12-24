@@ -31,6 +31,7 @@ set(CF_UNIT_TESTS
     test_image
     test_share
     test_iterate
+    test_fields
     test_emit
     test_threads
     test_fuzz
@@ -237,6 +238,34 @@ if("c_std_11" IN_LIST CMAKE_C_COMPILE_FEATURES AND NOT CF_FORCE_PORTABLE)
       C
       STD
       11
+      DEFINE
+      CF_TEST_REFUSED=${n}
+      EXPECT
+      "${why}")
+  endforeach()
+endif()
+
+# A member cf_fields.h's entry cannot fill (Y-56, D-256), where the compiler has
+# the means to tell.
+if(NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  include(ConfigForgeMustNotCompile)
+  foreach(
+    entry
+    "1:this_member_is_no_array_of_char"
+    "2:this_member_is_no_signed_integer"
+    "3:this_member_is_no_unsigned_integer"
+    "4:this_member_is_no_signed_integer")
+    string(REPLACE ":" ";" parts "${entry}")
+    list(GET parts 0 n)
+    list(GET parts 1 why)
+    cf_must_not_compile(
+      unit.refused.field${n}
+      SOURCE
+      test_fields.c
+      LANG
+      C
+      STD
+      90
       DEFINE
       CF_TEST_REFUSED=${n}
       EXPECT

@@ -38,6 +38,7 @@ cf_live_open|test_oom_paths.c:test_live_open
 cf_live_open_with|test_oom_paths.c:test_live_open
 cf_live_reader_open|test_oom_paths.c:test_live_reader
 cf_live_reload|test_oom.c:test_list_reload_sweep
+cf_load|-|its builder is cf_app_builder's, whose allocator is the default one, which a sweep cannot fail; the rest is cf_fields_define and cf_fields_read, swept in lib/config/tests/test_oom_paths.c (try_fields)
 cf_platform_has_private_create|-|a query of the platform: allocates nothing
 cf_report_key_write|-|renders into the caller's buffer, and has no allocator argument
 cf_report_write|-|renders into the caller's buffer, and has no allocator argument
