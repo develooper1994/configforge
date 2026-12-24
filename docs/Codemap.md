@@ -2601,7 +2601,7 @@
 - cfi_doc_drop 273-313
 - struct doc_view 316-322
 - view_free 324-329
-- no_room 331-333
+- view_no_room 331-333
 - view_path 336-366
 - view_add 368-406
 - view_list 409-435
