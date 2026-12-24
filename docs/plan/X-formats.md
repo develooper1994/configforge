@@ -686,7 +686,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (0aa96a21)
 * **decided**:
   * Built on X-22's interface; read only. The schema is the compiled binary schema, itself a FlatBuffer, so the schema reader is a small FlatBuffers reader (offsets and vtables, every offset checked against the bytes left).
   * A FlatBuffers buffer holds offsets, so a hostile buffer can point anywhere: every read is bounded by the buffer's length and a cycle or a depth past `CF_MAX_DEPTH` is a refusal with a reason (a reason name is chosen when the card opens, from `cf_reason.def`).
