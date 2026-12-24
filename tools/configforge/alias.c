@@ -39,7 +39,6 @@ static char* al_read(size_t* n) {
     FILE*  f    = front_alias_open();
     size_t cap  = 4096u;
     char*  text = (char*)malloc(cap + 1u);
-    size_t got  = 0;
 
     *n = 0;
     if (text == NULL) {
@@ -50,7 +49,8 @@ static char* al_read(size_t* n) {
         return NULL;
     }
     while (f != NULL) {
-        got = fread(text + *n, 1u, cap - *n, f);
+        const size_t got = fread(text + *n, 1u, cap - *n, f);
+
         *n += got;
         if (got == 0u) {
             break;
@@ -93,7 +93,7 @@ typedef struct al_entry {
 
 /* The next entry at or after *p, and *p past it: 1, 0 when there is none, -1 for a
    line that is no part of one, with the reason on stderr. */
-static int al_next(char* text, char** p, const char* end, al_entry* e) {
+static int al_next(const char* text, char** p, const char* end, al_entry* e) {
     char* at = *p;
 
     while (at < end && (*at == '#' || *at == '\n' || *at == '\r')) {
@@ -169,7 +169,14 @@ static char** al_args(const al_entry* e) {
 
             if (c == '\\' && p + 1 < end) {
                 ++p;
-                c = (*p == 'n') ? '\n' : ((*p == 'r') ? '\r' : *p);
+                c = *p;
+                if (c == 'n') {
+                    c = '\n';
+                } else if (c == 'r') {
+                    c = '\r';
+                } else {
+                    /* itself */
+                }
             }
             *out++ = c;
         }

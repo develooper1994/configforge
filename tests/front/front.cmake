@@ -4,7 +4,7 @@
 # runs get their arguments whole and their exit code passed back.
 #
 #   -DFRONT=<the program>  -DHAVE_DOCTOR=<ON|OFF>  -DHAVE_GEN=<ON|OFF>
-#   -DHAVE_CODEC=<ON|OFF>
+#   -DHAVE_CODEC=<ON|OFF> -DHAVE_JSON=<ON|OFF>
 #   -DUNIX_HOST=<0|1>
 #   -DWORK=<a directory of its own>
 #
@@ -135,6 +135,8 @@ if(HAVE_CODEC)
     -
     codec
     formats)
+endif()
+if(HAVE_CODEC AND HAVE_JSON)
   # A refusal names its reason, severity and weakness (K-6b).
   string(REPEAT "{\"a\":" 40 nest)
   file(WRITE ${WORK}/deep.json "${nest}1")

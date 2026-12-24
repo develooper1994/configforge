@@ -188,6 +188,8 @@ static char* alias_path(size_t more) {
     const char*       below  = "";
     const char*       dir;
     char*             path;
+    size_t            n;
+    size_t            nb;
 
 #if defined(__APPLE__)
     dir   = home;
@@ -202,11 +204,13 @@ static char* alias_path(size_t more) {
     if (dir == NULL || dir[0] != '/') {
         return NULL;
     }
-    path = (char*)malloc(strlen(dir) + strlen(below) + sizeof file + more);
+    n    = strlen(dir);
+    nb   = strlen(below);
+    path = (char*)malloc(n + nb + sizeof file + more);
     if (path != NULL) {
-        strcpy(path, dir);
-        strcat(path, below);
-        strcat(path, file);
+        memcpy(path, dir, n);
+        memcpy(path + n, below, nb);
+        memcpy(path + n + nb, file, sizeof file);
     }
     return path;
 }
@@ -239,6 +243,7 @@ int front_alias_write(const char* text, size_t n) {
     char*             made     = NULL;
     FILE*             f        = NULL;
     int               ok       = 0;
+    size_t            to;
 
     if (path == NULL) {
         fputs("configforge: neither HOME nor XDG_CONFIG_HOME says where aliases are "
@@ -254,10 +259,11 @@ int front_alias_write(const char* text, size_t n) {
         real = path;
         path = NULL;
     }
-    made = (char*)malloc(strlen(real) + sizeof suffix);
+    to   = strlen(real);
+    made = (char*)malloc(to + sizeof suffix);
     if (made != NULL) {
-        strcpy(made, real);
-        strcat(made, suffix);
+        memcpy(made, real, to);
+        memcpy(made + to, suffix, sizeof suffix);
         f = fopen(made, "wb");
     }
     if (f != NULL) {

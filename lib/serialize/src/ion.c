@@ -75,11 +75,11 @@ typedef struct ion_level {
 } ion_level;
 
 typedef struct ion_scan {
-    cfi_bin   b;
-    unsigned  numbers; /* CF_NUMBERS_* the sink asked for */
-    int       depth;   /* of `level`, -1 at the top */
-    cfi_seen  symbols; /* from ION_SYSTEM on */
-    ion_level level[CF_MAX_DEPTH];
+    cfi_bin    b;
+    unsigned   numbers; /* CF_NUMBERS_* the sink asked for */
+    int        depth;   /* of `level`, -1 at the top */
+    cfi_seen   symbols; /* from ION_SYSTEM on */
+    ion_level* level;   /* CF_MAX_DEPTH of them, the sink's */
 } ion_scan;
 
 static size_t ion_at(const ion_scan* s) {
@@ -787,6 +787,10 @@ static cf_bool ion_document(ion_scan* s) {
     s->depth   = -1;
     s->numbers = cfi_sink_numbers(s->b.out);
     (void)memset(&s->symbols, 0, sizeof s->symbols);
+    s->level = (ion_level*)cfi_bin_levels(&s->b, sizeof *s->level);
+    if (s->level == NULL) {
+        return CF_FALSE;
+    }
     if (cfi_view_has(&s->b.v, 1u) && !ion_marker(s)) {
         return CF_FALSE;
     }

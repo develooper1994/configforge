@@ -475,7 +475,7 @@ int et_set(cv_tree* t, const char* path, cv_node* n, const cv_node** was,
     return et_put_in(t, in, n, name, len, old, err);
 }
 
-int et_remove(cv_tree* t, const char* path, const cv_node** was, cf_error* err) {
+int et_remove(const cv_tree* t, const char* path, const cv_node** was, cf_error* err) {
     cv_node*  n;
     const int rc = et_find(t, path, &n, err);
 

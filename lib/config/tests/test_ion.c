@@ -88,14 +88,17 @@ static void one_refused(const char* value, const char* words, const char* what) 
     refused(hex, words, what);
 }
 
+static const char g_amazon[] =
+    "eee08183dedc87bed98673657276657284706f727485686f737473816283746c73836e"
+    "656783626967856c6561737485726174696f856578616374816683696e66846e6f6e6582"
+    "746e817381788165817a816c8176816b8a776974685f7370616365deeb8adc8b221f908c"
+    "b48161710d8e118f330111709026010000000000913880000000000000009252c10f9348"
+    "bf8999999999999a9448400400000000000095487ff0000000000000960f975f98ec8199"
+    "89616e6e6f74617465649a809b209cb9b421012102d39e711d9f2101";
+
+#if CF_WITH_REAL
 static void test_amazon(void) {
-    cf_config* c =
-        reads("eee08183dedc87bed98673657276657284706f727485686f737473816283746c73836e"
-              "656783626967856c6561737485726174696f856578616374816683696e66846e6f6e6582"
-              "746e817381788165817a816c8176816b8a776974685f7370616365deeb8adc8b221f908c"
-              "b48161710d8e118f330111709026010000000000913880000000000000009252c10f9348"
-              "bf8999999999999a9448400400000000000095487ff0000000000000960f975f98ec8199"
-              "89616e6e6f74617465649a809b209cb9b421012102d39e711d9f2101");
+    cf_config* c = reads(g_amazon);
     if (c == NULL) {
         return;
     }
@@ -114,7 +117,6 @@ static void test_amazon(void) {
     check(cf_get_int(c, "l.0.1", 0) == 2, "a list in a list");
     check_text(cf_get_text(c, "l.1.k", ""), "v", "a struct in a list");
     check(cf_get_int(c, "with_space", 0) == 1, "a name with a space");
-#if CF_WITH_REAL
     {
         const volatile double tenths = -0.0125;
 
@@ -124,9 +126,14 @@ static void test_amazon(void) {
         check(cf_get_real(c, "exact", 0.0) == tenths, "another");
         check_text(cf_get_text(c, "inf", ""), "inf", "infinity is the text inf");
     }
-#endif
     cf_config_free(c);
 }
+#else
+static void test_amazon(void) {
+    refused(g_amazon, "no floating point support",
+            "a decimal without CF_WITH_REAL is refused by name");
+}
+#endif
 
 #if CF_WITH_REAL
 static void decimal(const char* value, double want, const char* what) {
@@ -315,6 +322,8 @@ static void test_refusals(void) {
     cf_error_clear(&err);
 }
 
+/* Its keys are the system's "name", which the longest path has to hold. */
+#if CF_KEY_MAX > (CF_MAX_DEPTH * 5)
 static void test_depth(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c;
@@ -347,6 +356,7 @@ static void test_depth(void) {
     }
     cf_error_clear(&err);
 }
+#endif
 
 static void test_place(void) {
     static char ex[256];
@@ -375,7 +385,9 @@ int main(void) {
     test_symbols();
     test_heads();
     test_refusals();
+#if CF_KEY_MAX > (CF_MAX_DEPTH * 5)
     test_depth();
+#endif
     test_place();
     return cf_test_done();
 }

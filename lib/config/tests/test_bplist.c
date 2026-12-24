@@ -38,7 +38,7 @@ static void add(const char* hex) {
 
 /* The objects, each in hex, with offsets of two bytes and references of one. */
 static void make(const char* const* objects, size_t n) {
-    size_t at[64];
+    size_t at[64] = {0};
     size_t i, table;
 
     g_len = 0;
@@ -124,10 +124,8 @@ static void one_text(const char* object, const char* want, const char* what) {
     cf_config_free(c);
 }
 
-static void test_plistlib(void) {
-    static char ex[256];
-    cf_config*  c;
-
+/* What Python's plistlib wrote. */
+static void plistlib(void) {
     g_len = 0;
     add("62706c6973743030da0102030405060708090a0b141516171811191a1b56736572766572557261"
         "74"
@@ -138,6 +136,14 @@ static void test_plistlib(void) {
         "7878"
         "787878081d242a2f33393f45494d52595e64686b6e7072737c919a9b9ca5a60000000000000101"
         "000000000000001c000000000000000000000000000000bd");
+}
+
+#if CF_WITH_REAL
+static void test_plistlib(void) {
+    static char ex[256];
+    cf_config*  c;
+
+    plistlib();
     c = reads();
     if (c == NULL) {
         return;
@@ -157,11 +163,15 @@ static void test_plistlib(void) {
                "a count past 14, an integer of its own");
     cf_explain(c, "server.port", ex, sizeof ex);
     has(ex, "doc, byte 104", "a value is placed by its object");
-#if CF_WITH_REAL
     check(cf_get_real(c, "ratio", 0.0) == 0.5, "a real");
-#endif
     cf_config_free(c);
 }
+#else
+static void test_plistlib(void) {
+    plistlib();
+    refused("no floating point support");
+}
+#endif
 
 static void test_objects(void) {
     cf_config* c;
@@ -284,6 +294,17 @@ static cf_bool hear_end(void* ctx) {
     return CF_TRUE;
 }
 
+/* The work storage that a reader asks of its sink. */
+static void* lend_work(void* ctx, size_t n) {
+    static union {
+        cf_i64 align;
+        char   b[64 * CF_MAX_DEPTH];
+    } room;
+
+    (void)ctx;
+    return (n <= sizeof room) ? room.b : NULL;
+}
+
 /* A string of a few kilobytes that a few thousand share. */
 static void test_shared_bytes(void) {
     size_t      i, table;
@@ -316,6 +337,10 @@ static void test_shared_bytes(void) {
     sink.scalar      = hear_scalar;
     sink.end         = hear_end;
     cf_blob_mem(&blob, (const char*)g_doc, g_len, "doc");
+    check(!cf_codec_decode(cf_codec_by_name("bplist"), &blob, &sink, &err),
+          "a sink that lends no work storage");
+    has(err.message, "needs work storage of its sink", "is told so");
+    sink.reserve_work = lend_work;
     check(!cf_codec_decode(cf_codec_by_name("bplist"), &blob, &sink, &err),
           "6 MB of strings out of 7 KB");
     has(err.message, "strings shared to more bytes than", "said by the reader");

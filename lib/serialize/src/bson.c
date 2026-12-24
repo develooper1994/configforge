@@ -44,9 +44,9 @@ typedef struct bs_level {
 } bs_level;
 
 typedef struct bs_scan {
-    cfi_bin  b;
-    int      depth; /* of `level`, -1 before the top */
-    bs_level level[CF_MAX_DEPTH];
+    cfi_bin   b;
+    int       depth; /* of `level`, -1 before the top */
+    bs_level* level; /* CF_MAX_DEPTH of them, the sink's */
 } bs_scan;
 
 static size_t bs_at(const bs_scan* s) {
@@ -371,6 +371,10 @@ static cf_bool bs_elements(bs_scan* s) {
 /* The document, its bytes at the cursor. */
 static cf_bool bs_document(bs_scan* s) {
     s->depth = -1;
+    s->level = (bs_level*)cfi_bin_levels(&s->b, sizeof *s->level);
+    if (s->level == NULL) {
+        return CF_FALSE;
+    }
     if (!cfi_view_has(&s->b.v, 1u)) {
         if (!cfi_view_ended(&s->b.v)) {
             return CF_FALSE;

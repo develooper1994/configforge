@@ -383,7 +383,7 @@ static cf_bool hc_number(hc_scan* s, const cfi_spot* w, cf_value* v) {
 static cf_bool hc_value(hc_scan* s, const char* name, size_t nlen) {
     cfi_cur*     c    = &s->c;
     const size_t left = (size_t)(c->end - c->p);
-    const char   b    = (left != 0u) ? *c->p : (char)'\0';
+    const char   b    = *((left != 0u) ? c->p : "");
     const size_t word = hc_name_len(s);
     cfi_kind     kind = CFI_SCALAR;
     const char*  p    = NULL;

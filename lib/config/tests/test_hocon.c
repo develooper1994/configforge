@@ -63,13 +63,15 @@ static void test_document(void) {
                               "  tls\n  {\n    on : true }\n"
                               "}\n"
                               "http.host = localhost\n"
+#if CF_WITH_REAL
                               "ratio = 0.5\n"
+#endif
                               "nothing = null\n"
                               "ports = [ 80, 443\n  8080, ]\n"
                               "peers = [ { h = a } { p = 1 }, { h = b } ]\n"
                               "wait = 10 seconds";
-    cf_config*        c     = reads(doc);
-    static char       text[2048];
+    cf_config*  c = reads(doc);
+    static char text[2048];
 
     check_text(cf_get_text(c, "name", ""), "demo app", "words of a line");
     check_text(cf_get_text(c, "http.host", ""), "localhost", "the later value");

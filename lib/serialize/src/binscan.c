@@ -258,7 +258,8 @@ cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
     return CF_TRUE;
 }
 
-#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || CF_WITH_PROTOBUF
+#if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO ||  \
+    CF_WITH_PROTOBUF || CF_WITH_PLIST
 void* cfi_bin_work(const cfi_bin* s, size_t n) {
     const cf_doc_sink* out = s->out;
 
@@ -267,6 +268,19 @@ void* cfi_bin_work(const cfi_bin* s, size_t n) {
             (out->reserve_work != NULL))
                ? out->reserve_work(out->ctx, n)
                : NULL;
+}
+#endif
+
+#if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_ION || CF_WITH_PLIST
+void* cfi_bin_levels(cfi_bin* s, size_t each) {
+    void* room = cfi_bin_work(s, (size_t)CF_MAX_DEPTH * each);
+
+    if (room == NULL) {
+        (void)cfi_bin_fail(s, 0u, CF_REASON_STORAGE,
+                           "the document needs work storage of its sink, which lends "
+                           "none");
+    }
+    return room;
 }
 #endif
 

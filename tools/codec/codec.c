@@ -93,10 +93,10 @@ static int usage(void) {
         "  configforge patch <file> [--set </path>=<value>]\n",
         "                                 [--set-text </path>=<text>]\n",
         "                                 [--set-json </path>=<json>]\n",
-        "                                 [--remove </path>] [--move "
-        "</path>=</path>]\n",
-        "                                 [--out <file> | --in-place] [--to "
-        "<format>]\n",
+        "                                 [--remove </path>]\n",
+        "                                 [--move </path>=</path>]\n",
+        "                                 [--out <file> | --in-place]\n",
+        "                                 [--to <format>]\n",
         "                                 [--as <format>] [--overwrite] [--dry-run]\n",
         "                                 the document with these changes, made in\n",
         "                                 their order: all of them, or none\n",

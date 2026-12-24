@@ -299,6 +299,8 @@ static void feed_codec(const char* format, const blob* v) {
     feed_through(cf_codec_by_name(format), v);
 }
 
+#define FZ_FREE 5 /* the layouts of fz_free */
+
 #if CF_WITH_TLV
 /* Two layouts of the fuzzer's own (D-93), each made into a codec once:
    one of fixed widths with a tag of each type, a list of nests among
@@ -440,8 +442,6 @@ static const cf_tlv_tag fz_any_tags[] = {
     {0x01, "a", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
     {0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
     {0x05, "n", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_wide_tags, 4, NULL}};
-
-#define FZ_FREE 5
 
 static const cf_codec* fz_free(unsigned which) {
     static const char* const names[FZ_FREE] = {"fz-wide", "fz-ltv", "fz-tvl",

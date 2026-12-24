@@ -289,13 +289,13 @@ typedef struct pb_def {
     unsigned             type;    /* its table, from 1; 0 is none yet */
 } pb_def;
 
-/* What is open: the set, a file, a message. */
+/* What is open: the set, a file, a message. What is in it begins where the one before
+   ended, so one cursor goes through them all. */
 typedef struct pb_level {
-    pb_cur   c;
-    pb_str   package;
-    unsigned up;
-    cf_u32   hash;
-    size_t   met; /* how much of the wanted name this is; PB_APART, none */
+    const unsigned char* end;
+    unsigned             up;
+    cf_u32               hash;
+    size_t               met; /* how much of the wanted name this is; PB_APART, none */
 } pb_level;
 
 #define PB_APART ((size_t)-1)
@@ -305,9 +305,11 @@ typedef struct pb_scan pb_scan;
 typedef struct pb_walk {
     const cf_codec_schema* schema;
     pb_str                 want;
-    unsigned               n;     /* the definitions so far */
-    unsigned               found; /* the wanted one, from 1 */
-    pb_scan*               s;     /* where they are kept; NULL, nowhere */
+    unsigned               n;       /* the definitions so far */
+    unsigned               found;   /* the wanted one, from 1 */
+    pb_scan*               s;       /* where they are kept; NULL, nowhere */
+    pb_cur                 c;       /* in the level that is open */
+    pb_str                 package; /* the file's */
     int                    depth;
     pb_level               open[PB_SCHEMA_DEPTH];
 } pb_walk;
@@ -368,7 +370,7 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
 
     d.p       = r->p;
     d.n       = (size_t)r->u;
-    d.package = in->package;
+    d.package = w->package;
     d.name    = pb_named(pb_over(d.p, d.n), 1u);
     d.up      = in->up;
     d.symbols = symbols;
@@ -394,12 +396,12 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
                              "messages defined in one another past the limit", err);
     }
     ++w->depth;
-    to          = &w->open[w->depth];
-    to->c       = pb_over(d.p, d.n);
-    to->package = d.package;
-    to->up      = w->n;
-    to->hash    = d.hash;
-    to->met     = met;
+    to       = &w->open[w->depth];
+    w->c     = pb_over(d.p, d.n);
+    to->end  = w->c.end;
+    to->up   = w->n;
+    to->hash = d.hash;
+    to->met  = met;
     return CF_TRUE;
 }
 
@@ -407,15 +409,16 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
 static void pb_file(pb_walk* w, const pb_rec* r) {
     pb_level* const to = &w->open[1];
 
-    w->depth    = 1;
-    to->c       = pb_over(r->p, (size_t)r->u);
-    to->package = pb_named(to->c, 2u);
-    to->up      = 0u;
-    to->hash    = 2166136261u;
-    to->met     = 0u;
-    if (to->package.n != 0u) {
-        to->hash = pb_hash_in(to->hash, &to->package);
-        to->met  = pb_meets(&w->want, 0u, &to->package);
+    w->depth   = 1;
+    w->c       = pb_over(r->p, (size_t)r->u);
+    w->package = pb_named(w->c, 2u);
+    to->end    = w->c.end;
+    to->up     = 0u;
+    to->hash   = 2166136261u;
+    to->met    = 0u;
+    if (w->package.n != 0u) {
+        to->hash = pb_hash_in(to->hash, &w->package);
+        to->met  = pb_meets(&w->want, 0u, &w->package);
     }
 }
 
@@ -430,25 +433,28 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
     if (w.want.p[0] == '.') {
         ++w.want.p;
     }
-    w.want.n    = strlen(w.want.p);
-    w.n         = 0u;
-    w.found     = 0u;
-    w.s         = s;
-    w.depth     = 0;
-    w.open[0].c = pb_over((const unsigned char*)schema->bytes, schema->n);
+    w.want.n      = strlen(w.want.p);
+    w.n           = 0u;
+    w.found       = 0u;
+    w.s           = s;
+    w.depth       = 0;
+    w.c           = pb_over((const unsigned char*)schema->bytes, schema->n);
+    w.open[0].end = w.c.end;
     while (w.depth >= 0) {
-        pb_level* const o = &w.open[w.depth];
-        pb_rec          r;
-        const char*     bad;
-        cf_bool         ok = CF_TRUE;
+        pb_rec      r;
+        const char* bad;
+        cf_bool     ok = CF_TRUE;
 
-        if (o->c.p == o->c.end) {
+        if (w.c.p == w.c.end) {
             --w.depth;
+            if (w.depth >= 0) {
+                w.c.end = w.open[w.depth].end;
+            }
             continue;
         }
-        bad = pb_next(&o->c, &r);
+        bad = pb_next(&w.c, &r);
         if (bad != NULL) {
-            return pb_schema_bad(schema, o->c.p, o->c.reason, bad, err);
+            return pb_schema_bad(schema, w.c.p, w.c.reason, bad, err);
         }
         if (r.wire != PB_LEN) {
             continue;

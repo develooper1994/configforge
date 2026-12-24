@@ -61,7 +61,7 @@ const cv_node* et_left(const cv_tree* t, size_t* n);
 int et_set(cv_tree* t, const char* path, cv_node* n, const cv_node** was,
            cf_error* err);
 /* The value at `path` taken out; *was is it. */
-int et_remove(cv_tree* t, const char* path, const cv_node** was, cf_error* err);
+int et_remove(const cv_tree* t, const char* path, const cv_node** was, cf_error* err);
 /* The value at `from`, whole, to `path`, where nothing may be. */
 int et_move(cv_tree* t, const char* from, const char* path, const cv_node** was,
             cf_error* err);

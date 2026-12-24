@@ -77,8 +77,8 @@ static void test_document(void) {
         static char good[sizeof doc];
 
         (void)memcpy(good, doc, sizeof doc);
-        *strstr(good, "\"log level\"") = '\0';
-        c                              = reads(good);
+        good[sizeof doc - sizeof "\"log level\"\n"] = '\0'; /* its last line off */
+        c                                           = reads(good);
     }
     check_text(cf_get_text(c, "name", ""), "demo app", "one argument is the value");
     check_text(cf_get_text(c, "server.host", ""), "localhost", "a property");

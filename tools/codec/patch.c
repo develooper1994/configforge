@@ -152,7 +152,6 @@ static cv_node* pt_json(cv_tree* t, const char* json, cf_error* err) {
     char*           in = (char*)cf_arena_alloc(t->ar, n + 7u);
     cv_tree         made;
     cf_blob         blob;
-    cv_node*        v;
 
     if (c == NULL) {
         (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
@@ -170,7 +169,8 @@ static cv_node* pt_json(cv_tree* t, const char* json, cf_error* err) {
     cf_blob_mem(&blob, in, n + 6u, "the value");
     /* A text may be a secret, so the reader's message is not passed on. */
     if (cv_read_beside(t, &blob, c, &made, err) == 0) {
-        v = made.root->first;
+        cv_node* v = made.root->first;
+
         if (v != NULL && v->next == NULL && v->nlen == 1u && v->name[0] == 'v') {
             return v;
         }

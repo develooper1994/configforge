@@ -88,9 +88,16 @@ CF_NODISCARD cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char
 CF_NODISCARD cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c);
 CF_NODISCARD cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits);
 
-#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || CF_WITH_PROTOBUF
+#if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO ||  \
+    CF_WITH_PROTOBUF || CF_WITH_PLIST
 /* `n` bytes of the sink's work storage; NULL when it lends none. */
 void* cfi_bin_work(const cfi_bin* s, size_t n);
+#endif
+
+#if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_ION || CF_WITH_PLIST
+/* Room there for what is open, `each` bytes a container, so that no reader's frame
+   holds it; NULL with the error set when the sink lends none. */
+void* cfi_bin_levels(cfi_bin* s, size_t each);
 #endif
 
 #if CF_WITH_SMILE || CF_WITH_ION

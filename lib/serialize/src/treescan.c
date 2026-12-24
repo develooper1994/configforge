@@ -266,8 +266,9 @@ static void tree_index(cfi_tree* t, cf_u32 id) {
    in them, the last first. */
 static cf_bool tree_rehash(cfi_tree* t, size_t room) {
     char*  buckets = NULL;
-    size_t cap     = 0u;
-    size_t n       = 16u;
+    void*  room_at;
+    size_t cap = 0u;
+    size_t n   = 16u;
     size_t i;
 
     while (n < room) {
@@ -277,7 +278,8 @@ static cf_bool tree_rehash(cfi_tree* t, size_t room) {
         return CF_FALSE;
     }
     (void)memset(buckets, 0, n * sizeof(cf_u32));
-    t->buckets  = (cf_u32*)(void*)buckets;
+    room_at     = buckets; /* the sink lends what is aligned for any type */
+    t->buckets  = (cf_u32*)room_at;
     t->nbuckets = n;
     for (i = 1u; i < t->n; ++i) {
         if ((t->is[i].name != NULL) && (t->is[i].dead == CF_FALSE)) {
@@ -290,7 +292,8 @@ static cf_bool tree_rehash(cfi_tree* t, size_t room) {
 /* Room for one node more. */
 static cf_bool tree_room(cfi_tree* t) {
     const size_t had   = t->cap;
-    char*        bytes = (char*)(void*)t->is;
+    void*        room  = t->is;
+    char*        bytes = (char*)room;
 
     if (t->n >= 0xFFFFFFFFu) {
         return CF_FALSE;
@@ -299,7 +302,8 @@ static cf_bool tree_room(cfi_tree* t) {
                       (t->n + 1u) * sizeof(cfi_node))) {
         return CF_FALSE;
     }
-    t->is = (cfi_node*)(void*)bytes;
+    room  = bytes;
+    t->is = (cfi_node*)room;
     return (t->cap != had) ? tree_rehash(t, t->cap / sizeof(cfi_node)) : CF_TRUE;
 }
 

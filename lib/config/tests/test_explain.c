@@ -15,7 +15,10 @@ static void test_where(void) {
     cf_builder*  b      = cf_build(NULL);
     cf_config*   c;
 
-    cf_builder_document(b, "a.ini", CF_RANK_USER_FILE, "a = 1\nc = 1\n", 12, "ini", 0);
+    if (cf_has_feature("ini")) {
+        cf_builder_document(b, "a.ini", CF_RANK_USER_FILE, "a = 1\nc = 1\n", 12, "ini",
+                            0);
+    }
     cf_builder_cli(b, "cli", CF_RANK_CLI, 2, argv);
     cf_builder_int(b, "d", 4, 0, 0, 0);
     c = cf_builder_create(b, &err);

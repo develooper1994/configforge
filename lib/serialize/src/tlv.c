@@ -77,10 +77,11 @@ static cf_bool tlv_bad(cf_error* err, const cf_tlv_layout* l, const char* what) 
 }
 
 static unsigned tlv_field(const cf_tlv_layout* l, size_t at) {
-    unsigned v = 0u;
+    const void* whole = l;
+    unsigned    v     = 0u;
 
     if (l->size >= (at + sizeof(v))) {
-        (void)memcpy(&v, (const unsigned char*)(const void*)l + at, sizeof v);
+        (void)memcpy(&v, &((const unsigned char*)whole)[at], sizeof v);
     }
     return v;
 }

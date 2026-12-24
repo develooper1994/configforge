@@ -55,6 +55,7 @@ static void refused_bytes(const void* bytes, size_t n, const char* words,
  * What Jackson wrote
  * ------------------------------------------------------------------ */
 
+#if CF_WITH_REAL
 static void test_ints(const cf_config* c) {
     static const cf_i64 want[] = {0,
                                   -1,
@@ -84,7 +85,6 @@ static void test_ints(const cf_config* c) {
     check(cf_array_count(c, "ints") == 18, "and no more");
 }
 
-#if CF_WITH_REAL
 static void test_scalars(void) {
     static char ex[256];
     cf_config*  c = jackson(sm_scalars, sizeof sm_scalars, "Jackson: scalars");
@@ -135,6 +135,7 @@ static void test_texts(void) {
     cf_config_free(c);
 }
 
+#if CF_KEY_MAX > 96 /* its longest name has 80 bytes, in a list */
 static void test_keys(void) {
     cf_config* c = jackson(sm_keys, sizeof sm_keys, "Jackson: names");
     if (c == NULL) {
@@ -146,13 +147,17 @@ static void test_keys(void) {
     check(cf_get_int(c, "last", -1) == 6, "and the next");
     cf_config_free(c);
 }
+#endif
 
 static void test_shared(void) {
     static char path[96];
     static char want[16];
-    cf_config*  c = jackson(sm_shared_names, sizeof sm_shared_names, "shared names");
+    cf_config*  c = NULL;
     int         i;
 
+#if CF_KEY_MAX > 96 /* its longest name has 80 bytes, in a list */
+    c = jackson(sm_shared_names, sizeof sm_shared_names, "shared names");
+#endif
     for (i = 0; c != NULL && i < 4; ++i) {
         (void)sprintf(path, "servers.%d.host", i);
         (void)sprintf(want, "h%d", i);
@@ -589,8 +594,10 @@ static void test_round(void) {
     again(sm_scalars, sizeof sm_scalars, "scalars again");
 #endif
     again(sm_texts, sizeof sm_texts, "texts again");
+#if CF_KEY_MAX > 96
     again(sm_keys, sizeof sm_keys, "names again");
     again(sm_shared_names, sizeof sm_shared_names, "shared names again, in full");
+#endif
     again(sm_shared_texts, sizeof sm_shared_texts, "shared texts again");
 }
 
@@ -599,7 +606,9 @@ static void test_round(void) {
 int main(void) {
     test_scalars();
     test_texts();
+#if CF_KEY_MAX > 96
     test_keys();
+#endif
     test_shared();
     test_many();
     test_bytes();

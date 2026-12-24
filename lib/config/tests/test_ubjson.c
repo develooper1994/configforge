@@ -194,6 +194,17 @@ static cf_bool hear_end(void* ctx) {
     return hear_open(ctx, NULL, 0);
 }
 
+/* The work storage that a reader asks of its sink. */
+static void* lend_work(void* ctx, size_t n) {
+    static union {
+        cf_i64 align;
+        char   b[64 * CF_MAX_DEPTH];
+    } room;
+
+    (void)ctx;
+    return (n <= sizeof room) ? room.b : NULL;
+}
+
 /* Items that take no byte: as many as said, to the bound that a whole document has. */
 static void test_bare(void) {
     static const char full[] = "{i\1a[$Z#l\0\1\0\0}";
@@ -215,6 +226,11 @@ static void test_bare(void) {
     sink.end         = hear_end;
     sink.ctx         = &heard;
     cf_blob_mem(&blob, full, sizeof full - 1u, "doc");
+    check(!cf_codec_decode(cf_codec_by_name("ubjson"), &blob, &sink, &err),
+          "a sink that lends no work storage");
+    has(err.message, "needs work storage of its sink", "is told so");
+    cf_error_clear(&err);
+    sink.reserve_work = lend_work;
     check(cf_codec_decode(cf_codec_by_name("ubjson"), &blob, &sink, &err) &&
               heard == 65536ul + 4ul,
           "65536 nulls in a document");

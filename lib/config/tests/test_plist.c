@@ -250,6 +250,8 @@ static void test_prolog(void) {
     refused("<plist><dict/></plist>\xff", "is not valid UTF-8");
 }
 
+/* Its keys end in the count of the innermost array. */
+#if CF_KEY_MAX > (CF_MAX_DEPTH * 2 + 8)
 static void test_depth(void) {
     static char doc[CF_MAX_DEPTH * 24 + 64];
     int         levels, i;
@@ -277,6 +279,7 @@ static void test_depth(void) {
         cf_error_clear(&err);
     }
 }
+#endif
 
 /* {"a": 1}, of either form, in a file whose name says neither. */
 static void test_either(void) {
@@ -313,7 +316,9 @@ int main(void) {
     test_numbers();
     test_structure();
     test_prolog();
+#if CF_KEY_MAX > (CF_MAX_DEPTH * 2 + 8)
     test_depth();
+#endif
     test_either();
     return cf_test_done();
 }

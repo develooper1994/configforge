@@ -48,10 +48,10 @@ typedef struct ub_level {
 } ub_level;
 
 typedef struct ub_scan {
-    cfi_bin  b;
-    int      depth; /* of `level`, -1 before the top */
-    cf_u64   bare;  /* the items that took no byte */
-    ub_level level[CF_MAX_DEPTH];
+    cfi_bin   b;
+    int       depth; /* of `level`, -1 before the top */
+    cf_u64    bare;  /* the items that took no byte */
+    ub_level* level; /* CF_MAX_DEPTH of them, the sink's */
 } ub_scan;
 
 static size_t ub_at(const ub_scan* s) {
@@ -429,6 +429,10 @@ static cf_bool ub_document(ub_scan* s) {
 
     s->depth = -1;
     s->bare  = 0u;
+    s->level = (ub_level*)cfi_bin_levels(&s->b, sizeof *s->level);
+    if (s->level == NULL) {
+        return CF_FALSE;
+    }
     if (!ub_noops(s)) {
         if (!cfi_view_ended(&s->b.v)) {
             return CF_FALSE;

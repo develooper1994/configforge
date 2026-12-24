@@ -51,7 +51,11 @@ static void test_document(void) {
     static const char doc[] = "\xEF\xBB\xBF# an agent\r\n"
                               "region = \"eu\"   // a comment\n"
                               "retries=3\n"
+#if CF_WITH_REAL
                               "ratio = 0.5 /* and\n another */\n"
+#else
+                              "ratio = 5 /* and\n another */\n"
+#endif
                               "on = true\noff = false\n"
                               "nothing = null\n"
                               "ports = [80, 443,\n  8080, # the last\n]\n"
@@ -64,8 +68,8 @@ static void test_document(void) {
                               "}\n"
                               "server \"db\" {\n  port = 5432\n}\n"
                               "last = -7";
-    cf_config*        c     = reads(doc);
-    static char       text[2048];
+    cf_config*  c = reads(doc);
+    static char text[2048];
 
     check_text(cf_get_text(c, "region", ""), "eu", "a string");
     check(cf_get_int(c, "retries", 0) == 3, "an integer");
@@ -212,7 +216,8 @@ static void test_depth(void) {
         for (i = 1; i < n; ++i) {
             strcat(doc, "]");
         }
-        if (n < CF_MAX_DEPTH) {
+        /* The key of the innermost count has to be one the build holds. */
+        if (n < CF_MAX_DEPTH && (size_t)n * 2u + 8u < CF_KEY_MAX) {
             c = reads(doc);
             cf_config_free(c);
         }

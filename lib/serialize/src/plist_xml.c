@@ -777,6 +777,7 @@ static cf_bool px_value(px_scan* s, const cfi_spot* w, const px_tag* t,
 
 /* The next tag inside of the container that is open. */
 static cf_bool px_inner(px_scan* s, cfi_spot* w, px_tag* t) {
+    (void)memset(w, 0, sizeof *w);
     (void)memset(t, 0, sizeof *t);
     if (!px_misc(s, CF_FALSE, "text where an element belongs")) {
         return CF_FALSE;

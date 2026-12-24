@@ -2539,15 +2539,16 @@
 - cfi_bin_fail_u 227-233
 - cfi_bin_next 235-243
 - cfi_bin_big 245-259
-- cfi_bin_work 262-270
-- seen_room 275-303
-- cfi_seen_keep 305-324
-- cfi_seen_get 326-331
-- cfi_bin_end 334-340
+- cfi_bin_work 263-271
+- cfi_bin_levels 275-284
+- seen_room 289-317
+- cfi_seen_keep 319-338
+- cfi_seen_get 340-349
+- cfi_bin_end 352-358
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-35
-- struct cfi_seen_at 100-103
-- struct cfi_seen 105-112
+- struct cfi_seen_at 107-110
+- struct cfi_seen 112-119
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46
@@ -2595,36 +2596,36 @@
 - bp_foreign 312-327
 - bp_value 330-378
 - bp_item 381-407
-- bp_decode 409-443
+- bp_decode 409-447
 `lib/serialize/src/bson.c`
-- struct bs_level 42-45
-- struct bs_scan 47-51
-- bs_at 53-55
-- bs_kind 58-84
-- bs_wrong 87-92
-- bs_need 96-106
-- bs_take 109-119
-- bs_signed32 122-124
-- bs_name 128-182
-- bs_index 185-199
-- bs_string 201-226
-- bs_enter 230-267
-- bs_value 270-328
-- bs_elements 331-370
-- bs_document 373-396
-- bs_decode 398-403
-- bs_decode_stream 407-417
-- cfi_bson_decode_writeback 425-432
+- struct bs_level 41-44
+- struct bs_scan 46-50
+- bs_at 52-54
+- bs_kind 57-83
+- bs_wrong 86-91
+- bs_need 95-105
+- bs_take 108-118
+- bs_signed32 121-123
+- bs_name 127-181
+- bs_index 184-198
+- bs_string 200-225
+- bs_enter 229-266
+- bs_value 269-327
+- bs_elements 330-369
+- bs_document 372-399
+- bs_decode 401-406
+- bs_decode_stream 410-420
+- cfi_bson_decode_writeback 428-435
 `lib/serialize/src/bson_emit.c`
-- bs_put 26-34
-- bs_head 38-58
-- bs_put_text 62-72
-- bs_enc_open 74-89
-- bs_enc_table 91-93
-- bs_enc_array 95-97
-- bs_enc_scalar 99-148
-- bs_enc_end 152-177
-- cfi_bson_encoder 179-196
+- bs_put 27-35
+- bs_head 39-59
+- bs_put_text 63-73
+- bs_enc_open 75-90
+- bs_enc_table 92-94
+- bs_enc_array 96-98
+- bs_enc_scalar 100-149
+- bs_enc_end 153-178
+- cfi_bson_encoder 180-197
 `lib/serialize/src/bson_internal.h`
 - struct bs_open 18-21
 - struct bs_enc 23-28
@@ -3077,9 +3078,9 @@
 - ion_items 704-718
 - ion_marker 721-746
 - ion_next_top 750-779
-- ion_document 783-815
-- ion_decode 817-822
-- ion_decode_stream 826-836
+- ion_document 783-819
+- ion_decode 821-826
+- ion_decode_stream 830-840
 `lib/serialize/src/json.c`
 - struct js_scan 57-73
 - js_loc 78-82
@@ -3250,25 +3251,25 @@
 - struct cfi_lazy_index 33-44
 - struct cfi_lazy_got 53-59
 `lib/serialize/src/msgpack.c`
-- struct mp_scan 47-50
-- mp_at 52-54
-- mp_kind 58-90
-- mp_arg 94-110
-- mp_recount 115-121
-- mp_str_len 125-143
-- mp_float 147-158
-- mp_enter 164-166
-- mp_close 168-171
-- mp_key 175-197
-- mp_map 199-238
-- mp_array 240-261
-- mp_ext 265-285
-- mp_item 287-403
-- mp_document 406-439
-- mp_decode_with 441-449
-- mp_decode_stream 453-464
-- mp_decode 470-472
-- cfi_msgpack_decode_writeback 475-478
+- struct mp_scan 46-49
+- mp_at 51-53
+- mp_kind 57-89
+- mp_arg 93-109
+- mp_recount 114-120
+- mp_str_len 124-142
+- mp_float 146-157
+- mp_enter 163-165
+- mp_close 167-170
+- mp_key 174-196
+- mp_map 198-237
+- mp_array 239-260
+- mp_ext 264-284
+- mp_item 286-402
+- mp_document 405-438
+- mp_decode_with 440-448
+- mp_decode_stream 452-463
+- mp_decode 469-471
+- cfi_msgpack_decode_writeback 474-477
 `lib/serialize/src/msgpack_emit.c`
 - mp_put 26-35
 - mp_put_str_head 38-51
@@ -3321,10 +3322,10 @@
 - px_open 714-733
 - px_close 735-740
 - px_value 743-776
-- px_inner 779-792
-- px_item 795-825
-- px_document 828-901
-- px_decode 903-916
+- px_inner 779-793
+- px_item 796-826
+- px_document 829-902
+- px_decode 904-917
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
@@ -3368,63 +3369,63 @@
 - pb_text 252-258
 - pb_named 262-274
 - struct pb_def 281-290
-- struct pb_level 293-299
+- struct pb_level 294-299
 - typedef pb_scan 303
-- struct pb_walk 305-313
-- pb_hash 315-324
-- pb_hash_in 327-329
-- pb_meets 332-347
-- pb_schema_bad 352-360
-- pb_define 363-404
-- pb_file 407-420
-- pb_index 424-482
-- cfi_protobuf_check 484-488
-- struct pb_field 494-505
-- struct pb_symbol 507-510
-- struct pb_type 512-519
-- struct pb_oneof 521-524
-- struct pb_item 531-536
-- struct pb_have 539-543
-- enum pb_state 545-559
-- struct pb_scan 561-589
-- pb_room 593-621
-- pb_keep 623-633
-- pb_senseless 636-639
-- pb_called 642-667
-- pb_table 670-686
-- pb_refer 689-719
-- pb_field_of 722-784
-- pb_choices 787-802
-- pb_sorted 805-822
-- pb_is_entry 825-836
-- pb_load_message 838-901
-- pb_narrow 904-912
-- pb_symbol_of 915-952
-- pb_load_enum 954-977
-- pb_load 980-995
-- pb_fail 1001-1003
-- pb_wire 1006-1013
-- pb_integer 1016-1055
-- pb_string 1058-1061
-- pb_enum 1064-1083
-- pb_boolean 1085-1091
-- pb_emit 1094-1142
-- pb_find 1150-1177
-- pb_message_kind 1179-1181
-- pb_fits 1185-1192
-- pb_has 1195-1226
-- pb_unknown 1228-1237
-- pb_join 1240-1272
-- pb_missing 1275-1286
-- pb_gather 1290-1330
-- pb_push 1333-1354
-- pb_enter 1358-1373
-- pb_give 1376-1398
-- pb_element 1401-1441
-- pb_key 1444-1471
-- pb_entry 1475-1521
-- pb_step 1524-1555
-- cfi_protobuf_decode 1557-1597
+- struct pb_walk 305-315
+- pb_hash 317-326
+- pb_hash_in 329-331
+- pb_meets 334-349
+- pb_schema_bad 354-362
+- pb_define 365-406
+- pb_file 409-423
+- pb_index 427-488
+- cfi_protobuf_check 490-494
+- struct pb_field 500-511
+- struct pb_symbol 513-516
+- struct pb_type 518-525
+- struct pb_oneof 527-530
+- struct pb_item 537-542
+- struct pb_have 545-549
+- enum pb_state 551-565
+- struct pb_scan 567-595
+- pb_room 599-627
+- pb_keep 629-639
+- pb_senseless 642-645
+- pb_called 648-673
+- pb_table 676-692
+- pb_refer 695-725
+- pb_field_of 728-790
+- pb_choices 793-808
+- pb_sorted 811-828
+- pb_is_entry 831-842
+- pb_load_message 844-907
+- pb_narrow 910-918
+- pb_symbol_of 921-958
+- pb_load_enum 960-983
+- pb_load 986-1001
+- pb_fail 1007-1009
+- pb_wire 1012-1019
+- pb_integer 1022-1061
+- pb_string 1064-1067
+- pb_enum 1070-1089
+- pb_boolean 1091-1097
+- pb_emit 1100-1148
+- pb_find 1156-1183
+- pb_message_kind 1185-1187
+- pb_fits 1191-1198
+- pb_has 1201-1232
+- pb_unknown 1234-1243
+- pb_join 1246-1278
+- pb_missing 1281-1292
+- pb_gather 1296-1336
+- pb_push 1339-1360
+- pb_enter 1364-1379
+- pb_give 1382-1404
+- pb_element 1407-1447
+- pb_key 1450-1477
+- pb_entry 1481-1527
+- pb_step 1530-1561
+- cfi_protobuf_decode 1563-1603
 `lib/serialize/src/schema_codec.c`
 - typedef sc_decode 15
 - sc_reader 19-39
@@ -3482,73 +3483,73 @@
 - cfi_tlv_type_word 63-68
 - tlv_name 70-72
 - tlv_bad 74-77
-- tlv_field 79-86
-- cfi_tlv_more_of 88-101
-- tlv_ber_bytes 105-112
-- tlv_tag_bytes 114-122
-- tlv_ber_first 126-128
-- tlv_ber_constructed 130-132
-- tlv_ber_ident 137-159
-- tlv_fits 163-177
-- tlv_name_ok 180-185
-- tlv_width_ok 188-202
-- tlv_check_ber 206-230
-- tlv_check_tag 233-334
-- tlv_on_path 339-349
-- tlv_check_table 353-376
-- tlv_check_widths 379-394
-- tlv_check_packed 397-417
-- tlv_check_more 420-463
-- tlv_check 466-532
-- struct tlv_scan 538-556
-- tlv_ptr 562-564
-- tlv_more 569-596
-- tlv_fail 599-604
-- tlv_number 607-615
-- tlv_ber_tag 619-658
-- tlv_ber_len 662-709
-- tlv_simple_tag 712-725
-- tlv_simple_len 730-756
-- tlv_pad 760-767
-- tlv_next 770-788
-- tlv_tag_read 791-810
-- tlv_len_read 813-833
-- tlv_find 836-851
-- tlv_refused 854-862
-- tlv_emit 865-878
-- tlv_bcd 881-909
-- tlv_hexval 913-942
-- tlv_text 944-967
-- tlv_integer 969-1002
-- tlv_real 1007-1026
-- tlv_enter 1034-1044
-- tlv_leave 1046-1055
-- tlv_nest 1059-1071
-- tlv_unknown 1076-1099
-- tlv_descends 1102-1111
-- tlv_long 1116-1147
-- tlv_element 1151-1228
-- struct tlv_head 1231-1236
-- tlv_packed 1239-1250
-- tlv_by_width 1253-1269
-- tlv_head_read 1273-1301
-- tlv_tail 1304-1320
-- tlv_ran_before 1324-1344
-- tlv_ran_at 1347-1351
-- tlv_list 1357-1385
-- tlv_is_list 1388-1393
-- tlv_close 1396-1402
-- tlv_lists 1405-1417
-- tlv_over 1420-1439
-- tlv_done 1442-1459
-- tlv_seq 1463-1562
-- tlv_document 1565-1591
-- tlv_decode 1593-1606
-- tlv_decode_stream 1610-1628
-- cfi_tlv_layout_of 1634-1637
-- tlv_sized 1640-1646
-- cf_tlv_codec_sized 1648-1679
-- cf_tlv_codec_sized 1683-1696
+- tlv_field 79-87
+- cfi_tlv_more_of 89-102
+- tlv_ber_bytes 106-113
+- tlv_tag_bytes 115-123
+- tlv_ber_first 127-129
+- tlv_ber_constructed 131-133
+- tlv_ber_ident 138-160
+- tlv_fits 164-178
+- tlv_name_ok 181-186
+- tlv_width_ok 189-203
+- tlv_check_ber 207-231
+- tlv_check_tag 234-335
+- tlv_on_path 340-350
+- tlv_check_table 354-377
+- tlv_check_widths 380-395
+- tlv_check_packed 398-418
+- tlv_check_more 421-464
+- tlv_check 467-533
+- struct tlv_scan 539-557
+- tlv_ptr 563-565
+- tlv_more 570-597
+- tlv_fail 600-605
+- tlv_number 608-616
+- tlv_ber_tag 620-659
+- tlv_ber_len 663-710
+- tlv_simple_tag 713-726
+- tlv_simple_len 731-757
+- tlv_pad 761-768
+- tlv_next 771-789
+- tlv_tag_read 792-811
+- tlv_len_read 814-834
+- tlv_find 837-852
+- tlv_refused 855-863
+- tlv_emit 866-879
+- tlv_bcd 882-910
+- tlv_hexval 914-943
+- tlv_text 945-968
+- tlv_integer 970-1003
+- tlv_real 1008-1027
+- tlv_enter 1035-1045
+- tlv_leave 1047-1056
+- tlv_nest 1060-1072
+- tlv_unknown 1077-1100
+- tlv_descends 1103-1112
+- tlv_long 1117-1148
+- tlv_element 1152-1229
+- struct tlv_head 1232-1237
+- tlv_packed 1240-1251
+- tlv_by_width 1254-1270
+- tlv_head_read 1274-1302
+- tlv_tail 1305-1321
+- tlv_ran_before 1325-1345
+- tlv_ran_at 1348-1352
+- tlv_list 1358-1386
+- tlv_is_list 1389-1394
+- tlv_close 1397-1403
+- tlv_lists 1406-1418
+- tlv_over 1421-1440
+- tlv_done 1443-1460
+- tlv_seq 1464-1563
+- tlv_document 1566-1592
+- tlv_decode 1594-1607
+- tlv_decode_stream 1611-1629
+- cfi_tlv_layout_of 1635-1638
+- tlv_sized 1641-1647
+- cf_tlv_codec_sized 1649-1680
+- cf_tlv_codec_sized 1684-1697
 `lib/serialize/src/tlv_edit.c`
 - struct tl_entry 31-38
 - struct tl_nest 41-49
@@ -3726,19 +3727,19 @@
 - cfi_cur_emit 202-212
 - cfi_cur_escape 218-241
 - tree_full 244-247
-- tree_bucket 249-254
-- tree_index 256-262
-- tree_rehash 266-287
-- tree_room 290-303
-- cfi_tree_open 305-317
-- cfi_tree_add 319-351
-- cfi_tree_find 353-366
-- tree_drop 371-386
-- cfi_tree_replace 388-392
-- cfi_tree_turn 394-405
-- cfi_tree_keep 407-421
-- tree_begin 423-430
-- cfi_tree_emit 432-468
+- tree_bucket 249-255
+- tree_index 257-263
+- tree_rehash 267-290
+- tree_room 293-308
+- cfi_tree_open 310-322
+- cfi_tree_add 324-356
+- cfi_tree_find 358-371
+- tree_drop 376-391
+- cfi_tree_replace 393-397
+- cfi_tree_turn 399-410
+- cfi_tree_keep 412-426
+- tree_begin 428-435
+- cfi_tree_emit 437-473
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43
@@ -3763,22 +3764,22 @@
 - ub_item 353-385
 - ub_items 388-407
 - ub_recount 411-423
-- ub_document 426-456
-- ub_decode_with 458-465
-- ub_decode_stream 469-479
-- ub_decode 485-487
-- cfi_ubjson_decode_writeback 490-493
+- ub_document 426-460
+- ub_decode_with 462-469
+- ub_decode_stream 473-483
+- ub_decode 489-491
+- cfi_ubjson_decode_writeback 494-497
 `lib/serialize/src/ubjson_emit.c`
-- ub_put 26-35
-- ub_put_int 38-52
-- ub_put_real 55-69
-- ub_put_text 73-78
-- ub_enc_open 80-92
-- ub_enc_table 94-96
-- ub_enc_array 98-100
-- ub_enc_scalar 102-143
-- ub_enc_end 145-154
-- cfi_ubjson_encoder 156-173
+- ub_put 27-36
+- ub_put_int 39-53
+- ub_put_real 56-70
+- ub_put_text 74-79
+- ub_enc_open 81-93
+- ub_enc_table 95-97
+- ub_enc_array 99-101
+- ub_enc_scalar 103-144
+- ub_enc_end 146-155
+- cfi_ubjson_encoder 157-174
 `lib/serialize/src/ubjson_internal.h`
 - struct ub_enc 15-20
 - typedef ub_enc_fits 23
@@ -4434,17 +4435,17 @@
 - struct al_entry 87-92
 - al_next 96-135
 - al_find 137-146
-- al_args 150-181
-- al_repeats 188-200
-- al_twice 203-219
-- front_alias_run 221-260
-- al_usage 266-272
-- al_show 276-298
-- al_list 300-327
-- al_put 331-353
-- al_change 357-416
-- al_set 418-442
-- front_alias 444-455
+- al_args 150-188
+- al_repeats 195-207
+- al_twice 210-226
+- front_alias_run 228-267
+- al_usage 273-279
+- al_show 283-305
+- al_list 307-334
+- al_put 338-360
+- al_change 364-423
+- al_set 425-449
+- front_alias 451-462
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 30-58
@@ -4464,11 +4465,11 @@
 - search_next 91-113
 - front_has 115-125
 - front_run 127-175
-- alias_path 185-212
-- front_alias_open 214-220
-- make_dirs 223-233
-- front_alias_write 235-277
-- typedef front_run_posix_unused 281
+- alias_path 185-216
+- front_alias_open 218-224
+- make_dirs 227-237
+- front_alias_write 239-283
+- typedef front_run_posix_unused 287
 `tools/configforge/run_win32.c`
 - out_of_memory 28-31
 - cannot_run 33-36
