@@ -1444,8 +1444,8 @@ static void test_ion(bytes* b) {
  * Avro
  * ------------------------------------------------------------------ */
 
-static void av_number(bytes* b, unsigned long n) {
-    unsigned long z = n * 2u;
+static void av_number(bytes* b, size_t n) {
+    size_t z = n * 2u;
 
     for (; z >= 0x80u; z >>= 7) {
         byte(b, (unsigned)((z & 0x7Fu) | 0x80u));
@@ -1454,7 +1454,7 @@ static void av_number(bytes* b, unsigned long n) {
 }
 
 static void av_text(bytes* b, const char* s) {
-    av_number(b, (unsigned long)strlen(s));
+    av_number(b, strlen(s));
     put(b, s, strlen(s));
 }
 
@@ -1473,9 +1473,9 @@ static void av_file(bytes* b, size_t doc, size_t n, size_t maps) {
 
     data.p = store;
     data.n = 0;
-    av_number(&data, (unsigned long)n);
+    av_number(&data, n);
     fill(&data, "\xf0\x9d\x84\x9e", n);
-    av_number(&data, (unsigned long)maps);
+    av_number(&data, maps);
     for (i = 0; i < maps; ++i) {
         put(&data, "\2\2k\2\6\0", 6u); /* one key, the union's int, no more */
     }
