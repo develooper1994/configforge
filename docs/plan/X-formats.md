@@ -334,7 +334,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-10
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (c6d2f9d8)
 * **Organiser's answers** (2026-11-27): no open choice; the card's decisions stand (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_KDL`, `lib/serialize/src/kdl.c`, `cf_codec_kdl`, `"kdl"`, `".kdl"`, `test_kdl.c`, fuzz number 25 (utf8 seed too); read only, caps as X-9. Version 2 only: a `/- kdl-version 1` marker or a v1 construct (a bare `true`) is refused "KDL version 1 is not read" (`CF_REASON_UNSUPPORTED`); `/- kdl-version 2` is read past.
   * **The mapping** (the document's nodes are the top table; a node's children the nested one): a node's name is a key. By what the node has: no argument, property or children: **null**; exactly one argument and nothing else: that value; two or more arguments and nothing else: an array of them; properties and/or children and **no** arguments: a table of the properties then of the children (a property and a child of one name: refused "a property and a child of one name", `CF_REASON_DUPLICATE_KEY`); arguments together with properties or children: refused "a node with arguments and properties or children, which a configuration has no place for" (`CF_REASON_UNSUPPORTED`). Nodes of one name twice: read as duplicate keys, the later winning (D-91's rule); KDL's lists of repeated nodes (`dependency "a"` three times) are therefore a case the reader loses and says so in D-146; the explain place shows both. A type annotation `(u8)5` is refused "a type annotation" (`CF_REASON_UNSUPPORTED`).
