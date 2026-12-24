@@ -1316,8 +1316,8 @@ static cf_bool js_lazy_walk(js_scan* s, cfi_lazy_index* ix, const char* stop) {
             } else {
                 /* an element, or the member's value */
             }
-        } while (done && depth != 0);
-    } while (depth != 0);
+        } while (done && depth > 0);
+    } while (depth > 0);
     return js_bottom(s);
 }
 

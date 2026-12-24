@@ -704,7 +704,7 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
             if (cfi_streamed(y->w)) {
                 /* Its line may be gone when the node is handed over, which is
                    before the next anchor is read. */
-                if (pr->alen > y->name.cap &&
+                if (((y->name.p == NULL) || (pr->alen > y->name.cap)) &&
                     !yp_grow(y, &y->name.p, &y->name.cap, 0u, pr->alen)) {
                     return CF_FALSE;
                 }
