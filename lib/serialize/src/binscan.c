@@ -137,7 +137,9 @@ cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool 
         *p   = g->p;
         *len = (size_t)n;
     } else {
-        if (!cfi_bin_fits(s, start, n, 1, "bytes")) {
+        /* asked here first: a string that is there is every one but the last */
+        if ((n > (cf_u64)cfi_view_left(&s->v)) &&
+            !cfi_bin_fits(s, start, n, 1, "bytes")) {
             return CF_FALSE;
         }
         *p     = (const char*)s->v.p;

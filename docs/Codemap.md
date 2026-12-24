@@ -2532,21 +2532,21 @@
 - cfi_bin_unrecorded 92-97
 - cfi_bin_fits 99-113
 - bin_gather 116-128
-- cfi_bin_text 130-151
-- bin_place 153-172
-- cfi_bin_emit 174-183
-- cfi_bin_real 186-209
-- cfi_bin_marker 212-226
-- cfi_bin_fail_u 228-234
-- cfi_bin_next 236-244
-- cfi_bin_big 246-260
-- cfi_bin_work 264-272
-- cfi_bin_share 276-286
-- cfi_bin_levels 290-299
-- seen_room 304-332
-- cfi_seen_keep 334-353
-- cfi_seen_get 355-364
-- cfi_bin_end 367-373
+- cfi_bin_text 130-153
+- bin_place 155-174
+- cfi_bin_emit 176-185
+- cfi_bin_real 188-211
+- cfi_bin_marker 214-228
+- cfi_bin_fail_u 230-236
+- cfi_bin_next 238-246
+- cfi_bin_big 248-262
+- cfi_bin_work 266-274
+- cfi_bin_share 278-288
+- cfi_bin_levels 292-301
+- seen_room 306-334
+- cfi_seen_keep 336-355
+- cfi_seen_get 357-366
+- cfi_bin_end 369-375
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-36
 - struct cfi_seen_at 115-118
