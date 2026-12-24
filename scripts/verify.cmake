@@ -1363,6 +1363,9 @@ foreach(x ${EXTRA})
     # HashiCorp's own tests of HCL (D-144).
     set(url_hcl https://github.com/hashicorp/hcl)
     set(commit_hcl 94e232b58b12531a80299e3aa7566f345e17c21b)
+    # The JVM's reader of HOCON and its tests (D-145).
+    set(url_lightbend_config https://github.com/lightbend/config)
+    set(commit_lightbend_config a9e5a9d1c6c9e73a520628a0d30ac92eb41a66d7)
     foreach(
       sname
       JSONTestSuite
@@ -1373,7 +1376,8 @@ foreach(x ${EXTRA})
       msgpack-test-suite
       specifications
       ion-tests
-      hcl)
+      hcl
+      lightbend_config)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")

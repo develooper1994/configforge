@@ -167,7 +167,7 @@ After wave 4's CBOR and TLV. To be written as cards in
 the plan, the library's own code first:
 
 * 🟨 **Formats a configuration is really kept in**: Apple property
-  lists (binary and XML) done ([X-7](plan/X-formats.md#x-7), [X-8](plan/X-formats.md#x-8), D-143) and HCL ([X-9](plan/X-formats.md#x-9), D-144) done; HOCON, KDL.
+  lists (binary and XML) done ([X-7](plan/X-formats.md#x-7), [X-8](plan/X-formats.md#x-8), D-143), HCL ([X-9](plan/X-formats.md#x-9), D-144) and HOCON ([X-10](plan/X-formats.md#x-10), D-145) done; KDL.
 * ⬜ **Names that are no keys.** `Label`, `creation date`: a file of
   another program has names that D-06 does not have as keys, and a
   configuration refuses it. A source could be asked to fold them, one

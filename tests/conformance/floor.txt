@@ -47,6 +47,11 @@ plist-values 6
 # hashicorp/hcl's own documents (D-144), and values that its reader read (hcl_values.json)
 hcl 20 3
 hcl-values 49
+# lightbend/config's own documents (D-145), its equiv files, and values that it read
+# (hocon_values.json)
+hocon 115 82
+hocon-equiv 11
+hocon-values 60
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
@@ -69,5 +74,6 @@ detect-msgpack 0 192
 detect-bson 0 52
 detect-ion 48 48
 detect-hcl 0 20
+detect-hocon 0 115
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
 properties-java 60 60

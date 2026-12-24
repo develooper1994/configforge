@@ -13,7 +13,8 @@ cf_profile_load()
 # whatever its own option says; ON lets each format's option decide. JSON is
 # in neither: Report Replay and Doctor read it.
 option(CF_WITH_TEXT_FORMATS
-       "the text formats: INI, TOML, YAML, XML, Java .properties and HCL" ON)
+       "the text formats: INI, TOML, YAML, XML, Java .properties, HCL and HOCON"
+       ON)
 option(CF_WITH_BINARY_FORMATS "the binary formats: CBOR, MessagePack and TLV"
        ON)
 option(CF_WITH_INI "the INI codec" ON)
@@ -29,6 +30,7 @@ option(CF_WITH_SMILE "the SMILE codec" ON)
 option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
+option(CF_WITH_HOCON "the HOCON codec" ON)
 option(CF_WITH_PLIST "the property list codecs" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
@@ -59,7 +61,7 @@ option(CF_WITH_PATTERN
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
-  foreach(format INI TOML YAML XML PROPERTIES HCL)
+  foreach(format INI TOML YAML XML PROPERTIES HCL HOCON)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -224,6 +226,7 @@ set(CF_FEATURES
     ION
     BENCODE
     HCL
+    HOCON
     PLIST
     TLV
     COMPOSE

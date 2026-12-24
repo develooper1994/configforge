@@ -1550,11 +1550,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 177-183
-- cf_feature_count 191-193
-- cf_feature_at 195-201
-- cf_build_limit 203-220
-- cf_has_feature 222-235
+- compiled_count 180-186
+- cf_feature_count 194-196
+- cf_feature_at 198-204
+- cf_build_limit 206-223
+- cf_has_feature 225-238
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2233,42 +2233,43 @@
 - #define CF_WITH_ION 64
 - #define CF_WITH_BENCODE 67
 - #define CF_WITH_HCL 70
-- #define CF_WITH_PLIST 73
-- #define CF_WITH_TLV 76
-- #define CF_WITH_COMPOSE 79
-- #define CF_WITH_COMPRESS 82
-- #define CF_WITH_ZLIB 85
-- #define CF_WITH_INFLATE 88
-- #define CF_WITH_ZSTD 91
-- #define CF_WITH_LZMA 94
-- #define CF_WITH_LZ4 97
-- #define CF_WITH_PATTERN 100
-- #define CF_WITH_XML 103
-- #define CF_WITH_YAML 108
-- #define CF_WITH_SQLITE 111
-- #define CF_WITH_DIR 117
-- #define CF_WITH_DOTENV 120
-- #define CF_WITH_PREFERENCES 123
-- #define CF_WITH_EMIT 126
-- #define CF_WITH_DOM 129
-- #define CF_WITH_WRITEBACK 132
-- #define CF_WITH_DOCEDIT 135
-- #define CF_WITH_SCHEMA 141
-- #define CF_WITH_INCLUDE 147
-- #define CF_WITH_LIVE 150
-- #define CF_WITH_STREAM 153
-- #define CF_WITH_IMAGE 156
-- #define CF_WITH_INSITU 159
-- #define CF_WITH_LAZY 162
-- #define CF_WITH_IMAGE_SHARE 167
-- #define CF_WITH_REPORT 170
-- #define CF_KEY_MAX 198
-- #define CF_MESSAGE_MAX 201
-- #define CF_PATH_MAX 204
-- #define CF_MAX_DEPTH 207
-- #define CF_STREAM_WINDOW 210
-- #define CF_FIXED_LIMITS 213
-- #define CF_BUILD_PROFILE 216
+- #define CF_WITH_HOCON 73
+- #define CF_WITH_PLIST 76
+- #define CF_WITH_TLV 79
+- #define CF_WITH_COMPOSE 82
+- #define CF_WITH_COMPRESS 85
+- #define CF_WITH_ZLIB 88
+- #define CF_WITH_INFLATE 91
+- #define CF_WITH_ZSTD 94
+- #define CF_WITH_LZMA 97
+- #define CF_WITH_LZ4 100
+- #define CF_WITH_PATTERN 103
+- #define CF_WITH_XML 106
+- #define CF_WITH_YAML 111
+- #define CF_WITH_SQLITE 114
+- #define CF_WITH_DIR 120
+- #define CF_WITH_DOTENV 123
+- #define CF_WITH_PREFERENCES 126
+- #define CF_WITH_EMIT 129
+- #define CF_WITH_DOM 132
+- #define CF_WITH_WRITEBACK 135
+- #define CF_WITH_DOCEDIT 138
+- #define CF_WITH_SCHEMA 144
+- #define CF_WITH_INCLUDE 150
+- #define CF_WITH_LIVE 153
+- #define CF_WITH_STREAM 156
+- #define CF_WITH_IMAGE 159
+- #define CF_WITH_INSITU 162
+- #define CF_WITH_LAZY 165
+- #define CF_WITH_IMAGE_SHARE 170
+- #define CF_WITH_REPORT 173
+- #define CF_KEY_MAX 201
+- #define CF_MESSAGE_MAX 204
+- #define CF_PATH_MAX 207
+- #define CF_MAX_DEPTH 210
+- #define CF_STREAM_WINDOW 213
+- #define CF_FIXED_LIMITS 216
+- #define CF_BUILD_PROFILE 219
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2637,34 +2638,34 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 118-124
-- cf_codec_at 126-128
-- cf_codec_select 130-146
-- kind_add 150-158
-- cf_codec_kind 160-197
-- cf_codec_by_name 199-212
-- path_ext 224-239
-- ext_matches 241-257
-- cf_codec_by_path 259-272
-- cf_codec_among 274-291
-- codec_has_self 302-307
-- cf_codec_can_read 309-314
-- cfi_codec_decode_raw 316-329
-- cf_codec_decode 331-342
-- cf_codec_decode_insitu 344-380
-- codec_has_stream 387-392
-- cf_codec_decode_stream 398-457
-- struct cf_format_info 467-475
-- cf_format_of_path 527-540
-- cf_format_at 542-549
-- cf_format_holds 551-567
-- cf_format_reads 569-582
-- cf_format_limits 584-598
-- cf_format_option 600-612
-- cf_sink_key_limit 618-625
-- cfi_sink_numbers 627-632
-- cf_sink_number 634-642
-- cf_sink_grow 644-669
+- cf_codec_count 124-130
+- cf_codec_at 132-134
+- cf_codec_select 136-152
+- kind_add 156-164
+- cf_codec_kind 166-203
+- cf_codec_by_name 205-218
+- path_ext 230-245
+- ext_matches 247-263
+- cf_codec_by_path 265-278
+- cf_codec_among 280-297
+- codec_has_self 308-313
+- cf_codec_can_read 315-320
+- cfi_codec_decode_raw 322-335
+- cf_codec_decode 337-348
+- cf_codec_decode_insitu 350-386
+- codec_has_stream 393-398
+- cf_codec_decode_stream 404-463
+- struct cf_format_info 473-481
+- cf_format_of_path 534-547
+- cf_format_at 549-556
+- cf_format_holds 558-574
+- cf_format_reads 576-589
+- cf_format_limits 591-605
+- cf_format_option 607-619
+- cf_sink_key_limit 625-632
+- cfi_sink_numbers 634-639
+- cf_sink_number 641-649
+- cf_sink_grow 651-676
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -2889,6 +2890,35 @@
 - hc_member 618-660
 - hc_items 663-695
 - hc_decode 697-718
+`lib/serialize/src/hocon.c`
+- enum ho_word 40-47
+- struct ho_scan 49-60
+- ho_space_at 77-97
+- ho_spaces 100-112
+- ho_blanks 115-133
+- ho_is_reserved 136-140
+- ho_is_bare 144-149
+- ho_run 152-159
+- ho_is_word 162-166
+- ho_join 169-189
+- ho_join_start 191-196
+- ho_joined 199-206
+- ho_triple 210-227
+- ho_string 230-279
+- ho_digits 282-289
+- ho_is_number 293-316
+- ho_unexpected 320-341
+- ho_bare 346-383
+- ho_scalar 387-444
+- ho_value 448-489
+- ho_close 493-521
+- ho_descend 524-543
+- ho_no_element 547-550
+- ho_key_bare 553-581
+- ho_key 585-617
+- ho_member 620-650
+- ho_next 654-693
+- ho_decode 695-721
 `lib/serialize/src/ini.c`
 - struct ini_scan 54-57
 - ini_lf_end 60-64
@@ -3484,10 +3514,10 @@
 - cfi_tree_open 267-279
 - cfi_tree_add 281-313
 - cfi_tree_find 315-328
-- cfi_tree_replace 330-334
-- cfi_tree_keep 336-350
-- tree_begin 352-359
-- cfi_tree_emit 361-397
+- cfi_tree_replace 330-351
+- cfi_tree_keep 353-367
+- tree_begin 369-376
+- cfi_tree_emit 378-414
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43
@@ -5161,4 +5191,4 @@
 - ubsan-strict 1195-1209
 - afl 1210-1237
 - infer 1238-1316
-- conformance 1317-1560
+- conformance 1317-1564

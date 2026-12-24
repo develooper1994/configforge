@@ -107,6 +107,7 @@ set(CF_UNIT_TESTS
     test_ion
     test_bencode
     test_hcl
+    test_hocon
     test_plist
     test_bplist
     test_tlv

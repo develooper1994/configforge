@@ -55,7 +55,8 @@ foreach(
   BENCODE:bencode
   PLIST:bplist
   PLIST:plist_xml
-  HCL:hcl)
+  HCL:hcl
+  HOCON:hocon)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)
@@ -72,7 +73,9 @@ if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH
   list(APPEND cf_serialize_sources src/binscan.c)
 endif()
 # What the readers of the configuration languages share.
-if(CF_WITH_PLIST OR CF_WITH_HCL)
+if(CF_WITH_PLIST
+   OR CF_WITH_HCL
+   OR CF_WITH_HOCON)
   list(APPEND cf_serialize_sources src/treescan.c)
 endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})

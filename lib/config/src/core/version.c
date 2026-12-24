@@ -76,6 +76,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_HCL
                                           "hcl",
 #endif
+#if CF_WITH_HOCON
+                                          "hocon",
+#endif
 #if CF_WITH_PLIST
                                           "plist",
 #endif

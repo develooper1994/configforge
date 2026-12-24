@@ -20,6 +20,7 @@ int main(int argc, char** argv) {
                     {"ion", CF_WITH_ION},
                     {"bencode", CF_WITH_BENCODE},
                     {"hcl", CF_WITH_HCL},
+                    {"hocon", CF_WITH_HOCON},
                     {"plist", CF_WITH_PLIST},
                     {"tlv", CF_WITH_TLV},
                     {"compose", CF_WITH_COMPOSE},

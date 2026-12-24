@@ -815,6 +815,11 @@ static const char g_bencode[] =
 
 /* HCL: attributes, labelled blocks, one on a line, a list, an object, both heredocs,
    the templates that are written as they are, and each comment. */
+static const char g_hocon[] =
+    "# c\nname = demo \"a\\u00e9\" 1.5 // c\nn = [1, -2.5e3, true\nnull,]\n"
+    "a.b.\"c d\" : { x = 1 } { y : 2 }\na { b = 3 }\nt = \"\"\"x\"y\"\"\"\"\n"
+    "l = [1] [2, {z = nullx}]\ns { a = 1 }, s = 1, s.b = truefalse\n";
+
 static const char g_hcl[] =
     "# c\nname = \"a\\n\\u00e9$${x}%%{y}\" // c\nn = [1, -2.5e3, true, null,]\n"
     "o = { a = 1, \"b\" : 2\n c = \"x\" }\nserver \"web\" edge {\n  port = 80\n"
@@ -981,6 +986,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
         feed_codec("hcl", &v);
+        feed_codec("hocon", &v);
         feed_codec("bplist", &v);
         feed_codec("plist", &v);
         feed_tlv(fz_tlv(), &v);
@@ -1009,6 +1015,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
         feed_codec("hcl", &v);
+        feed_codec("hocon", &v);
         feed_codec("bplist", &v);
         feed_codec("plist", &v);
         feed_tlv(fz_tlv(), &v);
@@ -1112,6 +1119,7 @@ static const char g_bad_toml[]       = "[server]\nname = \"caf\xE9\"\n";
 static const char g_bad_yaml[]       = "server:\n  name: caf\xE9\n";
 static const char g_bad_properties[] = "server.name = caf\xE9\n";
 static const char g_bad_hcl[]        = "name = \"caf\xE9\"\n";
+static const char g_bad_hocon[]      = "name = caf\xE9\n";
 static const char g_bad_env[]        = "APP_NAME=caf\xE9\n";
 
 int main(void) {
@@ -1145,6 +1153,7 @@ int main(void) {
     write_seed("seed_ion", g_ion, sizeof g_ion - 1u);
     write_seed("seed_bencode", g_bencode, sizeof g_bencode - 1u);
     write_seed("seed_hcl", g_hcl, sizeof g_hcl - 1u);
+    write_seed("seed_hocon", g_hocon, sizeof g_hocon - 1u);
     write_seed("seed_bplist", g_bplist, sizeof g_bplist - 1u);
     write_seed("seed_plist", g_plist, sizeof g_plist - 1u);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
@@ -1164,6 +1173,7 @@ int main(void) {
     write_seed("seed_yaml_utf8", g_bad_yaml, strlen(g_bad_yaml));
     write_seed("seed_properties_utf8", g_bad_properties, strlen(g_bad_properties));
     write_seed("seed_hcl_utf8", g_bad_hcl, strlen(g_bad_hcl));
+    write_seed("seed_hocon_utf8", g_bad_hocon, strlen(g_bad_hocon));
     write_seed("seed_dotenv_utf8", g_bad_env, strlen(g_bad_env));
 #if CF_WITH_IMAGE
     {
@@ -1222,6 +1232,8 @@ int main(int argc, char** argv) {
     fuzz_bytes(cf_codec_by_name("bencode"), (const unsigned char*)g_bencode,
                sizeof g_bencode - 1u);
     fuzz_bytes(cf_codec_by_name("hcl"), (const unsigned char*)g_hcl, sizeof g_hcl - 1u);
+    fuzz_bytes(cf_codec_by_name("hocon"), (const unsigned char*)g_hocon,
+               sizeof g_hocon - 1u);
     fuzz_bytes(cf_codec_by_name("bplist"), (const unsigned char*)g_bplist,
                sizeof g_bplist - 1u);
     fuzz_bytes(cf_codec_by_name("plist"), (const unsigned char*)g_plist,

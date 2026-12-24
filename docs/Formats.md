@@ -22,6 +22,7 @@ by `verify -DEXTRA=conformance` against floors that only rise.
 | Property list, XML | Apple's PropertyList-1.0.dtd | built in (`CF_WITH_PLIST`, D-143) | no | no corpus exists: documents that Python's `plistlib` writes, each in both forms, 6/6 | `date`, `data`, a document type with an internal subset, an entity that is not one of XML's five, an encoding that is not UTF-8 - refused by name; a `.plist` file of the binary form is read as that |
 | Property list, binary | Apple's bplist00 | built in (`CF_WITH_PLIST`, D-143) | no | the same | dates, data, UIDs, sets, an object inside itself, integers past 64 bits signed - refused by name |
 | HCL, its values | HashiCorp HCL 2, native syntax | built in (`CF_WITH_HCL`, D-144) | no | hashicorp/hcl at 94e232b, its specification's tests and its fuzzers' seeds: 20/20 read, 3/3 refused, 21 refused as code; 49/49 documents to the values its own reader has | expressions, templates (`${` and `%{`), a block defined twice, an identifier past ASCII - refused by name |
+| HOCON, one document | lightbend/config's HOCON.md | built in (`CF_WITH_HOCON`, D-145) | no | lightbend/config at a9e5a9d, its test files and its unit tests' lists: 115/115 read, 82/82 refused, 44 refused for a value from elsewhere; 11/11 equiv files as their original.json; 60/60 documents to the values its own reader has | substitutions, `include`, `+=` - refused by name; `.conf` is INI's, so an `application.conf` is read by naming the format |
 | TLV | a layout the program gives; BER-TLV as X.690 section 8.1 and ISO/IEC 7816-4, DER (`CF_TLV_DER`), SIMPLE-TLV (`CF_TLV_SIMPLE`) | `CF_WITH_TLV`, by `cf_tlv_codec` (D-93, D-147) | edited in place (D-131) | the unit tests, fuzzed | indefinite BER lengths, a tag past 4 bytes, an unknown tag unless the layout skips or keeps it, under DER a form that is not the shortest - each refused by name |
 | Java `.properties` | what `java.util.Properties.load` reads, as UTF-8 | built in | edited in place (wave 6) | the unit tests, and Java's `Properties`: 60 of 60 documents read the same, 4 more differing by design | writing a document from nothing (no quoting, so text would read back as a number) |
 | XML | XML 1.0, through expat | `CF_WITH_XML` | no | the unit tests | DOCTYPE and entities, namespaces, mixed content, an attribute and a child of one name - refused by name (D-23) |
@@ -58,6 +59,7 @@ when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
 | ion | .ion, .10n | binary, self-describing, typed, arrays, read | events, tree, stream |
 | bencode | .torrent, .bencode | binary, self-describing, untyped, arrays, read | events, tree, stream |
 | hcl | .hcl, .tfvars | text, self-describing, typed, arrays, read | events, tree |
+| hocon | .hocon | text, self-describing, typed, arrays, read | events, tree |
 | plist | .plist | text, self-describing, typed, arrays, read | events, tree |
 | bplist | .bplist | binary, self-describing, typed, arrays, read | events, tree |
 <!-- formats:end -->

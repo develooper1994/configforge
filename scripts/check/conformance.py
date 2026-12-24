@@ -81,6 +81,10 @@ MODEL = (
     "which a configuration reads as its value and not as code",
     "a template, which needs evaluating",
     "a block defined twice",
+    # HOCON's (D-145): what takes its value from elsewhere.
+    "a substitution, which takes its value from elsewhere",
+    "an include, which a document that is read alone cannot follow",
+    "an append, which needs the value that its key had",
 )
 
 
@@ -755,6 +759,64 @@ def hcl_suite(root, tmp):
     return found
 
 
+def scala_texts(source, name):
+    """The string literals of the list `name` in a Scala source, comments left out."""
+    start = source.index(f"val {name} ")
+    body = source[start:re.compile(r"\n    (?:private|protected) ").search(source, start).start()]
+    for m in re.finditer(r'"""(.*?)"""(?!")|"((?:[^"\\]|\\.)*)"|//[^\n]*', body, re.DOTALL):
+        if m.group(1) is not None:
+            yield m.group(1)
+        elif m.group(2) is not None:
+            yield json.loads(f'"{m.group(2)}"')
+
+
+def hocon_suite(root, tmp):
+    """lightbend/config's documents: (valid, invalid, those of `equiv`). Its files, and
+    the lists of its unit tests, written to `tmp`; one that is an array there is a key's
+    value here, for a configuration is an object."""
+    base = os.path.join(root, "lightbend_config", "config", "src", "test")
+    found = ([], [])
+    equiv = []
+    res = os.path.join(base, "resources")
+    for d, dirs, files in sorted(os.walk(res)):
+        dirs.sort()
+        for name in sorted(files):
+            p = os.path.join(d, name)
+            if re.match(r"equiv\d+$", os.path.basename(d)) and name != "original.json":
+                equiv.append(p)
+            elif name.endswith(".conf"):
+                found[0].append(p)
+    path = os.path.join(base, "scala", "com", "typesafe", "config", "impl", "TestUtils.scala")
+    if not os.path.isfile(path):
+        return found[0], found[1], equiv
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    for bad, name in ((0, "validJson"), (0, "validConfInvalidJson"),
+                      (1, "invalidJsonInvalidConf")):
+        for n, text in enumerate(scala_texts(source, name)):
+            p = os.path.join(tmp, f"{name}-{n}.hocon")
+            with open(p, "w", encoding="utf-8", newline="") as f:
+                f.write("a = " + text if text.startswith("[") else text)
+            found[bad].append(p)
+    return found[0] + equiv, found[1], equiv
+
+
+def hocon_equiv(conform, files, wrong_out):
+    """The files of a directory `equiv` say what the original.json beside them says:
+    (as many as do, as many as are read)."""
+    good = total = 0
+    for p in files:
+        got = keys_of(conform, "hocon", p)
+        if got is None:
+            continue
+        total += 1
+        if got == keys_of(conform, "json", os.path.join(os.path.dirname(p), "original.json")):
+            good += 1
+        else:
+            wrong_out.append(p)
+    return good, total
+
+
 def recorded_values(conform, fmt, wrong_out):
     """Compare the documents of tests/conformance/<fmt>_values.json with the keys and
     values recorded there, which the reference reader named in that file read: (good,
@@ -1411,6 +1473,8 @@ def score(tmp):
     be_wrong, be_good, be_all = [], 0, 0
     pl_wrong, pl_good, pl_all = [], 0, 0
     hc_wrong, hc_good, hc_all = [], 0, 0
+    he_wrong, he_good, he_all = [], 0, 0
+    ho_wrong, ho_good, ho_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1516,6 +1580,14 @@ def score(tmp):
     if v or i:
         report("hcl", "hcl", conform, v, i, out, accepted)
         hc_good, hc_all = recorded_values(conform, "hcl", hc_wrong)
+    v, i, equiv = hocon_suite(root, tmp) if only in (None, "hocon") else ([], [], [])
+    if v and run(conform, "hocon", v[0])[0] == 2:
+        print("hocon: this build has no HOCON reader (CF_WITH_HOCON), skipped")
+        v, i = [], []
+    if v or i:
+        report("hocon", "hocon", conform, v, i, out, accepted)
+        he_good, he_all = hocon_equiv(conform, equiv, he_wrong)
+        ho_good, ho_all = recorded_values(conform, "hocon", ho_wrong)
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1616,7 +1688,9 @@ def score(tmp):
             ("bencode-values", be_good, be_all, be_wrong,
              "the bencode.py package writes"),
             ("plist-values", pl_good, pl_all, pl_wrong, "Python's plistlib writes"),
-            ("hcl-values", hc_good, hc_all, hc_wrong, "HashiCorp's own reader reads")):
+            ("hcl-values", hc_good, hc_all, hc_wrong, "HashiCorp's own reader reads"),
+            ("hocon-equiv", he_good, he_all, he_wrong, "the original.json beside it"),
+            ("hocon-values", ho_good, ho_all, ho_wrong, "lightbend/config reads")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

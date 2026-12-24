@@ -186,12 +186,15 @@ static void test_refused(void) {
 /* The later of two members of an object is the object's, whatever they are. */
 static void test_twice(void) {
     cf_config* c =
-        reads("o = { a = { x = 1 }, a = { y = 2 }, b = 1, b = 2, c = [1], c = 3 }");
+        reads("o = { a = { x = 1 }, a = { y = 2 }, b = 1, b = 2, c = [1], c = 3\n"
+              "d = 1, d = 2, d = { e = 4 } }");
 
     check(cf_get_int(c, "o.a.y", 0) == 2, "the later object");
     check(cf_get_int(c, "o.a.x", 0) == 0, "and nothing of the earlier");
     check(cf_get_int(c, "o.b", 0) == 2, "the later value");
     check(cf_get_int(c, "o.c", 0) == 3, "a value after a list");
+    check(cf_get_int(c, "o.d.e", 0) == 4, "an object after two values");
+    check(!cf_has(c, "o.d"), "neither of which is left");
     cf_config_free(c);
 }
 

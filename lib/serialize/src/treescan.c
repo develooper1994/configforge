@@ -241,7 +241,7 @@ static cf_bool tree_rehash(cfi_tree* t, size_t room) {
     t->buckets  = (cf_u32*)(void*)buckets;
     t->nbuckets = n;
     for (i = 1u; i < t->n; ++i) {
-        if (t->is[i].name != NULL) {
+        if ((t->is[i].name != NULL) && (t->is[i].dead == CF_FALSE)) {
             tree_index(t, (cf_u32)i);
         }
     }
@@ -318,7 +318,7 @@ cf_u32 cfi_tree_find(const cfi_tree* t, cf_u32 parent, const char* name, size_t 
     while (i != 0u) {
         const cfi_node* x = &t->is[i];
 
-        if ((x->parent == parent) && (x->dead == CF_FALSE) && (x->nlen == nlen) &&
+        if ((x->parent == parent) && (x->nlen == nlen) &&
             (memcmp(x->name, name, nlen) == 0)) {
             break;
         }
@@ -328,8 +328,25 @@ cf_u32 cfi_tree_find(const cfi_tree* t, cf_u32 parent, const char* name, size_t 
 }
 
 void cfi_tree_replace(cfi_tree* t, cf_u32 old, cfi_kind kind) {
-    if ((kind != CFI_SCALAR) || (t->is[old].kind != (unsigned char)CFI_SCALAR)) {
-        t->is[old].dead = CF_TRUE;
+    const cfi_node* x = &t->is[old];
+    cf_u32*         link;
+
+    if ((kind == CFI_SCALAR) && (x->kind == (unsigned char)CFI_SCALAR)) {
+        return;
+    }
+    /* Every one of the name goes, for two scalars may stand; and out of the bucket, so
+       that names which change their kind over and over are not walked again. */
+    link = &t->buckets[tree_bucket(t, x->parent, x->name, x->nlen)];
+    while (*link != 0u) {
+        cfi_node* y = &t->is[*link];
+
+        if ((y->parent == x->parent) && (y->nlen == x->nlen) &&
+            (memcmp(y->name, x->name, x->nlen) == 0)) {
+            y->dead = CF_TRUE;
+            *link   = y->chain;
+        } else {
+            link = &y->chain;
+        }
     }
 }
 

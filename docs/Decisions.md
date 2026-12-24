@@ -193,6 +193,7 @@ gets reopened every six months.
 | [D-142](decisions/D-142.md) | The other self-describing binary formats, one model (X-2) | binary formats | **Decided**; BSON built in X-2, UBJSON in X-3, Smile in X-4, Ion in X-5, Bencode in X-6. |
 | [D-143](decisions/D-143.md) | Property lists, binary and XML (X-7) | binary formats | **Decided**; the binary form built in X-7, the XML form in X-8. |
 | [D-144](decisions/D-144.md) | HCL: values, not code (X-9) | text formats | **Decided**; built in X-9. |
+| [D-145](decisions/D-145.md) | HOCON: the document alone (X-10) | text formats | **Decided**; built in X-10. |
 | [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12. KLV is X-12b, a fixed layout's freedoms X-13. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |

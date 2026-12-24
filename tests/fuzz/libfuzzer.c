@@ -93,6 +93,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_codec("plist", &v);
 #elif CF_FUZZ_TARGET == 26
     feed_codec("hcl", &v);
+#elif CF_FUZZ_TARGET == 27
+    feed_codec("hocon", &v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

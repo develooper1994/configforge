@@ -19,7 +19,7 @@
 
 #include <stddef.h>
 
-#define CFI_WITH_TREE (CF_WITH_HCL)
+#define CFI_WITH_TREE (CF_WITH_HCL || CF_WITH_HOCON)
 #define CFI_WITH_CURSOR (CF_WITH_PLIST || CFI_WITH_TREE)
 
 #if CFI_WITH_CURSOR
@@ -129,12 +129,12 @@ CF_NODISCARD cf_bool cfi_tree_add(cfi_tree* t, cf_u32 parent, cfi_kind kind,
                                   const char* name, size_t nlen, const cfi_spot* at,
                                   cf_u32* id);
 
-/* The child of a table by its name, the last that was added and is not dead, or 0. */
+/* The child of a table by its name, the last that was added and not replaced, or 0. */
 CF_NODISCARD cf_u32 cfi_tree_find(const cfi_tree* t, cf_u32 parent, const char* name,
                                   size_t nlen);
 
-/* What a value of a name that the table has already does to the one before it: two
-   scalars stand both, the later wins as in every format; else the earlier goes. */
+/* What a value of a name that the table has already does to those before it: scalars
+   stand all, the later wins as in every format; else the earlier go. */
 void cfi_tree_replace(cfi_tree* t, cf_u32 old, cfi_kind kind);
 
 /* `n` bytes that stay: a copy in the sink's work storage. */
