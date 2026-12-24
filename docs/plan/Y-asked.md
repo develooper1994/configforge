@@ -2007,7 +2007,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (70e99b63)
 * **decided**:
   * Attributes from `System.ComponentModel.DataAnnotations` where one exists (`[Range]`, `[AllowedValues]`, `[Required]`) and `[Key("...")]`, `[Secret]` of our own; the default is the property's initial value; a nullable property is optional.
   * Types: the integer kinds, bool, double, string, enumerations, `TimeSpan`, `Uri`, lists; records through their constructor.
