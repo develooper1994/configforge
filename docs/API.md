@@ -6875,7 +6875,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L557).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L563).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -6886,7 +6886,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L583).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L589).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -6899,7 +6899,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_number(const cf_doc_sink* out, const char* n
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L573).
+Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L579).
 
 A typed number to the sink, with its literal: the sink's number when it
 reaches that member and sets it, otherwise scalar (not textual).
@@ -6980,7 +6980,7 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream( const cf_code
 
 Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L348).
+Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L354).
 
 Reads `in` through `c` in pieces (2.4, D-173): the codec's
 decode_stream when its size reaches that member and it is set; else
@@ -7103,7 +7103,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L466).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L472).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -7113,7 +7113,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L539).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L545).
 
 Guarantee: nothrow.
 
@@ -7121,7 +7121,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_at(size_t i);
 ```
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L481).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L487).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -7133,7 +7133,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L490).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L496).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
@@ -7147,7 +7147,7 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format, u
 
 Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L508).
+Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L514).
 
 CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
 whether or not this build has its codec; CF_FALSE, *reads untouched, for
@@ -7159,7 +7159,7 @@ Guarantee: strong. `reads` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L523).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L529).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,

@@ -2497,20 +2497,20 @@
 - cf_codec_can_read 265-270
 - cfi_codec_decode_raw 272-285
 - cf_codec_decode 287-298
-- cf_codec_decode_insitu 300-330
-- codec_has_stream 337-342
-- cf_codec_decode_stream 348-407
-- struct cf_format_info 417-425
-- cf_format_of_path 466-479
-- cf_format_at 481-488
-- cf_format_holds 490-506
-- cf_format_reads 508-521
-- cf_format_limits 523-537
-- cf_format_option 539-551
-- cf_sink_key_limit 557-564
-- cfi_sink_numbers 566-571
-- cf_sink_number 573-581
-- cf_sink_grow 583-608
+- cf_codec_decode_insitu 300-336
+- codec_has_stream 343-348
+- cf_codec_decode_stream 354-413
+- struct cf_format_info 423-431
+- cf_format_of_path 472-485
+- cf_format_at 487-494
+- cf_format_holds 496-512
+- cf_format_reads 514-527
+- cf_format_limits 529-543
+- cf_format_option 545-557
+- cf_sink_key_limit 563-570
+- cfi_sink_numbers 572-577
+- cf_sink_number 579-587
+- cf_sink_grow 589-614
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
