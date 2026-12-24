@@ -642,7 +642,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-14
 * **size**: large
 * **version**: 2.5.0
-* **status**: parked: steps are written when the card opens
+* **status**: done (9e250cf7)
 * **decided**:
   * **The interface is X-14's answer, not reopened**: one new public function modelled on `cf_tlv_codec`: `cf_schema_codec(out, kind, bytes, n, message_name, err)` as a macro over a sized form `cf_schema_codec_sized(out, out_size, ...)` beside `cf_tlv_codec_sized` in `lib/serialize/include/configforge/cf_serialize.h`. `kind` is an enum `cf_schema_kind`; this card adds `CF_SCHEMA_PROTOBUF`, X-23 to X-25 add their own (an enum only grows). `bytes` and `n` are the schema, owned by the program for the codec's life (the library never copies or frees them, as `data` of `cf_codec` is today). `message_name` is the full name of the top message (`pkg.Name`). The result is a read-only codec with the caps `cf_tlv_codec` gives: `CF_CODEC_SCHEMA` (it cannot be read without the schema), `CF_CODEC_BINARY`, `CF_CODEC_NAMED_ONLY`; it reads through `decode_self` and `data`, as `cf_tlv_codec` does (D-92, D-93).
   * **Protobuf reads its schema from its own wire format**: a `FileDescriptorSet` is itself a Protobuf message, so the descriptor reader is a small wire-format reader written for this card (varints, length-delimited fields, no allocation beyond the sink's work storage, bounds checked against the bytes left). This is the largest part of the card.
