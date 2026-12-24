@@ -81,7 +81,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (46fd0446)
 * **decided**: Evaluate complete ordered changes before publication and report operation index and path on failure. No in-place mutation of source unless explicitly requested; keep exact previous destination on failed validation. Avoid public ABI change; no promise to preserve comments and layout.
 * **files**: tools/codec/codec.c, tools/codec/CMakeLists.txt, tools/codec/patch.c, codec tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: First fail ordered move and failure-unchanged fixtures. Implement typed operations against the shared paths and render the same plan in dry-run.
