@@ -4130,42 +4130,43 @@
 - cv_hash 96-104
 - cv_slot 108-121
 - cv_look 123-126
-- cv_room 129-155
-- cv_adopt 157-188
-- cv_beside 190-195
-- cv_shared 197-202
-- cv_new 207-247
-- cv_member 254-318
-- cv_open 320-328
-- cv_rec_table 330-332
-- cv_rec_array 334-336
-- cv_rec_scalar 338-353
-- cv_rec_end 355-363
-- cv_rec_text 366-368
-- cv_rec_work 370-372
-- cv_esc 380-403
-- cv_path 407-432
-- cv_note 436-483
-- cv_plain_name 487-499
-- cv_pass_names 502-515
-- cv_pass_arrays 519-550
-- cv_array_kind 555-575
-- cv_pass_bits 585-644
-- cv_as_text 655-676
-- cv_refused 679-693
-- cv_emit_members 698-716
-- cv_bare 722-740
-- cv_emit 742-776
-- cv_run 780-811
-- cv_record 818-846
-- cv_drop_empty 852-872
-- cv_find 875-900
-- cv_bytes 903-931
-- cv_read_into 934-947
-- cv_read 949-954
-- cv_read_beside 956-964
-- cv_write 966-992
-- cv_convert 994-1002
+- cv_current 131-141
+- cv_room 144-170
+- cv_adopt 172-204
+- cv_beside 206-211
+- cv_shared 213-219
+- cv_new 224-264
+- cv_member 271-335
+- cv_open 337-345
+- cv_rec_table 347-349
+- cv_rec_array 351-353
+- cv_rec_scalar 355-370
+- cv_rec_end 372-380
+- cv_rec_text 383-385
+- cv_rec_work 387-389
+- cv_esc 397-420
+- cv_path 424-449
+- cv_note 453-500
+- cv_plain_name 504-516
+- cv_pass_names 519-532
+- cv_pass_arrays 536-567
+- cv_array_kind 572-592
+- cv_pass_bits 602-661
+- cv_as_text 672-693
+- cv_refused 696-710
+- cv_emit_members 715-733
+- cv_bare 739-757
+- cv_emit 759-793
+- cv_run 797-828
+- cv_record 835-863
+- cv_drop_empty 869-889
+- cv_find 892-917
+- cv_bytes 920-948
+- cv_read_into 951-964
+- cv_read 966-971
+- cv_read_beside 973-981
+- cv_write 983-1009
+- cv_convert 1011-1019
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -4173,7 +4174,7 @@
 `tools/codec/convert_tree.h`
 - enum cv_nkind 12-18
 - struct cv_node 20-38
-- struct cv_tree 41-54
+- struct cv_tree 41-55
 `tools/codec/detect.c`
 - ignore_value_text 17-22
 - keep_table 27-32
