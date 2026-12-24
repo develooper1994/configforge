@@ -75,7 +75,7 @@ static void esc(char* out, size_t cap, const char* s, size_t n) {
 static void eq(const char* got, const char* want, const char* w) {
     ++g_run;
     if (got == NULL || strcmp(got, want) != 0) {
-        char a[320], b[320];
+        static char a[320], b[320];
 
         ++g_fail;
         esc(a, sizeof a, got != NULL ? got : "(null)", got != NULL ? strlen(got) : 6u);

@@ -96,7 +96,8 @@ static void same(const char* path, const char* format, unsigned flags,
     cf_config*  s;
 
     memcpy(whole, g_seen, sizeof whole);
-    s = load(path, format, flags | (unsigned)CF_STREAM, NULL);
+    whole[sizeof whole - 1u] = '\0';
+    s                        = load(path, format, flags | (unsigned)CF_STREAM, NULL);
     check((c == NULL) == (s == NULL), what);
     if (s == NULL && strncmp(whole, g_seen, strlen(g_seen)) == 0) {
         whole[strlen(g_seen)] = '\0';

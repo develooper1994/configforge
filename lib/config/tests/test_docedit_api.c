@@ -47,8 +47,8 @@ static cf_bool run(const char* format, const char* in, const cf_doc_change* ch,
     got[0]     = '\0';
     ok = cf_docedit_bytes(format, in, strlen(in), ch, count, &out, &got_n, &o, &err);
     say(ok == (out != NULL), "%s: out is set on success alone", format);
-    (void)sprintf(got, "%.4000s", ok ? out : err.message);
-    if (ok) {
+    (void)sprintf(got, "%.4000s", (ok && out != NULL) ? out : err.message);
+    if (ok && out != NULL) {
         say(out[got_n] == '\0', "%s: a NUL after the bytes", format);
     }
     cf_docedit_free(out);

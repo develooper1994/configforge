@@ -885,8 +885,8 @@ static void test_yaml_add(void) {
     for (i = 0; i < 50u; ++i) {
         (void)sprintf(doc + strlen(doc), "k%u: v\nj%u: *b\n", (unsigned)i, (unsigned)i);
     }
-    (void)strcpy(want, doc);
-    (void)strcpy(strstr(want, "k49: v"), "k49: \"w\"\nj49: *b\n");
+    (void)sprintf(want, "%.*sk49: \"w\"\nj49: *b\n",
+                  (int)(strlen(doc) - strlen("k49: v\nj49: *b\n")), doc);
     yaml_is(doc, set_text("k49", "w"), want);
 
     yaml_is("", set_int("a", 1), "a: 1\n");
