@@ -520,9 +520,9 @@ the three is a gate on a merge or a release.
   named in the report ("Stopped at the 60-minute limit"). It is not a
   failure; whoever reads the run moves a test named there week after
   week into `SKIPPED` and `mutation-long.txt`.
-* **The long pieces** (as long as they take): the seven unit tests
+* **The long pieces** (as long as they take): the eight unit tests
   `SKIPPED` in `mutation.py` are too long for a shard. `mutation-long`
-  (Saturdays) runs them in the 56 pieces of
+  (Saturdays) runs them in the 64 pieces of
   `scripts/check/mutation-long.txt`, one test against the mutants of
   one component (`<test> <component>`, or `<test> <component> <file>`),
   at most eight at a time, each inside one job (358 minutes, the step

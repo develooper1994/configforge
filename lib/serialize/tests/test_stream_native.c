@@ -84,16 +84,24 @@ typedef struct heard {
 } heard;
 
 static void fold(heard* h, const void* p, size_t n) {
-    const unsigned char* c = (const unsigned char*)p;
-    size_t               i;
+    const unsigned char* c  = (const unsigned char*)p;
+    cf_u64               lo = h->events & 0xFFFFFFFFu;
+    cf_u64               hi = h->events >> 32;
+    size_t               i  = 0;
 
-    for (i = 0; i < n; ++i) {
-        /* Two sums under 2^32, as Adler has them, so that nothing wraps. */
-        const cf_u64 lo = ((h->events & 0xFFFFFFFFu) + c[i] + 1u) % 4294967291u;
-        const cf_u64 hi = ((h->events >> 32) + lo) % 4294967291u;
+    /* Two sums under 2^32, as Adler has them, so that nothing wraps: a part of
+       4096 bytes adds less than 2^46 to one. */
+    while (i < n) {
+        const size_t end = (n - i > 4096u) ? i + 4096u : n;
 
-        h->events = (hi << 32) | lo;
+        for (; i < end; ++i) {
+            lo += c[i] + 1u;
+            hi += lo;
+        }
+        lo %= 4294967291u;
+        hi %= 4294967291u;
     }
+    h->events = (hi << 32) | lo;
 }
 
 static cf_bool on_table(void* ctx, const char* name, size_t n) {
@@ -275,14 +283,15 @@ static cf_bool planned(const cf_codec* c, const unsigned char* p, size_t n) {
 
 static const size_t g_steps[] = {1, 7, 4096};
 
-/* One document, read each way: how many ways disagreed. */
-static int differs(const cf_codec* c, const unsigned char* p, size_t n, heard* whole) {
+/* One document, read each way from g_steps[first] on: how many ways disagreed. */
+static int differs_from(const cf_codec* c, const unsigned char* p, size_t n,
+                        size_t first, heard* whole) {
     static heard piece;
     size_t       i;
     int          bad = 0;
 
     read_whole(c, p, n, whole);
-    for (i = 0; i < sizeof g_steps / sizeof g_steps[0]; ++i) {
+    for (i = first; i < sizeof g_steps / sizeof g_steps[0]; ++i) {
         read_pieces(c, p, n, g_steps[i], 0u, &piece);
         if (!agree(whole, &piece,
                    (cf_bool)(n <= WINDOW && whole->reason != (int)CF_REASON_UTF8 &&
@@ -297,6 +306,10 @@ static int differs(const cf_codec* c, const unsigned char* p, size_t n, heard* w
         }
     }
     return bad;
+}
+
+static int differs(const cf_codec* c, const unsigned char* p, size_t n, heard* whole) {
+    return differs_from(c, p, n, 0u, whole);
 }
 
 static void same(const cf_codec* c, const bytes* b, const char* says,
@@ -347,7 +360,8 @@ static void every_failure(const cf_codec* c, const bytes* b, const char* what) {
 
 #if CF_WITH_JSON || CF_WITH_TOML || CF_WITH_YAML || CF_WITH_CBOR || CF_WITH_MSGPACK || \
     CF_WITH_TLV
-/* A long document cut near its start, at each window's edge and at its end. */
+/* A long document cut near its start, at each window's edge and at its end. Not a
+   byte a read, which same() has done and which is most of what this test costs. */
 static void cuts(const cf_codec* c, const bytes* b, const char* what) {
     static heard whole;
     int          bad = 0;
@@ -358,12 +372,12 @@ static void cuts(const cf_codec* c, const bytes* b, const char* what) {
             const size_t n = at + k;
 
             if (n >= 16u && n - 16u < b->n) {
-                bad += differs(c, b->p, n - 16u, &whole);
+                bad += differs_from(c, b->p, n - 16u, 1u, &whole);
             }
         }
     }
     for (k = 1; k < 20u && k < b->n; ++k) {
-        bad += differs(c, b->p, b->n - k, &whole);
+        bad += differs_from(c, b->p, b->n - k, 1u, &whole);
     }
     check(bad == 0, what);
 }

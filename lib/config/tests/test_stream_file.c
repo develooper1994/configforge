@@ -112,6 +112,7 @@ static void same(const char* path, const char* format, unsigned flags,
 
 #define PADDING (3ul * 1024ul * 1024ul)
 
+#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 /* {"a": 1, <3 MiB of white space> "b": {"c": "text"}} */
 static int spill_padded(const char* path, unsigned long padding) {
     static char   blanks[4096];
@@ -131,7 +132,6 @@ static int spill_padded(const char* path, unsigned long padding) {
     return fclose(f) == 0;
 }
 
-#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 static void test_peak(void) {
     size_t     small = 0, large = 0, whole = 0;
     cf_config* c;
