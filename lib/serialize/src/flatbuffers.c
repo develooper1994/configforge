@@ -98,7 +98,7 @@ static const char* fb_table_at(const fb_bytes* b, size_t at, fb_table* t) {
         }
         list = at - (size_t)back;
     } else {
-        back = (cf_u64)0x100000000u - back;
+        back = ((cf_u64)1u << 32) - back;
         if (back >= (cf_u64)(b->n - at)) {
             return outside;
         }

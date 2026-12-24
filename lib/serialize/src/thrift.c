@@ -458,12 +458,13 @@ static cf_bool th_word(th_build* b, unsigned type, const cf_value* v) {
                  {"union", TH_STRUCT},  {"list", TH_LIST},     {"exception", TH_STRUCT},
                  {"set", TH_SET},       {"map", TH_MAP}};
     th_kind kind = TH_NONE;
-    size_t  i;
 
     if (type == 0u) {
         return CF_FALSE;
     }
     if (v->type == CF_TYPE_TEXT) {
+        size_t i;
+
         for (i = 0u; i < (sizeof(words) / sizeof(words[0])); ++i) {
             if (th_same(v->u.t.p, v->u.t.n, words[i].word)) {
                 kind = words[i].kind;
