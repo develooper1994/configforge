@@ -4124,7 +4124,7 @@
 - hash_step 37-43
 - hash_word 46-51
 - hash_half 54-59
-- cf_text_hash 66-87
+- cf_text_hash 66-88
 `lib/text/src/hex.c`
 - cf_text_hex_value 7-18
 `lib/text/src/place.c`
