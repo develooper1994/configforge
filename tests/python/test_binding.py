@@ -434,9 +434,24 @@ class Loading(unittest.TestCase):
         self.assertNotIn("MARKER", cfg.explain("token") + cfg.inspect())
 
     def test_the_command_line_and_the_environment(self):
-        with mock.patch.dict(os.environ, {"LOADED_WEB__PORT": "82", "LOADED_TOKEN": "e"}):
-            s = cf.load(Whole, app="loaded", argv=["loaded", "--web.port=83"])
-        self.assertEqual((s.token, s.web.port), ("e", 83))
+        # In a child process, as in Credentials: the library's own runtime
+        # does not always see a change of os.environ on Windows.
+        child = (
+            "import dataclasses, os, sys\n"
+            "sys.path.insert(0, os.environ['LOAD_SRC'])\n"
+            "import configforge as cf\n"
+            "@dataclasses.dataclass\n"
+            "class Few:\n"
+            "    token: str\n"
+            "    port: int = 80\n"
+            "    name: str = 'n'\n"
+            "s = cf.load(Few, app='loaded', argv=['loaded', '--port=83'])\n"
+            "print(s.token, s.port, s.name)\n"
+        )
+        env = dict(os.environ, LOAD_SRC=sys.path[0], LOADED_PORT="82", LOADED_TOKEN="e")
+        out = subprocess.run([sys.executable, "-c", child], env=env,
+                             capture_output=True, text=True, check=True)
+        self.assertEqual(out.stdout.split(), ["e", "83", "n"])
         with self.assertRaises(cf.Error):
             cf.load(Whole, app="loaded", argv=["loaded", "--token=t", "--web.prot=83"])
         with self.assertRaises(TypeError):

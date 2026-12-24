@@ -413,7 +413,8 @@ static int al_change(const char* name, int argc, char** argv) {
     memcpy(out, text, at);
     out[at] = '\0';
     if (argc != 0) {
-        if (at != 0u && out[at - 1u] != '\n') {
+        /* `need` has room for it: said for an analyzer that does not add up. */
+        if (at != 0u && at < need && out[at - 1u] != '\n') {
             out[at++] = '\n';
         }
         memcpy(out + at, name, len);

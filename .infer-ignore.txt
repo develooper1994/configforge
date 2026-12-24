@@ -132,3 +132,22 @@ BUFFER_OVERRUN_L2 lib/serialize/src/docedit.c view_path
 
 # cf_yaml_parse's error text (as cf_error_clear above).
 BUFFER_OVERRUN_L2 lib/serialize/src/doc_comments.c dc_yaml_cut
+
+# cf_error_set again, for a struct's fields: see cf_error_clear above.
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_fields_define
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c field_refused
+
+# s->placed is at most sizeof s->where - 1 - 20 (the lines above it cut the
+# name to `room`), and the longest offset has 20 digits; Infer has no bound
+# for a field.
+BUFFER_OVERRUN_L2 lib/serialize/src/binscan.c bin_place
+
+# t holds 64 bytes: a sign, at most 20 digits, 'e', and a sign and at most 19
+# digits. Infer's summary of cf_u64_to_text says "up to its cap", not "up to
+# 20".
+BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decimal
+
+# pb_named sets both members before its loop and pb_text both of what it
+# returns; Infer loses them in the struct that is returned by value.
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_define
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_symbol_of

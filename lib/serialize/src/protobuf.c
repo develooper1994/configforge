@@ -21,9 +21,9 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
-#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "schema_internal.h"
+#include "window_internal.h"
 
 #include <limits.h>
 #include <stddef.h>
@@ -143,6 +143,7 @@ static const char* pb_tag(pb_cur* c, pb_rec* r) {
     cf_u64      u   = 0u;
     const char* bad = pb_varint(c, &u);
 
+    (void)memset(r, 0, sizeof *r);
     if (bad != NULL) {
         return bad;
     }
@@ -433,16 +434,14 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
                         cf_error* err) {
     pb_walk w;
 
+    (void)memset(&w, 0, sizeof w);
     w.schema = schema;
     w.want.p = schema->message;
     if (w.want.p[0] == '.') {
         ++w.want.p;
     }
     w.want.n      = strlen(w.want.p);
-    w.n           = 0u;
-    w.found       = 0u;
     w.s           = s;
-    w.depth       = 0;
     w.c           = pb_over((const unsigned char*)schema->bytes, schema->n);
     w.open[0].end = w.c.end;
     while (w.depth >= 0) {
