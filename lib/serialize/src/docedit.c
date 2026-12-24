@@ -62,7 +62,8 @@ const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec) {
     cfi_tlv_more         more;
 
     if (l != NULL) {
-        /* It writes a tag of a number, a length and a value, whole bytes each (D-147). */
+        /* It writes a tag of a number, a length and a value, whole bytes each (D-147).
+         */
         cfi_tlv_more_of(l, &more);
         return (more.any || (l->kind == CF_TLV_KLV)) ? NULL : &tlv;
     }

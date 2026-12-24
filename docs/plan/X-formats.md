@@ -727,7 +727,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-13
 * **size**: medium
 * **version**: 2.6.0
-* **status**: in progress
+* **status**: done (f521c7fb)
 * **decided**:
   * The key through `cf_tlv_tag.more` and `cf_tlv_tag_more`, as X-12 decided. Beyond it (D-147): a set's own key says how its members are written, so no field does; a table of keys is searched by halves and not from its start; a length may be `88` and eight bytes.
   * `test_fuzz`'s layouts of the freedoms get a sixth, so no fuzz target is added.

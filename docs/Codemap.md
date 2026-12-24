@@ -2426,18 +2426,20 @@
 - #define CFI_TEXTUAL_NUMBER 468
 - struct cfi_window 556-572
 - typedef cfi_compose_leaf_fn 619
-- struct cf_tlv_tag 748-765
-- struct cf_tlv_layout 770-790
-- #define CF_TLV_LAYOUT_INIT 792
-- #define cf_tlv_codec 811
-- struct cf_codec_schema 847-857
-- #define CF_CODEC_SCHEMA_INIT 859
-- #define cf_schema_codec 874
-- struct cf_compose 878-887
-- #define CF_COMPOSE_INIT 889
-- #define cf_codec_compose 901
-- enum cf_detect_how 920-926
-- struct cf_detect 931-935
+- struct cf_tlv_tag_more 750-754
+- #define CF_TLV_TAG_MORE_INIT 757
+- struct cf_tlv_tag 763-782
+- struct cf_tlv_layout 787-807
+- #define CF_TLV_LAYOUT_INIT 809
+- #define cf_tlv_codec 828
+- struct cf_codec_schema 864-874
+- #define CF_CODEC_SCHEMA_INIT 876
+- #define cf_schema_codec 891
+- struct cf_compose 895-904
+- #define CF_COMPOSE_INIT 906
+- #define cf_codec_compose 918
+- enum cf_detect_how 937-943
+- struct cf_detect 948-952
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2693,17 +2695,17 @@
 - cp_enter 939-972
 - cp_emit 974-978
 - cp_symbol 981-998
-- cp_scalar 1001-1047
-- cp_text 1049-1071
-- cp_reads 1075-1090
-- cp_enter_list 1092-1127
-- cp_pointer 1131-1165
-- cp_member 1168-1221
-- cp_item 1224-1250
-- cp_step 1253-1279
-- cp_load 1282-1315
-- cp_bytes 1318-1346
-- cfi_capnp_decode 1348-1396
+- cp_scalar 1001-1048
+- cp_text 1050-1072
+- cp_reads 1076-1091
+- cp_enter_list 1093-1128
+- cp_pointer 1132-1166
+- cp_member 1169-1222
+- cp_item 1225-1251
+- cp_step 1254-1280
+- cp_load 1283-1316
+- cp_bytes 1319-1347
+- cfi_capnp_decode 1349-1397
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -3052,24 +3054,24 @@
 - fb_wrong 629-631
 - fb_senseless 634-639
 - fb_walk 643-651
-- fb_each 654-667
-- fb_check_struct 671-689
-- fb_ready 692-730
-- fb_named 733-773
-- fb_push 776-796
-- fb_enter 799-837
-- fb_text 839-855
-- fb_real 857-870
-- fb_widened 873-879
-- fb_scalar 882-915
-- fb_list 918-933
-- fb_union 937-971
-- fb_value 975-1033
-- fb_member 1036-1094
-- fb_step 1098-1133
-- fb_identified 1137-1156
-- fb_load 1159-1184
-- cfi_flatbuffers_decode 1186-1229
+- fb_each 654-665
+- fb_check_struct 669-687
+- fb_ready 690-728
+- fb_named 731-771
+- fb_push 774-794
+- fb_enter 797-835
+- fb_text 837-853
+- fb_real 855-868
+- fb_widened 871-877
+- fb_scalar 880-913
+- fb_list 916-931
+- fb_union 935-969
+- fb_value 973-1031
+- fb_member 1034-1092
+- fb_step 1096-1131
+- fb_identified 1135-1154
+- fb_load 1157-1182
+- cfi_flatbuffers_decode 1184-1227
 `lib/serialize/src/hcl.c`
 - struct hc_scan 43-48
 - hc_is_digit 61-63
@@ -3681,102 +3683,117 @@
 - th_code 891-914
 - th_varint 917-935
 - th_wide 938-951
-- th_integer 954-982
-- th_count 985-994
-- th_boolean 996-1011
-- th_string 1013-1020
-- th_past 1023-1029
-- th_sized 1033-1071
-- th_wire 1078-1089
-- th_push 1092-1118
-- th_enter 1121-1146
-- th_ignore 1149-1176
-- th_enum 1179-1192
-- th_uuid 1195-1217
-- th_double 1219-1243
-- th_container 1247-1266
-- th_value 1269-1327
-- th_key 1330-1378
-- th_element 1381-1403
-- th_head 1406-1434
-- th_no_field 1436-1443
-- th_named 1445-1452
-- th_whole 1455-1477
-- th_member 1480-1532
-- th_step 1535-1550
-- cfi_thrift_decode 1552-1589
+- th_integer 954-983
+- th_count 986-995
+- th_boolean 997-1012
+- th_string 1014-1021
+- th_past 1024-1030
+- th_sized 1034-1072
+- th_wire 1079-1090
+- th_push 1093-1119
+- th_enter 1122-1147
+- th_ignore 1150-1177
+- th_enum 1180-1193
+- th_uuid 1196-1218
+- th_double 1220-1244
+- th_container 1248-1267
+- th_value 1270-1328
+- th_key 1331-1379
+- th_element 1382-1404
+- th_head 1407-1435
+- th_no_field 1437-1444
+- th_named 1446-1453
+- th_whole 1456-1478
+- th_member 1481-1533
+- th_step 1536-1551
+- cfi_thrift_decode 1553-1590
 `lib/serialize/src/tlv.c`
-- tlv_hex 48-56
-- cfi_tlv_type_word 63-68
-- tlv_name 70-72
-- tlv_bad 74-77
-- tlv_field 79-87
-- cfi_tlv_more_of 89-102
-- tlv_ber_bytes 106-113
-- tlv_tag_bytes 115-123
-- tlv_ber_first 127-129
-- tlv_ber_constructed 131-133
-- tlv_ber_ident 138-160
-- tlv_fits 164-178
-- tlv_name_ok 181-186
-- tlv_width_ok 189-203
-- tlv_check_ber 207-231
-- tlv_check_tag 234-335
-- tlv_on_path 340-350
-- tlv_check_table 354-377
-- tlv_check_widths 380-395
-- tlv_check_packed 398-418
-- tlv_check_more 421-464
-- tlv_check 467-533
-- struct tlv_scan 539-557
-- tlv_ptr 563-565
-- tlv_more 570-597
-- tlv_fail 600-605
-- tlv_number 608-616
-- tlv_ber_tag 620-659
-- tlv_ber_len 663-710
-- tlv_simple_tag 713-726
-- tlv_simple_len 731-757
-- tlv_pad 761-768
-- tlv_next 771-789
-- tlv_tag_read 792-811
-- tlv_len_read 814-834
-- tlv_find 837-852
-- tlv_refused 855-863
-- tlv_emit 866-879
-- tlv_bcd 882-910
-- tlv_hexval 914-943
-- tlv_text 945-968
-- tlv_integer 970-1003
-- tlv_real 1008-1027
-- tlv_enter 1035-1045
-- tlv_leave 1047-1056
-- tlv_nest 1060-1072
-- tlv_unknown 1077-1100
-- tlv_descends 1103-1112
-- tlv_long 1117-1148
-- tlv_element 1152-1229
-- struct tlv_head 1232-1237
-- tlv_packed 1240-1251
-- tlv_by_width 1254-1270
-- tlv_head_read 1274-1302
-- tlv_tail 1305-1321
-- tlv_ran_before 1325-1345
-- tlv_ran_at 1348-1352
-- tlv_list 1358-1386
-- tlv_is_list 1389-1394
-- tlv_close 1397-1403
-- tlv_lists 1406-1418
-- tlv_over 1421-1440
-- tlv_done 1443-1460
-- tlv_seq 1464-1563
-- tlv_document 1566-1592
-- tlv_decode 1594-1607
-- tlv_decode_stream 1611-1629
-- cfi_tlv_layout_of 1635-1638
-- tlv_sized 1641-1647
-- cf_tlv_codec_sized 1649-1680
-- cf_tlv_codec_sized 1684-1697
+- tlv_hex 53-61
+- struct tlv_set 69-74
+- tlv_set_of 78-92
+- tlv_set_top 95-98
+- tlv_key_of 102-104
+- cfi_tlv_type_word 111-116
+- tlv_name 118-120
+- tlv_bad 122-125
+- tlv_field 127-135
+- cfi_tlv_more_of 137-150
+- tlv_ber_bytes 154-161
+- tlv_tag_bytes 163-174
+- tlv_show 177-188
+- tlv_ber_first 192-194
+- tlv_ber_constructed 196-198
+- tlv_ber_ident 203-225
+- tlv_fits 229-248
+- tlv_name_ok 251-256
+- tlv_width_ok 259-273
+- tlv_check_ber 277-301
+- tlv_check_key 304-323
+- tlv_check_set 327-338
+- tlv_ascends 341-348
+- tlv_check_tag 351-456
+- struct tlv_level 459-462
+- tlv_on_path 467-477
+- tlv_check_table 481-518
+- tlv_check_widths 521-536
+- tlv_check_packed 539-559
+- tlv_check_more 562-605
+- tlv_check 608-686
+- struct tlv_scan 692-712
+- tlv_ptr 720-722
+- tlv_more 727-754
+- tlv_fail 757-762
+- tlv_number 765-773
+- tlv_ber_tag 777-816
+- tlv_ber_len 821-869
+- tlv_simple_tag 872-885
+- tlv_simple_len 890-916
+- tlv_pad 920-927
+- tlv_next 930-948
+- struct tlv_head 951-957
+- tlv_shown 960-962
+- tlv_tag_cut 964-970
+- tlv_oid_tag 974-996
+- tlv_tag_read 999-1025
+- tlv_len_read 1028-1054
+- tlv_find_tag 1057-1072
+- tlv_find_key 1075-1094
+- tlv_find 1096-1099
+- tlv_refused 1102-1110
+- tlv_emit 1113-1126
+- tlv_bcd 1129-1157
+- tlv_hexval 1161-1190
+- tlv_text 1192-1215
+- tlv_integer 1217-1250
+- tlv_real 1255-1274
+- tlv_enter 1282-1292
+- tlv_leave 1294-1303
+- tlv_nest 1307-1326
+- tlv_unknown 1331-1354
+- tlv_descends 1357-1366
+- tlv_long 1371-1402
+- tlv_element 1406-1483
+- tlv_packed 1486-1497
+- tlv_by_width 1500-1516
+- tlv_head_read 1520-1548
+- tlv_tail 1551-1567
+- tlv_ran_before 1571-1592
+- tlv_ran_at 1595-1599
+- tlv_list 1605-1634
+- tlv_is_list 1637-1642
+- tlv_close 1645-1651
+- tlv_lists 1654-1666
+- tlv_over 1669-1688
+- tlv_done 1691-1708
+- tlv_seq 1712-1812
+- tlv_document 1815-1841
+- tlv_begin 1844-1848
+- tlv_decode 1850-1863
+- tlv_decode_stream 1867-1885
+- cfi_tlv_layout_of 1891-1894
+- tlv_sized 1897-1903
+- cf_tlv_codec_sized 1905-1936
+- cf_tlv_codec_sized 1940-1953
 `lib/serialize/src/tlv_edit.c`
 - struct tl_entry 31-38
 - struct tl_nest 41-49
