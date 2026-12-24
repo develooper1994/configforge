@@ -784,7 +784,7 @@ first user meets. In the order proposed:
   open; downloads, traffic and issues counted once a month into
   Maintaining.md. Done when each channel installs a release on a clean
   machine in CI.
-* 🟨 **Being found.** (The playground is done, G-8; the rest is [G-12-m](plan/G-guides.md#g-12-m).) A playground on the documentation site: the
+* 🟨 **Being found.** (The playground is done, [G-8](plan/G-guides.md#g-8); the rest is [G-12-m](plan/G-guides.md#g-12-m).) A playground on the documentation site: the
   library built to WebAssembly, a few files and a contract pasted in,
   `explain()` and the provenance shown, nothing installed ([G-8](plan/G-guides.md#g-8)). An honest
   comparison page (libconfig, inih, toml++, figment, .NET's
