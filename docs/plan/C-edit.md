@@ -98,7 +98,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (39b5fa01)
 * **decided**: Store an argument vector; no shell, command substitution, chaining, built-in shadowing or cwd-derived alias file. Append invocation arguments and fail conflicting singleton options. Keep argv handling native to the existing dispatcher.
 * **files**: tools/configforge, CLI tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: First fail alias shadowing and argv literal fixtures. Store and read aliases from the user-controlled location. Wire dispatch and reject forbidden forms.

@@ -544,7 +544,7 @@ of a card's CI.
 | 239 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.4.0 | medium | [C-41](plan/C-edit.md#c-41) | done (12923f5f) |
 | 240 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | done (12923f5f) |
 | 241 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (46fd0446) |
-| 242 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | open |
+| 242 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (39b5fa01) |
 | 243 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.5.0 | small | [C-42](plan/C-edit.md#c-42) | parked: promote only with a distinct user workflow |
 | 244 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.5.0 | small | [C-44](plan/C-edit.md#c-44) | parked: promote only with a distinct user workflow |
 | 245 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | parked: needs a confirmed embedded-document workflow |
