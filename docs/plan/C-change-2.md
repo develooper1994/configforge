@@ -750,7 +750,7 @@ Shared by every card here:
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (2432045a)
 * **decided**: D-271.
 * **files**: `lib/config/src/source`, `lib/config/tests`, `docs/Guide.md`
 * **steps**: Written when the card opens.
