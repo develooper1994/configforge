@@ -345,30 +345,36 @@ static int al_list(void) {
     return (got == 0) ? 0 : 2;
 }
 
-/* `s` with its escapes into `out` (NULL: measured), a tab before it and the end of
-   its line after. */
-static size_t al_put(char* out, const char* s) {
-    size_t n = 0;
+/* Bytes one after the other: those past `cap` are counted and not written, so that a
+   text is measured as it is made. */
+typedef struct al_out {
+    char*  p;
+    size_t cap;
+    size_t n;
+} al_out;
 
-#define AL_BYTE(c)                                                                     \
-    do {                                                                               \
-        if (out != NULL) {                                                             \
-            out[n] = (c);                                                              \
-        }                                                                              \
-        ++n;                                                                           \
-    } while (0)
-    AL_BYTE('\t');
+static void al_add(al_out* o, const char* p, size_t n) {
+    if (o->n <= o->cap && n <= o->cap - o->n && n != 0u) {
+        memcpy(o->p + o->n, p, n);
+    }
+    o->n += n;
+}
+
+/* `s` with its escapes, a tab before it and the end of its line after. */
+static void al_put(al_out* o, const char* s) {
+    al_add(o, "\t", 1u);
     for (; *s != '\0'; ++s) {
-        if (*s == '\\' || *s == '\n' || *s == '\r') {
-            AL_BYTE('\\');
-            AL_BYTE((*s == '\n') ? 'n' : ((*s == '\r') ? 'r' : '\\'));
+        if (*s == '\\') {
+            al_add(o, "\\\\", 2u);
+        } else if (*s == '\n') {
+            al_add(o, "\\n", 2u);
+        } else if (*s == '\r') {
+            al_add(o, "\\r", 2u);
         } else {
-            AL_BYTE(*s);
+            al_add(o, s, 1u);
         }
     }
-    AL_BYTE('\n');
-#undef AL_BYTE
-    return n;
+    al_add(o, "\n", 1u);
 }
 
 /* The file with `name` and its `argc` arguments in the place of the entry of that
@@ -377,9 +383,7 @@ static int al_change(const char* name, int argc, char** argv) {
     size_t       n;
     char*        text = al_read(&n);
     const size_t len  = strlen(name);
-    size_t       need;
-    size_t       at;
-    char*        out;
+    al_out       o;
     al_entry     e;
     int          got;
     int          i;
@@ -400,38 +404,35 @@ static int al_change(const char* name, int argc, char** argv) {
         e.from = text + n;
         e.to   = e.from;
     }
-    need = n + len + 3u;
+    memset(&o, 0, sizeof o);
     for (i = 0; i < argc; ++i) {
-        need += al_put(NULL, argv[i]);
+        al_put(&o, argv[i]);
     }
-    out = (char*)malloc(need);
-    if (out == NULL) {
+    o.cap = o.n + n + len + 3u;
+    o.n   = 0;
+    o.p   = (char*)malloc(o.cap);
+    if (o.p == NULL) {
         free(text);
         return al_memory();
     }
-    at = (size_t)(e.from - text);
-    memcpy(out, text, at);
-    out[at] = '\0';
+    al_add(&o, text, (size_t)(e.from - text));
     if (argc != 0) {
-        /* `need` has room for it: said for an analyzer that does not add up. */
-        if (at != 0u && at < need && out[at - 1u] != '\n') {
-            out[at++] = '\n';
+        if (e.from != text && e.from[-1] != '\n') {
+            al_add(&o, "\n", 1u);
         }
-        memcpy(out + at, name, len);
-        at += len;
-        out[at++] = '\n';
+        al_add(&o, name, len);
+        al_add(&o, "\n", 1u);
         for (i = 0; i < argc; ++i) {
-            at += al_put(out + at, argv[i]);
+            al_put(&o, argv[i]);
         }
     }
-    memcpy(out + at, e.to, n - (size_t)(e.to - text));
-    at += n - (size_t)(e.to - text);
-    if (at > ALIAS_FILE_MAX) {
+    al_add(&o, e.to, n - (size_t)(e.to - text));
+    if (o.n > ALIAS_FILE_MAX) {
         fputs("configforge: the file of aliases would be too large\n", stderr);
     } else {
-        rc = front_alias_write(out, at) ? 0 : 2;
+        rc = front_alias_write(o.p, o.n) ? 0 : 2;
     }
-    free(out);
+    free(o.p);
     free(text);
     return rc;
 }
