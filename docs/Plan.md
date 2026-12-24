@@ -470,9 +470,9 @@ of a card's CI.
 | 165 | [X-24](plan/X-formats.md#x-24) FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 166 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 167 | [M-1](plan/M-maintainer.md#m-1) Go (cgo): the module over the C library | 2.2.0 | large | nothing | done (0f27e727) |
-| 168 | [M-2](plan/M-maintainer.md#m-2) Go: an example and a CI job | 2.6.0 | medium | [M-1](plan/M-maintainer.md#m-1) | open |
+| 168 | [M-2](plan/M-maintainer.md#m-2) Go: an example and a CI job | 2.6.0 | medium | [M-1](plan/M-maintainer.md#m-1) | done (fdc400e4) |
 | 169 | [M-3](plan/M-maintainer.md#m-3) .NET (P/Invoke): the assembly over the C library | 2.2.0 | large | nothing | done (dfae03a9211cb81604324b531ba6de16dd828102) |
-| 170 | [M-4](plan/M-maintainer.md#m-4) .NET: an example and a CI job | 2.6.0 | medium | [M-3](plan/M-maintainer.md#m-3) | open |
+| 170 | [M-4](plan/M-maintainer.md#m-4) .NET: an example and a CI job | 2.6.0 | medium | [M-3](plan/M-maintainer.md#m-3) | done (fdc400e4) |
 | 171 | [G-3](plan/G-guides.md#g-3) "Start here" in C, and the gate that keeps every such page true | 2.2.0 | medium | [G-1b](plan/G-guides.md#g-1b), [G-1b](plan/G-guides.md#g-1b), [G-2](plan/G-guides.md#g-2) | done (d3f5bb598c1b4af7d4859671c1078b5fbf7603bf) |
 | 172 | [G-4](plan/G-guides.md#g-4) "Start here" in C++ | 2.2.0 | small | [G-3](plan/G-guides.md#g-3) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |
 | 173 | [G-5](plan/G-guides.md#g-5) "Start here" in Rust | 2.2.0 | small | [G-3](plan/G-guides.md#g-3) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |

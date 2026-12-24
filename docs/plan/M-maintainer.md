@@ -65,7 +65,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-1
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (fdc400e4)
 * **decided**:
   * The example is `examples/go/main.go`, package `main`, importing the module by a `replace` in `examples/go/go.mod` (`replace github.com/develooper1994/configforge/bindings/go => ../../bindings/go`). It prints exactly the lines of `examples/python`'s first example (find it: `ls examples/python`; the expected text is in `examples/expect.cmake`), so one expectation file serves both: add a `go.example` test beside the Python one in `examples/CMakeLists.txt` using `expect.cmake`'s helper the way the Rust example does (`examples/rust/CMakeLists.txt:60-95`).
   * The CI job is `go` in `.github/workflows/ci.yml`, a matrix `ubuntu-26.04`, `macos-latest` (the job names used by the existing macOS job at `.github/workflows/ci.yml:137`: copy its `runs-on`), `windows-latest`; steps: checkout (the same pinned action line as `.github/workflows/ci.yml:33`'s job uses), `actions/setup-go` pinned by commit as the file's other actions are (`.github/workflows/ci.yml:35`'s form: SHA and `# vN` comment), Go `1.21` and `stable`, then `cd bindings/go && go vet ./... && go test -race ./...` and `cd examples/go && go run .` compared with `examples/expect.cmake`'s text through `cmake -P`. Windows runs `go test` with `CC=gcc` from the runner's MinGW; if `go test -race` is unsupported there, run without `-race` on Windows only.
@@ -118,7 +118,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-3
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (fdc400e4)
 * **decided**:
   * The example is `examples/dotnet/Program.cs` (`net8.0` console, a `ProjectReference` to `ConfigForge.csproj`) printing the same lines as `examples/go` (M-2), the expectation being `examples/expect.cmake`'s; test name `dotnet.example` in `examples/CMakeLists.txt`.
   * The job `dotnet` in `.github/workflows/ci.yml`, matrix as M-2's; steps: checkout, `actions/setup-dotnet` pinned by commit with `dotnet-version: 8.0.x`, `cmake --preset default -DBUILD_SHARED_LIBS=ON` (the shared build `.github/workflows/ci.yml:80`'s `shared` job already makes: copy its configure line), `cmake --build`, then `CONFIGFORGE_NATIVE_DIR=<build dir> dotnet test bindings/dotnet/ConfigForge.Tests` and `dotnet run --project examples/dotnet`.
