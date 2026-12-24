@@ -349,12 +349,13 @@ names its cause. Each is a trade-off, measured before it is kept.
    and the code `doctor gen` writes - and by the library at run time
    everywhere, as now, so the same mistake is caught in every build and
    earlier in the ones that can.
-6. 🟨 **D-76, sizes and work predicted, then checked** (the file buffer done): a file's buffer
+6. 🟩 **D-76, sizes and work predicted, then checked** (the file buffer done): a file's buffer
    from the size the system reports; the key space and the definitions'
    index from the bytes (keys a line, about) or, on a reload, from the
    generation before; ~~an emitter's output sized from the key space~~
    ([L-16a](plan/L-tools-2.md#l-16a): measured, no sizing pass to remove);
-   branch hints on the readers' hot paths; ~~sequential read advice~~ to
+   ~~branch hints on the readers' hot paths~~
+   ([L-16c](plan/L-tools-2.md#l-16c): measured, nothing with GCC); ~~sequential read advice~~ to
    the system for a large file
    ([L-16b](plan/L-tools-2.md#l-16b): left out; the card's canonical
    trial, WSL with `hyperfine`, is not measured; a supplementary run on a

@@ -498,7 +498,7 @@ of a card's CI.
 | 193 | [P-16](plan/P-measured.md#p-16) Eight digits at a time: a word body for `digits8`, measured in lanes | 2.2.0 | medium | [P-10](plan/P-measured.md#p-10) | done (ee13d740) |
 | 194 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.2.0 | small | nothing | done (d9dbfdff) |
 | 195 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.1.0 | small | nothing | done (523afa9553ca04c6d07d262255616fc306fb0590) |
-| 196 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | open |
+| 196 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | done (e03004ac) |
 | 197 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.2.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | done (43ebaf18b543963b9d4f2ff74003c41c3de41af1) |
 | 198 | [P-17](plan/P-measured.md#p-17) SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it | 2.7.0 | medium | [P-13](plan/P-measured.md#p-13), [P-3](plan/P-word-at-a-time.md#p-3) | done (786c5fdd) |
 | 199 | [Y-43](plan/Y-asked.md#y-43) `configforge query`, the pilot: native YAML, TOML and CBOR documents each joined to a SQLite table (D-246) | 2.2.0 | medium | nothing | done (9d5db192e469d76e4360b6c593a29d37af22771a) |

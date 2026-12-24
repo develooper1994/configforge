@@ -310,7 +310,7 @@ section at its end).
 * **needs**: nothing (it does not depend on P-3: a hint is not a scan)
 * **size**: medium
 * **version**: 2.7.0
-* **status**: open
+* **status**: done (e03004ac)
 * **decided**:
   * **The candidates** (one commit each, in this order, the share of time from `docs/Performance.md` "The profile", `:199-295`): `js_string` and `js_value` in `lib/serialize/src/json.c`; `toml_string` in `toml.c`; `yp_quoted` and `yp_plain_line` in `yamlparse.c`; `cf_text_utf8_valid` in `lib/text/src/utf8.c`. Per candidate, hints go on exactly: the "past the end of the input" tests (`CF_UNLIKELY(s->p >= s->end)`), the capacity checks before a byte is stored (`CF_UNLIKELY(m >= cap - n)`) and the refusal branches (`CF_UNLIKELY` on a branch that returns an error). Never on a branch whose frequency depends on the document (a quote, a backslash, a non-ASCII byte). A hint changes no result: the unit tests and the conformance suites are the oracle.
   * **MISRA**: a macro that expands to `__builtin_expect` is a compiler extension; `docs/compliance/deviations.txt` records every report, and `gate.misra` fails a report the record lacks, so the first hint is committed together with a regeneration of the record (the command is in the file's header); the `misra` profile turns `CF_FORCE_PORTABLE` on (`cmake/profiles/misra.cmake`), which makes `cf_port.h:289-291` define `CF_LIKELY(x)` as `(x)`, so a `misra` build has no extension: step 5 checks that `cmake --preset misra && ctest --preset misra -R gate.misra` exits 0 with no new line in the record.
