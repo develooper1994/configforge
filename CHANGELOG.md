@@ -51,7 +51,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A program's own codec that gives a line and no file, or no column, has its values placed at `file:line`; the place was dropped, or its column was 0 (G-9)
 - A key with two neighbouring letters swapped is one slip for "did you mean", so a short one has its suggestion: `prot`, `port` (G-9)
 
-## 2.3.0 — 2026-12-23
+## 2.3.0 — 2026-12-24
 
 ### Added
 
