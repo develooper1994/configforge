@@ -480,11 +480,11 @@ of a card's CI.
 | 175 | [G-7](plan/G-guides.md#g-7) Recipes: reload events as log records, a report in OPA and CUE | 2.6.0 | medium | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3) | open |
 | 176 | [G-8](plan/G-guides.md#g-8) A playground on the documentation site | 2.6.0 | large | [G-1b](plan/G-guides.md#g-1b), [G-3](plan/G-guides.md#g-3) | open |
 | 177 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.4.0 | large | [G-3](plan/G-guides.md#g-3) | done (278a9819) |
-| 178 | [M-22](plan/M-maintainer.md#m-22) Publishing by trusted publishing: the release workflow's registry jobs | 2.6.0 | large | nothing | open |
-| 179 | [M-24](plan/M-maintainer.md#m-24) The clean-machine install, in CI | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22), [M-23-m](plan/M-maintainer.md#m-23-m), [M-25-m](plan/M-maintainer.md#m-25-m) | waits: [M-22](plan/M-maintainer.md#m-22) |
-| 180 | [M-26](plan/M-maintainer.md#m-26) Wheels for each platform | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
-| 181 | [M-27](plan/M-maintainer.md#m-27) Recipes in the tree: Meson WrapDB, the Bazel Central Registry, conda-forge | 2.6.0 | large | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
-| 182 | [M-28](plan/M-maintainer.md#m-28) Embedded registries: ESP-IDF, PlatformIO, Zephyr | 2.6.0 | medium | [M-27](plan/M-maintainer.md#m-27) | waits: [M-27](plan/M-maintainer.md#m-27) |
+| 178 | [M-22](plan/M-maintainer.md#m-22) Publishing by trusted publishing: the release workflow's registry jobs | 2.6.0 | large | nothing | done (044e8a1b) |
+| 179 | [M-24](plan/M-maintainer.md#m-24) The clean-machine install, in CI | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22), [M-23-m](plan/M-maintainer.md#m-23-m), [M-25-m](plan/M-maintainer.md#m-25-m) | done (044e8a1b) |
+| 180 | [M-26](plan/M-maintainer.md#m-26) Wheels for each platform | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22) | done (044e8a1b) |
+| 181 | [M-27](plan/M-maintainer.md#m-27) Recipes in the tree: Meson WrapDB, the Bazel Central Registry, conda-forge | 2.6.0 | large | [M-22](plan/M-maintainer.md#m-22) | done (a00454f3) |
+| 182 | [M-28](plan/M-maintainer.md#m-28) Embedded registries: ESP-IDF, PlatformIO, Zephyr | 2.6.0 | medium | [M-27](plan/M-maintainer.md#m-27) | done (a00454f3) |
 | 183 | [M-31](plan/M-maintainer.md#m-31) The monthly count of downloads, traffic and issues | 2.2.0 | small | nothing | done (186c80b04cbef30c6ce364bdba62637a66356ab5) |
 | 184 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | [G-3](plan/G-guides.md#g-3), [G-8](plan/G-guides.md#g-8), [L-15b](plan/L-tools-2.md#l-15b) | parked: not now |
 | 185 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | [X-21](plan/X-formats.md#x-21), [M-13](plan/M-maintainer.md#m-13) | parked: not now |
