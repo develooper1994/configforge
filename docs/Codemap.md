@@ -546,17 +546,17 @@
 - typedef dir_name 62
 - dir_sort 64-80
 - dir_note 89-119
-- dir_read 123-255
-- dir_load 257-275
-- dir_load 284-293
-- dir_destroy 297-299
-- dir_path 301-304
-- dir_extra_paths 307-312
-- cf_source_dir_state_size 318-320
-- cf_source_dir 322-343
-- cf_source_dir_error 345-353
-- cf_source_dir_codecs 355-365
-- cf_source_dir_unpackers 367-377
+- dir_read 123-258
+- dir_load 260-278
+- dir_load 287-296
+- dir_destroy 300-302
+- dir_path 304-307
+- dir_extra_paths 310-315
+- cf_source_dir_state_size 321-323
+- cf_source_dir 325-346
+- cf_source_dir_error 348-356
+- cf_source_dir_codecs 358-368
+- cf_source_dir_unpackers 370-380
 `lib/config/src/bridge/dotenv.c`
 - struct dotenv_state 21-27
 - dotenv_read 32-83
@@ -631,66 +631,66 @@
 - source_read_in 195-224
 - source_whole 227-235
 - cfi_source_read 237-243
-- file_named 251-278
-- cf_source_by_content 284-309
-- file_declares 317-322
-- file_hex 325-333
-- file_refuse_at 337-368
-- overrides_utf8 373-393
-- cfi_source_recode 395-452
-- cfi_source_text 454-502
-- file_hint 507-533
-- cfi_source_excused 535-545
-- file_bytes 550-573
-- file_choose 576-600
-- struct file_feed 612-619
-- file_feed_read 621-637
-- file_head_plain 641-655
-- file_feed_open 659-689
-- file_stream 693-721
-- file_load_in 725-780
-- file_load_as 782-806
-- file_load 808-810
-- overrides_load 812-814
-- file_destroy 816-818
-- file_path 820-823
-- file_extra_paths 827-832
-- file_state_of 870-877
-- cf_source_file_overrides 879-886
-- cfi_source_file_attempts 888-894
-- cfi_source_overrides_format 896-905
-- overrides_codec 912-919
-- overrides_literal 923-948
-- overrides_value 953-1002
-- overrides_policy 1009-1014
-- overrides_readback 1019-1035
-- struct overrides_edit 1038-1041
-- overrides_edit_order 1044-1053
-- overrides_key_order 1055-1057
-- overrides_dropped 1062-1091
-- overrides_keep_candidates 1096-1116
-- overrides_secret 1120-1129
-- overrides_once 1131-1256
-- overrides_apply 1262-1306
-- overrides_write 1310-1314
-- cfi_overrides_write 1316-1326
-- cfi_source_is_overrides_write 1328-1331
-- cfi_overrides_write 1335-1351
-- cfi_source_is_overrides_write 1353-1356
-- cfi_file_write_how 1360-1367
-- cf_source_file 1369-1391
-- cf_source_file_codec 1393-1404
-- cf_source_document 1406-1420
-- cf_source_env_document 1422-1435
-- cf_source_file_codecs 1439-1447
-- cf_source_file_format 1449-1456
-- cf_source_file_defs 1461-1465
-- cfi_source_file_include 1467-1479
-- cf_source_file_compression 1481-1485
-- cf_source_file_unpackers 1489-1497
-- cf_source_file_state_size 1499-1501
-- cf_source_file_error 1503-1507
-- cf_source_file_encoding 1509-1513
+- file_named 251-281
+- cf_source_by_content 287-312
+- file_declares 320-325
+- file_hex 328-336
+- file_refuse_at 340-371
+- overrides_utf8 376-396
+- cfi_source_recode 398-455
+- cfi_source_text 457-505
+- file_hint 510-536
+- cfi_source_excused 538-548
+- file_bytes 553-576
+- file_choose 579-603
+- struct file_feed 615-622
+- file_feed_read 624-640
+- file_head_plain 644-658
+- file_feed_open 662-692
+- file_stream 696-724
+- file_load_in 728-783
+- file_load_as 785-809
+- file_load 811-813
+- overrides_load 815-817
+- file_destroy 819-821
+- file_path 823-826
+- file_extra_paths 830-835
+- file_state_of 873-880
+- cf_source_file_overrides 882-889
+- cfi_source_file_attempts 891-897
+- cfi_source_overrides_format 899-908
+- overrides_codec 915-922
+- overrides_literal 926-951
+- overrides_value 956-1005
+- overrides_policy 1012-1017
+- overrides_readback 1022-1038
+- struct overrides_edit 1041-1044
+- overrides_edit_order 1047-1056
+- overrides_key_order 1058-1060
+- overrides_dropped 1065-1094
+- overrides_keep_candidates 1099-1119
+- overrides_secret 1123-1132
+- overrides_once 1134-1259
+- overrides_apply 1265-1309
+- overrides_write 1313-1317
+- cfi_overrides_write 1319-1329
+- cfi_source_is_overrides_write 1331-1334
+- cfi_overrides_write 1338-1354
+- cfi_source_is_overrides_write 1356-1359
+- cfi_file_write_how 1363-1370
+- cf_source_file 1372-1394
+- cf_source_file_codec 1396-1407
+- cf_source_document 1409-1423
+- cf_source_env_document 1425-1438
+- cf_source_file_codecs 1442-1450
+- cf_source_file_format 1452-1459
+- cf_source_file_defs 1464-1468
+- cfi_source_file_include 1470-1482
+- cf_source_file_compression 1484-1488
+- cf_source_file_unpackers 1492-1500
+- cf_source_file_state_size 1502-1504
+- cf_source_file_error 1506-1510
+- cf_source_file_encoding 1512-1516
 `lib/config/src/bridge/flatten.c`
 - fl_fit 37-67
 - fl_name_valid 71-81
@@ -2545,9 +2545,9 @@
 - cfi_seen_get 326-331
 - cfi_bin_end 334-340
 `lib/serialize/src/binscan_internal.h`
-- struct cfi_bin 23-34
-- struct cfi_seen_at 99-102
-- struct cfi_seen 104-111
+- struct cfi_bin 24-35
+- struct cfi_seen_at 100-103
+- struct cfi_seen 105-112
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46

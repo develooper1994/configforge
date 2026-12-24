@@ -337,6 +337,13 @@ need a batch file kept in step with it — which is the duplication the
 hand-written Makefile was deleted to avoid. CMake is already required to
 build, so the driver adds nothing.
 
+**Read a pull request's base just before merging it.** When a pull
+request's base branch is deleted, GitHub moves the request to the
+repository's default branch. #352 merged `dev` into `main` and deleted
+`dev`; #353, opened against `dev`, then had `main` as its base, and was
+merged there after the v2.4.0 tag because only its mergeable state was
+read. Read `base.ref` in the same call as the merge's other checks.
+
 **Zero a struct whole, not field by field.** Adding two fields to
 `cf_defset` and initialising one of them segfaulted every caller that
 built one on the stack. Field-by-field initialisation is correct exactly

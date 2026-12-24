@@ -176,6 +176,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
+| L-35 | Claude-Duet | `claude/misra-backlog-gate-2` | 2026-12-24 | the check (D-251) in review; the rows themselves not started |
 
 ## Notes
 

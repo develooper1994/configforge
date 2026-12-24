@@ -45,6 +45,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - C++: the header compiles without exceptions (`-fno-exceptions`); `cf::Live`'s callbacks made it refuse from C++11 on
 
+## 2.4.1 — unreleased
+
+### Fixed
+
+- `configforge combine --on-conflict last` gives each name its last value from three or more documents too: in 2.4.0 a member replaced by a later document could come back once the table of members grew, so a value of an earlier document was written, or a name twice
+
 ## 2.4.0 — 2026-12-24
 
 ### Added

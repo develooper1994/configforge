@@ -126,6 +126,28 @@ jobs:
         run: cmake --build build
       - name: Test
         run: sh scripts/check/ctest_annotations.sh build --output-on-failure
+      # The MISRA backlog never grows (D-251): gate.misra holds each count to
+      # what cppcheck finds, this step holds each backlog row to its base's.
+      - name: The MISRA backlog does not grow
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 -m unittest scripts/check/test_backlog.py
+          base=
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            base="$BASE_REF"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE" ] &&
+               [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            base="$BEFORE"
+          fi
+          if [ -z "$base" ]; then
+            echo "no base to compare with ($GITHUB_EVENT_NAME)"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$base"
+          git show FETCH_HEAD:docs/compliance/deviations.txt > "$RUNNER_TEMP/deviations-base.txt"
+          python3 scripts/check/backlog.py "$RUNNER_TEMP/deviations-base.txt"
 
   portable:
     needs: changes
