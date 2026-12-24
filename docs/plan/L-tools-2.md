@@ -779,3 +779,24 @@ section at its end).
 * **stop if**: a part cannot be taken out without changing what a build with it ON does.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; the options' table in the Guide.
 * **notes**: built 2026-12-23. `CF_WITH_DOCEDIT` without `CF_WITH_EMIT` or `CF_WITH_DOM` is off with a status line, not an error: the option is on by default, and an error would stop every existing `-DCF_WITH_EMIT=OFF` from configuring. A header given by hand that asks for the pair wrongly is an `#error`. The library with the whole default profile is 752 KB (gcc, no `-Os`), without the four 628 KB: the editors 64, the include layer 23, the schema 21, the reloads 16. A `.cfx.` file in a build without the include layer is refused, not read as a plain one. The profiles keep all of them on where they had them. The size rows come from the hosted job at the next landing. Suite green with each off and with all four off; CI's `profiles (default)` runs the last.
+
+<a id="l-35"></a>
+## L-35 - The MISRA backlog that grew since v2.0.0, worked down
+
+* **id**: L-35
+* **goal**: every `backlog` row of `docs/compliance/deviations.txt` that is larger than at v2.0.0 is back to its v2.0.0 count, by fixing the reports or by recording them as a `deviation` with a reason of their own, so `python3 scripts/check/backlog.py` against v2.0.0's file passes.
+* **why**: D-251. Since v2.0.0, 294 rows grew by 1,994 reports (4,899 then, 6,320 on `dev` for 2.4.0); 468 of them came after v2.3.0. The check added with D-251 stops new growth, but it does not lower what is already there.
+* **needs**: nothing
+* **size**: large (1,994 reports in 294 rows; one commit a file)
+* **version**: 2.5.0
+* **status**: open
+* **decided**:
+  * **Order**: the files with the most growth first (D-251's list): `lib/config/src/bridge/include.c`, `lib/config/src/sources/appfiles.c`, `lib/config/src/bridge/expr.c`, `lib/config/src/core/config.c`, `lib/serialize/src/yamlparse.c`, `lib/numeric/src/numeric.c`, `lib/serialize/src/window.c`, `lib/config/src/core/validate.c`, then the rest.
+  * **A fix, not a rewrite**: each report is fixed in the form the rule asks (parentheses for 12.1, an essential type for 10.4, a used result or a `(void)` for 17.7) without changing behaviour; a report the house style keeps (15.5's early return) moves to its `deviation` row, whose reason is already written.
+  * **The count is cppcheck 2.19's**: each changed file's counts come from the `profiles (misra)` job of a full run, not from a local older cppcheck.
+* **files**: the sources named above; `docs/compliance/deviations.txt`, `docs/compliance/Matrix.md` (generated).
+* **steps**: per file: fix, run `ctest`, run the full tier, write the 2.19 counts, commit.
+* **accept**: `python3 scripts/check/backlog.py <(git show v2.0.0:docs/compliance/deviations.txt)` exits 0; ACCEPT-CI with the full tier.
+* **stop if**: a fix changes what a test sees; a rule's report is the addon's mistake (record it as `tool` and say why).
+* **docs**: `CHANGELOG.md` under the open unreleased section, "### Changed": the backlog back to v2.0.0's; `docs/Compliance.md` if a new deviation reason is added.
+* **notes**: empty.
