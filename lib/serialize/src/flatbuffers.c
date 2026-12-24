@@ -18,10 +18,8 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
-#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "schema_internal.h"
-#include "window_internal.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -251,7 +249,7 @@ typedef struct fb_field {
     fb_type  type;
     unsigned at; /* in a struct */
     cf_bool  required;
-    cf_bool  far; /* by an offset of 64 bits */
+    cf_bool  wide; /* by an offset of 64 bits */
     cf_bool  is;
 } fb_field;
 
@@ -727,7 +725,7 @@ static cf_bool fb_ready(fb_scan* s, fb_def* d) {
         f->at = (unsigned)fb_get(c, &t, FB_FIELD_OFFSET, 2u, 0u);
         f->required =
             (fb_get(c, &t, FB_FIELD_REQUIRED, 1u, 0u) != 0u) ? CF_TRUE : CF_FALSE;
-        f->far = (fb_get(c, &t, FB_FIELD_OFFSET64, 1u, 0u) != 0u) ? CF_TRUE : CF_FALSE;
+        f->wide = (fb_get(c, &t, FB_FIELD_OFFSET64, 1u, 0u) != 0u) ? CF_TRUE : CF_FALSE;
         if (!fb_get_name(c, &t, FB_NAME, &f->name) ||
             !fb_get_type(c, &t, FB_FIELD_TYPE, &f->type) || !fb_sound(&f->type)) {
             return fb_senseless(s, "a field that cannot be, in", &d->name);
@@ -1096,7 +1094,7 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
         cf_error_place_at(s->b.err, CF_REASON_STRUCTURE, 0, 0, o->table.at);
         return CF_FALSE;
     }
-    if ((f->far != CF_FALSE) || (f->type.base == FB_VECTOR64)) {
+    if ((f->wide != CF_FALSE) || (f->type.base == FB_VECTOR64)) {
         return cfi_bin_fail(&s->b, at, CF_REASON_UNSUPPORTED,
                             "a value past an offset of 64 bits, which is not read");
     }

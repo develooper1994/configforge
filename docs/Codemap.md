@@ -1497,51 +1497,51 @@
 - cf_live_generation 1417-1420
 - cf_live_restarts 1422-1428
 `lib/config/src/core/members.c`
-- segment_end 33-40
-- segment_index 43-55
-- cfi_member_key 57-59
-- cfi_member_key_valid 63-86
-- cfi_member_pattern 90-118
-- table_of 121-124
-- cfi_member_find 126-155
-- cfi_member_refused 161-177
-- table_measured 180-186
-- beside_elements 190-198
-- cfi_member_clash 200-236
-- cfi_member_prefix_valid 240-249
-- cfi_member_defined 251-281
-- members_from 289-304
-- member_next 308-328
-- struct member_at 332-341
-- shares 343-347
-- element_at 350-361
-- element_next 366-380
-- element_start 382-387
-- element_key 390-394
-- cfi_table_length 396-398
-- cfi_members_length 401-410
-- length_of 414-422
-- index_below 425-436
-- elements_of 440-462
-- struct empty_walk 466-472
-- empty_start 478-482
-- element_there 486-503
-- empty_next 505-526
-- empty_length 532-556
-- has_default 558-566
-- default_add 570-576
-- member_default 580-605
-- element_defaults 607-625
-- cfi_members_defaults 627-660
-- table_length 663-668
-- is_below 671-682
-- drop_others 687-706
-- cfi_members_own 713-737
-- member_missed 741-755
-- element_whole 759-805
-- table_whole 809-842
-- table_unmeasured 845-858
-- cfi_members_whole 860-896
+- segment_end 32-39
+- segment_index 42-54
+- cfi_member_key 56-58
+- cfi_member_key_valid 62-85
+- cfi_member_pattern 89-117
+- table_of 120-123
+- cfi_member_find 125-154
+- cfi_member_refused 160-176
+- table_measured 179-185
+- beside_elements 189-197
+- cfi_member_clash 199-235
+- cfi_member_prefix_valid 239-248
+- cfi_member_defined 250-280
+- members_from 288-303
+- member_next 307-327
+- struct member_at 331-340
+- shares 342-346
+- element_at 349-360
+- element_next 365-379
+- element_start 381-386
+- element_key 389-393
+- cfi_table_length 395-397
+- cfi_members_length 400-409
+- length_of 413-421
+- index_below 424-435
+- elements_of 439-461
+- struct empty_walk 465-471
+- empty_start 477-481
+- element_there 485-502
+- empty_next 504-525
+- empty_length 531-555
+- has_default 557-565
+- default_add 569-575
+- member_default 579-604
+- element_defaults 606-624
+- cfi_members_defaults 626-659
+- table_length 662-667
+- is_below 670-681
+- drop_others 686-705
+- cfi_members_own 712-736
+- member_missed 740-754
+- element_whole 758-804
+- table_whole 808-841
+- table_unmeasured 844-857
+- cfi_members_whole 859-895
 `lib/config/src/core/misread.c`
 - claimed 19-26
 - slot_ready 28-30
@@ -2719,75 +2719,75 @@
 - struct bs_enc 23-28
 - typedef bs_enc_fits 31
 `lib/serialize/src/capnp.c`
-- struct cp_msg 41-46
-- struct cp_str 48-51
-- struct cp_seg 54-57
-- struct cp_struct 61-66
-- struct cp_list 68-74
-- enum cp_kind 76-84
-- cp_number 87-96
-- cp_signed 99-102
-- cp_half 104-106
-- cp_head 110-112
-- cp_segment 115-130
-- cp_open 133-170
-- cp_place 174-191
-- cp_follow 194-253
-- cp_sized 256-260
-- cp_struct_at 262-268
-- cp_list_at 270-299
-- cp_element 302-307
-- cp_ptr_at 310-312
-- cp_bits 316-327
-- cp_text_at 330-346
-- cp_unpack 352-396
-- enum cp_base 403-424
-- struct cp_type 434-438
-- struct cp_field 440-447
-- struct cp_def 450-462
-- struct cp_schema 465-472
-- cp_bad 474-480
-- cp_get 483-491
-- cp_get_struct 493-506
-- cp_get_list 509-528
-- cp_get_name 530-543
-- cp_width 547-553
-- cp_find 556-574
-- cp_get_type 577-596
-- cp_get_field 599-634
-- cp_get_node 637-670
-- cp_get_each 674-679
-- cp_open_schema 682-714
-- cp_is 716-719
-- cp_named 722-727
-- cp_check_field 730-757
-- cp_check 761-796
-- cfi_capnp_check 798-816
-- struct cp_frame 823-835
-- struct cp_scan 837-849
-- cp_where 852-854
-- cp_wrong 856-858
-- cp_senseless 861-864
-- cp_walk 868-876
-- cp_tell 880-896
-- cp_push 898-912
-- cp_ready 915-939
-- cp_later 943-958
-- cp_enter 961-994
-- cp_emit 996-1001
-- cp_symbol 1004-1021
-- cp_scalar 1024-1073
-- cp_text 1075-1097
-- cp_reads 1101-1116
-- cp_enter_list 1118-1153
-- cp_pointer 1157-1191
-- cp_member 1194-1259
-- cp_item 1262-1287
-- cp_step 1290-1318
-- cp_load 1321-1354
-- cp_bytes 1357-1385
-- cp_starts 1389-1408
-- cfi_capnp_decode 1410-1462
+- struct cp_msg 39-44
+- struct cp_str 46-49
+- struct cp_seg 52-55
+- struct cp_struct 59-64
+- struct cp_list 66-72
+- enum cp_kind 74-82
+- cp_number 85-94
+- cp_signed 97-100
+- cp_half 102-104
+- cp_head 108-110
+- cp_segment 113-128
+- cp_open 131-168
+- cp_place 172-189
+- cp_follow 192-251
+- cp_sized 254-258
+- cp_struct_at 260-266
+- cp_list_at 268-297
+- cp_element 300-305
+- cp_ptr_at 308-310
+- cp_bits 314-325
+- cp_text_at 328-344
+- cp_unpack 350-394
+- enum cp_base 401-422
+- struct cp_type 432-436
+- struct cp_field 438-445
+- struct cp_def 448-460
+- struct cp_schema 463-470
+- cp_bad 472-478
+- cp_get 481-489
+- cp_get_struct 491-504
+- cp_get_list 507-526
+- cp_get_name 528-541
+- cp_width 545-551
+- cp_find 554-572
+- cp_get_type 575-594
+- cp_get_field 597-632
+- cp_get_node 635-668
+- cp_get_each 672-677
+- cp_open_schema 680-712
+- cp_is 714-717
+- cp_named 720-725
+- cp_check_field 728-755
+- cp_check 759-794
+- cfi_capnp_check 796-814
+- struct cp_frame 821-833
+- struct cp_scan 835-847
+- cp_where 850-852
+- cp_wrong 854-856
+- cp_senseless 859-862
+- cp_walk 866-874
+- cp_tell 878-894
+- cp_push 896-910
+- cp_ready 913-937
+- cp_later 941-956
+- cp_enter 959-992
+- cp_emit 994-999
+- cp_symbol 1002-1019
+- cp_scalar 1022-1071
+- cp_text 1073-1095
+- cp_reads 1099-1114
+- cp_enter_list 1116-1151
+- cp_pointer 1155-1189
+- cp_member 1192-1257
+- cp_item 1260-1285
+- cp_step 1288-1316
+- cp_load 1319-1352
+- cp_bytes 1355-1383
+- cp_starts 1387-1406
+- cfi_capnp_decode 1408-1460
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -3096,65 +3096,65 @@
 - cfi_dom_textual 447-449
 - dom_put 452-460
 `lib/serialize/src/flatbuffers.c`
-- struct fb_bytes 35-38
-- struct fb_str 40-43
-- struct fb_table 47-52
-- fb_number 55-64
-- fb_fits 66-68
-- fb_follow 72-81
-- fb_table_at 83-120
-- fb_field_at 123-139
-- fb_vector_at 142-154
-- fb_text_at 157-173
-- enum fb_base 180-200
-- struct fb_type 231-236
-- struct fb_def 239-247
-- struct fb_field 249-256
-- struct fb_schema 259-269
-- fb_bad 271-277
-- fb_get 280-289
-- fb_get_offset 292-304
-- fb_get_table 306-310
-- fb_get_nth 313-320
-- fb_get_name 323-333
-- fb_get_list 335-346
-- fb_get_type 349-385
-- fb_width 388-393
-- fb_sound 396-415
-- fb_get_each 419-424
-- fb_check_field 426-449
-- fb_get_object 452-475
-- fb_get_enum 477-483
-- fb_ordered 487-489
-- fb_check_enum 491-530
-- fb_open_schema 533-549
-- fb_is 551-554
-- fb_check 557-587
-- cfi_flatbuffers_check 589-604
-- enum fb_in 610-623
-- struct fb_scan 625-634
-- fb_wrong 636-638
-- fb_senseless 641-646
-- fb_walk 650-658
-- fb_cost 661-663
-- fb_each 666-677
-- fb_check_struct 681-699
-- fb_ready 702-740
-- fb_named 743-783
-- fb_push 786-806
-- fb_enter 809-847
-- fb_text 849-865
-- fb_real 867-880
-- fb_widened 883-889
-- fb_scalar 892-925
-- fb_list 928-943
-- fb_union 947-981
-- fb_value 985-1046
-- fb_member 1049-1107
-- fb_step 1111-1146
-- fb_identified 1150-1169
-- fb_load 1172-1197
-- cfi_flatbuffers_decode 1199-1242
+- struct fb_bytes 33-36
+- struct fb_str 38-41
+- struct fb_table 45-50
+- fb_number 53-62
+- fb_fits 64-66
+- fb_follow 70-79
+- fb_table_at 81-118
+- fb_field_at 121-137
+- fb_vector_at 140-152
+- fb_text_at 155-171
+- enum fb_base 178-198
+- struct fb_type 229-234
+- struct fb_def 237-245
+- struct fb_field 247-254
+- struct fb_schema 257-267
+- fb_bad 269-275
+- fb_get 278-287
+- fb_get_offset 290-302
+- fb_get_table 304-308
+- fb_get_nth 311-318
+- fb_get_name 321-331
+- fb_get_list 333-344
+- fb_get_type 347-383
+- fb_width 386-391
+- fb_sound 394-413
+- fb_get_each 417-422
+- fb_check_field 424-447
+- fb_get_object 450-473
+- fb_get_enum 475-481
+- fb_ordered 485-487
+- fb_check_enum 489-528
+- fb_open_schema 531-547
+- fb_is 549-552
+- fb_check 555-585
+- cfi_flatbuffers_check 587-602
+- enum fb_in 608-621
+- struct fb_scan 623-632
+- fb_wrong 634-636
+- fb_senseless 639-644
+- fb_walk 648-656
+- fb_cost 659-661
+- fb_each 664-675
+- fb_check_struct 679-697
+- fb_ready 700-738
+- fb_named 741-781
+- fb_push 784-804
+- fb_enter 807-845
+- fb_text 847-863
+- fb_real 865-878
+- fb_widened 881-887
+- fb_scalar 890-923
+- fb_list 926-941
+- fb_union 945-979
+- fb_value 983-1044
+- fb_member 1047-1105
+- fb_step 1109-1144
+- fb_identified 1148-1167
+- fb_load 1170-1195
+- cfi_flatbuffers_decode 1197-1240
 `lib/serialize/src/hcl.c`
 - struct hc_scan 43-48
 - hc_is_digit 61-63
@@ -3717,79 +3717,79 @@
 - struct sm_enc 15-20
 - typedef sm_enc_fits 23
 `lib/serialize/src/thrift.c`
-- enum th_kind 31-47
-- struct th_str 49-52
-- struct th_type 55-61
-- struct th_field 63-69
-- struct th_symbol 71-74
-- struct th_def 77-84
-- struct th_defs 87-92
-- struct th_open 95-111
-- struct th_scan 113-136
-- th_at 138-140
-- th_is 142-145
-- th_same 147-150
-- th_quoted 157-176
-- th_blank 178-181
-- cfi_thrift_check 183-246
-- enum th_place 253-265
-- struct th_level 267-270
-- struct th_build 272-280
-- th_wrong 282-285
-- th_copy 287-294
-- th_more_type 297-308
-- th_more_def 310-322
-- th_more_field 324-338
-- th_more_symbol 340-352
-- th_part 356-368
-- th_push_place 370-378
-- th_begin_table 380-421
-- th_begin_array 423-440
-- th_end 442-447
-- th_word 450-480
-- th_name 482-488
-- th_number 490-497
-- th_of_field 500-522
-- th_of_type 525-541
-- th_scalar 543-588
-- th_reserve_text 590-603
-- th_reserve_work 605-607
-- th_senseless 611-617
-- th_index 620-639
-- th_load 641-685
-- th_least 693-707
-- th_find 710-732
-- th_apart 735-762
-- th_ready 765-803
-- th_field_of 806-825
-- th_symbol_of 828-885
-- th_code 892-915
-- th_varint 918-936
-- th_wide 939-952
-- th_integer 955-984
-- th_count 987-996
-- th_boolean 998-1015
-- th_string 1017-1024
-- th_past 1027-1033
-- th_sized 1037-1075
-- th_wire 1082-1093
-- th_push 1096-1122
-- th_enter 1125-1150
-- th_ignore 1153-1180
-- th_enum 1183-1196
-- th_uuid 1199-1221
-- th_double 1223-1247
-- th_container 1251-1270
-- th_value 1273-1331
-- th_key 1334-1382
-- th_element 1385-1407
-- th_head 1410-1438
-- th_no_field 1440-1447
-- th_named 1449-1456
-- th_whole 1459-1481
-- th_member 1484-1536
-- th_step 1539-1554
-- cfi_thrift_decode 1556-1593
+- enum th_kind 30-46
+- struct th_str 48-51
+- struct th_type 54-60
+- struct th_field 62-68
+- struct th_symbol 70-73
+- struct th_def 76-83
+- struct th_defs 86-91
+- struct th_open 94-110
+- struct th_scan 112-135
+- th_at 137-139
+- th_is 141-144
+- th_same 146-149
+- th_quoted 156-175
+- th_blank 177-180
+- cfi_thrift_check 182-245
+- enum th_place 252-264
+- struct th_level 266-269
+- struct th_build 271-279
+- th_wrong 281-284
+- th_copy 286-293
+- th_more_type 296-307
+- th_more_def 309-321
+- th_more_field 323-337
+- th_more_symbol 339-351
+- th_part 355-367
+- th_push_place 369-377
+- th_begin_table 379-420
+- th_begin_array 422-439
+- th_end 441-446
+- th_word 449-479
+- th_name 481-487
+- th_number 489-496
+- th_of_field 499-521
+- th_of_type 524-540
+- th_scalar 542-587
+- th_reserve_text 589-602
+- th_reserve_work 604-606
+- th_senseless 610-616
+- th_index 619-638
+- th_load 640-684
+- th_least 692-706
+- th_find 709-731
+- th_apart 734-761
+- th_ready 764-802
+- th_field_of 805-824
+- th_symbol_of 827-884
+- th_code 891-914
+- th_varint 917-935
+- th_wide 938-951
+- th_integer 954-983
+- th_count 986-995
+- th_boolean 997-1014
+- th_string 1016-1023
+- th_past 1026-1032
+- th_sized 1036-1074
+- th_wire 1081-1092
+- th_push 1095-1121
+- th_enter 1124-1149
+- th_ignore 1152-1179
+- th_enum 1182-1195
+- th_uuid 1198-1220
+- th_double 1222-1246
+- th_container 1250-1269
+- th_value 1272-1330
+- th_key 1333-1381
+- th_element 1384-1406
+- th_head 1409-1437
+- th_no_field 1439-1446
+- th_named 1448-1455
+- th_whole 1458-1480
+- th_member 1483-1535
+- th_step 1538-1553
+- cfi_thrift_decode 1555-1592
 `lib/serialize/src/tlv.c`
 - tlv_hex 55-63
 - struct tlv_set 71-76

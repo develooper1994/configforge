@@ -16,7 +16,6 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
