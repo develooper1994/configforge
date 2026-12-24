@@ -4,6 +4,7 @@
  * replaced, with no rule of its own. C89.
  */
 
+#include "configforge/cf_value.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"

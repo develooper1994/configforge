@@ -8,6 +8,7 @@
  * new one goes into by its name.
  */
 
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_dom.h"

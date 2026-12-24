@@ -8,6 +8,7 @@
 
 #include "docedit_internal.h"
 
+#include "configforge/cf_serialize.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_error.h"

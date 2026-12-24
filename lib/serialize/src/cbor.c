@@ -32,6 +32,7 @@
 #include "doc_sink_internal.h"
 #include "lazy_internal.h"
 #include "window_internal.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_numeric.h"
 #include "cbor_internal.h"
 #include "configforge/cf_serialize.h"

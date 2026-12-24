@@ -34,6 +34,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 /* iwyu asks for this include and against it by turns (cf_keyspace.h

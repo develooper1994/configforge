@@ -9,6 +9,7 @@
  * gets wrong the engine's check refuses.
  */
 
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_dom.h"

@@ -8,6 +8,7 @@
  * to a reader, as every value of the format is.
  */
 
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"

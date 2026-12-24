@@ -28,6 +28,7 @@
 
 #include "doc_sink_internal.h"
 #include "json_internal.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"

@@ -8,6 +8,7 @@
  * enough, and a member that changed its place is seen as well.
  */
 
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_yamlparse.h"
 #include "docedit_internal.h"

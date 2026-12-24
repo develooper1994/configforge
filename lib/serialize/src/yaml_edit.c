@@ -11,12 +11,13 @@
  * refuses.
  */
 
+#include "configforge/cf_docedit.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_docedit_engine.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
-#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "configforge/cf_yamlparse.h"
 #include "docedit_internal.h"

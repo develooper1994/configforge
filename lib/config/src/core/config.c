@@ -6,6 +6,7 @@
  * never has to know that.
  */
 
+#include "configforge/cf_iterate.h"
 #include "configforge/cf_encoding.h"
 #include "configforge/configforge.h"
 #include "configforge/cf_platform.h"

@@ -94,11 +94,13 @@ int eo_make(eo_file* f, const char* cmd, cv_tree* t) {
 static void eo_back(eo_file* f, size_t n, const char* cmd) {
     static cf_error err = CF_ERROR_INIT;
 
-    while (n-- > 0u) {
-        const int done =
-            f[n].was ? (f[n].old != NULL &&
-                        out_file_write(f[n].path, f[n].old, f[n].old_n, &err) == 0)
-                     : out_file_remove(f[n].path);
+    while (n != 0u) {
+        int done;
+
+        --n;
+        done = f[n].was ? (f[n].old != NULL &&
+                           out_file_write(f[n].path, f[n].old, f[n].old_n, &err) == 0)
+                        : out_file_remove(f[n].path);
 
         fprintf(stderr, "%s: %s: %s\n", cmd, f[n].path,
                 !done ? "written, and could not be put back"
