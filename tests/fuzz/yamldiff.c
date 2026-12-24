@@ -93,23 +93,30 @@ static cf_bool yd_scan_side(const char* side, const char* key, unsigned line) {
 
 /* Whether an anchor or alias name of the input holds a byte libyaml's name
    set lacks (a letter, a digit, `_` or `-`): a `&` or `*` at the start, or
-   after white space, `[`, `{` or `,`, then its run of ns-anchor-char bytes
-   (not white space, not a flow indicator). */
+   after white space, a byte order mark, `[`, `{` or `,`, then its run of ns-anchor-char
+   bytes (not white space, not a flow indicator). */
 static cf_bool yd_is_space(unsigned char c) {
     return (cf_bool)(c == ' ' || c == '\t' || c == '\n' || c == '\r');
+}
+
+static cf_bool yd_name_begins(const unsigned char* d, size_t i) {
+    if (d[i] != '&' && d[i] != '*') {
+        return CF_FALSE;
+    }
+    if (i == 0 || yd_is_space(d[i - 1]) || d[i - 1] == '[' || d[i - 1] == '{' ||
+        d[i - 1] == ',') {
+        return CF_TRUE;
+    }
+    /* A byte order mark begins a document, after comments too. */
+    return (cf_bool)(i >= 3 && d[i - 3] == 0xEF && d[i - 2] == 0xBB &&
+                     d[i - 1] == 0xBF);
 }
 
 static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
     size_t i;
 
     for (i = 0; i < n; ++i) {
-        unsigned char p;
-
-        if (d[i] != '&' && d[i] != '*') {
-            continue;
-        }
-        p = (i == 0) ? (unsigned char)' ' : d[i - 1];
-        if (!yd_is_space(p) && p != '[' && p != '{' && p != ',') {
+        if (!yd_name_begins(d, i)) {
             continue;
         }
         for (++i; i < n; ++i) {
@@ -204,9 +211,7 @@ static size_t yd_strip_anchor(unsigned char* d, size_t n) {
     size_t i;
 
     for (i = 0; i < n; ++i) {
-        if ((d[i] == '&' || d[i] == '*') &&
-            (i == 0 || yd_is_space(d[i - 1]) || d[i - 1] == '[' || d[i - 1] == '{' ||
-             d[i - 1] == ',')) {
+        if (yd_name_begins(d, i)) {
             for (++i; i < n && !yd_is_space(d[i]) && !yd_flow_byte(d[i]); ++i) {
                 if (!yd_name_byte(d[i])) {
                     d[i] = '_';
