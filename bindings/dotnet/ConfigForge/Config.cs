@@ -79,7 +79,7 @@ public sealed class Config : IDisposable
             throw new ArgumentException($"configforge: no configuration value is a {t.Name}");
         }
         var one = new Setting { Key = key, Item = item, Declared = t, List = list };
-        return (T)(one.Read(this) ?? throw Refused(1, key)); // CF_E_KEY
+        return (T)(one.Read(this, []) ?? throw Refused(1, key)); // CF_E_KEY
     }
 
     /// <summary>As <see cref="Get{T}"/>, or false when the key has no value or

@@ -748,7 +748,8 @@ port = 8080
 `cf_get_int(cfg, "upstream.0.port", 0)` is 80. A table without a host is
 refused as `'upstream.1.host' is required`, and one with a `prt` as an unknown
 key, near `upstream.*.port`, where unknown keys are refused. The length is
-defined with the members, so `upstream.count` needs no definition. A program
+defined with the members, so `upstream.count` needs a definition only to say how
+many there may be: `cf_builder_int(b, "upstream.count", 1, 1, 8, 0)`. A program
 reads the tables in order with `cf_array_count` and `cf_array_key`.
 
 The whole list is that of the source that has its length: a file above another
@@ -757,7 +758,21 @@ number below. A source above that one changes one member with its key,
 `--upstream.0.port=9` or `APP_UPSTREAM__0__PORT=9`. A member is one value, a
 declared list of values, or in a list of tables again, as
 `upstream.*.path.*.name`. In a schema the list is an array whose items are an
-object.
+object, with `minItems` and `maxItems`.
+
+A program that fills a struct of its own has the list as one of structs, each
+with its defaults and what it requires:
+
+| Language | The member | How many there may be |
+| -------- | ---------- | --------------------- |
+| C++ | `std::vector<Upstream>` whose struct has a `CF_FIELDS` | `(upstream, cf::in(1, 8))` |
+| Python | `upstream: list[Upstream]`, a dataclass | `Annotated[list[Upstream], cf.Range(1, 8)]` |
+| Rust | `upstream: Vec<Upstream>` in `settings!` | `= _ in 1..=8` |
+| Go | `Upstream []Upstream` | `` `cf:",min=1,max=8"` `` |
+| .NET | `List<Upstream>`, an array, an `IReadOnlyList` | `[MinLength(1), MaxLength(8)]` |
+
+Such a list is required unless it is said to be empty by itself: `cf::own`,
+`field(default_factory=list)`, `=> vec![]`, `optional`, `= []`.
 
 ### Which keys the program reads
 
@@ -2977,7 +2992,8 @@ A member is a bool, any integer (at least its type's range holds), a
 float or a double, a `std::string`, an enumeration with `CF_ENUM`, a
 `std::chrono::duration`, a type made from a `std::string` as
 `std::filesystem::path` is - what its constructor throws is the refusal,
-with the file and the line - or a `std::vector` or `std::optional` of one.
+with the file and the line - or a `std::vector` or `std::optional` of one,
+or a `std::vector` of a struct, which is a list of tables.
 
 `load` throws `cf::Refused`, which is a `cf::Error` and a
 `std::exception`. `cf::try_load(s, err, "myapp", argc, argv)` is false
@@ -3243,7 +3259,8 @@ a section (`server.port`). A field without a default is required, and an
 `Optional` one is `None` when unset. A field is a `bool`, `int`, `float` or
 `str`; a `Literal` of texts or an `Enum` (its values when they are texts,
 its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
-written `1h30m`; or a `list` of one of them. The library checks all of it,
+written `1h30m`; or a `list` of one of them, or of a dataclass, which is a
+list of tables. The library checks all of it,
 so a refusal has the key and the place it always had, and a type the
 contract cannot hold is a `TypeError` that names the field. `load` reads
 the command line, the environment and the defaults, and refuses a key the
@@ -3319,7 +3336,7 @@ the `default` tag's, or the value the struct already has when that is
 not zero; a field with neither is required, a pointer is nil and an
 `optional` one stays as it is. A field is a bool, a number (at least its
 type's range holds), a string, a `time.Duration`, a type with
-`UnmarshalText`, or a slice of one.
+`UnmarshalText`, or a slice of one or of a struct (a list of tables).
 
 `LoadFrom(&s, builder)` takes files and other sources.
 `builder.DefineStruct(&s)` and `cfg.Fill(&s)` are its two halves, for a

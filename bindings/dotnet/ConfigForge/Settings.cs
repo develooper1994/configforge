@@ -274,6 +274,7 @@ internal sealed class Setting
     internal bool List { get; init; }
     internal bool Required { get; init; }
     internal object? Default { get; init; } // of the declared type; null is none
+    internal bool Empty { get; init; } // of a list of tables: an absent one is empty, not null
     internal bool Secret { get; init; }
     internal bool Restart { get; init; }
     internal string? Description { get; init; }
@@ -286,27 +287,46 @@ internal sealed class Setting
     /// <summary>The value for the member, null when the key has none.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
     [RequiresDynamicCode(Scalar.Reflects)]
-    internal object? Read(Config c)
+    internal object? Read(Config c, IReadOnlyList<int> at)
     {
+        string key = KeyAt(at);
         if (!List)
         {
-            return Item.Read(c, Key, Secret, out object? v) ? v : null;
+            return Item.Read(c, key, Secret, out object? v) ? v : null;
         }
-        if (!c.TryGetInt(Key + ".count", out long n))
+        if (!c.TryGetInt(key + ".count", out long n))
         {
             return null;
         }
         var array = Array.CreateInstance(Item.Type, checked((int)n));
         for (int i = 0; i < array.Length; ++i)
         {
-            string at = Key + "." + i.ToString(CultureInfo.InvariantCulture);
-            if (!Item.Read(c, at, Secret, out object? v))
+            string one = key + "." + i.ToString(CultureInfo.InvariantCulture);
+            if (!Item.Read(c, one, Secret, out object? v))
             {
-                throw Config.Refused(1, at); // CF_E_KEY
+                throw Config.Refused(1, one); // CF_E_KEY
             }
             array.SetValue(v, i);
         }
-        return Declared.IsAssignableFrom(array.GetType()) ? array : Activator.CreateInstance(Declared, array);
+        return Collection(array);
+    }
+
+    /// <summary>The array as the declared type, which one may be made into.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    internal object? Collection(Array array) =>
+        Declared.IsAssignableFrom(array.GetType()) ? array : Activator.CreateInstance(Declared, array);
+
+    /// <summary>The key in the tables whose places in their lists are
+    /// <paramref name="at"/>: "server.*.port" is server.1.port at 1.</summary>
+    internal string KeyAt(IReadOnlyList<int> at)
+    {
+        if (at.Count == 0)
+        {
+            return Key;
+        }
+        int n = 0;
+        return string.Join('.', Key.Split('.').Select(
+            part => part == "*" ? at[n++].ToString(CultureInfo.InvariantCulture) : part));
     }
 
     internal unsafe void Define(IntPtr builder, Pins pins)
@@ -451,6 +471,8 @@ internal sealed class Contract
         internal ParameterInfo? Parameter;
         internal Setting? Setting;
         internal Contract? Section;
+        internal Contract? Tables; // of a list's elements; Setting is the list's length
+        internal bool Measured;    // whether the length has a definition of its own
     }
 
     private static readonly ConcurrentDictionary<Type, Contract> Known = new();
@@ -529,8 +551,21 @@ internal sealed class Contract
         Scalar? item = Scalar.Of(t);
         if (item is null && ElementOf(t) is { } element)
         {
-            item = Scalar.Of(element) ?? throw Wrong(key, $"a list of {element.Name} is no configuration value");
+            item = Scalar.Of(element);
             list = true;
+            if (item is null)
+            {
+                if (value is IEnumerable full && full.Cast<object>().Any())
+                {
+                    throw Wrong(key, "the default of a list of tables is empty");
+                }
+                if (Say<RangeAttribute>() is not null)
+                {
+                    throw Wrong(key, "how many tables there may be is MinLength and MaxLength");
+                }
+                m.Tables = new Contract(element, null, key + ".*.", inside);
+                item = Scalar.Of(typeof(long))!;
+            }
         }
         if (item is null)
         {
@@ -550,6 +585,27 @@ internal sealed class Contract
         else if (value is null)
         {
             must = true;
+        }
+        if (m.Tables is not null)
+        {
+            int? least = Say<MinLengthAttribute>()?.Length ?? Say<LengthAttribute>()?.MinimumLength;
+            int? most = Say<MaxLengthAttribute>()?.Length ?? Say<LengthAttribute>()?.MaximumLength;
+            m.Setting = new Setting
+            {
+                Key = key + ".count",
+                Item = item,
+                Declared = t,
+                Required = must,
+                Empty = value is not null,
+                Restart = Say<RestartAttribute>() is not null,
+                Description = Say<DescriptionAttribute>()?.Description,
+                Low = least ?? 0,
+                High = most is null or < 0 ? int.MaxValue : most,
+            };
+            m.Measured = must || least is not null || most is not null || m.Setting.Restart ||
+                m.Setting.Description is not null;
+            members.Add(m);
+            return;
         }
         RangeAttribute? range = Say<RangeAttribute>();
         if (range is { MinimumIsExclusive: true } or { MaximumIsExclusive: true })
@@ -608,6 +664,11 @@ internal sealed class Contract
         foreach (Member m in members)
         {
             m.Section?.Define(builder, pins);
+            m.Tables?.Define(builder, pins);
+            if (m.Tables is not null && !m.Measured)
+            {
+                continue;
+            }
             try
             {
                 m.Setting?.Define(builder, pins);
@@ -619,9 +680,11 @@ internal sealed class Contract
         }
     }
 
-    internal object Read(Config c)
+    internal object Read(Config c) => Read(c, []);
+
+    private object Read(Config c, IReadOnlyList<int> at)
     {
-        var values = members.ConvertAll(m => m.Section?.Read(c) ?? Value(m, c));
+        List<object?> values = members.ConvertAll(m => m.Section?.Read(c, at) ?? Value(m, c, at));
         object made;
         if (constructor is null)
         {
@@ -642,9 +705,18 @@ internal sealed class Contract
         return made;
     }
 
-    private static object? Value(Member m, Config c)
+    private static object? Value(Member m, Config c, IReadOnlyList<int> at)
     {
-        object? v = m.Setting!.Read(c);
+        object? v = m.Setting!.Read(c, at);
+        if (m.Tables is not null && (v is not null || m.Setting.Empty))
+        {
+            var all = Array.CreateInstance(m.Tables.type, checked((int)(long)(v ?? 0L)));
+            for (int i = 0; i < all.Length; ++i)
+            {
+                all.SetValue(m.Tables.Read(c, [.. at, i]), i);
+            }
+            return m.Setting.Collection(all);
+        }
         return v is null && m.Setting.Required ? throw Config.Refused(5, m.Setting.Key) /* CF_E_REQUIRED */ : v;
     }
 }

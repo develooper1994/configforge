@@ -65,7 +65,9 @@ func (e *Error) Is(target error) bool {
 //
 // A field is a bool, an integer (at least its type's range holds), a float,
 // a string, a time.Duration, a type with UnmarshalText - its error is the
-// refusal - or a slice of one; a struct is a section.
+// refusal - or a slice of one; a struct is a section, and a slice of structs a
+// list of tables ([[server]] in TOML), whose min= and max= are how many there
+// may be. Every table has the struct's contract; the tables have no default.
 func Load(v any, name string) error {
 	return LoadFrom(v, App(name, os.Args).Unknown(UnknownReject))
 }
@@ -196,6 +198,13 @@ type field struct {
 	dflt     *string // the default tag
 	min, max string
 	oneof    []string
+	tables   *plan // of a slice of structs, with keys from the element on
+}
+
+// under is a table's field with the key it has in an element of its list.
+func (f field) under(list string) *field {
+	f.key = list + "." + f.key
+	return &f
 }
 
 type plan struct{ fields []field }
@@ -298,6 +307,22 @@ func (p *plan) add(t reflect.Type, index []int, prefix string, within []reflect.
 			if err := p.add(sf.Type, at, prefix+name+".", within); err != nil {
 				return err
 			}
+			continue
+		}
+		if e := sf.Type; e.Kind() == reflect.Slice && isSection(e.Elem()) &&
+			!reflect.PointerTo(e).Implements(unmarshaler) {
+			f := field{index: at, key: prefix + name, kind: kindInt, item: reflect.TypeOf(int64(0)),
+				doc: sf.Tag.Get("doc"), tables: &plan{}}
+			if _, ok := sf.Tag.Lookup("default"); ok {
+				return argument(f.key, "a list of tables has no default")
+			}
+			if err := f.option(options); err != nil {
+				return err
+			}
+			if err := f.tables.add(e.Elem(), nil, "", within); err != nil {
+				return err
+			}
+			p.fields = append(p.fields, f)
 			continue
 		}
 		f, err := typeOf(sf.Type)
@@ -535,7 +560,36 @@ func (f *field) store(b *Builder, to *C.cf_value, v value) {
 	}
 }
 
+// defineTables defines the fields of a list's tables, "server.*.port", and its
+// length where the field says something of that.
+func (b *Builder) defineTables(f *field, x reflect.Value) error {
+	if x.Len() != 0 {
+		return argument(f.key, "a list of tables has no default")
+	}
+	if !f.optional || f.min != "" || f.max != "" || f.doc != "" || f.flags != 0 {
+		length := *f
+		length.key, length.tables = f.key+".count", nil
+		if length.min == "" {
+			length.min = "0"
+		}
+		if err := b.defineField(&length, reflect.Zero(length.item)); err != nil {
+			return err
+		}
+	}
+	table := reflect.Zero(x.Type().Elem())
+	for i := range f.tables.fields {
+		g := &f.tables.fields[i]
+		if err := b.defineField(g.under(f.key+".*"), table.FieldByIndex(g.index)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (b *Builder) defineField(f *field, x reflect.Value) error {
+	if f.tables != nil {
+		return b.defineTables(f, x)
+	}
 	h := b.live()
 	if h == nil {
 		return nil // Create says why
@@ -663,7 +717,34 @@ func (c *Config) one(f *field, key string, to reflect.Value) error {
 	return nil
 }
 
+func (c *Config) fillTables(f *field, to reflect.Value) error {
+	if !c.Has(f.key + ".count") {
+		return nil
+	}
+	n, err := c.Int(f.key + ".count")
+	if err != nil {
+		return err
+	}
+	all := reflect.MakeSlice(to.Type(), 0, 0)
+	for i := int64(0); i < n; i++ {
+		table := reflect.New(to.Type().Elem()).Elem()
+		at := f.key + "." + strconv.FormatInt(i, 10)
+		for j := range f.tables.fields {
+			g := &f.tables.fields[j]
+			if err := c.fillField(g.under(at), table.FieldByIndex(g.index)); err != nil {
+				return err
+			}
+		}
+		all = reflect.Append(all, table)
+	}
+	to.Set(all)
+	return nil
+}
+
 func (c *Config) fillField(f *field, to reflect.Value) error {
+	if f.tables != nil {
+		return c.fillTables(f, to)
+	}
 	if f.slice {
 		if !c.Has(f.key + ".count") {
 			if f.index == nil {

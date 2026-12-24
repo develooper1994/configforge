@@ -87,8 +87,8 @@ pub struct Spec<B> {
 /// A type a field of [`settings!`](crate::settings) can have: `bool`, the
 /// integers, `f64`, `String`, [`Secret`], `PathBuf`, `Duration`, [`Text`] for
 /// any type with a `FromStr`, an enumeration or a struct of
-/// [`settings!`](crate::settings), and `Option` and `Vec` of any of them but
-/// a struct.
+/// [`settings!`](crate::settings), and `Vec` of any of them and `Option` of
+/// any but a struct.
 pub trait Setting: Sized {
     /// How the field's default is written.
     type Default;
@@ -124,7 +124,7 @@ pub enum Number {
     Real(f64),
 }
 
-/// A type with one value: what `Option` and `Vec` can hold.
+/// A type with one value: what `Option` can hold, and `Vec`.
 pub trait Single: Sized {
     #[doc(hidden)]
     type Written;
@@ -503,6 +503,26 @@ macro_rules! __configforge_setting {
                 $crate::made::read_single::<$t>(cfg, key, dflt, flags)
             }
         }
+        impl $($g)* $crate::made::Element for $t $($w)* {
+            type Written = <$t as $crate::Single>::Written;
+            type End = <$t as $crate::Single>::End;
+            fn define_all(
+                b: $crate::Builder,
+                key: &str,
+                dflt: Option<Vec<Self::Written>>,
+                spec: $crate::made::Spec<Self::End>,
+            ) -> $crate::Builder {
+                $crate::made::define_list::<$t>(b, key, dflt, spec)
+            }
+            fn read_all(
+                cfg: &$crate::Config,
+                key: &str,
+                dflt: Option<Vec<Self::Written>>,
+                flags: u32,
+            ) -> Result<Vec<Self>, $crate::Error> {
+                $crate::made::read_list::<$t>(cfg, key, dflt, flags)
+            }
+        }
     };
 }
 
@@ -533,31 +553,40 @@ impl<T: Single> Setting for Option<T> {
     }
 }
 
+/// What a `Vec` can hold: every [`Single`], and a struct of
+/// [`settings!`](crate::settings), which is a table of a list.
+pub trait Element: Sized {
+    #[doc(hidden)]
+    type Written;
+    #[doc(hidden)]
+    type End;
+    #[doc(hidden)]
+    fn define_all(
+        b: Builder,
+        key: &str,
+        dflt: Option<Vec<Self::Written>>,
+        spec: Spec<Self::End>,
+    ) -> Builder;
+    #[doc(hidden)]
+    fn read_all(
+        cfg: &Config,
+        key: &str,
+        dflt: Option<Vec<Self::Written>>,
+        flags: u32,
+    ) -> Result<Vec<Self>, Error>;
+}
+
 /// A list: a file's array, a variable's text split at its commas, an option
 /// given again and again. The range and the allowed texts are its elements'.
-impl<T: Single> Setting for Vec<T> {
+///
+/// Of a struct it is a list of tables, `[[server]]` in TOML, and every table
+/// has the struct's contract. Its range is how many there may be, and its
+/// one default is `vec![]`.
+impl<T: Element> Setting for Vec<T> {
     type Default = Vec<T::Written>;
     type Bound = T::End;
-    fn define(
-        mut b: Builder,
-        key: &str,
-        dflt: Option<Vec<T::Written>>,
-        spec: Spec<T::End>,
-    ) -> Builder {
-        let made = def_of::<T>(key, spec, dflt.is_none()).and_then(|def| {
-            let mut def = def.list(ListMode::Replace, b',');
-            def.list_defaults = dflt
-                .map(|all| all.iter().map(T::stored).collect())
-                .transpose()?;
-            Ok(def)
-        });
-        match made {
-            Ok(def) => b.define(def),
-            Err(why) => {
-                definition(&mut b, key, why);
-                b
-            }
-        }
+    fn define(b: Builder, key: &str, dflt: Option<Vec<T::Written>>, spec: Spec<T::End>) -> Builder {
+        T::define_all(b, key, dflt, spec)
     }
     fn read(
         cfg: &Config,
@@ -565,20 +594,109 @@ impl<T: Single> Setting for Vec<T> {
         dflt: Option<Vec<T::Written>>,
         flags: u32,
     ) -> Result<Vec<T>, Error> {
-        let Some(count) = cfg.get::<usize>(&format!("{key}.count")) else {
-            return dflt
-                .ok_or_else(|| missing(key))?
-                .into_iter()
-                .map(|d| T::from_written(d).map_err(|why| refused(cfg, key, flags, &why)))
-                .collect();
-        };
-        (0..count)
-            .map(|i| {
-                let at = format!("{key}.{i}");
-                read_one::<T>(cfg, &at, None, flags)?.ok_or_else(|| missing(&at))
-            })
-            .collect()
+        T::read_all(cfg, key, dflt, flags)
     }
+}
+
+#[doc(hidden)]
+pub fn define_list<T: Single>(
+    mut b: Builder,
+    key: &str,
+    dflt: Option<Vec<T::Written>>,
+    spec: Spec<T::End>,
+) -> Builder {
+    let made = def_of::<T>(key, spec, dflt.is_none()).and_then(|def| {
+        let mut def = def.list(ListMode::Replace, b',');
+        def.list_defaults = dflt
+            .map(|all| all.iter().map(T::stored).collect())
+            .transpose()?;
+        Ok(def)
+    });
+    match made {
+        Ok(def) => b.define(def),
+        Err(why) => {
+            definition(&mut b, key, why);
+            b
+        }
+    }
+}
+
+#[doc(hidden)]
+pub fn read_list<T: Single>(
+    cfg: &Config,
+    key: &str,
+    dflt: Option<Vec<T::Written>>,
+    flags: u32,
+) -> Result<Vec<T>, Error> {
+    let Some(count) = cfg.get::<usize>(&format!("{key}.count")) else {
+        return dflt
+            .ok_or_else(|| missing(key))?
+            .into_iter()
+            .map(|d| T::from_written(d).map_err(|why| refused(cfg, key, flags, &why)))
+            .collect();
+    };
+    (0..count)
+        .map(|i| {
+            let at = format!("{key}.{i}");
+            read_one::<T>(cfg, &at, None, flags)?.ok_or_else(|| missing(&at))
+        })
+        .collect()
+}
+
+/// The length of a list of tables has a definition when something is said
+/// of it; its tables' fields always have theirs.
+#[doc(hidden)]
+pub fn define_tables<T: Settings>(
+    mut b: Builder,
+    key: &str,
+    dflt: Option<Vec<NoDefault>>,
+    spec: Spec<i64>,
+) -> Builder {
+    // A struct with a list of itself has no last table; its key ends, and what
+    // is refused is not gone through again.
+    if b.is_refused() {
+        return b;
+    }
+    if key.len() + ".*.".len() >= sys::CF_KEY_MAX {
+        definition(&mut b, key, "a struct inside itself".to_string());
+        return b;
+    }
+    if dflt.is_none() || spec.range.is_some() || spec.flags != 0 || !spec.doc.is_empty() {
+        let mut def = Def::new(sys::CF_TYPE_INT, &format!("{key}.count"));
+        def.flags = spec.flags | if dflt.is_none() { flag::REQUIRED } else { 0 };
+        def.description = (!spec.doc.is_empty()).then_some(spec.doc);
+        def.range = Some(spec.range.unwrap_or((0, i64::MAX)));
+        b = b.define(def);
+    }
+    T::define_in(b, &format!("{key}.*."))
+}
+
+#[doc(hidden)]
+pub fn read_tables<T: Settings>(
+    cfg: &Config,
+    key: &str,
+    dflt: Option<Vec<NoDefault>>,
+) -> Result<Vec<T>, Error> {
+    let length = format!("{key}.count");
+    match cfg.get::<usize>(&length) {
+        Some(count) => (0..count)
+            .map(|i| T::read_in(cfg, &format!("{key}.{i}.")))
+            .collect(),
+        None => dflt.map(|_| Vec::new()).ok_or_else(|| missing(&length)),
+    }
+}
+
+/// A key that is whole has no place in a table of a list, which are many.
+#[doc(hidden)]
+pub fn within(mut b: Builder, prefix: &str, field: &str, named: Option<&str>) -> Builder {
+    if named.is_some() && prefix.contains(".*.") {
+        definition(
+            &mut b,
+            &format!("{prefix}{field}"),
+            "it names a whole key, and a table in a list has none".to_string(),
+        );
+    }
+    b
 }
 
 /// The key of a field: the one it names, else its own name under its struct's.
@@ -633,9 +751,13 @@ pub fn not_among(key: &str) -> String {
 ///         token: Secret,
 ///         server: Server,
 ///         hosts: Vec<String> => vec!["localhost"],
+///         mirror: Vec<Mirror> = _ in 0..=8 => vec![],   // [[mirror]] in TOML
 ///         level: Level = "log.level" => Level::Info,
 ///         cache: Option<u32> = _ in 1..=64,
 ///     }
+///
+///     #[derive(Debug)]
+///     pub struct Mirror { url: String, weight: u32 => 1 }
 ///
 ///     #[derive(Debug)]
 ///     pub struct Server {
@@ -655,8 +777,9 @@ pub fn not_among(key: &str) -> String {
 ///
 /// - `= "key"`: its whole key. Without it, or with `= _`, the key is the
 ///   field's name, under the name of the field its struct is in:
-///   `server.port`.
-/// - `in lo..=hi`: the range of a number, a `Duration` or a list's elements.
+///   `server.port`. In a `Vec` of a struct no key is whole, and none is named.
+/// - `in lo..=hi`: the range of a number, a `Duration` or a list's elements;
+///   of a `Vec` of a struct, how many there may be.
 ///   An integer without one has its type's: a value a `u16` cannot hold is
 ///   refused, with its key and its place.
 /// - `with flags`: its definition's [`flag`](crate::flag)s.
@@ -723,6 +846,12 @@ macro_rules! settings {
             fn define_in(b: $crate::Builder, prefix: &str) -> $crate::Builder {
                 let _ = prefix;
                 $(
+                    let b = $crate::made::within(
+                        b,
+                        prefix,
+                        stringify!($field),
+                        $crate::settings!(@key $($key)?),
+                    );
                     let b = <$ty as $crate::Setting>::define(
                         b,
                         &$crate::made::key_of(
@@ -778,6 +907,27 @@ macro_rules! settings {
                 _: u32,
             ) -> Result<$name, $crate::Error> {
                 <$name as $crate::Settings>::read_in(cfg, &format!("{}.", key))
+            }
+        }
+
+        impl $crate::made::Element for $name {
+            type Written = $crate::NoDefault;
+            type End = i64;
+            fn define_all(
+                b: $crate::Builder,
+                key: &str,
+                dflt: Option<Vec<$crate::NoDefault>>,
+                spec: $crate::made::Spec<i64>,
+            ) -> $crate::Builder {
+                $crate::made::define_tables::<$name>(b, key, dflt, spec)
+            }
+            fn read_all(
+                cfg: &$crate::Config,
+                key: &str,
+                dflt: Option<Vec<$crate::NoDefault>>,
+                _: u32,
+            ) -> Result<Vec<$name>, $crate::Error> {
+                $crate::made::read_tables::<$name>(cfg, key, dflt)
             }
         }
 

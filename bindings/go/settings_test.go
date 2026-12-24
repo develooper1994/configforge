@@ -104,6 +104,62 @@ func TestLoadRefusals(t *testing.T) {
 }
 
 // The place is the file's line, and a secret's refusal says nothing of it.
+func TestLoadTables(t *testing.T) {
+	type path struct {
+		Name string
+		Max  uint8 `default:"10"`
+	}
+	type upstream struct {
+		Host string
+		Port uint16   `cf:",min=1" default:"80"`
+		Tags []string `default:"x"`
+		TLS  struct {
+			Key *string `cf:",secret"`
+		}
+		Path []path `cf:",optional"`
+	}
+	type balancer struct {
+		Upstream []upstream `cf:",min=1,max=2" doc:"the servers"`
+		Spare    []path     `cf:",optional"`
+	}
+	load := func(text string) (b balancer, err error) {
+		file := filepath.Join(t.TempDir(), "b.json")
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return b, LoadFrom(&b, New().File("file", RankUserFile, file).Unknown(UnknownReject))
+	}
+	got, err := load(`{"upstream":[{"host":"a","tags":["p","q"],"tls":{"key":"k"},
+		"path":[{"name":"/"},{"name":"/x","max":3}]},{"host":"b","port":9}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "k"
+	first := upstream{Host: "a", Port: 80, Tags: []string{"p", "q"}, Path: []path{{"/", 10}, {"/x", 3}}}
+	first.TLS.Key = &key
+	want := balancer{Upstream: []upstream{first, {Host: "b", Port: 9, Tags: []string{"x"}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+	for text, key := range map[string]string{
+		`{"upstream":[{"host":"a"},{}]}`:                             "upstream.1.host",
+		`{"upstream":[{"host":"a","port":0}]}`:                       "upstream.0.port",
+		`{"upstream":[{"host":"a","path":[{"name":"","max":256}]}]}`: "upstream.0.path.0.max",
+		`{"upstream":[{"host":"a","hots":1}]}`:                       "upstream.0.hots",
+		`{"upstream":[{"host":"a"},{"host":"b"},{"host":"c"}]}`:      "upstream.count",
+		`{}`: "upstream.count",
+	} {
+		var e *Error
+		if _, err := load(text); !errors.As(err, &e) || e.Key != key {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	full := balancer{Upstream: []upstream{{Host: "a"}}}
+	if err := LoadFrom(&full, New()); err == nil {
+		t.Error("a list of tables with a default")
+	}
+}
+
 func TestLoadPlace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app.ini")
 	if err := os.WriteFile(path, []byte("a = 1\npeer = hunter2\n"), 0o600); err != nil {

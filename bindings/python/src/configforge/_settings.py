@@ -285,16 +285,20 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
             yield _field(cls, f, hints[f.name], prefix)
 
 
-def _define(builder: Builder, cls: type[Any], prefix: str) -> None:
+def _define(builder: Builder, cls: type[Any], prefix: str,
+            within: tuple[type[Any], ...] = ()) -> None:
+    if cls in within:
+        raise TypeError(f"{prefix.rstrip('.*')}: a {cls.__name__} inside itself")
+    within = (*within, cls)
     for f in _fields(cls, prefix):
         if f.section is not None and f.is_list:
             if f.flags or f.doc or f.min is not None or f.max is not None:
                 builder._define_scalar(f.key + ".count", int, None, f.flags, f.min or 0, f.max,
                                        None, f.doc, None, None)
-            _define(builder, f.section, f.key + ".*.")
+            _define(builder, f.section, f.key + ".*.", within)
             continue
         if f.section is not None:
-            _define(builder, f.section, f.key + ".")
+            _define(builder, f.section, f.key + ".", within)
             continue
         assert f.kind is not None
         text = f.to_text or (lambda v: v)

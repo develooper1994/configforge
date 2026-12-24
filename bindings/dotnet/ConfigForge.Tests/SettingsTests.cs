@@ -222,6 +222,82 @@ public class SettingsTests
         Assert.Equal("definition", Assert.Throws<ConfigForgeException>(() => new Builder().Load<Outside>()).Name);
     }
 
+    public sealed record Path(string Name, [property: Range(1, 100)] int Max = 10);
+
+    public sealed class Upstream
+    {
+        public required string Host { get; set; }
+        [Range(1, 65535)]
+        public ushort Port { get; set; } = 80;
+        public List<string> Tags { get; set; } = ["x"];
+        public IReadOnlyList<Path> Paths { get; set; } = [];
+        [Secret]
+        public string? Key { get; set; }
+        public Server Admin { get; set; } = new();
+    }
+
+    public sealed class Balancer
+    {
+        [MinLength(1), MaxLength(2), Description("The servers")]
+        public required List<Upstream> Upstream { get; set; }
+        public Path[]? Spare { get; set; }
+        public List<Path> Other { get; set; } = [];
+    }
+
+    private sealed class Full
+    {
+        public List<Path> Up { get; set; } = [new Path("/")];
+    }
+
+    private static Balancer Balance(string text)
+    {
+        string file = System.IO.Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file + ".json", text);
+            return new Builder().File("file", Rank.UserFile, file + ".json").Unknown(UnknownPolicy.Reject).Load<Balancer>();
+        }
+        finally
+        {
+            File.Delete(file);
+            File.Delete(file + ".json");
+        }
+    }
+
+    [Fact]
+    public void ListsOfTables()
+    {
+        Balancer b = Balance("""
+            {"upstream": [{"host": "a", "tags": ["p", "q"], "key": "k", "admin": {"port": 7},
+                           "paths": [{"name": "/"}, {"name": "/x", "max": 3}]},
+                          {"host": "b", "port": 9}]}
+            """);
+        Assert.Equal(2, b.Upstream.Count);
+        Upstream a = b.Upstream[0];
+        Assert.Equal(("a", (ushort)80, "k", (ushort)7, "0.0.0.0"), (a.Host, a.Port, a.Key, a.Admin.Port, a.Admin.Host));
+        Assert.Equal(["p", "q"], a.Tags);
+        Assert.Equal([new Path("/"), new Path("/x", 3)], a.Paths);
+        Assert.Equal(("b", (ushort)9), (b.Upstream[1].Host, b.Upstream[1].Port));
+        Assert.Equal(["x"], b.Upstream[1].Tags);
+        Assert.Empty(b.Upstream[1].Paths);
+        Assert.Null(b.Spare);
+        Assert.Empty(b.Other);
+    }
+
+    [Theory]
+    [InlineData("""{"upstream": [{"host": "a"}, {}]}""", "upstream.1.host")]
+    [InlineData("""{"upstream": [{"host": "a", "port": 0}]}""", "upstream.0.port")]
+    [InlineData("""{"upstream": [{"host": "a", "paths": [{"name": "", "max": 101}]}]}""", "upstream.0.paths.0.max")]
+    [InlineData("""{"upstream": [{"host": "a", "hots": 1}]}""", "upstream.0.hots")]
+    [InlineData("""{"upstream": []}""", "upstream.count")]
+    [InlineData("{}", "upstream.count")]
+    public void TablesThatAreRefused(string text, string key) =>
+        Assert.Equal(key, Assert.Throws<ConfigForgeException>(() => Balance(text)).Key);
+
+    [Fact]
+    public void TablesHaveNoDefault() =>
+        Assert.Contains("empty", Assert.Throws<ArgumentException>(() => new Builder().Load<Full>()).Message, StringComparison.Ordinal);
+
     [Fact]
     public void OneCall()
     {

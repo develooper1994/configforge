@@ -415,6 +415,11 @@ class Upstream:
 
 
 @dataclasses.dataclass
+class Tree:
+    each: list[Tree] = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass
 class Balancer:
     upstream: Annotated[list[Upstream], cf.Range(1, 2), cf.Doc("The servers.")]
     spare: Optional[list[Path]] = None  # noqa: UP045
@@ -582,6 +587,8 @@ class Loading(unittest.TestCase):
 
         with self.assertRaises(TypeError):
             cf.load(Full, builder=cf.Builder())
+        with self.assertRaisesRegex(TypeError, "each: a Tree inside itself"):
+            cf.load(Tree, builder=cf.Builder())
 
     def test_the_ends_of_a_lists_range_may_be_equal(self):
         @dataclasses.dataclass

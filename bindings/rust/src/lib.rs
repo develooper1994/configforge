@@ -43,7 +43,8 @@ pub use settings::{load, load_from, NoDefault, NoRange, Secret, Setting, Setting
 #[doc(hidden)]
 pub mod made {
     pub use crate::settings::{
-        define_section, define_single, doc_of, key_of, not_among, read_single, Number, Spec,
+        define_list, define_section, define_single, define_tables, doc_of, key_of, not_among,
+        read_list, read_single, read_tables, within, Element, Number, Spec,
     };
     pub use crate::DefValue;
 }
@@ -906,6 +907,11 @@ impl Builder {
     /// Refuse, at `create`, a definition that cannot be handed over.
     fn refuse(&mut self, e: Error) {
         self.keep.refused.get_or_insert(e);
+    }
+
+    /// Whether `create` will refuse for a reason that is known already.
+    fn is_refused(&self) -> bool {
+        self.keep.refused.is_some()
     }
 
     /// A full definition ([`Def`]).

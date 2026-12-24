@@ -30,6 +30,10 @@ struct Server {
     [[=cf::in(1, 65535), =Elsewhere{}]] int port = 8080;
     std::chrono::seconds                 timeout = std::chrono::seconds(30);
 };
+struct Mirror {
+    std::string                          url;
+    int                                  weight = 1;
+};
 struct Settings {
     [[=cf::secret]] std::string          token;
     Server                               server;
@@ -37,6 +41,7 @@ struct Settings {
     Level                                level = Level::info;
     std::optional<int>                   workers;
     std::vector<int>                     ports = {80, 443};
+    [[=cf::in(0, 2)]] std::vector<Mirror> mirrors = {};
 };
 // clang-format on
 
@@ -72,6 +77,15 @@ int main() {
           "what is set, and a CF_FIELDS where there is one");
     check(!from({{"token", "t"}, {"server.port", "0"}}, s, err), "an annotated range");
     check_text(err.key(), "server.port", "is the key's");
+
+    check(s.mirrors.empty(), "a list of tables is empty");
+    check(from({{"token", "t"}, {"mirrors.0.url", "u"}, {"mirrors.count", "1"}}, s,
+               err) &&
+              s.mirrors.size() == 1 && s.mirrors[0].url == "u" &&
+              s.mirrors[0].weight == 1,
+          "and one when there is one");
+    check(!from({{"token", "t"}, {"mirrors.count", "1"}}, s, err), "a table's own");
+    check_text(err.key(), "mirrors.0.url", "contract");
 
     const cf::Contract<Settings> contract;
     const cf_pair                token = {"token", "hunter2"};
