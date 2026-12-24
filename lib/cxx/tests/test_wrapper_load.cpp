@@ -341,8 +341,7 @@ static void test_modern() {
     check(from({{"workers", "8"}, {"level", "debug"}, {"dir", "/t\xc3\xbc"}}, m, err),
           err.message());
     check(m.workers == 8 && m.level == app::Level::debug, "what is set");
-    const auto u = m.dir.u8string();
-    check(std::string(u.begin(), u.end()) == "/t\xc3\xbc", "a path is UTF-8");
+    check(m.dir.wstring() == L"/t\u00fc", "a path is UTF-8");
     refused<Modern>({{"workers", "65"}}, "workers", "64");
 }
 #endif

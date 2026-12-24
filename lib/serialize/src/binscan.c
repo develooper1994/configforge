@@ -326,10 +326,9 @@ void cfi_seen_keep(const cfi_bin* s, cfi_seen* t, const char* p, size_t n) {
 void cfi_seen_get(const cfi_bin* s, const cfi_seen* t, size_t i, const char** p,
                   size_t* n) {
     *n = t->is[i].n;
-    if (*n == 0u) {
-        *p = ""; /* the pool may have no byte yet */
-    } else if (cfi_streamed(s->v.w)) {
-        *p = &t->pool.p[t->is[i].at];
+    if (cfi_streamed(s->v.w)) {
+        /* no pool before the first text */
+        *p = (t->pool.p != NULL) ? &t->pool.p[t->is[i].at] : "";
     } else {
         *p = (const char*)&s->v.base[t->is[i].at];
     }
