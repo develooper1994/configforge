@@ -351,7 +351,8 @@ class Builder:
                     min: float = 0, max: float = 0,
                     allowed: Sequence[str] | None = None,
                     aliases: Sequence[str] | None = None,
-                    policy: Sequence[str] | None = None) -> Builder:
+                    policy: Sequence[str] | None = None,
+                    doc: str | None = None, _unit: int | None = None) -> Builder:
         """Declare a scalar list; defaults are copied, and ``[]`` is an
         empty default. ``append`` combines lower-precedence lists.
         ``separator=""`` disables environment splitting. Numeric bounds
@@ -376,6 +377,8 @@ class Builder:
         d.flags = n.fit(flags, ctypes.c_uint)
         d.list_mode = n.LIST_APPEND if append else n.LIST_REPLACE
         d.list_separator = encoded_separator
+        d.description = self._keep.s(doc)
+        d.unit = _unit
         if min != max:
             if element_type is int:
                 if not isinstance(min, int) or not isinstance(max, int):
@@ -419,6 +422,45 @@ class Builder:
             d.list_default_count = len(default)
         n.lib.cf_builder_define(raw, ctypes.byref(d))
         return self
+
+    def _define_scalar(self, key: str, kind: type, default: Scalar | None, flags: int,
+                       lo: float | None, hi: float | None,
+                       allowed: Sequence[str] | None, doc: str | None,
+                       unit: int | None) -> None:
+        """One scalar with all a dataclass's field says of it."""
+        kinds = {bool: n.TYPE_BOOL, int: n.TYPE_INT, float: n.TYPE_REAL, str: n.TYPE_TEXT}
+        if kind is float and not n.HAVE_REAL:
+            raise RuntimeError("this libconfigforge was built without reals")
+        d = n.cf_def()
+        n.lib.cf_def_init_sized(ctypes.byref(d), ctypes.sizeof(d), kinds[kind],
+                                self._keep.s(key))
+        d.flags = n.fit(flags, ctypes.c_uint)
+        d.description = self._keep.s(doc)
+        d.unit = unit
+        if lo is not None or hi is not None:
+            d.has_range = 1
+            if kind is int:
+                d.imin = n.fit(-(1 << 63) if lo is None else int(lo), ctypes.c_int64)
+                d.imax = n.fit((1 << 63) - 1 if hi is None else int(hi), ctypes.c_int64)
+            else:
+                d.rmin = float("-inf") if lo is None else float(lo)
+                d.rmax = float("inf") if hi is None else float(hi)
+        if allowed is not None:
+            d.allowed = self._keep.argv(allowed)
+        if default is not None:
+            d.has_default = 1
+            d.default_value.type = kinds[kind]
+            if kind is bool:
+                d.default_value.u.b = int(default)
+            elif kind is int:
+                d.default_value.u.i = n.fit(int(default), ctypes.c_int64)
+            elif kind is float:
+                d.default_value.u.r = float(default)
+            else:
+                text = self._keep.b(str(default).encode("utf-8"))
+                d.default_value.u.t.p = text
+                d.default_value.u.t.n = len(text)
+        n.lib.cf_builder_define(self._live(), ctypes.byref(d))
 
     def schema(self, text: str, name: str = "<schema>") -> Builder:
         """The contract from a JSON Schema's text, as the library reads one
@@ -762,6 +804,15 @@ class Config(collections.abc.Mapping):
         if not raw:
             raise Error._from(e)
         return Config(raw, (self._keep, keep))
+
+    def __enter__(self) -> Config:  # noqa: PYI034 - typing_extensions is no dependency
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        """Lets the snapshot go, its secrets wiped; it is empty after."""
+        raw, self._c = self._c, None
+        if raw:
+            n.lib.cf_config_free(raw)
 
     def __repr__(self) -> str:
         return f"<configforge.Config {len(self)} keys, digest {self.digest:016x}>"

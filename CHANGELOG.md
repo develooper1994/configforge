@@ -3,6 +3,17 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.5.0 — unreleased
+
+### Added
+
+- Python: `cf.load(Settings, app="myapp")` fills a plain dataclass in one call. A field's name is its key and its default the default; `Annotated[int, cf.Range(1, 65535)]`, `cf.Secret` and `cf.Doc`, `Literal`, `Enum`, `Optional`, `list`, `pathlib.Path` and `timedelta` are read; a `Config` is a context manager (Y-51, D-256)
+
+### Changed
+
+- `cf_feed_mem`, `cf_feed_file`, `cf_codec_decode_stream` and `cf_format_reads`, experimental in 2.4, are promised unchanged (D-259)
+- Python: a dataclass field without `setting()` takes its name as its key, where `define` and `read` refused it (Y-51)
+
 ## 2.4.0 — unreleased
 
 ### Added

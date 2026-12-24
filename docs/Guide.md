@@ -2712,6 +2712,38 @@ class Settings:
 settings = cf.read(cf.define(cf.Builder.app("myapp"), Settings).create(), Settings)
 ```
 
+A plain dataclass is enough, and `cf.load` is the one call (D-256):
+
+```python
+@dataclass
+class Server:
+    port: Annotated[int, cf.Range(1, 65535), cf.Doc("The port to listen on.")] = 8080
+    timeout: datetime.timedelta = datetime.timedelta(seconds=30)
+
+@dataclass
+class Settings:
+    token: Annotated[str, cf.Secret]            # no default: required
+    server: Server = field(default_factory=Server)
+    log: Literal["debug", "info", "warn"] = "info"
+    workers: int | None = None
+
+settings = cf.load(Settings, app="myapp")       # settings.server.port
+```
+
+A field's name is its key, its default the default, and a nested dataclass
+a section (`server.port`). A field without a default is required, and an
+`Optional` one is `None` when unset. A field is a `bool`, `int`, `float` or
+`str`; a `Literal` of texts or an `Enum` (its values when they are texts,
+its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
+written `1h30m`; or a `list` of one of them. The library checks all of it,
+so a refusal has the key and the place it always had, and a type the
+contract cannot hold is a `TypeError` that names the field. `load` reads
+the command line, the environment and the defaults, and refuses a key the
+dataclass does not have; `cf.load(Settings, builder=b)` takes a builder of
+the program's own instead, with its files. A `Config` is a context manager:
+its snapshot, secrets with it, is gone when the block ends.
+`examples/python/settings.py` is the whole program.
+
 `define` is one spelling for every scalar type (D-74): the type is the
 default's, or the one named with `type=`, and the library checks the
 rest, through `cf_builder_key`: a default of another type is refused at

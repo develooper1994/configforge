@@ -268,6 +268,7 @@ gets reopened every six months.
 | [D-256](decisions/D-256.md) | One struct, one call: the program's own type is the contract, in each language's own way | bindings, C++, C | **Decided** |
 | [D-257](decisions/D-257.md) | Documents combined and split by their values | configforge-codec | **Decided** |
 | [D-258](decisions/D-258.md) | The readers' runs are the library's own, not a table's | P-3 | **Decided**; amends D-250 and D-101. |
+| [D-259](decisions/D-259.md) | 2.5.0 promises the four functions that were experimental in 2.4 | — | Built: no card (the version that opens 2.5.0). |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

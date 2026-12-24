@@ -31,6 +31,7 @@ cf_codec_compose_sized
 cf_codec_count
 cf_codec_decode
 cf_codec_decode_insitu
+cf_codec_decode_stream
 cf_codec_detect
 cf_codec_kind
 cf_codec_select
@@ -68,6 +69,8 @@ cf_error_place
 cf_error_place_at
 cf_error_set
 cf_error_set_long
+cf_feed_file
+cf_feed_mem
 cf_file_options_init
 cf_file_replace
 cf_file_writer_close
@@ -82,6 +85,7 @@ cf_format_holds
 cf_format_limits
 cf_format_of_path
 cf_format_option
+cf_format_reads
 cf_inspect_file
 cf_key_valid
 cf_lazy_count

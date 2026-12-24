@@ -1915,7 +1915,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; the binding's tests on the oldest and newest Python CI has.
 * **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Python.
-* **notes**: empty.
+* **notes**: built as decided. A field without a name of its own changed one expectation: `test_a_field_without_a_key` held that a plain field is refused, which is what D-256 decides otherwise. A list's `Range` has both ends, since `define_list` takes no open one. A list given as single elements (`hosts.0`) needs its `hosts.count` too, as in every binding. `Annotated` is Python 3.9's and `int | None` 3.10's; the binding itself still runs on 3.8, with `Optional` and without `Annotated`.
 
 <a id="y-52"></a>
 ## Y-52 - Rust: `load::<Settings>`, nested structs and serde as a feature (D-256)

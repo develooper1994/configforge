@@ -100,6 +100,7 @@ cf_codec_compose_sized
 cf_codec_count
 cf_codec_decode
 cf_codec_decode_insitu
+cf_codec_decode_stream
 cf_codec_detect
 cf_codec_kind
 cf_codec_select
@@ -171,6 +172,8 @@ cf_explain_json
 cf_extensions_parse
 cf_feature_at
 cf_feature_count
+cf_feed_file
+cf_feed_mem
 cf_file_options_init
 cf_file_replace
 cf_file_source_options_init
@@ -192,6 +195,7 @@ cf_format_holds
 cf_format_limits
 cf_format_of_path
 cf_format_option
+cf_format_reads
 cf_get_bool
 cf_get_int
 cf_get_number_text

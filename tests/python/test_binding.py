@@ -5,15 +5,21 @@ the key; explain; derive; the dataclass contract; and Live.
     CONFIGFORGE_LIB=<libconfigforge> python3 test_binding.py <bindings/python/src> <workdir>
 """
 
+from __future__ import annotations
+
 import dataclasses
+import datetime
+import enum
 import json
 import logging
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from typing import Annotated, List, Literal, Optional, Union
 from unittest import mock
 
 sys.path.insert(0, sys.argv.pop(1))
@@ -331,13 +337,150 @@ class Dataclasses(unittest.TestCase):
         self.assertNotIn("MARKER", str(db))
         self.assertEqual(db.password, "MARKER-ALPHA-7731", "the value itself is kept")
 
-    def test_a_field_without_a_key(self):
+    def test_the_field_is_its_key(self):
+        # Before 2.5.0 a field without setting() was refused.
         @dataclasses.dataclass
-        class Bad:
+        class Plain:
             x: int = 3
 
+        cfg = cf.define(cf.Builder().memory("m", rank.USER_FILE, {"x": "4"}), Plain).create()
+        self.assertEqual(cf.read(cfg, Plain), Plain(4))
+
+
+class Level(enum.Enum):
+    DEBUG = "debug"
+    INFO = "info"
+
+
+class Colour(enum.Enum):
+    RED = 1
+    GREEN = 2
+
+
+@dataclasses.dataclass
+class Tls:
+    cert: pathlib.Path | None = None
+    enabled: bool = False
+
+
+@dataclasses.dataclass
+class Web:
+    port: Annotated[int, cf.Range(1, 65535), cf.Doc("The port to listen on.")] = 8080
+    ratio: Annotated[float, cf.Range(min=0.0)] = 0.5
+    timeout: datetime.timedelta = datetime.timedelta(seconds=30)
+    tls: Tls = dataclasses.field(default_factory=Tls)
+
+
+@dataclasses.dataclass
+class Whole:
+    token: Annotated[str, cf.Secret]
+    web: Web = dataclasses.field(default_factory=Web)
+    mode: Literal["fast", "safe"] = "safe"
+    level: Level = Level.INFO
+    colour: Colour = Colour.RED
+    hosts: list[str] = dataclasses.field(default_factory=lambda: ["a"])
+    ports: Annotated[list[int], cf.Range(1, 9)] = dataclasses.field(default_factory=list)
+    levels: list[Level] = dataclasses.field(default_factory=lambda: [Level.DEBUG])
+    limit: int | None = None
+    label: str | None = "none given"
+
+
+def of(values):
+    return cf.Builder().memory("m", rank.USER_FILE, values)
+
+
+class Loading(unittest.TestCase):
+    maxDiff = None
+
+    def test_the_defaults_are_the_fields(self):
+        s = cf.load(Whole, builder=of({"token": "t"}))
+        self.assertEqual(s, Whole("t"))
+        self.assertIsNone(s.limit)
+        self.assertEqual(s.web.timeout, datetime.timedelta(seconds=30))
+
+    def test_every_type_is_read(self):
+        s = cf.load(Whole, builder=of({
+            "token": "t", "web.port": "81", "web.ratio": "2.5", "web.timeout": "1h30m",
+            "web.tls.cert": "/etc/x.pem", "web.tls.enabled": "true", "mode": "fast",
+            "level": "debug", "colour": "GREEN", "hosts.count": "2", "hosts.0": "b", "hosts.1": "c",
+            "ports.count": "1", "ports.0": "7", "levels.0": "info", "limit": "5", "label": "L"}))
+        self.assertEqual(s, Whole(
+            "t", Web(81, 2.5, datetime.timedelta(hours=1, minutes=30),
+                     Tls(pathlib.Path("/etc/x.pem"), True)),
+            "fast", Level.DEBUG, Colour.GREEN, ["b", "c"], [7], [Level.INFO], 5, "L"))
+        self.assertIsInstance(s.web.tls.cert, pathlib.Path)
+
+    def test_what_is_refused_names_its_key(self):
+        for key, value in (("web.port", "0"), ("web.port", "x"), ("web.ratio", "-1"),
+                           ("web.timeout", "soon"), ("mode", "slow"), ("level", "INFO"),
+                           ("colour", "2"), ("limit", "many"), ("web.tls.enabled", "perhaps")):
+            with self.subTest(key=key, value=value), self.assertRaises(cf.Error) as e:
+                cf.load(Whole, builder=of({"token": "t", key: value}))
+            self.assertEqual(e.exception.key, key)
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Whole, builder=of({"token": "t", "ports.count": "1", "ports.0": "10"}))
+        self.assertTrue(e.exception.key.startswith("ports"))
+
+    def test_a_field_without_a_default_is_required(self):
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Whole, builder=cf.Builder())
+        self.assertEqual(e.exception.key, "token")
+
+    def test_a_secret_is_shown_nowhere(self):
+        s = cf.load(Whole, builder=of({"token": "MARKER-3391"}))
+        self.assertEqual(s.token, "MARKER-3391")
+        self.assertNotIn("MARKER", repr(s))
+        cfg = cf.define(of({"token": "MARKER-3391"}), Whole).create()
+        self.assertNotIn("MARKER", cfg.explain("token") + cfg.inspect())
+
+    def test_the_command_line_and_the_environment(self):
+        with mock.patch.dict(os.environ, {"LOADED_WEB__PORT": "82", "LOADED_TOKEN": "e"}):
+            s = cf.load(Whole, app="loaded", argv=["loaded", "--web.port=83"])
+        self.assertEqual((s.token, s.web.port), ("e", 83))
+        with self.assertRaises(cf.Error):
+            cf.load(Whole, app="loaded", argv=["loaded", "--token=t", "--web.prot=83"])
         with self.assertRaises(TypeError):
-            cf.define(cf.Builder(), Bad)
+            cf.load(Whole, app="loaded", builder=cf.Builder())
+
+    def test_a_type_the_contract_cannot_hold(self):
+        def one(tp, default=dataclasses.MISSING):
+            f = dataclasses.field() if default is dataclasses.MISSING else dataclasses.field(default=default)
+            return dataclasses.make_dataclass("One", [("x", tp, f)])
+
+        for tp in (dict, bytes, Union[int, str], List[List[int]], list, Literal[1, 2],
+                   Optional[Tls], Annotated[int, cf.Secret], Annotated[str, cf.Range(1, 2)],
+                   Annotated[List[int], cf.Range(1)]):
+            with self.subTest(tp=tp), self.assertRaises(TypeError) as e:
+                cf.load(one(tp), builder=cf.Builder())
+            self.assertIn("One.x", str(e.exception))
+        with self.assertRaises(ValueError):
+            cf.load(one(datetime.timedelta, datetime.timedelta(microseconds=1)), builder=cf.Builder())
+        with self.assertRaises(TypeError):
+            cf.load(int, builder=cf.Builder())
+
+    def test_a_default_outside_the_contract(self):
+        @dataclasses.dataclass
+        class Off:
+            x: Annotated[int, cf.Range(1, 5)] = 9
+
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Off, builder=cf.Builder())
+        self.assertEqual(e.exception.key, "x")
+
+    def test_a_list_is_new_each_time(self):
+        a, b = (cf.load(Whole, builder=of({"token": "t"})) for _ in range(2))
+        a.hosts.append("z")
+        self.assertEqual(b.hosts, ["a"])
+
+    def test_the_doc_is_the_contracts(self):
+        cfg = cf.define(of({"token": "t"}), Whole).create()
+        self.assertIn("The port to listen on.", cfg.schema("t"))
+
+    def test_a_config_ends_with_its_block(self):
+        with of({"a": "1"}).create() as cfg:
+            self.assertEqual(cfg["a"], 1)
+        self.assertNotIn("a", cfg)
+        self.assertEqual(cfg.keys(), [])
 
 
 class Reloading(unittest.TestCase):

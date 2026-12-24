@@ -78,8 +78,8 @@ typedef struct cf_feed_memory {
    would a file. It reads its bytes once. Returns &m->feed, or NULL for a
    NULL `m`.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n,
-                                           const char* name);
+CF_API cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n,
+                            const char* name);
 
 /* A feed over an open file: `file` is a FILE* opened for reading, passed
    as void* so that this header needs no <stdio.h> (as cf_platform_fopen
@@ -87,7 +87,7 @@ CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, siz
    where it stands. In a build with no stdio the first read fails with
    CF_E_CAPABILITY.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 4) void cf_feed_file(cf_feed* f, void* file, const char* name);
+CF_API void cf_feed_file(cf_feed* f, void* file, const char* name);
 
 /* How many bytes a reader skips at the start of a document: 3 when it
    begins with a UTF-8 byte order mark (EF BB BF), else 0. A mark is not
@@ -504,8 +504,9 @@ CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf,
    refusal; the feed has been read up to the failure. A feed is read once:
    a TOML array of tables reopened after another table, which a whole read
    takes, is refused. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream(
-    const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in,
+                                                   const cf_doc_sink* out,
+                                                   cf_error*          err);
 
 #if CF_INTERNAL_API
 /* The file at `path` opened as a feed, and closed again (D-174). */
@@ -617,8 +618,7 @@ CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds)
    whether or not this build has its codec; CF_FALSE, *reads untouched, for
    a name this library does not know. (2.4)
    Guarantee: strong. `reads` is written only on success. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format,
-                                                           unsigned*   reads);
+CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 
 /* CF_TRUE and the limits of the reader of the format called `format`:
    *max_path the longest joined path of names (dots counted) to a table,

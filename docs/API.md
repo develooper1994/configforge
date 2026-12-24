@@ -6680,10 +6680,8 @@ Implementation: [`cf_blob_mem` (lib/serialize/src/blob.c)](https://github.com/de
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n, const char* name);
+CF_API cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n, const char* name);
 ```
-
-Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_feed_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L48).
 
@@ -6694,10 +6692,8 @@ NULL `m`.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 4) void cf_feed_file(cf_feed* f, void* file, const char* name);
+CF_API void cf_feed_file(cf_feed* f, void* file, const char* name);
 ```
-
-Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_feed_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L89).
 
@@ -6974,10 +6970,8 @@ Guarantee: basic. `buf` is changed; `out` may have been given the
 events before the refusal.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream( const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error*          err);
 ```
-
-Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L348).
 
@@ -7141,10 +7135,8 @@ name it does not know. (1.8)
 Guarantee: strong. `holds` is written only on success.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format, unsigned*   reads);
+CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 ```
-
-Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L508).
 
