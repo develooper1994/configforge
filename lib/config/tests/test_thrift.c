@@ -252,6 +252,19 @@ static void senseless(const char* structs, const char* words) {
     cf_error_clear(&err);
 }
 
+/* A schema in which no struct has a field. */
+static void test_no_fields(void) {
+    static const char schema[] = "{\"structs\":[{\"name\":\"M\",\"fields\":[]}]}";
+    cf_codec_schema   s        = named(COMPACT, schema, sizeof schema - 1u, "M");
+    cf_error          err      = CF_ERROR_INIT;
+    cf_codec          c;
+
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    READS(&c, "\x00", "{}\n");
+    REFUSED(&c, "\x15\x02\x00", "a field numbered 1");
+    cf_error_clear(&err);
+}
+
 #define M(fields) "{\"name\":\"M\",\"fields\":[" fields "]}"
 
 static void test_schemas(void) {
@@ -408,6 +421,7 @@ int main(void) {
     test_costs();
     test_schemas();
     test_types();
+    test_no_fields();
     test_no_storage();
     test_config();
 #else
