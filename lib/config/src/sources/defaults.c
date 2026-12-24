@@ -50,6 +50,12 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
         if (d == NULL || !d->has_default) {
             continue;
         }
+        if (cfi_member_key(d->key)) {
+            if (!defaults_utf8(ks, d->key, &d->default_value)) {
+                return CF_FALSE;
+            }
+            continue; /* one for each element there is: cfi_members_defaults */
+        }
         if (d->list_mode != CF_LIST_NONE) {
             char     key[CF_KEY_MAX];
             cf_value count;

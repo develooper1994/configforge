@@ -41,6 +41,9 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
 * **A program's own check in the contract** ([C-49](plan/C-change-2.md#c-49), D-269). A
   function on a definition, asked where the range is, whose refusal has the key
   and the place; Python's `Check` and Rust's `Def::check` are it.
+* **A contract for a table in a list** ([C-50](plan/C-change-2.md#c-50), D-270).
+  `upstream.*.host` is defined once and holds in every element: its type, range,
+  default, whether it is required, and which members there may be.
 
 ## Ideas
 

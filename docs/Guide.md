@@ -726,6 +726,39 @@ finds a default an upgrade changed (CFD017). Images and
 full Report Replay are resolved bases, so reloading one does not append
 the program's defaults again.
 
+### A list of tables
+
+A definition with `*` where the index is holds in every table of the list
+(D-270):
+
+```c
+cf_builder_text(b, "upstream.*.host", NULL, CF_REQUIRED);
+cf_builder_int (b, "upstream.*.port", 80, 1, 65535, 0);
+```
+
+```toml
+[[upstream]]
+host = "10.0.0.1"
+
+[[upstream]]
+host = "10.0.0.2"
+port = 8080
+```
+
+`cf_get_int(cfg, "upstream.0.port", 0)` is 80. A table without a host is
+refused as `'upstream.1.host' is required`, and one with a `prt` as an unknown
+key, near `upstream.*.port`, where unknown keys are refused. The length is
+defined with the members, so `upstream.count` needs no definition. A program
+reads the tables in order with `cf_array_count` and `cf_array_key`.
+
+The whole list is that of the source that has its length: a file above another
+replaces the list, and no member of a table comes from the table of the same
+number below. A source above that one changes one member with its key,
+`--upstream.0.port=9` or `APP_UPSTREAM__0__PORT=9`. A member is one value or, as
+`upstream.*.path.*.name`, in a list of tables again; a list of values in a table
+is under an open prefix, `cf_builder_open(b, "upstream.*.tags")`. In a schema the
+list is an array whose items are an object.
+
 ### Which keys the program reads
 
 `cf_builder_track_reads(b)` makes the configuration record each key the

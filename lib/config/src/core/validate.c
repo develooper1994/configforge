@@ -431,9 +431,9 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
 
 /* Refuse a candidate: rejected, with its reason and its kind, and the
    whole construction failed when the definition is strict. */
-static cf_bool reject(cf_keyspace* ks, const cf_def* d, cf_candidate* c,
-                      const char* why, cf_refusal kind, cf_apply_report* rep,
-                      cf_error* err) {
+static cf_bool reject(cf_keyspace* ks, const cf_def* d, const cf_entry* e,
+                      cf_candidate* c, const char* why, cf_refusal kind,
+                      cf_apply_report* rep, cf_error* err) {
     char* stored = cf_arena_dup(ks->arena, why, strlen(why));
     c->outcome   = CF_OUT_REJECTED;
     c->flags =
@@ -441,9 +441,10 @@ static cf_bool reject(cf_keyspace* ks, const cf_def* d, cf_candidate* c,
     c->reason = (stored != NULL) ? stored : "invalid";
     ++rep->rejected;
     if (d == NULL || d->on_invalid == CF_INVALID_STRICT) {
-        cf_error_set(err, CF_E_VALIDATE, (d != NULL) ? d->key : NULL,
-                     (c->at != NULL) ? c->at : "", "%s: %s", (d != NULL) ? d->key : "",
-                     c->reason);
+        /* A member of a table in a list is named with its element's index. */
+        const char* key = (d == NULL) ? NULL : cfi_member_key(d->key) ? e->key : d->key;
+        cf_error_set(err, CF_E_VALIDATE, key, (c->at != NULL) ? c->at : "", "%s: %s",
+                     (key != NULL) ? key : "", c->reason);
         if (kind == CF_REFUSAL_NUMBER) {
             cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
         }
@@ -470,7 +471,7 @@ static cf_bool apply_entry(cf_keyspace* ks, const cf_def* d, cf_entry* e,
         if (why == NULL) {
             why = apply_candidate(ks, d, c, rep, reason, sizeof reason, &kind);
         }
-        if (why != NULL && !reject(ks, d, c, why, kind, rep, err)) {
+        if (why != NULL && !reject(ks, d, e, c, why, kind, rep, err)) {
             if (!cfi_errors_keep(errors, err)) {
                 return CF_FALSE;
             }
@@ -882,7 +883,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         c->flags &= ~(unsigned)CF_CAND_EXPANDING;
         if (missing != CF_FALSE) {
             kind = CF_REFUSAL_NO_VALUE;
-            if (!reject(x->ks, d, c, cf_refusal_text(kind), kind, x->rep, x->err)) {
+            if (!reject(x->ks, d, e, c, cf_refusal_text(kind), kind, x->rep, x->err)) {
                 return CF_FALSE;
             }
             expand_next(e, c);
@@ -942,7 +943,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         if (why == NULL) {
             return CF_TRUE;
         }
-        if (!reject(x->ks, d, c, why, kind, x->rep, x->err)) {
+        if (!reject(x->ks, d, e, c, why, kind, x->rep, x->err)) {
             return CF_FALSE;
         }
         expand_next(e, c);
@@ -1520,6 +1521,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
     }
 
+    if (ds->tables != NULL && !ds->partial && !cfi_members_defaults(ks, ds, err)) {
+        return CF_FALSE;
+    }
+
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
         const cf_def* d;
@@ -1654,6 +1659,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
        before references are read: a value that names an element which
        was cut then fails as naming a key with no value, and does not
        read what a program asking for that key would not get. */
+    if (whole && ds->tables != NULL && !ds->partial) {
+        cfi_members_own(ks, ds);
+    }
     if (whole) {
         cut_arrays(ks, ds, names);
     }
@@ -1675,6 +1683,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         const cf_def*   d            = &ds->defs[i];
         const cf_entry* e            = cfi_ks_near(ks, d->key, strlen(d->key), &walk);
         cf_bool         list_default = CF_FALSE;
+        if (cfi_member_key(d->key)) {
+            continue; /* asked of each element, below */
+        }
         if (d->list_mode != CF_LIST_NONE) {
             char   key[CF_KEY_MAX];
             size_t n = cf_fmt(key, sizeof key, "%s.count", d->key);
@@ -1707,6 +1718,11 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
               cf_value_equal(&e->selected->value, &d->default_value)))) {
             ++report->defaults_used;
         }
+    }
+    if (whole && ds->tables != NULL && !ds->partial &&
+        !cfi_members_whole(ks, ds, (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
+                           report, errors, err)) {
+        return CF_FALSE;
     }
     /* A write has only the keys it writes; the rest of a relation is not
        here to be asked. */

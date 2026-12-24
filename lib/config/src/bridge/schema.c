@@ -27,7 +27,8 @@
  *   string    minLength, maxLength, enum (of strings), pattern (D-218, in a
  *             build with CF_WITH_PATTERN)
  *   boolean   -
- *   array     items, one schema, of the scalar types above: a list
+ *   array     items, one schema, of the scalar types above: a list; or an
+ *             object, a contract for each table of a list (D-270)
  *   root      $schema (2020-12 or 2019-09), $id, title
  *
  * The JSON is read by this library's own JSON reader (held to RFC 8259,
@@ -648,11 +649,10 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
             return sw_fail(w, s, "is an array without one schema for its items",
                            s->name, s->nlen);
         }
-        if (sn_text(sn_child(body, "type"), "array") ||
-            sn_text(sn_child(body, "type"), "object")) {
+        if (sn_text(sn_child(body, "type"), "array")) {
             return sw_fail(w, body,
-                           "is a list of lists or of tables, which a definition cannot "
-                           "describe; each element is its own key",
+                           "is a list of lists, which a definition cannot describe; "
+                           "each element is its own key",
                            s->name, s->nlen);
         }
         d.list_mode = CF_LIST_REPLACE;
@@ -1225,6 +1225,18 @@ static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
     return CF_TRUE;
 }
 
+/* The schema of a list's tables, or NULL for a property that is none. */
+static const snode* sw_tables(const snode* p) {
+    const snode* items =
+        sn_text(sn_child(p, "type"), "array") ? sn_child(p, "items") : NULL;
+
+    return ((items != NULL) && (items->kind == SN_OBJECT) &&
+            (sn_text(sn_child(items, "type"), "object") ||
+             (sn_child(items, "properties") != NULL)))
+               ? items
+               : NULL;
+}
+
 static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                          int depth) {
     static const char* const k_root[] = {"$schema",
@@ -1315,6 +1327,21 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         if (sn_text(sn_child(p, "type"), "object") ||
             sn_child(p, "properties") != NULL) {
             if (!sw_object(w, p, key, n, depth + 1)) {
+                return CF_FALSE;
+            }
+        } else if (sw_tables(p) != NULL) {
+            /* The tables of a list: their members are under "<key>.*". */
+            static const char* const k_tables[] = {"type", "items", NULL};
+
+            if (!sw_known(w, p, k_tables)) {
+                return CF_FALSE;
+            }
+            if ((n + 2u) >= CF_KEY_MAX) {
+                return sw_fail(w, p, "makes a key longer than CF_KEY_MAX", p->name,
+                               p->nlen);
+            }
+            (void)memcpy(&key[n], ".*", 3u);
+            if (!sw_object(w, sw_tables(p), key, n + 2u, depth + 1)) {
                 return CF_FALSE;
             }
         } else if (!sw_leaf(w, p, key, sw_required(s, p->name, p->nlen))) {

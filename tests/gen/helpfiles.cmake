@@ -57,6 +57,42 @@ foreach(lang man sample-toml sample-yaml)
   file(REMOVE "${file}")
 endforeach()
 
+# The tables of a list are a sample of one, commented out: without the "# "
+# it is a file that holds to the schema (D-270).
+set(tables "${CMAKE_CURRENT_LIST_DIR}/tables.schema.json")
+foreach(format toml yaml)
+  run(0
+      "${GEN}"
+      --schema
+      "${tables}"
+      --lang
+      "sample-${format}")
+  file(READ "${CMAKE_CURRENT_LIST_DIR}/golden_tables.${format}" expected)
+  if(NOT output STREQUAL expected)
+    message(FATAL_ERROR "sample-${format} of tables: ${output}")
+  endif()
+  if((format STREQUAL "toml" AND TOML) OR (format STREQUAL "yaml" AND YAML))
+    string(REPLACE "\n# " "\n" bare "\n${output}")
+    file(WRITE "${WORK}/tables.${format}" "${bare}")
+    run(0
+        "${GEN}"
+        check
+        --schema
+        "${tables}"
+        "${WORK}/tables.${format}")
+    file(REMOVE "${WORK}/tables.${format}")
+  endif()
+endforeach()
+run(0
+    "${GEN}"
+    --schema
+    "${tables}"
+    --lang
+    man)
+if(NOT output MATCHES "srv\\.up\\.<n>\\.path\\.<n>\\.max")
+  message(FATAL_ERROR "man of tables: ${output}")
+endif()
+
 run(0
     "${GEN}"
     --schema

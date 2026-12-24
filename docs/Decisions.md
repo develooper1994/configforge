@@ -289,6 +289,7 @@ gets reopened every six months.
 | [D-267](decisions/D-267.md) | The values that are named, and a copy without what is secret | configforge-codec | **Decided** |
 | [D-268](decisions/D-268.md) | A text that is a document, opened where one is named | configforge-codec | **Decided** |
 | [D-269](decisions/D-269.md) | A program's own check is a function on the definition, asked last | contract | **Decided** |
+| [D-270](decisions/D-270.md) | A member of a table in a list is defined once, with "*" for the index | contract | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

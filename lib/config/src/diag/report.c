@@ -413,7 +413,8 @@ static const cf_def* report_next_missing(const cf_keyspace* ks, const cf_defset*
         size_t        n = strlen(d->key);
 
         ++*index;
-        if ((d->flags & CF_REQUIRED) == 0 || cf_ks_find(ks, d->key, n) != NULL) {
+        if ((d->flags & CF_REQUIRED) == 0 || cfi_member_key(d->key) ||
+            cf_ks_find(ks, d->key, n) != NULL) {
             continue;
         }
         if (d->list_mode != CF_LIST_NONE) {
@@ -763,6 +764,39 @@ static const char* schema_next(const cf_defset* ds, const char* p, size_t plen,
     return NULL;
 }
 
+/* What is under that name, when it is the tables of a list: the key of a
+   member in them or the prefix that opens them, both as "<name>.*". NULL
+   when it is not; *open says whether a prefix opens them. */
+static const char* schema_tables(const schema_ctx* s, const char* name, size_t len,
+                                 cf_bool* open) {
+    const cf_defset* ds    = s->ds;
+    const char*      found = NULL;
+    size_t           i     = ds->sealed ? schema_lower(ds, name, len, '.') : 0;
+
+    *open = CF_FALSE;
+    for (; found == NULL && i < ds->count; ++i) {
+        const char* key = ds->defs[i].key;
+
+        if (schema_under(key, strlen(key), name, len) && key[len + 1u] == '*') {
+            found = key;
+        } else if (ds->sealed) {
+            break;
+        } else {
+            /* unsealed, they are in any order */
+        }
+    }
+    for (i = 0; i < ds->open_count; ++i) {
+        const char*  key = ds->open_prefixes[i];
+        const size_t n   = strlen(key);
+
+        if (schema_under(key, n, name, len) && key[len + 1u] == '*') {
+            found = key;
+            *open = (n == len + 2u) ? CF_TRUE : *open;
+        }
+    }
+    return found;
+}
+
 static void schema_indent(cf_sink* out, int depth) {
     int i;
     for (i = 0; i < depth; ++i) {
@@ -966,6 +1000,13 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         cf_sink_puts(out, ": ");
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
+        } else if (below && (key = schema_tables(s, bestkey, clen, &opened)) != NULL) {
+            cf_sink_puts(out, "{ \"type\": \"array\", \"items\": {\n");
+            schema_object(s, key, clen + 2u, (open || opened) ? CF_TRUE : CF_FALSE,
+                          depth + 2);
+            cf_sink_puts(out, "\n");
+            schema_indent(out, depth + 2);
+            cf_sink_puts(out, "} }");
         } else {
             cf_sink_puts(out, "{\n");
             schema_object(s, bestkey, clen, (open || opened) ? CF_TRUE : CF_FALSE,

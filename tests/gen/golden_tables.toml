@@ -1,0 +1,16 @@
+# n = 0
+
+# [[only]]
+
+# [[srv.up]]
+# # Required.
+# host = ""
+# tls.key = "k"
+
+# [[only.in]]
+# a = true
+
+# [[srv.up.path]]
+# # Most of them.
+# max = 0
+# name = "/"

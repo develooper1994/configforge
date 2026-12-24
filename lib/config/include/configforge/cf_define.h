@@ -294,6 +294,7 @@ typedef struct cf_defset {
     size_t       open_capacity;
     size_t       open_limit; /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
     struct cf_list_projection* lists;
+    struct cf_member_table*    tables; /* lists whose members have "*" keys, or NULL */
     cf_bool partial; /* write authorization checks only the supplied keys */
     /* Built before the program runs: a source of its run may still give a
        required key, so one with no value is not refused (gen build, D-206). */
@@ -530,6 +531,17 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
    or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
 
+/* A table in a list, members.c. Internal (D-270). */
+cf_def*       cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen);
+cf_bool       cfi_member_key(const char* key);
+cf_bool       cfi_member_key_valid(const char* key, size_t n);
+size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
+const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n);
+const char*   cfi_member_refused(const cf_def* d);
+cf_bool       cfi_member_clash(const cf_defset* ds, const char* key);
+cf_bool       cfi_member_prefix_valid(const char* prefix, size_t n);
+cf_bool       cfi_member_defined(cf_defset* ds, const char* key);
+
 /* The name of the source candidate `k` of `c` came from, or "?".
    Internal: the diff's lines and cf_live's "key-changed" events. */
 struct cf_config;
@@ -644,6 +656,16 @@ cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
    the run (D-211). */
 cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
                            const cfi_names* names, cf_bool open, cf_error* err);
+
+/* CF_RANK_DEFAULT, for what is below cf_source.h. */
+#define CFI_DEFAULT_RANK 40
+
+/* The three steps of a contract for tables in lists, run where ds->tables is
+   set: before the contract, before arrays are cut, and after. */
+cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err);
+void    cfi_members_own(cf_keyspace* ks, const cf_defset* ds);
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
+                          cf_apply_report* report, cfi_errors* errors, cf_error* err);
 
 /* cf_defs_apply for a builder. `predicted` is for a predicted report only:
    closed unknowns cannot win under REJECT, and missing required keys are

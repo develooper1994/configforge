@@ -308,7 +308,14 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL, "definition has no key");
     }
     klen = strlen(d->key);
-    if (!cf_key_valid(d->key, klen)) {
+    if (cfi_member_key(d->key)) {
+        const char* why = cfi_member_refused(d);
+
+        if (why != NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL, "'%s': %s", d->key,
+                                why);
+        }
+    } else if (!cf_key_valid(d->key, klen)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s' is not a valid key: canonical keys are "
                             "dotted lowercase ASCII",
@@ -656,6 +663,13 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
     }
+    if ((ds->tables != NULL || cfi_member_key(d->key)) &&
+        cfi_member_clash(ds, d->key)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': a list of tables has its elements under its key, "
+                            "and nothing else",
+                            d->key);
+    }
     if (ds->count == ds->capacity && !defset_grow(ds)) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                             "no room for another definition");
@@ -725,6 +739,10 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                                 "no room to copy the list definition");
         }
+    }
+    if (cfi_member_key(key) && !cfi_member_defined(ds, key)) {
+        return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
+                            "no room for the list of a table's member");
     }
     if (ds->index != NULL) {
         index_put(ds->index, ds->index_cap, ds->defs, ds->count);
@@ -831,6 +849,17 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "an open prefix must name something");
     }
+    if (cfi_member_key(prefix)) {
+        if (!cfi_member_prefix_valid(prefix, strlen(prefix)) ||
+            cfi_member_clash(ds, prefix)) {
+            return cf_error_set(err, CF_E_DEFINITION, prefix, NULL,
+                                "'%s' does not open the tables of a list", prefix);
+        }
+        if (!cfi_member_defined(ds, prefix)) {
+            return cf_error_set(err, CF_E_MEMORY, prefix, NULL,
+                                "no room to keep the prefix");
+        }
+    }
     if ((ds->open_limit != 0u) && (ds->open_count >= ds->open_limit)) {
         return cf_error_set(err, CF_E_DEFINITION, prefix, NULL,
                             "more than %zu open prefixes", ds->open_limit);
@@ -851,6 +880,23 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
     return CF_TRUE;
 }
 
+/* At a segment boundary only: opening "plugins" must not open
+   "pluginsomething", which is the bug every prefix check has. */
+static cf_bool open_over(const char* prefix, const char* key, size_t keylen) {
+    const size_t n = strlen(prefix);
+
+    return (keylen > n && memcmp(key, prefix, n) == 0 && key[n] == '.') ? CF_TRUE
+                                                                        : CF_FALSE;
+}
+
+/* Under "upstream.*", which opens the tables of a list. */
+static cf_bool open_over_tables(const char* prefix, const char* key, size_t keylen) {
+    char         pattern[CF_KEY_MAX];
+    const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
+
+    return open_over(prefix, pattern, n);
+}
+
 cf_bool cf_defset_is_open(const cf_defset* ds, const char* key, size_t keylen) {
     size_t i;
 
@@ -859,11 +905,9 @@ cf_bool cf_defset_is_open(const cf_defset* ds, const char* key, size_t keylen) {
     }
     for (i = 0; i < ds->open_count; ++i) {
         const char* p = ds->open_prefixes[i];
-        size_t      n = strlen(p);
-        /* At a segment boundary only: opening "plugins" must not open
-           "pluginsomething", which is the bug every prefix check
-           has. */
-        if (keylen > n && memcmp(key, p, n) == 0 && key[n] == '.') {
+
+        if (open_over(p, key, keylen) ||
+            (cfi_member_key(p) && open_over_tables(p, key, keylen))) {
             return CF_TRUE;
         }
     }
@@ -876,11 +920,10 @@ static int def_order(const void* a, const void* b) {
     return cf_key_cmp(x->key, strlen(x->key), y->key, strlen(y->key));
 }
 
-static cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen);
-static void    defset_inherit_sensitive(cf_defset* ds);
+static void defset_inherit_sensitive(cf_defset* ds);
 
 const cf_def* cfi_split_source(const cf_defset* ds, const char* key) {
-    const cf_def* d = defset_exact(ds, key, strlen(key));
+    const cf_def* d = cfi_defset_exact(ds, key, strlen(key));
     if ((d == NULL) || (d->list_mode != CF_LIST_NONE) ||
         ((d->flags & CF_DEPRECATED) == 0u) || (d->replaced_by != NULL) ||
         (d->migrate_from_key != NULL)) {
@@ -943,7 +986,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
             if (related == NULL) {
                 continue;
             }
-            r = defset_exact(ds, related, strlen(related));
+            r = cfi_defset_exact(ds, related, strlen(related));
             if (r != NULL) {
                 cf_bool related_sensitive =
                     ((r->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
@@ -958,7 +1001,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
     /* A list's elements and length are read by their projections, which
        copied the flags when the list was defined. */
     for (p = ds->lists; p != NULL; p = p->next) {
-        const cf_def* d = defset_exact(ds, p->item.key, p->keylen);
+        const cf_def* d = cfi_defset_exact(ds, p->item.key, p->keylen);
         if (d != NULL && (d->flags & CF_SENSITIVE) != 0) {
             p->item.flags |= CF_SENSITIVE;
             p->count.flags |= CF_SENSITIVE;
@@ -966,7 +1009,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
     }
 }
 
-static cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
+cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
     size_t lo, hi;
 
     if (ds == NULL || ds->count == 0 || key == NULL) {
@@ -1025,6 +1068,9 @@ static const cf_def* defset_projected(const cf_defset* ds, const char* key,
     cf_u64                           index = 0;
 
     p = (key != NULL) ? defset_list_projection(ds, key, keylen) : NULL;
+    if (p == NULL && key != NULL && ds != NULL && ds->tables != NULL) {
+        return cfi_member_find(ds, key, keylen);
+    }
     if (p == NULL || keylen <= p->keylen + 1) {
         return NULL;
     }
@@ -1048,7 +1094,7 @@ static const cf_def* defset_projected(const cf_defset* ds, const char* key,
 }
 
 const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen) {
-    const cf_def* d = defset_exact(ds, key, keylen);
+    const cf_def* d = cfi_defset_exact(ds, key, keylen);
 
     return (d != NULL) ? d : defset_projected(ds, key, keylen);
 }
@@ -1074,7 +1120,7 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
 
 const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen) {
     const struct cf_list_projection* p = defset_list_projection(ds, key, keylen);
-    return p != NULL ? defset_exact(ds, p->item.key, p->keylen) : NULL;
+    return p != NULL ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
 }
 
 size_t cf_defset_count(const cf_defset* ds) {
@@ -1173,6 +1219,20 @@ static size_t nearest_cutoff(size_t keylen) {
     return cutoff;
 }
 
+/* The key to compare with the definitions': with "*" for its indices where
+   lists of tables are defined. */
+static const char* members_as_defined(const cf_defset* ds, const char* key, size_t* n,
+                                      char* buf, size_t cap) {
+    const size_t len =
+        (ds->tables != NULL) ? cfi_member_pattern(key, *n, buf, cap) : 0u;
+
+    if (len == 0u) {
+        return key;
+    }
+    *n = len;
+    return buf;
+}
+
 size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out) {
     size_t n = 0;
     size_t i;
@@ -1198,6 +1258,7 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
                                         size_t n, const char* key, size_t keylen) {
+    char          pattern[CF_KEY_MAX];
     const cf_def* best = NULL;
     size_t        cutoff;
     size_t        best_d;
@@ -1207,6 +1268,7 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
         cf_defset_is_open(ds, key, keylen)) {
         return NULL;
     }
+    key    = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
     cutoff = nearest_cutoff(keylen);
     best_d = cutoff + 1;
     if (only == NULL) {
@@ -1245,6 +1307,7 @@ cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e) {
 
 const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t keylen,
                                 size_t* distance) {
+    char          pattern[CF_KEY_MAX];
     const cf_def* best   = NULL;
     size_t        best_d = 0;
     size_t        cutoff;
@@ -1253,6 +1316,7 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     if (ds == NULL || key == NULL || keylen == 0) {
         return NULL;
     }
+    key    = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
     cutoff = nearest_cutoff(keylen);
     best_d = cutoff + 1;
 

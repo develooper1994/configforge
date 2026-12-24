@@ -330,6 +330,19 @@ static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
     const cf_entry* e;
     char            key[CF_KEY_MAX + sizeof ".count"];
 
+    if (strchr(d->key, '*') != NULL) { /* in any table of the list */
+        const cf_keyspace* ks = cf_keys(c);
+        size_t             i;
+
+        for (i = 0; i < cf_ks_count(ks); ++i) {
+            e = cf_ks_at(ks, i);
+            if (e->selected != NULL &&
+                cf_defset_find(cf_defs(c), e->key, e->keylen) == d) {
+                return CF_TRUE;
+            }
+        }
+        return CF_FALSE;
+    }
     if (d->list_mode == CF_LIST_NONE) {
         e = cf_ks_find(cf_keys(c), d->key, strlen(d->key));
     } else {
@@ -373,7 +386,9 @@ static int build_check_open(const build_args* a, const cf_config* c,
                 fprintf(stderr, "sealed: %s\n", d->key);
             }
         }
-        if (!open && !has && (d->flags & CF_REQUIRED) != 0) {
+        /* A member is asked of the tables there are, when it is read. */
+        if (!open && !has && (d->flags & CF_REQUIRED) != 0 &&
+            strchr(d->key, '*') == NULL) {
             char   names[128] = "none"; /* all eight take 74 */
             char   text[CF_MESSAGE_MAX];
             size_t n = 0;

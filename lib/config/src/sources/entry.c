@@ -58,9 +58,14 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
         char          natural[CF_KEY_MAX], mapped[CF_KEY_MAX];
-        size_t n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,
-                                      sizeof natural);
-        size_t m = cf_keymap_to_key(&map, natural, n, mapped, sizeof mapped);
+        size_t        n, m;
+
+        if (cfi_member_key(d->key)) {
+            continue; /* an element is named with its index, and "__" */
+        }
+        n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,
+                               sizeof natural);
+        m = cf_keymap_to_key(&map, natural, n, mapped, sizeof mapped);
         if (n == 0 || m != klen || memcmp(mapped, key, klen) != 0) {
             continue;
         }

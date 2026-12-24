@@ -1,0 +1,19 @@
+# n: 0
+
+# only:
+#   - in:
+#       - a: true
+
+# srv:
+#   up:
+#       # Required.
+#     - host: ""
+
+#       path:
+#           # Most of them.
+#         - max: 0
+
+#           name: /
+
+#       tls:
+#         key: k
