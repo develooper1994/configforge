@@ -1557,8 +1557,9 @@ keys, their places and the refusals are the same but for this:
 Every format reads as a stream but XML, and YAML through libyaml or libfyaml.
 Those files, and one that has to be seen whole for another reason - its format
 is told by its content, it is compressed, it is not in UTF-8, it includes others,
-or it is an overrides file - are read whole as without the flag. The flag is
-never an error.
+or it is an overrides file - are read whole as without the flag, and so is every
+file on `CF_PLATFORM=none`, which cannot say how large a file is or whether it was
+written to meanwhile. The flag is never an error.
 
 The stream readers are 7 KB of a small program. The profiles `minimal`,
 `embedded-json` and `embedded-cbor` leave them out: `CF_WITH_STREAM=ON` brings

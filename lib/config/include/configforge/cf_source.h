@@ -275,7 +275,8 @@ enum {
        whose bytes then never lie in memory together. Nothing is refused for
        it: where the file must be seen whole - a format with no stream, one
        the content decides, compressed bytes, another encoding than UTF-8,
-       includes, an overrides file - it is read whole as without it. A file
+       includes, an overrides file, a target that cannot say a file's size
+       (CF_PLATFORM=none) - it is read whole as without it. A file
        written to meanwhile is refused, not read again. The length is not
        known before the end, so what the document may make (64 times its size
        and 1 MiB) is held to the bytes read so far. */
