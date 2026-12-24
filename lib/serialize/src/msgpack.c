@@ -40,7 +40,6 @@
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
-#include <string.h>
 
 #if CF_WITH_MSGPACK
 

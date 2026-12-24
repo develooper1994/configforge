@@ -26,7 +26,6 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
-#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "window_internal.h"
 
