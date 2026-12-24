@@ -334,38 +334,38 @@
 - #define CONFIGFORGE_CF_FIELDS_H 38
 - enum cf_field_kind 53-62
 - struct cf_field 66-84
-- #define CF_FIELDS_OF 87
-- #define CF_FIELD_NO_REAL_ 92
-- #define CF_FIELD_NO_REAL_ 94
-- #define CF_FIELD_TYPE_ 101
-- #define CF_FIELD_CHECK_ 102
-- #define CF_FIELD_WHOLE_ 104
-- #define CF_FIELD_SIGNED_ 107
-- #define CF_FIELD_UNSIGNED_ 110
-- #define CF_FIELD_FLOATING_ 113
-- #define CF_FIELD_ARRAY_ 117
-- #define CF_FIELD_WHOLE_ 122
-- #define CF_FIELD_SIGNED_ 123
-- #define CF_FIELD_UNSIGNED_ 124
-- #define CF_FIELD_FLOATING_ 125
-- #define CF_FIELD_ARRAY_ 126
-- #define CF_FIELD_WHOLE_OF_ 128
-- #define CF_FIELD_BOOL_WITH 135
-- #define CF_FIELD_INT_WITH 138
-- #define CF_FIELD_UINT_WITH 141
-- #define CF_FIELD_DURATION_WITH 144
-- #define CF_FIELD_BYTES_WITH 147
-- #define CF_FIELD_TEXT_WITH 150
-- #define CF_FIELD_CHOICE_WITH 153
-- #define CF_FIELD_REAL_WITH 157
-- #define CF_FIELD_REAL 160
-- #define CF_FIELD_BOOL 164
-- #define CF_FIELD_INT 165
-- #define CF_FIELD_UINT 167
-- #define CF_FIELD_DURATION 169
-- #define CF_FIELD_BYTES 171
-- #define CF_FIELD_TEXT 173
-- #define CF_FIELD_CHOICE 176
+- #define CF_FIELDS_OF 89
+- #define CF_FIELD_NO_REAL_ 95
+- #define CF_FIELD_NO_REAL_ 97
+- #define CF_FIELD_TYPE_ 104
+- #define CF_FIELD_CHECK_ 105
+- #define CF_FIELD_WHOLE_ 107
+- #define CF_FIELD_SIGNED_ 110
+- #define CF_FIELD_UNSIGNED_ 113
+- #define CF_FIELD_FLOATING_ 116
+- #define CF_FIELD_ARRAY_ 120
+- #define CF_FIELD_WHOLE_ 125
+- #define CF_FIELD_SIGNED_ 126
+- #define CF_FIELD_UNSIGNED_ 127
+- #define CF_FIELD_FLOATING_ 128
+- #define CF_FIELD_ARRAY_ 129
+- #define CF_FIELD_WHOLE_OF_ 131
+- #define CF_FIELD_BOOL_WITH 138
+- #define CF_FIELD_INT_WITH 141
+- #define CF_FIELD_UINT_WITH 144
+- #define CF_FIELD_DURATION_WITH 147
+- #define CF_FIELD_BYTES_WITH 150
+- #define CF_FIELD_TEXT_WITH 153
+- #define CF_FIELD_CHOICE_WITH 156
+- #define CF_FIELD_REAL_WITH 160
+- #define CF_FIELD_REAL 163
+- #define CF_FIELD_BOOL 167
+- #define CF_FIELD_INT 168
+- #define CF_FIELD_UINT 170
+- #define CF_FIELD_DURATION 172
+- #define CF_FIELD_BYTES 174
+- #define CF_FIELD_TEXT 176
+- #define CF_FIELD_CHOICE 179
 `lib/config/include/configforge/cf_flatten.h`
 - #define CONFIGFORGE_CF_FLATTEN_H 16
 - #define CF_FLATTEN_MAX_DEPTH 31
@@ -1297,22 +1297,24 @@
 - cfi_errors_hand 33-40
 - cfi_errors_keep 42-53
 `lib/config/src/core/fields.c`
-- field_ends 24-41
-- field_signed 43-47
-- field_names 50-57
-- field_range 60-78
-- field_text 80-95
-- field_choice 97-114
-- field_real 117-129
-- field_def 133-185
-- cf_fields_define 187-210
-- field_refused 214-224
-- field_put 228-241
-- field_get_text 244-279
-- field_get_real 282-306
-- field_get 311-343
-- cf_fields_read 345-362
-- cf_load 364-381
+- field_ends 25-42
+- field_signed 44-48
+- field_names 51-58
+- field_range 61-79
+- field_text 81-96
+- field_choice 98-115
+- field_real 118-130
+- field_def 134-186
+- fields_known 190-197
+- field_at 200-206
+- cf_fields_define 208-239
+- field_refused 243-253
+- field_put 257-270
+- field_get_text 273-308
+- field_get_real 311-335
+- field_get 340-372
+- cf_fields_read 374-396
+- cf_load 398-416
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41
@@ -4554,39 +4556,39 @@
 - cv_rec_table 340-342
 - cv_rec_array 344-346
 - cv_rec_scalar 348-363
-- cv_long_number 369-396
-- cv_rec_number 398-417
-- cv_rec_end 419-427
-- cv_rec_text 430-432
-- cv_rec_work 434-436
-- cv_esc 444-467
-- cv_path 471-496
-- cv_note 500-547
-- cv_plain_name 551-563
-- cv_pass_names 566-579
-- cv_pass_arrays 583-614
-- cv_array_kind 619-639
-- cv_pass_bits 649-708
-- cv_as_text 719-740
-- cv_refused 743-757
-- cv_emit_members 762-780
-- cv_bare 786-804
-- cv_spelt 809-818
-- cv_emit_number 820-836
-- cv_emit 838-874
-- cv_run 878-910
-- cv_record 917-946
-- cv_drop_empty 952-972
-- cv_empty 975-982
-- cv_emptied_in 984-1009
-- cv_emptied 1011-1017
-- cv_find 1020-1047
-- cv_bytes 1050-1078
-- cv_read_into 1081-1094
-- cv_read 1096-1102
-- cv_read_beside 1104-1112
-- cv_write 1114-1139
-- cv_convert 1141-1149
+- cv_long_number 369-402
+- cv_rec_number 404-423
+- cv_rec_end 425-433
+- cv_rec_text 436-438
+- cv_rec_work 440-442
+- cv_esc 450-473
+- cv_path 477-502
+- cv_note 506-553
+- cv_plain_name 557-569
+- cv_pass_names 572-585
+- cv_pass_arrays 589-620
+- cv_array_kind 625-645
+- cv_pass_bits 655-714
+- cv_as_text 725-746
+- cv_refused 749-763
+- cv_emit_members 768-786
+- cv_bare 792-810
+- cv_spelt 815-824
+- cv_emit_number 826-842
+- cv_emit 844-880
+- cv_run 884-916
+- cv_record 923-952
+- cv_drop_empty 958-978
+- cv_empty 981-988
+- cv_emptied_in 990-1015
+- cv_emptied 1017-1023
+- cv_find 1026-1053
+- cv_bytes 1056-1084
+- cv_read_into 1087-1100
+- cv_read 1102-1108
+- cv_read_beside 1110-1118
+- cv_write 1120-1145
+- cv_convert 1147-1155
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35

@@ -1157,10 +1157,8 @@ Guarantee: strong. The configuration is untouched; the size needed is returned a
 `buf` is the caller's.
 
 ```c
-CF_EXPERIMENTAL(2, 5) const char* cf_where(const cf_config* c, const char* key);
+CF_API const char* cf_where(const cf_config* c, const char* key);
 ```
-
-Experimental since 2.5: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_where` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3924).
 
@@ -3905,12 +3903,10 @@ A member can be in a struct inside the struct:
 CF_FIELD_UINT(settings, server.port, "server.port", 8080, 1, 65535).
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 5) cf_bool cf_load(const char* name, int argc, char* const*    argv, const cf_field* fields, size_t count, void* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Experimental since 2.5: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L364).
+Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L398).
 
 The struct from the command line, the environment and the defaults, the
 sources of cf_app; a key the table does not have is refused. For files and
@@ -3919,12 +3915,10 @@ Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
 with `err` set, otherwise.
 
 ```c
-CF_EXPERIMENTAL(2, 5) cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields, size_t count);
+CF_API cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields, size_t count, size_t each);
 ```
 
-Experimental since 2.5: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L187).
+Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L208).
 
 A definition for each field. CF_FALSE for an entry that contradicts itself -
 a range its member cannot hold, a default with no name - which
@@ -3932,12 +3926,10 @@ cf_builder_create then says, as of any definition.
 Guarantee: basic. The fields before the wrong one are defined.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 5) cf_bool cf_fields_read(const struct cf_config* c, const cf_field* fields, size_t count, void* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Experimental since 2.5: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L345).
+Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L374).
 
 Each field from a configuration.
 Guarantee: strong. `out` is written only when every field was read; CF_FALSE,

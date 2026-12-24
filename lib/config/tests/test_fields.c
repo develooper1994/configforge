@@ -80,20 +80,20 @@ static const cf_field fields[] = {
     CF_FIELD_TEXT_WITH(settings, token, "token", NULL, CF_SENSITIVE, NULL)};
 
 /* `out` from the table and the pairs, as a file would give them. */
-static cf_bool from(const cf_field* table, size_t many, const cf_pair* pairs, size_t n,
-                    void* out, cf_error* err) {
+static cf_bool from(const cf_field* table, size_t many, size_t each,
+                    const cf_pair* pairs, size_t n, void* out, cf_error* err) {
     cf_builder* b = cf_build(NULL);
     cf_config*  c;
     cf_bool     ok;
 
     cf_builder_unknown(b, CF_UNKNOWN_REJECT);
-    (void)cf_fields_define(b, table, many);
+    (void)cf_fields_define(b, table, many, each);
     (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, pairs, n);
     c = cf_builder_create(b, err);
     if (c == NULL) {
         return CF_FALSE;
     }
-    ok = cf_fields_read(c, table, many, out, err);
+    ok = cf_fields_read(c, table, many, each, out, err);
     cf_config_free(c);
     return ok;
 }
@@ -213,8 +213,8 @@ static void test_other_configurations(void) {
     check_text(err.key, "gone", "names the key");
     check(!cf_fields_read(c, CF_FIELDS_OF(one), NULL, &err), "no struct");
     check(!cf_fields_read(NULL, CF_FIELDS_OF(one), &s, &err), "no configuration");
-    check(!cf_fields_read(c, NULL, 1, &s, &err), "no table");
-    check(cf_fields_read(c, NULL, 0, &s, &err), "an empty one is read");
+    check(!cf_fields_read(c, NULL, 1, sizeof(cf_field), &s, &err), "no table");
+    check(cf_fields_read(c, NULL, 0, 0, &s, &err), "an empty one is read");
     cf_error_clear(&err);
     cf_config_free(c);
 }
@@ -223,7 +223,7 @@ static void undefined(const cf_field* table, const char* says) {
     settings s;
     cf_error err = CF_ERROR_INIT;
 
-    check(!from(table, 1, NULL, 0, &s, &err), says);
+    check(!from(table, 1, sizeof *table, NULL, 0, &s, &err), says);
     check(err.code == CF_E_DEFINITION, err.message);
     has(err.message, says, "says why");
     cf_error_clear(&err);
@@ -303,6 +303,40 @@ static void test_load(void) {
     cf_error_clear(&err);
 }
 
+/* A program that was built when an entry ended sooner: its table is read by the
+   size it says, and one that is longer than this library's is refused. */
+static void test_older_tables(void) {
+    static const size_t  least   = offsetof(cf_field, names) + sizeof(char**);
+    static const cf_pair pairs[] = {{"count", "4"}, {"small", "5"}};
+    cf_field             two[2];
+    char                 packed[2u * sizeof(cf_field) + 1u];
+    settings             s;
+    cf_error             err = CF_ERROR_INIT;
+
+    memset(&s, 0, sizeof s);
+    two[0]        = fields[0];
+    two[1]        = fields[0];
+    two[0].key    = "count";
+    two[0].kind   = CF_FIELD_KIND_INT;
+    two[0].offset = offsetof(settings, count);
+    two[0].size   = sizeof s.count;
+    two[0].dflt = two[0].min = two[0].max = 0;
+    two[1]                                = two[0];
+    two[1].key                            = "small";
+    two[1].kind                           = CF_FIELD_KIND_UINT;
+    two[1].offset                         = offsetof(settings, byte);
+    two[1].size                           = sizeof s.byte;
+    memcpy(packed, &two[0], least);
+    memcpy(&packed[least], &two[1], least);
+    check(from((const cf_field*)(const void*)packed, 2, least, pairs, 2, &s, &err),
+          err.message);
+    check(s.count == 4 && s.byte == 5, "each entry is found");
+    check(!from(two, 2, sizeof two[0] + 1u, pairs, 2, &s, &err), "a longer one");
+    has(err.message, "none that this library knows", "is refused, and why");
+    check(!from(two, 2, least - 1u, pairs, 2, &s, &err), "and one with no end");
+    cf_error_clear(&err);
+}
+
 int main(void) {
     test_defaults();
     test_values();
@@ -310,6 +344,7 @@ int main(void) {
     test_other_configurations();
     test_definitions();
     test_required();
+    test_older_tables();
     test_load();
     return cf_test_done();
 }

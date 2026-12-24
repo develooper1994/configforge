@@ -1124,7 +1124,7 @@ CF_API size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t 
  * its own. For a program's own refusal of a value it converts itself. NULL when
  * the key has no value; the text is the configuration's and lives as long.
  * Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 5) const char* cf_where(const cf_config* c, const char* key);
+CF_API const char* cf_where(const cf_config* c, const char* key);
 
 /* The same chain as JSON, for an administration endpoint or a tool:
    cf_report_key_write says what it holds. CF_REPORT_BLIND is what an

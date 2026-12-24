@@ -380,16 +380,22 @@ static size_t cv_long_number(const char* p, size_t n, char* out) {
             digits += (whole && (digits != 0u || c != '0')) ? 1u : 0u;
         } else if (c == 'e' || c == 'E') {
             whole = CF_FALSE;
-        } else if (c == '.' && (k == 0u || out[k - 1u] < '0' || i + 1u == n ||
-                                p[i + 1u] < '0' || p[i + 1u] > '9')) {
-            return 0u;
-        } else if (c != '.' && c != '_' && c != '-' && c != '+') {
+        } else if (c == '.') {
+            if (k == 0u || out[k - 1u] < '0' || i + 1u == n || p[i + 1u] < '0' ||
+                p[i + 1u] > '9') {
+                return 0u;
+            }
+        } else if (c != '_' && c != '-' && c != '+') {
             return 0u;
         } else {
-            /* a point between two digits, or a sign */
+            /* a sign, or what stands between two digits */
         }
         if (c != '_' && (c != '+' || i != 0u)) {
-            out[k++] = (c == 'E') ? 'e' : c;
+            out[k] = c;
+            if (c == 'E') {
+                out[k] = 'e';
+            }
+            ++k;
         }
     }
     return (digits > 17u) ? k : 0u;

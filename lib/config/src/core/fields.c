@@ -18,6 +18,7 @@
 
 #include <float.h>
 #include <limits.h>
+#include <stddef.h>
 #include <string.h>
 
 /* The ends of an integer of `size` bytes; CF_FALSE when no type has that. */
@@ -184,21 +185,49 @@ static const char* field_def(const cf_field* f, cf_def* d) {
     return why;
 }
 
-cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count) {
+/* A table whose entries are `each` bytes apart: this library's own size, or that
+   of a build whose entry ends sooner, with fewer members or without reals. */
+static cf_bool fields_known(const cf_field* fields, size_t count, size_t each) {
+    const size_t least = offsetof(cf_field, names) + sizeof fields->names;
+
+    return ((count == 0u) ||
+            ((fields != NULL) && (each >= least) && (each <= sizeof(cf_field))))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Entry `i` of such a table; what it does not have is 0. */
+static cf_field field_at(const cf_field* fields, size_t i, size_t each) {
+    cf_field f;
+
+    (void)memset(&f, 0, sizeof f);
+    (void)memcpy(&f, &((const char*)fields)[i * each], each);
+    return f;
+}
+
+cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count,
+                         size_t each) {
     size_t i;
 
-    if ((b == NULL) || ((fields == NULL) && (count != 0u))) {
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    if (!fields_known(fields, count, each)) {
+        cf_error e = CF_ERROR_INIT;
+        (void)cf_error_set(&e, CF_E_DEFINITION, NULL, NULL,
+                           "the table of fields is none that this library knows");
+        cfi_builder_refuse(b, &e);
         return CF_FALSE;
     }
     for (i = 0; i < count; ++i) {
-        cf_def      d;
-        const char* why = field_def(&fields[i], &d);
+        const cf_field f = field_at(fields, i, each);
+        cf_def         d;
+        const char*    why = field_def(&f, &d);
 
         if (why != NULL) {
             cf_error e = CF_ERROR_INIT;
-            (void)cf_error_set(&e, CF_E_DEFINITION, fields[i].key, NULL, "%s: %s",
-                               (fields[i].key != NULL) ? fields[i].key : "a field",
-                               why);
+            (void)cf_error_set(&e, CF_E_DEFINITION, f.key, NULL, "%s: %s",
+                               (f.key != NULL) ? f.key : "a field", why);
             cfi_builder_refuse(b, &e);
             return CF_FALSE;
         }
@@ -343,39 +372,45 @@ static cf_bool field_get(const cf_config* c, const cf_field* f, cf_error* err,
 }
 
 cf_bool cf_fields_read(const cf_config* c, const cf_field* fields, size_t count,
-                       void* out, cf_error* err) {
+                       size_t each, void* out, cf_error* err) {
     size_t i;
 
-    if ((c == NULL) || (out == NULL) || ((fields == NULL) && (count != 0u))) {
+    if ((c == NULL) || (out == NULL) || !fields_known(fields, count, each)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
-                            "no configuration, table or struct to fill");
+                            "no configuration, no struct to fill, or no table of "
+                            "fields that this library knows");
     }
     for (i = 0; i < count; ++i) {
-        if (!field_get(c, &fields[i], err, NULL)) {
+        const cf_field f = field_at(fields, i, each);
+
+        if (!field_get(c, &f, err, NULL)) {
             return CF_FALSE;
         }
     }
     for (i = 0; i < count; ++i) {
-        (void)field_get(c, &fields[i], NULL, &((char*)out)[fields[i].offset]);
+        const cf_field f = field_at(fields, i, each);
+
+        (void)field_get(c, &f, NULL, &((char*)out)[f.offset]);
     }
     return CF_TRUE;
 }
 
 cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields,
-                size_t count, void* out, cf_error* err) {
+                size_t count, size_t each, void* out, cf_error* err) {
     cf_builder* b = cf_app_builder(name, argc, argv);
     cf_config*  c;
     cf_bool     ok;
 
     if (b != NULL) {
         cf_builder_unknown(b, CF_UNKNOWN_REJECT);
-        (void)cf_fields_define(b, fields, count); /* create() says what is wrong */
+        (void)cf_fields_define(b, fields, count,
+                               each); /* create() says what is wrong */
     }
     c = cf_builder_create(b, err);
     if (c == NULL) {
         return CF_FALSE;
     }
-    ok = cf_fields_read(c, fields, count, out, err);
+    ok = cf_fields_read(c, fields, count, each, out, err);
     cf_config_free(c);
     return ok;
 }

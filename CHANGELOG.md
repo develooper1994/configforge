@@ -3,6 +3,45 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.6.0 — unreleased
+
+### Added
+
+- Thrift: `CF_WITH_THRIFT`, a reader of a message in the binary or the compact protocol, by the JSON that Thrift's compiler writes of its description (D-264)
+- FlatBuffers: `CF_WITH_FLATBUFFERS`, a reader of a buffer by its compiler's binary schema, every offset checked (D-265)
+- Cap'n Proto: `CF_WITH_CAPNP`, a reader of a message, plain or packed, by its compiled schema (D-266)
+- `configforge select`: the values at the paths that are named and no other; and `configforge redact`: a copy with the named values masked or taken out, never over the document itself (D-267)
+- `--decode /path=format` in `combine`, `split`, `patch`, `select`, `redact` and `convert`: a text that is itself a document, as in a Kubernetes ConfigMap, opened, changed and written back as a text, or with `--promote` left a table; `--embedded-depth` for a document in one of those (D-268)
+- TLV layouts: `kind = CF_TLV_KLV` reads KLV (SMPTE ST 336), the metadata of MXF files and of video: 16-byte keys, universal and local sets (D-147)
+- A program's own check in the contract: `cf_def.check`, asked of each value where its range is, whose refusal has the key and the place; `Check` in Python and `Def::check` in Rust (D-269)
+- A contract for the tables of a list: a definition of `upstream.*.host` holds in each, with its type, range, default and whether it is required, read from a schema and written to one; a `std::vector`, `list`, `Vec`, slice or `List` of a struct in the one-call `load` of C++, Python, Rust, Go and .NET (D-270)
+- `CF_FOLD_NAMES`, a flag of a file, a document or a drop-in directory: names that are no keys are made into keys by one rule, `Label` into `label` and `creation date` into `creation_date`; two that are one key are refused with the place of each (D-271)
+- Go and .NET: `Builder.App(name)`, compression by name and the stream flag of a file, an example each and a start page, tested on three systems (M-2, M-4)
+- The registries: a wheel for each platform, trusted publishing for Python, Rust, .NET and Go, a Homebrew formula, and an install on a clean machine in CI (M-22, M-24, M-26)
+- Recipes for Meson, Bazel, conda-forge, ESP-IDF, PlatformIO and Zephyr, written by one script and built by CI (M-27, M-28)
+- Recipes for a reload's events as OpenTelemetry log records and for a report judged by OPA and by CUE (G-7)
+- A playground in the documentation: the library as WebAssembly, in the reader's own browser, which sends the text nowhere (G-8, D-162)
+
+### Changed
+
+- `cf_load`, `cf_fields_define`, `cf_fields_read` and `cf_where`, experimental in 2.5, are promised; the first three take the size of an entry after the table's length, which `CF_FIELDS_OF` gives (D-272)
+- A contract without a list is not asked about lists, so a large document of a program that defines none is loaded in less time
+- .NET: `[Secret]`, `[Restart]` or `[Range]` on a section is refused by name, where it was not looked at; the mark is its properties'
+
+### Fixed
+
+- Python, Rust, Go, .NET and C++: a list of structs that is marked as a secret is refused by name, where the mark was not looked at; the mark is its members'
+- Python: a check or a log function that is left by an interrupt or `SystemExit` raises it where the library was called
+- .NET: a `decimal` keeps the document's digits, where it was read through a `double`; a record struct's parameters have their defaults
+- `configforge codec convert`: a number of more than 17 digits keeps them from one text format to another, and one that a format rounds is reported
+- `configforge codec combine`, `split` and `convert`: a table that a change leaves empty is reported and left out where the format has none
+- No room for the length of an array is an error of memory, where it was one of the key
+
+### Security
+
+- `Get` of Go and .NET says of a secret that is not of the type asked no more than `Load` does
+- The time `configforge codec` takes for a large table no longer depends on its names
+
 ## 2.5.0 — 2026-12-24
 
 ### Added

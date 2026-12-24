@@ -291,6 +291,7 @@ gets reopened every six months.
 | [D-269](decisions/D-269.md) | A program's own check is a function on the definition, asked last | contract | **Decided** |
 | [D-270](decisions/D-270.md) | A member of a table in a list is defined once, with "*" for the index | contract | **Decided** |
 | [D-271](decisions/D-271.md) | A source is asked to make names into keys, by one rule | sources | **Decided** |
+| [D-272](decisions/D-272.md) | 2.6.0 promises the four functions that were experimental in 2.5, three with the size of an entry | — | Built: no card |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

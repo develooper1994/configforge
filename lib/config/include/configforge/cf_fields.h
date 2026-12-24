@@ -83,8 +83,11 @@ typedef struct cf_field {
 #endif
 } cf_field;
 
-/* The table and its length, as the functions below take them. */
-#define CF_FIELDS_OF(table) (table), (sizeof(table) / sizeof((table)[0]))
+/* The table, its length and the size of an entry, as the functions below take
+   them: an entry can get more members, and a program that was built before has
+   the shorter one. */
+#define CF_FIELDS_OF(table)                                                            \
+    (table), (sizeof(table) / sizeof((table)[0])), sizeof((table)[0])
 
 /* clang-format off */
 /* NOLINTBEGIN(bugprone-macro-parentheses) */
@@ -183,25 +186,23 @@ typedef struct cf_field {
    other sources, the two functions below around a builder of one's own.
    Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
    with `err` set, otherwise. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 5) cf_bool cf_load(const char* name, int argc,
-                                                   char* const*    argv,
-                                                   const cf_field* fields, size_t count,
-                                                   void* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv,
+                                    const cf_field* fields, size_t count, size_t each,
+                                    void* out, cf_error* err);
 
 /* A definition for each field. CF_FALSE for an entry that contradicts itself -
    a range its member cannot hold, a default with no name - which
    cf_builder_create then says, as of any definition.
    Guarantee: basic. The fields before the wrong one are defined. */
-CF_EXPERIMENTAL(2, 5) cf_bool cf_fields_define(struct cf_builder* b,
-                                               const cf_field* fields, size_t count);
+CF_API cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields,
+                                size_t count, size_t each);
 
 /* Each field from a configuration.
    Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
    with `err` naming the key and where its value was set, otherwise. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 5) cf_bool cf_fields_read(const struct cf_config* c,
-                                                          const cf_field* fields,
-                                                          size_t count, void* out,
-                                                          cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c,
+                                           const cf_field* fields, size_t count,
+                                           size_t each, void* out, cf_error* err);
 
 #ifdef __cplusplus
 }
