@@ -733,7 +733,7 @@ Shared by every card here:
 * **needs**: nothing
 * **size**: large
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (6e12d8d7)
 * **decided**: D-270.
 * **files**: `cf_define.h`, `define.c`, `validate.c`, `lib/config/tests`, `docs/Guide.md`
 * **steps**: Written when the card opens.
