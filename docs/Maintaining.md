@@ -79,7 +79,8 @@ The text of diagnostic messages remains outside that promise.
   `ci full` and review; one more `ci full` on dev then precedes promote.
   A card is never held back for the next milestone only because its
   planned number was later. Only a card that is not ready waits; no
-  release waits for one (rule 6b). The heading's date is the tag's day.
+  release waits for one (rule 6b). The heading's date is the day the version
+  reaches `main`; its tag may follow on a later one.
 * **The order at the end of a version** (the maintainer, 2026-12-23).
   When every card of the version is done, and before its tag, always these
   three, last: a search for bugs (edge cases and the fuzzers), the CWE table

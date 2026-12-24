@@ -42,7 +42,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - C++: the header compiles without exceptions (`-fno-exceptions`); `cf::Live`'s callbacks made it refuse from C++11 on
 
-## 2.4.0 — unreleased
+## 2.4.0 — 2026-12-24
 
 ### Added
 
