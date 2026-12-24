@@ -140,6 +140,31 @@ if(CMAKE_HOST_UNIX AND SH)
   endif()
 endif()
 
+# On Windows a link stays one too, where the user may make one.
+if(CMAKE_HOST_WIN32)
+  file(REMOVE "${kept}")
+  file(WRITE "${kept}.real" "ck\n\tcodec\n\tcheck\n")
+  execute_process(
+    COMMAND ${CMAKE_COMMAND} -E create_symlink "${kept}.real" "${kept}"
+    RESULT_VARIABLE rc
+    OUTPUT_QUIET ERROR_QUIET)
+  if(rc EQUAL 0 AND IS_SYMLINK "${kept}")
+    al(0 "" "-" alias set tj -- codec)
+    if(NOT IS_SYMLINK "${kept}")
+      message(FATAL_ERROR "the link to the file of aliases was written over")
+    endif()
+    file(READ "${kept}.real" text)
+    if(NOT text MATCHES "tj\n\tcodec\n")
+      message(FATAL_ERROR "what the link names has not the alias\n${text}")
+    endif()
+    file(REMOVE "${kept}.real")
+    al(2 "" "cannot write" alias set tk -- codec)
+    if(NOT IS_SYMLINK "${kept}")
+      message(FATAL_ERROR "the link that leads nowhere was written over")
+    endif()
+  endif()
+endif()
+
 # One in the directory it runs in is no file of the user's.
 file(REMOVE "${kept}")
 file(WRITE ${WORK}/here/aliases "ck\n\tcodec\n\tcheck\n")
