@@ -124,6 +124,9 @@ int eo_publish(eo_file* f, size_t n, const char* cmd, cf_arena* ar) {
             if (cf_blob_file(&blob, ar, f[i].path, &err)) {
                 f[i].old   = blob.p;
                 f[i].old_n = blob.n;
+            } else {
+                fprintf(stderr, "%s: %s; nothing written\n", cmd, err.message);
+                return 2;
             }
         }
     }

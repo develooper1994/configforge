@@ -8,6 +8,7 @@
  * of a line; a line of '#' is a comment. No shell reads any of it.
  */
 
+#include "../control.h"
 #include "front.h"
 
 #include <stdio.h>
@@ -16,6 +17,8 @@
 
 /* The most a file of names may hold. */
 #define ALIAS_FILE_MAX 1048576UL
+
+static const char al_unread[] = "configforge: the file of aliases cannot be read\n";
 
 static int al_memory(void) {
     fputs("configforge: out of memory\n", stderr);
@@ -36,11 +39,18 @@ static char* al_line_end(char* p, const char* end) {
 /* The whole file, with a NUL after it, malloc'd, and its size; "" when it is not
    there, and NULL when it cannot be read, with the reason on stderr. */
 static char* al_read(size_t* n) {
-    FILE*  f    = front_alias_open();
+    int    none = 0;
+    FILE*  f    = front_alias_open(&none);
     size_t cap  = 4096u;
-    char*  text = (char*)malloc(cap + 1u);
+    char*  text = NULL;
 
     *n = 0;
+    if (f == NULL && !none) {
+        /* Not an empty one: a change would write over what is in it. */
+        fputs(al_unread, stderr);
+        return NULL;
+    }
+    text = (char*)malloc(cap + 1u);
     if (text == NULL) {
         if (f != NULL) {
             (void)fclose(f);
@@ -73,7 +83,7 @@ static char* al_read(size_t* n) {
 
         (void)fclose(f);
         if (bad != 0 || memchr(text, '\0', *n) != NULL) {
-            fputs("configforge: the file of aliases cannot be read\n", stderr);
+            fputs(al_unread, stderr);
             free(text);
             return NULL;
         }
@@ -284,18 +294,20 @@ static void al_show(const char* s) {
     static const char plain[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
                                 "0123456789-_./=:,+@%~";
     const int         bare    = (s[0] != '\0' && s[strspn(s, plain)] == '\0') ? 1 : 0;
+    const size_t      n       = strlen(s);
+    size_t            i;
 
     if (bare) {
         printf(" %s", s);
         return;
     }
     fputs(" \"", stdout);
-    for (; *s != '\0'; ++s) {
-        const unsigned char c = (unsigned char)*s;
+    for (i = 0; i < n; ++i) {
+        const unsigned char c = (unsigned char)s[i];
 
         if (c == '"' || c == '\\') {
             printf("\\%c", (int)c);
-        } else if (c < 0x20u || c == 0x7Fu) {
+        } else if (tool_is_control(s, i, n)) {
             printf("\\x%02x", (unsigned)c);
         } else {
             putchar((int)c);

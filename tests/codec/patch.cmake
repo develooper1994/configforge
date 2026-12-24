@@ -97,10 +97,12 @@ ed(2 "" "'/server/a/b' is inside '/server'" patch app.json --move
    /server=/server/a/b --out w.json)
 ed(2 "" "'server' is not a path" patch app.json --set server=1 --out w.json)
 ed(2 "" "neither ~0" patch app.json --remove /a~2 --out w.json)
-foreach(json "1, \"x\": 2" "}" "" "hunter2" "1}{")
+foreach(json "1, \"x\": 2" "{\"p\": 1}, \"v\": {\"q\": 2}" "}" "" "hunter2" "1}{")
   ed(2 "" "operation 1, --set-json /a: what follows the = is not one JSON value"
      patch app.json --set-json "/a=${json}" --out w.json)
 endforeach()
+ed(2 "" "operation 1, --set /b: what follows the = is no real that is held" patch
+   app.json --set /b=1e999 --out w.json)
 ed(1 "" "b: a null, which toml cannot hold.*w.toml" patch app.json --set /b=null
    --to toml --out w.toml)
 ed(2 "" "app.toml is there; --overwrite" patch app.json --remove /log --out app.toml)

@@ -23,6 +23,7 @@
 #define CF_INTERNAL_API 1 /* CFI_ENCODE_TEXT_WRITEBACK, which is a number */
 #endif
 
+#include "../control.h"
 #include "convert_tree.h"
 
 #include <stdio.h>
@@ -401,7 +402,7 @@ static size_t cv_esc(char* out, size_t at, const char* p, size_t n) {
     for (i = 0; i < n; ++i) {
         unsigned char ch = (unsigned char)p[i];
 
-        if (ch < 0x20u || ch == 0x7fu) {
+        if (tool_is_control(p, i, n)) {
             if (out != NULL) {
                 out[at]      = '\\';
                 out[at + 1u] = 'x';

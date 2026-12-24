@@ -282,6 +282,7 @@ _declare("cf_builder_real", c_int, B, c_char_p, ctypes.c_double, ctypes.c_double
 _declare("cf_builder_track_reads", None, B, optional=True)
 _declare("cf_tracks_reads", c_int, C, optional=True)
 _declare("cf_was_read", c_int, C, c_char_p, optional=True)
+_declare("cf_where", c_char_p, C, c_char_p, optional=True)
 _declare("cf_read_count", c_size_t, C, optional=True)
 _declare("cf_live_rollback", c_int, c_void_p, c_char_p, POINTER(cf_error), optional=True)
 _declare("cf_live_confirm", c_int, c_void_p, optional=True)

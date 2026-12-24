@@ -18,6 +18,7 @@
 #include <windows.h>
 
 #include <shellapi.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -448,9 +449,11 @@ static wchar_t* alias_path(const wchar_t* more) {
     return path;
 }
 
-FILE* front_alias_open(void) {
+FILE* front_alias_open(int* none) {
     wchar_t* path = alias_path(L"\\configforge\\aliases");
     FILE*    f    = (path != NULL) ? _wfopen(path, L"rb") : NULL;
+
+    *none = (f == NULL && (path == NULL || errno == ENOENT)) ? 1 : 0;
 
     free(path);
     return f;

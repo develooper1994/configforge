@@ -121,6 +121,19 @@ ed(2 "" "cannot write nodir/r.json.*new.json: removed again.*old.json: put back"
 is(old.json "old")
 none(new.json)
 
+# Nor is one written over that cannot be read, to be put back.
+if(CMAKE_HOST_UNIX)
+  execute_process(COMMAND sh -c "chmod 200 old.json; test ! -r old.json"
+                  WORKING_DIRECTORY ${WORK} RESULT_VARIABLE rc)
+  if(rc EQUAL 0) # root reads it all the same
+    ed(2 "" "old.json.*; nothing written" split app.json --part /server=old.json
+       --part /log=new.json --rest w2.json --overwrite)
+    none(new.json w2.json)
+  endif()
+  execute_process(COMMAND sh -c "chmod 644 old.json" WORKING_DIRECTORY ${WORK})
+  is(old.json "old")
+endif()
+
 # What is no file is written through, and is not asked what it held.
 if(UNIX)
   ed(0 "{\n  \"server\": {\n    \"port\": 80\n  }\n}\n" "-" split app.json --part /server/port=/dev/stdout --to json --rest

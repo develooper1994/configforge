@@ -116,6 +116,12 @@ ed(0 "a: 1\nb: 1\nc: 1\nd: 4\n" "-" combine l1.json l2.json l3.json --to yaml
 # own two bytes escaped.
 file(WRITE ${WORK}/s1.json "{\"pass\": \"hunter2\", \"a/b~c\": 1, \"e\\u001b\": 1}")
 file(WRITE ${WORK}/s2.json "{\"pass\": \"hunter2x\", \"a/b~c\": 2, \"e\\u001b\": 2}")
+# U+009B, which begins a terminal's command, is shown and not sent.
+string(ASCII 194 155 csi)
+file(WRITE ${WORK}/c1.json "{\"${csi}31m\": 1}")
+file(WRITE ${WORK}/c2.json "{\"${csi}31m\": 2}")
+ed(1 "" "/.xc2.x9b31m: " combine c1.json c2.json --to json)
+
 ed(1 "" "/pass: s1.json:1 a text, s2.json:1 a text\n/a~1b~0c: .*/e.x1b: " combine
    s1.json s2.json --to json)
 

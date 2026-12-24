@@ -4226,50 +4226,50 @@
 - cv_report 195-223
 - codec_convert 225-295
 `tools/codec/convert_core.c`
-- struct cv_check 43-55
-- struct cv_out 60-68
-- cv_max_name 79-84
-- cv_fnv 86-94
-- cv_hash 96-104
-- cv_slot 108-121
-- cv_look 123-126
-- cv_current 131-141
-- cv_room 144-170
-- cv_adopt 172-204
-- cv_beside 206-211
-- cv_shared 213-219
-- cv_new 224-264
-- cv_member 271-335
-- cv_open 337-345
-- cv_rec_table 347-349
-- cv_rec_array 351-353
-- cv_rec_scalar 355-370
-- cv_rec_end 372-380
-- cv_rec_text 383-385
-- cv_rec_work 387-389
-- cv_esc 397-420
-- cv_path 424-449
-- cv_note 453-500
-- cv_plain_name 504-516
-- cv_pass_names 519-532
-- cv_pass_arrays 536-567
-- cv_array_kind 572-592
-- cv_pass_bits 602-661
-- cv_as_text 672-693
-- cv_refused 696-710
-- cv_emit_members 715-733
-- cv_bare 739-757
-- cv_emit 759-793
-- cv_run 797-828
-- cv_record 835-863
-- cv_drop_empty 869-889
-- cv_find 892-917
-- cv_bytes 920-948
-- cv_read_into 951-964
-- cv_read 966-971
-- cv_read_beside 973-981
-- cv_write 983-1009
-- cv_convert 1011-1019
+- struct cv_check 44-56
+- struct cv_out 61-69
+- cv_max_name 80-85
+- cv_fnv 87-95
+- cv_hash 97-105
+- cv_slot 109-122
+- cv_look 124-127
+- cv_current 132-142
+- cv_room 145-171
+- cv_adopt 173-205
+- cv_beside 207-212
+- cv_shared 214-220
+- cv_new 225-265
+- cv_member 272-336
+- cv_open 338-346
+- cv_rec_table 348-350
+- cv_rec_array 352-354
+- cv_rec_scalar 356-371
+- cv_rec_end 373-381
+- cv_rec_text 384-386
+- cv_rec_work 388-390
+- cv_esc 398-421
+- cv_path 425-450
+- cv_note 454-501
+- cv_plain_name 505-517
+- cv_pass_names 520-533
+- cv_pass_arrays 537-568
+- cv_array_kind 573-593
+- cv_pass_bits 603-662
+- cv_as_text 673-694
+- cv_refused 697-711
+- cv_emit_members 716-734
+- cv_bare 740-758
+- cv_emit 760-794
+- cv_run 798-829
+- cv_record 836-864
+- cv_drop_empty 870-890
+- cv_find 893-918
+- cv_bytes 921-949
+- cv_read_into 952-965
+- cv_read 967-972
+- cv_read_beside 974-982
+- cv_write 984-1010
+- cv_convert 1012-1020
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -4292,27 +4292,27 @@
 - codec_detect 202-241
 - codec_check 243-321
 `tools/codec/dump.c`
-- struct dp_frame 30-35
-- struct dp_ctx 37-46
-- dp_out_n 50-54
-- dp_out_s 56-58
-- dp_out_c 60-64
-- dp_put 68-83
-- dp_member 87-99
-- dp_path 101-110
-- dp_open 112-134
-- dp_table 136-138
-- dp_array 140-142
-- dp_quoted 145-195
-- dp_scalar 197-233
-- dp_end 235-244
-- dp_text 247-249
-- dp_work 251-253
-- dp_args 257-280
-- dp_run 285-306
-- codec_dump 308-348
-- dp_raw 352-359
-- codec_textconv 361-416
+- struct dp_frame 31-36
+- struct dp_ctx 38-47
+- dp_out_n 51-55
+- dp_out_s 57-59
+- dp_out_c 61-65
+- dp_put 69-84
+- dp_member 88-100
+- dp_path 102-111
+- dp_open 113-135
+- dp_table 137-139
+- dp_array 141-143
+- dp_quoted 146-196
+- dp_scalar 198-234
+- dp_end 236-245
+- dp_text 248-250
+- dp_work 252-254
+- dp_args 258-281
+- dp_run 286-307
+- codec_dump 309-349
+- dp_raw 353-360
+- codec_textconv 362-417
 `tools/codec/edit.c`
 - enum ed_op 21-32
 - ed_parse 42-74
@@ -4332,41 +4332,41 @@
 - eo_may 58-64
 - eo_make 66-91
 - eo_back 94-109
-- eo_publish 111-139
+- eo_publish 111-142
 `tools/codec/edit_out.h`
 - struct eo_file 11-21
 `tools/codec/edit_tree.c`
-- et_put 16-21
-- et_write 25-53
-- et_pointer 55-63
-- et_kind 65-82
-- et_place 84-90
-- et_step 94-111
-- et_next 115-141
-- et_is_path 143-150
-- et_member 153-158
-- et_find 160-183
-- et_live 189-197
-- et_typed 199-201
-- et_same_value 206-237
-- et_same 241-267
-- et_merge_init 273-278
-- et_conflicts 280-296
-- et_table 299-322
-- et_merge_add 324-326
-- et_overlap 332-346
-- et_unlink 349-362
-- et_open 365-371
-- et_take 373-389
-- et_left 391-399
-- et_no_memory 405-408
-- et_put_in 411-416
-- et_made 419-430
-- et_value 432-434
-- et_reach 437-460
-- et_set 462-476
-- et_remove 478-487
-- et_move 489-519
+- et_put 17-22
+- et_write 26-54
+- et_pointer 56-64
+- et_kind 66-83
+- et_place 85-91
+- et_step 95-112
+- et_next 116-142
+- et_is_path 144-151
+- et_member 154-159
+- et_find 161-184
+- et_live 190-198
+- et_typed 200-202
+- et_same_value 207-238
+- et_same 242-268
+- et_merge_init 274-279
+- et_conflicts 281-297
+- et_table 300-323
+- et_merge_add 325-327
+- et_overlap 333-347
+- et_unlink 350-363
+- et_open 366-372
+- et_take 374-390
+- et_left 392-400
+- et_no_memory 406-409
+- et_put_in 412-417
+- et_made 420-431
+- et_value 433-435
+- et_reach 438-461
+- et_set 463-477
+- et_remove 479-488
+- et_move 490-520
 `tools/codec/edit_tree.h`
 - enum et_rule 18-22
 - struct et_conflict 24-29
@@ -4406,13 +4406,14 @@
 - pt_option 73-96
 - pt_parse 98-129
 - pt_type 134-146
-- pt_json 149-183
-- pt_set 185-215
-- pt_apply 219-243
-- pt_say 246-265
-- pt_target 269-286
-- pt_patch 288-322
-- codec_patch 324-346
+- pt_is_one 151-173
+- pt_json 176-210
+- pt_set 212-246
+- pt_apply 250-274
+- pt_say 277-296
+- pt_target 300-317
+- pt_patch 319-353
+- codec_patch 355-377
 `tools/codec/recode.c`
 - rc_usage 19-24
 - rc_is_utf16 26-31
@@ -4446,23 +4447,23 @@
 - codec_value_as 13-47
 - codec_reads_as 49-66
 `tools/configforge/alias.c`
-- al_memory 20-23
-- al_line_end 26-30
-- al_read 38-83
-- struct al_entry 87-92
-- al_next 96-135
-- al_find 137-146
-- al_args 150-188
-- al_repeats 195-207
-- al_twice 210-226
-- front_alias_run 228-267
-- al_usage 273-279
-- al_show 283-305
-- al_list 307-334
-- al_put 338-360
-- al_change 364-424
-- al_set 426-450
-- front_alias 452-463
+- al_memory 23-26
+- al_line_end 29-33
+- al_read 41-93
+- struct al_entry 97-102
+- al_next 106-145
+- al_find 147-156
+- al_args 160-198
+- al_repeats 205-217
+- al_twice 220-236
+- front_alias_run 238-277
+- al_usage 283-289
+- al_show 293-317
+- al_list 319-346
+- al_put 350-372
+- al_change 376-436
+- al_set 438-462
+- front_alias 464-475
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 30-58
@@ -4473,43 +4474,47 @@
 - front_start 107-113
 - tool_main 115-147
 `tools/configforge/run_posix.c`
-- out_of_memory 34-37
-- runnable 40-49
-- join 53-62
-- front_self 66-68
-- struct search 72-77
-- search_start 79-88
-- search_next 91-113
-- front_has 115-125
-- front_run 127-175
-- alias_path 185-216
-- front_alias_open 218-224
-- make_dirs 227-237
-- front_alias_write 239-283
-- typedef front_run_posix_unused 287
+- out_of_memory 36-39
+- runnable 42-51
+- join 55-64
+- front_self 68-70
+- struct search 74-79
+- search_start 81-90
+- search_next 93-115
+- front_has 117-127
+- front_run 129-177
+- alias_path 187-218
+- front_alias_open 220-229
+- make_dirs 232-242
+- alias_real 246-259
+- alias_new 263-279
+- front_alias_write 281-325
+- typedef front_run_posix_unused 329
 `tools/configforge/run_win32.c`
-- out_of_memory 28-31
-- cannot_run 33-36
-- not_found 39-45
-- keep_waiting 51-53
-- to_wide 56-71
-- own_dir 75-111
-- join 115-128
-- is_file 131-137
-- try_dir 141-153
-- find_program 157-216
-- put_arg 224-279
-- build_command_line 283-304
-- free_wide 306-313
-- all_wide 317-332
-- spawn 336-375
-- front_run 377-405
-- front_self 407-409
-- front_has 411-419
-- alias_path 428-449
-- front_alias_open 451-457
-- front_alias_write 459-488
-- typedef front_run_win32_unused 492
+- out_of_memory 29-32
+- cannot_run 34-37
+- not_found 40-46
+- keep_waiting 52-54
+- to_wide 57-72
+- own_dir 76-112
+- join 116-129
+- is_file 132-138
+- try_dir 142-154
+- find_program 158-217
+- put_arg 225-280
+- build_command_line 284-305
+- free_wide 307-314
+- all_wide 318-333
+- spawn 337-376
+- front_run 378-406
+- front_self 408-410
+- front_has 412-420
+- alias_path 429-450
+- front_alias_open 452-460
+- front_alias_write 462-491
+- typedef front_run_win32_unused 495
+`tools/control.h`
+- tool_is_control 12-23
 `tools/diff/main.c`
 - struct seg 19-22
 - struct node 25-29

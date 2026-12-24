@@ -46,8 +46,9 @@ int front_run(const char* program, char** saved, int n, int first, int argc,
 void front_self(const char* argv0);
 /* Whether front_run finds `program`. */
 int front_has(const char* program);
-/* The user's file of aliases to read, or NULL when it is not there. */
-FILE* front_alias_open(void);
+/* The user's file of aliases to read, or NULL, with *none set when there is none and
+   not when it cannot be read. */
+FILE* front_alias_open(int* none);
 /* That file replaced by `n` bytes, whole or not at all, its directory made: 1, or 0
    with the reason on stderr. */
 int front_alias_write(const char* text, size_t n);

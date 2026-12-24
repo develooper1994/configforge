@@ -35,13 +35,15 @@ import typing
 from typing import Any, Callable, Iterator, Literal, TypeVar, Union
 
 from . import _native as n
-from ._config import UNKNOWN_REJECT, Builder, Config, flag
+from ._config import UNKNOWN_REJECT, Builder, Config, Error, flag
 
 T = TypeVar("T")
 
 _META = "configforge"
 _UNIONS = (Union, getattr(types, "UnionType", Union))
 _ANNOTATED = getattr(typing, "Annotated", None)  # Python 3.9
+# CF_E_CONVERT
+_CONVERT = 3
 _MS = datetime.timedelta(milliseconds=1)
 
 
@@ -248,7 +250,8 @@ def _define(builder: Builder, cls: type[Any], prefix: str) -> None:
             if (lo is None) != (hi is None):
                 raise TypeError(f"{cls.__name__}.{f.name}: a list's Range has both ends")
             builder.define_list(f.key, f.kind, default, flags=f.flags, min=lo or 0,
-                                max=hi or 0, allowed=f.allowed, doc=f.doc, _unit=unit)
+                                max=hi or 0, allowed=f.allowed, doc=f.doc, _unit=unit,
+                                _ranged=lo is not None)
         else:
             default = text(f.default) if f.default is not None else None
             builder._define_scalar(f.key, f.kind, default, f.flags, lo, hi, f.allowed,
@@ -262,22 +265,36 @@ def define(builder: Builder, cls: type[Any]) -> Builder:
     return builder
 
 
+def _back(cfg: Config, f: _Field, key: str, value: Any) -> Any:
+    """``value`` as the field's type; a duration that a timedelta does not
+    hold is the setting's error, as every other value that does not fit."""
+    if f.to_python is None:
+        return value
+    try:
+        return f.to_python(value)
+    except OverflowError:
+        place = cfg.where(key)
+        message = f"{key}: the duration is too long for a timedelta"
+        raise Error(_CONVERT, "convert", key, place,
+                    f"{place}: {message}" if place else message) from None
+
+
 def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
     values: dict[str, Any] = {}
     for f in _fields(cls, prefix):
-        back = f.to_python or (lambda v: v)
         if f.section is not None:
             values[f.name] = _read(cfg, f.section, f.key + ".")
         elif f.is_list:
             count = cfg.get(f.key + ".count", type=int)
             if count is not None:
-                values[f.name] = [back(cfg[f"{f.key}.{i}"]) for i in range(count)]
+                values[f.name] = [_back(cfg, f, f"{f.key}.{i}", cfg[f"{f.key}.{i}"])
+                                  for i in range(count)]
             elif f.has_default or f.optional:
                 values[f.name] = f.default
         else:
             v = cfg.get(f.key, type=f.kind)
             if v is not None:
-                values[f.name] = back(v)
+                values[f.name] = _back(cfg, f, f.key, v)
             elif f.has_default or f.optional:
                 values[f.name] = f.default
     return cls(**values)

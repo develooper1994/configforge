@@ -145,6 +145,33 @@ static const char* pt_type(const cf_codec* from, const cv_node* now, const char*
     return (strcmp(as, "null") == 0 && strcmp(s, "null") != 0) ? "text" : as;
 }
 
+/* Whether `json` is no more than one value, whatever else is wrong with it: no comma
+   and no closing bracket outside of all brackets, so that between those of a table it
+   is one member's value. */
+static cf_bool pt_is_one(const char* json) {
+    unsigned long depth = 0;
+    cf_bool       text  = CF_FALSE;
+
+    for (; *json != '\0'; ++json) {
+        if (text) {
+            if (*json == '\\' && json[1] != '\0') {
+                ++json;
+            } else if (*json == '"') {
+                text = CF_FALSE;
+            }
+        } else if (*json == '"') {
+            text = CF_TRUE;
+        } else if (*json == '{' || *json == '[') {
+            ++depth;
+        } else if (depth == 0u && (*json == '}' || *json == ']' || *json == ',')) {
+            return CF_FALSE;
+        } else if (*json == '}' || *json == ']') {
+            --depth;
+        }
+    }
+    return CF_TRUE;
+}
+
 /* `json`, one value, in no table; NULL with why in `err`. */
 static cv_node* pt_json(cv_tree* t, const char* json, cf_error* err) {
     const cf_codec* c  = cf_codec_by_name("json");
@@ -168,7 +195,7 @@ static cv_node* pt_json(cv_tree* t, const char* json, cf_error* err) {
     in[n + 6u] = '\0';
     cf_blob_mem(&blob, in, n + 6u, "the value");
     /* A text may be a secret, so the reader's message is not passed on. */
-    if (cv_read_beside(t, &blob, c, &made, err) == 0) {
+    if (pt_is_one(json) && cv_read_beside(t, &blob, c, &made, err) == 0) {
         cv_node* v = made.root->first;
 
         if (v != NULL && v->next == NULL && v->nlen == 1u && v->name[0] == 'v') {
@@ -202,7 +229,11 @@ static int pt_set(cv_tree* t, pt_op* op, cf_error* err) {
             type = pt_type(t->file->codec, now, op->arg);
         }
         if (!codec_value_as(type, op->arg, &v)) {
-            cf_value_text(&v, op->arg, strlen(op->arg)); /* a number no type holds */
+            (void)cf_error_set(err, CF_E_CONVERT, NULL, NULL,
+                               "what follows the = is no %s that is held; "
+                               "--set-text gives it as text",
+                               (strcmp(type, "int") == 0) ? "integer" : "real");
+            return 2;
         }
         n = et_value(t, &v);
         if (n == NULL) {

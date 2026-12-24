@@ -25,6 +25,8 @@
 
 #include "front.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -215,9 +217,12 @@ static char* alias_path(size_t more) {
     return path;
 }
 
-FILE* front_alias_open(void) {
+FILE* front_alias_open(int* none) {
     char* path = alias_path(0);
     FILE* f    = (path != NULL) ? fopen(path, "rb") : NULL;
+
+    *none =
+        (f == NULL && (path == NULL || errno == ENOENT || errno == ENOTDIR)) ? 1 : 0;
 
     free(path);
     return f;
@@ -234,6 +239,43 @@ static void make_dirs(char* path) {
             *p = '/';
         }
     }
+}
+
+/* The file at `path` past every link, malloc'd, or NULL when it is not there; one that
+   a link names, which is not there yet, is made. */
+static char* alias_real(const char* path) {
+    struct stat st;
+    char*       real = realpath(path, NULL);
+
+    if (real == NULL && lstat(path, &st) == 0 && S_ISLNK(st.st_mode)) {
+        const int fd = open(path, O_WRONLY | O_CREAT, 0600);
+
+        if (fd >= 0) {
+            (void)close(fd);
+            real = realpath(path, NULL);
+        }
+    }
+    return real;
+}
+
+/* The file at `made`, new, with the permissions of the one at `real`; of none, the
+   user's alone, for an argument may be a secret. */
+static FILE* alias_new(const char* made, const char* real) {
+    struct stat  st;
+    const mode_t mode = (stat(real, &st) == 0) ? (st.st_mode & 0777) : 0600;
+    FILE*        f    = NULL;
+    int          fd;
+
+    (void)remove(made); /* what an earlier run that was stopped left */
+    fd = open(made, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd >= 0) {
+        f = (fchmod(fd, mode) == 0) ? fdopen(fd, "wb") : NULL;
+        if (f == NULL) {
+            (void)close(fd);
+            (void)remove(made);
+        }
+    }
+    return f;
 }
 
 int front_alias_write(const char* text, size_t n) {
@@ -254,7 +296,7 @@ int front_alias_write(const char* text, size_t n) {
     make_dirs(path);
     /* A link to the file, as those who keep their dot files in one place have it,
        stays one. */
-    real = realpath(path, NULL);
+    real = alias_real(path);
     if (real == NULL) {
         real = path;
         path = NULL;
@@ -264,7 +306,7 @@ int front_alias_write(const char* text, size_t n) {
     if (made != NULL) {
         memcpy(made, real, to);
         memcpy(made + to, suffix, sizeof suffix);
-        f = fopen(made, "wb");
+        f = alias_new(made, real);
     }
     if (f != NULL) {
         ok = (fwrite(text, 1u, n, f) == n) ? 1 : 0;

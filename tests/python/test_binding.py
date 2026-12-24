@@ -467,6 +467,27 @@ class Loading(unittest.TestCase):
             cf.load(Off, builder=cf.Builder())
         self.assertEqual(e.exception.key, "x")
 
+    def test_the_ends_of_a_lists_range_may_be_equal(self):
+        @dataclasses.dataclass
+        class Five:
+            x: list[Annotated[int, cf.Range(5, 5)]]
+            zero: list[Annotated[int, cf.Range(0, 0)]] = dataclasses.field(default_factory=list)
+
+        self.assertEqual(cf.load(Five, app="app", argv=["app", "--x=5"]).x, [5])
+        for bad in (["--x=1"], ["--x=5", "--zero=1"]):
+            with self.assertRaises(cf.Error):
+                cf.load(Five, app="app", argv=["app", *bad])
+
+    def test_a_duration_that_no_timedelta_holds(self):
+        @dataclasses.dataclass
+        class Wait:
+            wait: datetime.timedelta = datetime.timedelta(seconds=1)
+
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Wait, app="app", argv=["app", "--wait=1000000000d"])
+        self.assertEqual((e.exception.key, e.exception.name), ("wait", "convert"))
+        self.assertIn("argv[1]: wait: the duration is too long", str(e.exception))
+
     def test_a_list_is_new_each_time(self):
         a, b = (cf.load(Whole, builder=of({"token": "t"})) for _ in range(2))
         a.hosts.append("z")

@@ -10,6 +10,7 @@
  * on; a file the reader refuses is printed as it is, exit 0. C89.
  */
 
+#include "../control.h"
 #include "codec.h"
 
 #include <stdio.h>
@@ -172,7 +173,7 @@ static void dp_quoted(const dp_ctx* c, const char* p, size_t n) {
             esc = "\\t";
             break;
         default:
-            if (ch >= 0x20 && ch != 0x7f) {
+            if (!tool_is_control(p, i, n)) {
                 continue;
             }
             ctrl[0] = '\\';

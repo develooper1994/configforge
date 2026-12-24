@@ -352,7 +352,8 @@ class Builder:
                     allowed: Sequence[str] | None = None,
                     aliases: Sequence[str] | None = None,
                     policy: Sequence[str] | None = None,
-                    doc: str | None = None, _unit: int | None = None) -> Builder:
+                    doc: str | None = None, _unit: int | None = None,
+                    _ranged: bool = False) -> Builder:
         """Declare a scalar list; defaults are copied, and ``[]`` is an
         empty default. ``append`` combines lower-precedence lists.
         ``separator=""`` disables environment splitting. Numeric bounds
@@ -379,7 +380,7 @@ class Builder:
         d.list_separator = encoded_separator
         d.description = self._keep.s(doc)
         d.unit = _unit
-        if min != max:
+        if _ranged or min != max:
             if element_type is int:
                 if not isinstance(min, int) or not isinstance(max, int):
                     raise TypeError("integer list bounds must be integers")
@@ -743,6 +744,13 @@ class Config(collections.abc.Mapping):
         """Every candidate for one key, the winner, and why."""
         k = n.text(key)
         return n.render(lambda buf, cap: n.lib.cf_explain(self._c, k, buf, cap))
+
+    def where(self, key: str) -> str:
+        """Where the value of ``key`` was set, as an error says it:
+        ``app.toml:3:8`` or ``MYAPP_PORT``. Empty without a value, or with a
+        library older than 2.5."""
+        find = getattr(n.lib, "cf_where", None)
+        return n.decode(find(self._c, n.text(key))) if find else ""
 
     def inspect(self) -> str:
         return n.render(lambda buf, cap: n.lib.cf_inspect(self._c, buf, cap))

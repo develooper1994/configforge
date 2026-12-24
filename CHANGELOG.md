@@ -44,6 +44,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - C++: the header compiles without exceptions (`-fno-exceptions`); `cf::Live`'s callbacks made it refuse from C++11 on
+- `configforge codec get` compares a key with the whole of a name, one with a NUL in it too, and gives the later of two members of one name, which is the one a configuration has
+- The paths in `configforge codec`'s messages and dumps show U+0080 to U+009F as `\xc2\x80`, as they do the other control characters: a terminal may obey them
 
 ## 2.4.1 — 2026-12-24
 

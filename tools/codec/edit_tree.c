@@ -5,6 +5,7 @@
  * The recursions are as deep as a document nests, which its reader bounds.
  */
 
+#include "../control.h"
 #include "edit_tree.h"
 
 #include <string.h>
@@ -40,7 +41,7 @@ static size_t et_write(const cv_node* n, char* out, size_t at) {
 
         if (c == '~' || c == '/') {
             at = et_put(out, at, (c == '~') ? "~0" : "~1", 2u);
-        } else if (c < 0x20u || c == 0x7Fu) {
+        } else if (tool_is_control(n->name, i, n->nlen)) {
             char hex[5];
 
             sprintf(hex, "\\x%02x", (unsigned)c);
