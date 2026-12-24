@@ -479,7 +479,7 @@ of a card's CI.
 | 174 | [G-6](plan/G-guides.md#g-6) "Start here" in Python | 2.2.0 | small | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3), [G-4](plan/G-guides.md#g-4), [G-5](plan/G-guides.md#g-5) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |
 | 175 | [G-7](plan/G-guides.md#g-7) Recipes: reload events as log records, a report in OPA and CUE | 2.6.0 | medium | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3) | open |
 | 176 | [G-8](plan/G-guides.md#g-8) A playground on the documentation site | 2.6.0 | large | [G-1b](plan/G-guides.md#g-1b), [G-3](plan/G-guides.md#g-3) | open |
-| 177 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.4.0 | large | [G-3](plan/G-guides.md#g-3) | open |
+| 177 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.4.0 | large | [G-3](plan/G-guides.md#g-3) | done (278a9819) |
 | 178 | [M-22](plan/M-maintainer.md#m-22) Publishing by trusted publishing: the release workflow's registry jobs | 2.6.0 | large | nothing | open |
 | 179 | [M-24](plan/M-maintainer.md#m-24) The clean-machine install, in CI | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22), [M-23-m](plan/M-maintainer.md#m-23-m), [M-25-m](plan/M-maintainer.md#m-25-m) | waits: [M-22](plan/M-maintainer.md#m-22) |
 | 180 | [M-26](plan/M-maintainer.md#m-26) Wheels for each platform | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |

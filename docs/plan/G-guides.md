@@ -333,7 +333,7 @@ index (the index of `docs/Decisions.md`).
 * **needs**: nothing (G-3 helps: its page is the first thing the port follows)
 * **size**: large (a port of unfamiliar code; the card stops at ~60 turns and splits)
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (278a9819)
 * **decided**:
   * **Decided: tinyproxy** (the maintainer's standing approval, 2026-11-27). Criteria, so the options are comparable: a C daemon of under 20,000 lines; its configuration read from one file of key-value or INI-like text by its own parser in one or two source files; a licence that lets a fork carry a library under MIT or Apache (GPL-2 or later, BSD, MIT, ISC); builds with `make` or CMake on Linux without a package the machine lacks; has a test or a way to start and check it. tinyproxy (HTTP proxy, upstream `https://github.com/tinyproxy/tinyproxy`, GPL-2.0-or-later) meets all of them: its directives (Port, Listen, Allow, Timeout, LogLevel) are the plain keys, ranges and defaults a contract expresses and its parser is one file, `src/conf.c`. Rejected: **inadyn** (DDNS client, GPL-2.0: its configuration is read by libConfuse, so the port would replace a library, not a parser of its own); **darkhttpd** (ISC: no configuration file, its flags would be the contract, which shows only the flag side). What to adopt is decided here; publishing the fork stays the maintainer's (G-9-m).
   * **What the port keeps.** The daemon's behaviour with its own sample configuration: the same listening port, the same log level, the same refusals for a bad value (the daemon's wording of an error need not be kept: a refusal that names the key and the source is the library's and is a finding of its own).
