@@ -28,3 +28,4 @@ scripts/buildenv/setup.sh	https://github.com/ocaml/opam/releases/download/	sha25
 .github/workflows/mutation.yml	https://github.com/mull-project/mull/releases/download/0.39.1/	sha256 the line after each download, sha256sum -c (workflow mutation)
 .github/workflows/mutation-long.yml	https://github.com/mull-project/mull/releases/download/0.39.1/	sha256 the line after each download, sha256sum -c (workflow mutation-long)
 .github/workflows/ci.yml	https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz	sha256 the next line, sha256sum --check (job msan, example.inflate only)
+.github/workflows/registries.yml	https://github.com/microsoft/vcpkg.git	data the registry as it is that day is what is tested, on a machine that holds nothing and may write nothing

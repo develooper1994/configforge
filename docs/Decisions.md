@@ -146,6 +146,7 @@ gets reopened every six months.
 | [D-238](decisions/D-238.md) | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | [D-239](decisions/D-239.md) | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
 | [D-182](decisions/D-182.md) | The evidence pack lists what is absent | release evidence | **Decided** |
+| [D-183](decisions/D-183.md) | Registries by trusted publishing, skipped until set up | release | **Decided** |
 | [D-158](decisions/D-158.md) | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | [D-234](decisions/D-234.md) | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | [D-159](decisions/D-159.md) | One decision, one file | documents | **Decided** |

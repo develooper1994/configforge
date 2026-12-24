@@ -747,11 +747,12 @@ once, and 345 functions are exported under the 1.x promise, five minor
 releases in nine days. Nothing below is a format; most of it is what a
 first user meets. In the order proposed:
 
-* ⬜ **Published where programs get their libraries.** The crate on
+* 🟨 **Published where programs get their libraries.** The crate on
   crates.io, the wheel (with its shared library) on PyPI, the vcpkg and
   ConanCenter recipes submitted upstream, a Homebrew tap; each from the
-  release workflow, after the GitHub release. Needs the registries'
-  tokens as repository secrets. Done when `cargo add configforge`,
+  release workflow, after the GitHub release. The jobs, a wheel for
+  each platform and the Homebrew formula are in the tree (D-183); each
+  registry is set up once by the maintainer. Done when `cargo add configforge`,
   `pip install configforge` and `vcpkg install configforge` work on a
   clean machine, and CI installs each in a job of its own. Go and .NET
   (wave 7) wait for this.

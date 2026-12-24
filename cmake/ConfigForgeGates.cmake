@@ -160,6 +160,13 @@ function(configforge_add_gates tgt)
              COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
                      ${CMAKE_SOURCE_DIR}/cmake/gates/Gate${gate}.cmake)
   endforeach()
+  # What the release workflow may do at a registry (M-22, D-183).
+  add_test(
+    NAME gate.publish
+    COMMAND
+      ${CMAKE_COMMAND}
+      -DWORKFLOW=${CMAKE_SOURCE_DIR}/.github/workflows/release.yml -P
+      ${CMAKE_SOURCE_DIR}/tests/publish/check_publish.cmake)
   find_package(
     Python3
     COMPONENTS Interpreter

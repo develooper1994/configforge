@@ -173,6 +173,10 @@ build or test on a machine that already has the tools.
 | tinycbor | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | inih | BSD-3-Clause | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | the `alpine:3.20` image (musl, BusyBox, Alpine's gcc) | MIT; GPL-2.0-only; GPL-3.0-or-later with the runtime exception | the Alpine CI job, and the release's static Linux build. Static linking puts musl's code in Doctor, so the archive carries musl's `COPYRIGHT`, fetched from musl's repository at the version linked |
+| `actions/setup-go`, `actions/setup-dotnet` | MIT | the `go` and `dotnet` jobs of `ci.yml`: the bindings' toolchains |
+| `pypa/cibuildwheel` | BSD-2-Clause | `release.yml`'s `wheels` job: a Python wheel for each platform |
+| `pypa/gh-action-pypi-publish` | BSD-3-Clause | `release.yml`'s `publish-pypi` job, by trusted publishing (D-183) |
+| `rust-lang/crates-io-auth-action` | MIT or Apache-2.0 | `release.yml`'s `publish-crates` job: the token crates.io gives this run (D-183) |
 | `actions/dependency-review-action` | MIT | `.github/workflows/dependency-review.yml`: a pull request that adds a dependency with a moderate or worse vulnerability, or under GPL-2.0-only, GPL-3.0-only or AGPL-3.0-only, fails |
 | GitHub CLI (`gh`, on the runner) | MIT | the release workflow: creating the release |
 | Ubuntu packages: libkqueue-dev, cppcheck, clang, clang-tidy, clang-format, locales | as above | the jobs that name them |

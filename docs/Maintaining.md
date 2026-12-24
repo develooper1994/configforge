@@ -51,7 +51,7 @@ the copies that cannot read it: `packaging/vcpkg/configforge/vcpkg.json`,
 `bindings/python/src/configforge/__init__.py`. Minor and patch stay below
 100 (`CF_VERSION_NUMBER` packs them in two digits each). The tag of a
 release is `vX.Y.Z`; the release workflow refuses a tag that disagrees
-with `cf_version.h`. The same tag also publishes the Rust crate to crates.io, from the release workflow's `crates` job, after the GitHub release exists, once the repository variable `PUBLISH_CRATES` is `true`; until the maintainer sets it (M-23-m, deferred on 2026-11-27) the job is skipped and nothing goes to a registry. The release's notes end with "How each archive was built", one record a job from `scripts/release/buildinfo.cmake`, read from that build's own cache. In `CHANGELOG.md` the work not yet released is under
+with `cf_version.h`. After the GitHub release exists the same tag publishes the Rust crate to crates.io and the Python wheels to PyPI, each once the maintainer has set its registry up ("Publishing to the registries" below); until then those jobs are skipped and nothing goes to a registry. The release's notes end with "How each archive was built", one record a job from `scripts/release/buildinfo.cmake`, read from that build's own cache. In `CHANGELOG.md` the work not yet released is under
 `## X.Y.Z — unreleased` (the script opens it), and a release is the same
 heading with its date, `## X.Y.Z — YYYY-MM-DD`. `gate.version` fails
 unless the header, the project version, the vcpkg manifest, the Rust and
@@ -175,6 +175,33 @@ version is a milestone. Until 2026-11-19, 2.0.0 was to be the end of
 the plan; since then it is the version that breaks, and the numbering
 goes on after it, so the table plans as far ahead as is useful and no
 further (the maintainer, 2026-11-19).
+
+## Publishing to the registries
+
+`release.yml` has two jobs that run after `publish` on a tag that is no
+release candidate (M-22, D-183):
+
+| job | publishes | runs when the repository variable | its environment |
+|---|---|---|---|
+| `publish-crates` | the crate `scripts/release/package_rust.cmake` stages and tests | `PUBLISH_CRATES` is `true` | `crates-io` |
+| `publish-pypi` | the five wheels of `wheels` and the source distribution of `sdist` | `PUBLISH_PYPI` is `true` | `pypi` |
+
+Each registry trusts the workflow's identity (OIDC): it is told once, by the
+maintainer, the repository, `release.yml` and the environment (M-23-m), and
+no token is kept. crates.io wants a crate's first version published by hand.
+`gate.publish` fails when one of the two reads a secret, when another job
+asks for an identity token, and when an action is not pinned by its commit.
+
+`registries.yml` then installs that release from each registry on a clean
+machine and reads a value with it, after every release and once a week; a
+failure opens an issue, or adds to the open one. Its `vcpkg` job waits for
+the variable `VCPKG_PORT_MERGED` (M-25-m).
+
+`wheels` and `sdist` run in every rehearsal, so a wheel that does not build
+or does not load is found before the tag. A wheel is `py3-none-<platform>`:
+one for every Python 3. The Homebrew formula is `packaging/homebrew`; the
+`homebrew` job of `ci.yml` builds and tests it from the checkout, and its
+`url` and `sha256` name the last release.
 
 ## Lessons made into checks
 
