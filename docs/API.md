@@ -2695,7 +2695,7 @@ CF_NODISCARD CF_API cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_edit
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1168).
+Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1185).
 
 `count` changes made one after another in the document `in`, read through
 `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())
@@ -2714,7 +2714,7 @@ CF_NODISCARD CF_API cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_docedit_bare` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1174).
+Implementation: [`cfi_docedit_bare` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1191).
 
 cfi_docedit, and every comment cut out of the result (CF_COMMENTS_DROP), which
 is held against the document before the cut: nothing but comments is gone.
@@ -4054,7 +4054,7 @@ CF_NODISCARD CF_API cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* cod
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_flatten_decode` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L972).
+Implementation: [`cf_flatten_decode` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L974).
 
 `blob` through `codec` into the flattener's key space, bounded by
 cf_decode_budget(blob->n) unless a budget is set already. False
@@ -4096,7 +4096,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1666).
+Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1668).
 
 Walk a resolved key space, emitting the document it describes.
 Structure is reconstructed from the sorted keys with nothing built:
@@ -4121,7 +4121,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_do
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1693).
+Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1695).
 
 ## cf_image.h
 
@@ -4788,7 +4788,7 @@ CF_NODISCARD CF_API cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* g
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_ks_is_array` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1335).
+Implementation: [`cfi_ks_is_array` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1337).
 
 Whether the keys below the first `glen` bytes of `group`, whose next byte is
 the '.', are an array, as every writer decides it: 0 to n-1, a `count` of n

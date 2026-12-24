@@ -38,6 +38,7 @@ typedef struct dc_cut {
     char*       out;
     size_t      outn;
     size_t      from; /* what is before it is copied or cut */
+    size_t      bom;  /* where the first line starts */
     cf_arena*   ar;
 } dc_cut;
 
@@ -77,8 +78,8 @@ static void dc_cut_out(dc_cut* c, size_t at, size_t to) {
         ++end;
     }
     /* What was cut before it on the line left the line's start behind. */
-    first = ((start == 0u || c->p[start - 1u] == '\n') &&
-             (c->outn + (start - c->from) == 0u || start > c->from ||
+    first = ((start <= c->bom || c->p[start - 1u] == '\n') &&
+             (c->outn + (start - c->from) <= c->bom || start > c->from ||
               c->out[c->outn - 1u] == '\n'))
                 ? CF_TRUE
                 : CF_FALSE;
@@ -101,15 +102,6 @@ static void dc_cut_out(dc_cut* c, size_t at, size_t to) {
     c->from = end;
 }
 
-#endif
-
-#if CF_WITH_INI || CF_WITH_PROPERTIES || DC_YAML
-static size_t dc_bom(const dc_cut* c) {
-    cf_blob in;
-
-    cf_blob_mem(&in, c->p, c->n, NULL);
-    return cf_blob_skip_bom(&in);
-}
 #endif
 
 #if CF_WITH_JSON || CF_WITH_TOML
@@ -138,6 +130,11 @@ static size_t dc_string(const dc_cut* c, size_t at, size_t run, cf_bool escapes)
 #endif
 
 #if CF_WITH_JSON
+/* JSON5's lines end at more than a line feed. */
+static size_t dc_json5_line_end(const dc_cut* c, size_t at) {
+    return (size_t)(cf_text_eol(CF_NL_JSON5, c->p + at, c->p + c->n) - c->p);
+}
+
 static void dc_json5(dc_cut* c) {
     size_t i = 0u;
 
@@ -147,7 +144,7 @@ static void dc_json5(dc_cut* c) {
         if (ch == '"' || ch == '\'') {
             i = dc_string(c, i, 1u, CF_TRUE);
         } else if (ch == '/' && (i + 1u) < c->n && c->p[i + 1u] == '/') {
-            const size_t to = dc_line_end(c, i);
+            const size_t to = dc_json5_line_end(c, i);
 
             dc_cut_out(c, i, to);
             i = to;
@@ -218,7 +215,7 @@ static size_t dc_line(const dc_cut* c, size_t at, cf_bool goes_on) {
 
 /* Lines whose first sign is `a` or `b`, and what follows a section's header. */
 static void dc_lines(dc_cut* c, char a, char b, cf_bool ini) {
-    size_t i = dc_bom(c);
+    size_t i = c->bom;
 
     while (i < c->n) {
         const char* first =
@@ -257,27 +254,62 @@ static void dc_lines(dc_cut* c, char a, char b, cf_bool ini) {
 
 #if DC_YAML
 
+/* Past the lines at `at` that hold nothing. */
+static size_t dc_empty_lines(const dc_cut* c, size_t at) {
+    size_t from = at;
+    size_t i    = at;
+
+    while (i < c->n) {
+        const char ch = c->p[i];
+
+        ++i;
+        if (ch == '\n' || (ch == '\r' && !(i < c->n && c->p[i] == '\n'))) {
+            from = i;
+        } else if (!dc_blank(ch) && ch != '\r') {
+            i = c->n;
+        } else {
+            /* the same line */
+        }
+    }
+    return from;
+}
+
 /* The comments of [at, to), where no scalar is: a '#' that starts a line or
-   follows a blank. */
-static void dc_gap(dc_cut* c, size_t at, size_t to) {
+   follows a blank. `kept`: before them is a block scalar that keeps the empty
+   lines after it, which those after a comment must not become. */
+static void dc_gap(dc_cut* c, size_t at, size_t to, cf_bool kept) {
     size_t i = at;
 
     while (i < to) {
-        if (c->p[i] == '#' && (i == 0u || dc_blank(c->p[i - 1u]) ||
+        if (c->p[i] == '#' && (i == c->bom || dc_blank(c->p[i - 1u]) ||
                                c->p[i - 1u] == '\n' || c->p[i - 1u] == '\r')) {
             const size_t end = dc_line_end(c, i);
 
             dc_cut_out(c, i, end);
-            i = end;
+            if (kept && c->from > end) {
+                c->from = dc_empty_lines(c, c->from);
+            }
+            i = (c->from > end) ? c->from : end;
         } else {
             ++i;
         }
     }
 }
 
+/* Whether the block scalar whose sign is at `at` keeps the empty lines after it. */
+static cf_bool dc_keeps(const dc_cut* c, size_t at) {
+    size_t i = at + 1u;
+
+    while (i < c->n && c->p[i] >= '1' && c->p[i] <= '9') {
+        ++i;
+    }
+    return (i < c->n && c->p[i] == '+') ? CF_TRUE : CF_FALSE;
+}
+
 typedef struct dc_yaml {
     dc_cut* c;
-    size_t  at; /* what is before it was looked at */
+    size_t  at;   /* what is before it was looked at */
+    cf_bool kept; /* and ends in a block scalar that keeps empty lines */
 } dc_yaml;
 
 static cf_bool dc_node(void* ctx, const cf_yp_node* n) {
@@ -285,10 +317,12 @@ static cf_bool dc_node(void* ctx, const cf_yp_node* n) {
 
     if (n->kind == CF_YP_SCALAR && n->tok != CF_YP_NOWHERE && n->to > n->tok &&
         n->tok >= w->at) {
-        dc_gap(w->c, w->at, n->tok);
+        dc_gap(w->c, w->at, n->tok, w->kept);
+        w->kept = CF_FALSE;
         if (n->style == '|' || n->style == '>') {
             /* The comment after the block's sign is one. */
-            dc_gap(w->c, n->tok, dc_line_end(w->c, n->tok));
+            dc_gap(w->c, n->tok, dc_line_end(w->c, n->tok), CF_FALSE);
+            w->kept = dc_keeps(w->c, n->tok);
         }
         w->at = n->to;
     }
@@ -322,7 +356,8 @@ static cf_bool dc_yaml_cut(dc_cut* c, cf_error* err) {
     dc_yaml      w;
 
     w.c           = c;
-    w.at          = dc_bom(c);
+    w.at          = c->bom;
+    w.kept        = CF_FALSE;
     ev.ctx        = &w;
     ev.document   = dc_place;
     ev.node       = dc_node;
@@ -333,7 +368,7 @@ static cf_bool dc_yaml_cut(dc_cut* c, cf_error* err) {
     if (!cf_yaml_parse(&in, "yaml", &ev, err)) {
         return CF_FALSE;
     }
-    dc_gap(c, w.at, c->n);
+    dc_gap(c, w.at, c->n, w.kept);
     return CF_TRUE;
 }
 
@@ -342,14 +377,17 @@ static cf_bool dc_yaml_cut(dc_cut* c, cf_error* err) {
 cf_bool cfi_doc_uncomment(cf_doc_text* t, cf_error* err) {
     const char* name = t->codec->name;
     dc_cut      c;
+    cf_blob     in;
     cf_bool     ok = CF_TRUE;
 
     c.p    = t->p;
     c.n    = t->n;
     c.outn = 0u;
     c.from = 0u;
-    c.ar   = t->ar;
-    c.out  = (char*)cf_arena_alloc(t->ar, t->n + 1u);
+    cf_blob_mem(&in, c.p, c.n, NULL);
+    c.bom = cf_blob_skip_bom(&in);
+    c.ar  = t->ar;
+    c.out = (char*)cf_arena_alloc(t->ar, t->n + 1u);
     if (c.out == NULL) {
         t->failed = CF_TRUE;
         return CF_TRUE; /* the engine says so */

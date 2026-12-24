@@ -434,35 +434,50 @@ static cf_bool view_list(doc_view* v) {
     }
 }
 
-/* Each value's line and column as an offset. A reader counts lines by their
-   line feeds and columns in bytes, both from 1 after a byte order mark; the
-   values come in order, so the lines are counted once. */
-static void view_bytes(doc_view* v, const cf_blob* in) {
-    const size_t bom   = cf_blob_skip_bom(in);
-    size_t       start = bom;
-    unsigned     line  = 1u;
-    size_t       i;
+/* Where each line starts, the first after a byte order mark; `*n` of them. NULL
+   without memory. */
+static size_t* view_lines(cf_arena* ar, const cf_blob* in, size_t* n) {
+    size_t* lines;
+    size_t  met = 1u;
+    size_t  i;
 
+    for (i = 0u; i < in->n; ++i) {
+        met += (in->p[i] == '\n') ? 1u : 0u;
+    }
+    lines = (size_t*)cf_arena_alloc(ar, met * sizeof *lines);
+    if (lines != NULL) {
+        lines[0] = cf_blob_skip_bom(in);
+        *n       = 1u;
+        for (i = 0u; i < in->n; ++i) {
+            if (in->p[i] == '\n') {
+                lines[(*n)++] = i + 1u;
+            }
+        }
+    }
+    return lines;
+}
+
+/* Each value's line and column as an offset. A reader counts lines by their
+   line feeds and columns in bytes, both from 1 after a byte order mark. The
+   values do not come in order: an alias has its anchor's place. */
+static cf_bool view_bytes(doc_view* v, const cf_blob* in) {
+    size_t        count = 0u;
+    const size_t* lines = view_lines(v->ar, in, &count);
+    size_t        i;
+
+    if (lines == NULL) {
+        return CF_FALSE;
+    }
     for (i = 1u; i < v->n; ++i) {
         const cf_loc at = cf_dom_at(v->pos[i].node);
 
-        if (v->pos[i].kind != CF_DOM_SCALAR || at.line == 0u || at.col == 0u) {
-            continue;
-        }
-        if (at.line < line) {
-            line  = 1u;
-            start = bom;
-        }
-        while (line < at.line && start < in->n) {
-            if (in->p[start] == '\n') {
-                ++line;
-            }
-            ++start;
-        }
-        if (line == at.line && ((size_t)at.col - 1u) <= (in->n - start)) {
-            v->pos[i].byte = start + ((size_t)at.col - 1u);
+        if (v->pos[i].kind == CF_DOM_SCALAR && at.line != 0u && at.col != 0u &&
+            at.line <= count &&
+            ((size_t)at.col - 1u) <= (in->n - lines[at.line - 1u])) {
+            v->pos[i].byte = lines[at.line - 1u] + ((size_t)at.col - 1u);
         }
     }
+    return CF_TRUE;
 }
 
 static cf_bool view_read(doc_view* v, const cf_codec* codec, const cf_blob* in,
@@ -478,8 +493,10 @@ static cf_bool view_read(doc_view* v, const cf_codec* codec, const cf_blob* in,
         (void)no_room(err);
         return CF_FALSE;
     }
-    if ((codec->caps & CF_CODEC_BINARY) == 0u) {
-        view_bytes(v, in);
+    if ((codec->caps & CF_CODEC_BINARY) == 0u && !view_bytes(v, in)) {
+        view_free(v);
+        (void)no_room(err);
+        return CF_FALSE;
     }
     return CF_TRUE;
 }

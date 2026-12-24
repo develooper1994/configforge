@@ -216,6 +216,38 @@ static void test_whole(void) {
     }
 }
 
+/* The document budget is a document's, read in however many pieces. */
+static void test_budget(void) {
+    static const unsigned flags[] = {0u, CF_STREAM};
+    FILE*                 f       = fopen("cf_stream_big.json", "w");
+    int                   i;
+
+    check(f != NULL, "a file");
+    if (f == NULL) {
+        return;
+    }
+    (void)fputs("{\"k\": 1", f);
+    for (i = 0; i < 20000; ++i) {
+        (void)fprintf(f, ",\n\"key%d\": %d", i, i);
+    }
+    (void)fputs("}", f);
+    (void)fclose(f);
+    for (i = 0; i < 2; ++i) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  c;
+
+        check(cf_builder_document_limits(b, 0u, 100000u), "a budget");
+        (void)cf_builder_file(b, "f", CF_RANK_USER_FILE, "cf_stream_big.json", "json",
+                              flags[i]);
+        c = cf_builder_create(b, &err);
+        check(c == NULL, (i == 0) ? "whole, it is over it" : "and as a stream");
+        has(err.message, "exceed the document budget of 100000 bytes", "as it says");
+        cf_config_free(c);
+    }
+    (void)remove("cf_stream_big.json");
+}
+
 /* An array of tables that is opened again needs the whole of a document. */
 static void test_reopened(void) {
     if (cf_has_feature("toml")) {
@@ -289,6 +321,7 @@ int main(void) {
 #if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
     if (cf_has_feature("json")) {
         test_peak();
+        test_budget();
     }
     test_meddled();
 #endif

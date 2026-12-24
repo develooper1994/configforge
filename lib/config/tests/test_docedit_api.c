@@ -96,6 +96,17 @@ static void test_comments(void) {
          "h: # none\n'i # no': 'it''s # no'\nj: k\n  l # tail\n# end",
          "---\na: 1\nb: \"# no\"\nc: x#y\nd: |\n  # no\n  text\ne: [1,\n  2]\n"
          "f: &an\n  g: 3\nh:\n'i # no': 'it''s # no'\nj: k\n  l\n");
+    /* The first line after a byte order mark is a line. */
+    bare("yaml", "\xEF\xBB\xBF# top\na: 1 # x\n",
+         "\xEF\xBB\xBF"
+         "a: 1\n");
+    /* JSON5 ends a line at a CR and at U+2028, too. */
+    bare("json5", "{//c\r\"a\":1}", "{\r\"a\":1}");
+    bare("json5", "// top\r{//c\xE2\x80\xA8\"a\":1}", "{\xE2\x80\xA8\"a\":1}");
+    /* What follows the comment is not the block scalar's before it. */
+    bare("yaml", "a: |+\n  t\n\n# c\n\n \n# d\nb: 1\n", "a: |+\n  t\n\nb: 1\n");
+    bare("yaml", "a: >2+ # h\n  t\n# c\n\n", "a: >2+\n  t\n");
+    bare("yaml", "a: |\n  t\n# c\n\nb: 1\n", "a: |\n  t\n\nb: 1\n");
     /* A strict JSON document has none, and is left as it is. */
     bare("json", "{ \"a\" : \"// no\" }", "{ \"a\" : \"// no\" }");
 }

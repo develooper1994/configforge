@@ -595,6 +595,12 @@ cf_bool cfi_toml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     if (target != 0u) {
         return te_set(t, pos[target].byte, &put);
     }
+    if (ch->key[0] == '.') {
+        return cf_error_set(err, CF_E_CAPABILITY, ch->key, "toml",
+                            "'%s' is in a table with an empty name, to which nothing "
+                            "is added",
+                            ch->key);
+    }
     put.home = cfi_doc_home(pos, npos, ch->key, &put.names);
     dot      = strrchr(put.names, '.');
     if (dot != NULL) {

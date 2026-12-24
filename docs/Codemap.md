@@ -427,21 +427,21 @@
 - struct cf_pair 100-103
 - struct cf_source 110-130
 - struct cf_source_view 152-155
-- #define CF_COMPRESSED_SHIFT 300
-- #define CF_COMPRESSED_MASK 301
-- #define CF_COMPRESSED_AUTO 302
-- #define CF_COMPRESSED_NONE 303
-- #define CF_COMPRESSED_GZIP 304
-- #define CF_COMPRESSED_ZSTD 305
-- #define CF_FILE_SOURCE_FLAGS 308
-- #define CF_DROPIN_SOURCE_FLAGS 315
-- struct cfi_include_opts 351-365
-- typedef cfi_include 367
-- enum cf_app_platform 419-423
-- struct cf_app_place 424-428
-- #define CF_APP_PLACES_MAX 429
-- struct cfi_write_how 511-515
-- struct cfi_overrides_ghost 528-532
+- #define CF_COMPRESSED_SHIFT 302
+- #define CF_COMPRESSED_MASK 303
+- #define CF_COMPRESSED_AUTO 304
+- #define CF_COMPRESSED_NONE 305
+- #define CF_COMPRESSED_GZIP 306
+- #define CF_COMPRESSED_ZSTD 307
+- #define CF_FILE_SOURCE_FLAGS 310
+- #define CF_DROPIN_SOURCE_FLAGS 317
+- struct cfi_include_opts 353-367
+- typedef cfi_include 369
+- enum cf_app_platform 421-425
+- struct cf_app_place 426-430
+- #define CF_APP_PLACES_MAX 431
+- struct cfi_write_how 513-517
+- struct cfi_overrides_ghost 530-534
 `lib/config/include/configforge/cf_version.h`
 - #define CONFIGFORGE_CF_VERSION_H 24
 - #define CF_VERSION_MAJOR 32
@@ -699,48 +699,48 @@
 - flatten_verdict 865-901
 - flatten_decode_to 903-918
 - struct fl_metered 923-929
-- fl_meter 931-939
-- fl_metered_read 941-949
-- cfi_flatten_decode_stream 951-969
-- cf_flatten_decode 972-975
-- struct fl_empty_table 979-983
-- struct fl_override 985-993
-- fl_override_child 995-1009
-- fl_override_table 1011-1014
-- fl_override_array 1016-1019
-- fl_override_scalar 1021-1027
-- fl_override_number 1029-1041
-- fl_override_text 1043-1045
-- fl_override_work 1047-1049
-- fl_override_end 1051-1082
-- override_check_tables 1084-1107
-- cfi_flatten_decode_overrides 1109-1147
-- all_digits 1187-1198
-- seg_len 1201-1208
-- count_value 1215-1229
-- index_value 1235-1250
-- group_is_array 1279-1333
-- cfi_ks_is_array 1335-1348
-- struct emit_ctx 1350-1354
-- included 1356-1364
-- override_array 1369-1385
-- emit_is_array 1387-1391
-- emit_textual 1393-1399
-- any_included 1404-1413
-- run_end 1417-1432
-- fl_key_fail 1444-1452
-- emit_refused 1456-1474
-- too_deep 1476-1479
-- emit_group 1493-1530
-- emit_table 1532-1605
-- emit_array 1610-1664
-- cf_doc_emit 1666-1668
-- doc_emit_where 1670-1691
-- cf_doc_emit_where 1693-1696
-- cfi_doc_emit_overrides 1699-1702
-- cf_doc_emit 1707-1709
-- cf_doc_emit_where 1711-1719
-- cfi_ks_is_array 1721-1726
+- fl_meter 931-940
+- fl_metered_read 942-950
+- cfi_flatten_decode_stream 952-971
+- cf_flatten_decode 974-977
+- struct fl_empty_table 981-985
+- struct fl_override 987-995
+- fl_override_child 997-1011
+- fl_override_table 1013-1016
+- fl_override_array 1018-1021
+- fl_override_scalar 1023-1029
+- fl_override_number 1031-1043
+- fl_override_text 1045-1047
+- fl_override_work 1049-1051
+- fl_override_end 1053-1084
+- override_check_tables 1086-1109
+- cfi_flatten_decode_overrides 1111-1149
+- all_digits 1189-1200
+- seg_len 1203-1210
+- count_value 1217-1231
+- index_value 1237-1252
+- group_is_array 1281-1335
+- cfi_ks_is_array 1337-1350
+- struct emit_ctx 1352-1356
+- included 1358-1366
+- override_array 1371-1387
+- emit_is_array 1389-1393
+- emit_textual 1395-1401
+- any_included 1406-1415
+- run_end 1419-1434
+- fl_key_fail 1446-1454
+- emit_refused 1458-1476
+- too_deep 1478-1481
+- emit_group 1495-1532
+- emit_table 1534-1607
+- emit_array 1612-1666
+- cf_doc_emit 1668-1670
+- doc_emit_where 1672-1693
+- cf_doc_emit_where 1695-1698
+- cfi_doc_emit_overrides 1701-1704
+- cf_doc_emit 1709-1711
+- cf_doc_emit_where 1713-1721
+- cfi_ks_is_array 1723-1728
 `lib/config/src/bridge/format_choice.h`
 - cfi_bridge_format 7-12
 - cfi_bridge_codec 16-23
@@ -2557,26 +2557,28 @@
 - cf_check_file 464-468
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/doc_comments.c`
-- struct dc_cut 35-42
-- dc_keep 44-50
-- dc_blank 54-56
-- dc_line_end 59-64
-- dc_cut_out 68-102
-- dc_bom 107-112
-- dc_string 119-136
-- dc_json5 141-167
-- dc_toml 171-193
-- dc_line 200-217
-- dc_lines 220-254
-- dc_gap 262-276
-- struct dc_yaml 278-281
-- dc_node 283-296
-- dc_alias 298-306
-- dc_place 308-313
-- dc_work 315-317
-- dc_yaml_cut 319-338
-- cfi_doc_uncomment 342-389
-- typedef cfi_doc_comments_unused 393
+- struct dc_cut 35-43
+- dc_keep 45-51
+- dc_blank 55-57
+- dc_line_end 60-65
+- dc_cut_out 69-103
+- dc_string 111-128
+- dc_json5_line_end 134-136
+- dc_json5 138-164
+- dc_toml 168-190
+- dc_line 197-214
+- dc_lines 217-251
+- dc_empty_lines 258-275
+- dc_gap 280-297
+- dc_keeps 300-307
+- struct dc_yaml 309-313
+- dc_node 315-330
+- dc_alias 332-340
+- dc_place 342-347
+- dc_work 349-351
+- dc_yaml_cut 353-373
+- cfi_doc_uncomment 377-427
+- typedef cfi_doc_comments_unused 431
 `lib/serialize/src/doc_sink_internal.h`
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
@@ -2603,45 +2605,46 @@
 - view_path 336-366
 - view_add 368-406
 - view_list 409-435
-- view_bytes 440-466
-- view_read 468-485
-- same_path 487-489
-- path_holds 492-496
-- struct doc_format 499-504
-- same_value 506-532
-- has_type 535-553
-- set_as 556-568
-- struct doc_place 571-576
-- place_of 578-599
-- value_fits 602-628
-- change_look 631-672
-- same_node 678-690
-- is_added 694-717
-- would_change 719-724
-- struct doc_index 727-732
-- index_slot 735-742
-- index_make 744-768
-- tables_check 773-801
-- next_placed 804-812
-- change_check 816-865
-- put_added 874-892
-- put_events 895-934
-- rewrite_pass 936-944
-- rewrite 946-974
-- rewritten 978-998
-- rewrite 1002-1010
-- rewritten 1012-1016
-- change_make 1021-1055
-- give 1058-1072
-- comments_cut 1076-1111
-- docedit 1113-1166
-- cfi_docedit 1168-1172
-- cfi_docedit_bare 1174-1179
-- cfi_docedit 1183-1197
-- cfi_docedit_bare 1199-1204
-- cfi_doc_find 1207-1212
-- cfi_doc_home 1214-1220
-- cfi_doc_splice 1222-1230
+- view_lines 439-458
+- view_bytes 463-481
+- view_read 483-502
+- same_path 504-506
+- path_holds 509-513
+- struct doc_format 516-521
+- same_value 523-549
+- has_type 552-570
+- set_as 573-585
+- struct doc_place 588-593
+- place_of 595-616
+- value_fits 619-645
+- change_look 648-689
+- same_node 695-707
+- is_added 711-734
+- would_change 736-741
+- struct doc_index 744-749
+- index_slot 752-759
+- index_make 761-785
+- tables_check 790-818
+- next_placed 821-829
+- change_check 833-882
+- put_added 891-909
+- put_events 912-951
+- rewrite_pass 953-961
+- rewrite 963-991
+- rewritten 995-1015
+- rewrite 1019-1027
+- rewritten 1029-1033
+- change_make 1038-1072
+- give 1075-1089
+- comments_cut 1093-1128
+- docedit 1130-1183
+- cfi_docedit 1185-1189
+- cfi_docedit_bare 1191-1196
+- cfi_docedit 1200-1214
+- cfi_docedit_bare 1216-1221
+- cfi_doc_find 1224-1229
+- cfi_doc_home 1231-1237
+- cfi_doc_splice 1239-1247
 `lib/serialize/src/docedit_api.c`
 - cf_docedit_options_init 19-25
 - struct cf_docedit 32-43
@@ -3154,7 +3157,7 @@
 - te_unset 503-519
 - te_set 521-524
 - te_add 529-574
-- cfi_toml_edit 576-605
+- cfi_toml_edit 576-611
 `lib/serialize/src/toml_emit.c`
 - toml_quote 48-63
 - toml_name_ok 67-69
@@ -3337,10 +3340,10 @@
 - ye_empty 509-534
 - ye_lines 539-565
 - ye_unset 567-611
-- ye_add 617-662
-- ye_nameless 665-670
-- ye_tag_of 672-678
-- cfi_yaml_edit 680-755
+- ye_add 617-665
+- ye_nameless 668-673
+- ye_tag_of 675-681
+- cfi_yaml_edit 683-758
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82
@@ -3707,7 +3710,7 @@
 - eo_may 58-64
 - eo_make 66-91
 - eo_back 94-109
-- eo_publish 111-138
+- eo_publish 111-139
 `tools/codec/edit_out.h`
 - struct eo_file 11-21
 `tools/codec/edit_tree.c`
@@ -4408,7 +4411,7 @@
 - out_too_long 47-51
 - out_target 57-92
 - out_file_same 94-100
-- out_regular 102-106
+- out_file_regular 102-106
 - out_file_there 109-113
 - out_file_remove 115-117
 - out_create 122-129
@@ -4416,12 +4419,12 @@
 - out_attributes 142-149
 - out_target 152-174
 - out_file_same 176-196
-- out_regular 199-202
+- out_file_regular 199-202
 - out_file_there 204-206
 - out_file_remove 208-213
 - out_target 217-219
 - out_file_same 221-223
-- out_regular 225-228
+- out_file_regular 225-228
 - out_file_there 230-238
 - out_file_remove 240-242
 - out_create 247-249

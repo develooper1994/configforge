@@ -561,7 +561,7 @@ static cf_bool ye_lines(cf_doc_text* t, size_t from, size_t end, size_t column,
             break;
         }
     }
-    return cfi_doc_splice(t, cfi_doc_line(t, from), to, "", 0u);
+    return cfi_doc_splice(t, from - ye_column(t, from), to, "", 0u);
 }
 
 static cf_bool ye_unset(cf_doc_text* t, const ye_walk* w) {
@@ -641,10 +641,13 @@ static cf_bool ye_add(cf_doc_text* t, const ye_walk* w, ye_new* put) {
         return cfi_doc_write(t, at, at, ye_put, put);
     }
     put->indent = ye_column(t, w->open);
-    if (last->block != YE_NONE && ye_chomp(t, last->block) == '+' &&
-        ye_break(t->p[last->to - 1u])) {
-        put->closed = CF_TRUE;
-        return cfi_doc_write(t, last->to, last->to, ye_put, put);
+    if (last->block != YE_NONE && ye_chomp(t, last->block) == '+') {
+        /* It ends where the next line's text starts: before its indent. */
+        at = (last->to < t->n) ? (last->to - ye_column(t, last->to)) : last->to;
+        if (ye_break(t->p[at - 1u])) {
+            put->closed = CF_TRUE;
+            return cfi_doc_write(t, at, at, ye_put, put);
+        }
     }
     if (last->block != YE_NONE && last->to >= t->n && !ye_break(t->p[t->n - 1u]) &&
         ye_chomp(t, last->block) != '-') {
