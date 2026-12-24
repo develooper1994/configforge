@@ -6851,7 +6851,8 @@ CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
 
 Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L505).
 
-"app.toml:14:3", or just the file when there is no position.
+"app.toml:14:3"; "app.toml:14" when the column is 0, not counted, and
+just the file when there is no position.
 Guarantee: nothrow. Cut to `cap`; the return is the full length.
 
 ### Document events

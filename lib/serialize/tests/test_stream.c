@@ -828,8 +828,8 @@ static void test_place_text(void) {
     check(cf_loc_text(&at, NULL, 0) == len, "and measured with none");
     at.line = 7u;
     at.col  = 0u;
-    check(cf_loc_text(&at, buf, sizeof buf) == 10u && strcmp(buf, "a.toml:7:0") == 0,
-          "a column of zero is written");
+    check(cf_loc_text(&at, buf, sizeof buf) == 8u && strcmp(buf, "a.toml:7") == 0,
+          "a column of zero is one nobody counted, and is left out");
 }
 
 int main(void) {

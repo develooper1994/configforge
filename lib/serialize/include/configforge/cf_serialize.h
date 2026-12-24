@@ -160,7 +160,8 @@ CF_API void cf_sink_json_value(cf_sink* out, const cf_value* v);
  * Locations
  * ------------------------------------------------------------------ */
 
-/* "app.toml:14:3", or just the file when there is no position.
+/* "app.toml:14:3"; "app.toml:14" when the column is 0, not counted, and
+   just the file when there is no position.
    Guarantee: nothrow. Cut to `cap`; the return is the full length. */
 CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
 
