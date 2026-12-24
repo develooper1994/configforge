@@ -1,0 +1,15 @@
+# ConfigForge's amalgamation as a Bazel library (M-27).
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+cc_library(
+    name = "configforge",
+    srcs = ["configforge.c"],
+    hdrs = ["configforge/configforge.h"],
+    includes = ["."],
+    linkopts = select({
+        "@platforms//os:windows": ["-DEFAULTLIB:ws2_32.lib"],
+        "@platforms//os:macos": ["-framework CoreFoundation"],
+        "//conditions:default": ["-pthread"],
+    }),
+    visibility = ["//visibility:public"],
+)

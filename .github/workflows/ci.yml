@@ -693,6 +693,110 @@ jobs:
           brew install --build-from-source --HEAD ci/configforge/configforge
           brew test ci/configforge/configforge
 
+  # The registries' recipes of packaging/ (M-27, M-28), each as its registry
+  # would hold it but for this checkout's sources (packaging.py stage), used
+  # by a program as a consumer would.
+  recipes:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+      - name: Stage the recipes, install Meson and PlatformIO
+        run: |
+          python3 scripts/release/packaging.py stage "$RUNNER_TEMP/s"
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install --quiet meson ninja platformio
+          echo "$RUNNER_TEMP/v/bin" >> "$GITHUB_PATH"
+      - name: Meson, by the wrap
+        run: |
+          cd "$RUNNER_TEMP/s/meson"
+          meson setup b
+          meson test -C b --print-errorlogs
+      - name: Bazel, by a registry that holds the module
+        env:
+          USE_BAZEL_VERSION: 8.x
+        run: |
+          cd "$RUNNER_TEMP/s/bazel/consumer"
+          bazel test --registry="file://$RUNNER_TEMP/s/bazel/registry" \
+            --registry=https://bcr.bazel.build --test_output=errors //...
+      - name: PlatformIO, the library packed and in a program
+        env:
+          PLATFORMIO_SETTING_ENABLE_TELEMETRY: "no"
+        run: |
+          cd "$RUNNER_TEMP/s/platformio"
+          pio pkg pack -o configforge.tar.gz configforge
+          mkdir -p app/src
+          cp package_test.c app/src/
+          printf '[env:native]\nplatform = native\nlib_deps = file://%s\n' \
+            "$PWD/configforge.tar.gz" > app/platformio.ini
+          pio run -d app
+          app/.pio/build/native/program
+
+  conda:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: latest
+          activate-environment: build
+          channels: conda-forge
+          conda-remove-defaults: "true"
+      - run: |
+          conda install --quiet --yes conda-build
+          python3 scripts/release/packaging.py stage "$RUNNER_TEMP/s"
+          conda-build --override-channels -c conda-forge "$RUNNER_TEMP/s/conda"
+
+  # Zephyr's own build of the module, for the board that is this machine: the
+  # sample prints a value and why it has it.
+  zephyr:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    env:
+      ZEPHYR_TOOLCHAIN_VARIANT: host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          # Zephyr v4.3.0, by its commit; moved by hand
+          git init -q "$RUNNER_TEMP/zephyr"
+          cd "$RUNNER_TEMP/zephyr"
+          git fetch -q --depth 1 https://github.com/zephyrproject-rtos/zephyr.git 3568e1b6d5cdd51a6b964a2a1d6d29200fea2056
+          git checkout -q FETCH_HEAD
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install --quiet -r "$RUNNER_TEMP/zephyr/scripts/requirements-base.txt" ninja
+          echo "$RUNNER_TEMP/v/bin" >> "$GITHUB_PATH"
+          echo "ZEPHYR_BASE=$RUNNER_TEMP/zephyr" >> "$GITHUB_ENV"
+      - run: |
+          cmake -S zephyr/sample -B "$RUNNER_TEMP/b" -G Ninja -DBOARD=native_sim/native/64 -DZEPHYR_MODULES="$PWD"
+          cmake --build "$RUNNER_TEMP/b"
+          "$RUNNER_TEMP/b/zephyr/zephyr.exe" -stop_at=2 | tee "$RUNNER_TEMP/out.txt"
+          grep -q 'server.port = 9443' "$RUNNER_TEMP/out.txt"
+
+  # The component, compiled for an ESP32 by Espressif's image.
+  esp-idf:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    container: espressif/idf@sha256:dfa2d076c796769c07c155eba6c672b9f395aec943b2ba3701b73379b5f9e884 # v5.5.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh" > /dev/null
+          python3 scripts/release/packaging.py stage /tmp/s
+          idf.py -C /tmp/s/esp-idf/app set-target esp32
+          idf.py -C /tmp/s/esp-idf/app build
+          idf.py -C /tmp/s/esp-idf/app size-components | grep -i configforge
+
   # The library needs a C89 compiler and a C library, and not a particular
   # one of either: musl through musl-gcc, the Tiny C Compiler and the
   # Portable C Compiler, besides GCC, Clang and MSVC above.

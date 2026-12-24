@@ -1,0 +1,9 @@
+{
+    "integrity": "sha256-9pmf4hGUJ59AuD2KhylwlI3wl+DJ425rYs2bYWHv5Wc=",
+    "strip_prefix": "configforge-2.4.0",
+    "url": "https://github.com/develooper1994/configforge/releases/download/v2.4.0/configforge-2.4.0-amalgamation.tar.gz",
+    "overlay": {
+        "BUILD.bazel": "sha256-Jyze2bn7USWcBd1NnweBMpjA3lb2GFQ5rVaAlnLaeo8=",
+        "MODULE.bazel": "sha256-4AVY0YfpiG0JQzVfASPdUpUJzSBd3iY3v1j9hKq0oZA="
+    }
+}

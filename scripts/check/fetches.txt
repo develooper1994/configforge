@@ -29,3 +29,4 @@ scripts/buildenv/setup.sh	https://github.com/ocaml/opam/releases/download/	sha25
 .github/workflows/mutation-long.yml	https://github.com/mull-project/mull/releases/download/0.39.1/	sha256 the line after each download, sha256sum -c (workflow mutation-long)
 .github/workflows/ci.yml	https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz	sha256 the next line, sha256sum --check (job msan, example.inflate only)
 .github/workflows/registries.yml	https://github.com/microsoft/vcpkg.git	data the registry as it is that day is what is tested, on a machine that holds nothing and may write nothing
+.github/workflows/ci.yml	https://github.com/zephyrproject-rtos/zephyr.git	commit 3568e1b6d5cdd51a6b964a2a1d6d29200fea2056 (job zephyr, fetched by commit)

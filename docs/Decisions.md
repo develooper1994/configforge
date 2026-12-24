@@ -281,6 +281,7 @@ gets reopened every six months.
 | [D-260](decisions/D-260.md) | A list of changes to one document | configforge-codec | **Decided** |
 | [D-261](decisions/D-261.md) | A user's own names for commands | configforge | **Decided** |
 | [D-262](decisions/D-262.md) | Protocol Buffers by a descriptor set, through `cf_schema_codec` | binary formats | **Decided**; built in X-22 |
+| [D-263](decisions/D-263.md) | The registries' recipes are in the tree, written by one script | release | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

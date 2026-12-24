@@ -1,0 +1,16 @@
+{
+    "homepage": "https://github.com/develooper1994/configforge",
+    "maintainers": [
+        {
+            "github": "develooper1994",
+            "name": "Mustafa Selçuk Çağlar"
+        }
+    ],
+    "repository": [
+        "github:develooper1994/configforge"
+    ],
+    "versions": [
+        "2.4.0"
+    ],
+    "yanked_versions": {}
+}

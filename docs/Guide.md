@@ -99,6 +99,19 @@ conan create . --build=missing -tf packaging/conan/test_package
 vcpkg install configforge --overlay-ports=packaging/vcpkg
 ```
 
+`packaging/` holds the recipes of Homebrew, Meson, Bazel and conda-forge
+too. With Meson, copy `packaging/meson/configforge.wrap` to `subprojects/`
+and `packaging/meson/configforge/` to `subprojects/packagefiles/`, and ask
+for `dependency('configforge')`.
+
+**A device**: `python3 scripts/release/packaging.py device <dir>` writes the
+two files with a device's options in the header: JSON and CBOR, no
+operating system, one thread. With `packaging/esp-idf` or
+`packaging/platformio` beside them they are a component or a library of
+those. In Zephyr this repository is a module: name it in your manifest,
+set `CONFIG_CONFIGFORGE=y`, and see `zephyr/sample`. Another format is
+`CF_WITH_TOML=1` for the whole program, or `CONFIG_CONFIGFORGE_TOML=y`.
+
 **No build system at all**: `scripts/generate/amalgamate.py` writes
 `configforge/configforge.h` and `configforge.c`. Compile the one file
 with the rest of your program.

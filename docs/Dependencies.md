@@ -174,6 +174,9 @@ build or test on a machine that already has the tools.
 | inih | BSD-3-Clause | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | the `alpine:3.20` image (musl, BusyBox, Alpine's gcc) | MIT; GPL-2.0-only; GPL-3.0-or-later with the runtime exception | the Alpine CI job, and the release's static Linux build. Static linking puts musl's code in Doctor, so the archive carries musl's `COPYRIGHT`, fetched from musl's repository at the version linked |
 | `actions/setup-go`, `actions/setup-dotnet` | MIT | the `go` and `dotnet` jobs of `ci.yml`: the bindings' toolchains |
+| `bazel-contrib/setup-bazel` | MIT | the `recipes` job: Bazel, for `packaging/bazel` |
+| `conda-incubator/setup-miniconda` | MIT | the `conda` job: Miniforge, for `packaging/conda` |
+| Meson, PlatformIO (from PyPI), Zephyr (by commit), Espressif's image `espressif/idf` (by digest) | Apache-2.0 | the `recipes`, `zephyr` and `esp-idf` jobs: each registry's own tool builds its recipe (D-263) |
 | `pypa/cibuildwheel` | BSD-2-Clause | `release.yml`'s `wheels` job: a Python wheel for each platform |
 | `pypa/gh-action-pypi-publish` | BSD-3-Clause | `release.yml`'s `publish-pypi` job, by trusted publishing (D-183) |
 | `rust-lang/crates-io-auth-action` | MIT or Apache-2.0 | `release.yml`'s `publish-crates` job: the token crates.io gives this run (D-183) |

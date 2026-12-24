@@ -200,8 +200,20 @@ the variable `VCPKG_PORT_MERGED` (M-25-m).
 `wheels` and `sdist` run in every rehearsal, so a wheel that does not build
 or does not load is found before the tag. A wheel is `py3-none-<platform>`:
 one for every Python 3. The Homebrew formula is `packaging/homebrew`; the
-`homebrew` job of `ci.yml` builds and tests it from the checkout, and its
-`url` and `sha256` name the last release.
+`homebrew` job of `ci.yml` builds and tests it from the checkout.
+
+The recipes for Meson, Bazel, conda-forge, ESP-IDF, PlatformIO and Homebrew
+name the last release (D-263). After a release, in one commit:
+
+    gh release download vX.Y.Z -p '*-amalgamation.tar.gz'
+    curl -sSLO https://github.com/develooper1994/configforge/archive/refs/tags/vX.Y.Z.tar.gz
+    python3 scripts/release/packaging.py release --version X.Y.Z \
+      --archive configforge-X.Y.Z-amalgamation.tar.gz --source vX.Y.Z.tar.gz
+
+`gate.packaging` holds them to one version and one archive. CI builds each
+from the checkout (`recipes`, `conda`, `zephyr`, `esp-idf`). What runs there:
+the ESP-IDF component is compiled for an ESP32 and not run on one; Zephyr runs
+its `native_sim` board; PlatformIO its `native` platform.
 
 ## Lessons made into checks
 
