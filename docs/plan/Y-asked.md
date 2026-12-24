@@ -1980,7 +1980,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (a8b24f22)
 * **decided**:
   * Tag: `cf:"port,min=1,max=65535,secret"`, `default:"8080"`, `doc:"..."`; the key is the tag's first part or the field's name as D-256 says; a value already in the struct is the default when no tag gives one; a pointer field is optional; an embedded or nested struct is a section.
   * Types: bool, the integer and float kinds with a range check, string, `time.Duration`, slices, and any `encoding.TextUnmarshaler`.
