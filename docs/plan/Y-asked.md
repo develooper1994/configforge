@@ -1953,7 +1953,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (7e5c05fe)
 * **decided**:
   * `CF_FIELDS(Settings, (port, 8080, 1, 65535), (host, "0.0.0.0"), (server))` beside the struct, in the program's namespace, defines what `Binding<Settings>` lists today; the key is the member's name and a member with its own `CF_FIELDS` is a section. It needs variadic macros (C++11); C++03 keeps `Binding`.
   * `load` throws `cf::Error` as `Config` does; `try_load` returns `std::expected` under C++23 and takes a `cf::Error&` before it.
