@@ -195,6 +195,72 @@ static void nt_reordered(void) {
 }
 #endif
 
+/* The languages that are read to a tree, and a property list, send the literal too, and
+   a number that has no place as one (D-241). */
+static void nt_language(const char* format, const char* doc, const char* small,
+                        const char* big) {
+    cf_number_options o;
+    cf_error          err = CF_ERROR_INIT;
+    cf_builder*       b   = cf_build(NULL);
+    cf_config*        c;
+
+    cf_number_options_init(&o);
+    o.keep_text = CF_TRUE;
+    o.overflow  = CF_OVERFLOW_TEXT;
+    check(cf_builder_numbers(b, &o), "the options are taken");
+    cf_builder_document(b, "n", CF_RANK_USER_FILE, doc, strlen(doc), format, 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, format);
+    if (c != NULL) {
+        nt_expect(c, "a", small);
+        nt_expect(c, "b", "-12");
+        nt_expect(c, "big", big);
+        nt_expect(c, "t", NULL);
+        cf_config_free(c);
+    } else {
+        printf("    %s\n", err.message);
+    }
+    cf_error_clear(&err);
+}
+
+#if CF_WITH_REAL
+#define NT_SMALL "1.10"
+#else
+#define NT_SMALL "110"
+#endif
+#define NT_BIG "123456789012345678901234567890"
+
+static void nt_languages(void) {
+#if CF_WITH_HCL
+    nt_language("hcl",
+                "a = " NT_SMALL " # c\nb = -12\nbig = " NT_BIG "\nt = \"1.10\"\n",
+                NT_SMALL, NT_BIG);
+#endif
+#if CF_WITH_HOCON
+    nt_language("hocon",
+                "{a = " NT_SMALL ", b = -12, big = " NT_BIG "\nt = \"1.10\"}",
+                NT_SMALL, NT_BIG);
+#endif
+#if CF_WITH_KDL
+    nt_language("kdl", "a " NT_SMALL "; b -12\nbig " NT_BIG "\nt \"1.10\"\n",
+                NT_SMALL, NT_BIG);
+    nt_language("kdl", "a 1_000\nb -12\nbig 0x1_0000_0000_0000_0000\nt x\n", "1_000",
+                "0x1_0000_0000_0000_0000");
+#endif
+#if CF_WITH_PLIST && CF_WITH_REAL
+    nt_language("plist",
+                "<plist><dict><key>a</key><real> 1.10 </real><key>b</key>"
+                "<integer>-12</integer><key>big</key><integer>" NT_BIG "</integer>"
+                "<key>t</key><string>1.10</string></dict></plist>",
+                NT_SMALL, NT_BIG);
+    nt_language("plist",
+                "<plist><dict><key>a</key><integer>0x1F</integer><key>b</key>"
+                "<integer>-12</integer><key>big</key><integer>0x10000000000000000"
+                "</integer><key>t</key><real>nan</real></dict></plist>",
+                "0x1F", "0x10000000000000000");
+#endif
+}
+
 static void nt_refused(void) {
     cf_number_options o;
     cf_error          err = CF_ERROR_INIT;
@@ -218,6 +284,7 @@ int main(void) {
 #if CF_WITH_TOML
     nt_reordered();
 #endif
+    nt_languages();
     nt_refused();
     return cf_test_done();
 }

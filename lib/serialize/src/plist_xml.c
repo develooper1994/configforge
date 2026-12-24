@@ -130,6 +130,23 @@ static cf_bool px_comment(px_scan* s) {
     return CF_TRUE;
 }
 
+/* The declaration of XML, which stands at the document's first byte or nowhere. */
+static cf_bool px_declares(const px_scan* s) {
+    return (cfi_cur_sees(&s->c, "<?xml") && ((size_t)(s->c.end - s->c.p) > 5u) &&
+            px_is_space(s->c.p[5]))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The processing instruction at the cursor, read past. */
+static cf_bool px_instruction(px_scan* s) {
+    if (px_declares(s)) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "an XML declaration that is not at the start");
+    }
+    return px_past(s, "?>", "a processing instruction that does not end");
+}
+
 /* The declaration at the cursor may say an encoding: UTF-8, or the ASCII in it. */
 static cf_bool px_declaration(px_scan* s) {
     static const char key[] = "encoding";
@@ -218,7 +235,7 @@ static cf_bool px_misc(px_scan* s, cf_bool prolog, const char* text) {
                 return CF_FALSE;
             }
         } else if (cfi_cur_sees(&s->c, "<?")) {
-            if (!px_past(s, "?>", "a processing instruction that does not end")) {
+            if (!px_instruction(s)) {
                 return CF_FALSE;
             }
         } else if ((prolog != CF_FALSE) && (typed == CF_FALSE) &&
@@ -508,7 +525,7 @@ static cf_bool px_piece(px_scan* s, cfi_gather* g, size_t* have, cf_bool* in_cda
         return px_comment(s);
     }
     if (cfi_cur_sees(&s->c, "<?")) {
-        return px_past(s, "?>", "a processing instruction that does not end");
+        return px_instruction(s);
     }
     return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
                         (*s->c.p == '<')
@@ -580,6 +597,7 @@ static cf_bool px_integer(px_scan* s, const cfi_spot* w, const char* p, size_t l
     cf_u64       n     = 0u;
     cf_u64       limit = most;
     cf_bool      minus = CF_FALSE;
+    cf_bool      over  = CF_FALSE;
     size_t       i     = 0u;
 
     if ((i < len) && ((p[i] == '-') || (p[i] == '+'))) {
@@ -617,13 +635,21 @@ static cf_bool px_integer(px_scan* s, const cfi_spot* w, const char* p, size_t l
                 "an <integer> with something in it that is no digit");
         }
         if ((base == 16u) && (n > ((limit - d) / base))) {
-            return cfi_cur_fail_at(&s->c, w, CF_REASON_NUMBER_RANGE,
-                                   "an integer past 64 bits signed, which a "
-                                   "configuration does not hold");
-        }
-        if (base == 16u) {
+            over = CF_TRUE;
+        } else if (base == 16u) {
             n = (n * base) + d;
+        } else {
+            /* cfi_cur_number reads them */
         }
+    }
+    if ((over != CF_FALSE) && ((s->c.numbers & CF_NUMBERS_TEXT) != 0u)) {
+        cf_value_text(v, p, len);
+        return CF_TRUE;
+    }
+    if (over != CF_FALSE) {
+        return cfi_cur_fail_at(&s->c, w, CF_REASON_NUMBER_RANGE,
+                               "an integer past 64 bits signed, which a "
+                               "configuration does not hold");
     }
     if (base == 10u) {
         return cfi_cur_number(&s->c, w, p, len, CF_FALSE, v);
@@ -680,6 +706,7 @@ static cf_bool px_scalar(px_scan* s, const cfi_spot* w, const px_tag* t,
                          const char* name, size_t nlen) {
     cf_bool     textual = CF_FALSE;
     cf_bool     ok      = CF_TRUE;
+    cf_bool     number  = CF_FALSE;
     const char* p       = NULL;
     size_t      len     = 0u;
     cf_value    v;
@@ -689,7 +716,7 @@ static cf_bool px_scalar(px_scan* s, const cfi_spot* w, const px_tag* t,
     }
     if (t->name == PX_STRING) {
         cf_value_text(&v, p, len);
-        return cfi_cur_emit(&s->c, w, name, nlen, &v, CF_FALSE);
+        return cfi_cur_emit(&s->c, w, name, nlen, &v, CF_FALSE, NULL, 0u);
     }
     while ((len != 0u) && px_is_space(p[len - 1u])) {
         --len;
@@ -699,15 +726,19 @@ static cf_bool px_scalar(px_scan* s, const cfi_spot* w, const px_tag* t,
         --len;
     }
     if (t->name == PX_INTEGER) {
-        ok = px_integer(s, w, p, len, &v);
+        ok     = px_integer(s, w, p, len, &v);
+        number = CF_TRUE;
     } else if (t->name == PX_REAL) {
-        ok = px_real(s, w, p, len, &v, &textual);
+        ok     = px_real(s, w, p, len, &v, &textual);
+        number = (textual == CF_FALSE) ? CF_TRUE : CF_FALSE;
     } else if (len != 0u) {
         ok = px_fail_tag(s, w, CF_REASON_SYNTAX, "text inside", t);
     } else {
         cf_value_bool(&v, (t->name == PX_TRUE) ? CF_TRUE : CF_FALSE);
     }
-    return ok ? cfi_cur_emit(&s->c, w, name, nlen, &v, textual) : CF_FALSE;
+    return ok ? cfi_cur_emit(&s->c, w, name, nlen, &v, textual,
+                             (number != CF_FALSE) ? p : NULL, len)
+              : CF_FALSE;
 }
 
 /* A container opens. An empty one closes at once. */
@@ -831,8 +862,7 @@ static cf_bool px_document(px_scan* s) {
     cfi_spot          w;
     px_tag            t;
 
-    if (cfi_cur_sees(&s->c, "<?xml") && ((size_t)(s->c.end - s->c.p) > 5u) &&
-        px_is_space(s->c.p[5]) && !px_declaration(s)) {
+    if (px_declares(s) && !px_declaration(s)) {
         return CF_FALSE;
     }
     if (!px_misc(s, CF_TRUE, "a property list is XML, and this is not")) {

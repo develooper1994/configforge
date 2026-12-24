@@ -85,9 +85,11 @@ CF_NODISCARD cf_bool cfi_cur_put(cfi_cur* c, cfi_gather* g, size_t* have, const 
 CF_NODISCARD cf_bool cfi_cur_number(cfi_cur* c, const cfi_spot* w, const char* p,
                                     size_t n, cf_bool real, cf_value* v);
 
-/* A value to the sink. */
+/* A value to the sink; a number with its `n` bytes in the document at `literal`, which
+   is NULL for every other (D-241). */
 CF_NODISCARD cf_bool cfi_cur_emit(cfi_cur* c, const cfi_spot* w, const char* name,
-                                  size_t nlen, const cf_value* v, cf_bool textual);
+                                  size_t nlen, const cf_value* v, cf_bool textual,
+                                  const char* literal, size_t n);
 
 #endif /* CFI_WITH_CURSOR */
 
@@ -114,6 +116,7 @@ typedef struct cfi_node {
     unsigned char kind;  /* cfi_kind */
     unsigned char flags; /* the reader's own */
     unsigned char depth;
+    unsigned char number; /* a scalar that a number at `at` says */
     cf_bool       textual;
     cf_bool       dead; /* a later one took its place */
 } cfi_node;

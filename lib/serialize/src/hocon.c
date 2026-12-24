@@ -379,7 +379,7 @@ static cf_bool ho_bare(ho_scan* s, size_t* len, ho_word* kind) {
 
 /* The value of words at the cursor, to the end of the last on the line: one alone is
    what it is, and more are one text, with what is between them. */
-static cf_bool ho_scalar(ho_scan* s, cf_value* v) {
+static cf_bool ho_scalar(ho_scan* s, cf_value* v, cf_bool* number) {
     cfi_cur*    c    = &s->c;
     ho_word     kind = HO_TEXT;
     const char* p;
@@ -426,6 +426,7 @@ static cf_bool ho_scalar(ho_scan* s, cf_value* v) {
         cf_bool real = CF_FALSE;
 
         (void)ho_is_number(p, n, &real);
+        *number = CF_TRUE;
         return cfi_cur_number(c, &w, p, n, real, v);
     }
     if (kind == HO_NULL) {
@@ -444,6 +445,7 @@ static cf_bool ho_value(ho_scan* s, cf_u32 in, const char* name, size_t nlen) {
     cfi_cur* c    = &s->c;
     cfi_kind kind = CFI_SCALAR;
     cf_u32   id   = 0u;
+    cf_bool  num  = CF_FALSE;
     cf_value v;
     cfi_spot w;
 
@@ -457,7 +459,7 @@ static cf_bool ho_value(ho_scan* s, cf_u32 in, const char* name, size_t nlen) {
     if ((*c->p == '{') || (*c->p == '[')) {
         kind = (*c->p == '[') ? CFI_ARRAY : CFI_TABLE;
         cfi_cur_step(c);
-    } else if (!ho_scalar(s, &v)) {
+    } else if (!ho_scalar(s, &v, &num)) {
         return CF_FALSE;
     } else {
         /* read */
@@ -478,6 +480,7 @@ static cf_bool ho_value(ho_scan* s, cf_u32 in, const char* name, size_t nlen) {
         s->open           = id;
     } else {
         s->t.is[id].v          = v;
+        s->t.is[id].number     = (num != CF_FALSE) ? 1u : 0u;
         s->t.is[s->open].flags = (unsigned char)(s->t.is[s->open].flags | HO_VALUE);
     }
     return CF_TRUE;

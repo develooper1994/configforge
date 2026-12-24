@@ -73,8 +73,11 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
     return (a->n == ed_takes[op]) ? CF_TRUE : CF_FALSE;
 }
 
-/* The node at `key` under `n`: names joined by '.', elements by their index. */
+/* The node at `key` under `n`: names joined by '.', elements by their index. Of two
+   the later, which is the one that a configuration has. */
 static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
+    const size_t       left  = strlen(key);
+    const cf_dom_node* found = NULL;
     const cf_dom_node* m;
     unsigned long      i = 0;
 
@@ -88,21 +91,21 @@ static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
             name = index;
             len  = strlen(index);
         }
-        if (strncmp(key, name, len) == 0) {
+        if (left >= len && (len == 0 || memcmp(key, name, len) == 0)) {
             const cf_dom_node* at = NULL;
 
             if (key[len] == '\0') {
-                return m;
+                at = m;
             }
             if (key[len] == '.') {
                 at = ed_find(m, key + len + 1);
             }
             if (at != NULL) {
-                return at;
+                found = at;
             }
         }
     }
-    return NULL;
+    return found;
 }
 
 static int ed_get(const char* key, const cf_dom* dom) {

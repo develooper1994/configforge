@@ -389,6 +389,7 @@ static cf_bool hc_value(hc_scan* s, const char* name, size_t nlen) {
     const char*  p    = NULL;
     size_t       len  = 0u;
     cf_u32       id   = 0u;
+    cf_bool      num  = CF_FALSE;
     cf_value     v;
     cfi_spot     w;
 
@@ -416,6 +417,7 @@ static cf_bool hc_value(hc_scan* s, const char* name, size_t nlen) {
         if (!hc_number(s, &w, &v)) {
             return CF_FALSE;
         }
+        num = CF_TRUE;
     } else if ((word == 4u) && (memcmp(c->p, "true", 4u) == 0)) {
         cf_value_bool(&v, CF_TRUE);
         cfi_cur_steps(c, word);
@@ -430,7 +432,8 @@ static cf_bool hc_value(hc_scan* s, const char* name, size_t nlen) {
     if (!cfi_tree_add(&s->t, s->open, kind, name, nlen, &w, &id)) {
         return CF_FALSE;
     }
-    s->t.is[id].v = v;
+    s->t.is[id].v      = v;
+    s->t.is[id].number = (num != CF_FALSE) ? 1u : 0u;
     if (kind != CFI_SCALAR) {
         s->t.is[id].flags = HC_OPEN;
         s->open           = id;

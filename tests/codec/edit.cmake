@@ -3,7 +3,7 @@
 # inputs.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>
-#   -DJSON, -DTOML, -DYAML, -DINI, -DCBOR=ON|OFF
+#   -DJSON, -DTOML, -DYAML, -DINI, -DCBOR, -DKDL=ON|OFF
 #   -DYAML_OTHER=1 where libyaml or libfyaml reads YAML
 
 cmake_minimum_required(VERSION 3.10)
@@ -130,6 +130,22 @@ if(TOML)
   ed(0 "a = 1\nb = '# no'\n" "^$" uncomment c.toml --out -)
   ed(0 "" "^$" uncomment c.toml)
   is(c.toml "a = 1\nb = '# no'\n")
+endif()
+
+# Of two values of one name the later is a configuration's, and is what is got.
+if(JSON)
+  file(WRITE ${WORK}/two.json "{\"a\": 1, \"b\": {\"x\": 1, \"x\": 2}, \"a\": 3}")
+  ed(0 "3\n" "^$" get two.json a)
+  ed(0 "2\n" "^$" get two.json b.x)
+endif()
+if(KDL)
+  file(WRITE ${WORK}/two.kdl "a 1\na 2\nb x=1 x=2\n")
+  ed(0 "2\n" "^$" get two.kdl a)
+  ed(0 "2\n" "^$" get two.kdl b.x)
+  # A name with a NUL in it, longer than the key that is asked for.
+  string(REPEAT "x" 100000 long)
+  file(WRITE ${WORK}/nul.kdl "\"a\\u{0}${long}\" 1\n")
+  ed(1 "" "key not found: a" get nul.kdl a)
 endif()
 
 # The usage of each.

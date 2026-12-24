@@ -246,6 +246,11 @@ static void test_prolog(void) {
     refused("<plist><!DOCTYPE a><dict/></plist>", "text where an element belongs");
     refused("<?xml version=\"1.0\" encoding=\"iso-8859-9\"?><plist><dict/></plist>",
             "the encoding 'iso-8859-9': a property list is read as UTF-8");
+    refused("\n<?xml version=\"1.0\" encoding=\"UTF-7\"?><plist><dict/></plist>",
+            "2:1: an XML declaration that is not at the start");
+    refused("<plist><dict><key>a</key><string>b<?xml version='1.0'?></string></dict>"
+            "</plist>",
+            "an XML declaration that is not at the start");
     refused("<?xml version=\"1.0\"", "a processing instruction that does not end");
     refused("<plist><dict/></plist>\xff", "is not valid UTF-8");
 }

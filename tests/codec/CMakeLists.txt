@@ -55,6 +55,7 @@ foreach(script ${cf_codec_scripts})
     COMMAND
       ${CMAKE_COMMAND} -DCODEC=$<TARGET_FILE:configforge_codec>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/${script} -DCBOR=${CF_WITH_CBOR}
+      -DKDL=${CF_WITH_KDL}
       -DMSGPACK=${CF_WITH_MSGPACK} -DBSON=${CF_WITH_BSON}
       -DUBJSON=${CF_WITH_UBJSON}
       -DSMILE=${CF_WITH_SMILE}

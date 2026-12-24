@@ -399,6 +399,7 @@ static int al_change(const char* name, int argc, char** argv) {
     }
     at = (size_t)(e.from - text);
     memcpy(out, text, at);
+    out[at] = '\0';
     if (argc != 0) {
         if (at != 0u && out[at - 1u] != '\n') {
             out[at++] = '\n';

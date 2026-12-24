@@ -2955,16 +2955,16 @@
 - hc_next_line 271-275
 - hc_heredoc 279-344
 - hc_number 347-379
-- hc_value 383-441
-- hc_close 445-455
-- hc_table 459-470
-- hc_block 473-528
-- hc_attribute 531-547
-- hc_after 551-578
-- hc_body 581-636
-- hc_member 639-681
-- hc_items 684-716
-- hc_decode 718-739
+- hc_value 383-444
+- hc_close 448-458
+- hc_table 462-473
+- hc_block 476-531
+- hc_attribute 534-550
+- hc_after 554-581
+- hc_body 584-639
+- hc_member 642-684
+- hc_items 687-719
+- hc_decode 721-742
 `lib/serialize/src/hocon.c`
 - enum ho_word 41-48
 - struct ho_scan 50-61
@@ -2984,16 +2984,16 @@
 - ho_is_number 287-310
 - ho_unexpected 314-335
 - ho_bare 340-378
-- ho_scalar 382-439
-- ho_value 443-484
-- ho_close 488-516
-- ho_descend 519-538
-- ho_no_element 542-545
-- ho_key_bare 548-576
-- ho_key 580-612
-- ho_member 615-645
-- ho_next 649-688
-- ho_decode 690-716
+- ho_scalar 382-440
+- ho_value 444-487
+- ho_close 491-519
+- ho_descend 522-541
+- ho_no_element 545-548
+- ho_key_bare 551-579
+- ho_key 583-615
+- ho_member 618-648
+- ho_next 652-691
+- ho_decode 693-719
 `lib/serialize/src/ini.c`
 - struct ini_scan 55-58
 - ini_lf_end 61-65
@@ -3166,51 +3166,51 @@
 - typedef js_enc_fits 29
 `lib/serialize/src/kdl.c`
 - struct kd_scan 48-55
-- struct kd_item 58-62
-- kd_newline 70-87
-- kd_blank 90-102
-- kd_is_forbidden 106-123
-- kd_word 126-145
-- kd_checked 148-163
-- kd_comment 168-189
-- kd_blanks 192-209
-- kd_line_comment 212-216
-- kd_within 220-249
-- kd_between 252-271
-- kd_escape 277-307
-- kd_escaped_space 311-322
-- kd_bad_escape 324-327
-- kd_line 330-399
-- kd_gather_lines 403-461
-- kd_indent 464-472
-- kd_lines 476-550
-- kd_quoted 553-569
-- kd_is_raw 572-579
-- kd_is_digit 581-583
-- kd_unexpected 586-598
-- kd_string 601-639
-- kd_digits 644-653
-- kd_radix 656-693
-- kd_number 696-759
-- kd_keyword 762-792
-- kd_type 796-824
-- kd_item_start 826-830
-- kd_is_number 833-840
-- kd_value 843-862
-- kd_is_quiet 866-868
-- kd_flag 870-872
-- kd_both 875-879
-- kd_table 882-891
-- kd_argument 894-926
-- kd_property 929-941
-- kd_entry 944-976
-- kd_quiet_block 979-994
-- kd_rest 998-1050
-- kd_close 1053-1063
-- kd_named 1067-1105
-- kd_node 1108-1148
-- kd_is_version_1 1151-1173
-- kd_decode 1175-1195
+- struct kd_item 58-63
+- kd_newline 71-88
+- kd_blank 91-103
+- kd_is_forbidden 107-124
+- kd_word 127-146
+- kd_checked 149-164
+- kd_comment 169-190
+- kd_blanks 193-210
+- kd_line_comment 213-217
+- kd_within 221-250
+- kd_between 253-272
+- kd_escape 278-308
+- kd_escaped_space 312-323
+- kd_bad_escape 325-328
+- kd_line 331-400
+- kd_gather_lines 404-462
+- kd_indent 465-473
+- kd_lines 477-551
+- kd_quoted 554-570
+- kd_is_raw 573-580
+- kd_is_digit 582-584
+- kd_unexpected 587-599
+- kd_string 602-640
+- kd_digits 645-654
+- kd_radix 657-694
+- kd_number 697-761
+- kd_keyword 764-794
+- kd_type 798-826
+- kd_item_start 828-833
+- kd_is_number 836-843
+- kd_value 846-865
+- kd_is_quiet 869-871
+- kd_flag 873-875
+- kd_both 878-882
+- kd_table 885-894
+- kd_argument 897-933
+- kd_property 936-949
+- kd_entry 952-984
+- kd_quiet_block 987-1002
+- kd_rest 1006-1058
+- kd_close 1061-1071
+- kd_named 1075-1113
+- kd_node 1116-1156
+- kd_is_version_1 1159-1181
+- kd_decode 1183-1203
 `lib/serialize/src/lazy.c`
 - struct cf_lazy 31-37
 - lazy_no_room 39-42
@@ -3302,32 +3302,34 @@
 - px_spaces 99-103
 - px_past 106-118
 - px_comment 121-131
-- px_declaration 134-167
-- px_doctype 171-200
-- px_misc 205-236
-- px_name_byte 238-247
-- px_name_len 249-257
-- px_attribute 260-294
-- px_tag_read 297-347
-- px_is_char 350-355
-- px_number_char 358-399
-- px_reference 402-424
-- px_before 431-435
-- px_stands 438-443
-- px_plain 447-472
-- px_piece 475-517
-- px_text 521-573
-- px_integer 576-637
-- px_not_finite 641-656
-- px_real 658-676
-- px_scalar 679-711
-- px_open 714-733
-- px_close 735-740
-- px_value 743-776
-- px_inner 779-793
-- px_item 796-826
-- px_document 829-902
-- px_decode 904-917
+- px_declares 134-139
+- px_instruction 142-148
+- px_declaration 151-184
+- px_doctype 188-217
+- px_misc 222-253
+- px_name_byte 255-264
+- px_name_len 266-274
+- px_attribute 277-311
+- px_tag_read 314-364
+- px_is_char 367-372
+- px_number_char 375-416
+- px_reference 419-441
+- px_before 448-452
+- px_stands 455-460
+- px_plain 464-489
+- px_piece 492-534
+- px_text 538-590
+- px_integer 593-663
+- px_not_finite 667-682
+- px_real 684-702
+- px_scalar 705-742
+- px_open 745-764
+- px_close 766-771
+- px_value 774-807
+- px_inner 810-824
+- px_item 827-857
+- px_document 860-932
+- px_decode 934-947
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
@@ -3737,27 +3739,29 @@
 - cfi_cur_sees 132-141
 - cfi_cur_put 143-153
 - cfi_cur_number 155-200
-- cfi_cur_emit 202-212
-- cfi_cur_escape 218-241
-- tree_full 244-247
-- tree_bucket 249-255
-- tree_index 257-263
-- tree_rehash 267-290
-- tree_room 293-308
-- cfi_tree_open 310-322
-- cfi_tree_add 324-356
-- cfi_tree_find 358-371
-- tree_drop 376-391
-- cfi_tree_replace 393-397
-- cfi_tree_turn 399-410
-- cfi_tree_keep 412-426
-- tree_begin 428-435
-- cfi_tree_emit 437-473
+- cfi_cur_emit 202-217
+- cfi_cur_escape 223-246
+- tree_full 249-252
+- tree_bucket 254-260
+- tree_index 262-268
+- tree_rehash 272-295
+- tree_room 298-313
+- cfi_tree_open 315-327
+- cfi_tree_add 329-361
+- cfi_tree_find 363-376
+- tree_drop 381-396
+- cfi_tree_replace 398-402
+- cfi_tree_turn 404-415
+- cfi_tree_keep 417-431
+- tree_begin 433-440
+- tree_literal 444-454
+- tree_scalar 457-462
+- cfi_tree_emit 464-500
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43
-- enum cfi_kind 100-119
-- struct cfi_tree 121-129
+- enum cfi_kind 102-122
+- struct cfi_tree 124-132
 `lib/serialize/src/ubjson.c`
 - struct ub_level 39-48
 - struct ub_scan 50-55
@@ -4312,16 +4316,16 @@
 `tools/codec/edit.c`
 - enum ed_op 21-32
 - ed_parse 42-74
-- ed_find 77-106
-- ed_get 108-131
-- ed_type 136-151
-- ed_value 154-176
-- ed_change 179-227
-- ed_run 229-269
-- codec_get 271-273
-- codec_set 275-277
-- codec_unset 279-281
-- codec_uncomment 283-285
+- ed_find 78-109
+- ed_get 111-134
+- ed_type 139-154
+- ed_value 157-179
+- ed_change 182-230
+- ed_run 232-272
+- codec_get 274-276
+- codec_set 278-280
+- codec_unset 282-284
+- codec_uncomment 286-288
 `tools/codec/edit_out.c`
 - eo_depth 12-14
 - eo_format 16-56
@@ -4456,9 +4460,9 @@
 - al_show 283-305
 - al_list 307-334
 - al_put 338-360
-- al_change 364-423
-- al_set 425-449
-- front_alias 451-462
+- al_change 364-424
+- al_set 426-450
+- front_alias 452-463
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 30-58

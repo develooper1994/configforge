@@ -58,6 +58,7 @@ typedef struct kd_scan {
 typedef struct kd_item {
     cf_value v;
     cf_bool  textual;
+    cf_bool  number; /* `at` is where its literal is */
     cfi_spot at;
 } kd_item;
 
@@ -739,6 +740,7 @@ static cf_bool kd_number(kd_scan* s, cf_bool quiet, kd_item* it) {
     if (quiet != CF_FALSE) {
         return CF_TRUE;
     }
+    it->number = CF_TRUE;
     if (base != 10) {
         return kd_radix(s, &it->at, &p[i], n - i, base, &it->v);
     }
@@ -826,6 +828,7 @@ static cf_bool kd_type(kd_scan* s, cf_bool quiet) {
 static void kd_item_start(kd_scan* s, kd_item* it) {
     cf_value_null(&it->v);
     it->textual = CF_FALSE;
+    it->number  = CF_FALSE;
     cfi_cur_here(&s->c, &it->at);
 }
 
@@ -901,6 +904,7 @@ static cf_bool kd_argument(kd_scan* s, const kd_item* it) {
     if ((x->kind == (unsigned char)CFI_SCALAR) && ((x->flags & KD_ARG) == 0u)) {
         x->v       = it->v;
         x->textual = it->textual;
+        x->number  = (it->number != CF_FALSE) ? 1u : 0u;
         x->at      = it->at;
         kd_flag(s, s->node, KD_ARG);
         return CF_TRUE;
@@ -908,6 +912,7 @@ static cf_bool kd_argument(kd_scan* s, const kd_item* it) {
     if (x->kind == (unsigned char)CFI_SCALAR) {
         const cf_value v       = x->v;
         const cf_bool  textual = x->textual;
+        const cf_bool  number  = (x->number != 0u) ? CF_TRUE : CF_FALSE;
         const cfi_spot at      = x->at;
 
         if (!cfi_tree_turn(&s->t, s->node, CFI_ARRAY) ||
@@ -916,12 +921,14 @@ static cf_bool kd_argument(kd_scan* s, const kd_item* it) {
         }
         s->t.is[id].v       = v;
         s->t.is[id].textual = textual;
+        s->t.is[id].number  = (number != CF_FALSE) ? 1u : 0u;
     }
     if (!cfi_tree_add(&s->t, s->node, CFI_SCALAR, NULL, 0u, &it->at, &id)) {
         return CF_FALSE;
     }
     s->t.is[id].v       = it->v;
     s->t.is[id].textual = it->textual;
+    s->t.is[id].number  = (it->number != CF_FALSE) ? 1u : 0u;
     return CF_TRUE;
 }
 
@@ -936,6 +943,7 @@ static cf_bool kd_property(kd_scan* s, const cfi_spot* w, const char* name, size
     }
     s->t.is[id].v       = it->v;
     s->t.is[id].textual = it->textual;
+    s->t.is[id].number  = (it->number != CF_FALSE) ? 1u : 0u;
     kd_flag(s, id, KD_PROP);
     return CF_TRUE;
 }

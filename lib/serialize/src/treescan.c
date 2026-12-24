@@ -200,15 +200,20 @@ cf_bool cfi_cur_number(cfi_cur* c, const cfi_spot* w, const char* p, size_t n,
 }
 
 cf_bool cfi_cur_emit(cfi_cur* c, const cfi_spot* w, const char* name, size_t nlen,
-                     const cf_value* v, cf_bool textual) {
-    cf_loc loc;
+                     const cf_value* v, cf_bool textual, const char* literal,
+                     size_t n) {
+    cf_loc  loc;
+    cf_bool ok;
 
     loc.file = c->file;
     loc.line = w->line;
     loc.col  = w->col;
-    return c->out->scalar(c->out->ctx, name, nlen, v, textual, &loc)
-               ? CF_TRUE
-               : cfi_cur_refused(c, w, name, nlen);
+    if (literal != NULL) {
+        ok = cf_sink_number(c->out, name, nlen, v, literal, n, &loc);
+    } else {
+        ok = c->out->scalar(c->out->ctx, name, nlen, v, textual, &loc);
+    }
+    return ok ? CF_TRUE : cfi_cur_refused(c, w, name, nlen);
 }
 
 #endif /* CFI_WITH_CURSOR */
@@ -434,6 +439,28 @@ static cf_bool tree_begin(const cfi_tree* t, const cfi_node* x) {
     return ok ? CF_TRUE : cfi_cur_refused(t->c, &x->at, x->name, x->nlen);
 }
 
+/* How many bytes the number at `p` has, which was read: the languages have no number
+   with another byte in it, and none with one of these after it. */
+static size_t tree_literal(const char* p, const char* end) {
+    const char* q = p;
+
+    while ((q < end) &&
+           (((*q >= '0') && (*q <= '9')) || ((*q >= 'a') && (*q <= 'z')) ||
+            ((*q >= 'A') && (*q <= 'Z')) || (*q == '.') || (*q == '_') ||
+            (*q == '+') || (*q == '-'))) {
+        q = &q[1];
+    }
+    return (size_t)(q - p);
+}
+
+/* A scalar of the tree to the sink. */
+static cf_bool tree_scalar(const cfi_tree* t, const cfi_node* x) {
+    const char* const p = (x->number != 0u) ? x->at.at : NULL;
+
+    return cfi_cur_emit(t->c, &x->at, x->name, x->nlen, &x->v, x->textual, p,
+                        (p != NULL) ? tree_literal(p, t->c->end) : 0u);
+}
+
 cf_bool cfi_tree_emit(cfi_tree* t) {
     const cf_doc_sink* out  = t->c->out;
     cf_u32             i    = 0u;
@@ -448,7 +475,7 @@ cf_bool cfi_tree_emit(cfi_tree* t) {
 
         if ((down != CF_FALSE) && (x->dead == CF_FALSE)) {
             if (container == CF_FALSE) {
-                if (!cfi_cur_emit(t->c, &x->at, x->name, x->nlen, &x->v, x->textual)) {
+                if (!tree_scalar(t, x)) {
                     return CF_FALSE;
                 }
             } else if (!tree_begin(t, x)) {
