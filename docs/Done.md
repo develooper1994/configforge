@@ -23,6 +23,15 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
   ([X-24](plan/X-formats.md#x-24), D-265) and Cap'n Proto
   ([X-25](plan/X-formats.md#x-25), D-266).
 
+## Document Edit commands
+
+* 🟩 **Only some values, and a copy to give away**: `configforge select` and
+  `configforge redact` ([C-46](plan/C-edit.md#c-46),
+  [C-47](plan/C-edit.md#c-47), D-267).
+* 🟩 **A document in a text**, opened where it is named: `--decode`,
+  `--promote` and `--embedded-depth` ([C-48](plan/C-edit.md#c-48), D-268). With
+  it the [design](research/codec-edit-commands.md) is built.
+
 ## Ideas
 
 <a id="sizes-predicted-then-checked-2026-11-06-068e065-dea83f0"></a>

@@ -222,10 +222,6 @@ binary and depends only on the report's schema), and so do the Rust and
 Python bindings, tested with the C they wrap. The platform layer, the
 sources and diag are not split: without the core they mean nothing.
 
-## Document Edit commands
-
-`configforge combine` and `split` are in 2.4.0 (D-257, [Tools.md](Tools.md#combining-and-splitting-documents)), for outer documents only. `configforge patch` (D-260) and the aliases (D-261) are in 2.5.0. The [design](research/codec-edit-commands.md) has what is beyond them.
-
 ## Release follow-up
 
 1.0.0 was published with three known round-trip defects, before the

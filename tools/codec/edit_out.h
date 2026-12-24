@@ -1,6 +1,6 @@
 /*
- * edit_out.h - what `combine`, `split` and `patch` write: each output made in memory
- * and checked before the first of them is written (D-257). C89.
+ * edit_out.h - what `combine`, `split`, `patch` and theirs write: each output made in
+ * memory and checked before the first of them is written (D-257). C89.
  */
 
 #ifndef CONFIGFORGE_CODEC_EDIT_OUT_H
@@ -28,11 +28,11 @@ int eo_may(const eo_file* f, const char* cmd, cf_bool overwrite);
 /* `t` as the bytes of `f`. A document the format cannot hold whole is refused:
    0, or the exit code with the reasons on stderr. */
 int eo_make(eo_file* f, const char* cmd, cv_tree* t);
+/* The same for any place: `t` as `to`'s bytes, `where` being what a refusal names. */
+int eo_encode(cv_tree* t, const cf_codec* to, const char* cmd, const char* where,
+              unsigned encode_flags, cf_blob* out);
 /* All of them written, in order. When one cannot be, those before it are put
    back as they were: 0, or 2 with the reason on stderr. */
 int eo_publish(eo_file* f, size_t n, const char* cmd, cf_arena* ar);
-
-/* The one line that says how deep the command looks. */
-void eo_depth(const char* cmd);
 
 #endif /* CONFIGFORGE_CODEC_EDIT_OUT_H */

@@ -45,9 +45,12 @@ static void help(FILE* to) {
           "  configforge combine ...            documents merged into one\n"
           "  configforge split ...              one taken apart into files\n"
           "  configforge patch ...              values set, removed and moved\n"
+          "  configforge select ...             the values that are named, no other\n"
+          "  configforge redact ...             a copy without what is secret\n"
           "  configforge convert ...            one written in another format\n"
-          "\n"
-          "  configforge alias ...              names of your own for these commands\n"
+          "\n",
+          to);
+    fputs("  configforge alias ...              names of your own for these commands\n"
           "  configforge help\n"
           "  configforge --version\n"
           "\n",
@@ -75,7 +78,8 @@ int front_is_name(const char* s, size_t n) {
    to type before them (D-257). */
 static int is_edit(const char* s) {
     return (strcmp(s, "combine") == 0 || strcmp(s, "split") == 0 ||
-            strcmp(s, "patch") == 0 || strcmp(s, "convert") == 0)
+            strcmp(s, "patch") == 0 || strcmp(s, "select") == 0 ||
+            strcmp(s, "redact") == 0 || strcmp(s, "convert") == 0)
                ? 1
                : 0;
 }

@@ -49,6 +49,10 @@ int codec_combine(int argc, char** argv);
 int codec_split(int argc, char** argv);
 /* One changed by a list of operations, all of them or none (patch.c, C-44). */
 int codec_patch(int argc, char** argv);
+/* A copy with some of its values and no other, and one without what is not to be given
+   away (patch.c; C-46, C-47). */
+int codec_select(int argc, char** argv);
+int codec_redact(int argc, char** argv);
 
 /* A zstd dictionary made from files of one kind (train.c, Y-49). */
 int codec_train(int argc, char** argv);

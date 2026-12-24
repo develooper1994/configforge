@@ -43,6 +43,9 @@ cf_bool et_merge_add(et_merge* m, const cv_tree* from);
 
 /* The value at `path` in `t`: 0 with *out set, else 2 with why in `err`. */
 int et_find(const cv_tree* t, const char* path, cv_node** out, cf_error* err);
+/* Whether `a` and `b`, both in `t`'s member table, are equal and of one type: a table's
+   members in any order, an array's in theirs. */
+cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b);
 /* Whether one of them holds the other, or both are one. */
 cf_bool et_overlap(const cv_node* a, const cv_node* b);
 /* `n` moved from `t` into a document of its own, `part`, in tables of the names it

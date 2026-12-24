@@ -237,9 +237,7 @@ static cf_bool et_same_value(const cv_node* a, const cv_node* b) {
     return CF_TRUE;
 }
 
-/* `a` and `b`, both in `t`'s member table: a table's members in any order, an
-   array's in theirs. */
-static cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b) {
+cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b) {
     const cv_node* x;
     const cv_node* y = b->first;
 
@@ -259,7 +257,7 @@ static cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b) {
         if (a->kind == CVN_TABLE) {
             y = cv_look(t, b, x->name, x->nlen);
         }
-        if (y == NULL || !et_same(t, x, y)) {
+        if (y == NULL || y->left_out || !et_same(t, x, y)) {
             return CF_FALSE;
         }
         y = y->next;

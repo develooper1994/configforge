@@ -10,6 +10,7 @@
 
 #include "codec.h"
 #include "convert_core.h"
+#include "embed.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -29,6 +30,7 @@ typedef struct cv_args {
     const char* as;
     const char* out;
     const char* compress; /* --compress: a method's name */
+    em_set      em;       /* with none of its options nothing of embed.c runs */
     cf_bool     strict;
     cf_bool     compact;
 } cv_args;
@@ -36,10 +38,11 @@ typedef struct cv_args {
 /* The input once, `--to` once and only for `convert`, `--as`, `--out` and
    `--compress` once, `--strict` and `--compact` as flags; anything else is the usage.
  */
-static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a) {
+static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_arena* ar) {
     int i;
 
     memset(a, 0, sizeof *a);
+    em_init(&a->em, same ? "codec format" : "codec convert");
     for (i = 0; i < argc; ++i) {
         const char** slot = NULL;
 
@@ -55,6 +58,9 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a) {
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
             a->compact = CF_TRUE;
+        } else if (!same && em_option(&a->em, ar, argv[i],
+                                      (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
+            ++i;
         } else if (strncmp(argv[i], "--", 2) == 0 || a->in != NULL) {
             return CF_FALSE;
         } else {
@@ -226,6 +232,37 @@ static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, in
     return 0;
 }
 
+/* cv_convert with the texts that were named opened: those to stay tables are tables of
+   the target. `*said`: the reason of a refusal is printed already. */
+static int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in, const cf_codec* from,
+                     const cf_codec* to, cv_result* res, cf_error* err, cf_bool* said) {
+    const unsigned flags = a->compact ? CF_ENCODE_COMPACT : 0u;
+    cv_tree        t;
+    int            rc;
+
+    if (a->em.rules == NULL && a->em.depth == NULL) {
+        return cv_convert(ar, in, from, to, res, flags, err);
+    }
+    rc    = em_ready(&a->em);
+    *said = (rc != 0) ? CF_TRUE : CF_FALSE;
+    if (rc == 0) {
+        rc = cv_read(ar, in, from, &t, err);
+    }
+    if (rc != 0) {
+        return rc;
+    }
+    rc = em_into(&a->em, &t, CF_FALSE);
+    if (rc == 0) {
+        rc = em_close(&a->em, &t, t.root);
+    }
+    if (rc != 0) {
+        *said = CF_TRUE;
+        return rc;
+    }
+    em_say(&a->em);
+    return cv_write(&t, to, res, flags, err);
+}
+
 int codec_convert(int argc, char** argv, cf_bool same_format) {
     cv_args         a;
     cv_say          k;
@@ -237,11 +274,18 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     cf_detect       how;
     const char*     method = NULL;
     const char*     bytes  = NULL;
+    cf_bool         said   = CF_FALSE;
     int             rc;
 
     memset(&res, 0, sizeof res);
     k.cmd = same_format ? "codec format" : "codec convert";
-    if (!cv_parse(argc, argv, same_format, &a)) {
+    ar    = cf_arena_new(NULL, 0);
+    if (ar == NULL) {
+        fprintf(stderr, "codec: out of memory\n");
+        return 2;
+    }
+    if (!cv_parse(argc, argv, same_format, &a, ar)) {
+        cf_arena_free(ar);
         if (same_format) {
             fprintf(stderr, "codec: format <file> [--as <format>] [--out <file>] "
                             "[--strict] [--compact] [--compress gzip|zstd]\n");
@@ -249,7 +293,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             fprintf(
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
-                "[--strict] [--compact] [--compress gzip|zstd]\n");
+                "[--strict] [--compact] [--compress gzip|zstd] " EM_USAGE "\n");
         }
         return 2;
     }
@@ -263,13 +307,9 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             rc = cv_compact_ok(&k, &a);
         }
         if (rc != 0) {
+            cf_arena_free(ar);
             return rc;
         }
-    }
-    ar = cf_arena_new(NULL, 0);
-    if (ar == NULL) {
-        fprintf(stderr, "codec: out of memory\n");
-        return 2;
     }
     rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
     if (rc == 0 && same_format) {
@@ -280,9 +320,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         }
     }
     if (rc == 0) {
-        rc = cv_convert(ar, &blob, from, k.target, &res,
-                        a.compact ? CF_ENCODE_COMPACT : 0u, &err);
-        rc = cv_report(&k, &a, from, rc, &res, &err);
+        rc = cv_opened(&a, ar, &blob, from, k.target, &res, &err, &said);
+        rc = said ? rc : cv_report(&k, &a, from, rc, &res, &err);
     }
     if (rc == 0) {
         rc = codec_pack_method(a.compress, a.out, &method);

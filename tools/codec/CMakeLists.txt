@@ -16,6 +16,7 @@ add_executable(
   edit.c
   edit_out.c
   edit_tree.c
+  embed.c
   formats.c
   pairs.c
   patch.c

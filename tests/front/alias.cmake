@@ -78,7 +78,7 @@ is("tj\n\tconvert\n\t--to\n\tjson\n\t--compact\nck\n\tcodec\n\tcheck\n\t--as\n\t
 al(2 "" "the alias 'ck' gives --as itself" ck a.json --as yaml)
 
 # No command is hidden, and an alias is of a command of ours, not of an alias.
-foreach(name doctor codec gen diff query combine split patch convert alias help)
+foreach(name doctor codec gen diff query combine split patch select redact convert alias help)
   al(2 "" "'${name}' is a command already" alias set ${name} -- codec)
 endforeach()
 al(2 "" "'ck' is no command of ConfigForge" alias set two -- ck)
