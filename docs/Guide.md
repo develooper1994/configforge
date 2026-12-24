@@ -912,11 +912,12 @@ a log.
 | UBJSON | `CF_WITH_UBJSON` | the same model; the high-precision number refused by name (D-142) |
 | Smile | `CF_WITH_SMILE` | the same model; shared names and texts are read; big integers, big decimals and byte strings refused by name (D-142) |
 | Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; timestamps, byte strings and S-expressions refused by name (D-142) |
+| Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
-MessagePack, BSON, UBJSON, Smile, Ion, TLV). JSON belongs to neither. An embedded build that reads only
+MessagePack, BSON, UBJSON, Smile, Ion, Bencode, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name

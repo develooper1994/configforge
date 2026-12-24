@@ -15,7 +15,8 @@
 #include "window_internal.h"
 
 #define CFI_WITH_BINSCAN                                                               \
-    (CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION)
+    (CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE ||             \
+     CF_WITH_ION || CF_WITH_BENCODE)
 
 #if CFI_WITH_BINSCAN
 
@@ -52,6 +53,8 @@ cf_bool cfi_bin_over(cfi_bin* s, size_t start, cf_u64 n, const char* of, size_t 
 /* "<what> <x>" */
 cf_bool cfi_bin_fail_u(cfi_bin* s, size_t start, int reason, const char* what,
                        cf_u64 x);
+/* "<what> 'x'", for a byte that has no place where it is. */
+cf_bool cfi_bin_marker(cfi_bin* s, size_t start, const char* what, char marker);
 /* The nesting is past CF_MAX_DEPTH. */
 cf_bool cfi_bin_deep(cfi_bin* s, size_t start);
 /* The sink refused a value: its name is no key, or there was no room. */

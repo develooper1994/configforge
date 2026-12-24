@@ -52,6 +52,8 @@ static void test_listed(void) {
     check(cf_has_feature("smile") == (CF_WITH_SMILE ? CF_TRUE : CF_FALSE),
           "smile as built");
     check(cf_has_feature("ion") == (CF_WITH_ION ? CF_TRUE : CF_FALSE), "ion as built");
+    check(cf_has_feature("bencode") == (CF_WITH_BENCODE ? CF_TRUE : CF_FALSE),
+          "bencode as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");

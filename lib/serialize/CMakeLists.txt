@@ -51,7 +51,8 @@ foreach(
   BSON:bson
   UBJSON:ubjson
   SMILE:smile
-  ION:ion)
+  ION:ion
+  BENCODE:bencode)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)
@@ -64,7 +65,7 @@ foreach(
   endif()
 endforeach()
 # What the readers of the binary formats share.
-if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH_ION)
+if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH_ION OR CF_WITH_BENCODE)
   list(APPEND cf_serialize_sources src/binscan.c)
 endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})

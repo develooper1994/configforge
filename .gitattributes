@@ -26,4 +26,3 @@ tests/profile/data/stale_list.txt -text
 
 # X-4: a Smile document written by Jackson.
 tests/fixtures/smile/*.smile binary
-tests/fuzz/yamldiff_rules/anchorbom.alone.yaml binary

@@ -166,10 +166,6 @@ the numbers above are those of the table there.
 After wave 4's CBOR and TLV. To be written as cards in
 the plan, the library's own code first:
 
-* ⬜ **Binary formats that describe themselves**, each a reader, a
-  writer, its standard's vectors and a fuzz target, as CBOR has:
-  MessagePack first, then BSON, UBJSON, Smile, Amazon Ion, Bencode.
-  MessagePack done ([X-1](plan/X-formats.md#x-1), D-141).
 * ⬜ **Formats a configuration is really kept in**: Apple property
   lists (binary and XML), HCL, HOCON, KDL.
 * ⬜ **Formats bound to a schema**: Avro (a container file carries its

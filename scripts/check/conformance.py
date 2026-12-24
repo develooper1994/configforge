@@ -806,6 +806,37 @@ def ubjson_reference(conform, wrong_out):
     return good, len(ways)
 
 
+def bencode_reference(conform, wrong_out):
+    """Compare documents written by the bencode.py package with the keys and values read
+    by conform: BEP 3's examples, a torrent without its hashes, and one of each kind:
+    (good, compared), or None where it is absent. There is no corpus of Bencode's."""
+    try:
+        import bencodepy
+    except ImportError:
+        return None
+    docs = ({"cow": "moo", "spam": "eggs"}, {"spam": ["a", "b"]},
+            {"announce": "http://tracker.example.org/announce",
+             "creation date": 1700000000,
+             "info": {"length": 20000, "name": "notes.txt", "piece length": 16384}},
+            {"none": "", "neg": -70000, "most": 2 ** 63 - 1, "long": "x" * 400,
+             "nested": [[1, 2], {"k": "v"}], "empty": [], "table": {}})
+    good = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, doc in enumerate(docs):
+            want = {}
+            flat(doc, None, want)
+            p = os.path.join(tmp, f"ref{n}.bencode")
+            with open(p, "wb") as f:
+                f.write(bencodepy.encode(doc))
+            got = keys_of(conform, "bencode", p)
+            if (got is not None and set(want) == set(got) and
+                    all(same(want[k], got[k]) for k in want)):
+                good += 1
+            else:
+                wrong_out.append(f"bencodepy.encode document {n}")
+    return good, len(docs)
+
+
 # The project's own configuration, read as a user's would be: each file
 # through its reader, and every key and value compared with what the
 # reference reader for its format makes of it.
@@ -1286,6 +1317,7 @@ def score(tmp):
     bsref_wrong, bsref_good, bsref_all = [], 0, 0
     ub_wrong, ub_good, ub_all = [], 0, 0
     ion_wrong, ion_good, ion_all = [], 0, 0
+    be_wrong, be_good, be_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1365,6 +1397,12 @@ def score(tmp):
             print("ubjson-values: skipped, no ubjson package")
         else:
             ub_good, ub_all = ref
+    if only in (None, "bencode"):
+        ref = bencode_reference(conform, be_wrong)
+        if ref is None:
+            print("bencode-values: skipped, no bencode.py package")
+        else:
+            be_good, be_all = ref
     v, i = ion_suite(root, tmp) if only in (None, "ion") else ([], [])
     if v and run(conform, "ion", v[0])[0] == 2:
         print("ion: this build has no Ion reader (CF_WITH_ION), skipped")
@@ -1472,7 +1510,9 @@ def score(tmp):
             ("bson-reference", bsref_good, bsref_all, bsref_wrong,
              "the bson package writes"),
             ("ubjson-values", ub_good, ub_all, ub_wrong, "the ubjson package writes"),
-            ("ion-values", ion_good, ion_all, ion_wrong, "the amazon.ion package reads")):
+            ("ion-values", ion_good, ion_all, ion_wrong, "the amazon.ion package reads"),
+            ("bencode-values", be_good, be_all, be_wrong,
+             "the bencode.py package writes")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

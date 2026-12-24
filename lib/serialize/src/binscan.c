@@ -208,6 +208,22 @@ cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
 }
 #endif
 
+cf_bool cfi_bin_marker(cfi_bin* s, size_t start, const char* what, char marker) {
+    const unsigned char c     = (unsigned char)marker;
+    const cf_bool       shown = ((c > 0x20u) && (c < 0x7Fu)) ? CF_TRUE : CF_FALSE;
+
+    if (shown != CF_FALSE) {
+        (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s '%S'",
+                           s->name, start, what, &marker, (size_t)1);
+    } else {
+        (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                           "%s, byte %zu: %s of byte %u", s->name, start, what,
+                           (unsigned)c);
+    }
+    cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, start);
+    return CF_FALSE;
+}
+
 cf_bool cfi_bin_fail_u(cfi_bin* s, size_t start, int reason, const char* what,
                        cf_u64 x) {
     (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s %U",

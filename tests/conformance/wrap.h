@@ -50,7 +50,8 @@ static cf_bool conform_wrap(const char* format, const char* name, cf_blob* blob)
         memcpy(wrapped + 3, blob->p, blob->n);
         cf_blob_mem(blob, wrapped, blob->n + 3, name);
     } else if (strcmp(format, "bson") == 0 || strcmp(format, "ubjson") == 0 ||
-               strcmp(format, "smile") == 0 || strcmp(format, "ion") == 0) {
+               strcmp(format, "smile") == 0 || strcmp(format, "ion") == 0 ||
+               strcmp(format, "bencode") == 0) {
         return CF_TRUE; /* a document of these is one already */
     } else if (strcmp(format, "json") == 0) {
         size_t k = 0;

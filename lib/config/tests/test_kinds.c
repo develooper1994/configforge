@@ -57,6 +57,9 @@ static void test_select(void) {
 #if CF_WITH_ION
     check(has_name(got, n, "ion"), "binary: ION");
 #endif
+#if CF_WITH_BENCODE
+    check(has_name(got, n, "bencode"), "binary: BENCODE");
+#endif
     check(!has_name(got, n, "json"), "binary: not JSON");
     for (i = 0; i < n; ++i) {
         check(got[i] != NULL && (got[i]->caps & CF_CODEC_BINARY) != 0,

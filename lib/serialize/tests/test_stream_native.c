@@ -1435,6 +1435,64 @@ static void test_ion(bytes* b) {
 
 #endif /* CF_WITH_ION */
 
+#if CF_WITH_STREAM && CF_WITH_BENCODE
+
+/* ------------------------------------------------------------------ *
+ * Bencode
+ * ------------------------------------------------------------------ */
+
+static void be_length(bytes* b, size_t n) {
+    char digits[32];
+
+    sprintf(digits, "%lu:", (unsigned long)n);
+    put(b, digits, strlen(digits));
+}
+
+static void test_bencode(bytes* b) {
+    static const char doc[] = "d4:name6:edge-15:ports"
+                              "li80ei-8443e0:e3:tlsd2:on4:truee4:deepllleee4:name1:xe";
+    const cf_codec*   c     = cf_codec_by_name("bencode");
+    size_t            at, few = 0;
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "bencode: every kind of value");
+    every_failure(c, b, "bencode: a read that fails at each byte");
+    every_change(c, b, "bencode: each byte changed, and a cut at each");
+    byte(b, 'd');
+    same(c, b, "data after the document", "bencode: a dictionary more");
+    b->n = 0;
+    same(c, b, "the document is empty", "bencode: nothing");
+    for (at = 1u; at <= 4u; ++at) {
+        const size_t n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+
+        b->n = 0;
+        byte(b, 'd');
+        be_length(b, at);
+        fill(b, "k", at);
+        be_length(b, n);
+        fill(b, "\xf0\x9d\x84\x9e", n);
+        be_length(b, WINDOW + 7u); /* a key of a window */
+        fill(b, "key", WINDOW + 7u);
+        put(b, "i1ee", 4u);
+        same(c, b, NULL, "bencode: strings longer than the window");
+        cuts(c, b, "bencode: and cut");
+    }
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        put(b, "d1:kl", 5u);
+        fill(b, "d1:ai1ee", at * 8u);
+        put(b, "ee", 2u);
+        took = held(c, b, "bencode: a list of dictionaries");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "bencode: more items hold no more");
+    }
+}
+
+#endif /* CF_WITH_BENCODE */
+
 #if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
@@ -1690,6 +1748,9 @@ int main(void) {
 #endif
 #if CF_WITH_ION
         test_ion(&b);
+#endif
+#if CF_WITH_BENCODE
+        test_bencode(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

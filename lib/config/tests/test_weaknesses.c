@@ -1192,6 +1192,7 @@ static void kw_82_libcbor_declared(void) {
                "KW-82: and a name's number past those that Smile has seen");
     KW_REFUSED("ion", "\xe0\1\0\xea\xde\x86\x84\x8e\x7f\x7f\x7f\xff", KW_ANY,
                "KW-82: and an Ion string longer than its struct");
+    KW_REFUSED("bencode", "d1:a9999999999:x", KW_ANY, "KW-82: and a torrent's");
 }
 
 static void kw_83_libcbor_nesting(void) {

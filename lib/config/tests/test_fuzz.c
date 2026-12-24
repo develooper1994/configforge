@@ -791,6 +791,11 @@ static const char g_ion[] =
     "\x82hi\x11\x85\x31\x05\x86\x44\x3f\xc0\x00\x00\x87S\xc2\x84\xc9\x88"
     "q\x0b\x89\xe4\x81\x84!\x07\x81\x0f\x82\x00\x83\xd1\x82\x8a\x10";
 
+/* Bencode: each kind of value, keys out of order, and a key twice. */
+static const char g_bencode[] =
+    "d4:name6:edge-15:ports"
+    "li80ei-8443e0:e3:tlsd2:on4:truee4:deepllleee4:name1:xe";
+
 /* MessagePack: a map 16 holding a member of each kind the reader takes -
    nested fixmap and fixarray, str 8, nil, the booleans, int 8, uint 32,
    both floats, array 16, map 32 and a negative fixint (X-1). */
@@ -949,6 +954,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("ubjson", &v);
         feed_codec("smile", &v);
         feed_codec("ion", &v);
+        feed_codec("bencode", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -973,6 +979,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("ubjson", &v);
         feed_codec("smile", &v);
         feed_codec("ion", &v);
+        feed_codec("bencode", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
@@ -1104,6 +1111,7 @@ int main(void) {
     write_seed("seed_ubjson", g_ubjson, sizeof g_ubjson - 1u);
     write_seed("seed_smile", g_smile, sizeof g_smile - 1u);
     write_seed("seed_ion", g_ion, sizeof g_ion - 1u);
+    write_seed("seed_bencode", g_bencode, sizeof g_bencode - 1u);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_der", (const char*)g_der, sizeof g_der);
@@ -1175,6 +1183,8 @@ int main(int argc, char** argv) {
     fuzz_bytes(cf_codec_by_name("smile"), (const unsigned char*)g_smile,
                sizeof g_smile - 1u);
     fuzz_bytes(cf_codec_by_name("ion"), (const unsigned char*)g_ion, sizeof g_ion - 1u);
+    fuzz_bytes(cf_codec_by_name("bencode"), (const unsigned char*)g_bencode,
+               sizeof g_bencode - 1u);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
     seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");

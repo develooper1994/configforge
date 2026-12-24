@@ -1550,11 +1550,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 168-174
-- cf_feature_count 182-184
-- cf_feature_at 186-192
-- cf_build_limit 194-211
-- cf_has_feature 213-226
+- compiled_count 171-177
+- cf_feature_count 185-187
+- cf_feature_at 189-195
+- cf_build_limit 197-214
+- cf_has_feature 216-229
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2231,41 +2231,42 @@
 - #define CF_WITH_UBJSON 58
 - #define CF_WITH_SMILE 61
 - #define CF_WITH_ION 64
-- #define CF_WITH_TLV 67
-- #define CF_WITH_COMPOSE 70
-- #define CF_WITH_COMPRESS 73
-- #define CF_WITH_ZLIB 76
-- #define CF_WITH_INFLATE 79
-- #define CF_WITH_ZSTD 82
-- #define CF_WITH_LZMA 85
-- #define CF_WITH_LZ4 88
-- #define CF_WITH_PATTERN 91
-- #define CF_WITH_XML 94
-- #define CF_WITH_YAML 99
-- #define CF_WITH_SQLITE 102
-- #define CF_WITH_DIR 108
-- #define CF_WITH_DOTENV 111
-- #define CF_WITH_PREFERENCES 114
-- #define CF_WITH_EMIT 117
-- #define CF_WITH_DOM 120
-- #define CF_WITH_WRITEBACK 123
-- #define CF_WITH_DOCEDIT 126
-- #define CF_WITH_SCHEMA 132
-- #define CF_WITH_INCLUDE 138
-- #define CF_WITH_LIVE 141
-- #define CF_WITH_STREAM 144
-- #define CF_WITH_IMAGE 147
-- #define CF_WITH_INSITU 150
-- #define CF_WITH_LAZY 153
-- #define CF_WITH_IMAGE_SHARE 158
-- #define CF_WITH_REPORT 161
-- #define CF_KEY_MAX 189
-- #define CF_MESSAGE_MAX 192
-- #define CF_PATH_MAX 195
-- #define CF_MAX_DEPTH 198
-- #define CF_STREAM_WINDOW 201
-- #define CF_FIXED_LIMITS 204
-- #define CF_BUILD_PROFILE 207
+- #define CF_WITH_BENCODE 67
+- #define CF_WITH_TLV 70
+- #define CF_WITH_COMPOSE 73
+- #define CF_WITH_COMPRESS 76
+- #define CF_WITH_ZLIB 79
+- #define CF_WITH_INFLATE 82
+- #define CF_WITH_ZSTD 85
+- #define CF_WITH_LZMA 88
+- #define CF_WITH_LZ4 91
+- #define CF_WITH_PATTERN 94
+- #define CF_WITH_XML 97
+- #define CF_WITH_YAML 102
+- #define CF_WITH_SQLITE 105
+- #define CF_WITH_DIR 111
+- #define CF_WITH_DOTENV 114
+- #define CF_WITH_PREFERENCES 117
+- #define CF_WITH_EMIT 120
+- #define CF_WITH_DOM 123
+- #define CF_WITH_WRITEBACK 126
+- #define CF_WITH_DOCEDIT 129
+- #define CF_WITH_SCHEMA 135
+- #define CF_WITH_INCLUDE 141
+- #define CF_WITH_LIVE 144
+- #define CF_WITH_STREAM 147
+- #define CF_WITH_IMAGE 150
+- #define CF_WITH_INSITU 153
+- #define CF_WITH_LAZY 156
+- #define CF_WITH_IMAGE_SHARE 161
+- #define CF_WITH_REPORT 164
+- #define CF_KEY_MAX 192
+- #define CF_MESSAGE_MAX 195
+- #define CF_PATH_MAX 198
+- #define CF_MAX_DEPTH 201
+- #define CF_STREAM_WINDOW 204
+- #define CF_FIXED_LIMITS 207
+- #define CF_BUILD_PROFILE 210
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2435,6 +2436,19 @@
 - #define CF_YP_NOWHERE 33
 - struct cf_yp_node 35-54
 - struct cf_yp_events 56-66
+`lib/serialize/src/bencode.c`
+- struct be_scan 29-33
+- be_at 35-37
+- be_is_digit 39-41
+- be_digits 45-68
+- be_int 71-113
+- be_text 116-129
+- be_open 132-148
+- be_value 151-172
+- be_item 175-207
+- be_document 210-239
+- be_decode 241-246
+- be_decode_stream 250-259
 `lib/serialize/src/binscan.c`
 - cfi_bin_blob 20-33
 - cfi_bin_feed 36-51
@@ -2449,18 +2463,19 @@
 - bin_place 152-171
 - cfi_bin_emit 173-182
 - cfi_bin_real 185-208
-- cfi_bin_fail_u 211-217
-- cfi_bin_next 219-227
-- cfi_bin_big 229-243
-- seen_reserve 246-254
-- seen_room 257-285
-- cfi_seen_keep 287-306
-- cfi_seen_get 308-313
-- cfi_bin_end 316-322
+- cfi_bin_marker 211-225
+- cfi_bin_fail_u 227-233
+- cfi_bin_next 235-243
+- cfi_bin_big 245-259
+- seen_reserve 262-270
+- seen_room 273-301
+- cfi_seen_keep 303-322
+- cfi_seen_get 324-329
+- cfi_bin_end 332-338
 `lib/serialize/src/binscan_internal.h`
-- struct cfi_bin 22-33
-- struct cfi_seen_at 91-94
-- struct cfi_seen 96-103
+- struct cfi_bin 23-34
+- struct cfi_seen_at 94-97
+- struct cfi_seen 99-106
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46
@@ -2604,34 +2619,34 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 98-104
-- cf_codec_at 106-108
-- cf_codec_select 110-126
-- kind_add 130-138
-- cf_codec_kind 140-177
-- cf_codec_by_name 179-192
-- path_ext 204-219
-- ext_matches 221-237
-- cf_codec_by_path 239-252
-- cf_codec_among 254-271
-- codec_has_self 282-287
-- cf_codec_can_read 289-294
-- cfi_codec_decode_raw 296-309
-- cf_codec_decode 311-322
-- cf_codec_decode_insitu 324-360
-- codec_has_stream 367-372
-- cf_codec_decode_stream 378-437
-- struct cf_format_info 447-455
-- cf_format_of_path 502-515
-- cf_format_at 517-524
-- cf_format_holds 526-542
-- cf_format_reads 544-557
-- cf_format_limits 559-573
-- cf_format_option 575-587
-- cf_sink_key_limit 593-600
-- cfi_sink_numbers 602-607
-- cf_sink_number 609-617
-- cf_sink_grow 619-644
+- cf_codec_count 104-110
+- cf_codec_at 112-114
+- cf_codec_select 116-132
+- kind_add 136-144
+- cf_codec_kind 146-183
+- cf_codec_by_name 185-198
+- path_ext 210-225
+- ext_matches 227-243
+- cf_codec_by_path 245-258
+- cf_codec_among 260-277
+- codec_has_self 288-293
+- cf_codec_can_read 295-300
+- cfi_codec_decode_raw 302-315
+- cf_codec_decode 317-328
+- cf_codec_decode_insitu 330-366
+- codec_has_stream 373-378
+- cf_codec_decode_stream 384-443
+- struct cf_format_info 453-461
+- cf_format_of_path 510-523
+- cf_format_at 525-532
+- cf_format_holds 534-550
+- cf_format_reads 552-565
+- cf_format_limits 567-581
+- cf_format_option 583-595
+- cf_sink_key_limit 601-608
+- cfi_sink_numbers 610-615
+- cf_sink_number 617-625
+- cf_sink_grow 627-652
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -3375,26 +3390,25 @@
 - struct ub_scan 49-54
 - ub_at 56-58
 - ub_short 60-62
-- ub_marker 65-80
-- ub_width 83-106
-- ub_least 109-120
-- ub_next 123-130
-- ub_int 133-148
-- ub_length 151-170
-- ub_noops 173-181
-- ub_type 184-206
-- ub_counted 210-252
-- ub_open 256-280
-- ub_value 283-348
-- ub_ends 351-366
-- ub_item 370-402
-- ub_items 405-424
-- ub_recount 428-440
-- ub_document 443-473
-- ub_decode_with 475-482
-- ub_decode_stream 486-495
-- ub_decode 501-503
-- cfi_ubjson_decode_writeback 506-509
+- ub_width 65-88
+- ub_least 91-102
+- ub_next 105-112
+- ub_int 115-130
+- ub_length 133-152
+- ub_noops 155-163
+- ub_type 166-188
+- ub_counted 192-234
+- ub_open 238-262
+- ub_value 265-330
+- ub_ends 333-348
+- ub_item 352-384
+- ub_items 387-406
+- ub_recount 410-422
+- ub_document 425-455
+- ub_decode_with 457-464
+- ub_decode_stream 468-477
+- ub_decode 483-485
+- cfi_ubjson_decode_writeback 488-491
 `lib/serialize/src/ubjson_emit.c`
 - ub_put 26-35
 - ub_put_int 38-52

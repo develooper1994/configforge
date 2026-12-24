@@ -61,24 +61,6 @@ static cf_bool ub_short(ub_scan* s, size_t start, const char* what) {
     return cfi_bin_fail(&s->b, start, CF_REASON_TRUNCATED, what);
 }
 
-/* "<name>, byte <n>: <what> 'x'", for a marker that has no place here. */
-static cf_bool ub_marker(ub_scan* s, size_t start, const char* what, char marker) {
-    const unsigned char c     = (unsigned char)marker;
-    const cf_bool       shown = ((c > 0x20u) && (c < 0x7Fu)) ? CF_TRUE : CF_FALSE;
-
-    if (shown != CF_FALSE) {
-        (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                           "%s, byte %zu: %s '%S'", s->b.name, start, what, &marker,
-                           (size_t)1);
-    } else {
-        (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                           "%s, byte %zu: %s of byte %u", s->b.name, start, what,
-                           (unsigned)c);
-    }
-    cf_error_place_at(s->b.err, CF_REASON_SYNTAX, 0, 0, start);
-    return CF_FALSE;
-}
-
 /* The bytes of a number of this type, 0 for what is no number. */
 static size_t ub_width(char type) {
     size_t n = 0;
@@ -157,7 +139,7 @@ static cf_bool ub_length(ub_scan* s, size_t start, cf_u64* n) {
         return CF_FALSE;
     }
     if ((ub_width(marker) == 0u) || (marker == 'd') || (marker == 'D')) {
-        return ub_marker(s, at, "a length that is no integer, but", marker);
+        return cfi_bin_marker(&s->b, at, "a length that is no integer, but", marker);
     }
     if (!ub_int(s, start, marker, &i)) {
         return CF_FALSE;
@@ -190,7 +172,7 @@ static cf_bool ub_type(ub_scan* s, size_t start, char* type) {
     }
     if ((*type == '\0') ||
         (strchr("ZTFiUIlLdDCSH[{", (int)(unsigned char)*type) == NULL)) {
-        return ub_marker(s, at, "a container of an unknown type", *type);
+        return cfi_bin_marker(&s->b, at, "a container of an unknown type", *type);
     }
     if (*type == 'H') {
         return cfi_bin_fail(&s->b, at, CF_REASON_UNSUPPORTED,
@@ -342,7 +324,7 @@ static cf_bool ub_value(ub_scan* s, size_t start, char type, const char* name,
             "a high-precision number, which a configuration has no type "
             "for");
     default:
-        return ub_marker(s, start, "an unknown marker", type);
+        return cfi_bin_marker(&s->b, start, "an unknown marker", type);
     }
     return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
 }
@@ -460,9 +442,9 @@ static cf_bool ub_document(ub_scan* s) {
         return CF_FALSE;
     }
     if (marker != '{') {
-        (void)ub_marker(s, start,
-                        "a configuration is an object at the top, and this begins with",
-                        marker);
+        (void)cfi_bin_marker(
+            &s->b, start,
+            "a configuration is an object at the top, and this begins with", marker);
         cf_error_place_at(s->b.err, CF_REASON_TOP_LEVEL, 0, 0, start);
         return CF_FALSE;
     }
