@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Rust: `Def::real`, `Def::duration` and `Def::description`, `Config::place` and `Config::description`, `Error::exit` (Y-52)
 - C++: `cf::load<Settings>("myapp", argc, argv)` fills the program's own struct, whose `CF_FIELDS` names each member once: sections, enumerations (`CF_ENUM`), `std::optional`, `std::vector`, `std::chrono` durations, paths and types made from a text; `cf::try_load` where nothing is thrown, `cf::Contract<S>` for a program that keeps its `Config`; no macro with C++26's reflection (Y-53, D-256)
 - Go: `configforge.Load(&s, "myapp")` fills a struct whose tags are its contract (`cf:",min=1,secret"`, `default:`, `doc:`): sections, pointers, slices, `time.Duration` and any `UnmarshalText`; `Get[T]`, `GetOr[T]`, `ErrMissing` and `Config.Where` (Y-54, D-256)
+- .NET: `Config.Load<T>("myapp", args)` fills a class or a record, with .NET's own attributes (`[Range]`, `[Required]`, `[AllowedValues]`) and `[Secret]`, `[Restart]`, `[ConfigKey]`; `Get<T>`, `TryGet<T>`, an indexer, `Values` and `Where`; and `ConfigForge.Extensions.Configuration`, a provider for `IConfiguration` and `IOptions<T>` with a timed reload (Y-55, D-256)
 - `cf_where`: where the value of a key was set, for a program's own refusal of it (experimental, Y-52)
 
 ### Changed

@@ -22,6 +22,7 @@ SCOPED_TESTS = {
     "check.warning_flags": "native-gnu-warnings",
     "python.binding": "shared-python-ini",
     "dotnet.test": "shared-dotnet",
+    "dotnet.trim": "shared-dotnet",
     "unit.test_c11": "c-eleven-nonportable",
     "unit.refused.define1.c11": "c-eleven-nonportable",
     "unit.refused.define3.c11": "c-eleven-nonportable",

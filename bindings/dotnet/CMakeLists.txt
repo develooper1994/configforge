@@ -16,7 +16,17 @@ if(DOTNET_EXE
       DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 ${DOTNET_EXE} test
       ${CMAKE_CURRENT_SOURCE_DIR}/ConfigForge.Tests --nologo -p:RestoreLockedMode=true
       --artifacts-path ${CMAKE_CURRENT_BINARY_DIR}/artifacts)
+  # The trimming and AOT analyzers over the two assemblies, a warning an
+  # error (Y-55). Their package is the SDK's own, so nothing is locked here.
+  add_test(
+    NAME dotnet.trim
+    COMMAND
+      ${CMAKE_COMMAND} -E env DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+      ${DOTNET_EXE} build
+      ${CMAKE_CURRENT_SOURCE_DIR}/ConfigForge.Extensions.Configuration --nologo
+      -p:CheckTrimming=true --artifacts-path
+      ${CMAKE_CURRENT_BINARY_DIR}/trim)
   # dotnet restores (locked to packages.lock.json) and builds into the
-# artifacts path; one run at a time.
-  set_tests_properties(dotnet.test PROPERTIES RUN_SERIAL TRUE)
+  # artifacts path; one run at a time.
+  set_tests_properties(dotnet.test dotnet.trim PROPERTIES RUN_SERIAL TRUE)
 endif()

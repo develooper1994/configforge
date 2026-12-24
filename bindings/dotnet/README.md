@@ -4,6 +4,22 @@ The `ConfigForge` assembly (`net8.0`) builds, resolves, reads and explains
 a configuration through P/Invoke over the C library's shared build
 (D-172).
 
+A class or a record is a contract, and one call fills it:
+
+```csharp
+public sealed class Settings
+{
+    [Secret] public required string Token { get; set; }
+    [Range(1, 65535)] public int Port { get; set; } = 8080;
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+Settings s = Config.Load<Settings>("myapp", args);   // --port=9000, MYAPP_PORT
+```
+
+`Config.Load`'s documentation comment says every attribute, the Guide's
+".NET" the rest. With a builder and a configuration that is kept:
+
 ```csharp
 using ConfigForge;
 
@@ -18,16 +34,31 @@ Console.WriteLine(cfg.Explain("server.port"));
 ```
 
 - **Builder:** `App`, `Cli`, `Env`, `File`, `Memory`, `DefineBool`, `DefineInt`,
-  `DefineText`, `DefineReal`, `Schema`, `SchemaFile`, `Unknown`, then `Create`,
-  which spends the builder whatever happens.
+  `DefineText`, `DefineReal`, `Schema`, `SchemaFile`, `Define<T>`, `Unknown`, then
+  `Create` or `Load<T>`, which spends the builder whatever happens.
 - **Config:** `GetInt`, `TryGetInt`, `GetBool`, `GetText`, `GetReal`, `Has`,
-  `Explain`. Use after `Dispose` throws `ObjectDisposedException`.
+  `Explain`, `Get<T>`, `TryGet<T>`, `Read<T>`, `Values`, `Where` and an indexer.
+  Use after `Dispose` throws `ObjectDisposedException`.
 - **ConfigForgeException:** `Code`, `Name`, `Key`, `Source`, `Reason`, `Line`,
   `Column`, and the library's message. `Source` is the configuration source;
   it hides `Exception.Source`.
 
 The environment is captured when `Env` is called. In the example,
 `MYAPP_SERVER__PORT` supplies `server.port`; the double underscore becomes a dot.
+
+## Microsoft.Extensions.Configuration
+
+`ConfigForge.Extensions.Configuration` is a provider of it, an assembly of its
+own so that the base has no dependency: `AddConfigForge<T>(name, args)` or
+`AddConfigForge(() => new Builder()...)`, with a timed reload when asked
+(`ReloadEvery`, `OnRefused`).
+
+## Trimming
+
+What reads a type (`Load`, `Define`, `Read`, `Get`) is marked as using
+reflection, so a trimmed program is warned to keep its settings' properties;
+the rest is not. `ctest -R dotnet.trim` builds both assemblies with the
+trimming and AOT analyzers' warnings as errors.
 
 ## The native library
 

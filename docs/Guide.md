@@ -24,7 +24,7 @@ and the reason it has that value, in [C](start/c.md),
 10. [Changing, saving, reloading](#10-changing-saving-reloading)
 11. [The editor, the report and Doctor](#11-the-editor-the-report-and-doctor)
 12. [Small targets](#12-small-targets)
-13. [C++](#13-c), [Rust](#rust), [Python](#python) and [Go](#go)
+13. [C++](#13-c), [Rust](#rust), [Python](#python), [Go](#go) and [.NET](#net)
 14. [Threads](#14-threads)
 15. [Threads and processes](#15-threads-and-processes)
 
@@ -2902,6 +2902,55 @@ program that keeps its `Config`. `configforge.Get[int](cfg, key)` reads one
 value and `GetOr` has a fallback; `errors.Is(err, configforge.ErrMissing)`
 tells an absent key from a wrong one, and `cfg.Where(key)` is where the
 value was set. The rest is in `bindings/go/README.md`.
+
+### .NET
+
+`bindings/dotnet` calls the library's shared build. A class or a record
+is the contract, and one call fills it (D-256):
+
+```csharp
+using ConfigForge;
+
+public sealed class Settings
+{
+    [Secret] public required string Token { get; set; }
+    public Server Server { get; set; } = new();          // a section: server.port
+    public Level LogLevel { get; set; } = Level.Info;    // log_level: debug, info
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+    [Range(1, 64)] public int? Workers { get; set; }     // null when unset
+}
+public sealed record Server([Range(1, 65535)] ushort Port = 8080, string Host = "0.0.0.0");
+
+Settings s = Config.Load<Settings>("myapp", args);       // --server.port=9000, MYAPP_SERVER__PORT
+```
+
+A key is the property's name in lower case, its words joined by an
+underscore, or `[ConfigKey("...")]`'s. The default is the property's
+initial value or the record parameter's; a property that is `required`,
+has `[Required]`, or starts as null without being nullable must be set.
+`[Range]`, `[AllowedValues]`, `[StringLength]` and `[Description]` are
+.NET's own; `[Secret]` and `[Restart]` the library's. A property is a
+bool, a number (at least its type's range holds), a string, an
+enumeration, a `TimeSpan`, a `Uri`, a type with a static `Parse`, or a
+list of one.
+
+`new Builder()....Load<Settings>()` takes files and other sources;
+`Builder.Define<T>()` and `Config.Read<T>()` are its two halves.
+`cfg.Get<int>(key)`, `cfg.TryGet<T>(key, out T value)` and `cfg[key]` read
+one value, and `cfg.Where(key)` is where it was set.
+
+`ConfigForge.Extensions.Configuration`, an assembly of its own, puts it
+under `Microsoft.Extensions.Configuration`:
+
+```csharp
+builder.Configuration.AddConfigForge<Settings>("myapp", args);
+builder.Services.Configure<Settings>(builder.Configuration);   // IOptions<Settings>
+```
+
+`AddConfigForge(() => new Builder()..., s => s.ReloadEvery = ...)` takes any
+builder; a key `a.b` is `a:b`. A reload that is refused keeps the values and
+tells `OnRefused`. .NET's binder adds a list's items to those the property
+starts with, so a list bound that way starts empty in the class.
 
 ### In C11 and later
 

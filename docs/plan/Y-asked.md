@@ -2023,7 +2023,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; `dotnet test` green, no trimming warning.
 * **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for .NET.
-* **notes**: empty.
+* **notes**: `ConfigForge.Load` cannot be a call beside a namespace of that name: it is `Config.Load<T>`. The key's attribute is `[ConfigKey]`, since `[Key]` is one of DataAnnotations', which every program with a `[Range]` imports.
 
 <a id="y-56"></a>
 ## Y-56 - C: a struct filled from one table, `cf_load` (D-256)
