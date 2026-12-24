@@ -147,3 +147,9 @@ lib/numeric/src/numeric.c cf_f64_to_text initialization
 # widens the loop's counter, so ++k, --k and, in cf_f64_to_text, k - 1 and -exp10
 # are reported as possibly overflowing.
 lib/numeric/src/numeric.c cf_f64_to_text signed_overflow
+
+# cf_puts_n copies min(n, room) bytes to buf + len, where room is what is left
+# of `cap` before the terminator, and reads them from a string the caller gave
+# with its length. EVA keeps no relation between a string and its length, nor
+# between len and cap, so memmove's two validity clauses are Unknown.
+lib/port/src/port.c cf_puts_n precondition_of_memmove

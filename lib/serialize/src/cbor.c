@@ -430,6 +430,14 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     return CF_TRUE;
 }
 
+/* The same, where most are: a string with a length, in a document in memory. */
+CF_INLINE cf_bool cbor_text(cbor_scan* s, const cbor_head* h, int which, char* local,
+                            size_t cap, const char** p, size_t* n) {
+    return (!h->indef && !cfi_streamed(s->v.w))
+               ? cbor_definite(s, h, p, n)
+               : cbor_string(s, h, which, local, cap, p, n);
+}
+
 static cf_bool cbor_text_value(cbor_scan* s, const cbor_head* h, size_t start,
                                const char* name, size_t nlen) {
     char        local[256];
@@ -453,7 +461,7 @@ static cf_bool cbor_text_value(cbor_scan* s, const cbor_head* h, size_t start,
         s->v.p = before;
     }
 #endif
-    if (!cbor_string(s, h, CBOR_VALUE, local, sizeof local, &p, &n)) {
+    if (!cbor_text(s, h, CBOR_VALUE, local, sizeof local, &p, &n)) {
         return CF_FALSE;
     }
     cf_value_text(&v, p, n);
@@ -576,27 +584,24 @@ static cf_bool cbor_stray(cbor_scan* s, const cbor_head* h) {
                      "indefinite-length item");
 }
 
-/* A map key's head: a text string's. Anything else is refused by what it is. */
-static cf_bool cbor_key_head(cbor_scan* s, cbor_head* k) {
-    cbor_head h;
-
-    memset(&h, 0, sizeof h);
-    if (!cbor_head_read(s, &h)) {
-        return CF_FALSE;
-    }
-    if (h.brk) {
-        return cbor_stray(s, &h);
-    }
-    if (h.major == 3) {
-        *k = h;
-        return CF_TRUE;
+/* The head `h` where a map's key is: what it is, and that it is no text string. */
+static cf_bool cbor_key_wrong(cbor_scan* s, const cbor_head* h) {
+    if (h->brk) {
+        return cbor_stray(s, h);
     }
     cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                  "%s, byte %zu: a map key that is %s, which a configuration "
                  "does not hold",
-                 s->name, h.off, cbor_kind(h.major, h.info));
-    cf_error_place_at(s->err, CF_REASON_KEY, 0, 0, h.off);
+                 s->name, h->off, cbor_kind(h->major, h->info));
+    cf_error_place_at(s->err, CF_REASON_KEY, 0, 0, h->off);
     return CF_FALSE;
+}
+
+/* A map key's head: a text string's. */
+CF_INLINE cf_bool cbor_key_head(cbor_scan* s, cbor_head* k) {
+    return (cbor_head_read(s, k) && (k->major == 3u || cbor_key_wrong(s, k)))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* A map key, a slice of the document or gathered from chunks. */
@@ -604,7 +609,7 @@ static cf_bool cbor_key(cbor_scan* s, const char** key, size_t* klen) {
     cbor_head h;
 
     memset(&h, 0, sizeof h);
-    return (cbor_key_head(s, &h) && cbor_string(s, &h, CBOR_KEY, NULL, 0, key, klen))
+    return (cbor_key_head(s, &h) && cbor_text(s, &h, CBOR_KEY, NULL, 0, key, klen))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -766,79 +771,74 @@ static cf_bool cbor_value(cbor_scan* s, const cbor_head* h, size_t start,
     return CF_FALSE;
 }
 
-/* One data item's head, past its tags. A run of tags is a loop,
-   not recursion. 55799 is read past; 0, 1 and 32 are read as their
-   content, which is checked against the tag; any other tag is refused by
-   its number before its content is read. */
-static cf_bool cbor_tagged(cbor_scan* s, cbor_head* item) {
-    cbor_head h;
-    cf_u64    tag    = 0;
-    cf_bool   tagged = CF_FALSE;
+/* From a tag's head, or a break's, to the head of what the tags are for. A run of tags
+   is a loop, not recursion. 55799 is read past; 0, 1 and 32 are read as their content,
+   which is checked against the tag; any other tag is refused by its number before its
+   content is read. */
+static cf_bool cbor_tagged(cbor_scan* s, cbor_head* h) {
+    cf_u64  tag    = 0;
+    cf_bool tagged = CF_FALSE;
 
-    /* cbor_head_read fills it whenever it returns true; an analyser
-       that does not follow that far is given a head of nothing. */
-    memset(&h, 0, sizeof h);
-    for (;;) {
-        if (!cbor_head_read(s, &h)) {
-            return CF_FALSE;
-        }
-        if (h.major != 6 || h.indef) {
-            break;
-        }
-        if (h.arg == 55799u) {
+    while (h->major == 6u) {
+        if (h->arg == 55799u) {
+            if (!cbor_head_read(s, h)) {
+                return CF_FALSE;
+            }
             continue;
         }
         if (tagged) {
             cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                          "%s, byte %zu: tag %U holds a tag, and must hold %s", s->name,
-                         h.off, tag, (tag == 1u) ? "a number" : "a text string");
-            cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h.off);
+                         h->off, tag, (tag == 1u) ? "a number" : "a text string");
+            cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h->off);
             return CF_FALSE;
         }
         if ((s->writeback != CF_FALSE) ||
-            ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u))) {
-            if ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u)) {
+            ((h->arg != 0u) && (h->arg != 1u) && (h->arg != 32u))) {
+            if ((h->arg != 0u) && (h->arg != 1u) && (h->arg != 32u)) {
                 (void)cf_error_set(
                     s->err, CF_E_SOURCE, NULL, s->name,
                     "%s, byte %zu: tag %U, which this reader does not read: "
                     "it reads tags 0, 1, 32 and 55799",
-                    s->name, h.off, h.arg);
+                    s->name, h->off, h->arg);
             } else {
                 (void)cf_error_set(
                     s->err, CF_E_CAPABILITY, NULL, s->name,
                     "%s, byte %zu: cannot write back CBOR semantic tag %U", s->name,
-                    h.off, h.arg);
+                    h->off, h->arg);
             }
-            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h->off);
             return CF_FALSE;
         }
         tagged = CF_TRUE;
-        tag    = h.arg;
+        tag    = h->arg;
+        if (!cbor_head_read(s, h)) {
+            return CF_FALSE;
+        }
     }
-    if (h.brk) {
-        return cbor_stray(s, &h);
+    if (h->brk) {
+        return cbor_stray(s, h);
     }
     if (tagged) {
         cf_bool ok;
 
         if (tag == 1u) {
-            ok = (h.major == 0 || h.major == 1 ||
-                  (h.major == 7 && h.info >= 25u && h.info <= 27u))
+            ok = (h->major == 0 || h->major == 1 ||
+                  (h->major == 7 && h->info >= 25u && h->info <= 27u))
                      ? CF_TRUE
                      : CF_FALSE;
         } else {
-            ok = (h.major == 3) ? CF_TRUE : CF_FALSE;
+            ok = (h->major == 3) ? CF_TRUE : CF_FALSE;
         }
         if (!ok) {
             cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                          "%s, byte %zu: tag %U holds %s, and must hold %s", s->name,
-                         h.off, tag, cbor_kind(h.major, h.info),
+                         h->off, tag, cbor_kind(h->major, h->info),
                          (tag == 1u) ? "a number" : "a text string");
-            cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h.off);
+            cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h->off);
             return CF_FALSE;
         }
     }
-    *item = h;
     return CF_TRUE;
 }
 
@@ -848,8 +848,10 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     cbor_head    h;
 
     memset(&h, 0, sizeof h);
-    return (cbor_tagged(s, &h) && cbor_value(s, &h, start, name, nlen)) ? CF_TRUE
-                                                                        : CF_FALSE;
+    if (!cbor_head_read(s, &h) || ((h.major == 6u || h.brk) && !cbor_tagged(s, &h))) {
+        return CF_FALSE;
+    }
+    return cbor_value(s, &h, start, name, nlen);
 }
 
 /* The document's map: its head. */
@@ -1116,8 +1118,10 @@ static cf_bool cbor_lazy_item(cbor_scan* s, cfi_lazy_index* ix) {
         /* No one asks for a container's value, so what a tag says of it is
            looked at here. */
         s->v.p = s->v.base + start;
-        return (cbor_tagged(s, &h) && cbor_lazy_enter(s, ix, &h, start)) ? CF_TRUE
-                                                                         : CF_FALSE;
+        return (cbor_head_read(s, &h) && cbor_tagged(s, &h) &&
+                cbor_lazy_enter(s, ix, &h, start))
+                   ? CF_TRUE
+                   : CF_FALSE;
     }
     if (!cfi_lazy_add(ix, (unsigned)CFI_LAZY_SCALAR, start)) {
         return CF_FALSE;

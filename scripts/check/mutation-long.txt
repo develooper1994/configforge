@@ -61,3 +61,11 @@ unit.test_starve platform
 unit.test_starve port
 unit.test_starve serialize
 unit.test_starve text
+unit.test_stream_native base
+unit.test_stream_native config
+unit.test_stream_native lanes
+unit.test_stream_native numeric
+unit.test_stream_native platform
+unit.test_stream_native port
+unit.test_stream_native serialize
+unit.test_stream_native text

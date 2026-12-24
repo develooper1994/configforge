@@ -1197,9 +1197,10 @@ static void nest(gen* g, int level, int levels, int kind) {
    it is made of objects and arrays; and the JSON reader takes no more,
    so there is nothing deeper to write. */
 static void test_depth(void) {
-    static char doc[1024];
-    int         kind, levels;
-    size_t      f;
+    static char     doc[1024];
+    static cf_error err = CF_ERROR_INIT; /* s390x: the frame's limit is near */
+    int             kind, levels;
+    size_t          f;
 
     for (kind = 0; kind < 3; ++kind) {
         for (levels = 1; levels <= CF_MAX_DEPTH + 1; ++levels) {
@@ -1212,8 +1213,7 @@ static void test_depth(void) {
             doc[0]                       = '\0';
             nest(&g, 1, levels, kind);
             for (f = 0; f < g_nhave; ++f) {
-                cf_error err = CF_ERROR_INIT;
-                int      got;
+                int got;
 
                 if (kind != 0 && g_have[f]->arrays != 1) {
                     continue;

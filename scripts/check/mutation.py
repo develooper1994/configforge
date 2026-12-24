@@ -89,6 +89,8 @@ KILLED = frozenset({FAILED, TIMEDOUT, CRASHED, ABNORMAL_EXIT, FAIL_FAST})
 # test_reader_corpus likewise (run 48725490186: unfinished after 135
 # minutes alone), and test_text_escape (run 48796918357: unfinished
 # after 158 minutes alone); the reader and text tests reach their sources.
+# test_stream_native is not through its unmutated run in UNMUTATED_LIMIT (run
+# 51483294165); test_stream and test_stream_file read through the same windows.
 SKIPPED = frozenset(
     {
         "unit.test_lanes_swar_all",
@@ -98,6 +100,7 @@ SKIPPED = frozenset(
         "unit.test_reader_corpus",
         "unit.test_text_escape",
         "unit.test_starve",
+        "unit.test_stream_native",
     }
 )
 DEFAULT_COST = 60

@@ -598,8 +598,8 @@ static size_t tl_route(const tl_walk* w, const char* rest, const cf_tlv_tag** vi
     size_t            n     = 0u;
 
     while ((w->depth + n) < (size_t)CF_MAX_DEPTH) {
-        const cf_tlv_tag* to   = NULL;
-        const char*       past = NULL;
+        const cf_tlv_tag* to   = tags;
+        const char*       past = NULL; /* what `to`, once it is found, leaves */
         size_t            i;
 
         for (i = 0u; i < ntags && (past == NULL || past[0] != '\0'); ++i) {
@@ -613,7 +613,7 @@ static size_t tl_route(const tl_walk* w, const char* rest, const cf_tlv_tag** vi
                 past = p;
             }
         }
-        if (to == NULL) {
+        if (past == NULL) {
             break;
         }
         if ((to->flags & CF_TLV_LIST) != 0u) {

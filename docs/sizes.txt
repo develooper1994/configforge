@@ -1,26 +1,31 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
-tool|x86_64|GNU 15.2.0|MinSizeRel|58ee321|2026-12-23
-# 2.3.0 (#349): hosted 58ee321, 2026-12-23.
-base|default|404298
-off|CF_WITH_INI|7041
-off|CF_WITH_JSON|24047
-off|CF_WITH_TOML|23774
-off|CF_WITH_PROPERTIES|1862
-off|CF_WITH_CBOR|9352
-off|CF_WITH_MSGPACK|7625
-off|CF_WITH_TLV|13307
-off|CF_WITH_YAML|28405
-off|CF_WITH_DIR|3834
-off|CF_WITH_DOTENV|1533
-off|CF_WITH_EMIT|27748
+tool|x86_64|GNU 15.2.0|MinSizeRel|4579df0|2026-12-24
+# 2.4.0 (#350): hosted 4579df0, 2026-12-24.
+base|default|479125
+off|CF_WITH_INI|10851
+off|CF_WITH_JSON|33762
+off|CF_WITH_TOML|30931
+off|CF_WITH_PROPERTIES|5211
+off|CF_WITH_CBOR|14362
+off|CF_WITH_MSGPACK|9144
+off|CF_WITH_TLV|21685
+off|CF_WITH_YAML|39211
+off|CF_WITH_DIR|3846
+off|CF_WITH_DOTENV|1536
+off|CF_WITH_EMIT|71878
+off|CF_WITH_DOCEDIT|43339
+off|CF_WITH_SCHEMA|13612
+off|CF_WITH_INCLUDE|13421
+off|CF_WITH_LIVE|9436
+off|CF_WITH_STREAM|10999
 off|CF_WITH_IMAGE|6514
-off|CF_WITH_REPORT|13787
-off|CF_WITH_REAL|13360
-all|parts|313300
-profile|full|448442
-profile|default|404298
-profile|minimal|323041
-profile|misra|332347
-profile|embedded-json|254980
-profile|embedded-cbor|240542
-profile|server|441080
+off|CF_WITH_REPORT|13799
+off|CF_WITH_REAL|13992
+all|parts|341586
+profile|full|523238
+profile|default|479125
+profile|minimal|332492
+profile|misra|363997
+profile|embedded-json|267194
+profile|embedded-cbor|252314
+profile|server|515713

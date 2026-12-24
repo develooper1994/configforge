@@ -41,9 +41,9 @@ cf_bool cfi_key_valid_n(const char* key, size_t len, size_t limit) {
         if (c == '_' || c == '-') {
             continue;
         }
-        /* A dot is not the last byte, so the next one is the key's: another dot
-           there would be an empty segment. */
-        if (c != '.' || key[i + 1u] == '.') {
+        /* A dot is not the last byte, which was looked at; another dot after it
+           would be an empty segment. */
+        if (c != '.' || i + 1u >= len || key[i + 1u] == '.') {
             return CF_FALSE;
         }
     }

@@ -180,8 +180,8 @@ class RunMullTest(unittest.TestCase):
 class PieceTest(unittest.TestCase):
     def test_file_of_pieces(self):
         pieces = mutation.read_pieces()
-        self.assertEqual(len(pieces), 56)
-        self.assertEqual(len(set(pieces)), 56)
+        self.assertEqual(len(pieces), 64)
+        self.assertEqual(len(set(pieces)), 64)
         self.assertEqual({p[0] for p in pieces}, set(mutation.SKIPPED))
         for test, component, source in pieces:
             self.assertTrue(
@@ -198,7 +198,7 @@ class PieceTest(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(mutation.main(["mutation.py", "pieces"]), 0)
-        self.assertEqual(out.getvalue().strip(), str(list(range(1, 57))))
+        self.assertEqual(out.getvalue().strip(), str(list(range(1, 65))))
 
     def test_read_pieces_skips_comments_and_rejects_bad_lines(self):
         with tempfile.TemporaryDirectory() as d:
@@ -362,7 +362,7 @@ class LongTest(unittest.TestCase):
         self.assertNotIn("finished", marker)
 
     def test_piece_out_of_range(self):
-        self.assertEqual(self.run_long(57, True)[0], 2)
+        self.assertEqual(self.run_long(65, True)[0], 2)
 
 
 class LongReportTest(unittest.TestCase):

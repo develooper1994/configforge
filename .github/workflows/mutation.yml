@@ -91,7 +91,8 @@ jobs:
   diff:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # A release's pull request touches every reader: an hour is not enough.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -112,4 +113,6 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -o pipefail
-          python3 scripts/check/mutation.py diff --build build-md --out mutation-diff --base "origin/$BASE_REF" --workers 4 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/check/mutation.py diff --build build-md --out mutation-diff --base "origin/$BASE_REF" --workers 4 | tee "$RUNNER_TEMP/diff.txt"
+          # The score and the survivors; the runner's progress is megabytes.
+          sed -n '/^Mutants on the lines/,$p' "$RUNNER_TEMP/diff.txt" | head -c 900000 >> "$GITHUB_STEP_SUMMARY"
