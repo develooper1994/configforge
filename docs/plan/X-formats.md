@@ -217,7 +217,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-5
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (715dfab8)
 * **decided**: Names: `CF_WITH_BENCODE`, `bencode.c`, `cf_codec_bencode`, `"bencode"`, `".torrent;.bencode"`, `test_bencode.c`, fuzz number 20; caps `CF_CODEC_READ | CF_CODEC_ARRAYS | CF_CODEC_BINARY`, not `CF_CODEC_TYPED` (no boolean, null or real exists).
   * **Read**: `i<digits>e` an integer (a leading `-` allowed; `i-0e` and a leading zero as in `i03e` refused "a number that is not canonical", `CF_REASON_SYNTAX`; past int64 refused `CF_REASON_NUMBER_RANGE`); `<n>:<bytes>` a byte string **read as text when it is UTF-8** and refused otherwise ("a string that is not UTF-8, which a configuration cannot hold as text", `CF_REASON_UTF8`; the length has no leading zero but `0:`); `l...e` an array; `d...e` a table with byte-string keys. Keys need not be sorted (real files are not always): read in order; recorded in D-142. Duplicate keys read, later wins. **Top**: a dictionary, then nothing. **Places**: byte offsets. **Detection: none** (`d` and `l` are text).
   * **No writer**, by decision: a dictionary's keys must be written sorted by byte value (BEP 3) and the walk is in document order; Bencode has no boolean, null or real, so a writer would lose or refuse them; writing back is wave 6's. `cf_emit(c, "bencode", ...)` refuses "this codec reads only", as X-5's. The Roadmap item says each format has a writer: this is the deviation, and it is in the report.
