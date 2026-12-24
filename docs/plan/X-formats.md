@@ -396,7 +396,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-12 (D-147, `tlv.c`'s new branches)
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (f45a2a1b)
 * **Organiser's answers** (2026-11-27): the layout grows after `ntags` as recommended (option 1) (the maintainer's standing approval, 2026-11-27).
 * **decided**: The additions are **fields after `ntags`** in `cf_tlv_layout` (`cf_serialize.h:401-414`; D-51, D-93; `tlv_sized`, `lib/serialize/src/tlv.c:1086`, is unchanged, and `CF_TLV_LAYOUT_INIT` (`:416-418`) gets zeros for them, so every old layout means what it meant). A layout whose `size` ends before a field reads that field as 0.
   * **The names (decided).** The interface below is a new public shape no document settles beyond D-93's rule that a layout grows after `ntags`; the cold read checks it. **Decided and used by this card**: after `ntags` in `cf_tlv_layout`: `unsigned field_order; unsigned tag_bits; unsigned length_bits;`; constants `enum { CF_TLV_ORDER_TLV = 0, CF_TLV_ORDER_LTV = 1, CF_TLV_ORDER_TVL = 2 };` (the field order, a name apart from the byte order's `order`), flag `CF_TLV_IMPLIED_LENGTH = 1u << 4`, flag `CF_TLV_TAG_LOW = 1u << 5`. Options: (1) these; (2) a second struct `cf_tlv_layout_more` pointed at by a `more` field (as `cf_tlv_tag.more`): one more indirection for the program, no gain in compatibility since the struct is already sized; (3) refuse the edge cases and ship only wider tags. **Decided: (1).** Rejected: (2) one more indirection for no compatibility gain; (3) leaves the device layouts out. Everything below is decided with it.
