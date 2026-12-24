@@ -31,7 +31,7 @@ class Address {
     Address() : port(0) {
     }
     explicit Address(const std::string& s) : port(0) {
-        const size_t colon = s.rfind(':');
+        const size_t colon = s.find(':');
         if (colon == std::string::npos) {
             refuse("an address is host:port");
         }

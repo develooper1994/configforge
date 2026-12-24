@@ -248,7 +248,8 @@ static cf_bool tree_full(const cfi_tree* t) {
 
 static size_t tree_bucket(const cfi_tree* t, cf_u32 parent, const char* name,
                           size_t nlen) {
-    const cf_u32 from = t->seed ^ (cf_u32)((parent * 0x9E3779B1u) & 0xFFFFFFFFu);
+    const cf_u64 mixed = (cf_u64)parent * 0x9E3779B1u;
+    const cf_u32 from  = t->seed ^ (cf_u32)(mixed & 0xFFFFFFFFu);
 
     return (size_t)cf_text_hash(from, name, nlen) & (t->nbuckets - 1u);
 }

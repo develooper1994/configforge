@@ -547,12 +547,14 @@ static const cf_codec* fz_protobuf(int skips) {
 
 /* The bytes as a schema, by which every vector is read. */
 static void feed_schema(const blob* v) {
-    static blob     doc;
-    static cf_codec c;
-    cf_codec_schema s   = CF_CODEC_SCHEMA_INIT;
-    cf_error        err = CF_ERROR_INIT;
-    int             i;
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+    int                   i;
 
+    err       = none;
     s.kind    = CF_SCHEMA_PROTOBUF;
     s.name    = "fz-schema";
     s.bytes   = v->b;

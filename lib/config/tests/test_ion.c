@@ -325,7 +325,7 @@ static void test_depth(void) {
         g_len = 4u + 4u * (size_t)(levels - 1) + 1u;
         for (i = levels - 1; i >= 0; --i) { /* outermost last, for its length */
             const size_t at   = 4u + 4u * (size_t)(levels - 1 - i);
-            const size_t body = 4u * (size_t)i + 1u - 3u;
+            const size_t body = (i > 0) ? 4u * (size_t)i - 2u : 0u;
 
             if (i == 0) {
                 g_doc[at] = '\xd0';
