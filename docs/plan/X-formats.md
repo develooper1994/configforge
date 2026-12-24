@@ -665,17 +665,17 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: parked: steps are written when the card opens
+* **status**: open
 * **decided**:
   * Built on X-22's interface and data model; a read-only codec. X-14's text says the Thrift schema is a struct definition the program describes, "Thrift's JSON-described struct" (X-14, "How a program gives a schema"): the schema bytes are that JSON text, read with the library's own JSON reader. A `.thrift` file is not parsed.
-  * **TO DECIDE (maintainer)**: the exact JSON shape of the struct description (field ids, names, types, nested structs, lists, maps, sets), and whether the binary and the compact protocol are two kinds (`CF_SCHEMA_THRIFT_BINARY`, `CF_SCHEMA_THRIFT_COMPACT`) or one kind with a protocol named in the schema text.
+  * **Decided when the card opened (D-264)**: the schema is what Thrift's own compiler writes, `thrift --gen json:merge`, and not a shape of ours; the two protocols are two kinds, since the bytes do not say which they are in.
   * Vectors: Apache Thrift's own test data where the repository holds it, else messages written by the reference library and committed with the script that wrote them (the way X-14 does for Avro).
-* **files**: known so far: `lib/serialize/src/thrift.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens; the reference vectors on the floor.
-* **stop if**: written when the card opens.
+* **files**: `lib/serialize/src/thrift.c`, `lib/serialize/src/schema_codec.c` (what the kinds share), the files X-22 touched for a kind, `scripts/check/thrift_fixtures.py`, `docs/decisions/D-264.md`.
+* **steps**: the reader, the comparison with Apache's library, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_thrift`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: the compiler's JSON does not say what the reader needs; it does.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
-* **notes**: empty.
+* **notes**: the vectors are a header of the unit test and not a row of `floor.txt`, as X-22's are.
 
 <a id="x-24"></a>
 ## X-24 - FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec`

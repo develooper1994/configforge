@@ -24,6 +24,9 @@ class CheckDocsTests(unittest.TestCase):
             "search.html",
             "docs/stylesheets/site.css",
             "LICENSE",
+            "docs/playground/index.html",
+            "docs/playground/play.js",
+            "docs/playground/shim.js",
         ):
             path = self.site / name
             path.parent.mkdir(parents=True, exist_ok=True)

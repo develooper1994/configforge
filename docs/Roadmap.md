@@ -176,7 +176,7 @@ the plan, the library's own code first:
   schema as JSON), Protobuf through a descriptor set rather than a
   `.proto` parser, Thrift (binary and compact), then FlatBuffers by its
   binary schema and Cap'n Proto. Avro is done ([X-14](plan/X-formats.md#x-14), D-148), and so are the interface the other
-  four share and Protobuf ([X-22](plan/X-formats.md#x-22), D-262). Thrift is [X-23](plan/X-formats.md#x-23), FlatBuffers [X-24](plan/X-formats.md#x-24) and
+  four share and Protobuf ([X-22](plan/X-formats.md#x-22), D-262). Thrift is done ([X-23](plan/X-formats.md#x-23), D-264); FlatBuffers is [X-24](plan/X-formats.md#x-24) and
   Cap'n Proto [X-25](plan/X-formats.md#x-25).
 * 🟨 **TLV as it is met, not only as the standards have it.** Standards done ([X-12](plan/X-formats.md#x-12): DER, SIMPLE-TLV, EMV as BER; D-147), the device freedoms done ([X-13](plan/X-formats.md#x-13)); KLV is X-12b. The
   standards as presets of the layout - BER and DER, ISO 7816's

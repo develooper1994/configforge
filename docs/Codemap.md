@@ -1551,11 +1551,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 189-195
-- cf_feature_count 203-205
-- cf_feature_at 207-213
-- cf_build_limit 215-232
-- cf_has_feature 234-247
+- compiled_count 192-198
+- cf_feature_count 206-208
+- cf_feature_at 210-216
+- cf_build_limit 218-235
+- cf_has_feature 237-250
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2236,45 +2236,46 @@
 - #define CF_WITH_BENCODE 67
 - #define CF_WITH_AVRO 70
 - #define CF_WITH_PROTOBUF 73
-- #define CF_WITH_HCL 79
-- #define CF_WITH_HOCON 82
-- #define CF_WITH_KDL 85
-- #define CF_WITH_PLIST 88
-- #define CF_WITH_TLV 91
-- #define CF_WITH_COMPOSE 94
-- #define CF_WITH_COMPRESS 97
-- #define CF_WITH_ZLIB 100
-- #define CF_WITH_INFLATE 103
-- #define CF_WITH_ZSTD 106
-- #define CF_WITH_LZMA 109
-- #define CF_WITH_LZ4 112
-- #define CF_WITH_PATTERN 115
-- #define CF_WITH_XML 118
-- #define CF_WITH_YAML 123
-- #define CF_WITH_SQLITE 126
-- #define CF_WITH_DIR 132
-- #define CF_WITH_DOTENV 135
-- #define CF_WITH_PREFERENCES 138
-- #define CF_WITH_EMIT 141
-- #define CF_WITH_DOM 144
-- #define CF_WITH_WRITEBACK 147
-- #define CF_WITH_DOCEDIT 150
-- #define CF_WITH_SCHEMA 156
-- #define CF_WITH_INCLUDE 162
-- #define CF_WITH_LIVE 165
-- #define CF_WITH_STREAM 168
-- #define CF_WITH_IMAGE 171
-- #define CF_WITH_INSITU 174
-- #define CF_WITH_LAZY 177
-- #define CF_WITH_IMAGE_SHARE 182
-- #define CF_WITH_REPORT 185
-- #define CF_KEY_MAX 213
-- #define CF_MESSAGE_MAX 216
-- #define CF_PATH_MAX 219
-- #define CF_MAX_DEPTH 222
-- #define CF_STREAM_WINDOW 225
-- #define CF_FIXED_LIMITS 228
-- #define CF_BUILD_PROFILE 231
+- #define CF_WITH_THRIFT 76
+- #define CF_WITH_HCL 85
+- #define CF_WITH_HOCON 88
+- #define CF_WITH_KDL 91
+- #define CF_WITH_PLIST 94
+- #define CF_WITH_TLV 97
+- #define CF_WITH_COMPOSE 100
+- #define CF_WITH_COMPRESS 103
+- #define CF_WITH_ZLIB 106
+- #define CF_WITH_INFLATE 109
+- #define CF_WITH_ZSTD 112
+- #define CF_WITH_LZMA 115
+- #define CF_WITH_LZ4 118
+- #define CF_WITH_PATTERN 121
+- #define CF_WITH_XML 124
+- #define CF_WITH_YAML 129
+- #define CF_WITH_SQLITE 132
+- #define CF_WITH_DIR 138
+- #define CF_WITH_DOTENV 141
+- #define CF_WITH_PREFERENCES 144
+- #define CF_WITH_EMIT 147
+- #define CF_WITH_DOM 150
+- #define CF_WITH_WRITEBACK 153
+- #define CF_WITH_DOCEDIT 156
+- #define CF_WITH_SCHEMA 162
+- #define CF_WITH_INCLUDE 168
+- #define CF_WITH_LIVE 171
+- #define CF_WITH_STREAM 174
+- #define CF_WITH_IMAGE 177
+- #define CF_WITH_INSITU 180
+- #define CF_WITH_LAZY 183
+- #define CF_WITH_IMAGE_SHARE 188
+- #define CF_WITH_REPORT 191
+- #define CF_KEY_MAX 219
+- #define CF_MESSAGE_MAX 222
+- #define CF_PATH_MAX 225
+- #define CF_MAX_DEPTH 228
+- #define CF_STREAM_WINDOW 231
+- #define CF_FIXED_LIMITS 234
+- #define CF_BUILD_PROFILE 237
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2427,14 +2428,14 @@
 - struct cf_tlv_layout 770-790
 - #define CF_TLV_LAYOUT_INIT 792
 - #define cf_tlv_codec 811
-- struct cf_codec_schema 836-846
-- #define CF_CODEC_SCHEMA_INIT 848
-- #define cf_schema_codec 863
-- struct cf_compose 867-876
-- #define CF_COMPOSE_INIT 878
-- #define cf_codec_compose 890
-- enum cf_detect_how 909-915
-- struct cf_detect 920-924
+- struct cf_codec_schema 841-851
+- #define CF_CODEC_SCHEMA_INIT 853
+- #define cf_schema_codec 868
+- struct cf_compose 872-881
+- #define CF_COMPOSE_INIT 883
+- #define cf_codec_compose 895
+- enum cf_detect_how 914-920
+- struct cf_detect 925-929
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3377,83 +3378,83 @@
 - struct pb_level 295-300
 - typedef pb_scan 304
 - struct pb_walk 306-316
-- pb_hash 318-327
-- pb_hash_in 330-332
-- pb_meets 335-350
-- pb_schema_bad 357-365
-- pb_define 368-412
-- pb_file 415-429
-- pb_index 433-492
-- cfi_protobuf_check 494-498
-- struct pb_field 504-515
-- struct pb_symbol 517-520
-- struct pb_type 522-529
-- struct pb_oneof 531-534
-- struct pb_item 541-546
-- struct pb_have 549-553
-- enum pb_state 555-569
-- struct pb_scan 571-608
-- pb_room 612-640
-- pb_slots 644-662
-- pb_keep 664-674
-- pb_senseless 677-680
-- pb_called 683-708
-- pb_table 711-727
-- pb_names 730-746
-- pb_refer 749-782
-- pb_legacy 786-804
-- pb_typed 807-812
-- pb_field_of 815-884
-- pb_choices 887-902
-- struct pb_order 905-908
-- pb_again 911-915
-- pb_merge 920-951
-- pb_sorted 954-983
-- pb_apart 987-1011
-- pb_is_entry 1014-1025
-- pb_load_message 1027-1090
-- pb_narrow 1093-1101
-- pb_symbol_of 1104-1140
-- pb_ranked 1143-1172
-- pb_load_enum 1174-1200
-- pb_load 1203-1219
-- pb_fail 1225-1227
-- pb_wire 1230-1237
-- pb_integer 1240-1279
-- pb_string 1282-1285
-- pb_enum 1288-1307
-- pb_boolean 1309-1315
-- pb_emit 1318-1366
-- pb_find 1374-1401
-- pb_message_kind 1403-1405
-- pb_fits 1409-1416
-- pb_has 1419-1450
-- pb_unknown 1452-1461
-- pb_join 1464-1496
-- pb_missing 1499-1510
-- pb_gather 1514-1552
-- pb_mute_scalar 1556-1565
-- pb_mute_begin 1567-1572
-- pb_mute_end 1574-1577
-- pb_mute 1580-1596
-- pb_push 1599-1620
-- pb_enter 1624-1638
-- pb_raw_key 1641-1657
-- struct pb_keyed 1660-1664
-- pb_key_order 1668-1675
-- pb_key_merge 1679-1711
-- pb_latest 1717-1758
-- pb_give 1761-1788
-- pb_element 1791-1831
-- pb_key 1834-1861
-- pb_entry 1865-1926
-- pb_step 1929-1964
-- cfi_protobuf_decode 1966-2006
+- pb_hash_in 319-321
+- pb_meets 324-339
+- pb_define 346-390
+- pb_file 393-407
+- pb_index 411-470
+- cfi_protobuf_check 472-476
+- struct pb_field 482-493
+- struct pb_symbol 495-498
+- struct pb_type 500-507
+- struct pb_oneof 509-512
+- struct pb_item 519-524
+- struct pb_have 527-531
+- enum pb_state 533-547
+- struct pb_scan 549-586
+- pb_slots 590-609
+- pb_keep 611-622
+- pb_senseless 625-628
+- pb_called 631-656
+- pb_table 659-675
+- pb_names 678-694
+- pb_refer 697-730
+- pb_legacy 734-752
+- pb_typed 755-760
+- pb_field_of 763-833
+- pb_choices 836-851
+- pb_sorted 854-883
+- pb_apart 887-911
+- pb_is_entry 914-925
+- pb_load_message 927-990
+- pb_narrow 993-1001
+- pb_symbol_of 1004-1041
+- pb_ranked 1044-1073
+- pb_load_enum 1075-1101
+- pb_load 1104-1120
+- pb_fail 1126-1128
+- pb_wire 1131-1138
+- pb_integer 1141-1180
+- pb_string 1183-1186
+- pb_enum 1189-1208
+- pb_boolean 1210-1216
+- pb_emit 1219-1267
+- pb_find 1275-1302
+- pb_message_kind 1304-1306
+- pb_fits 1310-1317
+- pb_has 1320-1351
+- pb_unknown 1353-1362
+- pb_join 1365-1398
+- pb_missing 1401-1412
+- pb_gather 1416-1454
+- pb_mute_scalar 1458-1467
+- pb_mute_begin 1469-1474
+- pb_mute_end 1476-1479
+- pb_mute 1482-1498
+- pb_push 1501-1522
+- pb_enter 1526-1540
+- pb_raw_key 1543-1559
+- struct pb_keyed 1562-1566
+- pb_key_order 1570-1577
+- pb_key_merge 1581-1613
+- pb_latest 1619-1660
+- pb_give 1663-1690
+- pb_element 1693-1733
+- pb_key 1736-1763
+- pb_entry 1767-1828
+- pb_step 1831-1866
+- cfi_protobuf_decode 1868-1908
 `lib/serialize/src/schema_codec.c`
-- typedef sc_decode 15
-- sc_reader 19-39
-- cf_schema_codec_sized 41-89
+- cfi_schema_bad 22-30
+- cfi_schema_hash 32-41
+- cfi_schema_room 43-73
+- cfi_schema_again 75-79
+- cfi_schema_merge 81-112
+- typedef sc_decode 119
+- sc_reader 123-159
+- cf_schema_codec_sized 161-209
 `lib/serialize/src/schema_internal.h`
+- struct cfi_schema_order 53-56
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -3501,6 +3502,80 @@
 `lib/serialize/src/smile_internal.h`
 - struct sm_enc 15-20
 - typedef sm_enc_fits 23
+`lib/serialize/src/thrift.c`
+- enum th_kind 31-47
+- struct th_str 49-52
+- struct th_type 55-61
+- struct th_field 63-69
+- struct th_symbol 71-74
+- struct th_def 77-84
+- struct th_defs 87-92
+- struct th_open 95-111
+- struct th_scan 113-136
+- th_at 138-140
+- th_is 142-145
+- th_same 147-150
+- th_quoted 157-176
+- th_blank 178-181
+- cfi_thrift_check 183-246
+- enum th_place 253-265
+- struct th_level 267-270
+- struct th_build 272-280
+- th_wrong 282-285
+- th_copy 287-294
+- th_more_type 297-308
+- th_more_def 310-322
+- th_more_field 324-338
+- th_more_symbol 340-352
+- th_part 356-368
+- th_push_place 370-378
+- th_begin_table 380-421
+- th_begin_array 423-440
+- th_end 442-447
+- th_word 450-479
+- th_name 481-487
+- th_number 489-496
+- th_of_field 499-521
+- th_of_type 524-540
+- th_scalar 542-587
+- th_reserve_text 589-602
+- th_reserve_work 604-606
+- th_senseless 610-616
+- th_index 619-638
+- th_load 640-684
+- th_least 692-706
+- th_find 709-731
+- th_apart 734-761
+- th_ready 764-802
+- th_field_of 805-824
+- th_symbol_of 827-884
+- th_code 891-914
+- th_varint 917-935
+- th_wide 938-951
+- th_integer 954-982
+- th_count 985-994
+- th_boolean 996-1011
+- th_string 1013-1020
+- th_past 1023-1029
+- th_sized 1033-1071
+- th_wire 1078-1089
+- th_push 1092-1118
+- th_enter 1121-1146
+- th_ignore 1149-1176
+- th_enum 1179-1192
+- th_uuid 1195-1217
+- th_double 1219-1243
+- th_container 1247-1266
+- th_value 1269-1327
+- th_key 1330-1378
+- th_element 1381-1403
+- th_head 1406-1434
+- th_no_field 1436-1443
+- th_named 1445-1452
+- th_whole 1455-1477
+- th_member 1480-1532
+- th_step 1535-1550
+- cfi_thrift_decode 1552-1589
 `lib/serialize/src/tlv.c`
 - tlv_hex 48-56
 - cfi_tlv_type_word 63-68

@@ -7339,7 +7339,7 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_schema_codec_sized( cf_codec* out,
 
 Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L41).
+Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L161).
 
 A codec that reads by `schema`, made in `out`: the program owns `out`, the
 schema and all it points to, and each must outlive every configuration
@@ -8588,7 +8588,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L203), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L207), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L234).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L206), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L210), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L237).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -8603,7 +8603,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L215).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L218).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"
