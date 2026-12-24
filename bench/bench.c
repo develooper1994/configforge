@@ -1120,11 +1120,11 @@ static void mp_text_head(doc* d, size_t at) {
         h[0] = (char)(0xA0u | n);
         insert(d, at, h, 1);
     } else if (n < 256u) {
-        h[0] = (char)0xD9;
+        h[0] = '\xD9';
         h[1] = (char)n;
         insert(d, at, h, 2);
     } else {
-        h[0] = (char)0xDA;
+        h[0] = '\xDA';
         big(h + 1, (unsigned long)n, 2);
         insert(d, at, h, 3);
     }
@@ -1734,7 +1734,7 @@ static void ion_front(doc* h, unsigned long n, size_t len) {
     ion_head(h, at, 0xD0u);
     insert(h, at, "\x81\x83", 2); /* $ion_symbol_table:: */
     ion_head(h, at, 0xE0u);
-    b[0] = (char)0xDE;
+    b[0] = '\xDE';
     k    = 1u + ion_long(b + 1, (unsigned long)len);
     put(h, b, k);
 }
@@ -3350,7 +3350,7 @@ static void late_error(wr* w) {
     case F_CBOR:
         /* the pair is counted; its text value is cut short */
         wr_ctext(w, "late", 4);
-        wr_ch(w, (char)0x6A);
+        wr_ch(w, '\x6A');
         wr_puts(w, "abc");
         ++w->st[0].n;
         break;
