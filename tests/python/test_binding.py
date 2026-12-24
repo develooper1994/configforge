@@ -635,9 +635,11 @@ class Loading(unittest.TestCase):
                 cf.load(out, builder=cf.Builder())
             self.assertIn("Out.server", str(e.exception))
 
+        counted = setting("srv", None, range=(1, 2))
+
         @dataclasses.dataclass
         class Many:
-            server: list[In] = setting("srv", None, range=(1, 2))
+            server: list[In] = counted
 
         with self.assertRaises(cf.Error) as e:
             cf.load(Many, builder=of({"srv.count": "3"}))
