@@ -85,6 +85,14 @@ const Stream = FileOption(C.CF_STREAM)
 // (CF_FOLD_NAMES).
 const FoldNames = FileOption(C.CF_FOLD_NAMES)
 
+// What a file is compressed with, when its name and its bytes are not to say:
+// nothing (compressed bytes are refused), gzip or zstd. One of the three.
+const (
+	CompressedNone = FileOption(C.CF_COMPRESSED_NONE)
+	CompressedGzip = FileOption(C.CF_COMPRESSED_GZIP)
+	CompressedZstd = FileOption(C.CF_COMPRESSED_ZSTD)
+)
+
 // Error is the C library's one error, with the key and the source. Its
 // Error() is the message a person reads.
 type Error struct {

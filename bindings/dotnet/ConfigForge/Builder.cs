@@ -56,6 +56,13 @@ public enum FileFlags : uint
     /// <summary>The names in the file are made into keys: <c>Label</c> into label and
     /// <c>creation date</c> into creation_date; two that are one key are refused.</summary>
     FoldNames = 1u << 20,
+    /// <summary>Compressed bytes are refused. One of the three Compressed flags is
+    /// given at most; without one the name says, then the bytes.</summary>
+    CompressedNone = 1u << 28,
+    /// <summary>The file is gzip, whatever it is called.</summary>
+    CompressedGzip = 2u << 28,
+    /// <summary>The file is zstd, whatever it is called.</summary>
+    CompressedZstd = 3u << 28,
 }
 
 /// <summary>What a key no definition names does.</summary>

@@ -131,7 +131,7 @@ short keeps its branch, unmerged, and says so here.
    ClusterFuzzLite; Rust's `const` keys (D-75).
 2. 🟩 **Wave 2**: A, D-73 and `cf_builder_document`; C, D-76's rest,
    each prediction measured and kept only where it pays. **1.4.0** (ready; its tag is left).
-3. 🟨 **Wave 3**: B, D-75: done (a `constexpr` Key's name, range
+3. 🟩 **Wave 3**: B, D-75: done (a `constexpr` Key's name, range
    and default are checked by the compiler from C++11, C11's
    `_Static_assert` in the define macros and the code `doctor gen`
    writes); F,
@@ -321,7 +321,7 @@ names its cause. Each is a trade-off, measured before it is kept.
 
 1. 🟩 **CI**: the one red run was GitHub Pages refusing a deployment
    ("try again later"); run again.
-2. 🟨 **1.3.1** (1.3.0 was tagged and its release failed on Windows; the tag cannot move): the CHANGELOG's date, tier 2 on Linux and Windows, then
+2. 🟩 **1.3.1** (released; 1.3.0 was tagged and its release failed on Windows; the tag cannot move): the CHANGELOG's date, tier 2 on Linux and Windows, then
    the tag, which publishes it (the tag is pushed by the maintainer).
 3. 🟩 **GitHub, all of it that fits**: CodeQL code scanning (C and C++,
    Python, Rust, the workflows); Dependabot for the crate as well as the
@@ -390,9 +390,8 @@ each push:
    the whole process: **A format of one's own, all the way**: `cf_codec_register`, and
    `conform` loading a codec from a shared library to score it.
 6. 🟩 **7b, the built-in YAML reader** - done (D-69).
-7. 🟨 **8, sizing modes, with dump and stream** - D-61 decided, the
-   transient dump done; the stream and the dynamic modes are 2.0's. (below): D-61 written and
-   discussed first; then the transient dump; then the stream.
+7. 🟩 **8, sizing modes, with dump and stream** - D-61: the transient
+   dump, and the stream with `CF_STREAM` ([M-9](plan/M-maintainer.md#m-9), D-174).
 8. 🟩 **9, modern C++** - done (D-72, replacing D-71): every standard from
    C++98, cumulatively, with `CF_CXX_LEVEL`.
 9. 🟨 **10, the ideas left**, in this order: Doctor checks a report's
@@ -406,7 +405,7 @@ each push:
    Done: `cf_diff_json`, the settle interval, the limits and the build id
    in the report (the image header keeps its layout until 2.0), signed
    release artifacts.
-10. ⬜ **11, 2.0**: what 8 and 9 break, together, once.
+10. 🟩 **11, 2.0**: what 8 and 9 break, together, once: 2.0.0.
 11. 🟨 **Then** new ideas while any is useful, and the clean-up of the
     development machine's scratch.
 
@@ -730,12 +729,13 @@ first user meets. In the order proposed:
   `pip install configforge` and `vcpkg install configforge` work on a
   clean machine, and CI installs each in a job of its own. Go and .NET
   (wave 7) wait for this.
-* ⬜ **Byte order, word size and a bare-metal target in CI.** CI runs
+* 🟨 **Byte order, word size and a bare-metal target in CI.** (The jobs
+  are in CI; that they are required is [L-17-m](plan/L-tools-2.md#l-17-m).) CI ran
   x86-64 and arm64, both little endian: the swaps in CBOR, TLV and the
   image (always little endian, ImageFormat.md) never run on a host that
   needs them, and nothing 32-bit runs. Jobs under qemu-user for s390x
   (big endian) and i386 or armv7 (32 bit), running the suite (job
-  `targets`, [L-17](plan/L-tools-2.md#l-17), D-156: written, not yet green); and an
+  `targets`, [L-17](plan/L-tools-2.md#l-17), D-156); and an
   `arm-none-eabi` build of the `minimal` preset for a Cortex-M, with
   the size of each `CF_WITH_*` part from that build in the README's
   table. Done when the three jobs are green and required.
@@ -789,7 +789,9 @@ first user meets. In the order proposed:
   fingerprint as an OpenTelemetry resource attribute, the reload events as
   its log records, and a report as input to OPA (Rego) and CUE for rules
   about values per profile.
-* 🟨 **"Start here", one page a language.** [C draft](start/c.md) ([G-3](plan/G-guides.md#g-3)); C++, Rust and Python remain. Design.md, Decisions.md and
+* 🟩 **"Start here", one page a language.** [C](start/c.md), [C++](start/cpp.md),
+  [Rust](start/rust.md), [Python](start/python.md), [Go](start/go.md) and
+  [.NET](start/dotnet.md) ([G-3](plan/G-guides.md#g-3)). Design.md, Decisions.md and
   API.md are 11,000 lines between them; a newcomer needs one page that
   goes from the build to `explain()` in C, C++, Rust and Python, and
   links on from there.
@@ -1109,10 +1111,9 @@ first user meets. In the order proposed:
   report crashes privately, and give a public, checkable "fuzzed by
   OSS-Fuzz", a claim the README can make. An application to the
   project, with the existing fuzz targets and their build script.
-* 🟨 **An evidence pack with each release.** The local assembler and
-  manifest exist ([M-20](plan/M-maintainer.md#m-20)). The tag-gated attachment
-  path is implemented ([M-21](plan/M-maintainer.md#m-21)); the first real
-  tagged publication is still pending. The archive is designed to collect the MISRA compliance summary and deviation records, the CERT,
+* 🟩 **An evidence pack with each release.** (Attached since 2.2.0.) The local assembler and
+  manifest are [M-20](plan/M-maintainer.md#m-20), the tag-gated attachment
+  [M-21](plan/M-maintainer.md#m-21). The archive collects the MISRA compliance summary and deviation records, the CERT,
   CWE and known-weakness tables, statement, branch and MC/DC coverage,
   the mutation score, fuzzing hours and corpora sizes, the benchmark
   against the other libraries, the safety manual, and the provenance
@@ -1297,14 +1298,14 @@ Go or .NET binding (a new binding).
   and, as options the program asks for, an advisory lock on the file written
   (`flock`/`fcntl`, `LockFileEx`, or the program's own) and how long a write
   waits before it is `CF_E_BUSY`. A reload takes no lock.
-* 🟨 **Compression** (the interfaces and their bound done: `lib/compress`,
-  [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; gzip and zstd read, [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), D-198, D-199, and through the file, directory and image sources, [Y-18](plan/Y-asked.md#y-18), D-200, and in `configforge codec`, [Y-19](plan/Y-asked.md#y-19); the stream and the chain, [Y-15b](plan/Y-asked.md#y-15b); written, [Y-20](plan/Y-asked.md#y-20), D-201; the binding remains). A document or an image read from, and written to,
+* 🟩 **Compression** (the interfaces and their bound done: `lib/compress`,
+  [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; gzip and zstd read, [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), D-198, D-199, and through the file, directory and image sources, [Y-18](plan/Y-asked.md#y-18), D-200, and in `configforge codec`, [Y-19](plan/Y-asked.md#y-19); the stream and the chain, [Y-15b](plan/Y-asked.md#y-15b); written, [Y-20](plan/Y-asked.md#y-20), D-201; the flags in every binding). A document or an image read from, and written to,
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
   byte layer under the codecs (D-221) so no reader changes; a new optional dependency
   each, behind its own build option. The library's own numbers first
   ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
   an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).
-* 🟨 **A configuration compiler** (`gen build`, D-205 to D-207: ranks, an image, a
+* 🟩 **A configuration compiler** (`gen build`, D-205 to D-207: ranks, an image, a
   report, a written file or C, the open keys, defaults and secrets out, the manifest,
   every diagnostic at once, relations between keys). Not only merge, parse and convert,
   but compile: sources, contract and rules in, one checked artifact out,

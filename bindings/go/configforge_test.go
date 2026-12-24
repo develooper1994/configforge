@@ -106,6 +106,9 @@ func TestFoldNames(t *testing.T) {
 	if s, err := cfg.Text("creation_date"); err != nil || s != "a" {
 		t.Fatalf("creation_date is %q, %v", s, err)
 	}
+	if _, err := New().File("f", RankUserFile, path, FoldNames, CompressedGzip).Create(); err == nil {
+		t.Fatal("a text is not gzip")
+	}
 }
 
 func TestTypes(t *testing.T) {

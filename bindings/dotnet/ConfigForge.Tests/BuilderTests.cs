@@ -83,6 +83,8 @@ public class BuilderTests
         {
             using Config c = new Builder().File("f", Rank.UserFile, path, FileFlags.FoldNames).Create();
             Assert.Equal("a", c.GetText("creation_date"));
+            Assert.Throws<ConfigForgeException>(
+                () => new Builder().File("f", Rank.UserFile, path, FileFlags.CompressedGzip).Create());
         }
         finally
         {
