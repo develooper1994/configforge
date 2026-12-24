@@ -52,6 +52,11 @@ hcl-values 49
 hocon 115 82
 hocon-equiv 11
 hocon-values 60
+# kdl-org/kdl's own cases (D-146), each as the canonical form expected of it, and values
+# that @bgotink/kdl read (kdl_values.json)
+kdl 192 95
+kdl-equiv 192
+kdl-values 60
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
@@ -75,5 +80,6 @@ detect-bson 0 52
 detect-ion 48 48
 detect-hcl 0 20
 detect-hocon 0 115
+detect-kdl 0 192
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
 properties-java 60 60

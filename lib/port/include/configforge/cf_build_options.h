@@ -72,6 +72,9 @@
 #ifndef CF_WITH_HOCON
 #define CF_WITH_HOCON 1
 #endif
+#ifndef CF_WITH_KDL
+#define CF_WITH_KDL 1
+#endif
 #ifndef CF_WITH_PLIST
 #define CF_WITH_PLIST 1
 #endif

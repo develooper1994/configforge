@@ -19,7 +19,7 @@
 
 #include <stddef.h>
 
-#define CFI_WITH_TREE (CF_WITH_HCL || CF_WITH_HOCON)
+#define CFI_WITH_TREE (CF_WITH_HCL || CF_WITH_HOCON || CF_WITH_KDL)
 #define CFI_WITH_CURSOR (CF_WITH_PLIST || CFI_WITH_TREE)
 
 #if CFI_WITH_CURSOR
@@ -136,6 +136,10 @@ CF_NODISCARD cf_u32 cfi_tree_find(const cfi_tree* t, cf_u32 parent, const char* 
 /* What a value of a name that the table has already does to those before it: scalars
    stand all, the later wins as in every format; else the earlier go. */
 void cfi_tree_replace(cfi_tree* t, cf_u32 old, cfi_kind kind);
+
+/* A scalar that turns out to be a table or an array: those of its name before it go.
+   Past CF_MAX_DEPTH it is refused. */
+CF_NODISCARD cf_bool cfi_tree_turn(cfi_tree* t, cf_u32 id, cfi_kind kind);
 
 /* `n` bytes that stay: a copy in the sink's work storage. */
 CF_NODISCARD cf_bool cfi_tree_keep(cfi_cur* c, const char* p, size_t n,

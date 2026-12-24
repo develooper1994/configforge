@@ -79,6 +79,9 @@ static void test_select(void) {
 #if CF_WITH_HOCON
     check(has_name(got, n, "hocon"), "not binary: HOCON");
 #endif
+#if CF_WITH_KDL
+    check(has_name(got, n, "kdl"), "not binary: KDL");
+#endif
     check(!has_name(got, n, "cbor"), "not binary: not CBOR");
 
     n = cf_codec_select(CF_CODEC_BINARY, 0, NULL, 0);

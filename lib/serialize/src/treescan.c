@@ -143,16 +143,16 @@ cf_bool cfi_cur_number(cfi_cur* c, const cfi_spot* w, const char* p, size_t n,
             cf_value_text(v, p, n);
             return CF_TRUE;
         }
-        if ((flags & CF_F64_OVERFLOW) != 0u) {
+        if (((flags & CF_F64_UNDERFLOW) != 0u) &&
+            ((c->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u)) {
+            return cfi_cur_fail_at(c, w, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);
+        }
+        if ((ok == CF_FALSE) && (flags != 0u)) {
             return cfi_cur_fail_at(c, w, CF_REASON_NUMBER_RANGE,
                                    "a real out of a double's range");
         }
         if (ok == CF_FALSE) {
             return cfi_cur_fail_at(c, w, CF_REASON_SYNTAX, "a real that is no number");
-        }
-        if (((flags & CF_F64_UNDERFLOW) != 0u) &&
-            ((c->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u)) {
-            return cfi_cur_fail_at(c, w, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);
         }
         cf_value_real(v, d);
         return CF_TRUE;
@@ -327,20 +327,17 @@ cf_u32 cfi_tree_find(const cfi_tree* t, cf_u32 parent, const char* name, size_t 
     return i;
 }
 
-void cfi_tree_replace(cfi_tree* t, cf_u32 old, cfi_kind kind) {
-    const cfi_node* x = &t->is[old];
-    cf_u32*         link;
+/* Every one of the name of `id` but `but` goes, for two scalars may stand; and out of
+   the bucket, so that names which change their kind over and over are not walked
+   again. */
+static void tree_drop(cfi_tree* t, cf_u32 id, cf_u32 but) {
+    const cfi_node* x    = &t->is[id];
+    cf_u32*         link = &t->buckets[tree_bucket(t, x->parent, x->name, x->nlen)];
 
-    if ((kind == CFI_SCALAR) && (x->kind == (unsigned char)CFI_SCALAR)) {
-        return;
-    }
-    /* Every one of the name goes, for two scalars may stand; and out of the bucket, so
-       that names which change their kind over and over are not walked again. */
-    link = &t->buckets[tree_bucket(t, x->parent, x->name, x->nlen)];
     while (*link != 0u) {
         cfi_node* y = &t->is[*link];
 
-        if ((y->parent == x->parent) && (y->nlen == x->nlen) &&
+        if ((*link != but) && (y->parent == x->parent) && (y->nlen == x->nlen) &&
             (memcmp(y->name, x->name, x->nlen) == 0)) {
             y->dead = CF_TRUE;
             *link   = y->chain;
@@ -348,6 +345,25 @@ void cfi_tree_replace(cfi_tree* t, cf_u32 old, cfi_kind kind) {
             link = &y->chain;
         }
     }
+}
+
+void cfi_tree_replace(cfi_tree* t, cf_u32 old, cfi_kind kind) {
+    if ((kind != CFI_SCALAR) || (t->is[old].kind != (unsigned char)CFI_SCALAR)) {
+        tree_drop(t, old, 0u);
+    }
+}
+
+cf_bool cfi_tree_turn(cfi_tree* t, cf_u32 id, cfi_kind kind) {
+    cfi_node* x = &t->is[id];
+
+    if ((unsigned)x->depth >= (unsigned)CF_MAX_DEPTH) {
+        return cfi_cur_deep(t->c, &x->at);
+    }
+    x->kind = (unsigned char)kind;
+    if (x->name != NULL) {
+        tree_drop(t, id, id);
+    }
+    return CF_TRUE;
 }
 
 cf_bool cfi_tree_keep(cfi_cur* c, const char* p, size_t n, const char** kept) {

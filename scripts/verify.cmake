@@ -1366,6 +1366,9 @@ foreach(x ${EXTRA})
     # The JVM's reader of HOCON and its tests (D-145).
     set(url_lightbend_config https://github.com/lightbend/config)
     set(commit_lightbend_config a9e5a9d1c6c9e73a520628a0d30ac92eb41a66d7)
+    # KDL's specification and its cases (D-146).
+    set(url_kdl-org_kdl https://github.com/kdl-org/kdl)
+    set(commit_kdl-org_kdl 89c1087d5e7f530de328f18b6a0fad54ca8ea227)
     foreach(
       sname
       JSONTestSuite
@@ -1377,7 +1380,8 @@ foreach(x ${EXTRA})
       specifications
       ion-tests
       hcl
-      lightbend_config)
+      lightbend_config
+      kdl-org_kdl)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")

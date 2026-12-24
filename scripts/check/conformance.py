@@ -85,6 +85,13 @@ MODEL = (
     "a substitution, which takes its value from elsewhere",
     "an include, which a document that is read alone cannot follow",
     "an append, which needs the value that its key had",
+    # KDL's (D-146): what a node has beside a value or a table, and numbers past those a
+    # configuration holds.
+    "a node with arguments and properties or children",
+    "a type annotation, which a configuration has no place for",
+    "a property and a child of one name",
+    "an integer past 64 bits signed, which a configuration does not hold",
+    "a real out of a double's range",
 )
 
 
@@ -817,6 +824,35 @@ def hocon_equiv(conform, files, wrong_out):
     return good, total
 
 
+def kdl_suite(root):
+    """kdl-org/kdl's cases: (valid, invalid, those with the form expected of them). One
+    that has no such form is invalid, as its README has it."""
+    base = os.path.join(root, "kdl-org_kdl", "tests", "test_cases")
+    found = ([], [])
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(os.path.join(base, "input"))):
+            bad = not os.path.isfile(os.path.join(base, "expected_kdl", name))
+            found[bad].append(os.path.join(base, "input", name))
+    return found
+
+
+def kdl_equiv(conform, files, wrong_out):
+    """A case says what the canonical form that is expected of it says: (as many as do,
+    as many as are read)."""
+    good = total = 0
+    for p in files:
+        got = keys_of(conform, "kdl", p)
+        if got is None:
+            continue
+        total += 1
+        if got == keys_of(conform, "kdl", p.replace(f"{os.sep}input{os.sep}",
+                                                    f"{os.sep}expected_kdl{os.sep}")):
+            good += 1
+        else:
+            wrong_out.append(p)
+    return good, total
+
+
 def recorded_values(conform, fmt, wrong_out):
     """Compare the documents of tests/conformance/<fmt>_values.json with the keys and
     values recorded there, which the reference reader named in that file read: (good,
@@ -1475,6 +1511,8 @@ def score(tmp):
     hc_wrong, hc_good, hc_all = [], 0, 0
     he_wrong, he_good, he_all = [], 0, 0
     ho_wrong, ho_good, ho_all = [], 0, 0
+    ke_wrong, ke_good, ke_all = [], 0, 0
+    kd_wrong, kd_good, kd_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1588,6 +1626,14 @@ def score(tmp):
         report("hocon", "hocon", conform, v, i, out, accepted)
         he_good, he_all = hocon_equiv(conform, equiv, he_wrong)
         ho_good, ho_all = recorded_values(conform, "hocon", ho_wrong)
+    v, i = kdl_suite(root) if only in (None, "kdl") else ([], [])
+    if v and run(conform, "kdl", v[0])[0] == 2:
+        print("kdl: this build has no KDL reader (CF_WITH_KDL), skipped")
+        v = []
+    if v:
+        report("kdl", "kdl", conform, v, i, out, accepted)
+        ke_good, ke_all = kdl_equiv(conform, v, ke_wrong)
+        kd_good, kd_all = recorded_values(conform, "kdl", kd_wrong)
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1690,7 +1736,9 @@ def score(tmp):
             ("plist-values", pl_good, pl_all, pl_wrong, "Python's plistlib writes"),
             ("hcl-values", hc_good, hc_all, hc_wrong, "HashiCorp's own reader reads"),
             ("hocon-equiv", he_good, he_all, he_wrong, "the original.json beside it"),
-            ("hocon-values", ho_good, ho_all, ho_wrong, "lightbend/config reads")):
+            ("hocon-values", ho_good, ho_all, ho_wrong, "lightbend/config reads"),
+            ("kdl-equiv", ke_good, ke_all, ke_wrong, "the form expected of it"),
+            ("kdl-values", kd_good, kd_all, kd_wrong, "@bgotink/kdl reads")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

@@ -31,6 +31,7 @@ option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
 option(CF_WITH_HOCON "the HOCON codec" ON)
+option(CF_WITH_KDL "the KDL codec" ON)
 option(CF_WITH_PLIST "the property list codecs" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
@@ -61,7 +62,7 @@ option(CF_WITH_PATTERN
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
-  foreach(format INI TOML YAML XML PROPERTIES HCL HOCON)
+  foreach(format INI TOML YAML XML PROPERTIES HCL HOCON KDL)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -227,6 +228,7 @@ set(CF_FEATURES
     BENCODE
     HCL
     HOCON
+    KDL
     PLIST
     TLV
     COMPOSE

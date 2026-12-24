@@ -63,6 +63,9 @@ extern const cf_codec cf_codec_hcl;
 #if CF_WITH_HOCON
 extern const cf_codec cf_codec_hocon;
 #endif
+#if CF_WITH_KDL
+extern const cf_codec cf_codec_kdl;
+#endif
 #if CF_WITH_PLIST
 extern const cf_codec cf_codec_plist;
 extern const cf_codec cf_codec_bplist;
@@ -114,6 +117,9 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_HOCON
     &cf_codec_hocon,
+#endif
+#if CF_WITH_KDL
+    &cf_codec_kdl,
 #endif
 #if CF_WITH_PLIST
     &cf_codec_plist,
@@ -527,6 +533,7 @@ static const cf_format_info cf_formats[] = {
      DEPTH_MAX},
     {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"kdl", ".kdl", "CF_WITH_KDL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};

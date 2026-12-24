@@ -87,6 +87,9 @@ endif()
 if(CF_WITH_HOCON)
   list(APPEND readers hocon)
 endif()
+if(CF_WITH_KDL)
+  list(APPEND readers kdl)
+endif()
 if(CF_WITH_PLIST)
   list(APPEND readers plist bplist)
 endif()
@@ -126,7 +129,8 @@ set(all_readers
     bplist
     plist
     hcl
-    hocon)
+    hocon
+    kdl)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -138,7 +142,8 @@ set(utf8_readers
     properties
     dotenv
     hcl
-    hocon)
+    hocon
+    kdl)
 foreach(reader ${readers})
   set(seeds seed_${reader})
   if(reader STREQUAL "image")

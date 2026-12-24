@@ -1550,11 +1550,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 180-186
-- cf_feature_count 194-196
-- cf_feature_at 198-204
-- cf_build_limit 206-223
-- cf_has_feature 225-238
+- compiled_count 183-189
+- cf_feature_count 197-199
+- cf_feature_at 201-207
+- cf_build_limit 209-226
+- cf_has_feature 228-241
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2234,42 +2234,43 @@
 - #define CF_WITH_BENCODE 67
 - #define CF_WITH_HCL 70
 - #define CF_WITH_HOCON 73
-- #define CF_WITH_PLIST 76
-- #define CF_WITH_TLV 79
-- #define CF_WITH_COMPOSE 82
-- #define CF_WITH_COMPRESS 85
-- #define CF_WITH_ZLIB 88
-- #define CF_WITH_INFLATE 91
-- #define CF_WITH_ZSTD 94
-- #define CF_WITH_LZMA 97
-- #define CF_WITH_LZ4 100
-- #define CF_WITH_PATTERN 103
-- #define CF_WITH_XML 106
-- #define CF_WITH_YAML 111
-- #define CF_WITH_SQLITE 114
-- #define CF_WITH_DIR 120
-- #define CF_WITH_DOTENV 123
-- #define CF_WITH_PREFERENCES 126
-- #define CF_WITH_EMIT 129
-- #define CF_WITH_DOM 132
-- #define CF_WITH_WRITEBACK 135
-- #define CF_WITH_DOCEDIT 138
-- #define CF_WITH_SCHEMA 144
-- #define CF_WITH_INCLUDE 150
-- #define CF_WITH_LIVE 153
-- #define CF_WITH_STREAM 156
-- #define CF_WITH_IMAGE 159
-- #define CF_WITH_INSITU 162
-- #define CF_WITH_LAZY 165
-- #define CF_WITH_IMAGE_SHARE 170
-- #define CF_WITH_REPORT 173
-- #define CF_KEY_MAX 201
-- #define CF_MESSAGE_MAX 204
-- #define CF_PATH_MAX 207
-- #define CF_MAX_DEPTH 210
-- #define CF_STREAM_WINDOW 213
-- #define CF_FIXED_LIMITS 216
-- #define CF_BUILD_PROFILE 219
+- #define CF_WITH_KDL 76
+- #define CF_WITH_PLIST 79
+- #define CF_WITH_TLV 82
+- #define CF_WITH_COMPOSE 85
+- #define CF_WITH_COMPRESS 88
+- #define CF_WITH_ZLIB 91
+- #define CF_WITH_INFLATE 94
+- #define CF_WITH_ZSTD 97
+- #define CF_WITH_LZMA 100
+- #define CF_WITH_LZ4 103
+- #define CF_WITH_PATTERN 106
+- #define CF_WITH_XML 109
+- #define CF_WITH_YAML 114
+- #define CF_WITH_SQLITE 117
+- #define CF_WITH_DIR 123
+- #define CF_WITH_DOTENV 126
+- #define CF_WITH_PREFERENCES 129
+- #define CF_WITH_EMIT 132
+- #define CF_WITH_DOM 135
+- #define CF_WITH_WRITEBACK 138
+- #define CF_WITH_DOCEDIT 141
+- #define CF_WITH_SCHEMA 147
+- #define CF_WITH_INCLUDE 153
+- #define CF_WITH_LIVE 156
+- #define CF_WITH_STREAM 159
+- #define CF_WITH_IMAGE 162
+- #define CF_WITH_INSITU 165
+- #define CF_WITH_LAZY 168
+- #define CF_WITH_IMAGE_SHARE 173
+- #define CF_WITH_REPORT 176
+- #define CF_KEY_MAX 204
+- #define CF_MESSAGE_MAX 207
+- #define CF_PATH_MAX 210
+- #define CF_MAX_DEPTH 213
+- #define CF_STREAM_WINDOW 216
+- #define CF_FIXED_LIMITS 219
+- #define CF_BUILD_PROFILE 222
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2638,34 +2639,34 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 124-130
-- cf_codec_at 132-134
-- cf_codec_select 136-152
-- kind_add 156-164
-- cf_codec_kind 166-203
-- cf_codec_by_name 205-218
-- path_ext 230-245
-- ext_matches 247-263
-- cf_codec_by_path 265-278
-- cf_codec_among 280-297
-- codec_has_self 308-313
-- cf_codec_can_read 315-320
-- cfi_codec_decode_raw 322-335
-- cf_codec_decode 337-348
-- cf_codec_decode_insitu 350-386
-- codec_has_stream 393-398
-- cf_codec_decode_stream 404-463
-- struct cf_format_info 473-481
-- cf_format_of_path 534-547
-- cf_format_at 549-556
-- cf_format_holds 558-574
-- cf_format_reads 576-589
-- cf_format_limits 591-605
-- cf_format_option 607-619
-- cf_sink_key_limit 625-632
-- cfi_sink_numbers 634-639
-- cf_sink_number 641-649
-- cf_sink_grow 651-676
+- cf_codec_count 130-136
+- cf_codec_at 138-140
+- cf_codec_select 142-158
+- kind_add 162-170
+- cf_codec_kind 172-209
+- cf_codec_by_name 211-224
+- path_ext 236-251
+- ext_matches 253-269
+- cf_codec_by_path 271-284
+- cf_codec_among 286-303
+- codec_has_self 314-319
+- cf_codec_can_read 321-326
+- cfi_codec_decode_raw 328-341
+- cf_codec_decode 343-354
+- cf_codec_decode_insitu 356-392
+- codec_has_stream 399-404
+- cf_codec_decode_stream 410-469
+- struct cf_format_info 479-487
+- cf_format_of_path 541-554
+- cf_format_at 556-563
+- cf_format_holds 565-581
+- cf_format_reads 583-596
+- cf_format_limits 598-612
+- cf_format_option 614-626
+- cf_sink_key_limit 632-639
+- cfi_sink_numbers 641-646
+- cf_sink_number 648-656
+- cf_sink_grow 658-683
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -3087,6 +3088,53 @@
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-26
 - typedef js_enc_fits 29
+`lib/serialize/src/kdl.c`
+- struct kd_scan 47-54
+- struct kd_item 57-61
+- kd_newline 69-86
+- kd_blank 89-101
+- kd_is_forbidden 105-122
+- kd_word 125-138
+- kd_checked 141-154
+- kd_comment 159-180
+- kd_blanks 183-200
+- kd_line_comment 203-207
+- kd_within 211-240
+- kd_between 243-262
+- kd_escape 268-298
+- kd_escaped_space 302-313
+- kd_bad_escape 315-318
+- kd_line 321-385
+- kd_gather_lines 389-447
+- kd_indent 450-458
+- kd_lines 462-536
+- kd_quoted 539-555
+- kd_is_raw 558-565
+- kd_is_digit 567-569
+- kd_unexpected 572-584
+- kd_string 587-625
+- kd_digits 630-639
+- kd_radix 642-679
+- kd_number 682-745
+- kd_keyword 748-778
+- kd_type 782-810
+- kd_item_start 812-816
+- kd_is_number 819-826
+- kd_value 829-848
+- kd_is_quiet 852-854
+- kd_flag 856-858
+- kd_both 861-865
+- kd_table 868-877
+- kd_argument 880-912
+- kd_property 915-927
+- kd_entry 930-962
+- kd_quiet_block 965-980
+- kd_rest 984-1036
+- kd_close 1039-1049
+- kd_named 1053-1091
+- kd_node 1094-1134
+- kd_is_version_1 1137-1159
+- kd_decode 1161-1181
 `lib/serialize/src/lazy.c`
 - struct cf_lazy 31-37
 - lazy_no_room 39-42
@@ -3514,10 +3562,12 @@
 - cfi_tree_open 267-279
 - cfi_tree_add 281-313
 - cfi_tree_find 315-328
-- cfi_tree_replace 330-351
-- cfi_tree_keep 353-367
-- tree_begin 369-376
-- cfi_tree_emit 378-414
+- tree_drop 333-348
+- cfi_tree_replace 350-354
+- cfi_tree_turn 356-367
+- cfi_tree_keep 369-383
+- tree_begin 385-392
+- cfi_tree_emit 394-430
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43
@@ -5191,4 +5241,4 @@
 - ubsan-strict 1195-1209
 - afl 1210-1237
 - infer 1238-1316
-- conformance 1317-1564
+- conformance 1317-1568

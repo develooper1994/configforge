@@ -72,6 +72,7 @@ high, and the documents they miss are named by `--list`.
 | Property lists, both forms (D-143) | no corpus; the elements and objects are `test_plist` and `test_bplist` | the malformed ones there | 6 / 6 documents of Python's `plistlib` |
 | HCL, its values (D-144) | 20 / 20 of hashicorp/hcl's documents, and 21 refused as code | 3 / 3 | 49 / 49 documents as HashiCorp's own reader reads them |
 | HOCON, one document (D-145) | 115 / 115 of lightbend/config's documents, and 44 refused for a value from elsewhere | 82 / 82 | 11 / 11 equiv files as their original.json; 60 / 60 documents as lightbend/config reads them |
+| KDL 2, a node is a key (D-146) | 192 / 192 of kdl-org/kdl's cases, and 51 refused for what a configuration has no place for | 95 / 95 | 192 / 192 cases as the form expected of them; 60 / 60 documents as @bgotink/kdl reads them |
 | YAML, the built-in parser (D-69) | 122 / 122 | 94 / 94 | 109 / 109, against the suite's `in.json`, and 1 more differing by design (below) |
 | YAML, through libfyaml 0.9.6 | 122 / 122 | 94 / 94 | 110 / 110, against the suite's `in.json` |
 | YAML, through libyaml 0.2.5 | 100 / 133 | 87 / 94 | 90 / 93, against the suite's `in.json` |
