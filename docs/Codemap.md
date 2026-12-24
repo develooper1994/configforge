@@ -2506,8 +2506,8 @@
 - av_datum 1116-1148
 - av_records 1151-1190
 - av_document 1192-1218
-- av_decode_stream 1222-1230
-- av_decode 1236-1241
+- av_decode_stream 1222-1232
+- av_decode 1238-1243
 `lib/serialize/src/bencode.c`
 - struct be_scan 30-34
 - be_at 36-38
@@ -2520,7 +2520,7 @@
 - be_item 176-208
 - be_document 211-240
 - be_decode 242-247
-- be_decode_stream 251-260
+- be_decode_stream 251-261
 `lib/serialize/src/binscan.c`
 - cfi_bin_blob 20-33
 - cfi_bin_feed 36-51
@@ -2589,13 +2589,13 @@
 - bp_goto 147-170
 - bp_count 173-188
 - bp_spend 191-198
-- bp_text 201-242
-- bp_begin 245-281
-- bp_int 284-308
-- bp_foreign 311-326
-- bp_value 329-377
-- bp_item 380-406
-- bp_decode 408-442
+- bp_text 201-243
+- bp_begin 246-282
+- bp_int 285-309
+- bp_foreign 312-327
+- bp_value 330-378
+- bp_item 381-407
+- bp_decode 409-443
 `lib/serialize/src/bson.c`
 - struct bs_level 42-45
 - struct bs_scan 47-51
@@ -2623,8 +2623,8 @@
 - bs_enc_table 91-93
 - bs_enc_array 95-97
 - bs_enc_scalar 99-148
-- bs_enc_end 152-176
-- cfi_bson_encoder 178-195
+- bs_enc_end 152-177
+- cfi_bson_encoder 179-196
 `lib/serialize/src/bson_internal.h`
 - struct bs_open 18-21
 - struct bs_enc 23-28
@@ -2946,22 +2946,22 @@
 - hc_dollar 140-153
 - hc_before 156-160
 - hc_plain 164-180
-- hc_string 184-238
-- hc_indent 242-250
-- hc_is_last 254-269
-- hc_next_line 272-276
-- hc_heredoc 280-345
-- hc_number 348-380
-- hc_value 384-442
-- hc_close 446-456
-- hc_table 460-471
-- hc_block 474-529
-- hc_attribute 532-548
-- hc_after 552-579
-- hc_body 582-637
-- hc_member 640-682
-- hc_items 685-717
-- hc_decode 719-740
+- hc_string 184-237
+- hc_indent 241-249
+- hc_is_last 253-268
+- hc_next_line 271-275
+- hc_heredoc 279-344
+- hc_number 347-379
+- hc_value 383-441
+- hc_close 445-455
+- hc_table 459-470
+- hc_block 473-528
+- hc_attribute 531-547
+- hc_after 551-578
+- hc_body 581-636
+- hc_member 639-681
+- hc_items 684-716
+- hc_decode 718-739
 `lib/serialize/src/hocon.c`
 - enum ho_word 41-48
 - struct ho_scan 50-61
@@ -2980,17 +2980,17 @@
 - ho_digits 276-283
 - ho_is_number 287-310
 - ho_unexpected 314-335
-- ho_bare 340-377
-- ho_scalar 381-438
-- ho_value 442-483
-- ho_close 487-515
-- ho_descend 518-537
-- ho_no_element 541-544
-- ho_key_bare 547-575
-- ho_key 579-611
-- ho_member 614-644
-- ho_next 648-687
-- ho_decode 689-715
+- ho_bare 340-378
+- ho_scalar 382-439
+- ho_value 443-484
+- ho_close 488-516
+- ho_descend 519-538
+- ho_no_element 542-545
+- ho_key_bare 548-576
+- ho_key 580-612
+- ho_member 615-645
+- ho_next 649-688
+- ho_decode 690-716
 `lib/serialize/src/ini.c`
 - struct ini_scan 55-58
 - ini_lf_end 61-65
@@ -3057,29 +3057,29 @@
 - ion_longer 97-99
 - ion_varuint 106-125
 - ion_length_is_said 128-153
-- ion_header 156-196
-- ion_skip 199-217
-- ion_known 228-239
-- ion_symbol 242-258
-- ion_unwrap 263-302
-- ion_body 305-307
-- ion_add_symbols 311-342
-- ion_imports 345-377
-- ion_symbol_table 381-426
-- ion_magnitude 433-452
-- ion_int 454-478
-- ion_exponent 483-508
-- ion_decimal 512-568
-- ion_float 570-581
-- ion_open 588-605
-- ion_value 608-670
-- ion_item 673-698
-- ion_items 701-715
-- ion_marker 718-743
-- ion_next_top 747-776
-- ion_document 780-812
-- ion_decode 814-819
-- ion_decode_stream 823-831
+- ion_header 156-199
+- ion_skip 202-220
+- ion_known 231-242
+- ion_symbol 245-261
+- ion_unwrap 266-305
+- ion_body 308-310
+- ion_add_symbols 314-345
+- ion_imports 348-380
+- ion_symbol_table 384-429
+- ion_magnitude 436-455
+- ion_int 457-481
+- ion_exponent 486-511
+- ion_decimal 515-571
+- ion_float 573-584
+- ion_open 591-608
+- ion_value 611-673
+- ion_item 676-701
+- ion_items 704-718
+- ion_marker 721-746
+- ion_next_top 750-779
+- ion_document 783-815
+- ion_decode 817-822
+- ion_decode_stream 826-836
 `lib/serialize/src/json.c`
 - struct js_scan 57-73
 - js_loc 78-82
@@ -3312,19 +3312,19 @@
 - px_before 431-435
 - px_stands 438-443
 - px_plain 447-472
-- px_piece 475-514
-- px_text 518-570
-- px_integer 573-634
-- px_not_finite 638-653
-- px_real 655-673
-- px_scalar 676-708
-- px_open 711-730
-- px_close 732-737
-- px_value 740-773
-- px_inner 776-788
-- px_item 791-821
-- px_document 824-897
-- px_decode 899-912
+- px_piece 475-517
+- px_text 521-573
+- px_integer 576-637
+- px_not_finite 641-656
+- px_real 658-676
+- px_scalar 679-711
+- px_open 714-733
+- px_close 735-740
+- px_value 743-776
+- px_inner 779-792
+- px_item 795-825
+- px_document 828-901
+- px_decode 903-916
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
@@ -3393,38 +3393,38 @@
 - pb_called 642-667
 - pb_table 670-686
 - pb_refer 689-719
-- pb_field_of 722-786
-- pb_choices 789-804
-- pb_sorted 807-824
-- pb_is_entry 827-838
-- pb_load_message 840-905
-- pb_narrow 908-916
-- pb_symbol_of 919-956
-- pb_load_enum 958-981
-- pb_load 984-999
-- pb_fail 1005-1007
-- pb_wire 1010-1017
-- pb_integer 1020-1059
-- pb_string 1062-1065
-- pb_enum 1068-1087
-- pb_boolean 1089-1095
-- pb_emit 1098-1146
-- pb_find 1154-1180
-- pb_message_kind 1182-1184
-- pb_fits 1188-1195
-- pb_has 1198-1229
-- pb_unknown 1231-1240
-- pb_join 1243-1275
-- pb_missing 1278-1289
-- pb_gather 1293-1333
-- pb_push 1336-1357
-- pb_enter 1361-1376
-- pb_give 1379-1401
-- pb_element 1404-1444
-- pb_key 1447-1474
-- pb_entry 1478-1524
-- pb_step 1527-1558
-- cfi_protobuf_decode 1560-1600
+- pb_field_of 722-784
+- pb_choices 787-802
+- pb_sorted 805-822
+- pb_is_entry 825-836
+- pb_load_message 838-901
+- pb_narrow 904-912
+- pb_symbol_of 915-952
+- pb_load_enum 954-977
+- pb_load 980-995
+- pb_fail 1001-1003
+- pb_wire 1006-1013
+- pb_integer 1016-1055
+- pb_string 1058-1061
+- pb_enum 1064-1083
+- pb_boolean 1085-1091
+- pb_emit 1094-1142
+- pb_find 1150-1177
+- pb_message_kind 1179-1181
+- pb_fits 1185-1192
+- pb_has 1195-1226
+- pb_unknown 1228-1237
+- pb_join 1240-1272
+- pb_missing 1275-1286
+- pb_gather 1290-1330
+- pb_push 1333-1354
+- pb_enter 1358-1373
+- pb_give 1376-1398
+- pb_element 1401-1441
+- pb_key 1444-1471
+- pb_entry 1475-1521
+- pb_step 1524-1555
+- cfi_protobuf_decode 1557-1597
 `lib/serialize/src/schema_codec.c`
 - typedef sc_decode 15
 - sc_reader 19-39
@@ -3456,9 +3456,9 @@
 - sm_header 479-511
 - sm_document 515-544
 - sm_decode_with 546-553
-- sm_decode_stream 557-566
-- sm_decode 572-574
-- cfi_smile_decode_writeback 577-580
+- sm_decode_stream 557-567
+- sm_decode 573-575
+- cfi_smile_decode_writeback 578-581
 `lib/serialize/src/smile_emit.c`
 - sm_byte 22-24
 - sm_put_vint 28-40
@@ -3724,21 +3724,21 @@
 - cfi_cur_put 143-153
 - cfi_cur_number 155-200
 - cfi_cur_emit 202-212
-- cfi_cur_escape 218-239
-- tree_full 242-245
-- tree_bucket 247-252
-- tree_index 254-260
-- tree_rehash 264-285
-- tree_room 288-301
-- cfi_tree_open 303-315
-- cfi_tree_add 317-349
-- cfi_tree_find 351-364
-- tree_drop 369-384
-- cfi_tree_replace 386-390
-- cfi_tree_turn 392-403
-- cfi_tree_keep 405-419
-- tree_begin 421-428
-- cfi_tree_emit 430-466
+- cfi_cur_escape 218-241
+- tree_full 244-247
+- tree_bucket 249-254
+- tree_index 256-262
+- tree_rehash 266-287
+- tree_room 290-303
+- cfi_tree_open 305-317
+- cfi_tree_add 319-351
+- cfi_tree_find 353-366
+- tree_drop 371-386
+- cfi_tree_replace 388-392
+- cfi_tree_turn 394-405
+- cfi_tree_keep 407-421
+- tree_begin 423-430
+- cfi_tree_emit 432-468
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43
@@ -3765,9 +3765,9 @@
 - ub_recount 411-423
 - ub_document 426-456
 - ub_decode_with 458-465
-- ub_decode_stream 469-478
-- ub_decode 484-486
-- cfi_ubjson_decode_writeback 489-492
+- ub_decode_stream 469-479
+- ub_decode 485-487
+- cfi_ubjson_decode_writeback 490-493
 `lib/serialize/src/ubjson_emit.c`
 - ub_put 26-35
 - ub_put_int 38-52

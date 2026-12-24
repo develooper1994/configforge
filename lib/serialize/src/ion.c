@@ -158,6 +158,10 @@ static cf_bool ion_header(ion_scan* s, size_t end, ion_head* h) {
     unsigned low;
 
     h->start = ion_at(s);
+    h->type  = 0u;
+    h->null  = CF_FALSE;
+    h->pad   = CF_FALSE;
+    h->len   = 0u;
     if (h->start >= end) {
         return ion_longer(s, h->start);
     }
@@ -168,7 +172,6 @@ static cf_bool ion_header(ion_scan* s, size_t end, ion_head* h) {
     h->type = c >> 4;
     h->null = (low == 15u) ? CF_TRUE : CF_FALSE;
     h->pad  = ((h->type == (unsigned)ION_NULL) && (low != 15u)) ? CF_TRUE : CF_FALSE;
-    h->len  = 0u;
     if (!ion_length_is_said(s, h, low)) {
         return CF_FALSE;
     }
@@ -826,8 +829,10 @@ static cf_bool ion_decode_stream(const cf_codec* self, cf_feed* in,
     ion_scan   s;
 
     (void)self;
-    return (cfi_bin_feed(&s.b, &w, in, out, "Ion", err) && ion_document(&s)) ? CF_TRUE
-                                                                             : CF_FALSE;
+    if (!cfi_bin_feed(&s.b, &w, in, out, "Ion", err)) {
+        return CF_FALSE;
+    }
+    return ion_document(&s);
 }
 #define ION_STREAM ion_decode_stream
 #else

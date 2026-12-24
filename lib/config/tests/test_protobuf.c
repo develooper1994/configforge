@@ -385,7 +385,8 @@ static void test_costs(void) {
           "what is gathered is bounded by the bytes");
 
     /* one.in.in...: each a length around the next */
-    for (n = 0, i = sizeof doc; n < 100u; ++n) {
+    i = sizeof doc;
+    for (n = 0; n < 100u; ++n) {
         const size_t len = sizeof doc - i;
 
         doc[--i] = (unsigned char)((len < 128u) ? len : (len >> 7));

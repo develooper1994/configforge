@@ -217,14 +217,16 @@ cf_bool cfi_cur_emit(cfi_cur* c, const cfi_spot* w, const char* name, size_t nle
 
 cf_bool cfi_cur_escape(cfi_cur* c, const cf_text_esc_family* family, cfi_gather* g,
                        size_t* have) {
-    char        utf8[4];
     cf_text_esc r;
     const char* what = "a backslash before what it does not escape";
 
     cf_text_esc_decode(family, c->p, c->end, &r);
     if (r.kind == CF_ESC_CP) {
+        char         utf8[4] = {0, 0, 0, 0};
+        const size_t n       = cf_text_utf8_encode(r.cp, utf8);
+
         cfi_cur_steps(c, r.used);
-        return cfi_cur_put(c, g, have, utf8, cf_text_utf8_encode(r.cp, utf8));
+        return cfi_cur_put(c, g, have, utf8, n);
     }
     if (r.kind == CF_ESC_E_DIGITS) {
         what = "an escape without its hexadecimal digits";

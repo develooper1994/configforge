@@ -254,9 +254,10 @@ static cf_bool be_decode_stream(const cf_codec* self, cf_feed* in,
     be_scan    s;
 
     (void)self;
-    return (cfi_bin_feed(&s.b, &w, in, out, "Bencode", err) && be_document(&s))
-               ? CF_TRUE
-               : CF_FALSE;
+    if (!cfi_bin_feed(&s.b, &w, in, out, "Bencode", err)) {
+        return CF_FALSE;
+    }
+    return be_document(&s);
 }
 #define BE_STREAM be_decode_stream
 #else

@@ -332,7 +332,7 @@ static cf_bool bs_elements(bs_scan* s) {
     while (s->depth >= 0) {
         const bs_level* l     = &s->level[s->depth];
         const size_t    start = bs_at(s);
-        const char*     key   = NULL;
+        const char*     key   = "";
         size_t          klen  = 0;
         unsigned        type;
 

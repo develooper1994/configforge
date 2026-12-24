@@ -290,7 +290,7 @@ static size_t kd_escape(const char* p, const char* end, char* utf8, size_t* n) {
     if (((size_t)(end - p) < 4u) || (p[0] != 'u') || (p[1] != '{')) {
         return 0u;
     }
-    for (i = 2u; (&p[i] < end) && (i < 8u); ++i) {
+    for (i = 2u; (i < 8u) && (&p[i] < end); ++i) {
         const int d = cf_text_hex_value((unsigned char)p[i]);
 
         if (d < 0) {
@@ -336,8 +336,8 @@ static cf_bool kd_line(kd_scan* s, const cfi_spot* w, size_t hashes, const char*
 
     for (;;) {
         cfi_spot at;
-        char     utf8[4];
-        size_t   n = 0u;
+        char     utf8[4] = {0, 0, 0, 0};
+        size_t   n       = 0u;
         size_t   used;
 
         cfi_cur_past(c, cf_text_plain_ascii(c->p, (size_t)(c->end - c->p), '"'));
@@ -523,9 +523,9 @@ static cf_bool kd_lines(kd_scan* s, const cfi_spot* w, size_t hashes, const char
             in += indent;
         }
         while (in < to) {
-            char   utf8[4];
-            size_t n    = 1u;
-            size_t used = 1u;
+            char   utf8[4] = {0, 0, 0, 0};
+            size_t n       = 1u;
+            size_t used    = 1u;
 
             utf8[0] = text[in];
             if ((text[in] == '\\') && (hashes == 0u)) {

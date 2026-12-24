@@ -35,9 +35,9 @@
 
 #define BP_HEAD 8u
 #define BP_TRAILER 32u
-#define BP_FACTOR 64u
+#define BP_FACTOR ((size_t)64u)
 #define BP_FLOOR 4096u
-#define BP_BYTES_FLOOR (1024u * 1024u)
+#define BP_BYTES_FLOOR ((size_t)1048576u)
 
 /* An open container: its references, `n` of them or `n` of keys and `n` of values. */
 typedef struct bp_level {
@@ -202,12 +202,13 @@ static cf_bool bp_text(bp_scan* s, size_t start, unsigned marker, cfi_gather* g,
                        const char** p, size_t* len) {
     cf_u64 n   = 0u;
     size_t bad = 0u;
-    size_t i;
 
     if (!bp_count(s, start, marker, &n)) {
         return CF_FALSE;
     }
     if ((marker >> 4) == 5u) {
+        size_t i;
+
         if (!cfi_bin_fits(&s->b, start, n, 1u, "bytes") ||
             !bp_spend(s, start, (size_t)n)) {
             return CF_FALSE;

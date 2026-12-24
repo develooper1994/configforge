@@ -1225,8 +1225,10 @@ static cf_bool av_decode_stream(const cf_codec* self, cf_feed* in,
     av_scan    s;
 
     (void)self;
-    return (cfi_bin_feed(&s.b, &w, in, out, "Avro", err) && av_document(&s)) ? CF_TRUE
-                                                                             : CF_FALSE;
+    if (!cfi_bin_feed(&s.b, &w, in, out, "Avro", err)) {
+        return CF_FALSE;
+    }
+    return av_document(&s);
 }
 #define AV_STREAM av_decode_stream
 #else

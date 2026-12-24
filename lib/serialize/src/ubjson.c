@@ -472,9 +472,10 @@ static cf_bool ub_decode_stream(const cf_codec* self, cf_feed* in,
     ub_scan    s;
 
     (void)self;
-    return (cfi_bin_feed(&s.b, &w, in, out, "UBJSON", err) && ub_document(&s))
-               ? CF_TRUE
-               : CF_FALSE;
+    if (!cfi_bin_feed(&s.b, &w, in, out, "UBJSON", err)) {
+        return CF_FALSE;
+    }
+    return ub_document(&s);
 }
 #define UB_STREAM ub_decode_stream
 #else

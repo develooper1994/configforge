@@ -342,12 +342,13 @@ static cf_bool ho_bare(ho_scan* s, size_t* len, ho_word* kind) {
     static const ho_word     kinds[3] = {HO_TRUE, HO_FALSE, HO_NULL};
     const char*              p        = s->c.p;
     const size_t             left     = (size_t)(s->c.end - p);
-    size_t                   n        = 0u;
     size_t                   i;
-    cf_bool                  real = CF_FALSE;
 
     *kind = HO_TEXT;
     if ((*p == '-') || ((*p >= '0') && (*p <= '9'))) {
+        cf_bool real = CF_FALSE;
+        size_t  n    = 0u;
+
         while ((n < left) && (p[n] != '\0') &&
                (strchr("0123456789eE+-.", (int)p[n]) != NULL)) {
             ++n;

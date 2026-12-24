@@ -560,9 +560,10 @@ static cf_bool sm_decode_stream(const cf_codec* self, cf_feed* in,
     sm_scan    s;
 
     (void)self;
-    return (cfi_bin_feed(&s.b, &w, in, out, "Smile", err) && sm_document(&s))
-               ? CF_TRUE
-               : CF_FALSE;
+    if (!cfi_bin_feed(&s.b, &w, in, out, "Smile", err)) {
+        return CF_FALSE;
+    }
+    return sm_document(&s);
 }
 #define SM_STREAM sm_decode_stream
 #else

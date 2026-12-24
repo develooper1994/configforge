@@ -88,10 +88,10 @@ static cf_bool px_says(const char* p, size_t n, const char* word) {
     size_t  i;
 
     for (i = 0u; (same != CF_FALSE) && (i < n); ++i) {
-        const char c =
-            ((p[i] >= 'A') && (p[i] <= 'Z')) ? (char)(p[i] + ('a' - 'A')) : p[i];
+        const char c = p[i];
+        const int  k = ((c >= 'A') && (c <= 'Z')) ? ((int)c + 32) : (int)c;
 
-        same = (c == word[i]) ? CF_TRUE : CF_FALSE;
+        same = (k == (int)word[i]) ? CF_TRUE : CF_FALSE;
     }
     return same;
 }
@@ -473,9 +473,6 @@ static size_t px_plain(const px_scan* s, cf_bool in_cdata) {
 
 /* One piece that is not plain, in the text or in a CDATA section. */
 static cf_bool px_piece(px_scan* s, cfi_gather* g, size_t* have, cf_bool* in_cdata) {
-    char   utf8[4];
-    cf_u32 c = 0u;
-
     if (*s->c.p == '\r') {
         cfi_cur_step(&s->c); /* a line ends as XML has it, with a line feed alone */
         return ((s->c.p < s->c.end) && (*s->c.p == '\n'))
@@ -492,9 +489,15 @@ static cf_bool px_piece(px_scan* s, cfi_gather* g, size_t* have, cf_bool* in_cda
         return CF_TRUE;
     }
     if (*s->c.p == '&') {
-        return px_reference(s, &c)
-                   ? cfi_cur_put(&s->c, g, have, utf8, cf_text_utf8_encode(c, utf8))
-                   : CF_FALSE;
+        char   utf8[4] = {0, 0, 0, 0};
+        cf_u32 c       = 0u;
+        size_t n;
+
+        if (!px_reference(s, &c)) {
+            return CF_FALSE;
+        }
+        n = cf_text_utf8_encode(c, utf8);
+        return cfi_cur_put(&s->c, g, have, utf8, n);
     }
     if (cfi_cur_sees(&s->c, "<![CDATA[")) {
         *in_cdata = CF_TRUE;
@@ -774,6 +777,7 @@ static cf_bool px_value(px_scan* s, const cfi_spot* w, const px_tag* t,
 
 /* The next tag inside of the container that is open. */
 static cf_bool px_inner(px_scan* s, cfi_spot* w, px_tag* t) {
+    (void)memset(t, 0, sizeof *t);
     if (!px_misc(s, CF_FALSE, "text where an element belongs")) {
         return CF_FALSE;
     }

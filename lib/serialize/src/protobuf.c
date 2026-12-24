@@ -466,7 +466,7 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
         } else if (r.number == ((w.depth == 1) ? 5u : 4u)) {
             ok = pb_define(&w, &r, CF_TRUE, err);
         } else {
-            /* what a configuration's values do not need */
+            /* a default, the options and what else no value needs */
         }
         if (!ok) {
             return CF_FALSE;
@@ -743,23 +743,21 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
             f.name = pb_text(&r);
         } else if ((r.wire == PB_LEN) && (r.number == 6u)) {
             type = pb_text(&r);
-        } else if (r.wire != PB_VARINT) {
-            /* a default, the options */
-        } else if (r.number == 3u) {
+        } else if ((r.wire == PB_VARINT) && (r.number == 3u)) {
             num = r.u;
-        } else if (r.number == 4u) {
+        } else if ((r.wire == PB_VARINT) && (r.number == 4u)) {
             f.required = (r.u == 2u) ? CF_TRUE : CF_FALSE;
             f.repeated = (r.u == 3u) ? CF_TRUE : CF_FALSE;
-        } else if (r.number == 5u) {
+        } else if ((r.wire == PB_VARINT) && (r.number == 5u)) {
             kind = r.u;
-        } else if (r.number == 9u) {
+        } else if ((r.wire == PB_VARINT) && (r.number == 9u)) {
             if (r.u > (cf_u64)PB_NUMBER_MAX) {
                 return pb_senseless(s, r.p, "a oneof that the message does not have");
             }
             *chosen = CF_TRUE;
             *oneof  = (unsigned)r.u;
         } else {
-            /* what a configuration's values do not need */
+            /* a default, the options and what else no value needs */
         }
     }
     if ((f.name.n == 0u) || (num == 0u) || (num > (cf_u64)PB_NUMBER_MAX)) {
@@ -854,9 +852,7 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
         if (bad != NULL) {
             return pb_senseless(s, c.p, bad);
         }
-        if (r.wire != PB_LEN) {
-            /* nothing that is read here */
-        } else if (r.number == 2u) {
+        if ((r.wire == PB_LEN) && (r.number == 2u)) {
             cf_bool  chosen = CF_FALSE;
             unsigned one    = 0u;
 
@@ -866,9 +862,9 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
             if (chosen != CF_FALSE) {
                 s->fields[s->nfields - 1u].oneof = oneofs + one + 1u;
             }
-        } else if (r.number == 7u) {
+        } else if ((r.wire == PB_LEN) && (r.number == 7u)) {
             map = pb_is_entry(&r);
-        } else if (r.number == 8u) {
+        } else if ((r.wire == PB_LEN) && (r.number == 8u)) {
             ++choices;
         } else {
             /* definitions, which pb_index has, and what no value needs */
@@ -1153,14 +1149,15 @@ static cf_bool pb_emit(pb_scan* s, const pb_field* f, const pb_item* item,
    mostly the same or after it. NULL when there is none. */
 static pb_field* pb_find(const pb_scan* s, const pb_type* t, unsigned number,
                          unsigned* hint) {
-    unsigned lo = 0u;
-    unsigned hi = t->n;
     unsigned at = *hint;
 
     if ((at < t->n) && (s->fields[t->first + at].number < number)) {
         ++at;
     }
     if ((at >= t->n) || (s->fields[t->first + at].number != number)) {
+        unsigned lo = 0u;
+        unsigned hi = t->n;
+
         while (lo < hi) {
             const unsigned mid = lo + ((hi - lo) / 2u);
 

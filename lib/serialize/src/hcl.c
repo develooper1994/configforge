@@ -185,14 +185,13 @@ static cf_bool hc_string(hc_scan* s, const char** p, size_t* len) {
     cfi_cur* c = &s->c;
     cfi_spot w;
     size_t   have = 0u;
-    size_t   n;
 
     cfi_cur_here(c, &w);
     cfi_cur_step(c);
     for (;;) {
         const size_t left = (size_t)(c->end - c->p);
+        const size_t n    = hc_plain(c);
 
-        n = hc_plain(c);
         if ((have == 0u) && (n < left) && (c->p[n] == '"') && (c->p == &w.at[1])) {
             *p   = c->p;
             *len = n;
@@ -354,7 +353,7 @@ static cf_bool hc_number(hc_scan* s, const cfi_spot* w, cf_value* v) {
     while ((n < left) && hc_is_digit(p[n])) {
         ++n;
     }
-    if (((left - n) >= 2u) && (p[n] == '.') && hc_is_digit(p[n + 1u])) {
+    if (((n + 1u) < left) && (p[n] == '.') && hc_is_digit(p[n + 1u])) {
         real = CF_TRUE;
         ++n;
         while ((n < left) && hc_is_digit(p[n])) {
@@ -384,7 +383,7 @@ static cf_bool hc_number(hc_scan* s, const cfi_spot* w, cf_value* v) {
 static cf_bool hc_value(hc_scan* s, const char* name, size_t nlen) {
     cfi_cur*     c    = &s->c;
     const size_t left = (size_t)(c->end - c->p);
-    const char   b    = (left != 0u) ? *c->p : '\0';
+    const char   b    = (left != 0u) ? *c->p : (char)'\0';
     const size_t word = hc_name_len(s);
     cfi_kind     kind = CFI_SCALAR;
     const char*  p    = NULL;

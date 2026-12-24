@@ -461,11 +461,11 @@ static int et_reach(cv_tree* t, const char* path, cv_node** in, char** name,
 
 int et_set(cv_tree* t, const char* path, cv_node* n, const cv_node** was,
            cf_error* err) {
-    cv_node* in;
+    cv_node* in = NULL;
     cv_node* old;
-    char*    name;
-    size_t   len;
-    int      rc = et_reach(t, path, &in, &name, &len, err);
+    char*    name = NULL;
+    size_t   len  = 0;
+    int      rc   = et_reach(t, path, &in, &name, &len, err);
 
     if (rc != 0) {
         return rc;
@@ -489,11 +489,11 @@ int et_remove(cv_tree* t, const char* path, const cv_node** was, cf_error* err) 
 int et_move(cv_tree* t, const char* from, const char* path, const cv_node** was,
             cf_error* err) {
     cv_node*       n;
-    cv_node*       in;
+    cv_node*       in = NULL;
     const cv_node* up;
-    char*          name;
-    size_t         len;
-    int            rc = et_find(t, from, &n, err);
+    char*          name = NULL;
+    size_t         len  = 0;
+    int            rc   = et_find(t, from, &n, err);
 
     if (rc == 0) {
         rc = et_reach(t, path, &in, &name, &len, err);

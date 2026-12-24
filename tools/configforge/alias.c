@@ -219,12 +219,11 @@ static const char* al_twice(char** saved, int argc, char** argv) {
 }
 
 int front_alias_run(int argc, char** argv, int* rc) {
-    size_t      n;
-    char*       text = al_read(&n);
-    char**      args = NULL;
-    al_entry    e;
-    int         got;
-    const char* twice;
+    size_t   n;
+    char*    text = al_read(&n);
+    char**   args = NULL;
+    al_entry e;
+    int      got;
 
     *rc = 2;
     if (text == NULL) {
@@ -246,7 +245,8 @@ int front_alias_run(int argc, char** argv, int* rc) {
                 "ConfigForge\n",
                 argv[1], args[0]);
     } else {
-        twice = al_twice(args, argc, argv);
+        const char* const twice = al_twice(args, argc, argv);
+
         if (twice != NULL) {
             fprintf(stderr, "configforge: the alias '%s' gives %s itself\n", argv[1],
                     twice);

@@ -154,7 +154,6 @@ static cf_bool bs_enc_end(void* ctx) {
     cf_sink* out = e->out;
     size_t   at;
     size_t   n;
-    size_t   i;
 
     if (e->depth < 0) {
         return CF_FALSE;
@@ -168,6 +167,8 @@ static cf_bool bs_enc_end(void* ctx) {
     }
     /* As cf_sink_write: a byte at `at` is stored when at + 1 < cap. */
     if ((out->buf != NULL) && ((at + 4u) < out->cap)) {
+        size_t i;
+
         for (i = 0; i < 4u; ++i) {
             out->buf[at + i] = (char)(unsigned char)((n >> (8u * i)) & 0xFFu);
         }
