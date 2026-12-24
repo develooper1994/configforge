@@ -297,6 +297,7 @@ static void test_schemas(void) {
     cf_error_clear(&err);
 }
 
+#if CF_WITH_REAL
 /* As a configuration's document, with the program's default for what is not there. */
 static void test_config(void) {
     cf_builder* b   = cf_build(NULL);
@@ -316,6 +317,7 @@ static void test_config(void) {
     cf_config_free(c);
     cf_error_clear(&err);
 }
+#endif
 
 #else
 
