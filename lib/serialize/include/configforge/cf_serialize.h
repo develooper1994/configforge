@@ -705,9 +705,11 @@ CF_API size_t cf_codec_kind(const cf_codec* c, char* buf, size_t cap);
  * ------------------------------------------------------------------ */
 
 /* The layout's kind: fixed widths, BER-TLV (X.690 8.1, ISO/IEC 7816-4,
-   EMV), or SIMPLE-TLV (ISO/IEC 7816-4 5.4.2: a tag of one byte, 01 to FE,
-   and a length of one byte, or FF and two more, big-endian). (D-93, D-147) */
-enum { CF_TLV_FIXED = 0, CF_TLV_BER = 1, CF_TLV_SIMPLE = 2 };
+   EMV), SIMPLE-TLV (ISO/IEC 7816-4 5.4.2: a tag of one byte, 01 to FE,
+   and a length of one byte, or FF and two more, big-endian), or KLV (SMPTE
+   ST 336: a key of 16 bytes and a BER length; the key of a set says how the
+   elements inside it are written, 2.6). (D-93, D-147) */
+enum { CF_TLV_FIXED = 0, CF_TLV_BER = 1, CF_TLV_SIMPLE = 2, CF_TLV_KLV = 3 };
 enum {
     CF_TLV_BIG    = 1,
     CF_TLV_LITTLE = 2
@@ -741,16 +743,31 @@ enum {
 enum { CF_TLV_ORDER_TLV = 0, CF_TLV_ORDER_LTV = 1, CF_TLV_ORDER_TVL = 2 };
 enum { CF_TLV_UNKNOWN_REFUSE = 0, CF_TLV_UNKNOWN_SKIP = 1, CF_TLV_UNKNOWN_KEEP = 2 };
 
+/* The key of a tag of CF_TLV_KLV, which no number holds: a cf_tlv_tag's
+   `more` points at one. (2.6)
+       static const unsigned char    k[16] = {0x06, 0x0E, 0x2B, 0x34, ...};
+       static const cf_tlv_tag_more  key   = CF_TLV_TAG_MORE_INIT(k);      */
+typedef struct cf_tlv_tag_more {
+    size_t               size; /* sizeof(cf_tlv_tag_more) */
+    const unsigned char* key;
+    size_t               key_len; /* 16 */
+} cf_tlv_tag_more;
+
+/* `key_` is an array. */
+#define CF_TLV_TAG_MORE_INIT(key_) {sizeof(cf_tlv_tag_more), (key_), sizeof(key_)}
+
 /* One tag of a layout. Fixed for 1.x, as cf_pair is: it is an array's
-   element, and an array cannot grow. `more` is NULL; a later 1.x may
-   point it at a sized struct of more, and an earlier library refuses a
-   tag whose `more` is set rather than ignore it (D-51). */
+   element, and an array cannot grow. `more` is NULL but for a key of
+   CF_TLV_KLV, and an earlier library refuses a tag whose `more` is set
+   rather than ignore it (D-51). */
 typedef struct cf_tlv_tag {
     cf_u32 tag;                     /* CF_TLV_FIXED: its value read in the
                                        layout's order; CF_TLV_BER: its
                                        identifier bytes as one big-endian
                                        number, as EMV writes it: 0x9F02;
-                                       CF_TLV_SIMPLE: the byte, 01 to FE */
+                                       CF_TLV_SIMPLE: the byte, 01 to FE;
+                                       CF_TLV_KLV: 0 beside a key, and in a
+                                       local set the tag's number */
     const char* key;                /* "port", or dotted, "net.port";
                                        NULL for a skipped or refused one */
     int      type;                  /* CF_TLV_TEXT ...                   */
@@ -761,17 +778,17 @@ typedef struct cf_tlv_tag {
     unsigned                 flags; /* CF_TLV_SKIP, CF_TLV_LIST          */
     const struct cf_tlv_tag* inner; /* CF_TLV_NEST: the tags inside      */
     size_t                   ninner;
-    const void*              more; /* NULL                              */
+    const void*              more; /* CF_TLV_KLV: a key's cf_tlv_tag_more */
 } cf_tlv_tag;
 
 /* A layout; start from CF_TLV_LAYOUT_INIT. Each table of tags is in
-   ascending order of `tag`, which is how it is searched and how a tag
-   listed twice is found. */
+   ascending order of `tag`, or of the keys' bytes, which is how it is
+   searched and how a tag listed twice is found. */
 typedef struct cf_tlv_layout {
     size_t      size;          /* sizeof(cf_tlv_layout)          */
     const char* name;          /* the format's name: "devcfg"    */
     const char* extensions;    /* ".dcfg", or NULL: by name only */
-    int         kind;          /* CF_TLV_FIXED, _BER or _SIMPLE  */
+    int         kind;          /* CF_TLV_FIXED, _BER, _SIMPLE, _KLV */
     unsigned    tag_width;     /* CF_TLV_FIXED: 1 to 4           */
     unsigned    length_width;  /* CF_TLV_FIXED: 1 to 4           */
     int         order;         /* CF_TLV_FIXED: BIG or LITTLE    */

@@ -172,13 +172,6 @@ the plan, the library's own code first:
   another program has names that D-06 does not have as keys, and a
   configuration refuses it. A source could be asked to fold them, one
   rule for each source, two names that fold to one refused.
-* 🟨 **TLV as it is met, not only as the standards have it.** Standards done ([X-12](plan/X-formats.md#x-12): DER, SIMPLE-TLV, EMV as BER; D-147), the device freedoms done ([X-13](plan/X-formats.md#x-13)); KLV is X-12b. The
-  standards as presets of the layout - BER and DER, ISO 7816's
-  SIMPLE-TLV, EMV, SMPTE's KLV - and the layout itself free to say what
-  embedded devices do to save a byte: the order of the three fields
-  (TLV, LTV, TVL), each field's width down to one byte and its byte
-  order, a tag whose length is fixed and so not written, a tag and a
-  length packed into one byte.
 * 🟩 **Fast, and without copying where it can be.** The benchmark measures
   every codec ([X-15](plan/X-formats.md#x-15), [X-16](plan/X-formats.md#x-16)), and a
   reader hands the sink text where it lies in the document when the format

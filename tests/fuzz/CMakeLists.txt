@@ -184,7 +184,10 @@ foreach(reader ${readers})
   endif()
   if(reader STREQUAL "tlv_free")
     # X-13: a document for each layout of test_fuzz.c's fz_free.
-    set(seeds seed_free_0,seed_free_1,seed_free_2,seed_free_3,seed_free_4)
+    set(seeds seed_free_0)
+    foreach(n RANGE 1 5)
+      set(seeds ${seeds},seed_free_${n})
+    endforeach()
   endif()
   if(reader STREQUAL "protobuf")
     # X-22: what Google's library wrote (protobuf_vectors.h).

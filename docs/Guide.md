@@ -1048,7 +1048,26 @@ kept under `tag-` and its digits, as hex. A nest is a table, a tag
 flagged `CF_TLV_LIST` an array, and `CF_TLV_BER` reads BER-TLV as ISO/IEC
 7816-4 and EMV write it; `CF_TLV_DER` on it reads only DER's shortest
 forms, and `kind = CF_TLV_SIMPLE` reads ISO/IEC 7816-4's SIMPLE-TLV
-(D-147). What devices do to save bytes a `CF_TLV_FIXED` layout can say:
+(D-147).
+
+`kind = CF_TLV_KLV` reads SMPTE's KLV, as MXF files and the metadata of a
+camera's video have it. A key is 16 bytes, which an entry's `more` points
+at. The key of a set says how the elements in it are written, so the
+layout says only which there are: a local set's entries have the numbers
+of its standard, a universal set's have keys again.
+
+```c
+static const unsigned char   uas_key[16] = {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 1, 1,
+                                            0x0E, 1,    3,    1,    1,    0,    0, 0};
+static const cf_tlv_tag_more uas = CF_TLV_TAG_MORE_INIT(uas_key);
+static const cf_tlv_tag      in_uas[] = {
+    {2, "time",    CF_TLV_UINT, 8, 0, 0, NULL, 0, NULL},
+    {3, "mission", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL}};
+static const cf_tlv_tag tags[] = {
+    {0, "uas", CF_TLV_NEST, 0, 0, 0, in_uas, 2, &uas}};
+```
+
+What devices do to save bytes a `CF_TLV_FIXED` layout can say:
 
 | The device writes | The layout says |
 |---|---|

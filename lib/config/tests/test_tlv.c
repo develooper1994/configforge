@@ -1103,6 +1103,224 @@ static void test_free_layouts(void) {
     free_reads(&l, (const unsigned char*)"\1\1\7", 3u, "a", 7, NULL, NULL);
 }
 
+/* ------------------------------------------------------------------ *
+ * KLV (SMPTE ST 336)
+ * ------------------------------------------------------------------ */
+
+#define KLV_LABEL 0x06, 0x0E, 0x2B, 0x34
+
+/* MISB ST 0601's local set: tags as an identifier's parts, BER lengths. */
+static const unsigned char   klv_uas_k[16] = {KLV_LABEL, 0x02, 0x0B, 1, 1,
+                                              0x0E,      1,    3,    1, 1};
+static const cf_tlv_tag_more klv_uas       = CF_TLV_TAG_MORE_INIT(klv_uas_k);
+/* An MXF set: tags and lengths of two bytes. */
+static const unsigned char   klv_mxf_k[16] = {KLV_LABEL, 0x02, 0x53, 1, 1,
+                                              0x0D,      1,    1,    1, 1};
+static const cf_tlv_tag_more klv_mxf       = CF_TLV_TAG_MORE_INIT(klv_mxf_k);
+/* A universal set, whose members have whole keys. */
+static const unsigned char klv_uni_k[16] = {KLV_LABEL, 0x02, 0x01, 1, 1, 0x0E, 1, 1, 2};
+static const cf_tlv_tag_more klv_uni     = CF_TLV_TAG_MORE_INIT(klv_uni_k);
+/* Two items whose keys differ in the eighth byte alone. */
+static const unsigned char   klv_one_k[16] = {KLV_LABEL, 0x01, 0x01, 1, 1, 7, 2};
+static const cf_tlv_tag_more klv_one       = CF_TLV_TAG_MORE_INIT(klv_one_k);
+static const unsigned char   klv_two_k[16] = {KLV_LABEL, 0x01, 0x01, 1, 2, 7, 2};
+static const cf_tlv_tag_more klv_two       = CF_TLV_TAG_MORE_INIT(klv_two_k);
+
+static const cf_tlv_tag klv_security[] = {
+    {1, "class", CF_TLV_UINT, 1, 0, 0, NULL, 0, NULL}};
+static const cf_tlv_tag klv_uas_tags[] = {
+    {2, "time", CF_TLV_UINT, 8, 0, 0, NULL, 0, NULL},
+    {3, "mission", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {48, "security", CF_TLV_NEST, 0, 0, 0, klv_security, 1, NULL},
+    {129, "wide", CF_TLV_INT, 0, 0, CF_TLV_LIST, NULL, 0, NULL}};
+static const cf_tlv_tag klv_mxf_tags[] = {
+    {0x3C0A, "id", CF_TLV_HEX, 0, 0, 0, NULL, 0, NULL},
+    {0x4B01, "rate", CF_TLV_INT, 4, 0, 0, NULL, 0, NULL}};
+static const cf_tlv_tag klv_uni_tags[] = {
+    {0, "one", CF_TLV_UINT, 0, 0, 0, NULL, 0, &klv_one},
+    {0, "two", CF_TLV_UINT, 0, 0, 0, NULL, 0, &klv_two}};
+static const cf_tlv_tag klv_tags[] = {
+    {0, "one", CF_TLV_UINT, 0, 0, CF_TLV_LIST, NULL, 0, &klv_one},
+    {0, "two", CF_TLV_UINT, 0, 0, 0, NULL, 0, &klv_two},
+    {0, "uni", CF_TLV_NEST, 0, 0, 0, klv_uni_tags, 2, &klv_uni},
+    {0, "uas", CF_TLV_NEST, 0, 0, 0, klv_uas_tags, 4, &klv_uas},
+    {0, "mxf", CF_TLV_NEST, 0, 0, CF_TLV_LIST, klv_mxf_tags, 2, &klv_mxf}};
+
+static cf_tlv_layout klv_layout(const cf_tlv_tag* tags, size_t n) {
+    cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
+
+    l.name  = "klv";
+    l.kind  = CF_TLV_KLV;
+    l.tags  = tags;
+    l.ntags = n;
+    return l;
+}
+
+/* `n` bytes after `doc`'s, and its new size. */
+static size_t klv_put(unsigned char* doc, size_t at, const void* p, size_t n) {
+    memcpy(&doc[at], p, n);
+    return at + n;
+}
+
+static void test_klv(void) {
+    /* the time is ST 0601's own example: 2008-10-24T00:13:29.913Z */
+    static const unsigned char uas[] = {
+        2,    8, 0, 4, 0x59, 0xF4, 0xA6, 0xAA, 0x4A, 0xA8, 3,    2,    'M', '1',
+        0x30, 3, 1, 1, 5,    0x81, 1,    1,    0xFE, 0x81, 0x01, 0x81, 1,   7};
+    static const unsigned char mxf[] = {0x3C, 0x0A, 0, 2, 0xAB, 0xCD, 0x4B,
+                                        0x01, 0,    4, 0, 0,    0,    25};
+    unsigned char              doc[256];
+    unsigned char              other[64];
+    cf_tlv_layout              l   = klv_layout(klv_tags, 5);
+    cf_error*                  err = fresh_error();
+    cf_config*                 c;
+    size_t                     n = 0;
+    size_t                     m;
+    size_t                     again;
+
+    n = klv_put(doc, n, klv_one_k, 16);
+    n = klv_put(doc, n, "\1\5", 2);
+    n = klv_put(doc, n, klv_one_k, 16);
+    n = klv_put(doc, n, "\1\6", 2);
+    n = klv_put(doc, n, klv_uas_k, 16);
+    n = klv_put(doc, n, "\x1C", 1);
+    n = klv_put(doc, n, uas, sizeof uas);
+    n = klv_put(doc, n, klv_mxf_k, 16);
+    /* an MXF writer's length: room for eight bytes of it */
+    n     = klv_put(doc, n, "\x88\0\0\0\0\0\0\0\x0E", 9);
+    n     = klv_put(doc, n, mxf, sizeof mxf);
+    again = n;
+    n     = klv_put(doc, n, klv_two_k, 16);
+    n     = klv_put(doc, n, "\2\1\0", 3);
+    n     = klv_put(doc, n, klv_uni_k, 16);
+    n     = klv_put(doc, n, "\x24", 1);
+    n     = klv_put(doc, n, klv_two_k, 16);
+    n     = klv_put(doc, n, "\1\2", 2);
+    n     = klv_put(doc, n, klv_one_k, 16);
+    n     = klv_put(doc, n, "\1\1", 2);
+
+    c = read_with(&l, doc, n, err);
+    check(c != NULL, err->message);
+    check(cf_get_int(c, "one.0", -1) == 5 && cf_get_int(c, "one.1", -1) == 6,
+          "a list of items with one key");
+    check(cf_get_int(c, "two", -1) == 256, "a key that differs in its eighth byte");
+    check(cf_get_int(c, "uas.time", 0) ==
+              ((cf_i64)0x000459F4 << 32) + (cf_i64)0xA6AA4AA8u,
+          "ST 0601's example time");
+    check_text(cf_get_text(c, "uas.mission", "?"), "M1", "a local set's text");
+    check(cf_get_int(c, "uas.security.class", -1) == 5, "a set in a local set");
+    check(cf_get_int(c, "uas.wide.0", 0) == -2 && cf_get_int(c, "uas.wide.1", 0) == 7,
+          "a tag of two bytes: 129");
+    check(cf_get_int(c, "mxf.0.rate", -1) == 25, "tags and lengths of two bytes");
+    check_text(cf_get_text(c, "mxf.0.id", "?"), "abcd", "and any bytes");
+    check(cf_get_int(c, "uni.one", -1) == 1 && cf_get_int(c, "uni.two", -1) == 2,
+          "a universal set has whole keys inside");
+    cf_config_free(c);
+
+    m = klv_put(doc, again, klv_one_k, 16);
+    m = klv_put(doc, m, "\1\7", 2);
+    free_refused(&l, doc, m, "continues a list that ended at byte 36");
+    free_refused(&l, doc, 15u, "byte 0: a tag cut short: 15 bytes are left");
+    free_refused(&l, doc, 16u, "byte 0: a length cut short: 0 bytes are left");
+    free_refused(&l, doc, 17u,
+                 "byte 0: tag 0x060E2B34010101010702000000000000 says 1 bytes, and 0 "
+                 "are left");
+
+    m = klv_put(other, 0, "0123456789abcdef\2hi", 19);
+    free_refused(&l, other, m,
+                 "byte 0: tag 0x30313233343536373839616263646566 is not in");
+    l.unknown = CF_TLV_UNKNOWN_KEEP;
+    free_reads(&l, other, m, "none", -1, "tag-30313233343536373839616263646566",
+               "6869");
+
+    m = klv_put(other, 0, klv_uas_k, 16);
+    m = klv_put(other, m, "\4\x87\x68\1\x09", 5);
+    free_reads(&l, other, m, "none", -1, "uas.tag-03e8", "09");
+    other[17] = 0x80;
+    free_refused(&l, other, m, "byte 17: a tag that begins with 80");
+    other[17] = 0x81;
+    other[18] = 0x81;
+    free_refused(&l, other, m, "byte 17: tag 0x4081 says 9 bytes, and 0 are left");
+    other[19] = 0x81;
+    other[20] = 0x81;
+    free_refused(&l, other, m, "byte 17: a tag cut short: 4 bytes are left");
+    other[16] = 6;
+    m         = klv_put(other, m, "\1\0", 2);
+    free_refused(&l, other, m, "byte 17: a tag longer than 4 bytes");
+    other[16] = 0x89;
+    free_refused(&l, other, m, "byte 0: a length of 9 bytes");
+    other[16] = 0x80;
+    free_refused(&l, other, m, "an indefinite length");
+}
+
+static void test_klv_layouts(void) {
+    static const unsigned char   pack_k[16]  = {KLV_LABEL, 0x02, 0x05, 1, 1};
+    static const cf_tlv_tag_more pack        = CF_TLV_TAG_MORE_INIT(pack_k);
+    static const unsigned char   short_k[15] = {KLV_LABEL};
+    static const cf_tlv_tag_more brief       = CF_TLV_TAG_MORE_INIT(short_k);
+    static cf_tlv_tag self[1] = {{0, "in", CF_TLV_NEST, 0, 0, 0, NULL, 1, &klv_uni}};
+    static cf_tlv_tag two_ways[1] = {
+        {0, "in", CF_TLV_NEST, 0, 0, 0, NULL, 1, &klv_uas}};
+    cf_tlv_tag    t[2];
+    cf_tlv_layout l;
+    cf_codec      c;
+    cf_error*     err = fresh_error();
+
+    t[0] = klv_tags[1];
+    t[1] = klv_tags[0];
+    l    = klv_layout(t, 2);
+    bad_layout(&l,
+               "0x060E2B34010101010702000000000000 is listed after "
+               "0x060E2B34010101020702000000000000",
+               "keys out of order");
+    t[1] = t[0];
+    bad_layout(&l, "in ascending order, each once", "a key listed twice");
+    l.ntags  = 1;
+    t[0].tag = 9;
+    bad_layout(&l, "entry 0 has a tag beside its key", "a key and a number");
+    t[0].tag  = 0;
+    t[0].more = NULL;
+    bad_layout(&l, "entry 0 has no 16-byte key", "no key");
+    t[0].more = &brief;
+    bad_layout(&l, "entry 0 has no 16-byte key", "a key of 15 bytes");
+    t[0]      = klv_tags[2];
+    t[0].more = &pack;
+    bad_layout(&l, "its key is not a universal or local set's", "a pack as a nest");
+    t[0]        = klv_tags[3];
+    t[1]        = klv_uas_tags[0];
+    t[1].more   = &klv_one;
+    t[0].inner  = &t[1];
+    t[0].ninner = 1;
+    bad_layout(&l, "tag 0x02 has `more` set", "a key in a local set");
+    t[1]     = klv_uas_tags[0];
+    t[1].tag = 0x10000000u;
+    bad_layout(&l, "tag 0x10000000 is wider than a tag", "a tag past four bytes");
+    t[1].tag  = 0x10000u;
+    t[0].more = &klv_mxf;
+    bad_layout(&l, "tag 0x00010000 is wider than a tag", "a tag past two bytes");
+    l       = klv_layout(klv_tags, 5);
+    l.order = CF_TLV_BIG;
+    bad_layout(&l, "KLV has no widths to set", "a byte order");
+    l.order = 0;
+    l.flags = CF_TLV_END;
+    bad_layout(&l, "KLV has no end tag", "an end tag");
+    l.flags = CF_TLV_PADDING;
+    bad_layout(&l, "CF_TLV_PADDING is BER-TLV's", "padding");
+    l.flags       = 0;
+    l.field_order = CF_TLV_ORDER_LTV;
+    bad_layout(&l, "are the fixed layout's", "another field order");
+    l      = klv_layout(self, 1);
+    l.kind = 4;
+    bad_layout(&l, "kind 4 is not", "a fifth kind");
+
+    self[0].inner = self;
+    l.kind        = CF_TLV_KLV;
+    check(cf_tlv_codec(&c, &l, err), "a universal set that holds itself");
+    two_ways[0].inner = two_ways;
+    l.tags            = two_ways;
+    bad_layout(&l, "has `more` set", "one table as keys and as a local set's tags");
+}
+
 /* A layout refuses the same keys as cf_key_valid. The long test keys
    live off the stack. */
 static void layout_key_rule(const char* key, const char* what) {
@@ -1178,6 +1396,8 @@ int main(void) {
     test_implied();
     test_packed();
     test_free_layouts();
+    test_klv();
+    test_klv_layouts();
     test_layout_key_rule();
     return cf_test_done();
 }

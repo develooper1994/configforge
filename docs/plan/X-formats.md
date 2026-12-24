@@ -718,3 +718,21 @@ Common to the codec cards (so a card need not say it again):
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
 * **notes**: `codec format --support planned` lists nothing now, and stays for scripts.
 
+<a id="x-26"></a>
+## X-26 - KLV by a layout: SMPTE's 16-byte keys and the sets that say how they are written
+
+* **id**: X-26
+* **goal**: a TLV layout with `kind = CF_TLV_KLV` reads KLV (SMPTE ST 336), the metadata of MXF files and of a camera's video, with universal and local sets as tables.
+* **why**: X-12 decided it and left it out as "X-12b"; the last of the Roadmap's "TLV as it is met".
+* **needs**: X-13
+* **size**: medium
+* **version**: 2.6.0
+* **status**: in progress
+* **decided**:
+  * The key through `cf_tlv_tag.more` and `cf_tlv_tag_more`, as X-12 decided. Beyond it (D-147): a set's own key says how its members are written, so no field does; a table of keys is searched by halves and not from its start; a length may be `88` and eight bytes.
+  * `test_fuzz`'s layouts of the freedoms get a sixth, so no fuzz target is added.
+* **files**: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/tlv.c`, `lib/serialize/src/docedit.c`, `lib/config/tests/test_tlv.c`, `lib/config/tests/test_docedit.c`, `lib/config/tests/test_fuzz.c`, `tests/fuzz/CMakeLists.txt`, `docs/decisions/D-147.md`, `docs/Guide.md`, `docs/Formats.md`.
+* **steps**: the reader, its tests with ST 0601's example time and an MXF set's widths, the refusals of a layout, the fuzz layout, the pages.
+* **accept**: `unit.test_tlv`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a set's key does not say its widths; it does.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("TLV as it is met"); `docs/Formats.md`; `docs/Guide.md`.

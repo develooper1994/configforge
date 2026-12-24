@@ -16,6 +16,10 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
   ([X-1](plan/X-formats.md#x-1), D-141), BSON, UBJSON, Smile, Amazon Ion
   and Bencode ([X-2](plan/X-formats.md#x-2) to [X-6](plan/X-formats.md#x-6), D-142). Ion and Bencode are
   read only.
+* 🟩 **TLV as it is met, not only as the standards have it** (D-147): DER,
+  SIMPLE-TLV and EMV ([X-12](plan/X-formats.md#x-12)), what embedded devices do
+  to save a byte ([X-13](plan/X-formats.md#x-13)), and SMPTE's KLV
+  ([X-26](plan/X-formats.md#x-26)).
 * 🟩 **Formats bound to a schema**: Avro (a container file carries its
   schema as JSON; [X-14](plan/X-formats.md#x-14), D-148), and by a schema
   that the program holds Protobuf ([X-22](plan/X-formats.md#x-22), D-262),

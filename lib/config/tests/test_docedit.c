@@ -1087,6 +1087,16 @@ static void tlv_not(const char* doc, cf_doc_change ch, const char* why) {
     tlv_try(doc, ch, NULL, why);
 }
 
+/* A KLV document is read, and not changed in its bytes. */
+static void test_tlv_klv(void) {
+    static const unsigned char   k[16] = {0x06, 0x0E, 0x2B, 0x34, 1, 1, 1, 1, 7, 2};
+    static const cf_tlv_tag_more key   = CF_TLV_TAG_MORE_INIT(k);
+    static const cf_tlv_tag tags[] = {{0, "a", CF_TLV_UINT, 0, 0, 0, NULL, 0, &key}};
+
+    tlv_use(CF_TLV_KLV, 0u, tags, 1u);
+    check(cfi_doc_editor_for(&tlv_c) == NULL, "KLV has no editor");
+}
+
 static void test_tlv_fixed(void) {
     /* host "web"; servers {addr "a", port 80}, {addr "b"}; amount 1234; a
        skipped record; an unknown tag; up {port 1} */
@@ -1259,6 +1269,7 @@ static void test_tlv(void) {
     cf_codec own;
 
     test_tlv_fixed();
+    test_tlv_klv();
     test_tlv_end();
     test_tlv_ber();
     test_tlv_simple();

@@ -196,7 +196,7 @@ gets reopened every six months.
 | [D-144](decisions/D-144.md) | HCL: values, not code (X-9) | text formats | **Decided**; built in X-9. |
 | [D-145](decisions/D-145.md) | HOCON: the document alone (X-10) | text formats | **Decided**; built in X-10. |
 | [D-146](decisions/D-146.md) | KDL: a node is a key (X-11) | text formats | **Decided**; built in X-11. |
-| [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13. KLV is X-12b. |
+| [D-147](decisions/D-147.md) | TLV as it is met: DER, SIMPLE-TLV and KLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13, KLV in X-26. |
 | [D-148](decisions/D-148.md) | Formats bound to a schema: Avro's container is read, the others by a schema the program gives (X-14) | binary formats | **Decided**; Avro built in X-14, the interface and Protobuf in X-22 (D-262), Thrift in X-23 (D-264), FlatBuffers in X-24 (D-265), Cap'n Proto in X-25 (D-266). |
 | [D-149](decisions/D-149.md) | The codec benchmark: every format has a cell, written by the benchmark itself (X-15, X-16); text handed over in place (X-17) | performance | **Decided**; built in X-15 to X-17. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |

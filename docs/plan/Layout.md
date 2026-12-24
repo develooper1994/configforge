@@ -55,7 +55,7 @@ last column; the "not now" section's cards are `not now`.
    - {2.4.0} the additions: M-5, M-6, M-7, M-8, M-9, M-14, M-15, M-16, K-7b (the ways in the formats' table), M-17, Y-13-m (a shared image across processes; opened 2026-11-27)
 7. {2.5.0} **one struct, one call** (D-256; asked for 2026-12-23) - Y-51, Y-52, Y-53, Y-54, Y-55, Y-56
    - **serialize: more formats** - X-1, X-2, X-3, X-4, X-5, X-6, X-7, X-8, X-9, X-10, X-11, X-12, X-13, X-14, X-15, X-16, X-17, X-22 (`cf_schema_codec` and Protobuf; written 2026-12-11)
-   - {2.6.0} X-23 (Thrift), X-24 (FlatBuffers), X-25 (Cap'n Proto): each after X-22; steps written when the card opens
+   - {2.6.0} X-23 (Thrift), X-24 (FlatBuffers), X-25 (Cap'n Proto): each after X-22; steps written when the card opens; X-26 (KLV)
 8. {2.6.0} **bindings and documents across the library** - M-1, M-2, M-3, M-4 (Go, .NET), G-3, G-4, G-5, G-6, G-7, G-8
    - {2.4.0} G-9 (a fork moved onto the library; opened 2026-11-27)
    - {2.6.0} distribution: M-22, M-24, M-26, M-27, M-28, M-31

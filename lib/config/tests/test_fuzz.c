@@ -303,7 +303,7 @@ static void feed_codec(const char* format, const blob* v) {
     feed_through(cf_codec_by_name(format), v);
 }
 
-#define FZ_FREE 5 /* the layouts of fz_free */
+#define FZ_FREE 6 /* the layouts of fz_free */
 
 #if CF_WITH_TLV
 /* Two layouts of the fuzzer's own (D-93), each made into a codec once:
@@ -447,9 +447,25 @@ static const cf_tlv_tag fz_any_tags[] = {
     {0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
     {0x05, "n", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_wide_tags, 4, NULL}};
 
+/* KLV: a value, a universal set and a local one, whose tags are the first four of
+   fz_any_tags' kind. */
+static const unsigned char fz_klv_k[3][16] = {
+    {0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 1, 1, 7, 2},
+    {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x01, 1, 1, 0x0E, 1},
+    {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 1, 1, 0x0E, 1}};
+static const cf_tlv_tag_more fz_klv_more[3] = {CF_TLV_TAG_MORE_INIT(fz_klv_k[0]),
+                                               CF_TLV_TAG_MORE_INIT(fz_klv_k[1]),
+                                               CF_TLV_TAG_MORE_INIT(fz_klv_k[2])};
+static const cf_tlv_tag      fz_klv_inner[] = {
+    {0, "t", CF_TLV_TEXT, 0, 0, CF_TLV_LIST, NULL, 0, &fz_klv_more[0]}};
+static const cf_tlv_tag fz_klv_tags[] = {
+    {0, "h", CF_TLV_HEX, 0, 0, 0, NULL, 0, &fz_klv_more[0]},
+    {0, "u", CF_TLV_NEST, 0, 0, 0, fz_klv_inner, 1, &fz_klv_more[1]},
+    {0, "s", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_any_tags, 3, &fz_klv_more[2]}};
+
 static const cf_codec* fz_free(unsigned which) {
-    static const char* const names[FZ_FREE] = {"fz-wide", "fz-ltv", "fz-tvl",
-                                               "fz-implied", "fz-packed"};
+    static const char* const names[FZ_FREE] = {"fz-wide",    "fz-ltv",    "fz-tvl",
+                                               "fz-implied", "fz-packed", "fz-klv"};
     static cf_tlv_layout     l[FZ_FREE];
     static cf_codec          c[FZ_FREE];
     static int               made = 0;
@@ -474,6 +490,13 @@ static const cf_codec* fz_free(unsigned which) {
                                       : CF_TLV_ORDER_TLV;
         l[i].tag_bits    = (i == 4) ? 3u : 0u;
         l[i].length_bits = (i == 4) ? 5u : 0u;
+        if (i == 5) {
+            l[i].kind         = CF_TLV_KLV;
+            l[i].tag_width    = 0u;
+            l[i].length_width = 0u;
+            l[i].order        = 0;
+            l[i].tags         = fz_klv_tags;
+        }
         check(cf_tlv_codec(&c[i], &l[i], &err), err.message);
     }
     made = 1;
@@ -1273,13 +1296,18 @@ static const unsigned char g_simple[] = {
     0x07, 0x04, 0x01, 0x02, 'o',  'k'};            /* inner */
 
 /* A document under each layout of fz_free, the layout's number first. */
-static const unsigned char g_free[FZ_FREE][24] = {
+static const unsigned char g_free[FZ_FREE][80] = {
     {0, 1, 0, 0, 2, 0, 0, 7, 1, 2, 0, 0, 1, 0, 0, 'x'},
     {1, 2, 1, 7, 1, 3, 2, 'a', 'b', 'c', 6, 5, 1, 3, 9, 1, 3, 8, 0, 0},
     {2, 1, 7, 1, 2, 0, 4, 1, 2, 3, 3, 0, 3, 9, 1, 0, 3, 8, 1, 0},
     {3, 1, 7, 1, 2, 3, 'a', 'b', 'c', 5, 7, 1, 7, 1, 3, 9, 3, 8},
-    {4, 0x22, 1, 7, 0x43, 'a', 'b', 'c', 0xA7, 0x61, 9, 0x61, 8, 0x22, 1, 0}};
-static const size_t g_free_n[FZ_FREE] = {16u, 20u, 20u, 18u, 16u};
+    {4, 0x22, 1, 7, 0x43, 'a', 'b', 'c', 0xA7, 0x61, 9, 0x61, 8, 0x22, 1, 0},
+    {5,    0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 1,    1,    7,    2,    0,    0,
+     0,    0,    0,    0,    1,    9,    0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 1,
+     1,    0x0E, 1,    0,    0,    0,    0,    0,    0,    11,   1,    2,    1,
+     0,    2,    3,    'a',  'b',  'c',  5,    0,    0x06, 0x0E, 0x2B, 0x34, 0x02,
+     0x01, 1,    1,    0x0E, 1,    0,    0,    0,    0,    0,    0,    0x81, 0}};
+static const size_t g_free_n[FZ_FREE] = {16u, 20u, 20u, 18u, 16u, 65u};
 
 static const char* const g_env = "# comment\n"
                                  "export SERVER__PORT=8080\n"
