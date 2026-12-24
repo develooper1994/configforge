@@ -467,7 +467,7 @@ static void test_policy(void) {
     cf_error                 err          = CF_ERROR_INIT;
     cf_builder*              b            = cf_build(NULL);
     cf_config*               c;
-    char                     why[1024];
+    static char              why[1024];
 
     policed(b, CF_TYPE_TEXT, "u.*.host", file_first);
     cf_builder_memory(b, "file", CF_RANK_USER_FILE, file, N(file));

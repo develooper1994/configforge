@@ -86,10 +86,10 @@ static void refused(const cf_def* d, const char* value, const char* words) {
 }
 
 static void test_scalar(void) {
-    cf_def     d   = port_def();
-    cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = with(&d, NULL, "7000", &err);
-    char       why[1024];
+    cf_def      d   = port_def();
+    cf_error    err = CF_ERROR_INIT;
+    cf_config*  c   = with(&d, NULL, "7000", &err);
+    static char why[1024];
 
     check(c != NULL && cf_get_int(c, "port", 0) == 7000, "a value the program takes");
     cf_config_free(c);
