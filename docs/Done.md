@@ -44,6 +44,9 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
 * **A contract for a table in a list** ([C-50](plan/C-change-2.md#c-50), D-270).
   `upstream.*.host` is defined once and holds in every element: its type, range,
   default, whether it is required, and which members there may be.
+* **Names that are no keys** ([C-51](plan/C-change-2.md#c-51), D-271). A file of
+  another program with `Label` and `creation date` is read when its source asks
+  for it, by one rule; two names that are one key are refused with both places.
 
 ## Ideas
 

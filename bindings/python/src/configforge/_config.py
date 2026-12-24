@@ -78,6 +78,10 @@ STREAM = 1 << 19
 ANY_WRITER = 1 << 18
 """A secrets or credentials directory others may write to, read all the same (D-83)."""
 
+FOLD_NAMES = 1 << 20
+"""A file or drop-in directory whose names are made into keys: `Label` is label and
+`creation date` creation_date; two that are one key are refused (D-271)."""
+
 COMPRESSED_NONE = 1 << 28
 """A file or drop-in directory that refuses compressed bytes (D-200)."""
 

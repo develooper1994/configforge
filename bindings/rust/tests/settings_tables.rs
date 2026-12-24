@@ -104,11 +104,7 @@ fn every_table_has_the_contract() {
     .iter()
     .enumerate()
     {
-        assert_eq!(
-            from(&i.to_string(), text).unwrap_err().key,
-            *key,
-            "{text}"
-        );
+        assert_eq!(from(&i.to_string(), text).unwrap_err().key, *key, "{text}");
     }
 }
 

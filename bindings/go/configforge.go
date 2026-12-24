@@ -80,6 +80,11 @@ const Optional = FileOption(C.CF_OPTIONAL)
 // Stream: a large file is read a window at a time and not whole (CF_STREAM).
 const Stream = FileOption(C.CF_STREAM)
 
+// FoldNames: the names in the file are made into keys, Label into label and
+// "creation date" into creation_date; two that are one key are refused
+// (CF_FOLD_NAMES).
+const FoldNames = FileOption(C.CF_FOLD_NAMES)
+
 // Error is the C library's one error, with the key and the source. Its
 // Error() is the message a person reads.
 type Error struct {

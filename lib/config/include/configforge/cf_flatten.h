@@ -114,6 +114,9 @@ typedef struct cf_flatten {
     /* The document's name, for a reader of the program's own that gives a
        line and no file. NULL when there is no document. */
     const char* doc;
+
+    /* CF_FOLD_NAMES (D-271): NULL, the default, takes a name as it is. */
+    struct cfi_fold* fold;
 } cf_flatten;
 
 #if CF_INTERNAL_API
@@ -148,6 +151,12 @@ CF_API size_t cf_decode_budget(size_t n);
 /* Bound what the flattener adds from now on to `bytes`, counted as
    D-82 counts them; 0 is no bound. */
 CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
+
+/* Make every name into a key from now on (D-271), the names themselves kept in
+   `work`; and, when the document is read, whether two of a table are one key
+   and no other than that: the refusal says both and where they are. */
+cf_bool cfi_flatten_fold(cf_flatten* f, cf_arena* work);
+cf_bool cfi_flatten_folded(cf_flatten* f, const char* path, cf_error* err);
 
 /* The internal ConfigForge reader adjusts TOML replay precedence. */
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,

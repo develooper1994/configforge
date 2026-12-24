@@ -800,6 +800,11 @@ static cf_bool builder_overrides_ok(cf_builder* b, const char* path, const char*
         (void)cf_error_set(
             &e, CF_E_CAPABILITY, NULL, path,
             "'%s' cannot be an overrides file: an overrides file is UTF-8", path);
+    } else if ((flags & (unsigned)CF_FOLD_NAMES) != 0u) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                           "'%s' cannot be an overrides file with CF_FOLD_NAMES: its "
+                           "names are written back as they are",
+                           path);
     } else {
         return CF_TRUE;
     }

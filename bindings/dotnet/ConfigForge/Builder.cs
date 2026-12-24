@@ -51,6 +51,11 @@ public enum FileFlags : uint
     None = 0,
     /// <summary>The file may be absent.</summary>
     Optional = 1u << 16,
+    /// <summary>A large file is read a window at a time and not whole.</summary>
+    Stream = 1u << 19,
+    /// <summary>The names in the file are made into keys: <c>Label</c> into label and
+    /// <c>creation date</c> into creation_date; two that are one key are refused.</summary>
+    FoldNames = 1u << 20,
 }
 
 /// <summary>What a key no definition names does.</summary>

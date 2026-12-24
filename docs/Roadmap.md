@@ -168,10 +168,6 @@ the plan, the library's own code first:
 
 * 🟩 **Formats a configuration is really kept in**: Apple property
   lists (binary and XML) done ([X-7](plan/X-formats.md#x-7), [X-8](plan/X-formats.md#x-8), D-143), HCL ([X-9](plan/X-formats.md#x-9), D-144), HOCON ([X-10](plan/X-formats.md#x-10), D-145) and KDL ([X-11](plan/X-formats.md#x-11), D-146) done.
-* ⬜ **Names that are no keys.** `Label`, `creation date`: a file of
-  another program has names that D-06 does not have as keys, and a
-  configuration refuses it. A source could be asked to fold them, one
-  rule for each source, two names that fold to one refused.
 * 🟩 **Fast, and without copying where it can be.** The benchmark measures
   every codec ([X-15](plan/X-formats.md#x-15), [X-16](plan/X-formats.md#x-16)), and a
   reader hands the sink text where it lies in the document when the format

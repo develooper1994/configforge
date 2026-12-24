@@ -196,6 +196,18 @@ class Reading(unittest.TestCase):
         self.assertIn("65535", str(e.exception))
         self.assertEqual(e.exception.name, "validate")
 
+    def test_names_made_into_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "job.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"Label": "a", "creation date": "b"}')
+            c = cf.Builder().file("job", rank.USER_FILE, path, flags=cf.FOLD_NAMES).create()
+            self.assertEqual((c.label, c.creation_date), ("a", "b"))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"Label": "a", "label": "b"}')
+            with self.assertRaisesRegex(cf.Error, "'Label' is the key 'label'"):
+                cf.Builder().file("job", rank.USER_FILE, path, flags=cf.FOLD_NAMES).create()
+
     def test_explain_and_derive(self):
         cfg = server_cfg()
         self.assertRegex(cfg.explain("server.port"), r"file +9443 +selected")

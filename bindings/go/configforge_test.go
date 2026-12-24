@@ -93,6 +93,21 @@ func TestOptionalFile(t *testing.T) {
 	cfg.Close()
 }
 
+func TestFoldNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "job.json")
+	if err := os.WriteFile(path, []byte(`{"creation date": "a"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := New().File("f", RankUserFile, path, FoldNames).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if s, err := cfg.Text("creation_date"); err != nil || s != "a" {
+		t.Fatalf("creation_date is %q, %v", s, err)
+	}
+}
+
 func TestTypes(t *testing.T) {
 	cfg, err := New().
 		DefineBool("debug", false).

@@ -89,6 +89,11 @@ pub const TRUSTED_DIR: u32 = sys::CF_TRUSTED_DIR;
 /// same (D-83).
 pub const ANY_WRITER: u32 = sys::CF_ANY_WRITER;
 
+/// A file or drop-in directory whose names are made into keys: `Label` is
+/// `label` and `creation date` `creation_date`; two that are one key are
+/// refused (D-271).
+pub const FOLD_NAMES: u32 = sys::CF_FOLD_NAMES;
+
 /// A file or drop-in directory that refuses compressed bytes (D-200).
 pub const COMPRESSED_NONE: u32 = sys::CF_COMPRESSED_NONE;
 

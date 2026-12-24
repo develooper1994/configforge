@@ -155,6 +155,10 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if ((codec->caps & CF_CODEC_TYPED) == 0 && s->ref != NULL) {
         cf_flatten_lists(&flat, (const cf_defset*)s->ref); /* the definitions decide */
     }
+    if ((io != NULL) && (io->folding != NULL) &&
+        !cfi_flatten_fold(&flat, io->folding)) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
+    }
     if (io != NULL) {
         io->files  = NULL;
         io->nfiles = 0;
@@ -189,7 +193,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
         cf_error_place(err, CF_REASON_TOO_LONG, 0, 0);
         return CF_FALSE;
     }
-    return CF_TRUE;
+    return cfi_flatten_folded(&flat, path, err);
 }
 
 static cf_bool source_read_in(const cf_source* s, cf_keyspace* ks,
@@ -708,11 +712,12 @@ static int file_stream(file_state* st, const cf_source* s, cf_keyspace* ks,
     if (f == NULL) {
         return -1;
     }
-    st->used     = codec;
-    st->encoding = cf_encoding_name(CF_ENCODING_UTF8);
-    in.feed      = &f->feed;
-    in.work      = work;
-    ok           = source_read_in(s, ks, codec, &in, st->path, &st->inc, &st->err);
+    st->used        = codec;
+    st->encoding    = cf_encoding_name(CF_ENCODING_UTF8);
+    in.feed         = &f->feed;
+    in.work         = work;
+    st->inc.folding = ((st->flags & CF_FOLD_NAMES) != 0u) ? work : NULL;
+    ok              = source_read_in(s, ks, codec, &in, st->path, &st->inc, &st->err);
     cfi_feed_close(&f->file);
     /* What was read is in the key space already: it cannot be read again. */
     if (cf_platform_stamp(st->path, &after) &&
@@ -770,6 +775,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     st->used           = codec;
     st->encoding       = cf_encoding_name(enc);
     st->inc.flags      = st->flags;
+    st->inc.folding    = ((st->flags & CF_FOLD_NAMES) != 0u) ? bytes : NULL;
     st->inc.own        = st->codecs;
     st->inc.nown       = st->ncodecs;
     st->inc.unpackers  = st->unpackers.list;

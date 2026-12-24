@@ -666,7 +666,7 @@ cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* c
                        cf_bool* default_used, cf_error* err);
 
 /* Whether d is the length of a list of tables: "upstream.count". */
-CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
+CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
 
 /* The three steps of a contract for tables in lists, run where ds->tables is
    set: before the contract, before arrays are cut, and after. */

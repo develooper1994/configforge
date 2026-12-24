@@ -345,6 +345,24 @@ mod tests {
     }
 
     #[test]
+    fn names_are_made_into_keys() {
+        let path = std::env::temp_dir().join(format!("cf_fold_{}.json", std::process::id()));
+        std::fs::write(&path, r#"{"creation date": "a"}"#).unwrap();
+        let cfg = Builder::new()
+            .file(
+                "f",
+                rank::USER_FILE,
+                path.to_str().unwrap(),
+                crate::FOLD_NAMES,
+                None,
+            )
+            .create()
+            .unwrap();
+        assert_eq!(cfg.text("creation_date").unwrap(), "a");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
     fn a_document_is_any_type() {
         let cfg = file("a.json", DOC).create().unwrap();
         let app: App = cfg.deserialize().unwrap();

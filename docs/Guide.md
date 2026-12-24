@@ -1789,6 +1789,29 @@ the same bytes on every run; two with the same content and another order of
 keys do not. A digest of the file is a digest of that file, and
 `cf_fingerprint` is the one of the content.
 
+### A file with names that are no keys
+
+A key has small letters, digits, `_` and `-`. The file of another program may
+have `Label` or `creation date`, and is refused. Ask for its names to be made
+into keys:
+
+```c
+cf_builder_file(b, "launchd", CF_RANK_SYS_FILE, "job.plist", NULL, CF_FOLD_NAMES);
+```
+
+There is one rule: a letter A to Z is a small one, and what a key cannot have is
+`_`, one for as many as stand together. `Label` is `label`, `creation date` is
+`creation_date`, `Size (MB)` is `size_mb_`; `ServerPort` is `serverport`, for
+where a word begins is not guessed. A dot is between two tables, as it is
+without the flag.
+
+Two names of one table that are one key are refused, with both and where each
+is: `job.plist:3:5: 'Label' is the key 'label', and so is 'label' at
+job.plist:9:5`. For a table the place is its first value's. The flag is for a
+file, a document in memory and a drop-in directory, each for itself, and what a
+file includes is read by the file's rule. An overrides file cannot have it: its
+names are written back as they are.
+
 ### Reading a large file
 
 A file source is read whole, and its bytes are given back when its keys have

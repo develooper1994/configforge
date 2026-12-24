@@ -74,6 +74,22 @@ public class BuilderTests
         Assert.NotEqual(0, e.Code);
     }
 
+    [Fact]
+    public void NamesMadeIntoKeys()
+    {
+        string path = $"cf-{Guid.NewGuid():N}.json";
+        File.WriteAllText(path, "{\"creation date\": \"a\"}");
+        try
+        {
+            using Config c = new Builder().File("f", Rank.UserFile, path, FileFlags.FoldNames).Create();
+            Assert.Equal("a", c.GetText("creation_date"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // Not one of the five: the members after the inline store (line,
     // column, reason) are where the layout read from the library's limits
     // could go wrong, and a parse error is the one that fills them.
