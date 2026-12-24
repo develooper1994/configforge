@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "codec_output.h"
+#include "../say.h"
 
 /* The words a message is made of. */
 typedef struct cv_say {
@@ -197,21 +198,24 @@ static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, in
     size_t findings;
 
     if (rc == 1) {
-        fprintf(stderr, "codec: %s\n", err->message);
+        fputs("codec: ", stderr);
+        tool_line(stderr, err->message);
         return 1;
     }
     if (rc == 2) {
         if (err->code == CF_E_MEMORY) {
             fprintf(stderr, "codec: out of memory\n");
         } else {
-            fprintf(stderr, "codec: %s %s\n", a->in, err->message);
+            fprintf(stderr, "codec: %s ", a->in);
+            tool_line(stderr, err->message);
         }
         return 2;
     }
     codec_notes(k->cmd, k->target, from, a->in);
     findings = codec_losses(k->cmd, k->target, res);
     if (rc == 3) {
-        fprintf(stderr, "%s: %s\n", k->cmd, err->message);
+        fprintf(stderr, "%s: ", k->cmd);
+        tool_line(stderr, err->message);
         return 3;
     }
     if (a->strict && findings > 0) {

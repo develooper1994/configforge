@@ -42,6 +42,7 @@
 /* IWYU pragma: end_exports */
 #include "configforge/cf_explain.h"
 #include "configforge/cf_iterate.h"
+#include "configforge/cf_fields.h"
 #include "configforge/cf_report.h"
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
@@ -1117,6 +1118,13 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
 /* Guarantee: strong. The configuration is untouched; the size needed is returned and
  * `buf` is the caller's. */
 CF_API size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap);
+
+/* Where the value `key` has was set, as every message of this library says it:
+ * "app.toml:3:8", "MYAPP_PORT", or the source's name when it has no places of
+ * its own. For a program's own refusal of a value it converts itself. NULL when
+ * the key has no value; the text is the configuration's and lives as long.
+ * Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 5) const char* cf_where(const cf_config* c, const char* key);
 
 /* The same chain as JSON, for an administration endpoint or a tool:
    cf_report_key_write says what it holds. CF_REPORT_BLIND is what an

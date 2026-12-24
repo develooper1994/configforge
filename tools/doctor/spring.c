@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "adapters.h"
+#include "../say.h"
 
 #define SPRING_SOURCES CF_MAX_SOURCES
 
@@ -317,9 +318,10 @@ int doctor_import_spring(int argc, char** argv) {
     sink.ctx          = &s;
     sink.reserve_text = spring_reserve_text;
     if (!cf_codec_decode(json, &blob, &sink, &err) || s.failed) {
-        fprintf(stderr, "doctor: %s\n",
-                (err.message[0] != '\0') ? err.message
-                                         : "stdin is not /actuator/env output");
+        fputs("doctor: ", stderr);
+        tool_line(stderr, (err.message[0] != '\0')
+                              ? err.message
+                              : "stdin is not /actuator/env output");
         cf_arena_free(s.ar);
         return 2;
     }

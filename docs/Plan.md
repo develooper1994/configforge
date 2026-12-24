@@ -442,30 +442,30 @@ of a card's CI.
 | 137 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | done (a57d449e) |
 | 138 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | done (a57d449e) |
 | 139 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.2.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | done (ccff2a2f) |
-| 140 | [Y-51](plan/Y-asked.md#y-51) Python: `load(Settings)` from a plain dataclass (D-256) | 2.5.0 | medium | nothing | open |
-| 141 | [Y-52](plan/Y-asked.md#y-52) Rust: `load::<Settings>`, nested structs and serde as a feature (D-256) | 2.5.0 | large | nothing | open |
-| 142 | [Y-53](plan/Y-asked.md#y-53) C++: `cf::load<Settings>` and one field list (D-256) | 2.5.0 | medium | nothing | open |
-| 143 | [Y-54](plan/Y-asked.md#y-54) Go: `Load(&s)` from struct tags (D-256) | 2.5.0 | medium | nothing | open |
-| 144 | [Y-55](plan/Y-asked.md#y-55) .NET: `Load<T>()` and a configuration provider (D-256) | 2.5.0 | medium | nothing | open |
-| 145 | [Y-56](plan/Y-asked.md#y-56) C: a struct filled from one table, `cf_load` (D-256) | 2.5.0 | medium | nothing | open |
+| 140 | [Y-51](plan/Y-asked.md#y-51) Python: `load(Settings)` from a plain dataclass (D-256) | 2.5.0 | medium | nothing | done (8c2861cc) |
+| 141 | [Y-52](plan/Y-asked.md#y-52) Rust: `load::<Settings>`, nested structs and serde as a feature (D-256) | 2.5.0 | large | nothing | done (7e814baa) |
+| 142 | [Y-53](plan/Y-asked.md#y-53) C++: `cf::load<Settings>` and one field list (D-256) | 2.5.0 | medium | nothing | done (7e5c05fe) |
+| 143 | [Y-54](plan/Y-asked.md#y-54) Go: `Load(&s)` from struct tags (D-256) | 2.5.0 | medium | nothing | done (a8b24f22) |
+| 144 | [Y-55](plan/Y-asked.md#y-55) .NET: `Load<T>()` and a configuration provider (D-256) | 2.5.0 | medium | nothing | done (70e99b63) |
+| 145 | [Y-56](plan/Y-asked.md#y-56) C: a struct filled from one table, `cf_load` (D-256) | 2.5.0 | medium | nothing | done (0ad9c69a) |
 | 146 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.2.0 | large | nothing | done (21696c95723979eb1b3addf6948147c51f2a8197) |
-| 147 | [X-2](plan/X-formats.md#x-2) BSON | 2.5.0 | large | [X-1](plan/X-formats.md#x-1) | open |
-| 148 | [X-3](plan/X-formats.md#x-3) UBJSON | 2.5.0 | medium | [X-2](plan/X-formats.md#x-2), [X-2](plan/X-formats.md#x-2) | waits: [X-2](plan/X-formats.md#x-2) |
-| 149 | [X-4](plan/X-formats.md#x-4) Smile | 2.5.0 | large | [X-3](plan/X-formats.md#x-3) | waits: [X-3](plan/X-formats.md#x-3) |
-| 150 | [X-5](plan/X-formats.md#x-5) Amazon Ion (binary): reader, read only | 2.5.0 | large | [X-4](plan/X-formats.md#x-4) | waits: [X-4](plan/X-formats.md#x-4) |
-| 151 | [X-6](plan/X-formats.md#x-6) Bencode, read only | 2.5.0 | medium | [X-5](plan/X-formats.md#x-5) | waits: [X-5](plan/X-formats.md#x-5) |
-| 152 | [X-7](plan/X-formats.md#x-7) Property lists, the binary form (bplist00) | 2.5.0 | large | [X-6](plan/X-formats.md#x-6), [X-1](plan/X-formats.md#x-1) | waits: [X-6](plan/X-formats.md#x-6) |
-| 153 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | waits: [X-7](plan/X-formats.md#x-7) |
-| 154 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | waits: [X-8](plan/X-formats.md#x-8) |
-| 155 | [X-10](plan/X-formats.md#x-10) HOCON, without substitutions and includes | 2.5.0 | large | [X-9](plan/X-formats.md#x-9) | waits: [X-9](plan/X-formats.md#x-9) |
-| 156 | [X-11](plan/X-formats.md#x-11) KDL (version 2) | 2.5.0 | large | [X-10](plan/X-formats.md#x-10) | waits: [X-10](plan/X-formats.md#x-10) |
+| 147 | [X-2](plan/X-formats.md#x-2) BSON | 2.5.0 | large | [X-1](plan/X-formats.md#x-1) | done (ef9c9a50) |
+| 148 | [X-3](plan/X-formats.md#x-3) UBJSON | 2.5.0 | medium | [X-2](plan/X-formats.md#x-2), [X-2](plan/X-formats.md#x-2) | done (04ca9d9f) |
+| 149 | [X-4](plan/X-formats.md#x-4) Smile | 2.5.0 | large | [X-3](plan/X-formats.md#x-3) | done (25c73d75) |
+| 150 | [X-5](plan/X-formats.md#x-5) Amazon Ion (binary): reader, read only | 2.5.0 | large | [X-4](plan/X-formats.md#x-4) | done (0af7d821) |
+| 151 | [X-6](plan/X-formats.md#x-6) Bencode, read only | 2.5.0 | medium | [X-5](plan/X-formats.md#x-5) | done (715dfab8) |
+| 152 | [X-7](plan/X-formats.md#x-7) Property lists, the binary form (bplist00) | 2.5.0 | large | [X-6](plan/X-formats.md#x-6), [X-1](plan/X-formats.md#x-1) | done (fb5e22cc) |
+| 153 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | done (fb5e22cc) |
+| 154 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | done (9fdec6fa) |
+| 155 | [X-10](plan/X-formats.md#x-10) HOCON, without substitutions and includes | 2.5.0 | large | [X-9](plan/X-formats.md#x-9) | done (2c88dd7a) |
+| 156 | [X-11](plan/X-formats.md#x-11) KDL (version 2) | 2.5.0 | large | [X-10](plan/X-formats.md#x-10) | done (c6d2f9d8) |
 | 157 | [X-12](plan/X-formats.md#x-12) TLV as the standards have it: DER, SIMPLE-TLV, EMV and KLV | 2.2.0 | large | nothing | done (152cf97e4ca22936e32c9c5a33199499eb4c7040) |
-| 158 | [X-13](plan/X-formats.md#x-13) TLV as devices write it: field order, widths, an implied length, a packed head | 2.5.0 | large | [X-12](plan/X-formats.md#x-12) | open |
-| 159 | [X-14](plan/X-formats.md#x-14) Formats bound to a schema: Avro's container, and what the rest waits on | 2.5.0 | large | [X-13](plan/X-formats.md#x-13) | waits: [X-13](plan/X-formats.md#x-13) |
-| 160 | [X-15](plan/X-formats.md#x-15) The benchmark learns the binary formats: MiB/s for each codec | 2.5.0 | medium | [X-1](plan/X-formats.md#x-1), [X-7](plan/X-formats.md#x-7) | waits: [X-7](plan/X-formats.md#x-7) |
-| 161 | [X-16](plan/X-formats.md#x-16) The benchmark learns the text formats and the read-only ones | 2.5.0 | medium | [X-15](plan/X-formats.md#x-15), [X-8](plan/X-formats.md#x-8), [X-11](plan/X-formats.md#x-11), [X-5](plan/X-formats.md#x-5), [X-14](plan/X-formats.md#x-14) | waits: [X-15](plan/X-formats.md#x-15) |
-| 162 | [X-17](plan/X-formats.md#x-17) Text handed to the sink where it lies | 2.5.0 | large | [X-16](plan/X-formats.md#x-16), P-1 | waits: [X-16](plan/X-formats.md#x-16) |
-| 163 | [X-22](plan/X-formats.md#x-22) `cf_schema_codec`: the interface, and Protobuf through a descriptor set | 2.5.0 | large | [X-14](plan/X-formats.md#x-14) | parked: steps are written when the card opens |
+| 158 | [X-13](plan/X-formats.md#x-13) TLV as devices write it: field order, widths, an implied length, a packed head | 2.5.0 | large | [X-12](plan/X-formats.md#x-12) | done (f45a2a1b) |
+| 159 | [X-14](plan/X-formats.md#x-14) Formats bound to a schema: Avro's container, and what the rest waits on | 2.5.0 | large | [X-13](plan/X-formats.md#x-13) | done (0916684e) |
+| 160 | [X-15](plan/X-formats.md#x-15) The benchmark learns the binary formats: MiB/s for each codec | 2.5.0 | medium | [X-1](plan/X-formats.md#x-1), [X-7](plan/X-formats.md#x-7) | done (b7635cbe) |
+| 161 | [X-16](plan/X-formats.md#x-16) The benchmark learns the text formats and the read-only ones | 2.5.0 | medium | [X-15](plan/X-formats.md#x-15), [X-8](plan/X-formats.md#x-8), [X-11](plan/X-formats.md#x-11), [X-5](plan/X-formats.md#x-5), [X-14](plan/X-formats.md#x-14) | done (b7635cbe) |
+| 162 | [X-17](plan/X-formats.md#x-17) Text handed to the sink where it lies | 2.5.0 | large | [X-16](plan/X-formats.md#x-16), P-1 | done (20f9d746) |
+| 163 | [X-22](plan/X-formats.md#x-22) `cf_schema_codec`: the interface, and Protobuf through a descriptor set | 2.5.0 | large | [X-14](plan/X-formats.md#x-14) | done (9e250cf7) |
 | 164 | [X-23](plan/X-formats.md#x-23) Thrift (binary and compact protocols) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 165 | [X-24](plan/X-formats.md#x-24) FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 166 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
@@ -539,15 +539,15 @@ of a card's CI.
 | 234 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
 | 235 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | done (603eda5a) |
 | 236 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
-| 237 | [L-35](plan/L-tools-2.md#l-35) The MISRA backlog that grew since v2.0.0, worked down | 2.5.0 | large | nothing | open |
+| 237 | [L-35](plan/L-tools-2.md#l-35) The MISRA backlog that grew since v2.0.0, worked down | 2.6.0 | large | nothing | open |
 | 238 | [C-40](plan/C-edit.md#c-40) Shared outer-document paths and Edit plans | 2.4.0 | medium | nothing | done (12923f5f) |
 | 239 | [C-41](plan/C-edit.md#c-41) Combine typed documents with explicit conflict policy | 2.4.0 | medium | [C-40](plan/C-edit.md#c-40) | done (12923f5f) |
 | 240 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.4.0 | medium | [C-41](plan/C-edit.md#c-41) | done (12923f5f) |
 | 241 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | done (12923f5f) |
-| 242 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | open |
-| 243 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | open |
-| 244 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.5.0 | small | [C-42](plan/C-edit.md#c-42) | parked: promote only with a distinct user workflow |
-| 245 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.5.0 | small | [C-44](plan/C-edit.md#c-44) | parked: promote only with a distinct user workflow |
+| 242 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (46fd0446) |
+| 243 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (39b5fa01) |
+| 244 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.6.0 | small | [C-42](plan/C-edit.md#c-42) | parked: promote only with a distinct user workflow |
+| 245 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.6.0 | small | [C-44](plan/C-edit.md#c-44) | parked: promote only with a distinct user workflow |
 | 246 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | parked: needs a confirmed embedded-document workflow |
 | 247 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.4.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
 | 248 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |

@@ -62,8 +62,7 @@ if("${with}" STREQUAL "not GNU")
   file(REMOVE_RECURSE "${WORK}")
   return()
 endif()
-set(want cbor_emit.c.o ini_emit.c.o json_emit.c.o msgpack_emit.c.o
-         toml_emit.c.o yaml_emit.c.o)
+set(want bson_emit.c.o cbor_emit.c.o ini_emit.c.o json_emit.c.o msgpack_emit.c.o smile_emit.c.o toml_emit.c.o ubjson_emit.c.o yaml_emit.c.o)
 if(NOT "${with}" STREQUAL "${want}")
   message(FATAL_ERROR "emit_apart: with cf_emit the library holds "
                       "'${with}', not '${want}'")

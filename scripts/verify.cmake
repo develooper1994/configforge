@@ -1354,6 +1354,21 @@ foreach(x ${EXTRA})
     # malformed items are in scripts/check/conformance.py (D-141).
     set(url_msgpack-test-suite https://github.com/kawanet/msgpack-test-suite)
     set(commit_msgpack-test-suite e04f6edeaae589c768d6b70fcce80aa786b7800e)
+    # The bson-corpus of the MongoDB specifications (D-142).
+    set(url_specifications https://github.com/mongodb/specifications)
+    set(commit_specifications 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d)
+    # Amazon Ion's own tests, of which the binary ones are read (D-142).
+    set(url_ion-tests https://github.com/amazon-ion/ion-tests)
+    set(commit_ion-tests 2635ef953324c496f300ecc684c3578d3086dd10)
+    # HashiCorp's own tests of HCL (D-144).
+    set(url_hcl https://github.com/hashicorp/hcl)
+    set(commit_hcl 94e232b58b12531a80299e3aa7566f345e17c21b)
+    # The JVM's reader of HOCON and its tests (D-145).
+    set(url_lightbend_config https://github.com/lightbend/config)
+    set(commit_lightbend_config a9e5a9d1c6c9e73a520628a0d30ac92eb41a66d7)
+    # KDL's specification and its cases (D-146).
+    set(url_kdl-org_kdl https://github.com/kdl-org/kdl)
+    set(commit_kdl-org_kdl 89c1087d5e7f530de328f18b6a0fad54ca8ea227)
     foreach(
       sname
       JSONTestSuite
@@ -1361,7 +1376,12 @@ foreach(x ${EXTRA})
       yaml-test-suite-data
       json5-tests
       cbor-test-vectors
-      msgpack-test-suite)
+      msgpack-test-suite
+      specifications
+      ion-tests
+      hcl
+      lightbend_config
+      kdl-org_kdl)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")

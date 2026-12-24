@@ -6,6 +6,7 @@
 #include "codec.h"
 #include "edit_out.h"
 #include "edit_tree.h"
+#include "../say.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -90,7 +91,8 @@ static int cb_read(const char* path, const cf_codec* target, cf_arena* ar,
     rc = (with != NULL) ? cv_read_beside(with, &blob, codec, t, &err)
                         : cv_read(ar, &blob, codec, t, &err);
     if (rc != 0) {
-        fprintf(stderr, "%s: %s\n", cb_cmd, err.message);
+        fprintf(stderr, "%s: ", cb_cmd);
+        tool_line(stderr, err.message);
     }
     return rc;
 }

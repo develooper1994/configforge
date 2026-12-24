@@ -15,6 +15,7 @@
 
 #if CF_WITH_COMPRESS
 #include "configforge/cf_compress.h"
+#include "../say.h"
 
 /* The built-in method that `path`, or the `n` bytes at `p`, name. */
 static const cf_unpacker* pk_find(const char* p, size_t n, const char* path) {
@@ -74,7 +75,8 @@ int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
     }
     if (!cf_unpack(u, NULL, (const unsigned char*)blob->p, blob->n, ar, &made, &blob->n,
                    &err)) {
-        fprintf(stderr, "codec: %s: %s\n", path, err.message);
+        fprintf(stderr, "codec: %s: ", path);
+        tool_line(stderr, err.message);
         codec_report(&err);
         return (err.code == CF_E_CAPABILITY || err.code == CF_E_MEMORY) ? 2 : 1;
     }
@@ -129,7 +131,8 @@ int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n) {
         return 0;
     }
     if (!cf_pack(pk_packer(method), NULL, in, *n, ar, &made, n, &err)) {
-        fprintf(stderr, "codec: %s\n", err.message);
+        fputs("codec: ", stderr);
+        tool_line(stderr, err.message);
         return 2;
     }
     *p = (const char*)made;

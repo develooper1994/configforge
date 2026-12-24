@@ -4,8 +4,8 @@ name: bench
 # on a pull request writes anything:
 #
 #  * when ci has succeeded on a push to main: the quick run of that push
-#    (the artifact bench-quick of ci's job bench-gate) is added to the
-#    branch bench-history;
+#    (the artifact bench-quick of ci's job bench-gate, from the full run of
+#    the same tree) is added to the branch bench-history;
 #  * every Sunday, and by hand: the full comparison, every library and every
 #    document, under GCC and Clang, and the same added to bench-history.
 #
@@ -116,13 +116,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      # Only a full run counts instructions, and a push to main is seldom one: a
+      # merge has the tree its second parent was fully run with.
+      - name: Find the run that counted this tree
+        id: counted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: bash scripts/bench/counted_run.sh "$HEAD" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.counted.outputs.run != ''
         with:
           name: bench-quick
           path: ${{ runner.temp }}/bench-quick-results
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.counted.outputs.run }}
           github-token: ${{ github.token }}
       - name: Check the results, then add them to the branch
+        if: steps.counted.outputs.run != ''
         run: |
           report="$RUNNER_TEMP/bench-quick-results/bench-quick.json"
           if [[ ! -f "$report" || -L "$report" ]]; then

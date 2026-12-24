@@ -143,6 +143,27 @@ internal static partial class Native
     internal static unsafe partial nuint cf_explain(ConfigHandle c, string key, byte* buf,
                                                     nuint cap);
 
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_define(IntPtr b, IntPtr def);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_unit_duration_get();
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr cf_where(ConfigHandle c, string key);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_iter_keys(NativeIter* it, ConfigHandle c, IntPtr prefix);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_iter_next(NativeIter* it);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_defs(ConfigHandle c);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial IntPtr cf_defset_list(IntPtr defs, byte* key, nuint length);
+
     internal static string Text(IntPtr p) => Marshal.PtrToStringUTF8(p) ?? "";
 
     /// <summary><paramref name="s"/> itself. A C text ends at its first NUL,
@@ -257,6 +278,89 @@ internal sealed unsafe class ErrorBuffer : IDisposable
     }
 }
 
+/// <summary>cf_value: a type, then a union of the values.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeValue
+{
+    internal const int Bool = 1, Int = 2, Real = 3, Text = 4;
+
+    internal int Type;
+    internal NativeUnion U;
+}
+
+[StructLayout(LayoutKind.Explicit)]
+internal struct NativeUnion
+{
+    [FieldOffset(0)] internal int B;
+    [FieldOffset(0)] internal long I;
+    [FieldOffset(0)] internal double R;
+    [FieldOffset(0)] internal NativeText T;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeText
+{
+    internal IntPtr Pointer;
+    internal nuint Length;
+}
+
+/// <summary>cf_def up to its integer range. The ends of a real range follow
+/// where the library has reals, then <see cref="NativeDefTail"/>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeDefHead
+{
+    internal nuint Size;
+    internal int Type;
+    internal IntPtr Key;
+    internal uint Flags;
+    internal int OnInvalid;
+    internal IntPtr Description;
+    internal IntPtr ReplacedBy;
+    internal int HasDefault;
+    internal NativeValue Default;
+    internal int HasRange;
+    internal long Low;
+    internal long High;
+}
+
+/// <summary>The rest of cf_def as 2.5 has it.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeDefTail
+{
+    internal nuint MinLength;
+    internal nuint MaxLength;
+    internal IntPtr Allowed;
+    internal IntPtr Aliases;
+    internal IntPtr Policy;
+    internal int ListMode;
+    internal byte ListSeparator;
+    internal IntPtr ListDefaults;
+    internal nuint ListDefaultCount;
+    internal IntPtr Unit;
+    internal IntPtr Migrate;
+    internal IntPtr MigrateUser;
+    internal IntPtr MigrateFromKey;
+    internal IntPtr MigrateFrom;
+    internal IntPtr MigrateFromUser;
+}
+
+/// <summary>cf_iter, which the caller allocates.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct NativeIter
+{
+    internal IntPtr Config;
+    internal IntPtr Prefix;
+    internal nuint PrefixLength;
+    internal nuint Position;
+    internal int Children;
+    internal byte* Key;
+    internal nuint KeyLength;
+    internal byte* Name;
+    internal nuint NameLength;
+    internal NativeValue* Value;
+    internal IntPtr Reserved0, Reserved1, Reserved2, Reserved3;
+}
+
 /// <summary>What the C side borrows - texts, argv, pair arrays - kept until
 /// the configuration that may point into it is freed.</summary>
 internal sealed class Pins
@@ -285,6 +389,15 @@ internal sealed class Pins
         }
         Marshal.WriteIntPtr(a, values.Count * IntPtr.Size, IntPtr.Zero);
         return a;
+    }
+
+    /// <summary>Zeroed room of <paramref name="size"/> bytes.</summary>
+    internal unsafe IntPtr Room(int size)
+    {
+        IntPtr p = Marshal.AllocCoTaskMem(size);
+        items.Add(p);
+        new Span<byte>((void*)p, size).Clear();
+        return p;
     }
 
     /// <summary>Takes over another set's items.</summary>

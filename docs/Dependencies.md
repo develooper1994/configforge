@@ -120,10 +120,13 @@ system, no generated header, no options.
 | cc 1.11.1, with find-msvc-tools 0.1.15 and shlex 2.0.1 (crates.io, pinned with their checksums in `bindings/rust/Cargo.lock`) | MIT OR Apache-2.0 | the Rust crate's build only (D-70): `build.rs` compiles the C sources with it; cargo runs `--locked` |
 | .NET 8 SDK (`dotnet`) | MIT | `bindings/dotnet` (M-3, D-172): `dotnet.test` in a shared build builds the assembly and runs its tests; not linked, and the library builds without it |
 | Microsoft.NET.Test.Sdk 17.11.1, xunit 2.9.2, xunit.runner.visualstudio 2.8.2 (NuGet, pinned with their hashes in `bindings/dotnet/ConfigForge.Tests/packages.lock.json`) | MIT, Apache-2.0, Apache-2.0 | the .NET binding's tests only; `dotnet.test` restores in locked mode. The assembly itself has no package dependency |
+| Microsoft.Extensions.Configuration 8.0.0, and for the tests Microsoft.Extensions.DependencyInjection and Microsoft.Extensions.Options.ConfigurationExtensions 8.0.0 (NuGet, pinned with their hashes in the projects' `packages.lock.json`) | MIT | the assembly `ConfigForge.Extensions.Configuration` alone, a provider of .NET's own configuration (Y-55); `ConfigForge` itself does not need it |
 | Go 1.21 or later (`go`, `gofmt`) | BSD-3-Clause | `bindings/go` (M-1, D-171): `go.test` under `-DCF_GO=ON` writes the amalgamation and runs `gofmt`, `go vet` and `go test`; not linked into the library, and the library builds without it. The package has no module dependency |
 | GNU binutils: `nm`, `objdump`, `size` | GPL-3.0-or-later | `gate.symbols`, `gate.abi`, library size measurements |
 | JSONTestSuite, toml-test, yaml-test-suite, json5-tests, cbor-test-vectors (test data, fetched and never vendored) | MIT, MIT, MIT, MIT, none stated | `EXTRA=conformance` (tier 2): each reader against its standard's own suite (`docs/Conformance.md`); the documents are read, never run |
 | json5 0.17.3 (PyPI, pinned by `setup.sh` in its Python environment, `/opt/cf-tools`) | Apache-2.0 | `EXTRA=conformance`: the reference reader JSON5's values are compared with; without it that column is skipped |
+| fastavro 1.14.0 (PyPI) | MIT | `scripts/check/avro_fixtures.py`, run by hand to write `tests/conformance/avro_values.json`; neither the build nor a test runs it |
+| protobuf 7.37.1 and grpcio-tools 1.86.1 (PyPI) | BSD-3-Clause, Apache-2.0 | `scripts/check/protobuf_fixtures.py`, run by hand to write `lib/config/tests/protobuf_vectors.h`; neither the build nor a test runs it |
 
 The serialization SDK provides a second first-party CMake package,
 `ConfigForgeSerialize`. Its installed-consumer test uses `find_package`

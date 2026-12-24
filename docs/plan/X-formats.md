@@ -119,9 +119,9 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-1 (its wiring, its test shape, D-141's six points).
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (ef9c9a50)
 * **decided**: Every item of X-1 holds with the names changed: option `CF_WITH_BSON`, `lib/serialize/src/bson.c`, `cf_codec_bson`, `"bson"`, `".bson"`, test `test_bson.c`, fuzz number 16 (`all_readers` after `msgpack`).
-  * **Top.** The BSON document itself: `int32` total length (little-endian, counting itself and the final `00`), elements, `00`. The length must equal the bytes given ("the length says <n> bytes, the document has <m>", `CF_REASON_SYNTAX`); nothing follows. An element is a type byte, a `cstring` name (UTF-8 checked), the value.
+  * **Top.** The BSON document itself: `int32` total length (little-endian, counting itself and the final `00`), elements, `00`. The length must equal the bytes given ("the length says <n> bytes, the document has <m>", `CF_REASON_SYNTAX`); nothing follows. (Built otherwise, and why: a length past the bytes is `CF_REASON_TRUNCATED`, "a length of <n> bytes, <m> bytes are left", found when the bytes run out, so that a stream and a document in memory are refused alike; bytes after the length are "data after the document", as every binary reader here says.) An element is a type byte, a `cstring` name (UTF-8 checked), the value.
   * **Read**, by type byte: `01` double (Infinity and NaN as the text, D-62); `02` string (`int32` length counting the closing `00`, UTF-8; the last byte must be `00`; a NUL inside is held, as `CF_HOLDS_NUL` says; a length of 0 is "a string of length 0", `CF_REASON_SYNTAX`); `03` document (a table); `04` array (a document whose names must be "0", "1", ... in order: any other name is refused "an array element named <name>, expected <k>", `CF_REASON_SYNTAX`); `08` boolean (`00` or `01`, else "a boolean of <n>", `CF_REASON_SYNTAX`); `0A` null; `10` int32; `12` int64.
   * **Refused by name** (`CF_REASON_UNSUPPORTED`, "<kind>, which a configuration has no type for"): `05` binary, `06` undefined, `07` ObjectId, `09` UTC datetime, `0B` regular expression, `0C` DBPointer, `0D` JavaScript, `0E` symbol, `0F` JavaScript with scope, `11` timestamp, `13` Decimal128, `FF` min key, `7F` max key; any other byte "an unknown element type <n>" (`CF_REASON_SYNTAX`). Rejected: reading ObjectId or datetime as text (an encoding nobody asked for, D-91).
   * **Duplicate names** are read, the later winning (D-91, D-141). **Places**: `<file>, byte <n>`, n the offset of the element's type byte.
@@ -145,7 +145,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-2 (it appends to D-142, which X-2 creates)
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (04ca9d9f)
 * **decided**: Names: `CF_WITH_UBJSON`, `ubjson.c`, `cf_codec_ubjson`, `"ubjson"`, `".ubj"`, `test_ubjson.c`, fuzz number 17.
   * **Read**: markers `Z` null, `T` and `F`, `i` int8, `U` uint8, `I` int16, `l` int32, `L` int64 (big-endian), `d` float32, `D` float64, `C` char (one byte below 0x80, read as text of that byte), `S` string (its length is an integer with its marker, then UTF-8), `[` array and `{` object. An object's key is a length (an integer with its marker) and its bytes, no `S`. The optimized containers are read: `$` type with `#` count (`[$U#i5` ...) and `#` count alone. `N` (no-op) is read past wherever a value could begin. `$` without `#` is refused "a container type without a count" (`CF_REASON_SYNTAX`). **Refused by name**: `H` ("a high-precision number, which a configuration has no type for", `CF_REASON_UNSUPPORTED`); a negative length ("a negative length", `CF_REASON_SYNTAX`); a count of items past the bytes left (every item takes a byte); in a `$Z`, `$T` or `$F` container, whose items take no byte, a count past 65536 ("a count of <n>", `CF_REASON_TOO_LONG`). A `$i` array of integers is read as an array of integers.
   * **Top**: an object, then nothing. **Duplicate keys** read, later wins. **Places**: byte offsets. **Detection: none**: an UBJSON document begins with `{` as JSON's does (`detect.c:168`), so it is chosen by name; `test_detect.c` pins that `7b 69 01 61 ...` is not claimed as UBJSON.
@@ -167,7 +167,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-3
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (25c73d75)
 * **decided**: Names: `CF_WITH_SMILE`, `smile.c`, `cf_codec_smile`, `"smile"`, `".smile"`, `test_smile.c`, fuzz number 18.
   * **Header**: `3a 29 0a` then a flags byte: version in the high nibble (must be 0, else "a Smile version of <n>", `CF_REASON_UNSUPPORTED`), bit 0 shared key names, bit 1 shared string values, bit 2 raw binary allowed; bit 3 must be 0. An optional end mark `ff` after the document is read and nothing may follow it.
   * **Read, by a table.** The reader is a loop over one `static const` table of 256 entries in `smile.c` (token kind and length class), which the worker transcribes from the specification's token-class sections; a test walks all 256 bytes and requires each to be a defined token or refused "an unused byte <n>" (`CF_REASON_SYNTAX`). Values: empty string, null, false, true, int32 and int64 (zigzag VInt), floats of 32 and 64 bits in Smile's 7-bit packing (5 and 10 bytes), tiny, short and long ASCII and Unicode strings, shared string back-references, start and end of object and array. Keys: short and long names, shared name back-references, end marker. **Refused by name**: BigInteger ("an integer past 64 bits signed", `CF_REASON_NUMBER_RANGE`), BigDecimal, raw binary and 7-bit binary ("a byte string, which a configuration has no type for"). A back-reference to an entry not yet seen: "a reference to the shared name <n>, which has not been seen" (`CF_REASON_SYNTAX`).
@@ -192,7 +192,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-4
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (0af7d821)
 * **decided**: Names: `CF_WITH_ION`, `ion.c`, `cf_codec_ion`, `"ion"`, `".ion"`, `test_ion.c`, fuzz number 19; caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS | CF_CODEC_BINARY` (no WRITE).
   * **Start**: the version marker `e0 01 00 ea` ("an Ion document begins with its version marker", `CF_REASON_SYNTAX`); another version "an Ion version of <a>.<b>" (`CF_REASON_UNSUPPORTED`). Then, at top level, zero or more local symbol tables (a struct annotated with `$ion_symbol_table`, symbol 3), then exactly one struct, then nothing. A table's `symbols` list adds ids from 10; `imports` of a shared table is refused "a shared symbol table import" (`CF_REASON_UNSUPPORTED`), and `imports: $ion_symbol_table` (appending) is read. System symbols 1 to 9 are the specification's fixed table. A symbol id past the table: "a symbol <n>, which no table defines" (`CF_REASON_SYNTAX`).
   * **Read**, by type nibble: 0 null (every typed null `0f`...`ff` is null), 1 bool, 2 positive int, 3 negative int (magnitude up to 8 bytes; more "an integer past 64 bits signed", `CF_REASON_NUMBER_RANGE`), 4 float (4 or 8 bytes; length 0 is zero), 7 symbol (read as its text), 8 string, 11 list, 13 struct (field names are symbol ids; a length nibble of 1 marks a sorted struct and a VarUInt length follows: read), 14 annotation wrapper (annotations are read past, except `$ion_symbol_table` at top level; recorded in D-142). **Refused by name** (`CF_REASON_UNSUPPORTED`, "<kind>, which a configuration has no type for"): 5 decimal, 6 timestamp, 9 clob, 10 blob, 12 S-expression; 15 "a reserved type nibble" (`CF_REASON_SYNTAX`). Length nibble 14 means a VarUInt length follows. NOP padding (type 0 with a length not 15) is read past wherever a value could begin. Every length is checked against the bytes left before use.
@@ -217,7 +217,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-5
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (715dfab8)
 * **decided**: Names: `CF_WITH_BENCODE`, `bencode.c`, `cf_codec_bencode`, `"bencode"`, `".torrent;.bencode"`, `test_bencode.c`, fuzz number 20; caps `CF_CODEC_READ | CF_CODEC_ARRAYS | CF_CODEC_BINARY`, not `CF_CODEC_TYPED` (no boolean, null or real exists).
   * **Read**: `i<digits>e` an integer (a leading `-` allowed; `i-0e` and a leading zero as in `i03e` refused "a number that is not canonical", `CF_REASON_SYNTAX`; past int64 refused `CF_REASON_NUMBER_RANGE`); `<n>:<bytes>` a byte string **read as text when it is UTF-8** and refused otherwise ("a string that is not UTF-8, which a configuration cannot hold as text", `CF_REASON_UTF8`; the length has no leading zero but `0:`); `l...e` an array; `d...e` a table with byte-string keys. Keys need not be sorted (real files are not always): read in order; recorded in D-142. Duplicate keys read, later wins. **Top**: a dictionary, then nothing. **Places**: byte offsets. **Detection: none** (`d` and `l` are text).
   * **No writer**, by decision: a dictionary's keys must be written sorted by byte value (BEP 3) and the walk is in document order; Bencode has no boolean, null or real, so a writer would lose or refuse them; writing back is wave 6's. `cf_emit(c, "bencode", ...)` refuses "this codec reads only", as X-5's. The Roadmap item says each format has a writer: this is the deviation, and it is in the report.
@@ -238,7 +238,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-6 (D-142's pattern; the wiring list of X-1)
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (fb5e22cc)
 * **decided**: Names: `CF_WITH_PLIST` (one option for the binary and the XML form: X-8 adds `plist.c`'s second codec in `plist_xml.c` under the same option), `lib/serialize/src/bplist.c`, `cf_codec_bplist`, `"bplist"`, `".bplist"` only (a `.plist` file may be either form, so `".plist"` belongs to the codec of X-8, which hands a file that begins `bplist00` to this one; `cf_codec_bplist` is registered **after** `cf_codec_plist` in `cf_codecs[]`, `codec.c:61-62`, and X-7 alone, before X-8, has `.plist` unclaimed), `test_bplist.c`, fuzz number 21. Read only (`CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS | CF_CODEC_BINARY`): the Roadmap item (`docs/Done.md:12-13`) asks for reading, and writing back is wave 6's.
   * **Layout read.** The header `bplist00` (another version: "a property list version <v>", `CF_REASON_UNSUPPORTED`); the trailer, the last 32 bytes: 5 unused, a sort-version byte (ignored), `offset_size` (1 byte, 1 to 8), `ref_size` (1 byte, 1 to 8), `num_objects`, `top_object`, `offset_table_offset` (each 8 bytes, big-endian). Checked before any object is read: `offset_size` and `ref_size` in 1..8; `num_objects` times `offset_size` fits between `offset_table_offset` and the trailer; every offset read from the table is below `offset_table_offset` and at least 8; `top_object < num_objects` ("a property list with a bad trailer: <what>", `CF_REASON_SYNTAX`).
   * **Objects**, by the marker's high nibble: `00` null, `08` false, `09` true (`0f` fill and any other low nibble: "an unused marker <n>", `CF_REASON_SYNTAX`); `1n` integer of `2^n` bytes (n 0 to 3; n 4, 16 bytes, "an integer past 64 bits signed", `CF_REASON_NUMBER_RANGE`; 8-byte integers are signed, 1, 2 and 4-byte ones unsigned, as the format has them); `2n` real (n 2: 4 bytes, n 3: 8 bytes, big-endian; Infinity and NaN as the text, D-62); `5n` ASCII string (every byte below 0x80 else `CF_REASON_UTF8`); `6n` UTF-16BE string, `n` counting 16-bit units, converted to UTF-8 (a lone surrogate "a string that is not UTF-16", `CF_REASON_UTF8`); `An` array (`n` references of `ref_size` bytes); `Dn` dictionary (`n` key references then `n` value references; every key must be a string, "a key that is a <what>"). Length nibble `f`: an integer object follows with the count. **Refused by name** (`CF_REASON_UNSUPPORTED`, "<kind>, which a configuration has no type for"): `33` date, `4n` data, `8n` UID, `Cn` set.
@@ -262,7 +262,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-7
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (fb5e22cc)
 * **decided**: Names: `lib/serialize/src/plist_xml.c`, `cf_codec_plist`, `"plist"`, `".plist"` (so `cf_codec_by_path("a.plist")` is this codec; it reads either form: its `decode` looks at the first 8 bytes and calls `cf_codec_bplist.decode` for `bplist00`), fuzz number 22, `test_plist.c`. Caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS`. The option is X-7's.
   * **Decided (the XML scanner, 2026-11-27): built in.** A small scanner of the subset a plist uses, in `plist_xml.c` (about 400 lines, no dependency): the XML declaration and processing instructions skipped; comments skipped; the `DOCTYPE` skipped **and never expanded** (no external entity, no internal subset: a `DOCTYPE` with `[` is refused "an internal subset", `CF_REASON_UNSUPPORTED`); elements `plist`, `dict`, `array`, `key`, `string`, `integer`, `real`, `true`, `false`, `date`, `data`; the five predefined entities and numeric character references; CDATA; attributes read and ignored except `plist version` (must be `1.0`); no namespaces. It keeps D-90's "no dependency" for the formats of this group, the subset is small and regular, and the entity expansion attacks (billion laughs, XXE) are refused by construction instead of configured away. Rejected: (a) reading through expat as `xml.c` does (`CF_WITH_XML`, off by default because it needs expat: a plist would be unavailable in the default build).
   * **Model**: `dict` is a table; a `key` element's text is the next member's name (a `key` not followed by a value, or a value with no key before it: "a dictionary with a key and no value" / "a value with no key", `CF_REASON_SYNTAX`); `array` an array; `string` text (UTF-8 checked); `integer` an integer (decimal with an optional sign; hexadecimal `0x...` read as unsigned; past int64 `CF_REASON_NUMBER_RANGE`); `real` a real (`nan`, `inf`, `+infinity`, `-infinity` as text with `textual` set, D-62); `true` and `false` booleans; **refused by name**: `date`, `data` ("<kind>, which a configuration has no type for"). `plist`'s one child is a `dict` ("a property list whose top is not a dictionary", `CF_REASON_TOP_LEVEL`). Duplicate keys: read, later wins. Places: `<file>, line <l>, column <c>` as `toml_fail` (`toml.c:168-173`: `cf_text_fail`, `cf_text_track`).
@@ -284,7 +284,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-8
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (9fdec6fa)
 * **Organiser's answers** (2026-11-27): repeated blocks are refused (option 1) (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_HCL`, `lib/serialize/src/hcl.c`, `cf_codec_hcl`, `"hcl"`, `".hcl;.tfvars"`, `test_hcl.c`, fuzz number 23 (utf8 seed too). Read only, caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS`; row in `cf_formats[]`: `CF_HOLDS_ALL`, `NO_LIMIT`, `DEPTH_MAX`. The reader is one file with `static const cf_text_syntax hcl_syntax` as `toml_syntax` (`toml.c:157-158`) and `cf_text_track` for lines and columns.
   * **Grammar read.** A body is a sequence of attributes `name = <value>` and blocks `type "label"... { body }`, separated by newlines (a block may be written on one line only when empty or with one attribute, as the specification says: `a { b = 1 }` is read). Comments `#`, `//`, `/* */`. A name is an identifier (Unicode ID_Start then ID_Continue or `-`: ASCII letters, digits, `_` and `-` only, and a name with another letter is refused "an identifier with a letter past ASCII", `CF_REASON_UNSUPPORTED`; recorded in D-144).
@@ -310,7 +310,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-9
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (2c88dd7a)
 * **Organiser's answers** (2026-11-27): no open choice; the card's decisions stand (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_HOCON`, `lib/serialize/src/hocon.c`, `cf_codec_hocon`, `"hocon"`, `".conf"` is INI's (the `ini` row of `cf_formats[]`, `lib/serialize/src/codec.c:321`: `.ini;.cfg;.conf`), so HOCON's extension is `".hocon"` only and an `application.conf` is read by name (`cf_codec_by_name("hocon")`), as a TLV codec is; `test_hocon.c`; fuzz number 24 (utf8 seed too); read only, caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS`.
   * **Read**: the root braces may be omitted; `//` and `#` comments; keys unquoted (any run of characters not in `$"{}[]:=,+#`, the caret, the question mark, `!@*&\` and not whitespace), quoted, or a path `a.b."c d"` that nests tables (`a.b : 1` is `a` containing `b`); the separator `:` or `=` or none before `{`; commas or newlines between members and items, with one trailing comma allowed; values: JSON's (numbers keep their JSON grammar: an unquoted `1.5e3` is a real, `0x10` is **text**, as the specification has it), `true`, `false`, `null`, strings quoted with JSON escapes, `"""` multi-line strings (no escapes), unquoted strings; arrays and objects. **Concatenation** on one line: adjacent strings, numbers, booleans and null join as a string (`foo bar` is the text `foo bar`, whitespace between kept; a number next to a string is text); two arrays join into one array; two objects merge; any other mix is refused "values of different kinds cannot be joined" (`CF_REASON_STRUCTURE`).
@@ -334,7 +334,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-10
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (c6d2f9d8)
 * **Organiser's answers** (2026-11-27): no open choice; the card's decisions stand (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_KDL`, `lib/serialize/src/kdl.c`, `cf_codec_kdl`, `"kdl"`, `".kdl"`, `test_kdl.c`, fuzz number 25 (utf8 seed too); read only, caps as X-9. Version 2 only: a `/- kdl-version 1` marker or a v1 construct (a bare `true`) is refused "KDL version 1 is not read" (`CF_REASON_UNSUPPORTED`); `/- kdl-version 2` is read past.
   * **The mapping** (the document's nodes are the top table; a node's children the nested one): a node's name is a key. By what the node has: no argument, property or children: **null**; exactly one argument and nothing else: that value; two or more arguments and nothing else: an array of them; properties and/or children and **no** arguments: a table of the properties then of the children (a property and a child of one name: refused "a property and a child of one name", `CF_REASON_DUPLICATE_KEY`); arguments together with properties or children: refused "a node with arguments and properties or children, which a configuration has no place for" (`CF_REASON_UNSUPPORTED`). Nodes of one name twice: read as duplicate keys, the later winning (D-91's rule); KDL's lists of repeated nodes (`dependency "a"` three times) are therefore a case the reader loses and says so in D-146; the explain place shows both. A type annotation `(u8)5` is refused "a type annotation" (`CF_REASON_UNSUPPORTED`).
@@ -396,7 +396,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-12 (D-147, `tlv.c`'s new branches)
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (f45a2a1b)
 * **Organiser's answers** (2026-11-27): the layout grows after `ntags` as recommended (option 1) (the maintainer's standing approval, 2026-11-27).
 * **decided**: The additions are **fields after `ntags`** in `cf_tlv_layout` (`cf_serialize.h:401-414`; D-51, D-93; `tlv_sized`, `lib/serialize/src/tlv.c:1086`, is unchanged, and `CF_TLV_LAYOUT_INIT` (`:416-418`) gets zeros for them, so every old layout means what it meant). A layout whose `size` ends before a field reads that field as 0.
   * **The names (decided).** The interface below is a new public shape no document settles beyond D-93's rule that a layout grows after `ntags`; the cold read checks it. **Decided and used by this card**: after `ntags` in `cf_tlv_layout`: `unsigned field_order; unsigned tag_bits; unsigned length_bits;`; constants `enum { CF_TLV_ORDER_TLV = 0, CF_TLV_ORDER_LTV = 1, CF_TLV_ORDER_TVL = 2 };` (the field order, a name apart from the byte order's `order`), flag `CF_TLV_IMPLIED_LENGTH = 1u << 4`, flag `CF_TLV_TAG_LOW = 1u << 5`. Options: (1) these; (2) a second struct `cf_tlv_layout_more` pointed at by a `more` field (as `cf_tlv_tag.more`): one more indirection for the program, no gain in compatibility since the struct is already sized; (3) refuse the edge cases and ship only wider tags. **Decided: (1).** Rejected: (2) one more indirection for no compatibility gain; (3) leaves the device layouts out. Everything below is decided with it.
@@ -421,7 +421,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-13 (D-147's last word on layouts is not used, but the order keeps `docs/Decisions.md` in one hand); the JSON reader (in the tree)
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (0916684e)
 * **Organiser's answers** (2026-11-27): one `cf_schema_codec` family (option 1) (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_AVRO`, `lib/serialize/src/avro.c`, `cf_codec_avro`, `"avro"`, `".avro"`, `test_avro.c`, fuzz number 28; read only: caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS | CF_CODEC_BINARY` and **not** `CF_CODEC_SCHEMA` (D-97: self-describing is the absence of it; the container carries the schema; no built-in codec has SCHEMA, and this keeps it so).
   * **Container read**: the magic `4f 62 6a 01` ("an Avro container begins with Obj and the version 1", `CF_REASON_SYNTAX`); the header's metadata map (a `long` block count, entries of a string key and a bytes value, blocks until a zero count; keys `avro.schema` required, `avro.codec` optional, others ignored); `avro.codec` `null` (or absent) read, any other ("the codec <name>, which needs a decompressor this library does not carry", `CF_REASON_UNSUPPORTED`: deflate, snappy, bzip2, xz and zstandard are refused by name); the 16-byte sync marker; then blocks: a `long` object count, a `long` byte size, the data, the sync marker (a mismatch "a block whose sync marker is not the file's", `CF_REASON_SYNTAX`). A configuration is **one record**: the file must hold exactly one datum over its blocks ("a container of <n> records: a configuration is one", `CF_REASON_STRUCTURE`; none: `CF_REASON_EMPTY`). Counts and sizes are `long` (zigzag varint of up to 10 bytes; an 11th byte or a value past int64 "a number past 64 bits", `CF_REASON_NUMBER_RANGE`; a negative one "a negative size", `CF_REASON_SYNTAX`) and are checked against the bytes left before use.
@@ -447,7 +447,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-1 to X-7 (only the codecs that landed are measured; the card adds a cell per codec present)
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (b7635cbe)
 * **decided**: The benchmark makes its own documents by writing them itself, not through the library (`bench/bench.c:712-806`: `cbor_head`, `cbor_text`, `cbor_rec` write a record of the same logical content as `json_rec`: a `text` string, an `esc` string, a `utf` string, `nums` and a `deep` chain; `make_rec` makes it, `:775-806`; `make_doc` writes records until `want` bytes, `:811-870`). The same record is written in each new binary format by one function each, `msgpack_rec`, `bson_rec`, `ubjson_rec`, `smile_rec`, `bencode_rec`, `bplist_rec`, in `bench.c` beside `cbor_rec`:
   * A format whose container has a count or a length written before its members (MessagePack, BSON, bplist) is written by a two-pass writer in the benchmark: `make_doc` already has the record count when it ends (`i`), as CBOR's head is patched in at the front (`:855-868`, `CBOR_HEAD` bytes kept free): MessagePack's top is `map 32` (`df`, 4 bytes) patched at the front; BSON's top length is patched at the front the same way (4 bytes) and its trailing `00` appended; bplist is built whole in memory by the benchmark: objects first, then the offset table and trailer (the top object's references point at the records, so the benchmark writes the `rec`s as objects, remembers each offset in an array of `unsigned long` of the record count, then writes the top dictionary last); bencode and UBJSON have end markers and are written straight; Smile is written without shared names (as the library's writer does).
   * The tables at `bench.c:820` (`fmt[]`), `:1017` (`run_docs`'s `all[]`), `:1137-1142` (`fname`, `fext`, `fletter` and `F_COUNT`) gain one row each with the letters `M` (MessagePack), `B` (BSON), `U` (UBJSON), `S` (Smile), `E` (bencode), `L` (plist): the enum is extended after `F_XML`, in the order of the binary codecs, so an existing cell's number does not move (`bench/compare/main.cpp` and `scripts/bench/run.py` read the names, not the numbers: the worker checks with `grep -n F_XML bench/compare/*.cpp bench/compare/adapters/*.cpp`).
@@ -477,7 +477,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-15; X-8 to X-11 and X-5, X-14 (the codecs that landed)
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (b7635cbe)
 * **decided**: The text formats' documents are written by the benchmark as `json_rec` and `toml_rec` are (`bench.c`, the same record in each syntax: `hcl_rec` (attributes `text = "..."`, `esc = "..."`, `nums = [..]`, a labelled block `rec "r<i>" { ... }` per record, so the top has `i` blocks), `hocon_rec` (`r<i> { text = "...", ... }`), `kdl_rec` (`r<i> { text "..."; nums 1 2 3; deep { ... } }`: arguments only, so the mapping reads it), `plist_rec` (an XML `<dict>` per record under `<key>r<i></key>`)). Ion and Avro have no encoder in the library and none is added: the benchmark writes their bytes itself in a function each, `ion_rec` (the binary marker, a local symbol table naming the record's fields once, then one struct holding the records as a field each) and `avro_doc` (a container of one record, the header with its schema JSON written once, the record's fields as the schema says; **one** record whose fields are the benchmark's `rec`s as an array of records, since a configuration is one record). The size of each document is the same `want` as the other formats'. Comparison libraries: none (as X-15). `scripts/bench/page.py` and the enum of `bench.c` take letters `H`, `O`, `K`, `P`, `I`, `V`.
   * The page: the speed table gets the rows; `docs/Performance.md` gets "The text formats and the read-only codecs (X-16)", one table of MiB/s with GCC and Clang.
   * D-149's first paragraph already holds; this card adds nothing to it.
@@ -496,7 +496,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-16 (the cells to measure); P-1's benchmark in the tree
 * **size**: large (four readers, one commit each)
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (20f9d746)
 * **decided**:
   * **The rule.** A reader may hand `cf_value_text(&v, p, n)` with `p` inside the document (`in->p` to `in->p + in->n`) when the string's bytes are exactly the value: no escape, no line folding, no key look-up that changes them, and the text is valid UTF-8 already checked by the reader. The sink copies what it keeps (`cf_doc_sink.scalar` contract: the text need not outlive the call, `cf_serialize.h:135-141`), as it does for CBOR's text today, so no sink changes. The value is not NUL-terminated: `cf_value_text` carries `n` (as CBOR's does); a sink that needs a NUL adds it.
   * **Candidates, each its own commit** (lines of `main` at e4fff61):
@@ -642,19 +642,19 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-14
 * **size**: large
 * **version**: 2.5.0
-* **status**: parked: steps are written when the card opens
+* **status**: done (9e250cf7)
 * **decided**:
   * **The interface is X-14's answer, not reopened**: one new public function modelled on `cf_tlv_codec`: `cf_schema_codec(out, kind, bytes, n, message_name, err)` as a macro over a sized form `cf_schema_codec_sized(out, out_size, ...)` beside `cf_tlv_codec_sized` in `lib/serialize/include/configforge/cf_serialize.h`. `kind` is an enum `cf_schema_kind`; this card adds `CF_SCHEMA_PROTOBUF`, X-23 to X-25 add their own (an enum only grows). `bytes` and `n` are the schema, owned by the program for the codec's life (the library never copies or frees them, as `data` of `cf_codec` is today). `message_name` is the full name of the top message (`pkg.Name`). The result is a read-only codec with the caps `cf_tlv_codec` gives: `CF_CODEC_SCHEMA` (it cannot be read without the schema), `CF_CODEC_BINARY`, `CF_CODEC_NAMED_ONLY`; it reads through `decode_self` and `data`, as `cf_tlv_codec` does (D-92, D-93).
   * **Protobuf reads its schema from its own wire format**: a `FileDescriptorSet` is itself a Protobuf message, so the descriptor reader is a small wire-format reader written for this card (varints, length-delimited fields, no allocation beyond the sink's work storage, bounds checked against the bytes left). This is the largest part of the card.
   * **The data model** follows Avro's (X-14): a message is a table, a repeated field an array, an enum its symbol's text, integers and floats their values, a field not in the schema refused by number. Bytes fields are refused by name, as Avro's `bytes` is (a configuration has no type for bytes).
-  * **TO DECIDE (maintainer)**: whether the build option is one for the interface (`CF_WITH_SCHEMA_CODECS`) with a switch for each kind, or one option each (`CF_WITH_PROTOBUF`, `CF_WITH_THRIFT`, ...) as every other format has; and the handling of `oneof`, `map<,>` fields, proto2 groups and unknown fields in a read.
+  * **Decided when the card opened (D-262)**: one option each, `CF_WITH_PROTOBUF` first. The function takes one structure (`cf_codec_schema`) in place of the kind, the bytes and the name, because a `cf_codec` has one pointer and the library allocates nothing for a codec. A `oneof` is its last member, a map a table, a proto2 group a message, and an unknown field is refused by its number or passed over, as the schema's description says.
   * **Vectors**: messages written by the reference implementation (`protoc` and a language runtime), committed as fixtures with the script that made them, as X-14 does for Avro (`scripts/check/avro_fixtures.py`); a fuzz target and a floor row in `tests/conformance/floor.txt`.
 * **files**: known so far: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/tlv.c` (the model to read first), `lib/serialize/src/codec.c`, a new `lib/serialize/src/schema_codec.c` and `lib/serialize/src/protobuf.c`, `lib/serialize/CMakeLists.txt`, `cmake/ConfigForgeOptions.cmake`, `docs/Formats.md`, `docs/Decisions.md` (the decision made when the card opens: D-148's follow-on), `CHANGELOG.md`. The rest is X-14's file list for a read-only binary codec.
-* **steps**: written when the card opens, from X-14's steps 1 to 5 and 7 to 10 once X-14 has landed and its Avro work shows what a read-only binary codec needs.
-* **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the floor rows of the reference vectors.
+* **steps**: the reader, the interface, the comparison with Google's library, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_protobuf`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: the descriptor reader cannot build its table in the sink's work storage (`reserve_work`, as X-14's Avro schema table does) without a new sink callback, which would be a new public interface (stop, note it); written in full when the card opens.
 * **docs**: `CHANGELOG.md` "### Added" for the version's section; `docs/Roadmap.md` ("Formats bound to a schema") marked for Protobuf; the decision and its index row.
-* **notes**: empty.
+* **notes**: built. The vectors are a header of the unit test, `lib/config/tests/protobuf_vectors.h`, and not a row of `floor.txt`: a message is nothing without its schema, which the conformance program has no way to take.
 
 <a id="x-23"></a>
 ## X-23 - Thrift (binary and compact protocols) through `cf_schema_codec`

@@ -20,7 +20,7 @@ endfunction()
 run(0 formats)
 set(plain "${out}")
 run(0 list)
-if(NOT out STREQUAL plain OR out MATCHES "protobuf|#")
+if(NOT out STREQUAL plain OR out MATCHES "thrift|#")
   message(FATAL_ERROR "list changed unfiltered output")
 endif()
 
@@ -86,7 +86,7 @@ run(0
     markdown
     --show-tags)
 if(NOT out MATCHES "Format.*Tags"
-   OR NOT out MATCHES "protobuf.*planned.*#schema-required.*#varint")
+   OR NOT out MATCHES "thrift.*planned.*#schema-required.*#varint")
   message(FATAL_ERROR "planned schema codec not found: ${out}")
 endif()
 run(0

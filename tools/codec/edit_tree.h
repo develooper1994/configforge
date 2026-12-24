@@ -1,6 +1,7 @@
 /*
  * edit_tree.h - documents merged and taken apart by their values, for
- * `configforge combine` and `configforge split` (D-257). C89.
+ * `configforge combine` and `configforge split` (D-257), and changed, for
+ * `configforge patch` (D-260). C89.
  *
  * A path is a JSON pointer (RFC 6901): "/server/port", with ~1 for a slash
  * and ~0 for a tilde in a name. What is printed of a document is its paths,
@@ -51,6 +52,24 @@ cf_bool et_take(cv_tree* part, cv_tree* t, cv_node* n);
 /* The first value of `t` that is left, or NULL; `n` how many its root has. */
 const cv_node* et_left(const cv_tree* t, size_t* n);
 
+/* The three changes of `configforge patch`. Each is 0, or 2 with why in `err`; `t` is
+   of no further use after one that is refused. */
+
+/* `n`, in no table and made beside `t`, at `path`: in the place of what is there,
+   which *was is then set to, or at the end of its table (*was NULL). Tables on the
+   way that are not there are made. */
+int et_set(cv_tree* t, const char* path, cv_node* n, const cv_node** was,
+           cf_error* err);
+/* The value at `path` taken out; *was is it. */
+int et_remove(const cv_tree* t, const char* path, const cv_node** was, cf_error* err);
+/* The value at `from`, whole, to `path`, where nothing may be. */
+int et_move(cv_tree* t, const char* from, const char* path, const cv_node** was,
+            cf_error* err);
+/* A value in no table, for et_set; NULL when there is no memory. */
+cv_node* et_value(cv_tree* t, const cf_value* v);
+
+/* "an integer", "a table". */
+const char* et_kind(const cv_node* n);
 /* The pointer to `n`, in `ar`; NULL when there is no memory. */
 const char* et_pointer(cf_arena* ar, const cv_node* n);
 /* "app.toml:3 an integer". */

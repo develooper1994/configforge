@@ -6,6 +6,7 @@
  * configuration. C89.
  */
 
+#include "../say.h"
 #include "codec.h"
 
 #include <stdio.h>
@@ -306,7 +307,8 @@ int codec_check(int argc, char** argv) {
             if (ok) {
                 printf("%s: ok\n", argv[a]);
             } else {
-                printf("%s: %s\n", argv[a], err.message);
+                printf("%s: ", argv[a]);
+                tool_line(stdout, err.message);
                 fflush(stdout);
                 codec_report(&err);
                 rc = 1;

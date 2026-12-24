@@ -166,29 +166,30 @@ the numbers above are those of the table there.
 After wave 4's CBOR and TLV. To be written as cards in
 the plan, the library's own code first:
 
-* ⬜ **Binary formats that describe themselves**, each a reader, a
-  writer, its standard's vectors and a fuzz target, as CBOR has:
-  MessagePack first, then BSON, UBJSON, Smile, Amazon Ion, Bencode.
-  MessagePack done ([X-1](plan/X-formats.md#x-1), D-141).
-* ⬜ **Formats a configuration is really kept in**: Apple property
-  lists (binary and XML), HCL, HOCON, KDL.
-* ⬜ **Formats bound to a schema**: Avro (a container file carries its
+* 🟩 **Formats a configuration is really kept in**: Apple property
+  lists (binary and XML) done ([X-7](plan/X-formats.md#x-7), [X-8](plan/X-formats.md#x-8), D-143), HCL ([X-9](plan/X-formats.md#x-9), D-144), HOCON ([X-10](plan/X-formats.md#x-10), D-145) and KDL ([X-11](plan/X-formats.md#x-11), D-146) done.
+* ⬜ **Names that are no keys.** `Label`, `creation date`: a file of
+  another program has names that D-06 does not have as keys, and a
+  configuration refuses it. A source could be asked to fold them, one
+  rule for each source, two names that fold to one refused.
+* 🟨 **Formats bound to a schema**: Avro (a container file carries its
   schema as JSON), Protobuf through a descriptor set rather than a
   `.proto` parser, Thrift (binary and compact), then FlatBuffers by its
-  binary schema and Cap'n Proto. Avro is [X-14](plan/X-formats.md#x-14); the interface the other
-  four share and Protobuf are [X-22](plan/X-formats.md#x-22); Thrift [X-23](plan/X-formats.md#x-23), FlatBuffers [X-24](plan/X-formats.md#x-24) and
+  binary schema and Cap'n Proto. Avro is done ([X-14](plan/X-formats.md#x-14), D-148), and so are the interface the other
+  four share and Protobuf ([X-22](plan/X-formats.md#x-22), D-262). Thrift is [X-23](plan/X-formats.md#x-23), FlatBuffers [X-24](plan/X-formats.md#x-24) and
   Cap'n Proto [X-25](plan/X-formats.md#x-25).
-* 🟨 **TLV as it is met, not only as the standards have it.** Standards done ([X-12](plan/X-formats.md#x-12): DER, SIMPLE-TLV, EMV as BER; D-147); KLV is X-12b, the device freedoms [X-13](plan/X-formats.md#x-13). The
+* 🟨 **TLV as it is met, not only as the standards have it.** Standards done ([X-12](plan/X-formats.md#x-12): DER, SIMPLE-TLV, EMV as BER; D-147), the device freedoms done ([X-13](plan/X-formats.md#x-13)); KLV is X-12b. The
   standards as presets of the layout - BER and DER, ISO 7816's
   SIMPLE-TLV, EMV, SMPTE's KLV - and the layout itself free to say what
   embedded devices do to save a byte: the order of the three fields
   (TLV, LTV, TVL), each field's width down to one byte and its byte
   order, a tag whose length is fixed and so not written, a tag and a
   length packed into one byte.
-* ⬜ **Fast, and without copying where it can be.** A benchmark first,
-  megabytes a second for each codec; a reader hands the sink text where
-  it lies in the document when the format stores it whole. Kept where
-  measured, as D-76 was.
+* 🟩 **Fast, and without copying where it can be.** The benchmark measures
+  every codec ([X-15](plan/X-formats.md#x-15), [X-16](plan/X-formats.md#x-16)), and a
+  reader hands the sink text where it lies in the document when the format
+  stores it whole ([X-17](plan/X-formats.md#x-17)). Kept where measured, as
+  D-76 was (D-149).
 * 🟩 **Whole or as a stream, in every format that can.** One interface
   for reading in pieces, `cf_codec_decode_stream`, and `CF_STREAM` for a
   file source (D-173, D-174); every reader of the library's own but XML's.
@@ -229,7 +230,7 @@ sources and diag are not split: without the core they mean nothing.
 
 ## Document Edit commands
 
-`configforge combine` and `split` are in 2.4.0 (D-257, [Tools.md](Tools.md#combining-and-splitting-documents)), for outer documents only. What the [design](research/codec-edit-commands.md) has beyond them, `patch` and the aliases, is in the [cards](plan/C-edit.md) for 2.5.0.
+`configforge combine` and `split` are in 2.4.0 (D-257, [Tools.md](Tools.md#combining-and-splitting-documents)), for outer documents only. `configforge patch` (D-260) and the aliases (D-261) are in 2.5.0. The [design](research/codec-edit-commands.md) has what is beyond them.
 
 ## Release follow-up
 
@@ -669,8 +670,8 @@ The fixes are in 2.4.0 ([G-9](plan/G-guides.md#g-9)'s notes). What is left are i
 * ⬜ **A contract for a table in a list.** `upstream.*.host`: a definition for
   the members of each element, as serde and pydantic have by a type. Today such
   a list is under an open prefix, unchecked, or a list of text.
-* ⬜ **The place of a value.** `cf_where(cfg, key, buf, cap)`: `file:line` of the
-  source that won, for a program's own warning.
+* 🟩 **The place of a value** ([Y-52](plan/Y-asked.md#y-52)). `cf_where(cfg, key)`: `file:line:column` of
+  the source that won, for a program's own warning.
 * ⬜ **A program's own check in the contract.** A function on a definition, run
   where the range is, whose refusal has the key and the place.
 

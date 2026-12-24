@@ -1,5 +1,8 @@
 // A resolved configuration: read, never changed.
 using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace ConfigForge;
@@ -18,9 +21,163 @@ public sealed class Config : IDisposable
         return c;
     }
 
-    private static ConfigForgeException Refused(int code, string key) =>
+    internal static ConfigForgeException Refused(int code, string key) =>
         new(code, Native.Text(Native.cf_code_name(code)), key, "",
             $"{key}: {Native.Text(Native.cf_code_description(code))}", "", 0, 0);
+
+    /// <summary>Fills a <typeparamref name="T"/> from the command line
+    /// (<c>--server.port=9000</c>), the environment (<c>MYAPP_SERVER__PORT</c>)
+    /// and the defaults, and refuses a key the type does not have.
+    /// <paramref name="args"/> are Main's, without the program's name. Throws
+    /// <see cref="ConfigForgeException"/>, whose message is for the person who
+    /// runs the program.
+    /// <para>A key is a property's name in lower case with underscores, or
+    /// <see cref="ConfigKeyAttribute"/>'s, and a property that is a class of its
+    /// own is a section. The default is the property's initial value; one that is
+    /// <c>required</c>, has <c>[Required]</c> or starts as null without being
+    /// nullable must be set, and a nullable one is null when unset. A record's
+    /// parameters are the same, a default being the parameter's. <c>[Range]</c>,
+    /// <c>[AllowedValues]</c>, <c>[StringLength]</c>, <c>[Description]</c>,
+    /// <see cref="SecretAttribute"/> and <see cref="RestartAttribute"/> say the
+    /// rest.</para></summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public static T Load<[DynamicallyAccessedMembers(
+        DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties)] T>(
+        string name, string[] args)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(args);
+        using Builder b = Builder.App(name, [name, .. args]).Unknown(UnknownPolicy.Reject);
+        return b.Load<T>();
+    }
+
+    /// <summary>The type's value from a configuration that
+    /// <see cref="Builder.Define{T}"/> gave its contract.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public T Read<T>() where T : notnull => (T)Contract.Of(typeof(T)).Read(this);
+
+    /// <summary>A key's value as a <typeparamref name="T"/>: any type a property
+    /// of <see cref="Load{T}"/>'s can have. Throws
+    /// <see cref="ConfigForgeException"/> when the key has none or none that is
+    /// one.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public T Get<T>(string key)
+    {
+        Type t = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+        Scalar? item = Scalar.Of(t);
+        bool list = item is null;
+        if (list && Contract.ElementOf(t) is { } element)
+        {
+            item = Scalar.Of(element);
+        }
+        if (item is null)
+        {
+            throw new ArgumentException($"configforge: no configuration value is a {t.Name}");
+        }
+        var one = new Setting { Key = key, Item = item, Declared = t, List = list };
+        return (T)(one.Read(this) ?? throw Refused(1, key)); // CF_E_KEY
+    }
+
+    /// <summary>As <see cref="Get{T}"/>, or false when the key has no value or
+    /// none that is a <typeparamref name="T"/>.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public bool TryGet<T>(string key, [MaybeNullWhen(false)] out T value)
+    {
+        try
+        {
+            value = Get<T>(key);
+            return true;
+        }
+        catch (ConfigForgeException)
+        {
+            value = default;
+            return false;
+        }
+    }
+
+    /// <summary>A key's value as text, null when it has none.</summary>
+    public string? this[string key]
+    {
+        get
+        {
+            if (!Has(key))
+            {
+                return null;
+            }
+            if (TryGetInt(key, out long i))
+            {
+                return i.ToString(CultureInfo.InvariantCulture);
+            }
+            if (Native.cf_try_bool(Live(), key, out int b) == 0)
+            {
+                return b != 0 ? "true" : "false";
+            }
+            return Native.cf_try_text(Live(), key, out _, out _) == 0
+                ? GetText(key)
+                : GetReal(key).ToString("R", CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>Every key that has a value, in the order of the keys, with the value
+    /// as text; the count of a list the contract declares is left out, as its items
+    /// say it. A secret's value is there like any other.</summary>
+    public unsafe IReadOnlyList<KeyValuePair<string, string>> Values()
+    {
+        ConfigHandle h = Live();
+        var keys = new List<string>();
+        bool held = false;
+        try
+        {
+            h.DangerousAddRef(ref held);
+            NativeIter it;
+            IntPtr defs = Native.cf_defs(h);
+            if (Native.cf_iter_keys(&it, h, IntPtr.Zero) != 0)
+            {
+                while (Native.cf_iter_next(&it) != 0)
+                {
+                    string key = System.Text.Encoding.UTF8.GetString(it.Key, checked((int)it.KeyLength));
+                    if (!key.EndsWith(".count", StringComparison.Ordinal) || defs == IntPtr.Zero ||
+                        Native.cf_defset_list(defs, it.Key, it.KeyLength) == IntPtr.Zero)
+                    {
+                        keys.Add(key);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (held)
+            {
+                h.DangerousRelease();
+            }
+        }
+        return keys.ConvertAll(k => KeyValuePair.Create(k, this[k] ?? ""));
+    }
+
+    /// <summary>Where the key's value was set, as messages say it
+    /// (<c>app.toml:3:8</c>, <c>MYAPP_PORT</c>), or null.</summary>
+    public string? Where(string key)
+    {
+        ConfigHandle h = Live();
+        bool held = false;
+        try
+        {
+            h.DangerousAddRef(ref held);
+            return Marshal.PtrToStringUTF8(Native.cf_where(h, Native.Whole(key)));
+        }
+        finally
+        {
+            if (held)
+            {
+                h.DangerousRelease();
+            }
+        }
+    }
 
     /// <summary>Whether the key has a value.</summary>
     public bool Has(string key) => Native.cf_has(Live(), Native.Whole(key)) != 0;

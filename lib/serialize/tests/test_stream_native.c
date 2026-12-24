@@ -22,7 +22,9 @@
 
 #if CF_WITH_STREAM &&                                                                  \
     (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
-     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML)
+     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML ||              \
+     CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || \
+     CF_WITH_BENCODE)
 
 #define WINDOW ((size_t)CF_STREAM_WINDOW)
 #define ROOM (WINDOW * 24u + 65536u)
@@ -49,7 +51,7 @@ static void byte(bytes* b, unsigned v) {
     put(b, &c, 1u);
 }
 
-#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV
+#if CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_UBJSON || CF_WITH_TLV
 /* `width` bytes of `v`, the first the most significant. */
 static void number(bytes* b, size_t v, unsigned width) {
     while (width > 0) {
@@ -359,7 +361,8 @@ static void every_failure(const cf_codec* c, const bytes* b, const char* what) {
 }
 
 #if CF_WITH_JSON || CF_WITH_TOML || CF_WITH_YAML || CF_WITH_CBOR || CF_WITH_MSGPACK || \
-    CF_WITH_TLV
+    CF_WITH_TLV || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION ||   \
+    CF_WITH_AVRO || CF_WITH_BENCODE
 /* A long document cut near its start, at each window's edge and at its end. Not a
    byte a read, which same() has done and which is most of what this test costs. */
 static void cuts(const cf_codec* c, const bytes* b, const char* what) {
@@ -1063,6 +1066,526 @@ static void test_msgpack(bytes* b) {
 
 #endif /* CF_WITH_MSGPACK */
 
+#if CF_WITH_STREAM && CF_WITH_BSON
+
+/* ------------------------------------------------------------------ *
+ * BSON
+ * ------------------------------------------------------------------ */
+
+/* `v` in four bytes at `at`, the low one first. */
+static void bson_length(bytes* b, size_t at, size_t v) {
+    size_t i;
+
+    for (i = 0; i < 4u; ++i) {
+        b->p[at + i] = (unsigned char)((v >> (8u * i)) & 0xFFu);
+    }
+}
+
+/* An element's type and name, and room for a length; where the length is. */
+static size_t bson_open(bytes* b, unsigned type, const char* name) {
+    const size_t at = b->n + ((type != 0u) ? strlen(name) + 2u : 0u);
+
+    if (type != 0u) {
+        byte(b, type);
+        put(b, name, strlen(name) + 1u);
+    }
+    put(b, "\0\0\0\0", 4u);
+    return at;
+}
+
+static void bson_close(bytes* b, size_t at) {
+    byte(b, 0u);
+    bson_length(b, at, b->n - at);
+}
+
+static void bson_text(bytes* b, const char* name, const char* unit, size_t n) {
+    const size_t at = bson_open(b, 2u, name);
+
+    fill(b, unit, n);
+    byte(b, 0u);
+    bson_length(b, at, n + 1u);
+}
+
+static void test_bson_short(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("bson");
+    size_t          doc, in, list;
+
+    b->n = 0;
+    doc  = bson_open(b, 0u, NULL);
+    in   = bson_open(b, 3u, "s");
+    put(b, "\x10p\0\x90\x1f\0\0", 7u);
+    list = bson_open(b, 4u, "h");
+    bson_text(b, "0", "\xf0\x9d\x84\x9e", 4u);
+    put(b, "\x0a\x31\0", 3u);
+    bson_close(b, list);
+    bson_close(b, in);
+    put(b, "\x08t\0\1", 4u);
+#if CF_WITH_REAL
+    put(b, "\x01r\0\0\0\0\0\0\0\xf8\x3f", 11u);
+#endif
+    put(b, "\x12l\0\0\0\0\0\1\0\0\0", 11u);
+    bson_close(b, doc);
+    same(c, b, NULL, "bson: every kind of element");
+    every_failure(c, b, "bson: a read that fails at each byte");
+    every_change(c, b, "bson: each byte changed, and a cut at each");
+    byte(b, 0u);
+    same(c, b, "data after the document", "bson: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "bson: nothing");
+}
+
+static void test_bson_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("bson");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, doc, few = 0;
+
+    for (at = 1u; at <= 4u; ++at) {
+        b->n = 0;
+        doc  = bson_open(b, 0u, NULL);
+        bson_text(b, &"kkkk"[4u - at], "\xf0\x9d\x84\x9e", n);
+        byte(b, 0x10u);
+        fill(b, "key", WINDOW + 7u);
+        put(b, "\0\7\0\0\0", 5u);
+        bson_close(b, doc);
+        same(c, b, NULL, "bson: a string and a name longer than the window");
+        cuts(c, b, "bson: and cut");
+    }
+    b->n = 0;
+    doc  = bson_open(b, 0u, NULL);
+    at   = bson_open(b, 2u, "k");
+    fill(b, "x", WINDOW * 2u);
+    bson_length(b, at, WINDOW * 4u);
+    bson_close(b, doc);
+    same(c, b, "longer than its document", "bson: a string past it, past the window");
+
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t list, i, took;
+        char   name[24];
+
+        b->n = 0;
+        doc  = bson_open(b, 0u, NULL);
+        list = bson_open(b, 4u, "a");
+        for (i = 0; i < at; ++i) {
+            sprintf(name, "%lu", (unsigned long)i);
+            byte(b, 8u);
+            put(b, name, strlen(name) + 1u);
+            byte(b, 1u);
+        }
+        bson_close(b, list);
+        bson_close(b, doc);
+        took = held(c, b, "bson: an array of booleans");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "bson: more elements hold no more");
+    }
+}
+
+static void test_bson(bytes* b) {
+    test_bson_short(b);
+    test_bson_long(b);
+}
+
+#endif /* CF_WITH_BSON */
+
+#if CF_WITH_STREAM && CF_WITH_UBJSON
+
+/* ------------------------------------------------------------------ *
+ * UBJSON
+ * ------------------------------------------------------------------ */
+
+static void ub_str(bytes* b, const char* unit, size_t n) {
+    byte(b, (unsigned)'l');
+    number(b, n, 4u);
+    fill(b, unit, n);
+}
+
+static void test_ubjson_short(bytes* b) {
+    static const char doc[] =
+        "{i\1s{i\1pI\x1f\x90i\1h[Si\1aSU\4\xf0\x9d\x84\x9e]}i\1nZi\1tTNi\1c"
+        "Cxi\1l"
+        "l\xff\xff\0\0i\1u[$U#i\3\1\2\xffi\1#[#i\2ZNFi\1o{$i#i\2i\1x\1i\1y\2"
+        "i\1b[$T#U\2}";
+    const cf_codec* c = cf_codec_by_name("ubjson");
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "ubjson: every kind of value");
+    every_failure(c, b, "ubjson: a read that fails at each byte");
+    every_change(c, b, "ubjson: each byte changed, and a cut at each");
+    byte(b, (unsigned)'}');
+    same(c, b, "data after the document", "ubjson: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "ubjson: nothing");
+}
+
+static void test_ubjson_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("ubjson");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, few = 0;
+
+    for (at = 1u; at <= 4u; ++at) {
+        b->n = 0;
+        byte(b, (unsigned)'{');
+        ub_str(b, "k", at);
+        byte(b, (unsigned)'S');
+        ub_str(b, "\xf0\x9d\x84\x9e", n);
+        ub_str(b, "key", WINDOW + 7u);
+        put(b, "i\7}", 3u);
+        same(c, b, NULL, "ubjson: a string and a key longer than the window");
+        cuts(c, b, "ubjson: and cut");
+    }
+    b->n = 0;
+    put(b, "{i\1a[#l", 7u);
+    number(b, WINDOW * 4u, 4u);
+    put(b, "[$i#l", 5u);
+    number(b, WINDOW * 3u, 4u);
+    fill(b, "\1", WINDOW * 2u);
+    same(c, b, "items", "ubjson: more items than bytes, past the window");
+    b->n = 0;
+    put(b, "{$i#l", 5u);
+    number(b, WINDOW * 4u, 4u);
+    fill(b, "i\1k\1", WINDOW * 3u);
+    same(c, b, "items", "ubjson: more pairs than bytes, past the window");
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        put(b, "{i\1a[", 5u);
+        fill(b, "{i\1kT}", at * 6u);
+        put(b, "]}", 2u);
+        took = held(c, b, "ubjson: an array of objects");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "ubjson: more items hold no more");
+    }
+}
+
+static void test_ubjson(bytes* b) {
+    test_ubjson_short(b);
+    test_ubjson_long(b);
+}
+
+#endif /* CF_WITH_UBJSON */
+
+#if CF_WITH_STREAM && CF_WITH_SMILE
+
+/* ------------------------------------------------------------------ *
+ * Smile
+ * ------------------------------------------------------------------ */
+
+static void test_smile_short(bytes* b) {
+    static const char doc[] =
+        ":)\n\3\xfa\x80s\xfa\x83port\x24\2\xbd\x81hi\xf8\x40x\x80\xc3\xa9\1\xf9"
+        "\xfb\x80n\x21\x80t\x23\x80l\xe4long\xfc\x80L\x25\1\0\0\0\0\0\x80\x34name"
+        "\xfc\xc5\x80o\xfa\x40\2\x41\x42zzz\xfb\xfb\xff";
+    const cf_codec* c = cf_codec_by_name("smile");
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "smile: every kind of value");
+    every_failure(c, b, "smile: a read that fails at each byte");
+    every_change(c, b, "smile: each byte changed, and a cut at each");
+    byte(b, 0xFFu);
+    same(c, b, "data after the document", "smile: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "smile: nothing");
+}
+
+static void test_smile_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("smile");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, few = 0, i;
+
+    for (at = 1u; at <= 4u; ++at) {
+        b->n = 0;
+        put(b, ":)\n\3\xfa", 5u);
+        byte(b, 0x80u + ((unsigned)at - 1u));
+        fill(b, "k", at);
+        byte(b, 0xE4u);
+        fill(b, "\xf0\x9d\x84\x9e", n);
+        put(b, "\xfc\x34", 2u);
+        fill(b, "key", WINDOW + 7u);
+        put(b, "\xfc\xc2\xfb", 3u);
+        same(c, b, NULL, "smile: a string and a name longer than the window");
+        cuts(c, b, "smile: and cut");
+    }
+    /* Shared strings outlive the windows they came in. */
+    b->n = 0;
+    put(b, ":)\n\3\xfa\x80k\xf8", 8u);
+    for (i = 0; i < 31u; ++i) {
+        put(b, "\x43shr", 4u);
+        byte(b, (unsigned)'a' + (unsigned)(i % 26u));
+    }
+    for (i = 0; i < WINDOW * 2u; ++i) {
+        byte(b, 1u + (unsigned)(i % 31u));
+    }
+    put(b, "\xf9\xfb", 2u);
+    same(c, b, NULL, "smile: texts by their numbers, windows later");
+    cuts(c, b, "smile: and those cut");
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        put(b, ":)\n\3\xfa\x80k\xf8\xfa\x81kk\x41vv\xfb", 16u);
+        fill(b, "\xfa\x41\1\xfb", at * 4u);
+        put(b, "\xf9\xfb", 2u);
+        took = held(c, b, "smile: an array of objects of one shared name");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "smile: more items hold no more");
+    }
+}
+
+static void test_smile(bytes* b) {
+    test_smile_short(b);
+    test_smile_long(b);
+}
+
+#endif /* CF_WITH_SMILE */
+
+#if CF_WITH_STREAM && CF_WITH_ION
+
+/* ------------------------------------------------------------------ *
+ * Ion
+ * ------------------------------------------------------------------ */
+
+/* A length in five bytes of seven bits. */
+static void ion_length(bytes* b, size_t n) {
+    int i;
+
+    for (i = 4; i > 0; --i) {
+        byte(b, (unsigned)((n >> (7 * i)) & 0x7Fu));
+    }
+    byte(b, 0x80u | (unsigned)(n & 0x7Fu));
+}
+
+static void test_ion_short(bytes* b) {
+    static const char doc[] =
+
+        "\xe0\x01\x00\xea\xe9\x81\x83\xd6\x87\xb4\x81s\x81p\xe9\x81\x83\xd6\x86"
+        "q\x03\x87\xb1\x8f\x01\xff\xde\xa3\x8a\xd4\x8b\x22\x1f\x90\x84\xb6!\x01"
+        "\x82hi\x11\x85\x31\x05\x88q\x0b\x89\xe4\x81\x84!\x07\x81\x0f\x82\x00"
+        "\x83\xd1\x82\x8a\x10\x00";
+    const cf_codec* c = cf_codec_by_name("ion");
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "ion: every kind of value");
+    every_failure(c, b, "ion: a read that fails at each byte");
+    every_change(c, b, "ion: each byte changed, and a cut at each");
+    byte(b, 0xD0u);
+    same(c, b, "data after the document", "ion: a struct more");
+    b->n = 0;
+    same(c, b, "the document is empty", "ion: nothing");
+}
+
+/* A struct of `n` bytes at the top, its own name table before it. */
+static void ion_begin(bytes* b, size_t n) {
+    b->n = 0;
+    put(b, "\xe0\1\0\xea\xe7\x81\x83\xd4\x87\xb2\x81k\xde", 13u);
+    ion_length(b, n);
+}
+
+static void test_ion_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("ion");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, few = 0;
+
+    for (at = 1u; at <= 4u; ++at) {
+        ion_begin(b, 1u + 6u + n + 1u + 6u + at);
+        put(b, "\x8a\x8e", 2u);
+        ion_length(b, n);
+        fill(b, "\xf0\x9d\x84\x9e", n);
+        put(b, "\x84\x8e", 2u);
+        ion_length(b, at);
+        fill(b, "x", at);
+        same(c, b, NULL, "ion: a string longer than the window");
+        cuts(c, b, "ion: and cut");
+    }
+    /* A symbol of its own that is longer than the window, windows before its use. */
+    b->n = 0;
+    put(b, "\xe0\1\0\xea\xee", 5u);
+    ion_length(b, 2u + 6u + 1u + 6u + 6u + WINDOW + 7u);
+    put(b, "\x81\x83\xde", 3u);
+    ion_length(b, 1u + 6u + 6u + WINDOW + 7u);
+    put(b, "\x87\xbe", 2u);
+    ion_length(b, 6u + WINDOW + 7u);
+    byte(b, 0x8Eu);
+    ion_length(b, WINDOW + 7u);
+    fill(b, "key", WINDOW + 7u);
+    byte(b, 0xDEu);
+    ion_length(b, 1u + 6u + WINDOW * 2u + 2u);
+    put(b, "\x84\x0e", 2u); /* padding longer than the window */
+    ion_length(b, WINDOW * 2u);
+    fill(b, "\xff", WINDOW * 2u);
+    put(b, "\x8a\x11", 2u);
+    same(c, b, NULL, "ion: a name of a window before");
+    cuts(c, b, "ion: and that cut");
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        ion_begin(b, 1u + 6u + at * 4u);
+        put(b, "\x8a\xbe", 2u);
+        ion_length(b, at * 4u);
+        fill(b, "\xd3\x8a\x71\x0a", at * 4u);
+        took = held(c, b, "ion: a list of structs");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "ion: more items hold no more");
+    }
+}
+
+static void test_ion(bytes* b) {
+    test_ion_short(b);
+    test_ion_long(b);
+}
+
+#endif /* CF_WITH_ION */
+
+#if CF_WITH_STREAM && CF_WITH_AVRO
+
+/* ------------------------------------------------------------------ *
+ * Avro
+ * ------------------------------------------------------------------ */
+
+static void av_number(bytes* b, size_t n) {
+    size_t z = n * 2u;
+
+    for (; z >= 0x80u; z >>= 7) {
+        byte(b, (unsigned)((z & 0x7Fu) | 0x80u));
+    }
+    byte(b, (unsigned)z);
+}
+
+static void av_text(bytes* b, const char* s) {
+    av_number(b, strlen(s));
+    put(b, s, strlen(s));
+}
+
+/* A file whose record has a string, a list of maps and a bool; `doc` bytes that no
+   reader needs are in the schema, and as many in an entry of the header. */
+static void av_file(bytes* b, size_t doc, size_t n, size_t maps) {
+    static const char head[] = "{\"type\":\"record\",\"name\":\"R\",\"doc\":\"";
+    static const char tail[] =
+        "\",\"fields\":[{\"name\":\"s\",\"type\":\"string\"},{\"name\":\"l\",\"type\":{"
+        "\"type\":\"array\",\"items\":{\"type\":\"map\",\"values\":[\"null\",\"int\"]}}"
+        "},"
+        "{\"name\":\"b\",\"type\":\"boolean\"}]}";
+    static unsigned char store[WINDOW * 10u];
+    bytes                data;
+    size_t               i;
+
+    data.p = store;
+    data.n = 0;
+    av_number(&data, n);
+    fill(&data, "\xf0\x9d\x84\x9e", n);
+    av_number(&data, maps);
+    for (i = 0; i < maps; ++i) {
+        put(&data, "\2\2k\2\6\0", 6u); /* one key, the union's int, no more */
+    }
+    put(&data, "\0\1", 2u);
+
+    b->n = 0;
+    put(b, "Obj\1\4", 5u);
+    av_text(b, "other");
+    av_number(b, doc);
+    fill(b, "\xff", doc);
+    av_text(b, "avro.schema");
+    av_number(b, sizeof head - 1u + doc + sizeof tail - 1u);
+    put(b, head, sizeof head - 1u);
+    fill(b, "d", doc);
+    put(b, tail, sizeof tail - 1u);
+    put(b,
+        "\0"
+        "0123456789abcdef"
+        "\2",
+        18u);
+    av_number(b, data.n);
+    put(b, (const char*)data.p, data.n);
+    put(b, "0123456789abcdef", 16u);
+}
+
+static void test_avro(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("avro");
+    size_t          at, few = 0;
+
+    av_file(b, 5u, 4u, 2u);
+    same(c, b, NULL, "avro: every kind of container");
+    every_failure(c, b, "avro: a read that fails at each byte");
+    every_change(c, b, "avro: each byte changed, and a cut at each");
+    byte(b, 'x');
+    same(c, b, "the document ends inside a value", "avro: a byte more");
+    b->n = 0;
+    same(c, b, "the document is empty", "avro: nothing");
+    av_file(b, WINDOW * 2u + 9u, WINDOW * 3u - (WINDOW * 3u) % 4u, 3u);
+    same(c, b, NULL, "avro: a schema and a string longer than the window");
+    cuts(c, b, "avro: and cut");
+    for (at = 100u; at <= WINDOW; at += WINDOW - 100u) {
+        size_t took;
+
+        av_file(b, 5u, 4u, at);
+        took = held(c, b, "avro: an array of maps");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "avro: more items hold no more");
+    }
+}
+
+#endif /* CF_WITH_AVRO */
+
+#if CF_WITH_STREAM && CF_WITH_BENCODE
+
+/* ------------------------------------------------------------------ *
+ * Bencode
+ * ------------------------------------------------------------------ */
+
+static void be_length(bytes* b, size_t n) {
+    char digits[32];
+
+    sprintf(digits, "%lu:", (unsigned long)n);
+    put(b, digits, strlen(digits));
+}
+
+static void test_bencode(bytes* b) {
+    static const char doc[] = "d4:name6:edge-15:ports"
+                              "li80ei-8443e0:e3:tlsd2:on4:truee4:deepllleee4:name1:xe";
+    const cf_codec*   c     = cf_codec_by_name("bencode");
+    size_t            at, few = 0;
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "bencode: every kind of value");
+    every_failure(c, b, "bencode: a read that fails at each byte");
+    every_change(c, b, "bencode: each byte changed, and a cut at each");
+    byte(b, 'd');
+    same(c, b, "data after the document", "bencode: a dictionary more");
+    b->n = 0;
+    same(c, b, "the document is empty", "bencode: nothing");
+    for (at = 1u; at <= 4u; ++at) {
+        const size_t n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+
+        b->n = 0;
+        byte(b, 'd');
+        be_length(b, at);
+        fill(b, "k", at);
+        be_length(b, n);
+        fill(b, "\xf0\x9d\x84\x9e", n);
+        be_length(b, WINDOW + 7u); /* a key of a window */
+        fill(b, "key", WINDOW + 7u);
+        put(b, "i1ee", 4u);
+        same(c, b, NULL, "bencode: strings longer than the window");
+        cuts(c, b, "bencode: and cut");
+    }
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        b->n = 0;
+        put(b, "d1:kl", 5u);
+        fill(b, "d1:ai1ee", at * 8u);
+        put(b, "ee", 2u);
+        took = held(c, b, "bencode: a list of dictionaries");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "bencode: more items hold no more");
+    }
+}
+
+#endif /* CF_WITH_BENCODE */
+
 #if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
@@ -1274,7 +1797,9 @@ static void test_tlv(bytes* b) {
 int main(void) {
 #if CF_WITH_STREAM &&                                                                  \
     (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
-     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML)
+     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML ||              \
+     CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || \
+     CF_WITH_BENCODE)
     bytes b;
 
     b.p    = (unsigned char*)malloc(ROOM);
@@ -1306,6 +1831,24 @@ int main(void) {
 #endif
 #if CF_WITH_MSGPACK
         test_msgpack(&b);
+#endif
+#if CF_WITH_BSON
+        test_bson(&b);
+#endif
+#if CF_WITH_UBJSON
+        test_ubjson(&b);
+#endif
+#if CF_WITH_SMILE
+        test_smile(&b);
+#endif
+#if CF_WITH_ION
+        test_ion(&b);
+#endif
+#if CF_WITH_BENCODE
+        test_bencode(&b);
+#endif
+#if CF_WITH_AVRO
+        test_avro(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

@@ -1,0 +1,650 @@
+// A program's own type as its contract (D-256): Config.Load<T>, Builder.Define<T>
+// and Config.Read<T>, with Config.Get<T> for one value. The library checks and
+// resolves; this file turns a type into definitions and values into the type.
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Text;
+
+namespace ConfigForge;
+
+/// <summary>The key of a property, within its section, where it is not the
+/// property's name in lower case with underscores.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class ConfigKeyAttribute(string name) : Attribute
+{
+    /// <summary>The key.</summary>
+    public string Name { get; } = name;
+}
+
+/// <summary>A value no message, report or explanation shows.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class SecretAttribute : Attribute
+{
+}
+
+/// <summary>A value whose change takes a restart.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class RestartAttribute : Attribute
+{
+}
+
+internal enum Kind
+{
+    Bool,
+    Integer,
+    Real,
+    Duration,
+    Text,
+    Enumeration,
+    Made, // from a text, by the type's Parse
+}
+
+/// <summary>What one type of value is to the contract, and how it is read.</summary>
+internal sealed class Scalar
+{
+    internal const string Reflects =
+        "The type's properties are read by reflection; keep them, and those of the types they have, when trimming.";
+
+    internal required Type Type { get; init; }
+    internal required Kind Kind { get; init; }
+    internal IReadOnlyList<(string Text, object Value)> Names { get; init; } = [];
+    private MethodInfo? parse;
+    private bool parseTakesProvider;
+
+    internal int NativeType => Kind switch
+    {
+        Kind.Bool => NativeValue.Bool,
+        Kind.Integer or Kind.Duration => NativeValue.Int,
+        Kind.Real => NativeValue.Real,
+        _ => NativeValue.Text,
+    };
+
+    /// <summary>The scalar that <paramref name="t"/> is, or null.</summary>
+    [RequiresUnreferencedCode(Reflects)]
+    internal static Scalar? Of(Type t)
+    {
+        if (t.IsEnum)
+        {
+            return new Scalar { Type = t, Kind = Kind.Enumeration, Names = NamesOf(t) };
+        }
+        switch (Type.GetTypeCode(t))
+        {
+            case TypeCode.Boolean:
+                return new Scalar { Type = t, Kind = Kind.Bool };
+            case TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16
+                or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 or TypeCode.UInt64:
+                return new Scalar { Type = t, Kind = Kind.Integer };
+            case TypeCode.Single or TypeCode.Double or TypeCode.Decimal:
+                return new Scalar { Type = t, Kind = Kind.Real };
+            case TypeCode.String:
+                return new Scalar { Type = t, Kind = Kind.Text };
+            default:
+                break;
+        }
+        if (t == typeof(TimeSpan))
+        {
+            return new Scalar { Type = t, Kind = Kind.Duration };
+        }
+        if (t == typeof(Uri))
+        {
+            return new Scalar { Type = t, Kind = Kind.Made };
+        }
+        const BindingFlags Static = BindingFlags.Public | BindingFlags.Static;
+        MethodInfo? with = t.GetMethod("Parse", Static, [typeof(string), typeof(IFormatProvider)]);
+        MethodInfo? found = with ?? t.GetMethod("Parse", Static, [typeof(string)]);
+        return found is not null && found.ReturnType == t
+            ? new Scalar { Type = t, Kind = Kind.Made, parse = found, parseTakesProvider = with is not null }
+            : null;
+    }
+
+    [RequiresUnreferencedCode(Reflects)]
+    private static List<(string, object)> NamesOf(Type t)
+    {
+        var names = new List<(string, object)>();
+        foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.Static))
+        {
+            string text = f.GetCustomAttribute<EnumMemberAttribute>()?.Value ?? KeyName(f.Name);
+            names.Add((text, f.GetValue(null)!));
+        }
+        return names;
+    }
+
+    /// <summary>ServerPort is server_port, and HTTPPort http_port.</summary>
+    internal static string KeyName(string name)
+    {
+        var s = new StringBuilder();
+        for (int i = 0; i < name.Length; ++i)
+        {
+            char c = name[i];
+            if (char.IsUpper(c) && i > 0 && name[i - 1] != '_' &&
+                (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1]))))
+            {
+                s.Append('_');
+            }
+            s.Append(char.ToLowerInvariant(c));
+        }
+        return s.ToString();
+    }
+
+    /// <summary>A default or the end of a range as the contract has it.</summary>
+    internal object Store(object v)
+    {
+        switch (Kind)
+        {
+            case Kind.Bool:
+                return (bool)v;
+            case Kind.Integer:
+                return v is ulong u && u > long.MaxValue
+                    ? throw new OverflowException($"{u} is above the greatest integer there is")
+                    : Convert.ToInt64(v, CultureInfo.InvariantCulture);
+            case Kind.Real:
+                return Convert.ToDouble(v, CultureInfo.InvariantCulture);
+            case Kind.Duration:
+                TimeSpan d = v is string text ? TimeSpan.Parse(text, CultureInfo.InvariantCulture) : (TimeSpan)v;
+                return d.Ticks % TimeSpan.TicksPerMillisecond == 0
+                    ? d.Ticks / TimeSpan.TicksPerMillisecond
+                    : throw new FormatException($"{d} is not a whole number of milliseconds");
+            case Kind.Enumeration:
+                foreach ((string name, object value) in Names)
+                {
+                    if (value.Equals(v))
+                    {
+                        return name;
+                    }
+                }
+                throw new FormatException($"{v} is not among its values");
+            default:
+                return v switch
+                {
+                    string s => s,
+                    DateTime or DateTimeOffset or DateOnly or TimeOnly =>
+                        ((IFormattable)v).ToString("O", CultureInfo.InvariantCulture),
+                    IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+                    _ => v.ToString() ?? "",
+                };
+        }
+    }
+
+    internal object Make(string text)
+    {
+        if (Type == typeof(Uri))
+        {
+            return new Uri(text, UriKind.RelativeOrAbsolute);
+        }
+        try
+        {
+            return parse!.Invoke(null, parseTakesProvider ? [text, CultureInfo.InvariantCulture] : [text])!;
+        }
+        catch (TargetInvocationException e) when (e.InnerException is not null)
+        {
+            throw new FormatException(e.InnerException.Message, e.InnerException);
+        }
+    }
+
+    /// <summary>The key's value. False when it has none.</summary>
+    internal bool Read(Config c, string key, bool secret, out object? value)
+    {
+        value = null;
+        if (!c.Has(key))
+        {
+            return false;
+        }
+        switch (Kind)
+        {
+            case Kind.Bool:
+                value = c.GetBool(key);
+                return true;
+            case Kind.Text:
+                value = c.GetText(key);
+                return true;
+            case Kind.Integer:
+                value = Convert_(c, key, secret, () => Convert.ChangeType(c.GetInt(key), Type, CultureInfo.InvariantCulture));
+                return true;
+            case Kind.Duration:
+                value = Convert_(c, key, secret, () => TimeSpan.FromTicks(checked(c.GetInt(key) * TimeSpan.TicksPerMillisecond)));
+                return true;
+            case Kind.Real:
+                value = Convert_(c, key, secret, () => Narrow(c.GetReal(key)));
+                return true;
+            case Kind.Enumeration:
+                value = Convert_(c, key, secret, () => Named(c.GetText(key)));
+                return true;
+            default:
+                value = Convert_(c, key, secret, () => Make(c.GetText(key)));
+                return true;
+        }
+    }
+
+    private object Narrow(double r)
+    {
+        object v = Convert.ChangeType(r, Type, CultureInfo.InvariantCulture);
+        return v is float f && float.IsInfinity(f) && !double.IsInfinity(r)
+            ? throw new OverflowException("the value is outside its type's range")
+            : v;
+    }
+
+    private object Named(string text)
+    {
+        foreach ((string name, object value) in Names)
+        {
+            if (name == text)
+            {
+                return value;
+            }
+        }
+        throw new FormatException($"\"{text}\" is none of its values");
+    }
+
+    // What a type's own conversion throws is the refusal, with the key and the
+    // place; a secret's says nothing of the value.
+    private static object Convert_(Config c, string key, bool secret, Func<object> f)
+    {
+        try
+        {
+            return f();
+        }
+        catch (Exception e) when (e is not ConfigForgeException and not ObjectDisposedException)
+        {
+            string place = c.Where(key) ?? "";
+            string why = secret ? "the value is not of its type" : e.Message;
+            const int Convert = 3; // CF_E_CONVERT
+            throw new ConfigForgeException(Convert, Native.Text(Native.cf_code_name(Convert)), key, place,
+                                           (place.Length > 0 ? place + ": " : "") + key + ": " + why, "", 0, 0);
+        }
+    }
+}
+
+/// <summary>One key of a contract: a scalar or a list of them.</summary>
+internal sealed class Setting
+{
+    internal required string Key { get; init; }
+    internal required Scalar Item { get; init; }
+    internal required Type Declared { get; init; }
+    internal bool List { get; init; }
+    internal bool Required { get; init; }
+    internal object? Default { get; init; } // of the declared type; null is none
+    internal bool Secret { get; init; }
+    internal bool Restart { get; init; }
+    internal string? Description { get; init; }
+    internal object[]? Allowed { get; init; }
+    internal object? Low { get; init; }
+    internal object? High { get; init; }
+    internal int MinLength { get; init; }
+    internal int MaxLength { get; init; }
+
+    /// <summary>The value for the member, null when the key has none.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    internal object? Read(Config c)
+    {
+        if (!List)
+        {
+            return Item.Read(c, Key, Secret, out object? v) ? v : null;
+        }
+        if (!c.TryGetInt(Key + ".count", out long n))
+        {
+            return null;
+        }
+        var array = Array.CreateInstance(Item.Type, checked((int)n));
+        for (int i = 0; i < array.Length; ++i)
+        {
+            string at = Key + "." + i.ToString(CultureInfo.InvariantCulture);
+            if (!Item.Read(c, at, Secret, out object? v))
+            {
+                throw Config.Refused(1, at); // CF_E_KEY
+            }
+            array.SetValue(v, i);
+        }
+        return Declared.IsAssignableFrom(array.GetType()) ? array : Activator.CreateInstance(Declared, array);
+    }
+
+    internal unsafe void Define(IntPtr builder, Pins pins)
+    {
+        bool real = Native.cf_has_feature("real") != 0;
+        if (Item.Kind == Kind.Real && !real)
+        {
+            throw new NotSupportedException("the native library was built without reals");
+        }
+        int ends = real ? 2 * sizeof(double) : 0;
+        int size = sizeof(NativeDefHead) + ends + sizeof(NativeDefTail);
+        size = (size + 7) / 8 * 8;
+        IntPtr room = pins.Room(size);
+        var d = (NativeDefHead*)room;
+        double* r = (double*)(d + 1);
+        var tail = (NativeDefTail*)((byte*)(d + 1) + ends);
+
+        d->Size = (nuint)size;
+        d->Type = Item.NativeType;
+        d->Key = pins.Text(Key);
+        d->Description = pins.Text(Description);
+        d->Flags = (Required ? (uint)DefineFlags.Required : 0) | (Secret ? (uint)DefineFlags.Sensitive : 0) |
+                   (Restart ? (uint)DefineFlags.Restart : 0);
+        tail->MinLength = (nuint)MinLength;
+        tail->MaxLength = (nuint)MaxLength;
+        if (Item.Kind == Kind.Duration)
+        {
+            tail->Unit = Native.cf_unit_duration_get();
+        }
+        Range(d, real ? r : null);
+        string[]? texts = Item.Kind == Kind.Enumeration ? Item.Names.Select(n => n.Text).ToArray()
+            : Allowed?.Select(a => (string)Item.Store(a)).ToArray();
+        if (texts is not null)
+        {
+            tail->Allowed = pins.Array(texts.Select(pins.Text).ToList());
+        }
+        if (List)
+        {
+            tail->ListMode = 1; // CF_LIST_REPLACE
+            tail->ListSeparator = (byte)',';
+            if (Default is IEnumerable all)
+            {
+                object[] items = all.Cast<object>().ToArray();
+                d->HasDefault = 1;
+                tail->ListDefaultCount = (nuint)items.Length;
+                if (items.Length > 0)
+                {
+                    tail->ListDefaults = pins.Room(items.Length * sizeof(NativeValue));
+                    for (int i = 0; i < items.Length; ++i)
+                    {
+                        Store((NativeValue*)tail->ListDefaults + i, items[i], pins);
+                    }
+                }
+            }
+        }
+        else if (Default is not null)
+        {
+            d->HasDefault = 1;
+            Store(&d->Default, Default, pins);
+        }
+        _ = Native.cf_builder_define(builder, room);
+    }
+
+    private unsafe void Range(NativeDefHead* d, double* r)
+    {
+        if (Item.Kind == Kind.Integer)
+        {
+            (d->Low, d->High) = Ends(Item.Type);
+            if (Low is not null && High is not null)
+            {
+                long lo = (long)Item.Store(Low), hi = (long)Item.Store(High);
+                if (lo < d->Low || hi > d->High)
+                {
+                    throw new OverflowException($"its range is wider than its type, {Item.Type.Name}");
+                }
+                (d->Low, d->High) = (lo, hi);
+            }
+            d->HasRange = 1;
+        }
+        else if (Item.Kind == Kind.Duration)
+        {
+            d->HasRange = 1;
+            d->Low = Low is null ? 0 : (long)Item.Store(Low);
+            d->High = High is null ? TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerMillisecond : (long)Item.Store(High);
+        }
+        else if (Low is not null && High is not null && r != null && Item.Kind == Kind.Real)
+        {
+            d->HasRange = 1;
+            r[0] = (double)Item.Store(Low);
+            r[1] = (double)Item.Store(High);
+        }
+        else if (Low is not null)
+        {
+            throw new FormatException("its type has no range");
+        }
+    }
+
+    private static (long, long) Ends(Type t) => Type.GetTypeCode(t) switch
+    {
+        TypeCode.SByte => (sbyte.MinValue, sbyte.MaxValue),
+        TypeCode.Byte => (byte.MinValue, byte.MaxValue),
+        TypeCode.Int16 => (short.MinValue, short.MaxValue),
+        TypeCode.UInt16 => (ushort.MinValue, ushort.MaxValue),
+        TypeCode.Int32 => (int.MinValue, int.MaxValue),
+        TypeCode.UInt32 => (uint.MinValue, uint.MaxValue),
+        TypeCode.UInt64 => (0, long.MaxValue),
+        _ => (long.MinValue, long.MaxValue),
+    };
+
+    private unsafe void Store(NativeValue* to, object value, Pins pins)
+    {
+        object v = Item.Store(value);
+        to->Type = Item.NativeType;
+        switch (v)
+        {
+            case bool b:
+                to->U.B = b ? 1 : 0;
+                break;
+            case long i:
+                to->U.I = i;
+                break;
+            case double r:
+                to->U.R = r;
+                break;
+            default:
+                string s = (string)v;
+                to->U.T.Pointer = pins.Text(s);
+                to->U.T.Length = (nuint)Encoding.UTF8.GetByteCount(s);
+                break;
+        }
+    }
+}
+
+/// <summary>A type as a contract: its keys, and how its value is made.</summary>
+[RequiresUnreferencedCode(Scalar.Reflects)]
+[RequiresDynamicCode(Scalar.Reflects)]
+internal sealed class Contract
+{
+    private sealed class Member
+    {
+        internal PropertyInfo? Property;
+        internal ParameterInfo? Parameter;
+        internal Setting? Setting;
+        internal Contract? Section;
+    }
+
+    private static readonly ConcurrentDictionary<Type, Contract> Known = new();
+
+    private readonly Type type;
+    private readonly ConstructorInfo? constructor; // null: the one without parameters
+    private readonly List<Member> members = [];
+
+    internal static Contract Of(Type t) => Known.GetOrAdd(t, static k => new Contract(k, null, "", []));
+
+    private Contract(Type t, object? initial, string prefix, IReadOnlyList<Type> within)
+    {
+        type = t;
+        if (within.Contains(t))
+        {
+            throw Wrong(prefix.TrimEnd('.'), $"a {t.Name} inside itself");
+        }
+        if (t.IsAbstract || t.IsInterface || t == typeof(object) || typeof(IEnumerable).IsAssignableFrom(t))
+        {
+            throw Wrong(prefix.TrimEnd('.'), $"no configuration value is a {t.Name}; give it a static Parse(string)");
+        }
+        List<Type> inside = [.. within, t];
+        if (!t.IsValueType && t.GetConstructor(Type.EmptyTypes) is null)
+        {
+            constructor = t.GetConstructors().OrderByDescending(c => c.GetParameters().Length).FirstOrDefault()
+                ?? throw Wrong(prefix.TrimEnd('.'), $"a {t.Name} has no public constructor");
+        }
+        initial ??= constructor is null ? Activator.CreateInstance(t) : null;
+        PropertyInfo[] properties = t.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        var taken = new HashSet<PropertyInfo>();
+        foreach (ParameterInfo p in constructor?.GetParameters() ?? [])
+        {
+            PropertyInfo? twin = properties.FirstOrDefault(
+                q => string.Equals(q.Name, p.Name, StringComparison.OrdinalIgnoreCase));
+            if (twin is not null)
+            {
+                taken.Add(twin);
+            }
+            bool given = initial is not null && twin is not null;
+            object? value = given ? twin!.GetValue(initial) : p.HasDefaultValue ? p.DefaultValue : null;
+            if (value is null && p.HasDefaultValue && p.ParameterType.IsValueType &&
+                Nullable.GetUnderlyingType(p.ParameterType) is null)
+            {
+                value = Activator.CreateInstance(p.ParameterType); // = default
+            }
+            NullabilityState nullable = new NullabilityInfoContext().Create(p).WriteState;
+            Add(new Member { Parameter = p, Property = twin }, p.Name!, p.ParameterType, nullable,
+                value, value is null, prefix, inside);
+        }
+        foreach (PropertyInfo q in properties)
+        {
+            if (taken.Contains(q) || q.SetMethod is not { IsPublic: true } || q.GetMethod is null ||
+                q.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+            // Beside a constructor's parameters nothing says what such a property
+            // starts as: it stays as constructed when its key has no value.
+            bool must = q.IsDefined(typeof(RequiredMemberAttribute));
+            object? value = initial is null || must ? null : q.GetValue(initial);
+            NullabilityState nullable = initial is null && !must
+                ? NullabilityState.Nullable
+                : new NullabilityInfoContext().Create(q).WriteState;
+            Add(new Member { Property = q }, q.Name, q.PropertyType, nullable, value, must, prefix, inside);
+        }
+    }
+
+    private void Add(Member m, string name, Type declared, NullabilityState nullable, object? value,
+                     bool must, string prefix, List<Type> inside)
+    {
+        T? Say<T>() where T : Attribute => m.Parameter?.GetCustomAttribute<T>() ?? m.Property?.GetCustomAttribute<T>();
+
+        string key = prefix + (Say<ConfigKeyAttribute>()?.Name ?? Scalar.KeyName(name));
+        Type t = Nullable.GetUnderlyingType(declared) ?? declared;
+        bool list = false;
+        Scalar? item = Scalar.Of(t);
+        if (item is null && ElementOf(t) is { } element)
+        {
+            item = Scalar.Of(element) ?? throw Wrong(key, $"a list of {element.Name} is no configuration value");
+            list = true;
+        }
+        if (item is null)
+        {
+            m.Section = new Contract(t, value, key + ".", inside);
+            members.Add(m);
+            return;
+        }
+        if (Say<RequiredAttribute>() is not null)
+        {
+            must = true;
+            value = null;
+        }
+        else if (nullable == NullabilityState.Nullable)
+        {
+            must = must && m.Property?.IsDefined(typeof(RequiredMemberAttribute)) == true;
+        }
+        else if (value is null)
+        {
+            must = true;
+        }
+        RangeAttribute? range = Say<RangeAttribute>();
+        if (range is { MinimumIsExclusive: true } or { MaximumIsExclusive: true })
+        {
+            throw Wrong(key, "a range has both its ends");
+        }
+        bool text = item.Kind == Kind.Text && !list;
+        m.Setting = new Setting
+        {
+            Key = key,
+            Item = item,
+            Declared = declared,
+            List = list,
+            Required = must,
+            Default = value,
+            Secret = Say<SecretAttribute>() is not null,
+            Restart = Say<RestartAttribute>() is not null,
+            Description = Say<DescriptionAttribute>()?.Description,
+            Allowed = Say<AllowedValuesAttribute>()?.Values.Where(v => v is not null).Cast<object>().ToArray(),
+            Low = range?.Minimum,
+            High = range?.Maximum,
+            MinLength = text ? Say<StringLengthAttribute>()?.MinimumLength ?? Say<MinLengthAttribute>()?.Length ?? 0 : 0,
+            MaxLength = text ? Say<StringLengthAttribute>()?.MaximumLength ?? Say<MaxLengthAttribute>()?.Length ?? 0 : 0,
+        };
+        if (m.Setting.Allowed is not null && item.NativeType != NativeValue.Text)
+        {
+            throw Wrong(key, "only a text has allowed values");
+        }
+        members.Add(m);
+    }
+
+    /// <summary>The T of a T[], a List&lt;T&gt;, or an interface a T[] has.</summary>
+    internal static Type? ElementOf(Type t)
+    {
+        if (t.IsArray)
+        {
+            return t.GetArrayRank() == 1 ? t.GetElementType() : null;
+        }
+        if (!t.IsGenericType || t.GetGenericArguments().Length != 1)
+        {
+            return null;
+        }
+        Type of = t.GetGenericTypeDefinition();
+        return of == typeof(List<>) || of == typeof(HashSet<>) || of == typeof(IEnumerable<>) ||
+                       of == typeof(IList<>) || of == typeof(ICollection<>) || of == typeof(IReadOnlyList<>) ||
+                       of == typeof(IReadOnlyCollection<>)
+            ? t.GetGenericArguments()[0]
+            : null;
+    }
+
+    private static ArgumentException Wrong(string key, string why) =>
+        new($"configforge: {(key.Length > 0 ? key : "the type")}: {why}");
+
+    internal void Define(IntPtr builder, Pins pins)
+    {
+        foreach (Member m in members)
+        {
+            m.Section?.Define(builder, pins);
+            try
+            {
+                m.Setting?.Define(builder, pins);
+            }
+            catch (Exception e) when (e is FormatException or OverflowException or InvalidCastException)
+            {
+                throw Wrong(m.Setting!.Key, e.Message);
+            }
+        }
+    }
+
+    internal object Read(Config c)
+    {
+        var values = members.ConvertAll(m => m.Section?.Read(c) ?? Value(m, c));
+        object made;
+        if (constructor is null)
+        {
+            made = Activator.CreateInstance(type)!;
+        }
+        else
+        {
+            made = constructor.Invoke(
+                constructor.GetParameters().Select(p => values[members.FindIndex(m => m.Parameter == p)]).ToArray());
+        }
+        for (int i = 0; i < members.Count; ++i)
+        {
+            if (members[i].Parameter is null && (values[i] is not null || constructor is null))
+            {
+                members[i].Property!.SetValue(made, values[i]);
+            }
+        }
+        return made;
+    }
+
+    private static object? Value(Member m, Config c)
+    {
+        object? v = m.Setting!.Read(c);
+        return v is null && m.Setting.Required ? throw Config.Refused(5, m.Setting.Key) /* CF_E_REQUIRED */ : v;
+    }
+}

@@ -43,6 +43,8 @@ pub const CF_RESTART: u32 = 1 << 4;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
+pub const CF_E_DEFINITION: c_int = 2;
+pub const CF_E_REQUIRED: c_int = 5;
 
 pub const CF_LIVE_MANUAL: c_int = 0;
 pub const CF_LIVE_APPROVE: c_int = 1;
@@ -178,6 +180,17 @@ pub struct cf_def {
     pub list_separator: c_char,
     pub list_defaults: *const cf_value,
     pub list_default_count: usize,
+    pub unit: *const cf_unit,
+}
+
+#[repr(C)]
+pub struct cf_unit {
+    _opaque: [u8; 0],
+}
+
+#[repr(C)]
+pub struct cf_defset {
+    _opaque: [u8; 0],
 }
 
 /// cf_iterate.h's iterator: plain fields, filled by the library.
@@ -279,7 +292,7 @@ macro_rules! whole {
 }
 whole!(
     cf_live_options: swapped_user *mut std::ffi::c_void,
-    cf_def: list_default_count usize,
+    cf_def: unit *const cf_unit,
     cf_number_options: overflow c_int,
     cf_log_event: fingerprint u64
 );
@@ -429,6 +442,18 @@ extern "C" {
     pub fn cf_value_text(v: *mut cf_value, p: *const c_char, n: usize);
     pub fn cf_value_int(v: *mut cf_value, i: cf_i64);
     pub fn cf_value_bool(v: *mut cf_value, b: cf_bool);
+    pub fn cf_value_real(v: *mut cf_value, r: f64);
+    pub fn cf_unit_duration_get() -> *const cf_unit;
+    pub fn cf_unit_parse(
+        u: *const cf_unit,
+        s: *const c_char,
+        n: usize,
+        out: *mut cf_i64,
+        reason: *mut *const c_char,
+    ) -> cf_bool;
+    pub fn cf_defs(c: *const cf_config) -> *const cf_defset;
+    pub fn cf_defset_find(d: *const cf_defset, key: *const c_char, n: usize) -> *const cf_def;
+    pub fn cf_where(c: *const cf_config, key: *const c_char) -> *const c_char;
     pub fn cf_builder_define(b: *mut cf_builder, d: *const cf_def) -> cf_bool;
     pub fn cf_builder_open(b: *mut cf_builder, prefix: *const c_char) -> cf_bool;
     pub fn cf_builder_unknown(b: *mut cf_builder, policy: c_int);
@@ -490,6 +515,7 @@ extern "C" {
 
     pub fn cf_try_bool(c: *const cf_config, key: *const c_char, out: *mut cf_bool) -> c_int;
     pub fn cf_try_int(c: *const cf_config, key: *const c_char, out: *mut cf_i64) -> c_int;
+    pub fn cf_try_real(c: *const cf_config, key: *const c_char, out: *mut f64) -> c_int;
     pub fn cf_try_text(
         c: *const cf_config,
         key: *const c_char,

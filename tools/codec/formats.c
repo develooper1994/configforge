@@ -228,9 +228,23 @@ int codec_formats(int argc, char** argv) {
         }
     }
     if (planned) {
-        unsigned bits = TAG_BINARY | TAG_SCHEMA | TAG_LENGTH | TAG_FIXED | TAG_VARINT;
-        if (tags_match(bits, wanted, any)) {
-            print_row("protobuf", "-", "planned (X-22)", bits, markdown, show_tags);
+        static const struct {
+            const char* name;
+            const char* kind;
+            unsigned    bits;
+        } plans[] = {
+            {"thrift", "planned (X-23)",
+             TAG_BINARY | TAG_SCHEMA | TAG_LENGTH | TAG_COUNT | TAG_FIXED | TAG_VARINT},
+            {"flatbuffers", "planned (X-24)",
+             TAG_BINARY | TAG_SCHEMA | TAG_LENGTH | TAG_COUNT | TAG_FIXED},
+            {"capnproto", "planned (X-25)",
+             TAG_BINARY | TAG_SCHEMA | TAG_COUNT | TAG_FIXED}};
+
+        for (i = 0; i < sizeof plans / sizeof plans[0]; ++i) {
+            if (tags_match(plans[i].bits, wanted, any)) {
+                print_row(plans[i].name, "-", plans[i].kind, plans[i].bits, markdown,
+                          show_tags);
+            }
         }
         return 0;
     }

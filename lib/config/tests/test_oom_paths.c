@@ -853,12 +853,49 @@ static void oom_add_candidate(void) {
     (void)cf_oom_sweep("a candidate added", try_add_candidate, NULL);
 }
 
+/* A struct's table: its definitions, the build and the read (Y-56). The struct is
+   whole, or as it was. */
+typedef struct oom_fields {
+    char host[32];
+    int  port;
+} oom_fields;
+
+static int try_fields(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    static const cf_field table[] = {
+        CF_FIELD_TEXT(oom_fields, host, "server.host", "0.0.0.0"),
+        CF_FIELD_INT(oom_fields, port, "server.port", 8080, 1, 65535)};
+    cf_builder* b = cf_build(a);
+    cf_config*  c;
+    oom_fields  s;
+
+    (void)ctx;
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_fields_define(b, CF_FIELDS_OF(table));
+    c = cf_builder_create(b, err);
+    if (c == NULL) {
+        return CF_OOM_FAILED;
+    }
+    check(cf_fields_read(c, CF_FIELDS_OF(table), &s, err), "a built one is read");
+    check(s.port == 8080 && strcmp(s.host, "0.0.0.0") == 0, "whole");
+    *digest = cf_digest(c);
+    cf_config_free(c);
+    return CF_OOM_DONE;
+}
+
+static void oom_fields_table(void) {
+    (void)cf_oom_sweep("a struct's table", try_fields, NULL);
+}
+
 int main(void) {
     test_edit_uses_the_allocator();
     test_edit_commit();
     test_builder_document();
     oom_builder_again();
     oom_add_candidate();
+    oom_fields_table();
     test_builder_file();
 #if CF_WITH_DIR
     test_builder_dir();

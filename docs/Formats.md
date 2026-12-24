@@ -14,7 +14,19 @@ by `verify -DEXTRA=conformance` against floors that only rise.
 | INI | none: PHP's `parse_ini_file` for arrays (D-60) | built in | yes | the unit tests, and Python's `configparser`: 36/36 documents read the same, 12 more differing by design (below) | interpolation, multi-line values, escapes; a value with a line break is not written, by name |
 | CBOR | RFC 8949 | built in (`CF_WITH_CBOR`, D-91) | yes: indefinite-length maps and arrays, numbers in preferred serialization | RFC 8949 Appendix A: 68/68 read and the rest refused by name; Appendix F.1: 94/94 refused; 55/55 values | byte strings, tags other than 0, 1, 32 and 55799, undefined and the other simple values, a key that is not text, an integer past 64 bits - each refused by name; Infinity and NaN are their text |
 | MessagePack | MessagePack (`spec.md`) | built in (`CF_WITH_MSGPACK`, D-141) | yes: array 32 and map 32 heads, their counts patched; numbers and text in their shortest forms | msgpack-test-suite: 192/192 read and the rest refused by name; 7/7 malformed refused; 188/188 values | bin, ext and the timestamp, a key that is not a string, a uint 64 past 63 bits, the byte 0xc1 - refused by name; not detected from content |
-| TLV | a layout the program gives; BER-TLV as X.690 section 8.1 and ISO/IEC 7816-4, DER (`CF_TLV_DER`), SIMPLE-TLV (`CF_TLV_SIMPLE`) | `CF_WITH_TLV`, by `cf_tlv_codec` (D-93, D-147) | edited in place (D-131) | the unit tests, fuzzed | indefinite BER lengths, a tag past 4 bytes, an unknown tag unless the layout skips or keeps it, under DER a form that is not the shortest - each refused by name |
+| BSON | BSON 1.1 (bsonspec.org) | built in (`CF_WITH_BSON`, D-142) | yes: each document's length patched at its end; an integer in 32 bits when it fits, else in 64 | the bson-corpus of the MongoDB specifications: 52/52 read, to the values stated, and the rest refused by name; 75/75 malformed refused | byte strings, ObjectId, datetime, timestamp, Decimal128, regular expressions, code, symbols, min and max key - refused by name; an array whose names do not count from 0; not detected from content |
+| UBJSON | Universal Binary JSON, draft 12 (ubjson.org) | built in (`CF_WITH_UBJSON`, D-142) | yes: containers with their end markers, numbers in their narrowest type | no corpus exists: the draft's examples, and documents of `py-ubjson` with and without counts: 3/3 read the same | the high-precision number, a negative length, `$` without `#`, more than 65536 items that take no byte - refused by name; the no-op is read past; not detected from content; Infinity and NaN are read as their text and refused by the writer |
+| Smile | the Smile format, version 0 (FasterXML/smile-format-specification) | built in (`CF_WITH_SMILE`, D-142) | yes: nothing shared, integers and texts in their shortest token, reals as float 64 | no corpus exists: 8 documents that Jackson 2.17.2 wrote (`tests/fixtures/smile`), shared names and texts past a table's 1024 among them, read the same | big integers, big decimals, byte strings, a reference to a string that was not seen - refused by name; Infinity and NaN are read as their text |
+| Ion | Amazon Ion 1.0, the binary encoding | built in (`CF_WITH_ION`, D-142) | no | amazon-ion/ion-tests at 2635ef9, its binary files, each put in a list in a struct: valid 48/48, invalid 96/96, 39 more refused by the configuration model, by name; values 49/49 as `amazon.ion` reads them | timestamps, blobs, clobs, S-expressions, shared symbol tables, symbols without a text, integers past 64 bits signed, decimals of more than 63 bits - refused by name; annotations and padding are read past; a decimal is read as a real, Infinity and NaN as their text |
+| Bencode | BitTorrent's encoding, BEP 3 | built in (`CF_WITH_BENCODE`, D-142) | no | no corpus exists: BEP 3's examples, and documents that the `bencode.py` package writes, 4/4 | a string that is not UTF-8 (the `pieces` of a torrent is one), a number that is not canonical, integers past 64 bits signed - refused by name; keys out of order are read |
+| Avro, its container file | Apache Avro 1.11 | built in (`CF_WITH_AVRO`, D-148) | no | no corpus exists: files that `fastavro` writes, 8/8 to the values it reads, and 15/15 malformed refused | several records, a compressed file, `bytes`, `fixed` and a `decimal`, a schema of more than 256 types - each refused by name |
+| Protocol Buffers, by a descriptor set | proto2, proto3 and editions as `protoc` describes them | built in (`CF_WITH_PROTOBUF`, by `cf_schema_codec`, D-262) | no | no corpus exists: messages that Google's `protobuf` writes, 5/5 to the values it reads | `bytes`, a uint64 past 63 bits, a number past its type, a field of another wire type, a missing `required` field; an unknown field and an extension unless the schema skips them - each refused with its byte; not detected from content |
+| Property list, XML | Apple's PropertyList-1.0.dtd | built in (`CF_WITH_PLIST`, D-143) | no | no corpus exists: documents that Python's `plistlib` writes, each in both forms, 6/6 | `date`, `data`, a document type with an internal subset, an entity that is not one of XML's five, an encoding that is not UTF-8 - refused by name; a `.plist` file of the binary form is read as that |
+| Property list, binary | Apple's bplist00 | built in (`CF_WITH_PLIST`, D-143) | no | the same | dates, data, UIDs, sets, an object inside itself, integers past 64 bits signed - refused by name |
+| HCL, its values | HashiCorp HCL 2, native syntax | built in (`CF_WITH_HCL`, D-144) | no | hashicorp/hcl at 94e232b, its specification's tests and its fuzzers' seeds: 20/20 read, 3/3 refused, 21 refused as code; 49/49 documents to the values its own reader has | expressions, templates (`${` and `%{`), a block defined twice, an identifier past ASCII - refused by name |
+| HOCON, one document | lightbend/config's HOCON.md | built in (`CF_WITH_HOCON`, D-145) | no | lightbend/config at a9e5a9d, its test files and its unit tests' lists: 115/115 read, 82/82 refused, 44 refused for a value from elsewhere; 11/11 equiv files as their original.json; 60/60 documents to the values its own reader has | substitutions, `include`, `+=` - refused by name; `.conf` is INI's, so an `application.conf` is read by naming the format |
+| KDL 2, a node is a key | draft-marchan-kdl2 | built in (`CF_WITH_KDL`, D-146) | no | kdl-org/kdl at 89c1087, its cases: 192/192 read, 95/95 refused, 51 refused for what a configuration has no place for; 192/192 as the canonical form expected of them; 60/60 documents to the values that @bgotink/kdl has | arguments with properties or children, type annotations - refused by name; of nodes with one name the last stands; version 1 is not read |
+| TLV | a layout the program gives; BER-TLV as X.690 section 8.1 and ISO/IEC 7816-4, DER (`CF_TLV_DER`), SIMPLE-TLV (`CF_TLV_SIMPLE`); a fixed layout's order of the fields, widths, implied length and packed head | `CF_WITH_TLV`, by `cf_tlv_codec` (D-93, D-147) | edited in place where each field is whole bytes in the order T, L, V (D-131) | the unit tests, fuzzed | indefinite BER lengths, a tag past 4 bytes, an unknown tag unless the layout skips or keeps it, under DER a form that is not the shortest - each refused by name |
 | Java `.properties` | what `java.util.Properties.load` reads, as UTF-8 | built in | edited in place (wave 6) | the unit tests, and Java's `Properties`: 60 of 60 documents read the same, 4 more differing by design | writing a document from nothing (no quoting, so text would read back as a number) |
 | XML | XML 1.0, through expat | `CF_WITH_XML` | no | the unit tests | DOCTYPE and entities, namespaces, mixed content, an attribute and a child of one name - refused by name (D-23) |
 | `.env` | none: the common dotenv convention | built in | no | the unit tests | variable expansion: `${...}` is the library's own references (D-10) |
@@ -44,6 +56,17 @@ when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
 | properties | .properties | text, self-describing, untyped, no arrays, read | events, tree, stream |
 | cbor | .cbor | binary, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
 | msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written | events, tree, stream |
+| bson | .bson | binary, self-describing, typed, arrays, read and written | events, tree, stream |
+| ubjson | .ubj, .ubjson | binary, self-describing, typed, arrays, read and written | events, tree, stream |
+| smile | .smile, .sml | binary, self-describing, typed, arrays, read and written | events, tree, stream |
+| ion | .ion, .10n | binary, self-describing, typed, arrays, read | events, tree, stream |
+| bencode | .torrent, .bencode | binary, self-describing, untyped, arrays, read | events, tree, stream |
+| avro | .avro | binary, self-describing, typed, arrays, read | events, tree, stream |
+| hcl | .hcl, .tfvars | text, self-describing, typed, arrays, read | events, tree |
+| hocon | .hocon | text, self-describing, typed, arrays, read | events, tree |
+| kdl | .kdl | text, self-describing, typed, arrays, read | events, tree |
+| plist | .plist | text, self-describing, typed, arrays, read | events, tree |
+| bplist | .bplist | binary, self-describing, typed, arrays, read | events, tree |
 <!-- formats:end -->
 
 `CF_WITH_TEXT_FORMATS=OFF` and `CF_WITH_BINARY_FORMATS=OFF` leave out all
@@ -62,8 +85,8 @@ in the same order and output format as before.
 - `configforge codec list --support read --support write` requires both
   capabilities in this build. Support filters are independent of tags.
 - `configforge codec list --support planned --tag schema-required --show-tags`
-  shows the tracked Protobuf reader (X-22) as planned, not available to
-  read or write. Do not combine `planned` with `read` or `write`.
+  shows the readers that are planned (Thrift, X-23, is one), which cannot
+  read or write yet. Do not combine `planned` with `read` or `write`.
 
 Use `--show-tags` to print hashtags, but enter tag names without the hash.
 The known names are `text`, `binary`, `self-describing`, `schema-required`,
@@ -73,7 +96,7 @@ method; `self-describing` means an external schema is not required to
 decode the representation. An empty match is not an error; an unknown
 tag is. `--format markdown` works with the filters too.
 
-A caller-supplied TLV layout is not a built-in CLI codec and is not
+A caller-supplied TLV layout or Protocol Buffers schema is not a built-in CLI codec and is not
 advertised as one. Tags are catalogue metadata, not detection rules.
 
 A document that starts with a UTF-8 byte order mark has it skipped, by
@@ -119,21 +142,21 @@ is left out of it. The tables are generated by `configforge codec pairs
 --format markdown`, and a test fails when the page and the program differ:
 
 <!-- pairs:begin -->
-| What | ini | json | json5 | toml | yaml | cbor | msgpack |
-| ---- | --- | ---- | ----- | ---- | ---- | ---- | ------- |
-| integers | as text | yes | yes | yes | as text | yes | yes |
-| reals | as text | yes | yes | yes | as text | yes | yes |
-| booleans | as text | yes | yes | yes | as text | yes | yes |
-| null | as text | yes | yes | left out | yes | yes | yes |
-| arrays of values | yes | yes | yes | yes | yes | yes | yes |
-| empty arrays | left out | yes | yes | yes | yes | yes | yes |
-| arrays of tables | left out | yes | yes | yes | yes | yes | yes |
-| arrays of arrays | left out | yes | yes | yes | yes | yes | yes |
-| empty tables | left out | yes | yes | left out | yes | yes | yes |
-| names beyond letters, digits, _ and - | left out | yes | yes | yes | yes | yes | yes |
-| an empty name | left out | yes | yes | yes | left out | yes | yes |
-| line breaks in text | left out | yes | yes | yes | yes | yes | yes |
-| NUL bytes in text | yes | yes | yes | yes | yes | yes | yes |
+| What | ini | json | json5 | toml | yaml | cbor | msgpack | bson | ubjson | smile |
+| ---- | --- | ---- | ----- | ---- | ---- | ---- | ------- | ---- | ------ | ----- |
+| integers | as text | yes | yes | yes | as text | yes | yes | yes | yes | yes |
+| reals | as text | yes | yes | yes | as text | yes | yes | yes | yes | yes |
+| booleans | as text | yes | yes | yes | as text | yes | yes | yes | yes | yes |
+| null | as text | yes | yes | left out | yes | yes | yes | yes | yes | yes |
+| arrays of values | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| empty arrays | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| arrays of tables | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| arrays of arrays | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| empty tables | left out | yes | yes | left out | yes | yes | yes | yes | yes | yes |
+| names beyond letters, digits, _ and - | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| an empty name | left out | yes | yes | yes | left out | yes | yes | yes | yes | yes |
+| line breaks in text | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| NUL bytes in text | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 
 | From | To | Lost |
 | ---- | -- | ---- |
@@ -143,42 +166,90 @@ is left out of it. The tables are generated by `configforge codec pairs
 | ini | yaml | nothing |
 | ini | cbor | nothing |
 | ini | msgpack | nothing |
+| ini | bson | nothing |
+| ini | ubjson | nothing |
+| ini | smile | nothing |
 | json | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
 | json | json5 | nothing |
 | json | toml | null (left out), empty tables (left out) |
 | json | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
 | json | cbor | nothing |
 | json | msgpack | nothing |
+| json | bson | nothing |
+| json | ubjson | nothing |
+| json | smile | nothing |
 | json5 | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
 | json5 | json | nothing |
 | json5 | toml | null (left out), empty tables (left out) |
 | json5 | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
 | json5 | cbor | nothing |
 | json5 | msgpack | nothing |
+| json5 | bson | nothing |
+| json5 | ubjson | nothing |
+| json5 | smile | nothing |
 | toml | ini | integers (as text), reals (as text), booleans (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
 | toml | json | nothing |
 | toml | json5 | nothing |
 | toml | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
 | toml | cbor | nothing |
 | toml | msgpack | nothing |
+| toml | bson | nothing |
+| toml | ubjson | nothing |
+| toml | smile | nothing |
 | yaml | ini | null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), line breaks in text (left out) |
 | yaml | json | nothing |
 | yaml | json5 | nothing |
 | yaml | toml | null (left out), empty tables (left out) |
 | yaml | cbor | nothing |
 | yaml | msgpack | nothing |
+| yaml | bson | nothing |
+| yaml | ubjson | nothing |
+| yaml | smile | nothing |
 | cbor | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
 | cbor | json | nothing |
 | cbor | json5 | nothing |
 | cbor | toml | null (left out), empty tables (left out) |
 | cbor | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
 | cbor | msgpack | nothing |
+| cbor | bson | nothing |
+| cbor | ubjson | nothing |
+| cbor | smile | nothing |
 | msgpack | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
 | msgpack | json | nothing |
 | msgpack | json5 | nothing |
 | msgpack | toml | null (left out), empty tables (left out) |
 | msgpack | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
 | msgpack | cbor | nothing |
+| msgpack | bson | nothing |
+| msgpack | ubjson | nothing |
+| msgpack | smile | nothing |
+| bson | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
+| bson | json | nothing |
+| bson | json5 | nothing |
+| bson | toml | null (left out), empty tables (left out) |
+| bson | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
+| bson | cbor | nothing |
+| bson | msgpack | nothing |
+| bson | ubjson | nothing |
+| bson | smile | nothing |
+| ubjson | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
+| ubjson | json | nothing |
+| ubjson | json5 | nothing |
+| ubjson | toml | null (left out), empty tables (left out) |
+| ubjson | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
+| ubjson | cbor | nothing |
+| ubjson | msgpack | nothing |
+| ubjson | bson | nothing |
+| ubjson | smile | nothing |
+| smile | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
+| smile | json | nothing |
+| smile | json5 | nothing |
+| smile | toml | null (left out), empty tables (left out) |
+| smile | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
+| smile | cbor | nothing |
+| smile | msgpack | nothing |
+| smile | bson | nothing |
+| smile | ubjson | nothing |
 <!-- pairs:end -->
 
 Every text format is UTF-8 and nothing else (D-108): JSON, JSON5, TOML,

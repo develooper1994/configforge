@@ -39,7 +39,11 @@ HISTORY = ("<!-- bench:history:begin -->", "<!-- bench:history:end -->")
 NO_HISTORY = "No history yet: the page is filled by CI from the branch bench-history."
 FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml", "libconfig"]
 FORMAT_NAMES = {"json": "JSON", "yaml": "YAML", "toml": "TOML", "cbor": "CBOR",
-                "ini": "INI", "xml": "XML", "libconfig": "libconfig"}
+                "ini": "INI", "xml": "XML", "libconfig": "libconfig",
+                "msgpack": "MessagePack", "bson": "BSON", "ubjson": "UBJSON",
+                "smile": "Smile", "bencode": "Bencode", "bplist": "property list, binary",
+                "ion": "Ion", "avro": "Avro", "hcl": "HCL", "hocon": "HOCON", "kdl": "KDL",
+                "plist": "property list, XML"}
 BEHIND, AHEAD = 0.97, 1.03
 CHECK_MESSAGE = ("docs/Performance.md is not what scripts/bench/page.py writes: "
                  "run python3 scripts/bench/page.py --write docs/Performance.md")

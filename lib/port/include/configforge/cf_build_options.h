@@ -51,6 +51,42 @@
 #ifndef CF_WITH_MSGPACK
 #define CF_WITH_MSGPACK 1
 #endif
+#ifndef CF_WITH_BSON
+#define CF_WITH_BSON 1
+#endif
+#ifndef CF_WITH_UBJSON
+#define CF_WITH_UBJSON 1
+#endif
+#ifndef CF_WITH_SMILE
+#define CF_WITH_SMILE 1
+#endif
+#ifndef CF_WITH_ION
+#define CF_WITH_ION 1
+#endif
+#ifndef CF_WITH_BENCODE
+#define CF_WITH_BENCODE 1
+#endif
+#ifndef CF_WITH_AVRO
+#define CF_WITH_AVRO CF_WITH_JSON
+#endif
+#ifndef CF_WITH_PROTOBUF
+#define CF_WITH_PROTOBUF 1
+#endif
+#if CF_WITH_AVRO && !CF_WITH_JSON
+#error "CF_WITH_AVRO needs CF_WITH_JSON"
+#endif
+#ifndef CF_WITH_HCL
+#define CF_WITH_HCL 1
+#endif
+#ifndef CF_WITH_HOCON
+#define CF_WITH_HOCON 1
+#endif
+#ifndef CF_WITH_KDL
+#define CF_WITH_KDL 1
+#endif
+#ifndef CF_WITH_PLIST
+#define CF_WITH_PLIST 1
+#endif
 #ifndef CF_WITH_TLV
 #define CF_WITH_TLV 1
 #endif

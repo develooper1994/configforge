@@ -13,7 +13,8 @@ cf_profile_load()
 # whatever its own option says; ON lets each format's option decide. JSON is
 # in neither: Report Replay and Doctor read it.
 option(CF_WITH_TEXT_FORMATS
-       "the text formats: INI, TOML, YAML, XML and Java .properties" ON)
+       "the text formats: INI, TOML, YAML, XML, Java .properties, HCL and HOCON"
+       ON)
 option(CF_WITH_BINARY_FORMATS "the binary formats: CBOR, MessagePack and TLV"
        ON)
 option(CF_WITH_INI "the INI codec" ON)
@@ -23,6 +24,17 @@ option(CF_WITH_TOML "the TOML codec" ON)
 option(CF_WITH_PROPERTIES "the Java .properties reader" ON)
 option(CF_WITH_CBOR "the CBOR codec" ON)
 option(CF_WITH_MSGPACK "the MessagePack codec" ON)
+option(CF_WITH_BSON "the BSON codec" ON)
+option(CF_WITH_UBJSON "the UBJSON codec" ON)
+option(CF_WITH_SMILE "the SMILE codec" ON)
+option(CF_WITH_ION "the ION codec" ON)
+option(CF_WITH_BENCODE "the BENCODE codec" ON)
+option(CF_WITH_AVRO "the Avro container codec" ON)
+option(CF_WITH_PROTOBUF "the Protocol Buffers codec made from a descriptor set" ON)
+option(CF_WITH_HCL "the HCL codec" ON)
+option(CF_WITH_HOCON "the HOCON codec" ON)
+option(CF_WITH_KDL "the KDL codec" ON)
+option(CF_WITH_PLIST "the property list codecs" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
        ON)
@@ -52,14 +64,17 @@ option(CF_WITH_PATTERN
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
-  foreach(format INI TOML YAML XML PROPERTIES)
+  foreach(format INI TOML YAML XML PROPERTIES HCL HOCON KDL)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
+endif()
+if(CF_WITH_AVRO AND NOT CF_WITH_JSON)
+  set(CF_WITH_AVRO OFF) # an Avro file's schema is JSON
 endif()
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
 option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
@@ -211,6 +226,17 @@ set(CF_FEATURES
     PROPERTIES
     CBOR
     MSGPACK
+    BSON
+    UBJSON
+    SMILE
+    ION
+    BENCODE
+    AVRO
+    PROTOBUF
+    HCL
+    HOCON
+    KDL
+    PLIST
     TLV
     COMPOSE
     COMPRESS

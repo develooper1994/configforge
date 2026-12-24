@@ -45,6 +45,7 @@
  * in a TOML file exactly as it does in any other.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "toml_internal.h"
 #include "window_internal.h"
@@ -498,8 +499,9 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             return (size_t)-1;
         }
         if (c >= 0x80u) {
-            cf_u32 cp;
-            size_t k = cf_text_utf8_decode(s->t.p, s->t.end, &cp);
+            /* A run of any letters, as far as it is valid. */
+            const size_t k = cf_text_utf8_valid(
+                s->t.p, cf_text_plain(s->t.p, (size_t)(s->t.end - s->t.p), q));
             if (k == 0) {
                 toml_fail(s, s->t.p, CF_REASON_UTF8, "a string is not valid UTF-8");
                 return (size_t)-1;
@@ -1748,6 +1750,31 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
                            "the document could not be recorded");
 }
 
+/* Where in the document the text of a string is, which is from `p` to `end` with its
+   quotes and measured `n` bytes; NULL when it is not there as it is. An escape, a line
+   that goes on and a CR LF are each longer than what they stand for, so a string as
+   long as its bytes has none of them (D-149). */
+static const char* toml_lies(const char* p, const char* end, size_t n) {
+    const size_t whole = (size_t)(end - p);
+    size_t       open  = 1u;
+    size_t       close = 1u;
+
+    if ((whole >= 6u) && (p[1] == *p) && (p[2] == *p)) {
+        close = 3u;
+        open  = (p[3] == '\n') ? 4u : ((p[3] == '\r') ? 5u : 3u);
+    }
+    return (whole == (open + n + close)) ? &p[open] : NULL;
+}
+
+static cf_bool toml_emit_text(toml_scan* s, const char* name, size_t nlen,
+                              const cf_value* v, const cf_loc* at, const char* start) {
+    return toml_emit_scalar(s, name, nlen, v, CF_FALSE, at, start)
+               ? CF_TRUE
+               : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
+                                 cfi_text_offset(&s->t, start), CF_REASON_KEY,
+                                 "not a valid key");
+}
+
 static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 node) {
     cf_value    v;
     cf_loc      at;
@@ -1771,8 +1798,9 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     case '\'': {
         char          local[256];
         char*         text = local;
-        cf_text_track tr   = s->t.tr;
-        size_t        n    = toml_string(s, NULL, (size_t)-1, CF_TRUE);
+        const char*   lies;
+        cf_text_track tr = s->t.tr;
+        size_t        n  = toml_string(s, NULL, (size_t)-1, CF_TRUE);
         if (n == (size_t)-1) {
             return CF_FALSE;
         }
@@ -1780,6 +1808,11 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
            must leave the receiver's output storage for the real pass. */
         if (s->plan == CF_TRUE) {
             return CF_TRUE;
+        }
+        lies = toml_lies(start, s->t.p, n);
+        if ((lies != NULL) && ((s->numbers & CF_SINK_TEXT_LENT) != 0u)) {
+            cf_value_text(&v, lies, n);
+            return toml_emit_text(s, name, nlen, &v, &at, start);
         }
         if (n >= sizeof local) {
             if (!cfi_doc_sink_has_text(s->out)) {
@@ -1794,18 +1827,19 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
                                     "no room to decode a TOML string");
             }
         }
-        /* The second pass reads the same lines again. */
-        s->t.p  = start;
-        s->t.tr = tr;
-        if (toml_string(s, text, n + 1, CF_TRUE) == (size_t)-1) {
-            return CF_FALSE;
+        if (lies != NULL) {
+            (void)memcpy(text, lies, n);
+            text[n] = '\0';
+        } else {
+            /* The second pass reads the same lines again. */
+            s->t.p  = start;
+            s->t.tr = tr;
+            if (toml_string(s, text, n + 1u, CF_TRUE) == (size_t)-1) {
+                return CF_FALSE;
+            }
         }
         cf_value_text(&v, text, n);
-        return toml_emit_scalar(s, name, nlen, &v, CF_FALSE, &at, start)
-                   ? CF_TRUE
-                   : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
-                                     cfi_text_offset(&s->t, start), CF_REASON_KEY,
-                                     "not a valid key");
+        return toml_emit_text(s, name, nlen, &v, &at, start);
     }
     case 't':
         if (s->t.end - s->t.p < 4 || memcmp(s->t.p, "true", 4) != 0) {

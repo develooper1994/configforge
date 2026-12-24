@@ -6,7 +6,8 @@
  * `git-<command>`: the tools are one family, each beside the library it
  * serves, and one name to remember. It decides nothing about a command,
  * and a program a user writes as configforge-<name> is run like the
- * ones that ship (D-99).
+ * ones that ship (D-99). A name that no program has may be the user's own
+ * for one of our commands with its first arguments (alias.c, D-261).
  *
  * Exit codes: the program's own when it ran; 2 when this program
  * refused the command line; 2 when the program is not there or could
@@ -14,6 +15,7 @@
  * so that no path and no option is ever run.
  */
 
+#include "../args.h"
 #include "../stdout_done.h"
 #include "front.h"
 
@@ -23,11 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define FRONT_NAME_MAX 64
-/* "configforge-", a name of FRONT_NAME_MAX, ".exe" and a NUL. */
-#define FRONT_PROGRAM_MAX (11 + 1 + FRONT_NAME_MAX + 4 + 1)
-
-/* In two calls: C90 requires support for string literals only up to
+/* In several calls: C90 requires support for string literals only up to
    509 characters. */
 static void help(FILE* to) {
     fputs("ConfigForge\n"
@@ -41,12 +39,15 @@ static void help(FILE* to) {
     fputs("  configforge diff ...               compare two documents by value\n"
           "  configforge query ...              one SQL statement over documents\n"
           "                                     and SQLite tables (CF_WITH_SQLITE)\n"
-          "\n"
-          "  Edit: files changed by their values, in every format\n"
+          "\n",
+          to);
+    fputs("  Edit: files changed by their values, in every format\n"
           "  configforge combine ...            documents merged into one\n"
           "  configforge split ...              one taken apart into files\n"
+          "  configforge patch ...              values set, removed and moved\n"
           "  configforge convert ...            one written in another format\n"
           "\n"
+          "  configforge alias ...              names of your own for these commands\n"
           "  configforge help\n"
           "  configforge --version\n"
           "\n",
@@ -56,9 +57,7 @@ static void help(FILE* to) {
           to);
 }
 
-/* 1 to FRONT_NAME_MAX bytes of a-z, 0-9 and -, not starting with -. */
-static int is_name(const char* s) {
-    size_t n = strlen(s);
+int front_is_name(const char* s, size_t n) {
     size_t i;
     if (n == 0 || n > FRONT_NAME_MAX || s[0] == '-') {
         return 0;
@@ -75,14 +74,47 @@ static int is_name(const char* s) {
 /* The commands of configforge-codec that change files, which have no "codec"
    to type before them (D-257). */
 static int is_edit(const char* s) {
-    return strcmp(s, "combine") == 0 || strcmp(s, "split") == 0 ||
-           strcmp(s, "convert") == 0;
+    return (strcmp(s, "combine") == 0 || strcmp(s, "split") == 0 ||
+            strcmp(s, "patch") == 0 || strcmp(s, "convert") == 0)
+               ? 1
+               : 0;
 }
 
-int main(int argc, char** argv) {
-    char        program[FRONT_PROGRAM_MAX];
-    const char* name;
-    size_t      n;
+int front_is_ours(const char* s) {
+    return (is_edit(s) || strcmp(s, "doctor") == 0 || strcmp(s, "gen") == 0 ||
+            strcmp(s, "codec") == 0 || strcmp(s, "diff") == 0 ||
+            strcmp(s, "query") == 0)
+               ? 1
+               : 0;
+}
+
+void front_program(char program[FRONT_PROGRAM_MAX], const char* name) {
+    size_t n;
+
+    /* The name is at most FRONT_NAME_MAX bytes, so this fits. */
+    name = is_edit(name) ? "codec" : name;
+    n    = strlen(name);
+    memcpy(program, "configforge-", 12);
+    memcpy(program + 12, name, n);
+    n += 12;
+#if CF_PLATFORM_WIN32
+    memcpy(program + n, ".exe", 4);
+    n += 4;
+#endif
+    program[n] = '\0';
+}
+
+int front_start(char** saved, int n, int argc, char** argv) {
+    char program[FRONT_PROGRAM_MAX];
+    int  own = is_edit(saved[0]) ? 0 : 1; /* the name is the program's */
+
+    front_program(program, saved[0]);
+    return front_run(program, saved + own, n - own, 2, argc, argv);
+}
+
+int tool_main(int argc, char** argv) {
+    char program[FRONT_PROGRAM_MAX];
+    int  rc;
 
     if (argc < 2) {
         help(stderr);
@@ -97,20 +129,19 @@ int main(int argc, char** argv) {
         printf("ConfigForge %s\n", CF_VERSION_STRING);
         return tool_stdout_done("configforge", 0);
     }
-    if (!is_name(argv[1])) {
+    if (!front_is_name(argv[1], strlen(argv[1]))) {
         fprintf(stderr, "configforge: '%s' is not a command name\n", argv[1]);
         return 2;
     }
-    /* The name is at most FRONT_NAME_MAX bytes, so this fits. */
-    name = is_edit(argv[1]) ? "codec" : argv[1];
-    n    = strlen(name);
-    memcpy(program, "configforge-", 12);
-    memcpy(program + 12, name, n);
-    n += 12;
-#if CF_PLATFORM_WIN32
-    memcpy(program + n, ".exe", 4);
-    n += 4;
-#endif
-    program[n] = '\0';
-    return front_run(program, is_edit(argv[1]) ? 1 : 2, argc, argv);
+    front_self(argv[0]);
+    if (strcmp(argv[1], "alias") == 0) {
+        return tool_stdout_done("configforge", front_alias(argc - 2, argv + 2));
+    }
+    front_program(program, argv[1]);
+    /* A program, ours or another's, is never hidden by an alias. */
+    if (!front_is_ours(argv[1]) && !front_has(program) &&
+        front_alias_run(argc, argv, &rc)) {
+        return rc;
+    }
+    return front_run(program, NULL, 0, is_edit(argv[1]) ? 1 : 2, argc, argv);
 }

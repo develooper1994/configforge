@@ -1,0 +1,487 @@
+{
+ "reader": "github.com/hashicorp/hcl/v2 v2.26.0, by scripts/check/hcldump.go",
+ "documents": [
+  {
+   "text": "region = \"eu\"\nretries = 3\nratio = 0.25\nflags = [true, false, null]\n",
+   "values": {
+    "flags": [
+     true,
+     false,
+     null
+    ],
+    "ratio": 0.25,
+    "region": "eu",
+    "retries": 3
+   }
+  },
+  {
+   "text": "server \"web\" edge {\n  port = 8080\n  tls { on = true }\n}\nserver \"db\" {\n  port = 5432\n}\n",
+   "values": {
+    "server": {
+     "db": {
+      "port": 5432
+     },
+     "web": {
+      "edge": {
+       "port": 8080,
+       "tls": {
+        "on": true
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "text": "policy \"read\" {\n  path \"secret/data\" {\n    capabilities = [\"read\", \"list\"]\n  }\n}\n",
+   "values": {
+    "policy": {
+     "read": {
+      "path": {
+       "secret/data": {
+        "capabilities": [
+         "read",
+         "list"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "text": "tags = {\n  env  = \"prod\"\n  \"team\" : \"core\", tier = 1\n}\n",
+   "values": {
+    "tags": {
+     "env": "prod",
+     "team": "core",
+     "tier": 1
+    }
+   }
+  },
+  {
+   "text": "text = <<-EOT\n    first\n      echo \"$${name}\" 100%\n\n    exit\n    EOT\nnext = 1\n",
+   "values": {
+    "next": 1,
+    "text": "first\n  echo \"${name}\" 100%\n\nexit\n"
+   }
+  },
+  {
+   "text": "text = <<EOT\n  one\n\ttwo \\n %%{x}\n  EOT  \n",
+   "values": {
+    "text": "  one\n\ttwo \\n %{x}\n"
+   }
+  },
+  {
+   "text": "a = \"\\u00e9 \\U0001F600 \\t|$$|%|$${x}|%%{y}|\"\n",
+   "values": {
+    "a": "é 😀 \t|$$|%|${x}|%{y}|"
+   }
+  },
+  {
+   "text": "a = -2.5E-3\nb = 1e3\nc = 007\nd = -0\n",
+   "values": {
+    "a": -0.0025000000000000001,
+    "b": 1000.0,
+    "c": 7,
+    "d": -0
+   }
+  },
+  {
+   "text": "",
+   "values": {}
+  },
+  {
+   "text": "dd =\"\"\nc = 9223372036854775807\n",
+   "values": {
+    "c": 9223372036854775807,
+    "dd": ""
+   }
+  },
+  {
+   "text": "for g_1 {\n} \na =/* c */[[ <<-EOT\r\n\tx\n    EOTX\n\ty $${z}\n    \n      EOT\n ], \"y z%%{y z\" \n] \n",
+   "values": {
+    "a": [
+     [
+      "x\n   EOTX\ny ${z}\n    \n"
+     ],
+     "y z%{y z"
+    ],
+    "for": {
+     "g_1": {}
+    }
+   }
+  },
+  {
+   "text": "dd =9223372036854775807 \nnull=007/* c */\ng_1 {\nnull {\n} \na=\tnull\t\n} ",
+   "values": {
+    "dd": 9223372036854775807,
+    "g_1": {
+     "a": null,
+     "null": {}
+    },
+    "null": 7
+   }
+  },
+  {
+   "text": "e-f null { c = null }\ng_1 =42 \ntrue {\nfor=<<-EOT\n\t\"q\"\n      EOT\r\n \n} \n",
+   "values": {
+    "e-f": {
+     "null": {
+      "c": null
+     }
+    },
+    "g_1": 42,
+    "true": {
+     "for": "\"q\"\n"
+    }
+   }
+  },
+  {
+   "text": "for = {  }/* c */\ne-f= -0.25 \ntrue = {  }\n",
+   "values": {
+    "e-f": -0.25,
+    "for": {},
+    "true": {}
+   }
+  },
+  {
+   "text": "b {\ng_1 =9223372036854775807  \n} \n",
+   "values": {
+    "b": {
+     "g_1": 9223372036854775807
+    }
+   }
+  },
+  {
+   "text": "a = { e-f =[ {\n }\n ],} \ntrue =[\"x//é\" , true, <<-EOT\n  \"q\"\n\t\"q\"\n\\n\nEOTX\n  EOT \n] \n",
+   "values": {
+    "a": {
+     "e-f": [
+      {}
+     ]
+    },
+    "true": [
+     "x//é",
+     true,
+     "  \"q\"\n\t\"q\"\n\\n\nEOTX\n"
+    ]
+   }
+  },
+  {
+   "text": "for dd { g_1 = \"\\u00e9\\n$$%%\" } \n",
+   "values": {
+    "for": {
+     "dd": {
+      "g_1": "é\n$$%%"
+     }
+    }
+   }
+  },
+  {
+   "text": "b =/* c */null  \nnull =\"%%%%{\\\\}\" ",
+   "values": {
+    "b": null,
+    "null": "%%%{\\}"
+   }
+  },
+  {
+   "text": "null =\"}\"/* c */\nfor= 9223372036854775807\t\n",
+   "values": {
+    "for": 9223372036854775807,
+    "null": "}"
+   }
+  },
+  {
+   "text": "null =  [\r\n\"}\txx\"  ] \nb =\t{\r\n/* c */}/* c */\n",
+   "values": {
+    "b": {},
+    "null": [
+     "}\txx"
+    ]
+   }
+  },
+  {
+   "text": "null c dd { true = [ \"\\\"\" ,/* c */<<EOT\n    $\n\t\\n\na EOT\n      EOT\n,] }\n",
+   "values": {
+    "null": {
+     "c": {
+      "dd": {
+       "true": [
+        "\"",
+        "    $\n\t\\n\na EOT\n"
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "text": "true  =<<-EOT\n\ta EOT\nx\n\t\\n\n  x\r\nEOT \n",
+   "values": {
+    "true": "\ta EOT\nx\n\t\\n\n  x\r\n"
+   }
+  },
+  {
+   "text": "c= [ 1e3,\n[[# c\n-0.25,\"x\" ,[0   ] ] # c\n] ,\n\"x%\" \t]\n",
+   "values": {
+    "c": [
+     1000.0,
+     [
+      [
+       -0.25,
+       "x",
+       [
+        0
+       ]
+      ]
+     ],
+     "x%"
+    ]
+   }
+  },
+  {
+   "text": "null=\t\"\\U0001F600x\"\nfor \"x\" {}/* c */\ndd = -7\n",
+   "values": {
+    "dd": -7,
+    "for": {
+     "x": {}
+    },
+    "null": "😀x"
+   }
+  },
+  {
+   "text": "c = <<EOT\n  a EOT\n\ty $${z}\n  x\r\n  EOT \r\n\n",
+   "values": {
+    "c": "  a EOT\n\ty ${z}\n  x\r\n"
+   }
+  },
+  {
+   "text": "c {\n} \nb=  [\tfalse\r\n,<<-EOT\n  $\nEOT\r\n]\nfor c {\nnull =<<-EOT\n\ty $${z}\n    \\n\n\t\\n\nEOT\r\n \nc =/* c */{  } \n}  \n",
+   "values": {
+    "b": [
+     false,
+     "$\n"
+    ],
+    "c": {},
+    "for": {
+     "c": {
+      "c": {},
+      "null": "y ${z}\n   \\n\n\\n\n"
+     }
+    }
+   }
+  },
+  {
+   "text": "g_1 =\"\\u00e9\\n\" \ndd= { g_1 =\"\\\"$y z%\",\n }\n",
+   "values": {
+    "dd": {
+     "g_1": "\"$y z%"
+    },
+    "g_1": "é\n"
+   }
+  },
+  {
+   "text": "e-f b { e-f = 9223372036854775807 }\n",
+   "values": {
+    "e-f": {
+     "b": {
+      "e-f": 9223372036854775807
+     }
+    }
+   }
+  },
+  {
+   "text": "true {\ntrue= 1.5\nb = 42 \n} \ne-f  = 1\n",
+   "values": {
+    "e-f": 1,
+    "true": {
+     "b": 42,
+     "true": 1.5
+    }
+   }
+  },
+  {
+   "text": "for= \"$${\\n\" \ne-f {\n} \nc  =\"\\n\" \n",
+   "values": {
+    "c": "\n",
+    "e-f": {},
+    "for": "${\n"
+   }
+  },
+  {
+   "text": "dd =/* c */\"\" \nc ={ } \ng_1=null\n",
+   "values": {
+    "c": {},
+    "dd": "",
+    "g_1": null
+   }
+  },
+  {
+   "text": "g_1 { null = \"\\\"\\\\é\\n\" }\ntrue = {  }  \n",
+   "values": {
+    "g_1": {
+     "null": "\"\\é\n"
+    },
+    "true": {}
+   }
+  },
+  {
+   "text": "g_1 = 1 \nc  = <<-EOT\r\n      EOT \n  \nfor = [   ]  ",
+   "values": {
+    "c": "",
+    "for": [],
+    "g_1": 1
+   }
+  },
+  {
+   "text": "null=[\nnull ,\ntrue  ]  \ntrue =\"\\n\\n\" \n",
+   "values": {
+    "null": [
+     null,
+     true
+    ],
+    "true": "\n\n"
+   }
+  },
+  {
+   "text": "c= [ 1e3 ,null/* c */,2.5E-3 ] \ng_1  = {\n}\t\ntrue {\n} \n",
+   "values": {
+    "c": [
+     1000.0,
+     null,
+     0.0025000000000000001
+    ],
+    "g_1": {},
+    "true": {}
+   }
+  },
+  {
+   "text": "true/* c */= <<-EOT\n  a EOT\n    \"q\"\n    EOTX\n    x\nEOT\r\n\ng_1=  { } \n",
+   "values": {
+    "g_1": {},
+    "true": "a EOT\n  \"q\"\n  EOTX\n  x\n"
+   }
+  },
+  {
+   "text": "a null dd {\nnull  =\"$${\\né}\"\t\n}\t\ntrue= \"$\\nxy z\" \nnull = \"x\"\n",
+   "values": {
+    "a": {
+     "null": {
+      "dd": {
+       "null": "${\né}"
+      }
+     }
+    },
+    "null": "x",
+    "true": "$\nxy z"
+   }
+  },
+  {
+   "text": "g_1=<<-EOT\r\n    a EOT\n    EOTX\n      EOT\n\n",
+   "values": {
+    "g_1": "a EOT\nEOTX\n"
+   }
+  },
+  {
+   "text": "for null { e-f = -7 }\nb= [\r\n[/* c */\n]]\n",
+   "values": {
+    "b": [
+     []
+    ],
+    "for": {
+     "null": {
+      "e-f": -7
+     }
+    }
+   }
+  },
+  {
+   "text": "true = [<<EOT\nx\n\"q\"\n    a EOT\n      EOT\r\n , ] \n",
+   "values": {
+    "true": [
+     "x\n\"q\"\n    a EOT\n"
+    ]
+   }
+  },
+  {
+   "text": "e-f= true \ndd = 0  \ng_1 = \"\" \n",
+   "values": {
+    "dd": 0,
+    "e-f": true,
+    "g_1": ""
+   }
+  },
+  {
+   "text": "c =true \nnull {\na =\t{\r\n}\nb true {\n}\n} \n",
+   "values": {
+    "c": true,
+    "null": {
+     "a": {},
+     "b": {
+      "true": {}
+     }
+    }
+   }
+  },
+  {
+   "text": "true =<<EOT\r\n  EOT\ng_1  = \"$${\"\n",
+   "values": {
+    "g_1": "${",
+    "true": ""
+   }
+  },
+  {
+   "text": "g_1  =<<-EOT\n\ta EOT\n  \\n\nx\r\nEOT\r\n \n",
+   "values": {
+    "g_1": "\ta EOT\n  \\n\nx\r\n"
+   }
+  },
+  {
+   "text": "c =[ \"%%{\\n\\u00e9%\"\n]\t\nnull=\t\"x%%{%%{\"\n",
+   "values": {
+    "c": [
+     "%{\né%"
+    ],
+    "null": "x%{%{"
+   }
+  },
+  {
+   "text": "for =[ 9223372036854775807/* c */]\n",
+   "values": {
+    "for": [
+     9223372036854775807
+    ]
+   }
+  },
+  {
+   "text": "a = [ true ,] \ne-f =<<EOT\r\n\n  EOT\r\n/* c */\ntrue { for = null } \nc\t=2.5E-3 \n",
+   "values": {
+    "a": [
+     true
+    ],
+    "c": 0.0025000000000000001,
+    "e-f": "\n",
+    "true": {
+     "for": null
+    }
+   }
+  },
+  {
+   "text": "for = \"x\"/* c */\ne-f {\ntrue= \"$$y z\" \n}/* c */\ng_1 {\n}\n",
+   "values": {
+    "e-f": {
+     "true": "$$y z"
+    },
+    "for": "x",
+    "g_1": {}
+   }
+  },
+  {
+   "text": "b/* c */= <<EOT\r\n  x\n      EOT  \n",
+   "values": {
+    "b": "  x\n"
+   }
+  }
+ ]
+}

@@ -256,8 +256,13 @@ static void test_layout_refusals(void) {
     cf_error*     err = fresh_error();
 
     l           = dev_layout();
-    l.tag_width = 3;
-    bad_layout(&l, "1, 2 or 4 bytes wide, not 3", "a tag three bytes wide");
+    l.tag_width = 5;
+    bad_layout(&l, "a tag is 1 to 4 bytes wide, not 5", "a tag five bytes wide");
+    l.tag_width = 0;
+    bad_layout(&l, "a tag is 1 to 4 bytes wide, not 0", "a tag of no width");
+    l              = dev_layout();
+    l.length_width = 5;
+    bad_layout(&l, "a length is 1 to 4 bytes wide, not 5", "a length of five bytes");
 
     l       = dev_layout();
     t[0]    = dev_tags[1];
@@ -863,6 +868,241 @@ static void test_layout_from_before(void) {
     cf_config_free(c);
 }
 
+/* ------------------------------------------------------------------ *
+ * What a fixed layout may say beyond its widths (D-147)
+ * ------------------------------------------------------------------ */
+
+static const cf_tlv_tag free_tags[] = {
+    {0x01, "a", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
+    {0x02, "b", CF_TLV_HEX, 2, 0, 0, NULL, 0, NULL},
+    {0x03, "l", CF_TLV_UINT, 1, 0, CF_TLV_LIST, NULL, 0, NULL},
+    {0x04, NULL, CF_TLV_RECORD, 3, 0, CF_TLV_SKIP, NULL, 0, NULL}};
+static const cf_tlv_tag free_inner[] = {
+    {0x01, "x", CF_TLV_UINT, 1, 0, 0, NULL, 0, NULL}};
+static const cf_tlv_tag free_any[] = {
+    {0x01, "a", CF_TLV_UINT, 1, 0, 0, NULL, 0, NULL},
+    {0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x05, "n", CF_TLV_NEST, 0, 0, 0, free_inner, 1, NULL}};
+
+static cf_tlv_layout free_layout(const cf_tlv_tag* tags, size_t n) {
+    cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
+
+    l.name         = "free";
+    l.tag_width    = 1;
+    l.length_width = 1;
+    l.order        = CF_TLV_BIG;
+    l.tags         = tags;
+    l.ntags        = n;
+    return l;
+}
+
+/* The document under the layout, and an integer and a text of it. */
+static void free_reads(const cf_tlv_layout* l, const unsigned char* doc, size_t n,
+                       const char* key, int i, const char* text_key, const char* text) {
+    cf_error*  err = fresh_error();
+    cf_config* c   = read_with(l, doc, n, err);
+
+    check(c != NULL, err->message);
+    check(cf_get_int(c, key, -1) == i, key);
+    if (text_key != NULL) {
+        check_text(cf_get_text(c, text_key, "?"), text, text_key);
+    }
+    cf_config_free(c);
+}
+
+static void free_refused(const cf_tlv_layout* l, const unsigned char* doc, size_t n,
+                         const char* words) {
+    cf_error*  err = fresh_error();
+    cf_config* c   = read_with(l, doc, n, err);
+
+    check(c == NULL, words);
+    has(err->message, words, words);
+    cf_config_free(c);
+}
+
+static void test_wide(void) {
+    static const cf_tlv_tag tags[] = {
+        {0x000102, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+        {0x000103, "i", CF_TLV_UINT, 0, 0, 0, NULL, 0, NULL}};
+    static const unsigned char doc[]  = {0,   1,   2, 5, 'A', 'B', 'C',
+                                         'D', 'E', 0, 1, 3,   1,   7};
+    static const unsigned char len3[] = {3, 1, 0, 1, 0, 0, 7};
+    cf_tlv_layout              l      = free_layout(tags, 2);
+
+    l.tag_width = 3;
+    free_reads(&l, doc, sizeof doc, "i", 7, "t", "ABCDE");
+    free_refused(&l, doc, 2u, "byte 0: a tag cut short: 2 bytes are left");
+    free_refused(&l, (const unsigned char*)"\0\1\4\0", 4u, "tag 0x000104 is not in");
+    l.length_width = 3;
+    l.order        = CF_TLV_LITTLE;
+    free_reads(&l, len3, sizeof len3, "i", 7, NULL, NULL);
+    free_refused(&l, len3, 5u, "a length cut short: 2 bytes are left");
+}
+
+static void test_ltv(void) {
+    static const unsigned char doc[] = {2, 1, 1, 0, 2, 2, 0xAA, 0xBB, 1, 3, 5, 1, 3, 6};
+    static const unsigned char again[] = {1, 3, 5, 2, 1, 0, 0, 1, 3, 6};
+    static const unsigned char ended[] = {2, 1, 0, 9, 0, 0xFF};
+    static const unsigned char worse[] = {1, 0xFF, 0};
+    static const unsigned char nest[]  = {3, 5, 1, 1, 8, 1, 1, 9};
+    cf_tlv_layout              l       = free_layout(free_tags, 4);
+
+    l.field_order = CF_TLV_ORDER_LTV;
+    free_reads(&l, doc, sizeof doc, "a", 256, "b", "aabb");
+    free_reads(&l, doc, sizeof doc, "l.1", 6, NULL, NULL);
+    free_refused(&l, doc, 1u, "a tag cut short: 0 bytes are left");
+    free_refused(&l, doc, 3u, "byte 0: tag 0x01 says 2 bytes, and 1 are left");
+    free_refused(&l, again, sizeof again, "byte 7: tag 0x03 continues a list that");
+    l.flags   = CF_TLV_END;
+    l.end_tag = 0xFF;
+    bad_layout(&l, "set CF_TLV_END_LENGTH", "an end tag behind its length");
+    l.flags = CF_TLV_END | CF_TLV_END_LENGTH;
+    free_reads(&l, ended, sizeof ended, "a", 9, NULL, NULL);
+    free_refused(&l, worse, sizeof worse, "the end tag has a length of 1");
+    free_refused(&l, ended, 4u, "without the end tag 0xFF");
+    l             = free_layout(free_any, 3);
+    l.field_order = CF_TLV_ORDER_LTV;
+    free_reads(&l, nest, sizeof nest, "n.x", 8, NULL, NULL);
+}
+
+static void test_tvl(void) {
+    static const unsigned char doc[]  = {2, 0xAA, 0xBB, 0, 2, 4, 9, 9,
+                                         9, 0,    3,    1, 1, 0, 0, 2};
+    static const unsigned char list[] = {3, 5, 0, 1, 3, 6, 0, 1};
+    static const unsigned char says[] = {1, 0, 9, 0, 3};
+    static const unsigned char what[] = {9, 0, 0, 1};
+    cf_tlv_layout              l      = free_layout(free_tags, 4);
+
+    l.length_width = 2;
+    l.field_order  = CF_TLV_ORDER_TVL;
+    free_reads(&l, doc, sizeof doc, "a", 256, "b", "aabb");
+    free_reads(&l, list, sizeof list, "l.1", 6, NULL, NULL);
+    free_refused(&l, says, sizeof says, "byte 0: the length says 3, the tag is 2 wide");
+    free_refused(&l, says, 4u, "byte 0: a length cut short: 1 bytes are left");
+    free_refused(&l, says, 2u,
+                 "byte 0: a value cut short: 1 bytes are left, the tag is 2 wide");
+    free_refused(&l, what, sizeof what, "byte 0: tag 0x09 is not in the layout 'free'");
+    l.tags  = free_any;
+    l.ntags = 3;
+    bad_layout(&l, "tag 0x02 has no width, and TVL needs each tag's width",
+               "TVL with a tag of any width");
+}
+
+static void test_implied(void) {
+    static const unsigned char doc[]   = {1, 7, 2, 3, 'a', 'b', 'c', 5, 2, 1, 8};
+    static const unsigned char ended[] = {1, 7, 0xFF};
+    cf_tlv_layout              l       = free_layout(free_any, 3);
+
+    l.flags = CF_TLV_IMPLIED_LENGTH;
+    free_reads(&l, doc, sizeof doc, "a", 7, "t", "abc");
+    free_reads(&l, doc, sizeof doc, "n.x", 8, NULL, NULL);
+    free_refused(&l, doc, 1u,
+                 "byte 0: a value cut short: 0 bytes are left, the tag is 1 wide");
+    free_refused(&l, ended, sizeof ended, "byte 2: tag 0xFF is not in the layout");
+    l.flags |= CF_TLV_END;
+    l.end_tag = 0xFF;
+    free_reads(&l, ended, sizeof ended, "a", 7, NULL, NULL);
+    l.flags |= CF_TLV_END_LENGTH;
+    bad_layout(&l, "contradict each other", "an implied length and an end's length");
+    l.flags   = CF_TLV_IMPLIED_LENGTH;
+    l.unknown = CF_TLV_UNKNOWN_SKIP;
+    bad_layout(&l, "a tag that is not listed cannot be passed over",
+               "an unknown tag's width");
+}
+
+static void test_packed(void) {
+    static const cf_tlv_tag tags[] = {{0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+                                      {0x07, "i", CF_TLV_UINT, 0, 0, 0, NULL, 0, NULL}};
+    static const cf_tlv_tag low[]  = {{0x0A, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+                                      {0x1F, "i", CF_TLV_UINT, 0, 0, 0, NULL, 0, NULL}};
+    static const unsigned char doc[]  = {0x4A, '0', '1', '2',  '3', '4', '5',  '6',
+                                         '7',  '8', '9', 0xE2, 1,   0,   0x20, 9};
+    static const unsigned char docl[] = {0x4A, '0', '1', 0x5F, 1, 0};
+    cf_tlv_layout              l      = free_layout(tags, 2);
+
+    l.tag_width    = 0;
+    l.length_width = 0;
+    l.order        = 0;
+    l.tag_bits     = 3;
+    l.length_bits  = 5;
+    free_reads(&l, doc, 14u, "i", 256, "t", "0123456789");
+    free_refused(&l, doc, sizeof doc, "byte 14: tag 0x01 is not in the layout");
+    free_refused(&l, doc, 8u, "byte 0: tag 0x02 says 10 bytes, and 7 are left");
+    l.unknown = CF_TLV_UNKNOWN_KEEP;
+    free_reads(&l, (const unsigned char*)"\x21\x09\xE1\x05", 4u, "i", 5, "tag-01",
+               "09");
+    l.unknown = CF_TLV_UNKNOWN_REFUSE;
+    l.flags   = CF_TLV_END;
+    l.end_tag = 0;
+    bad_layout(&l, "set CF_TLV_END_LENGTH", "an end tag with its length in it");
+    l.flags = CF_TLV_END | CF_TLV_END_LENGTH;
+    free_reads(&l, (const unsigned char*)"\xE1\x05\0", 3u, "i", 5, NULL, NULL);
+    free_refused(&l, (const unsigned char*)"\1\0", 2u, "the end tag has a length of 1");
+
+    l.flags       = CF_TLV_TAG_LOW;
+    l.tag_bits    = 5;
+    l.length_bits = 3;
+    l.tags        = low;
+    free_reads(&l, docl, sizeof docl, "i", 256, "t", "01");
+    l.tags        = free_tags;
+    l.ntags       = 4;
+    l.tags        = tags;
+    l.ntags       = 2;
+    l.tag_bits    = 2;
+    l.length_bits = 6;
+    bad_layout(&l, "tag 0x00000007 is wider than a tag", "a tag past its bits");
+    l.length_bits = 5;
+    bad_layout(&l, "a packed head is one byte: the bits are 2 and 5", "seven bits");
+    l.length_bits = 0;
+    bad_layout(&l, "the bits are 2 and 0", "bits of a tag alone");
+    l.tag_bits    = 3;
+    l.length_bits = 5;
+    l.order       = CF_TLV_BIG;
+    bad_layout(&l, "a packed head has no byte order", "a packed head's order");
+    l.order     = 0;
+    l.tag_width = 1;
+    bad_layout(&l, "a packed head has no widths", "a packed head's widths");
+}
+
+static void test_free_layouts(void) {
+    static const char together[] = "do not go together";
+    cf_tlv_layout     l          = free_layout(free_tags, 4);
+
+    l.flags = CF_TLV_TAG_LOW;
+    bad_layout(&l, "CF_TLV_TAG_LOW is a packed head's", "a low tag of no packed head");
+    l.flags       = 0;
+    l.field_order = 3;
+    bad_layout(&l, "field_order is 3, not a CF_TLV_ORDER_ value", "a fourth order");
+    l.field_order = CF_TLV_ORDER_LTV;
+    l.flags       = CF_TLV_IMPLIED_LENGTH;
+    bad_layout(&l, together, "an implied length before its tag");
+    l.field_order = CF_TLV_ORDER_TVL;
+    bad_layout(&l, together, "an implied length after its value");
+    l.flags        = 0;
+    l.tag_width    = 0;
+    l.length_width = 0;
+    l.order        = 0;
+    l.tag_bits     = 4;
+    l.length_bits  = 4;
+    bad_layout(&l, together, "a packed head in another order");
+    l             = der_layout(0);
+    l.field_order = CF_TLV_ORDER_LTV;
+    bad_layout(&l, "are the fixed layout's", "BER in another order");
+    l          = simple_layout(0);
+    l.tag_bits = 4;
+    bad_layout(&l, "are the fixed layout's", "SIMPLE-TLV with a packed head");
+    l       = der_layout(0);
+    l.flags = CF_TLV_IMPLIED_LENGTH;
+    bad_layout(&l, "are the fixed layout's", "BER with an implied length");
+
+    /* The fields of a layout from before them are not looked at. */
+    l             = free_layout(free_any, 3);
+    l.size        = offsetof(cf_tlv_layout, ntags) + sizeof(size_t);
+    l.field_order = 77;
+    l.tag_bits    = 77;
+    free_reads(&l, (const unsigned char*)"\1\1\7", 3u, "a", 7, NULL, NULL);
+}
+
 /* A layout refuses the same keys as cf_key_valid. The long test keys
    live off the stack. */
 static void layout_key_rule(const char* key, const char* what) {
@@ -932,6 +1172,12 @@ int main(void) {
     test_simple();
     test_simple_layouts();
     test_layout_from_before();
+    test_wide();
+    test_ltv();
+    test_tvl();
+    test_implied();
+    test_packed();
+    test_free_layouts();
     test_layout_key_rule();
     return cf_test_done();
 }

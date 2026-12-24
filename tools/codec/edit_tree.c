@@ -5,6 +5,7 @@
  * The recursions are as deep as a document nests, which its reader bounds.
  */
 
+#include "../control.h"
 #include "edit_tree.h"
 
 #include <string.h>
@@ -40,7 +41,7 @@ static size_t et_write(const cv_node* n, char* out, size_t at) {
 
         if (c == '~' || c == '/') {
             at = et_put(out, at, (c == '~') ? "~0" : "~1", 2u);
-        } else if (c < 0x20u || c == 0x7Fu) {
+        } else if (tool_is_control(n->name, i, n->nlen)) {
             char hex[5];
 
             sprintf(hex, "\\x%02x", (unsigned)c);
@@ -62,7 +63,7 @@ const char* et_pointer(cf_arena* ar, const cv_node* n) {
     return out;
 }
 
-static const char* et_kind(const cv_node* n) {
+const char* et_kind(const cv_node* n) {
     if (n->kind != CVN_VALUE) {
         return (n->kind == CVN_TABLE) ? "a table" : "an array";
     }
@@ -110,50 +111,76 @@ static size_t et_step(const char* p, size_t n, char* out) {
     return len;
 }
 
-int et_find(const cv_tree* t, const char* path, cv_node** out, cf_error* err) {
-    cv_node*    n = t->root;
-    const char* p = path;
+/* One step of `path`, which is at `*p`, from the table `n`: its name, unescaped into
+ *name, and `*p` past it. 0, or 2 with why in `err`. */
+static int et_next(const cv_tree* t, const cv_node* n, const char* path, const char** p,
+                   char** name, size_t* len, cf_error* err) {
+    const char*  from = *p + 1;
+    const size_t raw  = strcspn(from, "/");
 
-    if (*p != '/') {
+    *name = (char*)cf_arena_alloc(t->ar, raw + 1u);
+    if (*name == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
+        return 2;
+    }
+    *len = et_step(from, raw, *name);
+    if (*len == (size_t)-1) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "'%s' has a ~ that is neither ~0 (a tilde) nor ~1 (a "
+                           "slash)",
+                           path);
+        return 2;
+    }
+    if (n->kind != CVN_TABLE) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "'%s' goes into %s at '%S', which is taken whole", path,
+                           et_kind(n), path, (size_t)(*p - path));
+        return 2;
+    }
+    *p = from + raw;
+    return 0;
+}
+
+static int et_is_path(const char* path, cf_error* err) {
+    if (*path != '/') {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                            "'%s' is not a path: one is /table/name", path);
         return 2;
     }
-    while (*p == '/') {
-        const char*  from = p + 1;
-        const size_t len  = strcspn(from, "/");
-        char*        name = (char*)cf_arena_alloc(t->ar, len + 1u);
-        size_t       got;
+    return 0;
+}
 
-        if (name == NULL) {
-            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
-            return 2;
+/* The member of that name that was not taken out or replaced, or NULL. */
+static cv_node* et_member(const cv_tree* t, const cv_node* in, const char* name,
+                          size_t n) {
+    cv_node* m = cv_look(t, in, name, n);
+
+    return (m != NULL && !m->left_out) ? m : NULL;
+}
+
+int et_find(const cv_tree* t, const char* path, cv_node** out, cf_error* err) {
+    cv_node*    n  = t->root;
+    const char* p  = path;
+    int         rc = et_is_path(path, err);
+
+    while (rc == 0 && *p == '/') {
+        char*  name;
+        size_t len;
+
+        rc = et_next(t, n, path, &p, &name, &len, err);
+        if (rc == 0) {
+            n = et_member(t, n, name, len);
+            if (n == NULL) {
+                (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "%s has no '%S'",
+                                   (t->file->name != NULL) ? t->file->name
+                                                           : "the document",
+                                   path, (size_t)(p - path));
+                rc = 2;
+            }
         }
-        got = et_step(from, len, name);
-        if (got == (size_t)-1) {
-            (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                               "'%s' has a ~ that is neither ~0 (a tilde) nor ~1 (a "
-                               "slash)",
-                               path);
-            return 2;
-        }
-        if (n->kind != CVN_TABLE) {
-            (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                               "'%s' goes into %s at '%S', which is taken whole", path,
-                               et_kind(n), path, (size_t)(p - path));
-            return 2;
-        }
-        n = cv_look(t, n, name, got);
-        if (n == NULL) {
-            (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "%s has no '%S'",
-                               (t->file->name != NULL) ? t->file->name : "the document",
-                               path, (size_t)(from + len - path));
-            return 2;
-        }
-        p = from + len;
     }
     *out = n;
-    return 0;
+    return rc;
 }
 
 /* ------------------------------------------------------------------ *
@@ -319,6 +346,22 @@ cf_bool et_overlap(const cv_node* a, const cv_node* b) {
     return CF_FALSE;
 }
 
+/* `n` out of the list of the table it is in. */
+static void et_unlink(cv_node* n) {
+    cv_node* in = n->parent;
+
+    if (n->prev != NULL) {
+        n->prev->next = n->next;
+    } else {
+        in->first = n->next;
+    }
+    if (n->next != NULL) {
+        n->next->prev = n->prev;
+    } else {
+        in->last = n->prev;
+    }
+}
+
 /* The table `n` and those above it, opened in `part` from the root down. */
 static cf_bool et_open(cv_tree* part, const cv_node* n) {
     if (n->parent != NULL && !et_open(part, n->parent)) {
@@ -335,16 +378,7 @@ cf_bool et_take(cv_tree* part, cv_tree* t, cv_node* n) {
     cv_beside(part, t);
     ok = et_open(part, in);
     if (ok) {
-        if (n->prev != NULL) {
-            n->prev->next = n->next;
-        } else {
-            in->first = n->next;
-        }
-        if (n->next != NULL) {
-            n->next->prev = n->prev;
-        } else {
-            in->last = n->prev;
-        }
+        et_unlink(n);
         ok = cv_adopt(part, part->cur, n, NULL);
         while (in->parent != NULL && et_live(in) == 0u) {
             in->left_out = CF_TRUE;
@@ -363,4 +397,124 @@ const cv_node* et_left(const cv_tree* t, size_t* n) {
         c = c->next;
     }
     return c;
+}
+
+/* ------------------------------------------------------------------ *
+ * Changing
+ * ------------------------------------------------------------------ */
+
+static int et_no_memory(cf_error* err) {
+    (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
+    return 2;
+}
+
+/* `n` as the member of `in` of that name. */
+static int et_put_in(cv_tree* t, cv_node* in, cv_node* n, char* name, size_t len,
+                     cv_node* old, cf_error* err) {
+    n->name = name;
+    n->nlen = len;
+    return cv_adopt(t, in, n, old) ? 0 : et_no_memory(err);
+}
+
+/* A node in no table: the value `v`, or an empty table. */
+static cv_node* et_made(cv_tree* t, cv_nkind kind, const cf_value* v) {
+    cv_tree  made;
+    cv_node* n = NULL;
+
+    cv_beside(&made, t);
+    made.cur = cv_member(&made, CVN_TABLE, NULL, 0u, NULL);
+    if (made.cur != NULL) {
+        n = cv_member(&made, kind, "", 0u, v);
+    }
+    cv_shared(t, &made);
+    return n;
+}
+
+cv_node* et_value(cv_tree* t, const cf_value* v) {
+    return et_made(t, CVN_VALUE, v);
+}
+
+/* The table that `path` is a name in, made when it is not there, and that name. */
+static int et_reach(cv_tree* t, const char* path, cv_node** in, char** name,
+                    size_t* len, cf_error* err) {
+    cv_node*    n  = t->root;
+    const char* p  = path;
+    int         rc = et_is_path(path, err);
+
+    while (rc == 0) {
+        cv_node* m;
+
+        rc = et_next(t, n, path, &p, name, len, err);
+        if (rc != 0 || *p != '/') {
+            break;
+        }
+        m = et_member(t, n, *name, *len);
+        if (m == NULL) {
+            m  = et_made(t, CVN_TABLE, NULL);
+            rc = (m != NULL) ? et_put_in(t, n, m, *name, *len, NULL, err)
+                             : et_no_memory(err);
+        }
+        n = m;
+    }
+    *in = n;
+    return rc;
+}
+
+int et_set(cv_tree* t, const char* path, cv_node* n, const cv_node** was,
+           cf_error* err) {
+    cv_node* in = NULL;
+    cv_node* old;
+    char*    name = NULL;
+    size_t   len  = 0;
+    int      rc   = et_reach(t, path, &in, &name, &len, err);
+
+    if (rc != 0) {
+        return rc;
+    }
+    old  = et_member(t, in, name, len);
+    *was = old;
+    return et_put_in(t, in, n, name, len, old, err);
+}
+
+int et_remove(const cv_tree* t, const char* path, const cv_node** was, cf_error* err) {
+    cv_node*  n;
+    const int rc = et_find(t, path, &n, err);
+
+    if (rc == 0) {
+        n->left_out = CF_TRUE;
+        *was        = n;
+    }
+    return rc;
+}
+
+int et_move(cv_tree* t, const char* from, const char* path, const cv_node** was,
+            cf_error* err) {
+    cv_node*       n;
+    cv_node*       in = NULL;
+    const cv_node* up;
+    char*          name = NULL;
+    size_t         len  = 0;
+    int            rc   = et_find(t, from, &n, err);
+
+    if (rc == 0) {
+        rc = et_reach(t, path, &in, &name, &len, err);
+    }
+    if (rc != 0) {
+        return rc;
+    }
+    if (et_member(t, in, name, len) != NULL) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "'%s' is there; --remove it first", path);
+        return 2;
+    }
+    for (up = in; up != NULL; up = up->parent) {
+        if (up == n) {
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' is inside '%s'",
+                               path, from);
+            return 2;
+        }
+    }
+    et_unlink(n);
+    *was = n;
+    return et_put_in(t, in, n, name, len, NULL, err);
 }

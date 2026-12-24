@@ -282,6 +282,7 @@ _declare("cf_builder_real", c_int, B, c_char_p, ctypes.c_double, ctypes.c_double
 _declare("cf_builder_track_reads", None, B, optional=True)
 _declare("cf_tracks_reads", c_int, C, optional=True)
 _declare("cf_was_read", c_int, C, c_char_p, optional=True)
+_declare("cf_where", c_char_p, C, c_char_p, optional=True)
 _declare("cf_read_count", c_size_t, C, optional=True)
 _declare("cf_live_rollback", c_int, c_void_p, c_char_p, POINTER(cf_error), optional=True)
 _declare("cf_live_confirm", c_int, c_void_p, optional=True)
@@ -344,6 +345,7 @@ class cf_def(Structure):
         ("allowed", ARGV), ("aliases", ARGV), ("policy", ARGV),
         ("list_mode", c_int), ("list_separator", c_char),
         ("list_defaults", POINTER(cf_value)), ("list_default_count", c_size_t),
+        ("unit", c_void_p),
     ]
 
 
@@ -360,6 +362,8 @@ _declare("cf_get_number_text", c_char_p, C, c_char_p, POINTER(c_size_t), optiona
 HAVE_NUMBER_TEXT = hasattr(lib, "cf_get_number_text")
 _declare("cf_def_init_sized", None, POINTER(cf_def), c_size_t, c_int, c_char_p)
 _declare("cf_builder_define", c_int, B, POINTER(cf_def))
+_declare("cf_unit_duration_get", c_void_p, optional=True)
+HAVE_UNIT = hasattr(lib, "cf_unit_duration_get")
 
 for _limit, _ours in (("key", KEY_MAX), ("source", SOURCE_MAX), ("message", MESSAGE_MAX)):
     _theirs = lib.cf_build_limit(_limit.encode())

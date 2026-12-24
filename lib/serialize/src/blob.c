@@ -495,6 +495,23 @@ cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n) {
                                                                          : CF_FALSE;
 }
 
+#if CF_WITH_EMIT
+void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra) {
+    size_t from = 0;
+
+    if (extra != 0u) {
+        size_t i;
+
+        for (i = cf_text_ref_next(p, n, 0); i < n; i = cf_text_ref_next(p, n, i + 1u)) {
+            cf_sink_write(out, &p[from], (i + 1u) - from);
+            cf_sink_putc(out, '$');
+            from = i + 1u;
+        }
+    }
+    cf_sink_write(out, &p[from], n - from);
+}
+#endif
+
 /* ------------------------------------------------------------------ *
  * Locations
  * ------------------------------------------------------------------ */

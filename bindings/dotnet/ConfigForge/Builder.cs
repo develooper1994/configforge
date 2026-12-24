@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
@@ -266,6 +267,29 @@ public sealed class Builder : IDisposable
         BuilderHandle h = Live();
         _ = Native.cf_builder_schema_file(h.DangerousGetHandle(), h.Pins.Text(path));
         return this;
+    }
+
+    /// <summary>A key for each property of <typeparamref name="T"/>, as
+    /// <see cref="Config.Load{T}"/> has it. With <see cref="Config.Read{T}"/> it
+    /// is Load for a program that keeps its <see cref="Config"/>. Throws
+    /// <see cref="ArgumentException"/> for a type that cannot be a contract.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public Builder Define<T>() where T : notnull
+    {
+        BuilderHandle h = Live();
+        Contract.Of(typeof(T)).Define(h.DangerousGetHandle(), h.Pins);
+        return this;
+    }
+
+    /// <summary>A <typeparamref name="T"/> from this builder's sources, which it
+    /// consumes.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public T Load<T>() where T : notnull
+    {
+        using Config c = Define<T>().Create();
+        return c.Read<T>();
     }
 
     /// <summary>What a key no definition names does.</summary>

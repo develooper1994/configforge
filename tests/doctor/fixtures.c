@@ -800,6 +800,21 @@ int main(void) {
         if (!spill("cf_fx_inject.json", buf)) {
             return 1;
         }
+        {
+            /* and one with U+009B, which begins a terminal's command as ESC [ does */
+            char* mode = strstr(buf, "::error");
+
+            if (mode == NULL) {
+                return 1;
+            }
+            memcpy(mode,
+                   "\xC2\x9B"
+                   "31m",
+                   5u);
+            if (!spill("cf_fx_csi.json", buf)) {
+                return 1;
+            }
+        }
     }
 
     /* References, a rename and two sources, for the jq filters that draw

@@ -13,7 +13,7 @@
    fdopen, fileno, fchmod, fchown and clock_gettime are what glibc hides in strict
    C89 (the reason is posix.c's). O_CLOEXEC is not among them, and
    file_core asks FD_CLOEXEC of the descriptor when it is missing. */
-#if defined(__linux__) && !defined(_POSIX_C_SOURCE)
+#if (defined(__linux__) || defined(__wasi__)) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier) */
 #endif
 
@@ -262,6 +262,17 @@ static cf_bool file_give(int fd, uid_t uid, gid_t gid) {
 #endif
 }
 
+/* fchmod: WASI has none either, nor a mode to change. */
+static int file_mode(int fd, mode_t mode) {
+#if defined(__wasi__)
+    (void)fd;
+    (void)mode;
+    return 0;
+#else
+    return fchmod(fd, mode);
+#endif
+}
+
 /* The temporary given the original's group, mode and owner, in that order: once
    it is another's, only CAP_FOWNER may change its mode, and a program may have
    CAP_CHOWN without it. A program that may not give the file away keeps it as
@@ -279,14 +290,14 @@ static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
         mode &= ~(mode_t)(S_IRWXG | S_ISGID);
     }
     if (now.st_uid == old->st_uid) {
-        return fchmod(fd, mode);
+        return file_mode(fd, mode);
     }
-    if (fchmod(fd, mode & ~(mode_t)S_ISUID) != 0) {
+    if (file_mode(fd, mode & ~(mode_t)S_ISUID) != 0) {
         return -1;
     }
     /* A new owner clears both bits; who may not set them again leaves them off. */
     if (file_give(fd, old->st_uid, (gid_t)-1) && (mode & special) != 0) {
-        (void)fchmod(fd, mode);
+        (void)file_mode(fd, mode);
     }
     return 0;
 }
@@ -299,7 +310,7 @@ static int file_owner_rw(int fd) {
     int          ok = (fstat(fd, &st) == 0) ? 1 : 0;
 
     if ((ok != 0) && ((st.st_mode & own) != own)) {
-        ok = (fchmod(fd, own) == 0) ? 1 : 0;
+        ok = (file_mode(fd, own) == 0) ? 1 : 0;
     }
     return ok;
 }

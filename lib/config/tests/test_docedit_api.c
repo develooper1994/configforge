@@ -194,6 +194,16 @@ static void test_codec(void) {
         "a layout's document: %s", err.message);
     cf_docedit_free(out);
     cf_error_clear(&err);
+
+    /* A length after its value is read, and has no editor (D-147). */
+    l.field_order = CF_TLV_ORDER_TVL;
+    say(cf_tlv_codec(&c, &l, &err), "%s", err.message);
+    out = NULL;
+    say(!cf_docedit_bytes(NULL, "\001\000\120\002", 4u, &ch, 1u, &out, &n, &o, &err) &&
+            out == NULL &&
+            strstr(err.message, "'frame' cannot be edited in place") != NULL,
+        "a layout with no editor: %s", err.message);
+    cf_error_clear(&err);
 }
 #endif
 

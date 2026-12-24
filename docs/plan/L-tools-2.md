@@ -788,7 +788,7 @@ section at its end).
 * **why**: D-251. Since v2.0.0, 294 rows grew by 1,994 reports (4,899 then, 6,320 on `dev` for 2.4.0); 468 of them came after v2.3.0. The check added with D-251 stops new growth, but it does not lower what is already there.
 * **needs**: nothing
 * **size**: large (1,994 reports in 294 rows; one commit a file)
-* **version**: 2.5.0
+* **version**: 2.6.0
 * **status**: open
 * **decided**:
   * **Order**: the files with the most growth first (D-251's list): `lib/config/src/bridge/include.c`, `lib/config/src/sources/appfiles.c`, `lib/config/src/bridge/expr.c`, `lib/config/src/core/config.c`, `lib/serialize/src/yamlparse.c`, `lib/numeric/src/numeric.c`, `lib/serialize/src/window.c`, `lib/config/src/core/validate.c`, then the rest.

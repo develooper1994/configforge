@@ -190,7 +190,14 @@ gets reopened every six months.
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
 | [D-140](decisions/D-140.md) | The YAML reader's three differences from libyaml, judged by YAML 1.2.2 (K-8) | — | **Decided**; K-8.2 and K-8.3 built, K-8.1 stopped (yaml-test-suite L24T/01). |
 | [D-141](decisions/D-141.md) | MessagePack, and what a binary codec after CBOR follows (X-1) | binary formats | **Decided**; built in X-1. |
-| [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12. KLV is X-12b, a fixed layout's freedoms X-13. |
+| [D-142](decisions/D-142.md) | The other self-describing binary formats, one model (X-2) | binary formats | **Decided**; BSON built in X-2, UBJSON in X-3, Smile in X-4, Ion in X-5, Bencode in X-6. |
+| [D-143](decisions/D-143.md) | Property lists, binary and XML (X-7) | binary formats | **Decided**; the binary form built in X-7, the XML form in X-8. |
+| [D-144](decisions/D-144.md) | HCL: values, not code (X-9) | text formats | **Decided**; built in X-9. |
+| [D-145](decisions/D-145.md) | HOCON: the document alone (X-10) | text formats | **Decided**; built in X-10. |
+| [D-146](decisions/D-146.md) | KDL: a node is a key (X-11) | text formats | **Decided**; built in X-11. |
+| [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13. KLV is X-12b. |
+| [D-148](decisions/D-148.md) | Formats bound to a schema: Avro's container is read, the others by a schema the program gives (X-14) | binary formats | **Decided**; Avro built in X-14, the interface and Protobuf in X-22 (D-262); the others are X-23 to X-25. |
+| [D-149](decisions/D-149.md) | The codec benchmark: every format has a cell, written by the benchmark itself (X-15, X-16); text handed over in place (X-17) | performance | **Decided**; built in X-15 to X-17. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
@@ -269,6 +276,10 @@ gets reopened every six months.
 | [D-256](decisions/D-256.md) | One struct, one call: the program's own type is the contract, in each language's own way | bindings, C++, C | **Decided** |
 | [D-257](decisions/D-257.md) | Documents combined and split by their values | configforge-codec | **Decided** |
 | [D-258](decisions/D-258.md) | The readers' runs are the library's own, not a table's | P-3 | **Decided**; amends D-250 and D-101. |
+| [D-259](decisions/D-259.md) | 2.5.0 promises the four functions that were experimental in 2.4 | — | Built: no card (the version that opens 2.5.0). |
+| [D-260](decisions/D-260.md) | A list of changes to one document | configforge-codec | **Decided** |
+| [D-261](decisions/D-261.md) | A user's own names for commands | configforge | **Decided** |
+| [D-262](decisions/D-262.md) | Protocol Buffers by a descriptor set, through `cf_schema_codec` | binary formats | **Decided**; built in X-22 |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

@@ -372,6 +372,137 @@ static void test_msgpack_not_detected(void) {
 #endif
 }
 
+/* Nor BSON (D-142): its first byte is a length's low byte, which any may be. */
+static void test_bson_not_detected(void) {
+#if CF_WITH_BSON
+    static const char doc[] = "\x0c\x00\x00\x00\x10\x61\x00\x01\x00\x00\x00";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "bson") != 0, "0c 00 00 00 is not detected");
+    cf_blob_mem(&blob, doc, sizeof doc, "settings.bson");
+    c = cf_codec_detect(NULL, 0, &blob, "settings.bson", NULL, &d);
+    check(c != NULL && strcmp(c->name, "bson") == 0, "BSON is chosen by its extension");
+#endif
+}
+
+/* Nor UBJSON (D-142): its first byte is JSON's. */
+static void test_ubjson_not_detected(void) {
+#if CF_WITH_UBJSON
+    static const char doc[] = "{i\1ai\1}";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "ubjson") != 0, "7b 69 01 61 is not detected");
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "settings.ubj");
+    c = cf_codec_detect(NULL, 0, &blob, "settings.ubj", NULL, &d);
+    check(c != NULL && strcmp(c->name, "ubjson") == 0, "UBJSON by its extension");
+#endif
+}
+
+/* Smile has a header of its own, whose flags no text has. */
+static void test_smile_detected(void) {
+#if CF_WITH_SMILE
+    static const char doc[]  = ":)\n\1\xfa\x80k\xc2\xfb";
+    static const char text[] = ":)\nkey: 1\n";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "smile") == 0, "3a 29 0a 01 is Smile");
+    cf_blob_mem(&blob, text, sizeof text - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "smile") != 0, "a text of a smiley is not");
+#endif
+}
+
+/* Avro's container has 01 after its name, which no text has. */
+static void test_avro_detected(void) {
+#if CF_WITH_AVRO
+    static const char doc[] =
+        "Obj\1\2\26avro.schema\204\1{\"type\":\"record\",\"name\":\"R\",\"fields\":[{"
+        "\"name\":\"a\",\"type\":\"null\"}]}";
+    static const char text[] = "Obj: 1\n";
+    static char       whole[sizeof doc + 40u];
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    memcpy(whole, doc, sizeof doc - 1u);
+    memcpy(&whole[sizeof doc - 1u],
+           "\0"
+           "0123456789abcdef"
+           "\2\0"
+           "0123456789abcdef",
+           35u);
+    cf_blob_mem(&blob, whole, sizeof doc - 1u + 35u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "avro") == 0, "4f 62 6a 01 is Avro");
+    cf_blob_mem(&blob, text, sizeof text - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "avro") != 0, "a text that begins so is not");
+#endif
+}
+
+/* A binary property list; a text that begins with its name is none. */
+static void test_bplist_detected(void) {
+#if CF_WITH_PLIST
+    static const char doc[] =
+        "bplist00\xd1\1\2QaQb\x08\x0b\x0d\0\0\0\0\0\0\1\1\0\0\0\0\0\0\0\3\0\0\0"
+        "\0\0\0\0\0\0\0\0\0\0\0\0\x0f";
+    static const char xml[]   = "<?xml version=\"1.0\"?><plist><dict><key>a</key>"
+                                "<true/></dict></plist>";
+    static const char other[] = "<config><a>1</a></config>";
+    static const char text[] =
+        "bplist00 = a\n[section of a file]\nkey = 1\nother = 2\n";
+    cf_blob         blob;
+    cf_detect       d;
+    const cf_codec* c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "bplist") == 0, "a binary property list");
+    cf_blob_mem(&blob, xml, sizeof xml - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "plist") == 0, "and one of XML");
+    cf_blob_mem(&blob, other, sizeof other - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "plist") != 0, "XML of another kind is not");
+    cf_blob_mem(&blob, text, sizeof text - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "bplist") != 0,
+          "an INI file that says so is not");
+#endif
+}
+
+/* Nor does any text begin as Ion's version marker does. */
+static void test_ion_detected(void) {
+#if CF_WITH_ION
+    static const char doc[] = "\xe0\1\0\xea\xd3\x84\x21\1";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c != NULL && strcmp(c->name, "ion") == 0, "e0 01 00 ea is Ion");
+#endif
+}
+
 static void test_document(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b;
@@ -791,6 +922,12 @@ int main(void) {
 #endif
     test_each_format();
     test_msgpack_not_detected();
+    test_bson_not_detected();
+    test_ubjson_not_detected();
+    test_smile_detected();
+    test_avro_detected();
+    test_ion_detected();
+    test_bplist_detected();
 #ifdef DETECT_DOC
     test_source_says();
 #else

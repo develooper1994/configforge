@@ -24,7 +24,7 @@ and the reason it has that value, in [C](start/c.md),
 10. [Changing, saving, reloading](#10-changing-saving-reloading)
 11. [The editor, the report and Doctor](#11-the-editor-the-report-and-doctor)
 12. [Small targets](#12-small-targets)
-13. [C++](#13-c), [Rust](#rust) and [Python](#python)
+13. [C++](#13-c), [Rust](#rust), [Python](#python), [Go](#go) and [.NET](#net)
 14. [Threads](#14-threads)
 15. [Threads and processes](#15-threads-and-processes)
 
@@ -61,6 +61,7 @@ lines.
 | `policy.c`, `policy.cpp` | a Windows editor: the user's Registry settings, the administrator's policy over them, one key only policy may set | 4 |
 | `flags.c`, `flags.cpp`, `flags.rs` | feature flags shipped off, a canary drop-in turning some on, an environment kill switch, the flags discovered by iteration | 6 |
 | `migration.c`, `migration.cpp` | a key renamed in version 2, and the files written for version 1 still working | 3 |
+| `fields.c`, `settings.cpp`, `settings.rs` | the program's own struct, filled in one call | 2, 13 |
 | `embedded.c` | a fixed buffer and an image, no heap, still explaining itself | 12 |
 
 ## 1. Getting it into a build
@@ -127,6 +128,35 @@ MYAPP_SERVER__PORT=9090 ./app            # environment: double underscore is a d
 ./app --server.port=7000                 # command line beats environment
 ./app --server.port 7000                 # the same, once there is a contract (3)
 ```
+
+**One struct, one call.** A table names a key for each member, and `cf_load`
+fills the struct from the same two sources (`examples/c/fields.c`, D-256):
+
+```c
+typedef struct settings { char host[64]; unsigned short port; char token[80]; } settings;
+
+static const cf_field fields[] = {
+    CF_FIELD_TEXT(settings, host, "server.host", "0.0.0.0"),
+    CF_FIELD_UINT(settings, port, "server.port", 8080, 1, 65535),
+    CF_FIELD_TEXT_WITH(settings, token, "token", NULL, CF_REQUIRED | CF_SENSITIVE,
+                       "The access token")};
+
+settings s;
+if (!cf_load("myapp", argc, argv, CF_FIELDS_OF(fields), &s, &err)) {
+    fprintf(stderr, "%s\n", err.message);
+    return 1;
+}
+```
+
+There is a macro for a bool, a signed and an unsigned integer of any width, a
+duration, a size, a real, a choice (an enum from its names) and a text. A text
+lies in the struct's own array, so nothing is left to free, and one that is too
+long is refused, never cut. A number outside its member's range is refused with
+the key and the place, a range the member cannot hold when the table is defined.
+The struct is written only when every member was read. With files or other
+sources, `cf_fields_define` and `cf_fields_read` stand around a builder of your
+own. Where nothing may be read at run time, `gen build` writes such a struct as
+constants instead.
 
 Keys are lowercase, dotted paths: `server.port`, `upstream.1.host`. A
 key is the same key in every source - that is what makes "which source
@@ -714,7 +744,7 @@ to its own big-number or decimal library. With
 the document spelt it (`6.62607015e-34`, TOML's `1_000`), and
 `cf_get_number_text` returns it. The JSON, TOML and YAML readers keep
 the literal (YAML's plain and `!!int`/`!!float` tagged numbers, and an
-included file's too); every other value (a number from CBOR, MessagePack or TLV, a
+included file's too); every other value (a number from CBOR, BSON or TLV, a
 default, a `${}` reference, a unit such as `1h30m`, a renamed key) gives
 the shortest form that reads back exactly. The default keeps nothing and
 costs nothing: `cf_get_number_text` returns NULL.
@@ -877,11 +907,23 @@ a log.
 | XML | `CF_WITH_XML`, off by default | through expat, read only; typed by the contract, mapped as D-23 declares |
 | Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
+| MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; byte strings, extension types and the timestamp refused by name (D-141) |
+| BSON | `CF_WITH_BSON` | the same model; ObjectId, datetime, byte strings and the other database types refused by name (D-142) |
+| UBJSON | `CF_WITH_UBJSON` | the same model; the high-precision number refused by name (D-142) |
+| Smile | `CF_WITH_SMILE` | the same model; shared names and texts are read; big integers, big decimals and byte strings refused by name (D-142) |
+| Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; timestamps, byte strings and S-expressions refused by name (D-142) |
+| Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
+| Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
+| Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
+| Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
+| HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read only; code is refused by name (D-144) |
+| HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read only; substitutions, includes and `+=` are refused by name (D-145) |
+| KDL | `CF_WITH_KDL` | version 2, read only: a node is a key, and its argument, its arguments as an array, or its properties and children as a table are the value; what is none of these is refused by name (D-146) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
-MessagePack, TLV). JSON belongs to neither. An embedded build that reads only
+MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol Buffers, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
@@ -988,10 +1030,53 @@ kept under `tag-` and its digits, as hex. A nest is a table, a tag
 flagged `CF_TLV_LIST` an array, and `CF_TLV_BER` reads BER-TLV as ISO/IEC
 7816-4 and EMV write it; `CF_TLV_DER` on it reads only DER's shortest
 forms, and `kind = CF_TLV_SIMPLE` reads ISO/IEC 7816-4's SIMPLE-TLV
-(D-147). The layout, its tables and the codec are yours
+(D-147). What devices do to save bytes a `CF_TLV_FIXED` layout can say:
+
+| The device writes | The layout says |
+|---|---|
+| a tag or a length of 1 to 4 bytes | `tag_width`, `length_width` |
+| the length before the tag | `field_order = CF_TLV_ORDER_LTV` |
+| the length after the value | `field_order = CF_TLV_ORDER_TVL`, and a `width` in every entry |
+| no length where the size is known | `CF_TLV_IMPLIED_LENGTH`: an entry with a `width` has none |
+| tag and length in one byte | `tag_bits` and `length_bits`, 8 together, with the widths and `order` 0; `CF_TLV_TAG_LOW` when the tag is in the low bits |
+
+The layout, its tables and the codec are yours
 and must outlive the configurations read with them; `static` is the usual
 way. A TLV codec is chosen by its name or its extensions, never from
 content.
+
+### A Protocol Buffers message
+
+A message has no names in its bytes, so the program gives its schema: the
+descriptor set that `protoc` writes. `cf_schema_codec` makes a codec of
+it (D-262):
+
+```sh
+protoc --include_imports --descriptor_set_out=settings.pb settings.proto
+```
+
+```c
+static cf_codec_schema s = CF_CODEC_SCHEMA_INIT;
+static cf_codec        settings;
+
+s.kind = CF_SCHEMA_PROTOBUF;          s.name = "settings";
+s.bytes = set;                        s.n = set_n;     /* settings.pb */
+s.message = "acme.Settings";          /* package and message */
+s.extensions = ".binpb";              /* or NULL */
+cf_schema_codec(&settings, &s, &err);
+cf_builder_codec(b, &settings);
+cf_builder_file(b, "app", CF_RANK_USER_FILE, "app.binpb", "settings", 0);
+```
+
+The keys are the names in the `.proto` file: a message in a message is a
+section, `repeated` an array, a map a table, an enum its value's name.
+`explain` gives the byte of a value. proto3 does not write a value that is
+0, false or empty, so such a key is absent and the default of your
+contract applies; declare the field `optional` where the difference
+matters. A field that the schema does not have is refused by its number.
+Where the writer may be newer than the schema, set
+`s.unknown = CF_SCHEMA_UNKNOWN_SKIP`. The set, the structure and the codec
+are yours and must outlive the configurations read with them.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,
@@ -1979,7 +2064,7 @@ if (!cf_docedit_commit(e, &err)) {
 
 A file that another program wrote in the meantime is not overwritten: commit
 says so, and the program opens it again. A NULL `e` is refused by every call, so one test at commit is enough. JSON,
-JSON5, TOML, YAML, INI, `.properties`, CBOR and MessagePack are edited, and a
+JSON5, TOML, YAML, INI, `.properties`, CBOR, MessagePack, BSON, UBJSON and Smile are edited, and a
 TLV document through its layout's codec. This is a file and not a
 configuration: no contract types the value and no policy is asked; what is held
 to one is `cf_edit`'s. `cf_docedit_bytes` does the same on bytes in memory, for
@@ -2000,7 +2085,8 @@ e = cf_docedit_open("app.json5", NULL, &o, &err);
 ```
 
 From a shell the same is `configforge codec set`, `unset` and `uncomment`, and
-`configforge combine` and `split` merge documents and take one apart
+`configforge combine`, `split` and `patch` merge documents, take one apart and
+make a list of changes to one
 ([Tools.md](Tools.md)).
 
 ### Reloading, in the mode the operators chose
@@ -2519,6 +2605,57 @@ feature, is one table: [Features by platform](Architecture.md#features-by-platfo
 
 ## 13. C++
 
+The shortest way: a struct, its members named once beside it, and one
+call (C++11, `examples/cpp/settings.cpp`; D-256):
+
+```cpp
+enum class Level { debug, info, warn };
+CF_ENUM(Level, (debug), (info), (warn, "warning"))
+
+struct Server { std::string host; std::uint16_t port; std::chrono::seconds timeout; };
+CF_FIELDS(Server, (host, "0.0.0.0"), (port, 8080, 1, 65535),
+          (timeout, std::chrono::seconds(30)))
+
+struct Settings { std::string token; Server server; Level log; std::vector<int> peers; };
+CF_FIELDS(Settings, (token, cf::secret), (server), (log, Level::info),
+          (peers, cf::list(1, 2)))
+
+Settings s = cf::load<Settings>("myapp", argc, argv);   // --server.port=9000, MYAPP_SERVER__PORT
+```
+
+A member's name is its key, and a member whose struct has a `CF_FIELDS`
+is a section. After the name come the default and the range, then, in
+any order, what else there is to say:
+
+| In the parentheses | Says |
+| ------------------ | ---- |
+| `8080` | the default; a member without one is required, a `std::optional` empty |
+| `8080, 1, 65535` | the default and the range |
+| `cf::in(1, 65535)` | the range alone |
+| `cf::own` | the default is the struct's own (`int port = 8080;`) |
+| `cf::list(80, 443)` | a `std::vector`'s default |
+| `cf::among("r", "w")` | the only texts it can be |
+| `cf::secret`, `cf::flags(CF_RESTART)` | the flags of the key |
+| `cf::key("a.b")`, `cf::doc("...")` | another key; its text in `--help` and the schema |
+
+A member is a bool, any integer (at least its type's range holds), a
+float or a double, a `std::string`, an enumeration with `CF_ENUM`, a
+`std::chrono::duration`, a type made from a `std::string` as
+`std::filesystem::path` is - what its constructor throws is the refusal,
+with the file and the line - or a `std::vector` or `std::optional` of one.
+
+`load` throws `cf::Refused`, which is a `cf::Error` and a
+`std::exception`. `cf::try_load(s, err, "myapp", argc, argv)` is false
+instead, needs no exceptions, and leaves `s` as it was; under C++23
+`cf::try_load<Settings>(...)` is a `std::expected`. Each also takes a
+`cf::Builder&`, for files and other sources. A program that keeps its
+`Config` uses the two halves: `Builder::define(cf::Contract<Settings>())`
+and `Contract::read`.
+
+With C++26's reflection (GCC 16, `-freflection`) neither macro is needed:
+the public members are the fields, their initializers the defaults, and
+`[[=cf::secret]]` or `[[=cf::in(1, 65535)]]` before a member says the rest.
+
 `<configforge/configforge.hpp>` is one header over the same library,
 from C++98 to C++23 (D-47): a `Builder` with chained calls, a
 reference-counted `Config`, `get<T>`, ranges over keys and children, `explain()`, `emit()`,
@@ -2603,7 +2740,7 @@ the program has: 98, 11, 17, 20 or 23.
 | Standard | Adds |
 | -------- | ---- |
 | C++98 | everything above |
-| C++11 | move, `explicit operator bool`, `derive("admin", {{"k", "v"}})`, `cf::Live` with lambdas |
+| C++11 | `cf::load` and `CF_FIELDS`, move, `explicit operator bool`, `derive("admin", {{"k", "v"}})`, `cf::Live` with lambdas |
 | C++17 | `cf::find<T>` as `std::optional`, `cf::value` as a `std::variant`, `cf::items` for structured bindings, `cf::fields` over member pointers |
 | C++20 | the `cf::readable` concept, `cf::Items` as a view, `std::format` of a `cf::Setting`, a `std::span` of pairs |
 | C++23 | `cf::lookup<T>` as `std::expected` |
@@ -2642,9 +2779,40 @@ hold one in an `Arc` while the next is derived.
 
 Values are read as the type the program wants, and a default is written
 once (D-46): `cfg.get::<u16>("server.port")` is `None` for a value a
-`u16` cannot hold, never a truncated one; a `Key` is a constant that
-defines and reads; and `settings!` declares the program's own struct,
-whose field list is the contract:
+`u16` cannot hold, never a truncated one, and a `Key` is a constant that
+defines and reads. `settings!` declares the program's own struct, whose
+field list is the contract, and `load` fills it in one call (D-256):
+
+```rust
+configforge::settings! {
+    #[derive(Debug)]
+    struct Settings {
+        token: configforge::Secret,              // no default: required
+        server: Server,                          // server.port, MYAPP_SERVER__PORT
+        level: Level => Level::Info,
+        workers: Option<u32> = _ in 1..=64,      // None when unset
+        hosts: Vec<String> => vec!["localhost"],
+    }
+    #[derive(Debug)]
+    struct Server {
+        /// The port to listen on.               // the key's description
+        port: u16 = _ in 1..=65535 => 8080,
+        timeout: Duration => Duration::from_secs(30),   // "1m30s"
+        listen: Text<SocketAddr> => "127.0.0.1:80",     // any FromStr
+    }
+    #[derive(Debug, Clone, Copy)]
+    enum Level { Debug = "debug", Info = "info" }
+}
+
+let settings: Settings = configforge::load("myapp").unwrap_or_else(|e| e.exit());
+```
+
+A field's name is its key and a nested struct a section; `= "key"` gives
+it another. `load_from(builder)` takes a builder, with the program's files.
+The feature `serde` adds `cfg.deserialize::<T>()`, which fills any type
+serde can from a configuration and names the key and the place of a value
+the type does not take. To keep the `Config`, for `explain()` or `Live`,
+the struct has `define` and `read` of its own:
 
 ```rust
 const PORT: configforge::Key<u16> = configforge::Key::new("server.port", 8080).range(1, 65535);
@@ -2713,6 +2881,38 @@ class Settings:
 settings = cf.read(cf.define(cf.Builder.app("myapp"), Settings).create(), Settings)
 ```
 
+A plain dataclass is enough, and `cf.load` is the one call (D-256):
+
+```python
+@dataclass
+class Server:
+    port: Annotated[int, cf.Range(1, 65535), cf.Doc("The port to listen on.")] = 8080
+    timeout: datetime.timedelta = datetime.timedelta(seconds=30)
+
+@dataclass
+class Settings:
+    token: Annotated[str, cf.Secret]            # no default: required
+    server: Server = field(default_factory=Server)
+    log: Literal["debug", "info", "warn"] = "info"
+    workers: int | None = None
+
+settings = cf.load(Settings, app="myapp")       # settings.server.port
+```
+
+A field's name is its key, its default the default, and a nested dataclass
+a section (`server.port`). A field without a default is required, and an
+`Optional` one is `None` when unset. A field is a `bool`, `int`, `float` or
+`str`; a `Literal` of texts or an `Enum` (its values when they are texts,
+its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
+written `1h30m`; or a `list` of one of them. The library checks all of it,
+so a refusal has the key and the place it always had, and a type the
+contract cannot hold is a `TypeError` that names the field. `load` reads
+the command line, the environment and the defaults, and refuses a key the
+dataclass does not have; `cf.load(Settings, builder=b)` takes a builder of
+the program's own instead, with its files. A `Config` is a context manager:
+its snapshot, secrets with it, is gone when the block ends.
+`examples/python/settings.py` is the whole program.
+
 `define` is one spelling for every scalar type (D-74): the type is the
 default's, or the one named with `type=`, and the library checks the
 rest, through `cf_builder_key`: a default of another type is refused at
@@ -2746,6 +2946,97 @@ and the read-status queries return false or zero.
 Doctor (section 11). `python -I tests/python/test_package.py` checks an
 installed wheel and runs the binding suite against its bundled library,
 without importing from the source checkout.
+
+### Go
+
+`bindings/go` is the C library compiled into a package by cgo. A struct
+is the contract, and one call fills it (D-256):
+
+```go
+import configforge "github.com/develooper1994/configforge/bindings/go"
+
+type Settings struct {
+	Token   string        `cf:",secret"` // no default: required
+	Server  Server        // a section: server.port
+	Level   string        `cf:"log_level,oneof=debug|info" default:"info"`
+	Timeout time.Duration `default:"30s"`
+	Workers *int          `cf:",min=1,max=64"` // nil when unset
+}
+type Server struct {
+	Port uint16 `cf:",min=1" default:"8080" doc:"where to listen"`
+}
+
+var s Settings
+if err := configforge.Load(&s, "myapp"); err != nil { // --server.port=9000, MYAPP_SERVER__PORT
+	log.Fatal(err)
+}
+```
+
+The key is the field's name in lower case, its words joined by an
+underscore (`HTTPPort` is `http_port`), or the first part of the `cf`
+tag; `cf:"-"` leaves a field out. The options after it are `min=`,
+`max=`, `oneof=a|b`, `secret`, `restart` and `optional`. The default is
+the `default` tag's, or the value the struct already has when that is
+not zero; a field with neither is required, a pointer is nil and an
+`optional` one stays as it is. A field is a bool, a number (at least its
+type's range holds), a string, a `time.Duration`, a type with
+`UnmarshalText`, or a slice of one.
+
+`LoadFrom(&s, builder)` takes files and other sources.
+`builder.DefineStruct(&s)` and `cfg.Fill(&s)` are its two halves, for a
+program that keeps its `Config`. `configforge.Get[int](cfg, key)` reads one
+value and `GetOr` has a fallback; `errors.Is(err, configforge.ErrMissing)`
+tells an absent key from a wrong one, and `cfg.Where(key)` is where the
+value was set. The rest is in `bindings/go/README.md`.
+
+### .NET
+
+`bindings/dotnet` calls the library's shared build. A class or a record
+is the contract, and one call fills it (D-256):
+
+```csharp
+using ConfigForge;
+
+public sealed class Settings
+{
+    [Secret] public required string Token { get; set; }
+    public Server Server { get; set; } = new();          // a section: server.port
+    public Level LogLevel { get; set; } = Level.Info;    // log_level: debug, info
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+    [Range(1, 64)] public int? Workers { get; set; }     // null when unset
+}
+public sealed record Server([Range(1, 65535)] ushort Port = 8080, string Host = "0.0.0.0");
+
+Settings s = Config.Load<Settings>("myapp", args);       // --server.port=9000, MYAPP_SERVER__PORT
+```
+
+A key is the property's name in lower case, its words joined by an
+underscore, or `[ConfigKey("...")]`'s. The default is the property's
+initial value or the record parameter's; a property that is `required`,
+has `[Required]`, or starts as null without being nullable must be set.
+`[Range]`, `[AllowedValues]`, `[StringLength]` and `[Description]` are
+.NET's own; `[Secret]` and `[Restart]` the library's. A property is a
+bool, a number (at least its type's range holds), a string, an
+enumeration, a `TimeSpan`, a `Uri`, a type with a static `Parse`, or a
+list of one.
+
+`new Builder()....Load<Settings>()` takes files and other sources;
+`Builder.Define<T>()` and `Config.Read<T>()` are its two halves.
+`cfg.Get<int>(key)`, `cfg.TryGet<T>(key, out T value)` and `cfg[key]` read
+one value, and `cfg.Where(key)` is where it was set.
+
+`ConfigForge.Extensions.Configuration`, an assembly of its own, puts it
+under `Microsoft.Extensions.Configuration`:
+
+```csharp
+builder.Configuration.AddConfigForge<Settings>("myapp", args);
+builder.Services.Configure<Settings>(builder.Configuration);   // IOptions<Settings>
+```
+
+`AddConfigForge(() => new Builder()..., s => s.ReloadEvery = ...)` takes any
+builder; a key `a.b` is `a:b`. A reload that is refused keeps the values and
+tells `OnRefused`. .NET's binder adds a list's items to those the property
+starts with, so a list bound that way starts empty in the class.
 
 ### In C11 and later
 

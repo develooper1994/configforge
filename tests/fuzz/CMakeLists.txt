@@ -66,8 +66,41 @@ endif()
 if(CF_WITH_MSGPACK)
   list(APPEND readers msgpack)
 endif()
+if(CF_WITH_BSON)
+  list(APPEND readers bson)
+endif()
+if(CF_WITH_UBJSON)
+  list(APPEND readers ubjson)
+endif()
+if(CF_WITH_SMILE)
+  list(APPEND readers smile)
+endif()
+if(CF_WITH_ION)
+  list(APPEND readers ion)
+endif()
+if(CF_WITH_BENCODE)
+  list(APPEND readers bencode)
+endif()
+if(CF_WITH_AVRO)
+  list(APPEND readers avro)
+endif()
+if(CF_WITH_HCL)
+  list(APPEND readers hcl)
+endif()
+if(CF_WITH_HOCON)
+  list(APPEND readers hocon)
+endif()
+if(CF_WITH_KDL)
+  list(APPEND readers kdl)
+endif()
+if(CF_WITH_PLIST)
+  list(APPEND readers plist bplist)
+endif()
 if(CF_WITH_TLV)
-  list(APPEND readers tlv ber der simple)
+  list(APPEND readers tlv ber der simple tlv_free)
+endif()
+if(CF_WITH_PROTOBUF)
+  list(APPEND readers protobuf protobuf_set)
 endif()
 if(CF_WITH_LAZY AND CF_WITH_DOM)
   list(APPEND readers lazy)
@@ -93,7 +126,21 @@ set(all_readers
     msgpack
     der
     simple
-    lazy)
+    lazy
+    bson
+    ubjson
+    smile
+    ion
+    bencode
+    bplist
+    plist
+    hcl
+    hocon
+    kdl
+    tlv_free
+    avro
+    protobuf
+    protobuf_set)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -103,7 +150,10 @@ set(utf8_readers
     toml
     yaml
     properties
-    dotenv)
+    dotenv
+    hcl
+    hocon
+    kdl)
 foreach(reader ${readers})
   set(seeds seed_${reader})
   if(reader STREQUAL "image")
@@ -116,6 +166,16 @@ foreach(reader ${readers})
     if(CF_WITH_CBOR)
       set(seeds ${seeds},seed_cbor)
     endif()
+  endif()
+  if(reader STREQUAL "tlv_free")
+    # X-13: a document for each layout of test_fuzz.c's fz_free.
+    set(seeds seed_free_0,seed_free_1,seed_free_2,seed_free_3,seed_free_4)
+  endif()
+  if(reader STREQUAL "protobuf")
+    # X-22: what Google's library wrote (protobuf_vectors.h).
+    set(seeds
+        seed_protobuf_0,seed_protobuf_1,seed_protobuf_2,seed_protobuf_3,seed_protobuf_4
+    )
   endif()
   if(reader IN_LIST utf8_readers)
     set(seeds ${seeds},seed_${reader}_utf8)

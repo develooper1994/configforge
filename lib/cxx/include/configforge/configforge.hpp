@@ -87,6 +87,23 @@
 #else
 #define CF_CPP20 0
 #endif
+/* C++26's reflection, by what the compiler and the library have (GCC 16 with
+   -freflection): cf::load reads a struct's members itself then. */
+#if CF_CPP20 && defined(__cpp_impl_reflection) && defined(__has_include)
+#if __has_include(<meta>)
+#define CF_CPP_REFLECTION 1
+#endif
+#endif
+#ifndef CF_CPP_REFLECTION
+#define CF_CPP_REFLECTION 0
+#endif
+/* Whether the program is compiled with exceptions. Without them nothing here is
+   thrown or caught: cf::load is not there, cf::try_load is. */
+#if defined(__cpp_exceptions) || defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+#define CF_CPP_EXCEPTIONS 1
+#else
+#define CF_CPP_EXCEPTIONS 0
+#endif
 /* What can be a constant from C++11 is one (D-75): a Key, and through it
    the name, range and default the compiler checks. Nothing in C++98,
    where the same code runs at run time and the library checks as it
@@ -1770,14 +1787,19 @@ class Live {
        failed, as a NULL builder is; a check that throws refuses, saying
        what was thrown. */
     static cf_builder* trampoline(void* user) noexcept {
+#if CF_CPP_EXCEPTIONS
         try {
             return static_cast<Fns*>(user)->build().release();
         } catch (...) {
             return nullptr;
         }
+#else
+        return static_cast<Fns*>(user)->build().release();
+#endif
     }
     static cf_bool checker(void* user, const cf_config* running, const cf_config* next,
                            cf_error* err) noexcept {
+#if CF_CPP_EXCEPTIONS
         try {
             return static_cast<Fns*>(user)->check(running, next, err) ? CF_TRUE
                                                                       : CF_FALSE;
@@ -1788,6 +1810,9 @@ class Live {
             return cf_error_set(err, CF_E_POLICY, nullptr, nullptr,
                                 "the check threw an exception");
         }
+#else
+        return static_cast<Fns*>(user)->check(running, next, err) ? CF_TRUE : CF_FALSE;
+#endif
     }
     Fns* fn_;
 #endif
@@ -1853,6 +1878,1369 @@ inline LiveReader Live::reader() {
 #endif
 
 } /* namespace configforge */
+
+/* ================================================================== *
+ * C++11: the program's own struct, filled in one call (D-256).
+ *
+ *     enum class Level { debug, info, warn };
+ *     CF_ENUM(Level, (debug), (info), (warn, "warning"))
+ *
+ *     struct Server {
+ *         std::string          host;
+ *         std::uint16_t        port;
+ *         std::chrono::seconds timeout;
+ *     };
+ *     CF_FIELDS(Server, (host, "0.0.0.0"), (port, 8080, 1, 65535),
+ *               (timeout, std::chrono::seconds(30)))
+ *
+ *     struct Settings {
+ *         std::string           token;
+ *         Server                server;
+ *         Level                 level;
+ *         std::optional<int>    workers;
+ *         std::vector<int>      ports;
+ *     };
+ *     CF_FIELDS(Settings, (token, cf::secret), (server), (level, Level::info),
+ *               (workers, cf::in(1, 64)), (ports, cf::list(80, 443)))
+ *
+ *     Settings s = cf::load<Settings>("myapp", argc, argv);
+ *
+ * CF_FIELDS stands beside the struct, in its namespace, and names each
+ * member once: its default, its range, then what else there is to say of
+ * it. The key is the member's name, and a member whose struct has a
+ * CF_FIELDS of its own is a section: server.port. A member with no
+ * default is required; a std::optional is empty when unset, and a
+ * default makes it hold one.
+ *
+ *     (port, 8080, 1, 65535)       the default and the range
+ *     (port, cf::in(1, 65535))     a range, and no default: required
+ *     (port, cf::own, 1, 65535)    the default is the struct's own (int port = 8080;)
+ *     (token, cf::secret)          no message or report shows it
+ *     (mode, "r", cf::among("r", "w"))
+ *     (port, 8080, cf::key("listen"), cf::doc("The port to listen on"),
+ *      cf::flags(CF_RESTART))
+ *
+ * A member is a bool, an integer, a float or a double, a std::string, an
+ * enumeration with CF_ENUM, a std::chrono::duration ("1m30s", or a number
+ * of milliseconds), any type that is made from a std::string, as
+ * std::filesystem::path is (what its constructor throws is the refusal),
+ * or a std::vector or std::optional of one of them.
+ *
+ * A value is refused by the contract, before the struct is read, with the
+ * file and the line it is in; an integer has at least its type's range.
+ *
+ * A compiler with C++26's reflection needs neither macro: a struct is its public
+ * members and an enumeration its enumerators, each under its own name, and
+ * what CF_FIELDS says of a member is an annotation of it:
+ *
+ *     struct Server {
+ *         std::string                      host = "0.0.0.0";
+ *         [[=cf::in(1, 65535)]] int        port = 8080;
+ *         [[=cf::secret]] std::string      token;
+ *     };
+ * ================================================================== */
+
+#if CF_CPP11
+#include <cstdint>
+#include <exception>
+#include <initializer_list>
+#include <limits>
+#include <type_traits>
+#include <utility>
+#if CF_CPP_REFLECTION
+#include <meta>
+#endif
+
+/* CF_PP_EACH_(M, (a), (b, c)): M (a) M (b, c), for up to 64 of them. The extra
+   expansion is MSVC's: its older preprocessor hands __VA_ARGS__ on as one. */
+/* clang-format off */
+#define CF_PP_X_(x) x
+#define CF_PP_E1_(M, x) M x
+#define CF_PP_E2_(M, x, ...) M x CF_PP_X_(CF_PP_E1_(M, __VA_ARGS__))
+#define CF_PP_E3_(M, x, ...) M x CF_PP_X_(CF_PP_E2_(M, __VA_ARGS__))
+#define CF_PP_E4_(M, x, ...) M x CF_PP_X_(CF_PP_E3_(M, __VA_ARGS__))
+#define CF_PP_E5_(M, x, ...) M x CF_PP_X_(CF_PP_E4_(M, __VA_ARGS__))
+#define CF_PP_E6_(M, x, ...) M x CF_PP_X_(CF_PP_E5_(M, __VA_ARGS__))
+#define CF_PP_E7_(M, x, ...) M x CF_PP_X_(CF_PP_E6_(M, __VA_ARGS__))
+#define CF_PP_E8_(M, x, ...) M x CF_PP_X_(CF_PP_E7_(M, __VA_ARGS__))
+#define CF_PP_E9_(M, x, ...) M x CF_PP_X_(CF_PP_E8_(M, __VA_ARGS__))
+#define CF_PP_E10_(M, x, ...) M x CF_PP_X_(CF_PP_E9_(M, __VA_ARGS__))
+#define CF_PP_E11_(M, x, ...) M x CF_PP_X_(CF_PP_E10_(M, __VA_ARGS__))
+#define CF_PP_E12_(M, x, ...) M x CF_PP_X_(CF_PP_E11_(M, __VA_ARGS__))
+#define CF_PP_E13_(M, x, ...) M x CF_PP_X_(CF_PP_E12_(M, __VA_ARGS__))
+#define CF_PP_E14_(M, x, ...) M x CF_PP_X_(CF_PP_E13_(M, __VA_ARGS__))
+#define CF_PP_E15_(M, x, ...) M x CF_PP_X_(CF_PP_E14_(M, __VA_ARGS__))
+#define CF_PP_E16_(M, x, ...) M x CF_PP_X_(CF_PP_E15_(M, __VA_ARGS__))
+#define CF_PP_E17_(M, x, ...) M x CF_PP_X_(CF_PP_E16_(M, __VA_ARGS__))
+#define CF_PP_E18_(M, x, ...) M x CF_PP_X_(CF_PP_E17_(M, __VA_ARGS__))
+#define CF_PP_E19_(M, x, ...) M x CF_PP_X_(CF_PP_E18_(M, __VA_ARGS__))
+#define CF_PP_E20_(M, x, ...) M x CF_PP_X_(CF_PP_E19_(M, __VA_ARGS__))
+#define CF_PP_E21_(M, x, ...) M x CF_PP_X_(CF_PP_E20_(M, __VA_ARGS__))
+#define CF_PP_E22_(M, x, ...) M x CF_PP_X_(CF_PP_E21_(M, __VA_ARGS__))
+#define CF_PP_E23_(M, x, ...) M x CF_PP_X_(CF_PP_E22_(M, __VA_ARGS__))
+#define CF_PP_E24_(M, x, ...) M x CF_PP_X_(CF_PP_E23_(M, __VA_ARGS__))
+#define CF_PP_E25_(M, x, ...) M x CF_PP_X_(CF_PP_E24_(M, __VA_ARGS__))
+#define CF_PP_E26_(M, x, ...) M x CF_PP_X_(CF_PP_E25_(M, __VA_ARGS__))
+#define CF_PP_E27_(M, x, ...) M x CF_PP_X_(CF_PP_E26_(M, __VA_ARGS__))
+#define CF_PP_E28_(M, x, ...) M x CF_PP_X_(CF_PP_E27_(M, __VA_ARGS__))
+#define CF_PP_E29_(M, x, ...) M x CF_PP_X_(CF_PP_E28_(M, __VA_ARGS__))
+#define CF_PP_E30_(M, x, ...) M x CF_PP_X_(CF_PP_E29_(M, __VA_ARGS__))
+#define CF_PP_E31_(M, x, ...) M x CF_PP_X_(CF_PP_E30_(M, __VA_ARGS__))
+#define CF_PP_E32_(M, x, ...) M x CF_PP_X_(CF_PP_E31_(M, __VA_ARGS__))
+#define CF_PP_E33_(M, x, ...) M x CF_PP_X_(CF_PP_E32_(M, __VA_ARGS__))
+#define CF_PP_E34_(M, x, ...) M x CF_PP_X_(CF_PP_E33_(M, __VA_ARGS__))
+#define CF_PP_E35_(M, x, ...) M x CF_PP_X_(CF_PP_E34_(M, __VA_ARGS__))
+#define CF_PP_E36_(M, x, ...) M x CF_PP_X_(CF_PP_E35_(M, __VA_ARGS__))
+#define CF_PP_E37_(M, x, ...) M x CF_PP_X_(CF_PP_E36_(M, __VA_ARGS__))
+#define CF_PP_E38_(M, x, ...) M x CF_PP_X_(CF_PP_E37_(M, __VA_ARGS__))
+#define CF_PP_E39_(M, x, ...) M x CF_PP_X_(CF_PP_E38_(M, __VA_ARGS__))
+#define CF_PP_E40_(M, x, ...) M x CF_PP_X_(CF_PP_E39_(M, __VA_ARGS__))
+#define CF_PP_E41_(M, x, ...) M x CF_PP_X_(CF_PP_E40_(M, __VA_ARGS__))
+#define CF_PP_E42_(M, x, ...) M x CF_PP_X_(CF_PP_E41_(M, __VA_ARGS__))
+#define CF_PP_E43_(M, x, ...) M x CF_PP_X_(CF_PP_E42_(M, __VA_ARGS__))
+#define CF_PP_E44_(M, x, ...) M x CF_PP_X_(CF_PP_E43_(M, __VA_ARGS__))
+#define CF_PP_E45_(M, x, ...) M x CF_PP_X_(CF_PP_E44_(M, __VA_ARGS__))
+#define CF_PP_E46_(M, x, ...) M x CF_PP_X_(CF_PP_E45_(M, __VA_ARGS__))
+#define CF_PP_E47_(M, x, ...) M x CF_PP_X_(CF_PP_E46_(M, __VA_ARGS__))
+#define CF_PP_E48_(M, x, ...) M x CF_PP_X_(CF_PP_E47_(M, __VA_ARGS__))
+#define CF_PP_E49_(M, x, ...) M x CF_PP_X_(CF_PP_E48_(M, __VA_ARGS__))
+#define CF_PP_E50_(M, x, ...) M x CF_PP_X_(CF_PP_E49_(M, __VA_ARGS__))
+#define CF_PP_E51_(M, x, ...) M x CF_PP_X_(CF_PP_E50_(M, __VA_ARGS__))
+#define CF_PP_E52_(M, x, ...) M x CF_PP_X_(CF_PP_E51_(M, __VA_ARGS__))
+#define CF_PP_E53_(M, x, ...) M x CF_PP_X_(CF_PP_E52_(M, __VA_ARGS__))
+#define CF_PP_E54_(M, x, ...) M x CF_PP_X_(CF_PP_E53_(M, __VA_ARGS__))
+#define CF_PP_E55_(M, x, ...) M x CF_PP_X_(CF_PP_E54_(M, __VA_ARGS__))
+#define CF_PP_E56_(M, x, ...) M x CF_PP_X_(CF_PP_E55_(M, __VA_ARGS__))
+#define CF_PP_E57_(M, x, ...) M x CF_PP_X_(CF_PP_E56_(M, __VA_ARGS__))
+#define CF_PP_E58_(M, x, ...) M x CF_PP_X_(CF_PP_E57_(M, __VA_ARGS__))
+#define CF_PP_E59_(M, x, ...) M x CF_PP_X_(CF_PP_E58_(M, __VA_ARGS__))
+#define CF_PP_E60_(M, x, ...) M x CF_PP_X_(CF_PP_E59_(M, __VA_ARGS__))
+#define CF_PP_E61_(M, x, ...) M x CF_PP_X_(CF_PP_E60_(M, __VA_ARGS__))
+#define CF_PP_E62_(M, x, ...) M x CF_PP_X_(CF_PP_E61_(M, __VA_ARGS__))
+#define CF_PP_E63_(M, x, ...) M x CF_PP_X_(CF_PP_E62_(M, __VA_ARGS__))
+#define CF_PP_E64_(M, x, ...) M x CF_PP_X_(CF_PP_E63_(M, __VA_ARGS__))
+#define CF_PP_PICK_(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, \
+    _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, \
+    _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, \
+    _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, \
+    _63, _64, n, ...) n
+#define CF_PP_EACH_(M, ...) \
+    CF_PP_X_(CF_PP_PICK_(__VA_ARGS__, CF_PP_E64_, CF_PP_E63_, CF_PP_E62_, \
+    CF_PP_E61_, CF_PP_E60_, CF_PP_E59_, CF_PP_E58_, CF_PP_E57_, CF_PP_E56_, \
+    CF_PP_E55_, CF_PP_E54_, CF_PP_E53_, CF_PP_E52_, CF_PP_E51_, CF_PP_E50_, \
+    CF_PP_E49_, CF_PP_E48_, CF_PP_E47_, CF_PP_E46_, CF_PP_E45_, CF_PP_E44_, \
+    CF_PP_E43_, CF_PP_E42_, CF_PP_E41_, CF_PP_E40_, CF_PP_E39_, CF_PP_E38_, \
+    CF_PP_E37_, CF_PP_E36_, CF_PP_E35_, CF_PP_E34_, CF_PP_E33_, CF_PP_E32_, \
+    CF_PP_E31_, CF_PP_E30_, CF_PP_E29_, CF_PP_E28_, CF_PP_E27_, CF_PP_E26_, \
+    CF_PP_E25_, CF_PP_E24_, CF_PP_E23_, CF_PP_E22_, CF_PP_E21_, CF_PP_E20_, \
+    CF_PP_E19_, CF_PP_E18_, CF_PP_E17_, CF_PP_E16_, CF_PP_E15_, CF_PP_E14_, \
+    CF_PP_E13_, CF_PP_E12_, CF_PP_E11_, CF_PP_E10_, CF_PP_E9_, CF_PP_E8_, CF_PP_E7_, \
+    CF_PP_E6_, CF_PP_E5_, CF_PP_E4_, CF_PP_E3_, CF_PP_E2_, CF_PP_E1_, \
+    0)(M, __VA_ARGS__))
+/* clang-format on */
+#define CF_PP_FIELD_(...) cf_v_.field(#__VA_ARGS__, &cf_s_::__VA_ARGS__);
+#define CF_PP_NAME_(...) cf_v_.name(#__VA_ARGS__, cf_s_::__VA_ARGS__);
+
+/* The members of the struct S that are read: at most 64. */
+#define CF_FIELDS(S, ...)                                                              \
+    template <typename CfV_> void cf_fields(CfV_& cf_v_, const S*) {                   \
+        typedef S cf_s_;                                                               \
+        CF_PP_X_(CF_PP_EACH_(CF_PP_FIELD_, __VA_ARGS__))                               \
+    }
+
+/* The enumerators of E that a value can be, each by its own name or by the text
+   after it: at most 64. */
+#define CF_ENUM(E, ...)                                                                \
+    template <typename CfV_> void cf_enum(CfV_& cf_v_, const E*) {                     \
+        typedef E cf_s_;                                                               \
+        CF_PP_X_(CF_PP_EACH_(CF_PP_NAME_, __VA_ARGS__))                                \
+    }
+
+namespace configforge {
+
+/* What load throws: an Error, and a std::exception whose what() is the
+   message. */
+class Refused : public Error, public std::exception {
+  public:
+    explicit Refused(const Error& e) : Error(e) {
+    }
+    const char* what() const noexcept override {
+        return message();
+    }
+};
+
+namespace detail {
+struct flags_t {
+    unsigned bits;
+};
+struct key_t {
+    const char* name;
+};
+struct doc_t {
+    const char* text;
+};
+struct own_t {
+    int unused;
+};
+} /* namespace detail */
+
+/* What a field says of its key beside its default. */
+constexpr detail::flags_t secret = {CF_SENSITIVE};
+constexpr detail::own_t   own    = {0};
+
+constexpr detail::flags_t flags(unsigned bits) {
+    return detail::flags_t{bits};
+}
+constexpr detail::key_t key(const char* name) {
+    return detail::key_t{name};
+}
+constexpr detail::doc_t doc(const char* text) {
+    return detail::doc_t{text};
+}
+
+namespace detail {
+template <typename A, typename B> struct in_t {
+    A lo;
+    B hi;
+};
+struct among_t {
+    std::vector<std::string> texts;
+};
+template <typename T> struct list_t {
+    std::vector<T> items;
+};
+
+/* "abc" in a list is kept as a const char*. */
+template <typename T> struct listed {
+    typedef typename std::decay<const T&>::type type;
+};
+} /* namespace detail */
+
+template <typename A, typename B> constexpr detail::in_t<A, B> in(A lo, B hi) {
+    return detail::in_t<A, B>{lo, hi};
+}
+template <typename... T> detail::among_t among(const T&... texts) {
+    return detail::among_t{std::vector<std::string>{std::string(texts)...}};
+}
+template <typename T, typename... R>
+detail::list_t<typename detail::listed<T>::type> list(const T& first,
+                                                      const R&... rest) {
+    return detail::list_t<typename detail::listed<T>::type>{{first, rest...}};
+}
+
+namespace detail {
+
+template <typename...> struct voided {
+    typedef void type;
+};
+template <typename> struct never : std::false_type {};
+
+struct probe {
+    template <typename... A> void field(const A&...);
+    template <typename... A> void name(const A&...);
+};
+
+template <typename T, typename = void> struct lists_fields : std::false_type {};
+template <typename T>
+struct lists_fields<T, typename voided<decltype(cf_fields(
+                           std::declval<probe&>(), std::declval<const T*>()))>::type>
+    : std::true_type {};
+
+template <typename T, typename = void> struct lists_names : std::false_type {};
+template <typename T>
+struct lists_names<T, typename voided<decltype(cf_enum(
+                          std::declval<probe&>(), std::declval<const T*>()))>::type>
+    : std::true_type {};
+
+#if CF_CPP_REFLECTION
+/* clang-format off */
+/* Without a CF_FIELDS a struct is its public members, in their order: each has
+   the default the struct gives it, and what cf::secret, cf::in(1, 64) and
+   cf::flags say as annotations. Without a CF_ENUM an enumeration is its
+   enumerators by name. */
+template <typename T>
+struct has_fields
+    : std::bool_constant<lists_fields<T>::value ||
+                         (std::is_class_v<T> && std::is_aggregate_v<T>)> {};
+template <typename T>
+struct has_names
+    : std::bool_constant<lists_names<T>::value || std::is_enum_v<T>> {};
+
+template <typename T> struct is_note : std::false_type {};
+template <> struct is_note<flags_t> : std::true_type {};
+template <> struct is_note<key_t> : std::true_type {};
+template <> struct is_note<doc_t> : std::true_type {};
+template <typename A, typename B> struct is_note<in_t<A, B>> : std::true_type {};
+
+/* An annotation of the member as what cf_fields would hand over; another
+   library's says nothing here. */
+template <std::meta::info A> consteval auto note() {
+    typedef typename [:std::meta::remove_const(std::meta::type_of(A)):] type;
+    if constexpr (is_note<type>::value) {
+        return std::meta::extract<type>(A);
+    } else {
+        return flags_t{0u};
+    }
+}
+
+template <std::meta::info M, typename V, size_t... I>
+void reflect_field(V& v, std::index_sequence<I...>) {
+    static constexpr const char* name =
+        std::define_static_string(std::meta::identifier_of(M));
+    static constexpr auto notes =
+        std::define_static_array(std::meta::annotations_of(M));
+    if constexpr (std::meta::has_default_member_initializer(M) &&
+                  !has_fields<typename [:std::meta::type_of(M):]>::value) {
+        v.field(name, &[:M:], own, note<notes[I]>()...);
+    } else {
+        v.field(name, &[:M:], note<notes[I]>()...);
+    }
+}
+template <typename S, typename V> void each_field(V& v) {
+    if constexpr (lists_fields<S>::value) {
+        cf_fields(v, static_cast<const S*>(nullptr));
+    } else {
+        template for (constexpr auto m :
+                      std::define_static_array(std::meta::nonstatic_data_members_of(
+                          ^^S, std::meta::access_context::unprivileged()))) {
+            reflect_field<m>(v, std::make_index_sequence<
+                                    std::meta::annotations_of(m).size()>());
+        }
+    }
+}
+template <typename E, typename V> void each_name(V& v) {
+    if constexpr (lists_names<E>::value) {
+        cf_enum(v, static_cast<const E*>(nullptr));
+    } else {
+        template for (constexpr auto e :
+                      std::define_static_array(std::meta::enumerators_of(^^E))) {
+            v.name(std::define_static_string(std::meta::identifier_of(e)), [:e:]);
+        }
+    }
+}
+/* clang-format on */
+#else
+template <typename T> struct has_fields : lists_fields<T> {};
+template <typename T> struct has_names : lists_names<T> {};
+
+template <typename S, typename V> void each_field(V& v) {
+    cf_fields(v, static_cast<const S*>(nullptr));
+}
+template <typename E, typename V> void each_name(V& v) {
+    cf_enum(v, static_cast<const E*>(nullptr));
+}
+#endif
+
+/* A duration by what it has, so that <chrono> is the program's to include. */
+template <typename T, typename = void> struct is_duration : std::false_type {};
+template <typename T>
+struct is_duration<T, typename voided<typename T::rep, typename T::period,
+                                      decltype(std::declval<const T&>().count())>::type>
+    : std::true_type {};
+
+/* std::filesystem::path likewise, by its u8string(). */
+template <typename T, typename = void> struct is_path : std::false_type {};
+template <typename T>
+struct is_path<T, typename voided<typename T::string_type,
+                                  decltype(std::declval<const T&>().u8string())>::type>
+    : std::true_type {};
+
+/* A value of the contract, with the text it may point to. */
+struct stored {
+    cf_value    v;
+    std::string text;
+
+    void set_int(cf_i64 i) {
+        cf_value_int(&v, i);
+    }
+    bool set_text(const std::string& t) {
+        text = t;
+        return true;
+    }
+    /* Once it stays where it is: a text's own bytes move with a string. */
+    const cf_value* settled(cf_type type) {
+        if (type == CF_TYPE_TEXT) {
+            cf_value_text(&v, text.data(), text.size());
+        }
+        return &v;
+    }
+};
+
+/* `x` as an integer of the contract. */
+template <typename A> bool whole(A x, cf_i64* out, std::string& why) {
+    static_assert(std::is_integral<A>::value, "an integer has integers for its "
+                                              "default and its range");
+    if (x > A(0) && static_cast<cf_u64>(x) > static_cast<cf_u64>(CF_I64_MAX)) {
+        why = "its default or its range is above the greatest integer there is";
+        return false;
+    }
+    *out = static_cast<cf_i64>(x);
+    return true;
+}
+
+/* The ends of an integer type, as far as the contract has integers. */
+template <typename T> struct width {
+    static cf_i64 lo() {
+        return static_cast<cf_i64>((std::numeric_limits<T>::min)());
+    }
+    static cf_i64 hi() {
+        return (static_cast<cf_u64>((std::numeric_limits<T>::max)()) >
+                static_cast<cf_u64>(CF_I64_MAX))
+                   ? static_cast<cf_i64>(CF_I64_MAX)
+                   : static_cast<cf_i64>((std::numeric_limits<T>::max)());
+    }
+};
+
+/* What a definition has beside its key. */
+struct bounds {
+    bounds() : has(false), lo(0), hi(0), real_lo(0.0), real_hi(0.0) {
+    }
+    bool   has;
+    cf_i64 lo, hi;
+    double real_lo, real_hi;
+};
+
+/* One type a member can have: how a default, an end of a range and a value
+   become the contract's and come back. */
+template <typename T, typename = void> struct single {
+    static_assert(never<T>::value,
+                  "cf::load: a member of this type needs a CF_FIELDS or a CF_ENUM "
+                  "beside it, or a constructor from std::string");
+};
+
+struct single_base {
+    static constexpr bool ranged = false;
+    static const cf_unit* unit() {
+        return nullptr;
+    }
+    static std::vector<const char*> allowed() {
+        return std::vector<const char*>();
+    }
+    static void limit(bounds&) {
+    }
+};
+
+template <> struct single<bool> : single_base {
+    static constexpr cf_type          type = CF_TYPE_BOOL;
+    template <typename A> static bool store(const A& a, stored& s, std::string&) {
+        static_assert(std::is_same<A, bool>::value, "a bool has true or false for "
+                                                    "its default");
+        cf_value_bool(&s.v, a ? CF_TRUE : CF_FALSE);
+        return true;
+    }
+    static bool take(const cf_value& v, bool& out, std::string&) {
+        out = v.u.b != CF_FALSE;
+        return true;
+    }
+};
+
+template <typename T>
+struct single<T, typename std::enable_if<std::is_integral<T>::value &&
+                                         !std::is_same<T, bool>::value>::type>
+    : single_base {
+    static constexpr cf_type          type   = CF_TYPE_INT;
+    static constexpr bool             ranged = true;
+    template <typename A> static bool store(const A& a, stored& s, std::string& why) {
+        cf_i64 i = 0;
+        if (!whole(a, &i, why)) {
+            return false;
+        }
+        s.set_int(i);
+        return true;
+    }
+    template <typename A>
+    static bool end(const A& a, cf_i64* i, double*, std::string& why) {
+        return whole(a, i, why);
+    }
+    static void limit(bounds& b) {
+        b.has = true;
+        b.lo  = width<T>::lo();
+        b.hi  = width<T>::hi();
+    }
+    static bool take(const cf_value& v, T& out, std::string& why) {
+        if (v.u.i < width<T>::lo() || v.u.i > width<T>::hi()) {
+            why = "the value is outside its type's range";
+            return false;
+        }
+        out = static_cast<T>(v.u.i);
+        return true;
+    }
+};
+
+#if CF_WITH_REAL
+template <typename T>
+struct single<T, typename std::enable_if<std::is_floating_point<T>::value>::type>
+    : single_base {
+    static constexpr cf_type          type   = CF_TYPE_REAL;
+    static constexpr bool             ranged = true;
+    template <typename A> static bool store(const A& a, stored& s, std::string&) {
+        static_assert(std::is_arithmetic<A>::value, "a number has numbers for its "
+                                                    "default and its range");
+        cf_value_real(&s.v, static_cast<double>(a));
+        return true;
+    }
+    template <typename A>
+    static bool end(const A& a, cf_i64*, double* r, std::string&) {
+        static_assert(std::is_arithmetic<A>::value, "a number has numbers for its "
+                                                    "default and its range");
+        *r = static_cast<double>(a);
+        return true;
+    }
+    static bool take(const cf_value& v, T& out, std::string& why) {
+        const double most = static_cast<double>((std::numeric_limits<T>::max)());
+        if (v.u.r - v.u.r == 0.0 && (v.u.r > most || v.u.r < -most)) {
+            why = "the value is outside its type's range";
+            return false;
+        }
+        out = static_cast<T>(v.u.r);
+        return true;
+    }
+};
+#endif
+
+template <> struct single<std::string> : single_base {
+    static constexpr cf_type type = CF_TYPE_TEXT;
+    static bool              store(const std::string& a, stored& s, std::string&) {
+        return s.set_text(a);
+    }
+    static bool take(const cf_value& v, std::string& out, std::string&) {
+        out.assign(v.u.t.p, v.u.t.n);
+        return true;
+    }
+};
+
+/* The names of an enumeration's values. */
+template <typename E> struct names {
+    std::vector<std::pair<std::string, E>> all;
+
+    void name(const char* text, E v) {
+        all.push_back(std::make_pair(std::string(text), v));
+    }
+    void name(const char*, E v, const char* text) {
+        all.push_back(std::make_pair(std::string(text), v));
+    }
+    static const names& of() {
+        static const names n = made();
+        return n;
+    }
+
+  private:
+    static names made() {
+        names n;
+        each_name<E>(n);
+        return n;
+    }
+};
+
+template <typename T>
+struct single<
+    T, typename std::enable_if<std::is_enum<T>::value && has_names<T>::value>::type>
+    : single_base {
+    static constexpr cf_type type = CF_TYPE_TEXT;
+    static bool              store(const T& a, stored& s, std::string& why) {
+        for (const auto& n : names<T>::of().all) {
+            if (n.second == a) {
+                return s.set_text(n.first);
+            }
+        }
+        why = "its default is not among the values CF_ENUM names";
+        return false;
+    }
+    static std::vector<const char*> allowed() {
+        std::vector<const char*> a;
+        for (const auto& n : names<T>::of().all) {
+            a.push_back(n.first.c_str());
+        }
+        return a;
+    }
+    static bool take(const cf_value& v, T& out, std::string& why) {
+        for (const auto& n : names<T>::of().all) {
+            if (n.first.compare(0, std::string::npos, v.u.t.p, v.u.t.n) == 0) {
+                out = n.second;
+                return true;
+            }
+        }
+        why = "the text is none of the values it can have";
+        return false;
+    }
+};
+
+/* num/den of a second, against the contract's milliseconds: `up` counts are
+   `down` milliseconds. */
+constexpr std::intmax_t common(std::intmax_t a, std::intmax_t b) {
+    return (b == 0) ? a : common(b, a % b);
+}
+template <typename P> struct tick {
+    static constexpr std::intmax_t ms   = 1000 / common(1000, P::den) * P::num;
+    static constexpr std::intmax_t den  = P::den / common(1000, P::den);
+    static constexpr cf_i64        down = static_cast<cf_i64>(ms / common(ms, den));
+    static constexpr cf_i64        up   = static_cast<cf_i64>(den / common(ms, den));
+};
+
+template <typename T>
+struct single<T, typename std::enable_if<is_duration<T>::value>::type> : single_base {
+    typedef typename T::rep                            rep;
+    typedef tick<typename T::period>                   t;
+    typedef typename std::is_floating_point<rep>::type real;
+    static constexpr cf_type                           type   = CF_TYPE_INT;
+    static constexpr bool                              ranged = true;
+
+    static const cf_unit* unit() {
+        return cf_unit_duration_get();
+    }
+    template <typename A> static bool store(const A& a, stored& s, std::string& why) {
+        cf_i64 i = 0;
+        if (!end(a, &i, nullptr, why)) {
+            return false;
+        }
+        s.set_int(i);
+        return true;
+    }
+    /* Any duration: seconds for a member of minutes. */
+    template <typename A>
+    static bool end(const A& a, cf_i64* i, double*, std::string& why) {
+        static_assert(is_duration<A>::value, "a duration has durations for its "
+                                             "default and its range");
+        typedef tick<typename A::period> u;
+        return to_ms<u>(a.count(), i, why, std::is_floating_point<typename A::rep>());
+    }
+    static void limit(bounds& b) {
+        b.has = true;
+        b.lo  = 0;
+        b.hi  = most(real());
+    }
+    static bool take(const cf_value& v, T& out, std::string& why) {
+        return from_ms(v.u.i, out, why, real());
+    }
+
+  private:
+    static cf_i64 most(std::true_type) {
+        return static_cast<cf_i64>(CF_I64_MAX);
+    }
+    static cf_i64 most(std::false_type) {
+        const cf_i64 n = width<rep>::hi() / t::up;
+        return (n > static_cast<cf_i64>(CF_I64_MAX) / t::down)
+                   ? static_cast<cf_i64>(CF_I64_MAX)
+                   : n * t::down;
+    }
+    template <typename U, typename N>
+    static bool to_ms(N n, cf_i64* i, std::string& why, std::false_type) {
+        cf_i64 c = 0;
+        if (!whole(n, &c, why)) {
+            return false;
+        }
+        if (c % U::up != 0) {
+            why = "its default or its range is not a whole number of milliseconds";
+            return false;
+        }
+        c /= U::up;
+        if (c > static_cast<cf_i64>(CF_I64_MAX) / U::down ||
+            c < -(static_cast<cf_i64>(CF_I64_MAX) / U::down)) {
+            why = "its default or its range is longer than a duration can be";
+            return false;
+        }
+        *i = c * U::down;
+        return true;
+    }
+    template <typename U, typename N>
+    static bool to_ms(N n, cf_i64* i, std::string& why, std::true_type) {
+        const double d = static_cast<double>(n) * static_cast<double>(U::down) /
+                         static_cast<double>(U::up);
+        if (!(d > -9.0e18 && d < 9.0e18)) {
+            why = "its default or its range is longer than a duration can be";
+            return false;
+        }
+        *i = static_cast<cf_i64>(d + ((d < 0.0) ? -0.5 : 0.5));
+        return true;
+    }
+    static bool from_ms(cf_i64 v, T& out, std::string& why, std::false_type) {
+        const cf_i64 n = v / t::down;
+        if (v % t::down != 0) {
+            why = "the duration is not a whole number of its type's units";
+            return false;
+        }
+        if (n > width<rep>::hi() / t::up || n < width<rep>::lo() / t::up) {
+            why = "the duration is outside its type's range";
+            return false;
+        }
+        out = T(static_cast<rep>(n * t::up));
+        return true;
+    }
+    static bool from_ms(cf_i64 v, T& out, std::string&, std::true_type) {
+        out = T(static_cast<rep>(static_cast<double>(v) * static_cast<double>(t::up) /
+                                 static_cast<double>(t::down)));
+        return true;
+    }
+};
+
+/* A text into a T whose constructor takes a std::string; what that throws is
+   the reason the text is refused. */
+template <typename T> bool make(const std::string& text, T& out, std::string& why) {
+#if CF_CPP_EXCEPTIONS
+    try {
+        out = T(text);
+        return true;
+    } catch (const std::exception& e) {
+        why = e.what();
+        return false;
+    }
+#else
+    (void)why;
+    out = T(text);
+    return true;
+#endif
+}
+
+/* Whether make would. */
+template <typename T> bool makes(const std::string& text, std::string& why) {
+#if CF_CPP_EXCEPTIONS
+    try {
+        const T t(text);
+        (void)t;
+        return true;
+    } catch (const std::exception& e) {
+        why = e.what();
+        return false;
+    }
+#else
+    (void)text;
+    (void)why;
+    return true;
+#endif
+}
+
+/* The bytes of a UTF-8 text as wide characters of 16 bits, for a path on
+   Windows, whose constructor from bytes takes them for the code page's. The
+   text is well-formed: the library reads no other. */
+inline std::wstring widened(const std::string& s) {
+    std::wstring w;
+    for (size_t i = 0; i < s.size();) {
+        const unsigned c = static_cast<unsigned char>(s[i]);
+        const size_t   n = (c < 0x80u) ? 1u : (c < 0xE0u) ? 2u : (c < 0xF0u) ? 3u : 4u;
+        unsigned long  u = (n == 1u) ? c : (c & (0xFFu >> (n + 1u)));
+        for (size_t k = 1; k < n && i + k < s.size(); ++k) {
+            u = (u << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3Fu);
+        }
+        if (u >= 0x10000ul) {
+            w += static_cast<wchar_t>(0xD800ul + ((u - 0x10000ul) >> 10));
+            u = 0xDC00ul + ((u - 0x10000ul) & 0x3FFul);
+        }
+        w += static_cast<wchar_t>(u);
+        i += n;
+    }
+    return w;
+}
+template <typename T>
+bool make_path(const std::string& s, T& out, std::string&, std::true_type) {
+    out = T(widened(s));
+    return true;
+}
+template <typename T>
+bool make_path(const std::string& s, T& out, std::string& why, std::false_type) {
+    return make(s, out, why);
+}
+
+template <typename T>
+struct single<T, typename std::enable_if<
+                     !std::is_same<T, std::string>::value && std::is_class<T>::value &&
+                     !is_duration<T>::value && !has_fields<T>::value &&
+                     std::is_constructible<T, std::string>::value>::type>
+    : single_base {
+    static constexpr cf_type type = CF_TYPE_TEXT;
+    /* A default is a text, which the type must take, or a value of the type
+       when that is a path or gives its text back. */
+    static bool store(const char* a, stored& s, std::string& why) {
+        return checked(std::string(a), s, why);
+    }
+    static bool store(const std::string& a, stored& s, std::string& why) {
+        return checked(a, s, why);
+    }
+    static bool store(const T& a, stored& s, std::string&) {
+        return s.set_text(text_of(a, is_path<T>()));
+    }
+    static bool take(const cf_value& v, T& out, std::string& why) {
+        return made(std::string(v.u.t.p, v.u.t.n), out, why, is_path<T>());
+    }
+
+  private:
+    static bool checked(const std::string& a, stored& s, std::string& why) {
+        return reads(a, why, is_path<T>()) && s.set_text(a);
+    }
+    static bool reads(const std::string&, std::string&, std::true_type) {
+        return true;
+    }
+    static bool reads(const std::string& a, std::string& why, std::false_type) {
+        return makes<T>(a, why);
+    }
+    static bool made(const std::string& a, T& out, std::string& why, std::false_type) {
+        return make(a, out, why);
+    }
+    static bool made(const std::string& a, T& out, std::string& why, std::true_type) {
+        return make_path(a, out, why,
+                         std::is_same<typename T::string_type, std::wstring>());
+    }
+    static std::string text_of(const T& a, std::true_type) {
+        const auto  u = a.u8string();
+        std::string s;
+        for (auto c : u) {
+            s += static_cast<char>(c);
+        }
+        return s;
+    }
+    static std::string text_of(const T& a, std::false_type) {
+        return static_cast<std::string>(a);
+    }
+};
+
+/* What is around the type a member has: nothing, a std::optional or a
+   std::vector. */
+enum { PLAIN = 0, OPTIONAL = 1, LIST = 2 };
+
+template <typename M> struct shape {
+    typedef M            item;
+    static constexpr int kind = PLAIN;
+};
+template <typename T, typename A> struct shape<std::vector<T, A>> {
+    typedef T            item;
+    static constexpr int kind = LIST;
+};
+#if CF_CPP17
+template <typename T> struct shape<std::optional<T>> {
+    typedef T            item;
+    static constexpr int kind = OPTIONAL;
+};
+#endif
+template <int K> struct kind_is {};
+
+/* What CF_FIELDS says of one member. */
+template <typename M> struct spec {
+    typedef typename shape<M>::item T;
+    typedef single<T>               one;
+
+    std::vector<stored>      dflt;
+    std::vector<std::string> among;
+    std::string              why; /* it cannot be a definition */
+    bounds                   range;
+    const M*                 mine;  /* the member of a struct made by itself */
+    const char*              named; /* cf::key */
+    const char*              about; /* cf::doc */
+    unsigned                 bits;
+    int                      given;
+    bool                     has;
+
+    template <typename... A>
+    explicit spec(const M& m, const A&... a)
+        : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false) {
+        one::limit(range);
+        const int each[] = {0, (say(a), 0)...};
+        (void)each;
+        if (given == 2 && why.empty()) {
+            why = "a range has two ends";
+        }
+    }
+
+    void say(const flags_t& f) {
+        bits |= f.bits;
+    }
+    void say(const key_t& k) {
+        named = k.name;
+    }
+    void say(const doc_t& d) {
+        about = d.text;
+    }
+    void say(const among_t& a) {
+        among = a.texts;
+    }
+    template <typename A, typename B> void say(const in_t<A, B>& r) {
+        end(r.lo, false, std::integral_constant<bool, one::ranged>());
+        end(r.hi, true, std::integral_constant<bool, one::ranged>());
+    }
+    void say(const own_t&) {
+        ++given;
+        store_own(*mine, kind_is<shape<M>::kind>());
+    }
+    template <typename A> void say(const list_t<A>& l) {
+        static_assert(shape<M>::kind == LIST, "cf::list is a std::vector's default");
+        ++given;
+        has = true;
+        for (const auto& i : l.items) {
+            store(i);
+        }
+    }
+    /* The default, then the ends of the range. */
+    template <typename A> void say(const A& a) {
+        switch (++given) {
+        case 1:
+            first(a, std::integral_constant<bool, shape<M>::kind == LIST>());
+            break;
+        case 2:
+            end(a, false, std::integral_constant<bool, one::ranged>());
+            break;
+        case 3:
+            end(a, true, std::integral_constant<bool, one::ranged>());
+            break;
+        default:
+            why = "it has more than a default and the two ends of a range";
+            break;
+        }
+    }
+
+  private:
+    template <typename A> void store(const A& a) {
+        dflt.push_back(stored());
+        if (!one::store(a, dflt.back(), why)) {
+            dflt.pop_back();
+        }
+    }
+    template <typename A> void first(const A& a, std::false_type) {
+        has = true;
+        store(a);
+    }
+    template <typename A> void first(const A&, std::true_type) {
+        static_assert(never<A>::value, "a std::vector's default is cf::list(...)");
+    }
+    template <int K> void store_own(const M& m, kind_is<K>) {
+        has = true;
+        store(m);
+    }
+    void store_own(const M& m, kind_is<OPTIONAL>) {
+        if (m) {
+            has = true;
+            store(*m);
+        }
+    }
+    void store_own(const M& m, kind_is<LIST>) {
+        has = true;
+        for (const T i : m) {
+            store(i);
+        }
+    }
+    template <typename A> void end(const A& a, bool hi, std::true_type) {
+        const bounds of = limits();
+        cf_i64       i  = 0;
+        double       r  = 0.0;
+        if (!one::end(a, &i, &r, why)) {
+            return;
+        }
+        if (of.has && (i < of.lo || i > of.hi) && one::unit() == nullptr) {
+            why = "its range is wider than its type";
+            return;
+        }
+        range.has = true;
+        if (hi) {
+            range.hi      = i;
+            range.real_hi = r;
+        } else {
+            range.lo      = i;
+            range.real_lo = r;
+        }
+    }
+    template <typename A> void end(const A&, bool, std::false_type) {
+        why = "its type has no range";
+    }
+    static bounds limits() {
+        bounds b;
+        one::limit(b);
+        return b;
+    }
+};
+
+/* A definition refused before the library could see it. */
+inline void refuse_definition(cf_builder* b, Error& err, const std::string& key,
+                              const std::string& why) {
+    cf_def d;
+    if (err.ok()) {
+        cf_error_set(err.raw(), CF_E_DEFINITION, key.c_str(), 0, "%s: %s", key.c_str(),
+                     why.c_str());
+    }
+    cf_def_init(&d, CF_TYPE_TEXT, key.c_str());
+    d.size = 0; /* so that create() refuses, whoever calls it */
+    cf_builder_define(b, &d);
+}
+
+template <typename M>
+void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s) {
+    typedef typename spec<M>::one one;
+    std::vector<const char*>      allowed = one::allowed();
+    std::vector<cf_value>         values;
+    cf_def                        d;
+
+    if (!s.why.empty()) {
+        refuse_definition(b, err, key, s.why);
+        return;
+    }
+    cf_def_init(&d, one::type, key.c_str());
+    d.flags       = s.bits;
+    d.description = s.about;
+    d.unit        = one::unit();
+    if (!s.has && shape<M>::kind != OPTIONAL) {
+        d.flags |= CF_REQUIRED;
+    }
+    if (s.range.has) {
+        d.has_range = CF_TRUE;
+        d.imin      = s.range.lo;
+        d.imax      = s.range.hi;
+#if CF_WITH_REAL
+        d.rmin = s.range.real_lo;
+        d.rmax = s.range.real_hi;
+#endif
+    }
+    for (const std::string& a : s.among) {
+        allowed.push_back(a.c_str());
+    }
+    if (!allowed.empty()) {
+        allowed.push_back(nullptr);
+        d.allowed = allowed.data();
+    }
+    for (stored& v : s.dflt) {
+        values.push_back(*v.settled(one::type));
+    }
+    if (shape<M>::kind == LIST) {
+        d.list_mode          = CF_LIST_REPLACE;
+        d.list_separator     = ',';
+        d.has_default        = s.has ? CF_TRUE : CF_FALSE;
+        d.list_defaults      = values.empty() ? nullptr : values.data();
+        d.list_default_count = values.size();
+    } else if (s.has) {
+        d.has_default   = CF_TRUE;
+        d.default_value = values[0];
+    }
+    cf_builder_define(b, &d);
+}
+
+/* The key of a member: what is before the first comma or blank of its text. */
+inline std::string member_name(const char* text) {
+    const std::string t(text);
+    return t.substr(0, t.find_first_of(", \t\n"));
+}
+
+/* A section says no more than its key. */
+inline const char* section_key() {
+    return nullptr;
+}
+inline const char* section_key(const key_t& k) {
+    return k.name;
+}
+template <typename... A> const char* section_key(const A&...) {
+    static_assert(never<A...>::value,
+                  "a member that is a section takes cf::key and nothing else");
+    return nullptr;
+}
+
+template <typename S> class definer {
+  public:
+    definer(cf_builder* b, Error& err, const S& mine, const std::string& prefix)
+        : b_(b), err_(err), mine_(mine), prefix_(prefix) {
+    }
+    template <typename O, typename M, typename... A>
+    void field(const char* text, M O::* m, const A&... a) {
+        put(text, mine_.*m, has_fields<M>(), a...);
+    }
+
+  private:
+    template <typename M, typename... A>
+    void put(const char* text, const M& m, std::true_type, const A&... a) {
+        const char* k = section_key(a...);
+        definer<M>  in(b_, err_, m,
+                       ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
+                           ".");
+        each_field<M>(in);
+    }
+    template <typename M, typename... A>
+    void put(const char* text, const M& m, std::false_type, const A&... a) {
+        spec<M> s(m, a...);
+        define_member(b_, err_,
+                      (s.named != nullptr) ? std::string(s.named)
+                                           : prefix_ + member_name(text),
+                      s);
+    }
+
+    cf_builder* b_;
+    Error&      err_;
+    const S&    mine_;
+    std::string prefix_;
+};
+
+/* A key's value as the contract has it: CF_E_KEY when it has none. */
+inline cf_code fetch(const cf_config* c, const std::string& key, cf_type type,
+                     cf_value& v) {
+    cf_code     code = CF_E_CONVERT;
+    cf_bool     b    = CF_FALSE;
+    cf_i64      i    = 0;
+    const char* p    = nullptr;
+    size_t      n    = 0;
+
+    if (!cf_has(c, key.c_str())) {
+        return CF_E_KEY;
+    }
+    if (type == CF_TYPE_BOOL) {
+        code = cf_try_bool(c, key.c_str(), &b);
+        cf_value_bool(&v, b);
+    } else if (type == CF_TYPE_INT) {
+        code = cf_try_int(c, key.c_str(), &i);
+        cf_value_int(&v, i);
+#if CF_WITH_REAL
+    } else if (type == CF_TYPE_REAL) {
+        double r = 0.0;
+        code     = cf_try_real(c, key.c_str(), &r);
+        cf_value_real(&v, r);
+#endif
+    } else if (type == CF_TYPE_TEXT) {
+        code = cf_try_text(c, key.c_str(), &p, &n);
+        cf_value_text(&v, (p != nullptr) ? p : "", n);
+    }
+    return code;
+}
+
+/* The refusal of a value the contract took, in the words of its type; a
+   secret's has no reason, which could have the value in it. */
+inline bool refuse_value(const cf_config* c, Error& err, const std::string& key,
+                         unsigned bits, const std::string& why) {
+    const char* at = cf_where(c, key.c_str());
+    cf_error_set(err.raw(), CF_E_CONVERT, key.c_str(), at, "%s%s%s: %s",
+                 (at != nullptr) ? at : "", (at != nullptr) ? ": " : "", key.c_str(),
+                 ((bits & CF_SENSITIVE) != 0u) ? "the value is not of its type"
+                                               : why.c_str());
+    return false;
+}
+
+/* `out` from the key: 1, 0 when it has no value, -1 refused. */
+template <typename T>
+int read_one(const cf_config* c, Error& err, const std::string& key, unsigned bits,
+             T& out) {
+    cf_value      v;
+    std::string   why  = "the value is not of its type";
+    const cf_code code = fetch(c, key, single<T>::type, v);
+
+    if (code == CF_E_KEY) {
+        return 0;
+    }
+    if (code != CF_OK || !single<T>::take(v, out, why)) {
+        (void)refuse_value(c, err, key, bits, why);
+        return -1;
+    }
+    return 1;
+}
+
+inline bool missing(Error& err, const std::string& key) {
+    cf_error_set(err.raw(), CF_E_REQUIRED, key.c_str(), 0,
+                 "'%s' is required and has no value", key.c_str());
+    return false;
+}
+
+/* The member itself, or the item of it that is read; a T() where one is needed is
+   the member's own type's. */
+template <typename M>
+bool read_member(const cf_config* c, Error& err, const std::string& key, spec<M>& s,
+                 M& out, kind_is<PLAIN>) {
+    std::string why;
+    const int   r = read_one(c, err, key, s.bits, out);
+    if (r != 0) {
+        return r > 0;
+    }
+    if (!s.has || s.dflt.empty()) {
+        return missing(err, key);
+    }
+    return single<M>::take(*s.dflt[0].settled(single<M>::type), out, why) ||
+           refuse_value(c, err, key, s.bits, why);
+}
+
+#if CF_CPP17
+template <typename M>
+bool read_member(const cf_config* c, Error& err, const std::string& key, spec<M>& s,
+                 M& out, kind_is<OPTIONAL>) {
+    typedef typename spec<M>::T T;
+    std::string                 why;
+    T                           item{};
+    const int                   r = read_one(c, err, key, s.bits, item);
+    if (r < 0) {
+        return false;
+    }
+    if (r == 0) {
+        if (!s.has || s.dflt.empty()) {
+            out.reset();
+            return true;
+        }
+        if (!single<T>::take(*s.dflt[0].settled(single<T>::type), item, why)) {
+            return refuse_value(c, err, key, s.bits, why);
+        }
+    }
+    out = std::move(item);
+    return true;
+}
+#endif
+
+template <typename M>
+bool read_member(const cf_config* c, Error& err, const std::string& key, spec<M>& s,
+                 M& out, kind_is<LIST>) {
+    typedef typename spec<M>::T T;
+    std::string                 why;
+    cf_i64                      n = 0;
+
+    out.clear();
+    if (cf_try_int(c, (key + ".count").c_str(), &n) != CF_OK) {
+        if (!s.has) {
+            return missing(err, key);
+        }
+        for (stored& v : s.dflt) {
+            T item{};
+            if (!single<T>::take(*v.settled(single<T>::type), item, why)) {
+                return refuse_value(c, err, key, s.bits, why);
+            }
+            out.push_back(std::move(item));
+        }
+        return true;
+    }
+    for (cf_i64 i = 0; i < n; ++i) {
+        const std::string at = key + "." + std::to_string(i);
+        T                 item{};
+        const int         r = read_one(c, err, at, s.bits, item);
+        if (r <= 0) {
+            return (r < 0) ? false : missing(err, at);
+        }
+        out.push_back(std::move(item));
+    }
+    return true;
+}
+
+template <typename S> class reader {
+  public:
+    reader(const cf_config* c, Error& err, const S& mine, S& out,
+           const std::string& prefix)
+        : c_(c), err_(err), mine_(mine), out_(out), prefix_(prefix), ok_(true) {
+    }
+    template <typename O, typename M, typename... A>
+    void field(const char* text, M O::* m, const A&... a) {
+        if (ok_) {
+            ok_ = get(text, mine_.*m, out_.*m, has_fields<M>(), a...);
+        }
+    }
+    bool ok() const {
+        return ok_;
+    }
+
+  private:
+    template <typename M, typename... A>
+    bool get(const char* text, const M& mine, M& out, std::true_type, const A&... a) {
+        const char* k = section_key(a...);
+        reader<M>   in(c_, err_, mine, out,
+                       ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
+                           ".");
+        each_field<M>(in);
+        return in.ok();
+    }
+    template <typename M, typename... A>
+    bool get(const char* text, const M& mine, M& out, std::false_type, const A&... a) {
+        spec<M> s(mine, a...);
+        return read_member(c_, err_,
+                           (s.named != nullptr) ? std::string(s.named)
+                                                : prefix_ + member_name(text),
+                           s, out, kind_is<shape<M>::kind>());
+    }
+
+    const cf_config* c_;
+    Error&           err_;
+    const S&         mine_;
+    S&               out_;
+    std::string      prefix_;
+    bool             ok_;
+};
+
+} /* namespace detail */
+
+/* ------------------------------------------------------------------ *
+ * Contract
+ *
+ * The two halves of load, for a program that keeps its Config - for
+ * explain(), for a reload:
+ *
+ *     const cf::Contract<Settings> contract;
+ *     cf::Config cfg = cf::Builder("myapp", argc, argv).define(contract).create();
+ *     Settings   s;
+ *     cf::Error  err;
+ *     if (!cfg || !contract.read(cfg, s, err)) { ... }
+ * ------------------------------------------------------------------ */
+
+template <typename S> class Contract {
+    static_assert(detail::has_fields<S>::value,
+                  "cf::load: the struct needs a CF_FIELDS beside it, in its namespace");
+
+  public:
+    Contract() : mine_(), err_() {
+    }
+
+    /* Builder::define(contract) calls this. */
+    void defineInto(cf_builder* b) const {
+        err_ = Error();
+        detail::definer<S> d(b, err_, mine_, std::string());
+        detail::each_field<S>(d);
+    }
+    /* What defineInto found that no contract can say: a default its type does
+       not take, half a range. create() then refuses too. */
+    const Error& error() const {
+        return err_;
+    }
+
+    /* The struct from a configuration that the contract is in. `out` is as it
+       was when this is false, and `err` says why. */
+    bool read(const Config& c, S& out, Error& err) const {
+        S                 made = S();
+        detail::reader<S> r(c.raw(), err, mine_, made, std::string());
+        detail::each_field<S>(r);
+        if (r.ok()) {
+            out = std::move(made);
+        }
+        return r.ok();
+    }
+
+  private:
+    S             mine_;
+    mutable Error err_;
+};
+
+/* The struct from the builder's sources; the builder is empty afterwards. A key
+   the struct does not have is the builder's to refuse or not (unknown()). `out` is
+   as it was when this is false, and `err` says why. */
+template <typename S> bool try_load(S& out, Error& err, Builder& b) {
+    const Contract<S> contract;
+    b.define(contract);
+    const Config c = b.create();
+    if (!contract.error().ok() || !c) {
+        err = contract.error().ok() ? c.error() : contract.error();
+        return false;
+    }
+    return contract.read(c, out, err);
+}
+/* From the command line (--server.port=9000), the environment
+   (MYAPP_SERVER__PORT) and the defaults; a key the struct does not have is
+   refused. */
+template <typename S>
+bool try_load(S& out, Error& err, const char* name, int argc, char* const* argv) {
+    Builder b(name, argc, argv);
+    b.unknown(CF_UNKNOWN_REJECT);
+    return try_load(out, err, b);
+}
+
+#if CF_CPP_EXCEPTIONS
+/* The same, throwing cf::Refused: a cf::Error, and a std::exception whose what()
+   is for the person who runs the program. */
+template <typename S> S load(Builder& b) {
+    S     out = S();
+    Error e;
+    if (!try_load(out, e, b)) {
+        throw Refused(e);
+    }
+    return out;
+}
+template <typename S> S load(const char* name, int argc, char* const* argv) {
+    Builder b(name, argc, argv);
+    b.unknown(CF_UNKNOWN_REJECT);
+    return load<S>(b);
+}
+#endif
+
+} /* namespace configforge */
+#endif /* CF_CPP11 */
 
 /* ================================================================== *
  * C++17: find<T> as std::optional, value() as a std::variant, items()
@@ -2271,6 +3659,22 @@ inline std::string to_text(const Value& v) {
 }
 
 #if CF_CPP_EXPECTED
+/* load, with the refusal as a value. */
+template <typename S> std::expected<S, Error> try_load(Builder& b) {
+    S     out{};
+    Error e;
+    if (!try_load(out, e, b)) {
+        return std::unexpected(e);
+    }
+    return out;
+}
+template <typename S>
+std::expected<S, Error> try_load(const char* name, int argc, char* const* argv) {
+    Builder b(name, argc, argv);
+    b.unknown(CF_UNKNOWN_REJECT);
+    return try_load<S>(b);
+}
+
 /* A value, or why there is none: CF_E_KEY when the key is absent,
    CF_E_CONVERT when it holds another type or an integer T cannot
    represent, with the key in the error. */

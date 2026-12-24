@@ -58,6 +58,39 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_MSGPACK
                                           "msgpack",
 #endif
+#if CF_WITH_BSON
+                                          "bson",
+#endif
+#if CF_WITH_UBJSON
+                                          "ubjson",
+#endif
+#if CF_WITH_SMILE
+                                          "smile",
+#endif
+#if CF_WITH_ION
+                                          "ion",
+#endif
+#if CF_WITH_BENCODE
+                                          "bencode",
+#endif
+#if CF_WITH_AVRO
+                                          "avro",
+#endif
+#if CF_WITH_PROTOBUF
+                                          "protobuf",
+#endif
+#if CF_WITH_HCL
+                                          "hcl",
+#endif
+#if CF_WITH_HOCON
+                                          "hocon",
+#endif
+#if CF_WITH_KDL
+                                          "kdl",
+#endif
+#if CF_WITH_PLIST
+                                          "plist",
+#endif
 #if CF_WITH_TLV
                                           "tlv",
 #endif

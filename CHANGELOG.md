@@ -3,6 +3,56 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.5.0 — 2026-12-24
+
+### Added
+
+- BSON: `CF_WITH_BSON`, read whole or as a stream, written and edited, held to the MongoDB bson-corpus (D-142)
+- UBJSON: `CF_WITH_UBJSON`, read whole or as a stream, written and edited (D-142)
+- Smile: `CF_WITH_SMILE`, with shared names and texts read, whole or as a stream, written, edited and detected (D-142)
+- Amazon Ion: `CF_WITH_ION`, a reader of the binary form with its symbol tables, whole or as a stream, detected (D-142)
+- Bencode: `CF_WITH_BENCODE`, a reader, whole or as a stream (D-142)
+- Property lists, Apple's: `CF_WITH_PLIST`, a reader of the binary form and of the XML form, the latter without an XML library; a `.plist` file may be either (D-143)
+- HCL: `CF_WITH_HCL`, a reader of `.hcl` and `.tfvars` files as far as they are values (D-144)
+- HOCON: `CF_WITH_HOCON`, a reader of one document (D-145)
+- KDL: `CF_WITH_KDL`, a reader of version 2 (D-146)
+- Avro: `CF_WITH_AVRO`, a reader of the object container file, whole or as a stream, detected (D-148)
+- Protocol Buffers: `CF_WITH_PROTOBUF`, a reader of a message by the program's descriptor set, through `cf_schema_codec` (experimental, D-262)
+- TLV layouts: the order of the three fields, widths of 1 to 4 bytes, an implied length and a packed head (D-147)
+- Python: `cf.load(Settings, app="myapp")` fills a plain dataclass in one call. A field's name is its key and its default the default; `Annotated[int, cf.Range(1, 65535)]`, `cf.Secret` and `cf.Doc`, `Literal`, `Enum`, `Optional`, `list`, `pathlib.Path` and `timedelta` are read; a `Config` is a context manager (Y-51, D-256)
+- Rust: `configforge::load::<Settings>("myapp")` fills the program's own struct in one call. `settings!` takes nested structs, enumerations, `Option`, `Vec`, `f64`, `Duration`, `PathBuf`, `Secret` and `Text<T>` for any `FromStr`; a field without a key has its name as its key, one without a default is required, and its documentation is the key's description (Y-52, D-256)
+- Rust: the feature `serde`, off by default: `cfg.deserialize::<T>()` fills any `Deserialize` type and names the key and place of a value the type does not take (Y-52)
+- Rust: `Def::real`, `Def::duration` and `Def::description`, `Config::place` and `Config::description`, `Error::exit` (Y-52)
+- C++: `cf::load<Settings>("myapp", argc, argv)` fills the program's own struct, whose `CF_FIELDS` names each member once: sections, enumerations (`CF_ENUM`), `std::optional`, `std::vector`, `std::chrono` durations, paths and types made from a text; `cf::try_load` where nothing is thrown, `cf::Contract<S>` for a program that keeps its `Config`; no macro with C++26's reflection (Y-53, D-256)
+- Go: `configforge.Load(&s, "myapp")` fills a struct whose tags are its contract (`cf:",min=1,secret"`, `default:`, `doc:`): sections, pointers, slices, `time.Duration` and any `UnmarshalText`; `Get[T]`, `GetOr[T]`, `ErrMissing` and `Config.Where` (Y-54, D-256)
+- .NET: `Config.Load<T>("myapp", args)` fills a class or a record, with .NET's own attributes (`[Range]`, `[Required]`, `[AllowedValues]`) and `[Secret]`, `[Restart]`, `[ConfigKey]`; `Get<T>`, `TryGet<T>`, an indexer, `Values` and `Where`; and `ConfigForge.Extensions.Configuration`, a provider for `IConfiguration` and `IOptions<T>` with a timed reload (Y-55, D-256)
+- C: `cf_load("myapp", argc, argv, CF_FIELDS_OF(fields), &s, &err)` fills the program's own struct from a table with one line a member (`CF_FIELD_UINT(settings, port, "server.port", 8080, 1, 65535)`); `cf_fields_define` and `cf_fields_read` do the same around any builder. A text is copied into its array, never cut, and a member of the wrong type does not compile with GCC and Clang (Y-56, D-256)
+- `cf_where`: where the value of a key was set, for a program's own refusal of it (experimental, Y-52)
+- `configforge patch`: values of a document set, removed and moved by a list of operations, all of them in order or none, in any format that is written (D-260)
+- `configforge alias set`, `list` and `remove`: a name of the user's for a command of ConfigForge and its first arguments, from the user's own configuration directory only and never through a shell (D-261)
+- The benchmark measures every format: MessagePack, BSON, UBJSON, Smile, Bencode, Ion, Avro, HCL, HOCON, KDL and both property lists, and CI counts their instructions (D-149)
+
+### Changed
+
+- `cf_feed_mem`, `cf_feed_file`, `cf_codec_decode_stream` and `cf_format_reads`, experimental in 2.4, are promised unchanged (D-259)
+- Python: a dataclass field without `setting()` takes its name as its key, where `define` and `read` refused it (Y-51)
+- Rust: a `Key` or a `settings!` field of an integer type narrower than 64 bits has the type's own range when it is given none, so a value it cannot hold is refused with its place, where it was read as the default; a range on a `bool` or a text field no longer compiles, where it was ignored (Y-52)
+- JSON, JSON5 and TOML hand a string without an escape over where it lies in the document to a sink that sets `CF_SINK_TEXT_LENT`, as the key space and the document tree do: 10% fewer instructions for a mixed JSON document, 7% for TOML, 41% for its plain strings (D-149)
+- TOML's strings past ASCII are checked a run at a time, 68% fewer instructions (D-149)
+- Strings of KDL, HOCON, HCL and XML property lists are looked through a run at a time: 50, 31, 35 and 19% fewer instructions (D-149)
+
+### Fixed
+
+- The library compiles for WebAssembly (wasm32-wasi) again, and the toolchain file gives a program 1 MiB of stack
+- C++: the header compiles without exceptions (`-fno-exceptions`); `cf::Live`'s callbacks made it refuse from C++11 on
+- Python: `setting(..., range=(5, 5))` permits 5 alone; a range whose ends are equal was taken for none
+
+### Security
+
+- `configforge codec get` compares a key with the whole of a name, one with a NUL in it too, and gives the later of two members of one name, which is the one a configuration has
+- `configforge codec`, `doctor` and `diff` show a control character in a name of a document, U+0080 to U+009F too, as `\x1b` or `\xc2\x80` in the paths of a dump and in every message: a terminal may obey one, and a line's end began a line of its own
+- Names that differ only where the hash of the readers' tables did not reach no longer share a bucket: a document made of them was read in time that grew with their square
+
 ## 2.4.1 — 2026-12-24
 
 ### Fixed

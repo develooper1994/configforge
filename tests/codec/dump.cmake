@@ -97,6 +97,17 @@ dump_case(
   --as
   nosuch)
 
+# A name that commands a terminal, or that has a line's end in it, is shown.
+file(WRITE ${WORK}/names.json
+     "{\"\\u001b[31m\": 1, \"\\u009b31m\": 2, \"\\n::x\": {\"q\\\\\": 3}}")
+dump_case(0 "-" - names.json)
+foreach(re "\t\\\\x1b\\[31m\tint\t1\n" "\t\\\\xc2\\\\x9b31m\tint\t2\n"
+           "\t\\\\n::x\\.q\\\\\tint\t3\n")
+  if(NOT dump_out MATCHES "${re}")
+    message(FATAL_ERROR "names.json: no line '${re}'\n${dump_out}")
+  endif()
+endforeach()
+
 # Not exactly one file, or --as twice, is the usage.
 dump_case(2 - "codec: dump <file>")
 dump_case(

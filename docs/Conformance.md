@@ -53,6 +53,7 @@ high, and the documents they miss are named by `--list`.
 | [json5-tests](https://github.com/json5/json5-tests) | JSON5 1.0.0 | `ceb24d4080137d70833f86c25659c1331b80a387` |
 | [cbor-test-vectors](https://github.com/cbor/test-vectors), its `appendix_a.json` | RFC 8949 Appendix A (and F.1's malformed items, typed into the script) | `aba89b653e484bc8573c22f3ff35641d79dfd8c1` |
 | [msgpack-test-suite](https://github.com/kawanet/msgpack-test-suite), its `dist/msgpack-test-suite.json` | MessagePack (`spec.md`); malformed items typed into the script (`INVALID_MSGPACK`) | `e04f6edeaae589c768d6b70fcce80aa786b7800e` |
+| [bson-corpus](https://github.com/mongodb/specifications), its `source/bson-corpus/tests` | BSON 1.1; `valid` and `decodeErrors`; its `parseErrors` are of extended JSON | `49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d` |
 
 ## The scores
 
@@ -63,6 +64,17 @@ high, and the documents they miss are named by `--list`.
 | TOML 1.1.0 | 218 / 218 | 502 / 502 | 218 / 218, against toml-test's stated values |
 | CBOR (D-91) | 68 / 68 | 94 / 94 | 55 / 55, against the vectors' stated values |
 | MessagePack (D-141) | 192 / 192, and 41 more refused by name for the model | 7 / 7 | 188 / 188, against the suite's stated values |
+| BSON (D-142) | 52 / 52, and 679 more refused by name for the model | 75 / 75 | 52 / 52, against the corpus's extended JSON |
+| UBJSON (D-142) | no corpus; the draft's examples are `test_ubjson` | the malformed ones there | 3 / 3 documents of the `ubjson` package |
+| Smile (D-142) | no corpus; documents written by Jackson are `test_smile` | every byte that begins no token, and the malformed ones there | 8 / 8 documents of Jackson 2.17.2 |
+| Ion (D-142) | 48 / 48 of amazon-ion/ion-tests' binary files, and 39 refused by the model | 96 / 96 | 49 / 49 as `amazon.ion` reads them |
+| Bencode (D-142) | no corpus; BEP 3's examples are `test_bencode` | the malformed ones there | 4 / 4 documents of the `bencode.py` package |
+| Avro's container file (D-148) | no corpus; 8 / 8 files of `fastavro` 1.14.0 | 15 / 15, typed in `conformance.py` | 8 / 8 files as `fastavro` reads them |
+| Protocol Buffers (D-262) | no corpus; messages of Google's `protobuf` 7.37.1 are `test_protobuf` | the malformed ones there | 5 / 5 messages as `protobuf` reads them |
+| Property lists, both forms (D-143) | no corpus; the elements and objects are `test_plist` and `test_bplist` | the malformed ones there | 6 / 6 documents of Python's `plistlib` |
+| HCL, its values (D-144) | 20 / 20 of hashicorp/hcl's documents, and 21 refused as code | 3 / 3 | 49 / 49 documents as HashiCorp's own reader reads them |
+| HOCON, one document (D-145) | 115 / 115 of lightbend/config's documents, and 44 refused for a value from elsewhere | 82 / 82 | 11 / 11 equiv files as their original.json; 60 / 60 documents as lightbend/config reads them |
+| KDL 2, a node is a key (D-146) | 192 / 192 of kdl-org/kdl's cases, and 51 refused for what a configuration has no place for | 95 / 95 | 192 / 192 cases as the form expected of them; 60 / 60 documents as @bgotink/kdl reads them |
 | YAML, the built-in parser (D-69) | 122 / 122 | 94 / 94 | 109 / 109, against the suite's `in.json`, and 1 more differing by design (below) |
 | YAML, through libfyaml 0.9.6 | 122 / 122 | 94 / 94 | 110 / 110, against the suite's `in.json` |
 | YAML, through libyaml 0.2.5 | 100 / 133 | 87 / 94 | 90 / 93, against the suite's `in.json` |

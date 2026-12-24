@@ -11,6 +11,11 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
   or not, readable as a stream or only whole, written or only read. The
   table in Formats.md is generated from the same flags, so the page and
   the code cannot differ.
+* 🟩 **Binary formats that describe themselves**, each a reader, its
+  standard's vectors and a fuzz target, as CBOR has: MessagePack
+  ([X-1](plan/X-formats.md#x-1), D-141), BSON, UBJSON, Smile, Amazon Ion
+  and Bencode ([X-2](plan/X-formats.md#x-2) to [X-6](plan/X-formats.md#x-6), D-142). Ion and Bencode are
+  read only.
 
 ## Ideas
 

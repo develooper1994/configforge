@@ -3,8 +3,8 @@
  * (F-3j): one value of a document read, changed or removed, or its comments cut,
  * every other byte as it was (D-129, D-226). C89.
  *
- * This file alone of the program sees the library's internal tier, for the
- * engine of cf_docedit_engine.h: see CMakeLists.txt.
+ * This file sees the library's internal tier, for the engine of
+ * cf_docedit_engine.h: see CMakeLists.txt.
  */
 
 #include "codec.h"
@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "codec_output.h"
+#include "../say.h"
 
 typedef enum ed_op { ED_GET, ED_SET, ED_UNSET, ED_UNCOMMENT } ed_op;
 
@@ -73,8 +74,12 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
     return (a->n == ed_takes[op]) ? CF_TRUE : CF_FALSE;
 }
 
-/* The node at `key` under `n`: names joined by '.', elements by their index. */
+/* The node at `key` under `n`: names joined by '.', elements by their index. Of two
+   the later, which is the one that a configuration has; an array takes the place of
+   what was there, and with it the elements that it has not. */
 static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
+    const size_t       left  = strlen(key);
+    const cf_dom_node* found = NULL;
     const cf_dom_node* m;
     unsigned long      i = 0;
 
@@ -88,21 +93,21 @@ static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
             name = index;
             len  = strlen(index);
         }
-        if (strncmp(key, name, len) == 0) {
+        if (left >= len && (len == 0 || memcmp(key, name, len) == 0)) {
             const cf_dom_node* at = NULL;
 
             if (key[len] == '\0') {
-                return m;
+                at = m;
             }
             if (key[len] == '.') {
                 at = ed_find(m, key + len + 1);
             }
-            if (at != NULL) {
-                return at;
+            if (at != NULL || (key[len] == '.' && cf_dom_kind(m) == CF_DOM_ARRAY)) {
+                found = at;
             }
         }
     }
-    return NULL;
+    return found;
 }
 
 static int ed_get(const char* key, const cf_dom* dom) {
@@ -130,76 +135,20 @@ static int ed_get(const char* key, const cf_dom* dom) {
     return 0;
 }
 
-/* `s` as a value of the type called `type`; CF_FALSE when it is none. */
-static cf_bool ed_as(const char* type, const char* s, cf_value* v) {
-    const size_t n = strlen(s);
-    cf_i64       i;
-
-    if (strcmp(type, "text") == 0) {
-        cf_value_text(v, s, n);
-        return CF_TRUE;
-    }
-    if (strcmp(type, "null") == 0) {
-        cf_value_null(v);
-        return (strcmp(s, "null") == 0) ? CF_TRUE : CF_FALSE;
-    }
-    if (strcmp(type, "bool") == 0) {
-        cf_value_bool(v, (strcmp(s, "true") == 0) ? CF_TRUE : CF_FALSE);
-        return (strcmp(s, "true") == 0 || strcmp(s, "false") == 0) ? CF_TRUE : CF_FALSE;
-    }
-    if (strcmp(type, "int") == 0) {
-        if (!cf_text_to_i64(s, n, &i, NULL)) {
-            return CF_FALSE;
-        }
-        cf_value_int(v, i);
-        return CF_TRUE;
-    }
-#if CF_WITH_REAL
-    {
-        double d;
-
-        if (cf_text_to_f64(s, n, &d, NULL)) {
-            cf_value_real(v, d);
-            return CF_TRUE;
-        }
-    }
-#endif
-    return CF_FALSE;
-}
-
-/* What a scalar's text reads as. */
-static const char* ed_reads_as(const char* s) {
-    if (strcmp(s, "null") == 0 || strcmp(s, "~") == 0 || s[0] == '\0') {
-        return "null";
-    }
-    if (strcmp(s, "true") == 0 || strcmp(s, "false") == 0) {
-        return "bool";
-    }
-    switch (cf_infer_scalar(s, strlen(s))) {
-    case CF_SCALAR_INT:
-        return "int";
-    case CF_SCALAR_REAL:
-        return "real";
-    case CF_SCALAR_BOOL:
-    case CF_SCALAR_TEXT:
-        break;
-    }
-    return "text";
-}
-
 /* The type a value is given when --type says none: text where text is, or in a
    format that has nothing else; else what it reads as. YAML's reader gives every
    plain scalar as its text, so what that one reads as is asked. */
 static const char* ed_type(const char* s, const cf_codec* c, const cf_dom_node* now) {
     const cf_bool yaml = (strcmp(c->name, "yaml") == 0) ? CF_TRUE : CF_FALSE;
-    const char*   as   = ed_reads_as(s);
+    const char*   as   = codec_reads_as(s);
     cf_value      v;
 
     if ((c->caps & CF_CODEC_TYPED) == 0u && !yaml) {
         return "text";
     }
     if (now != NULL && cf_dom_value(now, &v) && v.type == CF_TYPE_TEXT &&
-        !(yaml && cfi_dom_textual(now) && strcmp(ed_reads_as(v.u.t.p), "text") != 0)) {
+        !(yaml && cfi_dom_textual(now) &&
+          strcmp(codec_reads_as(v.u.t.p), "text") != 0)) {
         return "text";
     }
     /* Only `null` is one: an empty argument and `~` are text. */
@@ -224,7 +173,7 @@ static int ed_value(const ed_args* a, const cf_codec* c, const cf_dom* dom,
                 type);
         return 2;
     }
-    if (!ed_as(type, a->at[2], v)) {
+    if (!codec_value_as(type, a->at[2], v)) {
         fprintf(stderr, "codec set: '%s' is not a value of type %s\n", a->at[2], type);
         return 2;
     }
@@ -257,7 +206,8 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
     if (!((op == ED_UNCOMMENT)
               ? cfi_docedit_bare(c, ed, in, NULL, 0u, NULL, &out, &n, &err)
               : cfi_docedit(c, ed, in, &ch, 1u, NULL, &out, &n, &err))) {
-        fprintf(stderr, "%s: %s\n", cmds[op], err.message);
+        fprintf(stderr, "%s: ", cmds[op]);
+        tool_line(stderr, err.message);
         /* The document reads, so a source's error is the check's. */
         return (err.code == (int)CF_E_MEMORY)   ? 2
                : (err.code == (int)CF_E_SOURCE) ? 3
@@ -310,7 +260,8 @@ static int ed_run(int argc, char** argv, ed_op op) {
     if (rc == 0) {
         dom = cf_dom_read(c, &blob, NULL, &err);
         if (dom == NULL) {
-            fprintf(stderr, "codec: %s\n", err.message);
+            fputs("codec: ", stderr);
+            tool_line(stderr, err.message);
             codec_report(&err);
             rc = 1;
         }

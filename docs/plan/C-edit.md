@@ -81,7 +81,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (46fd0446)
 * **decided**: Evaluate complete ordered changes before publication and report operation index and path on failure. No in-place mutation of source unless explicitly requested; keep exact previous destination on failed validation. Avoid public ABI change; no promise to preserve comments and layout.
 * **files**: tools/codec/codec.c, tools/codec/CMakeLists.txt, tools/codec/patch.c, codec tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: First fail ordered move and failure-unchanged fixtures. Implement typed operations against the shared paths and render the same plan in dry-run.
@@ -98,7 +98,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (39b5fa01)
 * **decided**: Store an argument vector; no shell, command substitution, chaining, built-in shadowing or cwd-derived alias file. Append invocation arguments and fail conflicting singleton options. Keep argv handling native to the existing dispatcher.
 * **files**: tools/configforge, CLI tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: First fail alias shadowing and argv literal fixtures. Store and read aliases from the user-controlled location. Wire dispatch and reject forbidden forms.
@@ -114,7 +114,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **why**: This is a separately verifiable step in the Edit design; it preserves existing codec behavior for callers that do not opt in.
 * **needs**: C-42
 * **size**: small
-* **version**: 2.5.0
+* **version**: 2.6.0
 * **status**: parked: promote only with a distinct user workflow
 * **decided**: Keep requested native paths, preserving subtrees. No query language or automatic embedded scan. Add a public command only after a real workflow shows less friction than split.
 * **files**: tools/codec, codec tests, CHANGELOG.md, docs/Roadmap.md
@@ -131,7 +131,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **why**: This is a separately verifiable step in the Edit design; it preserves existing codec behavior for callers that do not opt in.
 * **needs**: C-44
 * **size**: small
-* **version**: 2.5.0
+* **version**: 2.6.0
 * **status**: parked: promote only with a distinct user workflow
 * **decided**: Use explicit paths, keep original, fail missing paths, and omit masked values from all output except the intentionally saved replacement. No guessing secrets. Add a separate public command only after a real workflow.
 * **files**: tools/codec, codec tests, CHANGELOG.md, docs/Roadmap.md

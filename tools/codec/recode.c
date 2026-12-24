@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "codec_output.h"
+#include "../say.h"
 
 static int rc_usage(void) {
     fputs("codec: recode <file> --from <encoding> [--out <file>]\n"
@@ -114,7 +115,8 @@ static int rc_check(const char* path, const cf_blob* blob) {
         return 1;
     }
     if (!cf_encoding_check(path, blob->p, blob->n, &err)) {
-        fprintf(stderr, "codec: %s\n", err.message);
+        fputs("codec: ", stderr);
+        tool_line(stderr, err.message);
         codec_report(&err);
         return 1;
     }

@@ -52,23 +52,12 @@ static cf_bool mp_put_str_head(cf_sink* out, cf_u64 n) {
 
 /* A string; with `escape`, each ${ as $${, which the length counts. */
 static cf_bool mp_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape) {
-    size_t from = 0, extra = 0;
+    const size_t extra = (escape != CF_FALSE) ? cf_text_ref_count(p, n) : 0u;
 
-    if (escape) {
-        extra = cf_text_ref_count(p, n);
-    }
     if (!mp_put_str_head(out, (cf_u64)n + (cf_u64)extra)) {
         return CF_FALSE;
     }
-    if (extra != 0) {
-        size_t i;
-        for (i = cf_text_ref_next(p, n, 0); i < n; i = cf_text_ref_next(p, n, i + 1)) {
-            cf_sink_write(out, p + from, i + 1 - from);
-            cf_sink_putc(out, '$');
-            from = i + 1;
-        }
-    }
-    cf_sink_write(out, p + from, n - from);
+    cfi_sink_text_refs(out, p, n, extra);
     return CF_TRUE;
 }
 

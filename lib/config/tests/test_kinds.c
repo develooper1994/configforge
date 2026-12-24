@@ -45,6 +45,27 @@ static void test_select(void) {
 #if CF_WITH_MSGPACK
     check(has_name(got, n, "msgpack"), "binary: MessagePack");
 #endif
+#if CF_WITH_BSON
+    check(has_name(got, n, "bson"), "binary: BSON");
+#endif
+#if CF_WITH_UBJSON
+    check(has_name(got, n, "ubjson"), "binary: UBJSON");
+#endif
+#if CF_WITH_SMILE
+    check(has_name(got, n, "smile"), "binary: SMILE");
+#endif
+#if CF_WITH_ION
+    check(has_name(got, n, "ion"), "binary: ION");
+#endif
+#if CF_WITH_BENCODE
+    check(has_name(got, n, "bencode"), "binary: BENCODE");
+#endif
+#if CF_WITH_AVRO
+    check(has_name(got, n, "avro"), "binary: AVRO");
+#endif
+#if CF_WITH_PLIST
+    check(has_name(got, n, "bplist"), "binary: BPLIST");
+#endif
     check(!has_name(got, n, "json"), "binary: not JSON");
     for (i = 0; i < n; ++i) {
         check(got[i] != NULL && (got[i]->caps & CF_CODEC_BINARY) != 0,
@@ -54,6 +75,15 @@ static void test_select(void) {
     n = cf_codec_select(0, CF_CODEC_BINARY, got, 32);
 #if CF_WITH_JSON
     check(has_name(got, n, "json"), "not binary: JSON");
+#endif
+#if CF_WITH_HCL
+    check(has_name(got, n, "hcl"), "not binary: HCL");
+#endif
+#if CF_WITH_HOCON
+    check(has_name(got, n, "hocon"), "not binary: HOCON");
+#endif
+#if CF_WITH_KDL
+    check(has_name(got, n, "kdl"), "not binary: KDL");
 #endif
     check(!has_name(got, n, "cbor"), "not binary: not CBOR");
 

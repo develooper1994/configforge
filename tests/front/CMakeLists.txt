@@ -21,13 +21,25 @@ add_test(
   COMMAND
     ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
     -DHAVE_DOCTOR=${have_doctor} -DHAVE_GEN=${have_gen}
-    -DHAVE_CODEC=${have_codec} -DUNIX_HOST=${CMAKE_HOST_UNIX}
+    -DHAVE_CODEC=${have_codec} -DHAVE_JSON=${CF_WITH_JSON} -DUNIX_HOST=${CMAKE_HOST_UNIX}
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/work -P
     ${CMAKE_CURRENT_SOURCE_DIR}/front.cmake
   WORKING_DIRECTORY ${front_cwd})
 if(have_doctor)
   set_tests_properties(front.run PROPERTIES FIXTURES_REQUIRED DOCTOR_REPORTS)
 endif()
+
+# Its aliases convert a document, for which the build has to write one.
+set(have_convert OFF)
+if(have_codec AND CF_WITH_EMIT)
+  set(have_convert ON)
+endif()
+add_test(
+  NAME front.alias
+  COMMAND
+    ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
+    -DHAVE_CODEC=${have_convert} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/alias -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/alias.cmake)
 
 if(TARGET configforge_front AND CF_WITH_JSON)
   find_package(Git QUIET)
@@ -52,8 +64,8 @@ if(TARGET configforge_front AND CF_WITH_JSON)
           ${CMAKE_CURRENT_SOURCE_DIR}/git_textconv.cmake)
     endif()
   endif()
-  # Half of its cases are --schema's.
-  if(CF_WITH_SCHEMA)
+  # Half of its cases are --schema's, and one nests twenty mappings.
+  if(CF_WITH_SCHEMA AND CF_MAX_DEPTH GREATER 20)
     add_test(
       NAME front.diff
       COMMAND

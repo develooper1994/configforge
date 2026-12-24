@@ -31,6 +31,8 @@
 #include "../stdout_done.h"
 #include "adapters.h"
 #include "engine.h"
+#include "../control.h"
+#include "../say.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,10 +49,13 @@
    a control character is written as a visible escape, so nothing a
    report says can start a line of its own. */
 static void text_field(const char* t, int width) {
-    int n = 0;
+    const size_t len = (t != NULL) ? strlen(t) : 0u;
+    size_t       i;
+    int          n = 0;
 
-    for (; t != NULL && *t != '\0'; ++t) {
-        unsigned char ch = (unsigned char)*t;
+    for (i = 0; i < len; ++i) {
+        const unsigned char ch = (unsigned char)t[i];
+
         if (ch == '\n') {
             fputs("\\n", stdout);
             n += 2;
@@ -60,7 +65,7 @@ static void text_field(const char* t, int width) {
         } else if (ch == '\t') {
             fputs("\\t", stdout);
             n += 2;
-        } else if (ch < 0x20 || ch == 0x7f) {
+        } else if (tool_is_control(t, i, len)) {
             printf("\\x%02x", (unsigned)ch);
             n += 4;
         } else {
@@ -484,7 +489,8 @@ static int usage(void) {
 static cf_bool load(report* r, cf_doctor* D, const char* path) {
     cf_error err = CF_ERROR_INIT;
     if (!doctor_load(r, D, path, &err)) {
-        fprintf(stderr, "doctor: %s\n", err.message);
+        fputs("doctor: ", stderr);
+        tool_line(stderr, err.message);
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -730,7 +736,8 @@ static int run(cf_doctor* D, int argc, char** argv) {
             } else if (strcmp(argv[i], "--severity") == 0) {
                 cf_error err = CF_ERROR_INIT;
                 if (!cf_doctor_severity_file(D, argv[++i], &err)) {
-                    fprintf(stderr, "doctor: %s\n", err.message);
+                    fputs("doctor: ", stderr);
+                    tool_line(stderr, err.message);
                     return 2;
                 }
             } else if (strcmp(argv[i], "--fail-on") == 0) {
@@ -766,7 +773,8 @@ static int run(cf_doctor* D, int argc, char** argv) {
         if (only_changed) {
             cf_error err = CF_ERROR_INIT;
             if (!cf_doctor_only_changed_file(D, base, &err)) {
-                fprintf(stderr, "doctor: %s\n", err.message);
+                fputs("doctor: ", stderr);
+                tool_line(stderr, err.message);
                 return 2;
             }
         }
@@ -789,7 +797,8 @@ static int run(cf_doctor* D, int argc, char** argv) {
                          : is_drift ? cf_doctor_drift_files(D, seq, n, key, &err)
                                     : cf_doctor_blame_files(D, seq, n, key, &err);
             if (!ok) {
-                fprintf(stderr, "doctor: %s\n", err.message);
+                fputs("doctor: ", stderr);
+                tool_line(stderr, err.message);
                 free((void*)listed);
                 return 2;
             }

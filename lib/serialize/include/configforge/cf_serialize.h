@@ -78,8 +78,8 @@ typedef struct cf_feed_memory {
    would a file. It reads its bytes once. Returns &m->feed, or NULL for a
    NULL `m`.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n,
-                                           const char* name);
+CF_API cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n,
+                            const char* name);
 
 /* A feed over an open file: `file` is a FILE* opened for reading, passed
    as void* so that this header needs no <stdio.h> (as cf_platform_fopen
@@ -87,7 +87,7 @@ CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, siz
    where it stands. In a build with no stdio the first read fails with
    CF_E_CAPABILITY.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 4) void cf_feed_file(cf_feed* f, void* file, const char* name);
+CF_API void cf_feed_file(cf_feed* f, void* file, const char* name);
 
 /* How many bytes a reader skips at the start of a document: 3 when it
    begins with a UTF-8 byte order mark (EF BB BF), else 0. A mark is not
@@ -180,6 +180,14 @@ CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
  * where position is the name.
  * ------------------------------------------------------------------ */
 
+/* A bit of cf_doc_sink.numbers: the sink goes by the length of a text and
+   of a name and needs no NUL after either, so that a reader may hand it
+   the document's own bytes of a string that holds no escape. Without it
+   the JSON, JSON5 and TOML readers copy each string and end it with a
+   NUL; the other readers never promised one. cf_compose takes the bit away
+   above a filter, whose callbacks may not know it. (2.5, D-149) */
+#define CF_SINK_TEXT_LENT 0x100u
+
 /* Zero-initialize a reader's sink before filling its callbacks and
    `size`. A later member is called only when `size` reaches past it.
    Encoders fill only the 1.0 prefix: an older caller may have supplied
@@ -196,7 +204,8 @@ typedef struct cf_doc_sink {
     /* Optional reader workspace, including room for a trailing NUL.
        The buffer must survive until scalar returns; the next call may
        reuse it. NULL reports exhaustion. Without this callback, the
-       built-in JSON/TOML readers refuse strings over 255 bytes. The
+       built-in JSON/TOML readers refuse strings over 255 bytes, except
+       those a sink with CF_SINK_TEXT_LENT takes where they lie. The
        configuration loader supplies it from the caller's arena. */
     char* (*reserve_text)(void* ctx, size_t n);
 
@@ -230,7 +239,8 @@ typedef struct cf_doc_sink {
        zeroed default, is a real too small for a double read as zero, and
        TOML's and YAML's infinities and NaN and a number past the range
        not taken as numbers. With CF_NUMBERS_TEXT a reader hands such a
-       number to `number` as a text value, its literal. (2.2, D-241) */
+       number to `number` as a text value, its literal. (2.2, D-241)
+       CF_SINK_TEXT_LENT is a bit of this word too. (2.5) */
     unsigned numbers;
 } cf_doc_sink;
 
@@ -265,6 +275,24 @@ cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
    which the reader gives as text and the writer would keep as text. */
 cf_bool cfi_msgpack_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
                                      cf_error* err);
+#endif
+
+#if CF_WITH_BSON && CF_WITH_EMIT
+/* The same for BSON. */
+cf_bool cfi_bson_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err);
+#endif
+
+#if CF_WITH_UBJSON && CF_WITH_EMIT
+/* The same for UBJSON. */
+cf_bool cfi_ubjson_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                    cf_error* err);
+#endif
+
+#if CF_WITH_SMILE && CF_WITH_EMIT
+/* The same for SMILE. */
+cf_bool cfi_smile_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                   cf_error* err);
 #endif
 
 /* What a reader may build a key of: the sink's key_limit when it reaches
@@ -445,6 +473,10 @@ enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
    binary integer has none: CF_FALSE, and nothing is written, as for a text
    that is no number. */
 cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n);
+
+/* The bytes of a text, each ${ in it as $${ when `extra` is not 0: cf_text_ref_count
+   of them, which a format whose length comes first has counted already. */
+void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra);
 #endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build
@@ -504,8 +536,9 @@ CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf,
    refusal; the feed has been read up to the failure. A feed is read once:
    a TOML array of tables reopened after another table, which a whole read
    takes, is refused. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream(
-    const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in,
+                                                   const cf_doc_sink* out,
+                                                   cf_error*          err);
 
 #if CF_INTERNAL_API
 /* The file at `path` opened as a feed, and closed again (D-174). */
@@ -618,8 +651,7 @@ CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds)
    a name this library does not know. YAML's stream is the built-in parser's:
    a build that reads YAML with libyaml or libfyaml reads it whole. (2.4)
    Guarantee: strong. `reads` is written only on success. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format,
-                                                           unsigned*   reads);
+CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 
 /* CF_TRUE and the limits of the reader of the format called `format`:
    *max_path the longest joined path of names (dots counted) to a table,
@@ -696,10 +728,17 @@ enum { CF_TLV_SKIP = 1u << 0, CF_TLV_LIST = 1u << 1 }; /* a tag's flags */
 enum {
     CF_TLV_END        = 1u << 0,
     CF_TLV_END_LENGTH = 1u << 1,
-    CF_TLV_PADDING    = 1u << 2, /* 00 and FF between elements: BER, SIMPLE */
-    CF_TLV_DER        = 1u << 3  /* BER's shortest forms only, and a bool of
-                                    00 or FF (X.690 section 10) */
+    CF_TLV_PADDING    = 1u << 2,     /* 00 and FF between elements: BER, SIMPLE */
+    CF_TLV_DER        = 1u << 3,     /* BER's shortest forms only, and a bool of
+                                        00 or FF (X.690 section 10) */
+    CF_TLV_IMPLIED_LENGTH = 1u << 4, /* a tag whose entry has a width is
+                                        written without a length. (2.5) */
+    CF_TLV_TAG_LOW = 1u << 5         /* a packed head's tag is in the low
+                                        bits, not in the high. (2.5) */
 }; /* a layout's */
+/* The order of an element's three fields: the length counts the value alone
+   in each. (2.5) */
+enum { CF_TLV_ORDER_TLV = 0, CF_TLV_ORDER_LTV = 1, CF_TLV_ORDER_TVL = 2 };
 enum { CF_TLV_UNKNOWN_REFUSE = 0, CF_TLV_UNKNOWN_SKIP = 1, CF_TLV_UNKNOWN_KEEP = 2 };
 
 /* One tag of a layout. Fixed for 1.x, as cf_pair is: it is an array's
@@ -733,20 +772,26 @@ typedef struct cf_tlv_layout {
     const char* name;          /* the format's name: "devcfg"    */
     const char* extensions;    /* ".dcfg", or NULL: by name only */
     int         kind;          /* CF_TLV_FIXED, _BER or _SIMPLE  */
-    unsigned    tag_width;     /* CF_TLV_FIXED: 1, 2 or 4        */
-    unsigned    length_width;  /* CF_TLV_FIXED: 1, 2 or 4        */
+    unsigned    tag_width;     /* CF_TLV_FIXED: 1 to 4           */
+    unsigned    length_width;  /* CF_TLV_FIXED: 1 to 4           */
     int         order;         /* CF_TLV_FIXED: BIG or LITTLE    */
     unsigned    flags;         /* CF_TLV_END, _END_LENGTH, _PADDING,
-                                  _DER                           */
+                                  _DER, _IMPLIED_LENGTH, _TAG_LOW */
     cf_u32            end_tag; /* with CF_TLV_END                */
     int               unknown; /* CF_TLV_UNKNOWN_REFUSE ...      */
     const cf_tlv_tag* tags;    /* the top level's                */
     size_t            ntags;
+    /* The freedoms of CF_TLV_FIXED, 0 in every other (2.5, D-147). */
+    unsigned field_order; /* CF_TLV_ORDER_TLV, _LTV or _TVL; TVL needs
+                             the width of each tag                */
+    unsigned tag_bits;    /* a head packed into one byte: its bits of */
+    unsigned length_bits; /* tag and of length, 8 together; the two
+                             widths and the order are then 0          */
 } cf_tlv_layout;
 
 #define CF_TLV_LAYOUT_INIT                                                             \
-    {sizeof(cf_tlv_layout), NULL, NULL, CF_TLV_FIXED, 0, 0, 0, 0, 0,                   \
-     CF_TLV_UNKNOWN_REFUSE, NULL, 0}
+    {sizeof(cf_tlv_layout), NULL, NULL, CF_TLV_FIXED,     0, 0, 0, 0, 0,               \
+     CF_TLV_UNKNOWN_REFUSE, NULL, 0,    CF_TLV_ORDER_TLV, 0, 0}
 
 /* A codec that reads `layout`, made in `out`: the program owns `out`,
    the layout, and every table and key it points to, and each must
@@ -765,6 +810,58 @@ CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size,
                                                cf_error*            err);
 #define cf_tlv_codec(out, layout, err)                                                 \
     cf_tlv_codec_sized((out), sizeof(cf_codec), (layout), (err))
+
+/* ------------------------------------------------------------------ *
+ * A codec made of a schema (2.5, D-262)
+ *
+ * For a format whose bytes do not say what they are, and whose schema the
+ * program holds as its own tools wrote it.
+ * ------------------------------------------------------------------ */
+
+/* The kind of schema. */
+enum {
+    CF_SCHEMA_PROTOBUF = 1 /* Protocol Buffers: a FileDescriptorSet, as
+                              `protoc --include_imports --descriptor_set_out`
+                              writes it (CF_WITH_PROTOBUF) */
+};
+
+/* A field that the document has and the schema does not. */
+enum {
+    CF_SCHEMA_UNKNOWN_REFUSE = 0, /* refuses the document, by its number */
+    CF_SCHEMA_UNKNOWN_SKIP   = 1  /* is passed over: a later schema's    */
+};
+
+/* The schema and what the codec takes from it; start from
+   CF_CODEC_SCHEMA_INIT. */
+typedef struct cf_codec_schema {
+    size_t      size;       /* sizeof(cf_codec_schema)                   */
+    int         kind;       /* CF_SCHEMA_PROTOBUF                        */
+    const char* name;       /* the codec's                               */
+    const char* extensions; /* ".pb", as a cf_codec's; NULL for none     */
+    const void* bytes;      /* the schema, `n` bytes                     */
+    size_t      n;
+    const char* message; /* the full name of the one that a document
+                            is: "pkg.Settings"                        */
+    int unknown;         /* CF_SCHEMA_UNKNOWN_REFUSE or _SKIP         */
+} cf_codec_schema;
+
+#define CF_CODEC_SCHEMA_INIT                                                           \
+    {sizeof(cf_codec_schema), 0, NULL, NULL, NULL, 0, NULL, CF_SCHEMA_UNKNOWN_REFUSE}
+
+/* A codec that reads by `schema`, made in `out`: the program owns `out`, the
+   schema and all it points to, and each must outlive every configuration
+   that reads with the codec, as a layout's do (cf_tlv_codec). False with
+   `err` set (CF_E_DEFINITION) when the schema is not one, or does not
+   define the message; what a type refers to is looked for when a document
+   is read. The codec reads only, wants a sink that lends work storage, and
+   is never chosen from content (CF_CODEC_NAMED_ONLY). A build without the
+   kind's option says so (CF_E_CAPABILITY).
+   Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
+   nothing else is touched. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_schema_codec_sized(
+    cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error* err);
+#define cf_schema_codec(out, schema, err)                                              \
+    cf_schema_codec_sized((out), sizeof(cf_codec), (schema), (err))
 
 /* A codec made of another (D-103); start from CF_COMPOSE_INIT. */
 typedef struct cf_compose {

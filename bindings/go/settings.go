@@ -1,0 +1,710 @@
+package configforge
+
+// #include <stdlib.h>
+// #include <configforge/configforge.h>
+//
+// static cf_def* cfgo_def(int type, const char* key) {
+//     cf_def* d = (cf_def*)calloc(1, sizeof(cf_def));
+//     if (d != NULL) cf_def_init(d, (cf_type)type, key);
+//     return d;
+// }
+// static cf_value* cfgo_values(size_t n) { return (cf_value*)calloc(n + 1, sizeof(cf_value)); }
+// static cf_value* cfgo_value_at(cf_value* v, size_t i) { return v + i; }
+// static void cfgo_allowed(cf_def* d, char** a) { d->allowed = (const char* const*)a; }
+import "C"
+
+import (
+	"encoding"
+	"fmt"
+	"math"
+	"os"
+	"reflect"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unsafe"
+)
+
+// ErrMissing is what errors.Is finds in the error of a key that has no
+// value: a read of an absent key, and a required one that nothing set.
+var ErrMissing = &Error{Code: -1, Name: "missing", Message: "the key has no value"}
+
+// Is makes errors.Is(err, ErrMissing) true for an absent key.
+func (e *Error) Is(target error) bool {
+	return target == error(ErrMissing) && (e.absent || e.Code == int(C.CF_E_REQUIRED))
+}
+
+// Load fills the struct that v points to from the command line
+// (--server.port=9000), the environment (MYAPP_SERVER__PORT) and the
+// defaults, and refuses a key the struct does not have. The struct is
+// written only when every field was read.
+//
+//	type Settings struct {
+//		Token   string        `cf:",secret"` // no default: required
+//		Server  Server        // a section: server.port
+//		Level   string        `cf:"log_level,oneof=debug|info" default:"info"`
+//		Timeout time.Duration `default:"30s"`
+//		Workers *int          `cf:",min=1,max=64"` // nil when unset
+//	}
+//	type Server struct {
+//		Port uint16 `cf:"port,min=1" default:"8080" doc:"where to listen"`
+//	}
+//
+//	var s Settings
+//	if err := configforge.Load(&s, "myapp"); err != nil { log.Fatal(err) }
+//
+// A field's key is its name in lower case with an underscore between words
+// (ServerPort is server_port), or the first part of its cf tag; "-" leaves
+// the field out. After it come min= and max=, oneof=a|b, secret, restart,
+// and optional for a field that may stay as it is. The default is the
+// default tag's, or the value the struct already has when that is not zero;
+// a field with neither is required, unless it is a pointer. The doc tag is
+// the key's description.
+//
+// A field is a bool, an integer (at least its type's range holds), a float,
+// a string, a time.Duration, a type with UnmarshalText - its error is the
+// refusal - or a slice of one; a struct is a section.
+func Load(v any, name string) error {
+	return LoadFrom(v, App(name, os.Args).Unknown(UnknownReject))
+}
+
+// LoadFrom is Load from the sources of a Builder, which it consumes.
+func LoadFrom(v any, b *Builder) error {
+	cfg, err := b.DefineStruct(v).Create()
+	if err != nil {
+		return err
+	}
+	defer cfg.Close()
+	return cfg.Fill(v)
+}
+
+// DefineStruct defines a key for each field of the struct v points to, as
+// Load does. With Fill it is Load for a program that keeps its Config.
+func (b *Builder) DefineStruct(v any) *Builder {
+	s, err := target(v)
+	if err == nil {
+		var p *plan
+		if p, err = planOf(s.Type()); err == nil {
+			for i := range p.fields {
+				if err = b.defineField(&p.fields[i], s.FieldByIndex(p.fields[i].index)); err != nil {
+					break
+				}
+			}
+		}
+	}
+	if err != nil && b.err == nil {
+		b.err = err
+	}
+	return b
+}
+
+// Fill reads each field of the struct v points to; the struct is as it was
+// when one of them is refused.
+func (c *Config) Fill(v any) error {
+	s, err := target(v)
+	if err != nil {
+		return err
+	}
+	p, err := planOf(s.Type())
+	if err != nil {
+		return err
+	}
+	made := reflect.New(s.Type()).Elem()
+	made.Set(s)
+	for i := range p.fields {
+		f := &p.fields[i]
+		if err := c.fillField(f, made.FieldByIndex(f.index)); err != nil {
+			return err
+		}
+	}
+	s.Set(made)
+	return nil
+}
+
+// Get is a key's value as a T, any type a field of Load's struct can have.
+// The error of an absent key is ErrMissing for errors.Is.
+//
+//	port, err := configforge.Get[int](cfg, "server.port")
+func Get[T any](c *Config, key string) (T, error) {
+	var v T
+	t := reflect.TypeOf(&v).Elem()
+	f, err := typeOf(t)
+	if err != nil {
+		return v, argument(key, err.Error())
+	}
+	f.key = key
+	f.optional = false
+	err = c.fillField(&f, reflect.ValueOf(&v).Elem())
+	if err != nil {
+		var none T
+		return none, err
+	}
+	return v, nil
+}
+
+// GetOr is Get, and other when the key has no value or none that is a T.
+func GetOr[T any](c *Config, key string, other T) T {
+	if v, err := Get[T](c, key); err == nil {
+		return v
+	}
+	return other
+}
+
+// Where is where the key's value was set, as messages say it: "app.toml:3:8",
+// "MYAPP_PORT"; "" when it has none.
+func (c *Config) Where(key string) string {
+	place := ""
+	_ = c.read(key, func(h *C.cf_config, k *C.char) C.cf_code {
+		place = goText(C.cf_where(h, k))
+		return C.CF_OK
+	})
+	return place
+}
+
+// ---- a struct's fields, read once a type ----
+
+type kind int
+
+const (
+	kindBool kind = iota
+	kindInt
+	kindUint
+	kindReal
+	kindText
+	kindDuration
+	kindMade // a type with UnmarshalText
+)
+
+var (
+	durationType = reflect.TypeOf(time.Duration(0))
+	unmarshaler  = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
+)
+
+// field is one key: where it is in the struct, and what its tags say.
+type field struct {
+	index    []int
+	key      string
+	kind     kind
+	item     reflect.Type // the type behind a pointer or in a slice
+	pointer  bool
+	slice    bool
+	optional bool
+	flags    uint
+	doc      string
+	dflt     *string // the default tag
+	min, max string
+	oneof    []string
+}
+
+type plan struct{ fields []field }
+
+type planned struct {
+	p   *plan
+	err error
+}
+
+var plans sync.Map // reflect.Type -> planned
+
+func argument(key, why string) error {
+	return &Error{Code: -1, Name: "argument", Key: key, Message: key + ": " + why}
+}
+
+func target(v any) (reflect.Value, error) {
+	p := reflect.ValueOf(v)
+	if p.Kind() != reflect.Pointer || p.IsNil() || p.Elem().Kind() != reflect.Struct {
+		return p, &Error{Code: -1, Name: "argument",
+			Message: fmt.Sprintf("a pointer to a struct is needed, not %T", v)}
+	}
+	return p.Elem(), nil
+}
+
+func planOf(t reflect.Type) (*plan, error) {
+	if got, ok := plans.Load(t); ok {
+		r := got.(planned)
+		return r.p, r.err
+	}
+	p := &plan{}
+	err := p.add(t, nil, "", nil)
+	plans.Store(t, planned{p, err})
+	return p, err
+}
+
+// typeOf is the field that a value of type t is.
+func typeOf(t reflect.Type) (field, error) {
+	f := field{item: t}
+	if t.Kind() == reflect.Pointer {
+		f.pointer, f.optional, f.item = true, true, t.Elem()
+	} else if t.Kind() == reflect.Slice && !reflect.PointerTo(t).Implements(unmarshaler) {
+		f.slice, f.item = true, t.Elem()
+	}
+	switch {
+	case f.item == durationType:
+		f.kind = kindDuration
+	case reflect.PointerTo(f.item).Implements(unmarshaler):
+		f.kind = kindMade
+	default:
+		switch f.item.Kind() {
+		case reflect.Bool:
+			f.kind = kindBool
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			f.kind = kindInt
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			f.kind = kindUint
+		case reflect.Float32, reflect.Float64:
+			f.kind = kindReal
+		case reflect.String:
+			f.kind = kindText
+		default:
+			return f, fmt.Errorf("no configuration value is a %s; give it UnmarshalText", t)
+		}
+	}
+	return f, nil
+}
+
+func isSection(t reflect.Type) bool {
+	return t.Kind() == reflect.Struct && !reflect.PointerTo(t).Implements(unmarshaler)
+}
+
+func (p *plan) add(t reflect.Type, index []int, prefix string, within []reflect.Type) error {
+	for _, w := range within {
+		if w == t {
+			return argument(strings.TrimSuffix(prefix, "."), "a struct inside itself")
+		}
+	}
+	within = append(within[:len(within):len(within)], t)
+	for i := 0; i < t.NumField(); i++ {
+		sf := t.Field(i)
+		tag, tagged := sf.Tag.Lookup("cf")
+		name, options, _ := strings.Cut(tag, ",")
+		if name == "-" && options == "" {
+			continue
+		}
+		if !sf.IsExported() {
+			if tagged {
+				return argument(prefix+sf.Name, "a field that is not exported cannot be set")
+			}
+			continue
+		}
+		if name == "" {
+			name = keyName(sf.Name)
+		}
+		at := append(index[:len(index):len(index)], i)
+		if isSection(sf.Type) {
+			if options != "" {
+				return argument(prefix+name, "a struct is a section and takes a name alone")
+			}
+			if err := p.add(sf.Type, at, prefix+name+".", within); err != nil {
+				return err
+			}
+			continue
+		}
+		f, err := typeOf(sf.Type)
+		if err != nil {
+			return argument(prefix+name, err.Error())
+		}
+		f.index, f.key, f.doc = at, prefix+name, sf.Tag.Get("doc")
+		if d, ok := sf.Tag.Lookup("default"); ok {
+			f.dflt = &d
+		}
+		if err := f.option(options); err != nil {
+			return err
+		}
+		p.fields = append(p.fields, f)
+	}
+	return nil
+}
+
+func (f *field) option(options string) error {
+	if options == "" {
+		return nil
+	}
+	ranged := f.kind == kindInt || f.kind == kindUint || f.kind == kindReal || f.kind == kindDuration
+	for _, o := range strings.Split(options, ",") {
+		name, value, given := strings.Cut(strings.TrimSpace(o), "=")
+		switch {
+		case (name == "min" || name == "max") && given && ranged:
+			if name == "min" {
+				f.min = value
+			} else {
+				f.max = value
+			}
+		case name == "oneof" && given && (f.kind == kindText || f.kind == kindMade):
+			f.oneof = strings.Split(value, "|")
+		case name == "secret" && !given:
+			f.flags |= Sensitive
+		case name == "restart" && !given:
+			f.flags |= Restart
+		case name == "optional" && !given:
+			f.optional = true
+		case name == "min" || name == "max" || name == "oneof":
+			return argument(f.key, "its type has no "+name)
+		default:
+			return argument(f.key, fmt.Sprintf("the cf tag has no option %q", o))
+		}
+	}
+	return nil
+}
+
+// keyName is a field's name as a key: ServerPort is server_port, and
+// HTTPPort http_port.
+func keyName(name string) string {
+	var b strings.Builder
+	r := []rune(name)
+	for i, c := range r {
+		if unicode.IsUpper(c) && i > 0 && r[i-1] != '_' &&
+			(!unicode.IsUpper(r[i-1]) || (i+1 < len(r) && unicode.IsLower(r[i+1]))) {
+			b.WriteByte('_')
+		}
+		b.WriteRune(unicode.ToLower(c))
+	}
+	return b.String()
+}
+
+// ---- the contract ----
+
+// value is one value of the contract, before it is C's.
+type value struct {
+	b bool
+	i int64
+	r float64
+	s string
+}
+
+// milliseconds of a duration, which is what the contract counts in.
+func milliseconds(d time.Duration) (int64, error) {
+	if d%time.Millisecond != 0 {
+		return 0, fmt.Errorf("%s is not a whole number of milliseconds", d)
+	}
+	return int64(d / time.Millisecond), nil
+}
+
+// parse is a tag's text as a value of the field's type.
+func (f *field) parse(s string) (v value, err error) {
+	switch f.kind {
+	case kindBool:
+		v.b, err = strconv.ParseBool(s)
+	case kindInt, kindUint:
+		v.i, err = strconv.ParseInt(s, 0, 64)
+	case kindReal:
+		v.r, err = strconv.ParseFloat(s, 64)
+	case kindDuration:
+		var d time.Duration
+		if d, err = time.ParseDuration(s); err == nil {
+			v.i, err = milliseconds(d)
+		}
+	case kindMade:
+		v.s = s
+		err = reflect.New(f.item).Interface().(encoding.TextUnmarshaler).UnmarshalText([]byte(s))
+	default:
+		v.s = s
+	}
+	return v, err
+}
+
+// of is a value the struct already has.
+func (f *field) of(x reflect.Value) (v value, err error) {
+	switch f.kind {
+	case kindBool:
+		v.b = x.Bool()
+	case kindInt:
+		v.i = x.Int()
+	case kindUint:
+		if x.Uint() > math.MaxInt64 {
+			return v, fmt.Errorf("%d is above the greatest integer there is", x.Uint())
+		}
+		v.i = int64(x.Uint())
+	case kindReal:
+		v.r = x.Float()
+	case kindDuration:
+		v.i, err = milliseconds(time.Duration(x.Int()))
+	case kindMade:
+		p := reflect.New(f.item)
+		p.Elem().Set(x)
+		m, ok := p.Interface().(encoding.TextMarshaler)
+		if !ok {
+			return v, fmt.Errorf("a %s has no MarshalText, so its default is a default tag's", f.item)
+		}
+		var b []byte
+		b, err = m.MarshalText()
+		v.s = string(b)
+	default:
+		v.s = x.String()
+	}
+	return v, err
+}
+
+// defaults are the default tag's values, or the struct's own.
+func (f *field) defaults(x reflect.Value) (all []value, given bool, err error) {
+	switch {
+	case f.dflt != nil && f.slice:
+		if *f.dflt == "" {
+			return nil, true, nil
+		}
+		for _, s := range strings.Split(*f.dflt, ",") {
+			v, err := f.parse(strings.TrimSpace(s))
+			if err != nil {
+				return nil, false, err
+			}
+			all = append(all, v)
+		}
+		return all, true, nil
+	case f.dflt != nil:
+		v, err := f.parse(*f.dflt)
+		return []value{v}, true, err
+	case x.IsZero():
+		return nil, false, nil
+	case f.slice:
+		for i := 0; i < x.Len(); i++ {
+			v, err := f.of(x.Index(i))
+			if err != nil {
+				return nil, false, err
+			}
+			all = append(all, v)
+		}
+		return all, true, nil
+	case f.pointer:
+		x = x.Elem()
+	}
+	v, err := f.of(x)
+	return []value{v}, true, err
+}
+
+// ends are the range: the tag's, and at least the type's own.
+func (f *field) ends() (lo, hi value, has bool, err error) {
+	bits := 64
+	switch f.kind {
+	case kindInt:
+		bits = f.item.Bits()
+		lo.i, hi.i, has = -1<<(bits-1), 1<<(bits-1)-1, true
+	case kindUint:
+		bits = f.item.Bits()
+		lo.i, hi.i, has = 0, math.MaxInt64, true
+		if bits < 64 {
+			hi.i = 1<<bits - 1
+		}
+	case kindDuration:
+		lo.i, hi.i, has = 0, int64(math.MaxInt64/time.Millisecond), true
+	case kindReal:
+		lo.r, hi.r = math.Inf(-1), math.Inf(1)
+	}
+	typeLo, typeHi := lo.i, hi.i
+	if f.min != "" {
+		if lo, err = f.parse(f.min); err != nil {
+			return lo, hi, false, fmt.Errorf("min: %w", err)
+		}
+		has = true
+	}
+	if f.max != "" {
+		if hi, err = f.parse(f.max); err != nil {
+			return lo, hi, false, fmt.Errorf("max: %w", err)
+		}
+		has = true
+	}
+	if (f.kind == kindInt || f.kind == kindUint) &&
+		(lo.i < typeLo || lo.i > typeHi || hi.i < typeLo || hi.i > typeHi) {
+		return lo, hi, false, fmt.Errorf("its range is wider than a %s", f.item)
+	}
+	return lo, hi, has, nil
+}
+
+func (f *field) ctype() C.int {
+	switch f.kind {
+	case kindBool:
+		return C.CF_TYPE_BOOL
+	case kindInt, kindUint, kindDuration:
+		return C.CF_TYPE_INT
+	case kindReal:
+		return C.CF_TYPE_REAL
+	default:
+		return C.CF_TYPE_TEXT
+	}
+}
+
+func (f *field) store(b *Builder, to *C.cf_value, v value) {
+	switch f.kind {
+	case kindBool:
+		C.cf_value_bool(to, cbool(v.b))
+	case kindInt, kindUint, kindDuration:
+		C.cf_value_int(to, C.cf_i64(v.i))
+	case kindReal:
+		C.cf_value_real(to, C.double(v.r))
+	default:
+		C.cf_value_text(to, b.text(v.s), C.size_t(len(v.s)))
+	}
+}
+
+func (b *Builder) defineField(f *field, x reflect.Value) error {
+	h := b.live()
+	if h == nil {
+		return nil // Create says why
+	}
+	all, given, err := f.defaults(x)
+	if err != nil {
+		return argument(f.key, "its default: "+err.Error())
+	}
+	lo, hi, ranged, err := f.ends()
+	if err != nil {
+		return argument(f.key, err.Error())
+	}
+	d := C.cfgo_def(f.ctype(), b.text(f.key))
+	if d == nil {
+		return &Error{Code: int(C.CF_E_MEMORY), Name: "memory", Message: "no room for a definition"}
+	}
+	b.keep = append(b.keep, unsafe.Pointer(d))
+	d.flags = C.uint(f.flags)
+	if !given && !f.optional {
+		d.flags |= C.CF_REQUIRED
+	}
+	if f.doc != "" {
+		d.description = b.text(f.doc)
+	}
+	if f.kind == kindDuration {
+		d.unit = C.cf_unit_duration_get()
+	}
+	if ranged {
+		d.has_range = C.CF_TRUE
+		d.imin, d.imax = C.cf_i64(lo.i), C.cf_i64(hi.i)
+		d.rmin, d.rmax = C.double(lo.r), C.double(hi.r)
+	}
+	if f.oneof != nil {
+		C.cfgo_allowed(d, b.argv(f.oneof))
+	}
+	switch {
+	case f.slice:
+		d.list_mode = C.CF_LIST_REPLACE
+		d.list_separator = ','
+		d.has_default = cbool(given)
+		if len(all) > 0 {
+			list := C.cfgo_values(C.size_t(len(all)))
+			b.keep = append(b.keep, unsafe.Pointer(list))
+			for i, v := range all {
+				f.store(b, C.cfgo_value_at(list, C.size_t(i)), v)
+			}
+			d.list_defaults = list
+			d.list_default_count = C.size_t(len(all))
+		}
+	case given:
+		d.has_default = C.CF_TRUE
+		f.store(b, &d.default_value, all[0])
+	}
+	if b.err == nil {
+		C.cf_builder_define(h, d)
+	}
+	return nil
+}
+
+// ---- reading ----
+
+// refuse is the error of a value the contract took and the type does not;
+// a secret's says nothing of the value.
+func (c *Config) refuse(f *field, key string, why string) error {
+	if f.flags&Sensitive != 0 {
+		why = "the value is not of its type"
+	}
+	place := c.Where(key)
+	message := key + ": " + why
+	if place != "" {
+		message = place + ": " + message
+	}
+	return &Error{Code: int(C.CF_E_CONVERT), Name: goText(C.cf_code_name(C.CF_E_CONVERT)),
+		Key: key, Source: place, Message: message}
+}
+
+func (c *Config) one(f *field, key string, to reflect.Value) error {
+	switch f.kind {
+	case kindBool:
+		v, err := c.Bool(key)
+		if err != nil {
+			return err
+		}
+		to.SetBool(v)
+	case kindInt, kindUint, kindDuration:
+		v, err := c.Int(key)
+		if err != nil {
+			return err
+		}
+		switch {
+		case f.kind == kindDuration:
+			if v > int64(math.MaxInt64/time.Millisecond) || v < int64(math.MinInt64/time.Millisecond) {
+				return c.refuse(f, key, "the duration is too long for a time.Duration")
+			}
+			to.SetInt(v * int64(time.Millisecond))
+		case f.kind == kindInt && !to.OverflowInt(v):
+			to.SetInt(v)
+		case f.kind == kindUint && v >= 0 && !to.OverflowUint(uint64(v)):
+			to.SetUint(uint64(v))
+		default:
+			return c.refuse(f, key, fmt.Sprintf("the value is outside a %s's range", f.item))
+		}
+	case kindReal:
+		v, err := c.Real(key)
+		if err != nil {
+			return err
+		}
+		if to.OverflowFloat(v) {
+			return c.refuse(f, key, fmt.Sprintf("the value is outside a %s's range", f.item))
+		}
+		to.SetFloat(v)
+	default:
+		v, err := c.Text(key)
+		if err != nil {
+			return err
+		}
+		if f.kind == kindText {
+			to.SetString(v)
+			return nil
+		}
+		if err := to.Addr().Interface().(encoding.TextUnmarshaler).UnmarshalText([]byte(v)); err != nil {
+			return c.refuse(f, key, err.Error())
+		}
+	}
+	return nil
+}
+
+func (c *Config) fillField(f *field, to reflect.Value) error {
+	if f.slice {
+		if !c.Has(f.key + ".count") {
+			if f.index == nil {
+				return refused(C.CF_E_KEY, f.key) // Get, not a struct
+			}
+			to.Set(reflect.MakeSlice(to.Type(), 0, 0))
+			return nil
+		}
+		n, err := c.Int(f.key + ".count")
+		if err != nil {
+			return err
+		}
+		if n < 0 || n > math.MaxInt32 {
+			return c.refuse(f, f.key+".count", "no list has that many")
+		}
+		all := reflect.MakeSlice(to.Type(), 0, 0)
+		for i := int64(0); i < n; i++ {
+			item := reflect.New(f.item).Elem()
+			if err := c.one(f, f.key+"."+strconv.FormatInt(i, 10), item); err != nil {
+				return err
+			}
+			all = reflect.Append(all, item)
+		}
+		to.Set(all)
+		return nil
+	}
+	if f.optional && !c.Has(f.key) {
+		return nil
+	}
+	if f.pointer {
+		p := reflect.New(f.item)
+		if err := c.one(f, f.key, p.Elem()); err != nil {
+			return err
+		}
+		to.Set(p)
+		return nil
+	}
+	item := reflect.New(f.item).Elem()
+	if err := c.one(f, f.key, item); err != nil {
+		return err
+	}
+	to.Set(item)
+	return nil
+}

@@ -25,6 +25,7 @@ docs/Conformance.md:
     json5-tests      github.com/json5/json5-tests         (JSON5 1.0.0)
     cbor-test-vectors github.com/cbor/test-vectors        (RFC 8949 Appendix A)
     msgpack-test-suite github.com/kawanet/msgpack-test-suite (MessagePack)
+    specifications   github.com/mongodb/specifications    (BSON, its bson-corpus)
 
 For each: how many documents the standard calls valid were accepted,
 and how many it calls invalid were refused; with --list, the ones that
@@ -34,6 +35,8 @@ suite's documents are data: they are read by the reader under test and
 never run.
 """
 
+import ast
+import json
 import math
 import os
 import re
@@ -74,6 +77,21 @@ MODEL = (
     # MessagePack's (D-141): bin 8/16/32; its extension types and a uint 64
     # past the signed range say "which a configuration does not hold".
     "which a configuration has no type for",
+    # HCL's (D-144): code, templates, and a block that would be a list.
+    "which a configuration reads as its value and not as code",
+    "a template, which needs evaluating",
+    "a block defined twice",
+    # HOCON's (D-145): what takes its value from elsewhere.
+    "a substitution, which takes its value from elsewhere",
+    "an include, which a document that is read alone cannot follow",
+    "an append, which needs the value that its key had",
+    # KDL's (D-146): what a node has beside a value or a table, and numbers past those a
+    # configuration holds.
+    "a node with arguments and properties or children",
+    "a type annotation, which a configuration has no place for",
+    "a property and a child of one name",
+    "an integer past 64 bits signed, which a configuration does not hold",
+    "a real out of a double's range",
 )
 
 
@@ -595,6 +613,476 @@ def msgpack_reference(conform, wrong_out):
     return 0, 1
 
 
+def bson_suite(root, tmp):
+    """The MongoDB specifications' bson-corpus, each document a file of bytes in
+    `tmp`: (valid, invalid, {path: canonical extended JSON}). Its parseErrors are
+    of extended JSON and are not BSON's."""
+    import json
+    valid, invalid, vectors = [], [], {}
+    d = os.path.join(root, "specifications", "source", "bson-corpus", "tests")
+    if not os.path.isdir(d):
+        return valid, invalid, vectors
+    for name in sorted(os.listdir(d)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(d, name), encoding="utf-8") as f:
+            suite = json.load(f)
+        stem = name[:-len(".json")]
+        for kind, cases, field, into in (
+                ("v", suite.get("valid", []), "canonical_bson", valid),
+                ("x", suite.get("decodeErrors", []), "bson", invalid)):
+            for n, case in enumerate(cases):
+                p = os.path.join(tmp, f"{stem}-{kind}{n:03d}.bson")
+                with open(p, "wb") as out:
+                    out.write(bytes.fromhex(case[field]))
+                into.append(p)
+                if kind == "v":
+                    vectors[p] = case["canonical_extjson"]
+    return valid, invalid, vectors
+
+
+def plain_extjson(v):
+    """The JSON a canonical extended JSON value stands for, for the kinds that a
+    configuration holds."""
+    if isinstance(v, list):
+        return [plain_extjson(x) for x in v]
+    if isinstance(v, dict):
+        if len(v) == 1:
+            k, x = next(iter(v.items()))
+            if k in ("$numberInt", "$numberLong"):
+                return int(x)
+            if k == "$numberDouble":
+                words = {"NaN": "nan", "Infinity": "inf", "-Infinity": "-inf"}
+                return words[x] if x in words else float(x)
+        return {k: plain_extjson(x) for k, x in v.items()}
+    return v
+
+
+def bson_values(conform, valid, vectors, wrong_out):
+    """Of the documents that were read, how many were read to the value the corpus
+    states: (good, compared)."""
+    import json
+    good = compared = 0
+    for path in valid:
+        got = keys_of(conform, "bson", path)
+        if got is None:
+            continue  # refused: counted by report()
+        compared += 1
+        want = {}
+        flat(plain_extjson(json.loads(vectors[path])), None, want)
+        if set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+            good += 1
+        else:
+            wrong_out.append(path)
+    return good, compared
+
+
+def bson_reference(conform, wrong_out):
+    """Compare a document written by the bson package (pymongo) with the keys and
+    values read by conform: (good, compared), or None where it is absent."""
+    try:
+        from bson import Int64, encode
+    except ImportError:
+        return None
+    doc = {"server": {"port": 8080, "hosts": ["a", "b"], "tls": True},
+           "ratio": 0.5, "name": "x" * 40, "none": None, "neg": -70000,
+           "big": 2 ** 40, "wide": Int64(1), "nested": [[1, 2], {"k": "v"}]}
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "ref.bson")
+        with open(p, "wb") as f:
+            f.write(encode(doc))
+        got = keys_of(conform, "bson", p)
+    want = {}
+    flat(doc, None, want)
+    if got is not None and set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+        return 1, 1
+    wrong_out.append("bson.encode document")
+    return 0, 1
+
+
+def ion_suite(root, tmp):
+    """amazon-ion/ion-tests' binary files: (valid, invalid). Nearly all are lone values,
+    which are no configuration, so each is put in a list in a struct, as a file in
+    `tmp`; one with a symbol table is read as it is, because a table has its place only
+    at the top."""
+    def length(n):
+        out = [0x80 | (n & 0x7F)]
+        while n > 0x7F:
+            n >>= 7
+            out.insert(0, n & 0x7F)
+        return bytes(out)
+
+    def wrapped(path, n):
+        with open(path, "rb") as f:
+            b = f.read()
+        body = b[4:]
+        if (b[:4] != b"\xe0\x01\x00\xea" or b"\xe0\x01\x00\xea" in body or
+                (body[:1] and body[0] >> 4 == 14 and b"\x81\x83" in body[:8])):
+            return path
+        values = b"\xbe" + length(len(body)) + body
+        p = os.path.join(tmp, f"{n:03d}-" + os.path.basename(path))
+        with open(p, "wb") as f:
+            f.write(b[:4] + b"\xde" + length(len(values) + 1) + b"\x84" + values)
+        return p
+
+    found = ([], [])
+    base = os.path.join(root, "ion-tests", "iontestdata")
+    for into, sub in zip(found, ("good", "bad")):
+        n = 0
+        for d, dirs, files in sorted(os.walk(os.path.join(base, sub))):
+            dirs[:] = [x for x in dirs if x not in ("equivs", "non-equivs")]
+            for name in sorted(files):
+                if name.endswith(".10n"):
+                    into.append(wrapped(os.path.join(d, name), n))
+                    n += 1
+    return found
+
+
+def hcl_suite(root, tmp):
+    """hashicorp/hcl's documents: (valid, invalid). The specification's tests, invalid
+    where the .t beside one wants a syntax error, and the seeds of its fuzzers, written
+    to `tmp` as the bytes that they stand for."""
+    base = os.path.join(root, "hcl")
+    found = ([], [])
+    for d, _dirs, files in sorted(os.walk(os.path.join(base, "specsuite", "tests"))):
+        for name in sorted(files):
+            if name.endswith(".hcl"):
+                bad = name in ("singleline_bad.hcl", "single_oneline_invalid.hcl",
+                               "single_unclosed.hcl")
+                found[bad].append(os.path.join(d, name))
+    seeds = {}
+    for part in ("hclsyntax", "hclwrite"):
+        d = os.path.join(base, part, "fuzz", "testdata", "fuzz", "FuzzParseConfig")
+        for name in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                line = f.read().split("\n")[1]
+            text = ast.literal_eval(line[len("[]byte("):-1])
+            seeds[text] = f"{part}-{name}"
+    for text, name in seeds.items():
+        p = os.path.join(tmp, name)
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        found[0].append(p)
+    return found
+
+
+def scala_texts(source, name):
+    """The string literals of the list `name` in a Scala source, comments left out."""
+    start = source.index(f"val {name} ")
+    body = source[start:re.compile(r"\n    (?:private|protected) ").search(source, start).start()]
+    for m in re.finditer(r'"""(.*?)"""(?!")|"((?:[^"\\]|\\.)*)"|//[^\n]*', body, re.DOTALL):
+        if m.group(1) is not None:
+            yield m.group(1)
+        elif m.group(2) is not None:
+            yield json.loads(f'"{m.group(2)}"')
+
+
+def hocon_suite(root, tmp):
+    """lightbend/config's documents: (valid, invalid, those of `equiv`). Its files, and
+    the lists of its unit tests, written to `tmp`; one that is an array there is a key's
+    value here, for a configuration is an object."""
+    base = os.path.join(root, "lightbend_config", "config", "src", "test")
+    found = ([], [])
+    equiv = []
+    res = os.path.join(base, "resources")
+    for d, dirs, files in sorted(os.walk(res)):
+        dirs.sort()
+        for name in sorted(files):
+            p = os.path.join(d, name)
+            if re.match(r"equiv\d+$", os.path.basename(d)) and name != "original.json":
+                equiv.append(p)
+            elif name.endswith(".conf"):
+                found[0].append(p)
+    path = os.path.join(base, "scala", "com", "typesafe", "config", "impl", "TestUtils.scala")
+    if not os.path.isfile(path):
+        return found[0], found[1], equiv
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    for bad, name in ((0, "validJson"), (0, "validConfInvalidJson"),
+                      (1, "invalidJsonInvalidConf")):
+        for n, text in enumerate(scala_texts(source, name)):
+            p = os.path.join(tmp, f"{name}-{n}.hocon")
+            with open(p, "w", encoding="utf-8", newline="") as f:
+                f.write("a = " + text if text.startswith("[") else text)
+            found[bad].append(p)
+    return found[0] + equiv, found[1], equiv
+
+
+def hocon_equiv(conform, files, wrong_out):
+    """The files of a directory `equiv` say what the original.json beside them says:
+    (as many as do, as many as are read)."""
+    good = total = 0
+    for p in files:
+        got = keys_of(conform, "hocon", p)
+        if got is None:
+            continue
+        total += 1
+        if got == keys_of(conform, "json", os.path.join(os.path.dirname(p), "original.json")):
+            good += 1
+        else:
+            wrong_out.append(p)
+    return good, total
+
+
+def kdl_suite(root):
+    """kdl-org/kdl's cases: (valid, invalid, those with the form expected of them). One
+    that has no such form is invalid, as its README has it."""
+    base = os.path.join(root, "kdl-org_kdl", "tests", "test_cases")
+    found = ([], [])
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(os.path.join(base, "input"))):
+            bad = not os.path.isfile(os.path.join(base, "expected_kdl", name))
+            found[bad].append(os.path.join(base, "input", name))
+    return found
+
+
+def kdl_equiv(conform, files, wrong_out):
+    """A case says what the canonical form that is expected of it says: (as many as do,
+    as many as are read)."""
+    good = total = 0
+    for p in files:
+        got = keys_of(conform, "kdl", p)
+        if got is None:
+            continue
+        total += 1
+        if got == keys_of(conform, "kdl", p.replace(f"{os.sep}input{os.sep}",
+                                                    f"{os.sep}expected_kdl{os.sep}")):
+            good += 1
+        else:
+            wrong_out.append(p)
+    return good, total
+
+
+def recorded_values(conform, fmt, wrong_out):
+    """Compare the documents of tests/conformance/<fmt>_values.json with the keys and
+    values recorded there, which the reference reader named in that file read: (good,
+    compared)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "..", "tests", "conformance",
+                           f"{fmt}_values.json"), encoding="utf-8") as f:
+        docs = json.load(f)["documents"]
+    good = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, doc in enumerate(docs):
+            p = os.path.join(tmp, f"{n}.{fmt}")
+            with open(p, "wb") as f:
+                f.write(bytes.fromhex(doc["hex"]) if "hex" in doc
+                        else doc["text"].encode("utf-8"))
+            want = {}
+            flat(doc["values"], None, want)
+            got = keys_of(conform, fmt, p)
+            if (got is not None and set(want) == set(got) and
+                    all(same(want[k], got[k]) for k in want)):
+                good += 1
+            else:
+                wrong_out.append(f"{fmt}_values.json, document {n}")
+    return good, len(docs)
+
+
+AVRO_SCHEMA = (b'{"type":"record","name":"R","fields":[{"name":"a","type":%s}]}')
+
+
+def avro_file(kind, data, *, count=1, size=None, sync=b"0123456789abcdef"):
+    """A container of one field `a` of the type `kind` (JSON), its bytes `data`."""
+    def long(i):
+        z = i * 2 if i >= 0 else -i * 2 - 1
+        out = bytearray()
+        while z >= 128:
+            out.append(z & 127 | 128)
+            z >>= 7
+        return bytes(out) + bytes([z])
+    schema = AVRO_SCHEMA % kind
+    return (b"Obj\x01" + long(1) + long(11) + b"avro.schema" + long(len(schema)) + schema
+            + long(0) + b"0123456789abcdef" + long(count)
+            + long(len(data) if size is None else size) + data + sync)
+
+
+# What an Avro reader must refuse, by hand: there is no corpus.
+INVALID_AVRO = (
+    ("a bad magic", b"Obj\x02" + avro_file(b'"int"', b"\x02")[4:]),
+    ("a sync marker of another file", avro_file(b'"int"', b"\x02", sync=b"x" * 16)),
+    ("a block's size past the file", avro_file(b'"int"', b"\x02", size=1 << 40)),
+    ("a block's size that is not its record's", avro_file(b'"int"', b"\x02\x02")),
+    ("a negative size", avro_file(b'"int"', b"\x02", size=-1)),
+    ("a union's number past its branches", avro_file(b'["null","int"]', b"\x04")),
+    ("an enum's number past its symbols",
+     avro_file(b'{"type":"enum","name":"E","symbols":["s"]}', b"\x02")),
+    ("a type that is not defined", avro_file(b'"P"', b"\x02")),
+    ("a union in a union", avro_file(b'["null",["int"]]', b"\x00")),
+    ("a schema that is not JSON", avro_file(b'"int', b"\x02")),
+    ("a boolean of 2", avro_file(b'"boolean"', b"\x02")),
+    ("an int past 32 bits", avro_file(b'"int"', b"\x80\x80\x80\x80\x10")),
+    ("a long past 64 bits", avro_file(b'"long"', b"\xff" * 9 + b"\x02")),
+    ("a string that is not UTF-8", avro_file(b'"string"', b"\x02\xff")),
+    ("a string past the file", avro_file(b'"string"', b"\x80\x80\x80\x80\x04")),
+)
+
+
+def avro_suite(tmp):
+    """The recorded documents as files in `tmp`, and INVALID_AVRO's: (valid, invalid)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "..", "tests", "conformance", "avro_values.json"),
+              encoding="utf-8") as f:
+        docs = json.load(f)["documents"]
+    found = ([], [])
+    for kind, blobs in enumerate(([bytes.fromhex(d["hex"]) for d in docs],
+                                  [b for _what, b in INVALID_AVRO])):
+        for n, b in enumerate(blobs):
+            p = os.path.join(tmp, f"{'vx'[kind]}{n:03d}.avro")
+            with open(p, "wb") as f:
+                f.write(b)
+            found[kind].append(p)
+    return found
+
+
+def plain_ion(v):
+    """What a configuration has of a value that amazon.ion read."""
+    kind = getattr(getattr(v, "ion_type", None), "name", None)
+    if v is None or kind == "NULL" or type(v).__name__ == "IonPyNull":
+        return None
+    if hasattr(v, "items"):
+        return {k: plain_ion(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)) and not hasattr(v, "text"):
+        return [plain_ion(x) for x in v]
+    if hasattr(v, "text"):
+        return v.text
+    if kind == "BOOL":
+        return bool(v)
+    if kind in ("FLOAT", "DECIMAL"):
+        return float(v)
+    if kind == "INT":
+        return int(v)
+    return str(v) if kind == "STRING" else v
+
+
+def ion_values(conform, valid, wrong_out):
+    """Compare what conform reads of the suite's files, and of a document of its own,
+    with what the amazon.ion package reads: (good, compared), or None where it is
+    absent."""
+    try:
+        from amazon.ion import simpleion
+    except ImportError:
+        return None
+    good = total = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        own = os.path.join(tmp, "own.10n")
+        doc = simpleion.loads(
+            '{server: {port: 8080, hosts: ["a", b], tls: true}, neg: -70000,'
+            ' big: 1099511627776, least: -9223372036854775808, ratio: 1.5,'
+            ' tenth: 0.1, small: 12.5e-9, f: 2.5e0, inf: +inf, none: null,'
+            ' note: x::"annotated", empty: "", l: [[1, 2], {k: v}, []]}')
+        with open(own, "wb") as f:
+            f.write(simpleion.dumps(doc, binary=True))
+        for path in [own] + valid:
+            got = keys_of(conform, "ion", path)
+            if got is None:
+                continue
+            with open(path, "rb") as f:
+                want = {}
+                flat(plain_ion(simpleion.load(f)), None, want)
+            total += 1
+            if set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+                good += 1
+            else:
+                wrong_out.append(path)
+    return good, total
+
+
+def ubjson_reference(conform, wrong_out):
+    """Compare documents written by the ubjson package (py-ubjson) with the keys and
+    values read by conform, plain and with counts and types: (good, compared), or None
+    where it is absent. There is no corpus of UBJSON's own."""
+    try:
+        import ubjson
+    except ImportError:
+        return None
+    doc = {"server": {"port": 8080, "hosts": ["a", "b"], "tls": True},
+           "ratio": 0.5, "third": 1 / 3, "name": "x" * 400, "none": None, "neg": -70000,
+           "big": 2 ** 40, "small": [1, 2, 3], "nested": [[1, 2], {"k": "v"}],
+           "empty": [], "table": {}, "flags": [True, True], "c": "c"}
+    good = 0
+    ways = ({}, {"container_count": True}, {"no_float32": False})
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, how in enumerate(ways):
+            if how == {"no_float32": False}:
+                del doc["third"]  # the package itself rounds it
+            want = {}
+            flat(doc, None, want)
+            p = os.path.join(tmp, f"ref{n}.ubj")
+            with open(p, "wb") as f:
+                f.write(ubjson.dumpb(doc, **how))
+            got = keys_of(conform, "ubjson", p)
+            if (got is not None and set(want) == set(got) and
+                    all(same(want[k], got[k]) for k in want)):
+                good += 1
+            else:
+                wrong_out.append(f"ubjson.dumpb document {n}")
+    return good, len(ways)
+
+
+def bencode_reference(conform, wrong_out):
+    """Compare documents written by the bencode.py package with the keys and values read
+    by conform: BEP 3's examples, a torrent without its hashes, and one of each kind:
+    (good, compared), or None where it is absent. There is no corpus of Bencode's."""
+    try:
+        import bencodepy
+    except ImportError:
+        return None
+    docs = ({"cow": "moo", "spam": "eggs"}, {"spam": ["a", "b"]},
+            {"announce": "http://tracker.example.org/announce",
+             "creation date": 1700000000,
+             "info": {"length": 20000, "name": "notes.txt", "piece length": 16384}},
+            {"none": "", "neg": -70000, "most": 2 ** 63 - 1, "long": "x" * 400,
+             "nested": [[1, 2], {"k": "v"}], "empty": [], "table": {}})
+    good = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, doc in enumerate(docs):
+            want = {}
+            flat(doc, None, want)
+            p = os.path.join(tmp, f"ref{n}.bencode")
+            with open(p, "wb") as f:
+                f.write(bencodepy.encode(doc))
+            got = keys_of(conform, "bencode", p)
+            if (got is not None and set(want) == set(got) and
+                    all(same(want[k], got[k]) for k in want)):
+                good += 1
+            else:
+                wrong_out.append(f"bencodepy.encode document {n}")
+    return good, len(docs)
+
+
+def plist_reference(conform, wrong_out):
+    """Compare property lists written by Python's plistlib, each in the binary form and
+    in XML, with the keys and values read by conform: (good, compared). There is no
+    corpus of either."""
+    import plistlib
+    docs = ({"Label": "org.example.agent", "KeepAlive": True, "StartInterval": 300,
+             "ProgramArguments": ["/usr/local/bin/agent", "--log=\"a & b\"", "<x>"]},
+            {"name": "g\u00f6ky\u00fcz\u00fc \U0001d11e", "line": "a\nb\tc",
+             "neg": -70000, "least": -2 ** 63, "most": 2 ** 63 - 1, "ratio": 0.1,
+             "small": 5e-324, "empty": "", "none": [], "table": {},
+             "deep": [[1, [2, {"k": "v"}]], False]},
+            {f"key{n}": {"n": n, "again": "the same", "to": [n, n + 1]}
+             for n in range(300)})
+    good = 0
+    forms = (("bplist", plistlib.FMT_BINARY), ("plist", plistlib.FMT_XML))
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, doc in enumerate(docs):
+            want = {}
+            flat(doc, None, want)
+            for fmt, how in forms:
+                p = os.path.join(tmp, f"ref{n}.{fmt}")
+                with open(p, "wb") as f:
+                    f.write(plistlib.dumps(doc, fmt=how, sort_keys=False))
+                got = keys_of(conform, fmt, p)
+                if (got is not None and set(want) == set(got) and
+                        all(same(want[k], got[k]) for k in want)):
+                    good += 1
+                else:
+                    wrong_out.append(f"plistlib.dumps document {n} as {fmt}")
+    return good, len(docs) * len(forms)
+
+
 # The project's own configuration, read as a user's would be: each file
 # through its reader, and every key and value compared with what the
 # reference reader for its format makes of it.
@@ -1071,6 +1559,18 @@ def score(tmp):
     cbor_wrong, cbor_good, cbor_all = [], 0, 0
     mp_wrong, mp_good, mp_all = [], 0, 0
     mpref_wrong, mpref_good, mpref_all = [], 0, 0
+    bson_wrong, bson_good, bson_all = [], 0, 0
+    bsref_wrong, bsref_good, bsref_all = [], 0, 0
+    ub_wrong, ub_good, ub_all = [], 0, 0
+    ion_wrong, ion_good, ion_all = [], 0, 0
+    be_wrong, be_good, be_all = [], 0, 0
+    pl_wrong, pl_good, pl_all = [], 0, 0
+    hc_wrong, hc_good, hc_all = [], 0, 0
+    he_wrong, he_good, he_all = [], 0, 0
+    ho_wrong, ho_good, ho_all = [], 0, 0
+    ke_wrong, ke_good, ke_all = [], 0, 0
+    kd_wrong, kd_good, kd_all = [], 0, 0
+    av_wrong, av_good, av_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1132,6 +1632,73 @@ def score(tmp):
             print("msgpack-values-reference: skipped, no msgpack package")
         else:
             mpref_good, mpref_all = ref
+    v, i, vectors = bson_suite(root, tmp) if only in (None, "bson") else ([], [], {})
+    if v and run(conform, "bson", v[0])[0] == 2:
+        print("bson: this build has no BSON reader (CF_WITH_BSON), skipped")
+        v, i = [], []
+    if v or i:
+        report("bson", "bson", conform, v, i, out, accepted)
+        bson_good, bson_all = bson_values(conform, v, vectors, bson_wrong)
+        ref = bson_reference(conform, bsref_wrong) if only is None else None
+        if ref is None:
+            print("bson-values-reference: skipped, no bson package")
+        else:
+            bsref_good, bsref_all = ref
+    if only in (None, "ubjson"):
+        ref = ubjson_reference(conform, ub_wrong)
+        if ref is None:
+            print("ubjson-values: skipped, no ubjson package")
+        else:
+            ub_good, ub_all = ref
+    if only in (None, "bencode"):
+        ref = bencode_reference(conform, be_wrong)
+        if ref is None:
+            print("bencode-values: skipped, no bencode.py package")
+        else:
+            be_good, be_all = ref
+    if only in (None, "plist"):
+        pl_good, pl_all = plist_reference(conform, pl_wrong)
+    v, i = ion_suite(root, tmp) if only in (None, "ion") else ([], [])
+    if v and run(conform, "ion", v[0])[0] == 2:
+        print("ion: this build has no Ion reader (CF_WITH_ION), skipped")
+        v, i = [], []
+    if v or i:
+        report("ion", "ion", conform, v, i, out, accepted)
+        ref = ion_values(conform, v, ion_wrong)
+        if ref is None:
+            print("ion-values: skipped, no amazon.ion package")
+        else:
+            ion_good, ion_all = ref
+    v, i = hcl_suite(root, tmp) if only in (None, "hcl") else ([], [])
+    if v and run(conform, "hcl", v[0])[0] == 2:
+        print("hcl: this build has no HCL reader (CF_WITH_HCL), skipped")
+        v, i = [], []
+    if v or i:
+        report("hcl", "hcl", conform, v, i, out, accepted)
+        hc_good, hc_all = recorded_values(conform, "hcl", hc_wrong)
+    v, i, equiv = hocon_suite(root, tmp) if only in (None, "hocon") else ([], [], [])
+    if v and run(conform, "hocon", v[0])[0] == 2:
+        print("hocon: this build has no HOCON reader (CF_WITH_HOCON), skipped")
+        v, i = [], []
+    if v or i:
+        report("hocon", "hocon", conform, v, i, out, accepted)
+        he_good, he_all = hocon_equiv(conform, equiv, he_wrong)
+        ho_good, ho_all = recorded_values(conform, "hocon", ho_wrong)
+    v, i = kdl_suite(root) if only in (None, "kdl") else ([], [])
+    if v and run(conform, "kdl", v[0])[0] == 2:
+        print("kdl: this build has no KDL reader (CF_WITH_KDL), skipped")
+        v = []
+    if v:
+        report("kdl", "kdl", conform, v, i, out, accepted)
+        ke_good, ke_all = kdl_equiv(conform, v, ke_wrong)
+        kd_good, kd_all = recorded_values(conform, "kdl", kd_wrong)
+    v, i = avro_suite(tmp) if only in (None, "avro") else ([], [])
+    if v and run(conform, "avro", v[0])[0] == 2:
+        print("avro: this build has no Avro reader (CF_WITH_AVRO), skipped")
+        v = []
+    if v:
+        report("avro", "avro", conform, v, i, out, accepted)
+        av_good, av_all = recorded_values(conform, "avro", av_wrong)
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1223,7 +1790,21 @@ def score(tmp):
             ("cbor-values", cbor_good, cbor_all, cbor_wrong, "RFC 8949 Appendix A states"),
             ("msgpack-values", mp_good, mp_all, mp_wrong, "msgpack-test-suite states"),
             ("msgpack-reference", mpref_good, mpref_all, mpref_wrong,
-             "the msgpack package writes")):
+             "the msgpack package writes"),
+            ("bson-values", bson_good, bson_all, bson_wrong, "bson-corpus states"),
+            ("bson-reference", bsref_good, bsref_all, bsref_wrong,
+             "the bson package writes"),
+            ("ubjson-values", ub_good, ub_all, ub_wrong, "the ubjson package writes"),
+            ("ion-values", ion_good, ion_all, ion_wrong, "the amazon.ion package reads"),
+            ("bencode-values", be_good, be_all, be_wrong,
+             "the bencode.py package writes"),
+            ("plist-values", pl_good, pl_all, pl_wrong, "Python's plistlib writes"),
+            ("hcl-values", hc_good, hc_all, hc_wrong, "HashiCorp's own reader reads"),
+            ("hocon-equiv", he_good, he_all, he_wrong, "the original.json beside it"),
+            ("hocon-values", ho_good, ho_all, ho_wrong, "lightbend/config reads"),
+            ("kdl-equiv", ke_good, ke_all, ke_wrong, "the form expected of it"),
+            ("kdl-values", kd_good, kd_all, kd_wrong, "@bgotink/kdl reads"),
+            ("avro-values", av_good, av_all, av_wrong, "fastavro reads")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

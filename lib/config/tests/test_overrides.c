@@ -961,6 +961,43 @@ static void test_writeback_toml_native(void) {
 }
 #endif
 
+#if CF_WITH_BSON && CF_WITH_REAL
+static void test_writeback_bson_nonfinite(void) {
+    static const char path[] = "cf_ov_nonfinite.bson";
+    /* {"p": 1, "t": <double>}: 1.5, then infinity. */
+    unsigned char doc[] = {23,  0, 0, 0, 0x10, 'p', 0, 1, 0,    0,    0, 0x01,
+                           't', 0, 0, 0, 0,    0,   0, 0, 0xf8, 0x3f, 0};
+    cf_error      err   = CF_ERROR_INIT;
+    cf_write_item edit;
+    cf_config*    c;
+
+    set_int(&edit, "p", 2);
+    put_bytes(path, doc, sizeof doc);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, err.message);
+    if (c != NULL) {
+        check(cf_write(c, "user", &edit, 1, "t", &err), "a finite double is kept");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 && cf_get_real(c, "t", 0) == 1.5,
+              "and the BSON file reads as saved");
+        cf_config_free(c);
+    }
+    doc[20] = 0xf0;
+    doc[21] = 0x7f;
+    put_bytes(path, doc, sizeof doc);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, err.message);
+    if (c != NULL) {
+        check(!cf_write(c, "user", &edit, 1, "t", &err), "infinity refuses the save");
+        has(err.message, "non-finite BSON number", "by what it is");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 #if CF_WITH_MSGPACK && CF_WITH_REAL
 static void test_writeback_msgpack_nonfinite(void) {
     static const char path[] = "cf_ov_nonfinite.msgpack";
@@ -1634,6 +1671,9 @@ int main(void) {
 #endif
 #if CF_WITH_MSGPACK && CF_WITH_REAL
     test_writeback_msgpack_nonfinite();
+#endif
+#if CF_WITH_BSON && CF_WITH_REAL
+    test_writeback_bson_nonfinite();
 #endif
     test_empty_tables();
 #if CF_WITH_TOML

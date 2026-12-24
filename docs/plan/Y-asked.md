@@ -1900,7 +1900,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (8c2861cc)
 * **decided**:
   * `setting()` and `section()` stay; a field without them takes its key from its name and a nested dataclass is a section.
   * Annotations: `Annotated[int, cf.Range(1, 65535)]`, `Annotated[str, cf.Secret]`; `Literal["a", "b"]` and `enum.Enum` give the allowed texts; `X | None` is an optional value; `list[T]` is a list; `pathlib.Path` and `datetime.timedelta` are converted by the binding (a duration through the library's own duration text when the build has it, else refused at definition).
@@ -1915,7 +1915,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; the binding's tests on the oldest and newest Python CI has.
 * **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Python.
-* **notes**: empty.
+* **notes**: built as decided. A field without a name of its own changed one expectation: `test_a_field_without_a_key` held that a plain field is refused, which is what D-256 decides otherwise. A list's `Range` has both ends, since `define_list` takes no open one. A list given as single elements (`hosts.0`) needs its `hosts.count` too, as in every binding. `Annotated` is Python 3.9's and `int | None` 3.10's; the binding itself still runs on 3.8, with `Optional` and without `Annotated`.
 
 <a id="y-52"></a>
 ## Y-52 - Rust: `load::<Settings>`, nested structs and serde as a feature (D-256)
@@ -1926,7 +1926,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (7e814baa)
 * **decided**:
   * `settings!` stays a `macro_rules!` macro: no procedural-macro crate. A field without `= "key"` takes its name.
   * A trait `Settings { fn define(Builder) -> Builder; fn read(&Config) -> Result<Self, Error>; }` that the macro implements beside its present functions; `load` and `load_from(builder)` take it.
@@ -1942,7 +1942,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; `cargo test`, `cargo test --features serde`, `cargo clippy` with no warning; the minimum Rust version of `Cargo.toml` unchanged without the feature.
 * **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for Rust.
-* **notes**: empty.
+* **notes**: built as decided, in a module of its own, `settings.rs`. The macro takes several structs and enumerations in one call. A field's default is written after `=>`, as it was, so a key is `= "key"` and `= _` stands for the field's name where a range or flags follow. `Secret` hides its text from `{:?}` and is read by `expose()`. A `Text<T>` can fail after the contract let a value through, so the trait's `read` returns a `Result`; the struct's own `read`, which cannot, panics there. The place of such a value comes from a new C function, `cf_where`, which the Roadmap had as an idea and the bindings to come need too. An `Option` of a nested struct is refused by the compiler: a section is there or its fields are optional.
 
 <a id="y-53"></a>
 ## Y-53 - C++: `cf::load<Settings>` and one field list (D-256)
@@ -1953,7 +1953,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (7e5c05fe)
 * **decided**:
   * `CF_FIELDS(Settings, (port, 8080, 1, 65535), (host, "0.0.0.0"), (server))` beside the struct, in the program's namespace, defines what `Binding<Settings>` lists today; the key is the member's name and a member with its own `CF_FIELDS` is a section. It needs variadic macros (C++11); C++03 keeps `Binding`.
   * `load` throws `cf::Error` as `Config` does; `try_load` returns `std::expected` under C++23 and takes a `cf::Error&` before it.
@@ -1980,7 +1980,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (a8b24f22)
 * **decided**:
   * Tag: `cf:"port,min=1,max=65535,secret"`, `default:"8080"`, `doc:"..."`; the key is the tag's first part or the field's name as D-256 says; a value already in the struct is the default when no tag gives one; a pointer field is optional; an embedded or nested struct is a section.
   * Types: bool, the integer and float kinds with a range check, string, `time.Duration`, slices, and any `encoding.TextUnmarshaler`.
@@ -2007,7 +2007,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (70e99b63)
 * **decided**:
   * Attributes from `System.ComponentModel.DataAnnotations` where one exists (`[Range]`, `[AllowedValues]`, `[Required]`) and `[Key("...")]`, `[Secret]` of our own; the default is the property's initial value; a nullable property is optional.
   * Types: the integer kinds, bool, double, string, enumerations, `TimeSpan`, `Uri`, lists; records through their constructor.
@@ -2023,7 +2023,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; `dotnet test` green, no trimming warning.
 * **stop if**: a rule of D-256 cannot be kept in this language (report which and why; do not add a second rule set); an existing test has to change its expectation.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; `docs/Guide.md`, "Start here" for .NET.
-* **notes**: empty.
+* **notes**: `ConfigForge.Load` cannot be a call beside a namespace of that name: it is `Config.Load<T>`. The key's attribute is `[ConfigKey]`, since `[Key]` is one of DataAnnotations', which every program with a `[Range]` imports.
 
 <a id="y-56"></a>
 ## Y-56 - C: a struct filled from one table, `cf_load` (D-256)
@@ -2034,7 +2034,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (0ad9c69a)
 * **decided**:
   * A table of `cf_field` made by macros over `offsetof`: `CF_FIELD_INT(Settings, port, "server.port", 8080, 1, 65535)`, `_BOOL`, `_TEXT` (a `char` array of the struct, its size checked: a longer text is refused, never cut), `_REAL`; C89, `const`, no allocation of its own, so it can lie in flash.
   * `cf_fields_define(builder, fields, n)` and `cf_fields_read(cfg, fields, n, &settings, &err)` are the two halves, `cf_load` the two with `cf_app`'s builder between them; the struct is written only when every field was read.

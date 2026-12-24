@@ -10,7 +10,9 @@
  * on; a file the reader refuses is printed as it is, exit 0. C89.
  */
 
+#include "../control.h"
 #include "codec.h"
+#include "../say.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -98,12 +100,71 @@ static void dp_member(dp_ctx* c, const char* name, size_t n) {
     }
 }
 
+/* A text of the file, in which `quote` is written after a backslash, as a backslash is;
+   nothing a file holds starts a line of its own. A path has no quote, and keeps its
+   backslashes. */
+static void dp_escaped(const dp_ctx* c, const char* p, size_t n, cf_bool quoted) {
+    static const char hex[] = "0123456789abcdef";
+    size_t            i;
+    size_t            start = 0;
+
+    for (i = 0; i < n; ++i) {
+        unsigned char ch = (unsigned char)p[i];
+
+        const char* esc;
+        char        ctrl[4];
+        size_t      esc_n = 2;
+
+        switch (ch) {
+        case '\\':
+            if (!quoted) {
+                continue;
+            }
+            esc = "\\\\";
+            break;
+        case '"':
+            if (!quoted) {
+                continue;
+            }
+            esc = "\\\"";
+            break;
+        case '\n':
+            esc = "\\n";
+            break;
+        case '\r':
+            esc = "\\r";
+            break;
+        case '\t':
+            esc = "\\t";
+            break;
+        default:
+            if (!tool_is_control(p, i, n)) {
+                continue;
+            }
+            ctrl[0] = '\\';
+            ctrl[1] = 'x';
+            ctrl[2] = hex[ch >> 4];
+            ctrl[3] = hex[ch & 15];
+            esc     = ctrl;
+            esc_n   = sizeof ctrl;
+        }
+        if (i > start) {
+            dp_out_n(c, p + start, i - start);
+        }
+        dp_out_n(c, esc, esc_n);
+        start = i + 1;
+    }
+    if (n > start) {
+        dp_out_n(c, p + start, n - start);
+    }
+}
+
 static void dp_path(const dp_ctx* c) {
     if (c->len == 0 && !c->cut) {
         dp_out_c(c, '.');
         return;
     }
-    dp_out_n(c, c->path, c->len);
+    dp_escaped(c, c->path, c->len, CF_FALSE);
     if (c->cut) {
         dp_out_s(c, "...");
     }
@@ -141,59 +202,6 @@ static cf_bool dp_array(void* ctx, const char* name, size_t n) {
     return dp_open(ctx, name, n, "array", CF_TRUE);
 }
 
-/* A text value, quoted; nothing a file holds starts a line of its own. */
-static void dp_quoted(const dp_ctx* c, const char* p, size_t n) {
-    static const char hex[] = "0123456789abcdef";
-    size_t            i;
-    size_t            start = 0;
-
-    dp_out_c(c, '"');
-    for (i = 0; i < n; ++i) {
-        unsigned char ch = (unsigned char)p[i];
-
-        const char* esc;
-        char        ctrl[4];
-        size_t      esc_n = 2;
-
-        switch (ch) {
-        case '\\':
-            esc = "\\\\";
-            break;
-        case '"':
-            esc = "\\\"";
-            break;
-        case '\n':
-            esc = "\\n";
-            break;
-        case '\r':
-            esc = "\\r";
-            break;
-        case '\t':
-            esc = "\\t";
-            break;
-        default:
-            if (ch >= 0x20 && ch != 0x7f) {
-                continue;
-            }
-            ctrl[0] = '\\';
-            ctrl[1] = 'x';
-            ctrl[2] = hex[ch >> 4];
-            ctrl[3] = hex[ch & 15];
-            esc     = ctrl;
-            esc_n   = sizeof ctrl;
-        }
-        if (i > start) {
-            dp_out_n(c, p + start, i - start);
-        }
-        dp_out_n(c, esc, esc_n);
-        start = i + 1;
-    }
-    if (n > start) {
-        dp_out_n(c, p + start, n - start);
-    }
-    dp_out_c(c, '"');
-}
-
 static cf_bool dp_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                          cf_bool textual, const cf_loc* at) {
     dp_ctx* c   = (dp_ctx*)ctx;
@@ -216,7 +224,9 @@ static cf_bool dp_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     dp_out_s(c, cf_type_name(v->type));
     dp_out_c(c, '\t');
     if (v->type == CF_TYPE_TEXT) {
-        dp_quoted(c, v->u.t.p, v->u.t.n);
+        dp_out_c(c, '"');
+        dp_escaped(c, v->u.t.p, v->u.t.n, CF_TRUE);
+        dp_out_c(c, '"');
     } else {
         char text[CF_VALUE_TEXT_MAX + 1];
 
@@ -338,7 +348,8 @@ int codec_dump(int argc, char** argv) {
         ctx->ar = ar;
         if (!dp_run(c, &blob, ctx, &err)) {
             fflush(stdout);
-            fprintf(stderr, "codec: %s\n", err.message);
+            fputs("codec: ", stderr);
+            tool_line(stderr, err.message);
             codec_report(&err);
             rc = 1;
         }
@@ -396,7 +407,8 @@ int codec_textconv(int argc, char** argv) {
             ctx->ar   = ar;
             ctx->mute = CF_TRUE;
             if (!dp_run(c, &blob, ctx, &err)) {
-                fprintf(stderr, "codec: %s\n", err.message);
+                fputs("codec: ", stderr);
+                tool_line(stderr, err.message);
                 codec_report(&err);
                 rc = dp_raw(&blob);
             } else {

@@ -26,6 +26,7 @@
  * then read as the whole document's are.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "json_internal.h"
 #include "configforge/cf_alloc.h"
@@ -749,6 +750,39 @@ static size_t js_member_name(js_scan* s) {
                                  : js_string(s, s->kbuf, s->kcap);
 }
 
+/* A member name of a whole document that has no escape, where it lies, the cursor past
+   it, for a sink that takes it so (D-149); NULL, and the cursor where it was, for any
+   other. A stream's window may move on to the value before the name is used. */
+static const char* js_name_lies(js_scan* s, size_t* n) {
+    const char* const text  = &s->t.p[1];
+    const char        quote = *s->t.p;
+    size_t            left;
+    size_t            k;
+
+    if (((s->numbers & CF_SINK_TEXT_LENT) == 0u) || cfi_streamed(s->t.w) ||
+        ((quote != '"') && (quote != '\''))) {
+        return NULL;
+    }
+    left = (size_t)(s->t.end - text);
+    k    = cf_text_plain(text, left, quote);
+    if ((k >= left) || (text[k] != quote) ||
+        ((quote == '\'') && (s->json5 == CF_FALSE)) ||
+        (k > ((s->klimit < s->kcap) ? s->klimit : (s->kcap - 1u)))) {
+        return NULL;
+    }
+    s->t.p = &text[k + 1u];
+    *n     = k;
+    return text;
+}
+
+/* The value of the member whose name is in the buffer that the next name goes into. */
+static cf_bool js_kept(js_scan* s, size_t klen) {
+    char keep[CF_KEY_MAX];
+
+    (void)memcpy(keep, s->kbuf, klen + 1u);
+    return js_value(s, keep, klen);
+}
+
 static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
     cf_bool done  = CF_FALSE;
@@ -761,7 +795,8 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     }
     ++s->t.p; /* '{' */
     for (;;) {
-        size_t klen;
+        const char* lies;
+        size_t      klen = 0;
         if (!js_between(s, &first, '}', "object is not closed", "expected ',' or '}'",
                         &done)) {
             return CF_FALSE;
@@ -769,7 +804,10 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
         if (done) {
             break;
         }
-        klen = js_member_name(s);
+        lies = js_name_lies(s, &klen);
+        if (lies == NULL) {
+            klen = js_member_name(s);
+        }
         if (klen == (size_t)-1 || !js_space(s)) {
             return CF_FALSE;
         }
@@ -777,23 +815,21 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
             return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
         }
         ++s->t.p;
-        {
-            /* The member name has to survive the nested parse, which
-               reuses the scratch buffer for the next string. */
-            char keep[CF_KEY_MAX];
-            if (klen + 1 > sizeof keep) {
-                /* Only where the sizing mode lets a name outgrow scratch: the
-                   name is consumed (begin_table, begin_array, scalar) before
-                   anything reads another name into the buffer. */
-                if (!js_value(s, s->kbuf, klen)) {
-                    return CF_FALSE;
-                }
-            } else {
-                memcpy(keep, s->kbuf, klen + 1);
-                if (!js_value(s, keep, klen)) {
-                    return CF_FALSE;
-                }
+        if (lies != NULL) {
+            if (!js_value(s, lies, klen)) {
+                return CF_FALSE;
             }
+        } else if ((klen + 1u) > sizeof(s->scratch)) {
+            /* Only where the sizing mode lets a name outgrow scratch: the
+               name is consumed (begin_table, begin_array, scalar) before
+               anything reads another name into the buffer. */
+            if (!js_value(s, s->kbuf, klen)) {
+                return CF_FALSE;
+            }
+        } else if (!js_kept(s, klen)) {
+            return CF_FALSE;
+        } else {
+            /* the member is read */
         }
     }
     --s->depth;
@@ -869,9 +905,9 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     const char*         start = s->t.p;
     const cf_text_track saved = s->t.tr;
     char                local[256];
-    char*               text     = local;
-    char*               reserved = NULL;
+    char*               text = local;
     size_t              n;
+    cf_bool             plain;
 
 #if CF_WITH_INSITU
     if (s->wbase != NULL) {
@@ -888,30 +924,27 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
         return CF_TRUE;
     }
 #endif
+    /* Every escape is longer than what it stands for, so a string as long as
+       its bytes has none, and may be handed over where it lies (D-149). */
+    plain = ((size_t)(s->t.p - start) == (n + 2u)) ? CF_TRUE : CF_FALSE;
+    if ((plain == CF_TRUE) && ((s->numbers & CF_SINK_TEXT_LENT) != 0u)) {
+        return js_text_scalar(s, name, nlen, at, start, &start[1], n);
+    }
     if (n >= sizeof local) {
         if (!cfi_doc_sink_has_text(s->out)) {
             return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
                                    cfi_text_offset(&s->t, start), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
         }
-        reserved = s->out->reserve_text(s->out->ctx, n + 1);
-        if (reserved == NULL) {
+        text = s->out->reserve_text(s->out->ctx, n + 1u);
+        if (text == NULL) {
             return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
                                 "no room to decode a JSON string");
         }
-        text = reserved;
     }
-    /* Every strict JSON escape shrinks, so equal lengths prove the
-       validated payload is already decoded. Keep the sink's NUL/storage
-       contract; JSON5 can have continuations and uses its original path. */
-    if ((s->json5 == CF_FALSE) && (&start[n] == &s->t.p[-2])) {
-        if (n < sizeof local) {
-            (void)memmove(local, &start[1], n);
-            local[n] = '\0';
-        } else {
-            (void)memmove(reserved, &start[1], n);
-            reserved[n] = '\0';
-        }
+    if (plain == CF_TRUE) {
+        (void)memcpy(text, &start[1], n);
+        text[n] = '\0';
     } else {
         /* Measuring counted the lines a continuation holds: count again. */
         s->t.p  = start;

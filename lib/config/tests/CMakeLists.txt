@@ -31,6 +31,7 @@ set(CF_UNIT_TESTS
     test_image
     test_share
     test_iterate
+    test_fields
     test_emit
     test_threads
     test_fuzz
@@ -100,6 +101,19 @@ set(CF_UNIT_TESTS
     test_credentials
     test_cbor
     test_msgpack
+    test_bson
+    test_ubjson
+    test_smile
+    test_ion
+    test_bencode
+    test_avro
+    test_protobuf
+    test_hcl
+    test_hocon
+    test_kdl
+    test_plist
+    test_bplist
+    test_shared
     test_tlv
     test_compose
     test_kinds
@@ -176,6 +190,12 @@ endif()
 
 cf_unit_tests(${CF_UNIT_TESTS})
 
+# Jackson's document with more shared names than a table holds.
+target_compile_definitions(
+  test_smile
+  PRIVATE
+    CF_TEST_SMILE_MANY="${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/fixtures/smile/many.smile")
+
 # test_busy holds a store as another writer does, with a connection of its own.
 if(CF_WITH_SQLITE)
   target_include_directories(test_busy PRIVATE ${CF_SQLITE_INCLUDE_DIR})
@@ -237,6 +257,34 @@ if("c_std_11" IN_LIST CMAKE_C_COMPILE_FEATURES AND NOT CF_FORCE_PORTABLE)
       C
       STD
       11
+      DEFINE
+      CF_TEST_REFUSED=${n}
+      EXPECT
+      "${why}")
+  endforeach()
+endif()
+
+# A member cf_fields.h's entry cannot fill (Y-56, D-256), where the compiler has
+# the means to tell.
+if(NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  include(ConfigForgeMustNotCompile)
+  foreach(
+    entry
+    "1:this_member_is_no_array_of_char"
+    "2:this_member_is_no_signed_integer"
+    "3:this_member_is_no_unsigned_integer"
+    "4:this_member_is_no_signed_integer")
+    string(REPLACE ":" ";" parts "${entry}")
+    list(GET parts 0 n)
+    list(GET parts 1 why)
+    cf_must_not_compile(
+      unit.refused.field${n}
+      SOURCE
+      test_fields.c
+      LANG
+      C
+      STD
+      90
       DEFINE
       CF_TEST_REFUSED=${n}
       EXPECT

@@ -1,3 +1,27 @@
+configforge msgpack strict
+configforge msgpack loose
+configforge bson strict
+configforge bson loose
+configforge ubjson strict
+configforge ubjson loose
+configforge smile strict
+configforge smile loose
+configforge bencode strict
+configforge bencode loose
+configforge bplist strict
+configforge bplist loose
+configforge ion strict
+configforge ion loose
+configforge avro strict
+configforge avro loose
+configforge hcl strict
+configforge hcl loose
+configforge hocon strict
+configforge hocon loose
+configforge kdl strict
+configforge kdl loose
+configforge plist strict
+configforge plist loose
 configforge json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge json loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge yaml strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read

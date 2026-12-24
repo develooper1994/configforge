@@ -1029,6 +1029,50 @@ static cf_bool copy_and_replace(void* ctx, const cf_doc_sink* down, cf_doc_sink*
     return CF_TRUE;
 }
 
+/* What a filter is asked to pass on. */
+static unsigned g_asked;
+static cf_bool  g_ended;
+
+static cf_bool ended_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                            cf_bool textual, const cf_loc* at) {
+    const cf_doc_sink* down = *(const cf_doc_sink* const*)ctx;
+
+    g_ended = (v->type == CF_TYPE_TEXT && strcmp(v->u.t.p, "plain") == 0) ? CF_TRUE
+                                                                          : CF_FALSE;
+    return down->scalar(down->ctx, name, n, v, textual, at);
+}
+
+static cf_bool ended_filter(void* ctx, const cf_doc_sink* down, cf_doc_sink* up,
+                            cf_error* err) {
+    const cf_bool ok = copy_and_replace(ctx, down, up, err);
+
+    g_asked    = down->numbers;
+    up->scalar = ended_scalar;
+    return ok;
+}
+
+/* A filter written before CF_SINK_TEXT_LENT still finds the NUL after a text, though
+   the sink below it needs none (X-17, D-149). */
+static void test_text_lent(void) {
+    cf_compose         spec = CF_COMPOSE_INIT;
+    cf_codec           composed;
+    observed_sink      observed = {0, 0, 0};
+    const cf_doc_sink* below    = NULL;
+    cf_doc_sink        sink     = observing(&observed);
+    cf_blob            blob     = {"{\"n\": \"plain\"}", 14, "n.json"};
+
+    sink.numbers    = CF_SINK_TEXT_LENT;
+    spec.name       = "json+old";
+    spec.base       = cf_codec_by_name("json");
+    spec.filter     = ended_filter;
+    spec.filter_ctx = &below;
+    check(cf_codec_compose(&composed, &spec, fresh_error()), "make json+old");
+    check(cf_codec_decode(&composed, &blob, &sink, fresh_error()),
+          "the document decodes through the filter");
+    check(g_asked == CF_SINK_TEXT_LENT, "the sink below takes a text as it lies");
+    check(g_ended, "and the filter is handed one that a NUL ends");
+}
+
 /* A number's literal reaches a filter that takes it (K-10a, D-241). */
 static void test_number_literal(void) {
     cf_compose         spec = CF_COMPOSE_INIT;
@@ -1081,6 +1125,7 @@ int main(void) {
     test_repair();
     test_filter();
     test_number_literal();
+    test_text_lent();
     test_both();
     test_utf8();
     test_caps_and_selection();

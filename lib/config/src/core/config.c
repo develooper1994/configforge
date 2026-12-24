@@ -256,6 +256,11 @@ static void builder_fail(cf_builder* b, cf_error* e) {
     cf_error_clear(e);
 }
 
+/* For fields.c, whose definitions are refused before one is made. */
+void cfi_builder_refuse(cf_builder* b, cf_error* e) {
+    builder_fail(b, e);
+}
+
 /* A stateful source takes zeroed state in the builder's arena. Store
    its first allocation error directly: the builder owns the diagnostic.
    No temporary error needs to be copied or cleared. */
@@ -2088,7 +2093,7 @@ static void config_log_events(const cf_config* c, const cfi_errors* errors) {
         const cf_candidate* k;
         const char*         from;
 
-        if (e == NULL || e->selected == NULL) {
+        if ((e == NULL) || (e->selected == NULL)) {
             continue;
         }
         from = config_name_of(&c->sv, e->selected);
@@ -3909,6 +3914,23 @@ size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
         }
     }
     return n;
+}
+
+const char* cf_where(const cf_config* c, const char* key) {
+    const cf_entry* e = NULL;
+    const char*     at;
+
+    if ((c != NULL) && (key != NULL)) {
+        e = cf_ks_find(&c->keys, key, strlen(key));
+    }
+    if ((e == NULL) || (e->selected == NULL)) {
+        return NULL;
+    }
+    at = e->selected->at;
+    if (at == NULL) {
+        at = config_name_of(&c->sv, e->selected);
+    }
+    return (at != NULL) ? at : "?";
 }
 
 size_t cf_inspect(const cf_config* c, char* buf, size_t cap) {

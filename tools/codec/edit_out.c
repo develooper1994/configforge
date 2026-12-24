@@ -6,6 +6,7 @@
 
 #include "codec.h"
 #include "codec_output.h"
+#include "../say.h"
 
 #include <string.h>
 
@@ -69,12 +70,14 @@ int eo_make(eo_file* f, const char* cmd, cv_tree* t) {
     int             rc = cv_write(t, f->codec, &res, 0u, &err);
 
     if (rc != 0 && rc != 3) {
-        fprintf(stderr, "%s: %s\n", cmd, err.message);
+        fprintf(stderr, "%s: ", cmd);
+        tool_line(stderr, err.message);
         return rc;
     }
     (void)codec_losses(cmd, f->codec, &res);
     if (rc == 3) {
-        fprintf(stderr, "%s: %s\n", cmd, err.message);
+        fprintf(stderr, "%s: ", cmd);
+        tool_line(stderr, err.message);
         return rc;
     }
     /* A number written as its characters is all there, and is only said. */
@@ -124,6 +127,10 @@ int eo_publish(eo_file* f, size_t n, const char* cmd, cf_arena* ar) {
             if (cf_blob_file(&blob, ar, f[i].path, &err)) {
                 f[i].old   = blob.p;
                 f[i].old_n = blob.n;
+            } else {
+                fprintf(stderr, "%s: nothing written: ", cmd);
+                tool_line(stderr, err.message);
+                return 2;
             }
         }
     }

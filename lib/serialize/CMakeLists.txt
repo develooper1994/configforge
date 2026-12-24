@@ -38,6 +38,7 @@ set(cf_serialize_sources
     src/toml_edit.c
     src/yaml_edit.c
     src/tlv_edit.c
+    src/schema_codec.c
     src/properties_edit.c
     src/version.c)
 foreach(
@@ -47,7 +48,19 @@ foreach(
   TOML:toml
   PROPERTIES:properties
   CBOR:cbor
-  MSGPACK:msgpack)
+  MSGPACK:msgpack
+  BSON:bson
+  UBJSON:ubjson
+  SMILE:smile
+  ION:ion
+  BENCODE:bencode
+  AVRO:avro
+  PROTOBUF:protobuf
+  PLIST:bplist
+  PLIST:plist_xml
+  HCL:hcl
+  HOCON:hocon
+  KDL:kdl)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)
@@ -59,6 +72,17 @@ foreach(
     endif()
   endif()
 endforeach()
+# What the readers of the binary formats share.
+if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH_ION OR CF_WITH_BENCODE OR CF_WITH_AVRO OR CF_WITH_PROTOBUF OR CF_WITH_PLIST)
+  list(APPEND cf_serialize_sources src/binscan.c)
+endif()
+# What the readers of the configuration languages share.
+if(CF_WITH_PLIST
+   OR CF_WITH_HCL
+   OR CF_WITH_HOCON
+   OR CF_WITH_KDL)
+  list(APPEND cf_serialize_sources src/treescan.c)
+endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
 if(CF_SERIALIZE_PROJECT)
   cf_serialize_target()

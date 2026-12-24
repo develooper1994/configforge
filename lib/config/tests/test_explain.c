@@ -1,9 +1,38 @@
 /* test_explain.c - the feature the library exists for. */
 #include "configforge/cf_explain.h"
+#include "configforge/configforge.h"
 #include <stdio.h>
 #include <string.h>
 
 #include "cf_test.h"
+
+/* cf_where: the place of the value that won, for a program's own refusal. */
+static void test_where(void) {
+    static char  a0[]   = "myapp";
+    static char  a1[]   = "--c=3";
+    static char* argv[] = {a0, a1, NULL};
+    cf_error     err    = CF_ERROR_INIT;
+    cf_builder*  b      = cf_build(NULL);
+    cf_config*   c;
+
+    if (cf_has_feature("ini")) {
+        cf_builder_document(b, "a.ini", CF_RANK_USER_FILE, "a = 1\nc = 1\n", 12, "ini",
+                            0);
+    }
+    cf_builder_cli(b, "cli", CF_RANK_CLI, 2, argv);
+    cf_builder_int(b, "d", 4, 0, 0, 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a configuration of three sources");
+    check_text(cf_where(c, "c"), "argv[1]", "an option is its place");
+    check_text(cf_where(c, "d"), "default", "a source without places is named");
+    if (cf_has_feature("ini")) {
+        check_text(cf_where(c, "a"), "a.ini:1:1", "a file's line");
+    }
+    check(cf_where(c, "nosuch") == NULL && cf_where(c, NULL) == NULL &&
+              cf_where(NULL, "a") == NULL,
+          "nothing is nowhere");
+    cf_config_free(c);
+}
 
 int main(void) {
     static cf_pair defaults[] = {{"server.port", "8080"}, {"server.host", "0.0.0.0"}};
@@ -129,5 +158,6 @@ int main(void) {
     }
 
     cf_arena_free(ar);
+    test_where();
     return cf_test_done();
 }

@@ -11,37 +11,12 @@
 #include "configforge/cf_value.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
+#include "codecs_internal.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 
 #include <stddef.h>
 #include <string.h>
-
-#if CF_WITH_INI
-extern const cf_codec cf_codec_ini;
-#endif
-#if CF_WITH_JSON
-extern const cf_codec cf_codec_json;
-extern const cf_codec cf_codec_json5;
-#endif
-#if CF_WITH_TOML
-extern const cf_codec cf_codec_toml;
-#endif
-#if CF_WITH_YAML
-extern const cf_codec cf_codec_yaml;
-#endif
-#if CF_WITH_XML
-extern const cf_codec cf_codec_xml;
-#endif
-#if CF_WITH_PROPERTIES
-extern const cf_codec cf_codec_properties;
-#endif
-#if CF_WITH_CBOR
-extern const cf_codec cf_codec_cbor;
-#endif
-#if CF_WITH_MSGPACK
-extern const cf_codec cf_codec_msgpack;
-#endif
 
 static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_INI
@@ -68,6 +43,37 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_MSGPACK
     &cf_codec_msgpack,
+#endif
+#if CF_WITH_BSON
+    &cf_codec_bson,
+#endif
+#if CF_WITH_UBJSON
+    &cf_codec_ubjson,
+#endif
+#if CF_WITH_SMILE
+    &cf_codec_smile,
+#endif
+#if CF_WITH_ION
+    &cf_codec_ion,
+#endif
+#if CF_WITH_BENCODE
+    &cf_codec_bencode,
+#endif
+#if CF_WITH_AVRO
+    &cf_codec_avro,
+#endif
+#if CF_WITH_HCL
+    &cf_codec_hcl,
+#endif
+#if CF_WITH_HOCON
+    &cf_codec_hocon,
+#endif
+#if CF_WITH_KDL
+    &cf_codec_kdl,
+#endif
+#if CF_WITH_PLIST
+    &cf_codec_plist,
+    &cf_codec_bplist,
 #endif
     NULL};
 
@@ -467,6 +473,20 @@ static const cf_format_info cf_formats[] = {
     {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, READS_ALL, NO_LIMIT, DEPTH_MAX},
     {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, READS_STREAM,
      NO_LIMIT, DEPTH_MAX},
+    {"bson", ".bson", "CF_WITH_BSON", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT, DEPTH_MAX},
+    {"ubjson", ".ubj;.ubjson", "CF_WITH_UBJSON", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
+     DEPTH_MAX},
+    {"smile", ".smile;.sml", "CF_WITH_SMILE", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
+     DEPTH_MAX},
+    {"ion", ".ion;.10n", "CF_WITH_ION", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
+    {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE", 0u, READS_STREAM, NO_LIMIT,
+     DEPTH_MAX},
+    {"avro", ".avro", "CF_WITH_AVRO", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
+    {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"kdl", ".kdl", "CF_WITH_KDL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {

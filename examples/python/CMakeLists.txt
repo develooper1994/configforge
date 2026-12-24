@@ -44,6 +44,23 @@ add_test(
     "-DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run"
     "-DEXPECT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/start.expected" -P
     "${CMAKE_SOURCE_DIR}/examples/start-exact.cmake")
+
+# The dataclass's fields are the contract; "int | None" is Python 3.10's.
+if(NOT Python3_VERSION VERSION_LESS 3.10)
+  set(settings_args
+      "-E|||env|||CONFIGFORGE_LIB=$<TARGET_FILE:configforge>"
+      "|||PYTHONPATH=${CMAKE_SOURCE_DIR}/bindings/python/src"
+      "|||SETTINGS_TOKEN=MARKER|||${Python3_EXECUTABLE}"
+      "|||${CMAKE_CURRENT_SOURCE_DIR}/settings.py|||--server.timeout=2m")
+  string(REPLACE ";" "" settings_args "${settings_args}")
+  add_test(
+    NAME example.settings_python
+    COMMAND
+      ${CMAKE_COMMAND} -DEXE=${CMAKE_COMMAND} "-DARGS=${settings_args}"
+      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tier0-run
+      "-DEXPECT=token=<secret>|||port=8080|||seconds=120|||workers=None" -P
+      ${CF_EXAMPLE_EXPECT})
+endif()
 if(CF_WITH_TOML
    AND CF_WITH_DIR
    AND CF_WITH_DOTENV)

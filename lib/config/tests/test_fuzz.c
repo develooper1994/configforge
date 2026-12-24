@@ -60,15 +60,17 @@ static size_t pick(size_t n) {
 /* What a reader may spend on an input (H-4, D-82): four times what the
    library promises it makes of the key space, since the key space spends
    about 100 bytes on a key where the budget charges 64, and doubles its
-   arrays as they grow; plus the floor, and the cost of an empty input. A
+   arrays as they grow; as much for the floor, and the cost of an empty input. A
    reader over it makes a multiple of its input, and that is a finding
-   whether or not the reader stopped in time.
+   whether or not the reader stopped in time. The key space has the budget
+   that a configuration's document gives it, since items that take no byte
+   (UBJSON's "[$T#") are bounded by it before they are by their reader.
 
    FUZZ_COST_EMPTY: the largest was 5376 bytes, TOML's, on 2026-11-13 (gcc
    Debug, Linux); rounded up to a power of two and doubled. */
 #define FUZZ_COST_EMPTY 16384u
 #define FUZZ_COST_FACTOR (4u * CF_DECODE_FACTOR)
-#define FUZZ_COST_FLOOR (CF_DECODE_FLOOR + FUZZ_COST_EMPTY)
+#define FUZZ_COST_FLOOR ((4u * CF_DECODE_FLOOR) + FUZZ_COST_EMPTY)
 
 typedef struct blob {
     char   b[MAX_INPUT];
@@ -227,6 +229,7 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
     feed.ctx  = &f;
     feed.name = "fuzz";
     cf_flatten_init(&fl, &ks, 0);
+    cf_flatten_budget(&fl, cf_decode_budget(v->n));
     ok = cf_codec_decode_stream(codec, &feed, cf_flatten_sink(&fl), &err);
     if (ok && whole->ok) {
         cf_ks_resolve(&ks);
@@ -267,6 +270,7 @@ static void feed_through(const cf_codec* codec, const blob* v) {
     }
     cf_blob_mem(&b, v->b, v->n, "fuzz");
     cf_flatten_init(&fl, &ks, 0);
+    cf_flatten_budget(&fl, cf_decode_budget(v->n)); /* as cf_flatten_decode does */
 
     /* The only contract: it returns. Success and failure are both fine;
        a parser that refuses a corrupted document is doing its job, and
@@ -298,6 +302,8 @@ static void feed_through(const cf_codec* codec, const blob* v) {
 static void feed_codec(const char* format, const blob* v) {
     feed_through(cf_codec_by_name(format), v);
 }
+
+#define FZ_FREE 5 /* the layouts of fz_free */
 
 #if CF_WITH_TLV
 /* Two layouts of the fuzzer's own (D-93), each made into a codec once:
@@ -428,7 +434,57 @@ static const cf_codec* fz_simple(void) {
     }
     return (made == 1) ? &c : NULL;
 }
+
+/* X-13: what a fixed layout may say beyond its widths, a layout for each. */
+static const cf_tlv_tag fz_wide_tags[] = {
+    {0x01, "a", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
+    {0x02, "b", CF_TLV_HEX, 5, 0, 0, NULL, 0, NULL},
+    {0x03, "l", CF_TLV_INT, 1, 0, CF_TLV_LIST, NULL, 0, NULL},
+    {0x04, NULL, CF_TLV_RECORD, 3, 0, CF_TLV_SKIP, NULL, 0, NULL}};
+
+static const cf_tlv_tag fz_any_tags[] = {
+    {0x01, "a", CF_TLV_UINT, 2, 0, 0, NULL, 0, NULL},
+    {0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x05, "n", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_wide_tags, 4, NULL}};
+
+static const cf_codec* fz_free(unsigned which) {
+    static const char* const names[FZ_FREE] = {"fz-wide", "fz-ltv", "fz-tvl",
+                                               "fz-implied", "fz-packed"};
+    static cf_tlv_layout     l[FZ_FREE];
+    static cf_codec          c[FZ_FREE];
+    static int               made = 0;
+    int                      i;
+
+    for (i = 0; !made && i < FZ_FREE; ++i) {
+        const cf_tlv_layout init = CF_TLV_LAYOUT_INIT;
+        cf_error            err  = CF_ERROR_INIT;
+
+        l[i]              = init;
+        l[i].name         = names[i];
+        l[i].tag_width    = (i == 0) ? 3u : ((i == 4) ? 0u : 1u);
+        l[i].length_width = (i == 0) ? 3u : ((i == 4) ? 0u : ((i == 2) ? 2u : 1u));
+        l[i].order        = (i == 4) ? 0 : CF_TLV_LITTLE;
+        l[i].tags         = (i == 2) ? fz_wide_tags : fz_any_tags;
+        l[i].ntags        = (i == 2) ? 4u : 3u;
+        l[i].flags        = (i == 1) ? (CF_TLV_END | CF_TLV_END_LENGTH)
+                                     : ((i == 3) ? CF_TLV_IMPLIED_LENGTH : 0u);
+        l[i].unknown = (i == 2 || i == 3) ? CF_TLV_UNKNOWN_REFUSE : CF_TLV_UNKNOWN_KEEP;
+        l[i].field_order = (i == 1)   ? CF_TLV_ORDER_LTV
+                           : (i == 2) ? CF_TLV_ORDER_TVL
+                                      : CF_TLV_ORDER_TLV;
+        l[i].tag_bits    = (i == 4) ? 3u : 0u;
+        l[i].length_bits = (i == 4) ? 5u : 0u;
+        check(cf_tlv_codec(&c[i], &l[i], &err), err.message);
+    }
+    made = 1;
+    return &c[which % FZ_FREE];
+}
 #else
+static const cf_codec* fz_free(unsigned which) {
+    (void)which;
+    return NULL;
+}
+
 static const cf_codec* fz_tlv(void) {
     return NULL;
 }
@@ -449,6 +505,89 @@ static const cf_codec* fz_simple(void) {
 /* The bytes through a codec made from a layout. */
 static void feed_tlv(const cf_codec* c, const blob* v) {
     feed_through(c, v);
+}
+
+/* The same, by the layout of fz_free that the first byte says. */
+static void feed_free(const blob* v) {
+    static blob rest;
+
+    if (v->n == 0u) {
+        return;
+    }
+    rest.n = v->n - 1u;
+    memcpy(rest.b, &v->b[1], rest.n);
+    feed_through(fz_free((unsigned char)v->b[0]), &rest);
+}
+
+/* Protocol Buffers by protobuf_vectors.h's schema, which refuses a field it does not
+   have, or passes over it. */
+#if CF_WITH_PROTOBUF
+#include "protobuf_vectors.h"
+
+#define PV_VECTORS ((int)(sizeof pv_vectors / sizeof pv_vectors[0]))
+
+static const cf_codec* fz_protobuf(int skips) {
+    static cf_codec_schema s[2];
+    static cf_codec        c[2];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 2 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = CF_SCHEMA_PROTOBUF;
+        s[i].name    = "fz-protobuf";
+        s[i].bytes   = pv_schema;
+        s[i].n       = sizeof pv_schema;
+        s[i].message = "t.All";
+        s[i].unknown = (i == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[(skips != 0) ? 1 : 0];
+}
+
+/* The bytes as a schema, by which every vector is read. */
+static void feed_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+    int                   i;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_PROTOBUF;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "t.All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    for (i = 0; i < PV_VECTORS; ++i) {
+        doc.n = pv_vectors[i].n;
+        memcpy(doc.b, pv_vectors[i].p, doc.n);
+        feed_through(&c, &doc);
+    }
+}
+#else
+static const cf_codec* fz_protobuf(int skips) {
+    (void)skips;
+    return NULL;
+}
+
+static void feed_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_protobuf(const blob* v) {
+    feed_through(fz_protobuf(0), v);
+    feed_through(fz_protobuf(1), v);
 }
 
 static void feed_dotenv(const blob* v) {
@@ -749,6 +888,108 @@ static const unsigned char g_cbor[] = {
     0x61, 0x6B, 0xF9, 0x00, 0x01, 0xFF /* the map's end */
 };
 
+/* BSON: an element of each type the reader takes, in a document and an array. */
+static const unsigned char g_bson[] = {
+    0x57, 0x00, 0x00, 0x00, /* 87 bytes */
+    /* "s": {"p": 8080, "h": ["a", "b"]} */
+    0x03, 0x73, 0x00, 0x26, 0x00, 0x00, 0x00, 0x10, 0x70, 0x00, 0x90, 0x1F, 0x00, 0x00,
+    0x04, 0x68, 0x00, 0x17, 0x00, 0x00, 0x00, 0x02, 0x30, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x61, 0x00, 0x02, 0x31, 0x00, 0x02, 0x00, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00,
+    /* "n": null, "t": true, "r": 1.5 */
+    0x0A, 0x6E, 0x00, 0x08, 0x74, 0x00, 0x01, 0x01, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0xF8, 0x3F,
+    /* "l": 2^32 as int64, "e": "" */
+    0x12, 0x6C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02, 0x65, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x00,
+    /* "u": false */
+    0x08, 0x75, 0x00, 0x00, 0x00};
+
+/* UBJSON: each marker the reader takes, and both optimized containers. */
+static const char g_ubjson[] =
+    "{i\1s{i\1pI\x1f\x90i\1h[Si\1aSU\1b]}i\1nZi\1tTi\1fFi\1rd\x3f\xc0\0\0"
+    "i\1RD\x3f\xf1\x99\x99\x99\x99\x99\x9ai\1cCxNi\1l"
+    "l\xff\xff\0\0i\1L"
+    "L\0\0\0\1\0\0\0\0i\1u[$U#i\3\1\2\xff"
+    "i\1#[#i\2ZNFi\1o{$i#i\2i\1x\1i\1y\2i\1b[$T#U\2}";
+
+/* Smile: each kind of token, a shared name and a shared text, and the end mark. */
+static const char g_smile[] =
+    ":)\n\3\xfa\x80s\xfa\x83port\x24\2\xbd\x90\x81hi\xf8\x40x\x80\xc3\xa9\1\xf9\xfb"
+    "\x80n\x21\x80t\x23\x80"
+    "f\x22\x80r\x28\3\x7d\0\0\0"
+    "\x80"
+    "d\x29\0\x3f\x78\x66\x33\x19\x4c\x66\x33\x1a"
+    "\x80l\xe4long\xfc\x80L\x25\1\0\0\0\0\0\x80\x34name\xfc\xc5\xc0\xc3\xa9\x20"
+    "\x80o\xfa\x40\2\xfb\xfb\xff";
+
+/* Ion: a symbol table, a table that joins it, padding, annotations, each type. */
+static const char g_ion[] =
+
+    "\xe0\x01\x00\xea\xe9\x81\x83\xd6\x87\xb4\x81s\x81p\xe9\x81\x83\xd6\x86"
+    "q\x03\x87\xb1\x8f\x01\xff\xde\xae\x8a\xd4\x8b\x22\x1f\x90\x84\xb6!\x01"
+    "\x82hi\x11\x85\x31\x05\x86\x44\x3f\xc0\x00\x00\x87S\xc2\x84\xc9\x88"
+    "q\x0b\x89\xe4\x81\x84!\x07\x81\x0f\x82\x00\x83\xd1\x82\x8a\x10";
+
+/* And one of XML: each element, entities, CDATA, a comment, a document type. */
+static const char g_plist[] =
+    "<?xml version='1.0' encoding='UTF-8'?>\n<!DOCTYPE plist SYSTEM \"a\">\n"
+    "<plist version='1.0'><!-- c --><dict>\n<key>s</key><string>a&lt;&#x41;"
+    "<![CDATA[<b>]]>\r\n</string><key>n</key><array><integer>-0x1F</integer>"
+    "<real>1.5e3</real><real>nan</real><true/><false></false></array>"
+    "<key>d</key><dict/><key>s</key><string/></dict></plist>\n";
+
+/* A binary property list, as Python's plistlib writes it. */
+static const char g_bplist[] =
+    "bplist00\xd4\x01\x02\x03\x04\x05\x0d\x0e\x01QsQrQnQa\xd2\x06\x07\x08"
+    "\x0cQpQt\xa3\x09\x0a\x0b\x10P\x13\xff\xff\xff\xff\xff\xff\xff\xff\x13"
+    "\x00\x00\x01\x00\x00\x00\x00\x00\x09#\x3f\xe0\x00\x00\x00\x00\x00\x00"
+    "a\x00\xe9\x08\x11\x13\x15\x17\x19\x1e \x22&(1:;D\x00\x00\x00\x00\x00"
+    "\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00"
+    "\x00\x00\x00\x00\x00\x00\x00\x00\x00G";
+
+/* Bencode: each kind of value, keys out of order, and a key twice. */
+static const char g_avro[] =
+    "Obj\1\004\024avro.codec\010null\026avro.schema"
+    "\372\004"
+    "{\"type\":\"record\",\"name\":\"R\",\"fields\":[{\"name\":\"a\",\"type\":[\"n"
+    "ull\",\"string\"]},{\"name\":\"m\",\"type\":{\"type\":\"map\",\"values\":{\""
+    "type\":\"array\",\"items\":\"double\"}}},{\"name\":\"e\",\"type\":{\"type\""
+    ":\"enum\",\"name\":\"E\",\"symbols\":[\"x\",\"y\\u00e9\"]}},{\"name\":\"r\","
+    "\"type\""
+    ":[\"null\",\"R\"]},{\"name\":\"b\",\"type\":\"boolean\"},{\"name\":\"i\",\"ty"
+    "pe\":\"int\"}]}"
+    "\0"
+    "0123456789abcdef"
+    "\2\116"
+    "\002\004\150\151\001\050\002\153\004\000\000\000\000\000\000\340\077\000\000\000"
+    "\000\000\000\340\077\000\000\002\002\002\002\161\000\002\000\000\124\001\015"
+    "0123456789abcdef";
+
+static const char g_bencode[] =
+    "d4:name6:edge-15:ports"
+    "li80ei-8443e0:e3:tlsd2:on4:truee4:deepllleee4:name1:xe";
+
+/* HCL: attributes, labelled blocks, one on a line, a list, an object, both heredocs,
+   the templates that are written as they are, and each comment. */
+static const char g_hocon[] =
+    "# c\nname = demo \"a\\u00e9\" 1.5 // c\nn = [1, -2.5e3, true\nnull,]\n"
+    "a.b.\"c d\" : { x = 1 } { y : 2 }\na { b = 3 }\nt = \"\"\"x\"y\"\"\"\"\n"
+    "l = [1] [2, {z = nullx}]\ns { a = 1 }, s = 1, s.b = truefalse\n";
+
+static const char g_kdl[] =
+    "/- kdl-version 2\n// c\nname demo 1.5 0x1F #true #null #inf /-off -0b1_0\n"
+    "srv host=\"a\\u{e9}\\   b\" port=80 \\ // c\n  /-old=1 { tls; port-x +1e3; /-{} "
+    "}\n"
+    "t \"\"\"\n   x\\ty\n     z \\\n\n   \"\"\" #\"r\"q\"#\n/* a /* b */ */ a { b { c "
+    "d=1 } } "
+    "/-{ e }\na 1; a 2; a { x 1 }\nx-y ##\"\"\"\n\"\"\"#\n\"\"\"##\n/-n 1 { o }\n";
+
+static const char g_hcl[] =
+    "# c\nname = \"a\\n\\u00e9$${x}%%{y}\" // c\nn = [1, -2.5e3, true, null,]\n"
+    "o = { a = 1, \"b\" : 2\n c = \"x\" }\nserver \"web\" edge {\n  port = 80\n"
+    "  tls { on = true }\n}\nserver \"db\" {}\n/* c */\n"
+    "t = <<-EOT\n    one\n      two\n    EOT\nu = <<E\nv\nE\n";
+
 /* MessagePack: a map 16 holding a member of each kind the reader takes -
    nested fixmap and fixarray, str 8, nil, the booleans, int 8, uint 32,
    both floats, array 16, map 32 and a negative fixint (X-1). */
@@ -813,13 +1054,23 @@ static const unsigned char g_simple[] = {
     0x02, 0x02, 0x1F, 0x90, 0x03, 0x01, 0x01,      /* port, on */
     0x07, 0x04, 0x01, 0x02, 'o',  'k'};            /* inner */
 
+/* A document under each layout of fz_free, the layout's number first. */
+static const unsigned char g_free[FZ_FREE][24] = {
+    {0, 1, 0, 0, 2, 0, 0, 7, 1, 2, 0, 0, 1, 0, 0, 'x'},
+    {1, 2, 1, 7, 1, 3, 2, 'a', 'b', 'c', 6, 5, 1, 3, 9, 1, 3, 8, 0, 0},
+    {2, 1, 7, 1, 2, 0, 4, 1, 2, 3, 3, 0, 3, 9, 1, 0, 3, 8, 1, 0},
+    {3, 1, 7, 1, 2, 3, 'a', 'b', 'c', 5, 7, 1, 7, 1, 3, 9, 3, 8},
+    {4, 0x22, 1, 7, 0x43, 'a', 'b', 'c', 0xA7, 0x61, 9, 0x61, 8, 0x22, 1, 0}};
+static const size_t g_free_n[FZ_FREE] = {16u, 20u, 20u, 18u, 16u};
+
 static const char* const g_env = "# comment\n"
                                  "export SERVER__PORT=8080\n"
                                  "SERVER__HOST=\"0.0.0.0\"\n"
                                  "EMPTY=\n";
 
-#define ROUNDS 4000
-#define FILE_ROUNDS 400 /* these touch the disk, so fewer */
+#define ROUNDS g_rounds
+static int g_rounds = 4000; /* a quarter of it under Valgrind, sixty times slower */
+#define FILE_ROUNDS 400     /* these touch the disk, so fewer */
 
 static void fuzz_text(const char* name, const char* corpus, int is_ini) {
     static blob v;
@@ -903,10 +1154,24 @@ static void fuzz_from_nothing(void) {
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
         feed_codec("msgpack", &v);
+        feed_codec("bson", &v);
+        feed_codec("ubjson", &v);
+        feed_codec("smile", &v);
+        feed_codec("ion", &v);
+        feed_codec("bencode", &v);
+        feed_codec("avro", &v);
+        feed_codec("hcl", &v);
+        feed_codec("hocon", &v);
+        feed_codec("kdl", &v);
+        feed_codec("bplist", &v);
+        feed_codec("plist", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
         feed_tlv(fz_simple(), &v);
+        feed_free(&v);
+        feed_protobuf(&v);
+        feed_schema(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -923,15 +1188,64 @@ static void fuzz_from_nothing(void) {
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
         feed_codec("msgpack", &v);
+        feed_codec("bson", &v);
+        feed_codec("ubjson", &v);
+        feed_codec("smile", &v);
+        feed_codec("ion", &v);
+        feed_codec("bencode", &v);
+        feed_codec("avro", &v);
+        feed_codec("hcl", &v);
+        feed_codec("hocon", &v);
+        feed_codec("kdl", &v);
+        feed_codec("bplist", &v);
+        feed_codec("plist", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_tlv(fz_der(), &v);
         feed_tlv(fz_simple(), &v);
+        feed_free(&v);
+        feed_protobuf(&v);
+        feed_schema(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
     }
 }
+
+#if CF_WITH_PROTOBUF
+/* The schema with a few of its bytes changed, or cut short. */
+static void fuzz_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof pv_schema;
+        memcpy(v.b, pv_schema, v.n);
+        for (; k > 0u; --k) {
+            v.b[pick(sizeof pv_schema)] = (char)(next() & 0xFF);
+        }
+        if (pick(8) == 0u) {
+            v.n = pick(sizeof pv_schema);
+        }
+        feed_schema(&v);
+    }
+}
+#endif
+
+#if CF_WITH_UBJSON
+/* An array of 60000 times true, in twelve bytes. */
+static void fuzz_bare_items(void) {
+    static const char doc[] = {'{', 'i', '\1', 'a',    '[',    '$',
+                               'T', '#', 'I',  '\xEA', '\x60', '}'};
+    static blob       v;
+
+    memcpy(v.b, doc, sizeof doc);
+    v.n = sizeof doc;
+    feed_codec("ubjson", &v);
+}
+#endif
 
 static void fuzz_files(const char* corpus) {
     static blob v;
@@ -1023,9 +1337,14 @@ static const char g_bad_ini[]        = "[server]\nname = caf\xE9\n";
 static const char g_bad_toml[]       = "[server]\nname = \"caf\xE9\"\n";
 static const char g_bad_yaml[]       = "server:\n  name: caf\xE9\n";
 static const char g_bad_properties[] = "server.name = caf\xE9\n";
+static const char g_bad_hcl[]        = "name = \"caf\xE9\"\n";
+static const char g_bad_hocon[]      = "name = caf\xE9\n";
+static const char g_bad_kdl[]        = "name \"caf\xE9\"\n";
 static const char g_bad_env[]        = "APP_NAME=caf\xE9\n";
 
 int main(void) {
+    int i;
+
     static const char argv_seed[] = "--server.port=8080 --no-tls -p 1 @none";
 
     write_seed("seed_json", g_json, strlen(g_json));
@@ -1050,10 +1369,36 @@ int main(void) {
     write_seed("seed_dotenv_space", g_space_env, sizeof g_space_env - 1);
     write_seed("seed_cbor", (const char*)g_cbor, sizeof g_cbor);
     write_seed("seed_msgpack", (const char*)g_msgpack, sizeof g_msgpack);
+    write_seed("seed_bson", (const char*)g_bson, sizeof g_bson);
+    write_seed("seed_ubjson", g_ubjson, sizeof g_ubjson - 1u);
+    write_seed("seed_smile", g_smile, sizeof g_smile - 1u);
+    write_seed("seed_ion", g_ion, sizeof g_ion - 1u);
+    write_seed("seed_bencode", g_bencode, sizeof g_bencode - 1u);
+    write_seed("seed_avro", g_avro, sizeof g_avro - 1u);
+    write_seed("seed_hcl", g_hcl, sizeof g_hcl - 1u);
+    write_seed("seed_hocon", g_hocon, sizeof g_hocon - 1u);
+    write_seed("seed_kdl", g_kdl, sizeof g_kdl - 1u);
+    write_seed("seed_bplist", g_bplist, sizeof g_bplist - 1u);
+    write_seed("seed_plist", g_plist, sizeof g_plist - 1u);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_der", (const char*)g_der, sizeof g_der);
     write_seed("seed_simple", (const char*)g_simple, sizeof g_simple);
+    for (i = 0; i < FZ_FREE; ++i) {
+        char name[24];
+
+        cf_fmt(name, sizeof name, "seed_free_%d", i);
+        write_seed(name, (const char*)g_free[i], g_free_n[i]);
+    }
+#if CF_WITH_PROTOBUF
+    write_seed("seed_protobuf_set", (const char*)pv_schema, sizeof pv_schema);
+    for (i = 0; i < PV_VECTORS; ++i) {
+        char name[24];
+
+        cf_fmt(name, sizeof name, "seed_protobuf_%d", i);
+        write_seed(name, (const char*)pv_vectors[i].p, pv_vectors[i].n);
+    }
+#endif
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1066,6 +1411,9 @@ int main(void) {
     write_seed("seed_toml_utf8", g_bad_toml, strlen(g_bad_toml));
     write_seed("seed_yaml_utf8", g_bad_yaml, strlen(g_bad_yaml));
     write_seed("seed_properties_utf8", g_bad_properties, strlen(g_bad_properties));
+    write_seed("seed_hcl_utf8", g_bad_hcl, strlen(g_bad_hcl));
+    write_seed("seed_hocon_utf8", g_bad_hocon, strlen(g_bad_hocon));
+    write_seed("seed_kdl_utf8", g_bad_kdl, strlen(g_bad_kdl));
     write_seed("seed_dotenv_utf8", g_bad_env, strlen(g_bad_env));
 #if CF_WITH_IMAGE
     {
@@ -1082,7 +1430,13 @@ int main(void) {
 #elif !defined(CF_LIBFUZZER)
 
 int main(int argc, char** argv) {
+    int i;
+
     cf_u64 s = 20260913;
+
+    if (getenv("CF_UNDER_VALGRIND") != NULL) {
+        g_rounds /= 4;
+    }
 
     /* A failing seed is the bug report, so it can be given back. */
     if (argc > 1) {
@@ -1115,12 +1469,48 @@ int main(int argc, char** argv) {
     fuzz_text(NULL, g_space_env, -1);
     fuzz_bytes(cf_codec_by_name("cbor"), g_cbor, sizeof g_cbor);
     fuzz_bytes(cf_codec_by_name("msgpack"), g_msgpack, sizeof g_msgpack);
+    fuzz_bytes(cf_codec_by_name("bson"), g_bson, sizeof g_bson);
+    fuzz_bytes(cf_codec_by_name("ubjson"), (const unsigned char*)g_ubjson,
+               sizeof g_ubjson - 1u);
+    fuzz_bytes(cf_codec_by_name("smile"), (const unsigned char*)g_smile,
+               sizeof g_smile - 1u);
+    fuzz_bytes(cf_codec_by_name("ion"), (const unsigned char*)g_ion, sizeof g_ion - 1u);
+    fuzz_bytes(cf_codec_by_name("bencode"), (const unsigned char*)g_bencode,
+               sizeof g_bencode - 1u);
+    fuzz_bytes(cf_codec_by_name("avro"), (const unsigned char*)g_avro,
+               sizeof g_avro - 1u);
+    fuzz_bytes(cf_codec_by_name("hcl"), (const unsigned char*)g_hcl, sizeof g_hcl - 1u);
+    fuzz_bytes(cf_codec_by_name("hocon"), (const unsigned char*)g_hocon,
+               sizeof g_hocon - 1u);
+    fuzz_bytes(cf_codec_by_name("kdl"), (const unsigned char*)g_kdl, sizeof g_kdl - 1u);
+    fuzz_bytes(cf_codec_by_name("bplist"), (const unsigned char*)g_bplist,
+               sizeof g_bplist - 1u);
+    fuzz_bytes(cf_codec_by_name("plist"), (const unsigned char*)g_plist,
+               sizeof g_plist - 1u);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
+#if CF_WITH_AVRO && CF_WITH_REAL
+    seed_reads(cf_codec_by_name("avro"), (const unsigned char*)g_avro,
+               sizeof g_avro - 1u, "the Avro seed reads");
+#endif
     seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");
     seed_reads(fz_simple(), g_simple, sizeof g_simple, "the SIMPLE-TLV seed reads");
     fuzz_bytes(fz_der(), g_der, sizeof g_der);
     fuzz_bytes(fz_simple(), g_simple, sizeof g_simple);
+    for (i = 0; i < FZ_FREE; ++i) {
+        seed_reads(fz_free((unsigned)i), &g_free[i][1], g_free_n[i] - 1u,
+                   "a seed of the freedoms reads");
+        fuzz_bytes(fz_free((unsigned)i), &g_free[i][1], g_free_n[i] - 1u);
+    }
+#if CF_WITH_PROTOBUF
+    for (i = 0; i < PV_VECTORS; ++i) {
+        fuzz_bytes(fz_protobuf(i % 2), pv_vectors[i].p, pv_vectors[i].n);
+    }
+    fuzz_schema();
+#endif
+#if CF_WITH_UBJSON
+    fuzz_bare_items();
+#endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE
     fuzz_image();

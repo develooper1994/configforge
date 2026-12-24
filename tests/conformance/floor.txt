@@ -27,6 +27,40 @@ msgpack 192 7
 msgpack-values 188
 # one document from the msgpack package, where it is installed
 msgpack-reference 1
+# BSON (D-142): the bson-corpus of the MongoDB specifications, read or refused by
+# name for the model; the malformed refused; and read to the values it states.
+bson 52 75
+bson-values 52
+# one document from the bson package, where it is installed
+bson-reference 1
+# UBJSON (D-142) has no corpus: three documents from the ubjson package, where it is
+# installed
+ubjson-values 3
+# Amazon Ion (D-142): amazon-ion/ion-tests' binary files, each put in a list in a
+# struct, and the values that the amazon.ion package reads of them, where installed
+ion 48 96
+ion-values 49
+# four documents from the bencode.py package, where it is installed (D-142)
+bencode-values 4
+# three documents from Python's plistlib, each binary and in XML (D-143)
+plist-values 6
+# hashicorp/hcl's own documents (D-144), and values that its reader read (hcl_values.json)
+hcl 20 3
+hcl-values 49
+# lightbend/config's own documents (D-145), its equiv files, and values that it read
+# (hocon_values.json)
+hocon 115 82
+hocon-equiv 11
+hocon-values 60
+# kdl-org/kdl's own cases (D-146), each as the canonical form expected of it, and values
+# that @bgotink/kdl read (kdl_values.json)
+kdl 192 95
+kdl-equiv 192
+kdl-values 60
+# Avro (D-148): the documents that fastavro wrote (tests/conformance/avro_values.json)
+# and those of INVALID_AVRO, then their values.
+avro 8 15
+avro-values 8
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
@@ -39,12 +73,18 @@ toml-values 218
 # and JSON5 because their suites are mostly lone values and lists, which
 # are no configuration, and a JSON5 file that is also JSON is taken as JSON.
 # CBOR's are nearly all lone values; its maps are taken (D-91). MessagePack
-# is never detected from content (D-141), so its count is 0 by design.
+# and BSON are never detected from content (D-141, D-142): 0 by design.
 detect-json 11 95
 detect-json5 12 83
 detect-toml 199 218
 detect-yaml 109 122
 detect-cbor 4 68
 detect-msgpack 0 192
+detect-bson 0 52
+detect-ion 48 48
+detect-hcl 0 20
+detect-hocon 0 115
+detect-kdl 0 192
+detect-avro 8 8
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
 properties-java 60 60

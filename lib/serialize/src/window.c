@@ -353,13 +353,11 @@ void cfi_view_fill(cfi_view* v, cf_u64 n) {
 }
 
 cf_bool cfi_view_ended(cfi_view* v) {
-    if (cfi_streamed(v->w)) {
-        if (cfi_window_failed(v->w)) {
-            return CF_FALSE;
-        }
-        v->cut   = CF_TRUE;
-        v->total = cfi_view_at(v) + cfi_view_left(v);
+    if (cfi_streamed(v->w) && cfi_window_failed(v->w)) {
+        return CF_FALSE;
     }
+    v->cut   = CF_TRUE;
+    v->total = cfi_view_at(v) + cfi_view_left(v);
     return CF_TRUE;
 }
 

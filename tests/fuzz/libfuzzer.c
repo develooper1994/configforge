@@ -77,6 +77,34 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
             }
         }
     }
+#elif CF_FUZZ_TARGET == 19
+    feed_codec("bson", &v);
+#elif CF_FUZZ_TARGET == 20
+    feed_codec("ubjson", &v);
+#elif CF_FUZZ_TARGET == 21
+    feed_codec("smile", &v);
+#elif CF_FUZZ_TARGET == 22
+    feed_codec("ion", &v);
+#elif CF_FUZZ_TARGET == 23
+    feed_codec("bencode", &v);
+#elif CF_FUZZ_TARGET == 24
+    feed_codec("bplist", &v);
+#elif CF_FUZZ_TARGET == 25
+    feed_codec("plist", &v);
+#elif CF_FUZZ_TARGET == 26
+    feed_codec("hcl", &v);
+#elif CF_FUZZ_TARGET == 27
+    feed_codec("hocon", &v);
+#elif CF_FUZZ_TARGET == 28
+    feed_codec("kdl", &v);
+#elif CF_FUZZ_TARGET == 29
+    feed_free(&v);
+#elif CF_FUZZ_TARGET == 30
+    feed_codec("avro", &v);
+#elif CF_FUZZ_TARGET == 31
+    feed_protobuf(&v);
+#elif CF_FUZZ_TARGET == 32
+    feed_schema(&v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

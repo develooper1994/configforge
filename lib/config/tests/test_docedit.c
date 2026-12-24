@@ -314,7 +314,8 @@ static void test_refused(void) {
 #endif
 }
 
-#if CF_WITH_JSON && (CF_WITH_CBOR || CF_WITH_MSGPACK)
+#if CF_WITH_JSON && (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_BSON ||                \
+                     CF_WITH_UBJSON || CF_WITH_SMILE)
 
 /* `json` as a document of the format `to`, or from it, in `ar`. */
 static cf_blob turned(const char* from, const char* to, const cf_blob* in,
@@ -1340,6 +1341,15 @@ int main(void) {
 #endif
 #if CF_WITH_JSON && CF_WITH_MSGPACK
     test_rewritten("msgpack");
+#endif
+#if CF_WITH_JSON && CF_WITH_BSON
+    test_rewritten("bson");
+#endif
+#if CF_WITH_JSON && CF_WITH_UBJSON
+    test_rewritten("ubjson");
+#endif
+#if CF_WITH_JSON && CF_WITH_SMILE
+    test_rewritten("smile");
 #endif
 #if CF_WITH_JSON
     test_json();

@@ -30,6 +30,21 @@ endfunction()
 
 rust_expect(tier0 ${CMAKE_CURRENT_BINARY_DIR}/tier0-run "tls=off")
 
+# The program's own struct in one call; an argument has no separator in it.
+set(settings_args
+    "-E|||env|||CARGO_TARGET_DIR=${target}|||SETTINGS_TOKEN=hunter2|||${CARGO_EXE}"
+    "|||run|||--locked|||--quiet|||--manifest-path|||${manifest}|||--example"
+    "|||settings|||--|||--server.timeout=2m")
+string(REPLACE ";" "" settings_args "${settings_args}")
+add_test(
+  NAME example.settings_rust
+  COMMAND
+    ${CMAKE_COMMAND} -DEXE=${CMAKE_COMMAND} "-DARGS=${settings_args}"
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tier0-run
+    "-DEXPECT=token: <secret>|||port: 8080, timeout: 120s|||log: Info, workers: None"
+    -P ${CF_EXAMPLE_EXPECT})
+set_tests_properties(example.settings_rust PROPERTIES RUN_SERIAL TRUE)
+
 # Tie the entire output to the corresponding tested guide.
 set(start_args
     "-E|||env|||CARGO_TARGET_DIR=${target}|||${CARGO_EXE}|||run|||--locked"
@@ -111,4 +126,8 @@ rust_expect(
 add_test(NAME rust.cargo_test
          COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${target}
                  ${CARGO_EXE} test --locked --quiet --manifest-path ${manifest})
-set_tests_properties(rust.cargo_test PROPERTIES RUN_SERIAL TRUE)
+add_test(
+  NAME rust.cargo_test_serde
+  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${target} ${CARGO_EXE} test --locked
+          --quiet --features serde --manifest-path ${manifest})
+set_tests_properties(rust.cargo_test rust.cargo_test_serde PROPERTIES RUN_SERIAL TRUE)

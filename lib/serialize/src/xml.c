@@ -34,6 +34,7 @@
  * nothing outside its arenas, and expat allocates for itself anyway.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"

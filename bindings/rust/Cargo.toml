@@ -1,6 +1,6 @@
 [package]
 name = "configforge"
-version = "2.4.1"
+version = "2.5.0"
 edition = "2021"
 license = "Zlib"
 authors = ["Mustafa Selçuk Çağlar"]
@@ -11,15 +11,29 @@ repository = "https://github.com/develooper1994/configforge"
 readme = "README.md"
 include = ["src/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "native/**", "examples/**"]
 
-# No dependencies. One build dependency, cc, which compiles the library's
+# No dependency that is not asked for: serde is one with the feature of its
+# name (D-256). One build dependency, cc, which compiles the library's
 # C sources (build.rs): cargo builds the crate as any Rust crate with C in
-# it is built, and Cargo.lock pins cc and its checksum. Build with --locked.
+# it is built, and Cargo.lock pins every version and its checksum. Build
+# with --locked.
 # scripts/release/package_rust.cmake stages the C sources and the examples
 # inside the crate before cargo packages it.
 [dependencies]
+serde = { version = "1.0", default-features = false, features = ["std"], optional = true }
+
+[features]
+# Config::deserialize, for any type serde can fill.
+serde = ["dep:serde"]
+
+[dev-dependencies]
+serde = { version = "1.0", features = ["derive"] }
 
 [build-dependencies]
 cc = "1.2"
+
+# The error is by value, with its members public: a promise since 1.0.
+[lints.clippy]
+result_large_err = "allow"
 
 [lib]
 path = "src/lib.rs"
@@ -57,3 +71,7 @@ path = "../../examples/rust/flags.rs"
 [[example]]
 name = "live"
 path = "../../examples/rust/live.rs"
+
+[[example]]
+name = "settings"
+path = "../../examples/rust/settings.rs"

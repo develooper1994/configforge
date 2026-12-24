@@ -4,6 +4,25 @@ The package `configforge` builds, resolves, reads and explains a
 configuration. It is the C library compiled into the package by cgo
 (D-171), so a Go program gets the same answers and refusals as C.
 
+The shortest way is a struct and one call:
+
+```go
+type Settings struct {
+	Token   string        `cf:",secret"` // no default: required
+	Port    uint16        `cf:",min=1" default:"8080" doc:"where to listen"`
+	Timeout time.Duration `default:"30s"`
+	Workers *int          `cf:",min=1,max=64"` // nil when unset
+}
+
+var s Settings
+if err := configforge.Load(&s, "myapp"); err != nil { // --port=9000, MYAPP_PORT
+	log.Fatal(err)
+}
+```
+
+`go doc configforge.Load` says every tag. With a builder and a
+configuration that is kept:
+
 ```go
 import configforge "github.com/develooper1994/configforge/bindings/go"
 
@@ -23,14 +42,17 @@ why, _ := cfg.Explain("server.port")
 
 - **Builder:** `New`, `App`, `Cli`, `Env`, `File`, `Memory`, `DefineBool`,
   `DefineInt`, `DefineText`, `DefineReal`, `Schema`, `SchemaFile`,
-  `Unknown`, then `Create`, which spends the builder whatever happens.
-- **Config:** `Int`, `Bool`, `Real`, `Text`, `Has`, `Explain`, `Close`.
+  `Unknown`, `DefineStruct`, then `Create`, which spends the builder whatever happens.
+- **Config:** `Int`, `Bool`, `Real`, `Text`, `Has`, `Explain`, `Where`, `Fill`,
+  `Close`, and the functions `Get[T]` and `GetOr[T]`.
   Safe for concurrent use. After `Close` every method returns `ErrClosed`;
   a finalizer frees a configuration that was never closed.
+- **A struct:** `Load`, `LoadFrom`, or `DefineStruct` and `Fill`.
 - **Error:** `Code`, `Name`, `Key`, `Source`, `Reason`, `Line`, `Col`,
   and the library's message as `Error()`. The binding adds two of its
   own, with `Code` -1: `ErrClosed`, and `"argument"` for a `Memory` value
-  that is not a string, bool, int, int64 or float64.
+  that is not a string, bool, int, int64 or float64, or a struct that cannot be a
+  contract. `errors.Is(err, ErrMissing)` is true for a key with no value.
 
 ## Building
 

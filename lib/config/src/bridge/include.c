@@ -801,7 +801,7 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
     ad.sink.reserve_work = ad_work;
     ad.sink.key_limit    = ad.up->key_limit;
     ad.sink.number       = ad_number;
-    ad.sink.numbers      = cfi_sink_numbers(ad.up);
+    ad.sink.numbers      = cfi_sink_numbers(ad.up) | CF_SINK_TEXT_LENT;
 
     cf_error_clear(&inc->derr);
     ok = cfi_flatten_read(f->ks, codec, text, &ad.sink, &inc->derr, bytes);

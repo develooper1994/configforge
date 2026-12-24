@@ -800,8 +800,22 @@ static fl_toml_route flatten_toml_route(const cf_codec* codec, const cf_blob* bl
 }
 #endif
 
+/* The flattener's own sink copies by length, and may be given a document's own bytes.
+   It is said here and not in cf_flatten_init: a program may copy that sink and put a
+   scalar of its own in, which looks for a NUL. */
+static const cf_doc_sink* fl_lent(const cf_doc_sink* sink, cf_doc_sink* own) {
+    if ((sink == NULL) || (sink->scalar != fl_scalar) || (sink->number != fl_number)) {
+        return sink;
+    }
+    *own = *sink;
+    own->numbers |= CF_SINK_TEXT_LENT;
+    return own;
+}
+
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
-                         const cf_doc_sink* sink, cf_error* err, cf_arena* scratch) {
+                         const cf_doc_sink* given, cf_error* err, cf_arena* scratch) {
+    cf_doc_sink        own;
+    const cf_doc_sink* sink = fl_lent(given, &own);
 #if CF_WITH_TOML
     fl_toml_route route = flatten_toml_route(codec, blob, scratch);
     cf_bool       ok    = CF_FALSE;
@@ -850,6 +864,21 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
 #if CF_WITH_MSGPACK
         if (codec == cf_codec_by_name("msgpack")) {
             return cfi_msgpack_decode_writeback(blob, sink, err);
+        }
+#endif
+#if CF_WITH_BSON
+        if (codec == cf_codec_by_name("bson")) {
+            return cfi_bson_decode_writeback(blob, sink, err);
+        }
+#endif
+#if CF_WITH_UBJSON
+        if (codec == cf_codec_by_name("ubjson")) {
+            return cfi_ubjson_decode_writeback(blob, sink, err);
+        }
+#endif
+#if CF_WITH_SMILE
+        if (codec == cf_codec_by_name("smile")) {
+            return cfi_smile_decode_writeback(blob, sink, err);
         }
 #endif
     }
@@ -951,8 +980,9 @@ static size_t fl_metered_read(void* ctx, char* buf, size_t cap, cf_error* err) {
 
 cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed* in,
                                   cf_arena* work, const char* path, cf_error* err) {
-    fl_metered m;
-    cf_bool    ok;
+    fl_metered  m;
+    cf_doc_sink own;
+    cf_bool     ok;
 
     m.feed.size = sizeof m.feed;
     m.feed.read = fl_metered_read;
@@ -964,8 +994,8 @@ cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed*
     cf_flatten_budget(f, 0);
     fl_meter(&m, 0);
     f->work = work;
-    ok      = cf_codec_decode_stream(codec, &m.feed, cf_flatten_sink(f), err);
-    ok      = flatten_verdict(f, ok, m.n, m.tighter, path, err);
+    ok = cf_codec_decode_stream(codec, &m.feed, fl_lent(cf_flatten_sink(f), &own), err);
+    ok = flatten_verdict(f, ok, m.n, m.tighter, path, err);
     f->work = NULL;
     return ok;
 }

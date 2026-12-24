@@ -8,6 +8,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The trimming and AOT analyzers come in a package of the SDK's own version,
+         which a lock file cannot name for every SDK: asked for by dotnet.trim. -->
+    <IsAotCompatible Condition="'$(CheckTrimming)' == 'true'">true</IsAotCompatible>
+    <NuGetLockFilePath Condition="'$(CheckTrimming)' == 'true'">$(ArtifactsPath)/$(MSBuildProjectName).lock.json</NuGetLockFilePath>
     <RootNamespace>ConfigForge</RootNamespace>
     <PackageId>ConfigForge</PackageId>
     <Description>ConfigForge for .NET: P/Invoke over the C library's shared build.</Description>

@@ -15,6 +15,11 @@
 # name (lib/serialize/src/xml.c:1-40, D-23). Those refusals are every
 # cf-refuses rule below that is not a limit: a document libxml2 reads as
 # well-formed is not one this reader maps onto keys.
+#
+# One difference has no rule here, for its message says too little: a name with
+# a letter that XML 1.0's fifth edition allows and its fourth, expat's, does not
+# (U+07C7 in `<?pi...?>`, found by the fuzzer, 2026-12-24). xmldiff.c looks for it:
+# with an ASCII letter in the place of each, the document has to be read.
 cf-refuses	a DOCTYPE is not read	ConfigForge is right to refuse what its design refuses (D-23): "entities and external references are how XML configuration gets attacked, and configuration needs neither"; a DOCTYPE is well-formed XML (XML 1.0 2.8) and libxml2 reads it without loading anything (XML_PARSE_NONET, no DTD loading, no entity substitution)
 cf-refuses	namespaces are not in the XML this library reads	ConfigForge is right to refuse what its design refuses (D-23): "a key has no room for a prefix"; a prefixed name is well-formed under Namespaces in XML and libxml2 reads it
 cf-refuses	text beside child elements	ConfigForge is right to refuse what its design refuses (D-23): mixed content, "an element holds a value or settings, not both", has no key; it is well-formed XML (XML 1.0 3.2.2) and libxml2 reads it
