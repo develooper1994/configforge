@@ -2180,6 +2180,7 @@ static void tally_sink(cf_doc_sink* sink, tally* t) {
     sink->ctx          = t;
     sink->reserve_text = t_text;
     sink->reserve_work = t_work;
+    sink->numbers      = CF_SINK_TEXT_LENT;
 }
 
 static int run_doc(const char* name, size_t mib) {

@@ -180,6 +180,14 @@ CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
  * where position is the name.
  * ------------------------------------------------------------------ */
 
+/* A bit of cf_doc_sink.numbers: the sink goes by the length of a text and
+   of a name and needs no NUL after either, so that a reader may hand it
+   the document's own bytes of a string that holds no escape. Without it
+   the JSON, JSON5 and TOML readers copy each string and end it with a
+   NUL; the other readers never promised one. cf_compose takes the bit away
+   above a filter, whose callbacks may not know it. (2.5, D-149) */
+#define CF_SINK_TEXT_LENT 0x100u
+
 /* Zero-initialize a reader's sink before filling its callbacks and
    `size`. A later member is called only when `size` reaches past it.
    Encoders fill only the 1.0 prefix: an older caller may have supplied
@@ -196,7 +204,8 @@ typedef struct cf_doc_sink {
     /* Optional reader workspace, including room for a trailing NUL.
        The buffer must survive until scalar returns; the next call may
        reuse it. NULL reports exhaustion. Without this callback, the
-       built-in JSON/TOML readers refuse strings over 255 bytes. The
+       built-in JSON/TOML readers refuse strings over 255 bytes, except
+       those a sink with CF_SINK_TEXT_LENT takes where they lie. The
        configuration loader supplies it from the caller's arena. */
     char* (*reserve_text)(void* ctx, size_t n);
 
@@ -230,7 +239,8 @@ typedef struct cf_doc_sink {
        zeroed default, is a real too small for a double read as zero, and
        TOML's and YAML's infinities and NaN and a number past the range
        not taken as numbers. With CF_NUMBERS_TEXT a reader hands such a
-       number to `number` as a text value, its literal. (2.2, D-241) */
+       number to `number` as a text value, its literal. (2.2, D-241)
+       CF_SINK_TEXT_LENT is a bit of this word too. (2.5) */
     unsigned numbers;
 } cf_doc_sink;
 

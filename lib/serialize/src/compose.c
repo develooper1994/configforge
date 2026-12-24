@@ -163,14 +163,15 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
            to its scalar, never to the lower sink with the filter's context. */
         frame.up.number = NULL;
     }
-    top.size         = sizeof top;
-    top.ctx          = &frame;
-    top.begin_table  = compose_table;
-    top.begin_array  = compose_array;
-    top.scalar       = compose_scalar;
-    top.end          = compose_end;
-    top.number       = compose_number;
-    top.numbers      = cfi_sink_numbers(down);
+    top.size        = sizeof top;
+    top.ctx         = &frame;
+    top.begin_table = compose_table;
+    top.begin_array = compose_array;
+    top.scalar      = compose_scalar;
+    top.end         = compose_end;
+    top.number      = compose_number;
+    /* A filter's callbacks may look for the NUL after a text. */
+    top.numbers      = cfi_sink_numbers(down) & ~CF_SINK_TEXT_LENT;
     top.reserve_text = cfi_doc_sink_has_text(&frame.up) || cfi_doc_sink_has_text(down)
                            ? compose_text
                            : NULL;

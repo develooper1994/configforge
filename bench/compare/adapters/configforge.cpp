@@ -124,6 +124,9 @@ bool run(const char* format, const char* p, size_t n, bool work, Touch& t) {
     g_ctx.depth       = 0;
     sink.ctx          = &g_ctx;
     sink.reserve_text = reserve_text;
+#ifdef CF_SINK_TEXT_LENT
+    sink.numbers = CF_SINK_TEXT_LENT;
+#endif
     if (work)
         sink.reserve_work = reserve_work;
     bool ok = cf_codec_decode(codec, &blob, &sink, &err) != 0;

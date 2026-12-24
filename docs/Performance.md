@@ -176,6 +176,31 @@ KDL's reader looks at every byte twice, because a few characters may not stand
 in a document even in a comment. `cf_bench docs <format>` measures again;
 `cf_bench docs-same` checks that every format says the same.
 
+### Text in place (X-17)
+
+Instructions per byte of a 1 MiB document of the comparison's, GCC 13.3, before
+and after JSON's and TOML's readers hand a plain string over where it lies, to
+a sink that sets `CF_SINK_TEXT_LENT`; the
+last two columns are the change with GCC and with Clang 18.1.
+
+| Document | Before | After | GCC | Clang |
+| -------- | ------ | ----- | --- | ----- |
+| JSON `mixed` | 133.7 | 120.1 | -10.2% | -10.3% |
+| JSON `records` | 47.0 | 44.8 | -4.7% | -4.9% |
+| JSON `table-wide` | 116.8 | 103.4 | -11.4% | -11.3% |
+| JSON `strings-plain` | 12.8 | 12.5 | -2.8% | -3.4% |
+| JSON `strings-escape` | 219.4 | 219.0 | -0.2% | -0.2% |
+| JSON `numbers-edge` | 398.9 | 398.9 | 0.0% | 0.0% |
+| TOML `mixed` | 208.6 | 195.0 | -6.5% | -6.5% |
+| TOML `records` | 68.9 | 54.2 | -21.4% | -22.2% |
+| TOML `strings-plain` | 23.5 | 13.8 | -41.0% | -40.4% |
+| TOML `strings-utf8` | 154.3 | 50.1 | -67.6% | -71.2% |
+| TOML `strings-escape` | 202.6 | 202.8 | +0.1% | -1.7% |
+| TOML `numbers-edge` | 434.7 | 434.8 | 0.0% | 0.0% |
+
+YAML's quoted strings were tried the same way and gained 1%; that change was
+taken back.
+
 ### Baseline, before any change (P-1)
 
 | | |
@@ -863,7 +888,7 @@ Each library's sources are compiled by this project's compiler with one set of f
 
 | Library | Version | Commit | Licence | Reads | Settings |
 | ------- | ------- | ------ | ------- | ----- | -------- |
-| ConfigForge | this tree | - | MIT | JSON, YAML, TOML, CBOR, INI, XML | cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), XML through expat (D-23). |
+| ConfigForge | this tree | - | MIT | JSON, YAML, TOML, CBOR, INI, XML, MessagePack, BSON, UBJSON, Smile, Bencode, property list, binary, Ion, Avro, HCL, HOCON, KDL, property list, XML | cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), XML through expat (D-23). |
 | [yyjson](https://github.com/ibireme/yyjson) | 0.13.0 | `6447536015f3` | MIT | JSON | yyjson_read with no flag: it validates structure and UTF-8, and reads a copy of the input. Strict and loose are the same: the library has no option that checks more. |
 | [simdjson](https://github.com/simdjson/simdjson) | v5.0.5 | `9c003534b1be` | Apache-2.0 OR MIT | JSON | The runtime-dispatched kernel it picks, padded input, one parser reused between documents (its documented fast path). dom::parser, and ondemand::parser, which is lazy: the adapter touches every value, so the work is equal. UTF-8 is always validated; no option checks more. |
 | [RapidJSON](https://github.com/Tencent/rapidjson) | commit of 2025-02-05 | `24b5e7a8b27f` | MIT | JSON | Document::Parse over the bytes and their length. `rapidjson`: kParseValidateEncodingFlag in strict mode (ConfigForge refuses invalid UTF-8 from A-5 on, D-108), the default flags in loose; `rapidjson-nocheck`: the default flags (kParseDefaultFlags), which do not check the encoding. No SSE define in `shipped` (a generic target); RAPIDJSON_SSE42 in `native`. |

@@ -730,53 +730,54 @@
 - flatten_ordered 725-766
 - enum fl_toml_route 768-773
 - flatten_toml_route 775-800
-- cfi_flatten_read 803-835
-- flatten_decode_as 840-875
-- flatten_verdict 880-916
-- flatten_decode_to 918-933
-- struct fl_metered 938-944
-- fl_meter 946-955
-- fl_metered_read 957-965
-- cfi_flatten_decode_stream 967-986
-- cf_flatten_decode 989-992
-- struct fl_empty_table 996-1000
-- struct fl_override 1002-1010
-- fl_override_child 1012-1026
-- fl_override_table 1028-1031
-- fl_override_array 1033-1036
-- fl_override_scalar 1038-1044
-- fl_override_number 1046-1058
-- fl_override_text 1060-1062
-- fl_override_work 1064-1066
-- fl_override_end 1068-1099
-- override_check_tables 1101-1124
-- cfi_flatten_decode_overrides 1126-1164
-- all_digits 1204-1215
-- seg_len 1218-1225
-- count_value 1232-1246
-- index_value 1252-1267
-- group_is_array 1296-1350
-- cfi_ks_is_array 1352-1365
-- struct emit_ctx 1367-1371
-- included 1373-1381
-- override_array 1386-1402
-- emit_is_array 1404-1408
-- emit_textual 1410-1416
-- any_included 1421-1430
-- run_end 1434-1449
-- fl_key_fail 1461-1469
-- emit_refused 1473-1491
-- too_deep 1493-1496
-- emit_group 1510-1547
-- emit_table 1549-1622
-- emit_array 1627-1681
-- cf_doc_emit 1683-1685
-- doc_emit_where 1687-1708
-- cf_doc_emit_where 1710-1713
-- cfi_doc_emit_overrides 1716-1719
-- cf_doc_emit 1724-1726
-- cf_doc_emit_where 1728-1736
-- cfi_ks_is_array 1738-1743
+- fl_lent 806-813
+- cfi_flatten_read 815-849
+- flatten_decode_as 854-889
+- flatten_verdict 894-930
+- flatten_decode_to 932-947
+- struct fl_metered 952-958
+- fl_meter 960-969
+- fl_metered_read 971-979
+- cfi_flatten_decode_stream 981-1001
+- cf_flatten_decode 1004-1007
+- struct fl_empty_table 1011-1015
+- struct fl_override 1017-1025
+- fl_override_child 1027-1041
+- fl_override_table 1043-1046
+- fl_override_array 1048-1051
+- fl_override_scalar 1053-1059
+- fl_override_number 1061-1073
+- fl_override_text 1075-1077
+- fl_override_work 1079-1081
+- fl_override_end 1083-1114
+- override_check_tables 1116-1139
+- cfi_flatten_decode_overrides 1141-1179
+- all_digits 1219-1230
+- seg_len 1233-1240
+- count_value 1247-1261
+- index_value 1267-1282
+- group_is_array 1311-1365
+- cfi_ks_is_array 1367-1380
+- struct emit_ctx 1382-1386
+- included 1388-1396
+- override_array 1401-1417
+- emit_is_array 1419-1423
+- emit_textual 1425-1431
+- any_included 1436-1445
+- run_end 1449-1464
+- fl_key_fail 1476-1484
+- emit_refused 1488-1506
+- too_deep 1508-1511
+- emit_group 1525-1562
+- emit_table 1564-1637
+- emit_array 1642-1696
+- cf_doc_emit 1698-1700
+- doc_emit_where 1702-1723
+- cf_doc_emit_where 1725-1728
+- cfi_doc_emit_overrides 1731-1734
+- cf_doc_emit 1739-1741
+- cf_doc_emit_where 1743-1751
+- cfi_ks_is_array 1753-1758
 `lib/config/src/bridge/format_choice.h`
 - cfi_bridge_format 7-12
 - cfi_bridge_codec 16-23
@@ -2408,26 +2409,27 @@
 - struct cf_feed 61-66
 - struct cf_feed_memory 70-74
 - struct cf_sink 129-133
-- struct cf_doc_sink 187-235
-- typedef cfi_toml_observer 242
-- typedef cfi_toml_position_fn 243
-- struct cf_codec 396-431
-- #define CF_ENCODER_STATE_MAX 437
-- struct cf_encoder_head 445-447
-- #define CFI_ENCODE_TEXT_WRITEBACK 450
-- #define CFI_ENCODE_LONG_KEYS 453
-- #define CFI_TEXTUAL_NUMBER 458
-- struct cfi_window 546-562
-- typedef cfi_compose_leaf_fn 609
-- struct cf_tlv_tag 738-755
-- struct cf_tlv_layout 760-780
-- #define CF_TLV_LAYOUT_INIT 782
-- #define cf_tlv_codec 801
-- struct cf_compose 805-814
-- #define CF_COMPOSE_INIT 816
-- #define cf_codec_compose 828
-- enum cf_detect_how 847-853
-- struct cf_detect 858-862
+- #define CF_SINK_TEXT_LENT 189
+- struct cf_doc_sink 195-245
+- typedef cfi_toml_observer 252
+- typedef cfi_toml_position_fn 253
+- struct cf_codec 406-441
+- #define CF_ENCODER_STATE_MAX 447
+- struct cf_encoder_head 455-457
+- #define CFI_ENCODE_TEXT_WRITEBACK 460
+- #define CFI_ENCODE_LONG_KEYS 463
+- #define CFI_TEXTUAL_NUMBER 468
+- struct cfi_window 556-572
+- typedef cfi_compose_leaf_fn 619
+- struct cf_tlv_tag 748-765
+- struct cf_tlv_layout 770-790
+- #define CF_TLV_LAYOUT_INIT 792
+- #define cf_tlv_codec 811
+- struct cf_compose 815-824
+- #define CF_COMPOSE_INIT 826
+- #define cf_codec_compose 838
+- enum cf_detect_how 857-863
+- struct cf_detect 868-872
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2742,12 +2744,12 @@
 - compose_spec 100-106
 - cfi_compose_leaf_codec 108-125
 - compose_dispatch 127-137
-- compose_filtered 139-185
-- cfi_compose_decode_leaf 187-227
-- compose_decode 229-232
-- compose_name_valid 234-249
-- cf_codec_compose_sized 251-309
-- cf_codec_compose_sized 313-326
+- compose_filtered 139-186
+- cfi_compose_decode_leaf 188-228
+- compose_decode 230-233
+- compose_name_valid 235-250
+- cf_codec_compose_sized 252-310
+- cf_codec_compose_sized 314-327
 `lib/serialize/src/detect.c`
 - struct trial 32-39
 - trial_mix 41-49
@@ -2917,18 +2919,18 @@
 - struct dom_seen 256-260
 - dom_link_table 265-306
 - dom_link 311-322
-- cf_dom_read 324-381
-- cf_dom_free 383-387
-- cf_dom_root 389-391
-- cf_dom_kind 393-395
-- cf_dom_name 397-402
-- cf_dom_first 404-406
-- cf_dom_next 408-410
-- cf_dom_find 412-424
-- cf_dom_value 426-432
-- cf_dom_at 434-444
-- cfi_dom_textual 446-448
-- dom_put 451-459
+- cf_dom_read 324-382
+- cf_dom_free 384-388
+- cf_dom_root 390-392
+- cf_dom_kind 394-396
+- cf_dom_name 398-403
+- cf_dom_first 405-407
+- cf_dom_next 409-411
+- cf_dom_find 413-425
+- cf_dom_value 427-433
+- cf_dom_at 435-445
+- cfi_dom_textual 447-449
+- dom_put 452-460
 `lib/serialize/src/hcl.c`
 - struct hc_scan 42-47
 - hc_is_digit 60-62
@@ -3094,35 +3096,37 @@
 - js_hold 655-669
 - js_between 674-710
 - js_member_name 716-750
-- js_object 752-803
-- js_array 805-832
-- js_text_scalar 834-847
-- js_text_insitu 854-864
-- js_text 868-924
-- js_value 926-1003
-- js_start 1005-1014
-- js_top 1017-1033
-- js_bottom 1036-1043
-- js_document 1046-1050
-- js_decode 1052-1068
-- js_decode_feed 1072-1090
-- json_decode_stream 1092-1096
-- json5_decode_stream 1098-1102
-- json_decode 1110-1117
-- cfi_json_projection_probe 1120-1126
-- json5_decode 1129-1136
-- cfi_json_decode_insitu 1139-1150
-- js_lazy_scan 1159-1167
-- js_lazy_string 1171-1219
-- js_lazy_word 1222-1228
-- js_lazy_name 1231-1253
-- js_lazy_walk 1257-1322
-- cfi_json_lazy_index 1324-1330
-- cfi_json_lazy_name 1332-1347
-- js_lazy_same 1350-1356
-- cfi_json_lazy_named 1358-1412
-- js_lazy_read 1415-1457
-- cfi_json_lazy_value 1459-1476
+- js_name_lies 755-775
+- js_kept 778-783
+- js_object 785-838
+- js_array 840-867
+- js_text_scalar 869-882
+- js_text_insitu 889-899
+- js_text 903-956
+- js_value 958-1035
+- js_start 1037-1046
+- js_top 1049-1065
+- js_bottom 1068-1075
+- js_document 1078-1082
+- js_decode 1084-1100
+- js_decode_feed 1104-1122
+- json_decode_stream 1124-1128
+- json5_decode_stream 1130-1134
+- json_decode 1142-1149
+- cfi_json_projection_probe 1152-1158
+- json5_decode 1161-1168
+- cfi_json_decode_insitu 1171-1182
+- js_lazy_scan 1191-1199
+- js_lazy_string 1203-1251
+- js_lazy_word 1254-1260
+- js_lazy_name 1263-1285
+- js_lazy_walk 1289-1354
+- cfi_json_lazy_index 1356-1362
+- cfi_json_lazy_name 1364-1379
+- js_lazy_same 1382-1388
+- cfi_json_lazy_named 1390-1444
+- js_lazy_read 1447-1489
+- cfi_json_lazy_value 1491-1508
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -3517,61 +3521,63 @@
 - toml_end_of_line 342-352
 - toml_put 356-366
 - toml_newline 370-378
-- toml_string 385-570
-- toml_bare 576-578
-- toml_key_segment 583-615
-- toml_key_measure 621-635
-- toml_key_grow 640-657
-- toml_key 660-704
-- toml_fail_named 716-739
-- toml_no_room 741-746
-- toml_hash 749-755
-- toml_find 759-773
-- toml_room 778-827
-- toml_add 832-861
-- toml_track_init 866-893
-- toml_define_key 898-942
-- toml_define_header 950-1044
-- toml_number_put 1051-1063
-- toml_digits 1070-1091
-- toml_fixed 1102-1114
-- toml_time 1118-1146
-- toml_datetime 1154-1205
-- toml_number_part 1209-1218
-- toml_radix_int 1222-1281
-- toml_number 1283-1421
-- toml_key_ends 1441-1484
-- toml_string_ends 1497-1546
-- toml_word_ends 1550-1565
-- toml_hold 1568-1581
-- toml_keyval 1585-1630
-- toml_array 1635-1688
-- toml_inline_table 1693-1749
-- toml_value 1751-1834
-- cfi_toml_has_tables 1859-1875
-- toml_plan_room 1878-1912
-- toml_plan_append 1916-1929
-- toml_plan_add 1937-1978
-- toml_plan_init 1981-2000
-- toml_plan_order 2004-2049
-- toml_track_reset 2052-2059
-- toml_remember_closed 2074-2112
-- toml_closed_prefix 2115-2142
-- toml_close_to 2144-2174
-- toml_push 2176-2217
-- toml_header 2219-2312
-- toml_lines 2315-2334
-- toml_read 2338-2380
-- toml_dry_open 2383-2388
-- toml_dry_scalar 2390-2399
-- toml_dry_end 2401-2404
-- toml_plan 2412-2443
-- toml_document 2446-2485
-- toml_decode_scan 2487-2493
-- toml_decode_stream 2497-2512
-- cfi_toml_decode_ordered 2518-2524
-- cfi_toml_decode_include 2529-2541
-- toml_decode 2543-2545
+- toml_string 385-571
+- toml_bare 577-579
+- toml_key_segment 584-616
+- toml_key_measure 622-636
+- toml_key_grow 641-658
+- toml_key 661-705
+- toml_fail_named 717-740
+- toml_no_room 742-747
+- toml_hash 750-756
+- toml_find 760-774
+- toml_room 779-828
+- toml_add 833-862
+- toml_track_init 867-894
+- toml_define_key 899-943
+- toml_define_header 951-1045
+- toml_number_put 1052-1064
+- toml_digits 1071-1092
+- toml_fixed 1103-1115
+- toml_time 1119-1147
+- toml_datetime 1155-1206
+- toml_number_part 1210-1219
+- toml_radix_int 1223-1282
+- toml_number 1284-1422
+- toml_key_ends 1442-1485
+- toml_string_ends 1498-1547
+- toml_word_ends 1551-1566
+- toml_hold 1569-1582
+- toml_keyval 1586-1631
+- toml_array 1636-1689
+- toml_inline_table 1694-1750
+- toml_lies 1756-1766
+- toml_emit_text 1768-1775
+- toml_value 1777-1867
+- cfi_toml_has_tables 1892-1908
+- toml_plan_room 1911-1945
+- toml_plan_append 1949-1962
+- toml_plan_add 1970-2011
+- toml_plan_init 2014-2033
+- toml_plan_order 2037-2082
+- toml_track_reset 2085-2092
+- toml_remember_closed 2107-2145
+- toml_closed_prefix 2148-2175
+- toml_close_to 2177-2207
+- toml_push 2209-2250
+- toml_header 2252-2345
+- toml_lines 2348-2367
+- toml_read 2371-2413
+- toml_dry_open 2416-2421
+- toml_dry_scalar 2423-2432
+- toml_dry_end 2434-2437
+- toml_plan 2445-2476
+- toml_document 2479-2518
+- toml_decode_scan 2520-2526
+- toml_decode_stream 2530-2545
+- cfi_toml_decode_ordered 2551-2557
+- cfi_toml_decode_include 2562-2574
+- toml_decode 2576-2578
 `lib/serialize/src/toml_edit.c`
 - te_at 34-39
 - te_line_end 41-46
@@ -4151,15 +4157,15 @@
 - cv_bare 722-740
 - cv_emit 742-776
 - cv_run 780-811
-- cv_record 818-845
-- cv_drop_empty 851-871
-- cv_find 874-899
-- cv_bytes 902-930
-- cv_read_into 933-946
-- cv_read 948-953
-- cv_read_beside 955-963
-- cv_write 965-991
-- cv_convert 993-1001
+- cv_record 818-846
+- cv_drop_empty 852-872
+- cv_find 875-900
+- cv_bytes 903-931
+- cv_read_into 934-947
+- cv_read 949-954
+- cv_read_beside 956-964
+- cv_write 966-992
+- cv_convert 994-1002
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35

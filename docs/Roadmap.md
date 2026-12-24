@@ -185,10 +185,11 @@ the plan, the library's own code first:
   (TLV, LTV, TVL), each field's width down to one byte and its byte
   order, a tag whose length is fixed and so not written, a tag and a
   length packed into one byte.
-* 🟨 **Fast, and without copying where it can be.** The benchmark, megabytes a
-  second for each codec, is done ([X-15](plan/X-formats.md#x-15), D-149); a reader hands the sink text where
-  it lies in the document when the format stores it whole. Kept where
-  measured, as D-76 was.
+* 🟩 **Fast, and without copying where it can be.** The benchmark measures
+  every codec ([X-15](plan/X-formats.md#x-15), [X-16](plan/X-formats.md#x-16)), and a
+  reader hands the sink text where it lies in the document when the format
+  stores it whole ([X-17](plan/X-formats.md#x-17)). Kept where measured, as
+  D-76 was (D-149).
 * 🟩 **Whole or as a stream, in every format that can.** One interface
   for reading in pieces, `cf_codec_decode_stream`, and `CF_STREAM` for a
   file source (D-173, D-174); every reader of the library's own but XML's.

@@ -34,6 +34,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_feed_mem`, `cf_feed_file`, `cf_codec_decode_stream` and `cf_format_reads`, experimental in 2.4, are promised unchanged (D-259)
 - Python: a dataclass field without `setting()` takes its name as its key, where `define` and `read` refused it (Y-51)
 - Rust: a `Key` or a `settings!` field of an integer type narrower than 64 bits has the type's own range when it is given none, so a value it cannot hold is refused with its place, where it was read as the default; a range on a `bool` or a text field no longer compiles, where it was ignored (Y-52)
+- JSON, JSON5 and TOML hand a string without an escape over where it lies in the document to a sink that sets `CF_SINK_TEXT_LENT`, as the key space and the document tree do: 10% fewer instructions for a mixed JSON document, 7% for TOML, 41% for its plain strings (D-149)
+- TOML's strings past ASCII are checked a run at a time, 68% fewer instructions (D-149)
 - Strings of KDL, HOCON, HCL and XML property lists are looked through a run at a time: 50, 31, 35 and 19% fewer instructions (D-149)
 
 ### Fixed

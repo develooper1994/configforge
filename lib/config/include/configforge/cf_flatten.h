@@ -151,7 +151,7 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
 
 /* The internal ConfigForge reader adjusts TOML replay precedence. */
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
-                         const cf_doc_sink* sink, cf_error* err, cf_arena* scratch);
+                         const cf_doc_sink* given, cf_error* err, cf_arena* scratch);
 
 /* As cf_flatten_decode, from a feed: `work` holds the window and what is longer
    than it, for as long as this call. */

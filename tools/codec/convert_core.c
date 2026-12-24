@@ -828,6 +828,7 @@ static int cv_record(const cf_codec* from, const cf_blob* blob, cv_tree* t,
     sink.ctx          = t;
     sink.reserve_text = cv_rec_text;
     sink.reserve_work = cv_rec_work;
+    sink.numbers      = CF_SINK_TEXT_LENT;
     if (cf_codec_decode(from, blob, &sink, err)) {
         return 0;
     }

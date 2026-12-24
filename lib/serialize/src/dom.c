@@ -355,6 +355,7 @@ cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* al
     sink.ctx          = d;
     sink.reserve_text = dom_text;
     sink.reserve_work = dom_work;
+    sink.numbers      = CF_SINK_TEXT_LENT;
     if (!cf_codec_decode(c, in, &sink, err)) {
         /* A sink out of room tells the reader no, and the reader's words
            for that are its own; the fault is the memory's. */
