@@ -456,7 +456,7 @@ of a card's CI.
 | 151 | [X-6](plan/X-formats.md#x-6) Bencode, read only | 2.5.0 | medium | [X-5](plan/X-formats.md#x-5) | done (715dfab8) |
 | 152 | [X-7](plan/X-formats.md#x-7) Property lists, the binary form (bplist00) | 2.5.0 | large | [X-6](plan/X-formats.md#x-6), [X-1](plan/X-formats.md#x-1) | done (fb5e22cc) |
 | 153 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | done (fb5e22cc) |
-| 154 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | open |
+| 154 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | done (9fdec6fa) |
 | 155 | [X-10](plan/X-formats.md#x-10) HOCON, without substitutions and includes | 2.5.0 | large | [X-9](plan/X-formats.md#x-9) | waits: [X-9](plan/X-formats.md#x-9) |
 | 156 | [X-11](plan/X-formats.md#x-11) KDL (version 2) | 2.5.0 | large | [X-10](plan/X-formats.md#x-10) | waits: [X-10](plan/X-formats.md#x-10) |
 | 157 | [X-12](plan/X-formats.md#x-12) TLV as the standards have it: DER, SIMPLE-TLV, EMV and KLV | 2.2.0 | large | nothing | done (152cf97e4ca22936e32c9c5a33199499eb4c7040) |

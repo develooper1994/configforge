@@ -284,7 +284,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-8
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (9fdec6fa)
 * **Organiser's answers** (2026-11-27): repeated blocks are refused (option 1) (the maintainer's standing approval, 2026-11-27).
 * **decided**: Names: `CF_WITH_HCL`, `lib/serialize/src/hcl.c`, `cf_codec_hcl`, `"hcl"`, `".hcl;.tfvars"`, `test_hcl.c`, fuzz number 23 (utf8 seed too). Read only, caps `CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS`; row in `cf_formats[]`: `CF_HOLDS_ALL`, `NO_LIMIT`, `DEPTH_MAX`. The reader is one file with `static const cf_text_syntax hcl_syntax` as `toml_syntax` (`toml.c:157-158`) and `cf_text_track` for lines and columns.
   * **Grammar read.** A body is a sequence of attributes `name = <value>` and blocks `type "label"... { body }`, separated by newlines (a block may be written on one line only when empty or with one attribute, as the specification says: `a { b = 1 }` is read). Comments `#`, `//`, `/* */`. A name is an identifier (Unicode ID_Start then ID_Continue or `-`: ASCII letters, digits, `_` and `-` only, and a name with another letter is refused "an identifier with a letter past ASCII", `CF_REASON_UNSUPPORTED`; recorded in D-144).
