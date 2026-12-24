@@ -119,7 +119,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-1 (its wiring, its test shape, D-141's six points).
 * **size**: large
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (ef9c9a50)
 * **decided**: Every item of X-1 holds with the names changed: option `CF_WITH_BSON`, `lib/serialize/src/bson.c`, `cf_codec_bson`, `"bson"`, `".bson"`, test `test_bson.c`, fuzz number 16 (`all_readers` after `msgpack`).
   * **Top.** The BSON document itself: `int32` total length (little-endian, counting itself and the final `00`), elements, `00`. The length must equal the bytes given ("the length says <n> bytes, the document has <m>", `CF_REASON_SYNTAX`); nothing follows. (Built otherwise, and why: a length past the bytes is `CF_REASON_TRUNCATED`, "a length of <n> bytes, <m> bytes are left", found when the bytes run out, so that a stream and a document in memory are refused alike; bytes after the length are "data after the document", as every binary reader here says.) An element is a type byte, a `cstring` name (UTF-8 checked), the value.
   * **Read**, by type byte: `01` double (Infinity and NaN as the text, D-62); `02` string (`int32` length counting the closing `00`, UTF-8; the last byte must be `00`; a NUL inside is held, as `CF_HOLDS_NUL` says; a length of 0 is "a string of length 0", `CF_REASON_SYNTAX`); `03` document (a table); `04` array (a document whose names must be "0", "1", ... in order: any other name is refused "an array element named <name>, expected <k>", `CF_REASON_SYNTAX`); `08` boolean (`00` or `01`, else "a boolean of <n>", `CF_REASON_SYNTAX`); `0A` null; `10` int32; `12` int64.
