@@ -212,7 +212,7 @@ static cf_bool mp_emit(mp_scan* s, size_t start, const char* name, size_t nlen,
 /* A stream's string that a slice of the window cannot be. */
 static cf_bool mp_gather(mp_scan* s, size_t start, cf_u64 n, cfi_gather* g) {
     cf_bool      whole = CF_FALSE;
-    const size_t got  = cfi_view_gather(&s->v, s->out, g, 0u, n, &whole);
+    const size_t got   = cfi_view_gather(&s->v, s->out, g, 0u, n, &whole);
 
     if (whole) {
         return cf_error_set(s->err, CF_E_MEMORY, NULL, s->name,

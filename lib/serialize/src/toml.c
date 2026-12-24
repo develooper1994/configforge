@@ -2318,7 +2318,7 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
             return CF_FALSE;
         }
         if (s->t.p >= s->t.end) {
-            return (cf_bool)!cfi_text_failed(&s->t);
+            return cfi_text_failed(&s->t) ? CF_FALSE : CF_TRUE;
         }
         if (*s->t.p == '[') {
             if (!read_headers) {
