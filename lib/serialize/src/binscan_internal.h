@@ -30,6 +30,7 @@ typedef struct cfi_bin {
     cf_bool            writeback; /* for a file that is written back */
     cfi_gather         text;      /* a stream's string longer than its window */
     cfi_gather         key;       /* and its keys */
+    size_t             shared;    /* what cfi_bin_share has counted */
     size_t placed; /* how much of `where` every place has, 0 before the first */
     char   where[CF_PATH_MAX + 32];
 } cfi_bin;
@@ -98,6 +99,13 @@ void* cfi_bin_work(const cfi_bin* s, size_t n);
 /* Room there for what is open, `each` bytes a container, so that no reader's frame
    holds it; NULL with the error set when the sink lends none. */
 void* cfi_bin_levels(cfi_bin* s, size_t each);
+#endif
+
+#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO
+/* `n` bytes of a string that the document has once and names again by a number: they
+   are 64 times the bytes that are read by then and 1 MiB at most, as a configuration's
+   are (D-82), so that no tree that a reader fills is made of a few bytes. */
+CF_NODISCARD cf_bool cfi_bin_share(cfi_bin* s, size_t start, size_t n);
 #endif
 
 #if CF_WITH_SMILE || CF_WITH_ION

@@ -101,7 +101,8 @@ cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit, const char
         return CF_TRUE;
     }
     if (cfi_streamed(s->v.w)) {
-        cfi_view_fill(&s->v, n * (cf_u64)unit);
+        cfi_view_fill(&s->v, (n <= (CF_U64_MAX / (cf_u64)unit)) ? (n * (cf_u64)unit)
+                                                                : CF_U64_MAX);
         if ((n <= (cf_u64)(cfi_view_left(&s->v) / unit)) ||
             (cfi_view_left(&s->v) >= (size_t)CF_STREAM_WINDOW)) {
             return CF_TRUE;
@@ -268,6 +269,20 @@ void* cfi_bin_work(const cfi_bin* s, size_t n) {
             (out->reserve_work != NULL))
                ? out->reserve_work(out->ctx, n)
                : NULL;
+}
+#endif
+
+#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO
+cf_bool cfi_bin_share(cfi_bin* s, size_t start, size_t n) {
+    const size_t floor = (size_t)1 << 20;
+
+    s->shared += n;
+    if ((s->shared > floor) && (((s->shared - floor) / 64u) > cfi_view_at(&s->v))) {
+        return cfi_bin_fail_u(s, start, CF_REASON_BUDGET,
+                              "strings shared to more bytes than",
+                              ((cf_u64)cfi_view_at(&s->v) * 64u) + (cf_u64)floor);
+    }
+    return CF_TRUE;
 }
 #endif
 

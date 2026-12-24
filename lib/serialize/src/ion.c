@@ -254,7 +254,7 @@ static cf_bool ion_symbol(ion_scan* s, size_t start, cf_u64 sid, const char** p,
         *n = (*p != NULL) ? strlen(*p) : ION_NO_TEXT;
     }
     return (*n != ION_NO_TEXT)
-               ? CF_TRUE
+               ? cfi_bin_share(&s->b, start, *n)
                : ion_kind(s, start,
                           "a symbol without a text, which a configuration does not "
                           "hold");

@@ -350,6 +350,8 @@ static size_t pb_meets(const pb_str* want, size_t met, const pb_str* s) {
 
 static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n);
 
+static const char pb_not_utf8[] = "a name that is not UTF-8";
+
 /* The refusal of a schema, at `p` in it: the program's, when its codec is made. */
 static cf_bool pb_schema_bad(const cf_codec_schema* schema, const unsigned char* p,
                              int reason, const char* what, cf_error* err) {
@@ -380,6 +382,9 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
     if (d.name.n == 0u) {
         return pb_schema_bad(w->schema, r->p, CF_REASON_SYNTAX,
                              "a message or an enum without a name", err);
+    }
+    if (!cf_text_is_utf8(d.name.p, d.name.n)) {
+        return pb_schema_bad(w->schema, r->p, CF_REASON_UTF8, pb_not_utf8, err);
     }
     if ((w->s != NULL) && !pb_keep(w->s, &d, w->n)) {
         return CF_FALSE;
@@ -591,6 +596,10 @@ struct pb_scan {
     pb_open*               stack;
     int                    depth;
     cf_u64                 turn;
+    unsigned*              marks; /* a table by a hash, for as long as it is asked */
+    unsigned               cmarks;
+    unsigned*              names; /* and the definitions' by their full names */
+    unsigned               cnames;
     char                   key[32]; /* a map's, when it is a number */
 };
 
@@ -623,6 +632,28 @@ static void* pb_room(pb_scan* s, void* old, unsigned n, unsigned* cap, size_t ea
         (void)memcpy(p, old, (size_t)n * each);
     }
     *cap = more;
+    return p;
+}
+
+/* Slots for `n` by a hash, all of them 0 and more than half of them to stay so: in
+   `*cap` how many, a power of two. NULL with the error. */
+static unsigned* pb_slots(pb_scan* s, unsigned* old, unsigned n, unsigned* cap) {
+    unsigned  want = 16u;
+    unsigned* p    = old;
+
+    while (((want / 2u) <= n) && (want <= ((unsigned)UINT_MAX / 4u))) {
+        want *= 2u;
+    }
+    if (want > *cap) {
+        unsigned got = 0u;
+
+        p = (unsigned*)pb_room(s, NULL, 0u, &got, (size_t)(want / 16u) * sizeof *p);
+        if (p == NULL) {
+            return NULL;
+        }
+    }
+    *cap = want;
+    (void)memset(p, 0, (size_t)want * sizeof *p);
     return p;
 }
 
@@ -691,29 +722,51 @@ static cf_bool pb_table(pb_scan* s, unsigned d, unsigned* type) {
     return CF_TRUE;
 }
 
+/* The table of the definitions by their names; of two with one, the first is met. */
+static cf_bool pb_names(pb_scan* s) {
+    unsigned d;
+
+    s->names = pb_slots(s, NULL, s->ndefs, &s->cnames);
+    if (s->names == NULL) {
+        return CF_FALSE;
+    }
+    for (d = 0u; d < s->ndefs; ++d) {
+        unsigned at = (unsigned)s->defs[d].hash & (s->cnames - 1u);
+
+        while (s->names[at] != 0u) {
+            at = (at + 1u) & (s->cnames - 1u);
+        }
+        s->names[at] = d + 1u;
+    }
+    return CF_TRUE;
+}
+
 /* The type that a field names, ".pkg.Name", as protoc writes it. */
 static cf_bool pb_refer(pb_scan* s, const pb_str* name, pb_field* f) {
-    const unsigned char* const at = (const unsigned char*)name->p;
+    const unsigned char* const said = (const unsigned char*)name->p;
     pb_str                     want;
     cf_u32                     hash;
+    unsigned                   at;
     unsigned                   d;
 
     if ((name->n < 2u) || (name->p[0] != '.')) {
-        return pb_senseless(s, at, "the type of a field by less than its full name");
+        return pb_senseless(s, said, "the type of a field by less than its full name");
     }
     want.p = &name->p[1];
     want.n = name->n - 1u;
     hash   = pb_hash(2166136261u, name->p, name->n);
-    for (d = 0u; d < s->ndefs; ++d) {
-        if ((s->defs[d].hash == hash) && pb_called(s, d, &want)) {
-            break;
-        }
+    at     = (unsigned)hash & (s->cnames - 1u);
+    while ((s->names[at] != 0u) && ((s->defs[s->names[at] - 1u].hash != hash) ||
+                                    !pb_called(s, s->names[at] - 1u, &want))) {
+        at = (at + 1u) & (s->cnames - 1u);
     }
-    if (d == s->ndefs) {
-        return pb_senseless(s, at,
+    d = s->names[at];
+    if (d == 0u) {
+        return pb_senseless(s, said,
                             "a type that the set does not define; protoc "
                             "--include_imports puts what is imported in it");
     }
+    --d;
     if (s->defs[d].symbols != CF_FALSE) {
         f->kind = PB_ENUM;
     } else if (f->kind != PB_GROUP) {
@@ -724,6 +777,36 @@ static cf_bool pb_refer(pb_scan* s, const pb_str* name, pb_field* f) {
     return pb_table(s, d, &f->type);
 }
 
+/* Whether a field's options are an edition's features.field_presence = LEGACY_REQUIRED,
+   which has no label of its own. */
+static cf_bool pb_legacy(const pb_rec* options) {
+    pb_cur  c   = pb_over(options->p, (size_t)options->u);
+    cf_bool yes = CF_FALSE;
+    pb_rec  r;
+
+    while ((c.p != c.end) && (pb_next(&c, &r) == NULL)) {
+        if ((r.number == 21u) && (r.wire == PB_LEN)) {
+            pb_cur in = pb_over(r.p, (size_t)r.u);
+            pb_rec of;
+
+            while ((in.p != in.end) && (pb_next(&in, &of) == NULL)) {
+                if ((of.number == 1u) && (of.wire == PB_VARINT)) {
+                    yes = (of.u == 3u) ? CF_TRUE : CF_FALSE;
+                }
+            }
+        }
+    }
+    return yes;
+}
+
+/* A kind that is told apart by the type that the field names. */
+static cf_bool pb_typed(cf_u64 kind) {
+    return ((kind == (cf_u64)PB_NONE) || (kind == (cf_u64)PB_ENUM) ||
+            (kind == (cf_u64)PB_MESSAGE) || (kind == (cf_u64)PB_GROUP))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* A field of the message whose table is `type`, by its descriptor. */
 static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
                            unsigned* oneof) {
@@ -731,8 +814,9 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
     pb_field  f;
     pb_str    type;
     pb_field* to;
-    cf_u64    kind = 0u;
-    cf_u64    num  = 0u;
+    cf_u64    kind   = 0u;
+    cf_u64    num    = 0u;
+    cf_bool   legacy = CF_FALSE;
 
     (void)memset(&f, 0, sizeof f);
     type.p  = "";
@@ -749,6 +833,8 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
             f.name = pb_text(&r);
         } else if ((r.wire == PB_LEN) && (r.number == 6u)) {
             type = pb_text(&r);
+        } else if ((r.wire == PB_LEN) && (r.number == 8u)) {
+            legacy = pb_legacy(&r);
         } else if ((r.wire == PB_VARINT) && (r.number == 3u)) {
             num = r.u;
         } else if ((r.wire == PB_VARINT) && (r.number == 4u)) {
@@ -769,14 +855,18 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
     if ((f.name.n == 0u) || (num == 0u) || (num > (cf_u64)PB_NUMBER_MAX)) {
         return pb_senseless(s, of->p, "a field without a name or a number");
     }
-    if ((kind > (cf_u64)PB_SINT64) || ((kind == 0u) && (type.n == 0u))) {
+    if (!cf_text_is_utf8(f.name.p, f.name.n)) {
+        return pb_senseless(s, of->p, pb_not_utf8);
+    }
+    if ((kind > (cf_u64)PB_SINT64) || (pb_typed(kind) && (type.n == 0u))) {
         return pb_senseless(s, of->p, "a field without a type");
+    }
+    if (legacy != CF_FALSE) {
+        f.required = CF_TRUE;
     }
     f.number = (unsigned)num;
     f.kind   = (pb_kind)kind;
-    if (((f.kind == PB_NONE) || (f.kind == PB_ENUM) || (f.kind == PB_MESSAGE) ||
-         (f.kind == PB_GROUP)) &&
-        !pb_refer(s, &type, &f)) {
+    if (pb_typed(kind) && !pb_refer(s, &type, &f)) {
         return CF_FALSE;
     }
     to = (pb_field*)pb_room(s, s->fields, s->nfields, &s->cfields, sizeof *to);
@@ -807,22 +897,111 @@ static cf_bool pb_choices(pb_scan* s, unsigned n) {
     return CF_TRUE;
 }
 
-/* The fields from `first` in the order of their numbers, each of them once. */
-static cf_bool pb_sorted(pb_scan* s, unsigned first, const unsigned char* at) {
+/* A number, and which of the fields or the symbols has it. */
+typedef struct pb_order {
+    cf_i64   number;
+    unsigned at;
+} pb_order;
+
+/* Room in the work storage for `n` of `each` bytes, and NULL with the error. */
+static void* pb_again(pb_scan* s, unsigned n, size_t each) {
+    unsigned cap = 0u;
+
+    return pb_room(s, NULL, 0u, &cap, (size_t)((n / 16u) + 1u) * each);
+}
+
+/* The `n` numbers of `of` from the least, those that are one in the order they came:
+   runs of 1, 2, 4... are merged from one half of the room to the other, and the half
+   that has them all is returned. */
+static const pb_order* pb_merge(pb_order* of, unsigned n) {
+    pb_order* from = of;
+    pb_order* to   = &of[n];
+    unsigned  run  = 1u;
+
+    while (run < n) {
+        pb_order* const was = from;
+        unsigned        i   = 0u;
+
+        while (i < n) {
+            const unsigned mid = ((n - i) > run) ? (i + run) : n;
+            const unsigned end = ((n - mid) > run) ? (mid + run) : n;
+            unsigned       a   = i;
+            unsigned       b   = mid;
+
+            while (i < end) {
+                if ((b == end) || ((a < mid) && (from[a].number <= from[b].number))) {
+                    to[i] = from[a];
+                    ++a;
+                } else {
+                    to[i] = from[b];
+                    ++b;
+                }
+                ++i;
+            }
+        }
+        from = to;
+        to   = was;
+        run  = ((n - run) > run) ? (run * 2u) : n;
+    }
+    return from;
+}
+
+/* The fields from `first` in the order of their numbers. */
+static cf_bool pb_sorted(pb_scan* s, unsigned first) {
+    const unsigned  n = s->nfields - first;
+    pb_field* const f = &s->fields[first];
+    const pb_order* by;
+    pb_order*       order;
+    pb_field*       was;
+    unsigned        i = 1u;
+
+    while ((i < n) && (f[i - 1u].number <= f[i].number)) {
+        ++i;
+    }
+    if (i >= n) {
+        return CF_TRUE;
+    }
+    order = (pb_order*)pb_again(s, n, 2u * sizeof *order);
+    was   = (pb_field*)pb_again(s, n, sizeof *was);
+    if ((order == NULL) || (was == NULL)) {
+        return CF_FALSE;
+    }
+    (void)memcpy(was, f, (size_t)n * sizeof *was);
+    for (i = 0u; i < n; ++i) {
+        order[i].number = (cf_i64)f[i].number;
+        order[i].at     = i;
+    }
+    by = pb_merge(order, n);
+    for (i = 0u; i < n; ++i) {
+        f[i] = was[by[i].at];
+    }
+    return CF_TRUE;
+}
+
+/* The fields from `first`, in the order of their numbers, are each of its own number
+   and name. */
+static cf_bool pb_apart(pb_scan* s, unsigned first, const unsigned char* at) {
     unsigned i;
 
-    for (i = first + 1u; i < s->nfields; ++i) {
-        const pb_field f = s->fields[i];
-        unsigned       j = i;
+    s->marks = pb_slots(s, s->marks, s->nfields - first, &s->cmarks);
+    if (s->marks == NULL) {
+        return CF_FALSE;
+    }
+    for (i = first; i < s->nfields; ++i) {
+        const pb_field* const f = &s->fields[i];
+        unsigned              k =
+            (unsigned)pb_hash(2166136261u, f->name.p, f->name.n) & (s->cmarks - 1u);
 
-        while ((j > first) && (s->fields[j - 1u].number > f.number)) {
-            s->fields[j] = s->fields[j - 1u];
-            --j;
-        }
-        s->fields[j] = f;
-        if ((j > first) && (s->fields[j - 1u].number == f.number)) {
+        if ((i != first) && (s->fields[i - 1u].number == f->number)) {
             return pb_senseless(s, at, "a message with two fields of one number");
         }
+        while (s->marks[k] != 0u) {
+            if (pb_same(&s->fields[s->marks[k] - 1u].name, f->name.p, f->name.n)) {
+                return pb_senseless(s, at, "a message with two fields of one name");
+            }
+            k = (k + 1u) & (s->cmarks - 1u);
+        }
+        s->marks[k] = i + 1u;
     }
     return CF_TRUE;
 }
@@ -888,7 +1067,7 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
             ++need;
         }
     }
-    if (!pb_sorted(s, first, s->defs[s->types[type].def].p)) {
+    if (!pb_sorted(s, first) || !pb_apart(s, first, s->defs[s->types[type].def].p)) {
         return CF_FALSE;
     }
     s->types[type].first    = first;
@@ -923,7 +1102,6 @@ static cf_bool pb_symbol_of(pb_scan* s, unsigned type, unsigned first,
     pb_cur     c = pb_over(of->p, (size_t)of->u);
     pb_symbol  sym;
     pb_symbol* to;
-    unsigned   j;
 
     sym.name   = pb_named(c, 1u);
     sym.number = 0;
@@ -941,6 +1119,9 @@ static cf_bool pb_symbol_of(pb_scan* s, unsigned type, unsigned first,
     if (sym.name.n == 0u) {
         return pb_senseless(s, of->p, "an enum's value without a name");
     }
+    if (!cf_text_is_utf8(sym.name.p, sym.name.n)) {
+        return pb_senseless(s, of->p, pb_not_utf8);
+    }
     to = (pb_symbol*)pb_room(s, s->symbols, s->nsymbols, &s->csymbols, sizeof *to);
     if (to == NULL) {
         return CF_FALSE;
@@ -949,11 +1130,40 @@ static cf_bool pb_symbol_of(pb_scan* s, unsigned type, unsigned first,
     if (s->nsymbols == first) {
         s->types[type].normal = sym.number;
     }
-    for (j = s->nsymbols; (j > first) && (to[j - 1u].number > sym.number); --j) {
-        to[j] = to[j - 1u];
-    }
-    to[j] = sym;
+    to[s->nsymbols] = sym;
     ++s->nsymbols;
+    return CF_TRUE;
+}
+
+/* The symbols from `first` in the order of their numbers. */
+static cf_bool pb_ranked(pb_scan* s, unsigned first) {
+    const unsigned   n = s->nsymbols - first;
+    pb_symbol* const y = &s->symbols[first];
+    const pb_order*  by;
+    pb_order*        order;
+    pb_symbol*       was;
+    unsigned         i = 1u;
+
+    while ((i < n) && (y[i - 1u].number <= y[i].number)) {
+        ++i;
+    }
+    if (i >= n) {
+        return CF_TRUE;
+    }
+    order = (pb_order*)pb_again(s, n, 2u * sizeof *order);
+    was   = (pb_symbol*)pb_again(s, n, sizeof *was);
+    if ((order == NULL) || (was == NULL)) {
+        return CF_FALSE;
+    }
+    (void)memcpy(was, y, (size_t)n * sizeof *was);
+    for (i = 0u; i < n; ++i) {
+        order[i].number = y[i].number;
+        order[i].at     = i;
+    }
+    by = pb_merge(order, n);
+    for (i = 0u; i < n; ++i) {
+        y[i] = was[by[i].at];
+    }
     return CF_TRUE;
 }
 
@@ -977,6 +1187,9 @@ static cf_bool pb_load_enum(pb_scan* s, unsigned type) {
     if (s->nsymbols == first) {
         return pb_senseless(s, def->p, "an enum without a value");
     }
+    if (!pb_ranked(s, first)) {
+        return CF_FALSE;
+    }
     s->types[type].first = first;
     s->types[type].n     = s->nsymbols - first;
     return CF_TRUE;
@@ -988,7 +1201,8 @@ static cf_bool pb_load(pb_scan* s) {
     unsigned top   = 0u;
     unsigned i;
 
-    if (!pb_index(s->schema, s, &found, s->b.err) || !pb_table(s, found - 1u, &top)) {
+    if (!pb_index(s->schema, s, &found, s->b.err) || !pb_names(s) ||
+        !pb_table(s, found - 1u, &top)) {
         return CF_FALSE;
     }
     for (i = 0u; i < s->ntypes; ++i) { /* which grows as they are met */
@@ -1330,9 +1544,7 @@ static cf_bool pb_gather(pb_scan* s, unsigned type, unsigned first, cf_bool one)
         }
         i = (one != CF_FALSE) ? 0u : in.next;
     }
-    return (required == t->required)
-               ? CF_TRUE
-               : pb_missing(s, t, (first != 0u) ? s->items[first].at : 0u);
+    return (required == t->required) ? CF_TRUE : pb_missing(s, t, s->items[first].at);
 }
 
 /* A container more, at the byte `at`. */
@@ -1364,8 +1576,7 @@ static pb_open* pb_push(pb_scan* s, pb_state state, size_t at, const char* name,
 static cf_bool pb_enter(pb_scan* s, unsigned type, unsigned first, cf_bool one,
                         unsigned to_have, unsigned to_item, const char* name,
                         size_t nlen) {
-    pb_open* const o =
-        pb_push(s, PB_IN_MESSAGE, (first != 0u) ? s->items[first].at : 0u, name, nlen);
+    pb_open* const o    = pb_push(s, PB_IN_MESSAGE, s->items[first].at, name, nlen);
     const unsigned have = s->nhaves;
 
     if ((o == NULL) || !pb_gather(s, type, first, one)) {
@@ -1378,11 +1589,80 @@ static cf_bool pb_enter(pb_scan* s, unsigned type, unsigned first, cf_bool one,
     return CF_TRUE;
 }
 
+/* The key of the entry whose bytes are the item `i`, as they are in the document. */
+static pb_rec pb_raw_key(const pb_scan* s, unsigned i) {
+    const pb_item* const in = &s->items[i];
+    pb_cur               c  = pb_over(&s->b.v.base[in->at], (size_t)in->u);
+    pb_rec               key;
+    pb_rec               r;
+
+    (void)memset(&key, 0, sizeof key);
+    while ((c.p != c.end) && (pb_next(&c, &r) == NULL)) {
+        if (r.number == 1u) {
+            key = r;
+        }
+    }
+    if (key.wire != PB_LEN) {
+        key.p = NULL;
+    }
+    return key;
+}
+
+/* Of the entries of a map from the item `first` that have one key, all but the last are
+   left out: it is not joined to them, as two pieces of a message are. */
+static cf_bool pb_latest(pb_scan* s, unsigned first) {
+    unsigned n = 0u;
+    unsigned i;
+
+    for (i = first; i != 0u; i = s->items[i].next) {
+        ++n;
+    }
+    if (n < 2u) {
+        return CF_TRUE;
+    }
+    s->marks = pb_slots(s, s->marks, n, &s->cmarks);
+    if (s->marks == NULL) {
+        return CF_FALSE;
+    }
+    for (i = first; i != 0u; i = s->items[i].next) {
+        const pb_rec key = pb_raw_key(s, i);
+        unsigned     k   = 0u; /* of a key that is not there, and of the empty text */
+        cf_bool      met = CF_FALSE;
+
+        if (key.p != NULL) {
+            k = (unsigned)pb_hash(2166136261u, (const char*)key.p, (size_t)key.u);
+        } else {
+            k = (unsigned)((((key.u ^ (key.u >> 32)) & (cf_u64)PB_U32_MAX) *
+                            2654435761u) >>
+                           32);
+        }
+        k = (key.u != 0u) ? (k & (s->cmarks - 1u)) : 0u;
+        while ((s->marks[k] != 0u) && (met == CF_FALSE)) {
+            const pb_rec was = pb_raw_key(s, s->marks[k]);
+
+            if ((was.u == key.u) &&
+                ((key.u == 0u) || ((was.p == NULL) && (key.p == NULL)) ||
+                 ((was.p != NULL) && (key.p != NULL) &&
+                  (memcmp(was.p, key.p, (size_t)key.u) == 0)))) {
+                s->items[s->marks[k]].wire = PB_END; /* which no value has */
+                met                        = CF_TRUE;
+            } else {
+                k = (k + 1u) & (s->cmarks - 1u);
+            }
+        }
+        s->marks[k] = i;
+    }
+    return CF_TRUE;
+}
+
 /* What a message has of one field, to the sink. */
 static cf_bool pb_give(pb_scan* s, const pb_have* h) {
     const pb_field* const f     = &s->fields[h->field];
     const unsigned        first = h->first;
-    pb_open*              o;
+    const cf_bool map = (pb_message_kind(f) && (s->types[f->type].map != CF_FALSE))
+                            ? CF_TRUE
+                            : CF_FALSE;
+    pb_open*      o;
 
     if (f->repeated == CF_FALSE) {
         return pb_message_kind(f)
@@ -1390,11 +1670,13 @@ static cf_bool pb_give(pb_scan* s, const pb_have* h) {
                               f->name.p, f->name.n)
                    : pb_emit(s, f, &s->items[first], f->name.p, f->name.n);
     }
-    o = pb_push(s,
-                (pb_message_kind(f) && (s->types[f->type].map != CF_FALSE))
-                    ? PB_IN_MAP
-                    : PB_IN_ARRAY,
-                s->items[first].at, f->name.p, f->name.n);
+    if ((map != CF_FALSE) &&
+        pb_message_kind(&s->fields[s->types[f->type].first + 1u]) &&
+        !pb_latest(s, first)) {
+        return CF_FALSE;
+    }
+    o = pb_push(s, (map != CF_FALSE) ? PB_IN_MAP : PB_IN_ARRAY, s->items[first].at,
+                f->name.p, f->name.n);
     if (o == NULL) {
         return CF_FALSE;
     }
@@ -1491,6 +1773,9 @@ static cf_bool pb_entry(pb_scan* s, pb_open* o, cf_bool* done) {
     size_t          nlen  = 0u;
     unsigned        i     = o->item;
 
+    while ((i != 0u) && (s->items[i].wire == PB_END)) { /* a later one has its key */
+        i = s->items[i].next;
+    }
     if (i == 0u) {
         *done = CF_TRUE;
         return CF_TRUE;
@@ -1519,6 +1804,18 @@ static cf_bool pb_entry(pb_scan* s, pb_open* o, cf_bool* done) {
         return CF_FALSE;
     }
     if (pb_message_kind(value)) {
+        if (first == 0u) { /* an empty message, where its entry is */
+            pb_item* const to =
+                (pb_item*)pb_room(s, s->items, s->nitems, &s->citems, sizeof *to);
+
+            if (to == NULL) {
+                return CF_FALSE;
+            }
+            s->items      = to;
+            to[s->nitems] = v;
+            first         = s->nitems;
+            ++s->nitems;
+        }
         return pb_enter(s, value->type, first, CF_FALSE, to_have, to_item, name, nlen);
     }
     s->nhaves = to_have;

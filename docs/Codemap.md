@@ -2481,33 +2481,34 @@
 - av_named 522-526
 - av_full 530-549
 - av_find 552-565
-- av_whole 568-590
-- av_link 594-651
-- av_read_schema 654-695
-- av_long 702-722
-- av_size 724-735
-- av_text 737-744
-- av_block 747-770
-- av_measured 773-778
-- av_past 785-803
-- av_meta 806-847
-- av_magic 850-868
-- av_header 870-903
-- av_hollow 910-920
-- av_open_one 922-940
-- av_boolean 942-954
-- av_number 956-971
-- av_real 975-992
-- av_enum 995-1012
-- av_branch 1015-1029
-- av_unsupported 1031-1033
-- av_value 1036-1090
-- av_item 1093-1113
-- av_datum 1116-1148
-- av_records 1151-1190
-- av_document 1192-1218
-- av_decode_stream 1222-1232
-- av_decode 1238-1243
+- av_whole 568-593
+- av_apart 596-604
+- av_link 608-670
+- av_read_schema 673-714
+- av_long 721-741
+- av_size 743-754
+- av_text 756-763
+- av_block 766-789
+- av_measured 792-797
+- av_past 804-822
+- av_meta 825-866
+- av_magic 869-887
+- av_header 889-922
+- av_hollow 929-939
+- av_open_one 941-959
+- av_boolean 961-973
+- av_number 975-990
+- av_real 994-1011
+- av_enum 1014-1034
+- av_branch 1037-1051
+- av_unsupported 1053-1055
+- av_value 1058-1112
+- av_item 1115-1135
+- av_datum 1138-1171
+- av_records 1174-1213
+- av_document 1215-1241
+- av_decode_stream 1245-1255
+- av_decode 1261-1266
 `lib/serialize/src/bencode.c`
 - struct be_scan 30-34
 - be_at 36-38
@@ -2529,26 +2530,27 @@
 - cfi_bin_deep 72-78
 - cfi_bin_refused 80-90
 - cfi_bin_unrecorded 92-97
-- cfi_bin_fits 99-112
-- bin_gather 115-127
-- cfi_bin_text 129-150
-- bin_place 152-171
-- cfi_bin_emit 173-182
-- cfi_bin_real 185-208
-- cfi_bin_marker 211-225
-- cfi_bin_fail_u 227-233
-- cfi_bin_next 235-243
-- cfi_bin_big 245-259
-- cfi_bin_work 263-271
-- cfi_bin_levels 275-284
-- seen_room 289-317
-- cfi_seen_keep 319-338
-- cfi_seen_get 340-349
-- cfi_bin_end 352-358
+- cfi_bin_fits 99-113
+- bin_gather 116-128
+- cfi_bin_text 130-151
+- bin_place 153-172
+- cfi_bin_emit 174-183
+- cfi_bin_real 186-209
+- cfi_bin_marker 212-226
+- cfi_bin_fail_u 228-234
+- cfi_bin_next 236-244
+- cfi_bin_big 246-260
+- cfi_bin_work 264-272
+- cfi_bin_share 276-286
+- cfi_bin_levels 290-299
+- seen_room 304-332
+- cfi_seen_keep 334-353
+- cfi_seen_get 355-364
+- cfi_bin_end 367-373
 `lib/serialize/src/binscan_internal.h`
-- struct cfi_bin 24-35
-- struct cfi_seen_at 107-110
-- struct cfi_seen 112-119
+- struct cfi_bin 24-36
+- struct cfi_seen_at 115-118
+- struct cfi_seen 120-127
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46
@@ -3375,57 +3377,68 @@
 - pb_hash 317-326
 - pb_hash_in 329-331
 - pb_meets 334-349
-- pb_schema_bad 354-362
-- pb_define 365-406
-- pb_file 409-423
-- pb_index 427-488
-- cfi_protobuf_check 490-494
-- struct pb_field 500-511
-- struct pb_symbol 513-516
-- struct pb_type 518-525
-- struct pb_oneof 527-530
-- struct pb_item 537-542
-- struct pb_have 545-549
-- enum pb_state 551-565
-- struct pb_scan 567-595
-- pb_room 599-627
-- pb_keep 629-639
-- pb_senseless 642-645
-- pb_called 648-673
-- pb_table 676-692
-- pb_refer 695-725
-- pb_field_of 728-790
-- pb_choices 793-808
-- pb_sorted 811-828
-- pb_is_entry 831-842
-- pb_load_message 844-907
-- pb_narrow 910-918
-- pb_symbol_of 921-958
-- pb_load_enum 960-983
-- pb_load 986-1001
-- pb_fail 1007-1009
-- pb_wire 1012-1019
-- pb_integer 1022-1061
-- pb_string 1064-1067
-- pb_enum 1070-1089
-- pb_boolean 1091-1097
-- pb_emit 1100-1148
-- pb_find 1156-1183
-- pb_message_kind 1185-1187
-- pb_fits 1191-1198
-- pb_has 1201-1232
-- pb_unknown 1234-1243
-- pb_join 1246-1278
-- pb_missing 1281-1292
-- pb_gather 1296-1336
-- pb_push 1339-1360
-- pb_enter 1364-1379
-- pb_give 1382-1404
-- pb_element 1407-1447
-- pb_key 1450-1477
-- pb_entry 1481-1527
-- pb_step 1530-1561
-- cfi_protobuf_decode 1563-1603
+- pb_schema_bad 356-364
+- pb_define 367-411
+- pb_file 414-428
+- pb_index 432-493
+- cfi_protobuf_check 495-499
+- struct pb_field 505-516
+- struct pb_symbol 518-521
+- struct pb_type 523-530
+- struct pb_oneof 532-535
+- struct pb_item 542-547
+- struct pb_have 550-554
+- enum pb_state 556-570
+- struct pb_scan 572-604
+- pb_room 608-636
+- pb_slots 640-658
+- pb_keep 660-670
+- pb_senseless 673-676
+- pb_called 679-704
+- pb_table 707-723
+- pb_names 726-742
+- pb_refer 745-778
+- pb_legacy 782-800
+- pb_typed 803-808
+- pb_field_of 811-880
+- pb_choices 883-898
+- struct pb_order 901-904
+- pb_again 907-911
+- pb_merge 916-947
+- pb_sorted 950-979
+- pb_apart 983-1007
+- pb_is_entry 1010-1021
+- pb_load_message 1023-1086
+- pb_narrow 1089-1097
+- pb_symbol_of 1100-1136
+- pb_ranked 1139-1168
+- pb_load_enum 1170-1196
+- pb_load 1199-1215
+- pb_fail 1221-1223
+- pb_wire 1226-1233
+- pb_integer 1236-1275
+- pb_string 1278-1281
+- pb_enum 1284-1303
+- pb_boolean 1305-1311
+- pb_emit 1314-1362
+- pb_find 1370-1397
+- pb_message_kind 1399-1401
+- pb_fits 1405-1412
+- pb_has 1415-1446
+- pb_unknown 1448-1457
+- pb_join 1460-1492
+- pb_missing 1495-1506
+- pb_gather 1510-1548
+- pb_push 1551-1572
+- pb_enter 1576-1590
+- pb_raw_key 1593-1609
+- pb_latest 1613-1656
+- pb_give 1659-1686
+- pb_element 1689-1729
+- pb_key 1732-1759
+- pb_entry 1763-1824
+- pb_step 1827-1858
+- cfi_protobuf_decode 1860-1900
 `lib/serialize/src/schema_codec.c`
 - typedef sc_decode 15
 - sc_reader 19-39

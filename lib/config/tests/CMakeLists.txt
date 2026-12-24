@@ -113,6 +113,7 @@ set(CF_UNIT_TESTS
     test_kdl
     test_plist
     test_bplist
+    test_shared
     test_tlv
     test_compose
     test_kinds

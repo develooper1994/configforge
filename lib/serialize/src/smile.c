@@ -95,7 +95,7 @@ static cf_bool sm_shared(sm_scan* s, size_t start, const sm_table* t, unsigned i
             i);
     }
     cfi_seen_get(&s->b, &t->seen, (size_t)i, p, n);
-    return CF_TRUE;
+    return cfi_bin_share(&s->b, start, *n);
 }
 
 /* The same by a number of ten bits, its low eight in the next byte. `least` is the

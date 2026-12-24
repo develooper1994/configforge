@@ -79,7 +79,7 @@ typedef struct av_type {
     unsigned first; /* of a record's fields and a union's branches */
     unsigned last;
     unsigned next;
-    size_t   n;     /* fields, branches or symbols */
+    size_t   n;     /* fields, branches or symbols, of which a type has one */
     size_t   base;  /* the first of them in `kids`, or in `symbols` */
     av_str   label; /* the field's name */
     av_str   name;  /* the type's, or the one it refers to */
@@ -564,9 +564,10 @@ static unsigned av_find(const av_schema* s, unsigned id, unsigned upto) {
     return i;
 }
 
-/* A type has what its kind needs. */
+/* A type has what its kind needs, and no list of another kind's. */
 static cf_bool av_whole(const av_type* t) {
-    unsigned needs = 0u;
+    const unsigned lists = AV_HAS_FIELDS | AV_HAS_SYMBOLS | AV_HAS_ITEM;
+    unsigned       needs = 0u;
 
     switch ((int)t->kind) {
     case AV_RECORD:
@@ -586,7 +587,20 @@ static cf_bool av_whole(const av_type* t) {
         needs = 0u;
         break;
     }
-    return ((t->has & needs) == needs) ? CF_TRUE : CF_FALSE;
+    return (((t->has & needs) == needs) && ((t->has & lists & ~needs) == 0u))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* No field of the record before `k` has its name; a schema has 256 types at most. */
+static cf_bool av_apart(const av_schema* a, const av_type* t, unsigned k) {
+    const av_str* const label = &a->is[k].label;
+    unsigned            i     = t->first;
+
+    while ((i != k) && !av_is(&a->is[i].label, label->p, label->n)) {
+        i = a->is[i].next;
+    }
+    return (i == k) ? CF_TRUE : CF_FALSE;
 }
 
 /* The table is whole: every type has what it needs, every name is found, and the
@@ -616,7 +630,7 @@ static cf_bool av_link(av_scan* s, size_t start) {
         if (!av_whole(t) || ((field != CF_FALSE) && ((t->has & AV_HAS_LABEL) == 0u))) {
             return av_syntax(s, start,
                              "an Avro type without its name, fields, symbols, items or "
-                             "values");
+                             "values, or with another kind's");
         }
         av_full(a, i);
         if (av_named(t) && (av_find(a, i, i) != i)) {
@@ -627,6 +641,11 @@ static cf_bool av_link(av_scan* s, size_t start) {
 
             t->base = kids;
             for (k = t->first; k != 0u; k = a->is[k].next) {
+                if ((t->kind == AV_RECORD) && !av_apart(a, t, k)) {
+                    return av_syntax(s, start,
+                                     "an Avro record with two fields of one "
+                                     "name");
+                }
                 a->kids[kids] = k;
                 ++kids;
             }
@@ -1007,6 +1026,9 @@ static cf_bool av_enum(av_scan* s, size_t start, const av_type* t, const char* n
                               (cf_u64)t->n);
     }
     symbol = &s->s.symbols[t->base + (size_t)i];
+    if (!cfi_bin_share(&s->b, start, symbol->n)) {
+        return CF_FALSE;
+    }
     cf_value_text(&v, symbol->p, symbol->n);
     return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
 }
@@ -1131,7 +1153,8 @@ static cf_bool av_datum(av_scan* s) {
             const av_str*  label = &s->s.is[field].label;
 
             ++o->i;
-            if (!av_value(s, field, label->p, label->n)) {
+            if (!cfi_bin_share(&s->b, av_at(s), label->n) ||
+                !av_value(s, field, label->p, label->n)) {
                 return CF_FALSE;
             }
         } else {

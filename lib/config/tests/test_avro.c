@@ -282,6 +282,20 @@ static void test_schema_refusals(void) {
     REFUSED(ONE("{\"type\":\"map\"}"), "\0", "symbols, items or values");
     REFUSED("{\"type\":\"record\",\"name\":\"R\",\"fields\":[],\"fields\":[]}", "",
             "says an attribute of a type twice");
+    /* a list of another kind's was counted with the type's own */
+    REFUSED("{\"type\":\"record\",\"name\":\"R\",\"symbols\":[\"\",\"\"],\"fields\":["
+            "{\"name\":\"a\",\"type\":\"int\"}]}",
+            "\2\2\2", "or with another kind's");
+    REFUSED(ONE("{\"type\":\"enum\",\"name\":\"E\",\"symbols\":[\"x\"],\"fields\":["
+                "{\"name\":\"q\",\"type\":\"int\"}]}"),
+            "\2", "or with another kind's");
+    REFUSED(ONE("{\"type\":\"enum\",\"name\":\"E\",\"symbols\":[\"x\"],"
+                "\"items\":\"int\"}"),
+            "\0", "or with another kind's");
+    REFUSED(
+        "{\"type\":\"record\",\"name\":\"R\",\"fields\":[" FIELD(
+            "a", "\"int\"") "," FIELD("b", "\"int\"") "," FIELD("a", "\"int\"") "]}",
+        "\2\2\2", "two fields of one name");
 }
 
 static void test_value_refusals(void) {
