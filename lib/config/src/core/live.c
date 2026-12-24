@@ -811,7 +811,10 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
         l->health_user = o->health_user;
         l->probation   = o->probation;
     }
-    if (LIVE_OPTIONS_HAS(o, settle)) {
+    /* A struct that ends at `probation` has bytes where `settle` came to be:
+       its padding, which holds anything. Its size is the same with them and
+       without, so only the member after says that the caller's struct has it. */
+    if (LIVE_OPTIONS_HAS(o, swapped)) {
         l->settle = o->settle;
     }
     if (LIVE_OPTIONS_HAS(o, swapped_user)) {

@@ -263,7 +263,26 @@ pub struct cf_live_options {
     pub health: Option<cf_live_health_fn>,
     pub health_user: *mut std::ffi::c_void,
     pub probation: std::os::raw::c_uint,
+    pub settle: std::os::raw::c_uint,
+    pub swapped: *const std::ffi::c_void,
+    pub swapped_user: *mut std::ffi::c_void,
 }
+
+/// A struct that carries its size has no padding at its end: the library would
+/// read what a later version put there, and find what the stack held.
+macro_rules! whole {
+    ($($t:ident: $last:ident $l:ty),*) => {$(
+        const _: () = assert!(
+            std::mem::size_of::<$t>() == std::mem::offset_of!($t, $last) + std::mem::size_of::<$l>()
+        );
+    )*};
+}
+whole!(
+    cf_live_options: swapped_user *mut std::ffi::c_void,
+    cf_def: list_default_count usize,
+    cf_number_options: overflow c_int,
+    cf_log_event: fingerprint u64
+);
 
 pub type cf_live_health_fn = extern "C" fn(
     user: *mut std::ffi::c_void,
@@ -325,8 +344,7 @@ extern "C" {
         o: *const cf_file_source_options,
     ) -> cf_bool;
     pub fn cf_file_source_options_init(o: *mut cf_file_source_options);
-    pub fn cf_extensions_parse(text: *const c_char, bits: *mut u32, err: *mut cf_error)
-        -> cf_bool;
+    pub fn cf_extensions_parse(text: *const c_char, bits: *mut u32, err: *mut cf_error) -> cf_bool;
     /// 1.8: the flags' encoding for a name, and a name for the flags
     /// (cf_encoding.h), and the encoding a file source read (D-108).
     pub fn cf_encoding_by_name(name: *const c_char, flags: *mut u32) -> cf_bool;
