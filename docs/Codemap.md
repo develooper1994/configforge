@@ -3754,9 +3754,9 @@
 - cfi_tree_turn 404-415
 - cfi_tree_keep 417-431
 - tree_begin 433-440
-- tree_literal 444-454
-- tree_scalar 457-462
-- cfi_tree_emit 464-500
+- tree_literal 444-453
+- tree_scalar 456-461
+- cfi_tree_emit 463-499
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43

@@ -444,10 +444,9 @@ static cf_bool tree_begin(const cfi_tree* t, const cfi_node* x) {
 static size_t tree_literal(const char* p, const char* end) {
     const char* q = p;
 
-    while ((q < end) &&
-           (((*q >= '0') && (*q <= '9')) || ((*q >= 'a') && (*q <= 'z')) ||
-            ((*q >= 'A') && (*q <= 'Z')) || (*q == '.') || (*q == '_') ||
-            (*q == '+') || (*q == '-'))) {
+    while ((q < end) && (((*q >= '0') && (*q <= '9')) || ((*q >= 'a') && (*q <= 'z')) ||
+                         ((*q >= 'A') && (*q <= 'Z')) || (*q == '.') || (*q == '_') ||
+                         (*q == '+') || (*q == '-'))) {
         q = &q[1];
     }
     return (size_t)(q - p);

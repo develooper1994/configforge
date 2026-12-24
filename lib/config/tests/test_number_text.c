@@ -237,13 +237,12 @@ static void nt_languages(void) {
                 NT_SMALL, NT_BIG);
 #endif
 #if CF_WITH_HOCON
-    nt_language("hocon",
-                "{a = " NT_SMALL ", b = -12, big = " NT_BIG "\nt = \"1.10\"}",
+    nt_language("hocon", "{a = " NT_SMALL ", b = -12, big = " NT_BIG "\nt = \"1.10\"}",
                 NT_SMALL, NT_BIG);
 #endif
 #if CF_WITH_KDL
-    nt_language("kdl", "a " NT_SMALL "; b -12\nbig " NT_BIG "\nt \"1.10\"\n",
-                NT_SMALL, NT_BIG);
+    nt_language("kdl", "a " NT_SMALL "; b -12\nbig " NT_BIG "\nt \"1.10\"\n", NT_SMALL,
+                NT_BIG);
     nt_language("kdl", "a 1_000\nb -12\nbig 0x1_0000_0000_0000_0000\nt x\n", "1_000",
                 "0x1_0000_0000_0000_0000");
 #endif
