@@ -36,6 +36,7 @@
  * they are on are gone.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "ini_internal.h"
 #include "window_internal.h"

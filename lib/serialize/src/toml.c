@@ -45,6 +45,7 @@
  * in a TOML file exactly as it does in any other.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "toml_internal.h"
 #include "window_internal.h"
@@ -1833,7 +1834,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             /* The second pass reads the same lines again. */
             s->t.p  = start;
             s->t.tr = tr;
-            if (toml_string(s, text, n + 1, CF_TRUE) == (size_t)-1) {
+            if (toml_string(s, text, n + 1u, CF_TRUE) == (size_t)-1) {
                 return CF_FALSE;
             }
         }

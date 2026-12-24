@@ -14,6 +14,7 @@
  * Dates and data are refused by name. Values are placed by line and column.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
@@ -29,8 +30,6 @@
 #include <string.h>
 
 #if CF_WITH_PLIST
-
-extern const cf_codec cf_codec_bplist;
 
 typedef enum px_name {
     PX_ARRAY = 0,
@@ -136,30 +135,30 @@ static cf_bool px_declaration(px_scan* s) {
     static const char key[] = "encoding";
     cfi_spot          w;
     const char*       q;
-    size_t            n;
 
     cfi_cur_here(&s->c, &w);
     if (!px_past(s, "?>", "a processing instruction that does not end")) {
         return CF_FALSE;
     }
-    for (q = w.at; (size_t)(s->c.p - q) > (sizeof key - 1u); q = &q[1]) {
-        if (memcmp(q, key, sizeof key - 1u) == 0) {
-            q = &q[sizeof key - 1u];
-            while (px_is_space(*q) || (*q == '=') || (*q == '"') || (*q == '\'')) {
-                q = &q[1];
+    for (q = w.at; (size_t)(s->c.p - q) > (sizeof(key) - 1u); q = &q[1]) {
+        if (memcmp(q, key, sizeof(key) - 1u) == 0) {
+            const char* v = &q[sizeof(key) - 1u];
+            size_t      n = 0u;
+
+            while (px_is_space(*v) || (*v == '=') || (*v == '"') || (*v == '\'')) {
+                v = &v[1];
             }
-            n = 0u;
-            while ((q[n] != '"') && (q[n] != '\'') && (q[n] != '?')) {
+            while ((v[n] != '"') && (v[n] != '\'') && (v[n] != '?')) {
                 ++n;
             }
-            if (!px_says(q, n, "utf-8") && !px_says(q, n, "us-ascii") &&
-                !px_says(q, n, "ascii")) {
+            if (!px_says(v, n, "utf-8") && !px_says(v, n, "us-ascii") &&
+                !px_says(v, n, "ascii")) {
                 return cf_text_fail_at(s->c.err, CF_E_SOURCE, s->c.file, w.line, w.col,
                                        (size_t)(w.at - s->c.base),
                                        CF_REASON_UNSUPPORTED,
                                        "the encoding '%S': a property list is read as "
                                        "UTF-8",
-                                       q, n);
+                                       v, n);
             }
             return CF_TRUE;
         }
@@ -530,7 +529,7 @@ static cf_bool px_text(px_scan* s, const px_tag* t, const cfi_spot* w, cfi_gathe
         return CF_TRUE;
     }
     n = px_plain(s, CF_FALSE);
-    if (((size_t)(s->c.end - s->c.p) - n >= 2u) &&
+    if ((((size_t)(s->c.end - s->c.p) - n) >= 2u) &&
         (memcmp(&s->c.p[n], "</", 2u) == 0)) {
         *p    = s->c.p;
         *len  = n;

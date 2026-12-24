@@ -16,6 +16,7 @@
  * from its parent.
  */
 
+#include "codecs_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_build_options.h"

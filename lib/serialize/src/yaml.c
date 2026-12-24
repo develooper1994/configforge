@@ -45,6 +45,7 @@
  * which is a value here, as JSON's null is.
  */
 
+#include "codecs_internal.h"
 #include "window_internal.h"
 #include "yaml_internal.h"
 #include "configforge/cf_serialize.h"

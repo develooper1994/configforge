@@ -320,7 +320,7 @@ cf_bool cfi_tree_add(cfi_tree* t, cf_u32 parent, cfi_kind kind, const char* name
     const cf_u32 mine = (cf_u32)t->n;
 
     if ((kind != CFI_SCALAR) &&
-        ((unsigned)t->is[parent].depth + 1u >= (unsigned)CF_MAX_DEPTH)) {
+        (((unsigned)t->is[parent].depth + 1u) >= (unsigned)CF_MAX_DEPTH)) {
         return cfi_cur_deep(t->c, at);
     }
     if (!tree_room(t)) {

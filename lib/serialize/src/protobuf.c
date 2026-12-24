@@ -597,7 +597,7 @@ static void* pb_room(pb_scan* s, void* old, unsigned n, unsigned* cap, size_t ea
     if (n < *cap) {
         return old;
     }
-    if (n > (UINT_MAX / 4u)) {
+    if (n > ((unsigned)UINT_MAX / 4u)) {
         (void)cfi_bin_fail(&s->b, 0u, CF_REASON_BUDGET,
                            "a message of more fields than can be counted");
         return NULL;

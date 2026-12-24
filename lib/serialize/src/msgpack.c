@@ -28,6 +28,7 @@
  * that only measures keeps the length and needs no patch.
  */
 
+#include "codecs_internal.h"
 #include "configforge/cf_numeric.h"
 #include "binscan_internal.h"
 #include "msgpack_internal.h"

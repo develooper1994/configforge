@@ -18,6 +18,7 @@
  * the container that is open is a node, and what was open before it is its parent.
  */
 
+#include "codecs_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_build_options.h"

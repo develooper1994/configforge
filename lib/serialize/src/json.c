@@ -26,6 +26,7 @@
  * then read as the whole document's are.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "json_internal.h"
 #include "configforge/cf_alloc.h"
@@ -818,7 +819,7 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
             if (!js_value(s, lies, klen)) {
                 return CF_FALSE;
             }
-        } else if (klen + 1 > sizeof s->scratch) {
+        } else if ((klen + 1u) > sizeof(s->scratch)) {
             /* Only where the sizing mode lets a name outgrow scratch: the
                name is consumed (begin_table, begin_array, scalar) before
                anything reads another name into the buffer. */
@@ -935,7 +936,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
                                    cfi_text_offset(&s->t, start), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
         }
-        text = s->out->reserve_text(s->out->ctx, n + 1);
+        text = s->out->reserve_text(s->out->ctx, n + 1u);
         if (text == NULL) {
             return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
                                 "no room to decode a JSON string");

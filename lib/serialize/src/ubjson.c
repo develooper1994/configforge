@@ -17,6 +17,7 @@
  * takes none, so those are held to UB_BARE_MAX in a document.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "ubjson_internal.h"
 #include "configforge/cf_build_options.h"

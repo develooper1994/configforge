@@ -18,6 +18,7 @@
  * cannot know it before, and a document in memory is read the same way.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "bson_internal.h"
 #include "configforge/cf_build_options.h"
@@ -74,7 +75,7 @@ static const char* bs_kind(unsigned type) {
         {0xFFu, "a min key, which a configuration has no type for"}};
     size_t i;
 
-    for (i = 0; i < (sizeof kinds / sizeof kinds[0]); ++i) {
+    for (i = 0; i < (sizeof(kinds) / sizeof(kinds[0])); ++i) {
         if (kinds[i].type == type) {
             return kinds[i].what;
         }

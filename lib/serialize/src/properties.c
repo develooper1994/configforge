@@ -32,6 +32,7 @@
  * for it, and the grammar is a page.
  */
 
+#include "codecs_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"

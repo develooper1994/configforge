@@ -17,6 +17,7 @@
  * the byte it ends at, which nothing in it may pass.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -431,10 +432,10 @@ static cf_bool ion_symbol_table(ion_scan* s, const ion_head* table) {
 /* The magnitude of `n` bytes, 64 bits of it at the most. */
 static cf_bool ion_magnitude(ion_scan* s, size_t start, cf_u64 n, const char* what,
                              cf_u64* out) {
-    cf_u64 v = 0u;
-    cf_u64 i;
+    cf_u64 v    = 0u;
+    cf_u64 left = n;
 
-    for (i = 0u; i < n; ++i) {
+    while (left != 0u) {
         unsigned c = 0u;
 
         if (!cfi_bin_next(&s->b, start, &c)) {
@@ -444,6 +445,7 @@ static cf_bool ion_magnitude(ion_scan* s, size_t start, cf_u64 n, const char* wh
             return cfi_bin_fail(&s->b, start, CF_REASON_NUMBER_RANGE, what);
         }
         v = (v << 8) | (cf_u64)c;
+        --left;
     }
     *out = v;
     return CF_TRUE;
@@ -549,10 +551,10 @@ static cf_bool ion_decimal(ion_scan* s, const ion_head* h, const char* name,
             u = ((cf_u64)(c & 0x7Fu) << (8u * (unsigned)(left - 1u))) | rest;
         }
     }
-    n += cf_u64_to_text(u, &t[n], sizeof t - n);
+    n += cf_u64_to_text(u, &t[n], sizeof(t) - n);
     t[n] = 'e';
     ++n;
-    n += cf_i64_to_text(e, &t[n], sizeof t - n);
+    n += cf_i64_to_text(e, &t[n], sizeof(t) - n);
     ok = cf_text_to_f64_flags(t, n, &d, NULL, &flags);
     if (((flags & CF_F64_UNDERFLOW) != 0u) &&
         ((s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u)) {

@@ -17,6 +17,7 @@
  * arrive, so that a document without them asks for none.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "smile_internal.h"
 #include "configforge/cf_build_options.h"

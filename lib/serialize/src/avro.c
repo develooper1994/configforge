@@ -14,6 +14,7 @@
  * document.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -294,7 +295,7 @@ static av_place av_where(const av_build* b, const char* name, size_t n) {
     key.n = n;
     switch ((int)b->stack[b->depth].in) {
     case AV_OF_TYPE:
-        for (i = 0u; i < (sizeof attributes / sizeof attributes[0]); ++i) {
+        for (i = 0u; i < (sizeof(attributes) / sizeof(attributes[0])); ++i) {
             if (av_is(&key, attributes[i].name, strlen(attributes[i].name))) {
                 place = attributes[i].place;
             }
@@ -420,7 +421,7 @@ static void av_word(av_build* b, unsigned type, const cf_text* w, cf_bool object
     static const char* const av_kinds[] = {
         "null",   "boolean", "int",  "long",  "float", "double", "bytes",
         "string", "record",  "enum", "array", "map",   "fixed"};
-    const size_t known = (object != CF_FALSE) ? (sizeof av_kinds / sizeof av_kinds[0])
+    const size_t known = (object != CF_FALSE) ? (sizeof(av_kinds) / sizeof(av_kinds[0]))
                                               : ((size_t)AV_STRING);
     av_type*     t     = &b->s->is[type];
     av_str       word;
@@ -875,12 +876,12 @@ static cf_bool av_header(av_scan* s) {
         return CF_FALSE;
     }
     do {
-        cf_u64 i;
+        cf_u64 left;
 
         if (!av_block(s, &n, &sized, &ends)) {
             return CF_FALSE;
         }
-        for (i = 0u; i < n; ++i) {
+        for (left = n; left != 0u; --left) {
             if (!av_meta(s)) {
                 return CF_FALSE;
             }

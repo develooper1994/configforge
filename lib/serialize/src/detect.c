@@ -186,22 +186,22 @@ static int look_at(const char* p, size_t n) {
         return 4;
     }
     /* Smile's header, whose flags are a control byte: YAML's ":)" has text there. */
-    if (n >= 4 && p[0] == ':' && p[1] == ')' && p[2] == '\n' &&
-        ((unsigned char)p[3] & 0xF8u) == 0u) {
+    if ((n >= 4u) && (p[0] == ':') && (p[1] == ')') && (p[2] == '\n') &&
+        (((unsigned char)p[3] & 0xF8u) == 0u)) {
         return 5;
     }
     /* Ion's version marker: E0 leads three bytes of UTF-8, and 01 follows none. */
-    if (n >= 4 && (unsigned char)p[0] == 0xE0u && p[1] == '\1' && p[2] == '\0' &&
-        (unsigned char)p[3] == 0xEAu) {
+    if ((n >= 4u) && ((unsigned char)p[0] == 0xE0u) && (p[1] == '\1') &&
+        (p[2] == '\0') && ((unsigned char)p[3] == 0xEAu)) {
         return 6;
     }
     /* A binary property list, with a trailer after its name: a text that begins with
        the name is refused by the trailer, and the next is asked. */
-    if (n >= 40 && memcmp(p, "bplist00", 8u) == 0) {
+    if ((n >= 40u) && (memcmp(p, "bplist00", 8u) == 0)) {
         return 7;
     }
     /* An Avro container: 01 is in no text. */
-    if (n >= 4 && memcmp(p, "Obj\1", 4u) == 0) {
+    if ((n >= 4u) && (memcmp(p, "Obj\1", 4u) == 0)) {
         return 8;
     }
     if (n >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&

@@ -139,7 +139,7 @@ static const char* field_def(const cf_field* f, cf_def* d) {
     cf_i64               lo      = 0;
     cf_i64               hi      = 0;
 
-    if ((kind == 0u) || (kind >= (sizeof types / sizeof types[0]))) {
+    if ((kind == 0u) || (kind >= (sizeof(types) / sizeof(types[0])))) {
         cf_def_init(d, CF_TYPE_TEXT, f->key);
         return "its kind is none there is";
     }

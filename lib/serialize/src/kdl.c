@@ -20,6 +20,7 @@
  * rest, and hangs in the tree on nodes that are dead.
  */
 
+#include "codecs_internal.h"
 #include "number_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
@@ -625,7 +626,7 @@ static cf_bool kd_string(kd_scan* s, const char* what, const char** p, size_t* l
                                  "a word that begins like a number, and has no quotes,",
                                  *p, *len);
     }
-    for (i = 0u; i < (sizeof keywords / sizeof keywords[0]); ++i) {
+    for (i = 0u; i < (sizeof(keywords) / sizeof(keywords[0])); ++i) {
         if ((*len == strlen(keywords[i])) && (memcmp(*p, keywords[i], *len) == 0)) {
             return cfi_cur_fail_text(c, &w, CF_REASON_UNSUPPORTED,
                                      "a keyword without its #, which is KDL version 1 "

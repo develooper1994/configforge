@@ -52,7 +52,7 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
 #endif
 
 cf_bool cfi_bin_fail(cfi_bin* s, size_t off, int reason, const char* what) {
-    if ((reason == CF_REASON_TRUNCATED) && !cfi_view_ended(&s->v)) {
+    if ((reason == (int)CF_REASON_TRUNCATED) && !cfi_view_ended(&s->v)) {
         return CF_FALSE;
     }
     (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s", s->name,
@@ -153,15 +153,15 @@ static void bin_place(cfi_bin* s, size_t off, cf_loc* at) {
     if (s->placed == 0u) {
         /* What every place begins with, written once. */
         static const char tail[] = ", byte ";
-        const size_t      room   = sizeof s->where - 1u - (sizeof tail - 1u) - 20u;
+        const size_t      room   = sizeof(s->where) - 1u - (sizeof(tail) - 1u) - 20u;
         size_t            n      = strlen(s->name);
 
         if (n > room) {
             n = room;
         }
         (void)memcpy(s->where, s->name, n);
-        (void)memcpy(&s->where[n], tail, sizeof tail - 1u);
-        s->placed = n + (sizeof tail - 1u);
+        (void)memcpy(&s->where[n], tail, sizeof(tail) - 1u);
+        s->placed = n + (sizeof(tail) - 1u);
     }
     (void)cf_u64_to_text((cf_u64)off, &s->where[s->placed],
                          sizeof s->where - s->placed);

@@ -17,6 +17,7 @@
  * the document; one of UTF-16 is made UTF-8 in the sink's work storage.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"

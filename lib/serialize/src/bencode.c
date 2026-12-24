@@ -14,6 +14,7 @@
  * in a table and not on the call stack.
  */
 
+#include "codecs_internal.h"
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"

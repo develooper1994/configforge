@@ -2093,7 +2093,7 @@ static void config_log_events(const cf_config* c, const cfi_errors* errors) {
         const cf_candidate* k;
         const char*         from;
 
-        if (e == NULL || e->selected == NULL) {
+        if ((e == NULL) || (e->selected == NULL)) {
             continue;
         }
         from = config_name_of(&c->sv, e->selected);
@@ -3920,10 +3920,10 @@ const char* cf_where(const cf_config* c, const char* key) {
     const cf_entry* e = NULL;
     const char*     at;
 
-    if (c != NULL && key != NULL) {
+    if ((c != NULL) && (key != NULL)) {
         e = cf_ks_find(&c->keys, key, strlen(key));
     }
-    if (e == NULL || e->selected == NULL) {
+    if ((e == NULL) || (e->selected == NULL)) {
         return NULL;
     }
     at = e->selected->at;

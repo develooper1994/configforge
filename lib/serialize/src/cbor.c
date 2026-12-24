@@ -29,6 +29,7 @@
  * and a library would not say which byte a value came from.
  */
 
+#include "codecs_internal.h"
 #include "doc_sink_internal.h"
 #include "lazy_internal.h"
 #include "window_internal.h"
