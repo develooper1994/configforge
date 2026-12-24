@@ -1025,7 +1025,8 @@ static cf_bool fb_value(fb_scan* s, size_t at, const fb_type* type, size_t which
     if (wrong != NULL) {
         return fb_wrong(s, to, wrong);
     }
-    return (fb_walk(s, to, 4u + (n * fb_each(s, type->elem, type))) &&
+    /* A value is more work than its bytes. */
+    return (fb_walk(s, to, 4u + (n * (16u + fb_each(s, type->elem, type)))) &&
             fb_list(s, to, first, n, type, kinds, name))
                ? CF_TRUE
                : CF_FALSE;

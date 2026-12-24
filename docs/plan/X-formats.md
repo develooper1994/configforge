@@ -707,13 +707,14 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: large
 * **version**: 2.6.0
-* **status**: parked: steps are written when the card opens
+* **status**: open
 * **decided**:
   * Built on X-22's interface; read only. The compiled schema is itself a Cap'n Proto message (a `CodeGeneratorRequest`), so the schema reader is a pointer-and-segment reader, with every pointer checked against its segment and a traversal limit as the Cap'n Proto specification asks for.
-  * **TO DECIDE (maintainer)**: whether packed messages and multi-segment messages are read in this card or refused by name until asked; and whether groups and unions are read (as tables) or refused.
-* **files**: known so far: `lib/serialize/src/capnp.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens.
-* **stop if**: written when the card opens.
+  * **Decided when the card opened (D-266)**: packed messages are read, by a kind of their own; a group is a table; the member of a union that is set is a key beside the others.
+* **files**: `lib/serialize/src/capnp.c`, the files X-24 touched for a kind, `scripts/check/capnp_fixtures.py`, `docs/decisions/D-266.md`.
+* **steps**: the reader, the comparison with `capnp`, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_capnp`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a message's pointers cannot be held to a cost; they are.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
-* **notes**: empty.
+* **notes**: `codec format --support planned` lists nothing now, and stays for scripts.
+

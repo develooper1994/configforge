@@ -65,6 +65,7 @@ Each format is an option of the first command:
 | `CF_WITH_PROTOBUF` | ON | Protocol Buffers, by a descriptor set |
 | `CF_WITH_THRIFT` | ON | Thrift's binary and compact protocols, by its compiler's JSON |
 | `CF_WITH_FLATBUFFERS` | ON | FlatBuffers, by its compiler's binary schema |
+| `CF_WITH_CAPNP` | ON | Cap'n Proto messages by their compiled schema (`cf_schema_codec`) |
 | `CF_WITH_PLIST` | ON | Property lists |
 | `CF_WITH_HCL` | ON | HCL, its values |
 | `CF_WITH_HOCON` | ON | HOCON, one document |
@@ -80,7 +81,7 @@ These serve several formats at once: `CF_WITH_EMIT` (every writer),
 ```sh
 cmake -S lib/serialize -B build-json -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DCF_WITH_TOML=OFF -DCF_WITH_YAML=OFF -DCF_WITH_INI=OFF \
-  -DCF_WITH_PROPERTIES=OFF -DCF_WITH_CBOR=OFF -DCF_WITH_MSGPACK=OFF -DCF_WITH_BSON=OFF -DCF_WITH_UBJSON=OFF -DCF_WITH_SMILE=OFF -DCF_WITH_ION=OFF -DCF_WITH_BENCODE=OFF -DCF_WITH_AVRO=OFF -DCF_WITH_PROTOBUF=OFF -DCF_WITH_THRIFT=OFF -DCF_WITH_FLATBUFFERS=OFF -DCF_WITH_PLIST=OFF -DCF_WITH_HCL=OFF -DCF_WITH_HOCON=OFF -DCF_WITH_KDL=OFF \
+  -DCF_WITH_PROPERTIES=OFF -DCF_WITH_CBOR=OFF -DCF_WITH_MSGPACK=OFF -DCF_WITH_BSON=OFF -DCF_WITH_UBJSON=OFF -DCF_WITH_SMILE=OFF -DCF_WITH_ION=OFF -DCF_WITH_BENCODE=OFF -DCF_WITH_AVRO=OFF -DCF_WITH_PROTOBUF=OFF -DCF_WITH_THRIFT=OFF -DCF_WITH_FLATBUFFERS=OFF -DCF_WITH_CAPNP=OFF -DCF_WITH_PLIST=OFF -DCF_WITH_HCL=OFF -DCF_WITH_HOCON=OFF -DCF_WITH_KDL=OFF \
   -DCF_WITH_TLV=OFF
 cmake --build build-json --config MinSizeRel
 cmake --install build-json --config MinSizeRel --prefix ./sdk-json

@@ -828,9 +828,12 @@ enum {
                                      of `thrift --gen json:merge`
                                      (CF_WITH_THRIFT; 2.6, D-264) */
     CF_SCHEMA_THRIFT_COMPACT = 3, /* and its compact protocol, by the same */
-    CF_SCHEMA_FLATBUFFERS    = 4  /* FlatBuffers: the .bfbs that
+    CF_SCHEMA_FLATBUFFERS    = 4, /* FlatBuffers: the .bfbs that
                                     `flatc --binary --schema` writes
                                     (CF_WITH_FLATBUFFERS; 2.6, D-265) */
+    CF_SCHEMA_CAPNP = 5,          /* Cap'n Proto: what `capnp compile -o-`
+                                    writes (CF_WITH_CAPNP; 2.6, D-266) */
+    CF_SCHEMA_CAPNP_PACKED = 6    /* and its packed messages, by the same */
 };
 
 /* A field that the document has and the schema does not. */

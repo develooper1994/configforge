@@ -85,6 +85,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_FLATBUFFERS
                                           "flatbuffers",
 #endif
+#if CF_WITH_CAPNP
+                                          "capnp",
+#endif
 #if CF_WITH_HCL
                                           "hcl",
 #endif

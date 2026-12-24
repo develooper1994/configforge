@@ -108,6 +108,9 @@ endif()
 if(CF_WITH_FLATBUFFERS)
   list(APPEND readers flatbuffers flatbuffers_schema)
 endif()
+if(CF_WITH_CAPNP)
+  list(APPEND readers capnp capnp_schema)
+endif()
 if(CF_WITH_LAZY AND CF_WITH_DOM)
   list(APPEND readers lazy)
 endif()
@@ -150,7 +153,9 @@ set(all_readers
     thrift
     thrift_schema
     flatbuffers
-    flatbuffers_schema)
+    flatbuffers_schema
+    capnp
+    capnp_schema)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -199,6 +204,13 @@ foreach(reader ${readers})
     set(seeds seed_flatbuffers_0)
     foreach(n RANGE 1 3)
       set(seeds ${seeds},seed_flatbuffers_${n})
+    endforeach()
+  endif()
+  if(reader STREQUAL "capnp")
+    # What the format's own compiler wrote (capnp_vectors.h).
+    set(seeds seed_capnp_0)
+    foreach(n RANGE 1 5)
+      set(seeds ${seeds},seed_capnp_${n})
     endforeach()
   endif()
   if(reader IN_LIST utf8_readers)

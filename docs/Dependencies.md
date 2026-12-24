@@ -129,6 +129,7 @@ system, no generated header, no options.
 | protobuf 7.37.1 and grpcio-tools 1.86.1 (PyPI) | BSD-3-Clause, Apache-2.0 | `scripts/check/protobuf_fixtures.py`, run by hand to write `lib/config/tests/protobuf_vectors.h`; neither the build nor a test runs it |
 | Apache Thrift's compiler (0.19.0) and `thrift` 0.25.0 (PyPI) | Apache-2.0 | `scripts/check/thrift_fixtures.py`, run by hand to write `lib/config/tests/thrift_vectors.h`; neither the build nor a test runs it |
 | FlatBuffers' compiler, `flatc` 2.0.8 | Apache-2.0 | `scripts/check/flatbuffers_fixtures.py`, run by hand to write `lib/config/tests/flatbuffers_vectors.h`; neither the build nor a test runs it |
+| Cap'n Proto's compiler, `capnp` 1.0.1 | MIT | `scripts/check/capnp_fixtures.py`, run by hand to write `lib/config/tests/capnp_vectors.h`; neither the build nor a test runs it |
 
 The serialization SDK provides a second first-party CMake package,
 `ConfigForgeSerialize`. Its installed-consumer test uses `find_package`

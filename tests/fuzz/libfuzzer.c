@@ -113,6 +113,10 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_flatbuffers(&v);
 #elif CF_FUZZ_TARGET == 36
     feed_flatbuffers_schema(&v);
+#elif CF_FUZZ_TARGET == 37
+    feed_capnp(&v);
+#elif CF_FUZZ_TARGET == 38
+    feed_capnp_schema(&v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

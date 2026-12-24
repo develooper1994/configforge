@@ -78,6 +78,9 @@
 #ifndef CF_WITH_FLATBUFFERS
 #define CF_WITH_FLATBUFFERS 1
 #endif
+#ifndef CF_WITH_CAPNP
+#define CF_WITH_CAPNP 1
+#endif
 #if CF_WITH_THRIFT && !CF_WITH_JSON
 #error "CF_WITH_THRIFT needs CF_WITH_JSON"
 #endif

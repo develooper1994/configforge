@@ -1551,11 +1551,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 192-198
-- cf_feature_count 206-208
-- cf_feature_at 210-216
-- cf_build_limit 218-235
-- cf_has_feature 237-250
+- compiled_count 198-204
+- cf_feature_count 212-214
+- cf_feature_at 216-222
+- cf_build_limit 224-241
+- cf_has_feature 243-256
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2237,45 +2237,47 @@
 - #define CF_WITH_AVRO 70
 - #define CF_WITH_PROTOBUF 73
 - #define CF_WITH_THRIFT 76
-- #define CF_WITH_HCL 85
-- #define CF_WITH_HOCON 88
-- #define CF_WITH_KDL 91
-- #define CF_WITH_PLIST 94
-- #define CF_WITH_TLV 97
-- #define CF_WITH_COMPOSE 100
-- #define CF_WITH_COMPRESS 103
-- #define CF_WITH_ZLIB 106
-- #define CF_WITH_INFLATE 109
-- #define CF_WITH_ZSTD 112
-- #define CF_WITH_LZMA 115
-- #define CF_WITH_LZ4 118
-- #define CF_WITH_PATTERN 121
-- #define CF_WITH_XML 124
-- #define CF_WITH_YAML 129
-- #define CF_WITH_SQLITE 132
-- #define CF_WITH_DIR 138
-- #define CF_WITH_DOTENV 141
-- #define CF_WITH_PREFERENCES 144
-- #define CF_WITH_EMIT 147
-- #define CF_WITH_DOM 150
-- #define CF_WITH_WRITEBACK 153
-- #define CF_WITH_DOCEDIT 156
-- #define CF_WITH_SCHEMA 162
-- #define CF_WITH_INCLUDE 168
-- #define CF_WITH_LIVE 171
-- #define CF_WITH_STREAM 174
-- #define CF_WITH_IMAGE 177
-- #define CF_WITH_INSITU 180
-- #define CF_WITH_LAZY 183
-- #define CF_WITH_IMAGE_SHARE 188
-- #define CF_WITH_REPORT 191
-- #define CF_KEY_MAX 219
-- #define CF_MESSAGE_MAX 222
-- #define CF_PATH_MAX 225
-- #define CF_MAX_DEPTH 228
-- #define CF_STREAM_WINDOW 231
-- #define CF_FIXED_LIMITS 234
-- #define CF_BUILD_PROFILE 237
+- #define CF_WITH_FLATBUFFERS 79
+- #define CF_WITH_CAPNP 82
+- #define CF_WITH_HCL 91
+- #define CF_WITH_HOCON 94
+- #define CF_WITH_KDL 97
+- #define CF_WITH_PLIST 100
+- #define CF_WITH_TLV 103
+- #define CF_WITH_COMPOSE 106
+- #define CF_WITH_COMPRESS 109
+- #define CF_WITH_ZLIB 112
+- #define CF_WITH_INFLATE 115
+- #define CF_WITH_ZSTD 118
+- #define CF_WITH_LZMA 121
+- #define CF_WITH_LZ4 124
+- #define CF_WITH_PATTERN 127
+- #define CF_WITH_XML 130
+- #define CF_WITH_YAML 135
+- #define CF_WITH_SQLITE 138
+- #define CF_WITH_DIR 144
+- #define CF_WITH_DOTENV 147
+- #define CF_WITH_PREFERENCES 150
+- #define CF_WITH_EMIT 153
+- #define CF_WITH_DOM 156
+- #define CF_WITH_WRITEBACK 159
+- #define CF_WITH_DOCEDIT 162
+- #define CF_WITH_SCHEMA 168
+- #define CF_WITH_INCLUDE 174
+- #define CF_WITH_LIVE 177
+- #define CF_WITH_STREAM 180
+- #define CF_WITH_IMAGE 183
+- #define CF_WITH_INSITU 186
+- #define CF_WITH_LAZY 189
+- #define CF_WITH_IMAGE_SHARE 194
+- #define CF_WITH_REPORT 197
+- #define CF_KEY_MAX 225
+- #define CF_MESSAGE_MAX 228
+- #define CF_PATH_MAX 231
+- #define CF_MAX_DEPTH 234
+- #define CF_STREAM_WINDOW 237
+- #define CF_FIXED_LIMITS 240
+- #define CF_BUILD_PROFILE 243
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2428,14 +2430,14 @@
 - struct cf_tlv_layout 770-790
 - #define CF_TLV_LAYOUT_INIT 792
 - #define cf_tlv_codec 811
-- struct cf_codec_schema 841-851
-- #define CF_CODEC_SCHEMA_INIT 853
-- #define cf_schema_codec 868
-- struct cf_compose 872-881
-- #define CF_COMPOSE_INIT 883
-- #define cf_codec_compose 895
-- enum cf_detect_how 914-920
-- struct cf_detect 925-929
+- struct cf_codec_schema 847-857
+- #define CF_CODEC_SCHEMA_INIT 859
+- #define cf_schema_codec 874
+- struct cf_compose 878-887
+- #define CF_COMPOSE_INIT 889
+- #define cf_codec_compose 901
+- enum cf_detect_how 920-926
+- struct cf_detect 931-935
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2542,17 +2544,17 @@
 - cfi_bin_fail_u 229-235
 - cfi_bin_next 237-245
 - cfi_bin_big 247-261
-- cfi_bin_work 265-273
-- cfi_bin_share 277-287
-- cfi_bin_levels 291-300
-- seen_room 305-333
-- cfi_seen_keep 335-354
-- cfi_seen_get 356-365
-- cfi_bin_end 368-374
+- cfi_bin_work 266-274
+- cfi_bin_share 278-288
+- cfi_bin_levels 292-301
+- seen_room 306-334
+- cfi_seen_keep 336-355
+- cfi_seen_get 357-366
+- cfi_bin_end 369-375
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-36
-- struct cfi_seen_at 115-118
-- struct cfi_seen 120-127
+- struct cfi_seen_at 116-119
+- struct cfi_seen 121-128
 `lib/serialize/src/blob.c`
 - cf_blob_mem 22-29
 - feed_mem_read 35-46
@@ -2634,6 +2636,74 @@
 - struct bs_open 18-21
 - struct bs_enc 23-28
 - typedef bs_enc_fits 31
+`lib/serialize/src/capnp.c`
+- struct cp_msg 41-45
+- struct cp_str 47-50
+- struct cp_seg 53-56
+- struct cp_struct 60-65
+- struct cp_list 67-73
+- enum cp_kind 75-83
+- cp_number 86-95
+- cp_signed 98-101
+- cp_half 103-105
+- cp_head 109-111
+- cp_segment 114-124
+- cp_open 127-163
+- cp_place 167-184
+- cp_follow 187-246
+- cp_sized 249-253
+- cp_struct_at 255-261
+- cp_list_at 263-292
+- cp_element 295-300
+- cp_ptr_at 303-305
+- cp_bits 309-320
+- cp_text_at 323-339
+- cp_unpack 345-389
+- enum cp_base 396-417
+- struct cp_type 427-431
+- struct cp_field 433-440
+- struct cp_def 443-455
+- struct cp_schema 458-465
+- cp_bad 467-473
+- cp_get 476-484
+- cp_get_struct 486-499
+- cp_get_list 502-521
+- cp_get_name 523-536
+- cp_width 540-546
+- cp_find 549-567
+- cp_get_type 570-589
+- cp_get_field 592-627
+- cp_get_node 630-659
+- cp_get_each 663-668
+- cp_open_schema 671-702
+- cp_is 704-707
+- cp_named 710-715
+- cp_check_field 718-745
+- cp_check 749-784
+- cfi_capnp_check 786-804
+- struct cp_frame 811-822
+- struct cp_scan 824-834
+- cp_wrong 836-838
+- cp_senseless 841-844
+- cp_walk 848-856
+- cp_tell 860-875
+- cp_push 877-890
+- cp_ready 893-917
+- cp_later 921-936
+- cp_enter 939-972
+- cp_emit 974-978
+- cp_symbol 981-998
+- cp_scalar 1001-1047
+- cp_text 1049-1071
+- cp_reads 1075-1090
+- cp_enter_list 1092-1127
+- cp_pointer 1131-1165
+- cp_member 1168-1221
+- cp_item 1224-1250
+- cp_step 1253-1279
+- cp_load 1282-1315
+- cp_bytes 1318-1346
+- cfi_capnp_decode 1348-1396
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -2941,6 +3011,65 @@
 - cf_dom_at 435-445
 - cfi_dom_textual 447-449
 - dom_put 452-460
+`lib/serialize/src/flatbuffers.c`
+- struct fb_bytes 35-38
+- struct fb_str 40-43
+- struct fb_table 47-52
+- fb_number 55-64
+- fb_fits 66-68
+- fb_follow 72-81
+- fb_table_at 83-120
+- fb_field_at 123-139
+- fb_vector_at 142-154
+- fb_text_at 157-173
+- enum fb_base 180-200
+- struct fb_type 231-236
+- struct fb_def 239-247
+- struct fb_field 249-256
+- struct fb_schema 259-269
+- fb_bad 271-277
+- fb_get 280-289
+- fb_get_offset 292-304
+- fb_get_table 306-310
+- fb_get_nth 313-319
+- fb_get_name 322-332
+- fb_get_list 334-345
+- fb_get_type 348-384
+- fb_width 387-392
+- fb_sound 395-414
+- fb_get_each 418-423
+- fb_check_field 425-445
+- fb_get_object 448-468
+- fb_get_enum 470-476
+- fb_ordered 480-482
+- fb_check_enum 484-523
+- fb_open_schema 526-542
+- fb_is 544-547
+- fb_check 550-580
+- cfi_flatbuffers_check 582-597
+- enum fb_in 603-616
+- struct fb_scan 618-627
+- fb_wrong 629-631
+- fb_senseless 634-639
+- fb_walk 643-651
+- fb_each 654-667
+- fb_check_struct 671-689
+- fb_ready 692-730
+- fb_named 733-773
+- fb_push 776-796
+- fb_enter 799-837
+- fb_text 839-855
+- fb_real 857-870
+- fb_widened 873-879
+- fb_scalar 882-915
+- fb_list 918-933
+- fb_union 937-971
+- fb_value 975-1033
+- fb_member 1036-1094
+- fb_step 1098-1133
+- fb_identified 1137-1156
+- fb_load 1159-1184
+- cfi_flatbuffers_decode 1186-1229
 `lib/serialize/src/hcl.c`
 - struct hc_scan 43-48
 - hc_is_digit 61-63
@@ -3451,10 +3580,10 @@
 - cfi_schema_again 75-79
 - cfi_schema_merge 81-112
 - typedef sc_decode 119
-- sc_reader 123-159
-- cf_schema_codec_sized 161-209
+- sc_reader 123-178
+- cf_schema_codec_sized 180-228
 `lib/serialize/src/schema_internal.h`
-- struct cfi_schema_order 53-56
+- struct cfi_schema_order 71-74
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -4462,7 +4591,7 @@
 - reads_list 99-126
 - print_row 128-153
 - formats_usage 155-160
-- codec_formats 162-265
+- codec_formats 162-248
 `tools/codec/packed.c`
 - pk_find 21-30
 - pk_shown 33-40

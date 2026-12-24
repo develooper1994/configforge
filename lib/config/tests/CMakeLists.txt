@@ -110,6 +110,7 @@ set(CF_UNIT_TESTS
     test_protobuf
     test_thrift
     test_flatbuffers
+    test_capnp
     test_hcl
     test_hocon
     test_kdl

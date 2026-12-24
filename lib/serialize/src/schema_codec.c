@@ -153,6 +153,16 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
         option = "CF_WITH_FLATBUFFERS";
 #endif
         break;
+    case CF_SCHEMA_CAPNP:
+    case CF_SCHEMA_CAPNP_PACKED:
+#if CF_WITH_CAPNP
+        if (cfi_capnp_check(s, err)) {
+            reader = cfi_capnp_decode;
+        }
+#else
+        option = "CF_WITH_CAPNP";
+#endif
+        break;
     default:
         (void)cf_error_set(err, CF_E_DEFINITION, NULL, s->name,
                            "schema '%s': no kind of schema is numbered %d", s->name,

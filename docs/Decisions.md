@@ -197,7 +197,7 @@ gets reopened every six months.
 | [D-145](decisions/D-145.md) | HOCON: the document alone (X-10) | text formats | **Decided**; built in X-10. |
 | [D-146](decisions/D-146.md) | KDL: a node is a key (X-11) | text formats | **Decided**; built in X-11. |
 | [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13. KLV is X-12b. |
-| [D-148](decisions/D-148.md) | Formats bound to a schema: Avro's container is read, the others by a schema the program gives (X-14) | binary formats | **Decided**; Avro built in X-14, the interface and Protobuf in X-22 (D-262), Thrift in X-23 (D-264), FlatBuffers in X-24 (D-265); Cap'n Proto is X-25. |
+| [D-148](decisions/D-148.md) | Formats bound to a schema: Avro's container is read, the others by a schema the program gives (X-14) | binary formats | **Decided**; Avro built in X-14, the interface and Protobuf in X-22 (D-262), Thrift in X-23 (D-264), FlatBuffers in X-24 (D-265), Cap'n Proto in X-25 (D-266). |
 | [D-149](decisions/D-149.md) | The codec benchmark: every format has a cell, written by the benchmark itself (X-15, X-16); text handed over in place (X-17) | performance | **Decided**; built in X-15 to X-17. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
@@ -285,6 +285,7 @@ gets reopened every six months.
 | [D-263](decisions/D-263.md) | The registries' recipes are in the tree, written by one script | release | **Decided** |
 | [D-264](decisions/D-264.md) | Thrift by its compiler's JSON, through `cf_schema_codec` | binary formats | **Decided**; built in X-23 |
 | [D-265](decisions/D-265.md) | FlatBuffers by its binary schema, through `cf_schema_codec` | binary formats | **Decided**; built in X-24 |
+| [D-266](decisions/D-266.md) | Cap'n Proto by its compiled schema, plain and packed, through `cf_schema_codec` | binary formats | **Decided**; built in X-25 |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

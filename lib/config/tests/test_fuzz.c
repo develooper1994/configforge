@@ -735,6 +735,79 @@ static void feed_flatbuffers(const blob* v) {
     feed_through(fz_flatbuffers(1), v);
 }
 
+/* Cap'n Proto by capnp_vectors.h's schema: the fields that it does not have refused, or
+   passed over; and the same for packed messages. */
+#if CF_WITH_CAPNP
+#include "capnp_vectors.h"
+
+#define CV_VECTORS ((int)(sizeof cv_vectors / sizeof cv_vectors[0]))
+
+static const cf_codec* fz_capnp(int which) {
+    static cf_codec_schema s[4];
+    static cf_codec        c[4];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 4 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = (i < 2) ? CF_SCHEMA_CAPNP : CF_SCHEMA_CAPNP_PACKED;
+        s[i].name    = "fz-capnp";
+        s[i].bytes   = cv_schema;
+        s[i].n       = sizeof cv_schema;
+        s[i].message = "All";
+        s[i].unknown = (i % 2 == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[which];
+}
+
+/* The bytes as a schema, by which every vector is read. */
+static void feed_capnp_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+    int                   i;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_CAPNP;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    for (i = 0; i < CV_VECTORS; ++i) {
+        doc.n = cv_vectors[i].n;
+        memcpy(doc.b, cv_vectors[i].p, doc.n);
+        feed_through(&c, &doc);
+    }
+}
+#else
+static const cf_codec* fz_capnp(int skips) {
+    (void)skips;
+    return NULL;
+}
+
+static void feed_capnp_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_capnp(const blob* v) {
+    feed_through(fz_capnp(0), v);
+    feed_through(fz_capnp(1), v);
+    feed_through(fz_capnp(2), v);
+    feed_through(fz_capnp(3), v);
+}
+
 static void feed_dotenv(const blob* v) {
     cf_arena*   ar = cf_arena_fixed(g_arena, sizeof g_arena);
     cf_keyspace ks;
@@ -1321,6 +1394,8 @@ static void fuzz_from_nothing(void) {
         feed_thrift_schema(&v);
         feed_flatbuffers(&v);
         feed_flatbuffers_schema(&v);
+        feed_capnp(&v);
+        feed_capnp_schema(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1359,6 +1434,8 @@ static void fuzz_from_nothing(void) {
         feed_thrift_schema(&v);
         feed_flatbuffers(&v);
         feed_flatbuffers_schema(&v);
+        feed_capnp(&v);
+        feed_capnp_schema(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -1437,6 +1514,25 @@ static void fuzz_bare_items(void) {
     memcpy(v.b, doc, sizeof doc);
     v.n = sizeof doc;
     feed_codec("ubjson", &v);
+}
+#endif
+
+#if CF_WITH_CAPNP
+static void fuzz_capnp_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof cv_schema;
+        memcpy(v.b, cv_schema, v.n);
+        for (; k > 0u; --k) {
+            v.b[pick(sizeof cv_schema)] =
+                (pick(2) != 0u) ? (char)(pick(16) * 4u) : (char)(next() & 0xFF);
+        }
+        feed_capnp_schema(&v);
+    }
 }
 #endif
 
@@ -1612,6 +1708,15 @@ int main(void) {
         write_seed(name, (const char*)fv_vectors[i].p, fv_vectors[i].n);
     }
 #endif
+#if CF_WITH_CAPNP
+    write_seed("seed_capnp_schema", (const char*)cv_schema, sizeof cv_schema);
+    for (i = 0; i < CV_VECTORS; ++i) {
+        char name[32];
+
+        cf_fmt(name, sizeof name, "seed_capnp_%d", i);
+        write_seed(name, (const char*)cv_vectors[i].p, cv_vectors[i].n);
+    }
+#endif
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1733,8 +1838,16 @@ int main(int argc, char** argv) {
         fuzz_bytes(fz_flatbuffers(i % 2), fv_vectors[i].p, fv_vectors[i].n);
     }
     fuzz_flatbuffers_schema();
+#endif
 #if CF_WITH_UBJSON
     fuzz_bare_items();
+#endif
+#if CF_WITH_CAPNP
+    for (i = 0; i < CV_VECTORS; ++i) {
+        fuzz_bytes(fz_capnp(i % 2), cv_vectors[i].p, cv_vectors[i].n);
+        fuzz_bytes(fz_capnp(2 + i % 2), cv_packed[i].p, cv_packed[i].n);
+    }
+    fuzz_capnp_schema();
 #endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE

@@ -86,8 +86,8 @@ run(0
     markdown
     --show-tags)
 if(NOT out MATCHES "Format.*Tags"
-   OR NOT out MATCHES "capnproto.*planned.*#schema-required.*#fixed-width")
-  message(FATAL_ERROR "planned schema codec not found: ${out}")
+   OR out MATCHES "planned")
+  message(FATAL_ERROR "no format is planned: ${out}")
 endif()
 run(0
     list

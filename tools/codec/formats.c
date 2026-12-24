@@ -228,19 +228,7 @@ int codec_formats(int argc, char** argv) {
         }
     }
     if (planned) {
-        static const struct {
-            const char* name;
-            const char* kind;
-            unsigned    bits;
-        } plans[] = {{"capnproto", "planned (X-25)",
-                      TAG_BINARY | TAG_SCHEMA | TAG_COUNT | TAG_FIXED}};
-
-        for (i = 0; i < sizeof plans / sizeof plans[0]; ++i) {
-            if (tags_match(plans[i].bits, wanted, any)) {
-                print_row(plans[i].name, "-", plans[i].kind, plans[i].bits, markdown,
-                          show_tags);
-            }
-        }
+        /* Every format that was planned is read; the word stays, for scripts. */
         return 0;
     }
     for (i = 0; i < cf_codec_count(); ++i) {
