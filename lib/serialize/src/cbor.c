@@ -584,24 +584,29 @@ static cf_bool cbor_stray(cbor_scan* s, const cbor_head* h) {
                      "indefinite-length item");
 }
 
-/* The head `h` where a map's key is: what it is, and that it is no text string. */
-static cf_bool cbor_key_wrong(cbor_scan* s, const cbor_head* h) {
+/* The refusal of the head `h` where a map's key is, which is no text string. */
+static void cbor_key_wrong(cbor_scan* s, const cbor_head* h) {
     if (h->brk) {
-        return cbor_stray(s, h);
+        (void)cbor_stray(s, h);
+        return;
     }
     cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                  "%s, byte %zu: a map key that is %s, which a configuration "
                  "does not hold",
                  s->name, h->off, cbor_kind(h->major, h->info));
     cf_error_place_at(s->err, CF_REASON_KEY, 0, 0, h->off);
-    return CF_FALSE;
 }
 
 /* A map key's head: a text string's. */
 CF_INLINE cf_bool cbor_key_head(cbor_scan* s, cbor_head* k) {
-    return (cbor_head_read(s, k) && (k->major == 3u || cbor_key_wrong(s, k)))
-               ? CF_TRUE
-               : CF_FALSE;
+    if (!cbor_head_read(s, k)) {
+        return CF_FALSE;
+    }
+    if (k->major != 3u) {
+        cbor_key_wrong(s, k);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
 }
 
 /* A map key, a slice of the document or gathered from chunks. */
