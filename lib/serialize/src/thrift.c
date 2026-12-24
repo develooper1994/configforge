@@ -807,14 +807,11 @@ static cf_bool th_ready(th_scan* s, unsigned which) {
 /* The field of the number `id`; d->n when the struct has none. */
 static unsigned th_field_of(const th_scan* s, const th_def* d, unsigned next,
                             cf_i64 id) {
-    const th_field* f;
-    unsigned        lo = 0u;
-    unsigned        hi = d->n;
+    /* a schema with no field at all has no table of them */
+    const th_field* const f  = (d->n != 0u) ? &s->fields[d->first] : NULL;
+    unsigned              lo = 0u;
+    unsigned              hi = d->n;
 
-    if (d->n == 0u) {
-        return 0u; /* a schema with no field at all has no table of them */
-    }
-    f = &s->fields[d->first];
     if ((next < d->n) && (f[next].id == id)) {
         return next;
     }

@@ -690,8 +690,8 @@ static void drop_others(cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
 
     for (c = e->chain; c != NULL; c = c->next) {
         if (cf_outcome_can_win(c->outcome) &&
-            ((list != NULL) ? (is_below(c, list) != CF_FALSE)
-                            : ((c->flags & (unsigned)CF_CAND_DEFAULT) != 0u))) {
+            (((list != NULL) && is_below(c, list)) ||
+             ((list == NULL) && ((c->flags & (unsigned)CF_CAND_DEFAULT) != 0u)))) {
             c->outcome = CF_OUT_TRUNCATED;
             c->reason  = (list != NULL) ? "of a list that a source above it replaces"
                                         : "of a list that has no length";

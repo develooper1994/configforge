@@ -201,7 +201,7 @@ static cf_field field_at(const cf_field* fields, size_t i, size_t each) {
     cf_field f;
 
     (void)memset(&f, 0, sizeof f);
-    (void)memcpy(&f, &((const char*)fields)[i * each], each);
+    (void)memcpy((char*)&f, &((const char*)fields)[i * each], each);
     return f;
 }
 
