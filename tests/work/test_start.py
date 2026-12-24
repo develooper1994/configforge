@@ -39,11 +39,13 @@ hello
 """
 
 
-def build(root, page=PAGE, example=EXAMPLE, expected="hello\n"):
+def build(root, page=PAGE, example=EXAMPLE, expected="hello\n", guide=None):
     (root / "docs" / "start").mkdir(parents=True)
     (root / "examples").mkdir()
     if page is not None:
         (root / "docs" / "start" / "x.md").write_text(page, encoding="utf-8")
+    if guide is not None:
+        (root / "docs" / "Guide.md").write_text(guide, encoding="utf-8")
     (root / "examples" / "x.c").write_text(example, encoding="utf-8")
     (root / "examples" / "x.expected").write_text(expected, encoding="utf-8")
 
@@ -159,7 +161,15 @@ def main():
             "/* end:2 */", "# end:2"
         ),
     )
-    print("work.start: 15 cases")
+    # The Guide: a block without a marker is its own, one with a marker is held.
+    expect(script, build_dir, None, guide="# G\n\n```c\nint untracked;\n```\n")
+    expect(
+        script,
+        build_dir,
+        "docs/Guide.md:4: block differs from examples/x.c start:2",
+        guide=PAGE.replace("int a = 1;", "int a = 2;"),
+    )
+    print("work.start: 17 cases")
     return 0
 
 

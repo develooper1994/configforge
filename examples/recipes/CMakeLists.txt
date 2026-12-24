@@ -17,6 +17,17 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(recipes.${tool} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT
                                                     60)
   endforeach()
+  # The rules on a report (G-7), judged by the tool they are written for.
+  if(CF_WITH_INI AND CF_WITH_REPORT)
+    foreach(tool opa cue)
+      add_test(
+        NAME recipes.${tool}
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verify.py"
+                "${tool}" $<TARGET_FILE:recipe_report>)
+      set_tests_properties(recipes.${tool} PROPERTIES SKIP_RETURN_CODE 77
+                                                      TIMEOUT 60)
+    endforeach()
+  endif()
 else()
   message(STATUS "skipped: Python 3 not found (external recipe tests)")
 endif()

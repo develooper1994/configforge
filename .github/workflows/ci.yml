@@ -733,6 +733,21 @@ jobs:
             "$PWD/configforge.tar.gz" > app/platformio.ini
           pio run -d app
           app/.pio/build/native/program
+      - name: The Guide's rules on a report, by OPA and CUE (G-7)
+        run: |
+          mkdir "$RUNNER_TEMP/t"
+          curl -fsSL -o "$RUNNER_TEMP/t/opa" https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static
+          echo "eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c  $RUNNER_TEMP/t/opa" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/cue.tgz" https://github.com/cue-lang/cue/releases/download/v0.18.1/cue_v0.18.1_linux_amd64.tar.gz
+          echo "94ea726212617b7bcfaca76d93f4750828c5f4998e52f787d04f14ac159dde39  $RUNNER_TEMP/cue.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cue.tgz" -C "$RUNNER_TEMP/t" cue
+          chmod +x "$RUNNER_TEMP/t/opa"
+          export PATH="$RUNNER_TEMP/t:$PATH"
+          cmake -S . -B "$RUNNER_TEMP/b" -G Ninja
+          cmake --build "$RUNNER_TEMP/b" --target recipe_report
+          report=$(find "$RUNNER_TEMP/b" -name recipe_report -type f)
+          python3 examples/recipes/verify.py opa "$report"
+          python3 examples/recipes/verify.py cue "$report"
 
   conda:
     needs: changes

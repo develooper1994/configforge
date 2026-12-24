@@ -10,7 +10,8 @@ A region is the lines between a "start:<n>" and an "end:<n>" comment
 (/* */, // or #) in the example, its common indentation removed. A block
 must equal its region, or the whole expected output, line for line,
 trailing blanks ignored. A page with no marker fails; no docs/start/, or
-an empty one, passes.
+an empty one, passes. docs/Guide.md may use the markers too (G-7): there a
+block without one is not looked at.
 
 Usage: start.py [source root]
 """
@@ -58,7 +59,7 @@ def fenced(lines, at):
     return None, at
 
 
-def check(root, page):
+def check(root, page, every=True):
     name = page.relative_to(root).as_posix()
     lines = page.read_text(encoding="utf-8").splitlines()
     tied = 0
@@ -66,7 +67,7 @@ def check(root, page):
     while i < len(lines):
         m = MARKER.match(lines[i])
         if not m:
-            if FENCE.match(lines[i]):
+            if every and FENCE.match(lines[i]):
                 return f"{name}:{i + 1}: fenced block without a source marker"
             i += 1
             continue
@@ -94,18 +95,19 @@ def check(root, page):
             if strip(block) != strip(want):
                 return f"{name}:{i + 2}: output differs from {expected}"
         i = past
-    if tied == 0:
+    if every and tied == 0:
         return f"{name}: no code is tied to a file"
     return None
 
 
 def main():
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parents[2]
-    folder = root / "docs" / "start"
-    if not folder.is_dir():
-        return 0
-    for page in sorted(folder.glob("*.md")):
-        reason = check(root, page)
+    guide = root / "docs" / "Guide.md"
+    pages = sorted((root / "docs" / "start").glob("*.md"))
+    if guide.is_file():
+        pages.append(guide)
+    for page in pages:
+        reason = check(root, page, every=page != guide)
         if reason:
             print(f"start: {reason}")
             return 1

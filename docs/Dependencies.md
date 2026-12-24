@@ -177,6 +177,7 @@ build or test on a machine that already has the tools.
 | `bazel-contrib/setup-bazel` | MIT | the `recipes` job: Bazel, for `packaging/bazel` |
 | `conda-incubator/setup-miniconda` | MIT | the `conda` job: Miniforge, for `packaging/conda` |
 | Meson, PlatformIO (from PyPI), Zephyr (by commit), Espressif's image `espressif/idf` (by digest) | Apache-2.0 | the `recipes`, `zephyr` and `esp-idf` jobs: each registry's own tool builds its recipe (D-263) |
+| OPA, CUE (release binaries by checksum) | Apache-2.0 | the `recipes` job: the Guide's rules on a report (`examples/recipes/report.rego`, `report.cue`) |
 | `pypa/cibuildwheel` | BSD-2-Clause | `release.yml`'s `wheels` job: a Python wheel for each platform |
 | `pypa/gh-action-pypi-publish` | BSD-3-Clause | `release.yml`'s `publish-pypi` job, by trusted publishing (D-183) |
 | `rust-lang/crates-io-auth-action` | MIT or Apache-2.0 | `release.yml`'s `publish-crates` job: the token crates.io gives this run (D-183) |

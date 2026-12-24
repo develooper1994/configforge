@@ -2541,6 +2541,185 @@ SQL with a manifest that says which file, table and columns each name
 stands for. [Tools](Tools.md#configforge-query) has the rest, and the
 subset of SQL the tool takes.
 
+### Recipes
+
+Three joints of a setup belong to another tool, and the library has no code
+for them: the [fingerprint](#which-configuration-was-it) as a resource
+attribute, a reload as a log record, a rule about a report. These are the
+lines that join them, each run by the suite.
+
+**A reload as an OpenTelemetry log record.** `cf_live` gives every reload's
+events to a function of the program's. `otel_log_emit` stands for the call of
+your SDK (`examples/c/recipe_otel.c` prints the record as JSON):
+
+<!-- from examples/c/recipe_otel.c start:1 -->
+```c
+/* DEBUG, INFO, WARN and ERROR of OpenTelemetry's severity numbers. */
+static int severity_of(cf_log_level level) {
+    switch (level) {
+    case CF_LOG_DEBUG:
+        return 5;
+    case CF_LOG_INFO:
+        return 9;
+    case CF_LOG_WARN:
+        return 13;
+    case CF_LOG_ERROR:
+    default:
+        return 17;
+    }
+}
+
+static void to_otel(void* user, const cf_log_event* e) {
+    attribute a[5];
+    char      fingerprint[32];
+    unsigned  n = 0;
+
+    (void)user;
+    a[n].key     = "configforge.event";
+    a[n++].value = e->event;
+    if (e->key != NULL) {
+        a[n].key     = "configforge.key";
+        a[n++].value = e->key;
+    }
+    if (e->source != NULL) {
+        a[n].key     = "configforge.source";
+        a[n++].value = e->source;
+    }
+    if (e->code != CF_OK) {
+        a[n].key     = "configforge.code";
+        a[n++].value = cf_code_name(e->code);
+    }
+    if (e->fingerprint != 0) { /* the snapshot readers have now */
+        cf_fingerprint_format(e->fingerprint, fingerprint, sizeof fingerprint);
+        a[n].key     = "configforge.fingerprint";
+        a[n++].value = fingerprint;
+    }
+    otel_log_emit(severity_of(e->level), e->message, a, n);
+}
+
+static cf_live* open_live(cf_live_build_fn build, cf_error* err) {
+    cf_live_options o = CF_LIVE_OPTIONS_INIT;
+
+    o.mode    = CF_LIVE_AUTO;
+    o.build   = build;
+    o.log     = to_otel;
+    o.log_min = CF_LOG_DEBUG; /* a record for each key that changed too */
+    return cf_live_open_with(&o, err);
+}
+```
+
+A value is in none of them: the message of a key that changed is "changed",
+and a refused value is shown only for a key that is not sensitive. Keep
+`log_min` at `CF_LOG_INFO` for one record a reload.
+
+**A rule about production, on a report.** Where each value came from is in
+the report, so a rule about it needs nothing of the program: a value-blind
+report (`cf_report`, `CF_REPORT_BLIND`) goes to the policy engine that holds
+the other rules. `examples/c/recipe_report.c` writes one. In Rego, for OPA:
+
+<!-- from examples/recipes/report.rego start:1 -->
+```rego
+package configforge
+
+# A source by the name a key's report gives it.
+kind(name) := k if {
+	some s in input.sources
+	s.name == name
+	k := s.kind
+}
+
+# The candidate that won, of a key that has a value.
+winner(entry) := c if {
+	some c in entry.candidates
+	c.present
+	c.source == entry.selected.source
+}
+
+deny contains msg if {
+	some key, entry in input.keys
+	entry.definition.sensitive
+	kind(entry.selected.source) in {"file", "document"}
+	msg := sprintf("%s: a secret set in a file, at %s", [key, winner(entry).at])
+}
+
+deny contains msg if {
+	input.profile == "prod"
+	port := winner(input.keys["server.port"]).value
+	port < 1024
+	msg := sprintf("server.port: %d needs root", [port])
+}
+
+deny contains msg if {
+	input.profile == "prod"
+	some key, entry in input.keys
+	kind(entry.selected.source) == "cli"
+	msg := sprintf("%s: set on the command line, at %s", [key, winner(entry).at])
+}
+
+# A report this policy cannot read is not a report it allows.
+deny contains "not a configuration report of schema 1" if {
+	object.get(input, "configforge_report", null) != 1
+}
+
+deny contains "server.port: no value to judge" if {
+	not winner(input.keys["server.port"]).value
+}
+```
+
+```sh
+opa eval --format raw --input report.json --data report.rego data.configforge.deny
+```
+
+The same three rules in CUE:
+
+<!-- from examples/recipes/report.cue start:1 -->
+```cue
+package configforge
+
+#Report: {
+	configforge_report: 1
+	profile:            string
+	sources:            [...{name!: string, kind!: string, ...}]
+	keys: "server.port": _
+	keys: [string]: {
+		definition: {sensitive: bool, ...}
+		candidates: [...]
+		selected:   {source: string, ...} | null
+		...
+	}
+
+	// The kind of a source by the name a key's report gives it.
+	let kinds = {for s in sources {(s.name): s.kind}}
+
+	keys: {
+		for key, entry in keys if entry.selected != null {
+			let kind = kinds[entry.selected.source]
+			if entry.definition.sensitive if kind == "file" || kind == "document" {
+				(key): error("a secret set in a file")
+			}
+			if profile == "prod" if kind == "cli" {
+				(key): error("set on the command line")
+			}
+			if profile == "prod" if key == "server.port" {
+				for c in entry.candidates if c.present if c.source == entry.selected.source if c.value < 1024 {
+					(key): error("needs root")
+				}
+			}
+		}
+	}
+	...
+}
+```
+
+```sh
+cue vet -c -d '#Report' report.cue report.json
+```
+
+Both name every key that breaks a rule. A rule about files that are not
+running yet reads a predicted report (`configforge gen check --report`,
+above). `ctest -R recipes` tries the rules with `opa` and `cue` where they are
+installed.
+
 ## 12. Small targets
 
 Everything above works with no heap. Hand the builder a buffer:

@@ -811,10 +811,10 @@ first user meets. In the order proposed:
   be compared" covers two reports that differ. Done when a gate built on
   a SHA-256 fingerprint is in the Guide, and a test gives a digest
   function of its own and reads its name back from the report.
-* 🟨 **Recipes, not code** (the fingerprint as an OpenTelemetry attribute is in the Guide; the reload events as log records and the OPA and CUE recipe remain), in the Guide: the fingerprint as an
-  OpenTelemetry resource attribute and the reload events as its log
-  records; a report as input to OPA (Rego) or CUE for rules about
-  values per profile.
+* 🟩 **Recipes, not code**, in the Guide ([G-7](plan/G-guides.md#g-7)): the
+  fingerprint as an OpenTelemetry resource attribute, the reload events as
+  its log records, and a report as input to OPA (Rego) and CUE for rules
+  about values per profile.
 * 🟨 **"Start here", one page a language.** [C draft](start/c.md) ([G-3](plan/G-guides.md#g-3)); C++, Rust and Python remain. Design.md, Decisions.md and
   API.md are 11,000 lines between them; a newcomer needs one page that
   goes from the build to `explain()` in C, C++, Rust and Python, and
