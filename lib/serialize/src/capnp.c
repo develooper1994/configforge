@@ -276,7 +276,7 @@ static const char* cp_list_at(const cp_msg* m, const cp_ref* r, cp_list* l) {
         l->step       = (cf_u32)width[size];
         l->first.bits = (size == 6u) ? 0u : l->step;
         l->first.ptrs = (size == 6u) ? 1u : 0u;
-        return (((n * (cf_u64)l->step) + 7u) / 8u <= left) ? NULL : outside;
+        return ((((n * (cf_u64)l->step) + 7u) / 8u) <= left) ? NULL : outside;
     }
     /* Structs, whose number and sizes are the word before the first. */
     if ((((n + 1u) * 8u) > left) || ((cp_half(m, r->at) & 3u) != 0u)) {
@@ -1034,14 +1034,14 @@ static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits
         return cfi_bin_fail_u(&s->b, at, CF_REASON_NUMBER_RANGE,
                               "a number past 63 bits,", bits);
     } else {
+        const cf_u64  sign = (cf_u64)1u << (width - 1u);
         const cf_bool less = ((type->base >= CP_INT8) && (type->base <= CP_INT64) &&
-                              ((bits >> (width - 1u)) != 0u))
+                              ((bits & sign) != 0u))
                                  ? CF_TRUE
                                  : CF_FALSE;
 
-        cf_value_int(&v, (less != CF_FALSE)
-                             ? cp_signed(bits | (CF_U64_MAX << (width - 1u)))
-                             : (cf_i64)bits);
+        cf_value_int(&v, (less != CF_FALSE) ? cp_signed(bits | ~(sign - 1u))
+                                            : (cf_i64)bits);
     }
     return cp_emit(s, at, name, &v);
 }

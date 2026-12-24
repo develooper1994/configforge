@@ -953,9 +953,9 @@ static size_t th_wide(th_kind kind) {
 /* An integer of TH_BYTE to TH_I64. */
 static cf_bool th_integer(th_scan* s, size_t start, th_kind kind, cf_i64* i) {
     const unsigned bits = (unsigned)th_wide(kind) * 8u;
-    const cf_u64   most = CF_U64_MAX >> (65u - bits); /* the largest of the kind */
-    cf_u64         u    = 0u;
-    cf_bool        less;
+    const cf_u64 most = ((cf_u64)1u << (bits - 1u)) - 1u; /* the largest of the kind */
+    cf_u64       u    = 0u;
+    cf_bool      less;
 
     if ((s->compact != CF_FALSE) && (kind != TH_BYTE)) {
         if (!th_varint(s, start, &u)) {

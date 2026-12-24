@@ -652,18 +652,16 @@ static cf_bool fb_walk(fb_scan* s, size_t at, cf_u64 n) {
 
 /* The bytes of a value of `type` where it is. */
 static cf_u64 fb_each(const fb_scan* s, fb_base base, const fb_type* type) {
-    cf_u64 n = (cf_u64)fb_width(base);
+    /* A fixed array's elements are of no array (fb_sound). */
+    const fb_base one = (base == FB_ARRAY) ? type->elem : base;
+    cf_u64        n   = (cf_u64)fb_width(one);
 
-    if (base == FB_OBJECT) {
+    if (one == FB_OBJECT) {
         const fb_def* const d = &s->defs[type->index - 1u];
 
         n = (d->is_struct != CF_FALSE) ? (cf_u64)d->bytes : 4u;
-    } else if (base == FB_ARRAY) {
-        n = fb_each(s, type->elem, type) * (cf_u64)type->fixed;
-    } else {
-        /* the width that its base has */
     }
-    return n;
+    return (base == FB_ARRAY) ? (n * (cf_u64)type->fixed) : n;
 }
 
 /* The fields of a struct follow one another inside it, so that it has no more in it
