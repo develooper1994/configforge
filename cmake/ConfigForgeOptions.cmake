@@ -30,6 +30,7 @@ option(CF_WITH_SMILE "the SMILE codec" ON)
 option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
 option(CF_WITH_AVRO "the Avro container codec" ON)
+option(CF_WITH_PROTOBUF "the Protocol Buffers codec made from a descriptor set" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
 option(CF_WITH_HOCON "the HOCON codec" ON)
 option(CF_WITH_KDL "the KDL codec" ON)
@@ -68,7 +69,7 @@ if(NOT CF_WITH_TEXT_FORMATS)
   endforeach()
 endif()
 if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO TLV)
+  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -231,6 +232,7 @@ set(CF_FEATURES
     ION
     BENCODE
     AVRO
+    PROTOBUF
     HCL
     HOCON
     KDL

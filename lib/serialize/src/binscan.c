@@ -258,7 +258,7 @@ cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
     return CF_TRUE;
 }
 
-#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO
+#if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || CF_WITH_PROTOBUF
 void* cfi_bin_work(const cfi_bin* s, size_t n) {
     const cf_doc_sink* out = s->out;
 

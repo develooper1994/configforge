@@ -62,6 +62,8 @@ static void test_listed(void) {
     check(cf_has_feature("kdl") == (CF_WITH_KDL ? CF_TRUE : CF_FALSE), "kdl as built");
     check(cf_has_feature("plist") == (CF_WITH_PLIST ? CF_TRUE : CF_FALSE),
           "plist as built");
+    check(cf_has_feature("protobuf") == (CF_WITH_PROTOBUF ? CF_TRUE : CF_FALSE),
+          "protobuf as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");

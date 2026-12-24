@@ -811,6 +811,58 @@ CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size,
 #define cf_tlv_codec(out, layout, err)                                                 \
     cf_tlv_codec_sized((out), sizeof(cf_codec), (layout), (err))
 
+/* ------------------------------------------------------------------ *
+ * A codec made of a schema (2.5, D-262)
+ *
+ * For a format whose bytes do not say what they are, and whose schema the
+ * program holds as its own tools wrote it.
+ * ------------------------------------------------------------------ */
+
+/* The kind of schema. */
+enum {
+    CF_SCHEMA_PROTOBUF = 1 /* Protocol Buffers: a FileDescriptorSet, as
+                              `protoc --include_imports --descriptor_set_out`
+                              writes it (CF_WITH_PROTOBUF) */
+};
+
+/* A field that the document has and the schema does not. */
+enum {
+    CF_SCHEMA_UNKNOWN_REFUSE = 0, /* refuses the document, by its number */
+    CF_SCHEMA_UNKNOWN_SKIP   = 1  /* is passed over: a later schema's    */
+};
+
+/* The schema and what the codec takes from it; start from
+   CF_CODEC_SCHEMA_INIT. */
+typedef struct cf_codec_schema {
+    size_t      size;       /* sizeof(cf_codec_schema)                   */
+    int         kind;       /* CF_SCHEMA_PROTOBUF                        */
+    const char* name;       /* the codec's                               */
+    const char* extensions; /* ".pb", as a cf_codec's; NULL for none     */
+    const void* bytes;      /* the schema, `n` bytes                     */
+    size_t      n;
+    const char* message; /* the full name of the one that a document
+                            is: "pkg.Settings"                        */
+    int unknown;         /* CF_SCHEMA_UNKNOWN_REFUSE or _SKIP         */
+} cf_codec_schema;
+
+#define CF_CODEC_SCHEMA_INIT                                                           \
+    {sizeof(cf_codec_schema), 0, NULL, NULL, NULL, 0, NULL, CF_SCHEMA_UNKNOWN_REFUSE}
+
+/* A codec that reads by `schema`, made in `out`: the program owns `out`, the
+   schema and all it points to, and each must outlive every configuration
+   that reads with the codec, as a layout's do (cf_tlv_codec). False with
+   `err` set (CF_E_DEFINITION) when the schema is not one, or does not
+   define the message; what a type refers to is looked for when a document
+   is read. The codec reads only, wants a sink that lends work storage, and
+   is never chosen from content (CF_CODEC_NAMED_ONLY). A build without the
+   kind's option says so (CF_E_CAPABILITY).
+   Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
+   nothing else is touched. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_schema_codec_sized(
+    cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error* err);
+#define cf_schema_codec(out, schema, err)                                              \
+    cf_schema_codec_sized((out), sizeof(cf_codec), (schema), (err))
+
 /* A codec made of another (D-103); start from CF_COMPOSE_INIT. */
 typedef struct cf_compose {
     size_t          size; /* sizeof(cf_compose) */

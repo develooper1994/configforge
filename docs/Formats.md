@@ -20,6 +20,7 @@ by `verify -DEXTRA=conformance` against floors that only rise.
 | Ion | Amazon Ion 1.0, the binary encoding | built in (`CF_WITH_ION`, D-142) | no | amazon-ion/ion-tests at 2635ef9, its binary files, each put in a list in a struct: valid 48/48, invalid 96/96, 39 more refused by the configuration model, by name; values 49/49 as `amazon.ion` reads them | timestamps, blobs, clobs, S-expressions, shared symbol tables, symbols without a text, integers past 64 bits signed, decimals of more than 63 bits - refused by name; annotations and padding are read past; a decimal is read as a real, Infinity and NaN as their text |
 | Bencode | BitTorrent's encoding, BEP 3 | built in (`CF_WITH_BENCODE`, D-142) | no | no corpus exists: BEP 3's examples, and documents that the `bencode.py` package writes, 4/4 | a string that is not UTF-8 (the `pieces` of a torrent is one), a number that is not canonical, integers past 64 bits signed - refused by name; keys out of order are read |
 | Avro, its container file | Apache Avro 1.11 | built in (`CF_WITH_AVRO`, D-148) | no | no corpus exists: files that `fastavro` writes, 8/8 to the values it reads, and 15/15 malformed refused | several records, a compressed file, `bytes`, `fixed` and a `decimal`, a schema of more than 256 types - each refused by name |
+| Protocol Buffers, by a descriptor set | proto2, proto3 and editions as `protoc` describes them | built in (`CF_WITH_PROTOBUF`, by `cf_schema_codec`, D-262) | no | no corpus exists: messages that Google's `protobuf` writes, 5/5 to the values it reads | `bytes`, a uint64 past 63 bits, a number past its type, a field of another wire type, a missing `required` field; an unknown field unless the schema skips it - each refused with its byte; not detected from content |
 | Property list, XML | Apple's PropertyList-1.0.dtd | built in (`CF_WITH_PLIST`, D-143) | no | no corpus exists: documents that Python's `plistlib` writes, each in both forms, 6/6 | `date`, `data`, a document type with an internal subset, an entity that is not one of XML's five, an encoding that is not UTF-8 - refused by name; a `.plist` file of the binary form is read as that |
 | Property list, binary | Apple's bplist00 | built in (`CF_WITH_PLIST`, D-143) | no | the same | dates, data, UIDs, sets, an object inside itself, integers past 64 bits signed - refused by name |
 | HCL, its values | HashiCorp HCL 2, native syntax | built in (`CF_WITH_HCL`, D-144) | no | hashicorp/hcl at 94e232b, its specification's tests and its fuzzers' seeds: 20/20 read, 3/3 refused, 21 refused as code; 49/49 documents to the values its own reader has | expressions, templates (`${` and `%{`), a block defined twice, an identifier past ASCII - refused by name |
@@ -84,8 +85,8 @@ in the same order and output format as before.
 - `configforge codec list --support read --support write` requires both
   capabilities in this build. Support filters are independent of tags.
 - `configforge codec list --support planned --tag schema-required --show-tags`
-  shows the tracked Protobuf reader (X-22) as planned, not available to
-  read or write. Do not combine `planned` with `read` or `write`.
+  shows the readers that are planned (Thrift, X-23, is one), which cannot
+  read or write yet. Do not combine `planned` with `read` or `write`.
 
 Use `--show-tags` to print hashtags, but enter tag names without the hash.
 The known names are `text`, `binary`, `self-describing`, `schema-required`,
@@ -95,7 +96,7 @@ method; `self-describing` means an external schema is not required to
 decode the representation. An empty match is not an error; an unknown
 tag is. `--format markdown` works with the filters too.
 
-A caller-supplied TLV layout is not a built-in CLI codec and is not
+A caller-supplied TLV layout or Protocol Buffers schema is not a built-in CLI codec and is not
 advertised as one. Tags are catalogue metadata, not detection rules.
 
 A document that starts with a UTF-8 byte order mark has it skipped, by

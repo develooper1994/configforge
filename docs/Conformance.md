@@ -70,6 +70,7 @@ high, and the documents they miss are named by `--list`.
 | Ion (D-142) | 48 / 48 of amazon-ion/ion-tests' binary files, and 39 refused by the model | 96 / 96 | 49 / 49 as `amazon.ion` reads them |
 | Bencode (D-142) | no corpus; BEP 3's examples are `test_bencode` | the malformed ones there | 4 / 4 documents of the `bencode.py` package |
 | Avro's container file (D-148) | no corpus; 8 / 8 files of `fastavro` 1.14.0 | 15 / 15, typed in `conformance.py` | 8 / 8 files as `fastavro` reads them |
+| Protocol Buffers (D-262) | no corpus; messages of Google's `protobuf` 7.37.1 are `test_protobuf` | the malformed ones there | 5 / 5 messages as `protobuf` reads them |
 | Property lists, both forms (D-143) | no corpus; the elements and objects are `test_plist` and `test_bplist` | the malformed ones there | 6 / 6 documents of Python's `plistlib` |
 | HCL, its values (D-144) | 20 / 20 of hashicorp/hcl's documents, and 21 refused as code | 3 / 3 | 49 / 49 documents as HashiCorp's own reader reads them |
 | HOCON, one document (D-145) | 115 / 115 of lightbend/config's documents, and 44 refused for a value from elsewhere | 82 / 82 | 11 / 11 equiv files as their original.json; 60 / 60 documents as lightbend/config reads them |

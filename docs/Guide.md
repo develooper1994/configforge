@@ -914,6 +914,7 @@ a log.
 | Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; timestamps, byte strings and S-expressions refused by name (D-142) |
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
+| Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
 | HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read only; code is refused by name (D-144) |
 | HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read only; substitutions, includes and `+=` are refused by name (D-145) |
@@ -922,7 +923,7 @@ a log.
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
-MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, TLV). JSON belongs to neither. An embedded build that reads only
+MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol Buffers, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
@@ -1043,6 +1044,39 @@ The layout, its tables and the codec are yours
 and must outlive the configurations read with them; `static` is the usual
 way. A TLV codec is chosen by its name or its extensions, never from
 content.
+
+### A Protocol Buffers message
+
+A message has no names in its bytes, so the program gives its schema: the
+descriptor set that `protoc` writes. `cf_schema_codec` makes a codec of
+it (D-262):
+
+```sh
+protoc --include_imports --descriptor_set_out=settings.pb settings.proto
+```
+
+```c
+static cf_codec_schema s = CF_CODEC_SCHEMA_INIT;
+static cf_codec        settings;
+
+s.kind = CF_SCHEMA_PROTOBUF;          s.name = "settings";
+s.bytes = set;                        s.n = set_n;     /* settings.pb */
+s.message = "acme.Settings";          /* package and message */
+s.extensions = ".binpb";              /* or NULL */
+cf_schema_codec(&settings, &s, &err);
+cf_builder_codec(b, &settings);
+cf_builder_file(b, "app", CF_RANK_USER_FILE, "app.binpb", "settings", 0);
+```
+
+The keys are the names in the `.proto` file: a message in a message is a
+section, `repeated` an array, a map a table, an enum its value's name.
+`explain` gives the byte of a value. proto3 does not write a value that is
+0, false or empty, so such a key is absent and the default of your
+contract applies; declare the field `optional` where the difference
+matters. A field that the schema does not have is refused by its number.
+Where the writer may be newer than the schema, set
+`s.unknown = CF_SCHEMA_UNKNOWN_SKIP`. The set, the structure and the codec
+are yours and must outlive the configurations read with them.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,

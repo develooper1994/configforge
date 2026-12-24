@@ -117,7 +117,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 11
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 55
+- [`cf_serialize.h`](#cf_serializeh) - 56
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 50
 - [`cf_text.h`](#cf_texth) - 29
@@ -7328,6 +7328,30 @@ and says so. (1.5)
 Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
 nothing else is touched.
 
+### A codec made of a schema (2.5, D-262)
+
+For a format whose bytes do not say what they are, and whose schema the
+program holds as its own tools wrote it.
+
+```c
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_schema_codec_sized( cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error* err);
+```
+
+Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L41).
+
+A codec that reads by `schema`, made in `out`: the program owns `out`, the
+schema and all it points to, and each must outlive every configuration
+that reads with the codec, as a layout's do (cf_tlv_codec). False with
+`err` set (CF_E_DEFINITION) when the schema is not one, or does not
+define the message; what a type refers to is looked for when a document
+is read. The codec reads only, wants a sink that lends work storage, and
+is never chosen from content (CF_CODEC_NAMED_ONLY). A build without the
+kind's option says so (CF_E_CAPABILITY).
+Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
+nothing else is touched.
+
 ```c
 CF_NODISCARD CF_API cf_bool cf_codec_compose_sized(cf_codec* out, size_t out_size, const cf_compose* spec, cf_error*         err);
 ```
@@ -8564,7 +8588,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L200), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L204), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L231).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L203), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L207), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L234).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -8579,7 +8603,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L212).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L215).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

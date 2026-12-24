@@ -69,6 +69,9 @@
 #ifndef CF_WITH_AVRO
 #define CF_WITH_AVRO CF_WITH_JSON
 #endif
+#ifndef CF_WITH_PROTOBUF
+#define CF_WITH_PROTOBUF 1
+#endif
 #if CF_WITH_AVRO && !CF_WITH_JSON
 #error "CF_WITH_AVRO needs CF_WITH_JSON"
 #endif

@@ -515,6 +515,75 @@ static void feed_free(const blob* v) {
     feed_through(fz_free((unsigned char)v->b[0]), &rest);
 }
 
+/* Protocol Buffers by protobuf_vectors.h's schema, which refuses a field it does not
+   have, or passes over it. */
+#if CF_WITH_PROTOBUF
+#include "protobuf_vectors.h"
+
+#define PV_VECTORS ((int)(sizeof pv_vectors / sizeof pv_vectors[0]))
+
+static const cf_codec* fz_protobuf(int skips) {
+    static cf_codec_schema s[2];
+    static cf_codec        c[2];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 2 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = CF_SCHEMA_PROTOBUF;
+        s[i].name    = "fz-protobuf";
+        s[i].bytes   = pv_schema;
+        s[i].n       = sizeof pv_schema;
+        s[i].message = "t.All";
+        s[i].unknown = (i == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[(skips != 0) ? 1 : 0];
+}
+
+/* The bytes as a schema, by which every vector is read. */
+static void feed_schema(const blob* v) {
+    static blob     doc;
+    cf_codec_schema s   = CF_CODEC_SCHEMA_INIT;
+    cf_error        err = CF_ERROR_INIT;
+    cf_codec        c;
+    int             i;
+
+    s.kind    = CF_SCHEMA_PROTOBUF;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "t.All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    for (i = 0; i < PV_VECTORS; ++i) {
+        doc.n = pv_vectors[i].n;
+        memcpy(doc.b, pv_vectors[i].p, doc.n);
+        feed_through(&c, &doc);
+    }
+}
+#else
+static const cf_codec* fz_protobuf(int skips) {
+    (void)skips;
+    return NULL;
+}
+
+static void feed_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_protobuf(const blob* v) {
+    feed_through(fz_protobuf(0), v);
+    feed_through(fz_protobuf(1), v);
+}
+
 static void feed_dotenv(const blob* v) {
     cf_arena*   ar = cf_arena_fixed(g_arena, sizeof g_arena);
     cf_keyspace ks;
@@ -1094,6 +1163,8 @@ static void fuzz_from_nothing(void) {
         feed_tlv(fz_der(), &v);
         feed_tlv(fz_simple(), &v);
         feed_free(&v);
+        feed_protobuf(&v);
+        feed_schema(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1126,11 +1197,35 @@ static void fuzz_from_nothing(void) {
         feed_tlv(fz_der(), &v);
         feed_tlv(fz_simple(), &v);
         feed_free(&v);
+        feed_protobuf(&v);
+        feed_schema(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
     }
 }
+
+#if CF_WITH_PROTOBUF
+/* The schema with a few of its bytes changed, or cut short. */
+static void fuzz_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof pv_schema;
+        memcpy(v.b, pv_schema, v.n);
+        while (k-- > 0u) {
+            v.b[pick(sizeof pv_schema)] = (char)(next() & 0xFF);
+        }
+        if (pick(8) == 0u) {
+            v.n = pick(sizeof pv_schema);
+        }
+        feed_schema(&v);
+    }
+}
+#endif
 
 static void fuzz_files(const char* corpus) {
     static blob v;
@@ -1275,6 +1370,15 @@ int main(void) {
         cf_fmt(name, sizeof name, "seed_free_%d", i);
         write_seed(name, (const char*)g_free[i], g_free_n[i]);
     }
+#if CF_WITH_PROTOBUF
+    write_seed("seed_protobuf_set", (const char*)pv_schema, sizeof pv_schema);
+    for (i = 0; i < PV_VECTORS; ++i) {
+        char name[24];
+
+        cf_fmt(name, sizeof name, "seed_protobuf_%d", i);
+        write_seed(name, (const char*)pv_vectors[i].p, pv_vectors[i].n);
+    }
+#endif
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1374,6 +1478,12 @@ int main(int argc, char** argv) {
                    "a seed of the freedoms reads");
         fuzz_bytes(fz_free((unsigned)i), &g_free[i][1], g_free_n[i] - 1u);
     }
+#if CF_WITH_PROTOBUF
+    for (i = 0; i < PV_VECTORS; ++i) {
+        fuzz_bytes(fz_protobuf(i % 2), pv_vectors[i].p, pv_vectors[i].n);
+    }
+    fuzz_schema();
+#endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE
     fuzz_image();

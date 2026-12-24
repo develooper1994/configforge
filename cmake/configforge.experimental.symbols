@@ -12,4 +12,5 @@ cf_live_reader_get 2.7
 cf_live_reader_open 2.7
 cf_live_reader_release 2.7
 cf_load 2.5
+cf_schema_codec_sized 2.7
 cf_where 2.5

@@ -486,6 +486,7 @@ allocation words (the default where its header says none).
 | `cf_report_key_write` | `cf_report.h` | strong | distinct objects | unsafe | may |
 | `cf_report_write` | `cf_report.h` | strong | distinct objects | unsafe | may |
 | `cf_schema` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_schema_codec_sized` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_schema_write` | `cf_report.h` | strong | distinct objects | unsafe | may |
 | `cf_serialize_version` | `cf_serialize_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_serialize_version_number` | `cf_serialize_version.h` | nothrow | distinct objects | unsafe | may |
@@ -606,7 +607,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 203, strong 146, basic 94, not yet 0
+nothrow 203, strong 147, basic 94, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 
