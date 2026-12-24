@@ -276,7 +276,26 @@ pub struct cf_live_options {
     pub health: Option<cf_live_health_fn>,
     pub health_user: *mut std::ffi::c_void,
     pub probation: std::os::raw::c_uint,
+    pub settle: std::os::raw::c_uint,
+    pub swapped: *const std::ffi::c_void,
+    pub swapped_user: *mut std::ffi::c_void,
 }
+
+/// A struct that carries its size has no padding at its end: the library would
+/// read what a later version put there, and find what the stack held.
+macro_rules! whole {
+    ($($t:ident: $last:ident $l:ty),*) => {$(
+        const _: () = assert!(
+            std::mem::size_of::<$t>() == std::mem::offset_of!($t, $last) + std::mem::size_of::<$l>()
+        );
+    )*};
+}
+whole!(
+    cf_live_options: swapped_user *mut std::ffi::c_void,
+    cf_def: list_default_count usize,
+    cf_number_options: overflow c_int,
+    cf_log_event: fingerprint u64
+);
 
 pub type cf_live_health_fn = extern "C" fn(
     user: *mut std::ffi::c_void,

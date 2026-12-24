@@ -58,6 +58,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- Rust: a `Live` read a change at once, some polls later or never, by what was on the stack: the options were handed over without the member `settle`, which the library then read out of the padding at their end. `Options::settle` sets it, and the library takes it from no struct that ends before it (since 1.3)
 - `configforge codec format`, and a conversion into the format read, write what stood without quotes so: YAML's `true` and `80` and TOML's dates came out as texts in quotes, which is another type to other readers (D-257)
 - The place of a YAML value whose tag or anchor stands on an earlier line is the value's own, not the end of it (built-in parser)
 - A YAML block scalar made of blank lines alone, with a line after it that is not indented more than its key, is read by the built-in parser; it was refused ("an empty line before the content is indented more than the content")
@@ -66,7 +67,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A program's own codec that gives a line and no file, or no column, has its values placed at `file:line`; the place was dropped, or its column was 0 (G-9)
 - A key with two neighbouring letters swapped is one slip for "did you mean", so a short one has its suggestion: `prot`, `port` (G-9)
 
-## 2.3.0 — 2026-12-23
+## 2.3.0 — 2026-12-24
 
 ### Added
 

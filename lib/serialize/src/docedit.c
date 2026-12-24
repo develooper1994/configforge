@@ -328,7 +328,7 @@ static void view_free(doc_view* v) {
     v->ar  = NULL;
 }
 
-static cf_bool no_room(cf_error* err) {
+static cf_bool view_no_room(cf_error* err) {
     return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to edit the document");
 }
 
@@ -490,12 +490,12 @@ static cf_bool view_read(doc_view* v, const cf_codec* codec, const cf_blob* in,
     v->ar = cf_arena_new(alloc, 0);
     if (v->ar == NULL || !view_list(v)) {
         view_free(v);
-        (void)no_room(err);
+        (void)view_no_room(err);
         return CF_FALSE;
     }
     if ((codec->caps & CF_CODEC_BINARY) == 0u && !view_bytes(v, in)) {
         view_free(v);
-        (void)no_room(err);
+        (void)view_no_room(err);
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -796,7 +796,7 @@ static cf_bool tables_check(const doc_format* f, const doc_view* was,
     size_t       i;
 
     if (!index_make(&old, was) || !index_make(&fresh, now)) {
-        return no_room(err);
+        return view_no_room(err);
     }
     for (i = 1u; i < was->n; ++i) {
         const cf_doc_pos* e = &was->pos[i];
@@ -968,7 +968,7 @@ static cf_bool rewrite(const doc_format* f, cf_doc_text* t, const doc_view* v,
     char*           buf;
 
     if (state == NULL) {
-        return no_room(err);
+        return view_no_room(err);
     }
     cf_sink_init(&out, NULL, 0u);
     if (!rewrite_pass(c, &out, state, v, p, ch)) {
@@ -977,7 +977,7 @@ static cf_bool rewrite(const doc_format* f, cf_doc_text* t, const doc_view* v,
     }
     buf = (char*)cf_arena_alloc(v->ar, out.len + 1u);
     if (buf == NULL) {
-        return no_room(err);
+        return view_no_room(err);
     }
     cf_sink_init(&out, buf, out.len + 1u);
     if (!rewrite_pass(c, &out, state, v, p, ch)) {
@@ -985,7 +985,7 @@ static cf_bool rewrite(const doc_format* f, cf_doc_text* t, const doc_view* v,
                             "the '%s' encoder refused the document", c->name);
     }
     if (!cfi_doc_splice(t, 0u, t->n, buf, out.len)) {
-        return no_room(err);
+        return view_no_room(err);
     }
     return CF_TRUE;
 }
@@ -1023,7 +1023,7 @@ static cf_bool rewrite(const doc_format* f, cf_doc_text* t, const doc_view* v,
     (void)v;
     (void)p;
     (void)ch;
-    return no_room(err);
+    return view_no_room(err);
 }
 
 static cf_bool rewritten(const cf_codec* c, cf_codec* own) {
@@ -1052,7 +1052,7 @@ static cf_bool change_make(const doc_format* f, cf_doc_text* t, doc_view* v,
     } else {
         ok = f->ed->apply(t, v->pos, v->n, ch, err);
         if (ok && t->failed) {
-            ok = no_room(err);
+            ok = view_no_room(err);
         }
     }
     if (!ok) {
@@ -1077,7 +1077,7 @@ static cf_bool give(const cf_doc_text* t, const cf_allocator* alloc, char** out,
     char* p = (char*)alloc->alloc(alloc->ctx, t->n + 1u);
 
     if (p == NULL) {
-        return no_room(err);
+        return view_no_room(err);
     }
     if (t->n > 0u) {
         (void)memcpy(p, t->p, t->n);
@@ -1103,7 +1103,7 @@ static cf_bool comments_cut(const doc_format* f, cf_doc_text* t, const doc_view*
         return CF_FALSE;
     }
     if (t->failed) {
-        return no_room(err);
+        return view_no_room(err);
     }
     if (t->n == was) {
         return CF_TRUE;
@@ -1166,7 +1166,7 @@ static cf_bool docedit(const cf_codec* codec, const cf_doc_editor* ed,
     ok =
         (t.ar != NULL && cfi_doc_splice(&t, 0u, 0u, in->p, in->n)) ? CF_TRUE : CF_FALSE;
     if (!ok) {
-        (void)no_room(err);
+        (void)view_no_room(err);
     }
     for (i = 0u; ok && i < count; ++i) {
         ok = change_make(&f, &t, &v, in->name, &ch[i], a, err);

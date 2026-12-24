@@ -1041,6 +1041,15 @@ static void test_settle(void) {
           "as the burst left it, not half-way");
     check(cf_live_poll(l, &err) == CF_LIVE_UNCHANGED, "and not read again");
     cf_live_close(l);
+
+    /* A caller whose struct ends at `probation` has padding there, not
+       `settle`: whatever it holds is not one. */
+    o.size = offsetof(cf_live_options, swapped);
+    l      = cf_live_open_with(&o, &err);
+    check(l != NULL, "settle: opens for an older caller");
+    check(spill("cf_settle.ini", "[log]\nlevel = info\n"), "a change");
+    check(cf_live_poll(l, &err) == CF_LIVE_SWAPPED, "is read when it is seen");
+    cf_live_close(l);
     g_file = NULL;
     remove("cf_settle.ini");
 }

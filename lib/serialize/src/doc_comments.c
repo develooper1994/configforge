@@ -56,6 +56,7 @@ static cf_bool dc_blank(char c) {
     return (c == ' ' || c == '\t') ? CF_TRUE : CF_FALSE;
 }
 
+#if CF_WITH_TOML || CF_WITH_INI || CF_WITH_PROPERTIES || DC_YAML
 /* Where the line `at` is in ends, before its break. */
 static size_t dc_line_end(const dc_cut* c, size_t at) {
     const char* nl = (const char*)memchr(c->p + at, '\n', c->n - at);
@@ -63,6 +64,7 @@ static size_t dc_line_end(const dc_cut* c, size_t at) {
 
     return (nl != NULL && to > at && c->p[to - 1u] == '\r') ? (to - 1u) : to;
 }
+#endif
 
 /* The comment [at, to) cut: with its line where the line holds nothing else, with
    the blanks before it where nothing follows it, and alone where something does. */
