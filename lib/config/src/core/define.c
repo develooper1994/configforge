@@ -1209,8 +1209,10 @@ static cf_bool entry_secret_as(const cf_def* d, const cf_entry* e) {
 }
 
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e) {
-    return (cf_bool)(ds != NULL && e != NULL &&
-                     entry_secret_as(cf_defset_find(ds, e->key, e->keylen), e));
+    return (ds != NULL && e != NULL &&
+            entry_secret_as(cf_defset_find(ds, e->key, e->keylen), e))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t keylen,

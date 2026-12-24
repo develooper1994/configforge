@@ -1473,8 +1473,9 @@ static cf_bool toml_key_ends(const char* p, size_t n, size_t* i, unsigned* state
         } else if (c == ']' && (in & (unsigned)TOML_IN_ARRAY) != 0u) {
             in |= (unsigned)TOML_IN_LAST;
         } else {
-            done =
-                (cf_bool)(c == (((in & (unsigned)TOML_IN_HEADER) != 0u) ? ']' : '='));
+            done = (c == (((in & (unsigned)TOML_IN_HEADER) != 0u) ? ']' : '='))
+                       ? CF_TRUE
+                       : CF_FALSE;
         }
     }
     *i     = k;
@@ -1524,11 +1525,11 @@ static cf_bool toml_string_ends(const char* p, size_t n, size_t* i, unsigned* st
             in &= ~TOML_STR_ESCAPE;
         } else if (c == q) {
             in += TOML_STR_RUN;
-            done = (cf_bool)(TOML_STR_OPEN(in) != 3u);
+            done = (TOML_STR_OPEN(in) != 3u) ? CF_TRUE : CF_FALSE;
         } else if (c == '\\' && (in & TOML_STR_LITERAL) == 0u) {
             in |= TOML_STR_ESCAPE;
         } else if (c == '\n') {
-            done = (cf_bool)(TOML_STR_OPEN(in) != 3u);
+            done = (TOML_STR_OPEN(in) != 3u) ? CF_TRUE : CF_FALSE;
         } else {
             k += cf_text_plain(p + k, n - k, q);
             if (k < n && p[k] == c) {
@@ -1538,7 +1539,7 @@ static cf_bool toml_string_ends(const char* p, size_t n, size_t* i, unsigned* st
         }
         ++k;
     }
-    done   = (cf_bool)(done || k < n);
+    done   = (done || k < n) ? CF_TRUE : CF_FALSE;
     *i     = k;
     *state = in;
     return done;
@@ -1560,7 +1561,7 @@ static cf_bool toml_word_ends(const char* p, size_t n, size_t* i, unsigned* stat
         }
     }
     *i = k;
-    return (cf_bool)(k < n);
+    return (k < n) ? CF_TRUE : CF_FALSE;
 }
 
 /* A stream's value at s->t.p, whole in hand but for a container. */

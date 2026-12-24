@@ -156,7 +156,7 @@ static void* work_room(void* ctx, size_t n) {
     return p;
 }
 
-static void listen(cf_doc_sink* s, heard* h) {
+static void hear(cf_doc_sink* s, heard* h) {
     memset(s, 0, sizeof *s);
     memset(h, 0, sizeof *h);
     s->size         = sizeof *s;
@@ -219,7 +219,7 @@ static void read_whole(const cf_codec* c, const unsigned char* p, size_t n, hear
     cf_blob     b;
     cf_error    err = CF_ERROR_INIT;
 
-    listen(&s, h);
+    hear(&s, h);
     cf_blob_mem(&b, (const char*)p, n, "doc");
     conclude(h, cf_codec_decode(c, &b, &s, &err), &err);
 }
@@ -239,7 +239,7 @@ static void read_pieces(const cf_codec* c, const unsigned char* p, size_t n,
     f.n          = n;
     f.step       = step;
     f.fail_after = fail_after;
-    listen(&s, h);
+    hear(&s, h);
     conclude(h, cf_codec_decode_stream(c, &f.feed, &s, &err), &err);
 }
 

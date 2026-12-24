@@ -1025,9 +1025,9 @@ static size_t tlv_bytes(const char* hex, char* out) {
 /* The change makes `want`, or is refused with a message that holds `why`. */
 static void tlv_try(const char* doc, cf_doc_change ch, const char* want,
                     const char* why) {
-    const cf_allocator* a   = cf_default_allocator();
-    cf_error            err = CF_ERROR_INIT;
-    char                was[400];
+    const cf_allocator* a        = cf_default_allocator();
+    cf_error            err      = CF_ERROR_INIT;
+    char                was[400] = {0};
     char                now[400];
     cf_blob             in;
     char*               out = NULL;

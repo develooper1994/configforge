@@ -129,7 +129,7 @@ static yp_place yp_here(const yp* y, const char* q) {
 
 /* Whether the feed failed: its own error is then the read's. */
 static cf_bool yp_lost(const yp* y) {
-    return (cf_bool)(cfi_streamed(y->w) && cfi_window_failed(y->w));
+    return (cfi_streamed(y->w) && cfi_window_failed(y->w)) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_bool yp_fail_at(yp* y, const char* q, int reason, const char* what) {
@@ -220,7 +220,7 @@ static void yp_more(yp* y) {
         if (y->w->eof || cfi_window_failed(y->w) ||
             !yp_grow(y, &y->w->buf, &y->w->cap, y->w->end, y->w->cap * 2u)) {
             /* Nothing is made of a line the feed failed in. */
-            y->w->failed = (cf_bool)(y->w->failed || !y->w->eof);
+            y->w->failed = (y->w->failed || !y->w->eof) ? CF_TRUE : CF_FALSE;
             whole        = y->w->failed ? had : got;
             break;
         }

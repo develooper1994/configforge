@@ -34,9 +34,10 @@ typedef struct sp_args {
 static cf_bool sp_add(sp_args* a, char* what, cf_bool rest) {
     sp_part* p   = &a->part[a->n];
     eo_file* out = &a->out[a->n];
-    size_t   i;
 
     if (rest) {
+        size_t i;
+
         for (i = 0; i < a->n; ++i) {
             if (a->part[i].path == NULL) {
                 return CF_FALSE;
@@ -63,15 +64,15 @@ static cf_bool sp_parse(int argc, char** argv, sp_args* a) {
     int     i;
 
     for (i = 0; i < argc && argv[i] != NULL; ++i) {
-        char*   arg   = argv[i];
-        char*   value = (i + 1 < argc) ? argv[i + 1] : NULL;
-        cf_bool ok    = (value != NULL) ? CF_TRUE : CF_FALSE;
+        const char* arg   = argv[i];
+        char*       value = (i + 1 < argc) ? argv[i + 1] : NULL;
+        cf_bool     ok    = (value != NULL) ? CF_TRUE : CF_FALSE;
 
         if (!options || strncmp(arg, "--", 2) != 0) {
             if (a->in != NULL) {
                 return CF_FALSE;
             }
-            a->in = arg;
+            a->in = argv[i];
             continue;
         }
         if (arg[2] == '\0') {
