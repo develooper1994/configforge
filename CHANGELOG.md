@@ -30,8 +30,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_bench ways`: what each way of reading costs, on JSON and CBOR (M-17)
 - `cf_bench lanes-simd`: SSE2 and NEON forms of lanes' operations measured against its word backend; no backend comes of it (P-13, D-169)
 
+- `examples/c/directives.c` and "A format of your own" in the Guide: a daemon's `Directive arguments` file through a codec the program supplies (G-9)
+
 ### Changed
 
+- `cf_explain` of a list's or a table's name explains each key it holds; it printed nothing (G-9)
 - `cf_file_source_options_init_sized`, `cf_builder_overrides` and `cf_builder_pattern_budget`, experimental in 2.3, are promised unchanged (D-255)
 - Fewer instructions than 2.2.0 at 5,000 keys: building from definitions -35%, `cf_emit` -37%, the report -27%, reading JSON, INI, TOML, YAML and XML -3 to -6%, and a small program of the embedded profiles is 4% smaller (L-33)
 - lanes, the vector library, is no longer compiled into ConfigForge's libraries, its single file or its Rust crate: nothing called it any more (D-258)
@@ -43,6 +46,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The place of a YAML value whose tag or anchor stands on an earlier line is the value's own, not the end of it (built-in parser)
 - A YAML block scalar made of blank lines alone, with a line after it that is not indented more than its key, is read by the built-in parser; it was refused ("an empty line before the content is indented more than the content")
 - TOML read by a program's own sink that lends no workspace (`cf_doc_sink.reserve_work`): a table or an array added to an array of tables that is already closed is refused, whatever came between. It was noticed only for the array closed last; otherwise the sink was told of a second array or table of the same name. Two arrays whose last names are the same (`[[a]]`, `[[x.a]]`) are no longer taken for one. More closed arrays than the reader can remember without workspace are refused. A configuration always lends workspace and was not affected.
+- `cf_error_set` and the other calls that take `cf_fmt`'s format read `%ld`, `%li` and `%lu`; one was written out and the next argument taken for another, which crashed at a `%s`. After a conversion it does not have, `cf_fmt` reads no more arguments (G-9)
+- A program's own codec that gives a line and no file, or no column, has its values placed at `file:line`; the place was dropped, or its column was 0 (G-9)
+- A key with two neighbouring letters swapped is one slip for "did you mean", so a short one has its suggestion: `prot`, `port` (G-9)
 
 ## 2.3.0 — 2026-12-23
 

@@ -56,6 +56,83 @@ static void test_the_contract_still_applies(void) {
     cf_config_free(c);
 }
 
+/* The name of a table or a list explains what it holds. */
+static void test_explain_held(void) {
+    static const char doc[] = "{\"a\": {\"b\": [1, 2]}, \"ab\": 3}";
+    cf_error          err   = CF_ERROR_INIT;
+    cf_builder*       b     = cf_build(NULL);
+    cf_config*        c;
+    static char       ex[1024];
+    static char       part[1024];
+    size_t            whole, cap;
+
+    cf_builder_document(b, "a.json", CF_RANK_USER_FILE, doc, sizeof doc - 1, "json", 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a list in a table");
+    whole = cf_explain(c, "a.b", ex, sizeof ex);
+    check(whole == strlen(ex) && whole == cf_explain(c, "a.b", NULL, 0),
+          "its length, with a buffer and without");
+    has(ex, "a.b.0 = 1", "the first element");
+    has(ex, "\n\na.b.1 = 2", "and the second, a blank line between");
+    cf_explain(c, "a", part, sizeof part);
+    check_text(part, ex, "the table over it holds the same");
+    lacks(part, "ab = 3", "and not a key that only begins so");
+    for (cap = 1; cap <= whole; ++cap) {
+        memset(part, '!', sizeof part);
+        if (cf_explain(c, "a.b", part, cap) != whole || strlen(part) != cap - 1 ||
+            memcmp(part, ex, cap - 1) != 0 || part[cap] != '!') {
+            break;
+        }
+    }
+    check(cap == whole + 1, "cut anywhere, it is the beginning of the whole");
+    check(cf_explain(c, "a.c", ex, sizeof ex) == 0 && ex[0] == '\0',
+          "a name that holds nothing explains nothing");
+    cf_config_free(c);
+}
+
+/* A reader that has a line and no file, as most of a program's own have. */
+static cf_bool lines_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    cf_value v;
+    cf_loc   at;
+
+    (void)in;
+    (void)err;
+    at.file = NULL;
+    at.line = 3;
+    at.col  = 0;
+    cf_value_text(&v, "99999", 5);
+    return (out->begin_table(out->ctx, NULL, 0) &&
+            out->scalar(out->ctx, "prot", 4, &v, CF_TRUE, &at) && out->end(out->ctx))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+static void test_no_file(void) {
+    static const cf_codec lines = {sizeof(cf_codec),
+                                   "lines",
+                                   NULL,
+                                   CF_CODEC_READ,
+                                   lines_decode,
+                                   NULL,
+                                   0,
+                                   NULL,
+                                   NULL,
+                                   NULL};
+    cf_error              err   = CF_ERROR_INIT;
+    cf_builder*           b     = cf_build(NULL);
+    cf_config*            c;
+
+    cf_builder_file_codec(b, "file", CF_RANK_USER_FILE, "cf_codec.kv", &lines, 0);
+    cf_builder_int(b, "port", 8080, 1, 65535, 0);
+    cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+    c = cf_builder_create(b, &err);
+    check(c == NULL, "the key is not the contract's");
+    check_text(err.source, "cf_codec.kv:3",
+               "the file a reader left out is the document's, a column is not made up");
+    has(err.message, "did you mean 'port'?", "and a short key swapped is suggested");
+    cf_config_free(c);
+}
+
 static void test_without_it(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b   = cf_build(NULL);
@@ -296,6 +373,8 @@ static void test_no_reader(void) {
 int main(void) {
     test_reads_through_it();
     test_the_contract_still_applies();
+    test_no_file();
+    test_explain_held();
     test_without_it();
     test_registered();
     test_registered_refusals();

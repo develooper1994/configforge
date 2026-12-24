@@ -1109,6 +1109,9 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
  * A key defined CF_SENSITIVE has its chain shown in full and its values
  * shown as "<sensitive, N bytes>": which source won and where it was
  * set is the question, and it is not the secret.
+ *
+ * The name of a list or a table explains each key it holds, a blank line
+ * between them (2.4).
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. The configuration is untouched; the size needed is returned and

@@ -229,15 +229,16 @@ static void cf_put_hex(cf_fmt_out* o, unsigned int v) {
 }
 
 static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
-    const char* p = fmt;
+    const char* p    = fmt;
+    cf_bool     lost = CF_FALSE; /* what the arguments left are is not known */
     char        num[CF_I64_DIGITS];
     size_t      n;
 
     while (*p != '\0') {
-        if (*p != '%') {
+        if (lost || *p != '%') {
             const char* text = p;
 
-            while (*p != '\0' && *p != '%') {
+            while (*p != '\0' && (lost || *p != '%')) {
                 ++p;
             }
             cf_puts_n(o, text, (size_t)(p - text));
@@ -286,6 +287,22 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
             } else {
                 cf_put(o, '%');
                 cf_put(o, 'z');
+                lost = CF_TRUE;
+            }
+            break;
+        case 'l':
+            ++p;
+            if (*p == 'd' || *p == 'i') {
+                n = cf_i64_to_text((cf_i64)va_arg(ap, long), num, sizeof num);
+                cf_puts_n(o, num, n);
+            } else if (*p == 'u') {
+                n = cf_u64_to_text((cf_u64)va_arg(ap, unsigned long), num, sizeof num);
+                cf_puts_n(o, num, n);
+            } else {
+                cf_put(o, '%');
+                cf_put(o, 'l');
+                lost = CF_TRUE;
+                continue;
             }
             break;
         case 'I':
@@ -307,9 +324,12 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
             continue;
         default:
             /* Unknown conversion is emitted literally rather than
-               silently swallowed: a format bug should be visible. */
+               silently swallowed: a format bug should be visible. So is
+               the rest: its arguments are one out, and a %s would follow
+               what is no pointer. */
             cf_put(o, '%');
             cf_put(o, *p);
+            lost = CF_TRUE;
             break;
         }
         ++p;

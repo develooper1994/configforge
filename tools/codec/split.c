@@ -62,7 +62,7 @@ static cf_bool sp_parse(int argc, char** argv, sp_args* a) {
     cf_bool options = CF_TRUE;
     int     i;
 
-    for (i = 0; i < argc; ++i) {
+    for (i = 0; i < argc && argv[i] != NULL; ++i) {
         char*   arg   = argv[i];
         char*   value = (i + 1 < argc) ? argv[i + 1] : NULL;
         cf_bool ok    = (value != NULL) ? CF_TRUE : CF_FALSE;

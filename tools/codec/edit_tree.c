@@ -188,10 +188,15 @@ static cf_bool et_same_value(const cv_node* a, const cv_node* b) {
         return (a->value.u.b == b->value.u.b) ? CF_TRUE : CF_FALSE;
     case CF_TYPE_REAL:
 #if CF_WITH_REAL
+    {
         /* its bits: a NaN is itself, and -0 is not 0 */
-        return (memcmp(&a->value.u.r, &b->value.u.r, sizeof a->value.u.r) == 0)
-                   ? CF_TRUE
-                   : CF_FALSE;
+        unsigned char one[sizeof a->value.u.r];
+        unsigned char two[sizeof b->value.u.r];
+
+        memcpy(one, &a->value.u.r, sizeof one);
+        memcpy(two, &b->value.u.r, sizeof two);
+        return (memcmp(one, two, sizeof one) == 0) ? CF_TRUE : CF_FALSE;
+    }
 #endif
     case CF_TYPE_NULL:
         break;

@@ -662,6 +662,18 @@ accepted.
   `scripts/check/conformance.py` runs both and lists the differences
   kept by design.
 
+### Found by porting tinyproxy (2026-12-24)
+
+The fixes are in 2.4.0 ([G-9](plan/G-guides.md#g-9)'s notes). What is left are ideas:
+
+* ⬜ **A contract for a table in a list.** `upstream.*.host`: a definition for
+  the members of each element, as serde and pydantic have by a type. Today such
+  a list is under an open prefix, unchecked, or a list of text.
+* ⬜ **The place of a value.** `cf_where(cfg, key, buf, cap)`: `file:line` of the
+  source that won, for a program's own warning.
+* ⬜ **A program's own check in the contract.** A function on a definition, run
+  where the range is, whose refusal has the key and the place.
+
 ### From a review of the whole, 2026-11-14
 
 Read against the code: the secret digest, `--redact-all`, a mistyped
@@ -706,12 +718,13 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   This is the other comparison, of whole configuration libraries: the
   one of the readers is "The aim: beat the others at everything" below
   (P-1b), and this stays open.
-* ⬜ **Used by a program not written for it.** Every example here was
+* 🟨 **Used by a program not written for it.** Every example here was
   written for the library. One small open-source daemon whose
   configuration code is replaced by this library, in a fork, shows what
   the guide does not: what is awkward, what is missing, how much code
   goes. Done when the change is published with what it found, and each
-  finding is a fix or an idea here.
+  finding is a fix or an idea here. tinyproxy is ported and what it found is
+  below and in 2.4.0 ([G-9](plan/G-guides.md#g-9)); publishing it is [G-9-m](plan/G-guides.md#g-9-m).
 * A format is added for what it brings: each card in "More formats"
   says which of the categories (D-97) it fills that no codec here fills
   yet, or which programs keep their configuration in it, and what it

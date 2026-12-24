@@ -3881,14 +3881,33 @@ size_t cf_read_count(const cf_config* c) {
  * ------------------------------------------------------------------ */
 
 size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
+    cf_iter it;
+    size_t  n;
+
     if (c == NULL || key == NULL) {
         if (buf != NULL && cap > 0) {
             buf[0] = '\0';
         }
         return 0;
     }
-    return cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, key, strlen(key), buf,
-                                  cap);
+    n = cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, key, strlen(key), buf, cap);
+    if (n == 0u && key[0] != '\0') {
+        /* A list or a table: each key it holds. */
+        cf_bool more = cf_iter_keys(&it, c, key);
+
+        while (more && cf_iter_next(&it)) {
+            const size_t at = n + ((n != 0u) ? 1u : 0u);
+
+            if (n != 0u && buf != NULL && at < cap) {
+                buf[n]  = '\n';
+                buf[at] = '\0';
+            }
+            n = at + cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, it.key,
+                                            it.keylen, (at < cap) ? buf + at : NULL,
+                                            (at < cap) ? cap - at : 0u);
+        }
+    }
+    return n;
 }
 
 size_t cf_inspect(const cf_config* c, char* buf, size_t cap) {

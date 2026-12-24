@@ -57,7 +57,7 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
 
 /* Eight bytes as they lie: only their top bits are asked for, all at once, so the
    byte order means nothing. */
-#define UTF8_WORD 8u
+#define UTF8_WORD ((size_t)8u)
 #define UTF8_TOP ((((cf_u64)0x80808080u) << 32) | (cf_u64)0x80808080u)
 
 static cf_u64 utf8_load(const char* p) {

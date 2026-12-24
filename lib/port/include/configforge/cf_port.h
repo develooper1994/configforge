@@ -431,11 +431,13 @@ CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
  * formatter is implemented instead, and used unconditionally so that
  * output is identical in both portability modes.
  *
- * Supported conversions: %s %c %d %i %u %zu %x %% and the ConfigForge
- * extensions %I (cf_i64), %U (cf_u64) and %S (a const char* followed
+ * Supported conversions: %s %c %d %i %u %ld %li %lu %zu %x %% and the
+ * ConfigForge extensions %I (cf_i64), %U (cf_u64) and %S (a const char* followed
  * by a size_t, for a slice that is not NUL-terminated). Width,
  * precision and flags are deliberately not supported; callers that
- * need alignment build it themselves.
+ * need alignment build it themselves. A conversion that is not one of
+ * these is written as it stands, and so is the rest of the format: the
+ * arguments after it cannot be told apart.
  *
  * Returns the number of characters that would have been written,
  * excluding the terminator, as snprintf does. Always NUL-terminates

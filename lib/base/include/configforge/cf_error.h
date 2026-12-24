@@ -141,6 +141,8 @@ CF_API void cf_error_copy(cf_error* dst, const cf_error* src);
    error, so every call site can report unconditionally instead of
    guarding. Returns CF_FALSE so a caller can write
    `return cf_error_set(err, ...);`
+   The format is cf_fmt's and not all of printf's: %s %c %d %u %ld %lu %zu
+   %x %%, with no width, precision or flag.
    The key is cut at CF_KEY_MAX - 1 bytes, the source at CF_SOURCE_MAX - 1
    and the message at CF_MESSAGE_MAX - 1, whatever the sizing mode: what
    cf_error_set writes is what it always wrote. cf_error_set_long is the

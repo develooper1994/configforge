@@ -514,6 +514,9 @@ size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap) {
     if (at->line == 0) {
         return cf_fmt(buf, cap, "%s", at->file);
     }
+    if (at->col == 0) { /* a reader that does not count columns */
+        return cf_fmt(buf, cap, "%s:%u", at->file, at->line);
+    }
     /* Every value of a file gets its place, so where there is room it is
        put together here; cut short, it is as cf_fmt cuts it. */
     n = strlen(at->file);

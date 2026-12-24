@@ -46,6 +46,7 @@ lines.
 | `references.c`, `references.cpp`, `references.rs` | one value made from others, `${key}`, and a cycle refused | 5 |
 | `plugins.c` | a strict contract with one prefix handed to plugins, discovered by iteration; lists | 6 |
 | `mistakes.c`, `mistakes.cpp`, `mistakes.rs` | what the person running the program sees for each kind of mistake | 7 |
+| `directives.c` | a file format of the program's own, `Directive arguments`: typed, refused and explained as any other | 8 |
 | `secrets.c` | a password only the environment may set, never printed, never in a report, wiped | 9 |
 | `settings.c` | read, explain, set, save, notice the file change | 10 |
 | `runtime.c`, `runtime.cpp`, `runtime.rs` | an admin changing a setting in a running service: readers unaffected, the change explained | 10 |
@@ -526,6 +527,8 @@ db.url = <sensitive, 26 bytes>  (text)
   env         not present
   cli         not present
 ```
+
+The name of a table or a list explains each key it holds.
 
 Every candidate, from every source, in precedence order, with the file,
 line and column it came from; and every source that had nothing, which
@@ -1027,6 +1030,44 @@ emv.ntags = 1;
 The keys are `fci.df_name`, `fci.pt.sfi` and `fci.pt.lang`. Leave
 `CF_TLV_DER` off for EMV: its two-byte tags such as `9F02` are BER's
 long form for a number below 31, which DER refuses.
+
+### A format of your own
+
+A program that has a file format already keeps it: it supplies a `cf_codec`,
+one function that says what it reads. `examples/c/directives.c` is a whole one,
+for the `Port 8888`, `Syslog yes`, `Listen ::1` that many daemons read:
+
+```c
+static cf_bool read_directives(const cf_blob* in, const cf_doc_sink* out, cf_error* err);
+
+cf_builder_codec(b, &directives_codec);          /* or cf_builder_file_codec, for one file */
+cf_builder_document(b, "daemon.conf", CF_RANK_USER_FILE, text, n, "directives", 0);
+```
+
+The function calls `begin_table` for the document, `scalar` for each value
+with its name, `begin_array` and `end` for a list, and `end` at last. Three
+things are worth knowing:
+
+* `at`, the last argument of `scalar`, is the line and column. With them
+  `explain()` and every refusal say `daemon.conf:4`; the file's name may be
+  left NULL and is then the document's.
+* `textual`, the one before it, says that the format has no types and the
+  contract decides. A word of the format's own, `yes`, becomes a value of the
+  type here, for the contract reads `true` and `false` alone.
+* What the function itself refuses it says with `cf_error_set`: the document's
+  name, `in->name`, as the source, and `file:line: ` before the message, as
+  every other reader has it. The format is `cf_fmt`'s, not all of printf's.
+
+A directive given again is an element of a list, and a list is one piece: the
+example looks for those lines a second time. The contract, precedence, the
+suggestion for a typo and the reports need nothing of the codec.
+
+```text
+refused: unknown key 'prot'; did you mean 'port'?
+  set at daemon.conf:1
+refused: daemon.conf:1: syslog takes yes or no
+  set at daemon.conf
+```
 
 ### Reading what is almost a format
 

@@ -76,6 +76,7 @@ foreach(
   flags
   live
   tlv
+  directives
   fingerprint_gate
   start)
   add_executable(${ex} ${ex}.c)
@@ -374,6 +375,20 @@ if(CF_WITH_TLV)
   example_expect(tlv ${CMAKE_CURRENT_BINARY_DIR}/tlv-run "net.port = 400"
                  "dev.cfg, byte 12")
 endif()
+
+# A file format of the program's own, through a codec it supplies: typed and
+# refused by the contract, each value with its line.
+example_expect(
+  directives
+  ${CMAKE_CURRENT_BINARY_DIR}/directives-run
+  "port 8888, syslog on, user nobody"
+  "listens on ::1"
+  "listen.0 = .127.0.0.1"
+  "selected +daemon.conf:4"
+  "unknown key .prot.; did you mean .port.."
+  "set at daemon.conf:1"
+  "99999 is outside 1..65535"
+  "daemon.conf:1: syslog takes yes or no")
 
 # Feature flags: shipped off, a canary drop-in, an environment kill
 # switch, and the flags discovered by iteration. The files are shared.

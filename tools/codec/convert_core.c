@@ -747,7 +747,7 @@ static void cv_emit(cv_out* o, cv_node* n) {
         return;
     }
     if (n->kind == CVN_VALUE) {
-        const cf_bool bare = cv_bare(o, n);
+        const cf_bool bare = (o->head != NULL) ? cv_bare(o, n) : CF_FALSE;
 
         if (bare) {
             o->head->flags |= CFI_ENCODE_TEXT_WRITEBACK;

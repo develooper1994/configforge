@@ -354,6 +354,19 @@ index (the index of `docs/Decisions.md`).
 * **docs**: CHANGELOG nothing; Roadmap "Used by a program not written for it." stays ⬜ until the maintainer publishes (G-9-m) and 🟨 when the findings are written.
 * **Organiser's answers**:
   * The program is tinyproxy, by the card's criteria and recommendation; inadyn and darkhttpd rejected as the "decided" bullet says. The card opens at 2.3.0; publishing is G-9-m, the maintainer's (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * Ported 2026-12-24 from tinyproxy `92ce265`, in a clone that is not published. 587 lines in place of 1,176 in `conf.c`, `conf.h` and the `conf-tokens` files (`git diff --shortstat`; the whole port 600 and 1,207). Of the new ones about 60 are the table that is the contract and the grammar at once, about 200 the codec.
+  * Its own suite (`tests/scripts/run_tests.sh`) passes with 0 errors; with the sample configuration the log is the same line for line. Differences: a refusal names the file, the line, the directive and what it takes, where each was `Syntax error on line N`; the five log lines of a directive read are kept for `Listen`, `Bind` and `ViaProxyName` only; a warning about an address that is no address has no line number; a file with CR LF is read; `FilterExtended` warns no more, it is deprecated in the contract.
+  * New for its operators: `tinyproxy -e Listen` prints `explain()`: each address and the line it came from.
+  * fix: a program's own codec that said `%lu` to `cf_error_set` crashed: `cf_fmt` had no such conversion, wrote it out and read the next argument, a number, as the text of a `%s`. `%ld`, `%li` and `%lu` are read, and after a conversion it does not have `cf_fmt` reads no more arguments (cf_port.h, cf_error.h).
+  * fix: a codec that gave a line and no file lost the place without a word; the document's name is taken (Guide 8).
+  * fix: a codec that does not count columns was shown as `file:4:0`.
+  * fix: `prot` was not told `port`: two letters that changed places were two edits, more than a short key is allowed (Guide 3).
+  * fix: `explain()` of a list's or a table's name printed nothing; it explains each key it holds (Guide 5).
+  * fix: the Guide said "a `cf_codec` you supply" and showed none: "A format of your own" and `examples/c/directives.c`.
+  * idea: no contract for a table inside a list, so `Upstream`, `BasicAuth` and `ErrorFile` are lists of text the daemon takes apart itself (Roadmap).
+  * idea: no way to ask for the place of a value but the text of `explain()`, which a warning in a log cannot use (Roadmap).
+  * idea: the check a program makes of one value, `is this an address`, has no place in the contract: it is made after `create` and refuses in the program's own words (Roadmap).
 
 <a id="g-9-m"></a>
 ## G-9-m - Publishing the fork and what it found

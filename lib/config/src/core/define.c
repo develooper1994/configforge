@@ -1085,6 +1085,16 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
     if (alen >= CF_EDIT_MAX || blen >= CF_EDIT_MAX) {
         return cutoff + 1;
     }
+    /* Two neighbours that changed places are one slip, not two edits:
+       "prot" is "port". */
+    if (alen == blen) {
+        for (i = 0; i < alen && a[i] == b[i]; ++i) {
+        }
+        if (alen - i >= 2u && a[i] == b[i + 1u] && a[i + 1u] == b[i] &&
+            memcmp(a + i + 2u, b + i + 2u, alen - i - 2u) == 0) {
+            return 1u;
+        }
+    }
     /* A length difference alone already exceeds the cutoff. */
     if ((alen > blen ? alen - blen : blen - alen) > cutoff) {
         return cutoff + 1;

@@ -340,8 +340,13 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
         f->plen      = saved;
         return CF_FALSE;
     }
-    if (at != NULL && at->file != NULL) {
-        cf_loc_text(at, where, sizeof where);
+    if (at != NULL && (at->file != NULL || (f->doc != NULL && at->line != 0u))) {
+        cf_loc here = *at;
+
+        if (here.file == NULL) {
+            here.file = f->doc;
+        }
+        cf_loc_text(&here, where, sizeof where);
         at_text = where;
     }
     if (f->lists != NULL && textual && v->type == CF_TYPE_TEXT &&
@@ -906,7 +911,9 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
     if (f->budget == 0 || tighter) {
         cf_flatten_budget(f, tighter ? cap : budget);
     }
-    ok = flatten_decode_as(f, codec, blob, sink, writeback, err);
+    f->doc = blob->name;
+    ok     = flatten_decode_as(f, codec, blob, sink, writeback, err);
+    f->doc = NULL;
     return flatten_verdict(f, ok, blob->n, tighter, path, err);
 }
 

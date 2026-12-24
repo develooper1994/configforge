@@ -419,9 +419,9 @@ typedef struct cf_format_info {
     const char* extensions;
     const char* option;
     unsigned    holds;     /* what the format's syntax can carry (D-109) */
+    unsigned    reads;     /* the ways its reader is used (M-17) */
     size_t      max_path;  /* its reader's longest joined table path */
     size_t      max_depth; /* and deepest nesting below the document */
-    unsigned    reads;     /* the ways its reader is used (M-17) */
 } cf_format_info;
 
 #define NO_LIMIT ((size_t)-1)
@@ -442,25 +442,25 @@ typedef struct cf_format_info {
 
 static const cf_format_info cf_formats[] = {
     {"ini", ".ini;.cfg;.conf", "CF_WITH_INI", CF_HOLDS_ARRAYS | CF_HOLDS_NUL,
-     (size_t)CF_KEY_MAX - 2u, DEPTH_MAX, READS_STREAM},
-    {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX,
-     READS_ALL},
-    {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX,
-     READS_STREAM | CF_READS_LAZY},
+     READS_STREAM, (size_t)CF_KEY_MAX - 2u, DEPTH_MAX},
+    {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, READS_ALL, NO_LIMIT,
+     DEPTH_MAX},
+    {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL,
+     READS_STREAM | CF_READS_LAZY, NO_LIMIT, DEPTH_MAX},
     {"toml", ".toml", "CF_WITH_TOML",
      HOLDS_SCALARS | HOLDS_ARRAYS | CF_HOLDS_ANY_NAME | CF_HOLDS_EMPTY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL | CF_REFUSES_NULL,
-     (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH, READS_STREAM},
+     READS_STREAM, (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
     /* XML: the leaf is an element too, so one table fewer than the others */
-    {"xml", ".xml", "CF_WITH_XML", 0u, NO_LIMIT, DEPTH_MAX - 1, READS_WHOLE},
+    {"xml", ".xml", "CF_WITH_XML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1},
     {"yaml", ".yaml;.yml", "CF_WITH_YAML",
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
-     NO_LIMIT, DEPTH_MAX, READS_STREAM},
-    {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, NO_LIMIT, 0u, READS_STREAM},
-    {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX, READS_ALL},
-    {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX,
-     READS_STREAM},
+     READS_STREAM, NO_LIMIT, DEPTH_MAX},
+    {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, READS_STREAM, NO_LIMIT, 0u},
+    {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, READS_ALL, NO_LIMIT, DEPTH_MAX},
+    {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, READS_STREAM,
+     NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {

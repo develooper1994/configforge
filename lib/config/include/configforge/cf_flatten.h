@@ -110,6 +110,10 @@ typedef struct cf_flatten {
 
     /* Where the reader's bookkeeping goes; NULL: the key space's arena. */
     cf_arena* work;
+
+    /* The document's name, for a reader of the program's own that gives a
+       line and no file. NULL when there is no document. */
+    const char* doc;
 } cf_flatten;
 
 #if CF_INTERNAL_API

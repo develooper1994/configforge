@@ -38,6 +38,9 @@ TAKES = {
     "i": 1,
     "u": 1,
     "zu": 1,
+    "ld": 1,
+    "li": 1,
+    "lu": 1,
     "x": 1,
     "I": 1,
     "U": 1,
@@ -117,7 +120,7 @@ def texts(arg):
 def taken(text):
     """How many arguments the text takes, or the conversion it may not have."""
     n = 0
-    for m in re.finditer(r"%(zu|.|$)", text, re.DOTALL):
+    for m in re.finditer(r"%(zu|l[diu]|.|$)", text, re.DOTALL):
         c = m.group(1)
         if c not in TAKES:
             return "%" + c
@@ -130,7 +133,7 @@ def printf_text(literal):
     its pointer and its size, one after the other."""
     said = {"S": "%s%zu", "I": "%lld", "U": "%llu"}
     return re.sub(
-        r"%(zu|.)", lambda m: said.get(m.group(1), m.group()), literal, flags=re.DOTALL
+        r"%(zu|l[diu]|.)", lambda m: said.get(m.group(1), m.group()), literal, flags=re.DOTALL
     )
 
 
