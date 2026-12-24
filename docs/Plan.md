@@ -455,14 +455,14 @@ of a card's CI.
 | 150 | [X-5](plan/X-formats.md#x-5) Amazon Ion (binary): reader, read only | 2.5.0 | large | [X-4](plan/X-formats.md#x-4) | done (0af7d821) |
 | 151 | [X-6](plan/X-formats.md#x-6) Bencode, read only | 2.5.0 | medium | [X-5](plan/X-formats.md#x-5) | done (715dfab8) |
 | 152 | [X-7](plan/X-formats.md#x-7) Property lists, the binary form (bplist00) | 2.5.0 | large | [X-6](plan/X-formats.md#x-6), [X-1](plan/X-formats.md#x-1) | done (fb5e22cc) |
-| 153 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | waits: [X-7](plan/X-formats.md#x-7) |
+| 153 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | done (fb5e22cc) |
 | 154 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | waits: [X-8](plan/X-formats.md#x-8) |
 | 155 | [X-10](plan/X-formats.md#x-10) HOCON, without substitutions and includes | 2.5.0 | large | [X-9](plan/X-formats.md#x-9) | waits: [X-9](plan/X-formats.md#x-9) |
 | 156 | [X-11](plan/X-formats.md#x-11) KDL (version 2) | 2.5.0 | large | [X-10](plan/X-formats.md#x-10) | waits: [X-10](plan/X-formats.md#x-10) |
 | 157 | [X-12](plan/X-formats.md#x-12) TLV as the standards have it: DER, SIMPLE-TLV, EMV and KLV | 2.2.0 | large | nothing | done (152cf97e4ca22936e32c9c5a33199499eb4c7040) |
 | 158 | [X-13](plan/X-formats.md#x-13) TLV as devices write it: field order, widths, an implied length, a packed head | 2.5.0 | large | [X-12](plan/X-formats.md#x-12) | open |
 | 159 | [X-14](plan/X-formats.md#x-14) Formats bound to a schema: Avro's container, and what the rest waits on | 2.5.0 | large | [X-13](plan/X-formats.md#x-13) | waits: [X-13](plan/X-formats.md#x-13) |
-| 160 | [X-15](plan/X-formats.md#x-15) The benchmark learns the binary formats: MiB/s for each codec | 2.5.0 | medium | [X-1](plan/X-formats.md#x-1), [X-7](plan/X-formats.md#x-7) | waits: [X-7](plan/X-formats.md#x-7) |
+| 160 | [X-15](plan/X-formats.md#x-15) The benchmark learns the binary formats: MiB/s for each codec | 2.5.0 | medium | [X-1](plan/X-formats.md#x-1), [X-7](plan/X-formats.md#x-7) | open |
 | 161 | [X-16](plan/X-formats.md#x-16) The benchmark learns the text formats and the read-only ones | 2.5.0 | medium | [X-15](plan/X-formats.md#x-15), [X-8](plan/X-formats.md#x-8), [X-11](plan/X-formats.md#x-11), [X-5](plan/X-formats.md#x-5), [X-14](plan/X-formats.md#x-14) | waits: [X-15](plan/X-formats.md#x-15) |
 | 162 | [X-17](plan/X-formats.md#x-17) Text handed to the sink where it lies | 2.5.0 | large | [X-16](plan/X-formats.md#x-16), P-1 | waits: [X-16](plan/X-formats.md#x-16) |
 | 163 | [X-22](plan/X-formats.md#x-22) `cf_schema_codec`: the interface, and Protobuf through a descriptor set | 2.5.0 | large | [X-14](plan/X-formats.md#x-14) | parked: steps are written when the card opens |
