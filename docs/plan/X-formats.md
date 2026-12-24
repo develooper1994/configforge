@@ -145,7 +145,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-2 (it appends to D-142, which X-2 creates)
 * **size**: medium
 * **version**: 2.5.0
-* **status**: open
+* **status**: done (04ca9d9f)
 * **decided**: Names: `CF_WITH_UBJSON`, `ubjson.c`, `cf_codec_ubjson`, `"ubjson"`, `".ubj"`, `test_ubjson.c`, fuzz number 17.
   * **Read**: markers `Z` null, `T` and `F`, `i` int8, `U` uint8, `I` int16, `l` int32, `L` int64 (big-endian), `d` float32, `D` float64, `C` char (one byte below 0x80, read as text of that byte), `S` string (its length is an integer with its marker, then UTF-8), `[` array and `{` object. An object's key is a length (an integer with its marker) and its bytes, no `S`. The optimized containers are read: `$` type with `#` count (`[$U#i5` ...) and `#` count alone. `N` (no-op) is read past wherever a value could begin. `$` without `#` is refused "a container type without a count" (`CF_REASON_SYNTAX`). **Refused by name**: `H` ("a high-precision number, which a configuration has no type for", `CF_REASON_UNSUPPORTED`); a negative length ("a negative length", `CF_REASON_SYNTAX`); a count of items past the bytes left (every item takes a byte); in a `$Z`, `$T` or `$F` container, whose items take no byte, a count past 65536 ("a count of <n>", `CF_REASON_TOO_LONG`). A `$i` array of integers is read as an array of integers.
   * **Top**: an object, then nothing. **Duplicate keys** read, later wins. **Places**: byte offsets. **Detection: none**: an UBJSON document begins with `{` as JSON's does (`detect.c:168`), so it is chosen by name; `test_detect.c` pins that `7b 69 01 61 ...` is not claimed as UBJSON.
