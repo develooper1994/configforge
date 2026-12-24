@@ -1337,6 +1337,104 @@ static void test_smile(bytes* b) {
 
 #endif /* CF_WITH_SMILE */
 
+#if CF_WITH_STREAM && CF_WITH_ION
+
+/* ------------------------------------------------------------------ *
+ * Ion
+ * ------------------------------------------------------------------ */
+
+/* A length in five bytes of seven bits. */
+static void ion_length(bytes* b, size_t n) {
+    int i;
+
+    for (i = 4; i > 0; --i) {
+        byte(b, (unsigned)((n >> (7 * i)) & 0x7Fu));
+    }
+    byte(b, 0x80u | (unsigned)(n & 0x7Fu));
+}
+
+static void test_ion_short(bytes* b) {
+    static const char doc[] =
+
+        "\xe0\x01\x00\xea\xe9\x81\x83\xd6\x87\xb4\x81s\x81p\xe9\x81\x83\xd6\x86"
+        "q\x03\x87\xb1\x8f\x01\xff\xde\xa3\x8a\xd4\x8b\x22\x1f\x90\x84\xb6!\x01"
+        "\x82hi\x11\x85\x31\x05\x88q\x0b\x89\xe4\x81\x84!\x07\x81\x0f\x82\x00"
+        "\x83\xd1\x82\x8a\x10\x00";
+    const cf_codec* c = cf_codec_by_name("ion");
+
+    b->n = 0;
+    put(b, doc, sizeof doc - 1u);
+    same(c, b, NULL, "ion: every kind of value");
+    every_failure(c, b, "ion: a read that fails at each byte");
+    every_change(c, b, "ion: each byte changed, and a cut at each");
+    byte(b, 0xD0u);
+    same(c, b, "data after the document", "ion: a struct more");
+    b->n = 0;
+    same(c, b, "the document is empty", "ion: nothing");
+}
+
+/* A struct of `n` bytes at the top, its own name table before it. */
+static void ion_begin(bytes* b, size_t n) {
+    b->n = 0;
+    put(b, "\xe0\1\0\xea\xe7\x81\x83\xd4\x87\xb2\x81k\xde", 13u);
+    ion_length(b, n);
+}
+
+static void test_ion_long(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("ion");
+    const size_t    n = WINDOW * 3u + 4u - (WINDOW * 3u) % 4u;
+    size_t          at, few = 0;
+
+    for (at = 1u; at <= 4u; ++at) {
+        ion_begin(b, 1u + 6u + n + 1u + 6u + at);
+        put(b, "\x8a\x8e", 2u);
+        ion_length(b, n);
+        fill(b, "\xf0\x9d\x84\x9e", n);
+        put(b, "\x84\x8e", 2u);
+        ion_length(b, at);
+        fill(b, "x", at);
+        same(c, b, NULL, "ion: a string longer than the window");
+        cuts(c, b, "ion: and cut");
+    }
+    /* A symbol of its own that is longer than the window, windows before its use. */
+    b->n = 0;
+    put(b, "\xe0\1\0\xea\xee", 5u);
+    ion_length(b, 2u + 6u + 1u + 6u + 6u + WINDOW + 7u);
+    put(b, "\x81\x83\xde", 3u);
+    ion_length(b, 1u + 6u + 6u + WINDOW + 7u);
+    put(b, "\x87\xbe", 2u);
+    ion_length(b, 6u + WINDOW + 7u);
+    byte(b, 0x8Eu);
+    ion_length(b, WINDOW + 7u);
+    fill(b, "key", WINDOW + 7u);
+    byte(b, 0xDEu);
+    ion_length(b, 1u + 6u + WINDOW * 2u + 2u);
+    put(b, "\x84\x0e", 2u); /* padding longer than the window */
+    ion_length(b, WINDOW * 2u);
+    fill(b, "\xff", WINDOW * 2u);
+    put(b, "\x8a\x11", 2u);
+    same(c, b, NULL, "ion: a name of a window before");
+    cuts(c, b, "ion: and that cut");
+    for (at = 200u; at <= WINDOW * 3u; at += WINDOW * 3u - 200u) {
+        size_t took;
+
+        ion_begin(b, 1u + 6u + at * 4u);
+        put(b, "\x8a\xbe", 2u);
+        ion_length(b, at * 4u);
+        fill(b, "\xd3\x8a\x71\x0a", at * 4u);
+        took = held(c, b, "ion: a list of structs");
+        few  = (few == 0) ? took : few;
+        check(took <= few + 256u, "ion: more items hold no more");
+    }
+}
+
+static void test_ion(bytes* b) {
+    test_ion_short(b);
+    test_ion_long(b);
+}
+
+#endif /* CF_WITH_ION */
+
 #if CF_WITH_STREAM && CF_WITH_TLV
 
 /* ------------------------------------------------------------------ *
@@ -1589,6 +1687,9 @@ int main(void) {
 #endif
 #if CF_WITH_SMILE
         test_smile(&b);
+#endif
+#if CF_WITH_ION
+        test_ion(&b);
 #endif
 #if CF_WITH_TLV
         test_tlv(&b);

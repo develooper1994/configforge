@@ -208,6 +208,111 @@ cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
 }
 #endif
 
+cf_bool cfi_bin_fail_u(cfi_bin* s, size_t start, int reason, const char* what,
+                       cf_u64 x) {
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s %U",
+                       s->name, start, what, x);
+    cf_error_place_at(s->err, reason, 0, 0, start);
+    return CF_FALSE;
+}
+
+cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c) {
+    if (!cfi_view_has(&s->v, 1u)) {
+        return cfi_bin_fail(s, start, CF_REASON_TRUNCATED,
+                            "the document ends inside a value");
+    }
+    *c     = (unsigned)*s->v.p;
+    s->v.p = &s->v.p[1];
+    return CF_TRUE;
+}
+
+cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
+    cf_u64 v = 0u;
+    size_t i;
+
+    if (!cfi_view_has(&s->v, n)) {
+        return cfi_bin_fail(s, start, CF_REASON_TRUNCATED,
+                            "the document ends inside a value");
+    }
+    for (i = 0; i < n; ++i) {
+        v = (v << 8) | (cf_u64)s->v.p[i];
+    }
+    s->v.p = &s->v.p[n];
+    *bits  = v;
+    return CF_TRUE;
+}
+
+#if CF_WITH_SMILE || CF_WITH_ION
+static void* seen_reserve(const cfi_bin* s, size_t n) {
+    const cf_doc_sink* out = s->out;
+
+    return ((out->size >=
+             (offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work)) &&
+            (out->reserve_work != NULL))
+               ? out->reserve_work(out->ctx, n)
+               : NULL;
+}
+
+/* Room for one string more of `n` bytes. */
+static cf_bool seen_room(const cfi_bin* s, cfi_seen* t, size_t n) {
+    if (t->n == t->cap) {
+        const size_t cap  = (t->cap == 0u) ? 32u : (t->cap * 2u);
+        cfi_seen_at* more = (cfi_seen_at*)seen_reserve(s, cap * sizeof *more);
+
+        if (more == NULL) {
+            return CF_FALSE;
+        }
+        if (t->n != 0u) {
+            (void)memcpy(more, t->is, t->n * sizeof *more);
+        }
+        t->is  = more;
+        t->cap = cap;
+    }
+    if (cfi_streamed(s->v.w) && ((t->pool.cap - t->used) < n)) {
+        const size_t cap  = (t->pool.cap * 2u) + n + 512u;
+        char*        more = (char*)seen_reserve(s, cap);
+
+        if (more == NULL) {
+            return CF_FALSE;
+        }
+        if (t->used != 0u) {
+            (void)memcpy(more, t->pool.p, t->used);
+        }
+        t->pool.p   = more;
+        t->pool.cap = cap;
+    }
+    return CF_TRUE;
+}
+
+void cfi_seen_keep(const cfi_bin* s, cfi_seen* t, const char* p, size_t n) {
+    if (t->lost != CF_FALSE) {
+        return;
+    }
+    if (!seen_room(s, t, n)) {
+        t->lost = CF_TRUE;
+        return;
+    }
+    if (cfi_streamed(s->v.w)) {
+        if (n != 0u) {
+            (void)memcpy(&t->pool.p[t->used], p, n);
+        }
+        t->is[t->n].at = t->used;
+        t->used += n;
+    } else {
+        t->is[t->n].at = (size_t)((const unsigned char*)p - s->v.base);
+    }
+    t->is[t->n].n = n;
+    ++t->n;
+}
+
+void cfi_seen_get(const cfi_bin* s, const cfi_seen* t, size_t i, const char** p,
+                  size_t* n) {
+    *p = cfi_streamed(s->v.w) ? &t->pool.p[t->is[i].at]
+                              : (const char*)&s->v.base[t->is[i].at];
+    *n = t->is[i].n;
+}
+#endif
+
 cf_bool cfi_bin_end(cfi_bin* s) {
     if (cfi_view_has(&s->v, 1u)) {
         return cfi_bin_fail(s, cfi_view_at(&s->v), CF_REASON_TRAILING,

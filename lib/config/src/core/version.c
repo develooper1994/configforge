@@ -67,6 +67,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_SMILE
                                           "smile",
 #endif
+#if CF_WITH_ION
+                                          "ion",
+#endif
 #if CF_WITH_TLV
                                           "tlv",
 #endif

@@ -64,6 +64,8 @@ static void test_known(void) {
     }
     check(cf_format_holds("xml", &untouched) == CF_FALSE && untouched == 0x5A5Au,
           "xml has no writer: false, holds untouched");
+    check(cf_format_holds("ion", &untouched) == CF_FALSE && untouched == 0x5A5Au,
+          "ion has no writer: false, holds untouched");
     check(cf_format_holds("properties", &untouched) == CF_FALSE && untouched == 0x5A5Au,
           "properties has no writer: false, holds untouched");
     check(cf_format_holds("nosuch", &untouched) == CF_FALSE && untouched == 0x5A5Au,

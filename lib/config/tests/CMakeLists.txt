@@ -104,6 +104,7 @@ set(CF_UNIT_TESTS
     test_bson
     test_ubjson
     test_smile
+    test_ion
     test_tlv
     test_compose
     test_kinds

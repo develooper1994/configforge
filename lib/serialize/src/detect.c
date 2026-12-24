@@ -190,6 +190,11 @@ static int look_at(const char* p, size_t n) {
         ((unsigned char)p[3] & 0xF8u) == 0u) {
         return 5;
     }
+    /* Ion's version marker: E0 leads three bytes of UTF-8, and 01 follows none. */
+    if (n >= 4 && (unsigned char)p[0] == 0xE0u && p[1] == '\1' && p[2] == '\0' &&
+        (unsigned char)p[3] == 0xEAu) {
+        return 6;
+    }
     if (n >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&
         (unsigned char)p[2] == 0xBF) {
         i = 3;

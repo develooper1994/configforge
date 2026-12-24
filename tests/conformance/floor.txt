@@ -36,6 +36,10 @@ bson-reference 1
 # UBJSON (D-142) has no corpus: three documents from the ubjson package, where it is
 # installed
 ubjson-values 3
+# Amazon Ion (D-142): amazon-ion/ion-tests' binary files, each put in a list in a
+# struct, and the values that the amazon.ion package reads of them, where installed
+ion 48 96
+ion-values 49
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
@@ -56,5 +60,6 @@ detect-yaml 109 122
 detect-cbor 4 68
 detect-msgpack 0 192
 detect-bson 0 52
+detect-ion 48 48
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
 properties-java 60 60

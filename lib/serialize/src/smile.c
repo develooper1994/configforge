@@ -36,20 +36,9 @@
 #define SM_SHARED_SIZE 64u  /* the longest of the texts; a name is of any length */
 #define SM_END 0xFCu        /* of a string with no length */
 
-/* A string that was seen: where in the document, or in the pool of a stream's. */
-typedef struct sm_seen {
-    size_t at;
-    size_t n;
-} sm_seen;
-
 typedef struct sm_table {
-    sm_seen*   seen;
-    size_t     n;
-    size_t     cap;
-    cfi_gather pool; /* a stream's strings, which its window does not keep */
-    size_t     used;
-    cf_bool    on;
-    cf_bool    lost; /* the sink lends nothing to keep them in */
+    cfi_seen seen;
+    cf_bool  on;
 } sm_table;
 
 typedef struct sm_scan {
@@ -68,25 +57,6 @@ static cf_bool sm_short(sm_scan* s, size_t start, const char* what) {
     return cfi_bin_fail(&s->b, start, CF_REASON_TRUNCATED, what);
 }
 
-/* The next byte, read past. */
-static cf_bool sm_next(sm_scan* s, size_t start, unsigned* c) {
-    if (!cfi_view_has(&s->b.v, 1u)) {
-        return sm_short(s, start, "the document ends inside a value");
-    }
-    *c       = (unsigned)*s->b.v.p;
-    s->b.v.p = &s->b.v.p[1];
-    return CF_TRUE;
-}
-
-/* "<name>, byte <n>: <what> <x>" */
-static cf_bool sm_number(sm_scan* s, size_t start, int reason, const char* what,
-                         unsigned x) {
-    (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name, "%s, byte %zu: %s %u",
-                       s->b.name, start, what, x);
-    cf_error_place_at(s->b.err, reason, 0, 0, start);
-    return CF_FALSE;
-}
-
 static cf_bool sm_kind(sm_scan* s, size_t start, const char* what) {
     return cfi_bin_fail(&s->b, start, CF_REASON_UNSUPPORTED, what);
 }
@@ -95,69 +65,15 @@ static cf_bool sm_kind(sm_scan* s, size_t start, const char* what) {
  * Shared strings
  * ------------------------------------------------------------------ */
 
-static void* sm_reserve(const sm_scan* s, size_t n) {
-    const cf_doc_sink* out = s->b.out;
-
-    return ((out->size >=
-             (offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work)) &&
-            (out->reserve_work != NULL))
-               ? out->reserve_work(out->ctx, n)
-               : NULL;
-}
-
-/* Room for one string more of `n` bytes. */
-static cf_bool sm_room(const sm_scan* s, sm_table* t, size_t n) {
-    if (t->n == t->cap) {
-        const size_t cap  = (t->cap == 0u) ? 32u : (t->cap * 2u);
-        sm_seen*     more = (sm_seen*)sm_reserve(s, cap * sizeof *more);
-
-        if (more == NULL) {
-            return CF_FALSE;
-        }
-        if (t->n != 0u) {
-            (void)memcpy(more, t->seen, t->n * sizeof *more);
-        }
-        t->seen = more;
-        t->cap  = cap;
-    }
-    if (cfi_streamed(s->b.v.w) && ((t->pool.cap - t->used) < n)) {
-        const size_t cap  = (t->pool.cap * 2u) + n + 512u;
-        char*        more = (char*)sm_reserve(s, cap);
-
-        if (more == NULL) {
-            return CF_FALSE;
-        }
-        if (t->used != 0u) {
-            (void)memcpy(more, t->pool.p, t->used);
-        }
-        t->pool.p   = more;
-        t->pool.cap = cap;
-    }
-    return CF_TRUE;
-}
-
 /* A string of the document joins its table, which a full one empties first. */
 static void sm_keep(const sm_scan* s, sm_table* t, const char* p, size_t n) {
-    if ((t->on == CF_FALSE) || (t->lost != CF_FALSE)) {
-        return;
+    if (t->on != CF_FALSE) {
+        if (t->seen.n == SM_SHARED_MAX) {
+            t->seen.n    = 0u;
+            t->seen.used = 0u;
+        }
+        cfi_seen_keep(&s->b, &t->seen, p, n);
     }
-    if (t->n == SM_SHARED_MAX) {
-        t->n    = 0u;
-        t->used = 0u;
-    }
-    if (!sm_room(s, t, n)) {
-        t->lost = CF_TRUE;
-        return;
-    }
-    if (cfi_streamed(s->b.v.w)) {
-        (void)memcpy(&t->pool.p[t->used], p, n);
-        t->seen[t->n].at = t->used;
-        t->used += n;
-    } else {
-        t->seen[t->n].at = (size_t)((const unsigned char*)p - s->b.v.base);
-    }
-    t->seen[t->n].n = n;
-    ++t->n;
 }
 
 /* The string that a reference names. */
@@ -165,21 +81,19 @@ static cf_bool sm_shared(sm_scan* s, size_t start, const sm_table* t, unsigned i
                          const char** p, size_t* n) {
     const cf_bool name = (t == &s->names) ? CF_TRUE : CF_FALSE;
 
-    if (t->lost != CF_FALSE) {
+    if (t->seen.lost != CF_FALSE) {
         return cfi_bin_fail(&s->b, start, CF_REASON_STORAGE,
                             "a Smile document with shared strings needs work storage "
                             "of its sink, which lends none");
     }
-    if ((size_t)i >= t->n) {
-        return sm_number(s, start, CF_REASON_SYNTAX,
-                         (name != CF_FALSE)
-                             ? "a reference to a name that has not been seen, number"
-                             : "a reference to a text that has not been seen, number",
-                         i);
+    if ((size_t)i >= t->seen.n) {
+        return cfi_bin_fail_u(
+            &s->b, start, CF_REASON_SYNTAX,
+            (name != CF_FALSE) ? "a reference to a name that has not been seen, number"
+                               : "a reference to a text that has not been seen, number",
+            i);
     }
-    *p = cfi_streamed(s->b.v.w) ? &t->pool.p[t->seen[i].at]
-                                : (const char*)&s->b.v.base[t->seen[i].at];
-    *n = t->seen[i].n;
+    cfi_seen_get(&s->b, &t->seen, (size_t)i, p, n);
     return CF_TRUE;
 }
 
@@ -191,15 +105,16 @@ static cf_bool sm_shared_long(sm_scan* s, size_t start, const sm_table* t,
     unsigned low = 0u;
     unsigned i;
 
-    if (!sm_next(s, start, &low)) {
+    if (!cfi_bin_next(&s->b, start, &low)) {
         return CF_FALSE;
     }
     i = (high << 8) | low;
-    return (i >= least) ? sm_shared(s, start, t, i, p, n)
-                        : sm_number(s, start, CF_REASON_SYNTAX,
-                                    "a reference in two bytes that has a form in one, "
-                                    "number",
-                                    i);
+    return (i >= least)
+               ? sm_shared(s, start, t, i, p, n)
+               : cfi_bin_fail_u(&s->b, start, CF_REASON_SYNTAX,
+                                "a reference in two bytes that has a form in one, "
+                                "number",
+                                i);
 }
 
 /* ------------------------------------------------------------------ *
@@ -289,7 +204,7 @@ static cf_bool sm_vint(sm_scan* s, size_t start, unsigned most, unsigned bits,
     do {
         const unsigned width = (n == (most - 1u)) ? 6u : 7u;
 
-        if (!sm_next(s, start, &c)) {
+        if (!cfi_bin_next(&s->b, start, &c)) {
             return CF_FALSE;
         }
         ++n;
@@ -381,7 +296,8 @@ static cf_bool sm_int(sm_scan* s, size_t start, const char* name, size_t nlen,
 }
 
 static cf_bool sm_unused(sm_scan* s, size_t start, unsigned c) {
-    return sm_number(s, start, CF_REASON_SYNTAX, "a byte that begins nothing here,", c);
+    return cfi_bin_fail_u(&s->b, start, CF_REASON_SYNTAX,
+                          "a byte that begins nothing here,", c);
 }
 
 /* Tokens 20 to 3f: the values without a string. */
@@ -532,7 +448,7 @@ static cf_bool sm_items(sm_scan* s) {
         size_t        klen  = 0u;
         unsigned      c     = 0u;
 
-        if (!sm_next(s, start, &c)) {
+        if (!cfi_bin_next(&s->b, start, &c)) {
             return CF_FALSE;
         }
         if (c == ((array != CF_FALSE) ? 0xF9u : 0xFBu)) {
@@ -546,7 +462,7 @@ static cf_bool sm_items(sm_scan* s) {
                     return CF_FALSE;
                 }
                 start = sm_at(s);
-                if (!sm_next(s, start, &c)) {
+                if (!cfi_bin_next(&s->b, start, &c)) {
                     return CF_FALSE;
                 }
             }
@@ -581,8 +497,8 @@ static cf_bool sm_header(sm_scan* s) {
     }
     flags = (unsigned)s->b.v.p[3];
     if ((flags >> 4) != 0u) {
-        return sm_number(s, 3u, CF_REASON_UNSUPPORTED, "a Smile version of",
-                         flags >> 4);
+        return cfi_bin_fail_u(&s->b, 3u, CF_REASON_UNSUPPORTED, "a Smile version of",
+                              flags >> 4);
     }
     if ((flags & 8u) != 0u) {
         return cfi_bin_fail(&s->b, 3u, CF_REASON_SYNTAX, "a flag that has no meaning");
@@ -606,7 +522,7 @@ static cf_bool sm_document(sm_scan* s) {
         return CF_FALSE;
     }
     start = sm_at(s);
-    if (!sm_next(s, start, &c)) {
+    if (!cfi_bin_next(&s->b, start, &c)) {
         return CF_FALSE;
     }
     if (c != 0xFAu) {

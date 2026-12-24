@@ -683,6 +683,97 @@ def bson_reference(conform, wrong_out):
     return 0, 1
 
 
+def ion_suite(root, tmp):
+    """amazon-ion/ion-tests' binary files: (valid, invalid). Nearly all are lone values,
+    which are no configuration, so each is put in a list in a struct, as a file in
+    `tmp`; one with a symbol table is read as it is, because a table has its place only
+    at the top."""
+    def length(n):
+        out = [0x80 | (n & 0x7F)]
+        while n > 0x7F:
+            n >>= 7
+            out.insert(0, n & 0x7F)
+        return bytes(out)
+
+    def wrapped(path, n):
+        with open(path, "rb") as f:
+            b = f.read()
+        body = b[4:]
+        if (b[:4] != b"\xe0\x01\x00\xea" or b"\xe0\x01\x00\xea" in body or
+                (body[:1] and body[0] >> 4 == 14 and b"\x81\x83" in body[:8])):
+            return path
+        values = b"\xbe" + length(len(body)) + body
+        p = os.path.join(tmp, f"{n:03d}-" + os.path.basename(path))
+        with open(p, "wb") as f:
+            f.write(b[:4] + b"\xde" + length(len(values) + 1) + b"\x84" + values)
+        return p
+
+    found = ([], [])
+    base = os.path.join(root, "ion-tests", "iontestdata")
+    for into, sub in zip(found, ("good", "bad")):
+        n = 0
+        for d, dirs, files in sorted(os.walk(os.path.join(base, sub))):
+            dirs[:] = [x for x in dirs if x not in ("equivs", "non-equivs")]
+            for name in sorted(files):
+                if name.endswith(".10n"):
+                    into.append(wrapped(os.path.join(d, name), n))
+                    n += 1
+    return found
+
+
+def plain_ion(v):
+    """What a configuration has of a value that amazon.ion read."""
+    kind = getattr(getattr(v, "ion_type", None), "name", None)
+    if v is None or kind == "NULL" or type(v).__name__ == "IonPyNull":
+        return None
+    if hasattr(v, "items"):
+        return {k: plain_ion(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)) and not hasattr(v, "text"):
+        return [plain_ion(x) for x in v]
+    if hasattr(v, "text"):
+        return v.text
+    if kind == "BOOL":
+        return bool(v)
+    if kind in ("FLOAT", "DECIMAL"):
+        return float(v)
+    if kind == "INT":
+        return int(v)
+    return str(v) if kind == "STRING" else v
+
+
+def ion_values(conform, valid, wrong_out):
+    """Compare what conform reads of the suite's files, and of a document of its own,
+    with what the amazon.ion package reads: (good, compared), or None where it is
+    absent."""
+    try:
+        from amazon.ion import simpleion
+    except ImportError:
+        return None
+    good = total = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        own = os.path.join(tmp, "own.10n")
+        doc = simpleion.loads(
+            '{server: {port: 8080, hosts: ["a", b], tls: true}, neg: -70000,'
+            ' big: 1099511627776, least: -9223372036854775808, ratio: 1.5,'
+            ' tenth: 0.1, small: 12.5e-9, f: 2.5e0, inf: +inf, none: null,'
+            ' note: x::"annotated", empty: "", l: [[1, 2], {k: v}, []]}')
+        with open(own, "wb") as f:
+            f.write(simpleion.dumps(doc, binary=True))
+        for path in [own] + valid:
+            got = keys_of(conform, "ion", path)
+            if got is None:
+                continue
+            with open(path, "rb") as f:
+                want = {}
+                flat(plain_ion(simpleion.load(f)), None, want)
+            total += 1
+            if set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+                good += 1
+            else:
+                wrong_out.append(path)
+    return good, total
+
+
 def ubjson_reference(conform, wrong_out):
     """Compare documents written by the ubjson package (py-ubjson) with the keys and
     values read by conform, plain and with counts and types: (good, compared), or None
@@ -1194,6 +1285,7 @@ def score(tmp):
     bson_wrong, bson_good, bson_all = [], 0, 0
     bsref_wrong, bsref_good, bsref_all = [], 0, 0
     ub_wrong, ub_good, ub_all = [], 0, 0
+    ion_wrong, ion_good, ion_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1273,6 +1365,17 @@ def score(tmp):
             print("ubjson-values: skipped, no ubjson package")
         else:
             ub_good, ub_all = ref
+    v, i = ion_suite(root, tmp) if only in (None, "ion") else ([], [])
+    if v and run(conform, "ion", v[0])[0] == 2:
+        print("ion: this build has no Ion reader (CF_WITH_ION), skipped")
+        v, i = [], []
+    if v or i:
+        report("ion", "ion", conform, v, i, out, accepted)
+        ref = ion_values(conform, v, ion_wrong)
+        if ref is None:
+            print("ion-values: skipped, no amazon.ion package")
+        else:
+            ion_good, ion_all = ref
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1368,7 +1471,8 @@ def score(tmp):
             ("bson-values", bson_good, bson_all, bson_wrong, "bson-corpus states"),
             ("bson-reference", bsref_good, bsref_all, bsref_wrong,
              "the bson package writes"),
-            ("ubjson-values", ub_good, ub_all, ub_wrong, "the ubjson package writes")):
+            ("ubjson-values", ub_good, ub_all, ub_wrong, "the ubjson package writes"),
+            ("ion-values", ion_good, ion_all, ion_wrong, "the amazon.ion package reads")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

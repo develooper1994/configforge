@@ -1357,6 +1357,9 @@ foreach(x ${EXTRA})
     # The bson-corpus of the MongoDB specifications (D-142).
     set(url_specifications https://github.com/mongodb/specifications)
     set(commit_specifications 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d)
+    # Amazon Ion's own tests, of which the binary ones are read (D-142).
+    set(url_ion-tests https://github.com/amazon-ion/ion-tests)
+    set(commit_ion-tests 2635ef953324c496f300ecc684c3578d3086dd10)
     foreach(
       sname
       JSONTestSuite
@@ -1365,7 +1368,8 @@ foreach(x ${EXTRA})
       json5-tests
       cbor-test-vectors
       msgpack-test-suite
-      specifications)
+      specifications
+      ion-tests)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")

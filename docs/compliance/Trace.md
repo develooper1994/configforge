@@ -142,7 +142,7 @@
 | D-139 | One list of the formats, and who reads it (K-7a) | `unit.test_detect`, `unit.test_holds`, `codec.formats`, `codec.pairs_page`. |
 | D-140 | The YAML reader's three differences from libyaml, judged by YAML 1.2.2 (K-8) | `unit.test_yaml`, `unit.test_reader_corpus`. |
 | D-141 | MessagePack, and what a binary codec after CBOR follows | `unit.test_msgpack`, `unit.test_detect`, `codec.convert`, `codec.pairs`. |
-| D-142 | The other self-describing binary formats, one model | `unit.test_bson`, `unit.test_ubjson`, `unit.test_smile`, `unit.test_stream_native`, `unit.test_detect`, `unit.test_docedit`, `codec.convert`, `codec.pairs`. |
+| D-142 | The other self-describing binary formats, one model | `unit.test_bson`, `unit.test_ubjson`, `unit.test_smile`, `unit.test_ion`, `unit.test_stream_native`, `unit.test_detect`, `unit.test_docedit`, `codec.convert`, `codec.pairs`. |
 | D-147 | TLV as it is met | `unit.test_tlv`, `unit.test_fuzz`. |
 | D-150 | The serialization sources: one helper once, a printer apart | `gate.helpers`, `matrix.emit_apart`, `matrix.families`. |
 | D-151 | The public headers take no backlog; a deviation there is one a user adopts, listed | `misra.compare`. |

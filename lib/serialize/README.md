@@ -59,6 +59,7 @@ Each format is an option of the first command:
 | `CF_WITH_BSON` | ON | BSON |
 | `CF_WITH_UBJSON` | ON | UBJSON |
 | `CF_WITH_SMILE` | ON | Smile |
+| `CF_WITH_ION` | ON | Ion |
 | `CF_WITH_TLV` | ON | TLV, by a layout you give |
 | `CF_WITH_XML` | OFF | XML, through Expat |
 
@@ -70,7 +71,7 @@ These serve several formats at once: `CF_WITH_EMIT` (every writer),
 ```sh
 cmake -S lib/serialize -B build-json -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DCF_WITH_TOML=OFF -DCF_WITH_YAML=OFF -DCF_WITH_INI=OFF \
-  -DCF_WITH_PROPERTIES=OFF -DCF_WITH_CBOR=OFF -DCF_WITH_MSGPACK=OFF -DCF_WITH_BSON=OFF -DCF_WITH_UBJSON=OFF -DCF_WITH_SMILE=OFF \
+  -DCF_WITH_PROPERTIES=OFF -DCF_WITH_CBOR=OFF -DCF_WITH_MSGPACK=OFF -DCF_WITH_BSON=OFF -DCF_WITH_UBJSON=OFF -DCF_WITH_SMILE=OFF -DCF_WITH_ION=OFF \
   -DCF_WITH_TLV=OFF
 cmake --build build-json --config MinSizeRel
 cmake --install build-json --config MinSizeRel --prefix ./sdk-json

@@ -60,6 +60,9 @@
 #ifndef CF_WITH_SMILE
 #define CF_WITH_SMILE 1
 #endif
+#ifndef CF_WITH_ION
+#define CF_WITH_ION 1
+#endif
 #ifndef CF_WITH_TLV
 #define CF_WITH_TLV 1
 #endif

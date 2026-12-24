@@ -83,6 +83,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_codec("ubjson", &v);
 #elif CF_FUZZ_TARGET == 21
     feed_codec("smile", &v);
+#elif CF_FUZZ_TARGET == 22
+    feed_codec("ion", &v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

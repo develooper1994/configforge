@@ -129,28 +129,12 @@ static cf_bool ub_next(ub_scan* s, size_t start, char* marker) {
     return CF_TRUE;
 }
 
-/* The next n bytes, at most 8, big-endian. */
-static cf_bool ub_bits(ub_scan* s, size_t start, size_t n, cf_u64* bits) {
-    cf_u64 v = 0u;
-    size_t i;
-
-    if (!cfi_view_has(&s->b.v, n)) {
-        return ub_short(s, start, "the document ends inside a value");
-    }
-    for (i = 0; i < n; ++i) {
-        v = (v << 8) | (cf_u64)s->b.v.p[i];
-    }
-    s->b.v.p = &s->b.v.p[n];
-    *bits    = v;
-    return CF_TRUE;
-}
-
 /* An integer of `type`: a uint8, or two's complement of its width. */
 static cf_bool ub_int(ub_scan* s, size_t start, char type, cf_i64* i) {
     const size_t n    = ub_width(type);
     cf_u64       bits = 0u;
 
-    if (!ub_bits(s, start, n, &bits)) {
+    if (!cfi_bin_big(&s->b, start, n, &bits)) {
         return CF_FALSE;
     }
     if ((type != 'U') && ((bits >> ((8u * n) - 1u)) != 0u)) {
@@ -324,7 +308,7 @@ static cf_bool ub_value(ub_scan* s, size_t start, char type, const char* name,
         break;
     case 'd':
     case 'D':
-        if (!ub_bits(s, start, ub_width(type), &bits)) {
+        if (!cfi_bin_big(&s->b, start, ub_width(type), &bits)) {
             return CF_FALSE;
         }
 #if CF_WITH_REAL

@@ -15,7 +15,7 @@
 #include "window_internal.h"
 
 #define CFI_WITH_BINSCAN                                                               \
-    (CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE)
+    (CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION)
 
 #if CFI_WITH_BINSCAN
 
@@ -49,6 +49,9 @@ CF_NODISCARD cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in,
 cf_bool cfi_bin_fail(cfi_bin* s, size_t off, int reason, const char* what);
 /* "a length of <n> <of>, <left> bytes are left" */
 cf_bool cfi_bin_over(cfi_bin* s, size_t start, cf_u64 n, const char* of, size_t left);
+/* "<what> <x>" */
+cf_bool cfi_bin_fail_u(cfi_bin* s, size_t start, int reason, const char* what,
+                       cf_u64 x);
 /* The nesting is past CF_MAX_DEPTH. */
 cf_bool cfi_bin_deep(cfi_bin* s, size_t start);
 /* The sink refused a value: its name is no key, or there was no room. */
@@ -75,6 +78,36 @@ CF_NODISCARD cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name,
    is written back. */
 CF_NODISCARD cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
                                   size_t nlen);
+#endif
+
+/* The next byte, and the next `n`, at most 8, as a big-endian number: read past. */
+CF_NODISCARD cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c);
+CF_NODISCARD cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits);
+
+#if CF_WITH_SMILE || CF_WITH_ION
+/* The strings of a document that its bytes name by a number later: where each is in
+   the document, or in the pool of a stream's, whose window does not keep them. They
+   are in the sink's work storage, which grows as they arrive. */
+typedef struct cfi_seen_at {
+    size_t at;
+    size_t n;
+} cfi_seen_at;
+
+typedef struct cfi_seen {
+    cfi_seen_at* is;
+    size_t       n;
+    size_t       cap;
+    cfi_gather   pool;
+    size_t       used;
+    cf_bool      lost; /* the sink lends nothing to keep them in */
+} cfi_seen;
+
+/* A string joins: a slice of the document, or of a stream's bytes in hand. */
+void cfi_seen_keep(const cfi_bin* s, cfi_seen* t, const char* p, size_t n);
+
+/* The string of number `i`, below t->n. */
+void cfi_seen_get(const cfi_bin* s, const cfi_seen* t, size_t i, const char** p,
+                  size_t* n);
 #endif
 
 /* The end of a read that went well: nothing may follow. */

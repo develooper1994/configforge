@@ -17,6 +17,7 @@ int main(int argc, char** argv) {
                     {"bson", CF_WITH_BSON},
                     {"ubjson", CF_WITH_UBJSON},
                     {"smile", CF_WITH_SMILE},
+                    {"ion", CF_WITH_ION},
                     {"tlv", CF_WITH_TLV},
                     {"compose", CF_WITH_COMPOSE},
                     {"xml", CF_WITH_XML},
