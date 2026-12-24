@@ -54,6 +54,7 @@ static void test_listed(void) {
     check(cf_has_feature("ion") == (CF_WITH_ION ? CF_TRUE : CF_FALSE), "ion as built");
     check(cf_has_feature("bencode") == (CF_WITH_BENCODE ? CF_TRUE : CF_FALSE),
           "bencode as built");
+    check(cf_has_feature("hcl") == (CF_WITH_HCL ? CF_TRUE : CF_FALSE), "hcl as built");
     check(cf_has_feature("plist") == (CF_WITH_PLIST ? CF_TRUE : CF_FALSE),
           "plist as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");

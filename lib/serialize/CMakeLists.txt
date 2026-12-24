@@ -54,7 +54,8 @@ foreach(
   ION:ion
   BENCODE:bencode
   PLIST:bplist
-  PLIST:plist_xml)
+  PLIST:plist_xml
+  HCL:hcl)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)
@@ -69,6 +70,10 @@ endforeach()
 # What the readers of the binary formats share.
 if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH_ION OR CF_WITH_BENCODE OR CF_WITH_PLIST)
   list(APPEND cf_serialize_sources src/binscan.c)
+endif()
+# What the readers of the configuration languages share.
+if(CF_WITH_PLIST OR CF_WITH_HCL)
+  list(APPEND cf_serialize_sources src/treescan.c)
 endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
 if(CF_SERIALIZE_PROJECT)

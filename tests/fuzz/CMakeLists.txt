@@ -81,6 +81,9 @@ endif()
 if(CF_WITH_BENCODE)
   list(APPEND readers bencode)
 endif()
+if(CF_WITH_HCL)
+  list(APPEND readers hcl)
+endif()
 if(CF_WITH_PLIST)
   list(APPEND readers plist bplist)
 endif()
@@ -117,8 +120,9 @@ set(all_readers
     smile
     ion
     bencode
+    bplist
     plist
-    bplist)
+    hcl)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -128,7 +132,8 @@ set(utf8_readers
     toml
     yaml
     properties
-    dotenv)
+    dotenv
+    hcl)
 foreach(reader ${readers})
   set(seeds seed_${reader})
   if(reader STREQUAL "image")

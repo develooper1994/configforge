@@ -914,6 +914,7 @@ a log.
 | Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; timestamps, byte strings and S-expressions refused by name (D-142) |
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
+| HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read only; code is refused by name (D-144) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,

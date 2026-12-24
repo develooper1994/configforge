@@ -57,6 +57,9 @@ extern const cf_codec cf_codec_ion;
 #if CF_WITH_BENCODE
 extern const cf_codec cf_codec_bencode;
 #endif
+#if CF_WITH_HCL
+extern const cf_codec cf_codec_hcl;
+#endif
 #if CF_WITH_PLIST
 extern const cf_codec cf_codec_plist;
 extern const cf_codec cf_codec_bplist;
@@ -102,6 +105,9 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_BENCODE
     &cf_codec_bencode,
+#endif
+#if CF_WITH_HCL
+    &cf_codec_hcl,
 #endif
 #if CF_WITH_PLIST
     &cf_codec_plist,
@@ -513,6 +519,7 @@ static const cf_format_info cf_formats[] = {
     {"ion", ".ion;.10n", "CF_WITH_ION", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE", 0u, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
+    {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};

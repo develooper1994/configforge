@@ -35,6 +35,8 @@ suite's documents are data: they are read by the reader under test and
 never run.
 """
 
+import ast
+import json
 import math
 import os
 import re
@@ -75,6 +77,10 @@ MODEL = (
     # MessagePack's (D-141): bin 8/16/32; its extension types and a uint 64
     # past the signed range say "which a configuration does not hold".
     "which a configuration has no type for",
+    # HCL's (D-144): code, templates, and a block that would be a list.
+    "which a configuration reads as its value and not as code",
+    "a template, which needs evaluating",
+    "a block defined twice",
 )
 
 
@@ -721,6 +727,59 @@ def ion_suite(root, tmp):
     return found
 
 
+def hcl_suite(root, tmp):
+    """hashicorp/hcl's documents: (valid, invalid). The specification's tests, invalid
+    where the .t beside one wants a syntax error, and the seeds of its fuzzers, written
+    to `tmp` as the bytes that they stand for."""
+    base = os.path.join(root, "hcl")
+    found = ([], [])
+    for d, _dirs, files in sorted(os.walk(os.path.join(base, "specsuite", "tests"))):
+        for name in sorted(files):
+            if name.endswith(".hcl"):
+                bad = name in ("singleline_bad.hcl", "single_oneline_invalid.hcl",
+                               "single_unclosed.hcl")
+                found[bad].append(os.path.join(d, name))
+    seeds = {}
+    for part in ("hclsyntax", "hclwrite"):
+        d = os.path.join(base, part, "fuzz", "testdata", "fuzz", "FuzzParseConfig")
+        for name in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                line = f.read().split("\n")[1]
+            text = ast.literal_eval(line[len("[]byte("):-1])
+            seeds[text] = f"{part}-{name}"
+    for text, name in seeds.items():
+        p = os.path.join(tmp, name)
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        found[0].append(p)
+    return found
+
+
+def recorded_values(conform, fmt, wrong_out):
+    """Compare the documents of tests/conformance/<fmt>_values.json with the keys and
+    values recorded there, which the reference reader named in that file read: (good,
+    compared)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "..", "tests", "conformance",
+                           f"{fmt}_values.json"), encoding="utf-8") as f:
+        docs = json.load(f)["documents"]
+    good = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, doc in enumerate(docs):
+            p = os.path.join(tmp, f"{n}.{fmt}")
+            with open(p, "w", encoding="utf-8", newline="") as f:
+                f.write(doc["text"])
+            want = {}
+            flat(doc["values"], None, want)
+            got = keys_of(conform, fmt, p)
+            if (got is not None and set(want) == set(got) and
+                    all(same(want[k], got[k]) for k in want)):
+                good += 1
+            else:
+                wrong_out.append(f"{fmt}_values.json, document {n}")
+    return good, len(docs)
+
+
 def plain_ion(v):
     """What a configuration has of a value that amazon.ion read."""
     kind = getattr(getattr(v, "ion_type", None), "name", None)
@@ -1351,6 +1410,7 @@ def score(tmp):
     ion_wrong, ion_good, ion_all = [], 0, 0
     be_wrong, be_good, be_all = [], 0, 0
     pl_wrong, pl_good, pl_all = [], 0, 0
+    hc_wrong, hc_good, hc_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1449,6 +1509,13 @@ def score(tmp):
             print("ion-values: skipped, no amazon.ion package")
         else:
             ion_good, ion_all = ref
+    v, i = hcl_suite(root, tmp) if only in (None, "hcl") else ([], [])
+    if v and run(conform, "hcl", v[0])[0] == 2:
+        print("hcl: this build has no HCL reader (CF_WITH_HCL), skipped")
+        v, i = [], []
+    if v or i:
+        report("hcl", "hcl", conform, v, i, out, accepted)
+        hc_good, hc_all = recorded_values(conform, "hcl", hc_wrong)
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1548,7 +1615,8 @@ def score(tmp):
             ("ion-values", ion_good, ion_all, ion_wrong, "the amazon.ion package reads"),
             ("bencode-values", be_good, be_all, be_wrong,
              "the bencode.py package writes"),
-            ("plist-values", pl_good, pl_all, pl_wrong, "Python's plistlib writes")):
+            ("plist-values", pl_good, pl_all, pl_wrong, "Python's plistlib writes"),
+            ("hcl-values", hc_good, hc_all, hc_wrong, "HashiCorp's own reader reads")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

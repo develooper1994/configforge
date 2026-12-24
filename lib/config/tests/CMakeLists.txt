@@ -106,6 +106,7 @@ set(CF_UNIT_TESTS
     test_smile
     test_ion
     test_bencode
+    test_hcl
     test_plist
     test_bplist
     test_tlv

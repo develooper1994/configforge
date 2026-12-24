@@ -162,10 +162,10 @@ static void test_numbers(void) {
         check(c != NULL && cf_get_real(c, "a", 0.0) == -12.5, "a real");
         cf_config_free(c);
     }
-    refused(with("<real></real>"), "a <real> that is no number");
-    refused(with("<real>0x10</real>"), "a <real> that is no number");
-    refused(with("<real>1,5</real>"), "a <real> that is no number");
-    refused(with("<real>-nan</real>"), "a <real> that is no number");
+    refused(with("<real></real>"), "a real that is no number");
+    refused(with("<real>0x10</real>"), "a real that is no number");
+    refused(with("<real>1,5</real>"), "a real that is no number");
+    refused(with("<real>-nan</real>"), "a real that is no number");
     refused(with("<real>1e999</real>"), "a real out of a double's range");
 #else
     refused(with("<real>1</real>"), "no floating point support");

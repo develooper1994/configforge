@@ -1360,6 +1360,9 @@ foreach(x ${EXTRA})
     # Amazon Ion's own tests, of which the binary ones are read (D-142).
     set(url_ion-tests https://github.com/amazon-ion/ion-tests)
     set(commit_ion-tests 2635ef953324c496f300ecc684c3578d3086dd10)
+    # HashiCorp's own tests of HCL (D-144).
+    set(url_hcl https://github.com/hashicorp/hcl)
+    set(commit_hcl 94e232b58b12531a80299e3aa7566f345e17c21b)
     foreach(
       sname
       JSONTestSuite
@@ -1369,7 +1372,8 @@ foreach(x ${EXTRA})
       cbor-test-vectors
       msgpack-test-suite
       specifications
-      ion-tests)
+      ion-tests
+      hcl)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")
