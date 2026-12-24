@@ -64,9 +64,10 @@ static size_t hash_half(const char* s) {
    ones do not have all of theirs, and names that differ there would share a bucket
    whatever the seed is. */
 size_t cf_text_hash(size_t seed, const char* s, size_t n) {
-    size_t h = seed ^ n;
-    size_t word;
-    size_t i;
+    const unsigned down = (unsigned)sizeof(size_t) * 6u;
+    size_t         h    = seed ^ n;
+    size_t         word;
+    size_t         i;
 
     if (n >= sizeof word) {
         for (i = 0u; (i + sizeof word) < n; i += sizeof word) {
@@ -83,5 +84,5 @@ size_t cf_text_hash(size_t seed, const char* s, size_t n) {
         }
     }
     h = hash_step(h, word);
-    return h ^ (h >> ((unsigned)sizeof h * 6u));
+    return h ^ (h >> down);
 }
