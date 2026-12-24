@@ -278,33 +278,63 @@ static size_t put_arg(wchar_t* out, const wchar_t* a) {
     return len;
 }
 
-/* The command line: `path`, then each of the `n` arguments, quoted by
-   the rule above, malloc'd; NULL when out of memory. */
-static wchar_t* build_command_line(const wchar_t* path, wchar_t** args, int n) {
+/* The command line: `path`, then each of the `m` arguments of `saved` and of the `n`
+   of `args`, quoted by the rule above, malloc'd; NULL when out of memory. */
+static wchar_t* build_command_line(const wchar_t* path, wchar_t** saved, int m,
+                                   wchar_t** args, int n) {
     size_t   size = put_arg(NULL, path) + 1;
     size_t   at;
     wchar_t* line;
     int      i;
 
-    for (i = 0; i < n; i++) {
-        size += 1 + put_arg(NULL, args[i]);
+    for (i = 0; i < m + n; i++) {
+        size += 1 + put_arg(NULL, (i < m) ? saved[i] : args[i - m]);
     }
     line = (wchar_t*)malloc(size * sizeof *line);
     if (line == NULL) {
         return NULL;
     }
     at = put_arg(line, path);
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < m + n; i++) {
         line[at++] = L' ';
-        at += put_arg(line + at, args[i]);
+        at += put_arg(line + at, (i < m) ? saved[i] : args[i - m]);
     }
     line[at] = L'\0';
     return line;
 }
 
-/* Runs `path` with this program's own arguments from the one numbered
-   `first`, waits and returns its exit code. */
-static int spawn(const wchar_t* path, const char* program, int first) {
+static void free_wide(wchar_t** list, int n) {
+    int i;
+
+    for (i = 0; i < n; i++) {
+        free(list[i]);
+    }
+    free((void*)list);
+}
+
+/* The `n` arguments of `saved` in UTF-16; NULL when one does not convert or there is
+   no memory. */
+static wchar_t** all_wide(char** saved, int n) {
+    wchar_t** list = (wchar_t**)calloc((size_t)n + 1u, sizeof *list);
+    int       i;
+
+    if (list == NULL) {
+        return NULL;
+    }
+    for (i = 0; i < n; i++) {
+        list[i] = to_wide(saved[i]);
+        if (list[i] == NULL) {
+            free_wide(list, i);
+            return NULL;
+        }
+    }
+    return list;
+}
+
+/* Runs `path` with the `m` arguments of `saved` and this program's own from the one
+   numbered `first`, waits and returns its exit code. */
+static int spawn(const wchar_t* path, const char* program, wchar_t** saved, int m,
+                 int first) {
     STARTUPINFOW        si;
     PROCESS_INFORMATION pi;
     wchar_t**           args;
@@ -320,7 +350,7 @@ static int spawn(const wchar_t* path, const char* program, int first) {
         LocalFree(args);
         return cannot_run(program);
     }
-    line = build_command_line(path, args + first, n - first);
+    line = build_command_line(path, saved, m, args + first, n - first);
     LocalFree(args);
     if (line == NULL) {
         return out_of_memory();
@@ -344,15 +374,16 @@ static int spawn(const wchar_t* path, const char* program, int first) {
     return (int)code;
 }
 
-int front_run(const char* program, int first, int argc, char** argv) {
-    wchar_t* wide;
-    wchar_t* path = NULL;
-    int      found;
-    int      rc;
+int front_run(const char* program, char** saved, int n, int first, int argc,
+              char** argv) {
+    wchar_t*  wide = to_wide(program);
+    wchar_t*  path = NULL;
+    wchar_t** list;
+    int       found;
+    int       rc;
 
     (void)argc;
-    (void)argv;
-    wide = to_wide(program);
+    (void)argv; /* read again whole, from the command line */
     if (wide == NULL) {
         return cannot_run(program);
     }
@@ -364,9 +395,96 @@ int front_run(const char* program, int first, int argc, char** argv) {
     if (found == 0) {
         return not_found(program);
     }
-    rc = spawn(path, program, first);
+    list = all_wide(saved, n);
+    rc   = (list != NULL) ? spawn(path, program, list, n, first) : cannot_run(program);
+    if (list != NULL) {
+        free_wide(list, n);
+    }
     free(path);
     return rc;
+}
+
+void front_self(const char* argv0) {
+    (void)argv0; /* the system says where this program is */
+}
+
+int front_has(const char* program) {
+    wchar_t* wide  = to_wide(program);
+    wchar_t* path  = NULL;
+    int      found = (wide != NULL) ? find_program(wide, &path) : 0;
+
+    free(wide);
+    free(path);
+    return (found > 0) ? 1 : 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * The file of aliases
+ * ------------------------------------------------------------------ */
+
+/* %APPDATA% and `more`, as a program of the library finds the user's configuration
+   (D-52); one that is no absolute path is not used, for it would be of the directory
+   the program runs in. malloc'd; NULL when there is none. */
+static wchar_t* alias_path(const wchar_t* more) {
+    DWORD    n = GetEnvironmentVariableW(L"APPDATA", NULL, 0);
+    DWORD    got;
+    wchar_t* path;
+
+    if (n == 0) {
+        return NULL;
+    }
+    path = (wchar_t*)malloc(((size_t)n + wcslen(more) + 1u) * sizeof *path);
+    if (path == NULL) {
+        return NULL;
+    }
+    got = GetEnvironmentVariableW(L"APPDATA", path, n);
+    if (got < 3 || got >= n ||
+        !((path[1] == L':' && (path[2] == L'\\' || path[2] == L'/')) ||
+          (path[0] == L'\\' && path[1] == L'\\'))) {
+        free(path);
+        return NULL;
+    }
+    wmemcpy(path + got, more, wcslen(more) + 1u);
+    return path;
+}
+
+FILE* front_alias_open(void) {
+    wchar_t* path = alias_path(L"\\configforge\\aliases");
+    FILE*    f    = (path != NULL) ? _wfopen(path, L"rb") : NULL;
+
+    free(path);
+    return f;
+}
+
+int front_alias_write(const char* text, size_t n) {
+    wchar_t* dir  = alias_path(L"\\configforge");
+    wchar_t* path = alias_path(L"\\configforge\\aliases");
+    wchar_t* made = alias_path(L"\\configforge\\aliases.new");
+    FILE*    f    = NULL;
+    int      ok   = 0;
+
+    if (dir != NULL && path != NULL && made != NULL) {
+        (void)CreateDirectoryW(dir, NULL); /* what is there already is no error */
+        f = _wfopen(made, L"wb");
+    }
+    if (f != NULL) {
+        ok = (fwrite(text, 1u, n, f) == n) ? 1 : 0;
+        ok = (fclose(f) == 0 && ok &&
+              MoveFileExW(made, path,
+                          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
+                 ? 1
+                 : 0;
+        if (!ok) {
+            (void)DeleteFileW(made);
+        }
+    }
+    if (!ok) {
+        fputs("configforge: cannot write %APPDATA%\\configforge\\aliases\n", stderr);
+    }
+    free(dir);
+    free(path);
+    free(made);
+    return ok;
 }
 
 #else

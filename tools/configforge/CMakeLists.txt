@@ -12,7 +12,7 @@ if(WIN32)
 else()
   set(front_run run_posix.c)
 endif()
-add_executable(configforge_front main.c ${front_run})
+add_executable(configforge_front main.c alias.c ${front_run} ../args.c)
 set_target_properties(
   configforge_front
   PROPERTIES OUTPUT_NAME configforge
@@ -30,6 +30,9 @@ target_compile_definitions(
   PRIVATE $<TARGET_PROPERTY:configforge,INTERFACE_COMPILE_DEFINITIONS>)
 if(WIN32)
   target_link_libraries(configforge_front PRIVATE shell32)
+endif()
+if(MINGW)
+  target_link_libraries(configforge_front PRIVATE -municode) # args.c has wmain
 endif()
 configforge_apply_warnings(configforge_front)
 configforge_apply_hardening(configforge_front)

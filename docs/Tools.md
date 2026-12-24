@@ -22,6 +22,26 @@ current directory, unless the `PATH` names it. A program of your own,
 are. Three names are commands of `configforge-codec` and need no `codec`
 before them: `combine`, `split`, `patch` and `convert`.
 
+**Your own names.** `configforge alias` gives a name to a command of ConfigForge
+and its first arguments (D-261):
+
+```text
+$ configforge alias set tojson -- convert --to json --compact
+$ configforge alias list
+tojson = convert --to json --compact
+$ configforge tojson app.toml        runs configforge convert --to json --compact app.toml
+$ configforge alias remove tojson
+```
+
+The names are in one file of yours: `~/.config/configforge/aliases` (below
+`$XDG_CONFIG_HOME` where that is set), `~/Library/Application
+Support/configforge/aliases` on macOS, `%APPDATA%\configforge\aliases` on
+Windows. None is read from the directory you are in. An alias is never of
+another program, of a shell line or of another alias, a command is never hidden
+by one, and its arguments are given on one by one as they were set. An option
+that it gives cannot be given again, unless it is one that repeats, as `--set`.
+The file is plain text; do not put a password in it.
+
 **The help.** `configforge help`, `--help` or `-h` alone prints it on
 stdout and exits 0; no argument prints it on stderr and exits 2.
 `configforge --version` alone prints `ConfigForge <version>`.

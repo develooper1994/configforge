@@ -29,6 +29,13 @@ if(have_doctor)
   set_tests_properties(front.run PROPERTIES FIXTURES_REQUIRED DOCTOR_REPORTS)
 endif()
 
+add_test(
+  NAME front.alias
+  COMMAND
+    ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
+    -DHAVE_CODEC=${have_codec} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/alias -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/alias.cmake)
+
 if(TARGET configforge_front AND CF_WITH_JSON)
   find_package(Git QUIET)
   if(Git_FOUND)

@@ -4342,18 +4342,48 @@
 `tools/codec/value_arg.c`
 - codec_value_as 13-47
 - codec_reads_as 49-66
+`tools/configforge/alias.c`
+- al_memory 20-23
+- al_line_end 26-30
+- al_read 38-83
+- struct al_entry 87-92
+- al_next 96-135
+- al_find 137-146
+- al_args 150-181
+- al_repeats 188-200
+- al_twice 203-219
+- front_alias_run 221-260
+- al_usage 266-272
+- al_show 276-298
+- al_list 300-327
+- al_put 331-353
+- al_change 357-416
+- al_set 418-442
+- front_alias 444-455
 `tools/configforge/front.h`
 `tools/configforge/main.c`
-- help 32-59
-- is_name 62-75
-- is_edit 79-82
-- main 84-118
+- help 30-58
+- front_is_name 60-72
+- is_edit 76-81
+- front_is_ours 83-89
+- front_program 91-105
+- front_start 107-113
+- tool_main 115-147
 `tools/configforge/run_posix.c`
-- out_of_memory 31-34
-- runnable 37-46
-- join 50-59
-- front_run 61-138
-- typedef front_run_posix_unused 142
+- out_of_memory 34-37
+- runnable 40-49
+- join 53-62
+- front_self 66-68
+- struct search 72-77
+- search_start 79-88
+- search_next 91-113
+- front_has 115-125
+- front_run 127-175
+- alias_path 185-212
+- front_alias_open 214-220
+- make_dirs 223-233
+- front_alias_write 235-277
+- typedef front_run_posix_unused 281
 `tools/configforge/run_win32.c`
 - out_of_memory 28-31
 - cannot_run 33-36
@@ -4366,10 +4396,17 @@
 - try_dir 141-153
 - find_program 157-216
 - put_arg 224-279
-- build_command_line 283-303
-- spawn 307-345
-- front_run 347-370
-- typedef front_run_win32_unused 374
+- build_command_line 283-304
+- free_wide 306-313
+- all_wide 317-332
+- spawn 336-375
+- front_run 377-405
+- front_self 407-409
+- front_has 411-419
+- alias_path 428-449
+- front_alias_open 451-457
+- front_alias_write 459-488
+- typedef front_run_win32_unused 492
 `tools/diff/main.c`
 - struct seg 19-22
 - struct node 25-29

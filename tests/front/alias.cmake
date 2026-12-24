@@ -1,0 +1,112 @@
+# `configforge alias` (C-45): names of the user's for commands of ours.
+#
+#   -DFRONT=<the program>  -DHAVE_CODEC=<ON|OFF>  -DWORK=<a directory of its own>
+
+cmake_minimum_required(VERSION 3.10)
+
+if(NOT HAVE_CODEC)
+  message(STATUS "skipped: needs configforge-codec")
+  return()
+endif()
+
+file(REMOVE_RECURSE ${WORK})
+file(MAKE_DIRECTORY ${WORK}/here)
+set(ENV{HOME} ${WORK})
+set(ENV{APPDATA} ${WORK})
+set(ENV{XDG_CONFIG_HOME} ${WORK})
+if(CMAKE_HOST_APPLE)
+  set(kept "${WORK}/Library/Application Support/configforge/aliases")
+else()
+  set(kept "${WORK}/configforge/aliases")
+endif()
+
+# al(<expected-exit> <stdout exactly or -> <stderr regex or -> <args>...)
+function(al rc out err_re)
+  execute_process(
+    COMMAND ${FRONT} ${ARGN}
+    WORKING_DIRECTORY ${WORK}/here
+    RESULT_VARIABLE got
+    OUTPUT_VARIABLE stdout
+    ERROR_VARIABLE stderr)
+  string(REPLACE "\r" "" stdout "${stdout}")
+  string(REPLACE "\r" "" stderr "${stderr}")
+  if(NOT got EQUAL rc
+     OR (NOT out STREQUAL "-" AND NOT stdout STREQUAL out)
+     OR (NOT err_re STREQUAL "-" AND NOT stderr MATCHES "${err_re}"))
+    message(
+      FATAL_ERROR
+        "configforge ${ARGN}: expected exit ${rc}, '${out}', '${err_re}'\nexit ${got}\n${stdout}\n${stderr}"
+    )
+  endif()
+endfunction()
+
+# is(<text>): what the file of aliases holds.
+function(is text)
+  file(READ "${kept}" have)
+  if(NOT have STREQUAL text)
+    message(FATAL_ERROR "the aliases are\n${have}\nand not\n${text}")
+  endif()
+endfunction()
+
+file(WRITE ${WORK}/here/a.json "{\"a\": 1}\n")
+
+# None yet, and none made by asking.
+al(0 "" "-" alias list)
+al(2 "" "'tj' is not a configforge command" tj a.json)
+if(EXISTS "${kept}")
+  message(FATAL_ERROR "a file of aliases was made by reading it")
+endif()
+
+# Set, used, changed in its place, and removed. The arguments are whole.
+al(0 "" "-" alias set tj -- convert --to json --compact)
+al(0 "" "-" alias set pt -- patch a.json --set-text "/a=x y\"\\z" --compact)
+al(0 "" "-" alias set ck -- codec check --as json)
+al(0
+   "tj = convert --to json --compact\npt = patch a.json --set-text \"/a=x y\\\"\\\\z\" --compact\nck = codec check --as json\n"
+   "-"
+   alias
+   list)
+al(0 "{\"a\":1}" "-" tj a.json)
+al(0 "a.json: ok\n" "-" ck a.json)
+al(0 "" "-" alias set pt -- patch a.json --set-text "/a=x y\"\\z")
+al(0 "{\n  \"a\": \"x y\\\"\\\\z\",\n  \"b\": 2\n}\n" "-" pt --set /b=2)
+al(0 "" "-" alias remove pt)
+al(2 "" "no alias is called 'pt'" alias remove pt)
+is("tj\n\tconvert\n\t--to\n\tjson\n\t--compact\nck\n\tcodec\n\tcheck\n\t--as\n\tjson\n")
+
+# An option that is given once is not given twice, silently or not.
+al(2 "" "the alias 'ck' gives --as itself" ck a.json --as yaml)
+
+# No command is hidden, and an alias is of a command of ours, not of an alias.
+foreach(name doctor codec gen diff query combine split patch convert alias help)
+  al(2 "" "'${name}' is a command already" alias set ${name} -- codec)
+endforeach()
+al(2 "" "'ck' is no command of ConfigForge" alias set two -- ck)
+al(2 "" "'sh' is no command of ConfigForge" alias set two -- sh -c true)
+al(2 "" "is not a command name" alias set ../x -- codec)
+al(2 "" "alias set <name> --" alias set two codec)
+al(2 "" "alias set <name> --" alias)
+al(2 "" "alias set <name> --" alias list more)
+
+# A file written by hand: comments stay, and one that is wrong is named by its line and
+# stops nothing else. An alias of an alias, or of another program, is not run.
+file(WRITE "${kept}" "# mine\n\nck\n\tcodec\n\tcheck\nsh\n\tsh\ntwo\n\tck\n")
+al(0 "a.json: ok\n" "-" ck a.json)
+al(2 "" "'sh', which is no command of ConfigForge" sh a.json)
+al(2 "" "'ck', which is no command of ConfigForge" two a.json)
+al(0 "" "-" alias remove sh)
+is("# mine\n\nck\n\tcodec\n\tcheck\ntwo\n\tck\n")
+file(WRITE "${kept}" "# mine\nck codec\n")
+al(2 "" "line 2 of the aliases" ck a.json)
+al(2 "" "line 2 of the aliases" alias list)
+al(2 "" "line 2 of the aliases" alias set tj -- codec)
+is("# mine\nck codec\n")
+al(0 "a.json: ok\n" "-" codec check a.json)
+
+# One in the directory it runs in is no file of the user's.
+file(REMOVE "${kept}")
+file(WRITE ${WORK}/here/aliases "ck\n\tcodec\n\tcheck\n")
+file(WRITE ${WORK}/here/configforge/aliases "ck\n\tcodec\n\tcheck\n")
+set(ENV{XDG_CONFIG_HOME} .)
+set(ENV{APPDATA} .)
+al(2 "" "'ck' is not a configforge command" ck a.json)

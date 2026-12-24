@@ -13,8 +13,11 @@
  * command" and "cannot run it" would then be told apart by luck.
  */
 
-/* Before any header: glibc hides execv and access in strict C89. */
-#define _POSIX_C_SOURCE 200112L /* NOLINT(bugprone-reserved-identifier) */
+/* Before any header: glibc hides execv, access and realpath in strict C89. */
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE 1 /* realpath with room of its own */
+#endif
+#define _XOPEN_SOURCE 700 /* NOLINT(bugprone-reserved-identifier) */
 
 #include "configforge/cf_platform.h"
 
@@ -58,68 +61,102 @@ static int join(char* path, size_t cap, const char* dir, size_t n, const char* p
     return 1;
 }
 
-int front_run(const char* program, int first, int argc, char** argv) {
-    size_t      plen = strlen(program);
-    const char* env  = getenv("PATH");
-    const char* slash;
-    size_t      elen;
-    size_t      pos;
-    char**      args;
-    char*       name;
-    char*       path;
-    size_t      cap;
-    int         failed = 0;
-    int         i;
+static const char* g_self = "";
 
-    /* program, argv[first] to argv[argc - 1], NULL; `first` is 1 or 2. */
-    args = (char**)malloc(((size_t)argc + 1u) * sizeof *args);
-    name = (char*)malloc(plen + 1);
-    if (env == NULL) {
-        env = "/usr/bin:/bin";
-    }
+void front_self(const char* argv0) {
+    g_self = argv0;
+}
+
+/* The places a program may be in: beside this one, then each directory of the PATH.
+   Where the next one is looked for. */
+typedef struct search {
+    const char* path; /* the PATH's, what is left of it */
+    int         beside;
+    char*       at; /* the candidate, `cap` bytes */
+    size_t      cap;
+} search;
+
+static int search_start(search* s, const char* program) {
+    const char* env = getenv("PATH");
+
+    s->path   = (env != NULL) ? env : "/usr/bin:/bin";
+    s->beside = 1;
     /* Room for the longest directory the PATH or argv[0] can name. */
-    cap  = strlen(env) + strlen(argv[0]) + plen + 3;
-    path = (char*)malloc(cap);
-    if (args == NULL || name == NULL || path == NULL) {
+    s->cap = strlen(s->path) + strlen(g_self) + strlen(program) + 3u;
+    s->at  = (char*)malloc(s->cap);
+    return (s->at != NULL) ? 1 : 0;
+}
+
+/* The next file that may be run, in s->at: 1, or 0 when there is none. */
+static int search_next(search* s, const char* program) {
+    const size_t plen  = strlen(program);
+    const char*  slash = strrchr(g_self, '/');
+
+    if (s->beside) {
+        s->beside = 0;
+        if (slash != NULL &&
+            join(s->at, s->cap, g_self, (size_t)(slash - g_self), program, plen) &&
+            runnable(s->at)) {
+            return 1;
+        }
+    }
+    while (*s->path != '\0') {
+        const char*  dir = s->path;
+        const size_t n   = strcspn(dir, ":");
+
+        s->path = dir + n + ((dir[n] == ':') ? 1 : 0);
+        if (n > 0 && join(s->at, s->cap, dir, n, program, plen) && runnable(s->at)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int front_has(const char* program) {
+    search s;
+    int    found;
+
+    if (!search_start(&s, program)) {
+        return 0;
+    }
+    found = search_next(&s, program);
+    free(s.at);
+    return found;
+}
+
+int front_run(const char* program, char** saved, int n, int first, int argc,
+              char** argv) {
+    const size_t plen = strlen(program);
+    search       s;
+    char**       args;
+    char*        name;
+    int          failed = 0;
+    int          at     = 0;
+    int          i;
+
+    /* program, the saved ones, argv[first] to argv[argc - 1], NULL. */
+    args = (char**)malloc(((size_t)argc + (size_t)n + 2u) * sizeof *args);
+    name = (char*)malloc(plen + 1);
+    if (args == NULL || name == NULL || !search_start(&s, program)) {
         free((void*)args);
         free(name);
-        free(path);
         return out_of_memory();
     }
     memcpy(name, program, plen + 1);
-    args[0] = name;
+    args[at++] = name;
+    for (i = 0; i < n; i++) {
+        args[at++] = saved[i];
+    }
     for (i = first; i < argc; i++) {
-        args[i - first + 1] = argv[i];
+        args[at++] = argv[i];
     }
-    args[argc - first + 1] = NULL;
+    args[at] = NULL;
 
-    slash = strrchr(argv[0], '/');
-    if (slash != NULL) {
-        if (join(path, cap, argv[0], (size_t)(slash - argv[0]), program, plen) &&
-            runnable(path)) {
-            /* The name was checked against D-99's rule; the directory is
-               the program's own location, as git does. */
-            execv(path, args); /* NOLINT(clang-analyzer-optin.taint.GenericTaint) */
-            failed = 1;
-        }
-    }
-    elen = strlen(env);
-    for (pos = 0; pos < elen;) {
-        const char* p   = env + pos;
-        const char* end = strchr(p, ':');
-        size_t      n   = (end != NULL) ? (size_t)(end - p) : strlen(p);
-        if (n > 0) {
-            if (join(path, cap, p, n, program, plen) && runnable(path)) {
-                /* The name was checked against D-99's rule; the directory
-                   comes from the PATH, as in git and every shell. */
-                execv(path, args); /* NOLINT(clang-analyzer-optin.taint.GenericTaint) */
-                failed = 1;
-            }
-        }
-        if (end == NULL) {
-            break;
-        }
-        pos = (size_t)(end - env) + 1;
+    while (search_next(&s, program)) {
+        /* The name was checked against D-99's rule; the directory is the
+           program's own location or comes from the PATH, as in git. */
+        execv(s.at, args); /* NOLINT(clang-analyzer-optin.taint.GenericTaint) */
+        failed = 1;
     }
 
     /* Here only when nothing was run. */
@@ -133,8 +170,110 @@ int front_run(const char* program, int first, int argc, char** argv) {
     }
     free((void*)args);
     free(name);
-    free(path);
+    free(s.at);
     return 2;
+}
+
+/* ------------------------------------------------------------------ *
+ * The file of aliases
+ * ------------------------------------------------------------------ */
+
+/* Below the directory a program of the library finds the user's configuration in
+   (D-52): $XDG_CONFIG_HOME or ~/.config, and on macOS ~/Library/Application
+   Support. A relative one is not used: it would be of the directory the program
+   runs in. malloc'd, with `more` bytes after it to use; NULL when there is none. */
+static char* alias_path(size_t more) {
+    static const char file[] = "/configforge/aliases";
+    const char*       home   = getenv("HOME");
+    const char*       below  = "";
+    const char*       dir;
+    char*             path;
+
+#if defined(__APPLE__)
+    dir   = home;
+    below = "/Library/Application Support";
+#else
+    dir = getenv("XDG_CONFIG_HOME");
+    if (dir == NULL || dir[0] != '/') {
+        dir   = home;
+        below = "/.config";
+    }
+#endif
+    if (dir == NULL || dir[0] != '/') {
+        return NULL;
+    }
+    path = (char*)malloc(strlen(dir) + strlen(below) + sizeof file + more);
+    if (path != NULL) {
+        strcpy(path, dir);
+        strcat(path, below);
+        strcat(path, file);
+    }
+    return path;
+}
+
+FILE* front_alias_open(void) {
+    char* path = alias_path(0);
+    FILE* f    = (path != NULL) ? fopen(path, "rb") : NULL;
+
+    free(path);
+    return f;
+}
+
+/* The directories above the file at `path`, those that are not there. */
+static void make_dirs(char* path) {
+    char* p;
+
+    for (p = path + 1; *p != '\0'; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            (void)mkdir(path, 0700); /* what is there already is no error */
+            *p = '/';
+        }
+    }
+}
+
+int front_alias_write(const char* text, size_t n) {
+    static const char suffix[] = ".new";
+    char*             path     = alias_path(0);
+    char*             real     = NULL;
+    char*             made     = NULL;
+    FILE*             f        = NULL;
+    int               ok       = 0;
+
+    if (path == NULL) {
+        fputs("configforge: neither HOME nor XDG_CONFIG_HOME says where aliases are "
+              "kept\n",
+              stderr);
+        return 0;
+    }
+    make_dirs(path);
+    /* A link to the file, as those who keep their dot files in one place have it,
+       stays one. */
+    real = realpath(path, NULL);
+    if (real == NULL) {
+        real = path;
+        path = NULL;
+    }
+    made = (char*)malloc(strlen(real) + sizeof suffix);
+    if (made != NULL) {
+        strcpy(made, real);
+        strcat(made, suffix);
+        f = fopen(made, "wb");
+    }
+    if (f != NULL) {
+        ok = (fwrite(text, 1u, n, f) == n) ? 1 : 0;
+        ok = (fclose(f) == 0 && ok && rename(made, real) == 0) ? 1 : 0;
+        if (!ok) {
+            (void)remove(made);
+        }
+    }
+    if (!ok) {
+        fprintf(stderr, "configforge: cannot write %s\n", real);
+    }
+    free(made);
+    free(real);
+    free(path);
+    return ok;
 }
 
 #else
