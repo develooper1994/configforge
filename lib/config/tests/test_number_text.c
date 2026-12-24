@@ -197,6 +197,7 @@ static void nt_reordered(void) {
 
 /* The languages that are read to a tree, and a property list, send the literal too, and
    a number that has no place as one (D-241). */
+#if CF_WITH_HCL || CF_WITH_HOCON || CF_WITH_KDL || (CF_WITH_PLIST && CF_WITH_REAL)
 static void nt_language(const char* format, const char* doc, const char* small,
                         const char* big) {
     cf_number_options o;
@@ -229,6 +230,7 @@ static void nt_language(const char* format, const char* doc, const char* small,
 #define NT_SMALL "110"
 #endif
 #define NT_BIG "123456789012345678901234567890"
+#endif
 
 static void nt_languages(void) {
 #if CF_WITH_HCL

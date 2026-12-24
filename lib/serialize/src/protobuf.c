@@ -952,7 +952,7 @@ static const pb_order* pb_merge(pb_order* of, unsigned n) {
 /* The fields from `first` in the order of their numbers. */
 static cf_bool pb_sorted(pb_scan* s, unsigned first) {
     const unsigned  n = s->nfields - first;
-    pb_field* const f = &s->fields[first];
+    pb_field* const f = (n != 0u) ? &s->fields[first] : NULL;
     const pb_order* by;
     pb_order*       order;
     pb_field*       was;
@@ -1141,7 +1141,7 @@ static cf_bool pb_symbol_of(pb_scan* s, unsigned type, unsigned first,
 /* The symbols from `first` in the order of their numbers. */
 static cf_bool pb_ranked(pb_scan* s, unsigned first) {
     const unsigned   n = s->nsymbols - first;
-    pb_symbol* const y = &s->symbols[first];
+    pb_symbol* const y = (n != 0u) ? &s->symbols[first] : NULL;
     const pb_order*  by;
     pb_order*        order;
     pb_symbol*       was;
