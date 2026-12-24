@@ -292,7 +292,7 @@ macro_rules! whole {
 }
 whole!(
     cf_live_options: swapped_user *mut std::ffi::c_void,
-    cf_def: list_default_count usize,
+    cf_def: unit *const cf_unit,
     cf_number_options: overflow c_int,
     cf_log_event: fingerprint u64
 );
