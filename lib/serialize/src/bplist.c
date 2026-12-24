@@ -41,10 +41,9 @@
 
 /* An open container: its references, `n` of them or `n` of keys and `n` of values. */
 typedef struct bp_level {
-    size_t  refs; /* the first one's offset */
-    size_t  n;
-    size_t  i; /* the next item */
-    cf_bool array;
+    size_t refs; /* the first one's offset */
+    size_t n;
+    size_t i; /* the next item */
 } bp_level;
 
 typedef struct bp_scan {
@@ -59,6 +58,7 @@ typedef struct bp_scan {
     size_t   bytes_max;
     int      depth; /* of `level`, -1 before the top */
     bp_level level[CF_MAX_DEPTH];
+    cf_bool  array[CF_MAX_DEPTH]; /* what is open at each depth is one */
 } bp_scan;
 
 /* A big-endian number of `n` bytes, 1 to 8, at `off`: they are there. */
@@ -274,10 +274,10 @@ static cf_bool bp_begin(bp_scan* s, size_t start, unsigned marker, const char* n
         return cfi_bin_refused(&s->b, start, name, nlen);
     }
     ++s->depth;
-    s->level[s->depth].refs  = refs;
-    s->level[s->depth].n     = (size_t)n;
-    s->level[s->depth].i     = 0u;
-    s->level[s->depth].array = array;
+    s->level[s->depth].refs = refs;
+    s->level[s->depth].n    = (size_t)n;
+    s->level[s->depth].i    = 0u;
+    s->array[s->depth]      = array;
     return CF_TRUE;
 }
 
@@ -386,7 +386,7 @@ static cf_bool bp_item(bp_scan* s) {
     size_t      start  = 0u;
     unsigned    marker = 0u;
 
-    if (l->array == CF_FALSE) {
+    if (s->array[s->depth] == CF_FALSE) {
         if (!bp_goto(s, at, bp_big(s, at, s->ref_size), &start, &marker)) {
             return CF_FALSE;
         }

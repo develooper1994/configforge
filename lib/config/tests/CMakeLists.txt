@@ -193,7 +193,7 @@ cf_unit_tests(${CF_UNIT_TESTS})
 target_compile_definitions(
   test_smile
   PRIVATE
-    CF_TEST_SMILE_MANY="${PROJECT_SOURCE_DIR}/tests/fixtures/smile/many.smile")
+    CF_TEST_SMILE_MANY="${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/fixtures/smile/many.smile")
 
 # test_busy holds a store as another writer does, with a connection of its own.
 if(CF_WITH_SQLITE)
