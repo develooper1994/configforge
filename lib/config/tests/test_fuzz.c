@@ -60,15 +60,17 @@ static size_t pick(size_t n) {
 /* What a reader may spend on an input (H-4, D-82): four times what the
    library promises it makes of the key space, since the key space spends
    about 100 bytes on a key where the budget charges 64, and doubles its
-   arrays as they grow; plus the floor, and the cost of an empty input. A
+   arrays as they grow; as much for the floor, and the cost of an empty input. A
    reader over it makes a multiple of its input, and that is a finding
-   whether or not the reader stopped in time.
+   whether or not the reader stopped in time. The key space has the budget
+   that a configuration's document gives it, since items that take no byte
+   (UBJSON's "[$T#") are bounded by it before they are by their reader.
 
    FUZZ_COST_EMPTY: the largest was 5376 bytes, TOML's, on 2026-11-13 (gcc
    Debug, Linux); rounded up to a power of two and doubled. */
 #define FUZZ_COST_EMPTY 16384u
 #define FUZZ_COST_FACTOR (4u * CF_DECODE_FACTOR)
-#define FUZZ_COST_FLOOR (CF_DECODE_FLOOR + FUZZ_COST_EMPTY)
+#define FUZZ_COST_FLOOR ((4u * CF_DECODE_FLOOR) + FUZZ_COST_EMPTY)
 
 typedef struct blob {
     char   b[MAX_INPUT];
@@ -227,6 +229,7 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
     feed.ctx  = &f;
     feed.name = "fuzz";
     cf_flatten_init(&fl, &ks, 0);
+    cf_flatten_budget(&fl, cf_decode_budget(v->n));
     ok = cf_codec_decode_stream(codec, &feed, cf_flatten_sink(&fl), &err);
     if (ok && whole->ok) {
         cf_ks_resolve(&ks);
@@ -267,6 +270,7 @@ static void feed_through(const cf_codec* codec, const blob* v) {
     }
     cf_blob_mem(&b, v->b, v->n, "fuzz");
     cf_flatten_init(&fl, &ks, 0);
+    cf_flatten_budget(&fl, cf_decode_budget(v->n)); /* as cf_flatten_decode does */
 
     /* The only contract: it returns. Success and failure are both fine;
        a parser that refuses a corrupted document is doing its job, and
@@ -1230,6 +1234,19 @@ static void fuzz_schema(void) {
 }
 #endif
 
+#if CF_WITH_UBJSON
+/* An array of 60000 times true, in twelve bytes. */
+static void fuzz_bare_items(void) {
+    static const char doc[] = {'{', 'i', '\1', 'a',    '[',    '$',
+                               'T', '#', 'I',  '\xEA', '\x60', '}'};
+    static blob       v;
+
+    memcpy(v.b, doc, sizeof doc);
+    v.n = sizeof doc;
+    feed_codec("ubjson", &v);
+}
+#endif
+
 static void fuzz_files(const char* corpus) {
     static blob v;
     int         i;
@@ -1490,6 +1507,9 @@ int main(int argc, char** argv) {
         fuzz_bytes(fz_protobuf(i % 2), pv_vectors[i].p, pv_vectors[i].n);
     }
     fuzz_schema();
+#endif
+#if CF_WITH_UBJSON
+    fuzz_bare_items();
 #endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE
