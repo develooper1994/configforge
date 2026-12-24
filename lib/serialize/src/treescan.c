@@ -9,7 +9,6 @@
  */
 
 #include "treescan_internal.h"
-#include "doc_sink_internal.h"
 #include "number_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_build_options.h"

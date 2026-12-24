@@ -43,6 +43,11 @@ function(run_reader name)
     # The documents of the formats it takes, as tests/fuzz gives libFuzzer.
     file(GLOB found "${fuzzdir}/seed_json" "${fuzzdir}/seed_json5"
          "${fuzzdir}/seed_cbor")
+  elseif(reader STREQUAL "protobuf")
+    # seed_protobuf_set is the schema's own reader's.
+    file(GLOB found "${fuzzdir}/seed_protobuf_[0-9]*")
+  elseif(reader STREQUAL "tlv_free")
+    file(GLOB found "${fuzzdir}/seed_free_[0-9]*")
   else()
     file(GLOB found "${fuzzdir}/seed_${reader}"
          "${fuzzdir}/seed_${reader}_utf8")

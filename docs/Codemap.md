@@ -2449,67 +2449,67 @@
 - struct cf_yp_node 35-54
 - struct cf_yp_events 56-66
 `lib/serialize/src/avro.c`
-- enum av_kind 39-56
-- struct av_str 58-61
-- struct av_type 74-87
-- struct av_schema 89-97
-- struct av_open 100-106
-- struct av_scan 108-116
-- av_at 118-120
-- av_syntax 122-124
-- av_is 126-129
-- enum av_place 136-152
-- struct av_level 154-157
-- struct av_build 159-169
-- av_bad 171-175
-- av_no_room 177-180
-- av_copy 182-189
-- av_more 192-217
-- av_once 220-229
-- av_child 232-254
-- av_symbol 256-276
-- av_where 279-327
-- av_push 329-338
-- av_wrong 340-343
-- av_described 346-355
-- av_begin_table 357-379
-- av_begin_array 381-410
-- av_end 412-417
-- av_word 420-440
-- av_scalar 442-497
-- av_reserve_text 499-512
-- av_reserve_work 514-516
-- av_named 522-526
-- av_full 530-549
-- av_find 552-565
-- av_whole 568-593
-- av_apart 596-604
-- av_link 608-670
-- av_read_schema 673-714
-- av_long 721-741
-- av_size 743-754
-- av_text 756-763
-- av_block 766-789
-- av_measured 792-797
-- av_past 804-822
-- av_meta 825-866
-- av_magic 869-887
-- av_header 889-922
-- av_hollow 929-939
-- av_open_one 941-959
-- av_boolean 961-973
-- av_number 975-990
-- av_real 994-1011
-- av_enum 1014-1034
-- av_branch 1037-1051
-- av_unsupported 1053-1055
-- av_value 1058-1112
-- av_item 1115-1135
-- av_datum 1138-1171
-- av_records 1174-1213
-- av_document 1215-1241
-- av_decode_stream 1245-1255
-- av_decode 1261-1266
+- enum av_kind 38-55
+- struct av_str 57-60
+- struct av_type 73-86
+- struct av_schema 88-96
+- struct av_open 99-105
+- struct av_scan 107-115
+- av_at 117-119
+- av_syntax 121-123
+- av_is 125-128
+- enum av_place 135-151
+- struct av_level 153-156
+- struct av_build 158-168
+- av_bad 170-174
+- av_no_room 176-179
+- av_copy 181-188
+- av_more 191-216
+- av_once 219-228
+- av_child 231-253
+- av_symbol 255-275
+- av_where 278-326
+- av_push 328-337
+- av_wrong 339-342
+- av_described 345-354
+- av_begin_table 356-378
+- av_begin_array 380-409
+- av_end 411-416
+- av_word 419-439
+- av_scalar 441-496
+- av_reserve_text 498-511
+- av_reserve_work 513-515
+- av_named 521-525
+- av_full 529-548
+- av_find 551-564
+- av_whole 567-592
+- av_apart 595-603
+- av_link 607-669
+- av_read_schema 672-713
+- av_long 720-740
+- av_size 742-753
+- av_text 755-762
+- av_block 765-788
+- av_measured 791-796
+- av_past 803-821
+- av_meta 824-865
+- av_magic 868-886
+- av_header 888-921
+- av_hollow 928-938
+- av_open_one 940-958
+- av_boolean 960-972
+- av_number 974-989
+- av_real 993-1010
+- av_enum 1013-1033
+- av_branch 1036-1050
+- av_unsupported 1052-1054
+- av_value 1057-1111
+- av_item 1114-1134
+- av_datum 1137-1170
+- av_records 1173-1212
+- av_document 1214-1240
+- av_decode_stream 1244-1254
+- av_decode 1260-1265
 `lib/serialize/src/bencode.c`
 - struct be_scan 30-34
 - be_at 36-38
@@ -2524,30 +2524,30 @@
 - be_decode 242-247
 - be_decode_stream 251-261
 `lib/serialize/src/binscan.c`
-- cfi_bin_blob 20-33
-- cfi_bin_feed 36-51
-- cfi_bin_fail 54-62
-- cfi_bin_over 64-70
-- cfi_bin_deep 72-78
-- cfi_bin_refused 80-90
-- cfi_bin_unrecorded 92-97
-- cfi_bin_fits 99-113
-- bin_gather 116-128
-- cfi_bin_text 130-153
-- bin_place 155-174
-- cfi_bin_emit 176-185
-- cfi_bin_real 188-211
-- cfi_bin_marker 214-228
-- cfi_bin_fail_u 230-236
-- cfi_bin_next 238-246
-- cfi_bin_big 248-262
-- cfi_bin_work 266-274
-- cfi_bin_share 278-288
-- cfi_bin_levels 292-301
-- seen_room 306-334
-- cfi_seen_keep 336-355
-- cfi_seen_get 357-366
-- cfi_bin_end 369-375
+- cfi_bin_blob 19-32
+- cfi_bin_feed 35-50
+- cfi_bin_fail 53-61
+- cfi_bin_over 63-69
+- cfi_bin_deep 71-77
+- cfi_bin_refused 79-89
+- cfi_bin_unrecorded 91-96
+- cfi_bin_fits 98-112
+- bin_gather 115-127
+- cfi_bin_text 129-152
+- bin_place 154-173
+- cfi_bin_emit 175-184
+- cfi_bin_real 187-210
+- cfi_bin_marker 213-227
+- cfi_bin_fail_u 229-235
+- cfi_bin_next 237-245
+- cfi_bin_big 247-261
+- cfi_bin_work 265-273
+- cfi_bin_share 277-287
+- cfi_bin_levels 291-300
+- seen_room 305-333
+- cfi_seen_keep 335-354
+- cfi_seen_get 356-365
+- cfi_bin_end 368-374
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-36
 - struct cfi_seen_at 115-118
@@ -3365,90 +3365,90 @@
 - pb_cut 101-103
 - pb_varint 106-125
 - pb_fixed 127-140
-- pb_tag 142-157
-- pb_plain 160-193
-- pb_group 196-226
-- pb_next 229-236
-- pb_over 238-245
-- pb_same 247-250
-- pb_text 252-258
-- pb_named 262-274
-- struct pb_def 281-290
-- struct pb_level 294-299
-- typedef pb_scan 303
-- struct pb_walk 305-315
-- pb_hash 317-326
-- pb_hash_in 329-331
-- pb_meets 334-349
-- pb_schema_bad 356-364
-- pb_define 367-411
-- pb_file 414-428
-- pb_index 432-493
-- cfi_protobuf_check 495-499
-- struct pb_field 505-516
-- struct pb_symbol 518-521
-- struct pb_type 523-530
-- struct pb_oneof 532-535
-- struct pb_item 542-547
-- struct pb_have 550-554
-- enum pb_state 556-570
-- struct pb_scan 572-609
-- pb_room 613-641
-- pb_slots 645-663
-- pb_keep 665-675
-- pb_senseless 678-681
-- pb_called 684-709
-- pb_table 712-728
-- pb_names 731-747
-- pb_refer 750-783
-- pb_legacy 787-805
-- pb_typed 808-813
-- pb_field_of 816-885
-- pb_choices 888-903
-- struct pb_order 906-909
-- pb_again 912-916
-- pb_merge 921-952
-- pb_sorted 955-984
-- pb_apart 988-1012
-- pb_is_entry 1015-1026
-- pb_load_message 1028-1091
-- pb_narrow 1094-1102
-- pb_symbol_of 1105-1141
-- pb_ranked 1144-1173
-- pb_load_enum 1175-1201
-- pb_load 1204-1220
-- pb_fail 1226-1228
-- pb_wire 1231-1238
-- pb_integer 1241-1280
-- pb_string 1283-1286
-- pb_enum 1289-1308
-- pb_boolean 1310-1316
-- pb_emit 1319-1367
-- pb_find 1375-1402
-- pb_message_kind 1404-1406
-- pb_fits 1410-1417
-- pb_has 1420-1451
-- pb_unknown 1453-1462
-- pb_join 1465-1497
-- pb_missing 1500-1511
-- pb_gather 1515-1553
-- pb_mute_scalar 1557-1566
-- pb_mute_begin 1568-1573
-- pb_mute_end 1575-1578
-- pb_mute 1581-1597
-- pb_push 1600-1621
-- pb_enter 1625-1639
-- pb_raw_key 1642-1658
-- struct pb_keyed 1661-1665
-- pb_key_order 1669-1676
-- pb_key_merge 1680-1712
-- pb_latest 1718-1759
-- pb_give 1762-1789
-- pb_element 1792-1832
-- pb_key 1835-1862
-- pb_entry 1866-1927
-- pb_step 1930-1965
-- cfi_protobuf_decode 1967-2007
+- pb_tag 142-158
+- pb_plain 161-194
+- pb_group 197-227
+- pb_next 230-237
+- pb_over 239-246
+- pb_same 248-251
+- pb_text 253-259
+- pb_named 263-275
+- struct pb_def 282-291
+- struct pb_level 295-300
+- typedef pb_scan 304
+- struct pb_walk 306-316
+- pb_hash 318-327
+- pb_hash_in 330-332
+- pb_meets 335-350
+- pb_schema_bad 357-365
+- pb_define 368-412
+- pb_file 415-429
+- pb_index 433-492
+- cfi_protobuf_check 494-498
+- struct pb_field 504-515
+- struct pb_symbol 517-520
+- struct pb_type 522-529
+- struct pb_oneof 531-534
+- struct pb_item 541-546
+- struct pb_have 549-553
+- enum pb_state 555-569
+- struct pb_scan 571-608
+- pb_room 612-640
+- pb_slots 644-662
+- pb_keep 664-674
+- pb_senseless 677-680
+- pb_called 683-708
+- pb_table 711-727
+- pb_names 730-746
+- pb_refer 749-782
+- pb_legacy 786-804
+- pb_typed 807-812
+- pb_field_of 815-884
+- pb_choices 887-902
+- struct pb_order 905-908
+- pb_again 911-915
+- pb_merge 920-951
+- pb_sorted 954-983
+- pb_apart 987-1011
+- pb_is_entry 1014-1025
+- pb_load_message 1027-1090
+- pb_narrow 1093-1101
+- pb_symbol_of 1104-1140
+- pb_ranked 1143-1172
+- pb_load_enum 1174-1200
+- pb_load 1203-1219
+- pb_fail 1225-1227
+- pb_wire 1230-1237
+- pb_integer 1240-1279
+- pb_string 1282-1285
+- pb_enum 1288-1307
+- pb_boolean 1309-1315
+- pb_emit 1318-1366
+- pb_find 1374-1401
+- pb_message_kind 1403-1405
+- pb_fits 1409-1416
+- pb_has 1419-1450
+- pb_unknown 1452-1461
+- pb_join 1464-1496
+- pb_missing 1499-1510
+- pb_gather 1514-1552
+- pb_mute_scalar 1556-1565
+- pb_mute_begin 1567-1572
+- pb_mute_end 1574-1577
+- pb_mute 1580-1596
+- pb_push 1599-1620
+- pb_enter 1624-1638
+- pb_raw_key 1641-1657
+- struct pb_keyed 1660-1664
+- pb_key_order 1668-1675
+- pb_key_merge 1679-1711
+- pb_latest 1717-1758
+- pb_give 1761-1788
+- pb_element 1791-1831
+- pb_key 1834-1861
+- pb_entry 1865-1926
+- pb_step 1929-1964
+- cfi_protobuf_decode 1966-2006
 `lib/serialize/src/schema_codec.c`
 - typedef sc_decode 15
 - sc_reader 19-39
@@ -3484,20 +3484,20 @@
 - sm_decode 573-575
 - cfi_smile_decode_writeback 578-581
 `lib/serialize/src/smile_emit.c`
-- sm_byte 22-24
-- sm_put_vint 28-40
-- sm_put_int 42-52
-- sm_put_real 56-66
-- sm_is_ascii 69-77
-- sm_put_long 80-89
-- sm_put_key 91-105
-- sm_put_text 108-126
-- sm_enc_open 128-144
-- sm_enc_table 146-148
-- sm_enc_array 150-152
-- sm_enc_scalar 154-190
-- sm_enc_end 192-201
-- cfi_smile_encoder 203-220
+- sm_byte 23-25
+- sm_put_vint 29-41
+- sm_put_int 43-53
+- sm_put_real 57-67
+- sm_is_ascii 70-78
+- sm_put_long 81-90
+- sm_put_key 92-106
+- sm_put_text 109-127
+- sm_enc_open 129-145
+- sm_enc_table 147-149
+- sm_enc_array 151-153
+- sm_enc_scalar 155-191
+- sm_enc_end 193-202
+- cfi_smile_encoder 204-221
 `lib/serialize/src/smile_internal.h`
 - struct sm_enc 15-20
 - typedef sm_enc_fits 23
@@ -3732,39 +3732,39 @@
 - struct toml_enc 23-36
 - typedef toml_enc_fits 39
 `lib/serialize/src/treescan.c`
-- cfi_cur_open 28-41
-- cfi_cur_here 43-47
-- cfi_cur_fail_at 49-52
-- cfi_cur_fail 54-59
-- cfi_cur_fail_text 61-65
-- cfi_cur_deep 67-71
-- cfi_cur_refused 73-81
-- cfi_cur_step 83-90
-- cfi_cur_steps 92-106
-- cfi_cur_past 108-110
-- cfi_cur_line 112-118
-- cfi_cur_plain 120-130
-- cfi_cur_sees 132-141
-- cfi_cur_put 143-153
-- cfi_cur_number 155-200
-- cfi_cur_emit 202-217
-- cfi_cur_escape 223-246
-- tree_full 249-252
-- tree_bucket 254-260
-- tree_index 262-268
-- tree_rehash 272-295
-- tree_room 298-313
-- cfi_tree_open 315-327
-- cfi_tree_add 329-361
-- cfi_tree_find 363-376
-- tree_drop 381-396
-- cfi_tree_replace 398-402
-- cfi_tree_turn 404-415
-- cfi_tree_keep 417-431
-- tree_begin 433-440
-- tree_literal 444-453
-- tree_scalar 456-461
-- cfi_tree_emit 463-499
+- cfi_cur_open 27-40
+- cfi_cur_here 42-46
+- cfi_cur_fail_at 48-51
+- cfi_cur_fail 53-58
+- cfi_cur_fail_text 60-64
+- cfi_cur_deep 66-70
+- cfi_cur_refused 72-80
+- cfi_cur_step 82-89
+- cfi_cur_steps 91-105
+- cfi_cur_past 107-109
+- cfi_cur_line 111-117
+- cfi_cur_plain 119-129
+- cfi_cur_sees 131-140
+- cfi_cur_put 142-152
+- cfi_cur_number 154-199
+- cfi_cur_emit 201-216
+- cfi_cur_escape 222-245
+- tree_full 248-251
+- tree_bucket 253-259
+- tree_index 261-267
+- tree_rehash 271-294
+- tree_room 297-312
+- cfi_tree_open 314-326
+- cfi_tree_add 328-360
+- cfi_tree_find 362-375
+- tree_drop 380-395
+- cfi_tree_replace 397-401
+- cfi_tree_turn 403-414
+- cfi_tree_keep 416-430
+- tree_begin 432-439
+- tree_literal 443-452
+- tree_scalar 455-460
+- cfi_tree_emit 462-498
 `lib/serialize/src/treescan_internal.h`
 - struct cfi_cur 27-36
 - struct cfi_spot 39-43
@@ -4468,10 +4468,12 @@
 - al_usage 283-289
 - al_show 293-317
 - al_list 319-346
-- al_put 350-372
-- al_change 376-436
-- al_set 438-462
-- front_alias 464-475
+- struct al_out 350-354
+- al_add 356-361
+- al_put 364-378
+- al_change 382-438
+- al_set 440-464
+- front_alias 466-477
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 30-58

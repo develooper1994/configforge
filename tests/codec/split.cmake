@@ -126,7 +126,7 @@ if(CMAKE_HOST_UNIX)
   execute_process(COMMAND sh -c "chmod 200 old.json; test ! -r old.json"
                   WORKING_DIRECTORY ${WORK} RESULT_VARIABLE rc)
   if(rc EQUAL 0) # root reads it all the same
-    ed(2 "" "old.json.*; nothing written" split app.json --part /server=old.json
+    ed(2 "" "nothing written: .*old.json" split app.json --part /server=old.json
        --part /log=new.json --rest w2.json --overwrite)
     none(new.json w2.json)
   endif()

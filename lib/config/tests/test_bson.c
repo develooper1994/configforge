@@ -32,16 +32,16 @@ static size_t unhex(const char* text, unsigned char* out, size_t cap) {
     size_t depth = 0, n = 0, i, k;
 
     for (i = 0; text[i] != '\0' && n + 5u < cap; ++i) {
-        if (text[i] == '{') {
+        if (text[i] == '{' && depth < sizeof open / sizeof open[0]) {
             open[depth++] = n;
             memset(out + n, 0, 4);
             n += 4u;
-        } else if (text[i] == '}') {
+        } else if (text[i] == '}' && depth != 0u) {
+            const size_t from = open[--depth];
+
             out[n++] = 0;
-            --depth;
             for (k = 0; k < 4u; ++k) {
-                out[open[depth] + k] =
-                    (unsigned char)(((n - open[depth]) >> (8u * k)) & 0xFFu);
+                out[from + k] = (unsigned char)(((n - from) >> (8u * k)) & 0xFFu);
             }
         } else if (hexval(text[i]) >= 0) {
             out[n++] = (unsigned char)(hexval(text[i]) * 16 + hexval(text[i + 1]));

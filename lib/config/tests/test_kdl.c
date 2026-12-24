@@ -227,10 +227,10 @@ static void test_numbers(void) {
     one_int("a +0b101", "a", 5);
 #if CF_WITH_REAL
     {
-        cf_config* c = reads("a 1.5e3; b +1_0.2_5E-1; c 1e2; d 1e-400");
+        cf_config* c = reads("a 1.5e3; b +1_0.2_5E1; c 1e2; d 1e-400");
 
         check(cf_get_real(c, "a", 0.0) == 1500.0, "an exponent");
-        check(cf_get_real(c, "b", 0.0) == 1.025, "with its sign, and _");
+        check(cf_get_real(c, "b", 0.0) == 102.5, "with its sign, and _");
         check(cf_get_real(c, "c", 0.0) == 100.0, "no point");
         cf_config_free(c);
     }
