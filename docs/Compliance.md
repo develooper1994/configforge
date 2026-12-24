@@ -121,7 +121,7 @@ A kind is `deviation` (decided, permanent, the reason naming its row above or
 a D-number; in a public header one a user adopts, D-151), `tool` (the code complies and the
 addon is wrong) or `backlog` (a real report no one has decided on: counted,
 never growing, the first card to take the rule turns its lines into a fix or a
-deviation). A record is by file and count, not file and line: a line number
+deviation; CI's `gates` job fails a change that grows a backlog row, D-251). A record is by file and count, not file and line: a line number
 moves with every edit. Each record carries what MISRA Compliance:2020 asks
 for:
 
