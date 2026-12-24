@@ -655,8 +655,6 @@ The fixes are in 2.4.0 ([G-9](plan/G-guides.md#g-9)'s notes). What is left are i
   a list is under an open prefix, unchecked, or a list of text.
 * 🟩 **The place of a value** ([Y-52](plan/Y-asked.md#y-52)). `cf_where(cfg, key)`: `file:line:column` of
   the source that won, for a program's own warning.
-* ⬜ **A program's own check in the contract.** A function on a definition, run
-  where the range is, whose refusal has the key and the place.
 
 ### From a review of the whole, 2026-11-14
 

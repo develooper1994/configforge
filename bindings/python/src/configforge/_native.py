@@ -346,7 +346,15 @@ class cf_def(Structure):
         ("list_mode", c_int), ("list_separator", c_char),
         ("list_defaults", POINTER(cf_value)), ("list_default_count", c_size_t),
         ("unit", c_void_p),
+        ("migrate", c_void_p), ("migrate_user", c_void_p),
+        ("migrate_from_key", c_char_p), ("migrate_from", c_void_p),
+        ("migrate_from_user", c_void_p),
+        ("check", c_void_p), ("check_user", c_void_p),
     ]
+
+
+# A program's own check of a value (cf_check_fn, 2.6).
+VALUE_CHECK_FN = CFUNCTYPE(c_int, POINTER(cf_value), c_void_p, POINTER(c_char), c_size_t)
 
 
 class cf_number_options(Structure):
@@ -364,6 +372,17 @@ _declare("cf_def_init_sized", None, POINTER(cf_def), c_size_t, c_int, c_char_p)
 _declare("cf_builder_define", c_int, B, POINTER(cf_def))
 _declare("cf_unit_duration_get", c_void_p, optional=True)
 HAVE_UNIT = hasattr(lib, "cf_unit_duration_get")
+
+
+def _has_check() -> bool:
+    """Whether the library knows cf_def.check: it clears what it knows."""
+    d = cf_def()
+    d.check_user = 1
+    lib.cf_def_init_sized(ctypes.byref(d), ctypes.sizeof(d), 0, b"k")
+    return d.check_user is None
+
+
+HAVE_CHECK = _has_check()
 
 for _limit, _ours in (("key", KEY_MAX), ("source", SOURCE_MAX), ("message", MESSAGE_MAX)):
     _theirs = lib.cf_build_limit(_limit.encode())

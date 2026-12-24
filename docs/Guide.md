@@ -284,6 +284,30 @@ an old `address = db3.internal:6432` supplies `database.host` and
 written. A direct setting at a higher rank wins, a failed conversion
 rejects the whole build, and split chains are not allowed.
 
+A rule that is neither a range nor a list of values is a function of the
+program's own on the definition (D-269):
+
+```c
+static cf_bool page_multiple(const cf_value* v, void* user, char* why, size_t cap) {
+    (void)user;
+    if (v->u.i % 4096 == 0) {
+        return CF_TRUE;
+    }
+    snprintf(why, cap, "%ld is not a multiple of 4096", (long)v->u.i);
+    return CF_FALSE;
+}
+
+cf_def_init(&d, CF_TYPE_INT, "cache.bytes");
+d.check = page_multiple; /* and d.check_user, which it is given */
+```
+
+It is asked last, of a value that already has the type, the range and the
+length, whichever source has it, and of the default. What it refuses is refused
+as an out-of-range value is: with the key and the place, or for the next source
+under `CF_INVALID_FALLBACK`. The reason of a `CF_SENSITIVE` key is not shown. It
+must be pure and cheap, since every reload asks it again. A rule about two keys
+is a relation, or `cf_live_options.check` over the whole.
+
 A prefix you cannot know in advance - a plugin's settings - is exempted
 from unknown-key rejection with `cf_builder_open(b, "plugins")`. A builder
 holds eight such prefixes unless `cf_builder_limits` (a `cf_limit_options`
@@ -3176,6 +3200,10 @@ class Settings:
 
 settings = cf.load(Settings, app="myapp")       # settings.server.port
 ```
+
+`cf.Check(fn)` beside the `Range` is a rule of the program's own, given the
+value as the field has it: it raises `ValueError` with the reason, or returns
+`False`, and the refusal has the key and the place.
 
 A field's name is its key, its default the default, and a nested dataclass
 a section (`server.port`). A field without a default is required, and an

@@ -36,6 +36,12 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
   `--promote` and `--embedded-depth` ([C-48](plan/C-edit.md#c-48), D-268). With
   it the [design](research/codec-edit-commands.md) is built.
 
+## The contract
+
+* **A program's own check in the contract** ([C-49](plan/C-change-2.md#c-49), D-269). A
+  function on a definition, asked where the range is, whose refusal has the key
+  and the place; Python's `Check` and Rust's `Def::check` are it.
+
 ## Ideas
 
 <a id="sizes-predicted-then-checked-2026-11-06-068e065-dea83f0"></a>

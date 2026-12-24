@@ -70,6 +70,15 @@ struct cf_unit; /* cf_numeric.h */
 typedef cf_bool (*cf_migrate_fn)(const cf_value* in, cf_value* out, void* user,
                                  char* why, size_t cap);
 
+/* A program's own rule for a key's value (D-269): CF_TRUE when `v`, of the
+   key's type and inside its declared bounds, is one the program takes; else
+   write a short reason to `why` (`cap` bytes) and return CF_FALSE. The reason
+   is shown after the key and the place, as the library's own are: "is a port
+   below 1024", without the value unless it may be read by anybody. Pure and
+   cheap: it runs for every value a source has for the key, at every create,
+   derive and reload, and for the default when the key is defined. */
+typedef cf_bool (*cf_check_fn)(const cf_value* v, void* user, char* why, size_t cap);
+
 /* A descriptor rather than a chained builder. C89 has no designated
    initializers, so a positionally filled struct would be fragile and
    one filled only by assignment would be verbose; cf_def_init plus
@@ -177,6 +186,15 @@ typedef struct cf_def {
     const char*   migrate_from_key;
     cf_migrate_fn migrate_from;
     void*         migrate_from_user;
+
+    /* The program's own rule, asked after the type, the range, the length and
+       the permitted values (2.6, D-269). A list's is asked of each element.
+       What it refuses is refused as an out-of-range value is, `on_invalid`
+       included; the reason of a CF_SENSITIVE key stays unsaid. `check_user` is
+       borrowed and must outlive the configuration. A schema that is written
+       from the contract does not have it. */
+    cf_check_fn check;
+    void*       check_user;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
@@ -483,8 +501,9 @@ const cf_def* cfi_split_source(const cf_defset* ds, const char* key);
 cf_bool       cfi_split_error(cf_error* err, const char* key);
 
 /* Read textual input as declared, including an integer's optional unit. */
-cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
-                              const char** why);
+const char* cfi_def_asked(const cf_def* d, const cf_value* v, char* why, size_t cap);
+cf_bool     cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
+                                  const char** why);
 
 /* cf_builder_relation over a definition set. Internal (D-211). */
 cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,

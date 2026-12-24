@@ -37,6 +37,20 @@ static const char* sealed(cf_refusal kind, char* reason, size_t rcap) {
     return reason;
 }
 
+/* The program's own check, last: it may rely on all that the contract says. */
+static const char* value_asked(const cf_def* d, const cf_value* v, char* reason,
+                               size_t rcap, cf_refusal* kind) {
+    const char* why = NULL;
+
+    if (d->check != NULL) {
+        why = cfi_def_asked(d, v, reason, rcap);
+        if (why != NULL) {
+            *kind = CF_REFUSAL_CHECK;
+        }
+    }
+    return why;
+}
+
 static const char* validate_value(const cf_def* d, const cf_value* v, char* reason,
                                   size_t rcap, cf_refusal* kind) {
     cf_bool secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
@@ -86,12 +100,14 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             return reason;
         }
         if (d->allowed != NULL) {
-            size_t i;
-            for (i = 0; d->allowed[i] != NULL; ++i) {
-                if (cf_cmp_bytes(v->u.t.p, v->u.t.n, d->allowed[i],
-                                 strlen(d->allowed[i])) == 0) {
-                    return NULL;
-                }
+            size_t i = 0;
+            while (d->allowed[i] != NULL &&
+                   cf_cmp_bytes(v->u.t.p, v->u.t.n, d->allowed[i],
+                                strlen(d->allowed[i])) != 0) {
+                ++i;
+            }
+            if (d->allowed[i] != NULL) {
+                return value_asked(d, v, reason, rcap, kind);
             }
             *kind = CF_REFUSAL_ALLOWED;
             if (secret) {
@@ -113,7 +129,7 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             return reason;
         }
     }
-    return NULL;
+    return value_asked(d, v, reason, rcap, kind);
 }
 
 /* Whether a value of the definition's own type holds, as the kind of the

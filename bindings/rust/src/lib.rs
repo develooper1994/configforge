@@ -265,6 +265,8 @@ struct Keep {
     /// The log this builder's configurations call, kept with each of
     /// them - and with every one derived - so it outlives the calls.
     logger: Option<log::SharedLogger>,
+    /// The checks of its definitions, kept as the logger is.
+    checks: Vec<std::sync::Arc<Check>>,
 }
 
 impl Keep {
@@ -396,6 +398,67 @@ pub struct Def {
     list_separator: u8,
     list_defaults: Option<Vec<DefValue>>,
     aliases: Vec<String>,
+    check: Option<std::sync::Arc<Check>>,
+}
+
+/// A value on its way through the contract, as [`Def::check`] is given it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Checked<'a> {
+    Bool(bool),
+    Int(i64),
+    Real(f64),
+    Text(&'a str),
+}
+
+type CheckFn = dyn Fn(Checked<'_>) -> Result<(), String> + Send + Sync;
+
+struct Check {
+    f: Box<CheckFn>,
+}
+
+/// Called by the library for each value of a key that has a check.
+extern "C" fn check_trampoline(
+    v: *const sys::cf_value,
+    user: *mut std::os::raw::c_void,
+    why: *mut c_char,
+    cap: usize,
+) -> sys::cf_bool {
+    let (check, v) = unsafe { (&*(user as *const Check), &*v) };
+    // A panic must not unwind into C; a check that panicked took nothing.
+    let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        (check.f)(match v.type_ {
+            sys::CF_TYPE_BOOL => Checked::Bool(unsafe { v.u.b } != 0),
+            sys::CF_TYPE_INT => Checked::Int(unsafe { v.u.i }),
+            sys::CF_TYPE_REAL => Checked::Real(unsafe { v.u.r }),
+            _ => {
+                let t = unsafe { v.u.t };
+                let bytes = if t.n == 0 {
+                    &[]
+                } else {
+                    unsafe { std::slice::from_raw_parts(t.p as *const u8, t.n) }
+                };
+                match std::str::from_utf8(bytes) {
+                    Ok(s) => Checked::Text(s),
+                    Err(_) => return Err("not UTF-8".to_string()),
+                }
+            }
+        })
+    }));
+    let text = match said {
+        Ok(Ok(())) => return 1,
+        Ok(Err(text)) => text,
+        Err(_) => "its check panicked".to_string(),
+    };
+    let mut n = text.len().min(cap - 1);
+    while !text.is_char_boundary(n) {
+        n -= 1;
+    }
+    unsafe {
+        ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, why, n);
+        *why.add(n) = 0;
+    }
+    0
 }
 
 /// How a declared scalar list combines its sources.
@@ -448,6 +511,7 @@ impl Def {
             list_separator: 0,
             list_defaults: None,
             aliases: Vec::new(),
+            check: None,
         }
     }
     pub fn text(key: &str) -> Def {
@@ -538,6 +602,31 @@ impl Def {
     /// The permitted spellings of a text value: an enum.
     pub fn allowed(mut self, items: &[&str]) -> Def {
         self.allowed = items.iter().map(|s| s.to_string()).collect();
+        self
+    }
+    /// The program's own rule, asked after the type, the range and the
+    /// permitted values, of the default, of every source's value and of each
+    /// element of a list. The reason of an `Err` is shown with the key and the
+    /// place, unless the key is sensitive (D-269).
+    ///
+    /// ```
+    /// use configforge::{Builder, Checked, Def};
+    /// let port = Def::int("port").default_int(8080).check(|v| match v {
+    ///     Checked::Int(p) if p % 2 != 0 => Err(format!("{p} is an odd port")),
+    ///     _ => Ok(()),
+    /// });
+    /// let e = Builder::new()
+    ///     .define(port)
+    ///     .memory("m", configforge::rank::CLI, &[("port", "81")])
+    ///     .create()
+    ///     .unwrap_err();
+    /// assert!(e.message.contains("81 is an odd port"));
+    /// ```
+    pub fn check<F>(mut self, f: F) -> Def
+    where
+        F: Fn(Checked<'_>) -> Result<(), String> + Send + Sync + 'static,
+    {
+        self.check = Some(std::sync::Arc::new(Check { f: Box::new(f) }));
         self
     }
     /// A refused value hands over to the next candidate (D-05).
@@ -887,6 +976,11 @@ impl Builder {
             if let Some(r) = &def.replaced_by {
                 d.replaced_by = self.keep.s(r);
             }
+            if let Some(check) = &def.check {
+                d.check = Some(check_trampoline);
+                d.check_user = std::sync::Arc::as_ptr(check) as *mut std::os::raw::c_void;
+                self.keep.checks.push(check.clone());
+            }
             sys::cf_builder_define(self.b, &d);
         }
         self
@@ -1231,6 +1325,7 @@ impl Config {
     pub fn derive(&self, source: &str, pairs: &[(&str, &str)]) -> Result<Config, Error> {
         let mut keep = Keep {
             logger: self._keep.logger.clone(),
+            checks: self._keep.checks.clone(),
             ..Keep::default()
         };
         let s = keep.s(source);
@@ -1288,7 +1383,7 @@ pub fn version() -> String {
 
 #[cfg(test)]
 mod list_tests {
-    use super::{rank, Builder, Def, ListMode};
+    use super::{rank, Builder, Checked, Def, ListMode};
 
     #[test]
     fn builder_file_format_can_be_automatic_or_explicit() {
@@ -1340,6 +1435,33 @@ mod list_tests {
             std::fs::read(&unknown_output).unwrap()
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_check_of_the_programs_own_outlives_its_builder() {
+        let short = |v: Checked<'_>| match v {
+            Checked::Text("panic") => panic!("on purpose"),
+            Checked::Text(s) if s.len() > 5 => Err("ü".repeat(400)),
+            Checked::Text(_) => Ok(()),
+            other => Err(format!("{other:?}")),
+        };
+        let cfg = Builder::new()
+            .define(Def::text("name").default_text("").check(short))
+            .define(Def::boolean("on").default_bool(false).check(|v| match v {
+                Checked::Bool(true) => Err(String::new()),
+                _ => Ok(()),
+            }))
+            .create()
+            .unwrap();
+        let ok = cfg.derive("d", &[("name", "ok")]).unwrap();
+        assert_eq!(ok.text("name").as_deref(), Some("ok"));
+        let why = |k: &str, v: &str| {
+            let next = cfg.derive("a", &[]).unwrap();
+            next.derive("d", &[(k, v)]).unwrap_err().message
+        };
+        assert!(why("name", "longer").contains("üüü"));
+        assert!(why("name", "panic").contains("its check panicked"));
+        assert!(why("on", "true").contains("refused by the program"));
     }
 
     #[test]

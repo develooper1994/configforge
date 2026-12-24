@@ -27,6 +27,7 @@
 #define DEF_SIZE_MIGRATE                                                               \
     (offsetof(cf_def, migrate_user) + sizeof(((cf_def*)0)->migrate_user))
 #define DEF_SIZE_MIGRATE_FROM (offsetof(cf_def, migrate_from_user) + sizeof(void*))
+#define DEF_SIZE_CHECK (offsetof(cf_def, check_user) + sizeof(void*))
 
 struct cf_list_projection {
     cf_def                     count;
@@ -248,6 +249,19 @@ const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap) {
     return buf;
 }
 
+/* What the program's own check has against `v`, or NULL. */
+const char* cfi_def_asked(const cf_def* d, const cf_value* v, char* why, size_t cap) {
+    why[0] = '\0';
+    if (d->check(v, d->check_user, why, cap)) {
+        return NULL;
+    }
+    why[cap - 1u] = '\0';
+    if ((why[0] == '\0') || ((d->flags & CF_SENSITIVE) != 0u)) {
+        (void)cf_fmt(why, cap, "%s", cf_refusal_text(CF_REFUSAL_CHECK));
+    }
+    return why;
+}
+
 static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* err) {
     char range[CF_RANGE_TEXT_MAX];
 
@@ -273,6 +287,16 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
                             "default is outside its own range");
     }
 #endif
+    if (d->check != NULL) {
+        char        reason[CF_MESSAGE_MAX];
+        const char* why = cfi_def_asked(d, v, reason, sizeof reason);
+
+        if (why != NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': the default is refused by its own check: %s",
+                                d->key, why);
+        }
+    }
     return CF_TRUE;
 }
 
@@ -552,6 +576,10 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     bytes = (d->size < sizeof normalized) ? d->size : sizeof normalized;
     if ((bytes > DEF_SIZE_MIGRATE) && (bytes < DEF_SIZE_MIGRATE_FROM)) {
         bytes = DEF_SIZE_MIGRATE;
+    } else if ((bytes > DEF_SIZE_MIGRATE_FROM) && (bytes < DEF_SIZE_CHECK)) {
+        bytes = DEF_SIZE_MIGRATE_FROM;
+    } else {
+        /* a size that ends with a member */
     }
     (void)memcpy(&normalized, d, bytes);
     if (d->size < DEF_SIZE_LIST) {

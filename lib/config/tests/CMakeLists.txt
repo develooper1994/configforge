@@ -79,6 +79,7 @@ set(CF_UNIT_TESTS
     test_preferences
     test_interpolate
     test_rename
+    test_check
     test_migrate
     test_null
     test_edges

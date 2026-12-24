@@ -64,6 +64,18 @@ class Doc:
     text: str
 
 
+@dataclasses.dataclass(frozen=True)
+class Check:
+    """``Annotated[int, Check(even)]``: the program's own rule for a value,
+    asked after the contract's and refused as they refuse, with the key and
+    the place. ``fn`` is given the value as the field has it, a list's
+    elements one at a time, and raises ``ValueError`` with the reason, or
+    returns ``False``, for one it does not take. It is asked for the default,
+    for each source's value and again at each reload, so it is pure."""
+
+    fn: Callable[[Any], Any]
+
+
 class Secret:
     """``Annotated[str, Secret]``: a value that no message, report or
     ``repr()`` shows. It is read as a ``str`` whose ``repr`` is hidden, so a
@@ -120,6 +132,22 @@ class _Field:
     unit: bool = False
     to_python: Callable[[Any], Any] | None = None
     to_text: Callable[[Any], Any] | None = None
+    checks: list[Callable[[Any], Any]] = dataclasses.field(default_factory=list)
+
+    def refusal(self, value: Any) -> str | None:
+        """Why one of the field's checks does not take ``value``. Nothing may
+        be raised here: C is the caller."""
+        try:
+            if self.to_python:
+                value = self.to_python(value)
+            for fn in self.checks:
+                if fn(value) is False:
+                    return ""
+        except (ValueError, OverflowError) as e:
+            return str(e)
+        except Exception as e:  # noqa: BLE001
+            return f"its check failed with {type(e).__name__}"
+        return None
 
 
 def _element(where: str, tp: Any, f: _Field) -> None:
@@ -216,6 +244,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             out.min, out.max = e.min, e.max
         elif isinstance(e, Doc):
             out.doc = e.text
+        elif isinstance(e, Check):
+            out.checks.append(e.fn)
         elif e is Secret or isinstance(e, Secret):
             if out.kind is not str or out.to_python:
                 raise TypeError(f"{where}: a Secret is a str")
@@ -245,17 +275,18 @@ def _define(builder: Builder, cls: type[Any], prefix: str) -> None:
         lo = None if f.min is None else text(f.min)
         hi = None if f.max is None else text(f.max)
         unit = n.lib.cf_unit_duration_get() if f.unit else None
+        check = f.refusal if f.checks else None
         if f.is_list:
             default = [text(v) for v in f.default] if f.default is not None else None
             if (lo is None) != (hi is None):
                 raise TypeError(f"{cls.__name__}.{f.name}: a list's Range has both ends")
             builder.define_list(f.key, f.kind, default, flags=f.flags, min=lo or 0,
                                 max=hi or 0, allowed=f.allowed, doc=f.doc, _unit=unit,
-                                _ranged=lo is not None)
+                                _ranged=lo is not None, _check=check)
         else:
             default = text(f.default) if f.default is not None else None
             builder._define_scalar(f.key, f.kind, default, f.flags, lo, hi, f.allowed,
-                                   f.doc, unit)
+                                   f.doc, unit, check)
 
 
 def define(builder: Builder, cls: type[Any]) -> Builder:

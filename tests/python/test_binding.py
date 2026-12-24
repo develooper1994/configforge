@@ -389,6 +389,26 @@ def of(values):
     return cf.Builder().memory("m", rank.USER_FILE, values)
 
 
+def even(v):
+    if v % 2:
+        raise ValueError(f"{v} is an odd port")
+
+
+def short(v):
+    return v < datetime.timedelta(minutes=1)
+
+
+@dataclasses.dataclass
+class Own:
+    port: Annotated[int, cf.Range(1, 65535), cf.Check(even)] = 8080
+    wait: Annotated[datetime.timedelta, cf.Check(short)] = datetime.timedelta(seconds=1)
+    name: Annotated[str, cf.Check(str.isidentifier), cf.Check(len)] = "a"
+    more: Annotated[list[int], cf.Check(even)] = dataclasses.field(default_factory=list)
+    key: Annotated[str, cf.Secret, cf.Check(lambda v: int(v) > 0)] = "1"
+    bug: Annotated[bool, cf.Check(lambda v: {}[v] if v else None)] = False
+    open: Annotated[int | None, cf.Check(even)] = None
+
+
 class Loading(unittest.TestCase):
     maxDiff = None
 
@@ -481,6 +501,34 @@ class Loading(unittest.TestCase):
         with self.assertRaises(cf.Error) as e:
             cf.load(Off, builder=cf.Builder())
         self.assertEqual(e.exception.key, "x")
+
+    def test_a_check_of_the_programs_own(self):
+        def load(*argv):
+            return cf.load(Own, app="app", argv=["app", *argv])
+
+        got = load("--port=80", "--wait=2s", "--more=2", "--more=4", "--open=6")
+        self.assertEqual((got.port, got.more, got.open), (80, [2, 4], 6))
+        self.assertIsNone(load().open)
+        for arg, key, words in (("--port=81", "port", "81 is an odd port"),
+                                ("--port=70001", "port", "outside"),
+                                ("--wait=1h", "wait", "refused by the program"),
+                                ("--name=a-b", "name", "refused by the program"),
+                                ("--more=3", "more", "3 is an odd port"),
+                                ("--key=hush", "key", "refused by the program"),
+                                ("--bug=true", "bug", "its check failed with KeyError")):
+            with self.subTest(arg=arg), self.assertRaises(cf.Error) as e:
+                load(arg)
+            self.assertEqual(e.exception.key, key)
+            self.assertIn(words, str(e.exception))
+            self.assertNotIn("hush", str(e.exception))
+
+        @dataclasses.dataclass
+        class Off:
+            port: Annotated[int, cf.Check(even)] = 81
+
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Off, builder=cf.Builder())
+        self.assertIn("its own check", str(e.exception))
 
     def test_the_ends_of_a_lists_range_may_be_equal(self):
         @dataclasses.dataclass

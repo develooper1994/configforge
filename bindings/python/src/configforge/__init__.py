@@ -35,7 +35,7 @@ from ._config import (
 from ._edit import Edit, edit
 from ._live import Live, Mode, Reload, Status
 from ._native import lib as _lib
-from ._settings import Doc, Range, Secret, define, load, read, section, setting
+from ._settings import Check, Doc, Range, Secret, define, load, read, section, setting
 
 __all__ = [
     "ANY_WRITER",
@@ -49,6 +49,7 @@ __all__ = [
     "UNKNOWN_REJECT",
     "UNKNOWN_WARN",
     "Builder",
+    "Check",
     "Config",
     "Doc",
     "Edit",

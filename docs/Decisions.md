@@ -288,6 +288,7 @@ gets reopened every six months.
 | [D-266](decisions/D-266.md) | Cap'n Proto by its compiled schema, plain and packed, through `cf_schema_codec` | binary formats | **Decided**; built in X-25 |
 | [D-267](decisions/D-267.md) | The values that are named, and a copy without what is secret | configforge-codec | **Decided** |
 | [D-268](decisions/D-268.md) | A text that is a document, opened where one is named | configforge-codec | **Decided** |
+| [D-269](decisions/D-269.md) | A program's own check is a function on the definition, asked last | contract | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

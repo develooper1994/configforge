@@ -71,6 +71,7 @@ last column; the "not now" section's cards are `not now`.
 - {2.4.0 candidate} [C-40](C-edit.md#c-40) preview, [C-41](C-edit.md#c-41) Combine, [C-42](C-edit.md#c-42) Split.
 - {2.4.0 candidate} [C-43](C-edit.md#c-43) measure the Edit slice if shipped.
 - {2.5.0 candidate} [C-44](C-edit.md#c-44) Patch, [C-45](C-edit.md#c-45) aliases.
+- {2.6.0} the contract: [C-49](C-change-2.md#c-49) a program's own check, [C-50](C-change-2.md#c-50) a table in a list, [C-51](C-change-2.md#c-51) names that are no keys.
 - {2.6.0} [C-46](C-edit.md#c-46) Select, [C-47](C-edit.md#c-47) Redact, [C-48](C-edit.md#c-48) explicit embedded documents.
 
 ## Interim releases (tags stay the maintainer's)

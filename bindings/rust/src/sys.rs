@@ -8,7 +8,7 @@
 
 #![allow(non_camel_case_types)]
 
-use std::os::raw::{c_char, c_int};
+use std::os::raw::{c_char, c_int, c_void};
 
 pub const CF_KEY_MAX: usize = 256;
 pub const CF_SOURCE_MAX: usize = 64;
@@ -181,7 +181,17 @@ pub struct cf_def {
     pub list_defaults: *const cf_value,
     pub list_default_count: usize,
     pub unit: *const cf_unit,
+    pub migrate: *const c_void,
+    pub migrate_user: *mut c_void,
+    pub migrate_from_key: *const c_char,
+    pub migrate_from: *const c_void,
+    pub migrate_from_user: *mut c_void,
+    pub check: Option<cf_check_fn>,
+    pub check_user: *mut c_void,
 }
+
+pub type cf_check_fn =
+    extern "C" fn(v: *const cf_value, user: *mut c_void, why: *mut c_char, cap: usize) -> cf_bool;
 
 #[repr(C)]
 pub struct cf_unit {
@@ -292,7 +302,7 @@ macro_rules! whole {
 }
 whole!(
     cf_live_options: swapped_user *mut std::ffi::c_void,
-    cf_def: unit *const cf_unit,
+    cf_def: check_user *mut c_void,
     cf_number_options: overflow c_int,
     cf_log_event: fingerprint u64
 );

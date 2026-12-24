@@ -182,7 +182,8 @@ typedef enum cf_refusal {
     CF_REFUSAL_TOO_LONG,  /* text over its declared maximum length    */
     CF_REFUSAL_REFERENCE, /* a ${...} that is not a well-formed key   */
     CF_REFUSAL_NO_VALUE,  /* a reference to a key that has no value   */
-    CF_REFUSAL_NUMBER     /* a number the declared type cannot hold   */
+    CF_REFUSAL_NUMBER,    /* a number the declared type cannot hold   */
+    CF_REFUSAL_CHECK      /* the program's own check, cf_def.check (2.6) */
 } cf_refusal;
 
 /* The kind's short name ("range"), as the report writes it, and the fixed

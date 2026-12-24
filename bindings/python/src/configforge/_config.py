@@ -7,7 +7,7 @@ import ctypes
 import logging
 import os
 import sys
-from typing import Any, Iterator, Mapping, Sequence, Union
+from typing import Any, Callable, Iterator, Mapping, Sequence, Union
 
 from . import _native as n
 
@@ -353,7 +353,8 @@ class Builder:
                     aliases: Sequence[str] | None = None,
                     policy: Sequence[str] | None = None,
                     doc: str | None = None, _unit: int | None = None,
-                    _ranged: bool = False) -> Builder:
+                    _ranged: bool = False,
+                    _check: Callable[[Any], str | None] | None = None) -> Builder:
         """Declare a scalar list; defaults are copied, and ``[]`` is an
         empty default. ``append`` combines lower-precedence lists.
         ``separator=""`` disables environment splitting. Numeric bounds
@@ -398,6 +399,8 @@ class Builder:
             d.aliases = self._keep.argv(aliases)
         if policy is not None:
             d.policy = self._keep.argv(policy)
+        if _check is not None:
+            self._checked(d, _check)
         if default is not None:
             values = (n.cf_value * len(default))()
             for i, value in enumerate(default):
@@ -424,10 +427,33 @@ class Builder:
         n.lib.cf_builder_define(raw, ctypes.byref(d))
         return self
 
+    def _checked(self, d: n.cf_def, check: Callable[[Any], str | None]) -> None:
+        """``check`` as the contract's own: what it says of a value, a bool,
+        int, float or str, is why the value is refused, and None takes it."""
+        if not n.HAVE_CHECK:
+            raise RuntimeError("a Check needs libconfigforge 2.6 (cf_def.check)")
+
+        def call(value: Any, _user: Any, why: Any, cap: int) -> int:
+            v = value.contents
+            said = check(bool(v.u.b) if v.type == n.TYPE_BOOL else v.u.i
+                         if v.type == n.TYPE_INT else v.u.r if v.type == n.TYPE_REAL
+                         else ctypes.string_at(v.u.t.p, v.u.t.n).decode("utf-8", "replace"))
+            if said is None:
+                return 1
+            text = said.encode("utf-8", "replace")[:cap - 1]
+            text = text.decode("utf-8", "ignore").encode("utf-8")
+            ctypes.memmove(why, text + b"\0", len(text) + 1)
+            return 0
+
+        fn = n.VALUE_CHECK_FN(call)
+        self._keep.items.append(fn)  # the C side keeps the pointer
+        d.check = ctypes.cast(fn, ctypes.c_void_p)
+
     def _define_scalar(self, key: str, kind: type, default: Scalar | None, flags: int,
                        lo: float | None, hi: float | None,
                        allowed: Sequence[str] | None, doc: str | None,
-                       unit: int | None) -> None:
+                       unit: int | None,
+                       check: Callable[[Any], str | None] | None = None) -> None:
         """One scalar with all a dataclass's field says of it."""
         kinds = {bool: n.TYPE_BOOL, int: n.TYPE_INT, float: n.TYPE_REAL, str: n.TYPE_TEXT}
         if kind is float and not n.HAVE_REAL:
@@ -448,6 +474,8 @@ class Builder:
                 d.rmax = float("inf") if hi is None else float(hi)
         if allowed is not None:
             d.allowed = self._keep.argv(allowed)
+        if check is not None:
+            self._checked(d, check)
         if default is not None:
             d.has_default = 1
             d.default_value.type = kinds[kind]
