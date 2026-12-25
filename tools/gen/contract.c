@@ -1368,6 +1368,7 @@ typedef struct cx_model {
     size_t          n;
     size_t          tables_n;
     size_t          lists_n;
+    size_t          lists_max;
     gt_tree         tree; /* Python's lists of tables, in place of `lists` */
 } cx_model;
 
@@ -1438,6 +1439,9 @@ static size_t cx_list_of(cx_model* m, const char* key, size_t n, size_t owner,
         if (li->n == n && memcmp(li->key, key, n) == 0) {
             return l - 1u;
         }
+    }
+    if (m->lists_n == m->lists_max) {
+        return CX_TOP; /* never: there is one for each '*' of a key */
     }
     l           = m->lists_n++;
     li          = &m->lists[l];
@@ -2200,11 +2204,12 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
             ++p;
         }
     }
-    m->lists  = (cx_list*)calloc(room, sizeof(cx_list));
-    started   = gt_start(&m->tree, ds);
-    room      = (m->n > 0) ? m->n : 1;
-    m->keys   = (cx_key*)calloc(room, sizeof(cx_key));
-    m->tables = (cx_table*)calloc(room, sizeof(cx_table));
+    m->lists_max = room;
+    m->lists     = (cx_list*)calloc(room, sizeof(cx_list));
+    started      = gt_start(&m->tree, ds);
+    room         = (m->n > 0) ? m->n : 1;
+    m->keys      = (cx_key*)calloc(room, sizeof(cx_key));
+    m->tables    = (cx_table*)calloc(room, sizeof(cx_table));
     if (!started || m->keys == NULL || m->tables == NULL || m->lists == NULL) {
         fputs("gen: cannot start\n", stderr);
         return 2;
