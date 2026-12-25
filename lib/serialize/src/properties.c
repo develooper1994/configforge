@@ -90,13 +90,13 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
         while (s->t.p < eol) {
             char        c = *s->t.p;
             cf_text_esc r;
-            if (is_key &&
-                (c == '=' || c == ':' || c == ' ' || c == '\t' || c == '\f')) {
+            if (is_key && ((c == '=') || (c == ':') || (c == ' ') || (c == '\t') ||
+                           (c == '\f'))) {
                 *len = n;
                 return CF_TRUE;
             }
             if (c == '\\') {
-                if (s->t.p + 1 == eol) {
+                if ((s->t.p + 1) == eol) {
                     break; /* a continuation, handled below */
                 }
                 ++s->t.p;
@@ -106,7 +106,7 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
                                      "\\"
                                      "u needs four hexadecimal digits");
                 }
-                if (r.kind == CF_ESC_E_HIGH || r.kind == CF_ESC_E_LOW) {
+                if ((r.kind == CF_ESC_E_HIGH) || (r.kind == CF_ESC_E_LOW)) {
                     return prop_fail(s, CF_REASON_ESCAPE,
                                      "a \\"
                                      "u escape is half a surrogate pair");
@@ -115,7 +115,7 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
                     char   enc[4];
                     size_t ek = cf_text_utf8_encode(r.cp, enc);
 
-                    if (n + ek > cap) {
+                    if ((n + ek) > cap) {
                         return prop_fail(s, CF_REASON_TOO_LONG,
                                          is_key ? "the key is too long"
                                                 : "the value is too long");
@@ -139,7 +139,7 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
         /* Escaped backslashes went in pairs above, so a backslash left
            alone at the end of the line is the one that continues it;
            stopping anywhere else ended the element. */
-        if (!(s->t.p + 1 == eol && *s->t.p == '\\')) {
+        if (!(((s->t.p + 1) == eol) && (*s->t.p == '\\'))) {
             break;
         }
         /* A continuation: past the backslash and the break, and past the
@@ -174,7 +174,7 @@ static cf_bool prop_line_ends(const char* p, size_t n, size_t* i, unsigned* stat
             *state = (c == '\r') ? 2u : 0u;
         } else if (c == '\\') {
             *state = 1u;
-        } else if (c == '\n' || c == '\r') {
+        } else if ((c == '\n') || (c == '\r')) {
             break;
         }
     }
@@ -214,13 +214,13 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         if (s->t.p >= s->t.end) {
             break;
         }
-        if (*s->t.p == '\n' || *s->t.p == '\r') {
+        if ((*s->t.p == '\n') || (*s->t.p == '\r')) {
             prop_next_line(s);
             continue;
         }
-        if (*s->t.p == '#' || *s->t.p == '!') {
+        if ((*s->t.p == '#') || (*s->t.p == '!')) {
             s->t.p = prop_eol(s);
-            while (s->t.p >= s->t.end && cfi_text_short(&s->t)) {
+            while ((s->t.p >= s->t.end) && cfi_text_short(&s->t)) {
                 cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
                 s->t.p = prop_eol(s);
             }
@@ -238,7 +238,7 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         }
         /* Whitespace, then at most one '=' or ':', then whitespace. */
         s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
-        if (s->t.p < s->t.end && (*s->t.p == '=' || *s->t.p == ':')) {
+        if ((s->t.p < s->t.end) && ((*s->t.p == '=') || (*s->t.p == ':'))) {
             ++s->t.p;
             s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
         }

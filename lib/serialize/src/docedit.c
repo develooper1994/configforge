@@ -48,7 +48,7 @@ const cf_doc_editor* cfi_doc_editor(const char* format) {
         {NULL, NULL, CF_FALSE}};
     const cf_doc_editor* e = doc_editors;
 
-    while (e->format != NULL && strcmp(e->format, format) != 0) {
+    while ((e->format != NULL) && (strcmp(e->format, format) != 0)) {
         ++e;
     }
     return (e->format != NULL) ? e : NULL;

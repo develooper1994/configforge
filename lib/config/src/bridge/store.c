@@ -371,7 +371,8 @@ static const cf_source_vtable cf_store_vt = {sizeof(cf_source_vtable),
                                              NULL};
 
 cfi_write_how* cfi_store_write_how(const cf_source* s) {
-    if (s == NULL || s->vt == NULL || s->ext == NULL || s->vt->write != store_write) {
+    if ((s == NULL) || (s->vt == NULL) || (s->ext == NULL) ||
+        (s->vt->write != store_write)) {
         return NULL;
     }
     return (s->vt == &cf_store_vt) ? &((store_state*)s->ext)->how
@@ -386,7 +387,8 @@ cf_bool cf_source_store(cf_source* s, const char* name, int rank, const char* pa
                         unsigned flags, void* state, size_t state_size) {
     store_state* st = (store_state*)state;
 
-    if (s == NULL || path == NULL || st == NULL || state_size < sizeof(store_state)) {
+    if ((s == NULL) || (path == NULL) || (st == NULL) ||
+        (state_size < sizeof(store_state))) {
         return CF_FALSE;
     }
     memset(st, 0, sizeof *st);
@@ -405,7 +407,7 @@ cf_bool cf_source_store(cf_source* s, const char* name, int rank, const char* pa
 const cf_error* cf_source_store_error(const cf_source* s) {
     const store_state* st;
 
-    if (s == NULL || s->vt != &cf_store_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_store_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const store_state*)s->ext;

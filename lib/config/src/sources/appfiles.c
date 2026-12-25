@@ -40,7 +40,7 @@ typedef struct appf_ctx {
 } appf_ctx;
 
 static int appf_lower(int ch) {
-    return (ch >= 'A' && ch <= 'Z') ? ch + 32 : ch;
+    return ((ch >= 'A') && (ch <= 'Z')) ? (ch + 32) : ch;
 }
 
 /* A Windows process's environment spells its variables as it pleases. */
@@ -55,11 +55,12 @@ static const char* appf_env_fold(char* const* env, const char* name, size_t* n) 
         const char* e = env[i];
         size_t      k = 0;
 
-        while (k < nl && e[k] != '\0' &&
-               appf_lower((unsigned char)e[k]) == appf_lower((unsigned char)name[k])) {
+        while (
+            (k < nl) && (e[k] != '\0') &&
+            (appf_lower((unsigned char)e[k]) == appf_lower((unsigned char)name[k]))) {
             ++k;
         }
-        if (k == nl && e[k] == '=') {
+        if ((k == nl) && (e[k] == '=')) {
             *n = strlen(e + k + 1);
             return e + k + 1;
         }
@@ -75,24 +76,24 @@ static const char* appf_env(cf_app_platform platform, char* const* env,
     *n = 0;
     v  = (platform == CF_APP_WINDOWS) ? appf_env_fold(env, name, n)
                                       : cf_env_value(env, name, n);
-    return (v != NULL && *n > 0) ? v : NULL;
+    return ((v != NULL) && (*n > 0)) ? v : NULL;
 }
 
 static cf_bool appf_absolute(cf_app_platform platform, const char* t, size_t n) {
     if (platform != CF_APP_WINDOWS) {
-        return (n >= 1 && t[0] == '/') ? CF_TRUE : CF_FALSE;
+        return ((n >= 1) && (t[0] == '/')) ? CF_TRUE : CF_FALSE;
     }
-    if (n >= 3 && t[1] == ':' && (t[2] == '\\' || t[2] == '/') &&
-        ((t[0] >= 'A' && t[0] <= 'Z') || (t[0] >= 'a' && t[0] <= 'z'))) {
+    if ((n >= 3) && (t[1] == ':') && ((t[2] == '\\') || (t[2] == '/')) &&
+        (((t[0] >= 'A') && (t[0] <= 'Z')) || ((t[0] >= 'a') && (t[0] <= 'z')))) {
         return CF_TRUE;
     }
-    return (n >= 2 && t[0] == '\\' && t[1] == '\\') ? CF_TRUE : CF_FALSE;
+    return ((n >= 2) && (t[0] == '\\') && (t[1] == '\\')) ? CF_TRUE : CF_FALSE;
 }
 
 /* One trailing separator dropped. */
 static size_t appf_trim(cf_app_platform platform, const char* t, size_t n) {
-    if (n > 0 &&
-        (t[n - 1] == '/' || (platform == CF_APP_WINDOWS && t[n - 1] == '\\'))) {
+    if ((n > 0) &&
+        ((t[n - 1] == '/') || ((platform == CF_APP_WINDOWS) && (t[n - 1] == '\\')))) {
         return n - 1;
     }
     return n;
@@ -121,7 +122,7 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
     } else {
         llen = 7 + strlen(c->profile) + 1 + flen;
     }
-    if (llen >= sizeof leaf || blen >= CF_PATH_MAX || nlen >= CF_PATH_MAX) {
+    if ((llen >= sizeof leaf) || (blen >= CF_PATH_MAX) || (nlen >= CF_PATH_MAX)) {
         return CF_FALSE;
     }
     if (kind == APPF_DROPIN) {
@@ -161,13 +162,13 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
 
 /* The k-th system base: its file, its drop-in directory, its profile file. */
 static cf_bool appf_system(appf_ctx* c, const char* base, size_t blen, int k) {
-    if (!appf_add(c, base, blen, APPF_FILE, CF_RANK_SYS_FILE + 3 * k) ||
-        !appf_add(c, base, blen, APPF_DROPIN, CF_RANK_SYS_DROPIN + 3 * k)) {
+    if (!appf_add(c, base, blen, APPF_FILE, CF_RANK_SYS_FILE + (3 * k)) ||
+        !appf_add(c, base, blen, APPF_DROPIN, CF_RANK_SYS_DROPIN + (3 * k))) {
         return CF_FALSE;
     }
     return (c->profile == NULL)
                ? CF_TRUE
-               : appf_add(c, base, blen, APPF_PROFILE, CF_RANK_SYS_PROFILE + 3 * k);
+               : appf_add(c, base, blen, APPF_PROFILE, CF_RANK_SYS_PROFILE + (3 * k));
 }
 
 static cf_bool appf_user(appf_ctx* c, const char* base, size_t blen) {
@@ -185,10 +186,10 @@ static cf_bool appf_xdg_dirs(appf_ctx* c, const char* dirs, size_t dlen, int* fo
     size_t pos = 0;
 
     *found = 0;
-    while (pos <= dlen && *found < APPF_DIRS_MAX) {
+    while ((pos <= dlen) && (*found < APPF_DIRS_MAX)) {
         size_t end = pos;
 
-        while (end < dlen && dirs[end] != ':') {
+        while ((end < dlen) && (dirs[end] != ':')) {
             ++end;
         }
         if (appf_absolute(c->platform, dirs + pos, end - pos)) {
@@ -210,11 +211,11 @@ static const char* appf_home(appf_ctx* c, char* const* env, const char* suffix,
     size_t      slen = strlen(suffix);
     char*       p;
 
-    if (home == NULL || !appf_absolute(c->platform, home, hlen)) {
+    if ((home == NULL) || !appf_absolute(c->platform, home, hlen)) {
         return NULL;
     }
     hlen = appf_trim(c->platform, home, hlen);
-    if (hlen + slen >= CF_PATH_MAX) {
+    if ((hlen + slen) >= CF_PATH_MAX) {
         *blen = (size_t)-1;
         return NULL;
     }
@@ -246,14 +247,14 @@ static cf_bool appf_plan_posix(appf_ctx* c, char* const* env) {
     const char* dirs  = appf_env(c->platform, env, "XDG_CONFIG_DIRS", &n);
     const char* conf;
 
-    if (dirs != NULL && !appf_xdg_dirs(c, dirs, n, &found)) {
+    if ((dirs != NULL) && !appf_xdg_dirs(c, dirs, n, &found)) {
         return CF_FALSE;
     }
-    if (found == 0 && !appf_system(c, "/etc", 4, 0)) {
+    if ((found == 0) && !appf_system(c, "/etc", 4, 0)) {
         return CF_FALSE;
     }
     conf = appf_env(c->platform, env, "XDG_CONFIG_HOME", &n);
-    if (conf != NULL && appf_absolute(c->platform, conf, n)) {
+    if ((conf != NULL) && appf_absolute(c->platform, conf, n)) {
         return appf_user(c, conf, n);
     }
     return appf_user_home(c, env, "/.config");
@@ -263,12 +264,12 @@ static cf_bool appf_plan_windows(appf_ctx* c, char* const* env) {
     size_t      n    = 0;
     const char* data = appf_env(c->platform, env, "PROGRAMDATA", &n);
 
-    if (data != NULL && appf_absolute(c->platform, data, n) &&
+    if ((data != NULL) && appf_absolute(c->platform, data, n) &&
         !appf_system(c, data, n, 0)) {
         return CF_FALSE;
     }
     data = appf_env(c->platform, env, "APPDATA", &n);
-    if (data != NULL && appf_absolute(c->platform, data, n)) {
+    if ((data != NULL) && appf_absolute(c->platform, data, n)) {
         return appf_user(c, data, n);
     }
     return CF_TRUE;
@@ -289,8 +290,8 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
     appf_ctx c;
     cf_bool  ok;
 
-    if (ar == NULL || out == NULL || name == NULL || format == NULL ||
-        cap < CF_APP_PLACES_MAX) {
+    if ((ar == NULL) || (out == NULL) || (name == NULL) || (format == NULL) ||
+        (cap < CF_APP_PLACES_MAX)) {
         return (size_t)-1;
     }
     c.ar       = ar;
@@ -298,7 +299,7 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
     c.sep      = (platform == CF_APP_WINDOWS) ? '\\' : '/';
     c.name     = name;
     c.format   = format;
-    c.profile  = (profile != NULL && profile[0] != '\0') ? profile : NULL;
+    c.profile  = ((profile != NULL) && (profile[0] != '\0')) ? profile : NULL;
     c.out      = out;
     c.cap      = cap;
     c.n        = 0;
@@ -322,14 +323,14 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
 static cf_bool appf_name_ok(const char* t, size_t n) {
     size_t i;
 
-    if (n < 1 || n > APPF_PROFILE_MAX) {
+    if ((n < 1) || (n > APPF_PROFILE_MAX)) {
         return CF_FALSE;
     }
     for (i = 0; i < n; ++i) {
         const int ch = (unsigned char)t[i];
 
-        if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-              (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')) {
+        if (!(((ch >= 'a') && (ch <= 'z')) || ((ch >= 'A') && (ch <= 'Z')) ||
+              ((ch >= '0') && (ch <= '9')) || (ch == '_') || (ch == '-'))) {
             return CF_FALSE;
         }
     }
@@ -346,7 +347,7 @@ static const char* appf_cli_profile(int argc, char* const* argv) {
     if (argv == NULL) {
         return NULL;
     }
-    for (i = 1; i < argc && argv[i] != NULL; ++i) {
+    for (i = 1; (i < argc) && (argv[i] != NULL); ++i) {
         const char* a = argv[i];
 
         if (strcmp(a, "--") == 0) {
@@ -354,8 +355,8 @@ static const char* appf_cli_profile(int argc, char* const* argv) {
         }
         if (strncmp(a, "--profile=", 10) == 0) {
             val = a + 10;
-        } else if (strcmp(a, "--profile") == 0 && i + 1 < argc && argv[i + 1] != NULL &&
-                   strcmp(argv[i + 1], "--") != 0) {
+        } else if ((strcmp(a, "--profile") == 0) && ((i + 1) < argc) &&
+                   (argv[i + 1] != NULL) && (strcmp(argv[i + 1], "--") != 0)) {
             ++i;
             val = argv[i];
         }
@@ -370,7 +371,7 @@ static const char* appf_env_profile(char* const* environment, const char* prefix
     const size_t pl = (prefix != NULL) ? strlen(prefix) : 0;
 
     *n = 0;
-    if (environment == NULL || pl + 8 > sizeof var) {
+    if ((environment == NULL) || ((pl + 8) > sizeof var)) {
         return NULL;
     }
     if (pl > 0) {
@@ -393,7 +394,7 @@ int cfi_app_profile(int argc, char* const* argv, char* const* environment,
     size_t      n    = 0;
     size_t      room = 0;
 
-    if (out == NULL || cap == 0) {
+    if ((out == NULL) || (cap == 0)) {
         return 0;
     }
     out[0] = '\0';
@@ -402,10 +403,10 @@ int cfi_app_profile(int argc, char* const* argv, char* const* environment,
     } else {
         val = appf_env_profile(environment, prefix, &n);
     }
-    if (val == NULL || n == 0) {
+    if ((val == NULL) || (n == 0)) {
         return 0;
     }
-    room = (n < cap - 1) ? n : cap - 1;
+    room = (n < (cap - 1)) ? n : (cap - 1);
     memcpy(out, val, room);
     out[room] = '\0';
     return appf_name_ok(val, n) ? 1 : -1;

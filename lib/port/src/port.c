@@ -123,7 +123,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     cf_u32 low;
     size_t n;
 
-    if (buf == NULL || cap == 0) {
+    if ((buf == NULL) || (cap == 0)) {
         return 0;
     }
     /* Two digits a division, and none wider than what is left needs. */
@@ -148,7 +148,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     tmp[--at] = (char)('0' + (int)low);
     n         = sizeof tmp - at;
 
-    if (n + 1 > cap) {
+    if ((n + 1) > cap) {
         buf[0] = '\0';
         return 0;
     }
@@ -160,7 +160,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
 size_t cf_i64_to_text(cf_i64 v, char* buf, size_t cap) {
     cf_u64 mag;
 
-    if (buf == NULL || cap == 0) {
+    if ((buf == NULL) || (cap == 0)) {
         return 0;
     }
     if (v < 0) {
@@ -196,7 +196,7 @@ typedef struct cf_fmt_out {
 } cf_fmt_out;
 
 static void cf_put(cf_fmt_out* o, char c) {
-    if (o->buf != NULL && o->cap > 0 && o->len + 1 < o->cap) {
+    if ((o->buf != NULL) && (o->cap > 0) && ((o->len + 1) < o->cap)) {
         o->buf[o->len] = c;
     }
     o->len += 1;
@@ -204,7 +204,7 @@ static void cf_put(cf_fmt_out* o, char c) {
 
 /* The bytes that fit before the terminator; all of them are counted. */
 static void cf_puts_n(cf_fmt_out* o, const char* s, size_t n) {
-    if (o->buf != NULL && o->cap > 0 && o->len + 1 < o->cap) {
+    if ((o->buf != NULL) && (o->cap > 0) && ((o->len + 1) < o->cap)) {
         const size_t room = o->cap - 1 - o->len;
 
         (void)memmove(o->buf + o->len, s, (n < room) ? n : room);
@@ -235,10 +235,10 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
     size_t      n;
 
     while (*p != '\0') {
-        if (lost || *p != '%') {
+        if (lost || (*p != '%')) {
             const char* text = p;
 
-            while (*p != '\0' && (lost || *p != '%')) {
+            while ((*p != '\0') && (lost || (*p != '%'))) {
                 ++p;
             }
             cf_puts_n(o, text, (size_t)(p - text));
@@ -292,7 +292,7 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
             break;
         case 'l':
             ++p;
-            if (*p == 'd' || *p == 'i') {
+            if ((*p == 'd') || (*p == 'i')) {
                 n = cf_i64_to_text((cf_i64)va_arg(ap, long), num, sizeof num);
                 cf_puts_n(o, num, n);
             } else if (*p == 'u') {
@@ -335,8 +335,8 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
         ++p;
     }
 
-    if (o->buf != NULL && o->cap > 0) {
-        size_t at  = (o->len < o->cap) ? o->len : o->cap - 1;
+    if ((o->buf != NULL) && (o->cap > 0)) {
+        size_t at  = (o->len < o->cap) ? o->len : (o->cap - 1);
         o->buf[at] = '\0';
     }
     return o->len;
@@ -375,7 +375,7 @@ size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...) {
        counting. A caller sizes a buffer by running the whole render
        with cap 0, so bailing out early here would report a length that
        is short by everything after the first overflow. */
-    if (buf == NULL || at >= cap) {
+    if ((buf == NULL) || (at >= cap)) {
         o.buf = NULL;
         o.cap = 0;
     } else {

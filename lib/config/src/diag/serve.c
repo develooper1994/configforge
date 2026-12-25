@@ -42,12 +42,12 @@ static void srv_wipe(char* p, size_t n) {
 /* Is there a blank line in buf[0, n)? \r\n\r\n or \n\n. */
 static cf_bool srv_has_blank(const char* buf, size_t n) {
     size_t i;
-    for (i = 0; i + 1 < n; ++i) {
-        if (buf[i] == '\n' && buf[i + 1] == '\n') {
+    for (i = 0; (i + 1) < n; ++i) {
+        if ((buf[i] == '\n') && (buf[i + 1] == '\n')) {
             return CF_TRUE;
         }
-        if (i + 3 < n && buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' &&
-            buf[i + 3] == '\n') {
+        if (((i + 3) < n) && (buf[i] == '\r') && (buf[i + 1] == '\n') &&
+            (buf[i + 2] == '\r') && (buf[i + 3] == '\n')) {
             return CF_TRUE;
         }
     }
@@ -59,7 +59,7 @@ static cf_bool srv_has_blank(const char* buf, size_t n) {
    A request that ends without its blank line is judged by what it holds. */
 static int srv_read_request(int fd, char* buf, size_t* got, long timeout_ms) {
     size_t used = 0;
-    while (used < SRV_HEAD_MAX && !srv_has_blank(buf, used)) {
+    while ((used < SRV_HEAD_MAX) && !srv_has_blank(buf, used)) {
         long k = cf_platform_fd_read(fd, buf + used, SRV_HEAD_MAX - used, timeout_ms);
         if (k == -2) {
             return -2;
@@ -86,7 +86,7 @@ static srv_verdict srv_parse(const char* buf, size_t n) {
     size_t t;
     size_t v;
 
-    while (line < n && buf[line] != '\n') {
+    while ((line < n) && (buf[line] != '\n')) {
         ++line;
     }
     if (line == n) {
@@ -94,7 +94,7 @@ static srv_verdict srv_parse(const char* buf, size_t n) {
            or the request stopped; neither is a request. */
         return SRV_BAD_REQUEST;
     }
-    if (line > 0 && buf[line - 1] == '\r') {
+    if ((line > 0) && (buf[line - 1] == '\r')) {
         --line;
     }
     if (line > SRV_LINE_MAX) {
@@ -105,25 +105,25 @@ static srv_verdict srv_parse(const char* buf, size_t n) {
     }
     /* METHOD SP TARGET SP HTTP/1.x */
     m = 0;
-    while (m < line && buf[m] != ' ') {
+    while ((m < line) && (buf[m] != ' ')) {
         ++m;
     }
-    if (m == 0 || m >= line) {
+    if ((m == 0) || (m >= line)) {
         return SRV_BAD_REQUEST;
     }
     t = m + 1;
     v = t;
-    while (v < line && buf[v] != ' ') {
+    while ((v < line) && (buf[v] != ' ')) {
         ++v;
     }
-    if (v == t || v >= line || line - (v + 1) < 5 ||
-        memcmp(buf + v + 1, "HTTP/", 5) != 0) {
+    if ((v == t) || (v >= line) || ((line - (v + 1)) < 5) ||
+        (memcmp(buf + v + 1, "HTTP/", 5) != 0)) {
         return SRV_BAD_REQUEST;
     }
-    if (m != 3 || memcmp(buf, "GET", 3) != 0) {
+    if ((m != 3) || (memcmp(buf, "GET", 3) != 0)) {
         return SRV_BAD_METHOD;
     }
-    if (v - t == 7 && memcmp(buf + t, "/report", 7) == 0) {
+    if (((v - t) == 7) && (memcmp(buf + t, "/report", 7) == 0)) {
         return SRV_REPORT;
     }
     return SRV_NOT_FOUND;
@@ -138,13 +138,13 @@ static cf_bool srv_answer(int fd, long timeout_ms, const char* status,
                       "HTTP/1.0 %s\r\n%sContent-Type: %s\r\nContent-Length: %zu\r\n"
                       "Connection: close\r\n\r\n",
                       status, extra, type, n);
-    if (h == 0 || h >= sizeof head) {
+    if ((h == 0) || (h >= sizeof head)) {
         return CF_FALSE;
     }
     if (!cf_platform_fd_write(fd, head, h, timeout_ms)) {
         return CF_FALSE;
     }
-    return n == 0 ? CF_TRUE : cf_platform_fd_write(fd, body, n, timeout_ms);
+    return (n == 0) ? CF_TRUE : cf_platform_fd_write(fd, body, n, timeout_ms);
 }
 
 static cf_bool srv_text(int fd, long timeout_ms, const char* status, const char* extra,
@@ -263,9 +263,9 @@ cf_bool cf_serve_report(const cf_config* c, int fd, const cf_serve_options* opt,
                             "cf_serve_report: options did not start from "
                             "CF_SERVE_OPTIONS_INIT");
     }
-    if (o->info != NULL &&
-        o->info->size >= offsetof(cf_report_info, mode) + sizeof(cf_report_mode) &&
-        o->info->mode == CF_REPORT_FULL) {
+    if ((o->info != NULL) &&
+        (o->info->size >= offsetof(cf_report_info, mode) + sizeof(cf_report_mode)) &&
+        (o->info->mode == CF_REPORT_FULL)) {
         return cf_error_set(err, CF_E_POLICY, NULL, NULL,
                             "cf_serve_report: a report served on a descriptor is "
                             "value-blind");

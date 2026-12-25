@@ -50,7 +50,7 @@ static size_t lazy_room(const cfi_lazy_index* ix, size_t at) {
     const size_t rest = (at < ix->len) ? (ix->len - at) : 1u;
     size_t       more = (ix->n != 0u) ? ix->n : 64u;
 
-    if (at >= 4096u && ix->n != 0u) {
+    if ((at >= 4096u) && (ix->n != 0u)) {
         const size_t each = at / ix->n;
 
         more = (rest / ((each != 0u) ? each : 1u)) + (ix->n / 8u);
@@ -90,7 +90,7 @@ cf_bool cfi_lazy_add(cfi_lazy_index* ix, unsigned kind, size_t at) {
         cf_error_place_at(ix->err, CF_REASON_BUDGET, 0, 0, at);
         return CF_FALSE;
     }
-    if (ix->n == ix->cap && !lazy_grow(ix, at)) {
+    if ((ix->n == ix->cap) && !lazy_grow(ix, at)) {
         return CF_FALSE;
     }
     if (kind < (unsigned)CFI_LAZY_SCALAR) {
@@ -122,7 +122,7 @@ static cf_bool lazy_got(void* ctx, const char* name, size_t n, const cf_value* v
     (void)textual;
     (void)at;
     g->v = *v;
-    if (v->type == CF_TYPE_TEXT && !g->slice && v->u.t.p != g->kept) {
+    if ((v->type == CF_TYPE_TEXT) && !g->slice && (v->u.t.p != g->kept)) {
         const char* copy = cf_arena_dup(g->ar, v->u.t.p, v->u.t.n);
 
         if (copy == NULL) {
@@ -202,11 +202,11 @@ cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* 
     cf_arena*           ar;
     cf_lazy*            z;
 
-    if (c == NULL || in == NULL || format == LAZY_NONE) {
+    if ((c == NULL) || (in == NULL) || (format == LAZY_NONE)) {
         (void)cf_error_set(err, CF_E_CAPABILITY, NULL, (in != NULL) ? in->name : NULL,
                            "lazy reading is for JSON and CBOR; '%s' is read with "
                            "cf_codec_decode",
-                           (c != NULL && c->name != NULL) ? c->name : "");
+                           ((c != NULL) && (c->name != NULL)) ? c->name : "");
         return NULL;
     }
     /* Two shifts: a size_t of 32 bits has no comparison with 4 GiB to make. */
@@ -223,7 +223,7 @@ cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* 
     }
     z  = (cf_lazy*)cf_arena_calloc(ar, sizeof *z);
     ix = (cfi_lazy_index*)cf_arena_calloc(ar, sizeof *ix);
-    if (z != NULL && ix != NULL) {
+    if ((z != NULL) && (ix != NULL)) {
         z->ar     = ar;
         z->alloc  = *al;
         z->in     = *in;
@@ -236,7 +236,7 @@ cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* 
         ix->len   = in->n;
         ix->err   = err;
     }
-    if (z == NULL || ix == NULL || (in->name != NULL && z->in.name == NULL)) {
+    if ((z == NULL) || (ix == NULL) || ((in->name != NULL) && (z->in.name == NULL))) {
         (void)lazy_no_room(err, in->name);
         cf_arena_free(ar);
         return NULL;
@@ -330,13 +330,13 @@ cf_bool cf_lazy_member(cf_lazy_ref table, const char* name, size_t n,
     cf_u32 at;
     cf_u32 end;
 
-    if (table.doc == NULL || name == NULL || out == NULL ||
-        cf_lazy_kind(table) != CF_DOM_TABLE) {
+    if ((table.doc == NULL) || (name == NULL) || (out == NULL) ||
+        (cf_lazy_kind(table) != CF_DOM_TABLE)) {
         return CF_FALSE;
     }
     at  = table.at + 1u;
     end = lazy_after(table.doc, table.at);
-    while (at < end && !lazy_named(table.doc, at, name, n)) {
+    while ((at < end) && !lazy_named(table.doc, at, name, n)) {
         at = lazy_after(table.doc, at + 1u);
     }
     return lazy_ref(table.doc, at, end, out);
@@ -348,13 +348,13 @@ cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out) {
     cf_u32 end;
     size_t k = i;
 
-    if (r.doc == NULL || out == NULL || cf_lazy_kind(r) == CF_DOM_SCALAR) {
+    if ((r.doc == NULL) || (out == NULL) || (cf_lazy_kind(r) == CF_DOM_SCALAR)) {
         return CF_FALSE;
     }
     name = (cf_lazy_kind(r) == CF_DOM_TABLE) ? 1u : 0u;
     at   = r.at + 1u;
     end  = lazy_after(r.doc, r.at);
-    while (at < end && k != 0u) {
+    while ((at < end) && (k != 0u)) {
         at = lazy_after(r.doc, at + name);
         --k;
     }
@@ -362,7 +362,7 @@ cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out) {
 }
 
 cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out) {
-    return (r.doc != NULL && out != NULL &&
+    return ((r.doc != NULL) && (out != NULL) &&
             lazy_ref(r.doc, lazy_after(r.doc, r.at), r.end, out))
                ? CF_TRUE
                : CF_FALSE;
@@ -371,8 +371,8 @@ cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out) {
 size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap) {
     size_t n = 0;
 
-    if (r.doc != NULL && r.at != 0u &&
-        lazy_what(r.doc, r.at - 1u) == (unsigned)CFI_LAZY_NAME) {
+    if ((r.doc != NULL) && (r.at != 0u) &&
+        (lazy_what(r.doc, r.at - 1u) == (unsigned)CFI_LAZY_NAME)) {
         const cf_lazy* z    = r.doc;
         const size_t   at   = (size_t)z->e[r.at - 1u].at;
         const size_t   room = (buf != NULL) ? cap : 0u;
@@ -397,7 +397,7 @@ size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap) {
 size_t cf_lazy_count(cf_lazy_ref r) {
     size_t n = 0;
 
-    if (r.doc != NULL && cf_lazy_kind(r) != CF_DOM_SCALAR) {
+    if ((r.doc != NULL) && (cf_lazy_kind(r) != CF_DOM_SCALAR)) {
         const cf_u32 end  = lazy_after(r.doc, r.at);
         const cf_u32 name = (cf_lazy_kind(r) == CF_DOM_TABLE) ? 1u : 0u;
         cf_u32       at   = r.at + 1u;
@@ -415,9 +415,10 @@ cf_bool cf_lazy_value(cf_lazy_ref r, cf_value* v, cf_error* err) {
     cf_bool        ok = CF_FALSE;
     cf_value       got;
 
-    if (z == NULL || v == NULL || lazy_what(z, r.at) != (unsigned)CFI_LAZY_SCALAR) {
+    if ((z == NULL) || (v == NULL) ||
+        (lazy_what(z, r.at) != (unsigned)CFI_LAZY_SCALAR)) {
         return cf_error_set(err, CF_E_CONVERT, NULL, (z != NULL) ? z->in.name : NULL,
-                            (z == NULL || v == NULL)
+                            ((z == NULL) || (v == NULL))
                                 ? "there is no value here"
                                 : "a table or an array, and a value was asked for");
     }

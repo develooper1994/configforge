@@ -79,7 +79,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
     size_t i;
 
     cf_sink_puts(out, "  ");
-    for (i = 0; d->aliases != NULL && d->aliases[i] != NULL; ++i) {
+    for (i = 0; (d->aliases != NULL) && (d->aliases[i] != NULL); ++i) {
         cf_sink_puts(out, (strlen(d->aliases[i]) == 1) ? "-" : "--");
         cf_sink_puts(out, d->aliases[i]);
         cf_sink_puts(out, ", ");
@@ -88,7 +88,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
     put_key(out, d->key);
     if (d->type != CF_TYPE_BOOL) {
         cf_sink_puts(out, " <");
-        if (d->allowed != NULL && d->allowed[0] != NULL) {
+        if ((d->allowed != NULL) && (d->allowed[0] != NULL)) {
             for (i = 0; d->allowed[i] != NULL; ++i) {
                 if (i > 0) {
                     cf_sink_putc(out, '|');
@@ -107,7 +107,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
 }
 
 static void put_description(cf_sink* out, const char* text) {
-    if (text == NULL || text[0] == '\0') {
+    if ((text == NULL) || (text[0] == '\0')) {
         return;
     }
     cf_sink_puts(out, USAGE_INDENT);
@@ -129,13 +129,13 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
     if ((d->flags & CF_REQUIRED) != 0) {
         item(&u, "required");
     }
-    if (d->has_default && d->list_mode == CF_LIST_NONE &&
-        (d->flags & CF_SENSITIVE) == 0) {
+    if (d->has_default && (d->list_mode == CF_LIST_NONE) &&
+        ((d->flags & CF_SENSITIVE) == 0)) {
         item(&u, "default ");
         put_value(out, &d->default_value);
     }
     put_range(&u, d);
-    if (d->type == CF_TYPE_TEXT && d->max_len != 0) {
+    if ((d->type == CF_TYPE_TEXT) && (d->max_len != 0)) {
         cf_value lo, hi;
 
         cf_value_int(&lo, (cf_i64)d->min_len);
@@ -156,8 +156,8 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
             item(&u, "deprecated");
         }
     }
-    if (env != NULL && cf_keymap_from_key(env, d->key, strlen(d->key), CF_FALSE, name,
-                                          sizeof name) > 0) {
+    if ((env != NULL) && (cf_keymap_from_key(env, d->key, strlen(d->key), CF_FALSE,
+                                             name, sizeof name) > 0)) {
         item(&u, "env ");
         put_key(out, name);
     }
@@ -177,7 +177,7 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     size_t           i, n;
 
     if (c == NULL) {
-        if (buf != NULL && cap > 0) {
+        if ((buf != NULL) && (cap > 0)) {
             buf[0] = '\0';
         }
         return 0;

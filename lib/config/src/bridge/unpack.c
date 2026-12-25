@@ -24,8 +24,8 @@
 unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
                           const cf_codec* const* codecs, size_t ncodecs,
                           const char* format, const char* path) {
-    if ((flags & CF_COMPRESSED_MASK) == CF_COMPRESSED_AUTO &&
-        (handed != NULL || cf_codec_among(codecs, ncodecs, format, path) != NULL)) {
+    if (((flags & CF_COMPRESSED_MASK) == CF_COMPRESSED_AUTO) &&
+        ((handed != NULL) || (cf_codec_among(codecs, ncodecs, format, path) != NULL))) {
         return CFI_UNPACK_LEAVE;
     }
     return flags & CF_COMPRESSED_MASK;
@@ -274,7 +274,7 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
     (void)ar;
     *out  = *raw;
     *used = NULL;
-    if (flag == CF_COMPRESSED_GZIP || flag == CF_COMPRESSED_ZSTD) {
+    if ((flag == CF_COMPRESSED_GZIP) || (flag == CF_COMPRESSED_ZSTD)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
                             "'%s' cannot be unpacked: this build was compiled without "
                             "CF_WITH_COMPRESS",

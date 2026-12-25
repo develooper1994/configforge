@@ -55,16 +55,16 @@ static size_t mp_at(const mp_scan* s) {
 /* What an item that starts with byte b is, for the messages that say
    what was found. */
 static const char* mp_kind(unsigned b) {
-    if (b <= 0x7Fu || b >= 0xE0u || (b >= 0xCCu && b <= 0xD3u)) {
+    if ((b <= 0x7Fu) || (b >= 0xE0u) || ((b >= 0xCCu) && (b <= 0xD3u))) {
         return "an integer";
     }
-    if (b <= 0x8Fu || b == 0xDEu || b == 0xDFu) {
+    if ((b <= 0x8Fu) || (b == 0xDEu) || (b == 0xDFu)) {
         return "a map";
     }
-    if (b <= 0x9Fu || b == 0xDCu || b == 0xDDu) {
+    if ((b <= 0x9Fu) || (b == 0xDCu) || (b == 0xDDu)) {
         return "an array";
     }
-    if (b <= 0xBFu || (b >= 0xD9u && b <= 0xDBu)) {
+    if ((b <= 0xBFu) || ((b >= 0xD9u) && (b <= 0xDBu))) {
         return "a string";
     }
     switch (b) {
@@ -113,7 +113,7 @@ static cf_bool mp_arg(mp_scan* s, size_t start, size_t n, cf_u64* arg) {
    the whole read has it. */
 static cf_bool mp_recount(mp_scan* s, size_t start, size_t body, cf_u64 n, size_t unit,
                           const char* of) {
-    if (s->b.v.cut && n > (cf_u64)((s->b.v.total - body) / unit)) {
+    if (s->b.v.cut && (n > (cf_u64)((s->b.v.total - body) / unit))) {
         (void)cfi_bin_over(&s->b, start, n, of, s->b.v.total - body);
     }
     return CF_FALSE;
@@ -124,12 +124,12 @@ static cf_bool mp_recount(mp_scan* s, size_t start, size_t body, cf_u64 n, size_
 static cf_bool mp_str_len(mp_scan* s, size_t start, unsigned b, cf_u64* n,
                           cf_bool* failed) {
     *failed = CF_FALSE;
-    if (b >= 0xA0u && b <= 0xBFu) {
+    if ((b >= 0xA0u) && (b <= 0xBFu)) {
         *n = b;
         *n &= 0x1Fu;
         return CF_TRUE;
     }
-    if (b >= 0xD9u && b <= 0xDBu) {
+    if ((b >= 0xD9u) && (b <= 0xDBu)) {
         static const size_t widths[] = {1, 2, 4};
 
         if (!mp_arg(s, start, widths[b - 0xD9u], n)) {
@@ -265,7 +265,7 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
     cf_u64 len;
     cf_u64 type = 0u;
 
-    if (b >= 0xC7u && b <= 0xC9u) {
+    if ((b >= 0xC7u) && (b <= 0xC9u)) {
         static const size_t widths[] = {1, 2, 4};
 
         if (!mp_arg(s, start, widths[b - 0xC7u], &len)) {
@@ -373,7 +373,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
         /* Two's complement of w bytes: a negative one is -(its complement
            in w bytes) - 1, with no conversion of a value past the signed
            range and no shift of a negative number. */
-        if ((arg >> (8u * w - 1u)) != 0) {
+        if ((arg >> ((8u * w) - 1u)) != 0) {
             cf_u64 mask = (w == 8u) ? ~(cf_u64)0 : (((cf_u64)1 << (8u * w)) - 1u);
 
             i = -(cf_i64)(~arg & mask) - 1;
@@ -418,9 +418,9 @@ static cf_bool mp_document(mp_scan* s) {
     /* The top: a map. MessagePack has no byte order mark and no tag that
        says what the bytes are, so nothing is skipped. */
     b = *s->b.v.p++;
-    if (b >= 0x80u && b <= 0x8Fu) {
+    if ((b >= 0x80u) && (b <= 0x8Fu)) {
         pairs = b & 0x0Fu;
-    } else if (b == 0xDEu || b == 0xDFu) {
+    } else if ((b == 0xDEu) || (b == 0xDFu)) {
         if (!mp_arg(s, 0, (b == 0xDEu) ? 2u : 4u, &pairs)) {
             return CF_FALSE;
         }

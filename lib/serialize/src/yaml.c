@@ -199,13 +199,13 @@ static void* yaml_grow(yaml_scan* s, const void* old, size_t used, size_t* cap,
     size_t c = (*cap == 0) ? 64u : *cap;
     void*  p;
     while (c < need) {
-        if (c > ((size_t)-1 / size) / 2u) {
+        if (c > (((size_t)-1 / size) / 2u)) {
             return NULL;
         }
         c *= 2u;
     }
     p = s->out->reserve_work(s->out->ctx, c * size);
-    if (p != NULL && used > 0) {
+    if ((p != NULL) && (used > 0)) {
         memcpy(p, old, used * size);
     }
     if (p != NULL) {
@@ -216,14 +216,14 @@ static void* yaml_grow(yaml_scan* s, const void* old, size_t used, size_t* cap,
 
 static cf_bool yaml_keep(yaml_scan* s, const char* p, size_t n, cf_u32* at) {
     char* pool;
-    if (s->npool + n > s->cpool) {
+    if ((s->npool + n) > s->cpool) {
         pool = (char*)yaml_grow(s, s->pool, s->npool, &s->cpool, 1, s->npool + n);
-        if (pool == NULL || s->npool + n > (cf_u32)-1) {
+        if ((pool == NULL) || ((s->npool + n) > (cf_u32)-1)) {
             return yaml_no_room(s);
         }
         s->pool = pool;
     }
-    if (n > 0 && p != NULL) {
+    if ((n > 0) && (p != NULL)) {
         memcpy(s->pool + s->npool, p, n);
     }
     *at = (cf_u32)s->npool;
@@ -237,10 +237,10 @@ static cf_bool yaml_record(yaml_scan* s, const yaml_ev* e) {
     if (s->nopen == 0) {
         return CF_TRUE;
     }
-    if (s->nrecs + 1 > s->crecs) {
+    if ((s->nrecs + 1) > s->crecs) {
         yaml_rec* recs = (yaml_rec*)yaml_grow(s, s->recs, s->nrecs, &s->crecs,
                                               sizeof *recs, s->nrecs + 1);
-        if (recs == NULL || s->nrecs + 1 > (cf_u32)-1) {
+        if ((recs == NULL) || ((s->nrecs + 1) > (cf_u32)-1)) {
             return yaml_no_room(s);
         }
         s->recs = recs;
@@ -256,7 +256,7 @@ static cf_bool yaml_record(yaml_scan* s, const yaml_ev* e) {
     r->line  = e->line;
     r->col   = e->col;
     r->n     = (cf_u32)e->n;
-    r->ntag  = (e->tag != NULL) ? (cf_u32)strlen(e->tag) + 1u : 0u;
+    r->ntag  = (e->tag != NULL) ? ((cf_u32)strlen(e->tag) + 1u) : 0u;
     if (!yaml_keep(s, e->text, e->n, &r->text) ||
         !yaml_keep(s, e->tag, r->ntag, &r->tag)) {
         return CF_FALSE;
@@ -275,7 +275,7 @@ static cf_u32 yaml_find(const yaml_scan* s, const char* p, size_t n) {
     i = s->buckets[(cf_u32)cf_text_hash(s->seed, p, n) & (s->nbuckets - 1u)];
     while (i != 0) {
         const yaml_anchor* a = &s->anchors[i - 1u];
-        if ((size_t)a->nlen == n && memcmp(s->pool + a->name, p, n) == 0) {
+        if (((size_t)a->nlen == n) && (memcmp(s->pool + a->name, p, n) == 0)) {
             return i;
         }
         i = a->chain;
@@ -312,7 +312,7 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
        is not finished - and the new one goes in front of it; there are no
        more of those than levels of nesting. */
     i = yaml_find(s, name, n);
-    if (i != 0 && s->anchors[i - 1u].state != YAML_ANCHOR_OPEN) {
+    if ((i != 0) && (s->anchors[i - 1u].state != YAML_ANCHOR_OPEN)) {
         a                 = &s->anchors[i - 1u];
         a->first          = (cf_u32)s->nrecs;
         a->count          = 0;
@@ -322,7 +322,7 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
         ++s->nopen;
         return CF_TRUE;
     }
-    if (s->nanchors + 1 > s->canchors) {
+    if ((s->nanchors + 1) > s->canchors) {
         size_t       old     = s->canchors;
         yaml_anchor* anchors = (yaml_anchor*)yaml_grow(
             s, s->anchors, s->nanchors, &s->canchors, sizeof *anchors, s->nanchors + 1);
@@ -412,15 +412,16 @@ static cf_bool yaml_name(yaml_scan* s, const yaml_ev* e, const char** name, size
    application's, which a configuration has no way to honour. */
 static cf_bool yaml_known_tag(yaml_scan* s, const yaml_ev* e, const char* want) {
     char what[160];
-    if (e->tag == NULL || strcmp(e->tag, "!") == 0) {
+    if ((e->tag == NULL) || (strcmp(e->tag, "!") == 0)) {
         return CF_TRUE;
     }
-    if (strncmp(e->tag, YAML_CORE, sizeof YAML_CORE - 1) == 0 && want != NULL) {
+    if ((strncmp(e->tag, YAML_CORE, sizeof YAML_CORE - 1) == 0) && (want != NULL)) {
         const char* t = e->tag + sizeof YAML_CORE - 1;
-        if (strcmp(t, want) == 0 ||
-            (want[0] == '\0' && (strcmp(t, "str") == 0 || strcmp(t, "int") == 0 ||
-                                 strcmp(t, "float") == 0 || strcmp(t, "bool") == 0 ||
-                                 strcmp(t, "null") == 0))) {
+        if ((strcmp(t, want) == 0) ||
+            ((want[0] == '\0') &&
+             ((strcmp(t, "str") == 0) || (strcmp(t, "int") == 0) ||
+              (strcmp(t, "float") == 0) || (strcmp(t, "bool") == 0) ||
+              (strcmp(t, "null") == 0)))) {
             return CF_TRUE;
         }
     }
@@ -454,7 +455,7 @@ static cf_bool yaml_open(yaml_scan* s, const yaml_ev* e) {
         if (!yaml_name(s, e, &name, &n)) {
             return CF_FALSE;
         }
-        if (s->depth + 1 >= CF_MAX_DEPTH) {
+        if ((s->depth + 1) >= CF_MAX_DEPTH) {
             return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_DEPTH,
                                  "nesting is too deep");
         }
@@ -473,9 +474,9 @@ static cf_bool yaml_open(yaml_scan* s, const yaml_ev* e) {
 
 /* "~", "null" in any of YAML's three spellings, or nothing at all. */
 static cf_bool yaml_is_null(const char* p, size_t n) {
-    return (n == 0 || (n == 1 && p[0] == '~') ||
-            (n == 4 && (memcmp(p, "null", 4) == 0 || memcmp(p, "Null", 4) == 0 ||
-                        memcmp(p, "NULL", 4) == 0)))
+    return ((n == 0) || ((n == 1) && (p[0] == '~')) ||
+            ((n == 4) && ((memcmp(p, "null", 4) == 0) || (memcmp(p, "Null", 4) == 0) ||
+                          (memcmp(p, "NULL", 4) == 0))))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -484,14 +485,14 @@ static cf_bool yaml_is_null(const char* p, size_t n) {
    1 for an infinity, 2 for NaN, which has no sign. */
 static int yaml_nonfinite(const char* p, size_t n) {
     static const char* const odd[] = {".inf", ".Inf", ".INF", ".nan", ".NaN", ".NAN"};
-    size_t                   k     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
-    int                      i;
+    size_t k = ((n > 0) && ((p[0] == '+') || (p[0] == '-'))) ? 1u : 0u;
+    int    i;
 
-    if (n - k != 4u) {
+    if ((n - k) != 4u) {
         return 0;
     }
     for (i = 0; i < 6; ++i) {
-        if (memcmp(p + k, odd[i], 4) == 0 && (k == 0 || i < 3)) {
+        if ((memcmp(p + k, odd[i], 4) == 0) && ((k == 0) || (i < 3))) {
             return (i < 3) ? 1 : 2;
         }
     }
@@ -502,18 +503,19 @@ static int yaml_nonfinite(const char* p, size_t n) {
    schema reads as an integer that 64 bits do not hold, or a real past the
    largest double. */
 static cf_bool yaml_past_range(const char* p, size_t n) {
-    size_t i     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    size_t i     = ((n > 0) && ((p[0] == '+') || (p[0] == '-'))) ? 1u : 0u;
     size_t first = i;
     cf_i64 v     = 0;
 
-    if (i < n && p[i] == '0' && i + 1 < n && cf_is_digit((unsigned char)p[i + 1])) {
+    if ((i < n) && (p[i] == '0') && ((i + 1) < n) &&
+        cf_is_digit((unsigned char)p[i + 1])) {
         return CF_FALSE; /* 007: text, as a number that fits is */
     }
-    while (i < n && cf_is_digit((unsigned char)p[i])) {
+    while ((i < n) && cf_is_digit((unsigned char)p[i])) {
         ++i;
     }
     if (i == n) {
-        return (i > first && !cf_text_to_i64(p, n, &v, NULL)) ? CF_TRUE : CF_FALSE;
+        return ((i > first) && !cf_text_to_i64(p, n, &v, NULL)) ? CF_TRUE : CF_FALSE;
     }
 #if CF_WITH_REAL
     {
@@ -531,13 +533,13 @@ static cf_bool yaml_past_range(const char* p, size_t n) {
 
 /* An integer as the core schema writes it: digits, after a sign or none. */
 static cf_bool yaml_is_digits(const char* p, size_t n) {
-    size_t       i     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    size_t       i     = ((n > 0) && ((p[0] == '+') || (p[0] == '-'))) ? 1u : 0u;
     const size_t first = i;
 
-    while (i < n && cf_is_digit((unsigned char)p[i])) {
+    while ((i < n) && cf_is_digit((unsigned char)p[i])) {
         ++i;
     }
-    return (i == n && i > first) ? CF_TRUE : CF_FALSE;
+    return ((i == n) && (i > first)) ? CF_TRUE : CF_FALSE;
 }
 
 /* A scalar tagged with a core type is that type, as YAML 1.2's core
@@ -550,7 +552,7 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool*
         cf_value_text(v, e->text, e->n);
         return CF_TRUE;
     }
-    if (strcmp(t, "null") == 0 && yaml_is_null(e->text, e->n)) {
+    if ((strcmp(t, "null") == 0) && yaml_is_null(e->text, e->n)) {
         cf_value_null(v);
         return CF_TRUE;
     }
@@ -559,11 +561,11 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool*
         static const char* const no[]  = {"false", "False", "FALSE"};
         int                      i;
         for (i = 0; i < 3; ++i) {
-            if (e->n == strlen(yes[i]) && memcmp(e->text, yes[i], e->n) == 0) {
+            if ((e->n == strlen(yes[i])) && (memcmp(e->text, yes[i], e->n) == 0)) {
                 cf_value_bool(v, CF_TRUE);
                 return CF_TRUE;
             }
-            if (e->n == strlen(no[i]) && memcmp(e->text, no[i], e->n) == 0) {
+            if ((e->n == strlen(no[i])) && (memcmp(e->text, no[i], e->n) == 0)) {
                 cf_value_bool(v, CF_FALSE);
                 return CF_TRUE;
             }
@@ -575,7 +577,7 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool*
             cf_value_int(v, i);
             return CF_TRUE;
         }
-        if ((s->numbers & CF_NUMBERS_TEXT) != 0u && yaml_is_digits(e->text, e->n) &&
+        if (((s->numbers & CF_NUMBERS_TEXT) != 0u) && yaml_is_digits(e->text, e->n) &&
             yaml_past_range(e->text, e->n)) {
             cf_value_text(v, e->text, e->n);
             *number = CF_TRUE;
@@ -638,7 +640,7 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
     if (s->depth < 0) {
         /* A document that is one scalar - or empty, which libyaml reads
            as a single empty one. */
-        if (plain && e->n == 0 && e->tag == NULL) {
+        if (plain && (e->n == 0) && (e->tag == NULL)) {
             return CF_TRUE;
         }
         return yaml_fail_off(
@@ -652,7 +654,7 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
                                  "an empty key");
         }
         if (e->n >= s->kcap) {
-            if (s->klimit <= (size_t)CF_KEY_MAX - 1u) {
+            if (s->klimit <= ((size_t)CF_KEY_MAX - 1u)) {
                 return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_TOO_LONG,
                                      "the key is too long");
             }
@@ -674,14 +676,15 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
     if (!yaml_name(s, e, &name, &nlen)) {
         return CF_FALSE;
     }
-    if (e->tag != NULL && strcmp(e->tag, "!") != 0) {
+    if ((e->tag != NULL) && (strcmp(e->tag, "!") != 0)) {
         cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
         if (!yaml_tagged(s, e, &v, &plain, &number)) {
             return CF_FALSE;
         }
-        number = (number || v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL) ? CF_TRUE
-                                                                             : CF_FALSE;
-    } else if (plain && e->tag == NULL && yaml_is_null(e->text, e->n)) {
+        number = (number || (v.type == CF_TYPE_INT) || (v.type == CF_TYPE_REAL))
+                     ? CF_TRUE
+                     : CF_FALSE;
+    } else if (plain && (e->tag == NULL) && yaml_is_null(e->text, e->n)) {
         cf_value_null(&v);
         plain = CF_FALSE;
 #if CF_WITH_REAL
@@ -691,7 +694,7 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
                                             e->text[0] == '-'));
         number = CF_TRUE;
 #endif
-    } else if (plain && e->tag == NULL && (s->numbers & CF_NUMBERS_TEXT) != 0u &&
+    } else if (plain && (e->tag == NULL) && ((s->numbers & CF_NUMBERS_TEXT) != 0u) &&
                yaml_past_range(e->text, e->n)) {
         cf_value_text(&v, e->text, e->n);
         number = CF_TRUE;
@@ -754,9 +757,9 @@ static cf_bool yaml_handle(yaml_scan* s, const yaml_ev* e) {
    document near SIZE_MAX. */
 static void yaml_budget(yaml_scan* s) {
     s->max_bytes =
-        (s->size > ((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR)
+        (s->size > (((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR))
             ? (size_t)-1
-            : s->size * YAML_ALIAS_BYTES_FACTOR + YAML_ALIAS_BYTES_FLOOR;
+            : ((s->size * YAML_ALIAS_BYTES_FACTOR) + YAML_ALIAS_BYTES_FLOOR);
 }
 
 /* An alias: its anchor's events again, where the alias stands. Each value
@@ -780,7 +783,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
         return yaml_fail_at(s, line, col, CF_REASON_STRUCTURE,
                             "an alias inside the node its anchor names");
     }
-    if (s->replayed + a.count > s->read * YAML_ALIAS_FACTOR + YAML_ALIAS_FLOOR) {
+    if ((s->replayed + a.count) > ((s->read * YAML_ALIAS_FACTOR) + YAML_ALIAS_FLOOR)) {
         return yaml_fail_at(s, line, col, CF_REASON_BUDGET,
                             "aliases expand to far more than the document holds");
     }
@@ -822,7 +825,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
         e.kind  = r.kind;
         e.text  = s->pool + r.text;
         e.n     = r.n;
-        e.tag   = (r.ntag > 0) ? s->pool + r.tag : NULL;
+        e.tag   = (r.ntag > 0) ? (s->pool + r.tag) : NULL;
         e.plain = r.plain ? CF_TRUE : CF_FALSE;
         e.line  = r.line;
         e.col   = r.col;
@@ -838,7 +841,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
 /* A node event from the parser, with the anchor on it if any. */
 static cf_bool yaml_node(yaml_scan* s, const yaml_ev* e, const char* anchor, size_t n) {
     ++s->read;
-    if (anchor != NULL && !yaml_anchor_open(s, e->line, e->col, anchor, n)) {
+    if ((anchor != NULL) && !yaml_anchor_open(s, e->line, e->col, anchor, n)) {
         return CF_FALSE;
     }
     return yaml_handle(s, e);
@@ -855,7 +858,7 @@ static cf_bool yaml_document(yaml_scan* s, unsigned line, unsigned col) {
 /* The end of the stream. Nothing in the file is an empty configuration,
    not an error, which is what an empty INI or TOML file is too. */
 static cf_bool yaml_stream_end(yaml_scan* s, unsigned line, unsigned col) {
-    if (s->depth < 0 && !s->rooted) {
+    if ((s->depth < 0) && !s->rooted) {
         return (s->out->begin_table(s->out->ctx, NULL, 0) && s->out->end(s->out->ctx))
                    ? CF_TRUE
                    : yaml_fail_at(s, line, col, CF_REASON_STORAGE,
@@ -878,11 +881,11 @@ static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* o
     s->numbers = cfi_sink_numbers(out);
     s->size    = in->n;
     yaml_budget(s);
-    s->work =
-        (out->size >= offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work &&
-         out->reserve_work != NULL)
-            ? CF_TRUE
-            : CF_FALSE;
+    s->work = ((out->size >=
+                offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work) &&
+               (out->reserve_work != NULL))
+                  ? CF_TRUE
+                  : CF_FALSE;
 }
 
 /* A node event's common fields: the tag as written, or none. */
@@ -1427,7 +1430,7 @@ static cf_bool yaml_b_node(void* ctx, const cf_yp_node* nd) {
     e.text  = nd->text;
     e.n     = nd->n;
     e.plain = nd->plain;
-    if (kind == YAML_EV_SCALAR && e.tag == NULL && !e.plain) {
+    if ((kind == YAML_EV_SCALAR) && (e.tag == NULL) && !e.plain) {
         e.tag = "!"; /* a quoted or block scalar's non-specific tag: text */
     }
     return yaml_node((yaml_scan*)ctx, &e, nd->anchor, nd->alen);

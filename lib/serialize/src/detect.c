@@ -108,7 +108,7 @@ static char* trial_reserve_text(void* ctx, size_t n) {
         char*  text;
 
         while (cap < n) {
-            if (cap > (size_t)-1 / 2) {
+            if (cap > ((size_t)-1 / 2)) {
                 cap = n;
                 break;
             }
@@ -150,7 +150,7 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
     sink.ctx          = &t;
     sink.reserve_text = trial_reserve_text;
     sink.reserve_work = trial_reserve_work;
-    if (!cfi_codec_decode_raw(c, in, &sink, &err) || t.keyed == 0) {
+    if (!cfi_codec_decode_raw(c, in, &sink, &err) || (t.keyed == 0)) {
         return CF_FALSE;
     }
     *h1 = t.h1;
@@ -165,7 +165,8 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
 static const char* const look_orders[][CF_DETECT_LOOK_FORMATS] = CF_DETECT_LOOK_ORDERS;
 
 static cf_bool is_space(char c) {
-    return (c == ' ' || c == '\t' || c == '\r' || c == '\n') ? CF_TRUE : CF_FALSE;
+    return ((c == ' ') || (c == '\t') || (c == '\r') || (c == '\n')) ? CF_TRUE
+                                                                     : CF_FALSE;
 }
 
 /* Which of look_orders the first bytes suggest. */
@@ -177,12 +178,12 @@ static int look_at(const char* p, size_t n) {
        asked before the byte order mark and the blanks, which are text's. */
     if (n >= 1) {
         unsigned char b = (unsigned char)p[0];
-        if ((b >= 0xA0 && b <= 0xBB) || b == 0xBF) {
+        if (((b >= 0xA0) && (b <= 0xBB)) || (b == 0xBF)) {
             return 4;
         }
     }
-    if (n >= 3 && (unsigned char)p[0] == 0xD9 && (unsigned char)p[1] == 0xD9 &&
-        (unsigned char)p[2] == 0xF7) {
+    if ((n >= 3) && ((unsigned char)p[0] == 0xD9) && ((unsigned char)p[1] == 0xD9) &&
+        ((unsigned char)p[2] == 0xF7)) {
         return 4;
     }
     /* Smile's header, whose flags are a control byte: YAML's ":)" has text there. */
@@ -204,16 +205,16 @@ static int look_at(const char* p, size_t n) {
     if ((n >= 4u) && (memcmp(p, "Obj\1", 4u) == 0)) {
         return 8;
     }
-    if (n >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB &&
-        (unsigned char)p[2] == 0xBF) {
+    if ((n >= 3) && ((unsigned char)p[0] == 0xEF) && ((unsigned char)p[1] == 0xBB) &&
+        ((unsigned char)p[2] == 0xBF)) {
         i = 3;
     }
     for (;;) {
-        while (i < n && is_space(p[i])) {
+        while ((i < n) && is_space(p[i])) {
             ++i;
         }
-        if (i < n && (p[i] == '#' || p[i] == ';')) { /* a comment line */
-            while (i < n && p[i] != '\n') {
+        if ((i < n) && ((p[i] == '#') || (p[i] == ';'))) { /* a comment line */
+            while ((i < n) && (p[i] != '\n')) {
                 ++i;
             }
             continue;
@@ -231,16 +232,17 @@ static int look_at(const char* p, size_t n) {
     }
     if (p[i] == '[') {
         ++i;
-        while (i < n && (p[i] == ' ' || p[i] == '\t')) {
+        while ((i < n) && ((p[i] == ' ') || (p[i] == '\t'))) {
             ++i;
         }
-        if (i < n && (p[i] == '"' || p[i] == '[' || p[i] == '{' || p[i] == '-' ||
-                      p[i] == ']' || (p[i] >= '0' && p[i] <= '9'))) {
+        if ((i < n) &&
+            ((p[i] == '"') || (p[i] == '[') || (p[i] == '{') || (p[i] == '-') ||
+             (p[i] == ']') || ((p[i] >= '0') && (p[i] <= '9')))) {
             return 0;
         }
         return 2;
     }
-    for (; i < n && p[i] != '\n'; ++i) {
+    for (; (i < n) && (p[i] != '\n'); ++i) {
         if (p[i] == '=') {
             return 2;
         }
@@ -254,8 +256,9 @@ static int look_at(const char* p, size_t n) {
 /* YAML and INI accept the most, so they are only taken when nothing
    stricter reads the bytes and they agree with each other. */
 static cf_bool is_loose(const cf_codec* c) {
-    return (c == cf_codec_by_name("yaml") || c == cf_codec_by_name("ini")) ? CF_TRUE
-                                                                           : CF_FALSE;
+    return ((c == cf_codec_by_name("yaml")) || (c == cf_codec_by_name("ini")))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
@@ -291,7 +294,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
 
     /* The content: the builder's own, then the built-in ones as the first
        bytes order them. Properties never, and so not listed. */
-    if (in->p == NULL || in->n == 0) {
+    if ((in->p == NULL) || (in->n == 0)) {
         return NULL;
     }
     if (ar == NULL) {
@@ -310,8 +313,8 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     }
     /* A codec of the builder's own that is named only (D-92) is not
        guessed at: a layout reads bytes nothing else would refuse. */
-    for (i = 0; own != NULL && i < nown; ++i) {
-        if (cf_codec_can_read(own[i]) && (own[i]->caps & CF_CODEC_NAMED_ONLY) == 0) {
+    for (i = 0; (own != NULL) && (i < nown); ++i) {
+        if (cf_codec_can_read(own[i]) && ((own[i]->caps & CF_CODEC_NAMED_ONLY) == 0)) {
             order[n++] = own[i];
         }
     }
@@ -330,7 +333,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
         if (!trial_read(order[i], in, ar, &h1, &h2)) {
             continue;
         }
-        if (i < nown || !is_loose(order[i])) {
+        if ((i < nown) || !is_loose(order[i])) {
             d->how = CF_DETECT_CONTENT;
             return order[i];
         }
@@ -338,7 +341,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
             loose = order[i];
             l1    = h1;
             l2    = h2;
-        } else if (h1 != l1 || h2 != l2) {
+        } else if ((h1 != l1) || (h2 != l2)) {
             d->first  = loose;
             d->second = order[i];
             return NULL;
@@ -420,14 +423,14 @@ static const cf_codec* inspect_blob(const cf_blob* blob, const char* path,
         }
     } else {
         const char* hinted = cf_format_of_path(path);
-        if (hinted != NULL && cf_codec_by_path(path) == NULL) {
+        if ((hinted != NULL) && (cf_codec_by_path(path) == NULL)) {
             (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                                "format '%s' is not compiled into this build", hinted);
             return NULL;
         }
         codec = cf_codec_detect(NULL, 0, blob, path, scratch, how);
         if (codec == NULL) {
-            if (how->first != NULL && how->second != NULL) {
+            if ((how->first != NULL) && (how->second != NULL)) {
                 (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                                    "ambiguous format: %s and %s; specify a format",
                                    how->first->name, how->second->name);
@@ -437,7 +440,7 @@ static const cf_codec* inspect_blob(const cf_blob* blob, const char* path,
             }
         }
     }
-    if (codec != NULL && !cf_codec_can_read(codec)) {
+    if ((codec != NULL) && !cf_codec_can_read(codec)) {
         (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                            "format '%s' cannot be read", codec->name);
         return NULL;
@@ -452,11 +455,11 @@ static const cf_codec* run_file_inspection(const char* path, const char* format,
     cf_blob         blob;
     cf_arena*       scratch;
     const cf_codec* codec = NULL;
-    cf_detect*      how   = out != NULL ? out : &local;
+    cf_detect*      how   = (out != NULL) ? out : &local;
 
     memset(how, 0, sizeof *how);
     cf_error_clear(err);
-    if (path == NULL || *path == '\0') {
+    if ((path == NULL) || (*path == '\0')) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to read");
         return NULL;
     }
@@ -467,7 +470,8 @@ static const cf_codec* run_file_inspection(const char* path, const char* format,
     }
     if (cf_blob_file(&blob, scratch, path, err)) {
         codec = inspect_blob(&blob, path, format, scratch, how, err);
-        if (codec != NULL && validate && !cf_codec_check(codec, &blob, scratch, err)) {
+        if ((codec != NULL) && validate &&
+            !cf_codec_check(codec, &blob, scratch, err)) {
             codec = NULL;
         }
     }
@@ -482,6 +486,6 @@ const cf_codec* cf_inspect_file(const char* path, const char* format, cf_detect*
 
 cf_bool cf_check_file(const char* path, const char* format, cf_detect* how,
                       cf_error* err) {
-    return run_file_inspection(path, format, how, err, CF_TRUE) != NULL ? CF_TRUE
-                                                                        : CF_FALSE;
+    return (run_file_inspection(path, format, how, err, CF_TRUE) != NULL) ? CF_TRUE
+                                                                          : CF_FALSE;
 }

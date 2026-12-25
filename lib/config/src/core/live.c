@@ -120,7 +120,7 @@ static cf_bool live_enter(cf_live* l, const char* what, const char* missing,
 
     if (l == NULL) {
         (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to %s",
-                           missing != NULL ? missing : what);
+                           (missing != NULL) ? missing : what);
     } else if (cf_ref_inc(&l->driving) != 1) {
         (void)cf_ref_dec(&l->driving);
         (void)cf_error_set(
@@ -150,8 +150,8 @@ static void live_release(cf_live* l, void* p) {
  * ------------------------------------------------------------------ */
 
 static cf_bool live_member(const cf_entry* e, const char* root, size_t n) {
-    return e != NULL && e->keylen > n + 1 && e->key[n] == '.' &&
-           memcmp(e->key, root, n) == 0;
+    return (e != NULL) && (e->keylen > (n + 1)) && (e->key[n] == '.') &&
+           (memcmp(e->key, root, n) == 0);
 }
 
 /* Whether a member that needs a restart is in the lists at root[0, n) of `a`
@@ -248,7 +248,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
                     continue;
                 }
                 now = cf_ks_get(cf_keys(next), e->key, e->keylen);
-                if (now == NULL || !cf_value_equal(&e->selected->value, now)) {
+                if ((now == NULL) || !cf_value_equal(&e->selected->value, now)) {
                     changed = CF_TRUE;
                     break;
                 }
@@ -257,7 +257,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
                 for (j = first; live_member((e = cf_ks_at(old, j)), d->key, klen);
                      ++j) {
                     if (e->selected != NULL) {
-                        if (keys != NULL && n < cap) {
+                        if ((keys != NULL) && (n < cap)) {
                             keys[n] = e->key;
                         }
                         ++n;
@@ -268,10 +268,10 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
         }
         was = cf_ks_get(cf_keys(running), d->key, klen);
         now = cf_ks_get(cf_keys(next), d->key, klen);
-        if (was == NULL || (now != NULL && cf_value_equal(was, now))) {
+        if ((was == NULL) || ((now != NULL) && cf_value_equal(was, now))) {
             continue;
         }
-        if (keys != NULL && n < cap) {
+        if ((keys != NULL) && (n < cap)) {
             keys[n] = d->key;
         }
         ++n;
@@ -325,7 +325,7 @@ static cf_config* live_keep(cf_live* l, const cf_config* running, cf_config* nex
     }
     ar   = cf_arena_new(l->a, 0);
     keys = (ar != NULL) ? (const char**)cf_arena_alloc(ar, n * sizeof *keys) : NULL;
-    if (keys == NULL || live_pins(running, next, keys, n) != n) {
+    if ((keys == NULL) || (live_pins(running, next, keys, n) != n)) {
         cf_arena_free(ar);
         cf_config_free(next);
         cf_error_set(err, CF_E_MEMORY, NULL, NULL,
@@ -360,7 +360,7 @@ static cf_config* live_build(cf_live* l, const cf_config* running, char** list,
     *list     = NULL;
     *list_len = 0;
     b         = l->build(l->build_user);
-    if (b != NULL && l->log != NULL) {
+    if ((b != NULL) && (l->log != NULL)) {
         cf_builder_log(b, l->log, l->log_user, l->log_min);
     }
     if (b == NULL) {
@@ -427,7 +427,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
     cf_config* old;
     char*      old_list;
     size_t     old_len;
-    cf_bool    keep = (!quiet && l->probation > 0) ? CF_TRUE : CF_FALSE;
+    cf_bool    keep = (!quiet && (l->probation > 0)) ? CF_TRUE : CF_FALSE;
     cf_u64     gen;
 
     live_lock(l);
@@ -455,7 +455,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
             l->swapped(l->swapped_user, gen, old, next);
         }
     }
-    if (keep && l->kept == NULL) {
+    if (keep && (l->kept == NULL)) {
         l->kept              = old;
         l->kept_restarts     = old_list;
         l->kept_restarts_len = old_len;
@@ -479,7 +479,7 @@ static void live_drop_pending(cf_live* l) {
 
 /* The first entry at or after `i` that has a value, or the count. */
 static size_t live_next_value(const cf_keyspace* ks, size_t i) {
-    while (i < cf_ks_count(ks) && cf_ks_at(ks, i)->selected == NULL) {
+    while ((i < cf_ks_count(ks)) && (cf_ks_at(ks, i)->selected == NULL)) {
         ++i;
     }
     return i;
@@ -497,8 +497,9 @@ static cf_bool live_same_value(const cf_value* a, const cf_value* b) {
         return cf_value_equal(a, b);
     }
     n = cf_value_to_text(a, x, sizeof x);
-    return (cf_value_to_text(b, y, sizeof y) == n && memcmp(x, y, n) == 0) ? CF_TRUE
-                                                                           : CF_FALSE;
+    return ((cf_value_to_text(b, y, sizeof y) == n) && (memcmp(x, y, n) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* Whether two snapshots hold the same values: the same keys, each with the
@@ -510,18 +511,18 @@ static cf_bool live_same_values(const cf_config* a, const cf_config* b) {
     size_t             i = live_next_value(x, 0);
     size_t             j = live_next_value(y, 0);
 
-    while (i < cf_ks_count(x) && j < cf_ks_count(y)) {
+    while ((i < cf_ks_count(x)) && (j < cf_ks_count(y))) {
         const cf_entry* e = cf_ks_at(x, i);
         const cf_entry* f = cf_ks_at(y, j);
 
-        if (cf_key_cmp(e->key, e->keylen, f->key, f->keylen) != 0 ||
+        if ((cf_key_cmp(e->key, e->keylen, f->key, f->keylen) != 0) ||
             !live_same_value(&e->selected->value, &f->selected->value)) {
             return CF_FALSE;
         }
         i = live_next_value(x, i + 1);
         j = live_next_value(y, j + 1);
     }
-    return (i == cf_ks_count(x) && j == cf_ks_count(y)) ? CF_TRUE : CF_FALSE;
+    return ((i == cf_ks_count(x)) && (j == cf_ks_count(y))) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
@@ -544,8 +545,8 @@ static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
             return CF_LIVE_UNCHANGED;
         }
     }
-    if (live_same_values(next, l->current) && list_len == l->restarts_len &&
-        (list_len == 0 || memcmp(list, l->restarts, list_len) == 0)) {
+    if (live_same_values(next, l->current) && (list_len == l->restarts_len) &&
+        ((list_len == 0) || (memcmp(list, l->restarts, list_len) == 0))) {
         live_drop_pending(l);
         live_swap(l, next, list, list_len, CF_TRUE);
         return CF_LIVE_UNCHANGED;
@@ -567,7 +568,7 @@ static void live_event(const cf_live* l, cf_log_level level, const char* event,
                        const char* message) {
     cf_log_event e;
 
-    if (l->log == NULL || level < l->log_min) {
+    if ((l->log == NULL) || (level < l->log_min)) {
         return;
     }
     e.size        = sizeof e;
@@ -634,7 +635,7 @@ static void live_log_changes(const cf_live* l, const cf_config* old,
                              const cf_config* next) {
     live_changed c;
 
-    if (l->log == NULL || l->log_min > CF_LOG_DEBUG) {
+    if ((l->log == NULL) || (l->log_min > CF_LOG_DEBUG)) {
         return;
     }
     c.l    = l;
@@ -649,7 +650,7 @@ static void live_log_restarts(const cf_live* l) {
     char        key[CF_KEY_MAX];
     const char* p = l->restarts;
 
-    while (p != NULL && *p != '\0') {
+    while ((p != NULL) && (*p != '\0')) {
         size_t      n;
         const char* nl;
         nl = strchr(p, '\n');
@@ -662,7 +663,7 @@ static void live_log_restarts(const cf_live* l) {
         cf_fmt(msg, sizeof msg,
                "'%s' changed and keeps its running value until a restart", key);
         live_log(l, CF_LOG_WARN, "restart-pending", CF_OK, key, msg);
-        p = (nl != NULL) ? nl + 1 : NULL;
+        p = (nl != NULL) ? (nl + 1) : NULL;
     }
 }
 
@@ -739,7 +740,7 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
     live_watch(l);
     cf_fmt(msg, sizeof msg, "generation %U serving the snapshot before: %s",
            l->generation,
-           (reason != NULL && reason[0] != '\0') ? reason : "rolled back");
+           ((reason != NULL) && (reason[0] != '\0')) ? reason : "rolled back");
     live_log(l, CF_LOG_WARN, "reload-rolled-back", CF_OK, NULL, msg);
     if (l->swapped != NULL) {
         l->swapped(l->swapped_user, gen, from, l->current);
@@ -768,7 +769,7 @@ static cf_live_result live_probation(cf_live* l, cf_error* err) {
         cf_config_free(c);
         if (!ok) {
             cf_live_result r = live_rollback(
-                l, why.message[0] != '\0' ? why.message : "unhealthy", err);
+                l, (why.message[0] != '\0') ? why.message : "unhealthy", err);
             cf_error_clear(&why);
             return r;
         }
@@ -833,7 +834,7 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
     cf_live_mode        mode;
     cf_live_build_fn    build;
 
-    if (o == NULL || o->size < LIVE_OPTIONS_SIZE_1_0) {
+    if ((o == NULL) || (o->size < LIVE_OPTIONS_SIZE_1_0)) {
         cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                      "no reload options, or options without CF_LIVE_OPTIONS_INIT");
         return NULL;
@@ -844,13 +845,14 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
     if (a == NULL) {
         a = cf_default_allocator();
     }
-    if (build == NULL || a == NULL) {
+    if ((build == NULL) || (a == NULL)) {
         cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s",
                      (build == NULL) ? "no build function to reload with"
                                      : "no allocator for the reloads");
         return NULL;
     }
-    if (mode != CF_LIVE_MANUAL && mode != CF_LIVE_APPROVE && mode != CF_LIVE_AUTO) {
+    if ((mode != CF_LIVE_MANUAL) && (mode != CF_LIVE_APPROVE) &&
+        (mode != CF_LIVE_AUTO)) {
         cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%d is not a reload mode",
                      (int)mode);
         return NULL;
@@ -988,7 +990,7 @@ const cf_config* cf_live_reader_get(cf_live_reader* r) {
     /* The one shared access while nothing changed: a load. A change
        after it leaves `held` valid (the reader owns it) and is seen at
        the next call, which is all "borrowed until the next call" asks. */
-    if (r->held != NULL && cf_ref_get(&r->l->epoch) == r->epoch) {
+    if ((r->held != NULL) && (cf_ref_get(&r->l->epoch) == r->epoch)) {
         return r->held;
     }
     next = live_get_epoch(r->l, &r->epoch, &r->gen);
@@ -998,7 +1000,7 @@ const cf_config* cf_live_reader_get(cf_live_reader* r) {
 }
 
 cf_u64 cf_live_reader_generation(const cf_live_reader* r) {
-    return (r == NULL || r->held == NULL) ? 0u : r->gen;
+    return ((r == NULL) || (r->held == NULL)) ? 0u : r->gen;
 }
 
 void cf_live_reader_release(cf_live_reader* r) {
@@ -1132,7 +1134,7 @@ static cf_live_result live_edit(cf_live* l, cf_edit* e, const char* note,
     } else {
         live_log(l, CF_LOG_ERROR, "edit-refused",
                  (err != NULL) ? (cf_code)err->code : CF_E_POLICY,
-                 (err != NULL && err->key[0] != 0) ? err->key : NULL,
+                 ((err != NULL) && (err->key[0] != 0)) ? err->key : NULL,
                  (err != NULL) ? err->message : "an edit was refused");
     }
     return r;
@@ -1152,7 +1154,8 @@ static cf_live_result live_drive(cf_live* l, live_operation op, long timeout_ms,
         switch (op) {
         case LIVE_WAIT:
         case LIVE_POLL:
-            if (op == LIVE_WAIT && l->watcher != NULL && l->mode != CF_LIVE_MANUAL) {
+            if ((op == LIVE_WAIT) && (l->watcher != NULL) &&
+                (l->mode != CF_LIVE_MANUAL)) {
                 (void)cf_watcher_wait(l->watcher, timeout_ms);
             }
             r = live_poll_body(l, err);
@@ -1213,7 +1216,7 @@ cf_live_result cf_live_rollback(cf_live* l, const char* reason, cf_error* err) {
 }
 
 cf_bool cf_live_confirm(cf_live* l) {
-    return live_drive(l, LIVE_CONFIRM, 0L, NULL, NULL, NULL) == CF_LIVE_SWAPPED
+    return (live_drive(l, LIVE_CONFIRM, 0L, NULL, NULL, NULL) == CF_LIVE_SWAPPED)
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -1237,7 +1240,7 @@ cf_live_result cf_live_commit(cf_live* l, cf_edit* e, const char* note, cf_error
 cf_bool cf_live_status_get(cf_live* l, cf_live_status* out) {
     size_t n;
 
-    if (l == NULL || out == NULL || out->size < LIVE_STATUS_SIZE_1_0) {
+    if ((l == NULL) || (out == NULL) || (out->size < LIVE_STATUS_SIZE_1_0)) {
         return CF_FALSE;
     }
     n = (out->size < sizeof *out) ? out->size : sizeof *out;
@@ -1261,7 +1264,7 @@ cf_bool cf_live_last_error(cf_live* l, cf_error* err) {
         cf_error_copy(err, &l->last_error);
     }
     live_unlock(l);
-    if (!failed && err != NULL) {
+    if (!failed && (err != NULL)) {
         cf_error_clear(err);
     }
     return failed;
@@ -1277,15 +1280,15 @@ cf_u64 cf_live_generation(cf_live* l) {
 size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap) {
     size_t n;
 
-    if (l == NULL || l->restarts == NULL) {
-        if (buf != NULL && cap > 0) {
+    if ((l == NULL) || (l->restarts == NULL)) {
+        if ((buf != NULL) && (cap > 0)) {
             buf[0] = '\0';
         }
         return 0;
     }
     n = l->restarts_len;
-    if (buf != NULL && cap > 0) {
-        size_t k = (n < cap - 1) ? n : cap - 1;
+    if ((buf != NULL) && (cap > 0)) {
+        size_t k = (n < (cap - 1)) ? n : (cap - 1);
         memcpy(buf, l->restarts, k);
         buf[k] = '\0';
     }

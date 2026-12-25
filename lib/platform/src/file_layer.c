@@ -75,7 +75,7 @@ cf_bool cf_file_sync_directory(const char* dir, cf_error* err) {
     char why[128];
 
     cf_error_clear(err);
-    if (dir == NULL || dir[0] == '\0') {
+    if ((dir == NULL) || (dir[0] == '\0')) {
         return cf_error_set(err, CF_E_SOURCE, NULL, dir, "no directory to sync");
     }
     if (cf_platform_write_steps() == 0u) {
@@ -106,7 +106,7 @@ static cf_bool file_dot_name(const char* path, const char* tag, const char* num,
                              char* out, size_t cap) {
     size_t len, cut = 0, i, n = 0, base, tl = strlen(tag), nl = 0;
 
-    if (path == NULL || out == NULL) {
+    if ((path == NULL) || (out == NULL)) {
         return CF_FALSE;
     }
     if (num != NULL) {
@@ -123,7 +123,7 @@ static cf_bool file_dot_name(const char* path, const char* tag, const char* num,
         return CF_FALSE;
     }
     /* the directory, ".", the name, the tag, the digits, the NUL */
-    if (cut + 1u + base + tl + nl + 1u > cap) {
+    if ((cut + 1u + base + tl + nl + 1u) > cap) {
         return CF_FALSE;
     }
     (void)memcpy(out, path, cut);
@@ -170,7 +170,7 @@ static cf_bool file_available(const char* path, cf_error* err) {
 
 cf_bool cf_file_replace(const char* path, const void* data, size_t size,
                         const cf_file_options* o, cf_error* err) {
-    return cf_platform_write_file_with(path, data, size, o, 0u, NULL, NULL, err) == 1
+    return (cf_platform_write_file_with(path, data, size, o, 0u, NULL, NULL, err) == 1)
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -200,7 +200,7 @@ cf_bool cfi_file_holds(const char* path, const void* expect, size_t size) {
     if (f == NULL) {
         return CF_FALSE;
     }
-    while (same && done < size) {
+    while (same && (done < size)) {
         size_t want = size - done;
         size_t got;
 
@@ -208,14 +208,14 @@ cf_bool cfi_file_holds(const char* path, const void* expect, size_t size) {
             want = sizeof buf;
         }
         got = fread(buf, 1u, want, f);
-        if (got != want || memcmp(buf, (const char*)expect + done, got) != 0) {
+        if ((got != want) || (memcmp(buf, (const char*)expect + done, got) != 0)) {
             same = 0;
         }
         done += got;
     }
     /* one byte more than `size` and the file is longer; a read error is no
        answer either */
-    if (same && (fread(buf, 1u, 1u, f) != 0u || ferror(f) != 0)) {
+    if (same && ((fread(buf, 1u, 1u, f) != 0u) || (ferror(f) != 0))) {
         same = 0;
     }
     (void)fclose(f);
@@ -338,8 +338,8 @@ static cf_bool writer_sync(cf_file_writer* w, cf_error* err) {
 
 /* The bytes of a write that count toward the next sync, without wrapping. */
 static void writer_count(cf_file_writer* w, size_t n) {
-    if ((size_t)(ULONG_MAX - w->pending) < n) {
-        w->pending = ULONG_MAX;
+    if ((size_t)(((ULONG_MAX)) - w->pending) < n) {
+        w->pending = ((ULONG_MAX));
     } else {
         w->pending += (unsigned long)n;
     }
@@ -356,7 +356,7 @@ cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o,
     if (!file_available(path, err)) {
         return NULL;
     }
-    if (path == NULL || path[0] == '\0') {
+    if ((path == NULL) || (path[0] == '\0')) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to write");
         return NULL;
     }
@@ -371,8 +371,8 @@ cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o,
     if (r.sync == CF_SYNC_DEFAULT) {
         r.sync = CF_SYNC_PLATFORM;
     }
-    if (r.sync == CF_SYNC_EVERY && r.sync_ms != 0UL &&
-        cf_platform_now_ms() == (unsigned long)-1) {
+    if ((r.sync == CF_SYNC_EVERY) && (r.sync_ms != 0UL) &&
+        (cf_platform_now_ms() == (unsigned long)-1)) {
         (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                            "this platform has no clock for sync_ms");
         return NULL;
@@ -403,7 +403,7 @@ cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o,
     }
 
     if (r.buffering != CF_BUF_PLATFORM) {
-        size_t want = r.buffer_size != 0u ? r.buffer_size : (size_t)BUFSIZ;
+        size_t want = (r.buffer_size != 0u) ? r.buffer_size : (size_t)BUFSIZ;
         int    mode = _IOFBF;
         if (r.buffering == CF_BUF_LINE) {
             mode = _IOLBF;
@@ -411,7 +411,7 @@ cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o,
             mode = _IONBF;
             want = 0u;
         }
-        if (want != 0u && r.buffer_size != 0u) {
+        if ((want != 0u) && (r.buffer_size != 0u)) {
             w->buf = (char*)a->alloc(a->ctx, want);
             if (w->buf == NULL) {
                 (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
@@ -443,10 +443,10 @@ cf_bool cf_file_writer_write(cf_file_writer* w, const void* data, size_t size,
     if (!file_available(NULL, err) || !writer_arg(w, err)) {
         return CF_FALSE;
     }
-    if (data == NULL && size > 0u) {
+    if ((data == NULL) && (size > 0u)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, w->path, "no file to write");
     }
-    if (size > 0u && fwrite(data, 1u, size, (FILE*)w->fp) != size) {
+    if ((size > 0u) && (fwrite(data, 1u, size, (FILE*)w->fp) != size)) {
         return cfi_file_fail(err, w->path, cfi_file_why_stdio(why, sizeof why));
     }
     writer_count(w, size);
@@ -454,8 +454,9 @@ cf_bool cf_file_writer_write(cf_file_writer* w, const void* data, size_t size,
         due = CF_TRUE;
     } else if (w->sync == CF_SYNC_EVERY) {
         /* Either trigger: the bytes written since the last sync, or the time. */
-        due = ((w->sync_bytes != 0UL && w->pending >= w->sync_bytes) ||
-               (w->sync_ms != 0UL && cf_platform_now_ms() - w->last_ms >= w->sync_ms))
+        due = (((w->sync_bytes != 0UL) && (w->pending >= w->sync_bytes)) ||
+               ((w->sync_ms != 0UL) &&
+                ((cf_platform_now_ms() - w->last_ms) >= w->sync_ms)))
                   ? CF_TRUE
                   : CF_FALSE;
     }
@@ -484,7 +485,7 @@ cf_bool cf_file_writer_sync(cf_file_writer* w, cf_error* err) {
 }
 
 unsigned long cf_platform_writer_syncs(const cf_file_writer* w) {
-    return w != NULL ? w->syncs : 0UL;
+    return (w != NULL) ? w->syncs : 0UL;
 }
 
 cf_bool cf_platform_writer_close_counted(cf_file_writer* w, unsigned long* syncs,
@@ -502,10 +503,11 @@ cf_bool cf_platform_writer_close_counted(cf_file_writer* w, unsigned long* syncs
     if (w == NULL) {
         return CF_TRUE;
     }
-    if (w->sync == CF_SYNC_COMMIT || (w->sync == CF_SYNC_EVERY && w->pending > 0UL)) {
+    if ((w->sync == CF_SYNC_COMMIT) ||
+        ((w->sync == CF_SYNC_EVERY) && (w->pending > 0UL))) {
         ok = writer_sync(w, err);
     }
-    if (fclose((FILE*)w->fp) != 0 && ok) {
+    if ((fclose((FILE*)w->fp) != 0) && ok) {
         ok = cfi_file_fail(err, w->path, cfi_file_why_stdio(why, sizeof why));
     }
     if (syncs != NULL) {

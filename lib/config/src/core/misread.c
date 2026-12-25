@@ -31,8 +31,8 @@ static cf_bool slot_ready(const cf_misread_slot* s) {
 
 static cf_bool same(const cf_misread_slot* s, unsigned kind, unsigned wanted,
                     const char* key, size_t keylen) {
-    return (s->kind == kind && s->wanted == wanted && strlen(s->key) == keylen &&
-            memcmp(s->key, key, keylen) == 0)
+    return ((s->kind == kind) && (s->wanted == wanted) && (strlen(s->key) == keylen) &&
+            (memcmp(s->key, key, keylen) == 0))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -89,10 +89,10 @@ void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
     size_t           n, i;
     cf_misread_slot* s;
 
-    if (log == NULL || key == NULL) {
+    if ((log == NULL) || (key == NULL)) {
         return;
     }
-    if (keylen > CF_KEY_MAX - 1) {
+    if (keylen > (CF_KEY_MAX - 1)) {
         keylen = CF_KEY_MAX - 1;
     }
     n = claimed(log);

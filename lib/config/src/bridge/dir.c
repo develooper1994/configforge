@@ -328,8 +328,9 @@ cf_bool cf_source_dir(cf_source* s, const char* name, int rank, const char* path
                       size_t state_size) {
     dir_state* st = (dir_state*)state;
 
-    if (s == NULL || path == NULL || st == NULL || state_size < sizeof(dir_state) ||
-        (flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST) {
+    if ((s == NULL) || (path == NULL) || (st == NULL) ||
+        (state_size < sizeof(dir_state)) ||
+        ((flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST)) {
         return CF_FALSE;
     }
     memset(st, 0, sizeof *st);
@@ -349,7 +350,7 @@ cf_bool cf_source_dir(cf_source* s, const char* name, int rank, const char* path
 const cf_error* cf_source_dir_error(const cf_source* s) {
     const dir_state* st;
 
-    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const dir_state*)s->ext;
@@ -360,7 +361,7 @@ void cf_source_dir_codecs(cf_source* s, const struct cf_codec* const* codecs,
                           size_t n) {
     dir_state* st;
 
-    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
         return;
     }
     st          = (dir_state*)s->ext;
@@ -372,7 +373,7 @@ void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list
                              size_t n) {
     dir_state* st;
 
-    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
         return;
     }
     st                 = (dir_state*)s->ext;
