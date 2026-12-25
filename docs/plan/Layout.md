@@ -7,13 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.8.0} **what is left of the cards of 2026-12-25**, in this order:
-   * Y-67, `$ref`, `uniqueItems` and `multipleOf` in a contract;
-   * Y-68, a contract for tables whose names the user picks: the largest, last.
-
-   These came out of a comparison with fifteen other libraries, feature by
-   feature (2026-12-25). What it also found is the next version's.
-* 2.9.0, in this order: Y-69 and Y-70, a map of structs in the program's own
+1. {2.9.0}, in this order: Y-69 and Y-70, a map of structs in the program's own
   struct, Y-71, one under a key, Y-72, one table of a file, Y-73, a path
   relative to its file, Y-74, arguments and letters of the command line, Y-75,
   commands, Y-76, a program's struct written back, Y-77, a search up to the project's

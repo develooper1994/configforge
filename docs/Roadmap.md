@@ -1359,9 +1359,9 @@ The order and its reasons are in [Layout](plan/Layout.md).
   (Y-65).
 * ✅ **A text in a contract has a format** (Y-66).
 * ✅ **`$ref`, `uniqueItems` and `multipleOf` in a contract**
-  ([Y-67](plan/Y-asked.md#y-67)).
+  (Y-67).
 * ✅ **A contract for tables whose names the user picks**
-  ([Y-68](plan/Y-asked.md#y-68)).
+  (Y-68).
 * ✅ **Whole libraries compared** (P-18a,
   P-18b).
 
@@ -1374,35 +1374,35 @@ node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the m
 useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
 
 * ✅ **A map of structs in the program's own struct**, C and C++
-  ([Y-69](plan/Y-asked.md#y-69)).
+  (Y-69).
 * ✅ **The same in Go, Python, Rust and .NET, and in what `gen` writes**
-  ([Y-70](plan/Y-asked.md#y-70)).
+  (Y-70).
 * ✅ **A struct read under a prefix**: one table of fields for `cache.a` and
-  `cache.b` ([Y-71](plan/Y-asked.md#y-71)).
+  `cache.b` (Y-71).
 * ✅ **A part of a file as a source, and a file under a key**: `[tool.myapp]`
-  of a shared file ([Y-72](plan/Y-asked.md#y-72)).
+  of a shared file (Y-72).
 * ✅ **A path relative to the file that gives it**
-  ([Y-73](plan/Y-asked.md#y-73)).
+  (Y-73).
 * ✅ **Positional arguments, `-vvv` and `-abc`** where the contract says which
-  letters are flags ([Y-74](plan/Y-asked.md#y-74)).
-* ✅ **Subcommands**, each with its keys ([Y-75](plan/Y-asked.md#y-75)).
-* ✅ **A program's struct written back** ([Y-76](plan/Y-asked.md#y-76)).
+  letters are flags (Y-74).
+* ✅ **Subcommands**, each with its keys (Y-75).
+* ✅ **A program's struct written back** (Y-76).
 * ✅ **A search up to the project's root**, asked for by the program
-  (cosmiconfig) ([Y-77](plan/Y-asked.md#y-77)).
+  (cosmiconfig) (Y-77).
 * ✅ **A fallback in a reference**, `${key:-value}` (SmallRye)
-  ([Y-78](plan/Y-asked.md#y-78)).
+  (Y-78).
 * ✅ **A function of the program's that decodes one value**, an encrypted one in a
-  readable file (SmallRye) ([Y-79](plan/Y-asked.md#y-79)).
+  readable file (SmallRye) (Y-79).
 * ✅ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups)
-  ([Y-81](plan/Y-asked.md#y-81)).
+  (Y-81).
 * ✅ **Sections for one profile inside a file** (Spring, SmallRye)
-  ([Y-80](plan/Y-asked.md#y-80)).
+  (Y-80).
 * ✅ **Hidden keys and headings in the usage** (clap)
-  ([Y-82](plan/Y-asked.md#y-82)).
+  (Y-82).
 * ✅ **`null` as absence** for a key whose schema allows it: pydantic and serde write
-  such documents ([Y-83](plan/Y-asked.md#y-83)).
+  such documents (Y-83).
 * ✅ **A table that may be null inside a list's table or under a name**, with required
-  keys, and relations within such a table ([Y-84](plan/Y-asked.md#y-84)).
+  keys, and relations within such a table (Y-84).
 
 ## Open decisions
 

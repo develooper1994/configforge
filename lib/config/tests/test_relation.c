@@ -389,14 +389,16 @@ static void test_at_most_one_schema(void) {
     static char          written[4096];
     cf_config*           c = made(
         related(CF_REL_AT_MOST_ONE, "db.url", "db.host", "db.socket", NULL), url, 1);
-    const char* p     = written;
-    size_t      pairs = 0u;
+    size_t n     = (c != NULL) ? cf_schema(c, NULL, written, sizeof written) : 0u;
+    size_t pairs = 0u;
+    size_t i;
 
-    check(c != NULL && cf_schema(c, NULL, written, sizeof written) < sizeof written,
-          "at most one: written");
+    check((n > 0u) && (n < sizeof written), "at most one: written");
     cf_config_free(c);
-    for (p = strstr(p, "\"not\""); p != NULL; p = strstr(p + 1, "\"not\"")) {
-        ++pairs;
+    for (i = 0u; (i + 5u <= n) && (n < sizeof written); ++i) {
+        if (memcmp(written + i, "\"not\"", 5) == 0) {
+            ++pairs;
+        }
     }
     check(pairs == 3u, "at most one: a schema for each pair");
     breaks(from_schema(written), two, 2, says, "at most one: read again, broken");

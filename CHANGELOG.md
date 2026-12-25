@@ -48,7 +48,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - `configforge.hpp`: a `std::vector<std::string>` with the default `cf::own` compiles where `-Wrange-loop-construct` is an error
 
-## 2.8.0 — unreleased
+## 2.8.0 — 2026-12-25
 
 ### Added
 

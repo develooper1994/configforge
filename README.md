@@ -327,7 +327,7 @@ was configured with. `cmake/profiles/` has the files, and
 | `full` | 733.7 KB | Every part that builds on a host with expat, sqlite3, zlib, zstd, liblzma and lz4. |
 | `default` | 689.6 KB | What a plain build gives: the formats that need nothing, reals, threads. |
 | `minimal` | 387.6 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | - | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `misra` | 563.3 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
 | `embedded-json` | 316.4 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
 | `embedded-cbor` | 290.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
 | `server` | 726.2 KB | Every format, XML too, and every source but SQLite and preferences. |
@@ -454,7 +454,7 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_TOML` | the TOML codec | 31.2 KB | 20.3 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 27.0 KB | 18.4 KB |
 | `CF_WITH_SCHEMA` | a JSON Schema read as the contract, cf_defset_schema | 24.6 KB | 17.0 KB |
-| `CF_WITH_PROTOBUF` | the Protocol Buffers codec made from a descriptor set | 18.2 KB | 11.9 KB |
+| `CF_WITH_PROTOBUF` | the Protocol Buffers codec made from a descriptor set | 18.1 KB | 11.9 KB |
 | `CF_WITH_REAL` | floating point and its exact formatter | 16.8 KB | 12.2 KB |
 | `CF_WITH_INCLUDE` | include, import and expressions in a document (CF_EXT_*, .cfx. files) | 15.4 KB | 9.8 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 15.3 KB | 10.4 KB |
