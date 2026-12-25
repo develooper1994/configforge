@@ -11,6 +11,7 @@
 #endif
 
 #include <configforge/cf_platform.h>
+#include <configforge/cf_platform_file.h>
 #include <configforge/configforge.h>
 
 #include <stdio.h>
@@ -81,7 +82,11 @@ static void moving(const char* first, void (*move)(void*), const char* then,
     (void)spill(FIXTURE, first);
     check(cf_file_read_stable(&b, ar, FIXTURE, 3u, move, NULL, &err), what);
     is_text(&b, then, what);
+#if CF_PLATFORM_NONE
+    check(moved == 1u, "a platform that says nothing of a file reads it once");
+#else
     check(moved == 2u, "it was read twice, and no more");
+#endif
     cf_arena_free(ar);
 }
 

@@ -93,7 +93,10 @@ static cf_bool read_stable(cf_blob* b, cf_arena* ar, const char* path,
             if (whole != CF_FALSE) {
                 if (cfi_stamp_same(&in.before, &in.after) != CF_FALSE) {
                     cf_blob_mem(b, in.p, in.n, path);
-                    *got = in.before;
+                    /* By its fields: no byte between them goes into the state. */
+                    got->mtime   = in.before.mtime;
+                    got->size    = in.before.size;
+                    got->present = in.before.present;
                     return CF_TRUE;
                 }
                 continue;

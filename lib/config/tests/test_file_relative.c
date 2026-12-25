@@ -7,6 +7,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 
 #include "cf_test.h"
@@ -149,7 +150,7 @@ static void test_long(void) {
 }
 #endif
 
-#if CF_WITH_DIR
+#if CF_WITH_DIR && !CF_PLATFORM_NONE
 static void test_many(void) {
     cf_builder* b = cf_build(NULL);
     cf_config*  c;
@@ -261,6 +262,8 @@ static void test_schema(void) {
 #endif
 
 int main(void) {
+    /* Used by the formats that are in. */
+    (void)define;
     test_definition();
 #if CF_WITH_JSON && CF_WITH_SCHEMA
     test_schema();
@@ -270,7 +273,7 @@ int main(void) {
 #ifndef _WIN32
     test_long();
 #endif
-#if CF_WITH_DIR
+#if CF_WITH_DIR && !CF_PLATFORM_NONE
     test_many();
 #endif
 #if CF_WITH_INCLUDE

@@ -5,6 +5,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_edit.h"
 #include "configforge/cf_fields.h"
+#include "configforge/cf_platform_file.h"
 #include "cf_test.h"
 
 #include <stdio.h>
@@ -19,7 +20,8 @@
 #define make_dir(p) mkdir(p, 0755)
 #endif
 
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && CF_WITH_MEMBERS
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && CF_WITH_MEMBERS &&            \
+    !CF_PLATFORM_NONE
 
 typedef struct worker {
     char     key[16];
@@ -340,7 +342,8 @@ static void test_path_below(void) {
 #endif
 
 int main(void) {
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && CF_WITH_MEMBERS
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && CF_WITH_MEMBERS &&            \
+    !CF_PLATFORM_NONE
     (void)make_dir("cf_fields_save.d");
     test_list();
     test_deeper();

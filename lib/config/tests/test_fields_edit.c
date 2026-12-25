@@ -4,12 +4,14 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_edit.h"
 #include "configforge/cf_fields.h"
+#include "configforge/cf_platform_file.h"
 #include "cf_test.h"
 
 #include <stdio.h>
 #include <string.h>
 
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK
+/* A build without a platform writes no file. */
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && !CF_PLATFORM_NONE
 
 typedef struct upstream {
     char     host[16];
@@ -332,7 +334,8 @@ static void test_changes(void) {
 #endif
 
 int main(void) {
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK
+/* A build without a platform writes no file. */
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && !CF_PLATFORM_NONE
     test_round("cf_fields_edit.json");
 #if CF_WITH_TOML
     test_round("cf_fields_edit.toml");

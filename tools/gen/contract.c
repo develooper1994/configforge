@@ -1104,8 +1104,12 @@ static const char* gen_mark(const char* p) {
 
 /* What is after such a place: a dot, or the end of the key. */
 static const char* gen_past(const char* mark) {
-    const char* end = (*mark == '<') ? strchr(mark, '>') : mark;
+    const char* end;
 
+    if (*mark != '<') {
+        return &mark[1];
+    }
+    end = strchr(mark, '>');
     return (end != NULL) ? &end[1] : &mark[strlen(mark)];
 }
 

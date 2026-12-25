@@ -1076,12 +1076,12 @@ static const cf_field site_fields[] = {
     CF_FIELD_RULE(site, even),
     CF_FIELD_TEXT(site, tags[0], "opt.tags", NULL),
     CF_FIELD_LIST(site, tags, tags_count)};
-static const cf_field_table site_table     = {CF_FIELDS_OF(site_fields)};
+static const cf_field_table site_table = {CF_FIELDS_OF(site_fields)};
+#if CF_WITH_MEMBERS
 static const cf_field       label_fields[] = {CF_FIELD_NAME(label, name),
                                               CF_FIELD_INT(label, value, "", 9, 0, 99)};
 static const cf_field_table label_table    = {CF_FIELDS_OF(label_fields)};
 
-#if CF_WITH_MEMBERS
 static const cf_field sites_fields[] = {
     CF_FIELD_TABLES(sites, at, at_count, "srv.<site>", site_table),
     CF_FIELD_TABLES(sites, labels, labels_count, "labels.<name>", label_table),
