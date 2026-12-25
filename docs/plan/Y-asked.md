@@ -173,7 +173,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: nothing
 * **size**: small
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (e07df984)
 * **decided**:
   * D-294: a flag of the definition. The value itself is the resolved path, in every language.
 * **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/config.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`, `bindings/`; last the pages.

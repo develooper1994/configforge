@@ -287,7 +287,7 @@ of a card's CI.
 | 4 | [Y-70](plan/Y-asked.md#y-70) Maps of structs in the other languages, and in what `gen` writes | 2.9.0 | large | [Y-69](plan/Y-asked.md#y-69) | done (1e70ae92) |
 | 5 | [Y-71](plan/Y-asked.md#y-71) A program's struct under a key | 2.9.0 | small | nothing | done (9b551791) |
 | 6 | [Y-72](plan/Y-asked.md#y-72) One table of a file as a source, and a file under a key | 2.9.0 | medium | nothing | done (390ac3cc) |
-| 7 | [Y-73](plan/Y-asked.md#y-73) A path relative to the file that gives it | 2.9.0 | small | nothing | open |
+| 7 | [Y-73](plan/Y-asked.md#y-73) A path relative to the file that gives it | 2.9.0 | small | nothing | done (e07df984) |
 | 8 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
 | 9 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 10 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
