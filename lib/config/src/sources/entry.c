@@ -428,7 +428,7 @@ cf_bool cfi_lex_env(char* const* environment, const cf_keymap* map,
             at[namelen] = '\0';
         } else {
             (void)memcpy(at, line, sizeof at - 4u);
-            (void)memcpy(at + sizeof at - 4, "...", 4);
+            (void)memcpy(&at[sizeof at - 4u], "...", 4u);
         }
 
         /* Only a variable that maps to a key is looked at, so an unrelated
