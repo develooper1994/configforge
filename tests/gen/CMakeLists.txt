@@ -41,7 +41,8 @@ if(CF_WITH_EMIT) # the writer of a schema
     COMMAND
       ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/schema_work -DTOML=${CF_WITH_TOML}
-      -DINI=${CF_WITH_INI} -DUNIT_SCHEMA=${unit_contract} -P
+      -DINI=${CF_WITH_INI} -DMEMBERS=${CF_WITH_MEMBERS}
+      -DUNIT_SCHEMA=${unit_contract} -P
       ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
 endif()
 

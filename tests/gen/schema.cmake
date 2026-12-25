@@ -1,7 +1,8 @@
 # `configforge gen schema --from`: a contract drafted from a sample file
 # (D-96). Run with -DGEN=<configforge-gen> -DWORK=<a directory of its own>,
 # and -DTOML=ON|OFF -DINI=ON|OFF for the formats this build has: a case
-# that needs a format the build left out is not run. UNIT_SCHEMA names
+# that needs a format the build left out is not run. -DMEMBERS=ON|OFF is
+# CF_WITH_MEMBERS, without which an array of tables is left out. UNIT_SCHEMA names
 # the generator's unit-bearing contract fixture.
 
 file(REMOVE_RECURSE ${WORK})
@@ -144,7 +145,7 @@ endif()
 
 # left_out: what a contract has no type for is named, and the rest drafted.
 file(WRITE ${WORK}/odd.json
-     "{\"n\": null, \"rows\": [{\"a\": 1}], \"mix\": [1, \"a\"],"
+     "{\"n\": null, \"rows\": [{\"a\": 1}, 2], \"mix\": [1, \"a\"],"
      " \"none\": [], \"k\": 1}")
 sc_run(
   left_out
@@ -157,7 +158,7 @@ sc_run(
 foreach(
   line
   "n: a null, whose type the sample does not show; left out"
-  "rows: an array of tables, which a contract has no type for; left out"
+  "rows: an array of mixed types, which a contract has no type for; left out"
   "mix: an array of mixed types, which a contract has no type for; left out"
   "none: an empty array, whose element type the sample does not show; left out"
   "a draft from odd.json: 1 key\\(s\\)")
@@ -168,6 +169,89 @@ sc_has(left_out "the schema" "${odd}" "\"k\"")
 foreach(key n rows mix none)
   sc_lacks(left_out "the schema" "${odd}" "\"${key}\":")
 endforeach()
+
+# tables: an array of tables is drafted by the members of all of them (D-280).
+file(
+  WRITE ${WORK}/tables.json
+  "{\"up\": [{\"host\": \"a\", \"tls\": {\"on\": true}, \"tags\": [], \"none\": null,"
+  " \"to\": [{\"port\": 1}]},"
+  " {\"host\": \"b\", \"weight\": 2, \"tags\": [\"x\"], \"none\": null,"
+  " \"to\": [{\"port\": 2, \"name\": \"n\"}, {}]}], \"k\": 1}")
+file(
+  WRITE ${WORK}/two.json
+  "{\"s\": [{\"n\": 1, \"m\": 1, \"v\": 1, \"z\": null, \"0\": 1, \"l\": [1], \"e\": []},"
+  " {\"n\": 1.5, \"m\": \"x\", \"v\": {\"k\": 1}, \"z\": \"t\", \"l\": 1,"
+  " \"e\": [{\"q\": true}]}], \"em\": [{}, {}], \"a\": [[{\"b\": 1}]], \"s2.0\": [{\"a\": 1}]}"
+)
+sc_run(tables 0 schema --from tables.json --out tables.schema.json)
+file(READ ${WORK}/tables.schema.json schema)
+if(MEMBERS)
+  string(REGEX REPLACE "[ \n]" "" schema "${schema}")
+  foreach(
+    member
+    "\"up\":{\"type\":\"array\",\"items\":{\"type\":\"object\""
+    "\"host\":{\"type\":\"string\""
+    "\"weight\":{\"type\":\"integer\""
+    "\"tags\":{\"type\":\"array\",\"description\":\"\",\"items\":{\"type\":\"string\"}"
+    "\"tls\":{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\""
+    "\"to\":{\"type\":\"array\",\"items\":{\"type\":\"object\""
+    "\"port\":{\"type\":\"integer\""
+    "\"name\":{\"type\":\"string\"")
+    string(FIND "${schema}" "${member}" at)
+    if(at EQUAL -1)
+      message(FATAL_ERROR "tables: the schema lacks ${member}:\n${schema}")
+    endif()
+  endforeach()
+  sc_lacks(tables "the schema" "${schema}" "required|\"none\"")
+  sc_has(tables "stderr" "${sc_err}" "gen schema: up\\.\\*\\.none: a null, whose")
+  sc_has(tables "stderr" "${sc_err}" "a draft from tables.json: 7 key\\(s\\)")
+
+  # The sample without its null holds to the draft; a misspelt member does not.
+  file(READ ${WORK}/tables.json sample)
+  string(REPLACE "\"none\": null, " "" sample "${sample}")
+  string(REPLACE " \"none\": null," "" sample "${sample}")
+  file(WRITE ${WORK}/holds.json "${sample}")
+  sc_run(tables_hold 0 check --schema tables.schema.json holds.json)
+  string(REPLACE "weight" "wieght" sample "${sample}")
+  file(WRITE ${WORK}/typo.json "${sample}")
+  sc_run(tables_typo 1 check --schema tables.schema.json typo.json)
+  sc_has(tables_typo "stderr" "${sc_err}${sc_out}" "up\\.1\\.wieght")
+
+  # two: what the tables do not agree on, and what has no type.
+  sc_run(two 0 schema --from two.json --out two.schema.json)
+  foreach(
+    line
+    "s\\.\\*\\.n: an integer in one table of the array and a real in another; a real,"
+    "s\\.\\*\\.m: the tables of the array have it as two types; left out"
+    "s\\.\\*\\.v: the tables of the array have it as two types; left out"
+    "s\\.\\*\\.l: the tables of the array have it as two types; left out"
+    "s\\.\\*\\.0: a name that is a number is an index in the contract"
+    "s2\\.0\\.\\*\\.a: a name that is a number is an index in the contract"
+    "em: an array of tables with no member that has a type; left out"
+    "a: an array of arrays, which a contract has no type for; left out"
+    "a draft from two.json: 3 key\\(s\\)")
+    sc_has(two "stderr" "${sc_err}" "${line}")
+  endforeach()
+  sc_lacks(two "stderr" "${sc_err}" "\\.v\\.k|\\.z:|\\.e:|\\.b:")
+  file(READ ${WORK}/two.schema.json schema)
+  foreach(member "\"n\": . \"type\": \"number\"" "\"z\": . \"type\": \"string\""
+                 "\"q\": . \"type\": \"boolean\"")
+    sc_has(two "the schema" "${schema}" "${member}")
+  endforeach()
+  if(TOML)
+    file(WRITE ${WORK}/tables.toml
+         "[[up]]\nhost = \"a\"\n[[up]]\nhost = \"b\"\nport = 1\n")
+    sc_run(tables_toml 0 schema --from tables.toml --out tables.schema.json)
+    sc_has(tables_toml "stderr" "${sc_err}" "a draft from tables.toml: 2 key")
+    sc_run(tables_toml_hold 0 check --schema tables.schema.json tables.toml)
+  endif()
+else()
+  sc_has(
+    tables "stderr" "${sc_err}"
+    "up: an array of tables, and this build was compiled without CF_WITH_MEMBERS;"
+  )
+  sc_has(tables "stderr" "${sc_err}" "a draft from tables.json: 1 key\\(s\\)")
+endif()
 
 # Unusable input, each exit 2.
 sc_run(no_from 2 schema)

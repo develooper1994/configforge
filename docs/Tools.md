@@ -1096,9 +1096,12 @@ no contract yet. Every value the file holds is a key, its type the value's:
 an integer, a real, a boolean or text; text a format has no types for (INI,
 YAML's plain scalars, `.properties`) is typed by the library's own Tier 0
 inference (D-24), so INI's `port = 8080` is an integer. An array of values of
-one type is a list of that type. What a contract has no type for is left out
-and named on stderr with its key - a null, an array of tables, of arrays or of
-mixed types, an empty array - and the exit code stays 0. `--as` names the
+one type is a list of that type, and an array of tables has the members of all
+its tables, each of the type it has in them: an integer in one and a real in
+another are a real, and any other two types leave the member out (D-280). What a
+contract has no type for is left out and named on stderr with its key - a null,
+an array of arrays or of mixed types, an empty array, a member of an array's
+tables whose name is a number - and the exit code stays 0. `--as` names the
 file's format (`-` reads standard input, whose format it must be told or find
 in the content), `--title` the schema's title (else the file's name without
 its extension), `--out` the file written (else standard output). The draft has

@@ -3067,49 +3067,103 @@ int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* k
     return rc;
 }
 
-/* The walk: the document's events, with the path of each, into the
-   definitions. A value is a definition at its path; an array of one
-   scalar type is a list; what a contract has no type for is named on
-   stderr and left out. */
-enum { SD_TABLE, SD_ARRAY, SD_SKIPPED };
+/* The walk: the document's events, with the path of each, into what is
+   known of each key, and from that the definitions, when the document has
+   ended. A value is a definition at its path; an array of one scalar type
+   is a list; an array of tables has its tables' members below a `*`, each
+   of the type it has in all of them (D-280). What a contract has no type
+   for is named on stderr and left out. */
+typedef enum sd_shape {
+    SD_NULL, /* a null, which says nothing */
+    SD_VALUE,
+    SD_LIST, /* of values; of CF_TYPE_NULL where `why` says why */
+    SD_TABLE,
+    SD_TABLES, /* an array of them */
+    SD_LEFT    /* left out, and what is under it, for `why` */
+} sd_shape;
+
+typedef struct sd_key {
+    struct sd_key* next; /* in the order they were met */
+    struct sd_key* up;   /* the table or the array it is in, or NULL */
+    const char*    key;
+    size_t         keylen;
+    const char*    why;
+    sd_shape       shape;
+    cf_type        type;
+    cf_bool        used;   /* a definition was made below it */
+    cf_bool        joined; /* an integer in one table and a real in another */
+} sd_key;
+
+typedef enum sd_kind {
+    SD_IN_TABLE,
+    SD_IN_ARRAY,
+    SD_SKIPPED /* an array in an array, and all in it */
+} sd_kind;
 
 typedef struct sd_frame {
-    size_t saved; /* the path's length outside this container */
-    int    kind;  /* SD_SKIPPED: inside an array, which it has left out */
+    size_t  saved; /* the paths' lengths outside this container */
+    size_t  saved_at;
+    sd_kind kind;
+    sd_key* rec;   /* the container's; NULL for the document */
+    sd_key* first; /* of the outermost array it is in, or NULL */
+
+    /* Of an array: its elements so far, the type of its scalars, and what
+       else it has. */
+    size_t  index;
+    cf_type etype;
+    cf_bool evalue;
+    cf_bool etable;
+    cf_bool earray;
+    cf_bool emixed;
 } sd_frame;
 
 typedef struct sd_walk {
     const cf_keyspace* ks;
-    cf_defset*         ds;
-    cf_error           err;
-    char               path[CF_KEY_MAX];
+    cf_arena*          ar;
+    char               path[CF_KEY_MAX]; /* with a `*` for an index */
     size_t             plen;
+    char               at[CF_KEY_MAX]; /* with the index, as the key space has it */
+    size_t             atlen;
     sd_frame           stack[CF_MAX_DEPTH + 4];
     int                depth; /* containers open; the root is the first */
-
-    /* The array being read, when one is: how many scalars it has held,
-       their type, and what else. */
-    size_t  index;
-    cf_type etype;
-    cf_bool etable;
-    cf_bool earray;
-    cf_bool emixed;
+    sd_key*            keys;
+    sd_key*            last;
 } sd_walk;
 
-/* The key of the next member, joined by a dot below the root. */
-static cf_bool sd_name(sd_walk* w, const char* name, size_t n) {
-    size_t need = w->plen + ((w->plen > 0) ? 1u : 0u) + n;
+/* `name` after a path, joined by a dot below the root. */
+static cf_bool sd_join(char* path, size_t* plen, const char* name, size_t n) {
+    size_t need = *plen + ((*plen > 0) ? 1u : 0u) + n;
 
-    if (need >= sizeof w->path) {
+    if (need >= (size_t)CF_KEY_MAX) {
         return CF_FALSE;
     }
-    if (w->plen > 0) {
-        w->path[w->plen++] = '.';
+    if (*plen > 0) {
+        path[(*plen)++] = '.';
     }
-    memcpy(w->path + w->plen, name, n);
-    w->plen          = need;
-    w->path[w->plen] = '\0';
+    memcpy(path + *plen, name, n);
+    *plen      = need;
+    path[need] = '\0';
     return CF_TRUE;
+}
+
+/* The paths of the next member, or of the next element of an array. */
+static cf_bool sd_name(sd_walk* w, const char* name, size_t n) {
+    char num[32];
+
+    if (w->depth > 0 && w->stack[w->depth - 1].kind == SD_IN_ARRAY) {
+        sprintf(num, "%lu", (unsigned long)w->stack[w->depth - 1].index);
+        return sd_join(w->at, &w->atlen, num, strlen(num)) &&
+               sd_join(w->path, &w->plen, "*", 1);
+    }
+    return name == NULL ||
+           (sd_join(w->at, &w->atlen, name, n) && sd_join(w->path, &w->plen, name, n));
+}
+
+static void sd_back(sd_walk* w, size_t plen, size_t atlen) {
+    w->plen         = plen;
+    w->path[plen]   = '\0';
+    w->atlen        = atlen;
+    w->at[w->atlen] = '\0';
 }
 
 /* The type a scalar's definition has: the value's, except that text a
@@ -3121,7 +3175,7 @@ static cf_type sd_type(const sd_walk* w, const cf_value* v) {
     if (v->type != CF_TYPE_TEXT) {
         return v->type;
     }
-    e = cf_ks_find(w->ks, w->path, w->plen);
+    e = cf_ks_find(w->ks, w->at, w->atlen);
     if (e != NULL && e->selected != NULL &&
         (e->selected->flags & CF_CAND_TEXTUAL) != 0) {
         switch (cf_infer_scalar(v->u.t.p, v->u.t.n)) {
@@ -3139,138 +3193,278 @@ static cf_type sd_type(const sd_walk* w, const cf_value* v) {
     return CF_TYPE_TEXT;
 }
 
-static void sd_left_out(const sd_walk* w, const char* why) {
-    fprintf(stderr, "gen schema: %s: %s; left out\n", w->path, why);
-}
-
-/* The key at the path, defined as `type`, a list when `list`: no
-   default, no range, an empty description to fill in. */
-static cf_bool sd_define(sd_walk* w, cf_type type, cf_bool list) {
-    cf_def d;
-
-    cf_def_init(&d, type, w->path);
-    d.description = "";
-    if (list) {
-        d.list_mode = CF_LIST_REPLACE;
+/* What another table of the array has at `k`, put to what is known of it. */
+static void sd_meet(sd_key* k, sd_shape shape, cf_type type, const char* why) {
+    if (k->shape == SD_LEFT || shape == SD_NULL) {
+        return;
     }
-    return cf_define(w->ds, &d, &w->err);
+    if (shape == SD_LEFT || k->shape == SD_NULL ||
+        (k->shape == SD_LIST && k->type == CF_TYPE_NULL &&
+         (shape == SD_LIST || shape == SD_TABLES))) {
+        /* The first that says something, or says that there is no type. */
+        if (shape != SD_LIST || type != CF_TYPE_NULL || k->shape == SD_NULL) {
+            k->shape = shape;
+            k->type  = type;
+            k->why   = why;
+        }
+    } else if ((k->shape == SD_TABLES && shape == SD_LIST && type == CF_TYPE_NULL) ||
+               (k->shape == shape &&
+                (k->type == type || (shape == SD_LIST && type == CF_TYPE_NULL)))) {
+        /* nothing new */
+    } else if (k->shape == shape &&
+               (k->type == CF_TYPE_INT || k->type == CF_TYPE_REAL) &&
+               (type == CF_TYPE_INT || type == CF_TYPE_REAL)) {
+        k->type   = CF_TYPE_REAL;
+        k->joined = CF_TRUE;
+    } else {
+        k->shape = SD_LEFT;
+        k->why   = "the tables of the array have it as two types";
+    }
 }
 
-static cf_bool sd_begin(void* ctx, const char* name, size_t n, int kind) {
-    sd_walk* w     = (sd_walk*)ctx;
-    int      under = (w->depth > 0) ? w->stack[w->depth - 1].kind : SD_TABLE;
-    size_t   saved = w->plen;
+/* What the key at the path is: a new record, or in an array that of the tables
+   before this one. NULL without memory. */
+static sd_key* sd_note(sd_walk* w, sd_shape shape, cf_type type, const char* why) {
+    const sd_frame* f = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
+    sd_key*         k = (f != NULL) ? f->first : NULL;
+
+    for (; k != NULL; k = k->next) {
+        if (k->up == f->rec && k->keylen == w->plen &&
+            memcmp(k->key, w->path, w->plen) == 0) {
+            sd_meet(k, shape, type, why);
+            return k;
+        }
+    }
+    k = (sd_key*)cf_arena_calloc(w->ar, sizeof *k);
+    if (k == NULL || (k->key = cf_arena_dup(w->ar, w->path, w->plen)) == NULL) {
+        return NULL;
+    }
+    k->keylen = w->plen;
+    k->up     = (f != NULL) ? f->rec : NULL;
+    k->shape  = shape;
+    k->type   = type;
+    k->why    = why;
+    if (w->last == NULL) {
+        w->keys = k;
+    } else {
+        w->last->next = k;
+    }
+    w->last = k;
+    return k;
+}
+
+static cf_bool sd_begin(void* ctx, const char* name, size_t n, sd_kind kind) {
+    sd_walk*  w     = (sd_walk*)ctx;
+    sd_frame* under = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
+    sd_frame  f;
 
     if (w->depth >= (int)(sizeof w->stack / sizeof w->stack[0])) {
         return CF_FALSE;
     }
-    if (under == SD_ARRAY || under == SD_SKIPPED) {
-        if (under == SD_ARRAY) {
-            if (kind == SD_ARRAY) {
-                w->earray = CF_TRUE;
-            } else {
-                w->etable = CF_TRUE;
-            }
-        }
-        kind = SD_SKIPPED;
-    } else {
-        if (name != NULL && !sd_name(w, name, n)) {
+    memset(&f, 0, sizeof f);
+    f.saved    = w->plen;
+    f.saved_at = w->atlen;
+    f.kind     = kind;
+    f.etype    = CF_TYPE_NULL;
+    if (under != NULL && under->kind == SD_SKIPPED) {
+        f.kind = SD_SKIPPED;
+    } else if (under != NULL && under->kind == SD_IN_ARRAY && kind == SD_IN_ARRAY) {
+        under->earray = CF_TRUE;
+        f.kind        = SD_SKIPPED;
+    } else if (under != NULL) {
+        if (!sd_name(w, name, n)) {
             return CF_FALSE;
         }
-        if (kind == SD_ARRAY) {
-            w->index  = 0;
-            w->etype  = CF_TYPE_NULL;
-            w->etable = CF_FALSE;
-            w->earray = CF_FALSE;
-            w->emixed = CF_FALSE;
+        f.first = under->first;
+        if (under->kind == SD_IN_ARRAY) {
+            under->etable = CF_TRUE;
+            f.rec         = under->rec;
+        } else {
+            f.rec = sd_note(w, (kind == SD_IN_ARRAY) ? SD_NULL : SD_TABLE, CF_TYPE_NULL,
+                            NULL);
+            if (f.rec == NULL) {
+                return CF_FALSE;
+            }
+            if (f.first == NULL && kind == SD_IN_ARRAY) {
+                f.first = f.rec;
+            }
         }
+    } else {
+        /* the document */
     }
-    w->stack[w->depth].saved = saved;
-    w->stack[w->depth].kind  = kind;
-    ++w->depth;
+    if (under != NULL) {
+        ++under->index;
+    }
+    w->stack[w->depth++] = f;
     return CF_TRUE;
 }
 
 static cf_bool sd_begin_table(void* ctx, const char* name, size_t n) {
-    return sd_begin(ctx, name, n, SD_TABLE);
+    return sd_begin(ctx, name, n, SD_IN_TABLE);
 }
 
 static cf_bool sd_begin_array(void* ctx, const char* name, size_t n) {
-    return sd_begin(ctx, name, n, SD_ARRAY);
+    return sd_begin(ctx, name, n, SD_IN_ARRAY);
 }
 
 static cf_bool sd_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                          cf_bool textual, const cf_loc* at) {
-    sd_walk* w     = (sd_walk*)ctx;
-    int      under = (w->depth > 0) ? w->stack[w->depth - 1].kind : SD_TABLE;
-    size_t   saved = w->plen;
-    cf_type  type;
-    cf_bool  ok;
+    sd_walk*  w     = (sd_walk*)ctx;
+    sd_frame* under = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
+    size_t    plen  = w->plen;
+    size_t    atlen = w->atlen;
+    cf_type   type;
+    cf_bool   ok = CF_TRUE;
 
     (void)textual; /* cf_doc_emit says none: the key space does (sd_type) */
     (void)at;
-    if (under == SD_SKIPPED) {
+    if (under == NULL || under->kind == SD_SKIPPED) {
         return CF_TRUE;
     }
-    if (under == SD_ARRAY) {
-        char num[32];
-
-        sprintf(num, "%lu", (unsigned long)w->index);
-        ok = sd_name(w, num, strlen(num));
-    } else {
-        ok = sd_name(w, name, n);
-    }
-    if (!ok) {
+    if (!sd_name(w, name, n)) {
         return CF_FALSE;
     }
     type = sd_type(w, v);
-    if (under == SD_ARRAY) {
-        if (w->index == 0) {
-            w->etype = type;
-        } else if (w->etype != type) {
-            w->emixed = CF_TRUE;
+    if (under->kind == SD_IN_ARRAY) {
+        if (!under->evalue) {
+            under->etype = type;
+        } else if (under->etype != type) {
+            under->emixed = CF_TRUE;
         }
-        ++w->index;
-        ok = CF_TRUE;
+        under->evalue = CF_TRUE;
+        ++under->index;
     } else if (type == CF_TYPE_NULL) {
-        sd_left_out(w, "a null, whose type the sample does not show");
-        ok = CF_TRUE;
+        ok = sd_note(w, SD_NULL, type, "a null, whose type the sample does not show") !=
+             NULL;
     } else {
-        ok = sd_define(w, type, CF_FALSE);
+        ok = sd_note(w, SD_VALUE, type, NULL) != NULL;
     }
-    w->plen          = saved;
-    w->path[w->plen] = '\0';
+    sd_back(w, plen, atlen);
     return ok;
+}
+
+/* What an array that has ended is, put to its record. */
+static void sd_array_done(const sd_frame* f) {
+    sd_shape    shape = SD_LEFT;
+    const char* why   = NULL;
+
+    if (f->etable && !f->evalue && !f->earray) {
+#if CF_WITH_MEMBERS
+        shape = SD_TABLES;
+#else
+        why = "an array of tables, and this build was compiled without "
+              "CF_WITH_MEMBERS";
+#endif
+    } else if (f->earray && !f->etable) {
+        why = "an array of arrays, which a contract has no type for";
+    } else if (f->emixed || f->etable) {
+        why = "an array of mixed types, which a contract has no type for";
+    } else {
+        shape = SD_LIST;
+        if (!f->evalue) {
+            why = "an empty array, whose element type the sample does not show";
+        } else if (f->etype == CF_TYPE_NULL) {
+            why = "an array of nulls, whose type the sample does not show";
+        } else {
+            /* a list of values */
+        }
+    }
+    sd_meet(f->rec, shape, f->etype, why);
 }
 
 static cf_bool sd_end(void* ctx) {
     sd_walk* w = (sd_walk*)ctx;
     sd_frame f;
-    cf_bool  ok = CF_TRUE;
 
     if (w->depth == 0) {
         return CF_FALSE;
     }
     f = w->stack[--w->depth];
-    if (f.kind == SD_ARRAY) {
-        if (w->etable) {
-            sd_left_out(w, "an array of tables, which a contract has no type for");
-        } else if (w->earray) {
-            sd_left_out(w, "an array of arrays, which a contract has no type for");
-        } else if (w->emixed) {
-            sd_left_out(w, "an array of mixed types, which a contract has no type for");
-        } else if (w->index == 0) {
-            sd_left_out(w,
-                        "an empty array, whose element type the sample does not show");
-        } else if (w->etype == CF_TYPE_NULL) {
-            sd_left_out(w, "an array of nulls, whose type the sample does not show");
-        } else {
-            ok = sd_define(w, w->etype, CF_TRUE);
+    if (f.kind == SD_IN_ARRAY) {
+        sd_array_done(&f);
+    }
+    sd_back(w, f.saved, f.saved_at);
+    return CF_TRUE;
+}
+
+static void sd_left_out(const sd_key* k, const char* why) {
+    fprintf(stderr, "gen schema: %s: %s; left out\n", k->key, why);
+}
+
+/* Whether what `k` is in is left out, and `k` with it. */
+static cf_bool sd_under_left(const sd_key* k) {
+    for (k = k->up; k != NULL; k = k->up) {
+        if (k->shape == SD_LEFT) {
+            return CF_TRUE;
         }
     }
-    w->plen          = f.saved;
-    w->path[w->plen] = '\0';
-    return ok;
+    return CF_FALSE;
+}
+
+/* Whether a key with a `*` has a whole number for a name, which a definition
+   with a `*` takes for an index and may not have. */
+static cf_bool sd_numbered(const char* key) {
+    const char* p = key;
+
+    if (strchr(key, '*') == NULL) {
+        return CF_FALSE;
+    }
+    while (*p != '\0') {
+        const size_t digits = strspn(p, "0123456789");
+        const size_t n      = strcspn(p, ".");
+
+        if (digits == n) {
+            return CF_TRUE;
+        }
+        p += n + ((p[n] == '.') ? 1u : 0u);
+    }
+    return CF_FALSE;
+}
+
+/* The definitions of what the walk has found: no default, no range, an empty
+   description to fill in. */
+static cf_bool sd_define(const sd_walk* w, cf_defset* ds, cf_error* err) {
+    const sd_key* k;
+    sd_key*       up;
+    cf_def        d;
+
+    for (k = w->keys; k != NULL; k = k->next) {
+        if (k->shape == SD_TABLE || k->shape == SD_TABLES || sd_under_left(k)) {
+            continue;
+        }
+        if (k->shape == SD_LEFT || k->type == CF_TYPE_NULL) {
+            sd_left_out(k, k->why);
+            continue;
+        }
+        if (sd_numbered(k->key)) {
+            sd_left_out(k, "a name that is a number is an index in the contract of an "
+                           "array of tables");
+            continue;
+        }
+        if (k->joined) {
+            fprintf(stderr,
+                    "gen schema: %s: an integer in one table of the array and a real "
+                    "in another; a real, which JSON and TOML write with a point\n",
+                    k->key);
+        }
+        cf_def_init(&d, k->type, k->key);
+        d.description = "";
+        if (k->shape == SD_LIST) {
+            d.list_mode = CF_LIST_REPLACE;
+        }
+        if (!cf_define(ds, &d, err)) {
+            return CF_FALSE;
+        }
+        for (up = k->up; up != NULL; up = up->up) {
+            up->used = CF_TRUE;
+        }
+    }
+    for (k = w->keys; k != NULL; k = k->next) {
+        if (k->shape == SD_TABLES && !k->used && !sd_under_left(k)) {
+            sd_left_out(k, "an array of tables with no member that has a type");
+        }
+    }
+    return CF_TRUE;
 }
 
 /* A file's base name without its extension: the contract's title. */
@@ -3399,9 +3593,8 @@ int gen_schema(int argc, char** argv) {
         cf_arena_free(ar);
         return 2;
     }
-    w->ks  = &ks;
-    w->ds  = &ds;
-    w->err = err;
+    w->ks = &ks;
+    w->ar = ar;
     memset(&sink, 0, sizeof sink);
     sink.size        = sizeof sink;
     sink.begin_table = sd_begin_table;
@@ -3409,10 +3602,8 @@ int gen_schema(int argc, char** argv) {
     sink.scalar      = sd_scalar;
     sink.end         = sd_end;
     sink.ctx         = w;
-    if (!cf_doc_emit(&ks, &sink, &err)) {
-        /* The definition's own refusal says why, when it was one. */
-        fprintf(stderr, "gen: %s\n",
-                (w->err.message[0] != '\0') ? w->err.message : err.message);
+    if (!cf_doc_emit(&ks, &sink, &err) || !sd_define(w, &ds, &err)) {
+        fprintf(stderr, "gen: %s\n", err.message);
         cf_arena_free(ar);
         return 2;
     }

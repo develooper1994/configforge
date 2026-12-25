@@ -805,13 +805,13 @@ static const cf_field upstream_fields[] = {
     CF_FIELD_LIST(upstream, tags, tags_count)};
 static const cf_field_table upstream_table = {CF_FIELDS_OF(upstream_fields)};
 
+#if CF_WITH_MEMBERS
 static const cf_field route_fields[] = {
     CF_FIELD_TABLES(routes, up, up_count, "srv.up", upstream_table),
     CF_FIELD_TABLES_WITH(routes, spare, spare_count, "spare", upstream_table, 0u,
                          "The others"),
     CF_FIELD_INT(routes, last, "last", 7, 0, 0)};
 
-#if CF_WITH_MEMBERS
 static void test_tables(void) {
     static const cf_pair pairs[] = {
         {"srv.up.count", "2"},  {"srv.up.1.host", "b"},
@@ -994,7 +994,7 @@ static void test_tables_definitions(void) {
         routes   s;
         cf_error err = CF_ERROR_INIT;
         check(!from(t, 1, sizeof t[0], NULL, 0, &s, &err), "this build has no members");
-        check(err.code == CF_E_DEFINITION, err.message);
+        check(err.code == CF_E_CAPABILITY, err.message);
         cf_error_clear(&err);
     }
 #endif

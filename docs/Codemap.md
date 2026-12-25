@@ -5407,21 +5407,31 @@
 - sd_not_compiled 2970-2973
 - sd_codec 2977-3006
 - gen_read_keys 3008-3068
-- struct sd_frame 3076-3079
-- struct sd_walk 3081-3097
-- sd_name 3100-3113
-- sd_type 3118-3140
-- sd_left_out 3142-3144
-- sd_define 3148-3157
-- sd_begin 3159-3192
-- sd_begin_table 3194-3196
-- sd_begin_array 3198-3200
-- sd_scalar 3202-3244
-- sd_end 3246-3274
-- sd_title 3277-3304
-- schema_usage 3306-3311
-- sd_write 3314-3346
-- gen_schema 3348-3433
+- enum sd_shape 3076-3083
+- struct sd_key 3085-3095
+- enum sd_kind 3097-3101
+- struct sd_frame 3103-3118
+- struct sd_walk 3120-3131
+- sd_join 3134-3147
+- sd_name 3150-3160
+- sd_back 3162-3167
+- sd_type 3172-3194
+- sd_meet 3197-3223
+- sd_note 3227-3254
+- sd_begin 3256-3300
+- sd_begin_table 3302-3304
+- sd_begin_array 3306-3308
+- sd_scalar 3310-3344
+- sd_array_done 3347-3373
+- sd_end 3375-3388
+- sd_left_out 3390-3392
+- sd_under_left 3395-3402
+- sd_numbered 3406-3422
+- sd_define 3426-3468
+- sd_title 3471-3498
+- schema_usage 3500-3505
+- sd_write 3508-3540
+- gen_schema 3542-3624
 `tools/gen/diagnostics.c`
 - struct gen_diagnostic 15-22
 - diagnostics_tail 26-44

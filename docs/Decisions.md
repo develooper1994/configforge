@@ -298,6 +298,7 @@ gets reopened every six months.
 | [D-276](decisions/D-276.md) | A list and a rule are entries behind their field | — | Built: [Y-57](plan/Y-asked.md#y-57) |
 | [D-277](decisions/D-277.md) | A list of structs in C is one entry with a table behind it | — | Built: [Y-58](plan/Y-asked.md#y-58) |
 | [D-279](decisions/D-279.md) | An array of tables in plain C is an array of one struct | — | Built: [Y-60](plan/Y-asked.md#y-60) |
+| [D-280](decisions/D-280.md) | A draft has the members of an array's tables | amends D-96 | Built: [Y-61](plan/Y-asked.md#y-61) |
 | [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
