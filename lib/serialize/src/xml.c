@@ -1,5 +1,5 @@
 /*
- * xml.c - XML, read through expat. C89. Read only.
+ * xml.c - XML, read. C89. Read only, and by no other library.
  *
  * XML has no canonical mapping onto keys, so this reader declares one
  * (D-23) and refuses what falls outside it by name:
@@ -25,720 +25,1576 @@
  *                             and configuration needs neither
  *   namespaces                refused: a key has no room for a prefix
  *
+ * All else is XML 1.0, fifth edition: what is not well-formed is refused.
+ *
  * "Repeated siblings are a list" needs to know at the first <peer>
- * whether a second follows, which a streaming parser cannot say. So the
- * text is read twice: the first pass records, for every element, whether
- * it opens, continues or closes a list, has children, attributes or text,
- * and checks the rules above; the second emits the events. The record is
- * one byte an element, in expat's own memory - this library allocates
- * nothing outside its arenas, and expat allocates for itself anyway.
+ * whether a second follows. A value waits until what is after it is seen.
+ * An element with attributes or children cannot wait, so a look ahead goes
+ * over the tags up to its end and to the sibling after it, and notes the
+ * same of every such element inside, a byte each, for when it is met: no
+ * part of a document is gone over more than twice (D-306).
  */
 
 #include "codecs_internal.h"
 #include "doc_sink_internal.h"
+#include "treescan_internal.h"
+#include "window_internal.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_encoding.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
+#include "configforge/cf_value.h"
 
 #include <stddef.h>
 #include <string.h>
 
 #if CF_WITH_XML
 
-#include <expat.h>
+#define XML_INPUT_MAX 0x7FFFFFFFu
+#define XML_NONE 0xFFFFFFFFu
 
-/* Expat added this enum value in 2.4.0. Expose its presence to the
-   conditional case below when the header supplies only the enum. */
-#if XML_MAJOR_VERSION > 2 || (XML_MAJOR_VERSION == 2 && XML_MINOR_VERSION >= 4)
-#ifndef XML_ERROR_AMPLIFICATION_LIMIT_BREACH
-#define XML_ERROR_AMPLIFICATION_LIMIT_BREACH XML_ERROR_AMPLIFICATION_LIMIT_BREACH
-#endif
-#endif
-#define CF_XML_INPUT_MAX 0x7FFFFFFFu
+/* What there is room for in the reader itself; past it the sink's workspace is
+   asked for more. */
+#define XML_NAMES 32u
+#define XML_NOTES 64u
+#define XML_TEXT 128u
 
-/* What the first pass learns about each element, in document order. */
+/* A level is asked through the index when it has more names than this. */
+#define XML_FEW 8u
+
+/* What is known of an open element. */
 enum {
-    XML_F_MEMBER = 1u << 0, /* one of a run of same-named siblings  */
-    XML_F_FIRST  = 1u << 1, /* the first of that run                */
-    XML_F_LAST   = 1u << 2, /* the last of that run                 */
-    XML_F_KIDS   = 1u << 3, /* has child elements                   */
-    XML_F_ATTRS  = 1u << 4, /* has attributes                       */
-    XML_F_TEXT   = 1u << 5  /* holds text other than whitespace     */
+    XML_IS_KIDS   = 1,  /* it has a child element                     */
+    XML_IS_ATTRS  = 2,  /* it has an attribute                        */
+    XML_IS_TEXT   = 4,  /* it has text other than whitespace          */
+    XML_IS_BEGUN  = 8,  /* the sink has its table                     */
+    XML_IS_MEMBER = 16, /* it is one of a list                       */
+    XML_IS_RUN    = 32  /* the sink has a list that its last child is of */
 };
 
-/* A name seen at one level of the first pass: an attribute of the open
-   element, or one of its children. Names are kept in one buffer that,
-   like the table, is used as a stack. */
+/* A name at an open level, an attribute's or a child's, where the document has it. */
 typedef struct xml_name {
-    size_t        at; /* offset in the names buffer */
-    size_t        n;
-    unsigned long element; /* the latest element of this name     */
-    unsigned char is_attr;
+    cf_u32 at;
+    cf_u32 n; /* its length twice, and 1 for an attribute's */
 } xml_name;
 
-/* A slot of the index over the names, so that a child's name asks a hash
-   and not every name before it at its level: the scan cost each child
-   the whole level, and a level of distinct names made reading quadratic.
-   A slot holds a table entry and the level it was made at; the level's
-   element, plus one, says whether that level is still open, so a closed
-   level's slots fall free without being cleared. A probe passes only
-   slots of its own level or one open above it, which close after it
-   does, so it never finds a gap a closed level left. */
+/* A slot of the index over the names of the levels that have many. A level has a
+   number of its own, and a slot of one that is closed is free without being cleared:
+   a probe passes only slots of its own level or one open above it, which close after
+   it does, so it never finds a gap a closed level left. */
 typedef struct xml_slot {
-    size_t        entry; /* in the table */
-    unsigned long owner; /* the level's element plus one; 0 is free */
-    int           depth;
+    cf_u32 entry;
+    cf_u32 owner; /* the level's number; 0 is free */
+    cf_u32 depth;
 } xml_slot;
 
 typedef struct xml_level {
-    size_t        names; /* first entry of this level's table   */
-    size_t        chars; /* names buffer offset at this level   */
-    long          prev;  /* table entry of the previous child   */
-    unsigned long element;
+    cf_u32   at; /* the element's name */
+    cf_u32   n;
+    cf_u32   first; /* its first entry among the names */
+    cf_u32   prev;  /* the entry of its last child, or XML_NONE */
+    cf_u32   owner; /* its number */
+    unsigned is;
 } xml_level;
 
 typedef struct xml_scan {
-    XML_Parser         parser;
-    const char*        file;
-    const cf_doc_sink* out;
-    cf_error*          err;
-    cf_bool            failed;
-    int                depth; /* elements open; 0 before the root */
+    cfi_cur c;
+    cf_u32  depth; /* elements open; 0 outside the root */
+    cf_u32  opened;
 
-    /* The record: one byte an element. */
-    unsigned char* flags;
-    size_t         nflags, capflags;
-
-    /* First pass only: the names seen, as a stack. */
-    xml_name* table;
-    size_t    ntable, captable;
-    char*     names;
-    size_t    nnames, capnames;
-    xml_level level[CF_MAX_DEPTH + 1];
-    /* The index, in the sink's workspace (cf_doc_sink.reserve_work); a
-       sink that lends none, or runs out, leaves the scan of the table,
-       which answers the same. */
+    xml_name* names;
+    size_t    nnames;
+    size_t    capnames; /* in bytes */
     xml_slot* index;
-    size_t    capindex; /* a power of two; 0 until the first name */
-    cf_bool   noindex;
-    size_t    seed; /* what every hash of a name starts from */
+    size_t    capindex; /* a power of two, or 0 */
+    size_t    seed;
 
-    /* Second pass only. */
-    unsigned long next; /* the next element's number    */
-    unsigned char lflags[CF_MAX_DEPTH + 1];
-    char*         text; /* the value being collected      */
-    size_t        ntext, captext;
-    char          key[CF_KEY_MAX]; /* its name, NULL for a member */
-    size_t        klen;
-    cf_bool       has_key;
-    cf_loc        at;
+    /* The look ahead's notes: whether an element with a table of its own is the first
+       of a list, in the order that they begin. */
+    char*  notes;
+    size_t capnotes;
+    size_t nnotes;
+    size_t note;
+
+    /* The text of the element that is open last: a piece of the document while it is
+       one, and gathered when it is more. */
+    const char* text;
+    size_t      ntext;
+    cf_bool     gathered;
+    cfi_gather  room;
+    cfi_spot    at; /* where that element begins */
+
+    /* A value that waits for what is after it. */
+    cf_bool  waits;
+    cf_u32   wait_at;
+    cf_u32   wait_n;
+    cfi_spot wait_spot;
+
+    xml_level level[CF_MAX_DEPTH + 1];
 } xml_scan;
 
-/* Expat 2.9 replaced the location API; retain the old path for earlier headers. */
-#if ((XML_MAJOR_VERSION > 2) || ((XML_MAJOR_VERSION == 2) && (XML_MINOR_VERSION >= 9)))
-#define CF_EXPAT_BYTE_INDEX XML_GetCurrentByteIndex64
-#define CF_EXPAT_LINE XML_GetCurrentLineNumber64
-#define CF_EXPAT_COLUMN XML_GetCurrentColumnNumber64
-typedef int64_t xml_byte_index;
-#else
-#define CF_EXPAT_BYTE_INDEX XML_GetCurrentByteIndex
-#define CF_EXPAT_LINE XML_GetCurrentLineNumber
-#define CF_EXPAT_COLUMN XML_GetCurrentColumnNumber
-typedef XML_Index xml_byte_index;
-#endif
+/* ================================================================== *
+ * Characters and names
+ * ================================================================== */
 
-/* Where expat is, in bytes from the input's start, or (size_t)-1. */
-static size_t xml_offset(XML_Parser parser) {
-    xml_byte_index at = CF_EXPAT_BYTE_INDEX(parser);
-
-    return (at < 0) ? (size_t)-1 : (size_t)at;
+static cf_bool xml_space(char c) {
+    return ((c == ' ') || (c == '\n') || (c == '\t') || (c == '\r')) ? CF_TRUE
+                                                                     : CF_FALSE;
 }
 
-/* Record the first failure and stop the parser. */
-static void xml_fail(xml_scan* s, int reason, const char* message, const char* name) {
-    char what[CF_MESSAGE_MAX];
-
-    if (s->failed) {
-        return;
-    }
-    s->failed = CF_TRUE;
-    cf_fmt(what, sizeof what, "%s%s%s%s", message, (name != NULL) ? " (" : "",
-           (name != NULL) ? name : "", (name != NULL) ? ")" : "");
-    cf_text_fail_at(s->err, CF_E_SOURCE, s->file,
-                    (unsigned int)CF_EXPAT_LINE(s->parser),
-                    (unsigned int)CF_EXPAT_COLUMN(s->parser) + 1u,
-                    xml_offset(s->parser), reason, "%s", what);
-    XML_StopParser(s->parser, XML_FALSE);
+/* The first byte from p that a scan of text has to look at. */
+static const char* xml_stop(const char* p, const char* end, char quote) {
+    return &p[cfi_text_markup(p, (size_t)(end - p), quote)];
 }
 
-/* A buffer of expat's with room for `want` more items of `size` bytes:
-   `buf` itself, or a larger one, or NULL with the failure recorded. */
-static void* xml_grow(xml_scan* s, void* buf, size_t* cap, size_t used, size_t want,
-                      size_t size) {
-    size_t n = (*cap == 0) ? 64 : *cap;
-    void*  p;
-
-    if (used + want <= *cap) {
-        return buf;
+/* Whether the byte at p, one that xml_stop stopped at, is of no character XML has. */
+static cf_bool xml_no_char(const char* p, const char* end) {
+    if ((unsigned char)*p < 0x20u) {
+        return (xml_space(*p) != CF_FALSE) ? CF_FALSE : CF_TRUE;
     }
-    while (n < used + want) {
-        n *= 2;
-    }
-    p = XML_MemRealloc(s->parser, buf, n * size);
-    if (p == NULL) {
-        xml_fail(s, CF_REASON_SYNTAX, "no room to read the document", NULL);
-        return NULL;
-    }
-    *cap = n;
-    return p;
+    return ((*p == '\xEF') && ((size_t)(end - p) >= 3u) && (p[1] == '\xBF') &&
+            ((p[2] == '\xBE') || (p[2] == '\xBF')))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
-static cf_bool xml_plain_name(xml_scan* s, const XML_Char* name) {
-    if (strchr(name, ':') != NULL) {
-        xml_fail(s, CF_REASON_UNSUPPORTED,
-                 "namespaces are not in the XML this library reads: a key has no room "
-                 "for a prefix",
-                 name);
+static cf_bool xml_not_a_char(xml_scan* s, const char* p) {
+    cfi_cur_steps(&s->c, (size_t)(p - s->c.p));
+    return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, "a character that XML does not have");
+}
+
+/* What XML 1.0 (2.3) has a name begin with, past ASCII; and what else may be in one. */
+static cf_bool xml_name_wide(cf_u32 cp, cf_bool first) {
+    static const cf_u32 from_to[][2] = {
+        {0xC0u, 0xD6u},     {0xD8u, 0xF6u},     {0xF8u, 0x2FFu},
+        {0x370u, 0x37Du},   {0x37Fu, 0x1FFFu},  {0x200Cu, 0x200Du},
+        {0x2070u, 0x218Fu}, {0x2C00u, 0x2FEFu}, {0x3001u, 0xD7FFu},
+        {0xF900u, 0xFDCFu}, {0xFDF0u, 0xFFFDu}, {0x10000u, 0xEFFFFu}};
+    size_t i;
+
+    for (i = 0u; i < (sizeof from_to / sizeof from_to[0]); ++i) {
+        if ((cp >= from_to[i][0]) && (cp <= from_to[i][1])) {
+            return CF_TRUE;
+        }
+    }
+    return (!first && ((cp == 0xB7u) || ((cp >= 0x300u) && (cp <= 0x36Fu)) ||
+                       (cp == 0x203Fu) || (cp == 0x2040u)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+static cf_bool xml_name_byte(char c) {
+    return (cf_is_lower((unsigned char)c) || cf_is_digit((unsigned char)c) ||
+            ((c >= 'A') && (c <= 'Z')) || (c == '_') || (c == '-') || (c == '.'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The length of the name at p, with a colon in it only where `colon` is set; 0 where
+   none begins. */
+static size_t xml_name_length(const char* p, const char* end, cf_bool colon) {
+    const char* const start = p;
+
+    if ((p < end) && (cf_is_digit((unsigned char)*p) || (*p == '-') || (*p == '.'))) {
+        return 0u;
+    }
+    while (p < end) {
+        if (xml_name_byte(*p) || (colon && (*p == ':'))) {
+            ++p;
+        } else if ((unsigned char)*p >= 0x80u) {
+            cf_u32       cp = 0u;
+            const size_t n  = cf_text_utf8_decode(p, end, &cp);
+
+            if ((n == 0u) || !xml_name_wide(cp, (p == start) ? CF_TRUE : CF_FALSE)) {
+                break;
+            }
+            p = &p[n];
+        } else {
+            break;
+        }
+    }
+    return (size_t)(p - start);
+}
+
+/* Past `mark` and all before it, which is characters; `what` is said of one that is
+   not there. */
+static cf_bool xml_past(xml_scan* s, const char* mark, const char* what) {
+    const size_t      n   = strlen(mark);
+    const char* const end = s->c.end;
+    const char*       p   = s->c.p;
+    cfi_spot          w;
+
+    cfi_cur_here(&s->c, &w);
+    for (;;) {
+        p = xml_stop(p, end, mark[0]);
+        if (p >= end) {
+            return cfi_cur_fail_at(&s->c, &w, CF_REASON_TRUNCATED, what);
+        }
+        if (*p == mark[0]) {
+            if (((size_t)(end - p) >= n) && (memcmp(p, mark, n) == 0)) {
+                cfi_cur_steps(&s->c, (size_t)(p - s->c.p) + n);
+                return CF_TRUE;
+            }
+        } else if (xml_no_char(p, end)) {
+            return xml_not_a_char(s, p);
+        } else {
+            /* a blank or a letter */
+        }
+        ++p;
+    }
+}
+
+static void xml_spaces(xml_scan* s) {
+    const char*       p   = s->c.p;
+    const char* const end = s->c.end;
+
+    while ((p < end) && xml_space(*p)) {
+        ++p;
+        if (p[-1] == '\n') {
+            cf_text_track_line(&s->c.tr, p);
+        }
+    }
+    s->c.p = p;
+}
+
+static cf_bool xml_comment(xml_scan* s) {
+    s->c.p = &s->c.p[4];
+    if (!xml_past(s, "--", "a comment that does not end")) {
         return CF_FALSE;
     }
+    if ((s->c.p >= s->c.end) || (*s->c.p != '>')) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, "a comment with -- in it");
+    }
+    ++s->c.p;
     return CF_TRUE;
 }
 
+/* The processing instruction at the cursor, read past. */
+static cf_bool xml_instruction(xml_scan* s) {
+    const char* const p = &s->c.p[2];
+    const size_t      n = xml_name_length(p, s->c.end, CF_TRUE);
+
+    if (n == 0u) {
+        return cfi_cur_fail(&s->c,
+                            (p >= s->c.end) ? CF_REASON_TRUNCATED : CF_REASON_SYNTAX,
+                            "a processing instruction without a name");
+    }
+    if ((n == 3u) && ((p[0] == 'x') || (p[0] == 'X')) &&
+        ((p[1] == 'm') || (p[1] == 'M')) && ((p[2] == 'l') || (p[2] == 'L'))) {
+        return cfi_cur_fail(
+            &s->c, (&p[n] >= s->c.end) ? CF_REASON_TRUNCATED : CF_REASON_SYNTAX,
+            "an XML declaration that is not at the start");
+    }
+    if ((&p[n] < s->c.end) && (p[n] != '?') && !xml_space(p[n])) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "a processing instruction whose name is none");
+    }
+    s->c.p = &p[n];
+    if ((s->c.p < s->c.end) && (*s->c.p == '?') && !cfi_cur_sees(&s->c, "?>") &&
+        (&s->c.p[1] < s->c.end)) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "a processing instruction whose name is none");
+    }
+    return xml_past(s, "?>", "a processing instruction that does not end");
+}
+
 /* ================================================================== *
- * The first pass: the record
+ * The names of a level
  * ================================================================== */
 
-/* The slot holding `name` at the level `owner` names, or the free one
-   where it would go. */
+/* "<what> (<name>)" */
+static cf_bool xml_fail_name(xml_scan* s, const cfi_spot* w, int reason,
+                             const char* what, cf_u32 at, size_t n) {
+    return cf_text_fail_at(s->c.err, CF_E_SOURCE, s->c.file, w->line, w->col,
+                           (size_t)(w->at - s->c.base), reason, "%s (%S)", what,
+                           &s->c.base[at], n);
+}
+
+static cf_bool xml_no_room(xml_scan* s) {
+    return cfi_cur_fail(&s->c, CF_REASON_STORAGE, "no room to read the document");
+}
+
+static cf_bool xml_same(const xml_scan* s, const xml_name* e, const char* name,
+                        size_t n) {
+    return (((size_t)(e->n >> 1) == n) && (memcmp(&s->c.base[e->at], name, n) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The slot that has the name at the level, or the free one where it would go. */
 static xml_slot* xml_slot_of(const xml_scan* s, const char* name, size_t n,
-                             unsigned long owner) {
-    size_t i = cf_text_hash(s->seed, name, n) & (s->capindex - 1);
+                             cf_u32 depth) {
+    const cf_u32 owner = s->level[depth].owner;
+    size_t       i     = cf_text_hash(s->seed, name, n) & (s->capindex - 1u);
 
     for (;;) {
         xml_slot* x = &s->index[i];
-        if (x->owner == 0 || x->depth > s->depth ||
-            s->level[x->depth].element + 1 != x->owner) {
+
+        if ((x->owner == 0u) || (x->depth > s->depth) ||
+            (s->level[x->depth].owner != x->owner)) {
             return x;
         }
-        if (x->owner == owner && s->table[x->entry].n == n &&
-            memcmp(s->names + s->table[x->entry].at, name, n) == 0) {
+        if ((x->owner == owner) && xml_same(s, &s->names[x->entry], name, n)) {
             return x;
         }
-        i = (i + 1) & (s->capindex - 1);
+        i = (i + 1u) & (s->capindex - 1u);
     }
 }
 
-static void xml_slot_put(xml_scan* s, size_t entry, int depth) {
-    const xml_name* e     = &s->table[entry];
-    unsigned long   owner = s->level[depth].element + 1;
-    xml_slot*       x     = xml_slot_of(s, s->names + e->at, e->n, owner);
+static void xml_slot_put(xml_scan* s, cf_u32 entry, cf_u32 depth) {
+    const xml_name* e = &s->names[entry];
+    xml_slot*       x = xml_slot_of(s, &s->c.base[e->at], (size_t)(e->n >> 1), depth);
 
     x->entry = entry;
-    x->owner = owner;
+    x->owner = s->level[depth].owner;
     x->depth = depth;
 }
 
-/* Room in the index for the table as it is: twice the room when it is
-   half full, the open levels' names moved over in the order they came.
-   What was outgrown stays where the sink put it until the decode is
-   over. */
+/* Where the names of the level at `depth` end. */
+static size_t xml_names_end(const xml_scan* s, cf_u32 depth) {
+    return (depth < s->depth) ? (size_t)s->level[depth + 1u].first : s->nnames;
+}
+
+static cf_bool xml_many(const xml_scan* s, cf_u32 depth) {
+    return ((xml_names_end(s, depth) - s->level[depth].first) > XML_FEW) ? CF_TRUE
+                                                                         : CF_FALSE;
+}
+
+/* Room in the index for the names as they are: twice the room when it is half full,
+   and the open levels that have many moved over. CF_FALSE leaves the names to be
+   asked one after another, which answers the same. */
 static cf_bool xml_index_room(xml_scan* s) {
-    size_t    c = (s->capindex == 0) ? 64 : s->capindex;
+    size_t    c = (s->capindex == 0u) ? 64u : s->capindex;
     xml_slot* slot;
     size_t    i;
-    int       d;
+    cf_u32    d;
 
-    if (s->ntable * 2 <= s->capindex) {
+    if ((s->nnames * 2u) <= s->capindex) {
         return CF_TRUE;
     }
-    while (c < s->ntable * 2) {
-        c *= 2;
+    while (c < (s->nnames * 2u)) {
+        c *= 2u;
     }
-    if (c > (size_t)-1 / sizeof *slot) {
+    if (!cfi_doc_sink_has_work(s->c.out) || (c > ((size_t)-1 / sizeof *slot))) {
         return CF_FALSE;
     }
-    slot = (xml_slot*)s->out->reserve_work(s->out->ctx, c * sizeof *slot);
+    slot = (xml_slot*)s->c.out->reserve_work(s->c.out->ctx, c * sizeof *slot);
     if (slot == NULL) {
         return CF_FALSE;
     }
-    memset(slot, 0, c * sizeof *slot);
+    (void)memset(slot, 0, c * sizeof *slot);
     s->index    = slot;
     s->capindex = c;
-    for (d = 1; d <= s->depth; ++d) {
-        size_t end = (d < s->depth) ? s->level[d + 1].names : s->ntable;
-        for (i = s->level[d].names; i < end; ++i) {
-            xml_slot_put(s, i, d);
+    for (d = 1u; d <= s->depth; ++d) {
+        if (xml_many(s, d) != CF_FALSE) {
+            for (i = s->level[d].first; i < xml_names_end(s, d); ++i) {
+                xml_slot_put(s, (cf_u32)i, d);
+            }
         }
     }
     return CF_TRUE;
 }
 
-/* A name at the open level, or -1. */
-static long xml_find(const xml_scan* s, const char* name, size_t n) {
-    size_t i = s->level[s->depth].names;
+/* A name at the level that is open last, or XML_NONE. */
+static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n) {
+    size_t i = s->level[s->depth].first;
 
-    if (!s->noindex && s->capindex != 0) {
-        const xml_slot* x = xml_slot_of(s, name, n, s->level[s->depth].element + 1);
-        return (x->owner == s->level[s->depth].element + 1) ? (long)x->entry : -1;
+    if ((s->capindex != 0u) && xml_many(s, s->depth)) {
+        const xml_slot* x = xml_slot_of(s, name, n, s->depth);
+
+        return (x->owner == s->level[s->depth].owner) ? x->entry : XML_NONE;
     }
-    for (; i < s->ntable; ++i) {
-        const xml_name* e = &s->table[i];
-        if (e->n == n && memcmp(s->names + e->at, name, n) == 0) {
-            return (long)i;
+    for (; i < s->nnames; ++i) {
+        if (xml_same(s, &s->names[i], name, n) != CF_FALSE) {
+            return (cf_u32)i;
         }
     }
-    return -1;
+    return XML_NONE;
 }
 
-static cf_bool xml_remember(xml_scan* s, const char* name, size_t n, cf_bool is_attr,
-                            unsigned long element) {
-    xml_name* e;
-    void*     t = xml_grow(s, s->table, &s->captable, s->ntable, 1, sizeof(xml_name));
-    void*     c;
+static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr) {
+    const size_t used = s->nnames * sizeof(xml_name);
+    char*        room = (char*)(void*)s->names;
+    size_t       many;
 
-    if (t == NULL) {
-        return CF_FALSE;
+    if ((used + sizeof(xml_name)) > s->capnames) {
+        if (!cf_sink_grow(s->c.out, &room, &s->capnames, used,
+                          used + sizeof(xml_name))) {
+            return xml_no_room(s);
+        }
+        s->names = (xml_name*)(void*)room;
     }
-    s->table = (xml_name*)t;
-    c        = xml_grow(s, s->names, &s->capnames, s->nnames, n, 1);
-    if (c == NULL) {
-        return CF_FALSE;
-    }
-    s->names = (char*)c;
-    memcpy(s->names + s->nnames, name, n);
-    e          = &s->table[s->ntable++];
-    e->at      = s->nnames;
-    e->n       = n;
-    e->element = element;
-    e->is_attr = (unsigned char)(is_attr ? 1 : 0);
-    s->nnames += n;
-    if (!s->noindex) {
-        if (xml_index_room(s)) {
-            xml_slot_put(s, s->ntable - 1, s->depth);
+    s->names[s->nnames].at = at;
+    s->names[s->nnames].n  = ((cf_u32)n << 1) | (attr ? 1u : 0u);
+    ++s->nnames;
+    many = s->nnames - s->level[s->depth].first;
+    if (many > XML_FEW) {
+        const size_t was = s->capindex;
+
+        if (!xml_index_room(s)) {
+            s->capindex = 0u; /* and what it had is made again if there is room */
+        } else if (was != s->capindex) {
+            /* made with this name in it */
+        } else if (many == (XML_FEW + 1u)) {
+            size_t i;
+
+            for (i = s->level[s->depth].first; i < s->nnames; ++i) {
+                xml_slot_put(s, (cf_u32)i, s->depth);
+            }
         } else {
-            s->noindex = CF_TRUE;
+            xml_slot_put(s, (cf_u32)(s->nnames - 1u), s->depth);
         }
     }
     return CF_TRUE;
-}
-
-/* The run the previous child was part of is over. */
-static void xml_close_run(xml_scan* s, xml_level* l) {
-    if (l->prev >= 0) {
-        unsigned long e = s->table[l->prev].element;
-        if (s->flags[e] & XML_F_MEMBER) {
-            s->flags[e] = (unsigned char)(s->flags[e] | XML_F_LAST);
-        }
-    }
-}
-
-static void XMLCALL xml_scan_start(void* ctx, const XML_Char* name,
-                                   const XML_Char** attrs) {
-    xml_scan*     s = (xml_scan*)ctx;
-    size_t        n = strlen(name);
-    unsigned long me;
-    xml_level*    l;
-    size_t        i;
-
-    if (s->failed || !xml_plain_name(s, name)) {
-        return;
-    }
-    if (s->depth >= CF_MAX_DEPTH) {
-        xml_fail(s, CF_REASON_DEPTH, "nesting is too deep", name);
-        return;
-    }
-    {
-        void* f = xml_grow(s, s->flags, &s->capflags, s->nflags, 1, 1);
-        if (f == NULL) {
-            return;
-        }
-        s->flags = (unsigned char*)f;
-    }
-    me           = (unsigned long)s->nflags++;
-    s->flags[me] = 0;
-
-    /* As a child of the open element: a list, a collision, or new. */
-    if (s->depth > 0) {
-        long       found;
-        xml_level* parent = &s->level[s->depth];
-
-        s->flags[parent->element] =
-            (unsigned char)(s->flags[parent->element] | XML_F_KIDS);
-        found = xml_find(s, name, n);
-        if (found >= 0 && s->table[found].is_attr) {
-            xml_fail(s, CF_REASON_STRUCTURE,
-                     "an attribute and a child element have the same name; one key "
-                     "cannot be both",
-                     name);
-            return;
-        }
-        if (found >= 0 && found != parent->prev) {
-            xml_fail(s, CF_REASON_STRUCTURE,
-                     "elements of one name are a list, and a list's elements must be "
-                     "next to each other",
-                     name);
-            return;
-        }
-        if (found >= 0) {
-            unsigned long before = s->table[found].element;
-            if (!(s->flags[before] & XML_F_MEMBER)) {
-                s->flags[before] =
-                    (unsigned char)(s->flags[before] | XML_F_MEMBER | XML_F_FIRST);
-            }
-            s->flags[me]            = (unsigned char)(s->flags[me] | XML_F_MEMBER);
-            s->table[found].element = me;
-        } else {
-            xml_close_run(s, parent);
-            if (!xml_remember(s, name, n, CF_FALSE, me)) {
-                return;
-            }
-            found = (long)s->ntable - 1;
-        }
-        parent->prev = found;
-    }
-
-    ++s->depth;
-    l          = &s->level[s->depth];
-    l->names   = s->ntable;
-    l->chars   = s->nnames;
-    l->prev    = -1;
-    l->element = me;
-    for (i = 0; attrs[i] != NULL; i += 2) {
-        if (!xml_plain_name(s, attrs[i]) ||
-            !xml_remember(s, attrs[i], strlen(attrs[i]), CF_TRUE, me)) {
-            return;
-        }
-        s->flags[me] = (unsigned char)(s->flags[me] | XML_F_ATTRS);
-    }
-}
-
-static void XMLCALL xml_scan_end(void* ctx, const XML_Char* name) {
-    xml_scan*     s = (xml_scan*)ctx;
-    xml_level*    l;
-    unsigned char f;
-
-    (void)name;
-    if (s->failed || s->depth <= 0) {
-        return;
-    }
-    l = &s->level[s->depth];
-    xml_close_run(s, l);
-    f = s->flags[l->element];
-    if ((f & XML_F_TEXT) && (f & (XML_F_KIDS | XML_F_ATTRS))) {
-        xml_fail(s, (f & XML_F_KIDS) ? CF_REASON_STRUCTURE : CF_REASON_SYNTAX,
-                 (f & XML_F_KIDS)
-                     ? "text beside child elements: an element holds a value "
-                       "or settings, not both"
-                     : "text in an element with attributes: an element holds "
-                       "a value or settings, not both",
-                 name);
-        return;
-    }
-    s->ntable = l->names;
-    s->nnames = l->chars;
-    --s->depth;
-}
-
-static void XMLCALL xml_scan_text(void* ctx, const XML_Char* p, int len) {
-    xml_scan* s = (xml_scan*)ctx;
-    int       i;
-
-    if (s->failed || s->depth <= 0) {
-        return;
-    }
-    for (i = 0; i < len; ++i) {
-        if (!cf_is_space((unsigned char)p[i])) {
-            unsigned long e = s->level[s->depth].element;
-            s->flags[e]     = (unsigned char)(s->flags[e] | XML_F_TEXT);
-            return;
-        }
-    }
-}
-
-static void XMLCALL xml_doctype(void* ctx, const XML_Char* name, const XML_Char* sysid,
-                                const XML_Char* pubid, int internal) {
-    (void)sysid;
-    (void)pubid;
-    (void)internal;
-    xml_fail((xml_scan*)ctx, CF_REASON_UNSUPPORTED,
-             "a DOCTYPE is not read: entities and external references are how XML "
-             "configuration is attacked, and configuration needs neither",
-             name);
-}
-
-/* XML 1.0 2.8: VersionNum ::= '1.' [0-9]+. Enforce it on Expat versions that
-   still deliver invalid version strings to this callback (#205). A text
-   declaration, which has no version, is left alone. */
-static void XMLCALL xml_decl(void* ctx, const XML_Char* version,
-                             const XML_Char* encoding, int standalone) {
-    xml_scan* s = (xml_scan*)ctx;
-    size_t    i;
-    cf_bool   ok = CF_FALSE;
-
-    (void)encoding;
-    (void)standalone;
-    if (version == NULL) {
-        return;
-    }
-    if (version[0] == '1' && version[1] == '.' && version[2] != '\0') {
-        ok = CF_TRUE;
-        for (i = 2; version[i] != '\0'; ++i) {
-            if (version[i] < '0' || version[i] > '9') {
-                ok = CF_FALSE;
-            }
-        }
-    }
-    if (!ok) {
-        xml_fail(s, CF_REASON_SYNTAX, "the XML declaration's version is not 1.<digits>",
-                 NULL);
-    }
 }
 
 /* ================================================================== *
- * The second pass: the events
+ * The look ahead
  * ================================================================== */
 
-static void xml_here(xml_scan* s) {
-    s->at.file = s->file;
-    s->at.line = (unsigned int)CF_EXPAT_LINE(s->parser);
-    s->at.col  = (unsigned int)CF_EXPAT_COLUMN(s->parser) + 1u;
-}
+/* An element on the way: its name, its last child's, and their notes. */
+typedef struct xml_ahead {
+    const char* prev; /* the last child's name, or NULL */
+    size_t      nprev;
+    size_t      prev_note; /* the note of the run the last child is of */
+    size_t      note;      /* its own, XML_NO_NOTE without one */
+    cf_bool     member;    /* one of a run whose first has the note */
+} xml_ahead;
 
-static void xml_sink_failed(xml_scan* s, const char* name) {
-    xml_fail(s, CF_REASON_KEY, "not a valid key", name);
-}
+#define XML_NO_NOTE ((size_t)-1)
 
-static void XMLCALL xml_emit_start(void* ctx, const XML_Char* name,
-                                   const XML_Char** attrs) {
-    xml_scan*     s = (xml_scan*)ctx;
-    size_t        n = strlen(name);
-    unsigned char f;
-    size_t        i;
-    cf_bool       ok = CF_TRUE;
+/* Past the rest of a tag. Whether it has attributes and whether it is empty; NULL
+   where the document ends in it. */
+static const char* xml_tag_end(const char* p, const char* end, cf_bool* attrs,
+                               cf_bool* empty) {
+    *attrs = CF_FALSE;
+    *empty = CF_FALSE;
+    while (p < end) {
+        const char c = *p;
 
-    if (s->failed || s->next >= s->nflags) {
-        return;
-    }
-    f = s->flags[s->next++];
-    ++s->depth;
-    s->lflags[s->depth] = f;
-
-    if (s->depth == 1) {
-        if (f & XML_F_TEXT) {
-            xml_fail(s, CF_REASON_STRUCTURE,
-                     "the root element holds settings, not a value", name);
-            return;
+        ++p;
+        if (c == '>') {
+            return p;
         }
-        ok = s->out->begin_table(s->out->ctx, NULL, 0);
-    } else {
-        /* A list opens at its first element; its elements have no name of
-           their own, only a place. */
-        if ((f & XML_F_FIRST) && !s->out->begin_array(s->out->ctx, name, n)) {
-            xml_sink_failed(s, name);
-            return;
-        }
-        if (f & (XML_F_KIDS | XML_F_ATTRS)) {
-            ok = (f & XML_F_MEMBER) ? s->out->begin_table(s->out->ctx, NULL, 0)
-                                    : s->out->begin_table(s->out->ctx, name, n);
-        } else {
-            /* A value: collected until the element ends. */
-            if (n >= sizeof s->key) {
-                xml_fail(s, CF_REASON_TOO_LONG, "the key is too long", name);
-                return;
+        if ((c == '"') || (c == '\'')) {
+            p = (const char*)memchr(p, (int)c, (size_t)(end - p));
+            if (p == NULL) {
+                return NULL;
             }
-            memcpy(s->key, name, n);
-            s->key[n]  = '\0';
-            s->klen    = n;
-            s->has_key = (f & XML_F_MEMBER) ? CF_FALSE : CF_TRUE;
-            s->ntext   = 0;
-            xml_here(s);
-            return;
+            ++p;
+        } else if (c == '/') {
+            *empty = CF_TRUE;
+        } else if (!xml_space(c)) {
+            *attrs = CF_TRUE;
+        } else {
+            /* between them */
         }
     }
-    if (!ok) {
-        xml_sink_failed(s, name);
-        return;
-    }
-    xml_here(s);
-    for (i = 0; attrs[i] != NULL; i += 2) {
-        cf_value v;
-        cf_value_text(&v, attrs[i + 1], strlen(attrs[i + 1]));
-        if (!s->out->scalar(s->out->ctx, attrs[i], strlen(attrs[i]), &v, CF_TRUE,
-                            &s->at)) {
-            xml_sink_failed(s, attrs[i]);
-            return;
-        }
-    }
+    return NULL;
 }
 
-static void XMLCALL xml_emit_text(void* ctx, const XML_Char* p, int len) {
-    xml_scan* s = (xml_scan*)ctx;
-    size_t    n = (len > 0) ? (size_t)len : 0u;
+/* Past what is no element and begins at p with "<!" or "<?"; NULL where that does not
+   end. */
+static const char* xml_no_element(const char* p, const char* end) {
+    const char*  mark = "?>";
+    const size_t left = (size_t)(end - p);
 
-    if (s->failed || s->depth <= 1 ||
-        (s->lflags[s->depth] & (XML_F_KIDS | XML_F_ATTRS)) != 0) {
-        return;
+    if (p[1] == '!') {
+        if ((left > 4u) && (p[2] == '-')) {
+            mark = "-->";
+        } else if ((left > 9u) && (p[2] == '[')) {
+            mark = "]]>";
+        } else {
+            return NULL;
+        }
+        p = &p[4];
     }
     {
-        void* t = xml_grow(s, s->text, &s->captext, s->ntext, n + 1, 1);
-        if (t == NULL) {
-            return;
-        }
-        s->text = (char*)t;
-    }
-    memcpy(s->text + s->ntext, p, n);
-    s->ntext += n;
-}
+        const size_t n = strlen(mark);
 
-static void XMLCALL xml_emit_end(void* ctx, const XML_Char* name) {
-    xml_scan*     s = (xml_scan*)ctx;
-    unsigned char f;
-    cf_bool       ok;
-
-    if (s->failed || s->depth <= 0) {
-        return;
-    }
-    f = s->lflags[s->depth];
-    if (s->depth > 1 && !(f & (XML_F_KIDS | XML_F_ATTRS))) {
-        const char* p = (s->text != NULL) ? s->text : "";
-        size_t      n = s->ntext;
-        cf_value    v;
-        while (n > 0 && cf_is_space((unsigned char)p[0])) {
+        while ((p != NULL) && ((size_t)(end - p) >= n)) {
+            if (memcmp(p, mark, n) == 0) {
+                return &p[n];
+            }
             ++p;
-            --n;
+            p = (const char*)memchr(p, (int)mark[0], (size_t)(end - p));
         }
-        while (n > 0 && cf_is_space((unsigned char)p[n - 1])) {
-            --n;
-        }
-        cf_value_text(&v, p, n);
-        ok = s->out->scalar(s->out->ctx, s->has_key ? s->key : NULL,
-                            s->has_key ? s->klen : 0, &v, CF_TRUE, &s->at);
-    } else {
-        ok = s->out->end(s->out->ctx);
     }
-    if (ok && (f & XML_F_LAST)) {
-        ok = s->out->end(s->out->ctx);
-    }
-    if (!ok) {
-        xml_sink_failed(s, name);
-        return;
-    }
-    --s->depth;
+    return NULL;
 }
 
-/* ================================================================== */
+/* One more note, or XML_NO_NOTE when there is no room: those there are stay right,
+   and what comes after them is looked at again. */
+static size_t xml_note_new(xml_scan* s, cf_bool* full) {
+    if (*full ||
+        ((s->nnotes == s->capnotes) &&
+         !cf_sink_grow(s->c.out, &s->notes, &s->capnotes, s->nnotes, s->nnotes + 1u))) {
+        *full = CF_TRUE;
+        return XML_NO_NOTE;
+    }
+    s->notes[s->nnotes] = '\0';
+    ++s->nnotes;
+    return s->nnotes - 1u;
+}
 
-static cf_bool xml_run(xml_scan* s, const cf_blob* in) {
-    if (in->n > CF_XML_INPUT_MAX) {
-        cf_error_set(s->err, CF_E_SOURCE, NULL, s->file,
-                     "%s: too large for this XML reader", s->file);
-        cf_error_place(s->err, CF_REASON_BUDGET, 0, 0);
+/* Makes the notes from the element whose name ends at p. What is wrong in the
+   document ends the look, and is found when it is read. */
+static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
+    xml_ahead         up[CF_MAX_DEPTH + 1];
+    const char* const end   = s->c.end;
+    const char*       p     = &name[n];
+    size_t            d     = 0u;
+    cf_bool           full  = CF_FALSE;
+    cf_bool           attrs = CF_FALSE;
+    cf_bool           empty = CF_FALSE;
+
+    s->nnotes = 0u;
+    s->note   = 0u;
+
+    up[0].prev      = name;
+    up[0].nprev     = n;
+    up[0].prev_note = xml_note_new(s, &full);
+    p               = xml_tag_end(p, end, &attrs, &empty);
+    if (!empty) {
+        d            = 1u;
+        up[1].prev   = NULL;
+        up[1].note   = 0u;
+        up[1].member = CF_FALSE;
+    }
+    while (p != NULL) {
+        cf_bool same;
+        size_t  note = XML_NO_NOTE;
+
+        p = (const char*)memchr(p, (int)'<', (size_t)(end - p));
+        if ((p == NULL) || ((size_t)(end - p) < 3u)) {
+            break;
+        }
+        if (p[1] == '/') {
+            if (d == 0u) {
+                break;
+            }
+            --d;
+            p = (const char*)memchr(p, (int)'>', (size_t)(end - p));
+            continue;
+        }
+        if ((p[1] == '!') || (p[1] == '?')) {
+            p = xml_no_element(p, end);
+            continue;
+        }
+        ++p;
+        n    = xml_name_length(p, end, CF_FALSE);
+        same = ((up[d].prev != NULL) && (up[d].nprev == n) &&
+                (memcmp(up[d].prev, p, n) == 0))
+                   ? CF_TRUE
+                   : CF_FALSE;
+        if (same && (up[d].prev_note != XML_NO_NOTE)) {
+            s->notes[up[d].prev_note] = '\1';
+        }
+        if ((d == 0u) || (n == 0u)) {
+            break;
+        }
+        if ((up[d].note == XML_NO_NOTE) && !up[d].member) {
+            /* Its table begins here, at its first child. */
+            up[d].note           = xml_note_new(s, &full);
+            up[d - 1u].prev_note = up[d].note;
+        }
+        name = p;
+        p    = xml_tag_end(&p[n], end, &attrs, &empty);
+        if (attrs && !same) {
+            note = xml_note_new(s, &full);
+        }
+        up[d].prev  = name;
+        up[d].nprev = n;
+        if (!same) {
+            up[d].prev_note = note;
+        }
+        if (!empty) {
+            if (d >= (size_t)CF_MAX_DEPTH) {
+                break;
+            }
+            ++d;
+            up[d].prev   = NULL;
+            up[d].note   = note;
+            up[d].member = same;
+        }
+    }
+}
+
+/* Whether the element, which has a table and is no member yet, is the first of a
+   list. */
+static cf_bool xml_first_of_list(xml_scan* s, const xml_level* l) {
+    cf_bool first;
+
+    if (s->note >= s->nnotes) {
+        xml_look(s, &s->c.base[l->at], (size_t)l->n);
+    }
+    first = ((s->note < s->nnotes) && (s->notes[s->note] != '\0')) ? CF_TRUE : CF_FALSE;
+    ++s->note;
+    return first;
+}
+
+/* ================================================================== *
+ * The events
+ * ================================================================== */
+
+static cf_bool xml_refused(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n) {
+    return xml_fail_name(s, w, CF_REASON_KEY, "not a valid key", at, n);
+}
+
+static cf_bool xml_scalar(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
+                          cf_bool named, const char* p, size_t len) {
+    const cf_doc_sink* out = s->c.out;
+    cf_value           v;
+    cf_loc             loc;
+
+    loc.file = s->c.file;
+    loc.line = w->line;
+    loc.col  = w->col;
+    cf_value_text(&v, p, len);
+    return (out->scalar(out->ctx, named ? &s->c.base[at] : NULL, named ? n : 0u, &v,
+                        CF_TRUE, &loc) != CF_FALSE)
+               ? CF_TRUE
+               : xml_refused(s, w, at, n);
+}
+
+/* The value that waits is given: it is the first of a list when what is after it has
+   its name. */
+static cf_bool xml_settle(xml_scan* s, xml_level* parent, cf_bool list) {
+    const cf_doc_sink* out = s->c.out;
+
+    if (!s->waits) {
+        return CF_TRUE;
+    }
+    s->waits = CF_FALSE;
+    if (list != CF_FALSE) {
+        if (!out->begin_array(out->ctx, &s->c.base[s->wait_at], (size_t)s->wait_n)) {
+            return xml_refused(s, &s->wait_spot, s->wait_at, (size_t)s->wait_n);
+        }
+        parent->is |= (unsigned)XML_IS_RUN;
+    }
+    return xml_scalar(s, &s->wait_spot, s->wait_at, (size_t)s->wait_n,
+                      list ? CF_FALSE : CF_TRUE, s->text, s->ntext);
+}
+
+/* The last child is the last of its name. */
+static cf_bool xml_run_over(xml_scan* s, xml_level* l) {
+    if ((l->is & (unsigned)XML_IS_RUN) != 0u) {
+        l->is &= ~(unsigned)XML_IS_RUN;
+        if (!s->c.out->end(s->c.out->ctx)) {
+            return xml_refused(s, &s->at, l->at, (size_t)l->n);
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The element that is open last is a table. */
+static cf_bool xml_begin(xml_scan* s) {
+    const cf_doc_sink* out = s->c.out;
+    xml_level*         l   = &s->level[s->depth];
+    const char*        name;
+    size_t             n = 0u;
+
+    l->is |= (unsigned)XML_IS_BEGUN;
+    if ((s->depth > 1u) && ((l->is & (unsigned)XML_IS_MEMBER) == 0u)) {
+        n = (size_t)l->n;
+    }
+    name = (n != 0u) ? &s->c.base[l->at] : NULL;
+    if ((n != 0u) && xml_first_of_list(s, l)) {
+        if (!out->begin_array(out->ctx, name, n)) {
+            return xml_refused(s, &s->at, l->at, n);
+        }
+        s->level[s->depth - 1u].is |= (unsigned)XML_IS_RUN;
+        l->is |= (unsigned)XML_IS_MEMBER;
+        name = NULL;
+        n    = 0u;
+    }
+    return (out->begin_table(out->ctx, name, n) != CF_FALSE)
+               ? CF_TRUE
+               : xml_refused(s, &s->at, l->at, (size_t)l->n);
+}
+
+/* ================================================================== *
+ * Text
+ * ================================================================== */
+
+/* More of the text of the element that is open last. */
+static cf_bool xml_text_add(xml_scan* s, const char* p, size_t n) {
+    xml_level* const l = &s->level[s->depth];
+    size_t           i = 0u;
+
+    if ((l->is & (unsigned)XML_IS_TEXT) == 0u) {
+        while ((i < n) && xml_space(p[i])) {
+            ++i;
+        }
+        if (i == n) {
+            return CF_TRUE; /* blanks before the text are none of it */
+        }
+        l->is |= (unsigned)XML_IS_TEXT;
+    }
+    if ((l->is & (unsigned)XML_IS_BEGUN) != 0u) {
+        return CF_TRUE; /* refused where the element ends */
+    }
+    if (s->ntext == 0u) {
+        s->text     = &p[i];
+        s->ntext    = n - i;
+        s->gathered = CF_FALSE;
+        return CF_TRUE;
+    }
+    if (!s->gathered) {
+        size_t have = 0u;
+
+        if (!cfi_cur_put(&s->c, &s->room, &have, s->text, s->ntext)) {
+            return CF_FALSE;
+        }
+        s->gathered = CF_TRUE;
+    }
+    if (!cfi_cur_put(&s->c, &s->room, &s->ntext, p, n)) {
         return CF_FALSE;
     }
-    if (XML_Parse(s->parser, in->p, (int)in->n, XML_TRUE) == XML_STATUS_ERROR &&
-        !s->failed) {
-        enum XML_Error code = XML_GetErrorCode(s->parser);
-        int            reason;
-        /* An int: the switch names the codes it classifies, and expat has
-           more than -Wswitch-enum would have listed. */
-        switch ((int)code) {
-        case XML_ERROR_NO_ELEMENTS:
-            reason = in->n == 0 ? CF_REASON_EMPTY : CF_REASON_TRUNCATED;
-            break;
-        case XML_ERROR_UNCLOSED_TOKEN:
-        case XML_ERROR_PARTIAL_CHAR:
-        case XML_ERROR_UNCLOSED_CDATA_SECTION:
-            reason = CF_REASON_TRUNCATED;
-            break;
-        case XML_ERROR_JUNK_AFTER_DOC_ELEMENT:
-            reason = CF_REASON_TRAILING;
-            break;
-        case XML_ERROR_DUPLICATE_ATTRIBUTE:
-            reason = CF_REASON_DUPLICATE_KEY;
-            break;
-        case XML_ERROR_UNKNOWN_ENCODING:
-        case XML_ERROR_INCORRECT_ENCODING:
-            reason = CF_REASON_ENCODING;
-            break;
-#ifdef XML_ERROR_AMPLIFICATION_LIMIT_BREACH
-        case XML_ERROR_AMPLIFICATION_LIMIT_BREACH:
-            reason = CF_REASON_BUDGET;
-            break;
-#endif
-        default:
-            reason = CF_REASON_SYNTAX;
+    s->text = s->room.p;
+    return CF_TRUE;
+}
+
+/* The reference at the cursor: its character in out, whose length is *n. */
+static cf_bool xml_reference(xml_scan* s, char* out, size_t* n) {
+    static const char* const names[] = {"lt;", "gt;", "amp;", "quot;", "apos;"};
+    static const char        is[]    = "<>&\"'";
+    const char*              p       = &s->c.p[1];
+    const char* const        end     = s->c.end;
+    size_t                   i;
+
+    if ((p < end) && (*p == '#')) {
+        cf_u32   cp     = 0u;
+        unsigned base   = 10u;
+        cf_bool  digits = CF_FALSE;
+
+        ++p;
+        if ((p < end) && (*p == 'x')) {
+            base = 16u;
+            ++p;
+        }
+        while ((p < end) && (*p != ';')) {
+            const unsigned char c = (unsigned char)*p;
+            unsigned            v = 16u;
+
+            if (cf_is_digit(c) != CF_FALSE) {
+                v = (unsigned)c - (unsigned)'0';
+            } else if ((c >= (unsigned char)'a') && (c <= (unsigned char)'f')) {
+                v = ((unsigned)c - (unsigned)'a') + 10u;
+            } else if ((c >= (unsigned char)'A') && (c <= (unsigned char)'F')) {
+                v = ((unsigned)c - (unsigned)'A') + 10u;
+            } else {
+                /* no digit */
+            }
+            if (v >= base) {
+                return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                                    "a character reference that is no number");
+            }
+            cp     = (cp > 0x10FFFFu) ? cp : ((cp * base) + v);
+            digits = CF_TRUE;
+            ++p;
+        }
+        if (p >= end) {
+            return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED,
+                                "a reference that does not end");
+        }
+        if (!digits || (cp > 0x10FFFFu) || ((cp >= 0xD800u) && (cp <= 0xDFFFu)) ||
+            (cp == 0xFFFEu) || (cp == 0xFFFFu) ||
+            ((cp < 0x20u) && (cp != 0x9u) && (cp != 0xAu) && (cp != 0xDu))) {
+            return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                                "a reference to a character that XML does not have");
+        }
+        *n     = cf_text_utf8_encode(cp, out);
+        s->c.p = &p[1];
+        return CF_TRUE;
+    }
+    for (i = 0u; i < (sizeof names / sizeof names[0]); ++i) {
+        const size_t len = strlen(names[i]);
+
+        if (((size_t)(end - p) >= len) && (memcmp(p, names[i], len) == 0)) {
+            out[0] = is[i];
+            *n     = 1u;
+            s->c.p = &p[len];
+            return CF_TRUE;
+        }
+    }
+    return cfi_cur_fail(&s->c,
+                        (memchr(p, (int)';', (size_t)(end - p)) == NULL) &&
+                                ((size_t)(end - p) < 5u)
+                            ? CF_REASON_TRUNCATED
+                            : CF_REASON_SYNTAX,
+                        "an entity that XML does not have of itself, or an & that "
+                        "should be &amp;");
+}
+
+/* A line break of any kind is a line feed: past the one at the cursor, a CR. */
+static void xml_break(xml_scan* s) {
+    ++s->c.p;
+    if ((s->c.p < s->c.end) && (*s->c.p == '\n')) {
+        ++s->c.p;
+        cf_text_track_line(&s->c.tr, s->c.p);
+    }
+}
+
+/* The text at the cursor, up to a '<' or the end. */
+static cf_bool xml_content(xml_scan* s) {
+    const char* const end   = s->c.end;
+    const char*       start = s->c.p;
+
+    for (;;) {
+        const char* p = xml_stop(s->c.p, end, ']');
+
+        s->c.p = p;
+        if ((p >= end) || (*p == '<')) {
+            return (p == start) ? CF_TRUE : xml_text_add(s, start, (size_t)(p - start));
+        }
+        if (*p == '\n') {
+            ++s->c.p;
+            cf_text_track_line(&s->c.tr, s->c.p);
+        } else if ((*p == '&') || (*p == '\r')) {
+            char   out[4] = {'\n', '\0', '\0', '\0'};
+            size_t n      = 1u;
+
+            if ((p != start) && !xml_text_add(s, start, (size_t)(p - start))) {
+                return CF_FALSE;
+            }
+            if (*p == '\r') {
+                xml_break(s);
+            } else if (!xml_reference(s, out, &n)) {
+                return CF_FALSE;
+            } else {
+                /* a character by its number or its name */
+            }
+            /* What a slice of the document cannot be is gathered from the start. */
+            if (((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) &&
+                (s->ntext == 0u) && !xml_space(out[0])) {
+                if (!cfi_cur_put(&s->c, &s->room, &s->ntext, out, n)) {
+                    return CF_FALSE;
+                }
+                s->text     = s->room.p;
+                s->gathered = CF_TRUE;
+                s->level[s->depth].is |= (unsigned)XML_IS_TEXT;
+            } else if (!xml_text_add(s, out, n)) {
+                return CF_FALSE;
+            } else {
+                /* added */
+            }
+            start = s->c.p;
+        } else if (*p == ']') {
+            if (cfi_cur_sees(&s->c, "]]>") != CF_FALSE) {
+                return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                                    "a ]]> that is not at the end of a CDATA section");
+            }
+            ++s->c.p;
+        } else if (xml_no_char(p, end)) {
+            return xml_not_a_char(s, p);
+        } else {
+            ++s->c.p;
+        }
+    }
+}
+
+/* The CDATA section at the cursor. */
+static cf_bool xml_cdata(xml_scan* s) {
+    static const char line[] = "\n";
+    const char*       p;
+    const char*       stop;
+
+    cfi_cur_steps(&s->c, 9u);
+    p = s->c.p;
+    if (!xml_past(s, "]]>", "a CDATA section that does not end")) {
+        return CF_FALSE;
+    }
+    stop = &s->c.p[-3];
+    while (p < stop) {
+        const char* const cr   = (const char*)memchr(p, (int)'\r', (size_t)(stop - p));
+        const char* const upto = (cr != NULL) ? cr : stop;
+
+        if ((upto != p) && !xml_text_add(s, p, (size_t)(upto - p))) {
+            return CF_FALSE;
+        }
+        p = upto;
+        if (cr != NULL) {
+            if (!xml_text_add(s, line, 1u)) {
+                return CF_FALSE;
+            }
+            p = &p[((&p[1] < stop) && (p[1] == '\n')) ? 2u : 1u];
+        }
+    }
+    return CF_TRUE;
+}
+
+/* ================================================================== *
+ * Tags
+ * ================================================================== */
+
+/* The name at the cursor and past it. */
+static cf_bool xml_take_name(xml_scan* s, const char* what, cf_u32* at, size_t* n) {
+    cfi_spot w;
+
+    *n  = xml_name_length(s->c.p, s->c.end, CF_FALSE);
+    *at = (cf_u32)(size_t)(s->c.p - s->c.base);
+    if ((&s->c.p[*n] < s->c.end) && (s->c.p[*n] == ':')) {
+        cfi_cur_here(&s->c, &w);
+        *n = xml_name_length(s->c.p, s->c.end, CF_TRUE);
+        return xml_fail_name(
+            s, &w, CF_REASON_UNSUPPORTED,
+            "namespaces are not in the XML this library reads: a key has no room for a "
+            "prefix",
+            *at, *n);
+    }
+    if (*n == 0u) {
+        return cfi_cur_fail(
+            &s->c, (s->c.p >= s->c.end) ? CF_REASON_TRUNCATED : CF_REASON_SYNTAX, what);
+    }
+    s->c.p = &s->c.p[*n];
+    return CF_TRUE;
+}
+
+/* An attribute's value, the cursor on its quote: a blank of any kind in it is a
+   space. */
+static cf_bool xml_attribute_value(xml_scan* s, const char** text, size_t* len) {
+    const char* const end   = s->c.end;
+    const char        quote = *s->c.p;
+    const char*       start = &s->c.p[1];
+    size_t            have  = 0u;
+    cf_bool           whole = CF_TRUE;
+
+    s->c.p = start;
+    for (;;) {
+        const char* p = xml_stop(s->c.p, end, quote);
+
+        s->c.p = p;
+        if (p >= end) {
+            return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED,
+                                "an attribute's value that does not end");
+        }
+        if ((*p == quote) || (*p == '&') || (*p == '\n') || (*p == '\r') ||
+            (*p == '\t')) {
+            char   out[4] = {' ', '\0', '\0', '\0'};
+            size_t n      = 1u;
+
+            if ((*p == quote) && whole) {
+                *text  = start;
+                *len   = (size_t)(p - start);
+                s->c.p = &p[1];
+                return CF_TRUE;
+            }
+            whole = CF_FALSE;
+            if (!cfi_cur_put(&s->c, &s->room, &have, start, (size_t)(p - start))) {
+                return CF_FALSE;
+            }
+            if (*p == quote) {
+                *text  = s->room.p;
+                *len   = have;
+                s->c.p = &p[1];
+                return CF_TRUE;
+            }
+            if (*p == '\r') {
+                xml_break(s);
+            } else if (*p != '&') {
+                cfi_cur_step(&s->c);
+            } else if (!xml_reference(s, out, &n)) {
+                return CF_FALSE;
+            } else {
+                /* a character by its number or its name */
+            }
+            if (!cfi_cur_put(&s->c, &s->room, &have, out, n)) {
+                return CF_FALSE;
+            }
+            start = s->c.p;
+        } else if (*p == '<') {
+            return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, "a < in an attribute's value");
+        } else if (xml_no_char(p, end)) {
+            return xml_not_a_char(s, p);
+        } else {
+            ++s->c.p; /* a letter that begins as the two do */
+        }
+    }
+}
+
+static cf_bool xml_equals(xml_scan* s) {
+    xml_spaces(s);
+    if ((s->c.p < s->c.end) && (*s->c.p == '=')) {
+        ++s->c.p;
+        xml_spaces(s);
+        if ((s->c.p < s->c.end) && ((*s->c.p == '"') || (*s->c.p == '\''))) {
+            return CF_TRUE;
+        }
+    }
+    return cfi_cur_fail(&s->c,
+                        (s->c.p >= s->c.end) ? CF_REASON_TRUNCATED : CF_REASON_SYNTAX,
+                        "an attribute without a value in quotes");
+}
+
+static cf_bool xml_attribute(xml_scan* s) {
+    cf_u32      at  = 0u;
+    size_t      n   = 0u;
+    const char* p   = NULL;
+    size_t      len = 0u;
+    cfi_spot    w;
+
+    cfi_cur_here(&s->c, &w);
+    if (!xml_take_name(s, "a tag with what is no attribute", &at, &n)) {
+        return CF_FALSE;
+    }
+    if ((s->level[s->depth].is & (unsigned)XML_IS_ATTRS) == 0u) {
+        s->level[s->depth].is |= (unsigned)XML_IS_ATTRS;
+        if (!xml_begin(s)) {
+            return CF_FALSE;
+        }
+    }
+    if (xml_find(s, &s->c.base[at], n) != XML_NONE) {
+        return xml_fail_name(s, &w, CF_REASON_DUPLICATE_KEY, "an attribute twice", at,
+                             n);
+    }
+    return (xml_remember(s, at, n, CF_TRUE) && xml_equals(s) &&
+            xml_attribute_value(s, &p, &len) &&
+            xml_scalar(s, &s->at, at, n, CF_TRUE, p, len))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* A child of the element that is open last: a list, a collision, or new. */
+static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
+                         cf_bool* member) {
+    xml_level* const  l    = &s->level[s->depth];
+    const char* const name = &s->c.base[at];
+    cf_u32            found;
+
+    l->is |= (unsigned)XML_IS_KIDS;
+    if ((l->is & (unsigned)XML_IS_TEXT) != 0u) {
+        return xml_fail_name(s, w, CF_REASON_STRUCTURE,
+                             "text beside child elements: an element holds a value or "
+                             "settings, not both",
+                             l->at, (size_t)l->n);
+    }
+    if (((l->is & (unsigned)XML_IS_BEGUN) == 0u) && !xml_begin(s)) {
+        return CF_FALSE;
+    }
+    if ((l->prev != XML_NONE) && xml_same(s, &s->names[l->prev], name, n)) {
+        *member = CF_TRUE;
+        return xml_settle(s, l, CF_TRUE);
+    }
+    *member = CF_FALSE;
+    found   = xml_find(s, name, n);
+    if (found != XML_NONE) {
+        return ((s->names[found].n & 1u) != 0u)
+                   ? xml_fail_name(s, w, CF_REASON_STRUCTURE,
+                                   "an attribute and a child element have the same "
+                                   "name; one key cannot be both",
+                                   at, n)
+                   : xml_fail_name(s, w, CF_REASON_STRUCTURE,
+                                   "elements of one name are a list, and a list's "
+                                   "elements must be next to each other",
+                                   at, n);
+    }
+    if (!xml_settle(s, l, CF_FALSE) || !xml_run_over(s, l) ||
+        !xml_remember(s, at, n, CF_FALSE)) {
+        return CF_FALSE;
+    }
+    l->prev = (cf_u32)(s->nnames - 1u);
+    return CF_TRUE;
+}
+
+/* The element that is open last ends, the cursor after its tag. */
+static cf_bool xml_close(xml_scan* s, const cfi_spot* w) {
+    xml_level* const l = &s->level[s->depth];
+
+    if ((l->is & (unsigned)XML_IS_BEGUN) != 0u) {
+        if ((l->is & (unsigned)XML_IS_TEXT) != 0u) {
+            return ((l->is & (unsigned)XML_IS_KIDS) != 0u)
+                       ? xml_fail_name(s, w, CF_REASON_STRUCTURE,
+                                       "text beside child elements: an element holds a "
+                                       "value or settings, not both",
+                                       l->at, (size_t)l->n)
+                       : xml_fail_name(s, w, CF_REASON_SYNTAX,
+                                       "text in an element with attributes: an element "
+                                       "holds a value or settings, not both",
+                                       l->at, (size_t)l->n);
+        }
+        if (!xml_settle(s, l, CF_FALSE) || !xml_run_over(s, l)) {
+            return CF_FALSE;
+        }
+        if (!s->c.out->end(s->c.out->ctx)) {
+            return xml_refused(s, w, l->at, (size_t)l->n);
+        }
+    } else if (s->depth == 1u) {
+        if ((l->is & (unsigned)XML_IS_TEXT) != 0u) {
+            return xml_fail_name(s, w, CF_REASON_STRUCTURE,
+                                 "the root element holds settings, not a value", l->at,
+                                 (size_t)l->n);
+        }
+        if (!xml_begin(s) || !s->c.out->end(s->c.out->ctx)) {
+            return xml_refused(s, w, l->at, (size_t)l->n);
+        }
+    } else {
+        while ((s->ntext > 0u) && xml_space(s->text[0])) {
+            ++s->text;
+            --s->ntext;
+        }
+        while ((s->ntext > 0u) && xml_space(s->text[s->ntext - 1u])) {
+            --s->ntext;
+        }
+        if (l->n >= (cf_u32)CF_KEY_MAX) {
+            return xml_fail_name(s, &s->at, CF_REASON_TOO_LONG, "the key is too long",
+                                 l->at, (size_t)l->n);
+        }
+        if ((l->is & (unsigned)XML_IS_MEMBER) != 0u) {
+            if (!xml_scalar(s, &s->at, l->at, (size_t)l->n, CF_FALSE, s->text,
+                            s->ntext)) {
+                return CF_FALSE;
+            }
+        } else {
+            s->waits     = CF_TRUE;
+            s->wait_at   = l->at;
+            s->wait_n    = l->n;
+            s->wait_spot = s->at;
+        }
+    }
+    s->nnames = (size_t)l->first;
+    --s->depth;
+    return CF_TRUE;
+}
+
+/* The start tag at the cursor, and the element's end when it is empty. */
+static cf_bool xml_open(xml_scan* s) {
+    cf_u32     at     = 0u;
+    size_t     n      = 0u;
+    cf_bool    member = CF_FALSE;
+    cfi_spot   w;
+    xml_level* l;
+
+    cfi_cur_here(&s->c, &w);
+    ++s->c.p;
+    if (!xml_take_name(s, "a < that begins no tag", &at, &n)) {
+        return CF_FALSE;
+    }
+    if (s->depth >= (cf_u32)CF_MAX_DEPTH) {
+        return xml_fail_name(s, &w, CF_REASON_DEPTH, "nesting is too deep", at, n);
+    }
+    if ((s->depth > 0u) && !xml_child(s, &w, at, n, &member)) {
+        return CF_FALSE;
+    }
+    ++s->depth;
+    ++s->opened;
+    l        = &s->level[s->depth];
+    l->at    = at;
+    l->n     = (cf_u32)n;
+    l->first = (cf_u32)s->nnames;
+    l->prev  = XML_NONE;
+    l->owner = s->opened;
+    l->is    = member ? (unsigned)XML_IS_MEMBER : 0u;
+    s->at    = w;
+    s->text  = "";
+    s->ntext = 0u;
+    for (;;) {
+        const char* const before = s->c.p;
+
+        if ((before < s->c.end) && (*before != '>')) {
+            xml_spaces(s);
+        }
+        if (s->c.p >= s->c.end) {
+            return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED, "a tag that does not end");
+        }
+        if (*s->c.p == '>') {
+            ++s->c.p;
+            return CF_TRUE;
+        }
+        if (*s->c.p == '/') {
+            if (!cfi_cur_sees(&s->c, "/>")) {
+                return cfi_cur_fail(&s->c,
+                                    ((s->c.end - s->c.p) == 1) ? CF_REASON_TRUNCATED
+                                                               : CF_REASON_SYNTAX,
+                                    "a tag with a / that is not at its end");
+            }
+            s->c.p = &s->c.p[2];
+            return xml_close(s, &w);
+        }
+        if (s->c.p == before) {
+            return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                                "a tag with no space before an attribute");
+        }
+        if (!xml_attribute(s)) {
+            return CF_FALSE;
+        }
+    }
+}
+
+/* The end tag at the cursor. */
+static cf_bool xml_end_tag(xml_scan* s) {
+    const xml_level* const l    = &s->level[s->depth];
+    const char* const      name = &s->c.p[2];
+    const size_t           n    = (size_t)l->n;
+    cfi_spot               w;
+
+    cfi_cur_here(&s->c, &w);
+    if ((s->depth == 0u) || ((size_t)(s->c.end - name) < n) ||
+        (memcmp(name, &s->c.base[l->at], n) != 0) ||
+        ((&name[n] < s->c.end) && (name[n] != '>') && !xml_space(name[n]))) {
+        return cfi_cur_fail(&s->c,
+                            (memchr(name, (int)'>', (size_t)(s->c.end - name)) == NULL)
+                                ? CF_REASON_TRUNCATED
+                                : CF_REASON_SYNTAX,
+                            "an end tag that is not of the element that is open");
+    }
+    s->c.p = &name[n];
+    if ((s->c.p < s->c.end) && (*s->c.p != '>')) {
+        xml_spaces(s);
+    }
+    if (s->c.p >= s->c.end) {
+        return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED, "a tag that does not end");
+    }
+    if (*s->c.p != '>') {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "an end tag with more than a name");
+    }
+    ++s->c.p;
+    return xml_close(s, &w);
+}
+
+/* ================================================================== *
+ * The document
+ * ================================================================== */
+
+/* What begins with "<!" at the cursor. */
+static cf_bool xml_marked(xml_scan* s) {
+    if (cfi_cur_sees(&s->c, "<!--") != CF_FALSE) {
+        return xml_comment(s);
+    }
+    if ((s->depth > 0u) && cfi_cur_sees(&s->c, "<![CDATA[")) {
+        return xml_cdata(s);
+    }
+    if (cfi_cur_sees(&s->c, "<!DOCTYPE") != CF_FALSE) {
+        return cfi_cur_fail(&s->c, CF_REASON_UNSUPPORTED,
+                            "a DOCTYPE is not read: entities and external references "
+                            "are how XML configuration is attacked, and configuration "
+                            "needs neither");
+    }
+    return cfi_cur_fail(&s->c,
+                        ((size_t)(s->c.end - s->c.p) < 9u) ? CF_REASON_TRUNCATED
+                                                           : CF_REASON_SYNTAX,
+                        "a <! that begins nothing XML has here");
+}
+
+/* One value of the declaration, `name` having been seen after a space. */
+static cf_bool xml_declared(xml_scan* s, const char* name, const char** p, size_t* n) {
+    const char* const before = s->c.p;
+    const char*       close;
+
+    *p = NULL;
+    *n = 0u;
+    xml_spaces(s);
+    if ((s->c.p == before) || !cfi_cur_sees(&s->c, name)) {
+        return CF_TRUE;
+    }
+    s->c.p = &s->c.p[strlen(name)];
+    if (!xml_equals(s)) {
+        return CF_FALSE;
+    }
+    *p    = &s->c.p[1];
+    close = (const char*)memchr(*p, (int)*s->c.p, (size_t)(s->c.end - *p));
+    if (close == NULL) {
+        return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED,
+                            "an XML declaration that does not end");
+    }
+    *n     = (size_t)(close - *p);
+    s->c.p = &close[1];
+    return CF_TRUE;
+}
+
+/* XML 1.0 2.8: VersionNum ::= '1.' [0-9]+ */
+static cf_bool xml_version(const char* p, size_t n) {
+    size_t i = 2u;
+
+    if ((n < 3u) || (p[0] != '1') || (p[1] != '.')) {
+        return CF_FALSE;
+    }
+    while ((i < n) && cf_is_digit((unsigned char)p[i])) {
+        ++i;
+    }
+    return (i == n) ? CF_TRUE : CF_FALSE;
+}
+
+/* The declaration, when there is one, and the encoding it names in `name`, which is
+   empty without. */
+static cf_bool xml_declaration(xml_scan* s, char* name, size_t cap) {
+    const char* p = NULL;
+    size_t      n = 0u;
+    cfi_spot    w;
+
+    name[0] = '\0';
+    if (!cfi_cur_sees(&s->c, "<?xml") || ((size_t)(s->c.end - s->c.p) < 6u) ||
+        !xml_space(s->c.p[5])) {
+        return CF_TRUE;
+    }
+    s->c.p = &s->c.p[5];
+    if (!xml_declared(s, "version", &p, &n)) {
+        return CF_FALSE;
+    }
+    if ((p == NULL) || !xml_version(p, n)) {
+        return cfi_cur_fail(&s->c,
+                            ((p == NULL) && ((size_t)(s->c.end - s->c.p) < 7u))
+                                ? CF_REASON_TRUNCATED
+                                : CF_REASON_SYNTAX,
+                            "the XML declaration's version is not 1.<digits>");
+    }
+    cfi_cur_here(&s->c, &w);
+    if (!xml_declared(s, "encoding", &p, &n)) {
+        return CF_FALSE;
+    }
+    if (p != NULL) {
+        if ((n == 0u) || (n >= cap) || !cf_is_alpha((unsigned char)p[0])) {
+            return cfi_cur_fail_at(&s->c, &w, CF_REASON_ENCODING, "unknown encoding");
+        }
+        (void)memcpy(name, p, n);
+        name[n] = '\0';
+        /* The spaces after a value are the next one's. */
+        if (!xml_declared(s, "standalone", &p, &n)) {
+            return CF_FALSE;
+        }
+    } else if (cfi_cur_sees(&s->c, "standalone")) {
+        --s->c.p; /* the space before it */
+        if (!xml_declared(s, "standalone", &p, &n)) {
+            return CF_FALSE;
+        }
+    } else {
+        /* neither */
+    }
+    if ((p != NULL) && !((n == 3u) && (memcmp(p, "yes", 3u) == 0)) &&
+        !((n == 2u) && (memcmp(p, "no", 2u) == 0))) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "an XML declaration's standalone is yes or no");
+    }
+    xml_spaces(s);
+    if (!cfi_cur_sees(&s->c, "?>")) {
+        return cfi_cur_fail(&s->c,
+                            ((size_t)(s->c.end - s->c.p) < 2u) ? CF_REASON_TRUNCATED
+                                                               : CF_REASON_SYNTAX,
+                            "an XML declaration with what is not of one");
+    }
+    s->c.p = &s->c.p[2];
+    return CF_TRUE;
+}
+
+/* The document in UTF-8, in the sink's workspace. */
+static cf_bool xml_recode(xml_scan* s, unsigned from, const cf_blob* in, size_t skip,
+                          cf_blob* to) {
+    const size_t n    = in->n - skip;
+    const size_t most = ((from == CF_ENCODING_UTF16LE) || (from == CF_ENCODING_UTF16BE))
+                            ? (((n / 2u) + 1u) * 3u)
+                            : (n * 3u);
+    char*        room = NULL;
+    size_t       cap  = 0u;
+    size_t       bad  = 0u;
+
+    if (!cf_sink_grow(s->c.out, &room, &cap, 0u, most + 1u)) {
+        return xml_no_room(s);
+    }
+    to->p = room;
+    to->n = cf_encoding_recode(from, &in->p[skip], n, room, cap, &bad);
+    if (to->n == (size_t)-1) {
+        return cf_text_fail_at(s->c.err, CF_E_SOURCE, s->c.file, 1u, 0u, skip + bad,
+                               CF_REASON_ENCODING, "%s",
+                               "a byte that the document's encoding does not have");
+    }
+    return CF_TRUE;
+}
+
+/* The encoding of a document that says it by its first bytes (XML 1.0, F): how many
+   of them only say it, in *mark. */
+static unsigned xml_wide(const cf_blob* in, size_t* mark) {
+    const char* const p = in->p;
+
+    *mark = 0u;
+    if (in->n >= 2u) {
+        if ((p[0] == '\xFF') && (p[1] == '\xFE')) {
+            *mark = 2u;
+            return CF_ENCODING_UTF16LE;
+        }
+        if ((p[0] == '\xFE') && (p[1] == '\xFF')) {
+            *mark = 2u;
+            return CF_ENCODING_UTF16BE;
+        }
+        if ((p[0] == '<') && (p[1] == '\0')) {
+            return CF_ENCODING_UTF16LE;
+        }
+        if ((p[0] == '\0') && (p[1] == '<')) {
+            return CF_ENCODING_UTF16BE;
+        }
+    }
+    return CF_ENCODING_UTF8;
+}
+
+static cf_bool xml_named(const char* name, const char* lower) {
+    while ((*name != '\0') && (*lower != '\0') &&
+           ((*name == *lower) ||
+            ((*name >= 'A') && (*name <= 'Z') &&
+             ((int)*name == ((int)*lower - ((int)'a' - (int)'A')))))) {
+        ++name;
+        ++lower;
+    }
+    return ((*name == '\0') && (*lower == '\0')) ? CF_TRUE : CF_FALSE;
+}
+
+/* The cursor past the declaration, over a document in UTF-8. */
+static cf_bool xml_start(xml_scan* s, const cf_blob* in, const cf_doc_sink* out,
+                         cf_error* err) {
+    char     name[24];
+    cf_blob  text = *in;
+    size_t   mark = 0u;
+    unsigned wide = CF_ENCODING_UTF8;
+    unsigned said = CF_ENCODING_UTF8;
+    size_t   good;
+    cf_bool  ascii = CF_FALSE;
+
+    cfi_cur_open(&s->c, in, out, "<xml>", err);
+    if (in->n > (size_t)XML_INPUT_MAX) {
+        return cf_text_fail_at(err, CF_E_SOURCE, s->c.file, 1u, 0u, 0u,
+                               CF_REASON_BUDGET, "%s", "too large for this XML reader");
+    }
+    if (in->n != 0u) {
+        wide = xml_wide(in, &mark);
+    }
+    if (wide != CF_ENCODING_UTF8) {
+        if (!xml_recode(s, wide, in, mark, &text)) {
+            return CF_FALSE;
+        }
+        cfi_cur_open(&s->c, &text, out, "<xml>", err);
+    }
+    if (!xml_declaration(s, name, sizeof name)) {
+        return CF_FALSE;
+    }
+    if (name[0] != '\0') {
+        const cf_bool any16 = xml_named(name, "utf-16");
+        cf_bool       fits;
+
+        ascii = xml_named(name, "us-ascii");
+        if (!any16 && !ascii && !cf_encoding_by_name(name, &said)) {
+            return cfi_cur_fail(&s->c, CF_REASON_ENCODING, "unknown encoding");
+        }
+        fits = (any16 || (said == CF_ENCODING_UTF16LE) || (said == CF_ENCODING_UTF16BE))
+                   ? CF_TRUE
+                   : CF_FALSE;
+        if ((fits != ((wide != CF_ENCODING_UTF8) ? CF_TRUE : CF_FALSE)) ||
+            (fits && !any16 && (said != wide))) {
+            return cfi_cur_fail(&s->c, CF_REASON_ENCODING,
+                                "the encoding that is declared is not the document's");
+        }
+        if ((wide == CF_ENCODING_UTF8) && (said != CF_ENCODING_UTF8)) {
+            if (!xml_recode(s, said, in, 0u, &text)) {
+                return CF_FALSE;
+            }
+            cfi_cur_open(&s->c, &text, out, "<xml>", err);
+            if (!xml_declaration(s, name, sizeof name)) {
+                return CF_FALSE;
+            }
+        }
+    }
+    good = cf_text_utf8_valid(s->c.p, (size_t)(s->c.end - s->c.p));
+    if (ascii != CF_FALSE) {
+        size_t i = 0u;
+
+        while ((i < good) && ((unsigned char)s->c.p[i] < 0x80u)) {
+            ++i;
+        }
+        good = i;
+    }
+    if (good != (size_t)(s->c.end - s->c.p)) {
+        cfi_cur_steps(&s->c, good);
+        return cfi_cur_fail(&s->c, CF_REASON_ENCODING,
+                            ascii ? "a byte that is not US-ASCII"
+                                  : "a byte that is not UTF-8");
+    }
+    return CF_TRUE;
+}
+
+static cf_bool xml_read(xml_scan* s) {
+    cf_bool rooted = CF_FALSE;
+
+    for (;;) {
+        cf_bool ok;
+
+        if (s->depth > 0u) {
+            if ((s->c.p < s->c.end) && (*s->c.p != '<') && !xml_content(s)) {
+                return CF_FALSE;
+            }
+        } else {
+            xml_spaces(s);
+        }
+        if (s->c.p >= s->c.end) {
             break;
         }
-        s->failed = CF_TRUE;
-        cf_text_fail_at(s->err, CF_E_SOURCE, s->file,
-                        (unsigned int)CF_EXPAT_LINE(s->parser),
-                        (unsigned int)CF_EXPAT_COLUMN(s->parser) + 1u,
-                        xml_offset(s->parser), reason, "%s", XML_ErrorString(code));
+        if (*s->c.p != '<') {
+            return cfi_cur_fail(&s->c, rooted ? CF_REASON_TRAILING : CF_REASON_SYNTAX,
+                                rooted ? "more after the root element"
+                                       : "a document that begins with no element");
+        }
+        if (&s->c.p[1] >= s->c.end) {
+            return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED, "a tag that does not end");
+        }
+        if (s->c.p[1] == '/') {
+            ok = xml_end_tag(s);
+        } else if (s->c.p[1] == '!') {
+            ok = xml_marked(s);
+        } else if (s->c.p[1] == '?') {
+            ok = xml_instruction(s);
+        } else if ((s->depth == 0u) && rooted) {
+            return cfi_cur_fail(&s->c, CF_REASON_TRAILING,
+                                "more after the root element");
+        } else {
+            rooted = CF_TRUE;
+            ok     = xml_open(s);
+        }
+        if (!ok) {
+            return CF_FALSE;
+        }
     }
-    return s->failed ? CF_FALSE : CF_TRUE;
+    if (s->depth > 0u) {
+        const xml_level* const l = &s->level[s->depth];
+        cfi_spot               w;
+
+        cfi_cur_here(&s->c, &w);
+        return xml_fail_name(s, &w, CF_REASON_TRUNCATED, "an element that does not end",
+                             l->at, (size_t)l->n);
+    }
+    return rooted ? CF_TRUE
+                  : cfi_cur_fail(&s->c,
+                                 (s->c.end == s->c.base) ? CF_REASON_EMPTY
+                                                         : CF_REASON_TRUNCATED,
+                                 "a document without an element");
 }
 
 static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    xml_scan   s;
-    XML_Parser first;
-    cf_bool    ok;
+    xml_scan s;
+    xml_name names[XML_NAMES];
+    char     notes[XML_NOTES];
+    char     text[XML_TEXT];
 
-    memset(&s, 0, sizeof s);
-    s.seed = cf_text_seed(&s);
-    s.file = (in->name != NULL) ? in->name : "<xml>";
-    s.out  = out;
-    s.err  = err;
-    /* Whether the sink is large enough to have reserve_work at all. */
-    s.noindex = CF_TRUE;
-    if (cfi_doc_sink_has_work(out)) {
-        s.noindex = CF_FALSE;
-    }
-
-    /* The first pass, whose parser also owns the record. No encoding is
-       given to expat: it reads by the document's own byte-order mark and
-       declaration, which is what CF_CODEC_SELF_ENCODED says (D-108). */
-    first = XML_ParserCreate(NULL);
-    if (first == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, s.file,
-                            "no room for an XML parser");
-    }
-    s.parser = first;
-    XML_SetUserData(first, &s);
-    XML_SetElementHandler(first, xml_scan_start, xml_scan_end);
-    XML_SetCharacterDataHandler(first, xml_scan_text);
-    XML_SetStartDoctypeDeclHandler(first, xml_doctype);
-    XML_SetXmlDeclHandler(first, xml_decl);
-    ok = xml_run(&s, in);
-
-    if (ok && s.nflags == 0) {
-        /* expat refuses a document with no element, so this is not
-           reached; an empty configuration is an empty root. */
-        ok = CF_FALSE;
-    }
-    if (ok) {
-        XML_Parser second = XML_ParserCreate(NULL);
-        if (second == NULL) {
-            ok = cf_error_set(err, CF_E_MEMORY, NULL, s.file,
-                              "no room for an XML parser");
-        } else {
-            s.parser = second;
-            s.depth  = 0;
-            XML_SetUserData(second, &s);
-            XML_SetElementHandler(second, xml_emit_start, xml_emit_end);
-            XML_SetCharacterDataHandler(second, xml_emit_text);
-            XML_SetStartDoctypeDeclHandler(second, xml_doctype);
-            ok = xml_run(&s, in);
-            if (s.text != NULL) {
-                XML_MemFree(second, s.text);
-            }
-            XML_ParserFree(second);
-        }
-    }
-    s.parser = first;
-    XML_MemFree(first, s.flags);
-    XML_MemFree(first, s.table);
-    XML_MemFree(first, s.names);
-    XML_ParserFree(first);
-    return ok;
+    s.depth    = 0u;
+    s.opened   = 0u;
+    s.names    = names;
+    s.nnames   = 0u;
+    s.capnames = sizeof names;
+    s.index    = NULL;
+    s.capindex = 0u;
+    s.seed     = cf_text_seed(&s);
+    s.notes    = notes;
+    s.capnotes = sizeof notes;
+    s.nnotes   = 0u;
+    s.note     = 0u;
+    s.text     = "";
+    s.ntext    = 0u;
+    s.gathered = CF_FALSE;
+    s.room.p   = text;
+    s.room.cap = sizeof text;
+    s.waits    = CF_FALSE;
+    s.at.at    = NULL;
+    s.at.line  = 1u;
+    s.at.col   = 1u;
+    return (xml_start(&s, in, out, err) && xml_read(&s)) ? CF_TRUE : CF_FALSE;
 }
 
 const cf_codec cf_codec_xml = {sizeof(cf_codec),

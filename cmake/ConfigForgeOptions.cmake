@@ -64,7 +64,7 @@ option(CF_WITH_LZ4
        OFF)
 option(CF_WITH_PATTERN
        "the schema's pattern, by a bounded regular-expression engine" OFF)
-option(CF_WITH_XML "XML codec (requires expat)" OFF)
+option(CF_WITH_XML "the XML reader" ON)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
   foreach(format INI TOML YAML XML PROPERTIES HCL HOCON KDL)

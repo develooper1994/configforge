@@ -1,5 +1,5 @@
 # cmake-format: off
-# Every part that builds on a host with expat, sqlite3, zlib, zstd, liblzma and lz4.
+# Every part that builds on a host with sqlite3, zlib, zstd, liblzma and lz4.
 set(CF_WITH_INI ON CACHE BOOL "profile")
 set(CF_WITH_JSON ON CACHE BOOL "profile")
 set(CF_WITH_TOML ON CACHE BOOL "profile")

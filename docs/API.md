@@ -121,7 +121,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_serialize.h`](#cf_serializeh) - 57
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 52
-- [`cf_text.h`](#cf_texth) - 29
+- [`cf_text.h`](#cf_texth) - 30
 - [`cf_value.h`](#cf_valueh) - 12
 - [`cf_version.h`](#cf_versionh) - 8
 
@@ -8815,6 +8815,18 @@ Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/deve
 How many bytes from p a quoted string takes as they are: up to the first
 that is a control byte (below 0x20, or DEL), `quote` or a backslash, n when
 there is none. The second stops at any byte past ASCII as well.
+
+```c
+CF_API size_t cfi_text_markup(const char* p, size_t n, char other);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L68).
+
+How many bytes from p a scan of markup takes as they are: up to the first that is a
+control byte below 0x20, '&lt;', '&', `other`, or 0xEF, which begins the two characters
+that XML does not have; n when there is none.
 
 ```c
 CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp, const char* end, const char** bad);

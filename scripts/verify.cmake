@@ -61,7 +61,7 @@
 #   yaml     the whole suite with CF_WITH_YAML, where libyaml is installed
 #   sizes    compare library sizes with the recorded binutils measurement
 #   profiles the five additional build profiles, with full and server
-#            requiring expat, zlib and zstd, and full also requiring sqlite3
+#            requiring zlib and zstd, and full also requiring sqlite3
 #   compilers the whole suite against musl (musl-gcc) and with the Tiny C
 #            Compiler and the Portable C Compiler, each where installed:
 #            the claim that the library needs a C89 compiler and a C
@@ -512,8 +512,6 @@ foreach(x ${EXTRA})
     # Script mode has no platform search path (see the yaml step).
     set(profile_include_paths /usr/include /usr/local/include
                               /opt/homebrew/include /opt/local/include)
-    find_path(CF_PROFILE_EXPAT_INCLUDE_DIR expat.h
-              PATHS ${profile_include_paths})
     find_path(CF_PROFILE_SQLITE_INCLUDE_DIR sqlite3.h
               PATHS ${profile_include_paths})
     find_path(CF_PROFILE_ZLIB_INCLUDE_DIR zlib.h PATHS ${profile_include_paths})
@@ -528,11 +526,6 @@ foreach(x ${EXTRA})
       misra
       embedded-json
       embedded-cbor)
-      if((p STREQUAL "full" OR p STREQUAL "server")
-         AND NOT CF_PROFILE_EXPAT_INCLUDE_DIR)
-        message("${p} skipped: expat.h is required")
-        continue()
-      endif()
       if((p STREQUAL "full" OR p STREQUAL "server")
          AND (NOT CF_PROFILE_ZLIB_INCLUDE_DIR OR NOT CF_PROFILE_ZSTD_INCLUDE_DIR))
         message("${p} skipped: zlib.h and zstd.h are required")

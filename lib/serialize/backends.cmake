@@ -4,7 +4,7 @@
 # target:
 #   cf_serialize_files     the sources the parsers add
 #   cf_serialize_defs      compile definitions of the parser chosen
-#   cf_serialize_include   a header directory a source reads (libyaml, expat)
+#   cf_serialize_include   a header directory a source reads (libyaml)
 #   cf_serialize_sysinclude  the same, for a header that is a system one
 
 set(cf_serialize_files "")
@@ -149,19 +149,4 @@ if(CF_WITH_YAML)
   # Linked where the target is made (CMakeLists.txt here, alone, and the
   # top-level one): under the policies of CMake 3.10 a subdirectory may not
   # link it.
-endif()
-
-# XML through expat, for the same reason and in the same way: expat's
-# header and library carry the same names everywhere it is packaged.
-if(CF_WITH_XML)
-  find_path(CF_EXPAT_INCLUDE_DIR expat.h)
-  find_library(CF_EXPAT_LIBRARY NAMES expat libexpat libexpatMD)
-  if(NOT CF_EXPAT_INCLUDE_DIR OR NOT CF_EXPAT_LIBRARY)
-    message(
-      FATAL_ERROR
-        "CF_WITH_XML needs expat: install it (libexpat1-dev, brew install "
-        "expat, vcpkg install expat) or point CMAKE_PREFIX_PATH at it")
-  endif()
-  list(APPEND cf_serialize_files src/xml.c)
-  set(cf_serialize_include ${cf_serialize_include} ${CF_EXPAT_INCLUDE_DIR})
 endif()

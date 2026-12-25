@@ -171,11 +171,11 @@ foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH CF_STREAM_WINDOW)
   endif()
 endforeach()
 
-# A codec with a dependency (CF_WITH_YAML, CF_WITH_XML) needs its header
+# A codec with a dependency (CF_WITH_YAML) needs its header
 # to compile and its library to link, on both sides of the comparison.
 set(DEP_INC "")
 set(DEP_LIB "")
-foreach(dep YAML XML ZLIB ZSTD LZMA LZ4 SQLITE)
+foreach(dep YAML ZLIB ZSTD LZMA LZ4 SQLITE)
   if(DEFINED ${dep}_INC AND NOT ${dep}_INC STREQUAL "")
     list(APPEND DEP_INC "-I${${dep}_INC}")
     list(APPEND DEP_LIB "${${dep}_LIB}")

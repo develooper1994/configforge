@@ -15,8 +15,7 @@
       "description": "The YAML codec, through the built-in parser (CF_WITH_YAML)"
     },
     "xml": {
-      "description": "The XML reader, through expat (CF_WITH_XML)",
-      "dependencies": ["expat"]
+      "description": "The XML reader (CF_WITH_XML)"
     },
     "sqlite": {
       "description": "The SQLite store, through sqlite3 (CF_WITH_SQLITE)",

@@ -4589,34 +4589,65 @@
 - typedef cfi_text_ends 134
 - cfi_text_skip 148-153
 `lib/serialize/src/xml.c`
-- struct xml_name 71-76
-- struct xml_slot 86-90
-- struct xml_level 92-97
-- struct xml_scan 99-134
-- typedef xml_byte_index 141
-- typedef xml_byte_index 146
-- xml_offset 150-154
-- xml_fail 157-171
-- xml_grow 175-193
-- xml_plain_name 195-204
-- xml_slot_of 212-228
-- xml_slot_put 230-238
-- xml_index_room 244-273
-- xml_find 276-290
-- xml_remember 292-322
-- xml_close_run 325-332
-- xml_scan_start 334-412
-- xml_scan_end 414-439
-- xml_scan_text 441-455
-- xml_doctype 457-466
-- xml_decl 471-494
-- xml_here 500-504
-- xml_sink_failed 506-508
-- xml_emit_start 510-571
-- xml_emit_text 573-590
-- xml_emit_end 592-626
-- xml_run 630-678
-- xml_decode 680-742
+- struct xml_name 78-81
+- struct xml_slot 87-91
+- struct xml_level 93-100
+- struct xml_scan 102-136
+- xml_space 142-145
+- xml_stop 148-150
+- xml_no_char 153-161
+- xml_not_a_char 163-166
+- xml_name_wide 169-186
+- xml_name_byte 188-193
+- xml_name_length 197-219
+- xml_past 223-247
+- xml_spaces 249-260
+- xml_comment 262-272
+- xml_instruction 275-301
+- xml_fail_name 308-313
+- xml_no_room 315-317
+- xml_same 319-324
+- xml_slot_of 327-344
+- xml_slot_put 346-353
+- xml_names_end 356-358
+- xml_many 360-363
+- xml_index_room 368-398
+- xml_find 401-415
+- xml_remember 417-451
+- struct xml_ahead 458-464
+- xml_tag_end 470-496
+- xml_no_element 500-526
+- xml_note_new 530-540
+- xml_look 544-623
+- xml_first_of_list 627-636
+- xml_refused 642-644
+- xml_scalar 646-660
+- xml_settle 664-679
+- xml_run_over 682-690
+- xml_begin 693-716
+- xml_text_add 723-758
+- xml_reference 761-830
+- xml_break 833-839
+- xml_content 842-897
+- xml_cdata 900-927
+- xml_take_name 934-954
+- xml_attribute_value 958-1016
+- xml_equals 1018-1030
+- xml_attribute 1032-1058
+- xml_child 1061-1100
+- xml_close 1103-1160
+- xml_open 1163-1224
+- xml_end_tag 1227-1256
+- xml_marked 1263-1280
+- xml_declared 1283-1306
+- xml_version 1309-1319
+- xml_declaration 1323-1380
+- xml_recode 1383-1404
+- xml_wide 1408-1429
+- xml_named 1431-1440
+- xml_start 1443-1512
+- xml_read 1514-1568
+- xml_decode 1570-1598
 `lib/serialize/src/yaml.c`
 - struct yaml_level 82-85
 - struct yaml_rec 93-102
@@ -4826,11 +4857,11 @@
 - struct cf_text_escaper 81-87
 - struct cf_text_track 107-110
 - struct cf_text_syntax 119-123
-- typedef cf_regex 233
-- #define CF_REGEX_MATCH 244
-- #define CF_REGEX_NONE 245
-- #define CF_REGEX_STEPS 246
-- #define CF_REGEX_MEMORY 247
+- typedef cf_regex 237
+- #define CF_REGEX_MATCH 248
+- #define CF_REGEX_NONE 249
+- #define CF_REGEX_STEPS 250
+- #define CF_REGEX_MEMORY 251
 `lib/text/src/encoding.c`
 - struct enc_name 80-84
 - enc_same 100-112
@@ -4869,6 +4900,7 @@
 - plain_bytes 15-18
 - cf_text_plain 20-41
 - cf_text_plain_ascii 43-66
+- cfi_text_markup 68-93
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -6373,26 +6405,26 @@
 - What is deliberately not here 449-466
 `scripts/verify.cmake`
 - sizes 498-510
-- profiles 511-556
-- kqueue 557-585
-- tidy 586-600
-- clang 601-618
-- abi 619-738
-- wasm 739-768
-- proofs 769-783
-- eva 784-799
-- mutation 800-844
-- valgrind 845-880
-- shared 881-891
-- components 892-915
-- compilers 916-967
-- yaml 968-995
-- fuzz 996-1034
-- coverage 1035-1072
-- mcdc 1073-1125
-- tsan 1126-1160
-- msan 1161-1194
-- ubsan-strict 1195-1209
-- afl 1210-1237
-- infer 1238-1316
-- conformance 1317-1568
+- profiles 511-549
+- kqueue 550-578
+- tidy 579-593
+- clang 594-611
+- abi 612-731
+- wasm 732-761
+- proofs 762-776
+- eva 777-792
+- mutation 793-837
+- valgrind 838-873
+- shared 874-884
+- components 885-908
+- compilers 909-960
+- yaml 961-988
+- fuzz 989-1027
+- coverage 1028-1065
+- mcdc 1066-1118
+- tsan 1119-1153
+- msan 1154-1187
+- ubsan-strict 1188-1202
+- afl 1203-1230
+- infer 1231-1309
+- conformance 1310-1561

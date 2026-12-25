@@ -12,7 +12,7 @@ option(CF_SANITIZE "Address and undefined behaviour" OFF)
 option(CF_SANITIZE_THREAD "Thread sanitiser" OFF)
 # Reads of memory nobody wrote. MemorySanitizer follows every byte's
 # "initialised" state in shadow memory, so it needs every library in the
-# program built with it: one that is not (expat, libyaml, libfyaml,
+# program built with it: one that is not (libyaml, libfyaml,
 # sqlite, libstdc++) writes memory the shadow never learns of, and each
 # value it hands back reads as uninitialised. The msan preset therefore
 # builds with no optional library; glibc is the exception, which MSan

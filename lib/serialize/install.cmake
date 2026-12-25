@@ -54,10 +54,6 @@ set(CF_SERIALIZE_STATIC ON)
 if(BUILD_SHARED_LIBS)
   set(CF_SERIALIZE_STATIC OFF)
 endif()
-set(CF_SERIALIZE_EXPAT OFF)
-if(CF_WITH_XML)
-  set(CF_SERIALIZE_EXPAT ON)
-endif()
 set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/ConfigForgeSerialize")
 configure_package_config_file(
   "${CMAKE_CURRENT_LIST_DIR}/ConfigForgeSerializeConfig.cmake.in"

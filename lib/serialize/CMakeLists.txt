@@ -61,6 +61,7 @@ foreach(
   CAPNP:capnp
   PLIST:bplist
   PLIST:plist_xml
+  XML:xml
   HCL:hcl
   HOCON:hocon
   KDL:kdl)
@@ -139,15 +140,6 @@ if(NOT CF_WHOLE_PROJECT)
         src/yaml.c 11 REASON
         "libfyaml's header needs C11 (0.9.x's pre-C11 fallback for \
 atomics does not compile)")
-    endif()
-  endif()
-  if(CF_WITH_XML)
-    if(CF_SERIALIZE_PROJECT)
-      target_link_libraries(
-        ${CF_FULL_TARGET} PRIVATE $<BUILD_INTERFACE:${CF_EXPAT_LIBRARY}>
-                                  $<INSTALL_INTERFACE:EXPAT::EXPAT>)
-    else()
-      target_link_libraries(${CF_FULL_TARGET} PRIVATE ${CF_EXPAT_LIBRARY})
     endif()
   endif()
 endif()

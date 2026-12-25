@@ -66,10 +66,6 @@ function(configforge_add_gates tgt)
       "-DYAML_LY=${_CF_YAML_LIBYAML}"
       "-DYAML_FY_MIN=${_CF_FYAML_MIN}")
   endif()
-  if(CF_WITH_XML)
-    list(APPEND options "-DXML_INC=${CF_EXPAT_INCLUDE_DIR}"
-         "-DXML_LIB=${CF_EXPAT_LIBRARY}")
-  endif()
   if(CF_WITH_ZLIB)
     list(APPEND options "-DZLIB_INC=${CF_ZLIB_INCLUDE_DIR}"
          "-DZLIB_LIB=${CF_ZLIB_LIBRARY}")
@@ -494,7 +490,7 @@ function(configforge_add_gates tgt)
         "-DINSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}"
         -DSANITIZE=${CF_INSTRUMENTED} -DEXPECT_REAL=$<BOOL:${CF_WITH_REAL}>
         -DEXPECT_JSON=$<BOOL:${CF_WITH_JSON}> -DYAML_LIB=${CF_YAML_LIBRARY}
-        -DXML_LIB=${CF_EXPAT_LIBRARY} -DSQLITE_LIB=${CF_SQLITE_LIBRARY}
+        -DSQLITE_LIB=${CF_SQLITE_LIBRARY}
         -DZLIB_LIB=${CF_ZLIB_LIBRARY} -DZSTD_LIB=${CF_ZSTD_LIBRARY}
         -DLZMA_LIB=${CF_LZMA_LIBRARY} -DLZ4_LIB=${CF_LZ4_LIBRARY}
         -DPREFS_LIB=${prefs_lib} -DWERROR=$<BOOL:${CF_WERROR}> -P
