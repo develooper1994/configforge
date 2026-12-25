@@ -90,7 +90,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-68
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (b99edd8d)
 * **decided**:
   * D-291. In C the entry is the list's, with a key that ends in `<name>`; a `CF_FIELD_NAME` in its table takes the name. A field of the key `""` is the value of `labels.<name>`.
   * More names than the array holds, and a name longer than its member, are refused with their place.

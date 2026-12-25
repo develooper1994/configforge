@@ -283,7 +283,7 @@ of a card's CI.
 | ----: | ---- | ------- | ----- | ----- | ------ |
 | 1 | [Y-67](plan/Y-asked.md#y-67) `$ref`, `uniqueItems` and `multipleOf` in a contract | 2.8.0 | medium | nothing | done (59dfa4ea) |
 | 2 | [Y-68](plan/Y-asked.md#y-68) A contract for tables whose names the user picks | 2.8.0 | large | nothing | done (b91b82c3) |
-| 3 | [Y-69](plan/Y-asked.md#y-69) A map of structs in a program's own struct, C and C++ | 2.9.0 | medium | [Y-68](plan/Y-asked.md#y-68) | open |
+| 3 | [Y-69](plan/Y-asked.md#y-69) A map of structs in a program's own struct, C and C++ | 2.9.0 | medium | [Y-68](plan/Y-asked.md#y-68) | done (b99edd8d) |
 | 4 | [Y-70](plan/Y-asked.md#y-70) Maps of structs in the other languages, and in what `gen` writes | 2.9.0 | large | [Y-69](plan/Y-asked.md#y-69) | waits: [Y-69](plan/Y-asked.md#y-69) |
 | 5 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
 | 6 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
