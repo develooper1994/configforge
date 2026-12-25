@@ -73,7 +73,9 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c cfi_config_keep_values
 BUFFER_OVERRUN_L2 lib/config/src/core/live.c live_build
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_cli_expand
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_cli
-BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_env
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cfi_lex_env
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_env_name
+BUFFER_OVERRUN_L2 lib/config/src/bridge/include.c inc_star
 BUFFER_OVERRUN_L2 lib/serialize/src/docedit_api.c cf_docedit_bytes
 BUFFER_OVERRUN_L2 lib/serialize/src/ini_edit.c cfi_ini_edit
 BUFFER_OVERRUN_L2 lib/serialize/src/json_edit.c cfi_json_edit
@@ -126,7 +128,8 @@ BUFFER_OVERRUN_L2 lib/serialize/src/docedit.c view_path
 BUFFER_OVERRUN_L2 lib/serialize/src/doc_comments.c dc_yaml_cut
 
 # cf_error_set again, for a struct's fields: see cf_error_clear above.
-BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_fields_define
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c fields_refuse
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c field_too_many
 BUFFER_OVERRUN_L2 lib/config/src/core/fields.c field_refused
 
 # s->placed is at most sizeof s->where - 1 - 20 (the lines above it cut the
@@ -155,3 +158,23 @@ BUFFER_OVERRUN_L2 lib/config/src/core/members.c member_default
 # cfi_defset_in_list returns when the key is not longer than the list's by two,
 # before it subtracts; Infer loses the test in the call through the walk.
 INTEGER_OVERFLOW_L1 lib/config/src/core/live.c cf_live_open_with
+
+# field_at copies an entry of `each` bytes over a cf_field that is all zeros;
+# Infer takes no length that varies for a copy, and calls each member unread.
+PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c field_more
+PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c field_tables
+PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c cf_fields_define
+PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c field_get_element
+PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c fields_get
+
+# The root is read with an empty key, and no list holds that:
+# cfi_defset_in_list (define.c) leaves where a key is no longer than its list's and the dot.
+BUFFER_OVERRUN_L2 lib/config/src/bridge/schema.c cf_defset_schema
+INTEGER_OVERFLOW_L1 lib/config/src/bridge/schema.c cf_defset_schema
+
+# The last segment of an element's key is an index, digits only.
+INTEGER_OVERFLOW_L1 lib/config/src/core/validate.c element_index
+
+# cf_sink_json_string again (cfi_report_reads above), with the name of a type
+# or of a format.
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_scalar

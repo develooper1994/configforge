@@ -277,7 +277,7 @@
 | D-278 | A list in generated code is the language's own, of values or of structs | `gen.cpp`, `gen.cpp_tables`, `gen.schema`, `gen.rust_lists`, `gen.python` [shared-python-ini]. |
 | D-279 | An array of tables in plain C is an array of one struct | `gen_build.c`. |
 | D-280 | A draft has the members of an array's tables | `gen.schema`. |
-| D-281 | Whole libraries are compared by one small program | `gate.perfpage`. |
+| D-281 | Whole libraries are compared by one small program | `gate.perfpage` [unix]. |
 | D-282 | Protocol Buffers extensions are read when the program asks for them | `unit.test_protobuf`, `unit.test_fuzz`, `codec.schema`. |
 | D-283 | 2.8.0 promises the eight functions that were experimental in 2.7 | `gate.abi`, `gate.abi.serialize`, `gate.nodiscard`. |
 | D-284 | Doctor holds a report to a contract by CFD012 | `doctor.contract`, `doctor.api`, `doctor.python`. |

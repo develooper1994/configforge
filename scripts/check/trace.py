@@ -16,6 +16,7 @@ SCOPED_TESTS = {
     "gate.amalgamation": "non-msvc",
     "gate.install": "non-msvc-unix",
     "gate.cwe": "unix",
+    "gate.perfpage": "unix",
     "doctor.action": "unix-bash",
     "doctor.pull": "doctor-report",
     "doctor.pull.tcp": "doctor-report",
