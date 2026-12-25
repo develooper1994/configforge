@@ -458,7 +458,7 @@ static void test_null(void) {
     }
 }
 
-#if CF_WITH_JSON
+#if CF_WITH_JSON && CF_WITH_MEMBERS
 /* What a document is under a schema: NULL, or why not. */
 static const char* under(const char* schema, size_t n, const char* doc) {
     cf_builder* b = cf_build(NULL);
@@ -487,7 +487,6 @@ static size_t slurp(const char* path, char* to, size_t cap) {
     return n;
 }
 
-#if CF_WITH_MEMBERS
 /* A table that may be null and requires a key: given by a list of tables it is there
    too, and where no relation can say so the schema is refused. */
 static void test_null_given(void) {
@@ -523,9 +522,7 @@ static void test_null_given(void) {
     refused(open, "an open part", "an open table that may be null");
     refused(inner, "a table in a list", "and one in a list");
 }
-#endif
 
-#if CF_WITH_MEMBERS /* its schema has a list of tables */
 /* A schema that pydantic 2 wrote, and documents that its class takes or not. */
 static void test_pydantic(void) {
     static char  text[8192];
