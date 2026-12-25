@@ -113,7 +113,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-69
 * **size**: large
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (1e70ae92)
 * **decided**:
   * The language's own map, whose values are a struct or a value. Empty when no source has a name, without being told so.
   * Refused as a list's struct is: a default that is not empty, a struct inside itself.
