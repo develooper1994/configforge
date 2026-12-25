@@ -185,11 +185,16 @@ static void test_diff(void) {
     cf_config_free(c);
 }
 
-static void nul_refused(cf_builder* b, const cf_def* d, const char* what) {
+static void nul_refused(const cf_def* d, const char* pattern, const char* what) {
     static const char doc[] = "{\"host\": \"evil.net\\u0000.example.com\"}";
+    cf_builder*       b     = cf_build(NULL);
     cf_config*        c;
 
     check(cf_builder_define(b, d), "a host");
+    if (pattern != NULL) {
+        check(cf_builder_relation(b, CF_REL_MATCHES, "host", NULL, 0u, pattern, NULL),
+              "a pattern");
+    }
     (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, doc, sizeof doc - 1u, "json",
                               0u);
     c = cf_builder_create(b, &g_err);
@@ -200,18 +205,14 @@ static void nul_refused(cf_builder* b, const cf_def* d, const char* what) {
 
 /* What is behind a NUL is not what the program reads. */
 static void test_nul(void) {
-    cf_builder* b = cf_build(NULL);
-    cf_def      d;
+    cf_def d;
 
     cf_def_init(&d, CF_TYPE_TEXT, "host");
     d.min_len = 12u;
-    nul_refused(b, &d, "no length holds it");
+    nul_refused(&d, NULL, "no length holds it");
 #if CF_WITH_PATTERN
-    b = cf_build(NULL);
-    cf_def_init(&d, CF_TYPE_TEXT, "host");
-    check(cf_builder_relation(b, CF_REL_PATTERN, "host", NULL, 0u, "\\.example\\.com$"),
-          "a pattern");
-    nul_refused(b, &d, "nor a pattern");
+    d.min_len = 0u;
+    nul_refused(&d, "\\.example\\.com$", "nor a pattern");
 #endif
 }
 

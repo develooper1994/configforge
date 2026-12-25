@@ -639,15 +639,16 @@ static void test_nullable() {
     if (cf_has_feature("json") == CF_FALSE) {
         return;
     }
-    check(spill("nullable.json", "{\"n\": null, \"host\": \"h\"}") != 0, "a file");
-    b.file("f", CF_RANK_USER_FILE, "nullable.json").define(spare);
+    check(spill(CF_TEST_NAME "-null.json", "{\"n\": null, \"host\": \"h\"}") != 0,
+          "a file");
+    b.file("f", CF_RANK_USER_FILE, CF_TEST_NAME "-null.json").define(spare);
     const cf::Config c = b.create();
     check(bool(c) && spare.read(c, s, err) && s.n == 7 && s.host == "h",
           "a null leaves the default");
 
     cf::Builder again;
-    check(spill("nullable.json", "{\"host\": null}") != 0, "another");
-    again.file("f", CF_RANK_USER_FILE, "nullable.json").define(spare);
+    check(spill(CF_TEST_NAME "-null.json", "{\"host\": null}") != 0, "another");
+    again.file("f", CF_RANK_USER_FILE, CF_TEST_NAME "-null.json").define(spare);
     check(!again.create(), "a null where there may be none");
 }
 

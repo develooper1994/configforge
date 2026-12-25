@@ -710,6 +710,12 @@ times the median in other formats for the same document and size. Run
 to repeat the check. A finding starts an investigation; it does not fail
 the weekly benchmark.
 
+`bench/hard.json` keeps the documents that another library reads faster at 16 MiB, hardest
+first, with the ratio of the last results and the lowest there ever was. A document that is
+in it stays, so that a change to a reader is tried on what was hard before. `python3
+scripts/bench/hard.py --add results.json` adds to it, and `run.py --scope full --hard
+--sizes 16` runs these documents alone.
+
 * **The same bytes.** `cf_bench --emit-docs <dir>` writes every document
   as a file, deterministic (a fixed seed, mixed with the document's
   number, so one document does not change when another is added), and

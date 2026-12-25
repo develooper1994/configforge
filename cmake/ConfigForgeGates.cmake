@@ -204,6 +204,11 @@ function(configforge_add_gates tgt)
       NAME bench.lead
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_lead.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # The list of the documents that are hard to read fast: bench/hard.json.
+    add_test(
+      NAME bench.hard
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_hard.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # Compression coverage and byte counts; no external tools are needed here.
     add_test(
       NAME bench.compress_sizes
