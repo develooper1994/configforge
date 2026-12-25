@@ -32,15 +32,16 @@ static cf_bool em_within(const char* path, const char* in) {
 /* An outer document's path is shorter than one that goes into it, so the rules are in
    the order of their paths' lengths. */
 static cf_bool em_add(em_set* s, cf_arena* ar, char* what, cf_bool promote) {
-    char*     eq = strrchr(what, '=');
-    em_rule** at = &s->rules;
-    em_rule*  r;
+    const char* eq = strrchr(what, '=');
+    em_rule**   at = &s->rules;
+    em_rule*    r;
 
     if (eq == NULL || eq[1] == '\0' || *what != '/') {
         return CF_FALSE;
     }
-    *eq = '\0';
-    r   = (em_rule*)cf_arena_calloc(ar, sizeof *r);
+    what[eq - what] = '\0';
+
+    r = (em_rule*)cf_arena_calloc(ar, sizeof *r);
     if (r == NULL) {
         s->nomem = CF_TRUE; /* em_ready says so */
         return CF_TRUE;
@@ -399,12 +400,13 @@ static int em_write(const em_set* s, const em_open* o, cv_tree* t) {
     const size_t   nlen   = n->nlen;
     cv_tree        inner  = *t;
     cf_blob        out;
-    int            rc = 0;
 
     if (em_same(o, t)) {
         n->value   = o->was;
         n->textual = o->textual;
     } else {
+        int rc;
+
         codec_notes(s->cmd, o->rule->codec, o->rule->codec, o->rule->path);
         inner.root = n;
         n->parent  = NULL;

@@ -133,11 +133,11 @@ const char* cf_play_explain(const char* schema, const char* file_name, const cha
         say("refused: ");
         say(err.message);
         if (err.source != NULL && strstr(err.message, err.source) == NULL) {
-            char at[64];
-
             say("\n  at ");
             say(err.source);
             if (err.where.line > 0) {
+                char at[64];
+
                 sprintf(at, ":%lu:%lu", (unsigned long)err.where.line,
                         (unsigned long)err.where.col);
                 say(at);

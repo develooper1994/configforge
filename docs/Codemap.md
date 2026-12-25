@@ -4694,28 +4694,28 @@
 `tools/codec/embed.c`
 - em_init 18-21
 - em_within 24-30
-- em_add 34-57
-- em_option 59-74
-- em_depth 78-93
-- em_check 96-121
-- em_ready 123-158
-- em_note 161-173
-- em_name 176-189
-- em_line 192-201
-- em_read 204-244
-- em_into 246-275
-- em_all 277-294
-- em_follow 296-312
-- em_codec 314-326
-- em_promoted 328-336
-- em_refused 338-349
-- em_in 352-359
-- em_same 362-378
-- em_ended 381-392
-- em_write 395-432
-- em_deepest 435-446
-- em_close 450-466
-- em_say 468-473
+- em_add 34-58
+- em_option 60-75
+- em_depth 79-94
+- em_check 97-122
+- em_ready 124-159
+- em_note 162-174
+- em_name 177-190
+- em_line 193-202
+- em_read 205-245
+- em_into 247-276
+- em_all 278-295
+- em_follow 297-313
+- em_codec 315-327
+- em_promoted 329-337
+- em_refused 339-350
+- em_in 353-360
+- em_same 363-379
+- em_ended 382-393
+- em_write 396-434
+- em_deepest 437-448
+- em_close 452-468
+- em_say 470-475
 `tools/codec/embed.h`
 - struct em_rule 22-33
 - struct em_open 36-45
