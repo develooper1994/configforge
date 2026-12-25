@@ -541,34 +541,34 @@ of a card's CI.
 | 236 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | done (603eda5a) |
 | 237 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
 | 238 | [L-35](plan/L-tools-2.md#l-35) The MISRA backlog that grew since v2.0.0, worked down | 2.7.0 | large | nothing | open |
-| 239 | [C-40](plan/C-edit.md#c-40) Shared outer-document paths and Edit plans | 2.4.0 | medium | nothing | done (12923f5f) |
-| 240 | [C-41](plan/C-edit.md#c-41) Combine typed documents with explicit conflict policy | 2.4.0 | medium | [C-40](plan/C-edit.md#c-40) | done (12923f5f) |
-| 241 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.4.0 | medium | [C-41](plan/C-edit.md#c-41) | done (12923f5f) |
-| 242 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | done (12923f5f) |
-| 243 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (46fd0446) |
-| 244 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (39b5fa01) |
-| 245 | [C-49](plan/C-change-2.md#c-49) A program's own check in the contract | 2.6.0 | medium | nothing | done (b4379a2c) |
-| 246 | [C-50](plan/C-change-2.md#c-50) A contract for a table in a list | 2.6.0 | large | nothing | done (6e12d8d7) |
-| 247 | [C-51](plan/C-change-2.md#c-51) Names that are no keys, folded where a source asks | 2.6.0 | medium | nothing | done (2432045a) |
-| 248 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.6.0 | small | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
-| 249 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.6.0 | small | [C-44](plan/C-edit.md#c-44) | done (c5498b96) |
-| 250 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
-| 251 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.4.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
-| 252 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
-| 253 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
-| 254 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
-| 255 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 256 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 257 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
-| 258 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
-| 259 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
-| 260 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
-| 261 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | done (0470a21c) |
-| 262 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
-| 263 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
-| 264 | [F-9](plan/F-files.md#f-9) A managed file made 0600 when it takes a sensitive key | 2.3.0 | small | nothing | done (cb1a85a5) |
-| 265 | [L-33](plan/L-tools-2.md#l-33) The size that 2.2.0 added, taken back where nobody uses it | 2.4.0 | medium | nothing | done (1ba0fb12) |
-| 266 | [L-36](plan/L-tools-2.md#l-36) A build without the contract of a list's tables: `CF_WITH_MEMBERS` | 2.7.0 | small | [L-34](plan/L-tools-2.md#l-34) | done (02d17edf) |
+| 239 | [L-36](plan/L-tools-2.md#l-36) A build without the contract of a list's tables: `CF_WITH_MEMBERS` | 2.7.0 | small | [L-34](plan/L-tools-2.md#l-34) | done (02d17edf) |
+| 240 | [C-40](plan/C-edit.md#c-40) Shared outer-document paths and Edit plans | 2.4.0 | medium | nothing | done (12923f5f) |
+| 241 | [C-41](plan/C-edit.md#c-41) Combine typed documents with explicit conflict policy | 2.4.0 | medium | [C-40](plan/C-edit.md#c-40) | done (12923f5f) |
+| 242 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.4.0 | medium | [C-41](plan/C-edit.md#c-41) | done (12923f5f) |
+| 243 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | done (12923f5f) |
+| 244 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (46fd0446) |
+| 245 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | done (39b5fa01) |
+| 246 | [C-49](plan/C-change-2.md#c-49) A program's own check in the contract | 2.6.0 | medium | nothing | done (b4379a2c) |
+| 247 | [C-50](plan/C-change-2.md#c-50) A contract for a table in a list | 2.6.0 | large | nothing | done (6e12d8d7) |
+| 248 | [C-51](plan/C-change-2.md#c-51) Names that are no keys, folded where a source asks | 2.6.0 | medium | nothing | done (2432045a) |
+| 249 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.6.0 | small | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
+| 250 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.6.0 | small | [C-44](plan/C-edit.md#c-44) | done (c5498b96) |
+| 251 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | done (c5498b96) |
+| 252 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.4.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
+| 253 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
+| 254 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
+| 255 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
+| 256 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 257 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 258 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
+| 259 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
+| 260 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
+| 261 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
+| 262 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | done (0470a21c) |
+| 263 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
+| 264 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
+| 265 | [F-9](plan/F-files.md#f-9) A managed file made 0600 when it takes a sensitive key | 2.3.0 | small | nothing | done (cb1a85a5) |
+| 266 | [L-33](plan/L-tools-2.md#l-33) The size that 2.2.0 added, taken back where nobody uses it | 2.4.0 | medium | nothing | done (1ba0fb12) |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
