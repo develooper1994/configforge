@@ -657,7 +657,7 @@ static cf_bool fl_number(void* ctx, const char* name, size_t n, const cf_value* 
     return ok;
 }
 
-static cf_bool fl_close(void* ctx, cf_bool writeback) {
+static cf_bool fl_end(void* ctx) {
     cf_flatten*             f = (cf_flatten*)ctx;
     const cf_flatten_frame* fr;
 
@@ -686,10 +686,7 @@ static cf_bool fl_close(void* ctx, cf_bool writeback) {
                 f->path[plen] = '\0';
                 return CF_FALSE;
             }
-            if (!(writeback
-                      ? cfi_ks_add_array_count(f->ks, f->path, plen + 6u, f->rank,
-                                               &count)
-                      : cf_ks_add(f->ks, f->path, plen + 6u, f->rank, &count, NULL))) {
+            if (!cfi_ks_add_array_count(f->ks, f->path, plen + 6u, f->rank, &count)) {
                 f->failed = CF_TRUE;
             }
             f->path[plen] = '\0';
@@ -702,10 +699,6 @@ static cf_bool fl_close(void* ctx, cf_bool writeback) {
     f->plen = fr->saved_len;
     --f->depth;
     return CF_TRUE;
-}
-
-static cf_bool fl_end(void* ctx) {
-    return fl_close(ctx, CF_FALSE);
 }
 
 static char* fl_reserve_text(void* ctx, size_t n) {
@@ -1375,7 +1368,7 @@ static cf_bool fl_override_end(void* ctx) {
         e->next            = o->empty;
         o->empty           = e;
     }
-    return fl_close(f, CF_TRUE);
+    return fl_end(f);
 }
 
 static cf_bool override_check_tables(fl_override* o, const char* path, cf_error* err) {
@@ -1562,6 +1555,10 @@ static cf_bool index_value(const char* d, size_t n, cf_u64* out) {
    is a table as well, and taken for an array it came out as `[]` with
    everything else in it lost, and INI refused to write it at all.
 
+   One index may be missing: that of `{}`, which has no key to be one by. The
+   length says so when a reader gave it and no later source: it is then that of
+   an array there was, and what has no key in it was an empty table.
+
    An array with no index key is the empty one, which is why a `count` of
    zero is enough to make one and any other count with no element is a
    table's member. Without that case an empty array would silently
@@ -1623,10 +1620,14 @@ static cf_bool group_is_array(const cf_keyspace* ks, size_t lo, size_t hi,
             top = v;
         }
     }
-    if (count == NULL || !count_value(count, &want) || want != have) {
+    if (count == NULL || !count_value(count, &want)) {
         return CF_FALSE;
     }
-    return (have == 0 || top + 1 == have) ? CF_TRUE : CF_FALSE;
+    if (want != have && (want < have || (count->selected->flags &
+                                         (unsigned)CFI_CAND_ARRAY_COUNT) == 0u)) {
+        return CF_FALSE;
+    }
+    return (have == 0 || top + 1 <= want) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* group, size_t glen) {
@@ -1901,6 +1902,36 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     return CF_TRUE;
 }
 
+/* The empty tables from `*next` up to `index`, which have no keys. */
+static cf_bool emit_empties(const cf_doc_sink* out, cf_u64* next, cf_u64 index,
+                            int depth, cf_error* err) {
+    if (*next < index && depth + 1 >= CF_EMIT_MAX_DEPTH) {
+        return too_deep(err);
+    }
+    for (; *next < index; ++*next) {
+        if (!out->begin_table(out->ctx, NULL, 0) || !out->end(out->ctx)) {
+            return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                                "sink refused an empty table in an array");
+        }
+    }
+    return CF_TRUE;
+}
+
+/* How long the array of the keys [lo, hi) is, by its length key. */
+static cf_u64 array_length(const cf_keyspace* ks, size_t lo, size_t hi, size_t plen) {
+    cf_u64 n = 0;
+
+    for (; lo < hi; ++lo) {
+        const cf_entry* e = cf_ks_at(ks, lo);
+        if (e->keylen == plen + 5u && memcmp(e->key + plen, "count", 5) == 0 &&
+            e->selected != NULL) {
+            (void)count_value(e, &n);
+            break;
+        }
+    }
+    return n;
+}
+
 /* The members of an array, in index order. Inside an array only the
    index keys are members; the length key lives at the same level and is
    an artifact of the flat model rather than part of the document. */
@@ -1908,6 +1939,8 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                           size_t hi, size_t plen, int depth, const emit_ctx* f,
                           cf_error* err) {
     size_t done = 0; /* indexes of this many digits are written */
+    cf_u64 next = 0; /* and every one below this */
+    cf_u64 at   = 0;
 
     for (;;) {
         size_t want = 0;
@@ -1924,7 +1957,7 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             }
         }
         if (want == 0) {
-            return CF_TRUE;
+            return emit_empties(out, &next, array_length(ks, lo, hi, plen), depth, err);
         }
 
         i = lo;
@@ -1938,21 +1971,25 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                 ++i;
                 continue;
             }
-            if (leaf) {
-                if (e->selected != NULL &&
-                    !out->scalar(out->ctx, NULL, 0, &e->selected->value,
-                                 emit_textual(f, e->selected), NULL)) {
-                    return emit_refused(ks, err, e);
+            j = leaf ? i + 1u : run_end(ks, i, hi, plen, n);
+            if (any_included(ks, NULL, i, j)) {
+                if (index_value(e->key + plen, n, &at) &&
+                    !emit_empties(out, &next, at, depth, err)) {
+                    return CF_FALSE;
                 }
-                ++i;
-                continue;
-            }
-            j = run_end(ks, i, hi, plen, n);
-            if (any_included(ks, NULL, i, j) &&
-                !emit_group(ks, out, i, j, plen, n,
-                            emit_is_array(ks, i, j, plen + n, f), CF_TRUE, depth, f,
-                            err)) {
-                return CF_FALSE;
+                ++next;
+                if (!leaf) {
+                    if (!emit_group(ks, out, i, j, plen, n,
+                                    emit_is_array(ks, i, j, plen + n, f), CF_TRUE,
+                                    depth, f, err)) {
+                        return CF_FALSE;
+                    }
+                } else if (!out->scalar(out->ctx, NULL, 0, &e->selected->value,
+                                        emit_textual(f, e->selected), NULL)) {
+                    return emit_refused(ks, err, e);
+                } else {
+                    /* written */
+                }
             }
             i = j;
         }

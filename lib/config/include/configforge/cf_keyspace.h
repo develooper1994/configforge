@@ -141,7 +141,8 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 #define CF_CAND_FAILED 4096u
 
 #if CF_INTERNAL_API
-/* Writeback-only provenance on a synthesized array count. */
+/* On the length that a reader gave an array of a document: no member called
+   "count" has it. */
 #define CFI_CAND_ARRAY_COUNT 8192u
 #endif
 

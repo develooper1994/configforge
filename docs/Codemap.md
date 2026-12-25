@@ -423,20 +423,20 @@
 - #define CF_CAND_EXPR 133
 - #define CF_CAND_NUMBER_TEXT 137
 - #define CF_CAND_FAILED 141
-- #define CFI_CAND_ARRAY_COUNT 145
-- struct cf_candidate 148-167
-- enum cf_refusal 176-187
-- struct cf_entry 200-205
-- typedef cf_cand_rec 220
-- typedef cf_expr_fn 226
-- struct cf_keyspace 230-279
-- struct cf_list_part 285-293
-- #define CF_KS_CONV_OK 409
-- #define CF_KS_CONV_SKIP 410
-- #define CF_KS_CONV_FAIL 411
-- typedef cf_ks_convert_fn 412
-- typedef cfi_near_cmp 520
-- struct cfi_sha256 606-611
+- #define CFI_CAND_ARRAY_COUNT 146
+- struct cf_candidate 149-168
+- enum cf_refusal 177-188
+- struct cf_entry 201-206
+- typedef cf_cand_rec 221
+- typedef cf_expr_fn 227
+- struct cf_keyspace 231-280
+- struct cf_list_part 286-294
+- #define CF_KS_CONV_OK 410
+- #define CF_KS_CONV_SKIP 411
+- #define CF_KS_CONV_FAIL 412
+- typedef cf_ks_convert_fn 413
+- typedef cfi_near_cmp 521
+- struct cfi_sha256 607-612
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -726,79 +726,80 @@
 - fl_scalar_with 562-640
 - fl_scalar 642-645
 - fl_number 647-658
-- fl_close 660-705
-- fl_end 707-709
-- fl_reserve_text 711-735
-- fl_reserve_work 741-745
-- cf_flatten_init 747-770
-- cf_flatten_sink 772-774
-- cf_flatten_lists 776-780
-- cf_decode_budget 782-787
-- cf_flatten_budget 789-794
-- struct cfi_toml_observer 801-819
-- order_table 822-830
-- order_array 832-840
-- order_position 842-856
-- order_record 859-880
-- order_direct 884-902
-- order_scalar 905-914
-- order_number 916-925
-- order_end 927-947
-- order_text 949-952
-- order_work 954-957
-- order_decode_toml 961-972
-- order_decode_leaf 977-981
-- flatten_ordered 986-1027
-- enum fl_toml_route 1029-1034
-- flatten_toml_route 1036-1061
-- fl_lent 1067-1074
-- cfi_flatten_read 1076-1110
-- flatten_decode_as 1115-1150
-- flatten_verdict 1155-1195
-- flatten_decode_to 1197-1212
-- struct fl_metered 1217-1223
-- fl_meter 1225-1234
-- fl_metered_read 1236-1244
-- cfi_flatten_decode_stream 1246-1266
-- cf_flatten_decode 1269-1272
-- struct fl_empty_table 1276-1280
-- struct fl_override 1282-1290
-- fl_override_child 1292-1306
-- fl_override_table 1308-1311
-- fl_override_array 1313-1316
-- fl_override_scalar 1318-1324
-- fl_override_number 1326-1338
-- fl_override_text 1340-1342
-- fl_override_work 1344-1346
-- fl_override_end 1348-1379
-- override_check_tables 1381-1404
-- cfi_flatten_decode_overrides 1406-1444
-- all_digits 1484-1495
-- seg_len 1498-1505
-- count_value 1512-1526
-- index_value 1532-1547
-- group_is_array 1576-1630
-- cfi_ks_is_array 1632-1645
-- struct emit_ctx 1647-1651
-- included 1653-1661
-- override_array 1666-1682
-- emit_is_array 1684-1688
-- emit_textual 1690-1696
-- any_included 1701-1710
-- run_end 1714-1729
-- fl_key_fail 1741-1749
-- emit_refused 1753-1771
-- too_deep 1773-1776
-- emit_group 1790-1827
-- emit_table 1829-1902
-- emit_array 1907-1961
-- cf_doc_emit 1963-1965
-- doc_emit_where 1967-1988
-- cf_doc_emit_where 1990-1993
-- cfi_doc_emit_overrides 1996-1999
-- cf_doc_emit 2004-2006
-- cf_doc_emit_where 2008-2016
-- cfi_ks_is_array 2018-2023
+- fl_end 660-702
+- fl_reserve_text 704-728
+- fl_reserve_work 734-738
+- cf_flatten_init 740-763
+- cf_flatten_sink 765-767
+- cf_flatten_lists 769-773
+- cf_decode_budget 775-780
+- cf_flatten_budget 782-787
+- struct cfi_toml_observer 794-812
+- order_table 815-823
+- order_array 825-833
+- order_position 835-849
+- order_record 852-873
+- order_direct 877-895
+- order_scalar 898-907
+- order_number 909-918
+- order_end 920-940
+- order_text 942-945
+- order_work 947-950
+- order_decode_toml 954-965
+- order_decode_leaf 970-974
+- flatten_ordered 979-1020
+- enum fl_toml_route 1022-1027
+- flatten_toml_route 1029-1054
+- fl_lent 1060-1067
+- cfi_flatten_read 1069-1103
+- flatten_decode_as 1108-1143
+- flatten_verdict 1148-1188
+- flatten_decode_to 1190-1205
+- struct fl_metered 1210-1216
+- fl_meter 1218-1227
+- fl_metered_read 1229-1237
+- cfi_flatten_decode_stream 1239-1259
+- cf_flatten_decode 1262-1265
+- struct fl_empty_table 1269-1273
+- struct fl_override 1275-1283
+- fl_override_child 1285-1299
+- fl_override_table 1301-1304
+- fl_override_array 1306-1309
+- fl_override_scalar 1311-1317
+- fl_override_number 1319-1331
+- fl_override_text 1333-1335
+- fl_override_work 1337-1339
+- fl_override_end 1341-1372
+- override_check_tables 1374-1397
+- cfi_flatten_decode_overrides 1399-1437
+- all_digits 1477-1488
+- seg_len 1491-1498
+- count_value 1505-1519
+- index_value 1525-1540
+- group_is_array 1573-1631
+- cfi_ks_is_array 1633-1646
+- struct emit_ctx 1648-1652
+- included 1654-1662
+- override_array 1667-1683
+- emit_is_array 1685-1689
+- emit_textual 1691-1697
+- any_included 1702-1711
+- run_end 1715-1730
+- fl_key_fail 1742-1750
+- emit_refused 1754-1772
+- too_deep 1774-1777
+- emit_group 1791-1828
+- emit_table 1830-1903
+- emit_empties 1906-1918
+- array_length 1921-1933
+- emit_array 1938-1998
+- cf_doc_emit 2000-2002
+- doc_emit_where 2004-2025
+- cf_doc_emit_where 2027-2030
+- cfi_doc_emit_overrides 2033-2036
+- cf_doc_emit 2041-2043
+- cf_doc_emit_where 2045-2053
+- cfi_ks_is_array 2055-2060
 `lib/config/src/bridge/format_choice.h`
 - cfi_bridge_format 7-12
 - cfi_bridge_codec 16-23
@@ -1382,53 +1383,53 @@
 - cf_ks_rename 608-611
 - cf_ks_rename_with 613-617
 - cf_ks_rename_list 619-622
-- cf_ks_add_candidate 624-655
-- cf_ks_add_resolved 657-661
-- cfi_ks_add_pinned 663-667
-- cf_ks_original_key 669-696
-- ks_rec_of 700-719
-- cfi_ks_number_text 721-733
-- cfi_ks_set_number_text 735-751
-- cf_ks_replay 753-794
-- cfi_ks_map_origins 796-806
-- ks_fail 811-819
-- cf_ks_append_list 821-906
-- cf_ks_reject 908-911
-- cand_cmp 929-956
-- cand_ordered 958-964
-- cand_merge 966-989
-- cand_buffer 991-993
-- cand_sort 997-1019
-- cfi_ks_mark_order 1022-1028
-- cfi_ks_finish_order 1033-1078
-- cf_ks_candidate_count 1085-1087
-- cf_ks_resolve 1089-1191
-- cf_ks_infer_untyped 1195-1214
-- cf_ks_at_mut 1216-1221
-- cf_ks_reselect 1223-1247
-- cf_ks_is_sorted 1249-1262
-- cf_ks_lower_bound 1264-1282
-- cfi_near 1284-1313
-- ks_near_cmp 1315-1319
-- cfi_ks_near 1321-1330
-- cf_ks_find 1332-1354
-- cf_ks_get 1356-1362
-- cf_ks_count 1364-1366
-- cf_ks_at 1368-1373
-- fnv1a 1384-1396
-- ks_value_bytes 1400-1407
-- cf_ks_value_digest 1409-1415
-- cf_ks_digest_text 1419-1434
-- struct sip_state 1443-1448
-- sip_round 1450-1465
-- sip_word 1469-1480
-- cf_siphash24 1482-1516
-- ks_hex_digits 1520-1528
-- cf_ks_secret_digest_text 1530-1551
-- cfi_ks_digest_add 1553-1569
-- ks_digest 1575-1588
-- cf_ks_digest 1590-1592
-- cfi_ks_digest_except 1594-1596
+- cf_ks_add_candidate 624-656
+- cf_ks_add_resolved 658-662
+- cfi_ks_add_pinned 664-668
+- cf_ks_original_key 670-697
+- ks_rec_of 701-720
+- cfi_ks_number_text 722-734
+- cfi_ks_set_number_text 736-752
+- cf_ks_replay 754-795
+- cfi_ks_map_origins 797-807
+- ks_fail 812-820
+- cf_ks_append_list 822-907
+- cf_ks_reject 909-912
+- cand_cmp 930-957
+- cand_ordered 959-965
+- cand_merge 967-990
+- cand_buffer 992-994
+- cand_sort 998-1020
+- cfi_ks_mark_order 1023-1029
+- cfi_ks_finish_order 1034-1079
+- cf_ks_candidate_count 1086-1088
+- cf_ks_resolve 1090-1192
+- cf_ks_infer_untyped 1196-1215
+- cf_ks_at_mut 1217-1222
+- cf_ks_reselect 1224-1248
+- cf_ks_is_sorted 1250-1263
+- cf_ks_lower_bound 1265-1283
+- cfi_near 1285-1314
+- ks_near_cmp 1316-1320
+- cfi_ks_near 1322-1331
+- cf_ks_find 1333-1355
+- cf_ks_get 1357-1363
+- cf_ks_count 1365-1367
+- cf_ks_at 1369-1374
+- fnv1a 1385-1397
+- ks_value_bytes 1401-1408
+- cf_ks_value_digest 1410-1416
+- cf_ks_digest_text 1420-1435
+- struct sip_state 1444-1449
+- sip_round 1451-1466
+- sip_word 1470-1481
+- cf_siphash24 1483-1517
+- ks_hex_digits 1521-1529
+- cf_ks_secret_digest_text 1531-1552
+- cfi_ks_digest_add 1554-1570
+- ks_digest 1576-1589
+- cf_ks_digest 1591-1593
+- cfi_ks_digest_except 1595-1597
 `lib/config/src/core/live.c`
 - cf_live_options_init 22-29
 - struct cf_live 33-96
