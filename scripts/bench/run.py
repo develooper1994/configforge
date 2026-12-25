@@ -353,13 +353,18 @@ def whole_rows(build):
     except OSError:
         return []
     base = os.path.getsize(os.path.join(d, "whole_empty"))
+    # Not the runner's own variables, whose number differs from one to the next.
+    env = ["env", "-i"] + ["VARIABLE_%d=a value of it" % i for i in range(40)] + [
+        "WHOLE_SERVER__PORT=9000", "WHOLE_LOG__LEVEL=debug",
+        "WHOLE_CACHE__ENABLED=false", "WHOLE_DATABASE__BACKOFF=3.5"]
+    options = ["--server.port=9001", "--cache.policy=least used"]
     rows = []
     for lib, name in programs:
         program = os.path.join(d, "whole_" + lib)
         settings = os.path.join(COMPARE, "whole", name)
         row = {"lib": lib}
-        row.update(run_json(taskset() + [program, "--time", settings]))
-        row.update(run_json([program, "--peak", settings]))
+        row.update(run_json(taskset() + env + [program, "--time", settings] + options))
+        row.update(run_json(env + [program, "--peak", settings] + options))
         row["bytes_added"] = os.path.getsize(program) - base
         rows.append(row)
         sys.stderr.write("run: whole %s\n" % lib)

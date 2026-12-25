@@ -291,8 +291,8 @@ of a card's CI.
 | 8 | [Y-59b](plan/Y-asked.md#y-59b) `gen --lang rust` and `--lang python`: lists in the generated structs | 2.8.0 | medium | nothing | done (54aabb98) |
 | 9 | [P-18a](plan/P-measured.md#p-18a) Whole libraries compared: the harness, ConfigForge and libconfig | 2.8.0 | medium | nothing | done (e596c566) |
 | 10 | [P-18b](plan/P-measured.md#p-18b) Whole libraries compared: libucl, libConfuse and the page | 2.8.0 | medium | nothing | done (9647f550) |
-| 11 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.8.0 | large | nothing | open |
-| 12 | [X-29](plan/X-formats.md#x-29) Protocol Buffers extensions, when asked | 2.8.0 | medium | nothing | open |
+| 11 | [X-29](plan/X-formats.md#x-29) Protocol Buffers extensions, when asked | 2.8.0 | medium | nothing | open |
+| 12 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.8.0 | large | nothing | open |
 | 13 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 14 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
 | 15 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |

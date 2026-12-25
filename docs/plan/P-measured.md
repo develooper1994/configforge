@@ -163,6 +163,8 @@ Left out on purpose, with the reason:
 * **status**: open
 * **decided**:
   * Measured by `whole_<library> --time` and by callgrind on a loop of loads, 292,278 instructions at the start against libconfig's 179,169, and by `strace -c`: 13 system calls a load, against 7.
+  * After the features of its version: the maintainer wants the plan done before what makes it faster. X-29 is before it.
+  * What the first look showed, a load each: the environment is gone through twice, and each variable is copied and checked as a key before its prefix is (400 calls for 200 variables; 55,000 instructions); a key's definition is 1,800 instructions, 24 times; a field's reading 1,300, by three searches for one key; the document's 656 bytes 46,000; `stat` three times, `fstat` twice, `lseek` twice, `fcntl` and a last empty `read` for one file. callgrind counts the wiping of an arena by the byte, which it is not. A quarter-second loop: 20 µs in the program and 2.5 in the system.
   * The order: the system calls of opening a file; memory that is cleared or taken larger than it is used; a key that is hashed, checked or searched for more than once; the environment.
   * What the load promises stays: where a value came from, the contract, what a file may be (a link that is swapped, a file that is not regular), strong guarantees, and frames of 2048 bytes. A check is not dropped for speed; it is done once.
   * The rule of docs/Performance.md for a change: 5 % in its cell with both compilers, and nothing else above 1 % worse.
