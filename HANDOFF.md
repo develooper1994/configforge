@@ -6,13 +6,14 @@ that finishes its last step (docs/Plan.md, "The loop").
 
 ## 1. 2.9.0: `claude/batch-18`, PR 367 to `dev`
 
-Everything for it is in the branch, at `25329b57`. Do not push to the branch while its
+Everything for it is in the branch, at `4fae7fd1`. Do not push to the branch while its
 full run goes: a push cancels it.
 
-- Full CI: run 51842472583, rehearsal: run 51842475071, both on `25329b57`. They had
-  not ended when this was written. EVA was green on `2b1f133d`; what came after it are
-  three tests for the Windows analyzer and one preprocessor condition for MISRA.
-- `diffs` of the old run had not ended; it is allowed to fail.
+- Full CI: run 51849390010, rehearsal: run 51849392893, both on `4fae7fd1`. They had
+  not ended when this was written.
+- The run before it (51842472583, on `25329b57`) had two red jobs, `profiles (default)`
+  and `analyze`; both are fixed in `4fae7fd1` and seen green on this machine. Every
+  other job was green, `diffs` had not ended.
 
 When the run is green:
 
@@ -37,7 +38,7 @@ explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, no PR yet
 
-It has batch-18 merged into it, up to `25329b57`: merge again what 2.9.0 still gets.
+It has batch-18 merged into it, up to `4fae7fd1`: merge again what 2.9.0 still gets.
 
 Done, each with tests:
 
@@ -67,7 +68,7 @@ To do, in this order:
    parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. The
    strict UBSan build is quiet but for `unit.test_wrapper_cxx20`, which is the C++
    library's own `<format>` on this machine.
-   Not made: Infer, EVA, s390x, MSVC, fuzz_xmldiff against libxml2, and CI.
+   Infer too. Not made: EVA, s390x, MSVC, fuzz_xmldiff against libxml2, and CI.
 4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
    array-huge 92), JSON table-wide and escapes against yyjson, writing real
    numbers (Dragonbox or xjb tables). Keep a change only with 5% in its cell with
