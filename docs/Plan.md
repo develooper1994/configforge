@@ -285,7 +285,7 @@ of a card's CI.
 | 2 | [X-27](plan/X-formats.md#x-27) The codec tool reads by a schema: `--schema` and `--message` | 2.8.0 | medium | nothing | done (952caccc) |
 | 3 | [Y-57](plan/Y-asked.md#y-57) `cf_field`: a list of values, and the program's own check | 2.8.0 | medium | nothing | done (a9a17654) |
 | 4 | [Y-58](plan/Y-asked.md#y-58) `cf_field`: a list of structs | 2.8.0 | medium | nothing | done (fb6ab686) |
-| 5 | [Y-60](plan/Y-asked.md#y-60) `gen build --target c`: an array of tables | 2.8.0 | medium | nothing | open |
+| 5 | [Y-60](plan/Y-asked.md#y-60) `gen build --target c`: an array of tables | 2.8.0 | medium | nothing | done (3fb818c0) |
 | 6 | [Y-61](plan/Y-asked.md#y-61) `gen schema --from`: an array of tables in the draft | 2.8.0 | small | nothing | open |
 | 7 | [Y-59a](plan/Y-asked.md#y-59a) `gen --lang cpp`: lists in the generated structs | 2.8.0 | medium | nothing | open |
 | 8 | [Y-59b](plan/Y-asked.md#y-59b) `gen --lang rust` and `--lang python`: lists in the generated structs | 2.8.0 | medium | nothing | open |

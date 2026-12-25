@@ -351,7 +351,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (3fb818c0)
 * **decided**:
   * D-279. The form: `struct { const char* host; app_int port; } up[2]; unsigned up_count;`, the initialiser an element in braces each, `2u` after it. Structs without a tag, as every table of this target is.
   * **All elements have the same members of the same types**, else the build is refused, exit 2, at the first key that differs: `the tables of this array differ here, and a C array has one struct; --include defaults writes every member, or --target c-baked writes them as they are`. A struct with a zero where a value was not given would say something that the sources do not.
