@@ -213,7 +213,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-74
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (f55345f2)
 * **decided**:
   * D-296: the command is a key with allowed values, and the table of each name has its keys.
 * **files**: `lib/config/src/core/command.c`, `lib/config/src/sources/cli.c`, `lib/config/src/core/define.c`, `lib/config/src/core/validate.c`, `lib/config/src/core/relation.c`, `lib/config/src/diag/usage.c`, `tools/gen/`, `bindings/`; last the pages.
