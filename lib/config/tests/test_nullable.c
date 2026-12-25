@@ -150,7 +150,7 @@ static void test_schema(void) {
         n    = cf_schema(c, NULL, NULL, 0u);
         text = (char*)malloc(n + 1u);
     }
-    if (text != NULL) {
+    if ((text != NULL) && (cf_has_feature("report") != CF_FALSE)) {
         (void)cf_schema(c, NULL, text, n + 1u);
         has(text, "\"level\": { \"type\": [\"string\", \"null\"]", "a value's schema");
         has(text, "\"tags\": { \"type\": [\"array\", \"null\"]", "a list's");

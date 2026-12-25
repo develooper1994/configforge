@@ -146,6 +146,7 @@ static void test_long(void) {
     cf_config_free(c);
 }
 
+#if CF_WITH_DIR
 static void test_many(void) {
     cf_builder* b = cf_build(NULL);
     cf_config*  c;
@@ -198,6 +199,7 @@ static void test_many(void) {
 #endif
     cf_config_free(c);
 }
+#endif
 
 #if CF_WITH_INCLUDE
 static void test_include(void) {
@@ -263,7 +265,9 @@ int main(void) {
 #if CF_WITH_JSON
     test_values();
     test_long();
+#if CF_WITH_DIR
     test_many();
+#endif
 #if CF_WITH_INCLUDE
     test_include();
 #endif

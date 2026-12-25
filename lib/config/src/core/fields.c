@@ -484,7 +484,8 @@ static const char* field_tables(const cf_field* f, cf_field_table* t) {
 }
 
 /* `b` fails: `key` is no field, and why. */
-static cf_bool fields_refuse(cf_builder* b, const char* key, const char* why) {
+static CF_NOINLINE cf_bool fields_refuse(cf_builder* b, const char* key,
+                                         const char* why) {
     cf_error e = CF_ERROR_INIT;
 
     (void)cf_error_set(&e, CF_E_DEFINITION, key, NULL, "%s: %s",

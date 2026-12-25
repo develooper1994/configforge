@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK
+
 typedef struct upstream {
     char     host[16];
     unsigned port;
@@ -327,7 +329,10 @@ static void test_changes(void) {
     check(cf_edit_changes(NULL, 0) == CF_FALSE, "no edit");
 }
 
+#endif
+
 int main(void) {
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK
     test_round("cf_fields_edit.json");
 #if CF_WITH_TOML
     test_round("cf_fields_edit.toml");
@@ -340,6 +345,7 @@ int main(void) {
     test_changes();
 #if CF_WITH_REAL
     test_reals();
+#endif
 #endif
     return cf_test_done();
 }

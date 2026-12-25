@@ -31,7 +31,10 @@ static void shell_function(const char* name, char* fn) {
     size_t i;
 
     for (i = 0; name[i] != '\0'; ++i) {
-        fn[i] = (name[i] == '-' || name[i] == '.') ? '_' : name[i];
+        fn[i] = name[i];
+        if (name[i] == '-' || name[i] == '.') {
+            fn[i] = '_';
+        }
     }
     fn[i] = '\0';
 }

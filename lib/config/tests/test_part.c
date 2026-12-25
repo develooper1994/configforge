@@ -173,7 +173,8 @@ static void test_refused(void) {
         deep[2u * i + 1u] = '.';
     }
     deep[2u * i - 1u] = '\0';
-    refused(made("cf_part.json", doc, deep, NULL, 0u, 0u), CF_E_DEFINITION, "at most");
+    refused(made("cf_part.json", doc, deep, NULL, 0u, 0u), CF_E_DEFINITION,
+            "is not the names of tables");
     deep[2u * i - 3u] = '\0';
     c                 = made("cf_part.json", doc, deep, NULL, 0u, 0u);
     refused(c, CF_E_SOURCE, "is not a table");

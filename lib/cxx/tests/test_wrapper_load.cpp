@@ -691,11 +691,21 @@ static void test_commands() {
 #define CF_TEST_NAME "test_wrapper_load"
 #endif
 
+#if CF_WITH_REAL
+typedef float      Share;
+static const Share k_half  = 0.5F;
+static const Share k_tenth = 0.1F;
+#else
+typedef int        Share;
+static const Share k_half  = 5;
+static const Share k_tenth = 1;
+#endif
+
 struct Peer {
     std::string host;
-    float       load;
+    Share       load;
 };
-CF_FIELDS(Peer, (host), (load, 0.5F))
+CF_FIELDS(Peer, (host), (load, k_half))
 
 struct Window {
     int                                width;
@@ -812,7 +822,7 @@ static void test_written_back() {
         w.recent = {"a", "b"};
         w.peers.resize(1);
         w.peers[0].host = "h";
-        w.peers[0].load = 0.1F;
+        w.peers[0].load = k_tenth;
         w.by["x"]       = w.peers[0];
         w.labels["k"]   = "v";
         cf::Edit e(c, "user");
@@ -915,10 +925,18 @@ int main() {
     test_commands();
     test_usage();
     test_nullable();
-    test_searched();
-    test_profiles();
+    if (cf_has_feature("json") != CF_FALSE) {
+        test_searched();
+    }
+    if (cf_has_feature("json") != CF_FALSE && cf_has_feature("include") != CF_FALSE) {
+        test_profiles();
+    }
     test_decoded();
-    test_written_back();
+    if (cf_has_feature("json") != CF_FALSE && cf_has_feature("emit") != CF_FALSE &&
+        cf_has_feature("writeback") != CF_FALSE &&
+        cf_has_feature("members") != CF_FALSE) {
+        test_written_back();
+    }
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {

@@ -19,6 +19,8 @@
 #define make_dir(p) mkdir(p, 0755)
 #endif
 
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && CF_WITH_MEMBERS
+
 typedef struct worker {
     char     key[16];
     char     tags[3][8];
@@ -335,7 +337,10 @@ static void test_path_below(void) {
     cf_config_free(c);
 }
 
+#endif
+
 int main(void) {
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_WRITEBACK && CF_WITH_MEMBERS
     (void)make_dir("cf_fields_save.d");
     test_list();
     test_deeper();
@@ -345,5 +350,6 @@ int main(void) {
     test_path_below();
     (void)remove(user_file);
     (void)remove(low_file);
+#endif
     return cf_test_done();
 }
