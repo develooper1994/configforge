@@ -18,15 +18,16 @@
 
 struct cf_list_input {
     const cf_def*         def;
+    const char*           key; /* the definition's, or the element's of a table */
     size_t                count;
     const char*           at;
     struct cf_list_input* next;
 };
 
-static cf_bool entry_list_count(cf_listsink* out, const cf_def* d, size_t count,
+static cf_bool entry_list_count(cf_listsink* out, const char* list, size_t count,
                                 const char* at) {
     char     key[CF_KEY_MAX];
-    size_t   n = cf_fmt(key, sizeof key, "%s.count", d->key);
+    size_t   n = cf_fmt(key, sizeof key, "%s.count", list);
     cf_value v;
     cf_u64   wide = (cf_u64)count; /* a variable: -Wtype-limits, 32-bit size_t */
     if (n >= sizeof key || wide > (cf_u64)CF_I64_MAX) {
@@ -37,10 +38,10 @@ static cf_bool entry_list_count(cf_listsink* out, const cf_def* d, size_t count,
     return out->base.sink.typed(out->base.sink.ctx, key, n, &v, at);
 }
 
-static cf_bool entry_list_item(cf_listsink* out, const cf_def* d, size_t index,
+static cf_bool entry_list_item(cf_listsink* out, const char* list, size_t index,
                                const char* value, size_t n, const char* at) {
     char   key[CF_KEY_MAX];
-    size_t klen = cf_fmt(key, sizeof key, "%s.%zu", d->key, index);
+    size_t klen = cf_fmt(key, sizeof key, "%s.%zu", list, index);
     cf_u64 wide = (cf_u64)index; /* a variable: -Wtype-limits, 32-bit size_t */
     if (klen >= sizeof key || wide >= (cf_u64)CF_I64_MAX) {
         out->base.failed = CF_TRUE;
@@ -58,9 +59,15 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
         char          natural[CF_KEY_MAX], mapped[CF_KEY_MAX];
-        size_t n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,
-                                      sizeof natural);
-        size_t m = cf_keymap_to_key(&map, natural, n, mapped, sizeof mapped);
+        size_t        n;
+        size_t        m;
+
+        if (cfi_member_key(d->key) != CF_FALSE) {
+            continue; /* an element is named with its index, and "__" */
+        }
+        n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,
+                               sizeof natural);
+        m = cf_keymap_to_key(&map, natural, n, mapped, sizeof mapped);
         if (n == 0 || m != klen || memcmp(mapped, key, klen) != 0) {
             continue;
         }
@@ -74,8 +81,9 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
 
 static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
                                const char* value, size_t n, const char* at) {
-    cf_listsink*  out   = (cf_listsink*)ctx;
-    const cf_def* d     = cf_defset_find(out->defs, key, klen);
+    cf_listsink*  out = (cf_listsink*)ctx;
+    const cf_def* d   = cf_defset_find(out->defs, key, klen);
+    const char*   list;
     size_t        count = 0;
     if (!out->repeated) {
         const cf_def* natural =
@@ -94,9 +102,13 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
     if (d == NULL || d->list_mode == CF_LIST_NONE) {
         return out->base.sink.text(out->base.sink.ctx, key, klen, value, n, at);
     }
+    /* In a table of a list the definition is of many: the key is the one. */
+    list = cfi_member_key(d->key) ? key : d->key;
     if (out->repeated) {
         struct cf_list_input* p;
-        for (p = out->lists; p != NULL && p->def != d; p = p->next) {
+        for (p = out->lists;
+             (p != NULL) && ((p->def != d) || (strcmp(p->key, list) != 0));
+             p = p->next) {
         }
         if (p == NULL) {
             p = (struct cf_list_input*)cf_arena_calloc(out->base.ks->arena, sizeof *p);
@@ -104,11 +116,16 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
                 out->base.failed = CF_TRUE;
                 return CF_FALSE;
             }
-            p->def     = d;
+            p->def = d;
+            p->key = cf_arena_dup(out->base.ks->arena, list, strlen(list));
+            if (p->key == NULL) {
+                out->base.failed = CF_TRUE;
+                return CF_FALSE;
+            }
             p->next    = out->lists;
             out->lists = p;
         }
-        if (!entry_list_item(out, d, p->count, value, n, at)) {
+        if (!entry_list_item(out, list, p->count, value, n, at)) {
             return CF_FALSE;
         }
         ++p->count;
@@ -125,14 +142,14 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
             if (i != n && (d->list_separator == 0 || value[i] != d->list_separator)) {
                 continue;
             }
-            if (!entry_list_item(out, d, count, value + start, i - start, at)) {
+            if (!entry_list_item(out, list, count, value + start, i - start, at)) {
                 return CF_FALSE;
             }
             ++count;
             start = i + 1;
         }
     }
-    return entry_list_count(out, d, count, at);
+    return entry_list_count(out, list, count, at);
 }
 
 static cf_bool entry_list_typed(void* ctx, const char* key, size_t klen,
@@ -168,7 +185,7 @@ cf_bool cf_listsink_finish(cf_listsink* out) {
         return CF_FALSE;
     }
     for (p = out->lists; p != NULL; p = p->next) {
-        if (!entry_list_count(out, p->def, p->count, p->at)) {
+        if (!entry_list_count(out, p->key, p->count, p->at)) {
             return CF_FALSE;
         }
     }

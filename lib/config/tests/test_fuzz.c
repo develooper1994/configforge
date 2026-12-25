@@ -207,7 +207,7 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
     static const size_t steps[] = {1, 3, 100, MAX_INPUT};
     cf_arena*           ar;
     cf_keyspace         ks;
-    cf_flatten          fl;
+    static cf_flatten   fl;
     cf_feed             feed;
     pieces              f;
     cf_error            err = CF_ERROR_INIT;
@@ -253,13 +253,13 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
 /* The bytes read through `codec`, by cf_codec_decode: a built-in one, or
    one made from a layout (feed_tlv). */
 static void feed_through(const cf_codec* codec, const blob* v) {
-    cf_arena*   ar;
-    cf_keyspace ks;
-    cf_flatten  fl;
-    cf_blob     b;
-    cf_error    err = CF_ERROR_INIT;
-    size_t      used;
-    outcome     whole;
+    cf_arena*         ar;
+    cf_keyspace       ks;
+    static cf_flatten fl;
+    cf_blob           b;
+    cf_error          err = CF_ERROR_INIT;
+    size_t            used;
+    outcome           whole;
 
     if (codec == NULL) {
         return;
@@ -303,7 +303,7 @@ static void feed_codec(const char* format, const blob* v) {
     feed_through(cf_codec_by_name(format), v);
 }
 
-#define FZ_FREE 5 /* the layouts of fz_free */
+#define FZ_FREE 6 /* the layouts of fz_free */
 
 #if CF_WITH_TLV
 /* Two layouts of the fuzzer's own (D-93), each made into a codec once:
@@ -447,9 +447,25 @@ static const cf_tlv_tag fz_any_tags[] = {
     {0x02, "t", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
     {0x05, "n", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_wide_tags, 4, NULL}};
 
+/* KLV: a value, a universal set and a local one, whose tags are the first four of
+   fz_any_tags' kind. */
+static const unsigned char fz_klv_k[3][16] = {
+    {0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 1, 1, 7, 2},
+    {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x01, 1, 1, 0x0E, 1},
+    {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 1, 1, 0x0E, 1}};
+static const cf_tlv_tag_more fz_klv_more[3] = {CF_TLV_TAG_MORE_INIT(fz_klv_k[0]),
+                                               CF_TLV_TAG_MORE_INIT(fz_klv_k[1]),
+                                               CF_TLV_TAG_MORE_INIT(fz_klv_k[2])};
+static const cf_tlv_tag      fz_klv_inner[] = {
+    {0, "t", CF_TLV_TEXT, 0, 0, CF_TLV_LIST, NULL, 0, &fz_klv_more[0]}};
+static const cf_tlv_tag fz_klv_tags[] = {
+    {0, "h", CF_TLV_HEX, 0, 0, 0, NULL, 0, &fz_klv_more[0]},
+    {0, "u", CF_TLV_NEST, 0, 0, 0, fz_klv_inner, 1, &fz_klv_more[1]},
+    {0, "s", CF_TLV_NEST, 0, 0, CF_TLV_LIST, fz_any_tags, 3, &fz_klv_more[2]}};
+
 static const cf_codec* fz_free(unsigned which) {
-    static const char* const names[FZ_FREE] = {"fz-wide", "fz-ltv", "fz-tvl",
-                                               "fz-implied", "fz-packed"};
+    static const char* const names[FZ_FREE] = {"fz-wide",    "fz-ltv",    "fz-tvl",
+                                               "fz-implied", "fz-packed", "fz-klv"};
     static cf_tlv_layout     l[FZ_FREE];
     static cf_codec          c[FZ_FREE];
     static int               made = 0;
@@ -474,6 +490,13 @@ static const cf_codec* fz_free(unsigned which) {
                                       : CF_TLV_ORDER_TLV;
         l[i].tag_bits    = (i == 4) ? 3u : 0u;
         l[i].length_bits = (i == 4) ? 5u : 0u;
+        if (i == 5) {
+            l[i].kind         = CF_TLV_KLV;
+            l[i].tag_width    = 0u;
+            l[i].length_width = 0u;
+            l[i].order        = 0;
+            l[i].tags         = fz_klv_tags;
+        }
         check(cf_tlv_codec(&c[i], &l[i], &err), err.message);
     }
     made = 1;
@@ -588,6 +611,224 @@ static void feed_schema(const blob* v) {
 static void feed_protobuf(const blob* v) {
     feed_through(fz_protobuf(0), v);
     feed_through(fz_protobuf(1), v);
+}
+
+/* Thrift by thrift_vectors.h's schema: the two protocols, each with the fields that it
+   does not have refused, or passed over. */
+#if CF_WITH_THRIFT
+#include "thrift_vectors.h"
+
+#define TV_VECTORS ((int)(sizeof tv_vectors / sizeof tv_vectors[0]))
+
+static const cf_codec* fz_thrift(int which) {
+    static cf_codec_schema s[4];
+    static cf_codec        c[4];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 4 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = (i < 2) ? CF_SCHEMA_THRIFT_BINARY : CF_SCHEMA_THRIFT_COMPACT;
+        s[i].name    = "fz-thrift";
+        s[i].bytes   = tv_schema;
+        s[i].n       = sizeof tv_schema;
+        s[i].message = "All";
+        s[i].unknown = (i % 2 == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[which];
+}
+
+/* The bytes as a schema, by which two of the vectors are read. */
+static void feed_thrift_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_THRIFT_COMPACT;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    doc.n = tv_vectors[2].ncompact;
+    memcpy(doc.b, tv_vectors[2].compact, doc.n);
+    feed_through(&c, &doc);
+    doc.n = tv_vectors[3].ncompact;
+    memcpy(doc.b, tv_vectors[3].compact, doc.n);
+    feed_through(&c, &doc);
+}
+#else
+static const cf_codec* fz_thrift(int which) {
+    (void)which;
+    return NULL;
+}
+
+static void feed_thrift_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_thrift(const blob* v) {
+    int i;
+
+    for (i = 0; i < 4; ++i) {
+        feed_through(fz_thrift(i), v);
+    }
+}
+
+/* FlatBuffers by flatbuffers_vectors.h's schema: the fields that it does not have
+   refused, or passed over. */
+#if CF_WITH_FLATBUFFERS
+#include "flatbuffers_vectors.h"
+
+#define FV_VECTORS ((int)(sizeof fv_vectors / sizeof fv_vectors[0]))
+
+static const cf_codec* fz_flatbuffers(int skips) {
+    static cf_codec_schema s[2];
+    static cf_codec        c[2];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 2 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = CF_SCHEMA_FLATBUFFERS;
+        s[i].name    = "fz-flatbuffers";
+        s[i].bytes   = fv_schema;
+        s[i].n       = sizeof fv_schema;
+        s[i].message = "app.All";
+        s[i].unknown = (i == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[skips];
+}
+
+/* The bytes as a schema, by which every vector is read. */
+static void feed_flatbuffers_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+    int                   i;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_FLATBUFFERS;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "app.All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    for (i = 0; i < FV_VECTORS; ++i) {
+        doc.n = fv_vectors[i].n;
+        memcpy(doc.b, fv_vectors[i].p, doc.n);
+        feed_through(&c, &doc);
+    }
+}
+#else
+static const cf_codec* fz_flatbuffers(int skips) {
+    (void)skips;
+    return NULL;
+}
+
+static void feed_flatbuffers_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_flatbuffers(const blob* v) {
+    feed_through(fz_flatbuffers(0), v);
+    feed_through(fz_flatbuffers(1), v);
+}
+
+/* Cap'n Proto by capnp_vectors.h's schema: the fields that it does not have refused, or
+   passed over; and the same for packed messages. */
+#if CF_WITH_CAPNP
+#include "capnp_vectors.h"
+
+#define CV_VECTORS ((int)(sizeof cv_vectors / sizeof cv_vectors[0]))
+
+static const cf_codec* fz_capnp(int which) {
+    static cf_codec_schema s[4];
+    static cf_codec        c[4];
+    static int             made = 0;
+    int                    i;
+
+    for (i = 0; i < 4 && !made; ++i) {
+        const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
+        cf_error              err  = CF_ERROR_INIT;
+
+        s[i]         = init;
+        s[i].kind    = (i < 2) ? CF_SCHEMA_CAPNP : CF_SCHEMA_CAPNP_PACKED;
+        s[i].name    = "fz-capnp";
+        s[i].bytes   = cv_schema;
+        s[i].n       = sizeof cv_schema;
+        s[i].message = "All";
+        s[i].unknown = (i % 2 == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        check(cf_schema_codec(&c[i], &s[i], &err), err.message);
+    }
+    made = 1;
+    return &c[which];
+}
+
+/* The bytes as a schema, by which every vector is read. */
+static void feed_capnp_schema(const blob* v) {
+    static blob           doc;
+    static cf_codec       c;
+    static cf_error       err;
+    static const cf_error none = CF_ERROR_INIT;
+    cf_codec_schema       s    = CF_CODEC_SCHEMA_INIT;
+    int                   i;
+
+    err       = none;
+    s.kind    = CF_SCHEMA_CAPNP;
+    s.name    = "fz-schema";
+    s.bytes   = v->b;
+    s.n       = v->n;
+    s.message = "All";
+    if (!cf_schema_codec(&c, &s, &err)) {
+        check(err.message[0] != '\0', "a schema's refusal says why");
+        return;
+    }
+    for (i = 0; i < CV_VECTORS; ++i) {
+        doc.n = cv_vectors[i].n;
+        memcpy(doc.b, cv_vectors[i].p, doc.n);
+        feed_through(&c, &doc);
+    }
+}
+#else
+static const cf_codec* fz_capnp(int skips) {
+    (void)skips;
+    return NULL;
+}
+
+static void feed_capnp_schema(const blob* v) {
+    (void)v;
+}
+#endif
+
+static void feed_capnp(const blob* v) {
+    feed_through(fz_capnp(0), v);
+    feed_through(fz_capnp(1), v);
+    feed_through(fz_capnp(2), v);
+    feed_through(fz_capnp(3), v);
 }
 
 static void feed_dotenv(const blob* v) {
@@ -1055,13 +1296,18 @@ static const unsigned char g_simple[] = {
     0x07, 0x04, 0x01, 0x02, 'o',  'k'};            /* inner */
 
 /* A document under each layout of fz_free, the layout's number first. */
-static const unsigned char g_free[FZ_FREE][24] = {
+static const unsigned char g_free[FZ_FREE][80] = {
     {0, 1, 0, 0, 2, 0, 0, 7, 1, 2, 0, 0, 1, 0, 0, 'x'},
     {1, 2, 1, 7, 1, 3, 2, 'a', 'b', 'c', 6, 5, 1, 3, 9, 1, 3, 8, 0, 0},
     {2, 1, 7, 1, 2, 0, 4, 1, 2, 3, 3, 0, 3, 9, 1, 0, 3, 8, 1, 0},
     {3, 1, 7, 1, 2, 3, 'a', 'b', 'c', 5, 7, 1, 7, 1, 3, 9, 3, 8},
-    {4, 0x22, 1, 7, 0x43, 'a', 'b', 'c', 0xA7, 0x61, 9, 0x61, 8, 0x22, 1, 0}};
-static const size_t g_free_n[FZ_FREE] = {16u, 20u, 20u, 18u, 16u};
+    {4, 0x22, 1, 7, 0x43, 'a', 'b', 'c', 0xA7, 0x61, 9, 0x61, 8, 0x22, 1, 0},
+    {5,    0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 1,    1,    7,    2,    0,    0,
+     0,    0,    0,    0,    1,    9,    0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 1,
+     1,    0x0E, 1,    0,    0,    0,    0,    0,    0,    11,   1,    2,    1,
+     0,    2,    3,    'a',  'b',  'c',  5,    0,    0x06, 0x0E, 0x2B, 0x34, 0x02,
+     0x01, 1,    1,    0x0E, 1,    0,    0,    0,    0,    0,    0,    0x81, 0}};
+static const size_t g_free_n[FZ_FREE] = {16u, 20u, 20u, 18u, 16u, 65u};
 
 static const char* const g_env = "# comment\n"
                                  "export SERVER__PORT=8080\n"
@@ -1069,8 +1315,10 @@ static const char* const g_env = "# comment\n"
                                  "EMPTY=\n";
 
 #define ROUNDS g_rounds
-static int g_rounds = 4000; /* a quarter of it under Valgrind, sixty times slower */
-#define FILE_ROUNDS 400     /* these touch the disk, so fewer */
+/* An eighth of it under Valgrind, sixty times slower, and a quarter of it under
+   MemorySanitizer: what is left out here is the fuzz targets'. */
+static int g_rounds = 4000;
+#define FILE_ROUNDS 400 /* these touch the disk, so fewer */
 
 static void fuzz_text(const char* name, const char* corpus, int is_ini) {
     static blob v;
@@ -1172,6 +1420,12 @@ static void fuzz_from_nothing(void) {
         feed_free(&v);
         feed_protobuf(&v);
         feed_schema(&v);
+        feed_thrift(&v);
+        feed_thrift_schema(&v);
+        feed_flatbuffers(&v);
+        feed_flatbuffers_schema(&v);
+        feed_capnp(&v);
+        feed_capnp_schema(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1206,6 +1460,12 @@ static void fuzz_from_nothing(void) {
         feed_free(&v);
         feed_protobuf(&v);
         feed_schema(&v);
+        feed_thrift(&v);
+        feed_thrift_schema(&v);
+        feed_flatbuffers(&v);
+        feed_flatbuffers_schema(&v);
+        feed_capnp(&v);
+        feed_capnp_schema(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -1234,6 +1494,46 @@ static void fuzz_schema(void) {
 }
 #endif
 
+#if CF_WITH_THRIFT
+static void fuzz_thrift_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS / 2; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof tv_schema;
+        memcpy(v.b, tv_schema, v.n);
+        for (; k > 0u; --k) {
+            /* a byte of the text's own more often than any */
+            v.b[pick(sizeof tv_schema)] = (pick(4) != 0u)
+                                              ? (char)tv_schema[pick(sizeof tv_schema)]
+                                              : (char)(next() & 0xFF);
+        }
+        feed_thrift_schema(&v);
+    }
+}
+#endif
+
+#if CF_WITH_FLATBUFFERS
+static void fuzz_flatbuffers_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof fv_schema;
+        memcpy(v.b, fv_schema, v.n);
+        for (; k > 0u; --k) {
+            v.b[pick(sizeof fv_schema)] =
+                (pick(2) != 0u) ? (char)(pick(16) * 4u) : (char)(next() & 0xFF);
+        }
+        feed_flatbuffers_schema(&v);
+    }
+}
+#endif
+
 #if CF_WITH_UBJSON
 /* An array of 60000 times true, in twelve bytes. */
 static void fuzz_bare_items(void) {
@@ -1244,6 +1544,25 @@ static void fuzz_bare_items(void) {
     memcpy(v.b, doc, sizeof doc);
     v.n = sizeof doc;
     feed_codec("ubjson", &v);
+}
+#endif
+
+#if CF_WITH_CAPNP
+static void fuzz_capnp_schema(void) {
+    static blob v;
+    int         i;
+
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(4) + 1u;
+
+        v.n = sizeof cv_schema;
+        memcpy(v.b, cv_schema, v.n);
+        for (; k > 0u; --k) {
+            v.b[pick(sizeof cv_schema)] =
+                (pick(2) != 0u) ? (char)(pick(16) * 4u) : (char)(next() & 0xFF);
+        }
+        feed_capnp_schema(&v);
+    }
 }
 #endif
 
@@ -1399,6 +1718,35 @@ int main(void) {
         write_seed(name, (const char*)pv_vectors[i].p, pv_vectors[i].n);
     }
 #endif
+#if CF_WITH_THRIFT
+    write_seed("seed_thrift_schema", (const char*)tv_schema, sizeof tv_schema);
+    for (i = 0; i < TV_VECTORS; ++i) {
+        char name[24];
+
+        cf_fmt(name, sizeof name, "seed_thrift_%d", 2 * i);
+        write_seed(name, (const char*)tv_vectors[i].binary, tv_vectors[i].nbinary);
+        cf_fmt(name, sizeof name, "seed_thrift_%d", 2 * i + 1);
+        write_seed(name, (const char*)tv_vectors[i].compact, tv_vectors[i].ncompact);
+    }
+#endif
+#if CF_WITH_FLATBUFFERS
+    write_seed("seed_flatbuffers_schema", (const char*)fv_schema, sizeof fv_schema);
+    for (i = 0; i < FV_VECTORS; ++i) {
+        char name[32];
+
+        cf_fmt(name, sizeof name, "seed_flatbuffers_%d", i);
+        write_seed(name, (const char*)fv_vectors[i].p, fv_vectors[i].n);
+    }
+#endif
+#if CF_WITH_CAPNP
+    write_seed("seed_capnp_schema", (const char*)cv_schema, sizeof cv_schema);
+    for (i = 0; i < CV_VECTORS; ++i) {
+        char name[32];
+
+        cf_fmt(name, sizeof name, "seed_capnp_%d", i);
+        write_seed(name, (const char*)cv_vectors[i].p, cv_vectors[i].n);
+    }
+#endif
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -1435,7 +1783,11 @@ int main(int argc, char** argv) {
     cf_u64 s = 20260913;
 
     if (getenv("CF_UNDER_VALGRIND") != NULL) {
+        g_rounds /= 8;
+    } else if (getenv("CF_UNDER_MSAN") != NULL) {
         g_rounds /= 4;
+    } else {
+        /* all of them */
     }
 
     /* A failing seed is the bug report, so it can be given back. */
@@ -1508,8 +1860,28 @@ int main(int argc, char** argv) {
     }
     fuzz_schema();
 #endif
+#if CF_WITH_THRIFT
+    for (i = 0; i < TV_VECTORS; ++i) {
+        fuzz_bytes(fz_thrift(i % 2), tv_vectors[i].binary, tv_vectors[i].nbinary);
+        fuzz_bytes(fz_thrift(2 + i % 2), tv_vectors[i].compact, tv_vectors[i].ncompact);
+    }
+    fuzz_thrift_schema();
+#endif
+#if CF_WITH_FLATBUFFERS
+    for (i = 0; i < FV_VECTORS; ++i) {
+        fuzz_bytes(fz_flatbuffers(i % 2), fv_vectors[i].p, fv_vectors[i].n);
+    }
+    fuzz_flatbuffers_schema();
+#endif
 #if CF_WITH_UBJSON
     fuzz_bare_items();
+#endif
+#if CF_WITH_CAPNP
+    for (i = 0; i < CV_VECTORS; ++i) {
+        fuzz_bytes(fz_capnp(i % 2), cv_vectors[i].p, cv_vectors[i].n);
+        fuzz_bytes(fz_capnp(2 + i % 2), cv_packed[i].p, cv_packed[i].n);
+    }
+    fuzz_capnp_schema();
 #endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE

@@ -824,6 +824,8 @@ its length, a byte of it, the bounds, or the permitted values:
 | `too-long` | too long |
 | `reference` | a malformed reference |
 | `no-value` | a reference names a key with no value |
+| `number-range` | a number its type cannot hold |
+| `check` | refused by the program |
 
 The same wording is in `cf_error`, `explain()`, the log line of a
 fallback, a report's `reason`, and Doctor's text, Markdown and SARIF. The

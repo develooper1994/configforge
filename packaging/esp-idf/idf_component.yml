@@ -1,0 +1,8 @@
+version: "2.4.0"
+description: Configuration whose every value can say why it is what it is
+url: https://github.com/develooper1994/configforge
+repository: https://github.com/develooper1994/configforge.git
+documentation: https://github.com/develooper1994/configforge/blob/main/docs/Guide.md
+license: Zlib
+dependencies:
+  idf: ">=5.0"

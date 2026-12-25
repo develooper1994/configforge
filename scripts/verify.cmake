@@ -765,7 +765,7 @@ foreach(x ${EXTRA})
       ${test}
       build-wasm
       -R
-      "^unit\\.")
+      "^(unit|playground)\\.")
   elseif(x STREQUAL "proofs")
     # The bounded proofs (docs/Safety.md): no input of up to a bound
     # makes the proved functions read or write out of bounds or overflow.

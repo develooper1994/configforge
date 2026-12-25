@@ -51,7 +51,7 @@ the copies that cannot read it: `packaging/vcpkg/configforge/vcpkg.json`,
 `bindings/python/src/configforge/__init__.py`. Minor and patch stay below
 100 (`CF_VERSION_NUMBER` packs them in two digits each). The tag of a
 release is `vX.Y.Z`; the release workflow refuses a tag that disagrees
-with `cf_version.h`. The same tag also publishes the Rust crate to crates.io, from the release workflow's `crates` job, after the GitHub release exists, once the repository variable `PUBLISH_CRATES` is `true`; until the maintainer sets it (M-23-m, deferred on 2026-11-27) the job is skipped and nothing goes to a registry. The release's notes end with "How each archive was built", one record a job from `scripts/release/buildinfo.cmake`, read from that build's own cache. In `CHANGELOG.md` the work not yet released is under
+with `cf_version.h`. After the GitHub release exists the same tag publishes the Rust crate to crates.io and the Python wheels to PyPI, each once the maintainer has set its registry up ("Publishing to the registries" below); until then those jobs are skipped and nothing goes to a registry. The release's notes end with "How each archive was built", one record a job from `scripts/release/buildinfo.cmake`, read from that build's own cache. In `CHANGELOG.md` the work not yet released is under
 `## X.Y.Z — unreleased` (the script opens it), and a release is the same
 heading with its date, `## X.Y.Z — YYYY-MM-DD`. `gate.version` fails
 unless the header, the project version, the vcpkg manifest, the Rust and
@@ -175,6 +175,45 @@ version is a milestone. Until 2026-11-19, 2.0.0 was to be the end of
 the plan; since then it is the version that breaks, and the numbering
 goes on after it, so the table plans as far ahead as is useful and no
 further (the maintainer, 2026-11-19).
+
+## Publishing to the registries
+
+`release.yml` has two jobs that run after `publish` on a tag that is no
+release candidate (M-22, D-183):
+
+| job | publishes | runs when the repository variable | its environment |
+|---|---|---|---|
+| `publish-crates` | the crate `scripts/release/package_rust.cmake` stages and tests | `PUBLISH_CRATES` is `true` | `crates-io` |
+| `publish-pypi` | the five wheels of `wheels` and the source distribution of `sdist` | `PUBLISH_PYPI` is `true` | `pypi` |
+
+Each registry trusts the workflow's identity (OIDC): it is told once, by the
+maintainer, the repository, `release.yml` and the environment (M-23-m), and
+no token is kept. crates.io wants a crate's first version published by hand.
+`gate.publish` fails when one of the two reads a secret, when another job
+asks for an identity token, and when an action is not pinned by its commit.
+
+`registries.yml` then installs that release from each registry on a clean
+machine and reads a value with it, after every release and once a week; a
+failure opens an issue, or adds to the open one. Its `vcpkg` job waits for
+the variable `VCPKG_PORT_MERGED` (M-25-m).
+
+`wheels` and `sdist` run in every rehearsal, so a wheel that does not build
+or does not load is found before the tag. A wheel is `py3-none-<platform>`:
+one for every Python 3. The Homebrew formula is `packaging/homebrew`; the
+`homebrew` job of `ci.yml` builds and tests it from the checkout.
+
+The recipes for Meson, Bazel, conda-forge, ESP-IDF, PlatformIO and Homebrew
+name the last release (D-263). After a release, in one commit:
+
+    gh release download vX.Y.Z -p '*-amalgamation.tar.gz'
+    curl -sSLO https://github.com/develooper1994/configforge/archive/refs/tags/vX.Y.Z.tar.gz
+    python3 scripts/release/packaging.py release --version X.Y.Z \
+      --archive configforge-X.Y.Z-amalgamation.tar.gz --source vX.Y.Z.tar.gz
+
+`gate.packaging` holds them to one version and one archive. CI builds each
+from the checkout (`recipes`, `conda`, `zephyr`, `esp-idf`). What runs there:
+the ESP-IDF component is compiled for an ESP32 and not run on one; Zephyr runs
+its `native_sim` board; PlatformIO its `native` platform.
 
 ## Lessons made into checks
 
@@ -301,6 +340,7 @@ default can be argued from a number.
 | (numbers of this kind now go to `docs/Performance.md`, with the machine, the compiler and the commit; the comparison with other libraries and its history are there too, D-111) | `docs/Performance.md` | see that page |
 | `fdatasync` in place of `fsync` for a replace on Linux (F-6), removed | `cf_bench replace`, 1000 replaces of a 4 KiB file, GCC Release, a cloud VM's ext4, 2026-12-12, two sessions, 10 and 6 runs | fsync 0.307 / 0.309 / median 0.39 s, fdatasync 0.324 / 0.347 / median 0.38 s: within the noise, short of the card's 10%. The VM's disk is mounted `nobarrier`, so a flush costs little there; on a disk that honours flushes fdatasync saves no more, because the temporary is a new file whose size changes, and a size change makes fdatasync commit the metadata as fsync does. Removed; `F_FULLFSYNC` on macOS kept (correctness) |
 | `FUZZ_COST_EMPTY` (`test_fuzz.c`, H-4): the arena an empty or one-byte input costs a reader | `cf_arena_used` in `feed_codec`, GCC 15 Debug, WSL, 2026-11-13, every format `fuzz_from_nothing` feeds | JSON, JSON5, INI, XML 3,072 bytes; `.properties` 3,152; YAML 3,080; TOML 5,376 (the largest). Rounded up to 8,192 and doubled: 16,384. The costliest input of the whole deterministic run was 9,480 bytes (YAML, 324 bytes of input) |
+| branch hints (`CF_UNLIKELY`) on the readers' end-of-input, capacity and refusal branches (L-16c) | instructions of `bench/compare`'s 4 MiB documents under callgrind, Release, GCC 15 and Clang 21, x86-64, 2026-12-24; one build with the hints in `json.c`, `toml.c` and `yamlparse.c`, one with them in `utf8.c` | GCC: JSON 0.00 to -0.03%, TOML +0.01 to -0.86%, YAML +0.01 to -0.21%. Clang: JSON -0.01 to -3.05% (records -1.68, numbers -3.05), TOML +0.03 to -0.00%, YAML -0.00 to -0.29%. `utf8.c`: not one instruction with either. Left out: a fall of 2% with both compilers was asked for, and only Clang has it, for JSON |
 
 ## Counts
 

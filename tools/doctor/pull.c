@@ -455,6 +455,20 @@ static int pull_private_ipv4(const unsigned char* ip) {
            (ip[0] == 192U && ip[1] == 168U);
 }
 
+/* ::1, fc00::/7, or a private IPv4 address in ::ffff:0:0/96. By its bytes: the
+   IN6_IS_ADDR_ macros of a glibc before 2.26 need members that a strict C mode
+   does not declare. */
+static int pull_private_ipv6(const unsigned char* ip) {
+    static const unsigned char mapped[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+    static const unsigned char loopback[16] = {0, 0, 0, 0, 0, 0, 0, 0,
+                                               0, 0, 0, 0, 0, 0, 0, 1};
+
+    if (memcmp(ip, mapped, sizeof mapped) == 0) {
+        return pull_private_ipv4(ip + sizeof mapped);
+    }
+    return memcmp(ip, loopback, sizeof loopback) == 0 || (ip[0] & 0xfeU) == 0xfcU;
+}
+
 /* Check the actual sockaddr used by connect; never trust only the spelling. */
 static int pull_private(const struct addrinfo* entry) {
     if (entry->ai_family == AF_INET &&
@@ -465,12 +479,9 @@ static int pull_private(const struct addrinfo* entry) {
     }
     if (entry->ai_family == AF_INET6 &&
         entry->ai_addrlen >= sizeof(struct sockaddr_in6)) {
-        struct sockaddr_in6    addr;
-        const struct in6_addr* ip = &addr.sin6_addr;
+        struct sockaddr_in6 addr;
         memcpy(&addr, entry->ai_addr, sizeof addr);
-        return IN6_IS_ADDR_V4MAPPED(ip)
-                   ? pull_private_ipv4(ip->s6_addr + 12)
-                   : IN6_IS_ADDR_LOOPBACK(ip) || (ip->s6_addr[0] & 0xfeU) == 0xfcU;
+        return pull_private_ipv6(addr.sin6_addr.s6_addr);
     }
     return 0;
 }

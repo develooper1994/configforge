@@ -1,0 +1,6 @@
+# ConfigForge as a Zephyr module (M-28): a manifest that names this
+# repository, and CONFIG_CONFIGFORGE=y.
+name: configforge
+build:
+  cmake: zephyr
+  kconfig: zephyr/Kconfig

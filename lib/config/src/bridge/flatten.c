@@ -80,6 +80,262 @@ static cf_bool fl_name_valid(cf_flatten* f, const char* name, size_t n) {
     return CF_FALSE;
 }
 
+/* D-82: whether this document may still add a key of `keylen` bytes
+   holding `textlen` bytes of text. Once refused, every later key is. */
+static cf_bool fl_charge(cf_flatten* f, size_t keylen, size_t textlen) {
+    size_t cost = keylen + textlen + CF_DECODE_KEY_COST;
+    if (f->budget == 0u) {
+        return CF_TRUE;
+    }
+    if (f->over_budget || cost < keylen || cost > f->budget - f->spent) {
+        f->over_budget = CF_TRUE;
+        return CF_FALSE;
+    }
+    f->spent += cost;
+    return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * Names made into keys (CF_FOLD_NAMES, D-271)
+ *
+ * What a name was is kept beside the key it became, as a key space of its
+ * own: a candidate for each time a key is met, its value the name and its
+ * place the name's. Resolved, the names of one key are together, whatever
+ * the order they came in.
+ * ------------------------------------------------------------------ */
+
+/* What a key has no place for, whatever its case. */
+static cf_bool fold_other(unsigned char c) {
+    return (cf_is_lower(c) || cf_is_digit(c) ||
+            ((c >= (unsigned char)'A') && (c <= (unsigned char)'Z')) ||
+            (c == (unsigned char)'-') || (c == (unsigned char)'_') ||
+            (c == (unsigned char)'.'))
+               ? CF_FALSE
+               : CF_TRUE;
+}
+
+struct cfi_fold {
+    cf_keyspace names;
+    char*       key; /* the name as a key: at most the key limit */
+    size_t      cap;
+
+    /* The last name with a dot in it, and the key it became: the tables that the
+       next one has with it are in `names`. */
+    char*  dotted;
+    size_t dotted_cap;
+    size_t dotted_name; /* the name's length; its key is after it */
+    size_t dotted_key;
+
+    /* The name of each open table, and how many of the outer ones are in
+       `names`: one is put there by its first value, which has a place. */
+    const char* open[CF_FLATTEN_MAX_DEPTH];
+    size_t      openlen[CF_FLATTEN_MAX_DEPTH];
+    int         noted;
+    cf_bool     failed;
+};
+
+cf_bool cfi_flatten_fold(cf_flatten* f, cf_arena* work) {
+    struct cfi_fold* o = (struct cfi_fold*)cf_arena_calloc(work, sizeof *o);
+
+    if ((o == NULL) || !cf_ks_init(&o->names, work, 0u)) {
+        return CF_FALSE;
+    }
+    cfi_ks_limits(&o->names, cfi_ks_key_limit(f->ks), 0u);
+    f->fold = o;
+    return CF_TRUE;
+}
+
+/* `name` as a key, in the fold's own room. One that is too long for any key is
+   left as it is, to be refused as such. */
+static void fold_name(cf_flatten* f, const char** name, size_t* n) {
+    struct cfi_fold* o = f->fold;
+    const char*      p = *name;
+    size_t           k = 0u;
+    size_t           i;
+
+    /* YAML's "<<" is no name but a merge, which is refused, folded or not. */
+    if ((*n > cfi_ks_key_limit(f->ks)) || ((*n == 2u) && (memcmp(p, "<<", 2u) == 0))) {
+        return;
+    }
+    if (*n > o->cap) {
+        o->key = (char*)cf_arena_alloc(o->names.arena, *n * 2u);
+        o->cap = (o->key != NULL) ? (*n * 2u) : 0u;
+        if (o->key == NULL) {
+            o->failed = CF_TRUE;
+            return;
+        }
+    }
+    for (i = 0u; i < *n; ++i) {
+        const unsigned char c = (unsigned char)p[i];
+
+        if ((c >= (unsigned char)'A') && (c <= (unsigned char)'Z')) {
+            o->key[k] = (char)(unsigned char)(c | 0x20u);
+            ++k;
+        } else if (cf_is_lower(c) || cf_is_digit(c) || (p[i] == '-') || (p[i] == '_') ||
+                   (p[i] == '.')) {
+            o->key[k] = p[i];
+            ++k;
+        } else if ((i == 0u) || !fold_other((unsigned char)p[i - 1u])) {
+            o->key[k] = '_';
+            ++k;
+        } else {
+            /* One of a run, whose first is there. */
+        }
+    }
+    *name = o->key;
+    *n    = k;
+}
+
+/* Whether the table f->path[0, kend), of the name name[0, nend), is one that the
+   last dotted name was in too, which is noted. */
+static cf_bool fold_known(const cf_flatten* f, size_t kend, const char* name,
+                          size_t nend) {
+    const struct cfi_fold* o = f->fold;
+
+    return ((nend < o->dotted_name) && (kend < o->dotted_key) &&
+            (o->dotted[nend] == '.') && (o->dotted[o->dotted_name + kend] == '.') &&
+            (memcmp(o->dotted, name, nend) == 0) &&
+            (memcmp(&o->dotted[o->dotted_name], f->path, kend) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+static cf_bool fold_keep(cf_flatten* f, size_t plen, const char* name, size_t n) {
+    struct cfi_fold* o = f->fold;
+
+    if ((plen + n) > o->dotted_cap) {
+        o->dotted_name = 0u;
+        o->dotted      = (char*)cf_arena_alloc(o->names.arena, (plen + n) * 2u);
+        o->dotted_cap  = (o->dotted != NULL) ? ((plen + n) * 2u) : 0u;
+        if (o->dotted == NULL) {
+            o->failed = CF_TRUE;
+            return CF_FALSE;
+        }
+    }
+    (void)memcpy(o->dotted, name, n);
+    (void)memcpy(&o->dotted[n], f->path, plen);
+    o->dotted_name = n;
+    o->dotted_key  = plen;
+    return CF_TRUE;
+}
+
+/* Note that the key f->path[0, plen) was `name`. Each has as many dots, and a
+   dot is a table: "A.b" is a table too, and its name is "A". */
+static cf_bool fold_note(cf_flatten* f, size_t plen, const char* name, size_t n,
+                         const char* at) {
+    struct cfi_fold* o      = f->fold;
+    size_t           kend   = plen;
+    size_t           nend   = n;
+    cf_bool          more   = CF_TRUE;
+    cf_bool          dotted = CF_FALSE;
+
+    while (more != CF_FALSE) {
+        size_t   k = kend;
+        size_t   m = nend;
+        cf_value was;
+
+        while ((k > 0u) && (f->path[k - 1u] != '.')) {
+            --k;
+        }
+        while ((m > 0u) && (name[m - 1u] != '.')) {
+            --m;
+        }
+        cf_value_text(&was, &name[m], nend - m);
+        if (!fl_charge(f, kend, nend - m)) {
+            return CF_FALSE;
+        }
+        if (!cf_ks_add(&o->names, f->path, kend, 0, &was, at)) {
+            o->failed = CF_TRUE;
+            return CF_FALSE;
+        }
+        more   = ((m > 0u) && (k > 0u)) ? CF_TRUE : CF_FALSE;
+        kend   = (k > 0u) ? (k - 1u) : 0u;
+        nend   = (m > 0u) ? (m - 1u) : 0u;
+        dotted = ((dotted != CF_FALSE) || (more != CF_FALSE)) ? CF_TRUE : CF_FALSE;
+        if ((more != CF_FALSE) && fold_known(f, kend, name, nend)) {
+            more = CF_FALSE;
+        }
+    }
+    return ((dotted == CF_FALSE) || fold_keep(f, plen, name, n)) ? CF_TRUE : CF_FALSE;
+}
+
+/* The table that was opened last is called `name`; NULL for an element. */
+static cf_bool fold_open(cf_flatten* f, const char* name, size_t n) {
+    struct cfi_fold* o = f->fold;
+
+    o->open[f->depth]    = NULL;
+    o->openlen[f->depth] = n;
+    if ((name != NULL) && ((f->depth == 0) || !f->stack[f->depth - 1].is_array)) {
+        o->open[f->depth] = cf_arena_dup(o->names.arena, name, n);
+        if (o->open[f->depth] == NULL) {
+            o->failed = CF_TRUE;
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The tables that are open and not noted yet are, `at` a value in them. */
+static cf_bool fold_tables(cf_flatten* f, size_t plen, const char* at) {
+    struct cfi_fold* o = f->fold;
+
+    while (o->noted <= f->depth) {
+        const int    d   = o->noted;
+        const size_t end = (d < f->depth) ? (size_t)f->stack[d + 1].saved_len : plen;
+
+        ++o->noted;
+        if ((d >= 0) && (o->open[d] != NULL) &&
+            !fold_note(f, end, o->open[d], o->openlen[d], at)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The innermost table ends: one with no value in it is noted now. */
+static cf_bool fold_close(cf_flatten* f) {
+    const cf_bool ok = fold_tables(f, f->plen, NULL);
+
+    if (f->fold->noted > f->depth) {
+        f->fold->noted = f->depth;
+    }
+    return ok;
+}
+
+cf_bool cfi_flatten_folded(cf_flatten* f, const char* path, cf_error* err) {
+    struct cfi_fold* o = f->fold;
+    size_t           i;
+
+    if (o == NULL) {
+        return CF_TRUE;
+    }
+    if (o->failed || !cf_ks_resolve(&o->names)) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, path,
+                            "'%s': no room for the names in it", path);
+    }
+    for (i = 0u; i < cf_ks_count(&o->names); ++i) {
+        const cf_entry*     e = cf_ks_at(&o->names, i);
+        const cf_candidate* a = e->chain; /* the last one first */
+        const cf_candidate* b = (a != NULL) ? a->next : NULL;
+
+        while ((b != NULL) && (b->value.u.t.n == a->value.u.t.n) &&
+               (memcmp(b->value.u.t.p, a->value.u.t.p, a->value.u.t.n) == 0)) {
+            b = b->next;
+        }
+        if (b != NULL) {
+            const char* const at = (b->at != NULL) ? b->at : path;
+
+            (void)cf_error_set(err, CF_E_KEY, e->key, at,
+                               "%s: '%S' is the key '%s', and so is '%S' at %s", at,
+                               b->value.u.t.p, b->value.u.t.n, e->key, a->value.u.t.p,
+                               a->value.u.t.n, (a->at != NULL) ? a->at : path);
+            cf_error_place(err, CF_REASON_KEY, 0u, 0u);
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
 static cf_bool fl_room(cf_flatten* f, size_t n) {
     return fl_fit(f, f->plen + ((f->plen > 0) ? 1u : 0u) + n);
 }
@@ -105,6 +361,9 @@ static cf_bool fl_push(cf_flatten* f, const char* name, size_t n, cf_bool is_arr
 
     if (!fl_can_push(f)) {
         return CF_FALSE;
+    }
+    if ((name != NULL) && (f->fold != NULL)) {
+        fold_name(f, &name, &n);
     }
     if (name != NULL) {
         /* Segment validity is checked here rather than at cf_ks_add so
@@ -164,6 +423,9 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
     if (name == NULL) {
         return CF_FALSE;
     }
+    if (f->fold != NULL) {
+        fold_name(f, &name, &n);
+    }
     if (!fl_name_valid(f, name, n)) {
         return CF_FALSE;
     }
@@ -196,10 +458,11 @@ static cf_bool fl_begin_table(void* ctx, const char* name, size_t n) {
             fr->saved_len = (cf_flatten_len)saved;
             fr->is_array  = 0;
             fr->index     = 0;
-            return CF_TRUE;
+            return (f->fold != NULL) ? fold_open(f, name, n) : CF_TRUE;
         }
     }
-    return fl_push(f, name, n, CF_FALSE);
+    return fl_push(f, name, n, CF_FALSE) &&
+           ((f->fold == NULL) || fold_open(f, name, n));
 }
 
 static cf_bool fl_begin_array(void* ctx, const char* name, size_t n) {
@@ -220,22 +483,7 @@ static cf_bool fl_begin_array(void* ctx, const char* name, size_t n) {
     fr->saved_len = (cf_flatten_len)saved;
     fr->is_array  = 1;
     fr->index     = 0;
-    return CF_TRUE;
-}
-
-/* D-82: whether this document may still add a key of `keylen` bytes
-   holding `textlen` bytes of text. Once refused, every later key is. */
-static cf_bool fl_charge(cf_flatten* f, size_t keylen, size_t textlen) {
-    size_t cost = keylen + textlen + CF_DECODE_KEY_COST;
-    if (f->budget == 0) {
-        return CF_TRUE;
-    }
-    if (f->over_budget || cost < keylen || cost > f->budget - f->spent) {
-        f->over_budget = CF_TRUE;
-        return CF_FALSE;
-    }
-    f->spent += cost;
-    return CF_TRUE;
+    return (f->fold != NULL) ? fold_open(f, name, n) : CF_TRUE;
 }
 
 /* A declared list's text, split at its separator into the elements and
@@ -349,11 +597,18 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
         cf_loc_text(&here, where, sizeof where);
         at_text = where;
     }
+    if ((f->fold != NULL) &&
+        (!fold_tables(f, saved, at_text) ||
+         (!f->stack[f->depth].is_array && !fold_note(f, f->plen, name, n, at_text)))) {
+        f->plen = saved;
+        return CF_FALSE;
+    }
     if (f->lists != NULL && textual && v->type == CF_TYPE_TEXT &&
         !f->stack[f->depth].is_array) {
         const cf_def* d = cf_defset_find(f->lists, f->path, f->plen);
         if (d != NULL && d->list_mode != CF_LIST_NONE && d->list_separator != 0 &&
-            cf_key_cmp(d->key, strlen(d->key), f->path, f->plen) == 0) {
+            (cfi_member_key(d->key) ||
+             cf_key_cmp(d->key, strlen(d->key), f->path, f->plen) == 0)) {
             ok      = fl_split(f, d, v, at_text, yaml_writeback);
             f->plen = saved;
             return ok;
@@ -407,6 +662,9 @@ static cf_bool fl_close(void* ctx, cf_bool writeback) {
         return CF_FALSE;
     }
     fr = &f->stack[f->depth];
+    if ((f->fold != NULL) && !fold_close(f)) {
+        return CF_FALSE;
+    }
 
     /* An array's length is a property of the whole array, so it is
        recorded as a key of its own. Without it a high-precedence
@@ -919,8 +1177,9 @@ static cf_bool flatten_verdict(const cf_flatten* f, cf_bool ok, size_t n,
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
     }
-    if (!ok && (cfi_arena_refused(f->ks->arena) ||
-                (f->work != NULL && cfi_arena_refused(f->work)))) {
+    if (!ok &&
+        (((f->fold != NULL) && f->fold->failed) || cfi_arena_refused(f->ks->arena) ||
+         (f->work != NULL && cfi_arena_refused(f->work)))) {
         /* The sink said no because it had no room, and the reader can only
            say that what it was given was refused: a key not valid. */
         cf_error_set(err, CF_E_MEMORY, NULL, path, "'%s': no room to read it", path);

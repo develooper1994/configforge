@@ -105,6 +105,8 @@ foreach(
   tlv
   directives
   fingerprint_gate
+  recipe_otel
+  recipe_report
   start)
   add_executable(${ex} ${ex}.c)
   target_link_libraries(${ex} PRIVATE configforge)
@@ -230,7 +232,20 @@ if(CF_WITH_INI)
     "0 workers: server.workers: 0 is outside 1..64"
     "still running with 4 workers")
 endif()
+# G-7: a reload's events as log records. What judges recipe_report's output is
+# in examples/recipes.
+if(CF_WITH_INI AND CF_WITH_LIVE)
+  example_expect(
+    recipe_otel
+    ${CMAKE_CURRENT_BINARY_DIR}/recipe-otel-run
+    "\"configforge.event\":\"key-changed\",\"configforge.key\":\"db.password\""
+    "\"severityNumber\":9,.*\"configforge.event\":\"reload\""
+    "\"severityNumber\":17,.*\"configforge.event\":\"reload-failed\"")
+endif()
 if(CF_WITH_INI AND CF_WITH_REPORT)
+  example_expect(
+    recipe_report ${CMAKE_CURRENT_BINARY_DIR}/recipe-report-run
+    "\"mode\": \"blind\"" "\"server.port\"")
   example_expect(
     secrets
     ${CMAKE_CURRENT_BINARY_DIR}/secrets-run

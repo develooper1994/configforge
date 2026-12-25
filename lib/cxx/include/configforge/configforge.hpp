@@ -1926,6 +1926,12 @@ inline LiveReader Live::reader() {
  * std::filesystem::path is (what its constructor throws is the refusal),
  * or a std::vector or std::optional of one of them.
  *
+ * A std::vector of a struct with a CF_FIELDS is a list of tables, [[server]]
+ * in TOML, and each has the struct's contract. Its one default is cf::own, an
+ * empty one; its range is how many there may be:
+ *
+ *     (servers, cf::in(1, 8))      (mirrors, cf::own)
+ *
  * A value is refused by the contract, before the struct is read, with the
  * file and the line it is in; an integer has at least its type's range.
  *
@@ -2712,6 +2718,16 @@ template <typename T> struct shape<std::optional<T>> {
 #endif
 template <int K> struct kind_is {};
 
+/* What a member is to the contract: a value or some, a section, or a list of
+   tables. */
+enum { VALUE = 0, SECTION = 1, TABLES = 2 };
+template <typename M>
+struct level_of
+    : kind_is<has_fields<M>::value ? SECTION
+              : (shape<M>::kind == LIST && has_fields<typename shape<M>::item>::value)
+                  ? TABLES
+                  : VALUE> {};
+
 /* What CF_FIELDS says of one member. */
 template <typename M> struct spec {
     typedef typename shape<M>::item T;
@@ -2908,6 +2924,81 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
     cf_builder_define(b, &d);
 }
 
+/* What CF_FIELDS says of a list of tables: how many there may be, and whether
+   there must be any said. */
+template <typename M> struct tables_spec {
+    std::string why;
+    bounds      range;
+    const M*    mine;
+    const char* named;
+    const char* about;
+    unsigned    bits;
+    int         given;
+    bool        has;
+
+    template <typename... A>
+    explicit tables_spec(const M& m, const A&... a)
+        : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false) {
+        const int each[] = {0, (say(a), 0)...};
+        (void)each;
+        range.hi = range.has ? range.hi : static_cast<cf_i64>(CF_I64_MAX);
+        if (given == 2 && why.empty()) {
+            why = "a range has two ends";
+        }
+    }
+    void say(const flags_t& f) {
+        bits |= f.bits;
+    }
+    void say(const key_t& k) {
+        named = k.name;
+    }
+    void say(const doc_t& d) {
+        about = d.text;
+    }
+    template <typename A, typename B> void say(const in_t<A, B>& r) {
+        range.has = whole(r.lo, &range.lo, why) && whole(r.hi, &range.hi, why);
+    }
+    void say(const own_t&) {
+        ++given;
+        has = true;
+        if (!mine->empty()) {
+            why = "the default of a list of tables is an empty one";
+        }
+    }
+    /* The ends of the range, after the default. */
+    template <typename A> void say(const A& a) {
+        switch (++given) {
+        case 2:
+            (void)whole(a, &range.lo, why);
+            break;
+        case 3:
+            range.has = whole(a, &range.hi, why);
+            break;
+        default:
+            why = "a list of tables has cf::own for its default, and the two ends "
+                  "of a range";
+            break;
+        }
+    }
+};
+
+/* Its length, when something is said of it. */
+template <typename M>
+void define_length(cf_builder* b, const std::string& key, const tables_spec<M>& s) {
+    cf_def d;
+
+    if (s.has && !s.range.has && s.about == nullptr && s.bits == 0u) {
+        return;
+    }
+    cf_def_init(&d, CF_TYPE_INT, key.c_str());
+    d.flags       = s.bits | (s.has ? 0u : static_cast<unsigned>(CF_REQUIRED));
+    d.description = s.about;
+    d.has_range   = CF_TRUE;
+    d.imin        = s.range.lo;
+    d.imax        = s.range.hi;
+    cf_builder_define(b, &d);
+}
+
 /* The key of a member: what is before the first comma or blank of its text. */
 inline std::string member_name(const char* text) {
     const std::string t(text);
@@ -2927,38 +3018,81 @@ template <typename... A> const char* section_key(const A&...) {
     return nullptr;
 }
 
+/* The structs a definer is inside of: one with a list of itself has no last
+   table. */
+struct chain {
+    const void*  id;
+    const chain* up;
+};
+template <typename T> const void* type_id() {
+    static const char here = 0;
+    return &here;
+}
+
 template <typename S> class definer {
   public:
-    definer(cf_builder* b, Error& err, const S& mine, const std::string& prefix)
-        : b_(b), err_(err), mine_(mine), prefix_(prefix) {
+    definer(cf_builder* b, Error& err, const S& mine, const std::string& prefix,
+            const chain* up = nullptr)
+        : b_(b), err_(err), mine_(mine), prefix_(prefix), within_{type_id<S>(), up} {
     }
     template <typename O, typename M, typename... A>
     void field(const char* text, M O::* m, const A&... a) {
-        put(text, mine_.*m, has_fields<M>(), a...);
+        put(text, mine_.*m, level_of<M>(), a...);
     }
 
   private:
     template <typename M, typename... A>
-    void put(const char* text, const M& m, std::true_type, const A&... a) {
-        const char* k = section_key(a...);
-        definer<M>  in(b_, err_, m,
-                       ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
-                           ".");
+    void put(const char* text, const M& m, kind_is<SECTION>, const A&... a) {
+        definer<M> in(b_, err_, m, key_of(section_key(a...), text) + ".", &within_);
         each_field<M>(in);
     }
     template <typename M, typename... A>
-    void put(const char* text, const M& m, std::false_type, const A&... a) {
+    void put(const char* text, const M& m, kind_is<VALUE>, const A&... a) {
         spec<M> s(m, a...);
-        define_member(b_, err_,
-                      (s.named != nullptr) ? std::string(s.named)
-                                           : prefix_ + member_name(text),
-                      s);
+        define_member(b_, err_, key_of(s.named, text), s);
+    }
+    template <typename M, typename... A>
+    void put(const char* text, const M& m, kind_is<TABLES>, const A&... a) {
+        typedef typename shape<M>::item T;
+        const tables_spec<M>            s(m, a...);
+        const std::string               key = key_of(s.named, text);
+        const T                         one = T();
+
+        bool itself = false;
+
+        for (const chain* c = &within_; c != nullptr; c = c->up) {
+            itself = itself || c->id == type_id<T>();
+        }
+        if (itself || !s.why.empty() || (s.bits & CF_SENSITIVE) != 0u) {
+            refuse_definition(b_, err_, key,
+                              itself           ? "a struct inside itself"
+                              : !s.why.empty() ? s.why
+                                               : "a list of structs is not secret; "
+                                                 "their members are");
+            return;
+        }
+        define_length(b_, key + ".count", s);
+        definer<T> in(b_, err_, one, key + ".*.", &within_);
+        each_field<T>(in);
+    }
+
+    std::string key_of(const char* named, const char* text) {
+        const std::string mine = prefix_ + member_name(text);
+        if (named == nullptr) {
+            return mine;
+        }
+        if (prefix_.find(".*.") != std::string::npos) {
+            refuse_definition(b_, err_, mine,
+                              "cf::key is a whole key, and a table in a list has none");
+        }
+        return named;
     }
 
     cf_builder* b_;
     Error&      err_;
     const S&    mine_;
     std::string prefix_;
+    chain       within_;
 };
 
 /* A key's value as the contract has it: CF_E_KEY when it has none. */
@@ -3112,7 +3246,7 @@ template <typename S> class reader {
     template <typename O, typename M, typename... A>
     void field(const char* text, M O::* m, const A&... a) {
         if (ok_) {
-            ok_ = get(text, mine_.*m, out_.*m, has_fields<M>(), a...);
+            ok_ = get(text, mine_.*m, out_.*m, level_of<M>(), a...);
         }
     }
     bool ok() const {
@@ -3121,7 +3255,7 @@ template <typename S> class reader {
 
   private:
     template <typename M, typename... A>
-    bool get(const char* text, const M& mine, M& out, std::true_type, const A&... a) {
+    bool get(const char* text, const M& mine, M& out, kind_is<SECTION>, const A&... a) {
         const char* k = section_key(a...);
         reader<M>   in(c_, err_, mine, out,
                        ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
@@ -3130,7 +3264,31 @@ template <typename S> class reader {
         return in.ok();
     }
     template <typename M, typename... A>
-    bool get(const char* text, const M& mine, M& out, std::false_type, const A&... a) {
+    bool get(const char* text, const M& mine, M& out, kind_is<TABLES>, const A&... a) {
+        typedef typename shape<M>::item T;
+        const tables_spec<M>            s(mine, a...);
+        const std::string               key =
+            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
+        const T one = T();
+        cf_i64  n   = 0;
+
+        out.clear();
+        if (cf_try_int(c_, (key + ".count").c_str(), &n) != CF_OK) {
+            return s.has || missing(err_, key + ".count");
+        }
+        for (cf_i64 i = 0; i < n; ++i) {
+            out.push_back(T());
+            reader<T> in(c_, err_, one, out.back(),
+                         key + "." + std::to_string(i) + ".");
+            each_field<T>(in);
+            if (!in.ok()) {
+                return false;
+            }
+        }
+        return true;
+    }
+    template <typename M, typename... A>
+    bool get(const char* text, const M& mine, M& out, kind_is<VALUE>, const A&... a) {
         spec<M> s(mine, a...);
         return read_member(c_, err_,
                            (s.named != nullptr) ? std::string(s.named)

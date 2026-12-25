@@ -1,0 +1,9 @@
+[wrap-file]
+directory = configforge-2.4.0
+source_url = https://github.com/develooper1994/configforge/releases/download/v2.4.0/configforge-2.4.0-amalgamation.tar.gz
+source_filename = configforge-2.4.0-amalgamation.tar.gz
+source_hash = f6999fe21194279f40b83d8a872970948df097e0c9e36e6b62cd9b6161efe567
+patch_directory = configforge
+
+[provide]
+configforge = configforge_dep

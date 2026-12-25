@@ -75,7 +75,8 @@ static const struct {
                     {"too-long", "too long"},
                     {"reference", "a malformed reference"},
                     {"no-value", "a reference names a key with no value"},
-                    {"number-range", "a number its type cannot hold"}};
+                    {"number-range", "a number its type cannot hold"},
+                    {"check", "refused by the program"}};
 
 const char* cf_refusal_name(cf_refusal k) {
     return ((unsigned)k < sizeof refusal_rows / sizeof refusal_rows[0])

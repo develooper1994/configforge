@@ -37,6 +37,7 @@ cf_component(
   src/core/edit.c
   src/core/misread.c
   src/core/errors.c
+  src/core/members.c
   src/core/relation.c
   src/sources/entry.c
   src/sources/memory.c

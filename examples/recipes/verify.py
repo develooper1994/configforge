@@ -18,6 +18,8 @@ TOOLS = {
     "taplo": ("taplo",),
     "jq": ("jq",),
     "conftest": ("jq", "conftest"),
+    "opa": ("opa",),
+    "cue": ("cue",),
 }
 
 
@@ -86,6 +88,43 @@ def check_policy(gen, jq, exe):
                 raise RuntimeError(
                     "conftest did not report the expected labelled denial"
                 )
+
+
+# What each rule says of the report recipe_report writes for a bad deployment;
+# outside production only the first applies, and a good one breaks none.
+RULES = {
+    "db.password": "a secret set in a file",
+    "log.level": "set on the command line",
+    "server.port": "needs root",
+}
+
+
+def check_report(program, tool, exe):
+    for profile, kind, broken in (
+        ("prod", "bad", list(RULES)),
+        ("prod", "good", []),
+        ("dev", "bad", ["db.password"]),
+    ):
+        report, _ = run([program, profile, kind])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            path.write_text(report, encoding="utf-8")
+            if tool == "opa":
+                command = [exe, "eval", "--format", "json", "--input", str(path)]
+                command += ["--data", "report.rego", "data.configforge.deny"]
+                out, _ = run(command)
+                (result,) = json.loads(out)["result"]
+                said = result["expressions"][0]["value"]
+            else:
+                command = [exe, "vet", "-c", "-d", "#Report", "report.cue", str(path)]
+                _, err = run(command, expected=1 if broken else 0)
+                said = [line for line in err.splitlines() if line.startswith("keys.")]
+        said = [line.replace('"', "") for line in said]
+        want = [(key, RULES[key]) for key in broken]
+        if len(said) != len(want) or not all(
+            any(key in line and rule in line for line in said) for key, rule in want
+        ):
+            raise RuntimeError(f"{tool}: {profile} {kind}: {said}")
 
 
 def read_lsp(pipe, messages):
@@ -226,6 +265,8 @@ def main():
         check_taplo(tools[0])
     elif test == "jq":
         make_input(gen, tools[0], "app.toml")
+    elif test in ("opa", "cue"):
+        check_report(gen, test, tools[0])
     else:
         check_policy(gen, *tools)
     return 0

@@ -76,7 +76,7 @@ system, no generated header, no options.
 | Frama-C 33.0 (`frama-c`; opam) | LGPL-2.1-only | `EXTRA=eva` (tier 2) and the workflow `eva`: EVA over `port`, `numeric` and `base` (`tests/eva`, `.eva-accepted.txt`); not linked |
 | opam 2.6.1 (`opam`) | LGPL-2.1-only with linking exception | installs Frama-C for `eva` (release binary checked by SHA-256); not linked |
 | libabigail (`abidiff`) | Apache-2.0 WITH LLVM-exception | `verify -DEXTRA=abi` (tier 2): the shared library against the last release's (D-56); not linked |
-| wasi-libc, lld (`wasm-ld`), Node.js (`node`) | Apache-2.0 WITH LLVM-exception, MIT | `verify -DEXTRA=wasm` (tier 2): the library and its unit tests for wasm32-wasi, run under Node's WASI (`scripts/check/wasi_run.js`); wasi-libc is linked into what is built for wasm32 |
+| wasi-libc, lld (`wasm-ld`), Node.js (`node`) | Apache-2.0 WITH LLVM-exception, MIT | `verify -DEXTRA=wasm` (tier 2): the library and its unit tests for wasm32-wasi (and the playground, D-162), run under Node's WASI (`scripts/check/wasi_run.js`); wasi-libc is linked into what is built for wasm32 |
 | GNU Bash (`bash`) | GPL-3.0-or-later | `doctor.action`: the GitHub Action's and the pre-commit hook's scripts (`actions/doctor`), on a Unix host; not linked, and not needed to build |
 | Ninja (`ninja`), `ccache` (optional) | Apache-2.0, GPL-3.0-or-later | `scripts/verify.cmake` uses them where installed (D-50): faster, not required; neither is linked |
 | a C89 compiler: GCC, Clang or MSVC | GPL-3.0-or-later with the GCC Runtime Library Exception; Apache-2.0 WITH LLVM-exception; proprietary | compiling. None of their code ends up in a program except each one's own runtime support, under its exception |
@@ -127,6 +127,9 @@ system, no generated header, no options.
 | json5 0.17.3 (PyPI, pinned by `setup.sh` in its Python environment, `/opt/cf-tools`) | Apache-2.0 | `EXTRA=conformance`: the reference reader JSON5's values are compared with; without it that column is skipped |
 | fastavro 1.14.0 (PyPI) | MIT | `scripts/check/avro_fixtures.py`, run by hand to write `tests/conformance/avro_values.json`; neither the build nor a test runs it |
 | protobuf 7.37.1 and grpcio-tools 1.86.1 (PyPI) | BSD-3-Clause, Apache-2.0 | `scripts/check/protobuf_fixtures.py`, run by hand to write `lib/config/tests/protobuf_vectors.h`; neither the build nor a test runs it |
+| Apache Thrift's compiler (0.19.0) and `thrift` 0.25.0 (PyPI) | Apache-2.0 | `scripts/check/thrift_fixtures.py`, run by hand to write `lib/config/tests/thrift_vectors.h`; neither the build nor a test runs it |
+| FlatBuffers' compiler, `flatc` 2.0.8 | Apache-2.0 | `scripts/check/flatbuffers_fixtures.py`, run by hand to write `lib/config/tests/flatbuffers_vectors.h`; neither the build nor a test runs it |
+| Cap'n Proto's compiler, `capnp` 1.0.1 | MIT | `scripts/check/capnp_fixtures.py`, run by hand to write `lib/config/tests/capnp_vectors.h`; neither the build nor a test runs it |
 
 The serialization SDK provides a second first-party CMake package,
 `ConfigForgeSerialize`. Its installed-consumer test uses `find_package`
@@ -173,6 +176,14 @@ build or test on a machine that already has the tools.
 | tinycbor | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | inih | BSD-3-Clause | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | the `alpine:3.20` image (musl, BusyBox, Alpine's gcc) | MIT; GPL-2.0-only; GPL-3.0-or-later with the runtime exception | the Alpine CI job, and the release's static Linux build. Static linking puts musl's code in Doctor, so the archive carries musl's `COPYRIGHT`, fetched from musl's repository at the version linked |
+| `actions/setup-go`, `actions/setup-dotnet` | MIT | the `go` and `dotnet` jobs of `ci.yml`: the bindings' toolchains |
+| `bazel-contrib/setup-bazel` | MIT | the `recipes` job: Bazel, for `packaging/bazel` |
+| `conda-incubator/setup-miniconda` | MIT | the `conda` job: Miniforge, for `packaging/conda` |
+| Meson, PlatformIO (from PyPI), Zephyr (by commit), Espressif's image `espressif/idf` (by digest) | Apache-2.0 | the `recipes`, `zephyr` and `esp-idf` jobs: each registry's own tool builds its recipe (D-263) |
+| OPA, CUE (release binaries by checksum) | Apache-2.0 | the `recipes` job: the Guide's rules on a report (`examples/recipes/report.rego`, `report.cue`) |
+| `pypa/cibuildwheel` | BSD-2-Clause | `release.yml`'s `wheels` job: a Python wheel for each platform |
+| `pypa/gh-action-pypi-publish` | BSD-3-Clause | `release.yml`'s `publish-pypi` job, by trusted publishing (D-183) |
+| `rust-lang/crates-io-auth-action` | MIT or Apache-2.0 | `release.yml`'s `publish-crates` job: the token crates.io gives this run (D-183) |
 | `actions/dependency-review-action` | MIT | `.github/workflows/dependency-review.yml`: a pull request that adds a dependency with a moderate or worse vulnerability, or under GPL-2.0-only, GPL-3.0-only or AGPL-3.0-only, fails |
 | GitHub CLI (`gh`, on the runner) | MIT | the release workflow: creating the release |
 | Ubuntu packages: libkqueue-dev, cppcheck, clang, clang-tidy, clang-format, locales | as above | the jobs that name them |

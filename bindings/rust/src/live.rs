@@ -181,20 +181,20 @@ extern "C" fn trampoline(user: *mut c_void) -> *mut sys::cf_builder {
             // The library copies every name and path it is given, and reads
             // the rest only while it creates; each build creates before the
             // next begins. So only this build's strings need to live - not
-            // every reload's for as long as the Live does. A log closure is
-            // another matter: any snapshot built with it, or derived from
-            // one, may still call it, so the closures are kept.
+            // every reload's for as long as the Live does. The closures, a
+            // log's and the checks, are another matter: any snapshot built
+            // with one, or derived from that, may still call it.
             let mut kept = state.kept.lock().unwrap_or_else(|p| p.into_inner());
-            let loggers: Vec<Keep> = kept
+            let closures: Vec<Keep> = kept
                 .drain(..)
-                .filter_map(|mut k| {
-                    k.logger.take().map(|lg| Keep {
-                        logger: Some(lg),
-                        ..Keep::default()
-                    })
+                .filter(|k| k.logger.is_some() || !k.checks.is_empty())
+                .map(|mut k| Keep {
+                    logger: k.logger.take(),
+                    checks: std::mem::take(&mut k.checks),
+                    ..Keep::default()
                 })
                 .collect();
-            kept.extend(loggers);
+            kept.extend(closures);
             kept.push(std::mem::take(&mut b.keep));
             raw
         }
@@ -649,6 +649,38 @@ mod tests {
         // It keeps the live's state alive past the Live.
         drop(live);
         assert_eq!(local.get().text("log.level").as_deref(), Some("debug"));
+    }
+
+    #[test]
+    fn checks_live_as_long_as_a_snapshot_that_has_them() {
+        use crate::{rank, Builder, Checked, Def};
+        let port = Arc::new(std::sync::Mutex::new("2"));
+        let now = port.clone();
+        let build = move || {
+            // On the heap, so that a check that is gone is seen to be.
+            let words = vec!["the reason".to_string(); 4];
+            Builder::new()
+                .memory("m", rank::USER_FILE, &[("port", *now.lock().unwrap())])
+                .define(Def::int("port").default_int(2).check(move |v| match v {
+                    Checked::Int(i) if i % 2 == 1 => Err(words[3].clone()),
+                    _ => Ok(()),
+                }))
+        };
+        let mut live = Live::open(Mode::Manual, build).unwrap();
+        let first = live.get();
+        *port.lock().unwrap() = "7";
+        assert!(live.reload().is_err());
+        assert_eq!(
+            live.get()
+                .derive("d", &[("port", "4")])
+                .unwrap()
+                .int("port", 0),
+            4
+        );
+        *port.lock().unwrap() = "8";
+        assert_eq!(live.reload().unwrap(), Reload::Swapped);
+        let e = first.derive("d", &[("port", "5")]).unwrap_err();
+        assert!(e.message.contains("the reason"), "{}", e.message);
     }
 
     #[test]

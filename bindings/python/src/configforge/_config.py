@@ -7,7 +7,7 @@ import ctypes
 import logging
 import os
 import sys
-from typing import Any, Iterator, Mapping, Sequence, Union
+from typing import Any, Callable, Iterator, Mapping, Sequence, Union
 
 from . import _native as n
 
@@ -78,6 +78,10 @@ STREAM = 1 << 19
 ANY_WRITER = 1 << 18
 """A secrets or credentials directory others may write to, read all the same (D-83)."""
 
+FOLD_NAMES = 1 << 20
+"""A file or drop-in directory whose names are made into keys: `Label` is label and
+`creation date` creation_date; two that are one key are refused (D-271)."""
+
 COMPRESSED_NONE = 1 << 28
 """A file or drop-in directory that refuses compressed bytes (D-200)."""
 
@@ -94,10 +98,12 @@ class _Keep:
     """What the C side borrows - strings, pair arrays, argv - kept alive
     with every configuration that may point into it."""
 
-    __slots__ = ("items",)
+    __slots__ = ("items", "raised")
 
     def __init__(self) -> None:
         self.items: list[Any] = []
+        # What a check raised that is no Exception: Ctrl-C, sys.exit().
+        self.raised: list[BaseException] = []
 
     def s(self, v: str | None) -> bytes | None:
         b = n.encode(v)
@@ -121,6 +127,19 @@ class _Keep:
             arr[i].value = self.s(_text_of(v))
         self.items.append(arr)
         return arr, len(items)
+
+
+def _raise_on(keep: Any) -> None:
+    """A KeyboardInterrupt or SystemExit out of a check, which could not pass
+    the C frames, goes on from here. ``keep`` is a _Keep, or some of them."""
+    if isinstance(keep, _Keep):
+        if keep.raised:
+            exc = keep.raised[0]
+            keep.raised.clear()
+            raise exc
+        return
+    for k in keep:
+        _raise_on(k)
 
 
 def _text_of(v: Any) -> str:
@@ -353,7 +372,8 @@ class Builder:
                     aliases: Sequence[str] | None = None,
                     policy: Sequence[str] | None = None,
                     doc: str | None = None, _unit: int | None = None,
-                    _ranged: bool = False) -> Builder:
+                    _ranged: bool = False,
+                    _check: Callable[[Any], str | None] | None = None) -> Builder:
         """Declare a scalar list; defaults are copied, and ``[]`` is an
         empty default. ``append`` combines lower-precedence lists.
         ``separator=""`` disables environment splitting. Numeric bounds
@@ -398,6 +418,8 @@ class Builder:
             d.aliases = self._keep.argv(aliases)
         if policy is not None:
             d.policy = self._keep.argv(policy)
+        if _check is not None:
+            self._checked(d, _check)
         if default is not None:
             values = (n.cf_value * len(default))()
             for i, value in enumerate(default):
@@ -424,10 +446,39 @@ class Builder:
         n.lib.cf_builder_define(raw, ctypes.byref(d))
         return self
 
+    def _checked(self, d: n.cf_def, check: Callable[[Any], str | None]) -> None:
+        """``check`` as the contract's own: what it says of a value, a bool,
+        int, float or str, is why the value is refused, and None takes it."""
+        if not n.HAVE_CHECK:
+            raise RuntimeError("a Check needs libconfigforge 2.6 (cf_def.check)")
+
+        raised = self._keep.raised
+
+        def call(value: Any, _user: Any, why: Any, cap: int) -> int:
+            v = value.contents
+            try:
+                said = check(bool(v.u.b) if v.type == n.TYPE_BOOL else v.u.i
+                             if v.type == n.TYPE_INT else v.u.r if v.type == n.TYPE_REAL
+                             else ctypes.string_at(v.u.t.p, v.u.t.n).decode("utf-8", "replace"))
+            except BaseException as exc:  # noqa: BLE001 - never across the C frame
+                raised.append(exc)
+                said = f"its check was left by {type(exc).__name__}"
+            if said is None:
+                return 1
+            text = said.encode("utf-8", "replace")[:cap - 1]
+            text = text.decode("utf-8", "ignore").encode("utf-8")
+            ctypes.memmove(why, text + b"\0", len(text) + 1)
+            return 0
+
+        fn = n.VALUE_CHECK_FN(call)
+        self._keep.items.append(fn)  # the C side keeps the pointer
+        d.check = ctypes.cast(fn, ctypes.c_void_p)
+
     def _define_scalar(self, key: str, kind: type, default: Scalar | None, flags: int,
                        lo: float | None, hi: float | None,
                        allowed: Sequence[str] | None, doc: str | None,
-                       unit: int | None) -> None:
+                       unit: int | None,
+                       check: Callable[[Any], str | None] | None = None) -> None:
         """One scalar with all a dataclass's field says of it."""
         kinds = {bool: n.TYPE_BOOL, int: n.TYPE_INT, float: n.TYPE_REAL, str: n.TYPE_TEXT}
         if kind is float and not n.HAVE_REAL:
@@ -448,6 +499,8 @@ class Builder:
                 d.rmax = float("inf") if hi is None else float(hi)
         if allowed is not None:
             d.allowed = self._keep.argv(allowed)
+        if check is not None:
+            self._checked(d, check)
         if default is not None:
             d.has_default = 1
             d.default_value.type = kinds[kind]
@@ -542,9 +595,11 @@ class Builder:
         e = n.new_error()
         raw = n.lib.cf_builder_create(self._live(), ctypes.byref(e))
         self._b = None  # consumed either way
-        if not raw:
+        cfg = Config(raw, self._keep) if raw else None
+        _raise_on(self._keep)
+        if cfg is None:
             raise Error._from(e)
-        return Config(raw, self._keep)
+        return cfg
 
     def _release(self) -> tuple[int, _Keep]:
         """The C builder, uncreated, and what it borrows: for cf_live."""
@@ -809,9 +864,11 @@ class Config(collections.abc.Mapping):
         arr, count = keep.pairs(values)
         e = n.new_error()
         raw = n.lib.cf_derive(self._c, keep.s(source), arr, count, ctypes.byref(e))
-        if not raw:
+        cfg = Config(raw, (self._keep, keep)) if raw else None
+        _raise_on(self._keep)
+        if cfg is None:
             raise Error._from(e)
-        return Config(raw, (self._keep, keep))
+        return cfg
 
     def __enter__(self) -> Config:  # noqa: PYI034 - typing_extensions is no dependency
         return self

@@ -70,6 +70,15 @@ struct cf_unit; /* cf_numeric.h */
 typedef cf_bool (*cf_migrate_fn)(const cf_value* in, cf_value* out, void* user,
                                  char* why, size_t cap);
 
+/* A program's own rule for a key's value (D-269): CF_TRUE when `v`, of the
+   key's type and inside its declared bounds, is one the program takes; else
+   write a short reason to `why` (`cap` bytes) and return CF_FALSE. The reason
+   is shown after the key and the place, as the library's own are: "is a port
+   below 1024", without the value unless it may be read by anybody. Pure and
+   cheap: it runs for every value a source has for the key, at every create,
+   derive and reload, and for the default when the key is defined. */
+typedef cf_bool (*cf_check_fn)(const cf_value* v, void* user, char* why, size_t cap);
+
 /* A descriptor rather than a chained builder. C89 has no designated
    initializers, so a positionally filled struct would be fragile and
    one filled only by assignment would be verbose; cf_def_init plus
@@ -177,6 +186,15 @@ typedef struct cf_def {
     const char*   migrate_from_key;
     cf_migrate_fn migrate_from;
     void*         migrate_from_user;
+
+    /* The program's own rule, asked after the type, the range, the length and
+       the permitted values (2.6, D-269). A list's is asked of each element.
+       What it refuses is refused as an out-of-range value is, `on_invalid`
+       included; the reason of a CF_SENSITIVE key stays unsaid. `check_user` is
+       borrowed and must outlive the configuration. A schema that is written
+       from the contract does not have it. */
+    cf_check_fn check;
+    void*       check_user;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
@@ -274,9 +292,10 @@ typedef struct cf_defset {
     const char** open_prefixes; /* grown in the arena, first 8 then doubled */
     size_t       open_count;
     size_t       open_capacity;
-    size_t       open_limit; /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
-    struct cf_list_projection* lists;
-    cf_bool partial; /* write authorization checks only the supplied keys */
+    size_t       open_limit;   /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
+    struct cfi_lists* lists;   /* of values, or NULL */
+    struct cfi_lists* tables;  /* whose members have "*" keys, or NULL */
+    cf_bool           partial; /* write authorization checks only the supplied keys */
     /* Built before the program runs: a source of its run may still give a
        required key, so one with no value is not refused (gen build, D-206). */
     cf_bool open_run;
@@ -483,8 +502,9 @@ const cf_def* cfi_split_source(const cf_defset* ds, const char* key);
 cf_bool       cfi_split_error(cf_error* err, const char* key);
 
 /* Read textual input as declared, including an integer's optional unit. */
-cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
-                              const char** why);
+const char* cfi_def_asked(const cf_def* d, const cf_value* v, char* why, size_t cap);
+cf_bool     cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
+                                  const char** why);
 
 /* cf_builder_relation over a definition set. Internal (D-211). */
 cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
@@ -510,6 +530,39 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
 /* Whether `e` is shown as a secret: its definition is CF_SENSITIVE,
    or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
+
+/* A table in a list, members.c. Internal (D-270). */
+cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen);
+
+/* What a declared list's length is, and an element of a list of values; the
+   list's own key is count.key[0, keylen). */
+struct cf_list_projection {
+    cf_def count;
+    cf_def item;
+    size_t keylen;
+};
+
+/* Lists by their keys: open addressing, under half full. */
+struct cfi_lists {
+    struct cf_list_projection** slots;
+    size_t                      cap;
+    size_t                      count;
+};
+
+cf_bool                          cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
+                                               struct cf_list_projection* p);
+const struct cf_list_projection* cfi_lists_find(const struct cfi_lists* set,
+                                                const char* key, size_t n);
+
+cf_bool       cfi_member_key(const char* key);
+cf_bool       cfi_member_key_valid(const char* key, size_t n);
+size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
+const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen);
+const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n);
+const char*   cfi_member_refused(const cf_def* d);
+cf_bool       cfi_member_clash(const cf_defset* ds, const cf_def* d);
+cf_bool       cfi_member_prefix_valid(const char* prefix, size_t n);
+cf_bool       cfi_member_defined(cf_defset* ds, const char* key);
 
 /* The name of the source candidate `k` of `c` came from, or "?".
    Internal: the diff's lines and cf_live's "key-changed" events. */
@@ -625,6 +678,30 @@ cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
    the run (D-211). */
 cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
                            const cfi_names* names, cf_bool open, cf_error* err);
+
+/* CF_RANK_DEFAULT, for what is below cf_source.h. */
+#define CFI_DEFAULT_RANK 40
+
+/* The winner of `e` among those that can win: the policy of `d`, which may be
+   NULL, or else the rank says which. */
+void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
+                      cf_arena* arena);
+
+/* A declared list whose elements are all there, as its length says. */
+cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
+                       cf_bool* default_used, cf_error* err);
+
+/* Whether d is the length of a list of tables: "upstream.count". */
+CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
+
+/* The three steps of a contract for tables in lists, run where ds->tables is
+   set: before the contract, before arrays are cut, and after; and whether an
+   entry is the length of such a list. */
+cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err);
+void    cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names);
+cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e);
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
+                          cf_apply_report* report, cfi_errors* errors, cf_error* err);
 
 /* cf_defs_apply for a builder. `predicted` is for a predicted report only:
    closed unknowns cannot win under REJECT, and missing required keys are

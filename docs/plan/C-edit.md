@@ -115,8 +115,9 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: small
 * **version**: 2.6.0
-* **status**: parked: promote only with a distinct user workflow
+* **status**: done (c5498b96)
 * **decided**: Keep requested native paths, preserving subtrees. No query language or automatic embedded scan. Add a public command only after a real workflow shows less friction than split.
+  * **Decided when the card opened**: The workflow: a service gets its part of a shared document, which `split` does only when every other value goes somewhere too (D-267).
 * **files**: tools/codec, codec tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: Demonstrate the workflow using split first. Once unparked, first fail an exact projection fixture and implement the single-output route.
 * **accept**: Selection, missing path, empty projection and unchanged source cases pass. Uses shared path plan. Run ACCEPT as documented in the plan.
@@ -132,8 +133,9 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-44
 * **size**: small
 * **version**: 2.6.0
-* **status**: parked: promote only with a distinct user workflow
+* **status**: done (c5498b96)
 * **decided**: Use explicit paths, keep original, fail missing paths, and omit masked values from all output except the intentionally saved replacement. No guessing secrets. Add a separate public command only after a real workflow.
+  * **Decided when the card opened**: The workflow: a configuration goes into a bug report (D-267).
 * **files**: tools/codec, codec tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: Demonstrate it using patch. Once unparked, first fail a no-leak fixture including preview and error output.
 * **accept**: Redaction fixtures confirm original unchanged and original values absent from diagnostics and shareable result. Run ACCEPT as documented in the plan.
@@ -149,8 +151,9 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: large
 * **version**: 2.6.0
-* **status**: parked: needs a confirmed embedded-document workflow
+* **status**: done (c5498b96)
 * **decided**: Default N=0 with no extra scan. Opt in without depth uses N=1. Auto follows marked boundaries only; report effective depth, numeric bound and actual depth. Enforce cumulative decoded bytes, memory and document budgets. No external retrieval from any embedded format. Preserve representation unless promotion is requested. Ambiguous output envelopes require explicit target format.
+  * **Decided when the card opened**: The workflow: a value in a ConfigMap, whose texts are an application's files (D-268). A path deeper than the depth is refused, not left closed: it was asked for.
 * **files**: tools/codec, codec tests, docs/Formats.md, CHANGELOG.md, docs/Roadmap.md
 * **steps**: After unpark, choose one real example and first fail the one-layer preservation test. Add measured bounded traversal, then validate an explicit five-format chain. No new default semantics.
 * **accept**: N=0 no probes, N=1, explicit N, auto, limits, unchanged outputs on error, literal text parity and no default slowdown pass. Record native baseline and portability checks. Run ACCEPT as documented in the plan.

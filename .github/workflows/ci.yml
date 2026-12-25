@@ -288,6 +288,49 @@ jobs:
           "$py" -I tests/python/test_package.py
           cmake "-DWORK=$RUNNER_TEMP/rust-package" -P scripts/release/package_rust.cmake
 
+  # The Go binding's tests and example (M-2). The package compiles the
+  # library itself with cgo, so nothing is built by CMake here. The oldest Go
+  # it promises (bindings/go/go.mod) once, the newest on every system.
+  go:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest, windows-latest]
+        go: [stable]
+        include:
+          - os: ubuntu-26.04
+            go: "1.21"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - run: cmake -S . -B bg -DCF_GO=ON
+      - run: ctest --test-dir bg -C Debug --no-tests=error --output-on-failure -R "^(go[.]test|example[.]start_go)$"
+
+  # The .NET binding's tests and example (M-4), over a shared library of
+  # each system.
+  dotnet:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 8.0.x
+      - run: cmake -S . -B bn -DBUILD_SHARED_LIBS=ON
+      - run: cmake --build bn --config Debug --target configforge
+      - run: ctest --test-dir bn -C Debug --no-tests=error --output-on-failure -R "^(dotnet[.](test|trim)|example[.]start_dotnet)$"
+
   # Each component of lib/ built alone, `cmake -S lib/<c>`, with only what
   # its declaration names, and its own tests run (D-100): the proof that
   # each one can be taken out by a copy. Not a ctest gate, since nine
@@ -631,6 +674,157 @@ jobs:
             -DVCPKG_INSTALLED_DIR="$RUNNER_TEMP/installed"
           cmake --build "$RUNNER_TEMP/consumer"
           "$RUNNER_TEMP/consumer/package_test"
+
+  # The Homebrew formula (M-22), built from this commit in a tap of its own.
+  homebrew:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          git switch -C formula
+          brew tap-new --no-git ci/configforge
+          sed "s|^  head .*|  head \"file://$PWD\", using: :git, branch: \"formula\"|" \
+            packaging/homebrew/configforge.rb > "$(brew --repository ci/configforge)/Formula/configforge.rb"
+          brew install --build-from-source --HEAD ci/configforge/configforge
+          brew test ci/configforge/configforge
+
+  # WebAssembly (tier 2, D-55): the unit tests built for wasm32-wasi and run
+  # under Node, and the playground's library (D-162).
+  wasm:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld wasi-libc libclang-rt-21-dev-wasm32 ninja-build nodejs
+      - run: cmake -DEXTRA=wasm -DMODE=quick -DJOBS=4 -P scripts/verify.cmake
+
+  # The registries' recipes of packaging/ (M-27, M-28), each as its registry
+  # would hold it but for this checkout's sources (packaging.py stage), used
+  # by a program as a consumer would.
+  recipes:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+      - name: Stage the recipes, install Meson and PlatformIO
+        run: |
+          python3 scripts/release/packaging.py stage "$RUNNER_TEMP/s"
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install --quiet meson ninja platformio
+          echo "$RUNNER_TEMP/v/bin" >> "$GITHUB_PATH"
+      - name: Meson, by the wrap
+        run: |
+          cd "$RUNNER_TEMP/s/meson"
+          meson setup b
+          meson test -C b --print-errorlogs
+      - name: Bazel, by a registry that holds the module
+        env:
+          USE_BAZEL_VERSION: 8.x
+        run: |
+          cd "$RUNNER_TEMP/s/bazel/consumer"
+          bazel test --registry="file://$RUNNER_TEMP/s/bazel/registry" \
+            --registry=https://bcr.bazel.build --test_output=errors //...
+      - name: PlatformIO, the library packed and in a program
+        env:
+          PLATFORMIO_SETTING_ENABLE_TELEMETRY: "no"
+        run: |
+          cd "$RUNNER_TEMP/s/platformio"
+          pio pkg pack -o configforge.tar.gz configforge
+          mkdir -p app/src
+          cp package_test.c app/src/
+          printf '[env:native]\nplatform = native\nlib_deps = file://%s\n' \
+            "$PWD/configforge.tar.gz" > app/platformio.ini
+          pio run -d app
+          app/.pio/build/native/program
+      - name: The Guide's rules on a report, by OPA and CUE (G-7)
+        run: |
+          mkdir "$RUNNER_TEMP/t"
+          curl -fsSL -o "$RUNNER_TEMP/t/opa" https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static
+          echo "eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c  $RUNNER_TEMP/t/opa" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/cue.tgz" https://github.com/cue-lang/cue/releases/download/v0.18.1/cue_v0.18.1_linux_amd64.tar.gz
+          echo "94ea726212617b7bcfaca76d93f4750828c5f4998e52f787d04f14ac159dde39  $RUNNER_TEMP/cue.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cue.tgz" -C "$RUNNER_TEMP/t" cue
+          chmod +x "$RUNNER_TEMP/t/opa"
+          export PATH="$RUNNER_TEMP/t:$PATH"
+          cmake -S . -B "$RUNNER_TEMP/b" -G Ninja
+          cmake --build "$RUNNER_TEMP/b" --target recipe_report
+          report=$(find "$RUNNER_TEMP/b" -name recipe_report -type f)
+          python3 examples/recipes/verify.py opa "$report"
+          python3 examples/recipes/verify.py cue "$report"
+
+  conda:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: latest
+          activate-environment: build
+          channels: conda-forge
+          conda-remove-defaults: "true"
+      - run: |
+          conda install --quiet --yes conda-build
+          python3 scripts/release/packaging.py stage "$RUNNER_TEMP/s"
+          # conda-forge's own pinning names the C library; here it is named.
+          conda-build --override-channels -c conda-forge --variants "{c_stdlib: [sysroot], c_stdlib_version: ['2.17']}" "$RUNNER_TEMP/s/conda"
+
+  # Zephyr's own build of the module, for the board that is this machine: the
+  # sample prints a value and why it has it.
+  zephyr:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    env:
+      ZEPHYR_TOOLCHAIN_VARIANT: host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          # Zephyr v4.3.0, by its commit; moved by hand
+          git init -q "$RUNNER_TEMP/zephyr"
+          cd "$RUNNER_TEMP/zephyr"
+          git fetch -q --depth 1 https://github.com/zephyrproject-rtos/zephyr.git 3568e1b6d5cdd51a6b964a2a1d6d29200fea2056
+          git checkout -q FETCH_HEAD
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install --quiet -r "$RUNNER_TEMP/zephyr/scripts/requirements-base.txt" ninja
+          echo "$RUNNER_TEMP/v/bin" >> "$GITHUB_PATH"
+          echo "ZEPHYR_BASE=$RUNNER_TEMP/zephyr" >> "$GITHUB_ENV"
+      - run: |
+          cmake -S zephyr/sample -B "$RUNNER_TEMP/b" -G Ninja -DBOARD=native_sim/native/64 -DZEPHYR_MODULES="$PWD"
+          cmake --build "$RUNNER_TEMP/b"
+          "$RUNNER_TEMP/b/zephyr/zephyr.exe" -stop_at=2 | tee "$RUNNER_TEMP/out.txt"
+          grep -q 'server.port = 9443' "$RUNNER_TEMP/out.txt"
+
+  # The component, compiled for an ESP32 by Espressif's image.
+  esp-idf:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    container: espressif/idf@sha256:dfa2d076c796769c07c155eba6c672b9f395aec943b2ba3701b73379b5f9e884 # v5.5.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh" > /dev/null
+          python3 scripts/release/packaging.py stage /tmp/s
+          idf.py -C /tmp/s/esp-idf/app set-target esp32
+          idf.py -C /tmp/s/esp-idf/app build
+          idf.py -C /tmp/s/esp-idf/app size-components | grep -i configforge
 
   # The library needs a C89 compiler and a C library, and not a particular
   # one of either: musl through musl-gcc, the Tiny C Compiler and the

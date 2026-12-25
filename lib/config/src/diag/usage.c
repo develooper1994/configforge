@@ -62,6 +62,19 @@ static void put_range(usage_items* u, const cf_def* d) {
     }
 }
 
+/* A key as a person types it: the "*" of a table in a list is a number. */
+static void put_key(cf_sink* out, const char* key) {
+    const char* p;
+
+    for (p = key; *p != '\0'; ++p) {
+        if (*p == '*') {
+            cf_sink_puts(out, "<n>");
+        } else {
+            cf_sink_putc(out, *p);
+        }
+    }
+}
+
 static void put_flags(cf_sink* out, const cf_def* d) {
     size_t i;
 
@@ -72,7 +85,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
         cf_sink_puts(out, ", ");
     }
     cf_sink_puts(out, "--");
-    cf_sink_puts(out, d->key);
+    put_key(out, d->key);
     if (d->type != CF_TYPE_BOOL) {
         cf_sink_puts(out, " <");
         if (d->allowed != NULL && d->allowed[0] != NULL) {
@@ -146,7 +159,7 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
     if (env != NULL && cf_keymap_from_key(env, d->key, strlen(d->key), CF_FALSE, name,
                                           sizeof name) > 0) {
         item(&u, "env ");
-        cf_sink_puts(out, name);
+        put_key(out, name);
     }
     if ((d->flags & CF_SENSITIVE) != 0) {
         item(&u, "sensitive");

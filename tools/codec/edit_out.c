@@ -10,10 +10,6 @@
 
 #include <string.h>
 
-void eo_depth(const char* cmd) {
-    fprintf(stderr, "%s: embedded depth: N=0 (outer document only)\n", cmd);
-}
-
 int eo_format(eo_file* f, const char* cmd, const cf_codec* none) {
     const char* name = f->to;
     char        plain[CF_PATH_MAX];
@@ -64,17 +60,20 @@ int eo_may(const eo_file* f, const char* cmd, cf_bool overwrite) {
     return 0;
 }
 
-int eo_make(eo_file* f, const char* cmd, cv_tree* t) {
+int eo_encode(cv_tree* t, const cf_codec* to, const char* cmd, const char* where,
+              unsigned encode_flags, cf_blob* out) {
     static cf_error err = CF_ERROR_INIT; /* the frames stay under 2 KB */
     cv_result       res;
-    int             rc = cv_write(t, f->codec, &res, 0u, &err);
+    int             rc;
 
+    cv_emptied(t->ar, t->root, to, cmd);
+    rc = cv_write(t, to, &res, encode_flags, &err);
     if (rc != 0 && rc != 3) {
         fprintf(stderr, "%s: ", cmd);
         tool_line(stderr, err.message);
         return rc;
     }
-    (void)codec_losses(cmd, f->codec, &res);
+    (void)codec_losses(cmd, to, &res);
     if (rc == 3) {
         fprintf(stderr, "%s: ", cmd);
         tool_line(stderr, err.message);
@@ -82,14 +81,25 @@ int eo_make(eo_file* f, const char* cmd, cv_tree* t) {
     }
     /* A number written as its characters is all there, and is only said. */
     if (res.nfindings != 0u) {
-        fprintf(stderr, "%s: %s: %lu value(s) or table(s) %s cannot hold; ", cmd,
-                (f->path != NULL) ? f->path : "standard output",
-                (unsigned long)res.nfindings, f->codec->name);
+        fprintf(stderr, "%s: %s: %lu value(s) or table(s) %s cannot hold; ", cmd, where,
+                (unsigned long)res.nfindings, to->name);
         fputs("nothing written\n", stderr);
         return 1;
     }
-    f->bytes = res.out.p;
-    f->n     = res.out.n;
+    *out = res.out;
+    return 0;
+}
+
+int eo_make(eo_file* f, const char* cmd, cv_tree* t) {
+    cf_blob   out;
+    const int rc = eo_encode(t, f->codec, cmd,
+                             (f->path != NULL) ? f->path : "standard output", 0u, &out);
+
+    if (rc != 0) {
+        return rc;
+    }
+    f->bytes = out.p;
+    f->n     = out.n;
     return codec_pack(f->method, t->ar, &f->bytes, &f->n);
 }
 

@@ -6,7 +6,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "configforge"
-version = "2.5.0"
+version = "2.6.0"
 description = "Configuration whose every value can say why it is what it is"
 readme = "bindings/python/README.md"
 license = { text = "Zlib" }
@@ -39,6 +39,13 @@ CF_BUILD_EXAMPLES = "OFF"
 CF_BUILD_TOOLS = "OFF"
 CF_ENABLE_GATES = "OFF"
 CF_WITH_CXX = "OFF"
+
+# The release's wheels (M-26): one a platform, built with one Python and good for
+# every one, as the binding is ctypes.
+[tool.cibuildwheel]
+build = "cp312-*"
+archs = ["native"]
+test-command = "python -I {project}/tests/python/test_package.py"
 
 # ruff, at its own defaults (the version is pinned in scripts/buildenv/setup.sh
 # and CI), with two exceptions.

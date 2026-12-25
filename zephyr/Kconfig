@@ -1,0 +1,35 @@
+# Copyright (C) 2026 Mustafa Selcuk Caglar
+# SPDX-License-Identifier: Zlib
+
+menuconfig CONFIGFORGE
+	bool "ConfigForge"
+	help
+	  Configuration whose every value can say why it is what it is: a
+	  contract, layered sources and explain(), with no file system.
+
+if CONFIGFORGE
+
+config CONFIGFORGE_JSON
+	bool "JSON"
+	default y
+
+config CONFIGFORGE_CBOR
+	bool "CBOR"
+	default y
+
+config CONFIGFORGE_INI
+	bool "INI"
+
+config CONFIGFORGE_TOML
+	bool "TOML"
+
+config CONFIGFORGE_YAML
+	bool "YAML"
+
+config CONFIGFORGE_MSGPACK
+	bool "MessagePack"
+
+config CONFIGFORGE_REAL
+	bool "Floating-point values"
+
+endif

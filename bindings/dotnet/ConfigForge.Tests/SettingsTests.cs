@@ -222,6 +222,176 @@ public class SettingsTests
         Assert.Equal("definition", Assert.Throws<ConfigForgeException>(() => new Builder().Load<Outside>()).Name);
     }
 
+    public sealed record Path(string Name, [property: Range(1, 100)] int Max = 10);
+
+    public sealed class Upstream
+    {
+        public required string Host { get; set; }
+        [Range(1, 65535)]
+        public ushort Port { get; set; } = 80;
+        public List<string> Tags { get; set; } = ["x"];
+        public IReadOnlyList<Path> Paths { get; set; } = [];
+        [Secret]
+        public string? Key { get; set; }
+        public Server Admin { get; set; } = new();
+    }
+
+    public sealed class Balancer
+    {
+        [MinLength(1), MaxLength(2), Description("The servers")]
+        public required List<Upstream> Upstream { get; set; }
+        public Path[]? Spare { get; set; }
+        public List<Path> Other { get; set; } = [];
+    }
+
+    private sealed class Full
+    {
+        public List<Path> Up { get; set; } = [new Path("/")];
+    }
+
+    private static Balancer Balance(string text)
+    {
+        string file = System.IO.Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file + ".json", text);
+            return new Builder().File("file", Rank.UserFile, file + ".json").Unknown(UnknownPolicy.Reject).Load<Balancer>();
+        }
+        finally
+        {
+            File.Delete(file);
+            File.Delete(file + ".json");
+        }
+    }
+
+    [Fact]
+    public void ListsOfTables()
+    {
+        Balancer b = Balance("""
+            {"upstream": [{"host": "a", "tags": ["p", "q"], "key": "k", "admin": {"port": 7},
+                           "paths": [{"name": "/"}, {"name": "/x", "max": 3}]},
+                          {"host": "b", "port": 9}]}
+            """);
+        Assert.Equal(2, b.Upstream.Count);
+        Upstream a = b.Upstream[0];
+        Assert.Equal(("a", (ushort)80, "k", (ushort)7, "0.0.0.0"), (a.Host, a.Port, a.Key, a.Admin.Port, a.Admin.Host));
+        Assert.Equal(["p", "q"], a.Tags);
+        Assert.Equal([new Path("/"), new Path("/x", 3)], a.Paths);
+        Assert.Equal(("b", (ushort)9), (b.Upstream[1].Host, b.Upstream[1].Port));
+        Assert.Equal(["x"], b.Upstream[1].Tags);
+        Assert.Empty(b.Upstream[1].Paths);
+        Assert.Null(b.Spare);
+        Assert.Empty(b.Other);
+    }
+
+    [Theory]
+    [InlineData("""{"upstream": [{"host": "a"}, {}]}""", "upstream.1.host")]
+    [InlineData("""{"upstream": [{"host": "a", "port": 0}]}""", "upstream.0.port")]
+    [InlineData("""{"upstream": [{"host": "a", "paths": [{"name": "", "max": 101}]}]}""", "upstream.0.paths.0.max")]
+    [InlineData("""{"upstream": [{"host": "a", "hots": 1}]}""", "upstream.0.hots")]
+    [InlineData("""{"upstream": []}""", "upstream.count")]
+    [InlineData("{}", "upstream.count")]
+    public void TablesThatAreRefused(string text, string key) =>
+        Assert.Equal(key, Assert.Throws<ConfigForgeException>(() => Balance(text)).Key);
+
+    [Fact]
+    public void TablesHaveNoDefault() =>
+        Assert.Contains("empty", Assert.Throws<ArgumentException>(() => new Builder().Load<Full>()).Message, StringComparison.Ordinal);
+
+    public sealed class Own
+    {
+        public static Own Parse(string s) => throw new FormatException($"no Own is '{s}'");
+    }
+
+    [Fact]
+    public void ASecretIsNotShownByGet()
+    {
+        using Config cfg = With(("token", "hunter2")).Define<Settings>().Create();
+        foreach (Action read in new Action[] { () => cfg.Get<Own>("token"), () => cfg.Get<Level>("token") })
+        {
+            Assert.DoesNotContain("hunter2", Assert.Throws<ConfigForgeException>(read).Message, StringComparison.Ordinal);
+        }
+        // In a table of a list too, whose definition is of every table's member.
+        using Config many = new Builder().Memory("m", Rank.UserFile, new Dictionary<string, object>
+        {
+            ["upstream.0.host"] = "h",
+            ["upstream.0.key"] = "hunter2",
+            ["upstream.count"] = 1,
+        }).Define<Balancer>().Create();
+        Assert.DoesNotContain("hunter2",
+            Assert.Throws<ConfigForgeException>(() => many.Get<Own>("upstream.0.key")).Message, StringComparison.Ordinal);
+    }
+
+    private sealed class MarkedSection
+    {
+        [Secret]
+        public Server Server { get; set; } = new();
+    }
+
+    private sealed class MarkedTables
+    {
+        [Secret]
+        public List<Path> Up { get; set; } = [];
+    }
+
+    [Fact]
+    public void AMarkIsOfAProperty()
+    {
+        Assert.Contains("server: ", Assert.Throws<ArgumentException>(() => new Builder().Load<MarkedSection>()).Message, StringComparison.Ordinal);
+        Assert.Contains("up: ", Assert.Throws<ArgumentException>(() => new Builder().Load<MarkedTables>()).Message, StringComparison.Ordinal);
+    }
+
+    public readonly record struct Spot(string Host = "h", ushort Port = 8080);
+
+    public sealed class Spots
+    {
+        public List<Spot> S { get; set; } = [];
+    }
+
+    [Fact]
+    public void ARecordStructHasItsDefaults()
+    {
+        Spots s = With(("s.count", 2), ("s.0.host", "a"), ("s.1.port", 1)).Load<Spots>();
+        Assert.Equal([new Spot("a", 8080), new Spot("h", 1)], s.S);
+    }
+
+    public sealed class Money
+    {
+        public decimal D { get; set; } = 99999999999999.99m;
+        public List<decimal> L { get; set; } = [0.1234567890123456789m];
+    }
+
+    [Fact]
+    public void ADecimalIsExact()
+    {
+        Money m = new Builder().Load<Money>();
+        Assert.Equal((99999999999999.99m, 0.1234567890123456789m), (m.D, m.L[0]));
+        string file = $"cf-{Guid.NewGuid():N}.json";
+        try
+        {
+            File.WriteAllText(file, """{"d": 0.1234567890123456789, "l": [99999999999999.99, 1e-3, 5.0]}""");
+            m = new Builder().File("f", Rank.UserFile, file).Load<Money>();
+            Assert.Equal(0.1234567890123456789m, m.D);
+            Assert.Equal([99999999999999.99m, 0.001m, 5.0m], m.L);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void AMissingMemberIsNamedWithItsTable()
+    {
+        using Config cfg = With(("s.count", 2), ("s.0.name", "a"), ("s.1.max", 1)).Unknown(UnknownPolicy.Ignore).Create();
+        Assert.Equal("s.1.name", Assert.Throws<ConfigForgeException>(() => cfg.Read<Named>()).Key);
+    }
+
+    public sealed class Named
+    {
+        public List<Path> S { get; set; } = [];
+    }
+
     [Fact]
     public void OneCall()
     {

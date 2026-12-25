@@ -31,6 +31,7 @@ static const cf_pair  g_debug[] = {{"server.port", "9443"}, {"log.level", "debug
 static const cf_pair  g_trace[] = {{"server.port", "8080"}, {"log.level", "trace"}};
 static const cf_pair  g_bad[]   = {{"server.port", "99999"}, {"log.level", "warn"}};
 static const cf_pair* g_pairs   = g_info;
+static size_t         g_npairs  = 2;
 static const char*    g_file    = NULL;
 
 static cf_builder* build(void* user) {
@@ -1292,10 +1293,69 @@ static int without_live(void) {
     return cf_test_done();
 }
 
+/* A list of tables with a member that needs a restart is kept whole. */
+static cf_builder* build_tables(void* user) {
+    cf_builder* b = cf_build(NULL);
+
+    (void)user;
+    cf_builder_memory(b, "mem", CF_RANK_USER_FILE, g_pairs, g_npairs);
+    cf_builder_int(b, "up.*.port", 80, 1, 65535, CF_RESTART);
+    cf_builder_text(b, "up.*.host", "", 0);
+    cf_builder_text(b, "up.*.note", "", CF_RESTART);
+    return b;
+}
+
+typedef char one_rank_for_a_default[(CFI_DEFAULT_RANK == CF_RANK_DEFAULT) ? 1 : -1];
+
+static void test_tables(void) {
+    static const cf_pair one[]  = {{"up.0.host", "a"}, {"up.count", "1"}};
+    static const cf_pair name[] = {{"up.0.host", "b"}, {"up.count", "1"}};
+    static const cf_pair two[]  = {
+        {"up.0.host", "c"}, {"up.1.port", "9"}, {"up.count", "2"}};
+    static const cf_pair none[] = {{"up.count", "0"}};
+    cf_error             err    = CF_ERROR_INIT;
+    cf_live*             l;
+    cf_config*           c;
+
+    g_pairs  = one;
+    g_npairs = 2;
+    l        = cf_live_open(CF_LIVE_MANUAL, build_tables, NULL, NULL, NULL, &err);
+    check(l != NULL, "a list of tables, live");
+    if (l == NULL) {
+        return;
+    }
+    g_pairs = name;
+    check(cf_live_reload(l, &err) == CF_LIVE_SWAPPED, "a member changes");
+    c = cf_live_get(l);
+    check(strcmp(cf_get_text(c, "up.0.host", ""), "b") == 0, "which needs no restart");
+    cf_config_free(c);
+
+    g_pairs  = two;
+    g_npairs = 3;
+    check(cf_live_reload(l, &err) != CF_LIVE_FAILED, "a second table");
+    c = cf_live_get(l);
+    check(cf_get_int(c, "up.count", 0) == 1 && !cf_has(c, "up.1.port") &&
+              strcmp(cf_get_text(c, "up.0.host", ""), "b") == 0,
+          "waits, and the list is the running one whole");
+    cf_config_free(c);
+
+    g_pairs  = none;
+    g_npairs = 1;
+    check(cf_live_reload(l, &err) != CF_LIVE_FAILED, "no table");
+    c = cf_live_get(l);
+    check(cf_get_int(c, "up.count", 0) == 1 && cf_get_int(c, "up.0.port", 0) == 80,
+          "waits too");
+    cf_config_free(c);
+    cf_live_close(l);
+    g_pairs = g_info;
+    cf_error_clear(&err);
+}
+
 int main(void) {
     if (!cf_has_feature("live")) {
         return without_live();
     }
+    test_tables();
     test_swapped();
     if (can_stamp()) {
         test_settle();

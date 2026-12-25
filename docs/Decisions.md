@@ -146,6 +146,7 @@ gets reopened every six months.
 | [D-238](decisions/D-238.md) | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | [D-239](decisions/D-239.md) | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
 | [D-182](decisions/D-182.md) | The evidence pack lists what is absent | release evidence | **Decided** |
+| [D-183](decisions/D-183.md) | Registries by trusted publishing, skipped until set up | release | **Decided** |
 | [D-158](decisions/D-158.md) | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | [D-234](decisions/D-234.md) | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | [D-159](decisions/D-159.md) | One decision, one file | documents | **Decided** |
@@ -195,12 +196,13 @@ gets reopened every six months.
 | [D-144](decisions/D-144.md) | HCL: values, not code (X-9) | text formats | **Decided**; built in X-9. |
 | [D-145](decisions/D-145.md) | HOCON: the document alone (X-10) | text formats | **Decided**; built in X-10. |
 | [D-146](decisions/D-146.md) | KDL: a node is a key (X-11) | text formats | **Decided**; built in X-11. |
-| [D-147](decisions/D-147.md) | TLV as it is met: DER and SIMPLE-TLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13. KLV is X-12b. |
-| [D-148](decisions/D-148.md) | Formats bound to a schema: Avro's container is read, the others by a schema the program gives (X-14) | binary formats | **Decided**; Avro built in X-14, the interface and Protobuf in X-22 (D-262); the others are X-23 to X-25. |
+| [D-147](decisions/D-147.md) | TLV as it is met: DER, SIMPLE-TLV and KLV by a layout, EMV as BER (X-12) | binary formats | **Decided**; built in X-12, a fixed layout's freedoms in X-13, KLV in X-26. |
+| [D-148](decisions/D-148.md) | Formats bound to a schema: Avro's container is read, the others by a schema the program gives (X-14) | binary formats | **Decided**; Avro built in X-14, the interface and Protobuf in X-22 (D-262), Thrift in X-23 (D-264), FlatBuffers in X-24 (D-265), Cap'n Proto in X-25 (D-266). |
 | [D-149](decisions/D-149.md) | The codec benchmark: every format has a cell, written by the benchmark itself (X-15, X-16); text handed over in place (X-17) | performance | **Decided**; built in X-15 to X-17. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
+| [D-162](decisions/D-162.md) | The playground is the library, in the page | documents | **Decided** |
 | [D-172](decisions/D-172.md) | The .NET binding is P/Invoke over a shared library per runtime identifier | — | **Decided**; built in M-3. |
 | [D-173](decisions/D-173.md) | A stream is a pull feed and a bounded window | serialization interface | **Decided**; the interface and its fallback built in M-5. |
 | [D-174](decisions/D-174.md) | A file source reads as a stream when asked, and is never refused for it | file sources | **Decided**; built in M-9. |
@@ -280,6 +282,16 @@ gets reopened every six months.
 | [D-260](decisions/D-260.md) | A list of changes to one document | configforge-codec | **Decided** |
 | [D-261](decisions/D-261.md) | A user's own names for commands | configforge | **Decided** |
 | [D-262](decisions/D-262.md) | Protocol Buffers by a descriptor set, through `cf_schema_codec` | binary formats | **Decided**; built in X-22 |
+| [D-263](decisions/D-263.md) | The registries' recipes are in the tree, written by one script | release | **Decided** |
+| [D-264](decisions/D-264.md) | Thrift by its compiler's JSON, through `cf_schema_codec` | binary formats | **Decided**; built in X-23 |
+| [D-265](decisions/D-265.md) | FlatBuffers by its binary schema, through `cf_schema_codec` | binary formats | **Decided**; built in X-24 |
+| [D-266](decisions/D-266.md) | Cap'n Proto by its compiled schema, plain and packed, through `cf_schema_codec` | binary formats | **Decided**; built in X-25 |
+| [D-267](decisions/D-267.md) | The values that are named, and a copy without what is secret | configforge-codec | **Decided** |
+| [D-268](decisions/D-268.md) | A text that is a document, opened where one is named | configforge-codec | **Decided** |
+| [D-269](decisions/D-269.md) | A program's own check is a function on the definition, asked last | contract | **Decided** |
+| [D-270](decisions/D-270.md) | A member of a table in a list is defined once, with "*" for the index | contract | **Decided** |
+| [D-271](decisions/D-271.md) | A source is asked to make names into keys, by one rule | sources | **Decided** |
+| [D-272](decisions/D-272.md) | 2.6.0 promises the four functions that were experimental in 2.5, three with the size of an entry | — | Built: no card |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

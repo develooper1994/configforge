@@ -1,0 +1,75 @@
+# gate.publish (M-22, D-183): what the release workflow may do at a registry.
+#
+#   cmake -DWORKFLOW=<release.yml> -P check_publish.cmake
+#
+# The jobs that publish hold no secret and are the only ones, besides the
+# release's own, that may ask for an identity token; each waits for the
+# variable the maintainer sets; and every action is pinned by its commit.
+cmake_minimum_required(VERSION 3.10)
+
+file(READ "${WORKFLOW}" text)
+string(REPLACE "\r\n" "\n" text "${text}")
+string(REPLACE ";" "," text "${text}")
+string(REGEX REPLACE "\n[ ]*#[^\n]*" "" text "${text}")
+string(FIND "${text}" "\njobs:\n" at)
+if(at LESS 0)
+  message(FATAL_ERROR "gate.publish: no jobs in ${WORKFLOW}")
+endif()
+math(EXPR at "${at} + 7")
+string(SUBSTRING "${text}" ${at} -1 jobs)
+
+# Each job is a line of two blanks and a name, up to the next one.
+string(REGEX MATCHALL "\n  [a-z][a-z0-9-]*:\n" names "\n${jobs}")
+if("${names}" STREQUAL "")
+  message(FATAL_ERROR "gate.publish: no job was found in ${WORKFLOW}")
+endif()
+set(tokens "")
+foreach(line IN LISTS names)
+  string(REGEX REPLACE "[\n :]" "" name "${line}")
+  string(FIND "\n${jobs}" "${line}" from)
+  string(LENGTH "${line}" n)
+  math(EXPR from "${from} + ${n}")
+  string(SUBSTRING "\n${jobs}" ${from} -1 body)
+  string(REGEX MATCH "\n  [a-z][a-z0-9-]*:\n" next "${body}")
+  if(NOT next STREQUAL "")
+    string(FIND "${body}" "${next}" to)
+    string(SUBSTRING "${body}" 0 ${to} body)
+  endif()
+  set(body_${name} "${body}")
+  if(body MATCHES "id-token:[ ]*write")
+    list(APPEND tokens ${name})
+  endif()
+endforeach()
+
+foreach(pair "publish-pypi|PUBLISH_PYPI" "publish-crates|PUBLISH_CRATES")
+  string(REPLACE "|" ";" pair "${pair}")
+  list(GET pair 0 name)
+  list(GET pair 1 variable)
+  if(NOT DEFINED body_${name})
+    message(FATAL_ERROR "gate.publish: no job ${name}")
+  endif()
+  if("${body_${name}}" MATCHES "secrets[.]")
+    message(FATAL_ERROR "gate.publish: ${name} reads a secret; a registry trusts "
+                        "the workflow's identity")
+  endif()
+  if(NOT "${body_${name}}" MATCHES "vars[.]${variable} == 'true'")
+    message(FATAL_ERROR "gate.publish: ${name} does not wait for ${variable}")
+  endif()
+endforeach()
+list(SORT tokens)
+if(NOT "${tokens}" STREQUAL "publish;publish-crates;publish-pypi")
+  message(FATAL_ERROR "gate.publish: 'id-token: write' is in: ${tokens}")
+endif()
+
+string(REGEX MATCHALL "uses:[ ]*[^\n]+" uses "${text}")
+foreach(line IN LISTS uses)
+  if(NOT line MATCHES "uses:[ ]*[.]/"
+     AND NOT line MATCHES "@[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+ # v")
+    message(FATAL_ERROR "gate.publish: not pinned by a commit: ${line}")
+  endif()
+  string(REGEX MATCH "@[0-9a-f]+" sha "${line}")
+  string(LENGTH "${sha}" n)
+  if(NOT line MATCHES "uses:[ ]*[.]/" AND NOT n EQUAL 41)
+    message(FATAL_ERROR "gate.publish: not a whole commit: ${line}")
+  endif()
+endforeach()

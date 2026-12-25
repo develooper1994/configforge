@@ -78,8 +78,52 @@ public sealed class Config : IDisposable
         {
             throw new ArgumentException($"configforge: no configuration value is a {t.Name}");
         }
-        var one = new Setting { Key = key, Item = item, Declared = t, List = list };
-        return (T)(one.Read(this) ?? throw Refused(1, key)); // CF_E_KEY
+        var one = new Setting { Key = key, Item = item, Declared = t, List = list, Secret = IsSecret(key) };
+        return (T)(one.Read(this, []) ?? throw Refused(1, key)); // CF_E_KEY
+    }
+
+    /// <summary>Whether the contract says that the key is a secret.</summary>
+    internal unsafe bool IsSecret(string key)
+    {
+        ConfigHandle h = Live();
+        bool held = false;
+        try
+        {
+            h.DangerousAddRef(ref held);
+            byte[] name = System.Text.Encoding.UTF8.GetBytes(key);
+            fixed (byte* p = name)
+            {
+                NativeDefHead* d = Native.cf_defset_find(Native.cf_defs(h), p, (nuint)name.Length);
+                return d is not null && (d->Flags & (uint)DefineFlags.Sensitive) != 0;
+            }
+        }
+        finally
+        {
+            if (held)
+            {
+                h.DangerousRelease();
+            }
+        }
+    }
+
+    /// <summary>The number as its document spells it, or as text that reads back as
+    /// it; null when the builder kept none.</summary>
+    internal string? NumberText(string key)
+    {
+        ConfigHandle h = Live();
+        bool held = false;
+        try
+        {
+            h.DangerousAddRef(ref held);
+            return Marshal.PtrToStringUTF8(Native.cf_get_number_text(h, key, IntPtr.Zero));
+        }
+        finally
+        {
+            if (held)
+            {
+                h.DangerousRelease();
+            }
+        }
     }
 
     /// <summary>As <see cref="Get{T}"/>, or false when the key has no value or

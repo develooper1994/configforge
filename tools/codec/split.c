@@ -6,6 +6,7 @@
 #include "codec.h"
 #include "edit_out.h"
 #include "edit_tree.h"
+#include "embed.h"
 #include "../out_file.h"
 #include "../say.h"
 
@@ -27,6 +28,7 @@ typedef struct sp_args {
     sp_part*    part; /* the rest, when it is asked for, is one of them */
     eo_file*    out;  /* one for each */
     size_t      n;
+    em_set      em;
     cf_bool     dry_run;
     cf_bool     overwrite;
 } sp_args;
@@ -60,7 +62,7 @@ static cf_bool sp_add(sp_args* a, char* what, cf_bool rest) {
 }
 
 /* `--to` is of the part or the rest before it. */
-static cf_bool sp_parse(int argc, char** argv, sp_args* a) {
+static cf_bool sp_parse(int argc, char** argv, sp_args* a, cf_arena* ar) {
     cf_bool options = CF_TRUE;
     int     i;
 
@@ -102,7 +104,7 @@ static cf_bool sp_parse(int argc, char** argv, sp_args* a) {
             ok    = (ok && a->as == NULL) ? CF_TRUE : CF_FALSE;
             a->as = value;
         } else {
-            return CF_FALSE;
+            ok = (em_option(&a->em, ar, arg, value) == 1) ? CF_TRUE : CF_FALSE;
         }
         if (!ok) {
             return CF_FALSE;
@@ -185,6 +187,8 @@ static int sp_apart(sp_args* a, cv_tree* t) {
         } else if (!et_take(&p->tree, t, p->node)) {
             fputs("split: out of memory\n", stderr);
             return 2;
+        } else if (!em_follow(&a->em, &p->tree, p->path)) {
+            return 2;
         } else {
             /* moved */
         }
@@ -218,7 +222,10 @@ static int sp_split(sp_args* a, cf_arena* ar) {
     if (rc != 0) {
         return rc;
     }
-    eo_depth(sp_cmd);
+    rc = em_ready(&a->em);
+    if (rc != 0) {
+        return rc;
+    }
     for (i = 0; i < a->n; ++i) {
         size_t j = 0;
 
@@ -235,9 +242,17 @@ static int sp_split(sp_args* a, cf_arena* ar) {
         tool_line(stderr, err.message);
         return rc;
     }
-    rc = sp_find(a, &t);
+    rc = em_into(&a->em, &t, CF_FALSE);
+    if (rc == 0) {
+        em_promoted(&a->em, a->out[0].codec);
+        rc = sp_find(a, &t);
+    }
     if (rc == 0) {
         rc = sp_apart(a, &t);
+    }
+    for (i = 0; rc == 0 && i < a->n; ++i) {
+        rc = em_close(&a->em, &t,
+                      (a->part[i].path != NULL) ? a->part[i].tree.root : t.root);
     }
     for (i = 0; rc == 0 && i < a->n; ++i) {
         rc = eo_make(&a->out[i], sp_cmd,
@@ -246,6 +261,7 @@ static int sp_split(sp_args* a, cf_arena* ar) {
     if (rc != 0) {
         return rc;
     }
+    em_say(&a->em);
     if (!a->dry_run) {
         return eo_publish(a->out, a->n, sp_cmd, ar);
     }
@@ -265,16 +281,17 @@ int codec_split(int argc, char** argv) {
     int          rc = 2;
 
     memset(&a, 0, sizeof a);
+    em_init(&a.em, sp_cmd);
     if (ar != NULL) {
         a.part = (sp_part*)cf_arena_calloc(ar, n * sizeof *a.part);
         a.out  = (eo_file*)cf_arena_calloc(ar, n * sizeof *a.out);
     }
     if (a.part == NULL || a.out == NULL) {
         fputs("split: out of memory\n", stderr);
-    } else if (!sp_parse(argc, argv, &a)) {
+    } else if (!sp_parse(argc, argv, &a, ar)) {
         fputs("codec: split <file> --part </path>=<file> [--to <format>]... "
               "[--rest <file> [--to <format>]] [--as <format>] [--overwrite] "
-              "[--dry-run]\n",
+              "[--dry-run] " EM_USAGE "\n",
               stderr);
     } else {
         rc = sp_split(&a, ar);

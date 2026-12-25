@@ -30,11 +30,12 @@
  * ------------------------------------------------------------------ */
 
 /* The definition of exactly that key: a list's projections are not keys a
-   relation names. */
+   relation names, nor is a member of every table in a list. */
 static const cf_def* relation_def(const cf_defset* ds, const char* key) {
     const cf_def* d = (key != NULL) ? cf_defset_find(ds, key, strlen(key)) : NULL;
 
-    return ((d != NULL) && (strcmp(d->key, key) == 0)) ? d : NULL;
+    return ((d != NULL) && (strcmp(d->key, key) == 0) && !cfi_member_key(key)) ? d
+                                                                               : NULL;
 }
 
 /* What is wrong with the shape of a relation, or NULL. */

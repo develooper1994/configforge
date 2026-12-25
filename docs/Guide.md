@@ -10,7 +10,8 @@ Internal is promised for 1.x.
 
 New to the library? Start here: five minutes from the build to a value
 and the reason it has that value, in [C](start/c.md),
-[C++](start/cpp.md), [Rust](start/rust.md) or [Python](start/python.md).
+[C++](start/cpp.md), [Rust](start/rust.md), [Python](start/python.md),
+[Go](start/go.md) or [.NET](start/dotnet.md).
 
 1. [Getting it into a build](#1-getting-it-into-a-build)
 2. [The first program](#2-the-first-program)
@@ -97,6 +98,19 @@ COMPONENTS serialize)` and `ConfigForge::configforge_serialize`, or
 conan create . --build=missing -tf packaging/conan/test_package
 vcpkg install configforge --overlay-ports=packaging/vcpkg
 ```
+
+`packaging/` holds the recipes of Homebrew, Meson, Bazel and conda-forge
+too. With Meson, copy `packaging/meson/configforge.wrap` to `subprojects/`
+and `packaging/meson/configforge/` to `subprojects/packagefiles/`, and ask
+for `dependency('configforge')`.
+
+**A device**: `python3 scripts/release/packaging.py device <dir>` writes the
+two files with a device's options in the header: JSON and CBOR, no
+operating system, one thread. With `packaging/esp-idf` or
+`packaging/platformio` beside them they are a component or a library of
+those. In Zephyr this repository is a module: name it in your manifest,
+set `CONFIG_CONFIGFORGE=y`, and see `zephyr/sample`. Another format is
+`CF_WITH_TOML=1` for the whole program, or `CONFIG_CONFIGFORGE_TOML=y`.
 
 **No build system at all**: `scripts/generate/amalgamate.py` writes
 `configforge/configforge.h` and `configforge.c`. Compile the one file
@@ -269,6 +283,30 @@ an old `address = db3.internal:6432` supplies `database.host` and
 `database.port` at its original rank; the old setting still reads as
 written. A direct setting at a higher rank wins, a failed conversion
 rejects the whole build, and split chains are not allowed.
+
+A rule that is neither a range nor a list of values is a function of the
+program's own on the definition (D-269):
+
+```c
+static cf_bool page_multiple(const cf_value* v, void* user, char* why, size_t cap) {
+    (void)user;
+    if (v->u.i % 4096 == 0) {
+        return CF_TRUE;
+    }
+    snprintf(why, cap, "%ld is not a multiple of 4096", (long)v->u.i);
+    return CF_FALSE;
+}
+
+cf_def_init(&d, CF_TYPE_INT, "cache.bytes");
+d.check = page_multiple; /* and d.check_user, which it is given */
+```
+
+It is asked last, of a value that already has the type, the range and the
+length, whichever source has it, and of the default. What it refuses is refused
+as an out-of-range value is: with the key and the place, or for the next source
+under `CF_INVALID_FALLBACK`. The reason of a `CF_SENSITIVE` key is not shown. It
+must be pure and cheap, since every reload asks it again. A rule about two keys
+is a relation, or `cf_live_options.check` over the whole.
 
 A prefix you cannot know in advance - a plugin's settings - is exempted
 from unknown-key rejection with `cf_builder_open(b, "plugins")`. A builder
@@ -688,6 +726,54 @@ finds a default an upgrade changed (CFD017). Images and
 full Report Replay are resolved bases, so reloading one does not append
 the program's defaults again.
 
+### A list of tables
+
+A definition with `*` where the index is holds in every table of the list
+(D-270):
+
+```c
+cf_builder_text(b, "upstream.*.host", NULL, CF_REQUIRED);
+cf_builder_int (b, "upstream.*.port", 80, 1, 65535, 0);
+```
+
+```toml
+[[upstream]]
+host = "10.0.0.1"
+
+[[upstream]]
+host = "10.0.0.2"
+port = 8080
+```
+
+`cf_get_int(cfg, "upstream.0.port", 0)` is 80. A table without a host is
+refused as `'upstream.1.host' is required`, and one with a `prt` as an unknown
+key, near `upstream.*.port`, where unknown keys are refused. The length is
+defined with the members, so `upstream.count` needs a definition only to say how
+many there may be: `cf_builder_int(b, "upstream.count", 1, 1, 8, 0)`. A program
+reads the tables in order with `cf_array_count` and `cf_array_key`.
+
+The whole list is that of the source that has its length: a file above another
+replaces the list, and no member of a table comes from the table of the same
+number below. A source above that one changes one member with its key,
+`--upstream.0.port=9` or `APP_UPSTREAM__0__PORT=9`. A member is one value, a
+declared list of values, or in a list of tables again, as
+`upstream.*.path.*.name`. In a schema the list is an array whose items are an
+object, with `minItems` and `maxItems`.
+
+A program that fills a struct of its own has the list as one of structs, each
+with its defaults and what it requires:
+
+| Language | The member | How many there may be |
+| -------- | ---------- | --------------------- |
+| C++ | `std::vector<Upstream>` whose struct has a `CF_FIELDS` | `(upstream, cf::in(1, 8))` |
+| Python | `upstream: list[Upstream]`, a dataclass | `Annotated[list[Upstream], cf.Range(1, 8)]` |
+| Rust | `upstream: Vec<Upstream>` in `settings!` | `= _ in 1..=8` |
+| Go | `Upstream []Upstream` | `` `cf:",min=1,max=8"` `` |
+| .NET | `List<Upstream>`, an array, an `IReadOnlyList` | `[MinLength(1), MaxLength(8)]` |
+
+Such a list is required unless it is said to be empty by itself: `cf::own`,
+`field(default_factory=list)`, `=> vec![]`, `optional`, `= []`.
+
 ### Which keys the program reads
 
 `cf_builder_track_reads(b)` makes the configuration record each key the
@@ -915,6 +1001,9 @@ a log.
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
+| Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read only, by its compiler's JSON (`cf_schema_codec`); `binary` refused by name (D-264) |
+| FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
+| Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
 | HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read only; code is refused by name (D-144) |
 | HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read only; substitutions, includes and `+=` are refused by name (D-145) |
@@ -923,7 +1012,8 @@ a log.
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
-MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol Buffers, TLV). JSON belongs to neither. An embedded build that reads only
+MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol
+Buffers, Thrift, FlatBuffers, Cap'n Proto, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
@@ -1030,7 +1120,26 @@ kept under `tag-` and its digits, as hex. A nest is a table, a tag
 flagged `CF_TLV_LIST` an array, and `CF_TLV_BER` reads BER-TLV as ISO/IEC
 7816-4 and EMV write it; `CF_TLV_DER` on it reads only DER's shortest
 forms, and `kind = CF_TLV_SIMPLE` reads ISO/IEC 7816-4's SIMPLE-TLV
-(D-147). What devices do to save bytes a `CF_TLV_FIXED` layout can say:
+(D-147).
+
+`kind = CF_TLV_KLV` reads SMPTE's KLV, as MXF files and the metadata of a
+camera's video have it. A key is 16 bytes, which an entry's `more` points
+at. The key of a set says how the elements in it are written, so the
+layout says only which there are: a local set's entries have the numbers
+of its standard, a universal set's have keys again.
+
+```c
+static const unsigned char   uas_key[16] = {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x0B, 1, 1,
+                                            0x0E, 1,    3,    1,    1,    0,    0, 0};
+static const cf_tlv_tag_more uas = CF_TLV_TAG_MORE_INIT(uas_key);
+static const cf_tlv_tag      in_uas[] = {
+    {2, "time",    CF_TLV_UINT, 8, 0, 0, NULL, 0, NULL},
+    {3, "mission", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL}};
+static const cf_tlv_tag tags[] = {
+    {0, "uas", CF_TLV_NEST, 0, 0, 0, in_uas, 2, &uas}};
+```
+
+What devices do to save bytes a `CF_TLV_FIXED` layout can say:
 
 | The device writes | The layout says |
 |---|---|
@@ -1077,6 +1186,67 @@ matters. A field that the schema does not have is refused by its number.
 Where the writer may be newer than the schema, set
 `s.unknown = CF_SCHEMA_UNKNOWN_SKIP`. The set, the structure and the codec
 are yours and must outlive the configurations read with them.
+
+### A Thrift struct
+
+The same function, with what Thrift's compiler writes as JSON for a schema
+(D-264):
+
+```sh
+thrift --gen json:merge settings.thrift     # gen-json/settings.json
+```
+
+```c
+s.kind = CF_SCHEMA_THRIFT_COMPACT;    s.name = "settings"; /* or _BINARY */
+s.bytes = json;                       s.n = json_n;  /* settings.json */
+s.message = "Settings";               /* the struct that a file is */
+cf_schema_codec(&settings, &s, &err);
+```
+
+The file is one struct, as the serializers of Thrift's libraries write it,
+and the bytes do not say in which protocol: you do. `merge` puts the types
+of included files in the JSON too. The keys, a field that is absent and
+one that the schema does not have are as for Protocol Buffers.
+
+### A FlatBuffers table
+
+By the binary schema that FlatBuffers' compiler writes (D-265):
+
+```sh
+flatc --binary --schema settings.fbs     # settings.bfbs
+```
+
+```c
+s.kind = CF_SCHEMA_FLATBUFFERS;       s.name = "settings";
+s.bytes = bfbs;                       s.n = bfbs_n;
+s.message = "acme.Settings";          /* the table, with its namespace */
+cf_schema_codec(&settings, &s, &err);
+```
+
+A writer leaves a scalar out when it has the schema's default, so give
+the same defaults in your contract, or declare the field `= null` in the
+schema where the difference matters. A union is two keys, `shape_type` and
+`shape`. When the schema has a `file_identifier`, a file without it is
+refused.
+
+### A Cap'n Proto message
+
+By the schema as Cap'n Proto's compiler hands it to its plugins (D-266):
+
+```sh
+capnp compile -o- settings.capnp > settings.bin
+```
+
+```c
+s.kind = CF_SCHEMA_CAPNP;             s.name = "settings";
+s.bytes = compiled;                   s.n = compiled_n;
+s.message = "Settings";               /* the struct; Outer.Inner for one inside */
+cf_schema_codec(&settings, &s, &err);
+```
+
+`CF_SCHEMA_CAPNP_PACKED` reads packed messages by the same schema. A
+number that has the schema's default is not there, as in FlatBuffers. The
+member of a union that is set is a key like the others.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,
@@ -1619,6 +1789,29 @@ the same bytes on every run; two with the same content and another order of
 keys do not. A digest of the file is a digest of that file, and
 `cf_fingerprint` is the one of the content.
 
+### A file with names that are no keys
+
+A key has small letters, digits, `_` and `-`. The file of another program may
+have `Label` or `creation date`, and is refused. Ask for its names to be made
+into keys:
+
+```c
+cf_builder_file(b, "launchd", CF_RANK_SYS_FILE, "job.plist", NULL, CF_FOLD_NAMES);
+```
+
+There is one rule: a letter A to Z is a small one, and what a key cannot have is
+`_`, one for as many as stand together. `Label` is `label`, `creation date` is
+`creation_date`, `Size (MB)` is `size_mb_`; `ServerPort` is `serverport`, for
+where a word begins is not guessed. A dot is between two tables, as it is
+without the flag.
+
+Two names of one table that are one key are refused, with both and where each
+is: `job.plist:3:5: 'Label' is the key 'label', and so is 'label' at
+job.plist:9:5`. For a table the place is its first value's. The flag is for a
+file, a document in memory and a drop-in directory, each for itself, and what a
+file includes is read by the file's rule. An overrides file cannot have it: its
+names are written back as they are.
+
 ### Reading a large file
 
 A file source is read whole, and its bytes are given back when its keys have
@@ -2086,7 +2279,8 @@ e = cf_docedit_open("app.json5", NULL, &o, &err);
 
 From a shell the same is `configforge codec set`, `unset` and `uncomment`, and
 `configforge combine`, `split` and `patch` merge documents, take one apart and
-make a list of changes to one
+make a list of changes to one; `select` and `redact` write a copy with only some
+of its values, or without its secrets
 ([Tools.md](Tools.md)).
 
 ### Reloading, in the mode the operators chose
@@ -2527,6 +2721,185 @@ SQL with a manifest that says which file, table and columns each name
 stands for. [Tools](Tools.md#configforge-query) has the rest, and the
 subset of SQL the tool takes.
 
+### Recipes
+
+Three joints of a setup belong to another tool, and the library has no code
+for them: the [fingerprint](#which-configuration-was-it) as a resource
+attribute, a reload as a log record, a rule about a report. These are the
+lines that join them, each run by the suite.
+
+**A reload as an OpenTelemetry log record.** `cf_live` gives every reload's
+events to a function of the program's. `otel_log_emit` stands for the call of
+your SDK (`examples/c/recipe_otel.c` prints the record as JSON):
+
+<!-- from examples/c/recipe_otel.c start:1 -->
+```c
+/* DEBUG, INFO, WARN and ERROR of OpenTelemetry's severity numbers. */
+static int severity_of(cf_log_level level) {
+    switch (level) {
+    case CF_LOG_DEBUG:
+        return 5;
+    case CF_LOG_INFO:
+        return 9;
+    case CF_LOG_WARN:
+        return 13;
+    case CF_LOG_ERROR:
+    default:
+        return 17;
+    }
+}
+
+static void to_otel(void* user, const cf_log_event* e) {
+    attribute a[5];
+    char      fingerprint[32];
+    unsigned  n = 0;
+
+    (void)user;
+    a[n].key     = "configforge.event";
+    a[n++].value = e->event;
+    if (e->key != NULL) {
+        a[n].key     = "configforge.key";
+        a[n++].value = e->key;
+    }
+    if (e->source != NULL) {
+        a[n].key     = "configforge.source";
+        a[n++].value = e->source;
+    }
+    if (e->code != CF_OK) {
+        a[n].key     = "configforge.code";
+        a[n++].value = cf_code_name(e->code);
+    }
+    if (e->fingerprint != 0) { /* the snapshot readers have now */
+        cf_fingerprint_format(e->fingerprint, fingerprint, sizeof fingerprint);
+        a[n].key     = "configforge.fingerprint";
+        a[n++].value = fingerprint;
+    }
+    otel_log_emit(severity_of(e->level), e->message, a, n);
+}
+
+static cf_live* open_live(cf_live_build_fn build, cf_error* err) {
+    cf_live_options o = CF_LIVE_OPTIONS_INIT;
+
+    o.mode    = CF_LIVE_AUTO;
+    o.build   = build;
+    o.log     = to_otel;
+    o.log_min = CF_LOG_DEBUG; /* a record for each key that changed too */
+    return cf_live_open_with(&o, err);
+}
+```
+
+A value is in none of them: the message of a key that changed is "changed",
+and a refused value is shown only for a key that is not sensitive. Keep
+`log_min` at `CF_LOG_INFO` for one record a reload.
+
+**A rule about production, on a report.** Where each value came from is in
+the report, so a rule about it needs nothing of the program: a value-blind
+report (`cf_report`, `CF_REPORT_BLIND`) goes to the policy engine that holds
+the other rules. `examples/c/recipe_report.c` writes one. In Rego, for OPA:
+
+<!-- from examples/recipes/report.rego start:1 -->
+```rego
+package configforge
+
+# A source by the name a key's report gives it.
+kind(name) := k if {
+	some s in input.sources
+	s.name == name
+	k := s.kind
+}
+
+# The candidate that won, of a key that has a value.
+winner(entry) := c if {
+	some c in entry.candidates
+	c.present
+	c.source == entry.selected.source
+}
+
+deny contains msg if {
+	some key, entry in input.keys
+	entry.definition.sensitive
+	kind(entry.selected.source) in {"file", "document"}
+	msg := sprintf("%s: a secret set in a file, at %s", [key, winner(entry).at])
+}
+
+deny contains msg if {
+	input.profile == "prod"
+	port := winner(input.keys["server.port"]).value
+	port < 1024
+	msg := sprintf("server.port: %d needs root", [port])
+}
+
+deny contains msg if {
+	input.profile == "prod"
+	some key, entry in input.keys
+	kind(entry.selected.source) == "cli"
+	msg := sprintf("%s: set on the command line, at %s", [key, winner(entry).at])
+}
+
+# A report this policy cannot read is not a report it allows.
+deny contains "not a configuration report of schema 1" if {
+	object.get(input, "configforge_report", null) != 1
+}
+
+deny contains "server.port: no value to judge" if {
+	not winner(input.keys["server.port"]).value
+}
+```
+
+```sh
+opa eval --format raw --input report.json --data report.rego data.configforge.deny
+```
+
+The same three rules in CUE:
+
+<!-- from examples/recipes/report.cue start:1 -->
+```cue
+package configforge
+
+#Report: {
+	configforge_report: 1
+	profile:            string
+	sources:            [...{name!: string, kind!: string, ...}]
+	keys: "server.port": _
+	keys: [string]: {
+		definition: {sensitive: bool, ...}
+		candidates: [...]
+		selected:   {source: string, ...} | null
+		...
+	}
+
+	// The kind of a source by the name a key's report gives it.
+	let kinds = {for s in sources {(s.name): s.kind}}
+
+	keys: {
+		for key, entry in keys if entry.selected != null {
+			let kind = kinds[entry.selected.source]
+			if entry.definition.sensitive if kind == "file" || kind == "document" {
+				(key): error("a secret set in a file")
+			}
+			if profile == "prod" if kind == "cli" {
+				(key): error("set on the command line")
+			}
+			if profile == "prod" if key == "server.port" {
+				for c in entry.candidates if c.present if c.source == entry.selected.source if c.value < 1024 {
+					(key): error("needs root")
+				}
+			}
+		}
+	}
+	...
+}
+```
+
+```sh
+cue vet -c -d '#Report' report.cue report.json
+```
+
+Both name every key that breaks a rule. A rule about files that are not
+running yet reads a predicted report (`configforge gen check --report`,
+above). `ctest -R recipes` tries the rules with `opa` and `cue` where they are
+installed.
+
 ## 12. Small targets
 
 Everything above works with no heap. Hand the builder a buffer:
@@ -2642,7 +3015,8 @@ A member is a bool, any integer (at least its type's range holds), a
 float or a double, a `std::string`, an enumeration with `CF_ENUM`, a
 `std::chrono::duration`, a type made from a `std::string` as
 `std::filesystem::path` is - what its constructor throws is the refusal,
-with the file and the line - or a `std::vector` or `std::optional` of one.
+with the file and the line - or a `std::vector` or `std::optional` of one,
+or a `std::vector` of a struct, which is a list of tables.
 
 `load` throws `cf::Refused`, which is a `cf::Error` and a
 `std::exception`. `cf::try_load(s, err, "myapp", argc, argv)` is false
@@ -2899,12 +3273,17 @@ class Settings:
 settings = cf.load(Settings, app="myapp")       # settings.server.port
 ```
 
+`cf.Check(fn)` beside the `Range` is a rule of the program's own, given the
+value as the field has it: it raises `ValueError` with the reason, or returns
+`False`, and the refusal has the key and the place.
+
 A field's name is its key, its default the default, and a nested dataclass
 a section (`server.port`). A field without a default is required, and an
 `Optional` one is `None` when unset. A field is a `bool`, `int`, `float` or
 `str`; a `Literal` of texts or an `Enum` (its values when they are texts,
 its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
-written `1h30m`; or a `list` of one of them. The library checks all of it,
+written `1h30m`; or a `list` of one of them, or of a dataclass, which is a
+list of tables. The library checks all of it,
 so a refusal has the key and the place it always had, and a type the
 contract cannot hold is a `TypeError` that names the field. `load` reads
 the command line, the environment and the defaults, and refuses a key the
@@ -2980,7 +3359,7 @@ the `default` tag's, or the value the struct already has when that is
 not zero; a field with neither is required, a pointer is nil and an
 `optional` one stays as it is. A field is a bool, a number (at least its
 type's range holds), a string, a `time.Duration`, a type with
-`UnmarshalText`, or a slice of one.
+`UnmarshalText`, or a slice of one or of a struct (a list of tables).
 
 `LoadFrom(&s, builder)` takes files and other sources.
 `builder.DefineStruct(&s)` and `cfg.Fill(&s)` are its two halves, for a

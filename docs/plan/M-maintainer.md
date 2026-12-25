@@ -65,7 +65,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-1
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (fdc400e4)
 * **decided**:
   * The example is `examples/go/main.go`, package `main`, importing the module by a `replace` in `examples/go/go.mod` (`replace github.com/develooper1994/configforge/bindings/go => ../../bindings/go`). It prints exactly the lines of `examples/python`'s first example (find it: `ls examples/python`; the expected text is in `examples/expect.cmake`), so one expectation file serves both: add a `go.example` test beside the Python one in `examples/CMakeLists.txt` using `expect.cmake`'s helper the way the Rust example does (`examples/rust/CMakeLists.txt:60-95`).
   * The CI job is `go` in `.github/workflows/ci.yml`, a matrix `ubuntu-26.04`, `macos-latest` (the job names used by the existing macOS job at `.github/workflows/ci.yml:137`: copy its `runs-on`), `windows-latest`; steps: checkout (the same pinned action line as `.github/workflows/ci.yml:33`'s job uses), `actions/setup-go` pinned by commit as the file's other actions are (`.github/workflows/ci.yml:35`'s form: SHA and `# vN` comment), Go `1.21` and `stable`, then `cd bindings/go && go vet ./... && go test -race ./...` and `cd examples/go && go run .` compared with `examples/expect.cmake`'s text through `cmake -P`. Windows runs `go test` with `CC=gcc` from the runner's MinGW; if `go test -race` is unsupported there, run without `-race` on Windows only.
@@ -118,7 +118,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-3
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (fdc400e4)
 * **decided**:
   * The example is `examples/dotnet/Program.cs` (`net8.0` console, a `ProjectReference` to `ConfigForge.csproj`) printing the same lines as `examples/go` (M-2), the expectation being `examples/expect.cmake`'s; test name `dotnet.example` in `examples/CMakeLists.txt`.
   * The job `dotnet` in `.github/workflows/ci.yml`, matrix as M-2's; steps: checkout, `actions/setup-dotnet` pinned by commit with `dotnet-version: 8.0.x`, `cmake --preset default -DBUILD_SHARED_LIBS=ON` (the shared build `.github/workflows/ci.yml:80`'s `shared` job already makes: copy its configure line), `cmake --build`, then `CONFIGFORGE_NATIVE_DIR=<build dir> dotnet test bindings/dotnet/ConfigForge.Tests` and `dotnet run --project examples/dotnet`.
@@ -644,7 +644,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: nothing (the jobs skip until the registry set-up card is done)
 * **size**: large
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (044e8a1b)
 * **decided**:
   * **Decided: the crate's registry token.** crates.io's trusted publishing exists (via `rust-lang/crates-io-auth-action`); a token in a repository secret does not need it. (a) Trusted publishing only, no secret. (b) A `CARGO_REGISTRY_TOKEN` secret, `cargo publish --locked`. **Chosen: ()**, as the Roadmap's "so no token is kept in the repository" says; written for (a). Under (b) the job reads the secret and the registry set-up card changes. Rejected: (b) a `CARGO_REGISTRY_TOKEN` secret, because the Roadmap keeps no token in the repository.
   * **Skipping**: each job has `if: startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_PYPI == 'true'` (and `PUBLISH_CRATES`): repository variables the maintainer sets in M-23-m. With them unset the job is skipped and the release is as it was.
@@ -702,7 +702,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-22; M-23-m (nothing to install before it); M-25-m for the vcpkg job only (that job stays disabled until the port is merged upstream)
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (044e8a1b)
 * **decided**:
   * `.github/workflows/registries.yml`, `on: workflow_run` of `release` (types `completed`, conclusion success) and `schedule` (weekly) and `workflow_dispatch` with an input `version` (default: the latest GitHub release's tag: `gh release view --json tagName`).
   * Job `pip` (matrix `ubuntu-26.04`, `macos-latest`, `windows-latest`): `python -m venv v && v/bin/pip install configforge==$VERSION` (retrying up to 10 times a minute apart: the index lags a publish), then `python -c "import configforge as cf; print(cf.version())"` equals `$VERSION` (the binding's `version`, `__init__.py`'s `__all__`).
@@ -755,7 +755,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (044e8a1b)
 * **decided**:
   * `cibuildwheel` (pinned by commit, version 2.x: the `pypa/cibuildwheel` action) in a `wheels` job of `release.yml`, matrix `ubuntu-26.04`, `ubuntu-24.04-arm`, `macos-13`, `macos-latest`, `windows-latest`. Configured in `pyproject.toml` `[tool.cibuildwheel]`: `build = "cp38-*"` (one wheel per platform: `wheel.py-api = "py3"` is already set, `pyproject.toml:26`; the wheel is tagged `py3-none-<platform>`), `skip = "*-musllinux_aarch64"` only if the aarch64 musl image is unavailable, `test-command = "python -I {project}/tests/python/test_package.py"`, `test-requires = ""`. The wheel's shared library is built by scikit-build-core from the CMake project (as today).
   * The wheels are uploaded as artifacts into `dist/`, so they are checksummed and attested with the rest (`release.yml:210-224`), and `publish-pypi` takes them from `dist/`.
@@ -780,7 +780,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-22 (the pattern)
 * **size**: large (split into M-27a Meson, M-27b Bazel, M-27c conda if the diff passes ~600 lines)
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (a00454f3)
 * **decided**:
   * **Meson**: `packaging/meson/meson.build` (a `project('configforge', 'c', version: <the version>, meson_version: '>=0.57')` that builds the library's sources as the CMake does: the amalgamation `scripts/generate/amalgamate.py` makes is the one source list, so the file lists `configforge.c` and installs `configforge.h`, with `declare_dependency` as `configforge_dep` and a `pkg-config` file) and `packaging/meson/configforge.wrap` as a WrapDB `[wrap-file]` (`source_url` the release's amalgamation archive `configforge-<v>-amalgamation.tar.gz`, `source_hash` its SHA-256, `patch_directory = configforge`, `[provide] configforge = configforge_dep`). CI job `meson`: `pip install meson ninja`, a scratch project that `subproject('configforge')`s from the wrap and compiles `tests/consumer/consumer.c`.
   * **Bazel**: `packaging/bazel/MODULE.bazel` (`module(name = "configforge", version = <the version>)`), `BUILD.bazel` (a `cc_library` from the amalgamation with `hdrs`, `includes`), `presubmit.yml`, `source.json` (URL and `integrity` the SRI of the release's archive) in the BCR's layout `modules/configforge/<version>/`. CI job `bazel`: `bazel build //... ` in a scratch module that `bazel_dep(name = "configforge")` with `local_path_override` to `packaging/bazel`.
@@ -806,7 +806,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-27 (`scripts/release/packaging.py` fills their versions)
 * **size**: medium
 * **version**: 2.6.0
-* **status**: open
+* **status**: done (a00454f3)
 * **decided**:
   * `idf_component.yml` at the root: `version` (filled), `description`, `url`, `license: Zlib`, `dependencies: { idf: ">=5.0" }`, `targets` omitted (all); `CMakeLists.txt`-side: `packaging/esp-idf/CMakeLists.txt` with `idf_component_register(SRCS "configforge.c" INCLUDE_DIRS ".")` over the amalgamation (the component's tree is a generated directory `packaging/esp-idf/` made by `scripts/release/packaging.py --esp-idf <dir>`: not committed, so the component has one source of truth).
   * `library.json`: `name`, `version`, `description`, `repository`, `license`, `frameworks: "*"`, `platforms: "*"`, `build: { srcDir: "native", includeDir: "native" }` over the same generated tree; a PlatformIO job runs `pio pkg pack` and `pio test` is not run (hardware).

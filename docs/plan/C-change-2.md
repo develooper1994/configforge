@@ -706,3 +706,54 @@ Shared by every card here:
 * **Organiser's answers**:
   * Written from C-10b's answer of 2026-11-26 (`unix:` only; `http://` and `tcp:` are C-10d-m). Opened on 2026-11-27 at 2.1.0 (C-10b's version): built now, not on request. The fixed 10 seconds and 16 MiB of C-10b become the defaults of two options, so no call without a flag changes (the maintainer's standing approval, 2026-11-27).
   * Windows (2026-12-10, Claude, stacked on C-10c-m): `pull_network` there is the POSIX one with Winsock's calls: `getaddrinfo`, the same `pull_private` check, a connect made non-blocking for the connect alone and waited on with `WSAPoll` against the one deadline, then `SO_ERROR`; the socket is blocking again before the request, whose writes and reads bound their own waits. `doctor.pull.tcp` runs there with every case of POSIX; the IPv6 listener is `::1` set byte by byte, since `in6addr_loopback` is a symbol of `ws2_32` the test would need to link by name. Three test-side differences there: captures are compared with their CRLF read as LF (Doctor's streams are in text mode); the `--timeout 1` IDLE case targets `127.0.0.1`, not `localhost`, since Windows spends about 2 s on a refused `::1` before trying the next address (the deadline shared by the addresses is the card's rule, so Doctor is right to give up); the Windows command line quotes the target, one of which holds a space.
+
+<a id="c-49"></a>
+## C-49 - A program's own check in the contract
+
+* **id**: C-49
+* **goal**: `cf_def.check`: a function that is asked about each value of a key where its range is, and refuses with the key and the place.
+* **why**: A rule that is neither a range nor a list of values is checked after the build today, without the place, the fallback or the refusal of a reload.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.6.0
+* **status**: done (b4379a2c)
+* **decided**: D-269.
+* **files**: `cf_define.h`, `define.c`, `validate.c`, `keyspace.c`, `lib/config/tests/test_check.c`, the Python and Rust bindings, `docs/Guide.md`, `docs/Doctor.md`
+* **steps**: The test first; the member and its size; the question at the end of `validate_value` and of a default's check; the bindings.
+* **accept**: ACCEPT; `unit.test_check` fails with the question taken out of `validate_value`.
+* **stop if**: The function would have to be asked with a lock held, or twice for one value of a build.
+* **docs**: `docs/Guide.md`, the decision, `CHANGELOG.md`; the Roadmap's item moves to `docs/Done.md`.
+
+<a id="c-50"></a>
+## C-50 - A contract for a table in a list
+
+* **id**: C-50
+* **goal**: Definitions for the members of each element of a list of tables: `upstream.*.host`.
+* **why**: Such a list is under an open prefix today, where nothing is checked, or a list of texts that the program reads itself.
+* **needs**: nothing
+* **size**: large
+* **version**: 2.6.0
+* **status**: done (6e12d8d7)
+* **decided**: D-270.
+* **files**: `cf_define.h`, `define.c`, `validate.c`, `lib/config/tests`, `docs/Guide.md`
+* **steps**: Written when the card opens.
+* **accept**: ACCEPT; a member's type, range, default, required and an unknown member are each refused or filled in at the element's place.
+* **stop if**: A key with an asterisk can be met by a program that has no such list.
+* **docs**: `docs/Guide.md`, the decision, `CHANGELOG.md`; the Roadmap's item moves to `docs/Done.md`.
+
+<a id="c-51"></a>
+## C-51 - Names that are no keys, folded where a source asks
+
+* **id**: C-51
+* **goal**: A source's flag folds names such as `Label` and `creation date` into keys by one rule; two that fold to one are refused.
+* **why**: A file of another program has names that D-06 does not have as keys, and the configuration refuses the whole file.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.6.0
+* **status**: done (2432045a)
+* **decided**: D-271.
+* **files**: `lib/config/src/source`, `lib/config/tests`, `docs/Guide.md`
+* **steps**: Written when the card opens.
+* **accept**: ACCEPT; a file with `Label` and `label` is refused with both places.
+* **stop if**: The fold would have to run for a source that does not ask.
+* **docs**: `docs/Guide.md`, the decision, `CHANGELOG.md`; the Roadmap's item moves to `docs/Done.md`.

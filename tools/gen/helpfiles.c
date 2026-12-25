@@ -26,6 +26,18 @@ static void roff(FILE* out, const char* s, size_t n, cf_bool line_start,
     }
 }
 
+/* A key as a person types it: the "*" of a table in a list is a number. */
+static void roff_key(FILE* out, const char* key) {
+    const char* star = strchr(key, '*');
+
+    for (; star != NULL; star = strchr(key, '*')) {
+        roff(out, key, (size_t)(star - key), CF_FALSE, CF_FALSE);
+        fputs("<n>", out);
+        key = star + 1;
+    }
+    roff(out, key, strlen(key), CF_FALSE, CF_FALSE);
+}
+
 static void indent(FILE* out, size_t depth) {
     for (; depth != 0; --depth) {
         fputs("  ", out);
@@ -214,7 +226,7 @@ static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
     if (map != NULL && cf_keymap_from_key(map, d->key, strlen(d->key), CF_FALSE, env,
                                           sizeof env) != 0) {
         fact(out, &any, "Environment ");
-        roff(out, env, strlen(env), CF_FALSE, CF_FALSE);
+        roff_key(out, env);
     }
     if ((d->flags & CF_SENSITIVE) != 0) {
         fact(out, &any, "Sensitive");
@@ -240,7 +252,7 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
         const cf_def* d = cf_defset_at(ds, i);
 
         fputs(".TP\n.B \\-\\-", out);
-        roff(out, d->key, strlen(d->key), CF_FALSE, CF_FALSE);
+        roff_key(out, d->key);
         if (d->type != CF_TYPE_BOOL) {
             const char* type = cf_type_name(d->type);
 
@@ -331,6 +343,55 @@ static void sample_key(FILE* out, const cf_def* d, const char* key, help_format 
     fputc('\n', out);
 }
 
+/* The tables of a list are shown as one, and commented out: no table is a
+   default. */
+static cf_bool in_table(const cf_def* d) {
+    return strchr(d->key, '*') != NULL;
+}
+
+/* A member's lines, "# " before each, which leaves the sample of its table
+   when it is taken away. `dash` is where a table begins in YAML. */
+static void sample_member(FILE* out, const cf_def* d, const char* key, help_format fmt,
+                          size_t depth, cf_bool dash) {
+    const char* s = d->description;
+
+    while (s != NULL && *s != '\0') {
+        const char*  end = strchr(s, '\n');
+        const size_t n   = (end != NULL) ? (size_t)(end - s) : strlen(s);
+
+        fputs("# ", out);
+        indent(out, depth);
+        fprintf(out, "# %.*s\n", (int)n, s);
+        s = (end != NULL) ? end + 1 : NULL;
+    }
+    if (!d->has_default && (d->flags & CF_REQUIRED) != 0) {
+        fputs("# ", out);
+        indent(out, depth);
+        fputs("# Required.\n", out);
+    }
+    fputs("# ", out);
+    if (dash) {
+        indent(out, depth - 1u);
+        fputs("- ", out);
+    } else {
+        indent(out, depth);
+    }
+    if (fmt == HELP_YAML) {
+        yaml_text(out, key, strlen(key));
+        fputs(": ", out);
+    } else {
+        fprintf(out, "%s = ", key);
+    }
+    if (!active(d)) {
+        placeholder(out, d);
+    } else if (d->list_mode != CF_LIST_NONE) {
+        inline_list(out, d, fmt);
+    } else {
+        value(out, &d->default_value, fmt);
+    }
+    fputc('\n', out);
+}
+
 static size_t parent_length(const char* key) {
     const char* dot = strrchr(key, '.');
 
@@ -362,6 +423,71 @@ static void sample_roots(FILE* out, const cf_defset* ds, help_format fmt,
     }
 }
 
+/* The length of `key` up to its star `level`, or 0 when it has fewer. */
+static size_t star_length(const char* key, size_t level) {
+    const char* p = key;
+
+    for (;;) {
+        p = strchr(p, '*');
+        if (p == NULL) {
+            return 0;
+        }
+        ++p;
+        if (--level == 0) {
+            return (size_t)(p - key);
+        }
+    }
+}
+
+/* "[[up]]" and "[[up.path]]", an outer list's before those in it; what is in
+   a table of a table is written as a dotted key. */
+static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
+    const size_t n     = cf_defset_count(ds);
+    size_t       level = 1;
+    cf_bool      any   = CF_TRUE;
+
+    for (; any; ++level) {
+        size_t i;
+
+        any = CF_FALSE;
+        for (i = 0; i < n; ++i) {
+            const char*  key = cf_defset_at(ds, i)->key;
+            const size_t len = star_length(key, level);
+            size_t       j   = 0;
+            size_t       k;
+
+            if (len == 0) {
+                continue;
+            }
+            any = CF_TRUE;
+            while (j < i && !under(cf_defset_at(ds, j)->key, key, len)) {
+                ++j;
+            }
+            if (j < i) {
+                continue; /* written with that one */
+            }
+            gap(out, first);
+            fputs("# [[", out);
+            for (k = 0; k + 2u < len; ++k) {
+                if (key[k] == '.' && key[k + 1u] == '*') {
+                    ++k;
+                } else {
+                    fputc(key[k], out);
+                }
+            }
+            fputs("]]\n", out);
+            for (j = i; j < n; ++j) {
+                const cf_def* d = cf_defset_at(ds, j);
+
+                if (under(d->key, key, len) && star_length(d->key, level + 1u) == 0 &&
+                    !cfi_table_length(ds, d)) {
+                    sample_member(out, d, d->key + len + 1, HELP_TOML, 0, CF_FALSE);
+                }
+            }
+        }
+    }
+}
+
 int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
                     const char* name, const gen_lang* self) {
     cf_bool first = CF_TRUE;
@@ -376,7 +502,8 @@ int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
         size_t      len = parent_length(key);
         size_t      j;
 
-        if (len == 0) {
+        if (len == 0 || in_table(cf_defset_at(ds, i)) ||
+            cfi_table_length(ds, cf_defset_at(ds, i))) {
             continue;
         }
         for (j = i; j > 0; --j) {
@@ -404,17 +531,31 @@ int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
             }
         }
     }
+    sample_toml_tables(out, ds, &first);
     return 0;
 }
 
 static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* key,
-                        const char* segment, const char* end, size_t depth) {
+                        const char* segment, const char* end, size_t depth,
+                        cf_bool dash) {
     size_t  len = (size_t)(end - key);
     cf_bool set = CF_FALSE;
 
+    if (memchr(key, '*', len) != NULL || strncmp(end, ".*", 2) == 0) {
+        fputs("# ", out);
+        if (dash) {
+            indent(out, depth - 1u);
+            fputs("- ", out);
+        } else {
+            indent(out, depth);
+        }
+        yaml_text(out, segment, (size_t)(end - segment));
+        fputs(":\n", out);
+        return;
+    }
     indent(out, depth);
     for (; i < cf_defset_count(ds) && under(cf_defset_at(ds, i)->key, key, len); ++i) {
-        if (active(cf_defset_at(ds, i))) {
+        if (active(cf_defset_at(ds, i)) && !in_table(cf_defset_at(ds, i))) {
             set = CF_TRUE;
             break;
         }
@@ -442,19 +583,29 @@ int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
         const char*   segment = d->key;
         const char*   end     = strchr(segment, '.');
         size_t        depth   = 0;
+        cf_bool       dash    = CF_FALSE;
 
-        if (end == NULL) {
+        if (end == NULL || cfi_table_length(ds, d)) {
             continue;
         }
         gap(out, &first);
         for (; end != NULL; end = strchr(segment, '.')) {
             if (!under(prior, d->key, (size_t)(end - d->key))) {
-                yaml_parent(out, ds, i, d->key, segment, end, depth);
+                if (*segment == '*') {
+                    dash = CF_TRUE; /* on the line of its first member */
+                } else {
+                    yaml_parent(out, ds, i, d->key, segment, end, depth, dash);
+                    dash = CF_FALSE;
+                }
             }
             ++depth;
             segment = end + 1;
         }
-        sample_key(out, d, segment, HELP_YAML, depth);
+        if (in_table(d)) {
+            sample_member(out, d, segment, HELP_YAML, depth, dash);
+        } else {
+            sample_key(out, d, segment, HELP_YAML, depth);
+        }
         prior = d->key;
     }
     return 0;

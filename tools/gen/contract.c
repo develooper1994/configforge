@@ -1084,9 +1084,10 @@ typedef struct cx_key {
     const char*   rest;  /* the key past its top segment: the field's text */
     size_t        table; /* the struct it is in, or CX_TOP */
     size_t        next;  /* the next key of its struct, or CX_TOP */
-    int           skip;  /* 0 a field, 1 a list, 2 a type C++ does not read */
-    char          full[GEN_NAME_MAX];
-    char          field[GEN_NAME_MAX];
+    int           skip;  /* 0 a field, 1 a list, 2 a type C++ does not read,
+                            3 a member of a list's tables */
+    char full[GEN_NAME_MAX];
+    char field[GEN_NAME_MAX];
 } cx_key;
 
 typedef struct cx_model {
@@ -1197,7 +1198,9 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
         k->rest = (dot != NULL) ? dot + 1 : key;
         gen_ident(k->full, key, strlen(key), m->lang);
         gen_ident(k->field, k->rest, strlen(k->rest), m->lang);
-        k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1 : 0;
+        k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1
+                  : (strchr(key, '*') != NULL)        ? 3
+                                                      : 0;
         if (k->skip == 0 && cx_type(k->def->type) == NULL) {
             k->skip = 2;
         }
@@ -1402,6 +1405,9 @@ static void cx_member(FILE* out, const cx_key* k) {
         fprintf(out,
                 "    /* %s: a list; its elements are %s.0, %s.1, ... and %s.count */\n",
                 k->rest, key, key, key);
+    } else if (k->skip == 3) {
+        fprintf(out, "    /* %s: in each table of a list, whose number is the * */\n",
+                k->rest);
     } else if (k->skip == 2) {
         fprintf(out, "    /* %s: a type C++ does not read */\n", k->rest);
     } else {
@@ -1725,7 +1731,8 @@ static void rs_default(FILE* out, const cf_def* d) {
 }
 
 /* What the writer knows of each key: a field of the struct and a constant
-   (skip 0), a list (1), or a type Rust does not read (2). */
+   (skip 0), a list (1), a type Rust does not read (2), or a member of a
+   list's tables (3). */
 typedef struct rs_key {
     const cf_def* def;
     int           skip;
@@ -1744,6 +1751,8 @@ static void rs_shape(rs_key* keys, size_t n, const cf_defset* ds,
         k->def = cf_defset_at(ds, i);
         if (k->def->list_mode != CF_LIST_NONE) {
             k->skip = 1;
+        } else if (strchr(k->def->key, '*') != NULL) {
+            k->skip = 3;
         } else {
             k->skip = (rs_type(k->def->type) == NULL) ? 2 : 0;
         }
@@ -1850,6 +1859,9 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n) {
             fprintf(out,
                     "// %s: a list; its elements are %s.0, %s.1, ... and %s.count\n",
                     k->def->key, k->def->key, k->def->key, k->def->key);
+        } else if (k->skip == 3) {
+            fprintf(out, "// %s: in each table of a list, whose number is the *\n",
+                    k->def->key);
         } else if (k->skip == 2) {
             fprintf(out, "// %s: %s\n", k->def->key,
                     (k->def->type == CF_TYPE_REAL)
@@ -2163,6 +2175,11 @@ static void py_member(FILE* out, const cx_key* k) {
         fprintf(out,
                 "    # %s: a list; its elements are %s.0, %s.1, ... and %s.count\n",
                 k->rest, d->key, d->key, d->key);
+        return;
+    }
+    if (k->skip == 3) {
+        fprintf(out, "    # %s: in each table of a list, whose number is the *\n",
+                k->rest);
         return;
     }
     if (k->skip == 2) {

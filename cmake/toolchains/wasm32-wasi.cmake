@@ -4,7 +4,7 @@
 #   cmake -S . -B build-wasm --toolchain cmake/toolchains/wasm32-wasi.cmake
 #
 # clang's own wasm32 target and wasi-libc's sysroot - in Ubuntu,
-# clang, lld, wasi-libc and libclang-rt-18-dev-wasm32. Single-threaded
+# clang, lld, wasi-libc and libclang-rt-21-dev-wasm32. Single-threaded
 # (WASI preview 1 has no threads) and without a change handle (it has no
 # file notification either): cf_changed still works, by polling. Tests
 # run under Node's WASI, through scripts/check/wasi_run.js.

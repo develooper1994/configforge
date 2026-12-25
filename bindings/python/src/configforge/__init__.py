@@ -20,6 +20,7 @@ from ._config import (
     COMPRESSED_GZIP,
     COMPRESSED_NONE,
     COMPRESSED_ZSTD,
+    FOLD_NAMES,
     OPTIONAL,
     STREAM,
     TRUSTED_DIR,
@@ -35,13 +36,14 @@ from ._config import (
 from ._edit import Edit, edit
 from ._live import Live, Mode, Reload, Status
 from ._native import lib as _lib
-from ._settings import Doc, Range, Secret, define, load, read, section, setting
+from ._settings import Check, Doc, Range, Secret, define, load, read, section, setting
 
 __all__ = [
     "ANY_WRITER",
     "COMPRESSED_GZIP",
     "COMPRESSED_NONE",
     "COMPRESSED_ZSTD",
+    "FOLD_NAMES",
     "OPTIONAL",
     "STREAM",
     "TRUSTED_DIR",
@@ -49,6 +51,7 @@ __all__ = [
     "UNKNOWN_REJECT",
     "UNKNOWN_WARN",
     "Builder",
+    "Check",
     "Config",
     "Doc",
     "Edit",
@@ -71,7 +74,7 @@ __all__ = [
     "version",
 ]
 
-__version__ = "2.5.0"
+__version__ = "2.6.0"
 
 
 def version() -> str:

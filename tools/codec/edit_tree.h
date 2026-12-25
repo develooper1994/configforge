@@ -43,6 +43,13 @@ cf_bool et_merge_add(et_merge* m, const cv_tree* from);
 
 /* The value at `path` in `t`: 0 with *out set, else 2 with why in `err`. */
 int et_find(const cv_tree* t, const char* path, cv_node** out, cf_error* err);
+/* Whether `a` and `b`, both in `t`'s member table, are equal and of one type: a table's
+   members in any order, an array's in theirs. `spelt`: a word without quotes is not the
+   text of its characters, whatever the format's reader says of types. */
+cf_bool et_same(const cv_tree* t, const cv_node* a, const cv_node* b, cf_bool spelt);
+/* The table of `t` that the last name of `path` is or would be in: the deepest there is
+   on the way to it. */
+const cv_node* et_toward(const cv_tree* t, const char* path);
 /* Whether one of them holds the other, or both are one. */
 cf_bool et_overlap(const cv_node* a, const cv_node* b);
 /* `n` moved from `t` into a document of its own, `part`, in tables of the names it

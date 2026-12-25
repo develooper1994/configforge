@@ -32,6 +32,8 @@ typedef struct ch_node {
     size_t          nlen;
     cf_value        value; /* a scalar's, its text copied */
     int             kind;
+    char* digits; /* of a real that a double does not hold all of, as a text format
+                     that has no types writes them; else NULL */
 } ch_node;
 
 typedef ch_node ch_tree;
@@ -188,6 +190,49 @@ static cf_bool ch_rec_scalar(void* ctx, const char* name, size_t n, const cf_val
     return CF_TRUE;
 }
 
+/* A number of more than 17 digits: to be what it was in a format of texts. The document
+   of the tests that has one spells it as JSON does. */
+static cf_bool ch_rec_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                             const char* text, size_t len, const cf_loc* at) {
+    ch_rec* r      = (ch_rec*)ctx;
+    size_t  digits = 0;
+    size_t  i;
+    size_t  k     = 0;
+    cf_bool plain = CF_TRUE;
+    char*   out;
+
+    if (!ch_rec_scalar(ctx, name, n, v, CF_FALSE, at)) {
+        return CF_FALSE;
+    }
+    out = (char*)cf_arena_alloc(r->ar, len + 1u);
+    if (v->type != CF_TYPE_REAL || out == NULL) {
+        return (out != NULL) ? CF_TRUE : CF_FALSE;
+    }
+    for (i = 0; i < len && text[i] != 'e' && text[i] != 'E'; ++i) {
+        const cf_bool num = (text[i] >= '0' && text[i] <= '9') ? CF_TRUE : CF_FALSE;
+
+        digits += (num && (digits != 0u || text[i] != '0')) ? 1u : 0u;
+        if (text[i] == '.' && (i == 0u || text[i - 1u] < '0' || i + 1u == len ||
+                               text[i + 1u] < '0' || text[i + 1u] > '9')) {
+            plain = CF_FALSE; /* JSON5's .5 and 5. */
+        }
+    }
+    for (i = 0; i < len; ++i) {
+        if (strchr("0123456789.eE+-_", text[i]) == NULL) {
+            plain = CF_FALSE;
+        } else if (text[i] != '_' && (text[i] != '+' || i != 0u)) {
+            out[k++] = (char)((text[i] == 'E') ? 'e' : text[i]);
+        } else {
+            /* says nothing */
+        }
+    }
+    out[k] = '\0';
+    if (plain && digits > 17u) {
+        r->cur->last->digits = out;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool ch_rec_end(void* ctx) {
     ch_rec* r = (ch_rec*)ctx;
 
@@ -220,6 +265,7 @@ static ch_tree* ch_read(cf_arena* ar, const cf_blob* in, const cf_codec* c,
     sink.begin_table  = ch_rec_table;
     sink.begin_array  = ch_rec_array;
     sink.scalar       = ch_rec_scalar;
+    sink.number       = ch_rec_number;
     sink.end          = ch_rec_end;
     sink.ctx          = &r;
     sink.reserve_text = ch_rec_text;
@@ -560,13 +606,14 @@ static cf_bool ch_lower_scalar(cf_arena* ar, const ch_node* s, ch_node* dst,
     }
     if (as_text) {
         char   num[CF_VALUE_TEXT_MAX + 1];
-        size_t len  = cf_value_to_text(&v, num, sizeof num);
+        size_t len  = (s->digits != NULL) ? strlen(s->digits)
+                                          : cf_value_to_text(&v, num, sizeof num);
         char*  copy = (char*)cf_arena_alloc(ar, len + 1u);
 
         if (copy == NULL) {
             return CF_FALSE;
         }
-        memcpy(copy, num, len);
+        memcpy(copy, (s->digits != NULL) ? s->digits : num, len);
         copy[len] = '\0';
         cf_value_text(&n->value, copy, len);
         ++*lowered;

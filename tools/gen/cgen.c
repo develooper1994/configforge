@@ -351,7 +351,13 @@ static cf_bool cg_is_list(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
         /* A count alone: an empty list, if the contract has a list there. */
         const cf_def* d = cf_defset_find(cf_defs(g->c), key, at);
 
-        return (d != NULL && d->list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
+        if (d == NULL) { /* a list of tables has a definition of its length */
+            const char* length = g->keys[count]->key;
+
+            d = cf_defset_find(cf_defs(g->c), length, strlen(length));
+            return (d != NULL && cf_defs(g->c)->tables != NULL) ? CF_TRUE : CF_FALSE;
+        }
+        return (d->list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
     }
     return CF_TRUE;
 }

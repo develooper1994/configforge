@@ -20,6 +20,9 @@ without a default is required, one that may be ``None`` is ``None``, and a
 value the contract refuses is refused with its key and place before any of
 it is read. ``setting()`` gives a field another key, and ``section()`` is a
 nested dataclass whose fields keep the whole keys ``setting()`` gave them.
+``list[Server]`` is a list of tables, ``[[server]]`` in TOML, whose every
+table has the contract; ``Annotated[list[Server], Range(1, 8)]`` says how
+many there may be.
 """
 
 from __future__ import annotations
@@ -62,6 +65,18 @@ class Doc:
     and the schema say of the key."""
 
     text: str
+
+
+@dataclasses.dataclass(frozen=True)
+class Check:
+    """``Annotated[int, Check(even)]``: the program's own rule for a value,
+    asked after the contract's and refused as they refuse, with the key and
+    the place. ``fn`` is given the value as the field has it, a list's
+    elements one at a time, and raises ``ValueError`` with the reason, or
+    returns ``False``, for one it does not take. It is asked for the default,
+    for each source's value and again at each reload, so it is pure."""
+
+    fn: Callable[[Any], Any]
 
 
 class Secret:
@@ -120,6 +135,22 @@ class _Field:
     unit: bool = False
     to_python: Callable[[Any], Any] | None = None
     to_text: Callable[[Any], Any] | None = None
+    checks: list[Callable[[Any], Any]] = dataclasses.field(default_factory=list)
+
+    def refusal(self, value: Any) -> str | None:
+        """Why one of the field's checks does not take ``value``. Nothing may
+        be raised here: C is the caller."""
+        try:
+            if self.to_python:
+                value = self.to_python(value)
+            for fn in self.checks:
+                if fn(value) is False:
+                    return ""
+        except (ValueError, OverflowError) as e:
+            return str(e)
+        except Exception as e:  # noqa: BLE001
+            return f"its check failed with {type(e).__name__}"
+        return None
 
 
 def _element(where: str, tp: Any, f: _Field) -> None:
@@ -163,9 +194,15 @@ def _hints(cls: type[Any]) -> dict[str, Any]:
     return typing.get_type_hints(cls, include_extras=True)
 
 
+def _name(extra: Any) -> str:
+    return "Secret" if extra is Secret else type(extra).__name__
+
+
 def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _Field:
     where = f"{cls.__name__}.{f.name}"
     spec = f.metadata.get(_META)
+    if spec and ".*." in prefix:
+        raise TypeError(f"{where}: setting() names a whole key, and a table in a list has none")
     out = _Field(f.name, spec.key if spec else prefix + f.name)
     extras: list[Any] = []
 
@@ -186,6 +223,11 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             raise TypeError(f"{where}: a section is there or its fields are optional, "
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
+        for e in extras:
+            if e is Secret or isinstance(e, (Secret, Check, Range)):
+                raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
+        if spec and (spec.flags or spec.range is not None):
+            raise TypeError(f"{where}: a section has no flags and no range; its fields have")
         return out
 
     if typing.get_origin(tp) in (list, collections.abc.Sequence) or tp is list:
@@ -194,6 +236,32 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
         if len(args) != 1:
             raise TypeError(f"{where}: a list names the type of its elements, list[str]")
         tp = args[0]
+        if dataclasses.is_dataclass(tp):  # a list of tables (D-270)
+            if not n.HAVE_CHECK:  # of the same version
+                raise RuntimeError(f"{where}: a list of a dataclass needs libconfigforge 2.6")
+            out.section = typing.cast("type[Any]", tp)
+            if f.default_factory is not dataclasses.MISSING:
+                if f.default_factory():
+                    raise TypeError(f"{where}: the default of a list of a dataclass is empty")
+            elif not out.optional:
+                out.flags |= flag.REQUIRED
+            if spec:
+                out.flags |= spec.flags
+                out.doc = spec.doc
+                if spec.range is not None:
+                    out.min, out.max = spec.range
+            for e in extras:
+                if isinstance(e, Doc):
+                    out.doc = e.text
+                elif isinstance(e, Range):
+                    out.min, out.max = e.min, e.max
+                elif e is Secret or isinstance(e, (Secret, Check)):
+                    raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
+                                    "the dataclass's fields have")
+            if out.flags & flag.SENSITIVE:
+                raise TypeError(f"{where}: a list of a dataclass is not sensitive; "
+                                "the dataclass's fields are")
+            return out
         if _ANNOTATED is not None and typing.get_origin(tp) is _ANNOTATED:
             tp, *more = typing.get_args(tp)
             extras += more
@@ -216,6 +284,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             out.min, out.max = e.min, e.max
         elif isinstance(e, Doc):
             out.doc = e.text
+        elif isinstance(e, Check):
+            out.checks.append(e.fn)
         elif e is Secret or isinstance(e, Secret):
             if out.kind is not str or out.to_python:
                 raise TypeError(f"{where}: a Secret is a str")
@@ -235,27 +305,38 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
             yield _field(cls, f, hints[f.name], prefix)
 
 
-def _define(builder: Builder, cls: type[Any], prefix: str) -> None:
+def _define(builder: Builder, cls: type[Any], prefix: str,
+            within: tuple[type[Any], ...] = ()) -> None:
+    if cls in within:
+        raise TypeError(f"{prefix.rstrip('.*')}: a {cls.__name__} inside itself")
+    within = (*within, cls)
     for f in _fields(cls, prefix):
+        if f.section is not None and f.is_list:
+            if f.flags or f.doc or f.min is not None or f.max is not None:
+                builder._define_scalar(f.key + ".count", int, None, f.flags, f.min or 0, f.max,
+                                       None, f.doc, None, None)
+            _define(builder, f.section, f.key + ".*.", within)
+            continue
         if f.section is not None:
-            _define(builder, f.section, f.key + ".")
+            _define(builder, f.section, f.key + ".", within)
             continue
         assert f.kind is not None
         text = f.to_text or (lambda v: v)
         lo = None if f.min is None else text(f.min)
         hi = None if f.max is None else text(f.max)
         unit = n.lib.cf_unit_duration_get() if f.unit else None
+        check = f.refusal if f.checks else None
         if f.is_list:
             default = [text(v) for v in f.default] if f.default is not None else None
             if (lo is None) != (hi is None):
                 raise TypeError(f"{cls.__name__}.{f.name}: a list's Range has both ends")
             builder.define_list(f.key, f.kind, default, flags=f.flags, min=lo or 0,
                                 max=hi or 0, allowed=f.allowed, doc=f.doc, _unit=unit,
-                                _ranged=lo is not None)
+                                _ranged=lo is not None, _check=check)
         else:
             default = text(f.default) if f.default is not None else None
             builder._define_scalar(f.key, f.kind, default, f.flags, lo, hi, f.allowed,
-                                   f.doc, unit)
+                                   f.doc, unit, check)
 
 
 def define(builder: Builder, cls: type[Any]) -> Builder:
@@ -282,7 +363,14 @@ def _back(cfg: Config, f: _Field, key: str, value: Any) -> Any:
 def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
     values: dict[str, Any] = {}
     for f in _fields(cls, prefix):
-        if f.section is not None:
+        if f.section is not None and f.is_list:
+            count = cfg.get(f.key + ".count", type=int)
+            if count is not None or not f.optional:
+                values[f.name] = [_read(cfg, f.section, f"{f.key}.{i}.")
+                                  for i in range(count or 0)]
+            else:
+                values[f.name] = None
+        elif f.section is not None:
             values[f.name] = _read(cfg, f.section, f.key + ".")
         elif f.is_list:
             count = cfg.get(f.key + ".count", type=int)

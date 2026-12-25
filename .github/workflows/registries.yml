@@ -1,0 +1,176 @@
+# Each release installed from the registries, as a user would, on a clean
+# machine (M-24, D-183): after the release workflow, and once a week. A
+# registry's job runs once the maintainer has set that registry up (the
+# variables of "Publishing to the registries" in docs/Maintaining.md), or
+# when it is started by hand.
+name: registries
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  schedule:
+    - cron: "17 5 * * 3"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to install, X.Y.Z; empty for the latest release"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIVEN: ${{ inputs.version }}
+        run: |
+          v="$GIVEN"
+          if [ -z "$v" ]; then
+            v=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          v="${v#v}"
+          if ! printf '%s\n' "$v" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "not a version: $v"
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  pip:
+    needs: version
+    if: vars.PUBLISH_PYPI == 'true' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Install from PyPI
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -m venv v
+          bin=v/bin
+          [ -d "$bin" ] || bin=v/Scripts
+          echo "BIN=$bin" >> "$GITHUB_ENV"
+          # The index lags behind a publish.
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if "$bin/pip" install --no-cache-dir --only-binary :all: "configforge==$VERSION"; then
+              exit 0
+            fi
+            [ "$GITHUB_EVENT_NAME" = workflow_run ] || exit 1
+            echo "attempt $i: not there yet"
+            sleep 60
+          done
+          exit 1
+      - name: Read a value with it
+        run: |
+          "$BIN/python" - <<'PY'
+          import os
+          import configforge as cf
+
+          have = cf.version().split(" ")[0]
+          assert have == os.environ["VERSION"], have
+          cfg = cf.Builder.app("smoke").define("server.port", 8080, min=1, max=65535).create()
+          assert cfg["server.port"] == 8080
+          print("server.port =", cfg["server.port"])
+          PY
+
+  cargo:
+    needs: version
+    if: vars.PUBLISH_CRATES == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Add the crate from crates.io
+        run: |
+          cargo new smoke
+          cd smoke
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if cargo add "configforge@=$VERSION"; then
+              exit 0
+            fi
+            [ "$GITHUB_EVENT_NAME" = workflow_run ] || exit 1
+            echo "attempt $i: not there yet"
+            sleep 60
+          done
+          exit 1
+      - name: Read a value with it
+        working-directory: smoke
+        run: |
+          cat > src/main.rs <<'RS'
+          fn main() -> Result<(), configforge::Error> {
+              let cfg = configforge::Builder::app("smoke")
+                  .define_int("server.port", 8080, 1, 65535, 0)
+                  .create()?;
+              println!("server.port = {}", cfg.int("server.port", 0));
+              Ok(())
+          }
+          RS
+          cargo run | tee out.txt
+          grep -x 'server.port = 8080' out.txt
+
+  vcpkg:
+    needs: version
+    if: vars.VCPKG_PORT_MERGED == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          "$RUNNER_TEMP/vcpkg/vcpkg" install configforge --x-install-root="$RUNNER_TEMP/installed"
+          cmake -S packaging/conan/test_package -B "$RUNNER_TEMP/consumer" \
+            -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_INSTALLED_DIR="$RUNNER_TEMP/installed"
+          cmake --build "$RUNNER_TEMP/consumer"
+          "$RUNNER_TEMP/consumer/package_test"
+
+  # One issue a registry and version, and a line in it for each later run.
+  report:
+    needs: [version, pip, cargo, vcpkg]
+    if: always() && github.event_name != 'workflow_dispatch' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-26.04
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PIP: ${{ needs.pip.result }}
+          CARGO: ${{ needs.cargo.result }}
+          VCPKG: ${{ needs.vcpkg.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          say() {
+            [ "$2" = failure ] || return 0
+            title="registry install failed: $1 $VERSION"
+            n=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+              --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")
+            if [ -n "$n" ]; then
+              gh issue comment "$n" --body "Failed again: $RUN"
+            else
+              gh issue create --title "$title" --body "The $1 job of the registries workflow failed: $RUN"
+            fi
+          }
+          say PyPI "$PIP"
+          say crates.io "$CARGO"
+          say vcpkg "$VCPKG"

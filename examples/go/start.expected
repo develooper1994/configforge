@@ -1,0 +1,5 @@
+server.port = 7000
+server.port = 7000  (int)
+  cli         7000                  selected   argv[1]
+  default     8080                  shadowed
+  env         not present

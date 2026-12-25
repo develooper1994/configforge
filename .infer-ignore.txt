@@ -151,3 +151,15 @@ BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decimal
 # returns; Infer loses them in the struct that is returned by value.
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_define
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_symbol_of
+
+# fold_open is called with a table open, so the depth is 0 or more, and it
+# looks at the one below only when it is not 0; Infer loses the first of both.
+BUFFER_OVERRUN_L1 lib/config/src/bridge/flatten.c fl_begin_table
+
+# element_key returns less than the size of the key or 0, which returns before
+# this; Infer takes it for the bound of cf_fmt, which may be past it.
+BUFFER_OVERRUN_L2 lib/config/src/core/members.c member_default
+
+# cfi_defset_in_list returns when the key is not longer than the list's by two,
+# before it subtracts; Infer loses the test in the call through the walk.
+INTEGER_OVERFLOW_L1 lib/config/src/core/live.c cf_live_open_with

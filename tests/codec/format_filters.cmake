@@ -20,7 +20,7 @@ endfunction()
 run(0 formats)
 set(plain "${out}")
 run(0 list)
-if(NOT out STREQUAL plain OR out MATCHES "thrift|#")
+if(NOT out STREQUAL plain OR out MATCHES "capnproto|#")
   message(FATAL_ERROR "list changed unfiltered output")
 endif()
 
@@ -81,13 +81,13 @@ run(0
     --tag
     schema-required
     --tag
-    varint
+    fixed-width
     --format
     markdown
     --show-tags)
 if(NOT out MATCHES "Format.*Tags"
-   OR NOT out MATCHES "thrift.*planned.*#schema-required.*#varint")
-  message(FATAL_ERROR "planned schema codec not found: ${out}")
+   OR out MATCHES "planned")
+  message(FATAL_ERROR "no format is planned: ${out}")
 endif()
 run(0
     list

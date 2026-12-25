@@ -100,6 +100,23 @@ static int usage(void) {
         "                                 [--as <format>] [--overwrite] [--dry-run]\n",
         "                                 the document with these changes, made in\n",
         "                                 their order: all of them, or none\n",
+        "  configforge select <file> --keep </path>... [--out <file>]\n",
+        "                                 [--to <format>]\n",
+        "                                 [--as <format>] [--overwrite] [--dry-run]\n",
+        "                                 the values at these paths and no other\n",
+        "  configforge redact <file> [--mask </path>[=<text>]]\n",
+        "                                 [--remove </path>]... [--out <file>]\n",
+        "                                 [--to <format>]\n",
+        "                                 [--as <format>] [--overwrite] [--dry-run]\n",
+        "                                 a copy to give away: values that are named\n",
+        "                                 made REDACTED or taken out\n",
+        "  combine, split, patch, select, redact and codec convert take, too,\n",
+        "                                 [--decode </path>=<format>]\n",
+        "                                 [--promote </path>=<format>]\n",
+        "                                 [--embedded-depth <n>|auto]\n",
+        "                                 the text at this path is a document: paths\n",
+        "                                 go into it, and it is a text again, or a\n",
+        "                                 table with --promote\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
@@ -166,6 +183,12 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "patch") == 0) {
         return codec_patch(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "select") == 0) {
+        return codec_select(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "redact") == 0) {
+        return codec_redact(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "train") == 0) {
         return codec_train(argc - 2, argv + 2);

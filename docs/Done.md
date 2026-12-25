@@ -16,6 +16,37 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
   ([X-1](plan/X-formats.md#x-1), D-141), BSON, UBJSON, Smile, Amazon Ion
   and Bencode ([X-2](plan/X-formats.md#x-2) to [X-6](plan/X-formats.md#x-6), D-142). Ion and Bencode are
   read only.
+* 🟩 **TLV as it is met, not only as the standards have it** (D-147): DER,
+  SIMPLE-TLV and EMV ([X-12](plan/X-formats.md#x-12)), what embedded devices do
+  to save a byte ([X-13](plan/X-formats.md#x-13)), and SMPTE's KLV
+  ([X-26](plan/X-formats.md#x-26)).
+* 🟩 **Formats bound to a schema**: Avro (a container file carries its
+  schema as JSON; [X-14](plan/X-formats.md#x-14), D-148), and by a schema
+  that the program holds Protobuf ([X-22](plan/X-formats.md#x-22), D-262),
+  Thrift ([X-23](plan/X-formats.md#x-23), D-264), FlatBuffers
+  ([X-24](plan/X-formats.md#x-24), D-265) and Cap'n Proto
+  ([X-25](plan/X-formats.md#x-25), D-266).
+
+## Document Edit commands
+
+* 🟩 **Only some values, and a copy to give away**: `configforge select` and
+  `configforge redact` ([C-46](plan/C-edit.md#c-46),
+  [C-47](plan/C-edit.md#c-47), D-267).
+* 🟩 **A document in a text**, opened where it is named: `--decode`,
+  `--promote` and `--embedded-depth` ([C-48](plan/C-edit.md#c-48), D-268). With
+  it the [design](research/codec-edit-commands.md) is built.
+
+## The contract
+
+* **A program's own check in the contract** ([C-49](plan/C-change-2.md#c-49), D-269). A
+  function on a definition, asked where the range is, whose refusal has the key
+  and the place; Python's `Check` and Rust's `Def::check` are it.
+* **A contract for a table in a list** ([C-50](plan/C-change-2.md#c-50), D-270).
+  `upstream.*.host` is defined once and holds in every element: its type, range,
+  default, whether it is required, and which members there may be.
+* **Names that are no keys** ([C-51](plan/C-change-2.md#c-51), D-271). A file of
+  another program with `Label` and `creation date` is read when its source asks
+  for it, by one rule; two names that are one key are refused with both places.
 
 ## Ideas
 

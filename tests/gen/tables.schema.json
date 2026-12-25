@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "properties": {
+    "n": {
+      "type": "integer"
+    },
+    "srv": {
+      "type": "object",
+      "properties": {
+        "up": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "default": "/"
+                    },
+                    "max": {
+                      "type": "integer",
+                      "description": "Most of them."
+                    }
+                  }
+                }
+              },
+              "tls": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "default": "k"
+                  }
+                }
+              },
+              "host": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "host"
+            ]
+          }
+        }
+      }
+    },
+    "only": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "in": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -283,6 +283,18 @@ static void test_secret() {
     lacks(err.message(), "host:port", "or what the type said of it");
 }
 
+struct Marked {
+    std::vector<Hidden> many;
+};
+CF_FIELDS(Marked, (many, cf::secret))
+
+static void test_marked_list() {
+    Marked    m;
+    cf::Error err;
+    check(!from({}, m, err), "a list of structs that is marked");
+    has(err.message(), "a list of structs is not secret; their members are", "says so");
+}
+
 static void test_throws() {
     static char arg0[] = "app", arg1[] = "--port=3", arg2[] = "--port=30";
     char*       good[] = {arg0, arg1, nullptr};
@@ -346,6 +358,100 @@ static void test_modern() {
 }
 #endif
 
+/* A std::vector of a struct is a list of tables (C-50, D-270). */
+struct Path {
+    std::string name;
+    int         max;
+};
+CF_FIELDS(Path, (name), (max, 10, 1, 100))
+
+struct Upstream {
+    std::string              host;
+    std::uint16_t            port;
+    std::vector<std::string> tags;
+    std::vector<Path>        path;
+    app::Server              admin;
+};
+CF_FIELDS(Upstream, (host), (port, 80, 1, 65535), (tags, cf::list("x")),
+          (path, cf::own), (admin))
+
+struct Balancer {
+    std::vector<Upstream> upstream;
+    std::vector<Path>     spare;
+    std::vector<Path>     few;
+};
+CF_FIELDS(Balancer, (upstream, cf::in(1, 2), cf::doc("The servers")), (spare, cf::own),
+          (few, cf::own, 0, 1, cf::key("a.few")))
+
+struct Tree {
+    std::vector<Tree> left;
+    std::vector<Tree> right;
+};
+CF_FIELDS(Tree, (left, cf::own), (right, cf::own))
+
+struct Whole {
+    int n;
+};
+CF_FIELDS(Whole, (n, 1, cf::key("all.n")))
+struct Wholes {
+    std::vector<Whole> each;
+};
+CF_FIELDS(Wholes, (each, cf::own))
+
+struct Full {
+    std::vector<Path> each = {Path()};
+};
+CF_FIELDS(Full, (each, cf::own))
+
+static void test_tables() {
+    Balancer  b;
+    cf::Error err;
+    check(from({{"upstream.count", "2"},
+                {"upstream.0.host", "a"},
+                {"upstream.0.tags.0", "p"},
+                {"upstream.0.tags.count", "1"},
+                {"upstream.0.path.0.name", "/"},
+                {"upstream.0.path.1.name", "/x"},
+                {"upstream.0.path.1.max", "3"},
+                {"upstream.0.path.count", "2"},
+                {"upstream.1.host", "b"},
+                {"upstream.1.port", "9"},
+                {"upstream.1.admin.port", "7"}},
+               b, err),
+          err.message());
+    if (b.upstream.size() != 2) {
+        check(false, "two tables");
+        return;
+    }
+    const Upstream& one = b.upstream[0];
+    const Upstream& two = b.upstream[1];
+    check(one.host == "a" && one.port == 80 && one.tags.size() == 1 &&
+              one.tags[0] == "p" && one.admin.port == 8080,
+          "a table has what is set, and the defaults");
+    check(one.path.size() == 2 && one.path[0].max == 10 && one.path[1].name == "/x" &&
+              one.path[1].max == 3,
+          "a list of tables in a table");
+    check(two.port == 9 && two.tags.size() == 1 && two.tags[0] == "x" &&
+              two.path.empty() && two.admin.port == 7,
+          "the second is its own");
+    check(b.spare.empty() && b.few.empty(), "cf::own is none");
+
+    refused<Balancer>({}, "upstream.count", "required");
+    refused<Balancer>({{"upstream.count", "1"}}, "upstream.0.host", "required");
+    refused<Balancer>(
+        {{"upstream.count", "1"}, {"upstream.0.host", "a"}, {"upstream.0.port", "0"}},
+        "upstream.0.port", "65535");
+    refused<Balancer>(
+        {{"upstream.count", "1"}, {"upstream.0.host", "a"}, {"upstream.0.hots", "a"}},
+        "upstream.0.hots", "unknown");
+    refused<Balancer>(
+        {{"upstream.count", "1"}, {"upstream.0.host", "a"}, {"a.few.count", "2"}},
+        "a.few.count", "0..1");
+    refused<Tree>({}, "left", "inside itself");
+    refused<Wholes>({}, "each.*.n", "whole key");
+    refused<Full>({}, "each", "empty");
+}
+
 #ifdef CF_TEST_REFUSED
 struct Bare {
     int n;
@@ -357,12 +463,14 @@ int main() {
     test_defaults();
     test_values();
     test_refusals();
+    test_tables();
     test_definitions();
 #if CF_WITH_REAL
     test_numbers();
 #endif
 #if CF_CPP_EXCEPTIONS
     test_secret();
+    test_marked_list();
     test_throws();
 #endif
     test_contract();

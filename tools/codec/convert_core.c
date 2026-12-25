@@ -26,6 +26,8 @@
 #include "../control.h"
 #include "convert_tree.h"
 
+#include "configforge/cf_text.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -62,6 +64,7 @@ typedef struct cv_out {
     cf_doc_sink*     sink;
     cv_check*        check;
     size_t           non_text;
+    size_t           rounded;
     const cf_codec*  target;
     cf_encoder_head* head; /* of an encoder that can write a word bare, or NULL */
     cf_bool          failed;
@@ -84,31 +87,20 @@ static size_t cv_max_name(const char* format) {
                : (size_t)-1;
 }
 
-static unsigned long cv_fnv(unsigned long h, const unsigned char* p, size_t n) {
-    size_t i;
+/* Of the parent and the name, from the tree's seed. The factor keeps two parents'
+   seeds apart by more than a byte of a name does; their product is within 64 bits. */
+static size_t cv_hash(const cv_tree* t, unsigned long parent, const char* name,
+                      size_t n) {
+    const cf_u64 apart = (cf_u64)(parent & 0xFFFFFFFFul) * 0x9E3779B1u;
 
-    for (i = 0; i < n; ++i) {
-        h ^= p[i];
-        h = (h * 16777619UL) & 0xFFFFFFFFUL;
-    }
-    return h;
-}
-
-static unsigned long cv_hash(unsigned long parent, const char* name, size_t n) {
-    unsigned char id[4];
-    unsigned      k;
-
-    for (k = 0; k < 4u; ++k) {
-        id[k] = (unsigned char)((parent >> (8u * k)) & 0xFFu);
-    }
-    return cv_fnv(cv_fnv(2166136261UL, id, sizeof id), (const unsigned char*)name, n);
+    return cf_text_hash(t->seed ^ (size_t)(apart & (size_t)-1), name, n);
 }
 
 /* The slot a member of `parent` called `name` is in, or the empty one it
    goes into. The table has room: it is grown before it is asked. */
 static cv_node** cv_slot(const cv_tree* t, const cv_node* parent, const char* name,
-                         size_t n, unsigned long hash) {
-    size_t i = (size_t)hash & (t->cap - 1u);
+                         size_t n, size_t hash) {
+    size_t i = hash & (t->cap - 1u);
 
     while (t->slots[i] != NULL) {
         const cv_node* m = t->slots[i];
@@ -122,7 +114,7 @@ static cv_node** cv_slot(const cv_tree* t, const cv_node* parent, const char* na
 }
 
 cv_node* cv_look(const cv_tree* t, const cv_node* parent, const char* name, size_t n) {
-    return (t->cap != 0) ? *cv_slot(t, parent, name, n, cv_hash(parent->id, name, n))
+    return (t->cap != 0) ? *cv_slot(t, parent, name, n, cv_hash(t, parent->id, name, n))
                          : NULL;
 }
 
@@ -131,7 +123,7 @@ cv_node* cv_look(const cv_tree* t, const cv_node* parent, const char* name, size
    put into a larger table, that one could be met before the member of its name. */
 static cf_bool cv_current(cv_node* const* slots, size_t cap, size_t i) {
     const cv_node* n  = slots[i];
-    size_t         at = (size_t)n->hash & (cap - 1u);
+    size_t         at = n->hash & (cap - 1u);
 
     while (at != i && slots[at] != NULL &&
            !(slots[at]->parent == n->parent && slots[at]->nlen == n->nlen &&
@@ -159,7 +151,7 @@ static cf_bool cv_room(cv_tree* t) {
     }
     for (i = 0; i < old_cap; ++i) {
         if (old[i] != NULL && (!t->moved || cv_current(old, old_cap, i))) {
-            size_t at = (size_t)old[i]->hash & (t->cap - 1u);
+            size_t at = old[i]->hash & (t->cap - 1u);
 
             while (t->slots[at] != NULL) {
                 at = (at + 1u) & (t->cap - 1u);
@@ -177,7 +169,7 @@ cf_bool cv_adopt(cv_tree* t, cv_node* parent, cv_node* n, cv_node* old) {
         t->nomem = CF_TRUE;
         return CF_FALSE;
     }
-    n->hash = cv_hash(parent->id, n->name, n->nlen);
+    n->hash = cv_hash(t, parent->id, n->name, n->nlen);
     slot    = cv_slot(t, parent, n->name, n->nlen, n->hash);
     if (*slot == NULL) {
         ++t->used;
@@ -291,7 +283,7 @@ cv_node* cv_member(cv_tree* t, cv_nkind kind, const char* name, size_t n,
         return NULL;
     }
     if (name != NULL) {
-        unsigned long hash = cv_hash(parent->id, name, n);
+        const size_t hash = cv_hash(t, parent->id, name, n);
 
         if (!cv_room(t)) {
             t->nomem = CF_TRUE;
@@ -367,6 +359,66 @@ static cf_bool cv_rec_scalar(void* ctx, const char* name, size_t n, const cf_val
     }
     node->textual = textual;
     node->line    = (at != NULL) ? at->line : 0u;
+    return CF_TRUE;
+}
+
+/* The decimal number `p` into `out` as every text format spells it: no underscore and
+   no plus in front, a small e. Its length; 0 when a double holds all of it, having no
+   more than 17 digits that say something, and for 0x1 and a point with no digit beside
+   it, which stay what they were read as. */
+static size_t cv_long_number(const char* p, size_t n, char* out) {
+    size_t  i;
+    size_t  k      = 0;
+    size_t  digits = 0;
+    cf_bool whole  = CF_TRUE; /* no exponent yet */
+
+    for (i = 0; i < n; ++i) {
+        const char    c   = p[i];
+        const cf_bool num = (c >= '0' && c <= '9') ? CF_TRUE : CF_FALSE;
+
+        if (num) {
+            digits += (whole && (digits != 0u || c != '0')) ? 1u : 0u;
+        } else if (c == 'e' || c == 'E') {
+            whole = CF_FALSE;
+        } else if (c == '.') {
+            if (k == 0u || out[k - 1u] < '0' || i + 1u == n || p[i + 1u] < '0' ||
+                p[i + 1u] > '9') {
+                return 0u;
+            }
+        } else if (c != '_' && c != '-' && c != '+') {
+            return 0u;
+        } else {
+            /* a sign, or what stands between two digits */
+        }
+        if (c != '_' && (c != '+' || i != 0u)) {
+            out[k] = c;
+            if (c == 'E') {
+                out[k] = 'e';
+            }
+            ++k;
+        }
+    }
+    return (digits > 17u) ? k : 0u;
+}
+
+static cf_bool cv_rec_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                             const char* text, size_t len, const cf_loc* at) {
+    cv_tree* t = (cv_tree*)ctx;
+
+    if (!cv_rec_scalar(ctx, name, n, v, CF_FALSE, at)) {
+        return CF_FALSE;
+    }
+    if (v->type == CF_TYPE_REAL && len > 17u) {
+        cv_node* node = t->cur->last;
+        char*    copy = (char*)cf_arena_alloc(t->ar, len + 1u);
+
+        if (copy == NULL) {
+            t->nomem = CF_TRUE;
+            return CF_FALSE;
+        }
+        node->ndigits = cv_long_number(text, len, copy);
+        node->digits  = (node->ndigits != 0u) ? copy : NULL;
+    }
     return CF_TRUE;
 }
 
@@ -757,6 +809,45 @@ static cf_bool cv_bare(const cv_out* o, const cv_node* n) {
     return CF_TRUE;
 }
 
+/* The longest number TOML's reader takes, its sign, point and exponent counted
+   (docs/Limits.md, D-82). */
+#define CV_TOML_NUMBER (CF_VALUE_TEXT_MAX + 7u)
+
+/* The number whose digits are kept: as they are in a text format. TOML's integers end
+   at 64 bits and its reals at a length, and a binary format has what a double holds.
+   `reported`: that what is written instead is a rounded one is to be said. */
+static cf_bool cv_spelt(const cv_out* o, const cv_node* n, cf_bool* reported) {
+    const cf_bool toml  = (strcmp(o->target->name, "toml") == 0) ? CF_TRUE : CF_FALSE;
+    const cf_bool whole = (memchr(n->digits, '.', n->ndigits) == NULL &&
+                           memchr(n->digits, 'e', n->ndigits) == NULL &&
+                           memchr(n->digits, 'E', n->ndigits) == NULL)
+                              ? CF_TRUE
+                              : CF_FALSE;
+    const cf_bool past =
+        (toml && (whole || n->ndigits > (size_t)CV_TOML_NUMBER)) ? CF_TRUE : CF_FALSE;
+
+    *reported = (whole || past) ? CF_TRUE : CF_FALSE;
+    return (o->head != NULL && !past) ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool cv_emit_number(cv_out* o, const cv_node* n) {
+    const cf_value* v = &n->value;
+    cf_value        spelt;
+    cf_bool         textual = CF_FALSE;
+    cf_bool         reported;
+
+    if (cv_spelt(o, n, &reported)) {
+        cf_value_text(&spelt, n->digits, n->ndigits);
+        v       = &spelt;
+        textual = CFI_TEXTUAL_NUMBER;
+    } else if (reported && o->check != NULL) {
+        ++o->rounded;
+    } else {
+        /* a double's digits are what the target has */
+    }
+    return o->sink->scalar(o->sink->ctx, n->name, n->nlen, v, textual, &o->none);
+}
+
 static void cv_emit(cv_out* o, cv_node* n) {
     cf_doc_sink* s = o->sink;
     cf_bool      ok;
@@ -770,7 +861,9 @@ static void cv_emit(cv_out* o, cv_node* n) {
         if (bare) {
             o->head->flags |= CFI_ENCODE_TEXT_WRITEBACK;
         }
-        ok = s->scalar(s->ctx, n->name, n->nlen, &n->value, n->textual, &o->none);
+        ok = (n->digits != NULL)
+                 ? cv_emit_number(o, n)
+                 : s->scalar(s->ctx, n->name, n->nlen, &n->value, n->textual, &o->none);
         if (bare) {
             o->head->flags &= ~CFI_ENCODE_TEXT_WRITEBACK;
         }
@@ -796,7 +889,7 @@ static void cv_emit(cv_out* o, cv_node* n) {
 /* The tree into the target's encoder, which writes into `out`. False
    when the encoder or the walk failed. */
 static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink* out,
-                      size_t* non_text, unsigned encode_flags) {
+                      cv_result* res, unsigned encode_flags) {
     cf_doc_sink sink;
     cv_out      o;
     /* The encoder's state, as cf_emit holds it, aligned through the
@@ -822,8 +915,9 @@ static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink
         o.head = &state.head;
     }
     cv_emit(&o, root);
-    if (non_text != NULL) {
-        *non_text = o.non_text;
+    if (res != NULL) {
+        res->as_text = o.non_text;
+        res->rounded = o.rounded;
     }
     return !o.failed;
 }
@@ -842,6 +936,7 @@ static int cv_record(const cf_codec* from, const cf_blob* blob, cv_tree* t,
     sink.begin_table  = cv_rec_table;
     sink.begin_array  = cv_rec_array;
     sink.scalar       = cv_rec_scalar;
+    sink.number       = cv_rec_number;
     sink.end          = cv_rec_end;
     sink.ctx          = t;
     sink.reserve_text = cv_rec_text;
@@ -889,8 +984,53 @@ static void cv_drop_empty(cv_node* n, unsigned holds) {
     }
 }
 
-/* The three passes. */
-static void cv_find(cv_check* k, cv_node* root, size_t* non_text) {
+/* Whether nothing is left in `n`. */
+static cf_bool cv_empty(const cv_node* n) {
+    const cv_node* c = n->first;
+
+    while (c != NULL && c->left_out) {
+        c = c->next;
+    }
+    return (c == NULL) ? CF_TRUE : CF_FALSE;
+}
+
+static void cv_emptied_in(cf_arena* ar, cv_node* n, const cf_codec* to,
+                          const char* cmd) {
+    cv_node* c;
+
+    for (c = n->first; c != NULL; c = c->next) {
+        if (c->left_out || c->kind == CVN_VALUE) {
+            continue;
+        }
+        cv_emptied_in(ar, c, to, cmd);
+        if (c->kind == CVN_TABLE && c->name != NULL && c->first != NULL &&
+            cv_empty(c)) {
+            const size_t len  = cv_path(c, NULL, 0);
+            char*        path = (char*)cf_arena_alloc(ar, len + 1u);
+
+            if (path != NULL) {
+                (void)cv_path(c, path, 0);
+                path[len] = '\0';
+            }
+            fprintf(stderr,
+                    "%s: %s: nothing is left in this table, and %s has no empty one; "
+                    "left out\n",
+                    cmd, (path != NULL) ? path : "a table", to->name);
+            c->left_out = CF_TRUE;
+        }
+    }
+}
+
+void cv_emptied(cf_arena* ar, cv_node* n, const cf_codec* to, const char* cmd) {
+    unsigned holds = 0u;
+
+    if (cf_format_holds(to->name, &holds) && (holds & CF_HOLDS_EMPTY_TABLE) == 0u) {
+        cv_emptied_in(ar, n, to, cmd);
+    }
+}
+
+/* The three passes. False when the encoder refused the document. */
+static cf_bool cv_find(cv_check* k, cv_node* root, cv_result* res) {
     const cf_codec* c = k->target;
     cf_sink         nothing;
 
@@ -910,11 +1050,13 @@ static void cv_find(cv_check* k, cv_node* root, size_t* non_text) {
         }
     }
     cf_sink_init(&nothing, NULL, 0);
-    if (!cv_run(c, root, k, &nothing, non_text, 0u)) {
-        *non_text = (size_t)-1;
-    } else if (k->known) {
+    if (!cv_run(c, root, k, &nothing, res, 0u)) {
+        return CF_FALSE;
+    }
+    if (k->known) {
         cv_drop_empty(root, k->holds);
     }
+    return CF_TRUE;
 }
 
 /* The tree as bytes in the target's format, from the arena. */
@@ -967,7 +1109,8 @@ static int cv_read_into(const cf_blob* in, const cf_codec* from, cv_tree* t,
 int cv_read(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,
             cf_error* err) {
     memset(t, 0, sizeof *t);
-    t->ar = ar;
+    t->ar   = ar;
+    t->seed = cf_text_seed(t);
     return cv_read_into(in, from, t, err);
 }
 
@@ -984,25 +1127,24 @@ int cv_read_beside(cv_tree* with, const cf_blob* in, const cf_codec* from, cv_tr
 int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_flags,
              cf_error* err) {
     cv_check k;
-    size_t   non_text = 0;
+    cf_bool  held;
 
     memset(res, 0, sizeof *res);
     memset(&k, 0, sizeof k);
-    k.ar     = t->ar;
-    k.target = to;
-    cv_find(&k, t->root, &non_text);
+    k.ar           = t->ar;
+    k.target       = to;
+    held           = cv_find(&k, t->root, res);
     res->findings  = k.list;
     res->nfindings = k.n;
     if (k.nomem) {
         (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
         return 2;
     }
-    if (non_text == (size_t)-1) {
+    if (!held) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                            "the '%s' encoder refused the document", to->name);
         return 3;
     }
-    res->as_text = non_text;
     if (!cv_bytes(to, t->root, t->ar, &res->out, encode_flags, err)) {
         return (err->code == CF_E_MEMORY) ? 2 : 3;
     }

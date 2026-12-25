@@ -236,6 +236,7 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
            own directory, which is this one, and below. */
         memset(&io, 0, sizeof io);
         io.extensions = CF_EXT_REF;
+        io.folding    = ((st->flags & CF_FOLD_NAMES) != 0u) ? scratch : NULL;
         if (cfi_path_is_cfx(inner)) {
             io.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
             io.max_depth    = 16;

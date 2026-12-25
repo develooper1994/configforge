@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import enum
+import gc
 import json
 import logging
 import os
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import typing
 import unittest
 from typing import Annotated, List, Literal, Optional, Union
 from unittest import mock
@@ -195,6 +197,18 @@ class Reading(unittest.TestCase):
         self.assertEqual(e.exception.key, "server.port")
         self.assertIn("65535", str(e.exception))
         self.assertEqual(e.exception.name, "validate")
+
+    def test_names_made_into_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "job.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"Label": "a", "creation date": "b"}')
+            c = cf.Builder().file("job", rank.USER_FILE, path, flags=cf.FOLD_NAMES).create()
+            self.assertEqual((c.label, c.creation_date), ("a", "b"))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"Label": "a", "label": "b"}')
+            with self.assertRaisesRegex(cf.Error, "'Label' is the key 'label'"):
+                cf.Builder().file("job", rank.USER_FILE, path, flags=cf.FOLD_NAMES).create()
 
     def test_explain_and_derive(self):
         cfg = server_cfg()
@@ -389,6 +403,65 @@ def of(values):
     return cf.Builder().memory("m", rank.USER_FILE, values)
 
 
+def even(v):
+    if v % 2:
+        raise ValueError(f"{v} is an odd port")
+
+
+def short(v):
+    return v < datetime.timedelta(minutes=1)
+
+
+@dataclasses.dataclass
+class Path:
+    name: str
+    max: Annotated[int, cf.Range(1, 100)] = 10
+
+
+@dataclasses.dataclass
+class Upstream:
+    host: str
+    port: Annotated[int, cf.Range(1, 65535)] = 80
+    wait: datetime.timedelta = datetime.timedelta(seconds=1)
+    tags: list[str] = dataclasses.field(default_factory=lambda: ["x"])
+    path: list[Path] = dataclasses.field(default_factory=list)
+    secret: Optional[Annotated[str, cf.Secret]] = None  # noqa: UP045
+
+
+@dataclasses.dataclass
+class Tree:
+    each: list[Tree] = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass
+class Balancer:
+    upstream: Annotated[list[Upstream], cf.Range(1, 2), cf.Doc("The servers.")]
+    spare: Optional[list[Path]] = None  # noqa: UP045
+
+
+@dataclasses.dataclass
+class Own:
+    port: Annotated[int, cf.Range(1, 65535), cf.Check(even)] = 8080
+    wait: Annotated[datetime.timedelta, cf.Check(short)] = datetime.timedelta(seconds=1)
+    name: Annotated[str, cf.Check(str.isidentifier), cf.Check(len)] = "a"
+    more: Annotated[list[int], cf.Check(even)] = dataclasses.field(default_factory=list)
+    key: Annotated[str, cf.Secret, cf.Check(lambda v: int(v) > 0)] = "1"
+    bug: Annotated[bool, cf.Check(lambda v: {}[v] if v else None)] = False
+    open: Annotated[int | None, cf.Check(even)] = None
+
+
+def leave(v):
+    if v == 7:
+        raise KeyboardInterrupt
+    if v == 9:
+        sys.exit(3)
+
+
+@dataclasses.dataclass
+class In:
+    host: str = "h"
+
+
 class Loading(unittest.TestCase):
     maxDiff = None
 
@@ -481,6 +554,129 @@ class Loading(unittest.TestCase):
         with self.assertRaises(cf.Error) as e:
             cf.load(Off, builder=cf.Builder())
         self.assertEqual(e.exception.key, "x")
+
+    def test_a_check_of_the_programs_own(self):
+        def load(*argv):
+            return cf.load(Own, app="app", argv=["app", *argv])
+
+        got = load("--port=80", "--wait=2s", "--more=2", "--more=4", "--open=6")
+        self.assertEqual((got.port, got.more, got.open), (80, [2, 4], 6))
+        self.assertIsNone(load().open)
+        for arg, key, words in (("--port=81", "port", "81 is an odd port"),
+                                ("--port=70001", "port", "outside"),
+                                ("--wait=1h", "wait", "refused by the program"),
+                                ("--name=a-b", "name", "refused by the program"),
+                                ("--more=3", "more", "3 is an odd port"),
+                                ("--key=hush", "key", "refused by the program"),
+                                ("--bug=true", "bug", "its check failed with KeyError")):
+            with self.subTest(arg=arg), self.assertRaises(cf.Error) as e:
+                load(arg)
+            self.assertEqual(e.exception.key, key)
+            self.assertIn(words, str(e.exception))
+            self.assertNotIn("hush", str(e.exception))
+
+        @dataclasses.dataclass
+        class Off:
+            port: Annotated[int, cf.Check(even)] = 81
+
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Off, builder=cf.Builder())
+        self.assertIn("its own check", str(e.exception))
+
+    def test_a_check_that_is_left(self):
+        @dataclasses.dataclass
+        class Left:
+            port: Annotated[int, cf.Check(leave)] = 1
+
+        for text, left in (("7", KeyboardInterrupt), ("9", SystemExit)):
+            with self.assertRaises(left):
+                cf.load(Left, builder=of({"port": text}))
+        c = cf.define(of({"port": "2"}), Left).create()
+        with self.assertRaises(KeyboardInterrupt):
+            c.derive("d", {"port": "7"})
+        self.assertEqual(c.derive("d", {"port": "3"})["port"], 3)
+
+    def test_checks_of_earlier_builds(self):
+        """A snapshot of a Live has its checks as long as it is there."""
+        port = ["2"]
+
+        def build():
+            @dataclasses.dataclass
+            class Even:
+                port: Annotated[int, cf.Check(lambda v: v % 2 == 0)] = 2
+
+            return cf.define(of({"port": port[0]}), Even)
+
+        live = cf.Live(cf.Mode.MANUAL, build)
+        first = live.get()
+        port[0] = "7"
+        with self.assertRaises(cf.Error):
+            live.reload()
+        gc.collect()
+        self.assertEqual(live.get().derive("d", {"port": "4"})["port"], 4)
+        port[0] = "8"
+        live.reload()
+        gc.collect()
+        self.assertEqual(first.derive("d", {"port": "6"})["port"], 6)
+        with self.assertRaises(cf.Error):
+            first.derive("d", {"port": "5"})
+        live.close()
+
+    def test_marks_a_section_cannot_have(self):
+        def factory(tp):
+            return list if typing.get_origin(typing.get_args(tp)[0]) is list else In
+
+        for tp in (Annotated[In, cf.Secret], Annotated[In, cf.Range(1, 2)],
+                   Annotated[In, cf.Check(len)], Annotated[list[In], cf.Secret],
+                   Annotated[list[In], cf.Check(len)]):
+            out = dataclasses.make_dataclass(
+                "Out", [("server", tp, dataclasses.field(default_factory=factory(tp)))])
+            with self.assertRaises(TypeError) as e:
+                cf.load(out, builder=cf.Builder())
+            self.assertIn("Out.server", str(e.exception))
+
+        counted = setting("srv", None, range=(1, 2))
+
+        @dataclasses.dataclass
+        class Many:
+            server: list[In] = counted
+
+        with self.assertRaises(cf.Error) as e:
+            cf.load(Many, builder=of({"srv.count": "3"}))
+        self.assertIn("outside 1..2", str(e.exception))
+
+    def test_a_list_of_a_dataclass(self):
+        def load(text):
+            with tempfile.TemporaryDirectory() as d:
+                path = pathlib.Path(d, "b.json")
+                path.write_text(text, encoding="utf-8")
+                b = cf.Builder().unknown(cf.UNKNOWN_REJECT).read(str(path))
+                return cf.load(Balancer, builder=b)
+
+        got = load('{"upstream": [{"host": "a", "tags": ["p", "q"], "secret": "s",'
+                   ' "path": [{"name": "/"}, {"name": "/x", "max": 3}]},'
+                   ' {"host": "b", "port": 9, "wait": "2s"}]}')
+        second = datetime.timedelta(seconds=1)
+        self.assertEqual(got, Balancer([
+            Upstream("a", tags=["p", "q"], path=[Path("/"), Path("/x", 3)], secret="s"),
+            Upstream("b", 9, 2 * second)]))
+        for text, key in (('{"upstream": [{"host": "a"}, {}]}', "upstream.1.host"),
+                          ('{"upstream": [{"host": "a", "port": 0}]}', "upstream.0.port"),
+                          ('{"upstream": [{"host": "a", "prt": 1}]}', "upstream.0.prt"),
+                          ('{"upstream": []}', "upstream.count"),
+                          ("{}", "upstream.count")):
+            with self.subTest(text=text), self.assertRaises(cf.Error) as e:
+                load(text)
+            self.assertEqual(e.exception.key, key)
+
+        @dataclasses.dataclass
+        class Full:
+            up: list[Path] = dataclasses.field(default_factory=lambda: [Path("/")])
+
+        with self.assertRaises(TypeError):
+            cf.load(Full, builder=cf.Builder())
+        with self.assertRaisesRegex(TypeError, "each: a Tree inside itself"):
+            cf.load(Tree, builder=cf.Builder())
 
     def test_the_ends_of_a_lists_range_may_be_equal(self):
         @dataclasses.dataclass

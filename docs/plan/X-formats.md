@@ -665,17 +665,17 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: parked: steps are written when the card opens
+* **status**: done (c6449811)
 * **decided**:
   * Built on X-22's interface and data model; a read-only codec. X-14's text says the Thrift schema is a struct definition the program describes, "Thrift's JSON-described struct" (X-14, "How a program gives a schema"): the schema bytes are that JSON text, read with the library's own JSON reader. A `.thrift` file is not parsed.
-  * **TO DECIDE (maintainer)**: the exact JSON shape of the struct description (field ids, names, types, nested structs, lists, maps, sets), and whether the binary and the compact protocol are two kinds (`CF_SCHEMA_THRIFT_BINARY`, `CF_SCHEMA_THRIFT_COMPACT`) or one kind with a protocol named in the schema text.
+  * **Decided when the card opened (D-264)**: the schema is what Thrift's own compiler writes, `thrift --gen json:merge`, and not a shape of ours; the two protocols are two kinds, since the bytes do not say which they are in.
   * Vectors: Apache Thrift's own test data where the repository holds it, else messages written by the reference library and committed with the script that wrote them (the way X-14 does for Avro).
-* **files**: known so far: `lib/serialize/src/thrift.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens; the reference vectors on the floor.
-* **stop if**: written when the card opens.
+* **files**: `lib/serialize/src/thrift.c`, `lib/serialize/src/schema_codec.c` (what the kinds share), the files X-22 touched for a kind, `scripts/check/thrift_fixtures.py`, `docs/decisions/D-264.md`.
+* **steps**: the reader, the comparison with Apache's library, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_thrift`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: the compiler's JSON does not say what the reader needs; it does.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
-* **notes**: empty.
+* **notes**: the vectors are a header of the unit test and not a row of `floor.txt`, as X-22's are.
 
 <a id="x-24"></a>
 ## X-24 - FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec`
@@ -686,17 +686,17 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: medium
 * **version**: 2.6.0
-* **status**: parked: steps are written when the card opens
+* **status**: done (0aa96a21)
 * **decided**:
   * Built on X-22's interface; read only. The schema is the compiled binary schema, itself a FlatBuffer, so the schema reader is a small FlatBuffers reader (offsets and vtables, every offset checked against the bytes left).
   * A FlatBuffers buffer holds offsets, so a hostile buffer can point anywhere: every read is bounded by the buffer's length and a cycle or a depth past `CF_MAX_DEPTH` is a refusal with a reason (a reason name is chosen when the card opens, from `cf_reason.def`).
-  * **TO DECIDE (maintainer)**: whether the file identifier (the four-character tag some buffers carry) is checked when the schema names one.
-* **files**: known so far: `lib/serialize/src/flatbuffers.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens.
-* **stop if**: written when the card opens.
+  * **Decided when the card opened (D-265)**: the identifier is looked for when the schema names one and the document is the schema's root table, as `flatc` does. A scalar that was left out, since it has the schema's default, stays out.
+* **files**: `lib/serialize/src/flatbuffers.c`, the files X-23 touched for a kind, `lib/config/tests/schema_test.h`, `scripts/check/flatbuffers_fixtures.py`, `docs/decisions/D-265.md`.
+* **steps**: the reader, the comparison with `flatc`, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_flatbuffers`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a buffer's offsets cannot be held to a cost; they are.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
-* **notes**: empty.
+* **notes**: the vectors are a header of the unit test and not a row of `floor.txt`, as X-22's are.
 
 <a id="x-25"></a>
 ## X-25 - Cap'n Proto by its compiled schema through `cf_schema_codec`
@@ -707,13 +707,32 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-22
 * **size**: large
 * **version**: 2.6.0
-* **status**: parked: steps are written when the card opens
+* **status**: done (0a79c453)
 * **decided**:
   * Built on X-22's interface; read only. The compiled schema is itself a Cap'n Proto message (a `CodeGeneratorRequest`), so the schema reader is a pointer-and-segment reader, with every pointer checked against its segment and a traversal limit as the Cap'n Proto specification asks for.
-  * **TO DECIDE (maintainer)**: whether packed messages and multi-segment messages are read in this card or refused by name until asked; and whether groups and unions are read (as tables) or refused.
-* **files**: known so far: `lib/serialize/src/capnp.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens.
-* **stop if**: written when the card opens.
+  * **Decided when the card opened (D-266)**: packed messages are read, by a kind of their own; a group is a table; the member of a union that is set is a key beside the others.
+* **files**: `lib/serialize/src/capnp.c`, the files X-24 touched for a kind, `scripts/check/capnp_fixtures.py`, `docs/decisions/D-266.md`.
+* **steps**: the reader, the comparison with `capnp`, the vectors, the fuzz targets, the pages.
+* **accept**: `unit.test_capnp`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a message's pointers cannot be held to a cost; they are.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
-* **notes**: empty.
+* **notes**: `codec format --support planned` lists nothing now, and stays for scripts.
+
+<a id="x-26"></a>
+## X-26 - KLV by a layout: SMPTE's 16-byte keys and the sets that say how they are written
+
+* **id**: X-26
+* **goal**: a TLV layout with `kind = CF_TLV_KLV` reads KLV (SMPTE ST 336), the metadata of MXF files and of a camera's video, with universal and local sets as tables.
+* **why**: X-12 decided it and left it out as "X-12b"; the last of the Roadmap's "TLV as it is met".
+* **needs**: X-13
+* **size**: medium
+* **version**: 2.6.0
+* **status**: done (f521c7fb)
+* **decided**:
+  * The key through `cf_tlv_tag.more` and `cf_tlv_tag_more`, as X-12 decided. Beyond it (D-147): a set's own key says how its members are written, so no field does; a table of keys is searched by halves and not from its start; a length may be `88` and eight bytes.
+  * `test_fuzz`'s layouts of the freedoms get a sixth, so no fuzz target is added.
+* **files**: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/tlv.c`, `lib/serialize/src/docedit.c`, `lib/config/tests/test_tlv.c`, `lib/config/tests/test_docedit.c`, `lib/config/tests/test_fuzz.c`, `tests/fuzz/CMakeLists.txt`, `docs/decisions/D-147.md`, `docs/Guide.md`, `docs/Formats.md`.
+* **steps**: the reader, its tests with ST 0601's example time and an MXF set's widths, the refusals of a layout, the fuzz layout, the pages.
+* **accept**: `unit.test_tlv`, `unit.test_fuzz`, ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a set's key does not say its widths; it does.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("TLV as it is met"); `docs/Formats.md`; `docs/Guide.md`.

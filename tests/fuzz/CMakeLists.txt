@@ -102,6 +102,15 @@ endif()
 if(CF_WITH_PROTOBUF)
   list(APPEND readers protobuf protobuf_set)
 endif()
+if(CF_WITH_THRIFT)
+  list(APPEND readers thrift thrift_schema)
+endif()
+if(CF_WITH_FLATBUFFERS)
+  list(APPEND readers flatbuffers flatbuffers_schema)
+endif()
+if(CF_WITH_CAPNP)
+  list(APPEND readers capnp capnp_schema)
+endif()
 if(CF_WITH_LAZY AND CF_WITH_DOM)
   list(APPEND readers lazy)
 endif()
@@ -140,7 +149,13 @@ set(all_readers
     tlv_free
     avro
     protobuf
-    protobuf_set)
+    protobuf_set
+    thrift
+    thrift_schema
+    flatbuffers
+    flatbuffers_schema
+    capnp
+    capnp_schema)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -169,13 +184,37 @@ foreach(reader ${readers})
   endif()
   if(reader STREQUAL "tlv_free")
     # X-13: a document for each layout of test_fuzz.c's fz_free.
-    set(seeds seed_free_0,seed_free_1,seed_free_2,seed_free_3,seed_free_4)
+    set(seeds seed_free_0)
+    foreach(n RANGE 1 5)
+      set(seeds ${seeds},seed_free_${n})
+    endforeach()
   endif()
   if(reader STREQUAL "protobuf")
     # X-22: what Google's library wrote (protobuf_vectors.h).
     set(seeds
         seed_protobuf_0,seed_protobuf_1,seed_protobuf_2,seed_protobuf_3,seed_protobuf_4
     )
+  endif()
+  if(reader STREQUAL "thrift")
+    # X-23: what Apache's library wrote (thrift_vectors.h).
+    set(seeds seed_thrift_0)
+    foreach(n RANGE 1 7)
+      set(seeds ${seeds},seed_thrift_${n})
+    endforeach()
+  endif()
+  if(reader STREQUAL "flatbuffers")
+    # What the format's own compiler wrote (flatbuffers_vectors.h).
+    set(seeds seed_flatbuffers_0)
+    foreach(n RANGE 1 3)
+      set(seeds ${seeds},seed_flatbuffers_${n})
+    endforeach()
+  endif()
+  if(reader STREQUAL "capnp")
+    # What the format's own compiler wrote (capnp_vectors.h).
+    set(seeds seed_capnp_0)
+    foreach(n RANGE 1 5)
+      set(seeds ${seeds},seed_capnp_${n})
+    endforeach()
   endif()
   if(reader IN_LIST utf8_readers)
     set(seeds ${seeds},seed_${reader}_utf8)

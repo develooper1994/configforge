@@ -282,6 +282,15 @@ enum {
        and 1 MiB) is held to the bytes read so far. */
     CF_STREAM = 0x00080000u,
 
+    /* A file, a document or a drop-in directory whose member names are made
+       into keys (D-271), for a file of another program: `Label` is label and
+       `creation date` creation_date. By one rule: a letter A to Z is a small
+       one, and what a key cannot have is `_`, one for as many as there are
+       together. Two names of a table that are one key then are refused, with
+       the place of each. Not for an overrides file, whose names are written
+       back as they are. */
+    CF_FOLD_NAMES = 0x00100000u,
+
     /* Every flag a directory source knows. */
     CF_DIR_SOURCE_FLAGS = CF_OPTIONAL | CF_TRUSTED_DIR | CF_ANY_WRITER,
 
@@ -309,14 +318,16 @@ enum {
 
 /* Every flag a file or a document knows. */
 #define CF_FILE_SOURCE_FLAGS                                                           \
-    ((unsigned)CF_TEXT_SOURCE_FLAGS | (unsigned)CF_STREAM | CF_COMPRESSED_MASK)
+    ((unsigned)CF_TEXT_SOURCE_FLAGS | (unsigned)CF_STREAM | (unsigned)CF_FOLD_NAMES |  \
+     CF_COMPRESSED_MASK)
 
 /* A drop-in directory: its own flags, the encoding of every file in it that
    has one to name, and the compression of every file. A secrets or
    credentials directory keeps CF_DIR_SOURCE_FLAGS: its bytes are opaque
    (D-108). */
 #define CF_DROPIN_SOURCE_FLAGS                                                         \
-    ((unsigned)CF_DIR_SOURCE_FLAGS | CF_ENCODING_MASK | CF_COMPRESSED_MASK)
+    ((unsigned)CF_DIR_SOURCE_FLAGS | (unsigned)CF_FOLD_NAMES | CF_ENCODING_MASK |      \
+     CF_COMPRESSED_MASK)
 
 /* Internal, as cfi_defset_nearest_secret is: the bytes of a file, a
    document or a .env file as UTF-8 (D-108). `in` is what was read and
@@ -365,6 +376,8 @@ typedef struct cfi_include_opts {
     size_t                           nfiles;
     const struct cf_unpacker* const* unpackers; /* the program's own (D-200) */
     size_t                           nunpackers;
+    cf_arena*                        folding; /* CF_FOLD_NAMES: where the names are kept
+                                                 while they are read; NULL: off */
 } cfi_include_opts;
 
 typedef struct cfi_include cfi_include;

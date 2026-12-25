@@ -104,6 +104,62 @@ func TestLoadRefusals(t *testing.T) {
 }
 
 // The place is the file's line, and a secret's refusal says nothing of it.
+func TestLoadTables(t *testing.T) {
+	type path struct {
+		Name string
+		Max  uint8 `default:"10"`
+	}
+	type upstream struct {
+		Host string
+		Port uint16   `cf:",min=1" default:"80"`
+		Tags []string `default:"x"`
+		TLS  struct {
+			Key *string `cf:",secret"`
+		}
+		Path []path `cf:",optional"`
+	}
+	type balancer struct {
+		Upstream []upstream `cf:",min=1,max=2" doc:"the servers"`
+		Spare    []path     `cf:",optional"`
+	}
+	load := func(text string) (b balancer, err error) {
+		file := filepath.Join(t.TempDir(), "b.json")
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return b, LoadFrom(&b, New().File("file", RankUserFile, file).Unknown(UnknownReject))
+	}
+	got, err := load(`{"upstream":[{"host":"a","tags":["p","q"],"tls":{"key":"k"},
+		"path":[{"name":"/"},{"name":"/x","max":3}]},{"host":"b","port":9}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "k"
+	first := upstream{Host: "a", Port: 80, Tags: []string{"p", "q"}, Path: []path{{"/", 10}, {"/x", 3}}}
+	first.TLS.Key = &key
+	want := balancer{Upstream: []upstream{first, {Host: "b", Port: 9, Tags: []string{"x"}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+	for text, key := range map[string]string{
+		`{"upstream":[{"host":"a"},{}]}`:                             "upstream.1.host",
+		`{"upstream":[{"host":"a","port":0}]}`:                       "upstream.0.port",
+		`{"upstream":[{"host":"a","path":[{"name":"","max":256}]}]}`: "upstream.0.path.0.max",
+		`{"upstream":[{"host":"a","hots":1}]}`:                       "upstream.0.hots",
+		`{"upstream":[{"host":"a"},{"host":"b"},{"host":"c"}]}`:      "upstream.count",
+		`{}`: "upstream.count",
+	} {
+		var e *Error
+		if _, err := load(text); !errors.As(err, &e) || e.Key != key {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	full := balancer{Upstream: []upstream{{Host: "a"}}}
+	if err := LoadFrom(&full, New()); err == nil {
+		t.Error("a list of tables with a default")
+	}
+}
+
 func TestLoadPlace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app.ini")
 	if err := os.WriteFile(path, []byte("a = 1\npeer = hunter2\n"), 0o600); err != nil {
@@ -127,6 +183,35 @@ func TestLoadPlace(t *testing.T) {
 	}
 }
 
+type loud int
+
+func (l *loud) UnmarshalText(b []byte) error { return errors.New("no loud is " + string(b)) }
+
+// Get has no tag to go by, and asks the contract.
+func TestGetHidesASecret(t *testing.T) {
+	var s struct {
+		Token string `cf:",secret"`
+		Up    []struct {
+			Key string `cf:",secret"`
+		} `cf:",optional"`
+	}
+	c, err := New().Memory("m", RankUserFile, map[string]any{
+		"token": "hunter2", "up.0.key": "hunter2", "up.count": 1}).DefineStruct(&s).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for _, key := range []string{"token", "up.0.key"} {
+		_, made := Get[loud](c, key)
+		_, addr := Get[netip.Addr](c, key)
+		for _, err := range []error{made, addr} {
+			if e := refusal(t, err); strings.Contains(e.Message, "hunter2") {
+				t.Fatalf("a secret in %q", e.Message)
+			}
+		}
+	}
+}
+
 type itself struct{ In []int }
 
 func TestLoadDefinitions(t *testing.T) {
@@ -137,6 +222,9 @@ func TestLoadDefinitions(t *testing.T) {
 		{&struct {
 			N int8 `cf:",max=300"`
 		}{}, "wider than a int8"},
+		{&struct {
+			N []struct{ A int } `cf:",secret"`
+		}{}, "a list of tables is no secret"},
 		{&struct {
 			N int `cf:",least=3"`
 		}{}, `no option "least=3"`},

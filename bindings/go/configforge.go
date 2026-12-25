@@ -80,13 +80,26 @@ const Optional = FileOption(C.CF_OPTIONAL)
 // Stream: a large file is read a window at a time and not whole (CF_STREAM).
 const Stream = FileOption(C.CF_STREAM)
 
+// FoldNames: the names in the file are made into keys, Label into label and
+// "creation date" into creation_date; two that are one key are refused
+// (CF_FOLD_NAMES).
+const FoldNames = FileOption(C.CF_FOLD_NAMES)
+
+// What a file is compressed with, when its name and its bytes are not to say:
+// nothing (compressed bytes are refused), gzip or zstd. One of the three.
+const (
+	CompressedNone = FileOption(C.CF_COMPRESSED_NONE)
+	CompressedGzip = FileOption(C.CF_COMPRESSED_GZIP)
+	CompressedZstd = FileOption(C.CF_COMPRESSED_ZSTD)
+)
+
 // Error is the C library's one error, with the key and the source. Its
 // Error() is the message a person reads.
 type Error struct {
 	Code    int    // the cf_code, nonzero; -1 for the binding's own two
 	Name    string // the code's name: "validate", "source", ...
 	Key     string
-	Source  string
+	Source  string // at most 63 bytes of it; Message has it whole
 	Message string
 	Reason  string // the refusal's reason ("syntax", ...), "" when unset
 	Line    int    // 0 when unknown

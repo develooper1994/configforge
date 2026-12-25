@@ -160,6 +160,13 @@ function(configforge_add_gates tgt)
              COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
                      ${CMAKE_SOURCE_DIR}/cmake/gates/Gate${gate}.cmake)
   endforeach()
+  # What the release workflow may do at a registry (M-22, D-183).
+  add_test(
+    NAME gate.publish
+    COMMAND
+      ${CMAKE_COMMAND}
+      -DWORKFLOW=${CMAKE_SOURCE_DIR}/.github/workflows/release.yml -P
+      ${CMAKE_SOURCE_DIR}/tests/publish/check_publish.cmake)
   find_package(
     Python3
     COMPONENTS Interpreter
@@ -169,6 +176,11 @@ function(configforge_add_gates tgt)
                                          scripts/work/test_scorecard.py)
     set_tests_properties(gate.scorecard PROPERTIES WORKING_DIRECTORY
                                                    "${CMAKE_SOURCE_DIR}")
+    # The registries' recipes name one release and one archive, and the
+    # script that writes them does (M-27, M-28, D-263).
+    add_test(NAME gate.packaging
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_SOURCE_DIR}/scripts/release/test_packaging.py)
     # Each call of cf_fmt and of what is built on it gives as many arguments as
     # its text takes: %S and %I are this library's, so no compiler looks. Where
     # the compiler is GCC or Clang it reads a copy in printf's conversions, for

@@ -1,0 +1,51 @@
+# The conda-forge recipe (M-27). The version and the hash are written by
+# scripts/release/packaging.py.
+{% set version = "2.4.0" %}
+
+package:
+  name: configforge
+  version: {{ version }}
+
+source:
+  url: https://github.com/develooper1994/configforge/archive/refs/tags/v{{ version }}.tar.gz
+  sha256: b4d514b4c3cbc86badfc0094bc96adf26028c2fe1c03a17d045713f502cd9f3f
+
+build:
+  number: 0
+  script:
+    - cmake -G Ninja -S . -B build -DCMAKE_INSTALL_PREFIX=$PREFIX -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_ENABLE_GATES=OFF  # [unix]
+    - cmake -G Ninja -S . -B build -DCMAKE_INSTALL_PREFIX=%LIBRARY_PREFIX% -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_ENABLE_GATES=OFF  # [win]
+    - cmake --build build
+    - cmake --install build
+  run_exports:
+    - {{ pin_subpackage("configforge", max_pin="x") }}
+
+requirements:
+  build:
+    - {{ compiler("c") }}
+    - {{ stdlib("c") }}
+    - cmake
+    - ninja
+
+test:
+  requires:
+    - {{ compiler("c") }}
+  files:
+    - package_test.c
+  commands:
+    - test -f $PREFIX/include/configforge/configforge.h  # [unix]
+    - $CC -I$PREFIX/include -o package_test package_test.c -L$PREFIX/lib -lconfigforge -Wl,-rpath,$PREFIX/lib  # [unix]
+    - ./package_test  # [unix]
+    - configforge --version
+    - if not exist %LIBRARY_INC%\configforge\configforge.h exit 1  # [win]
+
+about:
+  home: https://github.com/develooper1994/configforge
+  summary: Configuration whose every value can say why it is what it is
+  license: Zlib
+  license_file: LICENSE
+  doc_url: https://github.com/develooper1994/configforge/blob/main/docs/Guide.md
+
+extra:
+  recipe-maintainers:
+    - develooper1994

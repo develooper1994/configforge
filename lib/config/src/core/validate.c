@@ -37,6 +37,20 @@ static const char* sealed(cf_refusal kind, char* reason, size_t rcap) {
     return reason;
 }
 
+/* The program's own check, last: it may rely on all that the contract says. */
+static const char* value_asked(const cf_def* d, const cf_value* v, char* reason,
+                               size_t rcap, cf_refusal* kind) {
+    const char* why = NULL;
+
+    if (d->check != NULL) {
+        why = cfi_def_asked(d, v, reason, rcap);
+        if (why != NULL) {
+            *kind = CF_REFUSAL_CHECK;
+        }
+    }
+    return why;
+}
+
 static const char* validate_value(const cf_def* d, const cf_value* v, char* reason,
                                   size_t rcap, cf_refusal* kind) {
     cf_bool secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
@@ -86,12 +100,14 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             return reason;
         }
         if (d->allowed != NULL) {
-            size_t i;
-            for (i = 0; d->allowed[i] != NULL; ++i) {
-                if (cf_cmp_bytes(v->u.t.p, v->u.t.n, d->allowed[i],
-                                 strlen(d->allowed[i])) == 0) {
-                    return NULL;
-                }
+            size_t i = 0;
+            while ((d->allowed[i] != NULL) &&
+                   (cf_cmp_bytes(v->u.t.p, v->u.t.n, d->allowed[i],
+                                 strlen(d->allowed[i])) != 0)) {
+                ++i;
+            }
+            if (d->allowed[i] != NULL) {
+                return value_asked(d, v, reason, rcap, kind);
             }
             *kind = CF_REFUSAL_ALLOWED;
             if (secret) {
@@ -113,7 +129,7 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             return reason;
         }
     }
-    return NULL;
+    return value_asked(d, v, reason, rcap, kind);
 }
 
 /* Whether a value of the definition's own type holds, as the kind of the
@@ -415,9 +431,9 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
 
 /* Refuse a candidate: rejected, with its reason and its kind, and the
    whole construction failed when the definition is strict. */
-static cf_bool reject(cf_keyspace* ks, const cf_def* d, cf_candidate* c,
-                      const char* why, cf_refusal kind, cf_apply_report* rep,
-                      cf_error* err) {
+static cf_bool reject(cf_keyspace* ks, const cf_def* d, const cf_entry* e,
+                      cf_candidate* c, const char* why, cf_refusal kind,
+                      cf_apply_report* rep, cf_error* err) {
     char* stored = cf_arena_dup(ks->arena, why, strlen(why));
     c->outcome   = CF_OUT_REJECTED;
     c->flags =
@@ -425,9 +441,10 @@ static cf_bool reject(cf_keyspace* ks, const cf_def* d, cf_candidate* c,
     c->reason = (stored != NULL) ? stored : "invalid";
     ++rep->rejected;
     if (d == NULL || d->on_invalid == CF_INVALID_STRICT) {
-        cf_error_set(err, CF_E_VALIDATE, (d != NULL) ? d->key : NULL,
-                     (c->at != NULL) ? c->at : "", "%s: %s", (d != NULL) ? d->key : "",
-                     c->reason);
+        /* A member of a table in a list is named with its element's index. */
+        const char* key = (d == NULL) ? NULL : cfi_member_key(d->key) ? e->key : d->key;
+        cf_error_set(err, CF_E_VALIDATE, key, (c->at != NULL) ? c->at : "", "%s: %s",
+                     (key != NULL) ? key : "", c->reason);
         if (kind == CF_REFUSAL_NUMBER) {
             cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
         }
@@ -454,7 +471,7 @@ static cf_bool apply_entry(cf_keyspace* ks, const cf_def* d, cf_entry* e,
         if (why == NULL) {
             why = apply_candidate(ks, d, c, rep, reason, sizeof reason, &kind);
         }
-        if (why != NULL && !reject(ks, d, c, why, kind, rep, err)) {
+        if ((why != NULL) && !reject(ks, d, e, c, why, kind, rep, err)) {
             if (!cfi_errors_keep(errors, err)) {
                 return CF_FALSE;
             }
@@ -866,7 +883,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         c->flags &= ~(unsigned)CF_CAND_EXPANDING;
         if (missing != CF_FALSE) {
             kind = CF_REFUSAL_NO_VALUE;
-            if (!reject(x->ks, d, c, cf_refusal_text(kind), kind, x->rep, x->err)) {
+            if (!reject(x->ks, d, e, c, cf_refusal_text(kind), kind, x->rep, x->err)) {
                 return CF_FALSE;
             }
             expand_next(e, c);
@@ -926,7 +943,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         if (why == NULL) {
             return CF_TRUE;
         }
-        if (!reject(x->ks, d, c, why, kind, x->rep, x->err)) {
+        if (!reject(x->ks, d, e, c, why, kind, x->rep, x->err)) {
             return CF_FALSE;
         }
         expand_next(e, c);
@@ -1087,6 +1104,27 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
     e->selected = best;
 }
 
+void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
+                      cf_arena* arena) {
+    cf_candidate* c;
+
+    e->selected = NULL;
+    for (c = e->chain; c != NULL; c = c->next) {
+        if (!cf_outcome_can_win(c->outcome)) {
+            continue;
+        }
+        if (e->selected == NULL) {
+            c->outcome  = CF_OUT_SELECTED;
+            e->selected = c;
+        } else {
+            c->outcome = CF_OUT_SHADOWED;
+        }
+    }
+    if ((d != NULL) && (d->policy != NULL)) {
+        apply_policy(e, d, names, arena);
+    }
+}
+
 /* ------------------------------------------------------------------ *
  * The length of an array
  *
@@ -1202,7 +1240,9 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
         }
         ++last;
     }
-    for (i = first; i < last; ++i) {
+    /* A contract says that it is a list, whatever stands beside its elements. */
+    for (i = ((ds->tables != NULL) && cfi_members_length(ds, length)) ? last : first;
+         i < last; ++i) {
         const cf_entry* m = cf_ks_at(ks, i);
         if (m->selected != NULL && array_member(m, plen + 1, &n) == ARRAY_OTHER) {
             return;
@@ -1426,9 +1466,8 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
     return CF_TRUE;
 }
 
-static cf_bool validate_list_shape(const cf_keyspace* ks, const cf_def* d,
-                                   const cf_entry* count, cf_bool* default_used,
-                                   cf_error* err) {
+cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
+                       cf_bool* default_used, cf_error* err) {
     size_t  i, members = 0, n = strlen(d->key);
     cf_bool present = count != NULL && count->selected != NULL;
     *default_used   = present && (count->selected->flags & CF_CAND_DEFAULT) != 0;
@@ -1474,6 +1513,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     size_t          i;
     size_t          walk = 0;
     cf_bool         whole;
+    cf_bool         lists; /* whether the contract has any, of values or tables */
     const cf_def**  secrets  = NULL;
     size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
     cfi_errors*     errors   = names->errors;
@@ -1504,6 +1544,11 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
     }
 
+    if ((ds->tables != NULL) && !ds->partial && !cfi_members_defaults(ks, ds, err)) {
+        return CF_FALSE;
+    }
+
+    lists = ((ds->lists != NULL) || (ds->tables != NULL)) ? CF_TRUE : CF_FALSE;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
         const cf_def* d;
@@ -1514,7 +1559,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         d = cfi_defset_near(ds, e->key, e->keylen, &walk);
 
         if ((d != NULL && d->list_mode != CF_LIST_NONE) ||
-            (d == NULL && cf_defset_list(ds, e->key, e->keylen) != NULL)) {
+            ((d == NULL) && lists && (cf_defset_list(ds, e->key, e->keylen) != NULL))) {
             cf_error_set(err, CF_E_KEY, e->key, NULL,
                          "'%s': a declared list uses .count and canonical "
                          "decimal indices, not scalar or nested members",
@@ -1638,6 +1683,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
        before references are read: a value that names an element which
        was cut then fails as naming a key with no value, and does not
        read what a program asking for that key would not get. */
+    if (whole && (ds->tables != NULL) && !ds->partial) {
+        cfi_members_own(ks, ds, names);
+    }
     if (whole) {
         cut_arrays(ks, ds, names);
     }
@@ -1659,6 +1707,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         const cf_def*   d            = &ds->defs[i];
         const cf_entry* e            = cfi_ks_near(ks, d->key, strlen(d->key), &walk);
         cf_bool         list_default = CF_FALSE;
+        if (cfi_member_key(d->key) != CF_FALSE) {
+            continue; /* asked of each element, below */
+        }
         if (d->list_mode != CF_LIST_NONE) {
             char   key[CF_KEY_MAX];
             size_t n = cf_fmt(key, sizeof key, "%s.count", d->key);
@@ -1666,7 +1717,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             if (!whole) {
                 continue; /* a list is whole or nothing is known of it */
             }
-            if (!ds->partial && !validate_list_shape(ks, d, e, &list_default, err)) {
+            if (!ds->partial && !cfi_list_whole(ks, d, e, &list_default, err)) {
                 if (!cfi_errors_keep(errors, err)) {
                     return CF_FALSE;
                 }
@@ -1691,6 +1742,11 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
               cf_value_equal(&e->selected->value, &d->default_value)))) {
             ++report->defaults_used;
         }
+    }
+    if (whole && (ds->tables != NULL) && !ds->partial &&
+        !cfi_members_whole(ks, ds, (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
+                           report, errors, err)) {
+        return CF_FALSE;
     }
     /* A write has only the keys it writes; the rest of a relation is not
        here to be asked. */
