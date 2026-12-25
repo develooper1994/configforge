@@ -1,0 +1,59 @@
+//! `Builder::search_up` (Y-77, D-298) and `Builder::app_files`.
+
+use configforge::{rank, Builder, OPTIONAL};
+use std::fs;
+
+#[test]
+fn up_to_the_root() {
+    let top = std::env::temp_dir().join(format!("cf-search-{}", std::process::id()));
+    let deep = top.join("p/a/b");
+    fs::create_dir_all(&deep).unwrap();
+    fs::create_dir_all(top.join("p/.git")).unwrap();
+    for (path, text) in [
+        ("app.ini", "n = 9\n"),
+        ("p/app.ini", "n = 1\n"),
+        ("p/a/x.ini", "n = 2\n"),
+    ] {
+        fs::write(top.join(path), text).unwrap();
+    }
+    let from = deep.to_str().unwrap();
+    let cases: [(&[&str], Option<&[&str]>, i64); 4] = [
+        (&["app.ini"], None, 1),
+        (&["app.ini", "x.ini"], None, 2),
+        (&["app.ini"], Some(&["b"]), 0),
+        (&["app.ini"], Some(&["no-such-marker"]), 0),
+    ];
+    for (files, roots, want) in cases {
+        let cfg = Builder::new()
+            .define_int("n", 0, 0, 100, 0)
+            .search_up(
+                "project",
+                rank::USER_FILE,
+                Some(from),
+                files,
+                roots,
+                OPTIONAL,
+            )
+            .create()
+            .unwrap();
+        assert_eq!(cfg.int("n", -1), want, "{files:?} {roots:?}");
+    }
+    fs::remove_dir_all(&top).unwrap();
+}
+
+#[test]
+fn refused() {
+    let relative = Builder::new().search_up("p", rank::USER_FILE, Some("rel"), &["a.ini"], None, 0);
+    assert!(relative.create().is_err());
+    assert!(Builder::new().app_files("..", "ini").create().is_err());
+}
+
+#[test]
+fn no_app_files() {
+    let cfg = Builder::new()
+        .define_int("n", 3, 0, 100, 0)
+        .app_files("cf-no-such-program", "ini")
+        .create()
+        .unwrap();
+    assert_eq!(cfg.int("n", -1), 3);
+}

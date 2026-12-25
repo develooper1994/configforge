@@ -32,6 +32,7 @@ cf_builder_replay|the first failure is deferred to cf_builder_create, so a defin
 cf_builder_response_files|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_schema|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_schema_file|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
+cf_builder_search_up|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_secrets|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_source|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_store|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")

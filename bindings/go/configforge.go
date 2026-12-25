@@ -91,6 +91,10 @@ type FileOption uint
 // still is.
 const Optional = FileOption(C.CF_OPTIONAL)
 
+// TrustedDir is for SearchUp: a file that somebody else could have put there is
+// refused, where the platform can say.
+const TrustedDir = FileOption(C.CF_TRUSTED_DIR)
+
 // Stream: a large file is read a window at a time and not whole (CF_STREAM).
 const Stream = FileOption(C.CF_STREAM)
 
@@ -256,6 +260,40 @@ func (b *Builder) File(name string, rank int, path string, opts ...FileOption) *
 	if h := b.live(); h != nil {
 		C.cf_builder_file(h, b.text(name), C.int(rank), b.text(path), nil, flags)
 	}
+	return b
+}
+
+// AppFiles is a program's files from where its platform keeps them, config.toml of
+// the system and of the user, and a profile's; one that is not there is no error.
+func (b *Builder) AppFiles(name, format string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_app_files(h, b.text(name), b.text(format))
+	}
+	return b
+}
+
+// SearchUp is a file looked for from the directory from, "" for the current one, up
+// to the root of its project: the nearest directory with one of files gives it. The
+// root has one of roots, nil for ".git"; nothing above it is read, and without one
+// only from itself is.
+func (b *Builder) SearchUp(name string, rank int, from string, files, roots []string, opts ...FileOption) *Builder {
+	h := b.live()
+	if h == nil {
+		return b
+	}
+	var flags C.uint
+	for _, o := range opts {
+		flags |= C.uint(o)
+	}
+	var start *C.char
+	if from != "" {
+		start = b.text(from)
+	}
+	var marks **C.char
+	if roots != nil {
+		marks = b.argv(roots)
+	}
+	C.cf_builder_search_up(h, b.text(name), C.int(rank), start, b.argv(files), marks, flags)
 	return b
 }
 

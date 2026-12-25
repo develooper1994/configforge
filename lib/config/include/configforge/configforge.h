@@ -164,6 +164,34 @@ CF_API cf_bool cf_builder_response_files(cf_builder* b);
 CF_NODISCARD CF_API cf_bool cf_builder_app_files(cf_builder* b, const char* name,
                                                  const char* format);
 
+/* A file looked for from the directory `from` up to the root of the project it is
+ * in (2.9, D-298), then added as cf_builder_file does with a NULL format. `files`
+ * and `roots` are lists that NULL ends:
+ *
+ *     static const char* const files[] = {"myapp.toml", ".config/myapp.toml", NULL};
+ *     cf_builder_search_up(b, "project", CF_RANK_USER_FILE, NULL, files, NULL,
+ *                          CF_OPTIONAL);
+ *
+ * The nearest directory with one of `files` gives the file, in it the first of the
+ * list; the rest are not read. The root is the nearest directory with one of
+ * `roots`, a file or a directory: NULL is ".git". Nothing above it is looked at,
+ * and where there is no root, `from` alone is: a file in a parent that is nobody's
+ * project, `/tmp/myapp.toml`, is not the program's. `from` is absolute and has no
+ * `..`; NULL is the current directory.
+ *
+ * With none there, the source is the first of `files` in the root, which
+ * CF_OPTIONAL lets be missing: the report names it. `name` NULL names the source by
+ * its path. CF_TRUSTED_DIR refuses a file that somebody else could have put there:
+ * the root, the file and each directory between them are held to D-83, where the
+ * platform can say.
+ * Guarantee: basic. A refusal fails the builder, which cf_builder_create reports;
+ * CF_FALSE for a NULL or failed builder. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_search_up(cf_builder* b, const char* name,
+                                                   int rank, const char* from,
+                                                   const char* const* files,
+                                                   const char* const* roots,
+                                                   unsigned           flags);
+
 /* The configuration profile the program ran under (D-120): the text key
  * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
  * when cf_builder_app_files was called, which then also reads

@@ -673,6 +673,32 @@ third's (34, 36). A program that adds sources of its own with ranks from 28
 to 36 shares that band with these. The environment is the builder's: the one
 `cf_builder_env` was given, or the process's.
 
+### The project's file, from anywhere in it
+
+A tool that is started somewhere in a project reads the project's file (2.9,
+D-298):
+
+```c
+static const char* const files[] = {"myapp.toml", ".config/myapp.toml", NULL};
+
+cf_builder_search_up(b, "project", CF_RANK_USER_FILE - 2, NULL, files, NULL,
+                     CF_OPTIONAL);
+```
+
+The search begins in the current directory, or in the absolute one given in
+place of the first `NULL`, and goes up. The nearest directory that has one of
+the names gives the file, and there the first name of the list wins. It ends at
+the root of the project, the nearest directory with a `.git`, or with one of the
+markers given in place of the second `NULL`. Nothing above the root is read, and
+in no project only the directory itself is looked in: a `/tmp/myapp.toml` of
+somebody else is never the program's.
+
+With `CF_TRUSTED_DIR` a file is refused that others than its owner could have put
+there or changed, on a platform that can say so. Where no file is found, the
+source is the first name in the root, so the report shows where one would be
+read. In C++ and Rust it is `search_up`, in Go and .NET `SearchUp`, in Python
+`Builder.search_up("project", ["myapp.toml"])`.
+
 ### Profiles
 
 A program that called `cf_builder_app_files` also reads a file per

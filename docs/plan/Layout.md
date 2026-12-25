@@ -16,7 +16,8 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 * 2.9.0, in this order: Y-69 and Y-70, a map of structs in the program's own
   struct, Y-71, one under a key, Y-72, one table of a file, Y-73, a path
   relative to its file, Y-74, arguments and letters of the command line, Y-75,
-  commands, Y-76, a program's struct written back, then the other ideas under
+  commands, Y-76, a program's struct written back, Y-77, a search up to the project's
+  root, then the other ideas under
   "After 2.8.0" in `docs/Roadmap.md`, each with a card when its turn comes, then
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.

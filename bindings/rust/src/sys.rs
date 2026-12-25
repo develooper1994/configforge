@@ -363,6 +363,21 @@ extern "C" {
         format: *const c_char,
         flags: u32,
     ) -> cf_bool;
+    pub fn cf_builder_app_files(
+        b: *mut cf_builder,
+        name: *const c_char,
+        format: *const c_char,
+    ) -> cf_bool;
+    /// 2.9 (experimental).
+    pub fn cf_builder_search_up(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        from: *const c_char,
+        files: *const *const c_char,
+        roots: *const *const c_char,
+        flags: u32,
+    ) -> cf_bool;
     pub fn cf_emit_file(
         cfg: *const cf_config,
         path: *const c_char,

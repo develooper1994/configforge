@@ -65,6 +65,9 @@ public enum FileFlags : uint
     None = 0,
     /// <summary>The file may be absent.</summary>
     Optional = 1u << 16,
+    /// <summary>For <see cref="Builder.SearchUp"/>: a file that somebody else could have
+    /// put there is refused, where the platform can say.</summary>
+    TrustedDir = 1u << 17,
     /// <summary>A large file is read a window at a time and not whole.</summary>
     Stream = 1u << 19,
     /// <summary>The names in the file are made into keys: <c>Label</c> into label and
@@ -208,6 +211,34 @@ public sealed class Builder : IDisposable
         BuilderHandle h = Live();
         _ = Native.cf_builder_file(h.DangerousGetHandle(), h.Pins.Text(name), rank,
                                    h.Pins.Text(path), IntPtr.Zero, (uint)flags);
+        return this;
+    }
+
+    /// <summary>A program's files from where its platform keeps them, <c>config.toml</c>
+    /// of the system and of the user, and a profile's; one that is not there is no
+    /// error.</summary>
+    public Builder AppFiles(string name, string format)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_app_files(h.DangerousGetHandle(), h.Pins.Text(name),
+                                        h.Pins.Text(format));
+        return this;
+    }
+
+    /// <summary>A file looked for from the directory <paramref name="from"/>, null for the
+    /// current one, up to the root of its project: the nearest directory with one of
+    /// <paramref name="files"/> gives it. The root has one of <paramref name="roots"/>,
+    /// null for <c>.git</c>; nothing above it is read, and without one only
+    /// <paramref name="from"/> itself is.</summary>
+    public Builder SearchUp(string name, int rank, string[] files, FileFlags flags = FileFlags.None,
+                            string? from = null, string[]? roots = null)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_search_up(
+            h.DangerousGetHandle(), h.Pins.Text(name), rank,
+            from is null ? IntPtr.Zero : h.Pins.Text(from), h.Pins.Array(Texts(h.Pins, files)),
+            roots is null ? IntPtr.Zero : h.Pins.Array(Texts(h.Pins, roots)), (uint)flags);
         return this;
     }
 

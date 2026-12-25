@@ -93,6 +93,13 @@ internal static partial class Native
                                                 IntPtr format, uint flags);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_app_files(IntPtr b, IntPtr name, IntPtr format);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_search_up(IntPtr b, IntPtr name, int rank, IntPtr from,
+                                                     IntPtr files, IntPtr roots, uint flags);
+
+    [LibraryImport(Library)]
     internal static unsafe partial void cf_file_source_options_init_sized(NativeFileOptions* o, nuint size);
 
     [LibraryImport(Library)]

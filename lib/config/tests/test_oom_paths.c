@@ -274,6 +274,24 @@ static int try_builder_file(void* ctx, const cf_allocator* a, cf_u64* digest,
     return finish_create(b, digest, err);
 }
 
+static int try_builder_search(void* ctx, const cf_allocator* a, cf_u64* digest,
+                              cf_error* err) {
+    static const char* const nobody[] = {"no-such-marker", NULL};
+    const load_case*         lc       = (const load_case*)ctx;
+    cf_builder*              b        = cf_build(a);
+    const char*              files[2];
+
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    files[0] = lc->path;
+    files[1] = NULL;
+    (void)cf_builder_search_up(b, "file", CF_RANK_USER_FILE, NULL, files, nobody,
+                               CF_OPTIONAL);
+    return finish_create(b, digest, err);
+}
+
 static void test_builder_file(void) {
     static load_case lc = {"json", "{\"server\": {\"port\": 8080}, \"name\": \"x\"}",
                            "cf_oom_paths.json"};
@@ -283,6 +301,7 @@ static void test_builder_file(void) {
     }
     check(spill(lc.path, lc.text), "the file is written");
     (void)cf_oom_sweep("a file", try_builder_file, (void*)&lc);
+    (void)cf_oom_sweep("a file looked for", try_builder_search, (void*)&lc);
 }
 
 #if CF_WITH_DIR

@@ -1362,6 +1362,41 @@ class Schema(unittest.TestCase):
                 cf.Builder().schema_file("s.json")
 
 
+class SearchUp(unittest.TestCase):
+    """A file looked for up to the project's root (D-298)."""
+
+    def setUp(self):
+        self.top = os.path.join(WORK, "py_search")
+        self.deep = os.path.join(self.top, "p", "a", "b")
+        os.makedirs(self.deep, exist_ok=True)
+        os.makedirs(os.path.join(self.top, "p", ".git"), exist_ok=True)
+        for path, text in (("app.ini", "9"), ("p/app.ini", "1"), ("p/a/x.ini", "2")):
+            with open(os.path.join(self.top, path), "w", encoding="utf-8") as f:
+                f.write(f"n = {text}\n")
+
+    def found(self, files, roots=None):
+        return (cf.Builder().define_int("n", 0, 0, 100)
+                .search_up("project", files, start=self.deep, roots=roots, flags=cf.OPTIONAL)
+                .create()["n"])
+
+    def test_up_to_the_root(self):
+        self.assertEqual(self.found(["app.ini"]), 1)
+        self.assertEqual(self.found(["app.ini", "x.ini"]), 2)
+        self.assertEqual(self.found(["app.ini"], ["b"]), 0)
+        self.assertEqual(self.found(["app.ini"], ["no-such-marker"]), 0)
+
+    def test_a_relative_directory_is_refused(self):
+        with self.assertRaisesRegex(cf.Error, "absolute path"):
+            cf.Builder().search_up("p", ["app.ini"], start="rel").create()
+
+    def test_app_files(self):
+        cfg = (cf.Builder().define_int("n", 3, 0, 100)
+               .app_files("cf-no-such-program", "ini").create())
+        self.assertEqual(cfg["n"], 3)
+        with self.assertRaises(cf.Error):
+            cf.Builder().app_files("..", "ini").create()
+
+
 class NumberText(unittest.TestCase):
     """A number's literal, kept when the program asks (K-10a, D-241)."""
 

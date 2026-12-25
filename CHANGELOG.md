@@ -24,6 +24,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_edit_changes`: what the configuration already says goes out of an edit again (D-297)
 - `Edit` in the Go and the .NET binding, and `overrides` of a builder in C++ and every binding: a file that the program writes (D-297)
 - `--no-tls` works for an alias too (D-295)
+- `cf_builder_search_up`: a file looked for from the current directory up to the project's root, which has a `.git` or a marker of the program's own; `CF_TRUSTED_DIR` refuses one that others could have put there; the same in every language (D-298)
+- `app_files` in C++, Python and Rust, `AppFiles` in Go and .NET: `cf_builder_app_files`, which they did not have
 
 ### Changed
 

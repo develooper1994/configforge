@@ -252,6 +252,25 @@ class Builder:
             n.lib.cf_builder_writable(self._live(), n.text(name))
         return self
 
+    def app_files(self, name: str, format: str) -> Builder:
+        """A program's files from where its platform keeps them, ``config.toml`` of
+        the system and of the user, and a profile's; one that is not there is no
+        error."""
+        n.lib.cf_builder_app_files(self._live(), n.text(name), n.text(format))
+        return self
+
+    def search_up(self, name: str, files: Sequence[str], *, rank: int = rank.USER_FILE,
+                  start: str | None = None, roots: Sequence[str] | None = None,
+                  flags: int = 0) -> Builder:
+        """A file looked for from the directory ``start`` (None: the current one) up
+        to the root of its project (2.9): the nearest directory with one of ``files``
+        gives it. The root has one of ``roots`` (None: ``.git``); nothing above it is
+        read, and without one only ``start`` itself is."""
+        n.lib.cf_builder_search_up(
+            self._live(), self._keep.s(name), rank, self._keep.s(start),
+            self._keep.argv(files), None if roots is None else self._keep.argv(roots), flags)
+        return self
+
     def file(self, name: str, rank: int, path: str, format: str | None = None,
              flags: int = 0, encoding: str | None = None, *, part: str | None = None,
              under: str | None = None) -> Builder:

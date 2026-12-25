@@ -1387,8 +1387,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   letters are flags ([Y-74](plan/Y-asked.md#y-74)).
 * ✅ **Subcommands**, each with its keys ([Y-75](plan/Y-asked.md#y-75)).
 * ✅ **A program's struct written back** ([Y-76](plan/Y-asked.md#y-76)).
-* ⬜ **A search up to the project's root**, asked for by the program
-  (cosmiconfig).
+* ✅ **A search up to the project's root**, asked for by the program
+  (cosmiconfig) ([Y-77](plan/Y-asked.md#y-77)).
 * ⬜ **A fallback in a reference**, `${key:-value}` (SmallRye).
 * ⬜ **A function of the program's that decodes one value**, an encrypted one in a
   readable file (SmallRye).

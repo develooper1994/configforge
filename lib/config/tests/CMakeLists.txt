@@ -131,6 +131,7 @@ set(CF_UNIT_TESTS
     test_reader_corpus
     test_places
     test_appfiles
+    test_search_up
     test_app_profile
     test_serve
     test_misreads
@@ -233,6 +234,18 @@ if(CF_WITH_SQLITE)
 endif()
 target_compile_definitions(test_appfiles
                            PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
+# test_search_up's: a project with its file at the root and one nearer, a worktree
+# whose .git is a file, and a directory that has the name of the file (D-298).
+set(cf_search "${CMAKE_CURRENT_BINARY_DIR}/cf_search.d")
+file(MAKE_DIRECTORY ${cf_search}/p/.git ${cf_search}/p/a/b ${cf_search}/p/c/d
+     ${cf_search}/p/w/x ${cf_search}/p/dir/app.ini)
+file(WRITE ${cf_search}/app.ini "n = 9\n")
+file(WRITE ${cf_search}/p/app.ini "n = 1\n")
+file(WRITE ${cf_search}/p/a/.config/app.ini "n = 2\n")
+file(WRITE ${cf_search}/p/w/.git "gitdir: elsewhere\n")
+target_compile_definitions(test_search_up PRIVATE CF_SEARCH_DIR="${cf_search}")
+set_tests_properties(unit.test_search_up PROPERTIES WORKING_DIRECTORY
+                                                    ${cf_search}/p/a/b)
 target_compile_definitions(test_app_profile
                            PRIVATE CF_PROFILE_DIR="${cf_profile}")
 # Like test_lex below, these exercise the real process command line on Windows.
@@ -443,6 +456,7 @@ set_tests_properties(
 # Modes, owners and groups are POSIX's.
 if(UNIX AND NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
   target_compile_definitions(test_trusted PRIVATE CF_TEST_POSIX=1)
+  target_compile_definitions(test_search_up PRIVATE CF_TEST_POSIX=1)
 endif()
 # And test_credentials's: it sets $CREDENTIALS_DIRECTORY to a relative
 # path, which is only the test's own in a working directory of its own.

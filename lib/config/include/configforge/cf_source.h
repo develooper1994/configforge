@@ -469,6 +469,19 @@ CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b,
                                                   cf_app_platform platform,
                                                   char* const*    environment);
 
+/* The first bytes of the absolute `path` that are the directory above its first
+   `n`: 0 when none is above, or the path is not absolute. Text alone.
+   Guarantee: nothrow. A read. */
+CF_API size_t cfi_path_up(cf_app_platform platform, const char* path, size_t n);
+
+/* cf_builder_search_up's search: the path of the file, or of the first of `files`
+   in the project's root when none is there, in `buf`, of CF_PATH_MAX bytes.
+   Guarantee: basic. A refusal says why in `err` and leaves `buf` unspecified. */
+CF_NODISCARD CF_API cf_bool cfi_search_up(cf_arena* ar, const char* from,
+                                          const char* const* files,
+                                          const char* const* roots, unsigned flags,
+                                          char* buf, cf_error* err);
+
 /* The profile a program was started with (D-120): `--profile=NAME` or
    `--profile NAME` in argv[1..] up to a `--` (the last wins, an empty NAME is
    "no profile" and ends the search), else `<prefix>PROFILE` of `environment`.

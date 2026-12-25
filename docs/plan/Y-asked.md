@@ -243,3 +243,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_fields_edit`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a program that writes nothing pays for it.
 * **docs**: `docs/decisions/D-297.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-77"></a>
+## Y-77 - A search up to the project's root
+
+* **id**: Y-77
+* **goal**: `cf_builder_search_up(b, "project", CF_RANK_USER_FILE, NULL, files, NULL, CF_OPTIONAL)` finds the project's file from any directory in it, in every language.
+* **why**: a tool is started somewhere in a project. cosmiconfig finds the file; here a program had to walk the directories itself.
+* **needs**: Y-76
+* **size**: small
+* **version**: 2.9.0
+* **status**: todo
+* **decided**:
+  * D-298: up to a marker of a project, `.git` by default, and without one no further than the directory itself.
+* **files**: `lib/config/src/sources/search.c`, `lib/config/src/core/config.c`, `lib/platform/src/`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: the nearest directory, the order of the names, a root that is a file, no root, a file others may write, the paths of each platform.
+  2. The search; then each language.
+* **accept**: `unit.test_search_up`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a program that does not search pays for it.
+* **docs**: `docs/decisions/D-298.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

@@ -690,6 +690,23 @@ cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format
                                  (b->env != NULL) ? b->env : cf_environ());
 }
 
+cf_bool cf_builder_search_up(cf_builder* b, const char* name, int rank,
+                             const char* from, const char* const* files,
+                             const char* const* roots, unsigned flags) {
+    char     path[CF_PATH_MAX];
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if (!cfi_search_up(b->arena, from, files, roots, flags, path, &e)) {
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    return cf_builder_file(b, (name != NULL) ? name : path, rank, path, NULL,
+                           flags & ~(unsigned)CF_TRUSTED_DIR);
+}
+
 /* A copy of a string the caller handed over, in the builder's arena: no
    name, path or prefix is borrowed past the call that took it, so a
    buffer the caller frees afterwards is never read - by create, by

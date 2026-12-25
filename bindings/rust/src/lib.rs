@@ -1120,6 +1120,34 @@ impl Builder {
         self
     }
 
+    /// A program's files from where its platform keeps them, `config.toml` of the
+    /// system and of the user, and a profile's; one that is not there is no error.
+    pub fn app_files(mut self, name: &str, format: &str) -> Builder {
+        let (n, f) = (self.keep.s(name), self.keep.s(format));
+        unsafe { sys::cf_builder_app_files(self.b, n, f) };
+        self
+    }
+
+    /// A file looked for from the directory `from`, `None` for the current one, up to
+    /// the root of its project: the nearest directory with one of `files` gives it. The
+    /// root has one of `roots`, `None` for `.git`; nothing above it is read, and without
+    /// one only `from` itself is.
+    pub fn search_up(
+        mut self,
+        name: &str,
+        rank: i32,
+        from: Option<&str>,
+        files: &[&str],
+        roots: Option<&[&str]>,
+        flags: u32,
+    ) -> Builder {
+        let (n, d) = (self.keep.s(name), self.keep.opt(from));
+        let f = self.keep.list(files);
+        let r = roots.map_or(ptr::null(), |r| self.keep.list(r));
+        unsafe { sys::cf_builder_search_up(self.b, n, rank, d, f, r, flags) };
+        self
+    }
+
     /// A file that the program writes too, through [`Edit`]: it may be missing until
     /// the first write. It is the program's own: a write keeps its values and not its
     /// comments.

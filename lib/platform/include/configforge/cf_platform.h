@@ -321,6 +321,20 @@ CF_API void cf_platform_lock_give(cf_lock* held);
    cf_platform_file.h, which this header includes. */
 
 /* ------------------------------------------------------------------ *
+ * Where a program is, and what is at a path (D-298)
+ * ------------------------------------------------------------------ */
+
+#if CF_INTERNAL_API
+/* The current directory, absolute, in UTF-8. False when there is none, it does
+   not fit or cannot be told. */
+CF_NODISCARD CF_API cf_bool cf_platform_cwd(char* out, size_t cap);
+
+/* What a path is, with links followed. What cannot be looked at is not there. */
+enum { CF_PATH_NONE = 0, CF_PATH_DIR = 1, CF_PATH_OTHER = 2 };
+CF_NODISCARD CF_API int cf_platform_path_kind(const char* path);
+#endif /* CF_INTERNAL_API */
+
+/* ------------------------------------------------------------------ *
  * Who can read a file
  *
  * 1 when every user of the machine can read it, 0 when not, -1 when

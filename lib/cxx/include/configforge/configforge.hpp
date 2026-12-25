@@ -1099,6 +1099,27 @@ class Builder {
         return *this;
     }
 
+    /* A program's files from where its platform keeps them (cf_builder_app_files):
+       config.<format> of the system and of the user, and a profile's. */
+    Builder& app_files(const char* name, const char* format) {
+        if (b_) {
+            (void)cf_builder_app_files(b_, name, format);
+        }
+        return *this;
+    }
+
+    /* The nearest directory with one of `files`, from `from` (0: the current one) up
+       to the project's root, which has one of `roots` (0: ".git"), gives the file
+       (cf_builder_search_up, 2.9). A NULL ends each list. */
+    Builder& search_up(const char* name, int rank, const char* const* files,
+                       unsigned flags = 0, const char* from = 0,
+                       const char* const* roots = 0) {
+        if (b_) {
+            (void)cf_builder_search_up(b_, name, rank, from, files, roots, flags);
+        }
+        return *this;
+    }
+
     Builder& read(const char* path, const char* format = 0) {
         if (b_) {
             cf_builder_read(b_, path, format);

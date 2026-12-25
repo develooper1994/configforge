@@ -664,6 +664,20 @@ static cf::Config window_open(const cf::Contract<Window>& w) {
     return b.create();
 }
 
+/* The current directory is in no project of the marker, so only it is looked in. */
+static void test_searched() {
+    static const char* const files[] = {"no.json", CF_TEST_NAME ".json", 0};
+    static const char* const roots[] = {"no-such-marker", 0};
+    cf::Builder              b;
+
+    check(spill(CF_TEST_NAME ".json", "{\"n\": 4}"), "a file to find");
+    b.search_up("project", CF_RANK_USER_FILE, files, 0, 0, roots)
+        .app_files("cf-no-such-program", "json");
+    const cf::Config c = b.create();
+    check(c && cf_get_int(c.raw(), "n", -1) == 4, "found where it is");
+    (void)std::remove(CF_TEST_NAME ".json");
+}
+
 static void test_written_back() {
     const cf::Contract<Window> contract("ui");
     cf::Error                  err;
@@ -783,6 +797,7 @@ int main() {
     test_variables();
     test_command_line();
     test_commands();
+    test_searched();
     test_written_back();
     test_values();
     test_refusals();
