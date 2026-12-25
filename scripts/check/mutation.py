@@ -42,8 +42,11 @@ narrowed to the piece's sources, runs the piece's test unmutated and under
 
 `diff` builds with Mull's incremental mode (`gitDiffRef`, against the merge
 base of HEAD and <base>), runs every unit test `run` would choose, and prints
-the score of the mutants on the changed lines and each survivor. Each run
-stores evidence in a fresh `<out>/diff-*` directory. Exit 2 when the base
+the score of the mutants on the changed lines and each survivor. The tests
+run cheapest first; one is stopped after DIFF_TEST_LIMIT (20 minutes) and
+all of them after DIFF_LIMIT (80 minutes), and those that were stopped or
+not reached are named, so a large change has a partial score, not none. Each
+run stores evidence in a fresh `<out>/diff-*` directory. Exit 2 when the base
 cannot be resolved, a test fails unmutated, or a runner fails; survivors
 do not fail it.
 """
@@ -110,6 +113,11 @@ UNMUTATED_LIMIT = 300
 # so that a new slow test costs one hour of its shard, not a run of three
 # hours and a hand edit to SKIPPED.
 TEST_LIMIT = 60 * 60
+# The same for a pull request's run, whose job ends after two hours: the
+# release of 2.6.0 lost all it had found to one test that used an hour
+# (run 51698546828).
+DIFF_TEST_LIMIT = 20 * 60
+DIFF_LIMIT = 80 * 60
 STOPPED = "stopped.txt"
 # Each process under mull-runner (the runner and every mutant it starts)
 # is held to these, so that a mutant that allocates or writes without end
@@ -192,7 +200,9 @@ def deal(tests, costs, count):
 
 
 def environment(test, extra):
-    env = dict(os.environ)
+    # A test that repeats itself for every byte of a document takes a sample
+    # of them here: it runs once a mutant.
+    env = dict(os.environ, CF_UNDER_MUTATION="1")
     for item in test["env"]:
         key, _, value = item.partition("=")
         env[key] = value
@@ -296,11 +306,14 @@ def parse_shard(text):
     return int(match[1]), int(match[2])
 
 
-def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT):
+def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT, total=None):
     """Run `tests` unmutated, then under Mull; return 0, or 2 on a failure.
 
     A test still running at `limit` seconds is stopped, its report removed
-    and its name written to `<out>/stopped.txt`; that is not a failure."""
+    and its name written to `<out>/stopped.txt`; that is not a failure. With
+    `total` (seconds) the same holds for all of them together, and a test
+    that is not reached is written there with 0 seconds."""
+    until = None if total is None else time.monotonic() + total
     os.makedirs(out, exist_ok=True)
     status = 0
     ready = []
@@ -321,10 +334,16 @@ def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT):
     elif os.path.exists(stopped_path):
         os.remove(stopped_path)
     for test in ready:
+        most = limit if until is None else min(limit, until - time.monotonic())
+        if most <= 0:
+            stopped[test["name"]] = 0
+            write_costs(stopped_path, stopped)
+            print(f"mutation: {test['name']} not reached", flush=True)
+            continue
         # Named before it starts, and the costs rewritten after each test,
         # so that a shard stopped by its time limit still says what it ran.
         print(f"mutation: {test['name']} starts", flush=True)
-        code, seconds = run_mull(test, out, workers, config, limit=limit)
+        code, seconds = run_mull(test, out, workers, config, limit=most)
         spent[test["name"]] = seconds
         print(f"mutation: {test['name']} {seconds:.0f} s", flush=True)
         if code is None:
@@ -337,7 +356,7 @@ def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT):
             write_costs(stopped_path, stopped)
             print(
                 f"mutation: {test['name']} stopped at the limit"
-                f" ({limit / 60:.0f} min); left out of the score",
+                f" ({most / 60:.0f} min); left out of the score",
                 flush=True,
             )
         elif code != 0:
@@ -608,7 +627,9 @@ def command_diff(args):
         print(f"mutation: cannot create run directory: {err}", file=sys.stderr)
         return 2
     print(f"Mutation diff evidence: {out}", flush=True)
-    if run_tests(tests, out, workers, config) != 0:
+    costs = read_costs(COSTS)
+    tests.sort(key=lambda t: (costs.get(t["name"], DEFAULT_COST), t["name"]))
+    if run_tests(tests, out, workers, config, DIFF_TEST_LIMIT, DIFF_LIMIT) != 0:
         print("mutation: incomplete diff run; no score", file=sys.stderr)
         return 2
     print(f"Mutants on the lines changed since {ref}:\n")
@@ -625,6 +646,14 @@ def command_diff(args):
         print("\nSurvivors (a test that does not catch a wrong line):\n")
         for filename, line, mutator in alive:
             print(f"{filename}:{line} {mutator}")
+    left = find_stopped([out])
+    if left:
+        print(
+            f"\nStopped or not reached, so not scored ({len(left)}); a survivor"
+            " above may be one that these catch:\n"
+        )
+        for name in sorted(left):
+            print(name)
     return 0
 
 

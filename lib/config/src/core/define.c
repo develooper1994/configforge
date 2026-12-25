@@ -369,6 +369,9 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
                                 "dotted lowercase ASCII",
                                 d->key);
         }
+        if (!cfi_members_here(d->key, err)) {
+            return CF_FALSE;
+        }
         why = cfi_member_refused(d);
         if (why != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL, "'%s': %s", d->key,
@@ -905,6 +908,9 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
     if (cfi_member_key(prefix) != CF_FALSE) {
         cf_def as;
 
+        if (!cfi_members_here(prefix, err)) {
+            return CF_FALSE;
+        }
         cf_def_init(&as, CF_TYPE_TEXT, prefix);
         if (!cfi_member_prefix_valid(prefix, strlen(prefix)) ||
             cfi_member_clash(ds, &as)) {

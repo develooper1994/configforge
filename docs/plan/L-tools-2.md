@@ -788,7 +788,7 @@ section at its end).
 * **why**: D-251. Since v2.0.0, 294 rows grew by 1,994 reports (4,899 then, 6,320 on `dev` for 2.4.0); 468 of them came after v2.3.0. The check added with D-251 stops new growth, but it does not lower what is already there.
 * **needs**: nothing
 * **size**: large (1,994 reports in 294 rows; one commit a file)
-* **version**: 2.6.0
+* **version**: 2.7.0
 * **status**: open
 * **decided**:
   * **Order**: the files with the most growth first (D-251's list): `lib/config/src/bridge/include.c`, `lib/config/src/sources/appfiles.c`, `lib/config/src/bridge/expr.c`, `lib/config/src/core/config.c`, `lib/serialize/src/yamlparse.c`, `lib/numeric/src/numeric.c`, `lib/serialize/src/window.c`, `lib/config/src/core/validate.c`, then the rest.
@@ -799,4 +799,24 @@ section at its end).
 * **accept**: `python3 scripts/check/backlog.py <(git show v2.0.0:docs/compliance/deviations.txt)` exits 0; ACCEPT-CI with the full tier.
 * **stop if**: a fix changes what a test sees; a rule's report is the addon's mistake (record it as `tool` and say why).
 * **docs**: `CHANGELOG.md` under the open unreleased section, "### Changed": the backlog back to v2.0.0's; `docs/Compliance.md` if a new deviation reason is added.
+* **notes**: moved from 2.6.0 on 2026-12-25: that version took the backlog from 6060 reports to 6009, not to the goal. It holds no behaviour back, and `scripts/check/backlog.py` stops new growth.
+
+<a id="l-36"></a>
+## L-36 - A build without the contract of a list's tables: `CF_WITH_MEMBERS`
+
+* **id**: L-36
+* **goal**: `CF_WITH_MEMBERS=OFF` takes `lib/config/src/core/members.c` out of the build, and a definition with a `*` in it is refused with `CF_E_CAPABILITY` and the option's name.
+* **why**: 2.6.0 made `minimal` 19 KB larger and `embedded-json` 17 KB (its size tables); the largest part with an edge of its own is the contract of D-270.
+* **needs**: L-34
+* **size**: small
+* **version**: 2.7.0
+* **status**: open
+* **decided**: D-273.
+* **files**: `cmake/ConfigForgeOptions.cmake`, `cmake/ConfigForgeProfile.cmake`, `cmake/profiles/`, `lib/config/src/core/members.c`, `lib/config/src/core/define.c`
+* **steps**:
+  1. The option, the feature's name and the refusal, with a test of a build that has it off.
+  2. The option in CI's build without the optional parts; its row in the size tables from the hosted job.
+* **accept**: the standard ACCEPT; the suite green with the option off alone and with every other part off.
+* **stop if**: a build with it on does anything else than before.
+* **docs**: `CHANGELOG.md`, "### Added"; the options' table in `docs/Design.md`; the Guide's small targets.
 * **notes**: empty.

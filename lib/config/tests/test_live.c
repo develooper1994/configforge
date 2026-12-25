@@ -1355,7 +1355,9 @@ int main(void) {
     if (!cf_has_feature("live")) {
         return without_live();
     }
-    test_tables();
+    if (cf_has_feature("members")) {
+        test_tables();
+    }
     test_swapped();
     if (can_stamp()) {
         test_settle();

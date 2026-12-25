@@ -111,6 +111,8 @@ static void test_listed(void) {
     check(cf_has_feature("include") == (CF_WITH_INCLUDE ? CF_TRUE : CF_FALSE),
           "documents that include others");
     check(cf_has_feature("live") == (CF_WITH_LIVE ? CF_TRUE : CF_FALSE), "reloading");
+    check(cf_has_feature("members") == (CF_WITH_MEMBERS ? CF_TRUE : CF_FALSE),
+          "a contract for a list's tables");
     check(cf_has_feature("stream") == (CF_WITH_STREAM ? CF_TRUE : CF_FALSE),
           "documents read a window at a time");
     check(cf_has_feature("image") == (CF_WITH_IMAGE ? CF_TRUE : CF_FALSE), "an image");

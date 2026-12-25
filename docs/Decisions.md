@@ -292,6 +292,7 @@ gets reopened every six months.
 | [D-270](decisions/D-270.md) | A member of a table in a list is defined once, with "*" for the index | contract | **Decided** |
 | [D-271](decisions/D-271.md) | A source is asked to make names into keys, by one rule | sources | **Decided** |
 | [D-272](decisions/D-272.md) | 2.6.0 promises the four functions that were experimental in 2.5, three with the size of an entry | — | Built: no card |
+| [D-273](decisions/D-273.md) | The contract of a list's tables is an option of its own, on in every profile | — | Built: [L-36](plan/L-tools-2.md#l-36) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

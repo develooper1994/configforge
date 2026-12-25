@@ -4,6 +4,8 @@
  * range, its default and whether it is required.
  */
 
+#include <configforge/cf_alloc.h>
+#include <configforge/cf_define.h>
 #include <configforge/configforge.h>
 
 #include <stddef.h>
@@ -605,7 +607,34 @@ static void test_said(void) {
     cf_config_free(c);
 }
 
+/* A build without the option refuses the definition and says which one. */
+static int without_members(void) {
+    cf_error  err = CF_ERROR_INIT;
+    cf_arena* ar  = cf_arena_new(NULL, 0);
+    cf_defset ds;
+    cf_def    d;
+
+    if (ar == NULL || !cf_defset_init(&ds, ar, 4u)) {
+        cf_arena_free(ar);
+        return 1;
+    }
+    cf_def_init(&d, CF_TYPE_TEXT, "upstream.*.host");
+    check(!cf_define(&ds, &d, &err), "a member is refused");
+    check(err.code == CF_E_CAPABILITY, "as a part that is not in this build");
+    has(err.message, "CF_WITH_MEMBERS", "the option is named");
+    cf_error_clear(&err);
+    check(!cf_defset_open(&ds, "upstream.*", &err) && err.code == CF_E_CAPABILITY,
+          "and so is a prefix");
+    has(err.message, "CF_WITH_MEMBERS", "with the option too");
+    cf_error_clear(&err);
+    cf_arena_free(ar);
+    return cf_test_done();
+}
+
 int main(void) {
+    if (!cf_has_feature("members")) {
+        return without_members();
+    }
     test_read();
     test_refused();
     test_layers();

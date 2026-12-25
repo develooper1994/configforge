@@ -52,7 +52,7 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/shells_work -P
     ${CMAKE_CURRENT_SOURCE_DIR}/shells.cmake)
 
-if(TARGET configforge_codec)
+if(TARGET configforge_codec AND CF_WITH_MEMBERS) # its schema has a list of tables
   add_test(
     NAME gen.helpfiles
     COMMAND

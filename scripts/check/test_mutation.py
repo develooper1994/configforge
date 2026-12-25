@@ -427,7 +427,7 @@ class DiffTest(unittest.TestCase):
         ):
             directories = []
 
-            def run(tests, out, workers, config):
+            def run(tests, out, workers, config, limit, total):
                 directories.append(out)
                 if len(directories) == 1:
                     make_report(
@@ -438,7 +438,7 @@ class DiffTest(unittest.TestCase):
 
             with contextlib.ExitStack() as contexts:
                 contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
-                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[{"name": "unit.example"}]))
                 contexts.enter_context(mock.patch.object(mutation, "run_tests", side_effect=run))
                 with contextlib.redirect_stdout(io.StringIO()) as first:
                     first_status = mutation.main(self.command(root))
@@ -450,13 +450,45 @@ class DiffTest(unittest.TestCase):
             self.assertNotEqual(*directories)
             self.assertTrue(os.path.isfile(os.path.join(directories[0], "unit.example.sqlite")))
 
+    def test_a_partial_diff_says_what_it_did_not_run(self):
+        ran = []
+
+        def run(tests, out, workers, config, limit, total):
+            ran.extend(t["name"] for t in tests)
+            make_report(
+                os.path.join(out, "unit.a.sqlite"),
+                [("m", "/x/lib/port/src/example.c", 1, mutation.PASSED)],
+            )
+            mutation.write_costs(os.path.join(out, "stopped.txt"), {"unit.slow": 0})
+            return 0
+
+        with tempfile.TemporaryDirectory() as root, contextlib.ExitStack() as contexts:
+            for name, value in (
+                ("merge_base", "a" * 40),
+                ("build_with", "mull.yml"),
+                ("list_tests", [{"name": "unit.slow"}, {"name": "unit.a"}]),
+                ("read_costs", {"unit.slow": 900.0, "unit.a": 1.0}),
+            ):
+                contexts.enter_context(
+                    mock.patch.object(mutation, name, return_value=value)
+                )
+            contexts.enter_context(
+                mock.patch.object(mutation, "run_tests", side_effect=run)
+            )
+            stdout = contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            self.assertEqual(mutation.main(self.command(root)), 0)
+        self.assertEqual(ran, ["unit.a", "unit.slow"])
+        self.assertIn("1 mutants, 0 killed", stdout.getvalue())
+        self.assertIn("Stopped or not reached, so not scored", stdout.getvalue())
+        self.assertIn("unit.slow", stdout.getvalue())
+
     def test_failed_diff_does_not_print_scores(self):
         with tempfile.TemporaryDirectory() as root, mock.patch.object(
             mutation, "merge_base", return_value="a" * 40
         ):
             with contextlib.ExitStack() as contexts:
                 contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
-                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[{"name": "unit.example"}]))
                 contexts.enter_context(mock.patch.object(mutation, "run_tests", return_value=2))
                 stdout = contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 stderr = contexts.enter_context(contextlib.redirect_stderr(io.StringIO()))
@@ -574,6 +606,30 @@ class TestLimitTest(unittest.TestCase):
                 mutation.read_costs(os.path.join(out, "stopped.txt")),
                 {"unit.other": 3600.0},
             )
+
+    def test_a_test_that_is_not_reached_in_the_total_is_named(self):
+        names = ["unit.first", "unit.second", "unit.third"]
+        tests = [{"name": n, "command": ["true"], "cwd": ".", "env": {}} for n in names]
+        clock = [0.0]
+        limits = []
+
+        def fake_mull(test, out, workers, config=mutation.CONFIG, limit=None):
+            limits.append(limit)
+            clock[0] += min(8.0, limit)
+            return (0, 8.0) if limit >= 8 else (None, limit)
+
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+            mutation, "run_unmutated", return_value=True
+        ), mock.patch.object(mutation, "run_mull", fake_mull), mock.patch.object(
+            mutation.time, "monotonic", lambda: clock[0]
+        ), contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.assertEqual(mutation.run_tests(tests, out, 1, limit=9, total=12), 0)
+            self.assertEqual(limits, [9, 4.0])
+            self.assertEqual(
+                mutation.read_costs(os.path.join(out, "stopped.txt")),
+                {"unit.second": 4.0, "unit.third": 0.0},
+            )
+        self.assertIn("mutation: unit.third not reached", printed.getvalue())
 
     def test_a_stopped_test_is_named_and_not_scored(self):
         tests = [

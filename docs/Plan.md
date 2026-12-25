@@ -540,7 +540,7 @@ of a card's CI.
 | 235 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
 | 236 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | done (603eda5a) |
 | 237 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
-| 238 | [L-35](plan/L-tools-2.md#l-35) The MISRA backlog that grew since v2.0.0, worked down | 2.6.0 | large | nothing | open |
+| 238 | [L-35](plan/L-tools-2.md#l-35) The MISRA backlog that grew since v2.0.0, worked down | 2.7.0 | large | nothing | open |
 | 239 | [C-40](plan/C-edit.md#c-40) Shared outer-document paths and Edit plans | 2.4.0 | medium | nothing | done (12923f5f) |
 | 240 | [C-41](plan/C-edit.md#c-41) Combine typed documents with explicit conflict policy | 2.4.0 | medium | [C-40](plan/C-edit.md#c-40) | done (12923f5f) |
 | 241 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.4.0 | medium | [C-41](plan/C-edit.md#c-41) | done (12923f5f) |
@@ -568,6 +568,7 @@ of a card's CI.
 | 263 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
 | 264 | [F-9](plan/F-files.md#f-9) A managed file made 0600 when it takes a sensitive key | 2.3.0 | small | nothing | done (cb1a85a5) |
 | 265 | [L-33](plan/L-tools-2.md#l-33) The size that 2.2.0 added, taken back where nobody uses it | 2.4.0 | medium | nothing | done (1ba0fb12) |
+| 266 | [L-36](plan/L-tools-2.md#l-36) A build without the contract of a list's tables: `CF_WITH_MEMBERS` | 2.7.0 | small | [L-34](plan/L-tools-2.md#l-34) | open |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)

@@ -3,6 +3,16 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.7.0 — unreleased
+
+### Added
+
+- `CF_WITH_MEMBERS=OFF` leaves out the contract for the tables of a list, 8 KB of `minimal`; a definition with a `*` is then refused by name (D-273)
+
+### Changed
+
+- The mutation run of a large pull request ends with the score of what it reached and names the tests it did not, where it was cut off without a result
+
 ## 2.6.0 — 2026-12-25
 
 ### Added

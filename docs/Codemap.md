@@ -305,12 +305,12 @@
 - #define CF_RANGE_TEXT_MAX 496
 - struct cf_list_projection 539-543
 - struct cfi_lists 546-550
-- enum cf_unknown_policy 592-596
-- struct cf_apply_report 598-604
-- struct cf_rank_names 621-624
-- struct cfi_names 639-644
-- struct cfi_errors 647-654
-- #define CFI_DEFAULT_RANK 683
+- enum cf_unknown_policy 593-597
+- struct cf_apply_report 599-605
+- struct cf_rank_names 622-625
+- struct cfi_names 640-645
+- struct cfi_errors 648-655
+- #define CFI_DEFAULT_RANK 684
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -1228,56 +1228,56 @@
 - cf_def_range_text 277-302
 - cfi_def_asked 305-315
 - def_check_default 317-353
-- def_check 355-528
-- defset_dup_list 532-556
-- defset_dup 558-568
-- defset_under 570-572
-- defset_project_list 574-611
-- cf_define 613-805
-- cf_def_bool 811-821
-- cf_def_int 823-838
-- cf_def_text 840-850
-- cf_def_real 853-868
-- defset_open_room 877-898
-- cf_defset_open 900-937
-- open_over 941-947
-- open_over_tables 950-955
-- cf_defset_is_open 957-972
-- def_order 974-978
-- cfi_split_source 982-990
-- cfi_split_error 992-997
-- cf_defset_seal 1003-1014
-- defset_inherit_sensitive 1025-1068
-- cfi_defset_exact 1070-1104
-- defset_list_projection 1107-1129
-- cfi_defset_in_list 1132-1157
-- defset_projected 1161-1172
-- cf_defset_find 1174-1178
-- defset_near_cmp 1180-1185
-- cfi_defset_near 1187-1197
-- cf_defset_list 1199-1209
-- cf_defset_count 1211-1213
-- cf_defset_at 1215-1220
-- edit_distance 1238-1292
-- nearest_cutoff 1296-1305
-- members_as_defined 1309-1319
-- cfi_defset_secrets 1321-1342
-- cfi_defset_nearest_secret 1344-1376
-- entry_secret_as 1378-1385
-- cfi_entry_secret 1387-1392
-- cf_defset_nearest 1394-1422
-- fp_mix 1435-1446
-- cf_fingerprint_seed 1448-1450
-- cf_fingerprint_step 1454-1462
-- fp_update 1467-1473
-- fp_sha_field 1475-1490
-- cf_fp_begin 1494-1504
-- cf_fp_entry 1507-1518
-- cf_fp_text 1523-1560
-- fp_walk 1563-1591
-- cf_defset_fingerprint 1593-1598
-- cf_defset_fingerprint_text 1600-1616
-- cfi_defset_fingerprint_store 1618-1633
+- def_check 355-531
+- defset_dup_list 535-559
+- defset_dup 561-571
+- defset_under 573-575
+- defset_project_list 577-614
+- cf_define 616-808
+- cf_def_bool 814-824
+- cf_def_int 826-841
+- cf_def_text 843-853
+- cf_def_real 856-871
+- defset_open_room 880-901
+- cf_defset_open 903-943
+- open_over 947-953
+- open_over_tables 956-961
+- cf_defset_is_open 963-978
+- def_order 980-984
+- cfi_split_source 988-996
+- cfi_split_error 998-1003
+- cf_defset_seal 1009-1020
+- defset_inherit_sensitive 1031-1074
+- cfi_defset_exact 1076-1110
+- defset_list_projection 1113-1135
+- cfi_defset_in_list 1138-1163
+- defset_projected 1167-1178
+- cf_defset_find 1180-1184
+- defset_near_cmp 1186-1191
+- cfi_defset_near 1193-1203
+- cf_defset_list 1205-1215
+- cf_defset_count 1217-1219
+- cf_defset_at 1221-1226
+- edit_distance 1244-1298
+- nearest_cutoff 1302-1311
+- members_as_defined 1315-1325
+- cfi_defset_secrets 1327-1348
+- cfi_defset_nearest_secret 1350-1382
+- entry_secret_as 1384-1391
+- cfi_entry_secret 1393-1398
+- cf_defset_nearest 1400-1428
+- fp_mix 1441-1452
+- cf_fingerprint_seed 1454-1456
+- cf_fingerprint_step 1460-1468
+- fp_update 1473-1479
+- fp_sha_field 1481-1496
+- cf_fp_begin 1500-1510
+- cf_fp_entry 1513-1524
+- cf_fp_text 1529-1566
+- fp_walk 1569-1597
+- cf_defset_fingerprint 1599-1604
+- cf_defset_fingerprint_text 1606-1622
+- cfi_defset_fingerprint_store 1624-1639
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -1497,51 +1497,65 @@
 - cf_live_generation 1417-1420
 - cf_live_restarts 1422-1428
 `lib/config/src/core/members.c`
-- segment_end 32-39
-- segment_index 42-54
-- cfi_member_key 56-58
-- cfi_member_key_valid 62-85
-- cfi_member_pattern 89-117
-- table_of 120-123
-- cfi_member_find 125-154
-- cfi_member_refused 160-176
-- table_measured 179-185
-- beside_elements 189-197
-- cfi_member_clash 199-235
-- cfi_member_prefix_valid 239-248
-- cfi_member_defined 250-280
-- members_from 288-303
-- member_next 307-327
-- struct member_at 331-340
-- shares 342-346
-- element_at 349-360
-- element_next 365-379
-- element_start 381-386
-- element_key 389-393
-- cfi_table_length 395-397
-- cfi_members_length 400-409
-- length_of 413-421
-- index_below 424-435
-- elements_of 439-461
-- struct empty_walk 465-471
-- empty_start 477-481
-- element_there 485-502
-- empty_next 504-525
-- empty_length 531-555
-- has_default 557-565
-- default_add 569-575
-- member_default 579-604
-- element_defaults 606-624
-- cfi_members_defaults 626-659
-- table_length 662-667
-- is_below 670-681
-- drop_others 686-705
-- cfi_members_own 712-736
-- member_missed 740-754
-- element_whole 758-804
-- table_whole 808-841
-- table_unmeasured 844-857
-- cfi_members_whole 859-895
+- cfi_member_key 24-26
+- cfi_members_here 30-34
+- segment_end 44-51
+- segment_index 54-66
+- cfi_member_key_valid 70-93
+- cfi_member_pattern 97-125
+- table_of 128-131
+- cfi_member_find 133-162
+- cfi_member_refused 168-184
+- table_measured 187-193
+- beside_elements 197-205
+- cfi_member_clash 207-243
+- cfi_member_prefix_valid 247-256
+- cfi_member_defined 258-288
+- members_from 296-311
+- member_next 315-335
+- struct member_at 339-348
+- shares 350-354
+- element_at 357-368
+- element_next 373-387
+- element_start 389-394
+- element_key 397-401
+- cfi_table_length 403-405
+- cfi_members_length 408-417
+- length_of 421-429
+- index_below 432-443
+- elements_of 447-469
+- struct empty_walk 473-479
+- empty_start 485-489
+- element_there 493-510
+- empty_next 512-533
+- empty_length 539-563
+- has_default 565-573
+- default_add 577-583
+- member_default 587-612
+- element_defaults 614-632
+- cfi_members_defaults 634-667
+- table_length 670-675
+- is_below 678-689
+- drop_others 694-713
+- cfi_members_own 720-744
+- member_missed 748-762
+- element_whole 766-812
+- table_whole 816-849
+- table_unmeasured 852-865
+- cfi_members_whole 867-903
+- cfi_members_here 907-912
+- cfi_member_key_valid 916-920
+- cfi_member_pattern 922-928
+- cfi_member_find 930-935
+- cfi_member_refused 937-940
+- cfi_member_clash 942-946
+- cfi_member_prefix_valid 948-952
+- cfi_member_defined 954-958
+- cfi_table_length 960-964
+- cfi_members_length 966-970
+- cfi_members_defaults 972-977
+- cfi_members_own 979-983
+- cfi_members_whole 985-994
 `lib/config/src/core/misread.c`
 - claimed 19-26
 - slot_ready 28-30
@@ -1628,11 +1642,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 198-204
-- cf_feature_count 212-214
-- cf_feature_at 216-222
-- cf_build_limit 224-241
-- cf_has_feature 243-256
+- compiled_count 201-207
+- cf_feature_count 215-217
+- cf_feature_at 219-225
+- cf_build_limit 227-244
+- cf_has_feature 246-259
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2345,19 +2359,20 @@
 - #define CF_WITH_SCHEMA 168
 - #define CF_WITH_INCLUDE 174
 - #define CF_WITH_LIVE 177
-- #define CF_WITH_STREAM 180
-- #define CF_WITH_IMAGE 183
-- #define CF_WITH_INSITU 186
-- #define CF_WITH_LAZY 189
-- #define CF_WITH_IMAGE_SHARE 194
-- #define CF_WITH_REPORT 197
-- #define CF_KEY_MAX 225
-- #define CF_MESSAGE_MAX 228
-- #define CF_PATH_MAX 231
-- #define CF_MAX_DEPTH 234
-- #define CF_STREAM_WINDOW 237
-- #define CF_FIXED_LIMITS 240
-- #define CF_BUILD_PROFILE 243
+- #define CF_WITH_MEMBERS 180
+- #define CF_WITH_STREAM 183
+- #define CF_WITH_IMAGE 186
+- #define CF_WITH_INSITU 189
+- #define CF_WITH_LAZY 192
+- #define CF_WITH_IMAGE_SHARE 197
+- #define CF_WITH_REPORT 200
+- #define CF_KEY_MAX 228
+- #define CF_MESSAGE_MAX 231
+- #define CF_PATH_MAX 234
+- #define CF_MAX_DEPTH 237
+- #define CF_STREAM_WINDOW 240
+- #define CF_FIXED_LIMITS 243
+- #define CF_BUILD_PROFILE 246
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30

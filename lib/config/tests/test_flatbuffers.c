@@ -8,6 +8,7 @@
 #include <configforge/configforge.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if CF_WITH_FLATBUFFERS
@@ -282,6 +283,12 @@ static void test_costs(void) {
  * Schemas
  * ------------------------------------------------------------------ */
 
+/* How many bytes the loops over a schema's bytes go on by: every one, or a
+   sample of them under Mull, where the test runs once a mutant. */
+static size_t step(void) {
+    return getenv("CF_UNDER_MUTATION") != NULL ? 17u : 1u;
+}
+
 static void test_schemas(void) {
     static unsigned char s_bytes[sizeof fv_schema];
     cf_codec_schema      s;
@@ -305,7 +312,7 @@ static void test_schemas(void) {
               "BFBS",
               8u, "app.All");
     no_codec(&s, CF_E_DEFINITION, "an offset to no place in it");
-    for (i = 1; i + 8u < sizeof fv_schema; ++i) {
+    for (i = 1; i + 8u < sizeof fv_schema; i += step()) {
         s = named(CF_SCHEMA_FLATBUFFERS, fv_schema, i, "app.All");
         check(!cf_schema_codec(&c, &s, &err), "a schema that was cut");
     }
@@ -320,7 +327,7 @@ static void test_schemas(void) {
     no_codec(&s, CF_E_DEFINITION, "a name that is not UTF-8");
     /* Any byte of it another: it is refused, or a document is read or is not. */
     s = named(CF_SCHEMA_FLATBUFFERS, s_bytes, sizeof s_bytes, "app.All");
-    for (i = 0; i < 4u * sizeof s_bytes; ++i) {
+    for (i = 0; i < 4u * sizeof s_bytes; i += step()) {
         static const unsigned char flip[4] = {0x01, 0x04, 0x10, 0xFF};
         const fv_vector*           v       = &fv_vectors[2u + (i % 2u)];
 

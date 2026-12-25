@@ -175,6 +175,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_LIVE
                                           "live",
 #endif
+#if CF_WITH_MEMBERS
+                                          "members",
+#endif
 #if CF_WITH_STREAM
                                           "stream",
 #endif
