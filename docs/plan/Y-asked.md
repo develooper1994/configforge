@@ -314,7 +314,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-72
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (da0751ab)
 * **decided**:
   * D-301: a table of tables, asked for by the program, read once and decoded twice.
 * **files**: `lib/config/src/bridge/part.c`, `lib/config/src/bridge/file.c`, `lib/config/src/bridge/dir.c`, `lib/config/src/core/config.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
