@@ -160,6 +160,52 @@ func TestLoadTables(t *testing.T) {
 	}
 }
 
+type nested struct{ In map[string]nested }
+
+func TestLoadMaps(t *testing.T) {
+	type up struct {
+		Host string
+		Port int      `cf:",min=1,max=65535" default:"80"`
+		Tags []string `default:""`
+	}
+	type name string
+	type maps struct {
+		Server map[string]up
+		Labels map[name]int `cf:",min=1,max=9"`
+		In     struct {
+			Far map[string]struct{ Wait time.Duration } `cf:"away"`
+		}
+	}
+	var s maps
+	err := LoadFrom(&s, with(map[string]any{
+		"server.beta.host": "b", "server.alpha.host": "a", "server.alpha.port": 9,
+		"server.beta.tags.count": 1, "server.beta.tags.0": "x", "labels.one": 1,
+		"in.away.x.wait": 1500}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Server) != 2 || s.Server["alpha"].Port != 9 || s.Server["beta"].Port != 80 ||
+		s.Server["beta"].Host != "b" || len(s.Server["beta"].Tags) != 1 {
+		t.Errorf("%+v", s.Server)
+	}
+	if len(s.Labels) != 1 || s.Labels["one"] != 1 || s.In.Far["x"].Wait != 1500*time.Millisecond {
+		t.Errorf("%+v, %+v", s.Labels, s.In)
+	}
+	s = maps{}
+	if err := LoadFrom(&s, New()); err != nil || s.Server == nil || len(s.Server) != 0 {
+		t.Errorf("none: %+v, %v", s, err)
+	}
+	for key, values := range map[string]map[string]any{
+		"server.a.host": {"server.a.port": 1},
+		"server.a.nope": {"server.a.host": "a", "server.a.nope": 1},
+		"labels.x":      {"labels.x": 10},
+	} {
+		if e := refusal(t, LoadFrom(&maps{}, with(values))); e.Key != key {
+			t.Errorf("%s: %+v", key, e)
+		}
+	}
+}
+
 func TestLoadPlace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app.ini")
 	if err := os.WriteFile(path, []byte("a = 1\npeer = hunter2\n"), 0o600); err != nil {
@@ -302,7 +348,16 @@ func TestLoadDefinitions(t *testing.T) {
 		{&struct {
 			A netip.Addr `default:"nowhere"`
 		}{}, "ParseAddr"},
-		{&struct{ M map[string]int }{}, "UnmarshalText"},
+		{&struct{ M map[int]int }{}, "UnmarshalText"},
+		{&struct{ M map[string][]int }{}, "UnmarshalText"},
+		{&struct{ M map[string]int }{map[string]int{"a": 1}}, "a map has no default"},
+		{&struct {
+			M map[string]int `default:"1"`
+		}{}, "a map has no default"},
+		{&struct {
+			M map[string]server `cf:",min=1"`
+		}{}, "takes a name alone"},
+		{&struct{ M map[string]nested }{}, "a struct inside itself"},
 		{&struct{ P *itself }{}, "UnmarshalText"},
 		{&struct {
 			N uint64
@@ -357,7 +412,7 @@ func TestLoadApp(t *testing.T) {
 
 func TestGet(t *testing.T) {
 	cfg, err := New().Memory("m", RankUserFile, map[string]any{"n": 300, "r": 1.5, "b": true, "s": "::1",
-		"l.count": 2, "l.0": "a", "l.1": "b"}).Create()
+		"l.count": 2, "l.0": "a", "l.1": "b", "m.a": "x"}).Create()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,6 +434,12 @@ func TestGet(t *testing.T) {
 	}
 	if v, err := Get[[]string](cfg, "l"); len(v) != 2 || v[1] != "b" || err != nil {
 		t.Errorf("list %v, %v", v, err)
+	}
+	if v, err := Get[map[string]string](cfg, "m"); len(v) != 1 || v["a"] != "x" || err != nil {
+		t.Errorf("map %v, %v", v, err)
+	}
+	if _, err := Get[map[string]int](cfg, "gone"); !errors.Is(err, ErrMissing) {
+		t.Errorf("absent map: %v", err)
 	}
 	if v, err := Get[int8](cfg, "n"); v != 0 || err == nil || errors.Is(err, ErrMissing) {
 		t.Errorf("int8 %v, %v", v, err)

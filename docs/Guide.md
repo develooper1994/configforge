@@ -948,7 +948,18 @@ CF_FIELDS(Settings, (server), (labels))
 
 For `labels.<name>` in C the element has the name and one field of the key `""`.
 
-Elsewhere the program asks for the names:
+| Language | The member |
+| -------- | ---------- |
+| C++ | `std::map<std::string, Server>`, `std::unordered_map` |
+| Python | `server: dict[str, Server]`, a dataclass |
+| Rust | `server: BTreeMap<String, Server>`, `HashMap`, in `settings!` |
+| Go | `Server map[string]Server` |
+| .NET | `Dictionary<string, Server>`, `SortedDictionary`, their interfaces |
+
+Each has a map of values too, `dict[str, int]`, whose range is the values'. A map is
+empty where no source has a name, and is not told so.
+
+A program without such a struct asks for the names:
 
 ```c
 cf_iter it;
@@ -3505,7 +3516,8 @@ a section (`server.port`). A field without a default is required, and an
 `str`; a `Literal` of texts or an `Enum` (its values when they are texts,
 its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
 written `1h30m`; or a `list` of one of them, or of a dataclass, which is a
-list of tables. The library checks all of it,
+list of tables; or a `dict[str, T]` of the same, whose names the user picks (2.9).
+The library checks all of it,
 so a refusal has the key and the place it always had, and a type the
 contract cannot hold is a `TypeError` that names the field. `load` reads
 the command line, the environment and the defaults, and refuses a key the
@@ -3581,7 +3593,8 @@ the `default` tag's, or the value the struct already has when that is
 not zero; a field with neither is required, a pointer is nil and an
 `optional` one stays as it is. A field is a bool, a number (at least its
 type's range holds), a string, a `time.Duration`, a type with
-`UnmarshalText`, or a slice of one or of a struct (a list of tables).
+`UnmarshalText`, or a slice of one or of a struct (a list of tables), or a
+map from string of the same, whose names the user picks (2.9).
 
 `LoadFrom(&s, builder)` takes files and other sources.
 `builder.DefineStruct(&s)` and `cfg.Fill(&s)` are its two halves, for a

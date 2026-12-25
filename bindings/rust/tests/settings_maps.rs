@@ -1,0 +1,107 @@
+//! A map of a struct or of values in `settings!`: names that the user picks
+//! (Y-70, D-291).
+
+use configforge::{flag, load_from, rank, Builder, Error, Secret, Settings, Unknown};
+use std::collections::{BTreeMap, HashMap};
+
+configforge::settings! {
+    #[derive(Debug)]
+    struct Fleet {
+        server: BTreeMap<String, Site>,
+        labels: HashMap<String, u8> = _ in 1..=9,
+        tokens: BTreeMap<String, Secret>,
+        far: BTreeMap<String, Path> = "a.far",
+    }
+
+    #[derive(Debug)]
+    struct Site {
+        host: String,
+        port: u16 => 80,
+        path: Vec<Path> => vec![],
+        limit: BTreeMap<String, u32>,
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Path {
+        name: String,
+        max: u8 => 10,
+    }
+
+    #[derive(Debug)]
+    struct Knot { each: BTreeMap<String, Knot> }
+
+    #[derive(Debug)]
+    struct Marked { each: BTreeMap<String, Path> = _ with flag::SENSITIVE }
+
+    #[derive(Debug)]
+    struct Named { each: BTreeMap<String, Whole> }
+
+    #[derive(Debug)]
+    struct Whole { n: u8 = "all.n" => 1 }
+}
+
+fn from(name: &str, text: &str) -> Result<Fleet, Error> {
+    let path = std::env::temp_dir().join(format!("cf-maps-{}-{name}.json", std::process::id()));
+    std::fs::write(&path, text).unwrap();
+    let b = Builder::new()
+        .file("file", rank::USER_FILE, path.to_str().unwrap(), 0, None)
+        .unknown(Unknown::Reject);
+    let made = load_from(b);
+    std::fs::remove_file(&path).unwrap();
+    made
+}
+
+#[test]
+fn a_map_has_the_names_that_are_there() {
+    let f = from(
+        "good",
+        r#"{"server": {"beta": {"host": "b", "path": [{"name": "/"}]},
+                       "alpha": {"host": "a", "port": 9, "limit": {"ann": 3}}},
+            "labels": {"one": 1}, "tokens": {"t": "k"}, "a": {"far": {"x": {"name": "y"}}}}"#,
+    )
+    .unwrap();
+    let names: Vec<&str> = f.server.keys().map(String::as_str).collect();
+    assert_eq!(names, ["alpha", "beta"]);
+    assert_eq!((f.server["alpha"].port, f.server["beta"].port), (9, 80));
+    assert_eq!(f.server["alpha"].host, "a");
+    assert_eq!(f.server["alpha"].limit["ann"], 3);
+    assert_eq!(f.server["beta"].path[0].name, "/");
+    assert_eq!((f.labels.len(), f.labels["one"]), (1, 1));
+    assert_eq!(f.tokens["t"].expose(), "k");
+    assert_eq!(f.far["x"].max, 10);
+
+    let none = from("none", "{}").unwrap();
+    assert!(none.server.is_empty() && none.labels.is_empty() && none.far.is_empty());
+}
+
+#[test]
+fn every_name_has_the_contract() {
+    for (i, (text, key)) in [
+        (r#"{"server": {"a": {"port": 1}}}"#, "server.a.host"),
+        (
+            r#"{"server": {"a": {"host": "a", "port": 65536}}}"#,
+            "server.a.port",
+        ),
+        (
+            r#"{"server": {"a": {"host": "a", "hots": 1}}}"#,
+            "server.a.hots",
+        ),
+        (r#"{"labels": {"a": 10}}"#, "labels.a"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        assert_eq!(from(&i.to_string(), text).unwrap_err().key, *key, "{text}");
+    }
+}
+
+fn why<T: Settings>() -> String {
+    load_from::<T>(Builder::new()).err().unwrap().to_string()
+}
+
+#[test]
+fn what_is_no_map() {
+    assert!(why::<Knot>().contains("inside itself"));
+    assert!(why::<Named>().contains("whole key"));
+    assert!(why::<Marked>().contains("no range and no flags"));
+}

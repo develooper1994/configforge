@@ -522,6 +522,20 @@ macro_rules! __configforge_setting {
             ) -> Result<Vec<Self>, $crate::Error> {
                 $crate::made::read_list::<$t>(cfg, key, dflt, flags)
             }
+            fn define_named(
+                b: $crate::Builder,
+                key: &str,
+                spec: $crate::made::Spec<Self::End>,
+            ) -> $crate::Builder {
+                $crate::made::define_values::<$t>(b, key, spec)
+            }
+            fn read_named(
+                cfg: &$crate::Config,
+                key: &str,
+                flags: u32,
+            ) -> Result<Self, $crate::Error> {
+                $crate::made::read_single::<$t>(cfg, key, None, flags)
+            }
         }
     };
 }
@@ -553,7 +567,7 @@ impl<T: Single> Setting for Option<T> {
     }
 }
 
-/// What a `Vec` can hold: every [`Single`], and a struct of
+/// What a `Vec` and a map can hold: every [`Single`], and a struct of
 /// [`settings!`](crate::settings), which is a table of a list.
 pub trait Element: Sized {
     #[doc(hidden)]
@@ -574,6 +588,11 @@ pub trait Element: Sized {
         dflt: Option<Vec<Self::Written>>,
         flags: u32,
     ) -> Result<Vec<Self>, Error>;
+    #[doc(hidden)]
+    fn define_named(b: Builder, key: &str, spec: Spec<Self::End>) -> Builder;
+    /// One of a map's, by its whole key.
+    #[doc(hidden)]
+    fn read_named(cfg: &Config, key: &str, flags: u32) -> Result<Self, Error>;
 }
 
 /// A list: a file's array, a variable's text split at its commas, an option
@@ -596,6 +615,64 @@ impl<T: Element> Setting for Vec<T> {
     ) -> Result<Vec<T>, Error> {
         T::read_all(cfg, key, dflt, flags)
     }
+}
+
+/// A map whose names the user picks, `[server.alpha]` and `[server.beta]`, of
+/// structs or of values. It is empty when there are none, and has no default.
+/// The range is its values'; a map of structs has none.
+macro_rules! named {
+    ($map:ident) => {
+        impl<T: Element> Setting for std::collections::$map<String, T> {
+            type Default = NoDefault;
+            type Bound = T::End;
+            fn define(b: Builder, key: &str, _: Option<NoDefault>, spec: Spec<T::End>) -> Builder {
+                T::define_named(b, key, spec)
+            }
+            fn read(
+                cfg: &Config,
+                key: &str,
+                _: Option<NoDefault>,
+                flags: u32,
+            ) -> Result<Self, Error> {
+                cfg.children(key)
+                    .into_iter()
+                    .map(|name| {
+                        let one = T::read_named(cfg, &format!("{key}.{name}"), flags)?;
+                        Ok((name, one))
+                    })
+                    .collect()
+            }
+        }
+    };
+}
+named!(BTreeMap);
+named!(HashMap);
+
+#[doc(hidden)]
+pub fn define_values<T: Single>(mut b: Builder, key: &str, spec: Spec<T::End>) -> Builder {
+    match def_of::<T>(&format!("{key}.<name>"), spec, false) {
+        Ok(def) => b.define(def),
+        Err(why) => {
+            definition(&mut b, key, why);
+            b
+        }
+    }
+}
+
+#[doc(hidden)]
+pub fn define_named<T: Settings>(mut b: Builder, key: &str, spec: Spec<i64>) -> Builder {
+    if b.is_refused() {
+        return b;
+    }
+    let why = if key.len() + ".<name>.".len() >= sys::CF_KEY_MAX {
+        "a struct inside itself"
+    } else if spec.range.is_some() || spec.flags != 0 {
+        "a map of structs has no range and no flags; their fields have"
+    } else {
+        return T::define_in(b, &format!("{key}.<name>."));
+    };
+    definition(&mut b, key, why.to_string());
+    b
 }
 
 #[doc(hidden)]
@@ -694,14 +771,14 @@ pub fn read_tables<T: Settings>(
     }
 }
 
-/// A key that is whole has no place in a table of a list, which are many.
+/// A key that is whole has no place in a table of a list or a map, which are many.
 #[doc(hidden)]
 pub fn within(mut b: Builder, prefix: &str, field: &str, named: Option<&str>) -> Builder {
-    if named.is_some() && prefix.contains(".*.") {
+    if named.is_some() && (prefix.contains(".*.") || prefix.contains('<')) {
         definition(
             &mut b,
             &format!("{prefix}{field}"),
-            "it names a whole key, and a table in a list has none".to_string(),
+            "it names a whole key, and a table in a list or a map has none".to_string(),
         );
     }
     b
@@ -751,7 +828,7 @@ pub fn not_among(key: &str) -> String {
 ///
 /// ```no_run
 /// use configforge::{flag, Secret};
-/// use std::time::Duration;
+/// use std::{collections::BTreeMap, time::Duration};
 ///
 /// configforge::settings! {
 ///     #[derive(Debug)]
@@ -760,6 +837,7 @@ pub fn not_among(key: &str) -> String {
 ///         server: Server,
 ///         hosts: Vec<String> => vec!["localhost"],
 ///         mirror: Vec<Mirror> = _ in 0..=8 => vec![],   // [[mirror]] in TOML
+///         site: BTreeMap<String, Mirror>,               // [site.alpha]
 ///         level: Level = "log.level" => Level::Info,
 ///         cache: Option<u32> = _ in 1..=64,
 ///     }
@@ -785,7 +863,7 @@ pub fn not_among(key: &str) -> String {
 ///
 /// - `= "key"`: its whole key. Without it, or with `= _`, the key is the
 ///   field's name, under the name of the field its struct is in:
-///   `server.port`. In a `Vec` of a struct no key is whole, and none is named.
+///   `server.port`. In a `Vec` or a map of a struct no key is whole, and none is named.
 /// - `in lo..=hi`: the range of a number, a `Duration` or a list's elements;
 ///   of a `Vec` of a struct, how many there may be.
 ///   An integer without one has its type's: a value a `u16` cannot hold is
@@ -936,6 +1014,20 @@ macro_rules! settings {
                 _: u32,
             ) -> Result<Vec<$name>, $crate::Error> {
                 $crate::made::read_tables::<$name>(cfg, key, dflt)
+            }
+            fn define_named(
+                b: $crate::Builder,
+                key: &str,
+                spec: $crate::made::Spec<i64>,
+            ) -> $crate::Builder {
+                $crate::made::define_named::<$name>(b, key, spec)
+            }
+            fn read_named(
+                cfg: &$crate::Config,
+                key: &str,
+                _: u32,
+            ) -> Result<$name, $crate::Error> {
+                <$name as $crate::Settings>::read_in(cfg, &format!("{key}."))
             }
         }
 

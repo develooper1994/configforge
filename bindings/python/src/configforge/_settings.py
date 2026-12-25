@@ -22,7 +22,9 @@ it is read. ``setting()`` gives a field another key, and ``section()`` is a
 nested dataclass whose fields keep the whole keys ``setting()`` gave them.
 ``list[Server]`` is a list of tables, ``[[server]]`` in TOML, whose every
 table has the contract; ``Annotated[list[Server], Range(1, 8)]`` says how
-many there may be.
+many there may be. ``dict[str, Server]`` is a map whose names the user picks,
+``[server.alpha]`` and ``[server.beta]``, and ``dict[str, int]`` one of values;
+it is empty when there are none.
 """
 
 from __future__ import annotations
@@ -145,6 +147,7 @@ class _Field:
     kind: type | None = None  # bool, int, float or str; None for a section
     section: type[Any] | None = None
     is_list: bool = False
+    is_map: bool = False
     optional: bool = False
     has_default: bool = False
     default: Any = None
@@ -224,8 +227,9 @@ def _name(extra: Any) -> str:
 def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _Field:
     where = f"{cls.__name__}.{f.name}"
     spec = f.metadata.get(_META)
-    if spec and ".*." in prefix:
-        raise TypeError(f"{where}: setting() names a whole key, and a table in a list has none")
+    if spec and (".*." in prefix or "<" in prefix):
+        raise TypeError(f"{where}: setting() names a whole key, and a table in a list "
+                        "or a map has none")
     out = _Field(f.name, spec.key if spec else prefix + f.name)
     extras: list[Any] = []
 
@@ -254,7 +258,26 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             raise TypeError(f"{where}: a section has no flags and no range; its fields have")
         return out
 
-    if typing.get_origin(tp) in (list, collections.abc.Sequence) or tp is list:
+    if typing.get_origin(tp) in (dict, collections.abc.Mapping) or tp is dict:
+        out.is_map = True
+        args = typing.get_args(tp)
+        if len(args) != 2 or args[0] is not str:
+            raise TypeError(f"{where}: a map is from str and names the type of its values, "
+                            "dict[str, int]")
+        tp = args[1]
+        if (f.default_factory() if f.default_factory is not dataclasses.MISSING
+                else f.default is not dataclasses.MISSING and f.default):
+            raise TypeError(f"{where}: the default of a map is empty")
+        if dataclasses.is_dataclass(tp):
+            if extras or (spec and (spec.flags or spec.range is not None or spec.doc)):
+                raise TypeError(f"{where}: a map of a dataclass has nothing beside it; "
+                                "the dataclass's fields have")
+            out.section = typing.cast("type[Any]", tp)
+            return out
+        if _ANNOTATED is not None and typing.get_origin(tp) is _ANNOTATED:
+            tp, *more = typing.get_args(tp)
+            extras += more
+    elif typing.get_origin(tp) in (list, collections.abc.Sequence) or tp is list:
         out.is_list = True
         args = typing.get_args(tp)
         if len(args) != 1:
@@ -292,7 +315,9 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             extras += more
     _element(where, tp, out)
 
-    if f.default is not dataclasses.MISSING:
+    if out.is_map:
+        pass  # no name is known that lacks a value
+    elif f.default is not dataclasses.MISSING:
         out.has_default, out.default = True, f.default
     elif f.default_factory is not dataclasses.MISSING:
         out.has_default, out.default = True, f.default_factory()
@@ -359,7 +384,7 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
             _define(builder, f.section, f.key + ".*.", within)
             continue
         if f.section is not None:
-            _define(builder, f.section, f.key + ".", within)
+            _define(builder, f.section, f.key + (".<name>." if f.is_map else "."), within)
             continue
         assert f.kind is not None
         text = f.to_text or (lambda v: v)
@@ -377,8 +402,9 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                                 _step=f.step)
         else:
             default = text(f.default) if f.default is not None else None
-            builder._define_scalar(f.key, f.kind, default, f.flags, lo, hi, f.allowed,
-                                   f.doc, unit, check, f.format, f.step)
+            builder._define_scalar(f.key + (".<name>" if f.is_map else ""), f.kind, default,
+                                   f.flags, lo, hi, f.allowed, f.doc, unit, check, f.format,
+                                   f.step)
 
 
 def define(builder: Builder, cls: type[Any]) -> Builder:
@@ -412,6 +438,14 @@ def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
                                   for i in range(count or 0)]
             else:
                 values[f.name] = None
+        elif f.is_map:
+            section, kind = f.section, f.kind
+            found = {}
+            for name in cfg.children(f.key):
+                at = f"{f.key}.{name}"
+                found[name] = (_read(cfg, section, at + ".") if section is not None
+                               else _back(cfg, f, at, cfg.get(at, type=kind)))
+            values[f.name] = found if found or not f.optional else None
         elif f.section is not None:
             values[f.name] = _read(cfg, f.section, f.key + ".")
         elif f.is_list:

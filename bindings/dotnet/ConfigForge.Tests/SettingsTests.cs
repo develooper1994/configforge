@@ -251,7 +251,7 @@ public class SettingsTests
 
     private sealed class Odd
     {
-        public Dictionary<string, int> M { get; set; } = [];
+        public Dictionary<int, int> M { get; set; } = [];
     }
 
     private sealed class Loop
@@ -302,13 +302,102 @@ public class SettingsTests
         public List<Path> Up { get; set; } = [new Path("/")];
     }
 
-    private static Balancer Balance(string text)
+    public sealed class Site
+    {
+        public required string Host { get; set; }
+        public ushort Port { get; set; } = 80;
+        public List<Path> Paths { get; set; } = [];
+        public Dictionary<string, int> Limit { get; set; } = [];
+        [Secret]
+        public string? Key { get; set; }
+    }
+
+    public sealed class Fleet
+    {
+        public Dictionary<string, Site> Server { get; set; } = [];
+        [Range(1, 9)]
+        public IReadOnlyDictionary<string, byte> Labels { get; set; } = new Dictionary<string, byte>();
+        public SortedDictionary<string, Path>? Far { get; set; }
+        [Secret]
+        public IDictionary<string, Level>? Levels { get; set; }
+    }
+
+    public sealed record ByName(Dictionary<string, Path> Each);
+
+    private sealed class Knot
+    {
+        public Dictionary<string, Knot> Each { get; set; } = [];
+    }
+
+    private sealed class Filled
+    {
+        public Dictionary<string, int> Each { get; set; } = new() { ["a"] = 1 };
+    }
+
+    private sealed class Lists
+    {
+        public Dictionary<string, List<int>> Each { get; set; } = [];
+    }
+
+    private sealed class Numbered
+    {
+        public Dictionary<int, int> Each { get; set; } = [];
+    }
+
+    [Fact]
+    public void NamesThatTheUserPicks()
+    {
+        Fleet f = From<Fleet>("""
+            {"server": {"beta": {"host": "b", "paths": [{"name": "/"}]},
+                        "alpha": {"host": "a", "port": 9, "limit": {"ann": 3}}},
+             "labels": {"one": 1}, "far": {"y": {"name": "n"}, "x": {"name": "m", "max": 3}}}
+            """);
+        Assert.Equal((string[])["alpha", "beta"], f.Server.Keys);
+        Assert.Equal(("a", (ushort)9, 3), (f.Server["alpha"].Host, f.Server["alpha"].Port, f.Server["alpha"].Limit["ann"]));
+        Assert.Equal((ushort)80, f.Server["beta"].Port);
+        Assert.Equal([new Path("/")], f.Server["beta"].Paths);
+        Assert.Empty(f.Server["beta"].Limit);
+        Assert.Equal((byte)1, f.Labels["one"]);
+        Assert.Equal((Path[])[new Path("m", 3), new Path("n")], f.Far!.Values);
+        Assert.Null(f.Levels);
+
+        Assert.Empty(new Builder().Load<Fleet>().Server);
+        Assert.Empty(new Builder().Load<ByName>().Each);
+        Assert.Equal(new Path("p"), From<ByName>("""{"each": {"a": {"name": "p"}}}""").Each["a"]);
+    }
+
+    [Theory]
+    [InlineData("""{"server": {"a": {"port": 1}}}""", "server.a.host")]
+    [InlineData("""{"server": {"a": {"host": "a", "port": 65536}}}""", "server.a.port")]
+    [InlineData("""{"server": {"a": {"host": "a", "hots": 1}}}""", "server.a.hots")]
+    [InlineData("""{"labels": {"a": 10}}""", "labels.a")]
+    [InlineData("""{"levels": {"a": "hunter2"}}""", "levels.a")]
+    public void NamesThatAreRefused(string text, string key)
+    {
+        ConfigForgeException e = Assert.Throws<ConfigForgeException>(() => From<Fleet>(text));
+        Assert.Equal(key, e.Key);
+        Assert.DoesNotContain("hunter2", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhatIsNoMap()
+    {
+        static string Why<T>() where T : notnull => Assert.Throws<ArgumentException>(() => new Builder().Load<T>()).Message;
+        Assert.Contains("inside itself", Why<Knot>(), StringComparison.Ordinal);
+        Assert.Contains("is empty", Why<Filled>(), StringComparison.Ordinal);
+        Assert.Contains("no lists", Why<Lists>(), StringComparison.Ordinal);
+        Assert.Contains("each: no configuration value", Why<Numbered>(), StringComparison.Ordinal);
+    }
+
+    private static Balancer Balance(string text) => From<Balancer>(text);
+
+    private static T From<T>(string text) where T : notnull
     {
         string file = System.IO.Path.GetTempFileName();
         try
         {
             File.WriteAllText(file + ".json", text);
-            return new Builder().File("file", Rank.UserFile, file + ".json").Unknown(UnknownPolicy.Reject).Load<Balancer>();
+            return new Builder().File("file", Rank.UserFile, file + ".json").Unknown(UnknownPolicy.Reject).Load<T>();
         }
         finally
         {

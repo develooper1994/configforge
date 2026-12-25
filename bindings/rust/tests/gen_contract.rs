@@ -14,6 +14,11 @@ mod lists {
     include!("../../../tests/gen/lists.rs");
 }
 
+#[allow(dead_code)]
+mod maps {
+    include!("../../../tests/gen/maps.rs");
+}
+
 fn built(pairs: &[(&str, &str)]) -> Result<configforge::Config, configforge::Error> {
     generated::contract(Builder::new())
         .memory("m", rank::USER_FILE, pairs)
@@ -95,6 +100,40 @@ fn a_table_without_its_required_member_is_refused() {
         .err()
         .unwrap();
     assert!(e.to_string().contains("srv.up.0.host"), "{e}");
+}
+
+/// The module of a schema with names that the user picks (D-291).
+#[test]
+fn names_that_the_user_picks_are_a_map() {
+    let mapped = |pairs: &[(&str, &str)]| {
+        maps::contract(Builder::new())
+            .memory("m", rank::USER_FILE, pairs)
+            .create()
+            .map(|cfg| maps::Settings::read(&cfg))
+    };
+    let s = mapped(&[
+        ("app.labels.one", "1"),
+        ("server.beta.host", "b"),
+        ("server.alpha.host", "a"),
+        ("server.alpha.port", "9"),
+        ("server.alpha.tls.cert", "c"),
+        ("server.alpha.env.home", "/root"),
+        ("server.alpha.up.count", "1"),
+        ("pool.count", "1"),
+        ("pool.0.limit.x.max", "7"),
+    ])
+    .unwrap();
+    assert_eq!((s.app_labels["one"], s.server.len()), (1, 2));
+    let (a, b) = (&s.server["alpha"], &s.server["beta"]);
+    assert_eq!((a.host.as_str(), a.port, b.port), ("a", 9, 80));
+    assert_eq!((a.tls.cert.as_deref(), &b.tls.cert), (Some("c"), &None));
+    assert_eq!((a.env["home"].as_str(), a.up[0].weight), ("/root", 1));
+    assert!(b.env.is_empty() && b.up.is_empty());
+    assert_eq!(s.pool[0].limit["x"].max, 7);
+
+    assert!(mapped(&[]).unwrap().server.is_empty());
+    let e = mapped(&[("server.a.port", "1")]).err().unwrap();
+    assert_eq!(e.key, "server.a.host");
 }
 
 #[test]

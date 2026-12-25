@@ -21,7 +21,7 @@ import tempfile
 import threading
 import typing
 import unittest
-from typing import Annotated, List, Literal, Optional, Union
+from typing import Annotated, Dict, List, Literal, Optional, Union
 from unittest import mock
 
 sys.path.insert(0, sys.argv.pop(1))
@@ -446,6 +446,20 @@ class Balancer:
 
 
 @dataclasses.dataclass
+class Fleet:
+    server: dict[str, Upstream]
+    labels: dict[str, Annotated[int, cf.Range(1, 9)]]
+    tokens: Annotated[dict[str, str], cf.Secret]
+    far: dict[str, Path] = dataclasses.field(default_factory=dict)
+    other: Optional[dict[str, Path]] = None  # noqa: UP045
+
+
+@dataclasses.dataclass
+class Knot:
+    each: dict[str, Knot]
+
+
+@dataclasses.dataclass
 class Own:
     port: Annotated[int, cf.Range(1, 65535), cf.Check(even)] = 8080
     wait: Annotated[datetime.timedelta, cf.Check(short)] = datetime.timedelta(seconds=1)
@@ -536,12 +550,33 @@ class Loading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.load(Whole, app="loaded", builder=cf.Builder())
 
+    def test_names_that_the_user_picks(self):
+        s = cf.load(Fleet, builder=of({
+            "server.beta.host": "b", "server.alpha.host": "a", "server.alpha.port": "9",
+            "server.beta.path.count": "1", "server.beta.path.0.name": "/",
+            "labels.one": "1", "tokens.t": "MARKER-3391", "far.x.name": "y"}))
+        self.assertEqual(s.server, {"alpha": Upstream("a", 9),
+                                    "beta": Upstream("b", path=[Path("/")])})
+        self.assertEqual((s.labels, s.far, s.other), ({"one": 1}, {"x": Path("y")}, None))
+        self.assertEqual(s.tokens["t"], "MARKER-3391")
+        self.assertNotIn("MARKER", repr(s))
+        self.assertEqual(cf.load(Fleet, builder=cf.Builder()), Fleet({}, {}, {}))
+        for values, key in (({"server.a.port": "1"}, "server.a.host"),
+                            ({"labels.a": "10"}, "labels.a"),
+                            ({"server.a.host": "a", "server.a.nope": "1"}, "server.a.nope")):
+            with self.subTest(key=key), self.assertRaises(cf.Error) as e:
+                cf.load(Fleet, builder=of(values).unknown(cf.UNKNOWN_REJECT))
+            self.assertEqual(e.exception.key, key)
+        with self.assertRaisesRegex(TypeError, "a Knot inside itself"):
+            cf.load(Knot, builder=cf.Builder())
+
     def test_a_type_the_contract_cannot_hold(self):
         def one(tp, default=dataclasses.MISSING):
             f = dataclasses.field() if default is dataclasses.MISSING else dataclasses.field(default=default)
             return dataclasses.make_dataclass("One", [("x", tp, f)])
 
-        for tp in (dict, bytes, Union[int, str], List[List[int]], list, Literal[1, 2],
+        for tp in (dict, Dict[int, int], Dict[str, List[int]],
+                   Annotated[Dict[str, Tls], cf.Range(1, 2)], bytes, Union[int, str], List[List[int]], list, Literal[1, 2],
                    Optional[Tls], Annotated[int, cf.Secret], Annotated[str, cf.Range(1, 2)],
                    Annotated[List[int], cf.Range(1)]):
             with self.subTest(tp=tp), self.assertRaises(TypeError) as e:

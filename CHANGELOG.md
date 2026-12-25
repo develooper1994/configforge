@@ -8,6 +8,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - A map of structs in a program's own struct: `CF_FIELD_TABLES` with the key `server.<name>` and a `CF_FIELD_NAME` in C, and a `std::map` or `std::unordered_map` from `std::string` in C++, of a struct or of values (D-291)
+- The same in the other languages: `map[string]T` in Go, `dict[str, T]` in Python, `BTreeMap<String, T>` or `HashMap` in Rust, `Dictionary<string, T>` and its interfaces in .NET (D-291)
+- `configforge gen --lang cpp`, `rust` and `python`: names that the user picks are a map, of values or of a struct; they were a comment (D-291)
+- `Config.Children` in the .NET binding: the names right under a key
 
 ## 2.8.0 — unreleased
 

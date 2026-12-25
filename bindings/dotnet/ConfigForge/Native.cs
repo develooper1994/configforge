@@ -159,6 +159,9 @@ internal static partial class Native
     internal static unsafe partial int cf_iter_keys(NativeIter* it, ConfigHandle c, IntPtr prefix);
 
     [LibraryImport(Library)]
+    internal static unsafe partial int cf_iter_children(NativeIter* it, ConfigHandle c, byte* prefix);
+
+    [LibraryImport(Library)]
     internal static unsafe partial int cf_iter_next(NativeIter* it);
 
     [LibraryImport(Library)]

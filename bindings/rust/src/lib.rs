@@ -43,8 +43,9 @@ pub use settings::{load, load_from, NoDefault, NoRange, Secret, Setting, Setting
 #[doc(hidden)]
 pub mod made {
     pub use crate::settings::{
-        define_list, define_section, define_single, define_tables, doc_of, key_of, not_among,
-        read_list, read_single, read_tables, within, Element, Number, Spec,
+        define_list, define_named, define_section, define_single, define_tables, define_values,
+        doc_of, key_of, not_among, read_list, read_single, read_tables, within, Element, Number,
+        Spec,
     };
     pub use crate::DefValue;
 }

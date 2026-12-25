@@ -203,6 +203,39 @@ public sealed class Config : IDisposable
         return keys.ConvertAll(k => KeyValuePair.Create(k, this[k] ?? ""));
     }
 
+    /// <summary>The names right under a key, each once and in the order of the keys:
+    /// auth and cache where plugins.auth.size and plugins.cache.size have values.</summary>
+    public unsafe IReadOnlyList<string> Children(string key)
+    {
+        byte[] prefix = System.Text.Encoding.UTF8.GetBytes(Native.Whole(key) + "\0");
+        ConfigHandle h = Live();
+        var names = new List<string>();
+        bool held = false;
+        try
+        {
+            h.DangerousAddRef(ref held);
+            NativeIter it;
+            fixed (byte* p = prefix) // which the walk borrows
+            {
+                if (Native.cf_iter_children(&it, h, p) != 0)
+                {
+                    while (Native.cf_iter_next(&it) != 0)
+                    {
+                        names.Add(System.Text.Encoding.UTF8.GetString(it.Name, checked((int)it.NameLength)));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (held)
+            {
+                h.DangerousRelease();
+            }
+        }
+        return names;
+    }
+
     /// <summary>Where the key's value was set, as messages say it
     /// (<c>app.toml:3:8</c>, <c>MYAPP_PORT</c>), or null.</summary>
     public string? Where(string key)

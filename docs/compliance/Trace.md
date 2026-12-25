@@ -287,4 +287,4 @@
 | D-288 | A text in a contract has a format, by the names of JSON Schema | `unit.test_textformat`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
 | D-289 | A schema names parts of itself; a step and a list without a value twice | `unit.test_schema_ref`, `unit.test_schema`, `python.binding` [shared-python-ini]. |
 | D-290 | A contract for tables whose names the user picks | `unit.test_maps`, `unit.test_members`, `gen.helpfiles`. |
-| D-291 | A map of structs in C is the list's entry with a name in its table | `unit.test_fields`, `unit.test_wrapper_load_cxx11`. |
+| D-291 | A map of structs in C is the list's entry with a name in its table | `unit.test_fields`, `unit.test_wrapper_load_cxx11`, `gen.cpp_maps`, `gen.rust_maps`, `gen.python` [shared-python-ini]. |

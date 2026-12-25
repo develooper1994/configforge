@@ -358,7 +358,7 @@ internal sealed class Setting
     /// <summary>The value for the member, null when the key has none.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
     [RequiresDynamicCode(Scalar.Reflects)]
-    internal object? Read(Config c, IReadOnlyList<int> at)
+    internal object? Read(Config c, IReadOnlyList<string> at)
     {
         string key = KeyAt(at);
         if (!List)
@@ -388,17 +388,19 @@ internal sealed class Setting
     internal object? Collection(Array array) =>
         Declared.IsAssignableFrom(array.GetType()) ? array : Activator.CreateInstance(Declared, array);
 
-    /// <summary>The key in the tables whose places in their lists are
-    /// <paramref name="at"/>: "server.*.port" is server.1.port at 1.</summary>
-    internal string KeyAt(IReadOnlyList<int> at)
+    /// <summary>The key in the tables whose places in their lists and names in their
+    /// maps are <paramref name="at"/>: "server.*.port" is server.1.port at 1.</summary>
+    internal string KeyAt(IReadOnlyList<string> at) => KeyAt(Key, at);
+
+    internal static string KeyAt(string key, IReadOnlyList<string> at)
     {
         if (at.Count == 0)
         {
-            return Key;
+            return key;
         }
         int n = 0;
-        return string.Join('.', Key.Split('.').Select(
-            part => part == "*" ? at[n++].ToString(CultureInfo.InvariantCulture) : part));
+        return string.Join('.', key.Split('.').Select(
+            part => part is "*" or Contract.Named ? at[n++] : part));
     }
 
     internal unsafe void Define(IntPtr builder, Pins pins)
@@ -548,6 +550,27 @@ internal sealed class Contract
         internal Contract? Section;
         internal Contract? Tables; // of a list's elements; Setting is the list's length
         internal bool Measured;    // whether the length has a definition of its own
+        internal string? Map;      // the key of a map; its values are Setting, or Section
+        internal Type? Declared;   // of the map
+        internal bool Empty;       // of the map: an absent one is empty, not null
+    }
+
+    /// <summary>What a key has in place of a name that the user picks.</summary>
+    internal const string Named = "<name>";
+
+    // A map: the dictionary to make, whose keys are texts.
+    private static Type? MapOf(Type t)
+    {
+        if (!t.IsGenericType || t.GetGenericArguments() is not [{ } from, { } to])
+        {
+            return null;
+        }
+        Type of = t.GetGenericTypeDefinition();
+        return from == typeof(string) &&
+            (of == typeof(Dictionary<,>) || of == typeof(SortedDictionary<,>) || of == typeof(IDictionary<,>) ||
+             of == typeof(IReadOnlyDictionary<,>))
+            ? to
+            : null;
     }
 
     private static readonly ConcurrentDictionary<Type, Contract> Known = new();
@@ -625,7 +648,30 @@ internal sealed class Contract
         string key = prefix + (Say<ConfigKeyAttribute>()?.Name ?? Scalar.KeyName(name));
         Type t = Nullable.GetUnderlyingType(declared) ?? declared;
         bool list = false;
+        if (MapOf(t) is { } named)
+        {
+            if (value is IEnumerable full && full.Cast<object>().Any())
+            {
+                throw Wrong(key, "the default of a map is empty");
+            }
+            if (Say<RequiredAttribute>() is not null)
+            {
+                throw Wrong(key, "a map is empty when no name is there, and not required");
+            }
+            m.Map = key;
+            m.Declared = t;
+            m.Empty = nullable != NullabilityState.Nullable || value is not null;
+            key += "." + Named;
+            declared = t = Nullable.GetUnderlyingType(named) ?? named;
+            value = null;
+            nullable = NullabilityState.Nullable; // no definition of a name is required
+            must = false;
+        }
         Scalar? item = Scalar.Of(t);
+        if (item is null && m.Map is not null && ElementOf(t) is not null)
+        {
+            throw Wrong(key, "a map has values or sections, and no lists; a list is a section's");
+        }
         if (item is null && ElementOf(t) is { } element)
         {
             item = Scalar.Of(element);
@@ -654,7 +700,7 @@ internal sealed class Contract
             {
                 throw Wrong(key, "a section is not marked; its properties are");
             }
-            m.Section = new Contract(t, value, key + ".", inside);
+            m.Section = new Contract(t, m.Map is null ? value : null, key + ".", inside);
             members.Add(m);
             return;
         }
@@ -785,9 +831,10 @@ internal sealed class Contract
 
     internal object Read(Config c) => Read(c, []);
 
-    private object Read(Config c, IReadOnlyList<int> at)
+    private object Read(Config c, IReadOnlyList<string> at)
     {
-        List<object?> values = members.ConvertAll(m => m.Section?.Read(c, at) ?? Value(m, c, at));
+        List<object?> values = members.ConvertAll(
+            m => m.Map is not null ? Names(m, c, at) : m.Section?.Read(c, at) ?? Value(m, c, at));
         object made;
         if (constructor is null)
         {
@@ -808,7 +855,24 @@ internal sealed class Contract
         return made;
     }
 
-    private static object? Value(Member m, Config c, IReadOnlyList<int> at)
+    private static object? Names(Member m, Config c, IReadOnlyList<string> at)
+    {
+        IReadOnlyList<string> names = c.Children(Setting.KeyAt(m.Map!, at));
+        if (names.Count == 0 && !m.Empty)
+        {
+            return null;
+        }
+        Type of = m.Declared!.GetGenericArguments()[1];
+        var all = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), of))!;
+        foreach (string name in names)
+        {
+            string[] one = [.. at, name];
+            all.Add(name, m.Section is not null ? m.Section.Read(c, one) : Value(m, c, one));
+        }
+        return m.Declared.IsAssignableFrom(all.GetType()) ? all : Activator.CreateInstance(m.Declared, all);
+    }
+
+    private static object? Value(Member m, Config c, IReadOnlyList<string> at)
     {
         object? v = m.Setting!.Read(c, at);
         if (m.Tables is not null && (v is not null || m.Setting.Empty))
@@ -816,7 +880,7 @@ internal sealed class Contract
             var all = Array.CreateInstance(m.Tables.type, checked((int)(long)(v ?? 0L)));
             for (int i = 0; i < all.Length; ++i)
             {
-                all.SetValue(m.Tables.Read(c, [.. at, i]), i);
+                all.SetValue(m.Tables.Read(c, [.. at, i.ToString(CultureInfo.InvariantCulture)]), i);
             }
             return m.Setting.Collection(all);
         }
