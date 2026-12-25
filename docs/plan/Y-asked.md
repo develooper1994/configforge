@@ -387,7 +387,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: small
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (6ac1c2b5)
 * **decided**:
   * D-280, which amends D-96 for arrays of tables.
   * An array whose elements are all tables is walked with `*` for the index: `upstream.*.host`, at any depth. The schema's writer has that form since D-270.
