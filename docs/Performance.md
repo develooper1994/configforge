@@ -111,7 +111,7 @@ On 16 MiB JSON, doubling cut allocator calls from 12,729 to 217 but
 increased unused arena capacity from 72,600 to 1,467,288 bytes. On
 16 MiB CBOR the capacity estimate saved 110,990,080 requested bytes.
 Neither trial sped up any mixed 16 MiB read. The card records all
-five formats, both document sizes and both workloads. P-4's trial tables (docs/plan/Done.md, "Before 1.9.0"; the card's text in `git log -- docs/plan/P-allocators.md`)
+five formats, both document sizes and both workloads. P-4's trial tables (docs/plan/Done.md, "Before 1.9.0"; the card's text is in git)
 
 ## Large documents
 
@@ -256,7 +256,7 @@ Where the time goes inside each reader is the profile below.
 ### The profile
 
 One command takes the profile, from HEAD, on every place it can reach and
-with every profiler that is there (`docs/plan/L-tools.md`, group 13):
+with every profiler that is there ([Maintaining](Maintaining.md), "The tools that check the code", group 13):
 
 ```sh
 python scripts/work/profile.py json yaml toml cbor ini           # all reachable places

@@ -26,6 +26,7 @@
 </p>
 
 <p align="center">
+  <a href="docs/Features.md">Features</a> ·
   <a href="#why">Why</a> ·
   <a href="#design">Design</a> ·
   <a href="#build">Build</a> ·

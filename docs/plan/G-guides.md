@@ -1,44 +1,7 @@
 # G - documents a reader can use
 
-This group is for the reader who is not the author: documents short enough
-to open (G-1a, G-1b, G-2), a page that takes a newcomer from the build to
-`explain()` in each language (G-3 to G-6), the recipes that remain (G-7),
-a playground on the documentation site (G-8) and the study of a program
-not written for the library (G-9). Each card is read cold against the tree
-before it opens (docs/Plan.md, "Read again after the layout changes"). The
-gates that check documents are `gate.links` (lychee, local links), `gate.codemap`, `gate.limits`,
-`codespell` and, in CI's `docs` workflow, `mkdocs build --strict` followed by
-`scripts/check/check_docs.py`. Line numbers are those of `main` at 94602a2.
-
-**How a test script runs here (read cold 2026-11-26).** The tests under
-`tests/work/` are not `unittest` modules: each is a script whose `main()` reads
-`sys.argv` and is registered in `tests/work/CMakeLists.txt` (`work.brief` runs
-`test_brief.py <scripts/work/brief.py> <tests/work/data> <build dir>`; the fixture
-tree is `tests/work/data/`, copied into a temp directory by the script). Every new
-test script below (`test_decisions.py`, `test_split_decisions.py`,
-`test_move_done.py`, `test_start.py`) is written the same way: arguments
-`<script under test> <build dir>`, its own `TemporaryDirectory(dir=<build dir>)`
-trees, registered as `work.decisions`, `work.split_decisions`, `work.move_done`,
-`work.start` in `tests/work/CMakeLists.txt` under the same `if(Python3_Interpreter_FOUND)`.
-It is run with `ctest --preset default -R "work\."` (never `python -m unittest`).
-A python gate (`gate.decisions`, `gate.start`) is registered in
-`cmake/ConfigForgeGates.cmake` with its own
-`find_package(Python3 COMPONENTS Interpreter QUIET)` as `tests/work/CMakeLists.txt:1-4`
-does, skipped with a `message(STATUS ...)` when Python is absent (that file has no
-such lookup today). The Roadmap's marks paragraph is `docs/Roadmap.md:24-26`.
-
-Order: G-1a, G-1b, G-2 (documents; G-1b before G-2 because both edit
-`mkdocs.yml`), then G-3 to G-6 (G-3 first: it builds the gate the others
-use), G-7, G-8, G-9. G-1a, G-1b and G-2 belong to 1.9.0 (the Roadmap places
-them in no later row, and they change no code); the rest belong to 2.3.0
-(docs/Maintaining.md:109, the row "more languages, and being found").
-For a 2.3.0 card, the CHANGELOG heading is `## 2.3.0 — unreleased`: if
-`CHANGELOG.md` lacks it, create it directly above `## 1.9.0 — unreleased`
-with the same sub-headings. A new decision after G-1b is a new file
-`docs/decisions/D-<n>.md` (its first line `## D-<n> — <title>`, the shape of
-the preface of `docs/Decisions.md`) and a row in the index of `docs/Decisions.md`.
-Before G-1b it is a section appended to `docs/Decisions.md` and a row in the
-index (the index of `docs/Decisions.md`).
+The two cards of this group that are left wait for the maintainer. The others
+are in [Done.md](Done.md).
 
 <a id="g-9-m"></a>
 ## G-9-m - Publishing the fork and what it found

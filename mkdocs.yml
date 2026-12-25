@@ -51,6 +51,7 @@ validation:
 
 nav:
   - Home: README.md
+  - Features: docs/Features.md
   - Start here:
       - C: docs/start/c.md
       - C++: docs/start/cpp.md
@@ -82,7 +83,6 @@ nav:
       - Conventions: docs/Conventions.md
       - Dependencies: docs/Dependencies.md
       - Roadmap: docs/Roadmap.md
-      - Done: docs/Done.md
       - Market: docs/Market.md
       - Changelog: CHANGELOG.md
       - Security: SECURITY.md

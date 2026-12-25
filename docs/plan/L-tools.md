@@ -1,40 +1,86 @@
-# L - the tools, by group
+# L - the tools
 
-L-1 to L-10 and L-3b are done and removed (docs/plan/Done.md,
-"Before 1.9.0"). L-11 is below; L-12 and after are in
-`docs/plan/L-tools-2.md`.
+The cards of this group that are left wait for the maintainer. The others are
+in [Done.md](Done.md), and the tools that run are listed in
+[Maintaining](../Maintaining.md) ("The tools that check the code").
 
-Every kind of tool that finds a fault the others miss, in groups, each with
-what the project runs today and what it adds. The rule: a tool joins when it
-is free and finds what nothing else here finds; it never replaces one that
-works (formatting churn is the cost of a swap, not of an addition). Paid
-tools are listed as wished for, not planned: they may never be used.
+<a id="l-17-m"></a>
+## L-17-m - The `targets` jobs required
 
-Where a tool runs: `CI` (a job or step in `.github/workflows`), `verify`
-(`scripts/verify.cmake`, a preset or an `EXTRA` step), `planned` (a card
-or milestone names it), `new` (a card below).
+* **id**: L-17-m
+* **goal**: the repository's branch protection for `main` lists `targets (s390x)`, `targets (i386)` and `targets (armv7)` as required checks.
+* **why**: the Roadmap item says "Done when the three jobs are green and required"; a required check is a repository setting that only the maintainer's rights change.
+* **needs**: L-17 (landed, the jobs green on `main`)
+* **size**: small
+* **version**: 2.4.0
+* **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The current `main` ruleset and its promotion path have been
+    reviewed by the maintainer; the three checks have recently passed for the exact
+    same protected-branch candidate and will run on future candidates without path
+    skips.
+  * **Prepare in the repository.** A worker collects the job names, producing
+    workflow, and run/SHA evidence; then documents whether the promotion path can
+    satisfy all three without a bypass. No settings are changed during preparation.
+  * **Record to close.** Keep the read-back of the required contexts and a succeeding
+    candidate run. If a required context is missing or could be skipped, keep this
+    card parked instead of breaking promotion.
+* **decided**: the maintainer's step, in the repository's Settings, Branches, the rule for `main`, "Require status checks", add the three names exactly as the job lists them in the Actions tab (`gh run view <id> --json jobs --jq '.jobs[].name'` prints them). No agent does it: it is a security setting of a repository (docs/Plan.md, "Waits on the maintainer"). The agent part of this item is L-17, which stands alone.
+* **files**: none (a setting).
+* **steps**:
+  1. The maintainer opens Settings, Branches, edits the rule for `main`, adds the three checks, saves.
+  2. `gh api repos/develooper1994/configforge/branches/main/protection/required_status_checks --jq '.contexts'` lists them.
+* **accept**: the command of step 2 lists the three names.
+* **stop if**: a name differs from the job's (the check is then never satisfied and no merge passes): the maintainer removes it and adds the right one.
+* **docs**: `docs/Roadmap.md` item "Byte order, word size and a bare-metal target in CI" marked 🟩 when this and L-18a are done; `docs/Plan.md` "Waits on the maintainer": the row's status "done".
 
-## The groups
+<a id="l-19-m"></a>
+## L-19-m - Arm devices run, recorded with their commit
 
-| Group | What it finds | Today | Added |
-| ----- | ------------- | ----- | ----- |
-| 1. Formatting | layout that differs from the rule | clang-format 22.1.8 (CI, verify, `scripts/work/format.sh`), cmake-format (verify) | - |
-| 2. Linters, per language | mistakes a language's own checker knows | C: cppcheck, clang-tidy (CI, verify); Rust: clippy (CI); CMake: cmake-lint (verify); shell: shellcheck, Python: ruff, workflows: actionlint (verify, CI `lint`; L-1) | - |
-| 3. Static analysis, path-sensitive | a fault on one path through the code | clang-tidy's `clang-analyzer-*`, GCC `-fanalyzer` (analyze preset), MSVC `/analyze` (CI), CodeQL (CI), Infer (`EXTRA=infer`, CI `infer`; L-3) | - |
-| 4. Static analysis, sound | the proof that a class of fault cannot happen | CBMC (verify `EXTRA`, planned for 1.9.0) | Frama-C EVA on `port`, the integer half of `numeric` and `base` (`EXTRA=eva`, CI `eva`; L-3b, 4c3ce8c); IKOS was weighed and not chosen |
-| 5. Rules and standards | a rule a safety standard writes | semgrep for the project's own rules (`gate.semgrep`, `.semgrep/`; verify, CI `lint`; L-3) | cppcheck's MISRA addon (1.9.0), CERT and CWE tables (1.9.0) |
-| 6. Compilers | what one compiler accepts and another refuses | GCC, clang, MSVC, tcc, pcc, musl, FreeBSD clang (CI `compilers`, matrix) | - |
-| 7. Run-time checks | memory and thread faults while tests run | ASan, LSan and UBSan's default checks (sanitize preset, GCC and MSVC), TSan (CI), Valgrind (verify `EXTRA`; CI `valgrind`), MemorySanitizer (the `msan` preset, `EXTRA=msan`, CI `msan`), clang's extra UBSan groups (the `ubsan-strict` preset, `EXTRA=ubsan-strict`, CI `ubsan-strict`), fatal and wider sanitizer options in the test presets (L-2) | HWASan with the Arm CI (1.9.0) |
-| 8. Fuzzing | input no test thought of | libFuzzer (CI), ClusterFuzzLite (cflite), AFL++ on the same targets (`EXTRA=afl`, CI `afl`; L-2) | OSS-Fuzz (1.9.0) |
-| 9. Coverage and mutation | tests that run code without checking it | gcov (CI `coverage`) | mutation testing with Mull (`EXTRA=mutation`, workflow `mutation`; L-11) |
-| 10. Interface | a release that breaks callers, a header that includes what it does not use | abidiff (verify `EXTRA`); include-what-you-use on `lib/*/src` (CI `iwyu`; L-4) | - |
-| 11. Supply chain and security | a leaked secret, a weak dependency, an untraceable build | Dependabot, an SBOM with the release, reproducible-build check (CI), REUSE (verify), gitleaks (CI `secrets`), osv-scanner (CI `osv`), OpenSSF Scorecard (`scorecard.yml`, weekly; the badge in the README) (L-2) | - |
-| 12. Documentation | a dead link, a misspelling | mkdocs build (CI `docs`); codespell (verify, CI `lint`; L-1); lychee: the links inside the repository (`gate.links`, verify, CI `lint`) and, weekly, those to other sites (`docs.yml` job `links`; L-4) | - |
-| 13. Profiling and measurement | where the time and the memory go, so that a speed-up starts from data | `cf_bench` (P-1, CI `bench` runs it); `scripts/work/profile.py` (L-5): perf, callgrind, cachegrind, heaptrack or massif, GCC's vectorization notes on Linux, Visual Studio's collector and xperf on Windows, each where it is present | hyperfine for whole-program timings, uftrace for call traces, `setup.sh` installing the profilers (L-5); Intel VTune and AMD uProf (free, vendor-bound) where the maintainer has them |
+* **id**: L-19-m
+* **goal**: for each Arm board the maintainer can reach, the suite is run on it and the line of `docs/targets.txt` becomes `hardware` with the board's name, the date and the commit.
+* **why**: the Roadmap item says a target "moves up the list as a device or an emulator run becomes available, and a test run on hardware is recorded with the commit it ran"; no agent has a board.
+* **needs**: L-19b (the gate that checks the line)
+* **size**: small
+* **version**: 2.4.0
+* **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** One maintainer-approved pilot board, SDK/toolchain and non-
+    production test window are available. Start with one board; expand one board at a
+    time.
+  * **Prepare in the repository.** Provide a reproducible build/test checklist and
+    evidence template. Record board model, architecture, toolchain, commit, date and
+    test summary; do not record hostnames, credentials or licensed SDK files.
+  * **Record to close.** An ARM Linux board runs the suite for the named commit. A
+    Cortex-M result names the board and the exact subset actually run. Emulators and
+    build-only jobs remain labelled as such; failed or unreproducible results stay
+    out of the hardware rows.
+* **decided**: the maintainer's step. On a board with a C compiler and CMake (a Raspberry Pi, an Apple-silicon Linux VM is not "hardware" for this list: it is a virtual machine and is `runner`-like: the maintainer says which word fits): `cmake --preset default && cmake --build --preset default && ctest --preset default` exit 0 on the commit named; for a Cortex-M board, the library built by L-18a's toolchain file plus the maintainer's own test program linked for the board's vendor SDK (the project ships none: **the agent part, L-18a, stands alone**).
+* **files**: `docs/targets.txt` (the maintainer's line, replacing the target's `none` line), `README.md` (regenerated).
+* **steps**:
+  1. The maintainer runs the command on the board and notes `git rev-parse --short HEAD`.
+  2. A line `<board model, CPU>|hardware|<board name>|<date>|<commit>|<note>` in `docs/targets.txt`; `cmake -P scripts/generate/matrix.cmake` (the README block); `ctest -R "matrix|gate.matrix"` exit 0.
+* **accept**: `ctest -R "matrix|gate.matrix"` exit 0 and the commit named exists (`git cat-file -t <commit>` prints `commit`).
+* **stop if**: a test fails on the board: a finding (a card of its own), the line is not written as `hardware`.
+* **docs**: `docs/targets.txt`; `docs/Roadmap.md` item "Arm supported well" updated by the maintainer; `docs/Plan.md` "Waits on the maintainer": the row's status.
 
-Wished for, paid (open-source projects may get them free; to be asked for
-only by the maintainer): Coverity Scan, PVS-Studio, Polyspace, LDRA,
-Parasoft C/C++test - each with a MISRA checker of its own, which would be a
-second opinion beside cppcheck's.
+<a id="l-30-m"></a>
+## L-30-m - MISRA C++:2023 for the C++ wrapper (parked)
 
----
+* **id**: L-30-m
+* **goal**: `lib/cxx/include/configforge/configforge.hpp` has a rule matrix for MISRA C++:2023, a deviation record and a gate, as L-12a, L-12b and L-12c did for the C library.
+* **why**: `docs/Compliance.md` lists MISRA C++:2023 for the wrapper as "later" and item 7 of "Order of work"; `docs/decisions/D-104.md` ("MISRA C++:2023 applies to `lib/cxx/`"); L-12a and L-12b leave it out by name. The safety industry asks for it by name (`docs/Compliance.md`, "Considered and excluded").
+* **needs**: L-12b, L-12c
+* **size**: large (a licensed analyzer's run or a reading of the wrapper rule by rule; which is the maintainer's choice)
+* **version**: 2.4.0
+* **status**: parked: not now
+* **decided**:
+  * The wrapper is a thin header over the C API (`docs/Compliance.md`): one header of about 2,200 lines (`lib/cxx/include/configforge/configforge.hpp`), tested by `lib/cxx/tests/`. A rule that is about the C API's own code is the C matrix's, not this one's.
+  * Shape, when the card opens: rule ids only, never the standard's text (D-152's rule, as D-236 applies it to CERT); the matrix generated from a list and held by a gate, as `gate.misramatrix` is (L-12b).
+  * **TO DECIDE (maintainer)**: whether the check is a licensed analyzer's run (a report attached, as `docs/Compliance.md` allows for "A qualified tool's run") or a reading by a person or a worker, rule by rule, recorded in the matrix as `review`; and whether the wrapper's reach across language standards (`docs/Guide.md`, "One header, every standard"; `test_wrapper_cxx17.cpp`, `test_wrapper_cxx20.cpp`) is all held to the standard or only one of them.
+* **files**: known so far: `lib/cxx/include/configforge/configforge.hpp`, `lib/cxx/tests/`, `docs/compliance/` (a new list and page, named when the card opens), `scripts/generate/misra_matrix.cmake` (the model), `cmake/gates/GateMisraMatrix.cmake` (the model), `docs/Compliance.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `docs/Compliance.md` (the MISRA C++:2023 row and item 7 of "Order of work"), `CHANGELOG.md`, `docs/Decisions.md`.
+* **notes**: empty.

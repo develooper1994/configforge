@@ -52,7 +52,7 @@ a set of files and reports every finding with its place.
   `cf_was_read`, `cf_read_count`, `configforge.h:560-565`): the program
   records which keys it read; the report carries `"read"` per key;
   CFD018 reads it. This is dynamic analysis, and it exists.
-* **Misreads, planned** (card C-8a, docs/plan/C-change-2.md:103-195;
+* **Misreads, planned** (card C-8a, its text is in git;
   C-8b, :197-226; version 1.10.0, "misreads noticed"): a typed read of a
   key the contract does not define, or as another type, recorded without
   a lock in sixteen slots, listed under `"misreads"` in the report, and
@@ -450,7 +450,7 @@ matches this pattern".
 ### Option F: the editor
 
 A language server driven by the contract is on the Roadmap
-(docs/Done.md:184-185, version 2.3.0). Before it, Option A gives most
+(Roadmap, version 2.3.0). Before it, Option A gives most
 of it for YAML, TOML and JSON through servers that exist [27][28]. What
 only this library's server would add: INI, XML and `.properties`, and
 from a report what overrides a key in production. Large; later.

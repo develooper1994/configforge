@@ -354,7 +354,7 @@ did is kept here, and its text in git (`git log -- docs/plan/<file>`).
 * **P-allocators.md** (1.8.0; P-4, ca2f115; D-72). Allocation measured:
   the wipe through `memset` saved 25% of instructions on a 16 MiB load
   and 72% on a tiny document; three growth candidates measured and
-  closed. The findings stay in the file.
+  closed. The findings are in git with the file.
 * **N-next.md** (1.8.0 and 1.9.0; N-1 to N-17, N-19 and N-20, I-2; D-100; the file keeps only its intro). `configforge diff` of two
   files by value (N-1, 77a11ae), of nested tables (N-5, ad5b840) and of
   scalar arrays (N-8, 7bbd943), with a Git difftool recipe (N-3,
@@ -373,7 +373,7 @@ did is kept here, and its text in git (`git log -- docs/plan/<file>`).
   ca3dd7b); a lone CR ending a YAML comment (N-20, d04740d); and `gate.misra`,
   cppcheck's MISRA addon on the `misra` profile with a record for every
   report (N-19, 24b1c7d; D-112).
-* **P-word-at-a-time.md** (1.8.0 and 1.9.0; P-1, P-1b, P-2; P-3 is open;
+* **P-word-at-a-time.md** (1.8.0 and 1.9.0; P-1, P-1b, P-2; P-3 came later;
   D-101). The benchmark measures large documents and says where time
   goes (P-1, 90b6541); the other libraries beside ours, on a page CI
   keeps (P-1b, 427ec6a); and `lanes`' word-at-a-time backend, kept for
@@ -410,3 +410,19 @@ language.
 Each group's version is in the table in `docs/Maintaining.md`,
 "Versions".
 | L-35 | The MISRA backlog that grew since v2.0.0, worked down | 03d86984 | L-tools-2.md |
+| P-18a | Whole libraries compared: the harness, ConfigForge and libconfig | e596c566 | P-measured.md |
+| P-18b | Whole libraries compared: libucl, libConfuse and the page | 9647f550 | P-measured.md |
+| X-27 | The codec tool reads by a schema: `--schema` and `--message` | 952caccc | X-formats.md |
+| X-28 | TOML numbers of any length | 751ccaa0 | X-formats.md |
+| X-29 | Protocol Buffers extensions, when asked | 6b8e85f0 | X-formats.md |
+| Y-57 | `cf_field`: a list of values, and the program's own check | a9a17654 | Y-asked.md |
+| Y-58 | `cf_field`: a list of structs | fb6ab686 | Y-asked.md |
+| Y-59a | `gen --lang cpp`: lists in the generated structs | a1bffaf8 | Y-asked.md |
+| Y-59b | `gen --lang rust` and `--lang python`: lists in the generated structs | 54aabb98 | Y-asked.md |
+| Y-60 | `gen build --target c`: an array of tables | 3fb818c0 | Y-asked.md |
+| Y-61 | `gen schema --from`: an array of tables in the draft | 6ac1c2b5 | Y-asked.md |
+| Y-62 | Doctor holds a report to a contract | 1fc2ecdb | Y-asked.md |
+| Y-63 | A key read from an environment variable of a chosen name | 9324dc2b | Y-asked.md |
+| Y-64 | At most one of several keys | cbc84b72 | Y-asked.md |
+| Y-65 | An include that may be absent, and one of several files | ba1c4c92 | Y-asked.md |
+| Y-66 | A text in a contract has a format | 653761a7 | Y-asked.md |

@@ -1,49 +1,14 @@
-# Word at a time before SIMD
+# Word at a time before SIMD: the rules, and what is not tried
 
-**Superseded in part, 2026-11-19.** The word-at-a-time and SIMD code is
-now a library of its own, `lanes` (docs/plan/A-architecture.md, D-101),
-whose interface and scalar reference come in 1.8.0 (A-2). P-2 and P-3
-are rewritten on it before they open (2.4.0): P-2's primitives become
-the library's `swar32` and `swar64` backends rather than
-`lib/serialize/src/swar.h`, and P-3's scans are the few functions of
-`lib/text/` (D-102). P-1 and the rules below stand.
-
-The Roadmap's "Large files, and SIMD as an option" orders the work:
-measure, then a portable word-at-a-time (SWAR) path in C89 for every
-target, then SIMD behind `CF_WITH_SIMD`. These three cards are the first
-two steps; SIMD is a card of its own, written after P-3 says what SWAR
-left on the table. Each card is the loop's unit (`docs/Plan.md`, "The
-loop"). **They come after everything else in the plan**: optimization
-starts only when every other card is done (the maintainer, 2026-11-17),
-so it measures the code as it will stay. **P-1 alone may come
-earlier**: it changes only `bench/`, and its instruction-count baseline
-then shows what the MISRA work (`docs/Compliance.md`) costs or saves as
-it rewrites the sources. P-2 is done (e0c0904); P-3 waits for 2.4.0 (below); the rest waits for that work to end, or
-the tuned loops are written twice. A scan whose cost grows faster than
-its input is not optimization but a fault, and is fixed when found.
-
-**In waves, each opened by a profile.** Optimization goes in waves,
-and every wave starts by profiling again, since the last one moved
-where the time is:
-
-1. **Profile every part** (P-1): time per function (`perf` on Linux,
-   the Visual Studio profiler or WPA on Windows, `callgrind` for exact
-   counts), memory and allocations (`massif` or `heaptrack`), and cache
-   misses (`perf stat`), per format and per stage - reading the bytes,
-   the lexer, the parser's events, the flattener, the key space, the
-   report. What each part does inside is written down before anything
-   changes.
-2. **Make the code optimizable** (P-3's first step, above).
-3. **The compiler, the C library and build options** (P-3's forms a
-   and b; LTO and PGO).
-4. **Algorithm**: tables, fewer copies and allocations.
-5. **Word at a time** (P-2, P-3's form c).
-6. **SIMD**, behind `CF_WITH_SIMD`.
-7. **Threads**, for documents that can be split.
-
-A wave that finds nothing worth keeping ends with its profile written
-down, and the next wave starts from it. Cards for waves 4, 6 and 7 are
-written when the wave before them ends.
+The order was to measure (P-1), then a portable word-at-a-time path in C89
+(P-2, P-3), then SIMD behind `CF_WITH_SIMD`. All of it is done or decided: the
+readers' word scans are the library's own (D-258), and no SIMD backend is added
+(D-169). What was measured and tried is in [Performance](../Performance.md).
+The rules below hold for any further work on speed, such as
+[P-19](P-measured.md#p-19). Optimization comes after the features of its
+version (the maintainer, 2026-11-17), so that it measures the code as it will
+stay. Each wave of it starts by profiling again, since the last one moved where
+the time is.
 
 The rules every card here keeps:
 
@@ -61,8 +26,7 @@ The rules every card here keeps:
   finds which.
 * **No byte past the end is read.** The tail shorter than a word is
   done by the byte loop; a word read never crosses `end`.
-* **Nothing is changed without a number.** P-3 touches only the scans
-  P-1 shows to cost, and keeps a change only if the benchmark moves.
+* **Nothing is changed without a number.** only the scans a profile shows to cost are touched, and keeps a change only if the benchmark moves.
 * **A slow result is not a verdict until the code could be fast.** A
   scan written as a chain of dependent branches cannot be vectorized
   by the compiler, by SWAR or by SIMD, and measuring it that way only
@@ -84,48 +48,27 @@ The rules every card here keeps:
   `-O3` and `-march=native` are measured for the record, never relied
   on: a shipped library cannot assume them.
 
----
+## Not tried yet
 
-## After P-3: what else is weighed, by the same rule
+None of these is a card. Each is measured first and kept only for a number.
 
-Every item below is measured against the same baseline (P-1, `-O2`)
-and kept only for a number, simplest form first. P-1's profile decides
-the order; none is a card until it says where the time goes.
-
-* **Build options, not code.** Auto-vectorization is on at `-O2` from
-  GCC 12 with the "very cheap" cost model and in full at `-O3` or
-  `-ftree-vectorize`; LTO and PGO. Measured and documented as options a
-  packager can turn on (`CF_LTO`, a PGO recipe); the code relies on none
-  of them, since a shipped library is built `-O2` for a generic target.
-* **Algorithm before instructions.** A 256-entry character-class table
-  per lexer (portable C89, one load and one test a byte, often worth
-  more than SWAR); fewer copies (a string that needs no unescaping
-  pointed to in the input, not copied); fewer allocations (arena sizes
-  from the input's length, D-76's rest); for a document of many MiB,
-  splitting the work across threads where the format allows it (JSON
-  Lines, CBOR sequences), behind `CF_SINGLE_THREADED`'s rule.
-* **SIMD, behind `CF_WITH_SIMD` (off).** Intrinsics differ between
-  compilers as well as processors (MSVC against GCC and Clang, and what
-  each accepts without `-m` flags), so a portable layer is chosen
-  rather than written per compiler: SIMDe (C, MIT, header-only; needs
-  C99, which D-72 allows for an opt-in layer) is the first candidate,
-  a small intrinsics layer in `lib/platform/src/` of our own the second.
-  The instruction set is chosen at run time (CPUID on x86, the
-  auxiliary vector on Arm), never assumed from the build machine.
-  simdjson and Highway are C++ and not usable in the C core; the C++
-  wrapper could use them, if a C++ user's numbers ask for it.
-* **GPU: a research note, not a card.** Configuration files are KB to
-  a few MiB and their parsing branches on every byte; moving them to a
-  GPU costs more than it saves. GPU JSON readers exist (RAPIDS cuDF)
-  and pay at GiB-sized batches of uniform records. Revisited only if a
-  user brings such a load, with the threshold measured: the size at
-  which transfer plus GPU parse beats the CPU path.
+* A PGO recipe for packagers. The code relies on no such option.
+* Splitting a document of independent records (JSON Lines, CBOR sequences)
+  across threads, with deterministic order and measured memory.
+* Scratch memory reused across many small documents, with a cap on what is
+  kept and the wiping of a configuration's memory preserved.
+* Skipping the construction, never the validation, of what a consumer does not
+  ask for.
+* A structural index of a block or a document, only if a profile still shows
+  bytes scanned twice.
+* GPU: not a card. Configuration files are small and their parsing branches on
+  every byte; revisited only if a user brings a load of hundreds of MiB.
 
 ---
 
 ## What keeps a gain
 
-* **A regression gate** (in place: CI `bench-gate`, P-1b, 427ec6a). Once P-1 has a baseline, CI fails a change
+* **A regression gate** (in place: CI `bench-gate`, P-1b, 427ec6a). CI fails a change
   that makes a format's large-document run more than 10% slower.
   Wall time on a shared runner is noise, so the gate counts
   instructions (`callgrind`, or `perf stat -e instructions`), and the
@@ -133,9 +76,9 @@ the order; none is a card until it says where the time goes.
 * **Speed is not the only number.** Every wave also reports code size
   (`.text` of the library, in the default and the `minimal` builds) and
   peak memory per MiB of input. Tables, unrolled loops and SIMD grow
-  the code; on the embedded targets 1.8.0 adds to CI, growth of the
+  the code; on the embedded targets, growth of the
   `minimal` build is a cost, weighed against the gain, not ignored.
-* **A reference point (P-1b: the comparison and its page).** P-1's benchmark also runs the same documents
-  through the other libraries of the Roadmap's comparison (1.8.0), so
+* **A reference point** (P-1b: the comparison and its page). The benchmark
+  runs the same documents through other libraries, so
   "faster" means faster than something a user would otherwise pick,
   not only faster than before.
