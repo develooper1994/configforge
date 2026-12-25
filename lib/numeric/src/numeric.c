@@ -1099,11 +1099,12 @@ static const cf_u64 f64_pow_near[F64_POW_STEP] = {
     F64_WORD(0x14ADF4B7u, 0x320334B9u), F64_WORD(0x6765C793u, 0xFA10079Du),
 };
 
-static f64_wide f64_mul(cf_u64 a, cf_u64 b) {
+/* a times b, and c: at most 2^128 less 2^64, so it always fits. */
+static f64_wide f64_mul(cf_u64 a, cf_u64 b, cf_u64 c) {
     f64_wide r;
 #if defined(__SIZEOF_INT128__)
     __extension__ typedef unsigned __int128 f64_u128;
-    const f64_u128                          p = (f64_u128)a * b;
+    const f64_u128                          p = ((f64_u128)a * b) + c;
 
     r.hi = (cf_u64)(p >> 64);
     r.lo = (cf_u64)p;
@@ -1112,22 +1113,20 @@ static f64_wide f64_mul(cf_u64 a, cf_u64 b) {
     const cf_u64 ll  = (a & low) * (b & low);
     const cf_u64 lh  = (a & low) * (b >> 32);
     const cf_u64 hl  = (a >> 32) * (b & low);
-    const cf_u64 mid = (ll >> 32) + (lh & low) + (hl & low);
+    const cf_u64 end = (ll & low) + (c & low);
+    const cf_u64 mid = (ll >> 32) + (c >> 32) + (end >> 32) + (lh & low) + (hl & low);
 
     r.hi = ((a >> 32) * (b >> 32)) + (lh >> 32) + (hl >> 32) + (mid >> 32);
-    r.lo = (mid << 32) | (ll & low);
+    r.lo = (mid << 32) | (end & low);
 #endif
     return r;
 }
 
 /* The first 128 of the 192 bits of w times b, cut off. */
 static f64_wide f64_mul_wide(f64_wide w, cf_u64 b) {
-    f64_wide     r = f64_mul(w.hi, b);
-    const cf_u64 c = f64_mul(w.lo, b).hi;
+    const f64_wide low = f64_mul(w.lo, b, (cf_u64)0);
 
-    r.lo += c;
-    r.hi += (r.lo < c) ? (cf_u64)1 : (cf_u64)0;
-    return r;
+    return f64_mul(w.hi, b, low.hi);
 }
 
 /* How many zeros are above the first one of v, which is not 0. */
@@ -1194,7 +1193,7 @@ static cf_bool f64_product(cf_u64 digits, int exp10, cf_u64* out) {
     }
     q    = (bits > 0) ? (w.hi >> (64 - bits)) : (cf_u64)0;
     half = (cf_u64)1 << (63 - bits);
-    rest = w.hi & ((half << 1) - (cf_u64)1);
+    rest = w.hi & (half | (half - (cf_u64)1));
     /* The true product is w or above it by less than 10 of its last unit. */
     if (rest >= half) {
         if ((rest == half) && (w.lo == (cf_u64)0)) {
@@ -1206,7 +1205,7 @@ static cf_bool f64_product(cf_u64 digits, int exp10, cf_u64* out) {
             ++q;
         }
     } else if (!exact && (rest == (half - (cf_u64)1)) &&
-               (w.lo >= ((cf_u64)0 - (cf_u64)F64_SLACK))) {
+               (w.lo > (~(cf_u64)0 - (cf_u64)F64_SLACK))) {
         return CF_FALSE;
     } else {
         /* under a half: down */

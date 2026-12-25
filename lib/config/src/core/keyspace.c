@@ -1354,7 +1354,7 @@ static size_t keys_beside(const cf_keyspace* ks, size_t first) {
 
 cf_bool cfi_ks_take_defaults(cf_keyspace* ks, size_t first, const cf_cand_rec* was) {
     const size_t more = keys_beside(ks, first);
-    const size_t both = ks->count + more;
+    size_t       both = ks->count;
     cf_entry*    out  = ks->entries;
     size_t       from = ks->count;
     size_t       i    = ks->ncand;
@@ -1363,6 +1363,7 @@ cf_bool cfi_ks_take_defaults(cf_keyspace* ks, size_t first, const cf_cand_rec* w
     if (more == (size_t)-1) {
         return cf_ks_resolve(ks);
     }
+    both += more;
     if (more != 0u) {
         out = (cf_entry*)cf_arena_alloc(ks->arena, both * sizeof(cf_entry));
         if (out == NULL) {

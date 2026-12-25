@@ -552,8 +552,13 @@ static void key_of(unsigned n, char* key) {
     key[3] = '\0';
 }
 
+/* Lehmer's generator with 48271, by Schrage's method: nothing wraps. `*seed` is not 0.
+ */
 static unsigned next_of(unsigned* seed) {
-    *seed = ((*seed * 1103515245u) + 12345u) & 0x7FFFFFFFu;
+    const unsigned a = 48271u * (*seed % 44488u);
+    const unsigned b = 3399u * (*seed / 44488u);
+
+    *seed = (a > b) ? (a - b) : (a + (0x7FFFFFFFu - b));
     return *seed >> 8;
 }
 

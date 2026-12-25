@@ -150,7 +150,12 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
             lines &= (other - (cf_u64)1) & ~other; /* those below its first */
         }
         if (lines != (cf_u64)0) {
-            t->line += (unsigned)(((lines >> 7) * WORD_ALL(1u)) >> 56);
+            cf_u64 sum = lines >> 7; /* a byte of 0 or 1 for each */
+
+            sum += sum >> 32;
+            sum += sum >> 16;
+            sum += sum >> 8;
+            t->line += (unsigned)(sum & (cf_u64)0x0Fu);
             t->line_start = &p[8 - (__builtin_clzll(lines) / 8)];
         }
         p += n;
