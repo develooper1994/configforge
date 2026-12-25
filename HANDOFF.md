@@ -64,8 +64,9 @@ To do, in this order:
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
-   parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. What
-   the strict UBSan build found is fixed; its whole run has to be seen once more.
+   parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. The
+   strict UBSan build is quiet but for `unit.test_wrapper_cxx20`, which is the C++
+   library's own `<format>` on this machine.
    Not made: Infer, EVA, s390x, MSVC, fuzz_xmldiff against libxml2, and CI.
 4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
    array-huge 92), JSON table-wide and escapes against yyjson, writing real
