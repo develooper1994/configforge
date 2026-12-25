@@ -404,7 +404,7 @@ What each profile sets:
 | `CF_PATH_MAX` | 512 | 512 | 256 | 256 | 256 | 256 | 512 |
 | `CF_MAX_DEPTH` | 32 | 32 | 32 | 32 | 16 | 16 | 32 |
 | `CF_STREAM_WINDOW` | 4096 | 4096 | 4096 | 4096 | 4096 | 4096 | 4096 |
-| `CF_STACK_BUDGET` | 2048 | 2048 | 1024 | 1024 | 1024 | 1024 | 2048 |
+| `CF_STACK_BUDGET` | 2048 | 2048 | 1024 | 2048 | 1024 | 1024 | 2048 |
 | `CF_FIXED_LIMITS` | off | off | on | off | off | off | off |
 <!-- matrix:end features -->
 
