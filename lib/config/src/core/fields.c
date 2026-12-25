@@ -185,6 +185,7 @@ static const char* field_def(const cf_field* f, cf_def* d) {
     case CF_FIELD_KIND_UINT:
     case CF_FIELD_KIND_LIST: /* not here: the field before it has it */
     case CF_FIELD_KIND_RULE:
+    case CF_FIELD_KIND_ENV:
     case CF_FIELD_KIND_TABLES: /* nor this: it is no one definition */
     default:
         why = field_range(f, d);
@@ -220,6 +221,7 @@ static cf_field field_at(const cf_field* fields, size_t i, size_t each) {
 typedef struct field_extra {
     size_t               next; /* the next field's index        */
     const cf_field_rule* rule; /* or NULL                       */
+    size_t               envs; /* how many variables it names   */
     cf_bool              is_list;
     size_t               array; /* the array's offset            */
     size_t               holds; /* and how many elements it has  */
@@ -266,6 +268,14 @@ static const char* field_more_rule(const cf_field* e, field_extra* m) {
     return NULL;
 }
 
+/* Whether an entry of this kind says more of the field before it. */
+static cf_bool field_says_more(cf_field_kind kind) {
+    return ((kind == CF_FIELD_KIND_LIST) || (kind == CF_FIELD_KIND_RULE) ||
+            (kind == CF_FIELD_KIND_ENV))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The field at `i` and what is behind it: NULL, or why they are none. */
 static const char* field_more(const cf_field* fields, size_t count, size_t each,
                               size_t i, cf_field* f, field_extra* m) {
@@ -273,10 +283,11 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
 
     m->next    = i + 1u;
     m->rule    = NULL;
+    m->envs    = 0u;
     m->is_list = CF_FALSE;
     *f         = field_at(fields, i, each);
-    if ((f->kind == CF_FIELD_KIND_LIST) || (f->kind == CF_FIELD_KIND_RULE)) {
-        return "a list or a rule with no field before it";
+    if (field_says_more(f->kind) != CF_FALSE) {
+        return "a list, a rule or a variable with no field before it";
     }
     while ((why == NULL) && (m->next < count)) {
         cf_field      e;
@@ -286,17 +297,19 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
         (void)memcpy(
             &kind, &((const char*)fields)[(m->next * each) + offsetof(cf_field, kind)],
             sizeof kind);
-        if ((kind != CF_FIELD_KIND_LIST) && (kind != CF_FIELD_KIND_RULE)) {
+        if (field_says_more(kind) == CF_FALSE) {
             break;
         }
         if (f->kind == CF_FIELD_KIND_TABLES) {
-            return "a list or a rule with no field before it";
+            return "a list, a rule or a variable with no field before it";
         }
         e = field_at(fields, m->next, each);
         if (kind == CF_FIELD_KIND_LIST) {
             why = field_more_list(f, &e, m);
-        } else {
+        } else if (kind == CF_FIELD_KIND_RULE) {
             why = field_more_rule(&e, m);
+        } else {
+            ++m->envs;
         }
         ++m->next;
     }
@@ -337,6 +350,8 @@ static const char* field_in_table(const cf_field_table* t, size_t i, size_t whol
         why = "a list of structs inside another";
     } else if (f->key == NULL) {
         why = "a field of its table has no key";
+    } else if (m->envs != 0u) {
+        why = "a field of its table names a variable, which gives one element only";
     } else if (!field_inside(f->offset, f->size,
                              (m->is_list != CF_FALSE) ? m->holds : 1u, whole) ||
                ((m->is_list != CF_FALSE) &&
@@ -472,6 +487,13 @@ cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count,
             ok = fields_define_tables(b, &f);
         } else {
             ok = fields_define_one(b, &f, &m);
+            for (++i; (ok != CF_FALSE) && (i < m.next); ++i) {
+                const cf_field e = field_at(fields, i, each);
+
+                if (e.kind == CF_FIELD_KIND_ENV) {
+                    ok = cf_builder_env_name(b, f.key, e.text);
+                }
+            }
         }
         i = m.next;
     }

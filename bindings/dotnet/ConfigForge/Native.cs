@@ -118,6 +118,9 @@ internal static partial class Native
     internal static partial int cf_builder_schema_file(IntPtr b, IntPtr path);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_env_name(IntPtr b, IntPtr key, IntPtr name);
+
+    [LibraryImport(Library)]
     internal static partial void cf_builder_unknown(IntPtr b, int policy);
 
     [LibraryImport(Library)]

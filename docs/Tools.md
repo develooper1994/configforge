@@ -1213,7 +1213,7 @@ there, an absent value `null`, so a generator never tests for a missing key
 | `name` | the `--name` given, or `null` |
 | `schema_text` | the schema file's bytes, as a string |
 | `open` | the prefixes the schema opens, in order |
-| `relations` | the rules across keys (D-211), and only when the contract has some: objects of `kind` (`"requires"`, `"at_least"`, `"one_of"` or `"if_equals"`), `key`, `others` and, for `"if_equals"`, `value` |
+| `relations` | the rules across keys (D-211), and only when the contract has some: objects of `kind` (`"requires"`, `"at_least"`, `"one_of"`, `"if_equals"`, `"matches"` or `"at_most_one"`), `key`, `others` and, for `"if_equals"`, `value` |
 | `definitions` | one object for each key, in the library's order |
 
 A definition has, in this order: `key`; `type`, `"bool"`, `"int"`, `"real"` or

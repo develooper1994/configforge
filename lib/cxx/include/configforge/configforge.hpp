@@ -1334,6 +1334,15 @@ class Builder {
         return *this;
     }
 
+    /* An environment variable that also gives `key`, by its whole name:
+       envName("server.port", "PORT") (2.8, D-285). */
+    Builder& envName(const char* key, const char* name) {
+        if (b_) {
+            cf_builder_env_name(b_, key, name);
+        }
+        return *this;
+    }
+
     /* A key space the program cannot know in advance. */
     Builder& open(const char* prefix) {
         if (b_) {
@@ -1919,6 +1928,7 @@ inline LiveReader Live::reader() {
  *     (mode, "r", cf::among("r", "w"))
  *     (port, 8080, cf::key("listen"), cf::doc("The port to listen on"),
  *      cf::flags(CF_RESTART))
+ *     (port, 8080, cf::env("PORT"))  the variable PORT gives it too
  *
  * A member is a bool, an integer, a float or a double, a std::string, an
  * enumeration with CF_ENUM, a std::chrono::duration ("1m30s", or a number
@@ -2082,6 +2092,9 @@ struct flags_t {
 struct key_t {
     const char* name;
 };
+struct env_t {
+    const char* name;
+};
 struct doc_t {
     const char* text;
 };
@@ -2099,6 +2112,11 @@ constexpr detail::flags_t flags(unsigned bits) {
 }
 constexpr detail::key_t key(const char* name) {
     return detail::key_t{name};
+}
+/* A variable that also gives the member, by its whole name: "PORT" (2.8, D-285). As
+   often as it has names; the first that is set wins. */
+constexpr detail::env_t env(const char* name) {
+    return detail::env_t{name};
 }
 constexpr detail::doc_t doc(const char* text) {
     return detail::doc_t{text};
@@ -2735,6 +2753,7 @@ template <typename M> struct spec {
 
     std::vector<stored>      dflt;
     std::vector<std::string> among;
+    std::vector<const char*> env; /* cf::env */
     std::string              why; /* it cannot be a definition */
     bounds                   range;
     const M*                 mine;  /* the member of a struct made by itself */
@@ -2763,6 +2782,9 @@ template <typename M> struct spec {
     }
     void say(const doc_t& d) {
         about = d.text;
+    }
+    void say(const env_t& e) {
+        env.push_back(e.name);
     }
     void say(const among_t& a) {
         among = a.texts;
@@ -2921,7 +2943,11 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
         d.has_default   = CF_TRUE;
         d.default_value = values[0];
     }
-    cf_builder_define(b, &d);
+    if (cf_builder_define(b, &d) != CF_FALSE) {
+        for (const char* name : s.env) {
+            cf_builder_env_name(b, key.c_str(), name);
+        }
+    }
 }
 
 /* What CF_FIELDS says of a list of tables: how many there may be, and whether

@@ -459,8 +459,41 @@ struct Bare {
 static const cf::Contract<Bare> bare;
 #endif
 
+struct Named {
+    int         port;
+    std::string url;
+};
+CF_FIELDS(Named, (port, 80, 1, 65535, cf::env("PORT"), cf::env("HTTP_PORT")),
+          (url, "", cf::env("DATABASE_URL")))
+
+struct Twice {
+    int a;
+    int b;
+};
+CF_FIELDS(Twice, (a, 1, cf::env("ONE")), (b, 2, cf::env("ONE")))
+
+static void test_variables() {
+    static char               port[] = "HTTP_PORT=8081";
+    static char               url[]  = "DATABASE_URL=pg://h";
+    char*                     env[]  = {port, url, nullptr};
+    cf::Error                 err;
+    cf::Builder               b;
+    const cf::Contract<Named> named;
+    const cf::Contract<Twice> twice;
+    Named                     n;
+
+    b.env("env", CF_RANK_ENV, "APP_", env).define(named);
+    const cf::Config c = b.create();
+    check(c && named.read(c, n, err) && n.port == 8081 && n.url == "pg://h",
+          "cf::env names a member's variables");
+    cf::Builder b2;
+    b2.define(twice);
+    check(!b2.create(), "a variable of two members is refused");
+}
+
 int main() {
     test_defaults();
+    test_variables();
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {

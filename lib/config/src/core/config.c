@@ -1488,6 +1488,19 @@ cf_bool cf_builder_open(cf_builder* b, const char* prefix) {
     return CF_TRUE;
 }
 
+cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name) {
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if (!cfi_defset_env_name(&b->defs, key, name, &e)) {
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o) {
     cf_limit_options        defaults;
     const cf_limit_options* use;
@@ -3029,10 +3042,11 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
 static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
                               const char* source_name, const cf_pair* pairs,
                               size_t count, const cf_source* overlay, cf_error* err) {
-    cf_builder*   b;
-    const cf_rel* rel;
-    size_t        i;
-    const char*   name;
+    cf_builder*        b;
+    const cf_rel*      rel;
+    const cf_env_name* own;
+    size_t             i;
+    const char*        name;
 
     b = builder_on(ar, owns);
     if (b == NULL) {
@@ -3123,6 +3137,12 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     for (rel = base->defs.relations; rel != NULL; rel = rel->next) {
         if (!cf_builder_relation(b, rel->kind, rel->key, rel->others, rel->count,
                                  rel->text, err)) {
+            cf_builder_abort(b);
+            return NULL;
+        }
+    }
+    for (own = base->defs.env_names; own != NULL; own = own->next) {
+        if (!cfi_defset_env_name(&b->defs, own->key, own->name, err)) {
             cf_builder_abort(b);
             return NULL;
         }

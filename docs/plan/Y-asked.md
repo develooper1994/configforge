@@ -449,11 +449,11 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **version**: 2.8.0
 * **status**: open
 * **decided**:
-  * D-285. `cf_def` ends with `const char* const* env_names`: NULL-terminated, exact names as the process has them, without the prefix.
+  * D-285. A call on the builder, `cf_builder_env_name(b, key, name)`, once for each name: exact names as the process has them, without the prefix. (The card first had a member of `cf_def`; the page says why it is a call.)
   * The derived name stays, and wins when both are set: it is the one that names this program. Among the chosen ones the first that is set wins. The value is the environment source's in every way: its rank, a policy that names `env`, lists by their separator, `explain()` with the variable's name.
-  * One name given to two keys is refused by `cf_define`, as an alias is; so are an empty name and one with `=` in it. A member of a table in a list has none.
+  * One name given to two keys is refused; so are an empty name and one with `=` in it. A member of a table in a list has none.
   * A program without a chosen name pays one test of a counter for each load.
-  * A schema has them as `x-env`, an array of texts, read and written; `cf_usage`, the manual page and the sample show them after the derived name; `cf_field` has `CF_FIELD_ENV`; the C++ definition has `env({...})`.
+  * A schema has them as `x-env`, an array of texts, read and written; `cf_usage`, the manual page and the sample show them after the derived name; a table of fields has `CF_FIELD_ENV`; C++ has `cf::env` and `envName`, and every binding the call.
   * Rejected: the chosen name in place of the derived one, since a program that adds one would stop reading what its users have set.
 * **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/define.c`, `lib/config/src/sources/env.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/`, `tools/gen/`, `lib/cxx/`, `tests/unit/`; last the pages.
 * **steps**:
@@ -461,7 +461,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
   2. The definition and the source.
   3. The schema, the usage, the generator, C++.
   4. The pages.
-* **accept**: `unit.test_env`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **accept**: `unit.test_env_names`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a load without a chosen name takes one instruction in a hundred more.
 * **docs**: `docs/decisions/D-285.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
 

@@ -22,26 +22,40 @@
 /* IWYU pragma: end_keep */
 
 static cf_bool cf_env_load(const cf_source* s, cf_keyspace* ks) {
-    cf_listsink out;
-    cf_keymap   map;
-    cf_error    err = CF_ERROR_INIT;
+    cf_listsink         out;
+    cf_keymap           map;
+    cfi_env_turn        names = {NULL, 0u};
+    const cfi_env_turn* given = NULL;
+    cf_error            err   = CF_ERROR_INIT;
 
     if (!cf_listsink_init(&out, ks, s->rank, (const cf_defset*)s->ref, CF_FALSE)) {
         return CF_FALSE;
     }
     cf_keymap_init(&map, CF_KEYMAP_ENV, s->u.env.prefix);
     if (cf_defset_count((const cf_defset*)s->ref) != 0u) {
+        const cf_defset* const ds = (const cf_defset*)s->ref;
+
+        /* The names that keys were given come first, the first of a key last:
+           what is recorded later wins, and the name made from the key does. */
+        names.defs = ds;
+        given      = (ds->env_names != NULL) ? &names : NULL;
+        for (names.turn = ds->env_turns; names.turn != 0u; --names.turn) {
+            if (!cfi_lex_env(s->u.env.env, &map, &names, cf_listsink_of(&out), &err)) {
+                cfi_ks_refuse(ks, &err);
+                return CF_FALSE;
+            }
+        }
         /* Separate passes make escaped names win independently of
            environment enumeration order, without recording aliases as
            additional unknown keys. */
         out.natural_pass = CF_TRUE;
-        if (!cf_lex_env(s->u.env.env, &map, cf_listsink_of(&out), &err)) {
+        if (!cfi_lex_env(s->u.env.env, &map, given, cf_listsink_of(&out), &err)) {
             cfi_ks_refuse(ks, &err);
             return CF_FALSE;
         }
         out.natural_pass = CF_FALSE;
     }
-    if (!cf_lex_env(s->u.env.env, &map, cf_listsink_of(&out), &err)) {
+    if (!cfi_lex_env(s->u.env.env, &map, given, cf_listsink_of(&out), &err)) {
         cfi_ks_refuse(ks, &err);
         return CF_FALSE;
     }

@@ -567,6 +567,18 @@ CF_NODISCARD CF_API cf_bool cf_builder_pattern_budget(cf_builder*   b,
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
 
+/* An environment variable that also gives `key`, by its whole name, without the
+   prefix: cf_builder_env_name(b, "server.port", "PORT") (D-285). Every source of
+   the environment has it, and every .env file. The name made from the key,
+   APP_SERVER_PORT, stays and wins over it; of two names for one key the one that
+   was given first wins. The key is defined before. Refused are a key that is not
+   defined or is a member of a list's tables, a name that is empty or has a '=',
+   and one that another key has. (2.8)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 8) cf_bool cf_builder_env_name(cf_builder* b, const char* key,
+                                                  const char* name);
+
 /* The limits a builder keeps, as options (D-220). `size` first, and
    cf_limit_options_init writes it with the defaults; a NULL `o` is the
    defaults too. Each member's default is the old fixed number. */

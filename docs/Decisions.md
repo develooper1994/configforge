@@ -304,6 +304,7 @@ gets reopened every six months.
 | [D-282](decisions/D-282.md) | Protocol Buffers extensions are read when the program asks for them | — | Built: [X-29](plan/X-formats.md#x-29) |
 | [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
 | [D-284](decisions/D-284.md) | Doctor holds a report to a contract by CFD012 | — | Built: [Y-62](plan/Y-asked.md#y-62) |
+| [D-285](decisions/D-285.md) | An environment variable of a chosen name is added to the derived one | completes D-06 | Built: [Y-63](plan/Y-asked.md#y-63) |
 | [D-286](decisions/D-286.md) | A sixth relation: at most one of several keys | amends D-211 | Built: [Y-64](plan/Y-asked.md#y-64) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,

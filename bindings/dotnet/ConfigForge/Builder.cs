@@ -310,6 +310,17 @@ public sealed class Builder : IDisposable
         return c.Read<T>();
     }
 
+    /// <summary>An environment variable that also gives <paramref name="key"/>, by
+    /// its whole name: <c>EnvName("server.port", "PORT")</c>. The key is defined
+    /// before.</summary>
+    public Builder EnvName(string key, string name)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_env_name(h.DangerousGetHandle(), h.Pins.Text(key),
+                                       h.Pins.Text(name));
+        return this;
+    }
+
     /// <summary>What a key no definition names does.</summary>
     public Builder Unknown(UnknownPolicy policy)
     {

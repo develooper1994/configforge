@@ -466,6 +466,11 @@ extern "C" {
     pub fn cf_defset_find(d: *const cf_defset, key: *const c_char, n: usize) -> *const cf_def;
     pub fn cf_where(c: *const cf_config, key: *const c_char) -> *const c_char;
     pub fn cf_builder_define(b: *mut cf_builder, d: *const cf_def) -> cf_bool;
+    pub fn cf_builder_env_name(
+        b: *mut cf_builder,
+        key: *const c_char,
+        name: *const c_char,
+    ) -> cf_bool;
     pub fn cf_builder_open(b: *mut cf_builder, prefix: *const c_char) -> cf_bool;
     pub fn cf_builder_unknown(b: *mut cf_builder, policy: c_int);
     pub fn cf_number_options_init(o: *mut cf_number_options);

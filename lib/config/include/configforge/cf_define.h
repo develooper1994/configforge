@@ -277,6 +277,15 @@ typedef struct cf_rel {
     const struct cf_regex* regex; /* CF_REL_MATCHES: the pattern, compiled */
 } cf_rel;
 
+/* A variable that gives a key by a name of its own (D-285). `turn` counts a key's
+   from 1: the first wins. */
+typedef struct cf_env_name {
+    struct cf_env_name* next;
+    const char*         key;
+    const char*         name;
+    size_t              turn;
+} cf_env_name;
+
 typedef struct cf_defset {
     cf_arena* arena;
     cf_def*   defs;
@@ -332,6 +341,10 @@ typedef struct cf_defset {
                       cf_error* err); /* cfi_defs_relations, with `relations` */
     cf_bool (*fp_store)(struct cf_defset* ds, const struct cf_keyspace* ks,
                         cf_arena* arena); /* ..._fingerprint_store, with `digest_fn` */
+
+    cf_env_name* env_names; /* in the order they were added, or NULL */
+    cf_env_name* last_env_name;
+    size_t       env_turns; /* the most that one key has */
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -674,6 +687,14 @@ const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
    False without memory for it. */
 const cf_rel* cfi_defset_pattern(const cf_defset* ds, const char* key);
 cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
+
+/* One more name of a variable, and the one that is `name`, or NULL. */
+cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
+                                       cf_error* err);
+const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);
+/* The next name of `key` after `from`, the first for NULL; or NULL. */
+CF_NODISCARD CF_API const cf_env_name*
+cfi_env_name_next(const cf_defset* ds, const char* key, const cf_env_name* from);
 
 /* The relations' check, once every winner is chosen: with `open`, a key
    without a value is one that a later source may give, as in a build before

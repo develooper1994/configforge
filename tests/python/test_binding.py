@@ -1067,6 +1067,18 @@ class Schema(unittest.TestCase):
         with self.assertRaisesRegex(cf.Error, "server.port"):
             b.create()
 
+    def test_a_variable_of_a_chosen_name(self):
+        def made(key):
+            return (cf.Builder().define_int("server.port", 80, 1, 65535)
+                    .env_name(key, "PORT")
+                    .env("env", rank.ENV, "APP_", {"PORT": "9092"}).create())
+        self.assertEqual(made("server.port").get("server.port", 0, type=int), 9092)
+        with self.assertRaisesRegex(cf.Error, "server.prot"):
+            made("server.prot")
+        with mock.patch("configforge._native.HAVE_ENV_NAME", False):
+            with self.assertRaises(RuntimeError):
+                made("server.port")
+
     def test_a_schema_file(self):
         path = os.path.join(WORK, "s.schema.json")
         with open(path, "w", encoding="utf-8") as f:

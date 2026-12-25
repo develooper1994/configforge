@@ -64,6 +64,7 @@ set(CF_UNIT_TESTS
     test_diff
     test_diag
     test_relation
+    test_env_names
     test_schema
     test_yaml
     test_xml

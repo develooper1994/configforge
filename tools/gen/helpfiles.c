@@ -189,9 +189,11 @@ static void range(FILE* out, const cf_def* d, cf_bool* any) {
     }
 }
 
-static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
-    cf_bool any = CF_FALSE;
-    char    env[256];
+static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
+                        const cf_keymap* map) {
+    const cf_env_name* own = cfi_env_name_next(ds, d->key, NULL);
+    cf_bool            any = CF_FALSE;
+    char               env[256];
 
     if ((d->flags & CF_REQUIRED) != 0) {
         fact(out, &any, "Required");
@@ -227,6 +229,10 @@ static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
                                           sizeof env) != 0) {
         fact(out, &any, "Environment ");
         roff_key(out, env);
+    }
+    for (; own != NULL; own = cfi_env_name_next(ds, d->key, own)) {
+        fact(out, &any, "Environment ");
+        roff(out, own->name, strlen(own->name), CF_FALSE, CF_FALSE);
     }
     if ((d->flags & CF_SENSITIVE) != 0) {
         fact(out, &any, "Sensitive");
@@ -275,7 +281,7 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
         }
         fputc('\n', out);
         description(out, d->description, HELP_MAN, 0);
-        man_details(out, d, env_prefix != NULL ? &map : NULL);
+        man_details(out, ds, d, env_prefix != NULL ? &map : NULL);
     }
     return 0;
 }

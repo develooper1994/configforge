@@ -120,9 +120,11 @@ static void put_description(cf_sink* out, const char* text) {
     cf_sink_putc(out, '\n');
 }
 
-static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
-    usage_items u;
-    char        name[USAGE_ENV_MAX];
+static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
+                        const cf_keymap* env) {
+    const cf_env_name* own = cfi_env_name_next(ds, d->key, NULL);
+    usage_items        u;
+    char               name[USAGE_ENV_MAX];
 
     u.out = out;
     u.any = CF_FALSE;
@@ -161,6 +163,10 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
                                              name, sizeof name) > 0u)) {
         item(&u, "env ");
         put_key(out, name);
+    }
+    for (; own != NULL; own = cfi_env_name_next(ds, d->key, own)) {
+        item(&u, "env ");
+        cf_sink_puts(out, own->name);
     }
     if ((d->flags & CF_SENSITIVE) != 0u) {
         item(&u, "sensitive");
@@ -202,7 +208,7 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
 
         put_flags(&out, d);
         put_description(&out, d->description);
-        put_details(&out, d, (env_prefix != NULL) ? &map : NULL);
+        put_details(&out, ds, d, (env_prefix != NULL) ? &map : NULL);
     }
     cf_sink_terminate(&out);
     return out.len;

@@ -526,6 +526,25 @@ C++ has `responseFiles()`, Python `response_files()` and Rust
 `response_files()`. `cf_app` never expands; a program that relied on it
 before 1.5.0 moves to the three lines above.
 
+**A variable of a chosen name** (2.8, D-285). A platform sets `PORT`, or a
+program's users have set `DATABASE_URL` for years. A key takes such a name
+beside the one made from it, by its whole name and without the prefix:
+
+```c
+cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+cf_builder_env_name(b, "server.port", "PORT");       /* as often as needed */
+```
+
+`APP_SERVER_PORT` stays, and wins when both are set, since it names this
+program; of several chosen names the first that was given wins. Everything
+else is as for any variable: the rank, a policy that names `env`, a list by its
+separator, and `cf_explain` with the variable's name. A `.env` file has the names
+too. One name belongs to one key; `cf_builder_create` refuses a second. In a
+schema it is `"x-env": ["PORT"]`, in a table of fields `CF_FIELD_ENV(settings,
+"PORT")` behind the field, `cf::env("PORT")` among what
+`CF_FIELDS` says of a member, and a call of the builder in every binding: `envName`
+in C++, `EnvName` in Go and .NET, `env_name` in Python and Rust.
+
 `examples/c/layers.c` uses all of the usual ones at once - a shipped
 `app.toml`, a `conf.d/`, a `.env`, the environment and the command line -
 and asks, for one key from each layer, why it has the value it has.

@@ -704,9 +704,10 @@ static void c_comment_name(FILE* out, const char* path) {
    every line of it and ends it as a bool (`cxx`), the one line that
    differs. */
 static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
-    size_t        n = cf_defset_count(ds);
-    size_t        i;
-    const cf_rel* r;
+    size_t             n = cf_defset_count(ds);
+    size_t             i;
+    const cf_rel*      r;
+    const cf_env_name* own;
 
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
@@ -742,6 +743,13 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
     for (i = 0; i < ds->open_count; ++i) {
         fputs("    ok = ok && cf_builder_open(b, ", out);
         c_text(out, ds->open_prefixes[i]);
+        fputs(");\n", out);
+    }
+    for (own = ds->env_names; own != NULL; own = own->next) {
+        fputs("\n    ok = ok && cf_builder_env_name(b, ", out);
+        c_text(out, own->key);
+        fputs(", ", out);
+        c_text(out, own->name);
         fputs(");\n", out);
     }
     i = 0;
@@ -3356,8 +3364,10 @@ static void cj_list(cf_sink* s, const cf_def* d) {
 }
 
 /* One definition, its members at three levels. */
-static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
-    const char* type = cf_type_name(d->type);
+static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
+    const char*        type  = cf_type_name(d->type);
+    const cf_env_name* own   = cfi_env_name_next(ds, d->key, NULL);
+    cf_bool            first = CF_TRUE;
 
     if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0 || d->type == CF_TYPE_NULL
 #if !CF_WITH_REAL
@@ -3414,6 +3424,17 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "aliases");
     cj_text_list(s, d->aliases);
+    if (own != NULL) {
+        cf_sink_puts(s, ",\n");
+        cj_member(s, 3, "env");
+        cf_sink_puts(s, "[");
+        for (; own != NULL; own = cfi_env_name_next(ds, d->key, own)) {
+            cf_sink_puts(s, first ? "" : ", ");
+            cj_string(s, own->name);
+            first = CF_FALSE;
+        }
+        cf_sink_puts(s, "]");
+    }
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "policy");
     cj_text_list(s, d->policy);
@@ -3426,8 +3447,8 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
 
 /* The rules across keys, a member that is there when the contract has some. */
 static void cj_relations(cf_sink* out, const cf_rel* r) {
-    static const char* const kind[] = {"requires", "at_least", "one_of", "if_equals",
-                                       "matches"};
+    static const char* const kind[] = {"requires",  "at_least", "one_of",
+                                       "if_equals", "matches",  "at_most_one"};
 
     if (r == NULL) {
         return;
@@ -3489,7 +3510,7 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
     for (i = 0; i < count; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
 
-        if (!cj_definition(out, d)) {
+        if (!cj_definition(out, ds, d)) {
             fprintf(stderr, "gen: '%s' has a value the contract JSON cannot hold\n",
                     d->key);
             return 2;

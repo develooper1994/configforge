@@ -360,6 +360,15 @@ func (b *Builder) SchemaFile(path string) *Builder {
 	return b
 }
 
+// EnvName names an environment variable that also gives key, by its whole name:
+// EnvName("server.port", "PORT"). The key is defined before.
+func (b *Builder) EnvName(key, name string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_env_name(h, b.text(key), b.text(name))
+	}
+	return b
+}
+
 // Unknown sets what is done with a key no definition names.
 func (b *Builder) Unknown(policy UnknownPolicy) *Builder {
 	if h := b.live(); h != nil {

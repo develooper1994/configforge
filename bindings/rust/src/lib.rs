@@ -1014,6 +1014,14 @@ impl Builder {
         self
     }
 
+    /// An environment variable that also gives `key`, by its whole name:
+    /// `env_name("server.port", "PORT")`. The key is defined before.
+    pub fn env_name(mut self, key: &str, name: &str) -> Builder {
+        let (k, n) = (self.keep.s(key), self.keep.s(name));
+        unsafe { sys::cf_builder_env_name(self.b, k, n) };
+        self
+    }
+
     /// A prefix whose keys the program cannot know in advance.
     pub fn open(mut self, prefix: &str) -> Builder {
         let p = self.keep.s(prefix);
@@ -1816,6 +1824,20 @@ mod schema_tests {
             Ok(_) => panic!("a port of 70000 was accepted"),
             Err(err) => assert!(err.message.contains("server.port"), "{}", err.message),
         }
+    }
+
+    #[test]
+    fn a_variable_of_a_chosen_name_gives_its_key() {
+        let made = |key: &str| {
+            Builder::new()
+                .define_int("server.port", 80, 1, 65535, 0)
+                .env_name(key, "PORT")
+                .env("env", 10, "APP_", &[("PORT", "9092")])
+                .create()
+        };
+        let cfg = made("server.port").expect("the name is taken");
+        assert_eq!(cfg.int("server.port", 0), 9092);
+        assert!(made("server.prot").is_err());
     }
 
     #[test]

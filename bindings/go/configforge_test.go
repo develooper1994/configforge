@@ -288,6 +288,22 @@ func TestEnvironmentSnapshot(t *testing.T) {
 	}
 }
 
+func TestEnvName(t *testing.T) {
+	t.Setenv("CFGO_TEST_CHOSEN_PORT", "9092")
+	cfg, err := port().EnvName("server.port", "CFGO_TEST_CHOSEN_PORT").
+		Env("goenv", RankEnv, "CFGO_TEST_ENV_").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if v, err := cfg.Int("server.port"); err != nil || v != 9092 {
+		t.Fatalf("server.port = %d, %v", v, err)
+	}
+	if _, err := port().EnvName("server.prot", "PORT").Create(); err == nil {
+		t.Fatal("a variable for a key that is not defined was accepted")
+	}
+}
+
 func TestBuilderClose(t *testing.T) {
 	b := port().Cli("cli", RankCli, []string{"test", "--server.port=8081"})
 	b.Close()

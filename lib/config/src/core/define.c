@@ -812,6 +812,79 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
 }
 
 /* ------------------------------------------------------------------ *
+ * The environment's own names (D-285)
+ * ------------------------------------------------------------------ */
+
+const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n) {
+    const cf_env_name* e = ds->env_names;
+
+    while ((e != NULL) && ((strncmp(e->name, name, n) != 0) || (e->name[n] != '\0'))) {
+        e = e->next;
+    }
+    return e;
+}
+
+const cf_env_name* cfi_env_name_next(const cf_defset* ds, const char* key,
+                                     const cf_env_name* from) {
+    const cf_env_name* e = (from != NULL) ? from->next : ds->env_names;
+
+    while ((e != NULL) && (strcmp(e->key, key) != 0)) {
+        e = e->next;
+    }
+    return e;
+}
+
+cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
+                            cf_error* err) {
+    const cf_def*      d = ((key != NULL) && !cfi_member_key(key))
+                               ? cf_defset_find(ds, key, strlen(key))
+                               : NULL;
+    const cf_env_name* other;
+    const cf_env_name* mine;
+    cf_env_name*       e;
+    cf_bool            copied = CF_TRUE;
+
+    if ((d == NULL) || (strcmp(d->key, key) != 0)) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "a variable is named for '%s', which is no key of the "
+                            "contract that one variable can give",
+                            (key != NULL) ? key : "(null)");
+    }
+    if ((name == NULL) || (name[0] == '\0') || (strchr(name, '=') != NULL)) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': a variable's name is not empty and has no '='", key);
+    }
+    other = cfi_env_name_find(ds, name, strlen(name));
+    if (other != NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "the variable '%s' gives '%s', and cannot give '%s' too",
+                            name, other->key, key);
+    }
+    e = (cf_env_name*)cf_arena_calloc(ds->arena, sizeof *e);
+    if (e != NULL) {
+        e->name = defset_dup(ds->arena, name, &copied);
+        e->key  = defset_dup(ds->arena, key, &copied);
+    }
+    if ((e == NULL) || !copied) {
+        return cf_error_set(err, CF_E_MEMORY, key, NULL,
+                            "no room for the name of a variable");
+    }
+    e->turn = 1u;
+    for (mine = cfi_env_name_next(ds, key, NULL); mine != NULL;
+         mine = cfi_env_name_next(ds, key, mine)) {
+        ++e->turn;
+    }
+    ds->env_turns = (e->turn > ds->env_turns) ? e->turn : ds->env_turns;
+    if (ds->last_env_name == NULL) {
+        ds->env_names = e;
+    } else {
+        ds->last_env_name->next = e;
+    }
+    ds->last_env_name = e;
+    return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
  * Convenience
  * ------------------------------------------------------------------ */
 

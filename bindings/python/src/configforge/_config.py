@@ -535,6 +535,14 @@ class Builder:
         n.lib.cf_builder_schema_file(self._live(), self._keep.s(path))
         return self
 
+    def env_name(self, key: str, name: str) -> Builder:
+        """An environment variable that also gives ``key``, by its whole name:
+        ``env_name("server.port", "PORT")``. The key is defined before."""
+        if not n.HAVE_ENV_NAME:
+            raise RuntimeError("env_name needs libconfigforge 2.8 (cf_builder_env_name)")
+        n.lib.cf_builder_env_name(self._live(), self._keep.s(key), self._keep.s(name))
+        return self
+
     def open(self, prefix: str) -> Builder:
         """Exempt a prefix from unknown-key rejection: a plugin's settings."""
         n.lib.cf_builder_open(self._live(), self._keep.s(prefix))

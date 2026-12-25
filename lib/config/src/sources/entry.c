@@ -210,6 +210,33 @@ void cf_keymap_init(cf_keymap* m, cf_keymap_kind kind, const char* prefix) {
     m->prefix = prefix;
 }
 
+/* A variable's name as a key: by the map, or the one that it was given to. *passed
+   says that the name is not one of this reading's, which is no mistake. */
+static size_t variable_key(const cf_keymap* m, const cfi_env_turn* names,
+                           const char* raw, size_t n, char* out, size_t cap,
+                           cf_bool* passed) {
+    const cf_env_name* own = NULL;
+    size_t             len = 0u;
+
+    *passed = CF_FALSE;
+    if (names != NULL) {
+        own = cfi_env_name_find(names->defs, raw, n);
+    }
+    if (((own != NULL) ? own->turn : 0u) != ((names != NULL) ? names->turn : 0u)) {
+        *passed = CF_TRUE;
+    } else if (own == NULL) {
+        len = cf_keymap_to_key(m, raw, n, out, cap);
+    } else {
+        len = strlen(own->key);
+        if (len < cap) {
+            (void)memcpy(out, own->key, len + 1u);
+        } else {
+            len = 0u;
+        }
+    }
+    return len;
+}
+
 size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out,
                         size_t cap) {
     size_t plen = ((m != NULL) && (m->prefix != NULL)) ? strlen(m->prefix) : 0;
@@ -349,6 +376,12 @@ const cf_entry_sink* cf_keysink_of(cf_keysink* k) {
 
 cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
                    const cf_entry_sink* out, cf_error* err) {
+    return cfi_lex_env(environment, map, NULL, out, err);
+}
+
+cf_bool cfi_lex_env(char* const* environment, const cf_keymap* map,
+                    const cfi_env_turn* names, const cf_entry_sink* out,
+                    cf_error* err) {
     char         key[CF_KEY_MAX];
     char         at[CF_KEY_MAX];
     char         origin[CF_KEY_MAX + 8];
@@ -366,12 +399,13 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
         const char* eq   = strchr(line, '=');
         size_t      namelen;
         size_t      klen;
+        cf_bool     passed;
 
         if (eq == NULL) {
             continue;
         }
         namelen = (size_t)(eq - line);
-        klen    = cf_keymap_to_key(map, line, namelen, key, sizeof key);
+        klen    = variable_key(map, names, line, namelen, key, sizeof key, &passed);
         if (klen == 0u) {
             continue;
         }
@@ -698,6 +732,12 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
 
 cf_bool cf_lex_dotenv(const char* text, size_t n, const char* origin,
                       const cf_keymap* map, const cf_entry_sink* out, cf_error* err) {
+    return cfi_lex_dotenv(text, n, origin, map, NULL, out, err);
+}
+
+cf_bool cfi_lex_dotenv(const char* text, size_t n, const char* origin,
+                       const cf_keymap* map, const cfi_env_turn* names,
+                       const cf_entry_sink* out, cf_error* err) {
     char         key[CF_KEY_MAX];
     char         at[CF_KEY_MAX];
     size_t       i    = 0;
@@ -721,6 +761,7 @@ cf_bool cf_lex_dotenv(const char* text, size_t n, const char* origin,
         const char* name;
         const char* val;
         size_t      namelen, vallen, klen;
+        cf_bool     passed;
 
         while (i < n && text[i] != '\n') {
             ++i;
@@ -753,7 +794,11 @@ cf_bool cf_lex_dotenv(const char* text, size_t n, const char* origin,
             ++val;
             vallen -= 2;
         }
-        klen = cf_keymap_to_key(map, name, namelen, key, sizeof key);
+        klen = variable_key(map, names, name, namelen, key, sizeof key, &passed);
+        if (passed) {
+            ++line;
+            continue; /* another reading's */
+        }
         if (klen == 0) {
             /* Unlike the environment, this file belongs to this program,
                so a name that derives no key is a mistake rather than

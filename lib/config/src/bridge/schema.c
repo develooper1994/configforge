@@ -427,21 +427,21 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
     static const char* const k_int[] = {
         "type",   "minimum", "exclusiveMinimum", "maximum",   "exclusiveMaximum",
         "x-unit", "default", "deprecated",       "writeOnly", "x-sources",
-        NULL};
+        "x-env",  NULL};
     static const char* const k_num[] = {"type",      "minimum",    "maximum",
                                         "default",   "deprecated", "writeOnly",
-                                        "x-sources", NULL};
+                                        "x-sources", "x-env",      NULL};
     static const char* const k_str[] = {"type",      "minLength", "maxLength",
                                         "enum",      "default",   "deprecated",
-                                        "writeOnly", "x-sources",
+                                        "writeOnly", "x-sources", "x-env",
 #if CF_WITH_PATTERN
                                         "pattern",
 #endif
                                         NULL};
-    static const char* const k_bool[] = {"type",      "default",   "deprecated",
-                                         "writeOnly", "x-sources", NULL};
-    const snode*             type     = sn_child(s, "type");
-    const snode*             c;
+    static const char* const k_bool[] = {
+        "type", "default", "deprecated", "writeOnly", "x-sources", "x-env", NULL};
+    const snode* type = sn_child(s, "type");
+    const snode* c;
 
     if (sn_text(type, "integer") != CF_FALSE) {
         cf_i64  lo = CF_I64_MIN;
@@ -623,32 +623,49 @@ static cf_bool sw_defined(const swalk* w, const snode* s, const cf_def* d) {
     return sw_fail(w, s, why, NULL, 0);
 }
 
+/* The variables that x-env names for a key that is defined (D-285). */
+static cf_bool sw_env_names(const swalk* w, const snode* s, const char* key) {
+    const snode*       c     = sn_child(s, "x-env");
+    const char* const* names = NULL;
+
+    if (c == NULL) {
+        return CF_TRUE;
+    }
+    if (!sw_texts(w, c, "x-env is an array", "x-env holds names of variables",
+                  &names)) {
+        return CF_FALSE;
+    }
+    for (; *names != NULL; ++names) {
+        if (!cfi_defset_env_name(w->ds, key, *names, w->err)) {
+            char why[CF_MESSAGE_MAX];
+
+            if (w->err->code == CF_E_MEMORY) {
+                return CF_FALSE;
+            }
+            (void)cf_fmt(why, sizeof why, "%s", w->err->message);
+            return sw_fail(w, c, why, NULL, 0);
+        }
+    }
+    return CF_TRUE;
+}
+
 /* A property that is a value or a list of values. */
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
-    static const char* const k_arr[] = {
-        "type", "items", "default", "deprecated", "writeOnly", "x-sources", NULL};
+    static const char* const k_arr[] = {"type",       "items",     "default",
+                                        "deprecated", "writeOnly", "x-sources",
+                                        "x-env",      NULL};
     /* Every keyword a leaf of any type may have: one outside these is
        refused by its own name before the type is looked at, so "$ref"
        is called "$ref" and not "no type". */
-    static const char* const k_any[] = {"type",
-                                        "items",
-                                        "default",
-                                        "deprecated",
-                                        "writeOnly",
-                                        "minimum",
-                                        "maximum",
-                                        "exclusiveMinimum",
-                                        "exclusiveMaximum",
-                                        "x-unit",
-                                        "x-sources",
-                                        "minLength",
-                                        "maxLength",
-                                        "enum",
+    static const char* const k_any[] = {
+        "type",      "items",   "default",          "deprecated",       "writeOnly",
+        "minimum",   "maximum", "exclusiveMinimum", "exclusiveMaximum", "x-unit",
+        "x-sources", "x-env",   "minLength",        "maxLength",        "enum",
 #if CF_WITH_PATTERN
-                                        "pattern",
+        "pattern",
 #endif
-                                        NULL};
+        NULL};
     cf_def       d;
     const snode* c;
     const snode* desc = sn_child(s, "description");
@@ -678,10 +695,11 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     if (!sw_scalar(w, body, &d)) {
         return CF_FALSE;
     }
-    if ((body != s) && ((sn_child(body, "default") != NULL) ||
-                        (sn_child(body, "deprecated") != NULL) ||
-                        (sn_child(body, "writeOnly") != NULL) ||
-                        (sn_child(body, "x-sources") != NULL))) {
+    if ((body != s) &&
+        ((sn_child(body, "default") != NULL) ||
+         (sn_child(body, "deprecated") != NULL) ||
+         (sn_child(body, "writeOnly") != NULL) ||
+         (sn_child(body, "x-sources") != NULL) || (sn_child(body, "x-env") != NULL))) {
         return sw_fail(w, body, "an item's default and flags belong to its array", NULL,
                        0);
     }
@@ -740,7 +758,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         }
         d.has_default = CF_TRUE;
     }
-    if (!sw_defined(w, s, &d)) {
+    if (!sw_defined(w, s, &d) || !sw_env_names(w, s, key)) {
         return CF_FALSE;
     }
 #if CF_WITH_PATTERN
