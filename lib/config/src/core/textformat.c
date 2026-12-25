@@ -10,7 +10,6 @@
 
 #include "configforge/cf_define.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_text.h"
 
 #include <string.h>
 
