@@ -277,7 +277,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (a1bffaf8)
 * **decided**:
   * D-278, for Y-59a and Y-59b.
   * The header stays C++98 and needs nothing new of `configforge.hpp`: `cf::Binding` does not read lists and is not taught to.
