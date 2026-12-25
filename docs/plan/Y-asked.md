@@ -437,3 +437,159 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **accept**: the doctor tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: `lint` of a report of 10,000 keys takes twice as long with a contract of as many.
 * **docs**: `docs/decisions/D-284.md` and its row; `CHANGELOG.md` "### Added"; `docs/Doctor.md`; `docs/Tools.md`; `docs/Roadmap.md`.
+
+<a id="y-63"></a>
+## Y-63 - A key read from an environment variable of a chosen name
+
+* **id**: Y-63
+* **goal**: a definition names the environment variables that also give its key: `PORT`, `DATABASE_URL`.
+* **why**: Platforms hand a program names without its prefix, and a program that moves to ConfigForge has names that its users set. D-06 decided on "an optional explicit override per parameter"; it was not built. clap (`Arg::env`), node-convict (`env`), Viper (`BindEnv`) and pydantic (`AliasChoices`) have it.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-285. `cf_def` ends with `const char* const* env_names`: NULL-terminated, exact names as the process has them, without the prefix.
+  * The derived name stays, and wins when both are set: it is the one that names this program. Among the chosen ones the first that is set wins. The value is the environment source's in every way: its rank, a policy that names `env`, lists by their separator, `explain()` with the variable's name.
+  * One name given to two keys is refused by `cf_define`, as an alias is; so are an empty name and one with `=` in it. A member of a table in a list has none.
+  * A program without a chosen name pays one test of a counter for each load.
+  * A schema has them as `x-env`, an array of texts, read and written; `cf_usage`, the manual page and the sample show them after the derived name; `cf_field` has `CF_FIELD_ENV`; the C++ definition has `env({...})`.
+  * Rejected: the chosen name in place of the derived one, since a program that adds one would stop reading what its users have set.
+* **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/define.c`, `lib/config/src/sources/env.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/`, `tools/gen/`, `lib/cxx/`, `tests/unit/`; last the pages.
+* **steps**:
+  1. Tests that fail: one name, two, both set, a list, a policy, a secret, a refused pair, the schema there and back.
+  2. The definition and the source.
+  3. The schema, the usage, the generator, C++.
+  4. The pages.
+* **accept**: `unit.test_env`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a load without a chosen name takes one instruction in a hundred more.
+* **docs**: `docs/decisions/D-285.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-64"></a>
+## Y-64 - At most one of several keys
+
+* **id**: Y-64
+* **goal**: `CF_REL_AT_MOST_ONE`: of a key and the others, one or none is given.
+* **why**: `password` or `password_file` or neither cannot be said: `CF_REL_ONE_OF` asks for exactly one. clap has `conflicts_with`.
+* **needs**: nothing
+* **size**: small
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-286. The sixth relation, after `CF_REL_MATCHES`, checked where the others are and worded as they are: `'password' and 'password_file' are both given: at most one may be`.
+  * A key that only its default gives is not given, as for `CF_REL_ONE_OF`.
+  * In a schema it is `not` with `required` of two names, one for each pair, which is how JSON Schema says it; a `not` of another shape is refused as before.
+  * C++, Python and the other bindings have it by the name they give the others.
+* **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/relation.c`, `lib/config/src/bridge/schema.c`, `lib/cxx/`, `bindings/`, `tests/unit/`; last the pages.
+* **steps**:
+  1. Tests that fail: none, one, two and three of three, a default, the schema there and back.
+  2. The relation, the schema, the bindings.
+  3. The pages.
+* **accept**: `unit.test_relation`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: the check of a contract without this relation costs more.
+* **docs**: `docs/decisions/D-286.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-65"></a>
+## Y-65 - An include that may be absent, and one of several files
+
+* **id**: Y-65
+* **goal**: `"$include" = "local.toml?"` reads a file if it is there, and `"$include" = "conf.d/*.toml"` reads each file that fits, in the order of their names.
+* **why**: The two lines that most configurations with includes have. libucl has `.include(try=true, glob=true)`, Spring `optional:` and a `*` in a location.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-287. The member keeps its name, so that a file is valid in its own format; what is asked is in the text. A `?` at the end says the file may be absent; a name that ends in `?` is not one that Windows can have.
+  * Only absence is forgiven: a file that is there and cannot be read or parsed is an error as before.
+  * A `*` stands for any bytes of one name and is allowed in the last segment only, so that one directory is read. A name that begins with a dot does not fit. The order is by bytes, the last wins, as for a drop-in directory. No file that fits is no error: a directory that is not there is one, unless the text ends in `?`.
+  * Each file that fits is held to the rules of an include: the root, the depth, the cycle, `CF_TRUSTED_DIR`, and 4,096 of them at most. `explain()` names the file.
+  * `cf_changed`, the watchers and `cf_live` see a file that appears or goes, for both forms.
+  * `$import` takes the `?` before its `#`, and no `*`: a part of several files is no part.
+  * A loader of the program's own (`cf_include_loader`) gets the name without the `?` and answers absence as it does today; a `*` with one is refused.
+* **files**: `lib/config/src/bridge/include.c`, `lib/config/src/bridge/dir.c`, `lib/config/include/configforge/configforge.h`, `tests/unit/`; last the pages.
+* **steps**:
+  1. Tests that fail: absent, there, there and broken, a `*` with none, one and three files, a directory that is not there, a name with a dot, a cycle through a `*`, a link that leaves the root, a file that appears under `cf_live`.
+  2. The parser of the text, the directory's list, the watch.
+  3. A fuzz run of the reader of the text. The pages.
+* **accept**: `unit.test_include`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a document without an include costs more.
+* **docs**: `docs/decisions/D-287.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-66"></a>
+## Y-66 - A text in a contract has a format
+
+* **id**: Y-66
+* **goal**: a definition says that a text is an IP address, a host name, a URI, a UUID or a date, and a value that is none is refused.
+* **why**: The commonest wrong values after a wrong type. JSON Schema has `format` for it, node-convict and pydantic have types.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-288. `cf_def` has `cf_text_format format`: none, `ipv4`, `ipv6`, `hostname`, `uri`, `uuid`, `date`, `date-time`, by the names and the rules of JSON Schema (RFC 2673, 4291, 1123, 3986, 4122, 3339). The enumeration may grow.
+  * It is a check and no conversion: the text stays as it was written. A list has it for each element. For another type than text it is refused by `cf_define`.
+  * Written from the RFCs, without a table larger than 256 bytes and without the platform's `inet_pton`, which a device does not have.
+  * A schema's `format` is read and written; one that is not in the list is refused by name, as before. `gen` writes it in the manual page and in the sample.
+  * The option `CF_WITH_FORMATS` is not made: the seven checks are measured first, and D-273 asks for 4 KB.
+* **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/validate.c`, a new `lib/config/src/core/textformat.c`, `lib/config/src/bridge/schema.c`, `tools/gen/`, `lib/cxx/`, `bindings/`, `tests/unit/`; last the pages.
+* **steps**:
+  1. Tests that fail, with the examples of the RFCs and of JSON-Schema-Test-Suite (MIT), `optional/format`.
+  2. The checks, the definition, the schema, the generator, the bindings.
+  3. A comparison with Python's `ipaddress` and `uuid` over random texts. The pages.
+* **accept**: `unit.test_textformat`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: the checks take more than 4 KB on a Cortex-M4 with `-Os`.
+* **docs**: `docs/decisions/D-288.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-67"></a>
+## Y-67 - `$ref`, `uniqueItems` and `multipleOf` in a contract
+
+* **id**: Y-67
+* **goal**: a schema that names a part of itself is read, and a list without a value twice and a number in steps can be asked for.
+* **why**: Schemas written by hand and by pydantic or schemars put every nested struct under `$defs`, and are refused today by the first `$ref`.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-289. `$ref` takes `#/$defs/<name>`, `#/definitions/<name>` and any JSON Pointer in the same document; another document is refused by name, since a contract opens no other file. The words beside it apply too, as in 2020-12, and one that says another thing than the part it names is refused.
+  * What is read is the part in the place of the reference. A reference to itself, by any way, is refused with its path: a contract of a tree has no end. 65,536 definitions from one document at most, so that references of references cannot make more.
+  * `uniqueItems: true` is a flag of a list, `CF_UNIQUE`; the second of the two equal ones is named. `multipleOf` is `step` of an int, 1 and more; one of a real is refused, since 0.1 has no exact value.
+  * Written by `cf_schema_write` as they are read; references are not written, for the definitions do not hold where they came from.
+* **files**: `lib/config/src/bridge/schema.c`, `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/validate.c`, `lib/cxx/`, `tests/unit/`; last the pages.
+* **steps**:
+  1. Tests that fail: a part used twice, in a list, a chain, a cycle, a pointer to nothing, one with escapes, another document, a billion laughs; schemas that pydantic and schemars wrote.
+  2. The reader; the two words, there and back.
+  3. A fuzz run of the schema reader. The pages.
+* **accept**: `unit.test_schema`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a schema without a reference takes longer to read.
+* **docs**: `docs/decisions/D-289.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-68"></a>
+## Y-68 - A contract for tables whose names the user picks
+
+* **id**: Y-68
+* **goal**: `server.<name>.host` defines a member of every table under `server`, and `labels.<name>` every value under `labels`.
+* **why**: D-270 has it for the tables of a list. A file as often names them: `[server.alpha]`, `[server.beta]`. Such a prefix must be left open today, where no name, type or default is looked at. Viper, figment, Spring and pydantic fill a map of structs.
+* **needs**: nothing
+* **size**: large
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-290. A segment of a definition's key in angle brackets stands for one name: `<name>`, `<host>`, any word of `[a-z0-9_]`, which the usage and the manual page then show. All definitions under one map write the same word.
+  * It is found by the key: `cf_defset_find` of `server.alpha.port` is the definition of `server.<name>.port`, and every rule and message is the one that any key has, with the key as given.
+  * What there is decides: a default is given to each table that some source has a member of, and a required member is asked for in each. A map that nobody gives has nothing to ask.
+  * Tables of two sources with one name are one table, member by member, as any keys are: a name says which is which, where an index does not. So there is no length and no owner, which is the difference from D-270.
+  * A name is one segment. A definition beside the names (`server.default.port`) is refused, as beside a list's tables. A map in a list's table and a list in a map's table are allowed.
+  * `labels.<name>`, at the end of a key, is a value of each name; it has no default and is not required, for no name is known that lacks it.
+  * In a schema it is `additionalProperties` with a schema in it, read and written; `x-name` keeps the word.
+  * The generators show one table, commented out, as for a list's. A program's struct for it is Y-69.
+  * In a build without `CF_WITH_MEMBERS` it is refused as `*` is.
+* **files**: `lib/config/src/core/members.c`, `lib/config/src/core/define.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/`, `tools/gen/`, `tests/unit/`; last the pages.
+* **steps**:
+  1. Tests that fail: two tables in two sources, a default, a required member, a mistyped member, a secret, a policy, a map in a list and the other way, a digit as a name, `labels`, the environment and the command line, a refused neighbour, the schema there and back.
+  2. Finding, defining, applying; the schema; the usage and the generators.
+  3. Instructions of a load with neither, and of one with 10,000 tables. The pages.
+* **accept**: `unit.test_members`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a contract with neither a list's tables nor a map takes more instructions than before.
+* **docs**: `docs/decisions/D-290.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.

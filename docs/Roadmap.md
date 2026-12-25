@@ -1353,8 +1353,45 @@ The order and its reasons are in [Layout](plan/Layout.md).
   ([Y-61](plan/Y-asked.md#y-61)).
 * ✅ **Doctor holds a report to a contract**
   ([Y-62](plan/Y-asked.md#y-62)).
+* ⬜ **At most one of several keys** ([Y-64](plan/Y-asked.md#y-64)).
+* ⬜ **An environment variable of a chosen name** ([Y-63](plan/Y-asked.md#y-63)).
+* ⬜ **An include that may be absent, and one of several files**
+  ([Y-65](plan/Y-asked.md#y-65)).
+* ⬜ **A text in a contract has a format** ([Y-66](plan/Y-asked.md#y-66)).
+* ⬜ **`$ref`, `uniqueItems` and `multipleOf` in a contract**
+  ([Y-67](plan/Y-asked.md#y-67)).
+* ⬜ **A contract for tables whose names the user picks**
+  ([Y-68](plan/Y-asked.md#y-68)).
 * ✅ **Whole libraries compared** ([P-18a](plan/P-measured.md#p-18a),
   [P-18b](plan/P-measured.md#p-18b)).
+
+### After 2.8.0: what other libraries have (compared 2026-12-25; not yet cards)
+
+Fifteen libraries were gone through feature by feature: libconfig, libucl,
+libConfuse, toml++, glaze, Viper, koanf, figment, config-rs, clap, Dynaconf,
+pydantic-settings, Hydra, Spring Boot, SmallRye Config, .NET's configuration,
+node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the most
+useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
+
+* ⬜ **A map of structs in the program's own struct**, C, C++ and the
+  generators: after [Y-68](plan/Y-asked.md#y-68).
+* ⬜ **A struct read under a prefix**: one table of fields for `cache.a` and
+  `cache.b` (Viper's `Sub`).
+* ⬜ **A part of a file as a source, and a source under a prefix**: `[tool.myapp]`
+  of a shared file (pydantic, cosmiconfig).
+* ⬜ **A path relative to the file that gives it** (figment's `RelativePathBuf`).
+* ⬜ **Positional arguments, `-vvv` and `-abc`** where the contract says which
+  letters are flags (clap).
+* ⬜ **Subcommands**, each with its keys (clap, pydantic-settings).
+* ⬜ **A program's struct written back** (glaze, koanf).
+* ⬜ **A search up to the project's root**, asked for by the program
+  (cosmiconfig).
+* ⬜ **A fallback in a reference**, `${key:-value}` (SmallRye).
+* ⬜ **A function of the program's that decodes one value**, an encrypted one in a
+  readable file (SmallRye).
+* ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).
+* ⬜ **Sections for one profile inside a file** (Spring, SmallRye).
+* ⬜ **Hidden keys and headings in the usage** (clap).
 
 ## Open decisions
 

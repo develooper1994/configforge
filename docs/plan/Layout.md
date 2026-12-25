@@ -26,6 +26,17 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
    * X-29, Protocol Buffers extensions: last of the formats, since the fewest will ask for it;
    * Y-62, Doctor holds a report to a contract: the last idea of 2026-11-05 that
      was not built;
+   * Y-64, at most one of several keys: small;
+   * Y-63, an environment variable of a chosen name: decided in D-06, not built;
+   * Y-65, an include that may be absent, and one of several files;
+   * Y-66, a text in a contract has a format;
+   * Y-67, `$ref`, `uniqueItems` and `multipleOf` in a contract;
+   * Y-68, a contract for tables whose names the user picks: the largest, last.
+
+   These came out of a comparison with fifteen other libraries, feature by
+   feature (2026-12-25). What it also found is the next version's.
+* 2.9.0, in this order: the ideas under "After 2.8.0" in `docs/Roadmap.md`,
+  each with a card when its turn comes, then
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.
 

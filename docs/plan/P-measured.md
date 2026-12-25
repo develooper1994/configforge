@@ -159,7 +159,7 @@ Left out on purpose, with the reason:
 * **why**: the first numbers of the whole comparison: a load took 23 µs, and libconfig's 15 and libConfuse's 21. The lookup is the fastest. The maintainer asked to be ahead of the others, and of the version before, in nearly everything and with proof, and in speed first.
 * **needs**: nothing
 * **size**: large
-* **version**: 2.8.0
+* **version**: 2.9.0
 * **status**: open
 * **decided**:
   * Measured by `whole_<library> --time` and by callgrind on a loop of loads, 292,278 instructions at the start against libconfig's 179,169, and by `strace -c`: 13 system calls a load, against 7.
