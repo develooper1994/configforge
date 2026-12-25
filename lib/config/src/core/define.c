@@ -1551,14 +1551,33 @@ static int defset_near_cmp(const void* table, size_t i, const char* key,
 
 const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,
                               size_t* walk) {
-    size_t i = 0;
+    size_t        i = 0;
+    const cf_def* d;
 
     if ((ds == NULL) || (key == NULL) || !ds->sealed) {
         return cf_defset_find(ds, key, keylen);
     }
-    return cfi_near(ds->defs, ds->count, defset_near_cmp, key, keylen, walk, &i)
-               ? &ds->defs[i]
-               : defset_projected(ds, key, keylen);
+#if CF_WITH_MEMBERS
+    /* The members of a table follow one another in the walk as in the contract. */
+    if ((ds->tables != NULL) && (*walk < ds->count) &&
+        cfi_member_is(ds, ds->defs[*walk].key, key, keylen)) {
+        d = &ds->defs[*walk];
+        ++*walk;
+        return d;
+    }
+#endif
+    if (cfi_near(ds->defs, ds->count, defset_near_cmp, key, keylen, walk, &i)) {
+        return &ds->defs[i];
+    }
+    d = defset_projected(ds, key, keylen);
+#if CF_WITH_MEMBERS
+    if ((d != NULL) && cfi_member_key(d->key) &&
+        cfi_near(ds->defs, ds->count, defset_near_cmp, d->key, strlen(d->key), walk,
+                 &i)) {
+        d = &ds->defs[i]; /* and the walk goes on after it */
+    }
+#endif
+    return d;
 }
 
 const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen) {

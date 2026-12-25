@@ -544,7 +544,7 @@ CF_NODISCARD cf_bool cfi_ks_add_kept_default(cf_keyspace* ks, const char* key,
    it was resolved, with ks->resolved cleared by hand and `was` its ks->cands from
    before: where they are in the order of their keys each goes into its place, and
    nothing is sorted. Otherwise as cf_ks_resolve, and as that it fails for memory. */
-CF_API CF_NODISCARD cf_bool cfi_ks_take_defaults(cf_keyspace* ks, size_t first,
+CF_NODISCARD CF_API cf_bool cfi_ks_take_defaults(cf_keyspace* ks, size_t first,
                                                  const cf_cand_rec* was);
 /* The key among `n` sorted items, asked first where the last one was: a walk
    over two sorted tables then costs a comparison a key and not a search. Any

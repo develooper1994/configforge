@@ -702,10 +702,13 @@ size_t  cfi_member_pattern(const cf_defset* ds, const char* key, size_t n, char*
                            size_t cap);
 const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen);
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n);
-const char*   cfi_member_refused(const cf_def* d);
-cf_bool       cfi_member_clash(const cf_defset* ds, const cf_def* d);
-cf_bool       cfi_member_prefix_valid(const char* prefix, size_t n);
-cf_bool       cfi_member_defined(cf_defset* ds, const char* key);
+/* Whether the key is the member that `def`, a definition's key, is of in some element;
+   of a contract with maps the answer is no, which is to say that it is not known. */
+cf_bool cfi_member_is(const cf_defset* ds, const char* def, const char* key, size_t n);
+const char* cfi_member_refused(const cf_def* d);
+cf_bool     cfi_member_clash(const cf_defset* ds, const cf_def* d);
+cf_bool     cfi_member_prefix_valid(const char* prefix, size_t n);
+cf_bool     cfi_member_defined(cf_defset* ds, const char* key);
 
 /* The name of the source candidate `k` of `c` came from, or "?".
    Internal: the diff's lines and cf_live's "key-changed" events. */

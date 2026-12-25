@@ -275,9 +275,32 @@ void cfi_ks_expect(cf_keyspace* ks, size_t more) {
    that only doubles a little at the end. */
 #define CF_KS_MIN_KEY_BYTES 4
 
+/* A document in braces has a value before each comma, on however many lines it is:
+   as many as three looks into it say. Commas in texts make it a little more. */
+#define CF_KS_LOOK 2048u
+
+static size_t commas_of(const char* text, size_t n) {
+    const size_t look = (n < (3u * CF_KS_LOOK)) ? (n / 3u) : CF_KS_LOOK;
+    size_t       seen = 0u;
+    size_t       part;
+    size_t       i;
+
+    for (part = 0u; part < 3u; ++part) {
+        const char* at = &text[(part * (n - look)) / 2u];
+
+        for (i = 0u; i < look; ++i) {
+            seen += (at[i] == ',') ? 1u : 0u;
+        }
+    }
+    /* A sixteenth more, for looks that fell where there are few. */
+    seen += (seen / 16u) + 1u;
+    return (look != 0u) ? (seen * ((n / (3u * look)) + 1u)) : 0u;
+}
+
 void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
-    size_t keys = 0;
-    size_t i    = 0;
+    size_t  keys   = 0;
+    size_t  i      = 0;
+    cf_bool braces = CF_FALSE;
 
     if ((ks == NULL) || (text == NULL) || (n == 0u)) {
         return;
@@ -294,6 +317,7 @@ void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
             ++i;
             continue;
         }
+        braces = ((i == 0u) && (c == '{')) ? CF_TRUE : braces;
         /* The line's first byte that is no blank tells what it is. */
         if ((c != '#') && (c != ';') && (c != '!') && (c != '/') && (c != '[') &&
             (c != ']') && (c != '{') && (c != '}')) {
@@ -301,6 +325,11 @@ void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
         }
         line = (const char*)memchr(text + i, '\n', n - i);
         i    = (line != NULL) ? ((size_t)(line - text) + 1u) : n;
+    }
+    if (braces != CF_FALSE) {
+        const size_t values = commas_of(text, n);
+
+        keys = (values > keys) ? values : keys;
     }
     if (keys > (n / CF_KS_MIN_KEY_BYTES)) {
         keys = n / CF_KS_MIN_KEY_BYTES;

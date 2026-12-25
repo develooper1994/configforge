@@ -200,6 +200,34 @@ cf_bool cfi_member_map(const cf_defset* ds, const char* key, size_t n) {
                : CF_FALSE;
 }
 
+cf_bool cfi_member_is(const cf_defset* ds, const char* def, const char* key, size_t n) {
+    size_t i = 0u;
+    size_t k = 0u;
+
+    if ((ds->tables == NULL) || has_maps(ds)) {
+        return CF_FALSE;
+    }
+    while (k < n) {
+        const size_t to = segment_end(key, n, k);
+
+        if (segment_index(key, k, to) != CF_FALSE) {
+            k = (def[i] == '*') ? to : k;
+            i += (k == to) ? 1u : 0u;
+        } else {
+            while ((k < to) && (def[i] == key[k]) && (def[i] != '\0')) {
+                ++i;
+                ++k;
+            }
+        }
+        if ((k != to) || ((to < n) && (def[i] != '.'))) {
+            return CF_FALSE;
+        }
+        i += (to < n) ? 1u : 0u;
+        k = to + 1u;
+    }
+    return (def[i] == '\0') ? CF_TRUE : CF_FALSE;
+}
+
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
     char                             pattern[CF_KEY_MAX];
     const struct cf_list_projection* t  = NULL;
@@ -450,17 +478,16 @@ static const cf_def* member_next(const cf_defset* ds, const char* pattern, size_
 /* An element of a contract's list or map, as a walk over the key space meets it:
    key[0, end) is "<list>.<index>." and `pattern` the same with "*". */
 typedef struct member_at {
-    const char*     key;
-    size_t          keylen;
-    const cf_entry* before; /* the entry of the walk's last step, or NULL */
-    size_t          from;   /* where the walk goes on in the key */
-    size_t          list;   /* the length of the list's own key */
-    size_t          end;
-    char            pattern[CF_KEY_MAX];
-    size_t          patlen;
-    cf_bool         named; /* in a map */
-    const char*     seen;  /* the key that `pattern` was made for, NULL for none */
-    size_t          seen_from;
+    const char* key;
+    size_t      keylen;
+    size_t      from; /* where the walk goes on in the key */
+    size_t      list; /* the length of the list's own key */
+    size_t      end;
+    char        pattern[CF_KEY_MAX];
+    size_t      patlen;
+    cf_bool     named; /* in a map */
+    const char* seen;  /* the key that `pattern` was made for, NULL for none */
+    size_t      seen_from;
 } member_at;
 
 static cf_bool shares(const cf_entry* a, const char* key, size_t n) {
@@ -533,8 +560,7 @@ static cf_bool element_next(const cf_defset* ds, member_at* m) {
 
         m->from = to + 1u;
         if ((from != 0u) && (to < m->keylen) &&
-            (maps || segment_index(m->key, from, to)) &&
-            !shares(m->before, m->key, to + 1u)) {
+            (maps || segment_index(m->key, from, to))) {
             found = element_at(ds, m, from, to);
         }
     }
@@ -542,10 +568,17 @@ static cf_bool element_next(const cf_defset* ds, member_at* m) {
 }
 
 static void element_start(member_at* m, const cf_entry* e, const cf_entry* before) {
+    size_t i = 0u;
+
     m->key    = e->key;
     m->keylen = e->keylen;
-    m->before = before;
     m->from   = 0u;
+    /* The segments the entry before has too are of elements that were met. */
+    while ((before != NULL) && (i < e->keylen) && (i < before->keylen) &&
+           (e->key[i] == before->key[i])) {
+        ++i;
+        m->from = (e->key[i - 1u] == '.') ? i : m->from;
+    }
 }
 
 /* The key of member `d` in the element, or 0 when it has no room. */
@@ -609,17 +642,25 @@ static size_t elements_of(const cf_keyspace* ks, const cf_entry* length, cf_u64 
     size_t          k     = cf_ks_lower_bound(ks, length->key, n);
     size_t          found = 0u;
     const cf_entry* last  = NULL;
+    size_t          met   = 0u; /* "<list>.<index>." of the last, when it has members */
     const cf_entry* e     = cf_ks_at(ks, k);
 
     while (shares(e, length->key, n) != CF_FALSE) {
-        const size_t to = segment_end(e->key, e->keylen, n);
+        const size_t to = ((met != 0u) && shares(e, last->key, met))
+                              ? e->keylen
+                              : segment_end(e->key, e->keylen, n);
 
-        if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
-            index_below(e->key, n, to, count)) {
+        if ((met != 0u) && (to == e->keylen) && shares(e, last->key, met)) {
+            /* another member of it */
+        } else if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
+                   index_below(e->key, n, to, count)) {
             if (!shares(last, e->key, (to < e->keylen) ? (to + 1u) : to)) {
                 ++found;
             }
             last = e;
+            met  = (to < e->keylen) ? (to + 1u) : 0u;
+        } else {
+            /* one that is not counted */
         }
         ++k;
         e = cf_ks_at(ks, k);
