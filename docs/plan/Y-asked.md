@@ -336,7 +336,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-72
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (552dd32d)
 * **decided**:
   * D-302: a source whose path has a place for the value, read after the others.
 * **files**: `lib/config/src/core/config.c`, `lib/config/src/core/keyspace.c`, `lib/config/src/bridge/file.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
