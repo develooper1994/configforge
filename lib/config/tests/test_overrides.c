@@ -1614,11 +1614,11 @@ static void test_new_secret_mode(void) {
 int main(void) {
 #if CF_WITH_WRITEBACK && CF_WITH_JSON
     if (cf_platform_write_steps() == 0u) {
-        const char*   path     = "cf_ov_no_writer.json";
-        const char*   original = "{\"server\":{\"port\":8081}}";
-        cf_error      err      = CF_ERROR_INIT;
-        cf_config*    c;
-        cf_write_item item;
+        const char*     path     = "cf_ov_no_writer.json";
+        const char*     original = "{\"server\":{\"port\":8081}}";
+        static cf_error err      = CF_ERROR_INIT;
+        cf_config*      c;
+        cf_write_item   item;
 
         (void)remove(path);
         put(path, original);

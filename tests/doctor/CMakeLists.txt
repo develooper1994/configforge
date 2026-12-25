@@ -124,7 +124,7 @@ find_package(
   Python3
   COMPONENTS Interpreter
   QUIET)
-if(Python3_Interpreter_FOUND)
+if(Python3_Interpreter_FOUND AND CF_WITH_SCHEMA)
   add_test(
     NAME doctor.python
     COMMAND
@@ -212,6 +212,9 @@ foreach(
   misread
   unread
   contract)
+  if(script STREQUAL "contract" AND NOT (CF_WITH_SCHEMA AND CF_WITH_MEMBERS))
+    continue()
+  endif()
   add_test(NAME doctor.${script}
            COMMAND ${CMAKE_COMMAND} -DDOCTOR=$<TARGET_FILE:doctor> -P
                    ${CMAKE_SOURCE_DIR}/tests/doctor/${script}.cmake)

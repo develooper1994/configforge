@@ -300,7 +300,9 @@ static void test_ref(void) {
     ds = read_schema(
         "{\"$ref\": \"#/$defs/all\", \"$defs\": {\"all\": {\"type\": \"object\", "
         "\"required\": [\"s\"], \"properties\": {\"s\": {\"$ref\": \"#/$defs/s\"}, "
+#if CF_WITH_MEMBERS
         "\"l\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/s\"}}, "
+#endif
         "\"p\": {\"type\": \"array\", \"uniqueItems\": true, "
         "\"items\": {\"$ref\": \"#/$defs/n\"}}}}, "
         "\"n\": {\"type\": \"integer\", \"multipleOf\": 8}, "
@@ -523,6 +525,7 @@ static void test_null_given(void) {
 }
 #endif
 
+#if CF_WITH_MEMBERS /* its schema has a list of tables */
 /* A schema that pydantic 2 wrote, and documents that its class takes or not. */
 static void test_pydantic(void) {
     static char  text[8192];
@@ -550,12 +553,10 @@ static void test_pydantic(void) {
     check(why != NULL && strstr(why, "one") != NULL, "a const");
     why = under(text, n, "{\"tags\": [\"a\", \"b\", \"a\"]}");
     check(why != NULL && strstr(why, "tags.2") != NULL, "a set");
-#if CF_WITH_MEMBERS
     why = under(text, n, "{\"peers\": [{\"name\": \"a\", \"weight\": 3}]}");
     check(why != NULL && strstr(why, "multiple of 2") != NULL, "a step");
     why = under(text, n, "{\"peers\": [{\"weight\": 2}]}");
     check(why != NULL && strstr(why, "peers.0.name") != NULL, "a name of each");
-#endif
     b = cf_build(NULL);
     (void)cf_builder_schema(b, text, n, "s.json");
     c = cf_builder_create(b, &g_err);
@@ -565,6 +566,7 @@ static void test_pydantic(void) {
     check(c != NULL && !cf_has(c, "server.tls.cert"), "and null is none");
     cf_config_free(c);
 }
+#endif
 #endif
 
 static void test_table_default(void) {
@@ -691,8 +693,8 @@ int main(void) {
     test_null();
     test_table_default();
 #if CF_WITH_JSON
-    test_pydantic();
 #if CF_WITH_MEMBERS
+    test_pydantic();
     test_null_given();
 #endif
 #endif

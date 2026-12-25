@@ -792,6 +792,7 @@ static void test_only_changed(void) {
     remove("cf_only_head.json");
 }
 
+#if CF_WITH_SCHEMA
 /* cf_doctor_contract_file: a report is held to a contract, a later call replaces
    the contract, and a file that is none leaves the one there was. */
 static void test_contract(void) {
@@ -824,6 +825,7 @@ static void test_contract(void) {
     remove("cf_contract_a.json");
     remove("cf_contract_b.json");
 }
+#endif
 
 /* Four deployments of one service. The port moves from a file to the
    environment with its value, then changes value; the token, a secret,
@@ -1610,7 +1612,9 @@ int main(int argc, char** argv) {
     test_history();
     test_drift();
     test_only_changed();
+#if CF_WITH_SCHEMA
     test_contract();
+#endif
     test_default_drift();
     test_default_marks();
     test_unread();

@@ -469,7 +469,7 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_INI` | the INI codec | 10.9 KB | 6.5 KB |
 | `CF_WITH_LIVE` | reloading a configuration, cf_live | 10.1 KB | 7.2 KB |
 | `CF_WITH_ION` | the ION codec | 8.6 KB | 6.0 KB |
-| `CF_WITH_MEMBERS` | a contract for the tables of a list, as in the key hosts.*.name | 8.5 KB | 5.3 KB |
+| `CF_WITH_MEMBERS` | a contract for the tables of a list, and for tables a user names | 8.5 KB | 5.3 KB |
 | `CF_WITH_SMILE` | the SMILE codec | 7.3 KB | 4.8 KB |
 | `CF_WITH_HCL` | the HCL codec | 7.2 KB | 4.8 KB |
 | `CF_WITH_MSGPACK` | the MessagePack codec | 6.9 KB | 4.4 KB |

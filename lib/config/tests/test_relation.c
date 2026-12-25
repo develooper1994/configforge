@@ -667,7 +667,9 @@ int main(void) {
     test_at_least();
     test_one_of();
     test_at_most_one();
+#if CF_WITH_SCHEMA
     test_at_most_one_schema();
+#endif
     test_if_equals();
     test_refused();
     test_derive();
