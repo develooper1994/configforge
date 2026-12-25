@@ -2078,21 +2078,21 @@
 - cfi_profile_name 393-403
 - cfi_app_profile 405-427
 `lib/config/src/sources/cli.c`
-- struct cli_scope 27-33
-- cli_kind_of 35-46
-- cli_scoped 50-66
-- cli_alias_of 68-95
-- cli_letter_of 98-113
-- cli_argument_of 117-155
-- struct cli_count 158-162
-- struct cli_counts 164-170
-- cli_counts_text 172-207
-- cli_counts_typed 211-216
-- cli_counts_any 219-227
-- cf_cli_load 229-281
-- cf_cli_destroy 283-285
-- cf_source_cli 290-303
-- cf_source_cli_defs 305-309
+- struct cli_scope 30-36
+- cli_kind_of 38-49
+- cli_scoped 53-69
+- cli_alias_of 71-98
+- cli_letter_of 101-116
+- cli_argument_of 120-158
+- struct cli_count 161-165
+- struct cli_counts 167-173
+- cli_counts_text 175-210
+- cli_counts_typed 214-219
+- cli_counts_any 222-230
+- cf_cli_load 232-284
+- cf_cli_destroy 286-288
+- cf_source_cli 293-306
+- cf_source_cli_defs 308-312
 `lib/config/src/sources/compat.c`
 - cf_source_path 17-22
 - cf_environ 24-26
@@ -2157,16 +2157,16 @@
 - cf_source_load 89-94
 - cf_source_destroy 96-100
 `lib/config/src/sources/search.c`
-- search_sep 29-32
-- search_name 35-40
-- search_top 44-65
-- cfi_path_up 67-83
-- search_climbs 86-98
-- search_join 101-114
-- search_in 118-132
-- search_from 135-162
-- search_trusted 166-184
-- cfi_search_up 186-245
+- search_sep 30-33
+- search_name 36-41
+- search_top 45-66
+- cfi_path_up 68-84
+- search_climbs 87-99
+- search_join 102-115
+- search_in 119-133
+- search_from 136-163
+- search_trusted 167-185
+- cfi_search_up 187-246
 `lib/config/src/sources/snapshot.c`
 - snapshot_load 24-27
 - snapshot_destroy 29-31

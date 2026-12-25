@@ -2774,7 +2774,7 @@ Guarantee: nothrow. As cf_source_env_defs.
 CF_API void cf_source_cli_defs(struct cf_source* s, const cf_defset* ds);
 ```
 
-Implementation: [`cf_source_cli_defs` (lib/config/src/sources/cli.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/cli.c#L305).
+Implementation: [`cf_source_cli_defs` (lib/config/src/sources/cli.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/cli.c#L308).
 
 Give the command-line source the key list, which is what unlocks
 --key value, --no-key and aliases. Without it only the = form carries
@@ -8055,7 +8055,7 @@ keys (cf_builder_argument, 2.9), and then one too many is refused.
 CF_NODISCARD CF_API cf_bool cf_source_cli(cf_source* s, const char* name, int rank, int argc, char* const* argv);
 ```
 
-Implementation: [`cf_source_cli` (lib/config/src/sources/cli.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/cli.c#L290).
+Implementation: [`cf_source_cli` (lib/config/src/sources/cli.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/cli.c#L293).
 
 Guarantee: strong. A NULL `s` fails with `s` as it was; argv is borrowed.
 
@@ -8100,7 +8100,7 @@ CF_API size_t cfi_path_up(cf_app_platform platform, const char* path, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_path_up` (lib/config/src/sources/search.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/search.c#L67).
+Implementation: [`cfi_path_up` (lib/config/src/sources/search.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/search.c#L68).
 
 The first bytes of the absolute `path` that are the directory above its first
 `n`: 0 when none is above, or the path is not absolute. Text alone.
@@ -8112,7 +8112,7 @@ CF_NODISCARD CF_API cf_bool cfi_search_up(cf_arena* ar, const char* from, const 
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_search_up` (lib/config/src/sources/search.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/search.c#L186).
+Implementation: [`cfi_search_up` (lib/config/src/sources/search.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/search.c#L187).
 
 cf_builder_search_up's search: the path of the file, or of the first of `files`
 in the project's root when none is there, in `buf`, of CF_PATH_MAX bytes. With
