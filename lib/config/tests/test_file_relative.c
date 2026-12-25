@@ -117,7 +117,9 @@ static void test_values(void) {
     cf_config_free(c);
 }
 
-/* The longest place is cut (cf_loc_text), the file's name is not. */
+/* The longest place is cut (cf_loc_text), the file's name is not. Windows opens no name
+   as long as this one, so it has none to lose. */
+#ifndef _WIN32
 static void test_long(void) {
     char        path[CF_KEY_MAX + 64];
     char        want[CF_KEY_MAX + 64];
@@ -145,6 +147,7 @@ static void test_long(void) {
     }
     cf_config_free(c);
 }
+#endif
 
 #if CF_WITH_DIR
 static void test_many(void) {
@@ -264,7 +267,9 @@ int main(void) {
 #endif
 #if CF_WITH_JSON
     test_values();
+#ifndef _WIN32
     test_long();
+#endif
 #if CF_WITH_DIR
     test_many();
 #endif
