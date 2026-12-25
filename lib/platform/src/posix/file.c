@@ -17,6 +17,7 @@
 #define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier) */
 #endif
 
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_platform_file.h"
 
 #if CF_PLATFORM_POSIX

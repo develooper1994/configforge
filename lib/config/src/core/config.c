@@ -3190,7 +3190,7 @@ static cf_bool config_choose(cf_config* c, config_choice* x, cf_error* e) {
                                 "no room for a chosen file");
         }
         (void)memcpy(made, x->pattern, before);
-        (void)memcpy(&made[before], name, n);
+        (void)memcpy(&made[before], name, n + 1u);
         (void)memcpy(&made[before + n], &x->pattern[before + 1u], after + 1u);
         path = made;
     }

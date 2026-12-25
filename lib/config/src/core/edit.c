@@ -248,20 +248,27 @@ static cf_bool edit_same(const cf_config* c, const cf_write_item* it) {
                    : CF_FALSE;
     }
     if (v->type == CF_TYPE_BOOL) {
-        same = (cf_try_bool(c, it->key, &b) == CF_OK) && (b == v->u.b);
+        same = ((cf_try_bool(c, it->key, &b) == CF_OK) && (b == v->u.b)) ? CF_TRUE
+                                                                         : CF_FALSE;
     } else if (v->type == CF_TYPE_INT) {
-        same = (cf_try_int(c, it->key, &i) == CF_OK) && (i == v->u.i);
+        same = ((cf_try_int(c, it->key, &i) == CF_OK) && (i == v->u.i)) ? CF_TRUE
+                                                                        : CF_FALSE;
 #if CF_WITH_REAL
     } else if (v->type == CF_TYPE_REAL) {
-        double r = 0.0;
-        same     = (cf_try_real(c, it->key, &r) == CF_OK) && !(r < v->u.r) &&
-                   !(r > v->u.r) && ((r != r) == (v->u.r != v->u.r));
+        cf_value now;
+        double   r = 0.0;
+
+        same = (cf_try_real(c, it->key, &r) == CF_OK) ? CF_TRUE : CF_FALSE;
+        cf_value_real(&now, r);
+        same = ((same != CF_FALSE) && cf_value_equal(&now, v)) ? CF_TRUE : CF_FALSE;
 #endif
     } else {
-        same = (cf_try_text(c, it->key, &p, &n) == CF_OK) && (n == v->u.t.n) &&
-               (memcmp(p, v->u.t.p, n) == 0);
+        same = ((cf_try_text(c, it->key, &p, &n) == CF_OK) && (n == v->u.t.n) &&
+                (memcmp(p, v->u.t.p, n) == 0))
+                   ? CF_TRUE
+                   : CF_FALSE;
     }
-    return (same != CF_FALSE) ? CF_TRUE : CF_FALSE;
+    return same;
 }
 
 /* Whether the key itself is set or unset in the part. */
@@ -278,7 +285,7 @@ static cf_bool edit_rest(const edit_part* p, const char* key, cf_bool drop, size
 
     *n = 0;
     (void)cf_iter_keys(&it, p->e->base, key);
-    while (cf_iter_next(&it)) {
+    while (cf_iter_next(&it) != CF_FALSE) {
         if (edit_has(p, it.key) != CF_FALSE) {
             continue;
         }

@@ -304,11 +304,11 @@ static void put_options(cf_sink* out, const cf_defset* ds, const char* scope,
         }
         if (first && (t == NULL)) {
             cf_sink_puts(out, "\nOptions:\n");
-        } else if (first) {
+        } else if (first != CF_FALSE) {
             cf_sink_puts(out, "\n[");
             put_key(out, t->name);
             cf_sink_putc(out, ']');
-            if (cfi_command_named(ds, scope, t->name)) {
+            if (cfi_command_named(ds, scope, t->name) != CF_FALSE) {
                 cf_sink_putc(out, '\n'); /* said with the commands */
             } else {
                 cf_sink_putc(out, ' ');

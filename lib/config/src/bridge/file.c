@@ -90,7 +90,7 @@ static cf_bool read_stable(cf_blob* b, cf_arena* ar, const char* path,
 
             whole = cfi_platform_slurp(path, ar, between, user, &in);
             if (whole != CF_FALSE) {
-                if (cfi_stamp_same(&in.before, &in.after)) {
+                if (cfi_stamp_same(&in.before, &in.after) != CF_FALSE) {
                     cf_blob_mem(b, in.p, in.n, path);
                     *got = in.before;
                     return CF_TRUE;
@@ -171,7 +171,6 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     cf_flatten flat;
 #if CF_WITH_INCLUDE
     cfi_include* inc = NULL;
-    cfi_part     part;
 #endif
     cf_bool ok;
 
@@ -193,7 +192,14 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     }
 #if CF_WITH_INCLUDE
     if ((io != NULL) && ((io->part != NULL) || (io->profiles != NULL))) {
-        cfi_flatten_part(&flat, &part, io->part, io->profiles);
+        /* Not on the stack: few files have one, and it is large. */
+        cfi_part* part = (cfi_part*)cf_arena_alloc(cf_ks_arena(ks), sizeof *part);
+
+        if (part == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'",
+                                path);
+        }
+        cfi_flatten_part(&flat, part, io->part, io->profiles);
     }
 #endif
     if ((io != NULL) && (io->folding != NULL) &&

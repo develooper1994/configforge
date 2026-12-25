@@ -33,7 +33,7 @@ cf_bool cfi_defset_command(cf_defset* ds, const char* key, cf_error* err) {
     const size_t n    = command_table(key);
     cf_command*  last = ds->commands;
     cf_command*  made;
-    char*        copy;
+    const char*  copy;
 
     if (cfi_command_at(ds, key, n) != NULL) {
         return cf_error_set(err, CF_E_DEFINITION, key, NULL,
@@ -209,7 +209,7 @@ cf_bool cfi_defset_table(cf_defset* ds, const char* name, const char* text,
     const size_t   n     = strlen(name);
     cf_table_text* prior = NULL;
     cf_table_text* t     = ds->texts;
-    char*          said  = cf_arena_dup(ds->arena, text, strlen(text));
+    const char*    said  = cf_arena_dup(ds->arena, text, strlen(text));
     cf_table_text* made  = NULL;
 
     while ((t != NULL) && (table_order(t, name, n) < 0)) {
@@ -260,7 +260,7 @@ cf_bool cfi_defset_describe(cf_defset* ds, const char* name, const char* text,
             is   = list ? CF_FALSE : CF_TRUE;
         }
     }
-    if (list) {
+    if (list != CF_FALSE) {
         return cf_error_set(err, CF_E_DEFINITION, name, NULL,
                             "'%s' is a list of tables: the text is that of '%s.*'",
                             name, name);

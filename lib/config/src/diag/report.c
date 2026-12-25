@@ -843,9 +843,10 @@ static void schema_commands(const schema_ctx* s, const cf_def* d) {
 /* What the command line has for the key (D-295). */
 static void schema_command(const schema_ctx* s, const cf_def* d) {
     const cf_argument* a = s->ds->arguments;
-    size_t             i;
 
     if ((d->aliases != NULL) && (d->aliases[0] != NULL)) {
+        size_t i;
+
         cf_sink_puts(s->out, ", \"x-alias\": [");
         for (i = 0; d->aliases[i] != NULL; ++i) {
             cf_sink_puts(s->out, (i == 0u) ? "" : ", ");

@@ -585,6 +585,7 @@ static size_t cli_key(const cli_reading* r, const char* raw, size_t n, cf_bool h
     size_t blen = 0u;
     size_t klen = cli_alias(r->spec, raw, n, key, CF_KEY_MAX);
 
+    base[0] = '\0';
     if (klen == 0u) {
         klen = cf_keymap_to_key(r->map, raw, n, key, CF_KEY_MAX);
     }

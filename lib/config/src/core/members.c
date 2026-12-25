@@ -1018,9 +1018,11 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
         } else if (ok && !open && ((d->flags & CF_REQUIRED) != 0u) &&
                    ((e == NULL) || (e->selected == NULL)) && !cfi_entry_failed(e)) {
             key[n - ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u)] = '\0';
-            ok = cfi_said_null(ks, d, key, e) ||
-                 cf_error_set(err, CF_E_REQUIRED, key, at,
-                              "'%s' is required and has no value", key);
+            ok = (cfi_said_null(ks, d, key, e) ||
+                  cf_error_set(err, CF_E_REQUIRED, key, at,
+                               "'%s' is required and has no value", key))
+                     ? CF_TRUE
+                     : CF_FALSE;
         } else {
             /* it has a value, or need have none */
         }

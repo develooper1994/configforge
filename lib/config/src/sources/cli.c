@@ -117,7 +117,9 @@ static size_t cli_argument_of(void* ctx, const char* text, cf_bool last, char* o
             in->arguments.done = CF_TRUE; /* refused as any value that is not allowed */
         }
     } else {
-        size_t left = ++in->turn;
+        size_t left = in->turn + 1u;
+
+        in->turn = left;
 
         for (; (a != NULL) && (key == NULL); a = a->next) {
             if (cfi_command_in(in->defs, in->under, a->key) == CFI_COMMAND_IN) {
@@ -176,7 +178,7 @@ static cf_bool cli_counts_text(void* ctx, const char* key, size_t klen,
         c->n = (c->n < CF_I64_MAX) ? (c->n + 1) : c->n;
     } else if (strcmp(value, "false") == 0) {
         c->n = 0;
-    } else if (cf_text_to_i64(value, n, &given, NULL)) {
+    } else if (cf_text_to_i64(value, n, &given, NULL) != CF_FALSE) {
         c->n = given;
     } else {
         /* refused as it was written */
@@ -238,7 +240,7 @@ static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
         if ((ds->arguments != NULL) || (ds->commands != NULL)) {
             arguments = &in.arguments;
         }
-        if (cli_counts_any(ds)) {
+        if (cli_counts_any(ds) != CF_FALSE) {
             counts.sink.text  = cli_counts_text;
             counts.sink.typed = cli_counts_typed;
             counts.sink.ctx   = &counts;

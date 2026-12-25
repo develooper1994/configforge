@@ -140,7 +140,7 @@ static void test_schema(void) {
     cf_error                 err = CF_ERROR_INIT;
     cf_config*               c   = load(by_schema(), all, NULL, &err);
     char*                    text = NULL;
-    size_t                   n;
+    size_t                   n    = 0u;
 
     check(c != NULL, "every key that may be null is");
     if (c != NULL) {

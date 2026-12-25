@@ -261,7 +261,14 @@ static size_t fallback_extent(const char* p, size_t n, size_t start, cf_bool exp
 }
 
 /* What a "${" opens, as ref_next says it: 0 is the end of the text. */
-enum { REF_BAD = -1, REF_KEY = 1, REF_EXPR, REF_FALLBACK, REF_DECODE, REF_NO_END };
+enum {
+    REF_BAD      = -1,
+    REF_KEY      = 1,
+    REF_EXPR     = 2,
+    REF_FALLBACK = 3,
+    REF_DECODE   = 4,
+    REF_NO_END   = 5
+};
 
 /* The length of the name of a reference, from the byte after its "${", and what
    its end makes of it: "}" a key, ":-" one with a text for its absence, "::" a
@@ -319,9 +326,9 @@ static int ref_next(const char* p, size_t n, size_t* i, const char** name, size_
             return REF_EXPR;
         } else if ((p[k] == '$') && (p[k + 1u] == '{')) {
             int          kind = REF_KEY;
-            const size_t end  = ref_name(p + k + 2, n - k - 2u, &kind);
+            const size_t end  = ref_name(p + k + 2u, n - k - 2u, &kind);
 
-            *name = p + k + 2;
+            *name = p + k + 2u;
             *nlen = (end != (size_t)-1) ? end : (n - k - 2u);
             if ((end == (size_t)-1) || (end == 0u) || !cf_key_valid(*name, end)) {
                 return REF_BAD;
@@ -743,7 +750,7 @@ enum { EXPAND_REF_BAD, EXPAND_REF_VALUE, EXPAND_REF_TEXT, EXPAND_REF_DECODE };
    *next too; or it is none to a key with a finished value. */
 static int expand_ref(const cf_keyspace* ks, const char* p, size_t i, size_t end,
                       cf_bool expr, size_t* next, const cf_entry** t) {
-    const char*  name = p + i + 2;
+    const char*  name = p + i + 2u;
     int          kind = REF_KEY;
     const size_t n    = ref_name(name, end - i - 2u, &kind);
 
@@ -900,7 +907,7 @@ static const cf_decoder* decoder_find(const cf_defset* ds, const char* name, siz
    text. */
 static int expand_decode(expand_ctx* x, const char* p, size_t i, size_t from, size_t to,
                          size_t cap, expand_result* res) {
-    const cf_decoder* k    = decoder_find(x->ds, p + i + 2, from - i - 4u);
+    const cf_decoder* k    = decoder_find(x->ds, p + i + 2u, from - i - 4u);
     size_t            room = (to - from) + 64u;
     int               turn;
 

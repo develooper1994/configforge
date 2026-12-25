@@ -106,7 +106,7 @@ static cf_bool search_join(char* buf, const char* dir, size_t n, const char* nam
         buf[n] = SEARCH_SEP;
         ++n;
     }
-    if ((n + len) >= CF_PATH_MAX) {
+    if ((n + len) >= (size_t)CF_PATH_MAX) {
         return CF_FALSE;
     }
     (void)memcpy(buf + n, name, len + 1u);
@@ -120,7 +120,7 @@ static size_t search_in(char* buf, const char* dir, size_t n, const char* const*
     size_t i;
 
     for (i = 0; names[i] != NULL; ++i) {
-        if (search_join(buf, dir, n, names[i])) {
+        if (search_join(buf, dir, n, names[i]) != CF_FALSE) {
             const int kind = cf_platform_path_kind(buf);
 
             if ((kind == CF_PATH_OTHER) || (dirs && (kind == CF_PATH_DIR))) {
@@ -145,7 +145,7 @@ static size_t search_from(const char* from, char* buf, cf_error* err) {
     } else {
         n = strlen(from);
         if ((search_top(SEARCH_PLATFORM, from) == 0u) || search_climbs(from) ||
-            (n >= CF_PATH_MAX)) {
+            (n >= (size_t)CF_PATH_MAX)) {
             (void)cf_error_set(err, CF_E_POLICY, NULL, from,
                                "cf_builder_search_up: a search begins at an absolute "
                                "path with no '..' in it");

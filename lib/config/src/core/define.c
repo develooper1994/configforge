@@ -937,7 +937,7 @@ static const char* defset_aliased(cf_defset* ds, const char* alias, const char* 
         for (j = 0u; (names != NULL) && (names[j] != NULL); ++j) {
             if (strcmp(names[j], alias) != 0) {
                 /* another name */
-            } else if (defset_may_part(ds->defs[i].key, mine)) {
+            } else if (defset_may_part(ds->defs[i].key, mine) != CF_FALSE) {
                 ds->shared = CF_TRUE;
             } else {
                 key = ds->defs[i].key;
