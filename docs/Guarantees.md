@@ -210,6 +210,7 @@ allocation words (the default where its header says none).
 | `cf_builder_dotenv` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_env` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_env_document` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_env_name` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_errors` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file_codec` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -607,7 +608,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 203, strong 147, basic 94, not yet 0
+nothrow 203, strong 147, basic 95, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

@@ -809,7 +809,7 @@ static void schema_indent(cf_sink* out, int depth) {
    (D-219). cf_schema_write never passes one, so its output is as it was. */
 static void schema_annotations(const schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* const     out    = s->out;
-    const cf_env_name* own    = cfi_env_name_next(s->ds, d->key, NULL);
+    const cf_env_name* own    = cfi_env_next(s->ds, d->key, NULL);
     cf_bool            first  = CF_TRUE;
     cf_bool            secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
 
@@ -839,7 +839,7 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
     }
     if (own != NULL) {
         cf_sink_puts(out, ", \"x-env\": [");
-        for (; own != NULL; own = cfi_env_name_next(s->ds, d->key, own)) {
+        for (; own != NULL; own = cfi_env_next(s->ds, d->key, own)) {
             cf_sink_puts(out, first ? "" : ", ");
             report_quote_z(out, own->name);
             first = CF_FALSE;

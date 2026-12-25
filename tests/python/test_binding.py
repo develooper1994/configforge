@@ -1075,9 +1075,9 @@ class Schema(unittest.TestCase):
         self.assertEqual(made("server.port").get("server.port", 0, type=int), 9092)
         with self.assertRaisesRegex(cf.Error, "server.prot"):
             made("server.prot")
-        with mock.patch("configforge._native.HAVE_ENV_NAME", False):
-            with self.assertRaises(RuntimeError):
-                made("server.port")
+        with mock.patch("configforge._native.HAVE_ENV_NAME", False), \
+                self.assertRaises(RuntimeError):
+            made("server.port")
 
     def test_a_schema_file(self):
         path = os.path.join(WORK, "s.schema.json")

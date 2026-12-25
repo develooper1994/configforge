@@ -824,8 +824,8 @@ const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size
     return e;
 }
 
-const cf_env_name* cfi_env_name_next(const cf_defset* ds, const char* key,
-                                     const cf_env_name* from) {
+const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
+                                const cf_env_name* from) {
     const cf_env_name* e = (from != NULL) ? from->next : ds->env_names;
 
     while ((e != NULL) && (strcmp(e->key, key) != 0)) {
@@ -870,8 +870,8 @@ cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                             "no room for the name of a variable");
     }
     e->turn = 1u;
-    for (mine = cfi_env_name_next(ds, key, NULL); mine != NULL;
-         mine = cfi_env_name_next(ds, key, mine)) {
+    for (mine = cfi_env_next(ds, key, NULL); mine != NULL;
+         mine = cfi_env_next(ds, key, mine)) {
         ++e->turn;
     }
     ds->env_turns = (e->turn > ds->env_turns) ? e->turn : ds->env_turns;

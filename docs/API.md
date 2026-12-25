@@ -2468,12 +2468,12 @@ Guarantee: basic. `ks` stays valid but may be applied up to the key that failed
 first, and a NULL `ks` or `ds` fails with `err` set before anything is touched.
 
 ```c
-CF_NODISCARD CF_API const cf_env_name* cfi_env_name_next(const cf_defset* ds, const char* key, const cf_env_name* from);
+CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key, const cf_env_name* from);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_env_name_next` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L827).
+Implementation: [`cfi_env_next` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L827).
 
 The next name of `key` after `from`, the first for NULL; or NULL.
 

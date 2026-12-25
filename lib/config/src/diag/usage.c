@@ -122,7 +122,7 @@ static void put_description(cf_sink* out, const char* text) {
 
 static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
                         const cf_keymap* env) {
-    const cf_env_name* own = cfi_env_name_next(ds, d->key, NULL);
+    const cf_env_name* own = cfi_env_next(ds, d->key, NULL);
     usage_items        u;
     char               name[USAGE_ENV_MAX];
 
@@ -164,7 +164,7 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
         item(&u, "env ");
         put_key(out, name);
     }
-    for (; own != NULL; own = cfi_env_name_next(ds, d->key, own)) {
+    for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
         item(&u, "env ");
         cf_sink_puts(out, own->name);
     }

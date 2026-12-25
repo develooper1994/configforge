@@ -191,7 +191,7 @@ static void range(FILE* out, const cf_def* d, cf_bool* any) {
 
 static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
                         const cf_keymap* map) {
-    const cf_env_name* own = cfi_env_name_next(ds, d->key, NULL);
+    const cf_env_name* own = cfi_env_next(ds, d->key, NULL);
     cf_bool            any = CF_FALSE;
     char               env[256];
 
@@ -230,7 +230,7 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
         fact(out, &any, "Environment ");
         roff_key(out, env);
     }
-    for (; own != NULL; own = cfi_env_name_next(ds, d->key, own)) {
+    for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
         fact(out, &any, "Environment ");
         roff(out, own->name, strlen(own->name), CF_FALSE, CF_FALSE);
     }

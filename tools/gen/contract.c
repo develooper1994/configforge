@@ -3366,7 +3366,7 @@ static void cj_list(cf_sink* s, const cf_def* d) {
 /* One definition, its members at three levels. */
 static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
     const char*        type  = cf_type_name(d->type);
-    const cf_env_name* own   = cfi_env_name_next(ds, d->key, NULL);
+    const cf_env_name* own   = cfi_env_next(ds, d->key, NULL);
     cf_bool            first = CF_TRUE;
 
     if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0 || d->type == CF_TYPE_NULL
@@ -3428,7 +3428,7 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
         cf_sink_puts(s, ",\n");
         cj_member(s, 3, "env");
         cf_sink_puts(s, "[");
-        for (; own != NULL; own = cfi_env_name_next(ds, d->key, own)) {
+        for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
             cf_sink_puts(s, first ? "" : ", ");
             cj_string(s, own->name);
             first = CF_FALSE;

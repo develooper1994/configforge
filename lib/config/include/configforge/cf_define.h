@@ -693,8 +693,8 @@ cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const cha
                                        cf_error* err);
 const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);
 /* The next name of `key` after `from`, the first for NULL; or NULL. */
-CF_NODISCARD CF_API const cf_env_name*
-cfi_env_name_next(const cf_defset* ds, const char* key, const cf_env_name* from);
+CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
+                                       const cf_env_name* from);
 
 /* The relations' check, once every winner is chosen: with `open`, a key
    without a value is one that a later source may give, as in a build before

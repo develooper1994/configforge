@@ -1249,7 +1249,7 @@
 - defset_project_list 580-617
 - cf_define 619-812
 - cfi_env_name_find 818-825
-- cfi_env_name_next 827-835
+- cfi_env_next 827-835
 - cfi_defset_env_name 837-885
 - cf_def_bool 891-901
 - cf_def_int 903-918
