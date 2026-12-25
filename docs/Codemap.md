@@ -6427,5 +6427,5 @@
 - msan 1154-1187
 - ubsan-strict 1188-1202
 - afl 1203-1230
-- infer 1231-1309
-- conformance 1310-1561
+- infer 1231-1308
+- conformance 1309-1560
