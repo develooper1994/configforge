@@ -281,7 +281,7 @@ of a card's CI.
 <!-- index begin (scripts/work/index.py) -->
 | Order | Card | Version | Size | Needs | Status |
 | ----: | ---- | ------- | ----- | ----- | ------ |
-| 1 | [X-28](plan/X-formats.md#x-28) TOML numbers of any length | 2.8.0 | small | nothing | open |
+| 1 | [X-28](plan/X-formats.md#x-28) TOML numbers of any length | 2.8.0 | small | nothing | done (751ccaa0) |
 | 2 | [X-27](plan/X-formats.md#x-27) The codec tool reads by a schema: `--schema` and `--message` | 2.8.0 | medium | nothing | open |
 | 3 | [Y-57](plan/Y-asked.md#y-57) `cf_field`: a list of values, and the program's own check | 2.8.0 | medium | nothing | open |
 | 4 | [Y-58](plan/Y-asked.md#y-58) `cf_field`: a list of structs | 2.8.0 | medium | nothing | open |

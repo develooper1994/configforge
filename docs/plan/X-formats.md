@@ -115,7 +115,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: nothing
 * **size**: small
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (751ccaa0)
 * **decided**:
   * D-274. `toml_number` (`lib/serialize/src/toml.c:1309`) copies the digits without `_` into a buffer of `CF_VALUE_TEXT_MAX + 8` bytes. A number that fits keeps that path, byte for byte.
   * One that does not is read on for its syntax, with `long_number` set, as `CF_NUMBERS_TEXT` has it today: `toml_number_put` (`lib/serialize/src/toml.c:1071`) loses the condition and the sentinel, and `TOML_NUMBER_CAPACITY` goes away with its three uses as a syntax message.
