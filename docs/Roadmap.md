@@ -1352,6 +1352,8 @@ The order and its reasons are in [Layout](plan/Layout.md).
   ([Y-60](plan/Y-asked.md#y-60)).
 * ✅ **Arrays of tables in the draft of `gen schema --from`**
   ([Y-61](plan/Y-asked.md#y-61)).
+* ⬜ **Doctor holds a report to a contract**
+  ([Y-62](plan/Y-asked.md#y-62)).
 * ✅ **Whole libraries compared** ([P-18a](plan/P-measured.md#p-18a),
   [P-18b](plan/P-measured.md#p-18b)).
 

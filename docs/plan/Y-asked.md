@@ -409,3 +409,30 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **accept**: `gen.schema`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI; a build with `-DCF_WITH_MEMBERS=OFF`.
 * **stop if**: the draft of an existing test changes.
 * **docs**: `docs/decisions/D-280.md` and its row, a line in `docs/decisions/D-96.md`; `CHANGELOG.md` "### Added"; `docs/Tools.md` (the paragraph of `gen schema --from`); `docs/Roadmap.md`.
+
+<a id="y-62"></a>
+## Y-62 - Doctor holds a report to a contract
+
+* **id**: Y-62
+* **goal**: `configforge doctor lint` and `doctor diff` take `--schema <file>`, and CFD012 then says which keys a contract has and a report does not, and the other way.
+* **why**: CFD012 compares two lists of keys. A key that both environments lack is not seen, and of one that a single environment has it cannot say which of the two is wrong. It is the last of the ideas of 2026-11-05 (`docs/Roadmap.md`, "10, the ideas left") that is not built.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * D-284. The contract is a file, a JSON Schema as `configforge gen schema` writes it and `configforge diff --schema` reads it, by the library's own `cf_defset_schema_file`. A report's own definitions are no contract for this: they are the build's that wrote it, which is what is in question.
+  * The library half is `cf_doctor_contract_file(D, path, &err)` beside `cf_doctor_only_changed_file` in `cf_doctor.h`; the tool has the option. In a build without `CF_WITH_SCHEMA` it is refused by `cf_defset_schema_file`'s own message.
+  * `lint`: a key of the contract that the report does not have is CFD012, `in the contract, absent in <report>`; one that the report has and no key or pattern of the contract covers is CFD012, `in <report>, not in the contract`. A deprecated key of the contract that is absent is no finding, since it is meant to go. A pattern (`servers.*.host`) that no key of the report fits is none either: a list may be empty.
+  * `diff`: a key that one side lacks is said once, as today, with what the contract says of it at the end: `; the contract has it` or `; the contract does not have it`. What both lack or both have beyond the contract is said as `lint` says it, once, with both paths.
+  * Warnings, as CFD012 is; `--severity`, `--baseline`, `--base --only-changed` and `--redact-all` work on them as on any finding, and no value is in any of them.
+  * Without `--schema` nothing changes, in words or in cost.
+  * Rejected: a rule of its own (the question is CFD012's, and a baseline that has one has to keep matching); the contract out of a program that is run (Doctor runs nothing); checking the values, which `configforge gen check` does and CFD006 reports.
+* **files**: `tools/doctor/include/configforge/cf_doctor.h`, `tools/doctor/engine.c`, `tools/doctor/engine.h`, `tools/doctor/doctor.c`, `tests/doctor/`; last `docs/Doctor.md`, `docs/Tools.md`, `docs/decisions/D-284.md`, `CHANGELOG.md`.
+* **steps**:
+  1. Tests that fail: a contract with a plain key, a deprecated one, a pattern and a nested table; reports that lack each, have one more, and fit; `diff` with a key on one side, on both beyond the contract, and on neither; a file that is no contract; SARIF and Markdown; a baseline.
+  2. The library's function, the two rules, the option and its usage.
+  3. The pages; "Not implemented yet" leaves `docs/Doctor.md`.
+* **accept**: the doctor tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: `lint` of a report of 10,000 keys takes twice as long with a contract of as many.
+* **docs**: `docs/decisions/D-284.md` and its row; `CHANGELOG.md` "### Added"; `docs/Doctor.md`; `docs/Tools.md`; `docs/Roadmap.md`.

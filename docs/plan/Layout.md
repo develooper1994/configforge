@@ -24,6 +24,8 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
      that it measures the one-struct call as it will stay;
    * P-18b, libucl, libConfuse and the page: after P-18a;
    * X-29, Protocol Buffers extensions: last of the formats, since the fewest will ask for it;
+   * Y-62, Doctor holds a report to a contract: the last idea of 2026-11-05 that
+     was not built;
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.
 
