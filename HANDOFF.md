@@ -6,21 +6,16 @@ that finishes its last step (docs/Plan.md, "The loop").
 
 ## 1. 2.9.0: `claude/batch-18`, PR 367 to `dev`
 
-Everything for it is in the branch, at `2b1f133d`. Do not push to the branch while its
+Everything for it is in the branch, at `20eec029`. Do not push to the branch while its
 full run goes: a push cancels it.
 
-- Full CI: run 51838777525. Rehearsal: run 51838780064. Neither had ended when
-  this was written.
-- The run before it (51831619551, on `e8ac5852`) had eleven red jobs: matrix
-  (windows-latest), msan (1), analyze, wasm, none, sizes, iwyu and the profiles
-  default, embedded-json and embedded-cbor there, and eva in its own run. Each
-  has a fix in the four commits after `e8ac5852`. Seen locally: the none build,
-  the four small profiles, default, MSan, iwyu, cppcheck and the whole suite.
-  Not seen anywhere yet: the MSVC analyzer (tools/gen/contract.c), wasm and EVA
-  (three entries added to .eva-accepted.txt).
+- Full CI: run 51841061545, on `20eec029`. It had not ended when this was written.
+- Green already on the commit before it (`2b1f133d`): the release rehearsal
+  (run 51838780064) and EVA. The one commit after it changes three tests only,
+  for the Windows analyzer; a rehearsal on the commit that is released is still due.
 - `diffs` of the old run had not ended; it is allowed to fail.
 
-When both runs are green:
+When the run is green:
 
 1. Date the heading in CHANGELOG.md; in docs/Features.md turn `(**2.9**)` into
    `(2.9)` and put its first paragraph right.
@@ -43,7 +38,7 @@ explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, no PR yet
 
-It has batch-18 merged into it, up to `2b1f133d`: merge again what 2.9.0 still gets.
+It has batch-18 merged into it, up to `20eec029`: merge again what 2.9.0 still gets.
 
 Done, each with tests:
 
