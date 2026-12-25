@@ -413,7 +413,8 @@ CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* 
    of cf_schema_write: an object's properties are keys, a leaf's type,
    range, length, enum, default, x-unit, x-sources (its policy, 2.2), deprecated
    and writeOnly (sensitive) its definition, "required" CF_REQUIRED, an array of scalars
-   a list, and additionalProperties true an open prefix. An object's dependentRequired,
+   a list, and additionalProperties true an open prefix, or with a schema in it what
+   every name there has, "<key>.<name>" (2.8, D-290). An object's dependentRequired,
    `if` and `then`, `oneOf` of required names, x-configforge-atleast and an allOf of
    these are relations between keys (D-211). `$ref` names a part of the same document,
    which is read in its place, and what is beside null in an anyOf is optional (2.8,
@@ -589,6 +590,7 @@ struct cfi_lists {
     struct cf_list_projection** slots;
     size_t                      cap;
     size_t                      count;
+    size_t                      maps; /* of them, "server.<name>" (D-290) */
 };
 
 cf_bool                          cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
@@ -596,10 +598,12 @@ cf_bool                          cfi_lists_add(cf_arena* arena, struct cfi_lists
 const struct cf_list_projection* cfi_lists_find(const struct cfi_lists* set,
                                                 const char* key, size_t n);
 
-cf_bool       cfi_member_key(const char* key);
-cf_bool       cfi_members_here(const char* key, cf_error* err);
-cf_bool       cfi_member_key_valid(const char* key, size_t n);
-size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
+cf_bool cfi_member_key(const char* key);
+cf_bool cfi_members_here(const char* key, cf_error* err);
+cf_bool cfi_member_key_valid(const char* key, size_t n);
+cf_bool cfi_member_map(const cf_defset* ds, const char* key, size_t n);
+size_t  cfi_member_pattern(const cf_defset* ds, const char* key, size_t n, char* out,
+                           size_t cap);
 const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen);
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n);
 const char*   cfi_member_refused(const cf_def* d);

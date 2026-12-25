@@ -1,5 +1,6 @@
 /*
- * members.c - a contract for the tables of a list (C-50, D-270). C89.
+ * members.c - a contract for the tables of a list (C-50, D-270), and for tables
+ * whose names the user picks (D-290). C89.
  *
  * A definition whose key has a "*" for a segment, "upstream.*.host", is of
  * that member in every element of the list "upstream". A key is one of them
@@ -8,6 +9,11 @@
  * has not is filled in from the defaults before the contract is applied, and
  * what it has is held against the list's length and the required members
  * after it, when every winner is known.
+ *
+ * "server.<name>.host" is the same of a map: any segment under "server" is a
+ * name, and is written as "<name>" to look the key up. What sources say of one
+ * name adds up, member by member, as keys do anywhere: a map has no length, and
+ * no source owns it.
  */
 
 #include "configforge/cf_define.h"
@@ -22,7 +28,9 @@
 #include <string.h>
 
 cf_bool cfi_member_key(const char* key) {
-    return ((key != NULL) && (strchr(key, '*') != NULL)) ? CF_TRUE : CF_FALSE;
+    return ((key != NULL) && ((strchr(key, '*') != NULL) || (strchr(key, '<') != NULL)))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 #if CF_WITH_MEMBERS
@@ -65,8 +73,16 @@ static cf_bool segment_index(const char* key, size_t from, size_t to) {
     return CF_TRUE;
 }
 
-/* A "*" is a whole segment and neither the first nor the last; what is left
-   is a key with no index in it. */
+/* Whether key[from, to) is the word that stands for a name: "<name>". What is in
+   it is looked at as a key is. */
+static cf_bool segment_word(const char* key, size_t from, size_t to) {
+    return (((to - from) > 2u) && (key[from] == '<') && (key[to - 1u] == '>'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* A "*" is a whole segment and neither the first nor the last, a "<name>" one that
+   is not the first; what is left is a key with no index in it. */
 cf_bool cfi_member_key_valid(const char* key, size_t n) {
     char   plain[CF_KEY_MAX];
     size_t from = 0u;
@@ -86,23 +102,58 @@ cf_bool cfi_member_key_valid(const char* key, size_t n) {
                 return CF_FALSE;
             }
             plain[from] = 'x';
+        } else if ((from != 0u) && segment_word(key, from, to)) {
+            plain[from]    = 'x';
+            plain[to - 1u] = 'x';
+        } else {
+            /* a name */
         }
         from = to + 1u;
     }
     return cf_key_valid(plain, n);
 }
 
-/* `key` with each of its indices as "*", in `out`; its length, or 0 for one
-   that has none or does not fit, which no definition's does. */
-size_t cfi_member_pattern(const char* key, size_t n, char* out, size_t cap) {
-    size_t  from  = 0u;
-    size_t  k     = 0u;
-    cf_bool found = CF_FALSE;
+/* The list of tables or the map key[0, n). A list has what its length is, under
+   "<list>.count"; a map "<map>.<name>", and no type. */
+static const struct cf_list_projection* group_of(const cf_defset* ds, const char* key,
+                                                 size_t n) {
+    return cfi_lists_find(ds->tables, key, n);
+}
+
+static cf_bool is_map(const struct cf_list_projection* t) {
+    return ((t != NULL) && (t->count.type == CF_TYPE_NULL)) ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool has_maps(const cf_defset* ds) {
+    return ((ds->tables != NULL) && (ds->tables->maps != 0u)) ? CF_TRUE : CF_FALSE;
+}
+
+/* What the names of the map key[0, n) are written as, "<name>"; NULL where that is
+   none. */
+static const char* map_word(const cf_defset* ds, const char* key, size_t n) {
+    const struct cf_list_projection* t = group_of(ds, key, n);
+
+    return is_map(t) ? &t->count.key[t->keylen + 1u] : NULL;
+}
+
+/* `key` with each of its indices as "*" and each name in a map as its word, in
+   `out`; its length, or 0 for one that has none or does not fit, which no
+   definition's does. */
+size_t cfi_member_pattern(const cf_defset* ds, const char* key, size_t n, char* out,
+                          size_t cap) {
+    const cf_bool maps  = has_maps(ds);
+    size_t        from  = 0u;
+    size_t        k     = 0u;
+    cf_bool       found = CF_FALSE;
 
     while (from < n) {
-        const size_t  to    = segment_end(key, n, from);
-        const cf_bool index = segment_index(key, from, to);
-        const size_t  len   = (index != CF_FALSE) ? 1u : (to - from);
+        const size_t  to   = segment_end(key, n, from);
+        const char*   word = (maps && (from != 0u)) ? map_word(ds, out, k) : NULL;
+        const cf_bool index =
+            ((word == NULL) && segment_index(key, from, to)) ? CF_TRUE : CF_FALSE;
+        const size_t len = (word != NULL)        ? strlen(word)
+                           : (index != CF_FALSE) ? 1u
+                                                 : (to - from);
 
         if ((k + len + 2u) > cap) {
             return 0u;
@@ -114,6 +165,9 @@ size_t cfi_member_pattern(const char* key, size_t n, char* out, size_t cap) {
         if (index != CF_FALSE) {
             out[k] = '*';
             found  = CF_TRUE;
+        } else if (word != NULL) {
+            (void)memcpy(&out[k], word, len);
+            found = CF_TRUE;
         } else {
             (void)memcpy(&out[k], &key[from], len);
         }
@@ -124,10 +178,26 @@ size_t cfi_member_pattern(const char* key, size_t n, char* out, size_t cap) {
     return (found != CF_FALSE) ? k : 0u;
 }
 
-/* The list of tables key[0, n): what its length is, under "<list>.count". */
+/* The list of tables key[0, n), or NULL. */
 static const struct cf_list_projection* table_of(const cf_defset* ds, const char* list,
                                                  size_t n) {
-    return cfi_lists_find(ds->tables, list, n);
+    const struct cf_list_projection* t = group_of(ds, list, n);
+
+    return is_map(t) ? NULL : t;
+}
+
+/* Whether key[0, n) has the names that a user picks under it, "count" being one. */
+cf_bool cfi_member_map(const cf_defset* ds, const char* key, size_t n) {
+    char   pattern[CF_KEY_MAX];
+    size_t len;
+
+    if (!has_maps(ds)) {
+        return CF_FALSE;
+    }
+    len = cfi_member_pattern(ds, key, n, pattern, sizeof pattern);
+    return (map_word(ds, (len != 0u) ? pattern : key, (len != 0u) ? len : n) != NULL)
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
@@ -135,7 +205,7 @@ const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
     const struct cf_list_projection* t  = NULL;
     const char*                      as = key;
     const cf_def*                    d  = NULL;
-    const size_t len = cfi_member_pattern(key, n, pattern, sizeof pattern);
+    const size_t len = cfi_member_pattern(ds, key, n, pattern, sizeof pattern);
     size_t       k   = n;
 
     if (len != 0u) {
@@ -166,17 +236,25 @@ const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
  * ------------------------------------------------------------------ */
 
 const char* cfi_member_refused(const cf_def* d) {
-    const char* why = NULL;
+    const char*  why = NULL;
+    const size_t n   = strlen(d->key);
 
-    if (!cfi_member_key_valid(d->key, strlen(d->key))) {
-        why = "a '*' stands for the index of a table in a list: a whole segment, "
-              "after the list's key and before the member's";
+    if (!cfi_member_key_valid(d->key, n)) {
+        why = (strchr(d->key, '<') != NULL)
+                  ? "a '<name>' stands for a name that the user picks: a whole segment "
+                    "after the key of what is named"
+                  : "a '*' stands for the index of a table in a list: a whole segment, "
+                    "after the list's key and before the member's";
+    } else if ((d->key[n - 1u] == '>') &&
+               (d->has_default || ((d->flags & (unsigned)CF_REQUIRED) != 0u))) {
+        why = "a value of each name has no default and is not required, for no name is "
+              "known that lacks it";
     } else if (d->list_mode == CF_LIST_APPEND) {
         why = "a list in a table of a list replaces the one below it, and is not "
               "appended to it";
     } else if ((d->aliases != NULL) || (d->replaced_by != NULL) ||
                (d->migrate_from_key != NULL)) {
-        why = "a member of a table in a list has no alias and no other name";
+        why = "a key with a '*' or a '<name>' has no alias and no other name";
     } else {
         /* a member */
     }
@@ -193,10 +271,18 @@ static const struct cf_list_projection* table_measured(const cf_defset* ds,
 }
 
 /* Whether a definition may stand beside those of the elements of the list at
-   key[0, list): only one of the list's length may. */
-static cf_bool beside_elements(const cf_def* d, size_t list) {
-    const char* rest = &d->key[list];
+   key[0, list), where `word` is "*": only one of the list's length may. Of a map only
+   those of its own word do, for any other name is one that a user may pick. */
+static cf_bool beside_elements(const cf_def* d, size_t list, const char* word) {
+    const char*  rest = &d->key[list];
+    const size_t n    = segment_end(word, strlen(word), 0u);
 
+    if (word[0] == '<') {
+        return ((rest[0] == '.') && (strncmp(&rest[1], word, n) == 0) &&
+                ((rest[1u + n] == '.') || (rest[1u + n] == '\0')))
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
     return ((rest[0] == '.') && ((rest[1] == '*') || ((strcmp(rest, COUNT_TAIL) == 0) &&
                                                       (d->type == CF_TYPE_INT) &&
                                                       (d->list_mode == CF_LIST_NONE))))
@@ -212,10 +298,13 @@ cf_bool cfi_member_clash(const cf_defset* ds, const cf_def* d) {
 
     /* The lists there are, and this key at one or under it. */
     while (!clash && (ds->tables != NULL) && (from < n)) {
-        const size_t to = segment_end(key, n, from);
+        const size_t                     to = segment_end(key, n, from);
+        const struct cf_list_projection* t  = group_of(ds, key, to);
 
-        clash = ((table_of(ds, key, to) != NULL) && !beside_elements(d, to)) ? CF_TRUE
-                                                                             : CF_FALSE;
+        clash = ((t != NULL) &&
+                 !beside_elements(d, to, is_map(t) ? &t->count.key[to + 1u] : "*"))
+                    ? CF_TRUE
+                    : CF_FALSE;
         from  = to + 1u;
     }
     /* The lists this key makes, and the keys there are. */
@@ -223,7 +312,8 @@ cf_bool cfi_member_clash(const cf_defset* ds, const cf_def* d) {
     while (!clash && (from < n)) {
         const size_t to = segment_end(key, n, from);
 
-        if ((key[from] == '*') && (table_of(ds, key, from - 1u) == NULL)) {
+        if (((key[from] == '*') || (key[from] == '<')) &&
+            (group_of(ds, key, from - 1u) == NULL)) {
             size_t i;
 
             for (i = 0u; !clash && (i < ds->count); ++i) {
@@ -232,7 +322,7 @@ cf_bool cfi_member_clash(const cf_defset* ds, const cf_def* d) {
 
                 clash = ((strncmp(k, key, from - 1u) == 0) &&
                          ((k[from - 1u] == '\0') || (k[from - 1u] == '.')) &&
-                         !beside_elements(other, from - 1u))
+                         !beside_elements(other, from - 1u, &key[from]))
                             ? CF_TRUE
                             : CF_FALSE;
             }
@@ -255,6 +345,24 @@ cf_bool cfi_member_prefix_valid(const char* prefix, size_t n) {
     return cfi_member_key_valid(key, n + sizeof ".x" - 1u);
 }
 
+/* The map key[0, n), whose word ends at key[to]. */
+static cf_bool map_defined(cf_defset* ds, const char* key, size_t n, size_t to) {
+    struct cf_list_projection* t =
+        (struct cf_list_projection*)cf_arena_calloc(ds->arena, sizeof *t);
+    const char* named = cf_arena_dup(ds->arena, key, to);
+
+    if ((t == NULL) || (named == NULL)) {
+        return CF_FALSE;
+    }
+    cf_def_init(&t->count, CF_TYPE_NULL, named);
+    t->keylen = n;
+    if (!cfi_lists_add(ds->arena, &ds->tables, t)) {
+        return CF_FALSE;
+    }
+    ++ds->tables->maps;
+    return CF_TRUE;
+}
+
 cf_bool cfi_member_defined(cf_defset* ds, const char* key) {
     const size_t n    = strlen(key);
     size_t       from = 0u;
@@ -262,7 +370,12 @@ cf_bool cfi_member_defined(cf_defset* ds, const char* key) {
     while (from < n) {
         const size_t to = segment_end(key, n, from);
 
-        if ((key[from] == '*') && (table_of(ds, key, from - 1u) == NULL)) {
+        if ((key[from] == '<') && (group_of(ds, key, from - 1u) == NULL)) {
+            if (!map_defined(ds, key, from - 1u, to)) {
+                return CF_FALSE;
+            }
+        }
+        if ((key[from] == '*') && (group_of(ds, key, from - 1u) == NULL)) {
             const size_t               len = from - 1u;
             struct cf_list_projection* t =
                 (struct cf_list_projection*)cf_arena_calloc(ds->arena, sizeof *t);
@@ -291,8 +404,8 @@ cf_bool cfi_member_defined(cf_defset* ds, const char* key) {
  * Applying
  * ------------------------------------------------------------------ */
 
-/* The first definition under "<list>.*.", which is `n` bytes of `pattern`:
-   they follow one another when the set is sealed. */
+/* The first definition under "<list>.*." or "<map>.<name>.", which is `n` bytes of
+   `pattern`: they follow one another when the set is sealed. */
 static size_t members_from(const cf_defset* ds, const char* pattern, size_t n) {
     size_t lo = 0u;
     size_t hi = ds->sealed ? ds->count : 0u;
@@ -320,7 +433,7 @@ static const cf_def* member_next(const cf_defset* ds, const char* pattern, size_
         const cf_def* d = &ds->defs[*i];
 
         if (strncmp(d->key, pattern, n) == 0) {
-            if (strchr(&d->key[n], '*') == NULL) {
+            if (cfi_member_key(&d->key[n]) == CF_FALSE) {
                 found = d;
             }
         } else if (ds->sealed != CF_FALSE) {
@@ -334,7 +447,7 @@ static const cf_def* member_next(const cf_defset* ds, const char* pattern, size_
     return found;
 }
 
-/* An element of a contract's list, as a walk over the key space meets it:
+/* An element of a contract's list or map, as a walk over the key space meets it:
    key[0, end) is "<list>.<index>." and `pattern` the same with "*". */
 typedef struct member_at {
     const char*     key;
@@ -345,6 +458,7 @@ typedef struct member_at {
     size_t          end;
     char            pattern[CF_KEY_MAX];
     size_t          patlen;
+    cf_bool         named; /* in a map */
 } member_at;
 
 static cf_bool shares(const cf_entry* a, const char* key, size_t n) {
@@ -353,12 +467,20 @@ static cf_bool shares(const cf_entry* a, const char* key, size_t n) {
                : CF_FALSE;
 }
 
-/* The element that ends at key[to], when its list has a contract. */
+/* The element that ends at key[to], when its list or map has a contract. */
 static cf_bool element_at(const cf_defset* ds, member_at* m, size_t from, size_t to) {
-    m->patlen = cfi_member_pattern(m->key, to, m->pattern, sizeof m->pattern - 1u);
-    if ((m->patlen <= 2u) || (table_of(ds, m->pattern, m->patlen - 2u) == NULL)) {
+    size_t last;
+
+    m->patlen = cfi_member_pattern(ds, m->key, to, m->pattern, sizeof m->pattern - 1u);
+    last      = m->patlen;
+    while ((last > 0u) && (m->pattern[last - 1u] != '.')) {
+        --last;
+    }
+    if ((last < 2u) || ((m->pattern[last] != '*') && (m->pattern[last] != '<')) ||
+        (group_of(ds, m->pattern, last - 1u) == NULL)) {
         return CF_FALSE;
     }
+    m->named              = (m->pattern[last] == '<') ? CF_TRUE : CF_FALSE;
     m->pattern[m->patlen] = '.';
     ++m->patlen;
     m->pattern[m->patlen] = '\0';
@@ -371,14 +493,16 @@ static cf_bool element_at(const cf_defset* ds, member_at* m, size_t from, size_t
    of. The entries are in the order of their keys, so those of one element
    follow one another. */
 static cf_bool element_next(const cf_defset* ds, member_at* m) {
-    cf_bool found = CF_FALSE;
+    const cf_bool maps  = has_maps(ds);
+    cf_bool       found = CF_FALSE;
 
     while (!found && (m->from < m->keylen)) {
         const size_t from = m->from;
         const size_t to   = segment_end(m->key, m->keylen, from);
 
         m->from = to + 1u;
-        if ((from != 0u) && (to < m->keylen) && segment_index(m->key, from, to) &&
+        if ((from != 0u) && (to < m->keylen) &&
+            (maps || segment_index(m->key, from, to)) &&
             !shares(m->before, m->key, to + 1u)) {
             found = element_at(ds, m, from, to);
         }
@@ -409,10 +533,14 @@ cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e) {
     char   pattern[CF_KEY_MAX];
     size_t n;
 
+    if ((e->keylen <= COUNT_TAIL_LEN) || (memcmp(&e->key[e->keylen - COUNT_TAIL_LEN],
+                                                 COUNT_TAIL, COUNT_TAIL_LEN) != 0)) {
+        return CF_FALSE;
+    }
     if (table_measured(ds, e->key, e->keylen) != NULL) {
         return CF_TRUE;
     }
-    n = cfi_member_pattern(e->key, e->keylen, pattern, sizeof pattern);
+    n = cfi_member_pattern(ds, e->key, e->keylen, pattern, sizeof pattern);
     return ((n != 0u) && (table_measured(ds, pattern, n) != NULL)) ? CF_TRUE : CF_FALSE;
 }
 
@@ -690,9 +818,10 @@ static cf_bool is_below(const cf_candidate* c, const cf_candidate* list) {
 
 /* What of `e` is not of the list whose settled length is `list`, or of any when that
    is NULL: what a source under the list's says, or a default for an element of a
-   list that nothing is left of. */
+   list or a map that nothing is left of. `why` is what explain() says of it. */
 static void drop_others(const cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
-                        const cf_candidate* list, const cfi_names* names) {
+                        const cf_candidate* list, const char* why,
+                        const cfi_names* names) {
     cf_candidate* c;
     cf_bool       dropped = CF_FALSE;
 
@@ -701,14 +830,64 @@ static void drop_others(const cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
             (((list != NULL) && is_below(c, list)) ||
              ((list == NULL) && ((c->flags & (unsigned)CF_CAND_DEFAULT) != 0u)))) {
             c->outcome = CF_OUT_TRUNCATED;
-            c->reason  = (list != NULL) ? "of a list that a source above it replaces"
-                                        : "of a list that has no length";
+            c->reason  = why;
             dropped    = CF_TRUE;
         }
     }
     if (dropped != CF_FALSE) {
         cfi_entry_choose(e, cf_defset_find(ds, e->key, e->keylen), names,
                          cf_ks_arena(ks));
+    }
+}
+
+/* Whether a source has a value under key[0, n), "<map>.<name>.": one of a list that
+   is replaced, or that its policy refuses, is none, and a value that is refused for
+   itself is one. */
+static cf_bool name_given(const cf_keyspace* ks, const char* key, size_t n) {
+    size_t          k     = cf_ks_lower_bound(ks, key, n);
+    const cf_entry* e     = cf_ks_at(ks, k);
+    cf_bool         given = CF_FALSE;
+
+    while (!given && shares(e, key, n)) {
+        const cf_candidate* c;
+
+        for (c = e->chain; c != NULL; c = c->next) {
+            if (((c->flags & (unsigned)CF_CAND_DEFAULT) == 0u) &&
+                (c->outcome != CF_OUT_TRUNCATED) &&
+                ((c->outcome != CF_OUT_REJECTED) || (CF_CAND_REFUSAL(c) != 0u))) {
+                given = CF_TRUE;
+            }
+        }
+        ++k;
+        e = cf_ks_at(ks, k);
+    }
+    return given;
+}
+
+/* The defaults of the names that no source has after all. */
+static void names_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names) {
+    const cf_entry* before = NULL;
+    member_at       m;
+    size_t          i;
+
+    for (i = 0u; i < cf_ks_count(ks); ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+
+        element_start(&m, e, before);
+        while (element_next(ds, &m) != CF_FALSE) {
+            if (m.named && !name_given(ks, e->key, m.end)) {
+                size_t    k     = i;
+                cf_entry* under = cf_ks_at_mut(ks, k);
+
+                while (shares(under, e->key, m.end) != CF_FALSE) {
+                    drop_others(ks, ds, under, NULL, "of a name that no source has",
+                                names);
+                    ++k;
+                    under = cf_ks_at_mut(ks, k);
+                }
+            }
+        }
+        before = e;
     }
 }
 
@@ -734,12 +913,19 @@ void cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* name
 
             while (shares(e, length->key, n) != CF_FALSE) {
                 if ((e->keylen > n) && cf_is_digit((unsigned char)e->key[n])) {
-                    drop_others(ks, ds, e, length->selected, names);
+                    drop_others(ks, ds, e, length->selected,
+                                (length->selected != NULL)
+                                    ? "of a list that a source above it replaces"
+                                    : "of a list that has no length",
+                                names);
                 }
                 ++k;
                 e = cf_ks_at_mut(ks, k);
             }
         }
+    }
+    if (has_maps(ds) != CF_FALSE) {
+        names_own(ks, ds, names);
     }
 }
 
@@ -761,6 +947,46 @@ static cf_bool member_missed(const cf_keyspace* ks, const member_at* m, const cf
                               d->key, EMPTY_TABLES_MAX);
 }
 
+/* The list d, `key` here, has the elements its length says; its length, if any, is
+ *length. */
+static cf_bool list_whole(const cf_keyspace* ks, const cf_def* d, const char* key,
+                          const cf_entry** length, cf_apply_report* report,
+                          cf_error* err) {
+    char         name[CF_KEY_MAX];
+    cf_def       here         = *d;
+    cf_bool      default_used = CF_FALSE;
+    cf_bool      ok           = CF_TRUE;
+    const size_t n            = cf_fmt(name, sizeof name, "%s.count", key);
+
+    here.key = key;
+    *length  = cf_ks_find(ks, name, (n < sizeof name) ? n : 0u);
+    if ((n < sizeof name) && !cfi_entry_failed(*length)) {
+        ok = cfi_list_whole(ks, &here, *length, &default_used, err);
+    }
+    report->defaults_used += default_used ? 1u : 0u;
+    return ok;
+}
+
+/* The list that a map has under each name, "labels.<name>": the element is it. */
+static cf_bool named_whole(const cf_keyspace* ks, const cf_defset* ds,
+                           const member_at* m, cf_apply_report* report,
+                           cfi_errors* errors, cf_error* err) {
+    const cf_def* d =
+        m->named ? cfi_defset_exact(ds, m->pattern, m->patlen - 1u) : NULL;
+    const cf_entry* length;
+    char            key[CF_KEY_MAX];
+
+    if ((d == NULL) || (d->list_mode == CF_LIST_NONE) || (m->end > sizeof key)) {
+        return CF_TRUE;
+    }
+    (void)memcpy(key, m->key, m->end - 1u);
+    key[m->end - 1u] = '\0';
+    return (list_whole(ks, d, key, &length, report, err) ||
+            cfi_errors_keep(errors, err))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* What is asked of the members of one element when all of them are read: a
    required one has a value, and a list has the elements its length says. */
 static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
@@ -779,17 +1005,8 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
         if (n == 0u) {
             /* too long for a key */
         } else if (d->list_mode != CF_LIST_NONE) {
-            char    length[CF_KEY_MAX];
-            cf_def  here         = *d;
-            cf_bool default_used = CF_FALSE;
-
-            here.key = key;
-            n        = cf_fmt(length, sizeof length, "%s.count", key);
-            e        = cf_ks_find(ks, length, (n < sizeof length) ? n : 0u);
-            if ((n < sizeof length) && !cfi_entry_failed(e)) {
-                ok = cfi_list_whole(ks, &here, e, &default_used, err);
-            }
-            report->defaults_used += default_used ? 1u : 0u;
+            n += COUNT_TAIL_LEN;
+            ok = list_whole(ks, d, key, &e, report, err);
         } else {
             e = cf_ks_find(ks, key, n);
         }
@@ -880,8 +1097,9 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool op
         }
         element_start(&m, e, before);
         while (element_next(ds, &m) != CF_FALSE) {
-            if ((!shares(before, e->key, m.list + 1u) &&
+            if ((!m.named && !shares(before, e->key, m.list + 1u) &&
                  !table_unmeasured(ks, &m, e, errors, err)) ||
+                !named_whole(ks, ds, &m, report, errors, err) ||
                 !element_whole(ks, ds, &m, open, e->selected->at, report, errors,
                                err)) {
                 return CF_FALSE;
@@ -906,7 +1124,7 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool op
 
 cf_bool cfi_members_here(const char* key, cf_error* err) {
     return cf_error_set(err, CF_E_CAPABILITY, key, NULL,
-                        "'%s': a contract for the tables of a list needs "
+                        "'%s': a contract for the tables of a list or a map needs "
                         "CF_WITH_MEMBERS, and this build has it off",
                         key);
 }
@@ -919,7 +1137,16 @@ cf_bool cfi_member_key_valid(const char* key, size_t n) {
     return CF_FALSE;
 }
 
-size_t cfi_member_pattern(const char* key, size_t n, char* out, size_t cap) {
+cf_bool cfi_member_map(const cf_defset* ds, const char* key, size_t n) {
+    (void)ds;
+    (void)key;
+    (void)n;
+    return CF_FALSE;
+}
+
+size_t cfi_member_pattern(const cf_defset* ds, const char* key, size_t n, char* out,
+                          size_t cap) {
+    (void)ds;
     (void)key;
     (void)n;
     (void)out;

@@ -2153,6 +2153,74 @@ static cf_bool sw_member(const swalk* w, const snode* p, char* key, size_t n,
     return ok;
 }
 
+static cf_bool sw_word(const char* p, size_t n) {
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        if ((p[i] == '\0') ||
+            (strchr("abcdefghijklmnopqrstuvwxyz0123456789_", p[i]) == NULL)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* What a table has under every name that `s`, its schema, does not know: `extra` is
+   a schema of it, and the definitions are under "<key>.<name>" (D-290). */
+static cf_bool sw_names(const swalk* w, const snode* s, const snode* extra, char* key,
+                        size_t klen, int depth) {
+    const snode* const    props = sn_child(s, "properties");
+    const snode* const    said  = sn_child(s, "x-name");
+    const sw_frame* const top   = w->refs->top;
+    sw_terms* const       outer = w->refs->wanted;
+    const char*           word  = "name";
+    size_t                n     = 4u;
+    const snode*          part;
+    cf_bool               ok;
+
+    if (said != NULL) {
+        const cf_bool text =
+            ((said->kind == SN_SCALAR) && (said->value.type == CF_TYPE_TEXT))
+                ? CF_TRUE
+                : CF_FALSE;
+
+        word = text ? said->value.u.t.p : "";
+        n    = text ? said->value.u.t.n : 0u;
+        if ((n == 0u) || !sw_word(word, n)) {
+            return sw_fail(w, said, "x-name is a word of a to z, 0 to 9 and _", NULL,
+                           0);
+        }
+    }
+    if (klen == 0u) {
+        return sw_fail(w, extra,
+                       "gives names of the user's at the top level, where a definition "
+                       "has none",
+                       NULL, 0);
+    }
+    if ((props != NULL) && (props->first != NULL)) {
+        return sw_fail(w, extra,
+                       "gives names of the user's beside properties, which a "
+                       "definition cannot tell apart",
+                       NULL, 0);
+    }
+    if ((klen + n + sizeof ".<>") > (size_t)CF_KEY_MAX) {
+        return sw_fail(w, extra, "makes a key longer than CF_KEY_MAX", NULL, 0);
+    }
+    part = sw_property_part(w, extra, NULL);
+    if (part == NULL) {
+        return CF_FALSE;
+    }
+    (void)memcpy(&key[klen], ".<", 2u);
+    (void)memcpy(&key[klen + 2u], word, n);
+    (void)memcpy(&key[klen + 2u + n], ">", 2u);
+    w->refs->wanted = NULL; /* a name is there, and asks for itself */
+    ok              = sw_member(w, part, key, klen + n + 3u, CF_FALSE, depth);
+    w->refs->wanted = outer;
+    w->refs->top    = top;
+    key[klen]       = '\0';
+    return ok;
+}
+
 /* The default of a table is one of its keys': each name of it is a property. */
 static cf_bool sw_table_default(const swalk* w, const snode* dflt, const snode* props) {
     const snode* v;
@@ -2171,21 +2239,14 @@ static cf_bool sw_table_default(const swalk* w, const snode* dflt, const snode* 
 
 static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                          int depth) {
-    static const char* const k_root[] = {"$schema",
-                                         "$id",
-                                         "$defs",
-                                         "definitions",
-                                         "type",
-                                         "properties",
-                                         "required",
-                                         "additionalProperties",
-                                         "dependentRequired",
-                                         "if",
-                                         "then",
-                                         "oneOf",
-                                         "not",
-                                         "allOf",
-                                         "x-configforge-atleast",
+    static const char* const k_root[] = {"$schema",  "$id",
+                                         "$defs",    "definitions",
+                                         "type",     "properties",
+                                         "required", "additionalProperties",
+                                         "x-name",   "dependentRequired",
+                                         "if",       "then",
+                                         "oneOf",    "not",
+                                         "allOf",    "x-configforge-atleast",
                                          NULL};
     static const char* const k_obj[]  = {"$defs",
                                          "definitions",
@@ -2194,6 +2255,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                                          "properties",
                                          "required",
                                          "additionalProperties",
+                                         "x-name",
                                          "deprecated",
                                          "dependentRequired",
                                          "if",
@@ -2238,11 +2300,17 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                 !cf_defset_open(w->ds, key, w->err)) {
                 return CF_FALSE;
             }
-        } else {
-            return sw_fail(w, extra,
-                           "additionalProperties is true or false here; a schema for "
-                           "the keys a definition does not name is not read",
+        } else if (extra->kind != SN_OBJECT) {
+            return sw_fail(w, extra, "additionalProperties is true, false or a schema",
                            NULL, 0);
+        } else if (extra->first == NULL) { /* any value, as true is */
+            if ((klen > 0u) && !cf_defset_open(w->ds, key, w->err)) {
+                return CF_FALSE;
+            }
+        } else if (!sw_names(w, s, extra, key, klen, depth)) {
+            return CF_FALSE;
+        } else {
+            /* read */
         }
     }
     if ((props != NULL) && (props->kind != SN_OBJECT)) {
@@ -2270,6 +2338,12 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             return sw_fail(w, p,
                            "has a '*' in its name, which stands for the index of a "
                            "table in a list",
+                           p->name, p->nlen);
+        }
+        if ((p->nlen != 0u) && (memchr(p->name, '<', p->nlen) != NULL)) {
+            return sw_fail(w, p,
+                           "has a '<' in its name, which stands for a name that the "
+                           "user picks",
                            p->name, p->nlen);
         }
         if (klen > 0u) {

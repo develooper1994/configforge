@@ -22,6 +22,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_env_name`: an environment variable of a chosen name, `PORT` or `DATABASE_URL`, gives a key beside the name made from the key; `x-env` in a schema, `CF_FIELD_ENV` in a table of fields, and a call in every binding (D-285)
 - A contract's JSON Schema names parts of itself with `$ref`, and `anyOf` of something and `null` is optional, so that the schemas pydantic and schemars write are read (D-289)
 - `cf_def.step` and `CF_UNIQUE`: a whole number is a multiple of another, and a list has no value twice; in every binding, and `multipleOf` and `uniqueItems` of a schema (D-289)
+- A definition of `server.<name>.host` holds under every name that a user gives, `[server.alpha]` and `[server.beta]`, with its type, default and whether it is required; `additionalProperties` with a schema says the same (D-290)
 - `CF_REL_AT_MOST_ONE`: of several keys one is given or none; in a JSON Schema a `not` of two keys (D-286)
 
 ### Changed

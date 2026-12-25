@@ -54,6 +54,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - A renamed key keeps working ([Guide](Guide.md#3-a-contract), 0.4); its value can be converted, or split over new keys (2.1)
 - A check of the program's own on a value ([Guide](Guide.md#3-a-contract), 2.6)
 - A contract for the tables of a list, `upstream.*.host` ([Guide](Guide.md#a-list-of-tables), 2.6)
+- A contract for tables whose names the user picks, `server.<name>.host` (**2.8**) ([Guide](Guide.md#tables-whose-names-the-user-picks))
 - Names that are no keys, made into keys when a source asks for it ([Guide](Guide.md#a-file-with-names-that-are-no-keys), 2.6)
 - Numbers with more digits than a `double`, kept as text on request ([Guide](Guide.md#numbers-beyond-double), 2.1)
 

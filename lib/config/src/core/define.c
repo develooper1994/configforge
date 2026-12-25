@@ -363,7 +363,8 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     return CF_TRUE;
 }
 
-static cf_bool def_check(const cf_def* d, cf_error* err) {
+/* *member: whether the key is of a table in a list or a map. */
+static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
     size_t  klen;
     size_t  i;
     cf_bool migration_ok = CF_TRUE;
@@ -384,7 +385,8 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         if (!cfi_members_here(d->key, err)) {
             return CF_FALSE;
         }
-        why = cfi_member_refused(d);
+        *member = CF_TRUE;
+        why     = cfi_member_refused(d);
         if (why != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL, "'%s': %s", d->key,
                                 why);
@@ -650,7 +652,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     const char* key;
     size_t      i;
     cf_bool     copied = CF_TRUE;
-    cf_bool     member;
+    cf_bool     member = CF_FALSE;
     cf_def*     kept;
     cf_def      normalized;
     size_t      bytes;
@@ -691,7 +693,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         normalized.migrate_user = NULL;
     }
     d = &normalized;
-    if (!def_check(d, err)) {
+    if (!def_check(d, &member, err)) {
         return CF_FALSE;
     }
     klen = strlen(d->key);
@@ -757,11 +759,11 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
     }
-    member = cfi_member_key(d->key);
     if (((ds->tables != NULL) || member) && cfi_member_clash(ds, d)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': a list of tables has its elements under its key "
-                            "and their number, .count, and nothing else",
+                            "and their number, .count, a map the names that a user "
+                            "picks, and neither has another key beside them",
                             d->key);
     }
     if ((ds->count == ds->capacity) && !defset_grow(ds)) {
@@ -1026,7 +1028,8 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
         if (!cfi_member_prefix_valid(prefix, strlen(prefix)) ||
             cfi_member_clash(ds, &as)) {
             return cf_error_set(err, CF_E_DEFINITION, prefix, NULL,
-                                "'%s' does not open the tables of a list", prefix);
+                                "'%s' does not open the tables of a list or a map",
+                                prefix);
         }
         if (!cfi_member_defined(ds, prefix)) {
             return cf_error_set(err, CF_E_MEMORY, prefix, NULL,
@@ -1064,9 +1067,10 @@ static cf_bool open_over(const char* prefix, const char* key, size_t keylen) {
 }
 
 /* Under "upstream.*", which opens the tables of a list. */
-static cf_bool open_over_tables(const char* prefix, const char* key, size_t keylen) {
+static cf_bool open_over_tables(const cf_defset* ds, const char* prefix,
+                                const char* key, size_t keylen) {
     char         pattern[CF_KEY_MAX];
-    const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
+    const size_t n = cfi_member_pattern(ds, key, keylen, pattern, sizeof pattern);
 
     return open_over(prefix, pattern, n);
 }
@@ -1081,7 +1085,7 @@ cf_bool cf_defset_is_open(const cf_defset* ds, const char* key, size_t keylen) {
         const char* p = ds->open_prefixes[i];
 
         if (open_over(p, key, keylen) ||
-            (cfi_member_key(p) && open_over_tables(p, key, keylen))) {
+            (cfi_member_key(p) && open_over_tables(ds, p, key, keylen))) {
             return CF_TRUE;
         }
     }
@@ -1319,7 +1323,7 @@ const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen
 
     if ((p == NULL) && (ds != NULL) && (key != NULL) && (ds->tables != NULL)) {
         char         pattern[CF_KEY_MAX];
-        const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
+        const size_t n = cfi_member_pattern(ds, key, keylen, pattern, sizeof pattern);
 
         p = (n != 0u) ? defset_list_projection(ds, pattern, n) : NULL;
     }
@@ -1428,7 +1432,7 @@ static size_t nearest_cutoff(size_t keylen) {
 static const char* members_as_defined(const cf_defset* ds, const char* key, size_t* n,
                                       char* buf, size_t cap) {
     const size_t len =
-        (ds->tables != NULL) ? cfi_member_pattern(key, *n, buf, cap) : 0u;
+        (ds->tables != NULL) ? cfi_member_pattern(ds, key, *n, buf, cap) : 0u;
 
     if (len == 0u) {
         return key;

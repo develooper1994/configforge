@@ -983,6 +983,7 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         const char*   bestkey = NULL;
         size_t        bestn   = 0;
         const char*   tables;
+        cf_bool       map;
         const cf_def* leaf   = NULL;
         size_t        leafi  = 0;
         cf_bool       below  = CF_FALSE;
@@ -1039,11 +1040,23 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         }
 
         tables = below ? schema_tables(s, bestkey, clen, &opened) : NULL;
+        /* "<name>", which nothing stands beside: what each name has (D-290) */
+        map = (best[0] == '<') ? CF_TRUE : CF_FALSE;
 
-        cf_sink_puts(out, first ? "\n" : ",\n");
-        schema_indent(out, depth + 2);
-        cf_sink_json_string(out, best, bestn);
-        cf_sink_puts(out, ": ");
+        if (map) {
+            cf_sink_puts(out, "},\n");
+            schema_indent(out, depth + 1);
+            cf_sink_puts(out, "\"x-name\": ");
+            cf_sink_json_string(out, best + 1, bestn - 2u);
+            cf_sink_puts(out, ",\n");
+            schema_indent(out, depth + 1);
+            cf_sink_puts(out, "\"additionalProperties\": ");
+        } else {
+            cf_sink_puts(out, first ? "\n" : ",\n");
+            schema_indent(out, depth + 2);
+            cf_sink_json_string(out, best, bestn);
+            cf_sink_puts(out, ": ");
+        }
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
         } else if (tables != NULL) {
@@ -1062,6 +1075,9 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
             cf_sink_puts(out, "\n");
             schema_indent(out, depth + 2);
             cf_sink_puts(out, "}");
+        }
+        if (map) {
+            return;
         }
         first   = CF_FALSE;
         last    = best;

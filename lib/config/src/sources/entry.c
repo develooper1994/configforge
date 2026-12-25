@@ -63,7 +63,7 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
         size_t        n;
         size_t        m;
 
-        if (cfi_member_key(d->key) != CF_FALSE) {
+        if ((ds->tables != NULL) && cfi_member_key(d->key)) {
             continue; /* an element is named with its index, and "__" */
         }
         n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,

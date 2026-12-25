@@ -990,22 +990,19 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
 
 static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report* rep,
                           cfi_errors* errors, cf_error* err, cf_bool predicted) {
-    expand_ctx* x = (expand_ctx*)cf_arena_calloc(ks->arena, sizeof *x);
-    size_t      i;
+    expand_ctx x; /* once in a call: a device's buffer has no room to give */
+    size_t     i;
 
-    if (x == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
-                            "no room to replace references");
-    }
-    x->ks        = ks;
-    x->ds        = ds;
-    x->rep       = rep;
-    x->errors    = errors;
-    x->err       = err;
-    x->predicted = predicted;
+    (void)memset(&x, 0, sizeof x);
+    x.ks        = ks;
+    x.ds        = ds;
+    x.rep       = rep;
+    x.errors    = errors;
+    x.err       = err;
+    x.predicted = predicted;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry* e = cf_ks_at_mut(ks, i);
-        if ((e != NULL) && !cfi_entry_failed(e) && !expand_entry(x, e, 0)) {
+        if ((e != NULL) && !cfi_entry_failed(e) && !expand_entry(&x, e, 0)) {
             /* No error: a key it needs had one. */
             if ((err == NULL) ||
                 ((err->code != CF_OK) && !cfi_errors_keep(errors, err))) {
@@ -1276,6 +1273,9 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
     size_t        i;
     size_t        n;
 
+    if ((ds->tables != NULL) && cfi_member_map(ds, length->key, plen)) {
+        return; /* a name that a user picked, and not a length */
+    }
     while (last < cf_ks_count(ks)) {
         const cf_entry* m = cf_ks_at(ks, last);
         if ((m->keylen <= plen) || (memcmp(m->key, length->key, plen + 1u) != 0)) {
@@ -1739,6 +1739,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             /* A typo of a secret's name is kept as that secret (D-84). */
             if (nsecrets == (size_t)-1) {
                 nsecrets = cfi_defset_secrets(ds, cf_ks_arena(ks), &secrets);
+                if ((nsecrets != 0u) && (secrets == NULL)) {
+                    return cf_error_set(err, CF_E_MEMORY, e->key, NULL,
+                                        "no room to look for a secret's name");
+                }
             }
             if ((nsecrets != 0u) &&
                 (cfi_defset_nearest_secret(ds, secrets, nsecrets, e->key, e->keylen) !=
@@ -1866,7 +1870,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         const cf_def*   d            = &ds->defs[i];
         const cf_entry* e            = cfi_ks_near(ks, d->key, strlen(d->key), &walk);
         cf_bool         list_default = CF_FALSE;
-        if (cfi_member_key(d->key) != CF_FALSE) {
+        if ((ds->tables != NULL) && cfi_member_key(d->key)) {
             continue; /* asked of each element, below */
         }
         if (d->list_mode != CF_LIST_NONE) {

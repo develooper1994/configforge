@@ -1360,7 +1360,7 @@ The order and its reasons are in [Layout](plan/Layout.md).
 * ✅ **A text in a contract has a format** (Y-66).
 * ✅ **`$ref`, `uniqueItems` and `multipleOf` in a contract**
   ([Y-67](plan/Y-asked.md#y-67)).
-* ⬜ **A contract for tables whose names the user picks**
+* ✅ **A contract for tables whose names the user picks**
   ([Y-68](plan/Y-asked.md#y-68)).
 * ✅ **Whole libraries compared** (P-18a,
   P-18b).

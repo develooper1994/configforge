@@ -50,7 +50,7 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
         if ((d == NULL) || !d->has_default) {
             continue;
         }
-        if (cfi_member_key(d->key) != CF_FALSE) {
+        if ((ds->tables != NULL) && cfi_member_key(d->key)) {
             size_t j;
 
             for (j = 0; j < d->list_default_count; ++j) {

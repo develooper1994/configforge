@@ -68,6 +68,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
   * Tables of two sources with one name are one table, member by member, as any keys are: a name says which is which, where an index does not. So there is no length and no owner, which is the difference from D-270.
   * A name is one segment. A definition beside the names (`server.default.port`) is refused, as beside a list's tables. A map in a list's table and a list in a map's table are allowed.
   * `labels.<name>`, at the end of a key, is a value of each name; it has no default and is not required, for no name is known that lacks it.
+  * Found in the work: a value that a policy refuses, or one of a list that is replaced, makes no name.
   * In a schema it is `additionalProperties` with a schema in it, read and written; `x-name` keeps the word.
   * The generators show one table, commented out, as for a list's. A program's struct for it is Y-69.
   * In a build without `CF_WITH_MEMBERS` it is refused as `*` is.

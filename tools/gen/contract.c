@@ -481,13 +481,16 @@ static void gen_unit_comment(FILE* out, const cf_unit* unit, const char* start,
 }
 
 /* A definition's key for the compiler's check, whose rule is a key's: with an
-   index where a member of a list's tables has its `*`. */
+   index where a member of a list's tables has its `*`, and a name for a
+   `<name>`. */
 static void c_checked_key(FILE* out, const char* key) {
     char   checked[CF_KEY_MAX];
     size_t i;
 
     for (i = 0; key[i] != '\0' && i + 1u < sizeof checked; ++i) {
-        checked[i] = (char)((key[i] == '*') ? '0' : key[i]);
+        const cf_bool angle = (key[i] == '<' || key[i] == '>') ? CF_TRUE : CF_FALSE;
+
+        checked[i] = (char)((key[i] == '*') ? '0' : (angle ? 'x' : key[i]));
     }
     checked[i] = '\0';
     c_text(out, checked);
@@ -1384,6 +1387,21 @@ static const char* cx_type(cf_type t) {
     }
 }
 
+/* Whether a key is under a name that the user picks, "server.<name>.host": a
+   program reads it by its key, and no struct has it (Y-69). */
+static cf_bool gen_named(const char* key) {
+    return (strchr(key, '<') != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+/* What is said of a key without a field: why it has none. */
+static void gen_unread(FILE* out, const char* key, const char* lang) {
+    if (gen_named(key)) {
+        fprintf(out, "%s: under a name that the user picks, read by its key", key);
+    } else {
+        fprintf(out, "%s: a type %s does not read", key, lang);
+    }
+}
+
 /* The struct under a key's top segment, made at its first key. */
 static size_t cx_table_of(cx_model* m, const char* key, size_t top_n, size_t index) {
     const size_t t  = m->tables_n++;
@@ -1489,6 +1507,9 @@ static void cx_in_lists(cx_model* m, size_t i) {
 
     k->list  = CX_TOP;
     k->outer = CX_TOP;
+    if (gen_named(key)) {
+        return;
+    }
     if (strcmp(m->lang->name, "python") == 0) {
         cx_in_tree(m, i);
         return;
@@ -1581,7 +1602,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
         cx_in_lists(m, i);
         gen_ident(k->full, key, strlen(key), m->lang);
         gen_ident(k->field, k->rest, strlen(k->rest), m->lang);
-        if (cx_type(k->def->type) == NULL) {
+        if (cx_type(k->def->type) == NULL || gen_named(key)) {
             k->skip = 2;
         } else if (strcmp(m->lang->name, "python") == 0) {
             /* cx_in_tree() has said it */
@@ -1815,7 +1836,9 @@ static void cx_member(FILE* out, const cx_key* k) {
     const char* type = cx_type(k->def->type);
 
     if (k->skip == 2) {
-        fprintf(out, "    /* %s: a type C++ does not read */\n", k->rest);
+        fputs("    /* ", out);
+        gen_unread(out, k->rest, "C++");
+        fputs(" */\n", out);
         return;
     }
     if (k->def->list_mode != CF_LIST_NONE) {
@@ -2414,7 +2437,9 @@ static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
 
         k->def   = cf_defset_at(ds, i);
         k->outer = CX_TOP;
-        if (strchr(k->def->key, '*') != NULL) {
+        if (gen_named(k->def->key)) {
+            k->skip = 2;
+        } else if (strchr(k->def->key, '*') != NULL) {
             gt_node* root;
 
             k->skip     = 3;
@@ -2566,7 +2591,9 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n, const char* name) {
             fprintf(out, "// %s: a real, which a Key does not have; %s has it\n",
                     k->def->key, name);
         } else if (k->skip == 2) {
-            fprintf(out, "// %s: a type Rust does not read\n", k->def->key);
+            fputs("// ", out);
+            gen_unread(out, k->def->key, "Rust");
+            fputc('\n', out);
         } else {
             fprintf(out, "pub const %s: Key<%s> = Key::new(", k->constant,
                     rs_type(k->def->type));
@@ -3077,7 +3104,9 @@ static void py_member(FILE* out, const cx_key* k) {
         return;
     }
     if (k->skip == 2) {
-        fprintf(out, "    # %s: a type Python does not read\n", k->rest);
+        fputs("    # ", out);
+        gen_unread(out, k->rest, "Python");
+        fputc('\n', out);
         return;
     }
     fprintf(out, "    %s: %s = cf.setting(", k->field, py_type(d->type));

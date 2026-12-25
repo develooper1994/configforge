@@ -330,7 +330,7 @@ static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
     const cf_entry* e;
     char            key[CF_KEY_MAX + sizeof ".count"];
 
-    if (strchr(d->key, '*') != NULL) { /* in any table of the list */
+    if (strpbrk(d->key, "*<") != NULL) { /* in any table of the list or map */
         const cf_keyspace* ks = cf_keys(c);
         size_t             i;
 
@@ -388,7 +388,7 @@ static int build_check_open(const build_args* a, const cf_config* c,
         }
         /* A member is asked of the tables there are, when it is read. */
         if (!open && !has && (d->flags & CF_REQUIRED) != 0 &&
-            strchr(d->key, '*') == NULL) {
+            strpbrk(d->key, "*<") == NULL) {
             char   names[128] = "none"; /* all eight take 74 */
             char   text[CF_MESSAGE_MAX];
             size_t n = 0;

@@ -83,6 +83,7 @@ set(CF_UNIT_TESTS
     test_interpolate
     test_rename
     test_check
+    test_maps
     test_members
     test_migrate
     test_null

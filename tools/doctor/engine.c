@@ -1756,12 +1756,12 @@ static cf_bool contract_has(const cf_defset* ds, const rkey* k) {
 
 /* Whether a report of this contract always has the key: a report leaves out what
    nothing set, which a required key and one with a default never are. A key of a
-   list's tables is there as often as the list has tables, and a deprecated one is
-   meant to go. */
+   list's or a map's tables is there as often as there are tables, and a deprecated one
+   is meant to go. */
 static cf_bool contract_wants(const cf_def* def) {
     return ((def->flags & (unsigned)CF_REQUIRED) != 0u || def->has_default) &&
                    (def->flags & (unsigned)CF_DEPRECATED) == 0u &&
-                   strchr(def->key, '*') == NULL
+                   strpbrk(def->key, "*<") == NULL
                ? CF_TRUE
                : CF_FALSE;
 }

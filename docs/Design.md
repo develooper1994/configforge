@@ -2107,7 +2107,7 @@ CF_WITH_DOCEDIT    ON     a document changed in its own bytes: cf_docedit; needs
 CF_WITH_SCHEMA     ON     a JSON Schema read as the contract; needs CF_WITH_JSON
 CF_WITH_INCLUDE    ON     include, import and expressions in a document (CF_EXT_*, .cfx. files)
 CF_WITH_LIVE       ON     reloading a configuration: cf_live
-CF_WITH_MEMBERS    ON     a contract for the tables of a list: a definition of "hosts.*.name"
+CF_WITH_MEMBERS    ON     a contract for the tables of a list or a map: "hosts.*.name", "server.<name>.port"
 CF_WITH_STREAM     ON     documents read a window at a time; without it a stream is read whole
 CF_WITH_LAZY       ON     a few values of a large JSON or CBOR document: cf_lazy
 CF_WITH_IMAGE      ON     the binary snapshot image, writer and reader

@@ -895,6 +895,52 @@ In C the list is empty when no source gives it, and required with
 required unless it is said to be empty by itself: `cf::own`,
 `field(default_factory=list)`, `=> vec![]`, `optional`, `= []`.
 
+### Tables whose names the user picks
+
+Where the user names the tables, a word in angle brackets stands for the name (2.8,
+D-290):
+
+```c
+cf_builder_text(b, "server.<name>.host", NULL, CF_REQUIRED);
+cf_builder_int (b, "server.<name>.port", 80, 1, 65535, 0);
+```
+
+```toml
+[server.alpha]
+host = "10.0.0.1"
+
+[server.beta]
+host = "10.0.0.2"
+port = 8080
+```
+
+`cf_get_int(cfg, "server.alpha.port", 0)` is 80, and a table without a host is
+refused as `'server.beta.host' is required`. The word is what the usage shows,
+`--server.<name>.port`; any will do, the same for the whole map. A map that nobody
+gives asks nothing.
+
+A name says which table is meant, so two sources that have `server.alpha` give one
+table, each the members that it has: `--server.alpha.port=9` changes one. No
+definition stands beside the names, as `server.default.port` would, since a user may
+pick that name. A list may be in such a table and a map in a list's,
+`upstream.*.limit.<user>.max`, and `labels.<name>` is a value of each name.
+
+The program asks for the names:
+
+```c
+cf_iter it;
+
+if (cf_iter_children(&it, cfg, "server")) {
+    while (cf_iter_next(&it)) {
+        /* it.name, of it.namelen bytes: alpha, then beta */
+    }
+}
+```
+
+In a schema the map is an object whose `additionalProperties` is the schema of what
+each name has, which is what pydantic writes of a `dict[str, Server]`. `x-name`
+beside it says the word where it is not `name`.
+
 ### Which keys the program reads
 
 `cf_builder_track_reads(b)` makes the configuration record each key the
@@ -3108,7 +3154,7 @@ For such a target:
   options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),
   `CF_WITH_SCHEMA` (a JSON Schema as the contract), `CF_WITH_INCLUDE`
   (`$include`, `$import` and expressions), `CF_WITH_LIVE` (`cf_live`),
-  `CF_WITH_MEMBERS` (a contract for the tables of a list, `hosts.*.name`)
+  `CF_WITH_MEMBERS` (a contract for the tables of a list or a map, `hosts.*.name`)
   and `CF_WITH_STREAM` (documents read a window at a time);
 * shorten the limits (`CF_KEY_MAX`, `CF_MESSAGE_MAX`, `CF_PATH_MAX`,
   `CF_MAX_DEPTH`) and set `CF_STACK_BUDGET`: the build measures every

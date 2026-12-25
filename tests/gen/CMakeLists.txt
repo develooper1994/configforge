@@ -384,7 +384,16 @@ if(NOT CMAKE_CROSSCOMPILING)
                 --out ${gen_tables_cpp}
         DEPENDS configforge_gen ${gen_tables_schema}
         VERBATIM)
-      add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp})
+      # And a map, whose keys have a `<name>` (D-290).
+      set(gen_maps_cpp ${CMAKE_CURRENT_BINARY_DIR}/gen_maps.cpp)
+      set(gen_maps_schema ${CMAKE_CURRENT_SOURCE_DIR}/maps.schema.json)
+      add_custom_command(
+        OUTPUT ${gen_maps_cpp}
+        COMMAND configforge_gen --schema ${gen_maps_schema} --lang cpp --name gen_maps
+                --out ${gen_maps_cpp}
+        DEPENDS configforge_gen ${gen_maps_schema}
+        VERBATIM)
+      add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp} ${gen_maps_cpp})
       set_target_properties(
         gen_tables_cxx11
         PROPERTIES CXX_STANDARD 11
