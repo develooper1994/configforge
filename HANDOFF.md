@@ -4,22 +4,15 @@ State of 2026-12-25, about 20:15 UTC, by Claude-Platform. Check each line agains
 the tree and the runs before you build on it. Delete this file in the commit
 that finishes its last step (docs/Plan.md, "The loop").
 
-## 1. 2.9.0: `claude/batch-18`, PR 367 to `dev`
+## 1. 2.9.0: on `dev`, PR 368 to `main`
 
-Everything for it is in the branch, at `ec1fbf1b`.
+`dev` is at `91dda46c`. CI's full run and the rehearsal are green on the code, the
+pull request's own checks on the commit that dates it.
 
-- Full CI (run 51849390010) and the rehearsal (run 51849392893) are green on `4fae7fd1`.
-- `ec1fbf1b` only dates the CHANGELOG and docs/Features.md. The pull request's own
-  checks run on it; when they are green, begin at step 2.
-
-When the run is green:
-
-1. Date the heading in CHANGELOG.md; in docs/Features.md turn `(**2.9**)` into
-   `(2.9)` and put its first paragraph right.
-2. Land on `dev` by fast-forward or through the PR; then `main` through a PR,
-   and only when `mergeable_state` is `clean` or `unstable`.
-3. The merge to `main` deletes `dev`: push it again from main's commit.
-4. Tag (below), note in issue 151, then remove the merged `claude/batch-*`.
+1. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
+2. The merge deletes `dev`: push it again from main's commit.
+3. Tag main's commit v2.9.0 (below), note in issue 151, then remove the merged
+   `claude/batch-18`.
 
 Tags that do not exist yet, as far as last seen (v2.5.0 was the newest):
 
