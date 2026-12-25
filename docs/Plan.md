@@ -293,7 +293,7 @@ of a card's CI.
 | 10 | [Y-76](plan/Y-asked.md#y-76) A program's struct written back | 2.9.0 | medium | [Y-75](plan/Y-asked.md#y-75) | done (2db746f5) |
 | 11 | [Y-77](plan/Y-asked.md#y-77) A search up to the project's root | 2.9.0 | small | [Y-76](plan/Y-asked.md#y-76) | done (1eb27b63) |
 | 12 | [Y-78](plan/Y-asked.md#y-78) A text for an absent key in a reference | 2.9.0 | small | [Y-77](plan/Y-asked.md#y-77) | done (351cc93f) |
-| 13 | [Y-79](plan/Y-asked.md#y-79) One text in a value, decoded by the program | 2.9.0 | medium | [Y-78](plan/Y-asked.md#y-78) | open |
+| 13 | [Y-79](plan/Y-asked.md#y-79) One text in a value, decoded by the program | 2.9.0 | medium | [Y-78](plan/Y-asked.md#y-78) | done (c3a0f89e) |
 | 14 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
 | 15 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 16 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |

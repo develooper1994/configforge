@@ -293,7 +293,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-78
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (c3a0f89e)
 * **decided**:
   * D-300: `${name::text}`, a secret unless the program says otherwise, decoded only when it is used.
 * **files**: `lib/config/src/core/validate.c`, `lib/config/src/core/config.c`, `lib/config/include/configforge/cf_define.h`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
