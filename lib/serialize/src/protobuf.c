@@ -591,7 +591,7 @@ static unsigned* pb_slots(pb_scan* s, unsigned* old, unsigned n, unsigned* cap) 
     unsigned  want = 16u;
     unsigned* p    = old;
 
-    while (((want / 2u) <= n) && (want <= ((unsigned)UINT_MAX / 4u))) {
+    while (((want / 2u) <= n) && (want <= ((unsigned)(UINT_MAX) / 4u))) {
         want *= 2u;
     }
     if ((p == NULL) || (want > *cap)) {
@@ -900,7 +900,8 @@ static cf_bool pb_apart(pb_scan* s, unsigned first, const unsigned char* at) {
             return pb_senseless(s, at, "a message with two fields of one number");
         }
         while (s->marks[k] != 0u) {
-            if (pb_same(&s->fields[s->marks[k] - 1u].name, f->name.p, f->name.n)) {
+            if (pb_same(&s->fields[s->marks[k] - 1u].name, f->name.p, f->name.n) !=
+                CF_FALSE) {
                 return pb_senseless(s, at, "a message with two fields of one name");
             }
             k = (k + 1u) & (s->cmarks - 1u);
@@ -1703,7 +1704,7 @@ static cf_bool pb_element(pb_scan* s, pb_open* o, cf_bool* done) {
         }
         v       = s->items[i];
         o->item = v.next;
-        if (pb_message_kind(f)) {
+        if (pb_message_kind(f) != CF_FALSE) {
             return pb_enter(s, f->type, i, CF_TRUE, s->nhaves, s->nitems, NULL, 0u);
         }
         if (v.wire == pb_wire(f->kind)) {
@@ -1807,7 +1808,7 @@ static cf_bool pb_entry(pb_scan* s, pb_open* o, cf_bool* done) {
     if (!pb_key(s, key, &k, &name, &nlen)) {
         return CF_FALSE;
     }
-    if (pb_message_kind(value)) {
+    if (pb_message_kind(value) != CF_FALSE) {
         if (first == 0u) { /* an empty message, where its entry is */
             pb_item* const to = (pb_item*)cfi_schema_room(&s->b, s->items, s->nitems,
                                                           &s->citems, sizeof *to);

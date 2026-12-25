@@ -68,7 +68,7 @@ static size_t pad(char* buf, size_t cap, size_t at, size_t to) {
         to = at + 1u;
     }
     while (at < to) {
-        if (at + 1u < cap) {
+        if ((at + 1u) < cap) {
             buf[at] = ' ';
         }
         ++at;
@@ -141,7 +141,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
         /* A value made from others says what it was made from; each key
            it names explains its own part. Not for a secret, whose
            template may hold literal parts of it. */
-        if (c->written != NULL && (c->flags & CF_CAND_TEMPLATE) == 0u && !secret) {
+        if ((c->written != NULL) && ((c->flags & CF_CAND_TEMPLATE) == 0u) && !secret) {
             at = cf_fmt_append(buf, cap, at, ", from \"%s\"", c->written);
         }
         if (c->at != NULL) {
@@ -201,15 +201,15 @@ size_t cf_ks_explain_redacted(const cf_keyspace* ks, const cf_source_view* sv,
     if (buf == NULL) {
         cap = 0;
     }
-    if (buf != NULL && cap > 0u) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     if (e == NULL) {
         return 0;
     }
     at = explain_entry(ks, e, sv, ds, buf, cap, 0);
-    if (buf != NULL && cap > 0u) {
-        buf[(at < cap) ? at : cap - 1u] = '\0';
+    if ((buf != NULL) && (cap > 0u)) {
+        buf[(at < cap) ? at : (cap - 1u)] = '\0';
     }
     return at;
 }
@@ -222,7 +222,7 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
     if (buf == NULL) {
         cap = 0;
     }
-    if (buf != NULL && cap > 0u) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     if (ks == NULL) {
@@ -243,7 +243,7 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
        A source that supplied values and won none of them is the
        dangerous case. Someone is editing a file that has no effect,
        and nothing else in a configuration system would ever say so. */
-    if (sv != NULL && sv->count > 0u) {
+    if ((sv != NULL) && (sv->count > 0u)) {
         unsigned short supplied[CF_MAX_SOURCES];
         unsigned short wins[CF_MAX_SOURCES];
         size_t         first;
@@ -258,20 +258,21 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
             if (nsrc > CF_MAX_SOURCES) {
                 nsrc = CF_MAX_SOURCES;
             }
-            memset(supplied, 0, sizeof supplied);
-            memset(wins, 0, sizeof wins);
+            (void)memset(supplied, 0, sizeof supplied);
+            (void)memset(wins, 0, sizeof wins);
 
             for (i = 0; i < cf_ks_count(ks); ++i) {
                 const cf_entry*     e = cf_ks_at(ks, i);
                 const cf_candidate* c;
                 for (c = e->chain; c != NULL; c = c->next) {
                     for (j = 0; j < nsrc; ++j) {
-                        if (sv->items[first + j] != NULL &&
+                        if ((sv->items[first + j] != NULL) &&
                             (cand_from(sv, c, sv->items[first + j]) == CF_TRUE)) {
                             if (supplied[j] < 0xFFFFu) {
                                 ++supplied[j];
                             }
-                            if (c->outcome == CF_OUT_SELECTED && wins[j] < 0xFFFFu) {
+                            if ((c->outcome == CF_OUT_SELECTED) &&
+                                (wins[j] < 0xFFFFu)) {
                                 ++wins[j];
                             }
                             /* With no origin, every source of the rank may
@@ -302,8 +303,8 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
         }
     }
 
-    if (buf != NULL && cap > 0u) {
-        buf[(at < cap) ? at : cap - 1u] = '\0';
+    if ((buf != NULL) && (cap > 0u)) {
+        buf[(at < cap) ? at : (cap - 1u)] = '\0';
     }
     return at;
 }

@@ -39,7 +39,7 @@ static const cf_source_vtable cf_snapshot_vt = {sizeof(cf_source_vtable),
                                                 NULL};
 
 cf_bool cf_source_snapshot(cf_source* s, const char* name, const cf_keyspace* ks) {
-    if (s == NULL || ks == NULL) {
+    if ((s == NULL) || (ks == NULL)) {
         return CF_FALSE;
     }
     s->vt   = &cf_snapshot_vt;

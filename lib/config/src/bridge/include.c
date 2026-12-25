@@ -173,7 +173,7 @@ static char* inc_norm(cf_arena* ar, const char* s) {
     if ((out == NULL) || (starts == NULL)) {
         return NULL;
     }
-    memcpy(out, s, pre);
+    (void)memcpy(out, s, pre);
     len = pre;
     i   = pre;
     if ((i < n) && inc_sep(s[i])) {
@@ -218,7 +218,7 @@ static char* inc_norm(cf_arena* ar, const char* s) {
                 out[len++] = '/';
             }
             starts[top++] = len;
-            memcpy(out + len, s + b, clen);
+            (void)memcpy(out + len, s + b, clen);
             len += clen;
         }
     }
@@ -314,9 +314,9 @@ static cf_bool inc_fail(cfi_include* inc, cf_code code, int reason, const char* 
         return CF_FALSE;
     }
     va_start(ap, fmt);
-    cf_vfmt(tmp, sizeof tmp, fmt, ap);
+    (void)cf_vfmt(tmp, sizeof tmp, fmt, ap);
     va_end(ap);
-    cf_error_set(&inc->err, code, NULL, from, "%s:%u: %s", from, line, tmp);
+    (void)cf_error_set(&inc->err, code, NULL, from, "%s:%u: %s", from, line, tmp);
     cf_error_place(&inc->err, reason, line, 0);
     inc->failed = CF_TRUE;
     return CF_FALSE;
@@ -329,9 +329,9 @@ static cf_bool inc_adopt(cfi_include* inc, const char* from, unsigned line) {
     if (inc->failed != CF_FALSE) {
         return CF_FALSE;
     }
-    cf_fmt(tmp, sizeof tmp, "%s", inc->derr.message);
-    cf_error_set(&inc->err, (cf_code)inc->derr.code, NULL, from, "%s:%u: %s", from,
-                 line, tmp);
+    (void)cf_fmt(tmp, sizeof tmp, "%s", inc->derr.message);
+    (void)cf_error_set(&inc->err, (cf_code)inc->derr.code, NULL, from, "%s:%u: %s",
+                       from, line, tmp);
     cf_error_place(&inc->err, inc->derr.reason, line, 0);
     inc->failed = CF_TRUE;
     return CF_FALSE;
@@ -345,8 +345,8 @@ static void inc_chain(const inc_frame* fr, const inc_frame* stop, char* buf,
         return;
     }
     inc_chain(fr->up, stop, buf, cap);
-    cf_fmt_append(buf, cap, strlen(buf), "%s%s", (buf[0] != '\0') ? " -> " : "",
-                  fr->name);
+    (void)cf_fmt_append(buf, cap, strlen(buf), "%s%s", (buf[0] != '\0') ? " -> " : "",
+                        fr->name);
 }
 
 /* ------------------------------------------------------------------ *
@@ -402,12 +402,12 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
     if (joined == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
     }
-    memcpy(joined, base, bl);
+    (void)memcpy(joined, base, bl);
     joined[bl] = '\0';
     if ((bl > 0u) && (joined[bl - 1u] != '/')) {
         joined[bl++] = '/';
     }
-    memcpy(joined + bl, ref, strlen(ref) + 1u);
+    (void)memcpy(joined + bl, ref, strlen(ref) + 1u);
     norm = inc_norm(ks, joined);
     if (norm == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
@@ -782,7 +782,7 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
     if (!inc_pointer(inc, from, line, ptr, &segs, &nseg)) {
         return CF_FALSE;
     }
-    memset(&ad, 0, sizeof ad);
+    (void)memset(&ad, 0, sizeof ad);
     ad.lv = (inc_level*)cf_arena_calloc(inc->ar, (nseg + 1u) * sizeof(inc_level));
     if (ad.lv == NULL) {
         return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
@@ -847,7 +847,8 @@ static cf_bool inc_note(cfi_include* inc, const char* name) {
             return CF_FALSE;
         }
         if (inc->nfiles > 0u) {
-            memcpy((void*)grown, (const void*)inc->files, inc->nfiles * sizeof(char*));
+            (void)memcpy((void*)grown, (const void*)inc->files,
+                         inc->nfiles * sizeof(char*));
         }
         inc->files = grown;
         inc->cap   = cap;
@@ -866,7 +867,7 @@ static cf_bool inc_check(cfi_include* inc, const char* from, unsigned line,
         if (strcmp(fr->name, name) == 0) {
             chain[0] = '\0';
             inc_chain(inc->cur, fr->up, chain, sizeof chain);
-            cf_fmt_append(chain, sizeof chain, strlen(chain), " -> %s", name);
+            (void)cf_fmt_append(chain, sizeof chain, strlen(chain), " -> %s", name);
             return inc_fail(inc, CF_E_SOURCE, CF_REASON_DEPTH, from, line,
                             "'%s' includes itself: %s", name, chain);
         }

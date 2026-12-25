@@ -29,7 +29,7 @@ size_t cf_text_seed(const void* where) {
     x ^= x >> 24;
     x *= 16777619u;
     x = (size_t)(cf_u32)(x ^ (x >> 16 >> 16));
-    return (x == 0) ? (size_t)2166136261u : x;
+    return (x == 0u) ? (size_t)2166136261u : x;
 }
 
 /* One step: what is read goes through both halves of the product, so that

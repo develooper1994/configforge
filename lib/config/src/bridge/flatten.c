@@ -60,7 +60,7 @@ static cf_bool fl_fit(cf_flatten* f, size_t len) {
         f->failed = CF_TRUE;
         return CF_FALSE;
     }
-    memcpy(grown, f->path, f->plen);
+    (void)memcpy(grown, f->path, f->plen);
     f->path     = grown;
     f->path_cap = cap;
     return CF_TRUE;
@@ -387,7 +387,7 @@ static cf_bool fl_push(cf_flatten* f, const char* name, size_t n, cf_bool is_arr
         if (f->plen > 0u) {
             f->path[f->plen++] = '.';
         }
-        memcpy(f->path + f->plen, name, n);
+        (void)memcpy(f->path + f->plen, name, n);
         f->plen += n;
     }
     return CF_TRUE;
@@ -416,7 +416,7 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
         if (f->plen > 0u) {
             f->path[f->plen++] = '.';
         }
-        memcpy(f->path + f->plen, idx, k);
+        (void)memcpy(f->path + f->plen, idx, k);
         f->plen += k;
         return CF_TRUE;
     }
@@ -436,7 +436,7 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
     if (f->plen > 0u) {
         f->path[f->plen++] = '.';
     }
-    memcpy(f->path + f->plen, name, n);
+    (void)memcpy(f->path + f->plen, name, n);
     f->plen += n;
     return CF_TRUE;
 }
@@ -510,7 +510,7 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
             f->plen     = base;
             return CF_FALSE;
         }
-        cf_fmt(f->path + base, f->path_cap - base, ".%U", count);
+        (void)cf_fmt(f->path + base, f->path_cap - base, ".%U", count);
         if (!fl_charge(f, base + klen, i - start)) {
             f->plen = base;
             return CF_FALSE;
@@ -540,7 +540,7 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
         f->plen     = base;
         return CF_FALSE;
     }
-    memcpy(f->path + base, ".count", 7);
+    (void)memcpy(f->path + base, ".count", 7);
     cf_value_int(&total, (cf_i64)count);
     if (!fl_charge(f, base + 6u, 0)) {
         f->path[base] = '\0';
@@ -595,7 +595,7 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
         if (here.file == NULL) {
             here.file = f->doc;
         }
-        cf_loc_text(&here, where, sizeof where);
+        (void)cf_loc_text(&here, where, sizeof where);
         at_text = where;
     }
     if ((f->fold != NULL) &&
@@ -677,8 +677,8 @@ static cf_bool fl_close(void* ctx, cf_bool writeback) {
         size_t   plen = f->plen;
 
         if (fl_fit(f, plen + 6u) != CF_FALSE) {
-            memcpy(f->path + plen, ".count",
-                   7); /* with its terminator: room was checked */
+            (void)memcpy(f->path + plen, ".count",
+                         7); /* with its terminator: room was checked */
             cf_value_int(&count, (cf_i64)fr->index);
             if (!fl_charge(f, plen + 6u, 0)) {
                 f->path[plen] = '\0';
@@ -746,7 +746,7 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     if ((f == NULL) || (ks == NULL)) {
         return CF_FALSE;
     }
-    memset(f, 0, sizeof *f);
+    (void)memset(f, 0, sizeof *f);
     f->ks       = ks;
     f->rank     = rank;
     f->depth    = -1;
@@ -1153,27 +1153,29 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
 static cf_bool flatten_verdict(const cf_flatten* f, cf_bool ok, size_t n,
                                cf_bool tighter, const char* path, cf_error* err) {
     if (f->over_depth != CF_FALSE) {
-        cf_error_set(err, CF_E_SOURCE, NULL, path,
-                     "'%s': nesting exceeds the document depth limit of %U", path,
-                     (cf_u64)f->ks->document_depth);
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "'%s': nesting exceeds the document depth limit of %U", path,
+                           (cf_u64)f->ks->document_depth);
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
     }
     if (f->over_key || f->over_text) {
-        cf_error_set(err, CF_E_SOURCE, NULL, path,
-                     "'%s': a %s is longer than the sizing cap", path,
-                     f->over_key ? "key" : "value");
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "'%s': a %s is longer than the sizing cap", path,
+                           f->over_key ? "key" : "value");
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
     }
     if (f->over_budget != CF_FALSE) {
         if (tighter != CF_FALSE) {
-            cf_error_set(err, CF_E_SOURCE, NULL, path,
-                         "'%s': keys and values exceed the document budget of %U bytes",
-                         path, (cf_u64)f->budget);
+            (void)cf_error_set(
+                err, CF_E_SOURCE, NULL, path,
+                "'%s': keys and values exceed the document budget of %U bytes", path,
+                (cf_u64)f->budget);
         } else {
-            cf_error_set(err, CF_E_SOURCE, NULL, path, fl_over_budget, path,
-                         (cf_u64)f->budget, (cf_u64)n, (unsigned)CF_DECODE_FACTOR);
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path, fl_over_budget, path,
+                               (cf_u64)f->budget, (cf_u64)n,
+                               (unsigned)CF_DECODE_FACTOR);
         }
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
@@ -1183,7 +1185,8 @@ static cf_bool flatten_verdict(const cf_flatten* f, cf_bool ok, size_t n,
          ((f->work != NULL) && cfi_arena_refused(f->work)))) {
         /* The sink said no because it had no room, and the reader can only
            say that what it was given was refused: a key not valid. */
-        cf_error_set(err, CF_E_MEMORY, NULL, path, "'%s': no room to read it", path);
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "'%s': no room to read it",
+                           path);
         return CF_FALSE;
     }
     return ok;

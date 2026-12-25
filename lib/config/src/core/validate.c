@@ -33,7 +33,7 @@
    kind is decided by the code that refuses, before any message is
    formatted, and passed on in *kind; no message is read back. */
 static const char* sealed(cf_refusal kind, char* reason, size_t rcap) {
-    cf_fmt(reason, rcap, "%s", cf_refusal_text(kind));
+    (void)cf_fmt(reason, rcap, "%s", cf_refusal_text(kind));
     return reason;
 }
 
@@ -88,7 +88,7 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             if (secret != CF_FALSE) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_fmt(reason, rcap, "shorter than %zu characters", d->min_len);
+            (void)cf_fmt(reason, rcap, "shorter than %zu characters", d->min_len);
             return reason;
         }
         if ((d->max_len != 0u) && (v->u.t.n > d->max_len)) {
@@ -96,7 +96,7 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             if (secret != CF_FALSE) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_fmt(reason, rcap, "longer than %zu characters", d->max_len);
+            (void)cf_fmt(reason, rcap, "longer than %zu characters", d->max_len);
             return reason;
         }
         if (d->allowed != NULL) {
@@ -123,7 +123,7 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
                     at = cf_fmt_append(reason, rcap, at, " %s", d->allowed[i2]);
                 }
                 if (d->allowed[i2] != NULL) {
-                    cf_fmt_append(reason, rcap, at, " ...");
+                    (void)cf_fmt_append(reason, rcap, at, " ...");
                 }
             }
             return reason;
@@ -276,10 +276,10 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
         if (secret != CF_FALSE) {
             return sealed(*kind, reason, rcap);
         }
-        cf_fmt(reason, rcap,
-               "'${%S' refers to no key: a reference is ${key}, the key as the "
-               "program names it; write '$${' for a literal '${'",
-               name, (nlen > 40u) ? (size_t)40 : nlen);
+        (void)cf_fmt(reason, rcap,
+                     "'${%S' refers to no key: a reference is ${key}, the key as the "
+                     "program names it; write '$${' for a literal '${'",
+                     name, (nlen > 40u) ? (size_t)40 : nlen);
         return reason;
     }
     if (refs > 0u) {
@@ -291,7 +291,7 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
         size_t      m   = 0;
         const char* out = unescape(ar, p, n, &m);
         if (out == NULL) {
-            cf_fmt(reason, rcap, "no room to unescape '$${'");
+            (void)cf_fmt(reason, rcap, "no room to unescape '$${'");
             return reason;
         }
         c->value.u.t.p = out;
@@ -344,8 +344,8 @@ static cf_bool underflowed(const cf_keyspace* ks, const cf_text* text,
 /* The refusal of such a value where no definition refuses it. */
 static cf_bool underflow_refused(cf_error* err, const cf_entry* e,
                                  const cf_candidate* c) {
-    cf_error_set(err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
-                 "%s: a real too small for a double", e->key);
+    (void)cf_error_set(err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
+                       "%s: a real too small for a double", e->key);
     cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
     return CF_FALSE;
 }
@@ -372,7 +372,7 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         cf_value    converted;
         const char* why = NULL;
         /* Values are copied wholesale; clear the padding before conversion. */
-        memset(&converted, 0, sizeof converted);
+        (void)memset(&converted, 0, sizeof converted);
         if (!cfi_read_defined_text(d, &c->value.u.t, &converted, &why)) {
             *kind = CF_REFUSAL_TYPE;
             if ((d->flags & CF_SENSITIVE) != 0u) {
@@ -385,8 +385,9 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
                     separator = "";
                     why       = "";
                 }
-                cf_fmt(reason, rcap, "\"%s\" is not a valid %s%s%s", c->value.u.t.p,
-                       (type != NULL) ? type : "unit", separator, why);
+                (void)cf_fmt(reason, rcap, "\"%s\" is not a valid %s%s%s",
+                             c->value.u.t.p, (type != NULL) ? type : "unit", separator,
+                             why);
             }
             return reason;
         }
@@ -395,8 +396,8 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
             if ((d->flags & CF_SENSITIVE) != 0u) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_fmt(reason, rcap, "\"%s\" is a real too small for a double",
-                   c->value.u.t.p);
+            (void)cf_fmt(reason, rcap, "\"%s\" is a real too small for a double",
+                         c->value.u.t.p);
             return reason;
         }
         if ((has_unit != CF_FALSE) && (c->written == NULL)) {
@@ -413,8 +414,8 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         if ((d->flags & CF_SENSITIVE) != 0u) {
             return sealed(*kind, reason, rcap);
         }
-        cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
-               cf_type_name(d->type));
+        (void)cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
+                     cf_type_name(d->type));
         return reason;
     } else if (c->value.type != d->type) {
         /* A typed source said something different from the declaration.
@@ -424,8 +425,8 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         if ((d->flags & CF_SENSITIVE) != 0u) {
             return sealed(*kind, reason, rcap);
         }
-        cf_fmt(reason, rcap, "source supplied %s where %s was declared",
-               cf_type_name(c->value.type), cf_type_name(d->type));
+        (void)cf_fmt(reason, rcap, "source supplied %s where %s was declared",
+                     cf_type_name(c->value.type), cf_type_name(d->type));
         return reason;
     }
     return validate_value(d, &c->value, reason, rcap, kind);
@@ -445,8 +446,8 @@ static cf_bool reject(cf_keyspace* ks, const cf_def* d, const cf_entry* e,
     if ((d == NULL) || (d->on_invalid == CF_INVALID_STRICT)) {
         /* A member of a table in a list is named with its element's index. */
         const char* key = (d == NULL) ? NULL : cfi_member_key(d->key) ? e->key : d->key;
-        cf_error_set(err, CF_E_VALIDATE, key, (c->at != NULL) ? c->at : "", "%s: %s",
-                     (key != NULL) ? key : "", c->reason);
+        (void)cf_error_set(err, CF_E_VALIDATE, key, (c->at != NULL) ? c->at : "",
+                           "%s: %s", (key != NULL) ? key : "", c->reason);
         if (kind == CF_REFUSAL_NUMBER) {
             cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
         }
@@ -546,7 +547,7 @@ typedef struct expand_ctx {
 
 /* Refuse an expression for `what`, at the byte `at` of the value. */
 static int expand_bad(expand_ctx* x, size_t at, const char* what) {
-    cf_fmt(x->reason, sizeof x->reason, "%s", what);
+    (void)cf_fmt(x->reason, sizeof x->reason, "%s", what);
     x->col = at + 1u;
     return VALIDATE_EXPAND_EXPR;
 }
@@ -716,7 +717,7 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
                     *tail = res;
                     tail  = &res->next;
                 } else {
-                    memcpy(out + j, res->p, res->n);
+                    (void)memcpy(out + j, res->p, res->n);
                 }
                 j += res->n;
                 res = res->next;
@@ -736,7 +737,7 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
                     return VALIDATE_EXPAND_TOO_LARGE;
                 }
                 if (out != NULL) {
-                    memcpy(out + j, s, sn);
+                    (void)memcpy(out + j, s, sn);
                 }
                 j += sn;
                 i = next;
@@ -905,9 +906,9 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         built = expand_build(x, c, cap);
         if (built == VALIDATE_EXPAND_EXPR) {
             /* The reason names no operand: the key may be sensitive. */
-            cf_error_set(x->err, CF_E_CONVERT, e->key, (c->at != NULL) ? c->at : "",
-                         "%s: %s (column %U of the value)", e->key, x->reason,
-                         (cf_u64)x->col);
+            (void)cf_error_set(
+                x->err, CF_E_CONVERT, e->key, (c->at != NULL) ? c->at : "",
+                "%s: %s (column %U of the value)", e->key, x->reason, (cf_u64)x->col);
             cf_error_place(x->err, CF_REASON_EXPRESSION, 0, 0);
             return CF_FALSE;
         }
@@ -1085,8 +1086,8 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
         if (at < 0) {
             char msg[CF_MESSAGE_MAX];
             c->outcome = CF_OUT_REJECTED;
-            cf_fmt(msg, sizeof msg, "policy: '%s' may only be set from %s", e->key,
-                   list);
+            (void)cf_fmt(msg, sizeof msg, "policy: '%s' may only be set from %s",
+                         e->key, list);
             c->reason = cf_arena_dup(arena, msg, cf_fmt(NULL, 0, "%s", msg));
             continue;
         }
@@ -1102,8 +1103,8 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
         } else if (c->outcome == CF_OUT_SELECTED) {
             char msg[CF_MESSAGE_MAX];
             c->outcome = CF_OUT_SHADOWED;
-            cf_fmt(msg, sizeof msg, "policy puts %s first for this key",
-                   (best != NULL) ? cfi_candidate_name(names, best) : "nothing");
+            (void)cf_fmt(msg, sizeof msg, "policy puts %s first for this key",
+                         (best != NULL) ? cfi_candidate_name(names, best) : "nothing");
             c->reason = cf_arena_dup(arena, msg, cf_fmt(NULL, 0, "%s", msg));
         }
     }
@@ -1223,7 +1224,8 @@ static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
     if (msg == NULL) {
         return "past the end of the array";
     }
-    cf_fmt(msg, n + 1u, "past the end: %s is %s%s%s", length->key, shown, sep, from);
+    (void)cf_fmt(msg, n + 1u, "past the end: %s is %s%s%s", length->key, shown, sep,
+                 from);
     return msg;
 }
 
@@ -1530,7 +1532,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     if (report == NULL) {
         report = &local;
     }
-    memset(report, 0, sizeof *report);
+    (void)memset(report, 0, sizeof *report);
 
     if ((ks == NULL) || (ds == NULL)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
@@ -1569,10 +1571,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
         if (((d != NULL) && (d->list_mode != CF_LIST_NONE)) ||
             ((d == NULL) && lists && (cf_defset_list(ds, e->key, e->keylen) != NULL))) {
-            cf_error_set(err, CF_E_KEY, e->key, NULL,
-                         "'%s': a declared list uses .count and canonical "
-                         "decimal indices, not scalar or nested members",
-                         e->key);
+            (void)cf_error_set(err, CF_E_KEY, e->key, NULL,
+                               "'%s': a declared list uses .count and canonical "
+                               "decimal indices, not scalar or nested members",
+                               e->key);
             if (!cfi_errors_keep(errors, err)) {
                 return CF_FALSE;
             }
@@ -1620,8 +1622,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                 if (cf_outcome_can_win(c->outcome) &&
                     (reference_syntax(cf_ks_arena(ks), c, like, why, sizeof why,
                                       &kind) != NULL)) {
-                    cf_error_set(err, CF_E_VALIDATE, e->key,
-                                 (c->at != NULL) ? c->at : "", "%s: %s", e->key, why);
+                    (void)cf_error_set(err, CF_E_VALIDATE, e->key,
+                                       (c->at != NULL) ? c->at : "", "%s: %s", e->key,
+                                       why);
                     if (!cfi_errors_keep(errors, err)) {
                         return CF_FALSE;
                     }
@@ -1653,11 +1656,12 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                 const char*   at =
                     ((e->chain != NULL) && (e->chain->at != NULL)) ? e->chain->at : "";
                 if (hint != NULL) {
-                    cf_error_set(err, CF_E_KEY, e->key, at,
-                                 "unknown key '%s'; did you mean '%s'?", e->key,
-                                 hint->key);
+                    (void)cf_error_set(err, CF_E_KEY, e->key, at,
+                                       "unknown key '%s'; did you mean '%s'?", e->key,
+                                       hint->key);
                 } else {
-                    cf_error_set(err, CF_E_KEY, e->key, at, "unknown key '%s'", e->key);
+                    (void)cf_error_set(err, CF_E_KEY, e->key, at, "unknown key '%s'",
+                                       e->key);
                 }
                 if (!cfi_errors_keep(errors, err)) {
                     return CF_FALSE;
@@ -1738,8 +1742,8 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         if ((e == NULL) || (e->selected == NULL)) {
             if (((d->flags & CF_REQUIRED) != 0u) && !predicted && !ds->open_run &&
                 !cfi_entry_failed(e)) {
-                cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
-                             "'%s' is required and has no value", d->key);
+                (void)cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
+                                   "'%s' is required and has no value", d->key);
                 if (!cfi_errors_keep(errors, err)) {
                     return CF_FALSE;
                 }

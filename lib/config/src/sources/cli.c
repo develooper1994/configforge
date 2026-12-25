@@ -31,8 +31,8 @@ static cf_cli_kind cli_kind_of(const void* ctx, const char* key, size_t klen) {
     if (d == NULL) {
         return CF_CLI_UNKNOWN;
     }
-    return (d->type == CF_TYPE_BOOL && d->list_mode == CF_LIST_NONE) ? CF_CLI_FLAG
-                                                                     : CF_CLI_VALUE;
+    return ((d->type == CF_TYPE_BOOL) && (d->list_mode == CF_LIST_NONE)) ? CF_CLI_FLAG
+                                                                         : CF_CLI_VALUE;
 }
 
 static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char* out,
@@ -42,19 +42,19 @@ static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char
 
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
-        if (d == NULL || d->aliases == NULL) {
+        if ((d == NULL) || (d->aliases == NULL)) {
             continue;
         }
         for (j = 0; d->aliases[j] != NULL; ++j) {
             size_t n = strlen(d->aliases[j]);
-            if (n != rawlen || memcmp(d->aliases[j], raw, n) != 0) {
+            if ((n != rawlen) || (memcmp(d->aliases[j], raw, n) != 0)) {
                 continue;
             }
             n = strlen(d->key);
-            if (n + 1 > cap) {
+            if ((n + 1u) > cap) {
                 return 0;
             }
-            memcpy(out, d->key, n + 1);
+            (void)memcpy(out, d->key, n + 1u);
             return n;
         }
     }

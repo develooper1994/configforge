@@ -113,7 +113,7 @@ void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
     s->kind   = (unsigned char)kind;
     s->wanted = (unsigned char)wanted;
     s->found  = (unsigned char)found;
-    memcpy(s->key, key, keylen);
+    (void)memcpy(s->key, key, keylen);
     s->key[keylen] = '\0';
     (void)cf_ref_inc(&s->ready);
 }

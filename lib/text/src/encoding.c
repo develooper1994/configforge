@@ -98,27 +98,27 @@ static const enc_name enc_names[] = {
 
 /* Equal, the first of the two read in ASCII lower case. */
 static cf_bool enc_same(const char* a, const char* lower) {
-    for (; *a != '\0' && *lower != '\0'; ++a, ++lower) {
+    for (; (*a != '\0') && (*lower != '\0'); ++a, ++lower) {
         char c = *a;
 
-        if (c >= 'A' && c <= 'Z') {
+        if ((c >= 'A') && (c <= 'Z')) {
             c = (char)(c - 'A' + 'a');
         }
         if (c != *lower) {
             return CF_FALSE;
         }
     }
-    return (*a == '\0' && *lower == '\0') ? CF_TRUE : CF_FALSE;
+    return ((*a == '\0') && (*lower == '\0')) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cf_encoding_by_name(const char* name, unsigned* flags) {
     size_t i;
 
-    if (name == NULL || flags == NULL) {
+    if ((name == NULL) || (flags == NULL)) {
         return CF_FALSE;
     }
-    for (i = 0; i < sizeof enc_names / sizeof enc_names[0]; ++i) {
-        if (enc_same(name, enc_names[i].name)) {
+    for (i = 0; i < (sizeof enc_names / sizeof enc_names[0]); ++i) {
+        if (enc_same(name, enc_names[i].name) != CF_FALSE) {
             *flags = enc_names[i].flags;
             return CF_TRUE;
         }
@@ -133,8 +133,8 @@ const char* cf_encoding_name(unsigned flags) {
     if (enc > (unsigned)CF_ENCODING_LAST) {
         return NULL;
     }
-    for (i = 0; i < sizeof enc_names / sizeof enc_names[0]; ++i) {
-        if (enc_names[i].canonical && enc_names[i].flags == enc) {
+    for (i = 0; i < (sizeof enc_names / sizeof enc_names[0]); ++i) {
+        if (enc_names[i].canonical && (enc_names[i].flags == enc)) {
             return enc_names[i].name;
         }
     }
@@ -154,10 +154,10 @@ static cf_bool enc_put(cf_u32 cp, char* out, size_t cap, size_t* w) {
     char   four[4];
     size_t k = cf_text_utf8_encode(cp, four);
 
-    if (cap - *w < k) {
+    if ((cap - *w) < k) {
         return CF_FALSE;
     }
-    memcpy(out + *w, four, k);
+    (void)memcpy(out + *w, four, k);
     *w += k;
     return CF_TRUE;
 }
@@ -169,9 +169,9 @@ static size_t enc_single(const unsigned short* table, const unsigned char* u, si
     for (i = 0; i < n; ++i) {
         cf_u32 cp = u[i];
 
-        if (cp >= 0x80u && table != NULL) {
+        if ((cp >= 0x80u) && (table != NULL)) {
             cp = table[cp - 0x80u];
-            if (cp == 0) {
+            if (cp == 0u) {
                 return enc_refuse(bad, i);
             }
         }
@@ -184,8 +184,8 @@ static size_t enc_single(const unsigned short* table, const unsigned char* u, si
 
 /* The 16-bit unit at u[i]. */
 static cf_u32 enc_unit(const unsigned char* u, size_t i, cf_bool big) {
-    return big ? (((cf_u32)u[i] << 8) | (cf_u32)u[i + 1])
-               : (((cf_u32)u[i + 1] << 8) | (cf_u32)u[i]);
+    return big ? (((cf_u32)u[i] << 8) | (cf_u32)u[i + 1u])
+               : (((cf_u32)u[i + 1u] << 8) | (cf_u32)u[i]);
 }
 
 static size_t enc_utf16(const unsigned char* u, size_t n, cf_bool big, char* out,
@@ -195,22 +195,22 @@ static size_t enc_utf16(const unsigned char* u, size_t n, cf_bool big, char* out
     while (i < n) {
         cf_u32 cp;
 
-        if (n - i < 2) {
+        if ((n - i) < 2u) {
             return enc_refuse(bad, i); /* half a code unit */
         }
         cp = enc_unit(u, i, big);
-        if (cp >= 0xD800u && cp <= 0xDBFFu) {
-            cf_u32 low = (n - i >= 4) ? enc_unit(u, i + 2, big) : 0;
+        if ((cp >= 0xD800u) && (cp <= 0xDBFFu)) {
+            cf_u32 low = ((n - i) >= 4u) ? enc_unit(u, i + 2u, big) : 0;
 
-            if (low < 0xDC00u || low > 0xDFFFu) {
+            if ((low < 0xDC00u) || (low > 0xDFFFu)) {
                 return enc_refuse(bad, i); /* a high surrogate with no low one */
             }
             cp = 0x10000u + ((cp - 0xD800u) << 10) + (low - 0xDC00u);
-            i += 4;
-        } else if (cp >= 0xDC00u && cp <= 0xDFFFu) {
+            i += 4u;
+        } else if ((cp >= 0xDC00u) && (cp <= 0xDFFFu)) {
             return enc_refuse(bad, i); /* a low one alone */
         } else {
-            i += 2;
+            i += 2u;
         }
         if (!enc_put(cp, out, cap, &w)) {
             return enc_refuse(bad, n);
@@ -262,18 +262,18 @@ static size_t enc_look(const char* p, size_t n) {
             continue;
         }
         k = cf_text_utf8_decode(p + i, end, &cp);
-        if (k != 0) {
+        if (k != 0u) {
             return 0; /* a valid multi-byte sequence: it mixes encodings */
         }
-        if (b == 0xD0u || b == 0xDDu || b == 0xDEu || b == 0xF0u || b == 0xFDu ||
-            b == 0xFEu) {
+        if ((b == 0xD0u) || (b == 0xDDu) || (b == 0xDEu) || (b == 0xF0u) ||
+            (b == 0xFDu) || (b == 0xFEu)) {
             turk = CF_TRUE;
         } else if (b <= 0x9Fu) {
             win = CF_TRUE;
         }
         ++i;
     }
-    if (turk) {
+    if (turk != CF_FALSE) {
         return 1;
     }
     return win ? 2 : 3;
@@ -297,7 +297,7 @@ cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error*
     size_t            at, look;
     cf_u32            line = 1, col = 1;
 
-    at = (n == 0) ? 0 : cf_text_utf8_valid(p, n);
+    at = (n == 0u) ? 0 : cf_text_utf8_valid(p, n);
     if (at == n) {
         return CF_TRUE;
     }
@@ -310,11 +310,12 @@ cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error*
     cf_text_place(p, at, 1, &line, &col);
     look    = enc_look(p, n);
     hint[0] = '\0';
-    if (look != 0) {
-        cf_fmt(hint, sizeof hint,
-               "; it may be %s%s: read it with %s, or the encoding %s in the tools",
-               enc_hints[look].name, enc_hints[look].note, enc_hints[look].constant,
-               enc_hints[look].name);
+    if (look != 0u) {
+        (void)cf_fmt(
+            hint, sizeof hint,
+            "; it may be %s%s: read it with %s, or the encoding %s in the tools",
+            enc_hints[look].name, enc_hints[look].note, enc_hints[look].constant,
+            enc_hints[look].name);
     }
     return cf_text_fail_at(err, CF_E_SOURCE, origin, (unsigned int)line,
                            (unsigned int)col, at, CF_REASON_UTF8,

@@ -137,11 +137,11 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
     cf_doc_sink sink;
     cf_error    err = CF_ERROR_INIT;
 
-    memset(&t, 0, sizeof t);
+    (void)memset(&t, 0, sizeof t);
     t.h1 = 2166136261UL;
     t.h2 = 40503UL;
     t.ar = ar;
-    memset(&sink, 0, sizeof sink);
+    (void)memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = trial_table;
     sink.begin_array  = trial_array;
@@ -272,7 +272,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     size_t          n = 0, i;
     int             look;
 
-    memset(d, 0, sizeof *d);
+    (void)memset(d, 0, sizeof *d);
     if (in == NULL) {
         return NULL;
     }
@@ -397,7 +397,7 @@ cf_bool cf_codec_check(const cf_codec* codec, const cf_blob* in, cf_arena* scrat
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
                             "check needs scratch storage");
     }
-    memset(&sink, 0, sizeof sink);
+    (void)memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = doc_check_keep_table;
     sink.begin_array  = doc_check_keep_table;
@@ -457,7 +457,7 @@ static const cf_codec* run_file_inspection(const char* path, const char* format,
     const cf_codec* codec = NULL;
     cf_detect*      how   = (out != NULL) ? out : &local;
 
-    memset(how, 0, sizeof *how);
+    (void)memset(how, 0, sizeof *how);
     cf_error_clear(err);
     if ((path == NULL) || (*path == '\0')) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to read");

@@ -137,10 +137,10 @@ typedef struct stree {
 
 static snode* st_add(stree* t, const char* name, size_t n, int kind) {
     snode* s = (snode*)cf_arena_calloc(t->ar, sizeof *s);
-    if (s != NULL && name != NULL) {
+    if ((s != NULL) && (name != NULL)) {
         s->name = cf_arena_dup(t->ar, name, n);
     }
-    if (s == NULL || (name != NULL && s->name == NULL)) {
+    if ((s == NULL) || ((name != NULL) && (s->name == NULL))) {
         t->failed = CF_TRUE;
         return NULL;
     }
@@ -205,7 +205,7 @@ static cf_bool st_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         s->placed = CF_TRUE;
         /* A container has no place of its own in the events: it takes
            that of the first value inside it. */
-        for (up = t->cur; up != NULL && !up->placed; up = up->parent) {
+        for (up = t->cur; (up != NULL) && !up->placed; up = up->parent) {
             up->at     = *at;
             up->placed = CF_TRUE;
         }
@@ -259,18 +259,18 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
         if (wn > room) {
             wn = room;
         }
-        if (n > room - wn) {
+        if (n > (room - wn)) {
             n = room - wn;
         }
         text[0] = '\'';
-        memcpy(text + 1, name, n);
+        (void)memcpy(text + 1, name, n);
         text[1u + n] = '\'';
         text[2u + n] = ' ';
-        memcpy(text + 3 + n, what, wn);
+        (void)memcpy(text + 3 + n, what, wn);
         text[3u + n + wn] = '\0';
         what              = text;
     }
-    if (at != NULL && at->placed) {
+    if ((at != NULL) && at->placed) {
         return cf_text_fail(w->err, CF_E_DEFINITION, w->file, at->at.line, at->at.col,
                             CF_REASON_NONE, "%s", what);
     }
@@ -321,7 +321,7 @@ static cf_bool sw_flag(const swalk* w, const snode* s, const char* name,
     if (c == NULL) {
         return CF_TRUE;
     }
-    if (c->kind != SN_SCALAR || c->value.type != CF_TYPE_BOOL) {
+    if ((c->kind != SN_SCALAR) || (c->value.type != CF_TYPE_BOOL)) {
         return sw_fail(w, c, what, NULL, 0);
     }
     if (c->value.u.b != CF_FALSE) {
@@ -353,13 +353,13 @@ static cf_bool sw_known(const swalk* w, const snode* s, const char* const* known
 }
 
 static char* sw_dup(const swalk* w, const snode* s) {
-    return (s != NULL && s->kind == SN_SCALAR && s->value.type == CF_TYPE_TEXT)
+    return ((s != NULL) && (s->kind == SN_SCALAR) && (s->value.type == CF_TYPE_TEXT))
                ? cf_arena_dup(w->ar, s->value.u.t.p, s->value.u.t.n)
                : NULL;
 }
 
 static cf_bool sw_int(const snode* s, cf_i64* out) {
-    if (s == NULL || s->kind != SN_SCALAR || s->value.type != CF_TYPE_INT) {
+    if ((s == NULL) || (s->kind != SN_SCALAR) || (s->value.type != CF_TYPE_INT)) {
         return CF_FALSE;
     }
     *out = s->value.u.i;
@@ -395,7 +395,7 @@ static cf_bool sw_texts(const swalk* w, const snode* c, const char* array,
         return sw_fail(w, c, array, NULL, 0);
     }
     for (e = c->first; e != NULL; e = e->next) {
-        if (e->kind != SN_SCALAR || e->value.type != CF_TYPE_TEXT) {
+        if ((e->kind != SN_SCALAR) || (e->value.type != CF_TYPE_TEXT)) {
             return sw_fail(w, e, texts, NULL, 0);
         }
         ++n;
@@ -452,7 +452,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         }
         c = sn_child(s, "x-unit");
         if (c != NULL) {
-            if (c->kind == SN_SCALAR && c->value.type == CF_TYPE_TEXT) {
+            if ((c->kind == SN_SCALAR) && (c->value.type == CF_TYPE_TEXT)) {
                 d->unit = schema_unit(w->ds, c->value.u.t.p, c->value.u.t.n);
             }
             if (d->unit == NULL) {
@@ -476,13 +476,13 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
                     lo = v;
                     break;
                 case SCHEMA_INT_EXCLUSIVE_MIN:
-                    lo = ((v + 1) > lo) ? v + 1 : lo;
+                    lo = ((v + 1) > lo) ? (v + 1) : lo;
                     break;
                 case SCHEMA_INT_MAX:
                     hi = v;
                     break;
                 case SCHEMA_INT_EXCLUSIVE_MAX:
-                    hi = ((v - 1) < hi) ? v - 1 : hi;
+                    hi = ((v - 1) < hi) ? (v - 1) : hi;
                     break;
                 default:
                     break;
@@ -531,21 +531,21 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         }
         c = sn_child(s, "minLength");
         if (c != NULL) {
-            if (!sw_int(c, &v) || v < 0) {
+            if (!sw_int(c, &v) || (v < 0)) {
                 return sw_fail(w, c, "minLength is a count", NULL, 0);
             }
             d->min_len = (size_t)v;
         }
         c = sn_child(s, "maxLength");
         if (c != NULL) {
-            if (!sw_int(c, &v) || v < 0) {
+            if (!sw_int(c, &v) || (v < 0)) {
                 return sw_fail(w, c, "maxLength is a count", NULL, 0);
             }
             d->max_len = (size_t)v;
         }
         c = sn_child(s, "enum");
-        if (c != NULL && !sw_texts(w, c, "enum is an array",
-                                   "enum of a string holds strings", &d->allowed)) {
+        if ((c != NULL) && !sw_texts(w, c, "enum is an array",
+                                     "enum of a string holds strings", &d->allowed)) {
             return CF_FALSE;
         }
         return CF_TRUE;
@@ -616,7 +616,7 @@ static cf_bool sw_defined(const swalk* w, const snode* s, const cf_def* d) {
     if (w->err == NULL) {
         return CF_FALSE;
     }
-    cf_fmt(why, sizeof why, "%s", w->err->message);
+    (void)cf_fmt(why, sizeof why, "%s", w->err->message);
     return sw_fail(w, s, why, NULL, 0);
 }
 
@@ -660,7 +660,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
             return CF_FALSE;
         }
         body = sn_child(s, "items");
-        if (body == NULL || body->kind != SN_OBJECT) {
+        if ((body == NULL) || (body->kind != SN_OBJECT)) {
             return sw_fail(w, s, "is an array without one schema for its items",
                            s->name, s->nlen);
         }
@@ -675,9 +675,10 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     if (!sw_scalar(w, body, &d)) {
         return CF_FALSE;
     }
-    if (body != s &&
-        (sn_child(body, "default") != NULL || sn_child(body, "deprecated") != NULL ||
-         sn_child(body, "writeOnly") != NULL || sn_child(body, "x-sources") != NULL)) {
+    if ((body != s) && ((sn_child(body, "default") != NULL) ||
+                        (sn_child(body, "deprecated") != NULL) ||
+                        (sn_child(body, "writeOnly") != NULL) ||
+                        (sn_child(body, "x-sources") != NULL))) {
         return sw_fail(w, body, "an item's default and flags belong to its array", NULL,
                        0);
     }
@@ -762,12 +763,12 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
 static cf_bool sw_required(const snode* obj, const char* name, size_t n) {
     const snode* r = sn_child(obj, "required");
     const snode* e;
-    if (r == NULL || r->kind != SN_ARRAY) {
+    if ((r == NULL) || (r->kind != SN_ARRAY)) {
         return CF_FALSE;
     }
     for (e = r->first; e != NULL; e = e->next) {
-        if (e->kind == SN_SCALAR && e->value.type == CF_TYPE_TEXT &&
-            e->value.u.t.n == n && memcmp(e->value.u.t.p, name, n) == 0) {
+        if ((e->kind == SN_SCALAR) && (e->value.type == CF_TYPE_TEXT) &&
+            (e->value.u.t.n == n) && (memcmp(e->value.u.t.p, name, n) == 0)) {
             return CF_TRUE;
         }
     }
@@ -1321,7 +1322,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
     if (!sw_known(w, s, (depth == 0) ? k_root : k_obj)) {
         return CF_FALSE;
     }
-    if (type != NULL && !sn_text(type, "object")) {
+    if ((type != NULL) && !sn_text(type, "object")) {
         return sw_fail(w, type, "a schema with properties is an object", NULL, 0);
     }
     if (req != NULL) {
@@ -1330,14 +1331,15 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             return sw_fail(w, req, "required is an array of names", NULL, 0);
         }
         for (e = req->first; e != NULL; e = e->next) {
-            if (e->kind != SN_SCALAR || e->value.type != CF_TYPE_TEXT) {
+            if ((e->kind != SN_SCALAR) || (e->value.type != CF_TYPE_TEXT)) {
                 return sw_fail(w, e, "required holds names", NULL, 0);
             }
         }
     }
     if (extra != NULL) {
-        if (extra->kind == SN_SCALAR && extra->value.type == CF_TYPE_BOOL) {
-            if (extra->value.u.b && klen > 0u && !cf_defset_open(w->ds, key, w->err)) {
+        if ((extra->kind == SN_SCALAR) && (extra->value.type == CF_TYPE_BOOL)) {
+            if (extra->value.u.b && (klen > 0u) &&
+                !cf_defset_open(w->ds, key, w->err)) {
                 return CF_FALSE;
             }
         } else {
@@ -1354,7 +1356,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         return sw_fail(w, props, "properties is an object", NULL, 0);
     }
     for (p = props->first; p != NULL; p = p->next) {
-        size_t n = klen + (klen > 0u ? 1u : 0u) + p->nlen;
+        size_t n = klen + ((klen > 0u) ? 1u : 0u) + p->nlen;
         if (p->kind != SN_OBJECT) {
             return sw_fail(w, p, "is a property whose schema is not an object", p->name,
                            p->nlen);
@@ -1372,10 +1374,10 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         if (klen > 0u) {
             key[klen] = '.';
         }
-        memcpy(key + klen + (klen > 0u ? 1u : 0u), p->name, p->nlen);
+        (void)memcpy(key + klen + ((klen > 0u) ? 1u : 0u), p->name, p->nlen);
         key[n] = '\0';
         if (sn_text(sn_child(p, "type"), "object") ||
-            sn_child(p, "properties") != NULL) {
+            (sn_child(p, "properties") != NULL)) {
             if (!sw_object(w, p, key, n, depth + 1)) {
                 return CF_FALSE;
             }
@@ -1404,8 +1406,8 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         const snode* e;
         for (e = req->first; e != NULL; e = e->next) {
             for (p = props->first; p != NULL; p = p->next) {
-                if (p->nlen == e->value.u.t.n &&
-                    memcmp(p->name, e->value.u.t.p, p->nlen) == 0) {
+                if ((p->nlen == e->value.u.t.n) &&
+                    (memcmp(p->name, e->value.u.t.p, p->nlen) == 0)) {
                     break;
                 }
             }
@@ -1428,12 +1430,12 @@ cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* 
     cf_blob         blob;
     const snode*    ver;
 
-    if (ds == NULL || text == NULL || json == NULL) {
+    if ((ds == NULL) || (text == NULL) || (json == NULL)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, name, "no schema to read");
     }
-    memset(&t, 0, sizeof t);
+    (void)memset(&t, 0, sizeof t);
     t.ar = ds->arena;
-    memset(&sink, 0, sizeof sink);
+    (void)memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = st_table;
     sink.begin_array  = st_array;
@@ -1445,7 +1447,7 @@ cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* 
     if (!cf_codec_decode(json, &blob, &sink, err)) {
         return CF_FALSE;
     }
-    if (t.failed || t.root == NULL) {
+    if (t.failed || (t.root == NULL)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, name, "no room to read the schema");
     }
     w.ds   = ds;
@@ -1453,7 +1455,8 @@ cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* 
     w.err  = err;
     w.file = blob.name;
     ver    = sn_child(t.root, "$schema");
-    if (ver != NULL && !sn_text(ver, "https://json-schema.org/draft/2020-12/schema") &&
+    if ((ver != NULL) &&
+        !sn_text(ver, "https://json-schema.org/draft/2020-12/schema") &&
         !sn_text(ver, "https://json-schema.org/draft/2019-09/schema")) {
         return sw_fail(&w, ver,
                        "is a JSON Schema draft this library does not read; it reads "
@@ -1473,7 +1476,7 @@ cf_bool cf_defset_schema_file(cf_defset* ds, const char* path, cf_error* err) {
     cf_blob             blob;
     cf_bool             ok;
 
-    if (ds == NULL || path == NULL) {
+    if ((ds == NULL) || (path == NULL)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, path, "no schema to read");
     }
     a  = cf_arena_allocator(ds->arena);

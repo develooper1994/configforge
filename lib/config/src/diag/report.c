@@ -1208,12 +1208,13 @@ size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
     (void)ds;
     (void)title;
     (void)closed;
-    if (buf != NULL && cap > 0) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
-    cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                 "a JSON Schema needs CF_WITH_REPORT, and this build was compiled "
-                 "without it");
+    (void)cf_error_set(
+        err, CF_E_CAPABILITY, NULL, NULL,
+        "a JSON Schema needs CF_WITH_REPORT, and this build was compiled "
+        "without it");
     return 0;
 }
 
@@ -1233,7 +1234,7 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
     (void)key;
     (void)keylen;
     (void)mode;
-    if (buf != NULL && cap > 0) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     return 0;
@@ -1257,7 +1258,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
     (void)info;
     (void)reads;
     (void)misreads;
-    if (buf != NULL && cap > 0) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     return 0;
@@ -1435,10 +1436,11 @@ cf_bool cf_source_replay(cf_source* s, const char* name, int rank, const char* p
                          unsigned flags, void* state, size_t state_size) {
     replay_state* st = (replay_state*)state;
 
-    if (s == NULL || path == NULL || st == NULL || state_size < sizeof(replay_state)) {
+    if ((s == NULL) || (path == NULL) || (st == NULL) ||
+        (state_size < sizeof(replay_state))) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->path     = path;
     st->flags    = flags;
     st->err.size = sizeof(cf_error);
@@ -1454,7 +1456,7 @@ cf_bool cf_source_replay(cf_source* s, const char* name, int rank, const char* p
 const cf_error* cf_source_replay_error(const cf_source* s) {
     const replay_state* st;
 
-    if (s == NULL || s->vt != &cf_replay_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_replay_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const replay_state*)s->ext;

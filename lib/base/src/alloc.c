@@ -88,7 +88,7 @@ struct cf_arena {
 
 static size_t cf_round_up(size_t n) {
     size_t r = n % CF_ALIGN_TO;
-    return (r == 0) ? n : n + (CF_ALIGN_TO - r);
+    return (r == 0u) ? n : (n + (CF_ALIGN_TO - r));
 }
 
 /* Keep the payload aligned even when the fields alone are not; armv7
@@ -111,7 +111,7 @@ cf_arena* cf_arena_new(const cf_allocator* a, size_t block_size) {
        most of themselves on bookkeeping and turn the arena into a
        linked list of singletons with worse locality than malloc. A
        caller who wants a small budget wants cf_arena_fixed. */
-    if (block_size < 1024) {
+    if (block_size < 1024u) {
         block_size = 4096;
     }
     ar = (cf_arena*)a->alloc(a->ctx, sizeof(cf_arena));
@@ -146,7 +146,7 @@ cf_arena* cf_arena_fixed(void* buffer, size_t size) {
     {
         size_t addr = (size_t)base;
         size_t rem  = addr % CF_ALIGN_TO;
-        skip        = (rem == 0) ? 0 : (CF_ALIGN_TO - rem);
+        skip        = (rem == 0u) ? 0 : (CF_ALIGN_TO - rem);
     }
     if (size <= skip) {
         return NULL;
@@ -190,7 +190,7 @@ cf_bool cfi_arena_refused(const cf_arena* ar) {
 }
 
 const cf_allocator* cf_arena_allocator(const cf_arena* ar) {
-    return (ar != NULL && !ar->fixed) ? ar->alloc : NULL;
+    return ((ar != NULL) && !ar->fixed) ? ar->alloc : NULL;
 }
 
 /* memset called through a volatile function pointer, so the stores
@@ -204,7 +204,7 @@ const cf_allocator* cf_arena_allocator(const cf_arena* ar) {
 static void* (*const volatile cf_wipe_memset)(void*, int, size_t) = memset;
 
 static void cf_wipe(void* p, size_t n) {
-    if (n > 0) {
+    if (n > 0u) {
         (void)cf_wipe_memset(p, 0, n);
     }
 }
@@ -228,7 +228,7 @@ void cf_arena_free(cf_arena* ar) {
         return;
     }
     cf_arena_wipe(ar);
-    if (ar->fixed) {
+    if (ar->fixed != CF_FALSE) {
         return;
     }
     a = ar->alloc;
@@ -238,7 +238,7 @@ void cf_arena_free(cf_arena* ar) {
         a->release(a->ctx, b);
         b = next;
     }
-    if (ar->owns_self) {
+    if (ar->owns_self != CF_FALSE) {
         a->release(a->ctx, ar);
     }
 }
@@ -253,20 +253,20 @@ static char* arena_take(cf_arena* ar, size_t n) {
         return NULL;
     }
     /* A size the rounding up would wrap is a size no block holds. */
-    if (n > (size_t)-1 - CF_ALIGN_TO) {
+    if (n > ((size_t)-1 - CF_ALIGN_TO)) {
         ar->refused = CF_TRUE;
         return NULL;
     }
-    need = cf_round_up(n == 0 ? 1 : n);
+    need = cf_round_up((n == 0u) ? 1 : n);
 
     b = ar->head;
-    if (b != NULL && b->size - b->used >= need) {
+    if ((b != NULL) && ((b->size - b->used) >= need)) {
         char* p = b->data + b->used;
         b->used += need;
         ar->total += need;
         return p;
     }
-    if (ar->fixed) {
+    if (ar->fixed != CF_FALSE) {
         ar->refused = CF_TRUE;
         return NULL; /* exhausted; resolution fails cleanly */
     }
@@ -275,7 +275,7 @@ static char* arena_take(cf_arena* ar, size_t n) {
         size_t    alloc_size;
         cf_block* nb;
 
-        if (bs > (size_t)-1 - cf_block_header()) {
+        if (bs > ((size_t)-1 - cf_block_header())) {
             ar->refused = CF_TRUE;
             return NULL;
         }
@@ -307,7 +307,7 @@ char* cfi_arena_bytes(cf_arena* ar, size_t n) {
 void* cf_arena_calloc(cf_arena* ar, size_t n) {
     void* p = cf_arena_alloc(ar, n);
     if (p != NULL) {
-        memset(p, 0, n);
+        (void)memset(p, 0, n);
     }
     return p;
 }
@@ -315,15 +315,15 @@ void* cf_arena_calloc(cf_arena* ar, size_t n) {
 char* cf_arena_dup(cf_arena* ar, const char* s, size_t len) {
     char* p;
 
-    if (s == NULL || len == (size_t)-1) {
+    if ((s == NULL) || (len == (size_t)-1)) {
         return NULL;
     }
-    p = arena_take(ar, len + 1);
+    p = arena_take(ar, len + 1u);
     if (p == NULL) {
         return NULL;
     }
-    if (len > 0) {
-        memcpy(p, s, len);
+    if (len > 0u) {
+        (void)memcpy(p, s, len);
     }
     p[len] = '\0';
     return p;

@@ -149,7 +149,7 @@ static cf_bool bs_name(bs_scan* s, size_t start, const char** key, size_t* klen)
         if (zero != NULL) {
             left = (size_t)(zero - p);
         }
-        if (cfi_streamed(s->b.v.w)) {
+        if (cfi_streamed(s->b.v.w) != CF_FALSE) {
             cf_bool full = CF_FALSE;
 
             have += cfi_view_gather(&s->b.v, s->b.out, &s->b.key, have, (cf_u64)left,

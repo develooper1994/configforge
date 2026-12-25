@@ -765,8 +765,8 @@ static cf_bool tlv_more(tlv_scan* s, size_t at, size_t want, size_t* end, cf_boo
 
 /* "<name>, byte <n>: <what>" */
 static cf_bool tlv_fail(tlv_scan* s, size_t off, int reason, const char* what) {
-    cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s", s->name, off,
-                 what);
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name, "%s, byte %zu: %s", s->name,
+                       off, what);
     cf_error_place_at(s->err, reason, 0, 0, off);
     return CF_FALSE;
 }
@@ -802,9 +802,9 @@ static cf_bool tlv_ber_tag(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
     }
     do {
         if (*at >= end) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: a tag cut short: %zu bytes are left", s->name,
-                         start, end - start);
+            (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                               "%s, byte %zu: a tag cut short: %zu bytes are left",
+                               s->name, start, end - start);
             cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
             return CF_FALSE;
         }
@@ -1115,8 +1115,8 @@ static cf_bool tlv_refused(tlv_scan* s, size_t start, const char* key) {
     if (key == NULL) {
         return tlv_fail(s, start, CF_REASON_STORAGE, "the value could not be recorded");
     }
-    cf_error_set(s->err, CF_E_KEY, NULL, s->name,
-                 "%s, byte %zu: '%s' is not a valid key", s->name, start, key);
+    (void)cf_error_set(s->err, CF_E_KEY, NULL, s->name,
+                       "%s, byte %zu: '%s' is not a valid key", s->name, start, key);
     cf_error_place_at(s->err, CF_REASON_KEY, 0, 0, start);
     return CF_FALSE;
 }
@@ -1127,7 +1127,7 @@ static cf_bool tlv_emit(tlv_scan* s, size_t start, const char* key, const cf_val
     cf_loc at;
     size_t klen = (key != NULL) ? strlen(key) : 0;
 
-    cf_fmt(s->where, sizeof s->where, "%s, byte %zu", s->name, start);
+    (void)cf_fmt(s->where, sizeof s->where, "%s, byte %zu", s->name, start);
     at.file = s->where;
     at.line = 0;
     at.col  = 0;
@@ -1156,9 +1156,10 @@ static cf_bool tlv_bcd(tlv_scan* s, const char* key, const char* hex, size_t sta
         unsigned hi = (unsigned)(p[i] >> 4), lo = (unsigned)(p[i] & 0xFu);
 
         if ((hi > 9u) || (lo > 9u)) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag 0x%s holds a nibble that is not a digit",
-                         s->name, start, hex);
+            (void)cf_error_set(
+                s->err, CF_E_SOURCE, NULL, s->name,
+                "%s, byte %zu: tag 0x%s holds a nibble that is not a digit", s->name,
+                start, hex);
             cf_error_place_at(s->err, CF_REASON_NUMBER, 0, 0, start);
             return CF_FALSE;
         }
@@ -1249,10 +1250,11 @@ static cf_bool tlv_integer(tlv_scan* s, const cf_tlv_tag* e, const char* key,
         cf_value_int(&v, (cf_i64)u);
     } else {
         if (u > (cf_u64)CF_I64_MAX) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag 0x%s is %U, past the largest integer a "
-                         "configuration holds",
-                         s->name, start, hex, u);
+            (void)cf_error_set(
+                s->err, CF_E_SOURCE, NULL, s->name,
+                "%s, byte %zu: tag 0x%s is %U, past the largest integer a "
+                "configuration holds",
+                s->name, start, hex, u);
             cf_error_place_at(s->err, CF_REASON_NUMBER_RANGE, 0, 0, start);
             return CF_FALSE;
         }
@@ -1354,7 +1356,7 @@ static cf_bool tlv_unknown(tlv_scan* s, const tlv_head* h, const char* hex,
         cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, start);
         return CF_FALSE;
     }
-    memcpy(s->ukey, "tag-", 4);
+    (void)memcpy(s->ukey, "tag-", 4);
     for (i = 0; hex[i] != '\0'; ++i) {
         s->ukey[4u + i] = (char)cf_to_lower((unsigned char)hex[i]);
     }
@@ -1462,9 +1464,9 @@ static cf_bool tlv_element(tlv_scan* s, const cf_tlv_tag* e, const char* key,
         return tlv_nest(s, key, e->inner, e->ninner, start, at, n, h);
     case CF_TLV_BOOL:
         if (n != 1u) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag 0x%s is %U bytes, and a bool is one",
-                         s->name, start, hex, (cf_u64)n);
+            (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                               "%s, byte %zu: tag 0x%s is %U bytes, and a bool is one",
+                               s->name, start, hex, (cf_u64)n);
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, start);
             return CF_FALSE;
         }
@@ -1476,9 +1478,9 @@ static cf_bool tlv_element(tlv_scan* s, const cf_tlv_tag* e, const char* key,
                                 "not allow");
             }
         } else if (p[0] > 1u) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag 0x%s holds %u, and a bool is 0 or 1",
-                         s->name, start, hex, (unsigned)p[0]);
+            (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                               "%s, byte %zu: tag 0x%s holds %u, and a bool is 0 or 1",
+                               s->name, start, hex, (unsigned)p[0]);
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, start);
             return CF_FALSE;
         }
@@ -1673,7 +1675,7 @@ static cf_bool tlv_lists(tlv_scan* s, size_t n) {
         return cf_error_set(s->err, CF_E_MEMORY, NULL, s->name,
                             "no room for a level of %zu tags", n);
     }
-    memset(s->ran.p + (s->nran * sizeof(size_t)), 0, n * sizeof(size_t));
+    (void)memset(s->ran.p + (s->nran * sizeof(size_t)), 0, n * sizeof(size_t));
     s->nran += n;
     return CF_TRUE;
 }
@@ -1693,9 +1695,9 @@ static cf_bool tlv_over(tlv_scan* s, size_t start, const tlv_head* h, size_t lef
         return CF_FALSE;
     }
     tlv_shown(hex, s, h);
-    cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                 "%s, byte %zu: tag 0x%s says %U bytes, and %zu are left", s->name,
-                 start, hex, len, left);
+    (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                       "%s, byte %zu: tag 0x%s says %U bytes, and %zu are left",
+                       s->name, start, hex, len, left);
     cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
     return CF_FALSE;
 }
@@ -1867,7 +1869,7 @@ static cf_bool tlv_decode(const cf_codec* self, const cf_blob* in,
                           const cf_doc_sink* out, cf_error* err) {
     tlv_scan s;
 
-    memset(&s, 0, offsetof(tlv_scan, where));
+    (void)memset(&s, 0, offsetof(tlv_scan, where));
     s.base = (const unsigned char*)in->p;
     s.l    = (const cf_tlv_layout*)self->data;
     tlv_begin(&s);
@@ -1888,7 +1890,7 @@ static cf_bool tlv_decode_stream(const cf_codec* self, cf_feed* in,
     if (!cfi_window_sink(&w, in, out, err)) {
         return CF_FALSE;
     }
-    memset(&s, 0, offsetof(tlv_scan, where));
+    (void)memset(&s, 0, offsetof(tlv_scan, where));
     s.base = (const unsigned char*)w.buf;
     s.l    = (const cf_tlv_layout*)self->data;
     tlv_begin(&s);
@@ -1928,7 +1930,7 @@ cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size, const cf_tlv_layout* 
             "for a layout",
             out_size);
     }
-    memset(out, 0, out_size);
+    (void)memset(out, 0, out_size);
     if (!tlv_sized(layout)) {
         return cf_error_set(
             err, CF_E_DEFINITION, NULL, (layout != NULL) ? layout->name : NULL,

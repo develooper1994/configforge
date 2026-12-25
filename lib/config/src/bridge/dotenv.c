@@ -138,11 +138,12 @@ cf_bool cf_source_dotenv(cf_source* s, const char* name, int rank, const char* p
                          size_t state_size) {
     dotenv_state* st = (dotenv_state*)state;
 
-    if (s == NULL || path == NULL || st == NULL || state_size < sizeof(dotenv_state) ||
-        (flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST) {
+    if ((s == NULL) || (path == NULL) || (st == NULL) ||
+        (state_size < sizeof(dotenv_state)) ||
+        ((flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST)) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->path     = path;
     st->prefix   = prefix;
     st->flags    = flags;
@@ -159,7 +160,7 @@ cf_bool cf_source_dotenv(cf_source* s, const char* name, int rank, const char* p
 const cf_error* cf_source_dotenv_error(const cf_source* s) {
     const dotenv_state* st;
 
-    if (s == NULL || s->vt != &cf_dotenv_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dotenv_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const dotenv_state*)s->ext;

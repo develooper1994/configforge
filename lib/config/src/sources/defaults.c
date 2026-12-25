@@ -31,7 +31,7 @@
 static cf_bool defaults_utf8(cf_keyspace* ks, const char* key, const cf_value* v) {
     cf_error err = CF_ERROR_INIT;
 
-    if (v->type != CF_TYPE_TEXT || cf_encoding_check(key, v->u.t.p, v->u.t.n, &err)) {
+    if ((v->type != CF_TYPE_TEXT) || cf_encoding_check(key, v->u.t.p, v->u.t.n, &err)) {
         return CF_TRUE;
     }
     cfi_ks_refuse(ks, &err);
@@ -47,7 +47,7 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
     }
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
-        if (d == NULL || !d->has_default) {
+        if ((d == NULL) || !d->has_default) {
             continue;
         }
         if (cfi_member_key(d->key) != CF_FALSE) {
@@ -69,14 +69,15 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
             size_t   j, n;
             for (j = 0; j < d->list_default_count; ++j) {
                 n = cf_fmt(key, sizeof key, "%s.%zu", d->key, j);
-                if (n >= sizeof key || !defaults_utf8(ks, key, &d->list_defaults[j]) ||
+                if ((n >= sizeof key) ||
+                    !defaults_utf8(ks, key, &d->list_defaults[j]) ||
                     !cf_ks_add_default(ks, key, n, s->rank, &d->list_defaults[j])) {
                     return CF_FALSE;
                 }
             }
             n = cf_fmt(key, sizeof key, "%s.count", d->key);
             cf_value_int(&count, (cf_i64)d->list_default_count);
-            if (n >= sizeof key || !cf_ks_add_default(ks, key, n, s->rank, &count)) {
+            if ((n >= sizeof key) || !cf_ks_add_default(ks, key, n, s->rank, &count)) {
                 return CF_FALSE;
             }
             continue;

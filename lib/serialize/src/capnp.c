@@ -1343,7 +1343,7 @@ static cf_bool cp_load(cp_scan* s, unsigned* which) {
         }
         order[i].number = cp_signed(d->id);
         order[i].at     = i;
-        if (cp_named(d, s->schema->message)) {
+        if (cp_named(d, s->schema->message) != CF_FALSE) {
             *which = i;
         }
     }

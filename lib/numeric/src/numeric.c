@@ -1770,7 +1770,7 @@ static size_t unit_hand_over(const char* tmp, size_t len, char* buf, size_t cap)
     if ((buf == NULL) || (cap == 0u) || ((len + 1u) > cap)) {
         return 0;
     }
-    memcpy(buf, tmp, len);
+    (void)memcpy(buf, tmp, len);
     buf[len] = '\0';
     return len;
 }

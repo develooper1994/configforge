@@ -391,7 +391,7 @@ cf_bool cf_source_store(cf_source* s, const char* name, int rank, const char* pa
         (state_size < sizeof(store_state))) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->path     = path;
     st->flags    = flags;
     st->err.size = sizeof(cf_error);

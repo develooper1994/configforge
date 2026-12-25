@@ -748,7 +748,7 @@ static cf_bool ion_marker(ion_scan* s) {
 /* The next value of the top, its head read: padding, markers and symbol tables are
    behind it. CF_FALSE with no value: *none, or the error. */
 static cf_bool ion_next_top(ion_scan* s, ion_head* h, cf_bool* none) {
-    while (cfi_view_has(&s->b.v, 1u)) {
+    while (cfi_view_has(&s->b.v, 1u) != CF_FALSE) {
         cf_u64 first = 0u;
 
         if (*s->b.v.p == 0xE0u) {
@@ -811,7 +811,7 @@ static cf_bool ion_document(ion_scan* s) {
     if (!ion_open(s, &h, NULL, 0u) || !ion_items(s)) {
         return CF_FALSE;
     }
-    if (ion_next_top(s, &h, &none)) {
+    if (ion_next_top(s, &h, &none) != CF_FALSE) {
         return cfi_bin_fail(&s->b, h.start, CF_REASON_TRAILING,
                             "data after the document");
     }

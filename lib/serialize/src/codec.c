@@ -114,7 +114,7 @@ static void kind_add(char* buf, size_t cap, size_t* len, const char* t) {
 
     if ((buf != NULL) && (*len < cap)) {
         size_t room = cap - *len;
-        memcpy(buf + *len, t, (n < room) ? n : room);
+        (void)memcpy(buf + *len, t, (n < room) ? n : room);
     }
     *len += n;
 }
@@ -628,7 +628,7 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
         return CF_FALSE;
     }
     if (keep > 0u) {
-        memcpy(block, *buf, keep);
+        (void)memcpy(block, *buf, keep);
     }
     *buf = block;
     *cap = more;

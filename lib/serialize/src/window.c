@@ -127,7 +127,7 @@ static void window_check(cfi_window* w) {
 
 void cfi_window_open(cfi_window* w, cf_feed* feed, char* buf, size_t cap,
                      cf_error* err) {
-    memset(w, 0, sizeof *w);
+    (void)memset(w, 0, sizeof *w);
     w->feed            = feed;
     w->err             = err;
     w->buf             = buf;
@@ -174,7 +174,7 @@ static void window_make_room(cfi_window* w, size_t want) {
             w->base_line_start = w->base + i + 1u;
         }
     }
-    memmove(w->buf, w->buf + drop, w->end - drop);
+    (void)memmove(w->buf, w->buf + drop, w->end - drop);
     w->base += drop;
     w->pos -= drop;
     w->end -= drop;
@@ -313,7 +313,7 @@ size_t cfi_window_gather(cfi_window* w, const cf_doc_sink* out, cfi_gather* g,
         if (here == 0u) {
             return got;
         }
-        memcpy(g->p + have + got, p, here);
+        (void)memcpy(g->p + have + got, p, here);
         cfi_window_take(w, here);
         got += here;
     }
@@ -382,7 +382,7 @@ size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_
  * ------------------------------------------------------------------ */
 
 void cfi_text_open(cfi_text* t, const cf_blob* in) {
-    memset(t, 0, sizeof *t);
+    (void)memset(t, 0, sizeof *t);
     t->p    = in->p + cf_blob_skip_bom(in);
     t->base = in->p;
     t->end  = in->p + in->n;
@@ -395,7 +395,7 @@ cf_bool cfi_text_stream(cfi_text* t, cfi_window* w) {
     size_t      got = cfi_window_peek(w, &p, 3u);
     cf_blob     b;
 
-    memset(t, 0, sizeof *t);
+    (void)memset(t, 0, sizeof *t);
     cf_blob_mem(&b, p, got, NULL);
     cfi_window_take(w, cf_blob_skip_bom(&b));
     t->w    = w;

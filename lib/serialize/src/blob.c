@@ -38,7 +38,7 @@ static size_t feed_mem_read(void* ctx, char* buf, size_t cap, cf_error* err) {
 
     (void)err;
     if (k > 0u) {
-        memcpy(buf, m->p, k);
+        (void)memcpy(buf, m->p, k);
         m->p += k;
         m->n -= k;
     }
@@ -235,7 +235,7 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
                 return cf_error_set(err, CF_E_MEMORY, NULL, path,
                                     "'%s' is larger than the arena", path);
             }
-            memcpy(nb, buf, len);
+            (void)memcpy(nb, buf, len);
             buf = nb;
             cap = ncap;
         }

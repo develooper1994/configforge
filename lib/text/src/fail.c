@@ -20,12 +20,13 @@ cf_bool cf_text_fail_at(cf_error* err, cf_code code, const char* file,
         return CF_FALSE;
     }
     va_start(ap, fmt);
-    cf_vfmt(body, sizeof body, fmt, ap);
+    (void)cf_vfmt(body, sizeof body, fmt, ap);
     va_end(ap);
-    if (col == 0) {
-        cf_error_set(err, code, NULL, file, "%s:%u: %s", file, line, body);
+    if (col == 0u) {
+        (void)cf_error_set(err, code, NULL, file, "%s:%u: %s", file, line, body);
     } else {
-        cf_error_set(err, code, NULL, file, "%s:%u:%u: %s", file, line, col, body);
+        (void)cf_error_set(err, code, NULL, file, "%s:%u:%u: %s", file, line, col,
+                           body);
     }
     cf_error_place_at(err, reason, line, col, offset);
     return CF_FALSE;
@@ -40,7 +41,7 @@ cf_bool cf_text_fail(cf_error* err, cf_code code, const char* file, unsigned int
         return CF_FALSE;
     }
     va_start(ap, fmt);
-    cf_vfmt(body, sizeof body, fmt, ap);
+    (void)cf_vfmt(body, sizeof body, fmt, ap);
     va_end(ap);
     return cf_text_fail_at(err, code, file, line, col, (size_t)-1, reason, "%s", body);
 }

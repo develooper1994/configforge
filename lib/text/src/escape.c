@@ -19,7 +19,7 @@
 static int esc_in(const char* letters, char c) {
     const char* q = letters;
 
-    while (*q != '\0' && *q != c) {
+    while ((*q != '\0') && (*q != c)) {
         ++q;
     }
     return *q != '\0';
@@ -76,11 +76,11 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
         return;
     }
     if ((f->flags & CF_ESC_NO_OCTAL) != 0u) {
-        if (c == '0' && p + 1 < end && p[1] >= '0' && p[1] <= '9') {
+        if ((c == '0') && ((p + 1) < end) && (p[1] >= '0') && (p[1] <= '9')) {
             esc_fail(r, CF_ESC_E_NUL_DIGIT, 0);
             return;
         }
-        if (c >= '1' && c <= '9') {
+        if ((c >= '1') && (c <= '9')) {
             esc_fail(r, CF_ESC_E_DIGIT, 0);
             return;
         }
@@ -118,16 +118,16 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
         esc_fail(r, CF_ESC_E_DIGITS, at);
         return;
     }
-    if ((f->flags & CF_ESC_PAIRS) != 0u && esc_in(f->hex4, c)) {
-        if (v >= 0xD800u && v <= 0xDBFFu) {
+    if (((f->flags & CF_ESC_PAIRS) != 0u) && esc_in(f->hex4, c)) {
+        if ((v >= 0xD800u) && (v <= 0xDBFFu)) {
             cf_u32 lo = 0;
-            int    ok = (end - (p + 5) >= 6 && p[5] == '\\' && p[6] == 'u');
+            int    ok = (((end - (p + 5)) >= 6) && (p[5] == '\\') && (p[6] == 'u'));
 
             if (ok) {
                 lo = esc_hex(p + 7, end, 4, &k);
                 ok = (k == 4u);
             }
-            if (!ok || lo < 0xDC00u || lo > 0xDFFFu) {
+            if (!ok || (lo < 0xDC00u) || (lo > 0xDFFFu)) {
                 esc_fail(r, CF_ESC_E_HIGH, 5);
                 return;
             }
@@ -136,12 +136,12 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
             r->used = 11;
             return;
         }
-        if (v >= 0xDC00u && v <= 0xDFFFu) {
+        if ((v >= 0xDC00u) && (v <= 0xDFFFu)) {
             esc_fail(r, CF_ESC_E_LOW, 5);
             return;
         }
     }
-    if (v > 0x10FFFFu || (v >= 0xD800u && v <= 0xDFFFu)) {
+    if ((v > 0x10FFFFu) || ((v >= 0xD800u) && (v <= 0xDFFFu))) {
         esc_fail(r, CF_ESC_E_SCALAR, 1u + n);
         return;
     }
@@ -163,13 +163,15 @@ size_t cf_text_escape(const cf_text_escaper* e, cf_u32 cp, char out[8]) {
             return 2;
         }
     }
-    must = cp < e->below || (e->from <= e->to && cp >= e->from && cp <= e->to) ||
-           ((e->flags & CF_ESCAPER_NONCHARS) != 0u && (cp == 0xFFFEu || cp == 0xFFFFu));
+    must = (cp < e->below) ||
+           ((e->from <= e->to) && (cp >= e->from) && (cp <= e->to)) ||
+           (((e->flags & CF_ESCAPER_NONCHARS) != 0u) &&
+            ((cp == 0xFFFEu) || (cp == 0xFFFFu)));
     if (!must) {
         return 0;
     }
     out[0] = '\\';
-    if (cp < 0x100u && (e->flags & CF_ESCAPER_X) != 0u) {
+    if ((cp < 0x100u) && ((e->flags & CF_ESCAPER_X) != 0u)) {
         out[1] = 'x';
         out[2] = hex[(cp >> 4) & 0xFu];
         out[3] = hex[cp & 0xFu];
@@ -177,7 +179,7 @@ size_t cf_text_escape(const cf_text_escaper* e, cf_u32 cp, char out[8]) {
     }
     out[1] = 'u';
     for (i = 0; i < 4u; ++i) {
-        out[2u + i] = hex[(cp >> (12u - 4u * i)) & 0xFu];
+        out[2u + i] = hex[(cp >> (12u - (4u * i))) & 0xFu];
     }
     return 6;
 }

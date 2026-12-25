@@ -33,16 +33,16 @@ cf_edit* cf_edit_begin(cf_config* c, const char* target, cf_error* err) {
     cf_arena* ar;
     cf_edit*  e;
 
-    if (c == NULL || target == NULL) {
-        cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                     "an edit needs a configuration and a target");
+    if ((c == NULL) || (target == NULL)) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "an edit needs a configuration and a target");
         return NULL;
     }
     ar = cf_arena_new(cfi_config_allocator(c), 0); /* NULL: the default one */
     e  = (ar != NULL) ? (cf_edit*)cf_arena_calloc(ar, sizeof *e) : NULL;
     if (e == NULL) {
         cf_arena_free(ar);
-        cf_error_set(err, CF_E_MEMORY, NULL, target, "no room for an edit");
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, target, "no room for an edit");
         return NULL;
     }
     e->arena  = ar;
@@ -51,7 +51,7 @@ cf_edit* cf_edit_begin(cf_config* c, const char* target, cf_error* err) {
     e->first.size = sizeof e->first;
     if (e->target == NULL) {
         cf_arena_free(ar);
-        cf_error_set(err, CF_E_MEMORY, NULL, target, "no room for an edit");
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, target, "no room for an edit");
         return NULL;
     }
     /* The edit holds the snapshot it was begun from: the caller's
@@ -64,7 +64,7 @@ cf_edit* cf_edit_begin(cf_config* c, const char* target, cf_error* err) {
 /* Note the first failure, for commit to report. */
 static cf_bool edit_refuse(cf_edit* e, cf_code code, const char* key, const char* why) {
     if (!e->failed) {
-        cf_error_set(&e->first, code, key, e->target, "%s", why);
+        (void)cf_error_set(&e->first, code, key, e->target, "%s", why);
         e->failed = CF_TRUE;
     }
     return CF_FALSE;
@@ -78,7 +78,7 @@ static cf_write_item* edit_slot(cf_edit* e, const char* key) {
     if (e == NULL) {
         return NULL;
     }
-    if (key == NULL || !cf_key_valid(key, strlen(key))) {
+    if ((key == NULL) || !cf_key_valid(key, strlen(key))) {
         (void)edit_refuse(e, CF_E_KEY, key, "not a valid key");
         return NULL;
     }
@@ -88,14 +88,14 @@ static cf_write_item* edit_slot(cf_edit* e, const char* key) {
         }
     }
     if (e->count == e->cap) {
-        size_t n = (e->cap == 0) ? 8 : e->cap * 2;
+        size_t n = (e->cap == 0u) ? 8 : (e->cap * 2u);
         grown    = (cf_write_item*)cf_arena_calloc(e->arena, n * sizeof *grown);
         if (grown == NULL) {
             (void)edit_refuse(e, CF_E_MEMORY, key, "no room for the change");
             return NULL;
         }
-        if (e->count > 0) {
-            memcpy(grown, e->items, e->count * sizeof *grown);
+        if (e->count > 0u) {
+            (void)memcpy(grown, e->items, e->count * sizeof *grown);
         }
         e->items = grown;
         e->cap   = n;
@@ -193,7 +193,7 @@ cf_bool cf_edit_commit(cf_edit* e, const char* note, cf_error* err) {
     if (e == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "no edit to commit");
     }
-    if (e->failed) {
+    if (e->failed != CF_FALSE) {
         cf_error_copy(err, &e->first);
         cf_edit_abort(e);
         return CF_FALSE;

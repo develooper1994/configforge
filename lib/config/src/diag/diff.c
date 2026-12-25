@@ -26,8 +26,8 @@ static cf_bool diff_same_origin(const cf_candidate* x, const cf_candidate* y) {
     if (x->source != y->source) {
         return CF_FALSE;
     }
-    if (x->at == NULL || y->at == NULL) {
-        return (x->at == NULL && y->at == NULL) ? CF_TRUE : CF_FALSE;
+    if ((x->at == NULL) || (y->at == NULL)) {
+        return ((x->at == NULL) && (y->at == NULL)) ? CF_TRUE : CF_FALSE;
     }
     return (strcmp(x->at, y->at) == 0) ? CF_TRUE : CF_FALSE;
 }
@@ -40,7 +40,7 @@ size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn,
     const cf_keyspace* kb;
     size_t             i = 0, j = 0, na, nb, changes = 0;
 
-    if (a == NULL || b == NULL) {
+    if ((a == NULL) || (b == NULL)) {
         return 0;
     }
     ka = cf_keys(a);
@@ -48,7 +48,7 @@ size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn,
     na = cf_ks_count(ka);
     nb = cf_ks_count(kb);
 
-    while (i < na || j < nb) {
+    while ((i < na) || (j < nb)) {
         const cf_entry*     ea = (i < na) ? cf_ks_at(ka, i) : NULL;
         const cf_entry*     eb = (j < nb) ? cf_ks_at(kb, j) : NULL;
         const cf_entry*     e;
@@ -59,18 +59,18 @@ size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn,
 
         /* Each branch tests the pointer it uses, so that what the loop
            condition guarantees is visible to -Wnull-dereference too. */
-        if (ea != NULL && eb != NULL) {
+        if ((ea != NULL) && (eb != NULL)) {
             cmp = cf_cmp_bytes(ea->key, ea->keylen, eb->key, eb->keylen);
         }
-        if (ea != NULL && (eb == NULL || cmp < 0)) {
+        if ((ea != NULL) && ((eb == NULL) || (cmp < 0))) {
             e = ea;
             x = ea->selected;
             ++i;
-        } else if (eb != NULL && (ea == NULL || cmp > 0)) {
+        } else if ((eb != NULL) && ((ea == NULL) || (cmp > 0))) {
             e = eb;
             y = eb->selected;
             ++j;
-        } else if (ea != NULL && eb != NULL) {
+        } else if ((ea != NULL) && (eb != NULL)) {
             e = ea;
             x = ea->selected;
             y = eb->selected;
@@ -95,7 +95,7 @@ size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn,
             continue;
         }
         ++changes;
-        if (fn != NULL && !fn(ctx, e->key, e->keylen, kind, x, y)) {
+        if ((fn != NULL) && !fn(ctx, e->key, e->keylen, kind, x, y)) {
             break;
         }
     }
@@ -126,7 +126,7 @@ typedef struct diff_text {
 const char* cfi_source_name(const cf_config* c, const cf_candidate* k) {
     const cf_source* s = cfi_cand_source(cf_sources(c), k);
 
-    return (s != NULL && s->name != NULL) ? s->name : "?";
+    return ((s != NULL) && (s->name != NULL)) ? s->name : "?";
 }
 
 /* As explain() shows a value, and redacted as explain() redacts it: a
@@ -164,8 +164,8 @@ static void diff_put_origin(diff_text* t, const cf_config* c, const cf_candidate
 
 static cf_bool diff_line(void* ctx, const char* key, size_t klen, cf_change kind,
                          const cf_candidate* before, const cf_candidate* after) {
-    diff_text* t      = (diff_text*)ctx;
-    cf_bool    secret = diff_secret(kind == CF_CHANGE_REMOVED ? t->a : t->b, key, klen);
+    diff_text* t   = (diff_text*)ctx;
+    cf_bool secret = diff_secret((kind == CF_CHANGE_REMOVED) ? t->a : t->b, key, klen);
 
     t->at = cf_fmt_append(t->buf, t->cap, t->at, "%S: ", key, klen);
     switch (kind) {
@@ -234,7 +234,7 @@ static cf_bool diff_json_line(void* ctx, const char* key, size_t klen, cf_change
                               const cf_candidate* before, const cf_candidate* after) {
     static const char* const kinds[] = {"added", "removed", "value", "origin"};
     diff_json*               j       = (diff_json*)ctx;
-    cf_bool secret = diff_secret(kind == CF_CHANGE_REMOVED ? j->a : j->b, key, klen);
+    cf_bool secret = diff_secret((kind == CF_CHANGE_REMOVED) ? j->a : j->b, key, klen);
 
     cf_sink_puts(&j->out, "{\"key\": ");
     cf_sink_json_string(&j->out, key, klen);
@@ -255,7 +255,7 @@ static cf_bool diff_json_line(void* ctx, const char* key, size_t klen, cf_change
     if (after != NULL) {
         diff_json_origin(&j->out, "from", j->b, after);
     }
-    if (before != NULL && kind != CF_CHANGE_VALUE) {
+    if ((before != NULL) && (kind != CF_CHANGE_VALUE)) {
         diff_json_origin(&j->out, "was_from", j->a, before);
     }
     cf_sink_puts(&j->out, "}\n");
@@ -294,7 +294,7 @@ size_t cf_diff_text(const cf_config* before, const cf_config* after, char* buf,
     t.b   = b;
     (void)cf_diff(a, b, diff_line, &t);
     if (cap > 0u) {
-        buf[(t.at < cap) ? t.at : cap - 1u] = '\0';
+        buf[(t.at < cap) ? t.at : (cap - 1u)] = '\0';
     }
     return t.at;
 }

@@ -120,7 +120,7 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
                                          is_key ? "the key is too long"
                                                 : "the value is too long");
                     }
-                    memcpy(out + n, enc, ek);
+                    (void)memcpy(out + n, enc, ek);
                     n += ek;
                     s->t.p += r.used;
                     continue;
@@ -192,7 +192,7 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
     char val[CF_PATH_MAX * 2];
 
     if (!out->begin_table(out->ctx, NULL, 0)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, s->file, "sink refused");
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
     }
@@ -207,7 +207,7 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         /* Blanks go by in pieces, and what follows has the two bytes that a
            line break may be. */
         s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
-        if (cfi_text_short(&s->t)) {
+        if (cfi_text_short(&s->t) != CF_FALSE) {
             cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
             continue;
         }
@@ -245,7 +245,7 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         if (!prop_element(s, CF_FALSE, val, sizeof val, &vlen)) {
             return CF_FALSE;
         }
-        if (klen == 0) {
+        if (klen == 0u) {
             return cf_text_fail_at(err, CF_E_SOURCE, s->file, line, 0, kstart,
                                    CF_REASON_KEY, "empty key");
         }
@@ -258,10 +258,10 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
                                    CF_REASON_KEY, "'%S' is not a valid key", key, klen);
         }
     }
-    if (cfi_text_failed(&s->t)) {
+    if (cfi_text_failed(&s->t) != CF_FALSE) {
         return CF_FALSE;
     }
-    out->end(out->ctx);
+    (void)out->end(out->ctx);
     return CF_TRUE;
 }
 

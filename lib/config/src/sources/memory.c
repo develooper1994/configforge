@@ -28,7 +28,7 @@ static cf_bool cf_memory_load(const cf_source* s, cf_keyspace* ks) {
         const cf_pair* p = &s->u.mem.pairs[i];
         size_t         klen;
 
-        if (p->key == NULL || p->value == NULL) {
+        if ((p->key == NULL) || (p->value == NULL)) {
             continue;
         }
         klen = strlen(p->key);
@@ -69,7 +69,7 @@ static const cf_source_vtable cf_memory_vt = {sizeof(cf_source_vtable),
    survive the load call. */
 cf_bool cf_source_memory(cf_source* s, const char* name, int rank, const cf_pair* pairs,
                          size_t count) {
-    if (s == NULL || pairs == NULL) {
+    if ((s == NULL) || (pairs == NULL)) {
         return CF_FALSE;
     }
     s->vt          = &cf_memory_vt;
@@ -87,14 +87,14 @@ cf_bool cf_source_memory(cf_source* s, const char* name, int rank, const cf_pair
  * ------------------------------------------------------------------ */
 
 cf_bool cf_source_load(const cf_source* s, cf_keyspace* ks) {
-    if (s == NULL || s->vt == NULL || s->vt->load == NULL || ks == NULL) {
+    if ((s == NULL) || (s->vt == NULL) || (s->vt->load == NULL) || (ks == NULL)) {
         return CF_FALSE;
     }
     return s->vt->load(s, ks);
 }
 
 void cf_source_destroy(cf_source* s) {
-    if (s != NULL && s->vt != NULL && s->vt->destroy != NULL) {
+    if ((s != NULL) && (s->vt != NULL) && (s->vt->destroy != NULL)) {
         s->vt->destroy(s);
     }
 }

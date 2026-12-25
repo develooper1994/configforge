@@ -85,8 +85,8 @@ cf_bool cfi_lazy_add(cfi_lazy_index* ix, unsigned kind, size_t at) {
         return CF_TRUE;
     }
     if (ix->n >= (size_t)LAZY_ENTRIES_MAX) {
-        cf_error_set(ix->err, CF_E_SOURCE, NULL, ix->name,
-                     "the document has more values than a lazy read counts");
+        (void)cf_error_set(ix->err, CF_E_SOURCE, NULL, ix->name,
+                           "the document has more values than a lazy read counts");
         cf_error_place_at(ix->err, CF_REASON_BUDGET, 0, 0, at);
         return CF_FALSE;
     }

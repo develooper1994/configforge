@@ -406,8 +406,8 @@ static cf_bool fb_sound(const fb_type* t) {
         ((t->fixed == 0u) || (of == FB_STRING) || (of == FB_UNION))) {
         return CF_FALSE;
     }
-    return ((of == FB_OBJECT) || (fb_width(of) != 0u)) &&
-                   ((lists == CF_FALSE) || (of != FB_VECTOR))
+    return (((of == FB_OBJECT) || (fb_width(of) != 0u)) &&
+            ((lists == CF_FALSE) || (of != FB_VECTOR)))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -714,7 +714,7 @@ static cf_bool fb_ready(fb_scan* s, fb_def* d) {
         fb_field* f;
         unsigned  id = 0u;
 
-        if (fb_get_nth(c, d->list, (cf_u64)i, &t)) {
+        if (fb_get_nth(c, d->list, (cf_u64)i, &t) != CF_FALSE) {
             id = (unsigned)fb_get(c, &t, FB_FIELD_ID, 2u, 0u);
         }
         if ((c->wrong != NULL) || (id >= d->n) || (d->fields[id].is != CF_FALSE)) {

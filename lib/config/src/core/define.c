@@ -36,7 +36,7 @@ void cf_def_init_sized(cf_def* d, size_t size, cf_type type, const char* key) {
         }
         return;
     }
-    memset(d, 0, (size < sizeof *d) ? size : sizeof *d);
+    (void)memset(d, 0, (size < sizeof *d) ? size : sizeof *d);
     d->size       = size;
     d->type       = type;
     d->key        = key;
@@ -54,7 +54,7 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
        forgetting to initialise open_count segfaulted every caller that
        built a defset on the stack, and the next field added would do
        the same. */
-    memset(ds, 0, sizeof *ds);
+    (void)memset(ds, 0, sizeof *ds);
     ds->arena         = arena;
     ds->count         = 0;
     ds->capacity      = hint;
@@ -72,7 +72,7 @@ static cf_bool defset_grow(cf_defset* ds) {
     if (nd == NULL) {
         return CF_FALSE;
     }
-    memcpy(nd, ds->defs, ds->count * sizeof(cf_def));
+    (void)memcpy(nd, ds->defs, ds->count * sizeof(cf_def));
     ds->defs     = nd;
     ds->capacity = ncap;
     return CF_TRUE;
@@ -583,8 +583,8 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     if ((p == NULL) || (count_key == NULL)) {
         return CF_FALSE;
     }
-    memcpy(count_key, d->key, klen);
-    memcpy(count_key + klen, ".count", sizeof(".count"));
+    (void)memcpy(count_key, d->key, klen);
+    (void)memcpy(count_key + klen, ".count", sizeof(".count"));
     cf_def_init(&p->count, CF_TYPE_INT, count_key);
     p->count.flags       = d->flags;
     p->count.on_invalid  = d->on_invalid;
@@ -636,7 +636,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "descriptor was not initialised with cf_def_init");
     }
-    memset(&normalized, 0, sizeof normalized);
+    (void)memset(&normalized, 0, sizeof normalized);
     bytes = (d->size < sizeof normalized) ? d->size : sizeof normalized;
     if ((bytes > DEF_SIZE_MIGRATE) && (bytes < DEF_SIZE_MIGRATE_FROM)) {
         bytes = DEF_SIZE_MIGRATE;
@@ -740,7 +740,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     /* As far as the caller's struct reaches and no further (D-51): a
        1.0 caller's cf_def is smaller than a later library's. */
     kept = &ds->defs[ds->count];
-    memset(kept, 0, sizeof *kept);
+    (void)memset(kept, 0, sizeof *kept);
     *kept      = *d;
     kept->size = sizeof *kept;
     kept->key  = key;
@@ -775,8 +775,8 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             if (values == NULL) {
                 copied = CF_FALSE;
             } else {
-                memcpy(values, d->list_defaults,
-                       d->list_default_count * sizeof *values);
+                (void)memcpy(values, d->list_defaults,
+                             d->list_default_count * sizeof *values);
                 for (i = 0; (i < d->list_default_count) && copied; ++i) {
                     CF_ANALYZER_COUNTED; /* values holds that many, i below it */
                     if (values[i].type == CF_TYPE_TEXT) {
@@ -1539,7 +1539,7 @@ size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
         const char*   name = (s->fn != NULL) ? s->fn->name : "sha256";
         size_t        lead = strlen(name) + 1u;
 
-        memset(d, 0, sizeof d);
+        (void)memset(d, 0, sizeof d);
         if (s->fn != NULL) {
             s->fn->final(s->fn->ctx, d);
             n = lead + (2u * s->fn->out_len);
@@ -1613,7 +1613,7 @@ size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, ch
         size_t n = strlen(ds->fp_text);
         if ((buf != NULL) && (cap != 0u)) {
             size_t k = (n < cap) ? n : (cap - 1u);
-            memcpy(buf, ds->fp_text, k);
+            (void)memcpy(buf, ds->fp_text, k);
             buf[k] = '\0';
         }
         return n;

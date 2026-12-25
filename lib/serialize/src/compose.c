@@ -315,7 +315,7 @@ cf_bool cf_codec_compose_sized(cf_codec* out, size_t out_size, const cf_compose*
                                cf_error* err) {
     (void)out;
     (void)out_size;
-    if (spec != NULL && spec->name != NULL) {
+    if ((spec != NULL) && (spec->name != NULL)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, spec->name,
                             "'%s' is a composition, and this build was compiled "
                             "without CF_WITH_COMPOSE",

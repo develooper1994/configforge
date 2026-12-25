@@ -261,10 +261,10 @@ static void field_put(void* to, size_t size, cf_i64 v) {
     } else if (size == sizeof(cf_i64)) {
         (void)memcpy(to, &v, sizeof v);
     } else if (size == sizeof(short)) {
-        const unsigned short x = (unsigned short)((cf_u64)v & (cf_u64)USHRT_MAX);
+        const unsigned short x = (unsigned short)((cf_u64)v & (cf_u64)(USHRT_MAX));
         (void)memcpy(to, &x, sizeof x);
     } else {
-        const unsigned x = (unsigned)((cf_u64)v & (cf_u64)UINT_MAX);
+        const unsigned x = (unsigned)((cf_u64)v & (cf_u64)(UINT_MAX));
         (void)memcpy(to, &x, sizeof x);
     }
 }

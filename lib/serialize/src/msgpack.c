@@ -188,9 +188,10 @@ static cf_bool mp_key(mp_scan* s, const char** key, size_t* klen) {
     if (failed != CF_FALSE) {
         return CF_FALSE;
     }
-    cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                 "%s, byte %zu: a key that is %s, which a configuration does not hold",
-                 s->b.name, start, mp_kind(b));
+    (void)cf_error_set(
+        s->b.err, CF_E_SOURCE, NULL, s->b.name,
+        "%s, byte %zu: a key that is %s, which a configuration does not hold",
+        s->b.name, start, mp_kind(b));
     cf_error_place_at(s->b.err, CF_REASON_KEY, 0, 0, start);
     return CF_FALSE;
 }
@@ -209,8 +210,8 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
     }
     if (!s->b.out->begin_table(s->b.out->ctx, name, nlen)) {
         if (root != CF_FALSE) {
-            cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name, "%s: sink refused",
-                         s->b.name);
+            (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
+                               "%s: sink refused", s->b.name);
             cf_error_place(s->b.err, CF_REASON_STORAGE, 0, 0);
             return CF_FALSE;
         }
@@ -275,10 +276,11 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
     if (!mp_arg(s, start, 1, &type)) {
         return CF_FALSE;
     }
-    cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                 "%s, byte %zu: an extension type %d, which a configuration does not "
-                 "hold",
-                 s->b.name, start, (int)(signed char)(unsigned char)type);
+    (void)cf_error_set(
+        s->b.err, CF_E_SOURCE, NULL, s->b.name,
+        "%s, byte %zu: an extension type %d, which a configuration does not "
+        "hold",
+        s->b.name, start, (int)(signed char)(unsigned char)type);
     cf_error_place_at(s->b.err, CF_REASON_UNSUPPORTED, 0, 0, start);
     return CF_FALSE;
 }
@@ -410,8 +412,8 @@ static cf_bool mp_document(mp_scan* s) {
         if (!cfi_view_ended(&s->b.v)) {
             return CF_FALSE;
         }
-        cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                     "%s: the document is empty", s->b.name);
+        (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
+                           "%s: the document is empty", s->b.name);
         cf_error_place_at(s->b.err, CF_REASON_EMPTY, 0, 0, 0);
         return CF_FALSE;
     }
@@ -425,9 +427,10 @@ static cf_bool mp_document(mp_scan* s) {
             return CF_FALSE;
         }
     } else {
-        cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                     "%s, byte 0: a configuration is a map at the top, and this is %s",
-                     s->b.name, mp_kind(b));
+        (void)cf_error_set(
+            s->b.err, CF_E_SOURCE, NULL, s->b.name,
+            "%s, byte 0: a configuration is a map at the top, and this is %s",
+            s->b.name, mp_kind(b));
         cf_error_place_at(s->b.err, CF_REASON_TOP_LEVEL, 0, 0, 0);
         return CF_FALSE;
     }

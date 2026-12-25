@@ -133,7 +133,7 @@ cf_bool cf_ks_init(cf_keyspace* ks, cf_arena* arena, size_t hint) {
        init failed is an empty one that refuses work, never one whose
        fields are whatever the stack held (Valgrind found a refusal that
        read `resolved` uninitialised). */
-    memset(ks, 0, sizeof *ks);
+    (void)memset(ks, 0, sizeof *ks);
     if (arena == NULL) {
         return CF_FALSE;
     }
@@ -186,7 +186,7 @@ void cfi_ks_refuse(cf_keyspace* ks, const cf_error* err) {
     }
     /* The arena releases this copy and cannot release a block of its own
        that a long text would take: the texts go into the arena too. */
-    memset(copy, 0, sizeof *copy);
+    (void)memset(copy, 0, sizeof *copy);
     copy->size    = sizeof(cf_error);
     copy->code    = err->code;
     copy->key     = refuse_text(ks, err->key);
@@ -213,14 +213,14 @@ static cf_bool cf_ks_resize(cf_keyspace* ks, size_t ncap) {
     if (nc == NULL) {
         return CF_FALSE;
     }
-    memcpy(nc, ks->cands, ks->ncand * sizeof(cf_cand_rec));
+    (void)memcpy(nc, ks->cands, ks->ncand * sizeof(cf_cand_rec));
     if (ks->number_text != NULL) {
         cf_number_lit* nl =
             (cf_number_lit*)cf_arena_calloc(ks->arena, ncap * sizeof(cf_number_lit));
         if (nl == NULL) {
             return CF_FALSE;
         }
-        memcpy(nl, ks->number_text, ks->ncand * sizeof(cf_number_lit));
+        (void)memcpy(nl, ks->number_text, ks->ncand * sizeof(cf_number_lit));
         ks->number_text = nl;
     }
     ks->cands = nc;
@@ -514,8 +514,8 @@ static cf_bool cf_ks_remember_original(cf_keyspace* ks, size_t index, const char
             return CF_FALSE;
         }
         if (ks->original_capacity != 0u) {
-            memcpy((void*)originals, (const void*)ks->original_keys,
-                   ks->original_capacity * sizeof *originals);
+            (void)memcpy((void*)originals, (const void*)ks->original_keys,
+                         ks->original_capacity * sizeof *originals);
         }
         ks->original_keys     = originals;
         ks->original_capacity = ks->ccand;
@@ -565,8 +565,8 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
                 return CF_FALSE;
             }
         }
-        cf_fmt(target, target_len + 1u, "%S%S", to, tolen, original + fromlen,
-               original_len - fromlen);
+        (void)cf_fmt(target, target_len + 1u, "%S%S", to, tolen, original + fromlen,
+                     original_len - fromlen);
         c         = ks->cands[i].cand; /* a copy: pushing may move the array */
         converted = CF_FALSE;
         if (conv != NULL) {
@@ -587,8 +587,8 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
         if (at == NULL) {
             return CF_FALSE;
         }
-        cf_fmt(at, len + 1u, "%s%s(%s %S%s)", (c.at != NULL) ? c.at : "",
-               (c.at != NULL) ? " " : "", how, original, original_len, tail);
+        (void)cf_fmt(at, len + 1u, "%s%s(%s %S%s)", (c.at != NULL) ? c.at : "",
+                     (c.at != NULL) ? " " : "", how, original, original_len, tail);
         if (!cf_ks_push(ks, target, target_len, c.source, &c.value, at, c.outcome,
                         c.reason, c.flags | CF_CAND_RENAMED)) {
             return CF_FALSE;
@@ -1421,7 +1421,7 @@ size_t cf_ks_digest_text(cf_u64 h, char* buf, size_t cap) {
     }
     if ((buf != NULL) && (cap > 0u)) {
         size_t n = (sizeof t < (cap - 1u)) ? sizeof t : (cap - 1u);
-        memcpy(buf, t, n);
+        (void)memcpy(buf, t, n);
         buf[n] = '\0';
     }
     return sizeof t;
@@ -1535,7 +1535,7 @@ size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, cha
     ks_hex_digits(t + 15, 16, cf_siphash24(key, bytes, n));
     if ((buf != NULL) && (cap > 0u)) {
         size_t len = (sizeof t < (cap - 1u)) ? sizeof t : (cap - 1u);
-        memcpy(buf, t, len);
+        (void)memcpy(buf, t, len);
         buf[len] = '\0';
     }
     return sizeof t;

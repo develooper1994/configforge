@@ -852,7 +852,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
 
 void cf_image_options_init(cf_image_options* o) {
     if (o != NULL) {
-        memset(o, 0, sizeof *o);
+        (void)memset(o, 0, sizeof *o);
         o->size = sizeof *o;
     }
 }
@@ -878,7 +878,7 @@ cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err) {
     (void)buf;
     (void)n;
     if (img != NULL) {
-        memset(img, 0, sizeof *img);
+        (void)memset(img, 0, sizeof *img);
     }
     return cf_error_set(err, CF_E_CAPABILITY, NULL, "image",
                         "this build was compiled without CF_WITH_IMAGE");
@@ -978,7 +978,7 @@ static cf_bool image_source_init(cf_source* s, const char* name, int rank, void*
     if ((s == NULL) || (state == NULL) || (state_size < sizeof(image_state))) {
         return CF_FALSE;
     }
-    memset(state, 0, sizeof(image_state));
+    (void)memset(state, 0, sizeof(image_state));
     ((image_state*)state)->err.size = sizeof(cf_error);
 
     s->vt   = &cf_image_vt;

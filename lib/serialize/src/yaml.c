@@ -206,7 +206,7 @@ static void* yaml_grow(yaml_scan* s, const void* old, size_t used, size_t* cap,
     }
     p = s->out->reserve_work(s->out->ctx, c * size);
     if ((p != NULL) && (used > 0u)) {
-        memcpy(p, old, used * size);
+        (void)memcpy(p, old, used * size);
     }
     if (p != NULL) {
         *cap = c;
@@ -224,7 +224,7 @@ static cf_bool yaml_keep(yaml_scan* s, const char* p, size_t n, cf_u32* at) {
         s->pool = pool;
     }
     if ((n > 0u) && (p != NULL)) {
-        memcpy(s->pool + s->npool, p, n);
+        (void)memcpy(s->pool + s->npool, p, n);
     }
     *at = (cf_u32)s->npool;
     s->npool += n;
@@ -340,7 +340,7 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
             if (buckets == NULL) {
                 return yaml_no_room(s);
             }
-            memset(buckets, 0, nb * sizeof *buckets);
+            (void)memset(buckets, 0, nb * sizeof *buckets);
             for (i = 0; i < s->nanchors; ++i) {
                 yaml_anchor* x = &s->anchors[i];
                 cf_u32 b   = (cf_u32)cf_text_hash(s->seed, s->pool + x->name, x->nlen) &
@@ -426,10 +426,11 @@ static cf_bool yaml_known_tag(yaml_scan* s, const yaml_ev* e, const char* want) 
             return CF_TRUE;
         }
     }
-    cf_fmt(what, sizeof what,
-           "the tag %s is not one this library resolves: the core schema's !!str, "
-           "!!int, !!float, !!bool, !!null, !!map and !!seq are",
-           e->tag);
+    (void)cf_fmt(
+        what, sizeof what,
+        "the tag %s is not one this library resolves: the core schema's !!str, "
+        "!!int, !!float, !!bool, !!null, !!map and !!seq are",
+        e->tag);
     return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_UNSUPPORTED, what);
 }
 
@@ -621,7 +622,7 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool*
     }
     {
         char what[160];
-        cf_fmt(what, sizeof what, "the value is not a !!%s", t);
+        (void)cf_fmt(what, sizeof what, "the value is not a !!%s", t);
         return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_SYNTAX, what);
     }
 }
@@ -668,7 +669,7 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
                                     "no room to read a YAML key");
             }
         }
-        memcpy(s->key, e->text, e->n);
+        (void)memcpy(s->key, e->text, e->n);
         s->key[e->n] = '\0';
         s->klen      = e->n;
         l->want_key  = 0;
@@ -870,7 +871,7 @@ static cf_bool yaml_stream_end(yaml_scan* s, unsigned line, unsigned col) {
 
 static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* out,
                            cf_error* err) {
-    memset(s, 0, sizeof *s);
+    (void)memset(s, 0, sizeof *s);
     s->seed    = (cf_u32)cf_text_seed(s);
     s->file    = (in->name != NULL) ? in->name : "<yaml>";
     s->out     = out;

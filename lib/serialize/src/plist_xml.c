@@ -140,7 +140,7 @@ static cf_bool px_declares(const px_scan* s) {
 
 /* The processing instruction at the cursor, read past. */
 static cf_bool px_instruction(px_scan* s) {
-    if (px_declares(s)) {
+    if (px_declares(s) != CF_FALSE) {
         return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
                             "an XML declaration that is not at the start");
     }
@@ -230,11 +230,11 @@ static cf_bool px_misc(px_scan* s, cf_bool prolog, const char* text) {
         if (*s->c.p != '<') {
             return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, text);
         }
-        if (cfi_cur_sees(&s->c, "<!--")) {
+        if (cfi_cur_sees(&s->c, "<!--") != CF_FALSE) {
             if (!px_comment(s)) {
                 return CF_FALSE;
             }
-        } else if (cfi_cur_sees(&s->c, "<?")) {
+        } else if (cfi_cur_sees(&s->c, "<?") != CF_FALSE) {
             if (!px_instruction(s)) {
                 return CF_FALSE;
             }
@@ -244,7 +244,7 @@ static cf_bool px_misc(px_scan* s, cf_bool prolog, const char* text) {
             if (!px_doctype(s)) {
                 return CF_FALSE;
             }
-        } else if (cfi_cur_sees(&s->c, "<!")) {
+        } else if (cfi_cur_sees(&s->c, "<!") != CF_FALSE) {
             return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, text);
         } else {
             return CF_TRUE;
@@ -423,12 +423,12 @@ static cf_bool px_reference(px_scan* s, cf_u32* c) {
     unsigned                 i;
 
     cfi_cur_here(&s->c, &w);
-    if (cfi_cur_sees(&s->c, "&#")) {
+    if (cfi_cur_sees(&s->c, "&#") != CF_FALSE) {
         cfi_cur_steps(&s->c, 2u);
         return px_number_char(s, &w, c);
     }
     for (i = 0u; i < 5u; ++i) {
-        if (cfi_cur_sees(&s->c, names[i])) {
+        if (cfi_cur_sees(&s->c, names[i]) != CF_FALSE) {
             cfi_cur_steps(&s->c, strlen(names[i]));
             *c = (cf_u32)(unsigned char)values[i];
             return CF_TRUE;
@@ -496,7 +496,7 @@ static cf_bool px_piece(px_scan* s, cfi_gather* g, size_t* have, cf_bool* in_cda
                    ? CF_TRUE
                    : cfi_cur_put(&s->c, g, have, "\n", 1u);
     }
-    if (cfi_cur_sees(&s->c, "]]>")) {
+    if (cfi_cur_sees(&s->c, "]]>") != CF_FALSE) {
         if (*in_cdata == CF_FALSE) {
             return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
                                 "]]> outside of a CDATA section");
@@ -516,15 +516,15 @@ static cf_bool px_piece(px_scan* s, cfi_gather* g, size_t* have, cf_bool* in_cda
         n = cf_text_utf8_encode(c, utf8);
         return cfi_cur_put(&s->c, g, have, utf8, n);
     }
-    if (cfi_cur_sees(&s->c, "<![CDATA[")) {
+    if (cfi_cur_sees(&s->c, "<![CDATA[") != CF_FALSE) {
         *in_cdata = CF_TRUE;
         cfi_cur_steps(&s->c, 9u);
         return CF_TRUE;
     }
-    if (cfi_cur_sees(&s->c, "<!--")) {
+    if (cfi_cur_sees(&s->c, "<!--") != CF_FALSE) {
         return px_comment(s);
     }
-    if (cfi_cur_sees(&s->c, "<?")) {
+    if (cfi_cur_sees(&s->c, "<?") != CF_FALSE) {
         return px_instruction(s);
     }
     return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,

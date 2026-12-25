@@ -78,7 +78,7 @@ void* cf_platform_fopen(const char* path, const char* mode) {
 #endif
     f = fdopen(fd, mode);
     if (f == NULL) {
-        close(fd);
+        (void)close(fd);
     }
     return f;
 }
@@ -280,7 +280,7 @@ static int file_mode(int fd, mode_t mode) {
    group's when the group differs, and set-user-ID when the owner does. */
 static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
     const mode_t special = (mode_t)(S_ISUID | S_ISGID);
-    mode_t       mode    = old->st_mode & 07777;
+    mode_t       mode    = old->st_mode & 07777u;
     struct stat  now;
 
     if (fstat(fd, &now) != 0) {
@@ -296,7 +296,7 @@ static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
         return -1;
     }
     /* A new owner clears both bits; who may not set them again leaves them off. */
-    if (file_give(fd, old->st_uid, (gid_t)-1) && ((mode & special) != 0)) {
+    if (file_give(fd, old->st_uid, (gid_t)-1) && ((mode & special) != 0u)) {
         (void)file_mode(fd, mode);
     }
     return 0;

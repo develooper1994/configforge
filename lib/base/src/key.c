@@ -17,10 +17,10 @@ cf_bool cf_key_valid(const char* key, size_t len) {
 cf_bool cfi_key_valid_n(const char* key, size_t len, size_t limit) {
     size_t i;
 
-    if ((key == NULL) || (len == 0) || (len > limit)) {
+    if ((key == NULL) || (len == 0u) || (len > limit)) {
         return CF_FALSE;
     }
-    if ((key[0] == '.') || (key[len - 1] == '.')) {
+    if ((key[0] == '.') || (key[len - 1u] == '.')) {
         return CF_FALSE;
     }
     for (i = 0; i < len; ++i) {

@@ -174,7 +174,7 @@ static cf_bool yp_grow(yp* y, char** buf, size_t* cap, size_t used, size_t need)
         return yp_no_room(y);
     }
     if (used != 0u) {
-        memcpy(b, *buf, used);
+        (void)memcpy(b, *buf, used);
     }
     *buf = b;
     *cap = c;
@@ -338,7 +338,7 @@ static cf_bool yp_comment(yp* y) {
 
     for (;;) {
         while ((size_t)(y->end - q) >= sizeof w) {
-            memcpy(&w, q, sizeof w);
+            (void)memcpy(&w, q, sizeof w);
             if (yp_word_odd(w) != 0UL) {
                 break;
             }
@@ -711,7 +711,7 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
                     !yp_grow(y, &y->name.p, &y->name.cap, 0u, pr->alen)) {
                     return CF_FALSE;
                 }
-                memcpy(y->name.p, pr->anchor, pr->alen);
+                (void)memcpy(y->name.p, pr->anchor, pr->alen);
                 pr->anchor = y->name.p;
             }
         } else if (c == '!') {
@@ -818,7 +818,7 @@ static int yp_take(yp* y, size_t* n, size_t k) {
     if ((k == 0u) || (k >= (y->cap - *n))) {
         return 0;
     }
-    memcpy(y->buf + *n, y->p, k);
+    (void)memcpy(y->buf + *n, y->p, k);
     *n += k;
     y->p += k;
     return 1;
@@ -835,7 +835,7 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
         int c;
 
         if (word != 0u) {
-            memcpy(y->buf + *n, y->p, word);
+            (void)memcpy(y->buf + *n, y->p, word);
             *n += word;
             y->p += word;
         }
@@ -1464,7 +1464,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx);
 static cf_bool yp_flow_node(yp* y, int n);
 
 static cf_bool yp_deeper(yp* y) {
-    if (++y->depth > ((YP_DEPTH))) {
+    if (++y->depth > (((YP_DEPTH)))) {
         return yp_fail(y, CF_REASON_DEPTH, "nesting is too deep");
     }
     return CF_TRUE;
@@ -1640,7 +1640,7 @@ static cf_bool yp_flow_node(yp* y, int n) {
     size_t   gap;
     int      c;
 
-    memset(&pr, 0, sizeof pr);
+    (void)memset(&pr, 0, sizeof pr);
     if (!yp_props_read(y, &pr)) {
         return CF_FALSE;
     }
@@ -1669,7 +1669,7 @@ static cf_bool yp_block_key(yp* y) {
     yp_props pr;
     int      c;
 
-    memset(&pr, 0, sizeof pr);
+    (void)memset(&pr, 0, sizeof pr);
     if (!yp_props_read(y, &pr)) {
         return CF_FALSE;
     }
@@ -1843,7 +1843,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     size_t      gap = yp_off(y, y->p);
     int         c;
 
-    memset(&pr, 0, sizeof pr);
+    (void)memset(&pr, 0, sizeof pr);
     yp_blanks(y);
     if ((y->p >= y->end) || yp_brk(*y->p) || yp_comment_here(y)) {
         if (!yp_skip(y)) {
@@ -2006,8 +2006,8 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
             if (!yp_grow(y, &own, &cap, 0u, d.hn + d.pn) || (own == NULL)) {
                 return CF_FALSE;
             }
-            memcpy(own, d.h, d.hn);
-            memcpy(own + d.hn, d.pre, d.pn);
+            (void)memcpy(own, d.h, d.hn);
+            (void)memcpy(own + d.hn, d.pre, d.pn);
             d.h   = own;
             d.pre = own + d.hn;
         }
@@ -2021,7 +2021,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
 }
 
 static void yp_init(yp* y, const char* file, const cf_yp_events* ev, cf_error* err) {
-    memset(y, 0, sizeof *y);
+    (void)memset(y, 0, sizeof *y);
     y->file = file;
     y->err  = err;
     y->ev   = ev;

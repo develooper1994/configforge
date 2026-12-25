@@ -295,15 +295,16 @@ static av_place av_where(const av_build* b, const char* name, size_t n) {
     switch ((int)b->stack[b->depth].in) {
     case AV_OF_TYPE:
         for (i = 0u; i < (sizeof(attributes) / sizeof(attributes[0])); ++i) {
-            if (av_is(&key, attributes[i].name, strlen(attributes[i].name))) {
+            if (av_is(&key, attributes[i].name, strlen(attributes[i].name)) !=
+                CF_FALSE) {
                 place = attributes[i].place;
             }
         }
         break;
     case AV_OF_FIELD:
-        if (av_is(&key, "name", 4u)) {
+        if (av_is(&key, "name", 4u) != CF_FALSE) {
             place = AV_LABEL;
-        } else if (av_is(&key, "type", 4u)) {
+        } else if (av_is(&key, "type", 4u) != CF_FALSE) {
             place = AV_INTO;
         } else {
             place = AV_SKIP;
@@ -429,7 +430,7 @@ static void av_word(av_build* b, unsigned type, const cf_text* w, cf_bool object
     word.p = w->p;
     word.n = w->n;
     for (i = 0u; i < known; ++i) {
-        if (av_is(&word, av_kinds[i], strlen(av_kinds[i]))) {
+        if (av_is(&word, av_kinds[i], strlen(av_kinds[i])) != CF_FALSE) {
             t->kind = (av_kind)(i + 1u);
             return;
         }
@@ -834,7 +835,7 @@ static cf_bool av_meta(av_scan* s) {
         return CF_FALSE;
     }
     at = av_at(s);
-    if (av_is(&key, "avro.schema", 11u)) {
+    if (av_is(&key, "avro.schema", 11u) != CF_FALSE) {
         if (s->known != CF_FALSE) {
             return av_syntax(s, start, "a second schema");
         }
@@ -843,7 +844,7 @@ static cf_bool av_meta(av_scan* s) {
                    ? CF_TRUE
                    : CF_FALSE;
     }
-    if (av_is(&key, "avro.codec", 10u)) {
+    if (av_is(&key, "avro.codec", 10u) != CF_FALSE) {
         if (!av_text(s, at, &s->b.text, CF_TRUE, &p, &n)) {
             return CF_FALSE;
         }
@@ -1227,7 +1228,7 @@ static cf_bool av_document(av_scan* s) {
     if (!av_header(s)) {
         return CF_FALSE;
     }
-    while (cfi_view_has(&s->b.v, 1u)) {
+    while (cfi_view_has(&s->b.v, 1u) != CF_FALSE) {
         if (!av_records(s, &had)) {
             return CF_FALSE;
         }

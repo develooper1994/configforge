@@ -333,7 +333,7 @@ cf_bool cf_source_dir(cf_source* s, const char* name, int rank, const char* path
         ((flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST)) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->path     = path;
     st->format   = format;
     st->flags    = flags;

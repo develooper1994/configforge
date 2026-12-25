@@ -263,10 +263,10 @@ static cf_bool secrets_init(cf_source* s, const cf_source_vtable* vt, const char
                             size_t state_size) {
     secrets_state* st = (secrets_state*)state;
 
-    if (s == NULL || st == NULL || state_size < sizeof(secrets_state)) {
+    if ((s == NULL) || (st == NULL) || (state_size < sizeof(secrets_state))) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->path     = path;
     st->variable = variable;
     st->prefix   = prefix;
@@ -302,10 +302,10 @@ cf_bool cfi_source_credentials(cf_source* s, const char* name, int rank,
 const cf_error* cf_source_secrets_error(const cf_source* s) {
     const secrets_state* st;
 
-    if (s == NULL || s->ext == NULL) {
+    if ((s == NULL) || (s->ext == NULL)) {
         return NULL;
     }
-    if (s->vt != &cf_secrets_vt && s->vt != &cf_credentials_vt) {
+    if ((s->vt != &cf_secrets_vt) && (s->vt != &cf_credentials_vt)) {
         return NULL;
     }
     st = (const secrets_state*)s->ext;

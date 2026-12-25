@@ -120,7 +120,7 @@ static cf_bool js_put(js_scan* s, char* dst, size_t cap, size_t* n, const char* 
         return js_too_long(s);
     }
     if (dst != NULL) {
-        memcpy(dst + *n, b, k);
+        (void)memcpy(dst + *n, b, k);
     }
     *n += k;
     return CF_TRUE;
@@ -207,7 +207,7 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
 
     if ((s->t.p >= s->t.end) ||
         !((*s->t.p == '"') || (s->json5 && (*s->t.p == '\'')))) {
-        js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a string");
+        (void)js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a string");
         return (size_t)-1;
     }
     quote = *s->t.p++;
@@ -221,7 +221,7 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
         if (run != 0u) {
             if (run >= (cap - n)) {
                 s->t.p += cap - n - 1u;
-                js_too_long(s);
+                (void)js_too_long(s);
                 return (size_t)-1;
             }
             /* In situ the two may overlap. */
@@ -243,20 +243,20 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
             return n;
         }
         if ((c == '\n') || (s->json5 && (c == '\r'))) {
-            js_fail(s, s->t.p, CF_REASON_CONTROL,
-                    "a string may not contain a raw newline");
+            (void)js_fail(s, s->t.p, CF_REASON_CONTROL,
+                          "a string may not contain a raw newline");
             return (size_t)-1;
         }
         if ((c < 0x20u) && !s->json5) {
-            js_fail(s, s->t.p, CF_REASON_CONTROL,
-                    "a string may not contain a raw control "
-                    "character");
+            (void)js_fail(s, s->t.p, CF_REASON_CONTROL,
+                          "a string may not contain a raw control "
+                          "character");
             return (size_t)-1;
         }
         if (c != '\\') {
             /* DEL, or another control byte in JSON5. */
             if (1u >= (cap - n)) {
-                js_too_long(s);
+                (void)js_too_long(s);
                 return (size_t)-1;
             }
             if (dst != NULL) {
@@ -268,14 +268,14 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
         }
         ++s->t.p;
         if (s->t.p >= s->t.end) {
-            js_fail(s, s->t.p, CF_REASON_TRUNCATED, "escape at end of input");
+            (void)js_fail(s, s->t.p, CF_REASON_TRUNCATED, "escape at end of input");
             return (size_t)-1;
         }
         if (!js_escape(s, dst, cap, &n)) {
             return (size_t)-1;
         }
     }
-    js_fail(s, s->t.p, CF_REASON_TRUNCATED, "string is not closed");
+    (void)js_fail(s, s->t.p, CF_REASON_TRUNCATED, "string is not closed");
     return (size_t)-1;
 }
 
@@ -312,16 +312,16 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
 
             cf_text_esc_decode(&js5_name_family, s->t.p + 1, s->t.end, &r);
             if ((r.kind != CF_ESC_CP) && (r.kind != CF_ESC_E_SCALAR)) {
-                js_fail(s, at, CF_REASON_ESCAPE,
-                        "an escape in a name is \\"
-                        "u and four hexadecimal digits");
+                (void)js_fail(s, at, CF_REASON_ESCAPE,
+                              "an escape in a name is \\"
+                              "u and four hexadecimal digits");
                 return (size_t)-1;
             }
             s->t.p += 1u + r.used;
             cp = r.cp;
             if ((r.kind != CF_ESC_CP) || !js5_is_id(cp, first)) {
-                js_fail(s, at, CF_REASON_ESCAPE,
-                        "the escape is not a character a name may hold");
+                (void)js_fail(s, at, CF_REASON_ESCAPE,
+                              "the escape is not a character a name may hold");
                 return (size_t)-1;
             }
         } else {
@@ -337,7 +337,7 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
         first = CF_FALSE;
     }
     if (first != CF_FALSE) {
-        js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a member name");
+        (void)js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a member name");
         return (size_t)-1;
     }
     if ((dst != NULL) && (n < cap)) {
@@ -739,12 +739,13 @@ static size_t js_member_name(js_scan* s) {
         return n;
     }
     if (n > s->klimit) {
-        js_fail(s, start, CF_REASON_BUDGET, "a key is longer than the sizing cap");
+        (void)js_fail(s, start, CF_REASON_BUDGET,
+                      "a key is longer than the sizing cap");
         return (size_t)-1;
     }
     if (!cf_sink_grow(s->out, &s->kbuf, &s->kcap, 0, n + 1u)) {
-        cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
-                     "no room to decode a JSON member name");
+        (void)cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
+                           "no room to decode a JSON member name");
         return (size_t)-1;
     }
     s->t.p  = start;
@@ -1055,8 +1056,8 @@ static cf_bool js_top(js_scan* s) {
         return CF_FALSE;
     }
     if (s->t.p >= s->t.end) {
-        cf_error_set(s->err, CF_E_SOURCE, NULL, s->file, "%s: the document is empty",
-                     s->file);
+        (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->file,
+                           "%s: the document is empty", s->file);
         cf_error_place_at(s->err, CF_REASON_EMPTY, 0, 0,
                           cfi_text_offset(&s->t, s->t.p));
         return CF_FALSE;

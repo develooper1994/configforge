@@ -126,16 +126,16 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
         return CF_FALSE;
     }
     if (kind == APPF_DROPIN) {
-        memcpy(leaf, "conf.d", 7);
+        (void)memcpy(leaf, "conf.d", 7);
     } else if (kind == APPF_FILE) {
-        memcpy(leaf, "config.", 8);
-        memcpy(leaf + 7, c->format, flen + 1u);
+        (void)memcpy(leaf, "config.", 8);
+        (void)memcpy(leaf + 7, c->format, flen + 1u);
     } else {
         const size_t plen = strlen(c->profile);
-        memcpy(leaf, "config.", 8);
-        memcpy(leaf + 7, c->profile, plen);
+        (void)memcpy(leaf, "config.", 8);
+        (void)memcpy(leaf + 7, c->profile, plen);
         leaf[7u + plen] = '.';
-        memcpy(leaf + 8 + plen, c->format, flen + 1u);
+        (void)memcpy(leaf + 8 + plen, c->format, flen + 1u);
     }
     total = blen + 1u + nlen + 1u + llen;
     if (total >= CF_PATH_MAX) {
@@ -146,13 +146,13 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
         return CF_FALSE;
     }
     pos = 0;
-    memcpy(p, base, blen);
+    (void)memcpy(p, base, blen);
     pos += blen;
     p[pos++] = c->sep;
-    memcpy(p + pos, c->name, nlen);
+    (void)memcpy(p + pos, c->name, nlen);
     pos += nlen;
     p[pos++] = c->sep;
-    memcpy(p + pos, leaf, llen + 1u);
+    (void)memcpy(p + pos, leaf, llen + 1u);
     c->out[c->n].path = p;
     c->out[c->n].rank = rank;
     c->out[c->n].dir  = (kind == APPF_DROPIN) ? CF_TRUE : CF_FALSE;
@@ -224,8 +224,8 @@ static const char* appf_home(appf_ctx* c, char* const* env, const char* suffix,
         *blen = (size_t)-1;
         return NULL;
     }
-    memcpy(p, home, hlen);
-    memcpy(p + hlen, suffix, slen + 1u);
+    (void)memcpy(p, home, hlen);
+    (void)memcpy(p + hlen, suffix, slen + 1u);
     *blen = hlen + slen;
     return p;
 }
@@ -375,10 +375,10 @@ static const char* appf_env_profile(char* const* environment, const char* prefix
         return NULL;
     }
     if (pl > 0u) {
-        memcpy(var, prefix, pl);
+        (void)memcpy(var, prefix, pl);
         var[pl] = '\0';
     }
-    memcpy(var + pl, "PROFILE", 8);
+    (void)memcpy(var + pl, "PROFILE", 8);
     return appf_env(
 #if CF_PLATFORM_WIN32
         CF_APP_WINDOWS,
@@ -407,7 +407,7 @@ int cfi_app_profile(int argc, char* const* argv, char* const* environment,
         return 0;
     }
     room = (n < (cap - 1u)) ? n : (cap - 1u);
-    memcpy(out, val, room);
+    (void)memcpy(out, val, room);
     out[room] = '\0';
     return appf_name_ok(val, n) ? 1 : -1;
 }

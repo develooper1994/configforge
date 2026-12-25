@@ -521,9 +521,9 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
     if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
-    cf_error_set(err, CF_E_CAPABILITY, NULL, format,
-                 "writing a configuration out needs CF_WITH_EMIT, and this build "
-                 "was compiled without it");
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, format,
+                       "writing a configuration out needs CF_WITH_EMIT, and this build "
+                       "was compiled without it");
     return 0;
 }
 

@@ -48,7 +48,7 @@ static void put_value(cf_sink* out, const cf_value* v) {
         cf_sink_putc(out, '"');
         return;
     }
-    if (cf_value_to_text(v, tmp, sizeof tmp) > 0) {
+    if (cf_value_to_text(v, tmp, sizeof tmp) > 0u) {
         cf_sink_puts(out, tmp);
     }
 }
@@ -80,7 +80,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
 
     cf_sink_puts(out, "  ");
     for (i = 0; (d->aliases != NULL) && (d->aliases[i] != NULL); ++i) {
-        cf_sink_puts(out, (strlen(d->aliases[i]) == 1) ? "-" : "--");
+        cf_sink_puts(out, (strlen(d->aliases[i]) == 1u) ? "-" : "--");
         cf_sink_puts(out, d->aliases[i]);
         cf_sink_puts(out, ", ");
     }
@@ -90,7 +90,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
         cf_sink_puts(out, " <");
         if ((d->allowed != NULL) && (d->allowed[0] != NULL)) {
             for (i = 0; d->allowed[i] != NULL; ++i) {
-                if (i > 0) {
+                if (i > 0u) {
                     cf_sink_putc(out, '|');
                 }
                 cf_sink_puts(out, d->allowed[i]);
@@ -126,16 +126,16 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
 
     u.out = out;
     u.any = CF_FALSE;
-    if ((d->flags & CF_REQUIRED) != 0) {
+    if ((d->flags & CF_REQUIRED) != 0u) {
         item(&u, "required");
     }
     if (d->has_default && (d->list_mode == CF_LIST_NONE) &&
-        ((d->flags & CF_SENSITIVE) == 0)) {
+        ((d->flags & CF_SENSITIVE) == 0u)) {
         item(&u, "default ");
         put_value(out, &d->default_value);
     }
     put_range(&u, d);
-    if ((d->type == CF_TYPE_TEXT) && (d->max_len != 0)) {
+    if ((d->type == CF_TYPE_TEXT) && (d->max_len != 0u)) {
         cf_value lo, hi;
 
         cf_value_int(&lo, (cf_i64)d->min_len);
@@ -148,7 +148,7 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
     if (d->list_mode != CF_LIST_NONE) {
         item(&u, "repeatable");
     }
-    if ((d->flags & CF_DEPRECATED) != 0) {
+    if ((d->flags & CF_DEPRECATED) != 0u) {
         if (d->replaced_by != NULL) {
             item(&u, "deprecated, use --");
             cf_sink_puts(out, d->replaced_by);
@@ -157,14 +157,14 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
         }
     }
     if ((env != NULL) && (cf_keymap_from_key(env, d->key, strlen(d->key), CF_FALSE,
-                                             name, sizeof name) > 0)) {
+                                             name, sizeof name) > 0u)) {
         item(&u, "env ");
         put_key(out, name);
     }
-    if ((d->flags & CF_SENSITIVE) != 0) {
+    if ((d->flags & CF_SENSITIVE) != 0u) {
         item(&u, "sensitive");
     }
-    if (u.any) {
+    if (u.any != CF_FALSE) {
         cf_sink_putc(out, '\n');
     }
 }
@@ -177,7 +177,7 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     size_t           i, n;
 
     if (c == NULL) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
@@ -189,7 +189,7 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     cf_sink_puts(&out, "Usage: ");
     cf_sink_puts(&out, (program != NULL) ? program : "program");
     cf_sink_puts(&out, " [options]\n");
-    if (n > 0) {
+    if (n > 0u) {
         cf_sink_puts(&out, "\nOptions:\n");
     }
     if (env_prefix != NULL) {

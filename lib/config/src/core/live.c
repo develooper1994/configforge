@@ -241,7 +241,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
             char               prefix[CF_KEY_MAX];
             size_t             first, j;
             cf_bool            changed = CF_FALSE;
-            cf_fmt(prefix, sizeof prefix, "%s.", d->key);
+            (void)cf_fmt(prefix, sizeof prefix, "%s.", d->key);
             first = cf_ks_lower_bound(old, prefix, klen + 1u);
             for (j = first; live_member((e = cf_ks_at(old, j)), d->key, klen); ++j) {
                 if (e->selected == NULL) {
@@ -299,7 +299,7 @@ static char* live_list(cf_live* l, const char* const* keys, size_t n, size_t* le
     p = out;
     for (i = 0; i < n; ++i) {
         size_t k = strlen(keys[i]);
-        memcpy(p, keys[i], k);
+        (void)memcpy(p, keys[i], k);
         p += k;
         *p++ = '\n';
     }
@@ -328,8 +328,8 @@ static cf_config* live_keep(cf_live* l, const cf_config* running, cf_config* nex
     if ((keys == NULL) || (live_pins(running, next, keys, n) != n)) {
         cf_arena_free(ar);
         cf_config_free(next);
-        cf_error_set(err, CF_E_MEMORY, NULL, NULL,
-                     "no room to keep the keys that need a restart");
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL,
+                           "no room to keep the keys that need a restart");
         return NULL;
     }
     kept = cfi_config_keep_values(next, running, keys, n, err);
@@ -338,8 +338,8 @@ static cf_config* live_keep(cf_live* l, const cf_config* running, cf_config* nex
         if (*list == NULL) {
             cf_config_free(kept);
             kept = NULL;
-            cf_error_set(err, CF_E_MEMORY, NULL, NULL,
-                         "no room to list the keys that need a restart");
+            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL,
+                               "no room to list the keys that need a restart");
         }
     }
     cf_arena_free(ar);
@@ -364,8 +364,8 @@ static cf_config* live_build(cf_live* l, const cf_config* running, char** list,
         cf_builder_log(b, l->log, l->log_user, l->log_min);
     }
     if (b == NULL) {
-        cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                     "the build function made no builder");
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "the build function made no builder");
         return NULL;
     }
     cfi_builder_expect_like(b, running);
@@ -383,8 +383,8 @@ static cf_config* live_build(cf_live* l, const cf_config* running, char** list,
         cf_error mine = CF_ERROR_INIT;
         if (!l->check(l->check_user, running, next, &mine)) {
             if (mine.message[0] == '\0') {
-                cf_error_set(&mine, CF_E_POLICY, NULL, NULL,
-                             "the check refused the new configuration");
+                (void)cf_error_set(&mine, CF_E_POLICY, NULL, NULL,
+                                   "the check refused the new configuration");
             }
             cf_error_copy(err, &mine);
             cf_error_clear(&mine);
@@ -608,7 +608,7 @@ static cf_bool live_key_changed(void* ctx, const char* key, size_t klen, cf_chan
     if (klen >= sizeof name) {
         klen = sizeof name - 1u;
     }
-    memcpy(name, key, klen);
+    (void)memcpy(name, key, klen);
     name[klen] = '\0';
     switch (kind) {
     case CF_CHANGE_ADDED:
@@ -658,10 +658,10 @@ static void live_log_restarts(const cf_live* l) {
         if (n >= sizeof key) {
             n = sizeof key - 1u;
         }
-        memcpy(key, p, n);
+        (void)memcpy(key, p, n);
         key[n] = '\0';
-        cf_fmt(msg, sizeof msg,
-               "'%s' changed and keeps its running value until a restart", key);
+        (void)cf_fmt(msg, sizeof msg,
+                     "'%s' changed and keeps its running value until a restart", key);
         live_log(l, CF_LOG_WARN, "restart-pending", CF_OK, key, msg);
         p = (nl != NULL) ? (nl + 1) : NULL;
     }
@@ -693,8 +693,8 @@ static cf_live_result live_record(cf_live* l, cf_live_result r, cf_bool rebuilt,
             char fp[24];
             char msg[96];
             (void)cf_fingerprint_format(l->fingerprint, fp, sizeof fp);
-            cf_fmt(msg, sizeof msg, "generation %U serving, %s", l->status.generation,
-                   fp);
+            (void)cf_fmt(msg, sizeof msg, "generation %U serving, %s",
+                         l->status.generation, fp);
             live_log(l, CF_LOG_INFO, "reload", CF_OK, NULL, msg);
             live_log_restarts(l);
         } else if (r == CF_LIVE_PENDING) {
@@ -738,9 +738,9 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
     l->rejected = from; /* a reader holding it keeps it */
     live_release(l, from_list);
     live_watch(l);
-    cf_fmt(msg, sizeof msg, "generation %U serving the snapshot before: %s",
-           l->generation,
-           ((reason != NULL) && (reason[0] != '\0')) ? reason : "rolled back");
+    (void)cf_fmt(msg, sizeof msg, "generation %U serving the snapshot before: %s",
+                 l->generation,
+                 ((reason != NULL) && (reason[0] != '\0')) ? reason : "rolled back");
     live_log(l, CF_LOG_WARN, "reload-rolled-back", CF_OK, NULL, msg);
     if (l->swapped != NULL) {
         l->swapped(l->swapped_user, gen, from, l->current);
@@ -835,8 +835,9 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
     cf_live_build_fn    build;
 
     if ((o == NULL) || (o->size < LIVE_OPTIONS_SIZE_1_0)) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                     "no reload options, or options without CF_LIVE_OPTIONS_INIT");
+        (void)cf_error_set(
+            err, CF_E_CAPABILITY, NULL, NULL,
+            "no reload options, or options without CF_LIVE_OPTIONS_INIT");
         return NULL;
     }
     a     = o->allocator;
@@ -846,23 +847,23 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
         a = cf_default_allocator();
     }
     if ((build == NULL) || (a == NULL)) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s",
-                     (build == NULL) ? "no build function to reload with"
-                                     : "no allocator for the reloads");
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s",
+                           (build == NULL) ? "no build function to reload with"
+                                           : "no allocator for the reloads");
         return NULL;
     }
     if ((mode != CF_LIVE_MANUAL) && (mode != CF_LIVE_APPROVE) &&
         (mode != CF_LIVE_AUTO)) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%d is not a reload mode",
-                     (int)mode);
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%d is not a reload mode",
+                           (int)mode);
         return NULL;
     }
     l = (cf_live*)a->alloc(a->ctx, sizeof *l);
     if (l == NULL) {
-        cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the reloads");
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the reloads");
         return NULL;
     }
-    memset(l, 0, sizeof *l);
+    (void)memset(l, 0, sizeof *l);
     l->a          = a;
     l->mode       = mode;
     l->build      = build;
@@ -1246,8 +1247,8 @@ cf_bool cf_live_status_get(cf_live* l, cf_live_status* out) {
     n = (out->size < sizeof *out) ? out->size : sizeof *out;
     live_lock(l);
     /* Everything after `size`, as far as both structs reach. */
-    memcpy((char*)out + sizeof out->size, (const char*)&l->status + sizeof out->size,
-           n - sizeof out->size);
+    (void)memcpy((char*)out + sizeof out->size,
+                 (const char*)&l->status + sizeof out->size, n - sizeof out->size);
     live_unlock(l);
     return CF_TRUE;
 }
@@ -1289,7 +1290,7 @@ size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap) {
     n = l->restarts_len;
     if ((buf != NULL) && (cap > 0u)) {
         size_t k = (n < (cap - 1u)) ? n : (cap - 1u);
-        memcpy(buf, l->restarts, k);
+        (void)memcpy(buf, l->restarts, k);
         buf[k] = '\0';
     }
     return n;

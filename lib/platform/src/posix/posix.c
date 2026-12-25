@@ -282,7 +282,7 @@ static void posix_stamp_dir(const char* path, cf_stamp* out) {
         }
         out->size += (cf_i64)st.st_size + 1;
     }
-    closedir(d);
+    (void)closedir(d);
 }
 
 cf_bool cf_platform_stamp(const char* path, cf_stamp* out) {
@@ -318,9 +318,9 @@ int cf_platform_registry_walk(const char* root, cf_arena* arena, cf_platform_reg
     (void)arena;
     (void)fn;
     (void)ctx;
-    cf_error_set(err, CF_E_CAPABILITY, NULL, root,
-                 "'%s' is in the Windows Registry, which exists only on Windows",
-                 (root != NULL) ? root : "");
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, root,
+                       "'%s' is in the Windows Registry, which exists only on Windows",
+                       (root != NULL) ? root : "");
     return -1;
 }
 
@@ -601,8 +601,8 @@ int cf_platform_preferences_walk(const char* domain, cf_arena* arena,
     (void)arena;
     (void)fn;
     (void)ctx;
-    cf_error_set(err, CF_E_CAPABILITY, NULL, domain, says,
-                 (domain != NULL) ? domain : "");
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, domain, says,
+                       (domain != NULL) ? domain : "");
     return -1;
 }
 
@@ -808,7 +808,7 @@ int cf_platform_create_private(const char* path, cf_error* err) {
     int fd;
 
     if (path == NULL) {
-        cf_error_set(err, CF_E_SOURCE, NULL, NULL, "no file to create");
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "no file to create");
         return -1;
     }
     /* The mode goes in with the creation: a chmod afterwards leaves a
@@ -827,14 +827,14 @@ int cf_platform_create_private(const char* path, cf_error* err) {
         if (code == EEXIST) {
             return 0;
         }
-        cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot create '%s': %s", path,
-                     cfi_errno_text(code, why, sizeof why));
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot create '%s': %s", path,
+                           cfi_errno_text(code, why, sizeof why));
         return -1;
     }
 #ifndef O_CLOEXEC
     (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
 #endif
-    close(fd);
+    (void)close(fd);
     return 1;
 }
 
@@ -879,8 +879,8 @@ static int posix_refuse(const char* path, const struct stat* st, const char* wha
                         cf_error* err) {
     unsigned mode = (unsigned)st->st_mode;
 
-    cf_error_set(err, CF_E_SOURCE, NULL, path, posix_writable, path, (mode >> 6) & 7u,
-                 (mode >> 3) & 7u, mode & 7u, what);
+    (void)cf_error_set(err, CF_E_SOURCE, NULL, path, posix_writable, path,
+                       (mode >> 6) & 7u, (mode >> 3) & 7u, mode & 7u, what);
     return -2;
 }
 #endif /* !__wasi__ */
@@ -910,7 +910,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
     int n = 0;
 
     if ((path == NULL) || (names == NULL)) {
-        cf_error_set(err, CF_E_SOURCE, NULL, path, "no directory given");
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no directory given");
         return -1;
     }
 #if defined(__wasi__)
@@ -919,7 +919,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
 #else
     if (trusted != CF_FALSE) {
         if (stat(path, &st) != 0) {
-            cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot read '%s'", path);
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot read '%s'", path);
             return -1;
         }
         /* Shared: others, or a group that is not its owner's own, may
@@ -933,7 +933,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
 #endif
     d = opendir(path);
     if (d == NULL) {
-        cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot read '%s'", path);
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot read '%s'", path);
         return -1;
     }
     while ((e = readdir(d)) != NULL) {
@@ -947,8 +947,8 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
         len = strlen(e->d_name);
         if (((len + 1u) > CF_PLATFORM_NAME_MAX) ||
             (cf_fmt(full, sizeof full, "%s/%s", path, e->d_name) >= sizeof full)) {
-            cf_error_set(err, CF_E_SOURCE, NULL, path,
-                         "a path in '%s' is too long: '%s'", path, e->d_name);
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                               "a path in '%s' is too long: '%s'", path, e->d_name);
             n = -2;
             break;
         }
@@ -957,13 +957,14 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
         if (shared != CF_FALSE) {
             uid_t me = geteuid();
             if (lstat(full, &lst) != 0) {
-                cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
+                (void)cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'",
+                                   full);
                 n = -2;
                 break;
             }
             if ((lst.st_uid != 0u) && (lst.st_uid != owner) && (lst.st_uid != me)) {
-                cf_error_set(err, CF_E_SOURCE, NULL, full, posix_stranger, full,
-                             (cf_u64)lst.st_uid, (cf_u64)me);
+                (void)cf_error_set(err, CF_E_SOURCE, NULL, full, posix_stranger, full,
+                                   (cf_u64)lst.st_uid, (cf_u64)me);
                 n = -2;
                 break;
             }
@@ -973,7 +974,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
            what counts is what a link names. Asked before anything opens
            it, because opening a FIFO waits for a writer. */
         if (stat(full, &st) != 0) {
-            cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
             n = -2;
             break;
         }
@@ -981,10 +982,11 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
             continue; /* as on Windows: a subdirectory is not a file of it */
         }
         if (!S_ISREG(st.st_mode)) {
-            cf_error_set(err, CF_E_SOURCE, NULL, full,
-                         "'%s' is not a file, and everything in the directory is read "
-                         "as one",
-                         full);
+            (void)cf_error_set(
+                err, CF_E_SOURCE, NULL, full,
+                "'%s' is not a file, and everything in the directory is read "
+                "as one",
+                full);
             n = -2;
             break;
         }
@@ -996,16 +998,16 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
         }
 #endif
         if (n >= max) {
-            cf_error_set(err, CF_E_SOURCE, NULL, path,
-                         "'%s' holds more than %d files, the most a directory may",
-                         path, max);
+            (void)cf_error_set(
+                err, CF_E_SOURCE, NULL, path,
+                "'%s' holds more than %d files, the most a directory may", path, max);
             n = -2;
             break;
         }
-        memcpy(names[n], e->d_name, len + 1u);
+        (void)memcpy(names[n], e->d_name, len + 1u);
         ++n;
     }
-    closedir(d);
+    (void)closedir(d);
     return n;
 }
 
@@ -1070,7 +1072,7 @@ cf_bool cf_platform_file_trusted(const char* dir, const char* path, cf_error* er
         while ((at < n) && (path[at] != '/')) {
             ++at;
         }
-        memcpy(full, path, at);
+        (void)memcpy(full, path, at);
         full[at] = '\0';
         if (!posix_entry_trusted(full, &up, err)) {
             return CF_FALSE;
@@ -1133,7 +1135,7 @@ static cf_bool posix_up(char* dir) {
         --len;
     }
     if (len == 0u) {
-        memcpy(dir, ".", 2);
+        (void)memcpy(dir, ".", 2);
     } else if (len == 1u) {
         dir[1] = '\0';
     } else {
@@ -1150,12 +1152,12 @@ static cf_bool posix_dir_of(const char* path, char* out, size_t cap) {
     if ((len + 1u) > cap) {
         return CF_FALSE;
     }
-    memcpy(out, path, len + 1u);
+    (void)memcpy(out, path, len + 1u);
     if ((stat(path, &st) == 0) && S_ISDIR(st.st_mode)) {
         return CF_TRUE;
     }
     if (!posix_up(out)) {
-        memcpy(out, ".", 2);
+        (void)memcpy(out, ".", 2);
     }
     return CF_TRUE;
 }
@@ -1198,7 +1200,7 @@ static cf_bool posix_arm(cf_platform_wake* w, posix_target* t, cf_error* err) {
                             t->dir, posix_why(e));
     }
     t->direct = CF_FALSE;
-    memcpy(dir, t->dir, sizeof dir);
+    (void)memcpy(dir, t->dir, sizeof dir);
     while (posix_up(dir) != CF_FALSE) {
         if (inotify_add_watch(w->fd, dir, POSIX_WAKE_MASK) >= 0) {
             return CF_TRUE;
@@ -1223,15 +1225,15 @@ cf_platform_wake* cf_platform_wake_open(const char* const* paths, size_t n,
     size_t            i;
 
     if ((a == NULL) || (a->alloc == NULL)) {
-        cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no allocator to watch with");
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no allocator to watch with");
         return NULL;
     }
     /* One block: the targets follow the header, whose size is already a
        multiple of the stricter alignment of the two. */
     w = (cf_platform_wake*)a->alloc(a->ctx, sizeof *w + (n * sizeof(posix_target)));
     if (w == NULL) {
-        cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to watch %u path(s)",
-                     (unsigned)n);
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to watch %u path(s)",
+                           (unsigned)n);
         return NULL;
     }
     {
@@ -1245,16 +1247,16 @@ cf_platform_wake* cf_platform_wake_open(const char* const* paths, size_t n,
     w->capvfd = 0;
     w->fd     = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     if (w->fd < 0) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "inotify is unavailable: %s",
-                     posix_why(errno));
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                           "inotify is unavailable: %s", posix_why(errno));
         a->release(a->ctx, w);
         return NULL;
     }
     for (i = 0; i < n; ++i) {
         if ((paths[i] == NULL) ||
             !posix_dir_of(paths[i], w->t[i].dir, sizeof w->t[i].dir)) {
-            cf_error_set(err, CF_E_CAPABILITY, NULL, paths[i],
-                         "cannot watch a path this long");
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, paths[i],
+                               "cannot watch a path this long");
             cf_platform_wake_close(w);
             return NULL;
         }
@@ -1309,7 +1311,7 @@ cf_bool cf_platform_wake_drain(cf_platform_wake* w) {
            ones still watched, so all of them are. */
         while ((at + sizeof(struct inotify_event)) <= (size_t)got) {
             struct inotify_event ev;
-            memcpy(&ev, buf.b + at, sizeof ev);
+            (void)memcpy(&ev, buf.b + at, sizeof ev);
             if ((ev.mask & (IN_IGNORED | IN_Q_OVERFLOW)) != 0u) {
                 lost = CF_TRUE;
             }
@@ -1358,7 +1360,7 @@ void cf_platform_wake_close(cf_platform_wake* w) {
         return;
     }
     if (w->fd >= 0) {
-        close(w->fd);
+        (void)close(w->fd);
     }
     w->a->release(w->a->ctx, w);
 }

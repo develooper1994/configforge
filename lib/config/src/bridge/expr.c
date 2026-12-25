@@ -65,14 +65,14 @@ static const char* kind_name(expr_kind k) {
 
 /* Refuse at the byte `at` of the expression; always CF_FALSE. */
 static cf_bool fail(expr_state* x, size_t at, const char* what) {
-    cf_fmt(x->why, x->whycap, "%s", what);
+    (void)cf_fmt(x->why, x->whycap, "%s", what);
     *x->col = at + 1u;
     return CF_FALSE;
 }
 
 static cf_bool fail_pair(expr_state* x, size_t at, const char* what, expr_kind a,
                          expr_kind b) {
-    cf_fmt(x->why, x->whycap, "%s %s and %s", what, kind_name(a), kind_name(b));
+    (void)cf_fmt(x->why, x->whycap, "%s %s and %s", what, kind_name(a), kind_name(b));
     *x->col = at + 1u;
     return CF_FALSE;
 }
@@ -88,8 +88,8 @@ static void skip_space(expr_state* x) {
 static cf_bool count_op(expr_state* x, size_t at) {
     ++x->ops;
     if ((x->max_ops != 0u) && (x->ops > x->max_ops)) {
-        cf_fmt(x->why, x->whycap, "an expression of more than %U operations",
-               (cf_u64)x->max_ops);
+        (void)cf_fmt(x->why, x->whycap, "an expression of more than %U operations",
+                     (cf_u64)x->max_ops);
         *x->col = at + 1u;
         return CF_FALSE;
     }
@@ -178,7 +178,7 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         char* out;
 
         if (op != '+') {
-            cf_fmt(x->why, x->whycap, "'%c' does not apply to text", op);
+            (void)cf_fmt(x->why, x->whycap, "'%c' does not apply to text", op);
             *x->col = at + 1u;
             return CF_FALSE;
         }
@@ -196,8 +196,8 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         if (out == NULL) {
             return fail(x, at, "no room to join the texts");
         }
-        memcpy(out, a->p, a->n);
-        memcpy(out + a->n, b->p, b->n);
+        (void)memcpy(out, a->p, a->n);
+        (void)memcpy(out + a->n, b->p, b->n);
         r->kind = EXPR_TEXT;
         r->p    = out;
         r->n    = a->n + b->n;
@@ -386,14 +386,14 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
         expr_val zero;
 
         ++x->pos;
-        memset(&v, 0, sizeof v);
+        (void)memset(&v, 0, sizeof v);
         if (!parse_unary(x, &v)) {
             return CF_FALSE;
         }
         if (v.kind == EXPR_TEXT) {
             return fail(x, at, "'-' does not apply to text");
         }
-        memset(&zero, 0, sizeof zero);
+        (void)memset(&zero, 0, sizeof zero);
         zero.kind = (v.kind == EXPR_INT) ? EXPR_INT : EXPR_REAL;
         if (!apply(x, at, '-', &zero, &v, out)) {
             return CF_FALSE;
@@ -429,8 +429,8 @@ static cf_bool parse_product(expr_state* x, expr_val* out) {
         size_t   at;
         char     op;
 
-        memset(&rhs, 0, sizeof rhs);
-        memset(&res, 0, sizeof res);
+        (void)memset(&rhs, 0, sizeof rhs);
+        (void)memset(&res, 0, sizeof res);
         skip_space(x);
         if ((x->pos >= x->n) || ((x->s[x->pos] != '*') && (x->s[x->pos] != '/'))) {
             return CF_TRUE;
@@ -455,8 +455,8 @@ static cf_bool parse_sum(expr_state* x, expr_val* out) {
         size_t   at;
         char     op;
 
-        memset(&rhs, 0, sizeof rhs);
-        memset(&res, 0, sizeof res);
+        (void)memset(&rhs, 0, sizeof rhs);
+        (void)memset(&res, 0, sizeof res);
         skip_space(x);
         if ((x->pos >= x->n) || ((x->s[x->pos] != '+') && (x->s[x->pos] != '-'))) {
             return CF_TRUE;
@@ -499,7 +499,7 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
     x.whycap  = whycap;
     x.col     = col;
     *col      = 0;
-    memset(&v, 0, sizeof v);
+    (void)memset(&v, 0, sizeof v);
     if (!parse_sum(&x, &v)) {
         return CF_FALSE;
     }
@@ -528,7 +528,7 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
     if (copy == NULL) {
         return fail(&x, 0, "no room for the result");
     }
-    memcpy(copy, num, len);
+    (void)memcpy(copy, num, len);
     copy[len] = '\0';
     *out      = copy;
     *outn     = len;

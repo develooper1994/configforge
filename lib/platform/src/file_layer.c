@@ -115,11 +115,11 @@ static cf_bool file_dot_name(const char* path, const char* tag, const char* num,
     len = strlen(path);
     for (i = 0; i < len; ++i) {
         if (FILE_IS_SEP(path[i])) {
-            cut = i + 1;
+            cut = i + 1u;
         }
     }
     base = len - cut;
-    if (base == 0) {
+    if (base == 0u) {
         return CF_FALSE;
     }
     /* the directory, ".", the name, the tag, the digits, the NUL */
@@ -133,7 +133,7 @@ static cf_bool file_dot_name(const char* path, const char* tag, const char* num,
     n += base;
     (void)memcpy(out + n, tag, tl);
     n += tl;
-    if (nl != 0) {
+    if (nl != 0u) {
         (void)memcpy(out + n, num, nl);
         n += nl;
     }
@@ -338,8 +338,8 @@ static cf_bool writer_sync(cf_file_writer* w, cf_error* err) {
 
 /* The bytes of a write that count toward the next sync, without wrapping. */
 static void writer_count(cf_file_writer* w, size_t n) {
-    if ((size_t)(((ULONG_MAX)) - w->pending) < n) {
-        w->pending = ((ULONG_MAX));
+    if ((size_t)((((ULONG_MAX))) - w->pending) < n) {
+        w->pending = (((ULONG_MAX)));
     } else {
         w->pending += (unsigned long)n;
     }
