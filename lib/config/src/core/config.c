@@ -4287,14 +4287,15 @@ cf_bool cfi_config_rewrite(const cf_config* c, cf_arena* ar, const char* key,
     const cf_bool here = (cfi_cand_source(&c->sv, k) == to) ? CF_TRUE : CF_FALSE;
     const cf_def* d    = cf_defset_find(&c->defs, key, strlen(key));
     char          dir[CF_PATH_MAX];
-    char*         p;
-    size_t        n;
 
     *text = NULL;
     if ((here == CF_FALSE) && (d != NULL) &&
         ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) &&
         (value->type == CF_TYPE_TEXT) && !place_full(&value->u.t)) {
         /* Its directory is another's, or none: the file it goes to has its own. */
+        char*  p;
+        size_t n;
+
         if (!cf_platform_cwd(dir, sizeof dir)) {
             return CF_FALSE;
         }

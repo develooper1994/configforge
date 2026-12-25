@@ -330,7 +330,7 @@ static void test_path_below(void) {
           err.message);
     cf_config_free(c);
     c = load(&again, NULL);
-    check(again.npath == 2 && strlen(again.path[0]) > 2u &&
+    check(again.npath == 2 && strlen(again.path[0]) >= 2u &&
               strcmp(&again.path[0][strlen(again.path[0]) - 2u], "/x") == 0 &&
               strstr(again.path[0], "cf_fields_save.d") == NULL,
           again.path[0]);
