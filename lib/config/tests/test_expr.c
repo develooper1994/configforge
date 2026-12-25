@@ -5,6 +5,7 @@
  * working directory.
  */
 
+#include <configforge/cf_port.h>
 #include <configforge/configforge.h>
 
 #include <stddef.h>
@@ -445,6 +446,7 @@ static void test_absent_random(void) {
                      "url = \"${no:-${host:-x}}\"\ns = \"");
         for (k = 0; k < 2 + round % 9; ++k) {
             seed = (seed * 1103515245UL + 12345UL) & 0x7fffffffUL;
+            CF_ANALYZER_COUNTED; /* the rest of a division by their count */
             strcat(body, pieces[(seed >> 16) % (sizeof pieces / sizeof pieces[0])]);
         }
         strcat(body, "\"\n");

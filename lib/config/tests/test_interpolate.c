@@ -5,6 +5,7 @@
  * plain key would show.
  */
 
+#include <configforge/cf_port.h>
 #include <configforge/configforge.h>
 
 #include <stdio.h>
@@ -571,7 +572,8 @@ static void test_absent_random(void) {
             const char* s;
 
             seed = (seed * 1103515245UL + 12345UL) & 0x7fffffffUL;
-            s    = pieces[(seed >> 16) % (sizeof pieces / sizeof pieces[0])];
+            CF_ANALYZER_COUNTED; /* the rest of a division by their count */
+            s = pieces[(seed >> 16) % (sizeof pieces / sizeof pieces[0])];
             strcpy(text + n, s);
             n += strlen(s);
         }

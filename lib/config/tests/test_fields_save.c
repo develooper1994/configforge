@@ -144,6 +144,13 @@ typedef enum act {
     PATH_0       /* the first path gone */
 } act;
 
+/* The first of `count` elements goes, and the others move up. */
+static void drop_first(void* all, size_t each, size_t count) {
+    char* at = (char*)all;
+
+    (void)memmove(at, at + each, (count - 1u) * each);
+}
+
 static void apply(settings* s, act what) {
     worker one;
 
@@ -181,7 +188,7 @@ static void apply(settings* s, act what) {
         s->w[1] = one;
         break;
     case TAG_0:
-        (void)memmove(s->w[0].tags[0], s->w[0].tags[1], 2u * sizeof s->w[0].tags[0]);
+        drop_first(s->w[0].tags, sizeof s->w[0].tags[0], 3u);
         --s->w[0].ntags;
         break;
     case SITE:
@@ -197,7 +204,7 @@ static void apply(settings* s, act what) {
         ++s->ns;
         break;
     case SECRET_0:
-        (void)memmove(s->s[0], s->s[1], 3u * sizeof s->s[0]);
+        drop_first(s->s, sizeof s->s[0], 4u);
         --s->ns;
         break;
     case PATH:
@@ -206,7 +213,7 @@ static void apply(settings* s, act what) {
         break;
     case PATH_0:
     default:
-        (void)memmove(s->path[0], s->path[1], 3u * sizeof s->path[0]);
+        drop_first(s->path, sizeof s->path[0], 4u);
         --s->npath;
         break;
     }
