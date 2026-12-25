@@ -391,7 +391,7 @@ cf_builder_create reports it (nowhere to hold it for a NULL builder).
 CF_API void cf_file_source_options_init(cf_file_source_options* o);
 ```
 
-Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1379).
+Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1378).
 
 The legacy function symbol initializes only the original 2.1 fields.
 The macro below passes the size known to the caller.
@@ -401,7 +401,7 @@ Guarantee: nothrow. A NULL `o` is ignored.
 CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
 ```
 
-Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1383).
+Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1382).
 
 Set the defaults within the supplied extent, bounded by the library's
 known size. NULL and extents smaller than the 2.1 layout are ignored.
@@ -468,7 +468,7 @@ reports it.
 CF_NODISCARD CF_API cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err);
 ```
 
-Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1395).
+Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1394).
 
 The extensions a text names, as the bits of cf_file_source_options.extensions:
 "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
@@ -2499,7 +2499,7 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2075).
+Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2081).
 
 The fingerprint of `ks` under these definitions (cf_fingerprint): as
 cf_ks_digest, except that a key defined CF_SENSITIVE enters by its
@@ -2514,7 +2514,7 @@ CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1976), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1989), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2005).
+Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1982), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1995), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2011).
 
 ```c
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf, size_t cap);
@@ -2522,7 +2522,7 @@ CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace*
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2082).
+Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2088).
 
 The fingerprint of `ks` as text, of the kind `ds` was given
 (cf_builder_fingerprint; FNV-1a when `ds` is NULL). With a function of
@@ -2533,7 +2533,7 @@ CF_API cf_u64 cf_fingerprint_seed(void);
 CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char* type, const char* text, size_t n);
 ```
 
-Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1930), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1936).
+Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1936), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1942).
 
 The fingerprint a step at a time, for a reader that holds keys as text -
 Doctor, recomputing a report's - and not as a key space: start from the
@@ -2558,7 +2558,7 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1871).
+Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1877).
 
 Nearest defined key by edit distance, or NULL when nothing is close.
 This is what turns "unknown key server.pot" into "did you mean

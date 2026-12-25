@@ -945,22 +945,22 @@
 - inc_check 912-927
 - inc_absent 933-945
 - inc_charge 950-967
-- inc_one 969-1035
-- inc_depth_ok 1037-1053
-- inc_fits 1062-1084
-- inc_sift 1088-1104
-- inc_sort 1106-1119
-- typedef inc_name 1121
-- inc_list 1124-1140
-- inc_beside 1144-1154
-- inc_fitting 1157-1169
-- inc_star 1171-1246
-- inc_member 1249-1299
-- cfi_include_open 1305-1359
-- cfi_include_done 1361-1370
-- void 1379-1381
-- cf_file_source_options_init_sized 1383-1393
-- cf_extensions_parse 1395-1437
+- inc_one 969-1034
+- inc_depth_ok 1036-1052
+- inc_fits 1061-1083
+- inc_sift 1087-1103
+- inc_sort 1105-1118
+- typedef inc_name 1120
+- inc_list 1123-1139
+- inc_beside 1143-1153
+- inc_fitting 1156-1168
+- inc_star 1170-1245
+- inc_member 1248-1298
+- cfi_include_open 1304-1358
+- cfi_include_done 1360-1369
+- void 1378-1380
+- cf_file_source_options_init_sized 1382-1392
+- cf_extensions_parse 1394-1436
 `lib/config/src/bridge/part.c`
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
@@ -1427,22 +1427,22 @@
 - members_as_defined 1731-1741
 - spelt_distance 1746-1775
 - cfi_defset_secrets 1777-1798
-- cfi_defset_nearest_secret 1800-1853
-- entry_secret_as 1855-1862
-- cfi_entry_secret 1864-1869
-- cf_defset_nearest 1871-1904
-- fp_mix 1917-1928
-- cf_fingerprint_seed 1930-1932
-- cf_fingerprint_step 1936-1944
-- fp_update 1949-1955
-- fp_sha_field 1957-1972
-- cf_fp_begin 1976-1986
-- cf_fp_entry 1989-2000
-- cf_fp_text 2005-2042
-- fp_walk 2045-2073
-- cf_defset_fingerprint 2075-2080
-- cf_defset_fingerprint_text 2082-2098
-- cfi_defset_fingerprint_store 2100-2115
+- cfi_defset_nearest_secret 1800-1859
+- entry_secret_as 1861-1868
+- cfi_entry_secret 1870-1875
+- cf_defset_nearest 1877-1910
+- fp_mix 1923-1934
+- cf_fingerprint_seed 1936-1938
+- cf_fingerprint_step 1942-1950
+- fp_update 1955-1961
+- fp_sha_field 1963-1978
+- cf_fp_begin 1982-1992
+- cf_fp_entry 1995-2006
+- cf_fp_text 2011-2048
+- fp_walk 2051-2079
+- cf_defset_fingerprint 2081-2086
+- cf_defset_fingerprint_text 2088-2104
+- cfi_defset_fingerprint_store 2106-2121
 `lib/config/src/core/edit.c`
 - struct cf_edit 25-35
 - cf_edit_begin 37-67

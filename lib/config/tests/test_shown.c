@@ -141,6 +141,26 @@ static void test_explain(void) {
     cf_config_free(c);
 }
 
+/* A value at the table that a secret is in, which nobody defined. */
+static void test_table(void) {
+    static const char doc[] = "{\"db\": \"" MARK "\"}";
+    static char       buf[2048];
+    cf_builder*       b = cf_build(NULL);
+    cf_config*        c;
+
+    define(b, "db.pw", CF_SENSITIVE);
+    (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, doc, sizeof doc - 1u, "json",
+                              0u);
+    c = cf_builder_create(b, &g_err);
+    check(c != NULL, g_err.message);
+    if (c != NULL) {
+        (void)cf_explain(c, "db", buf, sizeof buf);
+        has(buf, "<sensitive", "is held to be the secret");
+        lacks(buf, MARK, "and not shown");
+    }
+    cf_config_free(c);
+}
+
 /* A secret of the configuration before, which the one after has as a plain key. */
 static void test_diff(void) {
     static const char doc[] = "{\"pw\": \"" MARK "\"}";
@@ -340,6 +360,7 @@ int main(void) {
     test_text();
 #if CF_WITH_JSON
     test_explain();
+    test_table();
     test_diff();
     test_nul();
 #if CF_WITH_EMIT

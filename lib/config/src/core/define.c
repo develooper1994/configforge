@@ -1828,6 +1828,12 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
         if ((def->flags & CF_SENSITIVE) == 0u) {
             continue;
         }
+        /* What stands at the table of a secret may be the secret itself: `db: x` for
+           a `db.password`. */
+        if ((deflen > keylen) && (def->key[keylen] == '.') &&
+            (memcmp(def->key, asked, keylen) == 0)) {
+            return def;
+        }
         member = cfi_member_key(def->key);
         if (!member &&
             ((((deflen > keylen) ? (deflen - keylen) : (keylen - deflen)) > cutoff) ||

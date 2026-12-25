@@ -1008,8 +1008,7 @@ static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
                         "no room to read '%s'", ref);
     }
     raw.name = name;
-    if (!inc_check(inc, from, line, name) ||
-        !inc_charge(inc, from, line, ref, raw.n)) {
+    if (!inc_check(inc, from, line, name) || !inc_charge(inc, from, line, ref, raw.n)) {
         cf_blob_arena_done(bytes, inc->ar);
         return CF_FALSE;
     }
