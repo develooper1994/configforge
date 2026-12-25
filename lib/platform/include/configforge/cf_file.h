@@ -105,8 +105,7 @@ CF_API void cf_file_options_init(cf_file_options* o);
    A directory that cannot be opened or synced is CF_E_SOURCE, `cannot sync
    '%s': <reason>`, source = dir; a build with no files, CF_E_CAPABILITY.
    Guarantee: strong. Nothing is changed but the directory's durability. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_sync_directory(const char* dir,
-                                                                  cf_error*   err);
+CF_NODISCARD CF_API cf_bool cf_file_sync_directory(const char* dir, cf_error* err);
 
 /* ------------------------------------------------------------------ *
  * The writer: streaming, in place
@@ -168,7 +167,7 @@ CF_NODISCARD CF_API cf_bool cf_file_replace(const char* path, const void* data,
    may not survive a crash until that call; the file-data policy is unchanged.
    Windows keeps the normal write-through rename; no-files builds refuse it.
    Guarantee: strong. On failure the target is as it was and no temporary is left. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_replace_deferred(
+CF_NODISCARD CF_API cf_bool cf_file_replace_deferred(
     const char* path, const void* data, size_t size, const cf_file_options* o,
     cf_error* err);
 /* clang-format on */

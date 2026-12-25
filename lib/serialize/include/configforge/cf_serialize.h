@@ -886,8 +886,9 @@ typedef struct cf_codec_schema {
    kind's option says so (CF_E_CAPABILITY).
    Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
    nothing else is touched. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_schema_codec_sized(
-    cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size,
+                                                  const cf_codec_schema* schema,
+                                                  cf_error*              err);
 #define cf_schema_codec(out, schema, err)                                              \
     cf_schema_codec_sized((out), sizeof(cf_codec), (schema), (err))
 

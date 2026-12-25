@@ -73,6 +73,8 @@ cf_feed_file
 cf_feed_mem
 cf_file_options_init
 cf_file_replace
+cf_file_replace_deferred
+cf_file_sync_directory
 cf_file_writer_close
 cf_file_writer_flush
 cf_file_writer_open
@@ -104,6 +106,7 @@ cf_reason_description
 cf_reason_name
 cf_reason_severity
 cf_reason_weakness
+cf_schema_codec_sized
 cf_serialize_version
 cf_serialize_version_number
 cf_sink_fmt

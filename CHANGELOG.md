@@ -3,6 +3,13 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.8.0 — unreleased
+
+### Changed
+
+- TOML: a number has any number of digits; one of 40 characters and more was refused with "too many digits", also where its value fits (D-274)
+- The eight functions that were experimental in 2.7 are promised as they are: the live reader's five, `cf_file_replace_deferred`, `cf_file_sync_directory` and `cf_schema_codec_sized` (D-283)
+
 ## 2.7.0 — 2026-12-25
 
 ### Added

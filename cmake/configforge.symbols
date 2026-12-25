@@ -178,8 +178,10 @@ cf_fields_define
 cf_fields_read
 cf_file_options_init
 cf_file_replace
+cf_file_replace_deferred
 cf_file_source_options_init
 cf_file_source_options_init_sized
+cf_file_sync_directory
 cf_file_writer_close
 cf_file_writer_flush
 cf_file_writer_open
@@ -272,6 +274,11 @@ cf_live_open_with
 cf_live_options_init
 cf_live_pending
 cf_live_poll
+cf_live_reader_close
+cf_live_reader_generation
+cf_live_reader_get
+cf_live_reader_open
+cf_live_reader_release
 cf_live_reject
 cf_live_reload
 cf_live_restarts
@@ -319,6 +326,7 @@ cf_report
 cf_report_key_write
 cf_report_write
 cf_schema
+cf_schema_codec_sized
 cf_schema_write
 cf_serialize_version
 cf_serialize_version_number

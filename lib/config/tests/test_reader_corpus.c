@@ -274,7 +274,7 @@ static const char* const a_cbordiff[] = {
    (tests/fuzz/tomldiff.known), each a document of its own at length 1: a byte that is
    no UTF-8, an array of tables reopened after another table (read since K-4e), a
    dotted key of 11 parts, a time with a fraction of 130 digits, a key of 300 bytes, a
-   float of 60 digits (too many digits), a leap second, 1e-331 and the year 0 (judged by
+   float of 60 digits (read since 2.8), a leap second, 1e-331 and the year 0 (judged by
    the harness), and a bare key of non-ASCII letters (refused by its own message). */
 #define D10 "1111111111"
 #define D100 D10 D10 D10 D10 D10 D10 D10 D10 D10 D10

@@ -1338,7 +1338,7 @@ The order and its reasons are in [Layout](plan/Layout.md).
 
 * ⬜ **The codec tool reads by a schema**, `--schema` and `--message`
   ([X-27](plan/X-formats.md#x-27)).
-* ⬜ **TOML numbers of any length** ([X-28](plan/X-formats.md#x-28)).
+* ✅ **TOML numbers of any length** ([X-28](plan/X-formats.md#x-28)).
 * ⬜ **Protocol Buffers extensions**, when asked ([X-29](plan/X-formats.md#x-29)).
 * ⬜ **`cf_field` with lists and the program's own check**: values
   ([Y-57](plan/Y-asked.md#y-57)), structs ([Y-58](plan/Y-asked.md#y-58)).

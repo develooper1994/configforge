@@ -443,7 +443,7 @@
 - struct cf_live_options 150-186
 - #define CF_LIVE_OPTIONS_INIT 189
 - typedef cf_live_reader 306
-- struct cf_live_status 343-355
+- struct cf_live_status 342-354
 `lib/config/include/configforge/cf_log.h`
 - #define CONFIGFORGE_CF_LOG_H 26
 - enum cf_log_level 35-40
@@ -1985,7 +1985,7 @@
 - enum cf_buf_mode 41-46
 - enum cf_sync_mode 63-69
 - struct cf_file_options 71-87
-- typedef cf_file_writer 120
+- typedef cf_file_writer 119
 `lib/platform/include/configforge/cf_lock.h`
 - #define CONFIGFORGE_CF_LOCK_H 12
 - struct cf_lock 24-27
@@ -2529,12 +2529,12 @@
 - #define cf_tlv_codec 828
 - struct cf_codec_schema 864-874
 - #define CF_CODEC_SCHEMA_INIT 876
-- #define cf_schema_codec 891
-- struct cf_compose 895-904
-- #define CF_COMPOSE_INIT 906
-- #define cf_codec_compose 918
-- enum cf_detect_how 937-943
-- struct cf_detect 948-952
+- #define cf_schema_codec 892
+- struct cf_compose 896-905
+- #define CF_COMPOSE_INIT 907
+- #define cf_codec_compose 919
+- enum cf_detect_how 938-944
+- struct cf_detect 949-953
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3964,48 +3964,49 @@
 - toml_track_init 882-909
 - toml_define_key 914-961
 - toml_define_header 969-1064
-- toml_number_put 1071-1083
-- toml_digits 1090-1111
-- toml_fixed 1122-1134
-- toml_time 1138-1166
-- toml_datetime 1174-1231
-- toml_number_part 1235-1244
-- toml_radix_int 1248-1307
-- toml_number 1309-1449
-- toml_key_ends 1469-1512
-- toml_string_ends 1525-1574
-- toml_word_ends 1578-1596
-- toml_hold 1599-1612
-- toml_keyval 1616-1662
-- toml_array 1667-1720
-- toml_inline_table 1725-1781
-- toml_lies 1787-1797
-- toml_emit_text 1799-1806
-- toml_value 1808-1898
-- cfi_toml_has_tables 1923-1939
-- toml_plan_room 1942-1976
-- toml_plan_append 1980-1993
-- toml_plan_add 2001-2042
-- toml_plan_init 2045-2064
-- toml_plan_order 2068-2113
-- toml_track_reset 2116-2123
-- toml_remember_closed 2138-2176
-- toml_closed_prefix 2179-2206
-- toml_close_to 2208-2238
-- toml_push 2240-2281
-- toml_header 2283-2379
-- toml_lines 2382-2403
-- toml_read 2407-2449
-- toml_dry_open 2452-2457
-- toml_dry_scalar 2459-2468
-- toml_dry_end 2470-2473
-- toml_plan 2481-2512
-- toml_document 2515-2554
-- toml_decode_scan 2556-2562
-- toml_decode_stream 2566-2581
-- cfi_toml_decode_ordered 2587-2593
-- cfi_toml_decode_include 2598-2610
-- toml_decode 2612-2614
+- toml_number_put 1068-1076
+- toml_digits 1083-1102
+- toml_fixed 1113-1125
+- toml_time 1129-1157
+- toml_datetime 1165-1222
+- toml_number_part 1226-1234
+- toml_radix_int 1238-1297
+- toml_long_real 1302-1332
+- toml_number 1335-1468
+- toml_key_ends 1488-1531
+- toml_string_ends 1544-1593
+- toml_word_ends 1597-1615
+- toml_hold 1618-1631
+- toml_keyval 1635-1681
+- toml_array 1686-1739
+- toml_inline_table 1744-1800
+- toml_lies 1806-1816
+- toml_emit_text 1818-1825
+- toml_value 1827-1917
+- cfi_toml_has_tables 1942-1958
+- toml_plan_room 1961-1995
+- toml_plan_append 1999-2012
+- toml_plan_add 2020-2061
+- toml_plan_init 2064-2083
+- toml_plan_order 2087-2132
+- toml_track_reset 2135-2142
+- toml_remember_closed 2157-2195
+- toml_closed_prefix 2198-2225
+- toml_close_to 2227-2257
+- toml_push 2259-2300
+- toml_header 2302-2398
+- toml_lines 2401-2422
+- toml_read 2426-2468
+- toml_dry_open 2471-2476
+- toml_dry_scalar 2478-2487
+- toml_dry_end 2489-2492
+- toml_plan 2500-2531
+- toml_document 2534-2573
+- toml_decode_scan 2575-2581
+- toml_decode_stream 2585-2600
+- cfi_toml_decode_ordered 2606-2612
+- cfi_toml_decode_include 2617-2629
+- toml_decode 2631-2633
 `lib/serialize/src/toml_edit.c`
 - te_at 34-39
 - te_line_end 41-46

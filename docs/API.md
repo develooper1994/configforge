@@ -3978,10 +3978,8 @@ close; a build with no allocator refuses it (CF_E_CAPABILITY).
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_sync_directory(const char* dir, cf_error*   err);
+CF_NODISCARD CF_API cf_bool cf_file_sync_directory(const char* dir, cf_error* err);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_file_sync_directory` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L74).
 
@@ -4071,10 +4069,8 @@ Implementation: [`cf_file_replace` (lib/platform/src/file_layer.c)](https://gith
 Guarantee: strong. On failure the target is as it was and no temporary is left.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_replace_deferred( const char* path, const void* data, size_t size, const cf_file_options* o, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_file_replace_deferred( const char* path, const void* data, size_t size, const cf_file_options* o, cf_error* err);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_file_replace_deferred` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L184).
 
@@ -5376,18 +5372,14 @@ swaps modulo 2^32.
 Guarantee: nothrow. 0 for a NULL `l`.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_live_reader* cf_live_reader_open(cf_live* l, cf_error* err);
+CF_NODISCARD CF_API cf_live_reader* cf_live_reader_open(cf_live* l, cf_error* err);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_live_reader_open` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L970).
 
 ```c
-CF_EXPERIMENTAL(2, 7) void cf_live_reader_close(cf_live_reader* r);
+CF_API void cf_live_reader_close(cf_live_reader* r);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_live_reader_close` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1021).
 
@@ -5395,10 +5387,8 @@ Releases the held snapshot and frees the reader.
 Guarantee: nothrow. A NULL `r` is accepted.
 
 ```c
-CF_EXPERIMENTAL(2, 7) const struct cf_config* cf_live_reader_get(cf_live_reader* r);
+CF_API const struct cf_config* cf_live_reader_get(cf_live_reader* r);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_live_reader_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L990).
 
@@ -5409,10 +5399,8 @@ pointer, read with one atomic load and no write.
 Guarantee: nothrow. NULL for a NULL `r`.
 
 ```c
-CF_EXPERIMENTAL(2, 7) cf_u64 cf_live_reader_generation(const cf_live_reader* r);
+CF_API cf_u64 cf_live_reader_generation(const cf_live_reader* r);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_live_reader_generation` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1008).
 
@@ -5421,10 +5409,8 @@ counts it; 0 before the first get and after a release.
 Guarantee: nothrow. 0 for a NULL `r`.
 
 ```c
-CF_EXPERIMENTAL(2, 7) void cf_live_reader_release(cf_live_reader* r);
+CF_API void cf_live_reader_release(cf_live_reader* r);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_live_reader_release` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1012).
 
@@ -7336,10 +7322,8 @@ For a format whose bytes do not say what they are, and whose schema the
 program holds as its own tools wrote it.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_schema_codec_sized( cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error*              err);
 ```
-
-Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L180).
 

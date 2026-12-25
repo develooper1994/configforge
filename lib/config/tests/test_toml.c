@@ -132,6 +132,162 @@ static void refused(const char* text, const char* needle, const char* what) {
     cf_config_free(c);
 }
 
+#define Z10 "0000000000"
+#define Z40 Z10 Z10 Z10 Z10
+#define N10 "1234567890"
+#define N40 N10 N10 N10 N10
+
+/* A number has any length (D-274): what follows the digits is still looked at. */
+static void test_long_numbers(void) {
+    refused("x = " N40 N10 "\n", "does not fit in 64 bits", "a long integer");
+    refused("x = -" N40 "_0\n", "does not fit in 64 bits",
+            "with a sign and a separator");
+    refused("x = " N40 "x\n", "malformed number", "a letter after a long integer");
+    refused("x = " N40 "_\n", "malformed number", "a separator at its end");
+    refused("x = " N40 "__1\n", "malformed number", "two separators in it");
+    refused("x = 0" N40 "\n", "leading zero", "a leading zero before it");
+    refused("x = " N40 ".", "after the point", "a point at the file's end");
+    refused("x = " N40 ".\n", "after the point", "a point with nothing after it");
+    refused("x = " N40 "e\n", "no digit in the exponent", "an exponent with none");
+    refused("x = " N40 "e+_1\n", "no digit in the exponent", "or a separator first");
+#if !CF_WITH_REAL
+    refused("x = 1." Z40 "\n", "no floating point support", "a long real");
+#endif
+}
+
+#if CF_WITH_REAL
+static void long_real(const char* text, double want) {
+    cf_error    err = CF_ERROR_INIT;
+    static char doc[1600];
+    cf_config*  c;
+
+    (void)cf_fmt(doc, sizeof doc, "x = %s", text);
+    c = load(doc, &err);
+    check(c != NULL, text);
+    if (c != NULL) {
+        check(cf_type_of(c, "x") == CF_TYPE_REAL && cf_get_real(c, "x", 77.0) == want,
+              text);
+    } else {
+        printf("    %s\n", err.message);
+    }
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
+static void test_long_reals(void) {
+    static char many[1500];
+    size_t      i;
+
+    long_real("1." Z40 "\n", 1.0);
+    long_real("1.0_" Z40 "\n", 1.0);
+    long_real("1e" Z40 "\n", 1.0);
+    long_real("1e0_" Z40 "2\n", 100.0);
+    long_real("1." Z40 "e-5\n", 1e-5);
+    long_real("-1." Z40 "e-0_5\n", -1e-5);
+    long_real("+1" Z40 ".1\n", 1e40);
+    long_real("1_" Z40 ".1\n", 1e40);
+    long_real("1" Z40 "e1\n", 1e41);
+    long_real("1_" Z40 "E+1", 1e41); /* the file ends with it */
+    /* either side of the buffer's end */
+    long_real("1.2500000000000000000000000000000000000\n", 1.25);
+    long_real("1.25000000000000000000000000000000000000\n", 1.25);
+    long_real("1.250000000000000000000000000000000000000\n", 1.25);
+    long_real("1.2_5000000000000000000000000000000000000\n", 1.25);
+    long_real("1.2_50000000000000000000000000000000000000\n", 1.25);
+    /* halfway between two doubles goes to the even one, and past it up */
+    long_real("9007199254740993." Z40 "\n", 9007199254740992.0);
+    long_real("9007199254740993." Z40 "1\n", 9007199254740994.0);
+    long_real("9_007_199_254_740_993." Z40 "\n", 9007199254740992.0);
+    long_real("9_007_199_254_740_993." Z40 "1\n", 9007199254740994.0);
+
+    many[0] = '3';
+    many[1] = '.';
+    for (i = 2; i < 1002u; ++i) {
+        many[i] = (char)((i == 2u) ? '5' : '0');
+    }
+    memcpy(&many[i], "\n", 2u);
+    long_real(many, 3.5);
+    memcpy(&many[i], "_0\n", 4u);
+    long_real(many, 3.5);
+
+    many[0] = '1';
+    memset(&many[1], '0', 400u);
+    memcpy(&many[401], ".0e-400\n", 9u);
+    long_real(many, 1.0);
+    {
+        static char doc[1600];
+        memcpy(&many[401], ".0\n", 4u);
+        (void)cf_fmt(doc, sizeof doc, "x = %s", many);
+        refused(doc, "out of a real's range", "a real of 400 digits is past its range");
+        memcpy(&many[401], ".0_0\n", 6u);
+        (void)cf_fmt(doc, sizeof doc, "x = %s", many);
+        refused(doc, "out of a real's range", "and with a separator");
+    }
+}
+
+typedef struct lent {
+    cf_bool gives;
+    double  real;
+    char    room[256];
+} lent;
+
+static cf_bool lent_begin(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool lent_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static cf_bool lent_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    (void)name;
+    (void)n;
+    (void)textual;
+    (void)at;
+    ((lent*)ctx)->real = (v->type == CF_TYPE_REAL) ? v->u.r : -1.0;
+    return CF_TRUE;
+}
+
+static cf_bool lent_read(const char* text, lent* l, cf_error* err) {
+    cf_doc_sink sink;
+    cf_blob     in;
+
+    memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = lent_begin;
+    sink.begin_array = lent_begin;
+    sink.scalar      = lent_scalar;
+    sink.end         = lent_end;
+    sink.ctx         = l;
+    memset(&in, 0, sizeof in);
+    in.p    = text;
+    in.n    = strlen(text);
+    in.name = "lent.toml";
+    return cf_codec_decode(cf_codec_by_name("toml"), &in, &sink, err);
+}
+
+/* Only a separator in a long real asks a sink for room. */
+static void test_long_real_without_storage(void) {
+    cf_error err = CF_ERROR_INIT;
+    lent     l;
+
+    memset(&l, 0, sizeof l);
+    check(lent_read("x = 2.5" Z40 "\n", &l, &err) && l.real == 2.5,
+          "a long real needs no storage");
+    check(lent_read("x = 2.5_0\n", &l, &err) && l.real == 2.5,
+          "nor a short one with '_'");
+    check(!lent_read("x = 2.5_" Z40 "\n", &l, &err), "a long one with '_' does");
+    check(err.reason == CF_REASON_STORAGE, "and the reason is the storage");
+    has(err.message, "needs work storage", "and it is named");
+    cf_error_clear(&err);
+}
+#endif
+
 static void test_radix_width(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("b = 0b1111111111111111111111111111111111111111\n"
@@ -239,25 +395,13 @@ static void test_refuses(void) {
     refused("x = 1_\n", "malformed", "a trailing underscore");
     refused("x = +0x1\n", "no sign", "a sign on a hexadecimal integer");
     refused("x = 1x\n", "malformed", "a letter after the digits");
-    /* Capacity diagnostics distinguish truncation from a malformed token. */
-    refused("x = 100000000000000000000000000000000000000000000000\n", "too many digits",
-            "decimal integer exceeds the numeric text buffer");
+    /* A long number is refused for its value or its syntax, not for its length. */
+    refused("x = 100000000000000000000000000000000000000000000000\n",
+            "does not fit in 64 bits", "a decimal integer of 48 digits");
     refused("x = 0x111111111111111111111111111111111111111111111111\n",
             "does not fit in 64 bits", "hexadecimal integer exceeds the value range");
-    refused("x = 1.0000000000000000000000000000000000000000000000\n", "too many digits",
-            "fraction exceeds the numeric text buffer");
-    refused("x = 1e0000000000000000000000000000000000000000000000\n", "too many digits",
-            "exponent digits exceed the numeric text buffer");
     refused("x = 1e+\n", "no digit in the exponent", "missing exponent digit");
     refused("x = 1.\n", "no digit after the point", "missing fractional digit");
-#if CF_WITH_REAL
-    refused("x = 1.000000000000000000000000000000000000e-5\n", "too many digits",
-            "exponent sign exceeds the numeric text buffer");
-    refused("x = 100000000000000000000000000000000000000.1\n", "too many digits",
-            "point exceeds the numeric text buffer");
-    refused("x = 100000000000000000000000000000000000000e1\n", "too many digits",
-            "exponent marker exceeds the numeric text buffer");
-#endif
     /* What TOML 1.0 says a document is made of. */
     refused("x = 1 # a\x01"
             "b\n",
@@ -831,6 +975,11 @@ int main(void) {
     test_floats();
     test_refuses();
     test_quoted_key_too_long();
+    test_long_numbers();
+#if CF_WITH_REAL
+    test_long_reals();
+    test_long_real_without_storage();
+#endif
     test_radix_width();
     test_values();
     test_toml_1_1();

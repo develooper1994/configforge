@@ -169,14 +169,13 @@ sink of a program's own that has no `reserve_text` (the member of
 255 bytes, and a longer string is refused (a long string needs sink text storage), not cut. It is
 not `CF_MESSAGE_MAX`, which bounds an error's message.
 
-The TOML reader reports `malformed number: too many digits` when its
-decimal numeric text buffer fills. It budgets 39 characters with
-`CF_WITH_REAL` or 28 without it. Signs, decimal points and exponent markers
-count; digit separators do not. Under `CF_OVERFLOW_TEXT` a longer number is
-read too: an integer is its text, a real is that real or, past a double's
-range, its text; only a longer real with digit separators is refused. Binary, octal and hexadecimal integers
-do not use this buffer; their values must fit in signed 64 bits. Syntax errors
-and values outside the supported numeric range have separate diagnostics.
+A number in a TOML document has any number of digits (D-274). An integer
+is refused for its value, past 64 bits, and a real for its range; under
+`CF_OVERFLOW_TEXT` such a number is its text. A real of more than 39
+characters that has digit separators is copied without them, into the work
+storage that the configuration lends; a sink of a program's own that has no
+`reserve_work` refuses that one with "needs work storage", and reads every
+other. Binary, octal and hexadecimal integers must fit in signed 64 bits.
 
 Every text reader reports a position as a line and a column of
 `unsigned int` (`cf_loc`, in `cf_error.h`), so on a document of more

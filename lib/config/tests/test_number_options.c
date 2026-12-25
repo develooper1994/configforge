@@ -324,8 +324,13 @@ static void no_spellings(void) {
     cf_config_free(c);
     no_malformed("toml", "a = 12345678901234567890123456789012345678901234567890x\n",
                  "malformed number");
-    no_malformed("toml", "a = 1.0_00000000000000000000000000000000000000000000\n",
-                 "too many digits");
+    c = no_accepted("toml",
+                    "a = 1.5_00000000000000000000000000000000000000000000\n"
+                    "b = 1_0000000000000000000000000000000000000000000.0e999\n",
+                    0, 0, CF_OVERFLOW_TEXT, NO_NONE);
+    check(cf_get_real(c, "a", 0.0) == 1.5, "a long real with a separator is read");
+    no_text_is(c, "b", "1_0000000000000000000000000000000000000000000.0e999");
+    cf_config_free(c);
 
     /* YAML's tags: a real is held to the double's range, an integer to digits */
     c = no_accepted("yaml", "a: !!float 9223372036854775808\nb: !!float 1e999\n", 0, 0,
