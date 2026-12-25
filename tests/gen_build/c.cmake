@@ -163,7 +163,8 @@ if(MEMBERS)
   run(no_tables 2 "${none}" --schema tables.json --source empty.json=user-file
       ${c})
   file(WRITE "${WORK}/nothing.json" "{}")
-  run(no_source 2 "${none}" --schema tables.json --source
+  # One that no source has is not there, as any key.
+  run(no_source 2 "there is nothing to write" --schema tables.json --source
       nothing.json=user-file --include defaults ${c})
   # A default makes the members of all the tables the same.
   file(
