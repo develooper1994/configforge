@@ -2813,27 +2813,31 @@
 - #define CF_ANALYZER_FILLED 312
 - #define CF_ANALYZER_COUNTED 314
 - #define CF_ANALYZER_FILLED 315
-- #define CF_ATOMIC_KIND 328
-- #define CF_ATOMIC_GCC_ATOMIC 331
-- #define CF_ATOMIC_KIND 332
-- #define CF_ATOMIC_GCC_SYNC 335
-- #define CF_ATOMIC_KIND 336
-- #define CF_ATOMIC_WIN32 338
-- #define CF_ATOMIC_KIND 339
-- #define CF_ATOMIC_C11 343
-- #define CF_ATOMIC_KIND 344
-- #define CF_ATOMIC_NONE 346
-- #define CF_ATOMIC_KIND 347
-- struct cf_refcount 356-358
-- cf_is_digit 380-382
-- cf_is_upper 383-385
-- cf_is_lower 386-388
-- cf_is_alpha 389-391
-- cf_is_alnum 392-394
-- cf_is_space 395-398
-- cf_to_lower 399-401
-- cf_to_upper 402-404
-- #define CF_I64_DIGITS 417
+- #define CF_HAVE_CLZ64 327
+- #define CF_HAVE_CLZ64 329
+- #define CF_WORD_LITTLE 333
+- #define CF_WORD_LITTLE 335
+- #define CF_ATOMIC_KIND 348
+- #define CF_ATOMIC_GCC_ATOMIC 351
+- #define CF_ATOMIC_KIND 352
+- #define CF_ATOMIC_GCC_SYNC 355
+- #define CF_ATOMIC_KIND 356
+- #define CF_ATOMIC_WIN32 358
+- #define CF_ATOMIC_KIND 359
+- #define CF_ATOMIC_C11 363
+- #define CF_ATOMIC_KIND 364
+- #define CF_ATOMIC_NONE 366
+- #define CF_ATOMIC_KIND 367
+- struct cf_refcount 376-378
+- cf_is_digit 400-402
+- cf_is_upper 403-405
+- cf_is_lower 406-408
+- cf_is_alpha 409-411
+- cf_is_alnum 412-414
+- cf_is_space 415-418
+- cf_to_lower 419-421
+- cf_to_upper 422-424
+- #define CF_I64_DIGITS 437
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -4919,10 +4923,10 @@
 - utf8_blocks 148-177
 - cf_text_utf8_valid 179-196
 - cf_text_utf8_encode 198-219
-`lib/text/src/word.h`
-- word_first 30-32
-- word_load 37-42
-- word_nonzero 46-48
+`lib/text/src/word_internal.h`
+- word_first 25-27
+- word_load 30-35
+- word_nonzero 39-41
 `tools/args.c`
 - args_utf8 18-48
 - wmain 52-66

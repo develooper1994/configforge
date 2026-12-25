@@ -7,7 +7,7 @@
 
 #include "configforge/cf_port.h"
 
-#include "word.h"
+#include "word_internal.h"
 
 #include <stddef.h>
 
@@ -25,7 +25,7 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
         const cf_u64 stop = ~plain_bytes(word_load(&p[i]), quotes) & WORD_TOP;
 
         if (stop != (cf_u64)0) {
-#if WORD_FIRST
+#if CF_WORD_LITTLE
             return i + word_first(stop);
 #else
             break;
@@ -50,7 +50,7 @@ size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
         const cf_u64 stop = ~(plain_bytes(w, quotes) & ~w) & WORD_TOP;
 
         if (stop != (cf_u64)0) {
-#if WORD_FIRST
+#if CF_WORD_LITTLE
             return i + word_first(stop);
 #else
             break;

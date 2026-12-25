@@ -9,7 +9,7 @@
 
 #include "configforge/cf_port.h"
 
-#include "word.h"
+#include "word_internal.h"
 
 #include <stddef.h>
 
@@ -70,7 +70,7 @@ static size_t utf8_ascii(const char* p, size_t n) {
         const cf_u64 high = word_load(&p[i]) & WORD_TOP;
 
         if (high != (cf_u64)0) {
-#if WORD_FIRST
+#if CF_WORD_LITTLE
             return i + word_first(high);
 #else
             break;

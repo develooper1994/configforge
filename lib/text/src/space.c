@@ -5,7 +5,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_port.h"
 
-#include "word.h"
+#include "word_internal.h"
 
 #include <stddef.h>
 
@@ -131,7 +131,7 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
     return CF_SKIP_UNCLOSED;
 }
 
-#if WORD_FIRST
+#if CF_WORD_LITTLE
 /* Past the spaces, tabs and line feeds at p, eight at a time and the lines counted:
    simdjson's classes of bytes, in a word for a vector. Up to seven are left. */
 static const char* space_words(cf_text_track* t, const char* p, const char* end) {
@@ -166,7 +166,7 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                  const char* end, const char** bad) {
     const char* p = *pp;
 
-#if WORD_FIRST
+#if CF_WORD_LITTLE
     /* Where two bytes in a row are white space, more are likely. */
     if ((sy->rule != CF_NL_NONE) && ((end - p) >= 2) &&
         ((unsigned char)p[0] <= 0x20u) && ((unsigned char)p[1] <= 0x20u)) {

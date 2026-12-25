@@ -1132,7 +1132,7 @@ static f64_wide f64_mul_wide(f64_wide w, cf_u64 b) {
 
 /* How many zeros are above the first one of v, which is not 0. */
 static int f64_zeros(cf_u64 v) {
-#if defined(__GNUC__) && defined(__SIZEOF_LONG_LONG__) && (__SIZEOF_LONG_LONG__ == 8)
+#if CF_HAVE_CLZ64
     return __builtin_clzll(v);
 #else
     int n = 0;

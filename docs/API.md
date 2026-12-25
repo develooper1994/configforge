@@ -6952,6 +6952,13 @@ carries the line number so two assertions can share a scope.
 
 ### Function attributes
 
+### Bits of a word
+
+CF_HAVE_CLZ64: the compiler counts the zeros at either end of 64 bits
+itself, __builtin_clzll and __builtin_ctzll. CF_WORD_LITTLE: and the
+first byte in memory is a word's lowest, so that a scan may ask a word
+where it has to stop.
+
 ### Atomic reference counting
 
 Snapshot acquire/release needs one atomic increment. Toolchains with
