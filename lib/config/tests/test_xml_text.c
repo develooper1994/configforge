@@ -1,0 +1,375 @@
+/*
+ * test_xml_text.c - XML's own reader (D-306), byte by byte: the events of a
+ * document as text, with a sink that has work memory and with one that has
+ * none, and where each refusal is.
+ */
+
+#include <configforge/configforge.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cf_test.h"
+
+#if CF_WITH_XML
+
+/* What a document gave: "{", "[", "}" and "name=value", a space after each. */
+typedef struct trace {
+    char   text[8192];
+    size_t n;
+    char   room[2048];
+    void*  work[32];
+    size_t nwork;
+} trace;
+
+static void put(trace* t, const char* p, size_t n) {
+    if (n < sizeof t->text - t->n) {
+        memcpy(t->text + t->n, p, n);
+        t->n += n;
+        t->text[t->n] = '\0';
+    }
+}
+
+static void put_name(trace* t, const char* name, size_t n, const char* mark) {
+    if (name != NULL) {
+        put(t, name, n);
+    }
+    put(t, mark, strlen(mark));
+}
+
+static cf_bool on_table(void* ctx, const char* name, size_t n) {
+    put_name((trace*)ctx, name, n, "{ ");
+    return CF_TRUE;
+}
+
+static cf_bool on_array(void* ctx, const char* name, size_t n) {
+    put_name((trace*)ctx, name, n, "[ ");
+    return CF_TRUE;
+}
+
+static cf_bool on_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool is_text, const cf_loc* at) {
+    trace* t = (trace*)ctx;
+
+    (void)at;
+    check(is_text != CF_FALSE && v->type == CF_TYPE_TEXT, "every value is text");
+    put_name(t, name, n, "=");
+    put(t, v->u.t.p, v->u.t.n);
+    put(t, " ", 1);
+    return CF_TRUE;
+}
+
+static cf_bool on_end(void* ctx) {
+    put((trace*)ctx, "} ", 2);
+    return CF_TRUE;
+}
+
+static char* room_text(void* ctx, size_t n) {
+    trace* t = (trace*)ctx;
+
+    return (n <= sizeof t->room) ? t->room : NULL;
+}
+
+static void* room_work(void* ctx, size_t n) {
+    trace* t = (trace*)ctx;
+    void*  p;
+
+    if (t->nwork == sizeof t->work / sizeof t->work[0]) {
+        return NULL;
+    }
+    p = malloc((n != 0u) ? n : 1u);
+    if (p != NULL) {
+        t->work[t->nwork] = p;
+        ++t->nwork;
+    }
+    return p;
+}
+
+static trace g_trace;
+
+static cf_bool decode(const char* doc, size_t n, cf_bool work, cf_error* err) {
+    const cf_codec* codec = cf_codec_by_name("xml");
+    cf_doc_sink     out;
+    cf_blob         in;
+    char*           exact = (char*)malloc((n != 0u) ? n : 1u);
+    cf_bool         ok;
+
+    check(codec != NULL && exact != NULL, "the reader and room for the document");
+    if (codec == NULL || exact == NULL) {
+        free(exact);
+        return CF_FALSE;
+    }
+    memcpy(exact, doc, n); /* so that a byte read past the end is seen */
+    memset(&g_trace, 0, sizeof g_trace);
+    memset(&out, 0, sizeof out);
+    memset(&in, 0, sizeof in);
+    in.p             = exact;
+    in.n             = n;
+    in.name          = "d";
+    out.size         = sizeof out;
+    out.ctx          = &g_trace;
+    out.begin_table  = on_table;
+    out.begin_array  = on_array;
+    out.scalar       = on_scalar;
+    out.end          = on_end;
+    out.reserve_text = room_text;
+    out.reserve_work = work ? room_work : NULL;
+    ok               = cf_codec_decode(codec, &in, &out, err);
+    while (g_trace.nwork > 0u) {
+        --g_trace.nwork;
+        free(g_trace.work[g_trace.nwork]);
+    }
+    free(exact);
+    return ok;
+}
+
+/* With work memory, and from `least` 0 on without it too. */
+static void gives_from(int least, const char* doc, const char* want) {
+    int work;
+
+    for (work = least; work < 2; ++work) {
+        cf_error err = CF_ERROR_INIT;
+
+        check(decode(doc, strlen(doc), work ? CF_TRUE : CF_FALSE, &err), err.message);
+        check_text(g_trace.text, want, doc);
+        cf_error_clear(&err);
+    }
+}
+
+static void gives(const char* doc, const char* want) {
+    gives_from(0, doc, want);
+}
+
+static void test_values(void) {
+    gives("<c><a> x  y </a></c>", "{ a=x  y } ");
+    gives("<c><a>1</a>\n<b/>\n<d></d><e> \n </e></c>", "{ a=1 b= d= e= } ");
+    gives("<c><a>&lt;&gt;&amp;&quot;&apos;</a></c>", "{ a=<>&\"' } ");
+    gives("<c><a>&#65;&#x42;&#x20AC;&#x1F600;</a></c>",
+          "{ a=AB\xE2\x82\xAC\xF0\x9F\x98\x80 } ");
+    gives("<c><a>x&amp;y</a></c>", "{ a=x&y } ");
+    gives("<c><a>1\r\n2\r3\n4</a></c>", "{ a=1\n2\n3\n4 } ");
+    gives("<c><a>x<!-- - -->y<?p q?>z</a></c>", "{ a=xyz } ");
+    gives("<c><a><![CDATA[<x>&amp;]]]]><![CDATA[>]]></a></c>", "{ a=<x>&amp;]]> } ");
+    gives("<c><a>p <![CDATA[ q\r\nr ]]> s</a></c>", "{ a=p  q\nr  s } ");
+    gives("<c><a>] ]] ]</a></c>", "{ a=] ]] ] } ");
+    /* A blank by its number is as blank as the others at an end. */
+    gives("<c><a>&#32;x&#10;</a></c>", "{ a=x } ");
+    gives("<c><a>\xEF\xBC\x81</a></c>", "{ a=\xEF\xBC\x81 } ");
+}
+
+static void test_attributes(void) {
+    gives("<c a='1' b = \"2\"\n\td='\"'/>", "{ a=1 b=2 d=\" } ");
+    gives("<c a=' x\ty\r\nz '/>", "{ a= x y z  } ");
+    gives("<c a='&#10;&lt;>'/>", "{ a=\n<> } ");
+    gives("<c><s p='1' q=''></s></c>", "{ s{ p=1 q= } } ");
+    gives("<c><s p='1'><t>2</t></s></c>", "{ s{ p=1 t=2 } } ");
+    gives("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<!--c--><?p?>"
+          "<c \xC3\xA9='1'/>\n<!--d--> <?p?>\n",
+          "{ \xC3\xA9=1 } ");
+}
+
+static void test_lists(void) {
+    gives("<c><l>1</l><l>2</l><m>3</m></c>", "{ l[ =1 =2 } m=3 } ");
+    gives("<c><m>3</m><l>1</l><!-- --> <l/></c>", "{ m=3 l[ =1 = } } ");
+    /* A value first and a table after it, and the other way around. */
+    gives("<c><l>1</l><l><x>2</x></l><l y='3'/></c>", "{ l[ =1 { x=2 } { y=3 } } } ");
+    gives("<c><l><x>2</x></l><l>1</l></c>", "{ l[ { x=2 } =1 } } ");
+    gives("<c><l y='3'/><l/></c>", "{ l[ { y=3 } = } } ");
+    /* One alone is none. */
+    gives("<c><l><x>2</x></l><k>1</k></c>", "{ l{ x=2 } k=1 } ");
+    /* A list in a list's tables, each of which is asked for itself. */
+    gives("<c><s><t><u>1</u></t><t><u>2</u></t></s><s><t><u>3</u></t></s></c>",
+          "{ s[ { t[ { u=1 } { u=2 } } } { t{ u=3 } } } } ");
+    gives("<c><a><b><d><e>1</e></d><d q='2'/></b><b z='1'/></a><f><g>1</g></f></c>",
+          "{ a{ b[ { d[ { e=1 } { q=2 } } } { z=1 } } } f{ g=1 } } ");
+    /* What looks like a tag and is none, between the two. */
+    gives("<c><l><x>1</x></l><!-- <l> --><?l </l>?><l><x><![CDATA[</l>]]></x></l></c>",
+          "{ l[ { x=1 } { x=</l> } } } ");
+    gives("<c><l a='>' b=\"'/>\"/><l a='/l>'/></c>",
+          "{ l[ { a=> b='/> } { a=/l> } } } ");
+}
+
+/* More names in one element than the reader has room for by itself: with work memory it
+   asks for more, and without it says so. */
+static void test_many_notes(void) {
+    cf_error    err = CF_ERROR_INIT;
+    static char doc[8192];
+    static char want[8192];
+    int         i;
+    char*       d = doc;
+    char*       w = want;
+
+    d += sprintf(d, "<c><o>");
+    w += sprintf(w, "{ o[ { ");
+    for (i = 0; i < 150; ++i) {
+        if ((i % 3) == 1) {
+            d += sprintf(d, "<t%d><x>1</x></t%d><t%d y='2'/>", i, i, i);
+            w += sprintf(w, "t%d[ { x=1 } { y=2 } } ", i);
+        } else {
+            d += sprintf(d, "<t%d><x>1</x></t%d>", i, i);
+            w += sprintf(w, "t%d{ x=1 } ", i);
+        }
+    }
+    sprintf(d, "</o><o>1</o></c>");
+    sprintf(w, "} =1 } } ");
+    gives_from(1, doc, want);
+    check(!decode(doc, strlen(doc), CF_FALSE, &err) && err.reason == CF_REASON_STORAGE,
+          "too many names for a sink that lends no memory");
+    cf_error_clear(&err);
+}
+
+/* Few names and many tables, one in the other: without work memory the notes of the
+   look ahead run out, and what comes after them is looked at again. */
+static void test_look_again(void) {
+    static char doc[8192];
+    static char want[8192];
+    int         i;
+    char*       d = doc;
+    char*       w = want;
+
+    d += sprintf(d, "<c><o>");
+    w += sprintf(w, "{ o[ { t[ ");
+    for (i = 0; i < 100; ++i) {
+        d += sprintf(d, "<t><u v='1'/>%s</t>", ((i % 3) == 1) ? "<u v='2'/>" : "");
+        w += sprintf(w, "%s",
+                     ((i % 3) == 1) ? "{ u[ { v=1 } { v=2 } } } " : "{ u{ v=1 } } ");
+    }
+    sprintf(d, "</o><o/></c>");
+    sprintf(w, "} } = } } ");
+    gives(doc, want);
+}
+
+static void bad(const char* doc, size_t n, int reason, unsigned line, unsigned col) {
+    int work;
+
+    for (work = 0; work < 2; ++work) {
+        cf_error err = CF_ERROR_INIT;
+
+        check(!decode(doc, n, work ? CF_TRUE : CF_FALSE, &err), doc);
+        if (err.reason != reason || err.where.line != line || err.where.col != col) {
+            printf("  %.60s: %s at %u:%u, %s\n", doc, cf_reason_name(err.reason),
+                   err.where.line, err.where.col, err.message);
+        }
+        check(err.reason == reason, "its reason");
+        check(err.where.line == line && err.where.col == col, "its place");
+        cf_error_clear(&err);
+    }
+}
+
+#define BAD(doc, reason, line, col) bad(doc, sizeof(doc) - 1u, reason, line, col)
+
+static void test_refused(void) {
+    BAD("", CF_REASON_EMPTY, 1, 1);
+    BAD("  \n ", CF_REASON_TRUNCATED, 2, 2);
+    BAD("x", CF_REASON_SYNTAX, 1, 1);
+    BAD("<c>", CF_REASON_TRUNCATED, 1, 4);
+    BAD("<c", CF_REASON_TRUNCATED, 1, 3);
+    BAD("<", CF_REASON_TRUNCATED, 1, 1);
+    BAD("<c a", CF_REASON_TRUNCATED, 1, 5);
+    BAD("<c a='1", CF_REASON_TRUNCATED, 1, 8);
+    BAD("<c a=1/>", CF_REASON_SYNTAX, 1, 6);
+    BAD("<c a='1'b='2'/>", CF_REASON_SYNTAX, 1, 9);
+    BAD("<c a='<'/>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c a='1' a='2'/>", CF_REASON_DUPLICATE_KEY, 1, 10);
+    BAD("<c / >", CF_REASON_SYNTAX, 1, 4);
+    BAD("<c/><d/>", CF_REASON_TRAILING, 1, 5);
+    BAD("<c/>x", CF_REASON_TRAILING, 1, 5);
+    BAD("<c></d>", CF_REASON_SYNTAX, 1, 4);
+    BAD("<c></cc>", CF_REASON_SYNTAX, 1, 4);
+    BAD("<c></c x>", CF_REASON_SYNTAX, 1, 8);
+    BAD("</c>", CF_REASON_SYNTAX, 1, 1);
+    BAD("<1c/>", CF_REASON_SYNTAX, 1, 2);
+    BAD("<c>\n<a>&x;</a></c>", CF_REASON_SYNTAX, 2, 4);
+    BAD("<c><a>&#0;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>&#xD800;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>&#x110000;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>&#99999999999999999999;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>&#;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>]]></a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>\x01</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>\0</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>12345678\xEF\xBF\xBE</a></c>", CF_REASON_SYNTAX, 1, 15);
+    BAD("<c><!-- a -- b --></c>", CF_REASON_SYNTAX, 1, 13);
+    BAD("<c><!-- a", CF_REASON_TRUNCATED, 1, 8);
+    BAD("<c><![CDATA[x", CF_REASON_TRUNCATED, 1, 13);
+    BAD("<c><?xml v?></c>", CF_REASON_SYNTAX, 1, 4);
+    BAD(" <?xml version='1.0'?><c/>", CF_REASON_SYNTAX, 1, 2);
+    BAD("<?xml version='1.0' standalone='1'?><c/>", CF_REASON_SYNTAX, 1, 35);
+    BAD("<c><a>\xFF</a></c>", CF_REASON_ENCODING, 1, 7);
+}
+
+static void test_encodings(void) {
+    static const char latin5[] = "<?xml version='1.0' encoding='ISO-8859-9'?>"
+                                 "<c><a>\xFE\xE9</a></c>";
+    static const char ascii[]  = "<?xml version='1.0' encoding='us-ascii'?><c a='1'/>";
+    static const char high[]   = "<?xml version='1.0' encoding='US-ASCII'?>"
+                                 "<c a='\xC3\xA9'/>";
+    static const char none[]   = "<?xml version='1.0' encoding='x-no-such'?><c/>";
+    static const char wrong[]  = "<?xml version='1.0' encoding='UTF-16'?><c/>";
+    static const char text[]   = "<?xml version='1.0' encoding='UTF-16'?><c a='1'/>";
+    char              wide[2u * sizeof text + 2u];
+    int               kind;
+
+    gives_from(1, latin5, "{ a=\xC5\x9F\xC3\xA9 } ");
+    gives(ascii, "{ a=1 } ");
+    gives("\xEF\xBB\xBF<c a='1'/>", "{ a=1 } ");
+    bad(high, sizeof high - 1u, CF_REASON_ENCODING, 1, 48);
+    bad(none, sizeof none - 1u, CF_REASON_ENCODING, 1, 43);
+    bad(wrong, sizeof wrong - 1u, CF_REASON_ENCODING, 1, 40);
+    /* UTF-16 in either order, with a mark and without. */
+    for (kind = 0; kind < 4; ++kind) {
+        const size_t mark = ((kind & 1) != 0) ? 2u : 0u;
+        const size_t low  = ((kind & 2) != 0) ? 1u : 0u;
+        cf_error     err  = CF_ERROR_INIT;
+        size_t       i;
+
+        memset(wide, 0, sizeof wide);
+        if (mark != 0u) {
+            wide[low]      = '\xFF';
+            wide[1u - low] = '\xFE';
+        }
+        for (i = 0; i + 1u < sizeof text; ++i) {
+            wide[mark + 2u * i + low] = text[i];
+        }
+        check(decode(wide, mark + 2u * (sizeof text - 1u), CF_TRUE, &err), err.message);
+        check_text(g_trace.text, "{ a=1 } ", "a document in UTF-16");
+        cf_error_clear(&err);
+    }
+}
+
+/* Every beginning of a document is refused, and none is read past its end. */
+static void test_cut(void) {
+    static const char doc[] =
+        "<?xml version='1.0' encoding='UTF-8'?><!--c--><c a='&#65;'><?p q?>"
+        "<l><x>&amp;\r\n</x></l><l y=\"2\"/><t><![CDATA[z]]>\xE2\x82\xAC</t></c>";
+    size_t n;
+
+    for (n = 0; n + 1u < sizeof doc; ++n) {
+        cf_error err = CF_ERROR_INIT;
+
+        check(decode(doc, n, (n & 1u) != 0u ? CF_TRUE : CF_FALSE, &err) ==
+                  ((n == sizeof doc - 1u) ? CF_TRUE : CF_FALSE),
+              "a document that is cut is refused");
+        check(err.reason == CF_REASON_TRUNCATED || err.reason == CF_REASON_EMPTY ||
+                  err.reason == CF_REASON_ENCODING,
+              err.message);
+        cf_error_clear(&err);
+    }
+}
+
+#endif /* CF_WITH_XML */
+
+int main(void) {
+#if CF_WITH_XML
+    test_values();
+    test_attributes();
+    test_lists();
+    test_many_notes();
+    test_look_again();
+    test_refused();
+    test_encodings();
+    test_cut();
+#endif
+    return cf_test_done();
+}

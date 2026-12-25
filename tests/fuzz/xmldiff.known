@@ -15,11 +15,6 @@
 # name (lib/serialize/src/xml.c:1-40, D-23). Those refusals are every
 # cf-refuses rule below that is not a limit: a document libxml2 reads as
 # well-formed is not one this reader maps onto keys.
-#
-# One difference has no rule here, for its message says too little: a name with
-# a letter that XML 1.0's fifth edition allows and its fourth, expat's, does not
-# (U+07C7 in `<?pi...?>`, found by the fuzzer, 2026-12-24). xmldiff.c looks for it:
-# with an ASCII letter in the place of each, the document has to be read.
 cf-refuses	a DOCTYPE is not read	ConfigForge is right to refuse what its design refuses (D-23): "entities and external references are how XML configuration gets attacked, and configuration needs neither"; a DOCTYPE is well-formed XML (XML 1.0 2.8) and libxml2 reads it without loading anything (XML_PARSE_NONET, no DTD loading, no entity substitution)
 cf-refuses	namespaces are not in the XML this library reads	ConfigForge is right to refuse what its design refuses (D-23): "a key has no room for a prefix"; a prefixed name is well-formed under Namespaces in XML and libxml2 reads it
 cf-refuses	text beside child elements	ConfigForge is right to refuse what its design refuses (D-23): mixed content, "an element holds a value or settings, not both", has no key; it is well-formed XML (XML 1.0 3.2.2) and libxml2 reads it
@@ -29,6 +24,6 @@ cf-refuses	elements of one name are a list	ConfigForge is right to refuse what i
 cf-refuses	the root element holds settings	ConfigForge is right to refuse what its design refuses (D-23): a configuration is a table, so the root holds settings and not a value; a root holding only text is well-formed XML and libxml2 reads it
 cf-refuses	nesting is too deep	ConfigForge is right to refuse what its types cannot hold (D-82): the reader stops at CF_MAX_DEPTH (32 by default), a key's path having to fit CF_PATH_MAX; XML sets no limit and libxml2 reads up to its own (256)
 cf-refuses	the key is too long	ConfigForge is right to refuse what its types cannot hold (D-82): an element name is a key, which holds CF_KEY_MAX - 1 bytes at most; XML sets no limit on a name and libxml2 reads it
-cf-refuses	unknown encoding	Both readings conform: XML 1.0 4.3.3 requires UTF-8 and UTF-16 and lets a processor support others. This reader sits on expat (UTF-8, UTF-16, ISO-8859-1, US-ASCII); libxml2 without iconv also reads windows-1252 and more. Found by hand, 2026-12-12. D-108 marks XML self-encoded, so the set is expat's: not a defect
+cf-refuses	unknown encoding	Both readings conform: XML 1.0 4.3.3 requires UTF-8 and UTF-16 and lets a processor support others. This reader has the encodings of cf_encoding.h (UTF-8, UTF-16, Latin-1, Latin-5, windows-1252, windows-1254) and US-ASCII; libxml2 without iconv knows other names. Found by hand, 2026-12-12. Not a defect
 lib-refuses	colons are forbidden from PI names	The readers differ by a choice (D-23): libxml2 applies Namespaces in XML, where a processing instruction target is an NCName and holds no colon; XML 1.0 itself allows it, and this reader, which refuses a namespace prefix on an element or attribute by name, never reads a processing instruction (no key comes from it). Found by the fuzzer, 2026-12-12, with `<?:ml ...?>`. Harmless to what a configuration means, and the document is well-formed XML 1.0
 cf-refuses	the XML declaration's version is not 1.	ConfigForge is right: XML 1.0 2.8 makes VersionNum `1.` followed by one digit or more, so `version="1."` is not well-formed. libxml2 2.x reads it, though it refuses `8` and `1.A0` as ConfigForge does (tests/fuzz/xmldiff_cases/version-*.xml). Found by the fuzzer, 2026-12-13, with `<?xml version="1."?>`

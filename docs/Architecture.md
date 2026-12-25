@@ -168,7 +168,7 @@ implementation of `cf_entry_sink`; a test's implementation is an array.
    that is not fuzzed is not finished.
 
 **Through another library's parser.** A streaming parser elsewhere -
-libyaml's events, expat's callbacks - is already the shape a codec is:
+libyaml's events, a push parser's callbacks - is already the shape a codec is:
 its start-mapping, start-sequence, scalar and end events are
 `begin_table`, `begin_array`, `scalar` and `end`, and the adapter is a
 translation with locations attached. A codec inside the library

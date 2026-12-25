@@ -184,14 +184,11 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}
       - run: sh scripts/check/ctest_annotations.sh build -C Debug --output-on-failure
         shell: bash
-      - name: Install Expat for the format modes pilot
-        if: runner.os == 'Linux'
-        run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev
       - name: Verify standalone format modes
         run: >-
           cmake -S bench/format_modes -B format-modes -DCMAKE_BUILD_TYPE=Release
           -DBUILD_SHARED_LIBS=OFF -DCF_FORMAT_CBOR_PROJECTION_PILOT=ON
-          -DCF_WITH_XML=${{ runner.os == 'Linux' && 'ON' || 'OFF' }}
+          -DCF_WITH_XML=ON
           -DCF_YAML_BACKEND=builtin -DCF_FORMAT_MODES_REQUIRE_COVERAGE=ON
       - run: cmake --build format-modes --config Release --target cf_format_modes --parallel 2
       - run: ctest --test-dir format-modes -C Release --no-tests=error -V -R "^bench[.]format_modes[.]"
@@ -413,8 +410,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: cmake --preset default -DCF_BUILD_JSON_MODE_PILOT=ON -DCF_CODEC_VALIDATION_ONLY_EXPERIMENT=ON && cmake --build --preset default
       - run: ctest --preset default
-      - name: Install Expat for the format modes pilot
-        run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev
       - name: Verify standalone format modes
         run: >-
           cmake -S bench/format_modes -B format-modes -DCMAKE_BUILD_TYPE=Release
@@ -500,7 +495,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: sudo apt-get update; sudo apt-get install -y libexpat1-dev libsqlite3-dev
+      - run: sudo apt-get update; sudo apt-get install -y libsqlite3-dev
       - run: cmake --preset none && cmake --build --preset none
       - run: ctest --preset none
       - run: cmake --preset none-bare && cmake --build --preset none-bare
@@ -516,7 +511,7 @@ jobs:
         profile: [full, default, minimal, misra, embedded-json, embedded-cbor, server]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev cppcheck
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev cppcheck
       - run: cmake --preset ${{ matrix.profile }} && cmake --build --preset ${{ matrix.profile }}
       - run: ctest --preset ${{ matrix.profile }}
       # The parts a program can do without, all out at once (L-34).
@@ -548,7 +543,7 @@ jobs:
       CF_TEST_PG_PASSWORD: cf-test-word
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev libpq-dev postgresql-client
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev libpq-dev postgresql-client
       - run: cmake --preset full -DCF_WITH_PQ=ON && cmake --build --preset full
       - name: Make the tables and the connection profile
         env:
@@ -591,7 +586,7 @@ jobs:
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
       - if: steps.changed.outputs.run == 'true'
-        run: sudo apt-get update; sudo apt-get install -y binutils libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev
+        run: sudo apt-get update; sudo apt-get install -y binutils libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev
       - if: steps.changed.outputs.run == 'true'
         run: cmake -DCHECK=ON -DWORK="$RUNNER_TEMP/size-builds" -P scripts/check/sizes.cmake
       - id: measure
@@ -854,8 +849,7 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
       - run: ctest --test-dir build --output-on-failure
 
-  # XML and the SQLite store are off by default because they link expat
-  # and sqlite3, and YAML reads through libyaml only when asked (D-69);
+  # The SQLite store is off by default because it links sqlite3, and YAML reads through libyaml only when asked (D-69);
   # this is the build that has them, the whole suite included.
   yaml:
     needs: changes
@@ -865,7 +859,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: >-
           sudo apt-get update;
-          sudo apt-get install -y libyaml-dev libexpat1-dev libsqlite3-dev
+          sudo apt-get install -y libyaml-dev libsqlite3-dev
       - run: >-
           cmake -S . -B build -DCF_WITH_YAML=ON -DCF_YAML_BACKEND=libyaml
           -DCF_WITH_XML=ON -DCF_WITH_SQLITE=ON &&
@@ -1121,7 +1115,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: sudo apt-get update; sudo apt-get install -y clang libexpat1-dev
+      - run: sudo apt-get update; sudo apt-get install -y clang
       - run: cmake -DLIBS="$HOME/cfb-libs" -DFUZZ=ON -P scripts/bench/fetch.cmake
       - run: cmake --preset fuzz -B build-diffs -DCF_WITH_XML=ON -DCF_DIFF_LIBS="$HOME/cfb-libs"
       - run: cmake --build build-diffs --target fuzz_seeds fuzz_jsondiff fuzz_cbordiff fuzz_xmldiff fuzz_tomldiff -j4

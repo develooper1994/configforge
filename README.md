@@ -231,7 +231,7 @@ it before every release, are D-56.
 | parts a program can leave out, each refusing by name (D-38) | done |
 | secrets kept out of diagnostics and out of freed memory | done |
 | YAML 1.2 through a parser of the library's own, on by default, all of yaml-test-suite (D-69); libfyaml or libyaml by `CF_YAML_BACKEND`; typed by the contract (D-39) | done |
-| XML through expat, read only, behind `CF_WITH_XML` (D-23) | done |
+| XML, read only, behind `CF_WITH_XML` (D-23) | done |
 | a SQLite store - typed, written in one transaction, each value with its writer's note - behind `CF_WITH_SQLITE` | done |
 | a directory of secrets, one file a key, as containers and systemd hand them over | done |
 | Java `.properties`, read as java.util.Properties reads it, behind `CF_WITH_PROPERTIES` | done |
@@ -305,7 +305,7 @@ build does. `scripts/README.md` lists the options.
 | `coverage` | line coverage of the library, held above a floor (`EXTRA=coverage`) |
 | `mutation` | the libraries with Mull's plugin, for `EXTRA=mutation` (clang 21, Linux) |
 | `minimal` | every optional part but the codecs off, short limits (64-byte keys) and a 1024-byte stack budget, for very small targets; built `-Os` |
-| `full` | Every part that builds on a host with expat and sqlite3. |
+| `full` | Every part that builds on a host with sqlite3. |
 | `server` | Every format, XML too, and every source but SQLite and preferences. |
 | `misra` | The build a MISRA C checker runs against: minimal, one thread, no reals. |
 | `embedded-json` | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
@@ -324,7 +324,7 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 733.7 KB | Every part that builds on a host with expat, sqlite3, zlib, zstd, liblzma and lz4. |
+| `full` | 733.7 KB | Every part that builds on a host with sqlite3, zlib, zstd, liblzma and lz4. |
 | `default` | 689.6 KB | What a plain build gives: the formats that need nothing, reals, threads. |
 | `minimal` | 387.6 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
 | `misra` | 563.3 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
@@ -367,7 +367,7 @@ What each profile sets:
 | `CF_WITH_LZMA` | on | off | off | off | off | off | off |
 | `CF_WITH_LZ4` | on | off | off | off | off | off | off |
 | `CF_WITH_PATTERN` | on | off | off | off | off | off | on |
-| `CF_WITH_XML` | on | off | off | off | off | off | on |
+| `CF_WITH_XML` | on | on | off | off | off | off | on |
 | `CF_WITH_YAML` | on | on | on | on | off | off | on |
 | `CF_WITH_SQLITE` | on | off | off | off | off | off | off |
 | `CF_WITH_PREFERENCES` | off | off | off | off | off | off | off |

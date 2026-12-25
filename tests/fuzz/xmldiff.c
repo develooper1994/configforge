@@ -2,8 +2,8 @@
  * xmldiff.c - the same bytes to ConfigForge's XML reader and to libxml2's
  * SAX2 parser, in one process (K-4d).
  *
- * Well-formedness only: the reader sits on expat, so a comparison of values
- * would be expat's against libxml2's events, and what differs there is this
+ * Well-formedness only: a comparison of values would be of this reader's
+ * mapping against libxml2's events, and what differs there is this
  * reader's own rules (D-23's key mapping), which its tests hold. Each side
  * answers accept or refuse; both refusing is agreement. ConfigForge refuses
  * more than ill-formed text (a DOCTYPE, a namespace prefix, mixed content,
@@ -175,66 +175,8 @@ static void xd_report(const char* side, const unsigned char* d, size_t n, cf_boo
     fprintf(stderr, "\n");
 }
 
-/* Whether the names of the XML 1.0 edition that expat follows, the fourth, are all that
-   it refuses. The fifth, libxml2's, allows nearly every character past ASCII in a name.
-   Each such character at which expat stops, "not well-formed (invalid token)", gets an
-   ASCII letter in its place; the document has then to be read, or to be refused for a
-   reason that is documented. `d` is changed. */
-static cf_bool xd_edition(unsigned char* d, size_t n) {
-    char         want[64];
-    unsigned int round;
-
-    for (round = 0; round < 64u; ++round) {
-        cf_error     err = CF_ERROR_INIT;
-        cf_blob      blob;
-        cf_bool      ok;
-        size_t       at;
-        size_t       len;
-        unsigned int line = 1;
-        unsigned int col  = 1;
-
-        blob.p    = (const char*)d;
-        blob.n    = n;
-        blob.name = "fuzz.xml";
-        ok        = xd_run_cf(&blob, &err);
-        if (ok) {
-            return CF_TRUE;
-        }
-        if (strstr(err.message, "not well-formed (invalid token)") == NULL) {
-            ok = dk_covered(&g_known, XD_CF_REFUSES, d, n, err.message);
-            cf_error_clear(&err);
-            return ok;
-        }
-        /* The byte of the line and the column that the message says. */
-        for (at = 0; at < n; ++at) {
-            sprintf(want, "fuzz.xml:%u:%u:", line, col);
-            if (d[at] >= 0xC2u && strncmp(err.message, want, strlen(want)) == 0) {
-                break;
-            }
-            if ((d[at] & 0xC0u) != 0x80u) {
-                ++col; /* a column is a character */
-            }
-            if (d[at] == '\n') {
-                ++line;
-                col = 1;
-            }
-        }
-        cf_error_clear(&err);
-        if (at == n) {
-            return CF_FALSE;
-        }
-        len = (d[at] >= 0xF0u) ? 4u : ((d[at] >= 0xE0u) ? 3u : 2u);
-        if (len > n - at) {
-            return CF_FALSE;
-        }
-        memset(d + at, 'a', len);
-    }
-    return CF_FALSE;
-}
-
 int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     static unsigned char in[XD_INPUT_MAX];
-    static unsigned char edited[XD_INPUT_MAX];
     static char          bm[CF_MESSAGE_MAX + 64];
     static int           started;
     cf_error             ae = CF_ERROR_INIT;
@@ -266,11 +208,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     } else if (!a_ok && b_ok) {
         side = XD_CF_REFUSES;
     }
-    if (side >= 0 &&
-        !dk_covered(&g_known, side, in, size,
-                    (side == XD_LIB_REFUSES) ? bm : ae.message) &&
-        !(side == XD_CF_REFUSES && memcpy(edited, in, size) != NULL &&
-          xd_edition(edited, size))) {
+    if (side >= 0 && !dk_covered(&g_known, side, in, size,
+                                 (side == XD_LIB_REFUSES) ? bm : ae.message)) {
         xd_report(g_sides[side], in, size, a_ok, ae.message, b_ok, bm);
         abort();
     }

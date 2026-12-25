@@ -404,18 +404,17 @@ static const reason_row rows[] = {
 #endif
 };
 
-/* Whether the format is read by another library (expat for XML, libyaml or
- * libfyaml for YAML when chosen): the expected offsets are the built-in
+/* Whether the format is read by another library (libyaml or libfyaml for
+ * YAML when chosen): the expected offsets are the built-in
  * readers' own. */
 static int external_reader(const char* format) {
-    if (strcmp(format, "xml") == 0) {
-        return 1;
-    }
 #if (defined(CF_YAML_LIBYAML) && CF_YAML_LIBYAML) ||                                   \
     (defined(CF_YAML_LIBFYAML) && CF_YAML_LIBFYAML)
     if (strcmp(format, "yaml") == 0) {
         return 1;
     }
+#else
+    (void)format;
 #endif
     return 0;
 }
@@ -529,11 +528,8 @@ static unsigned test_depth(const char* only) {
             strcat(doc, depth[i].close);
         }
         row.n = strlen(doc);
-        /* The first byte of the nest that is one too deep; XML has none. */
-        row.offset =
-            (strcmp(row.format, "xml") == 0)
-                ? NOOFF
-                : strlen(depth[i].prefix) + CF_MAX_DEPTH * strlen(depth[i].open);
+        /* The first byte of the nest that is one too deep. */
+        row.offset = strlen(depth[i].prefix) + CF_MAX_DEPTH * strlen(depth[i].open);
         count += (unsigned)refuse_row(&row);
     }
     return count;

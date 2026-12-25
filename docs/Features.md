@@ -39,7 +39,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 
 - JSON, INI and TOML; YAML by a parser of the library's own ([Formats](Formats.md), YAML since 0.2)
 - JSON5 and JSONC ([Formats](Formats.md), 1.3.1)
-- XML through expat, and `.env` ([Formats](Formats.md), XML since 0.4)
+- XML, and `.env` ([Formats](Formats.md), XML since 0.4)
 - CBOR and TLV by a layout the program gives, BER-TLV among them ([Guide](Guide.md#a-tlv-layout), 1.5)
 - MessagePack ([Formats](Formats.md))
 - BSON, UBJSON, Smile, Ion, Bencode, Avro, property lists, HCL, HOCON and KDL ([Formats](Formats.md), 2.5)

@@ -11,9 +11,7 @@ The full ConfigForge build still uses the same sources.
 
 * CMake 3.10 or newer, and a C89 compiler: GCC, Clang, Apple Clang or
   Visual Studio. No C++ compiler and no Python.
-* XML, which is off by default, needs Expat with its header
-  (`libexpat1-dev`, `brew install expat`, `vcpkg install expat`).
-* Nothing else: every other format, YAML included, is built in (libyaml or
+* Nothing else: every format, YAML and XML included, is built in (libyaml or
   libfyaml can be chosen for YAML with `CF_YAML_BACKEND`).
 
 ## Build and install
@@ -71,7 +69,7 @@ Each format is an option of the first command:
 | `CF_WITH_HOCON` | ON | HOCON, one document |
 | `CF_WITH_KDL` | ON | KDL 2, a node is a key |
 | `CF_WITH_TLV` | ON | TLV, by a layout you give |
-| `CF_WITH_XML` | OFF | XML, through Expat |
+| `CF_WITH_XML` | ON | XML, read only |
 
 These serve several formats at once: `CF_WITH_EMIT` (every writer),
 `CF_WITH_REAL` (floating point), `CF_WITH_DOM` (the read-only tree),
@@ -158,7 +156,5 @@ shrinks:
 | What you see | Why, and what to do |
 | ------------ | ------------------- |
 | `Could not find a package configuration file provided by "ConfigForgeSerialize"` | `CMAKE_PREFIX_PATH` does not name the install prefix; give it as an absolute path |
-| `CF_WITH_XML needs expat` | Install Expat, or add its prefix to `CMAKE_PREFIX_PATH` |
-| `Could NOT find EXPAT` in your own project | A static SDK with XML links Expat into your program, so your build must find it too |
 | `already exposes serialization` | The project loaded full ConfigForge as well; link one of the two |
 | `cannot open shared object file` or a missing DLL | A shared SDK's library directory is not where the system looks: use the static SDK, an rpath, `LD_LIBRARY_PATH`, or on Windows `PATH` |

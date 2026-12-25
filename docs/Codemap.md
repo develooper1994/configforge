@@ -2897,31 +2897,31 @@
 - struct cf_feed_memory 70-74
 - struct cf_sink 129-133
 - #define CF_SINK_TEXT_LENT 189
-- struct cf_doc_sink 195-245
-- typedef cfi_toml_observer 252
-- typedef cfi_toml_position_fn 253
-- struct cf_codec 406-441
-- #define CF_ENCODER_STATE_MAX 447
-- struct cf_encoder_head 455-457
-- #define CFI_ENCODE_TEXT_WRITEBACK 460
-- #define CFI_ENCODE_LONG_KEYS 463
-- #define CFI_TEXTUAL_NUMBER 468
-- struct cfi_window 559-575
-- typedef cfi_compose_leaf_fn 622
-- struct cf_tlv_tag_more 753-757
-- #define CF_TLV_TAG_MORE_INIT 760
-- struct cf_tlv_tag 766-785
-- struct cf_tlv_layout 790-810
-- #define CF_TLV_LAYOUT_INIT 812
-- #define cf_tlv_codec 831
-- struct cf_codec_schema 873-884
-- #define CF_CODEC_SCHEMA_INIT 886
-- #define cf_schema_codec 903
-- struct cf_compose 907-916
-- #define CF_COMPOSE_INIT 918
-- #define cf_codec_compose 930
-- enum cf_detect_how 949-955
-- struct cf_detect 960-964
+- struct cf_doc_sink 195-248
+- typedef cfi_toml_observer 255
+- typedef cfi_toml_position_fn 256
+- struct cf_codec 409-444
+- #define CF_ENCODER_STATE_MAX 450
+- struct cf_encoder_head 458-460
+- #define CFI_ENCODE_TEXT_WRITEBACK 463
+- #define CFI_ENCODE_LONG_KEYS 466
+- #define CFI_TEXTUAL_NUMBER 471
+- struct cfi_window 562-578
+- typedef cfi_compose_leaf_fn 625
+- struct cf_tlv_tag_more 756-760
+- #define CF_TLV_TAG_MORE_INIT 763
+- struct cf_tlv_tag 769-788
+- struct cf_tlv_layout 793-813
+- #define CF_TLV_LAYOUT_INIT 815
+- #define cf_tlv_codec 834
+- struct cf_codec_schema 876-887
+- #define CF_CODEC_SCHEMA_INIT 889
+- #define cf_schema_codec 906
+- struct cf_compose 910-919
+- #define CF_COMPOSE_INIT 921
+- #define cf_codec_compose 933
+- enum cf_detect_how 952-958
+- struct cf_detect 963-967
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -4600,54 +4600,55 @@
 - xml_name_wide 169-186
 - xml_name_byte 188-193
 - xml_name_length 197-219
-- xml_past 223-247
-- xml_spaces 249-260
-- xml_comment 262-272
-- xml_instruction 275-301
-- xml_fail_name 308-313
-- xml_no_room 315-317
-- xml_same 319-324
-- xml_slot_of 327-344
-- xml_slot_put 346-353
-- xml_names_end 356-358
-- xml_many 360-363
-- xml_index_room 368-398
-- xml_find 401-415
-- xml_remember 417-451
-- struct xml_ahead 458-464
-- xml_tag_end 470-496
-- xml_no_element 500-526
-- xml_note_new 530-540
-- xml_look 544-623
-- xml_first_of_list 627-636
-- xml_refused 642-644
-- xml_scalar 646-660
-- xml_settle 664-679
-- xml_run_over 682-690
-- xml_begin 693-716
-- xml_text_add 723-758
-- xml_reference 761-830
-- xml_break 833-839
-- xml_content 842-897
-- xml_cdata 900-927
-- xml_take_name 934-954
-- xml_attribute_value 958-1016
-- xml_equals 1018-1030
-- xml_attribute 1032-1058
-- xml_child 1061-1100
-- xml_close 1103-1160
-- xml_open 1163-1224
-- xml_end_tag 1227-1256
-- xml_marked 1263-1280
-- xml_declared 1283-1306
-- xml_version 1309-1319
-- xml_declaration 1323-1380
-- xml_recode 1383-1404
-- xml_wide 1408-1429
-- xml_named 1431-1440
-- xml_start 1443-1512
-- xml_read 1514-1568
-- xml_decode 1570-1598
+- xml_cut 223-229
+- xml_past 233-257
+- xml_spaces 259-270
+- xml_comment 272-284
+- xml_instruction 287-313
+- xml_fail_name 320-325
+- xml_no_room 327-329
+- xml_same 331-336
+- xml_slot_of 339-356
+- xml_slot_put 358-365
+- xml_names_end 368-370
+- xml_many 372-375
+- xml_index_room 380-410
+- xml_find 413-427
+- xml_remember 429-463
+- struct xml_ahead 470-476
+- xml_tag_end 482-508
+- xml_no_element 512-538
+- xml_note_new 542-552
+- xml_look 556-635
+- xml_first_of_list 639-648
+- xml_refused 654-656
+- xml_scalar 658-672
+- xml_settle 676-691
+- xml_run_over 694-702
+- xml_begin 705-728
+- xml_text_add 735-770
+- xml_reference 773-842
+- xml_break 845-851
+- xml_content 854-909
+- xml_cdata 912-939
+- xml_take_name 946-966
+- xml_attribute_value 970-1028
+- xml_equals 1030-1042
+- xml_attribute 1044-1070
+- xml_child 1073-1112
+- xml_close 1115-1172
+- xml_open 1175-1236
+- xml_end_tag 1239-1268
+- xml_marked 1275-1292
+- xml_declared 1295-1318
+- xml_version 1321-1331
+- xml_declaration 1335-1387
+- xml_recode 1390-1411
+- xml_wide 1415-1436
+- xml_named 1438-1447
+- xml_start 1450-1519
+- xml_read 1521-1575
+- xml_decode 1577-1605
 `lib/serialize/src/yaml.c`
 - struct yaml_level 82-85
 - struct yaml_rec 93-102

@@ -573,7 +573,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
         }
         *by_content = CF_TRUE;
         /* The format declares its own encoding (XML in UTF-16): it reads
-           what was given, as expat reads a mark itself, and an encoding
+           what was given, as the XML reader reads a mark itself, and an encoding
            the program named for it is refused. */
         if ((*used != CF_ENCODING_UTF8) && file_declares(*codec)) {
             unsigned was = *used;

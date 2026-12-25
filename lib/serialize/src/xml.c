@@ -218,6 +218,16 @@ static size_t xml_name_length(const char* p, const char* end, cf_bool colon) {
     return (size_t)(p - start);
 }
 
+/* What is said of a tag or a declaration that is not one: that it is cut when it has
+   no end. */
+static int xml_cut(const xml_scan* s) {
+    const size_t left = (size_t)(s->c.end - s->c.p);
+
+    return ((left == 0u) || (memchr(s->c.p, (int)'>', left) == NULL))
+               ? CF_REASON_TRUNCATED
+               : CF_REASON_SYNTAX;
+}
+
 /* Past `mark` and all before it, which is characters; `what` is said of one that is
    not there. */
 static cf_bool xml_past(xml_scan* s, const char* mark, const char* what) {
@@ -265,7 +275,9 @@ static cf_bool xml_comment(xml_scan* s) {
         return CF_FALSE;
     }
     if ((s->c.p >= s->c.end) || (*s->c.p != '>')) {
-        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, "a comment with -- in it");
+        return cfi_cur_fail(
+            &s->c, (s->c.p >= s->c.end) ? CF_REASON_TRUNCATED : CF_REASON_SYNTAX,
+            "a comment with -- in it");
     }
     ++s->c.p;
     return CF_TRUE;
@@ -1335,10 +1347,7 @@ static cf_bool xml_declaration(xml_scan* s, char* name, size_t cap) {
         return CF_FALSE;
     }
     if ((p == NULL) || !xml_version(p, n)) {
-        return cfi_cur_fail(&s->c,
-                            ((p == NULL) && ((size_t)(s->c.end - s->c.p) < 7u))
-                                ? CF_REASON_TRUNCATED
-                                : CF_REASON_SYNTAX,
+        return cfi_cur_fail(&s->c, (p == NULL) ? xml_cut(s) : CF_REASON_SYNTAX,
                             "the XML declaration's version is not 1.<digits>");
     }
     cfi_cur_here(&s->c, &w);
@@ -1370,9 +1379,7 @@ static cf_bool xml_declaration(xml_scan* s, char* name, size_t cap) {
     }
     xml_spaces(s);
     if (!cfi_cur_sees(&s->c, "?>")) {
-        return cfi_cur_fail(&s->c,
-                            ((size_t)(s->c.end - s->c.p) < 2u) ? CF_REASON_TRUNCATED
-                                                               : CF_REASON_SYNTAX,
+        return cfi_cur_fail(&s->c, xml_cut(s),
                             "an XML declaration with what is not of one");
     }
     s->c.p = &s->c.p[2];

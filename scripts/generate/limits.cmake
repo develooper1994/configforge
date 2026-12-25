@@ -283,7 +283,7 @@ function(cf_limits_fixed_rows)
       "RX_CODE_MAX|lib/text/src/regex.c|20000u"
       "RX_GROUPS_MAX|lib/text/src/regex.c|32u"
       "YP_KEY_MAX|${serialize}/yamlparse.c|1024"
-      "CF_XML_INPUT_MAX|${serialize}/xml.c|0x7FFFFFFFu"
+      "XML_INPUT_MAX|${serialize}/xml.c|0x7FFFFFFFu"
       "CF_DECODE_FACTOR|${config}/cf_flatten.h|64u"
       "CF_DECODE_FLOOR|${config}/cf_flatten.h|((size_t)1024u * 1024u)"
       "CF_DECODE_KEY_COST|${config}/cf_flatten.h|64u"
@@ -334,7 +334,7 @@ function(cf_limits_section3 out)
   set(bounds_RX_GROUPS_MAX
       "groups inside one another, the whole pattern one of them")
   set(bounds_YP_KEY_MAX "an implicit YAML key (spec 7.4.2)")
-  set(bounds_CF_XML_INPUT_MAX "the bytes of one XML document (2 GiB less one)")
+  set(bounds_XML_INPUT_MAX "the bytes of one XML document (2 GiB less one)")
   set(held_CF_DIR_MAX_FILES "`unit.test_dirlimits`")
   set(held_CF_SECRETS_MAX_FILES "`unit.test_dirlimits`")
   set(held_CF_PATTERN_STEPS "`unit.test_relation`")
@@ -358,7 +358,7 @@ function(cf_limits_section3 out)
     RX_CODE_MAX
     RX_GROUPS_MAX
     YP_KEY_MAX
-    CF_XML_INPUT_MAX)
+    XML_INPUT_MAX)
     cf_limits_show("${LIM_${name}}" shown)
     set(held "-")
     if(DEFINED held_${name})
@@ -475,9 +475,9 @@ function(cf_limits_section5 out)
       "The one limit a reader of its own states in a constant:\n\n| Format | "
       "What the reader refuses | Read from |\n| ------ | "
       "----------------------- "
-      "| --------- |\n| XML | a document of more than ${LIM_CF_XML_INPUT_MAX} "
-      "bytes (`CF_XML_INPUT_MAX`; the call to expat takes an `int`) | "
-      "`${LIM_CF_XML_INPUT_MAX_FILE}` |\n")
+      "| --------- |\n| XML | a document of more than ${LIM_XML_INPUT_MAX} "
+      "bytes (`XML_INPUT_MAX`; it keeps places in 32 bits) | "
+      "`${LIM_XML_INPUT_MAX_FILE}` |\n")
   # cmake-lint: disable=C0103
   set("${out}"
       "${text}"

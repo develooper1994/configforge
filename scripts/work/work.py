@@ -326,7 +326,6 @@ def have_yaml_libs():
     missing = []
     for pc, header in (
         ("yaml-0.1", "yaml.h"),
-        ("expat", "expat.h"),
         ("sqlite3", "sqlite3.h"),
     ):
         if shutil.which("pkg-config"):

@@ -1,5 +1,5 @@
 /*
- * test_xml.c - XML through expat (D-23): the mapping it declares, what
+ * test_xml.c - XML (D-23, D-306): the mapping it declares, what
  * it refuses by name, and that an XML document and the JSON written for
  * the same configuration are the same configuration.
  */
@@ -160,12 +160,8 @@ static void test_declared_version(void) {
                       err.where.line == 1 && err.where.col > 0 &&
                       err.offset < strlen(doc),
                   "the invalid version reports a located syntax error");
-            /* A newer Expat can refuse it before our version callback. Both
-               diagnostics identify the declaration; other failures still fail. */
-            check(strstr(err.message,
-                         "the XML declaration's version is not 1.<digits>") != NULL ||
-                      strstr(err.message, "XML declaration not well-formed") != NULL,
-                  err.message);
+            has(err.message, "the XML declaration's version is not 1.<digits>",
+                "the message says which");
         }
         cf_config_free(c);
         cf_error_clear(&err);

@@ -215,6 +215,9 @@ typedef struct cf_doc_sink {
        reports exhaustion. The TOML reader keeps what the document has
        defined in it, to refuse what TOML forbids defining twice; without
        this callback it does not check, and a later key wins as in 1.1.
+       The XML reader keeps the names of the open elements in it, and refuses
+       a document with more than 32 of them, or in an encoding other than
+       UTF-8, when there is none.
        The configuration loader supplies it from the caller's arena. (1.2) */
     void* (*reserve_work)(void* ctx, size_t n);
 

@@ -608,7 +608,7 @@ struct cf_codec;
 
 /* The same, with the codec handed over rather than looked up: a format
    this library does not have, written against cf_doc_sink - over
-   libyaml's events, expat's callbacks, anything that streams. The codec
+   libyaml's events, a push parser's callbacks, anything that streams. The codec
    is borrowed and must outlive the configuration.
 
    Explicit rather than registered. A registry code could add to at run
