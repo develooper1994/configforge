@@ -248,11 +248,12 @@ struct cf_list_projection;
 /* A rule across keys (2.2, D-211): what cf_builder_relation adds. "Given"
    is given by a source, as CF_REQUIRED has it; a default does not count. */
 typedef enum cf_relation {
-    CF_REL_REQUIRES  = 1, /* with the key given, every other is            */
-    CF_REL_AT_LEAST  = 2, /* the key's number is not below the one other's */
-    CF_REL_ONE_OF    = 3, /* of the key and the others, exactly one is     */
-    CF_REL_IF_EQUALS = 4, /* when the key has the value, every other is    */
-    CF_REL_MATCHES   = 5  /* the key's text matches a pattern (2.3)        */
+    CF_REL_REQUIRES    = 1, /* with the key given, every other is            */
+    CF_REL_AT_LEAST    = 2, /* the key's number is not below the one other's */
+    CF_REL_ONE_OF      = 3, /* of the key and the others, exactly one is     */
+    CF_REL_IF_EQUALS   = 4, /* when the key has the value, every other is    */
+    CF_REL_MATCHES     = 5, /* the key's text matches a pattern (2.3)        */
+    CF_REL_AT_MOST_ONE = 6  /* of the key and the others, one is or none (2.8) */
 } cf_relation;
 
 /* INTERNAL (D-51): the definition set the builder keeps. Its members and

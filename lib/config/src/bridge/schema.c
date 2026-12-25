@@ -1021,11 +1021,33 @@ static cf_bool sw_const_fits(const cf_def* d, const snode* v) {
     return ((d->type == CF_TYPE_INT) || (d->type == CF_TYPE_REAL)) ? CF_TRUE : CF_FALSE;
 }
 
+/* The keys that a schema asks for, or that each schema of its allOf does. */
+static cf_bool sw_term_all(const swalk* w, const snode* s, const char* key, size_t klen,
+                           sw_terms* wanted) {
+    static const char* const k_all[] = {"allOf", NULL};
+    const snode*             all = (s->kind == SN_OBJECT) ? sn_child(s, "allOf") : NULL;
+
+    if (all == NULL) {
+        return sw_term_list(w, s, key, klen, CF_FALSE, wanted);
+    }
+    if (!sw_known(w, s, k_all)) {
+        return CF_FALSE;
+    }
+    if (all->kind != SN_ARRAY) {
+        return sw_fail(w, all, "allOf is an array of schemas", NULL, 0);
+    }
+    for (all = all->first; all != NULL; all = all->next) {
+        if (!sw_term_list(w, all, key, klen, CF_FALSE, wanted)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
 /* "if" one key, present or of one value or of several, "then" others. */
 static cf_bool sw_if(const swalk* w, const snode* cond, const snode* then,
                      const char* key, size_t klen) {
     const char* const* others;
-    const snode*       all;
     const snode*       v;
     sw_terms           test   = {NULL, NULL, 0u};
     sw_terms           wanted = {NULL, NULL, 0u};
@@ -1040,25 +1062,8 @@ static cf_bool sw_if(const swalk* w, const snode* cond, const snode* then,
     if (test.count != 1u) {
         return sw_fail(w, cond, "\"if\" asks about one key", NULL, 0);
     }
-    all = (then->kind == SN_OBJECT) ? sn_child(then, "allOf") : NULL;
-    if (all != NULL) {
-        static const char* const k_all[] = {"allOf", NULL};
-
-        if (!sw_known(w, then, k_all)) {
-            return CF_FALSE;
-        }
-        if (all->kind != SN_ARRAY) {
-            return sw_fail(w, all, "allOf is an array of schemas", NULL, 0);
-        }
-        for (all = all->first; all != NULL; all = all->next) {
-            if (!sw_term_list(w, all, key, klen, CF_FALSE, &wanted)) {
-                return CF_FALSE;
-            }
-        }
-    } else if (!sw_term_list(w, then, key, klen, CF_FALSE, &wanted)) {
+    if (!sw_term_all(w, then, key, klen, &wanted)) {
         return CF_FALSE;
-    } else {
-        /* the one schema's terms */
     }
     others = sw_term_keys(w, wanted.first, wanted.count);
     if (others == NULL) {
@@ -1169,6 +1174,24 @@ static cf_bool sw_one_of(const swalk* w, const snode* one, const char* key,
                             : CF_FALSE;
 }
 
+/* "not" of a schema that asks for two keys: at most one of them. */
+static cf_bool sw_not(const swalk* w, const snode* no, const char* key, size_t klen) {
+    const char* const* others;
+    sw_terms           set = {NULL, NULL, 0u};
+
+    if (!sw_term_all(w, no, key, klen, &set)) {
+        return CF_FALSE;
+    }
+    if (set.count != 2u) {
+        return sw_fail(w, no, "a \"not\" is of two keys, of which one may be given",
+                       NULL, 0);
+    }
+    others = sw_term_keys(w, set.first->next, 1u);
+    return (others != NULL)
+               ? sw_relate(w, no, CF_REL_AT_MOST_ONE, set.first->key, others, 1u, NULL)
+               : CF_FALSE;
+}
+
 /* "x-configforge-atleast": {"key": "pool.max", "other": "pool.min"} */
 static cf_bool sw_at_least(const swalk* w, const snode* x, const char* key,
                            size_t klen) {
@@ -1202,6 +1225,7 @@ static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
     const snode* then = sn_child(s, "then");
     const snode* dep  = sn_child(s, "dependentRequired");
     const snode* one  = sn_child(s, "oneOf");
+    const snode* no   = sn_child(s, "not");
     const snode* x    = sn_child(s, "x-configforge-atleast");
     const snode* all  = sn_child(s, "allOf");
 
@@ -1214,12 +1238,15 @@ static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
     if ((one != NULL) && !sw_one_of(w, one, key, klen)) {
         return CF_FALSE;
     }
+    if ((no != NULL) && !sw_not(w, no, key, klen)) {
+        return CF_FALSE;
+    }
     if ((x != NULL) && !sw_at_least(w, x, key, klen)) {
         return CF_FALSE;
     }
     if (all != NULL) {
         static const char* const k_relation[] = {
-            "dependentRequired",     "if",    "then", "oneOf",
+            "dependentRequired",     "if",    "then", "oneOf", "not",
             "x-configforge-atleast", "allOf", NULL};
         const snode* e;
 
@@ -1298,20 +1325,16 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                                          "if",
                                          "then",
                                          "oneOf",
+                                         "not",
                                          "allOf",
                                          "x-configforge-atleast",
                                          NULL};
-    static const char* const k_obj[]  = {"type",
-                                         "properties",
-                                         "required",
-                                         "additionalProperties",
-                                         "deprecated",
-                                         "dependentRequired",
-                                         "if",
-                                         "then",
-                                         "oneOf",
-                                         "allOf",
-                                         "x-configforge-atleast",
+    static const char* const k_obj[]  = {"type",       "properties",
+                                         "required",   "additionalProperties",
+                                         "deprecated", "dependentRequired",
+                                         "if",         "then",
+                                         "oneOf",      "not",
+                                         "allOf",      "x-configforge-atleast",
                                          NULL};
     const snode*             props    = sn_child(s, "properties");
     const snode*             extra    = sn_child(s, "additionalProperties");

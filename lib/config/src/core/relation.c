@@ -2,8 +2,8 @@
  * relation.c - rules across keys (Y-30-m, D-211). C89.
  *
  * A fixed declarative set, without an expression language: a key requires
- * others, is at least another, is one of several of which exactly one is
- * given, requires others when it has one value, or has a text a pattern
+ * others, is at least another, is one of several of which exactly one or at
+ * most one is given, requires others when it has one value, or has a text a pattern
  * matches (Y-39-m, D-218). A relation is held to
  * the contract when it is added and checked when every winner is chosen,
  * after the keys' own rules: what a program would read is what is related.
@@ -44,7 +44,7 @@ static const char* relation_shape(cf_relation kind, size_t n, const char* value)
 
     if ((kind != CF_REL_REQUIRES) && (kind != CF_REL_AT_LEAST) &&
         (kind != CF_REL_ONE_OF) && (kind != CF_REL_IF_EQUALS) &&
-        (kind != CF_REL_MATCHES)) {
+        (kind != CF_REL_MATCHES) && (kind != CF_REL_AT_MOST_ONE)) {
         why = "a relation of an unknown kind";
     } else if (kind == CF_REL_MATCHES) {
         if ((n != 0u) || (value == NULL)) {
@@ -364,14 +364,17 @@ static void relation_append(char* part, size_t cap, size_t* n, const char* befor
     }
 }
 
-/* The key at `i` of the set a CF_REL_ONE_OF is over: the key, then the
-   others. */
+/* The key at `i` of the set a CF_REL_ONE_OF or CF_REL_AT_MOST_ONE is over: the key,
+   then the others. */
 static const char* relation_member(const cf_rel* r, size_t i) {
     return (i == 0u) ? r->key : r->others[i - 1u];
 }
 
 static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool open,
                                cf_error* err) {
+    const cf_bool       most  = (r->kind == CF_REL_AT_MOST_ONE) ? CF_TRUE : CF_FALSE;
+    const char*         of    = most ? "at most one of" : "exactly one of";
+    const char*         be    = most ? "may" : "must";
     const cf_candidate* first = NULL;
     char                names[CF_MESSAGE_MAX];
     char                places[CF_MESSAGE_MAX];
@@ -395,7 +398,7 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
             ++given;
         }
     }
-    if ((given == 1u) || ((first == NULL) && open)) {
+    if ((given == 1u) || ((first == NULL) && (open || most))) {
         return CF_TRUE;
     }
     if (first == NULL) {
@@ -404,12 +407,10 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
     }
     if ((given == 2u) && (r->count == 1u)) {
         return cf_error_set(err, CF_E_VALIDATE, r->key, first->at,
-                            "exactly one of %s must be set; both are (%s)", names,
-                            places);
+                            "%s %s %s be set; both are (%s)", of, names, be, places);
     }
     return cf_error_set(err, CF_E_VALIDATE, r->key, first->at,
-                        "exactly one of %s must be set; %zu are (%s)", names, given,
-                        places);
+                        "%s %s %s be set; %zu are (%s)", of, names, be, given, places);
 }
 
 static cf_bool relation_failed(const relation_view* w, const cf_rel* r) {
@@ -449,6 +450,7 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
             ok = relation_at_least(&view, r, err);
             break;
         case CF_REL_ONE_OF:
+        case CF_REL_AT_MOST_ONE:
             ok = relation_one_of(&view, r, open, err);
             break;
         case CF_REL_IF_EQUALS:

@@ -534,16 +534,17 @@ CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
    key's own (D-211): `key`, given, requires every one of the `n` `others`
    (CF_REL_REQUIRES); its number is at least others[0]'s (CF_REL_AT_LEAST,
    two integers or two reals); exactly one of `key` and `others` is given
-   (CF_REL_ONE_OF); or, when its value is `value`, read as the key's type,
-   every one of `others` is given (CF_REL_IF_EQUALS); or its text matches the
-   pattern `value` (CF_REL_MATCHES, 2.3, a key of text and one for a key, `others`
-   NULL and `n` 0, a build with CF_WITH_PATTERN: the schema's `pattern`, D-218).
-   `value` is NULL for the other kinds. A source gives a key; its default does not, but
-   is a value that CF_REL_AT_LEAST, CF_REL_IF_EQUALS and CF_REL_MATCHES see. A
-   configuration that breaks one is refused with CF_E_VALIDATE, the keys and their
-   places, no value. The keys are defined first: an unknown one or kind, and a type the
-   kind does not take, is CF_E_DEFINITION here, in `err` (may be NULL). A write (cf_set)
-   is checked key by key, and a relation it breaks at the next load.
+   (CF_REL_ONE_OF), or at most one (CF_REL_AT_MOST_ONE, 2.8); or, when its value is
+   `value`, read as the key's type, every one of `others` is given (CF_REL_IF_EQUALS);
+   or its text matches the pattern `value` (CF_REL_MATCHES, 2.3, a key of text and one
+   for a key, `others` NULL and `n` 0, a build with CF_WITH_PATTERN: the schema's
+   `pattern`, D-218). `value` is NULL for the other kinds. A source gives a key; its
+   default does not, but is a value that CF_REL_AT_LEAST, CF_REL_IF_EQUALS and
+   CF_REL_MATCHES see. A configuration that breaks one is refused with CF_E_VALIDATE,
+   the keys and their places, no value. The keys are defined first: an unknown one or
+   kind, and a type the kind does not take, is CF_E_DEFINITION here, in `err` (may be
+   NULL). A write (cf_set) is checked key by key, and a relation it breaks at the next
+   load.
 
    Guarantee: basic. the builder stays valid and holds its first failure, this one too;
    cf_builder_create reports it. */

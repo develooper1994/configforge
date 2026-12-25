@@ -1124,6 +1124,22 @@ static void schema_relation(cf_sink* out, const cf_rel* r) {
         cf_sink_puts(out, "] }");
         return;
     }
+    if (r->kind == CF_REL_AT_MOST_ONE) {
+        /* Not two of them: one schema for each pair. */
+        size_t j;
+
+        for (i = 0; i < r->count; ++i) {
+            for (j = i; j < r->count; ++j) {
+                cf_sink_puts(out, (i == 0 && j == 0) ? "" : ",\n    ");
+                cf_sink_puts(out, "{ \"not\": { \"allOf\": [");
+                schema_term(out, (i == 0) ? r->key : r->others[i - 1], NULL);
+                cf_sink_puts(out, ", ");
+                schema_term(out, r->others[j], NULL);
+                cf_sink_puts(out, "] } }");
+            }
+        }
+        return;
+    }
     cf_sink_puts(out, "{ \"if\": ");
     schema_term(out, r->key, (r->kind == CF_REL_IF_EQUALS) ? &r->value : NULL);
     cf_sink_puts(out, ", \"then\": ");

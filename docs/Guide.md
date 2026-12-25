@@ -350,7 +350,7 @@ dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
 
 ### Rules between keys
 
-A definition speaks of one key. Four rules speak of several, and there is no
+A definition speaks of one key. Five rules speak of several, and there is no
 expression language behind them (D-211):
 
 ```c
@@ -373,7 +373,10 @@ so `CF_REL_AT_LEAST` compares it and `CF_REL_IF_EQUALS` sees it.
 `cf_set` and an edit are checked key by key; a rule they break is refused at
 the next load.
 
-A build with `CF_WITH_PATTERN` (off by default) has a fifth, of one key: its
+`CF_REL_AT_MOST_ONE` is `CF_REL_ONE_OF` for keys that may all be absent: a
+`password` or a `password_file` or neither.
+
+A build with `CF_WITH_PATTERN` (off by default) has a sixth, of one key: its
 text matches a regular expression, the schema's `pattern` (D-218):
 
 ```c
@@ -389,7 +392,7 @@ so its time grows with the text times the pattern and no faster, and takes
 message has the pattern and the place, never the value.
 
 In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
-`oneOf` and one keyword of the library's own, which other validators ignore:
+`oneOf`, `not` of two keys, and one keyword of the library's own, which other validators ignore:
 
 ```json
 "allOf": [
@@ -397,6 +400,7 @@ In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
                                  "required": ["enabled"]}}, "required": ["tls"]},
    "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}},
   {"oneOf": [{"required": ["url"]}, {"required": ["socket"]}]},
+  {"not": {"required": ["password", "password_file"]}},
   {"x-configforge-atleast": {"key": "pool.max", "other": "pool.min"}}
 ]
 ```
@@ -405,7 +409,7 @@ In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
 type; `then` and each
 schema of a `oneOf` ask for keys by `required`. Under `if` the key is in
 `required` too: to JSON Schema an absent property passes any test. `else`, a
-pattern, and a `oneOf` of anything else are refused by name. `configforge gen
+pattern, and a `oneOf` or a `not` of anything else are refused by name. `configforge gen
 build` and `gen check` hold files to the rules before the program starts.
 With `gen build --runtime`, a missing key is one the run may still give.
 

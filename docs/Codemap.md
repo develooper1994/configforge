@@ -295,22 +295,22 @@
 - #define CF_EXPAND_MAX 232
 - #define CF_EXPAND_TOTAL_MAX 242
 - #define CF_PATTERN_STEPS 246
-- enum cf_relation 250-256
-- struct cf_rel 267-277
-- struct cf_defset 279-334
-- #define CFI_DIGEST_MAX 421
-- #define CFI_FP_TEXT_MAX 422
-- struct cf_fp_state 423-428
-- enum cf_fp_kind 446-464
-- #define CF_RANGE_TEXT_MAX 496
-- struct cf_list_projection 539-543
-- struct cfi_lists 546-550
-- enum cf_unknown_policy 593-597
-- struct cf_apply_report 599-605
-- struct cf_rank_names 622-625
-- struct cfi_names 640-645
-- struct cfi_errors 648-655
-- #define CFI_DEFAULT_RANK 684
+- enum cf_relation 250-257
+- struct cf_rel 268-278
+- struct cf_defset 280-335
+- #define CFI_DIGEST_MAX 422
+- #define CFI_FP_TEXT_MAX 423
+- struct cf_fp_state 424-429
+- enum cf_fp_kind 447-465
+- #define CF_RANGE_TEXT_MAX 497
+- struct cf_list_projection 540-544
+- struct cfi_lists 547-551
+- enum cf_unknown_policy 594-598
+- struct cf_apply_report 600-606
+- struct cf_rank_names 623-626
+- struct cfi_names 641-646
+- struct cfi_errors 649-656
+- #define CFI_DEFAULT_RANK 685
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -510,47 +510,47 @@
 - struct cf_file_source_options 282-296
 - #define cf_file_source_options_init 307
 - #define CF_BUILDER_CODECS 397
-- struct cf_limit_options 572-576
-- cf_define_b_ 642-644
-- cf_define_i_ 645-647
-- cf_define_t_ 648-650
-- cf_define_r_ 652-654
-- #define CF_DEFINE_REAL_ 655
-- #define CF_DEFINE_REAL_ 657
-- #define CF_DEFINE 659
-- cf_define_tl_ 682-692
-- #define CF_C11_KEY_ 701
-- #define CF_C11_RANGE_ 704
-- #define CF_C11_LEN_ 710
-- #define CF_C11_DEFAULTED_ 717
-- #define CF_C11_CHECKED_ 720
-- #define CF_DEFINE_INT 727
-- #define CF_DEFINE_TEXT 732
-- typedef cf_error_handler 762
-- struct cf_error_options 766-774
-- enum cf_sizing 834-838
-- struct cf_sizing_options 840-845
-- #define CF_UNDERFLOW_ZERO 871
-- #define CF_UNDERFLOW_REFUSE 872
-- #define CF_NONFINITE_REFUSE 873
-- #define CF_NONFINITE_ACCEPT 874
-- #define CF_OVERFLOW_REFUSE 877
-- #define CF_OVERFLOW_TEXT 878
-- struct cf_number_options 884-891
-- cf_get_int_ 1009-1019
-- cf_get_long_ 1020-1030
-- cf_get_llong_ 1031-1038
-- cf_get_bool_ 1039-1046
-- cf_get_text_ 1047-1050
-- #define CF_GET_REAL_ 1052
-- #define CF_GET_REAL_ 1054
-- #define cf_get 1056
-- enum cf_misread_kind 1083-1086
-- enum cf_change 1148-1153
-- typedef cf_diff_fn 1160
-- struct cf_serve_options 1270-1274
-- #define CF_SERVE_OPTIONS_INIT 1277
-- typedef cf_watcher 1518
+- struct cf_limit_options 573-577
+- cf_define_b_ 643-645
+- cf_define_i_ 646-648
+- cf_define_t_ 649-651
+- cf_define_r_ 653-655
+- #define CF_DEFINE_REAL_ 656
+- #define CF_DEFINE_REAL_ 658
+- #define CF_DEFINE 660
+- cf_define_tl_ 683-693
+- #define CF_C11_KEY_ 702
+- #define CF_C11_RANGE_ 705
+- #define CF_C11_LEN_ 711
+- #define CF_C11_DEFAULTED_ 718
+- #define CF_C11_CHECKED_ 721
+- #define CF_DEFINE_INT 728
+- #define CF_DEFINE_TEXT 733
+- typedef cf_error_handler 763
+- struct cf_error_options 767-775
+- enum cf_sizing 835-839
+- struct cf_sizing_options 841-846
+- #define CF_UNDERFLOW_ZERO 872
+- #define CF_UNDERFLOW_REFUSE 873
+- #define CF_NONFINITE_REFUSE 874
+- #define CF_NONFINITE_ACCEPT 875
+- #define CF_OVERFLOW_REFUSE 878
+- #define CF_OVERFLOW_TEXT 879
+- struct cf_number_options 885-892
+- cf_get_int_ 1010-1020
+- cf_get_long_ 1021-1031
+- cf_get_llong_ 1032-1039
+- cf_get_bool_ 1040-1047
+- cf_get_text_ 1048-1051
+- #define CF_GET_REAL_ 1053
+- #define CF_GET_REAL_ 1055
+- #define cf_get 1057
+- enum cf_misread_kind 1084-1087
+- enum cf_change 1149-1154
+- typedef cf_diff_fn 1161
+- struct cf_serve_options 1271-1275
+- #define CF_SERVE_OPTIONS_INIT 1278
+- typedef cf_watcher 1519
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-49
 - typedef dir_name 62
@@ -976,18 +976,20 @@
 - sw_term_keys 959-974
 - sw_const 977-1003
 - sw_const_fits 1008-1022
-- sw_if 1025-1098
-- sw_dependent 1101-1141
-- sw_one_of 1144-1170
-- sw_at_least 1173-1195
-- sw_relations 1199-1239
-- sw_tables 1242-1251
-- sw_length 1256-1287
-- sw_object 1289-1427
-- cf_defset_schema 1429-1474
-- cf_defset_schema_file 1479-1499
-- cf_defset_schema 1503-1516
-- cf_defset_schema_file 1518-1520
+- sw_term_all 1025-1045
+- sw_if 1048-1103
+- sw_dependent 1106-1146
+- sw_one_of 1149-1175
+- sw_not 1178-1193
+- sw_at_least 1196-1218
+- sw_relations 1222-1266
+- sw_tables 1269-1278
+- sw_length 1283-1314
+- sw_object 1316-1450
+- cf_defset_schema 1452-1497
+- cf_defset_schema_file 1502-1522
+- cf_defset_schema 1526-1539
+- cf_defset_schema_file 1541-1543
 `lib/config/src/bridge/secrets.c`
 - struct secrets_state 55-66
 - typedef secrets_name 70
@@ -1606,9 +1608,9 @@
 - relation_matches 319-355
 - relation_append 358-365
 - relation_member 369-371
-- relation_one_of 373-413
-- relation_failed 415-424
-- cfi_defs_relations 426-471
+- relation_one_of 373-414
+- relation_failed 416-425
+- cfi_defs_relations 427-473
 `lib/config/src/core/sha256.c`
 - sha_rotr 18-22
 - sha_block 24-93
@@ -1729,22 +1731,22 @@
 - schema_length 910-926
 - schema_object 933-1061
 - schema_term 1066-1104
-- schema_relation 1108-1138
-- schema_write 1140-1191
-- cf_schema_write 1193-1196
-- cf_schema_write_hover 1198-1202
-- cf_schema_write 1206-1219
-- cf_schema_write_hover 1221-1226
-- cf_report_key_write 1228-1241
-- cf_report_write 1245-1249
-- cfi_report_reads 1251-1265
-- struct replay_state 1273-1278
-- replay_load 1287-1407
-- replay_load 1411-1420
-- replay_destroy 1424-1426
-- cf_source_replay_state_size 1431-1433
-- cf_source_replay 1435-1454
-- cf_source_replay_error 1456-1464
+- schema_relation 1108-1154
+- schema_write 1156-1207
+- cf_schema_write 1209-1212
+- cf_schema_write_hover 1214-1218
+- cf_schema_write 1222-1235
+- cf_schema_write_hover 1237-1242
+- cf_report_key_write 1244-1257
+- cf_report_write 1261-1265
+- cfi_report_reads 1267-1281
+- struct replay_state 1289-1294
+- replay_load 1303-1423
+- replay_load 1427-1436
+- replay_destroy 1440-1442
+- cf_source_replay_state_size 1447-1449
+- cf_source_replay 1451-1470
+- cf_source_replay_error 1472-1480
 `lib/config/src/diag/serve.c`
 - enum srv_verdict 26-31
 - srv_wipe 34-40

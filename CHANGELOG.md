@@ -17,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The weekly benchmark compares whole configuration libraries: one program with a file, the environment and the command line, written with ConfigForge, libconfig, libConfuse and libucl (D-281)
 - Protocol Buffers extensions: `cf_codec_schema.extend` and `configforge codec --extensions` read those that the descriptor set declares, each as `[package.name]` (D-282)
 - `configforge doctor lint` and `doctor diff --schema`: CFD012 also names the keys that a contract and a report do not share; `cf_doctor_contract_file` in the library, `schema` in the Python module, `contract` in the action (D-284)
+- `CF_REL_AT_MOST_ONE`: of several keys one is given or none; in a JSON Schema a `not` of two keys (D-286)
 
 ### Changed
 
