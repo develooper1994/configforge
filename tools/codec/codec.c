@@ -123,8 +123,8 @@ static int usage(void) {
         "  split, patch, select, redact and codec check, dump, textconv, convert\n",
         "                                 and get take, too,\n",
         "                                 [--schema <file> --message <name>\n",
-        "                                 --as "
-        "protobuf|thrift-binary|thrift-compact|\n",
+        "                                 --as protobuf|thrift-binary|\n",
+        "                                 thrift-compact|\n",
         "                                 flatbuffers|capnp|capnp-packed\n",
         "                                 [--unknown refuse|skip] [--extensions]]\n",
         "                                 the document is one of a compiled schema\n",

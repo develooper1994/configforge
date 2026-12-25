@@ -485,6 +485,44 @@ static size_t slurp(const char* path, char* to, size_t cap) {
     return n;
 }
 
+#if CF_WITH_MEMBERS
+/* A table that may be null and requires a key: given by a list of tables it is there
+   too, and where no relation can say so the schema is refused. */
+static void test_null_given(void) {
+#define NULLABLE(props, more)                                                          \
+    "{\"properties\": {\"db\": {\"anyOf\": [{\"type\": \"object\", \"required\": "     \
+    "[\"n\"], \"properties\": {\"n\": {\"type\": \"string\"}" props "}" more           \
+    "}, {\"type\": \"null\"}]}}}"
+    static const char hosts[] =
+        NULLABLE(", \"h\": {\"type\": \"array\", \"items\": {\"type\": \"object\", "
+                 "\"properties\": {\"a\": {\"type\": \"string\"}, \"b\": {\"type\": "
+                 "\"string\"}}}}",
+                 "");
+    static const char names[] =
+        NULLABLE(", \"m\": {\"type\": \"object\", \"additionalProperties\": "
+                 "{\"type\": \"string\"}}",
+                 "");
+    static const char open[] = NULLABLE("", ", \"additionalProperties\": true");
+    static const char inner[] =
+        "{\"properties\": {\"l\": {\"type\": \"array\", \"items\": {\"type\": "
+        "\"object\", \"properties\": {\"t\": {\"anyOf\": [{\"type\": \"object\", "
+        "\"required\": [\"c\"], \"properties\": {\"c\": {\"type\": \"string\"}}}, "
+        "{\"type\": \"null\"}]}}}}}}";
+    const char* why;
+#undef NULLABLE
+
+    check(under(hosts, sizeof hosts - 1u, "{}") == NULL, "not there");
+    check(under(hosts, sizeof hosts - 1u,
+                "{\"db\": {\"n\": \"x\", \"h\": [{\"a\": \"y\"}]}}") == NULL,
+          "whole");
+    why = under(hosts, sizeof hosts - 1u, "{\"db\": {\"h\": [{\"a\": \"y\"}]}}");
+    check(why != NULL && strstr(why, "db.n") != NULL, "given by its list alone");
+    refused(names, "names that the user picks", "names in a table that may be null");
+    refused(open, "an open part", "an open table that may be null");
+    refused(inner, "a table in a list", "and one in a list");
+}
+#endif
+
 /* A schema that pydantic 2 wrote, and documents that its class takes or not. */
 static void test_pydantic(void) {
     static char  text[8192];
@@ -654,6 +692,9 @@ int main(void) {
     test_table_default();
 #if CF_WITH_JSON
     test_pydantic();
+#if CF_WITH_MEMBERS
+    test_null_given();
+#endif
 #endif
     test_written();
     test_memory();

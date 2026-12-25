@@ -870,6 +870,16 @@ const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
     return e;
 }
 
+static cf_bool env_name_valid(const char* name) {
+    size_t i = 0u;
+
+    while ((name[i] != '\0') && (name[i] != '=') && ((unsigned char)name[i] >= 0x20u) &&
+           ((unsigned char)name[i] != 0x7Fu)) {
+        ++i;
+    }
+    return (name[i] == '\0') ? CF_TRUE : CF_FALSE;
+}
+
 cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                             cf_error* err) {
     const cf_def*      d = ((key != NULL) && !cfi_member_key(key))
@@ -886,9 +896,11 @@ cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                             "contract that one variable can give",
                             (key != NULL) ? key : "(null)");
     }
-    if ((name == NULL) || (name[0] == '\0') || (strchr(name, '=') != NULL)) {
+    if ((name == NULL) || (name[0] == '\0') || !env_name_valid(name)) {
         return cf_error_set(err, CF_E_DEFINITION, key, NULL,
-                            "'%s': a variable's name is not empty and has no '='", key);
+                            "'%s': a variable's name is not empty and has no '=' and "
+                            "no control character",
+                            key);
     }
     other = cfi_env_name_find(ds, name, strlen(name));
     if (other != NULL) {
@@ -1441,6 +1453,38 @@ static const char* members_as_defined(const cf_defset* ds, const char* key, size
     return buf;
 }
 
+/* The distance of key[0, n) from the key of a definition, with what stands there for
+   an index or a name (D-290) as `key` has it: it is no part of a mistake. Where `key`
+   ends before one, the definition's does too. */
+static size_t spelt_distance(const char* def, const char* key, size_t n,
+                             size_t cutoff) {
+    char   as[CF_KEY_MAX];
+    size_t at  = 0u; /* in `key`, at the start of the segment */
+    size_t len = 0u;
+    size_t i   = 0u;
+
+    while (def[i] != '\0') {
+        const size_t  to   = strcspn(&def[i], ".");
+        const size_t  have = (at < n) ? strcspn(&key[at], ".") : 0u;
+        const size_t  end  = ((at + have) < n) ? have : ((at < n) ? (n - at) : 0u);
+        const cf_bool any  = (def[i] == '*') || (def[i] == '<');
+        const size_t  add  = any ? end : to;
+
+        if ((any && (end == 0u)) || ((len + add + 2u) > sizeof as)) {
+            break;
+        }
+        if (len != 0u) {
+            as[len] = '.';
+            ++len;
+        }
+        (void)memcpy(&as[len], any ? &key[at] : &def[i], add);
+        len += add;
+        i += to + ((def[i + to] == '.') ? 1u : 0u);
+        at += end + 1u;
+    }
+    return edit_distance(key, n, as, len, cutoff);
+}
+
 size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out) {
     size_t n = 0;
     size_t i;
@@ -1468,7 +1512,8 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
                                         size_t n, const char* key, size_t keylen) {
     char          pattern[CF_KEY_MAX];
     const char*   asked;
-    const cf_def* best = NULL;
+    const cf_def* best  = NULL;
+    const size_t  whole = keylen;
     size_t        cutoff;
     size_t        best_d;
     size_t        i;
@@ -1490,6 +1535,9 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
             continue;
         }
         d = edit_distance(asked, keylen, def->key, strlen(def->key), cutoff);
+        if ((d >= best_d) && cfi_member_key(def->key)) {
+            d = spelt_distance(def->key, key, whole, nearest_cutoff(whole));
+        }
         if (d < best_d) {
             best_d = d;
             best   = def;
@@ -1519,6 +1567,7 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     char          pattern[CF_KEY_MAX];
     const char*   asked;
     const cf_def* best   = NULL;
+    const size_t  whole  = keylen;
     size_t        best_d = 0;
     size_t        cutoff;
     size_t        i;
@@ -1533,6 +1582,10 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     for (i = 0; i < ds->count; ++i) {
         const char* k = ds->defs[i].key;
         size_t      d = edit_distance(asked, keylen, k, strlen(k), cutoff);
+
+        if ((d >= best_d) && cfi_member_key(k)) {
+            d = spelt_distance(k, key, whole, nearest_cutoff(whole));
+        }
         if (d < best_d) {
             best_d = d;
             best   = &ds->defs[i];

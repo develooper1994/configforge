@@ -1620,7 +1620,9 @@ static cf_bool group_is_array(const cf_keyspace* ks, size_t lo, size_t hi,
             top = v;
         }
     }
-    if (count == NULL || !count_value(count, &want)) {
+    if (count == NULL ||
+        ((count->selected->flags & (unsigned)CFI_CAND_NAMED_COUNT) != 0u) ||
+        !count_value(count, &want)) {
         return CF_FALSE;
     }
     if (want != have && (want < have || (count->selected->flags &

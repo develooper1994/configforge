@@ -728,6 +728,17 @@ static void test_star_many(void) {
     }
     check(port_of(D "gl.toml", STAR("star/p*.toml")) == -1, "too many in all");
     has(err_text, "at most 4096 files of one source", "is refused");
+    {
+        static char many[128u * 1024u];
+        size_t      n = 0;
+
+        for (i = 0; i < 2100; ++i) {
+            n += cf_fmt(many + n, sizeof many - n,
+                        "[t%d]\n\"$include\" = \"star/none*.toml\"\n", i);
+        }
+        check(port_of(D "gl.toml", many) == -1, "a directory that is asked too often");
+        has(err_text, "look at 262144 names at most", "is refused, too");
+    }
     for (i = 0; i < 130; ++i) {
         (void)cf_fmt(path, sizeof path, D "star/%s%d.toml", (i < 65) ? "p" : "q",
                      100 + (i % 65));

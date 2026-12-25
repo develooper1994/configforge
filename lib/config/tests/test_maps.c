@@ -352,6 +352,75 @@ static void test_open(void) {
     cf_config_free(c);
 }
 
+/* A secret under a mistyped name of the map, or in the map's own place, is as hidden
+   as one under a mistyped plain key (D-84). */
+static void test_mistyped_secret(void) {
+    static const char* const keys[] = {"srvs.a.password", "srv.a.pasword", "labs.x",
+                                       "lab", "srvs.long_name_of_it.password"};
+    size_t                   k;
+
+    for (k = 0; k < N(keys); ++k) {
+        cf_builder* b = cf_build(NULL);
+        cf_pair     v;
+        cf_config*  c;
+        char        why[1024];
+
+        v.key   = keys[k];
+        v.value = "hunter2";
+        define(b, CF_TYPE_TEXT, "srv.<name>.password", CF_SENSITIVE, NULL);
+        define(b, CF_TYPE_TEXT, "lab.<name>", CF_SENSITIVE, NULL);
+        cf_builder_unknown(b, CF_UNKNOWN_WARN);
+        cf_builder_memory(b, "low", CF_RANK_USER_FILE, &v, 1);
+        c      = made(b);
+        why[0] = '\0';
+        cf_explain(c, keys[k], why, sizeof why);
+        check(why[0] != '\0' && strstr(why, "hunter2") == NULL, keys[k]);
+        cf_config_free(c);
+    }
+}
+
+#if CF_WITH_JSON
+/* An array is no table of names; and a name "count" is no length. */
+static void test_array_there(void) {
+    static const char* const docs[] = {
+        "{\"lab\": [2, 4]}", "{\"lab\": []}", "{\"srv\": [{\"port\": 1}]}",
+        "{\"lab\": {\"0\": 5, \"count\": 1}}", "{\"lab\": {\"count\": 0}}"};
+    cf_error err = CF_ERROR_INIT;
+    size_t   k;
+
+    for (k = 0; k < N(docs); ++k) {
+        cf_builder* b = cf_build(NULL);
+        cf_config*  c;
+        cf_def      d;
+
+        cf_def_init(&d, CF_TYPE_INT, "lab.<name>");
+        cf_builder_define(b, &d);
+        cf_def_init(&d, CF_TYPE_INT, "srv.<name>.port");
+        cf_builder_define(b, &d);
+        cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+        cf_builder_document(b, "doc", CF_RANK_USER_FILE, docs[k], strlen(docs[k]),
+                            "json", 0);
+        c = cf_builder_create(b, &err);
+        check((c == NULL) == (k < 3u), docs[k]);
+        if (k < 2u) {
+            has(err.message, "'lab' is an array", "says what is there");
+        }
+#if CF_WITH_EMIT
+        if (c != NULL) {
+            static char text[256];
+            cf_error    w = CF_ERROR_INIT;
+
+            (void)cf_emit(c, "json", CF_EMIT_ALL, 0, text, sizeof text, &w);
+            has(text, "\"count\"", "and is written as the table that it is");
+            cf_error_clear(&w);
+        }
+#endif
+        cf_config_free(c);
+        cf_error_clear(&err);
+    }
+}
+#endif
+
 #if CF_WITH_JSON && CF_WITH_SCHEMA
 /* The contract as a schema and back, and maps from a document. */
 static void test_schema(void) {
@@ -386,10 +455,18 @@ static void test_schema(void) {
         "{\"properties\":{\"a\":{\"type\":\"object\",\"x-name\":\"A b\","
         "\"additionalProperties\":{\"type\":\"string\"}}}}",
         "{\"properties\":{\"a\":{\"type\":\"object\",\"additionalProperties\":3}}}",
-        "{\"properties\":{\"<a>\":{\"type\":\"string\"}}}"};
-    static const char* const words[] = {"at the top level", "beside properties",
-                                        "x-name is a word", "true, false or a schema",
-                                        "has a '<' in its name"};
+        "{\"properties\":{\"<a>\":{\"type\":\"string\"}}}",
+        "{\"properties\":{\"a\":{\"type\":\"object\",\"required\":[\"x\"],"
+        "\"additionalProperties\":{\"type\":\"string\"}}}}",
+        "{\"properties\":{\"a\":{\"type\":\"object\",\"required\":[\"x\"],"
+        "\"additionalProperties\":true}}}"};
+    static const char* const words[] = {"at the top level",
+                                        "beside properties",
+                                        "x-name is a word",
+                                        "true, false or a schema",
+                                        "has a '<' in its name",
+                                        "is required and is not a property",
+                                        "is required and is not a property"};
     /* a build without reports reads a schema, and writes none */
     const size_t rounds = CF_WITH_REPORT ? 2u : 1u;
     static char  text[2][2048];
@@ -463,6 +540,10 @@ int main(void) {
     test_policy();
     test_definitions();
     test_open();
+    test_mistyped_secret();
+#if CF_WITH_JSON
+    test_array_there();
+#endif
 #if CF_WITH_JSON && CF_WITH_SCHEMA
     test_schema();
 #endif

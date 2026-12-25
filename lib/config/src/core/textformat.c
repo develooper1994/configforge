@@ -250,7 +250,6 @@ static cf_bool format_uri(const char* p, size_t n) {
     const char* hash = (const char*)memchr(p, '#', n);
     size_t      end  = (hash != NULL) ? (size_t)(hash - p) : n;
     size_t      i    = 0;
-    size_t      k;
 
     while ((i < end) &&
            (format_letter(p[i]) ||
@@ -263,8 +262,9 @@ static cf_bool format_uri(const char* p, size_t n) {
     }
     ++i;
     if (((end - i) >= 2u) && (p[i] == '/') && (p[i + 1u] == '/')) {
-        i += 2u;
-        k = i;
+        size_t k = i + 2u;
+
+        i = k;
         while ((k < end) && (p[k] != '/') && (p[k] != '?')) {
             ++k;
         }

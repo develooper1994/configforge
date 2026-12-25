@@ -1392,6 +1392,10 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
 * ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).
 * ⬜ **Sections for one profile inside a file** (Spring, SmallRye).
 * ⬜ **Hidden keys and headings in the usage** (clap).
+* ⬜ **`null` as absence** for a key whose schema allows it: pydantic and serde write
+  such documents.
+* ⬜ **A table that may be null inside a list's table or under a name**, with required
+  keys: [D-289](decisions/D-289.md) refuses its schema.
 
 ## Open decisions
 

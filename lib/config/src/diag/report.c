@@ -813,7 +813,6 @@ static void schema_indent(cf_sink* out, int depth) {
 static void schema_annotations(const schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* const     out    = s->out;
     const cf_env_name* own    = cfi_env_next(s->ds, d->key, NULL);
-    cf_bool            first  = CF_TRUE;
     cf_bool            secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
 
     if (d->description != NULL) {
@@ -841,6 +840,8 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
         cf_sink_puts(out, "]");
     }
     if (own != NULL) {
+        cf_bool first = CF_TRUE;
+
         cf_sink_puts(out, ", \"x-env\": [");
         for (; own != NULL; own = cfi_env_next(s->ds, d->key, own)) {
             cf_sink_puts(out, first ? "" : ", ");

@@ -249,8 +249,9 @@ static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, in
 
 /* cv_convert with the texts that were named opened: those to stay tables are tables of
    the target. `*said`: the reason of a refusal is printed already. */
-static int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in, const cf_codec* from,
-                     const cf_codec* to, cv_result* res, cf_error* err, cf_bool* said) {
+static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
+                                 const cf_codec* from, const cf_codec* to,
+                                 cv_result* res, cf_error* err, cf_bool* said) {
     const unsigned flags = a->compact ? CF_ENCODE_COMPACT : 0u;
     cv_tree        t;
     int            rc;

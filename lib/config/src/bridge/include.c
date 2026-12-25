@@ -86,6 +86,9 @@ cf_bool cfi_path_is_cfx(const char* path) {
 #define INC_STAR_FILES 4096
 /* The listing that is tried first: a slot is a whole path. */
 #define INC_STAR_FEW 64
+/* The most names that all the `*` of a source look at: a document can ask for one
+   directory as often as it has lines. */
+#define INC_STAR_NAMES 262144u
 
 /* A document being read: the chain of them is the stack of resolved names
    a cycle is found in, and lives on the C stack of the reads. */
@@ -114,6 +117,7 @@ struct cfi_include {
     size_t           cap;
     const char*      tried;   /* the name the file loader made of a reference */
     size_t           starred; /* files that a `*` took */
+    size_t           listed;  /* and names that it looked at */
     cf_bool          failed;  /* `err` holds the refusal */
     cf_error         err;     /* the refusal, naming the member */
     cf_error         derr;    /* what a loader or a reader said */
@@ -1185,6 +1189,13 @@ static cf_bool inc_star(cfi_include* inc, const char* from, unsigned line,
         cf_blob_arena_done(ar, inc->ar);
         return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
                         "no room to read '%s'", ref);
+    }
+    inc->listed += (size_t)found;
+    if (inc->listed > (size_t)INC_STAR_NAMES) {
+        cf_blob_arena_done(ar, inc->ar);
+        return inc_fail(inc, CF_E_SOURCE, CF_REASON_STRUCTURE, from, line,
+                        "'%s': the '*' of one source look at %u names at most", ref,
+                        INC_STAR_NAMES);
     }
     count = inc_fitting(ref + keep, names, (size_t)found, fits);
     if (count > ((size_t)INC_STAR_FILES - inc->starred)) {

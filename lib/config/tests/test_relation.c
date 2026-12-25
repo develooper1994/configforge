@@ -382,11 +382,12 @@ static cf_builder* from_schema(const char* text) {
 /* It is a schema's "not" of two keys, one for each pair, and read again. */
 static void test_at_most_one_schema(void) {
     static const cf_pair     two[]  = {{"db.host", "x"}, {"db.socket", "y"}};
-    static const cf_pair     url[]  = {{"db.url", "x"}};
     static const char* const says[] = {
         "at most one of 'db.host', 'db.socket' may be set; both are (memory", NULL};
-    static char written[4096];
-    cf_config*  c = made(
+#if CF_WITH_REPORT
+    static const cf_pair url[] = {{"db.url", "x"}};
+    static char          written[4096];
+    cf_config*           c = made(
         related(CF_REL_AT_MOST_ONE, "db.url", "db.host", "db.socket", NULL), url, 1);
     const char* p     = written;
     size_t      pairs = 0u;
@@ -400,6 +401,7 @@ static void test_at_most_one_schema(void) {
     check(pairs == 3u, "at most one: a schema for each pair");
     breaks(from_schema(written), two, 2, says, "at most one: read again, broken");
     holds(from_schema(written), url, 1, "at most one: read again, held");
+#endif
     breaks(from_schema("{\"properties\": {\"db\": {\"properties\": {\"host\": "
                        "{\"type\": \"string\"}, \"socket\": {\"type\": "
                        "\"string\"}}, \"not\": {\"required\": [\"host\", "

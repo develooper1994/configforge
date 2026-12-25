@@ -405,10 +405,12 @@ static void test_schema(void) {
         "\"l\": {\"type\": \"array\", \"items\": {\"type\": \"string\","
         " \"format\": \"ipv6\"}}}}";
     static cf_error err = CF_ERROR_INIT;
-    static char     out[4096];
-    cf_builder*     b = cf_build(NULL);
-    cf_config*      c;
-    const cf_def*   d;
+#if CF_WITH_REPORT
+    static char out[4096];
+#endif
+    cf_builder*   b = cf_build(NULL);
+    cf_config*    c;
+    const cf_def* d;
 
     check(cf_builder_schema(b, text, sizeof text - 1u, "s.json"), "reads");
     c = cf_builder_create(b, &err);
@@ -423,11 +425,13 @@ static void test_schema(void) {
     check((d != NULL) && (d->format == CF_FORMAT_NONE), "a number's says nothing");
     d = cf_defset_find(cf_defs(c), "p", 1);
     check((d != NULL) && (d->format == CF_FORMAT_NONE), "nor one that is not known");
+#if CF_WITH_REPORT
     check(cf_schema_write(cf_defs(c), "t", CF_TRUE, out, sizeof out, &err) < sizeof out,
           "written");
     has(out, "\"format\": \"date-time\"", "with its format");
     has(out, "\"format\": \"ipv6\"", "and an element's");
     lacks(out, "int32", "and not what is not known");
+#endif
     cf_config_free(c);
 }
 #endif

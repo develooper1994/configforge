@@ -154,10 +154,24 @@ static cf_bool live_member(const cf_entry* e, const char* root, size_t n) {
            (memcmp(e->key, root, n) == 0);
 }
 
+/* Whether `b` has nothing under the name that `e` is under in root[0, n). */
+static cf_bool live_new_name(const cf_config* b, const char* root, size_t n,
+                             const cf_entry* e) {
+    const cf_keyspace* ks  = cf_keys(b);
+    const size_t       end = n + 1u + strcspn(&e->key[n + 1u], ".");
+
+    return ((root[n + 1u] == '<') &&
+            ((end == e->keylen) ||
+             !live_member(cf_ks_at(ks, cf_ks_lower_bound(ks, e->key, end + 1u)), e->key,
+                          end)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* Whether a member that needs a restart is in the lists at root[0, n) of `a`
-   and not the same in `b`. */
+   and not the same in `b`; of `next`, where a new name may take its first values. */
 static cf_bool live_tables_differ(const cf_config* a, const cf_config* b,
-                                  const char* root, size_t n) {
+                                  const char* root, size_t n, cf_bool next) {
     const cf_keyspace* ks = cf_keys(a);
     size_t             i  = cf_ks_lower_bound(ks, root, n + 1u);
     const cf_entry*    e;
@@ -168,7 +182,8 @@ static cf_bool live_tables_differ(const cf_config* a, const cf_config* b,
         if ((e->selected != NULL) && (d != NULL) && ((d->flags & CF_RESTART) != 0u)) {
             const cf_value* v = cf_ks_get(cf_keys(b), e->key, e->keylen);
 
-            if ((v == NULL) || !cf_value_equal(&e->selected->value, v)) {
+            if ((v == NULL) ? !(next && live_new_name(b, root, n, e))
+                            : !cf_value_equal(&e->selected->value, v)) {
                 return CF_TRUE;
             }
         }
@@ -177,14 +192,15 @@ static cf_bool live_tables_differ(const cf_config* a, const cf_config* b,
     return CF_FALSE;
 }
 
-/* A list of tables is kept whole too, once for all the members in it that
-   need a restart: `at` is the definition of one. Returns `n` and the pins. */
+/* A list of tables is kept whole too, and so are the names a user picked, once for all
+   the members in it that need a restart: `at` is the definition of one. Returns `n` and
+   the pins. */
 static size_t live_tables(const cf_config* running, const cf_config* next, size_t at,
                           const char** keys, size_t cap, size_t n) {
     const cf_defset*   ds   = cf_defs(next);
     const cf_keyspace* old  = cf_keys(running);
     const char*        root = ds->defs[at].key;
-    const size_t       len  = strcspn(root, "*") - 1u;
+    const size_t       len  = strcspn(root, "*<") - 1u;
     const cf_entry*    e;
     size_t             held = n;
     size_t             i;
@@ -198,8 +214,8 @@ static size_t live_tables(const cf_config* running, const cf_config* next, size_
     }
     i = cf_ks_lower_bound(old, root, len + 1u);
     if (!live_member(cf_ks_at(old, i), root, len) ||
-        (!live_tables_differ(running, next, root, len) &&
-         !live_tables_differ(next, running, root, len))) {
+        (!live_tables_differ(running, next, root, len, CF_FALSE) &&
+         !live_tables_differ(next, running, root, len, CF_TRUE))) {
         return n;
     }
     for (e = cf_ks_at(old, i); live_member(e, root, len); e = cf_ks_at(old, i)) {

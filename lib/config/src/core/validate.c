@@ -1662,6 +1662,24 @@ cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* c
                : list_unique(ks, d, cf_ks_lower_bound(ks, d->key, n), members, err);
 }
 
+/* "<map>.count" is a name as any other: marked, that no writer takes it for a length.
+   CF_FALSE where a document has an array there. */
+static cf_bool named_count(const cf_defset* ds, const cf_entry* e) {
+    cf_candidate* c;
+    cf_bool       ok = CF_TRUE;
+
+    if ((e->keylen > COUNT_KEY_TAIL_LEN) &&
+        (memcmp(&e->key[e->keylen - COUNT_KEY_TAIL_LEN], COUNT_KEY_TAIL,
+                COUNT_KEY_TAIL_LEN) == 0) &&
+        cfi_member_map(ds, e->key, e->keylen - COUNT_KEY_TAIL_LEN)) {
+        for (c = e->chain; c != NULL; c = c->next) {
+            ok = ((c->flags & CFI_CAND_ARRAY_COUNT) != 0u) ? CF_FALSE : ok;
+            c->flags |= CFI_CAND_NAMED_COUNT;
+        }
+    }
+    return ok;
+}
+
 static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
                           cf_unknown_policy unknown, cf_apply_report* report,
                           cf_error* err, cf_bool predicted) {
@@ -1821,6 +1839,17 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
         if ((d->flags & CF_DEPRECATED) != 0u) {
             ++report->deprecated;
+        }
+        if ((ds->tables != NULL) && !named_count(ds, e)) {
+            (void)cf_error_set(err, CF_E_KEY, e->key,
+                               (e->chain->at != NULL) ? e->chain->at : "",
+                               "'%S' is an array, and holds names that the user picks",
+                               e->key, e->keylen - COUNT_KEY_TAIL_LEN);
+            if (!cfi_errors_keep(errors, err)) {
+                return CF_FALSE;
+            }
+            cfi_entry_fail(e);
+            continue;
         }
         if (!apply_entry(ks, d, e, report, errors, err)) {
             return CF_FALSE;

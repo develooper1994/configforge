@@ -285,13 +285,14 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
                        const char* name, size_t n) {
     char text[CF_MESSAGE_MAX];
     if (name != NULL) {
-        size_t room = sizeof text - 4u;
-        size_t wn   = strlen(what);
-        if (wn > room) {
-            wn = room;
+        /* The name before what is said of it, where both do not fit. */
+        const size_t room = sizeof text - 4u;
+        size_t       wn   = strlen(what);
+        if (n > (room / 2u)) {
+            n = room / 2u;
         }
-        if (n > (room - wn)) {
-            n = room - wn;
+        if (wn > (room - n)) {
+            wn = room - n;
         }
         text[0] = '\'';
         (void)memcpy(text + 1, name, n);
@@ -907,8 +908,6 @@ static cf_bool sw_add(const swalk* w, snode* to, const snode* part) {
             if (!sw_append_copy(w, to, c)) {
                 return CF_FALSE;
             }
-        } else if (sn_among(c, k_nearest)) {
-            /* the nearest has said it */
         } else if (sn_among(c, k_adds) && (c->kind != SN_SCALAR)) {
             /* A list of its own, for `had` may be a copy that holds the tree's. */
             snode* sum = sw_copy(w, had, CF_FALSE);
@@ -918,11 +917,11 @@ static cf_bool sw_add(const swalk* w, snode* to, const snode* part) {
             }
             had->first = sum->first;
             had->last  = sum->last;
-        } else if (!sn_same(had, c)) {
+        } else if (!sn_among(c, k_nearest) && !sn_same(had, c)) {
             return sw_fail(w, had, "says another thing than the part it refers to",
                            c->name, c->nlen);
         } else {
-            /* both say the same */
+            /* both say the same, or the nearest has said it */
         }
     }
     return CF_TRUE;
@@ -1093,20 +1092,22 @@ static void sw_circle(const swalk* w, const snode* ref, const sw_frame* from) {
 
 /* The part that `ref` names, which the walk is inside of from here on. */
 static const snode* sw_enter(const swalk* w, const snode* ref) {
-    const snode*    s = sw_target(w, ref);
-    const sw_frame* f;
-    sw_frame*       in;
+    const snode*          s     = sw_target(w, ref);
+    const sw_frame* const top   = w->refs->top;
+    const int             depth = (top != NULL) ? top->depth : 0;
+    const sw_frame*       f;
+    sw_frame*             in;
 
     if (s == NULL) {
         return NULL;
     }
-    for (f = w->refs->top; f != NULL; f = f->up) {
+    for (f = top; f != NULL; f = f->up) {
         if (f->target == s) {
             sw_circle(w, ref, f);
             return NULL;
         }
     }
-    if (w->refs->top->depth >= CF_MAX_DEPTH) {
+    if (depth >= CF_MAX_DEPTH) {
         (void)sw_fail(w, ref,
                       "the references nest deeper than this build's CF_MAX_DEPTH", NULL,
                       0);
@@ -1121,12 +1122,17 @@ static const snode* sw_enter(const swalk* w, const snode* ref) {
                            "no room for a reference");
         return NULL;
     }
-    in->up       = w->refs->top;
+    in->up       = top;
     in->target   = s;
     in->ref      = ref;
-    in->depth    = w->refs->top->depth + 1;
+    in->depth    = depth + 1;
     w->refs->top = in;
     return s;
+}
+
+/* Out of every part entered since `top` was the last. */
+static void sw_leave(const swalk* w, const sw_frame* top) {
+    w->refs->top = top;
 }
 
 /* The schema beside {"type": "null"} in an anyOf of these two, or NULL. */
@@ -1202,8 +1208,8 @@ static cf_bool sw_part_all(const swalk* w, snode* to, const snode* all) {
             }
             if ((sn_child(part, "type") == NULL) &&
                 (sn_child(part, "properties") == NULL)) {
-                w->refs->top = top;
-                part         = NULL;
+                sw_leave(w, top);
+                part = NULL;
             }
         }
         if (part != NULL) {
@@ -1369,7 +1375,8 @@ static cf_bool sw_env_names(const swalk* w, const snode* s, const char* key) {
         return CF_TRUE;
     }
     if (!sw_texts(w, c, "x-env is an array", "x-env holds names of variables",
-                  &names)) {
+                  &names) ||
+        (names == NULL)) {
         return CF_FALSE;
     }
     for (; *names != NULL; ++names) {
@@ -2035,19 +2042,52 @@ static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
 
 /* A table that may be null need not be there, so what it requires is required when
    one of its keys is given: each key defined from `first` on asks for the first of
-   `wanted`, and that one for the others. */
+   `wanted`, and that one for the others. A list of tables is given with its length.
+   What has no key that a relation can name is refused, not left out. */
 static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
-                        size_t first) {
+                        size_t first, size_t open) {
     const char* const* all = sw_term_keys(w, wanted->first, wanted->count);
     size_t             i;
 
     if (all == NULL) {
         return CF_FALSE;
     }
-    for (i = first; (i < w->ds->count) && (wanted->count > 0u); ++i) {
+    if (wanted->count == 0u) {
+        return CF_TRUE;
+    }
+    if (cfi_member_key(all[0])) {
+        return sw_fail(w, at,
+                       "may be null and requires keys, which a table in a list or "
+                       "under a name cannot yet",
+                       at->name, at->nlen);
+    }
+    if (w->ds->open_count != open) {
+        return sw_fail(w, at,
+                       "may be null and requires keys, which a table with an open "
+                       "part cannot yet",
+                       at->name, at->nlen);
+    }
+    for (i = first; i < w->ds->count; ++i) {
+        char        length[CF_KEY_MAX + sizeof ".count"];
         const char* key = w->ds->defs[i].key;
 
-        if (!cfi_member_key(key) && (strcmp(key, all[0]) != 0) &&
+        if (cfi_member_key(key)) {
+            const size_t n = strcspn(key, "*<");
+
+            if (key[n] == '<') {
+                return sw_fail(w, at,
+                               "may be null and requires keys, which a table with "
+                               "names that the user picks cannot yet",
+                               at->name, at->nlen);
+            }
+            if ((i > first) && (strncmp(w->ds->defs[i - 1u].key, key, n + 1u) == 0)) {
+                continue; /* the list of the one before */
+            }
+            (void)memcpy(length, key, n);
+            (void)memcpy(&length[n], "count", sizeof "count");
+            key = length;
+        }
+        if ((strcmp(key, all[0]) != 0) &&
             !sw_relate(w, at, CF_REL_REQUIRES, key, all, 1u, NULL)) {
             return CF_FALSE;
         }
@@ -2125,6 +2165,7 @@ static cf_bool sw_member(const swalk* w, const snode* p, char* key, size_t n,
 
     if (sn_text(sn_child(p, "type"), "object") || (sn_child(p, "properties") != NULL)) {
         const size_t first  = w->ds->count;
+        const size_t open   = w->ds->open_count;
         sw_terms     wanted = {NULL, NULL, 0u};
 
         if (!p->nullable || required || (sn_child(p, "default") != NULL)) {
@@ -2133,7 +2174,7 @@ static cf_bool sw_member(const swalk* w, const snode* p, char* key, size_t n,
         w->refs->wanted = &wanted;
         ok              = sw_object(w, p, key, n, depth + 1);
         w->refs->wanted = outer;
-        return ok ? sw_maybe(w, p, &wanted, first) : CF_FALSE;
+        return ok ? sw_maybe(w, p, &wanted, first, open) : CF_FALSE;
     }
     if (tables == NULL) {
         return sw_leaf(w, p, key, required);
@@ -2320,6 +2361,10 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         return CF_FALSE;
     }
     if (props == NULL) {
+        if ((req != NULL) && (req->first != NULL)) {
+            return sw_fail(w, req->first, "is required and is not a property",
+                           req->first->value.u.t.p, req->first->value.u.t.n);
+        }
         return sw_relations(w, s, key, klen);
     }
     for (p = props->first; p != NULL; p = p->next) {

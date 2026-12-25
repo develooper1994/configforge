@@ -754,6 +754,79 @@ static void test_refused_reference_kept(void) {
     cf_live_close(live);
 }
 
+#if CF_WITH_MEMBERS
+static cf_builder* live_names_build(void* user) {
+    static const char* const keys[] = {"srv.<name>.port", "srv.<name>.up.*.port",
+                                       "lab.<name>", "fixed.level", NULL};
+    const cf_pair*           pairs  = *(const cf_pair* const*)user;
+    cf_builder*              b      = cf_build(NULL);
+    size_t                   n      = 0;
+    size_t                   k;
+
+    for (k = 0; keys[k] != NULL; ++k) {
+        cf_def d;
+
+        cf_def_init(&d, CF_TYPE_INT, keys[k]);
+        d.flags = (k < 3u) ? CF_RESTART : 0u;
+        cf_builder_define(b, &d);
+    }
+    while (pairs[n].key != NULL) {
+        ++n;
+    }
+    cf_builder_memory(b, "mem", CF_RANK_USER_FILE, pairs, n);
+    return b;
+}
+
+/* What needs a restart does under a name that the user picked, too (D-290); a name
+   that comes takes its values, as a plain key does that had none. */
+static void test_names_pin(void) {
+    static const cf_pair first[]  = {{"srv.a.port", "1"},     {"srv.a.up.0.port", "1"},
+                                     {"srv.a.up.count", "1"}, {"fixed.level", "1"},
+                                     {"lab.x", "1"},          {NULL, NULL}};
+    static const cf_pair second[] = {{"srv.a.port", "2"},     {"srv.a.up.0.port", "2"},
+                                     {"srv.a.up.count", "1"}, {"fixed.level", "2"},
+                                     {"lab.x", "2"},          {NULL, NULL}};
+    static const cf_pair third[]  = {{"srv.a.port", "1"},     {"srv.a.up.0.port", "1"},
+                                     {"srv.a.up.count", "1"}, {"fixed.level", "3"},
+                                     {"srv.b.port", "7"},     {"lab.x", "1"},
+                                     {"lab.y", "7"},          {NULL, NULL}};
+    const cf_pair*       pairs    = first;
+    cf_error             err      = CF_ERROR_INIT;
+    char                 held[256];
+    cf_config*           c;
+    cf_live*             live =
+        cf_live_open(CF_LIVE_MANUAL, live_names_build, NULL, &pairs, NULL, &err);
+
+    check(live != NULL, "open names that need a restart");
+    if (live == NULL) {
+        return;
+    }
+    pairs = second;
+    check(cf_live_reload(live, &err) == CF_LIVE_SWAPPED, "one change is live");
+    c = cf_live_get(live);
+    check(cf_get_int(c, "srv.a.port", 0) == 1 && cf_get_int(c, "lab.x", 0) == 1 &&
+              cf_get_int(c, "srv.a.up.0.port", 0) == 1,
+          "the others are held");
+    check(cf_get_int(c, "fixed.level", 0) == 2, "and not what needs none");
+    cf_config_free(c);
+    held[0] = '\0';
+    (void)cf_live_restarts(live, held, sizeof held);
+    check(strstr(held, "srv.a.port\n") != NULL && strstr(held, "lab.x\n") != NULL &&
+              strstr(held, "fixed.level") == NULL,
+          "and are told");
+    pairs = third;
+    check(cf_live_reload(live, &err) == CF_LIVE_SWAPPED, "a name comes");
+    c = cf_live_get(live);
+    check(cf_get_int(c, "srv.b.port", 0) == 7 && cf_get_int(c, "lab.y", 0) == 7,
+          "with its values");
+    cf_config_free(c);
+    held[0] = '\0';
+    (void)cf_live_restarts(live, held, sizeof held);
+    check(held[0] == '\0', "and nothing is held");
+    cf_live_close(live);
+}
+#endif
+
 static size_t g_fields = 2;
 
 static cf_builder* live_fields_build(void* user) {
@@ -1374,6 +1447,9 @@ int main(void) {
     test_options_init();
     test_auto_and_manual();
     test_literal_pin();
+#if CF_WITH_MEMBERS
+    test_names_pin();
+#endif
     test_refused_reference_kept();
     test_change_across_fields();
     test_approve();

@@ -35,6 +35,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - `configforge gen --lang rust`: a real is a field of the struct, where it was a comment, and a key `_` no longer makes a module that does not compile
+- A schema with `required` and no `properties` is refused, as a name in `required` beside other properties is; it was read past
 - An array with an empty table in it, `[{"a": 1}, {}]`, is written as that array; `cf_emit`, `cf_doc_emit` and `gen build` wrote a table with `count` and the indexes that had a key. INI, which holds arrays of values only, refuses it as any array of tables
 
 ## 2.7.0 — 2026-12-25

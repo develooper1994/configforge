@@ -144,6 +144,9 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 /* On the length that a reader gave an array of a document: no member called
    "count" has it. */
 #define CFI_CAND_ARRAY_COUNT 8192u
+/* On a value whose user called it "count" where names are the user's (D-290): it is
+   the length of nothing. */
+#define CFI_CAND_NAMED_COUNT 16384u
 #endif
 
 typedef struct cf_candidate {
