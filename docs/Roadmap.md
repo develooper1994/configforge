@@ -57,7 +57,7 @@ stays here, marked, so what is finished is seen beside what is not.
 | 🟩 | Native OS sources: systemd's credentials (D-80) and macOS's user defaults (D-87), in C, C++, Rust and Python | plan item 9 |
 | 🟩 | Go and .NET bindings, when asked: `bindings/go`, `bindings/dotnet`, their examples and CI jobs | plan item 9 |
 | 🟩 | Binary configuration: a layout-driven TLV codec, BER-TLV, CBOR | D-91, D-93 |
-| 🟩 | Every operation on a file's data, written back in its format | [F-3a](plan/F-files.md#f-3a) to [F-3j](plan/F-files.md#f-3j) |
+| 🟩 | Every operation on a file's data, written back in its format | F-3a to F-3j |
 | 🟩 | Converting between formats | D-94 |
 | 🟩 | Code for each binding from a contract | D-95, D-96 |
 | 🟩 | 2.0: what the sizing modes break, once | plan item 10 |
@@ -148,9 +148,9 @@ short keeps its branch, unmerged, and says so here.
    (`configforge gen schema --from`, D-96).
 6. 🟩 **Wave 6**: every operation on a file's data through its codec -
    read, add, change, remove, written back in its own format, keeping
-   the layout where the format can: the editors ([F-3b](plan/F-files.md#f-3b) to [F-3h](plan/F-files.md#f-3h)),
-   `configforge codec get`, `set`, `unset` and `uncomment` ([F-3i](plan/F-files.md#f-3i)) and
-   `cf_docedit.h` ([F-3j](plan/F-files.md#f-3j)). **2.4.0.**
+   the layout where the format can: the editors (F-3b to F-3h),
+   `configforge codec get`, `set`, `unset` and `uncomment` (F-3i) and
+   `cf_docedit.h` (F-3j). **2.4.0.**
 7. 🟩 **Wave 7**: Go (cgo) and .NET (P/Invoke) bindings, each with its
    tests, an example (`examples/go`, `examples/dotnet`) and a CI job on
    three systems (D-171, D-172). **2.6.0.**
@@ -167,11 +167,11 @@ After wave 4's CBOR and TLV. To be written as cards in
 the plan, the library's own code first:
 
 * 🟩 **Formats a configuration is really kept in**: Apple property
-  lists (binary and XML) done ([X-7](plan/X-formats.md#x-7), [X-8](plan/X-formats.md#x-8), D-143), HCL ([X-9](plan/X-formats.md#x-9), D-144), HOCON ([X-10](plan/X-formats.md#x-10), D-145) and KDL ([X-11](plan/X-formats.md#x-11), D-146) done.
+  lists (binary and XML) done (X-7, X-8, D-143), HCL (X-9, D-144), HOCON (X-10, D-145) and KDL (X-11, D-146) done.
 * 🟩 **Fast, and without copying where it can be.** The benchmark measures
-  every codec ([X-15](plan/X-formats.md#x-15), [X-16](plan/X-formats.md#x-16)), and a
+  every codec (X-15, X-16), and a
   reader hands the sink text where it lies in the document when the format
-  stores it whole ([X-17](plan/X-formats.md#x-17)). Kept where measured, as
+  stores it whole (X-17). Kept where measured, as
   D-76 was (D-149).
 * 🟩 **Whole or as a stream, in every format that can.** One interface
   for reading in pieces, `cf_codec_decode_stream`, and `CF_STREAM` for a
@@ -353,11 +353,11 @@ names its cause. Each is a trade-off, measured before it is kept.
    from the size the system reports; the key space and the definitions'
    index from the bytes (keys a line, about) or, on a reload, from the
    generation before; ~~an emitter's output sized from the key space~~
-   ([L-16a](plan/L-tools-2.md#l-16a): measured, no sizing pass to remove);
+   (L-16a: measured, no sizing pass to remove);
    ~~branch hints on the readers' hot paths~~
-   ([L-16c](plan/L-tools-2.md#l-16c): measured, nothing with GCC); ~~sequential read advice~~ to
+   (L-16c: measured, nothing with GCC); ~~sequential read advice~~ to
    the system for a large file
-   ([L-16b](plan/L-tools-2.md#l-16b): left out; the card's canonical
+   (L-16b: left out; the card's canonical
    trial, WSL with `hyperfine`, is not measured; a supplementary run on a
    cloud Linux VM gave +2.4% on a cold 256 MiB file).
    Each kept only where `bench/` shows it pays, and the numbers - the
@@ -392,7 +392,7 @@ each push:
    `conform` loading a codec from a shared library to score it.
 6. 🟩 **7b, the built-in YAML reader** - done (D-69).
 7. 🟩 **8, sizing modes, with dump and stream** - D-61: the transient
-   dump, and the stream with `CF_STREAM` ([M-9](plan/M-maintainer.md#m-9), D-174).
+   dump, and the stream with `CF_STREAM` (M-9, D-174).
 8. 🟩 **9, modern C++** - done (D-72, replacing D-71): every standard from
    C++98, cumulatively, with `CF_CXX_LEVEL`.
 9. 🟨 **10, the ideas left**, in this order: Doctor checks a report's
@@ -628,7 +628,7 @@ accepted.
 
 ### From the security pass of 2026-11-11
 
-* 🟩 **The readers proved, not only tested** (N-11, [K-3a](plan/K-correctness.md#k-3a), [K-3b](plan/K-correctness.md#k-3b): the blob, the BOM skip, `cf_fmt`, the integer conversions and the INI reader are proved, each to its bound; the other readers' tokenizers are under "Not yet proven" in Safety.md). The aim is the safety a
+* 🟩 **The readers proved, not only tested** (N-11, K-3a, K-3b: the blob, the BOM skip, `cf_fmt`, the integer conversions and the INI reader are proved, each to its bound; the other readers' tokenizers are under "Not yet proven" in Safety.md). The aim is the safety a
   language such as Rust or Go gives by construction, shown here by
   evidence: sanitizers, fuzzing and three analyzers find what an input
   happens to reach, and a bounded model checker (CBMC) shows that no
@@ -644,9 +644,9 @@ accepted.
 
 ### Found by porting tinyproxy (2026-12-24)
 
-The fixes are in 2.4.0 ([G-9](plan/G-guides.md#g-9)'s notes). What is left are ideas:
+The fixes are in 2.4.0 (G-9's notes). What is left are ideas:
 
-* 🟩 **The place of a value** ([Y-52](plan/Y-asked.md#y-52)). `cf_where(cfg, key)`: `file:line:column` of
+* 🟩 **The place of a value** (Y-52). `cf_where(cfg, key)`: `file:line:column` of
   the source that won, for a program's own warning.
 
 ### From a review of the whole, 2026-11-14
@@ -660,7 +660,7 @@ under a key, as H-8a has it, is a keyed pseudorandom function, which is
 what a digest that cannot be tested against guesses needs; an HMAC over
 SHA-256 would add a hash to the library for no gain here. What was new:
 
-* 🟩 **A file written whole or not at all** (F-1a, [F-1b](plan/F-files.md#f-1b), [F-2b](plan/F-files.md#f-2b), [F-3j](plan/F-files.md#f-3j)). The library wrote no file
+* 🟩 **A file written whole or not at all** (F-1a, F-1b, F-2b, F-3j). The library wrote no file
   then, but wave 6 will, and `examples/c/settings.c` already writes its
   settings with `fopen(..., "wb")` over the old ones: a crash or a full
   disk halfway leaves a file that is neither, and the next start reads
@@ -672,7 +672,7 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   every failure, the original's mode kept. Done when wave 6 and every
   example that saves use it, and a test that fails the write at each
   step finds the old file intact.
-* 🟩 **An override file the library owns** ([F-2a](plan/F-files.md#f-2a), [F-2b](plan/F-files.md#f-2b)). Between the store (SQLite,
+* 🟩 **An override file the library owns** (F-2a, F-2b). Between the store (SQLite,
   transactional, D-42) and wave 6 (a user's file changed in place, its
   layout kept) there is the common case `settings.c` shows by hand: a
   program keeps what its user changed in a file of its own, read last,
@@ -699,7 +699,7 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   the guide does not: what is awkward, what is missing, how much code
   goes. Done when the change is published with what it found, and each
   finding is a fix or an idea here. tinyproxy is ported and what it found is
-  below and in 2.4.0 ([G-9](plan/G-guides.md#g-9)); publishing it is [G-9-m](plan/G-guides.md#g-9-m).
+  below and in 2.4.0 (G-9); publishing it is [G-9-m](plan/G-guides.md#g-9-m).
 * A format is added for what it brings: each card in "More formats"
   says which of the categories (D-97) it fills that no codec here fills
   yet, or which programs keep their configuration in it, and what it
@@ -736,7 +736,7 @@ first user meets. In the order proposed:
   image (always little endian, ImageFormat.md) never run on a host that
   needs them, and nothing 32-bit runs. Jobs under qemu-user for s390x
   (big endian) and i386 or armv7 (32 bit), running the suite (job
-  `targets`, [L-17](plan/L-tools-2.md#l-17), D-156); and an
+  `targets`, L-17, D-156); and an
   `arm-none-eabi` build of the `minimal` preset for a Cortex-M, with
   the size of each `CF_WITH_*` part from that build in the README's
   table. Done when the three jobs are green and required.
@@ -759,9 +759,9 @@ first user meets. In the order proposed:
   open; downloads, traffic and issues counted once a month into
   Maintaining.md. Done when each channel installs a release on a clean
   machine in CI.
-* 🟨 **Being found.** (The playground is done, [G-8](plan/G-guides.md#g-8); the rest is [G-12-m](plan/G-guides.md#g-12-m).) A playground on the documentation site: the
+* 🟨 **Being found.** (The playground is done, G-8; the rest is [G-12-m](plan/G-guides.md#g-12-m).) A playground on the documentation site: the
   library built to WebAssembly, a few files and a contract pasted in,
-  `explain()` and the provenance shown, nothing installed ([G-8](plan/G-guides.md#g-8)). An honest
+  `explain()` and the provenance shown, nothing installed (G-8). An honest
   comparison page (libconfig, inih, toml++, figment, .NET's
   `GetDebugView`); a short terminal recording; two articles - "why is
   the production value what it is" and a C89 YAML reader that passes
@@ -786,18 +786,18 @@ first user meets. In the order proposed:
   be compared" covers two reports that differ. Done when a gate built on
   a SHA-256 fingerprint is in the Guide, and a test gives a digest
   function of its own and reads its name back from the report.
-* 🟩 **Recipes, not code**, in the Guide ([G-7](plan/G-guides.md#g-7)): the
+* 🟩 **Recipes, not code**, in the Guide (G-7): the
   fingerprint as an OpenTelemetry resource attribute, the reload events as
   its log records, and a report as input to OPA (Rego) and CUE for rules
   about values per profile.
 * 🟩 **"Start here", one page a language.** [C](start/c.md), [C++](start/cpp.md),
   [Rust](start/rust.md), [Python](start/python.md), [Go](start/go.md) and
-  [.NET](start/dotnet.md) ([G-3](plan/G-guides.md#g-3)). Design.md, Decisions.md and
+  [.NET](start/dotnet.md) (G-3). Design.md, Decisions.md and
   API.md are 11,000 lines between them; a newcomer needs one page that
   goes from the build to `explain()` in C, C++, Rust and Python, and
   links on from there.
 * 🟩 **The contract on hover, with the report's origins.** (D-219,
-  [Y-40-m](plan/Y-asked.md#y-40-m)) Hover through the schema, no server of
+  Y-40-m) Hover through the schema, no server of
   ours: `configforge gen hover` writes the schema with each key's
   description, default and range and, from a report, what set it.
 
@@ -808,10 +808,10 @@ first user meets. In the order proposed:
   N-19: `gate.misra` runs the MISRA addon over the `misra` profile's sources
   and every one of the 6,337 reports is recorded, in
   `docs/compliance/deviations.txt`, as a deviation, a tool error or a backlog
-  line a later card lowers; [L-12a](plan/L-tools-2.md#l-12a): no backlog in a public header (D-151);
-  [L-12b](plan/L-tools-2.md#l-12b): the matrix of every rule, `docs/compliance/Matrix.md` (D-152);
-  [L-12c](plan/L-tools-2.md#l-12c): the compliance report attached to each release (D-153)). MISRA C first,
-  then SEI CERT C's rules no tool sees, a CWE table ([L-29](plan/L-tools-2.md#l-29)), and MISRA C++:2023
+  line a later card lowers; L-12a: no backlog in a public header (D-151);
+  L-12b: the matrix of every rule, `docs/compliance/Matrix.md` (D-152);
+  L-12c: the compliance report attached to each release (D-153)). MISRA C first,
+  then SEI CERT C's rules no tool sees, a CWE table (L-29), and MISRA C++:2023
   for the wrapper ([L-30-m](plan/L-tools-2.md#l-30-m), parked); each rule's status in a matrix, each deviation in a
   record, and a gate (`gate.misra`, cppcheck's MISRA addon on a `misra`
   profile build) that fails a violation with no record. Standards
@@ -827,7 +827,7 @@ first user meets. In the order proposed:
   checked), and a first run on the serialization sources reports
   `uninitvar` and `variableScope`; turning it on for both libraries, and
   answering what it finds, is this item's first step.
-* 🟨 **Large files, and SIMD as an option** (cards P-1, P-2, [P-3](plan/P-word-at-a-time.md#p-3) for the
+* 🟨 **Large files, and SIMD as an option** (cards P-1, P-2, P-3 for the
   measurement and SWAR; SIMD a card after them). Configuration is small, but
   a format library is also handed documents of megabytes (data in CBOR,
   MessagePack, JSON exports). First measure: 1.8.0's benchmark gains
@@ -850,8 +850,8 @@ first user meets. In the order proposed:
 * 🟩 **verify sees the version CI sees.** A staged `verify` copy carries
   its base commit ID before pending changes are committed, and
   `gen.version.id` requires it. A plain directory copy can still report
-  no Git ID ([L-13](plan/L-tools-2.md#l-13)).
-* 🟩 **Tests that are known to catch** (card [L-11](plan/L-tools.md#l-11)). Coverage says a line ran, not
+  no Git ID (L-13).
+* 🟩 **Tests that are known to catch** (card L-11). Coverage says a line ran, not
   that a wrong line would fail a test. Mutation testing (mull, for C
   through LLVM) on the core and the readers, its score reported beside
   coverage; evidence `docs/Compliance.md` can cite.
@@ -864,13 +864,13 @@ first user meets. In the order proposed:
     its printer (`toml_lex.c`, `toml_parse.c`, `toml_emit.c`), so a
     read-only build links no printer, a review reads one stage, and the
     MISRA matrix and coverage count per stage. The printers are apart
-    ([X-19](plan/X-formats.md#x-19)); the lexer/parser split was weighed and not taken (D-150).
+    (X-19); the lexer/parser split was weighed and not taken (D-150).
   * **Merge what repeats**: UTF-8 validation, escape decoding, number
     text to value (integer and real), whitespace and comment skips, and
     the line/column count are likely written once per format; one
     internal `scan.c`/`text.c` holds each once, tested once, and is the
-    one place [P-3](plan/P-word-at-a-time.md#p-3)'s word-at-a-time scans go.
-    Done ([X-20](plan/X-formats.md#x-20)): what is left in a reader differs on
+    one place P-3's word-at-a-time scans go.
+    Done (X-20): what is left in a reader differs on
     purpose, or costs more than 1% as a call (`docs/Layout.md`).
   * **Group by family**: the text formats (JSON, YAML, TOML, INI,
     properties, XML) and the binary ones (CBOR, TLV, blob) as two
@@ -883,7 +883,7 @@ first user meets. In the order proposed:
   Before MISRA (`docs/Compliance.md`) and before the P cards: moving the
   code after they have touched it is moving it twice. First step: a
   table of the duplicated helpers across the readers, with line counts:
-  table done (`docs/Layout.md`, kept true by `gate.helpers`; [X-18](plan/X-formats.md#x-18)).
+  table done (`docs/Layout.md`, kept true by `gate.helpers`; X-18).
 * 🟨 **Infrastructure behind abstractions.** Decided on 2026-11-19,
   every layer at once, in `docs/plan/A-architecture.md` (D-100 to
   D-108: the components under `lib/`, the vector library, one copy of
@@ -927,7 +927,7 @@ first user meets. In the order proposed:
     SSE4.2 whitespace skips; in-situ parsing (strings decoded in the
     input's own buffer), NEON and Grisu2 for printing reals are
     remembered but not confirmed from its pages (2026-11-19).
-  * Read in their pinned source ([P-10](plan/P-measured.md#p-10), D-166): `docs/Performance.md`,
+  * Read in their pinned source (P-10, D-166): `docs/Performance.md`,
     "What the fastest libraries do", a row for each idea with its
     verdict. yyjson's reader is one pass with no tokenizer, and its
     "pool" belongs to the mutable document; RapidJSON's in-situ flag and
@@ -950,7 +950,7 @@ first user meets. In the order proposed:
   and the page shows all of them, losses included, with the machine and
   compiler. Built (P-1b), first round: 11 libraries in 6 formats; the
   README's lead lines wait for the first weekly run. Print speed: JSON,
-  three libraries ([P-11](plan/P-measured.md#p-11), D-167); ConfigForge's own line waits for a
+  three libraries (P-11, D-167); ConfigForge's own line waits for a
   compact JSON encoder.
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
   own** (the `lanes` library, A-2, da0dd49, with a scalar form and a SWAR backend, P-2, e0c0904; the SIMD tiers and run-time dispatch remain). The gap, as checked on 2026-11-19 against the libraries'
@@ -1048,10 +1048,10 @@ first user meets. In the order proposed:
   objects (not applicable here, said so in the table). The table,
   `docs/compliance/known-weaknesses.md`, goes beside the CWE table
   (`docs/Compliance.md`), each row naming the source, the test and its
-  state, and `gate.cwe` ([L-29](plan/L-tools-2.md#l-29)) checks that each named test exists. First
+  state, and `gate.cwe` (L-29) checks that each named test exists. First
   step: the NVD and each project's tracker searched, and the list
   counted.
-* 🟩 **Ways to read: DOM, SAX, lazy, in-situ.** Done in 2.4.0 ([M-14](plan/M-maintainer.md#m-14) to [M-17](plan/M-maintainer.md#m-17), and [M-6](plan/M-maintainer.md#m-6) to [M-9](plan/M-maintainer.md#m-9) for streams): `docs/Formats.md` has which format is read in which way, `docs/Performance.md` what each costs. Corrected on
+* 🟩 **Ways to read: DOM, SAX, lazy, in-situ.** Done in 2.4.0 (M-14 to M-17, and M-6 to M-9 for streams): `docs/Formats.md` has which format is read in which way, `docs/Performance.md` what each costs. Corrected on
   2026-11-19 against the code: the readers today give **events**, and
   that interface is already public (`cf_doc_sink` in `cf_serialize.h`,
   a callback per table, array and value); the configuration library
@@ -1086,10 +1086,10 @@ first user meets. In the order proposed:
   **tested under qemu**, **built only**, **not tried**. A target moves
   up the list as a device or an emulator run becomes available, and a
   test run on hardware or under QEMU is recorded with its date and the
-  commit it ran ([L-19b](plan/L-tools-2.md#l-19b), D-158). Built-only
+  commit it ran (L-19b, D-158). Built-only
   targets are still built in CI so they do not rot. Its per-target list is
   `docs/targets.txt`.
-* 🟩 **Formats registered, with what each can do.** What each writer can hold is one table the converter, the tests and the page read (D-109), and `cf_format_reads` gives the ways each is read ([K-7b](plan/K-correctness.md#k-7b)). `docs/Limits.md` links the pair table and does not copy it (A-13). The codecs already
+* 🟩 **Formats registered, with what each can do.** What each writer can hold is one table the converter, the tests and the page read (D-109), and `cf_format_reads` gives the ways each is read (K-7b). `docs/Limits.md` links the pair table and does not copy it (A-13). The codecs already
   are a table (`cf_codecs[]` and `cf_formats[]` in
   `lib/serialize/src/codec.c`, read through `cf_codec_by_name` and
   `cf_codec_at`). What is left is the capabilities beside each entry:
@@ -1098,7 +1098,7 @@ first user meets. In the order proposed:
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card [K-4b](plan/K-correctness.md#k-4b): TOML against tomlc17; card [K-4c](plan/K-correctness.md#k-4c): CBOR against tinycbor; card [K-4d](plan/K-correctness.md#k-4d): XML (well-formedness) against libxml2's SAX2 parser; other formats remain). The same input
+* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card K-4a: JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card K-4b: TOML against tomlc17; card K-4c: CBOR against tinycbor; card K-4d: XML (well-formedness) against libxml2's SAX2 parser; other formats remain). The same input
   goes to ConfigForge and to another library's reader for the format
   (yyjson or RapidJSON for JSON, libyaml for YAML, toml++ for TOML,
   expat for XML, tinycbor for CBOR). Where one accepts and the other
@@ -1113,8 +1113,8 @@ first user meets. In the order proposed:
   OSS-Fuzz", a claim the README can make. An application to the
   project, with the existing fuzz targets and their build script.
 * 🟩 **An evidence pack with each release.** (Attached since 2.2.0.) The local assembler and
-  manifest are [M-20](plan/M-maintainer.md#m-20), the tag-gated attachment
-  [M-21](plan/M-maintainer.md#m-21). The archive collects the MISRA compliance summary and deviation records, the CERT,
+  manifest are M-20, the tag-gated attachment
+  M-21. The archive collects the MISRA compliance summary and deviation records, the CERT,
   CWE and known-weakness tables, statement, branch and MC/DC coverage,
   the mutation score, fuzzing hours and corpora sizes, the benchmark
   against the other libraries, the safety manual, and the provenance
@@ -1141,19 +1141,19 @@ from parts that exist:
   1.9.0) reads two to 1024 reports, one a host, and says for each key the
   hosts do not all agree on which reports hold which value, the odd ones
   first; a secret is never shown, and the exit status says whether the set
-  is the same. [C-4a](plan/C-change.md#c-4a) adds `--by-source` to compare
+  is the same. C-4a adds `--by-source` to compare
   source kinds and `--files-from` to read a list of reports.
-  `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
+  `configforge diff --all` (C-4b) does the same
   over N configuration files; ~~the Python binding~~
-  ([C-4c](plan/C-change.md#c-4c)) is done, and with `--schema` it says
+  (C-4c) is done, and with `--schema` it says
   which files hold a value the contract refuses and whether the key is
-  secret ([C-12](plan/C-change-2.md#c-12), D-247).
+  secret (C-12, D-247).
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)
   look open; structural diff and Kubernetes policy are crowded, so the
   project adds the contract and provenance to dyff, conftest and gitleaks
-  rather than competing with them. Done on 2026-12-12 ([G-10](plan/G-guides.md#g-10)): every row
+  rather than competing with them. Done on 2026-12-12 (G-10): every row
   read on the tool's own repository or vendor page, and confdiff's licence
   and features read in its repository; the two studies read in their
   papers; 3 marks remain unconfirmed, each with its reason. The question, as asked:
@@ -1221,17 +1221,17 @@ maintainer; each is a card to write.
    test that can be written.
 3. **`configforge diff` with the contract** (People who change
    configuration). Arrays of tables (N-14) and one level of arrays of
-   arrays ([C-1a](plan/C-change.md#c-1a)) are done, and so are units compared as
-   values (`30s` is `30000ms`, [C-1b](plan/C-change.md#c-1b)) and the flags `out-of-range` and `secret` ([C-3a](plan/C-change.md#c-3a)); N-1, N-5 and N-8 did the scalar cases.
+   arrays (C-1a) are done, and so are units compared as
+   values (`30s` is `30000ms`, C-1b) and the flags `out-of-range` and `secret` (C-3a); N-1, N-5 and N-8 did the scalar cases.
 4. **A pull request that changes configuration, reviewed without a
    report** (People who change configuration). Done in 1.9.0 (card N-15):
-   the comment lists the changed keys. Done with `schema:` (card [C-3b](plan/C-change.md#c-3b)): the
+   the comment lists the changed keys. Done with `schema:` (card C-3b): the
    contract read by `configforge diff` says which keys are out of range and
    which touch a secret.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
-   Done in 2.1.0 (card [L-11](plan/L-tools.md#l-11)).
+   Done in 2.1.0 (card L-11).
 6. **`gate.misra` on the `misra` profile** (Critical-system standards).
    Done in 1.9.0 (card N-19): the addon runs on every commit in the
    `profiles (misra)` job, and a report the record lacks, or a record line
@@ -1240,16 +1240,16 @@ maintainer; each is a card to write.
    report.
 7. **Drift across many hosts** (People who change configuration).
    Done in 1.9.0 (card N-17): `doctor drift` groups N reports by value, per
-   key. [C-4a](plan/C-change.md#c-4a) adds source-kind comparison and
-   report lists; `configforge diff --all` ([C-4b](plan/C-change.md#c-4b))
+   key. C-4a adds source-kind comparison and
+   report lists; `configforge diff --all` (C-4b)
    does it over N configuration files; ~~the Python binding~~
-   ([C-4c](plan/C-change.md#c-4c)) is done.
+   (C-4c) is done.
 8. **Git's `textconv` driver for configuration** (card N-16) (People who change
    configuration). N-3 gave the difftool for flat JSON; a driver makes
    `git diff` and `git log -p` show changes by value in every format.
 
 * **A literal block scalar whose last line ends the input, "to decide"**
-  (card [K-8](plan/K-correctness.md#k-8), its first part, stopped): clip at the
+  (card K-8, its first part, stopped): clip at the
   end of input keeps no line feed since PR #50, as the card decided and as libyaml
   reads it, but yaml-test-suite's L24T/01 (`foo: |\n  x\n   `) is
   `"x\n \n"`, so `yaml-values` is 109/110, below its floor. Which reading
@@ -1265,25 +1265,25 @@ After the features above (the maintainer, 2026-11-24):
   can pay). P-2 (on its branch, waiting for 1.9.0) gives lanes a
   word-at-a-time backend; four of six operations won by 1.4 to 7 times on
   their own. How it ended (2.4.0): the readers' scans are word loops of
-  their own, not lanes' (D-258), and SSE2 and NEON do not pay (D-169). As it was planned: [P-3](plan/P-word-at-a-time.md#p-3) puts those operations under the readers'
+  their own, not lanes' (D-258), and SSE2 and NEON do not pay (D-169). As it was planned: P-3 puts those operations under the readers'
   own scans (JSON strings, YAML plain scalars, the UTF-8 check) and keeps
   each only where the readers' benchmark shows it; then a measured case
-  for SSE2 and NEON backends ([P-13](plan/P-measured.md#p-13), then [P-17](plan/P-measured.md#p-17) behind `CF_WITH_SIMD`) behind the same `lanes_ops` table (both are
+  for SSE2 and NEON backends (P-13, then P-17 behind `CF_WITH_SIMD`) behind the same `lanes_ops` table (both are
   the baseline of their targets, so no detection is needed there), which
   is the `CF_WITH_SIMD` decision listed below as the maintainer's. The
   numbers decide each step, as for P-4.
 * 🟨 **Profiling after every benchmark, and the optimisations it points to.**
   A benchmark says how fast; a profile says where the time goes. Each
   weekly benchmark keeps a callgrind profile on the same documents
-  ([P-5](plan/P-measured.md#p-5)), and a change is made only where the
+  (P-5), and a change is made only where the
   profile shows the cost and kept only if the benchmark shows the win (as
   P-4 found the wipe, not the allocator, was 70% of a small load). The
   profile is also read for the library's own faults: a cost that should
   not be there is a bug before it is an optimisation. The comparison reports
-  size and per-byte outliers ([P-6](plan/P-measured.md#p-6)).
+  size and per-byte outliers (P-6).
 * 🟨 **The OpenSSF Scorecard score raised** (low priority). The weekly
   [Scorecard review](Scorecard.md) records each published check, the release
-  workflow change and the settings that remain with the maintainer ([P-14](plan/P-measured.md#p-14)).
+  workflow change and the settings that remain with the maintainer (P-14).
 
 Left for the maintainer, because each needs a decision: OSS-Fuzz (an
 application to Google), the evidence pack with each release (a release
@@ -1300,11 +1300,11 @@ Go or .NET binding (a new binding).
   (`flock`/`fcntl`, `LockFileEx`, or the program's own) and how long a write
   waits before it is `CF_E_BUSY`. A reload takes no lock.
 * 🟩 **Compression** (the interfaces and their bound done: `lib/compress`,
-  [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; gzip and zstd read, [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), D-198, D-199, and through the file, directory and image sources, [Y-18](plan/Y-asked.md#y-18), D-200, and in `configforge codec`, [Y-19](plan/Y-asked.md#y-19); the stream and the chain, [Y-15b](plan/Y-asked.md#y-15b); written, [Y-20](plan/Y-asked.md#y-20), D-201; the flags in every binding). A document or an image read from, and written to,
+  Y-15a, D-196, D-197; gzip and zstd read, Y-16, Y-17, D-198, D-199, and through the file, directory and image sources, Y-18, D-200, and in `configforge codec`, Y-19; the stream and the chain, Y-15b; written, Y-20, D-201; the flags in every binding). A document or an image read from, and written to,
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
   byte layer under the codecs (D-221) so no reader changes; a new optional dependency
   each, behind its own build option. The library's own numbers first
-  ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
+  (Y-48); a zstd dictionary from a directory of files (Y-49); OpenZL as
   an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).
 * 🟩 **A configuration compiler** (`gen build`, D-205 to D-207: ranks, an image, a
   report, a written file or C, the open keys, defaults and secrets out, the manifest,
@@ -1326,8 +1326,8 @@ Go or .NET binding (a new binding).
   runtimes do (RCU-style swaps, Go's atomic.Value, Java's
   volatile-reference reload, systemd's socket and file-descriptor
   passing, nginx's master and workers).
-  Built: [Y-7](plan/Y-asked.md#y-7) to [Y-12](plan/Y-asked.md#y-12) (D-190 to D-194); the reader handle ([Y-11](plan/Y-asked.md#y-11)) and the
-  shared image ([Y-13-m](plan/Y-asked.md#y-13-m)) are later cards.
+  Built: Y-7 to Y-12 (D-190 to D-194); the reader handle (Y-11) and the
+  shared image (Y-13-m) are later cards.
 
 ## Open decisions
 

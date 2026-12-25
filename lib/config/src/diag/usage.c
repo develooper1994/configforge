@@ -8,7 +8,7 @@
  * same keys, which drifts. This writes it from the first.
  *
  * The layout is one block a definition, in the order the set holds them
- * (by key); the exact text is in docs/plan/N-next.md, card N-6, and
+ * (by key); the exact text is that of card N-6 (docs/plan/Done.md), and
  * held by test_help. Nothing here wraps a line or asks the terminal.
  * Measure-or-write through cf_sink, as cf_schema and cf_explain are.
  */
