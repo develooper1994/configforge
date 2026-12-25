@@ -2976,7 +2976,9 @@ configforge gen build --schema app.schema.json --source base.yaml=sys-file \
 ```
 
 After `#include "app_config.h"` a value is a member, `APP_CONFIG.server.port`,
-and a misspelt name does not compile.
+and a misspelt name does not compile. A list is an array with its count beside
+it, and an array of tables one of structs: `APP_CONFIG.upstream[i].host` for `i`
+below `APP_CONFIG.upstream_count`.
 
 Or as tables, with `--target c-baked`, for a program that looks keys up by
 name or has to say where a value came from. It links `configforge_baked`,

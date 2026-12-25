@@ -27,7 +27,7 @@ typedef struct cg_ctx {
     size_t               count;
     cf_sink              out;
     const char*          bad; /* the key that cannot be written, or NULL */
-    char                 why[160];
+    char                 why[256];
 } cg_ctx;
 
 static cf_bool cg_refuse(cg_ctx* g, const char* key, const char* why) {
@@ -319,7 +319,7 @@ static cf_bool cg_constant(cg_ctx* g, size_t i) {
 }
 
 static void cg_place(cg_ctx* g, const cf_entry* e) {
-    cf_sink_puts(&g->out, " /* ");
+    cf_sink_puts(&g->out, "/* ");
     cg_comment(&g->out, cg_source(g, e));
     if (e->selected->at != NULL) {
         cf_sink_puts(&g->out, ", ");
@@ -362,21 +362,160 @@ static cf_bool cg_is_list(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
     return CF_TRUE;
 }
 
-/* The place in keys[lo, hi) of the element `index`, or hi. */
-static size_t cg_element(const cg_ctx* g, size_t lo, size_t hi, size_t at,
-                         size_t index) {
-    char text[24];
+/* The first of keys[lo, hi), which are in their order, whose text from `at` on is
+   not before `text`. */
+static size_t cg_from(const cg_ctx* g, size_t lo, size_t hi, size_t at,
+                      const char* text) {
+    while (lo < hi) {
+        const size_t mid = lo + ((hi - lo) / 2u);
 
-    (void)cf_fmt(text, sizeof text, "%zu", index);
-    while (lo < hi && strcmp(g->keys[lo]->key + at + 1u, text) != 0) {
-        ++lo;
+        if (strcmp(g->keys[mid]->key + at, text) < 0) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
     }
     return lo;
 }
 
+/* The place in keys[lo, hi) of the element `index`, or hi. */
+static size_t cg_element(const cg_ctx* g, size_t lo, size_t hi, size_t at,
+                         size_t index) {
+    char   text[24];
+    size_t k;
+
+    (void)cf_fmt(text, sizeof text, ".%zu", index);
+    k = cg_from(g, lo, hi, at, text);
+    return (k < hi && strcmp(g->keys[k]->key + at, text) == 0) ? k : hi;
+}
+
 #define CG_NO_LIST                                                                     \
-    "an array of tables or with a null in it has no plain C form; "                    \
-    "--target c-baked writes it"
+    "an array of arrays, or with a null, an empty table or both tables and values "    \
+    "in it, has no plain C form; --target c-baked writes it"
+
+/* A table of an array: its keys, and where in them their names start. */
+typedef struct cg_table {
+    size_t lo;
+    size_t hi;
+    size_t skip;
+} cg_table;
+
+/* The element `index` of the array keys[lo, hi); CF_FALSE where it is no table
+   with something in it. */
+static cf_bool cg_table_at(const cg_ctx* g, size_t lo, size_t hi, size_t at,
+                           size_t index, cg_table* t) {
+    char         text[24];
+    const size_t n = cf_fmt(text, sizeof text, ".%zu.", index);
+
+    t->lo   = cg_from(g, lo, hi, at, text);
+    t->skip = at + n;
+    for (t->hi = t->lo; t->hi < hi && strncmp(g->keys[t->hi]->key + at, text, n) == 0;
+         ++t->hi) {
+    }
+    return (t->lo < t->hi && !cg_is_list(g, t->lo, t->hi, t->skip - 1u)) ? CF_TRUE
+                                                                         : CF_FALSE;
+}
+
+/* Whether the key at `k`, a count, is an array's length: what is before it. */
+static cf_bool cg_is_length(const cg_ctx* g, size_t k) {
+    static const char count[] = ".count";
+    const char*       key     = g->keys[k]->key;
+    const size_t      n       = strlen(key);
+
+    return (n >= sizeof count && strcmp(key + n - (sizeof count - 1u), count) == 0 &&
+            g->keys[k]->selected->value.type == CF_TYPE_INT &&
+            cfi_ks_is_array(cf_keys(g->c), key, n - (sizeof count - 1u)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Whether `b` has the members, the types and the lengths of `a`: C has one struct
+   for both. */
+static cf_bool cg_same(cg_ctx* g, const cg_table* a, const cg_table* b) {
+    size_t i;
+
+    for (i = 0; i < a->hi - a->lo || i < b->hi - b->lo; ++i) {
+        const size_t    ka     = a->lo + i;
+        const size_t    kb     = b->lo + i;
+        const cf_bool   length = (ka < a->hi) ? cg_is_length(g, ka) : CF_FALSE;
+        int             order;
+        const cf_value* va;
+        const cf_value* vb;
+
+        if (ka >= a->hi) {
+            order = 1;
+        } else if (kb >= b->hi) {
+            order = -1;
+        } else {
+            order = strcmp(g->keys[ka]->key + a->skip, g->keys[kb]->key + b->skip);
+        }
+        if (order == 0) {
+            va = &g->keys[ka]->selected->value;
+            vb = &g->keys[kb]->selected->value;
+            if (va->type == vb->type && length == cg_is_length(g, kb) &&
+                (!length || va->u.i == vb->u.i)) {
+                continue;
+            }
+        }
+        /* The key that the other one has not, or that is another thing in `b`. */
+        return cg_refuse(
+            g, g->keys[(order < 0) ? ka : kb]->key,
+            "the tables of this array differ here, and a C array has "
+            "one struct; --include defaults writes every member, or --target "
+            "c-baked writes them as they are");
+    }
+    return CF_TRUE;
+}
+
+static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t skip,
+                          int depth);
+
+/* An array of `n` tables, as an array of structs. */
+static cf_bool cg_tables(cg_ctx* g, cg_part part, const char* name, size_t lo,
+                         size_t hi, size_t at, size_t n, int depth) {
+    cg_table first;
+    cg_table t;
+    size_t   i;
+
+    for (i = 0; i < n; ++i) {
+        if (!cg_table_at(g, lo, hi, at, i, &t)) {
+            return cg_refuse(g, g->keys[lo]->key, CG_NO_LIST);
+        }
+        if (i == 0) {
+            first = t;
+        } else if (!cg_same(g, &first, &t)) {
+            return CF_FALSE;
+        }
+    }
+    cg_indent(g, depth);
+    if (part == CG_DECLARE) {
+        cf_sink_puts(&g->out, "struct {\n");
+        if (!cg_members(g, part, first.lo, first.hi, first.skip, depth + 1)) {
+            return CF_FALSE;
+        }
+        cg_indent(g, depth);
+        cf_sink_fmt(&g->out, "} %s[%zu];\n", name, n);
+        cg_indent(g, depth);
+        cf_sink_fmt(&g->out, "unsigned %s_count;\n", name);
+        return CF_TRUE;
+    }
+    cf_sink_puts(&g->out, "{\n");
+    for (i = 0; i < n; ++i) {
+        (void)cg_table_at(g, lo, hi, at, i, &t);
+        cg_indent(g, depth + 1);
+        cg_place(g, g->keys[t.lo]);
+        cg_indent(g, depth + 1);
+        cf_sink_puts(&g->out, "{\n");
+        if (!cg_members(g, part, t.lo, t.hi, t.skip, depth + 2)) {
+            return CF_FALSE;
+        }
+        cg_indent(g, depth + 1);
+        cf_sink_puts(&g->out, "},\n");
+    }
+    cg_indent(g, depth);
+    cf_sink_fmt(&g->out, "}, %zuu,\n", n);
+    return CF_TRUE;
+}
 
 static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, size_t hi,
                        size_t at, int depth) {
@@ -389,10 +528,16 @@ static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, siz
     if (n == 0) {
         const cf_def* d = cf_defset_find(cf_defs(g->c), first->key, at);
 
-        if (d == NULL) { /* an empty list of tables, whose elements have no type */
-            return cg_refuse(g, first->key, CG_NO_LIST);
+        if (d == NULL) {
+            return cg_refuse(g, first->key,
+                             "an empty array of tables has no plain C form: nothing "
+                             "says what its struct has; --target c-baked writes it");
         }
         type = d->type;
+    } else if (cg_element(g, lo, hi, at, 0) == hi) {
+        return cg_tables(g, part, name, lo, hi, at, n, depth);
+    } else {
+        /* a list of values */
     }
     for (i = 0; i < n; ++i) {
         const size_t    k = cg_element(g, lo, hi, at, i);
@@ -414,6 +559,7 @@ static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, siz
     if (part == CG_DECLARE) {
         /* C89 has no array of none. */
         cg_declare(g, type, name, (n != 0) ? n : 1u);
+        cf_sink_putc(&g->out, ' ');
         cg_place(g, first);
         cg_indent(g, depth);
         cf_sink_fmt(&g->out, "unsigned %s_count;\n", name);
@@ -498,6 +644,7 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
             cg_indent(g, depth);
             if (part == CG_DECLARE) {
                 cg_declare(g, g->keys[lo]->selected->value.type, name, 0);
+                cf_sink_putc(&g->out, ' ');
                 cg_place(g, g->keys[lo]);
             } else {
                 ok = cg_constant(g, lo);

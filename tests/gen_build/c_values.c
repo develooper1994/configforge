@@ -16,12 +16,25 @@
 #define TEXT(k, m) printf("%s=%s\n", k, APP_CONFIG.m)
 
 int main(void) {
-    unsigned i;
+    unsigned i, k;
 
     TEXT("class", class_);
     TEXT("log-level", log_level);
     TEXT("long", long_);
     REAL("ratio", ratio);
+    for (i = 0; i < APP_CONFIG.route_count; ++i) {
+        for (k = 0; k < APP_CONFIG.route[i].hosts_count; ++k) {
+            printf("route.%u.hosts.%u=%s\n", i, k, APP_CONFIG.route[i].hosts[k]);
+        }
+        printf("route.%u.path=%s\n", i, APP_CONFIG.route[i].path);
+        for (k = 0; k < APP_CONFIG.route[i].rule_count; ++k) {
+            printf("route.%u.rule.%u.allow=%s\n", i, k,
+                   APP_CONFIG.route[i].rule[k].allow);
+        }
+        printf("route.%u.tls.on=%d\n", i, APP_CONFIG.route[i].tls.on);
+        printf("route.%u.weight=%ld\n", i, (long)APP_CONFIG.route[i].weight);
+    }
+    INT("route.count", route_count);
     TEXT("secret", secret);
     INT("server.low", server.low);
     INT("server.none.count", server.none_count);
@@ -48,6 +61,28 @@ static const char* const keys[] = {"class",
                                    "log-level",
                                    "long",
                                    "ratio",
+                                   "route.0.hosts.0",
+                                   "route.0.hosts.1",
+                                   "route.0.path",
+                                   "route.0.rule.0.allow",
+                                   "route.0.rule.1.allow",
+                                   "route.0.tls.on",
+                                   "route.0.weight",
+                                   "route.1.hosts.0",
+                                   "route.1.hosts.1",
+                                   "route.1.path",
+                                   "route.1.rule.0.allow",
+                                   "route.1.rule.1.allow",
+                                   "route.1.tls.on",
+                                   "route.1.weight",
+                                   "route.2.hosts.0",
+                                   "route.2.hosts.1",
+                                   "route.2.path",
+                                   "route.2.rule.0.allow",
+                                   "route.2.rule.1.allow",
+                                   "route.2.tls.on",
+                                   "route.2.weight",
+                                   "route.count",
                                    "secret",
                                    "server.low",
                                    "server.none.count",

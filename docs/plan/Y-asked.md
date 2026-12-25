@@ -354,7 +354,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **status**: open
 * **decided**:
   * D-279. The form: `struct { const char* host; app_int port; } up[2]; unsigned up_count;`, the initialiser an element in braces each, `2u` after it. Structs without a tag, as every table of this target is.
-  * **All elements have the same members of the same types**, else the build is refused, exit 2, at the first key that differs: `the tables of this array differ here, and a C array has one struct; --defaults writes every member, or --target c-baked writes them as they are`. A struct with a zero where a value was not given would say something that the sources do not.
+  * **All elements have the same members of the same types**, else the build is refused, exit 2, at the first key that differs: `the tables of this array differ here, and a C array has one struct; --include defaults writes every member, or --target c-baked writes them as they are`. A struct with a zero where a value was not given would say something that the sources do not.
   * A list of values in the elements has the same length in each, and so has an array of tables in them, at any depth; the same refusal otherwise. The longest of them as the size, with a count beside it, is not done: it needs every element read before the first is declared, and `c-baked` is there.
   * An **empty** array of tables is refused: `an empty array of tables has no plain C form: nothing says what its struct has; --target c-baked writes it`. Since 2.7.0 it is refused with the words of a full one (`CG_NO_LIST` in `tools/gen/cgen.c`); this card gives it its own.
   * An array with a null in it, one of arrays and one of scalars and tables keep today's refusal, whose text now is `an array of arrays, or with a null in it, has no plain C form; --target c-baked writes it`.
@@ -365,7 +365,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
   * Rejected: a union of all members, with a flag for each (a program would have to test it before every read); pointers to a struct for each element (another relocation in flash).
 * **files**: `tools/gen/cgen.c`, `tests/gen_build/c.cmake`, `tests/gen_build/c.schema.json`, `tests/gen_build/c.toml`, `tests/gen_build/c_values.c`; last `docs/Tools.md`, `docs/Guide.md`, `docs/decisions/D-279.md`, `CHANGELOG.md`.
 * **steps**:
-  1. The test of the empty one, in `tests/gen_build/c.cmake`, with a schema whose `s` is a list of tables: source `{"s": []}`, and no source with `--defaults`. The first stands there since 2.7.0 (`no_tables`) and gets the new words.
+  1. The test of the empty one, in `tests/gen_build/c.cmake`, with a schema whose `s` is a list of tables: source `{"s": []}`, and no source with `--include defaults`. The first stands there since 2.7.0 (`no_tables`) and gets the new words.
   2. `made(tables ...)`, which wants the refusal, wants the file; `c.toml` gets an array of three tables with a text, an integer, a table and a list in each, and one with an array of tables in it; `c_values.c` compares each value and count.
   3. The refusals: a member missing in the second element; an integer against a text; lists of two lengths; arrays of two lengths; a null; eleven elements that differ in the last, for `s.10` sorts before `s.2`.
   4. Two members of an element that make one C name, refused as today.

@@ -1346,8 +1346,9 @@ The order and its reasons are in [Layout](plan/Layout.md).
 * ⬜ **Lists in the structs that `gen` writes**: C++
   ([Y-59a](plan/Y-asked.md#y-59a)), Rust and Python
   ([Y-59b](plan/Y-asked.md#y-59b)).
-* ⬜ **Arrays of tables in `gen`**: from `gen build --target c`
-  ([Y-60](plan/Y-asked.md#y-60)), in the draft of `gen schema --from`
+* ✅ **Arrays of tables from `gen build --target c`**
+  ([Y-60](plan/Y-asked.md#y-60)).
+* ⬜ **Arrays of tables in the draft of `gen schema --from`**
   ([Y-61](plan/Y-asked.md#y-61)).
 * ⬜ **Whole libraries compared** ([P-18a](plan/P-measured.md#p-18a),
   [P-18b](plan/P-measured.md#p-18b)).

@@ -861,7 +861,11 @@ parser (D-208):
   `.` become `_`, a word C or C++ keeps gets a `_` after it, and a list is an
   array with `<name>_count` beside it. A comment says where each value came
   from. Integers are `long`, and `long long` with `--int64`, without which one
-  past 32 bits is refused. An array of tables has no form here.
+  past 32 bits is refused. An array of tables is an array of structs with its
+  count, `APP_CONFIG.upstream[1].host`, where every table has the same members,
+  types and lengths; else it is refused at the first key that differs, and
+  `--include defaults` fills the members that have a default (D-279). An empty
+  one, an array of arrays and one with a null in it have no form here.
 - `--target c-baked --out app_config.c` writes one file of constant tables, which
   `cf_baked.h` reads; the program links `configforge_baked`.
 - `--symbol <name>` is what the C names begin with: `app` for the first,

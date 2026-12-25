@@ -1,4 +1,5 @@
 {"type": "object", "additionalProperties": false, "properties": {
+  "route": {"type": "object", "additionalProperties": true},
   "class": {"type": "string"},
   "log-level": {"type": "string"},
   "server": {"additionalProperties": false, "properties": {
