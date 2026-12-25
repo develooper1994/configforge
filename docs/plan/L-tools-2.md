@@ -810,7 +810,7 @@ section at its end).
 * **needs**: L-34
 * **size**: small
 * **version**: 2.7.0
-* **status**: open
+* **status**: done (02d17edf)
 * **decided**: D-273.
 * **files**: `cmake/ConfigForgeOptions.cmake`, `cmake/ConfigForgeProfile.cmake`, `cmake/profiles/`, `lib/config/src/core/members.c`, `lib/config/src/core/define.c`
 * **steps**:

@@ -568,7 +568,7 @@ of a card's CI.
 | 263 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
 | 264 | [F-9](plan/F-files.md#f-9) A managed file made 0600 when it takes a sensitive key | 2.3.0 | small | nothing | done (cb1a85a5) |
 | 265 | [L-33](plan/L-tools-2.md#l-33) The size that 2.2.0 added, taken back where nobody uses it | 2.4.0 | medium | nothing | done (1ba0fb12) |
-| 266 | [L-36](plan/L-tools-2.md#l-36) A build without the contract of a list's tables: `CF_WITH_MEMBERS` | 2.7.0 | small | [L-34](plan/L-tools-2.md#l-34) | open |
+| 266 | [L-36](plan/L-tools-2.md#l-36) A build without the contract of a list's tables: `CF_WITH_MEMBERS` | 2.7.0 | small | [L-34](plan/L-tools-2.md#l-34) | done (02d17edf) |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
