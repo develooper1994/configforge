@@ -185,6 +185,7 @@ cfi_source_is_overrides_write
 cfi_source_overrides_format
 cfi_store_write_how
 cfi_table_length
+cfi_text_format_name
 cfi_window_failed
 cfi_window_mark
 cfi_window_open

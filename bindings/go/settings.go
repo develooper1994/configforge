@@ -208,7 +208,7 @@ type field struct {
 	dflt     *string // the default tag
 	min, max string
 	oneof    []string
-	format   int // a cf_text_format
+	format   int   // a cf_text_format
 	tables   *plan // of a slice of structs, with keys from the element on
 }
 
