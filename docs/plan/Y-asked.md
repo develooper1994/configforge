@@ -317,7 +317,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: the card before it, the C++ half, landed (named in words, so that `ready.py` can pass before it is)
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (54aabb98)
 * **decided**:
   * D-278. After Y-59a, whose shape of the tables (`cx_model`) both writers use.
   * **Rust.** `Settings` stays flat. A list of values is `pub tags: Vec<String> = "tags" => vec![],`, a list of tables `pub srv_up: Vec<SrvUp> = "srv.up" => vec![],`, with `SrvUp` in a `settings!` of its own before it. In `SrvUp` a field has no key, since a table in a list has no whole one (`within`, `bindings/rust/src/settings.rs:699`): a member is written when its key's segment is its own Rust name, `r#` for a reserved word. `tls.key` is a field `tls` of a struct `SrvUpTls` with `key` in it.
