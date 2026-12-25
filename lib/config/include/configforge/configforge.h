@@ -1326,7 +1326,9 @@ CF_NODISCARD CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_
    segment or that is taken, no function, or another flag.
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_decoder(cf_builder* b, const char* name, cf_decode_fn fn, void* user, unsigned flags);
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_decoder(cf_builder* b, const char* name,
+                                                 cf_decode_fn fn, void* user,
+                                                 unsigned flags);
 
 /* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
    digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`

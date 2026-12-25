@@ -8,6 +8,7 @@
 # Doctor (C-8b): parse refuses the report if its arena cannot hold the misread entries.
 # K-9j: test_oom_paths.c:oom_builder_again gives the builder's source again after each refusal; oom_add_candidate sweeps cf_ks_add_candidate (internal).
 cf_builder_create|test_oom_paths.c:test_builder_document
+cf_builder_decoder|test_oom_paths.c:test_builder_file
 cf_builder_open|test_oom_paths.c:test_builder_document
 cf_builder_relation|test_oom_paths.c:test_builder_document
 cf_builder_pattern_budget|-|it allocates nothing
