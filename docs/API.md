@@ -2344,7 +2344,7 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1769).
+Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1771).
 
 The fingerprint of `ks` under these definitions (cf_fingerprint): as
 cf_ks_digest, except that a key defined CF_SENSITIVE enters by its
@@ -2359,7 +2359,7 @@ CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1670), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1683), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1699).
+Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1672), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1685), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1701).
 
 ```c
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf, size_t cap);
@@ -2367,7 +2367,7 @@ CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace*
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1776).
+Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1778).
 
 The fingerprint of `ks` as text, of the kind `ds` was given
 (cf_builder_fingerprint; FNV-1a when `ds` is NULL). With a function of
@@ -2378,7 +2378,7 @@ CF_API cf_u64 cf_fingerprint_seed(void);
 CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char* type, const char* text, size_t n);
 ```
 
-Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1624), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1630).
+Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1626), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1632).
 
 The fingerprint a step at a time, for a reader that holds keys as text -
 Doctor, recomputing a report's - and not as a key space: start from the
@@ -2403,7 +2403,7 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1565).
+Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1567).
 
 Nearest defined key by edit distance, or NULL when nothing is close.
 This is what turns "unknown key server.pot" into "did you mean
@@ -3993,7 +3993,7 @@ D-277); a build without CF_WITH_MEMBERS refuses it.
 CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L821).
+Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L822).
 
 The struct from the command line, the environment and the defaults, the
 sources of cf_app; a key the table does not have is refused. For files and
@@ -4005,7 +4005,7 @@ with `err` set, otherwise.
 CF_API cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields, size_t count, size_t each);
 ```
 
-Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L491).
+Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L492).
 
 A definition for each field. CF_FALSE for an entry that contradicts itself -
 a range its member cannot hold, a default with no name - which
@@ -4016,7 +4016,7 @@ Guarantee: basic. The fields before the wrong one are defined.
 CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L807).
+Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L808).
 
 Each field from a configuration.
 Guarantee: strong. `out` is written only when every field was read; CF_FALSE,

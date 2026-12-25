@@ -1682,14 +1682,15 @@ static const char* gen_name_of(const gen_name* names, size_t n, size_t index) {
    in what is said of it. */
 static void cx_said(const cx_model* m, size_t index, char* out) {
     if (index < m->n) {
-        strcpy(out, m->keys[index].def->key);
+        (void)cf_fmt(out, CF_KEY_MAX, "%s", m->keys[index].def->key);
     } else if (index < m->n + m->lists_n) {
         const cx_list* li = &m->lists[index - m->n];
 
         memcpy(out, li->key, li->n);
         out[li->n] = '\0';
     } else if (index < m->n + m->lists_n + m->tables_n) {
-        strcpy(out, m->tables[index - m->n - m->lists_n].first_key);
+        (void)cf_fmt(out, CF_KEY_MAX, "%s",
+                     m->tables[index - m->n - m->lists_n].first_key);
     } else {
         gt_said(&m->tree.nodes[index - m->n - m->lists_n - m->tables_n], out);
     }
@@ -1741,7 +1742,7 @@ static int cx_distinct(const cx_model* m) {
     char        shared[GEN_NAME_MAX];
     const char* name  = NULL;
     size_t      room  = m->n + m->lists_n + m->tables_n + m->tree.n;
-    gen_name*   names = (gen_name*)calloc(room > 0 ? room : 1, sizeof *names);
+    gen_name*   names = (gen_name*)calloc(room + 1u, sizeof *names);
 
     if (names == NULL) {
         fputs("gen: cannot start\n", stderr);
@@ -1780,7 +1781,7 @@ static int cx_distinct(const cx_model* m) {
         char a[CF_KEY_MAX];
         char b[CF_KEY_MAX];
 
-        strcpy(shared, name);
+        (void)cf_fmt(shared, sizeof shared, "%s", name);
         cx_said(m, first, a);
         cx_said(m, second, b);
         return cx_clash(m, a, b, shared);
@@ -2437,7 +2438,7 @@ static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
 
         k->def   = cf_defset_at(ds, i);
         k->outer = CX_TOP;
-        if (gen_named(k->def->key)) {
+        if (gen_named(k->def->key) || rs_type(k->def->type) == NULL) {
             k->skip = 2;
         } else if (strchr(k->def->key, '*') != NULL) {
             gt_node* root;
@@ -2447,8 +2448,6 @@ static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
             root        = &tree->nodes[k->outer];
             root->named = CF_TRUE; /* its field has its whole key beside it */
             gen_ident(root->field, root->key, root->n, lang);
-        } else if (rs_type(k->def->type) == NULL) {
-            k->skip = 2;
         } else {
             k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1 : 0;
         }
@@ -2472,7 +2471,7 @@ static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
 static void rs_said(const rs_key* keys, size_t n, const gt_tree* tree, size_t index,
                     char* out) {
     if (index < n) {
-        strcpy(out, keys[index].def->key);
+        (void)cf_fmt(out, CF_KEY_MAX, "%s", keys[index].def->key);
     } else {
         gt_said(&tree->nodes[index - n], out);
     }
@@ -2487,7 +2486,7 @@ static int rs_distinct(const rs_key* keys, size_t n, const gt_tree* tree,
     char      shared[GEN_NAME_MAX];
     char      a[CF_KEY_MAX];
     char      b[CF_KEY_MAX];
-    gen_name* names = (gen_name*)calloc(room > 0u ? room : 1u, sizeof *names);
+    gen_name* names = (gen_name*)calloc(room + 1u, sizeof *names);
 
     if (names == NULL) {
         fputs("gen: cannot start\n", stderr);
@@ -2514,8 +2513,9 @@ static int rs_distinct(const rs_key* keys, size_t n, const gt_tree* tree,
         }
         if (gen_first_pair(names, used, &first, &second)) {
             /* The field where that is it, though the constant is as well. */
-            strcpy(shared,
-                   (first < n) ? keys[first].field : gen_name_of(names, used, first));
+            (void)cf_fmt(shared, sizeof shared, "%s",
+                         (first < n) ? keys[first].field
+                                     : gen_name_of(names, used, first));
         }
     }
     free(names);
@@ -4201,7 +4201,11 @@ static sd_key* sd_note(sd_walk* w, sd_shape shape, cf_type type, const char* why
         }
     }
     k = (sd_key*)cf_arena_calloc(w->ar, sizeof *k);
-    if (k == NULL || (k->key = cf_arena_dup(w->ar, w->path, w->plen)) == NULL) {
+    if (k == NULL) {
+        return NULL;
+    }
+    k->key = cf_arena_dup(w->ar, w->path, w->plen);
+    if (k->key == NULL) {
         return NULL;
     }
     k->keylen = w->plen;

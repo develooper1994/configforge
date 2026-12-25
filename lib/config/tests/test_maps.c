@@ -363,7 +363,7 @@ static void test_mistyped_secret(void) {
         cf_builder* b = cf_build(NULL);
         cf_pair     v;
         cf_config*  c;
-        char        why[1024];
+        static char why[1024];
 
         v.key   = keys[k];
         v.value = "hunter2";

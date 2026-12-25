@@ -1463,6 +1463,7 @@ static size_t spelt_distance(const char* def, const char* key, size_t n,
     size_t len = 0u;
     size_t i   = 0u;
 
+    as[0] = '\0';
     while (def[i] != '\0') {
         const size_t  to   = strcspn(&def[i], ".");
         const size_t  have = (at < n) ? strcspn(&key[at], ".") : 0u;
@@ -1470,7 +1471,8 @@ static size_t spelt_distance(const char* def, const char* key, size_t n,
         const cf_bool any  = ((def[i] == '*') || (def[i] == '<')) ? CF_TRUE : CF_FALSE;
         const size_t  add  = any ? end : to;
 
-        if ((any && (end == 0u)) || ((len + add + 2u) > sizeof as)) {
+        if ((any && (end == 0u)) || (len > (sizeof as - 2u)) ||
+            (add > (sizeof as - 2u - len))) {
             break;
         }
         if (len != 0u) {

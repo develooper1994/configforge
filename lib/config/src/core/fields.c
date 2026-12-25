@@ -367,8 +367,9 @@ static const char* field_in_table(const cf_field_table* t, size_t i, size_t whol
     const char* why = field_more(t->fields, t->count, t->each, i, f, m);
 
     if (why != NULL) {
-        /* said */
-    } else if (f->kind == CF_FIELD_KIND_TABLES) {
+        return why;
+    }
+    if (f->kind == CF_FIELD_KIND_TABLES) {
         why = "a list of structs inside another";
     } else if (f->key == NULL) {
         why = "a field of its table has no key";
