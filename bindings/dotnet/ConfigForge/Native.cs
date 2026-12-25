@@ -93,6 +93,13 @@ internal static partial class Native
                                                 IntPtr format, uint flags);
 
     [LibraryImport(Library)]
+    internal static unsafe partial void cf_file_source_options_init_sized(NativeFileOptions* o, nuint size);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_builder_file_with(IntPtr b, IntPtr name, int rank, IntPtr path,
+                                                            NativeFileOptions* o);
+
+    [LibraryImport(Library)]
     internal static partial int cf_builder_memory(IntPtr b, IntPtr name, int rank, IntPtr pairs,
                                                   nuint count);
 
@@ -339,6 +346,27 @@ internal struct NativeDefHead
     internal int HasRange;
     internal long Low;
     internal long High;
+}
+
+/// <summary>cf_file_source_options.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeFileOptions
+{
+    internal nuint Size;
+    internal IntPtr Format;
+    internal uint Flags;
+    internal uint Extensions;
+    internal nuint MaxDepth;
+    internal IntPtr Root;
+    internal IntPtr Loader;
+    internal nuint ExprMaxOps;
+    internal int Writable;
+    internal IntPtr Lock;
+    internal CULong WaitMs;
+    internal uint WriteAttempts;
+    internal uint ReadAttempts;
+    internal IntPtr Part;
+    internal IntPtr Under;
 }
 
 /// <summary>cf_number_options.</summary>

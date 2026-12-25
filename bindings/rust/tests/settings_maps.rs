@@ -123,3 +123,23 @@ fn one_struct_under_two_keys() {
         .unwrap();
     assert_eq!(e.key, "d.name");
 }
+
+#[test]
+fn a_part_of_a_file_under_a_key() {
+    let path = std::env::temp_dir().join(format!("cf_part_{}.toml", std::process::id()));
+    std::fs::write(
+        &path,
+        "[tool.Other]\nA = 1\n[tool.app]\nname = \"x\"\nmax = 2\n",
+    )
+    .unwrap();
+    let from = |part| {
+        let b = Path::define_under(Builder::new(), "c");
+        let at = path.to_str().unwrap();
+        b.file_part("f", rank::USER_FILE, at, Some(part), Some("c"), 0)
+            .create()
+    };
+    let cfg = from("tool.app").unwrap();
+    assert_eq!(Path::read_under(&cfg, "c").unwrap().max, 2);
+    assert!(from("tool.app.max").is_err());
+    std::fs::remove_file(&path).unwrap();
+}

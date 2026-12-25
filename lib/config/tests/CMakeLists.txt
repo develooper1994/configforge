@@ -135,7 +135,8 @@ set(CF_UNIT_TESTS
     test_serve
     test_misreads
     test_stream_file
-    test_fold)
+    test_fold
+    test_part)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")

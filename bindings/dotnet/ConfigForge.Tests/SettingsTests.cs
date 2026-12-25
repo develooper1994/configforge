@@ -345,6 +345,25 @@ public class SettingsTests
     }
 
     [Fact]
+    public void APartOfAFile()
+    {
+        string path = System.IO.Path.GetTempFileName();
+        System.IO.File.WriteAllText(path, "[tool.Other]\nA = 1\n[tool.app]\nname = \"x\"\n");
+        try
+        {
+            using Config cfg = new Builder().FilePart("f", Rank.UserFile, path, "tool.app", "c")
+                .Define<Path>("c").Create();
+            Assert.Equal(new Path("x"), cfg.Read<Path>("c"));
+            Assert.Throws<ConfigForgeException>(
+                () => new Builder().FilePart("f", Rank.UserFile, path, "tool.app.name").Create());
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void UnderAKey()
     {
         using Config cfg = With(("cache.a.name", "x"), ("cache.b.name", "y"), ("cache.b.max", "3"))

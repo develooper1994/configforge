@@ -26,6 +26,7 @@ from ctypes import (
     c_size_t,
     c_uint,
     c_uint64,
+    c_ulong,
     c_void_p,
 )
 
@@ -366,6 +367,22 @@ class cf_number_options(Structure):
                 ("underflow", c_int), ("nonfinite", c_int),
                 ("overflow", c_int)]
 
+
+class cf_file_source_options(Structure):
+    _fields_ = [("size", c_size_t), ("format", c_char_p), ("flags", c_uint),
+                ("extensions", c_uint), ("max_depth", c_size_t), ("root", c_char_p),
+                ("loader", c_void_p), ("expr_max_ops", c_size_t), ("writable", c_int),
+                ("lock", c_void_p), ("wait_ms", c_ulong), ("write_attempts", c_uint),
+                ("read_attempts", c_uint), ("part", c_char_p), ("under", c_char_p)]
+
+
+# The init leaves the size the library knows, so a later member that an older
+# library does not have is seen by it.
+_declare("cf_file_source_options_init_sized", None, POINTER(cf_file_source_options),
+         c_size_t, optional=True)
+_declare("cf_builder_file_with", c_int, B, c_char_p, c_int, c_char_p,
+         POINTER(cf_file_source_options), optional=True)
+HAVE_FILE_SIZED = hasattr(lib, "cf_file_source_options_init_sized")
 
 # Present from the library that keeps a number's text (K-10a, D-241).
 _declare("cf_number_options_init", None, POINTER(cf_number_options), optional=True)

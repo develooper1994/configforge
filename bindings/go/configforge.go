@@ -25,6 +25,12 @@ package configforge
 //     p[i].key = k;
 //     p[i].value = v;
 // }
+// static void cfgo_file_options(cf_file_source_options* o) { cf_file_source_options_init(o); }
+// /* By value: Go's pointer rules let no Go memory with C pointers in it be passed. */
+// static void cfgo_file_with(cf_builder* b, const char* name, int rank, const char* path,
+//                            cf_file_source_options o) {
+//     (void)cf_builder_file_with(b, name, rank, path, &o);
+// }
 // static cf_error* cfgo_error(void) {
 //     cf_error* e = (cf_error*)calloc(1, sizeof(cf_error));
 //     if (e != NULL) e->size = sizeof(cf_error);
@@ -243,6 +249,29 @@ func (b *Builder) File(name string, rank int, path string, opts ...FileOption) *
 	if h := b.live(); h != nil {
 		C.cf_builder_file(h, b.text(name), C.int(rank), b.text(path), nil, flags)
 	}
+	return b
+}
+
+// FilePart is the table part of a file, "tool.myapp", as if it were the file,
+// with every key of it under the key under; "" for either is none. The names
+// outside the part need not be keys, and a file without it has none.
+func (b *Builder) FilePart(name string, rank int, path, part, under string, opts ...FileOption) *Builder {
+	h := b.live()
+	if h == nil {
+		return b
+	}
+	var o C.cf_file_source_options
+	C.cfgo_file_options(&o)
+	for _, f := range opts {
+		o.flags |= C.uint(f)
+	}
+	if part != "" {
+		o.part = b.text(part)
+	}
+	if under != "" {
+		o.under = b.text(under)
+	}
+	C.cfgo_file_with(h, b.text(name), C.int(rank), b.text(path), o)
 	return b
 }
 

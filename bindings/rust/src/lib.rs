@@ -881,6 +881,36 @@ impl Builder {
         self
     }
 
+    /// The table `part` of a file (`tool.myapp`), as if it were the file, with
+    /// every key of it under the key `under`. The names outside the part need
+    /// not be keys, and a file without it has none.
+    pub fn file_part(
+        mut self,
+        name: &str,
+        rank: i32,
+        path: &str,
+        part: Option<&str>,
+        under: Option<&str>,
+        flags: u32,
+    ) -> Builder {
+        let (n, p) = (self.keep.s(name), self.keep.s(path));
+        let part = part.map_or(ptr::null(), |t| self.keep.s(t));
+        let under = under.map_or(ptr::null(), |t| self.keep.s(t));
+        let mut o = std::mem::MaybeUninit::<sys::cf_file_source_options>::uninit();
+        unsafe {
+            sys::cf_file_source_options_init_sized(
+                o.as_mut_ptr(),
+                std::mem::size_of::<sys::cf_file_source_options>(),
+            );
+            let o = &mut *o.as_mut_ptr();
+            o.flags = flags;
+            o.part = part;
+            o.under = under;
+            sys::cf_builder_file_with(self.b, n, rank, p, o);
+        }
+        self
+    }
+
     /// A drop-in directory: every file in byte order, at one rank.
     pub fn dir(mut self, name: &str, rank: i32, path: &str, flags: u32) -> Builder {
         let (n, p) = (self.keep.s(name), self.keep.s(path));

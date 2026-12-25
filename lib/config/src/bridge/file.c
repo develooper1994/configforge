@@ -141,6 +141,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     cf_flatten flat;
 #if CF_WITH_INCLUDE
     cfi_include* inc = NULL;
+    cfi_part     part;
 #endif
     cf_bool ok;
 
@@ -155,6 +156,16 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if (((codec->caps & CF_CODEC_TYPED) == 0u) && (s->ref != NULL)) {
         cf_flatten_lists(&flat, (const cf_defset*)s->ref); /* the definitions decide */
     }
+    if ((io != NULL) && (io->under != NULL) && !cfi_flatten_under(&flat, io->under)) {
+        return cf_error_set(err, CF_E_KEY, NULL, path,
+                            "'%s': no key can be under '%s', it is too long", path,
+                            io->under);
+    }
+#if CF_WITH_INCLUDE
+    if ((io != NULL) && (io->part != NULL)) {
+        cfi_flatten_part(&flat, &part, io->part);
+    }
+#endif
     if ((io != NULL) && (io->folding != NULL) &&
         !cfi_flatten_fold(&flat, io->folding)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
@@ -1504,6 +1515,15 @@ void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max
         st->inc.expr_max_ops = expr_max_ops;
         st->inc.root         = root;
         st->inc.loader       = loader;
+    }
+}
+
+void cfi_source_file_part(const cf_source* s, const char* part, const char* under) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->inc.part  = part;
+        st->inc.under = under;
     }
 }
 

@@ -117,6 +117,10 @@ typedef struct cf_flatten {
 
     /* CF_FOLD_NAMES (D-271): NULL, the default, takes a name as it is. */
     struct cfi_fold* fold;
+
+    /* The table of the document that is read alone (D-293); NULL, the default,
+       reads the document. */
+    struct cfi_part* part;
 } cf_flatten;
 
 #if CF_INTERNAL_API
@@ -157,6 +161,34 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
    and no other than that: the refusal says both and where they are. */
 cf_bool cfi_flatten_fold(cf_flatten* f, cf_arena* work);
 cf_bool cfi_flatten_folded(cf_flatten* f, const char* path, cf_error* err);
+
+/* Every key of what is read next is under `key` (D-293). False: it is longer than a
+   key may be here. */
+cf_bool cfi_flatten_under(cf_flatten* f, const char* key);
+
+/* Only the table `name` of what is read next is read, as if it were the document:
+   the names of the tables on the way to it, as the document writes them, with a dot
+   between, CF_MAX_DEPTH at most (D-293). A document without it has no keys. Borrowed,
+   as `p` is, which holds the state; the verdict after the read says that the document
+   has something else than a table there. */
+typedef struct cfi_part {
+    cf_doc_sink        sink;
+    const cf_doc_sink* up;
+    const char*        name;
+    size_t             n;
+    size_t   at[CF_FLATTEN_MAX_DEPTH + 1]; /* how much of name the open tables are */
+    size_t   ways;                         /* the open tables on the way to it */
+    size_t   in;                           /* the open ones in it */
+    size_t   skipped;                      /* and in another */
+    cf_bool  refused;
+    unsigned line;
+    unsigned col;
+} cfi_part;
+#if CF_WITH_INCLUDE
+void    cfi_flatten_part(cf_flatten* f, cfi_part* p, const char* name);
+cf_bool cfi_part_verdict(const cfi_part* p, cf_bool ok, const char* path,
+                         cf_error* err);
+#endif
 
 /* The internal ConfigForge reader adjusts TOML replay precedence. */
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,

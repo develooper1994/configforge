@@ -186,6 +186,24 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    /// <summary>The table <paramref name="part"/> of a file, <c>tool.myapp</c>, as if
+    /// it were the file, with every key of it under <paramref name="under"/>; null
+    /// for either is none. The names outside the part need not be keys, and a file
+    /// without it has none.</summary>
+    public unsafe Builder FilePart(string name, int rank, string path, string? part,
+                                   string? under = null, FileFlags flags = FileFlags.None)
+    {
+        BuilderHandle h = Live();
+        NativeFileOptions o = default;
+        Native.cf_file_source_options_init_sized(&o, (nuint)sizeof(NativeFileOptions));
+        o.Flags = (uint)flags;
+        o.Part = part is null ? IntPtr.Zero : h.Pins.Text(part);
+        o.Under = under is null ? IntPtr.Zero : h.Pins.Text(under);
+        _ = Native.cf_builder_file_with(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                        h.Pins.Text(path), &o);
+        return this;
+    }
+
     /// <summary>Values the program holds, as a source: each written as the
     /// text a file would hold, and typed by the definitions.</summary>
     public Builder Memory(string name, int rank, IReadOnlyDictionary<string, object> values)

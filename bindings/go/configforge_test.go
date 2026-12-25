@@ -358,3 +358,22 @@ func TestConcurrent(t *testing.T) {
 	cfg.Close()
 	wg.Wait()
 }
+
+func TestFilePart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f.toml")
+	if err := os.WriteFile(path, []byte("[tool.Other]\nA = 1\n[tool.app]\nsize = 9\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := New().FilePart("f", RankUserFile, path, "tool.app", "cache").
+		FilePart("g", RankUserFile, path, "tool.none", "", Optional).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if n, err := cfg.Int("cache.size"); err != nil || n != 9 {
+		t.Fatal(n, err)
+	}
+	if _, err := New().FilePart("f", RankUserFile, path, "tool.app.size", "").Create(); err == nil {
+		t.Fatal("a value is no part")
+	}
+}

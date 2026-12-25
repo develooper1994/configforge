@@ -281,7 +281,17 @@ typedef struct cf_include_loader {
                  a file that another writer keeps changing, before CF_E_BUSY;
                  0, the default, is 3.
      read_attempts: (2.3) how many reads in all are made of a file that changes
-                 while it is read; 0, the default, is 3. */
+                 while it is read; 0, the default, is 3.
+     part:       (2.9) the one table of the file that is read, as if it were the
+                 file: "tool.myapp" for [tool.myapp] of a file that programs
+                 share, each name as the file writes it. The names outside it
+                 need not be keys. A file without it has no keys; one with a
+                 value or an array there is refused. NULL, the default: all of
+                 the file. A build without CF_WITH_INCLUDE has only that.
+     under:      (2.9) the key that every key of the file is under: "cache"
+                 makes `size` cache.size. NULL, the default: none. A reference
+                 in the file names a whole key as in any other. Neither goes with
+                 `writable` (D-293). */
 typedef struct cf_file_source_options {
     size_t                   size;
     const char*              format;
@@ -296,6 +306,8 @@ typedef struct cf_file_source_options {
     unsigned long            wait_ms;
     unsigned                 write_attempts;
     unsigned                 read_attempts;
+    const char*              part;
+    const char*              under;
 } cf_file_source_options;
 
 /* The legacy function symbol initializes only the original 2.1 fields.

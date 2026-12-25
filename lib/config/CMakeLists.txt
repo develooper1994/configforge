@@ -55,6 +55,7 @@ cf_component(
   src/diag/serve.c
   src/bridge/flatten.c
   src/bridge/include.c
+  src/bridge/part.c
   src/bridge/expr.c
   src/bridge/image.c
   src/bridge/image_share.c

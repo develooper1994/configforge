@@ -54,6 +54,14 @@ int main() {
                 .create();
         check(!bad.valid(), "a name that is no extension is refused");
     }
+    {
+        check(spill("cf_wi_part.toml", "[a.B]\nC = 1\n[a.me]\nport = 7\n"), "wrote it");
+        cf::Config part =
+            cf::Builder()
+                .filePart("app", CF_RANK_USER_FILE, "cf_wi_part.toml", "a.me", "it")
+                .create();
+        check(part.get<int>("it.port", 0) == 7, "a part, under a key");
+    }
     return cf_test_done();
 }
 #else

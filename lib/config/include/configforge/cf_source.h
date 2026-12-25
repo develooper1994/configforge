@@ -378,6 +378,8 @@ typedef struct cfi_include_opts {
     size_t                           nunpackers;
     cf_arena*                        folding; /* CF_FOLD_NAMES: where the names are kept
                                                  while they are read; NULL: off */
+    const char* part;  /* the table of the document that is read; NULL: all of it */
+    const char* under; /* the key that every key is under; NULL: none (D-293) */
 } cfi_include_opts;
 
 typedef struct cfi_include cfi_include;
@@ -414,6 +416,10 @@ cf_bool cfi_path_is_cfx(const char* path);
 cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
                            const struct cf_unpacker* const* list, size_t n,
                            cf_arena* ar);
+
+/* Internal: the part of its file that a source reads, and the key that all of it is
+   under (D-293); NULL for none, both borrowed. */
+void cfi_source_file_part(const cf_source* s, const char* part, const char* under);
 
 /* Internal: turns include and import on for a file or document source made
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth

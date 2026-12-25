@@ -719,6 +719,10 @@ static void builder_include(cf_builder* b, const cf_file_source_options* o,
     const cf_source*         s;
     const cf_include_loader* loader = NULL;
 
+    if ((b->nsources != 0u) && ((o->part != NULL) || (o->under != NULL))) {
+        cfi_source_file_part(&b->sources[b->nsources - 1u], builder_dup(b, o->part),
+                             builder_dup(b, o->under));
+    }
     if (((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) == 0u) ||
         (b->nsources == 0u)) {
         return;
@@ -839,6 +843,12 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
                              "an overrides file cannot use include, import or expr");
             builder_fail(b, &e);
         }
+        if ((ready != CF_FALSE) && ((o->part != NULL) || (o->under != NULL))) {
+            cf_error e = CF_ERROR_INIT;
+            ready = cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                                 "an overrides file is read whole, with its own keys");
+            builder_fail(b, &e);
+        }
     }
     if (ready == CF_FALSE) {
         return CF_FALSE;
@@ -905,6 +915,26 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
                                                        : CF_EXT_REF);
 }
 
+/* Whether `part` is one name or more, none empty, no more than a document nests. */
+static cf_bool builder_part_ok(const char* part) {
+    size_t  names = 1u;
+    size_t  n     = 0u; /* of the name so far */
+    size_t  i;
+    cf_bool ok = CF_TRUE;
+
+    for (i = 0u; (part[i] != '\0') && ok; ++i) {
+        if (part[i] != '.') {
+            ++n;
+        } else {
+            ok = (n != 0u) ? CF_TRUE : CF_FALSE;
+            n  = 0u;
+            ++names;
+        }
+    }
+    return (ok && (n != 0u) && (names <= (size_t)CF_FLATTEN_MAX_DEPTH)) ? CF_TRUE
+                                                                        : CF_FALSE;
+}
+
 /* The options a caller's struct holds, member by member as far as its size
    reaches (D-51), over the defaults. */
 static cf_bool builder_options(cf_builder* b, const char* path,
@@ -958,6 +988,12 @@ static cf_bool builder_options(cf_builder* b, const char* path,
         offsetof(cf_file_source_options, read_attempts) + sizeof in->read_attempts) {
         use->read_attempts = in->read_attempts;
     }
+    if (in->size >= offsetof(cf_file_source_options, under)) {
+        use->part = in->part;
+    }
+    if (in->size >= offsetof(cf_file_source_options, under) + sizeof in->under) {
+        use->under = in->under;
+    }
     if ((use->extensions & CF_EXT_REF) == 0u) {
         (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
                            "extensions: references cannot be turned off yet");
@@ -982,6 +1018,21 @@ static cf_bool builder_options(cf_builder* b, const char* path,
             &e, CF_E_DEFINITION, NULL, path,
             "the lock cannot be taken and given back: a cf_locker has both "
             "functions");
+    } else if ((use->part != NULL) && !builder_part_ok(use->part)) {
+        (void)cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                           "'%s' is not the names of tables with a dot between them, "
+                           "%u at most",
+                           use->part, (unsigned)CF_FLATTEN_MAX_DEPTH);
+#if !CF_WITH_INCLUDE
+    } else if (use->part != NULL) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                           "a part of '%s' is asked for, and this build was compiled "
+                           "without CF_WITH_INCLUDE",
+                           path);
+#endif
+    } else if ((use->under != NULL) && !cf_key_valid(use->under, strlen(use->under))) {
+        (void)cf_error_set(&e, CF_E_KEY, NULL, path, "'%s' is not a valid key",
+                           use->under);
     } else {
         return CF_TRUE;
     }

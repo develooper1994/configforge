@@ -1139,6 +1139,24 @@ class Builder {
         return *this;
     }
 
+    /* The table `part` of a file, "tool.myapp", as if it were the file, and
+       every key of it under `under`; 0 for either is none (2.9, D-293). */
+    Builder& filePart(const char* name, int rank, const char* path, const char* part,
+                      const char* under = 0, unsigned flags = 0,
+                      const char* format = 0) {
+        if (b_) {
+            cf_file_source_options o;
+
+            cf_file_source_options_init(&o);
+            o.format = format;
+            o.flags  = flags;
+            o.part   = part;
+            o.under  = under;
+            (void)cf_builder_file_with(b_, name, rank, path, &o);
+        }
+        return *this;
+    }
+
     /* A codec for the files and directories added after it, and for
        emit (cf_builder_codec, D-68). */
     Builder& codec(const struct cf_codec* c) {

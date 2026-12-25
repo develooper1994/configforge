@@ -550,6 +550,18 @@ class Loading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.load(Whole, app="loaded", builder=cf.Builder())
 
+    def test_a_part_of_a_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "pyproject.toml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("[tool.Other]\nA = 1\n[tool.app]\nsize = 9\n")
+            b = cf.Builder().file("f", rank.USER_FILE, path, part="tool.app",
+                                  under="cache")
+            with b.create() as cfg:
+                self.assertEqual(cfg["cache.size"], 9)
+            with self.assertRaises(cf.Error):
+                cf.Builder().file("f", rank.USER_FILE, path, part="tool.app.size").create()
+
     def test_under_a_key(self):
         b = of({"cache.a.host": "a", "cache.b.host": "b", "cache.b.port": "9"})
         cf.define(b, Upstream, under="cache.a")

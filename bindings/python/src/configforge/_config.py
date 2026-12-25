@@ -238,8 +238,11 @@ class Builder:
         return self
 
     def file(self, name: str, rank: int, path: str, format: str | None = None,
-             flags: int = 0, encoding: str | None = None) -> Builder:
-        """A file. ``encoding`` names the encoding it is written in when that
+             flags: int = 0, encoding: str | None = None, *, part: str | None = None,
+             under: str | None = None) -> Builder:
+        """A file. ``part`` is the one table of it that is read, as if it were
+        the file (``"tool.myapp"`` of a pyproject.toml; a file without it has no
+        keys), and ``under`` the key that all its keys are under. ``encoding`` names the encoding it is written in when that
         is not UTF-8 (``"windows-1254"``, ``"latin5"``, ``"utf-16le"``...; a
         UTF-16 file with its byte-order mark needs none), and it is recoded
         to UTF-8 as it is read (D-108)."""
@@ -250,6 +253,17 @@ class Builder:
             if not n.lib.cf_encoding_by_name(encoding.encode(), ctypes.byref(found)):
                 raise ValueError(f"{encoding!r} is not an encoding this library reads")
             flags |= found.value
+        if part is not None or under is not None:
+            o = n.cf_file_source_options()
+            if n.HAVE_FILE_SIZED:
+                n.lib.cf_file_source_options_init_sized(ctypes.byref(o), ctypes.sizeof(o))
+            if o.size < ctypes.sizeof(o):
+                raise RuntimeError("part and under need libconfigforge 2.9")
+            o.format, o.flags = self._keep.s(format), flags
+            o.part, o.under = self._keep.s(part), self._keep.s(under)
+            n.lib.cf_builder_file_with(self._live(), self._keep.s(name), rank,
+                                       self._keep.s(path), ctypes.byref(o))
+            return self
         n.lib.cf_builder_file(self._live(), self._keep.s(name), rank, self._keep.s(path),
                               self._keep.s(format), flags)
         return self

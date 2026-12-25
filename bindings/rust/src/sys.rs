@@ -101,6 +101,14 @@ pub struct cf_file_source_options {
     /// With the `expr` extension: the most operations one expression may hold
     /// (256 by default, 0 unlimited).
     pub expr_max_ops: usize,
+    pub writable: cf_bool,
+    pub lock: *const std::ffi::c_void,
+    pub wait_ms: std::ffi::c_ulong,
+    pub write_attempts: u32,
+    pub read_attempts: u32,
+    /// 2.9: the one table of the file that is read, and the key all is under.
+    pub part: *const c_char,
+    pub under: *const c_char,
 }
 
 #[repr(C)]
@@ -371,6 +379,7 @@ extern "C" {
         o: *const cf_file_source_options,
     ) -> cf_bool;
     pub fn cf_file_source_options_init(o: *mut cf_file_source_options);
+    pub fn cf_file_source_options_init_sized(o: *mut cf_file_source_options, size: usize);
     pub fn cf_extensions_parse(text: *const c_char, bits: *mut u32, err: *mut cf_error) -> cf_bool;
     /// 1.8: the flags' encoding for a name, and a name for the flags
     /// (cf_encoding.h), and the encoding a file source read (D-108).

@@ -143,3 +143,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_fields`, `unit.test_wrapper_load_cxx11`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: `cf_load` takes more than 1% more instructions.
 * **docs**: `docs/decisions/D-292.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-72"></a>
+## Y-72 - One table of a file as a source, and a file under a key
+
+* **id**: Y-72
+* **goal**: `[tool.myapp]` of a file that programs share is a source, and a file's keys are put under one of the program's.
+* **why**: such a file is refused at the first foreign name that is no key, and a component's file has to repeat the program's key. pydantic-settings and cosmiconfig read a part.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-293: two members of `cf_file_source_options`. The part is found by its names in every format; a file without it has no keys.
+* **files**: `lib/config/src/bridge/part.c`, `lib/config/src/bridge/flatten.c`, `lib/config/src/bridge/file.c`, `lib/config/src/core/config.c`, `lib/config/include/configforge/configforge.h`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: the part in every format and in dotted names, as a stream, with an include, folded, absent, a value, an array, too deep; a key too long.
+  2. The sink between the reader and the flattener. Then each language.
+* **accept**: `unit.test_part`, `unit.test_wrapper_include`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a file read whole takes more instructions than before.
+* **docs**: `docs/decisions/D-293.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.

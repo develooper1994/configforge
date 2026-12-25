@@ -1666,6 +1666,25 @@ bases and bases that declare their own encoding keep their own rules.
 Composition is currently a C API. The C++, Rust and Python bindings
 will take these callbacks when the document events become public.
 
+### A table of a shared file
+
+A file that several programs share has a table for each, as `pyproject.toml` has
+`[tool.myapp]`. `part` reads that table alone, as if it were the file, and `under`
+puts what a file has under a key (2.9, D-293):
+
+```c
+cf_file_source_options o;
+cf_file_source_options_init(&o);
+o.part  = "tool.myapp"; /* [tool.myapp] port = 1 is the key port */
+o.under = "server";     /* and with this server.port; each works alone */
+cf_builder_file_with(b, "project", CF_RANK_USER_FILE, "pyproject.toml", &o);
+```
+
+What is outside the table is passed over, so its names need not be keys. A file
+without the table has no keys, and a value or an array in its place is refused. In the
+other languages: `filePart` (C++), `FilePart` (Go, .NET), `file_part` (Rust), and
+`file(..., part=, under=)` in Python.
+
 ### Files that include files
 
 A base file with per-environment overrides, or a fragment several files share,
