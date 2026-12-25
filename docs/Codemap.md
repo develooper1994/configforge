@@ -5235,16 +5235,16 @@
 - cg_written 180-185
 - cg_init 187-206
 - cg_source 208-212
-- enum cg_part 218-430
-- cg_claim 434-453
-- cg_members 458-518
-- cg_upper 520-525
-- cg_plain 527-555
-- cg_i64 562-573
-- cg_baked_entry 575-639
-- cg_baked 641-662
-- cg_write 668-679
-- gen_c_make 681-705
+- enum cg_part 218-437
+- cg_claim 441-460
+- cg_members 465-525
+- cg_upper 527-532
+- cg_plain 534-562
+- cg_i64 569-580
+- cg_baked_entry 582-646
+- cg_baked 648-669
+- cg_write 675-686
+- gen_c_make 688-712
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29
