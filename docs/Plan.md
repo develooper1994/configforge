@@ -282,7 +282,7 @@ of a card's CI.
 | Order | Card | Version | Size | Needs | Status |
 | ----: | ---- | ------- | ----- | ----- | ------ |
 | 1 | [Y-67](plan/Y-asked.md#y-67) `$ref`, `uniqueItems` and `multipleOf` in a contract | 2.8.0 | medium | nothing | done (59dfa4ea) |
-| 2 | [Y-68](plan/Y-asked.md#y-68) A contract for tables whose names the user picks | 2.8.0 | large | nothing | open |
+| 2 | [Y-68](plan/Y-asked.md#y-68) A contract for tables whose names the user picks | 2.8.0 | large | nothing | done (b91b82c3) |
 | 3 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
 | 4 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 5 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |

@@ -60,7 +60,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: nothing
 * **size**: large
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (b91b82c3)
 * **decided**:
   * D-290. A segment of a definition's key in angle brackets stands for one name: `<name>`, `<host>`, any word of `[a-z0-9_]`, which the usage and the manual page then show. All definitions under one map write the same word.
   * It is found by the key: `cf_defset_find` of `server.alpha.port` is the definition of `server.<name>.port`, and every rule and message is the one that any key has, with the key as given.
