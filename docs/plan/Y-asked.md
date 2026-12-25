@@ -273,7 +273,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-77
 * **size**: small
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (351cc93f)
 * **decided**:
   * D-299: the shell's `:-`, with its meaning; what is not needed is not asked for.
 * **files**: `lib/config/src/core/validate.c`; last the pages.
