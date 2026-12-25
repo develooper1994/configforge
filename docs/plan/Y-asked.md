@@ -153,7 +153,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (390ac3cc)
 * **decided**:
   * D-293: two members of `cf_file_source_options`. The part is found by its names in every format; a file without it has no keys.
 * **files**: `lib/config/src/bridge/part.c`, `lib/config/src/bridge/flatten.c`, `lib/config/src/bridge/file.c`, `lib/config/src/core/config.c`, `lib/config/include/configforge/configforge.h`, `bindings/`; last the pages.
