@@ -1117,7 +1117,7 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
     if (i < len && (s[i] == 'e' || s[i] == 'E')) {
         int    esign  = 0;
         size_t before = i;
-        int    edig   = 0;
+        int    edig   = 0; /* whether there was a digit */
         ++i;
         if (i < len && (s[i] == '+' || s[i] == '-')) {
             esign = (s[i] == '-');
@@ -1127,7 +1127,7 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
             if (exppart < NUMERIC_EXP10_CLAMP / 10) {
                 exppart = exppart * 10 + (long)(s[i] - '0');
             }
-            ++edig;
+            edig = 1;
             ++i;
         }
         if (edig == 0) {

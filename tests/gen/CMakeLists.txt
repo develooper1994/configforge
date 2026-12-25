@@ -430,6 +430,7 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
       COMMAND
         ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
         -DLIBRARY=$<TARGET_FILE:gen_c_library>
+        -DMEMBERS=${CF_WITH_MEMBERS}
         -DPLAIN=$<TARGET_FILE:gen_c_plain> -DBAKED=$<TARGET_FILE:gen_c_baked>
         -DNM=${CMAKE_NM} -DCC=${c_compiler} -DPLAIN_DIR=${c_dir} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P
         ${c_in}/c.cmake)
