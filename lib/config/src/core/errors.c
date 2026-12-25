@@ -23,6 +23,15 @@ void cfi_entry_fail(cf_entry* e) {
     }
 }
 
+cf_bool cfi_entry_null(const cf_entry* e) {
+    const cf_candidate* c = (e != NULL) ? e->chain : NULL;
+
+    while ((c != NULL) && (c->outcome != CF_OUT_NULL)) {
+        c = c->next;
+    }
+    return (c != NULL) ? CF_TRUE : CF_FALSE;
+}
+
 cf_bool cfi_entry_failed(const cf_entry* e) {
     return ((e != NULL) && (e->chain != NULL) &&
             ((e->chain->flags & (unsigned)CF_CAND_FAILED) != 0u))

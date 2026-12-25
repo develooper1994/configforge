@@ -63,11 +63,17 @@ enum {
        reported like any other, and a schema has it with "x-hidden". */
     CF_HIDDEN = 1u << 9,
 
+    /* A document may have a null here, which says nothing: the key has what the sources
+       below say, or its default, or no value (2.9, D-304). One that is required is
+       given with it. Of a list, a null in its place, not in it. A schema has "null"
+       beside the type. */
+    CF_NULLABLE = 1u << 10,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
                    CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED | CF_COMMAND |
-                   CF_HIDDEN
+                   CF_HIDDEN | CF_NULLABLE
 };
 
 typedef enum cf_on_invalid {
@@ -787,6 +793,12 @@ void cfi_builder_refuse(struct cf_builder* b, cf_error* e);
 /* The key has an error, and whether it has one. */
 void    cfi_entry_fail(cf_entry* e);
 cf_bool cfi_entry_failed(const cf_entry* e);
+/* Whether a document has a null for the key, and may (CF_OUT_NULL). */
+cf_bool cfi_entry_null(const cf_entry* e);
+/* Whether `key`, which `d` defines and whose entry, a list's length, is `e`, is said to
+   be null, which is all that a key that is required asks. */
+cf_bool cfi_said_null(const cf_keyspace* ks, const cf_def* d, const char* key,
+                      const cf_entry* e);
 
 /* The name of the source of `c`, or NULL. */
 const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
@@ -849,9 +861,9 @@ CF_API const cf_table_text* cfi_table_text(const cf_defset* ds, const char* name
                                            size_t n);
 CF_API const cf_table_text* cfi_table_of(const cf_defset* ds, const char* key);
 /* Whether a command of the scope has a text; and whether `name` is one of them. */
-CF_API cf_bool cfi_commands_told(const cf_defset* ds, const char* scope);
-CF_API cf_bool cfi_command_named(const cf_defset* ds, const char* scope,
-                                 const char* name);
+CF_NODISCARD CF_API cf_bool cfi_commands_told(const cf_defset* ds, const char* scope);
+CF_NODISCARD CF_API cf_bool cfi_command_named(const cf_defset* ds, const char* scope,
+                                              const char* name);
 
 cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                                        cf_error* err);

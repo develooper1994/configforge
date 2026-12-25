@@ -32,6 +32,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_file_by`: a file that the value of a key chooses, `conf/db-*.toml` for `db = mysql`, whichever source has the value; in C++, Python, .NET, Go and Rust too (D-302)
 - `cf_builder_describe`: what a table or a command is for, as a heading in the usage and in man pages, samples, completions and schemas; `CF_HIDDEN` for a key that none of them offers (D-303)
 - the usage in C++, Python, .NET, Go and Rust: `usage`
+- `CF_NULLABLE`: a null in a document says nothing about the key, and the sources below and the default count; the optional types of every language have it (D-304)
 
 ### Changed
 
@@ -39,6 +40,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - An overrides file has a list that is written with its length as an array, `[1, 2]`, where its format has one; it was a table of `0`, `1` and `count`, and a list could not become shorter (D-297)
 - An `Edit` in Rust and Python keeps what its configuration was built from, and may outlive it
 - a schema's `description` of a table is read, and stands in the usage and the samples (D-303)
+- `server: null`, or `server:` with nothing under it, is an empty table and no unknown key (D-304)
+- a table that a schema requires and lets be null asks for its keys once one of them is there (D-304)
 
 ### Fixed
 

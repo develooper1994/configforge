@@ -807,9 +807,15 @@ static void schema_indent(cf_sink* out, int depth) {
     }
 }
 
-/* `md`, when set, is written as "markdownDescription" beside the
-   description: what an editor that reads Markdown shows on hover
-   (D-219). cf_schema_write never passes one, so its output is as it was. */
+/* The type of a property, with the null that it may be. */
+static void schema_type(cf_sink* out, const char* name, unsigned flags) {
+    cf_sink_fmt(out,
+                ((flags & (unsigned)CF_NULLABLE) != 0u)
+                    ? "{ \"type\": [\"%s\", \"null\"]"
+                    : "{ \"type\": \"%s\"",
+                name);
+}
+
 /* What each command is for, beside its name: the word that editors know. */
 static void schema_commands(const schema_ctx* s, const cf_def* d) {
     const char*  dot = strrchr(d->key, '.');
@@ -866,6 +872,9 @@ static void schema_command(const schema_ctx* s, const cf_def* d) {
     }
 }
 
+/* `md`, when set, is written as "markdownDescription" beside the
+   description: what an editor that reads Markdown shows on hover
+   (D-219). cf_schema_write never passes one, so its output is as it was. */
 static void schema_annotations(const schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* const     out    = s->out;
     const cf_env_name* own    = cfi_env_next(s->ds, d->key, NULL);
@@ -930,7 +939,7 @@ static void schema_pattern(schema_ctx* s, const cf_def* d) {
 
 static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* out = s->out;
-    cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
+    schema_type(out, cf_type_json_name(d->type), d->flags);
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
         report_z_field(out, ", \"x-unit\": ", d->unit->name);
     }
@@ -979,7 +988,7 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
         schema_scalar(s, d, md);
         return;
     }
-    cf_sink_puts(s->out, "{ \"type\": \"array\"");
+    schema_type(s->out, "array", d->flags);
     if ((d->flags & CF_UNIQUE) != 0) {
         cf_sink_puts(s->out, ", \"uniqueItems\": true");
     }
@@ -994,12 +1003,13 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink_puts(s->out, " }");
 }
 
-/* What a definition of a list of tables' length says, in its array. */
+/* The type of a list of tables, and what a definition of its length says. */
 static void schema_length(schema_ctx* s, const char* name, size_t len) {
     char          key[CF_KEY_MAX];
     const size_t  n = cf_fmt(key, sizeof key, "%S.count", name, len);
     const cf_def* d = (n < sizeof key) ? cfi_defset_exact(s->ds, key, n) : NULL;
 
+    schema_type(s->out, "array", (d != NULL) ? d->flags : 0u);
     if (d != NULL) {
         const char* md = (s->md != NULL) ? s->md[(size_t)(d - s->ds->defs)] : NULL;
 
@@ -1130,7 +1140,6 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
         } else if (tables != NULL) {
-            cf_sink_puts(out, "{ \"type\": \"array\"");
             schema_length(s, bestkey, clen);
             cf_sink_puts(out, ", \"items\": {\n");
             schema_object(s, tables, clen + 2u, (open || opened) ? CF_TRUE : CF_FALSE,

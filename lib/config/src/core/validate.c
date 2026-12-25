@@ -509,6 +509,12 @@ static cf_bool underflow_refused(cf_error* err, const cf_entry* e,
     return CF_FALSE;
 }
 
+/* A null where there may be one: it stays in the chain, and is no value. */
+static void null_said(cf_candidate* c) {
+    c->outcome = CF_OUT_NULL;
+    c->reason  = "null, which says nothing";
+}
+
 /* One candidate against its definition: converted, type-checked and
    validated. NULL when it passes; a template passes until it is one. */
 static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
@@ -576,6 +582,10 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         (void)cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
                      cf_type_name(d->type));
         return reason;
+    } else if ((c->value.type == CF_TYPE_NULL) &&
+               ((d->flags & (unsigned)CF_NULLABLE) != 0u)) {
+        null_said(c);
+        return NULL;
     } else if (c->value.type != d->type) {
         /* A typed source said something different from the declaration.
            Coercing here would undo the only reason to have a typed
@@ -2051,6 +2061,92 @@ static cf_bool elsewhere(const cf_keyspace* ks, const cf_defset* ds, const char*
     return (cfi_command_in(ds, scope, key) != CFI_COMMAND_IN) ? CF_TRUE : CF_FALSE;
 }
 
+/* Whether a table of the contract has the name key[0, n), which is no element of a
+   list. The definitions are sorted. */
+static cf_bool table_named(const cf_defset* ds, const char* key, size_t n) {
+    char         pattern[CF_KEY_MAX];
+    char         under[CF_KEY_MAX];
+    const size_t len = cfi_member_pattern(ds, key, n, pattern, sizeof pattern);
+    const size_t m   = (len != 0u) ? len : n;
+    size_t       lo  = 0u;
+    size_t       hi  = ds->count;
+
+    if ((m + 2u) > sizeof under) {
+        return CF_FALSE;
+    }
+    (void)memcpy(under, (len != 0u) ? pattern : key, m);
+    under[m]      = '.';
+    under[m + 1u] = '\0';
+    if (!ds->sealed || (under[m - 1u] == '*')) {
+        return CF_FALSE;
+    }
+    while (lo < hi) {
+        const size_t mid = lo + ((hi - lo) / 2u);
+        const char*  at  = ds->defs[mid].key;
+
+        if (cf_key_cmp(at, strlen(at), under, m + 1u) < 0) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    return ((lo < ds->count) && (strncmp(ds->defs[lo].key, under, m + 1u) == 0) &&
+            (ds->defs[lo].key[m + 1u] != '*'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The definition of the list key[0, n) that may be null, or NULL: a list of values has
+   its own, and one of tables that of its length. */
+static const cf_def* list_nullable(const cf_defset* ds, const char* key, size_t n) {
+    char          length[(size_t)CF_KEY_MAX + sizeof COUNT_KEY_TAIL];
+    const cf_def* d = cf_defset_find(ds, key, n);
+
+    if ((d == NULL) && (n < (size_t)CF_KEY_MAX)) {
+        (void)memcpy(length, key, n);
+        (void)memcpy(&length[n], COUNT_KEY_TAIL, sizeof COUNT_KEY_TAIL);
+        d = cf_defset_find(ds, length, n + COUNT_KEY_TAIL_LEN);
+    }
+    return ((d != NULL) && ((d->flags & (unsigned)CF_NULLABLE) != 0u)) ? d : NULL;
+}
+
+/* Whether each source that has the key says a null where the contract has a table, or
+   a list that may be null: that it has nothing there, which is what an empty table
+   says. */
+static cf_bool null_holder(const cf_defset* ds, cf_entry* e) {
+    cf_candidate* c = e->chain;
+
+    while ((c != NULL) && (c->value.type == CF_TYPE_NULL)) {
+        c = c->next;
+    }
+    if ((c != NULL) || (!table_named(ds, e->key, e->keylen) &&
+                        (list_nullable(ds, e->key, e->keylen) == NULL))) {
+        return CF_FALSE;
+    }
+    for (c = e->chain; c != NULL; c = c->next) {
+        null_said(c);
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_said_null(const cf_keyspace* ks, const cf_def* d, const char* key,
+                      const cf_entry* e) {
+    const size_t n = strlen(key);
+    size_t       m = n;
+
+    if ((d->flags & (unsigned)CF_NULLABLE) == 0u) {
+        return CF_FALSE;
+    }
+    if ((d->list_mode == CF_LIST_NONE) && (n > COUNT_KEY_TAIL_LEN) &&
+        (strcmp(&key[n - COUNT_KEY_TAIL_LEN], COUNT_KEY_TAIL) == 0)) {
+        m = n - COUNT_KEY_TAIL_LEN; /* the length of a list of tables */
+    }
+    return (cfi_entry_null(e) || (((m != n) || (d->list_mode != CF_LIST_NONE)) &&
+                                  cfi_entry_null(cf_ks_find(ks, key, m))))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
                           cf_unknown_policy unknown, cf_apply_report* report,
                           cf_error* err, cf_bool predicted) {
@@ -2105,6 +2201,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
         if (((d != NULL) && (d->list_mode != CF_LIST_NONE)) ||
             ((d == NULL) && lists && (cf_defset_list(ds, e->key, e->keylen) != NULL))) {
+            if (null_holder(ds, e) != CF_FALSE) {
+                continue;
+            }
             (void)cf_error_set(err, CF_E_KEY, e->key, NULL,
                                "'%s': a declared list uses .count and canonical "
                                "decimal indices, not scalar or nested members",
@@ -2119,6 +2218,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             cf_candidate* c;
             cf_bool       closed_unknown = CF_FALSE;
 
+            if ((e->chain != NULL) && (e->chain->value.type == CF_TYPE_NULL) &&
+                null_holder(ds, e)) {
+                continue;
+            }
             if ((unknown == CF_UNKNOWN_REJECT) &&
                 !cf_defset_is_open(ds, e->key, e->keylen)) {
                 closed_unknown = CF_TRUE;
@@ -2290,7 +2393,8 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
         if ((e == NULL) || (e->selected == NULL)) {
             if (((d->flags & CF_REQUIRED) != 0u) && !predicted && !ds->open_run &&
-                !cfi_entry_failed(e) && !elsewhere(ks, ds, d->key)) {
+                !cfi_entry_failed(e) && !elsewhere(ks, ds, d->key) &&
+                !cfi_said_null(ks, d, d->key, e)) {
                 (void)cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
                                    "'%s' is required and has no value", d->key);
                 if (!cfi_errors_keep(errors, err)) {

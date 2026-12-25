@@ -668,12 +668,13 @@ setting_of!(
 );
 __configforge_setting!(@ [<T: FromStr>] Text<T> [where T::Err: fmt::Display]);
 
-/// `None` when unset; a default makes it `Some` in every configuration that
+/// `None` when unset, which a `null` in a document is too; a default makes it `Some` in every configuration that
 /// does not say otherwise.
 impl<T: Single> Setting for Option<T> {
     type Default = T::Written;
     type Bound = T::End;
-    fn define(b: Builder, key: &str, dflt: Option<T::Written>, spec: Spec<T::End>) -> Builder {
+    fn define(b: Builder, key: &str, dflt: Option<T::Written>, mut spec: Spec<T::End>) -> Builder {
+        spec.flags |= flag::NULLABLE;
         define_one::<T>(b, key, dflt, spec, false)
     }
     fn read(

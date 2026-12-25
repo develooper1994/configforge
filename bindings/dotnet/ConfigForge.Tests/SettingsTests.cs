@@ -419,6 +419,29 @@ public class SettingsTests
         Assert.Contains("[a] One", two.Usage("t"), StringComparison.Ordinal);
     }
 
+    private sealed record Spare(int N, int? Port, string? Host, List<int>? Tags, List<Inner>? Peers, int? Set = 5);
+
+    [Fact]
+    public void ANullIsAbsent()
+    {
+        string path = System.IO.Path.GetTempFileName() + ".json";
+        try
+        {
+            System.IO.File.WriteAllText(path,
+                "{\"n\":1,\"port\":null,\"host\":null,\"tags\":null,\"peers\":null,\"set\":null}");
+            using Config cfg = new Builder().File("f", Rank.UserFile, path).Define<Spare>().Create();
+            Assert.Equal(new Spare(1, null, null, null, null), cfg.Read<Spare>());
+            System.IO.File.WriteAllText(path, "{\"n\":null}");
+            var e = Assert.Throws<ConfigForgeException>(
+                () => new Builder().File("f", Rank.UserFile, path).Define<Spare>().Create());
+            Assert.Contains("null where int", e.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
     private sealed record Places([FileRelative] string Data, [FileRelative] string None = "here");
 
     [Fact]

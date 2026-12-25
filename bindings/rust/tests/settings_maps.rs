@@ -180,6 +180,29 @@ fn letters_counts_and_arguments() {
     assert!(e.message.contains("one argument too many"), "{}", e.message);
 }
 
+configforge::settings! {
+    pub struct Spare {
+        n: i64,
+        port: Option<u16>,
+        host: Option<String>,
+    }
+}
+
+#[test]
+fn null_is_none() {
+    let path = std::env::temp_dir().join(format!("cf-null-{}.json", std::process::id()));
+    let load = |text: &str| {
+        std::fs::write(&path, text).unwrap();
+        let b = Builder::new().file("f", rank::USER_FILE, path.to_str().unwrap(), 0, None);
+        load_from::<Spare>(b)
+    };
+    let got = load(r#"{"n": 1, "port": null, "host": null}"#).unwrap();
+    assert!(got.n == 1 && got.port.is_none() && got.host.is_none());
+    let e = load(r#"{"n": null}"#).err().unwrap();
+    assert!(e.message.contains("null where int"), "{}", e.message);
+    let _ = std::fs::remove_file(&path);
+}
+
 #[test]
 fn the_usage_has_the_tables() {
     let cfg = Builder::new()

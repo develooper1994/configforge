@@ -680,7 +680,7 @@ func (b *Builder) defineTables(f *field, x reflect.Value) error {
 	if f.flags&Sensitive != 0 {
 		return argument(f.key, "a list of tables is no secret; its fields are")
 	}
-	if !f.named && (!f.optional || f.min != "" || f.max != "" || f.doc != "" || f.flags != 0) {
+	if !f.named {
 		length := *f
 		length.key, length.tables = f.key+".count", nil
 		if length.min == "" {
@@ -733,6 +733,9 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 	d.flags = C.uint(f.flags)
 	if !given && !f.optional {
 		d.flags |= C.CF_REQUIRED
+	}
+	if f.optional && !f.named {
+		d.flags |= C.CF_NULLABLE
 	}
 	if f.doc != "" {
 		d.description = b.text(f.doc)

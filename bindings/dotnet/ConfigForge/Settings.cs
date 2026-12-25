@@ -446,6 +446,7 @@ internal sealed class Setting
     internal bool FileRelative { get; init; }
     internal bool Counted { get; init; }
     internal bool Hidden { get; init; }
+    internal bool Nullable { get; init; }
     internal bool Command { get; init; }
     internal bool Argument { get; init; }
     internal string[] Aliases { get; init; } = [];
@@ -531,6 +532,7 @@ internal sealed class Setting
                    (FileRelative ? (uint)DefineFlags.FileRelative : 0) |
                    (Counted ? (uint)DefineFlags.Counted : 0) |
                    (Hidden ? (uint)DefineFlags.Hidden : 0) |
+                   (Nullable ? (uint)DefineFlags.Nullable : 0) |
                    (Command ? (uint)DefineFlags.Command : 0) |
                    (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
@@ -771,6 +773,7 @@ internal sealed class Contract
         string key = prefix + (Say<ConfigKeyAttribute>()?.Name ?? Scalar.KeyName(name));
         Type t = Nullable.GetUnderlyingType(declared) ?? declared;
         bool list = false;
+        bool none = nullable == NullabilityState.Nullable;
         if (MapOf(t) is { } named)
         {
             if (value is IEnumerable full && full.Cast<object>().Any())
@@ -789,6 +792,7 @@ internal sealed class Contract
             value = null;
             nullable = NullabilityState.Nullable; // no definition of a name is required
             must = false;
+            none = false;
         }
         Scalar? item = Scalar.Of(t);
         if (item is null && m.Map is not null && ElementOf(t) is not null)
@@ -853,12 +857,13 @@ internal sealed class Contract
                 Declared = t,
                 Required = must,
                 Empty = value is not null,
+                Nullable = none,
                 Restart = Say<RestartAttribute>() is not null,
                 Description = Say<DescriptionAttribute>()?.Description,
                 Low = least ?? 0,
                 High = most is null or < 0 ? int.MaxValue : most,
             };
-            m.Measured = must || least is not null || most is not null || m.Setting.Restart ||
+            m.Measured = must || none || least is not null || most is not null || m.Setting.Restart ||
                 m.Setting.Description is not null;
             members.Add(m);
             return;
@@ -881,6 +886,7 @@ internal sealed class Contract
             FileRelative = Say<FileRelativeAttribute>() is not null,
             Counted = Say<CountedAttribute>() is not null,
             Hidden = Say<HiddenAttribute>() is not null,
+            Nullable = none,
             Command = Say<CommandAttribute>() is not null,
             Argument = Say<ArgumentAttribute>() is not null,
             Aliases = All<AliasAttribute>().Select(a => a.Name).ToArray(),

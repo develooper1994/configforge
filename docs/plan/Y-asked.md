@@ -369,3 +369,24 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_describe`, `unit.test_help`, `gen.shells`, `gen.helpfiles`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: the usage of a program without texts changes.
 * **docs**: `docs/decisions/D-303.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-83"></a>
+## Y-83 - A null as absence
+
+* **id**: Y-83
+* **goal**: a document in which a key is `null` is read when the contract allows it, and says nothing about the key.
+* **why**: pydantic and serde write such documents, and a YAML file has `server:` with nothing under it.
+* **needs**: Y-67
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-304: a null says nothing; `CF_NULLABLE`, and no flag for a table.
+* **files**: `lib/config/src/core/validate.c`, `lib/config/src/core/members.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`, `tools/gen/contract.c`; last the pages.
+* **steps**:
+  1. Tests: over a value and over nothing, a required key, a list, a list of tables, a member, a table, what is refused, a schema and back.
+  2. The outcome, the flag, the schema's reader and writer.
+  3. The optional types of C++, Python, .NET, Go and Rust.
+* **accept**: `unit.test_nullable`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a load of a document without a null executes more than 1% more instructions.
+* **docs**: `docs/decisions/D-304.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

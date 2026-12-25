@@ -436,6 +436,38 @@ func TestCommandLine(t *testing.T) {
 	}
 }
 
+func TestNullIsAbsent(t *testing.T) {
+	type table struct{ N int }
+	type spare struct {
+		N    int
+		Port *int
+		Host string  `cf:",optional"`
+		List []table `cf:",optional"`
+	}
+	path := filepath.Join(t.TempDir(), "a.json")
+	load := func(text string) (*Config, error) {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return New().File("f", RankUserFile, path).DefineStruct(&spare{}).Create()
+	}
+	cfg, err := load(`{"n": 1, "port": null, "host": null, "list": null}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	var got spare
+	if err := cfg.Fill(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.N != 1 || got.Port != nil || got.Host != "" || got.List != nil {
+		t.Fatalf("%+v", got)
+	}
+	if _, err := load(`{"n": null}`); err == nil || !strings.Contains(err.Error(), "null where int") {
+		t.Fatal(err)
+	}
+}
+
 func TestUsage(t *testing.T) {
 	type inner struct {
 		Port int `default:"80"`

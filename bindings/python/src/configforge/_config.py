@@ -73,6 +73,7 @@ class flag:
     """A text with allowed values: the program's command, the first argument without a
     dash. The table of its name has its keys."""
     HIDDEN = 1 << 9
+    NULLABLE = 1 << 10
     """Not in the usage, a sample or a shell's completion; read like any other key."""
 
 

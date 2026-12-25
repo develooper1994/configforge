@@ -347,6 +347,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                             Alias, Check, Format, Step)):
                     raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
                                     "the dataclass's fields have")
+            if out.optional:
+                out.flags |= flag.NULLABLE
             if out.flags & flag.SENSITIVE:
                 raise TypeError(f"{where}: a list of a dataclass is not sensitive; "
                                 "the dataclass's fields are")
@@ -364,6 +366,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
         out.has_default, out.default = True, f.default_factory()
     elif not out.optional:
         out.flags |= flag.REQUIRED
+    if out.optional and not out.is_map:
+        out.flags |= flag.NULLABLE
 
     if spec:
         out.flags |= spec.flags

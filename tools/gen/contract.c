@@ -335,7 +335,8 @@ static void c_flags(FILE* out, unsigned flags) {
                  {CF_FILE_RELATIVE, "CF_FILE_RELATIVE"},
                  {CF_COUNTED, "CF_COUNTED"},
                  {CF_COMMAND, "CF_COMMAND"},
-                 {CF_HIDDEN, "CF_HIDDEN"}};
+                 {CF_HIDDEN, "CF_HIDDEN"},
+                 {CF_NULLABLE, "CF_NULLABLE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3140,7 +3141,8 @@ static void py_flags(FILE* out, unsigned flags) {
                  {CF_FILE_RELATIVE, "FILE_RELATIVE"},
                  {CF_COUNTED, "COUNTED"},
                  {CF_COMMAND, "COMMAND"},
-                 {CF_HIDDEN, "HIDDEN"}};
+                 {CF_HIDDEN, "HIDDEN"},
+                 {CF_NULLABLE, "NULLABLE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3527,7 +3529,8 @@ static void cj_flags(cf_sink* s, unsigned flags) {
                  {CF_FILE_RELATIVE, "file-relative"},
                  {CF_COUNTED, "counted"},
                  {CF_COMMAND, "command"},
-                 {CF_HIDDEN, "hidden"}};
+                 {CF_HIDDEN, "hidden"},
+                 {CF_NULLABLE, "nullable"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 

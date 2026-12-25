@@ -1579,6 +1579,9 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     if (required != CF_FALSE) {
         d.flags |= sw_flag_required(w);
     }
+    if (s->nullable != CF_FALSE) {
+        d.flags |= (unsigned)CF_NULLABLE;
+    }
     c = sn_child(s, "x-sources");
     if (c != NULL) {
         if (!sw_texts(w, c, "x-sources is an array", "x-sources holds source names",
@@ -1622,7 +1625,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         d.has_default = CF_TRUE;
     }
     if (!sw_defined(w, s, &d) || !sw_env_names(w, s, key) || !sw_command(w, s, key) ||
-        !sw_commands(w, s, &d) || (required && !sw_want(w, s, key))) {
+        !sw_commands(w, s, &d) || (required && !s->nullable && !sw_want(w, s, key))) {
         return CF_FALSE;
     }
 #if CF_WITH_PATTERN
@@ -2268,13 +2271,15 @@ static cf_bool sw_length(const swalk* w, const snode* p, const char* key,
     if (desc == NULL) {
         desc = sn_child(p, "title");
     }
-    if ((lo == NULL) && (hi == NULL) && (desc == NULL) && !required) {
+    if ((lo == NULL) && (hi == NULL) && (desc == NULL) && !required && !p->nullable) {
         return CF_TRUE;
     }
     d.description = sw_dup(w, desc);
     d.flags       = required ? sw_flag_required(w) : 0u;
-    return (sw_defined(w, p, &d) && (!required || sw_want(w, p, key))) ? CF_TRUE
-                                                                       : CF_FALSE;
+    d.flags |= p->nullable ? (unsigned)CF_NULLABLE : 0u;
+    return (sw_defined(w, p, &d) && (!required || p->nullable || sw_want(w, p, key)))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
@@ -2293,7 +2298,7 @@ static cf_bool sw_member(const swalk* w, const snode* p, char* key, size_t n,
         const size_t open   = w->ds->open_count;
         sw_terms     wanted = {NULL, NULL, 0u};
 
-        if (!p->nullable || required || (sn_child(p, "default") != NULL)) {
+        if (!p->nullable || (sn_child(p, "default") != NULL)) {
             return sw_object(w, p, key, n, depth + 1);
         }
         w->refs->wanted = &wanted;

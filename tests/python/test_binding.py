@@ -638,6 +638,29 @@ class Loading(unittest.TestCase):
             self.assertEqual(cfg.usage("t"), "Usage: t [options]\n\n[a] One\n"
                              "  --a.n <int>\n        default 1\n")
 
+    def test_none_is_absent(self):
+        @dataclasses.dataclass
+        class Spare:
+            n: int
+            port: int | None = 80
+            host: str | None = None
+            tags: list[str] | None = None
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.json")
+            for text, want in (('{"n": 1, "port": null, "host": null, "tags": null}', Spare(1)),
+                               ('{"n": 1, "port": 2, "tags": ["x"]}', Spare(1, 2, None, ["x"])),
+                               ('{"n": null}', None)):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                b = cf.define(cf.Builder().file("f", rank.USER_FILE, path), Spare)
+                if want is None:
+                    with self.assertRaisesRegex(cf.Error, "null where int"):
+                        b.create()
+                    continue
+                with b.create() as cfg:
+                    self.assertEqual(cf.read(cfg, Spare), want)
+
     def test_written_back(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "window.json")

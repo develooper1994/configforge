@@ -1943,6 +1943,23 @@ A section of a struct says it in place: `(server, cf::doc("Where it listens"))` 
 `cf.Hidden`, `[Hidden]` and `hidden` in the `cf` tag. The text itself is
 `cfg.usage("myapp", "MYAPP_")` in each of them (`Usage` in Go and .NET).
 
+### A null in a document
+
+A key with `CF_NULLABLE` may be `null` in a document, which then says nothing about it: a
+source below counts, or the default, or the key has no value (2.9, D-304). In JSON:
+
+```json
+{"port": null, "tags": null, "server": null}
+```
+
+`"type": ["integer", "null"]` in a schema sets the flag, and so does the type of a field:
+`std::optional<int>`, `int | None`, `Option<u16>`, `*int` or `optional` in Go, `int?`.
+A required key that may be null has to be there, and `null` is enough.
+
+`server: null`, and `server:` with nothing under it in YAML, is an empty table and needs
+no flag. Anywhere else a null is a value of the wrong type, and an error. `cf_explain`
+shows a null with the outcome `null`.
+
 ### A path relative to its file
 
 `data = "db"` in `/etc/myapp/app.toml` reads as a path beside that file, and a program

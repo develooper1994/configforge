@@ -79,6 +79,8 @@ const (
 	Command = uint(C.CF_COMMAND)
 	// Hidden is a key that no usage, sample or completion offers.
 	Hidden = uint(C.CF_HIDDEN)
+	// A document may have a null here, which says nothing: the sources below and the default count.
+	Nullable = uint(C.CF_NULLABLE)
 )
 
 // What a configuration does with a key no definition names.

@@ -46,6 +46,7 @@ pub const CF_FILE_RELATIVE: u32 = 1 << 6;
 pub const CF_COUNTED: u32 = 1 << 7;
 pub const CF_COMMAND: u32 = 1 << 8;
 pub const CF_HIDDEN: u32 = 1 << 9;
+pub const CF_NULLABLE: u32 = 1 << 10;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;

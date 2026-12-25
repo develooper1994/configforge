@@ -60,6 +60,10 @@ public enum DefineFlags : uint
     /// <summary>Not in the usage, a sample or a shell's completion; read like any other
     /// key.</summary>
     Hidden = 1u << 9,
+
+    /// <summary>A document may have a null here, which says nothing: the sources below
+    /// and the default count (2.9).</summary>
+    Nullable = 1u << 10,
 }
 
 /// <summary>A file source's flags.</summary>

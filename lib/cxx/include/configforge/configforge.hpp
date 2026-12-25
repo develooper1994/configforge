@@ -2318,7 +2318,10 @@ constexpr detail::flags_t counted = {CF_COUNTED};
    of its name (2.9, D-296). */
 constexpr detail::flags_t command = {CF_COMMAND};
 /* In no usage, sample or completion (2.9, D-303). */
-constexpr detail::flags_t    hidden   = {CF_HIDDEN};
+constexpr detail::flags_t hidden = {CF_HIDDEN};
+/* A document may have a null here, which says nothing: the sources below and the
+   default count (2.9, D-304). A std::optional has it of itself. */
+constexpr detail::flags_t    nullable = {CF_NULLABLE};
 constexpr detail::argument_t argument = {0};
 
 constexpr detail::flags_t flags(unsigned bits) {
@@ -3187,8 +3190,12 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
     d.unit        = one::unit();
     d.format      = s.written;
     d.step        = s.stride;
-    if (!s.has && shape<M>::kind != OPTIONAL && shape<M>::kind != MAP) {
+    if (shape<M>::kind == OPTIONAL) {
+        d.flags |= CF_NULLABLE;
+    } else if (!s.has && shape<M>::kind != MAP) {
         d.flags |= CF_REQUIRED;
+    } else {
+        /* it may be absent */
     }
     if (s.range.has) {
         d.has_range = CF_TRUE;

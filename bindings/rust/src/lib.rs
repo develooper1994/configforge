@@ -85,6 +85,8 @@ pub mod flag {
     pub const COMMAND: u32 = super::sys::CF_COMMAND;
     /// Not in the usage, a sample or a shell's completion; read like any other key.
     pub const HIDDEN: u32 = super::sys::CF_HIDDEN;
+    /// A document may have a null here, which says nothing: the sources below and the default count.
+    pub const NULLABLE: u32 = super::sys::CF_NULLABLE;
 }
 
 /// A file or directory that may be absent.

@@ -21,6 +21,7 @@ out" say which.
 - One table of a shared file, `[tool.myapp]`, and a file under a key (**2.9**) ([Guide](Guide.md#a-table-of-a-shared-file))
 - A file that the value of a key chooses, `conf/db-mysql.toml` for `db = mysql` (**2.9**) ([Guide](Guide.md#a-file-that-a-value-chooses))
 - Headings in the usage, a text for each command, and hidden keys (**2.9**) ([Guide](Guide.md#headings-in-the-usage-and-hidden-keys))
+- A `null` in a document as absence, where the contract allows it (**2.9**) ([Guide](Guide.md#a-null-in-a-document))
 - `[profile.production]`, a profile's settings in the file itself (**2.9**) ([Guide](Guide.md#a-profile-in-the-file-itself))
 - `-vvv`, `-xvf`, `-p80` and arguments without a dash, `copy <from> [<to>]`, each a key like any other (**2.9**) ([Guide](Guide.md#letters-counts-and-arguments))
 - Commands, `tool serve --port 80`, each with its keys, its usage and its completions (**2.9**) ([Guide](Guide.md#commands))

@@ -636,7 +636,7 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     (void)memcpy(count_key, d->key, klen);
     (void)memcpy(count_key + klen, ".count", sizeof(".count"));
     cf_def_init(&p->count, CF_TYPE_INT, count_key);
-    p->count.flags       = d->flags;
+    p->count.flags       = d->flags & ~(unsigned)CF_NULLABLE;
     p->count.on_invalid  = d->on_invalid;
     p->count.description = d->description;
     p->count.policy      = d->policy;
@@ -646,7 +646,7 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     p->count.has_default = d->has_default;
     cf_value_int(&p->count.default_value, (cf_i64)d->list_default_count);
     p->item = *d;
-    p->item.flags &= ~(unsigned)CF_REQUIRED;
+    p->item.flags &= ~((unsigned)CF_REQUIRED | (unsigned)CF_NULLABLE);
     p->item.has_default = CF_FALSE;
     cf_value_null(&p->item.default_value);
     p->item.aliases            = NULL;

@@ -624,6 +624,33 @@ static void test_usage() {
     check(text.find("dump") == std::string::npos, "a hidden member");
 }
 
+struct Spare {
+    int         n;
+    std::string host;
+};
+CF_FIELDS(Spare, (n, 7, cf::nullable), (host))
+
+static void test_nullable() {
+    cf::Error                 err;
+    Spare                     s;
+    cf::Builder               b;
+    const cf::Contract<Spare> spare;
+
+    if (cf_has_feature("json") == CF_FALSE) {
+        return;
+    }
+    check(spill("nullable.json", "{\"n\": null, \"host\": \"h\"}") != 0, "a file");
+    b.file("f", CF_RANK_USER_FILE, "nullable.json").define(spare);
+    const cf::Config c = b.create();
+    check(bool(c) && spare.read(c, s, err) && s.n == 7 && s.host == "h",
+          "a null leaves the default");
+
+    cf::Builder again;
+    check(spill("nullable.json", "{\"host\": null}") != 0, "another");
+    again.file("f", CF_RANK_USER_FILE, "nullable.json").define(spare);
+    check(!again.create(), "a null where there may be none");
+}
+
 struct Serve {
     std::string root;
     int         port;
@@ -887,6 +914,7 @@ int main() {
     test_command_line();
     test_commands();
     test_usage();
+    test_nullable();
     test_searched();
     test_profiles();
     test_decoded();
