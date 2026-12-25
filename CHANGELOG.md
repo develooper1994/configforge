@@ -5,6 +5,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ## 2.8.0 — unreleased
 
+### Added
+
+- `configforge codec` reads Protocol Buffers, Thrift, FlatBuffers and Cap'n Proto documents by a compiled schema: `--schema`, `--message`, `--as` and `--unknown`, in every command that only reads (D-275)
+
 ### Changed
 
 - TOML: a number has any number of digits; one of 40 characters and more was refused with "too many digits", also where its value fits (D-274)

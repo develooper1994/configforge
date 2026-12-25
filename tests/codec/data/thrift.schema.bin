@@ -1,0 +1,388 @@
+{
+  "name": "all",
+  "enums": [
+    {
+      "name": "Level",
+      "doc": "Of every file: \"quotes\", \\ and\na second line.\n",
+      "members": [
+        {
+          "name": "DEBUG",
+          "value": 0
+        },
+        {
+          "name": "WARN",
+          "value": 5
+        },
+        {
+          "name": "INFO",
+          "value": 1
+        },
+        {
+          "name": "LOST",
+          "value": -2
+        }
+      ]
+    }
+  ],
+  "typedefs": [
+    {
+      "name": "Lv",
+      "typeId": "enum",
+      "type": {
+        "typeId": "enum",
+        "class": "Level"
+      }
+    },
+    {
+      "name": "Counts",
+      "typeId": "map",
+      "type": {
+        "typeId": "map",
+        "keyTypeId": "string",
+        "valueTypeId": "i32"
+      }
+    }
+  ],
+  "structs": [
+    {
+      "name": "Inner",
+      "isException": false,
+      "isUnion": false,
+      "fields": [
+        {
+          "key": 1,
+          "name": "n",
+          "typeId": "i32",
+          "required": "req_out"
+        },
+        {
+          "key": 2,
+          "name": "rules",
+          "typeId": "list",
+          "type": {
+            "typeId": "list",
+            "elemTypeId": "struct",
+            "elemType": {
+              "typeId": "struct",
+              "class": "Rule"
+            }
+          },
+          "required": "optional"
+        }
+      ]
+    },
+    {
+      "name": "Choice",
+      "isException": false,
+      "isUnion": true,
+      "fields": [
+        {
+          "key": 1,
+          "name": "name",
+          "typeId": "string",
+          "required": "optional"
+        },
+        {
+          "key": 2,
+          "name": "number",
+          "typeId": "i32",
+          "required": "optional"
+        },
+        {
+          "key": 3,
+          "name": "inner",
+          "typeId": "struct",
+          "type": {
+            "typeId": "struct",
+            "class": "Inner"
+          },
+          "required": "optional"
+        }
+      ]
+    },
+    {
+      "name": "All",
+      "isException": false,
+      "isUnion": false,
+      "fields": [
+        {
+          "key": 1,
+          "name": "b",
+          "typeId": "bool",
+          "required": "req_out",
+          "default": 1
+        },
+        {
+          "key": 2,
+          "name": "i8",
+          "typeId": "i8",
+          "required": "req_out"
+        },
+        {
+          "key": 3,
+          "name": "i16",
+          "typeId": "i16",
+          "required": "req_out"
+        },
+        {
+          "key": 4,
+          "name": "i32",
+          "typeId": "i32",
+          "required": "req_out"
+        },
+        {
+          "key": 5,
+          "name": "i64",
+          "typeId": "i64",
+          "required": "req_out"
+        },
+        {
+          "key": 6,
+          "name": "d",
+          "typeId": "double",
+          "required": "req_out"
+        },
+        {
+          "key": 7,
+          "name": "s",
+          "typeId": "string",
+          "required": "req_out"
+        },
+        {
+          "key": 8,
+          "name": "level",
+          "typeId": "enum",
+          "type": {
+            "typeId": "enum",
+            "class": "Level"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 20,
+          "name": "far",
+          "typeId": "i32",
+          "required": "optional"
+        },
+        {
+          "key": 9,
+          "name": "reals",
+          "typeId": "list",
+          "type": {
+            "typeId": "list",
+            "elemTypeId": "double"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 10,
+          "name": "texts",
+          "typeId": "list",
+          "type": {
+            "typeId": "list",
+            "elemTypeId": "string"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 11,
+          "name": "flags",
+          "typeId": "list",
+          "type": {
+            "typeId": "list",
+            "elemTypeId": "bool"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 12,
+          "name": "ids",
+          "typeId": "set",
+          "type": {
+            "typeId": "set",
+            "elemTypeId": "i64"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 13,
+          "name": "counts",
+          "typeId": "map",
+          "type": {
+            "typeId": "map",
+            "keyTypeId": "string",
+            "valueTypeId": "i32"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 14,
+          "name": "by_id",
+          "typeId": "map",
+          "type": {
+            "typeId": "map",
+            "keyTypeId": "i16",
+            "valueTypeId": "struct",
+            "valueType": {
+              "typeId": "struct",
+              "class": "Inner"
+            }
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 15,
+          "name": "by_flag",
+          "typeId": "map",
+          "type": {
+            "typeId": "map",
+            "keyTypeId": "bool",
+            "valueTypeId": "string"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 16,
+          "name": "by_level",
+          "typeId": "map",
+          "type": {
+            "typeId": "map",
+            "keyTypeId": "enum",
+            "valueTypeId": "i8",
+            "keyType": {
+              "typeId": "enum",
+              "class": "Level"
+            }
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 17,
+          "name": "grid",
+          "typeId": "list",
+          "type": {
+            "typeId": "list",
+            "elemTypeId": "list",
+            "elemType": {
+              "typeId": "list",
+              "elemTypeId": "i32"
+            }
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 18,
+          "name": "choice",
+          "typeId": "union",
+          "type": {
+            "typeId": "union",
+            "class": "Choice"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 19,
+          "name": "rule",
+          "typeId": "struct",
+          "type": {
+            "typeId": "struct",
+            "class": "Rule"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 21,
+          "name": "raw",
+          "typeId": "binary",
+          "required": "optional"
+        },
+        {
+          "key": 300,
+          "name": "last",
+          "typeId": "i32",
+          "required": "optional"
+        },
+        {
+          "key": 32767,
+          "name": "most",
+          "typeId": "i32",
+          "required": "optional"
+        }
+      ]
+    },
+    {
+      "name": "Gone",
+      "isException": true,
+      "isUnion": false,
+      "fields": [
+        {
+          "key": 1,
+          "name": "why",
+          "typeId": "string",
+          "required": "req_out"
+        }
+      ]
+    },
+    {
+      "name": "Rule",
+      "isException": false,
+      "isUnion": false,
+      "fields": [
+        {
+          "key": 2,
+          "name": "codes",
+          "typeId": "list",
+          "type": {
+            "typeId": "list",
+            "elemTypeId": "i32"
+          },
+          "required": "req_out"
+        },
+        {
+          "key": 1,
+          "name": "path",
+          "typeId": "string",
+          "required": "required"
+        }
+      ]
+    }
+  ],
+  "constants": [
+  ],
+  "services": [
+    {
+      "name": "Unread",
+      "functions": [
+        {
+          "name": "ping",
+          "returnTypeId": "void",
+          "oneway": false,
+          "arguments": [
+            {
+              "key": 1,
+              "name": "all",
+              "typeId": "struct",
+              "type": {
+                "typeId": "struct",
+                "class": "All"
+              },
+              "required": "req_out"
+            }
+          ],
+          "exceptions": [
+            {
+              "key": 1,
+              "name": "gone",
+              "typeId": "exception",
+              "type": {
+                "typeId": "exception",
+                "class": "Gone"
+              },
+              "required": "req_out"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

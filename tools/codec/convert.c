@@ -25,14 +25,15 @@ typedef struct cv_say {
 } cv_say;
 
 typedef struct cv_args {
-    const char* in;
-    const char* to;
-    const char* as;
-    const char* out;
-    const char* compress; /* --compress: a method's name */
-    em_set      em;       /* with none of its options nothing of embed.c runs */
-    cf_bool     strict;
-    cf_bool     compact;
+    const char*  in;
+    const char*  to;
+    const char*  as;
+    const char*  out;
+    const char*  compress; /* --compress: a method's name */
+    em_set       em;       /* with none of its options nothing of embed.c runs */
+    codec_schema by;
+    cf_bool      strict;
+    cf_bool      compact;
 } cv_args;
 
 /* The input once, `--to` once and only for `convert`, `--as`, `--out` and
@@ -61,6 +62,10 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
         } else if (!same && em_option(&a->em, ar, argv[i],
                                       (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
             ++i;
+        } else if (!same &&
+                   codec_schema_option(&a->by, argv[i],
+                                       (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
+            ++i;
         } else if (strncmp(argv[i], "--", 2) == 0 || a->in != NULL) {
             return CF_FALSE;
         } else {
@@ -73,7 +78,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             *slot = argv[++i];
         }
     }
-    return a->in != NULL && (same || a->to != NULL);
+    return a->in != NULL && (same || a->to != NULL) &&
+           codec_schema_whole(&a->by, a->as);
 }
 
 /* The formats whose files can hold comments, which no reader keeps. */
@@ -301,7 +307,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             fprintf(
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
-                "[--strict] [--compact] [--compress gzip|zstd] " EM_USAGE "\n");
+                "[--strict] [--compact] [--compress gzip|zstd] " EM_USAGE
+                " " SCHEMA_USAGE "\n");
         }
         return 2;
     }
@@ -319,7 +326,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             return rc;
         }
     }
-    rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
+    rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method, &a.by);
     if (rc == 0 && same_format) {
         k.target = from;
         rc       = codec_writes(from);

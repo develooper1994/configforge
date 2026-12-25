@@ -15,6 +15,8 @@ import re
 import subprocess
 import tempfile
 
+import codec_fixtures
+
 SCHEMA = """
 namespace app;
 enum Level : byte { Debug = -1, Info = 0, Warn = 5 }
@@ -133,6 +135,7 @@ def main():
                 "} fv_vector;\n\nstatic const fv_vector fv_vectors[] = {\n")
         f.write(",\n".join(rows))
         f.write("};\n/* clang-format on */\n\n#endif\n")
+    codec_fixtures.main()
 
 
 if __name__ == "__main__":

@@ -1185,7 +1185,10 @@ contract applies; declare the field `optional` where the difference
 matters. A field that the schema does not have is refused by its number.
 Where the writer may be newer than the schema, set
 `s.unknown = CF_SCHEMA_UNKNOWN_SKIP`. The set, the structure and the codec
-are yours and must outlive the configurations read with them.
+are yours and must outlive the configurations read with them. Without a
+program, `configforge codec dump --schema settings.pb --message
+acme.Settings --as protobuf` shows what a file holds, and
+[the others](Tools.md#by-a-schema) take the same options.
 
 ### A Thrift struct
 
@@ -1206,7 +1209,8 @@ cf_schema_codec(&settings, &s, &err);
 The file is one struct, as the serializers of Thrift's libraries write it,
 and the bytes do not say in which protocol: you do. `merge` puts the types
 of included files in the JSON too. The keys, a field that is absent and
-one that the schema does not have are as for Protocol Buffers.
+one that the schema does not have are as for Protocol Buffers. `--as
+thrift-binary` and `thrift-compact` are the command line's names for the two.
 
 ### A FlatBuffers table
 
@@ -1225,7 +1229,8 @@ cf_schema_codec(&settings, &s, &err);
 
 A writer leaves a scalar out when it has the schema's default, so give
 the same defaults in your contract, or declare the field `= null` in the
-schema where the difference matters. A union is two keys, `shape_type` and
+schema where the difference matters. The command line has `--as
+flatbuffers`. A union is two keys, `shape_type` and
 `shape`. When the schema has a `file_identifier`, a file without it is
 refused.
 
@@ -1246,7 +1251,8 @@ cf_schema_codec(&settings, &s, &err);
 
 `CF_SCHEMA_CAPNP_PACKED` reads packed messages by the same schema. A
 number that has the schema's default is not there, as in FlatBuffers. The
-member of a union that is set is a key like the others.
+member of a union that is set is a key like the others. The command line
+has `--as capnp` and `--as capnp-packed`.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,

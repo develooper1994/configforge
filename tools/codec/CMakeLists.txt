@@ -21,6 +21,7 @@ add_executable(
   pairs.c
   patch.c
   recode.c
+  schema.c
   split.c
   value_arg.c
   ../args.c

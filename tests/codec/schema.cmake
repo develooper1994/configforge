@@ -1,0 +1,155 @@
+# `configforge codec <command> --schema <file> --message <name> --as <kind>`: a
+# document read by its compiled schema (X-27, D-275). The files are those of
+# scripts/check/codec_fixtures.py.
+#
+#   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DDATA=<data>
+#   -DPROTOBUF=ON|OFF  -DTHRIFT=ON|OFF  -DFLATBUFFERS=ON|OFF  -DCAPNP=ON|OFF
+#   -DJSON=ON|OFF  -DEMIT=ON|OFF  -DZLIB=ON|OFF  -DINFLATE=ON|OFF
+#   -DCOMPRESS=ON|OFF  -DEDIT=ON|OFF
+
+cmake_minimum_required(VERSION 3.10)
+
+file(REMOVE_RECURSE ${WORK})
+file(MAKE_DIRECTORY ${WORK})
+file(GLOB fixtures "${DATA}/*.bin" "${DATA}/*.bin.gz")
+file(COPY ${fixtures} DESTINATION ${WORK})
+
+# try(<exit> <stdout regex or -> <stderr regex or -> <command> <arg>...); its
+# standard input is ${input} where that is set.
+function(try expect_rc out_re err_re)
+  set(from "")
+  if(input)
+    set(from INPUT_FILE ${WORK}/${input})
+  endif()
+  execute_process(
+    COMMAND ${CODEC} ${ARGN}
+    WORKING_DIRECTORY ${WORK} ${from}
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+  set(shown "codec ${ARGN}\nexit ${rc}\nstdout:\n${out}\nstderr:\n${err}")
+  if(NOT rc EQUAL expect_rc)
+    message(FATAL_ERROR "expected exit ${expect_rc}\n${shown}")
+  endif()
+  if(NOT out_re STREQUAL "-" AND NOT out MATCHES "${out_re}")
+    message(FATAL_ERROR "stdout does not match '${out_re}'\n${shown}")
+  endif()
+  if(NOT err_re STREQUAL "-" AND NOT err MATCHES "${err_re}")
+    message(FATAL_ERROR "stderr does not match '${err_re}'\n${shown}")
+  endif()
+endfunction()
+
+set(usage "^codec: [a-z]+ <file>")
+set(any "")
+set(least "-2147483648")
+
+# kind(<kind> <schema's file> <message> <the option's value>)
+function(kind name file message on option)
+  set(by --schema ${file}.schema.bin --message ${message} --as ${name})
+  if(NOT on)
+    try(2 "^$" "^codec: .*${option}" check ${name}.doc.bin ${by})
+    message(STATUS "skipped: ${option} is off")
+    return()
+  endif()
+  set(any
+      ${name}
+      PARENT_SCOPE)
+  try(0 "^${name}.doc.bin: ok\n$" "^$" check ${name}.doc.bin ${by})
+  try(0 "\ti32\tint\t${least}\n" "^$" dump ${name}.doc.bin ${by})
+  try(0 "(^|\n)i32[^\n]*${least}" "^$" textconv ${name}.doc.bin ${by})
+  try(1 "${name}.cut.bin: ${name}.cut.bin, byte [0-9]+: " "reason: (truncated|structure) "
+      check ${name}.cut.bin ${by})
+  # The document in the schema's place, and a message that is not there.
+  try(2 "^$" "^codec: schema '${name}'" check ${name}.doc.bin --schema
+      ${name}.doc.bin --message ${message} --as ${name})
+  try(2 "^$" "^codec: schema '${name}'.*'Nobody'" check ${name}.doc.bin --schema
+      ${file}.schema.bin --message Nobody --as ${name})
+  # From standard input, and either answer to a field that is not known.
+  set(input ${name}.doc.bin)
+  try(0 "stdin[^\n]*\ti32\tint\t${least}\n" "^$" dump - ${by} --unknown skip)
+  try(0 "\ti32\tint\t${least}\n" "^$" dump --unknown refuse ${by} -)
+  set(input "")
+  # Several files by the one schema, the options before them or after.
+  try(1 "^${name}.doc.bin: ok\n${name}.cut.bin: .*\n${name}.doc.bin: ok\n$" -
+      check ${by} ${name}.doc.bin ${name}.cut.bin ${name}.doc.bin)
+  if(EMIT AND JSON)
+    try(0 "\"i32\":${least}" - convert ${name}.doc.bin ${by} --to json --compact)
+    try(0 "\"i32\": 7" - patch ${name}.doc.bin ${by} --to json --set /i32=7)
+    try(0 "\"i32\": ${least}" - select ${name}.doc.bin ${by} --to json --keep /i32)
+    try(0 "\"i32\": \"REDACTED\"" - redact ${name}.doc.bin ${by} --to json --mask
+        /i32)
+    try(0 - - split ${name}.doc.bin ${by} --part /i32=${name}.i32.json --rest
+        ${name}.rest.json)
+    file(READ ${WORK}/${name}.i32.json part)
+    if(NOT part MATCHES "${least}")
+      message(FATAL_ERROR "split: the part is '${part}'")
+    endif()
+    # Nothing writes these formats.
+    try(2 "^$" "'${name}'|${name}" patch ${name}.doc.bin ${by} --set /i32=7)
+  endif()
+  if(EDIT)
+    try(0 "^${least}\n$" "^$" get ${name}.doc.bin i32 ${by})
+  endif()
+endfunction()
+
+kind(protobuf protobuf t.All "${PROTOBUF}" CF_WITH_PROTOBUF)
+kind(thrift-binary thrift All "${THRIFT}" CF_WITH_THRIFT)
+kind(thrift-compact thrift All "${THRIFT}" CF_WITH_THRIFT)
+kind(flatbuffers flatbuffers app.All "${FLATBUFFERS}" CF_WITH_FLATBUFFERS)
+kind(capnp capnp All "${CAPNP}" CF_WITH_CAPNP)
+kind(capnp-packed capnp All "${CAPNP}" CF_WITH_CAPNP)
+
+# A compressed document is unpacked first; the schema is taken as it is.
+if(PROTOBUF AND COMPRESS AND (ZLIB OR INFLATE))
+  set(by --message t.All --as protobuf)
+  try(0 "ok\n$" "^$" check protobuf.doc.bin.gz --schema protobuf.schema.bin ${by})
+  try(2 "^$" "^codec: schema 'protobuf'" check protobuf.doc.bin --schema
+      protobuf.doc.bin.gz ${by})
+endif()
+
+# The options go together, once each, with a value each.
+set(d protobuf.doc.bin)
+set(s --schema protobuf.schema.bin)
+set(m --message t.All)
+set(a --as protobuf)
+foreach(
+  command
+  "check;${d}"
+  "dump;${d}"
+  "textconv;${d}"
+  "get;${d};i32"
+  "convert;${d};--to;json"
+  "split;${d};--part;/i32=x.json"
+  "patch;${d};--set;/i32=1"
+  "select;${d};--keep;/i32"
+  "redact;${d};--mask;/i32")
+  list(GET command 0 name)
+  if(name MATCHES "^(convert|split|patch|select|redact)$" AND NOT EMIT)
+    continue()
+  endif()
+  if(name STREQUAL "get" AND NOT EDIT)
+    continue()
+  endif()
+  set(re "^codec: (codec )?${name} <file>")
+  try(2 "^$" "${re}" ${command} ${s})
+  try(2 "^$" "${re}" ${command} ${m})
+  try(2 "^$" "${re}" ${command} ${s} ${m})
+  try(2 "^$" "${re}" ${command} ${s} ${a})
+  try(2 "^$" "${re}" ${command} ${m} ${a})
+  try(2 "^$" "${re}" ${command} ${a} --unknown skip)
+  try(2 "^$" "${re}" ${command} ${s} ${s} ${m} ${a})
+  try(2 "^$" "${re}" ${command} ${s} ${m} ${m} ${a})
+  try(2 "^$" "${re}" ${command} ${s} ${m} ${a} --unknown skip --unknown skip)
+  try(2 "^$" "${re}" ${command} ${s} ${m} ${a} --unknown maybe)
+  try(2 "^$" "${re}" ${command} --schema - ${m} ${a})
+  try(2 "^$" "${re}" ${command} ${m} ${a} --schema)
+  try(2 "^$" "no schema format 'proto'; there are: protobuf, thrift-binary, thrift-c"
+      ${command} ${s} ${m} --as proto)
+  try(2 "^$" "^codec: cannot read none.bin\n" ${command} --schema none.bin ${m} ${a})
+endforeach()
+
+# What is about a format that is not known, or writes the document's own, has none.
+foreach(command "detect;${d}" "format;${d};${a}" "set;${d};i32;1;${a}"
+                "unset;${d};i32;${a}" "uncomment;${d};${a}" "combine;${d};${d}")
+  try(2 "^$" - ${command} ${s} ${m})
+endforeach()

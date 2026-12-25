@@ -294,6 +294,7 @@ gets reopened every six months.
 | [D-272](decisions/D-272.md) | 2.6.0 promises the four functions that were experimental in 2.5, three with the size of an entry | — | Built: no card |
 | [D-273](decisions/D-273.md) | The contract of a list's tables is an option of its own, on in every profile | — | Built: [L-36](plan/Done.md) |
 | [D-274](decisions/D-274.md) | A TOML number has any number of digits | — | Built: [X-28](plan/X-formats.md#x-28) |
+| [D-275](decisions/D-275.md) | The codec tool reads by a schema that is named on the command line | — | Built: [X-27](plan/X-formats.md#x-27) |
 | [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,

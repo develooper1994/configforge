@@ -142,7 +142,7 @@ int codec_named(const char* name, const cf_codec** out) {
 
 int codec_read(const char* path, const char* as, codec_packing packing, cf_arena* ar,
                cf_blob* out, const cf_codec** codec, cf_detect* how,
-               const char** method) {
+               const char** method, codec_schema* by) {
     const cf_codec* c;
     const char*     inner = path;
 
@@ -171,7 +171,8 @@ int codec_read(const char* path, const char* as, codec_packing packing, cf_arena
         }
     }
     if (as != NULL) {
-        int rc = codec_named(as, &c);
+        int rc = (by != NULL && by->path != NULL) ? codec_schema_open(by, as, ar, &c)
+                                                  : codec_named(as, &c);
 
         if (rc != 0) {
             return rc;
@@ -229,7 +230,7 @@ int codec_detect(int argc, char** argv) {
         fprintf(stderr, "codec: out of memory\n");
         return 2;
     }
-    rc = codec_read(file, NULL, packing, ar, &blob, &c, &how, &method);
+    rc = codec_read(file, NULL, packing, ar, &blob, &c, &how, &method, NULL);
     if (rc == 0) {
         if (method != NULL) {
             printf("%s, then ", method);
@@ -241,33 +242,48 @@ int codec_detect(int argc, char** argv) {
     return rc;
 }
 
+static int ck_usage(void) {
+    fprintf(stderr,
+            "codec: check <file>... [--as <format>] [--no-unpack] " SCHEMA_USAGE "\n");
+    return 2;
+}
+
 int codec_check(int argc, char** argv) {
     const char*   as      = NULL;
     codec_packing packing = CODEC_UNPACK;
     int           worst   = 0;
     int           files   = 0;
     int           a;
+    codec_schema  by;
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     const cf_codec* strict_json;
 #endif
 
+    memset(&by, 0, sizeof by);
     for (a = 0; a < argc; ++a) {
         if (strcmp(argv[a], "--as") == 0) {
             if (a + 1 >= argc) {
-                fprintf(stderr,
-                        "codec: check <file>... [--as <format>] [--no-unpack]\n");
-                return 2;
+                return ck_usage();
             }
             as = argv[++a];
         } else if (strcmp(argv[a], "--no-unpack") == 0) {
             packing = CODEC_REFUSE;
         } else {
-            ++files;
+            const int took =
+                codec_schema_option(&by, argv[a], (a + 1 < argc) ? argv[a + 1] : NULL);
+
+            if (took < 0) {
+                return ck_usage();
+            }
+            if (took > 0) {
+                ++a;
+            } else {
+                ++files;
+            }
         }
     }
-    if (files == 0) {
-        fprintf(stderr, "codec: check <file>... [--as <format>] [--no-unpack]\n");
-        return 2;
+    if (files == 0 || !codec_schema_whole(&by, as)) {
+        return ck_usage();
     }
 
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
@@ -284,7 +300,8 @@ int codec_check(int argc, char** argv) {
         cf_error        err    = CF_ERROR_INIT;
         int             rc;
 
-        if (strcmp(argv[a], "--as") == 0) {
+        if (strcmp(argv[a], "--as") == 0 || strcmp(argv[a], "--schema") == 0 ||
+            strcmp(argv[a], "--message") == 0 || strcmp(argv[a], "--unknown") == 0) {
             ++a;
             continue;
         }
@@ -296,7 +313,7 @@ int codec_check(int argc, char** argv) {
             fprintf(stderr, "codec: out of memory\n");
             return 2;
         }
-        rc = codec_read(argv[a], as, packing, ar, &blob, &c, &how, &method);
+        rc = codec_read(argv[a], as, packing, ar, &blob, &c, &how, &method, &by);
         if (rc == 0) {
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
             cf_bool ok = (c == strict_json) ? check_strict_json(&blob, ar, &err)

@@ -88,7 +88,8 @@ static int cb_read(const char* path, cb_args* a, cf_arena* ar, cv_tree* with,
     const cf_codec* codec  = NULL;
     const char*     method = NULL;
     cf_detect       how;
-    int rc = codec_read(path, NULL, CODEC_UNPACK, ar, &blob, &codec, &how, &method);
+    int             rc =
+        codec_read(path, NULL, CODEC_UNPACK, ar, &blob, &codec, &how, &method, NULL);
 
     if (rc != 0) {
         return rc;

@@ -59,6 +59,7 @@ typedef struct pt_args {
     size_t         n;
     eo_file        out;
     em_set         em;
+    codec_schema   by;
     cf_bool        in_place;
     cf_bool        overwrite;
     cf_bool        dry_run;
@@ -117,7 +118,10 @@ static cf_bool pt_option(const char* arg, char* value, pt_args* a, cf_arena* ar)
     } else if (strcmp(arg, "--as") == 0) {
         slot = &a->as;
     } else {
-        return (em_option(&a->em, ar, arg, value) == 1) ? CF_TRUE : CF_FALSE;
+        return (em_option(&a->em, ar, arg, value) == 1 ||
+                codec_schema_option(&a->by, arg, value) == 1)
+                   ? CF_TRUE
+                   : CF_FALSE;
     }
     if (*slot != NULL) {
         return CF_FALSE;
@@ -147,7 +151,8 @@ static cf_bool pt_parse(int argc, char** argv, pt_args* a, cf_arena* ar) {
             /* a flag */
         }
     }
-    if (a->in == NULL || a->n == 0u || (a->in_place && a->out.path != NULL)) {
+    if (a->in == NULL || a->n == 0u || (a->in_place && a->out.path != NULL) ||
+        !codec_schema_whole(&a->by, a->as)) {
         return CF_FALSE;
     }
     if (a->in_place && strcmp(a->in, "-") == 0) {
@@ -427,7 +432,8 @@ static int pt_patch(pt_args* a, cf_arena* ar) {
     const char*     method = NULL;
     cf_detect       how;
     cv_tree         t;
-    int rc = codec_read(a->in, a->as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
+    int             rc =
+        codec_read(a->in, a->as, CODEC_UNPACK, ar, &blob, &from, &how, &method, &a->by);
 
     if (rc == 0) {
         rc = pt_target(a, from, method);
@@ -489,7 +495,7 @@ static int pt_run(const pt_verb* verb, const char* usage, int argc, char** argv)
     } else if (!pt_parse(argc, argv, &a, ar)) {
         fprintf(stderr,
                 "codec: %s <file> %s [--to <format>] [--as <format>] [--overwrite] "
-                "[--dry-run] " EM_USAGE "\n",
+                "[--dry-run] " EM_USAGE " " SCHEMA_USAGE "\n",
                 verb->cmd, usage);
     } else {
         rc = pt_patch(&a, ar);

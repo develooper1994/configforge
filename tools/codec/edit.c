@@ -25,15 +25,16 @@ typedef enum ed_op { ED_GET, ED_SET, ED_UNSET, ED_UNCOMMENT } ed_op;
 static const int ed_takes[] = {2, 3, 2, 1};
 
 typedef struct ed_args {
-    const char* at[3]; /* the file, the key, the value */
-    int         n;
-    const char* as;
-    const char* out;
-    const char* type;
+    const char*  at[3]; /* the file, the key, the value */
+    int          n;
+    const char*  as;
+    const char*  out;
+    const char*  type;
+    codec_schema by; /* for `get`, which writes nothing */
 } ed_args;
 
 static const char* const ed_usage[] = {
-    "codec: get <file> <key> [--as <format>]\n",
+    "codec: get <file> <key> [--as <format>] " SCHEMA_USAGE "\n",
     ("codec: set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] "
      "[--out <file>]\n"),
     "codec: unset <file> <key> [--as <format>] [--out <file>]\n",
@@ -58,6 +59,10 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
             slot = &a->out;
         } else if (options && op == ED_SET && strcmp(argv[i], "--type") == 0) {
             slot = &a->type;
+        } else if (options && op == ED_GET &&
+                   codec_schema_option(&a->by, argv[i],
+                                       (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
+            ++i;
         } else if ((options && strncmp(argv[i], "--", 2) == 0) ||
                    a->n >= ed_takes[op]) {
             return CF_FALSE;
@@ -71,7 +76,8 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
             *slot = argv[++i];
         }
     }
-    return (a->n == ed_takes[op]) ? CF_TRUE : CF_FALSE;
+    return (a->n == ed_takes[op] && codec_schema_whole(&a->by, a->as)) ? CF_TRUE
+                                                                       : CF_FALSE;
 }
 
 /* The node at `key` under `n`: names joined by '.', elements by their index. Of two
@@ -256,7 +262,7 @@ static int ed_run(int argc, char** argv, ed_op op) {
         fputs("codec: out of memory\n", stderr);
         return 2;
     }
-    rc = codec_read(a.at[0], a.as, CODEC_UNPACK, ar, &blob, &c, &how, &method);
+    rc = codec_read(a.at[0], a.as, CODEC_UNPACK, ar, &blob, &c, &how, &method, &a.by);
     if (rc == 0) {
         dom = cf_dom_read(c, &blob, NULL, &err);
         if (dom == NULL) {

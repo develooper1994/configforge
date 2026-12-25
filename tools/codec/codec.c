@@ -20,6 +20,9 @@
  *     configforge codec recode <file> --check
  *     configforge codec --version
  *
+ * What only reads a document takes `--schema <file> --message <name> --as
+ * <kind> [--unknown refuse|skip]` as well: a format that needs a schema.
+ *
  * It reads documents, in every format the library reads, and never a
  * configuration: no contract, no key space, no layers. It is linked to
  * configforge_serialize alone, and is the proof that the serialization
@@ -117,6 +120,14 @@ static int usage(void) {
         "                                 the text at this path is a document: paths\n",
         "                                 go into it, and it is a text again, or a\n",
         "                                 table with --promote\n",
+        "  split, patch, select, redact and codec check, dump, textconv, convert\n",
+        "                                 and get take, too,\n",
+        "                                 [--schema <file> --message <name>\n",
+        "                                 --as "
+        "protobuf|thrift-binary|thrift-compact|\n",
+        "                                 flatbuffers|capnp|capnp-packed\n",
+        "                                 [--unknown refuse|skip]]\n",
+        "                                 the document is one of a compiled schema\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",

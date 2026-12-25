@@ -11,6 +11,7 @@ import math
 import os
 import tempfile
 
+import codec_fixtures
 import google.protobuf
 from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 from grpc_tools import protoc
@@ -192,6 +193,7 @@ def main():
                 "} pv_vector;\n\nstatic const pv_vector pv_vectors[] = {\n")
         f.write(",\n".join(rows))
         f.write("};\n/* clang-format on */\n\n#endif\n")
+    codec_fixtures.main()
 
 
 if __name__ == "__main__":

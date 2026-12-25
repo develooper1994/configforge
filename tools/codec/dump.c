@@ -262,10 +262,10 @@ static void* dp_work(void* ctx, size_t n) {
     return cf_arena_alloc(((dp_ctx*)ctx)->ar, n);
 }
 
-/* `dump <file> [--as <format>]`: the file and the format, once each, and
-   --no-unpack where the command has it (`packing` not NULL). */
+/* `dump <file> [--as <format>]`: the file and the format, once each, the options of
+   a schema, and --no-unpack where the command has it (`packing` not NULL). */
 static cf_bool dp_args(int argc, char** argv, const char** file, const char** as,
-                       codec_packing* packing) {
+                       codec_packing* packing, codec_schema* by) {
     int a;
     int files = 0;
     int names = 0;
@@ -280,13 +280,23 @@ static cf_bool dp_args(int argc, char** argv, const char** file, const char** as
         } else if (packing != NULL && strcmp(argv[a], "--no-unpack") == 0) {
             *packing = CODEC_REFUSE;
         } else {
-            if (files++ > 0) {
+            const int took =
+                codec_schema_option(by, argv[a], (a + 1 < argc) ? argv[a + 1] : NULL);
+
+            if (took < 0) {
                 return CF_FALSE;
             }
-            *file = argv[a];
+            if (took > 0) {
+                ++a;
+            } else {
+                if (files++ > 0) {
+                    return CF_FALSE;
+                }
+                *file = argv[a];
+            }
         }
     }
-    return files == 1;
+    return (files == 1 && codec_schema_whole(by, *as)) ? CF_TRUE : CF_FALSE;
 }
 
 /* One reading of `blob` into the printing sink. `ctx` keeps its arena,
@@ -326,10 +336,13 @@ int codec_dump(int argc, char** argv) {
     cf_detect       how;
     cf_error        err = CF_ERROR_INIT;
     dp_ctx*         ctx;
+    codec_schema    by;
     int             rc;
 
-    if (!dp_args(argc, argv, &file, &as, &packing)) {
-        fprintf(stderr, "codec: dump <file> [--as <format>] [--no-unpack]\n");
+    memset(&by, 0, sizeof by);
+    if (!dp_args(argc, argv, &file, &as, &packing, &by)) {
+        fprintf(stderr,
+                "codec: dump <file> [--as <format>] [--no-unpack] " SCHEMA_USAGE "\n");
         return 2;
     }
     ar = cf_arena_new(NULL, 0);
@@ -337,7 +350,7 @@ int codec_dump(int argc, char** argv) {
         fprintf(stderr, "codec: out of memory\n");
         return 2;
     }
-    rc  = codec_read(file, as, packing, ar, &blob, &c, &how, &method);
+    rc  = codec_read(file, as, packing, ar, &blob, &c, &how, &method, &by);
     ctx = (rc == 0) ? (dp_ctx*)cf_arena_alloc(ar, sizeof *ctx) : NULL;
     if (rc == 0 && ctx == NULL) {
         fprintf(stderr, "codec: out of memory\n");
@@ -378,10 +391,12 @@ int codec_textconv(int argc, char** argv) {
     cf_detect       how;
     cf_error        err = CF_ERROR_INIT;
     dp_ctx*         ctx;
+    codec_schema    by;
     int             rc;
 
-    if (!dp_args(argc, argv, &file, &as, NULL)) {
-        fprintf(stderr, "codec: textconv <file> [--as <format>]\n");
+    memset(&by, 0, sizeof by);
+    if (!dp_args(argc, argv, &file, &as, NULL, &by)) {
+        fprintf(stderr, "codec: textconv <file> [--as <format>] " SCHEMA_USAGE "\n");
         return 2;
     }
 #ifdef _WIN32
@@ -393,7 +408,7 @@ int codec_textconv(int argc, char** argv) {
         return 2;
     }
     memset(&blob, 0, sizeof blob);
-    rc = codec_read(file, as, CODEC_AS_IS, ar, &blob, &c, &how, NULL);
+    rc = codec_read(file, as, CODEC_AS_IS, ar, &blob, &c, &how, NULL, &by);
     if (rc == 1) {
         /* The format cannot be told: the file as it is. */
         rc = dp_raw(&blob);

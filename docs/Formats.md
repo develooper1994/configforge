@@ -99,8 +99,9 @@ method; `self-describing` means an external schema is not required to
 decode the representation. An empty match is not an error; an unknown
 tag is. `--format markdown` works with the filters too.
 
-A caller-supplied TLV layout or Protocol Buffers schema is not a built-in CLI codec and is not
-advertised as one. Tags are catalogue metadata, not detection rules.
+A format that is read by the caller's schema is not a built-in codec and is not listed here:
+Protocol Buffers, Thrift, FlatBuffers and Cap'n Proto are read with `--schema`, `--message` and
+`--as` ([By a schema](Tools.md#by-a-schema)). A TLV layout is C, and no command takes one. Tags are catalogue metadata, not detection rules.
 
 A document that starts with a UTF-8 byte order mark has it skipped, by
 the JSON, JSON5, TOML, INI, YAML and `.properties` readers alike, at the

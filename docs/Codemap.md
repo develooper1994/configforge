@@ -4526,36 +4526,37 @@
 - main 70-72
 `tools/args.h`
 `tools/codec/codec.c`
-- codec_report 36-44
-- usage 46-138
-- codec_command 140-204
-- tool_main 206-208
+- codec_report 39-47
+- usage 49-149
+- codec_command 151-215
+- tool_main 217-219
 `tools/codec/codec.h`
-- enum codec_packing 85-89
+- struct codec_schema 82-88
+- enum codec_packing 110-114
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
 - struct cb_args 17-24
 - cb_rule 26-37
 - cb_parse 40-81
-- cb_read 84-109
-- cb_conflicts 113-126
-- cb_merge 128-177
-- codec_combine 179-207
+- cb_read 84-110
+- cb_conflicts 114-127
+- cb_merge 129-178
+- codec_combine 180-208
 `tools/codec/convert.c`
 - struct cv_say 22-25
-- struct cv_args 27-36
-- cv_parse 41-77
-- cv_has_comments 80-91
-- cv_compact_ok 94-100
-- codec_notes 102-116
-- cv_what 119-152
-- cv_print 155-165
-- codec_writes 168-178
-- codec_losses 180-205
-- cv_report 209-240
-- cv_opened 244-272
-- codec_convert 274-346
+- struct cv_args 27-37
+- cv_parse 42-83
+- cv_has_comments 86-97
+- cv_compact_ok 100-106
+- codec_notes 108-122
+- cv_what 125-158
+- cv_print 161-171
+- codec_writes 174-184
+- codec_losses 186-211
+- cv_report 215-246
+- cv_opened 250-278
+- codec_convert 280-353
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -4625,9 +4626,10 @@
 - check_strict_json 60-74
 - read_stdin 87-122
 - codec_named 124-141
-- codec_read 143-201
-- codec_detect 203-242
-- codec_check 244-323
+- codec_read 143-202
+- codec_detect 204-243
+- ck_usage 245-249
+- codec_check 251-340
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-48
@@ -4645,24 +4647,24 @@
 - dp_end 245-254
 - dp_text 257-259
 - dp_work 261-263
-- dp_args 267-290
-- dp_run 295-316
-- codec_dump 318-359
-- dp_raw 363-370
-- codec_textconv 372-428
+- dp_args 267-300
+- dp_run 305-326
+- codec_dump 328-372
+- dp_raw 376-383
+- codec_textconv 385-443
 `tools/codec/edit.c`
-- enum ed_op 22-33
-- ed_parse 43-75
-- ed_find 80-111
-- ed_get 113-136
-- ed_type 141-156
-- ed_value 159-181
-- ed_change 184-233
-- ed_run 235-276
-- codec_get 278-280
-- codec_set 282-284
-- codec_unset 286-288
-- codec_uncomment 290-292
+- enum ed_op 22-34
+- ed_parse 44-81
+- ed_find 86-117
+- ed_get 119-142
+- ed_type 147-162
+- ed_value 165-187
+- ed_change 190-239
+- ed_run 241-282
+- codec_get 284-286
+- codec_set 288-290
+- codec_unset 292-294
+- codec_uncomment 296-298
 `tools/codec/edit_out.c`
 - eo_format 13-53
 - eo_may 55-61
@@ -4769,25 +4771,25 @@
 - enum pt_kind 18-26
 - struct pt_verb 32-37
 - struct pt_op 45-52
-- struct pt_args 54-65
-- pt_add 69-88
-- pt_flag 90-101
-- pt_option 104-127
-- pt_parse 129-160
-- pt_type 165-183
-- pt_is_one 188-210
-- pt_json 213-247
-- pt_set 249-284
-- pt_mask 287-301
-- pt_prune 304-329
-- pt_apply 333-368
-- pt_say 371-394
-- pt_target 398-421
-- pt_patch 423-468
-- pt_run 471-499
-- codec_patch 501-507
-- codec_redact 509-513
-- codec_select 515-517
+- struct pt_args 54-66
+- pt_add 70-89
+- pt_flag 91-102
+- pt_option 105-131
+- pt_parse 133-165
+- pt_type 170-188
+- pt_is_one 193-215
+- pt_json 218-252
+- pt_set 254-289
+- pt_mask 292-306
+- pt_prune 309-334
+- pt_apply 338-373
+- pt_say 376-399
+- pt_target 403-426
+- pt_patch 428-474
+- pt_run 477-505
+- codec_patch 507-513
+- codec_redact 515-519
+- codec_select 521-523
 `tools/codec/recode.c`
 - rc_usage 20-25
 - rc_is_utf16 27-32
@@ -4797,16 +4799,21 @@
 - rc_check 101-125
 - rc_recode 128-154
 - codec_recode 156-230
+`tools/codec/schema.c`
+- struct sc_kind 13-16
+- codec_schema_option 25-50
+- codec_schema_whole 52-57
+- codec_schema_open 59-98
 `tools/codec/split.c`
 - struct sp_part 19-23
-- struct sp_args 25-34
-- sp_add 37-62
-- sp_parse 65-115
-- sp_places 119-146
-- sp_find 149-173
-- sp_apart 176-207
-- sp_split 209-275
-- codec_split 277-301
+- struct sp_args 25-35
+- sp_add 38-63
+- sp_parse 66-121
+- sp_places 125-152
+- sp_find 155-179
+- sp_apart 182-213
+- sp_split 215-282
+- codec_split 284-308
 `tools/codec/train.c`
 - struct tr_set 30-36
 - tr_usage 38-41

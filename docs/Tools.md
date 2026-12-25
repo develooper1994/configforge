@@ -355,6 +355,8 @@ configforge redact <file> [--mask </path>[=<text>]] [--remove </path>]... [--out
                                a copy to give away: values that are named made REDACTED or taken out
 combine, split, patch, select, redact and codec convert take, too, [--decode </path>=<format>]... [--promote </path>=<format>]... [--embedded-depth <n>|auto]
                                the text at this path is a document: paths go into it, and it is a text again, or a table with --promote
+split, patch, select, redact and codec check, dump, textconv, convert and get take, too, [--schema <file> --message <name> --as protobuf|thrift-binary|thrift-compact|flatbuffers|capnp|capnp-packed [--unknown refuse|skip]]
+                               the document is one of a compiled schema
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
@@ -452,6 +454,39 @@ written to standard output byte for byte, with the reason on standard
 error, and the exit is 0. Standard output is binary on Windows, so no line
 ending is changed. Exit 0 printed; 2 unusable input (the file cannot be
 read, `--as` names no format) or the usage; 3 a bug. It never exits 1.
+
+### By a schema
+
+A Protocol Buffers, Thrift, FlatBuffers or Cap'n Proto document does not name
+its values, so the commands that only read one take the schema its compiler
+writes, the name of the message, struct or table that the document is, and the
+format, which is never guessed (D-275):
+
+```sh
+protoc --include_imports --descriptor_set_out=settings.pb settings.proto
+configforge codec dump app.binpb --schema settings.pb --message acme.Settings --as protobuf
+
+thrift --gen json:merge settings.thrift
+configforge codec check app.bin --schema gen-json/settings.json --message Settings --as thrift-compact
+
+flatc --binary --schema settings.fbs
+configforge codec get app.fb host --schema settings.bfbs --message acme.Settings --as flatbuffers
+
+capnp compile -o- settings.capnp > settings.bin
+configforge codec convert app.capnp --to json --schema settings.bin --message Settings --as capnp
+```
+
+`thrift-binary` and `capnp-packed` are the other form of their format. A field
+that the schema does not have is refused by its number; `--unknown skip` passes
+over it, for a document of a newer writer. `check` reads all its files by the
+one schema. The document may be standard input or compressed, the schema is a
+file as its compiler wrote it.
+
+Without `--message` and `--as` the option is the usage, exit 2. A schema that
+is not one, a message that it does not have and a format this build left out
+are exit 2 with the library's message; a document that does not fit the schema
+is exit 1. None of the four is written, so `patch`, `select`, `redact` and
+`split` need a target that is: `--to`, or an `--out` with its extension.
 
 ### Converting between formats
 
@@ -1457,6 +1492,7 @@ writes are theirs.
 | `codec pairs` | `cf_format_holds`, `cf_format_limits`: what one format holds and the other does not | `example.documents` |
 | `codec detect` | `cf_inspect_file`; bytes in memory: `cf_codec_detect` | `example.documents`, `unit.test_detect` |
 | `codec check` | `cf_check_file`; bytes in memory: `cf_codec_check` | `example.documents`, `unit.test_detect` |
+| `--schema`, `--message` | `cf_schema_codec`, and the codec it makes in the calls above and below | `unit.test_protobuf`, `codec.schema` |
 | `codec dump`, `codec textconv` | `cf_dom_read`, then `cf_dom_first` and `cf_dom_next`; a value's place: `cf_dom_at` | `example.documents` |
 | `codec format`, `codec convert` | `cf_dom_read`, then `cf_dom_write` | `example.documents` |
 | `codec recode` | `cf_encoding_by_name`, `cf_encoding_recode`; `--check`: `cf_encoding_check` | `example.documents` |
