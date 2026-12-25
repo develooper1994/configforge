@@ -296,7 +296,7 @@ of a card's CI.
 | 13 | [Y-64](plan/Y-asked.md#y-64) At most one of several keys | 2.8.0 | small | nothing | done (cbc84b72) |
 | 14 | [Y-63](plan/Y-asked.md#y-63) A key read from an environment variable of a chosen name | 2.8.0 | medium | nothing | done (9324dc2b) |
 | 15 | [Y-65](plan/Y-asked.md#y-65) An include that may be absent, and one of several files | 2.8.0 | medium | nothing | done (ba1c4c92) |
-| 16 | [Y-66](plan/Y-asked.md#y-66) A text in a contract has a format | 2.8.0 | medium | nothing | open |
+| 16 | [Y-66](plan/Y-asked.md#y-66) A text in a contract has a format | 2.8.0 | medium | nothing | done (653761a7) |
 | 17 | [Y-67](plan/Y-asked.md#y-67) `$ref`, `uniqueItems` and `multipleOf` in a contract | 2.8.0 | medium | nothing | open |
 | 18 | [Y-68](plan/Y-asked.md#y-68) A contract for tables whose names the user picks | 2.8.0 | large | nothing | open |
 | 19 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |

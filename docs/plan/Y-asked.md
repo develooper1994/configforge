@@ -525,7 +525,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (653761a7)
 * **decided**:
   * D-288. `cf_def` has `cf_text_format format`: none, `ipv4`, `ipv6`, `hostname`, `uri`, `uuid`, `date`, `date-time`, by the names and the rules of JSON Schema (RFC 2673, 4291, 1123, 3986, 4122, 3339). The enumeration may grow.
   * It is a check and no conversion: the text stays as it was written. A list has it for each element. For another type than text it is refused by `cf_define`.
