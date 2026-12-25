@@ -125,6 +125,7 @@ const struct cf_keyspace* cfi_config_keys(const struct cf_config* c);
    default. */
 struct cf_candidate;
 struct cf_source;
+struct cf_value;
 const struct cf_source* cfi_config_named(const struct cf_config* c, const char* name);
 const struct cf_source* cfi_config_gave(const struct cf_config*    c,
                                         const struct cf_candidate* k);
