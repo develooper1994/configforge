@@ -173,6 +173,13 @@ static void case_refused(void) {
     cf_builder_abort(b);
 }
 
+/* The path comes first, and a small build's message has room for little more. */
+#if CF_MESSAGE_MAX >= 256
+#define WRITTEN "written by users other"
+#else
+#define WRITTEN "cf_search.d"
+#endif
+
 #if defined(CF_TEST_POSIX)
 static void trusted(unsigned root, unsigned dir, unsigned file, cf_bool ok,
                     const char* what) {
@@ -187,7 +194,7 @@ static void trusted(unsigned root, unsigned dir, unsigned file, cf_bool ok,
     if (ok) {
         check(cf_get_int(c, "n", -1) == 2, what);
     } else {
-        has(g_err.message, "written by users other", what);
+        has(g_err.message, WRITTEN, what);
     }
     cf_config_free(c);
 }
@@ -215,7 +222,7 @@ static void case_appears(void) {
           "and then one is");
     c = cf_builder_create(b, &g_err);
     check(c == NULL, "that all may write");
-    has(g_err.message, "written by users other", "and it says so");
+    has(g_err.message, WRITTEN, "and it says so");
     cf_config_free(c);
     (void)remove(P "/late.ini");
 }
