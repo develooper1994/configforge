@@ -91,7 +91,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.5.6 | clean | - | - | - |
 | R.5.7 | clean | - | - | - |
 | R.5.8 | clean | - | - | - |
-| R.5.9 | deviation | 23 | 6 | a one-line shortcut over a promised call (cf_write_file) is CF_INLINE in the header, so every unit that includes it has its own copy, the C89 way to inline, as cf_port.h's helpers are (D-151) |
+| R.5.9 | deviation | 25 | 7 | a one-line shortcut over a promised call (cf_write_file) is CF_INLINE in the header, so every unit that includes it has its own copy, the C89 way to inline, as cf_port.h's helpers are (D-151) |
 
 ## Rule 6
 

@@ -147,7 +147,7 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
         lines ^= WORD_ALL(0x80u);
         if (other != (cf_u64)0) {
             n = word_first(other);
-            lines &= (other & ((cf_u64)0 - other)) - (cf_u64)1;
+            lines &= (other - (cf_u64)1) & ~other; /* those below its first */
         }
         if (lines != (cf_u64)0) {
             t->line += (unsigned)(((lines >> 7) * WORD_ALL(1u)) >> 56);

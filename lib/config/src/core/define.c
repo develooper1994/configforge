@@ -1566,7 +1566,8 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
         return d;
     }
 #endif
-    if (cfi_near(ds->defs, ds->count, defset_near_cmp, key, keylen, walk, &i)) {
+    if (cfi_near(ds->defs, ds->count, defset_near_cmp, key, keylen, walk, &i) !=
+        CF_FALSE) {
         return &ds->defs[i];
     }
     d = defset_projected(ds, key, keylen);
