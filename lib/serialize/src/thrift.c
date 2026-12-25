@@ -468,7 +468,7 @@ static cf_bool th_word(th_build* b, unsigned type, const cf_value* v) {
         size_t i;
 
         for (i = 0u; i < (sizeof(words) / sizeof(words[0])); ++i) {
-            if (th_same(v->u.t.p, v->u.t.n, words[i].word)) {
+            if (th_same(v->u.t.p, v->u.t.n, words[i].word) != CF_FALSE) {
                 kind = words[i].kind;
             }
         }
@@ -504,14 +504,14 @@ static cf_bool th_of_field(th_build* b, unsigned type, const char* name, size_t 
     th_field* const f  = &b->s->fields[b->s->nfields - 1u];
     cf_bool         ok = CF_TRUE;
 
-    if (th_same(name, n, "key")) {
+    if (th_same(name, n, "key") != CF_FALSE) {
         ok          = th_number(b, &f->id, v);
         f->numbered = CF_TRUE;
-    } else if (th_same(name, n, "name")) {
+    } else if (th_same(name, n, "name") != CF_FALSE) {
         ok = th_name(b, &f->name, v);
-    } else if (th_same(name, n, "typeId")) {
+    } else if (th_same(name, n, "typeId") != CF_FALSE) {
         ok = th_word(b, type, v);
-    } else if (th_same(name, n, "required")) {
+    } else if (th_same(name, n, "required") != CF_FALSE) {
         if ((v->type == CF_TYPE_TEXT) && th_same(v->u.t.p, v->u.t.n, "required") &&
             (f->required == CF_FALSE)) {
             f->required = CF_TRUE;
@@ -528,13 +528,13 @@ static cf_bool th_of_type(th_build* b, unsigned type, const char* name, size_t n
                           const cf_value* v) {
     cf_bool ok = CF_TRUE;
 
-    if (th_same(name, n, "typeId")) {
+    if (th_same(name, n, "typeId") != CF_FALSE) {
         ok = th_word(b, type, v);
-    } else if (th_same(name, n, "class")) {
+    } else if (th_same(name, n, "class") != CF_FALSE) {
         ok = th_name(b, &b->s->types[type].name, v);
     } else if (th_same(name, n, "elemTypeId") || th_same(name, n, "valueTypeId")) {
         ok = th_word(b, th_part(b->s, type, CF_FALSE), v);
-    } else if (th_same(name, n, "keyTypeId")) {
+    } else if (th_same(name, n, "keyTypeId") != CF_FALSE) {
         ok = th_word(b, th_part(b->s, type, CF_TRUE), v);
     } else {
         /* nothing that a reader needs */
@@ -553,23 +553,23 @@ static cf_bool th_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     (void)where;
     switch ((int)in) {
     case TH_IN_ENUM:
-        if (th_same(name, n, "name")) {
+        if (th_same(name, n, "name") != CF_FALSE) {
             ok = th_name(b, &s->enums.is[s->enums.n - 1u].name, v);
         }
         break;
     case TH_MEMBER:
-        if (th_same(name, n, "name")) {
+        if (th_same(name, n, "name") != CF_FALSE) {
             ok = th_name(b, &s->symbols[s->nsymbols - 1u].name, v);
-        } else if (th_same(name, n, "value")) {
+        } else if (th_same(name, n, "value") != CF_FALSE) {
             ok = th_number(b, &s->symbols[s->nsymbols - 1u].number, v);
         } else {
             /* its documentation */
         }
         break;
     case TH_IN_STRUCT:
-        if (th_same(name, n, "name")) {
+        if (th_same(name, n, "name") != CF_FALSE) {
             ok = th_name(b, &s->structs.is[s->structs.n - 1u].name, v);
-        } else if (th_same(name, n, "isUnion")) {
+        } else if (th_same(name, n, "isUnion") != CF_FALSE) {
             s->structs.is[s->structs.n - 1u].one =
                 ((v->type == CF_TYPE_BOOL) && v->u.b) ? CF_TRUE : CF_FALSE;
         } else {
@@ -717,7 +717,7 @@ static cf_bool th_find(const th_scan* s, const th_defs* d, const th_str* name,
 
     for (i = th_least(d->by, d->n, hash); (i < d->n) && (d->by[i].number == hash);
          ++i) {
-        if (th_is(&d->is[d->by[i].at].name, name->p, name->n)) {
+        if (th_is(&d->is[d->by[i].at].name, name->p, name->n) != CF_FALSE) {
             *at = d->by[i].at;
             ++met;
         }
@@ -755,7 +755,7 @@ static cf_bool th_apart(th_scan* s, const th_def* d) {
         for (k = i; (k != 0u) && (by[k - 1u].number == by[i].number); --k) {
             const th_str* const name = &f[by[i].at].name;
 
-            if (th_is(&f[by[k - 1u].at].name, name->p, name->n)) {
+            if (th_is(&f[by[k - 1u].at].name, name->p, name->n) != CF_FALSE) {
                 return th_senseless(s, &d->name, "two fields of one name");
             }
         }

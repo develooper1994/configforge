@@ -844,7 +844,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
     (void)ks;
     (void)sv;
     (void)flags;
-    if (buf != NULL && cap > 0) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     return 0;
@@ -852,7 +852,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
 
 void cf_image_options_init(cf_image_options* o) {
     if (o != NULL) {
-        memset(o, 0, sizeof *o);
+        (void)memset(o, 0, sizeof *o);
         o->size = sizeof *o;
     }
 }
@@ -878,7 +878,7 @@ cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err) {
     (void)buf;
     (void)n;
     if (img != NULL) {
-        memset(img, 0, sizeof *img);
+        (void)memset(img, 0, sizeof *img);
     }
     return cf_error_set(err, CF_E_CAPABILITY, NULL, "image",
                         "this build was compiled without CF_WITH_IMAGE");
@@ -975,10 +975,10 @@ size_t cf_source_image_state_size(void) {
 
 static cf_bool image_source_init(cf_source* s, const char* name, int rank, void* state,
                                  size_t state_size) {
-    if (s == NULL || state == NULL || state_size < sizeof(image_state)) {
+    if ((s == NULL) || (state == NULL) || (state_size < sizeof(image_state))) {
         return CF_FALSE;
     }
-    memset(state, 0, sizeof(image_state));
+    (void)memset(state, 0, sizeof(image_state));
     ((image_state*)state)->err.size = sizeof(cf_error);
 
     s->vt   = &cf_image_vt;
@@ -1014,7 +1014,7 @@ cf_bool cf_source_image_file(cf_source* s, const char* name, int rank, const cha
 const cf_error* cf_source_image_error(const cf_source* s) {
     const image_state* st;
 
-    if (s == NULL || s->vt != &cf_image_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_image_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const image_state*)s->ext;
@@ -1025,7 +1025,7 @@ void cf_source_image_unpackers(cf_source* s, const struct cf_unpacker* const* li
                                size_t n) {
     image_state* st;
 
-    if (s == NULL || s->vt != &cf_image_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_image_vt) || (s->ext == NULL)) {
         return;
     }
     st                 = (image_state*)s->ext;

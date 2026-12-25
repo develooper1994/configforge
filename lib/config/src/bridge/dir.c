@@ -312,7 +312,7 @@ static size_t dir_extra_paths(const cf_source* s, const char* const** list) {
     const dir_state* st = (const dir_state*)s->ext;
 
     *list = st->files;
-    return (st->files != NULL) ? st->nfiles : 0;
+    return (st->files != NULL) ? st->nfiles : 0u;
 }
 
 static const cf_source_vtable cf_dir_vt = {
@@ -328,11 +328,12 @@ cf_bool cf_source_dir(cf_source* s, const char* name, int rank, const char* path
                       size_t state_size) {
     dir_state* st = (dir_state*)state;
 
-    if (s == NULL || path == NULL || st == NULL || state_size < sizeof(dir_state) ||
-        (flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST) {
+    if ((s == NULL) || (path == NULL) || (st == NULL) ||
+        (state_size < sizeof(dir_state)) ||
+        ((flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST)) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->path     = path;
     st->format   = format;
     st->flags    = flags;
@@ -349,7 +350,7 @@ cf_bool cf_source_dir(cf_source* s, const char* name, int rank, const char* path
 const cf_error* cf_source_dir_error(const cf_source* s) {
     const dir_state* st;
 
-    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const dir_state*)s->ext;
@@ -360,22 +361,22 @@ void cf_source_dir_codecs(cf_source* s, const struct cf_codec* const* codecs,
                           size_t n) {
     dir_state* st;
 
-    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
         return;
     }
     st          = (dir_state*)s->ext;
     st->codecs  = codecs;
-    st->ncodecs = (codecs != NULL) ? n : 0;
+    st->ncodecs = (codecs != NULL) ? n : 0u;
 }
 
 void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list,
                              size_t n) {
     dir_state* st;
 
-    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
         return;
     }
     st                 = (dir_state*)s->ext;
     st->unpackers.list = list;
-    st->unpackers.n    = (list != NULL) ? n : 0;
+    st->unpackers.n    = (list != NULL) ? n : 0u;
 }

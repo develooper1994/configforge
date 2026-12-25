@@ -29,7 +29,7 @@ void cfi_cur_open(cfi_cur* c, const cf_blob* in, const cf_doc_sink* out,
     c->base = (in->p != NULL) ? in->p : "";
     c->end  = &c->base[in->n];
     c->p    = c->base;
-    if (cfi_cur_sees(c, "\xEF\xBB\xBF")) {
+    if (cfi_cur_sees(c, "\xEF\xBB\xBF") != CF_FALSE) {
         c->p = &c->p[3];
     }
     cf_text_track_init(&c->tr, c->p);
@@ -157,7 +157,7 @@ cf_bool cfi_cur_number(cfi_cur* c, const cfi_spot* w, const char* p, size_t n,
     cf_i64        i       = 0;
 
     if (real == CF_FALSE) {
-        if (cf_text_to_i64(p, n, &i, NULL)) {
+        if (cf_text_to_i64(p, n, &i, NULL) != CF_FALSE) {
             cf_value_int(v, i);
         } else if (as_text != CF_FALSE) {
             cf_value_text(v, p, n);

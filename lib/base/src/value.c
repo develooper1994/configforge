@@ -75,12 +75,12 @@ void cf_value_text(cf_value* v, const char* p, size_t n) {
 }
 
 cf_bool cf_value_from_text(cf_type t, const char* s, size_t n, cf_value* out) {
-    if (s == NULL || out == NULL) {
+    if ((s == NULL) || (out == NULL)) {
         return CF_FALSE;
     }
     switch (t) {
     case CF_TYPE_NULL:
-        if (n == 4 && memcmp(s, "null", 4) == 0) {
+        if ((n == 4u) && (memcmp(s, "null", 4) == 0)) {
             cf_value_null(out);
             return CF_TRUE;
         }
@@ -89,11 +89,11 @@ cf_bool cf_value_from_text(cf_type t, const char* s, size_t n, cf_value* out) {
     case CF_TYPE_BOOL:
         /* Exactly these two spellings. "yes", "no", "on" and "off"
            are not booleans here; see decision D-24. */
-        if (n == 4 && memcmp(s, "true", 4) == 0) {
+        if ((n == 4u) && (memcmp(s, "true", 4) == 0)) {
             cf_value_bool(out, CF_TRUE);
             return CF_TRUE;
         }
-        if (n == 5 && memcmp(s, "false", 5) == 0) {
+        if ((n == 5u) && (memcmp(s, "false", 5) == 0)) {
             cf_value_bool(out, CF_FALSE);
             return CF_TRUE;
         }
@@ -131,7 +131,7 @@ cf_bool cf_value_from_text(cf_type t, const char* s, size_t n, cf_value* out) {
 cf_bool cf_value_infer(const char* s, size_t n, cf_value* out) {
     cf_scalar_kind k;
 
-    if (s == NULL || out == NULL) {
+    if ((s == NULL) || (out == NULL)) {
         return CF_FALSE;
     }
     k = cf_infer_scalar(s, n);
@@ -150,32 +150,32 @@ cf_bool cf_value_infer(const char* s, size_t n, cf_value* out) {
 }
 
 size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap) {
-    if (v == NULL || buf == NULL || cap == 0) {
+    if ((v == NULL) || (buf == NULL) || (cap == 0u)) {
         return 0;
     }
     switch (v->type) {
     case CF_TYPE_NULL:
-        if (cap < 5) {
+        if (cap < 5u) {
             buf[0] = '\0';
             return 0;
         }
-        memcpy(buf, "null", 5);
+        (void)memcpy(buf, "null", 5);
         return 4;
 
     case CF_TYPE_BOOL:
-        if (v->u.b) {
-            if (cap < 5) {
+        if (v->u.b != CF_FALSE) {
+            if (cap < 5u) {
                 buf[0] = '\0';
                 return 0;
             }
-            memcpy(buf, "true", 5);
+            (void)memcpy(buf, "true", 5);
             return 4;
         }
-        if (cap < 6) {
+        if (cap < 6u) {
             buf[0] = '\0';
             return 0;
         }
-        memcpy(buf, "false", 6);
+        (void)memcpy(buf, "false", 6);
         return 5;
 
     case CF_TYPE_INT:
@@ -203,12 +203,12 @@ size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap) {
 #endif
 
     case CF_TYPE_TEXT:
-        if (v->u.t.n + 1 > cap) {
+        if ((v->u.t.n + 1u) > cap) {
             buf[0] = '\0';
             return 0;
         }
-        if (v->u.t.n > 0) {
-            memcpy(buf, v->u.t.p, v->u.t.n);
+        if (v->u.t.n > 0u) {
+            (void)memcpy(buf, v->u.t.p, v->u.t.n);
         }
         buf[v->u.t.n] = '\0';
         return v->u.t.n;

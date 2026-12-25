@@ -125,7 +125,7 @@ static unsigned lanes_cpu_x86(void) {
     /* AVX needs the OSXSAVE bit, the AVX bit, and the system saving the
        SSE and AVX state (XCR0 bits 1 and 2). */
     if ((bits & LANES_ISA_SSE42) && (ecx & (1u << 27)) && (ecx & (1u << 28)) &&
-        top >= 7u) {
+        (top >= 7u)) {
         xcr0 = lanes_xcr0();
         if ((xcr0 & 0x6u) == 0x6u) {
             lanes_cpuid(7u, 0u, r);
@@ -134,7 +134,7 @@ static unsigned lanes_cpu_x86(void) {
                 /* AVX-512 for bytes is F and BW, and the system saving
                    the opmask and the upper halves (XCR0 bits 5 to 7). */
                 if ((r[1] & (1u << 16)) && (r[1] & (1u << 30)) &&
-                    (xcr0 & 0xE0u) == 0xE0u) {
+                    ((xcr0 & 0xE0u) == 0xE0u)) {
                     bits |= LANES_ISA_AVX512;
                 }
             }
@@ -177,7 +177,7 @@ unsigned lanes_cpu(void) {
 unsigned lanes_built(void) {
     const lanes_ops* w = lanes_swar();
 
-    unsigned built = LANES_ISA_SCALAR | (w != NULL ? w->isa : 0u);
+    unsigned built = LANES_ISA_SCALAR | ((w != NULL) ? w->isa : 0u);
 #ifdef LANES_AVX2_EXPERIMENT
     built |= LANES_ISA_AVX2;
 #endif
@@ -196,7 +196,7 @@ const lanes_ops* lanes_by_isa(unsigned isa) {
         return lanes_scalar();
     }
     /* The word backends need nothing of the processor (lanes_cpu). */
-    if (w != NULL && isa == w->isa) {
+    if ((w != NULL) && (isa == w->isa)) {
         return w;
     }
     return NULL;
@@ -214,5 +214,5 @@ const lanes_ops* lanes_best(void) {
         return vector;
     }
 #endif
-    return w != NULL ? w : lanes_scalar();
+    return (w != NULL) ? w : lanes_scalar();
 }

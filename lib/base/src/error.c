@@ -74,14 +74,14 @@ typedef char cf_reason_weakness_size[(sizeof weakness_of / sizeof weakness_of[0]
                                          : -1];
 
 const char* cf_reason_severity(int reason) {
-    if (reason < 0 || reason > CF_REASON_NESTED) {
+    if ((reason < 0) || (reason > CF_REASON_NESTED)) {
         return "?";
     }
     return severity_of[reason];
 }
 
 const char* cf_reason_weakness(int reason) {
-    if (reason < 0 || reason > CF_REASON_NESTED) {
+    if ((reason < 0) || (reason > CF_REASON_NESTED)) {
         return "";
     }
     return weakness_of[reason];
@@ -101,7 +101,7 @@ const char* cf_reason_description(int reason) {
 
 void cf_error_place_at(cf_error* e, int reason, unsigned int line, unsigned int col,
                        size_t offset) {
-    if (e != NULL && e->size >= ERROR_SIZE_1_8) {
+    if ((e != NULL) && (e->size >= ERROR_SIZE_1_8)) {
         e->where.file = NULL;
         e->where.line = line;
         e->where.col  = col;
@@ -136,7 +136,7 @@ static char* text_block(size_t n) {
 #else
     const cf_allocator* a = cf_default_allocator();
 
-    if (a == NULL || a->alloc == NULL || a->release == NULL) {
+    if ((a == NULL) || (a->alloc == NULL) || (a->release == NULL)) {
         return NULL;
     }
     return (char*)a->alloc(a->ctx, n);
@@ -147,7 +147,7 @@ static void text_release(char* block) {
     if (block != NULL) {
         const cf_allocator* a = cf_default_allocator();
 
-        if (a != NULL && a->release != NULL) {
+        if ((a != NULL) && (a->release != NULL)) {
             a->release(a->ctx, block);
         }
     }
@@ -179,7 +179,7 @@ static void text_put_label(cf_error* e, int slot, const char* text, size_t cap) 
     char*        dst;
     const char** at;
     size_t       room;
-    cf_bool      owner = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
+    cf_bool      owner = (e->size >= (ERROR_SIZE_HEAP)) ? CF_TRUE : CF_FALSE;
     char*        block = NULL;
 
     if (slot == TEXT_KEY) {
@@ -217,7 +217,7 @@ static void text_put_label(cf_error* e, int slot, const char* text, size_t cap) 
 static void text_put_message(cf_error* e, const char* text, size_t n, char* block) {
     size_t      room        = sizeof e->cfi_message;
     const char* inline_text = NULL;
-    cf_bool     owner       = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
+    cf_bool     owner       = (e->size >= (ERROR_SIZE_HEAP)) ? CF_TRUE : CF_FALSE;
 
     if (block != NULL) {
         if (owner != CF_FALSE) {
@@ -263,7 +263,7 @@ void cf_error_clear(cf_error* e) {
 }
 
 void cf_error_copy(cf_error* dst, const cf_error* src) {
-    if (dst == NULL || src == NULL || dst == src) {
+    if ((dst == NULL) || (src == NULL) || (dst == src)) {
         return;
     }
     /* 1.0's fields. A field added in 1.x is copied here only when
@@ -298,7 +298,7 @@ cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* sou
         va_list ap;
 
         va_start(ap, fmt);
-        cf_vfmt(tmp, sizeof tmp, fmt, ap);
+        (void)cf_vfmt(tmp, sizeof tmp, fmt, ap);
         va_end(ap);
     }
     /* The short error always owns an initialized, terminated buffer.
@@ -329,10 +329,10 @@ cf_bool cf_error_set_long(cf_error* e, cf_code code, const char* key,
         va_start(ap, fmt);
         want = cf_vfmt(tmp, sizeof tmp, fmt, ap);
         va_end(ap);
-        if (cap != 0u && want > cap) {
+        if ((cap != 0u) && (want > cap)) {
             want = cap;
         }
-        if (want >= sizeof tmp && e->size >= ERROR_SIZE_HEAP) {
+        if ((want >= sizeof tmp) && (e->size >= (ERROR_SIZE_HEAP))) {
             /* The text does not fit the inline store: format it again
                into a block of its own, which the error then adopts. */
             big = text_block(want + 1u);

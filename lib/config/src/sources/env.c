@@ -30,7 +30,7 @@ static cf_bool cf_env_load(const cf_source* s, cf_keyspace* ks) {
         return CF_FALSE;
     }
     cf_keymap_init(&map, CF_KEYMAP_ENV, s->u.env.prefix);
-    if (cf_defset_count((const cf_defset*)s->ref) != 0) {
+    if (cf_defset_count((const cf_defset*)s->ref) != 0u) {
         /* Separate passes make escaped names win independently of
            environment enumeration order, without recording aliases as
            additional unknown keys. */
@@ -52,12 +52,12 @@ const char* cf_env_value(char* const* environment, const char* name, size_t* n) 
     size_t       namelen;
     char* const* e;
 
-    if (environment == NULL || name == NULL || name[0] == '\0') {
+    if ((environment == NULL) || (name == NULL) || (name[0] == '\0')) {
         return NULL;
     }
     namelen = strlen(name);
     for (e = environment; *e != NULL; ++e) {
-        if (strncmp(*e, name, namelen) == 0 && (*e)[namelen] == '=') {
+        if ((strncmp(*e, name, namelen) == 0) && ((*e)[namelen] == '=')) {
             if (n != NULL) {
                 *n = strlen(*e + namelen + 1);
             }

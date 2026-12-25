@@ -27,6 +27,7 @@
 #include "window_internal.h"
 #include "yaml_internal.h"
 
+#include <limits.h>
 #include <string.h>
 
 #if CF_WITH_YAML && !CF_YAML_LIBFYAML && !CF_YAML_LIBYAML
@@ -95,19 +96,19 @@ typedef struct yp_props {
  * ------------------------------------------------------------------ */
 
 static int yp_c(const yp* y, size_t k) {
-    return (y->p + k < y->end) ? (unsigned char)y->p[k] : -1;
+    return ((y->p + k) < y->end) ? (unsigned char)y->p[k] : -1;
 }
 static int yp_blank(int c) {
-    return c == ' ' || c == '\t';
+    return (c == ' ') || (c == '\t');
 }
 static int yp_brk(int c) {
-    return c == '\n' || c == '\r';
+    return (c == '\n') || (c == '\r');
 }
 static int yp_blankz(int c) {
-    return c < 0 || yp_blank(c) || yp_brk(c);
+    return (c < 0) || yp_blank(c) || yp_brk(c);
 }
 static int yp_flowind(int c) {
-    return c == ',' || c == '[' || c == ']' || c == '{' || c == '}';
+    return (c == ',') || (c == '[') || (c == ']') || (c == '{') || (c == '}');
 }
 
 static unsigned yp_col(const yp* y, const char* q) {
@@ -133,10 +134,10 @@ static cf_bool yp_lost(const yp* y) {
 }
 
 static cf_bool yp_fail_at(yp* y, const char* q, int reason, const char* what) {
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
-    if (q < y->tr.line_start || q > y->end) {
+    if ((q < y->tr.line_start) || (q > y->end)) {
         q = y->p;
     }
     return cf_text_fail_at(y->err, CF_E_SOURCE, y->file, y->tr.line, yp_col(y, q),
@@ -148,7 +149,7 @@ static cf_bool yp_fail(yp* y, int reason, const char* what) {
 }
 
 static cf_bool yp_no_room(yp* y) {
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     return cf_error_set(y->err, CF_E_MEMORY, NULL, y->file,
@@ -163,8 +164,8 @@ static cf_bool yp_grow(yp* y, char** buf, size_t* cap, size_t used, size_t need)
     size_t c = (*cap < 128u) ? 128u : *cap;
     char*  b;
 
-    while (c < need || c == *cap) {
-        if (c > (size_t)-1 / 2u) {
+    while ((c < need) || (c == *cap)) {
+        if (c > ((size_t)-1 / 2u)) {
             return yp_no_room(y);
         }
         c *= 2u;
@@ -173,8 +174,8 @@ static cf_bool yp_grow(yp* y, char** buf, size_t* cap, size_t used, size_t need)
     if (b == NULL) {
         return yp_no_room(y);
     }
-    if (used != 0) {
-        memcpy(b, *buf, used);
+    if (used != 0u) {
+        (void)memcpy(b, *buf, used);
     }
     *buf = b;
     *cap = c;
@@ -186,7 +187,7 @@ static cf_bool yp_grow(yp* y, char** buf, size_t* cap, size_t used, size_t need)
 static size_t yp_lines(const char* p, size_t from, size_t n) {
     size_t i = n;
 
-    while (i > from && !(p[i - 1u] == '\n' || (p[i - 1u] == '\r' && i < n))) {
+    while ((i > from) && !((p[i - 1u] == '\n') || ((p[i - 1u] == '\r') && (i < n)))) {
         --i;
     }
     return i;
@@ -206,7 +207,7 @@ static void yp_more(yp* y) {
     cfi_window_take(y->w, from - cfi_window_mark(y->w));
     for (;;) {
         /* A CR that ended what was seen is looked at again. */
-        const size_t lo  = (seen > had) ? seen - 1u : had;
+        const size_t lo  = (seen > had) ? (seen - 1u) : had;
         const size_t got = cfi_window_peek(y->w, &p, seen + 1u);
 
         whole = yp_lines(p, lo, got);
@@ -235,7 +236,7 @@ static void yp_more(yp* y) {
 /* The next line begins at y->p. */
 static void yp_line(yp* y) {
     cf_text_track_line(&y->tr, y->p);
-    if (y->p >= y->end && cfi_streamed(y->w)) {
+    if ((y->p >= y->end) && cfi_streamed(y->w)) {
         yp_more(y);
     }
 }
@@ -251,8 +252,8 @@ static void yp_blanks(yp* y) {
 
 /* A comment starts at '#' after white space or at a line's start. */
 static int yp_comment_here(const yp* y) {
-    return y->p < y->end && *y->p == '#' &&
-           (y->p == y->tr.line_start || yp_blank(y->p[-1]));
+    return (y->p < y->end) && (*y->p == '#') &&
+           ((y->p == y->tr.line_start) || yp_blank(y->p[-1]));
 }
 
 /* A byte a scalar may hold: YAML's printable set, by its single bytes
@@ -263,19 +264,21 @@ static int yp_wordly(int ch) {
     const unsigned c     = (unsigned char)ch;
     const unsigned lower = c | 0x20u;
 
-    return ((lower >= 'a' && lower <= 'z') || (c >= '-' && c <= '9') || c == '_') ? 1
-                                                                                  : 0;
+    return (((lower >= 'a') && (lower <= 'z')) || ((c >= '-') && (c <= '9')) ||
+            (c == '_'))
+               ? 1
+               : 0;
 }
 
 static const char* yp_word(const char* p, const char* end) {
-    while (p < end && yp_wordly(*p)) {
+    while ((p < end) && yp_wordly(*p)) {
         ++p;
     }
     return p;
 }
 
 static int yp_printable(int c) {
-    return c == '\t' || (c >= 0x20 && c != 0x7F);
+    return (c == '\t') || ((c >= 0x20) && (c != 0x7F));
 }
 
 /* A byte order mark (U+FEFF, EF BB BF) at q. YAML 1.2.2 allows one before
@@ -301,7 +304,7 @@ static unsigned long yp_word_odd(unsigned long w) {
     const unsigned long ones = ~0UL / 255UL;
     const unsigned long low  = w & (ones * 0x7FUL);
 
-    return (~(low + ones * 0x60UL) | (low + ones)) & (ones * 0x80UL);
+    return (~(low + (ones * 0x60UL)) | (low + ones)) & (ones * 0x80UL);
 }
 
 /* The comment at y->p, a '#', up to its line break, which it leaves. A
@@ -336,14 +339,14 @@ static cf_bool yp_comment(yp* y) {
 
     for (;;) {
         while ((size_t)(y->end - q) >= sizeof w) {
-            memcpy(&w, q, sizeof w);
+            (void)memcpy(&w, q, sizeof w);
             if (yp_word_odd(w) != 0UL) {
                 break;
             }
             q += sizeof w;
         }
-        for (k = 0; k < sizeof w && q < y->end; ++k, ++q) {
-            if (*q == '\n' || *q == '\r') {
+        for (k = 0; (k < sizeof w) && (q < y->end); ++k, ++q) {
+            if ((*q == '\n') || (*q == '\r')) {
                 return yp_comment_end(y, from, q);
             }
             if (!yp_printable((unsigned char)*q)) {
@@ -367,7 +370,7 @@ static cf_bool yp_skip(yp* y) {
         size_t      n = cf_text_break(CF_NL_ANY, y->p, y->end);
         const char* next;
 
-        if (n != 0) {
+        if (n != 0u) {
             y->p += n;
             yp_line(y);
             continue;
@@ -403,13 +406,30 @@ static cf_bool yp_line_rest(yp* y) {
     return CF_TRUE;
 }
 
+/* The most columns that an indentation may have; one more is refused, since a
+   column is an int and a line may be longer. */
+#define YP_COL_MAX (INT_MAX - 2)
+
+/* The column of q in the current line, and YP_COL_MAX + 1 for each one past it. */
+static int yp_in(const yp* y, const char* q) {
+    const size_t col = (size_t)(q - y->tr.line_start);
+
+    return (col > (size_t)YP_COL_MAX) ? (YP_COL_MAX + 1) : (int)col;
+}
+
+static cf_bool yp_col_fits(yp* y, int col) {
+    return (col > YP_COL_MAX)
+               ? yp_fail(y, CF_REASON_TOO_LONG, "the indentation is too long")
+               : CF_TRUE;
+}
+
 /* The leading spaces of the current line: its indentation. */
 static int yp_indent(const yp* y) {
     const char* q = y->tr.line_start;
-    while (q < y->end && *q == ' ') {
+    while ((q < y->end) && (*q == ' ')) {
         ++q;
     }
-    return (int)(q - y->tr.line_start);
+    return yp_in(y, q);
 }
 
 /* Only white space between the line's start and here. */
@@ -441,7 +461,7 @@ static int yp_bom_document(yp* y) {
     for (;;) {
         const char* q;
 
-        if (y->p + i >= y->end && cfi_streamed(y->w)) {
+        if (((y->p + i) >= y->end) && cfi_streamed(y->w)) {
             yp_more(y);
         }
         q = y->p + i;
@@ -470,9 +490,9 @@ static int yp_bom_document(yp* y) {
 /* "---" or "..." at a line's start, then white space or the end: the
    c-forbidden of 9.1.4, the only marker a quoted value cannot hold. */
 static int yp_dashes(const yp* y) {
-    return y->p == y->tr.line_start && y->end - y->p >= 3 &&
-           ((y->p[0] == '-' && y->p[1] == '-' && y->p[2] == '-') ||
-            (y->p[0] == '.' && y->p[1] == '.' && y->p[2] == '.')) &&
+    return (y->p == y->tr.line_start) && ((y->end - y->p) >= 3) &&
+           (((y->p[0] == '-') && (y->p[1] == '-') && (y->p[2] == '-')) ||
+            ((y->p[0] == '.') && (y->p[1] == '.') && (y->p[2] == '.'))) &&
            yp_blankz(yp_c(y, 3));
 }
 
@@ -500,15 +520,15 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
     const yp_place here = yp_here(y, y->p);
     cf_yp_node     node;
 
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     node.kind   = kind;
     node.text   = text;
     node.n      = n;
-    node.tag    = (pr != NULL && pr->has_tag) ? y->tag : NULL;
+    node.tag    = ((pr != NULL) && pr->has_tag) ? y->tag : NULL;
     node.plain  = plain;
-    node.style  = (kind == CF_YP_SCALAR && plain) ? ':' : y->style;
+    node.style  = ((kind == CF_YP_SCALAR) && plain) ? ':' : y->style;
     y->style    = 0;
     node.anchor = (pr != NULL) ? pr->anchor : NULL;
     node.alen   = (pr != NULL) ? pr->alen : 0;
@@ -521,7 +541,7 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
         at       = &here;
     }
     /* A node is where its properties begin, when they are on its line. */
-    if (pr != NULL && pr->at.line == at->line && kind != CF_YP_END) {
+    if ((pr != NULL) && (pr->at.line == at->line) && (kind != CF_YP_END)) {
         at = &pr->at;
     }
     node.line = at->line;
@@ -555,7 +575,7 @@ static cf_bool yp_end(yp* y) {
  * ------------------------------------------------------------------ */
 
 static int yp_anchor_char(int c) {
-    return c >= 0 && !yp_blankz(c) && !yp_flowind(c);
+    return (c >= 0) && !yp_blankz(c) && !yp_flowind(c);
 }
 
 /* An anchor's or an alias's name, after its '&' or '*'. */
@@ -582,16 +602,16 @@ static cf_bool yp_tag_put(yp* y, size_t* n, const char* p, size_t k) {
                 return yp_fail(y, CF_REASON_ESCAPE,
                                "an escape in a tag is two hexadecimal digits");
             }
-            hi = cf_text_hex_value((unsigned char)p[i + 1]);
-            lo = cf_text_hex_value((unsigned char)p[i + 2]);
-            if (hi < 0 || lo < 0) {
+            hi = cf_text_hex_value((unsigned char)p[i + 1u]);
+            lo = cf_text_hex_value((unsigned char)p[i + 2u]);
+            if ((hi < 0) || (lo < 0)) {
                 return yp_fail(y, CF_REASON_ESCAPE,
                                "an escape in a tag is two hexadecimal digits");
             }
-            c = hi * 16 + lo;
-            i += 2;
+            c = (hi * 16) + lo;
+            i += 2u;
         }
-        if (*n + 1 >= sizeof y->tag) {
+        if ((*n + 1u) >= sizeof y->tag) {
             return yp_fail(y, CF_REASON_TOO_LONG, "the tag is too long");
         }
         y->tag[(*n)++] = (char)c;
@@ -613,21 +633,21 @@ static cf_bool yp_tag(yp* y) {
     int         i;
 
     ++y->p;
-    if (y->p < y->end && *y->p == '<') {
+    if ((y->p < y->end) && (*y->p == '<')) {
         const char* q = ++y->p;
-        while (y->p < y->end && *y->p != '>' && !yp_blankz((unsigned char)*y->p)) {
+        while ((y->p < y->end) && (*y->p != '>') && !yp_blankz((unsigned char)*y->p)) {
             ++y->p;
         }
-        if (y->p >= y->end || *y->p != '>' || y->p == q) {
+        if ((y->p >= y->end) || (*y->p != '>') || (y->p == q)) {
             return yp_fail_at(y, start, CF_REASON_SYNTAX,
                               "a verbatim tag is !<...> with something inside");
         }
         ++y->p;
         return yp_tag_put(y, &n, q, (size_t)(y->p - 1 - q));
     }
-    while (y->p < y->end && !yp_blankz((unsigned char)*y->p) &&
-           !(y->flow > 0 && yp_flowind((unsigned char)*y->p))) {
-        if (*y->p == '!' && bang2 == NULL) {
+    while ((y->p < y->end) && !yp_blankz((unsigned char)*y->p) &&
+           !((y->flow > 0) && yp_flowind((unsigned char)*y->p))) {
+        if ((*y->p == '!') && (bang2 == NULL)) {
             bang2 = y->p;
         }
         ++y->p;
@@ -635,24 +655,25 @@ static cf_bool yp_tag(yp* y) {
     tok = start;
     tn  = (size_t)(y->p - start);
     for (i = 1; (size_t)i < tn; ++i) {
-        if (yp_flowind((unsigned char)tok[i]) || (tok[i] == '!' && tok + i != bang2)) {
+        if (yp_flowind((unsigned char)tok[i]) ||
+            ((tok[i] == '!') && ((tok + i) != bang2))) {
             return yp_fail_at(y, start, CF_REASON_SYNTAX,
                               "a tag cannot hold ',', '[', ']', '{', '}' or '!'");
         }
     }
-    if (tn == 1) {
+    if (tn == 1u) {
         return yp_tag_put(y, &n, "!", 1); /* the non-specific tag */
     }
     if (bang2 != NULL) {
         h  = tok;
-        hn = (size_t)(bang2 - tok) + 1;
+        hn = (size_t)(bang2 - tok) + 1u;
         /* a named handle is '!', letters, digits and '-', and '!'
            (c-named-tag-handle, ns-word-char, YAML 1.2.2 6.8.2.2); the
            suffix holds no '!' (ns-tag-char), so `!a%b!` is no tag */
         for (i = 1; (size_t)i < (hn - 1u); ++i) {
             int w = (unsigned char)tok[i];
-            if (!((w >= 'a' && w <= 'z') || (w >= 'A' && w <= 'Z') ||
-                  (w >= '0' && w <= '9') || w == '-')) {
+            if (!(((w >= 'a') && (w <= 'z')) || ((w >= 'A') && (w <= 'Z')) ||
+                  ((w >= '0') && (w <= '9')) || (w == '-'))) {
                 return yp_fail_at(y, start, CF_REASON_SYNTAX,
                                   "a tag's handle between two '!' holds only "
                                   "letters, digits and '-'");
@@ -663,19 +684,19 @@ static cf_bool yp_tag(yp* y) {
         hn = 1;
     }
     for (i = 0; i < y->ntags; ++i) {
-        if (y->tags[i].hn == hn && memcmp(y->tags[i].h, h, hn) == 0) {
+        if ((y->tags[i].hn == hn) && (memcmp(y->tags[i].h, h, hn) == 0)) {
             return yp_tag_put(y, &n, y->tags[i].pre, y->tags[i].pn) &&
                    yp_tag_put(y, &n, tok + hn, tn - hn);
         }
     }
-    if (hn == 2 && h[1] == '!') {
-        if (tn == 2) {
+    if ((hn == 2u) && (h[1] == '!')) {
+        if (tn == 2u) {
             return yp_fail_at(y, start, CF_REASON_SYNTAX, "!! names no tag");
         }
-        return yp_tag_put(y, &n, YP_CORE, sizeof YP_CORE - 1) &&
-               yp_tag_put(y, &n, tok + 2, tn - 2);
+        return yp_tag_put(y, &n, YP_CORE, sizeof YP_CORE - 1u) &&
+               yp_tag_put(y, &n, tok + 2, tn - 2u);
     }
-    if (hn == 1) {
+    if (hn == 1u) {
         return yp_tag_put(y, &n, tok, tn);
     }
     return yp_fail_at(y, start, CF_REASON_SYNTAX,
@@ -701,18 +722,18 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
                                (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
                                                          : "an anchor has a name");
             }
-            if (cfi_streamed(y->w)) {
+            if (cfi_streamed(y->w) != CF_FALSE) {
                 /* Its line may be gone when the node is handed over, which is
                    before the next anchor is read. */
                 if (((y->name.p == NULL) || (pr->alen > y->name.cap)) &&
                     !yp_grow(y, &y->name.p, &y->name.cap, 0u, pr->alen)) {
                     return CF_FALSE;
                 }
-                memcpy(y->name.p, pr->anchor, pr->alen);
+                (void)memcpy(y->name.p, pr->anchor, pr->alen);
                 pr->anchor = y->name.p;
             }
         } else if (c == '!') {
-            if (pr->has_tag) {
+            if (pr->has_tag != CF_FALSE) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a node has one tag");
             }
             if (pr->at.line == 0u) {
@@ -729,8 +750,8 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
            1.2.2 6.9.3); in flow, a flow indicator may end it. An anchor's
            name stops at a flow indicator (6.9.2), so outside flow `&a]`
            leaves a `]` that is not a node. */
-        if (y->p < y->end && !yp_blankz((unsigned char)*y->p) &&
-            !(y->flow > 0 && yp_flowind((unsigned char)*y->p))) {
+        if ((y->p < y->end) && !yp_blankz((unsigned char)*y->p) &&
+            !((y->flow > 0) && yp_flowind((unsigned char)*y->p))) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a property is not followed by white space");
         }
@@ -743,12 +764,12 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
  * ------------------------------------------------------------------ */
 
 static cf_bool yp_put(yp* y, size_t* n, int c) {
-    if (*n + 1 >= y->cap && cfi_streamed(y->w)) {
+    if (((*n + 1u) >= y->cap) && cfi_streamed(y->w)) {
         if (!yp_grow(y, &y->buf, &y->cap, *n, *n + 2u)) {
             return CF_FALSE;
         }
     }
-    if (*n + 1 >= y->cap) {
+    if ((*n + 1u) >= y->cap) {
         return yp_fail(y, CF_REASON_BUDGET, "a value is longer than the document");
     }
     y->buf[(*n)++] = (char)c;
@@ -772,7 +793,7 @@ static cf_bool yp_put_cp(yp* y, size_t* n, cf_u32 cp) {
    in flow - not the first character of ":foo". */
 static int yp_colon(const yp* y) {
     int d = yp_c(y, 1);
-    return yp_c(y, 0) == ':' && (yp_blankz(d) || (y->flow > 0 && yp_flowind(d)));
+    return (yp_c(y, 0) == ':') && (yp_blankz(d) || ((y->flow > 0) && yp_flowind(d)));
 }
 
 /* A plain scalar may not start with an indicator, but for '-', '?' and
@@ -781,11 +802,11 @@ static int yp_plain_start(const yp* y) {
     int c = yp_c(y, 0);
     int d = yp_c(y, 1);
 
-    if (c < 0 || yp_blankz(c)) {
+    if ((c < 0) || yp_blankz(c)) {
         return 0;
     }
-    if (c == '-' || c == '?' || c == ':') {
-        return !yp_blankz(d) && !(y->flow > 0 && yp_flowind(d));
+    if ((c == '-') || (c == '?') || (c == ':')) {
+        return !yp_blankz(d) && !((y->flow > 0) && yp_flowind(d));
     }
     return strchr(",[]{}#&*!|>'\"%@`", c) == NULL;
 }
@@ -796,13 +817,13 @@ static int yp_plain_stop(const yp* y) {
     int c = yp_c(y, 0);
     int d = yp_c(y, 1);
 
-    if (c < 0 || yp_brk(c)) {
+    if ((c < 0) || yp_brk(c)) {
         return 1;
     }
-    if (c == ':' && (yp_blankz(d) || (y->flow > 0 && yp_flowind(d)))) {
+    if ((c == ':') && (yp_blankz(d) || ((y->flow > 0) && yp_flowind(d)))) {
         return 1;
     }
-    if (y->flow > 0 && yp_flowind(c)) {
+    if ((y->flow > 0) && yp_flowind(c)) {
         return 1;
     }
     return 0;
@@ -812,10 +833,10 @@ static int yp_plain_stop(const yp* y) {
    where they do not fit: the reader then takes them one at a time and refuses
    the first that does not. */
 static int yp_take(yp* y, size_t* n, size_t k) {
-    if (k == 0 || k >= y->cap - *n) {
+    if ((k == 0u) || (k >= (y->cap - *n))) {
         return 0;
     }
-    memcpy(y->buf + *n, y->p, k);
+    (void)memcpy(y->buf + *n, y->p, k);
     *n += k;
     y->p += k;
     return 1;
@@ -826,13 +847,13 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
     for (;;) {
         /* Most of it, without asking of each byte where the line stops. */
         const size_t left = (size_t)(y->end - y->p);
-        const size_t room = (*n + 1u < y->cap) ? (y->cap - *n - 1u) : 0u;
+        const size_t room = ((*n + 1u) < y->cap) ? (y->cap - *n - 1u) : 0u;
         const size_t word =
             (size_t)(yp_word(y->p, y->p + ((left < room) ? left : room)) - y->p);
         int c;
 
         if (word != 0u) {
-            memcpy(y->buf + *n, y->p, word);
+            (void)memcpy(y->buf + *n, y->p, word);
             *n += word;
             y->p += word;
         }
@@ -842,7 +863,7 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
         c = yp_c(y, 0);
         if (yp_blank(c)) {
             const char* q = y->p;
-            while (q < y->end && yp_blank(*q)) {
+            while ((q < y->end) && yp_blank(*q)) {
                 ++q;
             }
             {
@@ -851,7 +872,7 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
                 y->p = q;
                 stop = yp_plain_stop(y);
                 y->p = here;
-                if (q >= y->end || yp_brk(*q) || *q == '#' || stop) {
+                if ((q >= y->end) || yp_brk(*q) || (*q == '#') || stop) {
                     y->p = q; /* trailing white space, before a comment or a stop */
                     return CF_TRUE;
                 }
@@ -888,11 +909,11 @@ static int yp_plain_ends(const yp* y, int n) {
     if (y->flow != 0) {
         return 0;
     }
-    while (q < y->end && *q == ' ' && k <= n) {
+    while ((q < y->end) && (*q == ' ') && (k <= n)) {
         ++q;
         ++k;
     }
-    return q < y->end && k <= n && !yp_blankz((unsigned char)*q);
+    return (q < y->end) && (k <= n) && !yp_blankz((unsigned char)*q);
 }
 
 /* A plain scalar, perhaps over several lines more indented than n, each
@@ -907,7 +928,7 @@ static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
     if (!yp_plain_line(y, &k)) {
         return CF_FALSE;
     }
-    while (!key && y->p < y->end && yp_brk(*y->p) && !yp_plain_ends(y, n)) {
+    while (!key && (y->p < y->end) && yp_brk(*y->p) && !yp_plain_ends(y, n)) {
         const yp_place save  = yp_here(y, y->p);
         int            empty = 0;
 
@@ -915,7 +936,7 @@ static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
         yp_eat_break(y);
         for (;;) {
             yp_blanks(y);
-            if (y->p < y->end && yp_brk(*y->p)) {
+            if ((y->p < y->end) && yp_brk(*y->p)) {
                 ++empty;
                 yp_eat_break(y);
                 continue;
@@ -923,11 +944,12 @@ static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
             break;
         }
         y->p = y->tr.line_start;
-        while (y->p < y->end && *y->p == ' ') {
+        while ((y->p < y->end) && (*y->p == ' ')) {
             ++y->p;
         }
-        if (y->p >= y->end || yp_marker(y) || (y->flow == 0 && yp_indent(y) <= n) ||
-            (yp_blanks(y), y->p >= y->end) || *y->p == '#' || yp_plain_stop(y)) {
+        if ((y->p >= y->end) || yp_marker(y) ||
+            ((y->flow == 0) && (yp_indent(y) <= n)) || (yp_blanks(y), y->p >= y->end) ||
+            (*y->p == '#') || yp_plain_stop(y)) {
             y->p             = y->base + (save.off - y->off);
             y->tr.line_start = y->base + (save.ls - y->off);
             y->tr.line       = save.line;
@@ -962,7 +984,7 @@ static cf_bool yp_quoted_fold(yp* y, size_t* k, int n, cf_bool escaped) {
     yp_eat_break(y);
     for (;;) {
         yp_blanks(y);
-        if (y->p < y->end && yp_brk(*y->p)) {
+        if ((y->p < y->end) && yp_brk(*y->p)) {
             ++empty;
             yp_eat_break(y);
             continue;
@@ -981,11 +1003,11 @@ static cf_bool yp_quoted_fold(yp* y, size_t* k, int n, cf_bool escaped) {
         }
         y->p = q;
     }
-    if (y->flow == 0 && yp_indent(y) <= n) {
+    if ((y->flow == 0) && (yp_indent(y) <= n)) {
         return yp_fail(y, CF_REASON_SYNTAX,
                        "a quoted value's next line is not indented enough");
     }
-    if (!escaped && empty == 0) {
+    if (!escaped && (empty == 0)) {
         return yp_put(y, k, ' ');
     }
     while (empty-- > 0) {
@@ -1036,8 +1058,8 @@ static size_t yp_quoted_run(const yp* y, int quote) {
     size_t       k;
 
     k = cf_text_plain(y->p, left, (char)quote);
-    if (k == left || (unsigned char)y->p[k] < 0x20u) {
-        while (k > 0 && y->p[k - 1] == ' ') {
+    if ((k == left) || ((unsigned char)y->p[k] < 0x20u)) {
+        while ((k > 0u) && (y->p[k - 1u] == ' ')) {
             --k;
         }
     }
@@ -1054,14 +1076,14 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
         int c;
 
         c = yp_c(y, 0);
-        if (c != quote && c != '\\' && yp_take(y, &k, yp_quoted_run(y, quote))) {
+        if ((c != quote) && (c != '\\') && yp_take(y, &k, yp_quoted_run(y, quote))) {
             continue;
         }
         if (c < 0) {
             return yp_fail(y, CF_REASON_TRUNCATED, "a quoted value is not closed");
         }
         if (c == quote) {
-            if (quote == '\'' && yp_c(y, 1) == '\'') {
+            if ((quote == '\'') && (yp_c(y, 1) == '\'')) {
                 if (!yp_put(y, &k, '\'')) {
                     return CF_FALSE;
                 }
@@ -1071,7 +1093,7 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
             ++y->p;
             break;
         }
-        if (quote == '"' && c == '\\') {
+        if ((quote == '"') && (c == '\\')) {
             ++y->p;
             if (!yp_escape(y, &k, n)) {
                 return CF_FALSE;
@@ -1080,10 +1102,10 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
         }
         if (yp_blank(c)) {
             const char* q = y->p;
-            while (q < y->end && yp_blank(*q)) {
+            while ((q < y->end) && yp_blank(*q)) {
                 ++q;
             }
-            if (q < y->end && yp_brk(*q)) {
+            if ((q < y->end) && yp_brk(*q)) {
                 y->p = q; /* white space before a break goes */
                 continue;
             }
@@ -1095,7 +1117,7 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
             continue;
         }
         if (yp_brk(c)) {
-            if (key) {
+            if (key != CF_FALSE) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a key is on one line");
             }
             if (!yp_quoted_fold(y, &k, n, CF_FALSE)) {
@@ -1127,33 +1149,36 @@ static cf_bool yp_block_breaks(yp* y, int least, int* indent, int* breaks,
     *breaks = 0;
     for (;;) {
         int col;
-        while (y->p < y->end && *y->p == ' ' &&
-               (*indent < 0 || (int)(y->p - y->tr.line_start) < *indent)) {
+        while ((y->p < y->end) && (*y->p == ' ') &&
+               ((*indent < 0) || (yp_in(y, y->p) < *indent))) {
             ++y->p;
         }
-        col = (int)(y->p - y->tr.line_start);
+        col = yp_in(y, y->p);
+        if (!yp_col_fits(y, col)) {
+            return CF_FALSE;
+        }
         if (col > max) {
             max = col;
         }
         /* A tab short of a known indentation; after it, a tab is content. */
-        if (y->p < y->end && *y->p == '\t' && *indent < 0 && col < least) {
+        if ((y->p < y->end) && (*y->p == '\t') && (*indent < 0) && (col < least)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a tab where the block's indentation is");
         }
-        if (y->p < y->end && *y->p == '\t' && *indent >= 0 && col < *indent) {
+        if ((y->p < y->end) && (*y->p == '\t') && (*indent >= 0) && (col < *indent)) {
             const char* q = y->p;
-            while (q < y->end && yp_blank(*q)) {
+            while ((q < y->end) && yp_blank(*q)) {
                 ++q;
             }
-            if (q < y->end && !yp_brk(*q)) {
+            if ((q < y->end) && !yp_brk(*q)) {
                 return yp_fail(y, CF_REASON_SYNTAX,
                                "a tab where the block's indentation is");
             }
         }
         if (y->p >= y->end) {
             /* The last line, spaces without a break: an empty line. */
-            if (col > 0 && (*indent < 0 || col <= *indent)) {
-                if (*indent < 0 && col > *max_empty) {
+            if ((col > 0) && ((*indent < 0) || (col <= *indent))) {
+                if ((*indent < 0) && (col > *max_empty)) {
                     *max_empty = col;
                 }
                 ++*breaks;
@@ -1164,7 +1189,7 @@ static cf_bool yp_block_breaks(yp* y, int least, int* indent, int* breaks,
             break;
         }
         /* An empty line: only white space. */
-        if (*indent < 0 && col > *max_empty) {
+        if ((*indent < 0) && (col > *max_empty)) {
             *max_empty = col;
         }
         ++*breaks;
@@ -1194,18 +1219,20 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
     ++y->p;
     for (i = 0; i < 2; ++i) {
         int c = yp_c(y, 0);
-        if ((c == '+' || c == '-') && chomp == 0) {
+        if (((c == '+') || (c == '-')) && (chomp == 0)) {
             chomp = (c == '+') ? 1 : -1;
             ++y->p;
-        } else if (c >= '1' && c <= '9' && inc == 0) {
+        } else if ((c >= '1') && (c <= '9') && (inc == 0)) {
             inc = c - '0';
             ++y->p;
         } else if (c == '0') {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a block scalar's indentation is 1 to 9");
+        } else {
+            /* every other case needs nothing */
         }
     }
-    if (y->p < y->end && !yp_blankz((unsigned char)*y->p)) {
+    if ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
         return yp_fail(y, CF_REASON_SYNTAX,
                        "a block scalar's header is its indicators and a comment");
     }
@@ -1216,36 +1243,39 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
         yp_eat_break(y);
     }
     if (inc > 0) {
-        indent = (n >= 0) ? n + inc : inc;
+        indent = (n >= 0) ? (n + inc) : inc;
     }
     {
         int given = indent;
         /* A header that ends the input has no line after it, so no empty
            line for keep to hold (yaml-test-suite 2G84). */
-        if (y->p < y->end && !yp_block_breaks(y, n + 1, &indent, &breaks, &max_empty)) {
+        if ((y->p < y->end) &&
+            !yp_block_breaks(y, n + 1, &indent, &breaks, &max_empty)) {
             return CF_FALSE;
         }
         if (given < 0) {
-            if (indent < n + 1) {
+            if (indent < (n + 1)) {
                 indent = n + 1; /* at the top, n is -1: column 0 is content */
             }
             /* A line at the key's own column, or left of it, is no content. */
-            if (y->p < y->end && !yp_brk(*y->p) && (int)(y->p - y->tr.line_start) > n &&
-                max_empty > (int)(y->p - y->tr.line_start)) {
+            if ((y->p < y->end) && !yp_brk(*y->p) && (yp_in(y, y->p) > n) &&
+                (max_empty > yp_in(y, y->p))) {
                 return yp_fail(y, CF_REASON_SYNTAX,
                                "an empty line before the content is indented more "
                                "than the content");
             }
         }
     }
-    while ((int)(y->p - y->tr.line_start) == indent && y->p < y->end && !yp_marker(y)) {
+    while ((yp_in(y, y->p) == indent) && (y->p < y->end) && !yp_marker(y)) {
         int trailing_blank = yp_blank((unsigned char)*y->p);
         if (folded && leading_break && !leading_blank && !trailing_blank) {
-            if (breaks == 0 && !yp_put(y, &k, ' ')) {
+            if ((breaks == 0) && !yp_put(y, &k, ' ')) {
                 return CF_FALSE;
             }
         } else if (leading_break && !yp_put(y, &k, '\n')) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         for (; breaks > 0; --breaks) {
             if (!yp_put(y, &k, '\n')) {
@@ -1253,7 +1283,7 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             }
         }
         leading_blank = yp_blank((unsigned char)*y->p);
-        while (y->p < y->end && !yp_brk(*y->p)) {
+        while ((y->p < y->end) && !yp_brk(*y->p)) {
             /* A backslash means nothing here and goes one at a time. */
             if (((unsigned char)*y->p < 0x80u) &&
                 yp_take(y, &k,
@@ -1281,7 +1311,7 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             return CF_FALSE;
         }
     }
-    if (chomp != -1 && leading_break && !yp_put(y, &k, '\n')) {
+    if ((chomp != -1) && leading_break && !yp_put(y, &k, '\n')) {
         return CF_FALSE;
     }
     if (chomp == 1) {
@@ -1310,12 +1340,12 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
 
     *json = 0;
     /* properties */
-    while (q < e && (*q == '&' || *q == '!')) {
-        while (q < e && !yp_blankz((unsigned char)*q) &&
-               !(y->flow > 0 && yp_flowind((unsigned char)*q))) {
+    while ((q < e) && ((*q == '&') || (*q == '!'))) {
+        while ((q < e) && !yp_blankz((unsigned char)*q) &&
+               !((y->flow > 0) && yp_flowind((unsigned char)*q))) {
             ++q;
         }
-        while (q < e && yp_blank(*q)) {
+        while ((q < e) && yp_blank(*q)) {
             ++q;
         }
     }
@@ -1331,23 +1361,23 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
         }
         return q;
     }
-    if (c == '"' || c == '\'') {
+    if ((c == '"') || (c == '\'')) {
         ++q;
-        while (q < e && !yp_brk(*q)) {
-            if (*q != '\\' && *q != c) {
+        while ((q < e) && !yp_brk(*q)) {
+            if ((*q != '\\') && (*q != c)) {
                 q += cf_text_plain(q, (size_t)(e - q), (char)c);
-                if (q >= e || yp_brk(*q)) {
+                if ((q >= e) || yp_brk(*q)) {
                     break;
                 }
             }
-            if (c == '"' && *q == '\\' && q + 1 < e && !yp_brk(q[1])) {
+            if ((c == '"') && (*q == '\\') && ((q + 1) < e) && !yp_brk(q[1])) {
                 /* an escaped line break ends the line all the same: an
                    implicit key is on one line (YAML 1.2.2 7.4.2) */
                 q = yp_word(q + 2, e);
                 continue;
             }
             if (*q == c) {
-                if (c == '\'' && q + 1 < e && q[1] == '\'') {
+                if ((c == '\'') && ((q + 1) < e) && (q[1] == '\'')) {
                     q += 2;
                     continue;
                 }
@@ -1358,38 +1388,39 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
         }
         return NULL;
     }
-    if (c == '[' || c == '{') {
+    if ((c == '[') || (c == '{')) {
         int depth = 0;
         int start = 0; /* at the start of a node: a quote opens a scalar */
-        while (q < e && !yp_brk(*q)) {
-            if (*q == '#' && (start || yp_blank(q[-1]))) {
+        while ((q < e) && !yp_brk(*q)) {
+            if ((*q == '#') && (start || yp_blank(q[-1]))) {
                 /* A comment ends the line, so the flow goes on past it; a
                    '#' that starts a node is the reader's to refuse. */
                 return NULL;
             }
-            if (*q == '[' || *q == '{') {
+            if ((*q == '[') || (*q == '{')) {
                 ++depth;
                 start = 1;
-            } else if (*q == ']' || *q == '}') {
+            } else if ((*q == ']') || (*q == '}')) {
                 if (--depth == 0) {
                     *json = 1;
                     return q + 1;
                 }
                 start = 0;
-            } else if (*q == ',' ||
-                       (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1])))) {
+            } else if ((*q == ',') ||
+                       ((*q == ':') &&
+                        (((q + 1) >= e) || yp_blankz((unsigned char)q[1])))) {
                 start = 1;
-            } else if ((*q == '"' || *q == '\'') && start) {
+            } else if (((*q == '"') || (*q == '\'')) && start) {
                 /* A quote inside a plain scalar is part of it (7.3.3). */
                 int qc = (unsigned char)*q++;
                 for (;;) {
-                    while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
-                        q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                    while ((q < e) && !yp_brk(*q) && ((unsigned char)*q != qc)) {
+                        q += ((qc == '"') && (*q == '\\') && ((q + 1) < e)) ? 2 : 1;
                     }
-                    if (q >= e || yp_brk(*q)) {
+                    if ((q >= e) || yp_brk(*q)) {
                         return NULL;
                     }
-                    if (qc != '\'' || q + 1 >= e || q[1] != '\'') {
+                    if ((qc != '\'') || ((q + 1) >= e) || (q[1] != '\'')) {
                         break;
                     }
                     q += 2; /* '' is a quote inside single quotes */
@@ -1397,26 +1428,28 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
                 start = 0;
             } else if (!yp_blank(*q)) {
                 start = 0;
+            } else {
+                /* every other case needs nothing */
             }
             ++q;
         }
         return NULL;
     }
     /* plain: up to ": ", " #" or the line end */
-    while (q < e && !yp_brk(*q)) {
-        if (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1]) ||
-                          (y->flow > 0 && yp_flowind((unsigned char)q[1])))) {
+    while ((q < e) && !yp_brk(*q)) {
+        if ((*q == ':') && (((q + 1) >= e) || yp_blankz((unsigned char)q[1]) ||
+                            ((y->flow > 0) && yp_flowind((unsigned char)q[1])))) {
             break;
         }
-        if (y->flow > 0 && yp_flowind((unsigned char)*q)) {
+        if ((y->flow > 0) && yp_flowind((unsigned char)*q)) {
             break;
         }
-        if (*q == '#' && yp_blank(q[-1])) {
+        if ((*q == '#') && yp_blank(q[-1])) {
             break;
         }
         q = yp_word(q + 1, e);
     }
-    while (q > y->p && yp_blank(q[-1])) {
+    while ((q > y->p) && yp_blank(q[-1])) {
         --q;
     }
     return q;
@@ -1428,24 +1461,24 @@ static int yp_is_key(const yp* y) {
     int         json;
     const char* q;
 
-    if (y->p < y->end && *y->p == ':' && yp_blankz(yp_c(y, 1))) {
+    if ((y->p < y->end) && (*y->p == ':') && yp_blankz(yp_c(y, 1))) {
         return 1; /* an empty key */
     }
     q = yp_peek_node(y, y->p, &json);
-    if (q == NULL || q - y->p > YP_KEY_MAX) {
+    if ((q == NULL) || ((q - y->p) > YP_KEY_MAX)) {
         return 0;
     }
-    while (q < y->end && yp_blank(*q)) {
+    while ((q < y->end) && yp_blank(*q)) {
         ++q;
     }
-    if (q >= y->end || *q != ':') {
+    if ((q >= y->end) || (*q != ':')) {
         return 0;
     }
     ++q;
-    if (q >= y->end || yp_blankz((unsigned char)*q)) {
+    if ((q >= y->end) || yp_blankz((unsigned char)*q)) {
         return 1;
     }
-    return y->flow > 0 && (json || yp_flowind((unsigned char)*q));
+    return (y->flow > 0) && (json || yp_flowind((unsigned char)*q));
 }
 
 /* ------------------------------------------------------------------ *
@@ -1456,7 +1489,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx);
 static cf_bool yp_flow_node(yp* y, int n);
 
 static cf_bool yp_deeper(yp* y) {
-    if (++y->depth > YP_DEPTH) {
+    if (++y->depth > (((YP_DEPTH)))) {
         return yp_fail(y, CF_REASON_DEPTH, "nesting is too deep");
     }
     return CF_TRUE;
@@ -1470,7 +1503,7 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
 
     if (pr->at.line != 0u) {
         return yp_fail_at(
-            y, (pr->at.line == y->tr.line) ? y->base + (pr->at.off - y->off) : at,
+            y, (pr->at.line == y->tr.line) ? (y->base + (pr->at.off - y->off)) : at,
             CF_REASON_SYNTAX, "an alias has no properties of its own");
     }
     ++y->p;
@@ -1482,7 +1515,7 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
                    ? yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside)
                    : yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
     }
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     if (y->read != NULL) {
@@ -1501,7 +1534,7 @@ static cf_bool yp_flow_skip(yp* y, int n) {
                 return CF_FALSE;
             }
         }
-        if (y->p < y->end && yp_brk(*y->p)) {
+        if ((y->p < y->end) && yp_brk(*y->p)) {
             yp_eat_break(y);
             if (yp_marker(y)) {
                 return yp_fail(y, CF_REASON_SYNTAX,
@@ -1509,11 +1542,11 @@ static cf_bool yp_flow_skip(yp* y, int n) {
             }
             {
                 const char* q = y->p;
-                while (q < y->end && yp_blank(*q)) {
+                while ((q < y->end) && yp_blank(*q)) {
                     ++q;
                 }
-                if (q < y->end && !yp_brk(*q) && *q != '#' && yp_indent(y) <= n &&
-                    n >= 0) {
+                if ((q < y->end) && !yp_brk(*q) && (*q != '#') && (yp_indent(y) <= n) &&
+                    (n >= 0)) {
                     return yp_fail(y, CF_REASON_SYNTAX,
                                    "a flow collection's line is not indented enough");
                 }
@@ -1530,13 +1563,13 @@ static cf_bool yp_flow_pair_value(yp* y, int n, int close) {
     if (!yp_flow_skip(y, n)) {
         return CF_FALSE;
     }
-    if (y->p < y->end && *y->p == ':') {
+    if ((y->p < y->end) && (*y->p == ':')) {
         const size_t gap = yp_off(y, ++y->p);
 
         if (!yp_flow_skip(y, n)) {
             return CF_FALSE;
         }
-        if (y->p >= y->end || *y->p == ',' || *y->p == close) {
+        if ((y->p >= y->end) || (*y->p == ',') || (*y->p == close)) {
             return yp_empty(y, NULL, gap);
         }
         return yp_flow_node(y, n);
@@ -1545,12 +1578,12 @@ static cf_bool yp_flow_pair_value(yp* y, int n, int close) {
 }
 
 static cf_bool yp_flow_key(yp* y, int n, int close) {
-    if (y->p < y->end && *y->p == '?' && yp_blankz(yp_c(y, 1))) {
+    if ((y->p < y->end) && (*y->p == '?') && yp_blankz(yp_c(y, 1))) {
         ++y->p;
         if (!yp_flow_skip(y, n)) {
             return CF_FALSE;
         }
-        if (y->p >= y->end || yp_colon(y) || *y->p == ',' || *y->p == close) {
+        if ((y->p >= y->end) || yp_colon(y) || (*y->p == ',') || (*y->p == close)) {
             return yp_empty(y, NULL, CF_YP_NOWHERE);
         }
         return yp_flow_node(y, n);
@@ -1562,8 +1595,8 @@ static cf_bool yp_flow_key(yp* y, int n, int close) {
 }
 
 static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
-    int     close = (*y->p == '[') ? ']' : '}';
-    cf_bool map   = (close == '}') ? CF_TRUE : CF_FALSE;
+    const int close = (*y->p == '[') ? (int)']' : (int)'}';
+    cf_bool   map   = (close == '}') ? CF_TRUE : CF_FALSE;
 
     y->style = map ? '{' : '[';
     if (!yp_deeper(y) || !yp_emit_here(y, map ? CF_YP_MAP : CF_YP_SEQ, pr)) {
@@ -1587,11 +1620,11 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
         if (*y->p == ',') {
             return yp_fail(y, CF_REASON_SYNTAX, "an entry is missing before ','");
         }
-        if (map) {
+        if (map != CF_FALSE) {
             if (!yp_flow_key(y, n, close) || !yp_flow_pair_value(y, n, close)) {
                 return CF_FALSE;
             }
-        } else if ((*y->p == '?' && yp_blankz(yp_c(y, 1))) || yp_is_key(y)) {
+        } else if (((*y->p == '?') && yp_blankz(yp_c(y, 1))) || yp_is_key(y)) {
             /* a single pair: a mapping of one key, inside the sequence */
             y->style = '{';
             if (!yp_emit_here(y, CF_YP_MAP, NULL) || !yp_flow_key(y, n, close) ||
@@ -1600,19 +1633,21 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
             }
         } else if (!yp_flow_node(y, n)) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         if (!yp_flow_skip(y, n)) {
             return CF_FALSE;
         }
-        if (y->p < y->end && *y->p == ',') {
+        if ((y->p < y->end) && (*y->p == ',')) {
             ++y->p;
             continue;
         }
-        if (y->p < y->end && *y->p == close) {
+        if ((y->p < y->end) && (*y->p == close)) {
             ++y->p;
             break;
         }
-        if (y->p < y->end && *y->p == '#') {
+        if ((y->p < y->end) && (*y->p == '#')) {
             /* yp_flow_skip reads a comment only after white space (YAML
                1.2.2 6.6), so a '#' here is glued to the node before it */
             return yp_fail(y, CF_REASON_SYNTAX,
@@ -1632,7 +1667,7 @@ static cf_bool yp_flow_node(yp* y, int n) {
     size_t   gap;
     int      c;
 
-    memset(&pr, 0, sizeof pr);
+    (void)memset(&pr, 0, sizeof pr);
     if (!yp_props_read(y, &pr)) {
         return CF_FALSE;
     }
@@ -1641,16 +1676,16 @@ static cf_bool yp_flow_node(yp* y, int n) {
         return CF_FALSE;
     }
     c = yp_c(y, 0);
-    if (c < 0 || c == ',' || c == ']' || c == '}' || yp_colon(y)) {
+    if ((c < 0) || (c == ',') || (c == ']') || (c == '}') || yp_colon(y)) {
         return yp_empty(y, &pr, gap);
     }
     if (c == '*') {
         return yp_alias(y, &pr);
     }
-    if (c == '[' || c == '{') {
+    if ((c == '[') || (c == '{')) {
         return yp_flow_collection(y, n, &pr);
     }
-    if (c == '"' || c == '\'') {
+    if ((c == '"') || (c == '\'')) {
         return yp_quoted(y, n, CF_FALSE, &pr);
     }
     return yp_plain(y, n, CF_FALSE, &pr);
@@ -1661,7 +1696,7 @@ static cf_bool yp_block_key(yp* y) {
     yp_props pr;
     int      c;
 
-    memset(&pr, 0, sizeof pr);
+    (void)memset(&pr, 0, sizeof pr);
     if (!yp_props_read(y, &pr)) {
         return CF_FALSE;
     }
@@ -1672,10 +1707,10 @@ static cf_bool yp_block_key(yp* y) {
     if (c == '*') {
         return yp_alias(y, &pr);
     }
-    if (c == '[' || c == '{') {
+    if ((c == '[') || (c == '{')) {
         return yp_flow_collection(y, -1, &pr);
     }
-    if (c == '"' || c == '\'') {
+    if ((c == '"') || (c == '\'')) {
         return yp_quoted(y, -1, CF_TRUE, &pr);
     }
     return yp_plain(y, -1, CF_TRUE, &pr);
@@ -1696,11 +1731,11 @@ static int yp_tabbed(const yp* y) {
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
     int empty_value = 0; /* the last entry's value was empty */
 
-    if (!yp_deeper(y) || !yp_emit_here(y, CF_YP_MAP, pr)) {
+    if (!yp_col_fits(y, m) || !yp_deeper(y) || !yp_emit_here(y, CF_YP_MAP, pr)) {
         return CF_FALSE;
     }
     for (;;) {
-        if (*y->p == '?' && yp_blankz(yp_c(y, 1))) {
+        if ((*y->p == '?') && yp_blankz(yp_c(y, 1))) {
             empty_value = 0;
             ++y->p;
             if (!yp_block_node(y, m, YP_EXPLICIT)) {
@@ -1709,16 +1744,20 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
             if (!yp_skip(y)) {
                 return CF_FALSE;
             }
-            if (y->p < y->end && !yp_marker(y) && (int)(y->p - y->tr.line_start) == m &&
-                *y->p == ':' && yp_blankz(yp_c(y, 1))) {
+            if ((y->p < y->end) && !yp_marker(y) && (yp_in(y, y->p) == m) &&
+                (*y->p == ':') && yp_blankz(yp_c(y, 1))) {
                 ++y->p;
                 if (!yp_block_node(y, m, YP_EXPLICIT)) {
                     return CF_FALSE;
                 }
                 empty_value =
-                    (y->empty_at == yp_off(y, y->p) && y->empty_depth == y->depth);
+                    ((y->empty_at == yp_off(y, y->p)) && (y->empty_depth == y->depth))
+                        ? 1
+                        : 0;
             } else if (!yp_empty(y, NULL, CF_YP_NOWHERE)) {
                 return CF_FALSE;
+            } else {
+                /* every other case needs nothing */
             }
         } else {
             if (!yp_is_key(y)) {
@@ -1727,7 +1766,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                    is indented more than its key (s-l+block-scalar, YAML
                    1.2.2 8.2.3), so the key's value was empty and this line
                    is neither a key nor a value. */
-                if (empty_value && (*y->p == '|' || *y->p == '>')) {
+                if (empty_value && ((*y->p == '|') || (*y->p == '>'))) {
                     return yp_fail(y, CF_REASON_SYNTAX,
                                    "a block scalar's header is not indented more "
                                    "than its key");
@@ -1738,7 +1777,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 return CF_FALSE;
             }
             yp_blanks(y);
-            if (y->p >= y->end || *y->p != ':') {
+            if ((y->p >= y->end) || (*y->p != ':')) {
                 return yp_fail(y, CF_REASON_SYNTAX, "expected ':' after the key");
             }
             ++y->p;
@@ -1746,18 +1785,19 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 return CF_FALSE;
             }
             empty_value =
-                (y->empty_at == yp_off(y, y->p) && y->empty_depth == y->depth);
+                ((y->empty_at == yp_off(y, y->p)) && (y->empty_depth == y->depth)) ? 1
+                                                                                   : 0;
         }
         if (!yp_skip(y)) {
             return CF_FALSE;
         }
-        if (y->p >= y->end || yp_marker(y)) {
+        if ((y->p >= y->end) || yp_marker(y)) {
             break;
         }
         if (yp_indent(y) < m) {
             break;
         }
-        if (yp_indent(y) > m || (int)(y->p - y->tr.line_start) != m) {
+        if ((yp_indent(y) > m) || (yp_in(y, y->p) != m)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            yp_tabbed(y) ? "a tab cannot indent"
                                         : "this line is indented more than its "
@@ -1770,7 +1810,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
 
 /* The entries of a block sequence at column s. */
 static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
-    if (!yp_deeper(y) || !yp_emit_here(y, CF_YP_SEQ, pr)) {
+    if (!yp_col_fits(y, s) || !yp_deeper(y) || !yp_emit_here(y, CF_YP_SEQ, pr)) {
         return CF_FALSE;
     }
     for (;;) {
@@ -1781,16 +1821,16 @@ static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
         if (!yp_skip(y)) {
             return CF_FALSE;
         }
-        if (y->p >= y->end || yp_marker(y) || yp_indent(y) < s) {
+        if ((y->p >= y->end) || yp_marker(y) || (yp_indent(y) < s)) {
             break;
         }
-        if (yp_indent(y) > s || (int)(y->p - y->tr.line_start) != s) {
+        if ((yp_indent(y) > s) || (yp_in(y, y->p) != s)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            yp_tabbed(y) ? "a tab cannot indent"
                                         : "this line is indented more than its "
                                           "sequence's entries");
         }
-        if (!(*y->p == '-' && yp_blankz(yp_c(y, 1)))) {
+        if (!((*y->p == '-') && yp_blankz(yp_c(y, 1)))) {
             break; /* the mapping this sequence is the value of goes on */
         }
     }
@@ -1802,21 +1842,21 @@ static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
 /* A block sequence at the indentation of the key or the '?' whose value
    it is, which YAML allows: "key:\n- a". */
 static int yp_same_seq(const yp* y, int n, int ctx) {
-    return (ctx == YP_VALUE || ctx == YP_EXPLICIT) && yp_indent(y) == n &&
-           yp_c(y, 0) == '-' && yp_blankz(yp_c(y, 1));
+    return ((ctx == YP_VALUE) || (ctx == YP_EXPLICIT)) && (yp_indent(y) == n) &&
+           (yp_c(y, 0) == '-') && yp_blankz(yp_c(y, 1));
 }
 
 /* Whether no node is here, below a block indented n: the end, a
    document marker, or a line not indented enough. */
 static int yp_none_here(yp* y, int n, int ctx) {
-    return y->p >= y->end || yp_marker(y) ||
-           (yp_fresh(y) && yp_indent(y) <= n && !yp_same_seq(y, n, ctx));
+    return (y->p >= y->end) || yp_marker(y) ||
+           (yp_fresh(y) && (yp_indent(y) <= n) && !yp_same_seq(y, n, ctx));
 }
 
 /* A tab between an indicator and a collection on its line. */
 static int yp_tab_before(const yp* y) {
     const char* q = y->p;
-    while (q > y->tr.line_start && yp_blank(q[-1])) {
+    while ((q > y->tr.line_start) && yp_blank(q[-1])) {
         if (q[-1] == '\t') {
             return 1;
         }
@@ -1829,14 +1869,14 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     yp_props    pr;
     int         fresh;
     int         props_inline = 0; /* 1: a key follows; 2: the node does */
-    int         compact      = (ctx == YP_ENTRY || ctx == YP_EXPLICIT);
+    int         compact      = ((ctx == YP_ENTRY) || (ctx == YP_EXPLICIT)) ? 1 : 0;
     const char* entry;
     size_t      gap = yp_off(y, y->p);
     int         c;
 
-    memset(&pr, 0, sizeof pr);
+    (void)memset(&pr, 0, sizeof pr);
     yp_blanks(y);
-    if (y->p >= y->end || yp_brk(*y->p) || yp_comment_here(y)) {
+    if ((y->p >= y->end) || yp_brk(*y->p) || yp_comment_here(y)) {
         if (!yp_skip(y)) {
             return CF_FALSE;
         }
@@ -1848,7 +1888,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     entry = y->p;
     /* Properties on lines of their own belong to the node below them; on
        the line of a key, to the key. */
-    while (*y->p == '&' || *y->p == '!') {
+    while ((*y->p == '&') || (*y->p == '!')) {
         if (yp_is_key(y)) {
             props_inline = 1;
             break;
@@ -1857,7 +1897,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
             return CF_FALSE;
         }
         gap = yp_off(y, y->p);
-        if (y->p < y->end && !yp_brk(*y->p) && !yp_comment_here(y)) {
+        if ((y->p < y->end) && !yp_brk(*y->p) && !yp_comment_here(y)) {
             props_inline = 2;
             break;
         }
@@ -1871,24 +1911,24 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         entry = y->p;
     }
     c = yp_c(y, 0);
-    if (c == '-' && yp_blankz(yp_c(y, 1)) && props_inline != 1) {
-        if (props_inline == 2 || (!fresh && !compact)) {
+    if ((c == '-') && yp_blankz(yp_c(y, 1)) && (props_inline != 1)) {
+        if ((props_inline == 2) || (!fresh && !compact)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a block sequence cannot start on this line");
         }
         if ((fresh && yp_tabbed(y)) || (!fresh && yp_tab_before(y))) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
-        return yp_block_seq(y, (int)(y->p - y->tr.line_start), &pr);
+        return yp_block_seq(y, yp_in(y, y->p), &pr);
     }
-    if (c == '?' && yp_blankz(yp_c(y, 1)) && props_inline != 1) {
-        if (props_inline == 2 || (!fresh && !compact)) {
+    if ((c == '?') && yp_blankz(yp_c(y, 1)) && (props_inline != 1)) {
+        if ((props_inline == 2) || (!fresh && !compact)) {
             return yp_fail(y, CF_REASON_SYNTAX, "a mapping cannot start on this line");
         }
         if (!fresh && yp_tab_before(y)) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
-        return yp_block_map(y, (int)(y->p - y->tr.line_start), &pr);
+        return yp_block_map(y, yp_in(y, y->p), &pr);
     }
     /* A block scalar's header is read before anything else: `|` and `>`
        cannot begin a plain key, and the rest of the line is the header's
@@ -1896,7 +1936,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     if (((c == '|') || (c == '>')) && (props_inline != 1)) {
         return yp_block_scalar(y, n, &pr);
     }
-    if (props_inline != 2 && yp_is_key(y)) {
+    if ((props_inline != 2) && yp_is_key(y)) {
         if (!fresh && !compact) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a mapping cannot start on this line: a value "
@@ -1905,17 +1945,17 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         if ((fresh && yp_tabbed(y)) || (!fresh && yp_tab_before(y))) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
-        return yp_block_map(y, (int)(entry - y->tr.line_start), &pr);
+        return yp_block_map(y, yp_in(y, entry), &pr);
     }
     if (c == '*') {
         if (!yp_alias(y, &pr)) {
             return CF_FALSE;
         }
-    } else if (c == '[' || c == '{') {
+    } else if ((c == '[') || (c == '{')) {
         if (!yp_flow_collection(y, n, &pr)) {
             return CF_FALSE;
         }
-    } else if (c == '"' || c == '\'') {
+    } else if ((c == '"') || (c == '\'')) {
         if (!yp_quoted(y, n, CF_FALSE, &pr)) {
             return CF_FALSE;
         }
@@ -1936,12 +1976,12 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
     const char* name = ++y->p;
     size_t      nlen;
 
-    while (y->p < y->end && !yp_blankz((unsigned char)*y->p)) {
+    while ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
         ++y->p;
     }
     nlen = (size_t)(y->p - name);
     yp_blanks(y);
-    if (nlen == 4 && memcmp(name, "YAML", 4) == 0) {
+    if ((nlen == 4u) && (memcmp(name, "YAML", 4) == 0)) {
         if (*seen_yaml) {
             return yp_fail(y, CF_REASON_SYNTAX, "a second YAML directive");
         }
@@ -1952,7 +1992,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         while (cf_is_digit(yp_c(y, 0))) {
             ++y->p;
         }
-        if (yp_c(y, 0) != '.' || !cf_is_digit(yp_c(y, 1))) {
+        if ((yp_c(y, 0) != '.') || !cf_is_digit(yp_c(y, 1))) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "the YAML directive names a version, as 1.2");
         }
@@ -1960,51 +2000,51 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         while (cf_is_digit(yp_c(y, 0))) {
             ++y->p;
         }
-    } else if (nlen == 3 && memcmp(name, "TAG", 3) == 0) {
+    } else if ((nlen == 3u) && (memcmp(name, "TAG", 3) == 0)) {
         yp_tagdef d;
         int       i;
         d.h = y->p;
-        while (y->p < y->end && !yp_blankz((unsigned char)*y->p)) {
+        while ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
             ++y->p;
         }
         d.hn = (size_t)(y->p - d.h);
-        if (d.hn == 0 || d.h[0] != '!' || d.h[d.hn - 1] != '!') {
+        if ((d.hn == 0u) || (d.h[0] != '!') || (d.h[d.hn - 1u] != '!')) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "the TAG directive names a handle, as !e!");
         }
         yp_blanks(y);
         d.pre = y->p;
-        while (y->p < y->end && !yp_blankz((unsigned char)*y->p)) {
+        while ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
             ++y->p;
         }
         d.pn = (size_t)(y->p - d.pre);
-        if (d.pn == 0) {
+        if (d.pn == 0u) {
             return yp_fail(y, CF_REASON_SYNTAX, "the TAG directive names a prefix");
         }
         for (i = 0; i < y->ntags; ++i) {
-            if (y->tags[i].hn == d.hn && memcmp(y->tags[i].h, d.h, d.hn) == 0) {
+            if ((y->tags[i].hn == d.hn) && (memcmp(y->tags[i].h, d.h, d.hn) == 0)) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a handle declared twice");
             }
         }
         if (y->ntags >= YP_TAGS) {
             return yp_fail(y, CF_REASON_SYNTAX, "too many TAG directives");
         }
-        if (cfi_streamed(y->w)) {
+        if (cfi_streamed(y->w) != CF_FALSE) {
             /* Its line goes: a copy. */
             char*  own = NULL;
             size_t cap = 0;
 
-            if (!yp_grow(y, &own, &cap, 0u, d.hn + d.pn) || own == NULL) {
+            if (!yp_grow(y, &own, &cap, 0u, d.hn + d.pn) || (own == NULL)) {
                 return CF_FALSE;
             }
-            memcpy(own, d.h, d.hn);
-            memcpy(own + d.hn, d.pre, d.pn);
+            (void)memcpy(own, d.h, d.hn);
+            (void)memcpy(own + d.hn, d.pre, d.pn);
             d.h   = own;
             d.pre = own + d.hn;
         }
         y->tags[y->ntags++] = d;
     } else {
-        while (y->p < y->end && !yp_brk(*y->p)) {
+        while ((y->p < y->end) && !yp_brk(*y->p)) {
             ++y->p; /* reserved: read past */
         }
     }
@@ -2012,7 +2052,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
 }
 
 static void yp_init(yp* y, const char* file, const cf_yp_events* ev, cf_error* err) {
-    memset(y, 0, sizeof *y);
+    (void)memset(y, 0, sizeof *y);
     y->file = file;
     y->err  = err;
     y->ev   = ev;
@@ -2040,7 +2080,7 @@ static cf_bool yp_documents(yp* y) {
                 return CF_FALSE;
             }
         }
-        while (y->p < y->end && y->p == y->tr.line_start && *y->p == '%') {
+        while ((y->p < y->end) && (y->p == y->tr.line_start) && (*y->p == '%')) {
             directives = 1;
             if (!yp_directive(y, &seen_yaml)) {
                 return CF_FALSE;
@@ -2056,7 +2096,7 @@ static cf_bool yp_documents(yp* y) {
             }
             break;
         }
-        if (yp_marker(y) && *y->p == '.') {
+        if (yp_marker(y) && (*y->p == '.')) {
             if (directives) {
                 return yp_fail(y, CF_REASON_SYNTAX, "directives need '---' after them");
             }
@@ -2084,7 +2124,7 @@ static cf_bool yp_documents(yp* y) {
         if (y->p >= y->end) {
             break;
         }
-        if (yp_marker(y) && *y->p == '.') {
+        if (yp_marker(y) && (*y->p == '.')) {
             y->p += 3;
             if (!yp_line_rest(y)) {
                 return CF_FALSE;
@@ -2096,7 +2136,7 @@ static cf_bool yp_documents(yp* y) {
         }
         return yp_fail(y, CF_REASON_SYNTAX, "expected the end of the document");
     }
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     return y->ev->stream_end(y->ev->ctx, y->tr.line, yp_col(y, y->p));

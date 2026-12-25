@@ -2,8 +2,7 @@
 
 Written 2026-11-22. The maintainer asked whether allocator work could give
 a real speed-up. This file answers with what the tree does today, what the
-literature says, and one card whose first steps measure (P-4, done: docs/Plan.md, "Done,
-their cards removed"; its text and trial tables in `git log -- docs/plan/P-allocators.md`). Nothing here is a
+literature says, and one card whose first steps measure (P-4, done: docs/plan/Done.md, "Before 1.9.0"; its text and trial tables in `git log -- docs/plan/P-allocators.md`). Nothing here is a
 claim about ConfigForge's numbers: no benchmark was run to write it.
 
 ## Findings

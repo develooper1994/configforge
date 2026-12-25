@@ -55,16 +55,16 @@ static size_t mp_at(const mp_scan* s) {
 /* What an item that starts with byte b is, for the messages that say
    what was found. */
 static const char* mp_kind(unsigned b) {
-    if (b <= 0x7Fu || b >= 0xE0u || (b >= 0xCCu && b <= 0xD3u)) {
+    if ((b <= 0x7Fu) || (b >= 0xE0u) || ((b >= 0xCCu) && (b <= 0xD3u))) {
         return "an integer";
     }
-    if (b <= 0x8Fu || b == 0xDEu || b == 0xDFu) {
+    if ((b <= 0x8Fu) || (b == 0xDEu) || (b == 0xDFu)) {
         return "a map";
     }
-    if (b <= 0x9Fu || b == 0xDCu || b == 0xDDu) {
+    if ((b <= 0x9Fu) || (b == 0xDCu) || (b == 0xDDu)) {
         return "an array";
     }
-    if (b <= 0xBFu || (b >= 0xD9u && b <= 0xDBu)) {
+    if ((b <= 0xBFu) || ((b >= 0xD9u) && (b <= 0xDBu))) {
         return "a string";
     }
     switch (b) {
@@ -113,7 +113,7 @@ static cf_bool mp_arg(mp_scan* s, size_t start, size_t n, cf_u64* arg) {
    the whole read has it. */
 static cf_bool mp_recount(mp_scan* s, size_t start, size_t body, cf_u64 n, size_t unit,
                           const char* of) {
-    if (s->b.v.cut && n > (cf_u64)((s->b.v.total - body) / unit)) {
+    if (s->b.v.cut && (n > (cf_u64)((s->b.v.total - body) / unit))) {
         (void)cfi_bin_over(&s->b, start, n, of, s->b.v.total - body);
     }
     return CF_FALSE;
@@ -124,12 +124,12 @@ static cf_bool mp_recount(mp_scan* s, size_t start, size_t body, cf_u64 n, size_
 static cf_bool mp_str_len(mp_scan* s, size_t start, unsigned b, cf_u64* n,
                           cf_bool* failed) {
     *failed = CF_FALSE;
-    if (b >= 0xA0u && b <= 0xBFu) {
+    if ((b >= 0xA0u) && (b <= 0xBFu)) {
         *n = b;
         *n &= 0x1Fu;
         return CF_TRUE;
     }
-    if (b >= 0xD9u && b <= 0xDBu) {
+    if ((b >= 0xD9u) && (b <= 0xDBu)) {
         static const size_t widths[] = {1, 2, 4};
 
         if (!mp_arg(s, start, widths[b - 0xD9u], n)) {
@@ -182,15 +182,16 @@ static cf_bool mp_key(mp_scan* s, const char** key, size_t* klen) {
                             "the document ends inside a map");
     }
     b = *s->b.v.p++;
-    if (mp_str_len(s, start, b, &n, &failed)) {
+    if (mp_str_len(s, start, b, &n, &failed) != CF_FALSE) {
         return cfi_bin_text(&s->b, start, n, &s->b.key, CF_TRUE, key, klen);
     }
-    if (failed) {
+    if (failed != CF_FALSE) {
         return CF_FALSE;
     }
-    cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                 "%s, byte %zu: a key that is %s, which a configuration does not hold",
-                 s->b.name, start, mp_kind(b));
+    (void)cf_error_set(
+        s->b.err, CF_E_SOURCE, NULL, s->b.name,
+        "%s, byte %zu: a key that is %s, which a configuration does not hold",
+        s->b.name, start, mp_kind(b));
     cf_error_place_at(s->b.err, CF_REASON_KEY, 0, 0, start);
     return CF_FALSE;
 }
@@ -208,15 +209,15 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
         return CF_FALSE;
     }
     if (!s->b.out->begin_table(s->b.out->ctx, name, nlen)) {
-        if (root) {
-            cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name, "%s: sink refused",
-                         s->b.name);
+        if (root != CF_FALSE) {
+            (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
+                               "%s: sink refused", s->b.name);
             cf_error_place(s->b.err, CF_REASON_STORAGE, 0, 0);
             return CF_FALSE;
         }
         return cfi_bin_refused(&s->b, start, name, nlen);
     }
-    while (left > 0) {
+    while (left > 0u) {
         const char* key  = NULL;
         size_t      klen = 0;
 
@@ -250,7 +251,7 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
     if (!s->b.out->begin_array(s->b.out->ctx, name, nlen)) {
         return cfi_bin_refused(&s->b, start, name, nlen);
     }
-    while (left > 0) {
+    while (left > 0u) {
         if (!mp_item(s, NULL, 0)) {
             return mp_recount(s, start, body, items, 1u, "items");
         }
@@ -265,7 +266,7 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
     cf_u64 len;
     cf_u64 type = 0u;
 
-    if (b >= 0xC7u && b <= 0xC9u) {
+    if ((b >= 0xC7u) && (b <= 0xC9u)) {
         static const size_t widths[] = {1, 2, 4};
 
         if (!mp_arg(s, start, widths[b - 0xC7u], &len)) {
@@ -275,10 +276,11 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
     if (!mp_arg(s, start, 1, &type)) {
         return CF_FALSE;
     }
-    cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                 "%s, byte %zu: an extension type %d, which a configuration does not "
-                 "hold",
-                 s->b.name, start, (int)(signed char)(unsigned char)type);
+    (void)cf_error_set(
+        s->b.err, CF_E_SOURCE, NULL, s->b.name,
+        "%s, byte %zu: an extension type %d, which a configuration does not "
+        "hold",
+        s->b.name, start, (int)(signed char)(unsigned char)type);
     cf_error_place_at(s->b.err, CF_REASON_UNSUPPORTED, 0, 0, start);
     return CF_FALSE;
 }
@@ -309,7 +311,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     if (b <= 0x9Fu) {
         return mp_array(s, start, b & 0x0Fu, name, nlen);
     }
-    if (mp_str_len(s, start, b, &arg, &failed)) {
+    if (mp_str_len(s, start, b, &arg, &failed) != CF_FALSE) {
         const char* p   = NULL;
         size_t      len = 0;
 
@@ -319,7 +321,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
         cf_value_text(&v, p, len);
         return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
     }
-    if (failed) {
+    if (failed != CF_FALSE) {
         return CF_FALSE;
     }
     switch (b) {
@@ -373,7 +375,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
         /* Two's complement of w bytes: a negative one is -(its complement
            in w bytes) - 1, with no conversion of a value past the signed
            range and no shift of a negative number. */
-        if ((arg >> (8u * w - 1u)) != 0) {
+        if ((arg >> ((8u * w) - 1u)) != 0u) {
             cf_u64 mask = (w == 8u) ? ~(cf_u64)0 : (((cf_u64)1 << (8u * w)) - 1u);
 
             i = -(cf_i64)(~arg & mask) - 1;
@@ -410,24 +412,25 @@ static cf_bool mp_document(mp_scan* s) {
         if (!cfi_view_ended(&s->b.v)) {
             return CF_FALSE;
         }
-        cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                     "%s: the document is empty", s->b.name);
+        (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
+                           "%s: the document is empty", s->b.name);
         cf_error_place_at(s->b.err, CF_REASON_EMPTY, 0, 0, 0);
         return CF_FALSE;
     }
     /* The top: a map. MessagePack has no byte order mark and no tag that
        says what the bytes are, so nothing is skipped. */
     b = *s->b.v.p++;
-    if (b >= 0x80u && b <= 0x8Fu) {
+    if ((b >= 0x80u) && (b <= 0x8Fu)) {
         pairs = b & 0x0Fu;
-    } else if (b == 0xDEu || b == 0xDFu) {
+    } else if ((b == 0xDEu) || (b == 0xDFu)) {
         if (!mp_arg(s, 0, (b == 0xDEu) ? 2u : 4u, &pairs)) {
             return CF_FALSE;
         }
     } else {
-        cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
-                     "%s, byte 0: a configuration is a map at the top, and this is %s",
-                     s->b.name, mp_kind(b));
+        (void)cf_error_set(
+            s->b.err, CF_E_SOURCE, NULL, s->b.name,
+            "%s, byte 0: a configuration is a map at the top, and this is %s",
+            s->b.name, mp_kind(b));
         cf_error_place_at(s->b.err, CF_REASON_TOP_LEVEL, 0, 0, 0);
         return CF_FALSE;
     }

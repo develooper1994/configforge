@@ -78,20 +78,20 @@ static cf_bool prefs_name(prefs_walk* w, const cf_platform_pref_event* e) {
     if (e->name == NULL) {
         return CF_TRUE;
     }
-    if (e->namelen + 1 <= sizeof w->name) {
+    if ((e->namelen + 1u) <= sizeof w->name) {
         size_t i;
         for (i = 0; i < e->namelen; ++i) {
             w->name[i] = (char)cf_to_lower((unsigned char)e->name[i]);
         }
         w->name[e->namelen] = '\0';
-        if (cf_key_valid(w->name, e->namelen)) {
+        if (cf_key_valid(w->name, e->namelen) != CF_FALSE) {
             return CF_TRUE;
         }
     }
-    cf_error_set(&w->st->err, CF_E_KEY, NULL, w->at,
-                 "%s: '%s' is not a valid key; name it in lowercase letters, "
-                 "digits, '_' and '-'",
-                 w->at, e->name);
+    (void)cf_error_set(&w->st->err, CF_E_KEY, NULL, w->at,
+                       "%s: '%s' is not a valid key; name it in lowercase letters, "
+                       "digits, '_' and '-'",
+                       w->at, e->name);
     return CF_FALSE;
 }
 
@@ -110,9 +110,9 @@ static cf_bool prefs_event(void* ctx, const cf_platform_pref_event* e) {
         return sink->end(sink->ctx);
     }
     if (e->path[0] == '\0') {
-        cf_fmt(w->at, sizeof w->at, "defaults %s", dom);
+        (void)cf_fmt(w->at, sizeof w->at, "defaults %s", dom);
     } else {
-        cf_fmt(w->at, sizeof w->at, "defaults %s %s", dom, e->path);
+        (void)cf_fmt(w->at, sizeof w->at, "defaults %s %s", dom, e->path);
     }
     if (!prefs_name(w, e)) {
         return CF_FALSE;
@@ -158,7 +158,7 @@ static cf_bool prefs_event(void* ctx, const cf_platform_pref_event* e) {
                             "dictionaries are read; this value is %s",
                             w->at, (e->text != NULL) ? e->text : "another type");
     }
-    if (!ok && w->st->err.code == CF_OK) {
+    if (!ok && (w->st->err.code == CF_OK)) {
         return cf_error_set(&w->st->err, CF_E_KEY, NULL, w->at,
                             "%s: a key this build cannot hold", w->at);
     }
@@ -173,7 +173,7 @@ static cf_bool prefs_load(const cf_source* s, cf_keyspace* ks) {
     st->failed = CF_FALSE;
     cf_error_clear(&st->err);
     st->err.size = sizeof(cf_error);
-    if (w == NULL || !cf_flatten_init(&w->fl, ks, s->rank)) {
+    if ((w == NULL) || !cf_flatten_init(&w->fl, ks, s->rank)) {
         st->failed = CF_TRUE;
         return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->domain,
                             "no room to read '%s'", st->domain);
@@ -186,16 +186,18 @@ static cf_bool prefs_load(const cf_source* s, cf_keyspace* ks) {
     if (rc == 1) {
         /* An empty domain is not an error when the program said so; on
            any platform without user defaults the walk has already failed. */
-        if ((st->flags & CF_OPTIONAL) != 0) {
+        if ((st->flags & CF_OPTIONAL) != 0u) {
             return CF_TRUE;
         }
-        cf_error_set(&st->err, CF_E_SOURCE, NULL, st->domain,
-                     "there are no user defaults for '%s'", st->domain);
+        (void)cf_error_set(&st->err, CF_E_SOURCE, NULL, st->domain,
+                           "there are no user defaults for '%s'", st->domain);
         rc = -1;
-    } else if (rc == 0 && (w->fl.failed || w->fl.overflow)) {
-        cf_error_set(&st->err, CF_E_KEY, NULL, st->domain,
-                     "'%s' holds a key this build cannot hold", st->domain);
+    } else if ((rc == 0) && (w->fl.failed || w->fl.overflow)) {
+        (void)cf_error_set(&st->err, CF_E_KEY, NULL, st->domain,
+                           "'%s' holds a key this build cannot hold", st->domain);
         rc = -1;
+    } else {
+        /* every other case needs nothing */
     }
     st->failed = (rc != 0) ? CF_TRUE : CF_FALSE;
     return st->failed ? CF_FALSE : CF_TRUE;
@@ -222,10 +224,11 @@ cf_bool cfi_source_preferences(cf_source* s, const char* name, int rank,
                                size_t state_size) {
     prefs_state* st = (prefs_state*)state;
 
-    if (s == NULL || domain == NULL || st == NULL || state_size < sizeof(prefs_state)) {
+    if ((s == NULL) || (domain == NULL) || (st == NULL) ||
+        (state_size < sizeof(prefs_state))) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->domain   = domain;
     st->flags    = flags;
     st->err.size = sizeof(cf_error);
@@ -241,7 +244,7 @@ cf_bool cfi_source_preferences(cf_source* s, const char* name, int rank,
 const cf_error* cfi_source_preferences_error(const cf_source* s) {
     const prefs_state* st;
 
-    if (s == NULL || s->vt != &cf_prefs_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_prefs_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const prefs_state*)s->ext;

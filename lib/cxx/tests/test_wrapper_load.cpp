@@ -463,7 +463,9 @@ int main() {
     test_defaults();
     test_values();
     test_refusals();
-    test_tables();
+    if (cf_has_feature("members") != CF_FALSE) {
+        test_tables();
+    }
     test_definitions();
 #if CF_WITH_REAL
     test_numbers();

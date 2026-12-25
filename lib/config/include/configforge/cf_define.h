@@ -555,6 +555,7 @@ const struct cf_list_projection* cfi_lists_find(const struct cfi_lists* set,
                                                 const char* key, size_t n);
 
 cf_bool       cfi_member_key(const char* key);
+cf_bool       cfi_members_here(const char* key, cf_error* err);
 cf_bool       cfi_member_key_valid(const char* key, size_t n);
 size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
 const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen);

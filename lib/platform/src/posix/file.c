@@ -47,7 +47,7 @@ void* cf_platform_fopen(const char* path, const char* mode) {
     FILE* f;
 
     /* Paths are bytes here, and UTF-8 bytes are a path like any other. */
-    if (path == NULL || mode == NULL) {
+    if ((path == NULL) || (mode == NULL)) {
         return NULL;
     }
     switch (mode[0]) {
@@ -78,7 +78,7 @@ void* cf_platform_fopen(const char* path, const char* mode) {
 #endif
     f = fdopen(fd, mode);
     if (f == NULL) {
-        close(fd);
+        (void)close(fd);
     }
     return f;
 }
@@ -92,7 +92,7 @@ unsigned long cf_platform_now_ms(void) {
     struct timespec ts;
 
     if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
-        return (unsigned long)ts.tv_sec * 1000UL +
+        return ((unsigned long)ts.tv_sec * 1000UL) +
                (unsigned long)(ts.tv_nsec / 1000000L);
     }
 #endif
@@ -128,7 +128,7 @@ cf_bool cfi_file_sync(void* stream) {
         return CF_FALSE;
     }
 #endif
-    return fsync(fd) == 0 ? CF_TRUE : CF_FALSE;
+    return (fsync(fd) == 0) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
@@ -161,7 +161,7 @@ cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
         (void)close(fd);
         return CF_FALSE;
     }
-    ok = (fsync(fd) == 0);
+    ok = (fsync(fd) == 0) ? 1 : 0;
     if (!ok) {
         (void)cfi_file_why(why, cap);
     }
@@ -209,7 +209,7 @@ static int file_unchanged(const cfi_file_guard* g, const char* path) {
         g->between(g->user);
     }
     if (g->expect == NULL) {
-        return (lstat(path, &st) != 0 && errno == ENOENT) ? 1 : 0;
+        return ((lstat(path, &st) != 0) && (errno == ENOENT)) ? 1 : 0;
     }
     return cfi_file_holds(path, g->expect, g->expect_size) ? 1 : 0;
 }
@@ -220,7 +220,7 @@ static int file_unchanged(const cfi_file_guard* g, const char* path) {
    the last step) is a failure to a caller that asked for a new file only,
    and a rename after the check to the others. */
 static int file_publish(replace_state* x, const char* path, unsigned fail_at) {
-    if (x->guard != NULL && x->guard->expect == NULL) {
+    if ((x->guard != NULL) && (x->guard->expect == NULL)) {
         int rc = -1;
 
         errno = EPERM;
@@ -280,13 +280,13 @@ static int file_mode(int fd, mode_t mode) {
    group's when the group differs, and set-user-ID when the owner does. */
 static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
     const mode_t special = (mode_t)(S_ISUID | S_ISGID);
-    mode_t       mode    = old->st_mode & 07777;
+    mode_t       mode    = old->st_mode & 07777u;
     struct stat  now;
 
     if (fstat(fd, &now) != 0) {
         return -1;
     }
-    if (now.st_gid != old->st_gid && !file_give(fd, (uid_t)-1, old->st_gid)) {
+    if ((now.st_gid != old->st_gid) && !file_give(fd, (uid_t)-1, old->st_gid)) {
         mode &= ~(mode_t)(S_IRWXG | S_ISGID);
     }
     if (now.st_uid == old->st_uid) {
@@ -296,7 +296,7 @@ static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
         return -1;
     }
     /* A new owner clears both bits; who may not set them again leaves them off. */
-    if (file_give(fd, old->st_uid, (gid_t)-1) && (mode & special) != 0) {
+    if (file_give(fd, old->st_uid, (gid_t)-1) && ((mode & special) != 0u)) {
         (void)file_mode(fd, mode);
     }
     return 0;
@@ -326,7 +326,7 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     int      flags = O_WRONLY | O_CREAT | O_EXCL;
     int      rc;
     /* The mode is the temporary's from its birth: nobody opens it between. */
-    const int narrow = (exists || (x->guard != NULL && x->guard->owner_only)) ? 1 : 0;
+    const int narrow = (exists || ((x->guard != NULL) && x->guard->owner_only)) ? 1 : 0;
 
     /* 1: the temporary, exclusively, so that nobody else's is ever touched */
     if (fail_at == 1u) {
@@ -342,7 +342,7 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
             return 0;
         }
         fd = open(x->tmp, flags, (mode_t)(narrow ? 0600 : 0666));
-        if (fd >= 0 || errno != EEXIST) {
+        if ((fd >= 0) || (errno != EEXIST)) {
             break;
         }
     }
@@ -373,7 +373,8 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     if (fail_at == 2u) {
         return file_injected(x, 2u);
     }
-    if ((size > 0u && fwrite(data, 1u, size, x->fp) != size) || fflush(x->fp) != 0) {
+    if (((size > 0u) && (fwrite(data, 1u, size, x->fp) != size)) ||
+        (fflush(x->fp) != 0)) {
         return file_failed(x);
     }
 
@@ -389,7 +390,7 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     if (fail_at == 4u) {
         return file_injected(x, 4u);
     }
-    if (exists && file_as_original(fileno(x->fp), old) != 0) {
+    if (exists && (file_as_original(fileno(x->fp), old) != 0)) {
         return file_failed(x);
     }
 
@@ -405,7 +406,7 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
 
     /* Not a step: the file is still what the caller read (D-186), checked now
        that the temporary is complete and the rename is next. */
-    if (x->guard != NULL && !file_unchanged(x->guard, path)) {
+    if ((x->guard != NULL) && !file_unchanged(x->guard, path)) {
         x->changed = 1;
         return 0;
     }
@@ -474,7 +475,7 @@ static int file_core(const char* path, const void* data, size_t size,
     int           use_sync;
 
     cf_error_clear(err);
-    if (path == NULL || path[0] == '\0' || (data == NULL && size > 0u)) {
+    if ((path == NULL) || (path[0] == '\0') || ((data == NULL) && (size > 0u))) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to write");
         return 0;
     }
@@ -502,6 +503,8 @@ static int file_core(const char* path, const void* data, size_t size,
         (void)cfi_file_why(x.why, sizeof x.why);
         (void)cfi_file_fail(err, path, x.why);
         return 0;
+    } else {
+        /* every other case needs nothing */
     }
 
     x.fp      = NULL;
@@ -551,8 +554,8 @@ int cf_platform_write_file_with(const char* path, const void* data, size_t size,
 
 cf_bool cfi_file_replace_deferred(const char* path, const void* data, size_t size,
                                   const cf_file_options* o, cf_error* err) {
-    return file_core(path, data, size, o, 0u, NULL, CF_TRUE, err) == 1 ? CF_TRUE
-                                                                       : CF_FALSE;
+    return (file_core(path, data, size, o, 0u, NULL, CF_TRUE, err) == 1) ? CF_TRUE
+                                                                         : CF_FALSE;
 }
 
 int cf_platform_write_file_if_with(const char* path, const void* data, size_t size,

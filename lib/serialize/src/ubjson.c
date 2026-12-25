@@ -154,7 +154,7 @@ static cf_bool ub_length(ub_scan* s, size_t start, cf_u64* n) {
 
 /* Reads past the no-ops, where a value could begin; whether a byte is there. */
 static cf_bool ub_noops(ub_scan* s) {
-    while (cfi_view_has(&s->b.v, 1u)) {
+    while (cfi_view_has(&s->b.v, 1u) != CF_FALSE) {
         if (*s->b.v.p != (unsigned char)'N') {
             return CF_TRUE;
         }

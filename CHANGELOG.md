@@ -3,6 +3,23 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.7.0 — 2026-12-25
+
+### Added
+
+- `CF_WITH_MEMBERS=OFF` leaves out the contract for the tables of a list, 8 KB of `minimal`; a definition with a `*` is then refused by name (D-273)
+
+### Changed
+
+- The mutation run of a large pull request ends with the score of what it reached and names the tests it did not, where it was cut off without a result
+- The library's sources: 858 MISRA reports are undecided where 2.6.0 had 6,009, by parentheses, unsigned constants, conditions that are comparisons and one declaration a line, which leave the compiled code as it was, and by reasons written for the rest
+
+### Fixed
+
+- YAML: a line indented by more than 2,147,483,645 columns is refused with "the indentation is too long"; the column went round, and keys below another were read as keys of the top
+- `configforge-gen build --target c` refuses an empty list of tables, as it does a full one, where it crashed
+- What `configforge gen` writes in C and C++ for a schema with a list of tables compiles as C++11 and later; its check of the keys refused their `*`
+
 ## 2.6.0 — 2026-12-25
 
 ### Added

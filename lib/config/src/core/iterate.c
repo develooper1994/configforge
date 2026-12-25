@@ -28,7 +28,7 @@ static const cf_keyspace* keys_of(const cf_config* c) {
    "servername", which is the bug every hand-written prefix check
    has. */
 static cf_bool under(const char* key, size_t klen, const char* prefix, size_t plen) {
-    if (plen == 0) {
+    if (plen == 0u) {
         return CF_TRUE;
     }
     if (klen <= plen) {
@@ -47,7 +47,7 @@ static cf_bool iter_start(cf_iter* it, const cf_config* c, const char* prefix,
     if (it == NULL) {
         return CF_FALSE;
     }
-    memset(it, 0, sizeof *it);
+    (void)memset(it, 0, sizeof *it);
     if (ks == NULL) {
         return CF_FALSE;
     }
@@ -69,9 +69,9 @@ cf_bool cf_iter_children(cf_iter* it, const cf_config* c, const char* prefix) {
 
 cf_bool cf_iter_next(cf_iter* it) {
     const cf_keyspace* ks;
-    size_t             skip = (it != NULL && it->plen > 0) ? it->plen + 1 : 0;
+    size_t             skip = ((it != NULL) && (it->plen > 0u)) ? (it->plen + 1u) : 0;
 
-    if (it == NULL || it->cfg == NULL) {
+    if ((it == NULL) || (it->cfg == NULL)) {
         return CF_FALSE;
     }
     ks = keys_of(it->cfg);
@@ -105,16 +105,16 @@ cf_bool cf_iter_next(cf_iter* it) {
         {
             const char* name = e->key + skip;
             size_t      n    = 0;
-            while (skip + n < e->keylen && name[n] != '.') {
+            while (((skip + n) < e->keylen) && (name[n] != '.')) {
                 ++n;
             }
-            if (it->name != NULL && it->namelen == n &&
-                memcmp(it->name, name, n) == 0) {
+            if ((it->name != NULL) && (it->namelen == n) &&
+                (memcmp(it->name, name, n) == 0)) {
                 continue; /* same child as last time */
             }
             it->name    = name;
             it->namelen = n;
-            it->value   = (skip + n == e->keylen) ? &e->selected->value : NULL;
+            it->value   = ((skip + n) == e->keylen) ? &e->selected->value : NULL;
             return CF_TRUE;
         }
     }

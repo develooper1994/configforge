@@ -15,7 +15,7 @@ const char* cf_version(void) {
 }
 
 int cf_version_number(void) {
-    return CF_VERSION_NUMBER;
+    return (CF_VERSION_NUMBER);
 }
 
 /* The CMake build writes cf_build_id.h on every build
@@ -175,6 +175,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_LIVE
                                           "live",
 #endif
+#if CF_WITH_MEMBERS
+                                          "members",
+#endif
 #if CF_WITH_STREAM
                                           "stream",
 #endif
@@ -218,7 +221,7 @@ const char* cf_feature_at(size_t i) {
     if (i < n) {
         return cf_features[i];
     }
-    return (i == n && cf_platform_has_wake()) ? "watch" : NULL;
+    return ((i == n) && cf_platform_has_wake()) ? "watch" : NULL;
 }
 
 size_t cf_build_limit(const char* name) {
@@ -232,7 +235,7 @@ size_t cf_build_limit(const char* name) {
                   {"depth", CF_MAX_DEPTH}};
     size_t i;
 
-    for (i = 0; name != NULL && i < sizeof limits / sizeof limits[0]; ++i) {
+    for (i = 0; (name != NULL) && (i < (sizeof limits / sizeof limits[0])); ++i) {
         if (strcmp(limits[i].name, name) == 0) {
             return limits[i].value;
         }
@@ -248,7 +251,7 @@ cf_bool cf_has_feature(const char* name) {
     }
     for (i = 0; i < cf_feature_count(); ++i) {
         const char* f = cf_feature_at(i);
-        if (f != NULL && strcmp(f, name) == 0) {
+        if ((f != NULL) && (strcmp(f, name) == 0)) {
             return CF_TRUE;
         }
     }

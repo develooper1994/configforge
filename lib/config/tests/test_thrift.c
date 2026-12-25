@@ -9,6 +9,7 @@
 #include <configforge/configforge.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if CF_WITH_THRIFT
@@ -267,6 +268,12 @@ static void test_no_fields(void) {
 
 #define M(fields) "{\"name\":\"M\",\"fields\":[" fields "]}"
 
+/* How many bytes the loops over a schema's bytes go on by: every one, or a
+   sample of them under Mull, where the test runs once a mutant. */
+static size_t step(void) {
+    return getenv("CF_UNDER_MUTATION") != NULL ? 17u : 1u;
+}
+
 static void test_schemas(void) {
     static const char* const cut[] = {
         "",
@@ -302,7 +309,7 @@ static void test_schemas(void) {
         s = named(COMPACT, without[i], strlen(without[i]), "M");
         no_codec(&s, CF_E_DEFINITION, "it does not define the struct 'M'");
     }
-    for (i = 1; i + 2u < sizeof tv_schema; ++i) { /* whose end is a line's */
+    for (i = 1; i + 2u < sizeof tv_schema; i += step()) { /* whose end is a line's */
         s = named(BINARY, tv_schema, i, "All");
         check(!cf_schema_codec(&c, &s, &err), "a schema that was cut");
     }

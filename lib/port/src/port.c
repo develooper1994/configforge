@@ -85,7 +85,7 @@ cf_i32 cf_ref_get(const cf_refcount* rc) {
 
 int cf_cmp_bytes(const char* a, size_t alen, const char* b, size_t blen) {
     const size_t n = (alen < blen) ? alen : blen;
-    const int    c = (n != 0) ? memcmp(a, b, n) : 0;
+    const int    c = (n != 0u) ? memcmp(a, b, n) : 0;
 
     if (c != 0) {
         return (c < 0) ? -1 : 1;
@@ -123,7 +123,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     cf_u32 low;
     size_t n;
 
-    if (buf == NULL || cap == 0) {
+    if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
     /* Two digits a division, and none wider than what is left needs. */
@@ -148,7 +148,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     tmp[--at] = (char)('0' + (int)low);
     n         = sizeof tmp - at;
 
-    if (n + 1 > cap) {
+    if ((n + 1u) > cap) {
         buf[0] = '\0';
         return 0;
     }
@@ -160,24 +160,24 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
 size_t cf_i64_to_text(cf_i64 v, char* buf, size_t cap) {
     cf_u64 mag;
 
-    if (buf == NULL || cap == 0) {
+    if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
     if (v < 0) {
         size_t n;
         /* Negate through the unsigned domain: defined for CF_I64_MIN. */
         mag = (cf_u64)(-(v + 1)) + (cf_u64)1;
-        if (cap < 2) {
+        if (cap < 2u) {
             buf[0] = '\0';
             return 0;
         }
         buf[0] = '-';
-        n      = cf_u64_to_text(mag, buf + 1, cap - 1);
-        if (n == 0) {
+        n      = cf_u64_to_text(mag, buf + 1, cap - 1u);
+        if (n == 0u) {
             buf[0] = '\0';
             return 0;
         }
-        return n + 1;
+        return n + 1u;
     }
     return cf_u64_to_text((cf_u64)v, buf, cap);
 }
@@ -196,16 +196,16 @@ typedef struct cf_fmt_out {
 } cf_fmt_out;
 
 static void cf_put(cf_fmt_out* o, char c) {
-    if (o->buf != NULL && o->cap > 0 && o->len + 1 < o->cap) {
+    if ((o->buf != NULL) && (o->cap > 0u) && ((o->len + 1u) < o->cap)) {
         o->buf[o->len] = c;
     }
-    o->len += 1;
+    o->len += 1u;
 }
 
 /* The bytes that fit before the terminator; all of them are counted. */
 static void cf_puts_n(cf_fmt_out* o, const char* s, size_t n) {
-    if (o->buf != NULL && o->cap > 0 && o->len + 1 < o->cap) {
-        const size_t room = o->cap - 1 - o->len;
+    if ((o->buf != NULL) && (o->cap > 0u) && ((o->len + 1u) < o->cap)) {
+        const size_t room = o->cap - 1u - o->len;
 
         (void)memmove(o->buf + o->len, s, (n < room) ? n : room);
     }
@@ -235,10 +235,10 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
     size_t      n;
 
     while (*p != '\0') {
-        if (lost || *p != '%') {
+        if (lost || (*p != '%')) {
             const char* text = p;
 
-            while (*p != '\0' && (lost || *p != '%')) {
+            while ((*p != '\0') && (lost || (*p != '%'))) {
                 ++p;
             }
             cf_puts_n(o, text, (size_t)(p - text));
@@ -292,7 +292,7 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
             break;
         case 'l':
             ++p;
-            if (*p == 'd' || *p == 'i') {
+            if ((*p == 'd') || (*p == 'i')) {
                 n = cf_i64_to_text((cf_i64)va_arg(ap, long), num, sizeof num);
                 cf_puts_n(o, num, n);
             } else if (*p == 'u') {
@@ -335,8 +335,8 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
         ++p;
     }
 
-    if (o->buf != NULL && o->cap > 0) {
-        size_t at  = (o->len < o->cap) ? o->len : o->cap - 1;
+    if ((o->buf != NULL) && (o->cap > 0u)) {
+        size_t at  = (o->len < o->cap) ? o->len : (o->cap - 1u);
         o->buf[at] = '\0';
     }
     return o->len;
@@ -375,7 +375,7 @@ size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...) {
        counting. A caller sizes a buffer by running the whole render
        with cap 0, so bailing out early here would report a length that
        is short by everything after the first overflow. */
-    if (buf == NULL || at >= cap) {
+    if ((buf == NULL) || (at >= cap)) {
         o.buf = NULL;
         o.cap = 0;
     } else {

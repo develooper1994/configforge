@@ -172,7 +172,7 @@ static cf_bool sm_gather(sm_scan* s, size_t start, cfi_gather* g, size_t* n) {
 /* A string to its end mark. */
 static cf_bool sm_long(sm_scan* s, size_t start, cfi_gather* g, const char** p,
                        size_t* n) {
-    if (cfi_streamed(s->b.v.w)) {
+    if (cfi_streamed(s->b.v.w) != CF_FALSE) {
         if (!sm_gather(s, start, g, n)) {
             return CF_FALSE;
         }

@@ -121,7 +121,7 @@ static cf_bool ho_blanks(ho_scan* s) {
         (void)ho_spaces(s);
         if (cfi_cur_sees(c, "#") || cfi_cur_sees(c, "//")) {
             cfi_cur_line(c);
-        } else if (cfi_cur_sees(c, "\n")) {
+        } else if (cfi_cur_sees(c, "\n") != CF_FALSE) {
             broke = CF_TRUE;
             cfi_cur_step(c);
         } else {
@@ -219,7 +219,7 @@ static cf_bool ho_triple(ho_scan* s, const cfi_spot* w) {
         return cfi_cur_fail_at(c, w, CF_REASON_TRUNCATED, "a string that does not end");
     }
     cfi_cur_steps(c, 3u);
-    while (cfi_cur_sees(c, "\"")) {
+    while (cfi_cur_sees(c, "\"") != CF_FALSE) {
         cfi_cur_step(c);
     }
     return ho_join(s, from, (size_t)(c->p - from) - 3u);
@@ -231,7 +231,7 @@ static cf_bool ho_string(ho_scan* s) {
     cfi_spot w;
 
     cfi_cur_here(c, &w);
-    if (cfi_cur_sees(c, "\"\"\"")) {
+    if (cfi_cur_sees(c, "\"\"\"") != CF_FALSE) {
         return ho_triple(s, &w);
     }
     cfi_cur_step(c);
@@ -315,10 +315,10 @@ static cf_bool ho_unexpected(ho_scan* s) {
     cfi_cur* c = &s->c;
     cfi_spot w;
 
-    if (cfi_cur_sees(c, "${")) {
+    if (cfi_cur_sees(c, "${") != CF_FALSE) {
         return cfi_cur_fail(c, CF_REASON_UNSUPPORTED, ho_substitution);
     }
-    if (cfi_cur_sees(c, "+=")) {
+    if (cfi_cur_sees(c, "+=") != CF_FALSE) {
         return cfi_cur_fail(c, CF_REASON_UNSUPPORTED,
                             "an append, which needs the value that its key had");
     }
@@ -353,7 +353,7 @@ static cf_bool ho_bare(ho_scan* s, size_t* len, ho_word* kind) {
                (strchr("0123456789eE+-.", (int)p[n]) != NULL)) {
             ++n;
         }
-        if (ho_is_number(p, n, &real)) {
+        if (ho_is_number(p, n, &real) != CF_FALSE) {
             *kind = HO_NUMBER;
         } else {
             const char* plus = (const char*)memchr(p, '+', n);
@@ -367,7 +367,7 @@ static cf_bool ho_bare(ho_scan* s, size_t* len, ho_word* kind) {
         return CF_TRUE;
     }
     for (i = 0u; i < 3u; ++i) {
-        if (cfi_cur_sees(&s->c, names[i])) {
+        if (cfi_cur_sees(&s->c, names[i]) != CF_FALSE) {
             *kind = kinds[i];
             *len  = strlen(names[i]);
             return CF_TRUE;
@@ -501,7 +501,7 @@ static cf_bool ho_close(ho_scan* s) {
                             "something to join to an object that has no : or = before "
                             "it");
     }
-    if (cfi_cur_sees(c, (table != CF_FALSE) ? "{" : "[")) {
+    if (cfi_cur_sees(c, (table != CF_FALSE) ? "{" : "[") != CF_FALSE) {
         cfi_cur_step(c);
         s->t.is[i].flags = HO_OPEN;
         return CF_TRUE;
@@ -627,13 +627,13 @@ static cf_bool ho_member(ho_scan* s) {
         return CF_FALSE;
     }
     (void)ho_blanks(s);
-    if (cfi_cur_sees(c, "+=")) {
+    if (cfi_cur_sees(c, "+=") != CF_FALSE) {
         return ho_unexpected(s);
     }
     if (cfi_cur_sees(c, ":") || cfi_cur_sees(c, "=")) {
         cfi_cur_step(c);
         (void)ho_blanks(s);
-    } else if (cfi_cur_sees(c, "{")) {
+    } else if (cfi_cur_sees(c, "{") != CF_FALSE) {
         if (!ho_value(s, in, name, nlen)) {
             return CF_FALSE;
         }
@@ -699,14 +699,14 @@ static cf_bool ho_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     cfi_cur_open(&s.c, in, out, "<hocon>", err);
     (void)ho_blanks(&s);
     cfi_cur_here(&s.c, &w);
-    if (cfi_cur_sees(&s.c, "[")) {
+    if (cfi_cur_sees(&s.c, "[") != CF_FALSE) {
         return cfi_cur_fail(&s.c, CF_REASON_TOP_LEVEL,
                             "a document that is an array, and not an object");
     }
     if (!cfi_tree_open(&s.t, &s.c, &w)) {
         return CF_FALSE;
     }
-    if (cfi_cur_sees(&s.c, "{")) {
+    if (cfi_cur_sees(&s.c, "{") != CF_FALSE) {
         cfi_cur_step(&s.c);
         s.t.is[0].flags = HO_BRACE;
     }

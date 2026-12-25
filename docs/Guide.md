@@ -2954,10 +2954,11 @@ For such a target:
 
 * turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
-  you leave out refuses by name if something still asks for it. Five
+  you leave out refuses by name if something still asks for it. Six
   options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),
   `CF_WITH_SCHEMA` (a JSON Schema as the contract), `CF_WITH_INCLUDE`
-  (`$include`, `$import` and expressions), `CF_WITH_LIVE` (`cf_live`)
+  (`$include`, `$import` and expressions), `CF_WITH_LIVE` (`cf_live`),
+  `CF_WITH_MEMBERS` (a contract for the tables of a list, `hosts.*.name`)
   and `CF_WITH_STREAM` (documents read a window at a time);
 * shorten the limits (`CF_KEY_MAX`, `CF_MESSAGE_MAX`, `CF_PATH_MAX`,
   `CF_MAX_DEPTH`) and set `CF_STACK_BUDGET`: the build measures every

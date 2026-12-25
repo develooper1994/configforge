@@ -53,17 +53,20 @@ cf_bool cfi_path_is_cfx(const char* path) {
     }
     base = path;
     for (p = path; *p != '\0'; ++p) {
-        if (inc_sep(*p)) {
+        if (inc_sep(*p) != CF_FALSE) {
             base = p + 1;
             last = NULL;
             prev = NULL;
         } else if (*p == '.') {
             prev = last;
             last = p;
+        } else {
+            /* every other case needs nothing */
         }
     }
-    return (last != NULL && prev != NULL && prev > base && (size_t)(last - prev) == 4 &&
-            memcmp(prev, ".cfx", 4) == 0 && last[1] != '\0')
+    return ((last != NULL) && (prev != NULL) && (prev > base) &&
+            ((size_t)(last - prev) == 4u) && (memcmp(prev, ".cfx", 4) == 0) &&
+            (last[1] != '\0'))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -110,7 +113,8 @@ struct cfi_include {
  * ------------------------------------------------------------------ */
 
 static cf_bool inc_alpha(char c) {
-    return ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ? CF_TRUE : CF_FALSE;
+    return (((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z'))) ? CF_TRUE
+                                                                      : CF_FALSE;
 }
 
 /* `scheme://...`: a reference this build does not read. A drive (C:\x) is
@@ -121,11 +125,12 @@ static cf_bool inc_scheme(const char* ref) {
     if (!inc_alpha(ref[0])) {
         return CF_FALSE;
     }
-    while (inc_alpha(ref[i]) || (ref[i] >= '0' && ref[i] <= '9') || ref[i] == '+' ||
-           ref[i] == '-' || ref[i] == '.') {
+    while (inc_alpha(ref[i]) || ((ref[i] >= '0') && (ref[i] <= '9')) ||
+           (ref[i] == '+') || (ref[i] == '-') || (ref[i] == '.')) {
         ++i;
     }
-    return (i >= 2 && ref[i] == ':' && ref[i + 1] == '/' && ref[i + 2] == '/')
+    return ((i >= 2u) && (ref[i] == ':') && (ref[i + 1u] == '/') &&
+            (ref[i + 2u] == '/'))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -133,7 +138,7 @@ static cf_bool inc_scheme(const char* ref) {
 /* A leading separator, a drive or a UNC prefix: the file loader never
    follows one. */
 static cf_bool inc_absolute(const char* ref) {
-    if (inc_sep(ref[0])) {
+    if (inc_sep(ref[0]) != CF_FALSE) {
         return CF_TRUE;
     }
 #if CF_PLATFORM_WIN32
@@ -162,21 +167,22 @@ static size_t inc_prefix(const char* s) {
 static char* inc_norm(cf_arena* ar, const char* s) {
     size_t  n   = strlen(s);
     size_t  pre = inc_prefix(s);
-    size_t  i, len = 0;
+    size_t  i;
+    size_t  len    = 0;
     cf_bool abs    = CF_FALSE;
-    char*   out    = (char*)cf_arena_alloc(ar, n + 4);
-    size_t* starts = (size_t*)cf_arena_alloc(ar, (n / 2 + 2) * sizeof(size_t));
+    char*   out    = (char*)cf_arena_alloc(ar, n + 4u);
+    size_t* starts = (size_t*)cf_arena_alloc(ar, ((n / 2u) + 2u) * sizeof(size_t));
 
-    if (out == NULL || starts == NULL) {
+    if ((out == NULL) || (starts == NULL)) {
         return NULL;
     }
-    memcpy(out, s, pre);
+    (void)memcpy(out, s, pre);
     len = pre;
     i   = pre;
-    if (i < n && inc_sep(s[i])) {
+    if ((i < n) && inc_sep(s[i])) {
         abs        = CF_TRUE;
         out[len++] = '/';
-        while (i < n && inc_sep(s[i])) {
+        while ((i < n) && inc_sep(s[i])) {
             ++i;
         }
     }
@@ -185,29 +191,30 @@ static char* inc_norm(cf_arena* ar, const char* s) {
         size_t top  = 0;
 
         while (i < n) {
-            size_t b = i, clen;
+            size_t b = i;
+            size_t clen;
 
-            while (i < n && !inc_sep(s[i])) {
+            while ((i < n) && !inc_sep(s[i])) {
                 ++i;
             }
             clen = i - b;
-            while (i < n && inc_sep(s[i])) {
+            while ((i < n) && inc_sep(s[i])) {
                 ++i;
             }
-            if (clen == 1 && s[b] == '.') {
+            if ((clen == 1u) && (s[b] == '.')) {
                 continue;
             }
-            if (clen == 2 && s[b] == '.' && s[b + 1] == '.') {
-                if (top > 0 &&
-                    !(len - starts[top - 1] == 2 && out[starts[top - 1]] == '.' &&
-                      out[starts[top - 1] + 1] == '.')) {
+            if ((clen == 2u) && (s[b] == '.') && (s[b + 1u] == '.')) {
+                if ((top > 0u) && !(((len - starts[top - 1u]) == 2u) &&
+                                    (out[starts[top - 1u]] == '.') &&
+                                    (out[starts[top - 1u] + 1u] == '.'))) {
                     len = starts[--top];
-                    if (top > 0) {
+                    if (top > 0u) {
                         --len; /* the separator before it */
                     }
                     continue;
                 }
-                if (abs) {
+                if (abs != CF_FALSE) {
                     continue;
                 }
             }
@@ -215,7 +222,7 @@ static char* inc_norm(cf_arena* ar, const char* s) {
                 out[len++] = '/';
             }
             starts[top++] = len;
-            memcpy(out + len, s + b, clen);
+            (void)memcpy(out + len, s + b, clen);
             len += clen;
         }
     }
@@ -225,14 +232,15 @@ static char* inc_norm(cf_arena* ar, const char* s) {
 
 /* The directory of a normalised name, normalised: "" for none. */
 static char* inc_dir(cf_arena* ar, const char* norm) {
-    size_t n = strlen(norm), k = n;
+    size_t n   = strlen(norm);
+    size_t k   = n;
     size_t pre = inc_prefix(norm);
 
-    while (k > pre && norm[k - 1] != '/') {
+    while ((k > pre) && (norm[k - 1u] != '/')) {
         --k;
     }
-    if (k <= pre + 1 && k > pre && norm[pre] == '/') {
-        return cf_arena_dup(ar, norm, pre + 1); /* the root itself */
+    if ((k <= (pre + 1u)) && (k > pre) && (norm[pre] == '/')) {
+        return cf_arena_dup(ar, norm, pre + 1u); /* the root itself */
     }
     if (k > pre) {
         --k; /* the separator */
@@ -266,8 +274,9 @@ static cf_bool inc_same(const char* a, const char* b, size_t n) {
 
 /* Whether `p` starts with a step up. */
 static cf_bool inc_up(const char* p) {
-    return (p[0] == '.' && p[1] == '.' && (p[2] == '\0' || p[2] == '/')) ? CF_TRUE
-                                                                         : CF_FALSE;
+    return ((p[0] == '.') && (p[1] == '.') && ((p[2] == '\0') || (p[2] == '/')))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* Whether the normalised `p` lies below the normalised `root`. Of the
@@ -277,16 +286,16 @@ static cf_bool inc_under(const char* root, const char* p) {
     size_t rl = strlen(root);
     size_t pl = strlen(p);
 
-    if (rl == 0) {             /* the current directory: anything relative that stays */
-        if (inc_absolute(p)) { /* a drive is absolute there too */
+    if (rl == 0u) { /* the current directory: anything relative that stays */
+        if (inc_absolute(p) != CF_FALSE) { /* a drive is absolute there too */
             return CF_FALSE;
         }
         return inc_up(p) ? CF_FALSE : CF_TRUE;
     }
-    if (pl <= rl || !inc_same(root, p, rl)) {
+    if ((pl <= rl) || !inc_same(root, p, rl)) {
         return CF_FALSE;
     }
-    if (root[rl - 1] != '/') {
+    if (root[rl - 1u] != '/') {
         if (p[rl] != '/') {
             return CF_FALSE;
         }
@@ -306,13 +315,13 @@ static cf_bool inc_fail(cfi_include* inc, cf_code code, int reason, const char* 
     char    tmp[CF_MESSAGE_MAX];
     va_list ap;
 
-    if (inc->failed) {
+    if (inc->failed != CF_FALSE) {
         return CF_FALSE;
     }
     va_start(ap, fmt);
-    cf_vfmt(tmp, sizeof tmp, fmt, ap);
+    (void)cf_vfmt(tmp, sizeof tmp, fmt, ap);
     va_end(ap);
-    cf_error_set(&inc->err, code, NULL, from, "%s:%u: %s", from, line, tmp);
+    (void)cf_error_set(&inc->err, code, NULL, from, "%s:%u: %s", from, line, tmp);
     cf_error_place(&inc->err, reason, line, 0);
     inc->failed = CF_TRUE;
     return CF_FALSE;
@@ -322,12 +331,12 @@ static cf_bool inc_fail(cfi_include* inc, cf_code code, int reason, const char* 
 static cf_bool inc_adopt(cfi_include* inc, const char* from, unsigned line) {
     char tmp[CF_MESSAGE_MAX];
 
-    if (inc->failed) {
+    if (inc->failed != CF_FALSE) {
         return CF_FALSE;
     }
-    cf_fmt(tmp, sizeof tmp, "%s", inc->derr.message);
-    cf_error_set(&inc->err, (cf_code)inc->derr.code, NULL, from, "%s:%u: %s", from,
-                 line, tmp);
+    (void)cf_fmt(tmp, sizeof tmp, "%s", inc->derr.message);
+    (void)cf_error_set(&inc->err, (cf_code)inc->derr.code, NULL, from, "%s:%u: %s",
+                       from, line, tmp);
     cf_error_place(&inc->err, inc->derr.reason, line, 0);
     inc->failed = CF_TRUE;
     return CF_FALSE;
@@ -337,12 +346,12 @@ static cf_bool inc_adopt(cfi_include* inc, const char* from, unsigned line) {
    stopping above `stop`. */
 static void inc_chain(const inc_frame* fr, const inc_frame* stop, char* buf,
                       size_t cap) {
-    if (fr == NULL || fr == stop) {
+    if ((fr == NULL) || (fr == stop)) {
         return;
     }
     inc_chain(fr->up, stop, buf, cap);
-    cf_fmt_append(buf, cap, strlen(buf), "%s%s", (buf[0] != '\0') ? " -> " : "",
-                  fr->name);
+    (void)cf_fmt_append(buf, cap, strlen(buf), "%s%s", (buf[0] != '\0') ? " -> " : "",
+                        fr->name);
 }
 
 /* ------------------------------------------------------------------ *
@@ -350,10 +359,10 @@ static void inc_chain(const inc_frame* fr, const inc_frame* stop, char* buf,
  * ------------------------------------------------------------------ */
 
 static cf_bool inc_outside(cfi_include* inc, cf_error* err, const char* ref) {
-    return cf_error_set(err, CF_E_SOURCE, NULL, ref,
-                        "'%s' is outside the directory this file may include from (%s)",
-                        ref,
-                        (inc->root != NULL && inc->root[0] != '\0') ? inc->root : ".");
+    return cf_error_set(
+        err, CF_E_SOURCE, NULL, ref,
+        "'%s' is outside the directory this file may include from (%s)", ref,
+        ((inc->root != NULL) && (inc->root[0] != '\0')) ? inc->root : ".");
 }
 
 static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_arena* ar,
@@ -369,17 +378,17 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
         return cf_error_set(err, CF_E_SOURCE, NULL, ref,
                             "an empty name includes nothing");
     }
-    if (inc_scheme(ref)) {
+    if (inc_scheme(ref) != CF_FALSE) {
         return cf_error_set(
             err, CF_E_SOURCE, NULL, ref,
             "'%s': this build reads only files; a cf_include_loader can "
             "add others",
             ref);
     }
-    if (inc_absolute(ref)) {
+    if (inc_absolute(ref) != CF_FALSE) {
         return inc_outside(inc, err, ref);
     }
-    if (inc->depth == 0 && inc->io->in_memory) {
+    if ((inc->depth == 0u) && inc->io->in_memory) {
         if (inc->root == NULL) {
             return cf_error_set(err, CF_E_CAPABILITY, NULL, ref,
                                 "a document held in memory has no directory to include "
@@ -394,24 +403,24 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
         return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
     }
     bl     = strlen(base);
-    joined = (char*)cf_arena_alloc(ks, bl + strlen(ref) + 2);
+    joined = (char*)cf_arena_alloc(ks, bl + strlen(ref) + 2u);
     if (joined == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
     }
-    memcpy(joined, base, bl);
+    (void)memcpy(joined, base, bl);
     joined[bl] = '\0';
-    if (bl > 0 && joined[bl - 1] != '/') {
+    if ((bl > 0u) && (joined[bl - 1u] != '/')) {
         joined[bl++] = '/';
     }
-    memcpy(joined + bl, ref, strlen(ref) + 1);
+    (void)memcpy(joined + bl, ref, strlen(ref) + 1u);
     norm = inc_norm(ks, joined);
     if (norm == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
     }
-    if (norm[0] == '\0' || !inc_under(inc->root != NULL ? inc->root : "", norm)) {
+    if ((norm[0] == '\0') || !inc_under((inc->root != NULL) ? inc->root : "", norm)) {
         return inc_outside(inc, err, ref);
     }
-    if ((inc->io->flags & CF_TRUSTED_DIR) != 0 &&
+    if (((inc->io->flags & CF_TRUSTED_DIR) != 0u) &&
         !cf_platform_file_trusted(inc->root, norm, err)) {
         return CF_FALSE;
     }
@@ -460,14 +469,17 @@ typedef struct inc_adapter {
 
 static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
                            const char* ptr, inc_seg** out, size_t* nseg) {
-    size_t   n = strlen(ptr), i, count = 0, k = 0;
+    size_t   n = strlen(ptr);
+    size_t   i;
+    size_t   count = 0;
+    size_t   k     = 0;
     inc_seg* segs;
     char*    buf;
     size_t   limit = cfi_ks_key_limit(inc->f->ks);
 
     *out  = NULL;
     *nseg = 0;
-    if (n == 0) {
+    if (n == 0u) {
         return CF_TRUE;
     }
     if (ptr[0] != '/') {
@@ -481,8 +493,8 @@ static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
         }
     }
     segs = (inc_seg*)cf_arena_alloc(inc->ar, count * sizeof(inc_seg));
-    buf  = (char*)cf_arena_alloc(inc->ar, n + 1);
-    if (segs == NULL || buf == NULL) {
+    buf  = (char*)cf_arena_alloc(inc->ar, n + 1u);
+    if ((segs == NULL) || (buf == NULL)) {
         return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
                         "no room to read '%s'", ptr);
     }
@@ -490,11 +502,11 @@ static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
     while (i <= n) {
         size_t start = k;
 
-        while (i < n && ptr[i] != '/') {
+        while ((i < n) && (ptr[i] != '/')) {
             if (ptr[i] == '~') {
-                if (i + 1 < n && ptr[i + 1] == '1') {
+                if (((i + 1u) < n) && (ptr[i + 1u] == '1')) {
                     buf[k++] = '/';
-                } else if (i + 1 < n && ptr[i + 1] == '0') {
+                } else if (((i + 1u) < n) && (ptr[i + 1u] == '0')) {
                     buf[k++] = '~';
                 } else {
                     return inc_fail(inc, CF_E_SOURCE, CF_REASON_SYNTAX, from, line,
@@ -502,7 +514,7 @@ static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
                                     "or 1",
                                     ptr);
                 }
-                i += 2;
+                i += 2u;
             } else {
                 buf[k++] = ptr[i++];
             }
@@ -510,7 +522,7 @@ static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
         buf[k]        = '\0';
         segs[*nseg].p = buf + start;
         segs[*nseg].n = k - start;
-        if (memchr(buf + start, '.', k - start) != NULL ||
+        if ((memchr(buf + start, '.', k - start) != NULL) ||
             !cfi_key_valid_n(buf + start, k - start, limit)) {
             return inc_fail(inc, CF_E_KEY, CF_REASON_KEY, from, line,
                             "'%s' in '%s' is not a valid key", buf + start, ptr);
@@ -528,14 +540,15 @@ static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
 static cf_bool ad_step(inc_adapter* a, const char* name, size_t n) {
     inc_level*     lv  = &a->lv[a->matched];
     const inc_seg* seg = &a->segs[a->matched];
-    if (lv->is_array) {
+    if (lv->is_array != CF_FALSE) {
         char   idx[CF_I64_DIGITS];
         size_t k = cf_u64_to_text((cf_u64)lv->next, idx, sizeof idx);
         ++lv->next;
-        return (k == seg->n && memcmp(idx, seg->p, k) == 0) ? CF_TRUE : CF_FALSE;
+        return ((k == seg->n) && (memcmp(idx, seg->p, k) == 0)) ? CF_TRUE : CF_FALSE;
     }
-    return (name != NULL && n == seg->n && memcmp(name, seg->p, n) == 0) ? CF_TRUE
-                                                                         : CF_FALSE;
+    return ((name != NULL) && (n == seg->n) && (memcmp(name, seg->p, n) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The name of the next child of a part that is an array. */
@@ -548,31 +561,31 @@ static const char* ad_index(inc_adapter* a, char* idx, size_t cap, size_t* n) {
 static cf_bool ad_open(inc_adapter* a, const char* name, size_t n, cf_bool is_array) {
     char idx[CF_I64_DIGITS];
 
-    if (a->fwd != 0) {
+    if (a->fwd != 0u) {
         cf_bool ok;
-        if (a->depth == a->fwd && a->tarray) {
+        if ((a->depth == a->fwd) && a->tarray) {
             name = ad_index(a, idx, sizeof idx, &n);
         }
         ok = is_array ? a->up->begin_array(a->up->ctx, name, n)
                       : a->up->begin_table(a->up->ctx, name, n);
-        if (ok) {
+        if (ok != CF_FALSE) {
             ++a->depth;
         }
         return ok;
     }
-    if (a->done || a->skip != 0) {
+    if (a->done || (a->skip != 0u)) {
         ++a->skip;
         return CF_TRUE;
     }
-    if (a->depth == 0) { /* the document's own table */
-        if (is_array) {
+    if (a->depth == 0u) { /* the document's own table */
+        if (is_array != CF_FALSE) {
             return inc_fail(a->inc, CF_E_SOURCE, CF_REASON_TOP_LEVEL, a->from, a->line,
                             "a document that is not a table has no keys to include");
         }
         a->depth          = 1;
         a->lv[0].is_array = CF_FALSE;
         a->lv[0].next     = 0;
-        if (a->nseg == 0) {
+        if (a->nseg == 0u) {
             a->fwd    = 1;
             a->tarray = CF_FALSE;
         }
@@ -607,20 +620,20 @@ static cf_bool ad_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     inc_adapter* a = (inc_adapter*)ctx;
     char         idx[CF_I64_DIGITS];
 
-    if (a->fwd != 0) {
-        if (a->depth == a->fwd && a->tarray) {
+    if (a->fwd != 0u) {
+        if ((a->depth == a->fwd) && a->tarray) {
             name = ad_index(a, idx, sizeof idx, &n);
         }
         return a->up->scalar(a->up->ctx, name, n, v, textual, at);
     }
-    if (a->done || a->skip != 0) {
+    if (a->done || (a->skip != 0u)) {
         return CF_TRUE;
     }
-    if (a->depth == 0) {
+    if (a->depth == 0u) {
         return inc_fail(a->inc, CF_E_SOURCE, CF_REASON_TOP_LEVEL, a->from, a->line,
                         "a document that is not a table has no keys to include");
     }
-    if (ad_step(a, name, n) && a->matched + 1 == a->nseg) {
+    if (ad_step(a, name, n) && ((a->matched + 1u) == a->nseg)) {
         return inc_fail(a->inc, CF_E_SOURCE, CF_REASON_STRUCTURE, a->from, a->line,
                         "'%s' in '%s' is a value; $import takes a part that has keys",
                         a->ptr, a->inc->cur->name);
@@ -636,10 +649,10 @@ static cf_bool ad_number(void* ctx, const char* name, size_t n, const cf_value* 
     inc_adapter* a = (inc_adapter*)ctx;
     char         idx[CF_I64_DIGITS];
 
-    if (a->fwd == 0) {
+    if (a->fwd == 0u) {
         return ad_scalar(ctx, name, n, v, CF_FALSE, at);
     }
-    if (a->depth == a->fwd && a->tarray) {
+    if ((a->depth == a->fwd) && a->tarray) {
         name = ad_index(a, idx, sizeof idx, &n);
     }
     return cf_sink_number(a->up, name, n, v, text, len, at);
@@ -648,9 +661,9 @@ static cf_bool ad_number(void* ctx, const char* name, size_t n, const cf_value* 
 static cf_bool ad_end(void* ctx) {
     inc_adapter* a = (inc_adapter*)ctx;
 
-    if (a->fwd != 0) {
+    if (a->fwd != 0u) {
         if (a->depth == a->fwd) { /* the part ends */
-            if (a->tarray) {
+            if (a->tarray != CF_FALSE) {
                 cf_value total;
                 cf_value_int(&total, (cf_i64)a->tidx);
                 if (!a->up->scalar(a->up->ctx, "count", 5, &total, CF_FALSE, NULL)) {
@@ -662,19 +675,21 @@ static cf_bool ad_end(void* ctx) {
             a->found = CF_TRUE;
         } else if (!a->up->end(a->up->ctx)) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         --a->depth;
-        a->matched = (a->depth > 0) ? a->depth - 1 : 0;
+        a->matched = (a->depth > 0u) ? (a->depth - 1u) : 0u;
         return CF_TRUE;
     }
-    if (a->skip != 0) {
+    if (a->skip != 0u) {
         --a->skip;
         return CF_TRUE;
     }
-    if (a->depth > 0) {
+    if (a->depth > 0u) {
         --a->depth;
     }
-    a->matched = (a->depth > 0) ? a->depth - 1 : 0;
+    a->matched = (a->depth > 0u) ? (a->depth - 1u) : 0u;
     return CF_TRUE;
 }
 
@@ -682,20 +697,20 @@ static char* ad_text(void* ctx, size_t n) {
     inc_adapter* a = (inc_adapter*)ctx;
     cf_flatten*  f = a->inc->f;
 
-    if (f->ks->text_limit != 0 && n > f->ks->text_limit + 1u) {
+    if ((f->ks->text_limit != 0u) && (n > (f->ks->text_limit + 1u))) {
         f->over_text = CF_TRUE;
         return NULL;
     }
     if (n > a->text_cap) {
-        size_t cap = (a->text_cap == 0) ? 256 : a->text_cap;
+        size_t cap = (a->text_cap == 0u) ? 256u : a->text_cap;
         char*  text;
 
         while (cap < n) {
-            if (cap > (size_t)-1 / 2) {
+            if (cap > ((size_t)-1 / 2u)) {
                 cap = n;
                 break;
             }
-            cap *= 2;
+            cap *= 2u;
         }
         text = (char*)cf_arena_alloc(a->inc->ar, cap);
         if (text == NULL) {
@@ -753,7 +768,7 @@ static cf_bool inc_codec(const cfi_include* inc, const cf_blob* raw,
                             "without %s",
                             raw->name, fmt, cf_format_option(fmt));
     }
-    if (*codec != NULL && ((*codec)->caps & CF_CODEC_READ) == 0) {
+    if ((*codec != NULL) && (((*codec)->caps & CF_CODEC_READ) == 0u)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
                             "format '%s' can be written but not read", (*codec)->name);
     }
@@ -777,8 +792,8 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
     if (!inc_pointer(inc, from, line, ptr, &segs, &nseg)) {
         return CF_FALSE;
     }
-    memset(&ad, 0, sizeof ad);
-    ad.lv = (inc_level*)cf_arena_calloc(inc->ar, (nseg + 1) * sizeof(inc_level));
+    (void)memset(&ad, 0, sizeof ad);
+    ad.lv = (inc_level*)cf_arena_calloc(inc->ar, (nseg + 1u) * sizeof(inc_level));
     if (ad.lv == NULL) {
         return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
                         "no room to read a document");
@@ -815,10 +830,10 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
         }
         return CF_FALSE;
     }
-    if (inc->failed) {
+    if (inc->failed != CF_FALSE) {
         return CF_FALSE;
     }
-    if (nseg > 0 && !ad.found) {
+    if ((nseg > 0u) && !ad.found) {
         return inc_fail(inc, CF_E_SOURCE, CF_REASON_STRUCTURE, from, line,
                         "'%s' matches nothing in '%s'", ptr, inc->cur->name);
     }
@@ -834,15 +849,16 @@ static cf_bool inc_note(cfi_include* inc, const char* name) {
         }
     }
     if (inc->nfiles == inc->cap) {
-        size_t       cap = (inc->cap == 0) ? 8 : inc->cap * 2;
+        size_t       cap = (inc->cap == 0u) ? 8u : (inc->cap * 2u);
         const char** grown =
             (const char**)cf_arena_alloc(inc->ar, cap * sizeof(const char*));
 
         if (grown == NULL) {
             return CF_FALSE;
         }
-        if (inc->nfiles > 0) {
-            memcpy((void*)grown, (const void*)inc->files, inc->nfiles * sizeof(char*));
+        if (inc->nfiles > 0u) {
+            (void)memcpy((void*)grown, (const void*)inc->files,
+                         inc->nfiles * sizeof(char*));
         }
         inc->files = grown;
         inc->cap   = cap;
@@ -861,7 +877,7 @@ static cf_bool inc_check(cfi_include* inc, const char* from, unsigned line,
         if (strcmp(fr->name, name) == 0) {
             chain[0] = '\0';
             inc_chain(inc->cur, fr->up, chain, sizeof chain);
-            cf_fmt_append(chain, sizeof chain, strlen(chain), " -> %s", name);
+            (void)cf_fmt_append(chain, sizeof chain, strlen(chain), " -> %s", name);
             return inc_fail(inc, CF_E_SOURCE, CF_REASON_DEPTH, from, line,
                             "'%s' includes itself: %s", name, chain);
         }
@@ -929,7 +945,8 @@ static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
 static cf_bool inc_depth_ok(cfi_include* inc, const char* from, unsigned line) {
     size_t max = inc->io->max_depth;
 
-    if (inc->depth + 1 > INC_HARD_DEPTH || (max != 0 && inc->depth + 1 > max)) {
+    if (((inc->depth + 1u) > INC_HARD_DEPTH) ||
+        ((max != 0u) && ((inc->depth + 1u) > max))) {
         char chain[CF_MESSAGE_MAX];
 
         chain[0] = '\0';
@@ -937,7 +954,7 @@ static cf_bool inc_depth_ok(cfi_include* inc, const char* from, unsigned line) {
         return inc_fail(
             inc, CF_E_SOURCE, CF_REASON_DEPTH, from, line,
             "includes nest deeper than %u: %s",
-            (unsigned)((max != 0 && max < INC_HARD_DEPTH) ? max : INC_HARD_DEPTH),
+            (unsigned)(((max != 0u) && (max < INC_HARD_DEPTH)) ? max : INC_HARD_DEPTH),
             chain);
     }
     return CF_TRUE;
@@ -947,15 +964,15 @@ static cf_bool inc_depth_ok(cfi_include* inc, const char* from, unsigned line) {
 static cf_bool inc_member(void* ctx, cf_flatten* f, const char* name, size_t n,
                           const cf_value* v, const cf_loc* at) {
     cfi_include* inc    = (cfi_include*)ctx;
-    cf_bool      import = (n == 7) ? CF_TRUE : CF_FALSE;
-    unsigned     line   = (at != NULL) ? at->line : 0;
+    cf_bool      import = (n == 7u) ? CF_TRUE : CF_FALSE;
+    unsigned     line   = (at != NULL) ? at->line : 0u;
     const char*  from   = inc->cur->name;
     char*        ref;
     char*        hash;
 
     (void)f;
     (void)name;
-    if (inc->failed) {
+    if (inc->failed != CF_FALSE) {
         return CF_FALSE;
     }
     ref = cf_arena_dup(inc->ar, v->u.t.p, v->u.t.n);
@@ -994,7 +1011,7 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
     }
     top  = (inc_frame*)cf_arena_calloc(ar, sizeof(inc_frame));
     norm = (path != NULL) ? inc_norm(ar, path) : NULL;
-    if (top == NULL || norm == NULL) {
+    if ((top == NULL) || (norm == NULL)) {
         return NULL;
     }
     inc->io               = io;
@@ -1013,12 +1030,15 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
         inc->root = inc_norm(ar, io->root);
     } else if (!io->in_memory) {
         inc->root = inc_dir(ar, norm);
+    } else {
+        /* every other case needs nothing */
     }
-    if ((io->root != NULL || !io->in_memory) && inc->root == NULL) {
+    if (((io->root != NULL) || !io->in_memory) && (inc->root == NULL)) {
         return NULL;
     }
-    inc->hook.kinds  = ((io->extensions & CF_EXT_INCLUDE) != 0 ? CF_HOOK_INCLUDE : 0u) |
-                       ((io->extensions & CF_EXT_IMPORT) != 0 ? CF_HOOK_IMPORT : 0u);
+    inc->hook.kinds =
+        (((io->extensions & CF_EXT_INCLUDE) != 0u) ? CF_HOOK_INCLUDE : 0u) |
+        (((io->extensions & CF_EXT_IMPORT) != 0u) ? CF_HOOK_IMPORT : 0u);
     inc->hook.member = inc_member;
     inc->hook.ctx    = inc;
     f->hook          = &inc->hook;
@@ -1026,11 +1046,13 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
 }
 
 void cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err) {
-    if (ok) {
+    if (ok != CF_FALSE) {
         inc->io->files  = inc->files;
         inc->io->nfiles = inc->nfiles;
-    } else if (inc->failed) {
+    } else if (inc->failed != CF_FALSE) {
         cf_error_copy(err, &inc->err);
+    } else {
+        /* every other case needs nothing */
     }
 }
 
@@ -1061,7 +1083,7 @@ cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err) {
     unsigned    got = CF_EXT_REF;
     const char* p   = text;
 
-    if (text == NULL || bits == NULL) {
+    if ((text == NULL) || (bits == NULL)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "no extensions text to read");
     }
@@ -1069,27 +1091,27 @@ cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err) {
         const char* b;
         size_t      n;
 
-        while (*p == ' ' || *p == ',') {
+        while ((*p == ' ') || (*p == ',')) {
             ++p;
         }
         b = p;
-        while (*p != '\0' && *p != ',' && *p != ' ') {
+        while ((*p != '\0') && (*p != ',') && (*p != ' ')) {
             ++p;
         }
         n = (size_t)(p - b);
-        if (n == 0) {
+        if (n == 0u) {
             continue;
         }
-        if (n == 3 && memcmp(b, "ref", 3) == 0) {
+        if ((n == 3u) && (memcmp(b, "ref", 3) == 0)) {
             continue;
         }
-        if (n == 7 && memcmp(b, "include", 7) == 0) {
+        if ((n == 7u) && (memcmp(b, "include", 7) == 0)) {
             got |= CF_EXT_INCLUDE;
-        } else if (n == 6 && memcmp(b, "import", 6) == 0) {
+        } else if ((n == 6u) && (memcmp(b, "import", 6) == 0)) {
             got |= CF_EXT_IMPORT;
-        } else if (n == 3 && memcmp(b, "all", 3) == 0) {
+        } else if ((n == 3u) && (memcmp(b, "all", 3) == 0)) {
             got |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
-        } else if (n == 4 && memcmp(b, "expr", 4) == 0) {
+        } else if ((n == 4u) && (memcmp(b, "expr", 4) == 0)) {
             got |= CF_EXT_EXPR;
         } else {
             return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,

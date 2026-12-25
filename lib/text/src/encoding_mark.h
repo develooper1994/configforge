@@ -12,16 +12,19 @@ static cf_bool cfi_encoding_mark(const char* p, size_t n, unsigned* enc, size_t*
 
     *enc  = CF_ENCODING_UTF8;
     *skip = 0;
-    if (n >= 4 && ((u[0] == 0xFF && u[1] == 0xFE && u[2] == 0 && u[3] == 0) ||
-                   (u[0] == 0 && u[1] == 0 && u[2] == 0xFE && u[3] == 0xFF))) {
+    if ((n >= 4u) &&
+        (((u[0u] == 0xFFu) && (u[1u] == 0xFEu) && (u[2u] == 0u) && (u[3u] == 0u)) ||
+         ((u[0u] == 0u) && (u[1u] == 0u) && (u[2u] == 0xFEu) && (u[3u] == 0xFFu)))) {
         return CF_FALSE;
     }
-    if (n >= 2 && u[0] == 0xFF && u[1] == 0xFE) {
+    if ((n >= 2u) && (u[0u] == 0xFFu) && (u[1u] == 0xFEu)) {
         *enc  = CF_ENCODING_UTF16LE;
         *skip = 2;
-    } else if (n >= 2 && u[0] == 0xFE && u[1] == 0xFF) {
+    } else if ((n >= 2u) && (u[0u] == 0xFEu) && (u[1u] == 0xFFu)) {
         *enc  = CF_ENCODING_UTF16BE;
         *skip = 2;
+    } else {
+        /* every other case needs nothing */
     }
     return CF_TRUE;
 }

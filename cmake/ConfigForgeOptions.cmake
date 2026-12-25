@@ -109,6 +109,8 @@ option(CF_WITH_INCLUDE
        "include, import and expressions in a document (CF_EXT_*, .cfx. files)"
        ON)
 option(CF_WITH_LIVE "reloading a configuration, cf_live" ON)
+option(CF_WITH_MEMBERS
+       "a contract for the tables of a list, as in the key hosts.*.name" ON)
 option(CF_WITH_STREAM
        "documents read a window at a time; without it a stream is read whole" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
@@ -268,6 +270,7 @@ set(CF_FEATURES
     SCHEMA
     INCLUDE
     LIVE
+    MEMBERS
     STREAM
     IMAGE
     INSITU

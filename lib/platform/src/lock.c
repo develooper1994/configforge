@@ -36,7 +36,7 @@ static void lock_none_give(const cf_locker* self, cf_lock* held) {
 static cf_bool lock_sidecar_take(const cf_locker* self, cf_lock* held, const char* path,
                                  unsigned long wait_ms, cf_error* err) {
     (void)self;
-    return cf_platform_lock_take(held, path, wait_ms, err) != 0 ? CF_TRUE : CF_FALSE;
+    return (cf_platform_lock_take(held, path, wait_ms, err) != 0) ? CF_TRUE : CF_FALSE;
 }
 
 static void lock_sidecar_give(const cf_locker* self, cf_lock* held) {
@@ -45,13 +45,13 @@ static void lock_sidecar_give(const cf_locker* self, cf_lock* held) {
 }
 
 const cf_locker* cf_lock_none(void) {
-    static const cf_locker none = {"none", 0ul, lock_none_take, lock_none_give, NULL};
+    static const cf_locker none = {"none", 0UL, lock_none_take, lock_none_give, NULL};
 
     return &none;
 }
 
 const cf_locker* cf_lock_sidecar(void) {
-    static const cf_locker sidecar = {"sidecar", 0ul, lock_sidecar_take,
+    static const cf_locker sidecar = {"sidecar", 0UL, lock_sidecar_take,
                                       lock_sidecar_give, NULL};
 
     return &sidecar;

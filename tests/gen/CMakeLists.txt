@@ -52,7 +52,7 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/shells_work -P
     ${CMAKE_CURRENT_SOURCE_DIR}/shells.cmake)
 
-if(TARGET configforge_codec)
+if(TARGET configforge_codec AND CF_WITH_MEMBERS) # its schema has a list of tables
   add_test(
     NAME gen.helpfiles
     COMMAND
@@ -333,6 +333,24 @@ if(NOT CMAKE_CROSSCOMPILING)
     elseif(MSVC)
       configforge_apply_warnings(gen_cxx11)
     endif()
+    # A list of tables, whose keys have a `*`, checks itself as well.
+    if(CF_WITH_MEMBERS)
+      set(gen_tables_cpp ${CMAKE_CURRENT_BINARY_DIR}/gen_tables.cpp)
+      set(gen_tables_schema ${CMAKE_CURRENT_SOURCE_DIR}/tables.schema.json)
+      add_custom_command(
+        OUTPUT ${gen_tables_cpp}
+        COMMAND configforge_gen --schema ${gen_tables_schema} --name gen_tables
+                --out ${gen_tables_cpp}
+        DEPENDS configforge_gen ${gen_tables_schema}
+        VERBATIM)
+      add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp})
+      set_target_properties(
+        gen_tables_cxx11
+        PROPERTIES CXX_STANDARD 11
+                   CXX_STANDARD_REQUIRED ON
+                   CXX_EXTENSIONS OFF)
+      target_link_libraries(gen_tables_cxx11 PRIVATE configforge)
+    endif()
     cf_must_not_compile(
       gen.refused.cxx11
       SOURCE
@@ -430,6 +448,7 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
       COMMAND
         ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
         -DLIBRARY=$<TARGET_FILE:gen_c_library>
+        -DMEMBERS=${CF_WITH_MEMBERS}
         -DPLAIN=$<TARGET_FILE:gen_c_plain> -DBAKED=$<TARGET_FILE:gen_c_baked>
         -DNM=${CMAKE_NM} -DCC=${c_compiler} -DPLAIN_DIR=${c_dir} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P
         ${c_in}/c.cmake)

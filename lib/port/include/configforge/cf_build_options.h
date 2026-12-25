@@ -176,6 +176,9 @@
 #ifndef CF_WITH_LIVE
 #define CF_WITH_LIVE 1
 #endif
+#ifndef CF_WITH_MEMBERS
+#define CF_WITH_MEMBERS 1
+#endif
 #ifndef CF_WITH_STREAM
 #define CF_WITH_STREAM 1
 #endif

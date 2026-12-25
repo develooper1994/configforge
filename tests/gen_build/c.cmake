@@ -103,6 +103,16 @@ made(tables "{\"s\": [{\"p\": 1}]}" 2 "an array of tables" ${c})
 made(tables_baked "{\"s\": [{\"p\": 1}]}" 0 "" ${b})
 made(with_null "{\"s\": [42, null]}" 2 "with a null in it" ${c})
 made(only_null "{\"s\": [null]}" 2 "with a null in it" ${c})
+# An empty one has no element to say what its values are.
+file(
+  WRITE "${WORK}/tables.json"
+  "{\"type\": \"object\", \"properties\": {\"s\": {\"type\": \"array\", \"items\": \
+{\"type\": \"object\", \"properties\": {\"p\": {\"type\": \"integer\"}}}}}}")
+file(WRITE "${WORK}/empty.json" "{\"s\": []}")
+if(MEMBERS)
+  run(no_tables 2 "an array of tables" --schema tables.json --source
+      empty.json=user-file ${c})
+endif()
 # A table with a `count` and an index is a table until the two agree.
 made(not_a_list "{\"s\": {\"count\": 9, \"0\": 42}}" 0 "" ${c})
 file(READ "${WORK}/x.c" text)

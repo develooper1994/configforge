@@ -8,7 +8,7 @@
  * same keys, which drifts. This writes it from the first.
  *
  * The layout is one block a definition, in the order the set holds them
- * (by key); the exact text is in docs/plan/N-next.md, card N-6, and
+ * (by key); the exact text is that of card N-6 (docs/plan/Done.md), and
  * held by test_help. Nothing here wraps a line or asks the terminal.
  * Measure-or-write through cf_sink, as cf_schema and cf_explain are.
  */
@@ -48,7 +48,7 @@ static void put_value(cf_sink* out, const cf_value* v) {
         cf_sink_putc(out, '"');
         return;
     }
-    if (cf_value_to_text(v, tmp, sizeof tmp) > 0) {
+    if (cf_value_to_text(v, tmp, sizeof tmp) > 0u) {
         cf_sink_puts(out, tmp);
     }
 }
@@ -79,8 +79,8 @@ static void put_flags(cf_sink* out, const cf_def* d) {
     size_t i;
 
     cf_sink_puts(out, "  ");
-    for (i = 0; d->aliases != NULL && d->aliases[i] != NULL; ++i) {
-        cf_sink_puts(out, (strlen(d->aliases[i]) == 1) ? "-" : "--");
+    for (i = 0; (d->aliases != NULL) && (d->aliases[i] != NULL); ++i) {
+        cf_sink_puts(out, (strlen(d->aliases[i]) == 1u) ? "-" : "--");
         cf_sink_puts(out, d->aliases[i]);
         cf_sink_puts(out, ", ");
     }
@@ -88,9 +88,9 @@ static void put_flags(cf_sink* out, const cf_def* d) {
     put_key(out, d->key);
     if (d->type != CF_TYPE_BOOL) {
         cf_sink_puts(out, " <");
-        if (d->allowed != NULL && d->allowed[0] != NULL) {
+        if ((d->allowed != NULL) && (d->allowed[0] != NULL)) {
             for (i = 0; d->allowed[i] != NULL; ++i) {
-                if (i > 0) {
+                if (i > 0u) {
                     cf_sink_putc(out, '|');
                 }
                 cf_sink_puts(out, d->allowed[i]);
@@ -107,7 +107,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
 }
 
 static void put_description(cf_sink* out, const char* text) {
-    if (text == NULL || text[0] == '\0') {
+    if ((text == NULL) || (text[0] == '\0')) {
         return;
     }
     cf_sink_puts(out, USAGE_INDENT);
@@ -126,17 +126,18 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
 
     u.out = out;
     u.any = CF_FALSE;
-    if ((d->flags & CF_REQUIRED) != 0) {
+    if ((d->flags & CF_REQUIRED) != 0u) {
         item(&u, "required");
     }
-    if (d->has_default && d->list_mode == CF_LIST_NONE &&
-        (d->flags & CF_SENSITIVE) == 0) {
+    if (d->has_default && (d->list_mode == CF_LIST_NONE) &&
+        ((d->flags & CF_SENSITIVE) == 0u)) {
         item(&u, "default ");
         put_value(out, &d->default_value);
     }
     put_range(&u, d);
-    if (d->type == CF_TYPE_TEXT && d->max_len != 0) {
-        cf_value lo, hi;
+    if ((d->type == CF_TYPE_TEXT) && (d->max_len != 0u)) {
+        cf_value lo;
+        cf_value hi;
 
         cf_value_int(&lo, (cf_i64)d->min_len);
         cf_value_int(&hi, (cf_i64)d->max_len);
@@ -148,7 +149,7 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
     if (d->list_mode != CF_LIST_NONE) {
         item(&u, "repeatable");
     }
-    if ((d->flags & CF_DEPRECATED) != 0) {
+    if ((d->flags & CF_DEPRECATED) != 0u) {
         if (d->replaced_by != NULL) {
             item(&u, "deprecated, use --");
             cf_sink_puts(out, d->replaced_by);
@@ -156,15 +157,15 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
             item(&u, "deprecated");
         }
     }
-    if (env != NULL && cf_keymap_from_key(env, d->key, strlen(d->key), CF_FALSE, name,
-                                          sizeof name) > 0) {
+    if ((env != NULL) && (cf_keymap_from_key(env, d->key, strlen(d->key), CF_FALSE,
+                                             name, sizeof name) > 0u)) {
         item(&u, "env ");
         put_key(out, name);
     }
-    if ((d->flags & CF_SENSITIVE) != 0) {
+    if ((d->flags & CF_SENSITIVE) != 0u) {
         item(&u, "sensitive");
     }
-    if (u.any) {
+    if (u.any != CF_FALSE) {
         cf_sink_putc(out, '\n');
     }
 }
@@ -174,10 +175,11 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     const cf_defset* ds;
     cf_keymap        map;
     cf_sink          out;
-    size_t           i, n;
+    size_t           i;
+    size_t           n;
 
     if (c == NULL) {
-        if (buf != NULL && cap > 0) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
@@ -189,7 +191,7 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     cf_sink_puts(&out, "Usage: ");
     cf_sink_puts(&out, (program != NULL) ? program : "program");
     cf_sink_puts(&out, " [options]\n");
-    if (n > 0) {
+    if (n > 0u) {
         cf_sink_puts(&out, "\nOptions:\n");
     }
     if (env_prefix != NULL) {

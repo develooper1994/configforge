@@ -255,13 +255,13 @@ int cf_platform_lock_take(cf_lock* held, const char* path, unsigned long wait_ms
         if (e != ERROR_LOCK_VIOLATION || spent >= wait_ms) {
             break;
         }
-        ms = (step > 100ul) ? 100ul : step;
+        ms = (step > 100UL) ? 100UL : step;
         if (ms > wait_ms - spent) {
             ms = wait_ms - spent;
         }
         Sleep((DWORD)ms);
         spent += ms;
-        step *= 2ul;
+        step *= 2UL;
     }
     if (e == ERROR_LOCK_VIOLATION) {
         (void)cf_error_set(err, CF_E_BUSY, NULL, path,

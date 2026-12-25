@@ -73,7 +73,7 @@ typedef struct file_state {
 cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
                             unsigned attempts, void (*between)(void* user), void* user,
                             cf_error* err) {
-    unsigned tries = (attempts == 0) ? 3U : attempts;
+    unsigned tries = (attempts == 0u) ? 3U : attempts;
     unsigned i;
 
     for (i = 0; i < tries; i++) {
@@ -88,8 +88,8 @@ cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
             return CF_FALSE;
         }
         if (!have || !cf_platform_stamp(path, &after) ||
-            (before.mtime == after.mtime && before.size == after.size &&
-             before.present == after.present)) {
+            ((before.mtime == after.mtime) && (before.size == after.size) &&
+             (before.present == after.present))) {
             return CF_TRUE;
         }
     }
@@ -152,7 +152,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "cannot start reading '%s'",
                             path);
     }
-    if ((codec->caps & CF_CODEC_TYPED) == 0 && s->ref != NULL) {
+    if (((codec->caps & CF_CODEC_TYPED) == 0u) && (s->ref != NULL)) {
         cf_flatten_lists(&flat, (const cf_defset*)s->ref); /* the definitions decide */
     }
     if ((io != NULL) && (io->folding != NULL) &&
@@ -163,7 +163,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
         io->files  = NULL;
         io->nfiles = 0;
 #if CF_WITH_INCLUDE
-        if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+        if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u) {
             inc = cfi_include_open(cf_ks_arena(ks), &flat, path, io);
             if (inc == NULL) {
                 return cf_error_set(err, CF_E_MEMORY, NULL, path,
@@ -193,8 +193,8 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                             path);
     }
     if (flat.failed || flat.overflow) {
-        cf_error_set(err, CF_E_KEY, NULL, path,
-                     "'%s' contains a key this build cannot hold", path);
+        (void)cf_error_set(err, CF_E_KEY, NULL, path,
+                           "'%s' contains a key this build cannot hold", path);
         cf_error_place(err, CF_REASON_TOO_LONG, 0, 0);
         return CF_FALSE;
     }
@@ -221,7 +221,7 @@ static cf_bool source_read_in(const cf_source* s, cf_keyspace* ks,
        references are in. Another source's are not marked. */
     ks->expr_on = CF_FALSE;
 #if CF_WITH_INCLUDE
-    if (io != NULL && (io->extensions & CF_EXT_EXPR) != 0) {
+    if ((io != NULL) && ((io->extensions & CF_EXT_EXPR) != 0u)) {
         ks->expr_eval    = cfi_expr_eval;
         ks->expr_max_ops = io->expr_max_ops;
         ks->expr_on      = CF_TRUE;
@@ -303,19 +303,21 @@ const cf_codec* cf_source_by_content(const cf_codec* const* own, size_t nown,
         return codec;
     }
     if (d.first != NULL) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, path,
-                     "cannot tell the format of '%s': %s and %s both read it, and "
-                     "differently; set one explicitly",
-                     path, d.first->name, d.second->name);
-    } else if (blob->n == 0) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, path,
-                     "cannot tell the format of '%s': it is empty; set one explicitly",
-                     path);
+        (void)cf_error_set(
+            err, CF_E_CAPABILITY, NULL, path,
+            "cannot tell the format of '%s': %s and %s both read it, and "
+            "differently; set one explicitly",
+            path, d.first->name, d.second->name);
+    } else if (blob->n == 0u) {
+        (void)cf_error_set(
+            err, CF_E_CAPABILITY, NULL, path,
+            "cannot tell the format of '%s': it is empty; set one explicitly", path);
     } else {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, path,
-                     "cannot tell the format of '%s' from its name or its content; "
-                     "set one explicitly",
-                     path);
+        (void)cf_error_set(
+            err, CF_E_CAPABILITY, NULL, path,
+            "cannot tell the format of '%s' from its name or its content; "
+            "set one explicitly",
+            path);
     }
     return NULL;
 }
@@ -327,8 +329,8 @@ const cf_codec* cf_source_by_content(const cf_codec* const* own, size_t nown,
 /* Whether a codec reads by an encoding of its own or has none: XML, which
    declares it, and the binary formats. Nothing is recoded for it. */
 static cf_bool file_declares(const cf_codec* codec) {
-    return (codec != NULL &&
-            (codec->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) != 0)
+    return ((codec != NULL) &&
+            ((codec->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) != 0u))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -339,7 +341,7 @@ static void file_hex(unsigned v, size_t digits, char* out) {
     size_t            i;
 
     for (i = 0; i < digits; ++i) {
-        out[i] = hex[(v >> (4 * (digits - 1 - i))) & 15u];
+        out[i] = hex[(v >> (4u * (digits - 1u - i))) & 15u];
     }
     out[digits] = '\0';
 }
@@ -348,11 +350,13 @@ static void file_hex(unsigned v, size_t digits, char* out) {
    one: the origin, the line and the column in the original's units. */
 static cf_bool file_refuse_at(cf_error* err, const char* path, unsigned enc,
                               const char* p, size_t n, size_t bad) {
-    cf_u32   line = 1, col = 1;
+    cf_u32   line = 1;
+    cf_u32   col  = 1;
     unsigned unit;
     char     hex[8];
 
-    if (enc != (unsigned)CF_ENCODING_UTF16LE && enc != (unsigned)CF_ENCODING_UTF16BE) {
+    if ((enc != (unsigned)CF_ENCODING_UTF16LE) &&
+        (enc != (unsigned)CF_ENCODING_UTF16BE)) {
         cf_text_place(p, bad, 1, &line, &col);
         file_hex((unsigned)(unsigned char)p[bad], 2, hex);
         return cf_text_fail(err, CF_E_SOURCE, path, (unsigned int)line,
@@ -360,18 +364,18 @@ static cf_bool file_refuse_at(cf_error* err, const char* path, unsigned enc,
                             "byte 0x%s has no character in %s", hex,
                             cf_encoding_name(enc));
     }
-    if (n - bad < 2) {
-        cf_error_set(err, CF_E_SOURCE, NULL, path,
-                     "%s: ends in half a UTF-16 code unit", path);
+    if ((n - bad) < 2u) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "%s: ends in half a UTF-16 code unit", path);
         cf_error_place(err, CF_REASON_ENCODING, 0, 0);
         return CF_FALSE;
     }
     cf_text_place(p, bad, enc, &line, &col);
     if (enc == (unsigned)CF_ENCODING_UTF16BE) {
         unit = ((unsigned)(unsigned char)p[bad] << 8) |
-               (unsigned)(unsigned char)p[bad + 1];
+               (unsigned)(unsigned char)p[bad + 1u];
     } else {
-        unit = ((unsigned)(unsigned char)p[bad + 1] << 8) |
+        unit = ((unsigned)(unsigned char)p[bad + 1u] << 8) |
                (unsigned)(unsigned char)p[bad];
     }
     file_hex(unit, 4, hex);
@@ -410,45 +414,48 @@ cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* 
     unsigned    enc  = flags & CF_ENCODING_MASK;
     const char* path = (in->name != NULL) ? in->name : "";
     size_t      skip = 0;
-    size_t      units, cap, wrote;
+    size_t      units;
+    size_t      cap;
+    size_t      wrote;
     size_t      bad = 0;
     char*       buf;
 
     *out  = *in;
     *used = CF_ENCODING_UTF8;
-    if (file_declares(codec)) {
-        if (enc != 0) {
-            cf_error_set(err, CF_E_SOURCE, NULL, path,
-                         "'%s': %s declares its own encoding or has none; name "
-                         "no encoding for it",
-                         path, codec->name);
+    if (file_declares(codec) != CF_FALSE) {
+        if (enc != 0u) {
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                               "'%s': %s declares its own encoding or has none; name "
+                               "no encoding for it",
+                               path, codec->name);
             cf_error_place(err, CF_REASON_ENCODING, 0, 0);
             return CF_FALSE;
         }
         return CF_TRUE;
     }
-    if (enc == 0) {
+    if (enc == 0u) {
         if (!cfi_encoding_mark(in->p, in->n, &enc, &skip)) {
-            cf_error_set(err, CF_E_SOURCE, NULL, path,
-                         "'%s' is UTF-32, which this library does not read; "
-                         "convert it to UTF-8",
-                         path);
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                               "'%s' is UTF-32, which this library does not read; "
+                               "convert it to UTF-8",
+                               path);
             cf_error_place(err, CF_REASON_ENCODING, 0, 0);
             return CF_FALSE;
         }
-        if (enc == 0) {
+        if (enc == 0u) {
             return CF_TRUE;
         }
     }
     units = in->n - skip;
-    if (enc == (unsigned)CF_ENCODING_UTF16LE || enc == (unsigned)CF_ENCODING_UTF16BE) {
-        units /= 2;
+    if ((enc == (unsigned)CF_ENCODING_UTF16LE) ||
+        (enc == (unsigned)CF_ENCODING_UTF16BE)) {
+        units /= 2u;
     }
-    if (units > ((size_t)-1 - 1) / 3) {
+    if (units > (((size_t)-1 - 1u) / 3u)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
     }
-    cap = units * 3;
-    buf = (char*)cf_arena_alloc(arena, cap + 1);
+    cap = units * 3u;
+    buf = (char*)cf_arena_alloc(arena, cap + 1u);
     if (buf == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
     }
@@ -484,7 +491,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
             cf_detect       d;
 
             if (cf_codec_can_read(xml) &&
-                cf_codec_detect(&xml, 1, raw, NULL, arena, &d) == xml) {
+                (cf_codec_detect(&xml, 1, raw, NULL, arena, &d) == xml)) {
                 *codec = xml;
             }
         }
@@ -501,7 +508,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
         /* The format declares its own encoding (XML in UTF-16): it reads
            what was given, as expat reads a mark itself, and an encoding
            the program named for it is refused. */
-        if (*used != CF_ENCODING_UTF8 && file_declares(*codec)) {
+        if ((*used != CF_ENCODING_UTF8) && file_declares(*codec)) {
             unsigned was = *used;
 
             if (!cfi_source_recode(flags, *codec, raw, text, used, arena, err)) {
@@ -528,19 +535,19 @@ static void file_hint(file_state* st, const cf_codec* tried, const cf_blob* blob
     cf_loc          where  = st->err.where;
     size_t          offset = st->err.offset;
 
-    if (st->codec != NULL || (tried->caps & CF_CODEC_NAMED_ONLY) != 0) {
+    if ((st->codec != NULL) || ((tried->caps & CF_CODEC_NAMED_ONLY) != 0u)) {
         return; /* the program chose this reader: no second opinion */
     }
     like = cf_codec_detect(st->codecs, st->ncodecs, blob, NULL, scratch, &d);
-    if (like == NULL || like == tried) {
+    if ((like == NULL) || (like == tried)) {
         return;
     }
-    cf_fmt(message, sizeof message, "%s", st->err.message);
-    cf_fmt(key, sizeof key, "%s", st->err.key);
-    cf_fmt(source, sizeof source, "%s", st->err.source);
-    cf_error_set(&st->err, (cf_code)code, key[0] != '\0' ? key : NULL,
-                 source[0] != '\0' ? source : NULL, "%s (the content looks like %s)",
-                 message, like->name);
+    (void)cf_fmt(message, sizeof message, "%s", st->err.message);
+    (void)cf_fmt(key, sizeof key, "%s", st->err.key);
+    (void)cf_fmt(source, sizeof source, "%s", st->err.source);
+    (void)cf_error_set(&st->err, (cf_code)code, (key[0] != '\0') ? key : NULL,
+                       (source[0] != '\0') ? source : NULL,
+                       "%s (the content looks like %s)", message, like->name);
     cf_error_place_at(&st->err, reason, where.line, where.col, offset);
 }
 
@@ -567,19 +574,21 @@ static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
         const char* value = cf_env_value(cf_platform_environ(), st->envvar, &n);
 
         if (value == NULL) {
-            if ((st->flags & CF_OPTIONAL) != 0) {
+            if ((st->flags & CF_OPTIONAL) != 0u) {
                 return CF_FALSE; /* not set, and allowed not to be */
             }
             return cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,
                                 "the environment variable '%s' is not set", st->path);
         }
         cf_blob_mem(blob, value, n, st->path);
-    } else if (st->document) {
+    } else if (st->document != CF_FALSE) {
         cf_blob_mem(blob, st->bytes, st->nbytes, st->path);
     } else if (!cf_file_read_stable(blob, bytes, st->path, st->read_attempts, NULL,
                                     NULL, &st->err)) {
         (void)cfi_source_excused(st->flags, st->path, &st->err);
         return CF_FALSE;
+    } else {
+        /* every other case needs nothing */
     }
     return CF_TRUE;
 }
@@ -595,7 +604,8 @@ static cf_bool file_choose(file_state* st, cf_bool writable, unsigned packing,
         return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->path,
                             "no room to read '%s'", st->path);
     }
-    if (writable && (packed || (st->flags & CF_COMPRESSED_MASK) > CF_COMPRESSED_NONE)) {
+    if (writable &&
+        (packed || ((st->flags & CF_COMPRESSED_MASK) > CF_COMPRESSED_NONE))) {
         return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
                             "'%s' cannot be an overrides file: compressed bytes are "
                             "not written back",
@@ -604,7 +614,7 @@ static cf_bool file_choose(file_state* st, cf_bool writable, unsigned packing,
     if (!file_named(st, path, codec)) {
         return CF_FALSE;
     }
-    if (*codec != NULL && ((*codec)->caps & CF_CODEC_READ) == 0) {
+    if ((*codec != NULL) && (((*codec)->caps & CF_CODEC_READ) == 0u)) {
         return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
                             "format '%s' can be written but not read", (*codec)->name);
     }
@@ -634,9 +644,9 @@ static size_t file_feed_read(void* ctx, char* buf, size_t cap, cf_error* err) {
     file_feed* f   = (file_feed*)ctx;
     size_t     got = f->n - f->at;
 
-    if (got != 0) {
+    if (got != 0u) {
         got = (got < cap) ? got : cap;
-        memcpy(buf, f->head + f->at, got);
+        (void)memcpy(buf, f->head + f->at, got);
         f->at += got;
         return got;
     }
@@ -657,11 +667,11 @@ static cf_bool file_head_plain(const file_state* st, const cf_codec* codec,
     size_t   skip;
 
     cf_blob_mem(&head, f->head, f->n, f->path);
-    if (cfi_unpack_seen(packing, &st->unpackers, &head)) {
+    if (cfi_unpack_seen(packing, &st->unpackers, &head) != CF_FALSE) {
         return CF_FALSE;
     }
     return (file_declares(codec) || (cfi_encoding_mark(f->head, f->n, &enc, &skip) &&
-                                     enc == (unsigned)CF_ENCODING_UTF8))
+                                     (enc == (unsigned)CF_ENCODING_UTF8)))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -674,14 +684,15 @@ static file_feed* file_feed_open(const file_state* st, const cf_codec* codec,
     cf_error   quiet = CF_ERROR_INIT;
     size_t     got   = 1;
 
-    if (codec == NULL ||
-        codec->size < offsetof(cf_codec, decode_stream) + sizeof codec->decode_stream ||
-        codec->decode_stream == NULL || (st->flags & CF_ENCODING_MASK) != 0 ||
-        (st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+    if ((codec == NULL) ||
+        (codec->size <
+         offsetof(cf_codec, decode_stream) + sizeof codec->decode_stream) ||
+        (codec->decode_stream == NULL) || ((st->flags & CF_ENCODING_MASK) != 0u) ||
+        ((st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u)) {
         return NULL;
     }
     f = (file_feed*)cf_arena_calloc(work, sizeof *f);
-    if (f == NULL || !cfi_feed_open(&f->file, st->path, &quiet)) {
+    if ((f == NULL) || !cfi_feed_open(&f->file, st->path, &quiet)) {
         return NULL;
     }
     f->path      = st->path;
@@ -689,11 +700,11 @@ static file_feed* file_feed_open(const file_state* st, const cf_codec* codec,
     f->feed.read = file_feed_read;
     f->feed.ctx  = f;
     f->feed.name = st->path;
-    while (got != 0 && got != (size_t)-1 && f->n < FILE_HEAD) {
+    while ((got != 0u) && (got != (size_t)-1) && (f->n < FILE_HEAD)) {
         got = f->file.read(f->file.ctx, f->head + f->n, FILE_HEAD - f->n, &quiet);
         f->n += (got != (size_t)-1) ? got : 0;
     }
-    if (got == (size_t)-1 || !file_head_plain(st, codec, packing, f)) {
+    if ((got == (size_t)-1) || !file_head_plain(st, codec, packing, f)) {
         cfi_feed_close(&f->file);
         return NULL;
     }
@@ -710,7 +721,8 @@ static int file_stream(file_state* st, const cf_source* s, cf_keyspace* ks,
     file_feed* f;
     cf_bool    ok;
 
-    if (!cf_platform_stamp(st->path, &before) || !before.present || before.size <= 0) {
+    if (!cf_platform_stamp(st->path, &before) || !before.present ||
+        (before.size <= 0)) {
         return -1;
     }
     f = file_feed_open(st, codec, packing, work);
@@ -726,7 +738,8 @@ static int file_stream(file_state* st, const cf_source* s, cf_keyspace* ks,
     cfi_feed_close(&f->file);
     /* What was read is in the key space already: it cannot be read again. */
     if (cf_platform_stamp(st->path, &after) &&
-        (before.mtime != after.mtime || before.size != after.size || !after.present)) {
+        ((before.mtime != after.mtime) || (before.size != after.size) ||
+         !after.present)) {
         ok = cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,
                           "'%s' changed while it was read", st->path);
     }
@@ -751,7 +764,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
         return CF_FALSE;
     }
 #if CF_WITH_STREAM
-    if ((st->flags & CF_STREAM) != 0 && !writable && !st->document) {
+    if (((st->flags & CF_STREAM) != 0u) && !writable && !st->document) {
         const int r = file_stream(st, s, ks, codec, packing, bytes);
 
         if (r >= 0) {
@@ -774,7 +787,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
                          &by_content, bytes, &st->err)) {
         return CF_FALSE;
     }
-    if (by_content) {
+    if (by_content != CF_FALSE) {
         st->how = CF_DETECT_CONTENT;
     }
     st->used           = codec;
@@ -785,9 +798,9 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     st->inc.nown       = st->ncodecs;
     st->inc.unpackers  = st->unpackers.list;
     st->inc.nunpackers = st->unpackers.n;
-    st->inc.in_memory  = (st->document || st->envvar != NULL) ? CF_TRUE : CF_FALSE;
+    st->inc.in_memory  = (st->document || (st->envvar != NULL)) ? CF_TRUE : CF_FALSE;
     ok = cfi_source_read(s, ks, codec, &text, st->path, &st->inc, &st->err);
-    if (!ok && st->how != CF_DETECT_CONTENT) {
+    if (!ok && (st->how != CF_DETECT_CONTENT)) {
         file_hint(st, codec, &text, bytes);
     }
     return ok;
@@ -812,7 +825,7 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
         return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->path,
                             "no room to read '%s'", st->path);
     }
-    if (file_load_in(st, s, ks, writable, bytes)) {
+    if (file_load_in(st, s, ks, writable, bytes) != CF_FALSE) {
         st->failed = CF_FALSE;
     }
     cf_blob_arena_done(bytes, ar);
@@ -833,7 +846,7 @@ static void file_destroy(cf_source* s) {
 
 static const char* file_path(const cf_source* s) {
     const file_state* st = (const file_state*)s->ext;
-    return (st != NULL && !st->document) ? st->path : NULL;
+    return ((st != NULL) && !st->document) ? st->path : NULL;
 }
 
 /* The files an include or import of the last load read, the source's own
@@ -1385,11 +1398,12 @@ cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* pat
                        size_t state_size) {
     file_state* st = (file_state*)state;
 
-    if (s == NULL || path == NULL || st == NULL || state_size < sizeof(file_state) ||
-        (flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST) {
+    if ((s == NULL) || (path == NULL) || (st == NULL) ||
+        (state_size < sizeof(file_state)) ||
+        ((flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST)) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->read_attempts = 3;
     st->path          = path;
     st->format        = format;
@@ -1422,7 +1436,7 @@ cf_bool cf_source_document(cf_source* s, const char* name, int rank, const char*
                            size_t state_size) {
     file_state* st = (file_state*)state;
 
-    if (name == NULL || (bytes == NULL && n > 0) ||
+    if ((name == NULL) || ((bytes == NULL) && (n > 0u)) ||
         !cf_source_file(s, name, rank, name, format, flags, state, state_size)) {
         return CF_FALSE;
     }
@@ -1436,7 +1450,8 @@ cf_bool cf_source_document(cf_source* s, const char* name, int rank, const char*
 cf_bool cf_source_env_document(cf_source* s, const char* name, int rank,
                                const char* variable, const char* format, unsigned flags,
                                void* state, size_t state_size) {
-    if (variable == NULL || variable[0] == '\0' || strchr(variable, '=') != NULL ||
+    if ((variable == NULL) || (variable[0] == '\0') ||
+        (strchr(variable, '=') != NULL) ||
         !cf_source_document(s, (name != NULL) ? name : variable, rank, "", 0, format,
                             flags, state, state_size)) {
         return CF_FALSE;
@@ -1466,7 +1481,7 @@ const char* cf_source_file_format(const cf_source* s, cf_detect_how* how) {
     if (how != NULL) {
         *how = (st != NULL) ? st->how : CF_DETECT_NONE;
     }
-    return (st != NULL && st->used != NULL) ? st->used->name : NULL;
+    return ((st != NULL) && (st->used != NULL)) ? st->used->name : NULL;
 }
 
 /* Borrowed, as cf_source_env_defs's is: the definitions outlive the
@@ -1517,7 +1532,7 @@ size_t cf_source_file_state_size(void) {
 const cf_error* cf_source_file_error(const cf_source* s) {
     const file_state* st = file_state_of(s);
 
-    return (st != NULL && st->failed) ? &st->err : NULL;
+    return ((st != NULL) && st->failed) ? &st->err : NULL;
 }
 
 const char* cf_source_file_encoding(const cf_source* s) {

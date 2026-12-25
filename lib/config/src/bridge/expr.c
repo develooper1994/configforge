@@ -65,21 +65,21 @@ static const char* kind_name(expr_kind k) {
 
 /* Refuse at the byte `at` of the expression; always CF_FALSE. */
 static cf_bool fail(expr_state* x, size_t at, const char* what) {
-    cf_fmt(x->why, x->whycap, "%s", what);
-    *x->col = at + 1;
+    (void)cf_fmt(x->why, x->whycap, "%s", what);
+    *x->col = at + 1u;
     return CF_FALSE;
 }
 
 static cf_bool fail_pair(expr_state* x, size_t at, const char* what, expr_kind a,
                          expr_kind b) {
-    cf_fmt(x->why, x->whycap, "%s %s and %s", what, kind_name(a), kind_name(b));
-    *x->col = at + 1;
+    (void)cf_fmt(x->why, x->whycap, "%s %s and %s", what, kind_name(a), kind_name(b));
+    *x->col = at + 1u;
     return CF_FALSE;
 }
 
 static void skip_space(expr_state* x) {
-    while (x->pos < x->n && (x->s[x->pos] == ' ' || x->s[x->pos] == '\t' ||
-                             x->s[x->pos] == '\n' || x->s[x->pos] == '\r')) {
+    while ((x->pos < x->n) && ((x->s[x->pos] == ' ') || (x->s[x->pos] == '\t') ||
+                               (x->s[x->pos] == '\n') || (x->s[x->pos] == '\r'))) {
         ++x->pos;
     }
 }
@@ -87,17 +87,17 @@ static void skip_space(expr_state* x) {
 /* One more operation or literal. */
 static cf_bool count_op(expr_state* x, size_t at) {
     ++x->ops;
-    if (x->max_ops != 0 && x->ops > x->max_ops) {
-        cf_fmt(x->why, x->whycap, "an expression of more than %U operations",
-               (cf_u64)x->max_ops);
-        *x->col = at + 1;
+    if ((x->max_ops != 0u) && (x->ops > x->max_ops)) {
+        (void)cf_fmt(x->why, x->whycap, "an expression of more than %U operations",
+                     (cf_u64)x->max_ops);
+        *x->col = at + 1u;
         return CF_FALSE;
     }
     return CF_TRUE;
 }
 
 static cf_bool is_digit(char c) {
-    return (c >= '0' && c <= '9') ? CF_TRUE : CF_FALSE;
+    return ((c >= '0') && (c <= '9')) ? CF_TRUE : CF_FALSE;
 }
 
 /* ------------------------------------------------------------------ *
@@ -107,11 +107,11 @@ static cf_bool is_digit(char c) {
 #define EXPR_MIN_MAG ((cf_u64)CF_I64_MAX + 1u)
 
 static cf_u64 magnitude(cf_i64 v) {
-    return (v < 0) ? (cf_u64)(-(v + 1)) + 1u : (cf_u64)v;
+    return (v < 0) ? ((cf_u64)(-(v + 1)) + 1u) : (cf_u64)v;
 }
 
 static cf_bool int_add(cf_i64 a, cf_i64 b, cf_i64* r) {
-    if (b > 0 ? a > CF_I64_MAX - b : a < CF_I64_MIN - b) {
+    if ((b > 0) ? (a > (CF_I64_MAX - b)) : (a < (CF_I64_MIN - b))) {
         return CF_FALSE;
     }
     *r = a + b;
@@ -119,7 +119,7 @@ static cf_bool int_add(cf_i64 a, cf_i64 b, cf_i64* r) {
 }
 
 static cf_bool int_sub(cf_i64 a, cf_i64 b, cf_i64* r) {
-    if (b > 0 ? a < CF_I64_MIN + b : a > CF_I64_MAX + b) {
+    if ((b > 0) ? (a < (CF_I64_MIN + b)) : (a > (CF_I64_MAX + b))) {
         return CF_FALSE;
     }
     *r = a - b;
@@ -146,11 +146,11 @@ static cf_bool int_mul(cf_i64 a, cf_i64 b, cf_i64* r) {
     cf_u64 ma = magnitude(a);
     cf_u64 mb = magnitude(b);
 
-    if (ma == 0 || mb == 0) {
+    if ((ma == 0u) || (mb == 0u)) {
         *r = 0;
         return CF_TRUE;
     }
-    if (mb > CF_U64_MAX / ma) {
+    if (mb > (CF_U64_MAX / ma)) {
         return CF_FALSE;
     }
     return int_signed(ma * mb, ((a < 0) != (b < 0)) ? CF_TRUE : CF_FALSE, r);
@@ -174,12 +174,12 @@ static double as_real(const expr_val* v) {
 /* `a op b`, op one of + - * /, into *r. */
 static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
                      const expr_val* b, expr_val* r) {
-    if (a->kind == EXPR_TEXT || b->kind == EXPR_TEXT) {
+    if ((a->kind == EXPR_TEXT) || (b->kind == EXPR_TEXT)) {
         char* out;
 
         if (op != '+') {
-            cf_fmt(x->why, x->whycap, "'%c' does not apply to text", op);
-            *x->col = at + 1;
+            (void)cf_fmt(x->why, x->whycap, "'%c' does not apply to text", op);
+            *x->col = at + 1u;
             return CF_FALSE;
         }
         if (a->kind != b->kind) {
@@ -187,23 +187,23 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         }
         /* Each join is a new copy: a long text joined a hundred times is a
            hundred of it. */
-        if (a->n > EXPR_JOINED_MAX - x->joined ||
-            b->n > EXPR_JOINED_MAX - x->joined - a->n) {
+        if ((a->n > (EXPR_JOINED_MAX - x->joined)) ||
+            (b->n > (EXPR_JOINED_MAX - x->joined - a->n))) {
             return fail(x, at, "the texts joined are too long");
         }
         x->joined += a->n + b->n;
-        out = (char*)cf_arena_alloc(x->ar, a->n + b->n + 1);
+        out = (char*)cf_arena_alloc(x->ar, a->n + b->n + 1u);
         if (out == NULL) {
             return fail(x, at, "no room to join the texts");
         }
-        memcpy(out, a->p, a->n);
-        memcpy(out + a->n, b->p, b->n);
+        (void)memcpy(out, a->p, a->n);
+        (void)memcpy(out + a->n, b->p, b->n);
         r->kind = EXPR_TEXT;
         r->p    = out;
         r->n    = a->n + b->n;
         return CF_TRUE;
     }
-    if (a->kind == EXPR_INT && b->kind == EXPR_INT) {
+    if ((a->kind == EXPR_INT) && (b->kind == EXPR_INT)) {
         cf_bool ok;
 
         r->kind = EXPR_INT;
@@ -214,14 +214,15 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         } else if (op == '*') {
             ok = int_mul(a->i, b->i, &r->i);
         } else {
-            cf_u64 ma, mb;
+            cf_u64 ma;
+            cf_u64 mb;
 
             if (b->i == 0) {
                 return fail(x, at, "division by zero");
             }
             ma = magnitude(a->i);
             mb = magnitude(b->i);
-            if (ma % mb != 0) {
+            if ((ma % mb) != 0u) {
                 return fail(x, at,
                             "an integer division that leaves a remainder: write a "
                             "real, 7.0 / 2");
@@ -269,33 +270,33 @@ static cf_bool parse_number(expr_state* x, expr_val* out) {
     if (x->s[i] == '-') {
         ++i;
     }
-    while (i < x->n && is_digit(x->s[i])) {
+    while ((i < x->n) && is_digit(x->s[i])) {
         ++i;
     }
-    if (i + 1 < x->n && x->s[i] == '.' && is_digit(x->s[i + 1])) {
+    if (((i + 1u) < x->n) && (x->s[i] == '.') && is_digit(x->s[i + 1u])) {
         real = CF_TRUE;
         ++i;
-        while (i < x->n && is_digit(x->s[i])) {
+        while ((i < x->n) && is_digit(x->s[i])) {
             ++i;
         }
     }
-    if (i < x->n && (x->s[i] == 'e' || x->s[i] == 'E')) {
-        size_t k = i + 1;
+    if ((i < x->n) && ((x->s[i] == 'e') || (x->s[i] == 'E'))) {
+        size_t k = i + 1u;
 
-        if (k < x->n && (x->s[k] == '+' || x->s[k] == '-')) {
+        if ((k < x->n) && ((x->s[k] == '+') || (x->s[k] == '-'))) {
             ++k;
         }
-        if (k < x->n && is_digit(x->s[k])) {
+        if ((k < x->n) && is_digit(x->s[k])) {
             real = CF_TRUE;
-            while (k < x->n && is_digit(x->s[k])) {
+            while ((k < x->n) && is_digit(x->s[k])) {
                 ++k;
             }
             i = k;
         }
     }
-    if (i < x->n &&
-        (x->s[i] == '.' || x->s[i] == '_' || (x->s[i] >= 'a' && x->s[i] <= 'z') ||
-         (x->s[i] >= 'A' && x->s[i] <= 'Z'))) {
+    if ((i < x->n) && ((x->s[i] == '.') || (x->s[i] == '_') ||
+                       ((x->s[i] >= 'a') && (x->s[i] <= 'z')) ||
+                       ((x->s[i] >= 'A') && (x->s[i] <= 'Z')))) {
         return fail(x, i, "a number followed by a character that is not an operator");
     }
     if (real != CF_FALSE) {
@@ -327,15 +328,15 @@ static cf_bool parse_number(expr_state* x, expr_val* out) {
 /* A text in single quotes, a quote doubled to write one. */
 static cf_bool parse_text(expr_state* x, expr_val* out) {
     size_t start = x->pos;
-    size_t i     = x->pos + 1;
+    size_t i     = x->pos + 1u;
     size_t m     = 0;
-    size_t end   = x->pos + 1;
+    size_t end   = x->pos + 1u;
     char*  buf;
 
     /* Its own length, not the rest of the expression's: there may be many. */
-    while (end < x->n &&
-           (x->s[end] != '\'' || (end + 1 < x->n && x->s[end + 1] == '\''))) {
-        end += (x->s[end] == '\'') ? 2 : 1;
+    while ((end < x->n) &&
+           ((x->s[end] != '\'') || (((end + 1u) < x->n) && (x->s[end + 1u] == '\'')))) {
+        end += (x->s[end] == '\'') ? 2u : 1u;
     }
     buf = (char*)cf_arena_alloc(x->ar, end - start);
     if (buf == NULL) {
@@ -346,9 +347,9 @@ static cf_bool parse_text(expr_state* x, expr_val* out) {
             return fail(x, start, "a text with no closing quote");
         }
         if (x->s[i] == '\'') {
-            if (i + 1 < x->n && x->s[i + 1] == '\'') {
+            if (((i + 1u) < x->n) && (x->s[i + 1u] == '\'')) {
                 buf[m++] = '\'';
-                i += 2;
+                i += 2u;
                 continue;
             }
             break;
@@ -358,7 +359,7 @@ static cf_bool parse_text(expr_state* x, expr_val* out) {
     out->kind = EXPR_TEXT;
     out->p    = buf;
     out->n    = m;
-    x->pos    = i + 1;
+    x->pos    = i + 1u;
     return CF_TRUE;
 }
 
@@ -377,7 +378,7 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
         return CF_FALSE;
     }
     if (is_digit(x->s[at]) ||
-        (x->s[at] == '-' && at + 1 < x->n && is_digit(x->s[at + 1]))) {
+        ((x->s[at] == '-') && ((at + 1u) < x->n) && is_digit(x->s[at + 1u]))) {
         if (!parse_number(x, out)) {
             return CF_FALSE;
         }
@@ -386,14 +387,14 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
         expr_val zero;
 
         ++x->pos;
-        memset(&v, 0, sizeof v);
+        (void)memset(&v, 0, sizeof v);
         if (!parse_unary(x, &v)) {
             return CF_FALSE;
         }
         if (v.kind == EXPR_TEXT) {
             return fail(x, at, "'-' does not apply to text");
         }
-        memset(&zero, 0, sizeof zero);
+        (void)memset(&zero, 0, sizeof zero);
         zero.kind = (v.kind == EXPR_INT) ? EXPR_INT : EXPR_REAL;
         if (!apply(x, at, '-', &zero, &v, out)) {
             return CF_FALSE;
@@ -404,7 +405,7 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
             return CF_FALSE;
         }
         skip_space(x);
-        if (x->pos >= x->n || x->s[x->pos] != ')') {
+        if ((x->pos >= x->n) || (x->s[x->pos] != ')')) {
             return fail(x, (x->pos < x->n) ? x->pos : at, "a '(' with no closing ')'");
         }
         ++x->pos;
@@ -429,10 +430,10 @@ static cf_bool parse_product(expr_state* x, expr_val* out) {
         size_t   at;
         char     op;
 
-        memset(&rhs, 0, sizeof rhs);
-        memset(&res, 0, sizeof res);
+        (void)memset(&rhs, 0, sizeof rhs);
+        (void)memset(&res, 0, sizeof res);
         skip_space(x);
-        if (x->pos >= x->n || (x->s[x->pos] != '*' && x->s[x->pos] != '/')) {
+        if ((x->pos >= x->n) || ((x->s[x->pos] != '*') && (x->s[x->pos] != '/'))) {
             return CF_TRUE;
         }
         at = x->pos;
@@ -455,10 +456,10 @@ static cf_bool parse_sum(expr_state* x, expr_val* out) {
         size_t   at;
         char     op;
 
-        memset(&rhs, 0, sizeof rhs);
-        memset(&res, 0, sizeof res);
+        (void)memset(&rhs, 0, sizeof rhs);
+        (void)memset(&res, 0, sizeof res);
         skip_space(x);
-        if (x->pos >= x->n || (x->s[x->pos] != '+' && x->s[x->pos] != '-')) {
+        if ((x->pos >= x->n) || ((x->s[x->pos] != '+') && (x->s[x->pos] != '-'))) {
             return CF_TRUE;
         }
         at = x->pos;
@@ -499,7 +500,7 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
     x.whycap  = whycap;
     x.col     = col;
     *col      = 0;
-    memset(&v, 0, sizeof v);
+    (void)memset(&v, 0, sizeof v);
     if (!parse_sum(&x, &v)) {
         return CF_FALSE;
     }
@@ -521,14 +522,14 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
         len = 0;
 #endif
     }
-    if (len == 0) {
+    if (len == 0u) {
         return fail(&x, 0, "not a finite number");
     }
-    copy = (char*)cf_arena_alloc(ar, len + 1);
+    copy = (char*)cf_arena_alloc(ar, len + 1u);
     if (copy == NULL) {
         return fail(&x, 0, "no room for the result");
     }
-    memcpy(copy, num, len);
+    (void)memcpy(copy, num, len);
     copy[len] = '\0';
     *out      = copy;
     *outn     = len;

@@ -374,6 +374,10 @@ static size_t cg_element(const cg_ctx* g, size_t lo, size_t hi, size_t at,
     return lo;
 }
 
+#define CG_NO_LIST                                                                     \
+    "an array of tables or with a null in it has no plain C form; "                    \
+    "--target c-baked writes it"
+
 static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, size_t hi,
                        size_t at, int depth) {
     /* As many as the group has, by cg_is_list. */
@@ -383,16 +387,19 @@ static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, siz
     size_t          i;
 
     if (n == 0) {
-        type = cf_defset_find(cf_defs(g->c), first->key, at)->type;
+        const cf_def* d = cf_defset_find(cf_defs(g->c), first->key, at);
+
+        if (d == NULL) { /* an empty list of tables, whose elements have no type */
+            return cg_refuse(g, first->key, CG_NO_LIST);
+        }
+        type = d->type;
     }
     for (i = 0; i < n; ++i) {
         const size_t    k = cg_element(g, lo, hi, at, i);
         const cf_entry* e;
 
         if (k >= hi) {
-            return cg_refuse(g, first->key,
-                             "an array of tables or with a null in it has no plain "
-                             "C form; --target c-baked writes it");
+            return cg_refuse(g, first->key, CG_NO_LIST);
         }
         e = g->keys[k];
         if (i == 0) {

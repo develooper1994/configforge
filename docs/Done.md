@@ -13,38 +13,38 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
   the code cannot differ.
 * 🟩 **Binary formats that describe themselves**, each a reader, its
   standard's vectors and a fuzz target, as CBOR has: MessagePack
-  ([X-1](plan/X-formats.md#x-1), D-141), BSON, UBJSON, Smile, Amazon Ion
-  and Bencode ([X-2](plan/X-formats.md#x-2) to [X-6](plan/X-formats.md#x-6), D-142). Ion and Bencode are
+  ([X-1](plan/Done.md), D-141), BSON, UBJSON, Smile, Amazon Ion
+  and Bencode ([X-2](plan/Done.md) to [X-6](plan/Done.md), D-142). Ion and Bencode are
   read only.
 * 🟩 **TLV as it is met, not only as the standards have it** (D-147): DER,
-  SIMPLE-TLV and EMV ([X-12](plan/X-formats.md#x-12)), what embedded devices do
-  to save a byte ([X-13](plan/X-formats.md#x-13)), and SMPTE's KLV
-  ([X-26](plan/X-formats.md#x-26)).
+  SIMPLE-TLV and EMV ([X-12](plan/Done.md)), what embedded devices do
+  to save a byte ([X-13](plan/Done.md)), and SMPTE's KLV
+  ([X-26](plan/Done.md)).
 * 🟩 **Formats bound to a schema**: Avro (a container file carries its
-  schema as JSON; [X-14](plan/X-formats.md#x-14), D-148), and by a schema
-  that the program holds Protobuf ([X-22](plan/X-formats.md#x-22), D-262),
-  Thrift ([X-23](plan/X-formats.md#x-23), D-264), FlatBuffers
-  ([X-24](plan/X-formats.md#x-24), D-265) and Cap'n Proto
-  ([X-25](plan/X-formats.md#x-25), D-266).
+  schema as JSON; [X-14](plan/Done.md), D-148), and by a schema
+  that the program holds Protobuf ([X-22](plan/Done.md), D-262),
+  Thrift ([X-23](plan/Done.md), D-264), FlatBuffers
+  ([X-24](plan/Done.md), D-265) and Cap'n Proto
+  ([X-25](plan/Done.md), D-266).
 
 ## Document Edit commands
 
 * 🟩 **Only some values, and a copy to give away**: `configforge select` and
-  `configforge redact` ([C-46](plan/C-edit.md#c-46),
-  [C-47](plan/C-edit.md#c-47), D-267).
+  `configforge redact` ([C-46](plan/Done.md),
+  [C-47](plan/Done.md), D-267).
 * 🟩 **A document in a text**, opened where it is named: `--decode`,
-  `--promote` and `--embedded-depth` ([C-48](plan/C-edit.md#c-48), D-268). With
+  `--promote` and `--embedded-depth` ([C-48](plan/Done.md), D-268). With
   it the [design](research/codec-edit-commands.md) is built.
 
 ## The contract
 
-* **A program's own check in the contract** ([C-49](plan/C-change-2.md#c-49), D-269). A
+* **A program's own check in the contract** ([C-49](plan/Done.md), D-269). A
   function on a definition, asked where the range is, whose refusal has the key
   and the place; Python's `Check` and Rust's `Def::check` are it.
-* **A contract for a table in a list** ([C-50](plan/C-change-2.md#c-50), D-270).
+* **A contract for a table in a list** ([C-50](plan/Done.md), D-270).
   `upstream.*.host` is defined once and holds in every element: its type, range,
   default, whether it is required, and which members there may be.
-* **Names that are no keys** ([C-51](plan/C-change-2.md#c-51), D-271). A file of
+* **Names that are no keys** ([C-51](plan/Done.md), D-271). A file of
   another program with `Label` and `creation date` is read when its source asks
   for it, by one rule; two names that are one key are refused with both places.
 
@@ -114,15 +114,15 @@ whose size changes while it is read is still read whole.
   can make, so that a log pipeline can tell what a reload did. Done when
   `test_marker` holds a secret through it and the events are in
   `cf_log.h`'s list.
-* 🟩 **The references drawn.** ([F-4a](plan/F-files.md#f-4a)) A key's value may come from others
+* 🟩 **The references drawn.** ([F-4a](plan/Done.md)) A key's value may come from others
   (`${...}`), and a renamed key from its old name; `doctor graph` would
   write those edges, and each key's sources, as Graphviz or Mermaid from
   a report, so that a cycle or a long chain is seen rather than read.
   After wave 5, and only if a report's JSON through jq proves not to be
   enough (as with the query language below).
-  Closed by [F-4a](plan/F-files.md#f-4a)'s jq filters (docs/Doctor.md 7a): a long chain and
+  Closed by [F-4a](plan/Done.md)'s jq filters (docs/Doctor.md 7a): a long chain and
   each key's sources are drawn; a cycle is refused before a report
-  exists, so its refusal names it ([F-4b](plan/F-files.md#f-4b), 2026-12-10).
+  exists, so its refusal names it ([F-4b](plan/Done.md), 2026-12-10).
 
 ## From reading the project as a newcomer, 2026-11-14
 
@@ -136,7 +136,7 @@ whose size changes while it is read is still read whole.
   promise and marked so in `docs/API.md` and `gate.abi`. Done when
   `gate.abi` holds only the promised symbols and a consumer test that
   calls an internal one fails to compile.
-* 🟩 **A program's files where its platform keeps them.** (D-124, [C-11](plan/C-change-2.md#c-11)) Design.md
+* 🟩 **A program's files where its platform keeps them.** (D-124, [C-11](plan/Done.md)) Design.md
   promised that `cf_app` would read the user's and the system's files
   from the platform's places; D-09 closed `cf_app` without them, so every
   program writes the XDG, `%APPDATA%` and `~/Library/Application
@@ -149,12 +149,12 @@ whose size changes while it is read is still read whole.
   `explain()` names each path it looked at. Opt-in: `cf_app` stays as
   D-09 has it. Done when the three platforms' paths are tested with a
   fixed environment and `layers.c` uses it.
-* 🟩 **Profiles.** (D-120, [C-7](plan/C-change-2.md#c-7)) `--profile`, or `NAME_PROFILE`, adds
+* 🟩 **Profiles.** (D-120, [C-7](plan/Done.md)) `--profile`, or `NAME_PROFILE`, adds
   `config.<profile>.<ext>` above the base file at each of the places
   above, as .NET's `appsettings.Production.json` and Spring's profiles
   do; the report's `profile` is then the library's, not only Doctor's.
   With the item above.
-* 🟩 **A read of a key the contract does not have, noticed.** (D-121, [C-8a](plan/C-change-2.md#c-8a) and [C-8b](plan/C-change-2.md#c-8b))
+* 🟩 **A read of a key the contract does not have, noticed.** (D-121, [C-8a](plan/Done.md) and [C-8b](plan/Done.md))
   `cf_get_int(cfg, "server.prot", 8080)` returns 8080 without a word,
   and so does reading a text key as an int, contract or not; C++ and
   Rust catch both with typed keys, C does not. Opt-in, beside
@@ -166,8 +166,8 @@ whose size changes while it is read is still read whole.
 * 🟩 **Help, completions and a sample file from the contract**. The
   library supplies `--help` through `cf_usage` (N-6), held to the contract
   by tier 1's help test. `configforge gen` writes Bash, Zsh, Fish and
-  PowerShell completions ([C-6a](plan/C-change.md#c-6a)), a man page and
-  TOML and YAML samples ([C-6b](plan/C-change.md#c-6b), D-119). INI,
+  PowerShell completions ([C-6a](plan/Done.md)), a man page and
+  TOML and YAML samples ([C-6b](plan/Done.md), D-119). INI,
   `.properties`, dotenv and JSON5 samples wait.
 * 🟩 **Durations and sizes.** An integer definition can use the built-in
   `duration` or `size` unit. JSON Schema declares it with `x-unit`.
@@ -177,13 +177,13 @@ whose size changes while it is read is still read whole.
   original text. The [Guide](Guide.md#durations-and-sizes) lists the
   abbreviations. TOML dates and YAML timestamps remain candidates if
   requested.
-* 🟩 **Values migrated, not only renamed** (D-122, [C-9](plan/C-change-2.md#c-9)). `replaced_by` moves a value
+* 🟩 **Values migrated, not only renamed** (D-122, [C-9](plan/Done.md)). `replaced_by` moves a value
   to a new name; nothing converts it (`timeout_s` to `timeout_ms`) or
   splits one key into two. A function on the definition, run on the old
   key's winning value, its result offered at the same rank, the
   provenance saying "from timeout_s, converted". Done when
   `migration.c` shows a unit change and `explain()` names the old key.
-  Splitting one key in two is left to the maintainer (docs/plan/C-change-2.md, [C-9](plan/C-change-2.md#c-9)).
+  Splitting one key in two is left to the maintainer (docs/plan/C-change-2.md, [C-9](plan/Done.md)).
 
 ## Tools, distribution and digests, 2026-11-14
 
@@ -214,7 +214,7 @@ whose size changes while it is read is still read whole.
   every other that can hold the document, held by the conformance
   suites' documents round-tripped through each.
 * 🟩 **A running program asked for its report.** (D-123,
-  [C-10a](plan/C-change-2.md#c-10a) and [C-10b](plan/C-change-2.md#c-10b)) Spring Boot's
+  [C-10a](plan/Done.md) and [C-10b](plan/Done.md)) Spring Boot's
   `/actuator/env`, kept within the library's rule that it owns no
   thread: a function that answers one request on a descriptor the
   program's own loop accepted, with the value-blind report, and
@@ -226,7 +226,7 @@ whose size changes while it is read is still read whole.
 * 🟩 **verify sees the version CI sees.** A staged `verify` copy carries
   its base commit ID before pending changes are committed, and
   `gen.version.id` requires it. A plain directory copy can still report
-  no Git ID ([L-13](plan/L-tools-2.md#l-13)).
+  no Git ID ([L-13](plan/Done.md)).
 * 🟩 **The release built twice, compared byte for byte** (card N-2, the Linux musl archive). Provenance
   attestations say where an archive came from; a reproducible build
   says it is what the source makes. The release workflow builds the
@@ -270,7 +270,7 @@ whose size changes while it is read is still read whole.
   or a test, and a test checks the page against them, so it cannot
   drift.
 * 🟩 **Small embedded systems: everything optional, a minimal build
-  that stays minimal** (card A-11, D-157, L-18a and [L-18b](plan/L-tools-2.md#l-18b)). CI checks
+  that stays minimal** (card A-11, D-157, L-18a and [L-18b](plan/Done.md)). CI checks
   both Cortex-M4 code size and stack use. The library will gain many features (the modes
   above, SWAR and SIMD, gen's languages, every format); each one is a
   `CF_WITH_*` option, and none is required by the core. The `minimal`
@@ -312,11 +312,11 @@ whose size changes while it is read is still read whole.
   list entry whose reason is empty, fails. A profile that must stay C89
   (`minimal`, `misra`) refuses any part on the list, by name, at
   configure time. `docs/Limits.md` shows the list.
-* 🟩 **The YAML reader: no second document table** (N-4, [K-5a](plan/K-correctness.md#k-5a), [K-5b](plan/K-correctness.md#k-5b)).
+* 🟩 **The YAML reader: no second document table** (N-4, [K-5a](plan/Done.md), [K-5b](plan/Done.md)).
   YAML delivers one root table to the sink. TOML bounds the joined header
   and dotted key path; INI bounds section nesting. The readers and
   `cf_format_limits` agree on those limits (D-109).
-* 🟩 **One diagnostic model across formats** (cards A-10, N-13, [K-6a](plan/K-correctness.md#k-6a), [K-6b](plan/K-correctness.md#k-6b): place, reason, severity and weakness, shown by the tools). Each reader reports a
+* 🟩 **One diagnostic model across formats** (cards A-10, N-13, [K-6a](plan/Done.md), [K-6b](plan/Done.md): place, reason, severity and weakness, shown by the tools). Each reader reports a
   refusal its own way today, as far as the formats differ; a single
   diagnostic record (code, severity, byte offset, line and column, the
   format's own detail, and the CWE or known-weakness id when the
@@ -324,7 +324,7 @@ whose size changes while it is read is still read whole.
   so a test of "the same bad input refused the same way in every
   format" can be written, and a user filters by code rather than by
   message text. To check first how far the readers already share one.
-  The byte offset is built ([K-6a](plan/K-correctness.md#k-6a), D-138: `cf_error.offset`, experimental in 2.0); the tools show it with [K-6b](plan/K-correctness.md#k-6b).
+  The byte offset is built ([K-6a](plan/Done.md), D-138: `cf_error.offset`, experimental in 2.0); the tools show it with [K-6b](plan/Done.md).
 * 🟩 **A feature matrix generated from the build** (card A-12; `gate.matrix`). The README's
   tables of options, sizes, profiles and per-target status (Arm entry
   above) are produced by a script from the CMake options, the profile
@@ -336,7 +336,7 @@ whose size changes while it is read is still read whole.
   `docs/decisions/D-NN.md`, linked from the index, so a reader opens
   one decision rather than scrolls past ninety. The Roadmap's finished
   items move to a page of their own, the Roadmap keeping what is left.
-  [G-1a](plan/G-guides.md#g-1a): the tools follow; [G-1b](plan/G-guides.md#g-1b): the split ([G-1b](plan/G-guides.md#g-1b) done); [G-2](plan/G-guides.md#g-2): the finished items ([G-2](plan/G-guides.md#g-2) done).
+  [G-1a](plan/Done.md): the tools follow; [G-1b](plan/Done.md): the split ([G-1b](plan/Done.md) done); [G-2](plan/Done.md): the finished items ([G-2](plan/Done.md) done).
 
 ## For the people who change configuration (side discussion, 2026-11-19; not yet cards)
 
@@ -348,9 +348,9 @@ whose size changes while it is read is still read whole.
   scalar spelling. It lists changed keys without values or digests.
   Nested tables, named by their whole path, were built in N-5. The first
   array slice compares named arrays of scalars (card N-8), and N-14
-  compares arrays of tables element by element. [C-1a](plan/C-change.md#c-1a)
+  compares arrays of tables element by element. [C-1a](plan/Done.md)
   compares arrays of arrays at one level.
-  With a contract (`--schema`, cards [C-1b](plan/C-change.md#c-1b), [C-3a](plan/C-change.md#c-3a)) units are compared as values (`30s` is `30000ms`,
+  With a contract (`--schema`, cards [C-1b](plan/Done.md), [C-3a](plan/Done.md)) units are compared as values (`30s` is `30000ms`,
   durations and sizes) and a line says whether the new value is out of range and whether the key is a secret,
   which plain semantic diffs (dyff, graphtage) do not do.
 * 🟩 **Git shows configuration changes by value** (card N-3: the difftool recipe). N-3 adds a
@@ -365,7 +365,7 @@ whose size changes while it is read is still read whole.
   keeps one comment on the pull request up to date; with `config:` it
   also diffs each matching file's base and head versions by the command
   above and keeps a second comment that lists the changed keys per file
-  (N-15, 1.9.0; keys only, never a value). With `schema:` (card [C-3b](plan/C-change.md#c-3b)) the
+  (N-15, 1.9.0; keys only, never a value). With `schema:` (card [C-3b](plan/Done.md)) the
   keys are checked against the contract in the repository, and the comment
   says which are out of range and which touch a secret.
 
@@ -378,4 +378,4 @@ whose size changes while it is read is still read whole.
   for sensitive settings without showing their values. Observed reports
   record reads and misreads; Doctor drift finds definitions no supplied
   report read. The Guide also includes editor schema and Conftest recipes.
-  See [Y-34 through Y-38](plan/Y-asked.md#y-34).
+  See [Y-34 through Y-38](plan/Done.md).

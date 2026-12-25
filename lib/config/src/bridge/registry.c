@@ -70,20 +70,20 @@ static size_t registry_key(const char* path, const char* name, char* out, size_t
     size_t i;
 
     for (i = 0; path[i] != '\0'; ++i) {
-        if (k + 1 >= cap) {
+        if ((k + 1u) >= cap) {
             return 0;
         }
         out[k++] =
             (char)((path[i] == '\\') ? '.' : cf_to_lower((unsigned char)path[i]));
     }
-    if (k > 0) {
-        if (k + 1 >= cap) {
+    if (k > 0u) {
+        if ((k + 1u) >= cap) {
             return 0;
         }
         out[k++] = '.';
     }
     for (i = 0; name[i] != '\0'; ++i) {
-        if (k + 1 >= cap) {
+        if ((k + 1u) >= cap) {
             return 0;
         }
         out[k++] = (char)cf_to_lower((unsigned char)name[i]);
@@ -101,7 +101,7 @@ static cf_bool registry_value(void* ctx, const cf_platform_reg_value* v) {
     cf_value       val;
 
     if (v->name[0] == '\0') {
-        if (v->kind == CF_REG_TEXT && v->textlen == 0) {
+        if ((v->kind == CF_REG_TEXT) && (v->textlen == 0u)) {
             return CF_TRUE;
         }
         return cf_error_set(&w->st->err, CF_E_KEY, NULL, root,
@@ -109,15 +109,15 @@ static cf_bool registry_value(void* ctx, const cf_platform_reg_value* v) {
                             "give it a name",
                             root, (v->path[0] != '\0') ? "\\" : "", v->path);
     }
-    cf_fmt(at, sizeof w->at, "%s%s%s\\%s", root, (v->path[0] != '\0') ? "\\" : "",
-           v->path, v->name);
+    (void)cf_fmt(at, sizeof w->at, "%s%s%s\\%s", root, (v->path[0] != '\0') ? "\\" : "",
+                 v->path, v->name);
     n = registry_key(v->path, v->name, key, sizeof w->key);
-    if (n == 0 || !cf_key_valid(key, n)) {
+    if ((n == 0u) || !cf_key_valid(key, n)) {
         return cf_error_set(
             &w->st->err, CF_E_KEY, NULL, at,
             "%s: '%s' is not a valid key; name it in lowercase letters, "
             "digits, '_' and '-'",
-            at, (n > 0) ? key : v->name);
+            at, (n > 0u) ? key : v->name);
     }
     switch (v->kind) {
     case CF_REG_TEXT:
@@ -140,16 +140,16 @@ static cf_bool registry_value(void* ctx, const cf_platform_reg_value* v) {
         for (i = 0; i < v->items; ++i) {
             size_t len = strlen(p);
             size_t in  = cf_fmt(item, sizeof w->item, "%s.%u", key, (unsigned)i);
-            if (in + 1 >= sizeof w->item ||
+            if (((in + 1u) >= sizeof w->item) ||
                 !cf_ks_add_text(w->ks, item, in, w->s->rank, p, len, at)) {
                 return cf_error_set(&w->st->err, CF_E_MEMORY, key, at,
                                     "no room to read %s", at);
             }
-            p += len + 1;
+            p += len + 1u;
         }
         n = cf_fmt(item, sizeof w->item, "%s.count", key);
         cf_value_int(&val, (cf_i64)v->items);
-        if (n + 1 >= sizeof w->item ||
+        if (((n + 1u) >= sizeof w->item) ||
             !cf_ks_add(w->ks, item, n, w->s->rank, &val, at)) {
             break;
         }
@@ -186,11 +186,11 @@ static cf_bool registry_load(const cf_source* s, cf_keyspace* ks) {
     if (rc == 1) {
         /* Missing is not an error when the program said so; on any
            platform without a Registry the walk has already failed. */
-        if ((st->flags & CF_OPTIONAL) != 0) {
+        if ((st->flags & CF_OPTIONAL) != 0u) {
             return CF_TRUE;
         }
-        cf_error_set(&st->err, CF_E_SOURCE, NULL, st->root,
-                     "there is no Registry key '%s'", st->root);
+        (void)cf_error_set(&st->err, CF_E_SOURCE, NULL, st->root,
+                           "there is no Registry key '%s'", st->root);
         rc = -1;
     }
     st->failed = (rc != 0) ? CF_TRUE : CF_FALSE;
@@ -217,11 +217,11 @@ cf_bool cf_source_registry(cf_source* s, const char* name, int rank, const char*
                            unsigned flags, void* state, size_t state_size) {
     registry_state* st = (registry_state*)state;
 
-    if (s == NULL || root == NULL || st == NULL ||
-        state_size < sizeof(registry_state)) {
+    if ((s == NULL) || (root == NULL) || (st == NULL) ||
+        (state_size < sizeof(registry_state))) {
         return CF_FALSE;
     }
-    memset(st, 0, sizeof *st);
+    (void)memset(st, 0, sizeof *st);
     st->root     = root;
     st->flags    = flags;
     st->err.size = sizeof(cf_error);
@@ -237,7 +237,7 @@ cf_bool cf_source_registry(cf_source* s, const char* name, int rank, const char*
 const cf_error* cf_source_registry_error(const cf_source* s) {
     const registry_state* st;
 
-    if (s == NULL || s->vt != &cf_registry_vt || s->ext == NULL) {
+    if ((s == NULL) || (s->vt != &cf_registry_vt) || (s->ext == NULL)) {
         return NULL;
     }
     st = (const registry_state*)s->ext;

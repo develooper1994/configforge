@@ -30,7 +30,7 @@ static cf_bool entry_list_count(cf_listsink* out, const char* list, size_t count
     size_t   n = cf_fmt(key, sizeof key, "%s.count", list);
     cf_value v;
     cf_u64   wide = (cf_u64)count; /* a variable: -Wtype-limits, 32-bit size_t */
-    if (n >= sizeof key || wide > (cf_u64)CF_I64_MAX) {
+    if ((n >= sizeof key) || (wide > (cf_u64)CF_I64_MAX)) {
         out->base.failed = CF_TRUE;
         return CF_FALSE;
     }
@@ -43,7 +43,7 @@ static cf_bool entry_list_item(cf_listsink* out, const char* list, size_t index,
     char   key[CF_KEY_MAX];
     size_t klen = cf_fmt(key, sizeof key, "%s.%zu", list, index);
     cf_u64 wide = (cf_u64)index; /* a variable: -Wtype-limits, 32-bit size_t */
-    if (klen >= sizeof key || wide >= (cf_u64)CF_I64_MAX) {
+    if ((klen >= sizeof key) || (wide >= (cf_u64)CF_I64_MAX)) {
         out->base.failed = CF_TRUE;
         return CF_FALSE;
     }
@@ -58,7 +58,8 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
     cf_keymap_init(&map, CF_KEYMAP_ENV, NULL);
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
-        char          natural[CF_KEY_MAX], mapped[CF_KEY_MAX];
+        char          natural[CF_KEY_MAX];
+        char          mapped[CF_KEY_MAX];
         size_t        n;
         size_t        m;
 
@@ -68,7 +69,7 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
         n = cf_keymap_from_key(&map, d->key, strlen(d->key), CF_FALSE, natural,
                                sizeof natural);
         m = cf_keymap_to_key(&map, natural, n, mapped, sizeof mapped);
-        if (n == 0 || m != klen || memcmp(mapped, key, klen) != 0) {
+        if ((n == 0u) || (m != klen) || (memcmp(mapped, key, klen) != 0)) {
             continue;
         }
         if (found != NULL) {
@@ -87,8 +88,8 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
     size_t        count = 0;
     if (!out->repeated) {
         const cf_def* natural =
-            d == NULL ? entry_natural_def(out->defs, key, klen) : NULL;
-        if (out->natural_pass) {
+            (d == NULL) ? entry_natural_def(out->defs, key, klen) : NULL;
+        if (out->natural_pass != CF_FALSE) {
             if (natural == NULL) {
                 return CF_TRUE;
             }
@@ -97,14 +98,16 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
             klen = strlen(key);
         } else if (natural != NULL) {
             return CF_TRUE; /* already recorded by the natural pass */
+        } else {
+            /* every other case needs nothing */
         }
     }
-    if (d == NULL || d->list_mode == CF_LIST_NONE) {
+    if ((d == NULL) || (d->list_mode == CF_LIST_NONE)) {
         return out->base.sink.text(out->base.sink.ctx, key, klen, value, n, at);
     }
     /* In a table of a list the definition is of many: the key is the one. */
     list = cfi_member_key(d->key) ? key : d->key;
-    if (out->repeated) {
+    if (out->repeated != CF_FALSE) {
         struct cf_list_input* p;
         for (p = out->lists;
              (p != NULL) && ((p->def != d) || (strcmp(p->key, list) != 0));
@@ -129,24 +132,26 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
             return CF_FALSE;
         }
         ++p->count;
-        p->at = at != NULL ? cf_arena_dup(out->base.ks->arena, at, strlen(at)) : NULL;
-        if (at != NULL && p->at == NULL) {
+        p->at = (at != NULL) ? cf_arena_dup(out->base.ks->arena, at, strlen(at)) : NULL;
+        if ((at != NULL) && (p->at == NULL)) {
             out->base.failed = CF_TRUE;
             return CF_FALSE;
         }
         return CF_TRUE;
     }
-    if (n != 0) {
-        size_t i, start = 0;
+    if (n != 0u) {
+        size_t i;
+        size_t start = 0;
         for (i = 0; i <= n; ++i) {
-            if (i != n && (d->list_separator == 0 || value[i] != d->list_separator)) {
+            if ((i != n) &&
+                ((d->list_separator == 0) || (value[i] != d->list_separator))) {
                 continue;
             }
             if (!entry_list_item(out, list, count, value + start, i - start, at)) {
                 return CF_FALSE;
             }
             ++count;
-            start = i + 1;
+            start = i + 1u;
         }
     }
     return entry_list_count(out, list, count, at);
@@ -163,7 +168,7 @@ cf_bool cf_listsink_init(cf_listsink* out, cf_keyspace* ks, int rank,
     if (out == NULL) {
         return CF_FALSE;
     }
-    memset(out, 0, sizeof *out);
+    (void)memset(out, 0, sizeof *out);
     if (!cf_keysink_init(&out->base, ks, rank)) {
         return CF_FALSE;
     }
@@ -176,12 +181,12 @@ cf_bool cf_listsink_init(cf_listsink* out, cf_keyspace* ks, int rank,
 }
 
 const cf_entry_sink* cf_listsink_of(cf_listsink* out) {
-    return out != NULL ? &out->sink : NULL;
+    return (out != NULL) ? &out->sink : NULL;
 }
 
 cf_bool cf_listsink_finish(cf_listsink* out) {
     const struct cf_list_input* p;
-    if (out == NULL || out->base.failed) {
+    if ((out == NULL) || out->base.failed) {
         return CF_FALSE;
     }
     for (p = out->lists; p != NULL; p = p->next) {
@@ -207,13 +212,14 @@ void cf_keymap_init(cf_keymap* m, cf_keymap_kind kind, const char* prefix) {
 
 size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out,
                         size_t cap) {
-    size_t plen = (m != NULL && m->prefix != NULL) ? strlen(m->prefix) : 0;
-    size_t i, k = 0;
+    size_t plen = ((m != NULL) && (m->prefix != NULL)) ? strlen(m->prefix) : 0;
+    size_t i;
+    size_t k = 0;
 
-    if (m == NULL || raw == NULL || out == NULL || cap == 0) {
+    if ((m == NULL) || (raw == NULL) || (out == NULL) || (cap == 0u)) {
         return 0;
     }
-    if (n < plen || (plen > 0 && memcmp(raw, m->prefix, plen) != 0)) {
+    if ((n < plen) || ((plen > 0u) && (memcmp(raw, m->prefix, plen) != 0))) {
         return 0;
     }
     if (n == plen) {
@@ -221,10 +227,10 @@ size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out
     }
 
     if (m->kind == CF_KEYMAP_DIRECT) {
-        if (n - plen + 1 > cap) {
+        if ((n - plen + 1u) > cap) {
             return 0;
         }
-        memcpy(out, raw + plen, n - plen);
+        (void)memcpy(out, raw + plen, n - plen);
         k      = n - plen;
         out[k] = '\0';
         return cf_key_valid(out, k) ? k : 0;
@@ -232,10 +238,10 @@ size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out
 
     for (i = plen; i < n; ++i) {
         char c = raw[i];
-        if (k + 2 > cap) {
+        if ((k + 2u) > cap) {
             return 0;
         }
-        if (c == '_' && i + 1 < n && raw[i + 1] == '_') {
+        if ((c == '_') && ((i + 1u) < n) && (raw[i + 1u] == '_')) {
             out[k++] = '.';
             ++i;
             continue;
@@ -248,25 +254,26 @@ size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out
 
 size_t cf_keymap_from_key(const cf_keymap* m, const char* key, size_t n,
                           cf_bool escaped, char* out, size_t cap) {
-    size_t plen = (m != NULL && m->prefix != NULL) ? strlen(m->prefix) : 0;
-    size_t i, k = 0;
+    size_t plen = ((m != NULL) && (m->prefix != NULL)) ? strlen(m->prefix) : 0;
+    size_t i;
+    size_t k = 0;
 
-    if (m == NULL || key == NULL || out == NULL || cap == 0) {
+    if ((m == NULL) || (key == NULL) || (out == NULL) || (cap == 0u)) {
         return 0;
     }
-    if (plen + 1 > cap) {
+    if ((plen + 1u) > cap) {
         return 0;
     }
-    if (plen > 0) {
-        memcpy(out, m->prefix, plen);
+    if (plen > 0u) {
+        (void)memcpy(out, m->prefix, plen);
         k = plen;
     }
 
     if (m->kind == CF_KEYMAP_DIRECT) {
-        if (k + n + 1 > cap) {
+        if ((k + n + 1u) > cap) {
             return 0;
         }
-        memcpy(out + k, key, n);
+        (void)memcpy(out + k, key, n);
         k += n;
         out[k] = '\0';
         return k;
@@ -274,12 +281,12 @@ size_t cf_keymap_from_key(const cf_keymap* m, const char* key, size_t n,
 
     for (i = 0; i < n; ++i) {
         char c = key[i];
-        if (k + 3 > cap) {
+        if ((k + 3u) > cap) {
             return 0;
         }
         if (c == '.') {
             out[k++] = '_';
-            if (escaped) {
+            if (escaped != CF_FALSE) {
                 out[k++] = '_';
             }
             continue;
@@ -319,7 +326,7 @@ static cf_bool keysink_typed(void* ctx, const char* key, size_t klen, const cf_v
 }
 
 cf_bool cf_keysink_init(cf_keysink* k, cf_keyspace* ks, int rank) {
-    if (k == NULL || ks == NULL) {
+    if ((k == NULL) || (ks == NULL)) {
         return CF_FALSE;
     }
     k->ks         = ks;
@@ -347,7 +354,7 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
     char         origin[CF_KEY_MAX + 8];
     char* const* e;
 
-    if (out == NULL || map == NULL) {
+    if ((out == NULL) || (map == NULL)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, "env",
                             "nothing to read the environment into");
     }
@@ -357,14 +364,15 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
     for (e = environment; *e != NULL; ++e) {
         const char* line = *e;
         const char* eq   = strchr(line, '=');
-        size_t      namelen, klen;
+        size_t      namelen;
+        size_t      klen;
 
         if (eq == NULL) {
             continue;
         }
         namelen = (size_t)(eq - line);
         klen    = cf_keymap_to_key(map, line, namelen, key, sizeof key);
-        if (klen == 0) {
+        if (klen == 0u) {
             continue;
         }
         /* The location of an environment value is the variable name:
@@ -372,17 +380,17 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
            "environment". A name longer than any key - a prefix, and "__"
            for each dot - is cut there; its value is read all the same. */
         if (namelen < sizeof at) {
-            memcpy(at, line, namelen);
+            (void)memcpy(at, line, namelen);
             at[namelen] = '\0';
         } else {
-            memcpy(at, line, sizeof at - 4);
-            memcpy(at + sizeof at - 4, "...", 4);
+            (void)memcpy(at, line, sizeof at - 4u);
+            (void)memcpy(at + sizeof at - 4, "...", 4);
         }
 
         /* Only a variable that maps to a key is looked at, so an unrelated
            one never stops a start, and the message names the variable,
            never its value (D-108). */
-        cf_fmt(origin, sizeof origin, "env %s", at);
+        (void)cf_fmt(origin, sizeof origin, "env %s", at);
         if (!cf_encoding_check(origin, eq + 1, strlen(eq + 1), err)) {
             return CF_FALSE;
         }
@@ -397,7 +405,7 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
 /* Classification is asked for, never guessed. Tier 0 passes no spec and
    gets the two forms that need no knowledge. */
 static cf_cli_kind cli_classify(const cf_cli_spec* spec, const char* key, size_t klen) {
-    if (spec == NULL || spec->classify == NULL) {
+    if ((spec == NULL) || (spec->classify == NULL)) {
         return CF_CLI_UNKNOWN;
     }
     return spec->classify(spec->ctx, key, klen);
@@ -407,14 +415,14 @@ static cf_cli_kind cli_classify(const cf_cli_spec* spec, const char* key, size_t
    the rest of the lexer as the canonical key they stand for. */
 static size_t cli_alias(const cf_cli_spec* spec, const char* raw, size_t n, char* out,
                         size_t cap) {
-    if (spec == NULL || spec->alias == NULL) {
+    if ((spec == NULL) || (spec->alias == NULL)) {
         return 0;
     }
     return spec->alias(spec->ctx, raw, n, out, cap);
 }
 
 static cf_bool cli_is_option(const char* a) {
-    return (a != NULL && a[0] == '-' && a[1] != '\0') ? CF_TRUE : CF_FALSE;
+    return ((a != NULL) && (a[0] == '-') && (a[1] != '\0')) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
@@ -424,7 +432,7 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
     char origin[32];
     int  i;
 
-    if (out == NULL || map == NULL) {
+    if ((out == NULL) || (map == NULL)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, "cli",
                             "nothing to read the command line into");
     }
@@ -436,7 +444,8 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
         const char* eq;
         const char* val = NULL;
         const char* raw;
-        size_t      rawlen, klen;
+        size_t      rawlen;
+        size_t      klen;
         cf_cli_kind kind;
         cf_bool     negated = CF_FALSE;
         cf_bool     had_eq;
@@ -444,10 +453,10 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
         if (a == NULL) {
             continue;
         }
-        if (a[0] != '-' || a[1] == '\0') {
+        if ((a[0] != '-') || (a[1] == '\0')) {
             continue; /* positional, not configuration */
         }
-        if (a[1] == '-' && a[2] == '\0') {
+        if ((a[1] == '-') && (a[2] == '\0')) {
             break; /* "--" ends option parsing */
         }
 
@@ -464,12 +473,12 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
         eq     = strchr(raw, '=');
         had_eq = (eq != NULL) ? CF_TRUE : CF_FALSE;
         rawlen = had_eq ? (size_t)(eq - raw) : strlen(raw);
-        if (had_eq) {
+        if (had_eq != CF_FALSE) {
             val = eq + 1;
         }
 
         klen = cli_alias(spec, raw, rawlen, key, sizeof key);
-        if (klen == 0) {
+        if (klen == 0u) {
             klen = cf_keymap_to_key(map, raw, rawlen, key, sizeof key);
         }
 
@@ -477,34 +486,36 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
            legitimately named "no-proxy" exists, and without a contract
            there is no way to tell the two apart, so without one the
            literal reading wins. */
-        if (klen == 0 && rawlen > 3 && memcmp(raw, "no-", 3) == 0) {
-            size_t blen = cf_keymap_to_key(map, raw + 3, rawlen - 3, key, sizeof key);
-            if (blen != 0 && cli_classify(spec, key, blen) == CF_CLI_FLAG) {
+        if ((klen == 0u) && (rawlen > 3u) && (memcmp(raw, "no-", 3) == 0)) {
+            size_t blen = cf_keymap_to_key(map, raw + 3, rawlen - 3u, key, sizeof key);
+            if ((blen != 0u) && (cli_classify(spec, key, blen) == CF_CLI_FLAG)) {
                 klen    = blen;
                 negated = CF_TRUE;
             }
-        } else if (!had_eq && rawlen > 3 && memcmp(raw, "no-", 3) == 0 &&
-                   cli_classify(spec, key, klen) == CF_CLI_UNKNOWN) {
+        } else if (!had_eq && (rawlen > 3u) && (memcmp(raw, "no-", 3) == 0) &&
+                   (cli_classify(spec, key, klen) == CF_CLI_UNKNOWN)) {
             size_t blen = 0;
             char   base[CF_KEY_MAX];
-            blen = cf_keymap_to_key(map, raw + 3, rawlen - 3, base, sizeof base);
-            if (blen != 0 && cli_classify(spec, base, blen) == CF_CLI_FLAG) {
-                memcpy(key, base, blen + 1);
+            blen = cf_keymap_to_key(map, raw + 3, rawlen - 3u, base, sizeof base);
+            if ((blen != 0u) && (cli_classify(spec, base, blen) == CF_CLI_FLAG)) {
+                (void)memcpy(key, base, blen + 1u);
                 klen    = blen;
                 negated = CF_TRUE;
             }
+        } else {
+            /* every other case needs nothing */
         }
 
-        if (klen == 0) {
-            cf_error_set(err, CF_E_KEY, NULL, "cli",
-                         "argv[%d]: '%s' is not a valid option", i, a);
+        if (klen == 0u) {
+            (void)cf_error_set(err, CF_E_KEY, NULL, "cli",
+                               "argv[%d]: '%s' is not a valid option", i, a);
             cf_error_place(err, CF_REASON_KEY, 0, 0);
             return CF_FALSE;
         }
 
         kind = cli_classify(spec, key, klen);
 
-        if (negated) {
+        if (negated != CF_FALSE) {
             val = "false";
         } else if (!had_eq) {
             if (kind == CF_CLI_VALUE) {
@@ -512,10 +523,10 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
                    a value. Without one the next argument might be the
                    program's, and eating it is the classic way a parser
                    that guesses ruins a command line. */
-                if (i + 1 >= argc || argv[i + 1] == NULL ||
+                if (((i + 1) >= argc) || (argv[i + 1] == NULL) ||
                     cli_is_option(argv[i + 1])) {
-                    cf_error_set(err, CF_E_KEY, key, "cli",
-                                 "argv[%d]: '%s' needs a value", i, a);
+                    (void)cf_error_set(err, CF_E_KEY, key, "cli",
+                                       "argv[%d]: '%s' needs a value", i, a);
                     cf_error_place(err, CF_REASON_SYNTAX, 0, 0);
                     return CF_FALSE;
                 }
@@ -523,15 +534,17 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
             } else {
                 val = "true";
             }
+        } else {
+            /* every other case needs nothing */
         }
 
         /* The location is the argument index: it is what identifies the
            occurrence when the same option appears twice. */
-        cf_fmt(at, sizeof at, "argv[%d]", i);
+        (void)cf_fmt(at, sizeof at, "argv[%d]", i);
 
         /* An option's value, never a positional argument, which is the
            program's own (D-108). */
-        cf_fmt(origin, sizeof origin, "argument %d", i);
+        (void)cf_fmt(origin, sizeof origin, "argument %d", i);
         if (!cf_encoding_check(origin, val, strlen(val), err)) {
             return CF_FALSE;
         }
@@ -568,7 +581,7 @@ static cf_bool argv_push(argv_build* b, const char* p, size_t len) {
             return CF_FALSE;
         }
         if (b->n > 0) {
-            memcpy((void*)nv, (const void*)b->v, (size_t)b->n * sizeof(char*));
+            (void)memcpy((void*)nv, (const void*)b->v, (size_t)b->n * sizeof(char*));
         }
         b->v   = nv;
         b->cap = ncap;
@@ -586,7 +599,7 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
     argv_build b;
     int        i;
 
-    if (argv == NULL || arena == NULL || out_argc == NULL || out_argv == NULL) {
+    if ((argv == NULL) || (arena == NULL) || (out_argc == NULL) || (out_argv == NULL)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, "cli", "nothing to expand");
     }
     b.v     = NULL;
@@ -605,15 +618,15 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
         /* Only past argv[0], and never after "--": everything beyond
            that belongs to the program, and an argument that happens to
            start with @ is its business. */
-        if (i == 0 || a[0] != '@' || a[1] == '\0') {
+        if ((i == 0) || (a[0] != '@') || (a[1] == '\0')) {
             if (!argv_push(&b, a, strlen(a))) {
                 return cf_error_set(err, CF_E_MEMORY, NULL, "cli",
                                     "no room to expand the command line");
             }
-            if (a[0] == '-' && a[1] == '-' && a[2] == '\0') {
+            if ((a[0] == '-') && (a[1] == '-') && (a[2] == '\0')) {
                 /* Copy the rest verbatim. */
                 for (++i; i < argc; ++i) {
-                    if (argv[i] != NULL && !argv_push(&b, argv[i], strlen(argv[i]))) {
+                    if ((argv[i] != NULL) && !argv_push(&b, argv[i], strlen(argv[i]))) {
                         return cf_error_set(err, CF_E_MEMORY, NULL, "cli",
                                             "no room to expand");
                     }
@@ -632,34 +645,34 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
             const char* line;
             size_t      len;
 
-            while (at < blob.n && blob.p[at] != '\n') {
+            while ((at < blob.n) && (blob.p[at] != '\n')) {
                 ++at;
             }
             len = at - start;
-            while (len > 0 &&
-                   (blob.p[start + len - 1] == '\r' || blob.p[start + len - 1] == ' ' ||
-                    blob.p[start + len - 1] == '\t')) {
+            while ((len > 0u) && ((blob.p[start + len - 1u] == '\r') ||
+                                  (blob.p[start + len - 1u] == ' ') ||
+                                  (blob.p[start + len - 1u] == '\t'))) {
                 --len;
             }
             line = blob.p + start;
-            while (len > 0 && (*line == ' ' || *line == '\t')) {
+            while ((len > 0u) && ((*line == ' ') || (*line == '\t'))) {
                 ++line;
                 --len;
             }
             if (at < blob.n) {
                 ++at;
             }
-            if (len == 0 || line[0] == '#') {
+            if ((len == 0u) || (line[0] == '#')) {
                 continue;
             }
             if (line[0] == '@') {
                 /* A response file that includes another is a command
                    line nobody can follow from the one they typed, and
                    one that includes itself is a loop. */
-                cf_error_set(err, CF_E_SOURCE, NULL, a + 1,
-                             "%s: a response file may not include "
-                             "another",
-                             a + 1);
+                (void)cf_error_set(err, CF_E_SOURCE, NULL, a + 1,
+                                   "%s: a response file may not include "
+                                   "another",
+                                   a + 1);
                 cf_error_place(err, CF_REASON_UNSUPPORTED, 0, 0);
                 return CF_FALSE;
             }

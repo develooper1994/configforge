@@ -4,7 +4,7 @@ Status: `combine` and `split` are built (2.4.0, [D-257](../decisions/D-257.md)),
 
 ## Scope and proposed release sequence
 
-The [implementation cards](../plan/C-edit.md) and [generated project index](../Plan.md) track these units. This is a release plan, not a release date or an existing milestone change. The existing [version table](../Maintaining.md#versions) assigns file-write foundations to 2.2.0, Go/.NET and distribution work to 2.3.0, and measured performance to 2.4.0. Keep these commitments. If an optional Edit slice is not ready at a cutoff, move the slice rather than holding an established release.
+The [implementation cards](../plan/Done.md) and [generated project index](../Plan.md) track these units. This is a release plan, not a release date or an existing milestone change. The existing [version table](../Maintaining.md#versions) assigns file-write foundations to 2.2.0, Go/.NET and distribution work to 2.3.0, and measured performance to 2.4.0. Keep these commitments. If an optional Edit slice is not ready at a cutoff, move the slice rather than holding an established release.
 
 | Target | Includes | When to proceed |
 | --- | --- | --- |

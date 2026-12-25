@@ -20,21 +20,21 @@ void cf_text_place(const char* p, size_t at, unsigned unit, cf_u32* line, cf_u32
     size_t               step = 1;
     size_t               i;
 
-    if (unit == (unsigned)CF_ENCODING_UTF16LE ||
-        unit == (unsigned)CF_ENCODING_UTF16BE) {
+    if ((unit == (unsigned)CF_ENCODING_UTF16LE) ||
+        (unit == (unsigned)CF_ENCODING_UTF16BE)) {
         step = 2;
     }
-    for (i = 0; i + step <= at; i += step) {
+    for (i = 0; (i + step) <= at; i += step) {
         cf_bool lf;
 
-        if (step == 1) {
+        if (step == 1u) {
             lf = (u[i] == 0x0Au) ? CF_TRUE : CF_FALSE;
         } else if (unit == (unsigned)CF_ENCODING_UTF16LE) {
-            lf = (u[i] == 0x0Au && u[i + 1] == 0) ? CF_TRUE : CF_FALSE;
+            lf = ((u[i] == 0x0Au) && (u[i + 1u] == 0u)) ? CF_TRUE : CF_FALSE;
         } else {
-            lf = (u[i] == 0 && u[i + 1] == 0x0Au) ? CF_TRUE : CF_FALSE;
+            lf = ((u[i] == 0u) && (u[i + 1u] == 0x0Au)) ? CF_TRUE : CF_FALSE;
         }
-        if (lf) {
+        if (lf != CF_FALSE) {
             ++ln;
             cl = 1;
         } else {

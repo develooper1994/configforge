@@ -15,7 +15,7 @@
 #include <stddef.h>
 
 const char* cf_source_path(const cf_source* s) {
-    if (s == NULL || s->vt == NULL || s->vt->path == NULL) {
+    if ((s == NULL) || (s->vt == NULL) || (s->vt->path == NULL)) {
         return NULL;
     }
     return s->vt->path(s);

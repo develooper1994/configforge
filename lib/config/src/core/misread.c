@@ -31,8 +31,8 @@ static cf_bool slot_ready(const cf_misread_slot* s) {
 
 static cf_bool same(const cf_misread_slot* s, unsigned kind, unsigned wanted,
                     const char* key, size_t keylen) {
-    return (s->kind == kind && s->wanted == wanted && strlen(s->key) == keylen &&
-            memcmp(s->key, key, keylen) == 0)
+    return ((s->kind == kind) && (s->wanted == wanted) && (strlen(s->key) == keylen) &&
+            (memcmp(s->key, key, keylen) == 0))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -52,7 +52,9 @@ static cf_bool is_repeat(const cf_misread_log* log, size_t i) {
 }
 
 size_t cfi_misread_count(const cf_misread_log* log) {
-    size_t n, i, count = 0;
+    size_t n;
+    size_t i;
+    size_t count = 0;
 
     if (log == NULL) {
         return 0;
@@ -67,7 +69,9 @@ size_t cfi_misread_count(const cf_misread_log* log) {
 }
 
 const cf_misread_slot* cfi_misread_at(const cf_misread_log* log, size_t i) {
-    size_t n, j, seen = 0;
+    size_t n;
+    size_t j;
+    size_t seen = 0;
 
     if (log == NULL) {
         return NULL;
@@ -86,13 +90,14 @@ const cf_misread_slot* cfi_misread_at(const cf_misread_log* log, size_t i) {
 
 void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
                         unsigned kind, cf_type wanted, cf_type found) {
-    size_t           n, i;
+    size_t           n;
+    size_t           i;
     cf_misread_slot* s;
 
-    if (log == NULL || key == NULL) {
+    if ((log == NULL) || (key == NULL)) {
         return;
     }
-    if (keylen > CF_KEY_MAX - 1) {
+    if (keylen > (CF_KEY_MAX - 1)) {
         keylen = CF_KEY_MAX - 1;
     }
     n = claimed(log);
@@ -105,7 +110,7 @@ void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
     if (cf_ref_get(&log->next) >= CF_MISREAD_SLOTS) {
         return;
     }
-    i = (size_t)cf_ref_inc(&log->next) - 1;
+    i = (size_t)cf_ref_inc(&log->next) - 1u;
     if (i >= CF_MISREAD_SLOTS) {
         return;
     }
@@ -113,7 +118,7 @@ void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
     s->kind   = (unsigned char)kind;
     s->wanted = (unsigned char)wanted;
     s->found  = (unsigned char)found;
-    memcpy(s->key, key, keylen);
+    (void)memcpy(s->key, key, keylen);
     s->key[keylen] = '\0';
     (void)cf_ref_inc(&s->ready);
 }

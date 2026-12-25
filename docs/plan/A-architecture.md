@@ -5,7 +5,7 @@ The abstractions the project will grow into, decided together on
 it (docs/Plan.md says what a card is and how one is carried out). This
 file is the design: what each layer is, what it may use, and why. The
 cards of the 1.8.0 milestone that built it (A-1 to A-13) are done and
-removed; what they did is in docs/Plan.md, "Done, their cards removed",
+removed; what they did is in docs/plan/Done.md, "Before 1.9.0",
 and their text in git (`git log -- docs/plan/A-architecture.md`). Cards
 for the later milestones are written when the milestone before them
 ends; they follow this design and do not reopen it.

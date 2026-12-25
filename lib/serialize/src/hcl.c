@@ -107,7 +107,7 @@ static cf_bool hc_blanks(hc_scan* s, cf_bool lines, cf_bool* broke) {
     while (c->p < c->end) {
         if ((*c->p == '#') || cfi_cur_sees(c, "//")) {
             cfi_cur_line(c);
-        } else if (cfi_cur_sees(c, "/*")) {
+        } else if (cfi_cur_sees(c, "/*") != CF_FALSE) {
             cfi_spot w;
 
             cfi_cur_here(c, &w);
@@ -296,7 +296,7 @@ static cf_bool hc_heredoc(hc_scan* s, const char** p, size_t* len) {
     word = c->p;
     n    = hc_name_len(s);
     cfi_cur_steps(c, n);
-    if (cfi_cur_sees(c, "\r\n")) {
+    if (cfi_cur_sees(c, "\r\n") != CF_FALSE) {
         cfi_cur_step(c);
     }
     if ((n == 0u) || (c->p >= c->end) || (*c->p != '\n')) {
@@ -408,7 +408,7 @@ static cf_bool hc_value(hc_scan* s, const char* name, size_t nlen) {
             return CF_FALSE;
         }
         cf_value_text(&v, p, len);
-    } else if (cfi_cur_sees(c, "<<")) {
+    } else if (cfi_cur_sees(c, "<<") != CF_FALSE) {
         if (!hc_heredoc(s, &p, &len)) {
             return CF_FALSE;
         }
@@ -489,7 +489,7 @@ static cf_bool hc_block(hc_scan* s, const char* name, size_t nlen, const cfi_spo
 
         s->t.is[id].flags = (unsigned char)(s->t.is[id].flags | HC_BODY);
         cfi_cur_here(c, &at);
-        if (cfi_cur_sees(c, "{")) {
+        if (cfi_cur_sees(c, "{") != CF_FALSE) {
             break;
         }
         if (len != 0u) {

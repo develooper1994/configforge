@@ -173,10 +173,10 @@ static cf_bool kd_comment(kd_scan* s) {
 
     cfi_cur_here(c, &w);
     while (c->p < c->end) {
-        if (cfi_cur_sees(c, "/*")) {
+        if (cfi_cur_sees(c, "/*") != CF_FALSE) {
             ++depth;
             cfi_cur_steps(c, 2u);
-        } else if (cfi_cur_sees(c, "*/")) {
+        } else if (cfi_cur_sees(c, "*/") != CF_FALSE) {
             cfi_cur_steps(c, 2u);
             --depth;
             if (depth == 0u) {
@@ -236,7 +236,7 @@ static cf_bool kd_within(kd_scan* s, cf_bool* some) {
         if (!kd_blanks(s, some)) {
             return CF_FALSE;
         }
-        if (cfi_cur_sees(c, "//")) {
+        if (cfi_cur_sees(c, "//") != CF_FALSE) {
             kd_line_comment(s);
         } else if ((c->p < c->end) && (kd_newline(c->p, c->end) == 0u)) {
             return cfi_cur_fail_at(c, &w, CF_REASON_SYNTAX,
@@ -263,7 +263,7 @@ static cf_bool kd_between(kd_scan* s) {
         n = kd_newline(c->p, c->end);
         if (n != 0u) {
             cfi_cur_steps(c, n);
-        } else if (cfi_cur_sees(c, "//")) {
+        } else if (cfi_cur_sees(c, "//") != CF_FALSE) {
             kd_line_comment(s);
         } else {
             return CF_TRUE;
@@ -415,7 +415,7 @@ static cf_bool kd_gather_lines(kd_scan* s, const cfi_spot* w, size_t hashes,
             return cfi_cur_fail_at(c, w, CF_REASON_TRUNCATED,
                                    "a string that does not end");
         }
-        if (cfi_cur_sees(c, "\"\"\"")) {
+        if (cfi_cur_sees(c, "\"\"\"") != CF_FALSE) {
             size_t k = 0u;
 
             while ((k < hashes) && (&c->p[k + 3u] < c->end) && (c->p[k + 3u] == '#')) {
@@ -557,11 +557,11 @@ static cf_bool kd_quoted(kd_scan* s, const char** p, size_t* len) {
     cfi_spot w;
 
     cfi_cur_here(c, &w);
-    while (cfi_cur_sees(c, "#")) {
+    while (cfi_cur_sees(c, "#") != CF_FALSE) {
         cfi_cur_step(c);
         ++hashes;
     }
-    if (cfi_cur_sees(c, "\"\"\"")) {
+    if (cfi_cur_sees(c, "\"\"\"") != CF_FALSE) {
         cfi_cur_steps(c, 3u);
         return kd_lines(s, &w, hashes, p, len);
     }
@@ -622,7 +622,7 @@ static cf_bool kd_string(kd_scan* s, const char* what, const char** p, size_t* l
     if ((q < c->end) && (*q == '.')) {
         ++q;
     }
-    if (kd_is_digit(q, c->end)) {
+    if (kd_is_digit(q, c->end) != CF_FALSE) {
         return cfi_cur_fail_text(c, &w, CF_REASON_SYNTAX,
                                  "a word that begins like a number, and has no quotes,",
                                  *p, *len);
@@ -851,7 +851,7 @@ static cf_bool kd_value(kd_scan* s, cf_bool quiet, kd_item* it) {
         return CF_FALSE;
     }
     kd_item_start(s, it);
-    if (kd_is_number(s)) {
+    if (kd_is_number(s) != CF_FALSE) {
         return kd_number(s, quiet, it);
     }
     if (cfi_cur_sees(&s->c, "#") && !kd_is_raw(s)) {
@@ -1018,10 +1018,10 @@ static cf_bool kd_rest(kd_scan* s) {
     n         = kd_newline(c->p, c->end);
     if ((c->p >= c->end) || (n != 0u) || cfi_cur_sees(c, ";") || cfi_cur_sees(c, "}") ||
         cfi_cur_sees(c, "//")) {
-        if (cfi_cur_sees(c, "//")) {
+        if (cfi_cur_sees(c, "//") != CF_FALSE) {
             kd_line_comment(s);
             n = kd_newline(c->p, c->end);
-        } else if (cfi_cur_sees(c, ";")) {
+        } else if (cfi_cur_sees(c, ";") != CF_FALSE) {
             n = 1u;
         } else {
             /* the brace is the block's that the node is in */
@@ -1030,12 +1030,12 @@ static cf_bool kd_rest(kd_scan* s) {
         s->node = 0u;
         return CF_TRUE;
     }
-    if (cfi_cur_sees(c, "/-")) {
+    if (cfi_cur_sees(c, "/-") != CF_FALSE) {
         cfi_cur_steps(c, 2u);
         if (!kd_between(s)) {
             return CF_FALSE;
         }
-        if (cfi_cur_sees(c, "{")) {
+        if (cfi_cur_sees(c, "{") != CF_FALSE) {
             return kd_quiet_block(s);
         }
         quiet = CF_TRUE;
@@ -1044,7 +1044,7 @@ static cf_bool kd_rest(kd_scan* s) {
     if ((flags & KD_DONE) != 0u) {
         return kd_unexpected(s, "something after a node's block,");
     }
-    if (cfi_cur_sees(c, "{")) {
+    if (cfi_cur_sees(c, "{") != CF_FALSE) {
         cfi_cur_step(c);
         s->open = s->node;
         s->node = 0u;
@@ -1130,7 +1130,7 @@ static cf_bool kd_node(kd_scan* s, cf_bool* done) {
                    : cfi_cur_fail_at(c, &s->t.is[s->open].at, CF_REASON_TRUNCATED,
                                      "a node whose block does not end");
     }
-    if (cfi_cur_sees(c, "}")) {
+    if (cfi_cur_sees(c, "}") != CF_FALSE) {
         if (s->open == 0u) {
             return cfi_cur_fail(c, CF_REASON_SYNTAX, "a } that closes nothing");
         }
@@ -1138,7 +1138,7 @@ static cf_bool kd_node(kd_scan* s, cf_bool* done) {
         kd_close(s);
         return CF_TRUE;
     }
-    if (cfi_cur_sees(c, "/-")) {
+    if (cfi_cur_sees(c, "/-") != CF_FALSE) {
         cfi_cur_steps(c, 2u);
         quiet = CF_TRUE;
         if (!kd_between(s)) {
@@ -1188,7 +1188,7 @@ static cf_bool kd_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     (void)memset(&s, 0, sizeof s);
     cfi_cur_open(&s.c, in, out, "<kdl>", err);
     cfi_cur_here(&s.c, &w);
-    if (kd_is_version_1(&s)) {
+    if (kd_is_version_1(&s) != CF_FALSE) {
         return cfi_cur_fail(&s.c, CF_REASON_UNSUPPORTED, "KDL version 1 is not read");
     }
     if (!kd_checked(&s) || !cfi_tree_open(&s.t, &s.c, &w)) {

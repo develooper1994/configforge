@@ -8,38 +8,39 @@
 #include <stddef.h>
 
 size_t cf_text_break(unsigned rule, const char* p, const char* end) {
-    if (p == end || rule == CF_NL_NONE) {
+    if ((p == end) || (rule == CF_NL_NONE)) {
         return 0;
     }
     if (*p == '\n') {
         return 1;
     }
-    if (*p == '\r' && rule != CF_NL_LF) {
-        if (end - p >= 2 && p[1] == '\n') {
+    if ((*p == '\r') && (rule != CF_NL_LF)) {
+        if (((end - p) >= 2) && (p[1] == '\n')) {
             return 2;
         }
-        return rule == CF_NL_TOML ? 0 : 1;
+        return (rule == CF_NL_TOML) ? 0 : 1;
     }
-    if (rule == CF_NL_JSON5 && end - p >= 3 && (unsigned char)p[0] == 0xE2u &&
-        (unsigned char)p[1] == 0x80u &&
-        ((unsigned char)p[2] == 0xA8u || (unsigned char)p[2] == 0xA9u)) {
+    if ((rule == CF_NL_JSON5) && ((end - p) >= 3) && ((unsigned char)p[0] == 0xE2u) &&
+        ((unsigned char)p[1] == 0x80u) &&
+        (((unsigned char)p[2] == 0xA8u) || ((unsigned char)p[2] == 0xA9u))) {
         return 3;
     }
     return 0;
 }
 
 const char* cf_text_eol(unsigned rule, const char* p, const char* end) {
-    while (p < end && cf_text_break(rule, p, end) == 0) {
+    while ((p < end) && (cf_text_break(rule, p, end) == 0u)) {
         ++p;
     }
     return p;
 }
 
 const char* cf_text_blanks(unsigned set, const char* p, const char* end) {
-    while (p < end &&
-           (*p == ' ' || *p == '\t' || (set == CF_BLANK_PROP && *p == '\f') ||
-            (*p == '\r' && (set == CF_BLANK_INI ||
-                            (set == CF_BLANK_TOML && end - p >= 2 && p[1] == '\n'))))) {
+    while ((p < end) &&
+           ((*p == ' ') || (*p == '\t') || ((set == CF_BLANK_PROP) && (*p == '\f')) ||
+            ((*p == '\r') &&
+             ((set == CF_BLANK_INI) ||
+              ((set == CF_BLANK_TOML) && ((end - p) >= 2) && (p[1] == '\n')))))) {
         ++p;
     }
     return p;
@@ -49,7 +50,7 @@ size_t cf_text_trim(const char* p, size_t n, const char** out) {
     const char* end = p + n;
 
     p = cf_text_blanks(CF_BLANK_INI, p, end);
-    while (end > p && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r')) {
+    while ((end > p) && ((end[-1] == ' ') || (end[-1] == '\t') || (end[-1] == '\r'))) {
         --end;
     }
     *out = p;
@@ -57,9 +58,10 @@ size_t cf_text_trim(const char* p, size_t n, const char** out) {
 }
 
 cf_bool cf_text_is_ecma_space(cf_u32 cp) {
-    return (cp == 0x0Bu || cp == 0x0Cu || cp == 0xA0u || cp == 0xFEFFu ||
-            cp == 0x1680u || (cp >= 0x2000u && cp <= 0x200Au) || cp == 0x2028u ||
-            cp == 0x2029u || cp == 0x202Fu || cp == 0x205Fu || cp == 0x3000u)
+    return ((cp == 0x0Bu) || (cp == 0x0Cu) || (cp == 0xA0u) || (cp == 0xFEFFu) ||
+            (cp == 0x1680u) || ((cp >= 0x2000u) && (cp <= 0x200Au)) ||
+            (cp == 0x2028u) || (cp == 0x2029u) || (cp == 0x202Fu) || (cp == 0x205Fu) ||
+            (cp == 0x3000u))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -72,28 +74,28 @@ int cf_text_comment(const cf_text_syntax* sy, const char** pp, const char* end,
         *pp = cf_text_eol(sy->rule, p, end);
         return CF_SKIP_OK;
     }
-    while (p < end && *p != '\n') {
+    while ((p < end) && (*p != '\n')) {
         unsigned char c;
         cf_u32        cp;
         size_t        n;
 
         /* It stops at a backslash too, which is a byte like another here. */
         n = cf_text_plain_ascii(p, (size_t)(end - p), '\\');
-        if (n != 0) {
+        if (n != 0u) {
             p += n;
             continue;
         }
         c = (unsigned char)*p;
-        if (c == '\r' && end - p >= 2 && p[1] == '\n') {
+        if ((c == '\r') && ((end - p) >= 2) && (p[1] == '\n')) {
             ++p;
             continue;
         }
-        if ((c < 0x20u && c != '\t') || c == 0x7Fu) {
+        if (((c < 0x20u) && (c != '\t')) || (c == 0x7Fu)) {
             *pp = *bad = p;
             return CF_SKIP_CONTROL;
         }
         n = cf_text_utf8_decode(p, end, &cp);
-        if (n == 0) {
+        if (n == 0u) {
             *pp = *bad = p;
             return CF_SKIP_UTF8;
         }
@@ -111,12 +113,12 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
     while (p < end) {
         size_t n;
 
-        if (*p == '*' && end - p >= 2 && p[1] == '/') {
+        if ((*p == '*') && ((end - p) >= 2) && (p[1] == '/')) {
             *pp = p + 2;
             return CF_SKIP_OK;
         }
         n = cf_text_break(rule, p, end);
-        if (n != 0) {
+        if (n != 0u) {
             p += n;
             cf_text_track_line(t, p);
         } else {
@@ -140,7 +142,7 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
             continue;
         }
         n = cf_text_break(sy->rule, p, end);
-        if (n != 0) {
+        if (n != 0u) {
             p += n;
             cf_text_track_line(t, p);
             continue;
@@ -153,11 +155,11 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
         if (sy->flags & CF_SYN_SLASH) {
             cf_u32 cp;
 
-            if (*p == '/' && end - p >= 2 && p[1] == '/') {
+            if ((*p == '/') && ((end - p) >= 2) && (p[1] == '/')) {
                 p = cf_text_eol(sy->rule, p + 2, end);
                 continue;
             }
-            if (*p == '/' && end - p >= 2 && p[1] == '*') {
+            if ((*p == '/') && ((end - p) >= 2) && (p[1] == '*')) {
                 p += 2;
                 if (text_block_comment(sy->rule, t, &p, end, bad) != CF_SKIP_OK) {
                     *pp = p;
@@ -166,14 +168,14 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                 continue;
             }
             n = cf_text_utf8_decode(p, end, &cp);
-            if (n != 0 && cf_text_is_ecma_space(cp)) {
+            if ((n != 0u) && cf_text_is_ecma_space(cp)) {
                 p += n;
                 continue;
             }
         }
-        if ((sy->flags & CF_SYN_HASH) && *p == '#' &&
-            (!(sy->flags & CF_SYN_HASH_BLANK) || p == t->line_start || p[-1] == ' ' ||
-             p[-1] == '\t')) {
+        if ((sy->flags & CF_SYN_HASH) && (*p == '#') &&
+            (!(sy->flags & CF_SYN_HASH_BLANK) || (p == t->line_start) ||
+             (p[-1] == ' ') || (p[-1] == '\t'))) {
             int result = cf_text_comment(sy, &p, end, bad);
             if (result != CF_SKIP_OK) {
                 *pp = p;

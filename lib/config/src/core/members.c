@@ -21,6 +21,18 @@
 #include <stddef.h>
 #include <string.h>
 
+cf_bool cfi_member_key(const char* key) {
+    return ((key != NULL) && (strchr(key, '*') != NULL)) ? CF_TRUE : CF_FALSE;
+}
+
+#if CF_WITH_MEMBERS
+
+cf_bool cfi_members_here(const char* key, cf_error* err) {
+    (void)key;
+    (void)err;
+    return CF_TRUE;
+}
+
 #define COUNT_TAIL ".count"
 #define COUNT_TAIL_LEN (sizeof(COUNT_TAIL) - 1u)
 
@@ -51,10 +63,6 @@ static cf_bool segment_index(const char* key, size_t from, size_t to) {
         }
     }
     return CF_TRUE;
-}
-
-cf_bool cfi_member_key(const char* key) {
-    return ((key != NULL) && (strchr(key, '*') != NULL)) ? CF_TRUE : CF_FALSE;
 }
 
 /* A "*" is a whole segment and neither the first nor the last; what is left
@@ -893,3 +901,96 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool op
     }
     return CF_TRUE;
 }
+
+#else /* !CF_WITH_MEMBERS */
+
+cf_bool cfi_members_here(const char* key, cf_error* err) {
+    return cf_error_set(err, CF_E_CAPABILITY, key, NULL,
+                        "'%s': a contract for the tables of a list needs "
+                        "CF_WITH_MEMBERS, and this build has it off",
+                        key);
+}
+
+/* No definition has a "*", so there is no list of tables to ask about. */
+
+cf_bool cfi_member_key_valid(const char* key, size_t n) {
+    (void)key;
+    (void)n;
+    return CF_FALSE;
+}
+
+size_t cfi_member_pattern(const char* key, size_t n, char* out, size_t cap) {
+    (void)key;
+    (void)n;
+    (void)out;
+    (void)cap;
+    return 0u;
+}
+
+const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
+    (void)ds;
+    (void)key;
+    (void)n;
+    return NULL;
+}
+
+const char* cfi_member_refused(const cf_def* d) {
+    (void)d;
+    return NULL;
+}
+
+cf_bool cfi_member_clash(const cf_defset* ds, const cf_def* d) {
+    (void)ds;
+    (void)d;
+    return CF_FALSE;
+}
+
+cf_bool cfi_member_prefix_valid(const char* prefix, size_t n) {
+    (void)prefix;
+    (void)n;
+    return CF_FALSE;
+}
+
+cf_bool cfi_member_defined(cf_defset* ds, const char* key) {
+    (void)ds;
+    (void)key;
+    return CF_FALSE;
+}
+
+cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d) {
+    (void)ds;
+    (void)d;
+    return CF_FALSE;
+}
+
+cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e) {
+    (void)ds;
+    (void)e;
+    return CF_FALSE;
+}
+
+cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err) {
+    (void)ks;
+    (void)ds;
+    (void)err;
+    return CF_TRUE;
+}
+
+void cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names) {
+    (void)ks;
+    (void)ds;
+    (void)names;
+}
+
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
+                          cf_apply_report* report, cfi_errors* errors, cf_error* err) {
+    (void)ks;
+    (void)ds;
+    (void)open;
+    (void)report;
+    (void)errors;
+    (void)err;
+    return CF_TRUE;
+}
+
+#endif /* CF_WITH_MEMBERS */

@@ -10,10 +10,10 @@
 void lanes_set_init(lanes_set* s, const unsigned char* bytes, size_t n) {
     size_t i;
 
-    memset(s->bits, 0, sizeof s->bits);
+    (void)memset(s->bits, 0, sizeof s->bits);
     for (i = 0; i < n; ++i) {
         s->bits[bytes[i] >> 3] =
-            (unsigned char)(s->bits[bytes[i] >> 3] | (1u << (bytes[i] & 7)));
+            (unsigned char)(s->bits[bytes[i] >> 3] | (1u << (bytes[i] & 7u)));
     }
 }
 
@@ -53,7 +53,7 @@ static size_t scalar_find_lt(const unsigned char* p, size_t n, unsigned char c) 
 static size_t scalar_ascii_run(const unsigned char* p, size_t n) {
     size_t i = 0;
 
-    while (i < n && p[i] < 0x80) {
+    while ((i < n) && (p[i] < 0x80u)) {
         ++i;
     }
     return i;
@@ -61,7 +61,7 @@ static size_t scalar_ascii_run(const unsigned char* p, size_t n) {
 
 /* Is the byte within [lo, hi]? */
 static int in_range(unsigned char b, unsigned char lo, unsigned char hi) {
-    return b >= lo && b <= hi;
+    return (b >= lo) && (b <= hi);
 }
 
 /* The length of the sequence at p[0..n), or 0 when it is not whole and
@@ -70,27 +70,33 @@ static int in_range(unsigned char b, unsigned char lo, unsigned char hi) {
    above U+10FFFF). */
 static size_t sequence_length(const unsigned char* p, size_t n) {
     unsigned char lead = p[0];
-    unsigned char lo = 0x80, hi = 0xBF;
-    size_t        len, k;
+    unsigned char lo   = 0x80;
+    unsigned char hi   = 0xBF;
+    size_t        len;
+    size_t        k;
 
-    if (lead < 0x80) {
+    if (lead < 0x80u) {
         return 1;
     }
-    if (lead >= 0xC2 && lead <= 0xDF) {
+    if ((lead >= 0xC2u) && (lead <= 0xDFu)) {
         len = 2;
-    } else if (lead >= 0xE0 && lead <= 0xEF) {
+    } else if ((lead >= 0xE0u) && (lead <= 0xEFu)) {
         len = 3;
-        if (lead == 0xE0) {
+        if (lead == 0xE0u) {
             lo = 0xA0;
-        } else if (lead == 0xED) {
+        } else if (lead == 0xEDu) {
             hi = 0x9F;
+        } else {
+            /* every other case needs nothing */
         }
-    } else if (lead >= 0xF0 && lead <= 0xF4) {
+    } else if ((lead >= 0xF0u) && (lead <= 0xF4u)) {
         len = 4;
-        if (lead == 0xF0) {
+        if (lead == 0xF0u) {
             lo = 0x90;
-        } else if (lead == 0xF4) {
+        } else if (lead == 0xF4u) {
             hi = 0x8F;
+        } else {
+            /* every other case needs nothing */
         }
     } else {
         return 0; /* a continuation byte, C0, C1, or F5 and above */
@@ -115,7 +121,7 @@ static size_t scalar_utf8_valid(const unsigned char* p, size_t n) {
     while (i < n) {
         size_t len = sequence_length(p + i, n - i);
 
-        if (len == 0) {
+        if (len == 0u) {
             break;
         }
         i += len;
@@ -124,7 +130,8 @@ static size_t scalar_utf8_valid(const unsigned char* p, size_t n) {
 }
 
 static size_t scalar_count_byte(const unsigned char* p, size_t n, unsigned char c) {
-    size_t i, count = 0;
+    size_t i;
+    size_t count = 0;
 
     for (i = 0; i < n; ++i) {
         if (p[i] == c) {
@@ -139,10 +146,10 @@ static int scalar_digits8(const unsigned char* p, unsigned long* value) {
     int           i;
 
     for (i = 0; i < 8; ++i) {
-        if (p[i] < '0' || p[i] > '9') {
+        if ((p[i] < '0') || (p[i] > '9')) {
             return 0;
         }
-        v = v * 10UL + (unsigned long)(p[i] - '0');
+        v = (v * 10UL) + (unsigned long)(p[i] - '0');
     }
     *value = v;
     return 1;

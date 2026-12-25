@@ -29,13 +29,13 @@ size_t cf_text_seed(const void* where) {
     x ^= x >> 24;
     x *= 16777619u;
     x = (size_t)(cf_u32)(x ^ (x >> 16 >> 16));
-    return (x == 0) ? (size_t)2166136261u : x;
+    return (x == 0u) ? (size_t)2166136261u : x;
 }
 
 /* One step: what is read goes through both halves of the product, so that
    every bit of it reaches the low ones, which are a bucket's number. */
 static size_t hash_step(size_t h, size_t word) {
-    const unsigned half = (unsigned)sizeof h * 4u;
+    const unsigned half = ((unsigned)sizeof h) * 4u;
     size_t         x    = h ^ word;
 
     x = (x ^ (x >> half)) * (size_t)2654435761u;
@@ -54,7 +54,7 @@ static size_t hash_word(const char* s) {
 static size_t hash_half(const char* s) {
     size_t word = 0u;
 
-    (void)memcpy((void*)&word, (const void*)s, sizeof word / 2u);
+    (void)memcpy((void*)&word, (const void*)s, (sizeof(word) / 2u));
     return word;
 }
 
@@ -74,9 +74,9 @@ size_t cf_text_hash(size_t seed, const char* s, size_t n) {
             h = hash_step(h, hash_word(&s[i]));
         }
         word = hash_word(&s[n - sizeof word]);
-    } else if (n >= (sizeof word / 2u)) {
+    } else if (n >= (sizeof(word) / 2u)) {
         h    = hash_step(h, hash_half(s));
-        word = hash_half(&s[n - (sizeof word / 2u)]);
+        word = hash_half(&s[n - (sizeof(word) / 2u)]);
     } else {
         word = 0u;
         for (i = 0u; i < n; ++i) {

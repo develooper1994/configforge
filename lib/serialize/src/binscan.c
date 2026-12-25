@@ -99,7 +99,7 @@ cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit, const char
     if (n <= (cf_u64)(cfi_view_left(&s->v) / unit)) {
         return CF_TRUE;
     }
-    if (cfi_streamed(s->v.w)) {
+    if (cfi_streamed(s->v.w) != CF_FALSE) {
         cfi_view_fill(&s->v, (n <= (CF_U64_MAX / (cf_u64)unit)) ? (n * (cf_u64)unit)
                                                                 : CF_U64_MAX);
         if ((n <= (cf_u64)(cfi_view_left(&s->v) / unit)) ||
@@ -341,7 +341,7 @@ void cfi_seen_keep(const cfi_bin* s, cfi_seen* t, const char* p, size_t n) {
         t->lost = CF_TRUE;
         return;
     }
-    if (cfi_streamed(s->v.w)) {
+    if (cfi_streamed(s->v.w) != CF_FALSE) {
         if (n != 0u) {
             (void)memcpy(&t->pool.p[t->used], p, n);
         }
@@ -357,7 +357,7 @@ void cfi_seen_keep(const cfi_bin* s, cfi_seen* t, const char* p, size_t n) {
 void cfi_seen_get(const cfi_bin* s, const cfi_seen* t, size_t i, const char** p,
                   size_t* n) {
     *n = t->is[i].n;
-    if (cfi_streamed(s->v.w)) {
+    if (cfi_streamed(s->v.w) != CF_FALSE) {
         /* no pool before the first text */
         *p = (t->pool.p != NULL) ? &t->pool.p[t->is[i].at] : "";
     } else {
@@ -367,7 +367,7 @@ void cfi_seen_get(const cfi_bin* s, const cfi_seen* t, size_t i, const char** p,
 #endif
 
 cf_bool cfi_bin_end(cfi_bin* s) {
-    if (cfi_view_has(&s->v, 1u)) {
+    if (cfi_view_has(&s->v, 1u) != CF_FALSE) {
         return cfi_bin_fail(s, cfi_view_at(&s->v), CF_REASON_TRAILING,
                             "data after the document");
     }

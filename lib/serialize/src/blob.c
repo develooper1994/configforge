@@ -37,8 +37,8 @@ static size_t feed_mem_read(void* ctx, char* buf, size_t cap, cf_error* err) {
     size_t          k = (m->n < cap) ? m->n : cap;
 
     (void)err;
-    if (k > 0) {
-        memcpy(buf, m->p, k);
+    if (k > 0u) {
+        (void)memcpy(buf, m->p, k);
         m->p += k;
         m->n -= k;
     }
@@ -68,7 +68,7 @@ static size_t feed_file_read(void* ctx, char* buf, size_t cap, cf_error* err) {
         return (size_t)-1;
     }
     got = fread(buf, 1, cap, f);
-    if (got == 0 && ferror(f)) {
+    if ((got == 0u) && ferror(f)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                            "error while reading the feed");
         return (size_t)-1;
@@ -126,19 +126,19 @@ void cfi_feed_close(cf_feed* f) {
 #endif
 
 size_t cf_blob_skip_bom(const cf_blob* b) {
-    if (b != NULL && b->n >= 3 && (unsigned char)b->p[0] == 0xEFu &&
-        (unsigned char)b->p[1] == 0xBBu && (unsigned char)b->p[2] == 0xBFu) {
+    if ((b != NULL) && (b->n >= 3u) && ((unsigned char)b->p[0] == 0xEFu) &&
+        ((unsigned char)b->p[1] == 0xBBu) && ((unsigned char)b->p[2] == 0xBFu)) {
         return 3;
     }
     return 0;
 }
 
 cf_bool cf_text_is_utf8(const char* p, size_t n) {
-    return cf_text_utf8_valid(p, n) == n ? CF_TRUE : CF_FALSE;
+    return (cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
 }
 
 cf_arena* cf_blob_arena(cf_arena* ar) {
-    if (ar == NULL || cf_arena_is_fixed(ar)) {
+    if ((ar == NULL) || cf_arena_is_fixed(ar)) {
         return ar;
     }
     return cf_arena_new(cf_arena_allocator(ar), 0);
@@ -147,7 +147,7 @@ cf_arena* cf_blob_arena(cf_arena* ar) {
 /* public signature */
 /* cppcheck-suppress constParameterPointer */
 void cf_blob_arena_done(cf_arena* bytes, cf_arena* ar) {
-    if (bytes != NULL && bytes != ar) {
+    if ((bytes != NULL) && (bytes != ar)) {
         cf_arena_free(bytes); /* which zeroes first: a file may hold a secret */
     }
 }
@@ -174,7 +174,7 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
     size_t cap = 0;
     size_t len = 0;
 
-    if (b == NULL || ar == NULL || path == NULL) {
+    if ((b == NULL) || (ar == NULL) || (path == NULL)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, path, "no path given");
     }
     /* A build with no files says so, as a capability it lacks (D-220). */
@@ -212,7 +212,7 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
     }
     clearerr(f);
     buf = (char*)cf_arena_alloc(ar, cap);
-    if (buf == NULL && cap != CF_BLOB_FIRST_CAP) {
+    if ((buf == NULL) && (cap != CF_BLOB_FIRST_CAP)) {
         cap = CF_BLOB_FIRST_CAP; /* the prediction did not fit; the loop still can */
         buf = (char*)cf_arena_alloc(ar, cap);
     }
@@ -221,21 +221,21 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
     }
     for (;;) {
-        size_t got = fread(buf + len, 1, cap - len - 1, f);
+        size_t got = fread(buf + len, 1, cap - len - 1u, f);
         len += got;
-        if (got == 0) {
+        if (got == 0u) {
             break;
         }
-        if (len + 1 >= cap) {
+        if ((len + 1u) >= cap) {
             char*  nb;
-            size_t ncap = cap * 2;
+            size_t ncap = cap * 2u;
             nb          = (char*)cf_arena_alloc(ar, ncap);
             if (nb == NULL) {
                 (void)fclose(f);
                 return cf_error_set(err, CF_E_MEMORY, NULL, path,
                                     "'%s' is larger than the arena", path);
             }
-            memcpy(nb, buf, len);
+            (void)memcpy(nb, buf, len);
             buf = nb;
             cap = ncap;
         }
@@ -281,7 +281,7 @@ void cf_sink_write(cf_sink* s, const char* p, size_t n) {
     if (s->buf != NULL) {
         size_t i;
         for (i = 0; i < n; ++i) {
-            if (s->len + i + 1 < s->cap) {
+            if ((s->len + i + 1u) < s->cap) {
                 s->buf[s->len + i] = p[i];
             }
         }
@@ -290,10 +290,10 @@ void cf_sink_write(cf_sink* s, const char* p, size_t n) {
 }
 
 void cf_sink_putc(cf_sink* s, char c) {
-    if (s->buf != NULL && s->len + 1 < s->cap) {
+    if ((s->buf != NULL) && ((s->len + 1u) < s->cap)) {
         s->buf[s->len] = c;
     }
-    s->len += 1;
+    s->len += 1u;
 }
 
 void cf_sink_puts(cf_sink* s, const char* z) {
@@ -317,19 +317,19 @@ void cf_sink_fmt(cf_sink* s, const char* fmt, ...) {
         /* Longer than the scratch buffer. Writing the truncation
            silently would corrupt a document; the length still
            accumulates so the overflow is visible. */
-        cf_sink_write(s, tmp, sizeof tmp - 1);
-        s->len += n - (sizeof tmp - 1);
+        cf_sink_write(s, tmp, sizeof tmp - 1u);
+        s->len += n - (sizeof tmp - 1u);
     }
 }
 
 void cf_sink_terminate(cf_sink* s) {
-    if (s->buf != NULL && s->cap > 0) {
-        s->buf[(s->len < s->cap) ? s->len : s->cap - 1] = '\0';
+    if ((s->buf != NULL) && (s->cap > 0u)) {
+        s->buf[(s->len < s->cap) ? s->len : (s->cap - 1u)] = '\0';
     }
 }
 
 cf_bool cf_sink_overflowed(const cf_sink* s) {
-    return (s->buf != NULL && s->len + 1 > s->cap) ? CF_TRUE : CF_FALSE;
+    return ((s->buf != NULL) && ((s->len + 1u) > s->cap)) ? CF_TRUE : CF_FALSE;
 }
 
 /* What JSON escapes, as data (D-102): the quote and the backslash, the
@@ -432,10 +432,10 @@ static const char* literal_digits(cf_sink* out, const char* p, const char* end,
     cf_bool wrote = CF_FALSE;
 
     *any = CF_FALSE;
-    while (p < end && (cf_is_digit((unsigned char)*p) || (*any && *p == '_'))) {
+    while ((p < end) && (cf_is_digit((unsigned char)*p) || (*any && (*p == '_')))) {
         if (*p != '_') {
             *any = CF_TRUE;
-            if (!strip || wrote || *p != '0') {
+            if (!strip || wrote || (*p != '0')) {
                 if (out != NULL) {
                     cf_sink_putc(out, *p);
                 }
@@ -444,7 +444,7 @@ static const char* literal_digits(cf_sink* out, const char* p, const char* end,
         }
         ++p;
     }
-    if (!wrote && out != NULL) {
+    if (!wrote && (out != NULL)) {
         cf_sink_putc(out, '0');
     }
     return p;
@@ -455,14 +455,14 @@ static cf_bool literal_pass(cf_sink* out, const char* p, const char* end) {
     cf_bool whole = CF_FALSE;
     cf_bool part  = CF_FALSE;
 
-    if (p < end && (*p == '+' || *p == '-')) {
-        if (*p == '-' && out != NULL) {
+    if ((p < end) && ((*p == '+') || (*p == '-'))) {
+        if ((*p == '-') && (out != NULL)) {
             cf_sink_putc(out, '-');
         }
         ++p;
     }
     p = literal_digits(out, p, end, CF_TRUE, &whole);
-    if (p < end && *p == '.') {
+    if ((p < end) && (*p == '.')) {
         if (out != NULL) {
             cf_sink_putc(out, '.');
         }
@@ -471,12 +471,12 @@ static cf_bool literal_pass(cf_sink* out, const char* p, const char* end) {
     if (!whole && !part) {
         return CF_FALSE;
     }
-    if (p < end && (*p == 'e' || *p == 'E')) {
+    if ((p < end) && ((*p == 'e') || (*p == 'E'))) {
         if (out != NULL) {
             cf_sink_putc(out, 'e');
         }
         ++p;
-        if (p < end && (*p == '+' || *p == '-')) {
+        if ((p < end) && ((*p == '+') || (*p == '-'))) {
             if (out != NULL) {
                 cf_sink_putc(out, *p);
             }
@@ -522,16 +522,16 @@ void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra) {
 size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap) {
     size_t n;
 
-    if (at == NULL || at->file == NULL) {
-        if (buf != NULL && cap > 0) {
+    if ((at == NULL) || (at->file == NULL)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
     }
-    if (at->line == 0) {
+    if (at->line == 0u) {
         return cf_fmt(buf, cap, "%s", at->file);
     }
-    if (at->col == 0) { /* a reader that does not count columns */
+    if (at->col == 0u) { /* a reader that does not count columns */
         return cf_fmt(buf, cap, "%s:%u", at->file, at->line);
     }
     /* Every value of a file gets its place, so where there is room it is

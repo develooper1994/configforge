@@ -26,13 +26,13 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
         *cp = u[0];
         return 1;
     }
-    if (u[0] >= 0xC2u && u[0] <= 0xDFu) {
+    if ((u[0] >= 0xC2u) && (u[0] <= 0xDFu)) {
         k = 2;
         v = u[0] & 0x1Fu;
-    } else if (u[0] >= 0xE0u && u[0] <= 0xEFu) {
+    } else if ((u[0] >= 0xE0u) && (u[0] <= 0xEFu)) {
         k = 3;
         v = u[0] & 0x0Fu;
-    } else if (u[0] >= 0xF0u && u[0] <= 0xF4u) {
+    } else if ((u[0] >= 0xF0u) && (u[0] <= 0xF4u)) {
         k = 4;
         v = u[0] & 0x07u;
     } else {
@@ -47,8 +47,9 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
         }
         v = (v << 6) | (cf_u32)(u[i] & 0x3Fu);
     }
-    if ((k == 3 && v < 0x800u) || (k == 4 && (v < 0x10000u || v > 0x10FFFFu)) ||
-        (v >= 0xD800u && v <= 0xDFFFu)) {
+    if (((k == 3u) && (v < 0x800u)) ||
+        ((k == 4u) && ((v < 0x10000u) || (v > 0x10FFFFu))) ||
+        ((v >= 0xD800u) && (v <= 0xDFFFu))) {
         return 0;
     }
     *cp = v;

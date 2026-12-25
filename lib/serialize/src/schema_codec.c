@@ -47,7 +47,7 @@ void* cfi_schema_room(cfi_bin* s, void* old, unsigned n, unsigned* cap, size_t e
     if (n < *cap) {
         return old;
     }
-    if (n > ((unsigned)UINT_MAX / 4u)) {
+    if (n > ((unsigned)(UINT_MAX) / 4u)) {
         (void)cfi_bin_fail(s, 0u, CF_REASON_BUDGET,
                            "a message of more fields than can be counted");
         return NULL;
@@ -127,7 +127,7 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
     switch (s->kind) {
     case CF_SCHEMA_PROTOBUF:
 #if CF_WITH_PROTOBUF
-        if (cfi_protobuf_check(s, err)) {
+        if (cfi_protobuf_check(s, err) != CF_FALSE) {
             reader = cfi_protobuf_decode;
         }
 #else
@@ -137,7 +137,7 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
     case CF_SCHEMA_THRIFT_BINARY:
     case CF_SCHEMA_THRIFT_COMPACT:
 #if CF_WITH_THRIFT
-        if (cfi_thrift_check(s, err)) {
+        if (cfi_thrift_check(s, err) != CF_FALSE) {
             reader = cfi_thrift_decode;
         }
 #else
@@ -146,7 +146,7 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
         break;
     case CF_SCHEMA_FLATBUFFERS:
 #if CF_WITH_FLATBUFFERS
-        if (cfi_flatbuffers_check(s, err)) {
+        if (cfi_flatbuffers_check(s, err) != CF_FALSE) {
             reader = cfi_flatbuffers_decode;
         }
 #else
@@ -156,7 +156,7 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
     case CF_SCHEMA_CAPNP:
     case CF_SCHEMA_CAPNP_PACKED:
 #if CF_WITH_CAPNP
-        if (cfi_capnp_check(s, err)) {
+        if (cfi_capnp_check(s, err) != CF_FALSE) {
             reader = cfi_capnp_decode;
         }
 #else

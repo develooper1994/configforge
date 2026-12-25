@@ -18,5 +18,5 @@ const char* cf_serialize_version(void) {
 }
 
 int cf_serialize_version_number(void) {
-    return CF_SERIALIZE_VERSION_NUMBER;
+    return (CF_SERIALIZE_VERSION_NUMBER);
 }
