@@ -444,7 +444,7 @@ static size_t elements_of(const cf_keyspace* ks, const cf_entry* length, cf_u64 
     const cf_entry* last  = NULL;
     const cf_entry* e     = cf_ks_at(ks, k);
 
-    while (shares(e, length->key, n)) {
+    while (shares(e, length->key, n) != CF_FALSE) {
         const size_t to = segment_end(e->key, e->keylen, n);
 
         if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
@@ -724,7 +724,7 @@ void cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* name
             size_t       k = cf_ks_lower_bound(ks, length->key, n);
             cf_entry*    e = cf_ks_at_mut(ks, k);
 
-            while (shares(e, length->key, n)) {
+            while (shares(e, length->key, n) != CF_FALSE) {
                 if ((e->keylen > n) && cf_is_digit((unsigned char)e->key[n])) {
                     drop_others(ks, ds, e, length->selected, names);
                 }
