@@ -379,7 +379,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-67
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (2fbd4274)
 * **decided**:
   * D-304: a null says nothing; `CF_NULLABLE`, and no flag for a table.
 * **files**: `lib/config/src/core/validate.c`, `lib/config/src/core/members.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`, `tools/gen/contract.c`; last the pages.
