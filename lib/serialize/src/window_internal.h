@@ -108,7 +108,7 @@ CF_INLINE size_t cfi_text_offset(const cfi_text* t, const char* at) {
 }
 
 CF_INLINE unsigned int cfi_text_col(const cfi_text* t, const char* at) {
-    const unsigned int col = cf_text_track_col(&t->tr, at);
+    const unsigned int col = (unsigned int)(at - t->tr.line_start) + 1u;
 
     return (t->tr.line == t->cut_line) ? (col + t->cut_col) : col;
 }

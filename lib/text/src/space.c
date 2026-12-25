@@ -5,8 +5,9 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_port.h"
 
+#include "word.h"
+
 #include <stddef.h>
-#include <string.h>
 
 size_t cf_text_break(unsigned rule, const char* p, const char* end) {
     if ((p == end) || (rule == CF_NL_NONE)) {
@@ -130,40 +131,26 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
     return CF_SKIP_UNCLOSED;
 }
 
-#if defined(__GNUC__) && defined(__BYTE_ORDER__) &&                                    \
-    (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) && defined(__SIZEOF_LONG_LONG__) &&    \
-    (__SIZEOF_LONG_LONG__ == 8)
-#define SPACE_WORDS 1
-#define SPACE_ALL(b)                                                                   \
-    (((((cf_u64)0x01010101u) << 32) | (cf_u64)0x01010101u) * (cf_u64)(b))
-#define SPACE_LOW SPACE_ALL(0x7Fu)
-
-/* The top bit of each byte of w that is not b. */
-CF_INLINE cf_u64 space_not(cf_u64 w, cf_u64 b) {
-    const cf_u64 x = w ^ b;
-
-    return (((x & SPACE_LOW) + SPACE_LOW) | x) & SPACE_ALL(0x80u);
-}
-
+#if WORD_FIRST
 /* Past the spaces, tabs and line feeds at p, eight at a time and the lines counted:
    simdjson's classes of bytes, in a word for a vector. Up to seven are left. */
 static const char* space_words(cf_text_track* t, const char* p, const char* end) {
     while ((size_t)(end - p) >= sizeof(cf_u64)) {
-        cf_u64 w;
-        cf_u64 other;
-        cf_u64 lines;
-        size_t n = sizeof w;
+        const cf_u64 w = word_load(p);
+        cf_u64       other;
+        cf_u64       lines;
+        size_t       n = sizeof w;
 
-        (void)memcpy(&w, p, sizeof w);
-        lines = space_not(w, SPACE_ALL(0x0Au));
-        other = space_not(w, SPACE_ALL(0x20u)) & space_not(w, SPACE_ALL(0x09u)) & lines;
-        lines ^= SPACE_ALL(0x80u);
+        lines = word_nonzero(w ^ WORD_ALL(0x0Au)) & WORD_TOP;
+        other = word_nonzero(w ^ WORD_ALL(0x20u)) & word_nonzero(w ^ WORD_ALL(0x09u)) &
+                lines;
+        lines ^= WORD_ALL(0x80u);
         if (other != (cf_u64)0) {
-            n = (size_t)__builtin_ctzll(other) / 8u;
+            n = word_first(other);
             lines &= (other & ((cf_u64)0 - other)) - (cf_u64)1;
         }
         if (lines != (cf_u64)0) {
-            t->line += (unsigned)(((lines >> 7) * SPACE_ALL(1u)) >> 56);
+            t->line += (unsigned)(((lines >> 7) * WORD_ALL(1u)) >> 56);
             t->line_start = &p[8 - (__builtin_clzll(lines) / 8)];
         }
         p += n;
@@ -173,15 +160,13 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
     }
     return p;
 }
-#else
-#define SPACE_WORDS 0
 #endif
 
 int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                  const char* end, const char** bad) {
     const char* p = *pp;
 
-#if SPACE_WORDS
+#if WORD_FIRST
     /* Where two bytes in a row are white space, more are likely. */
     if ((sy->rule != CF_NL_NONE) && ((end - p) >= 2) &&
         ((unsigned char)p[0] <= 0x20u) && ((unsigned char)p[1] <= 0x20u)) {

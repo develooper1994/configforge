@@ -9,8 +9,9 @@
 
 #include "configforge/cf_port.h"
 
+#include "word.h"
+
 #include <stddef.h>
-#include <string.h>
 
 size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     const unsigned char* u;
@@ -56,29 +57,26 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     return k;
 }
 
-/* Eight bytes as they lie: only their top bits are asked for, all at once, so the
-   byte order means nothing. */
-#define UTF8_WORD ((size_t)8u)
-#define UTF8_TOP ((((cf_u64)0x80808080u) << 32) | (cf_u64)0x80808080u)
-
-static cf_u64 utf8_load(const char* p) {
-    cf_u64 w;
-
-    (void)memcpy((void*)&w, (const void*)p, sizeof w);
-    return w;
-}
-
 /* The bytes below 0x80 that begin at p, two words at a time while they last:
    most documents are nothing else. */
 static size_t utf8_ascii(const char* p, size_t n) {
     size_t i = 0u;
 
-    while (((n - i) >= (2u * UTF8_WORD)) &&
-           (((utf8_load(&p[i]) | utf8_load(&p[i + UTF8_WORD])) & UTF8_TOP) == 0u)) {
-        i += 2u * UTF8_WORD;
+    while (((n - i) >= (2u * WORD_BYTES)) &&
+           (((word_load(&p[i]) | word_load(&p[i + WORD_BYTES])) & WORD_TOP) == 0u)) {
+        i += 2u * WORD_BYTES;
     }
-    while (((n - i) >= UTF8_WORD) && ((utf8_load(&p[i]) & UTF8_TOP) == 0u)) {
-        i += UTF8_WORD;
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 high = word_load(&p[i]) & WORD_TOP;
+
+        if (high != (cf_u64)0) {
+#if WORD_FIRST
+            return i + word_first(high);
+#else
+            break;
+#endif
+        }
+        i += WORD_BYTES;
     }
     while ((i < n) && ((unsigned char)p[i] < 0x80u)) {
         ++i;
@@ -166,7 +164,7 @@ static size_t utf8_blocks(const char* p, size_t n) {
         state &= 0x3Fu;
         if (state == UTF8_BETWEEN) {
             good = i;
-            if (((n - i) >= UTF8_WORD) && ((utf8_load(&p[i]) & UTF8_TOP) == 0u)) {
+            if (((n - i) >= WORD_BYTES) && ((word_load(&p[i]) & WORD_TOP) == 0u)) {
                 break;
             }
         } else if (state == 0u) {

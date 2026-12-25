@@ -3,44 +3,35 @@
  * time: strings are most of a document, and most of a string is this.
  */
 
-#include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
 
-#include <string.h>
+#include "configforge/cf_port.h"
 
-/* The byte b in each of a word's eight. */
-#define PLAIN_WORD 8u
-#define PLAIN_ALL(b)                                                                   \
-    (((((cf_u64)0x01010101u) << 32) | (cf_u64)0x01010101u) * (cf_u64)(b))
-#define PLAIN_LOW PLAIN_ALL(0x7Fu)
-#define PLAIN_TOP PLAIN_ALL(0x80u)
+#include "word.h"
 
-/* The top bit of each byte that is not zero. No byte carries into the next,
-   so the answer is exact and does not hang on the byte order. */
-static cf_u64 plain_nonzero(cf_u64 w) {
-    return ((w & PLAIN_LOW) + PLAIN_LOW) | w;
-}
-
-static cf_u64 plain_load(const char* p) {
-    cf_u64 w;
-
-    (void)memcpy((void*)&w, (const void*)p, sizeof w);
-    return w;
-}
+#include <stddef.h>
 
 /* The top bit of each byte that a string takes as it is, high ones too. */
 static cf_u64 plain_bytes(cf_u64 w, cf_u64 quotes) {
-    return (((w & PLAIN_LOW) + PLAIN_ALL(0x60u)) | w) & plain_nonzero(w ^ quotes) &
-           plain_nonzero(w ^ PLAIN_ALL(0x5Cu)) & plain_nonzero(w ^ PLAIN_ALL(0x7Fu));
+    return (((w & WORD_LOW) + WORD_ALL(0x60u)) | w) & word_nonzero(w ^ quotes) &
+           word_nonzero(w ^ WORD_ALL(0x5Cu)) & word_nonzero(w ^ WORD_ALL(0x7Fu));
 }
 
 size_t cf_text_plain(const char* p, size_t n, char quote) {
-    const cf_u64 quotes = PLAIN_ALL((unsigned char)quote);
+    const cf_u64 quotes = WORD_ALL((unsigned char)quote);
     size_t       i      = 0u;
 
-    while (((n - i) >= PLAIN_WORD) &&
-           ((plain_bytes(plain_load(&p[i]), quotes) & PLAIN_TOP) == PLAIN_TOP)) {
-        i += PLAIN_WORD;
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 stop = ~plain_bytes(word_load(&p[i]), quotes) & WORD_TOP;
+
+        if (stop != (cf_u64)0) {
+#if WORD_FIRST
+            return i + word_first(stop);
+#else
+            break;
+#endif
+        }
+        i += WORD_BYTES;
     }
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && (p[i] != quote) &&
            (p[i] != '\\') && (p[i] != '\x7F')) {
@@ -50,16 +41,22 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
 }
 
 size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
-    const cf_u64 quotes = PLAIN_ALL((unsigned char)quote);
+    const cf_u64 quotes = WORD_ALL((unsigned char)quote);
     size_t       i      = 0u;
 
-    while ((n - i) >= PLAIN_WORD) {
-        const cf_u64 w = plain_load(&p[i]);
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 w = word_load(&p[i]);
 
-        if ((plain_bytes(w, quotes) & ~w & PLAIN_TOP) != PLAIN_TOP) {
+        const cf_u64 stop = ~(plain_bytes(w, quotes) & ~w) & WORD_TOP;
+
+        if (stop != (cf_u64)0) {
+#if WORD_FIRST
+            return i + word_first(stop);
+#else
             break;
+#endif
         }
-        i += PLAIN_WORD;
+        i += WORD_BYTES;
     }
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && ((unsigned char)p[i] < 0x7Fu) &&
            (p[i] != quote) && (p[i] != '\\')) {

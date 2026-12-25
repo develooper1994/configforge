@@ -2241,14 +2241,14 @@
 - #define CF_F64_DIGITS 63
 - #define CF_F64_UNDERFLOW 95
 - #define CF_F64_OVERFLOW 96
-- enum cf_scalar_kind 123-128
-- #define CF_UNIT_BASE_DEFAULT 155
-- #define CF_UNIT_BASE_S 156
-- #define CF_UNIT_BASE_US 157
-- struct cf_unit_options 159-167
-- struct cf_unit 173-186
-- struct cf_unit_term 211-214
-- struct cf_unit_table 216-228
+- enum cf_scalar_kind 128-133
+- #define CF_UNIT_BASE_DEFAULT 160
+- #define CF_UNIT_BASE_S 161
+- #define CF_UNIT_BASE_US 162
+- struct cf_unit_options 164-172
+- struct cf_unit 178-191
+- struct cf_unit_term 216-219
+- struct cf_unit_table 221-233
 `lib/numeric/src/numeric.c`
 - cf_text_to_u64 29-56
 - cf_text_to_i64 58-101
@@ -2284,50 +2284,57 @@
 - cf_text_reaches 882-916
 - struct cf_long_text 920-924
 - cf_slow_path 929-1003
-- big_read 1007-1032
-- cf_text_to_f64 1046-1048
-- cf_text_to_f64_flags 1050-1217
-- cf_f64_bits 1222-1226
-- cf_f64_from_bits 1228-1232
-- cf_f64_from_f16_bits 1237-1252
-- cf_f64_from_f32_bits 1254-1269
-- cf_looks_real 1282-1330
-- cf_has_leading_zero 1334-1357
-- cf_infer_scalar 1359-1381
-- struct ubig 1398-1400
-- ubig_zero 1402-1408
-- ubig_muladd 1411-1422
-- ubig_add 1424-1435
-- ubig_mul64 1438-1452
-- ubig_divmod 1455-1466
-- ubig_to_i64 1468-1483
-- struct unit_num 1499-1504
-- unit_digit 1506-1508
-- unit_push 1510-1522
-- unit_number 1525-1568
-- unit_add 1572-1591
-- unit_finish 1594-1599
-- unit_refuse 1601-1606
-- unit_failed 1608-1613
-- unit_is_bare 1616-1629
-- unit_find 1631-1642
-- cf_unit_table_read 1648-1705
-- cf_unit_options_init 1711-1720
-- cf_unit_parse 1722-1731
-- cf_unit_format 1733-1741
-- unit_put_num 1747-1764
-- unit_put_str 1766-1771
-- unit_hand_over 1773-1780
-- unit_put_negative 1783-1787
-- duration_base 1821-1838
-- iso_designator 1842-1885
-- duration_iso 1890-1941
-- duration_parse 1943-1968
-- duration_format 1984-2017
-- size_parse 2049-2068
-- size_format 2078-2098
-- cf_unit_duration_get 2118-2120
-- cf_unit_size_get 2122-2124
+- struct f64_wide 1026-1029
+- f64_mul 1102-1121
+- f64_mul_wide 1124-1131
+- f64_zeros 1134-1149
+- f64_normal 1151-1157
+- f64_product 1161-1217
+- big_read 1224-1249
+- cf_f64_from_decimal 1263-1285
+- cf_text_to_f64 1287-1289
+- cf_text_to_f64_flags 1291-1475
+- cf_f64_bits 1480-1484
+- cf_f64_from_bits 1486-1490
+- cf_f64_from_f16_bits 1495-1510
+- cf_f64_from_f32_bits 1512-1527
+- cf_looks_real 1540-1588
+- cf_has_leading_zero 1592-1615
+- cf_infer_scalar 1617-1639
+- struct ubig 1656-1658
+- ubig_zero 1660-1666
+- ubig_muladd 1669-1680
+- ubig_add 1682-1693
+- ubig_mul64 1696-1710
+- ubig_divmod 1713-1724
+- ubig_to_i64 1726-1741
+- struct unit_num 1757-1762
+- unit_digit 1764-1766
+- unit_push 1768-1780
+- unit_number 1783-1826
+- unit_add 1830-1849
+- unit_finish 1852-1857
+- unit_refuse 1859-1864
+- unit_failed 1866-1871
+- unit_is_bare 1874-1887
+- unit_find 1889-1900
+- cf_unit_table_read 1906-1963
+- cf_unit_options_init 1969-1978
+- cf_unit_parse 1980-1989
+- cf_unit_format 1991-1999
+- unit_put_num 2005-2022
+- unit_put_str 2024-2029
+- unit_hand_over 2031-2038
+- unit_put_negative 2041-2045
+- duration_base 2079-2096
+- iso_designator 2100-2143
+- duration_iso 2148-2199
+- duration_parse 2201-2226
+- duration_format 2242-2275
+- size_parse 2307-2326
+- size_format 2336-2356
+- cf_unit_duration_get 2376-2378
+- cf_unit_size_get 2380-2382
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
@@ -3688,54 +3695,62 @@
 - struct js_scan 57-73
 - js_loc 78-82
 - js_fail 84-91
-- js_space 94-106
-- js_too_long 113-115
-- js_put 117-127
-- js_put_cp 129-134
-- js_escape 154-199
-- js_string 204-280
-- js5_is_id 285-294
-- js5_name 302-347
-- js_number_value 354-395
-- js_number 397-452
-- js5_hex 456-500
-- js5_number 506-571
-- js_string_ends 585-628
-- js_word_ends 633-658
-- js_hold 661-675
-- js_between 680-716
-- js_member_name 722-757
-- js_name_lies 762-782
-- js_kept 785-790
-- js_object 792-845
-- js_array 847-874
-- js_text_scalar 876-889
-- js_text_insitu 896-906
-- js_text 910-963
-- js_value 965-1042
-- js_start 1044-1053
-- js_top 1056-1072
-- js_bottom 1075-1082
-- js_document 1085-1089
-- js_decode 1091-1107
-- js_decode_feed 1111-1129
-- json_decode_stream 1131-1135
-- json5_decode_stream 1137-1141
-- json_decode 1149-1156
-- cfi_json_projection_probe 1159-1165
-- json5_decode 1168-1175
-- cfi_json_decode_insitu 1178-1189
-- js_lazy_scan 1198-1206
-- js_lazy_string 1210-1258
-- js_lazy_word 1261-1267
-- js_lazy_name 1270-1292
-- js_lazy_walk 1296-1361
-- cfi_json_lazy_index 1363-1369
-- cfi_json_lazy_name 1371-1386
-- js_lazy_same 1389-1395
-- cfi_json_lazy_named 1397-1451
-- js_lazy_read 1454-1496
-- cfi_json_lazy_value 1498-1515
+- js_space 94-117
+- js_too_long 124-126
+- js_put 128-138
+- js_put_cp 140-146
+- js_letter 174-178
+- js_hex4 183-197
+- js_escapes 203-243
+- js_escape 246-291
+- js_string_in 298-382
+- js_string 384-386
+- js5_is_id 391-400
+- js5_name 408-453
+- js_number_value 460-501
+- js_digits 504-519
+- js_number 523-592
+- js5_hex 596-640
+- js5_number 646-711
+- js_string_ends 726-769
+- js_word_ends 774-799
+- js_hold 802-816
+- js_solid 819-823
+- js_comma 828-853
+- js_between 858-897
+- js_member_name 903-938
+- js_name_lies 943-963
+- js_kept 966-971
+- js_object 973-1026
+- js_array 1028-1055
+- js_text_scalar 1057-1070
+- js_text_insitu 1077-1087
+- js_text 1092-1152
+- js_value 1154-1156
+- js_value_at 1159-1233
+- js_start 1235-1244
+- js_top 1247-1263
+- js_bottom 1266-1273
+- js_document 1276-1280
+- js_decode 1282-1298
+- js_decode_feed 1302-1320
+- json_decode_stream 1322-1326
+- json5_decode_stream 1328-1332
+- json_decode 1340-1347
+- cfi_json_projection_probe 1350-1356
+- json5_decode 1359-1366
+- cfi_json_decode_insitu 1369-1380
+- js_lazy_scan 1389-1397
+- js_lazy_string 1401-1449
+- js_lazy_word 1452-1458
+- js_lazy_name 1461-1483
+- js_lazy_walk 1487-1552
+- cfi_json_lazy_index 1554-1560
+- cfi_json_lazy_name 1562-1577
+- js_lazy_same 1580-1586
+- cfi_json_lazy_named 1588-1642
+- js_lazy_read 1645-1687
+- cfi_json_lazy_value 1689-1706
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -4838,11 +4853,9 @@
 `lib/text/src/place.c`
 - cf_text_place 16-46
 `lib/text/src/plain.c`
-- plain_nonzero 20-22
-- plain_load 24-29
-- plain_bytes 32-35
-- cf_text_plain 37-50
-- cf_text_plain_ascii 52-69
+- plain_bytes 15-18
+- cf_text_plain 20-41
+- cf_text_plain_ascii 43-66
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -4886,25 +4899,30 @@
 - cf_regex_compile 851-857
 - cf_regex_match 859-867
 `lib/text/src/space.c`
-- cf_text_break 10-29
-- cf_text_eol 31-36
-- cf_text_blanks 38-47
-- cf_text_trim 49-58
-- cf_text_is_ecma_space 60-67
-- cf_text_comment 69-106
-- text_block_comment 109-130
-- cf_text_skip 132-190
+- cf_text_break 12-31
+- cf_text_eol 33-38
+- cf_text_blanks 40-49
+- cf_text_trim 51-60
+- cf_text_is_ecma_space 62-69
+- cf_text_comment 71-108
+- text_block_comment 111-132
+- space_words 137-162
+- cf_text_skip 165-230
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
 - cf_text_track_col 17-19
 `lib/text/src/utf8.c`
-- cf_text_utf8_decode 15-57
-- utf8_load 64-69
-- utf8_ascii 73-87
-- utf8_length 91-119
-- cf_text_utf8_valid 121-133
-- cf_text_utf8_encode 135-156
+- cf_text_utf8_decode 16-58
+- utf8_ascii 62-85
+- utf8_length 89-117
+- utf8_blocks 148-177
+- cf_text_utf8_valid 179-196
+- cf_text_utf8_encode 198-219
+`lib/text/src/word.h`
+- word_first 30-32
+- word_load 37-42
+- word_nonzero 46-48
 `tools/args.c`
 - args_utf8 18-48
 - wmain 52-66

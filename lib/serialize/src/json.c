@@ -711,6 +711,7 @@ static cf_bool js5_number(js_scan* s, cf_value* v, cf_bool* textual) {
 }
 
 static cf_bool js_value(js_scan* s, const char* name, size_t nlen);
+static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen);
 
 enum {
     JS_IN_ESC    = 1u,
@@ -814,12 +815,52 @@ static cf_bool js_hold(js_scan* s) {
     return cfi_text_hold(&s->t, s->out, js_word_ends, 0u, s->err);
 }
 
+/* Whether c begins neither white space nor a comment, in JSON or in JSON5. */
+CF_INLINE cf_bool js_solid(char c) {
+    return (((unsigned char)(c - '!') < (unsigned char)('~' - '!')) && (c != '/'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* What stands between two members most often, a comma and then nothing, a space, or a
+   line feed and its indentation, in the order yyjson tries it: CF_FALSE, and the
+   cursor where it was, for anything else. */
+CF_INLINE cf_bool js_comma(js_scan* s, char close) {
+    const char* const soft = s->t.soft;
+    const char*       p    = s->t.p;
+    const char*       line = NULL;
+
+    if (((p + 2) >= soft) || (*p != ',')) {
+        return CF_FALSE;
+    }
+    ++p;
+    if (*p == '\n') {
+        ++p;
+        line = p;
+    }
+    while ((p < soft) && (*p == ' ')) {
+        ++p;
+    }
+    if ((p >= soft) || (js_solid(*p) == CF_FALSE) || (*p == close)) {
+        return CF_FALSE;
+    }
+    if (line != NULL) {
+        s->t.tr.line_start = line;
+        ++s->t.tr.line;
+    }
+    s->t.p = p;
+    return CF_TRUE;
+}
+
 /* Before a member or an element: past white space and the comma that
    separates them, with *done set where the container closes. JSON5
    allows a comma before the close. */
 static cf_bool js_between(js_scan* s, cf_bool* first, char close, const char* unclosed,
                           const char* expected, cf_bool* done) {
     *done = CF_FALSE;
+    if ((*first == CF_FALSE) && js_comma(s, close)) {
+        return CF_TRUE;
+    }
     if (!js_space(s)) {
         return CF_FALSE;
     }
@@ -1003,7 +1044,7 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
         if (done != CF_FALSE) {
             break;
         }
-        if (!js_value(s, NULL, 0)) {
+        if (!js_value_at(s, NULL, 0)) {
             return CF_FALSE;
         }
     }
@@ -1111,14 +1152,16 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
 }
 
 static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
+    return js_space(s) ? js_value_at(s, name, nlen) : CF_FALSE;
+}
+
+/* The value at the cursor, which is past the white space before it. */
+static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
     cf_value    v;
     cf_loc      at;
     const char* start;
     cf_bool     textual = CF_FALSE;
 
-    if (!js_space(s)) {
-        return CF_FALSE;
-    }
     if (s->t.p >= s->t.end) {
         return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
     }
