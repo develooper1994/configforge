@@ -39,10 +39,17 @@ enum {
     /* Of a list: no value is in it twice (2.8, D-289). */
     CF_UNIQUE = 1u << 5,
 
+    /* Of a text, or of a list of them: a path that a file gives as a relative one is
+       relative to the directory of that file, and is read with it in front: "data" in
+       conf/app.toml is conf/data (2.9, D-294). An absolute path, an empty text, and a
+       value of any other source or of the definition are as they are. References and
+       the rules of the definition come first. */
+    CF_FILE_RELATIVE = 1u << 6,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
-                   CF_RESTART | CF_UNIQUE
+                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE
 };
 
 typedef enum cf_on_invalid {

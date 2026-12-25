@@ -44,6 +44,9 @@ public enum DefineFlags : uint
 
     /// <summary>Of a list: no value is in it twice.</summary>
     Unique = 1u << 5,
+
+    /// <summary>A relative path in a file is relative to that file.</summary>
+    FileRelative = 1u << 6,
 }
 
 /// <summary>A file source's flags.</summary>

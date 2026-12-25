@@ -503,8 +503,8 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
                                         "default",   "deprecated", "writeOnly",
                                         "x-sources", "x-env",      NULL};
     static const char* const k_str[] = {
-        "type",    "minLength",  "maxLength", "enum",      "const",
-        "default", "deprecated", "writeOnly", "x-sources", "x-env",
+        "type",       "minLength", "maxLength", "enum",  "const",           "default",
+        "deprecated", "writeOnly", "x-sources", "x-env", "x-file-relative",
 #if CF_WITH_PATTERN
         "pattern",
 #endif
@@ -518,7 +518,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         "type",      "items",      "default",          "deprecated",       "writeOnly",
         "minimum",   "maximum",    "exclusiveMinimum", "exclusiveMaximum", "x-unit",
         "x-sources", "x-env",      "minLength",        "maxLength",        "enum",
-        "const",     "multipleOf", "uniqueItems",
+        "const",     "multipleOf", "uniqueItems",      "x-file-relative",
 #if CF_WITH_PATTERN
         "pattern",
 #endif
@@ -1402,13 +1402,13 @@ static cf_bool sw_want(const swalk* w, const snode* at, const char* key);
 /* A property that is a value or a list of values. */
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
-    static const char* const k_arr[] = {"type",       "items",       "default",
-                                        "deprecated", "writeOnly",   "x-sources",
-                                        "x-env",      "uniqueItems", NULL};
-    cf_def                   d;
-    const snode*             c;
-    const snode*             desc = sn_child(s, "description");
-    const snode*             body = s;
+    static const char* const k_arr[] = {
+        "type",      "items", "default",     "deprecated",      "writeOnly",
+        "x-sources", "x-env", "uniqueItems", "x-file-relative", NULL};
+    cf_def       d;
+    const snode* c;
+    const snode* desc = sn_child(s, "description");
+    const snode* body = s;
 
     cf_def_init(&d, CF_TYPE_TEXT, key);
     if (sn_text(sn_child(s, "type"), "array") != CF_FALSE) {
@@ -1448,7 +1448,9 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         !sw_flag(w, s, "deprecated", "deprecated is true or false", CF_DEPRECATED,
                  &d.flags) ||
         !sw_flag(w, s, "writeOnly", "writeOnly is true or false", CF_SENSITIVE,
-                 &d.flags)) {
+                 &d.flags) ||
+        !sw_flag(w, s, "x-file-relative", "x-file-relative is true or false",
+                 CF_FILE_RELATIVE, &d.flags)) {
         return CF_FALSE;
     }
     if (required != CF_FALSE) {

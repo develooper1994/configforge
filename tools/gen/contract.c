@@ -326,9 +326,13 @@ static void c_flags(FILE* out, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "CF_REQUIRED"},     {CF_SENSITIVE, "CF_SENSITIVE"},
-                 {CF_DEPRECATED, "CF_DEPRECATED"}, {CF_TRANSIENT, "CF_TRANSIENT"},
-                 {CF_RESTART, "CF_RESTART"},       {CF_UNIQUE, "CF_UNIQUE"}};
+    } names[] = {{CF_REQUIRED, "CF_REQUIRED"},
+                 {CF_SENSITIVE, "CF_SENSITIVE"},
+                 {CF_DEPRECATED, "CF_DEPRECATED"},
+                 {CF_TRANSIENT, "CF_TRANSIENT"},
+                 {CF_RESTART, "CF_RESTART"},
+                 {CF_UNIQUE, "CF_UNIQUE"},
+                 {CF_FILE_RELATIVE, "CF_FILE_RELATIVE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3105,9 +3109,13 @@ static void py_flags(FILE* out, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "REQUIRED"},     {CF_SENSITIVE, "SENSITIVE"},
-                 {CF_DEPRECATED, "DEPRECATED"}, {CF_TRANSIENT, "TRANSIENT"},
-                 {CF_RESTART, "RESTART"},       {CF_UNIQUE, "UNIQUE"}};
+    } names[] = {{CF_REQUIRED, "REQUIRED"},
+                 {CF_SENSITIVE, "SENSITIVE"},
+                 {CF_DEPRECATED, "DEPRECATED"},
+                 {CF_TRANSIENT, "TRANSIENT"},
+                 {CF_RESTART, "RESTART"},
+                 {CF_UNIQUE, "UNIQUE"},
+                 {CF_FILE_RELATIVE, "FILE_RELATIVE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3485,9 +3493,13 @@ static void cj_flags(cf_sink* s, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "required"},     {CF_SENSITIVE, "sensitive"},
-                 {CF_DEPRECATED, "deprecated"}, {CF_TRANSIENT, "transient"},
-                 {CF_RESTART, "restart"},       {CF_UNIQUE, "unique"}};
+    } names[] = {{CF_REQUIRED, "required"},
+                 {CF_SENSITIVE, "sensitive"},
+                 {CF_DEPRECATED, "deprecated"},
+                 {CF_TRANSIENT, "transient"},
+                 {CF_RESTART, "restart"},
+                 {CF_UNIQUE, "unique"},
+                 {CF_FILE_RELATIVE, "file-relative"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 

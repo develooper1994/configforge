@@ -42,6 +42,7 @@ pub const CF_DEPRECATED: u32 = 1 << 2;
 pub const CF_TRANSIENT: u32 = 1 << 3;
 pub const CF_RESTART: u32 = 1 << 4;
 pub const CF_UNIQUE: u32 = 1 << 5;
+pub const CF_FILE_RELATIVE: u32 = 1 << 6;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;

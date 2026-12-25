@@ -1381,7 +1381,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   `cache.b` ([Y-71](plan/Y-asked.md#y-71)).
 * ✅ **A part of a file as a source, and a file under a key**: `[tool.myapp]`
   of a shared file ([Y-72](plan/Y-asked.md#y-72)).
-* ⬜ **A path relative to the file that gives it** (figment's `RelativePathBuf`).
+* ✅ **A path relative to the file that gives it**
+  ([Y-73](plan/Y-asked.md#y-73)).
 * ⬜ **Positional arguments, `-vvv` and `-abc`** where the contract says which
   letters are flags (clap).
 * ⬜ **Subcommands**, each with its keys (clap, pydantic-settings).

@@ -66,6 +66,8 @@ const (
 	Transient  = uint(C.CF_TRANSIENT)
 	Restart    = uint(C.CF_RESTART)
 	Unique     = uint(C.CF_UNIQUE)
+	// A relative path in a file is relative to that file.
+	FileRelative = uint(C.CF_FILE_RELATIVE)
 )
 
 // What a configuration does with a key no definition names.

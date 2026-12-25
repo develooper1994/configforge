@@ -39,6 +39,7 @@ from ._native import lib as _lib
 from ._settings import (
     Check,
     Doc,
+    FileRelative,
     Format,
     Range,
     Secret,
@@ -69,6 +70,7 @@ __all__ = [
     "Doc",
     "Edit",
     "Error",
+    "FileRelative",
     "Format",
     "Live",
     "Mode",

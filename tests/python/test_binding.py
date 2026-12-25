@@ -550,6 +550,25 @@ class Loading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.load(Whole, app="loaded", builder=cf.Builder())
 
+    def test_a_path_relative_to_its_file(self):
+        @dataclasses.dataclass
+        class Paths:
+            data: Annotated[str, cf.FileRelative] = "here"
+            more: Annotated[list[str], cf.FileRelative] = dataclasses.field(
+                default_factory=list)
+            none: Annotated[str, cf.FileRelative] = "here"
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "f.toml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("data = \"x\"\nmore = [\"y\", \"/z\"]\n")
+            b = cf.define(cf.Builder(), Paths).file("f", rank.USER_FILE, path)
+            with b.create() as cfg:
+                p = cf.read(cfg, Paths)
+            self.assertEqual(p.data, path[:-len("f.toml")] + "x")
+            self.assertEqual(p.more, [path[:-len("f.toml")] + "y", "/z"])
+            self.assertEqual(p.none, "here")
+
     def test_a_part_of_a_file(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "pyproject.toml")

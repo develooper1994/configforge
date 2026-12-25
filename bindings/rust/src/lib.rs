@@ -76,6 +76,8 @@ pub mod flag {
     pub const RESTART: u32 = super::sys::CF_RESTART;
     /// Of a list: no value is in it twice.
     pub const UNIQUE: u32 = super::sys::CF_UNIQUE;
+    /// A relative path in a file is relative to that file.
+    pub const FILE_RELATIVE: u32 = super::sys::CF_FILE_RELATIVE;
 }
 
 /// A file or directory that may be absent.

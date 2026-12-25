@@ -143,3 +143,21 @@ fn a_part_of_a_file_under_a_key() {
     assert!(from("tool.app.max").is_err());
     std::fs::remove_file(&path).unwrap();
 }
+
+#[test]
+fn a_path_relative_to_its_file() {
+    let dir = std::env::temp_dir();
+    let path = dir.join(format!("cf_relative_{}.toml", std::process::id()));
+    std::fs::write(&path, "data = \"x\"\n").unwrap();
+    let at = path.to_str().unwrap();
+    let cfg = Builder::new()
+        .define_text("data", Some("here"), flag::FILE_RELATIVE)
+        .define_text("none", Some("here"), flag::FILE_RELATIVE)
+        .file("f", rank::USER_FILE, at, 0, None)
+        .create()
+        .unwrap();
+    let front = &at[..at.rfind(['/', '\\']).unwrap() + 1];
+    assert_eq!(cfg.text("data").unwrap(), format!("{front}x"));
+    assert_eq!(cfg.text("none").unwrap(), "here");
+    std::fs::remove_file(&path).unwrap();
+}

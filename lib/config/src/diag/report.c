@@ -829,6 +829,9 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
            honours it will not echo the value in hints. */
         cf_sink_puts(out, ", \"writeOnly\": true");
     }
+    if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
+        cf_sink_puts(out, ", \"x-file-relative\": true");
+    }
     if (d->policy != NULL && d->policy[0] != NULL) {
         size_t i;
 

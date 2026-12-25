@@ -163,3 +163,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_part`, `unit.test_wrapper_include`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a file read whole takes more instructions than before.
 * **docs**: `docs/decisions/D-293.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-73"></a>
+## Y-73 - A path relative to the file that gives it
+
+* **id**: Y-73
+* **goal**: `data = "db"` in `/etc/myapp/app.toml` is read as `/etc/myapp/db`, where the definition says so.
+* **why**: a program has the text and not the file that gave it, so each one builds the path itself, and wrongly where another file wins. figment's `RelativePathBuf` does it.
+* **needs**: nothing
+* **size**: small
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-294: a flag of the definition. The value itself is the resolved path, in every language.
+* **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/config.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: a file, a drop-in, an included file, a list of two files, a reference, a derived configuration, a long name; the environment, a document, a default.
+  2. The pass over the candidates. Then the schema and each language.
+* **accept**: `unit.test_file_relative`, `unit.test_wrapper_include`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a load without the flag takes more than 1% more instructions.
+* **docs**: `docs/decisions/D-294.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.

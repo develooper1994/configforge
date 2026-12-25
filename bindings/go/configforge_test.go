@@ -377,3 +377,35 @@ func TestFilePart(t *testing.T) {
 		t.Fatal("a value is no part")
 	}
 }
+
+func TestFileRelative(t *testing.T) {
+	type paths struct {
+		Data string   `cf:",file-relative" default:"here"`
+		More []string `cf:",file-relative" default:""`
+		None string   `cf:",file-relative" default:"here"`
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f.toml")
+	if err := os.WriteFile(path, []byte("data = \"x\"\nmore = [\"y\", \"/z\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var p paths
+	cfg, err := New().DefineStruct(&p).File("f", RankUserFile, path).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if err := cfg.Fill(&p); err != nil {
+		t.Fatal(err)
+	}
+	front := strings.TrimSuffix(path, "f.toml")
+	if p.Data != front+"x" || len(p.More) != 2 || p.More[0] != front+"y" || p.More[1] != "/z" || p.None != "here" {
+		t.Fatal(p)
+	}
+	type wrong struct {
+		N int `cf:",file-relative" default:"1"`
+	}
+	if _, err := New().DefineStruct(&wrong{}).Create(); err == nil {
+		t.Fatal("a number is no path")
+	}
+}

@@ -344,6 +344,26 @@ public class SettingsTests
         public Dictionary<int, int> Each { get; set; } = [];
     }
 
+    private sealed record Places([FileRelative] string Data, [FileRelative] string None = "here");
+
+    [Fact]
+    public void APathRelativeToItsFile()
+    {
+        string path = System.IO.Path.GetTempFileName() + ".toml";
+        System.IO.File.WriteAllText(path, "Data = \"x\"\n".ToLowerInvariant());
+        try
+        {
+            using Config cfg = new Builder().File("f", Rank.UserFile, path)
+                .Define<Places>().Create();
+            string front = path[..(path.LastIndexOfAny(['/', '\\']) + 1)];
+            Assert.Equal(new Places(front + "x"), cfg.Read<Places>());
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
     [Fact]
     public void APartOfAFile()
     {

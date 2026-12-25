@@ -39,6 +39,13 @@ public sealed class RestartAttribute : Attribute
 {
 }
 
+/// <summary>A path: a relative one in a file is relative to that file, and is read
+/// with the file's directory in front.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class FileRelativeAttribute : Attribute
+{
+}
+
 /// <summary>What a text has to be, by the rules JSON Schema's <c>format</c> points
 /// to.</summary>
 public enum TextFormat
@@ -345,6 +352,7 @@ internal sealed class Setting
     internal bool Empty { get; init; } // of a list of tables: an absent one is empty, not null
     internal bool Secret { get; init; }
     internal bool Restart { get; init; }
+    internal bool FileRelative { get; init; }
     internal string? Description { get; init; }
     internal object[]? Allowed { get; init; }
     internal TextFormat? Format { get; init; }
@@ -424,6 +432,7 @@ internal sealed class Setting
         d->Description = pins.Text(Description);
         d->Flags = (Required ? (uint)DefineFlags.Required : 0) | (Secret ? (uint)DefineFlags.Sensitive : 0) |
                    (Restart ? (uint)DefineFlags.Restart : 0) |
+                   (FileRelative ? (uint)DefineFlags.FileRelative : 0) |
                    (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
         tail->MaxLength = (nuint)MaxLength;
@@ -756,6 +765,7 @@ internal sealed class Contract
             Required = must,
             Default = value,
             Secret = Say<SecretAttribute>() is not null,
+            FileRelative = Say<FileRelativeAttribute>() is not null,
             Restart = Say<RestartAttribute>() is not null,
             Description = Say<DescriptionAttribute>()?.Description,
             Allowed = Say<AllowedValuesAttribute>()?.Values.Where(v => v is not null).Cast<object>().ToArray(),

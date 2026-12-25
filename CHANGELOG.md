@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `Config.Children` in the .NET binding: the names right under a key
 - `cf_fields_define_under` and `cf_fields_read_under`: a program's struct under a key, `cache.a` and `cache.b` from one table; the same in C++, Python, Go, Rust and .NET (D-292)
 - `part` and `under` of `cf_file_source_options`: the one table of a shared file that is read, `[tool.myapp]`, and the key that a file is under; `filePart`, `FilePart` and `file_part` in C++, Go, .NET and Rust, two arguments of `file` in Python (D-293)
+- `CF_FILE_RELATIVE`: a relative path that a file gives is relative to that file, an included one's to the included file; `x-file-relative` in a schema, `FileRelative` in Python and .NET, `file-relative` in Go (D-294)
 
 ## 2.8.0 — unreleased
 

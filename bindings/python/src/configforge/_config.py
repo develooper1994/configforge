@@ -65,6 +65,8 @@ class flag:
     TRANSIENT = 1 << 3
     RESTART = 1 << 4
     UNIQUE = 1 << 5
+    FILE_RELATIVE = 1 << 6
+    """A relative path in a file is relative to that file."""
 
 
 OPTIONAL = 1 << 16

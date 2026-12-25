@@ -481,6 +481,10 @@ static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': CF_UNIQUE is for a list", d->key);
     }
+    if (((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) && (d->type != CF_TYPE_TEXT)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_FILE_RELATIVE is for a text", d->key);
+    }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "length bounds are inverted");

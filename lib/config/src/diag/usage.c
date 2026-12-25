@@ -164,6 +164,9 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
                      ? "repeatable, each value once"
                      : "repeatable");
     }
+    if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
+        item(&u, "in a file, relative to it");
+    }
     if ((d->flags & CF_DEPRECATED) != 0u) {
         if (d->replaced_by != NULL) {
             item(&u, "deprecated, use --");

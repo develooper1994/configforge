@@ -233,6 +233,9 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
              (d->flags & CF_UNIQUE) != 0 ? "Repeatable, each value once"
                                          : "Repeatable");
     }
+    if ((d->flags & CF_FILE_RELATIVE) != 0) {
+        fact(out, &any, "In a file, relative to it");
+    }
     if ((d->flags & CF_DEPRECATED) != 0) {
         fact(out, &any, "Deprecated");
         if (d->replaced_by != NULL) {

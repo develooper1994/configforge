@@ -136,6 +136,7 @@ set(CF_UNIT_TESTS
     test_misreads
     test_stream_file
     test_fold
+    test_file_relative
     test_part)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.
@@ -195,6 +196,9 @@ file(
 # And test_expr's: the files it writes.
 set(cf_expr ${CMAKE_CURRENT_BINARY_DIR}/expr)
 file(MAKE_DIRECTORY ${cf_expr}/cf_expr)
+# And test_file_relative's: a file is in a directory.
+set(cf_relative ${CMAKE_CURRENT_BINARY_DIR}/relative)
+file(MAKE_DIRECTORY ${cf_relative}/cf_rel/d)
 # WebAssembly (WASI preview 1) has no file notification, so nothing for
 # test_watch to watch with; and no shell, so test_file's drop-in
 # directory is made here rather than by the test. No processes, sockets or
@@ -236,6 +240,8 @@ add_test(NAME unit.test_app_profile.invalid COMMAND test_app_profile
 set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
                                                   ${cf_include})
 set_tests_properties(unit.test_expr PROPERTIES WORKING_DIRECTORY ${cf_expr})
+set_tests_properties(unit.test_file_relative PROPERTIES WORKING_DIRECTORY
+                                                        ${cf_relative})
 
 # What configforge.h adds for a C11 program (D-53), where the compiler
 # can build one. CF_FORCE_PORTABLE turns every later-standard path off,

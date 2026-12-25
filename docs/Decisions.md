@@ -313,6 +313,7 @@ gets reopened every six months.
 | [D-291](decisions/D-291.md) | A map of structs in C is the list's entry with a name in its table | adds to D-277, D-290 | Built: [Y-69](plan/Y-asked.md#y-69) |
 | [D-292](decisions/D-292.md) | A struct is read under a key, so that one contract serves two | adds to D-256 | Built: [Y-71](plan/Y-asked.md#y-71) |
 | [D-293](decisions/D-293.md) | One table of a file is a source, and a file is put under a key | adds to D-228 | Built: [Y-72](plan/Y-asked.md#y-72) |
+| [D-294](decisions/D-294.md) | A path is relative to the file that gives it, where its definition says so | adds to D-228 | Built: [Y-73](plan/Y-asked.md#y-73) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

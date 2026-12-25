@@ -147,6 +147,9 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 /* On a value whose user called it "count" where names are the user's (D-290): it is
    the length of nothing. */
 #define CFI_CAND_NAMED_COUNT 16384u
+/* On a path that has its file's directory in front already (CF_FILE_RELATIVE): a
+   configuration derived from this one adds none. */
+#define CFI_CAND_PLACED 32768u
 #endif
 
 typedef struct cf_candidate {

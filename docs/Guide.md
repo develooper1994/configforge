@@ -1685,6 +1685,29 @@ without the table has no keys, and a value or an array in its place is refused. 
 other languages: `filePart` (C++), `FilePart` (Go, .NET), `file_part` (Rust), and
 `file(..., part=, under=)` in Python.
 
+### A path relative to its file
+
+`data = "db"` in `/etc/myapp/app.toml` reads as a path beside that file, and a program
+that opens it opens one under its working directory. With `CF_FILE_RELATIVE` the
+key's value has the directory in front, `/etc/myapp/db` (2.9, D-294):
+
+```c
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_TEXT, "data");
+d.flags = CF_FILE_RELATIVE;  /* or among the flags of a CF_FIELD */
+cf_builder_define(b, &d);
+```
+
+It is the directory of the file that has the value: of a drop-in, and of an included
+file. An absolute path and an empty text stay, and so does what the environment, the
+command line and the definition give, which is relative to the working directory. A
+list has it for each value. `cf_explain` also shows what the file says.
+
+In the other languages: `cf::flags(CF_FILE_RELATIVE)` (C++), `cf.FileRelative`
+(Python), `file-relative` (Go), `[FileRelative]` (.NET), `flag::FILE_RELATIVE` (Rust),
+and `"x-file-relative": true` in a schema.
+
 ### Files that include files
 
 A base file with per-environment overrides, or a fragment several files share,

@@ -55,6 +55,14 @@ int main() {
         check(!bad.valid(), "a name that is no extension is refused");
     }
     {
+        check(spill("./cf_wi_rel.toml", "data = \"x\"\n"), "wrote it");
+        cf::Config rel = cf::Builder()
+                             .defineText("data", "here", CF_FILE_RELATIVE)
+                             .file("app", CF_RANK_USER_FILE, "./cf_wi_rel.toml")
+                             .create();
+        check(rel.get<std::string>("data", "") == "./x", "relative to its file");
+    }
+    {
         check(spill("cf_wi_part.toml", "[a.B]\nC = 1\n[a.me]\nport = 7\n"), "wrote it");
         cf::Config part =
             cf::Builder()

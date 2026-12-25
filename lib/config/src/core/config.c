@@ -237,6 +237,147 @@ static size_t source_extra(const cf_source* s, const char* const** list) {
     return s->vt->extra_paths(s, list);
 }
 
+/* ------------------------------------------------------------------ *
+ * Paths relative to the file that gives them (CF_FILE_RELATIVE, D-294)
+ * ------------------------------------------------------------------ */
+
+static cf_bool place_sep(char c) {
+#if CF_PLATFORM_WIN32
+    return ((c == '/') || (c == '\\')) ? CF_TRUE : CF_FALSE;
+#else
+    return (c == '/') ? CF_TRUE : CF_FALSE;
+#endif
+}
+
+/* Whether the place `at` is in the file `path`: a place is the file's name and what
+   follows it, cut at CF_KEY_MAX. */
+static cf_bool place_in(const char* at, const char* path) {
+    const size_t n = strlen(path);
+    const size_t m = strlen(at);
+
+    if (m < n) {
+        return ((m >= ((size_t)CF_KEY_MAX - 1u)) && (memcmp(at, path, m) == 0))
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
+    return ((memcmp(at, path, n) == 0) &&
+            ((at[n] == '\0') || (at[n] == ':') || (at[n] == ' ')))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The length of the directory, its separator included, of the file that `c` came
+   from, which is the source's own or one that it includes, and `*file` its name;
+   0 for a source without a file and a file of the directory the program is in. */
+static size_t place_dir(const cf_config* cfg, const cf_candidate* c,
+                        const char** file) {
+    const char* const* extra = NULL;
+    const cf_source*   s;
+    const char*        found = NULL;
+    const char*        path;
+    size_t             n;
+    size_t             i;
+
+    if ((c->at == NULL) || (c->origin <= 0) || ((size_t)c->origin > cfg->sv.count)) {
+        return 0u;
+    }
+    s    = cfg->sv.items[(size_t)c->origin - 1u];
+    path = ((s->vt != NULL) && (s->vt->path != NULL)) ? s->vt->path(s) : NULL;
+    n    = source_extra(s, &extra);
+    for (i = 0u; (i < n) && (found == NULL); ++i) {
+        if (place_in(c->at, extra[i])) {
+            found = extra[i];
+        }
+    }
+    if ((found == NULL) && (path != NULL)) {
+        n = strlen(path);
+        /* A drop-in's place has the directory, a '/' and the drop-in's name. */
+        if ((strcmp(s->vt->kind, "dir") == 0) && (n > 0u) &&
+            (strncmp(c->at, path, n) == 0) && (c->at[n] == '/')) {
+            *file = c->at;
+            return n + 1u;
+        }
+        found = place_in(c->at, path) ? path : NULL;
+    }
+    if (found == NULL) {
+        return 0u;
+    }
+    *file = found;
+    n     = strlen(found);
+    while ((n > 0u) && !place_sep(found[n - 1u])) {
+        --n;
+    }
+    return n;
+}
+
+/* `c` with its file's directory in front, when it is a relative path of a file. */
+static cf_bool place_one(cf_config* cfg, cf_candidate* c) {
+    const cf_text* t    = &c->value.u.t;
+    const char*    file = NULL;
+    size_t         dir;
+    char*          p;
+    const cf_bool  raw = (((c->flags & (CF_CAND_TEMPLATE | CFI_CAND_PLACED)) != 0u) ||
+                          (c->value.type != CF_TYPE_TEXT))
+                             ? CF_TRUE
+                             : CF_FALSE;
+
+    if (raw || (t->n == 0u) || place_sep(t->p[0])) {
+        return CF_TRUE;
+    }
+#if CF_PLATFORM_WIN32
+    if ((t->n > 1u) && (t->p[1] == ':')) {
+        return CF_TRUE; /* a drive */
+    }
+#endif
+    dir = place_dir(cfg, c, &file);
+    if (dir == 0u) {
+        return CF_TRUE;
+    }
+    p = (char*)cf_arena_alloc(cfg->arena, dir + t->n + 1u);
+    if (p == NULL) {
+        return CF_FALSE;
+    }
+    (void)memcpy(p, file, dir);
+    (void)memcpy(&p[dir], t->p, t->n);
+    p[dir + t->n] = '\0';
+    if (c->written == NULL) {
+        c->written = t->p;
+    }
+    cf_value_text(&c->value, p, dir + t->n);
+    c->flags |= CFI_CAND_PLACED;
+    return CF_TRUE;
+}
+
+/* Every value of every key that has the flag, the ones that lost too: a derived
+   configuration may choose one, and has no files. */
+static cf_bool config_places(cf_config* cfg, cf_error* err) {
+    unsigned any = 0u;
+    size_t   i;
+
+    for (i = 0u; i < cfg->defs.count; ++i) {
+        any |= cfg->defs.defs[i].flags;
+    }
+    if ((any & (unsigned)CF_FILE_RELATIVE) == 0u) {
+        return CF_TRUE;
+    }
+    for (i = 0u; i < cf_ks_count(&cfg->keys); ++i) {
+        cf_entry*     e = cf_ks_at_mut(&cfg->keys, i);
+        const cf_def* d = cf_defset_find(&cfg->defs, e->key, e->keylen);
+        cf_candidate* c;
+
+        if ((d == NULL) || ((d->flags & (unsigned)CF_FILE_RELATIVE) == 0u)) {
+            continue;
+        }
+        for (c = e->chain; c != NULL; c = c->next) {
+            if (!place_one(cfg, c)) {
+                return cf_error_set(err, CF_E_MEMORY, e->key, NULL,
+                                    "no room for the path of '%s'", e->key);
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
 /* A list of borrowed codecs, element by element. */
 static void codecs_copy(const cf_codec** to, const cf_codec* const* from, size_t n) {
     size_t i;
@@ -2966,6 +3107,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_copy(e, &b->errors->first);
         cf_error_clear(&b->errors->first);
         b->errors = NULL; /* every one was handed over */
+        return create_failed(b, err, e, e);
+    }
+    if (!config_places(c, e)) {
         return create_failed(b, err, e, e);
     }
     if (!config_number_texts(c)) {

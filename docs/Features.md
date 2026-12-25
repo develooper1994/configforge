@@ -19,6 +19,7 @@ out" say which.
 - A variable of a chosen name, such as `PORT`, beside the name made from the key ([Guide](Guide.md#4-sources-and-precedence), **2.8**)
 - One value made from others, `${key}` ([Guide](Guide.md#one-value-made-from-others), 0.4)
 - One table of a shared file, `[tool.myapp]`, and a file under a key (**2.9**) ([Guide](Guide.md#a-table-of-a-shared-file))
+- A path relative to the file that gives it, whichever file wins (**2.9**) ([Guide](Guide.md#a-path-relative-to-its-file))
 - Files that include files (2.1); a file that may be absent, or each file that fits a pattern (**2.8**) ([Guide](Guide.md#files-that-include-files))
 - Simple expressions, `${= 8000 + 80}`, off by default ([Guide](Guide.md#simple-expressions), 2.1)
 

@@ -69,6 +69,7 @@ func (e *Error) Is(target error) bool {
 // the field out. After it come min= and max=, oneof=a|b, format= with ipv4,
 // ipv6, hostname, uri, uuid, date or date-time for a text, step= for what a
 // whole number is a multiple of, unique for a slice with no value twice, secret, restart,
+// file-relative for a path that a file gives relative to itself,
 // and optional for a field that may stay as it is. The default is the
 // default tag's, or the value the struct already has when that is not zero;
 // a field with neither is required, unless it is a pointer. The doc tag is
@@ -427,9 +428,11 @@ func (f *field) option(options string) error {
 			f.flags |= Sensitive
 		case name == "restart" && !given:
 			f.flags |= Restart
+		case name == "file-relative" && !given && (f.kind == kindText || f.kind == kindMade):
+			f.flags |= FileRelative
 		case name == "optional" && !given:
 			f.optional = true
-		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique":
+		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique" || name == "file-relative":
 			return argument(f.key, "its type has no "+name)
 		default:
 			return argument(f.key, fmt.Sprintf("the cf tag has no option %q", o))
