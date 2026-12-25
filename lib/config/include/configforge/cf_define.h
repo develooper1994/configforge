@@ -794,9 +794,10 @@ CF_API cfi_command_place cfi_command_in(const cf_defset* ds, const char* scope,
                                         const char* key);
 /* Whether the keys are of two commands of which one is given; and a key as it is typed
    in a scope. */
-CF_API cf_bool     cfi_command_never(const cf_defset* ds, const char* a, const char* b);
-CF_API const char* cfi_command_short(const cf_defset* ds, const char* scope,
-                                     const char* key);
+CF_NODISCARD CF_API cf_bool cfi_command_never(const cf_defset* ds, const char* a,
+                                              const char* b);
+CF_API const char*          cfi_command_short(const cf_defset* ds, const char* scope,
+                                              const char* key);
 cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                                        cf_error* err);
 const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);

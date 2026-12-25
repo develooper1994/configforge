@@ -137,8 +137,9 @@ static void test_scope(void) {
 
 static void test_refused(void) {
     refuse(tool(), "", "'command' is required");
-    refuse(tool(), "sreve www", "sreve");
-    refuse(tool(), "sreve --port", "sreve"); /* and nothing about the port */
+    refuse(tool(), "sreve www", "command: not one of serve build remote");
+    refuse(tool(), "sreve --port",
+           "command: not one of"); /* and nothing about the port */
     refuse(tool(), "serve", "'serve.root' is required");
     refuse(tool(), "serve a b", "argv[3] is one argument too many");
     refuse(tool(), "remote", "'remote.what' is required");

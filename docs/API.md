@@ -2534,7 +2534,7 @@ Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and 
 Implementation: [`cfi_command_in` (lib/config/src/core/command.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/command.c#L90).
 
 ```c
-CF_API cf_bool cfi_command_never(const cf_defset* ds, const char* a, const char* b);
+CF_NODISCARD CF_API cf_bool cfi_command_never(const cf_defset* ds, const char* a, const char* b);
 CF_API const char* cfi_command_short(const cf_defset* ds, const char* scope, const char* key);
 ```
 
