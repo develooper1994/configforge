@@ -1571,10 +1571,10 @@ const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keyle
     }
     d = defset_projected(ds, key, keylen);
 #if CF_WITH_MEMBERS
-    if ((d != NULL) && cfi_member_key(d->key) &&
-        cfi_near(ds->defs, ds->count, defset_near_cmp, d->key, strlen(d->key), walk,
-                 &i)) {
-        d = &ds->defs[i]; /* and the walk goes on after it */
+    if ((d != NULL) && cfi_member_key(d->key)) {
+        /* The walk goes on after it. An element's own projection has its list's key. */
+        (void)cfi_near(ds->defs, ds->count, defset_near_cmp, d->key, strlen(d->key),
+                       walk, &i);
     }
 #endif
     return d;
