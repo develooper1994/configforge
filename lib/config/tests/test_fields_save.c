@@ -40,7 +40,7 @@ typedef struct settings {
     unsigned nm;
     char     s[4][16];
     unsigned ns;
-    char     path[4][64];
+    char     path[4][CF_PATH_MAX];
     unsigned npath;
 } settings;
 

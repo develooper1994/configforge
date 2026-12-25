@@ -436,7 +436,7 @@ static void written(const char* json, const char* want, const char* what) {
     cf_arena*            ar;
     cf_error             err = CF_ERROR_INIT;
     cf_keyspace          ks;
-    cf_flatten           fl;
+    static cf_flatten    fl;
     cf_blob              b;
     cf_doc_sink          sink;
     cf_sink              out;

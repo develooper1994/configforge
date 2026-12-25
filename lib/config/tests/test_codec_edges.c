@@ -62,14 +62,14 @@ static char* rf_reserve_text(void* ctx, size_t n) {
 /* One document through one codec, with a sink that allows `budget`
    events (-1 for all). Returns 1 accepted, 0 refused. */
 static int feed(const cf_codec* codec, const char* doc, size_t n, int budget) {
-    cf_arena*   ar = cf_arena_fixed(g_arena, sizeof g_arena);
-    cf_keyspace ks;
-    cf_flatten  fl;
-    cf_blob     b;
-    cf_error    err = CF_ERROR_INIT;
-    refusing    r;
-    cf_doc_sink sink;
-    int         ok;
+    cf_arena*         ar = cf_arena_fixed(g_arena, sizeof g_arena);
+    cf_keyspace       ks;
+    static cf_flatten fl;
+    cf_blob           b;
+    cf_error          err = CF_ERROR_INIT;
+    refusing          r;
+    cf_doc_sink       sink;
+    int               ok;
 
     if (ar == NULL || !cf_ks_init(&ks, ar, 32)) {
         return 0;
