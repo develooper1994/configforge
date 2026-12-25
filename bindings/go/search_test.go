@@ -81,3 +81,18 @@ func TestProfiles(t *testing.T) {
 		cfg.Close()
 	}
 }
+
+func TestFileBy(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "db-a.ini"), []byte("n = 7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := New().DefineText("db", "a").FileBy("", RankUserFile, "db", filepath.Join(dir, "db-*.ini"), "").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if got := num(t, cfg); got != 7 {
+		t.Errorf("%d", got)
+	}
+}

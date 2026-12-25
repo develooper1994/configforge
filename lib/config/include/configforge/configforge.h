@@ -387,6 +387,27 @@ CF_NODISCARD CF_API cf_bool cf_builder_file_with(
     const cf_file_source_options* o);
 /* clang-format on */
 
+/* clang-format off */
+/* The file that a key's value chooses (D-302): `pattern` with the value in place of its
+ * one `*`, read after every other source, at `rank` like any.
+ *
+ *     cf_builder_text(b, "db", "sqlite", 0u);
+ *     cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "conf/db-*.toml", NULL);
+ *     ./myapp --db mysql               reads conf/db-mysql.toml
+ *
+ * The value is the one that `key` has from every source and its default, and is a name:
+ * 1 to 32 letters, digits, `_` and `-`, so that it leads out of no directory. A key with
+ * no value, or an empty one, chooses none. The files are read in the order in which they
+ * were added, so one may set the key that chooses the next, but not its own key to
+ * something else, nor may a derived configuration (CF_E_POLICY). `name` NULL is the
+ * key's; `o` as in cf_builder_file_with, but not `writable`. (2.9)
+ * Guarantee: basic. the builder holds the first failure and cf_builder_create reports
+ * it. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank,
+                                                 const char* key, const char* pattern,
+                                                 const cf_file_source_options* o);
+/* clang-format on */
+
 /* An overrides file: cf_builder_file_with with CF_OPTIONAL and `writable`
    set, the file's name choosing its format. Read like any file, the file
    may be missing until the first write; writing stays off until the

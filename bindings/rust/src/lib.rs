@@ -964,6 +964,33 @@ impl Builder {
         self
     }
 
+    /// The file that the value of `key` chooses: the value goes in the place of the `*`
+    /// in `pattern`, `conf/db-*.toml`. It is a name of letters, digits, `_` and `-`; with
+    /// none, no file is read. `under` as in [`Builder::file_part`].
+    pub fn file_by(
+        mut self,
+        key: &str,
+        pattern: &str,
+        rank: i32,
+        under: Option<&str>,
+        flags: u32,
+    ) -> Builder {
+        let (k, p) = (self.keep.s(key), self.keep.s(pattern));
+        let under = under.map_or(ptr::null(), |t| self.keep.s(t));
+        let mut o = std::mem::MaybeUninit::<sys::cf_file_source_options>::uninit();
+        unsafe {
+            sys::cf_file_source_options_init_sized(
+                o.as_mut_ptr(),
+                std::mem::size_of::<sys::cf_file_source_options>(),
+            );
+            let o = &mut *o.as_mut_ptr();
+            o.flags = flags;
+            o.under = under;
+            sys::cf_builder_file_by(self.b, ptr::null(), rank, k, p, o);
+        }
+        self
+    }
+
     /// A drop-in directory: every file in byte order, at one rank.
     pub fn dir(mut self, name: &str, rank: i32, path: &str, flags: u32) -> Builder {
         let (n, p) = (self.keep.s(name), self.keep.s(path));

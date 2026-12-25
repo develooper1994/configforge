@@ -54,6 +54,15 @@ CF_STATIC_ASSERT(sizeof(cf_i32) == 4 && sizeof(cf_u32) == 4, i32_is_32_bits);
 #define CODEC_SIZE_1_0                                                                 \
     offsetof(cf_codec, decode_self) /* where 1.0's cf_codec ended (D-51) */
 
+/* A file that the value of a key chooses (D-302). */
+typedef struct config_choice {
+    struct config_choice* next;
+    size_t                source; /* which of the sources reads it */
+    const char*           key;
+    const char*           pattern; /* its path, with a `*` for the value */
+    const char*           value; /* what chose the file that was read; NULL: none did */
+} config_choice;
+
 struct cf_builder {
     cf_arena*         arena;
     cf_source         sources[CF_BUILDER_SOURCES];
@@ -139,6 +148,9 @@ struct cf_builder {
     const char* profile;
     cf_bool     profile_given; /* by the program, to cf_builder_profiles */
     const char* profiles;      /* the table that has theirs in a file, or NULL */
+
+    /* The files that a key's value chooses (D-302), the first added first. */
+    config_choice* choices;
 };
 
 struct cf_config {
@@ -178,6 +190,10 @@ struct cf_config {
 
     /* The profile the program ran under (D-120), NULL for none. */
     const char* profile;
+
+    /* The files that a key's value chose (D-302): a derived configuration may not have
+       another value and the first one's file. */
+    config_choice* choices;
 
     /* The files this configuration was read from, stamped as they were
        when it was built. Kept so a caller can ask whether any of them
@@ -1339,6 +1355,56 @@ cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
     }
     return builder_file(b, name, rank, path, use.format, use.flags, &use,
                         use.extensions);
+}
+
+cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank, const char* key,
+                           const char* pattern, const cf_file_source_options* o) {
+    cf_error        e      = CF_ERROR_INIT;
+    config_choice*  choice = NULL;
+    config_choice** end;
+    const char*     star = (pattern != NULL) ? strchr(pattern, '*') : NULL;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if ((key == NULL) || !cf_key_valid(key, strlen(key))) {
+        (void)cf_error_set(&e, CF_E_KEY, NULL, pattern, "'%s' is not a valid key",
+                           (key != NULL) ? key : "");
+    } else if ((star == NULL) || (strchr(star + 1, '*') != NULL)) {
+        (void)cf_error_set(&e, CF_E_DEFINITION, NULL, pattern,
+                           "'%s' has not one `*`, where the value of '%s' goes",
+                           (pattern != NULL) ? pattern : "", key);
+    } else if ((o != NULL) &&
+               (o->size >=
+                (offsetof(cf_file_source_options, writable) + sizeof o->writable)) &&
+               (o->writable != CF_FALSE)) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, pattern,
+                           "'%s' cannot be written to: a value chooses it", pattern);
+    } else {
+        choice = (config_choice*)cf_arena_calloc(b->arena, sizeof *choice);
+        if (choice != NULL) {
+            choice->key     = cf_arena_dup(b->arena, key, strlen(key));
+            choice->pattern = cf_arena_dup(b->arena, pattern, strlen(pattern));
+        }
+        if ((choice == NULL) || (choice->key == NULL) || (choice->pattern == NULL)) {
+            (void)cf_error_set(&e, CF_E_MEMORY, NULL, NULL,
+                               "no room for a chosen file");
+            choice = NULL;
+        }
+    }
+    if (choice == NULL) {
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    if (!cf_builder_file_with(b, (name != NULL) ? name : key, rank, pattern, o)) {
+        return CF_FALSE;
+    }
+    choice->source = b->nsources - 1u;
+    for (end = &b->choices; *end != NULL; end = &(*end)->next) {
+        /* to the last one */
+    }
+    *end = choice;
+    return CF_TRUE;
 }
 
 cf_bool cf_builder_overrides(cf_builder* b, const char* name, int rank,
@@ -2946,10 +3012,213 @@ static cf_bool config_number_texts(cf_config* c) {
     return CF_TRUE;
 }
 
+static config_choice* config_choice_of(const cf_config* c, size_t source) {
+    config_choice* x = c->choices;
+
+    while ((x != NULL) && (x->source != source)) {
+        x = x->next;
+    }
+    return x;
+}
+
+/* The error says which value chose the file that could not be read. */
+static void config_choice_told(const config_choice* x, cf_error* e) {
+    char         message[CF_MESSAGE_MAX];
+    char         source[CF_SOURCE_MAX];
+    const int    code   = e->code;
+    const int    reason = e->reason;
+    const cf_loc where  = e->where;
+    const size_t offset = e->offset;
+
+    if ((x == NULL) || (x->value == NULL) || (code == CF_E_MEMORY)) {
+        return;
+    }
+    (void)cf_fmt(message, sizeof message, "%s", e->message);
+    (void)cf_fmt(source, sizeof source, "%s", e->source);
+    (void)cf_error_set(e, (cf_code)code, x->key, (source[0] != '\0') ? source : NULL,
+                       "%s (chosen by '%s', which is '%s')", message, x->key, x->value);
+    cf_error_place_at(e, reason, where.line, where.col, offset);
+}
+
+/* Reads one source into the key space; CF_FALSE with `e` set when the creation ends
+   there, which it does not while errors are collected. */
+static cf_bool config_load(cf_config* c, cfi_errors* errors, size_t i, cf_error* e) {
+    const cf_error* detail;
+    cf_bool         loaded;
+
+    /* What each candidate records as its source: the rank may be
+       another source's too. */
+    c->keys.loading = (int)i + 1;
+    loaded          = cf_source_load(&c->sources[i], &c->keys);
+    c->keys.loading = 0;
+    if (loaded != CF_FALSE) {
+        return CF_TRUE;
+    }
+    /* A file source knows a dozen ways to fail and keeps the
+       detail; everything else fails in one way. Reporting the
+       generic message over the specific one would throw away
+       the line number the reader needs. */
+    detail = cf_source_file_error(&c->sources[i]);
+    if (detail == NULL) {
+        detail = cf_source_replay_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cf_source_dotenv_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cf_source_image_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cf_source_dir_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cf_source_store_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cf_source_secrets_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cf_source_registry_error(&c->sources[i]);
+    }
+    if (detail == NULL) {
+        detail = cfi_ks_refusal(&c->keys);
+    }
+    if (detail == NULL) {
+        detail = cfi_source_preferences_error(&c->sources[i]);
+    }
+    if (detail != NULL) {
+        cf_error_copy(e, detail);
+        config_choice_told(config_choice_of(c, i), e);
+        if ((errors == NULL) || !errors->collect) {
+            return CF_FALSE;
+        }
+        if (!cfi_errors_keep(errors, e)) {
+            return CF_FALSE;
+        }
+        errors->unread  = CF_TRUE;
+        c->keys.refusal = NULL; /* handed over: not the next one's */
+        return CF_TRUE;
+    }
+    if (cfi_arena_refused(c->arena) != CF_FALSE) {
+        /* The source had no reason of its own: it ran out of room. */
+        (void)cf_error_set(e, CF_E_MEMORY, NULL, c->sources[i].name,
+                           "no room to read source '%s'", c->sources[i].name);
+        return CF_FALSE;
+    }
+    (void)cf_error_set(e, CF_E_SOURCE, NULL, c->sources[i].name,
+                       "source '%s' could not be read", c->sources[i].name);
+    if (!cfi_errors_keep(errors, e)) {
+        return CF_FALSE;
+    }
+    errors->unread = CF_TRUE;
+    return CF_TRUE;
+}
+
+/* What `key` has by now, under an old name of it too. */
+static const cf_candidate* config_leading(const cf_config* c, const char* key) {
+    const cf_candidate* best = cfi_ks_leading(&c->keys, key, strlen(key));
+    size_t              i;
+
+    for (i = 0; i < c->defs.count; ++i) {
+        const cf_def* d = &c->defs.defs[i];
+
+        if ((d->replaced_by != NULL) && (strcmp(d->replaced_by, key) == 0)) {
+            const cf_candidate* old = cfi_ks_leading(&c->keys, d->key, strlen(d->key));
+
+            if ((old != NULL) && ((best == NULL) || (old->source < best->source))) {
+                best = old;
+            }
+        }
+    }
+    return best;
+}
+
+/* The path that the value of its key makes of the pattern, given to the source. */
+static cf_bool config_choose(cf_config* c, config_choice* x, cf_error* e) {
+    const cf_candidate* v    = config_leading(c, x->key);
+    const cf_def*       d    = cf_defset_find(&c->defs, x->key, strlen(x->key));
+    const char*         path = NULL;
+    char                text[64];
+    char                name[64];
+    int                 ok = 0;
+
+    if ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) {
+        return cf_error_set(e, CF_E_DEFINITION, x->key, x->pattern,
+                            "'%s' is sensitive, and the name of a file is not", x->key);
+    }
+    name[0] = '\0';
+    if (v != NULL) {
+        ok = -1;
+        if ((v->value.type == CF_TYPE_TEXT) && (v->value.u.t.n < sizeof text)) {
+            (void)memcpy(text, v->value.u.t.p, v->value.u.t.n);
+            text[v->value.u.t.n] = '\0';
+            ok                   = (strlen(text) == v->value.u.t.n)
+                                       ? cfi_profile_name(text, name, sizeof name)
+                                       : -1;
+        }
+    }
+    if (ok < 0) {
+        return cf_error_set(e, CF_E_POLICY, x->key, v->at,
+                            "'%s' chooses a file by its name, and what it has is none: "
+                            "letters, digits, '_' and '-', up to 32",
+                            x->key);
+    }
+    if (ok > 0) {
+        const size_t before = strcspn(x->pattern, "*");
+        const size_t n      = strlen(name);
+        const size_t after  = strlen(x->pattern) - before - 1u;
+        char*        made   = (char*)cf_arena_alloc(c->arena, before + n + after + 1u);
+
+        x->value = cf_arena_dup(c->arena, name, n);
+        if ((made == NULL) || (x->value == NULL)) {
+            return cf_error_set(e, CF_E_MEMORY, NULL, NULL,
+                                "no room for a chosen file");
+        }
+        (void)memcpy(made, x->pattern, before);
+        (void)memcpy(&made[before], name, n);
+        (void)memcpy(&made[before + n], &x->pattern[before + 1u], after + 1u);
+        path = made;
+    }
+    cfi_source_file_path(&c->sources[x->source], path);
+    return CF_TRUE;
+}
+
+/* Whether each key that chose a file still has the value that did: the file may set it,
+   a policy may refuse it, and a derived configuration may have another. */
+static cf_bool config_chosen(const cf_config* c, cf_error* e) {
+    const config_choice* x;
+
+    for (x = c->choices; x != NULL; x = x->next) {
+        const cf_entry* now = cf_ks_find(&c->keys, x->key, strlen(x->key));
+        const char*     was = (x->value != NULL) ? x->value : "";
+        cf_bool         same;
+
+        if ((now == NULL) || (now->selected == NULL)) {
+            same = (was[0] == '\0') ? CF_TRUE : CF_FALSE;
+        } else {
+            const cf_value* v = &now->selected->value;
+
+            same = ((v->type == CF_TYPE_TEXT) && (v->u.t.n == strlen(was)) &&
+                    (memcmp(v->u.t.p, was, v->u.t.n) == 0))
+                       ? CF_TRUE
+                       : CF_FALSE;
+        }
+        if (same == CF_FALSE) {
+            return cf_error_set(e, CF_E_POLICY, x->key, NULL,
+                                "'%s' chose a file by '%s' and has another value now: "
+                                "neither that file nor a derived configuration can set "
+                                "it",
+                                x->key, was);
+        }
+    }
+    return CF_TRUE;
+}
+
 cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
-    cf_error*  e;
-    cf_config* c;
-    size_t     i;
+    cf_error*      e;
+    cf_config*     c;
+    config_choice* choice;
+    size_t         i;
 
     if (err != NULL) {
         cf_error_clear(err);
@@ -2991,6 +3260,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     c->arena   = b->arena;
     c->defs    = b->defs;
     c->profile = b->profile;
+    c->choices = b->choices;
 
     for (i = 0; i < b->nsources; ++i) {
         c->sources[i] = b->sources[i];
@@ -3118,70 +3388,16 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
 
     for (i = 0; i < c->sv.count; ++i) {
-        cf_bool loaded;
-
-        /* What each candidate records as its source: the rank may be
-           another source's too. */
-        c->keys.loading = (int)i + 1;
-        loaded          = cf_source_load(&c->sources[i], &c->keys);
-        c->keys.loading = 0;
-        if (!loaded) {
-            /* A file source knows a dozen ways to fail and keeps the
-               detail; everything else fails in one way. Reporting the
-               generic message over the specific one would throw away
-               the line number the reader needs. */
-            const cf_error* detail = cf_source_file_error(&c->sources[i]);
-            if (detail == NULL) {
-                detail = cf_source_replay_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cf_source_dotenv_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cf_source_image_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cf_source_dir_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cf_source_store_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cf_source_secrets_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cf_source_registry_error(&c->sources[i]);
-            }
-            if (detail == NULL) {
-                detail = cfi_ks_refusal(&c->keys);
-            }
-            if (detail == NULL) {
-                detail = cfi_source_preferences_error(&c->sources[i]);
-            }
-            if (detail != NULL) {
-                if ((b->errors == NULL) || !b->errors->collect) {
-                    return create_failed(b, err, detail, NULL);
-                }
-                cf_error_copy(e, detail);
-                if (!cfi_errors_keep(b->errors, e)) {
-                    return create_failed(b, err, e, e);
-                }
-                b->errors->unread = CF_TRUE;
-                c->keys.refusal   = NULL; /* handed over: not the next one's */
-                continue;
-            }
-            if (cfi_arena_refused(c->arena) != CF_FALSE) {
-                /* The source had no reason of its own: it ran out of room. */
-                (void)cf_error_set(e, CF_E_MEMORY, NULL, c->sources[i].name,
-                                   "no room to read source '%s'", c->sources[i].name);
-                return create_failed(b, err, e, e);
-            }
-            (void)cf_error_set(e, CF_E_SOURCE, NULL, c->sources[i].name,
-                               "source '%s' could not be read", c->sources[i].name);
-            if (!cfi_errors_keep(b->errors, e)) {
-                return create_failed(b, err, e, e);
-            }
-            b->errors->unread = CF_TRUE;
+        if ((config_choice_of(c, i) == NULL) && !config_load(c, b->errors, i, e)) {
+            return create_failed(b, err, e, e);
+        }
+    }
+    /* What a value chooses is read after what gives the value. */
+    for (choice = c->choices; choice != NULL; choice = choice->next) {
+        if ((choice->source < c->sv.count) &&
+            (!config_choose(c, choice, e) ||
+             !config_load(c, b->errors, choice->source, e))) {
+            return create_failed(b, err, e, e);
         }
     }
 
@@ -3323,7 +3539,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         b->errors = NULL; /* every one was handed over */
         return create_failed(b, err, e, e);
     }
-    if (!config_places(c, e)) {
+    if (!config_chosen(c, e) || !config_places(c, e)) {
         return create_failed(b, err, e, e);
     }
     if (!config_number_texts(c)) {
@@ -3387,6 +3603,31 @@ cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) 
  * which costs a pass over the key space and saves the caller a lifetime
  * to reason about.
  * ------------------------------------------------------------------ */
+
+/* What the original's files were chosen by, copied: no source of the derived one's
+   reads them, so the index is none. */
+static cf_bool derive_choices(cf_builder* b, const config_choice* from) {
+    config_choice** end = &b->choices;
+
+    for (; from != NULL; from = from->next) {
+        config_choice* to = (config_choice*)cf_arena_calloc(b->arena, sizeof *to);
+
+        if (to == NULL) {
+            return CF_FALSE;
+        }
+        to->source = (size_t)-1;
+        to->key    = cf_arena_dup(b->arena, from->key, strlen(from->key));
+        to->value  = (from->value != NULL)
+                         ? cf_arena_dup(b->arena, from->value, strlen(from->value))
+                         : NULL;
+        if ((to->key == NULL) || ((from->value != NULL) && (to->value == NULL))) {
+            return CF_FALSE;
+        }
+        *end = to;
+        end  = &to->next;
+    }
+    return CF_TRUE;
+}
 
 /* A ghost of `o` in `b`: everything copied into the derived arena, so
    the original may be freed first. */
@@ -3577,6 +3818,11 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
             cf_builder_abort(b);
             return NULL;
         }
+    }
+    if (!derive_choices(b, base->choices)) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for a chosen file");
+        cf_builder_abort(b);
+        return NULL;
     }
     cf_builder_log(b, base->log, base->log_user, base->log_min);
     codecs_copy(b->codecs, base->codecs, base->ncodecs);

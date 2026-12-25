@@ -1227,6 +1227,21 @@ class Builder {
         return *this;
     }
 
+    /* The file that the value of `key` chooses, put in the place of the `*` in
+       `pattern`, "conf/db-*.toml"; `under` as in filePart (cf_builder_file_by, 2.9). */
+    Builder& fileBy(const char* key, const char* pattern, int rank = CF_RANK_USER_FILE,
+                    const char* under = 0, unsigned flags = 0, const char* name = 0) {
+        if (b_) {
+            cf_file_source_options o;
+
+            cf_file_source_options_init(&o);
+            o.flags = flags;
+            o.under = under;
+            (void)cf_builder_file_by(b_, name, rank, key, pattern, &o);
+        }
+        return *this;
+    }
+
     /* A codec for the files and directories added after it, and for
        emit (cf_builder_codec, D-68). */
     Builder& codec(const struct cf_codec* c) {

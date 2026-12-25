@@ -140,6 +140,7 @@ set(CF_UNIT_TESTS
     test_stream_file
     test_fold
     test_file_relative
+    test_file_by
     test_command
     test_subcommand
     test_fields_edit

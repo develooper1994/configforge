@@ -474,6 +474,11 @@ CF_NODISCARD CF_API cf_bool cf_ks_reject(cf_keyspace* ks, const char* key,
 /* Sort the candidates, group them into entries, and mark the
    highest-precedence non-rejected candidate of each as selected.
    Lookup is available afterwards, not before. */
+/* Internal: what wins for `key` among the candidates that are in by now, before
+   cf_ks_resolve; NULL for none. A walk over all of them. */
+const cf_candidate* cfi_ks_leading(const cf_keyspace* ks, const char* key,
+                                   size_t keylen);
+
 /* Sorts and groups the candidates. Returns false when there was no room
    to do it, which is not the same as an empty configuration: the caller
    must distinguish, or a target out of memory gets a snapshot with no

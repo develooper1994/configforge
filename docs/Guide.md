@@ -1782,6 +1782,30 @@ without the table has no keys, and a value or an array in its place is refused. 
 other languages: `filePart` (C++), `FilePart` (Go, .NET), `file_part` (Rust), and
 `file(..., part=, under=)` in Python.
 
+### A file that a value chooses
+
+A program that works with one of several databases can have a file for each
+(2.9, D-302):
+
+```c
+cf_builder_text(b, "db", "sqlite", 0u);
+cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "conf/db-*.toml", NULL);
+```
+
+```
+./myapp --db mysql                # also reads conf/db-mysql.toml
+```
+
+The value takes the place of the `*`, from whichever source it comes. It is a name of
+letters, digits, `_` and `-`; with no value, no file is read. The file is read after
+every other source and has the rank that it is given. It may have the key that chooses
+the next such file, but it cannot give its own key another value.
+
+The last argument is that of `cf_builder_file_with`: `under = "db"` puts what the file
+has under `db`, and `CF_OPTIONAL` in `flags` allows a value without a file. A derived
+configuration keeps the value; to change it, load again. In C++ it is `fileBy`, in
+Python and Rust `file_by`, in Go and .NET `FileBy`.
+
 ### Letters, counts and arguments
 
 `tool -vvx -p8080 in.txt out.txt` needs three things that a key's name does not say

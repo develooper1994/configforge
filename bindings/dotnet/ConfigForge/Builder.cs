@@ -243,6 +243,24 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    /// <summary>The file that the value of <paramref name="key"/> chooses: the value goes
+    /// in the place of the <c>*</c> in <paramref name="pattern"/>, <c>conf/db-*.toml</c>.
+    /// It is a name of letters, digits, <c>_</c> and <c>-</c>; with none, no file is
+    /// read. <paramref name="under"/> as in <see cref="FilePart"/>.</summary>
+    public unsafe Builder FileBy(string key, string pattern, int rank = Rank.UserFile,
+                                 string? under = null, FileFlags flags = FileFlags.None,
+                                 string? name = null)
+    {
+        BuilderHandle h = Live();
+        NativeFileOptions o = default;
+        Native.cf_file_source_options_init_sized(&o, (nuint)sizeof(NativeFileOptions));
+        o.Flags = (uint)flags;
+        o.Under = h.Pins.Text(under);
+        _ = Native.cf_builder_file_by(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                      h.Pins.Text(key), h.Pins.Text(pattern), &o);
+        return this;
+    }
+
     /// <summary>In every file added after this, <c>[profile.production]</c> is over the
     /// keys beside it when that is the profile. <paramref name="active"/> is its name,
     /// "" for none; null finds it in the command line and the environment, as

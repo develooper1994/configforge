@@ -379,6 +379,14 @@ extern "C" {
         format: *const c_char,
     ) -> cf_bool;
     /// 2.9 (experimental).
+    pub fn cf_builder_file_by(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        key: *const c_char,
+        pattern: *const c_char,
+        o: *const cf_file_source_options,
+    ) -> cf_bool;
     pub fn cf_builder_profiles(
         b: *mut cf_builder,
         table: *const c_char,

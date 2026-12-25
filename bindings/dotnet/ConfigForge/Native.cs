@@ -96,6 +96,10 @@ internal static partial class Native
     internal static partial int cf_builder_app_files(IntPtr b, IntPtr name, IntPtr format);
 
     [LibraryImport(Library)]
+    internal static unsafe partial int cf_builder_file_by(IntPtr b, IntPtr name, int rank, IntPtr key,
+                                                          IntPtr pattern, NativeFileOptions* o);
+
+    [LibraryImport(Library)]
     internal static partial int cf_builder_profiles(IntPtr b, IntPtr table, IntPtr active);
 
     [LibraryImport(Library)]

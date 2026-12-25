@@ -1378,6 +1378,20 @@ class Profiles(unittest.TestCase):
         with self.assertRaises(cf.Error):
             cf.Builder().profiles("../x").create()
 
+    def test_file_by(self):
+        """A file that a key's value chooses (D-302)."""
+        with tempfile.TemporaryDirectory() as d:
+            for name, size in (("a", 1), ("b", 2)):
+                with open(os.path.join(d, name + ".json"), "w", encoding="utf-8") as f:
+                    json.dump({"size": size}, f)
+            for value, want in (("a", 1), ("b", 2)):
+                b = cf.Builder().define_text("db", value)
+                with b.file_by("db", os.path.join(d, "*.json"), under="c").create() as c:
+                    self.assertEqual(c["c.size"], want)
+            with self.assertRaisesRegex(cf.Error, "chosen by 'db'"):
+                (cf.Builder().define_text("db", "none")
+                 .file_by("db", os.path.join(d, "*.json")).create())
+
 
 class Decoder(unittest.TestCase):
     """A text that the program decodes (D-300)."""

@@ -271,6 +271,21 @@ class Builder:
             self._keep.argv(files), None if roots is None else self._keep.argv(roots), flags)
         return self
 
+    def file_by(self, key: str, pattern: str, rank: int = rank.USER_FILE, *,
+                under: str | None = None, format: str | None = None, flags: int = 0,
+                name: str | None = None) -> Builder:
+        """The file that the value of ``key`` chooses (2.9): the value goes in the
+        place of the ``*`` in ``pattern``, ``"conf/db-*.toml"``. It is a name of
+        letters, digits, ``_`` and ``-``; with none, no file is read. ``under`` as in
+        `file`."""
+        o = n.cf_file_source_options()
+        n.lib.cf_file_source_options_init_sized(ctypes.byref(o), ctypes.sizeof(o))
+        o.format, o.flags, o.under = self._keep.s(format), flags, self._keep.s(under)
+        n.lib.cf_builder_file_by(self._live(), self._keep.s(name), rank,
+                                 self._keep.s(key), self._keep.s(pattern),
+                                 ctypes.byref(o))
+        return self
+
     def profiles(self, active: str | None = None, table: str | None = None) -> Builder:
         """In every file added after this, ``[profile.production]`` is over the keys
         beside it when that is the profile (2.9). ``active`` is its name, ``""`` for

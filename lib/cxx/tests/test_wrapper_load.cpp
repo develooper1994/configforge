@@ -702,6 +702,14 @@ static void test_profiles() {
     const cf::Config c = b.create();
     check(c && cf_get_int(c.raw(), "n", 0) == 2, "the profile's");
     (void)std::remove(CF_TEST_NAME ".json");
+
+    check(spill(CF_TEST_NAME "-a.json", "{\"n\": 3}"), "a file to choose");
+    cf::Builder by;
+    by.defineText("which", "a")
+        .fileBy("which", CF_TEST_NAME "-*.json", CF_RANK_USER_FILE, "x");
+    const cf::Config d = by.create();
+    check(d && cf_get_int(d.raw(), "x.n", 0) == 3, "the file that a value chose");
+    (void)std::remove(CF_TEST_NAME "-a.json");
 }
 
 static void test_decoded() {

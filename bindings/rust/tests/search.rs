@@ -74,3 +74,24 @@ fn a_profile_in_the_file() {
     }
     fs::remove_file(path).unwrap();
 }
+
+/// `Builder::file_by` (Y-81, D-302).
+#[test]
+fn a_file_that_a_value_chooses() {
+    let dir = std::env::temp_dir().join(format!("cf-by-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("db-a.ini"), "n = 7\n").unwrap();
+    let cfg = Builder::new()
+        .define_text("db", Some("a"), 0)
+        .file_by(
+            "db",
+            dir.join("db-*.ini").to_str().unwrap(),
+            rank::USER_FILE,
+            Some("c"),
+            0,
+        )
+        .create()
+        .unwrap();
+    assert_eq!(cfg.int("c.n", -1), 7);
+    fs::remove_dir_all(dir).unwrap();
+}

@@ -850,6 +850,10 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
     st->unpacked   = NULL;
     st->how        = CF_DETECT_NONE;
     cf_error_clear(&st->err);
+    if (st->path == NULL) { /* no file is chosen (D-302) */
+        st->failed = CF_FALSE;
+        return CF_TRUE;
+    }
 
     bytes = cf_blob_arena(ar);
     if (bytes == NULL) {
@@ -1591,6 +1595,14 @@ void cfi_source_file_part(const cf_source* s, const char* part, const char* unde
     if (st != NULL) {
         st->inc.part  = part;
         st->inc.under = under;
+    }
+}
+
+void cfi_source_file_path(const cf_source* s, const char* path) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->path = path;
     }
 }
 

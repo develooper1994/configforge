@@ -1393,7 +1393,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   ([Y-78](plan/Y-asked.md#y-78)).
 * ✅ **A function of the program's that decodes one value**, an encrypted one in a
   readable file (SmallRye) ([Y-79](plan/Y-asked.md#y-79)).
-* ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).
+* ✅ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups)
+  ([Y-81](plan/Y-asked.md#y-81)).
 * ✅ **Sections for one profile inside a file** (Spring, SmallRye)
   ([Y-80](plan/Y-asked.md#y-80)).
 * ⬜ **Hidden keys and headings in the usage** (clap).

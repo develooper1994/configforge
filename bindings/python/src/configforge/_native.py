@@ -395,6 +395,8 @@ _declare("cf_file_source_options_init_sized", None, POINTER(cf_file_source_optio
          c_size_t, optional=True)
 _declare("cf_builder_file_with", c_int, B, c_char_p, c_int, c_char_p,
          POINTER(cf_file_source_options), optional=True)
+_declare("cf_builder_file_by", c_int, B, c_char_p, c_int, c_char_p, c_char_p,
+         POINTER(cf_file_source_options), optional=True)
 HAVE_FILE_SIZED = hasattr(lib, "cf_file_source_options_init_sized")
 
 # Present from the library that keeps a number's text (K-10a, D-241).

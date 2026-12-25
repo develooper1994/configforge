@@ -31,6 +31,10 @@ package configforge
 //                            cf_file_source_options o) {
 //     (void)cf_builder_file_with(b, name, rank, path, &o);
 // }
+// static void cfgo_file_by(cf_builder* b, const char* name, int rank, const char* key,
+//                          const char* pattern, cf_file_source_options o) {
+//     (void)cf_builder_file_by(b, name, rank, key, pattern, &o);
+// }
 // static cf_error* cfgo_error(void) {
 //     cf_error* e = (cf_error*)calloc(1, sizeof(cf_error));
 //     if (e != NULL) e->size = sizeof(cf_error);
@@ -270,6 +274,29 @@ func (b *Builder) AppFiles(name, format string) *Builder {
 	if h := b.live(); h != nil {
 		C.cf_builder_app_files(h, b.text(name), b.text(format))
 	}
+	return b
+}
+
+// FileBy is the file that the value of key chooses: the value goes in the place of the *
+// in pattern, "conf/db-*.toml". It is a name of letters, digits, _ and -; with none, no
+// file is read. under is as in FilePart, and a name of "" is the key's.
+func (b *Builder) FileBy(name string, rank int, key, pattern, under string, opts ...FileOption) *Builder {
+	h := b.live()
+	if h == nil {
+		return b
+	}
+	var o C.cf_file_source_options
+	C.cfgo_file_options(&o)
+	for _, f := range opts {
+		o.flags |= C.uint(f)
+	}
+	if under != "" {
+		o.under = b.text(under)
+	}
+	if name == "" {
+		name = key
+	}
+	C.cfgo_file_by(h, b.text(name), C.int(rank), b.text(key), b.text(pattern), o)
 	return b
 }
 

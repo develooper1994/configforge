@@ -959,6 +959,23 @@ static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
     return 0;
 }
 
+const cf_candidate* cfi_ks_leading(const cf_keyspace* ks, const char* key,
+                                   size_t keylen) {
+    const cf_cand_rec* best = NULL;
+    size_t             i;
+
+    for (i = 0; i < ks->ncand; ++i) {
+        const cf_cand_rec* r = &ks->cands[i];
+
+        if ((r->keylen == keylen) && (memcmp(r->key, key, keylen) == 0) &&
+            cf_outcome_can_win(r->cand.outcome) &&
+            ((best == NULL) || (cand_cmp(r, best) < 0))) {
+            best = r;
+        }
+    }
+    return (best != NULL) ? &best->cand : NULL;
+}
+
 static cf_bool cand_ordered(const cf_cand_rec* a, const cf_cand_rec* b,
                             cf_bool by_position) {
     if (by_position == CF_TRUE) {

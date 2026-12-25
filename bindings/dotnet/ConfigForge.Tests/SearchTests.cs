@@ -23,6 +23,16 @@ public sealed class SearchTests : IDisposable
 
     public void Dispose() => Directory.Delete(top, true);
 
+    /// <summary>Builder.FileBy (Y-81, D-302).</summary>
+    [Fact]
+    public void FileBy()
+    {
+        File.WriteAllText(Path.Combine(top, "db-a.ini"), "n = 7\n");
+        using Config cfg = new Builder().DefineText("db", "a")
+            .FileBy("db", Path.Combine(top, "db-*.ini"), under: "c").Create();
+        Assert.Equal(7, cfg.GetInt("c.n"));
+    }
+
     /// <summary>Builder.Profiles (Y-80, D-301).</summary>
     [Theory]
     [InlineData("live", 2)]

@@ -326,3 +326,24 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_profiles`, `unit.test_dirlimits`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a program without profiles pays for it.
 * **docs**: `docs/decisions/D-301.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-81"></a>
+## Y-81 - A file that the value of a key chooses
+
+* **id**: Y-81
+* **goal**: with `db = mysql` from any source, `conf/db-mysql.toml` is read too.
+* **why**: a program with one of several back ends loads twice today, or asks for the path. Hydra calls it a config group.
+* **needs**: Y-72
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-302: a source whose path has a place for the value, read after the others.
+* **files**: `lib/config/src/core/config.c`, `lib/config/src/core/keyspace.c`, `lib/config/src/bridge/file.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: the value from the default, a file and the command line, one choice after another, an old name of the key, what is no name, a file that changes its own key, a derived configuration.
+  2. The leading candidate before the resolution, the path, the second pass over the sources.
+  3. C++, Python, .NET, Go, Rust.
+* **accept**: `unit.test_file_by`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a program without such a file pays for it.
+* **docs**: `docs/decisions/D-302.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

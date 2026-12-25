@@ -333,6 +333,21 @@ static int try_profiles(void* ctx, const cf_allocator* a, cf_u64* digest,
     return finish_create(b, digest, err);
 }
 
+static int try_file_by(void* ctx, const cf_allocator* a, cf_u64* digest,
+                       cf_error* err) {
+    cf_builder* b = cf_build(a);
+
+    (void)ctx;
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_builder_text(b, "which", "paths", 0u);
+    (void)cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "which", "cf_oom_*.json",
+                             NULL);
+    return finish_create(b, digest, err);
+}
+
 static void test_builder_file(void) {
     static load_case profiled = {"json", "{\"n\": 1, \"server\": {\"x\": {\"n\": 2}}}",
                                  "cf_oom_profiles.json"};
@@ -346,6 +361,7 @@ static void test_builder_file(void) {
     (void)cf_oom_sweep("a file", try_builder_file, (void*)&lc);
     (void)cf_oom_sweep("a file looked for", try_builder_search, (void*)&lc);
     (void)cf_oom_sweep("a text decoded", try_decoder, NULL);
+    (void)cf_oom_sweep("a file that a value chooses", try_file_by, NULL);
     if (cf_has_feature("include")) {
         check(spill(profiled.path, profiled.text), "a file with a profile");
         (void)cf_oom_sweep("a profile in a file", try_profiles, (void*)&profiled);

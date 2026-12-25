@@ -426,6 +426,10 @@ cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
    under (D-293); NULL for none, both borrowed. */
 void cfi_source_file_part(const cf_source* s, const char* part, const char* under);
 
+/* Internal: the path of a file source from here on, borrowed; NULL: it reads nothing,
+   as one that is optional and not there (D-302). */
+void cfi_source_file_path(const cf_source* s, const char* path);
+
 /* Internal: the table of profiles that a file, a document or each file of a directory
    has, and the active one's in it, as a part (D-301); NULL for none, both borrowed. */
 void cfi_source_file_profiles(const cf_source* s, const char* profiles,
