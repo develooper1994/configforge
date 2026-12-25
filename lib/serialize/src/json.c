@@ -200,9 +200,10 @@ CF_INLINE cf_bool js_hex4(const char* p, cf_u32* out) {
    so, without a look for plain text between two. It stops at whatever is not one that
    it knows, at one too near the end of the text, and where the four bytes that it may
    write have no room; js_escape has those. */
-static size_t js_escapes(js_scan* s, char* dst, size_t room, size_t cap, size_t n) {
+static size_t js_escapes(js_scan* s, char* dst, size_t room, size_t cap, size_t from) {
     const char*       p   = s->t.p;
     const char* const end = s->t.end;
+    size_t            n   = from;
     char              spare[4];
 
     while (((end - p) >= 12) && (*p == '\\') && ((cap - n) > sizeof spare)) {
