@@ -1748,7 +1748,9 @@ static size_t unit_put_num(char* tmp, size_t at, cf_u64 v) {
         digits[k++] = '0';
     }
     while (v != 0u) {
-        digits[k++] = (char)('0' + (int)(v % 10u));
+        const cf_u64 d = v % 10u;
+
+        digits[k++] = (char)('0' + (int)d);
         v /= 10u;
     }
     while (k > 0u) {
