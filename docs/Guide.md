@@ -988,6 +988,9 @@ defined with the members, so `upstream.count` needs a definition only to say how
 many there may be: `cf_builder_int(b, "upstream.count", 1, 1, 8, 0)`. A program
 reads the tables in order with `cf_array_count` and `cf_array_key`.
 
+Who may set the members says nothing about how many there are: where a source must
+not make the list longer or shorter, give `upstream.count` the same policy.
+
 The whole list is that of the source that has its length: a file above another
 replaces the list, and no member of a table comes from the table of the same
 number below. A source above that one changes one member with its key,
