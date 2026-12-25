@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.6.0 — unreleased
+## 2.6.0 — 2026-12-25
 
 ### Added
 
@@ -25,6 +25,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - `cf_load`, `cf_fields_define`, `cf_fields_read` and `cf_where`, experimental in 2.5, are promised; the first three take the size of an entry after the table's length, which `CF_FIELDS_OF` gives (D-272)
+- The library is larger: `default` by 62 KB (three readers are 41 of them), `minimal` by 19 KB and `embedded-json` by 17 KB, for the contract of a list's tables, checks and folded names
 - A contract without a list is not asked about lists, so a large document of a program that defines none is loaded in less time
 - .NET: `[Secret]`, `[Restart]` or `[Range]` on a section is refused by name, where it was not looked at; the mark is its properties'
 

@@ -809,31 +809,38 @@ static cf_bool cv_bare(const cv_out* o, const cv_node* n) {
     return CF_TRUE;
 }
 
+/* The longest number TOML's reader takes, its sign, point and exponent counted
+   (docs/Limits.md, D-82). */
+#define CV_TOML_NUMBER (CF_VALUE_TEXT_MAX + 7u)
+
 /* The number whose digits are kept: as they are in a text format. TOML's integers end
-   at 64 bits, and a binary format has what a double holds. `whole`: it is an integer.
- */
-static cf_bool cv_spelt(const cv_out* o, const cv_node* n, cf_bool* whole) {
-    *whole = (memchr(n->digits, '.', n->ndigits) == NULL &&
-              memchr(n->digits, 'e', n->ndigits) == NULL &&
-              memchr(n->digits, 'E', n->ndigits) == NULL)
-                 ? CF_TRUE
-                 : CF_FALSE;
-    return (o->head != NULL && (!*whole || strcmp(o->target->name, "toml") != 0))
-               ? CF_TRUE
-               : CF_FALSE;
+   at 64 bits and its reals at a length, and a binary format has what a double holds.
+   `reported`: that what is written instead is a rounded one is to be said. */
+static cf_bool cv_spelt(const cv_out* o, const cv_node* n, cf_bool* reported) {
+    const cf_bool toml  = (strcmp(o->target->name, "toml") == 0) ? CF_TRUE : CF_FALSE;
+    const cf_bool whole = (memchr(n->digits, '.', n->ndigits) == NULL &&
+                           memchr(n->digits, 'e', n->ndigits) == NULL &&
+                           memchr(n->digits, 'E', n->ndigits) == NULL)
+                              ? CF_TRUE
+                              : CF_FALSE;
+    const cf_bool past =
+        (toml && (whole || n->ndigits > (size_t)CV_TOML_NUMBER)) ? CF_TRUE : CF_FALSE;
+
+    *reported = (whole || past) ? CF_TRUE : CF_FALSE;
+    return (o->head != NULL && !past) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_bool cv_emit_number(cv_out* o, const cv_node* n) {
     const cf_value* v = &n->value;
     cf_value        spelt;
     cf_bool         textual = CF_FALSE;
-    cf_bool         whole;
+    cf_bool         reported;
 
-    if (cv_spelt(o, n, &whole)) {
+    if (cv_spelt(o, n, &reported)) {
         cf_value_text(&spelt, n->digits, n->ndigits);
         v       = &spelt;
         textual = CFI_TEXTUAL_NUMBER;
-    } else if (whole && o->check != NULL) {
+    } else if (reported && o->check != NULL) {
         ++o->rounded;
     } else {
         /* a double's digits are what the target has */

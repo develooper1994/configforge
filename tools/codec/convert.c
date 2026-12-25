@@ -196,8 +196,8 @@ size_t codec_losses(const char* cmd, const cf_codec* target, const cv_result* re
     }
     if (res->rounded > 0) {
         fprintf(stderr,
-                "%s: %s has no integers past 64 bits: %lu are written as the nearest "
-                "real number\n",
+                "%s: %s does not hold every digit: %lu long number(s) are written as "
+                "the nearest real number\n",
                 cmd, target->name, (unsigned long)res->rounded);
         ++findings;
     }

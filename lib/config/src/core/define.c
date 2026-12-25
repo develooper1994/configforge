@@ -181,7 +181,6 @@ static size_t lists_slot(struct cf_list_projection* const* slots, size_t cap,
 cf_bool cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
                       struct cf_list_projection* p) {
     struct cfi_lists* s = *set;
-    size_t            i;
 
     if (s == NULL) {
         s = (struct cfi_lists*)cf_arena_calloc(arena, sizeof *s);
@@ -194,6 +193,7 @@ cf_bool cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
         const size_t                cap = (s->cap != 0u) ? (s->cap * 2u) : 8u;
         struct cf_list_projection** slots =
             (struct cf_list_projection**)cf_arena_calloc(arena, cap * sizeof *slots);
+        size_t i;
 
         if (slots == NULL) {
             return CF_FALSE;

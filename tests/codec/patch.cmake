@@ -132,10 +132,15 @@ ed(0
    "-" patch long.json --set /a=2)
 ed(1 "" "/id: long.json:1 a real number, near.json:1 a real number" combine long.json
    near.json --to json)
-ed(1 "" "toml has no integers past 64 bits: 1 are written as the nearest real number"
+ed(1 "" "toml does not hold every digit: 1 long number.s. are written as"
    convert long.json --to toml --strict)
 ed(0 "id = 1.2345678901234567e+19\nr = 3.14159265358979323846\na = 1\n" "-" convert
    long.json --to toml)
+# TOML's reader takes 39 characters of a number: one that is longer is rounded.
+set(edge 1.2345678901234567890123456789012345678)
+file(WRITE ${WORK}/longer.json "{\"r\": ${edge}, \"s\": ${edge}9}")
+ed(0 "r = ${edge}\ns = 1.2345678901234567\n" "toml does not hold every digit: 1 long"
+   convert longer.json --to toml)
 ed(2 "" "operation 1, --set /b: what follows the = is no integer that is held" patch
    app.json --set /b=9223372036854775808 --out w.json)
 

@@ -1315,8 +1315,10 @@ static const char* const g_env = "# comment\n"
                                  "EMPTY=\n";
 
 #define ROUNDS g_rounds
-static int g_rounds = 4000; /* a quarter of it under Valgrind, sixty times slower */
-#define FILE_ROUNDS 400     /* these touch the disk, so fewer */
+/* An eighth of it under Valgrind, sixty times slower, and a quarter of it under
+   MemorySanitizer: what is left out here is the fuzz targets'. */
+static int g_rounds = 4000;
+#define FILE_ROUNDS 400 /* these touch the disk, so fewer */
 
 static void fuzz_text(const char* name, const char* corpus, int is_ini) {
     static blob v;
@@ -1781,7 +1783,11 @@ int main(int argc, char** argv) {
     cf_u64 s = 20260913;
 
     if (getenv("CF_UNDER_VALGRIND") != NULL) {
+        g_rounds /= 8;
+    } else if (getenv("CF_UNDER_MSAN") != NULL) {
         g_rounds /= 4;
+    } else {
+        /* all of them */
     }
 
     /* A failing seed is the bug report, so it can be given back. */

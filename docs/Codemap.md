@@ -2786,8 +2786,8 @@
 - cp_step 1288-1316
 - cp_load 1319-1352
 - cp_bytes 1355-1383
-- cp_starts 1387-1406
-- cfi_capnp_decode 1408-1460
+- cp_starts 1387-1407
+- cfi_capnp_decode 1409-1461
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -4573,22 +4573,22 @@
 - cv_refused 749-763
 - cv_emit_members 768-786
 - cv_bare 792-810
-- cv_spelt 815-824
-- cv_emit_number 826-842
-- cv_emit 844-880
-- cv_run 884-916
-- cv_record 923-952
-- cv_drop_empty 958-978
-- cv_empty 981-988
-- cv_emptied_in 990-1015
-- cv_emptied 1017-1023
-- cv_find 1026-1053
-- cv_bytes 1056-1084
-- cv_read_into 1087-1100
-- cv_read 1102-1108
-- cv_read_beside 1110-1118
-- cv_write 1120-1145
-- cv_convert 1147-1155
+- cv_spelt 819-831
+- cv_emit_number 833-849
+- cv_emit 851-887
+- cv_run 891-923
+- cv_record 930-959
+- cv_drop_empty 965-985
+- cv_empty 988-995
+- cv_emptied_in 997-1022
+- cv_emptied 1024-1030
+- cv_find 1033-1060
+- cv_bytes 1063-1091
+- cv_read_into 1094-1107
+- cv_read 1109-1115
+- cv_read_beside 1117-1125
+- cv_write 1127-1152
+- cv_convert 1154-1162
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35

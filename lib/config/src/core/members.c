@@ -444,7 +444,7 @@ static size_t elements_of(const cf_keyspace* ks, const cf_entry* length, cf_u64 
     const cf_entry* last  = NULL;
     const cf_entry* e     = cf_ks_at(ks, k);
 
-    while ((e != NULL) && shares(length, e->key, n) && (e->keylen >= n)) {
+    while (shares(e, length->key, n)) {
         const size_t to = segment_end(e->key, e->keylen, n);
 
         if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
@@ -683,7 +683,7 @@ static cf_bool is_below(const cf_candidate* c, const cf_candidate* list) {
 /* What of `e` is not of the list whose settled length is `list`, or of any when that
    is NULL: what a source under the list's says, or a default for an element of a
    list that nothing is left of. */
-static void drop_others(cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
+static void drop_others(const cf_keyspace* ks, const cf_defset* ds, cf_entry* e,
                         const cf_candidate* list, const cfi_names* names) {
     cf_candidate* c;
     cf_bool       dropped = CF_FALSE;
@@ -724,7 +724,7 @@ void cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* name
             size_t       k = cf_ks_lower_bound(ks, length->key, n);
             cf_entry*    e = cf_ks_at_mut(ks, k);
 
-            while ((e != NULL) && shares(length, e->key, n)) {
+            while (shares(e, length->key, n)) {
                 if ((e->keylen > n) && cf_is_digit((unsigned char)e->key[n])) {
                     drop_others(ks, ds, e, length->selected, names);
                 }

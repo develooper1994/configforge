@@ -1387,10 +1387,11 @@ static cf_bool cp_bytes(cp_scan* s, const cf_blob* in, const unsigned char** p,
 static cf_bool cp_starts(cp_scan* s) {
     const unsigned count  = s->doc.segments;
     size_t*        starts = NULL;
-    size_t         at     = cp_head(count);
-    unsigned       i;
 
     if (count > 1u) {
+        size_t   at = cp_head(count);
+        unsigned i;
+
         starts = (size_t*)cfi_schema_again(&s->b, count + 1u, sizeof *starts);
         if (starts == NULL) {
             return CF_FALSE;
