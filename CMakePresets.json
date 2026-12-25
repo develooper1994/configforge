@@ -37,7 +37,7 @@
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "CF_SANITIZE_MEMORY": "ON",
-        "CF_WITH_XML": "OFF",
+        "CF_WITH_XML": "ON",
         "CF_WITH_SQLITE": "OFF",
         "CF_WITH_CXX": "OFF"
       }

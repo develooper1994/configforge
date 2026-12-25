@@ -65,7 +65,8 @@ To do, in this order:
    parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. The
    strict UBSan build is quiet but for `unit.test_wrapper_cxx20`, which is the C++
    library's own `<format>` on this machine.
-   Infer too. s390x too. Not made: EVA, MSVC, fuzz_xmldiff against libxml2, and CI.
+   Infer, s390x, the build without an OS and MSan with XML too; CI's Infer and MSan now
+   see the XML reader. Not made: EVA, MSVC, fuzz_xmldiff against libxml2, and CI.
 4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
    array-huge 92), JSON table-wide and escapes against yyjson, writing real
    numbers (Dragonbox or xjb tables). Keep a change only with 5% in its cell with
