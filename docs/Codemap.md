@@ -2796,37 +2796,37 @@
 - #define CF_UNUSED_RESULT 288
 - #define CF_LIKELY 289
 - #define CF_UNLIKELY 290
-- #define CF_NOINLINE 293
-- #define CF_PRINTFLIKE 295
-- #define CF_UNUSED_RESULT 296
-- #define CF_LIKELY 297
-- #define CF_UNLIKELY 298
-- #define CF_NOINLINE 299
-- #define CF_ANALYZER_COUNTED 311
-- #define CF_ANALYZER_FILLED 312
-- #define CF_ANALYZER_COUNTED 314
-- #define CF_ANALYZER_FILLED 315
-- #define CF_ATOMIC_KIND 328
-- #define CF_ATOMIC_GCC_ATOMIC 331
-- #define CF_ATOMIC_KIND 332
-- #define CF_ATOMIC_GCC_SYNC 335
-- #define CF_ATOMIC_KIND 336
-- #define CF_ATOMIC_WIN32 338
-- #define CF_ATOMIC_KIND 339
-- #define CF_ATOMIC_C11 343
+- #define CF_PRINTFLIKE 292
+- #define CF_UNUSED_RESULT 293
+- #define CF_LIKELY 294
+- #define CF_UNLIKELY 295
+- #define CF_NOINLINE 302
+- #define CF_NOINLINE 304
+- #define CF_ANALYZER_COUNTED 316
+- #define CF_ANALYZER_FILLED 317
+- #define CF_ANALYZER_COUNTED 319
+- #define CF_ANALYZER_FILLED 320
+- #define CF_ATOMIC_KIND 333
+- #define CF_ATOMIC_GCC_ATOMIC 336
+- #define CF_ATOMIC_KIND 337
+- #define CF_ATOMIC_GCC_SYNC 340
+- #define CF_ATOMIC_KIND 341
+- #define CF_ATOMIC_WIN32 343
 - #define CF_ATOMIC_KIND 344
-- #define CF_ATOMIC_NONE 346
-- #define CF_ATOMIC_KIND 347
-- struct cf_refcount 356-358
-- cf_is_digit 380-382
-- cf_is_upper 383-385
-- cf_is_lower 386-388
-- cf_is_alpha 389-391
-- cf_is_alnum 392-394
-- cf_is_space 395-398
-- cf_to_lower 399-401
-- cf_to_upper 402-404
-- #define CF_I64_DIGITS 417
+- #define CF_ATOMIC_C11 348
+- #define CF_ATOMIC_KIND 349
+- #define CF_ATOMIC_NONE 351
+- #define CF_ATOMIC_KIND 352
+- struct cf_refcount 361-363
+- cf_is_digit 385-387
+- cf_is_upper 388-390
+- cf_is_lower 391-393
+- cf_is_alpha 394-396
+- cf_is_alnum 397-399
+- cf_is_space 400-403
+- cf_to_lower 404-406
+- cf_to_upper 407-409
+- #define CF_I64_DIGITS 422
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
