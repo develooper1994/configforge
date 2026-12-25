@@ -509,51 +509,51 @@
 - #define CF_EXT_INCLUDE 224
 - #define CF_EXT_IMPORT 225
 - #define CF_EXT_EXPR 226
-- struct cf_include_loader 235-240
-- struct cf_file_source_options 282-296
-- #define cf_file_source_options_init 307
-- #define CF_BUILDER_CODECS 397
-- struct cf_limit_options 585-589
-- cf_define_b_ 655-657
-- cf_define_i_ 658-660
-- cf_define_t_ 661-663
-- cf_define_r_ 665-667
-- #define CF_DEFINE_REAL_ 668
-- #define CF_DEFINE_REAL_ 670
-- #define CF_DEFINE 672
-- cf_define_tl_ 695-705
-- #define CF_C11_KEY_ 714
-- #define CF_C11_RANGE_ 717
-- #define CF_C11_LEN_ 723
-- #define CF_C11_DEFAULTED_ 730
-- #define CF_C11_CHECKED_ 733
-- #define CF_DEFINE_INT 740
-- #define CF_DEFINE_TEXT 745
-- typedef cf_error_handler 775
-- struct cf_error_options 779-787
-- enum cf_sizing 847-851
-- struct cf_sizing_options 853-858
-- #define CF_UNDERFLOW_ZERO 884
-- #define CF_UNDERFLOW_REFUSE 885
-- #define CF_NONFINITE_REFUSE 886
-- #define CF_NONFINITE_ACCEPT 887
-- #define CF_OVERFLOW_REFUSE 890
-- #define CF_OVERFLOW_TEXT 891
-- struct cf_number_options 897-904
-- cf_get_int_ 1022-1032
-- cf_get_long_ 1033-1043
-- cf_get_llong_ 1044-1051
-- cf_get_bool_ 1052-1059
-- cf_get_text_ 1060-1063
-- #define CF_GET_REAL_ 1065
-- #define CF_GET_REAL_ 1067
-- #define cf_get 1069
-- enum cf_misread_kind 1096-1099
-- enum cf_change 1161-1166
-- typedef cf_diff_fn 1173
-- struct cf_serve_options 1283-1287
-- #define CF_SERVE_OPTIONS_INIT 1290
-- typedef cf_watcher 1531
+- struct cf_include_loader 238-243
+- struct cf_file_source_options 285-299
+- #define cf_file_source_options_init 310
+- #define CF_BUILDER_CODECS 400
+- struct cf_limit_options 588-592
+- cf_define_b_ 658-660
+- cf_define_i_ 661-663
+- cf_define_t_ 664-666
+- cf_define_r_ 668-670
+- #define CF_DEFINE_REAL_ 671
+- #define CF_DEFINE_REAL_ 673
+- #define CF_DEFINE 675
+- cf_define_tl_ 698-708
+- #define CF_C11_KEY_ 717
+- #define CF_C11_RANGE_ 720
+- #define CF_C11_LEN_ 726
+- #define CF_C11_DEFAULTED_ 733
+- #define CF_C11_CHECKED_ 736
+- #define CF_DEFINE_INT 743
+- #define CF_DEFINE_TEXT 748
+- typedef cf_error_handler 778
+- struct cf_error_options 782-790
+- enum cf_sizing 850-854
+- struct cf_sizing_options 856-861
+- #define CF_UNDERFLOW_ZERO 887
+- #define CF_UNDERFLOW_REFUSE 888
+- #define CF_NONFINITE_REFUSE 889
+- #define CF_NONFINITE_ACCEPT 890
+- #define CF_OVERFLOW_REFUSE 893
+- #define CF_OVERFLOW_TEXT 894
+- struct cf_number_options 900-907
+- cf_get_int_ 1025-1035
+- cf_get_long_ 1036-1046
+- cf_get_llong_ 1047-1054
+- cf_get_bool_ 1055-1062
+- cf_get_text_ 1063-1066
+- #define CF_GET_REAL_ 1068
+- #define CF_GET_REAL_ 1070
+- #define cf_get 1072
+- enum cf_misread_kind 1099-1102
+- enum cf_change 1164-1169
+- typedef cf_diff_fn 1176
+- struct cf_serve_options 1286-1290
+- #define CF_SERVE_OPTIONS_INIT 1293
+- typedef cf_watcher 1534
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-49
 - typedef dir_name 62
@@ -873,50 +873,60 @@
 - cf_image_share_close 142-144
 - cf_image_share_source 146-155
 `lib/config/src/bridge/include.c`
-- inc_sep 37-43
-- cfi_path_is_cfx 45-72
-- struct inc_frame 83-86
-- struct inc_seg 88-91
-- struct cfi_include 93-109
-- inc_alpha 115-118
-- inc_scheme 122-136
-- inc_absolute 140-150
-- inc_prefix 153-162
-- inc_norm 167-231
-- inc_dir 234-249
-- inc_same 251-273
-- inc_up 276-280
-- inc_under 285-306
-- inc_fail 313-328
-- inc_adopt 331-343
-- inc_chain 347-355
-- inc_outside 361-366
-- inc_file_load 368-433
-- struct inc_level 439-442
-- struct inc_adapter 448-468
-- inc_pointer 470-536
-- ad_step 540-552
-- ad_index 555-559
-- ad_open 561-608
-- ad_table 610-612
-- ad_array 614-616
-- ad_scalar 618-642
-- ad_number 647-659
-- ad_end 661-694
-- ad_text 696-723
-- ad_work 725-729
-- inc_codec 736-780
-- inc_decode 783-841
-- inc_note 843-868
-- inc_check 871-886
-- inc_one 888-943
-- inc_depth_ok 945-961
-- inc_member 964-997
-- cfi_include_open 1003-1046
-- cfi_include_done 1048-1057
-- void 1066-1068
-- cf_file_source_options_init_sized 1070-1080
-- cf_extensions_parse 1082-1124
+- inc_sep 39-45
+- cfi_path_is_cfx 47-74
+- struct inc_frame 92-95
+- struct inc_seg 97-100
+- struct cfi_include 102-120
+- inc_alpha 126-129
+- inc_scheme 133-147
+- inc_absolute 151-161
+- inc_prefix 164-173
+- inc_norm 178-242
+- inc_dir 245-260
+- inc_same 262-284
+- inc_up 287-291
+- inc_under 296-317
+- inc_fail 324-339
+- inc_adopt 342-354
+- inc_chain 358-366
+- inc_outside 372-377
+- inc_resolve 380-443
+- inc_file_load 445-464
+- struct inc_level 470-473
+- struct inc_adapter 479-499
+- inc_pointer 501-567
+- ad_step 571-583
+- ad_index 586-590
+- ad_open 592-639
+- ad_table 641-643
+- ad_array 645-647
+- ad_scalar 649-673
+- ad_number 678-690
+- ad_end 692-725
+- ad_text 727-754
+- ad_work 756-760
+- inc_codec 767-811
+- inc_decode 814-872
+- inc_note 874-899
+- inc_check 902-917
+- inc_absent 923-935
+- inc_one 937-1002
+- inc_depth_ok 1004-1020
+- inc_fits 1029-1051
+- inc_sift 1055-1071
+- inc_sort 1073-1086
+- typedef inc_name 1088
+- inc_list 1091-1107
+- inc_beside 1111-1121
+- inc_fitting 1124-1136
+- inc_star 1138-1206
+- inc_member 1209-1259
+- cfi_include_open 1265-1308
+- cfi_include_done 1310-1319
+- void 1328-1330
+- cf_file_source_options_init_sized 1332-1342
+- cf_extensions_parse 1344-1386
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73
@@ -5267,15 +5277,16 @@
 - build_outputs_apart 580-622
 - build_included 626-632
 - build_includes_apart 636-652
-- build_inputs 656-695
-- build_beside 698-706
-- build_manifest 709-735
-- build_put 737-755
-- build_output 760-770
-- build_write 775-817
-- build_create 821-869
-- build_run 871-909
-- gen_build 911-948
+- build_is_file 656-665
+- build_inputs 669-711
+- build_beside 714-722
+- build_manifest 725-751
+- build_put 753-771
+- build_output 776-786
+- build_write 791-833
+- build_create 837-885
+- build_run 887-925
+- gen_build 927-964
 `tools/gen/build.h`
 - struct build_rank 21-24
 - struct build_source 30-33

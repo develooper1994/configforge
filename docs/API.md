@@ -333,7 +333,7 @@ cf_builder_create reports it (nowhere to hold it for a NULL builder).
 CF_API void cf_file_source_options_init(cf_file_source_options* o);
 ```
 
-Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1066).
+Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1328).
 
 The legacy function symbol initializes only the original 2.1 fields.
 The macro below passes the size known to the caller.
@@ -343,7 +343,7 @@ Guarantee: nothrow. A NULL `o` is ignored.
 CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
 ```
 
-Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1070).
+Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1332).
 
 Set the defaults within the supplied extent, bounded by the library's
 known size. NULL and extents smaller than the 2.1 layout are ignored.
@@ -386,7 +386,7 @@ reports it.
 CF_NODISCARD CF_API cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err);
 ```
 
-Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1082).
+Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1344).
 
 The extensions a text names, as the bits of cf_file_source_options.extensions:
 "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include

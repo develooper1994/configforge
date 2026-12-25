@@ -12,7 +12,9 @@
  * The syntax is a plain key of each format, so every other tool still reads
  * the file; reading other files is a choice (off by default), because a
  * configuration that makes the library open files is a security decision
- * (docs/Safety.md). What the file loader may reach is bounded by a root
+ * (docs/Safety.md). A `?` at the end of the name says that the document may be
+ * absent, and a `*` in the last part of a file's name takes each file that fits
+ * (D-287). What the file loader may reach is bounded by a root
  * (a lexical check: symbolic links are not resolved) and by a depth; a
  * cycle is always refused.
  */
@@ -78,6 +80,13 @@ cf_bool cfi_path_is_cfx(const char* path) {
    stack). */
 #define INC_HARD_DEPTH 256u
 
+/* The most files of one directory that a `*` looks at, and the most that all the
+   `*` of a source take together: a directory's file can have a `*` of its own, and
+   ten files in each of eight would be a hundred million reads. */
+#define INC_STAR_FILES 4096
+/* The listing that is tried first: a slot is a whole path. */
+#define INC_STAR_FEW 64
+
 /* A document being read: the chain of them is the stack of resolved names
    a cycle is found in, and lives on the C stack of the reads. */
 typedef struct inc_frame {
@@ -103,9 +112,11 @@ struct cfi_include {
     const char**     files;
     size_t           nfiles;
     size_t           cap;
-    cf_bool          failed; /* `err` holds the refusal */
-    cf_error         err;    /* the refusal, naming the member */
-    cf_error         derr;   /* what a loader or a reader said */
+    const char*      tried;   /* the name the file loader made of a reference */
+    size_t           starred; /* files that a `*` took */
+    cf_bool          failed;  /* `err` holds the refusal */
+    cf_error         err;     /* the refusal, naming the member */
+    cf_error         derr;    /* what a loader or a reader said */
 };
 
 /* ------------------------------------------------------------------ *
@@ -365,34 +376,37 @@ static cf_bool inc_outside(cfi_include* inc, cf_error* err, const char* ref) {
         ((inc->root != NULL) && (inc->root[0] != '\0')) ? inc->root : ".");
 }
 
-static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_arena* ar,
-                             cf_blob* out, const char** name, cf_error* err) {
-    cfi_include* inc = (cfi_include*)ctx;
-    const char*  base;
-    char*        joined;
-    const char*  norm;
-    size_t       bl;
-    cf_arena*    ks = inc->ar;
+/* The file a reference names, normalised and below the root; NULL with `err`. */
+static const char* inc_resolve(cfi_include* inc, const char* from, const char* ref,
+                               cf_error* err) {
+    const char* base;
+    char*       joined;
+    const char* norm;
+    size_t      bl;
+    cf_arena*   ks = inc->ar;
 
     if (ref[0] == '\0') {
-        return cf_error_set(err, CF_E_SOURCE, NULL, ref,
-                            "an empty name includes nothing");
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, ref,
+                           "an empty name includes nothing");
+        return NULL;
     }
     if (inc_scheme(ref) != CF_FALSE) {
-        return cf_error_set(
-            err, CF_E_SOURCE, NULL, ref,
-            "'%s': this build reads only files; a cf_include_loader can "
-            "add others",
-            ref);
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, ref,
+                           "'%s': this build reads only files; a cf_include_loader can "
+                           "add others",
+                           ref);
+        return NULL;
     }
     if (inc_absolute(ref) != CF_FALSE) {
-        return inc_outside(inc, err, ref);
+        (void)inc_outside(inc, err, ref);
+        return NULL;
     }
     if ((inc->depth == 0u) && inc->io->in_memory) {
         if (inc->root == NULL) {
-            return cf_error_set(err, CF_E_CAPABILITY, NULL, ref,
-                                "a document held in memory has no directory to include "
-                                "from; set root");
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, ref,
+                               "a document held in memory has no directory to include "
+                               "from; set root");
+            return NULL;
         }
         base = cf_arena_dup(ks, inc->root, strlen(inc->root));
     } else {
@@ -400,12 +414,14 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
         base           = (nf != NULL) ? inc_dir(ks, nf) : NULL;
     }
     if (base == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
+        return NULL;
     }
     bl     = strlen(base);
     joined = (char*)cf_arena_alloc(ks, bl + strlen(ref) + 2u);
     if (joined == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
+        return NULL;
     }
     (void)memcpy(joined, base, bl);
     joined[bl] = '\0';
@@ -415,10 +431,25 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
     (void)memcpy(joined + bl, ref, strlen(ref) + 1u);
     norm = inc_norm(ks, joined);
     if (norm == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
+    } else if ((norm[0] == '\0') ||
+               !inc_under((inc->root != NULL) ? inc->root : "", norm)) {
+        (void)inc_outside(inc, err, ref);
+        norm = NULL;
+    } else {
+        /* a file it may read */
     }
-    if ((norm[0] == '\0') || !inc_under((inc->root != NULL) ? inc->root : "", norm)) {
-        return inc_outside(inc, err, ref);
+    return norm;
+}
+
+static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_arena* ar,
+                             cf_blob* out, const char** name, cf_error* err) {
+    cfi_include*      inc  = (cfi_include*)ctx;
+    const char* const norm = inc_resolve(inc, from, ref, err);
+
+    inc->tried = norm;
+    if (norm == NULL) {
+        return CF_FALSE;
     }
     if (((inc->io->flags & CF_TRUSTED_DIR) != 0u) &&
         !cf_platform_file_trusted(inc->root, norm, err)) {
@@ -885,8 +916,26 @@ static cf_bool inc_check(cfi_include* inc, const char* from, unsigned line,
     return CF_TRUE;
 }
 
+/* Whether the document of `ref`, which may be absent, is: `loaded` is what the
+   loader answered and `real` the name it gave. The file loader's is one that has no
+   stamp, as for CF_OPTIONAL; its name is kept, so that the file is seen when it
+   comes. */
+static cf_bool inc_absent(cfi_include* inc, cf_bool loaded, const char* real) {
+    cf_stamp st;
+    cf_bool  absent;
+
+    if (inc->loader != &inc->file_loader) {
+        absent = (loaded && (real == NULL)) ? CF_TRUE : CF_FALSE;
+    } else if (loaded || (inc->tried == NULL) || cf_platform_stamp(inc->tried, &st)) {
+        absent = CF_FALSE;
+    } else {
+        absent = inc_note(inc, inc->tried); /* without room it is no answer */
+    }
+    return absent;
+}
+
 static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
-                       const char* ref, const char* ptr) {
+                       const char* ref, const char* ptr, cf_bool optional) {
     cf_arena*       bytes;
     cf_blob         raw;
     cf_blob         text;
@@ -896,7 +945,8 @@ static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
     inc_frame       fr;
     cf_bool         ok;
 
-    bytes = cf_blob_arena(inc->ar);
+    inc->tried = NULL;
+    bytes      = cf_blob_arena(inc->ar);
     if (bytes == NULL) {
         return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
                         "no room to read '%s'", ref);
@@ -905,12 +955,21 @@ static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
     raw.p    = NULL;
     raw.n    = 0;
     raw.name = NULL;
-    if (!inc->loader->load(inc->loader->ctx, from, ref, bytes, &raw, &real,
-                           &inc->derr)) {
+    ok = inc->loader->load(inc->loader->ctx, from, ref, bytes, &raw, &real, &inc->derr);
+    if (optional && inc_absent(inc, ok, real)) {
+        cf_blob_arena_done(bytes, inc->ar);
+        return CF_TRUE;
+    }
+    if (!ok) {
         cf_blob_arena_done(bytes, inc->ar);
         return inc_adopt(inc, from, line);
     }
-    name = (real != NULL) ? cf_arena_dup(inc->ar, real, strlen(real)) : NULL;
+    if (real == NULL) {
+        cf_blob_arena_done(bytes, inc->ar);
+        return inc_fail(inc, CF_E_SOURCE, CF_REASON_STORAGE, from, line,
+                        "'%s' is no document that the loader has", ref);
+    }
+    name = cf_arena_dup(inc->ar, real, strlen(real));
     if (name == NULL) {
         cf_blob_arena_done(bytes, inc->ar);
         return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
@@ -960,6 +1019,192 @@ static cf_bool inc_depth_ok(cfi_include* inc, const char* from, unsigned line) {
     return CF_TRUE;
 }
 
+/* ------------------------------------------------------------------ *
+ * A `*` in a file's name (D-287)
+ * ------------------------------------------------------------------ */
+
+/* Whether `name` fits `pat`, in which a `*` stands for any bytes, none too. The last
+   `*` is the only one that is gone back to, so the work is at most the product of
+   the two lengths. */
+static cf_bool inc_fits(const char* pat, const char* name) {
+    const char* star = NULL; /* behind the last `*` */
+    const char* from = NULL; /* where what is behind it was last tried */
+
+    while (*name != '\0') {
+        if (*pat == '*') {
+            star = ++pat;
+            from = name;
+        } else if ((*pat != '\0') && inc_same(pat, name, 1)) {
+            ++pat;
+            ++name;
+        } else if (star != NULL) {
+            pat  = star;
+            name = ++from;
+        } else {
+            return CF_FALSE;
+        }
+    }
+    while (*pat == '*') {
+        ++pat;
+    }
+    return (*pat == '\0') ? CF_TRUE : CF_FALSE;
+}
+
+/* By the names' bytes, as a drop-in directory: the order says which file wins. The
+   part below `top` is a heap, the largest first. */
+static void inc_sift(const char** names, size_t root, size_t top) {
+    const char* const moved = names[root];
+    size_t            child = (2u * root) + 1u;
+
+    while (child < top) {
+        if (((child + 1u) < top) && (strcmp(names[child], names[child + 1u]) < 0)) {
+            ++child;
+        }
+        if (strcmp(names[child], moved) <= 0) {
+            break;
+        }
+        names[root] = names[child];
+        root        = child;
+        child       = (2u * root) + 1u;
+    }
+    names[root] = moved;
+}
+
+static void inc_sort(const char** names, size_t n) {
+    size_t i;
+
+    for (i = n / 2u; i > 0u; --i) {
+        inc_sift(names, i - 1u, n);
+    }
+    for (i = n; i > 1u; --i) {
+        const char* const last = names[i - 1u];
+
+        names[i - 1u] = names[0];
+        names[0]      = last;
+        inc_sift(names, 0u, i - 1u);
+    }
+}
+
+typedef char inc_name[CF_PLATFORM_NAME_MAX];
+
+/* The files of `dir`, as cf_platform_dir_list has them; *names in `ar`. */
+static int inc_list(cfi_include* inc, const char* dir, cf_arena* ar, inc_name** names) {
+    int max = INC_STAR_FEW;
+    int n;
+
+    do {
+        cf_error_clear(&inc->derr);
+        *names = (inc_name*)cf_arena_alloc(ar, (size_t)max * sizeof(inc_name));
+        if (*names == NULL) {
+            (void)cf_error_set(&inc->derr, CF_E_MEMORY, NULL, dir,
+                               "no room to list '%s'", dir);
+            return -2;
+        }
+        n = cf_platform_dir_list(dir, *names, max, &inc->derr);
+        max *= INC_STAR_FILES / INC_STAR_FEW;
+    } while ((n == -2) && (max == INC_STAR_FILES));
+    return n;
+}
+
+/* The file `name` of the directory that `ref` names up to `keep`, as the reference
+   that a document would have for it. */
+static const char* inc_beside(cf_arena* ar, const char* ref, size_t keep,
+                              const char* name) {
+    const size_t n    = strlen(name);
+    char*        full = (char*)cf_arena_alloc(ar, keep + n + 1u);
+
+    if (full != NULL) {
+        (void)memcpy(full, ref, keep);
+        (void)memcpy(full + keep, name, n + 1u);
+    }
+    return full;
+}
+
+/* The files that fit, in `fits` by their names' order: how many. */
+static size_t inc_fitting(const char* pat, inc_name* names, size_t n,
+                          const char** fits) {
+    size_t i;
+    size_t k = 0;
+
+    for (i = 0; i < n; ++i) {
+        if (inc_fits(pat, names[i])) {
+            fits[k++] = names[i];
+        }
+    }
+    inc_sort(fits, k);
+    return k;
+}
+
+static cf_bool inc_star(cfi_include* inc, const char* from, unsigned line,
+                        const char* ref, cf_bool optional) {
+    const size_t n    = strlen(ref);
+    size_t       keep = n; /* the directory's part, with its separator */
+    size_t       i;
+    size_t       count = 0;
+    int          found;
+    const char*  dir;
+    const char** fits;
+    inc_name*    names;
+    cf_arena*    ar;
+    cf_bool      ok = CF_TRUE;
+    cf_stamp     st;
+
+    while ((keep > 0u) && !inc_sep(ref[keep - 1u])) {
+        --keep;
+    }
+    if (memchr(ref, '*', keep) != NULL) {
+        return inc_fail(inc, CF_E_SOURCE, CF_REASON_STRUCTURE, from, line,
+                        "'%s': a '*' is for a file's name, not for a directory's", ref);
+    }
+    cf_error_clear(&inc->derr);
+    dir = inc_resolve(inc, from, ref, &inc->derr);
+    if (dir == NULL) {
+        return inc_adopt(inc, from, line);
+    }
+    dir = inc_dir(inc->ar, dir);
+    if ((dir != NULL) && (dir[0] == '\0')) {
+        dir = ".";
+    }
+    ar = cf_blob_arena(inc->ar);
+    /* The directory is watched, for a file that comes or goes. */
+    if ((dir == NULL) || (ar == NULL) || !inc_note(inc, dir)) {
+        cf_blob_arena_done(ar, inc->ar);
+        return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
+                        "no room to read '%s'", ref);
+    }
+    found = inc_list(inc, dir, ar, &names);
+    if (found < 0) {
+        ok = ((found == -1) && optional && !cf_platform_stamp(dir, &st))
+                 ? CF_TRUE
+                 : inc_adopt(inc, from, line);
+        cf_blob_arena_done(ar, inc->ar);
+        return ok;
+    }
+    fits = (const char**)cf_arena_alloc(ar, ((size_t)found + 1u) * sizeof(const char*));
+    if (fits == NULL) {
+        cf_blob_arena_done(ar, inc->ar);
+        return inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
+                        "no room to read '%s'", ref);
+    }
+    count = inc_fitting(ref + keep, names, (size_t)found, fits);
+    if (count > ((size_t)INC_STAR_FILES - inc->starred)) {
+        cf_blob_arena_done(ar, inc->ar);
+        return inc_fail(inc, CF_E_SOURCE, CF_REASON_STRUCTURE, from, line,
+                        "'%s': a '*' takes at most %d files of one source", ref,
+                        INC_STAR_FILES);
+    }
+    inc->starred += count;
+    for (i = 0; ok && (i < count); ++i) {
+        const char* one = inc_beside(ar, ref, keep, fits[i]);
+
+        ok = (one != NULL) ? inc_one(inc, from, line, one, "", CF_FALSE)
+                           : inc_fail(inc, CF_E_MEMORY, CF_REASON_STORAGE, from, line,
+                                      "no room to read '%s'", ref);
+    }
+    cf_blob_arena_done(ar, inc->ar);
+    return ok;
+}
+
 /* The hook: a member `$include` or `$import` with a text value. */
 static cf_bool inc_member(void* ctx, cf_flatten* f, const char* name, size_t n,
                           const cf_value* v, const cf_loc* at) {
@@ -969,6 +1214,8 @@ static cf_bool inc_member(void* ctx, cf_flatten* f, const char* name, size_t n,
     const char*  from   = inc->cur->name;
     char*        ref;
     char*        hash;
+    cf_bool      optional;
+    size_t       len;
 
     (void)f;
     (void)name;
@@ -993,7 +1240,22 @@ static cf_bool inc_member(void* ctx, cf_flatten* f, const char* name, size_t n,
     if (!inc_depth_ok(inc, from, line)) {
         return CF_FALSE;
     }
-    return inc_one(inc, from, line, ref, hash);
+    len      = strlen(ref);
+    optional = ((len > 1u) && (ref[len - 1u] == '?')) ? CF_TRUE : CF_FALSE;
+    if (optional != CF_FALSE) {
+        ref[len - 1u] = '\0';
+    }
+    /* A loader of the program's own knows what a '*' is to it. */
+    if ((inc->loader == &inc->file_loader) && (strchr(ref, '*') != NULL)) {
+        if (import) {
+            return inc_fail(inc, CF_E_SOURCE, CF_REASON_STRUCTURE, from, line,
+                            "'%s': '$import' takes a part of one document; '*' is for "
+                            "'$include'",
+                            ref);
+        }
+        return inc_star(inc, from, line, ref, optional);
+    }
+    return inc_one(inc, from, line, ref, hash, optional);
 }
 
 /* ------------------------------------------------------------------ *

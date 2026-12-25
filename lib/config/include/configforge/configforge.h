@@ -231,7 +231,10 @@ CF_INLINE cf_bool cf_builder_read(cf_builder* b, const char* path, const char* f
    function reads the document into `ar`, sets `out` (its bytes and the
    name the places of its keys show) and `*name` to the real name, which
    is what a document it includes is resolved against. CF_FALSE with `err`
-   set. NULL in the options: the file loader. */
+   set. A name that ends in '?' says the document may be absent (2.8, D-287): `ref`
+   is without it, and the function answers absence by CF_TRUE with `*name` left
+   NULL, which is an error where the document has to be there. A '*' is for the
+   file loader; another gets it as written. NULL in the options: the file loader. */
 typedef struct cf_include_loader {
     size_t size;
     cf_bool (*load)(void* ctx, const char* from, const char* ref, cf_arena* ar,

@@ -503,10 +503,10 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
   * D-287. The member keeps its name, so that a file is valid in its own format; what is asked is in the text. A `?` at the end says the file may be absent; a name that ends in `?` is not one that Windows can have.
   * Only absence is forgiven: a file that is there and cannot be read or parsed is an error as before.
   * A `*` stands for any bytes of one name and is allowed in the last segment only, so that one directory is read. A name that begins with a dot does not fit. The order is by bytes, the last wins, as for a drop-in directory. No file that fits is no error: a directory that is not there is one, unless the text ends in `?`.
-  * Each file that fits is held to the rules of an include: the root, the depth, the cycle, `CF_TRUSTED_DIR`, and 4,096 of them at most. `explain()` names the file.
+  * Each file that fits is held to the rules of an include: the root, the depth, the cycle, `CF_TRUSTED_DIR`, and 4,096 of them at most for all the `*` of a source, so that files that each have one do not multiply. `explain()` names the file.
   * `cf_changed`, the watchers and `cf_live` see a file that appears or goes, for both forms.
   * `$import` takes the `?` before its `#`, and no `*`: a part of several files is no part.
-  * A loader of the program's own (`cf_include_loader`) gets the name without the `?` and answers absence as it does today; a `*` with one is refused.
+  * A loader of the program's own (`cf_include_loader`) gets the name without the `?` and answers absence by no name; it gets a `*` as written, as it did.
 * **files**: `lib/config/src/bridge/include.c`, `lib/config/src/bridge/dir.c`, `lib/config/include/configforge/configforge.h`, `tests/unit/`; last the pages.
 * **steps**:
   1. Tests that fail: absent, there, there and broken, a `*` with none, one and three files, a directory that is not there, a name with a dot, a cycle through a `*`, a link that leaves the root, a file that appears under `cf_live`.

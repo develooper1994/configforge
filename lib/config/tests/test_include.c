@@ -548,6 +548,228 @@ static void test_missing(void) {
     has(err_text, "mi.toml:2", "and the including file and line");
 }
 
+/* `text` is read as a document with CF_EXT_INCLUDE and CF_EXT_IMPORT: its port, or
+   -1 with the message in err_text. */
+static int port_of(const char* path, const char* text) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+    int                    port = -1;
+
+    options(&o, CF_EXT_INCLUDE | CF_EXT_IMPORT);
+    check(spill(path, text), "wrote the document");
+    c = load(path, &o, &err);
+    if (c != NULL) {
+        port = (int)cf_get_int(c, "port", 0);
+        cf_config_free(c);
+    }
+    return port;
+}
+
+/* A `?` behind the name (D-287): the document may be absent, and nothing else is
+   forgiven. */
+static void test_optional(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+    cf_stamp               st;
+
+    (void)remove(D "local.toml");
+    check(port_of(D "op.toml", "port = 2\n\"$include\" = \"local.toml?\"\n") == 2,
+          "an absent one is no error");
+    check(port_of(D "op.toml", "port = 2\n\"$import\" = \"local.toml?#/a\"\n") == 2,
+          "nor for an import");
+    check(port_of(D "op.toml", "port = 2\n\"$include\" = \"no/such/dir.toml?\"\n") == 2,
+          "nor with its directory absent");
+    check(port_of(D "op.toml", "port = 2\n\"$include\" = \"local.toml\"\n") == -1,
+          "without the mark it is one");
+    check(port_of(D "op.toml", "\"$include\" = \"?\"\n") == -1, "a mark is no name");
+    check(port_of(D "op.toml", "\"$include\" = \"../local.toml?\"\n") == -1,
+          "the root holds");
+    has(err_text, "outside the directory", "and says so");
+
+    options(&o, CF_EXT_INCLUDE);
+    check(spill(D "op.toml", "port = 2\n\"$include\" = \"local.toml?\"\n"), "wrote op");
+    c = load(D "op.toml", &o, &err);
+    check(c != NULL, "reads without it");
+    if (cf_platform_stamp(".", &st)) {
+        check(cf_watch_count(c) == 2, "the absent file is watched");
+        check(!cf_changed(c), "and quiet");
+        check(spill(D "local.toml", "port = 3\n"), "the file comes");
+        check(cf_changed(c), "which is seen");
+    }
+    cf_config_free(c);
+    check(spill(D "local.toml", "port = 3\n"), "wrote local");
+    check(port_of(D "op.toml", "port = 2\n\"$include\" = \"local.toml?\"\n") == 3,
+          "one that is there is read");
+    check(spill(D "local.toml", "port = = 3\n"), "broke local");
+    check(port_of(D "op.toml", "port = 2\n\"$include\" = \"local.toml?\"\n") == -1,
+          "and a broken one refused");
+    has(err_text, "local.toml:1", "at its place");
+    check(spill(D "local.toml", "b = 3\n"), "wrote local");
+    check(port_of(D "op.toml", "\"$import\" = \"local.toml?#/a\"\n") == -1,
+          "a part that is not in one that is there");
+    has(err_text, "matches nothing", "is refused");
+    (void)remove(D "local.toml");
+}
+
+/* `path` holds `port`. */
+static void put_port(const char* path, const char* text) {
+    check(spill(path, text), "wrote one of the directory");
+}
+
+#define STAR(x) "port = 9\n\"$include\" = \"" x "\"\n"
+
+/* A `*` in the last part of the name (D-287). */
+static void test_star(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    static char            buf[2048];
+    cf_file_source_options o;
+    cf_config*             c;
+    cf_stamp               st;
+
+    if (!cf_platform_has_dir_list()) {
+        check(port_of(D "gl.toml", STAR("star/*.toml")) == -1, "no listing here");
+        return;
+    }
+    (void)remove(D "star/10-a.toml");
+    (void)remove(D "star/9-b.toml");
+    (void)remove(D "star/a.toml");
+    (void)remove(D "star/.a.toml");
+    (void)remove(D "star/a.tomlx");
+    (void)remove(D "star/loop.toml");
+    check(port_of(D "gl.toml", STAR("star/*.toml")) == 9, "no file that fits");
+    put_port(D "star/10-a.toml", "port = 10\n");
+    check(port_of(D "gl.toml", STAR("star/*.toml")) == 10, "one");
+    put_port(D "star/9-b.toml", "port = 11\nhost = \"b\"\n");
+    check(port_of(D "gl.toml", STAR("star/*.toml")) == 11, "the last by bytes wins");
+    put_port(D "star/.a.toml", "port = 12\n");
+    put_port(D "star/a.tomlx", "port = 13\n");
+    check(port_of(D "gl.toml", STAR("star/*.toml")) == 11,
+          "a dot name, another ending and a directory do not fit");
+    check(port_of(D "gl.toml", STAR("star/10*.toml")) == 10, "a longer start");
+    check(port_of(D "gl.toml", STAR("star/*0*a*.toml")) == 10, "several of them");
+    check(port_of(D "gl.toml", STAR("star/*0**l")) == 10, "two together");
+    check(port_of(D "gl.toml", STAR("./star/../star/1*")) == 10, "a path with steps");
+    check(port_of(D "gl.toml", STAR("star/x*")) == 9, "none that fits");
+
+    check(port_of(D "gl.toml", STAR("nowhere/*.toml")) == -1, "no directory");
+    has(err_text, "gl.toml:2", "is refused at its line");
+    has(err_text, "nowhere", "by its name");
+    check(port_of(D "gl.toml", STAR("nowhere/*.toml?")) == 9,
+          "unless it may be absent");
+    check(port_of(D "gl.toml", STAR("st*/a.toml")) == -1, "a '*' for a directory");
+    has(err_text, "not for a directory's", "is refused");
+    check(port_of(D "gl.toml", STAR("../*.toml")) == -1, "above the root");
+    has(err_text, "outside the directory", "too");
+    check(port_of(D "gl.toml", "\"$import\" = \"star/*.toml#/a\"\n") == -1,
+          "an import of several");
+    has(err_text, "a part of one document", "is refused");
+    put_port(D "star/loop.toml", "\"$include\" = \"*.toml\"\n");
+    check(port_of(D "gl.toml", STAR("star/*.toml")) == -1, "a cycle through it");
+    has(err_text, "includes itself", "is refused");
+    (void)remove(D "star/loop.toml");
+
+    options(&o, CF_EXT_INCLUDE);
+    c = load(D "gl.toml", &o, &err);
+    cf_config_free(c);
+    check(spill(D "gl.toml", STAR("star/*.toml")), "wrote gl");
+    c = load(D "gl.toml", &o, &err);
+    check(c != NULL, "reads");
+    if (c != NULL) {
+        cf_explain(c, "host", buf, sizeof buf);
+        has(buf, "star/9-b.toml:2", "explain names the file");
+        if (cf_platform_stamp(".", &st)) {
+            check(!cf_changed(c), "quiet");
+            put_port(D "star/a.toml", "port = 14\n");
+            check(cf_changed(c), "a file that comes is seen");
+        }
+    }
+    cf_config_free(c);
+    c = load(D "gl.toml", &o, &err);
+    if ((c != NULL) && cf_platform_stamp(".", &st)) {
+        (void)remove(D "star/a.toml");
+        check(cf_changed(c), "and one that goes");
+    }
+    cf_config_free(c);
+    (void)remove(D "star/a.toml");
+    (void)remove(D "star/.a.toml");
+    (void)remove(D "star/a.tomlx");
+}
+
+/* More files than the first listing holds, and more than a source may take. */
+static void test_star_many(void) {
+    char path[64];
+    char text[64];
+    int  i;
+
+    if (!cf_platform_has_dir_list()) {
+        return;
+    }
+    for (i = 0; i < 100; ++i) {
+        (void)cf_fmt(path, sizeof path, D "star/m%d%d.toml", i / 10, i % 10);
+        (void)cf_fmt(text, sizeof text, "port = %d\n", 100 + i);
+        if (!spill(path, text)) {
+            check(0, "wrote one of many");
+        }
+    }
+    check(port_of(D "gl.toml", STAR("star/m*.toml")) == 199, "a hundred files");
+    for (i = 0; i < 100; ++i) {
+        (void)cf_fmt(path, sizeof path, D "star/m%d%d.toml", i / 10, i % 10);
+        (void)remove(path);
+    }
+    /* Sixty-five files that each take the sixty-five of the level below. */
+    for (i = 0; i < 130; ++i) {
+        (void)cf_fmt(path, sizeof path, D "star/%s%d.toml", (i < 65) ? "p" : "q",
+                     100 + (i % 65));
+        if (!spill(path, (i < 65) ? "\"$include\" = \"q*.toml\"\n" : "port = 1\n")) {
+            check(0, "wrote one of a tree");
+        }
+    }
+    check(port_of(D "gl.toml", STAR("star/p*.toml")) == -1, "too many in all");
+    has(err_text, "at most 4096 files of one source", "is refused");
+    for (i = 0; i < 130; ++i) {
+        (void)cf_fmt(path, sizeof path, D "star/%s%d.toml", (i < 65) ? "p" : "q",
+                     100 + (i % 65));
+        (void)remove(path);
+    }
+}
+
+/* A loader of the program's own: absence is no name, and a `*` is its own affair. */
+static cf_bool absent_load(void* ctx, const char* from, const char* ref, cf_arena* ar,
+                           cf_blob* out, const char** name, cf_error* err) {
+    (void)from;
+    (void)ar;
+    (void)out;
+    (void)name;
+    (void)err;
+    (void)cf_fmt((char*)ctx, 32, "%s", ref);
+    return CF_TRUE;
+}
+
+static void test_optional_loader(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    char                   asked[32];
+    cf_include_loader      ld;
+    cf_file_source_options o;
+    cf_config*             c;
+
+    memset(&ld, 0, sizeof ld);
+    ld.size = sizeof ld;
+    ld.load = absent_load;
+    ld.ctx  = asked;
+    options(&o, CF_EXT_INCLUDE);
+    o.loader = &ld;
+    check(spill(D "ol.toml", "port = 2\n\"$include\" = \"db:*?\"\n"), "wrote ol");
+    c = load(D "ol.toml", &o, &err);
+    check((c != NULL) && (cf_get_int(c, "port", 0) == 2), "absence by no name");
+    check_text(asked, "db:*", "the loader gets the '*' and not the mark");
+    cf_config_free(c);
+    check(spill(D "ol.toml", "\"$include\" = \"db:x\"\n"), "wrote ol");
+    check(load(D "ol.toml", &o, &err) == NULL, "without the mark");
+    has(err_text, "'db:x' is no document that the loader has", "it is refused");
+}
+
 static void test_sensitive(void) {
     static cf_error        err = CF_ERROR_INIT;
     cf_file_source_options o;
@@ -1623,6 +1845,10 @@ int main(void) {
     test_document_refusals();
     test_loader();
     test_missing();
+    test_optional();
+    test_star();
+    test_star_many();
+    test_optional_loader();
     test_sensitive();
     test_watch_and_derive();
     test_memory_document();

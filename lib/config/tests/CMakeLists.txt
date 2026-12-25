@@ -184,6 +184,8 @@ file(
   ${cf_include}/cf_inc
   ${cf_include}/cf_inc/sub
   ${cf_include}/cf_inc/deep
+  ${cf_include}/cf_inc/star
+  ${cf_include}/cf_inc/star/sub.toml
   ${cf_include}/cf_inc/conf.d
   ${cf_include}/cf_inc/conf.d/frag)
 # And test_expr's: the files it writes.

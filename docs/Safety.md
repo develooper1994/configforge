@@ -236,6 +236,10 @@ as any key the key rules refuse, and nothing is opened. When they are on:
 * Everything one document includes counts against its decode budget (D-82): a file
   that includes a big file many times is refused by the budget, not by running out
   of memory.
+* A `*` in a file's name (D-287) lists one directory below the root, and each file it
+  takes is held to all of the above. The `*` of one source take at most 4,096 files
+  together, so that files which each include a directory do not multiply. What fits is
+  what somebody put there: let nobody but the program's operator write to it.
 * An error names the including file, the line of the member and the reference as
   written; an included file's text is never quoted, so a sensitive key's value does
   not enter a message.

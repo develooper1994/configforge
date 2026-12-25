@@ -1355,7 +1355,7 @@ The order and its reasons are in [Layout](plan/Layout.md).
   ([Y-62](plan/Y-asked.md#y-62)).
 * ✅ **At most one of several keys** ([Y-64](plan/Y-asked.md#y-64)).
 * ✅ **An environment variable of a chosen name** ([Y-63](plan/Y-asked.md#y-63)).
-* ⬜ **An include that may be absent, and one of several files**
+* ✅ **An include that may be absent, and one of several files**
   ([Y-65](plan/Y-asked.md#y-65)).
 * ⬜ **A text in a contract has a format** ([Y-66](plan/Y-asked.md#y-66)).
 * ⬜ **`$ref`, `uniqueItems` and `multipleOf` in a contract**

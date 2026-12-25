@@ -1542,16 +1542,28 @@ binding and `gen build --extensions` use.
   loses to it. Put the member first, as above.
 * **Formats mix.** The included document is read by its own name's format, else by
   its content: a TOML file can include a JSON one.
+* **A file that may be absent** (2.8, D-287) has a `?` behind its name:
+  `"$include" = "local.toml?"`, and for a part `"$import" = "local.toml?#/db"`. Only
+  absence is forgiven: a file that is there and cannot be read is an error.
+* **Each file of a directory** that fits (2.8): `"$include" = "conf.d/*.toml"`. A
+  `*` stands for any bytes, in the last part of the name only; the order is that of
+  the names' bytes, so the last wins, as in a drop-in directory. A name that begins
+  with a dot does not fit, no file that fits is no error, and a directory that is not
+  there is one, unless a `?` is behind it. All the `*` of a source take at most
+  4,096 files. `$import` takes none.
 * **What it may reach.** The file's own directory and below (`root` moves it), a
   depth of 16 (`max_depth`; 0 is unlimited), and never itself: a cycle is refused
   whatever the depth. An absolute path or a `..` that leaves `root` is refused.
   In a drop-in directory read with `CF_TRUSTED_DIR` the included file and the
   directories on the way to it are held to its rules.
 * **Provenance.** `explain()` names the included file and line. A change in an
-  included file is seen by `cf_changed`, the watchers and `cf_live`.
+  included file is seen by `cf_changed`, the watchers and `cf_live`, and so is an
+  absent one that comes, and a file that comes to a `*` or goes from it.
 * **Another place to read from.** `cf_include_loader` replaces the file loader: a
   function that gets the name as written and the including document's name and
-  returns the bytes, from memory, an archive or a store.
+  returns the bytes, from memory, an archive or a store. It gets a name without its
+  `?`, and says that there is no such document by `CF_TRUE` with no name; a `*` is
+  its own to read.
 
 C++ has `Builder::fileWithOptions(name, rank, path, "include,import", root, maxDepth)`
 and Rust `Builder::file_with(..., "include,import", root, max_depth)`.

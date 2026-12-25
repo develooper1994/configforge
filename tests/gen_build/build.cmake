@@ -438,6 +438,17 @@ foreach(out app.json app.manifest.json report.json)
     message(FATAL_ERROR "includes: ${out} was written over an included file")
   endif()
 endforeach()
+# What it watches and did not read is none: a file that may be absent, and the
+# directory of a "*".
+file(WRITE "${WORK}/file/site.cfx.toml"
+     "\"$include\" = \"mor*.toml\"\n[server]\n\"$include\" = \"gone.toml?\"\n")
+run_file(includes.toml 0 "")
+file(READ "${WORK}/file/app.manifest.json" manifest)
+has(includes "${manifest}"
+    "\"path\": \"more.toml\", \"rank\": \"user-file\", \"sha256\": \"${sum}\"")
+if(manifest MATCHES "gone|\"path\": \"[.]?\"")
+  message(FATAL_ERROR "includes: the manifest names what was not read\n${manifest}")
+endif()
 
 # The file is the whole description, and a mistake in it has its place. No
 # target is written when one of them cannot be read.
