@@ -579,8 +579,7 @@ CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
    and one that another key has. (2.8)
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
-CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key,
-                                                  const char* name);
+CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name);
 
 /* The limits a builder keeps, as options (D-220). `size` first, and
    cf_limit_options_init writes it with the defaults; a NULL `o` is the
