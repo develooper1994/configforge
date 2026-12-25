@@ -7,9 +7,23 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.7.0} **the MISRA backlog**: L-35. It runs beside the rest, and a release
-   never waits for it: at each tag a beside-card that is still open moves to the
-   next version.
+1. {2.8.0} **what was noted for after 2.7.0** (cards of 2026-12-25), in the
+   order to do them:
+   * X-28, TOML numbers of any length: small, and a valid document is refused today;
+   * X-27, the codec tool reads by a schema: the library has it all, and
+     only the tool changes;
+   * Y-57, `cf_field` with a list of values and the program's own check: the
+     next card is built the way it is;
+   * Y-58, `cf_field` with a list of structs: after Y-57;
+   * Y-60, an array of tables from `gen build --target c`: an empty one is refused
+     since 2.7.0, and nothing waits for the rest;
+   * Y-61, an array of tables in the draft of `gen schema --from`: small;
+   * Y-59a, lists in the C++ structs that `gen` writes: it makes the shape;
+   * Y-59b, the same for Rust and Python: after Y-59a;
+   * P-18a, whole libraries compared, the harness and libconfig: after Y-58, so
+     that it measures the one-struct call as it will stay;
+   * P-18b, libucl, libConfuse and the page: after P-18a;
+   * X-29, Protocol Buffers extensions: last, since the fewest will ask for it.
 
 A new card is named here, under its version, when it is written.
 
@@ -27,7 +41,8 @@ Tags stay the maintainer's.
 | 2.4.0 | files written back, the stream and the ways to read |
 | 2.5.0 | one struct in one call, and more formats |
 | 2.6.0 | formats by a schema, the contract of a list's tables, distribution |
-| 2.7.0 | open |
+| 2.7.0 | the MISRA backlog worked down, and `CF_WITH_MEMBERS` |
+| 2.8.0 | schemas in the codec tool, lists in the structs of C and of `gen`, whole libraries compared |
 
 ## Waits on the maintainer (written once; no session discusses them again)
 

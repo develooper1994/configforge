@@ -689,7 +689,10 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   size each adds to a program - with the numbers in Maintaining.md's
   "Measured" whichever way they come out. The "Fast, and without
   copying" benchmark of the formats above uses the same harness. Done
-  when CI runs it on Linux and the table is generated, not written.
+  when CI runs it on Linux and the table is generated, not written. The
+  readers' half is done (`bench/compare/`, D-111); whole libraries, with
+  layers and a contract, are the cards [P-18a](plan/P-measured.md#p-18a)
+  and [P-18b](plan/P-measured.md#p-18b), for 2.8.0.
   This is the other comparison, of whole configuration libraries: the
   one of the readers is "The aim: beat the others at everything" below
   (P-1b), and this stays open.
@@ -1328,6 +1331,25 @@ Go or .NET binding (a new binding).
   passing, nginx's master and workers).
   Built: Y-7 to Y-12 (D-190 to D-194); the reader handle (Y-11) and the
   shared image (Y-13-m) are later cards.
+
+### After 2.7.0 (2026-12-25): the cards of 2.8.0
+
+The order and its reasons are in [Layout](plan/Layout.md).
+
+* ⬜ **The codec tool reads by a schema**, `--schema` and `--message`
+  ([X-27](plan/X-formats.md#x-27)).
+* ⬜ **TOML numbers of any length** ([X-28](plan/X-formats.md#x-28)).
+* ⬜ **Protocol Buffers extensions**, when asked ([X-29](plan/X-formats.md#x-29)).
+* ⬜ **`cf_field` with lists and the program's own check**: values
+  ([Y-57](plan/Y-asked.md#y-57)), structs ([Y-58](plan/Y-asked.md#y-58)).
+* ⬜ **Lists in the structs that `gen` writes**: C++
+  ([Y-59a](plan/Y-asked.md#y-59a)), Rust and Python
+  ([Y-59b](plan/Y-asked.md#y-59b)).
+* ⬜ **Arrays of tables in `gen`**: from `gen build --target c`
+  ([Y-60](plan/Y-asked.md#y-60)), in the draft of `gen schema --from`
+  ([Y-61](plan/Y-asked.md#y-61)).
+* ⬜ **Whole libraries compared** ([P-18a](plan/P-measured.md#p-18a),
+  [P-18b](plan/P-measured.md#p-18b)).
 
 ## Open decisions
 
