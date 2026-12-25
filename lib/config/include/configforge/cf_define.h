@@ -354,7 +354,17 @@ typedef struct cf_rel {
                                      CF_REL_MATCHES: the pattern; else NULL */
     cf_value               value; /* and read as the key's type */
     const struct cf_regex* regex; /* CF_REL_MATCHES: the pattern, compiled */
+    size_t in; /* of the keys "peers.*.a", what "peers.*" has: each such table is
+                  held to it (2.9, D-305); 0 for keys that are in none */
 } cf_rel;
+
+/* A table of a list or a map, "peers.3", and what stands for it, "peers.*". */
+typedef struct cfi_element {
+    const char* key;
+    size_t      n;
+    const char* pattern;
+    size_t      patlen;
+} cfi_element;
 
 /* A variable that gives a key by a name of its own (D-285). `turn` counts a key's
    from 1: the first wins. */
@@ -431,6 +441,7 @@ typedef struct cf_defset {
     struct cf_schema_unit* schema_units;
     cf_rel*                relations; /* in the order they were added, or NULL */
     cf_rel*                last_relation;
+    cf_bool                members_related; /* one is of a list's or a map's tables */
     /* The CF_REL_MATCHES of them by key: open addressing, under half full. */
     const cf_rel** patterns;
     size_t         patterns_cap;
@@ -440,7 +451,8 @@ typedef struct cf_defset {
     /* Code that only a program that asks for it links (L-33): each is set by
        the call that gives it something to do, and NULL without one. */
     cf_bool (*relate)(const struct cf_keyspace* ks, const struct cf_defset* ds,
-                      const struct cfi_names* names, cf_bool open,
+                      const struct cfi_names* names, const cfi_element* of,
+                      cf_bool   open,
                       cf_error* err); /* cfi_defs_relations, with `relations` */
     cf_bool (*fp_store)(struct cf_defset* ds, const struct cf_keyspace* ks,
                         cf_arena* arena); /* ..._fingerprint_store, with `digest_fn` */
@@ -874,9 +886,13 @@ CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
 
 /* The relations' check, once every winner is chosen: with `open`, a key
    without a value is one that a later source may give, as in a build before
-   the run (D-211). */
+   the run (D-211). Those of the table `of`, or of the keys that are in none. */
 cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
-                           const cfi_names* names, cf_bool open, cf_error* err);
+                           const cfi_names* names, const cfi_element* of, cf_bool open,
+                           cf_error* err);
+/* The length of the "peers.*" or "<map>.<name>" that `key` is in, the innermost one,
+   or 0. */
+size_t cfi_member_element(const char* key);
 
 /* CF_RANK_DEFAULT, for what is below cf_source.h. */
 #define CFI_DEFAULT_RANK 40
@@ -904,8 +920,9 @@ CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* 
 cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err);
 void    cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names);
 cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e);
-cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
-                          cf_apply_report* report, cfi_errors* errors, cf_error* err);
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds,
+                          const cfi_names* names, cf_bool open, cf_apply_report* report,
+                          cf_error* err);
 
 /* cf_defs_apply for a builder. `predicted` is for a predicted report only:
    closed unknowns cannot win under REJECT, and missing required keys are

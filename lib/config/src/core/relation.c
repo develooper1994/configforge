@@ -30,12 +30,21 @@
  * ------------------------------------------------------------------ */
 
 /* The definition of exactly that key: a list's projections are not keys a
-   relation names, nor is a member of every table in a list. */
+   relation names. */
 static const cf_def* relation_def(const cf_defset* ds, const char* key) {
     const cf_def* d = (key != NULL) ? cf_defset_find(ds, key, strlen(key)) : NULL;
 
-    return ((d != NULL) && (strcmp(d->key, key) == 0) && !cfi_member_key(key)) ? d
-                                                                               : NULL;
+    return ((d != NULL) && (strcmp(d->key, key) == 0)) ? d : NULL;
+}
+
+size_t cfi_member_element(const char* key) {
+    size_t n = strlen(key);
+
+    /* back to the end of the last "*" or "<name>", which end their segments */
+    while ((n > 0u) && (key[n - 1u] != '*') && (key[n - 1u] != '>')) {
+        --n;
+    }
+    return n;
 }
 
 /* What is wrong with the shape of a relation, or NULL. */
@@ -151,6 +160,9 @@ static cf_bool relation_keep(cf_defset* ds, const cf_rel* made, cf_error* err) {
                             "no room to keep the relation");
     }
     ds->relate = cfi_defs_relations;
+    if (r->in != 0u) {
+        ds->members_related = CF_TRUE;
+    }
     if (ds->last_relation == NULL) {
         ds->relations = r;
     } else {
@@ -166,6 +178,7 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
     const cf_def* d;
     const char*   why;
     cf_rel        made;
+    size_t        in; /* the length of the table's part of the key, or 0 */
     size_t        i;
 
     if ((ds == NULL) || (key == NULL) || ((others == NULL) && (n != 0u))) {
@@ -182,6 +195,7 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
                             "a relation names '%s', which is no key of the contract",
                             key);
     }
+    in = cfi_member_element(key);
     for (i = 0u; i < n; ++i) {
         const cf_def* other = relation_def(ds, others[i]);
 
@@ -195,6 +209,13 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
             return cf_error_set(err, CF_E_DEFINITION, key, NULL,
                                 "'%s' is related to itself", key);
         }
+        if ((cfi_member_element(others[i]) != in) ||
+            (strncmp(others[i], key, in) != 0)) {
+            return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                                "'%s' and '%s' are not in one table: a relation of a "
+                                "list's or a map's table is within it",
+                                key, others[i]);
+        }
         why = relation_types(kind, d, other);
         if (why != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, key, NULL, "'%s' and '%s': %s",
@@ -207,6 +228,7 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
     made.others = others;
     made.count  = n;
     made.text   = value;
+    made.in     = in;
     if (kind == CF_REL_MATCHES) {
         if (!relation_pattern(ds, d, &made, err)) {
             return CF_FALSE;
@@ -236,12 +258,27 @@ typedef struct relation_view {
     const cf_keyspace* ks;
     const cf_defset*   ds;
     const cfi_names*   names;
+    const char*        element; /* the table of a list or a map, or "": its key */
+    size_t             n;       /* and that one's length */
+    size_t             in;      /* that of the pattern in its place */
 } relation_view;
+
+/* The key that `key` of a relation is here: in this table, where it is of one. */
+static const char* relation_key(const relation_view* w, const char* key, char* buf,
+                                size_t cap) {
+    if (w->in == 0u) {
+        return key;
+    }
+    (void)cf_fmt(buf, cap, "%S%s", w->element, w->n, &key[w->in]);
+    return buf;
+}
 
 /* The candidate that answers for a key, a list's being its count's; NULL
    when it has none. */
-static const cf_candidate* relation_winner(const relation_view* w, const char* key) {
-    const cf_def*   d = cf_defset_find(w->ds, key, strlen(key));
+static const cf_candidate* relation_winner(const relation_view* w, const char* named) {
+    char            here[CF_KEY_MAX];
+    const char*     key = relation_key(w, named, here, sizeof here);
+    const cf_def*   d   = cf_defset_find(w->ds, named, strlen(named));
     const cf_entry* e;
 
     if ((d != NULL) && (d->list_mode != CF_LIST_NONE)) {
@@ -278,13 +315,18 @@ static const char* relation_place(const relation_view* w, const cf_candidate* c)
 static cf_bool relation_requires(const relation_view* w, const cf_rel* r,
                                  const cf_candidate* c, const char* because,
                                  cf_error* err) {
+    char   here[CF_KEY_MAX];
+    char   there[CF_KEY_MAX];
     size_t i;
 
     for (i = 0u; i < r->count; ++i) {
         if (!relation_given(relation_winner(w, r->others[i]))) {
-            return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,
-                                "'%s' (%s) %s '%s', which no source sets", r->key,
-                                relation_place(w, c), because, r->others[i]);
+            const char* key = relation_key(w, r->key, here, sizeof here);
+
+            return cf_error_set(err, CF_E_VALIDATE, key, c->at,
+                                "'%s' (%s) %s '%s', which no source sets", key,
+                                relation_place(w, c), because,
+                                relation_key(w, r->others[i], there, sizeof there));
         }
     }
     return CF_TRUE;
@@ -308,9 +350,14 @@ static cf_bool relation_at_least(const relation_view* w, const cf_rel* r,
         }
     }
     if (ok == CF_FALSE) {
-        (void)cf_error_set(err, CF_E_VALIDATE, r->key, a->at,
-                           "'%s' (%s) must be at least '%s' (%s)", r->key,
-                           relation_place(w, a), r->others[0], relation_place(w, b));
+        char        here[CF_KEY_MAX];
+        char        there[CF_KEY_MAX];
+        const char* key = relation_key(w, r->key, here, sizeof here);
+
+        (void)cf_error_set(
+            err, CF_E_VALIDATE, key, a->at, "'%s' (%s) must be at least '%s' (%s)", key,
+            relation_place(w, a), relation_key(w, r->others[0], there, sizeof there),
+            relation_place(w, b));
     }
     return ok;
 }
@@ -318,7 +365,9 @@ static cf_bool relation_at_least(const relation_view* w, const cf_rel* r,
 /* The text of the winner, a default's too, against the pattern. */
 static cf_bool relation_matches(const relation_view* w, const cf_rel* r,
                                 const cf_candidate* c, cf_error* err) {
-    int got = CF_REGEX_MATCH;
+    char        here[CF_KEY_MAX];
+    const char* key = relation_key(w, r->key, here, sizeof here);
+    int         got = CF_REGEX_MATCH;
 
     if ((c != NULL) && (c->value.type == CF_TYPE_TEXT)) {
         /* What a match needs goes with it, unless the arena is all there is. */
@@ -338,18 +387,18 @@ static cf_bool relation_matches(const relation_view* w, const cf_rel* r,
         }
     }
     if (got == CF_REGEX_NONE) {
-        return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,
-                            "'%s' (%s) does not match the pattern '%s'", r->key,
+        return cf_error_set(err, CF_E_VALIDATE, key, c->at,
+                            "'%s' (%s) does not match the pattern '%s'", key,
                             relation_place(w, c), r->text);
     }
     if (got == CF_REGEX_STEPS) {
-        return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,
-                            "'%s' (%s): the pattern needs more than %zu steps", r->key,
+        return cf_error_set(err, CF_E_VALIDATE, key, c->at,
+                            "'%s' (%s): the pattern needs more than %zu steps", key,
                             relation_place(w, c), (size_t)w->ds->pattern_steps);
     }
     if (got == CF_REGEX_MEMORY) {
-        return cf_error_set(err, CF_E_MEMORY, r->key, NULL,
-                            "no room to match '%s' with its pattern", r->key);
+        return cf_error_set(err, CF_E_MEMORY, key, NULL,
+                            "no room to match '%s' with its pattern", key);
     }
     return CF_TRUE;
 }
@@ -376,6 +425,9 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
     const char*         of    = most ? "at most one of" : "exactly one of";
     const char*         be    = most ? "may" : "must";
     const cf_candidate* first = NULL;
+    char                here[CF_KEY_MAX];
+    char                there[CF_KEY_MAX];
+    const char*         own = relation_key(w, r->key, here, sizeof here);
     char                names[CF_MESSAGE_MAX];
     char                places[CF_MESSAGE_MAX];
     size_t              names_n  = 0u;
@@ -389,8 +441,8 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
         const char*         key = relation_member(r, i);
         const cf_candidate* c   = relation_winner(w, key);
 
-        relation_append(names, sizeof names, &names_n, (i == 0u) ? "'" : ", '", key,
-                        "'");
+        relation_append(names, sizeof names, &names_n, (i == 0u) ? "'" : ", '",
+                        relation_key(w, key, there, sizeof there), "'");
         if (relation_given(c) != CF_FALSE) {
             relation_append(places, sizeof places, &places_n, (given == 0u) ? "" : ", ",
                             relation_place(w, c), "");
@@ -402,43 +454,54 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
         return CF_TRUE;
     }
     if (first == NULL) {
-        return cf_error_set(err, CF_E_VALIDATE, r->key, NULL,
+        return cf_error_set(err, CF_E_VALIDATE, own, NULL,
                             "exactly one of %s must be set; none is", names);
     }
     if ((given == 2u) && (r->count == 1u)) {
-        return cf_error_set(err, CF_E_VALIDATE, r->key, first->at,
+        return cf_error_set(err, CF_E_VALIDATE, own, first->at,
                             "%s %s %s be set; both are (%s)", of, names, be, places);
     }
-    return cf_error_set(err, CF_E_VALIDATE, r->key, first->at,
+    return cf_error_set(err, CF_E_VALIDATE, own, first->at,
                         "%s %s %s be set; %zu are (%s)", of, names, be, given, places);
 }
 
 static cf_bool relation_failed(const relation_view* w, const cf_rel* r) {
-    cf_bool failed = cfi_entry_failed(cf_ks_find(w->ks, r->key, strlen(r->key)));
+    cf_bool failed = CF_FALSE;
     size_t  i;
 
-    for (i = 0u; (i < r->count) && (failed == CF_FALSE); ++i) {
-        failed =
-            cfi_entry_failed(cf_ks_find(w->ks, r->others[i], strlen(r->others[i])));
+    for (i = 0u; (i <= r->count) && (failed == CF_FALSE); ++i) {
+        char        here[CF_KEY_MAX];
+        const char* key = relation_key(w, relation_member(r, i), here, sizeof here);
+
+        failed = cfi_entry_failed(cf_ks_find(w->ks, key, strlen(key)));
     }
     return failed;
 }
 
 cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
-                           const cfi_names* names, cf_bool open, cf_error* err) {
+                           const cfi_names* names, const cfi_element* of, cf_bool open,
+                           cf_error* err) {
     const cf_rel* r;
     relation_view view;
     cf_bool       ok = CF_TRUE;
     char          scope[CF_KEY_MAX];
 
     cfi_command_scope(ds, ks, scope, sizeof scope);
-    view.ks    = ks;
-    view.ds    = ds;
-    view.names = names;
+    view.ks      = ks;
+    view.ds      = ds;
+    view.names   = names;
+    view.element = (of != NULL) ? of->key : "";
+    view.n       = (of != NULL) ? of->n : 0u;
+    view.in      = (of != NULL) ? of->patlen : 0u;
 
     for (r = ds->relations; (r != NULL) && (ok == CF_TRUE); r = r->next) {
-        const cf_candidate* c = relation_winner(&view, r->key);
+        const cf_candidate* c;
 
+        if ((r->in != view.in) ||
+            ((of != NULL) && (strncmp(r->key, of->pattern, r->in) != 0))) {
+            continue; /* of another table */
+        }
+        c = relation_winner(&view, r->key);
         if (relation_failed(&view, r) != CF_FALSE) {
             continue; /* a key of it has an error of its own */
         }

@@ -33,6 +33,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_describe`: what a table or a command is for, as a heading in the usage and in man pages, samples, completions and schemas; `CF_HIDDEN` for a key that none of them offers (D-303)
 - the usage in C++, Python, .NET, Go and Rust: `usage`
 - `CF_NULLABLE`: a null in a document says nothing about the key, and the sources below and the default count; the optional types of every language have it (D-304)
+- relations of the keys within each table of a list or a map, `peers.*.key` requires `peers.*.cert`, in `cf_builder_relation` and in a schema's `items` and `additionalProperties`, `pattern` included (D-305)
 
 ### Changed
 

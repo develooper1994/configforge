@@ -505,12 +505,7 @@ static void test_null_given(void) {
                  "{\"type\": \"string\"}}",
                  "");
     static const char open[] = NULLABLE("", ", \"additionalProperties\": true");
-    static const char inner[] =
-        "{\"properties\": {\"l\": {\"type\": \"array\", \"items\": {\"type\": "
-        "\"object\", \"properties\": {\"t\": {\"anyOf\": [{\"type\": \"object\", "
-        "\"required\": [\"c\"], \"properties\": {\"c\": {\"type\": \"string\"}}}, "
-        "{\"type\": \"null\"}]}}}}}}";
-    const char* why;
+    const char*       why;
 #undef NULLABLE
 
     check(under(hosts, sizeof hosts - 1u, "{}") == NULL, "not there");
@@ -521,7 +516,6 @@ static void test_null_given(void) {
     check(why != NULL && strstr(why, "db.n") != NULL, "given by its list alone");
     refused(names, "names that the user picks", "names in a table that may be null");
     refused(open, "an open part", "an open table that may be null");
-    refused(inner, "a table in a list", "and one in a list");
 }
 
 /* A schema that pydantic 2 wrote, and documents that its class takes or not. */

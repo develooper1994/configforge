@@ -1401,8 +1401,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   ([Y-82](plan/Y-asked.md#y-82)).
 * ✅ **`null` as absence** for a key whose schema allows it: pydantic and serde write
   such documents ([Y-83](plan/Y-asked.md#y-83)).
-* ⬜ **A table that may be null inside a list's table or under a name**, with required
-  keys: [D-289](decisions/D-289.md) refuses its schema.
+* ✅ **A table that may be null inside a list's table or under a name**, with required
+  keys, and relations within such a table ([Y-84](plan/Y-asked.md#y-84)).
 
 ## Open decisions
 

@@ -2170,10 +2170,11 @@ static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
 
 /* A table that may be null need not be there, so what it requires is required when
    one of its keys is given: each key defined from `first` on asks for the first of
-   `wanted`, and that one for the others. A list of tables is given with its length.
-   What has no key that a relation can name is refused, not left out. */
+   `wanted`, and that one for the others; `in` is the length of the table's key. A list
+   of tables is given with its length. What has no key that a relation can name is
+   refused, not left out. */
 static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
-                        size_t first, size_t open) {
+                        size_t in, size_t first, size_t open) {
     const char* const* all = sw_term_keys(w, wanted->first, wanted->count);
     size_t             i;
 
@@ -2182,12 +2183,6 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
     }
     if (wanted->count == 0u) {
         return CF_TRUE;
-    }
-    if (cfi_member_key(all[0]) != CF_FALSE) {
-        return sw_fail(w, at,
-                       "may be null and requires keys, which a table in a list or "
-                       "under a name cannot yet",
-                       at->name, at->nlen);
     }
     if (w->ds->open_count != open) {
         return sw_fail(w, at,
@@ -2199,8 +2194,8 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
         char        length[(size_t)CF_KEY_MAX + sizeof ".count"];
         const char* key = w->ds->defs[i].key;
 
-        if (cfi_member_key(key) != CF_FALSE) {
-            const size_t n = strcspn(key, "*<");
+        if (cfi_member_key(&key[in]) != CF_FALSE) {
+            const size_t n = in + strcspn(&key[in], "*<");
 
             if (key[n] == '<') {
                 return sw_fail(w, at,
@@ -2304,7 +2299,7 @@ static cf_bool sw_member(const swalk* w, const snode* p, char* key, size_t n,
         w->refs->wanted = &wanted;
         ok              = sw_object(w, p, key, n, depth + 1);
         w->refs->wanted = outer;
-        return ok ? sw_maybe(w, p, &wanted, first, open) : CF_FALSE;
+        return ok ? sw_maybe(w, p, &wanted, n, first, open) : CF_FALSE;
     }
     if (tables == NULL) {
         return sw_leaf(w, p, key, required);

@@ -2411,15 +2411,16 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
     }
     if (whole && (ds->tables != NULL) && !ds->partial &&
-        !cfi_members_whole(ks, ds, (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
-                           report, errors, err)) {
+        !cfi_members_whole(ks, ds, names,
+                           (predicted || ds->open_run) ? CF_TRUE : CF_FALSE, report,
+                           err)) {
         return CF_FALSE;
     }
     /* A write has only the keys it writes; the rest of a relation is not
        here to be asked. */
     return ((ds->partial != CF_FALSE) || (ds->relate == NULL))
                ? CF_TRUE
-               : ds->relate(ks, ds, names,
+               : ds->relate(ks, ds, names, NULL,
                             (predicted || ds->open_run) ? CF_TRUE : CF_FALSE, err);
 }
 

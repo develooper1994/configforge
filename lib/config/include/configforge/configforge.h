@@ -624,11 +624,13 @@ CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
    for a key, `others` NULL and `n` 0, a build with CF_WITH_PATTERN: the schema's
    `pattern`, D-218). `value` is NULL for the other kinds. A source gives a key; its
    default does not, but is a value that CF_REL_AT_LEAST, CF_REL_IF_EQUALS and
-   CF_REL_MATCHES see. A configuration that breaks one is refused with CF_E_VALIDATE,
-   the keys and their places, no value. The keys are defined first: an unknown one or
-   kind, and a type the kind does not take, is CF_E_DEFINITION here, in `err` (may be
-   NULL). A write (cf_set) is checked key by key, and a relation it breaks at the next
-   load.
+   CF_REL_MATCHES see. Keys of a list's tables or a map's, "peers.*.key" and
+   "peers.*.cert", are related within each table (2.9, D-305): all of them are then in
+   that table, and the innermost "*" or "<name>" says which. A configuration that breaks
+   one is refused with CF_E_VALIDATE, the keys and their places, no value. The keys are
+   defined first: an unknown one or kind, and a type the kind does not take, is
+   CF_E_DEFINITION here, in `err` (may be NULL). A write (cf_set) is checked key by key,
+   and a relation it breaks at the next load.
 
    Guarantee: basic. the builder stays valid and holds its first failure, this one too;
    cf_builder_create reports it. */

@@ -23,7 +23,8 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
   settings in the file itself, Y-81, a file that a
   value chooses, Y-82, texts for tables and
   commands, and hidden keys, Y-83, a null as
-  absence, then the other ideas under
+  absence, Y-84, relations
+  within a list's tables, then the other ideas under
   "After 2.8.0" in `docs/Roadmap.md`, each with a card when its turn comes, then
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.

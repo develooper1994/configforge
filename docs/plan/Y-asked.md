@@ -390,3 +390,24 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_nullable`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a load of a document without a null executes more than 1% more instructions.
 * **docs**: `docs/decisions/D-304.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-84"></a>
+## Y-84 - Relations within each table of a list or a map
+
+* **id**: Y-84
+* **goal**: a relation of `peers.*.key` and `peers.*.cert` is held to in every peer, and a schema whose list's tables have a table that may be null is read.
+* **why**: pydantic writes the schema for `tls: Tls | None`, and "a key needs its certificate" is as true in a list as at the root.
+* **needs**: Y-83
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-305: within one table; keys of two tables are refused.
+* **files**: `lib/config/src/core/relation.c`, `lib/config/src/core/members.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`; last the pages.
+* **steps**:
+  1. Tests: every kind, a table without a member, a map, a list in a map, a derived configuration, a schema and back, what is refused.
+  2. The relation's table, the check of each element.
+  3. The schema's reader and writer.
+* **accept**: `unit.test_relation_within`, `unit.test_relation`, `unit.test_members`, `unit.test_schema_ref`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a load without such a relation executes more than 1% more instructions.
+* **docs**: `docs/decisions/D-305.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

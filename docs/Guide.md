@@ -461,6 +461,19 @@ the next load.
 `CF_REL_AT_MOST_ONE` is `CF_REL_ONE_OF` for keys that may all be absent: a
 `password` or a `password_file` or neither.
 
+Keys of a list's tables, or of what a map has under each name, are related within
+each table (2.9, D-305): with
+
+```c
+static const char* const own[] = {"peers.*.cert"};
+cf_builder_relation(b, CF_REL_REQUIRES, "peers.*.key", own, 1, NULL, &err);
+```
+
+a file whose second peer has a key and no certificate is refused with `'peers.1.key'
+(app.toml:9:7) requires 'peers.1.cert', which no source sets`. All keys of such a rule
+are in the same table. A schema says it in the `items` of the list, or in the
+`additionalProperties` of the map.
+
 A build with `CF_WITH_PATTERN` (off by default) has a sixth, of one key: its
 text matches a regular expression, the schema's `pattern` (D-218):
 

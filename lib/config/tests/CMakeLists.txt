@@ -64,6 +64,7 @@ set(CF_UNIT_TESTS
     test_diff
     test_diag
     test_relation
+    test_relation_within
     test_env_names
     test_schema_ref
     test_textformat

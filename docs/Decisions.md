@@ -324,6 +324,7 @@ gets reopened every six months.
 | [D-302](decisions/D-302.md) | The value of a key chooses a file | adds to D-2 | Built: [Y-81](plan/Y-asked.md#y-81) |
 | [D-303](decisions/D-303.md) | A table has a text, and a key may be hidden | adds to D-296 | Built: [Y-82](plan/Y-asked.md#y-82) |
 | [D-304](decisions/D-304.md) | A null where the contract allows one says nothing | adds to D-289 and D-297 | Built: [Y-83](plan/Y-asked.md#y-83) |
+| [D-305](decisions/D-305.md) | Relations within each table of a list or a map | adds to D-211, D-289 and D-290 | Built: [Y-84](plan/Y-asked.md#y-84) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

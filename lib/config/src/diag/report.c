@@ -1023,8 +1023,136 @@ static void schema_length(schema_ctx* s, const char* name, size_t len) {
     }
 }
 
+/* The schema that asks for `key`, and for its value where there is one: a
+   table for every segment before the last, each required, so that an absent
+   key does not pass (schema.c reads it back). */
+static void schema_term(cf_sink* out, const char* key, const cf_value* value) {
+    const size_t n     = strlen(key);
+    size_t       plen  = 0;
+    size_t       depth = 0;
+    size_t       len;
+    const char*  sg = schema_segment(key, n, plen, &len);
+
+    while ((size_t)(sg - key) + len < n) {
+        cf_sink_puts(out, "{ \"properties\": { ");
+        cf_sink_json_string(out, sg, len);
+        cf_sink_puts(out, ": ");
+        plen = (size_t)(sg - key) + len;
+        sg   = schema_segment(key, n, plen, &len);
+        ++depth;
+    }
+    cf_sink_puts(out, "{ ");
+    if (value != NULL) {
+        cf_sink_puts(out, "\"properties\": { ");
+        cf_sink_json_string(out, sg, len);
+        cf_sink_puts(out, ": { \"const\": ");
+        cf_sink_json_value(out, value);
+        cf_sink_puts(out, " } }, ");
+    }
+    cf_sink_puts(out, "\"required\": [");
+    cf_sink_json_string(out, sg, len);
+    cf_sink_puts(out, "] }");
+    /* back up the tables: the prefix ends before each segment closed */
+    for (; depth > 0; --depth) {
+        size_t start = plen;
+
+        while (start > 0 && key[start - 1] != '.') {
+            --start;
+        }
+        cf_sink_puts(out, " }, \"required\": [");
+        cf_sink_json_string(out, key + start, plen - start);
+        cf_sink_puts(out, "] }");
+        plen = (start > 0) ? start - 1 : 0;
+    }
+}
+
+/* A relation as a schema of its own, which stands in the root's allOf: its
+   keys may be in any tables. */
+static void schema_relation(cf_sink* out, const cf_rel* r) {
+    const size_t in = (r->in != 0u) ? (r->in + 1u) : 0u; /* the table that says it */
+    size_t       i;
+
+    if (r->kind == CF_REL_AT_LEAST) {
+        report_z_field(out, "{ \"x-configforge-atleast\": { \"key\": ", &r->key[in]);
+        report_z_field(out, ", \"other\": ", &r->others[0][in]);
+        cf_sink_puts(out, " } }");
+        return;
+    }
+    if (r->kind == CF_REL_ONE_OF) {
+        cf_sink_puts(out, "{ \"oneOf\": [");
+        schema_term(out, &r->key[in], NULL);
+        for (i = 0; i < r->count; ++i) {
+            cf_sink_puts(out, ", ");
+            schema_term(out, &r->others[i][in], NULL);
+        }
+        cf_sink_puts(out, "] }");
+        return;
+    }
+    if (r->kind == CF_REL_AT_MOST_ONE) {
+        /* Not two of them: one schema for each pair. */
+        size_t j;
+
+        for (i = 0; i < r->count; ++i) {
+            for (j = i; j < r->count; ++j) {
+                cf_sink_puts(out, (i == 0 && j == 0) ? "" : ",\n    ");
+                cf_sink_puts(out, "{ \"not\": { \"allOf\": [");
+                schema_term(out, &((i == 0) ? r->key : r->others[i - 1])[in], NULL);
+                cf_sink_puts(out, ", ");
+                schema_term(out, &r->others[j][in], NULL);
+                cf_sink_puts(out, "] } }");
+            }
+        }
+        return;
+    }
+    cf_sink_puts(out, "{ \"if\": ");
+    schema_term(out, &r->key[in], (r->kind == CF_REL_IF_EQUALS) ? &r->value : NULL);
+    cf_sink_puts(out, ", \"then\": ");
+    if (r->count > 1) {
+        cf_sink_puts(out, "{ \"allOf\": [");
+    }
+    for (i = 0; i < r->count; ++i) {
+        cf_sink_puts(out, (i == 0) ? "" : ", ");
+        schema_term(out, &r->others[i][in], NULL);
+    }
+    cf_sink_puts(out, (r->count > 1) ? "] } }" : " }");
+}
+
+/* The relations of the keys in the table p[0, plen), or of those in none. */
+static void schema_relations(const schema_ctx* s, const char* p, size_t plen,
+                             int depth) {
+    const cf_rel* r;
+    cf_bool       any = CF_FALSE;
+
+    for (r = s->ds->relations; r != NULL; r = r->next) {
+        const cf_def* d = cf_defset_find(s->ds, r->key, strlen(r->key));
+
+        /* A pattern is written with its key. The value of a sensitive key is
+           left out, as its default is, and with it what it is compared for. */
+        if ((r->in != plen) || (strncmp(r->key, p, plen) != 0) ||
+            (r->kind == CF_REL_MATCHES) ||
+            ((r->kind == CF_REL_IF_EQUALS) && (d != NULL) &&
+             ((d->flags & CF_SENSITIVE) != 0u))) {
+            continue;
+        }
+        cf_sink_puts(s->out, ",\n");
+        schema_indent(s->out, depth + (any ? 2 : 1));
+        cf_sink_puts(s->out, any ? "" : "\"allOf\": [\n");
+        if (!any) {
+            schema_indent(s->out, depth + 2);
+        }
+        schema_relation(s->out, r);
+        any = CF_TRUE;
+    }
+    if (any != CF_FALSE) {
+        cf_sink_puts(s->out, "\n");
+        schema_indent(s->out, depth + 1);
+        cf_sink_puts(s->out, "]");
+    }
+}
+
 /* The members of the object for the prefix (p, plen): its type, its
-   properties in byte order of their names, and whether it is closed.
+   properties in byte order of their names, the relations within it where it is a
+   table of a list or a map, and whether it is closed.
    Each property is the smallest name after the previous one, found by
    a scan, so the definitions need not be sealed and no buffer is
    needed for a name: every name is a slice of a key that exists. */
@@ -1177,108 +1305,16 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         cf_sink_puts(out, open ? "\"additionalProperties\": true"
                                : "\"additionalProperties\": false");
     }
-}
-
-/* The schema that asks for `key`, and for its value where there is one: a
-   table for every segment before the last, each required, so that an absent
-   key does not pass (schema.c reads it back). */
-static void schema_term(cf_sink* out, const char* key, const cf_value* value) {
-    const size_t n     = strlen(key);
-    size_t       plen  = 0;
-    size_t       depth = 0;
-    size_t       len;
-    const char*  sg = schema_segment(key, n, plen, &len);
-
-    while ((size_t)(sg - key) + len < n) {
-        cf_sink_puts(out, "{ \"properties\": { ");
-        cf_sink_json_string(out, sg, len);
-        cf_sink_puts(out, ": ");
-        plen = (size_t)(sg - key) + len;
-        sg   = schema_segment(key, n, plen, &len);
-        ++depth;
+    if ((plen > 0u) && ((p[plen - 1u] == '*') || (p[plen - 1u] == '>'))) {
+        schema_relations(s, p, plen, depth);
     }
-    cf_sink_puts(out, "{ ");
-    if (value != NULL) {
-        cf_sink_puts(out, "\"properties\": { ");
-        cf_sink_json_string(out, sg, len);
-        cf_sink_puts(out, ": { \"const\": ");
-        cf_sink_json_value(out, value);
-        cf_sink_puts(out, " } }, ");
-    }
-    cf_sink_puts(out, "\"required\": [");
-    cf_sink_json_string(out, sg, len);
-    cf_sink_puts(out, "] }");
-    /* back up the tables: the prefix ends before each segment closed */
-    for (; depth > 0; --depth) {
-        size_t start = plen;
-
-        while (start > 0 && key[start - 1] != '.') {
-            --start;
-        }
-        cf_sink_puts(out, " }, \"required\": [");
-        cf_sink_json_string(out, key + start, plen - start);
-        cf_sink_puts(out, "] }");
-        plen = (start > 0) ? start - 1 : 0;
-    }
-}
-
-/* A relation as a schema of its own, which stands in the root's allOf: its
-   keys may be in any tables. */
-static void schema_relation(cf_sink* out, const cf_rel* r) {
-    size_t i;
-
-    if (r->kind == CF_REL_AT_LEAST) {
-        report_z_field(out, "{ \"x-configforge-atleast\": { \"key\": ", r->key);
-        report_z_field(out, ", \"other\": ", r->others[0]);
-        cf_sink_puts(out, " } }");
-        return;
-    }
-    if (r->kind == CF_REL_ONE_OF) {
-        cf_sink_puts(out, "{ \"oneOf\": [");
-        schema_term(out, r->key, NULL);
-        for (i = 0; i < r->count; ++i) {
-            cf_sink_puts(out, ", ");
-            schema_term(out, r->others[i], NULL);
-        }
-        cf_sink_puts(out, "] }");
-        return;
-    }
-    if (r->kind == CF_REL_AT_MOST_ONE) {
-        /* Not two of them: one schema for each pair. */
-        size_t j;
-
-        for (i = 0; i < r->count; ++i) {
-            for (j = i; j < r->count; ++j) {
-                cf_sink_puts(out, (i == 0 && j == 0) ? "" : ",\n    ");
-                cf_sink_puts(out, "{ \"not\": { \"allOf\": [");
-                schema_term(out, (i == 0) ? r->key : r->others[i - 1], NULL);
-                cf_sink_puts(out, ", ");
-                schema_term(out, r->others[j], NULL);
-                cf_sink_puts(out, "] } }");
-            }
-        }
-        return;
-    }
-    cf_sink_puts(out, "{ \"if\": ");
-    schema_term(out, r->key, (r->kind == CF_REL_IF_EQUALS) ? &r->value : NULL);
-    cf_sink_puts(out, ", \"then\": ");
-    if (r->count > 1) {
-        cf_sink_puts(out, "{ \"allOf\": [");
-    }
-    for (i = 0; i < r->count; ++i) {
-        cf_sink_puts(out, (i == 0) ? "" : ", ");
-        schema_term(out, r->others[i], NULL);
-    }
-    cf_sink_puts(out, (r->count > 1) ? "] } }" : " }");
 }
 
 static size_t schema_write(const cf_defset* ds, const char* title, cf_bool closed,
                            const char* const* md, char* buf, size_t cap,
                            cf_error* err) {
-    cf_sink       out;
-    schema_ctx    s;
-    const cf_rel* r;
-    cf_bool       any = CF_FALSE;
+    cf_sink    out;
+    schema_ctx s;
 
     cf_sink_init(&out, buf, cap);
     if (ds == NULL) {
@@ -1300,20 +1336,7 @@ static size_t schema_write(const cf_defset* ds, const char* title, cf_bool close
         cf_sink_puts(&out, ",\n");
     }
     schema_object(&s, "", 0, CF_FALSE, 0);
-    for (r = ds->relations; r != NULL; r = r->next) {
-        const cf_def* d = cf_defset_find(ds, r->key, strlen(r->key));
-
-        /* A pattern is written with its key. The value of a sensitive key is
-           left out, as its default is, and with it what it is compared for. */
-        if (r->kind == CF_REL_MATCHES || (r->kind == CF_REL_IF_EQUALS && d != NULL &&
-                                          (d->flags & CF_SENSITIVE) != 0)) {
-            continue;
-        }
-        cf_sink_puts(&out, any ? ",\n    " : ",\n  \"allOf\": [\n    ");
-        schema_relation(&out, r);
-        any = CF_TRUE;
-    }
-    cf_sink_puts(&out, any ? "\n  ]" : "");
+    schema_relations(&s, "", 0u, 0);
     cf_sink_puts(&out, "\n}\n");
     cf_sink_terminate(&out);
     if (s.failed) {
