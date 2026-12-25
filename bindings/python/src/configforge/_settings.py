@@ -434,7 +434,20 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
             yield _field(cls, f, hints[f.name], prefix)
 
 
-def _describe(builder: Builder, section: type[Any], table: str, doc: str | None) -> None:
+def _under(section: type[Any], prefix: str, table: str) -> bool:
+    """Whether a key of the section is in the table: setting() may have put it elsewhere."""
+    for f in _fields(section, prefix):
+        if f.section is None:
+            if f.key.startswith(table + "."):
+                return True
+        elif _under(f.section, f.key + (".*." if f.is_list else ".<name>." if f.is_map else "."),
+                    table):
+            return True
+    return False
+
+
+def _describe(builder: Builder, section: type[Any], prefix: str, table: str,
+              doc: str | None) -> None:
     """The table's text: what is said of the field, or its class's own docstring."""
     # Its own and not a base's; asked of the class, since Python 3.15's dataclass()
     # leaves something there that writes the text when it is asked for.
@@ -442,7 +455,7 @@ def _describe(builder: Builder, section: type[Any], table: str, doc: str | None)
     if said and said.startswith(section.__name__ + "("):  # the one dataclass() makes
         said = None
     text = doc or inspect.cleandoc(said or "")
-    if text and n.HAVE_DESCRIBE and next(_fields(section, ""), None):
+    if text and n.HAVE_DESCRIBE and _under(section, prefix, table):
         builder.describe(table, text)
 
 
@@ -457,11 +470,12 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                 builder._define_scalar(f.key + ".count", int, None, f.flags, f.min or 0, f.max,
                                        None, f.doc, None, None)
             _define(builder, f.section, f.key + ".*.", within)
-            _describe(builder, f.section, f.key + ".*", None)
+            _describe(builder, f.section, f.key + ".*.", f.key + ".*", None)
             continue
         if f.section is not None:
-            _define(builder, f.section, f.key + (".<name>." if f.is_map else "."), within)
-            _describe(builder, f.section, f.key, f.doc)
+            inside = f.key + (".<name>." if f.is_map else ".")
+            _define(builder, f.section, inside, within)
+            _describe(builder, f.section, inside, f.key, f.doc)
             continue
         assert f.kind is not None
         text = f.to_text or (lambda v: v)

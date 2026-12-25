@@ -520,6 +520,28 @@ class ToldServer:
 
 
 @dataclasses.dataclass
+class Elsewhere:
+    """Its keys are another table's."""
+    port: int = cf.setting("external.port", 80)
+
+
+@dataclasses.dataclass
+class Holder:
+    server: Elsewhere = dataclasses.field(default_factory=Elsewhere)
+
+
+@dataclasses.dataclass
+class MaybeItem:
+    tags: list[str] | None = None
+
+
+@dataclasses.dataclass
+class Maybe:
+    tags: list[str] | None = None
+    items: list[MaybeItem] = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass
 class ToldTool:
     server: Annotated[ToldServer, cf.Doc("Where it listens")] = section(ToldServer)  # noqa: RUF009
     other: ToldServer = section(ToldServer)  # noqa: RUF009
@@ -637,6 +659,28 @@ class Loading(unittest.TestCase):
         with b.describe("a", "One").create() as cfg:
             self.assertEqual(cfg.usage("t"), "Usage: t [options]\n\n[a] One\n"
                              "  --a.n <int>\n        default 1\n")
+
+    def test_a_section_with_no_key_of_its_own(self):
+        with cf.define(cf.Builder(), Holder).create() as cfg:
+            self.assertEqual(cf.read(cfg, Holder).server.port, 80)
+            self.assertNotIn("another table's", cfg.usage("t"))
+
+    def test_none_and_an_empty_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.json")
+
+            def opened():
+                return cf.define(cf.Builder().overrides("user", path), Maybe).create()
+
+            for s in (Maybe([], [MaybeItem([])]), Maybe(),
+                      Maybe(["x"], [MaybeItem(["y"]), MaybeItem([])])):
+                with opened() as cfg, cf.edit(cfg, "user") as e:
+                    e.put(s)
+                with opened() as cfg:
+                    self.assertEqual(cf.read(cfg, Maybe), s)
+                    e = cf.edit(cfg, "user").put(s)
+                    self.assertEqual(len(e), 0)
+                    e.abort()
 
     def test_none_is_absent(self):
         @dataclasses.dataclass

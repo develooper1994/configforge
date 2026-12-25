@@ -81,10 +81,13 @@ static cf_bool backwards(const char* text, size_t n, char* out, size_t cap,
     return CF_TRUE;
 }
 
+static unsigned low_ext = CF_EXT_REF; /* what the file below the user's may have */
+
 static cf_config* load(settings* s, const char* low) {
-    cf_error    err = CF_ERROR_INIT;
-    cf_builder* b   = cf_build(NULL);
-    cf_config*  c;
+    cf_error               err = CF_ERROR_INIT;
+    cf_builder*            b   = cf_build(NULL);
+    cf_config*             c;
+    cf_file_source_options o;
 
     (void)cf_fields_define(b, CF_FIELDS_OF(fields));
     (void)cf_builder_text(b, "w.*.dflt", "unsaid", 0);
@@ -92,7 +95,9 @@ static cf_config* load(settings* s, const char* low) {
     cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
     if (low != NULL) {
         (void)spill(low_file, low);
-        (void)cf_builder_file(b, "low", CF_RANK_SYS_FILE, low_file, NULL, 0);
+        cf_file_source_options_init(&o);
+        o.extensions = low_ext;
+        (void)cf_builder_file_with(b, "low", CF_RANK_SYS_FILE, low_file, &o);
     }
     check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, user_file), "a file");
     (void)cf_builder_writable(b, "user");
@@ -321,6 +326,18 @@ static void test_written(void) {
         "{\"o\":\"o\",\"w\":[{\"k\":\"a\",\"t\":[\"${o}y\"]}]}");
 }
 
+/* A file that may have expressions: a text with none in it goes on as it was written,
+   and one with an expression as its value, for the user's file has none. */
+static void test_expressions(void) {
+    low_ext = CF_EXT_REF | CF_EXT_EXPR;
+    one("{\"s\":[\"${dec::terces}\"]}", "{}", SECRET,
+        "{\"s\":[\"${dec::terces}\",\"n\"]}");
+    one("{\"s\":[\"${o}!\"]}", "{\"o\":\"old\"}", SECRET,
+        "{\"o\":\"old\",\"s\":[\"${o}!\",\"n\"]}");
+    one("{\"s\":[\"a${=1+1}\"]}", "{}", SECRET, "{\"s\":[\"a2\",\"n\"]}");
+    low_ext = CF_EXT_REF;
+}
+
 /* A path of a file elsewhere is the same file in the user's. */
 static void test_path_below(void) {
     static settings s;
@@ -357,6 +374,7 @@ int main(void) {
     test_below();
     test_map();
     test_written();
+    test_expressions();
     test_path_below();
     (void)remove(user_file);
     (void)remove(low_file);

@@ -104,6 +104,9 @@ public sealed class EditTests : IDisposable
             () => e.Put(new Window { Recent = [null!] }, "ui")).Key);
         Assert.Equal("ui.price", Assert.Throws<ConfigForgeException>(
             () => e.Put(new Window { Price = 0.1234567890123456789m }, "ui")).Key);
+        // It rounds to the double that the configuration has, and is not the default.
+        Assert.Equal("ui.price", Assert.Throws<ConfigForgeException>(
+            () => e.Put(new Window { Price = 1.1000000000000000000000000001m }, "ui")).Key);
         using Edit nobody = cfg.Edit("nobody");
         Assert.Throws<ConfigForgeException>(() => nobody.Set("ui.width", 1).Commit());
         using Edit fly = cfg.Edit("user");

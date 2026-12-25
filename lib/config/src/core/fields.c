@@ -1195,9 +1195,11 @@ static cf_bool field_give(const field_out* o, const cf_field* f, const char* key
 }
 
 /* How many elements the struct's count says, set as the list's length; a map has
-   none. */
+   none. A count of 0 does not tell a list that may be null and is from an empty one:
+   where there is none, it stays so. */
 static cf_bool field_give_count(const field_out* o, const char* key, const void* from,
-                                size_t size, size_t holds, cf_bool map, size_t* n) {
+                                size_t size, size_t holds, cf_bool map,
+                                cf_bool nullable, size_t* n) {
     char         at[CF_KEY_MAX];
     const cf_u64 v = (cf_u64)field_take_int(from, size, CF_FALSE);
 
@@ -1211,7 +1213,9 @@ static cf_bool field_give_count(const field_out* o, const char* key, const void*
     if (cf_fmt(at, sizeof at, "%s.count", key) >= sizeof at) {
         return field_key_long(key, o->err);
     }
-    return field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
+    return ((v == 0u) && (nullable != CF_FALSE) && !cf_has(o->c, at))
+               ? CF_TRUE
+               : field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
 }
 
 /* A value or a list of them, from the struct `base`. */
@@ -1224,8 +1228,9 @@ static cf_bool field_give_one(const field_out* o, const cf_field* f,
     if (m->is_list == CF_FALSE) {
         return field_give(o, f, f->key, &base[f->offset], CF_FALSE);
     }
-    if (!field_give_count(o, f->key, &base[m->count], m->count_size, m->holds, CF_FALSE,
-                          &n)) {
+    if (!field_give_count(
+            o, f->key, &base[m->count], m->count_size, m->holds, CF_FALSE,
+            ((f->flags & (unsigned)CF_NULLABLE) != 0u) ? CF_TRUE : CF_FALSE, &n)) {
         return CF_FALSE;
     }
     for (i = 0; i < n; ++i) {
@@ -1318,7 +1323,7 @@ static CF_NOINLINE cf_bool field_give_tables(const field_out* o, const cf_field*
         return field_key_long(f->key, o->err);
     }
     if (!field_give_count(o, key, &o->in[f->offset], f->size, (size_t)f->max, map,
-                          &n) ||
+                          CF_FALSE, &n) ||
         ((map != CF_FALSE) && !field_set(o, key, cf_edit_unset(o->e, key)))) {
         return CF_FALSE;
     }

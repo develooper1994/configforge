@@ -1,17 +1,20 @@
 # Handoff
 
-State of 2026-12-25, about 20:15 UTC, by Claude-Platform. Check each line against
+State of 2026-12-25, after the review of PR 368, by Claude-Platform. Check each line against
 the tree and the runs before you build on it. Delete this file in the commit
 that finishes its last step (docs/Plan.md, "The loop").
 
-## 1. 2.9.0: on `dev`, PR 368 to `main`
+## 1. 2.9.0: its last commit is on `claude/batch-18`, not yet on `dev`
 
-`dev` is at `91dda46c`. CI's full run and the rehearsal are green on the code, the
-pull request's own checks on the commit that dates it.
+The review of PR 368 (`dev` to `main`) found six faults in what 2.9.0 adds. They are
+fixed with tests in `8f9aa1e5` and before it, and the six threads are answered. Do not
+merge PR 368 while its head is `91dda46c`.
 
-1. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
-2. The merge deletes `dev`: push it again from main's commit.
-3. Tag main's commit v2.9.0 (below), note in issue 151, then remove the merged
+1. Full CI run 51865870429 and rehearsal 51865872724 are on `8f9aa1e5`. When both are
+   green: `git push origin 8f9aa1e5:dev` (a fast-forward), and PR 368 follows.
+2. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
+3. The merge deletes `dev`: push it again from main's commit.
+4. Tag main's commit v2.9.0 (below), note in issue 151, then remove the merged
    `claude/batch-18`.
 
 Tags that do not exist yet, as far as last seen (v2.5.0 was the newest):
@@ -28,7 +31,7 @@ explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, no PR yet
 
-It has batch-18 merged into it, up to `4fae7fd1`: merge again what 2.9.0 still gets.
+It has batch-18 merged into it, up to `8f9aa1e5`: merge again what 2.9.0 still gets.
 
 Done, each with tests:
 

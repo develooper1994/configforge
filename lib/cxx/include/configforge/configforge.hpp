@@ -3769,7 +3769,8 @@ template <typename S> class writer {
   public:
     writer(const cf_config* c, cf_edit* e, Error& err, const S& mine, const S& in,
            const std::string& prefix)
-        : c_(c), e_(e), err_(err), mine_(mine), in_(in), prefix_(prefix), ok_(true) {
+        : c_(c), e_(e), err_(err), mine_(mine), in_(in), prefix_(prefix), bits_(0),
+          ok_(true) {
     }
     template <typename O, typename M, typename... A>
     void field(const char* text, M O::* m, const A&... a) {
@@ -3849,9 +3850,15 @@ template <typename S> class writer {
         }
         return ok;
     }
+    /* An empty container does not tell a list that may be null and is from an empty
+       one: where there is none, it stays so. */
     bool length(const std::string& key, size_t n) {
-        return said(
-            key, cf_edit_set_int(e_, (key + ".count").c_str(), static_cast<cf_i64>(n)));
+        const std::string at = key + ".count";
+        if (n == 0 && (bits_ & static_cast<unsigned>(CF_NULLABLE)) != 0u &&
+            cf_has(c_, at.c_str()) == CF_FALSE) {
+            return true;
+        }
+        return said(key, cf_edit_set_int(e_, at.c_str(), static_cast<cf_i64>(n)));
     }
     template <typename T> bool table(const std::string& prefix, const T& in) {
         const T   mine = T();
@@ -3877,6 +3884,7 @@ template <typename S> class writer {
         const std::string    key =
             (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
         size_t n = 0;
+        bits_    = s.bits;
         for (auto i = in.begin(); i != in.end(); ++i, ++n) {
             if (!table(key + "." + std::to_string(n) + ".", *i)) {
                 return false;
@@ -3900,6 +3908,7 @@ template <typename S> class writer {
     bool put(const char* text, const M& mine, const M& in, kind_is<VALUE>,
              const A&... a) {
         const spec<M> s(mine, a...);
+        bits_ = s.bits;
         return value((s.named != nullptr) ? std::string(s.named)
                                           : prefix_ + member_name(text),
                      in, kind_is<shape<M>::kind>());
@@ -3911,6 +3920,7 @@ template <typename S> class writer {
     const S&         mine_;
     const S&         in_;
     std::string      prefix_;
+    unsigned         bits_; /* the flags of the member that is written */
     bool             ok_;
 };
 

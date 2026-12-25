@@ -208,6 +208,52 @@ static void case_trusted(void) {
     trusted(0755, 0755, 0644, CF_TRUE, "and again");
 }
 
+#if CF_WITH_JSON && CF_WITH_STREAM
+/* Read as a stream or not, it is held to the same, and before it is parsed. */
+static void case_streamed(void) {
+    static const char* const js[] = {"app.json", NULL};
+    cf_config*               c;
+
+    check(spill(P "/app.json", "{\"n\": 5}") && chmod(P "/app.json", 0644) == 0,
+          "a file of the user's");
+    c = search(P "/a/b", js, NULL, CF_TRUSTED_DIR | CF_STREAM);
+    check(c != NULL && cf_get_int(c, "n", -1) == 5, g_err.message);
+    cf_config_free(c);
+    check(spill(P "/app.json", "{\"n\": ") && chmod(P "/app.json", 0666) == 0,
+          "one that all may write");
+    c = search(P "/a/b", js, NULL, CF_TRUSTED_DIR | CF_STREAM);
+    check(c == NULL, "is refused");
+    has(g_err.message, WRITTEN, "for who may write it");
+    cf_config_free(c);
+    (void)remove(P "/app.json");
+}
+#endif
+
+#if CF_WITH_JSON && CF_WITH_INCLUDE
+/* What a trusted file includes is held to the same. */
+static void case_included(void) {
+    static const char* const js[] = {"app.cfx.json", NULL};
+    cf_config*               c;
+
+    check(spill(P "/app.cfx.json", "{\"$include\": \"part.json\"}") &&
+              spill(P "/part.json", "{\"n\": 6}") &&
+              chmod(P "/app.cfx.json", 0644) == 0 && chmod(P "/part.json", 0644) == 0,
+          "two files of the user's");
+    c = search(P "/a/b", js, NULL, CF_TRUSTED_DIR);
+    check(c != NULL && cf_get_int(c, "n", -1) == 6, g_err.message);
+    cf_config_free(c);
+    check(chmod(P "/part.json", 0666) == 0, "one that all may write");
+    c = search(P "/a/b", js, NULL, CF_TRUSTED_DIR);
+    check(c == NULL, "is refused");
+    cf_config_free(c);
+    c = search(P "/a/b", js, NULL, 0u);
+    check(c != NULL, "and read where nobody asks");
+    cf_config_free(c);
+    (void)remove(P "/app.cfx.json");
+    (void)remove(P "/part.json");
+}
+#endif
+
 /* A file that is put there between the search and the read is held to the same. */
 static void case_appears(void) {
     static const char* const late[] = {"late.ini", NULL};
@@ -250,6 +296,12 @@ int main(void) {
     case_trusted();
 #if defined(CF_TEST_POSIX)
     case_appears();
+#if CF_WITH_JSON && CF_WITH_INCLUDE
+    case_included();
+#endif
+#if CF_WITH_JSON && CF_WITH_STREAM
+    case_streamed();
+#endif
 #endif
 #endif
     return cf_test_done();
