@@ -104,7 +104,7 @@ section at its end).
 * **needs**: nothing
 * **size**: large (1,994 reports in 294 rows; one commit a file)
 * **version**: 2.7.0
-* **status**: open
+* **status**: done (03d86984)
 * **decided**:
   * **Order**: the files with the most growth first (D-251's list): `lib/config/src/bridge/include.c`, `lib/config/src/sources/appfiles.c`, `lib/config/src/bridge/expr.c`, `lib/config/src/core/config.c`, `lib/serialize/src/yamlparse.c`, `lib/numeric/src/numeric.c`, `lib/serialize/src/window.c`, `lib/config/src/core/validate.c`, then the rest.
   * **A fix, not a rewrite**: each report is fixed in the form the rule asks (parentheses for 12.1, an essential type for 10.4, a used result or a `(void)` for 17.7) without changing behaviour; a report the house style keeps (15.5's early return) moves to its `deviation` row, whose reason is already written.
