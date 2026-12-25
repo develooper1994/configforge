@@ -63,7 +63,8 @@ cf_bool codec_schema_whole(const codec_schema* s, const char* as) {
         return CF_FALSE;
     }
     if (s->path == NULL) {
-        return (!s->extensions && s->message == NULL && s->unknown == NULL) ? CF_TRUE : CF_FALSE;
+        return (!s->extensions && s->message == NULL && s->unknown == NULL) ? CF_TRUE
+                                                                            : CF_FALSE;
     }
     return (s->message != NULL && as != NULL) ? CF_TRUE : CF_FALSE;
 }

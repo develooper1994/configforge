@@ -301,7 +301,7 @@ gets reopened every six months.
 | [D-279](decisions/D-279.md) | An array of tables in plain C is an array of one struct | — | Built: [Y-60](plan/Y-asked.md#y-60) |
 | [D-280](decisions/D-280.md) | A draft has the members of an array's tables | amends D-96 | Built: [Y-61](plan/Y-asked.md#y-61) |
 | [D-281](decisions/D-281.md) | Whole libraries are compared by one small program | — | Built: [P-18a](plan/P-measured.md#p-18a), [P-18b](plan/P-measured.md#p-18b) |
-| [D-282](decisions/D-282.md) | Protocol Buffers extensions are read when the program asks for them | [D-262](decisions/D-262.md) | Built: [X-29](plan/X-formats.md#x-29) |
+| [D-282](decisions/D-282.md) | Protocol Buffers extensions are read when the program asks for them | — | Built: [X-29](plan/X-formats.md#x-29) |
 | [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,

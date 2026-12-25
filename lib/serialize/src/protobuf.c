@@ -467,8 +467,7 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
             ok = pb_define(&w, &r, CF_FALSE, err);
         } else if (r.number == ((w.depth == 1) ? 5u : 4u)) {
             ok = pb_define(&w, &r, CF_TRUE, err);
-        } else if ((extends != CF_FALSE) &&
-                   (r.number == ((w.depth == 1) ? 7u : 6u))) {
+        } else if ((extends != CF_FALSE) && (r.number == ((w.depth == 1) ? 7u : 6u))) {
             ok = pb_extend(s, &r, &w.package, w.open[w.depth].up);
         } else {
             /* a default, the options and what else no value needs */
@@ -1024,7 +1023,8 @@ static cf_bool pb_range(pb_scan* s, const pb_rec* of) {
             /* the options and what else no value needs */
         }
     }
-    if ((start > ((cf_u64)PB_NUMBER_MAX + 1u)) || (end > ((cf_u64)PB_NUMBER_MAX + 1u))) {
+    if ((start > ((cf_u64)PB_NUMBER_MAX + 1u)) ||
+        (end > ((cf_u64)PB_NUMBER_MAX + 1u))) {
         return pb_senseless(s, of->p, "a range of extensions past the most there is");
     }
     to[s->nranges].number = (cf_i64)start;
@@ -1380,8 +1380,7 @@ static cf_bool pb_load(pb_scan* s) {
     unsigned top   = 0u;
     unsigned i;
 
-    if (!pb_index(s->schema, s, &found, s->b.err) || !pb_names(s) ||
-        !pb_extended(s) ||
+    if (!pb_index(s->schema, s, &found, s->b.err) || !pb_names(s) || !pb_extended(s) ||
         !pb_table(s, found - 1u, &top)) {
         return CF_FALSE;
     }

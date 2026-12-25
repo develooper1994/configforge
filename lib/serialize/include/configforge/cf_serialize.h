@@ -876,7 +876,7 @@ typedef struct cf_codec_schema {
     size_t      n;
     const char* message; /* the full name of the one that a document
                             is: "pkg.Settings"                        */
-    int unknown;         /* CF_SCHEMA_UNKNOWN_REFUSE or _SKIP         */
+    int    unknown;      /* CF_SCHEMA_UNKNOWN_REFUSE or _SKIP         */
     size_t extend;       /* CF_SCHEMA_EXTEND_REFUSE or _READ (2.8)    */
 } cf_codec_schema;
 

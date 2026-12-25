@@ -573,8 +573,8 @@ static void test_extensions(void) {
     UNFIT(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x08\x28\x05")
               EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05"),
           "a message with two fields of one name");
-    UNFIT("\x22\x09\x0A\x01M\x2A\x04\x08\x0A\x10\x02" EXT(
-              "\x0B", "\x0A\x01x\x18\x09\x28\x05"),
+    UNFIT("\x22\x09\x0A\x01M\x2A\x04\x08\x0A\x10\x02" EXT("\x0B",
+                                                          "\x0A\x01x\x18\x09\x28\x05"),
           "outside the ranges"); /* which ends before it starts */
     UNFIT("\x22\x12\x0A\x01M\x2A\x04\x08\x02\x10\x0A\x12\x07\x0A\x01"
           "f\x18\x09\x28\x05" EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05"),
@@ -584,8 +584,7 @@ static void test_extensions(void) {
     UNFIT(OPEN_M "\x3A\x0A\x12\x01M\x0A\x01x\x18\x09\x28\x05",
           "an extension that does not give the full name of the message it extends");
     UNFIT(OPEN_M "\x3A\x07\x0A\x01x\x18\x09\x28\x05", "does not give the full name");
-    UNFIT("\x22\x07\x0A\x01M\x2A\x02\x08\x80" EXT("\x04", ""),
-          "ends inside a value");
+    UNFIT("\x22\x07\x0A\x01M\x2A\x02\x08\x80" EXT("\x04", ""), "ends inside a value");
     UNFIT("\x22\x0B\x0A\x01M\x2A\x06\x10\xFF\xFF\xFF\xFF\x0F" EXT("\x04", ""),
           "a range of extensions past the most there is");
     UNFIT("\x22\x0D\x0A\x01M\x2A\x04\x08\x02\x10\x0A\x3A\x02\x08\x01" EXT(
@@ -615,8 +614,7 @@ static void test_extensions(void) {
     has(err.message, "an extension's name past 1024 bytes", "and says so");
 
     /* of a message that is not in the set, no document has any */
-    s        = set_of("\x22\x03\x0A\x01M\x3A\x0B\x12\x02.N\x0A\x01x\x18\x09\x28\x05",
-                      18u);
+    s = set_of("\x22\x03\x0A\x01M\x3A\x0B\x12\x02.N\x0A\x01x\x18\x09\x28\x05", 18u);
     s.extend = CF_SCHEMA_EXTEND_READ;
     check(cf_schema_codec(&c, &s, &err), err.message);
     READS(&c, "", "{}\n");
@@ -698,9 +696,8 @@ static void test_many_extensions(void) {
 /* A configuration's name has no bracket: folded there, and refused without. */
 static void test_extension_names(void) {
     static const char doc[] = "\x0A\x01h\xA2\x06\x01x";
-    cf_codec_schema   s =
-        extending(pv_ext_schema, sizeof pv_ext_schema, "t.base.Old");
-    int folds;
+    cf_codec_schema   s = extending(pv_ext_schema, sizeof pv_ext_schema, "t.base.Old");
+    int               folds;
 
     for (folds = 0; folds < 2; ++folds) {
         cf_builder* b   = cf_build(NULL);
