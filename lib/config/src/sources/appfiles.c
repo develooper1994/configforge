@@ -61,8 +61,8 @@ static const char* appf_env_fold(char* const* env, const char* name, size_t* n) 
             ++k;
         }
         if ((k == nl) && (e[k] == '=')) {
-            *n = strlen(e + k + 1);
-            return e + k + 1;
+            *n = strlen(e + (k + 1u));
+            return e + (k + 1u);
         }
     }
     return NULL;
@@ -135,7 +135,7 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
         (void)memcpy(leaf, "config.", 8);
         (void)memcpy(leaf + 7, c->profile, plen);
         leaf[7u + plen] = '.';
-        (void)memcpy(leaf + 8 + plen, c->format, flen + 1u);
+        (void)memcpy(leaf + (8u + plen), c->format, flen + 1u);
     }
     total = blen + 1u + nlen + 1u + llen;
     if (total >= CF_PATH_MAX) {
@@ -278,7 +278,7 @@ static cf_bool appf_plan_windows(appf_ctx* c, char* const* env) {
 static cf_bool appf_plan_macos(appf_ctx* c, char* const* env) {
     static const char support[] = "/Library/Application Support";
 
-    if (!appf_system(c, support, sizeof support - 1u, 0)) {
+    if (!appf_system(c, support, (sizeof(support) - 1u), 0)) {
         return CF_FALSE;
     }
     return appf_user_home(c, env, support);
@@ -318,7 +318,7 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
  * environment, which is read before any source is.
  * ------------------------------------------------------------------ */
 
-#define APPF_PROFILE_MAX 32
+#define APPF_PROFILE_MAX 32u
 
 static cf_bool appf_name_ok(const char* t, size_t n) {
     size_t i;
@@ -359,6 +359,8 @@ static const char* appf_cli_profile(int argc, char* const* argv) {
                    (argv[i + 1] != NULL) && (strcmp(argv[i + 1], "--") != 0)) {
             ++i;
             val = argv[i];
+        } else {
+            /* every other case needs nothing */
         }
     }
     return val;
@@ -368,7 +370,7 @@ static const char* appf_cli_profile(int argc, char* const* argv) {
 static const char* appf_env_profile(char* const* environment, const char* prefix,
                                     size_t* n) {
     char         var[CF_SOURCE_MAX + 8];
-    const size_t pl = (prefix != NULL) ? strlen(prefix) : 0;
+    const size_t pl = (prefix != NULL) ? strlen(prefix) : 0u;
 
     *n = 0;
     if ((environment == NULL) || ((pl + 8u) > sizeof var)) {

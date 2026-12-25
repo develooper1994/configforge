@@ -152,7 +152,8 @@ static cf_bool cbor_head_read(cbor_scan* s, cbor_head* h) {
         return CF_TRUE;
     }
     if (h->info <= 27u) {
-        size_t nb, i;
+        size_t nb;
+        size_t i;
         nb = (size_t)1 << (h->info - 24u);
         if (!cfi_view_has(&s->v, nb)) {
             return cbor_short(s, h->off);

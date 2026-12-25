@@ -38,7 +38,8 @@ static cf_cli_kind cli_kind_of(const void* ctx, const char* key, size_t klen) {
 static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char* out,
                            size_t cap) {
     const cf_defset* ds = (const cf_defset*)ctx;
-    size_t           i, j;
+    size_t           i;
+    size_t           j;
 
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);

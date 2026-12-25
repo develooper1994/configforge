@@ -176,6 +176,8 @@ static cf_bool prop_line_ends(const char* p, size_t n, size_t* i, unsigned* stat
             *state = 1u;
         } else if ((c == '\n') || (c == '\r')) {
             break;
+        } else {
+            /* every other case needs nothing */
         }
     }
     *i = k;
@@ -197,7 +199,8 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         return CF_FALSE;
     }
     for (;;) {
-        size_t       klen = 0, vlen = 0;
+        size_t       klen = 0;
+        size_t       vlen = 0;
         unsigned int line;
         unsigned int col;
         cf_value     v;

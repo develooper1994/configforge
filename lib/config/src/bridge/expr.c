@@ -214,7 +214,8 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         } else if (op == '*') {
             ok = int_mul(a->i, b->i, &r->i);
         } else {
-            cf_u64 ma, mb;
+            cf_u64 ma;
+            cf_u64 mb;
 
             if (b->i == 0) {
                 return fail(x, at, "division by zero");
@@ -335,7 +336,7 @@ static cf_bool parse_text(expr_state* x, expr_val* out) {
     /* Its own length, not the rest of the expression's: there may be many. */
     while ((end < x->n) &&
            ((x->s[end] != '\'') || (((end + 1u) < x->n) && (x->s[end + 1u] == '\'')))) {
-        end += (x->s[end] == '\'') ? 2 : 1;
+        end += (x->s[end] == '\'') ? 2u : 1u;
     }
     buf = (char*)cf_arena_alloc(x->ar, end - start);
     if (buf == NULL) {

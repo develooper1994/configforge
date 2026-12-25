@@ -48,6 +48,8 @@ cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* out, size_t* end) {
         *end = i;
     } else if (i != len) {
         return CF_FALSE;
+    } else {
+        /* every other case needs nothing */
     }
     *out = acc;
     return CF_TRUE;
@@ -76,6 +78,8 @@ cf_bool cf_text_to_i64(const char* s, size_t len, cf_i64* out, size_t* end) {
         *end = i + consumed;
     } else if ((i + consumed) != len) {
         return CF_FALSE;
+    } else {
+        /* every other case needs nothing */
     }
 
     if (neg) {
@@ -2021,11 +2025,11 @@ static size_t duration_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap)
 #define SZ_GB ((cf_i64)1000000000)
 #define SZ_TB (SZ_MB * SZ_MB)
 #define SZ_PB (SZ_TB * SZ_KB)
-#define SZ_KIB ((cf_i64)1 << 10)
-#define SZ_MIB ((cf_i64)1 << 20)
-#define SZ_GIB ((cf_i64)1 << 30)
-#define SZ_TIB ((cf_i64)1 << 40)
-#define SZ_PIB ((cf_i64)1 << 50)
+#define SZ_KIB ((cf_i64)1024)
+#define SZ_MIB (SZ_KIB * SZ_KIB)
+#define SZ_GIB (SZ_MIB * SZ_KIB)
+#define SZ_TIB (SZ_MIB * SZ_MIB)
+#define SZ_PIB (SZ_TIB * SZ_KIB)
 
 /* IEC 80000-13 (1024^n) and SI (1000^n); kB is the SI spelling and KB is
    read as it too. */

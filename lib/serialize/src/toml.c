@@ -157,11 +157,13 @@ typedef struct toml_scan {
        child. `body` is the table a key = value line defines into. */
     cf_bool    track;
     toml_node* nodes;
-    size_t     nnodes, cnodes;
+    size_t     nnodes;
+    size_t     cnodes;
     cf_u32*    buckets;
     size_t     nbuckets;
     char*      pool;
-    size_t     npool, cpool;
+    size_t     npool;
+    size_t     cpool;
     cf_u32     body;
     cf_u32     seed; /* what every hash of a name starts from */
 
@@ -788,7 +790,9 @@ static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const cha
    sink put it until the decode is over. */
 static cf_bool toml_room(toml_scan* s, size_t text) {
     if ((s->nnodes + 1u) > s->cnodes) {
-        size_t     c = s->cnodes * 2u, nb = c * 2u, i;
+        size_t     c  = s->cnodes * 2u;
+        size_t     nb = c * 2u;
+        size_t     i;
         toml_node* nodes;
         cf_u32*    buckets;
         if ((c > ((cf_u32)-1 / 4u)) || (nb > ((size_t)-1 / sizeof *buckets))) {
@@ -843,7 +847,8 @@ static cf_bool toml_room(toml_scan* s, size_t text) {
 static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, size_t n,
                        cf_u32 index, toml_def kind) {
     toml_node* x;
-    cf_u32     h, i;
+    cf_u32     h;
+    cf_u32     i;
 
     if (!toml_room(s, elem ? 0 : n)) {
         return 0;
@@ -942,6 +947,8 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
             (void)toml_fail_named(s, at, TOML_SEG(k, i), k->len[i], CF_REASON_STRUCTURE,
                                   why);
             return 0;
+        } else {
+            /* every other case needs nothing */
         }
         node = c;
     }
@@ -961,7 +968,8 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
    array of tables (-1 when none is). */
 static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* at,
                                   cf_bool is_array, cf_bool* existed, int* through) {
-    cf_u32 node = 0, c;
+    cf_u32 node = 0;
+    cf_u32 c;
     int    i;
 
     *existed = CF_FALSE;
@@ -1192,7 +1200,8 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
             if ((s->t.p < s->t.end) && ((*s->t.p == 'Z') || (*s->t.p == 'z'))) {
                 ++s->t.p;
             } else if ((s->t.p < s->t.end) && ((*s->t.p == '+') || (*s->t.p == '-'))) {
-                int oh = toml_fixed(s->t.p + 1, s->t.end, 2), om;
+                int oh = toml_fixed(s->t.p + 1, s->t.end, 2);
+                int om;
                 if ((oh < 0) || ((s->t.end - s->t.p) < 6) || (s->t.p[3] != ':')) {
                     return toml_fail(s, start, CF_REASON_NUMBER,
                                      "not a date-time: the offset is malformed");
@@ -1203,10 +1212,14 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
                                      "not a date-time: the offset is out of range");
                 }
                 s->t.p += 6;
+            } else {
+                /* every other case needs nothing */
             }
         }
     } else if (!toml_time(s)) {
         return toml_fail(s, start, CF_REASON_NUMBER, "not a time: HH:MM or HH:MM:SS");
+    } else {
+        /* every other case needs nothing */
     }
     if ((s->t.p < s->t.end) &&
         (cf_is_alnum((unsigned char)*s->t.p) || (*s->t.p == '.') || (*s->t.p == ':') ||
@@ -1574,6 +1587,8 @@ static cf_bool toml_word_ends(const char* p, size_t n, size_t* i, unsigned* stat
         } else if (!(cf_is_alnum(c) || (c == '_') || (c == '+') || (c == '-') ||
                      (c == '.') || (c == ':'))) {
             break;
+        } else {
+            /* every other case needs nothing */
         }
     }
     *i = k;
@@ -1600,7 +1615,8 @@ static cf_bool toml_hold(toml_scan* s) {
    close them again. "a.b.c = 1" is a table a, a table b, a scalar c. */
 static cf_bool toml_keyval(toml_scan* s) {
     toml_dkey   k;
-    int         n, i;
+    int         n;
+    int         i;
     const char* at;
     cf_u32      node = 0;
 
@@ -2271,7 +2287,10 @@ static cf_bool toml_header(toml_scan* s) {
     const char*   at;
     cf_text_track tr;
     int           through = -1;
-    int           n, i, o, keep;
+    int           n;
+    int           i;
+    int           o;
+    int           keep;
 
     if (cfi_streamed(s->t.w) &&
         !cfi_text_hold(&s->t, s->out, toml_key_ends, 0u, s->err)) {
@@ -2377,6 +2396,8 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
             }
         } else if (!toml_keyval(s) || !toml_end_of_line(s)) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
     }
 }

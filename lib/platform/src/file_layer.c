@@ -104,7 +104,13 @@ cf_bool cfi_file_fail(cf_error* err, const char* path, const char* why) {
    and the digits (none when `num` is NULL). */
 static cf_bool file_dot_name(const char* path, const char* tag, const char* num,
                              char* out, size_t cap) {
-    size_t len, cut = 0, i, n = 0, base, tl = strlen(tag), nl = 0;
+    size_t len;
+    size_t cut = 0;
+    size_t i;
+    size_t n = 0;
+    size_t base;
+    size_t tl = strlen(tag);
+    size_t nl = 0;
 
     if ((path == NULL) || (out == NULL)) {
         return CF_FALSE;
@@ -410,6 +416,8 @@ cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o,
         } else if (r.buffering == CF_BUF_NONE) {
             mode = _IONBF;
             want = 0u;
+        } else {
+            /* every other case needs nothing */
         }
         if ((want != 0u) && (r.buffer_size != 0u)) {
             w->buf = (char*)a->alloc(a->ctx, want);
@@ -459,6 +467,8 @@ cf_bool cf_file_writer_write(cf_file_writer* w, const void* data, size_t size,
                 ((cf_platform_now_ms() - w->last_ms) >= w->sync_ms)))
                   ? CF_TRUE
                   : CF_FALSE;
+    } else {
+        /* every other case needs nothing */
     }
     return due ? writer_sync(w, err) : CF_TRUE;
 }

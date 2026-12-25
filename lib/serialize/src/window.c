@@ -92,9 +92,11 @@ static void window_place_of(const cfi_window* w, size_t from, cf_u32 line,
 static void window_check(cfi_window* w) {
     static const char    digits[] = "0123456789ABCDEF";
     const unsigned char* u        = (const unsigned char*)w->buf;
-    size_t               v, at;
+    size_t               v;
+    size_t               at;
     char                 hex[3];
-    cf_u32               line, col;
+    cf_u32               line;
+    cf_u32               col;
 
     if (!w->utf8) {
         w->checked = w->end;
@@ -186,7 +188,8 @@ size_t cfi_window_peek(cfi_window* w, const char** p, size_t want) {
         want = w->cap;
     }
     while (!w->failed && !w->eof && ((w->checked - w->pos) < want)) {
-        size_t room, got;
+        size_t room;
+        size_t got;
 
         window_make_room(w, want);
         room = w->cap - w->end;
@@ -261,7 +264,8 @@ void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col) {
 }
 
 cf_bool cfi_window_too_long(cfi_window* w) {
-    cf_u32 line, col;
+    cf_u32 line;
+    cf_u32 col;
 
     cfi_window_place(w, &line, &col);
     w->failed = CF_TRUE;
@@ -597,6 +601,8 @@ int cfi_text_skip_more(cfi_text* t, const cf_text_syntax* sy) {
             to = mark;
         } else if ((t->soft != t->end) && (to[-1] == '\r')) {
             --to;
+        } else {
+            /* every other case needs nothing */
         }
         (void)cf_text_skip(sy, &t->tr, &t->p, to, &bad);
         if (t->p == from) {

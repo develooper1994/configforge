@@ -91,9 +91,12 @@ enum { YAML_EV_MAP, YAML_EV_SEQ, YAML_EV_SCALAR, YAML_EV_END };
 
 /* A recorded event: what an alias replays. */
 typedef struct yaml_rec {
-    cf_u32 text, n;   /* in the pool */
-    cf_u32 tag, ntag; /* in the pool; ntag 0: none, else with its NUL */
-    cf_u32 line, col;
+    cf_u32 text; /* in the pool */
+    cf_u32 n;
+    cf_u32 tag; /* in the pool; ntag 0: none, else with its NUL */
+    cf_u32 ntag;
+    cf_u32 line;
+    cf_u32 col;
     cf_u8  kind;
     cf_u8  plain;
 } yaml_rec;
@@ -104,7 +107,8 @@ typedef struct yaml_ev {
     size_t          n;
     const char*     tag; /* resolved: NULL, "!" or a full tag */
     cf_bool         plain;
-    unsigned        line, col; /* 1-based */
+    unsigned        line; /* 1-based */
+    unsigned        col;
     size_t          off;  /* the byte offset, (size_t)-1 when the backend has none */
     const yaml_rec* from; /* the recording an alias replays; NULL: the parser's */
 } yaml_ev;
@@ -112,8 +116,10 @@ typedef struct yaml_ev {
 /* An anchor: its name in the pool, and the events its node recorded. */
 enum { YAML_ANCHOR_OPEN, YAML_ANCHOR_CLOSED, YAML_ANCHOR_COUNTED };
 typedef struct yaml_anchor {
-    cf_u32 name, nlen;
-    cf_u32 first, count;
+    cf_u32 name;
+    cf_u32 nlen;
+    cf_u32 first;
+    cf_u32 count;
     cf_u32 chain; /* the next anchor in the same bucket, + 1 */
     /* One field for two stages, so the anchor table keeps its size:
        while the node is open, the depth it opened at (the scan's depth
@@ -161,18 +167,23 @@ typedef struct yaml_scan {
        replays its anchor's. */
     cf_bool       work;
     yaml_rec*     recs;
-    size_t        nrecs, crecs;
+    size_t        nrecs;
+    size_t        crecs;
     char*         pool;
-    size_t        npool, cpool;
+    size_t        npool;
+    size_t        cpool;
     yaml_anchor*  anchors;
-    size_t        nanchors, canchors;
+    size_t        nanchors;
+    size_t        canchors;
     cf_u32*       buckets;
     size_t        nbuckets;
     cf_u32        seed; /* what every hash of an anchor name starts from */
     int           open[CF_MAX_DEPTH + 1]; /* anchors whose node is open */
     int           nopen;
-    unsigned long read, replayed;
-    size_t        bytes, max_bytes; /* scalar text replayed, and its bound */
+    unsigned long read;
+    unsigned long replayed;
+    size_t        bytes; /* scalar text replayed, and its bound */
+    size_t        max_bytes;
     size_t        size; /* the document's, or how much of a stream is read */
 } yaml_scan;
 
@@ -769,7 +780,8 @@ static void yaml_budget(yaml_scan* s) {
    names the one line the value came from. */
 static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned line,
                           unsigned col) {
-    cf_u32      i = yaml_find(s, name, n), k;
+    cf_u32      i = yaml_find(s, name, n);
+    cf_u32      k;
     yaml_anchor a;
     size_t      bytes = 0;
     size_t      left  = s->max_bytes - s->bytes;

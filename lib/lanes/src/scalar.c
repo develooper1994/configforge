@@ -70,8 +70,10 @@ static int in_range(unsigned char b, unsigned char lo, unsigned char hi) {
    above U+10FFFF). */
 static size_t sequence_length(const unsigned char* p, size_t n) {
     unsigned char lead = p[0];
-    unsigned char lo = 0x80, hi = 0xBF;
-    size_t        len, k;
+    unsigned char lo   = 0x80;
+    unsigned char hi   = 0xBF;
+    size_t        len;
+    size_t        k;
 
     if (lead < 0x80u) {
         return 1;
@@ -84,6 +86,8 @@ static size_t sequence_length(const unsigned char* p, size_t n) {
             lo = 0xA0;
         } else if (lead == 0xEDu) {
             hi = 0x9F;
+        } else {
+            /* every other case needs nothing */
         }
     } else if ((lead >= 0xF0u) && (lead <= 0xF4u)) {
         len = 4;
@@ -91,6 +95,8 @@ static size_t sequence_length(const unsigned char* p, size_t n) {
             lo = 0x90;
         } else if (lead == 0xF4u) {
             hi = 0x8F;
+        } else {
+            /* every other case needs nothing */
         }
     } else {
         return 0; /* a continuation byte, C0, C1, or F5 and above */
@@ -124,7 +130,8 @@ static size_t scalar_utf8_valid(const unsigned char* p, size_t n) {
 }
 
 static size_t scalar_count_byte(const unsigned char* p, size_t n, unsigned char c) {
-    size_t i, count = 0;
+    size_t i;
+    size_t count = 0;
 
     for (i = 0; i < n; ++i) {
         if (p[i] == c) {

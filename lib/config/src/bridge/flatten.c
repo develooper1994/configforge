@@ -492,7 +492,9 @@ static cf_bool fl_begin_array(void* ctx, const char* name, size_t n) {
    text (entry.c). An empty value is an empty list, as it is there. */
 static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
                         const char* at_text, cf_bool yaml_writeback) {
-    size_t      base = f->plen, i, start = 0;
+    size_t      base = f->plen;
+    size_t      i;
+    size_t      start = 0;
     cf_u64      count = 0;
     const char* p     = v->u.t.p;
     size_t      n     = v->u.t.n;

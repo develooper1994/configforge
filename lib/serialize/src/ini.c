@@ -109,7 +109,8 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
 /* `name[]` (an element appended, *index 0) or `name[i]` (*index i+1):
    the length of `name`, or 0 when `key` is neither. */
 size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index) {
-    size_t open = 0, i;
+    size_t open = 0;
+    size_t i;
 
     if ((klen < 3u) || (key[klen - 1u] != ']')) {
         return 0;
@@ -262,7 +263,8 @@ static unsigned int ini_names_line(const ini_names* t, const char* name, size_t 
 /* Twice the room, this section's names moved over. What was outgrown
    stays where the sink put it until the decode is over. */
 static cf_bool ini_names_grow(ini_names* t) {
-    size_t          c      = (t->cap == 0u) ? 16 : (t->cap * 2u), i;
+    size_t          c = (t->cap == 0u) ? 16 : (t->cap * 2u);
+    size_t          i;
     const ini_name* old    = t->slot;
     size_t          oldcap = t->cap;
     ini_name*       slot;
@@ -442,7 +444,8 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
             const char*  eq;
             const char*  key;
             const char*  val;
-            size_t       klen, vlen;
+            size_t       klen;
+            size_t       vlen;
             cf_value     v;
             cf_loc       at;
             unsigned int col = cfi_text_col(&s->t, s->t.p);

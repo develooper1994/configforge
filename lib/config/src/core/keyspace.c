@@ -28,7 +28,8 @@ CF_STATIC_ASSERT(offsetof(cf_candidate, origin) + sizeof(int) <= sizeof(cf_candi
  * ================================================================== */
 
 size_t cf_key_segments(const char* key, size_t len) {
-    size_t i, n = 1;
+    size_t i;
+    size_t n = 1;
 
     if (!cf_key_valid(key, len)) {
         return 0;
@@ -529,7 +530,8 @@ static cf_bool cf_ks_remember_original(cf_keyspace* ks, size_t index, const char
 static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t fromlen,
                                  const char* to, size_t tolen, cf_bool members,
                                  cf_ks_convert_fn conv, void* ctx) {
-    size_t i, n;
+    size_t i;
+    size_t n;
 
     if ((ks == NULL) || ks->resolved || (ks->cands == NULL) ||
         !cfi_key_valid_n(to, tolen, cfi_ks_key_limit(ks))) {
@@ -819,7 +821,8 @@ static cf_bool ks_fail(const cf_keyspace* ks, cf_error* err, cf_code code,
 cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen,
                           const cf_list_part* parts, size_t count,
                           const cf_candidate* result, cf_error* err) {
-    size_t i, j;
+    size_t i;
+    size_t j;
     char   stack[CF_KEY_MAX];
     char*  renamed = stack;
     size_t room    = sizeof stack;
@@ -995,7 +998,8 @@ static cf_cand_rec** cand_sort(cf_cand_rec** first, cf_cand_rec** second,
                                cf_cand_rec* recs, size_t n, cf_bool by_position) {
     cf_cand_rec** a = first;
     cf_cand_rec** b = second;
-    size_t        width, i;
+    size_t        width;
+    size_t        i;
 
     for (i = 0; i < n; ++i) {
         a[i] = &recs[i];
@@ -1086,7 +1090,8 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
     cf_cand_rec** sorted = NULL;
     cf_cand_rec** groups;
     cf_cand_rec** spare;
-    size_t        i, distinct;
+    size_t        i;
+    size_t        distinct;
 
     if ((ks == NULL) || ks->resolved) {
         return (ks != NULL) ? CF_TRUE : CF_FALSE;
@@ -1325,7 +1330,8 @@ const cf_entry* cfi_ks_near(const cf_keyspace* ks, const char* key, size_t keyle
 }
 
 const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key, size_t keylen) {
-    size_t lo, hi;
+    size_t lo;
+    size_t hi;
 
     if ((ks == NULL) || !ks->resolved || (ks->count == 0u) || (key == NULL)) {
         return NULL;
@@ -1435,7 +1441,10 @@ size_t cf_ks_digest_text(cf_u64 h, char* buf, size_t cap) {
 #define SIP_ROTL(x, b) (((x) << (b)) | ((x) >> (64 - (b))))
 
 typedef struct sip_state {
-    cf_u64 v0, v1, v2, v3;
+    cf_u64 v0;
+    cf_u64 v1;
+    cf_u64 v2;
+    cf_u64 v3;
 } sip_state;
 
 static void sip_round(sip_state* s) {

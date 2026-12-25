@@ -164,7 +164,8 @@ static cf_bool enc_put(cf_u32 cp, char* out, size_t cap, size_t* w) {
 
 static size_t enc_single(const unsigned short* table, const unsigned char* u, size_t n,
                          char* out, size_t cap, size_t* bad) {
-    size_t i, w = 0;
+    size_t i;
+    size_t w = 0;
 
     for (i = 0; i < n; ++i) {
         cf_u32 cp = u[i];
@@ -270,6 +271,8 @@ static size_t enc_look(const char* p, size_t n) {
             turk = CF_TRUE;
         } else if (b <= 0x9Fu) {
             win = CF_TRUE;
+        } else {
+            /* every other case needs nothing */
         }
         ++i;
     }
@@ -294,8 +297,10 @@ cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error*
     static const char digits[] = "0123456789ABCDEF";
     char              hint[200];
     char              hex[3];
-    size_t            at, look;
-    cf_u32            line = 1, col = 1;
+    size_t            at;
+    size_t            look;
+    cf_u32            line = 1;
+    cf_u32            col  = 1;
 
     at = (n == 0u) ? 0 : cf_text_utf8_valid(p, n);
     if (at == n) {

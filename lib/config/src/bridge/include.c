@@ -60,6 +60,8 @@ cf_bool cfi_path_is_cfx(const char* path) {
         } else if (*p == '.') {
             prev = last;
             last = p;
+        } else {
+            /* every other case needs nothing */
         }
     }
     return ((last != NULL) && (prev != NULL) && (prev > base) &&
@@ -165,7 +167,8 @@ static size_t inc_prefix(const char* s) {
 static char* inc_norm(cf_arena* ar, const char* s) {
     size_t  n   = strlen(s);
     size_t  pre = inc_prefix(s);
-    size_t  i, len = 0;
+    size_t  i;
+    size_t  len    = 0;
     cf_bool abs    = CF_FALSE;
     char*   out    = (char*)cf_arena_alloc(ar, n + 4u);
     size_t* starts = (size_t*)cf_arena_alloc(ar, ((n / 2u) + 2u) * sizeof(size_t));
@@ -464,7 +467,10 @@ typedef struct inc_adapter {
 
 static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
                            const char* ptr, inc_seg** out, size_t* nseg) {
-    size_t   n = strlen(ptr), i, count = 0, k = 0;
+    size_t   n = strlen(ptr);
+    size_t   i;
+    size_t   count = 0;
+    size_t   k     = 0;
     inc_seg* segs;
     char*    buf;
     size_t   limit = cfi_ks_key_limit(inc->f->ks);
@@ -667,9 +673,11 @@ static cf_bool ad_end(void* ctx) {
             a->found = CF_TRUE;
         } else if (!a->up->end(a->up->ctx)) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         --a->depth;
-        a->matched = (a->depth > 0u) ? (a->depth - 1u) : 0;
+        a->matched = (a->depth > 0u) ? (a->depth - 1u) : 0u;
         return CF_TRUE;
     }
     if (a->skip != 0u) {
@@ -679,7 +687,7 @@ static cf_bool ad_end(void* ctx) {
     if (a->depth > 0u) {
         --a->depth;
     }
-    a->matched = (a->depth > 0u) ? (a->depth - 1u) : 0;
+    a->matched = (a->depth > 0u) ? (a->depth - 1u) : 0u;
     return CF_TRUE;
 }
 
@@ -692,7 +700,7 @@ static char* ad_text(void* ctx, size_t n) {
         return NULL;
     }
     if (n > a->text_cap) {
-        size_t cap = (a->text_cap == 0u) ? 256 : a->text_cap;
+        size_t cap = (a->text_cap == 0u) ? 256u : a->text_cap;
         char*  text;
 
         while (cap < n) {
@@ -839,7 +847,7 @@ static cf_bool inc_note(cfi_include* inc, const char* name) {
         }
     }
     if (inc->nfiles == inc->cap) {
-        size_t       cap = (inc->cap == 0u) ? 8 : (inc->cap * 2u);
+        size_t       cap = (inc->cap == 0u) ? 8u : (inc->cap * 2u);
         const char** grown =
             (const char**)cf_arena_alloc(inc->ar, cap * sizeof(const char*));
 
@@ -955,7 +963,7 @@ static cf_bool inc_member(void* ctx, cf_flatten* f, const char* name, size_t n,
                           const cf_value* v, const cf_loc* at) {
     cfi_include* inc    = (cfi_include*)ctx;
     cf_bool      import = (n == 7u) ? CF_TRUE : CF_FALSE;
-    unsigned     line   = (at != NULL) ? at->line : 0;
+    unsigned     line   = (at != NULL) ? at->line : 0u;
     const char*  from   = inc->cur->name;
     char*        ref;
     char*        hash;
@@ -1020,6 +1028,8 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
         inc->root = inc_norm(ar, io->root);
     } else if (!io->in_memory) {
         inc->root = inc_dir(ar, norm);
+    } else {
+        /* every other case needs nothing */
     }
     if (((io->root != NULL) || !io->in_memory) && (inc->root == NULL)) {
         return NULL;
@@ -1039,6 +1049,8 @@ void cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err) {
         inc->io->nfiles = inc->nfiles;
     } else if (inc->failed != CF_FALSE) {
         cf_error_copy(err, &inc->err);
+    } else {
+        /* every other case needs nothing */
     }
 }
 

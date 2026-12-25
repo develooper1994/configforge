@@ -219,7 +219,8 @@ static size_t live_tables(const cf_config* running, const cf_config* next, size_
 static size_t live_pins(const cf_config* running, const cf_config* next,
                         const char** keys, size_t cap) {
     const cf_defset* ds = cf_defs(next);
-    size_t           i, n = 0;
+    size_t           i;
+    size_t           n = 0;
 
     for (i = 0; i < ds->count; ++i) {
         const cf_def*   d = &ds->defs[i];
@@ -239,7 +240,8 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
             const cf_keyspace* old = cf_keys(running);
             const cf_entry*    e;
             char               prefix[CF_KEY_MAX];
-            size_t             first, j;
+            size_t             first;
+            size_t             j;
             cf_bool            changed = CF_FALSE;
             (void)cf_fmt(prefix, sizeof prefix, "%s.", d->key);
             first = cf_ks_lower_bound(old, prefix, klen + 1u);
@@ -281,7 +283,8 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
 
 /* The held keys, a line each, from the allocator. */
 static char* live_list(cf_live* l, const char* const* keys, size_t n, size_t* len) {
-    size_t i, need = 0;
+    size_t i;
+    size_t need = 0;
     char*  out;
     char*  p;
 
@@ -703,6 +706,8 @@ static cf_live_result live_record(cf_live* l, cf_live_result r, cf_bool rebuilt,
         } else {
             live_log(l, CF_LOG_DEBUG, "reload", CF_OK, NULL, "nothing changed");
         }
+    } else {
+        /* every other case needs nothing */
     }
     return r;
 }

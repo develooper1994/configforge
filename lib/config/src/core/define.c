@@ -353,7 +353,8 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
 }
 
 static cf_bool def_check(const cf_def* d, cf_error* err) {
-    size_t  klen, i;
+    size_t  klen;
+    size_t  i;
     cf_bool migration_ok = CF_TRUE;
 
     if ((d == NULL) || (d->key == NULL)) {
@@ -535,7 +536,8 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
    caller's may go as soon as cf_define returns. */
 static const char* const* defset_dup_list(cf_arena* ar, const char* const* list,
                                           cf_bool* ok) {
-    size_t       n = 0, i;
+    size_t       n = 0;
+    size_t       i;
     const char** out;
 
     if (list == NULL) {
@@ -1076,7 +1078,8 @@ static void defset_inherit_sensitive(cf_defset* ds) {
 }
 
 cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
-    size_t lo, hi;
+    size_t lo;
+    size_t hi;
 
     if ((ds == NULL) || (ds->count == 0u) || (key == NULL)) {
         return NULL;
@@ -1247,7 +1250,8 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
                             size_t cutoff) {
     cf_u16 prev[CF_EDIT_MAX];
     cf_u16 cur[CF_EDIT_MAX];
-    size_t i, j;
+    size_t i;
+    size_t j;
 
     if ((alen >= CF_EDIT_MAX) || (blen >= CF_EDIT_MAX)) {
         return cutoff + 1u;

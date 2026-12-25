@@ -196,6 +196,8 @@ static cf_bool prefs_load(const cf_source* s, cf_keyspace* ks) {
         (void)cf_error_set(&st->err, CF_E_KEY, NULL, st->domain,
                            "'%s' holds a key this build cannot hold", st->domain);
         rc = -1;
+    } else {
+        /* every other case needs nothing */
     }
     st->failed = (rc != 0) ? CF_TRUE : CF_FALSE;
     return st->failed ? CF_FALSE : CF_TRUE;

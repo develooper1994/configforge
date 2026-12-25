@@ -58,7 +58,8 @@ static const cf_def* entry_natural_def(const cf_defset* ds, const char* key,
     cf_keymap_init(&map, CF_KEYMAP_ENV, NULL);
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
-        char          natural[CF_KEY_MAX], mapped[CF_KEY_MAX];
+        char          natural[CF_KEY_MAX];
+        char          mapped[CF_KEY_MAX];
         size_t        n;
         size_t        m;
 
@@ -97,6 +98,8 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
             klen = strlen(key);
         } else if (natural != NULL) {
             return CF_TRUE; /* already recorded by the natural pass */
+        } else {
+            /* every other case needs nothing */
         }
     }
     if ((d == NULL) || (d->list_mode == CF_LIST_NONE)) {
@@ -137,7 +140,8 @@ static cf_bool entry_list_text(void* ctx, const char* key, size_t klen,
         return CF_TRUE;
     }
     if (n != 0u) {
-        size_t i, start = 0;
+        size_t i;
+        size_t start = 0;
         for (i = 0; i <= n; ++i) {
             if ((i != n) &&
                 ((d->list_separator == 0) || (value[i] != d->list_separator))) {
@@ -209,7 +213,8 @@ void cf_keymap_init(cf_keymap* m, cf_keymap_kind kind, const char* prefix) {
 size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out,
                         size_t cap) {
     size_t plen = ((m != NULL) && (m->prefix != NULL)) ? strlen(m->prefix) : 0;
-    size_t i, k = 0;
+    size_t i;
+    size_t k = 0;
 
     if ((m == NULL) || (raw == NULL) || (out == NULL) || (cap == 0u)) {
         return 0;
@@ -250,7 +255,8 @@ size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out
 size_t cf_keymap_from_key(const cf_keymap* m, const char* key, size_t n,
                           cf_bool escaped, char* out, size_t cap) {
     size_t plen = ((m != NULL) && (m->prefix != NULL)) ? strlen(m->prefix) : 0;
-    size_t i, k = 0;
+    size_t i;
+    size_t k = 0;
 
     if ((m == NULL) || (key == NULL) || (out == NULL) || (cap == 0u)) {
         return 0;
@@ -358,7 +364,8 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
     for (e = environment; *e != NULL; ++e) {
         const char* line = *e;
         const char* eq   = strchr(line, '=');
-        size_t      namelen, klen;
+        size_t      namelen;
+        size_t      klen;
 
         if (eq == NULL) {
             continue;
@@ -437,7 +444,8 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
         const char* eq;
         const char* val = NULL;
         const char* raw;
-        size_t      rawlen, klen;
+        size_t      rawlen;
+        size_t      klen;
         cf_cli_kind kind;
         cf_bool     negated = CF_FALSE;
         cf_bool     had_eq;
@@ -494,6 +502,8 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
                 klen    = blen;
                 negated = CF_TRUE;
             }
+        } else {
+            /* every other case needs nothing */
         }
 
         if (klen == 0u) {
@@ -524,6 +534,8 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
             } else {
                 val = "true";
             }
+        } else {
+            /* every other case needs nothing */
         }
 
         /* The location is the argument index: it is what identifies the

@@ -66,7 +66,8 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
         if (d->list_mode != CF_LIST_NONE) {
             char     key[CF_KEY_MAX];
             cf_value count;
-            size_t   j, n;
+            size_t   j;
+            size_t   n;
             for (j = 0; j < d->list_default_count; ++j) {
                 n = cf_fmt(key, sizeof key, "%s.%zu", d->key, j);
                 if ((n >= sizeof key) ||

@@ -57,7 +57,9 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
                         cf_text_esc* r) {
     const cf_text_esc_simple* s;
     char                      c;
-    size_t                    n, k, brk;
+    size_t                    n;
+    size_t                    k;
+    size_t                    brk;
     cf_u32                    v = 0;
 
     r->kind   = CF_ESC_OTHER;
@@ -96,11 +98,11 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
     if (c == '\0') {
         return;
     }
-    if (esc_in(f->hex2, c)) {
+    if (esc_in(f->hex2, c) != 0) {
         n = 2;
-    } else if (esc_in(f->hex4, c)) {
+    } else if (esc_in(f->hex4, c) != 0) {
         n = 4;
-    } else if (esc_in(f->hex8, c)) {
+    } else if (esc_in(f->hex8, c) != 0) {
         n = 8;
     } else {
         return;
@@ -113,6 +115,8 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
             at = 1;
         } else if (f->place == CF_ESC_AT_BAD) {
             at = 1u + k;
+        } else {
+            /* every other case needs nothing */
         }
         r->letter = c;
         esc_fail(r, CF_ESC_E_DIGITS, at);
@@ -121,11 +125,12 @@ void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* 
     if (((f->flags & CF_ESC_PAIRS) != 0u) && esc_in(f->hex4, c)) {
         if ((v >= 0xD800u) && (v <= 0xDBFFu)) {
             cf_u32 lo = 0;
-            int    ok = (((end - (p + 5)) >= 6) && (p[5] == '\\') && (p[6] == 'u'));
+            int    ok =
+                (((end - (p + 5)) >= 6) && (p[5] == '\\') && (p[6] == 'u')) ? 1 : 0;
 
-            if (ok) {
+            if (ok != 0) {
                 lo = esc_hex(p + 7, end, 4, &k);
-                ok = (k == 4u);
+                ok = (k == 4u) ? 1 : 0;
             }
             if (!ok || (lo < 0xDC00u) || (lo > 0xDFFFu)) {
                 esc_fail(r, CF_ESC_E_HIGH, 5);

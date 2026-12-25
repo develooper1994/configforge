@@ -268,8 +268,10 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     cf_detect*      d = (out != NULL) ? out : &local;
     const cf_codec* order[DETECT_ORDER_MAX];
     const cf_codec* loose = NULL;
-    unsigned long   l1 = 0, l2 = 0;
-    size_t          n = 0, i;
+    unsigned long   l1    = 0;
+    unsigned long   l2    = 0;
+    size_t          n     = 0;
+    size_t          i;
     int             look;
 
     (void)memset(d, 0, sizeof *d);
@@ -328,7 +330,8 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     }
 
     for (i = 0; i < n; ++i) {
-        unsigned long h1, h2;
+        unsigned long h1;
+        unsigned long h2;
 
         if (!trial_read(order[i], in, ar, &h1, &h2)) {
             continue;
@@ -345,6 +348,8 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
             d->first  = loose;
             d->second = order[i];
             return NULL;
+        } else {
+            /* every other case needs nothing */
         }
     }
     if (loose != NULL) {

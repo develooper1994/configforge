@@ -650,6 +650,8 @@ static cf_bool js_word_ends(const char* p, size_t n, size_t* i, unsigned* state)
                      ((c >= 'A') && (c <= 'Z')) || (c == '+') || (c == '-') ||
                      (c == '.') || (c == '_') || (c == '$') || (c == '\\'))) {
             return CF_TRUE;
+        } else {
+            /* every other case needs nothing */
         }
     }
     return CF_FALSE;

@@ -388,7 +388,8 @@ static cf_bool sw_real(const snode* s, double* out) {
 static cf_bool sw_texts(const swalk* w, const snode* c, const char* array,
                         const char* texts, const char* const** out) {
     const snode* e;
-    size_t       n = 0, i = 0;
+    size_t       n = 0;
+    size_t       i = 0;
     const char** list;
 
     if (c->kind != SN_ARRAY) {
@@ -443,7 +444,9 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
     const snode*             c;
 
     if (sn_text(type, "integer") != CF_FALSE) {
-        cf_i64  lo = CF_I64_MIN, hi = CF_I64_MAX, v;
+        cf_i64  lo = CF_I64_MIN;
+        cf_i64  hi = CF_I64_MAX;
+        cf_i64  v;
         cf_bool any = CF_FALSE;
         int     kind;
         d->type = CF_TYPE_INT;
@@ -713,7 +716,8 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
             }
         } else {
             const snode* e;
-            size_t       n = 0, i = 0;
+            size_t       n = 0;
+            size_t       i = 0;
             cf_value*    vals;
             if (c->kind != SN_ARRAY) {
                 return sw_fail(w, c, "the default of an array is an array", NULL, 0);
@@ -1397,6 +1401,8 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             }
         } else if (!sw_leaf(w, p, key, sw_required(s, p->name, p->nlen))) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         key[klen] = '\0';
     }

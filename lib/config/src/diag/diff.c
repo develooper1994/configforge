@@ -38,7 +38,11 @@ size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn,
     const cf_config*   b = after;
     const cf_keyspace* ka;
     const cf_keyspace* kb;
-    size_t             i = 0, j = 0, na, nb, changes = 0;
+    size_t             i = 0;
+    size_t             j = 0;
+    size_t             na;
+    size_t             nb;
+    size_t             changes = 0;
 
     if ((a == NULL) || (b == NULL)) {
         return 0;

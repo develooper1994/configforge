@@ -227,6 +227,8 @@ static cf_bool tlv_ber_ident(cf_u32 tag) {
             }
         } else if ((b & 0x80u) == 0u) {
             return CF_FALSE; /* one before the last says none does */
+        } else {
+            /* every other case needs nothing */
         }
     }
     return CF_TRUE;
@@ -423,6 +425,8 @@ static cf_bool tlv_check_tag(const cf_tlv_layout* l, const tlv_set* in,
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
                             "layout '%s': tag 0x%s: '%s' is not a valid key",
                             tlv_name(l), hex, t->key);
+    } else {
+        /* every other case needs nothing */
     }
     if (!tlv_width_ok(t->type, t->width)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
@@ -453,6 +457,8 @@ static cf_bool tlv_check_tag(const cf_tlv_layout* l, const tlv_set* in,
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
                             "layout '%s': tag 0x%s: only a nest has tags inside",
                             tlv_name(l), hex);
+    } else {
+        /* every other case needs nothing */
     }
 #if !CF_WITH_REAL
     if (t->type == CF_TLV_REAL) {
@@ -1067,7 +1073,8 @@ static cf_bool tlv_len_read(tlv_scan* s, size_t start, size_t* at, size_t end,
 
 /* The entry for `tag` in an ascending table, or NULL. */
 static const cf_tlv_tag* tlv_find_tag(const cf_tlv_tag* tags, size_t n, cf_u32 tag) {
-    size_t lo = 0, hi = n;
+    size_t lo = 0;
+    size_t hi = n;
 
     while (lo < hi) {
         size_t mid = lo + ((hi - lo) / 2u);
@@ -1153,7 +1160,8 @@ static cf_bool tlv_bcd(tlv_scan* s, const char* key, const char* hex, size_t sta
         return CF_FALSE;
     }
     for (i = 0; i < n; ++i) {
-        unsigned hi = (unsigned)(p[i] >> 4), lo = (unsigned)(p[i] & 0xFu);
+        unsigned hi = (unsigned)(p[i] >> 4);
+        unsigned lo = (unsigned)(p[i] & 0xFu);
 
         if ((hi > 9u) || (lo > 9u)) {
             (void)cf_error_set(
@@ -1483,6 +1491,8 @@ static cf_bool tlv_element(tlv_scan* s, const cf_tlv_tag* e, const char* key,
                                s->name, start, hex, (unsigned)p[0]);
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, start);
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         cf_value_bool(&v, (p[0] != 0u) ? CF_TRUE : CF_FALSE);
         return tlv_emit(s, start, key, &v, CF_FALSE);

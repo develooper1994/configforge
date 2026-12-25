@@ -198,6 +198,8 @@ static size_t expr_extent(const char* p, size_t n, size_t start) {
             if (depth == 0u) {
                 return j;
             }
+        } else {
+            /* every other case needs nothing */
         }
     }
     return (size_t)-1;
@@ -257,7 +259,10 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
                                     char* reason, size_t rcap, cf_refusal* kind) {
     const char* p;
     const char* name = NULL;
-    size_t      n, i = 0, nlen = 0, refs = 0;
+    size_t      n;
+    size_t      i    = 0;
+    size_t      nlen = 0;
+    size_t      refs = 0;
     int         r;
     cf_bool     expr;
 
@@ -428,6 +433,8 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         (void)cf_fmt(reason, rcap, "source supplied %s where %s was declared",
                      cf_type_name(c->value.type), cf_type_name(d->type));
         return reason;
+    } else {
+        /* every other case needs nothing */
     }
     return validate_value(d, &c->value, reason, rcap, kind);
 }
@@ -588,7 +595,8 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
         return expand_bad(x, from, "expressions are not turned on");
     }
     for (pass = 0; pass < 2; ++pass) {
-        size_t  i = from, j = 0;
+        size_t  i     = from;
+        size_t  j     = 0;
         cf_bool quote = CF_FALSE;
 
         while (i < close) {
@@ -605,7 +613,8 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
                 const cf_entry* t    = expand_key(ks, p, i, close, &next);
                 const char*     s;
                 char            tmp[CF_VALUE_TEXT_MAX];
-                size_t          sn, k;
+                size_t          sn;
+                size_t          k;
 
                 if (t == NULL) {
                     return expand_bad(x, i, "'${' in an expression opens no reference");
@@ -679,7 +688,8 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
 
     for (pass = 0; pass < 2; ++pass) {
         expand_result* res = results;
-        size_t         i = 0, j = 0;
+        size_t         i   = 0;
+        size_t         j   = 0;
 
         while (i < n) {
             if ((p[i] == '$') && ((i + 2u) < n) && (p[i + 1u] == '$') &&
@@ -817,9 +827,13 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         const char*   name;
         const char*   why;
         cf_refusal    kind = CF_REFUSAL_NONE;
-        size_t        i = 0, nlen = 0, left, cap;
+        size_t        i    = 0;
+        size_t        nlen = 0;
+        size_t        left;
+        size_t        cap;
         cf_bool       missing = CF_FALSE;
-        int           built, rn;
+        int           built;
+        int           rn;
 
         if ((c == NULL) || ((c->flags & CF_CAND_TEMPLATE) == 0u)) {
             return CF_TRUE;
@@ -1106,6 +1120,8 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
             (void)cf_fmt(msg, sizeof msg, "policy puts %s first for this key",
                          (best != NULL) ? cfi_candidate_name(names, best) : "nothing");
             c->reason = cf_arena_dup(arena, msg, cf_fmt(NULL, 0, "%s", msg));
+        } else {
+            /* every other case needs nothing */
         }
     }
     e->selected = best;
@@ -1239,7 +1255,9 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
     const char*   reason = NULL;
     const cf_def* d;
     char          limit[CF_I64_DIGITS];
-    size_t        lim, i, n;
+    size_t        lim;
+    size_t        i;
+    size_t        n;
 
     while (last < cf_ks_count(ks)) {
         const cf_entry* m = cf_ks_at(ks, last);
@@ -1365,8 +1383,11 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
         const cf_entry*     e;
         const cf_candidate* c;
         char                key[CF_KEY_MAX];
-        size_t              n, j, capacity = 0, barrier = 0;
-        cf_i64              total = 0;
+        size_t              n;
+        size_t              j;
+        size_t              capacity = 0;
+        size_t              barrier  = 0;
+        cf_i64              total    = 0;
         if (d->list_mode != CF_LIST_APPEND) {
             continue;
         }
@@ -1425,6 +1446,8 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
                     ((c->flags & CF_CAND_DEFAULT) != 0u)
                         ? INT_MAX
                         : policy_index(d->policy, cfi_candidate_name(names, c));
+            } else {
+                /* every other case needs nothing */
             }
         }
         for (j = 1; j < p->count; ++j) {
@@ -1478,7 +1501,9 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
 
 cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
                        cf_bool* default_used, cf_error* err) {
-    size_t  i, members = 0, n = strlen(d->key);
+    size_t  i;
+    size_t  members = 0;
+    size_t  n       = strlen(d->key);
     cf_bool present = (count != NULL) && (count->selected != NULL);
     *default_used   = present && ((count->selected->flags & CF_CAND_DEFAULT) != 0u);
     for (i = cf_ks_lower_bound(ks, d->key, n); i < cf_ks_count(ks); ++i) {

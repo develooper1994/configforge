@@ -350,7 +350,8 @@ static void file_hex(unsigned v, size_t digits, char* out) {
    one: the origin, the line and the column in the original's units. */
 static cf_bool file_refuse_at(cf_error* err, const char* path, unsigned enc,
                               const char* p, size_t n, size_t bad) {
-    cf_u32   line = 1, col = 1;
+    cf_u32   line = 1;
+    cf_u32   col  = 1;
     unsigned unit;
     char     hex[8];
 
@@ -413,7 +414,9 @@ cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* 
     unsigned    enc  = flags & CF_ENCODING_MASK;
     const char* path = (in->name != NULL) ? in->name : "";
     size_t      skip = 0;
-    size_t      units, cap, wrote;
+    size_t      units;
+    size_t      cap;
+    size_t      wrote;
     size_t      bad = 0;
     char*       buf;
 
@@ -584,6 +587,8 @@ static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
                                     NULL, &st->err)) {
         (void)cfi_source_excused(st->flags, st->path, &st->err);
         return CF_FALSE;
+    } else {
+        /* every other case needs nothing */
     }
     return CF_TRUE;
 }

@@ -196,6 +196,8 @@ static const char* path_ext(const char* path) {
             dot = NULL;
         } else if (path[i] == '.') {
             dot = path + i;
+        } else {
+            /* every other case needs nothing */
         }
     }
     return dot;
@@ -248,6 +250,8 @@ const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n, const char
         } else if ((ext != NULL) && (c->extensions != NULL) &&
                    ext_matches(c->extensions, ext)) {
             return c;
+        } else {
+            /* every other case needs nothing */
         }
     }
     return NULL;

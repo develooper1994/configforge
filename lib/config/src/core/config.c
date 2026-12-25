@@ -325,7 +325,8 @@ void cf_builder_abort(cf_builder* b) {
    locale would turn the prefix of an application called "minio" into
    something no environment variable matches. */
 static void derive_prefix(const char* name, char* out, size_t cap) {
-    size_t i, n = 0;
+    size_t i;
+    size_t n = 0;
 
     if ((name == NULL) || (cap < 2u)) {
         if (cap > 0u) {
@@ -2222,7 +2223,9 @@ static cf_bool config_stands_for(const cf_source* s, const cf_source* o) {
    source this change adds again, under the same name and rank. */
 static void config_inherit_origins(cf_config* c, const cf_config* base) {
     int    map[CF_BUILDER_SOURCES];
-    size_t i, k, next = 0;
+    size_t i;
+    size_t k;
+    size_t next = 0;
 
     (void)memset(map, 0, sizeof map);
     for (i = 0; i < base->sv.count; ++i) {
@@ -2643,6 +2646,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                        (strcmp(c->sources[i].vt->kind, "document") == 0) ||
                        (strcmp(c->sources[i].vt->kind, "dir") == 0)) {
                 cf_source_file_defs(&c->sources[i], &c->defs);
+            } else {
+                /* every other case needs nothing */
             }
         }
     }
@@ -2786,7 +2791,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         for (i = 0; i < c->sv.count; ++i) {
             const char*        p = cf_source_path(&c->sources[i]);
             const char* const* list;
-            size_t             k, n = source_extra(&c->sources[i], &list);
+            size_t             k;
+            size_t             n = source_extra(&c->sources[i], &list);
 
             if ((p != NULL) && !config_is_ghost(&c->sources[i])) {
                 c->watch_paths[c->watch_count] = p;
@@ -2845,7 +2851,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
        for the case it exists for. */
     for (i = 0; i < c->defs.count; ++i) {
         const cf_def* d = &c->defs.defs[i];
-        size_t        j, k;
+        size_t        j;
+        size_t        k;
         cf_bool       any = CF_FALSE;
 
         if ((d->policy == NULL) || c->defs.open_run) {
@@ -3692,6 +3699,8 @@ static void misread_judge(const cf_config* c, const char* key, size_t keylen,
         }
     } else if ((d != NULL) && (d->list_mode == CF_LIST_NONE) && (d->type != want)) {
         cfi_misread_record(c->misreads, key, keylen, CF_MISREAD_TYPE, want, d->type);
+    } else {
+        /* every other case needs nothing */
     }
 }
 
@@ -3911,7 +3920,8 @@ cf_bool cf_was_read(const cf_config* c, const char* key) {
 }
 
 size_t cf_read_count(const cf_config* c) {
-    size_t i, n = 0;
+    size_t i;
+    size_t n = 0;
 
     if ((c == NULL) || (c->reads == NULL)) {
         return 0;

@@ -298,6 +298,8 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                                        "won none; every one is shadowed\n",
                                        sv->items[first + j]->name,
                                        (unsigned)supplied[j]);
+                } else {
+                    /* every other case needs nothing */
                 }
             }
         }

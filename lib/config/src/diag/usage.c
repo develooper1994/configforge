@@ -136,7 +136,8 @@ static void put_details(cf_sink* out, const cf_def* d, const cf_keymap* env) {
     }
     put_range(&u, d);
     if ((d->type == CF_TYPE_TEXT) && (d->max_len != 0u)) {
-        cf_value lo, hi;
+        cf_value lo;
+        cf_value hi;
 
         cf_value_int(&lo, (cf_i64)d->min_len);
         cf_value_int(&hi, (cf_i64)d->max_len);
@@ -174,7 +175,8 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     const cf_defset* ds;
     cf_keymap        map;
     cf_sink          out;
-    size_t           i, n;
+    size_t           i;
+    size_t           n;
 
     if (c == NULL) {
         if ((buf != NULL) && (cap > 0u)) {

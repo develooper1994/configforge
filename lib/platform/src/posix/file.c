@@ -161,7 +161,7 @@ cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
         (void)close(fd);
         return CF_FALSE;
     }
-    ok = (fsync(fd) == 0);
+    ok = (fsync(fd) == 0) ? 1 : 0;
     if (!ok) {
         (void)cfi_file_why(why, cap);
     }
@@ -503,6 +503,8 @@ static int file_core(const char* path, const void* data, size_t size,
         (void)cfi_file_why(x.why, sizeof x.why);
         (void)cfi_file_fail(err, path, x.why);
         return 0;
+    } else {
+        /* every other case needs nothing */
     }
 
     x.fp      = NULL;

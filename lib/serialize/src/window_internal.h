@@ -110,7 +110,7 @@ CF_INLINE size_t cfi_text_offset(const cfi_text* t, const char* at) {
 CF_INLINE unsigned int cfi_text_col(const cfi_text* t, const char* at) {
     const unsigned int col = cf_text_track_col(&t->tr, at);
 
-    return (t->tr.line == t->cut_line) ? col + t->cut_col : col;
+    return (t->tr.line == t->cut_line) ? (col + t->cut_col) : col;
 }
 
 /* Whether the feed failed; its error is then the read's. */
@@ -120,7 +120,9 @@ CF_INLINE cf_bool cfi_text_failed(const cfi_text* t) {
 
 /* Whether t->p is near the end of what is in hand and there may be more. */
 CF_INLINE cf_bool cfi_text_short(const cfi_text* t) {
-    return (t->p >= t->soft && (t->soft != t->end || t->held)) ? CF_TRUE : CF_FALSE;
+    return ((t->p >= t->soft) && ((t->soft != t->end) || (t->held != CF_FALSE)))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* `n` bytes at t->p, or a window's worth, or all there are. */

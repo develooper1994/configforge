@@ -19,8 +19,8 @@
 #include <stddef.h>
 #include <string.h>
 
-#define SRV_HEAD_MAX 4096
-#define SRV_LINE_MAX 1024
+#define SRV_HEAD_MAX 4096u
+#define SRV_LINE_MAX 1024u
 
 /* What the request was, as far as it decides the answer. */
 typedef enum srv_verdict {
@@ -262,6 +262,8 @@ cf_bool cf_serve_report(const cf_config* c, int fd, const cf_serve_options* opt,
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                             "cf_serve_report: options did not start from "
                             "CF_SERVE_OPTIONS_INIT");
+    } else {
+        /* every other case needs nothing */
     }
     if ((o->info != NULL) &&
         (o->info->size >= offsetof(cf_report_info, mode) + sizeof(cf_report_mode)) &&

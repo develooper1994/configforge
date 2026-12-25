@@ -1207,6 +1207,8 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
         } else if (c == '0') {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a block scalar's indentation is 1 to 9");
+        } else {
+            /* every other case needs nothing */
         }
     }
     if ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
@@ -1253,6 +1255,8 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             }
         } else if (leading_break && !yp_put(y, &k, '\n')) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         for (; breaks > 0; --breaks) {
             if (!yp_put(y, &k, '\n')) {
@@ -1405,6 +1409,8 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
                 start = 0;
             } else if (!yp_blank(*q)) {
                 start = 0;
+            } else {
+                /* every other case needs nothing */
             }
             ++q;
         }
@@ -1570,8 +1576,8 @@ static cf_bool yp_flow_key(yp* y, int n, int close) {
 }
 
 static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
-    int     close = (*y->p == '[') ? ']' : '}';
-    cf_bool map   = (close == '}') ? CF_TRUE : CF_FALSE;
+    const int close = (*y->p == '[') ? (int)']' : (int)'}';
+    cf_bool   map   = (close == '}') ? CF_TRUE : CF_FALSE;
 
     y->style = map ? '{' : '[';
     if (!yp_deeper(y) || !yp_emit_here(y, map ? CF_YP_MAP : CF_YP_SEQ, pr)) {
@@ -1608,6 +1614,8 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
             }
         } else if (!yp_flow_node(y, n)) {
             return CF_FALSE;
+        } else {
+            /* every other case needs nothing */
         }
         if (!yp_flow_skip(y, n)) {
             return CF_FALSE;
@@ -1725,9 +1733,13 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                     return CF_FALSE;
                 }
                 empty_value =
-                    ((y->empty_at == yp_off(y, y->p)) && (y->empty_depth == y->depth));
+                    ((y->empty_at == yp_off(y, y->p)) && (y->empty_depth == y->depth))
+                        ? 1
+                        : 0;
             } else if (!yp_empty(y, NULL, CF_YP_NOWHERE)) {
                 return CF_FALSE;
+            } else {
+                /* every other case needs nothing */
             }
         } else {
             if (!yp_is_key(y)) {
@@ -1755,7 +1767,8 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 return CF_FALSE;
             }
             empty_value =
-                ((y->empty_at == yp_off(y, y->p)) && (y->empty_depth == y->depth));
+                ((y->empty_at == yp_off(y, y->p)) && (y->empty_depth == y->depth)) ? 1
+                                                                                   : 0;
         }
         if (!yp_skip(y)) {
             return CF_FALSE;
@@ -1838,7 +1851,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     yp_props    pr;
     int         fresh;
     int         props_inline = 0; /* 1: a key follows; 2: the node does */
-    int         compact      = ((ctx == YP_ENTRY) || (ctx == YP_EXPLICIT));
+    int         compact      = ((ctx == YP_ENTRY) || (ctx == YP_EXPLICIT)) ? 1 : 0;
     const char* entry;
     size_t      gap = yp_off(y, y->p);
     int         c;

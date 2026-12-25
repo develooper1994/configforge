@@ -52,7 +52,9 @@ static cf_bool is_repeat(const cf_misread_log* log, size_t i) {
 }
 
 size_t cfi_misread_count(const cf_misread_log* log) {
-    size_t n, i, count = 0;
+    size_t n;
+    size_t i;
+    size_t count = 0;
 
     if (log == NULL) {
         return 0;
@@ -67,7 +69,9 @@ size_t cfi_misread_count(const cf_misread_log* log) {
 }
 
 const cf_misread_slot* cfi_misread_at(const cf_misread_log* log, size_t i) {
-    size_t n, j, seen = 0;
+    size_t n;
+    size_t j;
+    size_t seen = 0;
 
     if (log == NULL) {
         return NULL;
@@ -86,7 +90,8 @@ const cf_misread_slot* cfi_misread_at(const cf_misread_log* log, size_t i) {
 
 void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
                         unsigned kind, cf_type wanted, cf_type found) {
-    size_t           n, i;
+    size_t           n;
+    size_t           i;
     cf_misread_slot* s;
 
     if ((log == NULL) || (key == NULL)) {

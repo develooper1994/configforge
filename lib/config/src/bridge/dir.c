@@ -312,7 +312,7 @@ static size_t dir_extra_paths(const cf_source* s, const char* const** list) {
     const dir_state* st = (const dir_state*)s->ext;
 
     *list = st->files;
-    return (st->files != NULL) ? st->nfiles : 0;
+    return (st->files != NULL) ? st->nfiles : 0u;
 }
 
 static const cf_source_vtable cf_dir_vt = {
@@ -366,7 +366,7 @@ void cf_source_dir_codecs(cf_source* s, const struct cf_codec* const* codecs,
     }
     st          = (dir_state*)s->ext;
     st->codecs  = codecs;
-    st->ncodecs = (codecs != NULL) ? n : 0;
+    st->ncodecs = (codecs != NULL) ? n : 0u;
 }
 
 void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list,
@@ -378,5 +378,5 @@ void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list
     }
     st                 = (dir_state*)s->ext;
     st->unpackers.list = list;
-    st->unpackers.n    = (list != NULL) ? n : 0;
+    st->unpackers.n    = (list != NULL) ? n : 0u;
 }

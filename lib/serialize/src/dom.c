@@ -617,6 +617,8 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         form = DOM_TOML;
     } else if (strcmp(c->name, "ini") == 0) {
         form = DOM_INI;
+    } else {
+        /* every other case needs nothing */
     }
     bad = dom_walk(&sink, dom->root, form);
     if ((bad != NULL) && (form == DOM_TOML) && bad->extra) {
