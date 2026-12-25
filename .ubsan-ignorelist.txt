@@ -32,6 +32,8 @@ fun:swar_find_any
 fun:swar_any_words
 fun:swar_ascii_run
 fun:swar_count_byte
+# The lines of eight bytes of white space, summed the same way.
+fun:space_words
 # Eight digits as one word (P-16): subtracting '0' from each byte and adding
 # 0x76 to find a byte above '9' carry past the top byte on purpose, and each
 # pairing multiply keeps only the upper half of its unit. Held against the
