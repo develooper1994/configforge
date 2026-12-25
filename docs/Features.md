@@ -22,6 +22,7 @@ out" say which.
 - `-vvv`, `-xvf`, `-p80` and arguments without a dash, `copy <from> [<to>]`, each a key like any other (**2.9**) ([Guide](Guide.md#letters-counts-and-arguments))
 - Commands, `tool serve --port 80`, each with its keys, its usage and its completions (**2.9**) ([Guide](Guide.md#commands))
 - A path relative to the file that gives it, whichever file wins (**2.9**) ([Guide](Guide.md#a-path-relative-to-its-file))
+- `${server.host:-localhost}`, a text for a key that has no value (**2.9**) ([Guide](Guide.md#one-value-made-from-others))
 - The project's file, found from any directory of the project (**2.9**) ([Guide](Guide.md#the-projects-file-from-anywhere-in-it))
 - Files that include files (2.1); a file that may be absent, or each file that fits a pattern (**2.8**) ([Guide](Guide.md#files-that-include-files))
 - Simple expressions, `${= 8000 + 80}`, off by default ([Guide](Guide.md#simple-expressions), 2.1)

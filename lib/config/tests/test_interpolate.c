@@ -468,8 +468,140 @@ static void test_refused_stays_refused(void) {
     cf_config_free(c);
 }
 
+/* ${key:-text}: the text where the key has no value (D-299). */
+static cf_config* absent(const char* text, cf_error* err) {
+    cf_builder* b = cf_build(NULL);
+    cf_pair     file[3];
+
+    file[0].key   = "url";
+    file[0].value = text;
+    file[1].key   = "empty";
+    file[1].value = "";
+    file[2].key   = "loop";
+    file[2].value = "${loop:-x}";
+    cf_builder_memory(b, "file", CF_RANK_USER_FILE, file,
+                      (strcmp(text, "${loop}") == 0) ? 3u : 2u);
+    cf_builder_text(b, "url", NULL, 0);
+    cf_builder_text(b, "host", NULL, 0);
+    cf_builder_text(b, "empty", NULL, 0);
+    cf_builder_text(b, "name", "web", 0);
+    cf_builder_int(b, "port", 80, 1, 65535, 0);
+    cf_builder_text(b, "token", "S3CR3T", CF_SENSITIVE);
+    return cf_builder_create(b, err);
+}
+
+static void absent_is(const char* text, const char* want) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = absent(text, &err);
+
+    check_text((c != NULL) ? cf_get_text(c, "url", "(none)") : err.message, want, text);
+    cf_config_free(c);
+}
+
+static void absent_refused(const char* text, const char* says) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = absent(text, &err);
+
+    check(c == NULL, text);
+    has(err.message, says, text);
+    cf_config_free(c);
+}
+
+static void test_absent(void) {
+    char       buf[1024];
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+
+    absent_is("http://${host:-localhost}:${port:-1}/", "http://localhost:80/");
+    absent_is("${empty:-an empty text is none}", "an empty text is none");
+    absent_is("[${empty}]", "[]");
+    absent_is("${nobody.knows:-x}", "x");
+    absent_is("${host:-}", "");
+    absent_is("a${host:-${name}-1}b", "aweb-1b");
+    absent_is("${host:-${empty:-${name:-x}}}!", "web!");
+    absent_is("${name:-${host}}", "web");
+    absent_is("${name:-${name:-a}b}c", "webc");
+    absent_is("${host:-$${x} {}y}", "${x {}y}");
+    absent_is("${host:-a:-b}", "a:-b");
+    absent_is("}${name}}", "}web}");
+
+    absent_refused("${host:-x", "has no '}'");
+    absent_refused("${host:-${name}", "has no '}'");
+    absent_refused("${host:-$${x", "has no '}'");
+    absent_refused("${host:x}", "refers to no key");
+    absent_refused("${:-x}", "refers to no key");
+    absent_refused("${HOME:-x}", "refers to no key");
+    absent_refused("${host:-${HOME}}", "refers to no key");
+    absent_refused("${host:-${host}}", "names a key with no value");
+    absent_refused("${loop}", "lead back to it");
+    absent_refused("${url:-x}", "lead back to it");
+    absent_refused("${token:-x}", "sensitive");
+    absent_refused("${host:-${token}}", "sensitive");
+    absent_is("${name:-${token}}", "web");
+
+    c = absent("${host:-here}", &err);
+    cf_explain(c, "url", buf, sizeof buf);
+    has(buf, "from \"${host:-here}\"", "explain() shows the template");
+    cf_config_free(c);
+}
+
+/* Pieces put together at random: what is built never has the secret in it, nor a
+   reference that nobody replaced. */
+static void test_absent_random(void) {
+    static const char* const pieces[] = {
+        "${token", "${name",   "${host",   "${empty", ":-",   ":-", "}",
+        "}",       "}",        "$${",      "'",       "${= ", "a",  "1+1",
+        " ",       "${host:-", "${name:-", "${port",  "${",   "$",  "${url2"};
+    static const cf_pair more[] = {{"url2", "${host:-${name}}"}, {"empty", ""}};
+    char                 text[256];
+    unsigned long        seed  = 12345;
+    int                  built = 0;
+    int                  bad   = 0;
+    int                  round;
+
+    for (round = 0; round < 20000; ++round) {
+        cf_builder* b   = cf_build(NULL);
+        cf_error    err = CF_ERROR_INIT;
+        cf_config*  c;
+        cf_pair     p;
+        size_t      n = 0;
+        int         k;
+
+        for (k = 0; k < 3 + round % 9; ++k) {
+            const char* s;
+
+            seed = (seed * 1103515245UL + 12345UL) & 0x7fffffffUL;
+            s    = pieces[(seed >> 16) % (sizeof pieces / sizeof pieces[0])];
+            strcpy(text + n, s);
+            n += strlen(s);
+        }
+        p.key   = "url";
+        p.value = text;
+        cf_builder_memory(b, "more", CF_RANK_USER_FILE, more, 2);
+        cf_builder_memory(b, "file", CF_RANK_CLI, &p, 1);
+        cf_builder_text(b, "host", NULL, 0);
+        cf_builder_text(b, "name", "web", 0);
+        cf_builder_int(b, "port", 80, 1, 65535, 0);
+        cf_builder_text(b, "token", "S3CR3T", CF_SENSITIVE);
+        c = cf_builder_create(b, &err);
+        if (c != NULL) {
+            const char* v = cf_get_text(c, "url", "");
+
+            ++built;
+            if (strstr(v, "S3CR3T") != NULL || strstr(v, "${host:-${name}") != NULL) {
+                printf("  %s\n", text);
+                ++bad;
+            }
+        }
+        cf_config_free(c);
+    }
+    check(built > 100 && bad == 0, "no secret and no template in what is built");
+}
+
 int main(void) {
     test_basic();
+    test_absent();
+    test_absent_random();
     test_precedence_first();
     test_chain_and_escape();
     test_refusals();

@@ -1389,7 +1389,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
 * ✅ **A program's struct written back** ([Y-76](plan/Y-asked.md#y-76)).
 * ✅ **A search up to the project's root**, asked for by the program
   (cosmiconfig) ([Y-77](plan/Y-asked.md#y-77)).
-* ⬜ **A fallback in a reference**, `${key:-value}` (SmallRye).
+* ✅ **A fallback in a reference**, `${key:-value}` (SmallRye)
+  ([Y-78](plan/Y-asked.md#y-78)).
 * ⬜ **A function of the program's that decodes one value**, an encrypted one in a
   readable file (SmallRye).
 * ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).

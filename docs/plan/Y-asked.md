@@ -263,3 +263,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_search_up`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a program that does not search pays for it.
 * **docs**: `docs/decisions/D-298.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-78"></a>
+## Y-78 - A text for an absent key in a reference
+
+* **id**: Y-78
+* **goal**: `url = "http://${server.host:-localhost}/"` is `http://localhost/` where nobody set `server.host`.
+* **why**: a reference to a key without a value is refused, and the author of a file cannot define a default. The shell, Compose, SmallRye and Spring have a way to say it.
+* **needs**: Y-77
+* **size**: small
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-299: the shell's `:-`, with its meaning; what is not needed is not asked for.
+* **files**: `lib/config/src/core/validate.c`; last the pages.
+* **steps**:
+  1. Tests: an absent key, an empty one, a text with references and expressions in it, no end, a cycle, a sensitive key passed by and not; random pieces, none of which shows a secret.
+  2. The three loops that read a reference, in one way.
+* **accept**: `unit.test_interpolate`, `unit.test_expr`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a value without a reference pays for it.
+* **docs**: `docs/decisions/D-299.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

@@ -790,6 +790,16 @@ server.url = "https://web1:9443/"  (text)
   default     not present
 ```
 
+`${key:-text}` is the text where the key has no value, or an empty one (2.9,
+D-299), and the text may refer in its turn:
+
+```ini
+url = https://${server.host:-${fallback.host:-localhost}}/
+```
+
+A default that the program gave a key is its value, so the text is then not
+used. What is not used is not asked for either.
+
 A reference to a key with no value, a cycle, and a plain key showing a
 `CF_SENSITIVE` one are refused at construction, naming the key. `$${`
 is a literal `${`, and `${HOME}`, which names no key, is refused rather
