@@ -88,6 +88,9 @@ static void test_binding() {
 #if CF_WITH_REAL
     check(s.ratio == 0.25, "a field of Settings itself");
 #endif
+
+    const gen_contract::Settings r = gen_contract::read(cfg);
+    check(r.server.port == 9443 && r.server.token == "t", "read() is both in one call");
 }
 
 static void test_refusal() {

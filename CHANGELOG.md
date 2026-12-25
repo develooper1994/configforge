@@ -10,6 +10,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge codec` reads Protocol Buffers, Thrift, FlatBuffers and Cap'n Proto documents by a compiled schema: `--schema`, `--message`, `--as` and `--unknown`, in every command that only reads (D-275)
 - `CF_FIELD_LIST` and `CF_FIELD_RULE`: a field of a program's own struct is an array with its count, or has a function that takes or refuses its value (D-276)
 - `CF_FIELD_TABLES`: an array of structs in a program's own struct, each filled from a table of its own (D-277)
+- `configforge gen --lang cpp`: a list is a `std::vector`, of its values or of a struct for each table, and `read` fills all of `Settings` in one call (D-278)
 - `configforge gen build --target c` writes an array of tables as an array of structs with its count (D-279)
 - `configforge gen schema --from` drafts an array of tables by the members of all of them; it was left out (D-280)
 

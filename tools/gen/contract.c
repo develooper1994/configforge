@@ -1046,9 +1046,10 @@ static void gen_append(char* dst, const char* tail) {
     memcpy(dst + strlen(dst), tail, strlen(tail) + 1);
 }
 
-/* A struct's name: a key's top segment in CamelCase, '-' and '_' taken as
-   breaks; `K` before what is empty or starts with a digit, `Table` after
-   one equal to the top struct's name (`top`), `_` after a reserved word. */
+/* A struct's name: a key's top segment, or a list's whole key, in CamelCase,
+   '-', '_', '.' and '*' taken as breaks; `K` before what is empty or starts with a
+   digit, `Table` after one equal to the top struct's name (`top`), `_` after a reserved
+   word. */
 static void gen_struct_name(char* dst, const char* s, size_t n, const char* top,
                             const gen_lang* lang) {
     size_t  i;
@@ -1056,7 +1057,7 @@ static void gen_struct_name(char* dst, const char* s, size_t n, const char* top,
     cf_bool up = CF_TRUE;
 
     for (i = 0; i < n; ++i) {
-        if (s[i] == '-' || s[i] == '_') {
+        if (s[i] == '-' || s[i] == '_' || s[i] == '.' || s[i] == '*') {
             up = CF_TRUE;
         } else {
             dst[o] = s[i];
@@ -1092,13 +1093,32 @@ typedef struct cx_table {
 
 #define CX_TOP ((size_t)-1)
 
+/* A list of tables: a struct, and a field of what it is in. */
+typedef struct cx_list {
+    const char* key; /* its key, the first n characters of this */
+    size_t      n;
+    size_t      at;    /* the place of the first key under it */
+    size_t      owner; /* the list whose tables it is in, or CX_TOP */
+    size_t      table; /* the struct it is in where that is none, or CX_TOP */
+    size_t      first; /* its tables' own keys, by `next`, or CX_TOP */
+    size_t      last;
+    size_t      inner;   /* the first list in its tables, or CX_TOP */
+    size_t      inmost;  /* the latest one */
+    size_t      sibling; /* the next list of its owner, or CX_TOP */
+    char        field[GEN_NAME_MAX];
+    char        type[GEN_NAME_MAX];
+} cx_list;
+
 typedef struct cx_key {
     const cf_def* def;
     const char*   rest;  /* the key past its top segment: the field's text */
     size_t        table; /* the struct it is in, or CX_TOP */
     size_t        next;  /* the next key of its struct, or CX_TOP */
-    int           skip;  /* 0 a field, 1 a list, 2 a type C++ does not read,
-                            3 a member of a list's tables */
+    size_t        in;    /* the next key of its list's tables, or CX_TOP */
+    size_t        list;  /* the list whose tables it is in, or CX_TOP */
+    size_t        outer; /* the outermost of those */
+    int           skip;  /* 0 a value, 1 a list of values, 2 a type C++ does
+                            not read, 3 either one in a list's tables */
     char full[GEN_NAME_MAX];
     char field[GEN_NAME_MAX];
 } cx_key;
@@ -1108,8 +1128,10 @@ typedef struct cx_model {
     const char*     top; /* the top struct's name, which no other struct takes */
     cx_key*         keys;
     cx_table*       tables;
+    cx_list*        lists;
     size_t          n;
     size_t          tables_n;
+    size_t          lists_n;
 } cx_model;
 
 static const char* cx_type(cf_type t) {
@@ -1143,6 +1165,86 @@ static size_t cx_table_of(cx_model* m, const char* key, size_t top_n, size_t ind
     return t;
 }
 
+/* The dot after the top segment, or NULL for a field of the top struct: a key
+   of one segment, and a list there with what is in it. */
+static const char* cx_dot(const char* key) {
+    const char* dot = strchr(key, '.');
+
+    return (dot != NULL && dot[1] != '*') ? dot : NULL;
+}
+
+/* The list key[0, n), whose first key has the place `index`, in the tables of
+   `owner` or, where that is CX_TOP, in the struct `table`. */
+static size_t cx_list_of(cx_model* m, const char* key, size_t n, size_t owner,
+                         size_t table, size_t index) {
+    size_t      l;
+    cx_list*    li;
+    const char* own = key;
+
+    for (l = m->lists_n; l > 0u; --l) { /* most often the latest */
+        li = &m->lists[l - 1u];
+        if (li->n == n && memcmp(li->key, key, n) == 0) {
+            return l - 1u;
+        }
+    }
+    l           = m->lists_n++;
+    li          = &m->lists[l];
+    li->key     = key;
+    li->n       = n;
+    li->at      = index;
+    li->owner   = owner;
+    li->table   = table;
+    li->first   = CX_TOP;
+    li->inner   = CX_TOP;
+    li->sibling = CX_TOP;
+    if (owner != CX_TOP) {
+        cx_list* o = &m->lists[owner];
+
+        own += o->n + 3u; /* past ".*." */
+        if (o->inner == CX_TOP) {
+            o->inner = l;
+        } else {
+            m->lists[o->inmost].sibling = l;
+        }
+        o->inmost = l;
+    } else if (table != CX_TOP) {
+        own = cx_dot(key) + 1;
+    } else {
+        /* its key is its field's */
+    }
+    gen_ident(li->field, own, n - (size_t)(own - key), m->lang);
+    gen_struct_name(li->type, key, n, m->top, m->lang);
+    return l;
+}
+
+/* The lists that the key at `i` is in the tables of, and its place there. */
+static void cx_in_lists(cx_model* m, size_t i) {
+    cx_key*     k   = &m->keys[i];
+    const char* key = k->def->key;
+    const char* p;
+    cx_list*    li;
+
+    k->list  = CX_TOP;
+    k->outer = CX_TOP;
+    for (p = strchr(key, '*'); p != NULL; p = strchr(p + 1, '*')) {
+        k->list = cx_list_of(m, key, (size_t)(p - key) - 1u, k->list, k->table, i);
+        if (k->outer == CX_TOP) {
+            k->outer = k->list;
+        }
+    }
+    if (k->list != CX_TOP) {
+        li      = &m->lists[k->list];
+        k->rest = key + li->n + 3u;
+        k->in   = CX_TOP;
+        if (li->first == CX_TOP) {
+            li->first = i;
+        } else {
+            m->keys[li->last].in = i;
+        }
+        li->last = i;
+    }
+}
+
 /* A key of two segments or more: its top segment and its place. */
 typedef struct cx_under {
     const char* key;
@@ -1173,7 +1275,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
     }
     for (i = 0; i < m->n; ++i) {
         const char* key  = cf_defset_at(ds, i)->key;
-        const char* dot  = strchr(key, '.');
+        const char* dot  = cx_dot(key);
         m->keys[i].table = CX_TOP;
         if (dot != NULL) {
             under[n].key   = key;
@@ -1196,7 +1298,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
     for (i = 0; i < m->n; ++i) {
         cx_key*     k   = &m->keys[i];
         const char* key = (k->def = cf_defset_at(ds, i))->key;
-        const char* dot = strchr(key, '.');
+        const char* dot = cx_dot(key);
 
         k->next = CX_TOP;
         if (dot != NULL) {
@@ -1209,13 +1311,15 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
             }
         }
         k->rest = (dot != NULL) ? dot + 1 : key;
+        cx_in_lists(m, i);
         gen_ident(k->full, key, strlen(key), m->lang);
         gen_ident(k->field, k->rest, strlen(k->rest), m->lang);
-        k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1
-                  : (strchr(key, '*') != NULL)        ? 3
-                                                      : 0;
-        if (k->skip == 0 && cx_type(k->def->type) == NULL) {
+        if (cx_type(k->def->type) == NULL) {
             k->skip = 2;
+        } else if (k->list != CX_TOP) {
+            k->skip = 3;
+        } else {
+            k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1 : 0;
         }
     }
     return CF_TRUE;
@@ -1271,101 +1375,104 @@ static cf_bool gen_first_pair(gen_name* names, size_t n, size_t* first,
     return found;
 }
 
-/* The structs' names and members, against each other and against the
-   top struct's fields. */
-static int cx_distinct_tables(const cx_model* m, gen_name* names) {
-    size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
-    const char* shared = NULL;
+/* The things that have names: the keys, then the lists of tables, then the
+   structs of the top segments. What the thing at `index` is called in what is
+   said of it. */
+static void cx_said(const cx_model* m, size_t index, char* out) {
+    if (index < m->n) {
+        strcpy(out, m->keys[index].def->key);
+    } else if (index < m->n + m->lists_n) {
+        const cx_list* li = &m->lists[index - m->n];
 
-    for (i = 0; i < m->tables_n; ++i) {
-        names[i].name  = m->tables[i].member;
-        names[i].group = 0;
-        names[i].index = i;
+        memcpy(out, li->key, li->n);
+        out[li->n] = '\0';
+    } else {
+        strcpy(out, m->tables[index - m->n - m->lists_n].first_key);
     }
-    if (gen_first_pair(names, m->tables_n, &first, &second)) {
-        shared = m->tables[first].member;
-    }
-    for (i = 0; i < m->tables_n; ++i) {
-        names[i].name  = m->tables[i].type;
-        names[i].group = 0;
-        names[i].index = i;
-    }
-    if (gen_first_pair(names, m->tables_n, &first, &second)) {
-        shared = m->tables[first].type;
-    }
-    /* The top struct's fields, to look each member up among them. */
-    for (i = 0; i < m->n; ++i) {
-        if (m->keys[i].table == CX_TOP && m->keys[i].skip == 0) {
-            names[n].name  = m->keys[i].field;
-            names[n].group = 0;
-            names[n].index = i;
-            ++n;
-        }
-    }
-    qsort(names, n, sizeof *names, gen_name_cmp);
-    for (i = 0; i < m->tables_n && i < first; ++i) {
-        size_t lo = 0, hi = n;
-        while (lo < hi) {
-            const size_t mid = lo + (hi - lo) / 2;
-            if (strcmp(names[mid].name, m->tables[i].member) < 0) {
-                lo = mid + 1;
-            } else {
-                hi = mid;
-            }
-        }
-        if (lo < n && strcmp(names[lo].name, m->tables[i].member) == 0) {
-            return cx_clash(m, m->keys[names[lo].index].def->key,
-                            m->tables[i].first_key, m->tables[i].member);
-        }
-    }
-    if (shared != NULL) {
-        return cx_clash(m, m->tables[first].first_key, m->tables[second].first_key,
-                        shared);
-    }
-    return 0;
 }
 
-/* Two keys of one identifier are refused, whole or as fields of one
-   struct. */
+static void cx_name(gen_name* names, size_t* n, const char* name, size_t group,
+                    size_t index) {
+    names[*n].name  = name;
+    names[*n].group = group;
+    names[*n].index = index;
+    ++*n;
+}
+
+/* Every field, in the struct that has it: the top one's group is CX_TOP, that of
+   a top segment's its place, that of a list's tables m->n and its place. */
+static size_t cx_fields(const cx_model* m, gen_name* names) {
+    size_t n = 0;
+    size_t i;
+
+    for (i = 0; i < m->n; ++i) {
+        const cx_key* k = &m->keys[i];
+        if (k->skip != 2) {
+            cx_name(names, &n, k->field,
+                    (k->list != CX_TOP) ? m->n + k->list : k->table, i);
+        }
+    }
+    for (i = 0; i < m->lists_n; ++i) {
+        const cx_list* li = &m->lists[i];
+        cx_name(names, &n, li->field,
+                (li->owner != CX_TOP) ? m->n + li->owner : li->table, m->n + i);
+    }
+    for (i = 0; i < m->tables_n; ++i) {
+        cx_name(names, &n, m->tables[i].member, CX_TOP, m->n + m->lists_n + i);
+    }
+    return n;
+}
+
+/* Two things of one identifier are refused: keys written whole, fields of one
+   struct, and structs. */
 static int cx_distinct(const cx_model* m) {
-    size_t      first = (size_t)-1, second = (size_t)-1, n, i;
-    const char* shared = NULL;
-    gen_name*   names  = (gen_name*)calloc(m->n > 0 ? m->n : 1, sizeof *names);
-    int         rc;
+    size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
+    char        shared[GEN_NAME_MAX];
+    const char* name  = NULL;
+    size_t      room  = m->n + m->lists_n + m->tables_n;
+    gen_name*   names = (gen_name*)calloc(room > 0 ? room : 1, sizeof *names);
 
     if (names == NULL) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
-    n = 0;
     for (i = 0; i < m->n; ++i) {
         if (m->keys[i].skip == 0) {
-            names[n].name  = m->keys[i].full;
-            names[n].group = 0;
-            names[n].index = i;
-            ++n;
+            cx_name(names, &n, m->keys[i].full, 0, i);
         }
     }
     if (gen_first_pair(names, n, &first, &second)) {
-        shared = m->keys[first].full;
+        name = m->keys[first].full;
+    }
+    n = cx_fields(m, names);
+    if (gen_first_pair(names, n, &first, &second)) {
+        name = (first < m->n) ? m->keys[first].field
+               : (first < m->n + m->lists_n)
+                   ? m->lists[first - m->n].field
+                   : m->tables[first - m->n - m->lists_n].member;
     }
     n = 0;
-    for (i = 0; i < m->n; ++i) {
-        if (m->keys[i].skip == 0) {
-            names[n].name  = m->keys[i].field;
-            names[n].group = m->keys[i].table;
-            names[n].index = i;
-            ++n;
-        }
+    for (i = 0; i < m->lists_n; ++i) {
+        cx_name(names, &n, m->lists[i].type, 0, m->n + i);
+    }
+    for (i = 0; i < m->tables_n; ++i) {
+        cx_name(names, &n, m->tables[i].type, 0, m->n + m->lists_n + i);
     }
     if (gen_first_pair(names, n, &first, &second)) {
-        shared = m->keys[first].field;
+        name = (first < m->n + m->lists_n) ? m->lists[first - m->n].type
+                                           : m->tables[first - m->n - m->lists_n].type;
     }
-    rc = shared != NULL
-             ? cx_clash(m, m->keys[first].def->key, m->keys[second].def->key, shared)
-             : cx_distinct_tables(m, names);
     free(names);
-    return rc;
+    if (name != NULL) {
+        char a[CF_KEY_MAX];
+        char b[CF_KEY_MAX];
+
+        strcpy(shared, name);
+        cx_said(m, first, a);
+        cx_said(m, second, b);
+        return cx_clash(m, a, b, shared);
+    }
+    return 0;
 }
 
 /* A key's default, or its type's zero, as a C++ expression. */
@@ -1413,21 +1520,23 @@ static void cx_upper(FILE* out, const char* name) {
 
 /* A key's line in its struct, or what it says where its field would be. */
 static void cx_member(FILE* out, const cx_key* k) {
-    if (k->skip == 1) {
-        const char* key = k->def->key;
-        fprintf(out,
-                "    /* %s: a list; its elements are %s.0, %s.1, ... and %s.count */\n",
-                k->rest, key, key, key);
-    } else if (k->skip == 3) {
-        fprintf(out, "    /* %s: in each table of a list, whose number is the * */\n",
-                k->rest);
-    } else if (k->skip == 2) {
+    const char* type = cx_type(k->def->type);
+
+    if (k->skip == 2) {
         fprintf(out, "    /* %s: a type C++ does not read */\n", k->rest);
-    } else {
-        fprintf(out, "    %s %s;", cx_type(k->def->type), k->field);
-        gen_unit_comment(out, k->def->unit, " /* ", " */");
-        fputc('\n', out);
+        return;
     }
+    if (k->def->list_mode != CF_LIST_NONE) {
+        fprintf(out, "    std::vector<%s> %s;", type, k->field);
+    } else {
+        fprintf(out, "    %s %s;", type, k->field);
+    }
+    gen_unit_comment(out, k->def->unit, " /* ", " */");
+    fputc('\n', out);
+}
+
+static void cx_list_member(FILE* out, const cx_list* li) {
+    fprintf(out, "    std::vector<%s> %s;\n", li->type, li->field);
 }
 
 static void cx_keys(FILE* out, const cx_model* m) {
@@ -1452,14 +1561,70 @@ static void cx_keys(FILE* out, const cx_model* m) {
     fputs("} /* namespace keys */\n\n", out);
 }
 
-static void cx_structs(FILE* out, const cx_model* m) {
-    size_t t;
-    size_t i;
+/* What a list's tables have, in the order the keys come: the next key at *k, or
+   the next list at *l, whichever the schema has first. CX_TOP twice: no more. */
+typedef struct cx_walk {
+    size_t k;
+    size_t l;
+} cx_walk;
 
+/* The next one into *key or *list, the other CX_TOP; CF_FALSE at the end. */
+static cf_bool cx_next(const cx_model* m, cx_walk* w, size_t* key, size_t* list) {
+    *key  = CX_TOP;
+    *list = CX_TOP;
+    if (w->k != CX_TOP && (w->l == CX_TOP || w->k < m->lists[w->l].at)) {
+        *key = w->k;
+        w->k = m->keys[w->k].in;
+    } else if (w->l != CX_TOP) {
+        *list = w->l;
+        w->l  = m->lists[w->l].sibling;
+    } else {
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+/* A field of the top struct or of a top segment's: the key at `i`, or the list
+   of tables whose first key it is. */
+static void cx_field(FILE* out, const cx_model* m, size_t i) {
+    const cx_key* k = &m->keys[i];
+
+    if (k->outer == CX_TOP) {
+        cx_member(out, k);
+    } else if (m->lists[k->outer].at == i) {
+        cx_list_member(out, &m->lists[k->outer]);
+    } else {
+        /* its list is there */
+    }
+}
+
+static void cx_structs(FILE* out, const cx_model* m) {
+    size_t  t;
+    size_t  i;
+    size_t  l;
+    cx_walk w;
+
+    for (t = m->lists_n; t > 0u; --t) { /* a list in a list's tables is after it */
+        const cx_list* li = &m->lists[t - 1u];
+
+        fputs("/* A table of \"", out);
+        fwrite(li->key, 1, li->n, out);
+        fprintf(out, "\". */\nstruct %s {\n", li->type);
+        w.k = li->first;
+        w.l = li->inner;
+        while (cx_next(m, &w, &i, &l)) {
+            if (i != CX_TOP) {
+                cx_member(out, &m->keys[i]);
+            } else {
+                cx_list_member(out, &m->lists[l]);
+            }
+        }
+        fputs("};\n\n", out);
+    }
     for (t = 0; t < m->tables_n; ++t) {
         fprintf(out, "struct %s {\n", m->tables[t].type);
         for (i = m->tables[t].first; i != CX_TOP; i = m->keys[i].next) {
-            cx_member(out, &m->keys[i]);
+            cx_field(out, m, i);
         }
         fputs("};\n\n", out);
     }
@@ -1467,13 +1632,24 @@ static void cx_structs(FILE* out, const cx_model* m) {
     for (i = 0; i < m->n; ++i) {
         const cx_key* k = &m->keys[i];
         if (k->table == CX_TOP) {
-            cx_member(out, k);
+            cx_field(out, m, i);
         } else if (m->tables[k->table].first == i) {
             fprintf(out, "    %s %s;\n", m->tables[k->table].type,
                     m->tables[k->table].member);
         }
     }
     fputs("};\n\n", out);
+}
+
+static cf_bool cx_has_lists(const cx_model* m) {
+    size_t i;
+
+    for (i = 0; i < m->n; ++i) {
+        if (m->keys[i].skip == 1 || m->keys[i].skip == 3) {
+            return CF_TRUE;
+        }
+    }
+    return (m->lists_n > 0u) ? CF_TRUE : CF_FALSE;
 }
 
 static void cx_bind(FILE* out, const cx_model* m) {
@@ -1483,9 +1659,13 @@ static void cx_bind(FILE* out, const cx_model* m) {
     fputs("/* The fields of Settings, each from its key:\n"
           "       cf::Binding<N::Settings> b;\n"
           "       N::bind(b);\n"
-          "       N::Settings s = b.read(cfg); */\n"
-          "inline void bind(cf::Binding<Settings>& b) {\n",
+          "       N::Settings s = b.read(cfg);",
           out);
+    if (cx_has_lists(m)) {
+        fputs("\n   A list is no field of a Binding: read(), below, has them all.",
+              out);
+    }
+    fputs(" */\ninline void bind(cf::Binding<Settings>& b) {\n", out);
     for (i = 0; i < m->n; ++i) {
         const cx_key* k = &m->keys[i];
         if (k->skip != 0) {
@@ -1509,6 +1689,129 @@ static void cx_bind(FILE* out, const cx_model* m) {
     fputs("}\n\n", out);
 }
 
+/* What reads a list: a function for a value of each type that a list has, one for
+   the elements of any, and one for each struct of a list's tables. */
+static void cx_read_lists(FILE* out, const cx_model* m) {
+    static const cf_type types[] = {CF_TYPE_BOOL, CF_TYPE_INT, CF_TYPE_REAL,
+                                    CF_TYPE_TEXT};
+    size_t               t;
+    size_t               i;
+    size_t               l;
+    cx_walk              w;
+
+    fputs("/* What read() reads the lists with. */\n"
+          "inline std::string element(const std::string& list, size_t i) {\n"
+          "    std::string key(cf_array_key(0, 0, list.c_str(), i) + 1u, '\\0');\n"
+          "    key.resize(cf_array_key(&key[0], key.size(), list.c_str(), i));\n"
+          "    return key;\n"
+          "}\n\n",
+          out);
+    for (t = 0; t < sizeof types / sizeof types[0]; ++t) {
+        for (i = 0; i < m->n; ++i) {
+            if (m->keys[i].skip != 2 && m->keys[i].def->list_mode != CF_LIST_NONE &&
+                m->keys[i].def->type == types[t]) {
+                break;
+            }
+        }
+        if (i < m->n) {
+            const char* type = cx_type(types[t]);
+            fprintf(out,
+                    "inline void read_at(const cf::Config& c, const std::string& at, "
+                    "%s& out) {\n    out = c.get<%s>(at.c_str(), %s());\n}\n\n",
+                    type, type, type);
+        }
+    }
+    fputs("template <typename T>\n"
+          "inline void read_list(const cf::Config& c, const std::string& list,\n"
+          "                      std::vector<T>& out) {\n"
+          "    const size_t n = cf_array_count(c.raw(), list.c_str());\n"
+          "    out.clear();\n"
+          "    for (size_t i = 0; i < n; ++i) {\n"
+          "        T e = T();\n"
+          "        read_at(c, element(list, i), e);\n"
+          "        out.push_back(e);\n"
+          "    }\n"
+          "}\n\n",
+          out);
+    for (t = m->lists_n; t > 0u; --t) {
+        const cx_list* li  = &m->lists[t - 1u];
+        cf_bool        any = CF_FALSE;
+
+        fprintf(out,
+                "inline void read_at(const cf::Config& c, const std::string& at, %s& "
+                "out) {\n",
+                li->type);
+        w.k = li->first;
+        w.l = li->inner;
+        while (cx_next(m, &w, &i, &l)) {
+            if (l != CX_TOP) {
+                fputs("    read_list(c, at + \".", out);
+                fwrite(m->lists[l].key + li->n + 3u, 1, m->lists[l].n - li->n - 3u,
+                       out);
+                fprintf(out, "\", out.%s);\n", m->lists[l].field);
+                any = CF_TRUE;
+            } else if (m->keys[i].skip != 2) {
+                const cx_key* k = &m->keys[i];
+                if (k->def->list_mode != CF_LIST_NONE) {
+                    fprintf(out, "    read_list(c, at + \".%s\", out.%s);\n", k->rest,
+                            k->field);
+                } else {
+                    fprintf(out, "    out.%s = c.get<%s>((at + \".%s\").c_str(), ",
+                            k->field, cx_type(k->def->type), k->rest);
+                    cx_default(out, k->def);
+                    fputs(");\n", out);
+                }
+                any = CF_TRUE;
+            } else {
+                /* a comment in the struct */
+            }
+        }
+        if (!any) {
+            fputs("    (void)c;\n    (void)at;\n    (void)out;\n", out);
+        }
+        fputs("}\n\n", out);
+    }
+}
+
+/* `s.up` or `s.srv.up`, read from its key. */
+static void cx_read_one(FILE* out, const cx_model* m, const char* key, size_t n,
+                        size_t table, const char* field) {
+    fputs("    read_list(c, \"", out);
+    fwrite(key, 1, n, out);
+    fputs("\", s.", out);
+    if (table != CX_TOP) {
+        fprintf(out, "%s.", m->tables[table].member);
+    }
+    fprintf(out, "%s);\n", field);
+}
+
+static void cx_read(FILE* out, const cx_model* m, const char* name) {
+    size_t i;
+
+    if (cx_has_lists(m)) {
+        cx_read_lists(out, m);
+    }
+    fprintf(out,
+            "/* All of Settings, %s: `N::Settings s = N::read(cfg);`. */\n"
+            "inline Settings read(const cf::Config& c) {\n"
+            "    cf::Binding<Settings> b;\n"
+            "    %s::bind(b);\n"
+            "    Settings s = b.read(c);\n",
+            cx_has_lists(m) ? "its lists with the rest" : "in one call", name);
+    for (i = 0; i < m->n; ++i) {
+        const cx_key* k = &m->keys[i];
+        if (k->skip == 1) {
+            cx_read_one(out, m, k->def->key, strlen(k->def->key), k->table, k->field);
+        } else if (k->outer != CX_TOP && m->lists[k->outer].at == i) {
+            const cx_list* li = &m->lists[k->outer];
+            cx_read_one(out, m, li->key, li->n, li->table, li->field);
+        } else {
+            /* a field of the Binding, or in a list that is read */
+        }
+    }
+    fputs("    return s;\n}\n\n", out);
+}
+
 static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
                    const char* schema, const char* name) {
     int rc;
@@ -1522,8 +1825,8 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
     cx_upper(out, name);
     fputs("_HPP\n#define CF_GEN_", out);
     cx_upper(out, name);
-    fputs("_HPP\n\n#include <configforge/configforge.hpp>\n\n#include <string>\n\n",
-          out);
+    fputs("_HPP\n\n#include <configforge/configforge.hpp>\n\n#include <string>\n", out);
+    fputs(cx_has_lists(m) ? "#include <vector>\n\n" : "\n", out);
     c_lines(out, gen_checks);
     if (gen_has_reals(ds)) {
         gen_need_reals(out);
@@ -1550,6 +1853,7 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
     cx_keys(out, m);
     cx_structs(out, m);
     cx_bind(out, m);
+    cx_read(out, m, name);
     fprintf(out, "} /* namespace %s */\n\n", name);
     c_lines(out, gen_undefs);
     fputs("\n#endif\n", out);
@@ -1562,15 +1866,27 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
 static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
                     const char* top) {
     size_t room;
+    size_t i;
 
     m->lang     = lang;
     m->top      = top;
     m->n        = cf_defset_count(ds);
     m->tables_n = 0;
-    room        = (m->n > 0) ? m->n : 1;
-    m->keys     = (cx_key*)calloc(room, sizeof(cx_key));
-    m->tables   = (cx_table*)calloc(room, sizeof(cx_table));
-    if (m->keys == NULL || m->tables == NULL) {
+    m->lists_n  = 0;
+    room        = 1;
+    for (i = 0; i < m->n; ++i) {
+        const char* p = cf_defset_at(ds, i)->key;
+
+        while ((p = strchr(p, '*')) != NULL) {
+            ++room;
+            ++p;
+        }
+    }
+    m->lists  = (cx_list*)calloc(room, sizeof(cx_list));
+    room      = (m->n > 0) ? m->n : 1;
+    m->keys   = (cx_key*)calloc(room, sizeof(cx_key));
+    m->tables = (cx_table*)calloc(room, sizeof(cx_table));
+    if (m->keys == NULL || m->tables == NULL || m->lists == NULL) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
@@ -1584,6 +1900,7 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
 static void cx_finish(cx_model* m) {
     free(m->keys);
     free(m->tables);
+    free(m->lists);
 }
 
 /* The contract as a C++ header. */
@@ -2192,7 +2509,7 @@ static void py_member(FILE* out, const cx_key* k) {
     }
     if (k->skip == 3) {
         fprintf(out, "    # %s: in each table of a list, whose number is the *\n",
-                k->rest);
+                d->key);
         return;
     }
     if (k->skip == 2) {

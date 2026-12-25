@@ -338,6 +338,20 @@ sc_run(unit_on_string 2 --schema unit-on-string.json)
 sc_has(unit_on_string "stderr" "${sc_err}"
        "x-unit.*is a JSON Schema keyword this library does not read")
 
+# Two lists of tables, or a list and a field, that are one name in C++ (D-278).
+if(MEMBERS)
+  set(of_x "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":")
+  set(of_x "${of_x}{\"x\":{\"type\":\"integer\"}}}}")
+  file(WRITE ${WORK}/types.json "{\"properties\":{\"a.b\":${of_x},\"a_b\":${of_x}}}")
+  sc_run(types 2 --schema types.json --lang cpp)
+  sc_has(types "stderr" "${sc_err}" "'a.b' and 'a_b' are both 'AB' in cpp")
+  file(
+    WRITE ${WORK}/fields.json
+    "{\"properties\":{\"l.a-b\":{\"type\":\"integer\"},\"l.a_b\":${of_x}}}")
+  sc_run(fields 2 --schema fields.json --lang cpp)
+  sc_has(fields "stderr" "${sc_err}" "'l.a-b' and 'l.a_b' are both 'a_b' in cpp")
+endif()
+
 # A shell command is one string, however long.
 # cmake-lint: disable=C0301
 # `--out`, for both writers (D-127): the file is replaced whole or not at

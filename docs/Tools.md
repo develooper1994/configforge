@@ -961,11 +961,16 @@ name the header's includes define as a macro or a type, such as `linux`,
 its default the schema's. A struct is made of the keys' shape: a key of one
 segment is a field of `Settings`, one of two or more a field of its top
 segment's struct (`server.tls.cert` is `Server::tls_cert`), in the order the
-keys come, and `bind` fills them through a `cf::Binding`. A list has no
-field, and says so in a comment where its field would be; two keys that come
-to one name are refused (`gen: 'a.b' and 'a_b' are both 'a_b' in cpp; rename
-one`). A `Binding` reaches a field through two levels at most, which is why
-the shape stops there. The struct is `Settings` whatever `--name` is.
+keys come. `read` fills it from a configuration. A list is a `std::vector`, of
+its values or, for an array of tables, of a struct named by the list's whole
+key (`srv.upstream` is `std::vector<SrvUpstream> upstream` in `Srv`), whose
+fields are the tables' members (`tls.key` is `tls_key`) and whose lists are
+vectors again (D-278). One that is not set is empty, and a member that a table
+does not have is its default or its type's zero. `bind` fills the fields that
+are no list through a `cf::Binding`, which reaches a field through two levels
+at most: that is why the shape of the other keys stops there. Two keys that
+come to one name are refused (`gen: 'a.b' and 'a_b' are both 'a_b' in cpp;
+rename one`). The struct is `Settings` whatever `--name` is.
 
 ```cpp
 #include "app_contract.hpp"   /* configforge gen --schema app.schema.json
@@ -977,16 +982,14 @@ cf::Config cfg = cf::Builder()
                      .create();
 long port = (long)cfg.get(app::keys::server_port);
 
-cf::Binding<app::Settings> b;
-app::bind(b);
-app::Settings s = b.read(cfg);          /* s.server.port, s.server.host ... */
+app::Settings s = app::read(cfg);       /* s.server.port, s.upstream[0].host ... */
 ```
 
 A key's range and flags are the definition's, not the `Key`'s: a `Key` here
 only names a key and reads it. The header compiles as C++98 and later; from
 C++11 it is checked at compile time as the C file is (D-75), and
 `tests/gen/test_gen_cpp.cpp` builds it from the test contract and holds it
-to the schema.
+to the schema, as `test_gen_tables.cpp` does with lists.
 
 `--lang rust` writes one module, and defines the contract with the schema
 itself: the schema's text is in the file as a string (`SCHEMA`), and

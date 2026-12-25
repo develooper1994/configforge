@@ -5310,128 +5310,143 @@
 - c_lines 427-432
 - c_checks 437-464
 - gen_unit_comment 467-483
-- c_define 486-581
-- gen_word_cmp 583-585
-- c_word 652-663
-- c_identifier 666-670
-- c_comment_name 675-687
-- gen_c_body 693-744
-- gen_has_reals 747-756
-- gen_need_reals 758-763
-- struct gen_lang 775-788
-- gen_c_file 791-815
-- gen_c_reserved_word 961-970
-- gen_c_symbol 972-977
-- cxx_identifier 981-993
-- gen_reserved 995-999
-- gen_ident 1004-1030
-- gen_append 1032-1034
-- gen_struct_name 1039-1067
-- struct cx_table 1070-1078
-- struct cx_key 1082-1091
-- struct cx_model 1093-1100
-- cx_type 1102-1116
-- cx_table_of 1119-1131
-- struct cx_under 1134-1138
-- cx_under_cmp 1140-1149
-- cx_shape 1154-1209
-- cx_clash 1211-1215
-- struct gen_name 1218-1222
-- gen_name_cmp 1224-1237
-- gen_first_pair 1242-1259
-- cx_distinct_tables 1263-1313
-- cx_distinct 1317-1356
-- cx_default 1359-1393
-- cx_upper 1395-1399
-- cx_member 1402-1418
-- cx_keys 1420-1440
-- cx_structs 1442-1464
-- cx_bind 1466-1497
-- cx_emit 1499-1544
-- cx_start 1549-1569
-- cx_finish 1571-1574
-- gen_cxx_file 1577-1587
-- rs_identifier 1611-1625
-- rs_string 1632-1655
-- gen_decimal 1659-1676
-- rs_i64 1679-1687
-- rs_type 1689-1702
-- rs_default 1705-1731
-- struct rs_key 1736-1741
-- rs_shape 1743-1773
-- rs_distinct 1777-1806
-- gen_slurp 1810-1837
-- gen_base 1841-1851
-- rs_keys 1853-1881
-- rs_struct 1883-1900
-- rs_emit 1902-1924
-- gen_rs_file 1927-1948
-- py_identifier 1973-1987
-- py_escape 1993-2014
-- py_string 2016-2020
-- py_schema 2024-2042
-- py_type 2044-2058
-- py_real 2062-2070
-- py_default 2074-2108
-- py_range 2111-2123
-- py_flags 2126-2150
-- py_arg 2154-2166
-- py_member 2169-2210
-- py_class 2214-2235
-- py_emit 2237-2264
-- gen_py_file 2267-2284
-- cj_member 2295-2304
-- cj_string 2306-2312
-- cj_text_list 2315-2331
-- cj_bound 2334-2343
-- cj_value 2347-2374
-- cj_flags 2376-2397
-- cj_range 2400-2418
-- cj_default 2420-2439
-- cj_list 2441-2457
-- cj_definition 2460-2526
-- cj_relations 2529-2553
-- gen_contract_json 2555-2602
-- gen_contract_bytes 2607-2629
-- gen_json_file 2632-2654
-- gen_any_name 2657-2660
-- gen_man_file 2664-2669
-- gen_find 2692-2701
-- gen_lang_name 2705-2719
-- gen_no_language 2723-2740
-- gen_load 2744-2756
-- gen_ended 2759-2773
-- gen_outside 2778-2832
-- gen_code 2836-2925
-- sd_stdin 2934-2968
-- sd_not_compiled 2970-2973
-- sd_codec 2977-3006
-- gen_read_keys 3008-3068
-- enum sd_shape 3076-3083
-- struct sd_key 3085-3095
-- enum sd_kind 3097-3101
-- struct sd_frame 3103-3118
-- struct sd_walk 3120-3131
-- sd_join 3134-3147
-- sd_name 3150-3160
-- sd_back 3162-3167
-- sd_type 3172-3194
-- sd_meet 3197-3223
-- sd_note 3227-3254
-- sd_begin 3256-3300
-- sd_begin_table 3302-3304
-- sd_begin_array 3306-3308
-- sd_scalar 3310-3344
-- sd_array_done 3347-3373
-- sd_end 3375-3388
-- sd_left_out 3390-3392
-- sd_under_left 3395-3402
-- sd_numbered 3406-3422
-- sd_define 3426-3468
-- sd_title 3471-3498
-- schema_usage 3500-3505
-- sd_write 3508-3540
-- gen_schema 3542-3624
+- c_checked_key 487-496
+- c_define 499-594
+- gen_word_cmp 596-598
+- c_word 665-676
+- c_identifier 679-683
+- c_comment_name 688-700
+- gen_c_body 706-757
+- gen_has_reals 760-769
+- gen_need_reals 771-776
+- struct gen_lang 788-801
+- gen_c_file 804-828
+- gen_c_reserved_word 974-983
+- gen_c_symbol 985-990
+- cxx_identifier 994-1006
+- gen_reserved 1008-1012
+- gen_ident 1017-1043
+- gen_append 1045-1047
+- gen_struct_name 1053-1081
+- struct cx_table 1084-1092
+- struct cx_list 1097-1110
+- struct cx_key 1112-1124
+- struct cx_model 1126-1135
+- cx_type 1137-1151
+- cx_table_of 1154-1166
+- cx_dot 1170-1174
+- cx_list_of 1178-1218
+- cx_in_lists 1221-1246
+- struct cx_under 1249-1253
+- cx_under_cmp 1255-1264
+- cx_shape 1269-1326
+- cx_clash 1328-1332
+- struct gen_name 1335-1339
+- gen_name_cmp 1341-1354
+- gen_first_pair 1359-1376
+- cx_said 1381-1392
+- cx_name 1394-1400
+- cx_fields 1404-1424
+- cx_distinct 1428-1476
+- cx_default 1479-1513
+- cx_upper 1515-1519
+- cx_member 1522-1536
+- cx_list_member 1538-1540
+- cx_keys 1542-1562
+- struct cx_walk 1566-1569
+- cx_next 1572-1585
+- cx_field 1589-1599
+- cx_structs 1601-1642
+- cx_has_lists 1644-1653
+- cx_bind 1655-1690
+- cx_read_lists 1694-1774
+- cx_read_one 1777-1786
+- cx_read 1788-1813
+- cx_emit 1815-1861
+- cx_start 1866-1898
+- cx_finish 1900-1904
+- gen_cxx_file 1907-1917
+- rs_identifier 1941-1955
+- rs_string 1962-1985
+- gen_decimal 1989-2006
+- rs_i64 2009-2017
+- rs_type 2019-2032
+- rs_default 2035-2061
+- struct rs_key 2066-2071
+- rs_shape 2073-2103
+- rs_distinct 2107-2136
+- gen_slurp 2140-2167
+- gen_base 2171-2181
+- rs_keys 2183-2211
+- rs_struct 2213-2230
+- rs_emit 2232-2254
+- gen_rs_file 2257-2278
+- py_identifier 2303-2317
+- py_escape 2323-2344
+- py_string 2346-2350
+- py_schema 2354-2372
+- py_type 2374-2388
+- py_real 2392-2400
+- py_default 2404-2438
+- py_range 2441-2453
+- py_flags 2456-2480
+- py_arg 2484-2496
+- py_member 2499-2540
+- py_class 2544-2565
+- py_emit 2567-2594
+- gen_py_file 2597-2614
+- cj_member 2625-2634
+- cj_string 2636-2642
+- cj_text_list 2645-2661
+- cj_bound 2664-2673
+- cj_value 2677-2704
+- cj_flags 2706-2727
+- cj_range 2730-2748
+- cj_default 2750-2769
+- cj_list 2771-2787
+- cj_definition 2790-2856
+- cj_relations 2859-2883
+- gen_contract_json 2885-2932
+- gen_contract_bytes 2937-2959
+- gen_json_file 2962-2984
+- gen_any_name 2987-2990
+- gen_man_file 2994-2999
+- gen_find 3022-3031
+- gen_lang_name 3035-3049
+- gen_no_language 3053-3070
+- gen_load 3074-3086
+- gen_ended 3089-3103
+- gen_outside 3108-3162
+- gen_code 3166-3255
+- sd_stdin 3264-3298
+- sd_not_compiled 3300-3303
+- sd_codec 3307-3336
+- gen_read_keys 3338-3398
+- enum sd_shape 3406-3413
+- struct sd_key 3415-3425
+- enum sd_kind 3427-3431
+- struct sd_frame 3433-3448
+- struct sd_walk 3450-3461
+- sd_join 3464-3477
+- sd_name 3480-3490
+- sd_back 3492-3497
+- sd_type 3502-3524
+- sd_meet 3527-3553
+- sd_note 3557-3584
+- sd_begin 3586-3630
+- sd_begin_table 3632-3634
+- sd_begin_array 3636-3638
+- sd_scalar 3640-3674
+- sd_array_done 3677-3703
+- sd_end 3705-3718
+- sd_left_out 3720-3722
+- sd_under_left 3725-3732
+- sd_numbered 3736-3752
+- sd_define 3756-3798
+- sd_title 3801-3828
+- schema_usage 3830-3835
+- sd_write 3838-3870
+- gen_schema 3872-3954
 `tools/gen/diagnostics.c`
 - struct gen_diagnostic 15-22
 - diagnostics_tail 26-44
