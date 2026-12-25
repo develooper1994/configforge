@@ -274,7 +274,7 @@
 | D-275 | The codec tool reads by a schema that is named on the command line | `codec.schema`, `codec.usage`. |
 | D-276 | A list and a rule are entries behind their field | `unit.test_fields`, `unit.test_oom_paths`, `example.fields`. |
 | D-277 | A list of structs in C is one entry with a table behind it | `unit.test_fields`, `unit.test_oom_paths`, `example.tables`. |
-| D-278 | A list in generated code is the language's own, of values or of structs | `gen.cpp`, `gen.cpp_tables`, `gen.schema`, `gen.rust_lists`, `gen.python`. |
+| D-278 | A list in generated code is the language's own, of values or of structs | `gen.cpp`, `gen.cpp_tables`, `gen.schema`, `gen.rust_lists`, `gen.python` [shared-python-ini]. |
 | D-279 | An array of tables in plain C is an array of one struct | `gen_build.c`. |
 | D-280 | A draft has the members of an array's tables | `gen.schema`. |
 | D-281 | Whole libraries are compared by one small program | `gate.perfpage`. |
@@ -284,6 +284,6 @@
 | D-285 | An environment variable of a chosen name is added to the derived one | `unit.test_env_names`, `gen_build.build`. |
 | D-286 | A sixth relation: at most one of several keys | `unit.test_relation`. |
 | D-287 | An include may be absent, and may name each file of a directory | `unit.test_include`, `gen_build.build`. |
-| D-288 | A text in a contract has a format, by the names of JSON Schema | `unit.test_textformat`, `unit.test_wrapper_load_cxx17`, `python.binding`. |
-| D-289 | A schema names parts of itself; a step and a list without a value twice | `unit.test_schema_ref`, `unit.test_schema`, `python.binding`. |
+| D-288 | A text in a contract has a format, by the names of JSON Schema | `unit.test_textformat`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
+| D-289 | A schema names parts of itself; a step and a list without a value twice | `unit.test_schema_ref`, `unit.test_schema`, `python.binding` [shared-python-ini]. |
 | D-290 | A contract for tables whose names the user picks | `unit.test_maps`, `unit.test_members`, `gen.helpfiles`. |

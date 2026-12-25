@@ -21,6 +21,7 @@ SCOPED_TESTS = {
     "doctor.pull.tcp": "doctor-report",
     "check.warning_flags": "native-gnu-warnings",
     "python.binding": "shared-python-ini",
+    "gen.python": "shared-python-ini",
     "dotnet.test": "shared-dotnet",
     "dotnet.trim": "shared-dotnet",
     "unit.refused.field1": "native-gnu-warnings",

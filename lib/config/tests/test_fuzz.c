@@ -907,10 +907,14 @@ static void feed_contract(const blob* v) {
     } else if (!contract_both(&ds)) {
         n = cf_schema_write(&ds, "fuzz", CF_TRUE, back, sizeof back, &err);
         if (n > 0u && n < sizeof back) {
-            check(cf_defset_schema(&again, back, n, "back", &err),
-                  "a written contract is read");
-            check(cf_defset_count(&again) == cf_defset_count(&ds),
-                  "with each definition");
+            if (cf_defset_schema(&again, back, n, "back", &err)) {
+                check(cf_defset_count(&again) == cf_defset_count(&ds),
+                      "a written contract is read with each definition");
+            } else {
+                /* A schema nests twice for each segment of a key. */
+                check(strstr(err.message, "nesting is too deep") != NULL,
+                      "a written contract is read");
+            }
         }
     }
     cf_arena_free(ar);

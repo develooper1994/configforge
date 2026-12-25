@@ -106,7 +106,7 @@ YAML's aliases are bounded on their own, in `yaml.c`, so that a document of alia
 | `YAML_ALIAS_BYTES_FACTOR` | 64 | `lib/serialize/src/yaml.c` | bytes of scalar text an alias may replay per byte of the document |
 | `YAML_ALIAS_BYTES_FLOOR` | 1048576 (1 MiB) | `lib/serialize/src/yaml.c` | bytes, the floor of that rule |
 
-**The depth rule.** The configuration layer counts the document as level one, so `CF_MAX_DEPTH` 32 allows 31 levels of tables and arrays inside it. `cf_build_limit("depth")` gives the build's limit. See [D-109](decisions/D-109.md) for each codec's nesting limit.
+**The depth rule.** The configuration layer counts the document as level one, so `CF_MAX_DEPTH` 32 allows 31 levels of tables and arrays inside it. A contract's JSON Schema nests twice for each segment of a key, so at 32 one whose keys have 15 segments or fewer is read back. `cf_build_limit("depth")` gives the build's limit. See [D-109](decisions/D-109.md) for each codec's nesting limit.
 
 <!-- limits:4:end -->
 
