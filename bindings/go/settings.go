@@ -67,7 +67,8 @@ func (e *Error) Is(target error) bool {
 // A field's key is its name in lower case with an underscore between words
 // (ServerPort is server_port), or the first part of its cf tag; "-" leaves
 // the field out. After it come min= and max=, oneof=a|b, format= with ipv4,
-// ipv6, hostname, uri, uuid, date or date-time for a text, secret, restart,
+// ipv6, hostname, uri, uuid, date or date-time for a text, step= for what a
+// whole number is a multiple of, unique for a slice with no value twice, secret, restart,
 // and optional for a field that may stay as it is. The default is the
 // default tag's, or the value the struct already has when that is not zero;
 // a field with neither is required, unless it is a pointer. The doc tag is
@@ -209,6 +210,7 @@ type field struct {
 	min, max string
 	oneof    []string
 	format   int   // a cf_text_format
+	step     int64 // or 0
 	tables   *plan // of a slice of structs, with keys from the element on
 }
 
@@ -376,13 +378,21 @@ func (f *field) option(options string) error {
 			if f.format <= 0 {
 				return argument(f.key, fmt.Sprintf("no format is called %q", value))
 			}
+		case name == "step" && given && (f.kind == kindInt || f.kind == kindUint):
+			n, err := strconv.ParseInt(value, 10, 64)
+			if err != nil || n < 1 {
+				return argument(f.key, fmt.Sprintf("its step is a number from 1, not %q", value))
+			}
+			f.step = n
+		case name == "unique" && !given && f.slice && f.tables == nil:
+			f.flags |= Unique
 		case name == "secret" && !given:
 			f.flags |= Sensitive
 		case name == "restart" && !given:
 			f.flags |= Restart
 		case name == "optional" && !given:
 			f.optional = true
-		case name == "min" || name == "max" || name == "oneof" || name == "format":
+		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique":
 			return argument(f.key, "its type has no "+name)
 		default:
 			return argument(f.key, fmt.Sprintf("the cf tag has no option %q", o))
@@ -648,6 +658,7 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 		C.cfgo_allowed(d, b.argv(f.oneof))
 	}
 	C.cfgo_format(d, C.int(f.format))
+	d.step = C.cf_i64(f.step)
 	switch {
 	case f.slice:
 		d.list_mode = C.CF_LIST_REPLACE

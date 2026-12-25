@@ -41,6 +41,9 @@ public enum DefineFlags : uint
     Transient = 1u << 3,
     /// <summary>A change takes a restart.</summary>
     Restart = 1u << 4,
+
+    /// <summary>Of a list: no value is in it twice.</summary>
+    Unique = 1u << 5,
 }
 
 /// <summary>A file source's flags.</summary>

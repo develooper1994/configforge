@@ -727,9 +727,9 @@ static void test_lists_definitions(void) {
     cf_field                   t[4];
 
     memcpy(&t[0], &all_lists[7], sizeof t[0]); /* the list of ports' */
-    no_table(t, 1, "a list, a rule, a variable or a format with no field before it");
+    no_table(t, 1, "says more of a field, and no field before it");
     memcpy(&t[0], &all_lists[8], sizeof t[0]); /* its rule */
-    no_table(t, 1, "a list, a rule, a variable or a format with no field before it");
+    no_table(t, 1, "says more of a field, and no field before it");
     memcpy(t, &all_lists[6], 3u * sizeof t[0]);
     memcpy(&t[3], &t[1], sizeof t[0]);
     no_table(t, 4, "two lists or two rules for one field");
@@ -998,7 +998,7 @@ static void test_tables_definitions(void) {
         cf_error_clear(&err);
     }
 #endif
-    no_table(rule, 2, "a list, a rule, a variable or a format with no field before it");
+    no_table(rule, 2, "says more of a field, and no field before it");
     t[0].text = (const char*)&none.fields;
     no_table(t, 1, "its table has no fields");
     t[0].text = NULL;
@@ -1044,7 +1044,7 @@ static void test_tables_definitions(void) {
     no_table(t, 1, "a field of its table has no key");
     table.fields = &in[1];
     table.count  = 1;
-    no_table(t, 1, "a list, a rule, a variable or a format with no field before it");
+    no_table(t, 1, "says more of a field, and no field before it");
 }
 
 int main(void) {

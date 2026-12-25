@@ -59,6 +59,7 @@ const (
 	Deprecated = uint(C.CF_DEPRECATED)
 	Transient  = uint(C.CF_TRANSIENT)
 	Restart    = uint(C.CF_RESTART)
+	Unique     = uint(C.CF_UNIQUE)
 )
 
 // What a configuration does with a key no definition names.

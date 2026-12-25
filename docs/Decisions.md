@@ -308,6 +308,7 @@ gets reopened every six months.
 | [D-286](decisions/D-286.md) | A sixth relation: at most one of several keys | amends D-211 | Built: [Y-64](plan/Done.md) |
 | [D-287](decisions/D-287.md) | An include may be absent, and may name each file of a directory | amends D-240 | Built: [Y-65](plan/Done.md) |
 | [D-288](decisions/D-288.md) | A text in a contract has a format, by the names of JSON Schema | adds to D-240 | Built: [Y-66](plan/Done.md) |
+| [D-289](decisions/D-289.md) | A schema names parts of itself; a step and a list without a value twice | adds to D-64 | Built: [Y-67](plan/Done.md) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

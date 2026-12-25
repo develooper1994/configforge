@@ -339,6 +339,11 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
                             "default is outside its own range");
     }
 #endif
+    if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': the default %I is not a multiple of %I", d->key,
+                            v->u.i, d->step);
+    }
     if ((d->type == CF_TYPE_TEXT) &&
         !cfi_text_format_holds(d->format, v->u.t.p, v->u.t.n)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
@@ -465,6 +470,14 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s': a format applies only to text", d->key);
         }
+    }
+    if ((d->step < 0) || ((d->step != 0) && (d->type != CF_TYPE_INT))) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': a step is of an int, and is 1 or more", d->key);
+    }
+    if (((d->flags & (unsigned)CF_UNIQUE) != 0u) && (d->list_mode == CF_LIST_NONE)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_UNIQUE is for a list", d->key);
     }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
@@ -715,8 +728,13 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
         for (i = 0; (d->list_mode != CF_LIST_NONE) && (i < ds->count); ++i) {
-            if (defset_under(ds->defs[i].key, strlen(ds->defs[i].key), d->key, klen) !=
-                CF_FALSE) {
+            const char* other = ds->defs[i].key;
+            size_t      same  = 0; /* most differ early, so no length is asked for */
+
+            while ((same < klen) && (other[same] == d->key[same])) {
+                ++same;
+            }
+            if ((same == klen) && (other[klen] == '.')) {
                 return cf_error_set(
                     err, CF_E_DEFINITION, d->key, NULL,
                     "a list owns its count and indexed member definitions");

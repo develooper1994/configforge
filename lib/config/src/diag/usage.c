@@ -148,12 +148,21 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
         cf_sink_puts(out, "..");
         put_value(out, &hi);
     }
+    if (d->step != 0) {
+        cf_value step;
+
+        cf_value_int(&step, d->step);
+        item(&u, "a multiple of ");
+        put_value(out, &step);
+    }
     if (d->format != CF_FORMAT_NONE) {
         item(&u, "format ");
         cf_sink_puts(out, cfi_text_format_name(d->format));
     }
     if (d->list_mode != CF_LIST_NONE) {
-        item(&u, "repeatable");
+        item(&u, ((d->flags & (unsigned)CF_UNIQUE) != 0u)
+                     ? "repeatable, each value once"
+                     : "repeatable");
     }
     if ((d->flags & CF_DEPRECATED) != 0u) {
         if (d->replaced_by != NULL) {

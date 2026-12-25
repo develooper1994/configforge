@@ -114,7 +114,7 @@ int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
    or NULL, `text` the schema file's bytes. Written into `out`, measured
    or written as every sink is. 0, or 2 with `gen: '%s' has a value the
    contract JSON cannot hold` on stderr for a definition with a flag no
-   name is known for (a bit above CF_RESTART), or a value of a type a
+   name is known for (a bit above CF_UNIQUE), or a value of a type a
    definition cannot have. */
 int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
                       const char* text, size_t n, cf_sink* out);

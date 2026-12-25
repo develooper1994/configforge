@@ -48,7 +48,9 @@
  * An entry CF_FIELD_ENV(settings, "PORT") behind a field names an environment
  * variable that gives it too, by its whole name (2.8, D-285); there can be more
  * than one, and the first that is set wins. CF_FIELD_FORMAT(settings,
- * CF_FORMAT_URI) behind a text says what it has to be (2.8, D-288).
+ * CF_FORMAT_URI) behind a text says what it has to be (2.8, D-288), and
+ * CF_FIELD_STEP(settings, 512) behind a whole number what it is a multiple of
+ * (2.8, D-289).
  *
  * And one entry is a list of structs, each filled from a table of its own (2.8,
  * D-277); a build without CF_WITH_MEMBERS refuses it.
@@ -96,8 +98,10 @@ typedef enum cf_field_kind {
                                is the address of a cf_field_table         */
     CF_FIELD_KIND_ENV,      /* (2.8) the variable `text` also gives the field
                                before                                     */
-    CF_FIELD_KIND_FORMAT    /* (2.8) the field before is a text of the format
+    CF_FIELD_KIND_FORMAT,   /* (2.8) the field before is a text of the format
                                `dflt`, a cf_text_format                   */
+    CF_FIELD_KIND_STEP      /* (2.8) and a whole number that is a multiple of
+                               `dflt`                                     */
 } cf_field_kind;
 
 /* One key and the member it fills; made by the macros below, whose order of
@@ -257,6 +261,11 @@ typedef struct cf_field_table {
    cf_text_format: CF_FORMAT_IPV4. */
 #define CF_FIELD_FORMAT(S, format)                                                     \
     { NULL, CF_FIELD_KIND_FORMAT, 0u, 0u, 0u, NULL, (cf_i64)(format), 0, 0, NULL,      \
+      NULL CF_FIELD_NO_REAL_ }
+/* The whole number before this entry, or each of a list of them, is a multiple of
+   `n`, which is 1 or more. */
+#define CF_FIELD_STEP(S, n)                                                            \
+    { NULL, CF_FIELD_KIND_STEP, 0u, 0u, 0u, NULL, (cf_i64)(n), 0, 0, NULL,             \
       NULL CF_FIELD_NO_REAL_ }
 /* The array `m` of structs, `n` of which there are, from the list of tables
    `key`; `table` is a cf_field_table that is a constant. An element has its

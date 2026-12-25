@@ -73,6 +73,8 @@ pub mod flag {
     pub const TRANSIENT: u32 = super::sys::CF_TRANSIENT;
     /// Cannot change while the program runs; see [`Live`](crate::Live).
     pub const RESTART: u32 = super::sys::CF_RESTART;
+    /// Of a list: no value is in it twice.
+    pub const UNIQUE: u32 = super::sys::CF_UNIQUE;
 }
 
 /// A file or directory that may be absent.
@@ -395,6 +397,7 @@ pub struct Def {
     default: Option<DefValue>,
     allowed: Vec<String>,
     format: Option<TextFormat>,
+    step: i64,
     policy: Vec<String>,
     replaced_by: Option<String>,
     range: Option<(i64, i64)>,
@@ -530,6 +533,7 @@ impl Def {
             default: None,
             allowed: Vec::new(),
             format: None,
+            step: 0,
             policy: Vec::new(),
             replaced_by: None,
             range: None,
@@ -645,6 +649,20 @@ impl Def {
     /// ```
     pub fn format(mut self, format: TextFormat) -> Def {
         self.format = Some(format);
+        self
+    }
+    /// What an integer, or each of a list of them, is a multiple of, from 1 on.
+    ///
+    /// ```
+    /// use configforge::{Builder, Def};
+    /// let e = Builder::new()
+    ///     .define(Def::int("block").default_int(1000).step(512))
+    ///     .create()
+    ///     .unwrap_err();
+    /// assert!(e.message.contains("not a multiple of 512"));
+    /// ```
+    pub fn step(mut self, step: i64) -> Def {
+        self.step = step;
         self
     }
     /// The program's own rule, asked after the type, the range and the
@@ -1016,6 +1034,7 @@ impl Builder {
             if let Some(format) = def.format {
                 d.format = format as c_int;
             }
+            d.step = def.step;
             if !def.policy.is_empty() {
                 let items: Vec<&str> = def.policy.iter().map(|s| s.as_str()).collect();
                 d.policy = self.keep.list(&items);

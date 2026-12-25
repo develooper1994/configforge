@@ -39,7 +39,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **status**: open
 * **decided**:
   * D-289. `$ref` takes `#/$defs/<name>`, `#/definitions/<name>` and any JSON Pointer in the same document; another document is refused by name, since a contract opens no other file. The words beside it apply too, as in 2020-12, and one that says another thing than the part it names is refused.
-  * What is read is the part in the place of the reference. A reference to itself, by any way, is refused with its path: a contract of a tree has no end. 65,536 definitions from one document at most, so that references of references cannot make more.
+  * What is read is the part in the place of the reference. A reference to itself, by any way, is refused with its path: a contract of a tree has no end. 4 MiB brought by references from one document at most, so that references of references cannot make more.
   * `uniqueItems: true` is a flag of a list, `CF_UNIQUE`; the second of the two equal ones is named. `multipleOf` is `step` of an int, 1 and more; one of a real is refused, since 0.1 has no exact value.
   * Written by `cf_schema_write` as they are read; references are not written, for the definitions do not hold where they came from.
 * **files**: `lib/config/src/bridge/schema.c`, `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/validate.c`, `lib/cxx/`, `tests/unit/`; last the pages.

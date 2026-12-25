@@ -67,6 +67,14 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             return reason;
         }
     }
+    if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
+        *kind = CF_REFUSAL_STEP;
+        if (secret != CF_FALSE) {
+            return sealed(*kind, reason, rcap);
+        }
+        (void)cf_fmt(reason, rcap, "%I is not a multiple of %I", v->u.i, d->step);
+        return reason;
+    }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
         if (!(v->u.r >= d->rmin && v->u.r <= d->rmax)) { /* and NaN */
@@ -1508,6 +1516,107 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
     return CF_TRUE;
 }
 
+/* ------------------------------------------------------------------ *
+ * CF_UNIQUE (D-289)
+ * ------------------------------------------------------------------ */
+
+/* The number at the end of an element's key; its length was held to the list's. */
+static size_t element_index(const cf_entry* e) {
+    size_t i = e->keylen;
+    size_t n = 0u;
+
+    while (e->key[i - 1u] != '.') {
+        --i;
+    }
+    for (; i < e->keylen; ++i) {
+        n = (n * 10u) + ((size_t)(unsigned char)e->key[i] - (size_t)'0');
+    }
+    return n;
+}
+
+/* Values in their order, and equal ones as they are in the list. */
+static cf_bool element_after(const cf_entry* a, const cf_entry* b) {
+    const int c = cf_value_cmp(&a->selected->value, &b->selected->value);
+
+    return ((c > 0) || ((c == 0) && (element_index(a) > element_index(b)))) ? CF_TRUE
+                                                                            : CF_FALSE;
+}
+
+/* A heap's element `at` down to its place, of `n`. */
+static void element_sift(const cf_entry** v, size_t at, size_t n) {
+    for (;;) {
+        size_t          child = (2u * at) + 1u;
+        const cf_entry* moved = v[at];
+
+        if (child >= n) {
+            return;
+        }
+        if (((child + 1u) < n) && element_after(v[child + 1u], v[child])) {
+            ++child;
+        }
+        if (!element_after(v[child], moved)) {
+            return;
+        }
+        v[at]    = v[child];
+        v[child] = moved;
+        at       = child;
+    }
+}
+
+/* That no value is twice in the `n` elements, whose entries are from `from` on: they
+   are sorted, so that a long list from outside takes no square of its length. */
+static cf_bool list_unique(const cf_keyspace* ks, const cf_def* d, size_t from,
+                           size_t n, cf_error* err) {
+    const size_t     len = strlen(d->key);
+    const cf_entry*  few[32];
+    const cf_entry** v      = few;
+    const cf_entry*  second = NULL;
+    const cf_entry*  first  = NULL;
+    size_t           have   = 0u;
+    size_t           i;
+
+    if (n > (sizeof few / sizeof few[0])) {
+        v = (n <= ((size_t)-1 / sizeof *v))
+                ? (const cf_entry**)cf_arena_alloc(ks->arena, n * sizeof *v)
+                : NULL;
+        if (v == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
+                                "no room to compare the elements of '%s'", d->key);
+        }
+    }
+    for (i = from; (i < cf_ks_count(ks)) && (have < n); ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+
+        if ((e->selected != NULL) && (e->keylen > (len + 1u)) && (e->key[len] == '.') &&
+            cf_is_digit((unsigned char)e->key[len + 1u])) {
+            v[have] = e;
+            ++have;
+        }
+    }
+    for (i = have / 2u; i > 0u; --i) {
+        element_sift(v, i - 1u, have);
+    }
+    for (i = have; i > 1u; --i) {
+        const cf_entry* last = v[0];
+
+        v[0]      = v[i - 1u];
+        v[i - 1u] = last;
+        element_sift(v, 0u, i - 1u);
+    }
+    for (i = 1u; i < have; ++i) {
+        if (cf_value_equal(&v[i - 1u]->selected->value, &v[i]->selected->value) &&
+            ((second == NULL) || (element_index(v[i]) < element_index(second)))) {
+            first  = v[i - 1u];
+            second = v[i];
+        }
+    }
+    return (second == NULL)
+               ? CF_TRUE
+               : cf_error_set(err, CF_E_VALIDATE, second->key, second->selected->at,
+                              "'%s' has the value of '%s', and a value is once in '%s'",
+                              second->key, first->key, d->key);
+}
+
 cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
                        cf_bool* default_used, cf_error* err) {
     size_t  i;
@@ -1548,7 +1657,9 @@ cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* c
                             "'%s': list count %I has only %zu selected elements",
                             d->key, count->selected->value.u.i, members);
     }
-    return CF_TRUE;
+    return (((d->flags & (unsigned)CF_UNIQUE) == 0u) || (members < 2u))
+               ? CF_TRUE
+               : list_unique(ks, d, cf_ks_lower_bound(ks, d->key, n), members, err);
 }
 
 static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,

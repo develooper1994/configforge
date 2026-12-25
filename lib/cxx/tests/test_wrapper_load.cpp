@@ -519,8 +519,32 @@ static void test_formats() {
     check(!b3.create(), "and a default");
 }
 
+struct Stepped {
+    int              block;
+    std::vector<int> sizes;
+};
+CF_FIELDS(Stepped, (block, 4096, cf::step(512)),
+          (sizes, cf::list(8), cf::step(8), cf::flags(CF_UNIQUE)))
+
+static bool stepped(const char* one, const char* two) {
+    std::string                 a(one), b(two);
+    char*                       env[] = {&a[0], &b[0], nullptr};
+    const cf::Contract<Stepped> contract;
+    cf::Builder                 from;
+    from.env("env", CF_RANK_ENV, "APP_", env).define(contract);
+    return bool(from.create());
+}
+
+static void test_steps() {
+    check(stepped("APP_BLOCK=1024", "APP_SIZES=8,16"), "multiples, each once");
+    check(!stepped("APP_BLOCK=1000", "APP_SIZES=8,16"), "no multiple");
+    check(!stepped("APP_BLOCK=1024", "APP_SIZES=8,12"), "one of the list is none");
+    check(!stepped("APP_BLOCK=1024", "APP_SIZES=8,16,8"), "one of the list twice");
+}
+
 int main() {
     test_defaults();
+    test_steps();
     test_formats();
     test_variables();
     test_values();

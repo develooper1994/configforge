@@ -77,6 +77,18 @@ class Format:
 
 
 @dataclasses.dataclass(frozen=True)
+class Step:
+    """``Annotated[int, Step(512)]``: what an int, or each of a list of them,
+    is a multiple of, from 1 on."""
+
+    by: int
+
+
+class Unique:
+    """``Annotated[list[str], Unique]``: no value is in the list twice."""
+
+
+@dataclasses.dataclass(frozen=True)
 class Check:
     """``Annotated[int, Check(even)]``: the program's own rule for a value,
     asked after the contract's and refused as they refuse, with the key and
@@ -141,6 +153,7 @@ class _Field:
     max: Any = None
     allowed: list[str] | None = None
     format: str | None = None
+    step: int | None = None
     doc: str | None = None
     unit: bool = False
     to_python: Callable[[Any], Any] | None = None
@@ -234,7 +247,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
         for e in extras:
-            if e is Secret or isinstance(e, (Secret, Check, Range, Format)):
+            if e in (Secret, Unique) or isinstance(
+                    e, (Secret, Unique, Check, Range, Format, Step)):
                 raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
         if spec and (spec.flags or spec.range is not None):
             raise TypeError(f"{where}: a section has no flags and no range; its fields have")
@@ -265,7 +279,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                     out.doc = e.text
                 elif isinstance(e, Range):
                     out.min, out.max = e.min, e.max
-                elif e is Secret or isinstance(e, (Secret, Check, Format)):
+                elif e in (Secret, Unique) or isinstance(
+                        e, (Secret, Unique, Check, Format, Step)):
                     raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
                                     "the dataclass's fields have")
             if out.flags & flag.SENSITIVE:
@@ -300,6 +315,16 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             if e.name not in n.TEXT_FORMATS[1:]:
                 raise TypeError(f"{where}: no format is called {e.name!r}")
             out.format = e.name
+        elif isinstance(e, Step):
+            if out.kind is not int or out.unit:
+                raise TypeError(f"{where}: a Step is for an int")
+            if e.by < 1:
+                raise TypeError(f"{where}: a Step is 1 or more")
+            out.step = e.by
+        elif e is Unique or isinstance(e, Unique):
+            if not out.is_list:
+                raise TypeError(f"{where}: Unique is for a list")
+            out.flags |= flag.UNIQUE
         elif isinstance(e, Check):
             out.checks.append(e.fn)
         elif e is Secret or isinstance(e, Secret):
@@ -348,11 +373,12 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                 raise TypeError(f"{cls.__name__}.{f.name}: a list's Range has both ends")
             builder.define_list(f.key, f.kind, default, flags=f.flags, min=lo or 0,
                                 max=hi or 0, allowed=f.allowed, doc=f.doc, _unit=unit,
-                                _ranged=lo is not None, _check=check, _format=f.format)
+                                _ranged=lo is not None, _check=check, _format=f.format,
+                                _step=f.step)
         else:
             default = text(f.default) if f.default is not None else None
             builder._define_scalar(f.key, f.kind, default, f.flags, lo, hi, f.allowed,
-                                   f.doc, unit, check, f.format)
+                                   f.doc, unit, check, f.format, f.step)
 
 
 def define(builder: Builder, cls: type[Any]) -> Builder:

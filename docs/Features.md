@@ -45,6 +45,8 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - A definition a key: type, range, allowed values, required, default ([Guide](Guide.md#3-a-contract))
 - Unknown keys refused, with "did you mean", and open prefixes for plugins ([Guide](Guide.md#3-a-contract))
 - The contract read from a JSON Schema and written as one ([Guide](Guide.md#3-a-contract), 1.2)
+- A schema of parts that it names with `$ref`, as pydantic writes it (**2.8**) ([Guide](Guide.md#3-a-contract))
+- A whole number in steps, and a list with no value twice (**2.8**) ([Guide](Guide.md#steps-and-lists-without-a-value-twice))
 - A schema's `pattern`: a text must match a regular expression, in bounded time ([Guide](Guide.md#3-a-contract), 2.3)
 - A text has a format: address, host name, URI, UUID or date (**2.8**) ([Guide](Guide.md#a-text-of-a-format))
 - Rules between keys ([Guide](Guide.md#rules-between-keys), 2.2); at most one of several keys (**2.8**)

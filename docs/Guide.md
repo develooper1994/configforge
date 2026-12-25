@@ -344,9 +344,42 @@ Each property is a key; its type, range, length, `enum`, `default`,
 makes it `CF_REQUIRED`, an array of scalars is a list, and
 `"additionalProperties": true` opens a prefix. It is the reverse of
 `cf_schema` (section 10), and what `cf_schema` writes reads back as the
-same contract. A keyword the library cannot enforce - `$ref`, `anyOf`,
-`patternProperties` and the rest - is refused by name and place, never
-dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
+same contract. A keyword the library cannot enforce - `patternProperties`,
+`$anchor`, an `anyOf` of two types and the rest - is refused by name and place,
+never dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
+
+A schema that pydantic or schemars 1 wrote is read too (2.8, D-289): `$ref` names a
+part of the same document, by `#/$defs/Server` or any other JSON Pointer, and what
+stands beside it adds to that part. `anyOf` of something and `null` is that thing,
+and may be absent. A part that leads to itself has no end as keys and is refused with
+the way it takes, and another document is not opened.
+
+### Steps, and lists without a value twice
+
+A whole number may have to be a multiple of another, and a list to have each value
+once (2.8, D-289):
+
+```c
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_INT, "disk.blocks");
+d.list_mode = CF_LIST_REPLACE;
+d.flags     = CF_UNIQUE;          /* 'disk.blocks.2' has the value of 'disk.blocks.0' */
+d.step      = 512;                /* 1000 is not a multiple of 512 */
+cf_builder_define(b, &d);
+```
+
+| | Step | Each value once |
+| --- | --- | --- |
+| A table of fields | `CF_FIELD_STEP(settings, 512)` behind the field | `CF_UNIQUE` among its flags |
+| `CF_FIELDS`, C++ | `cf::step(512)` | `cf::flags(CF_UNIQUE)` |
+| Python | `cf.Step(512)` | `cf.Unique` |
+| Go | `step=512` | `unique` |
+| .NET | `[Step(512)]` | `[Unique]` |
+| Rust | `Def::step(512)` | `flag::UNIQUE` |
+| JSON Schema | `"multipleOf": 512` | `"uniqueItems": true` |
+
+A step is of whole numbers only, for 0.1 has no exact value as a `double`.
 
 ### A text of a format
 

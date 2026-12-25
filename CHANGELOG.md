@@ -20,6 +20,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_def.format`: a text is an IPv4 or IPv6 address, a host name, a URI, a UUID, a date or a date-time, or refused; in every binding, and `format` of a schema (D-288)
 - `"$include" = "local.toml?"` reads a file that may be absent, `"$include" = "conf.d/*.toml"` each file that fits, in the order of their names; `$import` takes the `?` (D-287)
 - `cf_builder_env_name`: an environment variable of a chosen name, `PORT` or `DATABASE_URL`, gives a key beside the name made from the key; `x-env` in a schema, `CF_FIELD_ENV` in a table of fields, and a call in every binding (D-285)
+- A contract's JSON Schema names parts of itself with `$ref`, and `anyOf` of something and `null` is optional, so that the schemas pydantic and schemars write are read (D-289)
+- `cf_def.step` and `CF_UNIQUE`: a whole number is a multiple of another, and a list has no value twice; in every binding, and `multipleOf` and `uniqueItems` of a schema (D-289)
 - `CF_REL_AT_MOST_ONE`: of several keys one is given or none; in a JSON Schema a `not` of two keys (D-286)
 
 ### Changed

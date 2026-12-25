@@ -124,6 +124,9 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"min\": %I, \"max\": %I", d->imin, d->imax);
     }
+    if (d->step != 0) {
+        cf_sink_fmt(out, ", \"step\": %I", d->step);
+    }
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
         report_z_field(out, ", \"unit\": ", d->unit->name);
     }
@@ -871,6 +874,9 @@ static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"minimum\": %I, \"maximum\": %I", d->imin, d->imax);
     }
+    if (d->step != 0) {
+        cf_sink_fmt(out, ", \"multipleOf\": %I", d->step);
+    }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
         char lo[CF_F64_DIGITS], hi[CF_F64_DIGITS];
@@ -910,6 +916,9 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
         return;
     }
     cf_sink_puts(s->out, "{ \"type\": \"array\"");
+    if ((d->flags & CF_UNIQUE) != 0) {
+        cf_sink_puts(s->out, ", \"uniqueItems\": true");
+    }
     schema_annotations(s, d, md);
     cf_sink_puts(s->out, ", \"items\": ");
     item             = *d;

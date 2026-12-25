@@ -181,6 +181,35 @@ public class SettingsTests
         _ = Assert.Throws<ArgumentException>(() => With().Load<NoText>());
     }
 
+    public sealed class Steps
+    {
+        [Step(512)] public int Block { get; set; } = 4096;
+        [Step(8), Unique] public List<int> Sizes { get; set; } = [];
+    }
+
+    public sealed class NoStep
+    {
+        [Step(2)] public string Text { get; set; } = "";
+    }
+
+    [Theory]
+    [InlineData(1024, 16, null)]
+    [InlineData(1000, 16, "not a multiple of 512")]
+    [InlineData(1024, 12, "not a multiple of 8")]
+    [InlineData(1024, 8, "'sizes.1' has the value of 'sizes.0'")]
+    public void AStepAndNoValueTwice(int block, int last, string? says)
+    {
+        Builder b = With(("block", block), ("sizes.count", 2), ("sizes.0", 8), ("sizes.1", last));
+        if (says is null)
+        {
+            Assert.Equal(new[] { 8, last }, b.Load<Steps>().Sizes);
+            return;
+        }
+        ConfigForgeException e = Assert.Throws<ConfigForgeException>(() => b.Load<Steps>());
+        Assert.Contains(says, e.Message, StringComparison.Ordinal);
+        _ = Assert.Throws<ArgumentException>(() => With().Load<NoStep>());
+    }
+
     [Fact]
     public void ASecretIsNotShown()
     {

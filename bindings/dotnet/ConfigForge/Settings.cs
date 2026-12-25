@@ -74,6 +74,21 @@ public sealed class FormatAttribute(TextFormat format) : Attribute
     public TextFormat Format { get; } = format;
 }
 
+/// <summary>What a whole number, or each of a list of them, is a multiple of.</summary>
+/// <param name="by">1 or more.</param>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class StepAttribute(long by) : Attribute
+{
+    /// <summary>The step.</summary>
+    public long By { get; } = by;
+}
+
+/// <summary>A list has no value twice.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class UniqueAttribute : Attribute
+{
+}
+
 internal enum Kind
 {
     Bool,
@@ -333,6 +348,8 @@ internal sealed class Setting
     internal string? Description { get; init; }
     internal object[]? Allowed { get; init; }
     internal TextFormat? Format { get; init; }
+    internal long? Step { get; init; }
+    internal bool Unique { get; init; }
     internal object? Low { get; init; }
     internal object? High { get; init; }
     internal int MinLength { get; init; }
@@ -404,10 +421,12 @@ internal sealed class Setting
         d->Key = pins.Text(Key);
         d->Description = pins.Text(Description);
         d->Flags = (Required ? (uint)DefineFlags.Required : 0) | (Secret ? (uint)DefineFlags.Sensitive : 0) |
-                   (Restart ? (uint)DefineFlags.Restart : 0);
+                   (Restart ? (uint)DefineFlags.Restart : 0) |
+                   (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
         tail->MaxLength = (nuint)MaxLength;
         tail->Format = (int)(Format ?? 0);
+        tail->Step = Step ?? 0;
         if (Item.Kind == Kind.Duration)
         {
             tail->Unit = Native.cf_unit_duration_get();
@@ -692,6 +711,8 @@ internal sealed class Contract
             Description = Say<DescriptionAttribute>()?.Description,
             Allowed = Say<AllowedValuesAttribute>()?.Values.Where(v => v is not null).Cast<object>().ToArray(),
             Format = Say<FormatAttribute>()?.Format,
+            Step = Say<StepAttribute>()?.By,
+            Unique = Say<UniqueAttribute>() is not null,
             Low = range?.Minimum,
             High = range?.Maximum,
             MinLength = text ? Say<StringLengthAttribute>()?.MinimumLength ?? Say<MinLengthAttribute>()?.Length ?? 0 : 0,
@@ -704,6 +725,10 @@ internal sealed class Contract
         if (m.Setting.Format is not null && item.NativeType != NativeValue.Text)
         {
             throw Wrong(key, "only a text has a format");
+        }
+        if (m.Setting.Step is long step && (item.NativeType != NativeValue.Int || item.Kind == Kind.Duration || step < 1))
+        {
+            throw Wrong(key, "a step is of a whole number, and is 1 or more");
         }
         members.Add(m);
     }

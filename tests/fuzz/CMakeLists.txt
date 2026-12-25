@@ -114,6 +114,9 @@ endif()
 if(CF_WITH_LAZY AND CF_WITH_DOM)
   list(APPEND readers lazy)
 endif()
+if(CF_WITH_SCHEMA AND CF_WITH_JSON)
+  list(APPEND readers contract)
+endif()
 # Each reader's number is its place in the whole list, not in the list
 # this build has: with YAML out and XML in, counting would have given
 # XML the number libfuzzer.c reads as YAML's.
@@ -155,7 +158,8 @@ set(all_readers
     flatbuffers
     flatbuffers_schema
     capnp
-    capnp_schema)
+    capnp_schema
+    contract)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers

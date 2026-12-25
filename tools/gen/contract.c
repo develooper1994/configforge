@@ -175,9 +175,9 @@ int gen_check(int argc, char** argv) {
     /* Each file has a rank of its own, the later file one lower so that
        it still wins: a candidate holds its source's rank, and the report
        names the source by that rank, so two files at one rank would both
-       be named after the first (docs/plan/C-change-2.md, as
-       cf_builder_app_files does). The builder refuses a 17th source, so
-       the ranks run from CF_RANK_USER_FILE down to 5, above CF_RANK_CLI. */
+       be named after the first, as cf_builder_app_files has it. The builder refuses a
+       17th source, so the ranks run from CF_RANK_USER_FILE down to 5, above
+       CF_RANK_CLI. */
     rank = CF_RANK_USER_FILE;
     for (i = 0; i < argc; ++i) {
         const char* arg = argv[i];
@@ -326,11 +326,9 @@ static void c_flags(FILE* out, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "CF_REQUIRED"},
-                 {CF_SENSITIVE, "CF_SENSITIVE"},
-                 {CF_DEPRECATED, "CF_DEPRECATED"},
-                 {CF_TRANSIENT, "CF_TRANSIENT"},
-                 {CF_RESTART, "CF_RESTART"}};
+    } names[] = {{CF_REQUIRED, "CF_REQUIRED"},     {CF_SENSITIVE, "CF_SENSITIVE"},
+                 {CF_DEPRECATED, "CF_DEPRECATED"}, {CF_TRANSIENT, "CF_TRANSIENT"},
+                 {CF_RESTART, "CF_RESTART"},       {CF_UNIQUE, "CF_UNIQUE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -526,6 +524,11 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
         c_i64(out, d->imin);
         fputs(";\n    d.imax = ", out);
         c_i64(out, d->imax);
+        fputs(";\n", out);
+    }
+    if (d->step != 0) {
+        fputs("    d.step = ", out);
+        c_i64(out, d->step);
         fputs(";\n", out);
     }
     if (d->unit == cf_unit_duration_get()) {
@@ -2915,11 +2918,9 @@ static void py_flags(FILE* out, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "REQUIRED"},
-                 {CF_SENSITIVE, "SENSITIVE"},
-                 {CF_DEPRECATED, "DEPRECATED"},
-                 {CF_TRANSIENT, "TRANSIENT"},
-                 {CF_RESTART, "RESTART"}};
+    } names[] = {{CF_REQUIRED, "REQUIRED"},     {CF_SENSITIVE, "SENSITIVE"},
+                 {CF_DEPRECATED, "DEPRECATED"}, {CF_TRANSIENT, "TRANSIENT"},
+                 {CF_RESTART, "RESTART"},       {CF_UNIQUE, "UNIQUE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3288,11 +3289,9 @@ static void cj_flags(cf_sink* s, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "required"},
-                 {CF_SENSITIVE, "sensitive"},
-                 {CF_DEPRECATED, "deprecated"},
-                 {CF_TRANSIENT, "transient"},
-                 {CF_RESTART, "restart"}};
+    } names[] = {{CF_REQUIRED, "required"},     {CF_SENSITIVE, "sensitive"},
+                 {CF_DEPRECATED, "deprecated"}, {CF_TRANSIENT, "transient"},
+                 {CF_RESTART, "restart"},       {CF_UNIQUE, "unique"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 
@@ -3423,6 +3422,14 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
     cj_member(s, 3, "max_length");
     cj_bound(s, d->max_len);
     cf_sink_puts(s, ",\n");
+    if (d->step != 0) {
+        cf_value step;
+
+        cf_value_int(&step, d->step);
+        cj_member(s, 3, "step");
+        (void)cj_value(s, &step);
+        cf_sink_puts(s, ",\n");
+    }
     if (d->format != CF_FORMAT_NONE) {
         cj_member(s, 3, "format");
         cj_string(s, cfi_text_format_name(d->format));

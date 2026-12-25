@@ -371,6 +371,7 @@ internal struct NativeDefTail
     internal IntPtr Check;
     internal IntPtr CheckUser;
     internal int Format;
+    internal long Step;
 }
 
 /// <summary>cf_iter, which the caller allocates.</summary>

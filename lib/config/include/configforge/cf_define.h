@@ -36,10 +36,13 @@ enum {
        reports the new one as waiting for a restart (cf_live.h). */
     CF_RESTART = 1u << 4,
 
+    /* Of a list: no value is in it twice (2.8, D-289). */
+    CF_UNIQUE = 1u << 5,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
-    CF_DEF_FLAGS =
-        CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT | CF_RESTART
+    CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
+                   CF_RESTART | CF_UNIQUE
 };
 
 typedef enum cf_on_invalid {
@@ -214,6 +217,10 @@ typedef struct cf_def {
     /* What a CF_TYPE_TEXT, or each element of a list of them, has to be (2.8,
        D-288). It is a check: the value stays the text that was written. */
     cf_text_format format;
+
+    /* A CF_TYPE_INT, or each element of a list of them, is a multiple of this, from
+       1 on; 0 is no such rule (2.8, D-289). */
+    cf_i64 step;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
@@ -408,11 +415,13 @@ CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* 
    and writeOnly (sensitive) its definition, "required" CF_REQUIRED, an array of scalars
    a list, and additionalProperties true an open prefix. An object's dependentRequired,
    `if` and `then`, `oneOf` of required names, x-configforge-atleast and an allOf of
-   these are relations between keys (D-211). A keyword this library does not read -
-   $ref, anyOf, pattern and the rest - is refused by name and place rather than dropped:
-   a constraint the program believes in and the library does not enforce is worse than
-   an error. Read by the JSON reader, so CF_E_CAPABILITY in a build without
-   CF_WITH_JSON. `name` is what errors call the text. (1.2) */
+   these are relations between keys (D-211). `$ref` names a part of the same document,
+   which is read in its place, and what is beside null in an anyOf is optional (2.8,
+   D-289). A keyword this library does not read - patternProperties, $anchor, another
+   anyOf and the rest - is refused by name and place rather than dropped: a constraint
+   the program believes in and the library does not enforce is worse than an error. Read
+   by the JSON reader, so CF_E_CAPABILITY in a build without CF_WITH_JSON. `name` is
+   what errors call the text. (1.2) */
 CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n,
                                              const char* name, cf_error* err);
 /* The same, from a file. (1.2) */

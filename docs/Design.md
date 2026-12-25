@@ -2066,7 +2066,7 @@ hundred lines of generator.
 | `description` | help text, shown in `explain()` |
 | `writeOnly` | sensitive |
 
-Unsupported keywords — `oneOf`, `allOf`, `$ref` across files, `patternProperties` — are
+Unsupported keywords — an `anyOf` of two types, `$ref` across files, `patternProperties` — are
 rejected with a message naming the keyword, never ignored. An honestly documented subset is
 worth more than a full implementation that silently drops constraints.
 

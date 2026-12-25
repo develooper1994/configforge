@@ -281,7 +281,7 @@ static void test_fields(void) {
     cf_config_free(c);
     b = cf_build(NULL);
     check(cf_fields_define(b, CF_FIELDS_OF(first)) == CF_FALSE,
-          "a variable with no field before it");
+          "says more of a field, and no field before it");
     cf_builder_abort(b);
 }
 

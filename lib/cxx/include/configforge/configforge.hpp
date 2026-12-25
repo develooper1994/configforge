@@ -1930,6 +1930,7 @@ inline LiveReader Live::reader() {
  *      cf::flags(CF_RESTART))
  *     (port, 8080, cf::env("PORT"))  the variable PORT gives it too
  *     (url, cf::format(CF_FORMAT_URI))  a text, or each of a list, of a format
+ *     (block, 4096, cf::step(512))  a multiple of 512, and so each of a list
  *
  * A member is a bool, an integer, a float or a double, a std::string, an
  * enumeration with CF_ENUM, a std::chrono::duration ("1m30s", or a number
@@ -2102,6 +2103,9 @@ struct doc_t {
 struct format_t {
     cf_text_format is;
 };
+struct step_t {
+    cf_i64 by;
+};
 struct own_t {
     int unused;
 };
@@ -2128,6 +2132,11 @@ constexpr detail::doc_t doc(const char* text) {
 /* What a text has to be: an address, a URI, a date (2.8, D-288). */
 constexpr detail::format_t format(cf_text_format is) {
     return detail::format_t{is};
+}
+/* What a whole number is a multiple of (2.8, D-289); of a duration, in its own unit.
+   A list whose values differ has cf::flags(CF_UNIQUE). */
+constexpr detail::step_t step(cf_i64 by) {
+    return detail::step_t{by};
 }
 
 namespace detail {
@@ -2771,11 +2780,12 @@ template <typename M> struct spec {
     int                      given;
     bool                     has;
     cf_text_format           written; /* cf::format */
+    cf_i64                   stride;  /* cf::step */
 
     template <typename... A>
     explicit spec(const M& m, const A&... a)
         : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false),
-          written(CF_FORMAT_NONE) {
+          written(CF_FORMAT_NONE), stride(0) {
         one::limit(range);
         const int each[] = {0, (say(a), 0)...};
         (void)each;
@@ -2798,6 +2808,12 @@ template <typename M> struct spec {
     }
     void say(const format_t& f) {
         written = f.is;
+    }
+    void say(const step_t& s) {
+        stride = s.by;
+        if (s.by < 1 && why.empty()) {
+            why = "a step is 1 or more";
+        }
     }
     void say(const among_t& a) {
         among = a.texts;
@@ -2925,6 +2941,7 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
     d.description = s.about;
     d.unit        = one::unit();
     d.format      = s.written;
+    d.step        = s.stride;
     if (!s.has && shape<M>::kind != OPTIONAL) {
         d.flags |= CF_REQUIRED;
     }

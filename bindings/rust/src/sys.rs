@@ -41,6 +41,7 @@ pub const CF_SENSITIVE: u32 = 1 << 1;
 pub const CF_DEPRECATED: u32 = 1 << 2;
 pub const CF_TRANSIENT: u32 = 1 << 3;
 pub const CF_RESTART: u32 = 1 << 4;
+pub const CF_UNIQUE: u32 = 1 << 5;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
@@ -190,7 +191,7 @@ pub struct cf_def {
     pub check: Option<cf_check_fn>,
     pub check_user: *mut c_void,
     pub format: c_int,
-    pub _pad: c_int,
+    pub step: i64,
 }
 
 pub type cf_check_fn =
@@ -305,7 +306,7 @@ macro_rules! whole {
 }
 whole!(
     cf_live_options: swapped_user *mut std::ffi::c_void,
-    cf_def: _pad c_int,
+    cf_def: step i64,
     cf_number_options: overflow c_int,
     cf_log_event: fingerprint u64
 );

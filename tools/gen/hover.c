@@ -187,6 +187,10 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
                  (d->imax != CF_I64_MAX) ? &hi : NULL, any, md);
         any = CF_TRUE;
     }
+    if (d->step != 0) {
+        cf_sink_fmt(o, "%sA multiple of %I.", any ? " " : "", d->step);
+        any = CF_TRUE;
+    }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
         cf_value lo, hi;
@@ -216,6 +220,10 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
     if (d->type == CF_TYPE_TEXT && d->max_len != 0) {
         cf_sink_fmt(o, "%sFrom %zu to %zu characters.", any ? " " : "", d->min_len,
                     d->max_len);
+        any = CF_TRUE;
+    }
+    if ((d->flags & CF_UNIQUE) != 0) {
+        cf_sink_puts(o, any ? " Each value once." : "Each value once.");
         any = CF_TRUE;
     }
     if ((d->flags & CF_SENSITIVE) != 0) {

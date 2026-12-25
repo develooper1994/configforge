@@ -65,6 +65,7 @@ set(CF_UNIT_TESTS
     test_diag
     test_relation
     test_env_names
+    test_schema_ref
     test_textformat
     test_schema
     test_yaml
@@ -209,6 +210,12 @@ target_compile_definitions(
   test_smile
   PRIVATE
     CF_TEST_SMILE_MANY="${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/fixtures/smile/many.smile")
+
+# A schema that pydantic wrote.
+target_compile_definitions(
+  test_schema_ref
+  PRIVATE
+    CF_TEST_PYDANTIC="${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/fixtures/schema/pydantic.json")
 
 # test_busy holds a store as another writer does, with a connection of its own.
 if(CF_WITH_SQLITE)

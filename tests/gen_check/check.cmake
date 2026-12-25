@@ -254,7 +254,7 @@ endif()
 # Two files set one key: the later file wins, and the report names that
 # file as the source of its candidate, not the first file it was given.
 # Each argument has a rank of its own, as cf_builder_app_files does it
-# (docs/plan/C-change-2.md: two sources at one rank are named alike).
+# (two sources at one rank are named alike).
 file(WRITE "${WORK}/first.toml" "[server]\nport = 8081\n")
 file(WRITE "${WORK}/second.toml" "[server]\nport = 8082\n")
 gen_run(origin 0 --schema "${SCHEMA}" --report - "${WORK}/first.toml" "${WORK}/second.toml")

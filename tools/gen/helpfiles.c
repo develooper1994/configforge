@@ -215,6 +215,13 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
         fputs("..", out);
         value(out, &hi, HELP_MAN);
     }
+    if (d->step != 0) {
+        cf_value step;
+
+        fact(out, &any, "A multiple of ");
+        cf_value_int(&step, d->step);
+        value(out, &step, HELP_MAN);
+    }
     if (d->format != CF_FORMAT_NONE) {
         const char* name = cfi_text_format_name(d->format);
 
@@ -222,7 +229,9 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
         roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
     }
     if (d->list_mode != CF_LIST_NONE) {
-        fact(out, &any, "Repeatable");
+        fact(out, &any,
+             (d->flags & CF_UNIQUE) != 0 ? "Repeatable, each value once"
+                                         : "Repeatable");
     }
     if ((d->flags & CF_DEPRECATED) != 0) {
         fact(out, &any, "Deprecated");

@@ -602,6 +602,40 @@ class Loading(unittest.TestCase):
             c.derive("d", {"port": "7"})
         self.assertEqual(c.derive("d", {"port": "3"})["port"], 3)
 
+    def test_step_and_unique(self):
+        @dataclasses.dataclass
+        class Steps:
+            block: Annotated[int, cf.Step(512)] = 4096
+            sizes: Annotated[list[int], cf.Step(8), cf.Unique] = \
+                dataclasses.field(default_factory=list)
+
+        def load(*argv):
+            return cf.load(Steps, app="cftest", argv=["cftest", *argv])
+
+        self.assertEqual(load("--block=1024", "--sizes=8", "--sizes=16"), Steps(1024, [8, 16]))
+        for argv, says in ((["--block=1000"], "1000 is not a multiple of 512"),
+                           (["--sizes=12"], "12 is not a multiple of 8"),
+                           (["--sizes=8", "--sizes=8"], "'sizes.1' has the value of 'sizes.0'")):
+            with self.assertRaisesRegex(cf.Error, says):
+                load(*argv)
+
+        @dataclasses.dataclass
+        class Text:
+            a: Annotated[str, cf.Step(2)] = ""
+
+        @dataclasses.dataclass
+        class Zero:
+            a: Annotated[int, cf.Step(0)] = 0
+
+        @dataclasses.dataclass
+        class One:
+            a: Annotated[int, cf.Unique] = 0
+
+        for of, says in ((Text, "a Step is for an int"), (Zero, "1 or more"),
+                         (One, "Unique is for a list")):
+            with self.assertRaisesRegex(TypeError, says):
+                cf.load(of, app="cftest", argv=["cftest"])
+
     def test_format(self):
         s = cf.load(Formats, app="cftest", argv=["cftest", "--peers=10.0.0.1"])
         self.assertEqual(s, Formats(peers=["10.0.0.1"]))

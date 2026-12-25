@@ -353,6 +353,7 @@ class cf_def(Structure):
         ("migrate_from_user", c_void_p),
         ("check", c_void_p), ("check_user", c_void_p),
         ("format", c_int),
+        ("step", c_int64),
     ]
 
 
