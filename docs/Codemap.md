@@ -285,34 +285,35 @@
 - cf_zstd_packer 455-468
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
-- enum cf_on_invalid 55-63
-- enum cf_list_mode 65-69
-- typedef cf_migrate_fn 80
-- typedef cf_check_fn 90
-- enum cf_text_format 103-112
-- struct cf_def 114-231
-- #define cf_def_init 241
-- #define CF_MAX_OPEN_PREFIXES 255
-- #define CF_EXPAND_MAX 265
-- #define CF_EXPAND_TOTAL_MAX 275
-- #define CF_PATTERN_STEPS 279
-- enum cf_relation 283-290
-- struct cf_rel 301-311
-- struct cf_env_name 315-320
-- struct cf_defset 322-381
-- #define CFI_DIGEST_MAX 471
-- #define CFI_FP_TEXT_MAX 472
-- struct cf_fp_state 473-478
-- enum cf_fp_kind 496-514
-- #define CF_RANGE_TEXT_MAX 546
-- struct cf_list_projection 589-593
-- struct cfi_lists 596-601
-- enum cf_unknown_policy 646-650
-- struct cf_apply_report 652-658
-- struct cf_rank_names 675-678
-- struct cfi_names 693-698
-- struct cfi_errors 701-708
-- #define CFI_DEFAULT_RANK 751
+- enum cf_on_invalid 60-68
+- enum cf_list_mode 70-74
+- typedef cf_migrate_fn 85
+- typedef cf_check_fn 95
+- enum cf_text_format 108-117
+- struct cf_def 119-236
+- #define cf_def_init 246
+- #define CF_MAX_OPEN_PREFIXES 260
+- #define CF_EXPAND_MAX 270
+- #define CF_EXPAND_TOTAL_MAX 280
+- #define CF_PATTERN_STEPS 284
+- enum cf_relation 288-295
+- struct cf_rel 306-316
+- struct cf_env_name 320-325
+- struct cf_argument 328-333
+- struct cf_defset 335-395
+- #define CFI_DIGEST_MAX 485
+- #define CFI_FP_TEXT_MAX 486
+- struct cf_fp_state 487-492
+- enum cf_fp_kind 510-528
+- #define CF_RANGE_TEXT_MAX 560
+- struct cf_list_projection 603-607
+- struct cfi_lists 610-615
+- enum cf_unknown_policy 660-664
+- struct cf_apply_report 666-672
+- struct cf_rank_names 689-692
+- struct cfi_names 707-712
+- struct cfi_errors 715-722
+- #define CFI_DEFAULT_RANK 769
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -328,57 +329,60 @@
 - struct cf_keysink 102-108
 - struct cf_listsink 127-134
 - struct cfi_env_turn 169-172
-- enum cf_cli_kind 210-217
-- struct cf_cli_spec 221-228
+- enum cf_cli_kind 212-219
+- struct cf_cli_spec 223-230
+- struct cfi_cli_arguments 249-252
 `lib/config/include/configforge/cf_explain.h`
 - #define CONFIGFORGE_CF_EXPLAIN_H 12
 - #define CF_MAX_SOURCES 24
 `lib/config/include/configforge/cf_fields.h`
-- #define CONFIGFORGE_CF_FIELDS_H 67
-- enum cf_field_kind 82-107
-- struct cf_field 111-129
-- struct cf_field_rule 134-137
-- struct cf_field_table 141-145
-- #define CF_FIELDS_OF 150
-- #define CF_FIELD_NO_REAL_ 156
-- #define CF_FIELD_NO_REAL_ 158
-- #define CF_FIELD_TYPE_ 165
-- #define CF_FIELD_CHECK_ 166
-- #define CF_FIELD_WHOLE_ 168
-- #define CF_FIELD_SIGNED_ 171
-- #define CF_FIELD_UNSIGNED_ 174
-- #define CF_FIELD_FLOATING_ 177
-- #define CF_FIELD_ARRAY_ 181
-- #define CF_FIELD_WHOLE_ 186
-- #define CF_FIELD_SIGNED_ 187
-- #define CF_FIELD_UNSIGNED_ 188
-- #define CF_FIELD_FLOATING_ 189
-- #define CF_FIELD_ARRAY_ 190
-- #define CF_FIELD_WHOLE_OF_ 192
-- #define CF_FIELD_BOOL_WITH 199
-- #define CF_FIELD_INT_WITH 202
-- #define CF_FIELD_UINT_WITH 205
-- #define CF_FIELD_DURATION_WITH 208
-- #define CF_FIELD_BYTES_WITH 211
-- #define CF_FIELD_TEXT_WITH 214
-- #define CF_FIELD_CHOICE_WITH 217
-- #define CF_FIELD_REAL_WITH 221
-- #define CF_FIELD_REAL 224
-- #define CF_FIELD_BOOL 228
-- #define CF_FIELD_INT 229
-- #define CF_FIELD_UINT 231
-- #define CF_FIELD_DURATION 233
-- #define CF_FIELD_BYTES 235
-- #define CF_FIELD_TEXT 237
-- #define CF_FIELD_CHOICE 240
-- #define CF_FIELD_LIST 249
-- #define CF_FIELD_RULE 255
-- #define CF_FIELD_ENV 259
-- #define CF_FIELD_FORMAT 264
-- #define CF_FIELD_STEP 269
-- #define CF_FIELD_TABLES_WITH 282
-- #define CF_FIELD_TABLES 287
-- #define CF_FIELD_NAME 290
+- #define CONFIGFORGE_CF_FIELDS_H 71
+- enum cf_field_kind 86-114
+- struct cf_field 118-136
+- struct cf_field_rule 141-144
+- struct cf_field_table 148-152
+- #define CF_FIELDS_OF 157
+- #define CF_FIELD_NO_REAL_ 163
+- #define CF_FIELD_NO_REAL_ 165
+- #define CF_FIELD_TYPE_ 172
+- #define CF_FIELD_CHECK_ 173
+- #define CF_FIELD_WHOLE_ 175
+- #define CF_FIELD_SIGNED_ 178
+- #define CF_FIELD_UNSIGNED_ 181
+- #define CF_FIELD_FLOATING_ 184
+- #define CF_FIELD_ARRAY_ 188
+- #define CF_FIELD_WHOLE_ 193
+- #define CF_FIELD_SIGNED_ 194
+- #define CF_FIELD_UNSIGNED_ 195
+- #define CF_FIELD_FLOATING_ 196
+- #define CF_FIELD_ARRAY_ 197
+- #define CF_FIELD_WHOLE_OF_ 199
+- #define CF_FIELD_BOOL_WITH 206
+- #define CF_FIELD_INT_WITH 209
+- #define CF_FIELD_UINT_WITH 212
+- #define CF_FIELD_DURATION_WITH 215
+- #define CF_FIELD_BYTES_WITH 218
+- #define CF_FIELD_TEXT_WITH 221
+- #define CF_FIELD_CHOICE_WITH 224
+- #define CF_FIELD_REAL_WITH 228
+- #define CF_FIELD_REAL 231
+- #define CF_FIELD_BOOL 235
+- #define CF_FIELD_INT 236
+- #define CF_FIELD_UINT 238
+- #define CF_FIELD_DURATION 240
+- #define CF_FIELD_BYTES 242
+- #define CF_FIELD_TEXT 244
+- #define CF_FIELD_CHOICE 247
+- #define CF_FIELD_LIST 256
+- #define CF_FIELD_RULE 262
+- #define CF_FIELD_ENV 266
+- #define CF_FIELD_ALIAS 270
+- #define CF_FIELD_ARGUMENT 275
+- #define CF_FIELD_FORMAT 280
+- #define CF_FIELD_STEP 285
+- #define CF_FIELD_TABLES_WITH 298
+- #define CF_FIELD_TABLES 303
+- #define CF_FIELD_NAME 306
 `lib/config/include/configforge/cf_flatten.h`
 - #define CONFIGFORGE_CF_FLATTEN_H 16
 - #define CF_FLATTEN_MAX_DEPTH 31
@@ -483,21 +487,21 @@
 - struct cf_pair 100-103
 - struct cf_source 110-130
 - struct cf_source_view 152-155
-- #define CF_COMPRESSED_SHIFT 312
-- #define CF_COMPRESSED_MASK 313
-- #define CF_COMPRESSED_AUTO 314
-- #define CF_COMPRESSED_NONE 315
-- #define CF_COMPRESSED_GZIP 316
-- #define CF_COMPRESSED_ZSTD 317
-- #define CF_FILE_SOURCE_FLAGS 320
-- #define CF_DROPIN_SOURCE_FLAGS 328
-- struct cfi_include_opts 365-383
-- typedef cfi_include 385
-- enum cf_app_platform 441-445
-- struct cf_app_place 446-450
-- #define CF_APP_PLACES_MAX 451
-- struct cfi_write_how 533-537
-- struct cfi_overrides_ghost 550-554
+- #define CF_COMPRESSED_SHIFT 313
+- #define CF_COMPRESSED_MASK 314
+- #define CF_COMPRESSED_AUTO 315
+- #define CF_COMPRESSED_NONE 316
+- #define CF_COMPRESSED_GZIP 317
+- #define CF_COMPRESSED_ZSTD 318
+- #define CF_FILE_SOURCE_FLAGS 321
+- #define CF_DROPIN_SOURCE_FLAGS 329
+- struct cfi_include_opts 366-384
+- typedef cfi_include 386
+- enum cf_app_platform 442-446
+- struct cf_app_place 447-451
+- #define CF_APP_PLACES_MAX 452
+- struct cfi_write_how 534-538
+- struct cfi_overrides_ghost 551-555
 `lib/config/include/configforge/cf_version.h`
 - #define CONFIGFORGE_CF_VERSION_H 24
 - #define CF_VERSION_MAJOR 32
@@ -520,47 +524,47 @@
 - struct cf_file_source_options 295-311
 - #define cf_file_source_options_init 322
 - #define CF_BUILDER_CODECS 412
-- struct cf_limit_options 599-603
-- cf_define_b_ 669-671
-- cf_define_i_ 672-674
-- cf_define_t_ 675-677
-- cf_define_r_ 679-681
-- #define CF_DEFINE_REAL_ 682
-- #define CF_DEFINE_REAL_ 684
-- #define CF_DEFINE 686
-- cf_define_tl_ 709-719
-- #define CF_C11_KEY_ 728
-- #define CF_C11_RANGE_ 731
-- #define CF_C11_LEN_ 737
-- #define CF_C11_DEFAULTED_ 744
-- #define CF_C11_CHECKED_ 747
-- #define CF_DEFINE_INT 754
-- #define CF_DEFINE_TEXT 759
-- typedef cf_error_handler 789
-- struct cf_error_options 793-801
-- enum cf_sizing 861-865
-- struct cf_sizing_options 867-872
-- #define CF_UNDERFLOW_ZERO 898
-- #define CF_UNDERFLOW_REFUSE 899
-- #define CF_NONFINITE_REFUSE 900
-- #define CF_NONFINITE_ACCEPT 901
-- #define CF_OVERFLOW_REFUSE 904
-- #define CF_OVERFLOW_TEXT 905
-- struct cf_number_options 911-918
-- cf_get_int_ 1036-1046
-- cf_get_long_ 1047-1057
-- cf_get_llong_ 1058-1065
-- cf_get_bool_ 1066-1073
-- cf_get_text_ 1074-1077
-- #define CF_GET_REAL_ 1079
-- #define CF_GET_REAL_ 1081
-- #define cf_get 1083
-- enum cf_misread_kind 1110-1113
-- enum cf_change 1175-1180
-- typedef cf_diff_fn 1187
-- struct cf_serve_options 1297-1301
-- #define CF_SERVE_OPTIONS_INIT 1304
-- typedef cf_watcher 1545
+- struct cf_limit_options 621-625
+- cf_define_b_ 691-693
+- cf_define_i_ 694-696
+- cf_define_t_ 697-699
+- cf_define_r_ 701-703
+- #define CF_DEFINE_REAL_ 704
+- #define CF_DEFINE_REAL_ 706
+- #define CF_DEFINE 708
+- cf_define_tl_ 731-741
+- #define CF_C11_KEY_ 750
+- #define CF_C11_RANGE_ 753
+- #define CF_C11_LEN_ 759
+- #define CF_C11_DEFAULTED_ 766
+- #define CF_C11_CHECKED_ 769
+- #define CF_DEFINE_INT 776
+- #define CF_DEFINE_TEXT 781
+- typedef cf_error_handler 811
+- struct cf_error_options 815-823
+- enum cf_sizing 883-887
+- struct cf_sizing_options 889-894
+- #define CF_UNDERFLOW_ZERO 920
+- #define CF_UNDERFLOW_REFUSE 921
+- #define CF_NONFINITE_REFUSE 922
+- #define CF_NONFINITE_ACCEPT 923
+- #define CF_OVERFLOW_REFUSE 926
+- #define CF_OVERFLOW_TEXT 927
+- struct cf_number_options 933-940
+- cf_get_int_ 1058-1068
+- cf_get_long_ 1069-1079
+- cf_get_llong_ 1080-1087
+- cf_get_bool_ 1088-1095
+- cf_get_text_ 1096-1099
+- #define CF_GET_REAL_ 1101
+- #define CF_GET_REAL_ 1103
+- #define cf_get 1105
+- enum cf_misread_kind 1132-1135
+- enum cf_change 1197-1202
+- typedef cf_diff_fn 1209
+- struct cf_serve_options 1319-1323
+- #define CF_SERVE_OPTIONS_INIT 1326
+- typedef cf_watcher 1567
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-49
 - typedef dir_name 62
@@ -990,65 +994,67 @@
 - sw_real 417-430
 - sw_texts 435-462
 - sw_only 465-484
-- sw_scalar 488-671
-- sw_value 674-706
-- sw_spend 725-733
-- sn_weight 736-761
-- sn_same 764-793
-- sw_copy 797-815
-- sn_append 818-826
-- sn_remove 829-845
-- sw_append_copy 847-855
-- sw_union 859-882
-- sw_add 886-928
-- sw_hex 931-944
-- sw_unescape 948-970
-- sw_token 974-1013
-- sw_target 1016-1068
-- sw_circle 1071-1091
-- sw_enter 1094-1131
-- sw_leave 1134-1136
-- sn_or_null 1139-1151
-- sn_type_or_null 1154-1162
-- sn_plain 1165-1180
-- sw_part_all 1186-1230
-- sw_part 1234-1297
-- sw_property_part 1301-1349
-- sw_defined 1355-1367
-- sw_env_names 1370-1394
-- sw_flag_required 1397-1399
-- sw_leaf 1403-1523
-- sw_required 1526-1539
-- struct sw_term 1551-1556
-- struct sw_terms 1558-1562
-- sw_key 1565-1587
-- sw_term_add 1589-1609
-- sw_want 1612-1624
-- sw_property 1627-1631
-- sw_term_list 1635-1710
-- sw_relate 1713-1726
-- sw_term_keys 1729-1744
-- sw_const 1747-1773
-- sw_const_fits 1778-1792
-- sw_term_all 1795-1815
-- sw_if 1818-1873
-- sw_dependent 1876-1916
-- sw_one_of 1919-1945
-- sw_not 1948-1963
-- sw_at_least 1966-1988
-- sw_relations 1992-2043
-- sw_maybe 2049-2100
-- sw_tables 2103-2112
-- sw_length 2117-2155
-- sw_member 2162-2197
-- sw_word 2199-2209
-- sw_names 2213-2265
-- sw_table_default 2268-2281
-- sw_object 2283-2432
-- cf_defset_schema 2434-2492
-- cf_defset_schema_file 2497-2517
-- cf_defset_schema 2521-2534
-- cf_defset_schema_file 2536-2538
+- sw_scalar 488-691
+- sw_value 694-726
+- sw_spend 745-753
+- sn_weight 756-781
+- sn_same 784-813
+- sw_copy 817-835
+- sn_append 838-846
+- sn_remove 849-865
+- sw_append_copy 867-875
+- sw_union 879-902
+- sw_add 906-948
+- sw_hex 951-964
+- sw_unescape 968-990
+- sw_token 994-1033
+- sw_target 1036-1088
+- sw_circle 1091-1111
+- sw_enter 1114-1151
+- sw_leave 1154-1156
+- sn_or_null 1159-1171
+- sn_type_or_null 1174-1182
+- sn_plain 1185-1200
+- sw_part_all 1206-1250
+- sw_part 1254-1317
+- sw_property_part 1321-1369
+- sw_defined 1375-1387
+- sw_refused 1390-1398
+- sw_env_names 1401-1419
+- sw_command 1423-1446
+- sw_flag_required 1449-1451
+- sw_leaf 1455-1577
+- sw_required 1580-1593
+- struct sw_term 1605-1610
+- struct sw_terms 1612-1616
+- sw_key 1619-1641
+- sw_term_add 1643-1663
+- sw_want 1666-1678
+- sw_property 1681-1685
+- sw_term_list 1689-1764
+- sw_relate 1767-1780
+- sw_term_keys 1783-1798
+- sw_const 1801-1827
+- sw_const_fits 1832-1846
+- sw_term_all 1849-1869
+- sw_if 1872-1927
+- sw_dependent 1930-1970
+- sw_one_of 1973-1999
+- sw_not 2002-2017
+- sw_at_least 2020-2042
+- sw_relations 2046-2097
+- sw_maybe 2103-2154
+- sw_tables 2157-2166
+- sw_length 2171-2209
+- sw_member 2216-2251
+- sw_word 2253-2263
+- sw_names 2267-2319
+- sw_table_default 2322-2335
+- sw_object 2337-2486
+- cf_defset_schema 2488-2546
+- cf_defset_schema_file 2551-2571
+- cf_defset_schema 2575-2588
+- cf_defset_schema_file 2590-2592
 `lib/config/src/bridge/secrets.c`
 - struct secrets_state 55-66
 - typedef secrets_name 70
@@ -1170,118 +1176,120 @@
 - cf_builder_relation 1642-1660
 - cf_builder_pattern_budget 1662-1668
 - cf_builder_open 1670-1681
-- cf_builder_env_name 1683-1694
-- cf_builder_limits 1696-1718
-- cf_builder_document_limits 1720-1728
-- cf_limit_options_init 1730-1736
-- cf_builder_schema 1738-1749
-- cf_builder_schema_file 1751-1762
-- cf_builder_define 1764-1775
-- cf_builder_bool 1777-1787
-- cf_builder_int 1789-1800
-- cf_builder_text 1802-1813
-- cf_builder_real 1816-1827
-- key_infer 1832-1846
-- key_bound 1849-1869
-- cf_builder_key 1871-1918
-- cf_builder_unknown 1920-1924
-- cf_builder_on_invalid 1926-1934
-- cf_builder_track_reads 1936-1940
-- cf_number_options_init 1942-1951
-- cf_builder_numbers 1953-1996
-- cf_builder_track_misreads 1998-2002
-- cf_builder_digest_key 2004-2029
-- builder_two_digests 2031-2038
-- cf_builder_fingerprint 2040-2057
-- digest_name_valid 2060-2079
-- cf_builder_digest_fn 2081-2120
-- config_ks_sizing 2126-2140
-- cf_sizing_options_init 2142-2149
-- cf_builder_sizing 2151-2191
-- cf_config_sizing 2193-2201
-- cf_error_options_init 2203-2210
-- cf_builder_errors 2214-2246
-- cf_builder_log 2248-2255
-- cfi_builder_expect_like 2257-2261
-- config_name_of 2264-2268
-- config_log 2272-2300
-- config_log_events 2306-2363
-- cf_builder_writable 2365-2381
-- cf_builder_write_wait 2383-2389
-- config_write_how 2393-2397
-- config_write_wait 2401-2410
-- config_stands_for 2419-2424
-- config_inherit_origins 2429-2452
-- create_failed 2457-2478
-- cf_memmem_ref 2481-2489
-- struct migrate_ctx 2492-2500
-- migrate_hook 2505-2573
-- config_split_order 2577-2617
-- config_rename_all 2621-2678
-- number_text_is 2683-2691
-- config_number_texts 2696-2733
-- cf_builder_create 2735-3147
-- cfi_builder_create_predicted 3149-3155
-- cfi_builder_open_run 3157-3161
-- cf_app 3163-3165
-- derive_ghost 3179-3235
-- derive_onto 3237-3383
-- cf_derive 3385-3405
-- cf_derive_in 3407-3414
-- cfi_config_allocator 3416-3418
-- cfi_config_keep_values 3420-3473
-- write_locked 3494-3506
-- write_authorized 3512-3621
-- write_local_keys 3627-3728
-- cf_write 3730-3783
-- cf_watch_count 3800-3802
-- cf_watch_path 3804-3809
-- cf_changed 3811-3830
-- cf_watcher_open 3834-3853
-- cf_watcher_fd 3855-3857
-- cf_watcher_handle 3859-3861
-- cf_watcher_drain 3863-3865
-- cf_watcher_wait 3867-3869
-- cf_watcher_close 3871-3873
-- cf_config_ref 3875-3879
-- cf_config_free 3881-3892
-- misread_judge 3900-3920
-- lookup_as 3924-3946
-- cf_get_bool 3948-3951
-- cf_get_int 3953-3956
-- cf_get_text 3958-3961
-- cf_get_text_n 3963-3977
-- cf_get_number_text 3979-4011
-- cf_get_real 4014-4017
-- try_of 4020-4032
-- cf_try_bool 4034-4041
-- cf_try_int 4043-4050
-- cf_try_text 4052-4065
-- cf_try_real 4068-4075
-- cf_type_of 4078-4081
-- cf_has 4083-4085
-- cf_tracks_misreads 4087-4089
-- cf_misreads 4091-4093
-- cf_misread_at 4095-4119
-- cf_tracks_reads 4121-4123
-- cf_was_read 4125-4135
-- cf_read_count 4137-4150
-- cf_explain 4156-4184
-- cf_where 4186-4201
-- cf_inspect 4203-4211
-- cf_schema 4213-4225
-- cf_digest 4227-4229
-- cf_fingerprint 4231-4234
-- cf_fingerprint_format 4236-4238
-- cf_fingerprint_text 4240-4243
-- cf_count 4245-4247
-- cf_apply_stats 4249-4251
-- cf_sources 4253-4255
-- cf_defs 4257-4259
-- cf_explain_json 4261-4271
-- cf_report 4273-4302
-- cf_keys 4304-4306
-- cf_log_level_name 4308-4320
+- cf_builder_alias 1683-1694
+- cf_builder_argument 1696-1707
+- cf_builder_env_name 1709-1720
+- cf_builder_limits 1722-1744
+- cf_builder_document_limits 1746-1754
+- cf_limit_options_init 1756-1762
+- cf_builder_schema 1764-1775
+- cf_builder_schema_file 1777-1788
+- cf_builder_define 1790-1801
+- cf_builder_bool 1803-1813
+- cf_builder_int 1815-1826
+- cf_builder_text 1828-1839
+- cf_builder_real 1842-1853
+- key_infer 1858-1872
+- key_bound 1875-1895
+- cf_builder_key 1897-1944
+- cf_builder_unknown 1946-1950
+- cf_builder_on_invalid 1952-1960
+- cf_builder_track_reads 1962-1966
+- cf_number_options_init 1968-1977
+- cf_builder_numbers 1979-2022
+- cf_builder_track_misreads 2024-2028
+- cf_builder_digest_key 2030-2055
+- builder_two_digests 2057-2064
+- cf_builder_fingerprint 2066-2083
+- digest_name_valid 2086-2105
+- cf_builder_digest_fn 2107-2146
+- config_ks_sizing 2152-2166
+- cf_sizing_options_init 2168-2175
+- cf_builder_sizing 2177-2217
+- cf_config_sizing 2219-2227
+- cf_error_options_init 2229-2236
+- cf_builder_errors 2240-2272
+- cf_builder_log 2274-2281
+- cfi_builder_expect_like 2283-2287
+- config_name_of 2290-2294
+- config_log 2298-2326
+- config_log_events 2332-2389
+- cf_builder_writable 2391-2407
+- cf_builder_write_wait 2409-2415
+- config_write_how 2419-2423
+- config_write_wait 2427-2436
+- config_stands_for 2445-2450
+- config_inherit_origins 2455-2478
+- create_failed 2483-2504
+- cf_memmem_ref 2507-2515
+- struct migrate_ctx 2518-2526
+- migrate_hook 2531-2599
+- config_split_order 2603-2643
+- config_rename_all 2647-2704
+- number_text_is 2709-2717
+- config_number_texts 2722-2759
+- cf_builder_create 2761-3173
+- cfi_builder_create_predicted 3175-3181
+- cfi_builder_open_run 3183-3187
+- cf_app 3189-3191
+- derive_ghost 3205-3261
+- derive_onto 3263-3416
+- cf_derive 3418-3438
+- cf_derive_in 3440-3447
+- cfi_config_allocator 3449-3451
+- cfi_config_keep_values 3453-3506
+- write_locked 3527-3539
+- write_authorized 3545-3654
+- write_local_keys 3660-3761
+- cf_write 3763-3816
+- cf_watch_count 3833-3835
+- cf_watch_path 3837-3842
+- cf_changed 3844-3863
+- cf_watcher_open 3867-3886
+- cf_watcher_fd 3888-3890
+- cf_watcher_handle 3892-3894
+- cf_watcher_drain 3896-3898
+- cf_watcher_wait 3900-3902
+- cf_watcher_close 3904-3906
+- cf_config_ref 3908-3912
+- cf_config_free 3914-3925
+- misread_judge 3933-3953
+- lookup_as 3957-3979
+- cf_get_bool 3981-3984
+- cf_get_int 3986-3989
+- cf_get_text 3991-3994
+- cf_get_text_n 3996-4010
+- cf_get_number_text 4012-4044
+- cf_get_real 4047-4050
+- try_of 4053-4065
+- cf_try_bool 4067-4074
+- cf_try_int 4076-4083
+- cf_try_text 4085-4098
+- cf_try_real 4101-4108
+- cf_type_of 4111-4114
+- cf_has 4116-4118
+- cf_tracks_misreads 4120-4122
+- cf_misreads 4124-4126
+- cf_misread_at 4128-4152
+- cf_tracks_reads 4154-4156
+- cf_was_read 4158-4168
+- cf_read_count 4170-4183
+- cf_explain 4189-4217
+- cf_where 4219-4234
+- cf_inspect 4236-4244
+- cf_schema 4246-4258
+- cf_digest 4260-4262
+- cf_fingerprint 4264-4267
+- cf_fingerprint_format 4269-4271
+- cf_fingerprint_text 4273-4276
+- cf_count 4278-4280
+- cf_apply_stats 4282-4284
+- cf_sources 4286-4288
+- cf_defs 4290-4292
+- cf_explain_json 4294-4304
+- cf_report 4306-4335
+- cf_keys 4337-4339
+- cf_log_level_name 4341-4353
 `lib/config/src/core/define.c`
 - cf_def_init_sized 32-44
 - cf_defset_init 46-66
@@ -1303,61 +1311,65 @@
 - cf_def_range_text 277-302
 - cfi_def_asked 305-315
 - def_check_default 317-364
-- def_check 367-568
-- defset_dup_list 572-597
-- defset_dup 599-609
-- defset_under 611-613
-- defset_project_list 615-652
-- cf_define 654-852
-- cfi_env_name_find 858-865
-- cfi_env_next 867-875
-- env_name_valid 877-885
-- cfi_defset_env_name 887-937
-- cf_def_bool 943-953
-- cf_def_int 955-970
-- cf_def_text 972-982
-- cf_def_real 985-1000
-- defset_open_room 1009-1030
-- cf_defset_open 1032-1073
-- open_over 1077-1083
-- open_over_tables 1086-1092
-- cf_defset_is_open 1094-1109
-- def_order 1111-1115
-- cfi_split_source 1119-1127
-- cfi_split_error 1129-1134
-- cf_defset_seal 1140-1151
-- defset_inherit_sensitive 1162-1205
-- cfi_defset_exact 1207-1242
-- defset_list_projection 1245-1267
-- cfi_defset_in_list 1270-1295
-- defset_projected 1299-1310
-- cf_defset_find 1312-1316
-- defset_near_cmp 1318-1323
-- cfi_defset_near 1325-1335
-- cf_defset_list 1337-1347
-- cf_defset_count 1349-1351
-- cf_defset_at 1353-1358
-- edit_distance 1376-1431
-- nearest_cutoff 1435-1444
-- members_as_defined 1448-1458
-- spelt_distance 1463-1492
-- cfi_defset_secrets 1494-1515
-- cfi_defset_nearest_secret 1517-1553
-- entry_secret_as 1555-1562
-- cfi_entry_secret 1564-1569
-- cf_defset_nearest 1571-1604
-- fp_mix 1617-1628
-- cf_fingerprint_seed 1630-1632
-- cf_fingerprint_step 1636-1644
-- fp_update 1649-1655
-- fp_sha_field 1657-1672
-- cf_fp_begin 1676-1686
-- cf_fp_entry 1689-1700
-- cf_fp_text 1705-1742
-- fp_walk 1745-1773
-- cf_defset_fingerprint 1775-1780
-- cf_defset_fingerprint_text 1782-1798
-- cfi_defset_fingerprint_store 1800-1815
+- def_check 367-574
+- defset_dup_list 578-603
+- defset_dup 605-615
+- defset_under 617-619
+- defset_project_list 621-658
+- cf_define 660-858
+- defset_own 866-874
+- defset_aliased 877-892
+- cfi_defset_alias 894-939
+- cfi_defset_argument 941-995
+- cfi_env_name_find 1001-1008
+- cfi_env_next 1010-1018
+- env_name_valid 1020-1028
+- cfi_defset_env_name 1030-1080
+- cf_def_bool 1086-1096
+- cf_def_int 1098-1113
+- cf_def_text 1115-1125
+- cf_def_real 1128-1143
+- defset_open_room 1152-1173
+- cf_defset_open 1175-1216
+- open_over 1220-1226
+- open_over_tables 1229-1235
+- cf_defset_is_open 1237-1252
+- def_order 1254-1258
+- cfi_split_source 1262-1270
+- cfi_split_error 1272-1277
+- cf_defset_seal 1283-1294
+- defset_inherit_sensitive 1305-1348
+- cfi_defset_exact 1350-1385
+- defset_list_projection 1388-1410
+- cfi_defset_in_list 1413-1438
+- defset_projected 1442-1453
+- cf_defset_find 1455-1459
+- defset_near_cmp 1461-1466
+- cfi_defset_near 1468-1478
+- cf_defset_list 1480-1490
+- cf_defset_count 1492-1494
+- cf_defset_at 1496-1501
+- edit_distance 1519-1574
+- nearest_cutoff 1578-1587
+- members_as_defined 1591-1601
+- spelt_distance 1606-1635
+- cfi_defset_secrets 1637-1658
+- cfi_defset_nearest_secret 1660-1696
+- entry_secret_as 1698-1705
+- cfi_entry_secret 1707-1712
+- cf_defset_nearest 1714-1747
+- fp_mix 1760-1771
+- cf_fingerprint_seed 1773-1775
+- cf_fingerprint_step 1779-1787
+- fp_update 1792-1798
+- fp_sha_field 1800-1815
+- cf_fp_begin 1819-1829
+- cf_fp_entry 1832-1843
+- cf_fp_text 1848-1885
+- fp_walk 1888-1916
+- cf_defset_fingerprint 1918-1923
+- cf_defset_fingerprint_text 1925-1941
+- cfi_defset_fingerprint_store 1943-1958
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -1384,45 +1396,45 @@
 - field_text 89-104
 - field_choice 106-123
 - field_real 126-138
-- field_def 142-201
-- fields_known 205-212
-- field_at 215-224
-- struct field_extra 227-239
-- field_more_list 241-264
-- field_more_rule 266-278
-- field_more_format 280-290
-- field_says_more 293-299
-- field_more 302-344
-- field_def_list 347-360
-- field_inside 363-367
-- field_on_top 370-377
-- field_is_map 380-384
-- field_map_over 387-391
-- field_in_table 394-416
-- field_tables 419-480
-- fields_refuse 483-490
-- fields_define_one 492-512
-- field_key 515-520
-- fields_define_tables 524-567
-- field_under 571-580
-- cf_fields_define 582-585
-- cf_fields_define_under 587-624
-- field_refused 628-638
-- field_put 642-655
-- field_get_text 658-693
-- field_get_real 696-720
-- field_get 725-757
-- field_too_many 761-776
-- field_key_long 778-781
-- field_get_list 785-814
-- field_get_one 817-823
-- field_get_element 827-858
-- field_get_map 861-902
-- field_get_tables 905-932
-- fields_get 935-969
-- cf_fields_read 971-974
-- cf_fields_read_under 976-989
-- cf_load 991-1009
+- field_def 142-203
+- fields_known 207-214
+- field_at 217-226
+- struct field_extra 229-241
+- field_more_list 243-266
+- field_more_rule 268-280
+- field_more_format 282-292
+- field_says_more 295-302
+- field_more 305-347
+- field_def_list 350-363
+- field_inside 366-370
+- field_on_top 373-380
+- field_is_map 383-387
+- field_map_over 390-394
+- field_in_table 397-420
+- field_tables 423-484
+- fields_refuse 487-494
+- fields_define_one 496-516
+- field_key 519-524
+- fields_define_tables 528-571
+- field_under 575-584
+- cf_fields_define 586-589
+- cf_fields_define_under 591-634
+- field_refused 638-648
+- field_put 652-665
+- field_get_text 668-703
+- field_get_real 706-730
+- field_get 735-767
+- field_too_many 771-786
+- field_key_long 788-791
+- field_get_list 795-824
+- field_get_one 827-833
+- field_get_element 837-868
+- field_get_map 871-912
+- field_get_tables 915-942
+- fields_get 945-979
+- cf_fields_read 981-984
+- cf_fields_read_under 986-999
+- cf_load 1001-1019
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41
@@ -1445,74 +1457,74 @@
 - cfi_ks_key_limit 156-159
 - cfi_ks_limits 161-166
 - refuse_text 169-177
-- cfi_ks_refuse 179-200
-- cfi_ks_refusal 202-204
-- cf_ks_arena 206-208
-- cf_ks_resize 213-232
-- cf_ks_grow 235-237
-- cfi_ks_expect 243-261
-- cfi_ks_expect_lines 277-304
-- ks_pack_strings 308-343
-- cf_ks_push 345-428
-- cf_ks_add 430-433
-- cfi_ks_add_array_count 435-439
-- cf_ks_add_text 441-461
-- cfi_ks_keep_numbers 463-472
-- cfi_ks_add_number 474-494
-- cf_ks_add_authored 496-500
-- cf_ks_add_default 502-506
-- cf_ks_remember_original 508-530
-- cf_ks_rename_impl 532-608
-- cf_ks_rename 610-613
-- cf_ks_rename_with 615-619
-- cf_ks_rename_list 621-624
-- cf_ks_add_candidate 626-658
-- cf_ks_add_resolved 660-664
-- cfi_ks_add_pinned 666-670
-- cf_ks_original_key 672-699
-- ks_rec_of 703-722
-- cfi_ks_number_text 724-736
-- cfi_ks_set_number_text 738-754
-- cf_ks_replay 756-797
-- cfi_ks_map_origins 799-809
-- ks_fail 814-822
-- cf_ks_append_list 824-909
-- cf_ks_reject 911-914
-- cand_cmp 932-959
-- cand_ordered 961-967
-- cand_merge 969-992
-- cand_buffer 994-996
-- cand_sort 1000-1022
-- cfi_ks_mark_order 1025-1031
-- cfi_ks_finish_order 1036-1081
-- cf_ks_candidate_count 1088-1090
-- cf_ks_resolve 1092-1194
-- cf_ks_infer_untyped 1198-1217
-- cf_ks_at_mut 1219-1224
-- cf_ks_reselect 1226-1250
-- cf_ks_is_sorted 1252-1265
-- cf_ks_lower_bound 1267-1285
-- cfi_near 1287-1316
-- ks_near_cmp 1318-1322
-- cfi_ks_near 1324-1333
-- cf_ks_find 1335-1357
-- cf_ks_get 1359-1365
-- cf_ks_count 1367-1369
-- cf_ks_at 1371-1376
-- fnv1a 1387-1399
-- ks_value_bytes 1403-1410
-- cf_ks_value_digest 1412-1418
-- cf_ks_digest_text 1422-1437
-- struct sip_state 1446-1451
-- sip_round 1453-1468
-- sip_word 1472-1483
-- cf_siphash24 1485-1519
-- ks_hex_digits 1523-1531
-- cf_ks_secret_digest_text 1533-1554
-- cfi_ks_digest_add 1556-1572
-- ks_digest 1578-1591
-- cf_ks_digest 1593-1595
-- cfi_ks_digest_except 1597-1599
+- cfi_ks_refuse 179-201
+- cfi_ks_refusal 203-205
+- cf_ks_arena 207-209
+- cf_ks_resize 214-233
+- cf_ks_grow 236-238
+- cfi_ks_expect 244-262
+- cfi_ks_expect_lines 278-305
+- ks_pack_strings 309-344
+- cf_ks_push 346-429
+- cf_ks_add 431-434
+- cfi_ks_add_array_count 436-440
+- cf_ks_add_text 442-462
+- cfi_ks_keep_numbers 464-473
+- cfi_ks_add_number 475-495
+- cf_ks_add_authored 497-501
+- cf_ks_add_default 503-507
+- cf_ks_remember_original 509-531
+- cf_ks_rename_impl 533-609
+- cf_ks_rename 611-614
+- cf_ks_rename_with 616-620
+- cf_ks_rename_list 622-625
+- cf_ks_add_candidate 627-659
+- cf_ks_add_resolved 661-665
+- cfi_ks_add_pinned 667-671
+- cf_ks_original_key 673-700
+- ks_rec_of 704-723
+- cfi_ks_number_text 725-737
+- cfi_ks_set_number_text 739-755
+- cf_ks_replay 757-798
+- cfi_ks_map_origins 800-810
+- ks_fail 815-823
+- cf_ks_append_list 825-910
+- cf_ks_reject 912-915
+- cand_cmp 933-960
+- cand_ordered 962-968
+- cand_merge 970-993
+- cand_buffer 995-997
+- cand_sort 1001-1023
+- cfi_ks_mark_order 1026-1032
+- cfi_ks_finish_order 1037-1082
+- cf_ks_candidate_count 1089-1091
+- cf_ks_resolve 1093-1195
+- cf_ks_infer_untyped 1199-1218
+- cf_ks_at_mut 1220-1225
+- cf_ks_reselect 1227-1251
+- cf_ks_is_sorted 1253-1266
+- cf_ks_lower_bound 1268-1286
+- cfi_near 1288-1317
+- ks_near_cmp 1319-1323
+- cfi_ks_near 1325-1334
+- cf_ks_find 1336-1358
+- cf_ks_get 1360-1366
+- cf_ks_count 1368-1370
+- cf_ks_at 1372-1377
+- fnv1a 1388-1400
+- ks_value_bytes 1404-1411
+- cf_ks_value_digest 1413-1419
+- cf_ks_digest_text 1423-1438
+- struct sip_state 1447-1452
+- sip_round 1454-1469
+- sip_word 1473-1484
+- cf_siphash24 1486-1520
+- ks_hex_digits 1524-1532
+- cf_ks_secret_digest_text 1534-1555
+- cfi_ks_digest_add 1557-1573
+- ks_digest 1579-1592
+- cf_ks_digest 1594-1596
+- cfi_ks_digest_except 1598-1600
 `lib/config/src/core/live.c`
 - cf_live_options_init 22-29
 - struct cf_live 33-96
@@ -1843,29 +1855,30 @@
 - schema_next 726-768
 - schema_tables 773-801
 - schema_indent 803-808
-- schema_annotations 813-860
-- schema_pattern 863-869
-- schema_scalar 871-914
-- schema_leaf 916-935
-- schema_length 938-954
-- schema_object 961-1105
-- schema_term 1110-1148
-- schema_relation 1152-1198
-- schema_write 1200-1251
-- cf_schema_write 1253-1256
-- cf_schema_write_hover 1258-1262
-- cf_schema_write 1266-1279
-- cf_schema_write_hover 1281-1286
-- cf_report_key_write 1288-1301
-- cf_report_write 1305-1309
-- cfi_report_reads 1311-1325
-- struct replay_state 1333-1338
-- replay_load 1347-1467
-- replay_load 1471-1480
-- replay_destroy 1484-1486
-- cf_source_replay_state_size 1491-1493
-- cf_source_replay 1495-1514
-- cf_source_replay_error 1516-1524
+- schema_command 814-839
+- schema_annotations 841-889
+- schema_pattern 892-898
+- schema_scalar 900-943
+- schema_leaf 945-964
+- schema_length 967-983
+- schema_object 990-1134
+- schema_term 1139-1177
+- schema_relation 1181-1227
+- schema_write 1229-1280
+- cf_schema_write 1282-1285
+- cf_schema_write_hover 1287-1291
+- cf_schema_write 1295-1308
+- cf_schema_write_hover 1310-1315
+- cf_report_key_write 1317-1330
+- cf_report_write 1334-1338
+- cfi_report_reads 1340-1354
+- struct replay_state 1362-1367
+- replay_load 1376-1496
+- replay_load 1500-1509
+- replay_destroy 1513-1515
+- cf_source_replay_state_size 1520-1522
+- cf_source_replay 1524-1543
+- cf_source_replay_error 1545-1553
 `lib/config/src/diag/serve.c`
 - enum srv_verdict 26-31
 - srv_wipe 34-40
@@ -1884,10 +1897,12 @@
 - put_value 42-54
 - put_range 56-63
 - put_key 66-76
-- put_flags 78-107
-- put_description 109-121
-- put_details 123-193
-- cf_usage 195-231
+- put_flags 78-111
+- put_arguments 114-127
+- put_argument 130-145
+- put_description 147-159
+- put_details 161-235
+- cf_usage 237-277
 `lib/config/src/sources/appfiles.c`
 - enum appf_kind 28-40
 - appf_lower 42-44
@@ -1910,12 +1925,18 @@
 - appf_env_profile 370-391
 - cfi_app_profile 393-415
 `lib/config/src/sources/cli.c`
-- cli_kind_of 27-36
-- cli_alias_of 38-63
-- cf_cli_load 65-90
-- cf_cli_destroy 92-94
-- cf_source_cli 99-112
-- cf_source_cli_defs 114-118
+- cli_kind_of 27-38
+- cli_alias_of 40-65
+- cli_argument_of 68-87
+- struct cli_count 90-94
+- struct cli_counts 96-102
+- cli_counts_text 104-139
+- cli_counts_typed 141-146
+- cli_counts_any 149-157
+- cf_cli_load 159-205
+- cf_cli_destroy 207-209
+- cf_source_cli 214-227
+- cf_source_cli_defs 229-233
 `lib/config/src/sources/compat.c`
 - cf_source_path 17-22
 - cf_environ 24-26
@@ -1948,13 +1969,22 @@
 - cli_classify 451-456
 - cli_alias 460-466
 - cli_is_option 468-470
-- cf_lex_cli 472-601
-- struct argv_build 607-612
-- argv_push 614-639
-- cf_cli_expand 641-732
-- cf_lex_dotenv 743-746
-- cfi_lex_dotenv 748-827
-- cf_lex_dotenv 831-839
+- struct cli_reading 473-481
+- cli_put 484-502
+- cli_next 506-520
+- cli_refuse 524-530
+- cli_is_bundle 534-547
+- cli_bundle 551-578
+- cli_key 582-606
+- cli_option 609-631
+- cf_lex_cli 633-636
+- cfi_lex_cli 638-682
+- struct argv_build 688-693
+- argv_push 695-720
+- cf_cli_expand 722-813
+- cf_lex_dotenv 824-827
+- cfi_lex_dotenv 829-908
+- cf_lex_dotenv 912-920
 `lib/config/src/sources/env.c`
 - cf_env_load 24-63
 - cf_env_value 65-82
@@ -5451,185 +5481,185 @@
 - c_i64 258-276
 - c_type 278-292
 - c_value 295-323
-- c_flags 325-352
-- c_list_decl 355-366
-- c_relation 369-384
-- c_lines 429-434
-- c_checks 439-466
-- gen_unit_comment 469-485
-- c_checked_key 490-501
-- c_define 504-608
-- gen_word_cmp 610-612
-- c_word 679-690
-- c_identifier 693-697
-- c_comment_name 702-714
-- gen_c_body 720-779
-- gen_has_reals 782-791
-- gen_need_reals 793-798
-- struct gen_lang 810-823
-- gen_c_file 826-850
-- gen_c_reserved_word 996-1005
-- gen_c_symbol 1007-1012
-- cxx_identifier 1016-1028
-- gen_reserved 1030-1034
-- gen_ident 1040-1070
-- gen_append 1072-1074
-- gen_mark 1078-1080
-- gen_past 1083-1087
-- gen_struct_name 1093-1124
-- struct cx_table 1127-1135
-- struct cx_list 1140-1154
-- enum gt_kind 1164-1181
-- struct gt_tree 1183-1186
-- gt_rs_raw 1189-1192
-- gt_field 1195-1215
-- gt_type 1218-1235
-- gt_add 1239-1288
-- gen_values 1291-1295
-- gt_values 1297-1299
-- gt_key 1303-1328
-- gt_required 1332-1334
-- gt_needed 1337-1348
-- gt_needs 1352-1361
-- gt_start 1364-1380
-- gt_said 1383-1386
-- gt_comment 1389-1393
-- struct cx_key 1395-1410
-- struct cx_model 1412-1422
-- cx_type 1424-1438
-- gen_by_key 1442-1458
-- gen_unread 1461-1468
-- cx_table_of 1471-1483
-- cx_dot 1487-1491
-- cx_list_of 1495-1536
-- cx_in_tree 1540-1566
-- cx_in_lists 1569-1608
-- struct cx_under 1611-1615
-- cx_under_cmp 1617-1626
-- cx_shape 1631-1690
-- cx_clash 1692-1696
-- struct gen_name 1699-1703
-- gen_name_cmp 1705-1718
-- gen_first_pair 1723-1740
-- gen_name_of 1743-1752
-- cx_said 1757-1771
-- cx_name 1773-1779
-- cx_fields 1783-1810
-- cx_distinct 1814-1864
-- cx_default 1867-1901
-- cx_upper 1903-1907
-- cx_member 1910-1928
-- cx_is_map 1930-1932
-- cx_list_member 1934-1939
-- cx_keys 1941-1961
-- struct cx_walk 1965-1968
-- cx_next 1971-1984
-- cx_field 1988-1998
-- cx_structs 2000-2041
-- cx_has_lists 2043-2052
-- cx_has_maps 2054-2063
-- cx_bind 2065-2104
-- cx_read_lists 2108-2209
-- cx_read_one 2212-2222
-- cx_read 2224-2253
-- cx_emit 2255-2304
-- cx_start 2309-2344
-- cx_finish 2346-2351
-- gen_cxx_file 2354-2364
-- rs_identifier 2388-2402
-- rs_string 2409-2432
-- gen_decimal 2436-2453
-- rs_i64 2456-2464
-- rs_type 2466-2480
-- rs_real 2485-2497
-- rs_value 2500-2520
-- rs_default 2523-2533
-- rs_list 2536-2545
-- struct rs_key 2550-2558
-- rs_shape 2560-2605
-- rs_said 2608-2615
-- rs_distinct 2619-2668
-- gen_slurp 2672-2699
-- gen_base 2703-2713
-- rs_keys 2716-2749
-- rs_vec 2752-2760
-- rs_map 2763-2771
-- rs_member 2774-2809
-- rs_tables 2812-2829
-- rs_struct 2831-2867
-- rs_emit 2869-2903
-- gen_rs_file 2906-2930
-- py_identifier 2955-2969
-- py_escape 2975-2996
-- py_string 2998-3002
-- py_schema 3006-3024
-- py_type 3026-3040
-- py_real 3044-3052
-- py_default 3056-3090
-- py_range 3093-3105
-- py_flags 3108-3134
-- py_arg 3138-3150
-- py_list 3154-3167
-- py_values 3170-3183
-- py_plain 3187-3211
-- py_tables 3214-3224
-- py_table 3228-3262
-- py_member 3265-3305
-- py_class 3309-3336
-- py_emit 3338-3380
-- gen_py_file 3383-3400
-- cj_member 3411-3420
-- cj_string 3422-3428
-- cj_text_list 3431-3447
-- cj_bound 3450-3459
-- cj_value 3463-3490
-- cj_flags 3492-3515
-- cj_range 3518-3536
-- cj_default 3538-3557
-- cj_list 3559-3575
-- cj_definition 3578-3670
-- cj_relations 3673-3697
-- gen_contract_json 3699-3746
-- gen_contract_bytes 3751-3773
-- gen_json_file 3776-3798
-- gen_any_name 3801-3804
-- gen_man_file 3808-3813
-- gen_find 3836-3845
-- gen_lang_name 3849-3863
-- gen_no_language 3867-3884
-- gen_load 3888-3900
-- gen_ended 3903-3917
-- gen_outside 3922-3976
-- gen_code 3980-4069
-- sd_stdin 4078-4112
-- sd_not_compiled 4114-4117
-- sd_codec 4121-4150
-- gen_read_keys 4152-4212
-- enum sd_shape 4220-4227
-- struct sd_key 4229-4239
-- enum sd_kind 4241-4245
-- struct sd_frame 4247-4262
-- struct sd_walk 4264-4275
-- sd_join 4278-4291
-- sd_name 4294-4304
-- sd_back 4306-4311
-- sd_type 4316-4338
-- sd_meet 4341-4367
-- sd_note 4371-4402
-- sd_begin 4404-4448
-- sd_begin_table 4450-4452
-- sd_begin_array 4454-4456
-- sd_scalar 4458-4492
-- sd_array_done 4495-4521
-- sd_end 4523-4536
-- sd_left_out 4538-4540
-- sd_under_left 4543-4550
-- sd_numbered 4554-4570
-- sd_define 4574-4616
-- sd_title 4619-4646
-- schema_usage 4648-4653
-- sd_write 4656-4688
-- gen_schema 4690-4772
+- c_flags 325-353
+- c_list_decl 356-367
+- c_relation 370-385
+- c_lines 430-435
+- c_checks 440-467
+- gen_unit_comment 470-486
+- c_checked_key 491-502
+- c_define 505-609
+- gen_word_cmp 611-613
+- c_word 680-691
+- c_identifier 694-698
+- c_comment_name 703-715
+- gen_c_body 721-786
+- gen_has_reals 789-798
+- gen_need_reals 800-805
+- struct gen_lang 817-830
+- gen_c_file 833-857
+- gen_c_reserved_word 1003-1012
+- gen_c_symbol 1014-1019
+- cxx_identifier 1023-1035
+- gen_reserved 1037-1041
+- gen_ident 1047-1077
+- gen_append 1079-1081
+- gen_mark 1085-1087
+- gen_past 1090-1094
+- gen_struct_name 1100-1131
+- struct cx_table 1134-1142
+- struct cx_list 1147-1161
+- enum gt_kind 1171-1188
+- struct gt_tree 1190-1193
+- gt_rs_raw 1196-1199
+- gt_field 1202-1222
+- gt_type 1225-1242
+- gt_add 1246-1295
+- gen_values 1298-1302
+- gt_values 1304-1306
+- gt_key 1310-1335
+- gt_required 1339-1341
+- gt_needed 1344-1355
+- gt_needs 1359-1368
+- gt_start 1371-1387
+- gt_said 1390-1393
+- gt_comment 1396-1400
+- struct cx_key 1402-1417
+- struct cx_model 1419-1429
+- cx_type 1431-1445
+- gen_by_key 1449-1465
+- gen_unread 1468-1475
+- cx_table_of 1478-1490
+- cx_dot 1494-1498
+- cx_list_of 1502-1543
+- cx_in_tree 1547-1573
+- cx_in_lists 1576-1615
+- struct cx_under 1618-1622
+- cx_under_cmp 1624-1633
+- cx_shape 1638-1697
+- cx_clash 1699-1703
+- struct gen_name 1706-1710
+- gen_name_cmp 1712-1725
+- gen_first_pair 1730-1747
+- gen_name_of 1750-1759
+- cx_said 1764-1778
+- cx_name 1780-1786
+- cx_fields 1790-1817
+- cx_distinct 1821-1871
+- cx_default 1874-1908
+- cx_upper 1910-1914
+- cx_member 1917-1935
+- cx_is_map 1937-1939
+- cx_list_member 1941-1946
+- cx_keys 1948-1968
+- struct cx_walk 1972-1975
+- cx_next 1978-1991
+- cx_field 1995-2005
+- cx_structs 2007-2048
+- cx_has_lists 2050-2059
+- cx_has_maps 2061-2070
+- cx_bind 2072-2111
+- cx_read_lists 2115-2216
+- cx_read_one 2219-2229
+- cx_read 2231-2260
+- cx_emit 2262-2311
+- cx_start 2316-2351
+- cx_finish 2353-2358
+- gen_cxx_file 2361-2371
+- rs_identifier 2395-2409
+- rs_string 2416-2439
+- gen_decimal 2443-2460
+- rs_i64 2463-2471
+- rs_type 2473-2487
+- rs_real 2492-2504
+- rs_value 2507-2527
+- rs_default 2530-2540
+- rs_list 2543-2552
+- struct rs_key 2557-2565
+- rs_shape 2567-2612
+- rs_said 2615-2622
+- rs_distinct 2626-2675
+- gen_slurp 2679-2706
+- gen_base 2710-2720
+- rs_keys 2723-2756
+- rs_vec 2759-2767
+- rs_map 2770-2778
+- rs_member 2781-2816
+- rs_tables 2819-2836
+- rs_struct 2838-2874
+- rs_emit 2876-2910
+- gen_rs_file 2913-2937
+- py_identifier 2962-2976
+- py_escape 2982-3003
+- py_string 3005-3009
+- py_schema 3013-3031
+- py_type 3033-3047
+- py_real 3051-3059
+- py_default 3063-3097
+- py_range 3100-3112
+- py_flags 3115-3142
+- py_arg 3146-3158
+- py_list 3162-3175
+- py_values 3178-3191
+- py_plain 3195-3219
+- py_tables 3222-3232
+- py_table 3236-3270
+- py_member 3273-3313
+- py_class 3317-3344
+- py_emit 3346-3388
+- gen_py_file 3391-3408
+- cj_member 3419-3428
+- cj_string 3430-3436
+- cj_text_list 3439-3455
+- cj_bound 3458-3467
+- cj_value 3471-3498
+- cj_flags 3500-3524
+- cj_range 3527-3545
+- cj_default 3547-3566
+- cj_list 3568-3584
+- cj_definition 3587-3691
+- cj_relations 3694-3718
+- gen_contract_json 3720-3767
+- gen_contract_bytes 3772-3794
+- gen_json_file 3797-3819
+- gen_any_name 3822-3825
+- gen_man_file 3829-3834
+- gen_find 3857-3866
+- gen_lang_name 3870-3884
+- gen_no_language 3888-3905
+- gen_load 3909-3921
+- gen_ended 3924-3938
+- gen_outside 3943-3997
+- gen_code 4001-4090
+- sd_stdin 4099-4133
+- sd_not_compiled 4135-4138
+- sd_codec 4142-4171
+- gen_read_keys 4173-4233
+- enum sd_shape 4241-4248
+- struct sd_key 4250-4260
+- enum sd_kind 4262-4266
+- struct sd_frame 4268-4283
+- struct sd_walk 4285-4296
+- sd_join 4299-4312
+- sd_name 4315-4325
+- sd_back 4327-4332
+- sd_type 4337-4359
+- sd_meet 4362-4388
+- sd_note 4392-4423
+- sd_begin 4425-4469
+- sd_begin_table 4471-4473
+- sd_begin_array 4475-4477
+- sd_scalar 4479-4513
+- sd_array_done 4516-4542
+- sd_end 4544-4557
+- sd_left_out 4559-4561
+- sd_under_left 4564-4571
+- sd_numbered 4575-4591
+- sd_define 4595-4637
+- sd_title 4640-4667
+- schema_usage 4669-4674
+- sd_write 4677-4709
+- gen_schema 4711-4793
 `tools/gen/diagnostics.c`
 - struct gen_diagnostic 15-22
 - diagnostics_tail 26-44

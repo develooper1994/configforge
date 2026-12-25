@@ -86,7 +86,9 @@ static void put_flags(cf_sink* out, const cf_def* d) {
     }
     cf_sink_puts(out, "--");
     put_key(out, d->key);
-    if (d->type != CF_TYPE_BOOL) {
+    if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
+        cf_sink_puts(out, "[=<int>]");
+    } else if (d->type != CF_TYPE_BOOL) {
         cf_sink_puts(out, " <");
         if ((d->allowed != NULL) && (d->allowed[0] != NULL)) {
             for (i = 0; d->allowed[i] != NULL; ++i) {
@@ -102,8 +104,44 @@ static void put_flags(cf_sink* out, const cf_def* d) {
         if (d->list_mode != CF_LIST_NONE) {
             cf_sink_puts(out, "...");
         }
+    } else {
+        /* a flag has no value to show */
     }
     cf_sink_putc(out, '\n');
+}
+
+/* The arguments of the first line: " <from> [<to>] [<files>...]" (D-295). */
+static void put_arguments(cf_sink* out, const cf_defset* ds) {
+    const cf_argument* a;
+
+    for (a = ds->arguments; a != NULL; a = a->next) {
+        const cf_def* d = cf_defset_find(ds, a->key, strlen(a->key));
+        const cf_bool must =
+            ((d != NULL) && ((d->flags & CF_REQUIRED) != 0u)) ? CF_TRUE : CF_FALSE;
+
+        cf_sink_puts(out, must ? " <" : " [<");
+        cf_sink_puts(out, a->key);
+        cf_sink_puts(out, a->rest ? ">..." : ">");
+        cf_sink_puts(out, must ? "" : "]");
+    }
+}
+
+/* Which argument gives the key, if one does. */
+static void put_argument(usage_items* u, const cf_defset* ds, const cf_def* d) {
+    const cf_argument* a = ds->arguments;
+    cf_i64             n = 1;
+
+    while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
+        a = a->next;
+        ++n;
+    }
+    if (a != NULL) {
+        cf_value turn;
+
+        cf_value_int(&turn, n);
+        item(u, a->rest ? "the arguments from " : "argument ");
+        put_value(u->out, &turn);
+    }
 }
 
 static void put_description(cf_sink* out, const char* text) {
@@ -164,6 +202,10 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
                      ? "repeatable, each value once"
                      : "repeatable");
     }
+    if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
+        item(&u, "counted");
+    }
+    put_argument(&u, ds, d);
     if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
         item(&u, "in a file, relative to it");
     }
@@ -212,7 +254,11 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     cf_sink_init(&out, buf, cap);
     cf_sink_puts(&out, "Usage: ");
     cf_sink_puts(&out, (program != NULL) ? program : "program");
-    cf_sink_puts(&out, " [options]\n");
+    cf_sink_puts(&out, " [options]");
+    if (ds != NULL) {
+        put_arguments(&out, ds);
+    }
+    cf_sink_puts(&out, "\n");
     if (n > 0u) {
         cf_sink_puts(&out, "\nOptions:\n");
     }

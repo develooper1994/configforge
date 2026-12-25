@@ -1361,6 +1361,21 @@ class Builder {
         return *this;
     }
 
+    /* One more option for `key`, "p" for -p, and the key that the next argument
+       without a dash gives (2.9, D-295). */
+    Builder& alias(const char* key, const char* name) {
+        if (b_) {
+            cf_builder_alias(b_, key, name);
+        }
+        return *this;
+    }
+    Builder& argument(const char* key) {
+        if (b_) {
+            cf_builder_argument(b_, key);
+        }
+        return *this;
+    }
+
     /* A key space the program cannot know in advance. */
     Builder& open(const char* prefix) {
         if (b_) {
@@ -1947,6 +1962,9 @@ inline LiveReader Live::reader() {
  *     (port, 8080, cf::key("listen"), cf::doc("The port to listen on"),
  *      cf::flags(CF_RESTART))
  *     (port, 8080, cf::env("PORT"))  the variable PORT gives it too
+ *     (port, 8080, cf::alias("p"))  and the option -p
+ *     (verbose, 0, cf::alias("v"), cf::counted)  -vvv is 3
+ *     (files, cf::argument)         the arguments without a dash
  *     (url, cf::format(CF_FORMAT_URI))  a text, or each of a list, of a format
  *     (block, 4096, cf::step(512))  a multiple of 512, and so each of a list
  *
@@ -2120,6 +2138,12 @@ struct key_t {
 struct env_t {
     const char* name;
 };
+struct alias_t {
+    const char* name;
+};
+struct argument_t {
+    int unused;
+};
 struct doc_t {
     const char* text;
 };
@@ -2137,6 +2161,10 @@ struct own_t {
 /* What a field says of its key beside its default. */
 constexpr detail::flags_t secret = {CF_SENSITIVE};
 constexpr detail::own_t   own    = {0};
+/* Of an int: -vvv is 3. And the next argument without a dash gives the member, or a
+   std::vector all that are left (2.9, D-295). */
+constexpr detail::flags_t    counted  = {CF_COUNTED};
+constexpr detail::argument_t argument = {0};
 
 constexpr detail::flags_t flags(unsigned bits) {
     return detail::flags_t{bits};
@@ -2148,6 +2176,10 @@ constexpr detail::key_t key(const char* name) {
    often as it has names; the first that is set wins. */
 constexpr detail::env_t env(const char* name) {
     return detail::env_t{name};
+}
+/* One more option for the member, without dashes: "p" is -p (2.9, D-295). */
+constexpr detail::alias_t alias(const char* name) {
+    return detail::alias_t{name};
 }
 constexpr detail::doc_t doc(const char* text) {
     return detail::doc_t{text};
@@ -2803,8 +2835,9 @@ template <typename M> struct spec {
 
     std::vector<stored>      dflt;
     std::vector<std::string> among;
-    std::vector<const char*> env; /* cf::env */
-    std::string              why; /* it cannot be a definition */
+    std::vector<const char*> env;     /* cf::env */
+    std::vector<const char*> options; /* cf::alias */
+    std::string              why;     /* it cannot be a definition */
     bounds                   range;
     const M*                 mine;  /* the member of a struct made by itself */
     const char*              named; /* cf::key */
@@ -2812,13 +2845,14 @@ template <typename M> struct spec {
     unsigned                 bits;
     int                      given;
     bool                     has;
+    bool                     word;    /* cf::argument */
     cf_text_format           written; /* cf::format */
     cf_i64                   stride;  /* cf::step */
 
     template <typename... A>
     explicit spec(const M& m, const A&... a)
         : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false),
-          written(CF_FORMAT_NONE), stride(0) {
+          word(false), written(CF_FORMAT_NONE), stride(0) {
         one::limit(range);
         const int each[] = {0, (say(a), 0)...};
         (void)each;
@@ -2838,6 +2872,12 @@ template <typename M> struct spec {
     }
     void say(const env_t& e) {
         env.push_back(e.name);
+    }
+    void say(const alias_t& a) {
+        options.push_back(a.name);
+    }
+    void say(const argument_t&) {
+        word = true;
     }
     void say(const format_t& f) {
         written = f.is;
@@ -2915,8 +2955,8 @@ template <typename M> struct spec {
     }
     void store_own(const M& m, kind_is<LIST>) {
         has = true;
-        for (const T i : m) {
-            store(i);
+        for (auto i = m.begin(); i != m.end(); ++i) {
+            store(*i);
         }
     }
     void store_own(const M& m, kind_is<MAP>) {
@@ -3027,6 +3067,12 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
     if (cf_builder_define(b, &d) != CF_FALSE) {
         for (const char* name : s.env) {
             cf_builder_env_name(b, whole.c_str(), name);
+        }
+        for (const char* name : s.options) {
+            cf_builder_alias(b, whole.c_str(), name);
+        }
+        if (s.word) {
+            cf_builder_argument(b, whole.c_str());
         }
     }
 }

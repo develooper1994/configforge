@@ -137,6 +137,7 @@ set(CF_UNIT_TESTS
     test_stream_file
     test_fold
     test_file_relative
+    test_command
     test_part)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.

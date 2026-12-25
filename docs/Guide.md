@@ -1685,6 +1685,49 @@ without the table has no keys, and a value or an array in its place is refused. 
 other languages: `filePart` (C++), `FilePart` (Go, .NET), `file_part` (Rust), and
 `file(..., part=, under=)` in Python.
 
+### Letters, counts and arguments
+
+`tool -vvx -p8080 in.txt out.txt` needs three things that a key's name does not say
+(2.9, D-295):
+
+```c
+cf_def d;
+
+cf_builder_int(b, "port", 80, 1, 65535, 0u);
+cf_builder_alias(b, "port", "p");        /* -p 80, -p80 and -p=80 */
+
+cf_def_init(&d, CF_TYPE_INT, "verbose");
+d.flags = CF_COUNTED;                    /* each time adds one: -vv is 2 */
+cf_builder_define(b, &d);
+cf_builder_alias(b, "verbose", "v");
+
+cf_builder_text(b, "from", NULL, CF_REQUIRED);
+cf_builder_text(b, "to", ".", 0u);
+cf_builder_argument(b, "from");          /* the first argument without a dash */
+cf_builder_argument(b, "to");            /* and the second */
+```
+
+Letters that take no value are one word, and the last of them may take one: `-vvxp 80`.
+`--verbose=5` sets the number and `--no-verbose` makes it 0. What is behind `--` is an
+argument also when it begins with a dash. A list as the last argument takes all that
+are left.
+
+A program that names no argument has the rest of the command line to itself, as
+before. With one named, an argument more than the program takes is refused, and
+`cf_usage` begins with `Usage: tool [options] <from> [<to>]`.
+
+In a struct they stand behind the field: `CF_FIELD_ALIAS(settings, "p")`,
+`CF_FIELD_ARGUMENT(settings)`, and `CF_COUNTED` among the flags. In the other languages:
+
+| | option | counted | argument |
+|---|---|---|---|
+| C++ | `cf::alias("p")` | `cf::counted` | `cf::argument` |
+| Python | `cf.Alias("p")` | `cf.Counted` | `cf.Argument` |
+| Go | `alias=p` | `counted` | `argument` |
+| .NET | `[Alias("p")]` | `[Counted]` | `[Argument]` |
+| Rust | `.alias("port", "p")` | `flag::COUNTED` | `.argument("from")` |
+| a schema | `"x-alias": ["p"]` | `"x-counted": true` | `"x-argument": 1` |
+
 ### A path relative to its file
 
 `data = "db"` in `/etc/myapp/app.toml` reads as a path beside that file, and a program

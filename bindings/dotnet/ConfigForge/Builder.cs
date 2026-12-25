@@ -47,6 +47,10 @@ public enum DefineFlags : uint
 
     /// <summary>A relative path in a file is relative to that file.</summary>
     FileRelative = 1u << 6,
+
+    /// <summary>Each time an int's option stands on the command line adds one:
+    /// <c>-vvv</c> is 3.</summary>
+    Counted = 1u << 7,
 }
 
 /// <summary>A file source's flags.</summary>
@@ -344,6 +348,26 @@ public sealed class Builder : IDisposable
     {
         using Config c = Define<T>().Create();
         return c.Read<T>();
+    }
+
+    /// <summary>One more option that gives <paramref name="key"/>, without its dashes:
+    /// <c>Alias("port", "p")</c> is <c>-p 80</c> and <c>-p80</c>, and flags of one
+    /// letter are one word, <c>-xvf</c>. The key is defined before.</summary>
+    public Builder Alias(string key, string name)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_alias(h.DangerousGetHandle(), h.Pins.Text(key),
+                                    h.Pins.Text(name));
+        return this;
+    }
+
+    /// <summary>The next argument without a dash gives <paramref name="key"/>; a list
+    /// takes all that are left. One more than the program takes is then refused.</summary>
+    public Builder Argument(string key)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_argument(h.DangerousGetHandle(), h.Pins.Text(key));
+        return this;
     }
 
     /// <summary>An environment variable that also gives <paramref name="key"/>, by

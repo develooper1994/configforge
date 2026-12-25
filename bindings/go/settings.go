@@ -69,7 +69,9 @@ func (e *Error) Is(target error) bool {
 // the field out. After it come min= and max=, oneof=a|b, format= with ipv4,
 // ipv6, hostname, uri, uuid, date or date-time for a text, step= for what a
 // whole number is a multiple of, unique for a slice with no value twice, secret, restart,
-// file-relative for a path that a file gives relative to itself,
+// file-relative for a path that a file gives relative to itself, alias=p for the
+// option -p too, counted for an int that -vvv makes 3, argument for the next argument
+// without a dash (a slice takes all that are left),
 // and optional for a field that may stay as it is. The default is the
 // default tag's, or the value the struct already has when that is not zero;
 // a field with neither is required, unless it is a pointer. The doc tag is
@@ -226,6 +228,8 @@ type field struct {
 	oneof    []string
 	format   int   // a cf_text_format
 	step     int64 // or 0
+	aliases  []string
+	argument bool
 	tables   *plan // of a slice or a map of structs, with keys from the element on
 }
 
@@ -426,13 +430,19 @@ func (f *field) option(options string) error {
 			f.flags |= Unique
 		case name == "secret" && !given:
 			f.flags |= Sensitive
+		case name == "alias" && given:
+			f.aliases = append(f.aliases, value)
+		case name == "argument" && !given:
+			f.argument = true
+		case name == "counted" && !given && !f.slice && (f.kind == kindInt || f.kind == kindUint):
+			f.flags |= Counted
 		case name == "restart" && !given:
 			f.flags |= Restart
 		case name == "file-relative" && !given && (f.kind == kindText || f.kind == kindMade):
 			f.flags |= FileRelative
 		case name == "optional" && !given:
 			f.optional = true
-		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique" || name == "file-relative":
+		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique" || name == "file-relative" || name == "counted":
 			return argument(f.key, "its type has no "+name)
 		default:
 			return argument(f.key, fmt.Sprintf("the cf tag has no option %q", o))
@@ -731,6 +741,12 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 	}
 	if b.err == nil {
 		C.cf_builder_define(h, d)
+		for _, name := range f.aliases {
+			b.Alias(f.key, name)
+		}
+		if f.argument {
+			b.Argument(f.key)
+		}
 	}
 	return nil
 }

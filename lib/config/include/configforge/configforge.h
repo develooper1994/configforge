@@ -593,6 +593,28 @@ CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name);
 
+/* One more name for `key` on the command line, without its dashes:
+   cf_builder_alias(b, "server.port", "p") takes -p 80, -p80 and -p=80, and a longer
+   name --port 80 (D-295). Several flags of one letter are one word, -xvf. The key is
+   defined before, and is no member of a list's tables; a name is one key's. It is
+   cf_def.aliases for a definition that is made by a shorthand. (2.9)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_alias(cf_builder* b, const char* key,
+                                               const char* name);
+
+/* The next argument without a dash gives `key`: after
+       cf_builder_argument(b, "from");
+       cf_builder_argument(b, "to");
+   `copy a b` is --from=a --to=b (D-295). What is behind a "--" is an argument too,
+   and "-" is one. A list takes all that are left, so it is the last. With one of these
+   calls an argument more than the program takes is refused; without any, arguments
+   are the program's own and are passed over. A key that has to be given is
+   CF_REQUIRED. The key is defined before. (2.9)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_argument(cf_builder* b, const char* key);
+
 /* The limits a builder keeps, as options (D-220). `size` first, and
    cf_limit_options_init writes it with the defaults; a NULL `o` is the
    defaults too. Each member's default is the old fixed number. */

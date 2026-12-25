@@ -37,7 +37,10 @@ from ._edit import Edit, edit
 from ._live import Live, Mode, Reload, Status
 from ._native import lib as _lib
 from ._settings import (
+    Alias,
+    Argument,
     Check,
+    Counted,
     Doc,
     FileRelative,
     Format,
@@ -64,9 +67,12 @@ __all__ = [
     "UNKNOWN_IGNORE",
     "UNKNOWN_REJECT",
     "UNKNOWN_WARN",
+    "Alias",
+    "Argument",
     "Builder",
     "Check",
     "Config",
+    "Counted",
     "Doc",
     "Edit",
     "Error",

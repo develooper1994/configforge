@@ -161,3 +161,21 @@ fn a_path_relative_to_its_file() {
     assert_eq!(cfg.text("none").unwrap(), "here");
     std::fs::remove_file(&path).unwrap();
 }
+
+#[test]
+fn letters_counts_and_arguments() {
+    let run = |args: &[&str]| {
+        Builder::new()
+            .define_int("verbose", 0, 0, 9, flag::COUNTED)
+            .alias("verbose", "v")
+            .define_text("from", Some(""), 0)
+            .argument("from")
+            .cli("cli", rank::CLI, args)
+            .create()
+    };
+    let cfg = run(&["-vv", "a", "-v"]).unwrap();
+    assert_eq!(cfg.int("verbose", 0), 3);
+    assert_eq!(cfg.text("from").unwrap(), "a");
+    let e = run(&["a", "b"]).err().unwrap();
+    assert!(e.message.contains("one argument too many"), "{}", e.message);
+}

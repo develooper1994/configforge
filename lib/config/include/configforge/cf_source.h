@@ -225,7 +225,8 @@ CF_API size_t cf_env_key(const char* prefix, const char* var, size_t varlen, cha
  * the environment needs one.
  *
  * Arguments that are not options are ignored: they are the program's
- * positional arguments, not configuration.
+ * positional arguments, not configuration. A contract may name some as
+ * keys (cf_builder_argument, 2.9), and then one too many is refused.
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. A NULL `s` fails with `s` as it was; argv is borrowed. */

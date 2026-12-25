@@ -494,35 +494,55 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         SCHEMA_INT_EXCLUSIVE_MAX
     };
     static const char* const k_int[] = {
-        "type",      "minimum",          "exclusiveMinimum",
-        "maximum",   "exclusiveMaximum", "multipleOf",
-        "x-unit",    "default",          "deprecated",
-        "writeOnly", "x-sources",        "x-env",
+        "type",       "minimum",          "exclusiveMinimum",
+        "maximum",    "exclusiveMaximum", "multipleOf",
+        "x-unit",     "x-counted",        "default",
+        "deprecated", "writeOnly",        "x-sources",
+        "x-env",      "x-alias",          "x-argument",
         NULL};
-    static const char* const k_num[] = {"type",      "minimum",    "maximum",
-                                        "default",   "deprecated", "writeOnly",
-                                        "x-sources", "x-env",      NULL};
+    static const char* const k_num[] = {
+        "type",      "minimum", "maximum", "default",    "deprecated", "writeOnly",
+        "x-sources", "x-env",   "x-alias", "x-argument", NULL};
     static const char* const k_str[] = {
-        "type",       "minLength", "maxLength", "enum",  "const",           "default",
-        "deprecated", "writeOnly", "x-sources", "x-env", "x-file-relative",
+        "type",    "minLength",  "maxLength",       "enum",      "const",
+        "default", "deprecated", "writeOnly",       "x-sources", "x-env",
+        "x-alias", "x-argument", "x-file-relative",
 #if CF_WITH_PATTERN
         "pattern",
 #endif
         NULL};
-    static const char* const k_bool[] = {
-        "type", "default", "deprecated", "writeOnly", "x-sources", "x-env", NULL};
+    static const char* const k_bool[] = {"type",      "default",    "deprecated",
+                                         "writeOnly", "x-sources",  "x-env",
+                                         "x-alias",   "x-argument", NULL};
     /* Every keyword a leaf of any type may have: where the type is none, one
        outside these is refused by its own name first, so "$anchor" is called
        "$anchor" and not "no type". */
-    static const char* const k_any[] = {
-        "type",      "items",      "default",          "deprecated",       "writeOnly",
-        "minimum",   "maximum",    "exclusiveMinimum", "exclusiveMaximum", "x-unit",
-        "x-sources", "x-env",      "minLength",        "maxLength",        "enum",
-        "const",     "multipleOf", "uniqueItems",      "x-file-relative",
+    static const char* const k_any[] = {"type",
+                                        "items",
+                                        "default",
+                                        "deprecated",
+                                        "writeOnly",
+                                        "minimum",
+                                        "maximum",
+                                        "exclusiveMinimum",
+                                        "exclusiveMaximum",
+                                        "x-unit",
+                                        "x-counted",
+                                        "x-sources",
+                                        "x-env",
+                                        "x-alias",
+                                        "x-argument",
+                                        "minLength",
+                                        "maxLength",
+                                        "enum",
+                                        "const",
+                                        "multipleOf",
+                                        "uniqueItems",
+                                        "x-file-relative",
 #if CF_WITH_PATTERN
-        "pattern",
+                                        "pattern",
 #endif
-        NULL};
+                                        NULL};
     const snode* type = sn_child(s, "type");
     const snode* c;
 
@@ -1366,6 +1386,17 @@ static cf_bool sw_defined(const swalk* w, const snode* s, const cf_def* d) {
     return sw_fail(w, s, why, NULL, 0);
 }
 
+/* The refusal that the definitions gave, with the schema's place first. */
+static cf_bool sw_refused(const swalk* w, const snode* at) {
+    char why[CF_MESSAGE_MAX];
+
+    if (w->err->code == CF_E_MEMORY) {
+        return CF_FALSE;
+    }
+    (void)cf_fmt(why, sizeof why, "%s", w->err->message);
+    return sw_fail(w, at, why, NULL, 0);
+}
+
 /* The variables that x-env names for a key that is defined (D-285). */
 static cf_bool sw_env_names(const swalk* w, const snode* s, const char* key) {
     const snode*       c     = sn_child(s, "x-env");
@@ -1381,16 +1412,37 @@ static cf_bool sw_env_names(const swalk* w, const snode* s, const char* key) {
     }
     for (; *names != NULL; ++names) {
         if (!cfi_defset_env_name(w->ds, key, *names, w->err)) {
-            char why[CF_MESSAGE_MAX];
-
-            if (w->err->code == CF_E_MEMORY) {
-                return CF_FALSE;
-            }
-            (void)cf_fmt(why, sizeof why, "%s", w->err->message);
-            return sw_fail(w, c, why, NULL, 0);
+            return sw_refused(w, c);
         }
     }
     return CF_TRUE;
+}
+
+/* The options that x-alias names, and the argument that x-argument numbers from 1
+   (D-295). */
+static cf_bool sw_command(const swalk* w, const snode* s, const char* key) {
+    const snode*       a     = sn_child(s, "x-alias");
+    const snode*       n     = sn_child(s, "x-argument");
+    const char* const* names = NULL;
+    cf_i64             turn  = 0;
+
+    if ((a != NULL) && !sw_texts(w, a, "x-alias is an array",
+                                 "x-alias holds names of options", &names)) {
+        return CF_FALSE;
+    }
+    for (; (names != NULL) && (*names != NULL); ++names) {
+        if (!cfi_defset_alias(w->ds, key, *names, w->err)) {
+            return sw_refused(w, a);
+        }
+    }
+    if (n == NULL) {
+        return CF_TRUE;
+    }
+    if (!sw_int(n, &turn) || (turn < 1) || (turn > 65535)) {
+        return sw_fail(w, n, "x-argument is the argument's number, from 1", NULL, 0);
+    }
+    return cfi_defset_argument(w->ds, key, (size_t)turn, w->err) ? CF_TRUE
+                                                                 : sw_refused(w, n);
 }
 
 /* A key that is required: by itself, or with the others of its table. */
@@ -1403,8 +1455,8 @@ static cf_bool sw_want(const swalk* w, const snode* at, const char* key);
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
     static const char* const k_arr[] = {
-        "type",      "items", "default",     "deprecated",      "writeOnly",
-        "x-sources", "x-env", "uniqueItems", "x-file-relative", NULL};
+        "type",  "items",   "default",    "deprecated",  "writeOnly",       "x-sources",
+        "x-env", "x-alias", "x-argument", "uniqueItems", "x-file-relative", NULL};
     cf_def       d;
     const snode* c;
     const snode* desc = sn_child(s, "description");
@@ -1450,7 +1502,9 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         !sw_flag(w, s, "writeOnly", "writeOnly is true or false", CF_SENSITIVE,
                  &d.flags) ||
         !sw_flag(w, s, "x-file-relative", "x-file-relative is true or false",
-                 CF_FILE_RELATIVE, &d.flags)) {
+                 CF_FILE_RELATIVE, &d.flags) ||
+        !sw_flag(w, s, "x-counted", "x-counted is true or false", CF_COUNTED,
+                 &d.flags)) {
         return CF_FALSE;
     }
     if (required != CF_FALSE) {
@@ -1498,7 +1552,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         }
         d.has_default = CF_TRUE;
     }
-    if (!sw_defined(w, s, &d) || !sw_env_names(w, s, key) ||
+    if (!sw_defined(w, s, &d) || !sw_env_names(w, s, key) || !sw_command(w, s, key) ||
         (required && !sw_want(w, s, key))) {
         return CF_FALSE;
     }

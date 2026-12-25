@@ -86,6 +86,23 @@ class Step:
     by: int
 
 
+@dataclasses.dataclass(frozen=True)
+class Alias:
+    """``Annotated[int, Alias("p")]``: one more option, ``-p``, without its dashes."""
+
+    name: str
+
+
+class Argument:
+    """``Annotated[str, Argument]``: the next argument without a dash gives it; a list
+    takes all that are left."""
+
+
+class Counted:
+    """``Annotated[int, Counted]``: each time its option stands on the command line
+    adds one, so ``-vvv`` is 3."""
+
+
 class FileRelative:
     """``Annotated[str, FileRelative]``: a path. A relative one in a file is relative to
     that file, and is read with the file's directory in front."""
@@ -162,6 +179,8 @@ class _Field:
     allowed: list[str] | None = None
     format: str | None = None
     step: int | None = None
+    aliases: list[str] = dataclasses.field(default_factory=list)
+    argument: bool = False
     doc: str | None = None
     unit: bool = False
     to_python: Callable[[Any], Any] | None = None
@@ -226,7 +245,7 @@ def _hints(cls: type[Any]) -> dict[str, Any]:
 
 
 def _name(extra: Any) -> str:
-    return "Secret" if extra is Secret else type(extra).__name__
+    return (extra if isinstance(extra, type) else type(extra)).__name__
 
 
 def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _Field:
@@ -256,8 +275,9 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
         for e in extras:
-            if e in (Secret, Unique, FileRelative) or isinstance(
-                    e, (Secret, Unique, FileRelative, Check, Range, Format, Step)):
+            if e in (Secret, Unique, FileRelative, Counted, Argument) or isinstance(
+                    e, (Secret, Unique, FileRelative, Counted, Argument, Alias, Check, Range,
+                        Format, Step)):
                 raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
         if spec and (spec.flags or spec.range is not None):
             raise TypeError(f"{where}: a section has no flags and no range; its fields have")
@@ -307,8 +327,9 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                     out.doc = e.text
                 elif isinstance(e, Range):
                     out.min, out.max = e.min, e.max
-                elif e in (Secret, Unique, FileRelative) or isinstance(
-                        e, (Secret, Unique, FileRelative, Check, Format, Step)):
+                elif e in (Secret, Unique, FileRelative, Counted, Argument) or isinstance(
+                        e, (Secret, Unique, FileRelative, Counted, Argument, Alias, Check,
+                            Format, Step)):
                     raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
                                     "the dataclass's fields have")
             if out.flags & flag.SENSITIVE:
@@ -359,6 +380,14 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             if out.kind is not str:
                 raise TypeError(f"{where}: FileRelative is for a text")
             out.flags |= flag.FILE_RELATIVE
+        elif e is Counted or isinstance(e, Counted):
+            if out.kind is not int or out.is_list or out.unit:
+                raise TypeError(f"{where}: Counted is for an int")
+            out.flags |= flag.COUNTED
+        elif e is Argument or isinstance(e, Argument):
+            out.argument = True
+        elif isinstance(e, Alias):
+            out.aliases.append(e.name)
         elif isinstance(e, Check):
             out.checks.append(e.fn)
         elif e is Secret or isinstance(e, Secret):
@@ -414,6 +443,10 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
             builder._define_scalar(f.key + (".<name>" if f.is_map else ""), f.kind, default,
                                    f.flags, lo, hi, f.allowed, f.doc, unit, check, f.format,
                                    f.step)
+        for name in f.aliases:
+            builder.alias(f.key, name)
+        if f.argument:
+            builder.argument(f.key)
 
 
 def define(builder: Builder, cls: type[Any], *, under: str = "") -> Builder:

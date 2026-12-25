@@ -332,7 +332,8 @@ static void c_flags(FILE* out, unsigned flags) {
                  {CF_TRANSIENT, "CF_TRANSIENT"},
                  {CF_RESTART, "CF_RESTART"},
                  {CF_UNIQUE, "CF_UNIQUE"},
-                 {CF_FILE_RELATIVE, "CF_FILE_RELATIVE"}};
+                 {CF_FILE_RELATIVE, "CF_FILE_RELATIVE"},
+                 {CF_COUNTED, "CF_COUNTED"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -722,6 +723,7 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
     size_t             i;
     const cf_rel*      r;
     const cf_env_name* own;
+    const cf_argument* given;
 
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
@@ -764,6 +766,11 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
         c_text(out, own->key);
         fputs(", ", out);
         c_text(out, own->name);
+        fputs(");\n", out);
+    }
+    for (given = ds->arguments; given != NULL; given = given->next) {
+        fputs("\n    ok = ok && cf_builder_argument(b, ", out);
+        c_text(out, given->key);
         fputs(");\n", out);
     }
     i = 0;
@@ -3115,7 +3122,8 @@ static void py_flags(FILE* out, unsigned flags) {
                  {CF_TRANSIENT, "TRANSIENT"},
                  {CF_RESTART, "RESTART"},
                  {CF_UNIQUE, "UNIQUE"},
-                 {CF_FILE_RELATIVE, "FILE_RELATIVE"}};
+                 {CF_FILE_RELATIVE, "FILE_RELATIVE"},
+                 {CF_COUNTED, "COUNTED"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3499,7 +3507,8 @@ static void cj_flags(cf_sink* s, unsigned flags) {
                  {CF_TRANSIENT, "transient"},
                  {CF_RESTART, "restart"},
                  {CF_UNIQUE, "unique"},
-                 {CF_FILE_RELATIVE, "file-relative"}};
+                 {CF_FILE_RELATIVE, "file-relative"},
+                 {CF_COUNTED, "counted"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 
@@ -3578,6 +3587,7 @@ static void cj_list(cf_sink* s, const cf_def* d) {
 static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
     const char*        type  = cf_type_name(d->type);
     const cf_env_name* own   = cfi_env_next(ds, d->key, NULL);
+    const cf_argument* given = ds->arguments;
     cf_bool            first = CF_TRUE;
 
     if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0 || d->type == CF_TYPE_NULL
@@ -3658,6 +3668,17 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
             first = CF_FALSE;
         }
         cf_sink_puts(s, "]");
+    }
+    while (given != NULL && strcmp(given->key, d->key) != 0) {
+        given = given->next;
+    }
+    if (given != NULL) {
+        cf_value turn;
+
+        cf_value_int(&turn, (cf_i64)given->turn);
+        cf_sink_puts(s, ",\n");
+        cj_member(s, 3, "argument");
+        cf_sink_json_value(s, &turn);
     }
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "policy");

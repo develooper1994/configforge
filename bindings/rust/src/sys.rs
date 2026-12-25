@@ -43,6 +43,7 @@ pub const CF_TRANSIENT: u32 = 1 << 3;
 pub const CF_RESTART: u32 = 1 << 4;
 pub const CF_UNIQUE: u32 = 1 << 5;
 pub const CF_FILE_RELATIVE: u32 = 1 << 6;
+pub const CF_COUNTED: u32 = 1 << 7;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
@@ -479,6 +480,9 @@ extern "C" {
     pub fn cf_defset_find(d: *const cf_defset, key: *const c_char, n: usize) -> *const cf_def;
     pub fn cf_where(c: *const cf_config, key: *const c_char) -> *const c_char;
     pub fn cf_builder_define(b: *mut cf_builder, d: *const cf_def) -> cf_bool;
+    pub fn cf_builder_alias(b: *mut cf_builder, key: *const c_char, name: *const c_char)
+        -> cf_bool;
+    pub fn cf_builder_argument(b: *mut cf_builder, key: *const c_char) -> cf_bool;
     pub fn cf_builder_env_name(
         b: *mut cf_builder,
         key: *const c_char,

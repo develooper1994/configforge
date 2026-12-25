@@ -68,6 +68,8 @@ const (
 	Unique     = uint(C.CF_UNIQUE)
 	// A relative path in a file is relative to that file.
 	FileRelative = uint(C.CF_FILE_RELATIVE)
+	// Each time an int's option stands on the command line adds one: -vvv is 3.
+	Counted = uint(C.CF_COUNTED)
 )
 
 // What a configuration does with a key no definition names.
@@ -388,6 +390,25 @@ func (b *Builder) Schema(text, name string) *Builder {
 func (b *Builder) SchemaFile(path string) *Builder {
 	if h := b.live(); h != nil {
 		C.cf_builder_schema_file(h, b.text(path))
+	}
+	return b
+}
+
+// Alias names one more option that gives key, without its dashes: Alias("port",
+// "p") is -p 80 and -p80, and flags of one letter are one word, -xvf. The key is
+// defined before.
+func (b *Builder) Alias(key, name string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_alias(h, b.text(key), b.text(name))
+	}
+	return b
+}
+
+// Argument says that the next argument without a dash gives key; a list takes all
+// that are left. One more than the program takes is then refused.
+func (b *Builder) Argument(key string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_argument(h, b.text(key))
 	}
 	return b
 }

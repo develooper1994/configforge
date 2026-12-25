@@ -550,6 +550,33 @@ class Loading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.load(Whole, app="loaded", builder=cf.Builder())
 
+    def test_the_command_line(self):
+        @dataclasses.dataclass
+        class Job:
+            source: Annotated[str, cf.Argument]
+            verbose: Annotated[int, cf.Alias("v"), cf.Counted] = 0
+            port: Annotated[int, cf.Alias("p"), cf.Alias("listen")] = 80
+            files: Annotated[list[str], cf.Argument] = dataclasses.field(
+                default_factory=list)
+
+        def run(*argv):
+            b = cf.define(cf.Builder(), Job).cli("cli", rank.CLI, ["prog", *argv])
+            with b.create() as cfg:
+                return cf.read(cfg, Job)
+
+        self.assertEqual(run("a", "-vvp8080", "b", "c", "-v"), Job("a", 3, 8080, ["b", "c"]))
+        self.assertEqual(run("--", "-a").source, "-a")
+        self.assertEqual(run("a", "--listen", "9").port, 9)
+        with self.assertRaisesRegex(cf.Error, "source"):
+            run()
+
+        b = cf.Builder().define_int("n", 1).alias("n", "n").define_text("t", "").argument("t")
+        with b.cli("cli", rank.CLI, ["prog", "x", "-n3"]).create() as cfg:
+            self.assertEqual((cfg["n"], cfg["t"]), (3, "x"))
+        b = cf.Builder().define_text("t", "").argument("t")
+        with self.assertRaisesRegex(cf.Error, "one argument too many"):
+            b.cli("cli", rank.CLI, ["prog", "x", "y"]).create()
+
     def test_a_path_relative_to_its_file(self):
         @dataclasses.dataclass
         class Paths:

@@ -409,3 +409,29 @@ func TestFileRelative(t *testing.T) {
 		t.Fatal("a number is no path")
 	}
 }
+
+func TestCommandLine(t *testing.T) {
+	type job struct {
+		Source  string   `cf:",argument"`
+		Verbose int      `cf:",alias=v,counted" default:"0"`
+		Port    int      `cf:",alias=p,alias=listen" default:"80"`
+		Files   []string `cf:",argument" default:""`
+	}
+	var j job
+	if err := LoadFrom(&j, New().Cli("cli", RankCli, []string{"prog", "a", "-vvp8080", "b", "c", "-v"})); err != nil {
+		t.Fatal(err)
+	}
+	if j.Source != "a" || j.Verbose != 3 || j.Port != 8080 || len(j.Files) != 2 || j.Files[1] != "c" {
+		t.Fatal(j)
+	}
+	if err := LoadFrom(&job{}, New().Cli("cli", RankCli, []string{"prog"})); err == nil {
+		t.Fatal("an argument that is not there")
+	}
+	type one struct {
+		N    int    `cf:",alias=n" default:"0"`
+		Text string `cf:",argument" default:""`
+	}
+	if err := LoadFrom(&one{}, New().Cli("cli", RankCli, []string{"prog", "x", "y"})); err == nil {
+		t.Fatal("an argument too many")
+	}
+}

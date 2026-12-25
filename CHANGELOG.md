@@ -14,6 +14,18 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_fields_define_under` and `cf_fields_read_under`: a program's struct under a key, `cache.a` and `cache.b` from one table; the same in C++, Python, Go, Rust and .NET (D-292)
 - `part` and `under` of `cf_file_source_options`: the one table of a shared file that is read, `[tool.myapp]`, and the key that a file is under; `filePart`, `FilePart` and `file_part` in C++, Go, .NET and Rust, two arguments of `file` in Python (D-293)
 - `CF_FILE_RELATIVE`: a relative path that a file gives is relative to that file, an included one's to the included file; `x-file-relative` in a schema, `FileRelative` in Python and .NET, `file-relative` in Go (D-294)
+- `cf_builder_argument`: the next argument without a dash gives a key, and a list takes all that are left; `CF_FIELD_ARGUMENT` in a struct, `x-argument` in a schema, and the same in every language (D-295)
+- `cf_builder_alias`: one more option for a key that a shorthand, a struct or a schema defines; `CF_FIELD_ALIAS`, `x-alias` (D-295)
+- `CF_COUNTED`: each time an int's option stands on the command line adds one, `-vvv`; `x-counted` in a schema (D-295)
+- Flags of one letter in one word, `-xvf`, the last of which may take a value, `-xp80` (D-295)
+
+### Changed
+
+- A command line that is refused says which argument and why, `argv[2]: '-x' is an option, and the letter behind it is none`; it was "source 'cli' could not be read" (D-295)
+
+### Fixed
+
+- `configforge.hpp`: a `std::vector<std::string>` with the default `cf::own` compiles where `-Wrange-loop-construct` is an error
 
 ## 2.8.0 — unreleased
 

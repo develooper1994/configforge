@@ -810,6 +810,34 @@ static void schema_indent(cf_sink* out, int depth) {
 /* `md`, when set, is written as "markdownDescription" beside the
    description: what an editor that reads Markdown shows on hover
    (D-219). cf_schema_write never passes one, so its output is as it was. */
+/* What the command line has for the key (D-295). */
+static void schema_command(const schema_ctx* s, const cf_def* d) {
+    const cf_argument* a = s->ds->arguments;
+    size_t             i;
+
+    if ((d->aliases != NULL) && (d->aliases[0] != NULL)) {
+        cf_sink_puts(s->out, ", \"x-alias\": [");
+        for (i = 0; d->aliases[i] != NULL; ++i) {
+            cf_sink_puts(s->out, (i == 0u) ? "" : ", ");
+            report_quote_z(s->out, d->aliases[i]);
+        }
+        cf_sink_puts(s->out, "]");
+    }
+    if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
+        cf_sink_puts(s->out, ", \"x-counted\": true");
+    }
+    while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
+        a = a->next;
+    }
+    if (a != NULL) {
+        cf_value turn;
+
+        cf_value_int(&turn, (cf_i64)a->turn);
+        cf_sink_puts(s->out, ", \"x-argument\": ");
+        (void)cf_sink_json_value(s->out, &turn);
+    }
+}
+
 static void schema_annotations(const schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* const     out    = s->out;
     const cf_env_name* own    = cfi_env_next(s->ds, d->key, NULL);
@@ -853,6 +881,7 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
         }
         cf_sink_puts(out, "]");
     }
+    schema_command(s, d);
     if (d->has_default && !secret) {
         cf_sink_puts(out, ", \"default\": ");
         report_default(out, d);

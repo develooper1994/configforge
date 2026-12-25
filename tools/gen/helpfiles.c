@@ -233,6 +233,9 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
              (d->flags & CF_UNIQUE) != 0 ? "Repeatable, each value once"
                                          : "Repeatable");
     }
+    if ((d->flags & CF_COUNTED) != 0) {
+        fact(out, &any, "Each time the option stands there adds one");
+    }
     if ((d->flags & CF_FILE_RELATIVE) != 0) {
         fact(out, &any, "In a file, relative to it");
     }
@@ -260,6 +263,26 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
     }
 }
 
+/* The arguments in their order, where the program takes some (D-295). */
+static void man_synopsis(FILE* out, const cf_defset* ds, const char* name) {
+    const cf_argument* a;
+
+    fputs(".SH SYNOPSIS\n.B ", out);
+    roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
+    fputs("\n[options]", out);
+    for (a = ds->arguments; a != NULL; a = a->next) {
+        const cf_def* d    = cf_defset_find(ds, a->key, strlen(a->key));
+        const cf_bool must = d != NULL && (d->flags & CF_REQUIRED) != 0;
+
+        fputs(must ? " \\fI" : " [\\fI", out);
+        roff(out, a->key, strlen(a->key), CF_FALSE, CF_FALSE);
+        fputs("\\fR", out);
+        fputs(a->rest ? "..." : "", out);
+        fputs(must ? "" : "]", out);
+    }
+    fputc('\n', out);
+}
+
 int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix) {
     cf_keymap map;
     size_t    i;
@@ -271,18 +294,30 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
     roff(out, name, strlen(name), CF_FALSE, CF_TRUE);
     fputs(" 1 \"\" \"ConfigForge\" \"User Commands\"\n.SH NAME\n", out);
     roff(out, name, strlen(name), CF_TRUE, CF_FALSE);
-    fputs(" \\- a program configured with ConfigForge\n.SH OPTIONS\n", out);
+    fputs(" \\- a program configured with ConfigForge\n", out);
+    if (ds->arguments != NULL) {
+        man_synopsis(out, ds, name);
+    }
+    fputs(".SH OPTIONS\n", out);
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
+        size_t        j;
 
-        fputs(".TP\n.B \\-\\-", out);
+        fputs(".TP\n.B ", out);
+        for (j = 0; d->aliases != NULL && d->aliases[j] != NULL; ++j) {
+            fputs((strlen(d->aliases[j]) == 1u) ? "\\-" : "\\-\\-", out);
+            roff(out, d->aliases[j], strlen(d->aliases[j]), CF_FALSE, CF_FALSE);
+            fputs(", ", out);
+        }
+        fputs("\\-\\-", out);
         roff_key(out, d->key);
-        if (d->type != CF_TYPE_BOOL) {
+        if ((d->flags & CF_COUNTED) != 0) {
+            fputs("[=\\fIint\\fR]", out);
+        } else if (d->type != CF_TYPE_BOOL) {
             const char* type = cf_type_name(d->type);
 
             fputs(" \\fI", out);
             if (d->allowed != NULL && d->allowed[0] != NULL) {
-                size_t j;
                 for (j = 0; d->allowed[j] != NULL; ++j) {
                     if (j != 0) {
                         fputc('|', out);

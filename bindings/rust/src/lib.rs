@@ -78,6 +78,8 @@ pub mod flag {
     pub const UNIQUE: u32 = super::sys::CF_UNIQUE;
     /// A relative path in a file is relative to that file.
     pub const FILE_RELATIVE: u32 = super::sys::CF_FILE_RELATIVE;
+    /// Each time an int's option stands on the command line adds one: `-vvv` is 3.
+    pub const COUNTED: u32 = super::sys::CF_COUNTED;
 }
 
 /// A file or directory that may be absent.
@@ -1103,6 +1105,23 @@ impl Builder {
     pub fn schema_file(mut self, path: &str) -> Builder {
         let p = self.keep.s(path);
         unsafe { sys::cf_builder_schema_file(self.b, p) };
+        self
+    }
+
+    /// One more option that gives `key`, without its dashes: `alias("port", "p")` is
+    /// `-p 80` and `-p80`, and flags of one letter are one word, `-xvf`. The key is
+    /// defined before.
+    pub fn alias(mut self, key: &str, name: &str) -> Builder {
+        let (k, n) = (self.keep.s(key), self.keep.s(name));
+        unsafe { sys::cf_builder_alias(self.b, k, n) };
+        self
+    }
+
+    /// The next argument without a dash gives `key`; a list takes all that are left.
+    /// One more than the program takes is then refused.
+    pub fn argument(mut self, key: &str) -> Builder {
+        let k = self.keep.s(key);
+        unsafe { sys::cf_builder_argument(self.b, k) };
         self
     }
 

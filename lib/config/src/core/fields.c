@@ -189,6 +189,8 @@ static const char* field_def(const cf_field* f, cf_def* d) {
     case CF_FIELD_KIND_LIST: /* not here: the field before it has it */
     case CF_FIELD_KIND_RULE:
     case CF_FIELD_KIND_ENV:
+    case CF_FIELD_KIND_ALIAS:
+    case CF_FIELD_KIND_ARGUMENT:
     case CF_FIELD_KIND_FORMAT:
     case CF_FIELD_KIND_STEP:
     case CF_FIELD_KIND_TABLES: /* nor these: they are no one definition */
@@ -227,7 +229,7 @@ static cf_field field_at(const cf_field* fields, size_t i, size_t each) {
 typedef struct field_extra {
     size_t               next; /* the next field's index        */
     const cf_field_rule* rule; /* or NULL                       */
-    size_t               envs; /* how many variables it names   */
+    size_t               own;  /* how many names of its own     */
     cf_text_format       format;
     cf_i64               step;
     cf_bool              is_list;
@@ -293,7 +295,8 @@ static const char* field_more_format(const cf_field* e, field_extra* m) {
 static cf_bool field_says_more(cf_field_kind kind) {
     return ((kind == CF_FIELD_KIND_LIST) || (kind == CF_FIELD_KIND_RULE) ||
             (kind == CF_FIELD_KIND_ENV) || (kind == CF_FIELD_KIND_FORMAT) ||
-            (kind == CF_FIELD_KIND_STEP))
+            (kind == CF_FIELD_KIND_STEP) || (kind == CF_FIELD_KIND_ALIAS) ||
+            (kind == CF_FIELD_KIND_ARGUMENT))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -336,7 +339,7 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
             m->step = e.dflt;
             why     = (e.dflt < 1) ? "its step is 1 or more" : NULL;
         } else {
-            ++m->envs;
+            ++m->own;
         }
         ++m->next;
     }
@@ -402,8 +405,9 @@ static const char* field_in_table(const cf_field_table* t, size_t i, size_t whol
         why = "a list of structs inside another";
     } else if ((f->key == NULL) && (f->kind != CF_FIELD_KIND_NAME)) {
         why = "a field of its table has no key";
-    } else if (m->envs != 0u) {
-        why = "a field of its table names a variable, which gives one element only";
+    } else if (m->own != 0u) {
+        why = "a field of its table names a variable, an option or an argument, which "
+              "gives one element only";
     } else if (!field_inside(f->offset, f->size,
                              (m->is_list != CF_FALSE) ? m->holds : 1u, whole) ||
                ((m->is_list != CF_FALSE) &&
@@ -615,6 +619,12 @@ cf_bool cf_fields_define_under(cf_builder* b, const char* under, const cf_field*
 
                 if (e.kind == CF_FIELD_KIND_ENV) {
                     ok = cf_builder_env_name(b, f.key, e.text);
+                } else if (e.kind == CF_FIELD_KIND_ALIAS) {
+                    ok = cf_builder_alias(b, f.key, e.text);
+                } else if (e.kind == CF_FIELD_KIND_ARGUMENT) {
+                    ok = cf_builder_argument(b, f.key);
+                } else {
+                    /* the definition has it */
                 }
             }
         }

@@ -183,3 +183,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_file_relative`, `unit.test_wrapper_include`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a load without the flag takes more than 1% more instructions.
 * **docs**: `docs/decisions/D-294.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-74"></a>
+## Y-74 - Arguments, counted options and letters in one word
+
+* **id**: Y-74
+* **goal**: `tool -vvx -p8080 in.txt out.txt` fills the program's keys, and the contract says which.
+* **why**: a program that takes a file name reads `argv` a second time by its own rules, and has to know which words the library took as values. clap and argparse have it in one place.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-295: an argument is a call after the definition, as its order matters and definitions have none. `cf_lex_cli` is as it was.
+* **files**: `lib/config/src/sources/entry.c`, `lib/config/src/sources/cli.c`, `lib/config/src/core/define.c`, `lib/config/src/core/fields.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/`, `tools/gen/`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: letters in one word, a value behind them, counts, `--no-`, what follows `--`, one too many, a list, a derived configuration, a schema and back.
+  2. The lexer with the arguments, the count in the source. Then the struct's entries, the usage, the man page, the schema and each language.
+* **accept**: `unit.test_command`, `unit.test_lex`, `unit.test_wrapper_load`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a program that names no argument and no counted key reads its command line otherwise than before, except for letters in one word.
+* **docs**: `docs/decisions/D-295.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

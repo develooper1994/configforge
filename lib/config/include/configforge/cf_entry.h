@@ -193,6 +193,8 @@ CF_API const char* cf_env_value(char* const* environment, const char* name, size
  *   --key value        when a declaration says the key takes one
  *   --no-key           false, when the key is a declared flag
  *   -k value           when a declaration names the alias
+ *   -kvalue            the same
+ *   -abc               -a -b -c, when each is the alias of one letter
  *   --                 stop
  *
  * The forms below the first two need to know whether an option takes a
@@ -240,6 +242,19 @@ typedef struct cf_cli_spec {
 CF_NODISCARD CF_API cf_bool cf_lex_cli(int argc, char* const* argv,
                                        const cf_keymap* map, const cf_cli_spec* spec,
                                        const cf_entry_sink* out, cf_error* err);
+
+/* The same with the arguments that have no dash and what is behind a "--" (D-295):
+   `key` writes the key of the one with the number `turn`, from 1, and answers its
+   length, or 0 for one too many, which is refused. NULL passes them over. */
+typedef struct cfi_cli_arguments {
+    size_t (*key)(const void* ctx, size_t turn, char* out, size_t cap);
+    const void* ctx;
+} cfi_cli_arguments;
+
+CF_NODISCARD cf_bool cfi_lex_cli(int argc, char* const* argv, const cf_keymap* map,
+                                 const cf_cli_spec*       spec,
+                                 const cfi_cli_arguments* arguments,
+                                 const cf_entry_sink* out, cf_error* err);
 
 /* ------------------------------------------------------------------ *
  * Response files

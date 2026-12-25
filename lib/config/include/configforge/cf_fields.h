@@ -52,6 +52,10 @@
  * CF_FIELD_STEP(settings, 512) behind a whole number what it is a multiple of
  * (2.8, D-289).
  *
+ * CF_FIELD_ALIAS(settings, "p") behind a field is one more name of its option, -p,
+ * and CF_FIELD_ARGUMENT(settings) says that the next argument without a dash gives
+ * it (2.9, D-295).
+ *
  * And one entry is a list of structs, each filled from a table of its own (2.8,
  * D-277); a build without CF_WITH_MEMBERS refuses it.
  *
@@ -102,8 +106,11 @@ typedef enum cf_field_kind {
                                `dflt`, a cf_text_format                   */
     CF_FIELD_KIND_STEP,     /* (2.8) and a whole number that is a multiple of
                                `dflt`                                     */
-    CF_FIELD_KIND_NAME      /* (2.9) in the table of a map's structs, an array
+    CF_FIELD_KIND_NAME,     /* (2.9) in the table of a map's structs, an array
                                of char: the name the user gave             */
+    CF_FIELD_KIND_ALIAS,    /* (2.9) the option `text` also gives the field
+                               before                                     */
+    CF_FIELD_KIND_ARGUMENT  /* (2.9) and the next argument without a dash */
 } cf_field_kind;
 
 /* One key and the member it fills; made by the macros below, whose order of
@@ -258,6 +265,15 @@ typedef struct cf_field_table {
 /* The field before this entry is also given by the variable `name`: "PORT". */
 #define CF_FIELD_ENV(S, name)                                                          \
     { NULL, CF_FIELD_KIND_ENV, 0u, 0u, 0u, NULL, 0, 0, 0, (name),                      \
+      NULL CF_FIELD_NO_REAL_ }
+/* The field before this entry has one more option, `name`, without dashes: "p". */
+#define CF_FIELD_ALIAS(S, name)                                                        \
+    { NULL, CF_FIELD_KIND_ALIAS, 0u, 0u, 0u, NULL, 0, 0, 0, (name),                    \
+      NULL CF_FIELD_NO_REAL_ }
+/* The next argument without a dash gives the field before this entry; an array takes
+   all that are left. */
+#define CF_FIELD_ARGUMENT(S)                                                           \
+    { NULL, CF_FIELD_KIND_ARGUMENT, 0u, 0u, 0u, NULL, 0, 0, 0, NULL,                   \
       NULL CF_FIELD_NO_REAL_ }
 /* The text before this entry, or each of a list of them, is of `format`, a
    cf_text_format: CF_FORMAT_IPV4. */

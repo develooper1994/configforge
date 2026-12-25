@@ -15,6 +15,8 @@ cf_builder_document|the first failure is deferred to cf_builder_create, so a def
 cf_builder_dotenv|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_env|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_env_document|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
+cf_builder_alias|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
+cf_builder_argument|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_env_name|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_file|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_file_codec|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")

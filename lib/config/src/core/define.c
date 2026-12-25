@@ -485,6 +485,12 @@ static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': CF_FILE_RELATIVE is for a text", d->key);
     }
+    if (((d->flags & (unsigned)CF_COUNTED) != 0u) &&
+        ((d->type != CF_TYPE_INT) || (d->list_mode != CF_LIST_NONE) ||
+         (d->unit != NULL))) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_COUNTED is for one int without a unit", d->key);
+    }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "length bounds are inverted");
@@ -848,6 +854,143 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         index_put(ds->index, ds->index_cap, ds->defs, ds->count);
     }
     ++ds->count;
+    return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * The command line's own names, and its arguments (D-295)
+ * ------------------------------------------------------------------ */
+
+/* The definition of `key` itself, which is no member of a list's tables: its place in
+   the set, or its count. */
+static size_t defset_own(const cf_defset* ds, const char* key) {
+    size_t i = 0u;
+
+    while ((i < ds->count) && ((key == NULL) || cfi_member_key(key) ||
+                               (strcmp(ds->defs[i].key, key) != 0))) {
+        ++i;
+    }
+    return i;
+}
+
+/* The key that has the alias, or NULL. */
+static const char* defset_aliased(const cf_defset* ds, const char* alias) {
+    const char* key = NULL;
+    size_t      i;
+    size_t      j;
+
+    for (i = 0u; (i < ds->count) && (key == NULL); ++i) {
+        const char* const* names = ds->defs[i].aliases;
+
+        for (j = 0u; (names != NULL) && (names[j] != NULL); ++j) {
+            if (strcmp(names[j], alias) == 0) {
+                key = ds->defs[i].key;
+            }
+        }
+    }
+    return key;
+}
+
+cf_bool cfi_defset_alias(cf_defset* ds, const char* key, const char* alias,
+                         cf_error* err) {
+    const size_t at     = defset_own(ds, key);
+    cf_bool      copied = CF_TRUE;
+    size_t       n      = 0u;
+    const char*  other;
+    const char** names;
+
+    if (at == ds->count) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "an option is named for '%s', which is no key of the "
+                            "contract that one option can give",
+                            (key != NULL) ? key : "(null)");
+    }
+    if ((alias == NULL) || (alias[0] == '\0') || (alias[0] == '-') ||
+        (strchr(alias, '=') != NULL)) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': an option's name is not empty, begins with no '-' "
+                            "and has no '='",
+                            key);
+    }
+    other = defset_aliased(ds, alias);
+    if (other != NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "the option '%s' gives '%s', and cannot give '%s' too",
+                            alias, other, key);
+    }
+    while ((ds->defs[at].aliases != NULL) && (ds->defs[at].aliases[n] != NULL)) {
+        ++n;
+    }
+    names = (const char**)cf_arena_calloc(ds->arena, (n + 2u) * sizeof *names);
+    if (names != NULL) {
+        size_t i;
+
+        for (i = 0u; i < n; ++i) {
+            names[i] = ds->defs[at].aliases[i];
+        }
+        names[n] = defset_dup(ds->arena, alias, &copied);
+    }
+    if ((names == NULL) || !copied) {
+        return cf_error_set(err, CF_E_MEMORY, key, NULL,
+                            "no room for the name of an option");
+    }
+    ds->defs[at].aliases = names;
+    return CF_TRUE;
+}
+
+cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn,
+                            cf_error* err) {
+    const size_t at     = defset_own(ds, key);
+    cf_bool      copied = CF_TRUE;
+    cf_bool      twice  = CF_FALSE;
+    cf_argument* a;
+    cf_argument* before = NULL;
+    cf_argument* p;
+
+    if (at == ds->count) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "an argument is '%s', which is no key of the contract that "
+                            "one argument can give",
+                            (key != NULL) ? key : "(null)");
+    }
+    a = (cf_argument*)cf_arena_calloc(ds->arena, sizeof *a);
+    if (a != NULL) {
+        a->key = defset_dup(ds->arena, key, &copied);
+    }
+    if ((a == NULL) || !copied) {
+        return cf_error_set(err, CF_E_MEMORY, key, NULL, "no room for an argument");
+    }
+    for (p = ds->arguments; p != NULL; p = p->next) {
+        if ((turn == 0u) || (p->turn < turn)) {
+            before = p;
+        }
+        if ((p->turn == turn) || (strcmp(p->key, key) == 0)) {
+            twice = CF_TRUE;
+        }
+    }
+    if (twice != CF_FALSE) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': two arguments of one key, or two keys of one "
+                            "argument",
+                            key);
+    }
+    a->turn = turn;
+    if (turn == 0u) {
+        a->turn = (before != NULL) ? (before->turn + 1u) : 1u;
+    }
+    a->rest = (ds->defs[at].list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
+    a->next = (before != NULL) ? before->next : ds->arguments;
+    if (((before != NULL) && before->rest) || (a->rest && (a->next != NULL))) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': an argument is behind a list, which takes all that "
+                            "are left",
+                            key);
+    }
+    if (before != NULL) {
+        before->next = a;
+    } else {
+        ds->arguments = a;
+    }
     return CF_TRUE;
 }
 

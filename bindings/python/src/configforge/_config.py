@@ -67,6 +67,8 @@ class flag:
     UNIQUE = 1 << 5
     FILE_RELATIVE = 1 << 6
     """A relative path in a file is relative to that file."""
+    COUNTED = 1 << 7
+    """Each time an int's option stands on the command line adds one: -vvv is 3."""
 
 
 OPTIONAL = 1 << 16
@@ -565,6 +567,23 @@ class Builder:
         if not n.HAVE_SCHEMA:
             raise RuntimeError("schema needs libconfigforge 1.2 (cf_builder_schema)")
         n.lib.cf_builder_schema_file(self._live(), self._keep.s(path))
+        return self
+
+    def alias(self, key: str, name: str) -> Builder:
+        """One more option that gives ``key``, without its dashes: ``alias("port",
+        "p")`` is ``-p 80`` and ``-p80``, and flags of one letter are one word,
+        ``-xvf``. The key is defined before."""
+        if not n.HAVE_ARGUMENT:
+            raise RuntimeError("alias needs libconfigforge 2.9 (cf_builder_alias)")
+        n.lib.cf_builder_alias(self._live(), self._keep.s(key), self._keep.s(name))
+        return self
+
+    def argument(self, key: str) -> Builder:
+        """The next argument without a dash gives ``key``; a list takes all that are
+        left. One more than the program takes is then refused."""
+        if not n.HAVE_ARGUMENT:
+            raise RuntimeError("argument needs libconfigforge 2.9 (cf_builder_argument)")
+        n.lib.cf_builder_argument(self._live(), self._keep.s(key))
         return self
 
     def env_name(self, key: str, name: str) -> Builder:

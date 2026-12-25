@@ -558,6 +558,38 @@ static void test_variables() {
     check(!b2.create(), "a variable of two members is refused");
 }
 
+struct Job {
+    std::string              source;
+    int                      verbose;
+    int                      port;
+    std::vector<std::string> files;
+};
+CF_FIELDS(Job, (source, cf::argument), (verbose, 0, cf::alias("v"), cf::counted),
+          (port, 80, cf::alias("p"), cf::alias("listen")),
+          (files, cf::own, cf::argument))
+
+static void test_command_line() {
+    static char             line[6][8] = {"prog", "a", "-vvp81", "b", "c", "-v"};
+    char*                   argv[6];
+    cf::Error               err;
+    cf::Builder             b;
+    const cf::Contract<Job> job;
+    Job                     j;
+
+    for (int i = 0; i < 6; ++i) {
+        argv[i] = line[i];
+    }
+    b.define(job).cli("cli", CF_RANK_CLI, 6, argv);
+    const cf::Config c = b.create();
+    check(c && job.read(c, j, err) && j.source == "a" && j.verbose == 3 &&
+              j.port == 81 && j.files.size() == 2 && j.files[1] == "c",
+          "letters, counts and arguments");
+    cf::Builder b2;
+    b2.defineText("t", "").alias("t", "t").argument("t").cli("cli", CF_RANK_CLI, 5,
+                                                             argv);
+    check(!b2.create(), "an option that is none, and an argument too many");
+}
+
 struct Formats {
     std::string              url;
     std::vector<std::string> peers;
@@ -630,6 +662,7 @@ int main() {
     test_steps();
     test_formats();
     test_variables();
+    test_command_line();
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {

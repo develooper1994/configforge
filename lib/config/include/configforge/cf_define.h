@@ -46,10 +46,15 @@ enum {
        the rules of the definition come first. */
     CF_FILE_RELATIVE = 1u << 6,
 
+    /* Of an int: each time its option stands on the command line without a value adds
+       one, so that --verbose --verbose, -v -v and -vv are 2; --verbose=3 is 3, and
+       --no-verbose 0 (2.9, D-295). Any other source gives the number. */
+    CF_COUNTED = 1u << 7,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
-                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE
+                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED
 };
 
 typedef enum cf_on_invalid {
@@ -319,6 +324,14 @@ typedef struct cf_env_name {
     size_t              turn;
 } cf_env_name;
 
+/* A key that an argument without a dash gives (D-295): `turn` is which one, from 1. */
+typedef struct cf_argument {
+    struct cf_argument* next;
+    const char*         key;
+    size_t              turn;
+    cf_bool             rest; /* a list, which takes all that are left */
+} cf_argument;
+
 typedef struct cf_defset {
     cf_arena* arena;
     cf_def*   defs;
@@ -377,6 +390,7 @@ typedef struct cf_defset {
 
     cf_env_name* env_names; /* in the order they were added, or NULL */
     cf_env_name* last_env_name;
+    cf_argument* arguments; /* by their turn, or NULL */
     size_t       env_turns; /* the most that one key has */
 } cf_defset;
 
@@ -734,8 +748,12 @@ cf_text_format     cfi_text_format_named(const char* p, size_t n);
 cf_bool            cfi_text_format_holds(cf_text_format f, const char* p, size_t n);
 
 /* One more name of a variable, and the one that is `name`, or NULL. */
-cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
-                                       cf_error* err);
+/* One more option of `key`, and the argument whose turn is `turn`, 0 for the next. */
+cf_bool cfi_defset_alias(cf_defset* ds, const char* key, const char* alias,
+                         cf_error* err);
+cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn, cf_error* err);
+cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
+                            cf_error* err);
 const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);
 /* The next name of `key` after `from`, the first for NULL; or NULL. */
 CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,

@@ -344,6 +344,26 @@ public class SettingsTests
         public Dictionary<int, int> Each { get; set; } = [];
     }
 
+    private sealed record Job(
+        [Argument] string Source,
+        [Alias("v"), Counted] int Verbose = 0,
+        [Alias("p"), Alias("listen")] int Port = 80);
+
+    [Fact]
+    public void TheCommandLine()
+    {
+        Job Run(params string[] args)
+        {
+            using Config cfg = new Builder().Define<Job>().Cli("cli", Rank.Cli, ["prog", .. args]).Create();
+            return cfg.Read<Job>();
+        }
+        Assert.Equal(new Job("a", 3, 8080), Run("-vvp8080", "a", "-v"));
+        Assert.Equal(new Job("-a", 0, 9), Run("--listen", "9", "--", "-a"));
+        Assert.Contains("one argument too many",
+                        Assert.Throws<ConfigForgeException>(() => Run("a", "b")).Message);
+        _ = Assert.Throws<ConfigForgeException>(() => Run());
+    }
+
     private sealed record Places([FileRelative] string Data, [FileRelative] string None = "here");
 
     [Fact]

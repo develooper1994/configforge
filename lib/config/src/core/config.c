@@ -1680,6 +1680,32 @@ cf_bool cf_builder_open(cf_builder* b, const char* prefix) {
     return CF_TRUE;
 }
 
+cf_bool cf_builder_alias(cf_builder* b, const char* key, const char* name) {
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if (!cfi_defset_alias(&b->defs, key, name, &e)) {
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_builder_argument(cf_builder* b, const char* key) {
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if (!cfi_defset_argument(&b->defs, key, 0u, &e)) {
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name) {
     cf_error e = CF_ERROR_INIT;
 
@@ -3240,6 +3266,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     cf_builder*        b;
     const cf_rel*      rel;
     const cf_env_name* own;
+    const cf_argument* given;
     size_t             i;
     const char*        name;
 
@@ -3332,6 +3359,12 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     for (rel = base->defs.relations; rel != NULL; rel = rel->next) {
         if (!cf_builder_relation(b, rel->kind, rel->key, rel->others, rel->count,
                                  rel->text, err)) {
+            cf_builder_abort(b);
+            return NULL;
+        }
+    }
+    for (given = base->defs.arguments; given != NULL; given = given->next) {
+        if (!cfi_defset_argument(&b->defs, given->key, given->turn, err)) {
             cf_builder_abort(b);
             return NULL;
         }

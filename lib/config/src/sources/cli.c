@@ -31,8 +31,10 @@ static cf_cli_kind cli_kind_of(const void* ctx, const char* key, size_t klen) {
     if (d == NULL) {
         return CF_CLI_UNKNOWN;
     }
-    return ((d->type == CF_TYPE_BOOL) && (d->list_mode == CF_LIST_NONE)) ? CF_CLI_FLAG
-                                                                         : CF_CLI_VALUE;
+    return (((d->type == CF_TYPE_BOOL) && (d->list_mode == CF_LIST_NONE)) ||
+            ((d->flags & (unsigned)CF_COUNTED) != 0u))
+               ? CF_CLI_FLAG
+               : CF_CLI_VALUE;
 }
 
 static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char* out,
@@ -62,13 +64,109 @@ static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char
     return 0;
 }
 
+/* The key of an argument (D-295): its own turn's, or the list's before it. */
+static size_t cli_argument_of(const void* ctx, size_t turn, char* out, size_t cap) {
+    const cf_argument* a     = (const cf_argument*)ctx;
+    const cf_argument* found = NULL;
+    size_t             left  = turn;
+    size_t             n     = 0u;
+
+    for (; (a != NULL) && (found == NULL); a = a->next) {
+        --left;
+        found = ((left == 0u) || a->rest) ? a : NULL;
+    }
+    if (found != NULL) {
+        n = strlen(found->key);
+        if (n < cap) {
+            (void)memcpy(out, found->key, n + 1u);
+        } else {
+            n = 0u;
+        }
+    }
+    return n;
+}
+
+/* How often each CF_COUNTED option was there, before the sink that records. */
+typedef struct cli_count {
+    struct cli_count* next;
+    const cf_def*     def;
+    cf_i64            n;
+} cli_count;
+
+typedef struct cli_counts {
+    cf_entry_sink        sink;
+    const cf_entry_sink* to;
+    const cf_defset*     defs;
+    cf_arena*            arena;
+    cli_count*           first;
+} cli_counts;
+
+static cf_bool cli_counts_text(void* ctx, const char* key, size_t klen,
+                               const char* value, size_t n, const char* at) {
+    cli_counts*   out = (cli_counts*)ctx;
+    const cf_def* d   = cf_defset_find(out->defs, key, klen);
+    cli_count*    c   = out->first;
+    cf_i64        given;
+    cf_value      v;
+
+    if ((d == NULL) || ((d->flags & (unsigned)CF_COUNTED) == 0u)) {
+        return out->to->text(out->to->ctx, key, klen, value, n, at);
+    }
+    while ((c != NULL) && (c->def != d)) {
+        c = c->next;
+    }
+    if (c == NULL) {
+        c = (cli_count*)cf_arena_calloc(out->arena, sizeof *c);
+        if (c == NULL) {
+            return CF_FALSE;
+        }
+        c->def     = d;
+        c->next    = out->first;
+        out->first = c;
+    }
+    if (strcmp(value, "true") == 0) {
+        c->n = (c->n < CF_I64_MAX) ? (c->n + 1) : c->n;
+    } else if (strcmp(value, "false") == 0) {
+        c->n = 0;
+    } else if (cf_text_to_i64(value, n, &given, NULL)) {
+        c->n = given;
+    } else {
+        /* refused as it was written */
+        return out->to->text(out->to->ctx, key, klen, value, n, at);
+    }
+    cf_value_int(&v, c->n);
+    return out->to->typed(out->to->ctx, key, klen, &v, at);
+}
+
+static cf_bool cli_counts_typed(void* ctx, const char* key, size_t klen,
+                                const cf_value* value, const char* at) {
+    const cli_counts* out = (const cli_counts*)ctx;
+
+    return out->to->typed(out->to->ctx, key, klen, value, at);
+}
+
+/* Whether any key is counted: where none is, nothing is asked of each option. */
+static cf_bool cli_counts_any(const cf_defset* ds) {
+    unsigned all = 0u;
+    size_t   i;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        all |= cf_defset_at(ds, i)->flags;
+    }
+    return ((all & (unsigned)CF_COUNTED) != 0u) ? CF_TRUE : CF_FALSE;
+}
+
 static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
-    const cf_defset*   ds = (const cf_defset*)s->ref;
-    cf_listsink        out;
-    cf_keymap          map;
-    cf_cli_spec        built;
-    const cf_cli_spec* spec = NULL;
-    cf_error           err  = CF_ERROR_INIT;
+    const cf_defset*         ds = (const cf_defset*)s->ref;
+    cf_listsink              out;
+    cf_keymap                map;
+    cf_cli_spec              built;
+    const cf_cli_spec*       spec = NULL;
+    cf_error                 err  = CF_ERROR_INIT;
+    const cf_entry_sink*     to;
+    const cfi_cli_arguments* arguments = NULL;
+    cfi_cli_arguments        given;
+    cli_counts               counts;
 
     if (ds != NULL) {
         built.classify = cli_kind_of;
@@ -80,9 +178,26 @@ static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
     if (!cf_listsink_init(&out, ks, s->rank, ds, CF_TRUE)) {
         return CF_FALSE;
     }
+    to = cf_listsink_of(&out);
+    if (ds != NULL) {
+        if (ds->arguments != NULL) {
+            given.key = cli_argument_of;
+            given.ctx = ds->arguments;
+            arguments = &given;
+        }
+        if (cli_counts_any(ds)) {
+            counts.sink.text  = cli_counts_text;
+            counts.sink.typed = cli_counts_typed;
+            counts.sink.ctx   = &counts;
+            counts.to         = to;
+            counts.defs       = ds;
+            counts.arena      = cf_ks_arena(ks);
+            counts.first      = NULL;
+            to                = &counts.sink;
+        }
+    }
     cf_keymap_init(&map, CF_KEYMAP_DIRECT, NULL);
-    if (!cf_lex_cli(s->u.cli.argc, s->u.cli.argv, &map, spec, cf_listsink_of(&out),
-                    &err)) {
+    if (!cfi_lex_cli(s->u.cli.argc, s->u.cli.argv, &map, spec, arguments, to, &err)) {
         cfi_ks_refuse(ks, &err);
         return CF_FALSE;
     }

@@ -1383,8 +1383,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   of a shared file ([Y-72](plan/Y-asked.md#y-72)).
 * ✅ **A path relative to the file that gives it**
   ([Y-73](plan/Y-asked.md#y-73)).
-* ⬜ **Positional arguments, `-vvv` and `-abc`** where the contract says which
-  letters are flags (clap).
+* ✅ **Positional arguments, `-vvv` and `-abc`** where the contract says which
+  letters are flags ([Y-74](plan/Y-asked.md#y-74)).
 * ⬜ **Subcommands**, each with its keys (clap, pydantic-settings).
 * ⬜ **A program's struct written back** (glaze, koanf).
 * ⬜ **A search up to the project's root**, asked for by the program

@@ -90,6 +90,29 @@ public sealed class StepAttribute(long by) : Attribute
     public long By { get; } = by;
 }
 
+/// <summary>One more option of the command line, without its dashes: <c>[Alias("p")]</c>
+/// is <c>-p</c>.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
+public sealed class AliasAttribute(string name) : Attribute
+{
+    /// <summary>The option.</summary>
+    public string Name { get; } = name;
+}
+
+/// <summary>The next argument without a dash gives the value; a list takes all that are
+/// left.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class ArgumentAttribute : Attribute
+{
+}
+
+/// <summary>An int: each time its option stands on the command line adds one, so
+/// <c>-vvv</c> is 3.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class CountedAttribute : Attribute
+{
+}
+
 /// <summary>A list has no value twice.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class UniqueAttribute : Attribute
@@ -353,6 +376,9 @@ internal sealed class Setting
     internal bool Secret { get; init; }
     internal bool Restart { get; init; }
     internal bool FileRelative { get; init; }
+    internal bool Counted { get; init; }
+    internal bool Argument { get; init; }
+    internal string[] Aliases { get; init; } = [];
     internal string? Description { get; init; }
     internal object[]? Allowed { get; init; }
     internal TextFormat? Format { get; init; }
@@ -433,6 +459,7 @@ internal sealed class Setting
         d->Flags = (Required ? (uint)DefineFlags.Required : 0) | (Secret ? (uint)DefineFlags.Sensitive : 0) |
                    (Restart ? (uint)DefineFlags.Restart : 0) |
                    (FileRelative ? (uint)DefineFlags.FileRelative : 0) |
+                   (Counted ? (uint)DefineFlags.Counted : 0) |
                    (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
         tail->MaxLength = (nuint)MaxLength;
@@ -474,6 +501,14 @@ internal sealed class Setting
             Store(&d->Default, Default, pins);
         }
         _ = Native.cf_builder_define(builder, room);
+        foreach (string name in Aliases)
+        {
+            _ = Native.cf_builder_alias(builder, pins.Text(Key), pins.Text(name));
+        }
+        if (Argument)
+        {
+            _ = Native.cf_builder_argument(builder, pins.Text(Key));
+        }
     }
 
     private unsafe void Range(NativeDefHead* d, double* r)
@@ -656,6 +691,8 @@ internal sealed class Contract
                      bool must, string prefix, List<Type> inside)
     {
         T? Say<T>() where T : Attribute => m.Parameter?.GetCustomAttribute<T>() ?? m.Property?.GetCustomAttribute<T>();
+        IEnumerable<T> All<T>() where T : Attribute =>
+            (m.Parameter?.GetCustomAttributes<T>() ?? []).Concat(m.Property?.GetCustomAttributes<T>() ?? []);
 
         string key = prefix + (Say<ConfigKeyAttribute>()?.Name ?? Scalar.KeyName(name));
         Type t = Nullable.GetUnderlyingType(declared) ?? declared;
@@ -766,6 +803,9 @@ internal sealed class Contract
             Default = value,
             Secret = Say<SecretAttribute>() is not null,
             FileRelative = Say<FileRelativeAttribute>() is not null,
+            Counted = Say<CountedAttribute>() is not null,
+            Argument = Say<ArgumentAttribute>() is not null,
+            Aliases = All<AliasAttribute>().Select(a => a.Name).ToArray(),
             Restart = Say<RestartAttribute>() is not null,
             Description = Say<DescriptionAttribute>()?.Description,
             Allowed = Say<AllowedValuesAttribute>()?.Values.Where(v => v is not null).Cast<object>().ToArray(),
