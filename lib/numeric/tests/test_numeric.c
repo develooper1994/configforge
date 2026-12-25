@@ -786,6 +786,88 @@ static void test_unit_misc(void) {
     check(cf_unit_format(NULL, 1, NULL, 0) == 0, "no unit, no text");
 }
 
+#if CF_WITH_REAL
+static cf_u64 g_seed = (cf_u64)88172645u;
+
+static cf_u64 random64(void) {
+    g_seed ^= g_seed << 13;
+    g_seed ^= g_seed >> 7;
+    g_seed ^= g_seed << 17;
+    return g_seed;
+}
+
+/* digits x 10^exp10 in one step, against the C library's reading of the text. No
+   decimal point is in it, so the locale has no say. */
+static int one_step(cf_u64 digits, int exp10, int* open) {
+    char   text[CF_I64_DIGITS + 16];
+    char   num[CF_I64_DIGITS];
+    double got  = -1.0;
+    double read = -1.0;
+    double want;
+
+    cf_u64_to_text(digits, num, sizeof num);
+    sprintf(text, "%se%d", num, exp10);
+    want = strtod(text, NULL);
+    if (!cf_f64_from_decimal(digits, exp10, &got)) {
+        ++*open;
+        got = want;
+    }
+    /* What the step leaves open is read as text, and comes out the same. */
+    if (!cf_text_to_f64(text, strlen(text), &read, NULL)) {
+        read = want; /* refused as past the range: test_f64_parse has those */
+    }
+    return ((memcmp(&got, &want, sizeof got) == 0) &&
+            (memcmp(&read, &want, sizeof read) == 0))
+               ? 0
+               : 1;
+}
+
+static void test_f64_one_step(void) {
+    /* Next to a half between two doubles, or at the edges of the range. */
+    static const struct {
+        unsigned long hi, lo; /* the digits: hi x 10^9 + lo */
+        int           exp10;
+    } hard[]          = {{9007199ul, 254740993ul, 0},
+                         {9007199ul, 254740993ul, 22},
+                         {9007199ul, 254740993ul, -22},
+                         {179769313ul, 486231570ul, 291},
+                         {179769313ul, 486231580ul, 291},
+                         {22250738ul, 585072014ul, -324},
+                         {22250738ul, 585072011ul, -324},
+                         {0ul, 5ul, -324},
+                         {0ul, 1ul, -320},
+                         {0ul, 1ul, 308},
+                         {0ul, 1ul, 23},
+                         {0ul, 0ul, 300},
+                         {892303ul, 137482413ul, -17},
+                         {670390396ul, 497129854ul, -16},
+                         {123456789ul, 12345678ul, 37}};
+    const cf_u64 giga = (cf_u64)1000000000ul;
+    int          bad  = 0;
+    int          open = 0;
+    size_t       i;
+
+    for (i = 0; i < sizeof hard / sizeof hard[0]; ++i) {
+        bad += one_step((cf_u64)hard[i].hi * giga + (cf_u64)hard[i].lo, hard[i].exp10,
+                        &open);
+    }
+    check(bad == 0, "the hard numbers in one step");
+
+    bad = open = 0;
+    for (i = 0; i < 60000u; ++i) {
+        const cf_u64 r = random64();
+        cf_u64       d = random64() >> (unsigned)(r % 64u);
+        const int    e = (int)((r >> 8) % 600u) - 330;
+
+        d %= giga * giga * (cf_u64)10; /* 19 digits */
+        bad += one_step(d, e, &open);
+    }
+    check(bad == 0, "60000 numbers in one step");
+    /* Under the least double, over the largest, and a few in between. */
+    check(open < 9000, "and few are left to the text");
+}
+#endif
+
 /* ---------------------------------------------------------------- */
 
 int main(int argc, char** argv) {
@@ -811,6 +893,7 @@ int main(int argc, char** argv) {
     test_f64_parse();
     test_f64_exact_bits();
     test_f64_carry();
+    test_f64_one_step();
     test_f64_roundtrip();
     test_f64_halfway();
     test_f64_rejects_nonfinite();

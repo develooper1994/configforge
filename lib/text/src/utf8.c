@@ -118,13 +118,78 @@ static size_t utf8_length(const unsigned char* p, size_t n) {
     return k;
 }
 
+/* One byte at a time without a branch: Per Vognsen's automaton, whose state is the
+   shift that picks the next one out of the byte's row. A row for each of twelve
+   classes of bytes for one for each byte: 224 bytes of tables, not two thousand, and
+   what looks up the class is not what the next byte waits for. State 0 is refused and
+   stays, 6 is between two characters, the others are inside one. */
+#define UTF8_ROW(hi, lo) (((cf_u64)(hi) << 32) | (cf_u64)(lo))
+#define UTF8_BETWEEN 6u
+#define UTF8_BLOCK ((size_t)16u)
+
+static const cf_u64 utf8_rows[12] = {
+    UTF8_ROW(0x00000000u, 0x00000180u), UTF8_ROW(0x001200C0u, 0x12306000u),
+    UTF8_ROW(0x000048C0u, 0x12306000u), UTF8_ROW(0x00004803u, 0x12306000u),
+    UTF8_ROW(0x00000000u, 0x00000300u), UTF8_ROW(0x00000000u, 0x00000780u),
+    UTF8_ROW(0x00000000u, 0x00000900u), UTF8_ROW(0x00000000u, 0x00000480u),
+    UTF8_ROW(0x00000000u, 0x00000A80u), UTF8_ROW(0x00000000u, 0x00000600u),
+    UTF8_ROW(0x00000000u, 0x00000C00u), UTF8_ROW(0x00000000u, 0x00000000u)};
+
+/* The class of a byte from 0x80 on; every one below it is of class 0. */
+static const unsigned char utf8_class[128] = {
+    1, 1, 1, 1, 1, 1, 1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  2,  2, 2, 2, 2,  2,
+    2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  3,  3,  3,  3,  3,  3,  3,  3, 3, 3, 3,  3,
+    3, 3, 3, 3, 3, 3, 3,  3,  3,  3,  3,  3,  3,  3,  3,  3,  3,  3, 3, 3, 11, 11,
+    4, 4, 4, 4, 4, 4, 4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4, 4, 4, 4,  4,
+    4, 4, 4, 4, 4, 4, 4,  4,  5,  7,  7,  7,  7,  7,  7,  7,  7,  7, 7, 7, 7,  6,
+    7, 7, 8, 9, 9, 9, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11};
+
+/* How many of the n bytes at p are whole characters, by blocks: it stops after a block
+   that has a wrong one, or before one that is not there in full, or where plain ASCII
+   begins again. The bytes past what it answers are for utf8_length to judge. */
+static size_t utf8_blocks(const char* p, size_t n) {
+    size_t good  = 0u;
+    size_t i     = 0u;
+    cf_u64 state = UTF8_BETWEEN;
+
+    while ((n - i) >= UTF8_BLOCK) {
+        const size_t stop = i + UTF8_BLOCK;
+
+        while (i < stop) {
+            const unsigned c = (unsigned)(unsigned char)p[i];
+            /* 0 below 0x80, and else the table's: no branch to guess wrong */
+            const unsigned k = (unsigned)utf8_class[c & 0x7Fu] & (0u - (c >> 7));
+
+            state = utf8_rows[k] >> (state & 0x3Fu); /* only its low six bits count */
+            ++i;
+        }
+        state &= 0x3Fu;
+        if (state == UTF8_BETWEEN) {
+            good = i;
+            if (((n - i) >= UTF8_WORD) && ((utf8_load(&p[i]) & UTF8_TOP) == 0u)) {
+                break;
+            }
+        } else if (state == 0u) {
+            break;
+        } else {
+            /* the block ends inside a character */
+        }
+    }
+    return good;
+}
+
 size_t cf_text_utf8_valid(const char* p, size_t n) {
     size_t i = utf8_ascii(p, n);
     size_t k = 1u;
 
     while ((i < n) && (k != 0u)) {
-        k = utf8_length((const unsigned char*)&p[i], n - i);
-        i += k;
+        const size_t blocks = utf8_blocks(&p[i], n - i);
+
+        i += blocks;
+        if (blocks == 0u) {
+            k = utf8_length((const unsigned char*)&p[i], n - i);
+            i += k;
+        }
         if ((i < n) && ((unsigned char)p[i] < 0x80u)) {
             i += utf8_ascii(&p[i], n - i);
         }

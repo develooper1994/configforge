@@ -336,7 +336,44 @@ static void comment_runs(void) {
     check(bad == 0, "a comment in runs and one character at a time");
 }
 
+/* White space by words against one byte at a time: where it ends, the line, and where
+   the line begins, for every mix of a run as long as three words. */
+static void skip_words(void) {
+    static const cf_text_syntax json  = {CF_BLANK_INI, CF_NL_LF, 0};
+    static const char           set[] = {' ', '\n', '\t', '\r', ' ', ' ', '\n', 'x'};
+    unsigned                    seed  = 3u;
+    int                         bad   = 0;
+    int                         t;
+
+    for (t = 0; t < 40000; ++t) {
+        char          buf[28];
+        cf_text_track got  = {NULL, 7u};
+        cf_text_track want = {NULL, 7u};
+        const char*   p    = buf;
+        const char*   q    = buf;
+        const char*   where;
+        size_t        i;
+
+        for (i = 0; i < sizeof buf; ++i) {
+            seed   = seed * 1103515245u + 12345u;
+            buf[i] = set[((seed >> 16) & 0x7FFFu) % ((t & 1) ? 7u : 8u)];
+        }
+        got.line_start = want.line_start = buf;
+        while (q < buf + sizeof buf && *q != 'x') {
+            if (*q++ == '\n') {
+                cf_text_track_line(&want, q);
+            }
+        }
+        bad += (cf_text_skip(&json, &got, &p, buf + sizeof buf, &where) == CF_SKIP_OK &&
+                p == q && got.line == want.line && got.line_start == want.line_start)
+                   ? 0
+                   : 1;
+    }
+    check(bad == 0, "white space by words and by bytes");
+}
+
 int main(void) {
+    skip_words();
     breaks();
     plain();
     comment_runs();

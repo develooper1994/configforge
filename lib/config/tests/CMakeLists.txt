@@ -49,6 +49,7 @@ set(CF_UNIT_TESTS
     test_units
     test_toml
     test_json5
+    test_json_text
     test_codec
     test_detect
     test_features

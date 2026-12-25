@@ -1002,6 +1002,223 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg,
     return neg ? -r : r;
 }
 
+/* ------------------------------------------------------------------ *
+ * A number of up to 19 digits times a power of ten, in one product.
+ *
+ * The method of Daniel Lemire, "Number Parsing at a Gigabyte per Second"
+ * (Software: Practice and Experience 51(8), 2021), which is what fast_float,
+ * simdjson and yyjson read reals with: 128 bits of the power settle the
+ * rounding for all but a few numbers. Theirs is a table of 651 powers, 10 KiB.
+ * Here a power is the product of two, one of 25 and one of 28, 624 bytes, and is
+ * less than four units of its last bit below the true one; what that leaves
+ * open, one number in 2^60, is read by the exact path below.
+ * ------------------------------------------------------------------ */
+
+#if (DBL_MANT_DIG == 53) && (DBL_MAX_EXP == 1024)
+#define CF_F64_PRODUCT 1
+
+#define F64_WORD(hi, lo) (((cf_u64)(hi) << 32) | (cf_u64)(lo))
+#define F64_POW_STEP 28
+#define F64_POW_LOW (-13 * F64_POW_STEP)
+#define F64_POW_HIGH (12 * F64_POW_STEP)
+#define F64_SLACK 10u
+
+typedef struct f64_wide {
+    cf_u64 hi;
+    cf_u64 lo;
+} f64_wide;
+
+/* The first 128 bits of the powers of ten that are a multiple of 28, cut off. */
+static const f64_wide f64_pow_far[25] = {
+    {F64_WORD(0xE1AFA13Au, 0xFBD14D6Du),
+     F64_WORD(0x82189C09u, 0xA3A1EC21u)}, /* 10^-364 */
+    {F64_WORD(0xE3E27A44u, 0x4D8D98B7u),
+     F64_WORD(0xFD1B1B23u, 0x08169B25u)}, /* 10^-336 */
+    {F64_WORD(0xE61ACF03u, 0x3D1A45DFu),
+     F64_WORD(0x6FB92487u, 0x298E33BDu)}, /* 10^-308 */
+    {F64_WORD(0xE858AD24u, 0x8F5C22C9u),
+     F64_WORD(0xD1B3400Fu, 0x8F9CFF68u)}, /* 10^-280 */
+    {F64_WORD(0xEA9C2277u, 0x23EE8BCBu),
+     F64_WORD(0x465E15A9u, 0x79C1CADCu)}, /* 10^-252 */
+    {F64_WORD(0xECE53CECu, 0x4A314EBDu),
+     F64_WORD(0xA4F8BF56u, 0x35246428u)}, /* 10^-224 */
+    {F64_WORD(0xEF340A98u, 0x172AACE4u),
+     F64_WORD(0x86FB8971u, 0x16C87C34u)}, /* 10^-196 */
+    {F64_WORD(0xF18899B1u, 0xBC3F8CA1u),
+     F64_WORD(0xDC44E6C3u, 0xCB279AC1u)}, /* 10^-168 */
+    {F64_WORD(0xF3E2F893u, 0xDEC3F126u),
+     F64_WORD(0x5A89DBA3u, 0xC3EFCCFAu)}, /* 10^-140 */
+    {F64_WORD(0xF64335BCu, 0xF065D37Du),
+     F64_WORD(0x4D4617B5u, 0xFF4A16D5u)}, /* 10^-112 */
+    {F64_WORD(0xF8A95FCFu, 0x88747D94u),
+     F64_WORD(0x75A44C63u, 0x97CE912Au)}, /* 10^-84 */
+    {F64_WORD(0xFB158592u, 0xBE068D2Eu),
+     F64_WORD(0xEED6E2F0u, 0xF0D56712u)}, /* 10^-56 */
+    {F64_WORD(0xFD87B5F2u, 0x8300CA0Du),
+     F64_WORD(0x8BCA9D6Eu, 0x188853FCu)}, /* 10^-28 */
+    {F64_WORD(0x80000000u, 0x00000000u), F64_WORD(0x00000000u, 0x00000000u)}, /* 10^0 */
+    {F64_WORD(0x813F3978u, 0xF8940984u),
+     F64_WORD(0x40000000u, 0x00000000u)}, /* 10^28 */
+    {F64_WORD(0x82818F12u, 0x81ED449Fu),
+     F64_WORD(0xBFF8F10Eu, 0x7A8921A4u)}, /* 10^56 */
+    {F64_WORD(0x83C7088Eu, 0x1AAB65DBu),
+     F64_WORD(0x792667C6u, 0xDA79E0FAu)}, /* 10^84 */
+    {F64_WORD(0x850FADC0u, 0x9923329Eu),
+     F64_WORD(0x03E2CF6Bu, 0xC604DDB0u)}, /* 10^112 */
+    {F64_WORD(0x865B8692u, 0x5B9BC5C2u),
+     F64_WORD(0x0B8A2392u, 0xBA45A9B2u)}, /* 10^140 */
+    {F64_WORD(0x87AA9AFFu, 0x79042286u),
+     F64_WORD(0x90FB44D2u, 0xF05D0842u)}, /* 10^168 */
+    {F64_WORD(0x88FCF317u, 0xF22241E2u),
+     F64_WORD(0x441FECE3u, 0xBDF81F03u)}, /* 10^196 */
+    {F64_WORD(0x8A5296FFu, 0xE33CC92Fu),
+     F64_WORD(0x82BD6B70u, 0xD99AAA6Fu)}, /* 10^224 */
+    {F64_WORD(0x8BAB8EEFu, 0xB6409C1Au),
+     F64_WORD(0x1AD089B6u, 0xC2F7548Eu)}, /* 10^252 */
+    {F64_WORD(0x8D07E334u, 0x55637EB2u),
+     F64_WORD(0xDB0B487Bu, 0x6423E1E8u)}, /* 10^280 */
+    {F64_WORD(0x8E679C2Fu, 0x5E44FF8Fu),
+     F64_WORD(0x570F09EAu, 0xA7EA7648u)}, /* 10^308 */
+};
+
+/* 5^0 to 5^27, whole. */
+static const cf_u64 f64_pow_near[F64_POW_STEP] = {
+    F64_WORD(0x00000000u, 0x00000001u), F64_WORD(0x00000000u, 0x00000005u),
+    F64_WORD(0x00000000u, 0x00000019u), F64_WORD(0x00000000u, 0x0000007Du),
+    F64_WORD(0x00000000u, 0x00000271u), F64_WORD(0x00000000u, 0x00000C35u),
+    F64_WORD(0x00000000u, 0x00003D09u), F64_WORD(0x00000000u, 0x0001312Du),
+    F64_WORD(0x00000000u, 0x0005F5E1u), F64_WORD(0x00000000u, 0x001DCD65u),
+    F64_WORD(0x00000000u, 0x009502F9u), F64_WORD(0x00000000u, 0x02E90EDDu),
+    F64_WORD(0x00000000u, 0x0E8D4A51u), F64_WORD(0x00000000u, 0x48C27395u),
+    F64_WORD(0x00000001u, 0x6BCC41E9u), F64_WORD(0x00000007u, 0x1AFD498Du),
+    F64_WORD(0x00000023u, 0x86F26FC1u), F64_WORD(0x000000B1u, 0xA2BC2EC5u),
+    F64_WORD(0x00000378u, 0x2DACE9D9u), F64_WORD(0x00001158u, 0xE460913Du),
+    F64_WORD(0x000056BCu, 0x75E2D631u), F64_WORD(0x0001B1AEu, 0x4D6E2EF5u),
+    F64_WORD(0x00087867u, 0x8326EAC9u), F64_WORD(0x002A5A05u, 0x8FC295EDu),
+    F64_WORD(0x00D3C21Bu, 0xCECCEDA1u), F64_WORD(0x0422CA8Bu, 0x0A00A425u),
+    F64_WORD(0x14ADF4B7u, 0x320334B9u), F64_WORD(0x6765C793u, 0xFA10079Du),
+};
+
+static f64_wide f64_mul(cf_u64 a, cf_u64 b) {
+    f64_wide r;
+#if defined(__SIZEOF_INT128__)
+    __extension__ typedef unsigned __int128 f64_u128;
+    const f64_u128                          p = (f64_u128)a * b;
+
+    r.hi = (cf_u64)(p >> 64);
+    r.lo = (cf_u64)p;
+#else
+    const cf_u64 low = (cf_u64)0xFFFFFFFFu;
+    const cf_u64 ll  = (a & low) * (b & low);
+    const cf_u64 lh  = (a & low) * (b >> 32);
+    const cf_u64 hl  = (a >> 32) * (b & low);
+    const cf_u64 mid = (ll >> 32) + (lh & low) + (hl & low);
+
+    r.hi = ((a >> 32) * (b >> 32)) + (lh >> 32) + (hl >> 32) + (mid >> 32);
+    r.lo = (mid << 32) | (ll & low);
+#endif
+    return r;
+}
+
+/* The first 128 of the 192 bits of w times b, cut off. */
+static f64_wide f64_mul_wide(f64_wide w, cf_u64 b) {
+    f64_wide     r = f64_mul(w.hi, b);
+    const cf_u64 c = f64_mul(w.lo, b).hi;
+
+    r.lo += c;
+    r.hi += (r.lo < c) ? (cf_u64)1 : (cf_u64)0;
+    return r;
+}
+
+/* How many zeros are above the first one of v, which is not 0. */
+static int f64_zeros(cf_u64 v) {
+#if defined(__GNUC__) && defined(__SIZEOF_LONG_LONG__) && (__SIZEOF_LONG_LONG__ == 8)
+    return __builtin_clzll(v);
+#else
+    int n = 0;
+    int step;
+
+    for (step = 32; step > 0; step /= 2) {
+        if ((v >> (64 - step)) == (cf_u64)0) {
+            v <<= step;
+            n += step;
+        }
+    }
+    return n;
+#endif
+}
+
+static f64_wide f64_normal(f64_wide w) {
+    if ((w.hi >> 63) == (cf_u64)0) {
+        w.hi = (w.hi << 1) | (w.lo >> 63);
+        w.lo <<= 1;
+    }
+    return w;
+}
+
+/* The bits of the double nearest to digits x 10^exp10, or CF_FALSE where the product
+   does not say, or it is past the largest. */
+static cf_bool f64_product(cf_u64 digits, int exp10, cf_u64* out) {
+    const cf_bool exact = ((exp10 >= 0) && (exp10 < F64_POW_STEP)) ? CF_TRUE : CF_FALSE;
+    f64_wide      w;
+    cf_u64        rest;
+    cf_u64        half;
+    cf_u64        q;
+    int           at;
+    int           zeros;
+    int           e;
+    int           bits = 53;
+
+    if ((exp10 < F64_POW_LOW) || (exp10 >= F64_POW_HIGH) || (digits == (cf_u64)0)) {
+        return CF_FALSE;
+    }
+    at    = exp10 - F64_POW_LOW;
+    zeros = f64_zeros(digits);
+    digits <<= zeros;
+    w.hi = f64_pow_near[at % F64_POW_STEP];
+    w.hi <<= f64_zeros(w.hi);
+    w = f64_normal(f64_mul_wide(f64_pow_far[at / F64_POW_STEP], w.hi));
+    w = f64_mul_wide(w, digits);
+    /* The value is w / 2^127 x 2^e: floor(log2(10^exp10)) by 217706 / 2^16, which
+       is right for every power of a double. */
+    e = (((exp10 * 217706) + (2048 * 65536)) / 65536) - 2048 + 63 - zeros;
+    if ((w.hi >> 63) != (cf_u64)0) {
+        ++e;
+    }
+    w = f64_normal(w);
+    if (e < -1022) {
+        bits = e + 1075; /* a subnormal has its own unit, 2^-1074 */
+    }
+    if ((bits < 0) || (e > 1023)) {
+        return CF_FALSE;
+    }
+    q    = (bits > 0) ? (w.hi >> (64 - bits)) : (cf_u64)0;
+    half = (cf_u64)1 << (63 - bits);
+    rest = w.hi & ((half << 1) - (cf_u64)1);
+    /* The true product is w or above it by less than 10 of its last unit. */
+    if (rest >= half) {
+        if ((rest == half) && (w.lo == (cf_u64)0)) {
+            if (!exact) {
+                return CF_FALSE;
+            }
+            q += q & (cf_u64)1;
+        } else {
+            ++q;
+        }
+    } else if (!exact && (rest == (half - (cf_u64)1)) &&
+               (w.lo >= ((cf_u64)0 - (cf_u64)F64_SLACK))) {
+        return CF_FALSE;
+    } else {
+        /* under a half: down */
+    }
+    /* A carry out of the fraction is one more in the exponent, as it should be. */
+    *out = (bits == 53) ? (((cf_u64)(e + 1022) << 52) + q) : q;
+    return (*out < ((cf_u64)2047 << 52)) ? CF_TRUE : CF_FALSE;
+}
+#else
+#define CF_F64_PRODUCT 0
+#endif
+
 /* The first CF_PARSE_DIGITS significant digits of a number's text from `i`,
    past its sign, nine at a time. */
 static void big_read(cf_big* b, const char* s, size_t i, size_t len) {
@@ -1042,6 +1259,30 @@ static void big_read(cf_big* b, const char* s, size_t i, size_t len) {
    the bound. */
 #define NUMERIC_NDIG_CLAMP (CF_PARSE_DIGITS + 20)
 #define NUMERIC_EXP10_CLAMP 1000000000
+
+cf_bool cf_f64_from_decimal(cf_u64 digits, int exp10, double* out) {
+    cf_bool done = CF_FALSE;
+
+#if CF_F64_EVAL_ONCE
+    if ((digits <= ((cf_u64)1 << 53)) && (exp10 >= -22) && (exp10 <= 22) &&
+        rounds_to_nearest((double)digits)) {
+        *out = (exp10 < 0) ? ((double)digits / cf_pow10_exact[-exp10])
+                           : ((double)digits * cf_pow10_exact[exp10]);
+        done = CF_TRUE;
+    }
+#endif
+#if CF_F64_PRODUCT
+    if (done == CF_FALSE) {
+        cf_u64 bits = (cf_u64)0;
+
+        done = f64_product(digits, exp10, &bits);
+        if (done != CF_FALSE) {
+            *out = cf_f64_from_bits(bits);
+        }
+    }
+#endif
+    return done;
+}
 
 cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
     return cf_text_to_f64_flags(s, len, out, end, NULL);
@@ -1184,6 +1425,23 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
         *out = neg ? -0.0 : 0.0;
         return CF_TRUE;
     }
+
+#if CF_F64_PRODUCT
+    {
+        const int kept = (ndig <= 19) ? ndig : 19;
+        cf_u64    bits;
+        cf_u64    above;
+
+        /* Of more digits the first 19 and one more bracket the number: where both
+           round to one double, so does it. */
+        if (f64_product(fast, mag - kept, &bits) &&
+            ((ndig <= 19) ||
+             (f64_product(fast + (cf_u64)1, mag - kept, &above) && (above == bits)))) {
+            *out = cf_f64_from_bits(neg ? (bits | ((cf_u64)1 << 63)) : bits);
+            return CF_TRUE;
+        }
+    }
+#endif
 
     /* Between DBL_MAX and 10^309 the rounding can still reach 2^1024,
        which is infinity: refuse it rather than put a non-finite real

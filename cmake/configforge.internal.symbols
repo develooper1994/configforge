@@ -30,6 +30,7 @@ cf_doc_emit
 cf_doc_emit_where
 cf_f64_bits real
 cf_f64_from_bits real
+cf_f64_from_decimal real
 cf_f64_from_f16_bits real
 cf_f64_from_f32_bits real
 cf_f64_to_text real

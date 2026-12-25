@@ -264,7 +264,91 @@ static void test_encoding_mark(void) {
     }
 }
 
+static unsigned g_seed = 7u;
+
+static unsigned random15(void) {
+    g_seed = g_seed * 1103515245u + 12345u;
+    return (g_seed >> 16) & 0x7FFFu;
+}
+
+/* The blocks of the validator against the decoder, a character at a time: whole
+   texts, broken ones and cut-off ones, at every offset from a block's edge. */
+static void test_valid_blocks(void) {
+    static const char* const part[] = {"a",
+                                       "\xC2\x80",
+                                       "\xDF\xBF",
+                                       "\xE0\xA0\x80",
+                                       "\xED\x9F\xBF",
+                                       "\xEE\x80\x80",
+                                       "\xEF\xBF\xBF",
+                                       "\xF0\x90\x80\x80",
+                                       "\xF4\x8F\xBF\xBF",
+                                       "\xE2\x9C\x93",
+                                       "\xF1\x80\x80\x80",
+                                       "abcdefghijklmnopq",
+                                       "\xC3\xA9",
+                                       "\xF3\xBF\xBF\xBF"};
+    int                      bad    = 0;
+    int                      t;
+
+    for (t = 0; t < 60000; ++t) {
+        char         text[160];
+        const size_t upto = random15() % 120u;
+        size_t       n    = 0;
+        size_t       i    = 0;
+        unsigned     hits = random15() % 3u;
+
+        while (n < upto) {
+            const char*  s = part[random15() % (sizeof part / sizeof part[0])];
+            const size_t k = strlen(s);
+            memcpy(text + n, s, k);
+            n += k;
+        }
+        while (n != 0u && hits-- != 0u) {
+            text[random15() % n] = (char)(unsigned char)(random15() & 0xFFu);
+        }
+        if (n != 0u && (random15() & 3u) == 0u) {
+            --n;
+        }
+        while (i < n) {
+            cf_u32       cp;
+            const size_t k = cf_text_utf8_decode(text + i, text + n, &cp);
+            if (k == 0u) {
+                break;
+            }
+            i += k;
+        }
+        bad += (cf_text_utf8_valid(text, n) == i) ? 0 : 1;
+    }
+    check(bad == 0, "valid by blocks is valid by characters");
+
+    /* Every byte after every lead, inside a block. */
+    bad = 0;
+    for (t = 0; t < 65536; ++t) {
+        char   text[40];
+        cf_u32 cp;
+        size_t i = 5;
+        size_t k = 1;
+
+        memset(text, 'x', sizeof text);
+        text[4] = '\xC3';
+        text[5] = '\xA9';
+        text[6] = (char)(unsigned char)((unsigned)t >> 8);
+        text[7] = (char)(unsigned char)((unsigned)t & 0xFFu);
+        text[8] = '\x80';
+        text[9] = '\x80';
+        i       = 0;
+        while (i < sizeof text && k != 0u) {
+            k = cf_text_utf8_decode(text + i, text + sizeof text, &cp);
+            i += k;
+        }
+        bad += (cf_text_utf8_valid(text, sizeof text) == i) ? 0 : 1;
+    }
+    check(bad == 0, "every pair of bytes");
+}
+
 int main(void) {
+    test_valid_blocks();
     test_decode_valid();
     test_decode_refused();
     test_valid();
