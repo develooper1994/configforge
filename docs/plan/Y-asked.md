@@ -227,7 +227,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: the card before it, `cf_field` with a list of values, landed (named in words, so that `ready.py` can pass before it is)
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (fb6ab686)
 * **decided**:
   * D-277. It starts when Y-57 has landed, whose way of an entry with a constant behind it is used again.
   * The shape:
