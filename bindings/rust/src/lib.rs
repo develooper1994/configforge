@@ -44,8 +44,8 @@ pub use settings::{load, load_from, NoDefault, NoRange, Secret, Setting, Setting
 pub mod made {
     pub use crate::settings::{
         define_list, define_named, define_section, define_single, define_tables, define_values,
-        doc_of, key_of, not_among, read_list, read_single, read_tables, within, Element, Number,
-        Spec,
+        doc_of, key_of, not_among, read_list, read_single, read_tables, within, Element, Field,
+        NoPut, Number, Put, Spec,
     };
     pub use crate::DefValue;
 }
@@ -1120,6 +1120,19 @@ impl Builder {
         self
     }
 
+    /// A file that the program writes too, through [`Edit`]: it may be missing until
+    /// the first write. It is the program's own: a write keeps its values and not its
+    /// comments.
+    pub fn overrides(mut self, name: &str, rank: i32, path: &str) -> Builder {
+        let (n, p) = (self.keep.s(name), self.keep.s(path));
+        unsafe {
+            if sys::cf_builder_overrides(self.b, n, rank, p) != 0 {
+                sys::cf_builder_writable(self.b, n);
+            }
+        }
+        self
+    }
+
     /// The next argument without a dash gives `key`; a list takes all that are left.
     /// One more than the program takes is then refused.
     pub fn argument(mut self, key: &str) -> Builder {
@@ -1207,7 +1220,7 @@ impl Builder {
         }
         Ok(Config {
             c,
-            _keep: std::mem::take(&mut self.keep),
+            _keep: std::sync::Arc::new(std::mem::take(&mut self.keep)),
             _shared: None,
         })
     }
@@ -1231,7 +1244,8 @@ impl Drop for Builder {
 /// fail, and which can say why each value is what it is.
 pub struct Config {
     c: *mut sys::cf_config,
-    _keep: Keep,
+    /// An [`Edit`] keeps it too.
+    _keep: std::sync::Arc<Keep>,
     /// For a snapshot a [`Live`] built: the strings of every builder it
     /// was given, which the snapshot's sources may point into.
     _shared: Option<std::sync::Arc<std::sync::Mutex<Vec<Keep>>>>,
@@ -1256,7 +1270,7 @@ impl Config {
     fn shared(c: *mut sys::cf_config, kept: std::sync::Arc<std::sync::Mutex<Vec<Keep>>>) -> Config {
         Config {
             c,
-            _keep: Keep::default(),
+            _keep: std::sync::Arc::default(),
             _shared: Some(kept),
         }
     }
@@ -1475,7 +1489,7 @@ impl Config {
         // strings are kept with it all the same, as the builder's are.
         Ok(Config {
             c: d,
-            _keep: keep,
+            _keep: std::sync::Arc::new(keep),
             _shared: self._shared.clone(),
         })
     }

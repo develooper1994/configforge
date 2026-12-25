@@ -20,11 +20,16 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Flags of one letter in one word, `-xvf`, the last of which may take a value, `-xp80` (D-295)
 - `CF_COMMAND`: the commands of a program, `tool serve --port 80`, each a table of keys with its own options, arguments, required keys and usage; `x-command` in a schema, and the same in every language (D-296)
 - `configforge gen`: the completions for Bash, Zsh and Fish offer what the command before the cursor has, and the man page has a line for each (D-296)
+- `cf_fields_edit`: a program's struct written back as an edit, only what changed; `Contract::edit` in C++, `SetStruct` in Go, `put` in Python and Rust, `Put` in .NET (D-297)
+- `cf_edit_changes`: what the configuration already says goes out of an edit again (D-297)
+- `Edit` in the Go and the .NET binding, and `overrides` of a builder in C++ and every binding: a file that the program writes (D-297)
 - `--no-tls` works for an alias too (D-295)
 
 ### Changed
 
 - A command line that is refused says which argument and why, `argv[2]: '-x' is an option, and the letter behind it is none`; it was "source 'cli' could not be read" (D-295)
+- An overrides file has a list that is written with its length as an array, `[1, 2]`, where its format has one; it was a table of `0`, `1` and `count`, and a list could not become shorter (D-297)
+- An `Edit` in Rust and Python keeps what its configuration was built from, and may outlive it
 
 ### Fixed
 

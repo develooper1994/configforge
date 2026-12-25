@@ -158,6 +158,20 @@ public sealed class Builder : IDisposable
         return list;
     }
 
+    /// <summary>A file that the program writes too, through <see cref="Edit"/>: it may
+    /// be missing until the first write. It is the program's own: a write keeps its
+    /// values and not its comments.</summary>
+    public Builder Overrides(string name, int rank, string path)
+    {
+        BuilderHandle h = Live();
+        IntPtr n = h.Pins.Text(name);
+        if (Native.cf_builder_overrides(h.DangerousGetHandle(), n, rank, h.Pins.Text(path)) != 0)
+        {
+            _ = Native.cf_builder_writable(h.DangerousGetHandle(), n);
+        }
+        return this;
+    }
+
     /// <summary>Command-line arguments as a source.</summary>
     public Builder Cli(string name, int rank, string[] argv)
     {

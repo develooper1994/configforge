@@ -134,6 +134,42 @@ internal static partial class Native
     internal static partial int cf_builder_argument(IntPtr b, IntPtr key);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_overrides(IntPtr b, IntPtr name, int rank, IntPtr path);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_writable(IntPtr b, IntPtr name);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr cf_edit_begin(ConfigHandle c, string target, IntPtr err);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_text(IntPtr e, string key, string value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_int(IntPtr e, string key, long value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_bool(IntPtr e, string key, int value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_real(IntPtr e, string key, double value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_unset(IntPtr e, string key);
+
+    [LibraryImport(Library)]
+    internal static partial nuint cf_edit_count(IntPtr e);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_edit_changes(IntPtr e, nuint from);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_commit(IntPtr e, string? note, IntPtr err);
+
+    [LibraryImport(Library)]
+    internal static partial void cf_edit_abort(IntPtr e);
+
+    [LibraryImport(Library)]
     internal static partial void cf_builder_unknown(IntPtr b, int policy);
 
     [LibraryImport(Library)]

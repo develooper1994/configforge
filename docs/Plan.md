@@ -290,21 +290,22 @@ of a card's CI.
 | 7 | [Y-73](plan/Y-asked.md#y-73) A path relative to the file that gives it | 2.9.0 | small | nothing | done (e07df984) |
 | 8 | [Y-74](plan/Y-asked.md#y-74) Arguments, counted options and letters in one word | 2.9.0 | medium | nothing | done (f976068d) |
 | 9 | [Y-75](plan/Y-asked.md#y-75) Commands, each with its keys | 2.9.0 | medium | [Y-74](plan/Y-asked.md#y-74) | done (f55345f2) |
-| 10 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
-| 11 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
-| 12 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
-| 13 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |
-| 14 | [L-30-m](plan/L-tools.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | L-12b, L-12c | parked: not now |
-| 15 | [L-17-m](plan/L-tools.md#l-17-m) The `targets` jobs required | 2.4.0 | small | L-17 | parked: not now |
-| 16 | [L-19-m](plan/L-tools.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | L-19b | parked: not now |
-| 17 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | P-14 | parked: not now |
-| 18 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
-| 19 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | M-22 | parked: not now |
-| 20 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | M-22 | parked: not now |
-| 21 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | M-27, M-28 | parked: not now |
-| 22 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
-| 23 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | G-9 | parked: not now |
-| 24 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
+| 10 | [Y-76](plan/Y-asked.md#y-76) A program's struct written back | 2.9.0 | medium | [Y-75](plan/Y-asked.md#y-75) | open |
+| 11 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
+| 12 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
+| 13 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
+| 14 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |
+| 15 | [L-30-m](plan/L-tools.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | L-12b, L-12c | parked: not now |
+| 16 | [L-17-m](plan/L-tools.md#l-17-m) The `targets` jobs required | 2.4.0 | small | L-17 | parked: not now |
+| 17 | [L-19-m](plan/L-tools.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | L-19b | parked: not now |
+| 18 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | P-14 | parked: not now |
+| 19 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
+| 20 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | M-22 | parked: not now |
+| 21 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | M-22 | parked: not now |
+| 22 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | M-27, M-28 | parked: not now |
+| 23 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
+| 24 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | G-9 | parked: not now |
+| 25 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)

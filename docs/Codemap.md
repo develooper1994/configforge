@@ -339,52 +339,52 @@
 - #define CF_MAX_SOURCES 24
 `lib/config/include/configforge/cf_fields.h`
 - #define CONFIGFORGE_CF_FIELDS_H 71
-- enum cf_field_kind 86-114
-- struct cf_field 118-136
-- struct cf_field_rule 141-144
-- struct cf_field_table 148-152
-- #define CF_FIELDS_OF 157
-- #define CF_FIELD_NO_REAL_ 163
-- #define CF_FIELD_NO_REAL_ 165
-- #define CF_FIELD_TYPE_ 172
-- #define CF_FIELD_CHECK_ 173
-- #define CF_FIELD_WHOLE_ 175
-- #define CF_FIELD_SIGNED_ 178
-- #define CF_FIELD_UNSIGNED_ 181
-- #define CF_FIELD_FLOATING_ 184
-- #define CF_FIELD_ARRAY_ 188
-- #define CF_FIELD_WHOLE_ 193
-- #define CF_FIELD_SIGNED_ 194
-- #define CF_FIELD_UNSIGNED_ 195
-- #define CF_FIELD_FLOATING_ 196
-- #define CF_FIELD_ARRAY_ 197
-- #define CF_FIELD_WHOLE_OF_ 199
-- #define CF_FIELD_BOOL_WITH 206
-- #define CF_FIELD_INT_WITH 209
-- #define CF_FIELD_UINT_WITH 212
-- #define CF_FIELD_DURATION_WITH 215
-- #define CF_FIELD_BYTES_WITH 218
-- #define CF_FIELD_TEXT_WITH 221
-- #define CF_FIELD_CHOICE_WITH 224
-- #define CF_FIELD_REAL_WITH 228
-- #define CF_FIELD_REAL 231
-- #define CF_FIELD_BOOL 235
-- #define CF_FIELD_INT 236
-- #define CF_FIELD_UINT 238
-- #define CF_FIELD_DURATION 240
-- #define CF_FIELD_BYTES 242
-- #define CF_FIELD_TEXT 244
-- #define CF_FIELD_CHOICE 247
-- #define CF_FIELD_LIST 256
-- #define CF_FIELD_RULE 262
-- #define CF_FIELD_ENV 266
-- #define CF_FIELD_ALIAS 270
-- #define CF_FIELD_ARGUMENT 275
-- #define CF_FIELD_FORMAT 280
-- #define CF_FIELD_STEP 285
-- #define CF_FIELD_TABLES_WITH 298
-- #define CF_FIELD_TABLES 303
-- #define CF_FIELD_NAME 306
+- enum cf_field_kind 87-115
+- struct cf_field 119-137
+- struct cf_field_rule 142-145
+- struct cf_field_table 149-153
+- #define CF_FIELDS_OF 158
+- #define CF_FIELD_NO_REAL_ 164
+- #define CF_FIELD_NO_REAL_ 166
+- #define CF_FIELD_TYPE_ 173
+- #define CF_FIELD_CHECK_ 174
+- #define CF_FIELD_WHOLE_ 176
+- #define CF_FIELD_SIGNED_ 179
+- #define CF_FIELD_UNSIGNED_ 182
+- #define CF_FIELD_FLOATING_ 185
+- #define CF_FIELD_ARRAY_ 189
+- #define CF_FIELD_WHOLE_ 194
+- #define CF_FIELD_SIGNED_ 195
+- #define CF_FIELD_UNSIGNED_ 196
+- #define CF_FIELD_FLOATING_ 197
+- #define CF_FIELD_ARRAY_ 198
+- #define CF_FIELD_WHOLE_OF_ 200
+- #define CF_FIELD_BOOL_WITH 207
+- #define CF_FIELD_INT_WITH 210
+- #define CF_FIELD_UINT_WITH 213
+- #define CF_FIELD_DURATION_WITH 216
+- #define CF_FIELD_BYTES_WITH 219
+- #define CF_FIELD_TEXT_WITH 222
+- #define CF_FIELD_CHOICE_WITH 225
+- #define CF_FIELD_REAL_WITH 229
+- #define CF_FIELD_REAL 232
+- #define CF_FIELD_BOOL 236
+- #define CF_FIELD_INT 237
+- #define CF_FIELD_UINT 239
+- #define CF_FIELD_DURATION 241
+- #define CF_FIELD_BYTES 243
+- #define CF_FIELD_TEXT 245
+- #define CF_FIELD_CHOICE 248
+- #define CF_FIELD_LIST 257
+- #define CF_FIELD_RULE 263
+- #define CF_FIELD_ENV 267
+- #define CF_FIELD_ALIAS 271
+- #define CF_FIELD_ARGUMENT 276
+- #define CF_FIELD_FORMAT 281
+- #define CF_FIELD_STEP 286
+- #define CF_FIELD_TABLES_WITH 299
+- #define CF_FIELD_TABLES 304
+- #define CF_FIELD_NAME 307
 `lib/config/include/configforge/cf_flatten.h`
 - #define CONFIGFORGE_CF_FLATTEN_H 16
 - #define CF_FLATTEN_MAX_DEPTH 31
@@ -696,28 +696,29 @@
 - overrides_dropped 1100-1129
 - overrides_keep_candidates 1134-1154
 - overrides_secret 1158-1167
-- overrides_once 1169-1294
-- overrides_apply 1300-1344
-- overrides_write 1348-1352
-- cfi_overrides_write 1354-1364
-- cfi_source_is_overrides_write 1366-1369
-- cfi_overrides_write 1373-1389
-- cfi_source_is_overrides_write 1391-1394
-- cfi_file_write_how 1398-1405
-- cf_source_file 1407-1430
-- cf_source_file_codec 1432-1443
-- cf_source_document 1445-1459
-- cf_source_env_document 1461-1475
-- cf_source_file_codecs 1479-1487
-- cf_source_file_format 1489-1496
-- cf_source_file_defs 1501-1505
-- cfi_source_file_include 1507-1519
-- cfi_source_file_part 1521-1528
-- cf_source_file_compression 1530-1534
-- cf_source_file_unpackers 1538-1546
-- cf_source_file_state_size 1548-1550
-- cf_source_file_error 1552-1556
-- cf_source_file_encoding 1558-1562
+- overrides_shorten 1171-1203
+- overrides_once 1205-1341
+- overrides_apply 1347-1391
+- overrides_write 1395-1399
+- cfi_overrides_write 1401-1411
+- cfi_source_is_overrides_write 1413-1416
+- cfi_overrides_write 1420-1436
+- cfi_source_is_overrides_write 1438-1441
+- cfi_file_write_how 1445-1452
+- cf_source_file 1454-1477
+- cf_source_file_codec 1479-1490
+- cf_source_document 1492-1506
+- cf_source_env_document 1508-1522
+- cf_source_file_codecs 1526-1534
+- cf_source_file_format 1536-1543
+- cf_source_file_defs 1548-1552
+- cfi_source_file_include 1554-1566
+- cfi_source_file_part 1568-1575
+- cf_source_file_compression 1577-1581
+- cf_source_file_unpackers 1585-1593
+- cf_source_file_state_size 1595-1597
+- cf_source_file_error 1599-1603
+- cf_source_file_encoding 1605-1609
 `lib/config/src/bridge/flatten.c`
 - fl_fit 37-67
 - fl_name_valid 71-81
@@ -1363,94 +1364,123 @@
 - defset_near_cmp 1502-1507
 - cfi_defset_near 1509-1519
 - cf_defset_list 1521-1531
-- cf_defset_count 1533-1535
-- cf_defset_at 1537-1542
-- edit_distance 1560-1615
-- nearest_cutoff 1619-1628
-- members_as_defined 1632-1642
-- spelt_distance 1647-1676
-- cfi_defset_secrets 1678-1699
-- cfi_defset_nearest_secret 1701-1737
-- entry_secret_as 1739-1746
-- cfi_entry_secret 1748-1753
-- cf_defset_nearest 1755-1788
-- fp_mix 1801-1812
-- cf_fingerprint_seed 1814-1816
-- cf_fingerprint_step 1820-1828
-- fp_update 1833-1839
-- fp_sha_field 1841-1856
-- cf_fp_begin 1860-1870
-- cf_fp_entry 1873-1884
-- cf_fp_text 1889-1926
-- fp_walk 1929-1957
-- cf_defset_fingerprint 1959-1964
-- cf_defset_fingerprint_text 1966-1982
-- cfi_defset_fingerprint_store 1984-1999
+- key_dots 1533-1541
+- cfi_defset_length 1543-1564
+- cf_defset_count 1566-1568
+- cf_defset_at 1570-1575
+- edit_distance 1593-1648
+- nearest_cutoff 1652-1661
+- members_as_defined 1665-1675
+- spelt_distance 1680-1709
+- cfi_defset_secrets 1711-1732
+- cfi_defset_nearest_secret 1734-1770
+- entry_secret_as 1772-1779
+- cfi_entry_secret 1781-1786
+- cf_defset_nearest 1788-1821
+- fp_mix 1834-1845
+- cf_fingerprint_seed 1847-1849
+- cf_fingerprint_step 1853-1861
+- fp_update 1866-1872
+- fp_sha_field 1874-1889
+- cf_fp_begin 1893-1903
+- cf_fp_entry 1906-1917
+- cf_fp_text 1922-1959
+- fp_walk 1962-1990
+- cf_defset_fingerprint 1992-1997
+- cf_defset_fingerprint_text 1999-2015
+- cfi_defset_fingerprint_store 2017-2032
 `lib/config/src/core/edit.c`
-- struct cf_edit 21-30
-- cf_edit_begin 32-62
-- edit_refuse 65-71
-- edit_slot 74-114
-- cf_edit_set_text 116-134
-- cf_edit_set_int 136-144
-- cf_edit_set_bool 146-154
-- cf_edit_set_real 157-165
-- cf_edit_unset 168-176
-- cf_edit_count 178-180
-- cf_edit_abort 182-188
-- cf_edit_commit 190-204
+- struct cf_edit 24-33
+- cf_edit_begin 35-65
+- edit_refuse 68-74
+- edit_slot 77-117
+- cf_edit_set_text 119-137
+- cf_edit_set_int 139-147
+- cf_edit_set_bool 149-157
+- cf_edit_set_real 160-168
+- cf_edit_unset 171-179
+- cfi_edit_config 181-183
+- cfi_edit_refuse 185-191
+- struct edit_part 203-208
+- edit_order 210-212
+- edit_from 215-229
+- edit_same 232-265
+- edit_has 268-272
+- edit_rest 276-291
+- edit_list 295-323
+- edit_inside 326-356
+- edit_mark 359-386
+- cf_edit_changes 388-422
+- cf_edit_count 424-426
+- cf_edit_abort 428-434
+- cf_edit_commit 436-450
 `lib/config/src/core/errors.c`
 - cfi_entry_fail 18-24
 - cfi_entry_failed 26-31
 - cfi_errors_hand 33-40
 - cfi_errors_keep 42-53
 `lib/config/src/core/fields.c`
-- field_ends 33-50
-- field_signed 52-56
-- field_names 59-66
-- field_range 69-87
-- field_text 89-104
-- field_choice 106-123
-- field_real 126-138
-- field_def 142-203
-- fields_known 207-214
-- field_at 217-226
-- struct field_extra 229-241
-- field_more_list 243-266
-- field_more_rule 268-280
-- field_more_format 282-292
-- field_says_more 295-302
-- field_more 305-347
-- field_def_list 350-363
-- field_inside 366-370
-- field_on_top 373-380
-- field_is_map 383-387
-- field_map_over 390-394
-- field_in_table 397-420
-- field_tables 423-484
-- fields_refuse 487-494
-- fields_define_one 496-516
-- field_key 519-524
-- fields_define_tables 528-571
-- field_under 575-584
-- cf_fields_define 586-589
-- cf_fields_define_under 591-634
-- field_refused 638-648
-- field_put 652-665
-- field_get_text 668-703
-- field_get_real 706-730
-- field_get 735-767
-- field_too_many 771-786
-- field_key_long 788-791
-- field_get_list 795-824
-- field_get_one 827-833
-- field_get_element 837-868
-- field_get_map 871-912
-- field_get_tables 915-942
-- fields_get 945-979
-- cf_fields_read 981-984
-- cf_fields_read_under 986-999
-- cf_load 1001-1019
+- field_ends 34-51
+- field_signed 53-57
+- field_names 60-67
+- field_range 70-88
+- field_text 90-105
+- field_choice 107-124
+- field_real 127-139
+- field_def 143-204
+- fields_known 208-215
+- field_at 218-227
+- struct field_extra 230-242
+- field_more_list 244-267
+- field_more_rule 269-281
+- field_more_format 283-293
+- field_says_more 296-303
+- field_more 306-348
+- field_def_list 351-364
+- field_inside 367-371
+- field_on_top 374-381
+- field_is_map 384-388
+- field_map_over 391-395
+- field_in_table 398-421
+- field_tables 424-485
+- fields_refuse 488-495
+- fields_define_one 497-517
+- field_key 520-525
+- fields_define_tables 529-572
+- field_under 576-585
+- cf_fields_define 587-590
+- cf_fields_define_under 592-635
+- field_refused 639-649
+- field_put 653-666
+- field_get_text 669-704
+- field_get_real 707-731
+- field_get 736-768
+- field_too_many 772-787
+- field_key_long 789-792
+- field_get_list 796-825
+- field_get_one 828-834
+- field_get_element 838-869
+- field_get_map 872-913
+- field_get_tables 916-943
+- fields_get 946-980
+- cf_fields_read 982-985
+- cf_fields_read_under 987-1000
+- struct field_out 1007-1012
+- field_unfit 1014-1016
+- field_set 1019-1022
+- field_take_int 1025-1050
+- field_widen 1055-1074
+- field_take_real 1077-1092
+- field_give 1096-1135
+- field_give_count 1139-1155
+- field_give_one 1158-1180
+- field_give_element 1183-1207
+- field_name_at 1210-1226
+- field_bad_name 1229-1243
+- field_give_tables 1246-1287
+- fields_give 1290-1318
+- cf_fields_edit 1320-1346
+- cf_load 1348-1366
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41

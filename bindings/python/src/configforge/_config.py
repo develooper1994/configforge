@@ -244,6 +244,14 @@ class Builder:
                              self._keep.argv(items))
         return self
 
+    def overrides(self, name: str, path: str, rank: int = rank.USER_FILE) -> Builder:
+        """A file that the program writes too, through :func:`edit` (2.9): the file
+        may be missing until the first write. It is the program's own: a write keeps
+        its values and not its comments."""
+        if n.lib.cf_builder_overrides(self._live(), n.text(name), rank, n.text(path)):
+            n.lib.cf_builder_writable(self._live(), n.text(name))
+        return self
+
     def file(self, name: str, rank: int, path: str, format: str | None = None,
              flags: int = 0, encoding: str | None = None, *, part: str | None = None,
              under: str | None = None) -> Builder:

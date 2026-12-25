@@ -585,6 +585,14 @@ extern "C" {
     pub fn cf_edit_set_real(e: *mut cf_edit, key: *const c_char, v: f64) -> cf_bool;
     pub fn cf_edit_unset(e: *mut cf_edit, key: *const c_char) -> cf_bool;
     pub fn cf_edit_count(e: *const cf_edit) -> usize;
+    pub fn cf_edit_changes(e: *mut cf_edit, from: usize) -> cf_bool;
+    pub fn cf_builder_overrides(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        path: *const c_char,
+    ) -> cf_bool;
+    pub fn cf_builder_writable(b: *mut cf_builder, name: *const c_char) -> cf_bool;
     pub fn cf_edit_commit(e: *mut cf_edit, note: *const c_char, err: *mut cf_error) -> cf_bool;
     pub fn cf_edit_abort(e: *mut cf_edit);
     pub fn cf_live_commit(

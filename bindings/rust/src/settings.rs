@@ -2,7 +2,7 @@
 //! [`load`], the macro [`settings!`](crate::settings) that makes a struct
 //! or an enumeration loadable, and the types a field can have.
 
-use crate::{c, flag, sys, Builder, Config, Def, DefValue, Error, ListMode, Unknown};
+use crate::{c, flag, sys, Builder, Config, Def, DefValue, Edit, Error, ListMode, Unknown};
 use std::fmt;
 use std::os::raw::c_int;
 use std::path::PathBuf;
@@ -36,6 +36,11 @@ pub trait Settings: Sized {
     fn define_in(b: Builder, prefix: &str) -> Builder;
     #[doc(hidden)]
     fn read_in(cfg: &Config, prefix: &str) -> Result<Self, Error>;
+    /// Every field, set in `e`; [`Edit::put`](crate::Edit::put) calls it.
+    #[doc(hidden)]
+    fn put_in(&self, e: &mut Edit, prefix: &str) {
+        e.refuse(prefix, "only a struct of settings! is written back");
+    }
 }
 
 /// The program's settings, from its command line (`--server.port=9000`),
@@ -365,6 +370,111 @@ where
                 .map(|v| Some(Text(v)))
                 .map_err(|e: T::Err| e.to_string()),
         }
+    }
+}
+
+/// A field's value written back: what every type of a field has but a [`Text`] whose
+/// type has no `Display`.
+#[doc(hidden)]
+pub trait Put {
+    fn put(&self, e: &mut Edit, key: &str);
+}
+
+macro_rules! put {
+    ($($t:ty),*) => {$(
+        impl Put for $t {
+            fn put(&self, e: &mut Edit, key: &str) {
+                e.stored(key, <$t as Single>::stored(self));
+            }
+        }
+    )*};
+}
+put!(bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f64, Duration);
+
+impl Put for String {
+    fn put(&self, e: &mut Edit, key: &str) {
+        e.set(key, self.as_str());
+    }
+}
+
+impl Put for Secret {
+    fn put(&self, e: &mut Edit, key: &str) {
+        e.set(key, self.expose());
+    }
+}
+
+impl Put for PathBuf {
+    fn put(&self, e: &mut Edit, key: &str) {
+        match self.to_str() {
+            Some(s) => e.set(key, s),
+            None => e.refuse(key, "the path is not UTF-8"),
+        };
+    }
+}
+
+impl<T: fmt::Display> Put for Text<T> {
+    fn put(&self, e: &mut Edit, key: &str) {
+        e.set(key, self.0.to_string());
+    }
+}
+
+impl<T: Put> Put for Option<T> {
+    fn put(&self, e: &mut Edit, key: &str) {
+        match self {
+            Some(v) => v.put(e, key),
+            None => {
+                e.unset(key);
+            }
+        }
+    }
+}
+
+impl<T: Put> Put for Vec<T> {
+    fn put(&self, e: &mut Edit, key: &str) {
+        for (i, v) in self.iter().enumerate() {
+            v.put(e, &format!("{key}.{i}"));
+        }
+        e.set(&format!("{key}.count"), self.len() as i64);
+    }
+}
+
+macro_rules! put_named {
+    ($($map:ident),*) => {$(
+        impl<T: Put> Put for std::collections::$map<String, T> {
+            fn put(&self, e: &mut Edit, key: &str) {
+                e.unset(key); // the names that are no more
+                for (name, v) in self {
+                    if name.is_empty() || name.contains('.') {
+                        e.refuse(key, &format!("{name:?} is no part of a key"));
+                    } else {
+                        v.put(e, &format!("{key}.{name}"));
+                    }
+                }
+            }
+        }
+    )*};
+}
+put_named!(BTreeMap, HashMap);
+
+/// A field in the macro's code, where its type is known: the method of one with
+/// [`Put`] is found first, and another's is the refusal.
+#[doc(hidden)]
+pub struct Field<'a, T>(pub &'a T);
+
+impl<T: Put> Field<'_, T> {
+    pub fn put_field(&self, e: &mut Edit, key: &str) {
+        self.0.put(e, key);
+    }
+}
+
+#[doc(hidden)]
+pub trait NoPut {
+    fn put_field(&self, e: &mut Edit, key: &str);
+}
+
+impl<T> NoPut for Field<'_, T> {
+    fn put_field(&self, e: &mut Edit, key: &str) {
+        e.refuse(key, "its type has no Display, so it is not written back");
     }
 }
 
@@ -982,6 +1092,28 @@ macro_rules! settings {
                     )?, )*
                 })
             }
+
+            fn put_in(&self, e: &mut $crate::Edit, prefix: &str) {
+                #[allow(unused_imports)]
+                use $crate::made::NoPut as _;
+                let _ = (&e, prefix);
+                $(
+                    $crate::made::Field(&self.$field).put_field(
+                        e,
+                        &$crate::made::key_of(
+                            prefix,
+                            stringify!($field),
+                            $crate::settings!(@key $($key)?),
+                        ),
+                    );
+                )*
+            }
+        }
+
+        impl $crate::made::Put for $name {
+            fn put(&self, e: &mut $crate::Edit, key: &str) {
+                <$name as $crate::Settings>::put_in(self, e, &format!("{key}."));
+            }
         }
 
         impl $crate::Setting for $name {
@@ -1085,6 +1217,14 @@ macro_rules! settings {
             }
         }
         $crate::__configforge_setting!($name);
+
+        impl $crate::made::Put for $name {
+            fn put(&self, e: &mut $crate::Edit, key: &str) {
+                e.set(key, match self {
+                    $( $name::$variant => $text, )+
+                });
+            }
+        }
 
         $crate::settings! { $($rest)* }
     };

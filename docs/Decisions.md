@@ -316,6 +316,7 @@ gets reopened every six months.
 | [D-294](decisions/D-294.md) | A path is relative to the file that gives it, where its definition says so | adds to D-228 | Built: [Y-73](plan/Y-asked.md#y-73) |
 | [D-295](decisions/D-295.md) | Arguments without a dash, counted options and letters in one word are said by the contract | adds to D-29 | Built: [Y-74](plan/Y-asked.md#y-74) |
 | [D-296](decisions/D-296.md) | A command of a program is a table of keys, and one key names it | adds to D-295 | Built: [Y-75](plan/Y-asked.md#y-75) |
+| [D-297](decisions/D-297.md) | A struct is written back as an edit, and the library leaves what did not change | adds to D-54, D-256 | Built: [Y-76](plan/Y-asked.md#y-76) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

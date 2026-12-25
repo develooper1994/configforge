@@ -165,6 +165,7 @@ cfi_command_at
 cfi_command_in
 cfi_command_never
 cfi_command_short
+cfi_defset_length
 cfi_doc_editor
 cfi_doc_editor_for
 cfi_doc_find
@@ -173,6 +174,8 @@ cfi_doc_splice
 cfi_docedit
 cfi_docedit_bare
 cfi_dom_textual
+cfi_edit_config
+cfi_edit_refuse
 cfi_emit_keyspace
 cfi_env_next
 cfi_feed_close

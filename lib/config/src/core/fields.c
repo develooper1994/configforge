@@ -17,6 +17,7 @@
 #include "configforge/cf_fields.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_define.h"
+#include "configforge/cf_edit.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_iterate.h"
 #include "configforge/cf_numeric.h"
@@ -996,6 +997,352 @@ cf_bool cf_fields_read_under(const cf_config* c, const char* under,
     }
     (void)fields_get(c, under, fields, count, each, NULL, (char*)out);
     return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * The struct written back (Y-76, D-297)
+ * ------------------------------------------------------------------ */
+
+/* What the writing goes with: the edit, its configuration and the struct. */
+typedef struct field_out {
+    cf_edit*         e;
+    const cf_config* c;
+    const char*      in;
+    cf_error*        err;
+} field_out;
+
+static cf_bool field_unfit(const field_out* o, const char* key, const char* why) {
+    return cf_error_set(o->err, CF_E_CONVERT, key, NULL, "%s: %s", key, why);
+}
+
+/* What a setter answered, with an error where it refused. */
+static cf_bool field_set(const field_out* o, const char* key, cf_bool ok) {
+    return (ok != CF_FALSE) ? CF_TRUE
+                            : field_unfit(o, key, "no room for the change, or no key");
+}
+
+/* An integer from a member of its size, as field_put writes one. */
+static cf_i64 field_take_int(const void* from, size_t size, cf_bool with_sign) {
+    cf_i64 v = 0;
+
+    if (size == 1u) {
+        signed char   s = 0;
+        unsigned char u = 0;
+        (void)memcpy(&s, from, sizeof s);
+        (void)memcpy(&u, from, sizeof u);
+        v = (with_sign != CF_FALSE) ? (cf_i64)s : (cf_i64)u;
+    } else if (size == sizeof(cf_i64)) {
+        (void)memcpy(&v, from, sizeof v);
+    } else if (size == sizeof(short)) {
+        short          s = 0;
+        unsigned short u = 0;
+        (void)memcpy(&s, from, sizeof s);
+        (void)memcpy(&u, from, sizeof u);
+        v = (with_sign != CF_FALSE) ? (cf_i64)s : (cf_i64)u;
+    } else {
+        int      s = 0;
+        unsigned u = 0;
+        (void)memcpy(&s, from, sizeof s);
+        (void)memcpy(&u, from, sizeof u);
+        v = (with_sign != CF_FALSE) ? (cf_i64)s : (cf_i64)u;
+    }
+    return v;
+}
+
+#if CF_WITH_REAL
+/* The double that a float was written as: 0.1 and not 0.100000001490116, where nine
+   decimals or fewer are the float again. */
+static double field_widen(float x) {
+    const double most = 9007199254740992.0; /* 2^53: every whole number below is one */
+    double       ten  = 1.0;
+    int          i;
+
+    for (i = 0; i < 10; ++i) {
+        const double up = (double)x * ten;
+        double       d;
+
+        if (!((up < most) && (up > -most))) {
+            break;
+        }
+        d = (double)(cf_i64)((up < 0.0) ? (up - 0.5) : (up + 0.5)) / ten;
+        if (!((float)d < x) && !((float)d > x)) {
+            return d;
+        }
+        ten *= 10.0;
+    }
+    return (double)x;
+}
+
+/* A float that is the configuration's own is given as it is there. */
+static double field_take_real(const field_out* o, const cf_field* f, const char* key,
+                              const void* from) {
+    double has = 0.0;
+    double v   = 0.0;
+    float  x   = 0.0F;
+
+    if (f->size == sizeof(double)) {
+        (void)memcpy(&v, from, sizeof v);
+        return v;
+    }
+    (void)memcpy(&x, from, sizeof x);
+    return ((cf_try_real(o->c, key, &has) == CF_OK) && !(x < (float)has) &&
+            !(x > (float)has))
+               ? has
+               : field_widen(x);
+}
+#endif
+
+/* The member at `from` into the edit as `key`. */
+static cf_bool field_give(const field_out* o, const cf_field* f, const char* key,
+                          const void* from, cf_bool element) {
+    cf_i64 v;
+
+    if (f->kind == CF_FIELD_KIND_TEXT) {
+        const char* const text = (const char*)from;
+
+        if (memchr(text, 0, f->size) == NULL) {
+            return field_unfit(o, key, "its text has no end");
+        }
+        /* No value reads as "": an empty text is then none still. */
+        return field_set(o, key,
+                         ((text[0] == '\0') && (element == CF_FALSE) &&
+                          ((f->flags & (unsigned)CF_REQUIRED) == 0u) &&
+                          !cf_has(o->c, key))
+                             ? cf_edit_unset(o->e, key)
+                             : cf_edit_set_text(o->e, key, text));
+    }
+#if CF_WITH_REAL
+    if (f->kind == CF_FIELD_KIND_REAL) {
+        return field_set(o, key,
+                         cf_edit_set_real(o->e, key, field_take_real(o, f, key, from)));
+    }
+#endif
+    v = field_take_int(from, f->size, field_signed(f));
+    if (f->kind == CF_FIELD_KIND_CHOICE) {
+        if ((v < 0) || ((cf_u64)v >= (cf_u64)field_names(f))) {
+            return field_unfit(o, key, "its member is none of its names");
+        }
+        return field_set(o, key, cf_edit_set_text(o->e, key, f->names[(size_t)v]));
+    }
+    if (f->kind == CF_FIELD_KIND_BOOL) {
+        return field_set(o, key,
+                         cf_edit_set_bool(o->e, key, (v != 0) ? CF_TRUE : CF_FALSE));
+    }
+    if ((f->size == sizeof(cf_i64)) && !field_signed(f) && (v < 0)) {
+        return field_unfit(o, key, "the number is beyond 64 bits with a sign");
+    }
+    return field_set(o, key, cf_edit_set_int(o->e, key, v));
+}
+
+/* How many elements the struct's count says, set as the list's length; a map has
+   none. */
+static cf_bool field_give_count(const field_out* o, const char* key, const void* from,
+                                size_t size, size_t holds, cf_bool map, size_t* n) {
+    char         at[CF_KEY_MAX];
+    const cf_u64 v = (cf_u64)field_take_int(from, size, CF_FALSE);
+
+    if (v > (cf_u64)holds) {
+        return field_unfit(o, key, "its count is beyond its array");
+    }
+    *n = (size_t)v;
+    if (map != CF_FALSE) {
+        return CF_TRUE;
+    }
+    if (cf_fmt(at, sizeof at, "%s.count", key) >= sizeof at) {
+        return field_key_long(key, o->err);
+    }
+    return field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
+}
+
+/* A value or a list of them, from the struct `base`. */
+static cf_bool field_give_one(const field_out* o, const cf_field* f,
+                              const field_extra* m, const char* base) {
+    char   at[CF_KEY_MAX];
+    size_t n = 0;
+    size_t i;
+
+    if (m->is_list == CF_FALSE) {
+        return field_give(o, f, f->key, &base[f->offset], CF_FALSE);
+    }
+    if (!field_give_count(o, f->key, &base[m->count], m->count_size, m->holds, CF_FALSE,
+                          &n)) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        if (cf_array_key(at, sizeof at, f->key, i) >= sizeof at) {
+            return field_key_long(f->key, o->err);
+        }
+        if (!field_give(o, f, at, &base[m->array + (i * f->size)], CF_TRUE)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The struct `base` into the table `one` of `f`. */
+static cf_bool field_give_element(const field_out* o, const cf_field* f,
+                                  const cf_field_table* t, const char* one,
+                                  const char* base) {
+    char   key[CF_KEY_MAX];
+    size_t i = 0;
+
+    while (i < t->count) {
+        cf_field    in;
+        field_extra m;
+
+        (void)field_in_table(t, i, (size_t)f->min, &in, &m);
+        i = m.next;
+        if (in.kind == CF_FIELD_KIND_NAME) {
+            continue;
+        }
+        if (!field_key(key, sizeof key, one, &in)) {
+            return field_key_long(f->key, o->err);
+        }
+        in.key = key;
+        if (!field_give_one(o, &in, &m, base)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The offset of the name in a map's struct, and its size. */
+static size_t field_name_at(const cf_field* f, const cf_field_table* t, size_t* size) {
+    size_t i = 0;
+
+    *size = 0;
+    while (i < t->count) {
+        cf_field    in;
+        field_extra m;
+
+        (void)field_in_table(t, i, (size_t)f->min, &in, &m);
+        if (in.kind == CF_FIELD_KIND_NAME) {
+            *size = in.size;
+            return in.offset;
+        }
+        i = m.next;
+    }
+    return 0u;
+}
+
+/* Why the name of a map's struct `i` is none, NULL when it is one. */
+static const char* field_bad_name(const char* name, size_t size, size_t i,
+                                  size_t stride) {
+    size_t k;
+
+    if ((memchr(name, 0, size) == NULL) || (name[0] == '\0') ||
+        (strchr(name, '.') != NULL) || !cf_key_valid(name, strlen(name))) {
+        return "one of its names is no part of a key";
+    }
+    for (k = 1; k <= i; ++k) {
+        if (strcmp(name - (k * stride), name) == 0) {
+            return "two of its structs have one name";
+        }
+    }
+    return NULL;
+}
+
+/* A list of structs, or a map of them: the names it has no more go with its key. */
+static cf_bool field_give_tables(const field_out* o, const cf_field* f,
+                                 const cf_field_table* t) {
+    char          key[CF_KEY_MAX];
+    char          one[CF_KEY_MAX];
+    const cf_bool map   = field_is_map(f);
+    const size_t  keyed = (map != CF_FALSE) ? field_map_over(f) : strlen(f->key);
+    size_t        size  = 0;
+    const size_t  at    = (map != CF_FALSE) ? field_name_at(f, t, &size) : 0u;
+    size_t        n     = 0;
+    size_t        i;
+
+    if (cf_fmt(key, sizeof key, "%S", f->key, keyed) >= sizeof key) {
+        return field_key_long(f->key, o->err);
+    }
+    if (!field_give_count(o, key, &o->in[f->offset], f->size, (size_t)f->max, map,
+                          &n) ||
+        ((map != CF_FALSE) && !field_set(o, key, cf_edit_unset(o->e, key)))) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        const char* const base = &o->in[(size_t)f->dflt + (i * (size_t)f->min)];
+        size_t            len;
+
+        if (map != CF_FALSE) {
+            const char* const why = field_bad_name(&base[at], size, i, (size_t)f->min);
+
+            if (why != NULL) {
+                return field_unfit(o, key, why);
+            }
+            len = cf_fmt(one, sizeof one, "%s.%s", key, &base[at]);
+        } else {
+            len = cf_array_key(one, sizeof one, key, i);
+        }
+        if (len >= sizeof one) {
+            return field_key_long(f->key, o->err);
+        }
+        if (!field_give_element(o, f, t, one, base)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* Every field of the struct. */
+static cf_bool fields_give(const field_out* o, const char* under,
+                           const cf_field* fields, size_t count, size_t each) {
+    char   key[CF_KEY_MAX];
+    size_t i = 0;
+
+    while (i < count) {
+        cf_field       f;
+        field_extra    m;
+        cf_field_table t;
+        const char*    why = field_on_top(fields, count, each, i, &f, &m);
+
+        if ((why == NULL) && !field_under(&f, under, key)) {
+            why = "its key is too long there";
+        }
+        if ((why == NULL) && (f.kind == CF_FIELD_KIND_TABLES)) {
+            why = field_tables(&f, &t);
+        }
+        if (why != NULL) {
+            return cf_error_set(o->err, CF_E_DEFINITION, f.key, NULL, "%s: %s",
+                                (f.key != NULL) ? f.key : "a field", why);
+        }
+        if (!((f.kind == CF_FIELD_KIND_TABLES) ? field_give_tables(o, &f, &t)
+                                               : field_give_one(o, &f, &m, o->in))) {
+            return CF_FALSE;
+        }
+        i = m.next;
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_fields_edit(cf_edit* e, const char* under, const cf_field* fields,
+                       size_t count, size_t each, const void* in, cf_error* err) {
+    const size_t from = cf_edit_count(e);
+    cf_error     why  = CF_ERROR_INIT;
+    field_out    o;
+
+    if (e == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "no edit to write to");
+    }
+    o.e   = e;
+    o.c   = cfi_edit_config(e);
+    o.in  = (const char*)in;
+    o.err = &why;
+    if ((in == NULL) || !fields_known(fields, count, each)) {
+        (void)cf_error_set(&why, CF_E_DEFINITION, NULL, NULL,
+                           "no struct to write, or no table of fields that this "
+                           "library knows");
+    } else if (!fields_give(&o, under, fields, count, each)) {
+        /* `why` says it */
+    } else if (cf_edit_changes(e, from) != CF_FALSE) {
+        return CF_TRUE;
+    } else {
+        (void)cf_error_set(&why, CF_E_MEMORY, NULL, NULL, "no room for the change");
+    }
+    cf_error_copy(err, &why);
+    return cfi_edit_refuse(e, &why);
 }
 
 cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields,

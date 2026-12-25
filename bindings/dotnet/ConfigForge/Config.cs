@@ -66,6 +66,11 @@ public sealed class Config : IDisposable
     [RequiresDynamicCode(Scalar.Reflects)]
     public T Read<T>(string under) where T : notnull => (T)Contract.Of(typeof(T), Native.Whole(under)).Read(this);
 
+    /// <summary>A change to <paramref name="target"/>, a source by its name. Whether it
+    /// can and may be written is asked by <see cref="ConfigForge.Edit.Commit"/>, with the
+    /// rest.</summary>
+    public Edit Edit(string target) => new(this, Live(), target);
+
     /// <summary>A key's value as a <typeparamref name="T"/>: any type a property
     /// of <see cref="Load{T}"/>'s can have. Throws
     /// <see cref="ConfigForgeException"/> when the key has none or none that is

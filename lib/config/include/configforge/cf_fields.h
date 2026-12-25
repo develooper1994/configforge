@@ -80,6 +80,7 @@ extern "C" {
 
 struct cf_config;
 struct cf_builder;
+struct cf_edit;
 
 /* What a member is. An integer has its own width, which its value and its
    range have to fit. */
@@ -344,6 +345,20 @@ CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_define_under(struct cf_builder* b,
 CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under(
     const struct cf_config* c, const char* under, const cf_field* fields, size_t count,
     size_t each, void* out, cf_error* err);
+
+/* The struct `in` written back (2.9, D-297): each field whose value is not the one of
+   the configuration that `e` was begun from is set in `e`, and cf_edit_commit writes
+   them. A field that did not change stays out, so it keeps the source it has. Of a
+   list that changed every element is set, with those it no longer has unset; an empty
+   text where the key has no value is no change. A member that cannot be a value - a
+   text with no NUL in it, a count beyond the array, an index past a choice's names,
+   a map's name that is no part of a key - is refused, and the range, the rules and
+   the policy are cf_edit_commit's to ask, as of every edit.
+   Guarantee: basic. After a refusal `e` holds what it was given before and
+   cf_edit_commit refuses it with the same error. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool
+cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields,
+               size_t count, size_t each, const void* in, cf_error* err);
 
 #ifdef __cplusplus
 }

@@ -522,6 +522,53 @@ def read(cfg: Config, cls: type[T], *, under: str = "") -> T:
     return typing.cast(T, _read(cfg, cls, under + "." if under else ""))
 
 
+def _flat(obj: Any, prefix: str) -> Iterator[tuple[str, Any]]:
+    for f in _fields(type(obj), prefix):
+        v = getattr(obj, f.name)
+        if f.is_list:
+            if v is None:
+                yield f.key, None
+                continue
+            for i, x in enumerate(v):
+                if f.section is not None:
+                    yield from _flat(x, f"{f.key}.{i}.")
+                else:
+                    yield f"{f.key}.{i}", _out(f, f"{f.key}.{i}", x)
+            yield f.key + ".count", len(v)
+        elif f.is_map:
+            yield f.key, None  # the names that are no more
+            for name, x in (v or {}).items():
+                if not name or "." in name:
+                    raise ValueError(f"{f.key}: {name!r} is no part of a key")
+                if f.section is not None:
+                    yield from _flat(x, f"{f.key}.{name}.")
+                else:
+                    yield f"{f.key}.{name}", _out(f, f"{f.key}.{name}", x)
+        elif f.section is not None:
+            yield from _flat(v, f.key + ".")
+        else:
+            yield f.key, None if v is None else _out(f, f.key, v)
+
+
+def _out(f: _Field, key: str, value: Any) -> Any:
+    """``value`` as the contract holds it."""
+    if value is None:
+        raise ValueError(f"{key}: None in a list or a map is no value")
+    v = f.to_text(value) if f.to_text else value
+    if f.kind is str:
+        return str.__str__(v) if isinstance(v, str) else v  # a Secret shows its text
+    if f.kind is float and isinstance(v, int) and not isinstance(v, bool):
+        v = float(v)
+    if f.kind is not None and type(v) is not f.kind:
+        raise TypeError(f"{key}: {type(v).__name__} where a {f.kind.__name__} belongs")
+    return v
+
+
+def flat(obj: Any, under: str) -> list[tuple[str, Any]]:
+    """Every key of the dataclass and its value, None for one that is not there."""
+    return list(_flat(obj, under + "." if under else ""))
+
+
 def load(cls: type[T], *, app: str | None = None, builder: Builder | None = None,
          argv: collections.abc.Sequence[str] | None = None) -> T:
     """An instance of the dataclass ``cls`` from the program's command line,

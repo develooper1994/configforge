@@ -1166,6 +1166,42 @@ static cf_bool overrides_secret(const cf_defset* ds, const cf_keyspace* ks) {
     return CF_FALSE;
 }
 
+/* An element that a batch deletes behind the new length of its list goes for good:
+   what is left is a whole array, and not one with a part cut out of it. */
+static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
+                              const cf_write_item* item, const char* const* drop,
+                              size_t ndrop) {
+    const size_t root = (item->value.type == CF_TYPE_INT)
+                            ? cfi_defset_length(ds, item->key, strlen(item->key))
+                            : 0u;
+    size_t       i;
+
+    if (root == 0u) {
+        return;
+    }
+    for (i = 0; i < ndrop; ++i) {
+        const char* at = drop[i];
+        cf_entry*   e;
+        cf_i64      index = 0;
+        size_t      k     = root + 1u;
+
+        if (strncmp(at, item->key, root + 1u) != 0) {
+            continue;
+        }
+        while (cf_is_digit((unsigned char)at[k]) && index <= item->value.u.i) {
+            index = (index * 10) + (cf_i64)(at[k] - '0');
+            ++k;
+        }
+        if (k == root + 1u || index < item->value.u.i) {
+            continue;
+        }
+        e = cf_ks_at_mut(ks, cf_ks_lower_bound(ks, at, strlen(at)));
+        if (e != NULL && strcmp(e->key, at) == 0) {
+            e->selected = NULL;
+        }
+    }
+}
+
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
@@ -1236,8 +1272,14 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
                          "a key or value is longer than the sizing cap");
             return 0;
         }
-        if (!cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
-                       rd->name)) {
+        /* The length of a list makes it an array, in a format that has them. */
+        if (!(((codec->caps & CF_CODEC_ARRAYS) != 0u && v.type == CF_TYPE_INT &&
+               cfi_defset_length((const cf_defset*)rd->ref, items[i].key,
+                                 strlen(items[i].key)) != 0u)
+                  ? cfi_ks_add_array_count(ks, items[i].key, strlen(items[i].key),
+                                           rd->rank, &v)
+                  : cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
+                              rd->name))) {
             cf_arena_free(ar);
             cf_error_set(err, CF_E_MEMORY, items[i].key, rd->name,
                          "no room to write '%s'", path);
@@ -1248,6 +1290,11 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_arena_free(ar);
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
         return 0;
+    }
+    for (i = 0; i < count && ndrop != 0u; ++i) {
+        if (items[i].op != CF_WRITE_DELETE) {
+            overrides_shorten(ks, (const cf_defset*)rd->ref, &items[i], drop, ndrop);
+        }
     }
     if (!overrides_keep_candidates(ks, drop, ndrop, path, err)) {
         cf_arena_free(ar);

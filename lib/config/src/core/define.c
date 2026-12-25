@@ -1530,6 +1530,39 @@ const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen
     return (p != NULL) ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
 }
 
+static size_t key_dots(const char* key, size_t n) {
+    size_t dots = 0;
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        dots += (key[i] == '.') ? 1u : 0u;
+    }
+    return dots;
+}
+
+size_t cfi_defset_length(const cf_defset* ds, const char* key, size_t n) {
+    static const char tail[] = ".count";
+    const size_t      root   = (n > (sizeof tail - 1u)) ? (n - (sizeof tail - 1u)) : 0u;
+    const cf_def*     d;
+    cf_entry          e;
+
+    if ((ds == NULL) || (root == 0u) ||
+        (memcmp(&key[root], tail, sizeof tail - 1u) != 0)) {
+        return 0u;
+    }
+    (void)memset(&e, 0, sizeof e);
+    e.key    = key;
+    e.keylen = n;
+    if (cfi_members_length(ds, &e) != CF_FALSE) {
+        return root;
+    }
+    /* A list is found by any key in it: this one is beside its elements. */
+    d = cf_defset_list(ds, key, n);
+    return ((d != NULL) && (key_dots(d->key, strlen(d->key)) == key_dots(key, root)))
+               ? root
+               : 0u;
+}
+
 size_t cf_defset_count(const cf_defset* ds) {
     return (ds != NULL) ? ds->count : 0;
 }

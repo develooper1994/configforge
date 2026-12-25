@@ -1386,7 +1386,7 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
 * ✅ **Positional arguments, `-vvv` and `-abc`** where the contract says which
   letters are flags ([Y-74](plan/Y-asked.md#y-74)).
 * ✅ **Subcommands**, each with its keys ([Y-75](plan/Y-asked.md#y-75)).
-* ⬜ **A program's struct written back** (glaze, koanf).
+* ✅ **A program's struct written back** ([Y-76](plan/Y-asked.md#y-76)).
 * ⬜ **A search up to the project's root**, asked for by the program
   (cosmiconfig).
 * ⬜ **A fallback in a reference**, `${key:-value}` (SmallRye).

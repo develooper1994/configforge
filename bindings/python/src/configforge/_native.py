@@ -257,6 +257,9 @@ for _name, _res, _args in [
     ("cf_edit_set_bool", c_int, (c_void_p, c_char_p, c_int)),
     ("cf_edit_unset", c_int, (c_void_p, c_char_p)),
     ("cf_edit_count", c_size_t, (c_void_p,)),
+    ("cf_edit_changes", c_int, (c_void_p, c_size_t)),
+    ("cf_builder_overrides", c_int, (B, c_char_p, c_int, c_char_p)),
+    ("cf_builder_writable", c_int, (B, c_char_p)),
     ("cf_edit_commit", c_int, (c_void_p, c_char_p, E)),
     ("cf_edit_abort", None, (c_void_p,)),
     ("cf_live_commit", c_int, (L, c_void_p, c_char_p, E)),
@@ -392,6 +395,7 @@ _declare("cf_number_options_init", None, POINTER(cf_number_options), optional=Tr
 _declare("cf_builder_numbers", c_int, B, POINTER(cf_number_options), optional=True)
 _declare("cf_get_number_text", c_char_p, C, c_char_p, POINTER(c_size_t), optional=True)
 HAVE_NUMBER_TEXT = hasattr(lib, "cf_get_number_text")
+HAVE_CHANGES = hasattr(lib, "cf_edit_changes")
 _declare("cf_def_init_sized", None, POINTER(cf_def), c_size_t, c_int, c_char_p)
 _declare("cf_builder_define", c_int, B, POINTER(cf_def))
 _declare("cf_unit_duration_get", c_void_p, optional=True)

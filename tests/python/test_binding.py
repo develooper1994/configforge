@@ -482,6 +482,30 @@ class In:
     host: str = "h"
 
 
+class Verb(enum.Enum):
+    SERVE = "serve"
+    BUILD = "build"
+
+
+@dataclasses.dataclass
+class Peer:
+    host: str = "here"
+    load: float = 0.5
+
+
+@dataclasses.dataclass
+class Window:
+    token: Annotated[str | None, cf.Secret] = None
+    width: int = 640
+    verb: Verb = Verb.SERVE
+    wait: datetime.timedelta = datetime.timedelta(seconds=5)
+    recent: list[str] = dataclasses.field(default_factory=list)
+    peers: list[Peer] = dataclasses.field(default_factory=list)
+    by: dict[str, Peer] = dataclasses.field(default_factory=dict)
+    labels: dict[str, str] = dataclasses.field(default_factory=dict)
+    home: Peer = dataclasses.field(default_factory=Peer)
+
+
 class Loading(unittest.TestCase):
     maxDiff = None
 
@@ -576,6 +600,46 @@ class Loading(unittest.TestCase):
         b = cf.Builder().define_text("t", "").argument("t")
         with self.assertRaisesRegex(cf.Error, "one argument too many"):
             b.cli("cli", rank.CLI, ["prog", "x", "y"]).create()
+
+    def test_written_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "window.json")
+
+            def opened():
+                b = cf.Builder().overrides("user", path)
+                return cf.define(b, Window, under="ui").create()
+
+            cfg = opened()
+            w = cf.read(cfg, Window, under="ui")
+            e = cf.edit(cfg, "user").put(w, under="ui")
+            self.assertEqual(len(e), 0)
+            e.abort()
+            w.token, w.width, w.verb = "hunter2", 800, Verb.BUILD
+            w.wait = datetime.timedelta(milliseconds=1500)
+            w.recent, w.peers = ["a", "b"], [Peer("h", 0.1), Peer("i")]
+            w.by, w.labels = {"x": Peer("j", 2)}, {"k": "v", "l": "w"}
+            w.home.load = 1.25
+            with cf.edit(cfg, "user") as e:
+                e.put(w, under="ui")
+            del cfg
+            cfg = opened()
+            again = cf.read(cfg, Window, under="ui")
+            self.assertEqual(again, w)
+            self.assertEqual(cfg.where("ui.home.host"), "default")
+
+            again.token, again.recent, again.labels = None, ["b"], {"l": "w"}
+            again.peers.pop(0)
+            with cf.edit(cfg, "user") as e:
+                e.put(again, under="ui")
+            self.assertEqual(cf.read(opened(), Window, under="ui"), again)
+
+            for field, value in (("labels", {"a.b": "x"}), ("recent", [None]),
+                                 ("wait", datetime.timedelta(microseconds=1))):
+                bad = dataclasses.replace(again, **{field: value})
+                with self.assertRaises(ValueError):
+                    cf.edit(cfg, "user").put(bad, under="ui")
+            with self.assertRaises(TypeError):
+                cf.edit(cfg, "user").put(dataclasses.replace(again, width="800"), under="ui")
 
     def test_commands(self):
         @dataclasses.dataclass

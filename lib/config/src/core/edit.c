@@ -12,10 +12,13 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_edit.h"
+#include "configforge/cf_define.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_iterate.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 struct cf_edit {
@@ -172,6 +175,249 @@ cf_bool cf_edit_unset(cf_edit* e, const char* key) {
     }
     cf_value_null(&it->value);
     it->op = CF_WRITE_DELETE;
+    return CF_TRUE;
+}
+
+const cf_config* cfi_edit_config(const cf_edit* e) {
+    return e->base;
+}
+
+cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err) {
+    if (!e->failed) {
+        cf_error_copy(&e->first, err);
+        e->failed = CF_TRUE;
+    }
+    return CF_FALSE;
+}
+
+/* ------------------------------------------------------------------ *
+ * Only what changes (Y-76, D-297)
+ *
+ * The items are put in the order of their keys, so that what is under a key stands
+ * together. Each item is then kept, dropped, or - of an unset one - replaced by the
+ * keys there are.
+ * ------------------------------------------------------------------ */
+
+enum { EDIT_OPEN = 0, EDIT_KEEP, EDIT_DROP };
+
+typedef struct edit_part {
+    cf_edit*       e;
+    cf_write_item* items; /* sorted */
+    size_t         n;
+    unsigned char* mark;
+} edit_part;
+
+static int edit_order(const void* a, const void* b) {
+    return strcmp(((const cf_write_item*)a)->key, ((const cf_write_item*)b)->key);
+}
+
+/* The first item whose key is not before the `n` bytes at `key`. */
+static size_t edit_from(const edit_part* p, const char* key, size_t n) {
+    size_t lo = 0;
+    size_t hi = p->n;
+
+    while (lo < hi) {
+        const size_t mid = lo + ((hi - lo) / 2u);
+
+        if (strncmp(p->items[mid].key, key, n) < 0) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+}
+
+/* Whether the item says what the configuration has. */
+static cf_bool edit_same(const cf_config* c, const cf_write_item* it) {
+    const cf_value* const v    = &it->value;
+    cf_bool               b    = CF_FALSE;
+    cf_i64                i    = 0;
+    const char*           p    = NULL;
+    size_t                n    = 0;
+    cf_bool               same = CF_FALSE;
+
+    if (it->op == CF_WRITE_DELETE) {
+        return (cf_has(c, it->key) == CF_FALSE) ? CF_TRUE : CF_FALSE;
+    }
+    if (!cf_has(c, it->key)) {
+        /* No list and an empty one read alike. */
+        return ((v->type == CF_TYPE_INT) && (v->u.i == 0) &&
+                (cfi_defset_length(cf_defs(c), it->key, strlen(it->key)) != 0u))
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
+    if (v->type == CF_TYPE_BOOL) {
+        same = (cf_try_bool(c, it->key, &b) == CF_OK) && (b == v->u.b);
+    } else if (v->type == CF_TYPE_INT) {
+        same = (cf_try_int(c, it->key, &i) == CF_OK) && (i == v->u.i);
+#if CF_WITH_REAL
+    } else if (v->type == CF_TYPE_REAL) {
+        double r = 0.0;
+        same     = (cf_try_real(c, it->key, &r) == CF_OK) && !(r < v->u.r) &&
+                   !(r > v->u.r) && ((r != r) == (v->u.r != v->u.r));
+#endif
+    } else {
+        same = (cf_try_text(c, it->key, &p, &n) == CF_OK) && (n == v->u.t.n) &&
+               (memcmp(p, v->u.t.p, n) == 0);
+    }
+    return (same != CF_FALSE) ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether the key itself is set or unset in the part. */
+static cf_bool edit_has(const edit_part* p, const char* key) {
+    const size_t i = edit_from(p, key, strlen(key) + 1u);
+
+    return ((i < p->n) && (strcmp(p->items[i].key, key) == 0)) ? CF_TRUE : CF_FALSE;
+}
+
+/* The keys that the configuration has under `key` and the part does not name: how
+   many, each unset where `drop` is. */
+static cf_bool edit_rest(const edit_part* p, const char* key, cf_bool drop, size_t* n) {
+    cf_iter it;
+
+    *n = 0;
+    (void)cf_iter_keys(&it, p->e->base, key);
+    while (cf_iter_next(&it)) {
+        if (edit_has(p, it.key) != CF_FALSE) {
+            continue;
+        }
+        ++*n;
+        if ((drop != CF_FALSE) && !cf_edit_unset(p->e, it.key)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The list whose length item `at` is: every item in it is kept, or, when they say
+   what there is, none. */
+static cf_bool edit_list(const edit_part* p, size_t at, size_t root) {
+    char* const  under = cf_arena_dup(p->e->arena, p->items[at].key, root + 1u);
+    const size_t first = (under != NULL) ? edit_from(p, under, root + 1u) : 0u;
+    size_t       last  = first;
+    size_t       rest  = 0;
+    cf_bool      same  = CF_TRUE;
+    size_t       i;
+
+    if (under == NULL) {
+        return edit_refuse(p->e, CF_E_MEMORY, p->items[at].key,
+                           "no room for the change");
+    }
+    while ((last < p->n) && (strncmp(p->items[last].key, under, root + 1u) == 0)) {
+        same = ((same != CF_FALSE) && edit_same(p->e->base, &p->items[last]))
+                   ? CF_TRUE
+                   : CF_FALSE;
+        ++last;
+    }
+    under[root] = '\0'; /* "ports" and not "ports." */
+    if (!edit_rest(p, under, CF_FALSE, &rest)) {
+        return CF_FALSE;
+    }
+    same = ((same != CF_FALSE) && (rest == 0u)) ? CF_TRUE : CF_FALSE;
+    for (i = first; i < last; ++i) {
+        p->mark[i] = (same != CF_FALSE) ? EDIT_DROP : EDIT_KEEP;
+    }
+    return ((same != CF_FALSE) || (rest == 0u)) ? CF_TRUE
+                                                : edit_rest(p, under, CF_TRUE, &rest);
+}
+
+/* Whether the list of `root` bytes is in another whose length is given too. */
+static cf_bool edit_inside(const edit_part* p, const char* key, size_t root) {
+    size_t i;
+
+    for (i = 1; i < root; ++i) {
+        size_t lo = 0;
+        size_t hi = p->n;
+
+        if (key[i] != '.') {
+            continue;
+        }
+        while (lo < hi) { /* the first that is not before "<the table>.count" */
+            const size_t mid = lo + ((hi - lo) / 2u);
+            const char*  at  = p->items[mid].key;
+            int          r   = strncmp(at, key, i + 1u);
+
+            r = (r != 0) ? r : strcmp(&at[i + 1u], "count");
+            if (r == 0) {
+                if (cfi_defset_length(cf_defs(p->e->base), at, i + 6u) != 0u) {
+                    return CF_TRUE;
+                }
+                break;
+            }
+            if (r < 0) {
+                lo = mid + 1u;
+            } else {
+                hi = mid;
+            }
+        }
+    }
+    return CF_FALSE;
+}
+
+/* Each item marked, the keys that a list or an unset table leaves behind unset. */
+static cf_bool edit_mark(const edit_part* p) {
+    const cf_defset* const ds = cf_defs(p->e->base);
+    size_t                 i;
+
+    for (i = 0; i < p->n; ++i) {
+        const char* const key = p->items[i].key;
+        const size_t      n   = strlen(key);
+        const size_t      root =
+            (p->items[i].op == CF_WRITE_SET) ? cfi_defset_length(ds, key, n) : 0u;
+
+        if ((root != 0u) && !edit_inside(p, key, root) && !edit_list(p, i, root)) {
+            return CF_FALSE;
+        }
+    }
+    for (i = 0; i < p->n; ++i) {
+        size_t rest = 0;
+
+        if (p->mark[i] != EDIT_OPEN) {
+            continue;
+        }
+        p->mark[i] = edit_same(p->e->base, &p->items[i]) ? EDIT_DROP : EDIT_KEEP;
+        if ((p->items[i].op == CF_WRITE_DELETE) &&
+            !edit_rest(p, p->items[i].key, CF_TRUE, &rest)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_edit_changes(cf_edit* e, size_t from) {
+    edit_part p;
+    size_t    had;
+    size_t    i;
+
+    if ((e == NULL) || (e->failed != CF_FALSE)) {
+        return CF_FALSE;
+    }
+    if (from >= e->count) {
+        return CF_TRUE;
+    }
+    p.e     = e;
+    p.n     = e->count - from;
+    p.items = (cf_write_item*)cf_arena_calloc(e->arena, p.n * sizeof *p.items);
+    p.mark  = (unsigned char*)cf_arena_calloc(e->arena, p.n);
+    if ((p.items == NULL) || (p.mark == NULL)) {
+        return edit_refuse(e, CF_E_MEMORY, NULL, "no room for the change");
+    }
+    (void)memcpy(p.items, &e->items[from], p.n * sizeof *p.items);
+    qsort(p.items, p.n, sizeof *p.items, edit_order);
+    had = e->count;
+    if (edit_mark(&p) == CF_FALSE) {
+        return CF_FALSE;
+    }
+    /* What was found to unset stands behind; the kept ones go in front of it. */
+    for (i = 0; i < p.n; ++i) {
+        if (p.mark[i] == EDIT_KEEP) {
+            e->items[from] = p.items[i];
+            ++from;
+        }
+    }
+    (void)memmove(&e->items[from], &e->items[had], (e->count - had) * sizeof *e->items);
+    e->count -= had - from;
     return CF_TRUE;
 }
 

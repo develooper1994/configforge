@@ -634,6 +634,76 @@ static void test_commands() {
     check(!b2.create(), "its argument is required");
 }
 
+struct Peer {
+    std::string host;
+    float       load;
+};
+CF_FIELDS(Peer, (host), (load, 0.5F))
+
+struct Window {
+    int                                width;
+    Verb                               verb;
+    std::chrono::seconds               wait;
+    std::vector<std::string>           recent;
+    std::vector<Peer>                  peers;
+    std::map<std::string, Peer>        by;
+    std::map<std::string, std::string> labels;
+};
+CF_FIELDS(Window, (width, 640, 1, 9999), (verb, Verb::serve),
+          (wait, std::chrono::seconds(5)), (recent, cf::own), (peers, cf::own),
+          (by, cf::own), (labels, cf::own))
+
+static cf::Config window_open(const cf::Contract<Window>& w) {
+    cf::Builder b;
+    b.define(w).overrides("user", CF_RANK_USER_FILE, "cf_window.json");
+    return b.create();
+}
+
+static void test_written_back() {
+    const cf::Contract<Window> contract("ui");
+    cf::Error                  err;
+    Window                     w;
+    Window                     again;
+
+    (void)std::remove("cf_window.json");
+    {
+        const cf::Config c = window_open(contract);
+        check(c && contract.read(c, w, err), "a window of defaults");
+        cf::Edit none(c, "user");
+        check(contract.edit(c, none, w, err) && none.size() == 0, "nothing to write");
+        w.width  = 800;
+        w.verb   = Verb::build;
+        w.wait   = std::chrono::seconds(9);
+        w.recent = {"a", "b"};
+        w.peers.resize(1);
+        w.peers[0].host = "h";
+        w.peers[0].load = 0.1F;
+        w.by["x"]       = w.peers[0];
+        w.labels["k"]   = "v";
+        cf::Edit e(c, "user");
+        check(contract.edit(c, e, w, err) && e.commit("test", &err), err.message());
+        w.labels["a.b"] = "v";
+        cf::Edit bad(c, "user");
+        check(!contract.edit(c, bad, w, err), "a name with a dot");
+        w.labels.erase("a.b");
+    }
+    const cf::Config c = window_open(contract);
+    check(c && contract.read(c, again, err) && again.width == 800 &&
+              again.verb == Verb::build && again.wait == w.wait &&
+              again.recent == w.recent && again.peers.size() == 1 &&
+              again.by.count("x") == 1 && again.labels == w.labels,
+          "the window as it was");
+    again.recent.pop_back();
+    again.by.clear();
+    cf::Edit e(c, "user");
+    check(contract.edit(c, e, again, err) && e.commit(0, &err), err.message());
+    const cf::Config last = window_open(contract);
+    check(last && contract.read(last, w, err) && w.recent.size() == 1 && w.by.empty() &&
+              w.peers.size() == 1,
+          "shorter");
+    (void)std::remove("cf_window.json");
+}
+
 struct Formats {
     std::string              url;
     std::vector<std::string> peers;
@@ -708,6 +778,7 @@ int main() {
     test_variables();
     test_command_line();
     test_commands();
+    test_written_back();
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {

@@ -223,3 +223,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_subcommand`, `unit.test_command`, `gen.shells`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a load without commands takes more than 1% more instructions.
 * **docs**: `docs/decisions/D-296.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-76"></a>
+## Y-76 - A program's struct written back
+
+* **id**: Y-76
+* **goal**: `s.port = 9090; cf_fields_edit(e, ..., &s, &err)` writes one key, in C, C++, Go, .NET, Python and Rust.
+* **why**: a program with a settings window reads a struct and then sets each key by hand to save it. glaze and koanf write the struct, all of it.
+* **needs**: Y-75
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-297: every field goes into an edit, and the library takes out what did not change.
+* **files**: `lib/config/src/core/fields.c`, `lib/config/src/core/edit.c`, `lib/config/src/bridge/file.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: a struct with every kind of field through JSON, TOML and INI and back, a list made shorter, a name taken away, what is refused.
+  2. The comparison in the edit; then the struct, then each language.
+* **accept**: `unit.test_fields_edit`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a program that writes nothing pays for it.
+* **docs**: `docs/decisions/D-297.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

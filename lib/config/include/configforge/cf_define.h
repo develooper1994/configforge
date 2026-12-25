@@ -823,6 +823,11 @@ void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
 cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
                        cf_bool* default_used, cf_error* err);
 
+/* The bytes of the list that the key is the length of, by the contract: 5 for
+   "ports.count"; 0 where it is no length. */
+CF_NODISCARD CF_API size_t cfi_defset_length(const cf_defset* ds, const char* key,
+                                             size_t n);
+
 /* Whether d is the length of a list of tables: "upstream.count". */
 CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
 

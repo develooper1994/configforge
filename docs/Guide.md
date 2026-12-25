@@ -2628,6 +2628,43 @@ whole change, and writes it in one transaction or not at all. Under
 one step, so the change reaches readers through the same build, check
 and mode an edited file does (D-54).
 
+### A struct written back
+
+A program that read its settings into a struct changes the struct, and
+`cf_fields_edit` puts it into an edit (2.9, D-297). What the configuration already
+says stays out, so a window's new width is one key in the file and not forty:
+
+```c
+cf_edit* e = cf_edit_begin(cfg, "user", &err);
+
+s.port = 9090;
+if (cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, &err)) {
+    /* only "port" is in the edit; the others keep the source they have */
+}
+if (!cf_edit_commit(e, "from the window", &err)) {
+    /* nothing written; err names the key and why */
+}
+```
+
+`user` is a file that the program writes, which may be missing until then:
+`cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path)` and
+`cf_builder_writable(b, "user")`. In the other languages one call does both:
+
+| Language | The file | The struct |
+|---|---|---|
+| C++ | `b.overrides("user", rank, path)` | `contract.edit(cfg, e, s, err)`, `e.commit()` |
+| Go | `b.Overrides("user", rank, path)` | `cfg.Edit("user").SetStruct(&s).Commit("")` |
+| .NET | `b.Overrides("user", rank, path)` | `cfg.Edit("user").Put(s).Commit()` |
+| Python | `b.overrides("user", path)` | `with cf.edit(cfg, "user") as e: e.put(s)` |
+| Rust | `b.overrides("user", rank, path)` | `e.put(&s); e.commit(None)` |
+
+A list goes whole, with the elements it had beyond its new length removed. A map
+loses the names that the struct no longer has. A pointer that is nil, `None` or
+`null` unsets its key, and the next source down gives it again.
+
+A program that has no struct sets its keys one by one and calls
+`cf_edit_changes(e, 0)`, which leaves out what is as it was.
+
 ### Editing a user's file
 
 A file a person wrote, with their comments and their order, is changed in its

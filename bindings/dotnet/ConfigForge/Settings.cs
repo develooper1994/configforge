@@ -264,6 +264,60 @@ internal sealed class Scalar
         }
     }
 
+    internal static ConfigForgeException Unwritten(string key, string why)
+    {
+        const int Convert = 3; // CF_E_CONVERT
+        return new(Convert, Native.Text(Native.cf_code_name(Convert)), key, "", $"{key}: {why}", "", 0, 0);
+    }
+
+    /// <summary>The value into the edit.</summary>
+    internal Edit Write(Edit e, Config c, string key, object value)
+    {
+        object v;
+        try
+        {
+            v = Kind == Kind.Real ? Number(c, key, value) : Store(value);
+        }
+        catch (Exception x) when (x is FormatException or OverflowException or InvalidCastException)
+        {
+            throw Unwritten(key, x.Message);
+        }
+        return v switch
+        {
+            bool b => e.Set(key, b),
+            long i => e.Set(key, i),
+            double r => e.Set(key, r),
+            _ => ((string)v).Contains('\0', StringComparison.Ordinal)
+                ? throw Unwritten(key, "the text has a NUL character in it")
+                : e.Set(key, (string)v),
+        };
+    }
+
+    // The double that the configuration has when it reads as this value, and else the
+    // one with the value's digits: 0.1f is 0.1 and not 0.100000001490116.
+    private double Number(Config c, string key, object value)
+    {
+        if (value is double d)
+        {
+            return d;
+        }
+        if (c.Has(key))
+        {
+            double has = c.GetReal(key);
+            if (value.Equals(Type == typeof(decimal) ? Exact(c, key, value) : Convert.ChangeType(has, Type, CultureInfo.InvariantCulture)))
+            {
+                return has;
+            }
+        }
+        double r = double.Parse(((IFormattable)value).ToString(value is float ? "R" : null, CultureInfo.InvariantCulture),
+                                CultureInfo.InvariantCulture);
+        return value is not decimal exact ||
+               (decimal.TryParse(r.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float,
+                                 CultureInfo.InvariantCulture, out decimal back) && back == exact)
+            ? r
+            : throw new FormatException($"{exact} has more digits than are written");
+    }
+
     internal object Make(string text)
     {
         if (Type == typeof(Uri))
@@ -934,6 +988,84 @@ internal sealed class Contract
             all.Add(name, m.Section is not null ? m.Section.Read(c, one) : Value(m, c, one));
         }
         return m.Declared.IsAssignableFrom(all.GetType()) ? all : Activator.CreateInstance(m.Declared, all);
+    }
+
+    /// <summary>Every member's value into the edit, each as Read reads it.</summary>
+    internal void Write(Edit e, Config c, object from, IReadOnlyList<string> at)
+    {
+        foreach (Member m in members)
+        {
+            string? map = m.Map is null ? null : Setting.KeyAt(m.Map, at);
+            if (m.Property?.GetMethod is null)
+            {
+                throw Wrong(map ?? m.Setting?.Key ?? m.Parameter!.Name!, "no property gives the parameter's value");
+            }
+            object? v = m.Property.GetValue(from);
+            if (map is null)
+            {
+                Write(m, e, c, v, at);
+                continue;
+            }
+            _ = e.Unset(map); // the names that are no more
+            foreach (object pair in (IEnumerable?)v ?? Array.Empty<object>())
+            {
+                Type p = pair.GetType();
+                string name = (string)p.GetProperty("Key")!.GetValue(pair)!;
+                if (name.Length == 0 || name.Contains('.', StringComparison.Ordinal))
+                {
+                    throw Scalar.Unwritten(map, $"\"{name}\" is no part of a key");
+                }
+                object? value = p.GetProperty("Value")!.GetValue(pair)
+                    ?? throw Scalar.Unwritten($"{map}.{name}", "null is no value of a name");
+                Write(m, e, c, value, [.. at, name]);
+            }
+        }
+    }
+
+    private static void Write(Member m, Edit e, Config c, object? v, IReadOnlyList<string> at)
+    {
+        if (m.Section is not null)
+        {
+            if (v is not null)
+            {
+                m.Section.Write(e, c, v, at);
+            }
+            return;
+        }
+        string key = m.Setting!.KeyAt(at);
+        if (m.Tables is null && !m.Setting.List)
+        {
+            _ = v is null ? e.Unset(key) : m.Setting.Item.Write(e, c, key, v);
+            return;
+        }
+        if (m.Tables is not null)
+        {
+            key = key[..^".count".Length];
+        }
+        if (v is null)
+        {
+            _ = e.Unset(key);
+            return;
+        }
+        int n = 0;
+        foreach (object? item in (IEnumerable)v)
+        {
+            string i = n.ToString(CultureInfo.InvariantCulture);
+            ++n;
+            if (item is null)
+            {
+                throw Scalar.Unwritten($"{key}.{i}", "null is no value of a list");
+            }
+            if (m.Tables is not null)
+            {
+                m.Tables.Write(e, c, item, [.. at, i]);
+            }
+            else
+            {
+                _ = m.Setting.Item.Write(e, c, $"{key}.{i}", item);
+            }
+        }
+        _ = e.Set(key + ".count", (long)n);
     }
 
     private static object? Value(Member m, Config c, IReadOnlyList<string> at)

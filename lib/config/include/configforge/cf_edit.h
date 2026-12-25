@@ -69,6 +69,17 @@ CF_NODISCARD CF_API cf_bool cf_edit_set_real(cf_edit* e, const char* key, double
    Guarantee: basic. As cf_edit_set_text. */
 CF_NODISCARD CF_API cf_bool cf_edit_unset(cf_edit* e, const char* key);
 
+/* Only what changes (2.9, D-297): of what was set and unset since the edit had `from`
+   keys (cf_edit_count, 0 for all), whatever the configuration already says goes out
+   of the edit again. A program can then set every key that it has - of a window with
+   settings, of a struct - and write the few that the user touched; the others keep
+   the source they have. A list is given whole or not at all: with its length,
+   "ports.count", set, its elements are those that were set, and the ones it had
+   beyond them are unset. A key unset stands for all that is under it, but for what
+   was set there: "site" unset and "site.blog.root" set leaves the site "blog".
+   Guarantee: basic. As cf_edit_set_text. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_edit_changes(cf_edit* e, size_t from);
+
 /* How many keys the edit changes.
    Guarantee: nothrow. 0 for a NULL edit. */
 CF_API size_t cf_edit_count(const cf_edit* e);
@@ -84,6 +95,16 @@ CF_NODISCARD CF_API cf_bool cf_edit_commit(cf_edit* e, const char* note, cf_erro
    configuration built in a fixed buffer. The edit's own arena comes from
    it (K-9b). */
 const cf_allocator* cfi_config_allocator(const struct cf_config* c);
+
+#if CF_INTERNAL_API
+/* The configuration that the edit was begun from.
+   Guarantee: nothrow. */
+CF_API const struct cf_config* cfi_edit_config(const cf_edit* e);
+
+/* The edit refused with `err`, which commit then reports; CF_FALSE.
+   Guarantee: nothrow. */
+CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
+#endif
 
 /* Drop the edit; nothing is written.
    Guarantee: nothrow. A NULL edit is accepted; the edit is consumed. */

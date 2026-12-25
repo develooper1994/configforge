@@ -983,6 +983,15 @@ class Edit {
     size_t size() const {
         return cf_edit_count(e_);
     }
+    /* Only what changes: what the configuration already says, of the keys after the
+       first `from`, goes out of the edit again (cf_edit_changes, 2.9). */
+    Edit& changes(size_t from = 0) {
+        (void)cf_edit_changes(e_, from);
+        return *this;
+    }
+    cf_edit* raw() const {
+        return e_;
+    }
 
     /* Check and write the whole change; false, with `err` saying why,
        when nothing was written. The edit is spent either way. */
@@ -1226,6 +1235,15 @@ class Builder {
     Builder& store(const char* name, int rank, const char* path, unsigned flags = 0) {
         if (b_) {
             cf_builder_store(b_, name, rank, path, flags);
+        }
+        return *this;
+    }
+
+    /* A file that the program writes too (cf_builder_overrides, 2.9), and leave to
+       write it: there need be none before the first write. */
+    Builder& overrides(const char* name, int rank, const char* path) {
+        if (b_ && cf_builder_overrides(b_, name, rank, path) != CF_FALSE) {
+            cf_builder_writable(b_, name);
         }
         return *this;
     }
@@ -3533,6 +3551,195 @@ template <typename S> class reader {
     bool             ok_;
 };
 
+/* A real as it is written: a float that the configuration's double reads as is that
+   double, and another has the digits it is known by, 0.1 and not 0.100000001490116. */
+#if CF_WITH_REAL
+inline double real_out(const cf_config*, const std::string&, double x) {
+    return x;
+}
+inline double real_out(const cf_config* c, const std::string& key, float x) {
+    double has = 0.0;
+    double ten = 1.0;
+
+    if (cf_try_real(c, key.c_str(), &has) == CF_OK && !(x < static_cast<float>(has)) &&
+        !(x > static_cast<float>(has))) {
+        return has;
+    }
+    for (int i = 0; i < 10; ++i, ten *= 10.0) {
+        const double up = static_cast<double>(x) * ten;
+        if (!(up < 9007199254740992.0 && up > -9007199254740992.0)) {
+            break;
+        }
+        const double d =
+            static_cast<double>(static_cast<cf_i64>(up < 0.0 ? up - 0.5 : up + 0.5)) /
+            ten;
+        if (!(static_cast<float>(d) < x) && !(static_cast<float>(d) > x)) {
+            return d;
+        }
+    }
+    return static_cast<double>(x);
+}
+#endif
+template <typename T>
+const T& value_out(const cf_config*, const std::string&, const T& x) {
+    return x;
+}
+#if CF_WITH_REAL
+inline double value_out(const cf_config* c, const std::string& key, const float& x) {
+    return real_out(c, key, x);
+}
+#endif
+
+/* The struct into an edit, each member as `reader` reads it. */
+template <typename S> class writer {
+  public:
+    writer(const cf_config* c, cf_edit* e, Error& err, const S& mine, const S& in,
+           const std::string& prefix)
+        : c_(c), e_(e), err_(err), mine_(mine), in_(in), prefix_(prefix), ok_(true) {
+    }
+    template <typename O, typename M, typename... A>
+    void field(const char* text, M O::* m, const A&... a) {
+        if (ok_) {
+            ok_ = put(text, mine_.*m, in_.*m, level_of<M>(), a...);
+        }
+    }
+    bool ok() const {
+        return ok_;
+    }
+
+  private:
+    bool refuse(const std::string& key, const std::string& why) {
+        cf_error_set(err_.raw(), CF_E_CONVERT, key.c_str(), 0, "%s: %s", key.c_str(),
+                     why.c_str());
+        return false;
+    }
+    bool said(const std::string& key, cf_bool ok) {
+        return ok != CF_FALSE || refuse(key, "no room for the change, or no key");
+    }
+    /* A map's name, which is one part of a key. */
+    bool named(const std::string& key, const std::string& name) {
+        return (!name.empty() && name.find('.') == std::string::npos &&
+                cf_key_valid(name.data(), name.size()) != CF_FALSE) ||
+               refuse(key, "one of its names is no part of a key");
+    }
+    template <typename T> bool one(const std::string& key, const T& x) {
+        stored      s;
+        std::string why;
+
+        if (!single<T>::store(value_out(c_, key, x), s, why)) {
+            return refuse(key, why);
+        }
+        const cf_value* v = s.settled(single<T>::type);
+        switch (v->type) {
+        case CF_TYPE_BOOL:
+            return said(key, cf_edit_set_bool(e_, key.c_str(), v->u.b));
+        case CF_TYPE_INT:
+            return said(key, cf_edit_set_int(e_, key.c_str(), v->u.i));
+#if CF_WITH_REAL
+        case CF_TYPE_REAL:
+            return said(key, cf_edit_set_real(e_, key.c_str(), v->u.r));
+#endif
+        default:
+            break;
+        }
+        return s.text.find('\0') == std::string::npos
+                   ? said(key, cf_edit_set_text(e_, key.c_str(), s.text.c_str()))
+                   : refuse(key, "the text has a NUL character in it");
+    }
+    template <typename M>
+    bool value(const std::string& key, const M& in, kind_is<PLAIN>) {
+        return one(key, in);
+    }
+#if CF_CPP17
+    template <typename M>
+    bool value(const std::string& key, const M& in, kind_is<OPTIONAL>) {
+        return in ? one(key, *in) : said(key, cf_edit_unset(e_, key.c_str()));
+    }
+#endif
+    template <typename M>
+    bool value(const std::string& key, const M& in, kind_is<LIST>) {
+        size_t n = 0;
+        for (auto i = in.begin(); i != in.end(); ++i, ++n) {
+            const typename shape<M>::item& x = *i;
+            if (!one(key + "." + std::to_string(n), x)) {
+                return false;
+            }
+        }
+        return length(key, n);
+    }
+    template <typename M>
+    bool value(const std::string& key, const M& in, kind_is<MAP>) {
+        bool ok = said(key, cf_edit_unset(e_, key.c_str()));
+        for (auto i = in.begin(); ok && i != in.end(); ++i) {
+            ok = named(key, i->first) && one(key + "." + i->first, i->second);
+        }
+        return ok;
+    }
+    bool length(const std::string& key, size_t n) {
+        return said(
+            key, cf_edit_set_int(e_, (key + ".count").c_str(), static_cast<cf_i64>(n)));
+    }
+    template <typename T> bool table(const std::string& prefix, const T& in) {
+        const T   mine = T();
+        writer<T> w(c_, e_, err_, mine, in, prefix);
+        each_field<T>(w);
+        return w.ok();
+    }
+
+    template <typename M, typename... A>
+    bool put(const char* text, const M& mine, const M& in, kind_is<SECTION>,
+             const A&... a) {
+        const char* k = section_key(a...);
+        writer<M>   w(c_, e_, err_, mine, in,
+                      ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
+                          ".");
+        each_field<M>(w);
+        return w.ok();
+    }
+    template <typename M, typename... A>
+    bool put(const char* text, const M& mine, const M& in, kind_is<TABLES>,
+             const A&... a) {
+        const tables_spec<M> s(mine, a...);
+        const std::string    key =
+            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
+        size_t n = 0;
+        for (auto i = in.begin(); i != in.end(); ++i, ++n) {
+            if (!table(key + "." + std::to_string(n) + ".", *i)) {
+                return false;
+            }
+        }
+        return length(key, n);
+    }
+    template <typename M, typename... A>
+    bool put(const char* text, const M& mine, const M& in, kind_is<NAMED>,
+             const A&... a) {
+        const tables_spec<M> s(mine, a...);
+        const std::string    key =
+            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
+        bool ok = said(key, cf_edit_unset(e_, key.c_str()));
+        for (auto i = in.begin(); ok && i != in.end(); ++i) {
+            ok = named(key, i->first) && table(key + "." + i->first + ".", i->second);
+        }
+        return ok;
+    }
+    template <typename M, typename... A>
+    bool put(const char* text, const M& mine, const M& in, kind_is<VALUE>,
+             const A&... a) {
+        const spec<M> s(mine, a...);
+        return value((s.named != nullptr) ? std::string(s.named)
+                                          : prefix_ + member_name(text),
+                     in, kind_is<shape<M>::kind>());
+    }
+
+    const cf_config* c_;
+    cf_edit*         e_;
+    Error&           err_;
+    const S&         mine_;
+    const S&         in_;
+    std::string      prefix_;
+    bool             ok_;
+};
+
 } /* namespace detail */
 
 /* ------------------------------------------------------------------ *
@@ -3583,6 +3790,28 @@ template <typename S> class Contract {
             out = std::move(made);
         }
         return r.ok();
+    }
+
+    /* The struct written back (2.9): what is not as `c` has it goes into `e`, an edit
+       of `c`, and e.commit() writes it.
+
+           s.port = 9090;
+           cf::Edit e(cfg, "user");
+           if (!contract.edit(cfg, e, s, err) || !e.commit(0, &err)) { ... }
+
+       False, with `err`, for a value that cannot be one: do not commit then. */
+    bool edit(const Config& c, Edit& e, const S& in, Error& err) const {
+        const size_t      from = e.size();
+        detail::writer<S> w(c.raw(), e.raw(), err, mine_, in, prefix_);
+        if (e.raw() == nullptr) {
+            cf_error_set(err.raw(), CF_E_SOURCE, 0, 0, "no edit to write to");
+            return false;
+        }
+        detail::each_field<S>(w);
+        if (w.ok()) {
+            e.changes(from);
+        }
+        return w.ok();
     }
 
   private:

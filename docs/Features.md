@@ -97,6 +97,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 
 ## Editing files
 
+- A program's struct written back, only what changed, in C and every binding (**2.9**) ([Guide](Guide.md#a-struct-written-back))
 - One value of a user's file set or removed, comments and layout kept ([Guide](Guide.md#editing-a-users-file), 2.4)
 - From the command line: `configforge codec get`, `set`, `unset` and `uncomment` ([Tools](Tools.md#editing-a-document), 2.4)
 - A list of changes applied all or none, `configforge patch` ([Tools](Tools.md#a-list-of-changes), 2.5)
