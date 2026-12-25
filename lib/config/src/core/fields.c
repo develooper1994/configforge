@@ -298,13 +298,11 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
                               size_t i, cf_field* f, field_extra* m) {
     const char* why = NULL;
 
-    m->next    = i + 1u;
-    m->rule    = NULL;
-    m->envs    = 0u;
-    m->format  = CF_FORMAT_NONE;
-    m->step    = 0;
-    m->is_list = CF_FALSE;
-    *f         = field_at(fields, i, each);
+    (void)memset(m, 0, sizeof *m);
+    m->next   = i + 1u;
+    m->rule   = NULL;
+    m->format = CF_FORMAT_NONE;
+    *f        = field_at(fields, i, each);
     if (field_says_more(f->kind) != CF_FALSE) {
         return "an entry that says more of a field, and no field before it";
     }
