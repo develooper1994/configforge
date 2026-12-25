@@ -1359,9 +1359,9 @@ The order and its reasons are in [Layout](plan/Layout.md).
   (Y-65).
 * ✅ **A text in a contract has a format** (Y-66).
 * ✅ **`$ref`, `uniqueItems` and `multipleOf` in a contract**
-  ([Y-67](plan/Y-asked.md#y-67)).
+  (Y-67).
 * ✅ **A contract for tables whose names the user picks**
-  ([Y-68](plan/Y-asked.md#y-68)).
+  (Y-68).
 * ✅ **Whole libraries compared** (P-18a,
   P-18b).
 
@@ -1374,7 +1374,7 @@ node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the m
 useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
 
 * ⬜ **A map of structs in the program's own struct**, C, C++ and the
-  generators: after [Y-68](plan/Y-asked.md#y-68).
+  generators: after Y-68.
 * ⬜ **A struct read under a prefix**: one table of fields for `cache.a` and
   `cache.b` (Viper's `Sub`).
 * ⬜ **A part of a file as a source, and a source under a prefix**: `[tool.myapp]`

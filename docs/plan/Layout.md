@@ -7,13 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.8.0} **what is left of the cards of 2026-12-25**, in this order:
-   * Y-67, `$ref`, `uniqueItems` and `multipleOf` in a contract;
-   * Y-68, a contract for tables whose names the user picks: the largest, last.
-
-   These came out of a comparison with fifteen other libraries, feature by
-   feature (2026-12-25). What it also found is the next version's.
-* 2.9.0, in this order: the ideas under "After 2.8.0" in `docs/Roadmap.md`,
+1. {2.9.0}, in this order: the ideas under "After 2.8.0" in `docs/Roadmap.md`,
   each with a card when its turn comes, then
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.

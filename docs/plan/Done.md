@@ -426,3 +426,5 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Y-64 | At most one of several keys | cbc84b72 | Y-asked.md |
 | Y-65 | An include that may be absent, and one of several files | ba1c4c92 | Y-asked.md |
 | Y-66 | A text in a contract has a format | 653761a7 | Y-asked.md |
+| Y-67 | `$ref`, `uniqueItems` and `multipleOf` in a contract | 59dfa4ea | Y-asked.md |
+| Y-68 | A contract for tables whose names the user picks | b91b82c3 | Y-asked.md |
