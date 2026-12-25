@@ -254,7 +254,7 @@ configforge doctor explain <key> [--report R]
 configforge doctor dump [--format table|json|md] [--blind]
     the full matrix for one environment
 
-configforge doctor diff <reportA> <reportB>
+configforge doctor diff <reportA> <reportB> [--schema <contract>]
     value differences, origin differences, shadow differences, presence
     differences, and defaults that differ where a key takes one
 
@@ -279,8 +279,13 @@ configforge doctor drift <report>... [--key K] [--by-source] [--files-from LIST]
     carries, and CFD007 and CFD019 say what they said (D-86)
 
 configforge doctor lint <report> [--rules R] [--baseline B] [--format text|sarif|markdown]
-                         [--base <before> --only-changed]
+                         [--base <before> --only-changed] [--schema <contract>]
     rule catalogue against a single report
+
+--schema <contract>    (lint, diff)
+    hold the reports to a contract too, a JSON Schema as `configforge gen
+    schema` writes one: CFD012 then also says which keys it and a report do
+    not share (D-284)
 
 configforge doctor --version
     the version, and the commit Doctor was built from: "ConfigForge Doctor 0.3.0 (20d0f4b)"
@@ -565,7 +570,7 @@ Each rule has a stable identifier so it can be suppressed individually. Rules ma
 | CFD009 | **Deprecated key still set.** | warning | yes |
 | CFD010 | **Dead source.** A configured source wins for no key at all; everything it sets lost to precedence. A warning rather than an error, because a system file wholly overridden by a user's is often what somebody meant. | warning | yes |
 | CFD011 | **Present but empty.** Distinguishes empty from absent. | warning | yes |
-| CFD012 | **Parity gap.** Key present in one environment's contract and absent in the other's. | warning | yes |
+| CFD012 | **Parity gap.** Key present in one environment's contract and absent in the other's; with `--schema`, in a contract and not in a report, or the other way (D-284). | warning | yes |
 | CFD013 | **Precedence inversion.** Policy places a less specific source above a more specific one for a parameter. | info | yes |
 | CFD014 | **Digest change on a sensitive key** without a corresponding change entry. | info | yes |
 | CFD015 | **Array truncation hazard.** An element lies at or beyond the length the winning `<key>.count` gives its array - most often a longer list in a lower-precedence file under a shorter count from the command line - and was discarded. The finding names the count and where it came from. | warning | yes |
@@ -621,7 +626,14 @@ from a file. Where the platform cannot say - Windows, where "everyone may read t
 an access-control walk rather than a bit - the field is absent and the rule is silent,
 because an answer that guessed would be wrong in both directions.
 
-Not implemented yet: CFD012 against a contract rather than a key list.
+**A contract says which side is wrong.** Two reports show that a key is in one of them;
+which one should have it, and what both lack, only a contract says. With `--schema`
+CFD012 names the keys that a report of the contract always has and this one does not (a
+required key and one with a default: a report leaves out what nothing set), the keys that
+the contract has no name for, and those it has that the program behind the report does not
+define - set, and read by nobody. A deprecated key may be absent, and an element of an
+array of tables too. Values are not judged here: the program did that, and CFD006 has
+what it refused.
 
 CFD001, CFD002 and CFD003 are the rules that justify the tool. The rest come almost
 free once the report exists, and they are what make it worth running every build.

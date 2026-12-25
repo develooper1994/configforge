@@ -718,22 +718,26 @@ static void test_synthesized_list_count(void) {
     cf_config_free(c);
 }
 
-/* A report file of a sequence: `keys` is the body of its "keys". */
-static int seq_write(const char* path, const char* keys) {
-    char   text[1024];
-    size_t n =
-        cf_fmt(text, sizeof text, "{\"configforge_report\":1,\"keys\":{%s}}", keys);
-    FILE* f = fopen(path, "wb");
-    int   ok;
+/* Guarantee: basic. The file holds the text, or false is returned. */
+static int text_write(const char* path, const char* text) {
+    size_t n = strlen(text);
+    FILE*  f = fopen(path, "wb");
+    int    ok;
 
-    if (f == NULL || n >= sizeof text) {
-        if (f != NULL) {
-            fclose(f);
-        }
+    if (f == NULL) {
         return 0;
     }
     ok = fwrite(text, 1, n, f) == n;
     return (fclose(f) == 0) && ok;
+}
+
+/* A report file of a sequence: `keys` is the body of its "keys". */
+static int seq_write(const char* path, const char* keys) {
+    char text[1024];
+
+    return cf_fmt(text, sizeof text, "{\"configforge_report\":1,\"keys\":{%s}}", keys) <
+               sizeof text &&
+           text_write(path, text);
 }
 
 /* clang-format off */
@@ -786,6 +790,39 @@ static void test_only_changed(void) {
     cf_doctor_free(d);
     remove("cf_only_base.json");
     remove("cf_only_head.json");
+}
+
+/* cf_doctor_contract_file: a report is held to a contract, a later call replaces
+   the contract, and a file that is none leaves the one there was. */
+static void test_contract(void) {
+    cf_doctor* d   = cf_doctor_new();
+    cf_error   err = CF_ERROR_INIT;
+
+    check(seq_write("cf_contract.json", SEQ_KEY("a", "env", "\"value\":\"1\"")) &&
+              text_write("cf_contract_a.json", "{\"type\":\"object\",\"properties\":"
+                                               "{\"a\":{\"type\":\"integer\"}}}") &&
+              text_write("cf_contract_b.json",
+                         "{\"type\":\"object\",\"required\":[\"b\"],"
+                         "\"properties\":{\"b\":{\"type\":\"integer\"}}}"),
+          "contract: files written");
+    check(cf_doctor_contract_file(d, "cf_contract_a.json", &err) &&
+              cf_doctor_lint_file(d, "cf_contract.json", &err) &&
+              count_rule(d, "CFD012", NULL) == 0,
+          "a report that fits its contract");
+    check(!cf_doctor_contract_file(d, "cf_contract_none.json", &err) &&
+              err.message[0] != '\0' && !cf_doctor_contract_file(d, NULL, &err) &&
+              !cf_doctor_contract_file(NULL, "cf_contract_a.json", &err) &&
+              cf_doctor_lint_file(d, "cf_contract.json", &err) &&
+              count_rule(d, "CFD012", NULL) == 0,
+          "a file that is no contract leaves the one there was");
+    check(cf_doctor_contract_file(d, "cf_contract_b.json", &err) &&
+              cf_doctor_lint_file(d, "cf_contract.json", &err) &&
+              count_rule(d, "CFD012", "a") == 1 && count_rule(d, "CFD012", "b") == 1,
+          "a later contract replaces it: one key too many, one too few");
+    cf_doctor_free(d);
+    remove("cf_contract.json");
+    remove("cf_contract_a.json");
+    remove("cf_contract_b.json");
 }
 
 /* Four deployments of one service. The port moves from a file to the
@@ -1573,6 +1610,7 @@ int main(int argc, char** argv) {
     test_history();
     test_drift();
     test_only_changed();
+    test_contract();
     test_default_drift();
     test_default_marks();
     test_unread();

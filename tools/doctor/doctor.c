@@ -454,6 +454,9 @@ static int usage(void) {
           "  configforge doctor import-systemd [--full] < systemd-analyze cat-config\n"
           "\n",
           stderr);
+    fputs("  --schema <file>          lint and diff: the keys, too, against the\n"
+          "                           contract in this JSON Schema (CFD012)\n",
+          stderr);
     fputs("  --base <file> --only-changed   lint: only what changed since <file>\n"
           "  --baseline <file>  findings already accepted\n"
           "  --severity <file>  this project's severities\n"
@@ -733,6 +736,13 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 base = argv[++i];
             } else if (strcmp(argv[i], "--baseline") == 0) {
                 cf_doctor_baseline(D, argv[++i], NULL);
+            } else if (strcmp(argv[i], "--schema") == 0 && !is_row) {
+                cf_error err = CF_ERROR_INIT;
+                if (!cf_doctor_contract_file(D, argv[++i], &err)) {
+                    fputs("doctor: ", stderr);
+                    tool_line(stderr, err.message);
+                    return 2;
+                }
             } else if (strcmp(argv[i], "--severity") == 0) {
                 cf_error err = CF_ERROR_INIT;
                 if (!cf_doctor_severity_file(D, argv[++i], &err)) {

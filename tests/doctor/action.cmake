@@ -193,6 +193,21 @@ if(NOT rc EQUAL 0 OR NOT text MATCHES "CFD002")
   fail("the hook's --base should diff, and pass on errors only, "
        "got ${rc}:\n${text}")
 endif()
+file(
+  WRITE ${WORK}/action_contract.json
+  [[{"type": "object", "properties": {"only_here": {"type": "string", "default": "x"}}}]]
+)
+execute_process(
+  COMMAND ${CMAKE_COMMAND} -E env CONFIGFORGE_DOCTOR=${DOCTOR} ${BASH}
+          ${ACTION}/pre-commit.sh --schema action_contract.json cf_fx_staging.json
+  WORKING_DIRECTORY ${WORK}
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE text)
+file(REMOVE ${WORK}/action_contract.json)
+if(NOT rc EQUAL 0 OR NOT text MATCHES "CFD012[^\n]*only_here")
+  fail("the hook's --schema should name the key the report lacks, "
+       "got ${rc}:\n${text}")
+endif()
 execute_process(
   COMMAND ${CMAKE_COMMAND} -E env CONFIGFORGE_DOCTOR=${DOCTOR} ${BASH}
           ${ACTION}/pre-commit.sh --nonsense cf_fx_staging.json

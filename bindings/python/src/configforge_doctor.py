@@ -118,20 +118,27 @@ def _options(baseline, severity, fail_on):
     return args
 
 
-def lint(report, baseline=None, severity=None, fail_on=None, doctor=None, base=None):
+def lint(report, baseline=None, severity=None, fail_on=None, doctor=None, base=None,
+         schema=None):
     """Every finding in one report, as `doctor lint` makes them; given
     ``base``, the report a change is measured from, only what the change
-    touched (`doctor lint --base B --only-changed`)."""
+    touched (`doctor lint --base B --only-changed`); given ``schema``, a
+    contract as a JSON Schema, also the keys it and the report do not share."""
     args = ["lint", report] + _options(baseline, severity, fail_on)
     if base:
         args += ["--base", base, "--only-changed"]
+    if schema:
+        args += ["--schema", schema]
     return _findings(_run(args, doctor))
 
 
-def diff(before, after, baseline=None, severity=None, fail_on=None, doctor=None):
-    """The findings `doctor diff` makes between two reports."""
-    return _findings(
-        _run(["diff", before, after] + _options(baseline, severity, fail_on), doctor))
+def diff(before, after, baseline=None, severity=None, fail_on=None, doctor=None,
+         schema=None):
+    """The findings `doctor diff` makes between two reports; ``schema`` as for lint."""
+    args = ["diff", before, after] + _options(baseline, severity, fail_on)
+    if schema:
+        args += ["--schema", schema]
+    return _findings(_run(args, doctor))
 
 
 def history(reports, key=None, baseline=None, severity=None, fail_on=None, doctor=None):

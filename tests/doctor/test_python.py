@@ -90,6 +90,21 @@ try:
 except doctor.DoctorError as e:
     check("none of the reports" in str(e), "a key in none of the reports is refused")
 
+# A contract: the reports' keys are not in it.
+contract = os.path.join(FIXTURES, "py_contract.json")
+with open(contract, "w") as fh:
+    fh.write('{"type": "object", "properties": {"only": {"type": "object", '
+             '"required": ["here"], "properties": {"here": {"type": "string"}}}}}')
+try:
+    held = doctor.lint(seq[0], schema=contract, doctor=DOCTOR)
+    both = doctor.diff(seq[0], seq[1], schema=contract, doctor=DOCTOR)
+finally:
+    os.remove(contract)
+check(any(f.rule == "CFD012" and f.key == "only.here" for f in held),
+      "lint against a contract finds the key that the report lacks")
+check(any(f.rule == "CFD012" and f.key == "only.here" for f in both),
+      "diff against a contract finds the key that both lack")
+
 # Drift: the same two reports as one set. The port and host differ.
 drifted = doctor.drift(seq, doctor=DOCTOR)
 check(any(f.rule == "DRIFT" and f.level == "warning" for f in drifted),

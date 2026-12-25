@@ -303,6 +303,7 @@ gets reopened every six months.
 | [D-281](decisions/D-281.md) | Whole libraries are compared by one small program | — | Built: [P-18a](plan/P-measured.md#p-18a), [P-18b](plan/P-measured.md#p-18b) |
 | [D-282](decisions/D-282.md) | Protocol Buffers extensions are read when the program asks for them | — | Built: [X-29](plan/X-formats.md#x-29) |
 | [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
+| [D-284](decisions/D-284.md) | Doctor holds a report to a contract by CFD012 | — | Built: [Y-62](plan/Y-asked.md#y-62) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

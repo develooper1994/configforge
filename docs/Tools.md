@@ -1524,7 +1524,7 @@ writes are theirs.
 | `gen build --target image`, `report` | `cf_image_write_with`, `cf_report_write` | `unit.test_image`, `unit.test_report` |
 | `gen build --target <format>` | `cf_emit`, `cf_write_new_file` | `unit.test_emit` |
 | `doctor explain`, `doctor dump` | of the running program's own configuration: `cf_explain`, `cf_inspect` | `unit.test_report` |
-| `doctor lint`, `diff`, `history`, `blame`, `drift` | `cf_doctor.h`, the library `configforge_doctor` that the command is made of (D-41): `cf_doctor_lint` and `cf_doctor_diff` of configurations, `cf_doctor_lint_report` of a report in memory, and `cf_doctor_history_files`, `cf_doctor_blame_files` and `cf_doctor_drift_files` | `doctor.api` |
+| `doctor lint`, `diff`, `history`, `blame`, `drift` | `cf_doctor.h`, the library `configforge_doctor` that the command is made of (D-41): `cf_doctor_lint` and `cf_doctor_diff` of configurations, `cf_doctor_lint_report` of a report in memory, `cf_doctor_contract_file` for `--schema`, and `cf_doctor_history_files`, `cf_doctor_blame_files` and `cf_doctor_drift_files` | `doctor.api` |
 
 The commands add choices of their own to three of these:
 

@@ -61,6 +61,10 @@ inputs:
     description: This project's severities ("CFD010 warning")
     required: false
     default: ""
+  schema:
+    description: The contract, a JSON Schema whose keys the reports are held to
+    required: false
+    default: ""
   fail-on:
     description: The level that fails the step - error, warning, info or never
     required: false
@@ -133,6 +137,7 @@ runs:
         CF_ONLY_CHANGED: ${{ inputs.only-changed }}
         CF_BASELINE: ${{ inputs.baseline }}
         CF_SEVERITY: ${{ inputs.severity }}
+        CF_SCHEMA: ${{ inputs.schema }}
         CF_FAIL_ON: ${{ inputs.fail-on }}
         CF_SARIF: ${{ inputs.sarif }}
         CF_MARKDOWN: ${{ runner.temp }}/configforge-doctor.md

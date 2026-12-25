@@ -397,7 +397,7 @@ each push:
    C++98, cumulatively, with `CF_CXX_LEVEL`.
 9. 🟨 **10, the ideas left**, in this order: Doctor checks a report's
    fingerprint against its contents; limits and the build id in the
-   report and the image header; CFD012 against the contract; `cf_diff_json`;
+   report and the image header; CFD012 against the contract (✅ [Y-62](plan/Y-asked.md#y-62)); `cf_diff_json`;
    a settle interval in `cf_live`; continuous fuzzing in CI
    (ClusterFuzzLite, done 2026-11-27); INI and `.properties` compared value by value with
    Python's `configparser` and Java's `Properties`; signed release
@@ -610,7 +610,6 @@ verified commits, and a release is cut where the order says so. The
     * a settle interval in `cf_live` for a burst of writes.
     * limits and the build id in the report and the image header -
       with item 8, since a sizing mode is a limit a reader must know.
-    * CFD012 against the contract rather than the key list.
     * native OS sources: gsettings, where the platform is at hand to
       test (macOS's user defaults are done, D-87).
     * the user defaults' other scopes (this host, any user, a managed
@@ -1352,7 +1351,7 @@ The order and its reasons are in [Layout](plan/Layout.md).
   ([Y-60](plan/Y-asked.md#y-60)).
 * ✅ **Arrays of tables in the draft of `gen schema --from`**
   ([Y-61](plan/Y-asked.md#y-61)).
-* ⬜ **Doctor holds a report to a contract**
+* ✅ **Doctor holds a report to a contract**
   ([Y-62](plan/Y-asked.md#y-62)).
 * ✅ **Whole libraries compared** ([P-18a](plan/P-measured.md#p-18a),
   [P-18b](plan/P-measured.md#p-18b)).
