@@ -115,7 +115,7 @@ static cf_bool part_open(cfi_part* p, const char* name, size_t n, cf_bool is_arr
         }
         what = part_step(p, &name, &n, &at);
         if ((what == PART_IN) && part_profiles(p, name, n, &rest)) {
-            if ((is_array != CF_FALSE) && !part_inside(name + (n - rest), rest)) {
+            if ((is_array != CF_FALSE) && !part_inside(&name[n - rest], rest)) {
                 return part_misplaced(p, NULL);
             }
             /* [profile.prod] is a table in the table that nothing else opened. */
@@ -171,7 +171,7 @@ static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_va
     if (p->in == 0u) {
         what = (p->ways == 0u) ? PART_WAY : part_step(p, name, n, &to);
         if ((what == PART_IN) && part_profiles(p, *name, *n, &rest)) {
-            if ((none == CF_FALSE) && !part_inside(*name + (*n - rest), rest)) {
+            if ((none == CF_FALSE) && !part_inside(&(*name)[*n - rest], rest)) {
                 *ok = part_misplaced(p, at);
             }
             return CF_FALSE;

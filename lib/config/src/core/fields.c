@@ -1213,10 +1213,9 @@ static cf_bool field_give_count(const field_out* o, const char* key, const void*
     if (cf_fmt(at, sizeof at, "%s.count", key) >= sizeof at) {
         return field_key_long(key, o->err);
     }
-    if ((v == 0u) && (nullable != CF_FALSE) && !cf_has(o->c, at)) {
-        return CF_TRUE;
-    }
-    return field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
+    return ((v == 0u) && (nullable != CF_FALSE) && !cf_has(o->c, at))
+               ? CF_TRUE
+               : field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
 }
 
 /* A value or a list of them, from the struct `base`. */

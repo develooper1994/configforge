@@ -1552,15 +1552,15 @@
 - field_widen 1115-1134
 - field_take_real 1137-1152
 - field_give 1156-1195
-- field_give_count 1200-1220
-- field_give_one 1223-1246
-- field_give_element 1249-1273
-- field_name_at 1276-1292
-- field_bad_name 1295-1309
-- field_give_tables 1312-1353
-- fields_give 1356-1385
-- cf_fields_edit 1387-1413
-- cf_load 1415-1433
+- field_give_count 1200-1219
+- field_give_one 1222-1245
+- field_give_element 1248-1272
+- field_name_at 1275-1291
+- field_bad_name 1294-1308
+- field_give_tables 1311-1352
+- fields_give 1355-1384
+- cf_fields_edit 1386-1412
+- cf_load 1414-1432
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41
