@@ -357,7 +357,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-75
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (c7665bf2)
 * **decided**:
   * D-303: one text for a table, and `CF_HIDDEN`.
 * **files**: `lib/config/src/core/command.c`, `lib/config/src/diag/usage.c`, `lib/config/src/diag/report.c`, `lib/config/src/bridge/schema.c`, `tools/gen/helpfiles.c`, `tools/gen/shells.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.

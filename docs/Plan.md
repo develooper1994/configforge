@@ -296,7 +296,7 @@ of a card's CI.
 | 13 | [Y-79](plan/Y-asked.md#y-79) One text in a value, decoded by the program | 2.9.0 | medium | [Y-78](plan/Y-asked.md#y-78) | done (c3a0f89e) |
 | 14 | [Y-80](plan/Y-asked.md#y-80) A profile's settings in the file itself | 2.9.0 | medium | [Y-72](plan/Y-asked.md#y-72) | done (da0751ab) |
 | 15 | [Y-81](plan/Y-asked.md#y-81) A file that the value of a key chooses | 2.9.0 | medium | [Y-72](plan/Y-asked.md#y-72) | done (552dd32d) |
-| 16 | [Y-82](plan/Y-asked.md#y-82) Headings in the usage, texts for commands, hidden keys | 2.9.0 | medium | [Y-75](plan/Y-asked.md#y-75) | open |
+| 16 | [Y-82](plan/Y-asked.md#y-82) Headings in the usage, texts for commands, hidden keys | 2.9.0 | medium | [Y-75](plan/Y-asked.md#y-75) | done (c7665bf2) |
 | 17 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
 | 18 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 19 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
