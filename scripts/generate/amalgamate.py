@@ -118,7 +118,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # What a source includes of ours, by its public name or from beside it.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"'
-    r'|"(?:\.\./)?((?:file_prim|codecs_internal|detect_orders|number_internal|ini_internal|window_internal|treescan_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|binscan_internal|schema_internal|msgpack_internal|bson_internal|ubjson_internal|smile_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|codecs_internal|detect_orders|number_internal|ini_internal|window_internal|treescan_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|binscan_internal|schema_internal|msgpack_internal|bson_internal|ubjson_internal|smile_internal|doc_sink_internal|word_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 
