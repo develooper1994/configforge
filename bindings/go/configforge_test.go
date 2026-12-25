@@ -67,11 +67,22 @@ func TestRangeRefused(t *testing.T) {
 // The members after the inline store (line, column, reason) are what a
 // parse error fills.
 func TestPlaceOfAParseError(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "bad.json")
+	// A name of its own directory: Source holds 63 bytes, and the temporary
+	// directory of macOS alone has more.
+	const path = "bad.json"
+	was, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(was) }()
 	if err := os.WriteFile(path, []byte("{\n  \"a\": 1,\n  \"b\": }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := New().File("f", RankUserFile, path).Create()
+	_, err = New().File("f", RankUserFile, path).Create()
 	e := refusal(t, err)
 	if e.Name != "source" || e.Source != path || e.Line != 3 || e.Col != 8 || e.Reason != "syntax" {
 		t.Fatalf("got %+v", e)

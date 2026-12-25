@@ -1305,6 +1305,8 @@ static cf_builder* build_tables(void* user) {
     return b;
 }
 
+typedef char one_rank_for_a_default[(CFI_DEFAULT_RANK == CF_RANK_DEFAULT) ? 1 : -1];
+
 static void test_tables(void) {
     static const cf_pair one[]  = {{"up.0.host", "a"}, {"up.count", "1"}};
     static const cf_pair name[] = {{"up.0.host", "b"}, {"up.count", "1"}};
@@ -1315,7 +1317,6 @@ static void test_tables(void) {
     cf_live*             l;
     cf_config*           c;
 
-    check(CFI_DEFAULT_RANK == CF_RANK_DEFAULT, "one rank for a default");
     g_pairs  = one;
     g_npairs = 2;
     l        = cf_live_open(CF_LIVE_MANUAL, build_tables, NULL, NULL, NULL, &err);
@@ -1351,10 +1352,10 @@ static void test_tables(void) {
 }
 
 int main(void) {
-    test_tables();
     if (!cf_has_feature("live")) {
         return without_live();
     }
+    test_tables();
     test_swapped();
     if (can_stamp()) {
         test_settle();

@@ -8,6 +8,7 @@ package configforge
 //go:generate python3 stamp.py
 
 // #cgo CFLAGS: -I${SRCDIR}/native
+// #cgo windows LDFLAGS: -lws2_32
 // #include <stdlib.h>
 // #include <configforge/configforge.h>
 import "C"

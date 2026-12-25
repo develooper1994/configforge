@@ -314,6 +314,7 @@ static void test_files(void) {
         has(g_err.message, "cf_fold.json:2:", "and the other");
         cf_error_clear(&g_err);
     }
+#if CF_WITH_INCLUDE
     {
         /* An included file is a part of the document: one rule for both, and a
            directive is no name. */
@@ -341,6 +342,7 @@ static void test_files(void) {
         cf_error_clear(&g_err);
         (void)remove("cf_fold2.json");
     }
+#endif
 #if CF_WITH_WRITEBACK
     {
         cf_file_source_options o;

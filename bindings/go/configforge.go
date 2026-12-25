@@ -99,7 +99,7 @@ type Error struct {
 	Code    int    // the cf_code, nonzero; -1 for the binding's own two
 	Name    string // the code's name: "validate", "source", ...
 	Key     string
-	Source  string
+	Source  string // at most 63 bytes of it; Message has it whole
 	Message string
 	Reason  string // the refusal's reason ("syntax", ...), "" when unset
 	Line    int    // 0 when unknown

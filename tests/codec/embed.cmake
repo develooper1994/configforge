@@ -205,9 +205,11 @@ ed(0 "{\n  \"o\": \"{\\\"a\\\":2}\"\n}\n" "-" select dup.json --decode /o=json -
    /o/a)
 file(WRITE ${WORK}/tag.json "{\"o\": \"password: !hunter2\\n\"}")
 file(WRITE ${WORK}/tag.yaml "password: !hunter2\n")
-ed(1 "" "redact: .*tag.json:/o:2:1: this is no yaml; what is wrong with it is not shown"
+# libyaml and libfyaml give another line than the built-in parser.
+ed(1 ""
+   "tag.json:/o:[0-9]+:[0-9]+: this is no yaml; what is wrong with it is not shown"
    redact tag.json --mask /o/password --decode /o=yaml)
-ed(1 "" "redact: tag.yaml:2:1: this is no yaml" redact tag.yaml --mask /password)
+ed(1 "" "redact: tag.yaml:[0-9]+:[0-9]+: this is no yaml" redact tag.yaml --mask /password)
 
 if(INI)
   # The table that the last value went from.

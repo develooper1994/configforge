@@ -780,7 +780,8 @@ jobs:
       - run: |
           conda install --quiet --yes conda-build
           python3 scripts/release/packaging.py stage "$RUNNER_TEMP/s"
-          conda-build --override-channels -c conda-forge "$RUNNER_TEMP/s/conda"
+          # conda-forge's own pinning names the C library; here it is named.
+          conda-build --override-channels -c conda-forge --variants "{c_stdlib: [sysroot], c_stdlib_version: ['2.17']}" "$RUNNER_TEMP/s/conda"
 
   # Zephyr's own build of the module, for the board that is this machine: the
   # sample prints a value and why it has it.
