@@ -73,7 +73,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (952caccc)
 * **decided**:
   * D-275. The tool has no such option today: `codec_named` (`tools/codec/detect.c:124`) knows the built-in codecs only.
   * Four options, on `check`, `dump`, `textconv`, `convert`, `get`, `split`, `patch`, `select` and `redact`:
