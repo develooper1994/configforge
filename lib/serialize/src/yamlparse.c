@@ -27,6 +27,7 @@
 #include "window_internal.h"
 #include "yaml_internal.h"
 
+#include <limits.h>
 #include <string.h>
 
 #if CF_WITH_YAML && !CF_YAML_LIBFYAML && !CF_YAML_LIBYAML
@@ -405,13 +406,30 @@ static cf_bool yp_line_rest(yp* y) {
     return CF_TRUE;
 }
 
+/* The most columns that an indentation may have; one more is refused, since a
+   column is an int and a line may be longer. */
+#define YP_COL_MAX (INT_MAX - 2)
+
+/* The column of q in the current line, and YP_COL_MAX + 1 for each one past it. */
+static int yp_in(const yp* y, const char* q) {
+    const size_t col = (size_t)(q - y->tr.line_start);
+
+    return (col > (size_t)YP_COL_MAX) ? (YP_COL_MAX + 1) : (int)col;
+}
+
+static cf_bool yp_col_fits(yp* y, int col) {
+    return (col > YP_COL_MAX)
+               ? yp_fail(y, CF_REASON_TOO_LONG, "the indentation is too long")
+               : CF_TRUE;
+}
+
 /* The leading spaces of the current line: its indentation. */
 static int yp_indent(const yp* y) {
     const char* q = y->tr.line_start;
     while ((q < y->end) && (*q == ' ')) {
         ++q;
     }
-    return (int)(q - y->tr.line_start);
+    return yp_in(y, q);
 }
 
 /* Only white space between the line's start and here. */
@@ -1132,10 +1150,13 @@ static cf_bool yp_block_breaks(yp* y, int least, int* indent, int* breaks,
     for (;;) {
         int col;
         while ((y->p < y->end) && (*y->p == ' ') &&
-               ((*indent < 0) || ((int)(y->p - y->tr.line_start) < *indent))) {
+               ((*indent < 0) || (yp_in(y, y->p) < *indent))) {
             ++y->p;
         }
-        col = (int)(y->p - y->tr.line_start);
+        col = yp_in(y, y->p);
+        if (!yp_col_fits(y, col)) {
+            return CF_FALSE;
+        }
         if (col > max) {
             max = col;
         }
@@ -1237,17 +1258,15 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
                 indent = n + 1; /* at the top, n is -1: column 0 is content */
             }
             /* A line at the key's own column, or left of it, is no content. */
-            if ((y->p < y->end) && !yp_brk(*y->p) &&
-                ((int)(y->p - y->tr.line_start) > n) &&
-                (max_empty > (int)(y->p - y->tr.line_start))) {
+            if ((y->p < y->end) && !yp_brk(*y->p) && (yp_in(y, y->p) > n) &&
+                (max_empty > yp_in(y, y->p))) {
                 return yp_fail(y, CF_REASON_SYNTAX,
                                "an empty line before the content is indented more "
                                "than the content");
             }
         }
     }
-    while (((int)(y->p - y->tr.line_start) == indent) && (y->p < y->end) &&
-           !yp_marker(y)) {
+    while ((yp_in(y, y->p) == indent) && (y->p < y->end) && !yp_marker(y)) {
         int trailing_blank = yp_blank((unsigned char)*y->p);
         if (folded && leading_break && !leading_blank && !trailing_blank) {
             if ((breaks == 0) && !yp_put(y, &k, ' ')) {
@@ -1712,7 +1731,7 @@ static int yp_tabbed(const yp* y) {
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
     int empty_value = 0; /* the last entry's value was empty */
 
-    if (!yp_deeper(y) || !yp_emit_here(y, CF_YP_MAP, pr)) {
+    if (!yp_col_fits(y, m) || !yp_deeper(y) || !yp_emit_here(y, CF_YP_MAP, pr)) {
         return CF_FALSE;
     }
     for (;;) {
@@ -1725,9 +1744,8 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
             if (!yp_skip(y)) {
                 return CF_FALSE;
             }
-            if ((y->p < y->end) && !yp_marker(y) &&
-                ((int)(y->p - y->tr.line_start) == m) && (*y->p == ':') &&
-                yp_blankz(yp_c(y, 1))) {
+            if ((y->p < y->end) && !yp_marker(y) && (yp_in(y, y->p) == m) &&
+                (*y->p == ':') && yp_blankz(yp_c(y, 1))) {
                 ++y->p;
                 if (!yp_block_node(y, m, YP_EXPLICIT)) {
                     return CF_FALSE;
@@ -1779,7 +1797,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
         if (yp_indent(y) < m) {
             break;
         }
-        if ((yp_indent(y) > m) || ((int)(y->p - y->tr.line_start) != m)) {
+        if ((yp_indent(y) > m) || (yp_in(y, y->p) != m)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            yp_tabbed(y) ? "a tab cannot indent"
                                         : "this line is indented more than its "
@@ -1792,7 +1810,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
 
 /* The entries of a block sequence at column s. */
 static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
-    if (!yp_deeper(y) || !yp_emit_here(y, CF_YP_SEQ, pr)) {
+    if (!yp_col_fits(y, s) || !yp_deeper(y) || !yp_emit_here(y, CF_YP_SEQ, pr)) {
         return CF_FALSE;
     }
     for (;;) {
@@ -1806,7 +1824,7 @@ static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
         if ((y->p >= y->end) || yp_marker(y) || (yp_indent(y) < s)) {
             break;
         }
-        if ((yp_indent(y) > s) || ((int)(y->p - y->tr.line_start) != s)) {
+        if ((yp_indent(y) > s) || (yp_in(y, y->p) != s)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            yp_tabbed(y) ? "a tab cannot indent"
                                         : "this line is indented more than its "
@@ -1901,7 +1919,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         if ((fresh && yp_tabbed(y)) || (!fresh && yp_tab_before(y))) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
-        return yp_block_seq(y, (int)(y->p - y->tr.line_start), &pr);
+        return yp_block_seq(y, yp_in(y, y->p), &pr);
     }
     if ((c == '?') && yp_blankz(yp_c(y, 1)) && (props_inline != 1)) {
         if ((props_inline == 2) || (!fresh && !compact)) {
@@ -1910,7 +1928,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         if (!fresh && yp_tab_before(y)) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
-        return yp_block_map(y, (int)(y->p - y->tr.line_start), &pr);
+        return yp_block_map(y, yp_in(y, y->p), &pr);
     }
     /* A block scalar's header is read before anything else: `|` and `>`
        cannot begin a plain key, and the rest of the line is the header's
@@ -1927,7 +1945,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         if ((fresh && yp_tabbed(y)) || (!fresh && yp_tab_before(y))) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
-        return yp_block_map(y, (int)(entry - y->tr.line_start), &pr);
+        return yp_block_map(y, yp_in(y, entry), &pr);
     }
     if (c == '*') {
         if (!yp_alias(y, &pr)) {

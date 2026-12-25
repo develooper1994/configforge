@@ -191,7 +191,8 @@ static char* inc_norm(cf_arena* ar, const char* s) {
         size_t top  = 0;
 
         while (i < n) {
-            size_t b = i, clen;
+            size_t b = i;
+            size_t clen;
 
             while ((i < n) && !inc_sep(s[i])) {
                 ++i;
@@ -231,7 +232,8 @@ static char* inc_norm(cf_arena* ar, const char* s) {
 
 /* The directory of a normalised name, normalised: "" for none. */
 static char* inc_dir(cf_arena* ar, const char* norm) {
-    size_t n = strlen(norm), k = n;
+    size_t n   = strlen(norm);
+    size_t k   = n;
     size_t pre = inc_prefix(norm);
 
     while ((k > pre) && (norm[k - 1u] != '/')) {

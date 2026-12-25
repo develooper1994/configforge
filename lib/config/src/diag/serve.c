@@ -117,7 +117,7 @@ static srv_verdict srv_parse(const char* buf, size_t n) {
         ++v;
     }
     if ((v == t) || (v >= line) || ((line - (v + 1u)) < 5u) ||
-        (memcmp(buf + v + 1, "HTTP/", 5) != 0)) {
+        (memcmp(buf + (v + 1u), "HTTP/", 5) != 0)) {
         return SRV_BAD_REQUEST;
     }
     if ((m != 3u) || (memcmp(buf, "GET", 3) != 0)) {
