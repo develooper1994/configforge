@@ -137,7 +137,7 @@ cf_bool cf_ks_init(cf_keyspace* ks, cf_arena* arena, size_t hint) {
     if (arena == NULL) {
         return CF_FALSE;
     }
-    if (hint < 16) {
+    if (hint < 16u) {
         hint = 16;
     }
     ks->arena    = arena;
@@ -151,8 +151,8 @@ cf_bool cf_ks_init(cf_keyspace* ks, cf_arena* arena, size_t hint) {
 }
 
 size_t cfi_ks_key_limit(const cf_keyspace* ks) {
-    return ((ks != NULL) && (ks->key_limit != 0)) ? ks->key_limit
-                                                  : ((size_t)CF_KEY_MAX - 1u);
+    return ((ks != NULL) && (ks->key_limit != 0u)) ? ks->key_limit
+                                                   : ((size_t)CF_KEY_MAX - 1u);
 }
 
 void cfi_ks_limits(cf_keyspace* ks, size_t key_limit, size_t text_limit) {
@@ -230,7 +230,7 @@ static cf_bool cf_ks_resize(cf_keyspace* ks, size_t ncap) {
 
 /* Doubling. */
 static cf_bool cf_ks_grow(cf_keyspace* ks) {
-    return cf_ks_resize(ks, ks->ccand * 2);
+    return cf_ks_resize(ks, ks->ccand * 2u);
 }
 
 /* The most a guess may ask for at once: 2^20 candidates, a few tens of
@@ -241,7 +241,7 @@ void cfi_ks_expect(cf_keyspace* ks, size_t more) {
     size_t want;
 
     if ((ks == NULL) || (ks->cands == NULL) || ks->resolved || (ks->arena == NULL) ||
-        cf_arena_is_fixed(ks->arena) || (more == 0)) {
+        cf_arena_is_fixed(ks->arena) || (more == 0u)) {
         return;
     }
     if (more > CF_KS_EXPECT_MAX) {
@@ -275,7 +275,7 @@ void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
     size_t keys = 0;
     size_t i    = 0;
 
-    if ((ks == NULL) || (text == NULL) || (n == 0)) {
+    if ((ks == NULL) || (text == NULL) || (n == 0u)) {
         return;
     }
     while (i < n) {
@@ -388,7 +388,7 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->cand.flags        = flags;
     r->cand.expr_max_ops = 0;
     r->cand.origin       = ks->loading;
-    if (ks->expr_on && ((flags & CF_CAND_AUTHORED) != 0)) {
+    if (ks->expr_on && ((flags & CF_CAND_AUTHORED) != 0u)) {
         r->cand.flags |= CF_CAND_EXPR;
         r->cand.expr_max_ops = ks->expr_max_ops;
     }
@@ -450,9 +450,9 @@ cf_bool cf_ks_add_text(cf_keyspace* ks, const char* key, size_t keylen, int sour
     /* A text that becomes a number is that number's literal: the copy the
        candidate holds, no second one (D-241). */
     if (ks->number_text != NULL) {
-        const cf_candidate* c                = &ks->cands[ks->ncand - 1].cand;
-        ks->number_text[ks->ncand - 1].p     = c->value.u.t.p;
-        ks->number_text[ks->ncand - 1].typed = CF_FALSE;
+        const cf_candidate* c                 = &ks->cands[ks->ncand - 1u].cand;
+        ks->number_text[ks->ncand - 1u].p     = c->value.u.t.p;
+        ks->number_text[ks->ncand - 1u].typed = CF_FALSE;
     }
     return CF_TRUE;
 }
@@ -484,8 +484,8 @@ cf_bool cfi_ks_add_number(cf_keyspace* ks, const char* key, size_t keylen, int s
         if (p == NULL) {
             return CF_FALSE;
         }
-        ks->number_text[ks->ncand - 1].p     = p;
-        ks->number_text[ks->ncand - 1].typed = CF_TRUE;
+        ks->number_text[ks->ncand - 1u].p     = p;
+        ks->number_text[ks->ncand - 1u].typed = CF_TRUE;
     }
     return CF_TRUE;
 }
@@ -513,7 +513,7 @@ static cf_bool cf_ks_remember_original(cf_keyspace* ks, size_t index, const char
         if (originals == NULL) {
             return CF_FALSE;
         }
-        if (ks->original_capacity != 0) {
+        if (ks->original_capacity != 0u) {
             memcpy((void*)originals, (const void*)ks->original_keys,
                    ks->original_capacity * sizeof *originals);
         }
@@ -551,7 +551,7 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
 
         if ((original_len < fromlen) || (memcmp(original, from, fromlen) != 0) ||
             ((original_len != fromlen) && (!members || (original[fromlen] != '.'))) ||
-            ((ks->cands[i].cand.flags & CF_CAND_RENAMED) != 0)) {
+            ((ks->cands[i].cand.flags & CF_CAND_RENAMED) != 0u)) {
             continue;
         }
         target_len = tolen + (original_len - fromlen);
@@ -560,12 +560,12 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
         }
         if (target_len >= sizeof stack) {
             /* Only where the mode lets a key outgrow the build's buffer. */
-            target = (char*)cf_arena_alloc(ks->arena, target_len + 1);
+            target = (char*)cf_arena_alloc(ks->arena, target_len + 1u);
             if (target == NULL) {
                 return CF_FALSE;
             }
         }
-        cf_fmt(target, target_len + 1, "%S%S", to, tolen, original + fromlen,
+        cf_fmt(target, target_len + 1u, "%S%S", to, tolen, original + fromlen,
                original_len - fromlen);
         c         = ks->cands[i].cand; /* a copy: pushing may move the array */
         converted = CF_FALSE;
@@ -583,22 +583,22 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
         tail = converted ? ", converted" : "";
         len  = cf_fmt(NULL, 0, "%s%s(%s %S%s)", (c.at != NULL) ? c.at : "",
                       (c.at != NULL) ? " " : "", how, original, original_len, tail);
-        at   = (char*)cf_arena_alloc(ks->arena, len + 1);
+        at   = (char*)cf_arena_alloc(ks->arena, len + 1u);
         if (at == NULL) {
             return CF_FALSE;
         }
-        cf_fmt(at, len + 1, "%s%s(%s %S%s)", (c.at != NULL) ? c.at : "",
+        cf_fmt(at, len + 1u, "%s%s(%s %S%s)", (c.at != NULL) ? c.at : "",
                (c.at != NULL) ? " " : "", how, original, original_len, tail);
         if (!cf_ks_push(ks, target, target_len, c.source, &c.value, at, c.outcome,
                         c.reason, c.flags | CF_CAND_RENAMED)) {
             return CF_FALSE;
         }
-        if (members && !cf_ks_remember_original(ks, ks->ncand - 1, original)) {
+        if (members && !cf_ks_remember_original(ks, ks->ncand - 1u, original)) {
             return CF_FALSE;
         }
-        ks->cands[ks->ncand - 1].cand.written      = c.written;
-        ks->cands[ks->ncand - 1].cand.expr_max_ops = c.expr_max_ops;
-        ks->cands[ks->ncand - 1u].cand.origin      = c.origin; /* the same source's */
+        ks->cands[ks->ncand - 1u].cand.written      = c.written;
+        ks->cands[ks->ncand - 1u].cand.expr_max_ops = c.expr_max_ops;
+        ks->cands[ks->ncand - 1u].cand.origin       = c.origin; /* the same source's */
     }
     return CF_TRUE;
 }
@@ -646,9 +646,9 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
                     flags)) {
         return CF_FALSE;
     }
-    ks->cands[ks->ncand - 1].cand.written = written;
+    ks->cands[ks->ncand - 1u].cand.written = written;
     /* The bound of the source that wrote it, whichever source came last. */
-    ks->cands[ks->ncand - 1].cand.expr_max_ops = c->expr_max_ops;
+    ks->cands[ks->ncand - 1u].cand.expr_max_ops = c->expr_max_ops;
     return CF_TRUE;
 }
 
@@ -670,7 +670,7 @@ const char* cf_ks_original_key(const cf_keyspace* ks, const cf_candidate* c) {
     size_t             off;
     const cf_cand_rec* r;
     if ((ks == NULL) || (c == NULL) || (ks->original_keys == NULL) ||
-        (ks->cands == NULL) || (ks->ncand == 0)) {
+        (ks->cands == NULL) || (ks->ncand == 0u)) {
         return NULL;
     }
     /* c is the member of one of this space's records: found as an
@@ -685,7 +685,7 @@ const char* cf_ks_original_key(const cf_keyspace* ks, const cf_candidate* c) {
         return NULL;
     }
     off = (size_t)(at - first);
-    if (((off % sizeof(cf_cand_rec)) != 0) ||
+    if (((off % sizeof(cf_cand_rec)) != 0u) ||
         ((off / sizeof(cf_cand_rec)) >= ks->ncand)) {
         return NULL;
     }
@@ -700,7 +700,7 @@ static const cf_cand_rec* ks_rec_of(const cf_keyspace* ks, const cf_candidate* c
     const char* at;
     size_t      off;
 
-    if ((ks == NULL) || (c == NULL) || (ks->cands == NULL) || (ks->ncand == 0)) {
+    if ((ks == NULL) || (c == NULL) || (ks->cands == NULL) || (ks->ncand == 0u)) {
         return NULL;
     }
     first = (const char*)&ks->cands[0].cand;
@@ -709,7 +709,7 @@ static const cf_cand_rec* ks_rec_of(const cf_keyspace* ks, const cf_candidate* c
         return NULL;
     }
     off = (size_t)(at - first);
-    if (((off % sizeof(cf_cand_rec)) != 0) ||
+    if (((off % sizeof(cf_cand_rec)) != 0u) ||
         ((off / sizeof(cf_cand_rec)) >= ks->ncand)) {
         return NULL;
     }
@@ -759,7 +759,7 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         const cf_cand_rec* r        = &base->cands[i];
         const char*        original = cf_ks_original_key(base, &r->cand);
         const char*        key      = (original != NULL) ? original : r->key;
-        if ((r->cand.flags & (CF_CAND_RENAMED | CF_CAND_LIST_RESULT)) != 0) {
+        if ((r->cand.flags & (CF_CAND_RENAMED | CF_CAND_LIST_RESULT)) != 0u) {
             continue;
         }
         if (!cf_ks_add_candidate(ks, key, strlen(key), &r->cand)) {
@@ -774,18 +774,18 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
             if (p == NULL) {
                 return CF_FALSE;
             }
-            ks->number_text[ks->ncand - 1].p     = p;
-            ks->number_text[ks->ncand - 1].typed = base->number_text[r->seq].typed;
+            ks->number_text[ks->ncand - 1u].p     = p;
+            ks->number_text[ks->ncand - 1u].typed = base->number_text[r->seq].typed;
         }
         /* Replayed as a source, it is that source's; otherwise it keeps
            the origin it had, for cfi_ks_map_origins to renumber. */
         if (ks->loading == 0) {
-            ks->cands[ks->ncand - 1].cand.origin = r->cand.origin;
+            ks->cands[ks->ncand - 1u].cand.origin = r->cand.origin;
         }
         /* A losing template was never expanded. Only resolved values
            are frozen; a template that becomes selected must still run. */
-        if ((r->cand.flags & CF_CAND_TEMPLATE) != 0) {
-            ks->cands[ks->ncand - 1].cand.flags |= CF_CAND_AUTHORED | CF_CAND_TEMPLATE;
+        if ((r->cand.flags & CF_CAND_TEMPLATE) != 0u) {
+            ks->cands[ks->ncand - 1u].cand.flags |= CF_CAND_AUTHORED | CF_CAND_TEMPLATE;
         }
     }
     return CF_TRUE;
@@ -808,7 +808,7 @@ void cfi_ks_map_origins(cf_keyspace* ks, const int* map, size_t n) {
    mode's cap, so that a key the mode let in is kept whole. */
 static cf_bool ks_fail(const cf_keyspace* ks, cf_error* err, cf_code code,
                        const char* key, const char* at, const char* text) {
-    if (ks->key_limit == 0) {
+    if (ks->key_limit == 0u) {
         return cf_error_set(err, code, key, at, "%s", text);
     }
     return cf_error_set_long(err, code, key, at,
@@ -838,9 +838,9 @@ cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen,
         cf_cand_rec* r = &ks->cands[i];
         cf_i64       index;
         cf_value     number;
-        if ((r->keylen <= (keylen + 1)) || (r->key[keylen] != '.') ||
+        if ((r->keylen <= (keylen + 1u)) || (r->key[keylen] != '.') ||
             (memcmp(r->key, key, keylen) != 0) ||
-            !cf_is_digit((unsigned char)r->key[keylen + 1])) {
+            !cf_is_digit((unsigned char)r->key[keylen + 1u])) {
             continue;
         }
         for (j = 0; (j < count) && ((parts[j].source != r->cand.source) ||
@@ -851,13 +851,13 @@ cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen,
             continue; /* no local count: an explicit final-index patch */
         }
         if (!cf_value_from_text(CF_TYPE_INT, r->key + keylen + 1,
-                                r->keylen - keylen - 1, &number)) {
+                                r->keylen - keylen - 1u, &number)) {
             return ks_fail(ks, err, CF_E_KEY, r->key, r->cand.at,
                            "list index is not a nonnegative integer");
         }
         index = number.u.i;
         if (!parts[j].included || (index >= parts[j].length)) {
-            if (cf_outcome_can_win(r->cand.outcome)) {
+            if (cf_outcome_can_win(r->cand.outcome) != CF_FALSE) {
                 r->cand.outcome = CF_OUT_TRUNCATED;
                 r->cand.reason =
                     "outside the source-local list or below a resolved snapshot";
@@ -929,16 +929,16 @@ static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
     if (r != 0) {
         return r;
     }
-    if (((a->cand.flags ^ b->cand.flags) & CF_CAND_PINNED) != 0) {
-        return ((a->cand.flags & CF_CAND_PINNED) != 0) ? -1 : 1;
+    if (((a->cand.flags ^ b->cand.flags) & CF_CAND_PINNED) != 0u) {
+        return ((a->cand.flags & CF_CAND_PINNED) != 0u) ? -1 : 1;
     }
     if (a->cand.source != b->cand.source) {
         return (a->cand.source < b->cand.source) ? -1 : 1;
     }
     /* Within one source a value written under a key's old name loses to
        one written under the new, wherever each appears. */
-    if (((a->cand.flags ^ b->cand.flags) & CF_CAND_RENAMED) != 0) {
-        return ((a->cand.flags & CF_CAND_RENAMED) != 0) ? 1 : -1;
+    if (((a->cand.flags ^ b->cand.flags) & CF_CAND_RENAMED) != 0u) {
+        return ((a->cand.flags & CF_CAND_RENAMED) != 0u) ? 1 : -1;
     }
     /* Descending, so that within one source the *later* occurrence wins.
        That is the convention everywhere a source can repeat a key: a
@@ -1000,11 +1000,11 @@ static cf_cand_rec** cand_sort(cf_cand_rec** first, cf_cand_rec** second,
     for (i = 0; i < n; ++i) {
         a[i] = &recs[i];
     }
-    for (width = 1; width < n; width *= 2) {
+    for (width = 1; width < n; width *= 2u) {
         cf_cand_rec** tmp;
-        for (i = 0; i < n; i += 2 * width) {
+        for (i = 0; i < n; i += 2u * width) {
             size_t mid = ((i + width) < n) ? (i + width) : n;
-            size_t hi  = ((i + (2 * width)) < n) ? (i + (2 * width)) : n;
+            size_t hi  = ((i + (2u * width)) < n) ? (i + (2u * width)) : n;
             cand_merge(a, b, i, mid, hi, by_position);
         }
         tmp = a;
@@ -1092,7 +1092,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return (ks != NULL) ? CF_TRUE : CF_FALSE;
     }
     ks->resolved = CF_TRUE;
-    if (ks->ncand == 0) {
+    if (ks->ncand == 0u) {
         ks->entries = NULL;
         ks->count   = 0;
         return CF_TRUE;
@@ -1123,7 +1123,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
     distinct  = 1;
     groups[0] = sorted[0];
     for (i = 1; i < ks->ncand; ++i) {
-        if (cf_cmp_bytes(sorted[i - 1]->key, sorted[i - 1]->keylen, sorted[i]->key,
+        if (cf_cmp_bytes(sorted[i - 1u]->key, sorted[i - 1u]->keylen, sorted[i]->key,
                          sorted[i]->keylen) != 0) {
             groups[distinct] = sorted[i];
             ++distinct;
@@ -1163,7 +1163,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
                 }
                 tail = c;
 
-                if (cf_outcome_can_win(c->outcome)) {
+                if (cf_outcome_can_win(c->outcome) != CF_FALSE) {
                     if (chosen == NULL) {
                         c->outcome = CF_OUT_SELECTED;
                         chosen     = c;
@@ -1197,10 +1197,10 @@ void cf_ks_infer_untyped(cf_keyspace* ks) {
         cf_candidate* c;
         for (c = ks->entries[i].chain; c != NULL; c = c->next) {
             cf_value v;
-            if ((c->flags & CF_CAND_TEXTUAL) == 0) {
+            if ((c->flags & CF_CAND_TEXTUAL) == 0u) {
                 continue;
             }
-            if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v)) {
+            if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v) != CF_FALSE) {
                 c->value = v;
                 c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
             }
@@ -1248,7 +1248,7 @@ cf_bool cf_ks_is_sorted(const cf_keyspace* ks) {
         return CF_TRUE;
     }
     for (i = 1; i < ks->count; ++i) {
-        if (cf_key_cmp(ks->entries[i - 1].key, ks->entries[i - 1].keylen,
+        if (cf_key_cmp(ks->entries[i - 1u].key, ks->entries[i - 1u].keylen,
                        ks->entries[i].key, ks->entries[i].keylen) >= 0) {
             return CF_FALSE;
         }
@@ -1265,10 +1265,10 @@ size_t cf_ks_lower_bound(const cf_keyspace* ks, const char* key, size_t keylen) 
     }
     hi = ks->count;
     while (lo < hi) {
-        size_t mid = lo + ((hi - lo) / 2);
+        size_t mid = lo + ((hi - lo) / 2u);
         if (cf_cmp_bytes(ks->entries[mid].key, ks->entries[mid].keylen, key, keylen) <
             0) {
-            lo = mid + 1;
+            lo = mid + 1u;
         } else {
             hi = mid;
         }
@@ -1327,19 +1327,19 @@ const cf_entry* cfi_ks_near(const cf_keyspace* ks, const char* key, size_t keyle
 const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key, size_t keylen) {
     size_t lo, hi;
 
-    if ((ks == NULL) || !ks->resolved || (ks->count == 0) || (key == NULL)) {
+    if ((ks == NULL) || !ks->resolved || (ks->count == 0u) || (key == NULL)) {
         return NULL;
     }
     lo = 0;
     hi = ks->count;
     while (lo < hi) {
-        size_t mid = lo + ((hi - lo) / 2);
+        size_t mid = lo + ((hi - lo) / 2u);
         int r = cf_key_cmp(ks->entries[mid].key, ks->entries[mid].keylen, key, keylen);
         if (r == 0) {
             return &ks->entries[mid];
         }
         if (r < 0) {
-            lo = mid + 1;
+            lo = mid + 1u;
         } else {
             hi = mid;
         }
@@ -1419,8 +1419,8 @@ size_t cf_ks_digest_text(cf_u64 h, char* buf, size_t cap) {
         t[k] = hex[(size_t)(h & (cf_u64)0xF)];
         h >>= 4;
     }
-    if ((buf != NULL) && (cap > 0)) {
-        size_t n = (sizeof t < (cap - 1)) ? sizeof t : (cap - 1);
+    if ((buf != NULL) && (cap > 0u)) {
+        size_t n = (sizeof t < (cap - 1u)) ? sizeof t : (cap - 1u);
         memcpy(buf, t, n);
         buf[n] = '\0';
     }
@@ -1461,11 +1461,11 @@ static cf_u64 sip_word(const unsigned char* p, size_t n) {
     cf_u64 w = 0;
     size_t i;
 
-    if (n > 8) {
+    if (n > 8u) {
         n = 8;
     }
     for (i = 0; i < n; ++i) {
-        w |= (cf_u64)p[i] << (8 * i);
+        w |= (cf_u64)p[i] << (8u * i);
     }
     return w;
 }
@@ -1474,7 +1474,7 @@ cf_u64 cf_siphash24(const unsigned char* key, const void* p, size_t n) {
     const unsigned char* in = (const unsigned char*)p;
     sip_state            s;
     cf_u64               k0 = sip_word(key, 8);
-    cf_u64               k1 = sip_word(key + 8, 8);
+    cf_u64               k1 = sip_word(key + 8u, 8);
     cf_u64               m;
     size_t               left = n;
 
@@ -1483,14 +1483,14 @@ cf_u64 cf_siphash24(const unsigned char* key, const void* p, size_t n) {
     s.v2 = k0 ^ (((cf_u64)0x6c796765UL << 32) | (cf_u64)0x6e657261UL);
     s.v3 = k1 ^ (((cf_u64)0x74656462UL << 32) | (cf_u64)0x79746573UL);
 
-    while (left >= 8) {
+    while (left >= 8u) {
         m = sip_word(in, 8);
         s.v3 ^= m;
         sip_round(&s);
         sip_round(&s);
         s.v0 ^= m;
-        in += 8;
-        left -= 8;
+        in += 8u;
+        left -= 8u;
     }
     m = sip_word(in, left) | ((cf_u64)(n & 0xffU) << 56);
     s.v3 ^= m;
@@ -1530,11 +1530,11 @@ size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, cha
         return cf_ks_digest_text(cf_ks_value_digest(v), buf, cap);
     }
     bytes = ks_value_bytes(v, tmp, sizeof tmp, &n);
-    ks_hex_digits(t + 6, 8, cf_siphash24(key, id_text, sizeof id_text - 1) >> 32);
+    ks_hex_digits(t + 6, 8, cf_siphash24(key, id_text, sizeof id_text - 1u) >> 32);
     t[14] = ':';
     ks_hex_digits(t + 15, 16, cf_siphash24(key, bytes, n));
-    if ((buf != NULL) && (cap > 0)) {
-        size_t len = (sizeof t < (cap - 1)) ? sizeof t : (cap - 1);
+    if ((buf != NULL) && (cap > 0u)) {
+        size_t len = (sizeof t < (cap - 1u)) ? sizeof t : (cap - 1u);
         memcpy(buf, t, len);
         buf[len] = '\0';
     }

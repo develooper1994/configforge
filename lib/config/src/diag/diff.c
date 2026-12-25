@@ -135,7 +135,7 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
     char   tmp[CF_KEY_MAX];
     size_t n;
 
-    if (secret) {
+    if (secret != CF_FALSE) {
         t->at = (v->type == CF_TYPE_TEXT)
                     ? cf_fmt_append(t->buf, t->cap, t->at, "<sensitive, %zu bytes>",
                                     v->u.t.n)
@@ -144,11 +144,11 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
     }
     if (v->type == CF_TYPE_TEXT) {
         t->at = cf_fmt_append(t->buf, t->cap, t->at, "\"%s\"",
-                              (v->u.t.n != 0) ? v->u.t.p : "");
+                              (v->u.t.n != 0u) ? v->u.t.p : "");
         return;
     }
     n = cf_value_to_text(v, tmp, sizeof tmp);
-    if (n == 0) {
+    if (n == 0u) {
         t->at = cf_fmt_append(t->buf, t->cap, t->at, "<unprintable>");
     } else {
         t->at = cf_fmt_append(t->buf, t->cap, t->at, "%s", tmp);
@@ -184,7 +184,7 @@ static cf_bool diff_line(void* ctx, const char* key, size_t klen, cf_change kind
         t->at = cf_fmt_append(t->buf, t->cap, t->at, ")");
         break;
     case CF_CHANGE_VALUE:
-        if (secret) {
+        if (secret != CF_FALSE) {
             /* Not even two lengths: a changed length is a fact about
                the secret, and "changed" is all a log needs. */
             t->at = cf_fmt_append(t->buf, t->cap, t->at, "changed, <sensitive>");
@@ -239,7 +239,7 @@ static cf_bool diff_json_line(void* ctx, const char* key, size_t klen, cf_change
     cf_sink_puts(&j->out, "{\"key\": ");
     cf_sink_json_string(&j->out, key, klen);
     cf_sink_fmt(&j->out, ", \"change\": \"%s\"", kinds[kind]);
-    if (secret) {
+    if (secret != CF_FALSE) {
         /* As the text says it: changed, and nothing about to what. */
         cf_sink_puts(&j->out, ", \"sensitive\": true");
     } else {
@@ -284,7 +284,7 @@ size_t cf_diff_text(const cf_config* before, const cf_config* after, char* buf,
     if (buf == NULL) {
         cap = 0;
     }
-    if (cap > 0) {
+    if (cap > 0u) {
         buf[0] = '\0';
     }
     t.buf = buf;
@@ -293,8 +293,8 @@ size_t cf_diff_text(const cf_config* before, const cf_config* after, char* buf,
     t.a   = a;
     t.b   = b;
     (void)cf_diff(a, b, diff_line, &t);
-    if (cap > 0) {
-        buf[(t.at < cap) ? t.at : cap - 1] = '\0';
+    if (cap > 0u) {
+        buf[(t.at < cap) ? t.at : cap - 1u] = '\0';
     }
     return t.at;
 }

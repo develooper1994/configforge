@@ -37,9 +37,9 @@
 #endif
 
 /* Versions as liblzma counts them: 5.2.0, 5.6.0 and 5.6.2, stable or not. */
-#define XZ_LEAST 50020002ul
-#define XZ_BAD_FROM 50060000ul
-#define XZ_BAD_TO 50060020ul
+#define XZ_LEAST 50020002UL
+#define XZ_BAD_FROM 50060000UL
+#define XZ_BAD_TO 50060020UL
 
 #define XZ_SIZE_MAX ((size_t)-1)
 /* The first buffer: at least this, and four times the input. */
@@ -105,9 +105,9 @@ static cf_bool xz_version_ok(cf_error* err) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                             "the liblzma in use is %u.%u.%u; ConfigForge needs "
                             "5.2.0 or later",
-                            (unsigned)(v / 10000000ul),
-                            (unsigned)(v / 10000ul % 1000ul),
-                            (unsigned)(v / 10ul % 1000ul));
+                            (unsigned)(v / 10000000UL),
+                            (unsigned)(v / 10000UL % 1000UL),
+                            (unsigned)(v / 10UL % 1000UL));
     }
     return CF_TRUE;
 }

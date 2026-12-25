@@ -44,7 +44,7 @@ static cf_bool fl_fit(cf_flatten* f, size_t len) {
     }
     limit = cfi_ks_key_limit(f->ks);
     if ((len > limit) || (len >= (cf_flatten_len)-1)) {
-        if (f->ks->key_limit != 0) {
+        if (f->ks->key_limit != 0u) {
             f->over_key = CF_TRUE; /* the sizing mode's, not the build's */
         }
         return CF_FALSE;
@@ -53,7 +53,7 @@ static cf_bool fl_fit(cf_flatten* f, size_t len) {
        size, from the arena the key goes to. */
     cap = f->path_cap;
     while (cap <= len) {
-        cap = (cap > ((size_t)-1 / 2)) ? (len + 1) : (cap * 2u);
+        cap = (cap > ((size_t)-1 / 2u)) ? (len + 1u) : (cap * 2u);
     }
     grown = (char*)cf_arena_alloc(f->ks->arena, cap);
     if (grown == NULL) {
@@ -71,10 +71,10 @@ static cf_bool fl_fit(cf_flatten* f, size_t len) {
 static cf_bool fl_name_valid(cf_flatten* f, const char* name, size_t n) {
     size_t limit = cfi_ks_key_limit(f->ks);
 
-    if (cfi_key_valid_n(name, n, limit)) {
+    if (cfi_key_valid_n(name, n, limit) != CF_FALSE) {
         return CF_TRUE;
     }
-    if ((n > limit) && (f->ks->key_limit != 0)) {
+    if ((n > limit) && (f->ks->key_limit != 0u)) {
         f->over_key = CF_TRUE;
     }
     return CF_FALSE;
@@ -337,14 +337,14 @@ cf_bool cfi_flatten_folded(cf_flatten* f, const char* path, cf_error* err) {
 }
 
 static cf_bool fl_room(cf_flatten* f, size_t n) {
-    return fl_fit(f, f->plen + ((f->plen > 0) ? 1u : 0u) + n);
+    return fl_fit(f, f->plen + ((f->plen > 0u) ? 1u : 0u) + n);
 }
 
 static cf_bool fl_can_push(cf_flatten* f) {
     const size_t cap  = f->ks->document_depth;
     const size_t next = (f->depth < 0) ? 0u : ((size_t)f->depth + 1u);
 
-    if ((cap != 0) && (next >= cap)) {
+    if ((cap != 0u) && (next >= cap)) {
         f->over_depth = CF_TRUE;
         f->overflow   = CF_TRUE;
         return CF_FALSE;
@@ -384,7 +384,7 @@ static cf_bool fl_push(cf_flatten* f, const char* name, size_t n, cf_bool is_arr
     fr->index     = 0;
 
     if (name != NULL) {
-        if (f->plen > 0) {
+        if (f->plen > 0u) {
             f->path[f->plen++] = '.';
         }
         memcpy(f->path + f->plen, name, n);
@@ -413,7 +413,7 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
             f->overflow = CF_TRUE;
             return CF_FALSE;
         }
-        if (f->plen > 0) {
+        if (f->plen > 0u) {
             f->path[f->plen++] = '.';
         }
         memcpy(f->path + f->plen, idx, k);
@@ -433,7 +433,7 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
         f->overflow = CF_TRUE;
         return CF_FALSE;
     }
-    if (f->plen > 0) {
+    if (f->plen > 0u) {
         f->path[f->plen++] = '.';
     }
     memcpy(f->path + f->plen, name, n);
@@ -498,7 +498,7 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     size_t      n     = v->u.t.n;
     cf_value    total;
 
-    for (i = 0; (n != 0) && (i <= n); ++i) {
+    for (i = 0; (n != 0u) && (i <= n); ++i) {
         size_t  klen;
         cf_bool added;
         if ((i != n) && (p[i] != d->list_separator)) {
@@ -533,16 +533,16 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
             return CF_FALSE;
         }
         ++count;
-        start = i + 1;
+        start = i + 1u;
     }
-    if (!fl_fit(f, base + 6)) {
+    if (!fl_fit(f, base + 6u)) {
         f->overflow = CF_TRUE;
         f->plen     = base;
         return CF_FALSE;
     }
     memcpy(f->path + base, ".count", 7);
     cf_value_int(&total, (cf_i64)count);
-    if (!fl_charge(f, base + 6, 0)) {
+    if (!fl_charge(f, base + 6u, 0)) {
         f->path[base] = '\0';
         f->plen       = base;
         return CF_FALSE;
@@ -572,9 +572,9 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
        text value are the hook's, before the member's key is built; with no
        hook, or any other member, nothing here changes. */
     if ((f->hook != NULL) && (name != NULL) && (v->type == CF_TYPE_TEXT) &&
-        (((n == 8) && ((f->hook->kinds & CF_HOOK_INCLUDE) != 0) &&
+        (((n == 8u) && ((f->hook->kinds & CF_HOOK_INCLUDE) != 0u) &&
           (memcmp(name, "$include", 8) == 0)) ||
-         ((n == 7) && ((f->hook->kinds & CF_HOOK_IMPORT) != 0) &&
+         ((n == 7u) && ((f->hook->kinds & CF_HOOK_IMPORT) != 0u) &&
           (memcmp(name, "$import", 7) == 0))) &&
         !f->stack[f->depth].is_array) {
         return f->hook->member(f->hook->ctx, f, name, n, v, at);
@@ -582,7 +582,7 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
     if (!fl_enter_member(f, name, n, &saved)) {
         return CF_FALSE;
     }
-    if ((f->ks->text_limit != 0) && (v->type == CF_TYPE_TEXT) &&
+    if ((f->ks->text_limit != 0u) && (v->type == CF_TYPE_TEXT) &&
         (v->u.t.n > f->ks->text_limit)) {
         f->over_text = CF_TRUE;
         f->plen      = saved;
@@ -619,7 +619,7 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
         f->plen = saved;
         return CF_FALSE;
     }
-    if (textual) {
+    if (textual != CF_FALSE) {
         ok = cf_ks_add_text(f->ks, f->path, f->plen, f->rank, v->u.t.p, v->u.t.n,
                             at_text);
     } else if (f->lit != NULL) { /* fl_number's, for this call only (D-241) */
@@ -676,11 +676,11 @@ static cf_bool fl_close(void* ctx, cf_bool writeback) {
         cf_value count;
         size_t   plen = f->plen;
 
-        if (fl_fit(f, plen + 6)) {
+        if (fl_fit(f, plen + 6u) != CF_FALSE) {
             memcpy(f->path + plen, ".count",
                    7); /* with its terminator: room was checked */
             cf_value_int(&count, (cf_i64)fr->index);
-            if (!fl_charge(f, plen + 6, 0)) {
+            if (!fl_charge(f, plen + 6u, 0)) {
                 f->path[plen] = '\0';
                 return CF_FALSE;
             }
@@ -708,19 +708,19 @@ static cf_bool fl_end(void* ctx) {
 
 static char* fl_reserve_text(void* ctx, size_t n) {
     cf_flatten* f = (cf_flatten*)ctx;
-    if ((f->ks->text_limit != 0) && (n > (f->ks->text_limit + 1u))) {
+    if ((f->ks->text_limit != 0u) && (n > (f->ks->text_limit + 1u))) {
         f->over_text = CF_TRUE; /* the sizing cap, and the terminator */
         return NULL;
     }
     if (n > f->text_cap) {
-        size_t cap = (f->text_cap == 0) ? 256 : f->text_cap;
+        size_t cap = (f->text_cap == 0u) ? 256 : f->text_cap;
         char*  text;
         while (cap < n) {
-            if (cap > ((size_t)-1 / 2)) {
+            if (cap > ((size_t)-1 / 2u)) {
                 cap = n;
                 break;
             }
-            cap *= 2;
+            cap *= 2u;
         }
         text = (char*)cf_arena_alloc(f->ks->arena, cap);
         if (text == NULL) {
@@ -1152,7 +1152,7 @@ static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
    not add. */
 static cf_bool flatten_verdict(const cf_flatten* f, cf_bool ok, size_t n,
                                cf_bool tighter, const char* path, cf_error* err) {
-    if (f->over_depth) {
+    if (f->over_depth != CF_FALSE) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': nesting exceeds the document depth limit of %U", path,
                      (cf_u64)f->ks->document_depth);
@@ -1166,8 +1166,8 @@ static cf_bool flatten_verdict(const cf_flatten* f, cf_bool ok, size_t n,
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
     }
-    if (f->over_budget) {
-        if (tighter) {
+    if (f->over_budget != CF_FALSE) {
+        if (tighter != CF_FALSE) {
             cf_error_set(err, CF_E_SOURCE, NULL, path,
                          "'%s': keys and values exceed the document budget of %U bytes",
                          path, (cf_u64)f->budget);
@@ -1194,10 +1194,10 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
                                  const char* path, cf_bool writeback, cf_error* err) {
     cf_bool       ok;
     const size_t  cap     = f->ks->document_budget;
-    const size_t  budget  = (f->budget != 0) ? f->budget : cf_decode_budget(blob->n);
-    const cf_bool tighter = ((cap != 0) && (cap < budget)) ? CF_TRUE : CF_FALSE;
+    const size_t  budget  = (f->budget != 0u) ? f->budget : cf_decode_budget(blob->n);
+    const cf_bool tighter = ((cap != 0u) && (cap < budget)) ? CF_TRUE : CF_FALSE;
 
-    if ((f->budget == 0) || tighter) {
+    if ((f->budget == 0u) || tighter) {
         cf_flatten_budget(f, tighter ? cap : budget);
     }
     f->doc = blob->name;
@@ -1223,7 +1223,7 @@ static void fl_meter(fl_metered* m, size_t more) {
 
     m->n       = (more > ((size_t)-1 - m->n)) ? (size_t)-1 : (m->n + more);
     budget     = cf_decode_budget(m->n);
-    m->tighter = ((cap != 0) && (cap < budget)) ? CF_TRUE : CF_FALSE;
+    m->tighter = ((cap != 0u) && (cap < budget)) ? CF_TRUE : CF_FALSE;
     /* The bound alone: what the document has taken so far is still taken. */
     m->flat->budget = m->tighter ? cap : budget;
 }

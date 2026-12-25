@@ -239,7 +239,7 @@ static cf_bool store_set(const char* path, unsigned long wait_ms,
     if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) !=
             SQLITE_OK ||
         sqlite3_busy_timeout(
-            db, (wait_ms > 2147483647ul) ? 2147483647 : (int)wait_ms) != SQLITE_OK ||
+            db, (wait_ms > 2147483647UL) ? 2147483647 : (int)wait_ms) != SQLITE_OK ||
         sqlite3_exec(db, store_schema, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(
@@ -358,7 +358,7 @@ static cf_bool store_write(const cf_source* s, const cf_write_item* items, size_
                            const char* meta, cf_error* err) {
     const cfi_write_how* how = cfi_store_write_how(s);
 
-    return store_set(cf_source_path(s), (how != NULL) ? how->wait_ms : 0ul, items,
+    return store_set(cf_source_path(s), (how != NULL) ? how->wait_ms : 0UL, items,
                      count, meta, err);
 }
 

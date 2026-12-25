@@ -438,7 +438,7 @@ cf_bool cf_lazy_value(cf_lazy_ref r, cf_value* v, cf_error* err) {
         ok = cfi_cbor_lazy_value(&z->in, (size_t)z->e[r.at].at, z->ar, &got, err);
     }
 #endif
-    if (ok) {
+    if (ok != CF_FALSE) {
         *v = got;
     }
     return ok;

@@ -182,10 +182,10 @@ static cf_bool mp_key(mp_scan* s, const char** key, size_t* klen) {
                             "the document ends inside a map");
     }
     b = *s->b.v.p++;
-    if (mp_str_len(s, start, b, &n, &failed)) {
+    if (mp_str_len(s, start, b, &n, &failed) != CF_FALSE) {
         return cfi_bin_text(&s->b, start, n, &s->b.key, CF_TRUE, key, klen);
     }
-    if (failed) {
+    if (failed != CF_FALSE) {
         return CF_FALSE;
     }
     cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
@@ -208,7 +208,7 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
         return CF_FALSE;
     }
     if (!s->b.out->begin_table(s->b.out->ctx, name, nlen)) {
-        if (root) {
+        if (root != CF_FALSE) {
             cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name, "%s: sink refused",
                          s->b.name);
             cf_error_place(s->b.err, CF_REASON_STORAGE, 0, 0);
@@ -216,7 +216,7 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
         }
         return cfi_bin_refused(&s->b, start, name, nlen);
     }
-    while (left > 0) {
+    while (left > 0u) {
         const char* key  = NULL;
         size_t      klen = 0;
 
@@ -250,7 +250,7 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
     if (!s->b.out->begin_array(s->b.out->ctx, name, nlen)) {
         return cfi_bin_refused(&s->b, start, name, nlen);
     }
-    while (left > 0) {
+    while (left > 0u) {
         if (!mp_item(s, NULL, 0)) {
             return mp_recount(s, start, body, items, 1u, "items");
         }
@@ -309,7 +309,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     if (b <= 0x9Fu) {
         return mp_array(s, start, b & 0x0Fu, name, nlen);
     }
-    if (mp_str_len(s, start, b, &arg, &failed)) {
+    if (mp_str_len(s, start, b, &arg, &failed) != CF_FALSE) {
         const char* p   = NULL;
         size_t      len = 0;
 
@@ -319,7 +319,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
         cf_value_text(&v, p, len);
         return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
     }
-    if (failed) {
+    if (failed != CF_FALSE) {
         return CF_FALSE;
     }
     switch (b) {
@@ -373,7 +373,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
         /* Two's complement of w bytes: a negative one is -(its complement
            in w bytes) - 1, with no conversion of a value past the signed
            range and no shift of a negative number. */
-        if ((arg >> ((8u * w) - 1u)) != 0) {
+        if ((arg >> ((8u * w) - 1u)) != 0u) {
             cf_u64 mask = (w == 8u) ? ~(cf_u64)0 : (((cf_u64)1 << (8u * w)) - 1u);
 
             i = -(cf_i64)(~arg & mask) - 1;

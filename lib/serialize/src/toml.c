@@ -293,7 +293,7 @@ static void toml_loc(const toml_scan* s, const char* at, cf_loc* out) {
 }
 
 static cf_bool toml_fail(toml_scan* s, const char* at, int reason, const char* what) {
-    if (cfi_text_failed(&s->t)) {
+    if (cfi_text_failed(&s->t) != CF_FALSE) {
         return CF_FALSE; /* the feed's own error is why */
     }
     return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, s->t.tr.line,
@@ -308,7 +308,7 @@ static void toml_blank(toml_scan* s) {
 /* The same where no pointer into the text is kept: a stream is read on. */
 static void toml_blank_on(toml_scan* s) {
     toml_blank(s);
-    while (cfi_text_short(&s->t)) {
+    while (cfi_text_short(&s->t) != CF_FALSE) {
         cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
         toml_blank(s);
         if (s->t.p < s->t.soft) {
@@ -357,7 +357,7 @@ static cf_bool toml_end_of_line(toml_scan* s) {
    when they do not fit. A NULL destination only counts. */
 static cf_bool toml_put(toml_scan* s, char* dst, size_t* n, size_t cap, const char* p,
                         size_t k) {
-    if ((*n + k + 1) > cap) {
+    if ((*n + k + 1u) > cap) {
         return toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the string is too long");
     }
     if (dst != NULL) {
@@ -372,7 +372,7 @@ static cf_bool toml_put(toml_scan* s, char* dst, size_t* n, size_t cap, const ch
 static size_t toml_newline(toml_scan* s) {
     size_t k = cf_text_break(CF_NL_TOML, s->t.p, s->t.end);
 
-    if (k != 0) {
+    if (k != 0u) {
         s->t.p += k;
         cf_text_track_line(&s->t.tr, s->t.p);
     }
@@ -410,9 +410,9 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                 : cf_text_plain_ascii(s->t.p, (size_t)(s->t.end - s->t.p), q);
         unsigned char c;
 
-        if (plain != 0) {
-            if ((n + plain + 1) > cap) {
-                s->t.p += cap - n - 1;
+        if (plain != 0u) {
+            if ((n + plain + 1u) > cap) {
+                s->t.p += cap - n - 1u;
                 toml_fail(s, s->t.p, CF_REASON_TOO_LONG,
                           multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
@@ -429,24 +429,24 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
         c = (unsigned char)*s->t.p;
         if (c == (unsigned char)q) {
             size_t run = 1;
-            if (ml) {
+            if (ml != CF_FALSE) {
                 while (((s->t.p + run) < s->t.end) && (s->t.p[run] == q)) {
                     ++run;
                 }
-                if (run < 3) {
+                if (run < 3u) {
                     if (!toml_put(s, dst, &n, cap, s->t.p, run)) {
                         return (size_t)-1;
                     }
                     s->t.p += run;
                     continue;
                 }
-                if (run > 5) {
+                if (run > 5u) {
                     toml_fail(s, s->t.p + 5, CF_REASON_SYNTAX,
                               "more than two quotes before the closing three");
                     return (size_t)-1;
                 }
                 /* """"" is two quotes in the string, then its end. */
-                if (!toml_put(s, dst, &n, cap, s->t.p, run - 3)) {
+                if (!toml_put(s, dst, &n, cap, s->t.p, run - 3u)) {
                     return (size_t)-1;
                 }
             }
@@ -457,7 +457,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             return n;
         }
         if (ml && ((c == '\n') || (c == '\r'))) {
-            if (toml_newline(s) == 0) {
+            if (toml_newline(s) == 0u) {
                 toml_fail(s, s->t.p, CF_REASON_CONTROL,
                           "a string may not contain a control character");
                 return (size_t)-1;
@@ -478,7 +478,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                  ((*t == '\r') && ((s->t.end - t) >= 2) && (t[1] == '\n')))) {
                 s->t.p = t;
                 for (;;) {
-                    if (toml_newline(s) > 0) {
+                    if (toml_newline(s) > 0u) {
                         continue;
                     }
                     if ((s->t.p < s->t.end) &&
@@ -505,11 +505,11 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             /* A run of any letters, as far as it is valid. */
             const size_t k = cf_text_utf8_valid(
                 s->t.p, cf_text_plain(s->t.p, (size_t)(s->t.end - s->t.p), q));
-            if (k == 0) {
+            if (k == 0u) {
                 toml_fail(s, s->t.p, CF_REASON_UTF8, "a string is not valid UTF-8");
                 return (size_t)-1;
             }
-            if ((n + k + 1) > cap) {
+            if ((n + k + 1u) > cap) {
                 toml_fail(s, s->t.p, CF_REASON_TOO_LONG,
                           multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
@@ -548,7 +548,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             }
             s->t.p += r.used;
             k = cf_text_utf8_encode(r.cp, enc);
-            if ((n + k + 1) > cap) {
+            if ((n + k + 1u) > cap) {
                 toml_fail(s, s->t.p, CF_REASON_TOO_LONG,
                           multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
@@ -559,7 +559,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             n += k;
             continue;
         }
-        if ((n + 2) > cap) {
+        if ((n + 2u) > cap) {
             toml_fail(s, s->t.p, CF_REASON_TOO_LONG,
                       multi ? "the string is too long" : "the key is too long");
             return (size_t)-1;
@@ -592,7 +592,7 @@ static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
         return toml_string(s, dst, cap, CF_FALSE);
     }
     while ((s->t.p < s->t.end) && toml_bare((unsigned char)*s->t.p)) {
-        if ((n + 1) >= cap) {
+        if ((n + 1u) >= cap) {
             toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the key is too long");
             return (size_t)-1;
         }
@@ -648,7 +648,7 @@ static cf_bool toml_key_grow(toml_scan* s, toml_dkey* k, size_t used) {
     if (n == (size_t)-1) {
         return CF_FALSE;
     }
-    if (n == 0) {
+    if (n == 0u) {
         return CF_TRUE; /* nothing there: the decoder says what is wrong */
     }
     if ((used + n) > s->klimit) {
@@ -680,7 +680,7 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k, size_t prefix) {
         if ((s->klimit > ((size_t)CF_KEY_MAX - 1u)) && !toml_key_grow(s, k, used)) {
             return CF_FALSE;
         }
-        if ((used + 2) > k->cap) {
+        if ((used + 2u) > k->cap) {
             return toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the key is too long");
         }
         n = toml_key_segment(s, k->buf + used, k->cap - used);
@@ -690,7 +690,7 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k, size_t prefix) {
         k->at[k->n]  = (toml_len)used;
         k->len[k->n] = (toml_len)n;
         ++k->n;
-        used += n + 1;
+        used += n + 1u;
         /* The header's path and this key joined with dots are one byte less
            than their segments and NULs: the last NUL has no dot after it. */
         if ((s->klimit <= ((size_t)CF_KEY_MAX - 1u)) &&
@@ -723,7 +723,7 @@ static cf_bool toml_fail_named(toml_scan* s, const char* at, const char* name, s
     /* cf_fmt has no precision for %s: the name is copied, cut short
        where the message would not hold it. */
     char   text[CF_MESSAGE_MAX];
-    size_t room = sizeof text - 4; /* two quotes, a space, the NUL */
+    size_t room = sizeof text - 4u; /* two quotes, a space, the NUL */
     size_t w = strlen(what), k = 0;
 
     if (w > room) {
@@ -764,8 +764,8 @@ static cf_u32 toml_hash(cf_u32 seed, cf_u32 parent, cf_u8 elem, const char* p, s
 static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p,
                         size_t n, cf_u32 index) {
     cf_u32 i =
-        s->buckets[toml_hash(s->seed, parent, elem, p, n, index) & (s->nbuckets - 1)];
-    while (i != 0) {
+        s->buckets[toml_hash(s->seed, parent, elem, p, n, index) & (s->nbuckets - 1u)];
+    while (i != 0u) {
         const toml_node* x = &s->nodes[i];
         if ((x->parent == parent) && (x->elem == elem) &&
             (elem
@@ -782,11 +782,11 @@ static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const cha
    a bucket array twice that, rehashed. What was outgrown stays where the
    sink put it until the decode is over. */
 static cf_bool toml_room(toml_scan* s, size_t text) {
-    if ((s->nnodes + 1) > s->cnodes) {
-        size_t     c = s->cnodes * 2, nb = c * 2, i;
+    if ((s->nnodes + 1u) > s->cnodes) {
+        size_t     c = s->cnodes * 2u, nb = c * 2u, i;
         toml_node* nodes;
         cf_u32*    buckets;
-        if ((c > ((cf_u32)-1 / 4)) || (nb > ((size_t)-1 / sizeof *buckets))) {
+        if ((c > ((cf_u32)-1 / 4u)) || (nb > ((size_t)-1 / sizeof *buckets))) {
             return toml_no_room(s);
         }
         nodes   = (toml_node*)s->out->reserve_work(s->out->ctx, c * sizeof *nodes);
@@ -802,7 +802,7 @@ static cf_bool toml_room(toml_scan* s, size_t text) {
             cf_u32      h;
 
             h = toml_hash(s->seed, x->parent, x->elem, nm, x->len, x->name);
-            h &= (cf_u32)(nb - 1);
+            h &= (cf_u32)(nb - 1u);
 
             x->chain   = buckets[h];
             buckets[h] = (cf_u32)i;
@@ -813,10 +813,10 @@ static cf_bool toml_room(toml_scan* s, size_t text) {
         s->nbuckets = nb;
     }
     if ((s->npool + text) > s->cpool) {
-        size_t c = s->cpool * 2;
+        size_t c = s->cpool * 2u;
         char*  pool;
         while (c < (s->npool + text)) {
-            c *= 2;
+            c *= 2u;
         }
         if (c > (cf_u32)-1) {
             return toml_no_room(s);
@@ -860,7 +860,7 @@ static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, s
         x->len  = (toml_len)n;
         s->npool += n;
     }
-    h = toml_hash(s->seed, parent, elem, p, n, index) & (cf_u32)(s->nbuckets - 1);
+    h = toml_hash(s->seed, parent, elem, p, n, index) & (cf_u32)(s->nbuckets - 1u);
     x->chain      = s->buckets[h];
     s->buckets[h] = i;
     return i;
@@ -909,9 +909,9 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
     for (i = 0; (i + 1) < k->n; ++i) {
         cf_u32 c;
         c = toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
-        if (c == 0) {
+        if (c == 0u) {
             c = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_DOTTED);
-            if (c == 0) {
+            if (c == 0u) {
                 return 0;
             }
         } else if (s->nodes[c].kind != (cf_u8)TOML_DOTTED) {
@@ -939,7 +939,7 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
         }
         node = c;
     }
-    if (toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0) != 0) {
+    if (toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0) != 0u) {
         toml_fail_named(s, at, TOML_SEG(k, i), k->len[i], CF_REASON_DUPLICATE_KEY,
                         "is already defined; TOML defines a key once");
         return 0;
@@ -962,9 +962,9 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
     *through = -1;
     for (i = 0; (i + 1) < k->n; ++i) {
         c = toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
-        if (c == 0) {
+        if (c == 0u) {
             c = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_IMPLICIT);
-            if (c == 0) {
+            if (c == 0u) {
                 return CF_FALSE;
             }
         } else {
@@ -992,10 +992,10 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
         node = c;
     }
     c = toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
-    if (is_array) {
-        if (c == 0) {
+    if (is_array != CF_FALSE) {
+        if (c == 0u) {
             c = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_TABLES);
-            if (c == 0) {
+            if (c == 0u) {
                 return CF_FALSE;
             }
         } else if (s->nodes[c].kind != (cf_u8)TOML_TABLES) {
@@ -1006,13 +1006,13 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
             *existed = CF_TRUE;
         }
         node = toml_add(s, c, 1, NULL, 0, s->nodes[c].count, TOML_HEADER);
-        if (node == 0) {
+        if (node == 0u) {
             return CF_FALSE;
         }
         ++s->nodes[c].count;
-    } else if (c == 0) {
+    } else if (c == 0u) {
         node = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_HEADER);
-        if (node == 0) {
+        if (node == 0u) {
             return CF_FALSE;
         }
     } else if (s->nodes[c].kind == (cf_u8)TOML_IMPLICIT) {
@@ -1330,7 +1330,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     if (((s->t.end - s->t.p) >= 2) && (s->t.p[0] == '0') &&
         ((s->t.p[1] == 'x') || (s->t.p[1] == 'o') || (s->t.p[1] == 'b'))) {
         int base;
-        if (n > 0) {
+        if (n > 0u) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "a hexadecimal, octal or binary integer has no sign");
         }
@@ -1341,18 +1341,18 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     {
         size_t first = n;
         if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
-            return toml_fail(s, start, (n == 0) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
+            return toml_fail(s, start, (n == 0u) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
                              (n == sizeof buf) ? TOML_NUMBER_CAPACITY
-                                               : ((n == 0) ? "expected a value"
-                                                           : "malformed number"));
+                                               : ((n == 0u) ? "expected a value"
+                                                            : "malformed number"));
         }
         /* Digits then '-' or ':' that were not a date or a time above. */
         if ((s->t.p < s->t.end) &&
-            ((*s->t.p == ':') || ((*s->t.p == '-') && (first == 0)))) {
+            ((*s->t.p == ':') || ((*s->t.p == '-') && (first == 0u)))) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "malformed date, time or number");
         }
-        if ((buf[first] == '0') && ((n - first) > 1)) {
+        if ((buf[first] == '0') && ((n - first) > 1u)) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "malformed number: a leading zero");
         }
@@ -1612,14 +1612,14 @@ static cf_bool toml_keyval(toml_scan* s) {
         return toml_fail(s, s->t.p, CF_REASON_SYNTAX, "expected '=' after the key");
     }
     ++s->t.p;
-    if (s->track) {
+    if (s->track != CF_FALSE) {
         node = toml_define_key(s, &k, at, TOML_VALUE);
-        if (node == 0) {
+        if (node == 0u) {
             return CF_FALSE;
         }
     }
     toml_blank_on(s);
-    if ((node != 0) && (s->t.p < s->t.end) && (*s->t.p == '{')) {
+    if ((node != 0u) && (s->t.p < s->t.end) && (*s->t.p == '{')) {
         s->nodes[node].kind = (cf_u8)TOML_INLINE;
     }
     for (i = 0; (i + 1) < n; ++i) {
@@ -1665,10 +1665,10 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         }
         {
             cf_u32 elem = 0;
-            if ((node != 0) && ((*s->t.p == '{') || (*s->t.p == '['))) {
+            if ((node != 0u) && ((*s->t.p == '{') || (*s->t.p == '['))) {
                 elem = toml_add(s, node, 1, NULL, 0, count,
                                 (*s->t.p == '{') ? TOML_INLINE : TOML_VALUE);
-                if (elem == 0) {
+                if (elem == 0u) {
                     return CF_FALSE;
                 }
             }
@@ -1712,7 +1712,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
         return toml_fail(s, s->t.p, CF_REASON_KEY, "not a valid key");
     }
     ++s->t.p; /* '{' */
-    if (node != 0) {
+    if (node != 0u) {
         s->body = node;
     }
     /* TOML 1.1: over several lines, with comments, and a comma after the
@@ -1747,7 +1747,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
             return CF_FALSE;
         }
     }
-    if (node != 0) {
+    if (node != 0u) {
         s->nodes[node].kind = (cf_u8)TOML_SEALED;
         s->body             = body;
     }
@@ -1828,7 +1828,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
                                        cfi_text_offset(&s->t, start), CF_REASON_STORAGE,
                                        "a long string needs sink text storage");
             }
-            text = s->out->reserve_text(s->out->ctx, n + 1);
+            text = s->out->reserve_text(s->out->ctx, n + 1u);
             if (text == NULL) {
                 s->starved = CF_TRUE;
                 return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
@@ -2231,7 +2231,7 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
         o->n = (toml_len)s->closed_used;
         ok   = toml_emit_begin(s, NULL, 0u, CF_FALSE, at);
     } else {
-        if ((s->nused + n + 1) > s->ncap) {
+        if ((s->nused + n + 1u) > s->ncap) {
             if (s->klimit <= ((size_t)CF_KEY_MAX - 1u)) {
                 return toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the key is too long");
             }
@@ -2248,7 +2248,7 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
         memcpy(&s->names[s->nused], name, n);
         s->names[s->nused + n] = '\0';
         o->n                   = (toml_len)n;
-        s->nused += n + 1;
+        s->nused += n + 1u;
     }
     if (!ok) {
         return toml_fail(s, s->t.p, CF_REASON_KEY, "not a valid key");

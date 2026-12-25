@@ -193,7 +193,7 @@ cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n, long timeout_ms)
     int one = 1;
     (void)setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, (socklen_t)sizeof one);
 #endif
-    while (n > 0) {
+    while (n > 0u) {
         int     w = fd_wait(fd, POLLOUT, timeout_ms);
         ssize_t k;
         if (w <= 0) {
@@ -614,7 +614,7 @@ int cf_platform_world_readable(const char* path) {
     if ((path == NULL) || (stat(path, &st) != 0)) {
         return -1;
     }
-    return ((st.st_mode & S_IROTH) != 0) ? 1 : 0;
+    return ((st.st_mode & S_IROTH) != 0u) ? 1 : 0;
 }
 
 /* The sidecar lock (D-227): `<dir>/.<base>.cf-lock` beside the file, kept and
@@ -709,7 +709,7 @@ static int posix_lock_open(const char* path, cf_error* err) {
     }
     /* Whoever may write the file may lock it. */
     if (stat(path, &st) == 0) {
-        mode = (mode_t)(st.st_mode & 0666);
+        mode = (mode_t)(st.st_mode & 0666u);
     }
 #if defined(O_CLOEXEC)
     flags |= O_CLOEXEC;
@@ -761,13 +761,13 @@ int cf_platform_lock_take(cf_lock* held, const char* path, unsigned long wait_ms
         if ((r != 0) || (spent >= wait_ms)) {
             break;
         }
-        ms = (step > 100ul) ? 100ul : step;
+        ms = (step > 100UL) ? 100UL : step;
         if (ms > (wait_ms - spent)) {
             ms = wait_ms - spent;
         }
         (void)poll(NULL, 0, (int)ms);
         spent += ms;
-        step *= 2ul;
+        step *= 2UL;
     }
     if (r == 1) {
         held->handle = (long)fd;
@@ -868,7 +868,7 @@ static cf_bool posix_own_group(uid_t uid, gid_t gid) {
 
 /* Whether a group that is not its owner's own may write to it. */
 static cf_bool posix_group_writes(const struct stat* st) {
-    if ((st->st_mode & S_IWGRP) == 0) {
+    if ((st->st_mode & S_IWGRP) == 0u) {
         return CF_FALSE;
     }
     return posix_own_group(st->st_uid, st->st_gid) ? CF_FALSE : CF_TRUE;
@@ -917,15 +917,15 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
     /* No users, no pwd.h: nothing to check, as on Windows. */
     (void)trusted;
 #else
-    if (trusted) {
+    if (trusted != CF_FALSE) {
         if (stat(path, &st) != 0) {
             cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot read '%s'", path);
             return -1;
         }
         /* Shared: others, or a group that is not its owner's own, may
            write here. Sticky, that is rule 2's to judge by each entry. */
-        shared = ((st.st_mode & S_IWOTH) != 0) ? CF_TRUE : posix_group_writes(&st);
-        if (shared && ((st.st_mode & S_ISVTX) == 0)) {
+        shared = ((st.st_mode & S_IWOTH) != 0u) ? CF_TRUE : posix_group_writes(&st);
+        if (shared && ((st.st_mode & S_ISVTX) == 0u)) {
             return posix_refuse(path, &st, "directory", err);
         }
         owner = st.st_uid;
@@ -945,7 +945,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
             continue;
         }
         len = strlen(e->d_name);
-        if (((len + 1) > CF_PLATFORM_NAME_MAX) ||
+        if (((len + 1u) > CF_PLATFORM_NAME_MAX) ||
             (cf_fmt(full, sizeof full, "%s/%s", path, e->d_name) >= sizeof full)) {
             cf_error_set(err, CF_E_SOURCE, NULL, path,
                          "a path in '%s' is too long: '%s'", path, e->d_name);
@@ -954,14 +954,14 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
         }
 #if !defined(__wasi__)
         /* Rule 2: the entry itself, the link and not what it names. */
-        if (shared) {
+        if (shared != CF_FALSE) {
             uid_t me = geteuid();
             if (lstat(full, &lst) != 0) {
                 cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
                 n = -2;
                 break;
             }
-            if ((lst.st_uid != 0) && (lst.st_uid != owner) && (lst.st_uid != me)) {
+            if ((lst.st_uid != 0u) && (lst.st_uid != owner) && (lst.st_uid != me)) {
                 cf_error_set(err, CF_E_SOURCE, NULL, full, posix_stranger, full,
                              (cf_u64)lst.st_uid, (cf_u64)me);
                 n = -2;
@@ -990,7 +990,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
         }
 #if !defined(__wasi__)
         /* Rule 3: the file, as what a link names. */
-        if (trusted && (((st.st_mode & S_IWOTH) != 0) || posix_group_writes(&st))) {
+        if (trusted && (((st.st_mode & S_IWOTH) != 0u) || posix_group_writes(&st))) {
             n = posix_refuse(full, &st, "file", err);
             break;
         }
@@ -1002,7 +1002,7 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
             n = -2;
             break;
         }
-        memcpy(names[n], e->d_name, len + 1);
+        memcpy(names[n], e->d_name, len + 1u);
         ++n;
     }
     closedir(d);
@@ -1021,11 +1021,11 @@ static cf_bool posix_entry_trusted(const char* full, struct stat* up, cf_error* 
     const uid_t me = geteuid();
     struct stat st;
 
-    if (((up->st_mode & S_IWOTH) != 0) || posix_group_writes(up)) {
+    if (((up->st_mode & S_IWOTH) != 0u) || posix_group_writes(up)) {
         if (lstat(full, &st) != 0) {
             return cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
         }
-        if ((st.st_uid != 0) && (st.st_uid != up->st_uid) && (st.st_uid != me)) {
+        if ((st.st_uid != 0u) && (st.st_uid != up->st_uid) && (st.st_uid != me)) {
             return cf_error_set(err, CF_E_SOURCE, NULL, full, posix_stranger, full,
                                 (cf_u64)st.st_uid, (cf_u64)me);
         }
@@ -1033,8 +1033,8 @@ static cf_bool posix_entry_trusted(const char* full, struct stat* up, cf_error* 
     if (stat(full, &st) != 0) {
         return cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
     }
-    if ((((st.st_mode & S_IWOTH) != 0) || posix_group_writes(&st)) &&
-        !(S_ISDIR(st.st_mode) && ((st.st_mode & S_ISVTX) != 0))) {
+    if ((((st.st_mode & S_IWOTH) != 0u) || posix_group_writes(&st)) &&
+        !(S_ISDIR(st.st_mode) && ((st.st_mode & S_ISVTX) != 0u))) {
         (void)posix_refuse(full, &st, S_ISDIR(st.st_mode) ? "directory" : "file", err);
         return CF_FALSE;
     }
@@ -1126,18 +1126,18 @@ struct cf_platform_wake {
 static cf_bool posix_up(char* dir) {
     size_t len = strlen(dir);
 
-    if ((len == 0) || ((len == 1) && ((dir[0] == '/') || (dir[0] == '.')))) {
+    if ((len == 0u) || ((len == 1u) && ((dir[0] == '/') || (dir[0] == '.')))) {
         return CF_FALSE;
     }
-    while ((len > 0) && (dir[len - 1] != '/')) {
+    while ((len > 0u) && (dir[len - 1u] != '/')) {
         --len;
     }
-    if (len == 0) {
+    if (len == 0u) {
         memcpy(dir, ".", 2);
-    } else if (len == 1) {
+    } else if (len == 1u) {
         dir[1] = '\0';
     } else {
-        dir[len - 1] = '\0';
+        dir[len - 1u] = '\0';
     }
     return CF_TRUE;
 }
@@ -1147,10 +1147,10 @@ static cf_bool posix_dir_of(const char* path, char* out, size_t cap) {
     struct stat st;
     size_t      len = strlen(path);
 
-    if ((len + 1) > cap) {
+    if ((len + 1u) > cap) {
         return CF_FALSE;
     }
-    memcpy(out, path, len + 1);
+    memcpy(out, path, len + 1u);
     if ((stat(path, &st) == 0) && S_ISDIR(st.st_mode)) {
         return CF_TRUE;
     }
@@ -1199,7 +1199,7 @@ static cf_bool posix_arm(cf_platform_wake* w, posix_target* t, cf_error* err) {
     }
     t->direct = CF_FALSE;
     memcpy(dir, t->dir, sizeof dir);
-    while (posix_up(dir)) {
+    while (posix_up(dir) != CF_FALSE) {
         if (inotify_add_watch(w->fd, dir, POSIX_WAKE_MASK) >= 0) {
             return CF_TRUE;
         }
@@ -1310,7 +1310,7 @@ cf_bool cf_platform_wake_drain(cf_platform_wake* w) {
         while ((at + sizeof(struct inotify_event)) <= (size_t)got) {
             struct inotify_event ev;
             memcpy(&ev, buf.b + at, sizeof ev);
-            if ((ev.mask & (IN_IGNORED | IN_Q_OVERFLOW)) != 0) {
+            if ((ev.mask & (IN_IGNORED | IN_Q_OVERFLOW)) != 0u) {
                 lost = CF_TRUE;
             }
             at += sizeof(struct inotify_event) + ev.len;
@@ -1838,9 +1838,9 @@ cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
 
         for (tries = 0; tries < 8u && writer < 0; ++tries) {
             (void)cf_fmt(name, sizeof name, "/cf-%x-%x-%x",
-                         (unsigned)((unsigned long)getpid() & 0xFFFFFFFFul),
+                         (unsigned)((unsigned long)getpid() & 0xFFFFFFFFUL),
                          (unsigned)cf_ref_inc(&g_share_counter),
-                         (unsigned)(cf_platform_now_ms() & 0xFFFFFFFFul));
+                         (unsigned)(cf_platform_now_ms() & 0xFFFFFFFFUL));
             writer = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0600);
             if (writer < 0 && errno != EEXIST) {
                 return share_fail(err, errno);

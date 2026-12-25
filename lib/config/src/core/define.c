@@ -47,7 +47,7 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
     if ((ds == NULL) || (arena == NULL)) {
         return CF_FALSE;
     }
-    if (hint < 8) {
+    if (hint < 8u) {
         hint = 8;
     }
     /* Zeroed whole rather than field by field. Adding open_prefixes and
@@ -66,7 +66,7 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
 }
 
 static cf_bool defset_grow(cf_defset* ds) {
-    size_t  ncap = ds->capacity * 2;
+    size_t  ncap = ds->capacity * 2u;
     cf_def* nd   = (cf_def*)cf_arena_alloc(ds->arena, ncap * sizeof(cf_def));
 
     if (nd == NULL) {
@@ -111,28 +111,28 @@ static size_t index_hash(const char* key, size_t n) {
 }
 
 static void index_put(size_t* slots, size_t cap, const cf_def* defs, size_t pos) {
-    size_t mask = cap - 1;
+    size_t mask = cap - 1u;
     size_t at   = index_hash(defs[pos].key, strlen(defs[pos].key)) & mask;
-    while (slots[at] != 0) {
-        at = (at + 1) & mask;
+    while (slots[at] != 0u) {
+        at = (at + 1u) & mask;
     }
-    slots[at] = pos + 1;
+    slots[at] = pos + 1u;
 }
 
 /* Room for `need` definitions at under half full, or false. */
 static cf_bool index_reserve(cf_defset* ds, size_t need) {
-    size_t  cap = (ds->index_cap != 0) ? ds->index_cap : 16;
+    size_t  cap = (ds->index_cap != 0u) ? ds->index_cap : 16;
     size_t* slots;
     size_t  i;
 
-    if ((ds->index != NULL) && ((need * 2) <= ds->index_cap)) {
+    if ((ds->index != NULL) && ((need * 2u) <= ds->index_cap)) {
         return CF_TRUE;
     }
-    while ((need * 2) > cap) {
-        if (cap > ((size_t)-1 / 4 / sizeof *slots)) {
+    while ((need * 2u) > cap) {
+        if (cap > ((size_t)-1 / 4u / sizeof *slots)) {
             return CF_FALSE;
         }
-        cap *= 2;
+        cap *= 2u;
     }
     slots = (size_t*)cf_arena_calloc(ds->arena, cap * sizeof *slots);
     if (slots == NULL) {
@@ -148,14 +148,14 @@ static cf_bool index_reserve(cf_defset* ds, size_t need) {
 
 static cf_def* index_find_hashed(const cf_defset* ds, const char* key, size_t n,
                                  size_t hash) {
-    size_t mask = ds->index_cap - 1;
+    size_t mask = ds->index_cap - 1u;
     size_t at   = hash & mask;
-    while (ds->index[at] != 0) {
-        cf_def* d = &ds->defs[ds->index[at] - 1];
+    while (ds->index[at] != 0u) {
+        cf_def* d = &ds->defs[ds->index[at] - 1u];
         if (cf_key_cmp(d->key, strlen(d->key), key, n) == 0) {
             return d;
         }
-        at = (at + 1) & mask;
+        at = (at + 1u) & mask;
     }
     return NULL;
 }
@@ -324,7 +324,7 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
     if (d->has_range && (d->type == CF_TYPE_INT) &&
         ((v->u.i < d->imin) || (v->u.i > d->imax))) {
-        if ((d->flags & CF_SENSITIVE) != 0) {
+        if ((d->flags & CF_SENSITIVE) != 0u) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "default is outside its own range");
         }
@@ -382,7 +382,7 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "descriptor was not initialised with cf_def_init");
     }
-    if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0) {
+    if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0u) {
         return cf_error_set(
             err, CF_E_DEFINITION, d->key, NULL,
             "'%s': flags 0x%x are not definition flags this library "
@@ -390,7 +390,7 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
             d->key, d->flags & ~(unsigned)CF_DEF_FLAGS);
     }
     if ((d->migrate != NULL) &&
-        (((d->flags & CF_DEPRECATED) == 0) || (d->replaced_by == NULL) ||
+        (((d->flags & CF_DEPRECATED) == 0u) || (d->replaced_by == NULL) ||
          (d->list_mode != CF_LIST_NONE))) {
         migration_ok = cf_error_set(
             err, CF_E_DEFINITION, d->key, NULL,
@@ -412,7 +412,7 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
     }
     if (d->replaced_by != NULL) {
         size_t rlen = strlen(d->replaced_by);
-        if ((d->flags & CF_DEPRECATED) == 0) {
+        if ((d->flags & CF_DEPRECATED) == 0u) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s' names a replacement and is not CF_DEPRECATED",
                                 d->key);
@@ -449,11 +449,11 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
                             "permitted-value list is empty, so nothing "
                             "could ever be accepted");
     }
-    if ((d->max_len != 0) && (d->min_len > d->max_len)) {
+    if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "length bounds are inverted");
     }
-    if (((d->flags & CF_REQUIRED) != 0) && d->has_default) {
+    if (((d->flags & CF_REQUIRED) != 0u) && d->has_default) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "required and defaulted at once: a default "
                             "means it can never be absent");
@@ -465,7 +465,7 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
     }
     if (d->list_mode == CF_LIST_NONE) {
         if ((d->list_separator != 0) || (d->list_defaults != NULL) ||
-            (d->list_default_count != 0)) {
+            (d->list_default_count != 0u)) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "list settings need an explicit list mode");
         }
@@ -480,13 +480,13 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
             err, CF_E_DEFINITION, d->key, NULL,
             "a list default belongs in list_defaults, not default_value");
     }
-    if ((unsigned char)d->list_separator > 127) {
+    if ((unsigned char)d->list_separator > 127u) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "list separator must be ASCII");
     }
     if ((!d->has_default &&
-         ((d->list_defaults != NULL) || (d->list_default_count != 0))) ||
-        ((d->list_default_count != 0) && (d->list_defaults == NULL))) {
+         ((d->list_defaults != NULL) || (d->list_default_count != 0u))) ||
+        ((d->list_default_count != 0u) && (d->list_defaults == NULL))) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "list default needs has_default and its element values");
     }
@@ -497,8 +497,8 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "list default is too large");
     }
-    if ((d->list_default_count != 0) &&
-        (cf_fmt(NULL, 0, "%s.%zu", d->key, d->list_default_count - 1) >= CF_KEY_MAX)) {
+    if ((d->list_default_count != 0u) &&
+        (cf_fmt(NULL, 0, "%s.%zu", d->key, d->list_default_count - 1u) >= CF_KEY_MAX)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "list default indices exceed the key limit");
     }
@@ -508,7 +508,7 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         }
         if ((d->type == CF_TYPE_TEXT) &&
             ((d->list_defaults[i].u.t.n < d->min_len) ||
-             ((d->max_len != 0) && (d->list_defaults[i].u.t.n > d->max_len)))) {
+             ((d->max_len != 0u) && (d->list_defaults[i].u.t.n > d->max_len)))) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "list default element %zu violates its length bounds",
                                 i);
@@ -544,7 +544,7 @@ static const char* const* defset_dup_list(cf_arena* ar, const char* const* list,
     while (list[n] != NULL) {
         ++n;
     }
-    out = (const char**)cf_arena_calloc(ar, (n + 1) * sizeof *out);
+    out = (const char**)cf_arena_calloc(ar, (n + 1u) * sizeof *out);
     if (out == NULL) {
         *ok = CF_FALSE;
         return NULL;
@@ -628,7 +628,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
                             "definition set was not initialised");
     }
-    if (ds->sealed) {
+    if (ds->sealed != CF_FALSE) {
         return cf_error_set(err, CF_E_DEFINITION, d ? d->key : NULL, NULL,
                             "the definition set is sealed");
     }
@@ -665,7 +665,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     }
     klen = strlen(d->key);
 
-    if (index_reserve(ds, ds->count + 1)) {
+    if (index_reserve(ds, ds->count + 1u) != CF_FALSE) {
         /* The same three refusals as the scan below, each without one:
            the key itself, a list above it - one look-up a segment - and,
            only for a new list, a key already under it. */
@@ -697,7 +697,8 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
         for (i = 0; (d->list_mode != CF_LIST_NONE) && (i < ds->count); ++i) {
-            if (defset_under(ds->defs[i].key, strlen(ds->defs[i].key), d->key, klen)) {
+            if (defset_under(ds->defs[i].key, strlen(ds->defs[i].key), d->key, klen) !=
+                CF_FALSE) {
                 return cf_error_set(
                     err, CF_E_DEFINITION, d->key, NULL,
                     "a list owns its count and indexed member definitions");
@@ -768,7 +769,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         kept->default_value.u.t.p = t;
     }
     if (d->list_mode != CF_LIST_NONE) {
-        if (d->list_default_count != 0) {
+        if (d->list_default_count != 0u) {
             cf_value* values = (cf_value*)cf_arena_alloc(
                 ds->arena, d->list_default_count * sizeof *values);
             if (values == NULL) {
@@ -817,7 +818,7 @@ cf_bool cf_def_bool(cf_defset* ds, const char* key, cf_bool dflt, unsigned flags
     cf_def d;
     cf_def_init(&d, CF_TYPE_BOOL, key);
     d.flags = flags;
-    if ((flags & CF_REQUIRED) == 0) {
+    if ((flags & CF_REQUIRED) == 0u) {
         d.has_default = CF_TRUE;
         cf_value_bool(&d.default_value, dflt);
     }
@@ -834,7 +835,7 @@ cf_bool cf_def_int(cf_defset* ds, const char* key, cf_i64 dflt, cf_i64 min, cf_i
         d.imin      = min;
         d.imax      = max;
     }
-    if ((flags & CF_REQUIRED) == 0) {
+    if ((flags & CF_REQUIRED) == 0u) {
         d.has_default = CF_TRUE;
         cf_value_int(&d.default_value, dflt);
     }
@@ -846,7 +847,7 @@ cf_bool cf_def_text(cf_defset* ds, const char* key, const char* dflt, unsigned f
     cf_def d;
     cf_def_init(&d, CF_TYPE_TEXT, key);
     d.flags = flags;
-    if (((flags & CF_REQUIRED) == 0) && (dflt != NULL)) {
+    if (((flags & CF_REQUIRED) == 0u) && (dflt != NULL)) {
         d.has_default = CF_TRUE;
         cf_value_text(&d.default_value, dflt, strlen(dflt));
     }
@@ -1011,7 +1012,7 @@ void cf_defset_seal(cf_defset* ds) {
     if ((ds == NULL) || ds->sealed) {
         return;
     }
-    if (ds->count > 1) {
+    if (ds->count > 1u) {
         qsort(ds->defs, ds->count, sizeof *ds->defs, def_order);
     }
     ds->index     = NULL; /* positions moved; the arena keeps the memory */
@@ -1033,7 +1034,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
     cf_bool changed = CF_TRUE;
     size_t  i;
 
-    while (changed) {
+    while (changed != CF_FALSE) {
         changed = CF_FALSE;
         for (i = 0; i < ds->count; ++i) {
             cf_def*     d = &ds->defs[i];
@@ -1044,7 +1045,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
                 /* A sensitive split part protects the combined old value. */
                 related = (d->migrate_from != NULL) ? d->migrate_from_key : NULL;
             } else {
-                related = ((d->flags & CF_DEPRECATED) != 0) ? d->replaced_by : NULL;
+                related = ((d->flags & CF_DEPRECATED) != 0u) ? d->replaced_by : NULL;
             }
             if (related == NULL) {
                 continue;
@@ -1067,7 +1068,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
         struct cf_list_projection* const p = ds->lists->slots[i];
         const cf_def*                    d =
             (p != NULL) ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
-        if ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0)) {
+        if ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) {
             p->item.flags |= CF_SENSITIVE;
             p->count.flags |= CF_SENSITIVE;
         }
@@ -1077,7 +1078,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
 cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
     size_t lo, hi;
 
-    if ((ds == NULL) || (ds->count == 0) || (key == NULL)) {
+    if ((ds == NULL) || (ds->count == 0u) || (key == NULL)) {
         return NULL;
     }
     if (!ds->sealed && (ds->index != NULL)) {
@@ -1096,13 +1097,13 @@ cf_def* cfi_defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
     lo = 0;
     hi = ds->count;
     while (lo < hi) {
-        size_t mid = lo + ((hi - lo) / 2);
+        size_t mid = lo + ((hi - lo) / 2u);
         int r = cf_key_cmp(ds->defs[mid].key, strlen(ds->defs[mid].key), key, keylen);
         if (r == 0) {
             return &ds->defs[mid];
         }
         if (r < 0) {
-            lo = mid + 1;
+            lo = mid + 1u;
         } else {
             hi = mid;
         }
@@ -1141,24 +1142,24 @@ const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t ke
     size_t                           i;
     cf_u64                           index = 0;
 
-    if ((p == NULL) || (keylen <= (p->keylen + 1))) {
+    if ((p == NULL) || (keylen <= (p->keylen + 1u))) {
         return NULL;
     }
-    i = p->keylen + 1;
-    if (((keylen - i) == 5) && (memcmp(key + i, "count", 5) == 0)) {
+    i = p->keylen + 1u;
+    if (((keylen - i) == 5u) && (memcmp(key + i, "count", 5) == 0)) {
         return &p->count;
     }
-    if ((key[i] == '0') && ((keylen - i) != 1)) {
+    if ((key[i] == '0') && ((keylen - i) != 1u)) {
         return NULL;
     }
     for (; i < keylen; ++i) {
         const unsigned char c     = (unsigned char)key[i];
         const unsigned      digit = (c > '0') ? (c - (unsigned)'0') : 0u;
 
-        if ((c < '0') || (c > '9') || (index > (((cf_u64)CF_I64_MAX - digit) / 10))) {
+        if ((c < '0') || (c > '9') || (index > (((cf_u64)CF_I64_MAX - digit) / 10u))) {
             return NULL;
         }
-        index = (index * 10) + digit;
+        index = (index * 10u) + digit;
     }
     return &p->item;
 }
@@ -1249,7 +1250,7 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
     size_t i, j;
 
     if ((alen >= CF_EDIT_MAX) || (blen >= CF_EDIT_MAX)) {
-        return cutoff + 1;
+        return cutoff + 1u;
     }
     /* Two neighbours that changed places are one slip, not two edits:
        "prot" is "port". */
@@ -1263,7 +1264,7 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
     }
     /* A length difference alone already exceeds the cutoff. */
     if (((alen > blen) ? (alen - blen) : (blen - alen)) > cutoff) {
-        return cutoff + 1;
+        return cutoff + 1u;
     }
     for (j = 0; j <= blen; ++j) {
         prev[j] = (cf_u16)j;
@@ -1272,9 +1273,9 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
         cf_u16 best = (cf_u16)i;
         cur[0]      = (cf_u16)i;
         for (j = 1; j <= blen; ++j) {
-            cf_u16 del = (cf_u16)(prev[j] + 1);
-            cf_u16 ins = (cf_u16)(cur[j - 1] + 1);
-            cf_u16 sub = (cf_u16)(prev[j - 1] + ((a[i - 1] == b[j - 1]) ? 0 : 1));
+            cf_u16 del = (cf_u16)(prev[j] + 1u);
+            cf_u16 ins = (cf_u16)(cur[j - 1u] + 1u);
+            cf_u16 sub = (cf_u16)(prev[j - 1u] + ((a[i - 1u] == b[j - 1u]) ? 0 : 1));
             cf_u16 v   = del;
             if (ins < v) {
                 v = ins;
@@ -1289,7 +1290,7 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
         }
         /* Every remaining row can only grow, so bail out early. */
         if (best > cutoff) {
-            return cutoff + 1;
+            return cutoff + 1u;
         }
         for (j = 0; j <= blen; ++j) {
             prev[j] = cur[j];
@@ -1301,11 +1302,11 @@ static size_t edit_distance(const char* a, size_t alen, const char* b, size_t bl
 /* A third of the key, capped. Suggesting something four edits away
    is not a suggestion, it is noise. */
 static size_t nearest_cutoff(size_t keylen) {
-    size_t cutoff = keylen / 3;
-    if (cutoff < 1) {
+    size_t cutoff = keylen / 3u;
+    if (cutoff < 1u) {
         cutoff = 1;
     }
-    if (cutoff > 4) {
+    if (cutoff > 4u) {
         cutoff = 4;
     }
     return cutoff;
@@ -1331,16 +1332,16 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 
     *out = NULL;
     for (i = 0; i < ds->count; ++i) {
-        n += ((ds->defs[i].flags & CF_SENSITIVE) != 0) ? 1u : 0u;
+        n += ((ds->defs[i].flags & CF_SENSITIVE) != 0u) ? 1u : 0u;
     }
-    if (n == 0) {
+    if (n == 0u) {
         return 0;
     }
     *out = (const cf_def**)cf_arena_alloc(ar, n * sizeof **out);
     if (*out != NULL) {
         size_t k = 0;
         for (i = 0; i < ds->count; ++i) {
-            if ((ds->defs[i].flags & CF_SENSITIVE) != 0) {
+            if ((ds->defs[i].flags & CF_SENSITIVE) != 0u) {
                 (*out)[k++] = &ds->defs[i];
             }
         }
@@ -1357,20 +1358,20 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     size_t        best_d;
     size_t        i;
 
-    if ((ds == NULL) || (key == NULL) || (keylen == 0) ||
+    if ((ds == NULL) || (key == NULL) || (keylen == 0u) ||
         cf_defset_is_open(ds, key, keylen)) {
         return NULL;
     }
     asked  = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
     cutoff = nearest_cutoff(keylen);
-    best_d = cutoff + 1;
+    best_d = cutoff + 1u;
     if (only == NULL) {
         n = ds->count;
     }
     for (i = 0; i < n; ++i) {
         const cf_def* def = (only != NULL) ? only[i] : &ds->defs[i];
         size_t        d;
-        if ((def->flags & CF_SENSITIVE) == 0) {
+        if ((def->flags & CF_SENSITIVE) == 0u) {
             continue;
         }
         d = edit_distance(asked, keylen, def->key, strlen(def->key), cutoff);
@@ -1384,9 +1385,9 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
 
 static cf_bool entry_secret_as(const cf_def* d, const cf_entry* e) {
     if (d != NULL) {
-        return ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
+        return ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
     }
-    return ((e->chain != NULL) && ((e->chain->flags & CF_CAND_SECRET_LIKE) != 0))
+    return ((e->chain != NULL) && ((e->chain->flags & CF_CAND_SECRET_LIKE) != 0u))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -1407,12 +1408,12 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     size_t        cutoff;
     size_t        i;
 
-    if ((ds == NULL) || (key == NULL) || (keylen == 0)) {
+    if ((ds == NULL) || (key == NULL) || (keylen == 0u)) {
         return NULL;
     }
     asked  = members_as_defined(ds, key, &keylen, pattern, sizeof pattern);
     cutoff = nearest_cutoff(keylen);
-    best_d = cutoff + 1;
+    best_d = cutoff + 1u;
 
     for (i = 0; i < ds->count; ++i) {
         const char* k = ds->defs[i].key;

@@ -223,7 +223,7 @@ static cf_bool st_end(void* ctx) {
 static char* st_text(void* ctx, size_t n) {
     stree* t = st_context(ctx);
     if (n > t->text_cap) {
-        size_t c = (t->text_cap == 0) ? 256u : t->text_cap;
+        size_t c = (t->text_cap == 0u) ? 256u : t->text_cap;
         while (c < n) {
             c *= 2u;
         }
@@ -254,7 +254,7 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
                        const char* name, size_t n) {
     char text[CF_MESSAGE_MAX];
     if (name != NULL) {
-        size_t room = sizeof text - 4;
+        size_t room = sizeof text - 4u;
         size_t wn   = strlen(what);
         if (wn > room) {
             wn = room;
@@ -264,11 +264,11 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
         }
         text[0] = '\'';
         memcpy(text + 1, name, n);
-        text[1 + n] = '\'';
-        text[2 + n] = ' ';
+        text[1u + n] = '\'';
+        text[2u + n] = ' ';
         memcpy(text + 3 + n, what, wn);
-        text[3 + n + wn] = '\0';
-        what             = text;
+        text[3u + n + wn] = '\0';
+        what              = text;
     }
     if (at != NULL && at->placed) {
         return cf_text_fail(w->err, CF_E_DEFINITION, w->file, at->at.line, at->at.col,
@@ -304,7 +304,7 @@ static cf_bool sn_text(const snode* s, const char* text) {
 static cf_bool sn_among(const snode* s, const char* const* names) {
     size_t i;
     for (i = 0; names[i] != NULL; ++i) {
-        if (sn_is(s, names[i])) {
+        if (sn_is(s, names[i]) != CF_FALSE) {
             return CF_TRUE;
         }
     }
@@ -324,7 +324,7 @@ static cf_bool sw_flag(const swalk* w, const snode* s, const char* name,
     if (c->kind != SN_SCALAR || c->value.type != CF_TYPE_BOOL) {
         return sw_fail(w, c, what, NULL, 0);
     }
-    if (c->value.u.b) {
+    if (c->value.u.b != CF_FALSE) {
         *flags |= flag;
     }
     return CF_TRUE;
@@ -400,7 +400,7 @@ static cf_bool sw_texts(const swalk* w, const snode* c, const char* array,
         }
         ++n;
     }
-    list = (const char**)cf_arena_alloc(w->ar, (n + 1) * sizeof *list);
+    list = (const char**)cf_arena_alloc(w->ar, (n + 1u) * sizeof *list);
     if (list == NULL) {
         return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
                             "no room for a list of texts");
@@ -442,7 +442,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
     const snode*             type     = sn_child(s, "type");
     const snode*             c;
 
-    if (sn_text(type, "integer")) {
+    if (sn_text(type, "integer") != CF_FALSE) {
         cf_i64  lo = CF_I64_MIN, hi = CF_I64_MAX, v;
         cf_bool any = CF_FALSE;
         int     kind;
@@ -490,14 +490,14 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
                 any = CF_TRUE;
             }
         }
-        if (any) {
+        if (any != CF_FALSE) {
             d->has_range = CF_TRUE;
             d->imin      = lo;
             d->imax      = hi;
         }
         return CF_TRUE;
     }
-    if (sn_text(type, "number")) {
+    if (sn_text(type, "number") != CF_FALSE) {
 #if CF_WITH_REAL
         double lo = -1.7976931348623157e308, hi = 1.7976931348623157e308;
         d->type = CF_TYPE_REAL;
@@ -523,7 +523,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         return sw_fail(w, type, "a number needs a build with CF_WITH_REAL", NULL, 0);
 #endif
     }
-    if (sn_text(type, "string")) {
+    if (sn_text(type, "string") != CF_FALSE) {
         cf_i64 v;
         d->type = CF_TYPE_TEXT;
         if (!sw_known(w, s, k_str)) {
@@ -550,7 +550,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         }
         return CF_TRUE;
     }
-    if (sn_text(type, "boolean")) {
+    if (sn_text(type, "boolean") != CF_FALSE) {
         d->type = CF_TYPE_BOOL;
         return sw_known(w, s, k_bool);
     }
@@ -655,7 +655,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         return CF_FALSE;
     }
     cf_def_init(&d, CF_TYPE_TEXT, key);
-    if (sn_text(sn_child(s, "type"), "array")) {
+    if (sn_text(sn_child(s, "type"), "array") != CF_FALSE) {
         if (!sw_known(w, s, k_arr)) {
             return CF_FALSE;
         }
@@ -691,7 +691,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                  &d.flags)) {
         return CF_FALSE;
     }
-    if (required) {
+    if (required != CF_FALSE) {
         d.flags |= CF_REQUIRED;
     }
     c = sn_child(s, "x-sources");
@@ -720,7 +720,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
             for (e = c->first; e != NULL; e = e->next) {
                 ++n;
             }
-            vals = (cf_value*)cf_arena_calloc(w->ar, (n + 1) * sizeof *vals);
+            vals = (cf_value*)cf_arena_calloc(w->ar, (n + 1u) * sizeof *vals);
             if (vals == NULL) {
                 return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
                                     "no room for a default");
@@ -1337,7 +1337,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
     }
     if (extra != NULL) {
         if (extra->kind == SN_SCALAR && extra->value.type == CF_TYPE_BOOL) {
-            if (extra->value.u.b && klen > 0 && !cf_defset_open(w->ds, key, w->err)) {
+            if (extra->value.u.b && klen > 0u && !cf_defset_open(w->ds, key, w->err)) {
                 return CF_FALSE;
             }
         } else {
@@ -1354,7 +1354,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         return sw_fail(w, props, "properties is an object", NULL, 0);
     }
     for (p = props->first; p != NULL; p = p->next) {
-        size_t n = klen + (klen > 0 ? 1u : 0u) + p->nlen;
+        size_t n = klen + (klen > 0u ? 1u : 0u) + p->nlen;
         if (p->kind != SN_OBJECT) {
             return sw_fail(w, p, "is a property whose schema is not an object", p->name,
                            p->nlen);
@@ -1369,10 +1369,10 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                            "table in a list",
                            p->name, p->nlen);
         }
-        if (klen > 0) {
+        if (klen > 0u) {
             key[klen] = '.';
         }
-        memcpy(key + klen + (klen > 0 ? 1u : 0u), p->name, p->nlen);
+        memcpy(key + klen + (klen > 0u ? 1u : 0u), p->name, p->nlen);
         key[n] = '\0';
         if (sn_text(sn_child(p, "type"), "object") ||
             sn_child(p, "properties") != NULL) {

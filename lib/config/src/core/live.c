@@ -150,7 +150,7 @@ static void live_release(cf_live* l, void* p) {
  * ------------------------------------------------------------------ */
 
 static cf_bool live_member(const cf_entry* e, const char* root, size_t n) {
-    return (e != NULL) && (e->keylen > (n + 1)) && (e->key[n] == '.') &&
+    return (e != NULL) && (e->keylen > (n + 1u)) && (e->key[n] == '.') &&
            (memcmp(e->key, root, n) == 0);
 }
 
@@ -227,7 +227,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
         const cf_value* was;
         const cf_value* now;
 
-        if ((d->flags & CF_RESTART) == 0) {
+        if ((d->flags & CF_RESTART) == 0u) {
             continue;
         }
         klen = strlen(d->key);
@@ -242,7 +242,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
             size_t             first, j;
             cf_bool            changed = CF_FALSE;
             cf_fmt(prefix, sizeof prefix, "%s.", d->key);
-            first = cf_ks_lower_bound(old, prefix, klen + 1);
+            first = cf_ks_lower_bound(old, prefix, klen + 1u);
             for (j = first; live_member((e = cf_ks_at(old, j)), d->key, klen); ++j) {
                 if (e->selected == NULL) {
                     continue;
@@ -253,7 +253,7 @@ static size_t live_pins(const cf_config* running, const cf_config* next,
                     break;
                 }
             }
-            if (changed) {
+            if (changed != CF_FALSE) {
                 for (j = first; live_member((e = cf_ks_at(old, j)), d->key, klen);
                      ++j) {
                     if (e->selected != NULL) {
@@ -286,13 +286,13 @@ static char* live_list(cf_live* l, const char* const* keys, size_t n, size_t* le
     char*  p;
 
     *len = 0;
-    if (n == 0) {
+    if (n == 0u) {
         return NULL;
     }
     for (i = 0; i < n; ++i) {
-        need += strlen(keys[i]) + 1;
+        need += strlen(keys[i]) + 1u;
     }
-    out = (char*)l->a->alloc(l->a->ctx, need + 1);
+    out = (char*)l->a->alloc(l->a->ctx, need + 1u);
     if (out == NULL) {
         return NULL;
     }
@@ -320,7 +320,7 @@ static cf_config* live_keep(cf_live* l, const cf_config* running, cf_config* nex
     *list     = NULL;
     *list_len = 0;
     n         = live_pins(running, next, NULL, 0);
-    if (n == 0) {
+    if (n == 0u) {
         return next;
     }
     ar   = cf_arena_new(l->a, 0);
@@ -427,7 +427,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
     cf_config* old;
     char*      old_list;
     size_t     old_len;
-    cf_bool    keep = (!quiet && (l->probation > 0)) ? CF_TRUE : CF_FALSE;
+    cf_bool    keep = (!quiet && (l->probation > 0u)) ? CF_TRUE : CF_FALSE;
     cf_u64     gen;
 
     live_lock(l);
@@ -442,7 +442,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
         (void)cf_ref_inc(&l->gen32);
     }
     (void)cf_ref_inc(&l->epoch);
-    if (keep) {
+    if (keep != CF_FALSE) {
         l->status.probation = CF_TRUE;
     }
     gen = l->generation;
@@ -463,7 +463,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
         cf_config_free(old); /* a reader holding it keeps it */
         live_release(l, old_list);
     }
-    if (keep) {
+    if (keep != CF_FALSE) {
         l->left = l->probation;
     }
     live_watch(l);
@@ -519,8 +519,8 @@ static cf_bool live_same_values(const cf_config* a, const cf_config* b) {
             !live_same_value(&e->selected->value, &f->selected->value)) {
             return CF_FALSE;
         }
-        i = live_next_value(x, i + 1);
-        j = live_next_value(y, j + 1);
+        i = live_next_value(x, i + 1u);
+        j = live_next_value(y, j + 1u);
     }
     return ((i == cf_ks_count(x)) && (j == cf_ks_count(y))) ? CF_TRUE : CF_FALSE;
 }
@@ -537,7 +537,7 @@ static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
         cf_bool again = live_same_values(next, l->rejected);
         cf_config_free(l->rejected);
         l->rejected = NULL;
-        if (again) {
+        if (again != CF_FALSE) {
             /* The same values as were rolled back from: held, with the
                files' new stamps, so the next poll waits for a change. */
             l->rejected = next;
@@ -546,7 +546,7 @@ static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
         }
     }
     if (live_same_values(next, l->current) && (list_len == l->restarts_len) &&
-        ((list_len == 0) || (memcmp(list, l->restarts, list_len) == 0))) {
+        ((list_len == 0u) || (memcmp(list, l->restarts, list_len) == 0))) {
         live_drop_pending(l);
         live_swap(l, next, list, list_len, CF_TRUE);
         return CF_LIVE_UNCHANGED;
@@ -606,7 +606,7 @@ static cf_bool live_key_changed(void* ctx, const char* key, size_t klen, cf_chan
 
     (void)before;
     if (klen >= sizeof name) {
-        klen = sizeof name - 1;
+        klen = sizeof name - 1u;
     }
     memcpy(name, key, klen);
     name[klen] = '\0';
@@ -656,7 +656,7 @@ static void live_log_restarts(const cf_live* l) {
         nl = strchr(p, '\n');
         n  = (nl != NULL) ? (size_t)(nl - p) : strlen(p);
         if (n >= sizeof key) {
-            n = sizeof key - 1;
+            n = sizeof key - 1u;
         }
         memcpy(key, p, n);
         key[n] = '\0';
@@ -774,10 +774,10 @@ static cf_live_result live_probation(cf_live* l, cf_error* err) {
             return r;
         }
     }
-    if (l->left > 0) {
+    if (l->left > 0u) {
         --l->left;
     }
-    if (l->left == 0) {
+    if (l->left == 0u) {
         live_confirm(l);
     }
     return CF_LIVE_UNCHANGED;
@@ -1045,14 +1045,14 @@ static cf_live_result live_poll_body(cf_live* l, cf_error* err) {
     }
     /* A change seen is read `settle` polls later, whatever else is
        written meanwhile: a burst is read once, at its end. */
-    if (l->settle > 0) {
-        if (l->settling == 0) {
+    if (l->settle > 0u) {
+        if (l->settling == 0u) {
             l->settling = l->settle;
             live_log(l, CF_LOG_DEBUG, "reload", CF_OK, NULL,
                      "a change is seen and left to settle");
             return CF_LIVE_UNCHANGED;
         }
-        if (--l->settling > 0) {
+        if (--l->settling > 0u) {
             return CF_LIVE_UNCHANGED;
         }
     }
@@ -1259,8 +1259,8 @@ cf_bool cf_live_last_error(cf_live* l, cf_error* err) {
         return CF_FALSE;
     }
     live_lock(l);
-    failed = (l->status.failures > 0) ? CF_TRUE : CF_FALSE;
-    if (failed) {
+    failed = (l->status.failures > 0u) ? CF_TRUE : CF_FALSE;
+    if (failed != CF_FALSE) {
         cf_error_copy(err, &l->last_error);
     }
     live_unlock(l);
@@ -1281,14 +1281,14 @@ size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap) {
     size_t n;
 
     if ((l == NULL) || (l->restarts == NULL)) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
     }
     n = l->restarts_len;
-    if ((buf != NULL) && (cap > 0)) {
-        size_t k = (n < (cap - 1)) ? n : (cap - 1);
+    if ((buf != NULL) && (cap > 0u)) {
+        size_t k = (n < (cap - 1u)) ? n : (cap - 1u);
         memcpy(buf, l->restarts, k);
         buf[k] = '\0';
     }

@@ -359,7 +359,7 @@ cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* al
     if (!cf_codec_decode(c, in, &sink, err)) {
         /* A sink out of room tells the reader no, and the reader's words
            for that are its own; the fault is the memory's. */
-        if (d->nomem) {
+        if (d->nomem != CF_FALSE) {
             (void)cf_error_set(err, CF_E_MEMORY, NULL, in->name,
                                "no room for the document tree");
         }
@@ -528,7 +528,7 @@ static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
 static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* p = n->parent;
 
-    if (dom_tables_last(p, form)) {
+    if (dom_tables_last(p, form) != CF_FALSE) {
         const cf_dom_node* m;
 
         if (n->kind == CF_DOM_TABLE) {

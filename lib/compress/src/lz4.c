@@ -68,7 +68,7 @@ static cf_bool l4_take(l4_walk* w, size_t n, cf_error* err) {
 /* A skippable frame: a mark, a length, and as many bytes of anyone's. */
 static cf_bool l4_skippable(const l4_walk* w) {
     return (w->n - w->at >= 4u &&
-            (l4_le32(w->in + w->at) & 0xfffffff0ul) == 0x184d2a50ul)
+            (l4_le32(w->in + w->at) & 0xfffffff0UL) == 0x184d2a50UL)
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -86,12 +86,12 @@ static cf_bool l4_blocks(l4_walk* w, size_t block, size_t sums, cf_error* err) {
         if (head == 0) {
             return CF_TRUE;
         }
-        size = (size_t)(head & 0x7ffffffful);
+        size = (size_t)(head & 0x7fffffffUL);
         if (size > block) {
             return l4_corrupt(err, "an lz4 block is longer than its frame allows");
         }
         made = size;
-        if ((head & 0x80000000ul) == 0) {
+        if ((head & 0x80000000UL) == 0) {
             made = (size > block / L4_RATIO) ? block : size * L4_RATIO;
         }
         w->most = (w->most > L4_SIZE_MAX - made) ? L4_SIZE_MAX : w->most + made;
@@ -112,7 +112,7 @@ static cf_bool l4_frame(l4_walk* w, cf_error* err) {
                    ? CF_TRUE
                    : CF_FALSE;
     }
-    if (w->n - w->at < 4u || l4_le32(h) != 0x184d2204ul) {
+    if (w->n - w->at < 4u || l4_le32(h) != 0x184d2204UL) {
         return l4_corrupt(err, (w->at == 0)
                                    ? "no lz4 mark"
                                    : "trailing bytes after the last lz4 frame");

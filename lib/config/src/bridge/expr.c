@@ -66,14 +66,14 @@ static const char* kind_name(expr_kind k) {
 /* Refuse at the byte `at` of the expression; always CF_FALSE. */
 static cf_bool fail(expr_state* x, size_t at, const char* what) {
     cf_fmt(x->why, x->whycap, "%s", what);
-    *x->col = at + 1;
+    *x->col = at + 1u;
     return CF_FALSE;
 }
 
 static cf_bool fail_pair(expr_state* x, size_t at, const char* what, expr_kind a,
                          expr_kind b) {
     cf_fmt(x->why, x->whycap, "%s %s and %s", what, kind_name(a), kind_name(b));
-    *x->col = at + 1;
+    *x->col = at + 1u;
     return CF_FALSE;
 }
 
@@ -87,10 +87,10 @@ static void skip_space(expr_state* x) {
 /* One more operation or literal. */
 static cf_bool count_op(expr_state* x, size_t at) {
     ++x->ops;
-    if ((x->max_ops != 0) && (x->ops > x->max_ops)) {
+    if ((x->max_ops != 0u) && (x->ops > x->max_ops)) {
         cf_fmt(x->why, x->whycap, "an expression of more than %U operations",
                (cf_u64)x->max_ops);
-        *x->col = at + 1;
+        *x->col = at + 1u;
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -146,7 +146,7 @@ static cf_bool int_mul(cf_i64 a, cf_i64 b, cf_i64* r) {
     cf_u64 ma = magnitude(a);
     cf_u64 mb = magnitude(b);
 
-    if ((ma == 0) || (mb == 0)) {
+    if ((ma == 0u) || (mb == 0u)) {
         *r = 0;
         return CF_TRUE;
     }
@@ -179,7 +179,7 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
 
         if (op != '+') {
             cf_fmt(x->why, x->whycap, "'%c' does not apply to text", op);
-            *x->col = at + 1;
+            *x->col = at + 1u;
             return CF_FALSE;
         }
         if (a->kind != b->kind) {
@@ -192,7 +192,7 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
             return fail(x, at, "the texts joined are too long");
         }
         x->joined += a->n + b->n;
-        out = (char*)cf_arena_alloc(x->ar, a->n + b->n + 1);
+        out = (char*)cf_arena_alloc(x->ar, a->n + b->n + 1u);
         if (out == NULL) {
             return fail(x, at, "no room to join the texts");
         }
@@ -221,7 +221,7 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
             }
             ma = magnitude(a->i);
             mb = magnitude(b->i);
-            if ((ma % mb) != 0) {
+            if ((ma % mb) != 0u) {
                 return fail(x, at,
                             "an integer division that leaves a remainder: write a "
                             "real, 7.0 / 2");
@@ -272,7 +272,7 @@ static cf_bool parse_number(expr_state* x, expr_val* out) {
     while ((i < x->n) && is_digit(x->s[i])) {
         ++i;
     }
-    if (((i + 1) < x->n) && (x->s[i] == '.') && is_digit(x->s[i + 1])) {
+    if (((i + 1u) < x->n) && (x->s[i] == '.') && is_digit(x->s[i + 1u])) {
         real = CF_TRUE;
         ++i;
         while ((i < x->n) && is_digit(x->s[i])) {
@@ -280,7 +280,7 @@ static cf_bool parse_number(expr_state* x, expr_val* out) {
         }
     }
     if ((i < x->n) && ((x->s[i] == 'e') || (x->s[i] == 'E'))) {
-        size_t k = i + 1;
+        size_t k = i + 1u;
 
         if ((k < x->n) && ((x->s[k] == '+') || (x->s[k] == '-'))) {
             ++k;
@@ -327,14 +327,14 @@ static cf_bool parse_number(expr_state* x, expr_val* out) {
 /* A text in single quotes, a quote doubled to write one. */
 static cf_bool parse_text(expr_state* x, expr_val* out) {
     size_t start = x->pos;
-    size_t i     = x->pos + 1;
+    size_t i     = x->pos + 1u;
     size_t m     = 0;
-    size_t end   = x->pos + 1;
+    size_t end   = x->pos + 1u;
     char*  buf;
 
     /* Its own length, not the rest of the expression's: there may be many. */
     while ((end < x->n) &&
-           ((x->s[end] != '\'') || (((end + 1) < x->n) && (x->s[end + 1] == '\'')))) {
+           ((x->s[end] != '\'') || (((end + 1u) < x->n) && (x->s[end + 1u] == '\'')))) {
         end += (x->s[end] == '\'') ? 2 : 1;
     }
     buf = (char*)cf_arena_alloc(x->ar, end - start);
@@ -346,9 +346,9 @@ static cf_bool parse_text(expr_state* x, expr_val* out) {
             return fail(x, start, "a text with no closing quote");
         }
         if (x->s[i] == '\'') {
-            if (((i + 1) < x->n) && (x->s[i + 1] == '\'')) {
+            if (((i + 1u) < x->n) && (x->s[i + 1u] == '\'')) {
                 buf[m++] = '\'';
-                i += 2;
+                i += 2u;
                 continue;
             }
             break;
@@ -358,7 +358,7 @@ static cf_bool parse_text(expr_state* x, expr_val* out) {
     out->kind = EXPR_TEXT;
     out->p    = buf;
     out->n    = m;
-    x->pos    = i + 1;
+    x->pos    = i + 1u;
     return CF_TRUE;
 }
 
@@ -377,7 +377,7 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
         return CF_FALSE;
     }
     if (is_digit(x->s[at]) ||
-        ((x->s[at] == '-') && ((at + 1) < x->n) && is_digit(x->s[at + 1]))) {
+        ((x->s[at] == '-') && ((at + 1u) < x->n) && is_digit(x->s[at + 1u]))) {
         if (!parse_number(x, out)) {
             return CF_FALSE;
         }
@@ -521,10 +521,10 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
         len = 0;
 #endif
     }
-    if (len == 0) {
+    if (len == 0u) {
         return fail(&x, 0, "not a finite number");
     }
-    copy = (char*)cf_arena_alloc(ar, len + 1);
+    copy = (char*)cf_arena_alloc(ar, len + 1u);
     if (copy == NULL) {
         return fail(&x, 0, "no room for the result");
     }

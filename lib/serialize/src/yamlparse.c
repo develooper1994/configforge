@@ -133,7 +133,7 @@ static cf_bool yp_lost(const yp* y) {
 }
 
 static cf_bool yp_fail_at(yp* y, const char* q, int reason, const char* what) {
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     if ((q < y->tr.line_start) || (q > y->end)) {
@@ -148,7 +148,7 @@ static cf_bool yp_fail(yp* y, int reason, const char* what) {
 }
 
 static cf_bool yp_no_room(yp* y) {
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     return cf_error_set(y->err, CF_E_MEMORY, NULL, y->file,
@@ -173,7 +173,7 @@ static cf_bool yp_grow(yp* y, char** buf, size_t* cap, size_t used, size_t need)
     if (b == NULL) {
         return yp_no_room(y);
     }
-    if (used != 0) {
+    if (used != 0u) {
         memcpy(b, *buf, used);
     }
     *buf = b;
@@ -369,7 +369,7 @@ static cf_bool yp_skip(yp* y) {
         size_t      n = cf_text_break(CF_NL_ANY, y->p, y->end);
         const char* next;
 
-        if (n != 0) {
+        if (n != 0u) {
             y->p += n;
             yp_line(y);
             continue;
@@ -502,7 +502,7 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
     const yp_place here = yp_here(y, y->p);
     cf_yp_node     node;
 
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     node.kind   = kind;
@@ -584,16 +584,16 @@ static cf_bool yp_tag_put(yp* y, size_t* n, const char* p, size_t k) {
                 return yp_fail(y, CF_REASON_ESCAPE,
                                "an escape in a tag is two hexadecimal digits");
             }
-            hi = cf_text_hex_value((unsigned char)p[i + 1]);
-            lo = cf_text_hex_value((unsigned char)p[i + 2]);
+            hi = cf_text_hex_value((unsigned char)p[i + 1u]);
+            lo = cf_text_hex_value((unsigned char)p[i + 2u]);
             if ((hi < 0) || (lo < 0)) {
                 return yp_fail(y, CF_REASON_ESCAPE,
                                "an escape in a tag is two hexadecimal digits");
             }
             c = (hi * 16) + lo;
-            i += 2;
+            i += 2u;
         }
-        if ((*n + 1) >= sizeof y->tag) {
+        if ((*n + 1u) >= sizeof y->tag) {
             return yp_fail(y, CF_REASON_TOO_LONG, "the tag is too long");
         }
         y->tag[(*n)++] = (char)c;
@@ -643,12 +643,12 @@ static cf_bool yp_tag(yp* y) {
                               "a tag cannot hold ',', '[', ']', '{', '}' or '!'");
         }
     }
-    if (tn == 1) {
+    if (tn == 1u) {
         return yp_tag_put(y, &n, "!", 1); /* the non-specific tag */
     }
     if (bang2 != NULL) {
         h  = tok;
-        hn = (size_t)(bang2 - tok) + 1;
+        hn = (size_t)(bang2 - tok) + 1u;
         /* a named handle is '!', letters, digits and '-', and '!'
            (c-named-tag-handle, ns-word-char, YAML 1.2.2 6.8.2.2); the
            suffix holds no '!' (ns-tag-char), so `!a%b!` is no tag */
@@ -671,14 +671,14 @@ static cf_bool yp_tag(yp* y) {
                    yp_tag_put(y, &n, tok + hn, tn - hn);
         }
     }
-    if ((hn == 2) && (h[1] == '!')) {
-        if (tn == 2) {
+    if ((hn == 2u) && (h[1] == '!')) {
+        if (tn == 2u) {
             return yp_fail_at(y, start, CF_REASON_SYNTAX, "!! names no tag");
         }
-        return yp_tag_put(y, &n, YP_CORE, sizeof YP_CORE - 1) &&
-               yp_tag_put(y, &n, tok + 2, tn - 2);
+        return yp_tag_put(y, &n, YP_CORE, sizeof YP_CORE - 1u) &&
+               yp_tag_put(y, &n, tok + 2, tn - 2u);
     }
-    if (hn == 1) {
+    if (hn == 1u) {
         return yp_tag_put(y, &n, tok, tn);
     }
     return yp_fail_at(y, start, CF_REASON_SYNTAX,
@@ -704,7 +704,7 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
                                (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
                                                          : "an anchor has a name");
             }
-            if (cfi_streamed(y->w)) {
+            if (cfi_streamed(y->w) != CF_FALSE) {
                 /* Its line may be gone when the node is handed over, which is
                    before the next anchor is read. */
                 if (((y->name.p == NULL) || (pr->alen > y->name.cap)) &&
@@ -715,7 +715,7 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
                 pr->anchor = y->name.p;
             }
         } else if (c == '!') {
-            if (pr->has_tag) {
+            if (pr->has_tag != CF_FALSE) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a node has one tag");
             }
             if (pr->at.line == 0u) {
@@ -746,12 +746,12 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
  * ------------------------------------------------------------------ */
 
 static cf_bool yp_put(yp* y, size_t* n, int c) {
-    if (((*n + 1) >= y->cap) && cfi_streamed(y->w)) {
+    if (((*n + 1u) >= y->cap) && cfi_streamed(y->w)) {
         if (!yp_grow(y, &y->buf, &y->cap, *n, *n + 2u)) {
             return CF_FALSE;
         }
     }
-    if ((*n + 1) >= y->cap) {
+    if ((*n + 1u) >= y->cap) {
         return yp_fail(y, CF_REASON_BUDGET, "a value is longer than the document");
     }
     y->buf[(*n)++] = (char)c;
@@ -815,7 +815,7 @@ static int yp_plain_stop(const yp* y) {
    where they do not fit: the reader then takes them one at a time and refuses
    the first that does not. */
 static int yp_take(yp* y, size_t* n, size_t k) {
-    if ((k == 0) || (k >= (y->cap - *n))) {
+    if ((k == 0u) || (k >= (y->cap - *n))) {
         return 0;
     }
     memcpy(y->buf + *n, y->p, k);
@@ -1041,7 +1041,7 @@ static size_t yp_quoted_run(const yp* y, int quote) {
 
     k = cf_text_plain(y->p, left, (char)quote);
     if ((k == left) || ((unsigned char)y->p[k] < 0x20u)) {
-        while ((k > 0) && (y->p[k - 1] == ' ')) {
+        while ((k > 0u) && (y->p[k - 1u] == ' ')) {
             --k;
         }
     }
@@ -1099,7 +1099,7 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
             continue;
         }
         if (yp_brk(c)) {
-            if (key) {
+            if (key != CF_FALSE) {
                 return yp_fail(y, CF_REASON_SYNTAX, "a key is on one line");
             }
             if (!yp_quoted_fold(y, &k, n, CF_FALSE)) {
@@ -1490,7 +1490,7 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
                    ? yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside)
                    : yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
     }
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     if (y->read != NULL) {
@@ -1595,7 +1595,7 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
         if (*y->p == ',') {
             return yp_fail(y, CF_REASON_SYNTAX, "an entry is missing before ','");
         }
-        if (map) {
+        if (map != CF_FALSE) {
             if (!yp_flow_key(y, n, close) || !yp_flow_pair_value(y, n, close)) {
                 return CF_FALSE;
             }
@@ -1950,7 +1950,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
     }
     nlen = (size_t)(y->p - name);
     yp_blanks(y);
-    if ((nlen == 4) && (memcmp(name, "YAML", 4) == 0)) {
+    if ((nlen == 4u) && (memcmp(name, "YAML", 4) == 0)) {
         if (*seen_yaml) {
             return yp_fail(y, CF_REASON_SYNTAX, "a second YAML directive");
         }
@@ -1969,7 +1969,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         while (cf_is_digit(yp_c(y, 0))) {
             ++y->p;
         }
-    } else if ((nlen == 3) && (memcmp(name, "TAG", 3) == 0)) {
+    } else if ((nlen == 3u) && (memcmp(name, "TAG", 3) == 0)) {
         yp_tagdef d;
         int       i;
         d.h = y->p;
@@ -1977,7 +1977,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
             ++y->p;
         }
         d.hn = (size_t)(y->p - d.h);
-        if ((d.hn == 0) || (d.h[0] != '!') || (d.h[d.hn - 1] != '!')) {
+        if ((d.hn == 0u) || (d.h[0] != '!') || (d.h[d.hn - 1u] != '!')) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "the TAG directive names a handle, as !e!");
         }
@@ -1987,7 +1987,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
             ++y->p;
         }
         d.pn = (size_t)(y->p - d.pre);
-        if (d.pn == 0) {
+        if (d.pn == 0u) {
             return yp_fail(y, CF_REASON_SYNTAX, "the TAG directive names a prefix");
         }
         for (i = 0; i < y->ntags; ++i) {
@@ -1998,7 +1998,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         if (y->ntags >= YP_TAGS) {
             return yp_fail(y, CF_REASON_SYNTAX, "too many TAG directives");
         }
-        if (cfi_streamed(y->w)) {
+        if (cfi_streamed(y->w) != CF_FALSE) {
             /* Its line goes: a copy. */
             char*  own = NULL;
             size_t cap = 0;
@@ -2105,7 +2105,7 @@ static cf_bool yp_documents(yp* y) {
         }
         return yp_fail(y, CF_REASON_SYNTAX, "expected the end of the document");
     }
-    if (yp_lost(y)) {
+    if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
     }
     return y->ev->stream_end(y->ev->ctx, y->tr.line, yp_col(y, y->p));

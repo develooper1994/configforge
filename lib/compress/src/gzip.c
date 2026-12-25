@@ -213,7 +213,7 @@ static cf_bool version_ok(const char* v) {
 
     for (i = 0; i < 3; ++i) {
         unsigned long part = 0;
-        while (*v >= '0' && *v <= '9' && part < 100000ul) {
+        while (*v >= '0' && *v <= '9' && part < 100000UL) {
             part = part * 10u + (unsigned long)(*v - '0');
             ++v;
         }
@@ -270,7 +270,7 @@ static cf_bool member_body(gz_run* g, cf_bool* over, cf_error* err) {
 }
 
 static unsigned long gz_crc(const unsigned char* p, size_t n) {
-    unsigned long crc = crc32(0ul, Z_NULL, 0);
+    unsigned long crc = crc32(0UL, Z_NULL, 0);
 
     while (n != 0) {
         const size_t len = (n > GZ_CHUNK) ? GZ_CHUNK : n;
@@ -416,7 +416,7 @@ static cf_bool member_trailer(gz_run* g, size_t from, cf_error* err) {
     if (gz_crc(g->out + from, made) != le32(t)) {
         return gz_corrupt(err, "a gzip member's CRC-32 does not match its data");
     }
-    if (((unsigned long)made & 0xfffffffful) != le32(t + 4)) {
+    if (((unsigned long)made & 0xffffffffUL) != le32(t + 4)) {
         return gz_corrupt(err, "a gzip member's length does not match its data");
     }
     g->at += 8u;
@@ -487,7 +487,7 @@ static void gz_put(gz_run* g, unsigned long v, unsigned bytes) {
 static cf_bool gz_deflate(gz_run* g, unsigned long* crc, cf_error* err) {
     int rc = Z_OK;
 
-    *crc = crc32(0ul, Z_NULL, 0);
+    *crc = crc32(0UL, Z_NULL, 0);
     while (rc != Z_STREAM_END) {
         size_t give = g->n - g->at;
         size_t take;
@@ -543,15 +543,15 @@ static cf_bool gzip_pack(const cf_packer* self, const cf_pack_options* o,
                                       Z_DEFAULT_STRATEGY) != Z_OK) {
         return no_room(err);
     }
-    gz_put(&g, 0x00088b1ful, 4); /* the mark, deflate, no flags */
-    gz_put(&g, 0ul, 4);          /* no time */
-    gz_put(&g, (o->level == 9) ? 2ul : (o->level == 1) ? 4ul : 0ul, 1);
-    gz_put(&g, 0xfful, 1); /* no system named */
+    gz_put(&g, 0x00088b1fUL, 4); /* the mark, deflate, no flags */
+    gz_put(&g, 0UL, 4);          /* no time */
+    gz_put(&g, (o->level == 9) ? 2UL : (o->level == 1) ? 4UL : 0UL, 1);
+    gz_put(&g, 0xffUL, 1); /* no system named */
     ok = gz_deflate(&g, &crc, err);
     (void)deflateEnd(&g.zs);
     if (ok) {
         gz_put(&g, crc, 4);
-        gz_put(&g, (unsigned long)n & 0xfffffffful, 4);
+        gz_put(&g, (unsigned long)n & 0xffffffffUL, 4);
         *out   = g.out;
         *out_n = g.used;
     }

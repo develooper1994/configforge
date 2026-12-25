@@ -518,7 +518,7 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
     (void)c;
     (void)what;
     (void)rank;
-    if ((buf != NULL) && (cap > 0)) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     cf_error_set(err, CF_E_CAPABILITY, NULL, format,
@@ -532,7 +532,7 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
                      cf_error* err) {
     (void)path;
     (void)o;
-    return (cf_emit(c, format, what, rank, NULL, 0, err) != 0) ? CF_TRUE : CF_FALSE;
+    return (cf_emit(c, format, what, rank, NULL, 0, err) != 0u) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,

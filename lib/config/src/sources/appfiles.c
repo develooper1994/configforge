@@ -76,25 +76,25 @@ static const char* appf_env(cf_app_platform platform, char* const* env,
     *n = 0;
     v  = (platform == CF_APP_WINDOWS) ? appf_env_fold(env, name, n)
                                       : cf_env_value(env, name, n);
-    return ((v != NULL) && (*n > 0)) ? v : NULL;
+    return ((v != NULL) && (*n > 0u)) ? v : NULL;
 }
 
 static cf_bool appf_absolute(cf_app_platform platform, const char* t, size_t n) {
     if (platform != CF_APP_WINDOWS) {
-        return ((n >= 1) && (t[0] == '/')) ? CF_TRUE : CF_FALSE;
+        return ((n >= 1u) && (t[0] == '/')) ? CF_TRUE : CF_FALSE;
     }
-    if ((n >= 3) && (t[1] == ':') && ((t[2] == '\\') || (t[2] == '/')) &&
+    if ((n >= 3u) && (t[1] == ':') && ((t[2] == '\\') || (t[2] == '/')) &&
         (((t[0] >= 'A') && (t[0] <= 'Z')) || ((t[0] >= 'a') && (t[0] <= 'z')))) {
         return CF_TRUE;
     }
-    return ((n >= 2) && (t[0] == '\\') && (t[1] == '\\')) ? CF_TRUE : CF_FALSE;
+    return ((n >= 2u) && (t[0] == '\\') && (t[1] == '\\')) ? CF_TRUE : CF_FALSE;
 }
 
 /* One trailing separator dropped. */
 static size_t appf_trim(cf_app_platform platform, const char* t, size_t n) {
-    if ((n > 0) &&
-        ((t[n - 1] == '/') || ((platform == CF_APP_WINDOWS) && (t[n - 1] == '\\')))) {
-        return n - 1;
+    if ((n > 0u) &&
+        ((t[n - 1u] == '/') || ((platform == CF_APP_WINDOWS) && (t[n - 1u] == '\\')))) {
+        return n - 1u;
     }
     return n;
 }
@@ -118,9 +118,9 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
     if (kind == APPF_DROPIN) {
         llen = 6;
     } else if (kind == APPF_FILE) {
-        llen = 7 + flen;
+        llen = 7u + flen;
     } else {
-        llen = 7 + strlen(c->profile) + 1 + flen;
+        llen = 7u + strlen(c->profile) + 1u + flen;
     }
     if ((llen >= sizeof leaf) || (blen >= CF_PATH_MAX) || (nlen >= CF_PATH_MAX)) {
         return CF_FALSE;
@@ -129,19 +129,19 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
         memcpy(leaf, "conf.d", 7);
     } else if (kind == APPF_FILE) {
         memcpy(leaf, "config.", 8);
-        memcpy(leaf + 7, c->format, flen + 1);
+        memcpy(leaf + 7, c->format, flen + 1u);
     } else {
         const size_t plen = strlen(c->profile);
         memcpy(leaf, "config.", 8);
         memcpy(leaf + 7, c->profile, plen);
-        leaf[7 + plen] = '.';
-        memcpy(leaf + 8 + plen, c->format, flen + 1);
+        leaf[7u + plen] = '.';
+        memcpy(leaf + 8 + plen, c->format, flen + 1u);
     }
-    total = blen + 1 + nlen + 1 + llen;
+    total = blen + 1u + nlen + 1u + llen;
     if (total >= CF_PATH_MAX) {
         return CF_FALSE;
     }
-    p = (char*)cf_arena_alloc(c->ar, total + 1);
+    p = (char*)cf_arena_alloc(c->ar, total + 1u);
     if (p == NULL) {
         return CF_FALSE;
     }
@@ -152,7 +152,7 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
     memcpy(p + pos, c->name, nlen);
     pos += nlen;
     p[pos++] = c->sep;
-    memcpy(p + pos, leaf, llen + 1);
+    memcpy(p + pos, leaf, llen + 1u);
     c->out[c->n].path = p;
     c->out[c->n].rank = rank;
     c->out[c->n].dir  = (kind == APPF_DROPIN) ? CF_TRUE : CF_FALSE;
@@ -192,13 +192,13 @@ static cf_bool appf_xdg_dirs(appf_ctx* c, const char* dirs, size_t dlen, int* fo
         while ((end < dlen) && (dirs[end] != ':')) {
             ++end;
         }
-        if (appf_absolute(c->platform, dirs + pos, end - pos)) {
+        if (appf_absolute(c->platform, dirs + pos, end - pos) != CF_FALSE) {
             if (!appf_system(c, dirs + pos, end - pos, *found)) {
                 return CF_FALSE;
             }
             ++*found;
         }
-        pos = end + 1;
+        pos = end + 1u;
     }
     return CF_TRUE;
 }
@@ -219,13 +219,13 @@ static const char* appf_home(appf_ctx* c, char* const* env, const char* suffix,
         *blen = (size_t)-1;
         return NULL;
     }
-    p = (char*)cf_arena_alloc(c->ar, hlen + slen + 1);
+    p = (char*)cf_arena_alloc(c->ar, hlen + slen + 1u);
     if (p == NULL) {
         *blen = (size_t)-1;
         return NULL;
     }
     memcpy(p, home, hlen);
-    memcpy(p + hlen, suffix, slen + 1);
+    memcpy(p + hlen, suffix, slen + 1u);
     *blen = hlen + slen;
     return p;
 }
@@ -278,7 +278,7 @@ static cf_bool appf_plan_windows(appf_ctx* c, char* const* env) {
 static cf_bool appf_plan_macos(appf_ctx* c, char* const* env) {
     static const char support[] = "/Library/Application Support";
 
-    if (!appf_system(c, support, sizeof support - 1, 0)) {
+    if (!appf_system(c, support, sizeof support - 1u, 0)) {
         return CF_FALSE;
     }
     return appf_user_home(c, env, support);
@@ -323,7 +323,7 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
 static cf_bool appf_name_ok(const char* t, size_t n) {
     size_t i;
 
-    if ((n < 1) || (n > APPF_PROFILE_MAX)) {
+    if ((n < 1u) || (n > APPF_PROFILE_MAX)) {
         return CF_FALSE;
     }
     for (i = 0; i < n; ++i) {
@@ -371,10 +371,10 @@ static const char* appf_env_profile(char* const* environment, const char* prefix
     const size_t pl = (prefix != NULL) ? strlen(prefix) : 0;
 
     *n = 0;
-    if ((environment == NULL) || ((pl + 8) > sizeof var)) {
+    if ((environment == NULL) || ((pl + 8u) > sizeof var)) {
         return NULL;
     }
-    if (pl > 0) {
+    if (pl > 0u) {
         memcpy(var, prefix, pl);
         var[pl] = '\0';
     }
@@ -394,7 +394,7 @@ int cfi_app_profile(int argc, char* const* argv, char* const* environment,
     size_t      n    = 0;
     size_t      room = 0;
 
-    if ((out == NULL) || (cap == 0)) {
+    if ((out == NULL) || (cap == 0u)) {
         return 0;
     }
     out[0] = '\0';
@@ -403,10 +403,10 @@ int cfi_app_profile(int argc, char* const* argv, char* const* environment,
     } else {
         val = appf_env_profile(environment, prefix, &n);
     }
-    if ((val == NULL) || (n == 0)) {
+    if ((val == NULL) || (n == 0u)) {
         return 0;
     }
-    room = (n < (cap - 1)) ? n : (cap - 1);
+    room = (n < (cap - 1u)) ? n : (cap - 1u);
     memcpy(out, val, room);
     out[room] = '\0';
     return appf_name_ok(val, n) ? 1 : -1;

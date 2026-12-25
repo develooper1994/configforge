@@ -844,7 +844,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
     (void)ks;
     (void)sv;
     (void)flags;
-    if ((buf != NULL) && (cap > 0)) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     return 0;

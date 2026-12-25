@@ -101,7 +101,7 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
                                    "'%S' is not a valid key segment", path + i, j - i);
         }
         ++*depth;
-        i = (j < n) ? j + 1 : j;
+        i = (j < n) ? j + 1u : j;
     }
     return result;
 }
@@ -111,25 +111,25 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
 size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index) {
     size_t open = 0, i;
 
-    if (klen < 3 || key[klen - 1] != ']') {
+    if (klen < 3u || key[klen - 1u] != ']') {
         return 0;
     }
     while (open < klen && key[open] != '[') {
         ++open;
     }
-    if (open == 0 || open >= klen - 1) {
+    if (open == 0u || open >= klen - 1u) {
         return 0;
     }
-    if (open + 2 == klen) {
+    if (open + 2u == klen) {
         *index = 0;
         return open; /* name[] */
     }
-    for (i = open + 1; i < klen - 1; ++i) {
+    for (i = open + 1u; i < klen - 1u; ++i) {
         if (key[i] < '0' || key[i] > '9') {
             return 0;
         }
     }
-    if (key[open + 1] == '0' && klen - open - 2 > 1) {
+    if (key[open + 1u] == '0' && klen - open - 2u > 1u) {
         return 0; /* "01" is not an index */
     }
     *index = 1;
@@ -172,7 +172,7 @@ static unsigned int ini_earlier_run(const char* from, const char* upto,
             ++eol;
         }
         kl = cf_text_trim(p, (size_t)(eol - p), &k);
-        if (kl > n + 2 && memcmp(k, name, n) == 0 && k[n] == '[' && k[n + 1] == ']') {
+        if (kl > n + 2u && memcmp(k, name, n) == 0 && k[n] == '[' && k[n + 1u] == ']') {
             const char* q = k + n + 2;
             while (q < eol && (*q == ' ' || *q == '\t')) {
                 ++q;
@@ -226,7 +226,7 @@ static void ini_names_init(ini_names* t, const cf_doc_sink* out, const char* bas
     t->gen    = 1;
     t->off    = CF_TRUE;
     t->seed   = cf_text_seed(t);
-    if (cfi_doc_sink_has_work(out)) {
+    if (cfi_doc_sink_has_work(out) != CF_FALSE) {
         t->off = CF_FALSE;
     }
 }
@@ -235,7 +235,7 @@ static void ini_names_init(ini_names* t, const cf_doc_sink* out, const char* bas
    would go. Nothing leaves a section's table, so a probe ends at the
    first slot that is not this section's. */
 static ini_name* ini_names_slot(const ini_names* t, const char* name, size_t n) {
-    size_t i = cf_text_hash(t->seed, name, n) & (t->cap - 1);
+    size_t i = cf_text_hash(t->seed, name, n) & (t->cap - 1u);
 
     for (;;) {
         ini_name* x = &t->slot[i];
@@ -243,7 +243,7 @@ static ini_name* ini_names_slot(const ini_names* t, const char* name, size_t n) 
             ((size_t)x->n == n && memcmp(t->base + x->at, name, n) == 0)) {
             return x;
         }
-        i = (i + 1) & (t->cap - 1);
+        i = (i + 1u) & (t->cap - 1u);
     }
 }
 
@@ -251,7 +251,7 @@ static ini_name* ini_names_slot(const ini_names* t, const char* name, size_t n) 
 static unsigned int ini_names_line(const ini_names* t, const char* name, size_t n) {
     const ini_name* x;
 
-    if (t->cap == 0) {
+    if (t->cap == 0u) {
         return 0;
     }
     x = ini_names_slot(t, name, n);
@@ -261,7 +261,7 @@ static unsigned int ini_names_line(const ini_names* t, const char* name, size_t 
 /* Twice the room, this section's names moved over. What was outgrown
    stays where the sink put it until the decode is over. */
 static cf_bool ini_names_grow(ini_names* t) {
-    size_t          c      = (t->cap == 0) ? 16 : t->cap * 2, i;
+    size_t          c      = (t->cap == 0u) ? 16 : t->cap * 2u, i;
     const ini_name* old    = t->slot;
     size_t          oldcap = t->cap;
     ini_name*       slot;
@@ -287,14 +287,14 @@ static cf_bool ini_names_grow(ini_names* t) {
 static void ini_names_add(ini_names* t, const char* name, size_t n, unsigned int line) {
     ini_name* x;
 
-    if (t->off) {
+    if (t->off != CF_FALSE) {
         return;
     }
-    if ((t->used + 1) * 2 > t->cap && !ini_names_grow(t)) {
+    if ((t->used + 1u) * 2u > t->cap && !ini_names_grow(t)) {
         t->off = CF_TRUE;
         return;
     }
-    if (t->copies) {
+    if (t->copies != CF_FALSE) {
         if (!cf_sink_grow(t->out, &t->copy.p, &t->copy.cap, t->copied, t->copied + n)) {
             t->off = CF_TRUE;
             return;
@@ -303,7 +303,7 @@ static void ini_names_add(ini_names* t, const char* name, size_t n, unsigned int
     }
     x = ini_names_slot(t, name, n);
     if (x->gen != t->gen) {
-        if (t->copies) {
+        if (t->copies != CF_FALSE) {
             memcpy(t->copy.p + t->copied, name, n);
             name = t->copy.p + t->copied;
             t->copied += n;
@@ -362,7 +362,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
 
     for (;;) {
         s->t.p = cf_text_blanks(CF_BLANK_INI, s->t.p, s->t.end);
-        if (cfi_text_short(&s->t)) {
+        if (cfi_text_short(&s->t) != CF_FALSE) {
             cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
             continue;
         }
@@ -410,7 +410,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
             }
             n = cf_text_trim(start, (size_t)(s->t.p - start), &trimmed);
             ++s->t.p;
-            if (n == 0) {
+            if (n == 0u) {
                 return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                        cfi_text_offset(&s->t, start - 1),
                                        CF_REASON_SYNTAX, "empty section header");
@@ -466,12 +466,12 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
             /* Quotes are stripped when they wrap the whole value.
                They are never required, so a value that merely contains
                a quote is left alone. */
-            if (vlen >= 2 && ((val[0] == '"' && val[vlen - 1] == '"') ||
-                              (val[0] == '\'' && val[vlen - 1] == '\''))) {
+            if (vlen >= 2u && ((val[0] == '"' && val[vlen - 1u] == '"') ||
+                               (val[0] == '\'' && val[vlen - 1u] == '\''))) {
                 ++val;
-                vlen -= 2;
+                vlen -= 2u;
             }
-            if (klen == 0) {
+            if (klen == 0u) {
                 return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                        cfi_text_offset(&s->t, kstart), CF_REASON_KEY,
                                        "empty key");
@@ -486,7 +486,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                 size_t index = 0;
                 size_t nlen  = cfi_ini_bracket(key, klen, &index);
 
-                if (nlen > 0 && index == 0) {
+                if (nlen > 0u && index == 0u) {
                     /* name[]: one more element of the run, or a new run */
                     if (!run.open || run.n != nlen ||
                         memcmp(run.name, key, nlen) != 0) {
@@ -504,7 +504,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                         earlier = names.off ? ini_earlier_run(section_start, kstart,
                                                               section_line, key, nlen)
                                             : ini_names_line(&names, key, nlen);
-                        if (earlier != 0) {
+                        if (earlier != 0u) {
                             return cf_text_fail_at(
                                 err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                 cfi_text_offset(&s->t, kstart), CF_REASON_STRUCTURE,
@@ -519,7 +519,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                                 "'%S' is not a valid key", key, nlen);
                         }
                         run.name = key;
-                        if (names.copies) {
+                        if (names.copies != CF_FALSE) {
                             if (!cf_sink_grow(out, &run.copy.p, &run.copy.cap, 0,
                                               nlen)) {
                                 return cf_error_set(err, CF_E_MEMORY, NULL, s->file,
@@ -550,10 +550,10 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                                         CF_REASON_STORAGE,
                                         "the document could not be recorded");
                 }
-                if (nlen > 0) {
+                if (nlen > 0u) {
                     /* name[i]: the flat name.i every format's element is */
-                    if (klen + 1 > klimit + 1u ||
-                        !cf_sink_grow(out, &flat, &fcap, 0, klen + 1)) {
+                    if (klen + 1u > klimit + 1u ||
+                        !cf_sink_grow(out, &flat, &fcap, 0, klen + 1u)) {
                         return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
                                                cfi_text_offset(&s->t, kstart),
                                                CF_REASON_TOO_LONG, "'%S' is too long",
@@ -561,9 +561,9 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                     }
                     memcpy(flat, key, nlen);
                     flat[nlen] = '.';
-                    memcpy(flat + nlen + 1, key + nlen + 1, klen - nlen - 2);
+                    memcpy(flat + nlen + 1, key + nlen + 1, klen - nlen - 2u);
                     key  = flat;
-                    klen = klen - 1;
+                    klen = klen - 1u;
                 }
                 if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
                     return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
@@ -575,7 +575,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
         }
     }
 
-    if (cfi_text_failed(&s->t)) {
+    if (cfi_text_failed(&s->t) != CF_FALSE) {
         return CF_FALSE;
     }
     if (!ini_run_close(&run, out)) {

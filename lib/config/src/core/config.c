@@ -283,7 +283,7 @@ static cf_builder* builder_on(cf_arena* ar, cf_bool owns) {
     }
     b = (cf_builder*)cf_arena_calloc(ar, sizeof(cf_builder));
     if (b == NULL) {
-        if (owns) {
+        if (owns != CF_FALSE) {
             cf_arena_free(ar);
         }
         return NULL;
@@ -295,7 +295,7 @@ static cf_builder* builder_on(cf_arena* ar, cf_bool owns) {
     b->pending.size = sizeof(cf_error);
 
     if (!cf_defset_init(&b->defs, ar, 16)) {
-        if (owns) {
+        if (owns != CF_FALSE) {
             cf_arena_free(ar);
         }
         return NULL;
@@ -327,13 +327,13 @@ void cf_builder_abort(cf_builder* b) {
 static void derive_prefix(const char* name, char* out, size_t cap) {
     size_t i, n = 0;
 
-    if ((name == NULL) || (cap < 2)) {
-        if (cap > 0) {
+    if ((name == NULL) || (cap < 2u)) {
+        if (cap > 0u) {
             out[0] = '\0';
         }
         return;
     }
-    for (i = 0; (name[i] != '\0') && ((n + 2) < cap); ++i) {
+    for (i = 0; (name[i] != '\0') && ((n + 2u) < cap); ++i) {
         int c = (unsigned char)name[i];
         /* One cast over the whole choice: '_' is an int in C, so a
            cast on one arm alone left the other arm narrowing. */
@@ -362,13 +362,13 @@ static cf_builder* app_builder_inputs(const char* name, int argc, char* const* a
        argument here: expanding it is opt-in (D-79), because an
        untrusted positional would otherwise inject options and tell
        which files exist. */
-    if (platform_args) {
+    if (platform_args != CF_FALSE) {
         argv = cf_cli_args(argc, argv, b->arena, &n);
     }
-    if (cf_builder_cli(b, "cli", CF_RANK_CLI, n, argv)) {
+    if (cf_builder_cli(b, "cli", CF_RANK_CLI, n, argv) != CF_FALSE) {
         b->cli_argc = n;
         b->cli_argv = argv;
-        b->cli_src  = &b->sources[b->nsources - 1];
+        b->cli_src  = &b->sources[b->nsources - 1u];
     }
     cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, environment);
     return b;
@@ -427,7 +427,8 @@ static cf_bool app_name_ok(const char* name) {
     size_t n = (name != NULL) ? strlen(name) : 0;
     size_t i;
 
-    if ((n == 0) || (n > 64) || (strcmp(name, ".") == 0) || (strcmp(name, "..") == 0)) {
+    if ((n == 0u) || (n > 64u) || (strcmp(name, ".") == 0) ||
+        (strcmp(name, "..") == 0)) {
         return CF_FALSE;
     }
     for (i = 0; i < n; ++i) {
@@ -447,10 +448,10 @@ static void app_files_refuse(cf_builder* b, const char* what, const char* fmt,
     char     cut[41];
     size_t   n = (arg != NULL) ? strlen(arg) : 0;
 
-    if (n > 40) {
+    if (n > 40u) {
         n = 40;
     }
-    if (n > 0) {
+    if (n > 0u) {
         memcpy(cut, arg, n);
     }
     cut[n] = '\0';
@@ -517,7 +518,7 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
         return CF_FALSE;
     }
     for (i = 0; (i < n) && !b->failed; ++i) {
-        if (places[i].dir) {
+        if (places[i].dir != CF_FALSE) {
             cf_builder_dir(b, places[i].path, places[i].rank, places[i].path, NULL,
                            CF_OPTIONAL);
         } else {
@@ -621,7 +622,7 @@ static cf_bool builder_codecs_copy(cf_builder* b, const char* what,
     const cf_codec** own;
 
     *out = NULL;
-    if (b->ncodecs == 0) {
+    if (b->ncodecs == 0u) {
         return CF_TRUE;
     }
     own = (const cf_codec**)cf_arena_alloc(b->arena, b->ncodecs * sizeof(cf_codec*));
@@ -650,7 +651,7 @@ static cf_source* builder_slot_mask(cf_builder* b, const char* name, unsigned fl
     if ((flags & CF_ENCODING_MASK) > (unsigned)CF_ENCODING_LAST) {
         unknown |= flags & (unsigned)CF_ENCODING_MASK;
     }
-    if ((b != NULL) && !b->failed && (unknown != 0)) {
+    if ((b != NULL) && !b->failed && (unknown != 0u)) {
         cf_error e = CF_ERROR_INIT;
         cf_error_set(&e, CF_E_POLICY, NULL, name,
                      "flags 0x%x are not source flags this library knows (CF_OPTIONAL "
@@ -716,11 +717,11 @@ static void builder_include(cf_builder* b, const cf_file_source_options* o,
     const cf_source*         s;
     const cf_include_loader* loader = NULL;
 
-    if (((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) == 0) ||
-        (b->nsources == 0)) {
+    if (((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) == 0u) ||
+        (b->nsources == 0u)) {
         return;
     }
-    s = &b->sources[b->nsources - 1];
+    s = &b->sources[b->nsources - 1u];
     if (o->loader != NULL) {
         /* Copied, as the names are: the program's struct may be gone when
            the configuration reloads. What its `ctx` points at is its own. */
@@ -844,7 +845,7 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
     own = cf_codec_among(b->codecs, b->ncodecs, format, path);
     if (own != NULL) {
         cf_bool ok = cf_builder_file_codec(b, name, rank, path, own, flags);
-        if (ok) {
+        if (ok != CF_FALSE) {
             cfi_source_file_attempts(&b->sources[b->nsources - 1u], o->read_attempts);
             builder_include(b, o, extensions);
         }
@@ -954,11 +955,11 @@ static cf_bool builder_options(cf_builder* b, const char* path,
         offsetof(cf_file_source_options, read_attempts) + sizeof in->read_attempts) {
         use->read_attempts = in->read_attempts;
     }
-    if ((use->extensions & CF_EXT_REF) == 0) {
+    if ((use->extensions & CF_EXT_REF) == 0u) {
         (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
                            "extensions: references cannot be turned off yet");
     } else if ((use->extensions & ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE |
-                                              CF_EXT_IMPORT | CF_EXT_EXPR)) != 0) {
+                                              CF_EXT_IMPORT | CF_EXT_EXPR)) != 0u) {
         cf_error_set(&e, CF_E_DEFINITION, NULL, path,
                      "extensions 0x%x are not extensions this library knows: ref, "
                      "include, import, expr",
@@ -992,7 +993,7 @@ cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
     if (!builder_options(b, path, o, &use)) {
         return CF_FALSE;
     }
-    if (builder_is_cfx(b, path, use.flags)) {
+    if (builder_is_cfx(b, path, use.flags) != CF_FALSE) {
         use.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
     }
     return builder_file(b, name, rank, path, use.format, use.flags, &use,
@@ -1035,7 +1036,7 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    if (((variable == NULL) && (name == NULL)) || ((bytes == NULL) && (n > 0))) {
+    if (((variable == NULL) && (name == NULL)) || ((bytes == NULL) && (n > 0u))) {
         cf_error_set(&e, CF_E_SOURCE, NULL, name,
                      "a document needs a name, and bytes where it has a length");
         builder_fail(b, &e);
@@ -1044,9 +1045,9 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
     /* Copied, like a name or a path: a buffer the program frees after the
        call is never read, and the configuration reads the document again
        on every reload. */
-    copy = (n > 0) ? cf_arena_dup(b->arena, bytes, n) : NULL;
+    copy = (n > 0u) ? cf_arena_dup(b->arena, bytes, n) : NULL;
     st   = cf_arena_calloc(b->arena, cf_source_file_state_size());
-    if (((n > 0) && (copy == NULL)) || (st == NULL)) {
+    if (((n > 0u) && (copy == NULL)) || (st == NULL)) {
         cf_error_set(&e, CF_E_MEMORY, NULL, name, "no room for the document '%s'",
                      (name != NULL) ? name : variable);
         builder_fail(b, &e);
@@ -1303,13 +1304,13 @@ static cf_bool builder_codec_ok(const cf_codec* codec) {
     if ((codec->name == NULL) || (codec->name[0] == '\0')) {
         return CF_FALSE;
     }
-    if ((codec->caps & (CF_CODEC_READ | CF_CODEC_WRITE)) == 0) {
+    if ((codec->caps & (CF_CODEC_READ | CF_CODEC_WRITE)) == 0u) {
         return CF_FALSE;
     }
-    if (((codec->caps & CF_CODEC_READ) != 0) && !cf_codec_can_read(codec)) {
+    if (((codec->caps & CF_CODEC_READ) != 0u) && !cf_codec_can_read(codec)) {
         return CF_FALSE;
     }
-    if (((codec->caps & CF_CODEC_WRITE) != 0) && (codec->encoder == NULL)) {
+    if (((codec->caps & CF_CODEC_WRITE) != 0u) && (codec->encoder == NULL)) {
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -1618,10 +1619,10 @@ cf_bool cf_builder_real(cf_builder* b, const char* key, double dflt, double min,
    "true" a bool, "8080" an int, "0.5" a real, anything else text. */
 static cf_type key_infer(const char* s, size_t n) {
     cf_value v;
-    if (cf_value_from_text(CF_TYPE_BOOL, s, n, &v)) {
+    if (cf_value_from_text(CF_TYPE_BOOL, s, n, &v) != CF_FALSE) {
         return CF_TYPE_BOOL;
     }
-    if (cf_value_from_text(CF_TYPE_INT, s, n, &v)) {
+    if (cf_value_from_text(CF_TYPE_INT, s, n, &v) != CF_FALSE) {
         return CF_TYPE_INT;
     }
 #if CF_WITH_REAL
@@ -1679,7 +1680,7 @@ cf_bool cf_builder_key(cf_builder* b, const char* key, cf_type type, const char*
     }
     cf_def_init(&d, type, key);
     d.flags = flags;
-    if ((dflt != NULL) && ((flags & CF_REQUIRED) == 0)) {
+    if ((dflt != NULL) && ((flags & CF_REQUIRED) == 0u)) {
         if (!cf_value_from_text(type, dflt, n, &d.default_value)) {
             cf_error_set(&e, CF_E_DEFINITION, key, NULL,
                          "the default of '%s', '%s', is not a %s", key, dflt,
@@ -1794,7 +1795,7 @@ cf_bool cf_builder_digest_key(cf_builder* b, const unsigned char* key, size_t n)
     if ((b == NULL) || b->failed) {
         return CF_FALSE;
     }
-    if ((key == NULL) || (n != 16)) {
+    if ((key == NULL) || (n != 16u)) {
         cf_error_set(&e, CF_E_POLICY, NULL, NULL, "a digest key is 16 bytes, not %zu",
                      (key == NULL) ? (size_t)0 : n);
         builder_fail(b, &e);
@@ -1915,7 +1916,7 @@ static void config_ks_sizing(cf_keyspace* ks, const cf_defset* ds) {
         return;
     }
     cap = ds->sizing_cap;
-    if (cap == 0) {
+    if (cap == 0u) {
         cfi_ks_limits(ks, (size_t)-1, 0);
     } else {
         cfi_ks_limits(
@@ -1956,7 +1957,7 @@ cf_bool cf_builder_sizing(cf_builder* b, const cf_sizing_options* o) {
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    if ((want.mode == CF_SIZING_SEMI) && (want.cap == 0)) {
+    if ((want.mode == CF_SIZING_SEMI) && (want.cap == 0u)) {
         cf_error_set(&e, CF_E_POLICY, NULL, NULL, "semi-dynamic sizing needs a cap");
         builder_fail(b, &e);
         return CF_FALSE;
@@ -2117,7 +2118,7 @@ static void config_log_events(const cf_config* c, const cfi_errors* errors) {
             }
             continue;
         }
-        if (((d->flags & CF_DEPRECATED) != 0) &&
+        if (((d->flags & CF_DEPRECATED) != 0u) &&
             (e->selected->source != CF_RANK_DEFAULT)) {
             if (d->replaced_by != NULL) {
                 cf_fmt(msg, sizeof msg, "'%s' is deprecated: use '%s'", e->key,
@@ -2184,9 +2185,9 @@ static cfi_write_how* config_write_how(const cf_source* s) {
 static void config_write_wait(const cf_source* s, unsigned long wait_ms) {
     cfi_write_how* how = config_write_how(s);
 
-    if ((how != NULL) && (how->wait_ms == 0)) {
+    if ((how != NULL) && (how->wait_ms == 0u)) {
         how->wait_ms = wait_ms;
-        if ((wait_ms == 0) && (how->lock != NULL)) {
+        if ((wait_ms == 0u) && (how->lock != NULL)) {
             how->wait_ms = how->lock->suggested_wait_ms;
         }
     }
@@ -2252,7 +2253,7 @@ static cf_config* create_failed(cf_builder* b, cf_error* err, const cf_error* wh
     if (s != NULL) {
         cf_error_clear(&s->first);
     }
-    if (b->owns_arena) {
+    if (b->owns_arena != CF_FALSE) {
         cf_arena_free(b->arena);
     }
     return NULL;
@@ -2261,8 +2262,8 @@ static cf_config* create_failed(cf_builder* b, cf_error* err, const cf_error* wh
 /* Whether a text has "${" in it. */
 static cf_bool cf_memmem_ref(const char* p, size_t n) {
     size_t i;
-    for (i = 0; (i + 1) < n; ++i) {
-        if ((p[i] == '$') && (p[i + 1] == '{')) {
+    for (i = 0; (i + 1u) < n; ++i) {
+        if ((p[i] == '$') && (p[i + 1u] == '{')) {
             return CF_TRUE;
         }
     }
@@ -2504,7 +2505,7 @@ static cf_bool config_number_texts(cf_config* c) {
             n = 0;
 #endif
         }
-        if ((n == 0) || (n >= sizeof buf) ||
+        if ((n == 0u) || (n >= sizeof buf) ||
             !cfi_ks_set_number_text(&c->keys, sc, buf, n)) {
             return CF_FALSE;
         }
@@ -2525,7 +2526,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         return NULL;
     }
     builder_define_profile(b);
-    if (b->failed) {
+    if (b->failed != CF_FALSE) {
         return create_failed(b, err, &b->pending, &b->pending);
     }
 
@@ -2605,7 +2606,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
        environment gains its natural spelling, the command line gains
        --key value, --no-key and aliases. Neither can be parsed
        unambiguously without it, which is why both are Tier 1. */
-    if (cf_defset_count(&c->defs) > 0) {
+    if (cf_defset_count(&c->defs) > 0u) {
         for (i = 0; i < c->sv.count; ++i) {
             if (c->sources[i].vt == NULL) {
                 continue;
@@ -2640,12 +2641,12 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     /* Not when deriving: the original's defaults arrive with its other
        candidates, from the same definitions, and seeding them again put
        every default in the chain twice. */
-    if ((cf_defset_count(&c->defs) > 0) && (c->sv.count < CF_BUILDER_SOURCES) &&
+    if ((cf_defset_count(&c->defs) > 0u) && (c->sv.count < CF_BUILDER_SOURCES) &&
         (b->inherit == NULL)) {
         size_t at = c->sv.count;
         cf_source_defaults(&c->sources[at], "default", CF_RANK_DEFAULT, &c->defs);
         c->view[at] = &c->sources[at];
-        c->sv.count = at + 1;
+        c->sv.count = at + 1u;
     }
 
     if (!cf_ks_init(&c->keys, c->arena, 64)) {
@@ -2732,7 +2733,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                 c->keys.refusal   = NULL; /* handed over: not the next one's */
                 continue;
             }
-            if (cfi_arena_refused(c->arena)) {
+            if (cfi_arena_refused(c->arena) != CF_FALSE) {
                 /* The source had no reason of its own: it ran out of room. */
                 cf_error_set(e, CF_E_MEMORY, NULL, c->sources[i].name,
                              "no room to read source '%s'", c->sources[i].name);
@@ -2756,7 +2757,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
            (an include's), and the original's files for a derive; sized after
            the load, which is when the files are known. */
         size_t cap =
-            c->sv.count + 1 + ((b->inherit != NULL) ? b->inherit->watch_count : 0);
+            c->sv.count + 1u + ((b->inherit != NULL) ? b->inherit->watch_count : 0);
 
         for (i = 0; i < c->sv.count; ++i) {
             const char* const* list;
@@ -2891,15 +2892,15 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
     /* After the definitions, which may add keys. One more than the
        count, so an empty configuration still says it tracks. */
-    if (b->track_reads) {
-        c->reads = (cf_refcount*)cf_arena_calloc(c->arena, (cf_ks_count(&c->keys) + 1) *
-                                                               sizeof(cf_refcount));
+    if (b->track_reads != CF_FALSE) {
+        c->reads = (cf_refcount*)cf_arena_calloc(
+            c->arena, (cf_ks_count(&c->keys) + 1u) * sizeof(cf_refcount));
         if (c->reads == NULL) {
             cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room to track reads");
             return create_failed(b, err, e, e);
         }
     }
-    if (b->track_misreads) {
+    if (b->track_misreads != CF_FALSE) {
         c->misreads =
             (cf_misread_log*)cf_arena_calloc(c->arena, sizeof(cf_misread_log));
         if (c->misreads == NULL) {
@@ -3045,7 +3046,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
         if ((o == NULL) || (o->vt == NULL)) {
             continue;
         }
-        if ((count > 0) && (o->rank == CF_RANK_OVERRIDE) &&
+        if ((count > 0u) && (o->rank == CF_RANK_OVERRIDE) &&
             (strcmp(o->name, name) == 0)) {
             continue;
         }
@@ -3063,7 +3064,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     for (i = 0; i < base->sv.count; ++i) {
         const cf_source* o = base->sv.items[i];
         if ((o == NULL) || !base->writable[i] ||
-            ((count > 0) && (o->rank == CF_RANK_OVERRIDE) &&
+            ((count > 0u) && (o->rank == CF_RANK_OVERRIDE) &&
              (strcmp(o->name, name) == 0))) {
             continue;
         }
@@ -3076,7 +3077,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
        override rank and the later one has to win. Adding them first
        made the *inherited* override the later of the two, so a second
        change to the same key did nothing. */
-    if (count > 0) {
+    if (count > 0u) {
         if (overlay != NULL) {
             cf_builder_source(b, overlay);
         } else {
@@ -3284,8 +3285,8 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     ar = cf_arena_new((alloc != NULL) ? alloc : cf_default_allocator(), 0);
     ks = (ar != NULL) ? (cf_keyspace*)cf_arena_calloc(ar, sizeof *ks) : NULL;
     ds = (ar != NULL) ? (cf_defset*)cf_arena_calloc(ar, sizeof *ds) : NULL;
-    if ((ks == NULL) || (ds == NULL) || !cf_ks_init(ks, ar, count + 1) ||
-        !cf_defset_init(ds, ar, c->defs.count + 1)) {
+    if ((ks == NULL) || (ds == NULL) || !cf_ks_init(ks, ar, count + 1u) ||
+        !cf_defset_init(ds, ar, c->defs.count + 1u)) {
         cf_arena_free(ar);
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to check a write");
     }
@@ -3333,7 +3334,7 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
             continue; /* no value to hold to the contract */
         }
         d = cf_defset_find(&c->defs, key, n);
-        if ((d != NULL) && ((d->flags & CF_TRANSIENT) != 0)) {
+        if ((d != NULL) && ((d->flags & CF_TRANSIENT) != 0u)) {
             /* A command, not a setting: written, it would run again on
                every start. */
             ok = cf_error_set(err, CF_E_VALIDATE, key, s->name,
@@ -3349,7 +3350,7 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     if (ok && !cf_ks_resolve(ks)) {
         ok = cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to check a write");
     }
-    if (ok) {
+    if (ok != CF_FALSE) {
         names.of     = config_name_of;
         names.ctx    = &c->sv;
         names.ranks  = NULL;
@@ -3403,7 +3404,7 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
             continue;
         }
         rootlen = strlen(d->key);
-        if ((n <= (rootlen + 1)) || !cf_is_digit((unsigned char)key[rootlen + 1]) ||
+        if ((n <= (rootlen + 1u)) || !cf_is_digit((unsigned char)key[rootlen + 1u]) ||
             (cf_defset_find(&c->defs, key, n) == NULL)) {
             return cf_error_set(err, CF_E_CAPABILITY, key, s->name,
                                 "append list structure requires a source-local edit; "
@@ -3418,7 +3419,7 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         length = cf_ks_find(&c->keys, physical, n);
         for (candidate = (length != NULL) ? length->chain : NULL; candidate != NULL;
              candidate = candidate->next) {
-            if (((candidate->flags & CF_CAND_LIST_RESULT) == 0) &&
+            if (((candidate->flags & CF_CAND_LIST_RESULT) == 0u) &&
                 (cfi_cand_source(&c->sv, candidate) == s)) {
                 contributes = CF_TRUE;
                 break;
@@ -3496,7 +3497,7 @@ cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* it
     if (err != NULL) {
         cf_error_clear(err);
     }
-    if ((c == NULL) || (target == NULL) || ((items == NULL) && (count > 0))) {
+    if ((c == NULL) || (target == NULL) || ((items == NULL) && (count > 0u))) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                             "nothing to write, or nowhere to write it");
     }
@@ -3528,7 +3529,7 @@ cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* it
         return CF_FALSE;
     }
     ok = write_local_keys(c, s, items, count, &storage, &local, err);
-    if (ok) {
+    if (ok != CF_FALSE) {
         if (cfi_source_is_overrides_write(s) != CF_FALSE) {
             ok = cfi_overrides_write(s, &c->keys, local, count, meta, NULL, NULL, err);
         } else {
@@ -3593,7 +3594,7 @@ cf_watcher* cf_watcher_open(const cf_config* c, const cf_allocator* a, cf_error*
         cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no configuration to watch");
         return NULL;
     }
-    if (c->watch_count == 0) {
+    if (c->watch_count == 0u) {
         /* A handle that can never be signalled would let a loop wait
            forever on it and look healthy doing so. */
         cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
@@ -3658,7 +3659,7 @@ static void misread_judge(const cf_config* c, const char* key, size_t keylen,
     const cf_value* v =
         ((e != NULL) && (e->selected != NULL)) ? &e->selected->value : NULL;
 
-    if ((d == NULL) && (c->defs.count > 0) &&
+    if ((d == NULL) && (c->defs.count > 0u) &&
         !cf_defset_is_open(&c->defs, key, keylen)) {
         cfi_misread_record(c->misreads, key, keylen, CF_MISREAD_UNDEFINED, want,
                            CF_TYPE_NULL);
@@ -3910,7 +3911,7 @@ size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
     size_t  n;
 
     if ((c == NULL) || (key == NULL)) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
@@ -3954,7 +3955,7 @@ const char* cf_where(const cf_config* c, const char* key) {
 
 size_t cf_inspect(const cf_config* c, char* buf, size_t cap) {
     if (c == NULL) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
@@ -3966,7 +3967,7 @@ size_t cf_schema(const cf_config* c, const char* title, char* buf, size_t cap) {
     cf_error e = CF_ERROR_INIT;
 
     if (c == NULL) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
@@ -4013,7 +4014,7 @@ const cf_defset* cf_defs(const cf_config* c) {
 size_t cf_explain_json(const cf_config* c, const char* key, cf_report_mode mode,
                        char* buf, size_t cap) {
     if ((c == NULL) || (key == NULL)) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
@@ -4025,7 +4026,7 @@ size_t cf_explain_json(const cf_config* c, const char* key, cf_report_mode mode,
 size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf,
                  size_t cap) {
     if (c == NULL) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;

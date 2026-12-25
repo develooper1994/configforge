@@ -29,7 +29,7 @@ size_t cf_text_break(unsigned rule, const char* p, const char* end) {
 }
 
 const char* cf_text_eol(unsigned rule, const char* p, const char* end) {
-    while (p < end && cf_text_break(rule, p, end) == 0) {
+    while (p < end && cf_text_break(rule, p, end) == 0u) {
         ++p;
     }
     return p;
@@ -79,7 +79,7 @@ int cf_text_comment(const cf_text_syntax* sy, const char** pp, const char* end,
 
         /* It stops at a backslash too, which is a byte like another here. */
         n = cf_text_plain_ascii(p, (size_t)(end - p), '\\');
-        if (n != 0) {
+        if (n != 0u) {
             p += n;
             continue;
         }
@@ -93,7 +93,7 @@ int cf_text_comment(const cf_text_syntax* sy, const char** pp, const char* end,
             return CF_SKIP_CONTROL;
         }
         n = cf_text_utf8_decode(p, end, &cp);
-        if (n == 0) {
+        if (n == 0u) {
             *pp = *bad = p;
             return CF_SKIP_UTF8;
         }
@@ -116,7 +116,7 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
             return CF_SKIP_OK;
         }
         n = cf_text_break(rule, p, end);
-        if (n != 0) {
+        if (n != 0u) {
             p += n;
             cf_text_track_line(t, p);
         } else {
@@ -140,7 +140,7 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
             continue;
         }
         n = cf_text_break(sy->rule, p, end);
-        if (n != 0) {
+        if (n != 0u) {
             p += n;
             cf_text_track_line(t, p);
             continue;
@@ -166,7 +166,7 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                 continue;
             }
             n = cf_text_utf8_decode(p, end, &cp);
-            if (n != 0 && cf_text_is_ecma_space(cp)) {
+            if (n != 0u && cf_text_is_ecma_space(cp)) {
                 p += n;
                 continue;
             }

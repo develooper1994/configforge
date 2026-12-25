@@ -45,13 +45,13 @@ static void lock_sidecar_give(const cf_locker* self, cf_lock* held) {
 }
 
 const cf_locker* cf_lock_none(void) {
-    static const cf_locker none = {"none", 0ul, lock_none_take, lock_none_give, NULL};
+    static const cf_locker none = {"none", 0UL, lock_none_take, lock_none_give, NULL};
 
     return &none;
 }
 
 const cf_locker* cf_lock_sidecar(void) {
-    static const cf_locker sidecar = {"sidecar", 0ul, lock_sidecar_take,
+    static const cf_locker sidecar = {"sidecar", 0UL, lock_sidecar_take,
                                       lock_sidecar_give, NULL};
 
     return &sidecar;

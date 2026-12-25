@@ -37,7 +37,7 @@ static size_t feed_mem_read(void* ctx, char* buf, size_t cap, cf_error* err) {
     size_t          k = (m->n < cap) ? m->n : cap;
 
     (void)err;
-    if (k > 0) {
+    if (k > 0u) {
         memcpy(buf, m->p, k);
         m->p += k;
         m->n -= k;
@@ -68,7 +68,7 @@ static size_t feed_file_read(void* ctx, char* buf, size_t cap, cf_error* err) {
         return (size_t)-1;
     }
     got = fread(buf, 1, cap, f);
-    if ((got == 0) && ferror(f)) {
+    if ((got == 0u) && ferror(f)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                            "error while reading the feed");
         return (size_t)-1;
@@ -126,7 +126,7 @@ void cfi_feed_close(cf_feed* f) {
 #endif
 
 size_t cf_blob_skip_bom(const cf_blob* b) {
-    if ((b != NULL) && (b->n >= 3) && ((unsigned char)b->p[0] == 0xEFu) &&
+    if ((b != NULL) && (b->n >= 3u) && ((unsigned char)b->p[0] == 0xEFu) &&
         ((unsigned char)b->p[1] == 0xBBu) && ((unsigned char)b->p[2] == 0xBFu)) {
         return 3;
     }
@@ -221,14 +221,14 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
     }
     for (;;) {
-        size_t got = fread(buf + len, 1, cap - len - 1, f);
+        size_t got = fread(buf + len, 1, cap - len - 1u, f);
         len += got;
-        if (got == 0) {
+        if (got == 0u) {
             break;
         }
-        if ((len + 1) >= cap) {
+        if ((len + 1u) >= cap) {
             char*  nb;
-            size_t ncap = cap * 2;
+            size_t ncap = cap * 2u;
             nb          = (char*)cf_arena_alloc(ar, ncap);
             if (nb == NULL) {
                 (void)fclose(f);
@@ -281,7 +281,7 @@ void cf_sink_write(cf_sink* s, const char* p, size_t n) {
     if (s->buf != NULL) {
         size_t i;
         for (i = 0; i < n; ++i) {
-            if ((s->len + i + 1) < s->cap) {
+            if ((s->len + i + 1u) < s->cap) {
                 s->buf[s->len + i] = p[i];
             }
         }
@@ -290,10 +290,10 @@ void cf_sink_write(cf_sink* s, const char* p, size_t n) {
 }
 
 void cf_sink_putc(cf_sink* s, char c) {
-    if ((s->buf != NULL) && ((s->len + 1) < s->cap)) {
+    if ((s->buf != NULL) && ((s->len + 1u) < s->cap)) {
         s->buf[s->len] = c;
     }
-    s->len += 1;
+    s->len += 1u;
 }
 
 void cf_sink_puts(cf_sink* s, const char* z) {
@@ -317,19 +317,19 @@ void cf_sink_fmt(cf_sink* s, const char* fmt, ...) {
         /* Longer than the scratch buffer. Writing the truncation
            silently would corrupt a document; the length still
            accumulates so the overflow is visible. */
-        cf_sink_write(s, tmp, sizeof tmp - 1);
-        s->len += n - (sizeof tmp - 1);
+        cf_sink_write(s, tmp, sizeof tmp - 1u);
+        s->len += n - (sizeof tmp - 1u);
     }
 }
 
 void cf_sink_terminate(cf_sink* s) {
-    if ((s->buf != NULL) && (s->cap > 0)) {
-        s->buf[(s->len < s->cap) ? s->len : (s->cap - 1)] = '\0';
+    if ((s->buf != NULL) && (s->cap > 0u)) {
+        s->buf[(s->len < s->cap) ? s->len : (s->cap - 1u)] = '\0';
     }
 }
 
 cf_bool cf_sink_overflowed(const cf_sink* s) {
-    return ((s->buf != NULL) && ((s->len + 1) > s->cap)) ? CF_TRUE : CF_FALSE;
+    return ((s->buf != NULL) && ((s->len + 1u) > s->cap)) ? CF_TRUE : CF_FALSE;
 }
 
 /* What JSON escapes, as data (D-102): the quote and the backslash, the
@@ -523,15 +523,15 @@ size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap) {
     size_t n;
 
     if ((at == NULL) || (at->file == NULL)) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
     }
-    if (at->line == 0) {
+    if (at->line == 0u) {
         return cf_fmt(buf, cap, "%s", at->file);
     }
-    if (at->col == 0) { /* a reader that does not count columns */
+    if (at->col == 0u) { /* a reader that does not count columns */
         return cf_fmt(buf, cap, "%s:%u", at->file, at->line);
     }
     /* Every value of a file gets its place, so where there is room it is

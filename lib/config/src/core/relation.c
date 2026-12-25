@@ -388,7 +388,7 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
 
         relation_append(names, sizeof names, &names_n, (i == 0u) ? "'" : ", '", key,
                         "'");
-        if (relation_given(c)) {
+        if (relation_given(c) != CF_FALSE) {
             relation_append(places, sizeof places, &places_n, (given == 0u) ? "" : ", ",
                             relation_place(w, c), "");
             first = (first == NULL) ? c : first;
@@ -436,7 +436,7 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
     for (r = ds->relations; (r != NULL) && (ok == CF_TRUE); r = r->next) {
         const cf_candidate* c = relation_winner(&view, r->key);
 
-        if (relation_failed(&view, r)) {
+        if (relation_failed(&view, r) != CF_FALSE) {
             continue; /* a key of it has an error of its own */
         }
         switch (r->kind) {

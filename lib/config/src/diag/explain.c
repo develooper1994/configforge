@@ -65,10 +65,10 @@ static cf_bool cand_from(const cf_source_view* sv, const cf_candidate* c,
    - which is a column nobody can read. */
 static size_t pad(char* buf, size_t cap, size_t at, size_t to) {
     if (to <= at) {
-        to = at + 1;
+        to = at + 1u;
     }
     while (at < to) {
-        if (at + 1 < cap) {
+        if (at + 1u < cap) {
             buf[at] = ' ';
         }
         ++at;
@@ -81,17 +81,17 @@ static size_t explain_value(char* buf, size_t cap, size_t at, const cf_value* v,
     char   tmp[CF_KEY_MAX];
     size_t n;
 
-    if (secret) {
+    if (secret != CF_FALSE) {
         return (v->type == CF_TYPE_TEXT)
                    ? cf_fmt_append(buf, cap, at, "<sensitive, %zu bytes>", v->u.t.n)
                    : cf_fmt_append(buf, cap, at, "<sensitive>");
     }
     if (v->type == CF_TYPE_TEXT) {
         /* From the value itself: a text may be longer than any room here. */
-        return cf_fmt_append(buf, cap, at, "\"%s\"", (v->u.t.n != 0) ? v->u.t.p : "");
+        return cf_fmt_append(buf, cap, at, "\"%s\"", (v->u.t.n != 0u) ? v->u.t.p : "");
     }
     n = cf_value_to_text(v, tmp, sizeof tmp);
-    if (n == 0) {
+    if (n == 0u) {
         return cf_fmt_append(buf, cap, at, "<unprintable>");
     }
     return cf_fmt_append(buf, cap, at, "%s", tmp);
@@ -141,7 +141,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
         /* A value made from others says what it was made from; each key
            it names explains its own part. Not for a secret, whose
            template may hold literal parts of it. */
-        if (c->written != NULL && (c->flags & CF_CAND_TEMPLATE) == 0 && !secret) {
+        if (c->written != NULL && (c->flags & CF_CAND_TEMPLATE) == 0u && !secret) {
             at = cf_fmt_append(buf, cap, at, ", from \"%s\"", c->written);
         }
         if (c->at != NULL) {
@@ -201,15 +201,15 @@ size_t cf_ks_explain_redacted(const cf_keyspace* ks, const cf_source_view* sv,
     if (buf == NULL) {
         cap = 0;
     }
-    if (buf != NULL && cap > 0) {
+    if (buf != NULL && cap > 0u) {
         buf[0] = '\0';
     }
     if (e == NULL) {
         return 0;
     }
     at = explain_entry(ks, e, sv, ds, buf, cap, 0);
-    if (buf != NULL && cap > 0) {
-        buf[(at < cap) ? at : cap - 1] = '\0';
+    if (buf != NULL && cap > 0u) {
+        buf[(at < cap) ? at : cap - 1u] = '\0';
     }
     return at;
 }
@@ -222,7 +222,7 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
     if (buf == NULL) {
         cap = 0;
     }
-    if (buf != NULL && cap > 0) {
+    if (buf != NULL && cap > 0u) {
         buf[0] = '\0';
     }
     if (ks == NULL) {
@@ -243,7 +243,7 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
        A source that supplied values and won none of them is the
        dangerous case. Someone is editing a file that has no effect,
        and nothing else in a configuration system would ever say so. */
-    if (sv != NULL && sv->count > 0) {
+    if (sv != NULL && sv->count > 0u) {
         unsigned short supplied[CF_MAX_SOURCES];
         unsigned short wins[CF_MAX_SOURCES];
         size_t         first;
@@ -268,10 +268,10 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                     for (j = 0; j < nsrc; ++j) {
                         if (sv->items[first + j] != NULL &&
                             (cand_from(sv, c, sv->items[first + j]) == CF_TRUE)) {
-                            if (supplied[j] < 0xFFFF) {
+                            if (supplied[j] < 0xFFFFu) {
                                 ++supplied[j];
                             }
-                            if (c->outcome == CF_OUT_SELECTED && wins[j] < 0xFFFF) {
+                            if (c->outcome == CF_OUT_SELECTED && wins[j] < 0xFFFFu) {
                                 ++wins[j];
                             }
                             /* With no origin, every source of the rank may
@@ -287,11 +287,11 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                 if (sv->items[first + j] == NULL) {
                     continue;
                 }
-                if (supplied[j] == 0) {
+                if (supplied[j] == 0u) {
                     at = cf_fmt_append(buf, cap, at,
                                        "note: source '%s' supplied nothing\n",
                                        sv->items[first + j]->name);
-                } else if (wins[j] == 0) {
+                } else if (wins[j] == 0u) {
                     at = cf_fmt_append(buf, cap, at,
                                        "note: source '%s' supplied %u values and "
                                        "won none; every one is shadowed\n",
@@ -302,8 +302,8 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
         }
     }
 
-    if (buf != NULL && cap > 0) {
-        buf[(at < cap) ? at : cap - 1] = '\0';
+    if (buf != NULL && cap > 0u) {
+        buf[(at < cap) ? at : cap - 1u] = '\0';
     }
     return at;
 }

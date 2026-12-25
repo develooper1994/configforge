@@ -30,7 +30,7 @@ cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* out, size_t* end) {
     cf_u64 acc = 0;
     size_t i   = 0;
 
-    if ((s == NULL) || (out == NULL) || (len == 0)) {
+    if ((s == NULL) || (out == NULL) || (len == 0u)) {
         return CF_FALSE;
     }
     if (!cf_is_digit((unsigned char)s[0])) {
@@ -59,7 +59,7 @@ cf_bool cf_text_to_i64(const char* s, size_t len, cf_i64* out, size_t* end) {
     size_t consumed = 0;
     int    neg      = 0;
 
-    if ((s == NULL) || (out == NULL) || (len == 0)) {
+    if ((s == NULL) || (out == NULL) || (len == 0u)) {
         return CF_FALSE;
     }
     if ((s[0] == '+') || (s[0] == '-')) {
@@ -1282,7 +1282,7 @@ static cf_bool cf_looks_real(const char* s, size_t len) {
     int    seen_dot      = 0;
     int    seen_exp      = 0;
 
-    if (len == 0) {
+    if (len == 0u) {
         return CF_FALSE;
     }
     if ((s[0] == '+') || (s[0] == '-')) {
@@ -1330,19 +1330,19 @@ static cf_bool cf_looks_real(const char* s, size_t len) {
 static cf_bool cf_has_leading_zero(const char* s, size_t len) {
     size_t i = 0;
 
-    if (len == 0) {
+    if (len == 0u) {
         return CF_FALSE;
     }
     if ((s[0] == '+') || (s[0] == '-')) {
         i = 1;
     }
-    if ((len - i) < 2) {
+    if ((len - i) < 2u) {
         return CF_FALSE;
     }
     if (s[i] != '0') {
         return CF_FALSE;
     }
-    switch (s[i + 1]) {
+    switch (s[i + 1u]) {
     case '.':
     case 'e':
     case 'E':
@@ -1355,22 +1355,22 @@ static cf_bool cf_has_leading_zero(const char* s, size_t len) {
 cf_scalar_kind cf_infer_scalar(const char* s, size_t len) {
     cf_i64 iv;
 
-    if ((s == NULL) || (len == 0)) {
+    if ((s == NULL) || (len == 0u)) {
         return CF_SCALAR_TEXT;
     }
-    if ((len == 4) && (memcmp(s, "true", 4) == 0)) {
+    if ((len == 4u) && (memcmp(s, "true", 4) == 0)) {
         return CF_SCALAR_BOOL;
     }
-    if ((len == 5) && (memcmp(s, "false", 5) == 0)) {
+    if ((len == 5u) && (memcmp(s, "false", 5) == 0)) {
         return CF_SCALAR_BOOL;
     }
-    if (cf_has_leading_zero(s, len)) {
+    if (cf_has_leading_zero(s, len) != CF_FALSE) {
         return CF_SCALAR_TEXT;
     }
-    if (cf_text_to_i64(s, len, &iv, NULL)) {
+    if (cf_text_to_i64(s, len, &iv, NULL) != CF_FALSE) {
         return CF_SCALAR_INT;
     }
-    if (cf_looks_real(s, len)) {
+    if (cf_looks_real(s, len) != CF_FALSE) {
         return CF_SCALAR_REAL;
     }
     return CF_SCALAR_TEXT;
@@ -1414,7 +1414,7 @@ static cf_bool ubig_muladd(ubig* a, cf_u32 m, cf_u32 add) {
         a->w[i] = (cf_u32)(t & 0xFFFFFFFFu);
         carry   = t >> 32;
     }
-    return (carry == 0) ? CF_TRUE : CF_FALSE;
+    return (carry == 0u) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_bool ubig_add(ubig* a, const ubig* b) {
@@ -1427,7 +1427,7 @@ static cf_bool ubig_add(ubig* a, const ubig* b) {
         a->w[i] = (cf_u32)(t & 0xFFFFFFFFu);
         carry   = t >> 32;
     }
-    return (carry == 0) ? CF_TRUE : CF_FALSE;
+    return (carry == 0u) ? CF_TRUE : CF_FALSE;
 }
 
 /* a = a * m. */
@@ -1435,7 +1435,7 @@ static cf_bool ubig_mul64(ubig* a, cf_u64 m) {
     ubig high = *a;
     int  i;
 
-    if (!ubig_muladd(&high, (cf_u32)(m >> 32), 0) || (high.w[UBIG_LIMBS - 1] != 0)) {
+    if (!ubig_muladd(&high, (cf_u32)(m >> 32), 0) || (high.w[UBIG_LIMBS - 1] != 0u)) {
         return CF_FALSE;
     }
     for (i = UBIG_LIMBS - 1; i > 0; --i) {
@@ -1466,7 +1466,7 @@ static cf_bool ubig_to_i64(const ubig* a, cf_i64* out) {
     int    i;
 
     for (i = 2; i < UBIG_LIMBS; ++i) {
-        if (a->w[i] != 0) {
+        if (a->w[i] != 0u) {
             return CF_FALSE;
         }
     }
@@ -1506,7 +1506,7 @@ static cf_bool unit_digit(const char* s, size_t n, size_t i) {
 static void unit_push(unit_num* x, char c) {
     cf_u32 digit = (cf_u32)(c - '0');
 
-    if (x->wide || ((x->sig == 0) && (digit == 0))) {
+    if (x->wide || ((x->sig == 0) && (digit == 0u))) {
         return;
     }
     if (x->sig >= UNIT_DIGITS) {
@@ -1525,7 +1525,7 @@ static cf_bool unit_number(const char* s, size_t n, size_t* i, unit_num* x) {
     size_t f1;
     size_t k;
 
-    while (unit_digit(s, n, b)) {
+    while (unit_digit(s, n, b) != CF_FALSE) {
         ++b;
     }
     if (b == a) {
@@ -1534,9 +1534,9 @@ static cf_bool unit_number(const char* s, size_t n, size_t* i, unit_num* x) {
     f0 = b;
     f1 = b;
     if ((b < n) && (s[b] == '.')) {
-        f0 = b + 1;
+        f0 = b + 1u;
         f1 = f0;
-        while (unit_digit(s, n, f1)) {
+        while (unit_digit(s, n, f1) != CF_FALSE) {
             ++f1;
         }
         if (f1 == f0) {
@@ -1544,7 +1544,7 @@ static cf_bool unit_number(const char* s, size_t n, size_t* i, unit_num* x) {
         }
         *i = f1;
         /* The zeros that end a fraction carry nothing. */
-        while ((f1 > f0) && (s[f1 - 1] == '0')) {
+        while ((f1 > f0) && (s[f1 - 1u] == '0')) {
             --f1;
         }
     } else {
@@ -1569,7 +1569,7 @@ static int unit_add(ubig* acc, const unit_num* x, cf_u64 factor) {
     ubig t = x->n;
     int  k;
 
-    if (x->wide) {
+    if (x->wide != CF_FALSE) {
         return (x->scale == 0) ? UNIT_OVERFLOW : UNIT_NOT_WHOLE;
     }
     if (x->scale > UNIT_DIGITS) {
@@ -1579,7 +1579,7 @@ static int unit_add(ubig* acc, const unit_num* x, cf_u64 factor) {
         return UNIT_OVERFLOW;
     }
     for (k = 0; k < x->scale; ++k) {
-        if (ubig_divmod(&t, 10) != 0) {
+        if (ubig_divmod(&t, 10) != 0u) {
             return UNIT_NOT_WHOLE;
         }
     }
@@ -1588,7 +1588,7 @@ static int unit_add(ubig* acc, const unit_num* x, cf_u64 factor) {
 
 /* The sum, in base units. */
 static int unit_finish(ubig* acc, cf_u64 per_base, cf_i64* out) {
-    if (ubig_divmod(acc, (cf_u32)per_base) != 0) {
+    if (ubig_divmod(acc, (cf_u32)per_base) != 0u) {
         return UNIT_NOT_WHOLE;
     }
     return ubig_to_i64(acc, out) ? UNIT_OK : UNIT_OVERFLOW;
@@ -1612,7 +1612,7 @@ static cf_bool unit_failed(int st, const char* not_whole, const char** reason) {
 static cf_bool unit_is_bare(const char* s, size_t n) {
     size_t i = 0;
 
-    if ((n > 0) && ((s[0] == '-') || (s[0] == '+'))) {
+    if ((n > 0u) && ((s[0] == '-') || (s[0] == '+'))) {
         i = 1;
     }
     if (i == n) {
@@ -1657,7 +1657,7 @@ cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i
         ((cf_u64)t->per_base > (cf_u64)0xFFFFFFFFu)) {
         return CF_FALSE;
     }
-    if (unit_is_bare(s, n)) {
+    if (unit_is_bare(s, n) != CF_FALSE) {
         if (!t->allow_bare) {
             return unit_refuse(reason, unit_why_needs_unit);
         }
@@ -1727,7 +1727,7 @@ cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out,
 }
 
 size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap) {
-    if ((buf != NULL) && (cap > 0)) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
     if ((u == NULL) || (u->format == NULL)) {
@@ -1744,14 +1744,14 @@ static size_t unit_put_num(char* tmp, size_t at, cf_u64 v) {
     char   digits[24];
     size_t k = 0;
 
-    if (v == 0) {
+    if (v == 0u) {
         digits[k++] = '0';
     }
-    while (v != 0) {
-        digits[k++] = (char)('0' + (int)(v % 10));
-        v /= 10;
+    while (v != 0u) {
+        digits[k++] = (char)('0' + (int)(v % 10u));
+        v /= 10u;
     }
-    while (k > 0) {
+    while (k > 0u) {
         tmp[at++] = digits[--k];
     }
     return at;
@@ -1765,7 +1765,7 @@ static size_t unit_put_str(char* tmp, size_t at, const char* s) {
 }
 
 static size_t unit_hand_over(const char* tmp, size_t len, char* buf, size_t cap) {
-    if ((buf == NULL) || (cap == 0) || ((len + 1) > cap)) {
+    if ((buf == NULL) || (cap == 0u) || ((len + 1u) > cap)) {
         return 0;
     }
     memcpy(buf, tmp, len);
@@ -1777,7 +1777,7 @@ static size_t unit_hand_over(const char* tmp, size_t len, char* buf, size_t cap)
 static size_t unit_put_negative(char* tmp, cf_i64 v) {
     tmp[0] = '-';
     /* -(v + 1) is representable for every negative v; the magnitude is one more. */
-    return unit_put_num(tmp, 1, (cf_u64)(-(v + 1)) + 1);
+    return unit_put_num(tmp, 1, (cf_u64)(-(v + 1)) + 1u);
 }
 
 /* ------------------------------------------------------------------ *
@@ -1891,7 +1891,7 @@ static cf_bool duration_iso(const cf_unit_options* o, cf_i64 per_base,
     cf_bool in_time = CF_FALSE;
     int     st;
 
-    if (n < 2) {
+    if (n < 2u) {
         return CF_FALSE;
     }
     ubig_zero(&acc);
@@ -1902,7 +1902,7 @@ static cf_bool duration_iso(const cf_unit_options* o, cf_i64 per_base,
         cf_bool  calendar;
 
         if (s[i] == 'T') {
-            if (in_time || ((i + 1) >= n)) {
+            if (in_time || ((i + 1u) >= n)) {
                 return CF_FALSE;
             }
             in_time = CF_TRUE;
@@ -1943,7 +1943,7 @@ static cf_bool duration_parse(const cf_unit* u, const char* s, size_t n, cf_i64*
     if (reason != NULL) {
         *reason = NULL;
     }
-    if ((u == NULL) || (s == NULL) || (out == NULL) || (n == 0) ||
+    if ((u == NULL) || (s == NULL) || (out == NULL) || (n == 0u) ||
         !duration_base(u->options.base, &per_base, &whole)) {
         return CF_FALSE;
     }
@@ -2000,7 +2000,7 @@ static size_t duration_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap)
     for (k = 0; k < (sizeof duration_parts / sizeof duration_parts[0]); ++k) {
         cf_u64 per = (cf_u64)duration_parts[k].per[base];
 
-        if ((per == 0) || (left < per)) {
+        if ((per == 0u) || (left < per)) {
             continue;
         }
         at = unit_put_num(tmp, at, left / per);
@@ -2047,7 +2047,7 @@ static cf_bool size_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     if (reason != NULL) {
         *reason = NULL;
     }
-    if ((u == NULL) || (s == NULL) || (out == NULL) || (n == 0)) {
+    if ((u == NULL) || (s == NULL) || (out == NULL) || (n == 0u)) {
         return CF_FALSE;
     }
     t.size       = sizeof t;

@@ -82,7 +82,7 @@ static void js_loc(const js_scan* s, const char* at, cf_loc* out) {
 }
 
 static cf_bool js_fail(js_scan* s, const char* at, int reason, const char* what) {
-    if (cfi_text_failed(&s->t)) {
+    if (cfi_text_failed(&s->t) != CF_FALSE) {
         return CF_FALSE; /* the feed's own error is why */
     }
     return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, s->t.tr.line,
@@ -218,7 +218,7 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
                 : cf_text_plain(s->t.p, (size_t)(s->t.end - s->t.p), quote);
         unsigned char c;
 
-        if (run != 0) {
+        if (run != 0u) {
             if (run >= (cap - n)) {
                 s->t.p += cap - n - 1u;
                 js_too_long(s);
@@ -317,7 +317,7 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
                         "u and four hexadecimal digits");
                 return (size_t)-1;
             }
-            s->t.p += 1 + r.used;
+            s->t.p += 1u + r.used;
             cp = r.cp;
             if ((r.kind != CF_ESC_CP) || !js5_is_id(cp, first)) {
                 js_fail(s, at, CF_REASON_ESCAPE,
@@ -326,7 +326,7 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
             }
         } else {
             size_t k = cf_text_utf8_decode(s->t.p, s->t.end, &cp);
-            if ((k == 0) || !js5_is_id(cp, first)) {
+            if ((k == 0u) || !js5_is_id(cp, first)) {
                 break;
             }
             s->t.p += k;
@@ -336,7 +336,7 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
         }
         first = CF_FALSE;
     }
-    if (first) {
+    if (first != CF_FALSE) {
         js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a member name");
         return (size_t)-1;
     }
@@ -357,7 +357,7 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
 
     if (!is_real) {
         cf_i64 i;
-        if (cf_text_to_i64(start, len, &i, NULL)) {
+        if (cf_text_to_i64(start, len, &i, NULL) != CF_FALSE) {
             cf_value_int(v, i);
             return CF_TRUE;
         }
@@ -515,14 +515,14 @@ static cf_bool js5_number(js_scan* s, cf_value* v, cf_bool* textual) {
         ++s->t.p;
     }
     left = (size_t)(s->t.end - s->t.p);
-    if (((left >= 8) && (memcmp(s->t.p, "Infinity", 8) == 0)) ||
-        ((left >= 3) && (memcmp(s->t.p, "NaN", 3) == 0))) {
+    if (((left >= 8u) && (memcmp(s->t.p, "Infinity", 8) == 0)) ||
+        ((left >= 3u) && (memcmp(s->t.p, "NaN", 3) == 0))) {
         s->t.p += (*s->t.p == 'I') ? 8 : 3;
         *textual = CF_TRUE;
         cf_value_text(v, start, (size_t)(s->t.p - start));
         return CF_TRUE;
     }
-    if ((left >= 2) && (s->t.p[0] == '0') &&
+    if ((left >= 2u) && (s->t.p[0] == '0') &&
         ((s->t.p[1] == 'x') || (s->t.p[1] == 'X'))) {
         s->t.p += 2;
         return js5_hex(s, start, neg, v);
@@ -586,7 +586,7 @@ static cf_bool js_string_ends(const char* p, size_t n, size_t* i, unsigned* stat
     const char quote = ((*state & JS_IN_SINGLE) != 0u) ? '\'' : '"';
     size_t     k     = *i;
 
-    if ((n != 0) && ((*state & JS_IN_BODY) == 0u)) {
+    if ((n != 0u) && ((*state & JS_IN_BODY) == 0u)) {
         *state |= (unsigned)JS_IN_BODY;
         ++k;
     }
@@ -639,10 +639,10 @@ static cf_bool js_word_ends(const char* p, size_t n, size_t* i, unsigned* state)
             cf_u32       cp = 0;
             const size_t k  = cf_text_utf8_decode(p + *i, p + n, &cp);
 
-            if (k == 0) {
+            if (k == 0u) {
                 return CF_FALSE;
             }
-            if (cf_text_is_ecma_space(cp)) {
+            if (cf_text_is_ecma_space(cp) != CF_FALSE) {
                 return CF_TRUE;
             }
             *i += k - 1u;
@@ -804,7 +804,7 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
                         &done)) {
             return CF_FALSE;
         }
-        if (done) {
+        if (done != CF_FALSE) {
             break;
         }
         lies = js_name_lies(s, &klen);
@@ -857,7 +857,7 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
                         &done)) {
             return CF_FALSE;
         }
-        if (done) {
+        if (done != CF_FALSE) {
             break;
         }
         if (!js_value(s, NULL, 0)) {
@@ -952,7 +952,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
         /* Measuring counted the lines a continuation holds: count again. */
         s->t.p  = start;
         s->t.tr = saved;
-        if (js_string(s, text, n + 1) == (size_t)-1) {
+        if (js_string(s, text, n + 1u) == (size_t)-1) {
             return CF_FALSE;
         }
     }
@@ -986,7 +986,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         return js_text(s, name, nlen, &at);
 
     case 't':
-        if (((size_t)(s->t.end - s->t.p) < 4) || (memcmp(s->t.p, "true", 4) != 0)) {
+        if (((size_t)(s->t.end - s->t.p) < 4u) || (memcmp(s->t.p, "true", 4) != 0)) {
             return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
         }
         s->t.p += 4;
@@ -994,7 +994,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         break;
 
     case 'f':
-        if (((size_t)(s->t.end - s->t.p) < 5) || (memcmp(s->t.p, "false", 5) != 0)) {
+        if (((size_t)(s->t.end - s->t.p) < 5u) || (memcmp(s->t.p, "false", 5) != 0)) {
             return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
         }
         s->t.p += 5;
@@ -1002,7 +1002,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         break;
 
     case 'n':
-        if (((size_t)(s->t.end - s->t.p) < 4) || (memcmp(s->t.p, "null", 4) != 0)) {
+        if (((size_t)(s->t.end - s->t.p) < 4u) || (memcmp(s->t.p, "null", 4) != 0)) {
             return js_fail(s, start, CF_REASON_SYNTAX, "expected a value");
         }
         s->t.p += 4;
@@ -1235,7 +1235,7 @@ static cf_bool js_lazy_string(js_scan* s) {
         if (s->t.p >= s->t.end) {
             return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "escape at end of input");
         }
-        if (s->json5) {
+        if (s->json5 != CF_FALSE) {
             cf_text_esc r;
 
             cf_text_esc_decode(&js5_family, s->t.p, s->t.end, &r);
@@ -1343,7 +1343,7 @@ static cf_bool js_lazy_walk(js_scan* s, cfi_lazy_index* ix, const char* stop) {
                             &done)) {
                 return CF_FALSE;
             }
-            if (done) {
+            if (done != CF_FALSE) {
                 cfi_lazy_close(ix);
                 --depth;
                 first = CF_FALSE;
@@ -1400,7 +1400,7 @@ cf_bool cfi_json_lazy_named(const cf_blob* in, cf_bool json5, size_t at,
     cf_bool     quoted = ((*p == '"') || (*p == '\'')) ? CF_TRUE : CF_FALSE;
     const char  quote  = *p;
 
-    if (quoted) {
+    if (quoted != CF_FALSE) {
         ++p;
         if ((n != 0u) && (*p != *name) && (*p != '\\')) {
             return CF_FALSE; /* most names */
@@ -1413,7 +1413,7 @@ cf_bool cfi_json_lazy_named(const cf_blob* in, cf_bool json5, size_t at,
         char   e[8];
         size_t k = 0;
 
-        if (quoted) {
+        if (quoted != CF_FALSE) {
             if (*s.t.p == quote) {
                 break;
             }
@@ -1500,7 +1500,7 @@ cf_bool cfi_json_lazy_value(const cf_blob* in, cf_bool json5, size_t at,
 
     js_lazy_scan(&s, in, json5, NULL);
     s.t.p = in->p + at;
-    if (js_lazy_read(&s, in_table, ar, v, &sink)) {
+    if (js_lazy_read(&s, in_table, ar, v, &sink) != CF_FALSE) {
         return CF_TRUE;
     }
     /* Again, from the document's start, for the line. */

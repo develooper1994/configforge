@@ -96,7 +96,7 @@ size_t cf_codec_select(unsigned all_of, unsigned none_of, const cf_codec** out,
 
     for (i = 0; cf_codecs[i] != NULL; ++i) {
         unsigned caps = cf_codecs[i]->caps;
-        if (((caps & all_of) != all_of) || ((caps & none_of) != 0)) {
+        if (((caps & all_of) != all_of) || ((caps & none_of) != 0u)) {
             continue;
         }
         if ((out != NULL) && (n < cap)) {
@@ -125,35 +125,36 @@ size_t cf_codec_kind(const cf_codec* c, char* buf, size_t cap) {
     size_t      len = 0;
 
     if (c == NULL) {
-        if ((buf != NULL) && (cap > 0)) {
+        if ((buf != NULL) && (cap > 0u)) {
             buf[0] = '\0';
         }
         return 0;
     }
-    if ((c->caps & CF_CODEC_ARRAYS) != 0) {
+    if ((c->caps & CF_CODEC_ARRAYS) != 0u) {
         arrays = "arrays";
-    } else if ((c->caps & CF_CODEC_SCALAR_ARRAYS) != 0) {
+    } else if ((c->caps & CF_CODEC_SCALAR_ARRAYS) != 0u) {
         arrays = "arrays of values";
     } else {
         arrays = "no arrays";
     }
-    if ((c->caps & CF_CODEC_READ) != 0) {
-        io = ((c->caps & CF_CODEC_WRITE) != 0) ? "read and written" : "read";
+    if ((c->caps & CF_CODEC_READ) != 0u) {
+        io = ((c->caps & CF_CODEC_WRITE) != 0u) ? "read and written" : "read";
     } else {
-        io = ((c->caps & CF_CODEC_WRITE) != 0) ? "written" : "neither read nor written";
+        io =
+            ((c->caps & CF_CODEC_WRITE) != 0u) ? "written" : "neither read nor written";
     }
-    kind_add(buf, cap, &len, ((c->caps & CF_CODEC_BINARY) != 0) ? "binary" : "text");
+    kind_add(buf, cap, &len, ((c->caps & CF_CODEC_BINARY) != 0u) ? "binary" : "text");
     kind_add(buf, cap, &len,
-             ((c->caps & CF_CODEC_SCHEMA) != 0) ? ", schema-bound"
-                                                : ", self-describing");
+             ((c->caps & CF_CODEC_SCHEMA) != 0u) ? ", schema-bound"
+                                                 : ", self-describing");
     kind_add(buf, cap, &len,
-             ((c->caps & CF_CODEC_TYPED) != 0) ? ", typed" : ", untyped");
+             ((c->caps & CF_CODEC_TYPED) != 0u) ? ", typed" : ", untyped");
     kind_add(buf, cap, &len, ", ");
     kind_add(buf, cap, &len, arrays);
     kind_add(buf, cap, &len, ", ");
     kind_add(buf, cap, &len, io);
-    if ((buf != NULL) && (cap > 0)) {
-        buf[(len < cap) ? len : (cap - 1)] = '\0';
+    if ((buf != NULL) && (cap > 0u)) {
+        buf[(len < cap) ? len : (cap - 1u)] = '\0';
     }
     return len;
 }
@@ -226,7 +227,7 @@ const cf_codec* cf_codec_by_path(const char* path) {
         return NULL;
     }
     for (i = 0; cf_codecs[i] != NULL; ++i) {
-        if (ext_matches(cf_codecs[i]->extensions, ext)) {
+        if (ext_matches(cf_codecs[i]->extensions, ext) != CF_FALSE) {
             return cf_codecs[i];
         }
     }
@@ -269,7 +270,8 @@ static cf_bool codec_has_self(const cf_codec* c) {
 }
 
 cf_bool cf_codec_can_read(const cf_codec* c) {
-    if ((c == NULL) || (c->size < CODEC_SIZE_1_0) || ((c->caps & CF_CODEC_READ) == 0)) {
+    if ((c == NULL) || (c->size < CODEC_SIZE_1_0) ||
+        ((c->caps & CF_CODEC_READ) == 0u)) {
         return CF_FALSE;
     }
     return ((c->decode != NULL) || codec_has_self(c)) ? CF_TRUE : CF_FALSE;
@@ -278,7 +280,7 @@ cf_bool cf_codec_can_read(const cf_codec* c) {
 cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
                              const cf_doc_sink* out, cf_error* err) {
     if ((c != NULL) && (c->size >= CODEC_SIZE_1_0)) {
-        if (codec_has_self(c)) {
+        if (codec_has_self(c) != CF_FALSE) {
             return c->decode_self(c, in, out, err);
         }
         if (c->decode != NULL) {
@@ -296,7 +298,7 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
        its own encoding, and a binary format checks its text strings as it
        reads them. */
     if ((c != NULL) && (in != NULL) && (c->size >= CODEC_SIZE_1_0) &&
-        ((c->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) == 0) &&
+        ((c->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) == 0u) &&
         !cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
@@ -373,7 +375,7 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
     }
     name = (in->name != NULL) ? in->name : "<feed>";
     if ((c != NULL) && (c->size >= CODEC_SIZE_1_0) &&
-        ((c->caps & CF_CODEC_READ) != 0) && codec_has_stream(c)) {
+        ((c->caps & CF_CODEC_READ) != 0u) && codec_has_stream(c)) {
         return c->decode_stream(c, in, out, err);
     }
     if (!cf_codec_can_read(c)) {
@@ -408,7 +410,7 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
                                 "room for",
                                 name);
         }
-        if (got == 0) {
+        if (got == 0u) {
             break;
         }
         len += got;
@@ -464,7 +466,7 @@ static const cf_format_info cf_formats[] = {
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL | CF_REFUSES_NULL,
      READS_STREAM, (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
     /* XML: the leaf is an element too, so one table fewer than the others */
-    {"xml", ".xml", "CF_WITH_XML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1},
+    {"xml", ".xml", "CF_WITH_XML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1u},
     {"yaml", ".yaml;.yml", "CF_WITH_YAML",
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
@@ -497,7 +499,7 @@ const char* cf_format_of_path(const char* path) {
         return NULL;
     }
     for (i = 0; cf_formats[i].format != NULL; ++i) {
-        if (ext_matches(cf_formats[i].extensions, ext)) {
+        if (ext_matches(cf_formats[i].extensions, ext) != CF_FALSE) {
             return cf_formats[i].format;
         }
     }
@@ -617,7 +619,7 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
     if ((out == NULL) || !cfi_doc_sink_has_work(out)) {
         return CF_FALSE;
     }
-    more = (*cap > ((size_t)-1 / 2)) ? need : (*cap * 2u);
+    more = (*cap > ((size_t)-1 / 2u)) ? need : (*cap * 2u);
     if (more < need) {
         more = need;
     }
@@ -625,7 +627,7 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
     if (block == NULL) {
         return CF_FALSE;
     }
-    if (keep > 0) {
+    if (keep > 0u) {
         memcpy(block, *buf, keep);
     }
     *buf = block;

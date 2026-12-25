@@ -105,7 +105,7 @@ void cfi_misread_record(cf_misread_log* log, const char* key, size_t keylen,
     if (cf_ref_get(&log->next) >= CF_MISREAD_SLOTS) {
         return;
     }
-    i = (size_t)cf_ref_inc(&log->next) - 1;
+    i = (size_t)cf_ref_inc(&log->next) - 1u;
     if (i >= CF_MISREAD_SLOTS) {
         return;
     }

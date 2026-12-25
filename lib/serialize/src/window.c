@@ -51,7 +51,7 @@ static size_t utf8_len(unsigned char b) {
 static cf_bool utf8_could_finish(const unsigned char* p, size_t k) {
     size_t i;
 
-    if ((k == 0) || (utf8_len(p[0]) <= k)) {
+    if ((k == 0u) || (utf8_len(p[0]) <= k)) {
         return CF_FALSE;
     }
     for (i = 1; i < k; ++i) {
@@ -59,7 +59,7 @@ static cf_bool utf8_could_finish(const unsigned char* p, size_t k) {
             return CF_FALSE;
         }
     }
-    if (k >= 2) {
+    if (k >= 2u) {
         if (((p[0] == 0xE0u) && (p[1] < 0xA0u)) ||
             ((p[0] == 0xEDu) && (p[1] > 0x9Fu)) ||
             ((p[0] == 0xF0u) && (p[1] < 0x90u)) ||
@@ -136,7 +136,7 @@ void cfi_window_open(cfi_window* w, cf_feed* feed, char* buf, size_t cap,
     w->base_line       = 1;
     w->line_start      = 0;
     w->base_line_start = 0;
-    if ((feed == NULL) || (feed->read == NULL) || (buf == NULL) || (cap == 0)) {
+    if ((feed == NULL) || (feed->read == NULL) || (buf == NULL) || (cap == 0u)) {
         w->failed = CF_TRUE;
         (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                            "a read window needs a feed and a buffer");
@@ -165,7 +165,7 @@ static void window_make_room(cfi_window* w, size_t want) {
     if (drop > w->pos) {
         drop = w->pos;
     }
-    if (drop == 0) {
+    if (drop == 0u) {
         return;
     }
     for (i = 0; i < drop; ++i) {
@@ -190,7 +190,7 @@ size_t cfi_window_peek(cfi_window* w, const char** p, size_t want) {
 
         window_make_room(w, want);
         room = w->cap - w->end;
-        if (room == 0) {
+        if (room == 0u) {
             break; /* all of it ahead and not yet whole: no more fits */
         }
         got = w->feed->read(w->feed->ctx, w->buf + w->end, room, w->err);
@@ -206,7 +206,7 @@ size_t cfi_window_peek(cfi_window* w, const char** p, size_t want) {
                                (w->feed->name != NULL) ? w->feed->name : "");
             break;
         }
-        if (got == 0) {
+        if (got == 0u) {
             w->eof = CF_TRUE;
         }
         w->end += got;
@@ -463,7 +463,7 @@ static cf_bool text_gather(cfi_text* t, const cf_doc_sink* out, cfi_text_ends en
         }
         left = got - i;
         have += cfi_window_gather(t->w, out, &t->item, have, (cf_u64)i, &full);
-        if (full) {
+        if (full != CF_FALSE) {
             return cf_error_set(err, CF_E_MEMORY, NULL, t->w->feed->name,
                                 "no room for a value longer than the read window "
                                 "(%zu bytes so far)",
@@ -517,14 +517,14 @@ static int text_skip_comment(cfi_text* t, unsigned rule) {
             }
         }
         n = cf_text_break(rule, t->p, t->end);
-        if (!block && (n != 0)) {
+        if (!block && (n != 0u)) {
             return CF_SKIP_OK;
         }
         if (block && (*t->p == '*') && ((t->end - t->p) >= 2) && (t->p[1] == '/')) {
             t->p += 2;
             return CF_SKIP_OK;
         }
-        if (n != 0) {
+        if (n != 0u) {
             t->p += n;
             cf_text_track_line(&t->tr, t->p);
         } else {
@@ -539,7 +539,7 @@ int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy) {
         const char* to  = t->end;
         int         result;
 
-        if (cfi_text_short(t)) {
+        if (cfi_text_short(t) != CF_FALSE) {
             cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);
             to = t->end;
         }

@@ -104,15 +104,15 @@ static char* trial_reserve_text(void* ctx, size_t n) {
     trial* t = (trial*)ctx;
 
     if (n > t->text_cap) {
-        size_t cap = (t->text_cap == 0) ? 256 : t->text_cap;
+        size_t cap = (t->text_cap == 0u) ? 256 : t->text_cap;
         char*  text;
 
         while (cap < n) {
-            if (cap > ((size_t)-1 / 2)) {
+            if (cap > ((size_t)-1 / 2u)) {
                 cap = n;
                 break;
             }
-            cap *= 2;
+            cap *= 2u;
         }
         text = (t->ar != NULL) ? (char*)cf_arena_alloc(t->ar, cap) : NULL;
         if (text == NULL) {
@@ -150,7 +150,7 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
     sink.ctx          = &t;
     sink.reserve_text = trial_reserve_text;
     sink.reserve_work = trial_reserve_work;
-    if (!cfi_codec_decode_raw(c, in, &sink, &err) || (t.keyed == 0)) {
+    if (!cfi_codec_decode_raw(c, in, &sink, &err) || (t.keyed == 0u)) {
         return CF_FALSE;
     }
     *h1 = t.h1;
@@ -176,14 +176,14 @@ static int look_at(const char* p, size_t n) {
     /* A CBOR map's first byte, A0 to BB or BF, is a UTF-8 continuation
        byte, and D9 is never followed by D9, so no text begins so (D-91);
        asked before the byte order mark and the blanks, which are text's. */
-    if (n >= 1) {
+    if (n >= 1u) {
         unsigned char b = (unsigned char)p[0];
-        if (((b >= 0xA0) && (b <= 0xBB)) || (b == 0xBF)) {
+        if (((b >= 0xA0u) && (b <= 0xBBu)) || (b == 0xBFu)) {
             return 4;
         }
     }
-    if ((n >= 3) && ((unsigned char)p[0] == 0xD9) && ((unsigned char)p[1] == 0xD9) &&
-        ((unsigned char)p[2] == 0xF7)) {
+    if ((n >= 3u) && ((unsigned char)p[0] == 0xD9u) && ((unsigned char)p[1] == 0xD9u) &&
+        ((unsigned char)p[2] == 0xF7u)) {
         return 4;
     }
     /* Smile's header, whose flags are a control byte: YAML's ":)" has text there. */
@@ -205,8 +205,8 @@ static int look_at(const char* p, size_t n) {
     if ((n >= 4u) && (memcmp(p, "Obj\1", 4u) == 0)) {
         return 8;
     }
-    if ((n >= 3) && ((unsigned char)p[0] == 0xEF) && ((unsigned char)p[1] == 0xBB) &&
-        ((unsigned char)p[2] == 0xBF)) {
+    if ((n >= 3u) && ((unsigned char)p[0] == 0xEFu) && ((unsigned char)p[1] == 0xBBu) &&
+        ((unsigned char)p[2] == 0xBFu)) {
         i = 3;
     }
     for (;;) {
@@ -286,7 +286,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
         if (c == NULL) {
             c = cf_codec_by_path(name);
         }
-        if (cf_codec_can_read(c)) {
+        if (cf_codec_can_read(c) != CF_FALSE) {
             d->how = CF_DETECT_EXTENSION;
             return c;
         }
@@ -294,7 +294,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
 
     /* The content: the builder's own, then the built-in ones as the first
        bytes order them. Properties never, and so not listed. */
-    if ((in->p == NULL) || (in->n == 0)) {
+    if ((in->p == NULL) || (in->n == 0u)) {
         return NULL;
     }
     if (ar == NULL) {
@@ -314,7 +314,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     /* A codec of the builder's own that is named only (D-92) is not
        guessed at: a layout reads bytes nothing else would refuse. */
     for (i = 0; (own != NULL) && (i < nown); ++i) {
-        if (cf_codec_can_read(own[i]) && ((own[i]->caps & CF_CODEC_NAMED_ONLY) == 0)) {
+        if (cf_codec_can_read(own[i]) && ((own[i]->caps & CF_CODEC_NAMED_ONLY) == 0u)) {
             order[n++] = own[i];
         }
     }
@@ -322,7 +322,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     look = look_at(in->p, in->n);
     for (i = 0; i < CF_DETECT_LOOK_FORMATS; ++i) {
         const cf_codec* c = cf_codec_by_name(look_orders[look][i]);
-        if (cf_codec_can_read(c)) {
+        if (cf_codec_can_read(c) != CF_FALSE) {
             order[n++] = c;
         }
     }
@@ -468,7 +468,7 @@ static const cf_codec* run_file_inspection(const char* path, const char* format,
         (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to inspect the file");
         return NULL;
     }
-    if (cf_blob_file(&blob, scratch, path, err)) {
+    if (cf_blob_file(&blob, scratch, path, err) != CF_FALSE) {
         codec = inspect_blob(&blob, path, format, scratch, how, err);
         if ((codec != NULL) && validate &&
             !cf_codec_check(codec, &blob, scratch, err)) {
