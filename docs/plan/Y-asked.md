@@ -193,7 +193,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (f976068d)
 * **decided**:
   * D-295: an argument is a call after the definition, as its order matters and definitions have none. `cf_lex_cli` is as it was.
 * **files**: `lib/config/src/sources/entry.c`, `lib/config/src/sources/cli.c`, `lib/config/src/core/define.c`, `lib/config/src/core/fields.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/`, `tools/gen/`, `bindings/`; last the pages.
