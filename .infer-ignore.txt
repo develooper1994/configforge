@@ -101,14 +101,6 @@ BUFFER_OVERRUN_L2 lib/base/src/value.c cf_value_to_text
 # takes "sha256" for the name (Size: 7).
 BUFFER_OVERRUN_L2 lib/config/src/core/define.c cfi_defset_fingerprint_store
 
-# cbor_lazy_scan clears the scan with memset up to its member `where`, which
-# `placed` = 0 marks as empty; Infer does not follow a memset of a part of a
-# struct and takes every member after it for unset.
-PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_index
-PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_name
-PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_named
-PULSE_UNINITIALIZED_VALUE lib/serialize/src/cbor.c cfi_cbor_lazy_value
-
 # The feed owns the file: cfi_feed_close closes what cfi_feed_open opened.
 PULSE_RESOURCE_LEAK lib/serialize/src/blob.c cfi_feed_open
 
