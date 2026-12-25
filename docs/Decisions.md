@@ -325,6 +325,7 @@ gets reopened every six months.
 | [D-303](decisions/D-303.md) | A table has a text, and a key may be hidden | adds to D-296 | Built: [Y-82](plan/Done.md) |
 | [D-304](decisions/D-304.md) | A null where the contract allows one says nothing | adds to D-289 and D-297 | Built: [Y-83](plan/Done.md) |
 | [D-305](decisions/D-305.md) | Relations within each table of a list or a map | adds to D-211, D-289 and D-290 | Built: [Y-84](plan/Done.md) |
+| [D-306](decisions/D-306.md) | XML is read by the library itself | changes how D-23 is built | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

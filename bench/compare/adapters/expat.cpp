@@ -2,8 +2,7 @@
 // structure ConfigForge reports (D-23) is rebuilt from the events: the root's
 // name is not a key; an element with only text is a value, trimmed; a run of
 // elements of one name is an array, its elements without names; attributes are
-// not in the documents. ConfigForge's XML reader is expat with the layer's own
-// handlers on top, so this row is the floor of that one.
+// not in the documents.
 #include "touch.h"
 
 #include <expat.h>

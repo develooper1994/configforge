@@ -26,8 +26,8 @@
         "kdl",
         "plist"
       ],
-      "settings": "cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), XML through expat (D-23).",
-      "notes": "The root container, and YAML's empty second one, are not counted. XML's line is expat's plus what the layer costs: the page says overhead of the layer, not behind. The size rows use the default build; the `minimal` row waits for CF_PROFILE (A-11).",
+      "settings": "cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306).",
+      "notes": "The root container, and YAML's empty second one, are not counted. The size rows use the default build; the `minimal` row waits for CF_PROFILE (A-11).",
       "refuses": [],
       "touch_exempt": []
     },
@@ -201,8 +201,8 @@
       "formats": [
         "xml"
       ],
-      "settings": "XML_Parse in one call, handlers for start, end and character data; ConfigForge's mapping (D-23) rebuilt from the events. The system's libexpat1-dev, the one ConfigForge's XML reader links too: the two rows run one library.",
-      "notes": "ConfigForge's XML reader is expat with the layer's own handlers and flattening on top, so its line is expat's plus what the layer costs. It cannot be a win.",
+      "settings": "XML_Parse in one call, handlers for start, end and character data; ConfigForge's mapping (D-23) rebuilt from the events. The system's libexpat1-dev.",
+      "notes": "Until 2.9 ConfigForge read XML through it.",
       "refuses": [],
       "touch_exempt": []
     },
