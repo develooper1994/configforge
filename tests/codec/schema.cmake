@@ -99,6 +99,28 @@ kind(flatbuffers flatbuffers app.All "${FLATBUFFERS}" CF_WITH_FLATBUFFERS)
 kind(capnp capnp All "${CAPNP}" CF_WITH_CAPNP)
 kind(capnp-packed capnp All "${CAPNP}" CF_WITH_CAPNP)
 
+# Extensions, when they are asked for, and by the one format that has them (X-29).
+if(PROTOBUF)
+  set(d protobuf-ext.doc.bin)
+  set(by --schema protobuf-ext.schema.bin --message t.ext.Top --as protobuf)
+  try(1 "^${d}: ${d}, byte [0-9]+: a field numbered 1[0-9]+, which the message 'Old' does" -
+      check ${d} ${by})
+  try(0 "^${d}: ok\n${d}: ok\n$" "^$" check --extensions ${d} ${by} ${d})
+  try(0 "\tone.\\[t.ext.trace\\]\ttext\t\"a\"\n" "^$" dump ${d} ${by} --extensions)
+  try(0 "\\[t.ext.trace\\]" "^$" textconv ${d} --extensions ${by})
+  if(EMIT AND JSON)
+    try(0 "\"\\[t.other.trace\\]\":-1" - convert ${d} ${by} --to json --compact
+        --extensions)
+    set(it "/one/[t.ext.trace]")
+    try(0 "\\[t.ext.trace\\]\": \"b\"" - patch ${d} ${by} --to json --extensions --set
+        ${it}=b)
+    try(0 - - split ${d} ${by} --extensions --part ${it}=ext.json --rest rest.json)
+  endif()
+  if(EDIT)
+    try(0 "^g\n$" "^$" get ${d} one.host ${by} --extensions)
+  endif()
+endif()
+
 # A compressed document is unpacked first; the schema is taken as it is.
 if(PROTOBUF AND COMPRESS AND (ZLIB OR INFLATE))
   set(by --message t.All --as protobuf)
@@ -137,6 +159,8 @@ foreach(
   try(2 "^$" "${re}" ${command} ${s} ${a})
   try(2 "^$" "${re}" ${command} ${m} ${a})
   try(2 "^$" "${re}" ${command} ${a} --unknown skip)
+  try(2 "^$" "${re}" ${command} ${a} --extensions)
+  try(2 "^$" "${re}" ${command} ${s} ${m} --as capnp --extensions)
   try(2 "^$" "${re}" ${command} ${s} ${s} ${m} ${a})
   try(2 "^$" "${re}" ${command} ${s} ${m} ${m} ${a})
   try(2 "^$" "${re}" ${command} ${s} ${m} ${a} --unknown skip --unknown skip)

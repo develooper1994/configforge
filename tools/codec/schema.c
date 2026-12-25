@@ -1,6 +1,7 @@
 /*
- * schema.c - a document read by its compiled schema: --schema, --message and
- * --unknown, and what --as means beside them (X-27, D-275).
+ * schema.c - a document read by its compiled schema: --schema, --message,
+ * --unknown and --extensions, and what --as means beside them (X-27, D-275; X-29,
+ * D-282).
  */
 
 #include "codec.h"
@@ -21,6 +22,14 @@ static const sc_kind sc_kinds[] = {{"protobuf", CF_SCHEMA_PROTOBUF},
                                    {"flatbuffers", CF_SCHEMA_FLATBUFFERS},
                                    {"capnp", CF_SCHEMA_CAPNP},
                                    {"capnp-packed", CF_SCHEMA_CAPNP_PACKED}};
+
+cf_bool codec_schema_flag(codec_schema* s, const char* arg) {
+    if (strcmp(arg, "--extensions") != 0) {
+        return CF_FALSE;
+    }
+    s->extensions = CF_TRUE;
+    return CF_TRUE;
+}
 
 int codec_schema_option(codec_schema* s, const char* arg, const char* next) {
     const char** slot;
@@ -50,8 +59,11 @@ int codec_schema_option(codec_schema* s, const char* arg, const char* next) {
 }
 
 cf_bool codec_schema_whole(const codec_schema* s, const char* as) {
+    if (s->extensions && (as == NULL || strcmp(as, "protobuf") != 0)) {
+        return CF_FALSE;
+    }
     if (s->path == NULL) {
-        return (s->message == NULL && s->unknown == NULL) ? CF_TRUE : CF_FALSE;
+        return (!s->extensions && s->message == NULL && s->unknown == NULL) ? CF_TRUE : CF_FALSE;
     }
     return (s->message != NULL && as != NULL) ? CF_TRUE : CF_FALSE;
 }
@@ -87,6 +99,9 @@ int codec_schema_open(codec_schema* s, const char* as, cf_arena* ar,
     s->by.message = s->message;
     if (s->unknown != NULL && strcmp(s->unknown, "skip") == 0) {
         s->by.unknown = CF_SCHEMA_UNKNOWN_SKIP;
+    }
+    if (s->extensions) {
+        s->by.extend = CF_SCHEMA_EXTEND_READ;
     }
     if (!cf_schema_codec(&s->codec, &s->by, &err)) {
         fputs("codec: ", stderr);

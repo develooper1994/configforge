@@ -96,7 +96,7 @@ static cf_bool pt_flag(const char* arg, pt_args* a) {
     } else if (strcmp(arg, "--dry-run") == 0) {
         a->dry_run = CF_TRUE;
     } else {
-        return CF_FALSE;
+        return codec_schema_flag(&a->by, arg);
     }
     return CF_TRUE;
 }

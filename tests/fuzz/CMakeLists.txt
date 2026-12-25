@@ -194,6 +194,10 @@ foreach(reader ${readers})
     set(seeds
         seed_protobuf_0,seed_protobuf_1,seed_protobuf_2,seed_protobuf_3,seed_protobuf_4
     )
+    set(seeds ${seeds},seed_protobuf_ext)
+  endif()
+  if(reader STREQUAL "protobuf_set")
+    set(seeds seed_protobuf_set,seed_protobuf_ext_set)
   endif()
   if(reader STREQUAL "thrift")
     # X-23: what Apache's library wrote (thrift_vectors.h).

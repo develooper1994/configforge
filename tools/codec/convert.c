@@ -62,6 +62,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
         } else if (!same && em_option(&a->em, ar, argv[i],
                                       (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
             ++i;
+        } else if (!same && codec_schema_flag(&a->by, argv[i])) {
+            continue;
         } else if (!same &&
                    codec_schema_option(&a->by, argv[i],
                                        (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {

@@ -2552,14 +2552,14 @@
 - struct cf_tlv_layout 787-807
 - #define CF_TLV_LAYOUT_INIT 809
 - #define cf_tlv_codec 828
-- struct cf_codec_schema 864-874
-- #define CF_CODEC_SCHEMA_INIT 876
-- #define cf_schema_codec 892
-- struct cf_compose 896-905
-- #define CF_COMPOSE_INIT 907
-- #define cf_codec_compose 919
-- enum cf_detect_how 938-944
-- struct cf_detect 949-953
+- struct cf_codec_schema 870-881
+- #define CF_CODEC_SCHEMA_INIT 883
+- #define cf_schema_codec 900
+- struct cf_compose 904-913
+- #define CF_COMPOSE_INIT 915
+- #define cf_codec_compose 927
+- enum cf_detect_how 946-952
+- struct cf_detect 957-961
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3628,87 +3628,100 @@
 - pb_same 248-251
 - pb_text 253-259
 - pb_named 263-275
-- struct pb_def 282-291
-- struct pb_level 295-300
-- typedef pb_scan 304
-- struct pb_walk 306-316
-- pb_hash_in 319-321
-- pb_meets 324-339
-- pb_define 346-390
-- pb_file 393-407
-- pb_index 411-470
-- cfi_protobuf_check 472-476
-- struct pb_field 482-493
-- struct pb_symbol 495-498
-- struct pb_type 500-507
-- struct pb_oneof 509-512
-- struct pb_item 519-524
-- struct pb_have 527-531
-- enum pb_state 533-547
-- struct pb_scan 549-586
-- pb_slots 590-609
-- pb_keep 611-622
-- pb_senseless 625-628
-- pb_called 631-656
-- pb_table 659-675
-- pb_names 678-694
-- pb_refer 697-730
-- pb_legacy 734-752
-- pb_typed 755-760
-- pb_field_of 763-833
-- pb_choices 836-851
-- pb_sorted 854-883
-- pb_apart 887-912
-- pb_is_entry 915-926
-- pb_load_message 928-991
-- pb_narrow 994-1002
-- pb_symbol_of 1005-1042
-- pb_ranked 1045-1074
-- pb_load_enum 1076-1102
-- pb_load 1105-1121
-- pb_fail 1127-1129
-- pb_wire 1132-1139
-- pb_integer 1142-1181
-- pb_string 1184-1187
-- pb_enum 1190-1209
-- pb_boolean 1211-1217
-- pb_emit 1220-1268
-- pb_find 1276-1303
-- pb_message_kind 1305-1307
-- pb_fits 1311-1318
-- pb_has 1321-1352
-- pb_unknown 1354-1363
-- pb_join 1366-1399
-- pb_missing 1402-1413
-- pb_gather 1417-1455
-- pb_mute_scalar 1459-1468
-- pb_mute_begin 1470-1475
-- pb_mute_end 1477-1480
-- pb_mute 1483-1499
-- pb_push 1502-1523
-- pb_enter 1527-1541
-- pb_raw_key 1544-1560
-- struct pb_keyed 1563-1567
-- pb_key_order 1571-1578
-- pb_key_merge 1582-1614
-- pb_latest 1620-1661
-- pb_give 1664-1691
-- pb_element 1694-1734
-- pb_key 1737-1764
-- pb_entry 1768-1829
-- pb_step 1832-1867
-- cfi_protobuf_decode 1869-1909
+- struct pb_def 282-292
+- struct pb_ext 295-300
+- struct pb_level 304-309
+- typedef pb_scan 313
+- struct pb_walk 315-325
+- pb_hash_in 328-330
+- pb_meets 333-348
+- pb_define 357-402
+- pb_file 405-419
+- pb_index 423-487
+- cfi_protobuf_check 489-493
+- struct pb_field 499-510
+- struct pb_symbol 512-515
+- struct pb_type 517-524
+- struct pb_oneof 526-529
+- struct pb_item 536-541
+- struct pb_have 544-548
+- enum pb_state 550-564
+- struct pb_scan 566-609
+- pb_slots 613-632
+- pb_keep 634-645
+- pb_extend 647-662
+- pb_senseless 665-668
+- pb_called 671-696
+- pb_table 699-715
+- pb_names 718-734
+- pb_defined 737-749
+- pb_extended 753-773
+- pb_refer 776-798
+- pb_legacy 802-820
+- pb_typed 823-828
+- pb_field_of 831-901
+- pb_choices 904-919
+- pb_sorted 922-951
+- pb_apart 955-980
+- pb_option 983-994
+- pb_range 1001-1034
+- pb_opened 1038-1062
+- pb_open_to 1064-1078
+- pb_bracketed 1086-1107
+- pb_before 1110-1116
+- pb_bracket 1120-1137
+- pb_load_extensions 1140-1182
+- pb_load_message 1184-1264
+- pb_narrow 1267-1275
+- pb_symbol_of 1278-1315
+- pb_ranked 1318-1347
+- pb_load_enum 1349-1375
+- pb_load 1378-1395
+- pb_fail 1401-1403
+- pb_wire 1406-1413
+- pb_integer 1416-1455
+- pb_string 1458-1461
+- pb_enum 1464-1483
+- pb_boolean 1485-1491
+- pb_emit 1494-1542
+- pb_find 1550-1577
+- pb_message_kind 1579-1581
+- pb_fits 1585-1592
+- pb_has 1595-1626
+- pb_unknown 1628-1637
+- pb_join 1640-1673
+- pb_missing 1676-1687
+- pb_gather 1691-1729
+- pb_mute_scalar 1733-1742
+- pb_mute_begin 1744-1749
+- pb_mute_end 1751-1754
+- pb_mute 1757-1773
+- pb_push 1776-1797
+- pb_enter 1801-1815
+- pb_raw_key 1818-1834
+- struct pb_keyed 1837-1841
+- pb_key_order 1845-1852
+- pb_key_merge 1856-1888
+- pb_latest 1894-1935
+- pb_give 1938-1965
+- pb_element 1968-2008
+- pb_key 2011-2038
+- pb_entry 2042-2103
+- pb_step 2106-2141
+- cfi_protobuf_decode 2143-2183
 `lib/serialize/src/schema_codec.c`
 - cfi_schema_bad 22-30
-- cfi_schema_hash 32-41
-- cfi_schema_room 43-73
-- cfi_schema_again 75-79
-- cfi_schema_merge 81-112
-- typedef sc_decode 119
-- sc_reader 123-178
-- cf_schema_codec_sized 180-228
+- cfi_schema_extends 32-37
+- cfi_schema_hash 39-48
+- cfi_schema_room 50-80
+- cfi_schema_again 82-86
+- cfi_schema_merge 88-119
+- typedef sc_decode 126
+- sc_reader 130-185
+- sc_extend 189-206
+- cf_schema_codec_sized 208-259
 `lib/serialize/src/schema_internal.h`
-- struct cfi_schema_order 71-74
+- struct cfi_schema_order 75-78
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -4556,8 +4569,8 @@
 - codec_command 151-215
 - tool_main 217-219
 `tools/codec/codec.h`
-- struct codec_schema 82-88
-- enum codec_packing 110-114
+- struct codec_schema 82-89
+- enum codec_packing 115-119
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
@@ -4571,17 +4584,17 @@
 `tools/codec/convert.c`
 - struct cv_say 22-25
 - struct cv_args 27-37
-- cv_parse 42-83
-- cv_has_comments 86-97
-- cv_compact_ok 100-106
-- codec_notes 108-122
-- cv_what 125-158
-- cv_print 161-171
-- codec_writes 174-184
-- codec_losses 186-211
-- cv_report 215-246
-- cv_opened 250-278
-- codec_convert 280-353
+- cv_parse 42-85
+- cv_has_comments 88-99
+- cv_compact_ok 102-108
+- codec_notes 110-124
+- cv_what 127-160
+- cv_print 163-173
+- codec_writes 176-186
+- codec_losses 188-213
+- cv_report 217-248
+- cv_opened 252-280
+- codec_convert 282-355
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -4654,7 +4667,7 @@
 - codec_read 143-202
 - codec_detect 204-243
 - ck_usage 245-249
-- codec_check 251-340
+- codec_check 251-342
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-48
@@ -4672,24 +4685,24 @@
 - dp_end 245-254
 - dp_text 257-259
 - dp_work 261-263
-- dp_args 267-300
-- dp_run 305-326
-- codec_dump 328-372
-- dp_raw 376-383
-- codec_textconv 385-443
+- dp_args 267-302
+- dp_run 307-328
+- codec_dump 330-374
+- dp_raw 378-385
+- codec_textconv 387-445
 `tools/codec/edit.c`
 - enum ed_op 22-34
-- ed_parse 44-81
-- ed_find 86-117
-- ed_get 119-142
-- ed_type 147-162
-- ed_value 165-187
-- ed_change 190-239
-- ed_run 241-282
-- codec_get 284-286
-- codec_set 288-290
-- codec_unset 292-294
-- codec_uncomment 296-298
+- ed_parse 44-83
+- ed_find 88-119
+- ed_get 121-144
+- ed_type 149-164
+- ed_value 167-189
+- ed_change 192-241
+- ed_run 243-284
+- codec_get 286-288
+- codec_set 290-292
+- codec_unset 294-296
+- codec_uncomment 298-300
 `tools/codec/edit_out.c`
 - eo_format 13-53
 - eo_may 55-61
@@ -4825,20 +4838,21 @@
 - rc_recode 128-154
 - codec_recode 156-230
 `tools/codec/schema.c`
-- struct sc_kind 13-16
-- codec_schema_option 25-50
-- codec_schema_whole 52-57
-- codec_schema_open 59-98
+- struct sc_kind 14-17
+- codec_schema_flag 26-32
+- codec_schema_option 34-59
+- codec_schema_whole 61-69
+- codec_schema_open 71-113
 `tools/codec/split.c`
 - struct sp_part 19-23
 - struct sp_args 25-35
 - sp_add 38-63
-- sp_parse 66-121
-- sp_places 125-152
-- sp_find 155-179
-- sp_apart 182-213
-- sp_split 215-282
-- codec_split 284-308
+- sp_parse 66-124
+- sp_places 128-155
+- sp_find 158-182
+- sp_apart 185-216
+- sp_split 218-285
+- codec_split 287-311
 `tools/codec/train.c`
 - struct tr_set 30-36
 - tr_usage 38-41

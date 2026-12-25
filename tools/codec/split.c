@@ -91,6 +91,9 @@ static cf_bool sp_parse(int argc, char** argv, sp_args* a, cf_arena* ar) {
             a->overwrite = CF_TRUE;
             continue;
         }
+        if (codec_schema_flag(&a->by, arg)) {
+            continue;
+        }
         if (strcmp(arg, "--part") == 0 || strcmp(arg, "--rest") == 0) {
             ok = (ok && sp_add(a, value, (arg[2] == 'r') ? CF_TRUE : CF_FALSE))
                      ? CF_TRUE

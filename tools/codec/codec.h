@@ -76,23 +76,28 @@ cf_bool codec_value_as(const char* type, const char* s, cf_value* v);
    one: "  reason: depth (warning, CWE-674)" (K-6b, D-107). */
 void codec_report(const cf_error* err);
 
-/* The schema a document is read by (schema.c, X-27): the three options as they were
-   given, zeroed to begin with, and the codec made of them, which lives as long as
-   this and the arena do. */
+/* The schema a document is read by (schema.c, X-27): its options as they were given,
+   zeroed to begin with, and the codec made of them, which lives as long as this and
+   the arena do. */
 typedef struct codec_schema {
     const char*     path;
     const char*     message;
     const char*     unknown;
+    cf_bool         extensions;
     cf_codec_schema by;
     cf_codec        codec;
 } codec_schema;
 
-#define SCHEMA_USAGE "[--schema <file> --message <name> [--unknown refuse|skip]]"
+#define SCHEMA_USAGE                                                                   \
+    "[--schema <file> --message <name> [--unknown refuse|skip] [--extensions]]"
 
+/* Whether `arg` is --extensions, which has no argument after it (X-29). */
+cf_bool codec_schema_flag(codec_schema* s, const char* arg);
 /* The option `arg` with the argument after it: 1 when it was one of the three, 0
    when it is not, -1 when it is malformed or there already. */
 int codec_schema_option(codec_schema* s, const char* arg, const char* next);
-/* Whether the options go together: --schema with --message and --as, or none. */
+/* Whether the options go together: --schema with --message and --as, or none; and
+   --extensions with the one kind that has them. */
 cf_bool codec_schema_whole(const codec_schema* s, const char* as);
 /* The codec that reads by `s`, whose schema is of the kind `as`: 0 with *out set,
    else 2 with the reason on stderr. */

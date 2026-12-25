@@ -859,6 +859,12 @@ enum {
     CF_SCHEMA_UNKNOWN_SKIP   = 1  /* is passed over: a later schema's    */
 };
 
+/* The extensions that a Protocol Buffers schema declares (2.8, D-282). */
+enum {
+    CF_SCHEMA_EXTEND_REFUSE = 0, /* are fields that the schema does not have */
+    CF_SCHEMA_EXTEND_READ   = 1  /* are read, each by the name `[pkg.name]`  */
+};
+
 /* The schema and what the codec takes from it; start from
    CF_CODEC_SCHEMA_INIT. */
 typedef struct cf_codec_schema {
@@ -871,10 +877,12 @@ typedef struct cf_codec_schema {
     const char* message; /* the full name of the one that a document
                             is: "pkg.Settings"                        */
     int unknown;         /* CF_SCHEMA_UNKNOWN_REFUSE or _SKIP         */
+    size_t extend;       /* CF_SCHEMA_EXTEND_REFUSE or _READ (2.8)    */
 } cf_codec_schema;
 
 #define CF_CODEC_SCHEMA_INIT                                                           \
-    {sizeof(cf_codec_schema), 0, NULL, NULL, NULL, 0, NULL, CF_SCHEMA_UNKNOWN_REFUSE}
+    {sizeof(cf_codec_schema), 0, NULL, NULL, NULL, 0, NULL, CF_SCHEMA_UNKNOWN_REFUSE,  \
+     CF_SCHEMA_EXTEND_REFUSE}
 
 /* A codec that reads by `schema`, made in `out`: the program owns `out`, the
    schema and all it points to, and each must outlive every configuration

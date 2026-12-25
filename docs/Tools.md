@@ -355,7 +355,7 @@ configforge redact <file> [--mask </path>[=<text>]] [--remove </path>]... [--out
                                a copy to give away: values that are named made REDACTED or taken out
 combine, split, patch, select, redact and codec convert take, too, [--decode </path>=<format>]... [--promote </path>=<format>]... [--embedded-depth <n>|auto]
                                the text at this path is a document: paths go into it, and it is a text again, or a table with --promote
-split, patch, select, redact and codec check, dump, textconv, convert and get take, too, [--schema <file> --message <name> --as protobuf|thrift-binary|thrift-compact|flatbuffers|capnp|capnp-packed [--unknown refuse|skip]]
+split, patch, select, redact and codec check, dump, textconv, convert and get take, too, [--schema <file> --message <name> --as protobuf|thrift-binary|thrift-compact|flatbuffers|capnp|capnp-packed [--unknown refuse|skip] [--extensions]]
                                the document is one of a compiled schema
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
@@ -478,7 +478,8 @@ configforge codec convert app.capnp --to json --schema settings.bin --message Se
 
 `thrift-binary` and `capnp-packed` are the other form of their format. A field
 that the schema does not have is refused by its number; `--unknown skip` passes
-over it, for a document of a newer writer. `check` reads all its files by the
+over it, for a document of a newer writer. `--extensions`, with `--as protobuf`,
+reads what the schema's `extend` declares, under `[package.name]`. `check` reads all its files by the
 one schema. The document may be standard input or compressed, the schema is a
 file as its compiler wrote it.
 

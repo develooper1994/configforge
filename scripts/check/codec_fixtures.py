@@ -38,6 +38,8 @@ def main():
         files = {f"{source}.schema.bin": table(text, schema), f"{kind}.doc.bin": doc,
                  f"{kind}.cut.bin": doc[:len(doc) // 2]}
         if kind == "protobuf":
+            files["protobuf-ext.schema.bin"] = table(text, "pv_ext_schema")
+            files["protobuf-ext.doc.bin"] = table(text, "pv_ext")
             files["protobuf.doc.bin.gz"] = gzip.compress(doc, mtime=0)
         for name, content in files.items():
             with open(os.path.join(data, name), "wb") as f:

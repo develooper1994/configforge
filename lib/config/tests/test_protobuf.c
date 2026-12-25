@@ -60,6 +60,15 @@ static void test_definitions(void) {
     s.unknown = 7;
     no_codec(&s, CF_E_DEFINITION, "`unknown` is neither");
     s.unknown = 0;
+    s.extend  = 2u;
+    no_codec(&s, CF_E_DEFINITION,
+             "schema 'settings': `extend` is neither CF_SCHEMA_EXTEND_REFUSE nor "
+             "CF_SCHEMA_EXTEND_READ");
+    s.extend = CF_SCHEMA_EXTEND_READ;
+    s.kind   = CF_SCHEMA_THRIFT_BINARY;
+    no_codec(&s, CF_E_DEFINITION, "schema 'settings': only Protocol Buffers has ext");
+    s.extend = CF_SCHEMA_EXTEND_REFUSE;
+    s.kind   = CF_SCHEMA_PROTOBUF;
     check(!cf_schema_codec_sized(&c, offsetof(cf_codec, data), &s, &err),
           "a cf_codec from before 1.5");
     has(err.message, "no room for a schema", "and says so");
@@ -473,6 +482,249 @@ static void test_orders(void) {
     cf_error_clear(&err);
 }
 
+/* ------------------------------------------------------------------ *
+ * Extensions (D-282)
+ * ------------------------------------------------------------------ */
+
+static cf_codec_schema extending(const void* bytes, size_t n, const char* top) {
+    cf_codec_schema s = named(CF_SCHEMA_PROTOBUF, bytes, n, top);
+
+    s.extend = CF_SCHEMA_EXTEND_READ;
+    return s;
+}
+
+/* One file, whose first document says what is wrong with its extensions. */
+#define UNFIT(file, words) unfit(file, sizeof(file) - 1u, words)
+static void unfit(const char* file, size_t n, const char* words) {
+    cf_codec_schema s   = set_of(file, n);
+    cf_error        err = CF_ERROR_INIT;
+    cf_codec        c;
+
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    check(read_by(&c, "", 0u, &err), "nobody asks for them: nothing is wrong");
+    s.extend = CF_SCHEMA_EXTEND_READ;
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    check(!read_by(&c, "", 0u, &err), words);
+    has(err.message, words, words);
+    has(err.message, "schema 'settings', byte ", "it is the schema's fault");
+    check(err.code == CF_E_DEFINITION, "and the program's");
+    cf_error_clear(&err);
+}
+
+/* message M with the numbers from 2 to 9 opened, and one extension of it. */
+#define OPEN_M "\x22\x09\x0A\x01M\x2A\x04\x08\x02\x10\x0A"
+#define EXT(length, body) "\x3A" length "\x12\x02.M" body
+
+static void test_extensions(void) {
+    cf_codec_schema s   = extending(pv_ext_schema, sizeof pv_ext_schema, "t.ext.Top");
+    cf_error        err = CF_ERROR_INIT;
+    cf_codec        c;
+    size_t          k;
+
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    check(read_by(&c, pv_ext, sizeof pv_ext, &err), err.message);
+    for (k = 0; pv_ext_is[k] != NULL; ++k) {
+        char want[512];
+
+        sprintf(want, "%s\n", pv_ext_is[k]);
+        has(g_h.lines, want, want);
+    }
+    check(g_h.values + g_h.empties == (long)k, "and no other value");
+    /* storage that ends at any place is said, and nothing is left behind */
+    for (g_lends = 0; !read_by(&c, pv_ext, sizeof pv_ext, &err); ++g_lends) {
+        check(err.message[0] != '\0' && g_lends < BLOCKS, "no more storage");
+        cf_error_clear(&err);
+    }
+    check(g_lends > 8, "each place was met");
+    g_lends = -1;
+    /* a number of the range that no extension has */
+    REFUSED(&c, "\x0A\x06\x0A\x01h\x90\x09\x01",
+            "a field numbered 146, which the message 'Old' does not have");
+
+    /* not asked for, they are fields that the schema does not have */
+    s.extend = CF_SCHEMA_EXTEND_REFUSE;
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    check(!read_by(&c, pv_ext, sizeof pv_ext, &err), "an extension is refused");
+    has(err.message, "which the message 'Old' does not have", "as before 2.8");
+    /* a structure from before 2.8 ends before the member, whatever is there */
+    s.size = offsetof(cf_codec_schema, extend);
+    memset(&s.extend, 0xFF, sizeof s.extend);
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    check(!read_by(&c, pv_ext, sizeof pv_ext, &err), "and it is not looked at");
+    has(err.message, "which the message 'Old' does not have", "by the reader neither");
+
+    /* two of them that differ from fit in one thing each; the first fits */
+    s        = set_of(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05"), 24u);
+    s.extend = CF_SCHEMA_EXTEND_READ;
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    READS(&c, "\x48\x07", "[x]=7\n");
+    s        = set_of(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x02\x28\x05"), 24u);
+    s.extend = CF_SCHEMA_EXTEND_READ;
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    READS(&c, "\x10\x07", "[x]=7\n"); /* the first number of the range */
+    UNFIT(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x0A\x28\x05"),
+          "an extension outside the ranges that its message opens");
+    UNFIT(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x01\x28\x05"), "outside the ranges");
+    UNFIT("\x22\x03\x0A\x01M" EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05"),
+          "outside the ranges");
+    UNFIT(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05")
+              EXT("\x0B", "\x0A\x01y\x18\x09\x28\x05"),
+          "a message with two fields of one number");
+    UNFIT(OPEN_M EXT("\x0B", "\x0A\x01x\x18\x08\x28\x05")
+              EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05"),
+          "a message with two fields of one name");
+    UNFIT("\x22\x09\x0A\x01M\x2A\x04\x08\x0A\x10\x02" EXT(
+              "\x0B", "\x0A\x01x\x18\x09\x28\x05"),
+          "outside the ranges"); /* which ends before it starts */
+    UNFIT("\x22\x12\x0A\x01M\x2A\x04\x08\x02\x10\x0A\x12\x07\x0A\x01"
+          "f\x18\x09\x28\x05" EXT("\x0B", "\x0A\x01x\x18\x09\x28\x05"),
+          "a message with two fields of one number"); /* the other its own */
+    UNFIT(OPEN_M EXT("\x08", "\x18\x09\x28\x05"), "a field without a name");
+    UNFIT(OPEN_M EXT("\x0B", "\x0A\x01\xFF\x18\x09\x28\x05"), "not UTF-8");
+    UNFIT(OPEN_M "\x3A\x0A\x12\x01M\x0A\x01x\x18\x09\x28\x05",
+          "an extension that does not give the full name of the message it extends");
+    UNFIT(OPEN_M "\x3A\x07\x0A\x01x\x18\x09\x28\x05", "does not give the full name");
+    UNFIT("\x22\x07\x0A\x01M\x2A\x02\x08\x80" EXT("\x04", ""),
+          "ends inside a value");
+    UNFIT("\x22\x0B\x0A\x01M\x2A\x06\x10\xFF\xFF\xFF\xFF\x0F" EXT("\x04", ""),
+          "a range of extensions past the most there is");
+    UNFIT("\x22\x0D\x0A\x01M\x2A\x04\x08\x02\x10\x0A\x3A\x02\x08\x01" EXT(
+              "\x0B", "\x0A\x01x\x18\x09\x28\x05"),
+          "a MessageSet, whose extensions have a form of their own");
+
+    /* a name of 1024 bytes with its brackets, and one of a byte more */
+    for (k = 1022u; k <= 1023u; ++k) {
+        static const char open[] = OPEN_M "\x3A";
+        static char       set[1100];
+        size_t            n = sizeof open - 1u;
+
+        memcpy(set, open, n);
+        set[n++] = (char)(((k + 11u) & 0x7Fu) | 0x80u);
+        set[n++] = 8;
+        memcpy(&set[n], "\x12\x02.M\x0A", 5u);
+        n += 5u;
+        set[n++] = (char)((k & 0x7Fu) | 0x80u);
+        set[n++] = 7;
+        memset(&set[n], 'p', k);
+        memcpy(&set[n + k], "\x18\x09\x28\x05", 4u);
+        s        = set_of(set, n + k + 4u);
+        s.extend = CF_SCHEMA_EXTEND_READ;
+        check(cf_schema_codec(&c, &s, &err), err.message);
+        check(read_by(&c, "\x48\x07", 2u, &err) == (k == 1022u), "1024 bytes at most");
+    }
+    has(err.message, "an extension's name past 1024 bytes", "and says so");
+
+    /* of a message that is not in the set, no document has any */
+    s        = set_of("\x22\x03\x0A\x01M\x3A\x0B\x12\x02.N\x0A\x01x\x18\x09\x28\x05",
+                      18u);
+    s.extend = CF_SCHEMA_EXTEND_READ;
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    READS(&c, "", "{}\n");
+    cf_error_clear(&err);
+}
+
+/* 4096 extensions, each in a range of its own that falls, and one document with them
+   all: linear, and none of them lost. */
+static void test_many_extensions(void) {
+    static unsigned char set[4096u * 40u];
+    static unsigned char doc[4096u * 4u];
+    cf_codec_schema      s;
+    cf_error             err = CF_ERROR_INIT;
+    cf_codec             c;
+    size_t               n = 0;
+    size_t               m;
+    size_t               d = 0;
+    unsigned             i;
+
+    n += 4u; /* the file's tag and length */
+    n += 4u; /* the message's */
+    set[n++] = 0x0A;
+    set[n++] = 1;
+    set[n++] = 'M';
+    for (i = 4096u; i != 0u; --i) {
+        const unsigned low = 1023u + i; /* two bytes, and so the one after it */
+
+        set[n++] = 0x2A;
+        set[n++] = 6;
+        set[n++] = 0x08;
+        set[n++] = (unsigned char)(low | 0x80u);
+        set[n++] = (unsigned char)(low >> 7);
+        set[n++] = 0x10;
+        set[n++] = (unsigned char)((low + 1u) | 0x80u);
+        set[n++] = (unsigned char)((low + 1u) >> 7);
+    }
+    m      = n - 8u;
+    set[4] = 0x22;
+    set[5] = (unsigned char)(m | 0x80u);
+    set[6] = (unsigned char)((m >> 7) | 0x80u);
+    set[7] = (unsigned char)(m >> 14);
+    for (i = 0; i < 4096u; ++i) {
+        const unsigned number = 1024u + i;
+
+        set[n++] = 0x3A;
+        set[n++] = 16;
+        memcpy(&set[n], "\x12\x02.M\x0A\x05x", 7u);
+        n += 7u;
+        sprintf((char*)&set[n], "%04u", i);
+        n += 4u;
+        set[n++] = 0x18;
+        set[n++] = (unsigned char)(number | 0x80u);
+        set[n++] = (unsigned char)(number >> 7);
+        set[n++] = 0x28;
+        set[n++] = 0x05;
+        /* its value in the document: a tag of three bytes at most */
+        doc[d++] = (unsigned char)((number << 3) | 0x80u);
+        if ((number >> 11) != 0u) {
+            doc[d++] = (unsigned char)((number >> 4) | 0x80u);
+            doc[d++] = (unsigned char)(number >> 11);
+        } else {
+            doc[d++] = (unsigned char)(number >> 4);
+        }
+        doc[d++] = 1;
+    }
+    m      = n - 4u;
+    set[0] = 0x0A;
+    set[1] = (unsigned char)(m | 0x80u);
+    set[2] = (unsigned char)((m >> 7) | 0x80u);
+    set[3] = (unsigned char)(m >> 14);
+    s      = extending(set, n, "M");
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    check(read_by(&c, doc, d, &err), err.message);
+    check(g_h.values == 4096, "every extension is read");
+    check(g_h.lent < 4000000u, "in storage that grows with the schema");
+    cf_error_clear(&err);
+}
+
+/* A configuration's name has no bracket: folded there, and refused without. */
+static void test_extension_names(void) {
+    static const char doc[] = "\x0A\x01h\xA2\x06\x01x";
+    cf_codec_schema   s =
+        extending(pv_ext_schema, sizeof pv_ext_schema, "t.base.Old");
+    int folds;
+
+    for (folds = 0; folds < 2; ++folds) {
+        cf_builder* b   = cf_build(NULL);
+        cf_error    err = CF_ERROR_INIT;
+        cf_codec    c;
+        cf_config*  made;
+
+        check(cf_schema_codec(&c, &s, &err), err.message);
+        check(cf_builder_codec(b, &c), "the codec joins the builder");
+        cf_builder_document(b, "doc", CF_RANK_USER_FILE, doc, sizeof doc - 1u,
+                            "settings", (folds != 0) ? CF_FOLD_NAMES : 0);
+        made = cf_builder_create(b, &err);
+        if (folds != 0) {
+            check(made != NULL, err.message);
+            check_text(cf_get_text(made, "_t.ext.trace_", ""), "x", "folded");
+        } else {
+            check(made == NULL, "a name that no key can have");
+            has(err.message, "[t.ext.trace]", "is said");
+        }
+        cf_config_free(made);
+        cf_error_clear(&err);
+    }
+}
+
 /* A sink that lends nothing is told so. */
 static void test_no_storage(void) {
     cf_error    err = CF_ERROR_INIT;
@@ -531,6 +783,9 @@ int main(void) {
     test_costs();
     test_schemas();
     test_orders();
+    test_extensions();
+    test_many_extensions();
+    test_extension_names();
     test_no_storage();
     test_config();
 #endif

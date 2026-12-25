@@ -279,6 +279,8 @@ static cf_bool dp_args(int argc, char** argv, const char** file, const char** as
             *as = argv[a];
         } else if (packing != NULL && strcmp(argv[a], "--no-unpack") == 0) {
             *packing = CODEC_REFUSE;
+        } else if (codec_schema_flag(by, argv[a])) {
+            continue;
         } else {
             const int took =
                 codec_schema_option(by, argv[a], (a + 1 < argc) ? argv[a + 1] : NULL);

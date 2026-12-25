@@ -126,7 +126,7 @@ static int usage(void) {
         "                                 --as "
         "protobuf|thrift-binary|thrift-compact|\n",
         "                                 flatbuffers|capnp|capnp-packed\n",
-        "                                 [--unknown refuse|skip]]\n",
+        "                                 [--unknown refuse|skip] [--extensions]]\n",
         "                                 the document is one of a compiled schema\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",

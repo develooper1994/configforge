@@ -268,6 +268,8 @@ int codec_check(int argc, char** argv) {
             as = argv[++a];
         } else if (strcmp(argv[a], "--no-unpack") == 0) {
             packing = CODEC_REFUSE;
+        } else if (codec_schema_flag(&by, argv[a])) {
+            continue;
         } else {
             const int took =
                 codec_schema_option(&by, argv[a], (a + 1 < argc) ? argv[a + 1] : NULL);
@@ -305,7 +307,7 @@ int codec_check(int argc, char** argv) {
             ++a;
             continue;
         }
-        if (strcmp(argv[a], "--no-unpack") == 0) {
+        if (strcmp(argv[a], "--no-unpack") == 0 || codec_schema_flag(&by, argv[a])) {
             continue;
         }
         ar = cf_arena_new(NULL, 0);

@@ -1217,7 +1217,16 @@ section, `repeated` an array, a map a table, an enum its value's name.
 contract applies; declare the field `optional` where the difference
 matters. A field that the schema does not have is refused by its number.
 Where the writer may be newer than the schema, set
-`s.unknown = CF_SCHEMA_UNKNOWN_SKIP`. The set, the structure and the codec
+`s.unknown = CF_SCHEMA_UNKNOWN_SKIP`.
+
+What the set declares with `extend` is such a field too, until you set
+`s.extend = CF_SCHEMA_EXTEND_READ` (D-282). Its name is then
+`[acme.trace]`, as protobuf's own JSON writes it. No key of a
+configuration has a bracket: give the source `CF_FOLD_NAMES` and the key is
+`_acme.trace_`. A document that you read yourself, or convert, keeps the
+name.
+
+The set, the structure and the codec
 are yours and must outlive the configurations read with them. Without a
 program, `configforge codec dump --schema settings.pb --message
 acme.Settings --as protobuf` shows what a file holds, and

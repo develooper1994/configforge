@@ -59,6 +59,8 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
             slot = &a->out;
         } else if (options && op == ED_SET && strcmp(argv[i], "--type") == 0) {
             slot = &a->type;
+        } else if (options && op == ED_GET && codec_schema_flag(&a->by, argv[i])) {
+            continue;
         } else if (options && op == ED_GET &&
                    codec_schema_option(&a->by, argv[i],
                                        (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
