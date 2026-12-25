@@ -43,7 +43,7 @@ explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, no PR yet
 
-It has batch-18 merged into it. Its version is still 2.9.0's.
+It has batch-18 merged into it, up to `2b1f133d`: merge again what 2.9.0 still gets.
 
 Done, each with tests:
 
@@ -54,8 +54,8 @@ Done, each with tests:
 - **XML without expat**: `lib/serialize/src/xml.c` is a reader of our own, one
   pass, on by default. On the 4 MiB documents of bench/compare it is 2.5 to 11
   times as fast as it was over expat (array-huge 45 to 220 MiB/s, strings-plain
-  265 to 2867, table-wide 7.7 to 66). Its rival was not run beside it with the
-  new code yet. Twelve million random documents gave the same events as the
+  265 to 2867, table-wide 7.7 to 66), and 1.2 to 4 times as fast as expat itself
+  (the table is in D-306). Twelve million random documents gave the same events as the
   reader over expat; all that differs is letters of XML's fifth edition, which
   expat does not know. The old reader is `git show 8fa6663:lib/serialize/src/xml.c`.
 
@@ -64,23 +64,21 @@ The whole suite passed before the last merge, but for `gate.format.cmake` and
 
 To do, in this order:
 
-1. The whole suite again after the merge.
-2. Version: `cmake -DTO=2.10.0 -P scripts/release/version.cmake`, once 2.9.0 is
-   on `main`; then D-89 for 2.9's experimental functions.
-3. Pages: decision D-306 (the code names it already) and its card, a change of
-   D-23's "As built", CHANGELOG lines for the three above, docs/Performance.md
-   and scripts/bench/page.py, bench/compare/settings.json and
-   adapters/expat.cpp, which still say that our XML is expat. Name whose ideas
-   they are: Lemire and fast_float, simdjson, yyjson, Vognsen.
-4. Checks not made on the new code: minimal's 1024-byte frames for `xml_decode`
+1. The version is 2.10.0 already, with its changelog, D-306 and 2.9's
+   functions as `CF_API`. JSON's and the loader's work has no decision page:
+   D-307 is free; name whose ideas they are (Lemire and fast_float, simdjson,
+   yyjson, Vognsen).
+2. bench/compare's numbers with the new XML reader: run bench.yml by hand
+   (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
+3. Checks not made on the new code: minimal's 1024-byte frames for `xml_decode`
    (1744 bytes with the default limits; XML is off in the small profiles), MISRA
    records, clang-tidy, iwyu, Infer, EVA, 32-bit and big-endian targets, the
    MSVC build, fuzz_xmldiff against libxml2, GCC and clang both for speed.
-5. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
+4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
    array-huge 92), JSON table-wide and escapes against yyjson, writing real
    numbers (Dragonbox or xjb tables). Keep a change only with 5% in its cell with
    both compilers and nothing else 1% worse. `bench/hard.json` and
    `scripts/bench/hard.py` hold the documents that resist.
-6. Last before the release, always: bug hunt, CWE round, optimization round.
+5. Last before the release, always: bug hunt, CWE round, optimization round.
 
 SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.
