@@ -124,6 +124,36 @@ static void test_formats(void) {
 #endif
 }
 
+#if CF_WITH_INI
+/* An array by its whole name is the one that a section has. */
+static void test_dotted(void) {
+    static const char* const same[] = {"[profile.prod]\nl[] = 9\n",
+                                       "profile.prod.l[] = 9\n",
+                                       "[profile]\nprod.l[] = 9\n"};
+    size_t                   i;
+
+    for (i = 0; i < sizeof same / sizeof same[0]; ++i) {
+        cf_builder* b = cf_build(NULL);
+        cf_config*  c;
+        cf_def      d;
+
+        cf_error_clear(&g_err);
+        cf_builder_profiles(b, NULL, "prod");
+        (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, same[i], strlen(same[i]),
+                                  "ini", 0u);
+        cf_def_init(&d, CF_TYPE_INT, "l");
+        d.list_mode = CF_LIST_REPLACE;
+        (void)cf_builder_define(b, &d);
+        c = cf_builder_create(b, &g_err);
+        check(c != NULL, g_err.message);
+        check(cf_get_int(c, "l.0", -1) == 9, same[i]);
+        cf_config_free(c);
+    }
+    check(made("profile[] = 9\n", "ini", "prod") == NULL, "the profiles are no array");
+    check(made("profile.prod[] = 9\n", "ini", "prod") == NULL, "nor is one of them");
+}
+#endif
+
 #if CF_WITH_JSON
 /* A list of the profile's is the file's, a shorter one too: a list that appends does so
    from source to source, and this is one. */
@@ -289,6 +319,9 @@ int main(void) {
         return cf_test_done();
     }
     test_formats();
+#if CF_WITH_INI
+    test_dotted();
+#endif
 #if CF_WITH_JSON
     test_lists();
     test_files();

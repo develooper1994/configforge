@@ -79,6 +79,12 @@ static cf_bool part_profiles(const cfi_part* p, const char* name, size_t n,
     return CF_TRUE;
 }
 
+/* Whether the name is in a profile's table, as "prod.port" is. */
+static cf_bool part_inside(const char* name, size_t n) {
+    return ((name != NULL) && (n != 0u) && (memchr(name, '.', n) != NULL)) ? CF_TRUE
+                                                                           : CF_FALSE;
+}
+
 /* What stands where a profile's table is to be is none. */
 static cf_bool part_misplaced(cfi_part* p, const cf_loc* at) {
     p->misplaced = CF_TRUE;
@@ -91,7 +97,8 @@ static cf_bool part_open(cfi_part* p, const char* name, size_t n, cf_bool is_arr
     size_t    rest = 0u;
 
     if (p->skipped != 0u) {
-        if ((p->in_them != CF_FALSE) && (p->skipped == 1u) && (is_array != CF_FALSE)) {
+        if ((p->in_them != CF_FALSE) && (p->skipped == 1u) && (is_array != CF_FALSE) &&
+            !part_inside(name, n)) {
             return part_misplaced(p, NULL);
         }
         ++p->skipped;
@@ -108,7 +115,7 @@ static cf_bool part_open(cfi_part* p, const char* name, size_t n, cf_bool is_arr
         }
         what = part_step(p, &name, &n, &at);
         if ((what == PART_IN) && part_profiles(p, name, n, &rest)) {
-            if (is_array != CF_FALSE) {
+            if ((is_array != CF_FALSE) && !part_inside(name + (n - rest), rest)) {
                 return part_misplaced(p, NULL);
             }
             /* [profile.prod] is a table in the table that nothing else opened. */
@@ -156,7 +163,7 @@ static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_va
     *ok = CF_TRUE;
     if (p->skipped != 0u) {
         if ((none == CF_FALSE) && (p->in_them != CF_FALSE) && (p->skipped == 1u) &&
-            ((*name == NULL) || (memchr(*name, '.', *n) == NULL))) {
+            !part_inside(*name, *n)) {
             *ok = part_misplaced(p, at);
         }
         return CF_FALSE;
@@ -164,8 +171,7 @@ static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_va
     if (p->in == 0u) {
         what = (p->ways == 0u) ? PART_WAY : part_step(p, name, n, &to);
         if ((what == PART_IN) && part_profiles(p, *name, *n, &rest)) {
-            if ((none == CF_FALSE) &&
-                ((rest == 0u) || (memchr(*name + (*n - rest), '.', rest) == NULL))) {
+            if ((none == CF_FALSE) && !part_inside(*name + (*n - rest), rest)) {
                 *ok = part_misplaced(p, at);
             }
             return CF_FALSE;

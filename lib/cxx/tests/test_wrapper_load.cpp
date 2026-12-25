@@ -635,6 +635,29 @@ struct Spare {
 };
 CF_FIELDS(Spare, (n, 7, cf::nullable), (host))
 
+struct Bare {
+    std::vector<int>   n;
+    std::vector<Spare> each;
+};
+CF_FIELDS(Bare, (n, cf::own, cf::nullable), (each, cf::own, cf::nullable))
+
+/* A vector does not say that there is no list: written back, there is still none. */
+static void test_nullable_list() {
+    const cf::Contract<Bare> bare;
+    cf::Error                err;
+    Bare                     b;
+    cf::Builder              made;
+
+    (void)std::remove(CF_TEST_NAME "-bare.json");
+    made.overrides("user", CF_RANK_USER_FILE, CF_TEST_NAME "-bare.json").define(bare);
+    const cf::Config c = made.create();
+    check(c && bare.read(c, b, err), "no list");
+    cf::Edit e(c, "user");
+    check(bare.edit(c, e, b, err) && e.size() == 0, "is no change");
+    b.n.push_back(1);
+    check(bare.edit(c, e, b, err) && e.size() == 2, "and one is");
+}
+
 static void test_nullable() {
     cf::Error                 err;
     Spare                     s;
@@ -948,8 +971,10 @@ int main() {
         cf_has_feature("members") != CF_FALSE) {
 #if !CF_PLATFORM_NONE /* it writes no file */
         test_written_back();
+        test_nullable_list();
 #else
         (void)&test_written_back;
+        (void)&test_nullable_list;
 #endif
     }
     test_values();

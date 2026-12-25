@@ -61,6 +61,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - a document with many unknown keys beside many sensitive ones is read in a time that has a bound
 - `Edit::set` in C++ refuses a `std::string` with a NUL in it; it wrote the part before it
 - `configforge.hpp`: a `std::vector<std::string>` with the default `cf::own` compiles where `-Wrange-loop-construct` is an error
+- a key written into an overrides file that has a null where the key's table or list is to be: the write was refused, and the null gives way now
 
 ## 2.8.0 — 2026-12-25
 

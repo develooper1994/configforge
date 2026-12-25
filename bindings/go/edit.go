@@ -242,6 +242,9 @@ func (e *Edit) field(f *field, x reflect.Value) {
 		for i := 0; i < x.Len(); i++ {
 			each(f.key+"."+strconv.Itoa(i), x.Index(i))
 		}
+		if f.optional && x.Len() == 0 && !e.c.Has(f.key+".count") {
+			return // there was none, and it is read as an empty one
+		}
 		e.with(f.key+".count", func(h *C.cf_edit, k *C.char) {
 			C.cf_edit_set_int(h, k, C.cf_i64(x.Len()))
 		})

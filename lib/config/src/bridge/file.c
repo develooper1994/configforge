@@ -839,7 +839,9 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
         return CF_FALSE;
     }
 #if CF_WITH_STREAM
-    if (((st->flags & CF_STREAM) != 0u) && !writable && !st->document) {
+    /* One that has to be trusted is read whole: nothing of it is parsed before. */
+    if (((st->flags & CF_STREAM) != 0u) && !writable && !st->document &&
+        (st->above == NULL)) {
         const int r = file_stream(st, s, ks, codec, packing, bytes);
 
         if (r >= 0) {
@@ -865,9 +867,12 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     if (by_content != CF_FALSE) {
         st->how = CF_DETECT_CONTENT;
     }
-    st->used           = codec;
-    st->encoding       = cf_encoding_name(enc);
-    st->inc.flags      = st->flags;
+    st->used      = codec;
+    st->encoding  = cf_encoding_name(enc);
+    st->inc.flags = st->flags;
+    if (st->above != NULL) { /* what it includes is held to the same */
+        st->inc.flags |= (unsigned)CF_TRUSTED_DIR;
+    }
     st->inc.folding    = ((st->flags & CF_FOLD_NAMES) != 0u) ? bytes : NULL;
     st->inc.own        = st->codecs;
     st->inc.nown       = st->ncodecs;
@@ -1287,6 +1292,26 @@ static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
     }
 }
 
+/* A null that the document has where the key's table or list is to be gives way to it.
+ */
+static void overrides_unnull(cf_keyspace* ks, const char* key) {
+    size_t i;
+
+    for (i = 0; key[i] != '\0'; ++i) {
+        cf_entry* e;
+
+        if (key[i] != '.') {
+            continue;
+        }
+        e = cf_ks_at_mut(ks, cf_ks_lower_bound(ks, key, i));
+        if ((e != NULL) && (e->keylen == i) && (memcmp(e->key, key, i) == 0) &&
+            (e->selected != NULL) && (e->selected->origin != 0u) &&
+            (e->selected->value.type == CF_TYPE_NULL)) {
+            e->selected = NULL;
+        }
+    }
+}
+
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
@@ -1377,8 +1402,9 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
         return 0;
     }
-    for (i = 0; i < count && ndrop != 0u; ++i) {
+    for (i = 0; i < count; ++i) {
         if (items[i].op != CF_WRITE_DELETE) {
+            overrides_unnull(ks, items[i].key);
             overrides_shorten(ks, (const cf_defset*)rd->ref, &items[i], drop, ndrop);
         }
     }

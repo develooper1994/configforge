@@ -297,6 +297,36 @@ static void test_reals(void) {
 
 /* cf_edit_changes by hand: what is before `from`, a table that is unset, a list in a
    list's table. */
+/* A null in the file gives way to the table or the list that is written there. */
+static void test_over_null(void) {
+    static const char* const was[] = {"{\"t\": null}", "{\"t\": {\"n\": null}}"};
+    cf_error                 err   = CF_ERROR_INIT;
+    size_t                   i;
+
+    path = "cf_edit_null.json";
+    for (i = 0; i < sizeof was / sizeof was[0]; ++i) {
+        cf_builder* b = cf_build(NULL);
+        cf_config*  c;
+        cf_edit*    e;
+        cf_bool     ok;
+
+        (void)spill(path, was[i]);
+        (void)cf_builder_int(b, "t.n.x", 0, 0, 9, 0);
+        check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path), "a file");
+        (void)cf_builder_writable(b, "user");
+        c = cf_builder_create(b, &err);
+        check(c != NULL, err.message);
+        e = cf_edit_begin(c, "user", &err);
+        check(cf_edit_set_int(e, "t.n.x", 4), "a change");
+        ok = cf_edit_commit(e, NULL, &err);
+        check(ok, err.message);
+        cf_config_free(c);
+        check(strstr(slurp(), "\"x\": 4") != NULL && strstr(slurp(), "null") == NULL,
+              slurp());
+    }
+    (void)remove(path);
+}
+
 static void test_changes(void) {
     static cf_error err;
     cf_builder*     b = cf_build(NULL);
@@ -332,6 +362,70 @@ static void test_changes(void) {
     check(cf_edit_changes(NULL, 0) == CF_FALSE, "no edit");
 }
 
+/* How many changes are left of one that makes the list whose length is `key` empty. */
+static size_t emptied(cf_edit* e, const char* key) {
+    const size_t from = cf_edit_count(e);
+
+    check(cf_edit_set_int(e, key, 0) && cf_edit_changes(e, from), key);
+    return cf_edit_count(e) - from;
+}
+
+typedef struct maybe {
+    int      n[3];
+    unsigned count;
+} maybe;
+
+static const cf_field maybe_fields[] = {
+    CF_FIELD_INT_WITH(maybe, n[0], "n", 0, 0, 0, CF_REQUIRED | CF_NULLABLE, NULL),
+    CF_FIELD_LIST(maybe, n, count)};
+
+static cf_config* maybe_open(maybe* m) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_build(NULL);
+    cf_config*  c;
+
+    (void)cf_fields_define(b, CF_FIELDS_OF(maybe_fields));
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path), "a file");
+    (void)cf_builder_writable(b, "user");
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(maybe_fields), m, &err),
+          err.message);
+    return c;
+}
+
+/* A list that may be null: none and an empty one are two things, but not in a struct,
+   which leaves it as it is. */
+static void test_empty(void) {
+    static const char* const before[] = {"{\"n\": null}", "{\"n\": []}"};
+    cf_error                 err      = CF_ERROR_INIT;
+    size_t                   i;
+
+    path = "cf_edit_empty.json";
+    for (i = 0; i < sizeof before / sizeof before[0]; ++i) {
+        maybe      m;
+        cf_config* c;
+        cf_edit*   e;
+        cf_bool    ok;
+
+        (void)spill(path, before[i]);
+        c = maybe_open(&m);
+        check(m.count == 0u && cf_has(c, "n.count") == (i != 0u), before[i]);
+        e = cf_edit_begin(c, "user", &err);
+        check(cf_fields_edit(e, NULL, CF_FIELDS_OF(maybe_fields), &m, NULL) &&
+                  cf_edit_count(e) == 0u,
+              "the struct changes nothing");
+        check(emptied(e, "n.count") == ((i == 0u) ? 1u : 0u), "none made an empty one");
+        ok = cf_edit_commit(e, NULL, &err);
+        check(ok, err.message);
+        cf_config_free(c);
+        check(strstr(slurp(), "\"n\": []") != NULL, slurp());
+        c = maybe_open(&m);
+        check(cf_has(c, "n.count"), "and it is there");
+        cf_config_free(c);
+    }
+    (void)remove(path);
+}
+
 #endif
 
 int main(void) {
@@ -348,6 +442,8 @@ int main(void) {
     test_file();
     test_refusals();
     test_changes();
+    test_over_null();
+    test_empty();
 #if CF_WITH_REAL
     test_reals();
 #endif

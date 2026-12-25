@@ -276,13 +276,14 @@ internal sealed class Scalar
         return new(Convert, Native.Text(Native.cf_code_name(Convert)), key, "", $"{key}: {why}", "", 0, 0);
     }
 
-    /// <summary>The value into the edit.</summary>
-    internal Edit Write(Edit e, Config c, string key, object value)
+    /// <summary>The value into the edit; <paramref name="initial"/> is the key's
+    /// default, as for Read.</summary>
+    internal Edit Write(Edit e, Config c, string key, object value, object? initial)
     {
         object v;
         try
         {
-            v = Kind == Kind.Real ? Number(c, key, value) : Store(value);
+            v = Kind == Kind.Real ? Number(c, key, value, initial) : Store(value);
         }
         catch (Exception x) when (x is FormatException or OverflowException or InvalidCastException)
         {
@@ -301,7 +302,7 @@ internal sealed class Scalar
 
     // The double that the configuration has when it reads as this value, and else the
     // one with the value's digits: 0.1f is 0.1 and not 0.100000001490116.
-    private double Number(Config c, string key, object value)
+    private double Number(Config c, string key, object value, object? initial)
     {
         if (value is double d)
         {
@@ -310,7 +311,7 @@ internal sealed class Scalar
         if (c.Has(key))
         {
             double has = c.GetReal(key);
-            if (value.Equals(Type == typeof(decimal) ? Exact(c, key, value) : Convert.ChangeType(has, Type, CultureInfo.InvariantCulture)))
+            if (value.Equals(Type == typeof(decimal) ? Exact(c, key, initial) : Convert.ChangeType(has, Type, CultureInfo.InvariantCulture)))
             {
                 return has;
             }
@@ -1058,7 +1059,7 @@ internal sealed class Contract
         string key = m.Setting!.KeyAt(at);
         if (m.Tables is null && !m.Setting.List)
         {
-            _ = v is null ? e.Unset(key) : m.Setting.Item.Write(e, c, key, v);
+            _ = v is null ? e.Unset(key) : m.Setting.Item.Write(e, c, key, v, m.Setting.Default);
             return;
         }
         if (m.Tables is not null)
@@ -1070,6 +1071,7 @@ internal sealed class Contract
             _ = e.Unset(key);
             return;
         }
+        object[] own = m.Setting.Default is IEnumerable all ? [.. all.Cast<object>()] : [];
         int n = 0;
         foreach (object? item in (IEnumerable)v)
         {
@@ -1085,7 +1087,7 @@ internal sealed class Contract
             }
             else
             {
-                _ = m.Setting.Item.Write(e, c, $"{key}.{i}", item);
+                _ = m.Setting.Item.Write(e, c, $"{key}.{i}", item, n <= own.Length ? own[n - 1] : null);
             }
         }
         _ = e.Set(key + ".count", (long)n);

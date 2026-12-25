@@ -267,6 +267,20 @@ static size_t edit_from(const edit_part* p, const char* key, size_t n) {
     return lo;
 }
 
+/* Whether `key` is the length of a list that may be null, whose definition is the
+   list's own, or its length's where it has tables. */
+static cf_bool edit_nullable(const cf_defset* ds, const char* key) {
+    const size_t  n    = strlen(key);
+    const size_t  root = cfi_defset_length(ds, key, n);
+    const cf_def* d    = (root != 0u) ? cf_defset_find(ds, key, root) : NULL;
+
+    if ((root != 0u) && (d == NULL)) {
+        d = cf_defset_find(ds, key, n);
+    }
+    return ((d != NULL) && ((d->flags & (unsigned)CF_NULLABLE) != 0u)) ? CF_TRUE
+                                                                       : CF_FALSE;
+}
+
 /* Whether the item says what the configuration has at `key`. */
 static cf_bool edit_same(const cf_config* c, const cf_write_item* it, const char* key) {
     const cf_value* const v    = &it->value;
@@ -280,9 +294,10 @@ static cf_bool edit_same(const cf_config* c, const cf_write_item* it, const char
         return (cf_has(c, key) == CF_FALSE) ? CF_TRUE : CF_FALSE;
     }
     if (!cf_has(c, key)) {
-        /* No list and an empty one read alike. */
+        /* No list and an empty one read alike, but for one that may be null. */
         return ((v->type == CF_TYPE_INT) && (v->u.i == 0) &&
-                (cfi_defset_length(cf_defs(c), key, strlen(key)) != 0u))
+                (cfi_defset_length(cf_defs(c), key, strlen(key)) != 0u) &&
+                !edit_nullable(cf_defs(c), key))
                    ? CF_TRUE
                    : CF_FALSE;
     }
@@ -712,6 +727,7 @@ static cf_bool edit_list_of(const edit_part* p, size_t at, size_t root) {
     edit_list           l;
     cf_bool             told;
     cf_bool             patch;
+    cf_bool             made; /* empty, where there was none */
     size_t              most;
     size_t              i;
 
@@ -735,8 +751,12 @@ static cf_bool edit_list_of(const edit_part* p, size_t at, size_t root) {
         return edit_refuse(e, CF_E_MEMORY, length->it.key, "no room for the change");
     }
     list_items(&l, edit_from(p, l.root, l.rootlen));
-    told  = list_mates(&l);
-    patch = (l.now == l.was) ? CF_TRUE : CF_FALSE;
+    told = list_mates(&l);
+    made =
+        ((l.now == 0u) && (l.was == 0u) && !edit_same(c, &length->it, length->it.key))
+            ? CF_TRUE
+            : CF_FALSE;
+    patch = ((l.now == l.was) && (made == CF_FALSE)) ? CF_TRUE : CF_FALSE;
     for (i = 0; (patch != CF_FALSE) && (i < l.now); ++i) {
         patch = l.is[i].same;
     }
@@ -745,7 +765,7 @@ static cf_bool edit_list_of(const edit_part* p, size_t at, size_t root) {
         return list_marks(&l, CF_TRUE);
     }
     /* An element of a list that is added up from its sources is its source's own. */
-    patch = ((l.moved == CF_FALSE) &&
+    patch = ((l.moved == CF_FALSE) && (made == CF_FALSE) &&
              ((l.from == l.to) ||
               ((d != NULL) && (d->list_mode == CF_LIST_APPEND) && (l.now == l.was))))
                 ? CF_TRUE

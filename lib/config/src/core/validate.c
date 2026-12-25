@@ -418,6 +418,7 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
     size_t      text = 0; /* where the first text for an absence starts */
     int         r;
     cf_bool     expr;
+    cf_bool     sums = CF_FALSE; /* an expression is in it */
 
     if (((c->flags & CF_CAND_AUTHORED) == 0u) || (c->value.type != CF_TYPE_TEXT)) {
         return NULL;
@@ -431,6 +432,9 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
         ++refs; /* an expression counts: it too waits for the references */
         if ((r == REF_FALLBACK) && (text == 0u)) {
             text = i;
+        }
+        if (r == REF_EXPR) {
+            sums = CF_TRUE;
         }
         r = ref_next(p, n, &i, &name, &nlen, expr);
     }
@@ -459,6 +463,9 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
         return reason;
     }
     if (refs > 0u) {
+        if (sums == CF_FALSE) { /* it reads alike where expressions are none */
+            c->flags &= ~(unsigned)CF_CAND_EXPR;
+        }
         c->flags |= CF_CAND_TEMPLATE;
         c->written = p;
         return NULL;
