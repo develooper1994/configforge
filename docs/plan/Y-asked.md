@@ -134,7 +134,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: nothing
 * **size**: small
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (9b551791)
 * **decided**:
   * D-292: the key is an argument of the call that defines and of the one that reads, in every language. What a field names whole stays so.
 * **files**: `lib/config/include/configforge/cf_fields.h`, `lib/config/src/core/fields.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.

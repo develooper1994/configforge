@@ -285,7 +285,7 @@ of a card's CI.
 | 2 | [Y-68](plan/Y-asked.md#y-68) A contract for tables whose names the user picks | 2.8.0 | large | nothing | done (b91b82c3) |
 | 3 | [Y-69](plan/Y-asked.md#y-69) A map of structs in a program's own struct, C and C++ | 2.9.0 | medium | [Y-68](plan/Y-asked.md#y-68) | done (b99edd8d) |
 | 4 | [Y-70](plan/Y-asked.md#y-70) Maps of structs in the other languages, and in what `gen` writes | 2.9.0 | large | [Y-69](plan/Y-asked.md#y-69) | done (1e70ae92) |
-| 5 | [Y-71](plan/Y-asked.md#y-71) A program's struct under a key | 2.9.0 | small | nothing | open |
+| 5 | [Y-71](plan/Y-asked.md#y-71) A program's struct under a key | 2.9.0 | small | nothing | done (9b551791) |
 | 6 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
 | 7 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 8 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
