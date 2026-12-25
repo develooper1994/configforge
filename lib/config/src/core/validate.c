@@ -1575,7 +1575,7 @@ static cf_bool list_unique(const cf_keyspace* ks, const cf_def* d, size_t from,
     size_t           have   = 0u;
     size_t           i;
 
-    if (n > (sizeof few / sizeof few[0])) {
+    if (n > (sizeof(few) / sizeof(few[0]))) {
         v = (n <= ((size_t)-1 / sizeof *v))
                 ? (const cf_entry**)cf_arena_alloc(ks->arena, n * sizeof *v)
                 : NULL;

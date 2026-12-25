@@ -298,7 +298,7 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
         (void)memcpy(text + 1, name, n);
         text[1u + n] = '\'';
         text[2u + n] = ' ';
-        (void)memcpy(text + 3 + n, what, wn);
+        (void)memcpy(text + 3u + n, what, wn);
         text[3u + n + wn] = '\0';
         what              = text;
     }
@@ -797,7 +797,7 @@ static cf_bool sn_same(const snode* a, const snode* b) {
 static snode* sw_copy(const swalk* w, const snode* s, cf_bool whole) {
     snode* c = NULL;
 
-    if (sw_spend(w, s, SW_NODE)) {
+    if (sw_spend(w, s, SW_NODE) != CF_FALSE) {
         c = (snode*)cf_arena_alloc(w->ar, sizeof *c);
         if (c == NULL) {
             (void)cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
@@ -894,7 +894,7 @@ static cf_bool sw_add(const swalk* w, snode* to, const snode* part) {
     static const char* const k_adds[]    = {"properties", "required", "allOf", NULL};
     const snode*             c;
 
-    if (part->nullable) {
+    if (part->nullable != CF_FALSE) {
         to->nullable = CF_TRUE;
     }
     for (c = part->first; c != NULL; c = c->next) {
@@ -2055,7 +2055,7 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
     if (wanted->count == 0u) {
         return CF_TRUE;
     }
-    if (cfi_member_key(all[0])) {
+    if (cfi_member_key(all[0]) != CF_FALSE) {
         return sw_fail(w, at,
                        "may be null and requires keys, which a table in a list or "
                        "under a name cannot yet",
@@ -2071,7 +2071,7 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
         char        length[CF_KEY_MAX + sizeof ".count"];
         const char* key = w->ds->defs[i].key;
 
-        if (cfi_member_key(key)) {
+        if (cfi_member_key(key) != CF_FALSE) {
             const size_t n = strcspn(key, "*<");
 
             if (key[n] == '<') {

@@ -854,7 +854,8 @@ static cf_bool name_given(const cf_keyspace* ks, const char* key, size_t n) {
         for (c = e->chain; c != NULL; c = c->next) {
             if (((c->flags & (unsigned)CF_CAND_DEFAULT) == 0u) &&
                 (c->outcome != CF_OUT_TRUNCATED) &&
-                ((c->outcome != CF_OUT_REJECTED) || (CF_CAND_REFUSAL(c) != 0u))) {
+                ((c->outcome != CF_OUT_REJECTED) ||
+                 (CF_CAND_REFUSAL(c) != CF_REFUSAL_NONE))) {
                 given = CF_TRUE;
             }
         }

@@ -277,7 +277,7 @@ static const char* field_more_format(const cf_field* e, field_extra* m) {
         CF_FORMAT_NONE, CF_FORMAT_IPV4, CF_FORMAT_IPV6, CF_FORMAT_HOSTNAME,
         CF_FORMAT_URI,  CF_FORMAT_UUID, CF_FORMAT_DATE, CF_FORMAT_DATE_TIME};
 
-    if ((e->dflt <= 0) || (e->dflt >= (cf_i64)(sizeof all / sizeof all[0]))) {
+    if ((e->dflt <= 0) || (e->dflt >= (cf_i64)(sizeof(all) / sizeof(all[0])))) {
         return "its format is none that there is";
     }
     m->format = all[e->dflt];

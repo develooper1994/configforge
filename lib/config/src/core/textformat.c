@@ -23,7 +23,7 @@
 static const char* const format_names[] = {"",    "ipv4", "ipv6", "hostname",
                                            "uri", "uuid", "date", "date-time"};
 
-#define FORMAT_COUNT (sizeof format_names / sizeof format_names[0])
+#define FORMAT_COUNT (sizeof(format_names) / sizeof(format_names[0]))
 
 const char* cfi_text_format_name(cf_text_format f) {
     const size_t i = (size_t)f;
@@ -138,7 +138,7 @@ static cf_bool format_ipv6(const char* p, size_t n) {
             }
             ++i;
             if (p[i] == ':') {
-                if (gap) {
+                if (gap != CF_FALSE) {
                     return CF_FALSE;
                 }
                 gap = CF_TRUE;

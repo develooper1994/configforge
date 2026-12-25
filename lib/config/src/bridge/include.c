@@ -1131,7 +1131,7 @@ static size_t inc_fitting(const char* pat, inc_name* names, size_t n,
     size_t k = 0;
 
     for (i = 0; i < n; ++i) {
-        if (inc_fits(pat, names[i])) {
+        if (inc_fits(pat, names[i]) != CF_FALSE) {
             fits[k++] = names[i];
         }
     }
@@ -1258,7 +1258,7 @@ static cf_bool inc_member(void* ctx, cf_flatten* f, const char* name, size_t n,
     }
     /* A loader of the program's own knows what a '*' is to it. */
     if ((inc->loader == &inc->file_loader) && (strchr(ref, '*') != NULL)) {
-        if (import) {
+        if (import != CF_FALSE) {
             return inc_fail(inc, CF_E_SOURCE, CF_REASON_STRUCTURE, from, line,
                             "'%s': '$import' takes a part of one document; '*' is for "
                             "'$include'",
