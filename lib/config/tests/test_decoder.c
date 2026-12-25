@@ -45,7 +45,7 @@ static cf_bool undo(const char* text, size_t n, char* out, size_t cap, size_t* n
             out[i] = (char)(text[i] - 1);
         }
         if (n > 0u && text[0] == '~') {
-            out[0] = (char)0xff;
+            out[0] = '\xff';
         }
     }
     return CF_TRUE;

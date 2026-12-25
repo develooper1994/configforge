@@ -953,7 +953,7 @@ first user meets. In the order proposed:
   README's lead lines wait for the first weekly run. Print speed: JSON,
   three libraries (P-11, D-167); ConfigForge's own line waits for a
   compact JSON encoder. Whole libraries (D-281): a lookup is the fastest of
-  the four, and so is one load since [P-19](plan/P-measured.md#p-19) (2.9.0): 14.0 µs against libconfig's
+  the four, and so is one load since P-19 (2.9.0): 14.0 µs against libconfig's
   15.6 with GCC, 13.9 against 14.1 with Clang. Behind still: the peak memory, about
   80 KiB above libconfig's with TOML alone, and the size of the code.
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
@@ -1372,7 +1372,7 @@ Fifteen libraries were gone through feature by feature: libconfig, libucl,
 libConfuse, toml++, glaze, Viper, koanf, figment, config-rs, clap, Dynaconf,
 pydantic-settings, Hydra, Spring Boot, SmallRye Config, .NET's configuration,
 node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the most
-useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
+useful first. Before P-19, since speed is measured last.
 
 * ✅ **A map of structs in the program's own struct**, C and C++
   (Y-69).

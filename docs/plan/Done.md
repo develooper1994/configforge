@@ -444,3 +444,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Y-82 | Headings in the usage, texts for commands, hidden keys | c7665bf2 | Y-asked.md |
 | Y-83 | A null as absence | 2fbd4274 | Y-asked.md |
 | Y-84 | Relations within each table of a list or a map | c9a92e1b | Y-asked.md |
+| P-19 | One load, faster than every other library's | 7758d49d | P-measured.md |
