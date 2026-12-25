@@ -1,7 +1,7 @@
 /*
  * test_fields.c - a struct filled from one table (Y-56, D-256): each kind of member,
  * the refusals and that a refusal leaves the struct as it was, and the tables that
- * are no contract.
+ * are no contract; a list of each kind and the program's own rule (Y-57, D-276).
  */
 
 #include <configforge/configforge.h>
@@ -40,14 +40,20 @@ typedef struct settings {
 
 static const char* const moods[] = {"calm", "loud", NULL};
 
-/* unit.refused.field1 to 4: each has to be refused by the name of its check. */
+/* unit.refused.field1 to 7: each has to be refused by the name of its check. */
 #ifdef CF_TEST_REFUSED
 typedef struct wrong {
     const char* pointer;
     int         number;
     unsigned    count;
     float       ratio;
+    const char* names[4];
 } wrong;
+#if CF_TEST_REFUSED == 7
+static const struct {
+    int other;
+} no_rule = {0};
+#endif
 static const cf_field refused_field[] = {
 #if CF_TEST_REFUSED == 1
     CF_FIELD_TEXT(wrong, pointer, "k", "")
@@ -55,8 +61,14 @@ static const cf_field refused_field[] = {
     CF_FIELD_INT(wrong, count, "k", 0, 0, 0)
 #elif CF_TEST_REFUSED == 3
     CF_FIELD_UINT(wrong, number, "k", 0, 0, 0)
-#else
+#elif CF_TEST_REFUSED == 4
     CF_FIELD_INT(wrong, ratio, "k", 0, 0, 0)
+#elif CF_TEST_REFUSED == 5
+    CF_FIELD_TEXT(wrong, names[0], "k", NULL), CF_FIELD_LIST(wrong, names, count)
+#elif CF_TEST_REFUSED == 6
+    CF_FIELD_UINT(wrong, count, "k", 0, 0, 0), CF_FIELD_LIST(wrong, names, number)
+#else
+    CF_FIELD_UINT(wrong, count, "k", 0, 0, 0), CF_FIELD_RULE(wrong, no_rule)
 #endif
 };
 #endif
@@ -337,6 +349,434 @@ static void test_older_tables(void) {
     cf_error_clear(&err);
 }
 
+/* The lists: each array between two guards. */
+typedef struct lists {
+    char           g0;
+    cf_bool        flags[3];
+    char           g1;
+    signed char    small[3];
+    char           g2;
+    unsigned char  bytes[3];
+    char           g3;
+    unsigned short ports[4];
+    char           g4;
+    int            numbers[3];
+    char           g5;
+    cf_i64         waits[3];
+    char           g6;
+    cf_u64         sizes[3];
+    char           g7;
+    char           names[3][8];
+    char           g8;
+    mood           moods[3];
+    char           g9;
+#if CF_WITH_REAL
+    float  ratios[3];
+    char   ga;
+    double rates[3];
+    char   gb;
+    size_t ratios_count, rates_count;
+#endif
+    unsigned char  flags_count, ports_count;
+    unsigned short small_count, bytes_count;
+    unsigned       numbers_count, waits_count;
+    size_t         sizes_count, names_count, moods_count;
+    int            last;
+} lists;
+
+/* 'ports' is even; with a user, at least as much as it says. */
+static cf_bool is_even(const cf_value* v, void* user, char* why, size_t cap) {
+    const cf_i64* least = (const cf_i64*)user;
+
+    if (v->type != CF_TYPE_INT || (v->u.i % 2) != 0) {
+        (void)cf_fmt(why, cap, "is odd");
+        return CF_FALSE;
+    }
+    if (least != NULL && v->u.i < *least) {
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+static const cf_field_rule even = {is_even, NULL};
+
+static const cf_field all_lists[] = {
+    CF_FIELD_BOOL(lists, flags[0], "flags", 0),
+    CF_FIELD_LIST(lists, flags, flags_count),
+    CF_FIELD_INT(lists, small[0], "small", 0, 0, 0),
+    CF_FIELD_LIST(lists, small, small_count),
+    CF_FIELD_UINT(lists, bytes[0], "bytes", 0, 0, 0),
+    CF_FIELD_LIST(lists, bytes, bytes_count),
+    CF_FIELD_UINT(lists, ports[0], "ports", 0, 1, 65535),
+    CF_FIELD_LIST(lists, ports, ports_count),
+    CF_FIELD_RULE(lists, even),
+    CF_FIELD_INT(lists, numbers[0], "numbers", 0, -10, 10),
+    CF_FIELD_LIST(lists, numbers, numbers_count),
+    CF_FIELD_DURATION(lists, waits[0], "waits", 0, 0, 0),
+    CF_FIELD_LIST(lists, waits, waits_count),
+    CF_FIELD_BYTES(lists, sizes[0], "sizes", 0, 0, 0),
+    CF_FIELD_LIST(lists, sizes, sizes_count),
+    CF_FIELD_TEXT_WITH(lists, names[0], "names", "never looked at", CF_SENSITIVE, NULL),
+    CF_FIELD_LIST(lists, names, names_count),
+    CF_FIELD_CHOICE(lists, moods[0], "moods", 9, moods),
+    CF_FIELD_LIST(lists, moods, moods_count),
+#if CF_WITH_REAL
+    CF_FIELD_REAL(lists, ratios[0], "ratios", 0, 0, 0),
+    CF_FIELD_LIST(lists, ratios, ratios_count),
+    CF_FIELD_REAL(lists, rates[0], "rates", 0, 0, 1),
+    CF_FIELD_LIST(lists, rates, rates_count),
+#endif
+    CF_FIELD_INT(lists, last, "last", 7, 0, 0)};
+
+/* As from(), with each pair a list whose elements a comma parts, given as a file
+   gives an array: "key.0", "key.1", ... and "key.count". A key without a comma
+   that is 'last' is a value. */
+static cf_bool from_lists(const cf_field* table, size_t many, size_t each,
+                          const cf_pair* lists_of, size_t n, void* out, cf_error* err) {
+    static char    text[2048];
+    static cf_pair pairs[64];
+    size_t         used = 0;
+    size_t         made = 0;
+    size_t         i;
+
+    for (i = 0; i < n; ++i) {
+        const char* at    = lists_of[i].value;
+        size_t      index = 0;
+
+        if (strcmp(lists_of[i].key, "last") == 0) {
+            pairs[made++] = lists_of[i];
+            continue;
+        }
+        while (*at != '\0' || index != 0) {
+            const size_t len = strcspn(at, ",");
+
+            pairs[made].key = &text[used];
+            used += cf_array_key(&text[used], sizeof text - used, lists_of[i].key,
+                                 index++) +
+                    1u;
+            pairs[made++].value = &text[used];
+            memcpy(&text[used], at, len);
+            text[used + len] = '\0';
+            used += len + 1u;
+            at += len;
+            if (*at++ == '\0') {
+                break;
+            }
+        }
+        pairs[made].key = &text[used];
+        used +=
+            cf_fmt(&text[used], sizeof text - used, "%s.count", lists_of[i].key) + 1u;
+        pairs[made++].value = &text[used];
+        used += cf_fmt(&text[used], sizeof text - used, "%zu", index) + 1u;
+    }
+    return from(table, many, each, pairs, made, out, err);
+}
+
+static cf_bool guarded(const lists* s) {
+    return s->g0 == 0x5A && s->g1 == 0x5A && s->g2 == 0x5A && s->g3 == 0x5A &&
+           s->g4 == 0x5A && s->g5 == 0x5A && s->g6 == 0x5A && s->g7 == 0x5A &&
+           s->g8 == 0x5A && s->g9 == 0x5A;
+}
+
+static void test_lists_empty(void) {
+    lists    s;
+    cf_error err = CF_ERROR_INIT;
+
+    memset(&s, 0x5A, sizeof s);
+    check(from(CF_FIELDS_OF(all_lists), NULL, 0, &s, &err), err.message);
+    check(s.flags_count == 0 && s.small_count == 0 && s.bytes_count == 0 &&
+              s.ports_count == 0 && s.numbers_count == 0 && s.waits_count == 0 &&
+              s.sizes_count == 0 && s.names_count == 0 && s.moods_count == 0,
+          "a list with no source is empty");
+    check(s.ports[0] == 0 && s.ports[3] == 0 && s.names[2][7] == '\0' &&
+              s.waits[2] == 0,
+          "and its array zero");
+    check(s.last == 7 && guarded(&s), "the field after them, and nothing beside them");
+    cf_error_clear(&err);
+}
+
+static void test_lists_full(void) {
+    static const cf_pair pairs[] = {{"flags", "true,false,true"},
+                                    {"small", "-128,127"},
+                                    {"bytes", "0,255,1"},
+                                    {"ports", "2,4,6,65534"},
+                                    {"numbers", "-10,0,10"},
+                                    {"waits", "1m30s,5"},
+                                    {"sizes", "2MiB,1,3"},
+                                    {"names", "1234567,,b"},
+                                    {"moods", "loud,calm,loud"},
+#if CF_WITH_REAL
+                                    {"ratios", "0.5,-1.5"},
+                                    {"rates", "1,0.25,0"},
+#endif
+                                    {"last", "8"}};
+    lists    s;
+    cf_error err = CF_ERROR_INIT;
+
+    memset(&s, 0x5A, sizeof s);
+    check(from_lists(CF_FIELDS_OF(all_lists), pairs, sizeof pairs / sizeof pairs[0], &s,
+                     &err),
+          err.message);
+    check(s.flags_count == 3 && s.flags[0] == CF_TRUE && s.flags[1] == CF_FALSE &&
+              s.flags[2] == CF_TRUE,
+          "bools");
+    check(s.small_count == 2 && s.small[0] == -128 && s.small[1] == 127 &&
+              s.small[2] == 0,
+          "signed bytes, and zero after the last");
+    check(s.bytes_count == 3 && s.bytes[0] == 0 && s.bytes[1] == 255 && s.bytes[2] == 1,
+          "unsigned bytes");
+    check(s.ports_count == 4 && s.ports[0] == 2 && s.ports[1] == 4 && s.ports[2] == 6 &&
+              s.ports[3] == 65534,
+          "as many as fit");
+    check(s.numbers_count == 3 && s.numbers[0] == -10 && s.numbers[2] == 10, "ints");
+    check(s.waits_count == 2 && s.waits[0] == 90000 && s.waits[1] == 5, "durations");
+    check(s.sizes_count == 3 && s.sizes[0] == 2097152 && s.sizes[2] == 3, "sizes");
+    check(s.names_count == 3 && strcmp(s.names[0], "1234567") == 0 &&
+              s.names[1][0] == '\0' && strcmp(s.names[2], "b") == 0,
+          "texts, an empty one among them");
+    check(s.moods_count == 3 && s.moods[0] == MOOD_LOUD && s.moods[1] == MOOD_CALM,
+          "choices");
+#if CF_WITH_REAL
+    check(s.ratios_count == 2 && s.ratios[1] == -1.5f && s.ratios[2] == 0.0f &&
+              s.rates_count == 3 && s.rates[1] == 0.25,
+          "reals");
+#endif
+    check(s.last == 8 && guarded(&s), "and nothing beside them");
+    cf_error_clear(&err);
+}
+
+static void list_refused(const char* key, const char* value, const char* says) {
+    lists    s;
+    lists    was;
+    cf_pair  pair;
+    cf_error err = CF_ERROR_INIT;
+
+    memset(&s, 0x5A, sizeof s);
+    memcpy(&was, &s, sizeof s);
+    pair.key   = key;
+    pair.value = value;
+    check(!from_lists(CF_FIELDS_OF(all_lists), &pair, 1, &s, &err), key);
+    check_text(err.key, key, "names the key");
+    has(err.message, says, "says why");
+    lacks(err.message, "s3cret", "a secret is not said");
+    check(memcmp(&s, &was, sizeof s) == 0, "the struct is as it was");
+    cf_error_clear(&err);
+}
+
+static void test_lists_refused(void) {
+    list_refused("ports", "2,4,6,8,10",
+                 "file: ports: it has 5 elements, and its member holds 4");
+    list_refused("names", "a,b,c,s3cret",
+                 "file: names: it has 4 elements, and its member holds 3");
+    list_refused("ports", "2,65536", "1..65535");
+    list_refused("ports", "2,4,5", "is odd");
+    list_refused("small", "1,128", "-128..127");
+    list_refused("numbers", "1,x", "");
+    list_refused("names", "a,s3crets3", "");
+    list_refused("moods", "calm,angry", "calm loud");
+    list_refused("bytes", "0,-1", "0..255");
+}
+
+/* From an app's own sources, and from a document whose array has a null. */
+static void test_lists_sources(void) {
+    static char          arg0[] = "app";
+    static char          arg1[] = "--ports=80";
+    static char          arg2[] = "--ports=442";
+    static char*         argv[] = {arg0, arg1, arg2, NULL};
+    static char          env0[] = "APP_PORTS=2,4,6,8";
+    static char*         envp[] = {env0, NULL};
+    static const cf_pair low[]  = {
+        {"ports.count", "3"}, {"ports.0", "2"}, {"ports.1", "4"}, {"ports.2", "6"}};
+    static const cf_pair  high[] = {{"ports.count", "1"}, {"ports.0", "8"}};
+    static const cf_pair  hole[] = {{"ports.count", "2"}, {"ports.0", "2"}};
+    static const cf_pair  lone[] = {{"ports.0", "2"}};
+    static const cf_field one[]  = {CF_FIELD_UINT(lists, ports[0], "ports", 0, 0, 0),
+                                    CF_FIELD_LIST(lists, ports, ports_count)};
+    lists                 s;
+    cf_error              err = CF_ERROR_INIT;
+    cf_builder*           b   = cf_build(NULL);
+    cf_config*            c;
+
+    memset(&s, 0, sizeof s);
+    check(cf_load("cf_fields_app", 3, argv, CF_FIELDS_OF(all_lists), &s, &err),
+          err.message);
+    check(s.ports_count == 2 && s.ports[0] == 80 && s.ports[1] == 442,
+          "from the command line");
+
+    (void)cf_fields_define(b, CF_FIELDS_OF(one));
+    (void)cf_builder_env(b, "env", CF_RANK_ENV, "APP_", envp);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(one), &s, &err), err.message);
+    check(s.ports_count == 4 && s.ports[3] == 8, "from the environment");
+    cf_config_free(c);
+    b = cf_build(NULL);
+
+    (void)cf_fields_define(b, CF_FIELDS_OF(one));
+    (void)cf_builder_memory(b, "low", CF_RANK_SYS_FILE, low, 4);
+    (void)cf_builder_memory(b, "high", CF_RANK_USER_FILE, high, 2);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(one), &s, &err), err.message);
+    check(s.ports_count == 1 && s.ports[0] == 8 && s.ports[1] == 0,
+          "a higher source's shorter list is the whole of it");
+    cf_config_free(c);
+
+    /* Of a configuration without the contract. */
+    b = cf_build(NULL);
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, hole, 2);
+    c          = cf_builder_create(b, &err);
+    s.ports[0] = 77;
+    check(c != NULL && !cf_fields_read(c, CF_FIELDS_OF(one), &s, &err) &&
+              s.ports[0] == 77,
+          "an element that is not there");
+    check_text(err.key, "ports.1", "by its own key");
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, lone, 1);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(one), &s, &err) &&
+              s.ports_count == 0,
+          "an element without a length is no list");
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
+static void test_lists_required(void) {
+    static const cf_field one[] = {
+        CF_FIELD_UINT_WITH(lists, ports[0], "ports", 0, 1, 9, CF_REQUIRED, NULL),
+        CF_FIELD_LIST(lists, ports, ports_count)};
+    static const cf_pair none[] = {{"ports", ""}};
+    lists                s;
+    cf_error             err = CF_ERROR_INIT;
+
+    memset(&s, 0x5A, sizeof s);
+    check(!from(CF_FIELDS_OF(one), NULL, 0, &s, &err) && err.code == CF_E_REQUIRED,
+          "a required list with no source");
+    check_text(err.key, "ports", "by name");
+    check(from_lists(CF_FIELDS_OF(one), none, 1, &s, &err), err.message);
+    check(s.ports_count == 0 && s.ports[0] == 0, "an empty one that is set is set");
+    cf_error_clear(&err);
+}
+
+static void test_rules(void) {
+    static cf_i64         least    = 100;
+    static cf_field_rule  from_100 = {NULL, NULL};
+    static const cf_pair  good[]   = {{"count", "102"}};
+    static const cf_pair  low[]    = {{"count", "98"}};
+    static const cf_pair  odd[]    = {{"count", "103"}};
+    static const cf_pair  ports[]  = {{"ports", "2,3"}};
+    static const cf_field count[]  = {CF_FIELD_INT(settings, count, "count", 100, 0, 0),
+                                      CF_FIELD_RULE(settings, from_100)};
+    static const cf_field bad[]    = {CF_FIELD_INT(settings, count, "count", 1, 0, 0),
+                                      CF_FIELD_RULE(settings, even)};
+    static const cf_field secret[] = {
+        CF_FIELD_INT_WITH(settings, count, "count", 2, 0, 0, CF_SENSITIVE, NULL),
+        CF_FIELD_RULE(settings, even)};
+    static const cf_field before[] = {CF_FIELD_UINT(lists, ports[0], "ports", 0, 0, 0),
+                                      CF_FIELD_RULE(lists, even),
+                                      CF_FIELD_LIST(lists, ports, ports_count)};
+    settings              s;
+    lists                 l;
+    cf_error              err = CF_ERROR_INIT;
+
+    from_100.check = is_even;
+    from_100.user  = &least;
+    memset(&s, 0, sizeof s);
+    check(from(CF_FIELDS_OF(count), good, 1, &s, &err) && s.count == 102, "taken");
+    check(!from(CF_FIELDS_OF(count), low, 1, &s, &err) && s.count == 102,
+          "refused by its user, without a reason");
+    check_text(err.key, "count", "by name");
+    check(!from(CF_FIELDS_OF(count), odd, 1, &s, &err), "refused");
+    has(err.message, "is odd", "with its reason");
+    check(!from(CF_FIELDS_OF(secret), odd, 1, &s, &err), "a secret's");
+    lacks(err.message, "is odd", "reason is not said");
+    check(!from(CF_FIELDS_OF(bad), NULL, 0, &s, &err), "a default it refuses");
+    check(!from_lists(CF_FIELDS_OF(before), ports, 1, &l, &err),
+          "a rule before the list");
+    has(err.message, "is odd", "is asked of each element");
+    cf_error_clear(&err);
+}
+
+static void no_table(const cf_field* table, size_t many, const char* says) {
+    static const cf_pair none[] = {{"other", "1"}};
+    cf_builder*          b      = cf_build(NULL);
+    cf_config*           c;
+    lists                s;
+    lists                was;
+    cf_error             err = CF_ERROR_INIT;
+
+    memset(&s, 0x5A, sizeof s);
+    memcpy(&was, &s, sizeof s);
+    check(!from(table, many, sizeof *table, NULL, 0, &s, &err), says);
+    check(err.code == CF_E_DEFINITION, err.message);
+    has(err.message, says, "says why");
+    /* Read without having been defined, it is no safer. */
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, none, 1);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && !cf_fields_read(c, table, many, sizeof *table, &s, &err), says);
+    check(err.code == CF_E_DEFINITION, err.message);
+    has(err.message, says, "says why");
+    check(memcmp(&s, &was, sizeof s) == 0, "the struct is as it was");
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
+static void test_lists_definitions(void) {
+    static const cf_field_rule no_check = {NULL, NULL};
+    cf_field                   t[4];
+
+    memcpy(&t[0], &all_lists[7], sizeof t[0]); /* the list of ports' */
+    no_table(t, 1, "a list or a rule with no field before it");
+    memcpy(&t[0], &all_lists[8], sizeof t[0]); /* its rule */
+    no_table(t, 1, "a list or a rule with no field before it");
+    memcpy(t, &all_lists[6], 3u * sizeof t[0]);
+    memcpy(&t[3], &t[1], sizeof t[0]);
+    no_table(t, 4, "two lists or two rules for one field");
+    memcpy(&t[3], &t[2], sizeof t[0]);
+    no_table(t, 4, "two lists or two rules for one field");
+    memcpy(&t[1], &all_lists[5], sizeof t[0]); /* another array's */
+    no_table(t, 2, "its array is not the member before it");
+    memcpy(&t[1], &all_lists[7], sizeof t[0]);
+    t[1].min = 1;
+    no_table(t, 2, "its array is not the member before it");
+    t[1].min = (cf_i64)sizeof(unsigned short);
+    t[1].max = 0;
+    no_table(t, 2, "its array has no elements");
+    t[1].max = 256;
+    no_table(t, 2, "its count's member is too narrow");
+    t[1].max  = 4;
+    t[1].size = 3;
+    no_table(t, 2, "its count's member is too narrow");
+    memcpy(t, &all_lists[6], sizeof t[0]);
+    memcpy(&t[1], &all_lists[8], sizeof t[0]);
+    t[1].text = (const char*)&no_check.check;
+    no_table(t, 2, "its rule has no function");
+    t[1].text = NULL;
+    no_table(t, 2, "its rule has no function");
+}
+
+/* The entries of a build without reals say a list and a rule as well. */
+static void test_older_lists(void) {
+    static const size_t  least   = offsetof(cf_field, names) + sizeof(char**);
+    static const cf_pair pairs[] = {{"ports", "2,4"}};
+    cf_field             whole[1];
+    char                 packed[4u * sizeof(cf_field)];
+    lists                s;
+    cf_error             err = CF_ERROR_INIT;
+    size_t               i;
+
+    for (i = 0; i < 4u; ++i) {
+        memcpy(whole, &all_lists[6u + i], sizeof whole);
+        memcpy(&packed[i * least], whole, least);
+    }
+    memset(&s, 0x5A, sizeof s);
+    check(
+        from_lists((const cf_field*)(const void*)packed, 4, least, pairs, 1, &s, &err),
+        err.message);
+    check(s.ports_count == 2 && s.ports[1] == 4 && s.numbers[0] == 0, "read the same");
+    cf_error_clear(&err);
+}
+
 int main(void) {
     test_defaults();
     test_values();
@@ -346,5 +786,13 @@ int main(void) {
     test_required();
     test_older_tables();
     test_load();
+    test_lists_empty();
+    test_lists_full();
+    test_lists_refused();
+    test_lists_sources();
+    test_lists_required();
+    test_rules();
+    test_lists_definitions();
+    test_older_lists();
     return cf_test_done();
 }

@@ -32,6 +32,18 @@
  *
  * A member can be in a struct inside the struct:
  * CF_FIELD_UINT(settings, server.port, "server.port", 8080, 1, 65535).
+ *
+ * Two entries say more of the field before them (2.8, D-276): that it is a list,
+ * and that a function of the program's has to take its value.
+ *
+ *     unsigned short ports[8];
+ *     unsigned       ports_count;
+ *
+ *     static const cf_field_rule local = {is_local, NULL};
+ *
+ *     CF_FIELD_UINT(settings, ports[0], "ports", 0, 1, 65535),
+ *     CF_FIELD_LIST(settings, ports, ports_count),
+ *     CF_FIELD_RULE(settings, local),
  */
 
 #ifndef CONFIGFORGE_CF_FIELDS_H
@@ -58,7 +70,13 @@ typedef enum cf_field_kind {
     CF_FIELD_KIND_BYTES,    /* unsigned, in bytes; "512MiB" as text       */
     CF_FIELD_KIND_REAL,     /* float or double                            */
     CF_FIELD_KIND_TEXT,     /* an array of char                           */
-    CF_FIELD_KIND_CHOICE    /* an integer or enum: which of `names` it is */
+    CF_FIELD_KIND_CHOICE,   /* an integer or enum: which of `names` it is */
+    CF_FIELD_KIND_LIST,     /* (2.8) the field before is an array's first
+                               element: the member is its count, `dflt` the
+                               array's offset, `min` an element's size and
+                               `max` how many there are                   */
+    CF_FIELD_KIND_RULE      /* (2.8) the field before has a rule: `text` is
+                               the address of a cf_field_rule             */
 } cf_field_kind;
 
 /* One key and the member it fills; made by the macros below, whose order of
@@ -82,6 +100,14 @@ typedef struct cf_field {
     double real_max;
 #endif
 } cf_field;
+
+/* A function of the program's that takes a field's value or refuses it (2.8,
+   D-269); of a list, each element. `user` is borrowed, as the rule is, and must
+   outlive the configuration. */
+typedef struct cf_field_rule {
+    cf_check_fn check;
+    void*       user;
+} cf_field_rule;
 
 /* The table, its length and the size of an entry, as the functions below take
    them: an entry can get more members, and a program that was built before has
@@ -178,6 +204,22 @@ typedef struct cf_field {
    the index of the one the key has. */
 #define CF_FIELD_CHOICE(S, m, key, dflt, names)                                        \
     CF_FIELD_CHOICE_WITH(S, m, key, dflt, names, 0u, NULL)
+
+/* The field before this entry, whose member is written as the array's first
+   element, `m[0]`, is a list: `m` is the array and `n`, an unsigned integer, how
+   many elements it has got; the rest of the array is zero. More than fit are
+   refused, never cut. A comma parts the elements in the environment, and
+   the command line repeats the option. With no source the list is empty: the field's own default is not looked at. With
+   CF_REQUIRED in its flags the list has to be set, if to an empty one. */
+#define CF_FIELD_LIST(S, m, n)                                                         \
+    { NULL, CF_FIELD_KIND_LIST, offsetof(S, n), CF_FIELD_UNSIGNED_(S, n), 0u, NULL,    \
+      (cf_i64)offsetof(S, m), (cf_i64)sizeof(((S*)0)->m[0]),                           \
+      (cf_i64)(sizeof(((S*)0)->m) / sizeof(((S*)0)->m[0])),                            \
+      NULL, NULL CF_FIELD_NO_REAL_ }
+/* The field before this entry has `rule`, a cf_field_rule that is a constant. */
+#define CF_FIELD_RULE(S, rule)                                                         \
+    { NULL, CF_FIELD_KIND_RULE, 0u, 0u, 0u, NULL, 0, 0, 0,                             \
+      (const char*)&(rule).check, NULL CF_FIELD_NO_REAL_ }
 /* NOLINTEND(bugprone-macro-parentheses) */
 /* clang-format on */
 

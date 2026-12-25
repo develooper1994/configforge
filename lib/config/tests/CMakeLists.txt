@@ -283,7 +283,10 @@ if(NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     "1:this_member_is_no_array_of_char"
     "2:this_member_is_no_signed_integer"
     "3:this_member_is_no_unsigned_integer"
-    "4:this_member_is_no_signed_integer")
+    "4:this_member_is_no_signed_integer"
+    "5:this_member_is_no_array_of_char"
+    "6:this_member_is_no_unsigned_integer"
+    "7:no member named .check")
     string(REPLACE ":" ";" parts "${entry}")
     list(GET parts 0 n)
     list(GET parts 1 why)

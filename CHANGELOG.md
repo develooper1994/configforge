@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge codec` reads Protocol Buffers, Thrift, FlatBuffers and Cap'n Proto documents by a compiled schema: `--schema`, `--message`, `--as` and `--unknown`, in every command that only reads (D-275)
+- `CF_FIELD_LIST` and `CF_FIELD_RULE`: a field of a program's own struct is an array with its count, or has a function that takes or refuses its value (D-276)
 
 ### Changed
 

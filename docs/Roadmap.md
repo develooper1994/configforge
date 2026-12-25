@@ -1340,8 +1340,9 @@ The order and its reasons are in [Layout](plan/Layout.md).
   ([X-27](plan/X-formats.md#x-27)).
 * ✅ **TOML numbers of any length** ([X-28](plan/X-formats.md#x-28)).
 * ⬜ **Protocol Buffers extensions**, when asked ([X-29](plan/X-formats.md#x-29)).
-* ⬜ **`cf_field` with lists and the program's own check**: values
-  ([Y-57](plan/Y-asked.md#y-57)), structs ([Y-58](plan/Y-asked.md#y-58)).
+* ✅ **`cf_field` with lists of values and the program's own check**
+  ([Y-57](plan/Y-asked.md#y-57)).
+* ⬜ **`cf_field` with a list of structs** ([Y-58](plan/Y-asked.md#y-58)).
 * ⬜ **Lists in the structs that `gen` writes**: C++
   ([Y-59a](plan/Y-asked.md#y-59a)), Rust and Python
   ([Y-59b](plan/Y-asked.md#y-59b)).

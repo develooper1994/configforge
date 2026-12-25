@@ -167,10 +167,28 @@ duration, a size, a real, a choice (an enum from its names) and a text. A text
 lies in the struct's own array, so nothing is left to free, and one that is too
 long is refused, never cut. A number outside its member's range is refused with
 the key and the place, a range the member cannot hold when the table is defined.
-The struct is written only when every member was read. With files or other
-sources, `cf_fields_define` and `cf_fields_read` stand around a builder of your
-own. Where nothing may be read at run time, `gen build` writes such a struct as
-constants instead.
+The struct is written only when every member was read.
+
+Two entries say more of the field before them: that it is a list, and that a
+function of yours has to take its value (2.8, D-276):
+
+```c
+unsigned short ports[8];                                /* in the struct */
+unsigned       ports_count;
+
+static const cf_field_rule local = {is_local, NULL};    /* a cf_check_fn, its user */
+
+CF_FIELD_UINT(settings, ports[0], "ports", 0, 1, 65535),        /* in the table */
+CF_FIELD_LIST(settings, ports, ports_count),
+CF_FIELD_RULE(settings, local),
+```
+
+A file gives an array, the environment `APP_PORTS=80,443`, the command line
+`--ports=80 --ports=443`. The range, the names and the rule hold for each
+element. More elements than the array has are refused, never cut; with no source
+the list is empty. With files or other sources, `cf_fields_define` and `cf_fields_read` stand
+around a builder of your own. Where nothing may be read at run time, `gen
+build` writes such a struct as constants instead.
 
 Keys are lowercase, dotted paths: `server.port`, `upstream.1.host`. A
 key is the same key in every source - that is what makes "which source
