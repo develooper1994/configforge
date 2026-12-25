@@ -200,6 +200,6 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **steps**:
   1. Tests: letters in one word, a value behind them, counts, `--no-`, what follows `--`, one too many, a list, a derived configuration, a schema and back.
   2. The lexer with the arguments, the count in the source. Then the struct's entries, the usage, the man page, the schema and each language.
-* **accept**: `unit.test_command`, `unit.test_lex`, `unit.test_wrapper_load`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **accept**: `unit.test_command`, `unit.test_lex`, `unit.test_wrapper_load_cxx17`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a program that names no argument and no counted key reads its command line otherwise than before, except for letters in one word.
 * **docs**: `docs/decisions/D-295.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
