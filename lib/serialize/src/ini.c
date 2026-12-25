@@ -347,7 +347,7 @@ static CF_NOINLINE cf_bool ini_name_refused(const ini_scan* s, const char* at,
                                             cf_reason reason, const char* what,
                                             cf_error* err) {
     return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
-                           cfi_text_offset(&s->t, at), reason, "%s", what);
+                           cfi_text_offset(&s->t, at), (int)reason, "%s", what);
 }
 
 /* The document, its text at s->t. */
