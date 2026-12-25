@@ -1916,17 +1916,17 @@
 - cf_keysink_init 355-367
 - cf_keysink_of 369-371
 - cf_lex_env 377-380
-- cfi_lex_env 382-437
-- cli_classify 441-446
-- cli_alias 450-456
-- cli_is_option 458-460
-- cf_lex_cli 462-591
-- struct argv_build 597-602
-- argv_push 604-629
-- cf_cli_expand 631-722
-- cf_lex_dotenv 733-736
-- cfi_lex_dotenv 738-817
-- cf_lex_dotenv 821-829
+- cfi_lex_env 382-447
+- cli_classify 451-456
+- cli_alias 460-466
+- cli_is_option 468-470
+- cf_lex_cli 472-601
+- struct argv_build 607-612
+- argv_push 614-639
+- cf_cli_expand 641-732
+- cf_lex_dotenv 743-746
+- cfi_lex_dotenv 748-827
+- cf_lex_dotenv 831-839
 `lib/config/src/sources/env.c`
 - cf_env_load 24-63
 - cf_env_value 65-82

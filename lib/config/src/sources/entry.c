@@ -386,6 +386,8 @@ cf_bool cfi_lex_env(char* const* environment, const cf_keymap* map,
     char         at[CF_KEY_MAX];
     char         origin[CF_KEY_MAX + 8];
     char* const* e;
+    const char*  prefix;
+    size_t       plen;
 
     if ((out == NULL) || (map == NULL)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, "env",
@@ -394,13 +396,21 @@ cf_bool cfi_lex_env(char* const* environment, const cf_keymap* map,
     if (environment == NULL) {
         return CF_TRUE; /* no environment is not an error */
     }
+    prefix = (map->prefix != NULL) ? map->prefix : "";
+    plen   = strlen(prefix);
     for (e = environment; *e != NULL; ++e) {
         const char* line = *e;
-        const char* eq   = strchr(line, '=');
+        const char* eq;
         size_t      namelen;
         size_t      klen;
         cf_bool     passed;
 
+        /* Most variables are other programs': the first byte says so. */
+        if ((names == NULL) && (plen != 0u) &&
+            ((line[0] != prefix[0]) || (strncmp(line, prefix, plen) != 0))) {
+            continue;
+        }
+        eq = strchr(line, '=');
         if (eq == NULL) {
             continue;
         }

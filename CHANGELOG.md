@@ -29,6 +29,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - A schema's `format` that is `ipv4`, `ipv6`, `hostname`, `uri`, `uuid`, `date` or `date-time` is held to, where it was read past (D-288)
 - TOML: a number has any number of digits; one of 40 characters and more was refused with "too many digits", also where its value fits (D-274)
+- Reading the environment passes over a variable without the program's prefix at its first byte; a whole `cf_load` in an environment of 200 variables takes half the instructions of 2.7.0
 - The eight functions that were experimental in 2.7 are promised as they are: the live reader's five, `cf_file_replace_deferred`, `cf_file_sync_directory` and `cf_schema_codec_sized` (D-283)
 
 ### Fixed
