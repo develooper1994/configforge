@@ -86,6 +86,7 @@ cf_i32 cf_ref_get(const cf_refcount* rc) {
 #if defined(__GNUC__) && defined(__BYTE_ORDER__) && defined(__OPTIMIZE__) &&           \
     !defined(__OPTIMIZE_SIZE__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
 #define CF_CMP_WORDS 1
+#define CF_CMP_SHORT 64u
 #else
 #define CF_CMP_WORDS 0
 #endif
@@ -95,15 +96,25 @@ int cf_cmp_bytes(const char* a, size_t alen, const char* b, size_t blen) {
     int          c;
 
 #if CF_CMP_WORDS
-    /* The first eight bytes as one number: most keys differ there. */
-    if (n >= 8u) {
-        cf_u64 x;
-        cf_u64 y;
+    /* Eight bytes as one number, the last ones with some seen before: a key ends
+       before a call of memcmp has begun. */
+    if ((n >= sizeof(cf_u64)) && (n <= CF_CMP_SHORT)) {
+        const size_t last = n - sizeof(cf_u64);
+        size_t       i    = 0;
 
-        (void)memcpy(&x, a, sizeof x);
-        (void)memcpy(&y, b, sizeof y);
-        if (x != y) {
-            return (__builtin_bswap64(x) < __builtin_bswap64(y)) ? -1 : 1;
+        for (;;) {
+            cf_u64 x;
+            cf_u64 y;
+
+            (void)memcpy(&x, &a[i], sizeof x);
+            (void)memcpy(&y, &b[i], sizeof y);
+            if (x != y) {
+                return (__builtin_bswap64(x) < __builtin_bswap64(y)) ? -1 : 1;
+            }
+            if (i == last) {
+                return (alen == blen) ? 0 : ((alen < blen) ? -1 : 1);
+            }
+            i = ((i + sizeof x) < last) ? (i + sizeof x) : last;
         }
     }
 #endif
@@ -147,6 +158,11 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
 
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
+    }
+    if ((v < 10u) && (cap > 1u)) { /* an index, a column */
+        buf[0] = (char)('0' + (int)v);
+        buf[1] = '\0';
+        return 1;
     }
     /* Two digits a division, and none wider than what is left needs. */
     while (v > (cf_u64)0xFFFFFFFFu) {

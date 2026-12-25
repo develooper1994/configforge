@@ -282,6 +282,10 @@ void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
     if ((ks == NULL) || (text == NULL) || (n == 0u)) {
         return;
     }
+    /* A small one fits as it is, or is copied once. */
+    if ((ks->ncand < ks->ccand) && ((n / 16u) < (ks->ccand - ks->ncand))) {
+        return;
+    }
     while (i < n) {
         const char  c = text[i];
         const char* line;
@@ -1042,22 +1046,36 @@ static cf_cand_rec** cand_sort(cf_cand_rec** first, cf_cand_rec** second,
     cf_cand_rec** b = second;
     size_t        width;
     size_t        i;
+    size_t        run = n; /* where what is in order to the end begins: the defaults */
 
     for (i = 0; i < n; ++i) {
         a[i] = &recs[i];
     }
-    for (width = 1; width < n; width *= 2u) {
+    while ((run > 1u) &&
+           (cand_ordered(a[run - 2u], a[run - 1u], by_position) == CF_TRUE)) {
+        --run;
+    }
+    if (run <= 1u) {
+        return a;
+    }
+    --run;
+    /* What is before it by itself, and then the two. */
+    for (width = 1; width < run; width *= 2u) {
         cf_cand_rec** tmp;
-        for (i = 0; i < n; i += 2u * width) {
-            size_t mid = ((i + width) < n) ? (i + width) : n;
-            size_t hi  = ((i + (2u * width)) < n) ? (i + (2u * width)) : n;
+        for (i = 0; i < run; i += 2u * width) {
+            size_t mid = ((i + width) < run) ? (i + width) : run;
+            size_t hi  = ((i + (2u * width)) < run) ? (i + (2u * width)) : run;
             cand_merge(a, b, i, mid, hi, by_position);
         }
         tmp = a;
         a   = b;
         b   = tmp;
     }
-    return a;
+    for (i = run; i < n; ++i) {
+        a[i] = &recs[i];
+    }
+    cand_merge(a, b, 0, run, n, by_position);
+    return b;
 }
 
 #if CF_WITH_TOML

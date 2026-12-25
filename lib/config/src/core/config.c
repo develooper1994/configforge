@@ -460,7 +460,7 @@ static cf_builder* builder_on(cf_arena* ar, cf_bool owns) {
     cf_error_clear(&b->pending);
     b->pending.size = sizeof(cf_error);
 
-    if (!cf_defset_init(&b->defs, ar, 16)) {
+    if (!cf_defset_init(&b->defs, ar, cf_arena_is_fixed(ar) ? 16u : 2u)) {
         if (owns != CF_FALSE) {
             cf_arena_free(ar);
         }
@@ -3370,7 +3370,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         c->sv.count = at + 1u;
     }
 
-    if (!cf_ks_init(&c->keys, c->arena, 64)) {
+    /* A default for each, and what the files say of some. */
+    i = (c->defs.count == 0u) ? 64u : (c->defs.count + (c->defs.count / 2u) + 16u);
+    if (!cf_ks_init(&c->keys, c->arena, cf_arena_is_fixed(c->arena) ? 64u : i)) {
         (void)cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the key space");
         return create_failed(b, err, e, e);
     }

@@ -215,15 +215,13 @@ static cf_bool fields_known(const cf_field* fields, size_t count, size_t each) {
 }
 
 /* Entry `i` of such a table; what it does not have is 0. */
-static cf_field field_at(const cf_field* fields, size_t i, size_t each) {
-    cf_field f;
-
-    if (each == sizeof f) {
-        return fields[i];
+static void field_at(const cf_field* fields, size_t i, size_t each, cf_field* f) {
+    if (each == sizeof *f) {
+        *f = fields[i];
+    } else {
+        (void)memset(f, 0, sizeof *f);
+        (void)memcpy((char*)f, &((const char*)fields)[i * each], each);
     }
-    (void)memset(&f, 0, sizeof f);
-    (void)memcpy((char*)&f, &((const char*)fields)[i * each], each);
-    return f;
 }
 
 /* What the entries behind a field say of it. */
@@ -311,7 +309,7 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
     m->next   = i + 1u;
     m->rule   = NULL;
     m->format = CF_FORMAT_NONE;
-    *f        = field_at(fields, i, each);
+    field_at(fields, i, each, f);
     if (field_says_more(f->kind) != CF_FALSE) {
         return "an entry that says more of a field, and no field before it";
     }
@@ -329,7 +327,7 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
         if ((f->kind == CF_FIELD_KIND_TABLES) || (f->kind == CF_FIELD_KIND_NAME)) {
             return "an entry that says more of a field, and no field before it";
         }
-        e = field_at(fields, m->next, each);
+        field_at(fields, m->next, each, &e);
         if (kind == CF_FIELD_KIND_LIST) {
             why = field_more_list(f, &e, m);
         } else if (kind == CF_FIELD_KIND_RULE) {
@@ -617,7 +615,9 @@ cf_bool cf_fields_define_under(cf_builder* b, const char* under, const cf_field*
         } else {
             ok = fields_define_one(b, &f, &m);
             for (++i; (ok != CF_FALSE) && (i < m.next); ++i) {
-                const cf_field e = field_at(fields, i, each);
+                cf_field e;
+
+                field_at(fields, i, each, &e);
 
                 if (e.kind == CF_FIELD_KIND_ENV) {
                     ok = cf_builder_env_name(b, f.key, e.text);
@@ -666,8 +666,13 @@ static void field_put(void* to, size_t size, cf_i64 v) {
     }
 }
 
-/* How many fields' values are remembered from the look at them to the writing. */
+/* How many fields' values are remembered from the look at them to the writing, and
+   what: the value of a plain field, and the index of the next one. */
 #define FIELDS_SEEN 32u
+typedef struct field_seen {
+    const cf_value* value; /* or NULL: it is to be looked at again */
+    size_t          next;
+} field_seen;
 
 /* The value of a field, looked up, or as `seen` has it from the last time; `seen` may
    be NULL. */
@@ -979,8 +984,8 @@ static cf_bool field_get_tables(const cf_config* c, const cf_field* f,
 
 /* Every field into the struct `out`, or, with NULL, only whether all fit. */
 static cf_bool fields_get(const cf_config* c, const char* under, const cf_field* fields,
-                          size_t count, size_t each, cf_error* err,
-                          const cf_value** seen, char* out) {
+                          size_t count, size_t each, cf_error* err, field_seen* seen,
+                          char* out) {
     char   key[CF_KEY_MAX];
     size_t i = 0;
 
@@ -989,7 +994,17 @@ static cf_bool fields_get(const cf_config* c, const char* under, const cf_field*
         field_extra    m;
         cf_field_table t;
         cf_bool        ok;
-        const char*    why = field_on_top(fields, count, each, i, &f, &m);
+        const char*    why = NULL;
+
+        /* The second time: what is written is all that is left to do. */
+        if ((out != NULL) && (i < FIELDS_SEEN) && (each == sizeof f) &&
+            (seen[i].value != NULL)) {
+            (void)field_get(c, &fields[i], NULL, &seen[i].value,
+                            &out[fields[i].offset]);
+            i = seen[i].next;
+            continue;
+        }
+        why = field_on_top(fields, count, each, i, &f, &m);
 
         if ((why == NULL) && !field_under(&f, under, key)) {
             why = "its key is too long there";
@@ -1005,11 +1020,14 @@ static cf_bool fields_get(const cf_config* c, const char* under, const cf_field*
             ok = (field_is_map(&f) != CF_FALSE) ? field_get_map(c, &f, &t, err, out)
                                                 : field_get_tables(c, &f, &t, err, out);
         } else {
-            ok =
-                field_get_one(c, &f, &m, err, (i < FIELDS_SEEN) ? &seen[i] : NULL, out);
+            ok = field_get_one(c, &f, &m, err,
+                               (i < FIELDS_SEEN) ? &seen[i].value : NULL, out);
         }
         if (ok == CF_FALSE) {
             return CF_FALSE;
+        }
+        if (i < FIELDS_SEEN) {
+            seen[i].next = m.next;
         }
         i = m.next;
     }
@@ -1024,7 +1042,7 @@ cf_bool cf_fields_read(const cf_config* c, const cf_field* fields, size_t count,
 cf_bool cf_fields_read_under(const cf_config* c, const char* under,
                              const cf_field* fields, size_t count, size_t each,
                              void* out, cf_error* err) {
-    const cf_value* seen[FIELDS_SEEN];
+    field_seen seen[FIELDS_SEEN];
 
     if ((c == NULL) || (out == NULL) || !fields_known(fields, count, each)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,

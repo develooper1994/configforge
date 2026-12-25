@@ -22,6 +22,7 @@
  *
  * cbmc-sources: lib/serialize/src/blob.c lib/base/src/error.c lib/port/src/port.c
  * cbmc-defines: CF_BLOB_FIRST_CAP=16
+ * cbmc-options: --unwind 48 --object-bits 10
  */
 
 #include <configforge/cf_alloc.h>

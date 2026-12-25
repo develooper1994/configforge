@@ -1733,6 +1733,12 @@ static void validate_policies(cf_keyspace* ks, const cf_defset* ds,
     size_t i;
     size_t walk = 0;
 
+    for (i = 0; (i < ds->count) && (ds->defs[i].policy == NULL); ++i) {
+        /* most contracts have none */
+    }
+    if (i == ds->count) {
+        return;
+    }
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
         const cf_def* d = cfi_defset_near(ds, e->key, e->keylen, &walk);
