@@ -333,6 +333,24 @@ if(NOT CMAKE_CROSSCOMPILING)
     elseif(MSVC)
       configforge_apply_warnings(gen_cxx11)
     endif()
+    # A list of tables, whose keys have a `*`, checks itself as well.
+    if(CF_WITH_MEMBERS)
+      set(gen_tables_cpp ${CMAKE_CURRENT_BINARY_DIR}/gen_tables.cpp)
+      set(gen_tables_schema ${CMAKE_CURRENT_SOURCE_DIR}/tables.schema.json)
+      add_custom_command(
+        OUTPUT ${gen_tables_cpp}
+        COMMAND configforge_gen --schema ${gen_tables_schema} --name gen_tables
+                --out ${gen_tables_cpp}
+        DEPENDS configforge_gen ${gen_tables_schema}
+        VERBATIM)
+      add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp})
+      set_target_properties(
+        gen_tables_cxx11
+        PROPERTIES CXX_STANDARD 11
+                   CXX_STANDARD_REQUIRED ON
+                   CXX_EXTENSIONS OFF)
+      target_link_libraries(gen_tables_cxx11 PRIVATE configforge)
+    endif()
     cf_must_not_compile(
       gen.refused.cxx11
       SOURCE

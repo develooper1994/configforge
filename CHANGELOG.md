@@ -18,6 +18,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - YAML: a line indented by more than 2,147,483,645 columns is refused with "the indentation is too long"; the column went round, and keys below another were read as keys of the top
 - `configforge-gen build --target c` refuses an empty list of tables, as it does a full one, where it crashed
+- What `configforge gen` writes in C and C++ for a schema with a list of tables compiles as C++11 and later; its check of the keys refused their `*`
 
 ## 2.6.0 — 2026-12-25
 
