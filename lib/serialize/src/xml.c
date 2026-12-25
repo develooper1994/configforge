@@ -792,7 +792,7 @@ static cf_bool xml_reference(xml_scan* s, char* out, size_t* n) {
             unsigned            v = 16u;
 
             if (cf_is_digit(c) != CF_FALSE) {
-                v = (unsigned)c - (unsigned)'0';
+                v = (unsigned)c & 0x0Fu;
             } else if ((c >= (unsigned char)'a') && (c <= (unsigned char)'f')) {
                 v = ((unsigned)c - (unsigned)'a') + 10u;
             } else if ((c >= (unsigned char)'A') && (c <= (unsigned char)'F')) {

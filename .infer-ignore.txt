@@ -184,10 +184,25 @@ BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_scalar
 # cfi_defset_in_list reads below keylen, and list_nullable copies a key of n <
 # CF_KEY_MAX with the tail that its array has room for; Infer has no bound for a
 # length that a field or a callee gives.
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_create
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c write_authorized
 BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_fields_define_under
 
 # `p` is "" once a letter has its value, and the loop ends at its NUL: nothing is
 # added to it.
 BUFFER_OVERRUN_L1 lib/config/src/sources/entry.c cli_bundle
+
+# null_holder asks for a table of the entry's name, whose length is held to
+# CF_KEY_MAX before it is copied; Infer adds the length to itself.
+BUFFER_OVERRUN_L2 lib/config/src/core/validate.c defs_apply
+
+# js_string_in writes below `room`, which is the size of the array it is given,
+# and looks at each step; the cap, which is no bound here, is what Infer takes.
+BUFFER_OVERRUN_L2 lib/serialize/src/json.c js_text
+
+# xml_open refuses a depth of CF_MAX_DEPTH before it adds one, and there is one
+# level more than that.
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_read
+
+# f64_mul gives both words of the product, from an integer of 128 bits, which
+# Infer does not follow.
+PULSE_UNINITIALIZED_VALUE lib/numeric/src/numeric.c f64_product
