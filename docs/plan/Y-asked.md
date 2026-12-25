@@ -253,7 +253,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-76
 * **size**: small
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (1eb27b63)
 * **decided**:
   * D-298: up to a marker of a project, `.git` by default, and without one no further than the directory itself.
 * **files**: `lib/config/src/sources/search.c`, `lib/config/src/core/config.c`, `lib/platform/src/`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
