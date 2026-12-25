@@ -1384,6 +1384,9 @@ builder. Directory and include-specific refusal rules still apply.
 For ordinary files, start with the short forms below. They add a required
 user-ranked source or export the configured values (not untouched defaults).
 Export does not modify a managed source through the write-back policy API.
+What is exported is in the clear, a `CF_SENSITIVE` key's value and what a decoder
+made of a `${name::text}` included: with such a value among them a new file has mode
+0600, whatever the umask, and one that was there keeps its mode (POSIX).
 
 | Language | Read with a Builder | Export after creating the config |
 | --- | --- | --- |
@@ -2475,6 +2478,9 @@ with its line and column. JSON5 is read this way too; TOML, YAML, INI and the
 others refuse, since their structure is only known by reading them (D-180).
 
 ## 9. Secrets
+
+A document that cannot be read is refused with its line and column, and without the
+text that was there: a password that lacks its quotes is what is there most often.
 
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:
 `explain()`, `inspect()`, `cf_diff_text`, a validation message and a

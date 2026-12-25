@@ -713,7 +713,12 @@ static void c_comment_name(FILE* out, const char* path) {
         }
     }
     for (p = base; *p != '\0'; ++p) {
-        fputc((p[0] == '*' && p[1] == '/') ? '_' : (int)(unsigned char)*p, out);
+        const unsigned char ch = (unsigned char)*p;
+
+        /* A `//` comment ends with its line, whatever the reader takes as one. */
+        fputc(((p[0] == '*' && p[1] == '/') || ch < 0x20u || ch == 0x7Fu) ? '_'
+                                                                          : (int)ch,
+              out);
     }
 }
 

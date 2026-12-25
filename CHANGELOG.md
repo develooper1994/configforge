@@ -45,11 +45,20 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - a table that a schema requires and lets be null asks for its keys once one of them is there (D-304)
 - a file is read through one descriptor, with a `fstat` before and after the read: 5 system calls for a load, which were 12
 - a program's struct is defined with the room for all of its keys at once, and each key of it is looked up once for the check and the writing
+- what an exported file holds in the clear is said in the Guide; a new file with the value of a sensitive key has mode 0600
+- a text whose definition has a length or a pattern is refused with a NUL in it, and so is an argument of a response file
+- each include counts 128 bytes against the budget of the document that has it
+- a control character of a file is shown as `\n` or `\x1b` in `explain`, a difference and a message
+- a refusal at the place of a value says where it is and no longer what is there, in YAML, HCL, KDL, property lists, INI, `.properties` and `.env`
 - one load takes 14 µs where it took 23 (24 settings, a TOML file, the environment and the command line), less than libconfig, libConfuse and libucl take in the same comparison (docs/Performance.md)
 
 ### Fixed
 
 - a named pipe as a configuration file: one that was made more than a second before its writer wrote was read a second time, and the program waited for a writer that did not come
+- `configforge gen`: a description whose lines end with CR, NEL, LS or PS is comments only in a sample
+- a difference treats a key as sensitive when either side's contract does
+- a document with many unknown keys beside many sensitive ones is read in a time that has a bound
+- `Edit::set` in C++ refuses a `std::string` with a NUL in it; it wrote the part before it
 - `configforge.hpp`: a `std::vector<std::string>` with the default `cf::own` compiles where `-Wrange-loop-construct` is an error
 
 ## 2.8.0 — 2026-12-25

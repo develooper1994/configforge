@@ -115,8 +115,8 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_log.h`](#cf_logh) - 1
 - [`cf_numeric.h`](#cf_numerich) - 16
 - [`cf_platform.h`](#cf_platformh) - 38
-- [`cf_platform_file.h`](#cf_platform_fileh) - 13
-- [`cf_port.h`](#cf_porth) - 12
+- [`cf_platform_file.h`](#cf_platform_fileh) - 14
+- [`cf_port.h`](#cf_porth) - 14
 - [`cf_report.h`](#cf_reporth) - 7
 - [`cf_serialize.h`](#cf_serializeh) - 57
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
@@ -391,7 +391,7 @@ cf_builder_create reports it (nowhere to hold it for a NULL builder).
 CF_API void cf_file_source_options_init(cf_file_source_options* o);
 ```
 
-Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1350).
+Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1379).
 
 The legacy function symbol initializes only the original 2.1 fields.
 The macro below passes the size known to the caller.
@@ -401,7 +401,7 @@ Guarantee: nothrow. A NULL `o` is ignored.
 CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
 ```
 
-Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1354).
+Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1383).
 
 Set the defaults within the supplied extent, bounded by the library's
 known size. NULL and extents smaller than the 2.1 layout are ignored.
@@ -468,7 +468,7 @@ reports it.
 CF_NODISCARD CF_API cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err);
 ```
 
-Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1366).
+Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1395).
 
 The extensions a text names, as the bits of cf_file_source_options.extensions:
 "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
@@ -1355,7 +1355,7 @@ Guarantee: nothrow. Neither configuration is touched; `fn` may stop it.
 CF_API size_t cf_diff_text(const cf_config* before, const cf_config* after, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_diff_text` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L281).
+Implementation: [`cf_diff_text` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L289).
 
 One line per change, with where each new value came from, and the
 values of CF_SENSITIVE keys redacted as explain() redacts them:
@@ -1373,7 +1373,7 @@ Guarantee: strong. Neither configuration is touched; the size needed is returned
 CF_API size_t cf_diff_json(const cf_config* before, const cf_config* after, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_diff_json` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L269).
+Implementation: [`cf_diff_json` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L277).
 
 The same changes as JSON Lines, one object a line, for a log pipeline:
 
@@ -2058,7 +2058,7 @@ Guarantee: strong. As cf_baked_get_int.
 CF_API size_t cf_baked_explain(const cf_baked* b, const char* key, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L154).
+Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L185).
 
 Where the key's value came from, the two lines cf_explain has for the
 source that won, ending "(baked at build time)"; a sensitive key's value
@@ -2372,7 +2372,7 @@ CF_NODISCARD CF_API cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* 
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_define` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L697).
+Implementation: [`cf_define` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L702).
 
 Copies the descriptor. Rejects a definition that contradicts itself:
 a default outside its own range, an empty enum, a range on a type
@@ -2388,7 +2388,7 @@ CF_NODISCARD CF_API cf_bool cf_def_real(cf_defset* ds, const char* key, double d
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_def_bool` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1159), [`cf_def_int` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1171), [`cf_def_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1188), [`cf_def_real` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1201).
+Implementation: [`cf_def_bool` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1164), [`cf_def_int` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1176), [`cf_def_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1193), [`cf_def_real` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1206).
 
 ```c
 CF_API void cf_defset_seal(cf_defset* ds);
@@ -2396,7 +2396,7 @@ CF_API void cf_defset_seal(cf_defset* ds);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_seal` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1356).
+Implementation: [`cf_defset_seal` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1361).
 
 Sorts for binary lookup; calling twice is harmless.
 
@@ -2406,7 +2406,7 @@ CF_NODISCARD CF_API cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_open` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1248).
+Implementation: [`cf_defset_open` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1253).
 
 Exempt a prefix from unknown-key rejection.
 
@@ -2462,7 +2462,7 @@ CF_NODISCARD CF_API cf_bool cf_defset_is_open(const cf_defset* ds, const char* k
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_is_open` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1310).
+Implementation: [`cf_defset_is_open` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1315).
 
 Is this key under an exempt prefix? Matches at a segment boundary
 only, so opening "plugins" does not open "pluginsomething".
@@ -2473,7 +2473,7 @@ CF_API const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_find` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1528).
+Implementation: [`cf_defset_find` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1533).
 
 Authored descriptors are returned for exact keys. A declared list's
 count and canonical decimal indices return immutable scalar
@@ -2486,7 +2486,7 @@ CF_API const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_list` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1559).
+Implementation: [`cf_defset_list` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1564).
 
 The declared list containing a key, including its root. Unlike find,
 this also finds a list whose caller supplied an invalid member name,
@@ -2499,7 +2499,7 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2030).
+Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2075).
 
 The fingerprint of `ks` under these definitions (cf_fingerprint): as
 cf_ks_digest, except that a key defined CF_SENSITIVE enters by its
@@ -2514,7 +2514,7 @@ CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1931), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1944), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1960).
+Implementation: [`cf_fp_begin` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1976), [`cf_fp_entry` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1989), [`cf_fp_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2005).
 
 ```c
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf, size_t cap);
@@ -2522,7 +2522,7 @@ CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace*
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2037).
+Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L2082).
 
 The fingerprint of `ks` as text, of the kind `ds` was given
 (cf_builder_fingerprint; FNV-1a when `ds` is NULL). With a function of
@@ -2533,7 +2533,7 @@ CF_API cf_u64 cf_fingerprint_seed(void);
 CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char* type, const char* text, size_t n);
 ```
 
-Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1885), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1891).
+Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1930), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1936).
 
 The fingerprint a step at a time, for a reader that holds keys as text -
 Doctor, recomputing a report's - and not as a key space: start from the
@@ -2550,7 +2550,7 @@ CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_count` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1604), [`cf_defset_at` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1608).
+Implementation: [`cf_defset_count` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1609), [`cf_defset_at` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1613).
 
 ```c
 CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t keylen, size_t* distance);
@@ -2558,7 +2558,7 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1826).
+Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1871).
 
 Nearest defined key by edit distance, or NULL when nothing is close.
 This is what turns "unknown key server.pot" into "did you mean
@@ -2571,7 +2571,7 @@ CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_def_refusal` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L155).
+Implementation: [`cf_def_refusal` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L165).
 
 Whether `v`, a value of the definition's own type, is one the definition
 permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
@@ -2606,7 +2606,7 @@ down the chain only when that is what the definition asked for.
 CF_API void cf_policy_text(const char* const* policy, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_policy_text` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L1440).
+Implementation: [`cf_policy_text` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L1450).
 
 Renders a policy list as the specification writes it: "env > local".
 Shared because both the rejection message and the coherence check
@@ -2618,7 +2618,7 @@ a NULL `buf` stores nothing, and a NULL or empty policy gives "".
 CF_NODISCARD CF_API cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names, cf_unknown_policy    unknown, cf_apply_report* report, cf_error* err);
 ```
 
-Implementation: [`cf_defs_apply` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L2440).
+Implementation: [`cf_defs_apply` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L2456).
 
 Applies the definitions to the key space: types, defaults, policy, lists, arrays.
 Guarantee: basic. `ks` stays valid but may be applied up to the key that failed
@@ -2696,7 +2696,7 @@ CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key, con
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_env_next` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1083).
+Implementation: [`cfi_env_next` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1088).
 
 The next name of `key` after `from`, the first for NULL; or NULL.
 
@@ -2706,7 +2706,7 @@ CF_NODISCARD CF_API size_t cfi_defset_length(const cf_defset* ds, const char* ke
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_defset_length` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1581).
+Implementation: [`cfi_defset_length` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1586).
 
 The bytes of the list that the key is the length of, by the contract: 5 for
 "ports.count"; 0 where it is no length.
@@ -2763,7 +2763,7 @@ Guarantee: nothrow. As cf_source_env_defs.
 CF_API void cf_source_file_defs(struct cf_source* s, const cf_defset* ds);
 ```
 
-Implementation: [`cf_source_file_defs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1630).
+Implementation: [`cf_source_file_defs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1631).
 
 Give a file, or a directory of them, the list separators, for a format
 that carries no types (cf_flatten_lists): a declared list splits an
@@ -3597,7 +3597,7 @@ Guarantee: strong. The configuration is untouched; a refusal returns 0 with
 CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L503).
+Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L531).
 
 cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
 old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
@@ -3607,6 +3607,8 @@ nothing; a failed write is cf_file_replace's `cannot write '%s': &lt;reason>`.
 With CF_WITH_COMPRESS a path whose last extension is gzip's or zstd's
 (`app.toml.gz`) is written packed, its format told by the name without it
 (D-201); a method this build left out is refused.
+A document with the value of a CF_SENSITIVE key makes a new file with mode 0600,
+whatever the umask; one that is there keeps its mode (POSIX).
 Returns CF_TRUE when the file holds the document.
 Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
 returns CF_FALSE with `err` set.
@@ -3615,7 +3617,7 @@ returns CF_FALSE with `err` set.
 CF_NODISCARD CF_API cf_bool cf_write_new_file(const struct cf_config* c, const char* path, const char* format, cf_error* err);
 ```
 
-Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L509).
+Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L537).
 
 As cf_write_file, but atomically refuses to replace any existing entry.
 When the filesystem cannot publish without replacement, fail rather
@@ -3963,7 +3965,7 @@ escape and the natural spelling behave identically in both.
 CF_NODISCARD CF_API cf_bool cf_lex_dotenv(const char* text, size_t n, const char* origin, const cf_keymap* map, const cf_entry_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_lex_dotenv` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L836).
+Implementation: [`cf_lex_dotenv` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L840).
 
 Guarantee: basic. `err` is set and the sink stays valid; the entries read before
 the failure stay recorded in it, so the caller drops what it records into.
@@ -4032,7 +4034,7 @@ old array's size; a NULL side is ignored.
 CF_API cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* source, const char* fmt, ...);
 ```
 
-Implementation: [`cf_error_set` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L287).
+Implementation: [`cf_error_set` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L298).
 
 Set code, key, source and a formatted message, clearing place and reason.
 Safe with a NULL
@@ -4051,7 +4053,7 @@ Guarantee: nothrow. The texts are cut to fit; a NULL `e` is ignored.
 CF_API cf_bool cf_error_set_long(cf_error* e, cf_code code, const char* key, const char* source, size_t cap, const char* fmt, ...);
 ```
 
-Implementation: [`cf_error_set_long` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L316).
+Implementation: [`cf_error_set_long` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L331).
 
 As cf_error_set, with each of the three texts allowed `cap` bytes; 0 means
 no cap (the sizing mode's cap, from cf_config_sizing, when the caller knows
@@ -4153,7 +4155,7 @@ CF_API size_t cf_ks_explain(const cf_keyspace* ks, const cf_source_view* sv, con
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_ks_explain` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L184).
+Implementation: [`cf_ks_explain` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L190).
 
 The low-level renderers. The public API in configforge.h wraps
 these; these take a key space and a source list directly, which is
@@ -4165,7 +4167,7 @@ CF_API size_t cf_ks_inspect(const cf_keyspace* ks, const cf_source_view* sv, cha
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_ks_inspect` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L189).
+Implementation: [`cf_ks_inspect` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L195).
 
 Render every key. Sources that never win appear in the trailing
 summary, which is what makes a dead source visible.
@@ -4177,7 +4179,7 @@ CF_API size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_ks_explain_redacted` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L194), [`cf_ks_inspect_redacted` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L217).
+Implementation: [`cf_ks_explain_redacted` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L200), [`cf_ks_inspect_redacted` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L223).
 
 The same two, with every value of a key that `ds` marks CF_SENSITIVE
 shown as "&lt;sensitive>", and as "&lt;sensitive, N bytes>" when it is text:
@@ -6805,12 +6807,24 @@ where that cannot be had this fails. cf_platform_write_file_if with no
 last step is that case, for the test of both.
 
 ```c
+CF_API int cfi_file_write_private(const char* path, const void* data, size_t size, const cf_file_options* o, cf_bool only_new, cf_error* err);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_file_write_private` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L82), [`cfi_file_write_private` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L683), [`cfi_file_write_private` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L461).
+
+cf_file_replace, or with `only_new` cf_platform_write_file_new, of a document with
+secrets: a file that was not there is its owner's alone (0600), whatever the umask.
+One that was there keeps its mode. Windows: as those are.
+
+```c
 CF_API unsigned cf_platform_write_steps(void);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_steps` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L82), [`cf_platform_write_steps` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L268), [`cf_platform_write_steps` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L114).
+Implementation: [`cf_platform_write_steps` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L89), [`cf_platform_write_steps` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L268), [`cf_platform_write_steps` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L114).
 
 How many steps can fail: POSIX 6, Windows 5, none 0.
 
@@ -6820,7 +6834,7 @@ CF_API unsigned long cf_platform_now_ms(void);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_now_ms` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L86), [`cf_platform_now_ms` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L182), [`cf_platform_now_ms` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L65).
+Implementation: [`cf_platform_now_ms` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L93), [`cf_platform_now_ms` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L182), [`cf_platform_now_ms` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L65).
 
 A monotonic millisecond counter from an arbitrary start, for
 CF_SYNC_EVERY's sync_ms: clock_gettime(CLOCK_MONOTONIC) where that is
@@ -7017,6 +7031,28 @@ Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/devel
 Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
 
 ```c
+CF_API size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_fmt_shown` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L448).
+
+Guarantee: nothrow. As cf_fmt_append, of p[0, n) as a line of a terminal or a log may
+have it: a control character, a NUL, DEL and one of C1 as "\\n", "\\x1b" and
+"\\u0085", every other byte as it is.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_text_plain(const char* s, size_t n);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_text_plain` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L484).
+
+Guarantee: nothrow. Whether s[0, n) has no such character.
+
+```c
 CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
 ```
 
@@ -7032,7 +7068,7 @@ report so that a restricted build is distinguishable from a full one.
 CF_API const char* cf_port_description(void);
 ```
 
-Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L435).
+Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L497).
 
 Guarantee: nothrow.
 
@@ -7051,7 +7087,7 @@ distinguishable at the top rather than by inspection.
 CF_API size_t cf_report_write(const cf_keyspace* ks, const cf_defset* ds, const cf_source_view* sv, const cf_report_info* info, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_report_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L443).
+Implementation: [`cf_report_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L444).
 
 Render the report. Measure-or-write: with a NULL buffer nothing is
 stored and the length still accumulates. `info` may be NULL, for a
@@ -7069,7 +7105,7 @@ written; `buf` is the caller's and holds an empty string on a refusal.
 CF_API size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds, const cf_source_view* sv, const char* key, size_t keylen, cf_report_mode mode, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_report_key_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L379).
+Implementation: [`cf_report_key_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L380).
 
 One key as the report writes it, alone - explain() for a machine:
 
@@ -7087,7 +7123,7 @@ Guarantee: strong. As cf_report_write.
 CF_API size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_schema_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1352).
+Implementation: [`cf_schema_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1353).
 
 The definitions as a JSON Schema (draft 2020-12), for editors: a file
 that names it gets completion, documentation and validation as it is
@@ -7111,7 +7147,7 @@ CF_API size_t cf_schema_write_hover(const cf_defset* ds, const char* title, cf_b
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_schema_write_hover` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1357).
+Implementation: [`cf_schema_write_hover` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1358).
 
 INTERNAL (D-51, D-219): cf_schema_write with a "markdownDescription"
 beside each definition's description, for `configforge gen hover`.
@@ -7134,7 +7170,7 @@ refused rather than half-applied.
 CF_API size_t cf_source_replay_state_size(void);
 ```
 
-Implementation: [`cf_source_replay_state_size` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1590).
+Implementation: [`cf_source_replay_state_size` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1591).
 
 Guarantee: nothrow. A size.
 
@@ -7142,7 +7178,7 @@ Guarantee: nothrow. A size.
 CF_NODISCARD CF_API cf_bool cf_source_replay(cf_source* s, const char* name, int rank, const char* path, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_replay` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1594).
+Implementation: [`cf_source_replay` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1595).
 
 Guarantee: strong. The arguments are checked before `s` or `state` is touched;
 CF_FALSE leaves both as they were. The file is read at load, not here.
@@ -7151,7 +7187,7 @@ CF_FALSE leaves both as they were. The file is read at load, not here.
 CF_API const cf_error* cf_source_replay_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_replay_error` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1615).
+Implementation: [`cf_source_replay_error` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1616).
 
 Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
 a replay source).
@@ -8121,7 +8157,7 @@ written).
 CF_API size_t cf_source_file_state_size(void);
 ```
 
-Implementation: [`cf_source_file_state_size` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1705).
+Implementation: [`cf_source_file_state_size` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1706).
 
 Guarantee: nothrow. A constant.
 
@@ -8129,7 +8165,7 @@ Guarantee: nothrow. A constant.
 CF_NODISCARD CF_API cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path, const char* format, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_file` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1536).
+Implementation: [`cf_source_file` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1537).
 
 Guarantee: strong. A NULL `s`, `path` or `state`, a `state` smaller than the state
 size, or an encoding the build does not know fails with `s` and `state` as they
@@ -8154,7 +8190,7 @@ CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source* s, const cf_key
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1483).
+Implementation: [`cfi_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1484).
 
 cf_write's write of an overrides file, with `between(user)` called after
 each attempt's document is complete and before the replace (the test's,
@@ -8180,7 +8216,7 @@ CF_NODISCARD CF_API cfi_write_how* cfi_store_write_how(const cf_source* s);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_file_write_how` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1527), [`cfi_store_write_how` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L373).
+Implementation: [`cfi_file_write_how` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1528), [`cfi_store_write_how` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L373).
 
 The one of an overrides file, or of a store, or of a derived
 configuration's stand-in for either; NULL for any other source.
@@ -8201,7 +8237,7 @@ CF_NODISCARD CF_API cf_bool cfi_source_is_overrides_write(const cf_source* s);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_source_is_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1495).
+Implementation: [`cfi_source_is_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1496).
 
 Whether `s`, or a stand-in for it, writes as an overrides file does.
 
@@ -8209,7 +8245,7 @@ Whether `s`, or a stand-in for it, writes as an overrides file does.
 CF_NODISCARD CF_API cf_bool cf_source_file_codec(cf_source* s, const char* name, int rank, const char* path, const struct cf_codec* codec, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_file_codec` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1561).
+Implementation: [`cf_source_file_codec` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1562).
 
 The same, with the codec handed over rather than looked up: a format
 this library does not have, written against cf_doc_sink - over
@@ -8226,7 +8262,7 @@ Guarantee: strong. As cf_source_file; a codec that cannot read fails the same wa
 CF_API const cf_error* cf_source_file_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_file_error` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1709).
+Implementation: [`cf_source_file_error` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1710).
 
 The reason a file source failed, or NULL when it did not. Sources
 return a plain boolean because most cannot fail in interesting ways;
@@ -8238,7 +8274,7 @@ one whose last load did not fail.
 CF_API void cf_source_file_codecs(cf_source* s, const struct cf_codec* const* codecs, size_t n);
 ```
 
-Implementation: [`cf_source_file_codecs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1608).
+Implementation: [`cf_source_file_codecs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1609).
 
 A program's own codecs for a file or a document, looked at before the
 built-in ones, for the extension and for the content (D-73). The list
@@ -8249,7 +8285,7 @@ Guarantee: nothrow. A NULL source, or one of another kind, is ignored.
 CF_NODISCARD CF_API cf_bool cf_source_document(cf_source* s, const char* name, int rank, const char* bytes, size_t n, const char* format, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1574).
+Implementation: [`cf_source_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1575).
 
 A document the program holds in memory, as a source: the same reading
 as a file's, from `bytes` (n of them) instead of a path. `name` is what
@@ -8263,7 +8299,7 @@ Guarantee: strong. As cf_source_file; a NULL `name`, or NULL `bytes` with `n` ab
 CF_NODISCARD CF_API cf_bool cf_source_env_document(cf_source* s, const char* name, int rank, const char* variable, const char* format, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_env_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1590).
+Implementation: [`cf_source_env_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1591).
 
 A whole document in one environment variable, as a source (D-73),
 opt-in per variable: its value is read as a document, `format` named,
@@ -8280,7 +8316,7 @@ holding '=', fails the same way.
 CF_API const char* cf_source_file_format(const cf_source* s, cf_detect_how* how);
 ```
 
-Implementation: [`cf_source_file_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1618).
+Implementation: [`cf_source_file_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1619).
 
 The format a file or document source read with at its last load, by
 the codec's name, and how it was chosen (CF_DETECT_NAMED, _EXTENSION or
@@ -8294,7 +8330,7 @@ CF_DETECT_NONE.
 CF_API const char* cf_source_file_encoding(const cf_source* s);
 ```
 
-Implementation: [`cf_source_file_encoding` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1715).
+Implementation: [`cf_source_file_encoding` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1716).
 
 The encoding the last load of a file, document or environment-document
 source read, by its canonical name: "utf-8", "utf-16le" or "utf-16be"
@@ -8307,7 +8343,7 @@ Guarantee: nothrow. NULL for a NULL source or one of another kind.
 CF_API const char* cf_source_file_compression(const cf_source* s);
 ```
 
-Implementation: [`cf_source_file_compression` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1687).
+Implementation: [`cf_source_file_compression` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1688).
 
 The method that unpacked what the last load of a file or document source
 read, by its name ("gzip"); NULL when the bytes were not compressed,
@@ -8320,7 +8356,7 @@ CF_API void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* cons
 CF_API void cf_source_image_unpackers(cf_source* s, const struct cf_unpacker* const* list, size_t n);
 ```
 
-Implementation: [`cf_source_file_unpackers` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1695), [`cf_source_dir_unpackers` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L388), [`cf_source_image_unpackers` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L1024).
+Implementation: [`cf_source_file_unpackers` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1696), [`cf_source_dir_unpackers` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L388), [`cf_source_image_unpackers` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L1024).
 
 The program's own methods for a file, document, directory or image file
 source, looked at before the built-in ones (cf_builder_unpacker). The list

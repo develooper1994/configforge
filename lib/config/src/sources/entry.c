@@ -813,6 +813,10 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
                 cf_error_place(err, CF_REASON_UNSUPPORTED, 0, 0);
                 return CF_FALSE;
             }
+            if (memchr(line, '\0', len) != NULL) {
+                return cf_error_set(err, CF_E_SOURCE, NULL, a + 1,
+                                    "%s: an argument that holds a NUL byte", a + 1);
+            }
             if (!argv_push(&b, line, len)) {
                 return cf_error_set(err, CF_E_MEMORY, NULL, a + 1,
                                     "no room to expand '%s'", a + 1);
@@ -907,7 +911,8 @@ cf_bool cfi_lex_dotenv(const char* text, size_t n, const char* origin,
                so a name that derives no key is a mistake rather than
                somebody else's variable. */
             return cf_text_fail(err, CF_E_KEY, origin, line, 0, CF_REASON_KEY,
-                                "'%S' is not a usable name", name, namelen);
+                                "a name that no key can have; a value of more than one "
+                                "line belongs in a file of its own");
         }
         cf_fmt(at, sizeof at, "%s:%u", origin, line);
         if (!out->text(out->ctx, key, klen, val, vallen, at)) {

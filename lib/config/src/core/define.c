@@ -368,6 +368,11 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
 #endif
     if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
+        if ((d->flags & CF_SENSITIVE) != 0u) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': the default is not a multiple of its step",
+                                d->key);
+        }
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': the default %I is not a multiple of %I", d->key,
                             v->u.i, d->step);
@@ -1628,6 +1633,29 @@ const cf_def* cf_defset_at(const cf_defset* ds, size_t i) {
 
 #define CF_EDIT_MAX (CF_KEY_MAX + 1)
 
+/* The bytes of a text as a set: one bit for the 64 values that the low bits have. */
+static cf_u64 letters_of(const char* p, size_t n) {
+    cf_u64 set = 0u;
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        set |= (cf_u64)1u << ((unsigned)(unsigned char)p[i] & 63u);
+    }
+    return set;
+}
+
+/* Whether more than `cutoff` letters of `a` are not in `b`: each takes an edit. */
+static cf_bool letters_apart(cf_u64 a, cf_u64 b, size_t cutoff) {
+    cf_u64 only = a & ~b;
+    size_t n    = 0u;
+
+    while ((only != 0u) && (n <= cutoff)) {
+        only &= only - 1u;
+        ++n;
+    }
+    return (n > cutoff) ? CF_TRUE : CF_FALSE;
+}
+
 static size_t edit_distance(const char* a, size_t alen, const char* b, size_t blen,
                             size_t cutoff) {
     cf_u16 prev[CF_EDIT_MAX];
@@ -1770,7 +1798,8 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 }
 
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
-                                        size_t n, const char* key, size_t keylen) {
+                                        size_t n, const char* key, size_t keylen,
+                                        size_t* left) {
     char          pattern[CF_KEY_MAX];
     const char*   asked;
     const cf_def* best  = NULL;
@@ -1778,6 +1807,7 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     size_t        cutoff;
     size_t        best_d;
     size_t        i;
+    cf_u64        letters;
 
     if ((ds == NULL) || (key == NULL) || (keylen == 0u) ||
         cf_defset_is_open(ds, key, keylen)) {
@@ -1789,14 +1819,29 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     if (only == NULL) {
         n = ds->count;
     }
+    letters = letters_of(asked, keylen);
     for (i = 0; i < n; ++i) {
-        const cf_def* def = (only != NULL) ? only[i] : &ds->defs[i];
+        const cf_def* def    = (only != NULL) ? only[i] : &ds->defs[i];
+        const size_t  deflen = strlen(def->key);
+        cf_bool       member;
         size_t        d;
         if ((def->flags & CF_SENSITIVE) == 0u) {
             continue;
         }
-        d = edit_distance(asked, keylen, def->key, strlen(def->key), cutoff);
-        if ((d >= best_d) && cfi_member_key(def->key)) {
+        member = cfi_member_key(def->key);
+        if (!member &&
+            ((((deflen > keylen) ? (deflen - keylen) : (keylen - deflen)) > cutoff) ||
+             letters_apart(letters, letters_of(def->key, deflen), cutoff))) {
+            continue;
+        }
+        if (left != NULL) {
+            if (*left == 0u) {
+                return def; /* enough was compared: held to be one */
+            }
+            --*left;
+        }
+        d = edit_distance(asked, keylen, def->key, deflen, cutoff);
+        if ((d >= best_d) && member) {
             d = spelt_distance(def->key, key, whole, nearest_cutoff(whole));
         }
         if (d < best_d) {

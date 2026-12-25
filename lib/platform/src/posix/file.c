@@ -680,4 +680,26 @@ int cf_platform_write_file_new(const char* path, const void* data, size_t size,
     return file_core(path, data, size, o, fail_at, &g, CF_FALSE, err);
 }
 
+int cfi_file_write_private(const char* path, const void* data, size_t size,
+                           const cf_file_options* o, cf_bool only_new, cf_error* err) {
+    cfi_file_guard g;
+    struct stat    st;
+    int            done = -1;
+
+    g.expect      = NULL;
+    g.expect_size = 0u;
+    g.between     = NULL;
+    g.user        = NULL;
+    g.only_new    = (only_new != CF_FALSE) ? 1 : 0;
+    g.owner_only  = CF_TRUE;
+    if ((only_new != CF_FALSE) || (stat(path, &st) != 0)) {
+        done = file_core(path, data, size, o, 0u, &g, CF_FALSE, err);
+    }
+    if ((done == -1) && (only_new == CF_FALSE)) {
+        /* There, or made by another since: its mode is its own. */
+        done = file_core(path, data, size, o, 0u, NULL, CF_FALSE, err);
+    }
+    return done;
+}
+
 #endif /* CF_PLATFORM_POSIX */

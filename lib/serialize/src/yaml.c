@@ -423,7 +423,6 @@ static cf_bool yaml_name(yaml_scan* s, const yaml_ev* e, const char** name, size
    core schema's (YAML 1.2, 10.3). Any other names a type of the writing
    application's, which a configuration has no way to honour. */
 static cf_bool yaml_known_tag(yaml_scan* s, const yaml_ev* e, const char* want) {
-    char what[160];
     if ((e->tag == NULL) || (strcmp(e->tag, "!") == 0)) {
         return CF_TRUE;
     }
@@ -437,12 +436,12 @@ static cf_bool yaml_known_tag(yaml_scan* s, const yaml_ev* e, const char* want) 
             return CF_TRUE;
         }
     }
-    (void)cf_fmt(
-        what, sizeof what,
-        "the tag %s is not one this library resolves: the core schema's !!str, "
-        "!!int, !!float, !!bool, !!null, !!map and !!seq are",
-        e->tag);
-    return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_UNSUPPORTED, what);
+    /* The tag is not shown: it may be a secret that lacks its quotes. */
+    return yaml_fail_off(
+        s, e->line, e->col, e->off, CF_REASON_UNSUPPORTED,
+        "a tag that this library does not resolve: the core schema's !!str, !!int, "
+        "!!float, !!bool, !!null, !!map and !!seq are, and a text that begins with "
+        "'!' needs quotes");
 }
 
 static cf_bool yaml_open(yaml_scan* s, const yaml_ev* e) {

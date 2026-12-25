@@ -517,10 +517,10 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                                 key, nlen, earlier);
                         }
                         if ((nlen > klimit) || !out->begin_array(out->ctx, key, nlen)) {
-                            return cf_text_fail_at(
-                                err, CF_E_KEY, s->file, s->t.tr.line, 0,
-                                cfi_text_offset(&s->t, kstart), CF_REASON_KEY,
-                                "'%S' is not a valid key", key, nlen);
+                            return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line,
+                                                   0, cfi_text_offset(&s->t, kstart),
+                                                   CF_REASON_KEY,
+                                                   "a name that is not a valid key");
                         }
                         run.name = key;
                         if (names.copies != CF_FALSE) {
@@ -560,8 +560,8 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                         !cf_sink_grow(out, &flat, &fcap, 0, klen + 1u)) {
                         return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
                                                cfi_text_offset(&s->t, kstart),
-                                               CF_REASON_TOO_LONG, "'%S' is too long",
-                                               key, klen);
+                                               CF_REASON_TOO_LONG,
+                                               "a name that is too long");
                     }
                     (void)memcpy(flat, key, nlen);
                     flat[nlen] = '.';
@@ -572,8 +572,8 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                 if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
                     return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
                                            cfi_text_offset(&s->t, kstart),
-                                           CF_REASON_KEY, "'%S' is not a valid key",
-                                           key, klen);
+                                           CF_REASON_KEY,
+                                           "a name that is not a valid key");
                 }
             }
         }

@@ -831,6 +831,9 @@ static void test_written_back() {
         cf::Edit bad(c, "user");
         check(!contract.edit(c, bad, w, err), "a name with a dot");
         w.labels.erase("a.b");
+        cf::Edit cut(c, "user");
+        cut.set("ui.labels.k", std::string("a\0b", 3));
+        check(!cut.commit("test", &err), "a text with a NUL is not cut");
     }
     const cf::Config c = window_open(contract);
     check(c && contract.read(c, again, err) && again.width == 800 &&

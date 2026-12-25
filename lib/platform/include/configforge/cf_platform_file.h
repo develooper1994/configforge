@@ -179,6 +179,13 @@ CF_API int cf_platform_write_file_new(const char* path, const void* data, size_t
                                       const cf_file_options* o, unsigned fail_at,
                                       cf_error* err);
 
+/* cf_file_replace, or with `only_new` cf_platform_write_file_new, of a document with
+   secrets: a file that was not there is its owner's alone (0600), whatever the umask.
+   One that was there keeps its mode. Windows: as those are. */
+CF_API int cfi_file_write_private(const char* path, const void* data, size_t size,
+                                  const cf_file_options* o, cf_bool only_new,
+                                  cf_error* err);
+
 /* How many steps can fail: POSIX 6, Windows 5, none 0. */
 CF_API unsigned cf_platform_write_steps(void);
 

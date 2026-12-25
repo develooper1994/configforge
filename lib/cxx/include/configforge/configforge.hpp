@@ -831,9 +831,21 @@ class Config {
 
     Config(cf_config* c, const Error& e) : c_(c), rc_(0), err_(e) {
         if (c_ != 0) {
-            rc_ = new int(1);
+            hold owner(c_);
+            rc_     = new int(1);
+            owner.c = 0;
         }
     }
+
+    /* Frees the configuration when the count has no room. */
+    struct hold {
+        explicit hold(cf_config* given) : c(given) {
+        }
+        ~hold() {
+            cf_config_free(c);
+        }
+        cf_config* c;
+    };
 
     void retain() {
         if (rc_ != 0) {
@@ -971,7 +983,8 @@ class Edit {
         return *this;
     }
     Edit& set(const char* key, const std::string& text) {
-        return set(key, text.c_str());
+        /* One with a NUL character in it is no text of a key: refused, not cut. */
+        return set(key, (text.find('\0') == std::string::npos) ? text.c_str() : 0);
     }
     Edit& set(const char* key, int v) {
         (void)cf_edit_set_int(e_, key, v);

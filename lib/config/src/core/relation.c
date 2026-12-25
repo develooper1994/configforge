@@ -374,6 +374,14 @@ static cf_bool relation_matches(const relation_view* w, const cf_rel* r,
         const cf_allocator* heap = cf_arena_allocator(cf_ks_arena(w->ks));
         cf_arena*           room = cf_ks_arena(w->ks);
 
+        /* A program reads the text to its first NUL, and what is behind one could be
+           all that matches. */
+        if ((c->value.u.t.n != 0u) &&
+            (memchr(c->value.u.t.p, '\0', c->value.u.t.n) != NULL)) {
+            return cf_error_set(err, CF_E_VALIDATE, key, c->at,
+                                "'%s' (%s) holds a NUL byte, which no pattern matches",
+                                key, relation_place(w, c));
+        }
         if (heap != NULL) {
             room = cf_arena_new(heap, 0u);
         }

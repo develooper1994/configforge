@@ -284,6 +284,17 @@ void cf_error_copy(cf_error* dst, const cf_error* src) {
     }
 }
 
+/* A message of one line that has a file's control characters: each as it is shown,
+   "\\x1b". Apart, for its room is taken only then. */
+static CF_NOINLINE void text_put_shown(cf_error* e, const char* text, size_t n) {
+    char tmp[CF_MESSAGE_MAX];
+
+    tmp[0] = '\0';
+    (void)cfi_fmt_shown(tmp, sizeof tmp, 0u, text, n);
+    tmp[(CF_MESSAGE_MAX - 1)] = '\0';
+    text_put_message(e, tmp, text_len(tmp, 0u), NULL);
+}
+
 cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* source,
                      const char* fmt, ...) {
     char tmp[CF_MESSAGE_MAX];
@@ -309,7 +320,11 @@ cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* sou
     text_put_label(e, TEXT_KEY, key, (size_t)CF_KEY_MAX - 1u);
     text_put_label(e, TEXT_SOURCE, source, (size_t)CF_SOURCE_MAX - 1u);
     cf_error_place(e, CF_REASON_NONE, 0, 0);
-    text_put_message(e, tmp, text_len(tmp, 0u), NULL);
+    if (cfi_text_plain(tmp, text_len(tmp, 0u)) != CF_FALSE) {
+        text_put_message(e, tmp, text_len(tmp, 0u), NULL);
+    } else {
+        text_put_shown(e, tmp, text_len(tmp, 0u));
+    }
     return CF_FALSE;
 }
 
@@ -348,8 +363,22 @@ cf_bool cf_error_set_long(cf_error* e, cf_code code, const char* key,
     text_put_label(e, TEXT_KEY, key, cap);
     text_put_label(e, TEXT_SOURCE, source, cap);
     cf_error_place(e, CF_REASON_NONE, 0, 0);
-    if (big != NULL) {
+    if ((big != NULL) && (cfi_text_plain(big, want) == CF_FALSE)) {
+        const size_t shown = cfi_fmt_shown(NULL, 0u, 0u, big, want);
+        char*        made  = text_block(shown + 1u);
+
+        if (made != NULL) {
+            (void)cfi_fmt_shown(made, shown + 1u, 0u, big, want);
+            text_release(big);
+            text_put_message(e, made, shown, made);
+        } else {
+            text_put_shown(e, big, want);
+            text_release(big);
+        }
+    } else if (big != NULL) {
         text_put_message(e, big, want, big);
+    } else if (cfi_text_plain(tmp, text_len(tmp, 0u)) == CF_FALSE) {
+        text_put_shown(e, tmp, text_len(tmp, cap));
     } else {
         text_put_message(e, tmp, text_len(tmp, cap), NULL);
     }

@@ -91,6 +91,16 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
     }
 #endif
     if (d->type == CF_TYPE_TEXT) {
+        /* A program reads the text to its first NUL, and a bound is on all of it. */
+        if (((d->min_len != 0u) || (d->max_len != 0u)) && (v->u.t.n != 0u) &&
+            (memchr(v->u.t.p, '\0', v->u.t.n) != NULL)) {
+            *kind = CF_REFUSAL_FORMAT;
+            if (secret != CF_FALSE) {
+                return sealed(*kind, reason, rcap);
+            }
+            (void)cf_fmt(reason, rcap, "holds a NUL byte");
+            return reason;
+        }
         if ((d->min_len != 0u) && (v->u.t.n < d->min_len)) {
             *kind = CF_REFUSAL_TOO_SHORT;
             if (secret != CF_FALSE) {
@@ -1567,6 +1577,11 @@ void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
 #define COUNT_KEY_TAIL ".count"
 #define COUNT_KEY_TAIL_LEN 6u
 
+/* How many unknown keys a load compares with the names of secrets letter by letter:
+   a document that has more of them is not worth the time, and what is left is held
+   to be a secret's. */
+#define NEAREST_COMPARED 65536u
+
 enum { ARRAY_INDEX, ARRAY_LENGTH, ARRAY_OTHER };
 
 /* What the key is to the array whose name, and the dot after it, end at
@@ -2170,6 +2185,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     cf_bool         lists; /* whether the contract has any, of values or tables */
     const cf_def**  secrets  = NULL;
     size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
+    size_t          compare  = NEAREST_COMPARED;
     cfi_errors*     errors   = names->errors;
 
     if (report == NULL) {
@@ -2250,8 +2266,8 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                 }
             }
             if ((nsecrets != 0u) &&
-                (cfi_defset_nearest_secret(ds, secrets, nsecrets, e->key, e->keylen) !=
-                 NULL)) {
+                (cfi_defset_nearest_secret(ds, secrets, nsecrets, e->key, e->keylen,
+                                           &compare) != NULL)) {
                 for (c = e->chain; c != NULL; c = c->next) {
                     c->flags |= CF_CAND_SECRET_LIKE;
                 }

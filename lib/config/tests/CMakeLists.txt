@@ -54,6 +54,7 @@ set(CF_UNIT_TESTS
     test_features
     test_wipe
     test_secrets
+    test_shown
     test_marker
     test_digestfn
     test_digestkey

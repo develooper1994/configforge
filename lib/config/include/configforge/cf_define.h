@@ -656,9 +656,12 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
    cf_defset_nearest uses, or NULL. With the `n` secrets listed in
    `only`, a name costs `n` comparisons; with `only` NULL every
-   definition is walked. Internal (D-84). */
+   definition is walked. *left, unless NULL, is how many names may still be
+   compared letter by letter: once it is 0, a name that could be near one is held
+   to be. Internal (D-84). */
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
-                                        size_t n, const char* key, size_t keylen);
+                                        size_t n, const char* key, size_t keylen,
+                                        size_t* left);
 
 /* cf_defset_find for a walk over a key space: cfi_near's *walk. Internal. */
 const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,

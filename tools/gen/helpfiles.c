@@ -45,10 +45,35 @@ static void indent(FILE* out, size_t depth) {
     }
 }
 
+/* The length of the line at `s`, and in *ends that of what ends it, 0 for the text's
+   own end: LF, CR, both, and what YAML's readers and others take as an end too, NEL
+   (U+0085), LS (U+2028) and PS (U+2029). */
+static size_t line_length(const char* s, size_t* ends) {
+    size_t n = 0;
+
+    *ends = 0;
+    while (s[n] != '\0' && *ends == 0) {
+        const unsigned char* const p = (const unsigned char*)s + n;
+
+        if (p[0] == 0x0Du && p[1] == 0x0Au) {
+            *ends = 2;
+        } else if (p[0] == 0x0Au || p[0] == 0x0Du) {
+            *ends = 1;
+        } else if (p[0] == 0xC2u && p[1] == 0x85u) {
+            *ends = 2;
+        } else if (p[0] == 0xE2u && p[1] == 0x80u && (p[2] == 0xA8u || p[2] == 0xA9u)) {
+            *ends = 3;
+        } else {
+            ++n;
+        }
+    }
+    return n;
+}
+
 static void description(FILE* out, const char* s, help_format fmt, size_t depth) {
     for (; s != NULL && *s != '\0';) {
-        const char* end = strchr(s, '\n');
-        size_t      n   = end != NULL ? (size_t)(end - s) : strlen(s);
+        size_t       ends = 0;
+        const size_t n    = line_length(s, &ends);
 
         if (fmt == HELP_MAN) {
             if (n == 0) {
@@ -62,7 +87,7 @@ static void description(FILE* out, const char* s, help_format fmt, size_t depth)
             (void)fwrite(s, 1, n, out);
         }
         fputc('\n', out);
-        s = end != NULL ? end + 1 : NULL;
+        s = ends != 0 ? s + n + ends : NULL;
     }
 }
 
@@ -558,13 +583,13 @@ static void sample_member(FILE* out, const cf_def* d, const char* key, help_form
     const char* s = d->description;
 
     while (s != NULL && *s != '\0') {
-        const char*  end = strchr(s, '\n');
-        const size_t n   = (end != NULL) ? (size_t)(end - s) : strlen(s);
+        size_t       ends = 0;
+        const size_t n    = line_length(s, &ends);
 
         fputs("# ", out);
         indent(out, depth);
         fprintf(out, "# %.*s\n", (int)n, s);
-        s = (end != NULL) ? end + 1 : NULL;
+        s = (ends != 0) ? s + n + ends : NULL;
     }
     if (!d->has_default && (d->flags & CF_REQUIRED) != 0) {
         fputs("# ", out);

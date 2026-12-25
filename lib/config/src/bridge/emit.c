@@ -470,6 +470,31 @@ static const char* emit_packed(const cf_config* c, const char* path, const char*
     return cfi_pack_for(path, &bytes, size, ar, err) ? bytes : NULL;
 }
 
+/* Whether a secret is among what cf_emit writes. */
+static cf_bool emit_has_secret(const cf_config* c, cf_emit_what what, int rank) {
+    const cf_keyspace* ks   = cf_keys(c);
+    const size_t       n    = cf_ks_count(ks);
+    size_t             walk = 0u;
+    size_t             i;
+    emit_filter        f;
+
+    f.walk  = &walk;
+    f.what  = what;
+    f.rank  = rank;
+    f.defs  = cf_defs(c);
+    f.drop  = NULL;
+    f.ndrop = 0u;
+    f.raw   = CF_FALSE;
+    for (i = 0u; i < n; ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+
+        if ((e != NULL) && keep(&f, e) && cfi_entry_secret(f.defs, e)) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
 static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
                               cf_emit_what what, int rank, const cf_file_options* o,
                               cf_bool new_only, cf_error* err) {
@@ -492,7 +517,10 @@ static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* 
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
     }
     buf = emit_packed(c, path, format, what, rank, ar, &n, err);
-    if (buf != NULL) {
+    if ((buf != NULL) && emit_has_secret(c, what, rank)) {
+        ok = (cfi_file_write_private(path, buf, n, o, new_only, err) == 1) ? CF_TRUE
+                                                                           : CF_FALSE;
+    } else if (buf != NULL) {
         ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
                       : cf_file_replace(path, buf, n, o, err);
     }

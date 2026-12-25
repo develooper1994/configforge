@@ -54,7 +54,8 @@ static const cf_text_esc_family hc_family = {hc_simple,        "",        "u", "
                                              CF_ESC_AT_LETTER, CF_NL_NONE};
 
 static const char hc_expression[] =
-    "an expression, which a configuration reads as its value and not as code, at";
+    "an expression, which a configuration reads as its value and not as code; a "
+    "text needs quotes";
 static const char hc_template[] =
     "a template, which needs evaluating; $${ and %%{ write ${ and %{ as they are";
 
@@ -83,19 +84,10 @@ static size_t hc_name_len(const hc_scan* s) {
     return n;
 }
 
-/* The expression at the cursor is code: its first token is shown. */
+/* The expression at the cursor is code. It is not shown: it may be a secret that lacks
+   its quotes. */
 static cf_bool hc_code(hc_scan* s) {
-    cfi_spot w;
-    size_t   n = hc_name_len(s);
-
-    cfi_cur_here(&s->c, &w);
-    if (n == 0u) {
-        cf_u32 cp = 0u;
-
-        n = cf_text_utf8_decode(s->c.p, s->c.end, &cp);
-    }
-    return cfi_cur_fail_text(&s->c, &w, CF_REASON_UNSUPPORTED, hc_expression, s->c.p,
-                             n);
+    return cfi_cur_fail(&s->c, CF_REASON_UNSUPPORTED, hc_expression);
 }
 
 /* Past blanks and comments, and past line breaks where `lines` says that they mean

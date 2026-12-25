@@ -311,7 +311,7 @@ static void test_ini_array_runs(cf_arena* ar) {
              "the same name in another section is another array");
     ini_runs(ar, "p[] = 1\nq = 1\n[s]\np[] = 1\n", NULL, "s.p.count", 1,
              "a section forgets the names before its header");
-    ini_runs(ar, "p[] = 1\nq = 2\nP[] = 3\n", "'P' is not a valid key", NULL, 0,
+    ini_runs(ar, "p[] = 1\nq = 2\nP[] = 3\n", "a name that is not a valid key", NULL, 0,
              "a name in other case is another name, refused as a key");
     ini_runs(ar, "p[] = 1\nq = 2\npp[] = 3\nq2 = 1\np[1] = 9\n", NULL, "pp.count", 1,
              "a name that begins with another is another name");

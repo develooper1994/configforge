@@ -449,6 +449,14 @@ CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
 CF_API size_t cf_fmt(char* buf, size_t cap, const char* fmt, ...);
 /* Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing. */
 CF_API size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...);
+#if CF_INTERNAL_API
+/* Guarantee: nothrow. As cf_fmt_append, of p[0, n) as a line of a terminal or a log may
+ * have it: a control character, a NUL, DEL and one of C1 as "\\n", "\\x1b" and
+ * "\\u0085", every other byte as it is. */
+CF_API size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n);
+/* Guarantee: nothrow. Whether s[0, n) has no such character. */
+CF_NODISCARD CF_API cf_bool cfi_text_plain(const char* s, size_t n);
+#endif
 /* Guarantee: nothrow. As cf_fmt. */
 CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
 

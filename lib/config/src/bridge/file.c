@@ -1269,7 +1269,8 @@ static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
         if (strncmp(at, item->key, root + 1u) != 0) {
             continue;
         }
-        while (cf_is_digit((unsigned char)at[k]) && index <= item->value.u.i) {
+        while (cf_is_digit((unsigned char)at[k]) && index <= item->value.u.i &&
+               index <= ((CF_I64_MAX - 9) / 10)) {
             index = (index * 10) + (cf_i64)(at[k] - '0');
             ++k;
         }

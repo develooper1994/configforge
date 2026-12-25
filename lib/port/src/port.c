@@ -428,6 +428,68 @@ size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...) {
     return at + r;
 }
 
+/* How many bytes at p[0, left) are one character that a terminal acts on: 0, 1, or 2
+   for one of C1. */
+static size_t fmt_control(const char* p, size_t left) {
+    const unsigned char c = (unsigned char)p[0];
+    size_t              n = 0u;
+
+    if ((c < 0x20u) || (c == 0x7Fu)) {
+        n = 1u;
+    } else if ((c == 0xC2u) && (left > 1u) && ((unsigned char)p[1] >= 0x80u) &&
+               ((unsigned char)p[1] < 0xA0u)) {
+        n = 2u;
+    } else {
+        /* a character to be read */
+    }
+    return n;
+}
+
+size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n) {
+    static const char hex[] = "0123456789abcdef";
+    size_t            i     = 0u;
+
+    while (i < n) {
+        size_t run = 0u;
+        size_t len = 0u;
+
+        while (((i + run) < n) && (len == 0u)) {
+            len = fmt_control(&p[i + run], n - (i + run));
+            run += (len == 0u) ? 1u : 0u;
+        }
+        if (run != 0u) {
+            at = cf_fmt_append(buf, cap, at, "%S", &p[i], run);
+            i += run;
+        }
+        if (len != 0u) {
+            const unsigned c = (unsigned)(unsigned char)p[i + (len - 1u)];
+
+            if (p[i] == '\n') {
+                at = cf_fmt_append(buf, cap, at, "\\n");
+            } else if (p[i] == '\r') {
+                at = cf_fmt_append(buf, cap, at, "\\r");
+            } else if (p[i] == '\t') {
+                at = cf_fmt_append(buf, cap, at, "\\t");
+            } else {
+                at =
+                    cf_fmt_append(buf, cap, at, "%s%c%c", (len == 1u) ? "\\x" : "\\u00",
+                                  (int)hex[c / 16u], (int)hex[c % 16u]);
+            }
+            i += len;
+        }
+    }
+    return at;
+}
+
+cf_bool cfi_text_plain(const char* s, size_t n) {
+    size_t i = 0u;
+
+    while ((i < n) && (fmt_control(&s[i], n - i) == 0u)) {
+        ++i;
+    }
+    return (i == n) ? CF_TRUE : CF_FALSE;
+}
+
 /* ------------------------------------------------------------------ *
  * Build description
  * ------------------------------------------------------------------ */
