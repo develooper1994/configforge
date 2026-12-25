@@ -2671,7 +2671,7 @@ cf_bool cf_builder_writable(cf_builder* b, const char* source_name) {
         return CF_FALSE;
     }
     name = cf_arena_dup(b->arena, source_name, strlen(source_name));
-    if ((name == NULL) || (b->nwritable >= CF_BUILDER_SOURCES)) {
+    if ((name == NULL) || (b->nwritable >= (size_t)CF_BUILDER_SOURCES)) {
         cf_error e = CF_ERROR_INIT;
         (void)cf_error_set(&e, CF_E_MEMORY, NULL, source_name,
                            "no room to grant '%s' writing", source_name);
@@ -4342,10 +4342,14 @@ static cf_bool write_raw(const cf_source* s, const cf_write_item* items,
             continue;
         }
         if (raws[i].length != CF_FALSE) {
-            made[i].op = (file != CF_FALSE) ? CFI_WRITE_LENGTH : CF_WRITE_SET;
+            if (file != CF_FALSE) {
+                made[i].op = CFI_WRITE_LENGTH;
+            }
         } else if (raws[i].text != NULL) {
             cf_value_text(&made[i].value, raws[i].text, strlen(raws[i].text));
-            made[i].op = (file != CF_FALSE) ? CFI_WRITE_RAW : CF_WRITE_SET;
+            if (file != CF_FALSE) {
+                made[i].op = CFI_WRITE_RAW;
+            }
         } else {
             /* its value */
         }

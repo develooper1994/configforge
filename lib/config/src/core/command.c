@@ -24,9 +24,10 @@
 
 /* The length of the table that the key is in, with its dot; 0 at the root. */
 static size_t command_table(const char* key) {
-    const char* dot = strrchr(key, '.');
+    const char*  dot = strrchr(key, '.');
+    const size_t n   = (dot != NULL) ? (size_t)(dot - key) : 0u;
 
-    return (dot != NULL) ? ((size_t)(dot - key) + 1u) : 0u;
+    return (dot != NULL) ? (n + 1u) : 0u;
 }
 
 cf_bool cfi_defset_command(cf_defset* ds, const char* key, cf_error* err) {

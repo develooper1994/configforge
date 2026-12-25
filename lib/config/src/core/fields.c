@@ -388,8 +388,9 @@ static cf_bool field_is_map(const cf_field* f) {
 /* The bytes of a map's key before its names: "server" of "server.<name>". */
 static size_t field_map_over(const cf_field* f) {
     const char* const at = strrchr(f->key, '<');
+    const size_t      n  = (at != NULL) ? (size_t)(at - f->key) : 0u;
 
-    return ((at != NULL) && (at != f->key)) ? ((size_t)(at - f->key) - 1u) : 0u;
+    return (n != 0u) ? (n - 1u) : 0u;
 }
 
 /* One entry of an element's table: NULL, or why it is none. */
@@ -575,7 +576,7 @@ static cf_bool field_under(cf_field* f, const char* under, char* key) {
     if ((under == NULL) || (under[0] == '\0')) {
         return CF_TRUE;
     }
-    if (cf_fmt(key, CF_KEY_MAX, "%s.%s", under, f->key) >= CF_KEY_MAX) {
+    if (cf_fmt(key, CF_KEY_MAX, "%s.%s", under, f->key) >= (size_t)CF_KEY_MAX) {
         return CF_FALSE;
     }
     f->key = key;

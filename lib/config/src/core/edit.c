@@ -363,8 +363,9 @@ static cf_bool edit_stays(const edit_part* p, const char* key, size_t n) {
     if (end == NULL) {
         return CF_FALSE;
     }
-    len = (size_t)(end - key) + 1u;
-    i   = edit_from(p, key, len);
+    len = (size_t)(end - key);
+    ++len;
+    i = edit_from(p, key, len);
     return ((i < p->n) && (strncmp(p->items[i].it.key, key, len) == 0)) ? CF_TRUE
                                                                         : CF_FALSE;
 }

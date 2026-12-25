@@ -1580,12 +1580,12 @@ static size_t key_dots(const char* key, size_t n) {
 
 size_t cfi_defset_length(const cf_defset* ds, const char* key, size_t n) {
     static const char tail[] = ".count";
-    const size_t      root   = (n > (sizeof tail - 1u)) ? (n - (sizeof tail - 1u)) : 0u;
+    const size_t      most   = sizeof(tail) - 1u;
+    const size_t      root   = (n > most) ? (n - most) : 0u;
     const cf_def*     d;
     cf_entry          e;
 
-    if ((ds == NULL) || (root == 0u) ||
-        (memcmp(&key[root], tail, sizeof tail - 1u) != 0)) {
+    if ((ds == NULL) || (root == 0u) || (memcmp(&key[root], tail, most) != 0)) {
         return 0u;
     }
     (void)memset(&e, 0, sizeof e);

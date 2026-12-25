@@ -286,7 +286,7 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
     char text[CF_MESSAGE_MAX];
     if (name != NULL) {
         /* The name before what is said of it, where both do not fit. */
-        const size_t room = sizeof text - 4u;
+        const size_t room = sizeof(text) - 4u;
         size_t       wn   = strlen(what);
         if (n > (room / 2u)) {
             n = room / 2u;
@@ -1488,7 +1488,7 @@ static cf_bool sw_command(const swalk* w, const snode* s, const char* key) {
 static cf_bool sw_commands(const swalk* w, const snode* s, const cf_def* d) {
     const snode* const told = sn_child(s, "enumDescriptions");
     const char* const  dot  = strrchr(d->key, '.');
-    const size_t       at   = (dot != NULL) ? ((size_t)(dot - d->key) + 1u) : 0u;
+    const size_t       at   = (dot != NULL) ? (strlen(d->key) - strlen(dot) + 1u) : 0u;
     char               name[CF_KEY_MAX];
     const snode*       text;
     size_t             i = 0u;
@@ -1500,7 +1500,7 @@ static cf_bool sw_commands(const swalk* w, const snode* s, const cf_def* d) {
     (void)memcpy(name, d->key, at);
     for (text = told->first; (text != NULL) && (d->allowed[i] != NULL);
          text = text->next) {
-        const size_t n = cf_fmt(&name[at], sizeof name - at, "%s", d->allowed[i]);
+        const size_t n = cf_fmt(&name[at], sizeof(name) - at, "%s", d->allowed[i]);
 
         if (((at + n) < sizeof name) && !sw_told(w, text, name)) {
             return CF_FALSE;
