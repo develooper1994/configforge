@@ -406,7 +406,8 @@ static void test_ref_refused(void) {
     n += cf_fmt(&big[n], sizeof big - n,
                 "\"p25\": {\"type\": \"object\"}}, \"properties\": {\"x\": {\"$ref\": "
                 "\"#/$defs/p0\"}}}");
-    refused(big, "bring are more than 4 MiB", "parts of parts of parts");
+    refused(big, (CF_MAX_DEPTH > 25) ? "bring are more than 4 MiB" : "CF_MAX_DEPTH",
+            "parts of parts of parts");
     /* A chain longer than anything nests. */
     n = cf_fmt(big, sizeof big, "{\"$defs\": {");
     for (i = 0; i < 1000; ++i) {

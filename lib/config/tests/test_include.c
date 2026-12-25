@@ -760,7 +760,7 @@ static cf_bool absent_load(void* ctx, const char* from, const char* ref, cf_aren
 
 static void test_optional_loader(void) {
     static cf_error        err = CF_ERROR_INIT;
-    char                   asked[32];
+    static char            asked[32];
     cf_include_loader      ld;
     cf_file_source_options o;
     cf_config*             c;

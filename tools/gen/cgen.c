@@ -435,12 +435,10 @@ static cf_bool cg_same(cg_ctx* g, const cg_table* a, const cg_table* b) {
     size_t i;
 
     for (i = 0; i < a->hi - a->lo || i < b->hi - b->lo; ++i) {
-        const size_t    ka     = a->lo + i;
-        const size_t    kb     = b->lo + i;
-        const cf_bool   length = (ka < a->hi) ? cg_is_length(g, ka) : CF_FALSE;
-        int             order;
-        const cf_value* va;
-        const cf_value* vb;
+        const size_t  ka     = a->lo + i;
+        const size_t  kb     = b->lo + i;
+        const cf_bool length = (ka < a->hi) ? cg_is_length(g, ka) : CF_FALSE;
+        int           order;
 
         if (ka >= a->hi) {
             order = 1;
@@ -450,8 +448,9 @@ static cf_bool cg_same(cg_ctx* g, const cg_table* a, const cg_table* b) {
             order = strcmp(g->keys[ka]->key + a->skip, g->keys[kb]->key + b->skip);
         }
         if (order == 0) {
-            va = &g->keys[ka]->selected->value;
-            vb = &g->keys[kb]->selected->value;
+            const cf_value* va = &g->keys[ka]->selected->value;
+            const cf_value* vb = &g->keys[kb]->selected->value;
+
             if (va->type == vb->type && length == cg_is_length(g, kb) &&
                 (!length || va->u.i == vb->u.i)) {
                 continue;

@@ -1199,10 +1199,11 @@ static void gt_type(char* dst, const char* key, size_t n, const char* top,
     static const char* const read[] = {"Box",  "Builder", "Err",    "Key",
                                        "None", "Ok",      "Option", "Result",
                                        "Some", "String",  "Vec"};
-    size_t                   i;
 
     gen_struct_name(dst, key, n, top, lang);
     if (strcmp(lang->name, "rust") == 0) {
+        size_t i;
+
         for (i = 0; i < sizeof read / sizeof read[0]; ++i) {
             if (strcmp(dst, read[i]) == 0) {
                 gen_append(dst, "Table");
@@ -1313,12 +1314,11 @@ static void gt_needs(gt_tree* t) {
 
 /* Room for all that the definitions can make; CF_FALSE when there is none. */
 static cf_bool gt_start(gt_tree* t, const cf_defset* ds) {
-    size_t      room = 1;
-    size_t      i;
-    const char* p;
+    size_t room = 1;
+    size_t i;
 
     for (i = 0; i < cf_defset_count(ds); ++i) {
-        p = strchr(cf_defset_at(ds, i)->key, '*');
+        const char* p = strchr(cf_defset_at(ds, i)->key, '*');
         if (p != NULL) {
             room += 2u; /* the outermost list, and the value */
             for (; *p != '\0'; ++p) {
@@ -1475,7 +1475,6 @@ static void cx_in_tree(cx_model* m, size_t i) {
     cx_key*     k   = &m->keys[i];
     const char* key = k->def->key;
     cf_bool     in  = CF_TRUE;
-    char        field[GEN_NAME_MAX];
 
     if (k->table != CX_TOP) {
         const cx_table* tb = &m->tables[k->table];
@@ -1492,6 +1491,8 @@ static void cx_in_tree(cx_model* m, size_t i) {
         }
         k->skip = 3;
     } else if (k->def->list_mode != CF_LIST_NONE) {
+        char field[GEN_NAME_MAX];
+
         k->skip = (in && gt_field(field, k->rest, strlen(k->rest), m->lang)) ? 1 : 4;
     } else {
         k->skip = 0;
@@ -1503,7 +1504,6 @@ static void cx_in_lists(cx_model* m, size_t i) {
     cx_key*     k   = &m->keys[i];
     const char* key = k->def->key;
     const char* p;
-    cx_list*    li;
 
     k->list  = CX_TOP;
     k->outer = CX_TOP;
@@ -1521,7 +1521,8 @@ static void cx_in_lists(cx_model* m, size_t i) {
         }
     }
     if (k->list != CX_TOP) {
-        li      = &m->lists[k->list];
+        cx_list* li = &m->lists[k->list];
+
         k->rest = key + li->n + 3u;
         k->in   = CX_TOP;
         if (li->first == CX_TOP) {
@@ -1739,7 +1740,6 @@ static size_t cx_fields(const cx_model* m, gen_name* names) {
    struct, and structs. */
 static int cx_distinct(const cx_model* m) {
     size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
-    char        shared[GEN_NAME_MAX];
     const char* name  = NULL;
     size_t      room  = m->n + m->lists_n + m->tables_n + m->tree.n;
     gen_name*   names = (gen_name*)calloc(room + 1u, sizeof *names);
@@ -1780,6 +1780,7 @@ static int cx_distinct(const cx_model* m) {
     if (name != NULL) {
         char a[CF_KEY_MAX];
         char b[CF_KEY_MAX];
+        char shared[GEN_NAME_MAX];
 
         (void)cf_fmt(shared, sizeof shared, "%s", name);
         cx_said(m, first, a);
@@ -2484,8 +2485,6 @@ static int rs_distinct(const rs_key* keys, size_t n, const gt_tree* tree,
     size_t    first = (size_t)-1, second = (size_t)-1, i, pass;
     size_t    room = n + tree->n;
     char      shared[GEN_NAME_MAX];
-    char      a[CF_KEY_MAX];
-    char      b[CF_KEY_MAX];
     gen_name* names = (gen_name*)calloc(room + 1u, sizeof *names);
 
     if (names == NULL) {
@@ -2520,6 +2519,9 @@ static int rs_distinct(const rs_key* keys, size_t n, const gt_tree* tree,
     }
     free(names);
     if (first != (size_t)-1) {
+        char a[CF_KEY_MAX];
+        char b[CF_KEY_MAX];
+
         rs_said(keys, n, tree, first, a);
         rs_said(keys, n, tree, second, b);
         fprintf(stderr, "gen: '%s' and '%s' are both '%s' in %s; rename one\n", a, b,
