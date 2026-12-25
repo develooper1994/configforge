@@ -2121,6 +2121,51 @@ static cf_bool digest_name_valid(const char* name) {
     return ((ok != CF_FALSE) && (n != 0u)) ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool cf_builder_decoder(cf_builder* b, const char* name, cf_decode_fn fn, void* user,
+                           unsigned flags) {
+    cf_error          e    = CF_ERROR_INIT;
+    const char*       what = NULL;
+    const cf_decoder* k;
+    cf_decoder*       own;
+    size_t            n;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    n = (name != NULL) ? strlen(name) : 0u;
+    if ((n == 0u) || !cf_key_valid(name, n) || (memchr(name, '.', n) != NULL)) {
+        what = "a decoder's name is as one segment of a key";
+    } else if ((fn == NULL) || ((flags & ~(unsigned)CF_DECODES_PLAIN) != 0u)) {
+        what = "a decoder needs its function, and has no flag but CF_DECODES_PLAIN";
+    } else {
+        for (k = b->defs.decoders; k != NULL; k = k->next) {
+            if (strcmp(k->name, name) == 0) {
+                what = "this builder already has a decoder of that name";
+            }
+        }
+    }
+    if (what != NULL) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, name, "%s", what);
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    own = (cf_decoder*)cf_arena_alloc(b->arena, sizeof *own);
+    if (own != NULL) {
+        own->name = cf_arena_dup(b->arena, name, n);
+    }
+    if ((own == NULL) || (own->name == NULL)) {
+        (void)cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for a decoder");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    own->fn          = fn;
+    own->user        = user;
+    own->flags       = flags;
+    own->next        = b->defs.decoders;
+    b->defs.decoders = own;
+    return CF_TRUE;
+}
+
 cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn) {
     cf_error      e    = CF_ERROR_INIT;
     const char*   what = NULL;
@@ -3284,6 +3329,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     const cf_rel*      rel;
     const cf_env_name* own;
     const cf_argument* given;
+    const cf_decoder*  k;
     size_t             i;
     const char*        name;
 
@@ -3424,6 +3470,10 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     b->defs.fp_kind = base->defs.fp_kind;
     if (base->defs.digest_fn != NULL) {
         (void)cf_builder_digest_fn(b, base->defs.digest_fn);
+    }
+    /* And its decoders (D-300): a value that lost may win now. */
+    for (k = base->defs.decoders; k != NULL; k = k->next) {
+        (void)cf_builder_decoder(b, k->name, k->fn, k->user, k->flags);
     }
     /* And its sizing mode (D-175). */
     b->defs.sizing_mode = base->defs.sizing_mode;

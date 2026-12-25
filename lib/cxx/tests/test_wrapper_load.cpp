@@ -678,6 +678,51 @@ static void test_searched() {
     (void)std::remove(CF_TEST_NAME ".json");
 }
 
+static bool backwards(const std::string& text, std::string& out, std::string& why) {
+    why = "no text";
+    out.assign(text.rbegin(), text.rend());
+    return !text.empty();
+}
+
+static cf_bool same(const char* text, size_t n, char* out, size_t cap, size_t* need,
+                    void*, char*, size_t) {
+    *need = n;
+    if (n <= cap) {
+        std::memcpy(out, text, n);
+    }
+    return CF_TRUE;
+}
+
+static void test_decoded() {
+    int        calls = 0;
+    const auto count = [&calls](const std::string& text, std::string& out,
+                                std::string& why) {
+        ++calls;
+        return backwards(text, out, why);
+    };
+    cf_pair pair = {"key", "${same::a} ${vault::cba}"};
+    {
+        cf::Builder b;
+        b.memory("file", CF_RANK_USER_FILE, &pair, 1);
+        b.decoder("vault", count).decoder("same", same, 0, CF_DECODES_PLAIN);
+        b.defineText("key", "", CF_SENSITIVE);
+        const cf::Config c = b.create();
+        check(c && std::string(cf_get_text(c.raw(), "key", "")) == "a abc" &&
+                  calls == 1,
+              "a callable decodes");
+    }
+    pair.value = "${vault::}";
+    {
+        cf::Builder b;
+        b.memory("file", CF_RANK_USER_FILE, &pair, 1);
+        b.decoder("vault", count);
+        b.defineText("key", "", CF_SENSITIVE);
+        const cf::Config c = b.create();
+        check(!c && std::strstr(c.error().message(), "no text") != 0,
+              "and says why it does not");
+    }
+}
+
 static void test_written_back() {
     const cf::Contract<Window> contract("ui");
     cf::Error                  err;
@@ -798,6 +843,7 @@ int main() {
     test_command_line();
     test_commands();
     test_searched();
+    test_decoded();
     test_written_back();
     test_values();
     test_refusals();

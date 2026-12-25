@@ -271,6 +271,38 @@ class Builder:
             self._keep.argv(files), None if roots is None else self._keep.argv(roots), flags)
         return self
 
+    def decoder(self, name: str, decode: Callable[[str], str | bytes], *,
+                secret: bool = True) -> Builder:
+        """``${name::text}`` in a value is what ``decode`` makes of the text (2.9):
+        a file that anybody may read then has one secret in it, and the key to it is
+        the program's. The key of such a value must be sensitive, unless ``secret``
+        is False. One that raises refuses the text; the message has the exception's
+        type and not what it says, which may have the text in it."""
+        raised = self._keep.raised
+
+        def call(text: Any, size: int, out: Any, cap: int, need: Any, _user: Any,
+                 why: Any, whycap: int) -> int:
+            try:
+                made = decode(ctypes.string_at(text, size).decode("utf-8", "replace"))
+                data = made.encode("utf-8") if isinstance(made, str) else bytes(made)
+            except BaseException as exc:  # noqa: BLE001 - never across the C frame
+                if not isinstance(exc, Exception):
+                    raised.append(exc)
+                said = f"its decoder raised {type(exc).__name__}"
+                text = said.encode("ascii", "replace")[:whycap - 1]
+                ctypes.memmove(why, text + b"\0", len(text) + 1)
+                return 0
+            need[0] = len(data)
+            if len(data) <= cap:
+                ctypes.memmove(out, data, len(data))
+            return 1
+
+        fn = n.DECODE_FN(call)
+        self._keep.items.append(fn)  # the C side keeps the pointer
+        n.lib.cf_builder_decoder(self._live(), self._keep.s(name), fn, None,
+                                 0 if secret else 1)
+        return self
+
     def file(self, name: str, rank: int, path: str, format: str | None = None,
              flags: int = 0, encoding: str | None = None, *, part: str | None = None,
              under: str | None = None) -> Builder:

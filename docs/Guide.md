@@ -806,6 +806,38 @@ is a literal `${`, and `${HOME}`, which names no key, is refused rather
 than read as a directory called "${HOME}". A program's own default is
 never read for references.
 
+### One encrypted value
+
+A file that anybody may read can have one value in it that is encrypted (2.9,
+D-300). The program gives the function that decrypts it a name, and the value
+says that name before its text:
+
+```ini
+[db]
+user = app
+password = ${vault::9f86d081884c7d65}
+```
+
+```c
+static cf_bool open_vault(const char* text, size_t n, char* out, size_t cap,
+                          size_t* need, void* user, char* why, size_t whycap) {
+    /* Write at most `cap` bytes to `out` and set `*need` to how many there are;
+       with too little room it is called once more. A reason in `why` is shown. */
+}
+
+cf_builder_decoder(b, "vault", open_vault, &keys, 0);
+cf_builder_text(b, "db.password", NULL, CF_SENSITIVE);
+```
+
+```python
+builder.decoder("vault", lambda text: fernet.decrypt(text.encode()))
+```
+
+The key has to be `CF_SENSITIVE`, because what is decoded is a secret;
+`CF_DECODES_PLAIN` says of a decoder that it is not, base64 for one. The text
+ends at the first `}`, and what the function gives is neither read for
+references nor shown. The library has no cipher of its own.
+
 ## 6. Reading values
 
 ```c

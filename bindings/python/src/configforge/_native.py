@@ -108,6 +108,8 @@ class cf_log_event(Structure):
 LOG_FN = CFUNCTYPE(None, c_void_p, POINTER(cf_log_event))
 BUILD_FN = CFUNCTYPE(c_void_p, c_void_p)
 CHECK_FN = CFUNCTYPE(c_int, c_void_p, c_void_p, c_void_p, c_void_p)
+DECODE_FN = CFUNCTYPE(c_int, POINTER(c_char), c_size_t, POINTER(c_char), c_size_t,
+                      POINTER(c_size_t), c_void_p, POINTER(c_char), c_size_t)
 HEALTH_FN = CFUNCTYPE(c_int, c_void_p, c_void_p, c_void_p)
 
 
@@ -260,6 +262,7 @@ for _name, _res, _args in [
     ("cf_edit_changes", c_int, (c_void_p, c_size_t)),
     ("cf_builder_overrides", c_int, (B, c_char_p, c_int, c_char_p)),
     ("cf_builder_app_files", c_int, (B, c_char_p, c_char_p)),
+    ("cf_builder_decoder", c_int, (B, c_char_p, DECODE_FN, c_void_p, c_uint)),
     ("cf_builder_search_up", c_int, (B, c_char_p, c_int, c_char_p, POINTER(c_char_p),
                                      POINTER(c_char_p), c_uint)),
     ("cf_builder_writable", c_int, (B, c_char_p)),

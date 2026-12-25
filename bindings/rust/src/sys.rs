@@ -284,6 +284,16 @@ pub struct cf_log_event {
     pub fingerprint: u64,
 }
 
+pub type cf_decode_fn = extern "C" fn(
+    text: *const c_char,
+    n: usize,
+    out: *mut c_char,
+    cap: usize,
+    need: *mut usize,
+    user: *mut std::ffi::c_void,
+    why: *mut c_char,
+    whycap: usize,
+) -> cf_bool;
 pub type cf_log_fn = extern "C" fn(user: *mut std::ffi::c_void, e: *const cf_log_event);
 
 #[repr(C)]
@@ -369,6 +379,13 @@ extern "C" {
         format: *const c_char,
     ) -> cf_bool;
     /// 2.9 (experimental).
+    pub fn cf_builder_decoder(
+        b: *mut cf_builder,
+        name: *const c_char,
+        decode: Option<cf_decode_fn>,
+        user: *mut std::ffi::c_void,
+        flags: u32,
+    ) -> cf_bool;
     pub fn cf_builder_search_up(
         b: *mut cf_builder,
         name: *const c_char,

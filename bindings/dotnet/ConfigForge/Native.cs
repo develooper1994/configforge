@@ -96,6 +96,9 @@ internal static partial class Native
     internal static partial int cf_builder_app_files(IntPtr b, IntPtr name, IntPtr format);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_decoder(IntPtr b, IntPtr name, IntPtr fn, IntPtr user, uint flags);
+
+    [LibraryImport(Library)]
     internal static partial int cf_builder_search_up(IntPtr b, IntPtr name, int rank, IntPtr from,
                                                      IntPtr files, IntPtr roots, uint flags);
 
@@ -473,9 +476,22 @@ internal unsafe struct NativeIter
 
 /// <summary>What the C side borrows - texts, argv, pair arrays - kept until
 /// the configuration that may point into it is freed.</summary>
+/// <summary>cf_decode_fn.</summary>
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+internal unsafe delegate int NativeDecode(byte* text, nuint n, byte* made, nuint cap,
+                                          nuint* need, IntPtr user, byte* why, nuint whycap);
+
 internal sealed class Pins
 {
     private readonly System.Collections.Generic.List<IntPtr> items = new();
+    private readonly System.Collections.Generic.List<Delegate> calls = new();
+
+    /// <summary>A function the library calls, kept from the collector.</summary>
+    internal IntPtr Call(NativeDecode call)
+    {
+        calls.Add(call);
+        return Marshal.GetFunctionPointerForDelegate(call);
+    }
 
     internal IntPtr Text(string? s)
     {
@@ -515,6 +531,8 @@ internal sealed class Pins
     {
         items.AddRange(other.items);
         other.items.Clear();
+        calls.AddRange(other.calls);
+        other.calls.Clear();
     }
 
     /// <summary>A new set holding these items; this one is left empty.</summary>
@@ -532,6 +550,7 @@ internal sealed class Pins
             Marshal.FreeCoTaskMem(p);
         }
         items.Clear();
+        calls.Clear();
     }
 }
 

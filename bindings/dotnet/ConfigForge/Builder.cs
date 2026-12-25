@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace ConfigForge;
 
@@ -239,6 +240,50 @@ public sealed class Builder : IDisposable
             h.DangerousGetHandle(), h.Pins.Text(name), rank,
             from is null ? IntPtr.Zero : h.Pins.Text(from), h.Pins.Array(Texts(h.Pins, files)),
             roots is null ? IntPtr.Zero : h.Pins.Array(Texts(h.Pins, roots)), (uint)flags);
+        return this;
+    }
+
+    /// <summary><c>${name::text}</c> in a value is what <paramref name="decode"/> makes
+    /// of the text: a file that anybody may read then has one secret in it, and the key
+    /// to it is the program's. The key of such a value must be sensitive, unless
+    /// <paramref name="secret"/> is false. One that throws refuses the text; the message
+    /// has the exception's type and not what it says, which may have the text in
+    /// it.</summary>
+    public unsafe Builder Decoder(string name, Func<string, string> decode, bool secret = true)
+    {
+        ArgumentNullException.ThrowIfNull(decode);
+        BuilderHandle h = Live();
+        int Call(byte* text, nuint n, byte* made, nuint cap, nuint* need, IntPtr user,
+                 byte* why, nuint whycap)
+        {
+            byte[] bytes;
+            int result = 1;
+            try
+            {
+                bytes = Encoding.UTF8.GetBytes(
+                    decode(Encoding.UTF8.GetString(text, checked((int)n))));
+            }
+#pragma warning disable CA1031 // no exception may pass the C frames
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                bytes = Encoding.ASCII.GetBytes($"its decoder threw {e.GetType().Name}\0");
+                made = why;
+                cap = whycap;
+                result = 0;
+            }
+            if (result != 0)
+            {
+                *need = (nuint)bytes.Length;
+            }
+            if ((nuint)bytes.Length <= cap)
+            {
+                bytes.CopyTo(new Span<byte>(made, bytes.Length));
+            }
+            return result;
+        }
+        _ = Native.cf_builder_decoder(h.DangerousGetHandle(), h.Pins.Text(name),
+                                      h.Pins.Call(Call), IntPtr.Zero, secret ? 0u : 1u);
         return this;
     }
 

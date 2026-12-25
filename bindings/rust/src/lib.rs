@@ -283,6 +283,8 @@ struct Keep {
     logger: Option<log::SharedLogger>,
     /// The checks of its definitions, kept as the logger is.
     checks: Vec<std::sync::Arc<Check>>,
+    /// Its decoders, kept the same way.
+    decoders: Vec<std::sync::Arc<Decoder>>,
 }
 
 impl Keep {
@@ -435,6 +437,57 @@ struct Check {
     f: Box<CheckFn>,
 }
 
+type DecodeFn = dyn Fn(&str) -> Result<String, String> + Send + Sync;
+
+struct Decoder {
+    f: Box<DecodeFn>,
+}
+
+/// `text` as far as it fits, and a NUL, at `why`.
+unsafe fn say(text: &str, why: *mut c_char, cap: usize) {
+    let mut n = text.len().min(cap - 1);
+    while !text.is_char_boundary(n) {
+        n -= 1;
+    }
+    unsafe {
+        ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, why, n);
+        *why.add(n) = 0;
+    }
+}
+
+/// Called by the library for each `${name::text}` in a value that is used.
+extern "C" fn decode_trampoline(
+    text: *const c_char,
+    n: usize,
+    out: *mut c_char,
+    cap: usize,
+    need: *mut usize,
+    user: *mut std::ffi::c_void,
+    why: *mut c_char,
+    whycap: usize,
+) -> sys::cf_bool {
+    let decoder = unsafe { &*(user as *const Decoder) };
+    let bytes = unsafe { std::slice::from_raw_parts(text as *const u8, n) };
+    // A panic must not unwind into C.
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        (decoder.f)(std::str::from_utf8(bytes).map_err(|_| "not UTF-8".to_string())?)
+    }))
+    .unwrap_or_else(|_| Err("its decoder panicked".to_string()));
+    match made {
+        Ok(made) => unsafe {
+            *need = made.len();
+            if made.len() <= cap {
+                ptr::copy_nonoverlapping(made.as_ptr() as *const c_char, out, made.len());
+            }
+            1
+        },
+        Err(reason) => {
+            unsafe { say(&reason, why, whycap) };
+            0
+        }
+    }
+}
+
 /// Called by the library for each value of a key that has a check.
 extern "C" fn check_trampoline(
     v: *const sys::cf_value,
@@ -468,14 +521,7 @@ extern "C" fn check_trampoline(
         Ok(Err(text)) => text,
         Err(_) => "its check panicked".to_string(),
     };
-    let mut n = text.len().min(cap - 1);
-    while !text.is_char_boundary(n) {
-        n -= 1;
-    }
-    unsafe {
-        ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, why, n);
-        *why.add(n) = 0;
-    }
+    unsafe { say(&text, why, cap) };
     0
 }
 
@@ -1148,6 +1194,34 @@ impl Builder {
         self
     }
 
+    /// `${name::text}` in a value is what `decode` makes of the text: a file that
+    /// anybody may read then has one secret in it, and the key to it is the program's.
+    /// The key of such a value must be [`flag::SENSITIVE`]. What an `Err` says is shown, so
+    /// it must have nothing of the text in it.
+    pub fn decoder<F>(self, name: &str, decode: F) -> Builder
+    where
+        F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+    {
+        self.decoder_with(name, Box::new(decode), 0)
+    }
+
+    /// [`Builder::decoder`] for texts that are no secret: any key may have one.
+    pub fn plain_decoder<F>(self, name: &str, decode: F) -> Builder
+    where
+        F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+    {
+        self.decoder_with(name, Box::new(decode), 1)
+    }
+
+    fn decoder_with(mut self, name: &str, f: Box<DecodeFn>, flags: u32) -> Builder {
+        let decoder = std::sync::Arc::new(Decoder { f });
+        let user = std::sync::Arc::as_ptr(&decoder) as *mut std::ffi::c_void;
+        let n = self.keep.s(name);
+        self.keep.decoders.push(decoder);
+        unsafe { sys::cf_builder_decoder(self.b, n, Some(decode_trampoline), user, flags) };
+        self
+    }
+
     /// A file that the program writes too, through [`Edit`]: it may be missing until
     /// the first write. It is the program's own: a write keeps its values and not its
     /// comments.
@@ -1501,6 +1575,7 @@ impl Config {
         let mut keep = Keep {
             logger: self._keep.logger.clone(),
             checks: self._keep.checks.clone(),
+            decoders: self._keep.decoders.clone(),
             ..Keep::default()
         };
         let s = keep.s(source);

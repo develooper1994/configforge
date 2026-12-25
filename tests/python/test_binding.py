@@ -1362,6 +1362,39 @@ class Schema(unittest.TestCase):
                 cf.Builder().schema_file("s.json")
 
 
+class Decoder(unittest.TestCase):
+    """A text that the program decodes (D-300)."""
+
+    def build(self, text, decode, **more):
+        return (cf.Builder().memory("file", cf.rank.USER_FILE, {"key": text})
+                .define_text("key", "", flags=flag.SENSITIVE if more.get("secret", True) else 0)
+                .decoder("vault", decode, **more).create())
+
+    def test_values(self):
+        self.assertEqual(self.build("a ${vault::cba}", lambda t: t[::-1])["key"], "a abc")
+        self.assertEqual(self.build("${vault::9}", lambda t: b"z" * 9000)["key"], "z" * 9000)
+        self.assertEqual(self.build("${vault::x}", str.upper, secret=False)["key"], "X")
+
+    def test_refused(self):
+        def fails(text):
+            raise ValueError(f"no such key: {text}")
+
+        with self.assertRaises(cf.Error) as e:
+            self.build("${vault::TOP}", fails)
+        self.assertIn("ValueError", str(e.exception))
+        self.assertNotIn("TOP", str(e.exception))
+        self.assertEqual(e.exception.reason, "decoder")
+        with self.assertRaises(cf.Error):
+            self.build("${vault::x}", lambda t: 5.5)
+
+    def test_interrupt(self):
+        def stops(_text):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.build("${vault::x}", stops)
+
+
 class SearchUp(unittest.TestCase):
     """A file looked for up to the project's root (D-298)."""
 

@@ -180,6 +180,8 @@ cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v) {
  *            the environment, so port = ${base.port} is an integer.
  *   absence  ${key:-text} is the text where the key has no value or an empty
  *            one, and the text may refer in its turn (D-299).
+ *   decoding ${name::text} is what the program's decoder of that name makes of
+ *            the text (D-300).
  *   names    only keys: ${env:HOME} would be a second environment source
  *            with no name in explain(), and the environment is already
  *            a source. A name that is not a key is refused, which keeps
@@ -258,28 +260,50 @@ static size_t fallback_extent(const char* p, size_t n, size_t start, cf_bool exp
     return (size_t)-1;
 }
 
-/* The length of the name of a reference, from the byte after its "${", and whether
-   a text for its absence follows; (size_t)-1 when neither "}" nor ":-" ends it. */
-static size_t ref_name(const char* p, size_t n, cf_bool* fallback) {
+/* What a "${" opens, as ref_next says it: 0 is the end of the text. */
+enum { REF_BAD = -1, REF_KEY = 1, REF_EXPR, REF_FALLBACK, REF_DECODE, REF_NO_END };
+
+/* The length of the name of a reference, from the byte after its "${", and what
+   its end makes of it: "}" a key, ":-" one with a text for its absence, "::" a
+   decoder with the text it reads. (size_t)-1 when nothing ends it. */
+static size_t ref_name(const char* p, size_t n, int* kind) {
     size_t k;
 
     for (k = 0; k < n; ++k) {
         if (p[k] == '}') {
-            *fallback = CF_FALSE;
+            *kind = REF_KEY;
             return k;
         }
-        if ((p[k] == ':') && ((k + 1u) < n) && (p[k + 1u] == '-')) {
-            *fallback = CF_TRUE;
+        if ((p[k] == ':') && ((k + 1u) < n) &&
+            ((p[k + 1u] == '-') || (p[k + 1u] == ':'))) {
+            *kind = (p[k + 1u] == '-') ? REF_FALLBACK : REF_DECODE;
             return k;
         }
     }
     return (size_t)-1;
 }
 
-/* The next ${name} at or after *i: 1 with its name and *i past the '}'; 3 for
-   a ${name:-text}, *i at its text, the references in which follow;
-   0 at the end; -1 for a "${" that names no key. "$${" is skipped. With
-   `expr` (the `expr` extension is on for the value) a "${=" is 2, *i past
+/* The "}" that ends the text of a "${name::text}", which starts at `at`; (size_t)-1
+   when there is none before the next "${". */
+static size_t decode_extent(const char* p, size_t n, size_t at) {
+    size_t k;
+
+    for (k = at; k < n; ++k) {
+        if (p[k] == '}') {
+            return k;
+        }
+        if ((p[k] == '$') && ((k + 1u) < n) && (p[k + 1u] == '{')) {
+            break;
+        }
+    }
+    return (size_t)-1;
+}
+
+/* The next ${name} at or after *i: REF_KEY with its name and *i past the '}';
+   REF_FALLBACK for a ${name:-text}, *i at its text, the references in which
+   follow; REF_DECODE for a ${name::text}, *i past its '}', or REF_NO_END without
+   one; 0 at the end; REF_BAD for a "${" that names no key. "$${" is skipped. With
+   `expr` (the `expr` extension is on for the value) a "${=" is REF_EXPR, *i past
    its "=": the references in the expression follow as references. */
 static int ref_next(const char* p, size_t n, size_t* i, const char** name, size_t* nlen,
                     cf_bool expr) {
@@ -292,18 +316,25 @@ static int ref_next(const char* p, size_t n, size_t* i, const char** name, size_
         } else if ((expr != CF_FALSE) && (p[k] == '$') && (p[k + 1u] == '{') &&
                    ((k + 2u) < n) && (p[k + 2u] == '=')) {
             *i = k + 3u; /* an unclosed one is refused when it is evaluated */
-            return 2;
+            return REF_EXPR;
         } else if ((p[k] == '$') && (p[k + 1u] == '{')) {
-            cf_bool      fallback = CF_FALSE;
-            const size_t end      = ref_name(p + k + 2, n - k - 2u, &fallback);
+            int          kind = REF_KEY;
+            const size_t end  = ref_name(p + k + 2, n - k - 2u, &kind);
 
             *name = p + k + 2;
             *nlen = (end != (size_t)-1) ? end : (n - k - 2u);
             if ((end == (size_t)-1) || (end == 0u) || !cf_key_valid(*name, end)) {
-                return -1;
+                return REF_BAD;
             }
-            *i = k + 2u + end + ((fallback != CF_FALSE) ? 2u : 1u);
-            return (fallback != CF_FALSE) ? 3 : 1;
+            *i = k + 2u + end + ((kind == REF_KEY) ? 1u : 2u);
+            if (kind == REF_DECODE) {
+                *i = decode_extent(p, n, *i);
+                if (*i == (size_t)-1) {
+                    return REF_NO_END;
+                }
+                ++*i;
+            }
+            return kind;
         } else {
             ++*i; /* any other character, a lone '$' among them */
         }
@@ -378,11 +409,13 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
     p    = c->value.u.t.p;
     n    = c->value.u.t.n;
     expr = ((c->flags & CF_CAND_EXPR) != 0u) ? CF_TRUE : CF_FALSE;
-    while ((r = ref_next(p, n, &i, &name, &nlen, expr)) > 0) {
+    r    = ref_next(p, n, &i, &name, &nlen, expr);
+    while ((r > 0) && (r != REF_NO_END)) {
         ++refs; /* an expression counts: it too waits for the references */
-        if ((r == 3) && (text == 0u)) {
+        if ((r == REF_FALLBACK) && (text == 0u)) {
             text = i;
         }
+        r = ref_next(p, n, &i, &name, &nlen, expr);
     }
     if ((r == 0) && (text != 0u) && !fallbacks_end(p, n, text, expr)) {
         *kind = CF_REFUSAL_REFERENCE;
@@ -392,10 +425,15 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
         (void)cf_fmt(reason, rcap, "a '${key:-' has no '}' that ends its text");
         return reason;
     }
-    if (r < 0) {
+    if (r != 0) {
         *kind = CF_REFUSAL_REFERENCE;
         if (secret != CF_FALSE) {
             return sealed(*kind, reason, rcap);
+        }
+        if (r == REF_NO_END) {
+            (void)cf_fmt(reason, rcap, "'${%S::' has no '}' that ends its text", name,
+                         (nlen > 40u) ? (size_t)40 : nlen);
+            return reason;
         }
         (void)cf_fmt(reason, rcap,
                      "'${%S' refers to no key: a reference is ${key}, the key as the "
@@ -645,7 +683,8 @@ enum {
     VALIDATE_EXPAND_NO_ROOM,
     VALIDATE_EXPAND_TOO_LARGE,
     VALIDATE_EXPAND_TOTAL,
-    VALIDATE_EXPAND_EXPR
+    VALIDATE_EXPAND_EXPR,
+    VALIDATE_EXPAND_DECODER
 };
 
 /* The result of one expression of a value, kept from the measuring pass to
@@ -687,23 +726,27 @@ static cf_bool ref_given(const cf_entry* t) {
                : CF_FALSE;
 }
 
-enum { EXPAND_REF_BAD, EXPAND_REF_VALUE, EXPAND_REF_TEXT };
+enum { EXPAND_REF_BAD, EXPAND_REF_VALUE, EXPAND_REF_TEXT, EXPAND_REF_DECODE };
 
 /* The reference at p[i], before `end`: its key in *t and *next past the whole of
-   it; or its text is to be read, from *next up to its "}"; or it is none to a key
-   with a finished value. */
+   it; or its text is to be read, from *next up to its "}"; or a decoder's, from
+   *next too; or it is none to a key with a finished value. */
 static int expand_ref(const cf_keyspace* ks, const char* p, size_t i, size_t end,
                       cf_bool expr, size_t* next, const cf_entry** t) {
-    const char*  name     = p + i + 2;
-    cf_bool      fallback = CF_FALSE;
-    const size_t n        = ref_name(name, end - i - 2u, &fallback);
+    const char*  name = p + i + 2;
+    int          kind = REF_KEY;
+    const size_t n    = ref_name(name, end - i - 2u, &kind);
 
     if (n == (size_t)-1) {
         return EXPAND_REF_BAD;
     }
-    *t    = cf_ks_find(ks, name, n);
     *next = i + 2u + n + 1u;
-    if (fallback != CF_FALSE) {
+    if (kind == REF_DECODE) {
+        ++*next;
+        return EXPAND_REF_DECODE;
+    }
+    *t = cf_ks_find(ks, name, n);
+    if (kind == REF_FALLBACK) {
         ++*next;
         if (ref_given(*t) == CF_FALSE) {
             return EXPAND_REF_TEXT;
@@ -766,6 +809,9 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
                 if (ref == EXPAND_REF_BAD) {
                     return expand_bad(x, i, "'${' in an expression opens no reference");
                 }
+                if (ref == EXPAND_REF_DECODE) {
+                    return expand_bad(x, i, "a decoder in an expression");
+                }
                 if (ref == EXPAND_REF_TEXT) {
                     ++texts;
                     i = next;
@@ -826,6 +872,72 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
     }
     x->total += used;
     return VALIDATE_EXPAND_OK;
+}
+
+/* The program's decoder that the "${name::" of `n` bytes at `name` asks for. */
+static const cf_decoder* decoder_find(const cf_defset* ds, const char* name, size_t n) {
+    const cf_decoder* k = ds->decoders;
+
+    while ((k != NULL) && ((strlen(k->name) != n) || (memcmp(k->name, name, n) != 0))) {
+        k = k->next;
+    }
+    return k;
+}
+
+/* What the decoder of the "${name::text}" at p[i] makes of its text, which is
+   p[from, to). A decoder that needs more room than the text had is called once
+   more, with what it asked for. What it takes from the arena counts as expanded
+   text. */
+static int expand_decode(expand_ctx* x, const char* p, size_t i, size_t from, size_t to,
+                         size_t cap, expand_result* res) {
+    const cf_decoder* k    = decoder_find(x->ds, p + i + 2, from - i - 4u);
+    size_t            room = (to - from) + 64u;
+    int               turn;
+
+    x->col = i + 1u;
+    if (k == NULL) {
+        (void)cf_fmt(x->reason, sizeof x->reason, "no such decoder");
+        return VALIDATE_EXPAND_DECODER;
+    }
+    for (turn = 0; turn < 2; ++turn) {
+        char*  buf  = NULL;
+        size_t need = 0;
+
+        if (!expand_fits(x->total, room, (size_t)CF_EXPAND_TOTAL_MAX)) {
+            return VALIDATE_EXPAND_TOTAL;
+        }
+        buf = (char*)cf_arena_alloc(x->ks->arena, room);
+        if (buf == NULL) {
+            return VALIDATE_EXPAND_NO_ROOM;
+        }
+        x->total += room;
+        x->reason[0] = '\0';
+        if (!k->fn(p + from, to - from, buf, room, &need, k->user, x->reason,
+                   sizeof x->reason)) {
+            x->reason[sizeof x->reason - 1u] = '\0';
+            if (x->reason[0] == '\0') {
+                (void)cf_fmt(x->reason, sizeof x->reason, "its decoder refuses it");
+            }
+            return VALIDATE_EXPAND_DECODER;
+        }
+        if (need <= room) {
+            if (cf_text_utf8_valid(buf, need) != need) {
+                (void)cf_fmt(x->reason, sizeof x->reason,
+                             "what its decoder gives is not UTF-8");
+                return VALIDATE_EXPAND_DECODER;
+            }
+            res->p = buf;
+            res->n = need;
+            return VALIDATE_EXPAND_OK;
+        }
+        if (need > cap) {
+            return VALIDATE_EXPAND_TOO_LARGE;
+        }
+        room = need;
+    }
+    (void)cf_fmt(x->reason, sizeof x->reason,
+                 "its decoder asks for more room than it asked for");
+    return VALIDATE_EXPAND_DECODER;
 }
 
 /* The template with each reference replaced, measured and then written,
@@ -909,7 +1021,33 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
                     i = next;
                     continue;
                 }
-                sn = ref_text(t, tmp, sizeof tmp, &s);
+                if (ref == EXPAND_REF_DECODE) {
+                    const size_t close = decode_extent(p, n, next);
+
+                    if (close == (size_t)-1) {
+                        return expand_bad(x, i, "'${' opens no reference");
+                    }
+                    if (out == NULL) {
+                        int er;
+
+                        res = (expand_result*)cf_arena_calloc(ks->arena, sizeof *res);
+                        if (res == NULL) {
+                            return VALIDATE_EXPAND_NO_ROOM;
+                        }
+                        er = expand_decode(x, p, i, next, close, cap, res);
+                        if (er != VALIDATE_EXPAND_OK) {
+                            return er;
+                        }
+                        *tail = res;
+                        tail  = &res->next;
+                    }
+                    s    = res->p;
+                    sn   = res->n;
+                    res  = res->next;
+                    next = close + 1u;
+                } else {
+                    sn = ref_text(t, tmp, sizeof tmp, &s);
+                }
                 if (!expand_fits(j, sn, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
                 }
@@ -981,6 +1119,37 @@ static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_def* d
                         e->key, name, nlen);
 }
 
+/* Whether `e` may hold what the decoder called `name` gives. A name that is none of
+   the program's is not quoted for a sensitive key: it is part of its value. */
+static cf_bool decoder_allowed(expand_ctx* x, const cf_entry* e, const cf_def* d,
+                               const cf_candidate* c, const char* name, size_t nlen) {
+    const cf_decoder* k  = decoder_find(x->ds, name, nlen);
+    const char*       at = (c->at != NULL) ? c->at : "";
+    const cf_bool     secret =
+        ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) ? CF_TRUE : CF_FALSE;
+
+    if (k == NULL) {
+        if (secret != CF_FALSE) {
+            (void)cf_error_set(
+                x->err, CF_E_VALIDATE, e->key, at,
+                "%s: a '${name::' that names no decoder of the program's", e->key);
+        } else {
+            (void)cf_error_set(x->err, CF_E_VALIDATE, e->key, at,
+                               "%s: ${%S:: names no decoder of the program's", e->key,
+                               name, nlen);
+        }
+    } else if ((secret == CF_FALSE) && ((k->flags & CF_DECODES_PLAIN) == 0u)) {
+        (void)cf_error_set(x->err, CF_E_VALIDATE, e->key, at,
+                           "%s is decoded by %s and is not sensitive, so it would show "
+                           "the secret",
+                           e->key, k->name);
+    } else {
+        return CF_TRUE;
+    }
+    cf_error_place(x->err, CF_REASON_DECODER, 0, 0);
+    return CF_FALSE;
+}
+
 /* Move to the next eligible candidate after the current winner is refused. */
 static void expand_next(cf_entry* e, const cf_candidate* rejected) {
     cf_candidate* k;
@@ -1039,7 +1208,13 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             cf_entry*     t;
             const cf_def* td;
 
-            if (rn == 2) {
+            if (rn == REF_DECODE) {
+                if (!decoder_allowed(x, e, d, c, name, nlen)) {
+                    return CF_FALSE;
+                }
+                continue;
+            }
+            if (rn == REF_EXPR) {
                 /* An expression starts: its references follow. */
                 if (i > inside) {
                     inside = expr_extent(c->value.u.t.p, c->value.u.t.n, i);
@@ -1079,7 +1254,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
                     return CF_FALSE;
                 }
             }
-            if (rn == 3) {
+            if (rn == REF_FALLBACK) {
                 /* A key that gives the value ends it here, and what its text would
                    refer to is not asked for. As expand_ref does it. */
                 if (ref_given(t) != CF_FALSE) {
@@ -1117,12 +1292,15 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         left  = (size_t)CF_EXPAND_TOTAL_MAX - x->total;
         cap   = (left < (size_t)CF_EXPAND_MAX) ? left : (size_t)CF_EXPAND_MAX;
         built = expand_build(x, c, cap);
-        if (built == VALIDATE_EXPAND_EXPR) {
+        if ((built == VALIDATE_EXPAND_EXPR) || (built == VALIDATE_EXPAND_DECODER)) {
             /* The reason names no operand: the key may be sensitive. */
             (void)cf_error_set(
                 x->err, CF_E_CONVERT, e->key, (c->at != NULL) ? c->at : "",
                 "%s: %s (column %U of the value)", e->key, x->reason, (cf_u64)x->col);
-            cf_error_place(x->err, CF_REASON_EXPRESSION, 0, 0);
+            cf_error_place(x->err,
+                           (built == VALIDATE_EXPAND_DECODER) ? CF_REASON_DECODER
+                                                              : CF_REASON_EXPRESSION,
+                           0, 0);
             return CF_FALSE;
         }
         if ((built == VALIDATE_EXPAND_TOTAL) ||

@@ -53,9 +53,12 @@
    CF_CXX_LEVEL says which of these the including program has. */
 #if CF_CPLUSPLUS >= 201103L
 #define CF_CPP11 1
+#include <cstring>
 #include <exception>
 #include <functional>
 #include <initializer_list>
+#include <type_traits>
+#include <utility>
 #else
 #define CF_CPP11 0
 #endif
@@ -1120,6 +1123,33 @@ class Builder {
         return *this;
     }
 
+    /* "${name::text}" in a value is what `fn` makes of the text (cf_builder_decoder,
+       2.9); the key must be sensitive unless `flags` has CF_DECODES_PLAIN. */
+    Builder& decoder(const char* name, cf_decode_fn fn, void* user = 0,
+                     unsigned flags = 0) {
+        if (b_) {
+            (void)cf_builder_decoder(b_, name, fn, user, flags);
+        }
+        return *this;
+    }
+
+#if CF_CPP11
+    /* The same with a callable, `bool (const std::string& text, std::string& out,
+       std::string& why)`. It is borrowed: it lives as long as the configuration. One
+       that throws refuses the text, and what it threw is not shown. */
+    template <class F>
+    typename std::enable_if<std::is_convertible<decltype(std::declval<F&>()(
+                                                    std::declval<const std::string&>(),
+                                                    std::declval<std::string&>(),
+                                                    std::declval<std::string&>())),
+                                                bool>::value,
+                            Builder&>::type
+    decoder(const char* name, F& fn, unsigned flags = 0) {
+        return decoder(name, &Builder::template decode_with<F>,
+                       const_cast<void*>(static_cast<const void*>(&fn)), flags);
+    }
+#endif
+
     Builder& read(const char* path, const char* format = 0) {
         if (b_) {
             cf_builder_read(b_, path, format);
@@ -1486,6 +1516,39 @@ class Builder {
 #if !CF_CPP11
     Builder(const Builder&);
     Builder& operator=(const Builder&);
+#else
+    template <class F>
+    static bool decode_text(F& fn, const std::string& text, std::string& out,
+                            std::string& why) {
+#if CF_CPP_EXCEPTIONS
+        try {
+            return fn(text, out, why);
+        } catch (...) {
+            why = "its decoder threw an exception";
+            return false;
+        }
+#else
+        return fn(text, out, why);
+#endif
+    }
+
+    /* Called from C, whose frames no exception may pass. */
+    template <class F>
+    static cf_bool decode_with(const char* text, size_t n, char* out, size_t cap,
+                               size_t* need, void* user, char* why, size_t whycap) {
+        std::string made;
+        std::string said;
+
+        if (!decode_text(*static_cast<F*>(user), std::string(text, n), made, said)) {
+            cf_fmt(why, whycap, "%s", said.c_str());
+            return CF_FALSE;
+        }
+        *need = made.size();
+        if (made.size() <= cap && !made.empty()) {
+            std::memcpy(out, made.data(), made.size());
+        }
+        return CF_TRUE;
+    }
 #endif
     cf_builder* b_;
 };

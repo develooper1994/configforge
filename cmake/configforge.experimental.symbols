@@ -4,6 +4,7 @@
 # One line a name, "name major.minor": the release it came in, which the next minor makes promised or removes (D-89).
 cf_builder_alias 2.9
 cf_builder_argument 2.9
+cf_builder_decoder 2.9
 cf_builder_search_up 2.9
 cf_edit_changes 2.9
 cf_fields_define_under 2.9

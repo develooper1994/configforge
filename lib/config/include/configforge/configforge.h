@@ -1316,6 +1316,18 @@ CF_NODISCARD CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kin
    cf_builder_create reports it. */
 CF_NODISCARD CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn);
 
+/* A function that reads "${name::text}" in a value: `fn` gets the text, and what it
+   gives stands in the value (D-300). A file that anybody may read then has one
+   secret in it, "password = ${vault::2b7e1516...}", and the key to it is the
+   program's. The key of such a value must be CF_SENSITIVE unless `flags` has
+   CF_DECODES_PLAIN. `name` is copied and is as one segment of a key; `user` is
+   borrowed until the configuration, and each one derived from it, is freed.
+   False, and the builder holds the failure (CF_E_POLICY), for a name that is no such
+   segment or that is taken, no function, or another flag.
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_decoder(cf_builder* b, const char* name, cf_decode_fn fn, void* user, unsigned flags);
+
 /* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
    digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`
    allows, always terminated when `cap` is not 0; the length it needs.

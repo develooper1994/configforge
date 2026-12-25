@@ -283,3 +283,24 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_interpolate`, `unit.test_expr`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a value without a reference pays for it.
 * **docs**: `docs/decisions/D-299.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-79"></a>
+## Y-79 - One text in a value, decoded by the program
+
+* **id**: Y-79
+* **goal**: `password = ${vault::9f86d081...}` is what the program's function called `vault` makes of the text.
+* **why**: a file in a repository is readable but for one value. SmallRye Config has handlers for it; the other fourteen libraries compared leave it to the reader of each key.
+* **needs**: Y-78
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-300: `${name::text}`, a secret unless the program says otherwise, decoded only when it is used.
+* **files**: `lib/config/src/core/validate.c`, `lib/config/src/core/config.c`, `lib/config/include/configforge/cf_define.h`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: values, a text with no end, no such decoder, a refusal, more room asked for once and twice, bytes that are not UTF-8, a plain key, a derived configuration, and that nothing shown has the text.
+  2. The function, its registration, the resolver.
+  3. C++, Python, .NET, Go, Rust: a callable; an exception or a panic stays inside.
+* **accept**: `unit.test_decoder`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a value without a reference pays for it.
+* **docs**: `docs/decisions/D-300.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

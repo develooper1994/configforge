@@ -27,6 +27,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_search_up`: a file looked for from the current directory up to the project's root, which has a `.git` or a marker of the program's own; `CF_TRUSTED_DIR` refuses one that others could have put there; the same in every language (D-298)
 - `app_files` in C++, Python and Rust, `AppFiles` in Go and .NET: `cf_builder_app_files`, which they did not have
 - `${key:-text}`: the text where the key has no value or an empty one; it may refer in its turn, `${a:-${b:-c}}` (D-299)
+- `cf_builder_decoder`: `${name::text}` in a value is what a function of the program's makes of the text, an encrypted password in a readable file for one; C++, Python, .NET, Go and Rust take a callable (D-300)
 
 ### Changed
 

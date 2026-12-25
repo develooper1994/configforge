@@ -101,6 +101,28 @@ typedef cf_bool (*cf_migrate_fn)(const cf_value* in, cf_value* out, void* user,
    derive and reload, and for the default when the key is defined. */
 typedef cf_bool (*cf_check_fn)(const cf_value* v, void* user, char* why, size_t cap);
 
+/* Turns the `n` bytes of the text in a "${name::text}" into the text it stands for
+   (2.9, D-300): the text decrypted, say. Writes at most `cap` bytes to `out`, no NUL
+   after them, sets `need` to how many there are, and returns CF_TRUE; when `need`
+   is more than `cap` it is called once more, with room for that many. Else it
+   writes a short reason to `why` (`whycap` bytes), which is shown and so must have
+   nothing of the text in it, and returns CF_FALSE. `text` has no NUL at its end.
+   It runs for each value that is used, at every create, derive and reload. */
+typedef cf_bool (*cf_decode_fn)(const char* text, size_t n, char* out, size_t cap,
+                                size_t* need, void* user, char* why, size_t whycap);
+
+/* What a decoder gives is no secret: a key that is not CF_SENSITIVE may have it. */
+#define CF_DECODES_PLAIN 1u
+
+/* One of them, as cf_builder_decoder was given it. */
+typedef struct cf_decoder {
+    const struct cf_decoder* next;
+    const char*              name;
+    cf_decode_fn             fn;
+    void*                    user;
+    unsigned                 flags;
+} cf_decoder;
+
 /* A descriptor rather than a chained builder. C89 has no designated
    initializers, so a positionally filled struct would be fragile and
    one filled only by assignment would be verbose; cf_def_init plus
@@ -382,6 +404,8 @@ typedef struct cf_defset {
     const struct cf_digest_fn* digest_fn; /* the program's own, or NULL (D-185) */
     const char*                fp_text;   /* what it gave when the configuration was
                                              created; NULL before that */
+
+    const cf_decoder* decoders; /* the program's (D-300), or NULL */
 
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */

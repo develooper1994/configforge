@@ -178,6 +178,7 @@ func (p *pins) argv(items []string) **C.char {
 
 func (p *pins) free() {
 	for _, q := range *p {
+		decoders.Delete(q)
 		C.free(q)
 	}
 	*p = nil
