@@ -616,6 +616,10 @@ CF_FIELDS(Told, (inner, cf::doc("What it does"), cf::key("in")),
 
 static void test_usage() {
     cf::Builder b;
+
+    if (cf_has_feature("members") == CF_FALSE) {
+        return; /* a map of a struct needs them */
+    }
     b.define(cf::Contract<Told>());
     const cf::Config  c    = b.create();
     const std::string text = c ? c.usage("tool", "TOOL_") : std::string();

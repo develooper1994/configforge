@@ -22,15 +22,17 @@ static cf_builder* sections(void) {
     (void)cf_builder_int(b, "server.port", 80, 0, 0, 0u);
     (void)cf_builder_int(b, "server.tls.age", 1, 0, 0, 0u);
     (void)cf_builder_int(b, "server-x.n", 1, 0, 0, 0u);
+#if CF_WITH_MEMBERS
     (void)cf_builder_int(b, "peers.*.n", 1, 0, 0, 0u);
+    (void)cf_builder_describe(b, "peers.*", "In turn");
     (void)cf_builder_int(b, "zone.<name>.n", 1, 0, 0, 0u);
+    (void)cf_builder_describe(b, "zone", "By name");
+#endif
     (void)cf_builder_int(b, "dump", 0, 0, 0, (unsigned)CF_HIDDEN);
     (void)cf_builder_int(b, "secret.dump", 0, 0, 0, (unsigned)CF_HIDDEN);
     (void)cf_builder_int(b, "all", 0, 0, 0, 0u);
-    (void)cf_builder_describe(b, "zone", "By name");
     (void)cf_builder_describe(b, "server", "Not this");
     (void)cf_builder_describe(b, "server", "Where it listens\nand how");
-    (void)cf_builder_describe(b, "peers.*", "In turn");
     (void)cf_builder_describe(b, "secret", "Nothing to see");
     return b;
 }
@@ -42,24 +44,27 @@ static cf_config* made(cf_builder* b) {
     return c;
 }
 
-static const char k_sections[] = "Usage: tool [options]\n"
-                                 "\nOptions:\n"
-                                 "  --all <int>\n"
-                                 "        default 0\n"
-                                 "  --server-x.n <int>\n"
-                                 "        default 1\n"
-                                 "\n[peers.<n>] In turn\n"
-                                 "  --peers.<n>.n <int>\n"
-                                 "        default 1\n"
-                                 "\n[server] Where it listens\n"
-                                 "        and how\n"
-                                 "  --server.port <int>\n"
-                                 "        default 80\n"
-                                 "  --server.tls.age <int>\n"
-                                 "        default 1\n"
-                                 "\n[zone] By name\n"
-                                 "  --zone.<name>.n <int>\n"
-                                 "        default 1\n";
+/* The tables of a list or a map have a contract only where CF_WITH_MEMBERS is on. */
+#if CF_WITH_MEMBERS
+#define PEERS_USAGE "\n[peers.<n>] In turn\n  --peers.<n>.n <int>\n        default 1\n"
+#define ZONE_USAGE "\n[zone] By name\n  --zone.<name>.n <int>\n        default 1\n"
+#else
+#define PEERS_USAGE ""
+#define ZONE_USAGE ""
+#endif
+
+static const char k_sections[] =
+    "Usage: tool [options]\n"
+    "\nOptions:\n"
+    "  --all <int>\n"
+    "        default 0\n"
+    "  --server-x.n <int>\n"
+    "        default 1\n" PEERS_USAGE "\n[server] Where it listens\n"
+    "        and how\n"
+    "  --server.port <int>\n"
+    "        default 80\n"
+    "  --server.tls.age <int>\n"
+    "        default 1\n" ZONE_USAGE;
 
 static void test_sections(void) {
     static char text[2048];
@@ -91,13 +96,17 @@ static void test_sections(void) {
 
         (void)cf_schema(c, NULL, schema, sizeof schema);
         has(schema, "\"x-hidden\": true", "a hidden key in the schema");
+#if CF_WITH_MEMBERS
         has(schema, "\"description\": \"In turn\"", "a list's tables");
+#endif
         (void)cf_builder_schema(b, schema, strlen(schema), "s.json");
         d = made(b);
         if (d != NULL) {
             (void)cf_usage(d, "tool", NULL, text, sizeof text);
             has(text, "\n[server] Where it listens\n        and how\n", "read back");
+#if CF_WITH_MEMBERS
             has(text, "\n[zone] By name\n", "a map's");
+#endif
             lacks(text, "dump", "still hidden");
             (void)cf_schema(d, NULL, again, sizeof again);
             check_text(again, schema, "there and back");
@@ -255,7 +264,9 @@ static void refused(const char* table, const char* text, const char* want) {
 static void test_refused(void) {
     refused("serve", "x", "'serve' is no table of a key and no command");
     refused("server.port", "x", "is no table of a key");
+#if CF_WITH_MEMBERS
     refused("peers", "x", "'peers' is a list of tables: the text is that of 'peers.*'");
+#endif
     refused("server", "", "is not empty");
     refused("server", NULL, "is not empty");
     refused("", "x", "has a name");
