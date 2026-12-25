@@ -3618,97 +3618,99 @@
 - struct pb_rec 87-92
 - pb_wrong 96-99
 - pb_cut 101-103
-- pb_varint 106-125
-- pb_fixed 127-140
-- pb_tag 142-158
-- pb_plain 161-194
-- pb_group 197-227
-- pb_next 230-237
-- pb_over 239-246
-- pb_same 248-251
-- pb_text 253-259
-- pb_named 263-275
-- struct pb_def 282-292
-- struct pb_ext 295-300
-- struct pb_level 304-309
-- typedef pb_scan 313
-- struct pb_walk 315-325
-- pb_hash_in 328-330
-- pb_meets 333-348
-- pb_define 357-402
-- pb_file 405-419
-- pb_index 423-486
-- cfi_protobuf_check 488-492
-- struct pb_field 498-509
-- struct pb_symbol 511-514
-- struct pb_type 516-523
-- struct pb_oneof 525-528
-- struct pb_item 535-540
-- struct pb_have 543-547
-- enum pb_state 549-563
-- struct pb_scan 565-608
-- pb_slots 612-631
-- pb_keep 633-644
-- pb_extend 646-661
-- pb_senseless 664-667
-- pb_called 670-695
-- pb_table 698-714
-- pb_names 717-733
-- pb_defined 736-748
-- pb_extended 752-772
-- pb_refer 775-797
-- pb_legacy 801-819
-- pb_typed 822-827
-- pb_field_of 830-900
-- pb_choices 903-918
-- pb_sorted 921-950
-- pb_apart 954-979
-- pb_option 982-993
-- pb_range 1000-1034
-- pb_opened 1038-1062
-- pb_open_to 1064-1078
-- pb_bracketed 1086-1107
-- pb_before 1110-1116
-- pb_bracket 1120-1137
-- pb_load_extensions 1140-1182
-- pb_load_message 1184-1264
-- pb_narrow 1267-1275
-- pb_symbol_of 1278-1315
-- pb_ranked 1318-1347
-- pb_load_enum 1349-1375
-- pb_load 1378-1394
-- pb_fail 1400-1402
-- pb_wire 1405-1412
-- pb_integer 1415-1454
-- pb_string 1457-1460
-- pb_enum 1463-1482
-- pb_boolean 1484-1490
-- pb_emit 1493-1541
-- pb_find 1549-1576
-- pb_message_kind 1578-1580
-- pb_fits 1584-1591
-- pb_has 1594-1625
-- pb_unknown 1627-1636
-- pb_join 1639-1672
-- pb_missing 1675-1686
-- pb_gather 1690-1728
-- pb_mute_scalar 1732-1741
-- pb_mute_begin 1743-1748
-- pb_mute_end 1750-1753
-- pb_mute 1756-1772
-- pb_push 1775-1796
-- pb_enter 1800-1814
-- pb_raw_key 1817-1833
-- struct pb_keyed 1836-1840
-- pb_key_order 1844-1851
-- pb_key_merge 1855-1887
-- pb_latest 1893-1934
-- pb_give 1937-1964
-- pb_element 1967-2007
-- pb_key 2010-2037
-- pb_entry 2041-2102
-- pb_step 2105-2140
-- cfi_protobuf_decode 2142-2182
+- pb_longer 106-125
+- pb_varint 128-135
+- pb_fixed 137-150
+- pb_tag 152-168
+- pb_plain 171-204
+- pb_group 207-237
+- pb_next 240-247
+- pb_over 249-256
+- pb_same 258-261
+- pb_text 263-269
+- pb_named 273-285
+- struct pb_def 292-301
+- struct pb_ext 304-309
+- struct pb_level 313-318
+- typedef pb_scan 322
+- struct pb_walk 324-334
+- pb_hash_in 337-339
+- pb_meets 342-357
+- pb_define 366-410
+- pb_file 413-427
+- pb_index 431-494
+- cfi_protobuf_check 496-500
+- struct pb_field 506-517
+- struct pb_symbol 519-522
+- struct pb_type 524-531
+- struct pb_oneof 533-536
+- struct pb_item 543-548
+- struct pb_have 551-555
+- enum pb_state 557-571
+- struct pb_scan 573-617
+- pb_slots 621-640
+- pb_keep 642-653
+- pb_extend 655-670
+- pb_senseless 673-676
+- pb_called 679-704
+- pb_table 707-723
+- pb_names 726-742
+- pb_defined 745-757
+- pb_extended 761-789
+- pb_refer 792-814
+- pb_legacy 818-836
+- pb_typed 839-844
+- pb_field_of 847-917
+- pb_choices 920-935
+- pb_sorted 938-967
+- pb_apart 971-996
+- pb_option 999-1010
+- pb_range 1017-1051
+- pb_opened 1055-1079
+- pb_open_to 1081-1095
+- pb_bracketed 1103-1124
+- pb_before 1127-1133
+- pb_bracket 1137-1154
+- pb_extends 1158-1175
+- pb_extension 1179-1191
+- pb_load_message 1193-1291
+- pb_narrow 1294-1302
+- pb_symbol_of 1305-1342
+- pb_ranked 1345-1374
+- pb_load_enum 1376-1402
+- pb_load 1405-1421
+- pb_fail 1427-1429
+- pb_wire 1432-1439
+- pb_integer 1442-1481
+- pb_string 1484-1487
+- pb_enum 1490-1509
+- pb_boolean 1511-1517
+- pb_emit 1520-1568
+- pb_find 1576-1603
+- pb_message_kind 1605-1607
+- pb_fits 1611-1618
+- pb_has 1621-1652
+- pb_unknown 1654-1663
+- pb_join 1666-1699
+- pb_missing 1702-1713
+- pb_gather 1717-1755
+- pb_mute_scalar 1759-1768
+- pb_mute_begin 1770-1775
+- pb_mute_end 1777-1780
+- pb_mute 1783-1799
+- pb_push 1802-1823
+- pb_enter 1827-1841
+- pb_raw_key 1844-1860
+- struct pb_keyed 1863-1867
+- pb_key_order 1871-1878
+- pb_key_merge 1882-1914
+- pb_latest 1920-1961
+- pb_give 1964-1991
+- pb_element 1994-2034
+- pb_key 2037-2064
+- pb_entry 2068-2129
+- pb_step 2132-2167
+- cfi_protobuf_decode 2169-2209
 `lib/serialize/src/schema_codec.c`
 - cfi_schema_bad 22-30
 - cfi_schema_extends 32-37
