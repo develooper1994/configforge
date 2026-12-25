@@ -335,49 +335,50 @@
 - #define CF_MAX_SOURCES 24
 `lib/config/include/configforge/cf_fields.h`
 - #define CONFIGFORGE_CF_FIELDS_H 67
-- enum cf_field_kind 82-105
-- struct cf_field 109-127
-- struct cf_field_rule 132-135
-- struct cf_field_table 139-143
-- #define CF_FIELDS_OF 148
-- #define CF_FIELD_NO_REAL_ 154
+- enum cf_field_kind 82-107
+- struct cf_field 111-129
+- struct cf_field_rule 134-137
+- struct cf_field_table 141-145
+- #define CF_FIELDS_OF 150
 - #define CF_FIELD_NO_REAL_ 156
-- #define CF_FIELD_TYPE_ 163
-- #define CF_FIELD_CHECK_ 164
-- #define CF_FIELD_WHOLE_ 166
-- #define CF_FIELD_SIGNED_ 169
-- #define CF_FIELD_UNSIGNED_ 172
-- #define CF_FIELD_FLOATING_ 175
-- #define CF_FIELD_ARRAY_ 179
-- #define CF_FIELD_WHOLE_ 184
-- #define CF_FIELD_SIGNED_ 185
-- #define CF_FIELD_UNSIGNED_ 186
-- #define CF_FIELD_FLOATING_ 187
-- #define CF_FIELD_ARRAY_ 188
-- #define CF_FIELD_WHOLE_OF_ 190
-- #define CF_FIELD_BOOL_WITH 197
-- #define CF_FIELD_INT_WITH 200
-- #define CF_FIELD_UINT_WITH 203
-- #define CF_FIELD_DURATION_WITH 206
-- #define CF_FIELD_BYTES_WITH 209
-- #define CF_FIELD_TEXT_WITH 212
-- #define CF_FIELD_CHOICE_WITH 215
-- #define CF_FIELD_REAL_WITH 219
-- #define CF_FIELD_REAL 222
-- #define CF_FIELD_BOOL 226
-- #define CF_FIELD_INT 227
-- #define CF_FIELD_UINT 229
-- #define CF_FIELD_DURATION 231
-- #define CF_FIELD_BYTES 233
-- #define CF_FIELD_TEXT 235
-- #define CF_FIELD_CHOICE 238
-- #define CF_FIELD_LIST 247
-- #define CF_FIELD_RULE 253
-- #define CF_FIELD_ENV 257
-- #define CF_FIELD_FORMAT 262
-- #define CF_FIELD_STEP 267
-- #define CF_FIELD_TABLES_WITH 275
-- #define CF_FIELD_TABLES 280
+- #define CF_FIELD_NO_REAL_ 158
+- #define CF_FIELD_TYPE_ 165
+- #define CF_FIELD_CHECK_ 166
+- #define CF_FIELD_WHOLE_ 168
+- #define CF_FIELD_SIGNED_ 171
+- #define CF_FIELD_UNSIGNED_ 174
+- #define CF_FIELD_FLOATING_ 177
+- #define CF_FIELD_ARRAY_ 181
+- #define CF_FIELD_WHOLE_ 186
+- #define CF_FIELD_SIGNED_ 187
+- #define CF_FIELD_UNSIGNED_ 188
+- #define CF_FIELD_FLOATING_ 189
+- #define CF_FIELD_ARRAY_ 190
+- #define CF_FIELD_WHOLE_OF_ 192
+- #define CF_FIELD_BOOL_WITH 199
+- #define CF_FIELD_INT_WITH 202
+- #define CF_FIELD_UINT_WITH 205
+- #define CF_FIELD_DURATION_WITH 208
+- #define CF_FIELD_BYTES_WITH 211
+- #define CF_FIELD_TEXT_WITH 214
+- #define CF_FIELD_CHOICE_WITH 217
+- #define CF_FIELD_REAL_WITH 221
+- #define CF_FIELD_REAL 224
+- #define CF_FIELD_BOOL 228
+- #define CF_FIELD_INT 229
+- #define CF_FIELD_UINT 231
+- #define CF_FIELD_DURATION 233
+- #define CF_FIELD_BYTES 235
+- #define CF_FIELD_TEXT 237
+- #define CF_FIELD_CHOICE 240
+- #define CF_FIELD_LIST 249
+- #define CF_FIELD_RULE 255
+- #define CF_FIELD_ENV 259
+- #define CF_FIELD_FORMAT 264
+- #define CF_FIELD_STEP 269
+- #define CF_FIELD_TABLES_WITH 282
+- #define CF_FIELD_TABLES 287
+- #define CF_FIELD_NAME 290
 `lib/config/include/configforge/cf_flatten.h`
 - #define CONFIGFORGE_CF_FLATTEN_H 16
 - #define CF_FLATTEN_MAX_DEPTH 31
@@ -1363,44 +1364,49 @@
 - cfi_errors_hand 33-40
 - cfi_errors_keep 42-53
 `lib/config/src/core/fields.c`
-- field_ends 31-48
-- field_signed 50-54
-- field_names 57-64
-- field_range 67-85
-- field_text 87-102
-- field_choice 104-121
-- field_real 124-136
-- field_def 140-198
-- fields_known 202-209
-- field_at 212-221
-- struct field_extra 224-235
-- field_more_list 237-260
-- field_more_rule 262-274
-- field_more_format 276-286
-- field_says_more 289-295
-- field_more 298-340
-- field_def_list 343-356
-- field_inside 359-363
-- field_in_table 366-388
-- field_tables 391-425
-- fields_refuse 428-435
-- fields_define_one 437-453
-- fields_define_tables 456-491
-- cf_fields_define 493-527
-- field_refused 531-541
-- field_put 545-558
-- field_get_text 561-596
-- field_get_real 599-623
-- field_get 628-660
-- field_too_many 664-679
-- field_key_long 681-684
-- field_get_list 688-717
-- field_get_one 720-726
-- field_get_element 729-750
-- field_get_tables 753-775
-- fields_get 778-807
-- cf_fields_read 809-821
-- cf_load 823-841
+- field_ends 33-50
+- field_signed 52-56
+- field_names 59-66
+- field_range 69-87
+- field_text 89-104
+- field_choice 106-123
+- field_real 126-138
+- field_def 142-201
+- fields_known 205-212
+- field_at 215-224
+- struct field_extra 227-239
+- field_more_list 241-264
+- field_more_rule 266-278
+- field_more_format 280-290
+- field_says_more 293-299
+- field_more 302-344
+- field_def_list 347-360
+- field_inside 363-367
+- field_on_top 370-377
+- field_is_map 380-384
+- field_map_over 387-391
+- field_in_table 394-416
+- field_tables 419-480
+- fields_refuse 483-490
+- fields_define_one 492-512
+- field_key 515-520
+- fields_define_tables 524-567
+- cf_fields_define 569-603
+- field_refused 607-617
+- field_put 621-634
+- field_get_text 637-672
+- field_get_real 675-699
+- field_get 704-736
+- field_too_many 740-755
+- field_key_long 757-760
+- field_get_list 764-793
+- field_get_one 796-802
+- field_get_element 806-837
+- field_get_map 840-881
+- field_get_tables 884-911
+- fields_get 914-944
+- cf_fields_read 946-958
+- cf_load 960-978
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41

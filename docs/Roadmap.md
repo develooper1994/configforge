@@ -1373,8 +1373,10 @@ pydantic-settings, Hydra, Spring Boot, SmallRye Config, .NET's configuration,
 node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the most
 useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
 
-* ⬜ **A map of structs in the program's own struct**, C, C++ and the
-  generators: after [Y-68](plan/Y-asked.md#y-68).
+* ✅ **A map of structs in the program's own struct**, C and C++
+  ([Y-69](plan/Y-asked.md#y-69)).
+* 🟩 **The same in Go, Python, Rust and .NET, and in what `gen` writes**
+  ([Y-70](plan/Y-asked.md#y-70)).
 * ⬜ **A struct read under a prefix**: one table of fields for `cache.a` and
   `cache.b` (Viper's `Sub`).
 * ⬜ **A part of a file as a source, and a source under a prefix**: `[tool.myapp]`

@@ -690,10 +690,8 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it (nowhere to hold it for a NULL builder).
 
 ```c
-CF_EXPERIMENTAL(2, 8) cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name);
+CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name);
 ```
-
-Experimental since 2.8: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_env_name` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1491).
 
@@ -3993,7 +3991,7 @@ D-277); a build without CF_WITH_MEMBERS refuses it.
 CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L823).
+Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L960).
 
 The struct from the command line, the environment and the defaults, the
 sources of cf_app; a key the table does not have is refused. For files and
@@ -4005,7 +4003,7 @@ with `err` set, otherwise.
 CF_API cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields, size_t count, size_t each);
 ```
 
-Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L493).
+Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L569).
 
 A definition for each field. CF_FALSE for an entry that contradicts itself -
 a range its member cannot hold, a default with no name - which
@@ -4016,7 +4014,7 @@ Guarantee: basic. The fields before the wrong one are defined.
 CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L809).
+Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L946).
 
 Each field from a configuration.
 Guarantee: strong. `out` is written only when every field was read; CF_FALSE,

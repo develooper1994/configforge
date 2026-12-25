@@ -2,8 +2,8 @@
 
 What ConfigForge does for a program and for the people who run it, one line a
 feature. The number in brackets is the version that brought it, where the
-[CHANGELOG](../CHANGELOG.md) says so. **2.8** marks what is only in 2.8.0, which
-is not released yet. Many features are build options, and some are off by
+[CHANGELOG](../CHANGELOG.md) says so. **2.8** and **2.9** mark what is
+only in those versions, which are not released yet. Many features are build options, and some are off by
 default: the [Guide](Guide.md#12-small-targets) and the README's "Leaving parts
 out" say which.
 
@@ -64,6 +64,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - Keys checked at compile time in C11, C++ and Rust ([Guide](Guide.md#in-c11-and-later), 1.4 to 1.5)
 - The program's own struct filled in one call, in C, C++, Python, Rust, Go and .NET ([Guide](Guide.md#2-the-first-program), 2.5)
 - In that struct, lists, lists of structs and a check of its own, in C (**2.8**)
+- In that struct, tables whose names the user picks, in C and C++ (**2.9**) ([Guide](Guide.md#tables-whose-names-the-user-picks))
 - Which keys the program reads ([Guide](Guide.md#which-keys-the-program-reads), 1.1); reads the contract does not have (2.1)
 - Where a value was set, for a program's own refusal of it (`cf_where`, 2.5)
 - `--help` written from the contract (`cf_usage`, 1.8)

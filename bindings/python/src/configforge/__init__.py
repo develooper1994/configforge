@@ -90,7 +90,7 @@ __all__ = [
     "version",
 ]
 
-__version__ = "2.8.0"
+__version__ = "2.9.0"
 
 
 def version() -> str:

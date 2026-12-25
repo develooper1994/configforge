@@ -100,8 +100,10 @@ typedef enum cf_field_kind {
                                before                                     */
     CF_FIELD_KIND_FORMAT,   /* (2.8) the field before is a text of the format
                                `dflt`, a cf_text_format                   */
-    CF_FIELD_KIND_STEP      /* (2.8) and a whole number that is a multiple of
+    CF_FIELD_KIND_STEP,     /* (2.8) and a whole number that is a multiple of
                                `dflt`                                     */
+    CF_FIELD_KIND_NAME      /* (2.9) in the table of a map's structs, an array
+                               of char: the name the user gave             */
 } cf_field_kind;
 
 /* One key and the member it fills; made by the macros below, whose order of
@@ -271,7 +273,12 @@ typedef struct cf_field_table {
    `key`; `table` is a cf_field_table that is a constant. An element has its
    fields' defaults and what they require. More than fit are refused; with no
    source the list is empty, and CF_REQUIRED, the one flag it may have, asks for
-   one that is set. An element's table has no list of structs in it. */
+   one that is set. An element's table has no list of structs in it.
+   With a key that ends in a name of the user's, "server.<name>" (2.9, D-290), the
+   structs are the tables of a map, in the order of their names, and `table` has
+   one CF_FIELD_NAME. A field of the key "" is then the value of the name itself,
+   "labels.<name>": it is the table's one field beside the name, and its default is
+   not looked at. A map has no flags. */
 #define CF_FIELD_TABLES_WITH(S, m, n, key, table, flags, about)                        \
     { (key), CF_FIELD_KIND_TABLES, offsetof(S, n), CF_FIELD_UNSIGNED_(S, n), (flags),  \
       (about), (cf_i64)offsetof(S, m), (cf_i64)sizeof(((S*)0)->m[0]),                  \
@@ -279,6 +286,10 @@ typedef struct cf_field_table {
       (const char*)&(table).fields, NULL CF_FIELD_NO_REAL_ }
 #define CF_FIELD_TABLES(S, m, n, key, table)                                           \
     CF_FIELD_TABLES_WITH(S, m, n, key, table, 0u, NULL)
+/* In the table of a map's structs, the array of char that takes the name. */
+#define CF_FIELD_NAME(S, m)                                                            \
+    { NULL, CF_FIELD_KIND_NAME, offsetof(S, m), CF_FIELD_ARRAY_(S, m), 0u, NULL, 0, 0, \
+      0, NULL, NULL CF_FIELD_NO_REAL_ }
 /* NOLINTEND(bugprone-macro-parentheses) */
 /* clang-format on */
 

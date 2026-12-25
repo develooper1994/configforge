@@ -925,7 +925,30 @@ definition stands beside the names, as `server.default.port` would, since a user
 pick that name. A list may be in such a table and a map in a list's,
 `upstream.*.limit.<user>.max`, and `labels.<name>` is a value of each name.
 
-The program asks for the names:
+A struct of the program's own takes them in one call (2.9, D-291). In C a field of
+the element is its name; in C++ the map's key is:
+
+```c
+static const cf_field server_fields[] = {
+    CF_FIELD_NAME(server, name),                       /* char name[32] */
+    CF_FIELD_TEXT_WITH(server, host, "host", NULL, CF_REQUIRED, NULL),
+    CF_FIELD_UINT(server, port, "port", 80, 1, 65535)};
+static const cf_field_table server_table = {CF_FIELDS_OF(server_fields)};
+
+CF_FIELD_TABLES(settings, servers, count, "server.<name>", server_table),
+```
+
+```cpp
+struct Settings {
+    std::map<std::string, Server>      server;   /* [server.alpha] */
+    std::map<std::string, std::string> labels;   /* labels = {team = "x"} */
+};
+CF_FIELDS(Settings, (server), (labels))
+```
+
+For `labels.<name>` in C the element has the name and one field of the key `""`.
+
+Elsewhere the program asks for the names:
 
 ```c
 cf_iter it;
@@ -3213,7 +3236,9 @@ float or a double, a `std::string`, an enumeration with `CF_ENUM`, a
 `std::chrono::duration`, a type made from a `std::string` as
 `std::filesystem::path` is - what its constructor throws is the refusal,
 with the file and the line - or a `std::vector` or `std::optional` of one,
-or a `std::vector` of a struct, which is a list of tables.
+or a `std::vector` of a struct, which is a list of tables. A `std::map` or
+`std::unordered_map` from `std::string`, of a struct or of a value, has the
+names that the user picks (2.9).
 
 `load` throws `cf::Refused`, which is a `cf::Error` and a
 `std::exception`. `cf::try_load(s, err, "myapp", argc, argv)` is false

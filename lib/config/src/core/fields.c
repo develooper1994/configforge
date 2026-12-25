@@ -10,6 +10,8 @@
  * gathers them, and says what is wrong with them, for both functions. A list of
  * structs (Y-58, D-277) is defined under "<key>.*." and read under "<key>.<i>.",
  * by the same steps; it has no other list of structs in it, so nothing recurses.
+ * A map of structs (Y-69, D-291) is the same with the names that there are, and
+ * each struct gets its own.
  */
 
 #include "configforge/cf_fields.h"
@@ -189,7 +191,8 @@ static const char* field_def(const cf_field* f, cf_def* d) {
     case CF_FIELD_KIND_ENV:
     case CF_FIELD_KIND_FORMAT:
     case CF_FIELD_KIND_STEP:
-    case CF_FIELD_KIND_TABLES: /* nor this: it is no one definition */
+    case CF_FIELD_KIND_TABLES: /* nor these: they are no one definition */
+    case CF_FIELD_KIND_NAME:
     default:
         why = field_range(f, d);
         break;
@@ -228,9 +231,10 @@ typedef struct field_extra {
     cf_text_format       format;
     cf_i64               step;
     cf_bool              is_list;
-    size_t               array; /* the array's offset            */
-    size_t               holds; /* and how many elements it has  */
-    size_t               count; /* the offset of its count       */
+    cf_bool              is_value; /* of a map's name: no default */
+    size_t               array;    /* the array's offset            */
+    size_t               holds;    /* and how many elements it has  */
+    size_t               count;    /* the offset of its count       */
     size_t               count_size;
 } field_extra;
 
@@ -318,7 +322,7 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
         if (field_says_more(kind) == CF_FALSE) {
             break;
         }
-        if (f->kind == CF_FIELD_KIND_TABLES) {
+        if ((f->kind == CF_FIELD_KIND_TABLES) || (f->kind == CF_FIELD_KIND_NAME)) {
             return "an entry that says more of a field, and no field before it";
         }
         e = field_at(fields, m->next, each);
@@ -362,6 +366,30 @@ static cf_bool field_inside(size_t offset, size_t size, size_t n, size_t whole) 
                : CF_FALSE;
 }
 
+/* The field at `i` of a struct that is in no list and no map. */
+static const char* field_on_top(const cf_field* fields, size_t count, size_t each,
+                                size_t i, cf_field* f, field_extra* m) {
+    const char* const why = field_more(fields, count, each, i, f, m);
+
+    return ((why == NULL) && (f->kind == CF_FIELD_KIND_NAME))
+               ? "a CF_FIELD_NAME outside the table of a map"
+               : why;
+}
+
+/* Whether the structs are a map's, "server.<name>", and not a list's. */
+static cf_bool field_is_map(const cf_field* f) {
+    const size_t n = (f->key != NULL) ? strlen(f->key) : 0u;
+
+    return ((n != 0u) && (f->key[n - 1u] == '>')) ? CF_TRUE : CF_FALSE;
+}
+
+/* The bytes of a map's key before its names: "server" of "server.<name>". */
+static size_t field_map_over(const cf_field* f) {
+    const char* const at = strrchr(f->key, '<');
+
+    return ((at != NULL) && (at != f->key)) ? ((size_t)(at - f->key) - 1u) : 0u;
+}
+
 /* One entry of an element's table: NULL, or why it is none. */
 static const char* field_in_table(const cf_field_table* t, size_t i, size_t whole,
                                   cf_field* f, field_extra* m) {
@@ -372,7 +400,7 @@ static const char* field_in_table(const cf_field_table* t, size_t i, size_t whol
     }
     if (f->kind == CF_FIELD_KIND_TABLES) {
         why = "a list of structs inside another";
-    } else if (f->key == NULL) {
+    } else if ((f->key == NULL) && (f->kind != CF_FIELD_KIND_NAME)) {
         why = "a field of its table has no key";
     } else if (m->envs != 0u) {
         why = "a field of its table names a variable, which gives one element only";
@@ -389,11 +417,15 @@ static const char* field_in_table(const cf_field_table* t, size_t i, size_t whol
 
 /* The table of a list of structs, every entry looked at: NULL, or why not. */
 static const char* field_tables(const cf_field* f, cf_field_table* t) {
-    const void* const at  = f->text;
-    const char*       why = NULL;
-    cf_i64            lo  = 0;
-    cf_i64            hi  = 0;
-    size_t            i   = 0;
+    const void* const at     = f->text;
+    const char*       why    = NULL;
+    cf_i64            lo     = 0;
+    cf_i64            hi     = 0;
+    size_t            i      = 0;
+    size_t            names  = 0;
+    size_t            values = 0; /* of the names themselves */
+    size_t            others = 0;
+    const cf_bool     map    = field_is_map(f);
 
     (void)memset(t, 0, sizeof *t);
     if (at != NULL) {
@@ -403,6 +435,8 @@ static const char* field_tables(const cf_field* f, cf_field_table* t) {
         why = "it has no key";
     } else if ((f->flags & ~(unsigned)CF_REQUIRED) != 0u) {
         why = "a list of structs has no flag but CF_REQUIRED";
+    } else if ((map != CF_FALSE) && (f->flags != 0u)) {
+        why = "a map of structs has no flags";
     } else if (t->count == 0u) {
         why = "its table has no fields";
     } else if (!fields_known(t->fields, t->count, t->each)) {
@@ -420,6 +454,27 @@ static const char* field_tables(const cf_field* f, cf_field_table* t) {
 
         why = field_in_table(t, i, (size_t)f->min, &in, &m);
         i   = m.next;
+        if (in.kind == CF_FIELD_KIND_NAME) {
+            ++names;
+        } else if ((in.key != NULL) && (in.key[0] == '\0')) {
+            ++values;
+        } else {
+            ++others;
+        }
+    }
+    if (why != NULL) {
+        return why;
+    }
+    if (names != ((map != CF_FALSE) ? 1u : 0u)) {
+        why = (map != CF_FALSE) ? "the table of a map has one CF_FIELD_NAME"
+                                : "a CF_FIELD_NAME in the table of a list";
+    } else if ((values != 0u) &&
+               ((map == CF_FALSE) || (values != 1u) || (others != 0u))) {
+        why = "the key \"\" is that of a map's names, and no other field is beside it";
+    } else if ((values + others) == 0u) {
+        why = "its table has no fields but the name";
+    } else {
+        /* a table */
     }
     return why;
 }
@@ -447,14 +502,29 @@ static cf_bool fields_define_one(cf_builder* b, const cf_field* f,
         d.check      = m->rule->check;
         d.check_user = m->rule->user;
     }
+    if (m->is_value != CF_FALSE) { /* no name is known that lacks it */
+        d.has_default = CF_FALSE;
+        (void)memset(&d.default_value, 0, sizeof d.default_value);
+    }
     d.format = m->format;
     d.step   = m->step;
     return cf_builder_define(b, &d);
 }
 
-/* "<key>.count", and each entry of the table under "<key>.*.". */
+/* The key of a field in one struct: that of the struct, and its own in it. */
+static cf_bool field_key(char* key, size_t cap, const char* one, const cf_field* in) {
+    return (cf_fmt(key, cap, "%s%s%s", one, (in->key[0] != '\0') ? "." : "", in->key) <
+            cap)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* "<key>.count", and each entry of the table under "<key>.*."; a map has no
+   length, and its key has the names in it. */
 static cf_bool fields_define_tables(cf_builder* b, const cf_field* f) {
     char           key[CF_KEY_MAX];
+    char           one[CF_KEY_MAX];
+    const cf_bool  map = field_is_map(f);
     cf_field_table t;
     field_extra    m;
     cf_field       in  = *f;
@@ -470,22 +540,28 @@ static cf_bool fields_define_tables(cf_builder* b, const cf_field* f) {
     in.kind = CF_FIELD_KIND_UINT;
     in.dflt = 0;
     in.min  = 0;
-    if (cf_fmt(key, sizeof key, "%s.count", f->key) >= sizeof key) {
+    if ((cf_fmt(key, sizeof key, "%s.count", f->key) >= sizeof key) ||
+        (cf_fmt(one, sizeof one, "%s%s", f->key, (map != CF_FALSE) ? "" : ".*") >=
+         sizeof one)) {
         return fields_refuse(b, f->key, "its key is too long");
     }
-    if (!fields_define_one(b, &in, &m)) {
+    if ((map == CF_FALSE) && !fields_define_one(b, &in, &m)) {
         return CF_FALSE;
     }
     while (i < t.count) {
         (void)field_in_table(&t, i, (size_t)f->min, &in, &m);
-        if (cf_fmt(key, sizeof key, "%s.*.%s", f->key, in.key) >= sizeof key) {
+        i = m.next;
+        if (in.kind == CF_FIELD_KIND_NAME) {
+            continue;
+        }
+        if (!field_key(key, sizeof key, one, &in)) {
             return fields_refuse(b, f->key, "a key of its table is too long");
         }
-        in.key = key;
+        m.is_value = (in.key[0] == '\0') ? CF_TRUE : CF_FALSE;
+        in.key     = key;
         if (!fields_define_one(b, &in, &m)) {
             return CF_FALSE;
         }
-        i = m.next;
     }
     return CF_TRUE;
 }
@@ -505,7 +581,7 @@ cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count,
     while ((ok != CF_FALSE) && (i < count)) {
         cf_field    f;
         field_extra m;
-        const char* why = field_more(fields, count, each, i, &f, &m);
+        const char* why = field_on_top(fields, count, each, i, &f, &m);
 
         if (why != NULL) {
             ok = fields_refuse(b, f.key, why);
@@ -725,10 +801,11 @@ static cf_bool field_get_one(const cf_config* c, const cf_field* f,
     return field_get(c, f, err, (out != NULL) ? &out[f->offset] : NULL);
 }
 
-/* The struct `out`, or, with NULL, whether it fits, from element `at` of `f`. */
+/* The struct `out`, or, with NULL, whether it fits, from the table `one` of `f`;
+   of a map, `name` of `n` bytes is its name. */
 static cf_bool field_get_element(const cf_config* c, const cf_field* f,
-                                 const cf_field_table* t, size_t at, cf_error* err,
-                                 char* out) {
+                                 const cf_field_table* t, const char* one,
+                                 const char* name, size_t n, cf_error* err, char* out) {
     char   key[CF_KEY_MAX];
     size_t i = 0;
 
@@ -737,14 +814,68 @@ static cf_bool field_get_element(const cf_config* c, const cf_field* f,
         field_extra m;
 
         (void)field_in_table(t, i, (size_t)f->min, &in, &m);
-        if (cf_fmt(key, sizeof key, "%s.%zu.%s", f->key, at, in.key) >= sizeof key) {
+        i = m.next;
+        if (in.kind == CF_FIELD_KIND_NAME) {
+            if (n >= in.size) {
+                in.key = one;
+                return field_refused(c, &in, err, "the name is longer than its member");
+            }
+            if (out != NULL) { /* all of which is 0 */
+                (void)memcpy(&out[in.offset], name, n);
+            }
+            continue;
+        }
+        if (!field_key(key, sizeof key, one, &in)) {
             return field_key_long(f->key, err);
         }
         in.key = key;
         if (!field_get_one(c, &in, &m, err, out)) {
             return CF_FALSE;
         }
-        i = m.next;
+    }
+    return CF_TRUE;
+}
+
+/* The tables of a map, in the order of their names, as field_get_list. */
+static cf_bool field_get_map(const cf_config* c, const cf_field* f,
+                             const cf_field_table* t, cf_error* err, char* out) {
+    char         key[CF_KEY_MAX];
+    const size_t over  = field_map_over(f);
+    const size_t array = (size_t)f->dflt;
+    const size_t size  = (size_t)f->min;
+    const size_t holds = (size_t)f->max;
+    size_t       n     = 0;
+    cf_iter      it;
+
+    if (cf_fmt(key, sizeof key, "%S", f->key, over) >= sizeof key) {
+        return field_key_long(f->key, err);
+    }
+    if (out != NULL) {
+        (void)memset(&out[array], 0, holds * size);
+    }
+    (void)cf_iter_children(&it, c, key);
+    while (cf_iter_next(&it)) {
+        char one[CF_KEY_MAX];
+
+        if (cf_fmt(one, sizeof one, "%s.%S", key, it.name, it.namelen) >= sizeof one) {
+            return field_key_long(f->key, err);
+        }
+        if (n >= holds) {
+            const char* const place = cf_where(c, it.key);
+
+            return cf_error_set(
+                err, CF_E_CONVERT, one, place,
+                "%s%s%s: there are more names than its member holds, which is %zu",
+                (place != NULL) ? place : "", (place != NULL) ? ": " : "", one, holds);
+        }
+        if (!field_get_element(c, f, t, one, it.name, it.namelen, err,
+                               (out != NULL) ? &out[array + (n * size)] : NULL)) {
+            return CF_FALSE;
+        }
+        ++n;
+    }
+    if (out != NULL) {
+        field_put(&out[f->offset], f->size, (cf_i64)n);
     }
     return CF_TRUE;
 }
@@ -766,7 +897,12 @@ static cf_bool field_get_tables(const cf_config* c, const cf_field* f,
         field_put(&out[f->offset], f->size, (cf_i64)n);
     }
     for (i = 0; i < n; ++i) {
-        if (!field_get_element(c, f, t, i, err,
+        char one[CF_KEY_MAX];
+
+        if (cf_array_key(one, sizeof one, f->key, i) >= sizeof one) {
+            return field_key_long(f->key, err);
+        }
+        if (!field_get_element(c, f, t, one, NULL, 0u, err,
                                (out != NULL) ? &out[array + (i * size)] : NULL)) {
             return CF_FALSE;
         }
@@ -784,7 +920,7 @@ static cf_bool fields_get(const cf_config* c, const cf_field* fields, size_t cou
         field_extra    m;
         cf_field_table t;
         cf_bool        ok;
-        const char*    why = field_more(fields, count, each, i, &f, &m);
+        const char*    why = field_on_top(fields, count, each, i, &f, &m);
 
         if ((why == NULL) && (f.kind == CF_FIELD_KIND_TABLES)) {
             why = field_tables(&f, &t);
@@ -794,7 +930,8 @@ static cf_bool fields_get(const cf_config* c, const cf_field* fields, size_t cou
                                 (f.key != NULL) ? f.key : "a field", why);
         }
         if (f.kind == CF_FIELD_KIND_TABLES) {
-            ok = field_get_tables(c, &f, &t, err, out);
+            ok = (field_is_map(&f) != CF_FALSE) ? field_get_map(c, &f, &t, err, out)
+                                                : field_get_tables(c, &f, &t, err, out);
         } else {
             ok = field_get_one(c, &f, &m, err, out);
         }

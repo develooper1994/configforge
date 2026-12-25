@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.9.0 — unreleased
+
+### Added
+
+- A map of structs in a program's own struct: `CF_FIELD_TABLES` with the key `server.<name>` and a `CF_FIELD_NAME` in C, and a `std::map` or `std::unordered_map` from `std::string` in C++, of a struct or of values (D-291)
+
 ## 2.8.0 — unreleased
 
 ### Added

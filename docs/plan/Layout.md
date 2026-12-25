@@ -13,8 +13,9 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
    These came out of a comparison with fifteen other libraries, feature by
    feature (2026-12-25). What it also found is the next version's.
-* 2.9.0, in this order: the ideas under "After 2.8.0" in `docs/Roadmap.md`,
-  each with a card when its turn comes, then
+* 2.9.0, in this order: Y-69 and Y-70, a map of structs in the program's own
+  struct, then the other ideas under "After 2.8.0" in `docs/Roadmap.md`, each
+  with a card when its turn comes, then
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.
 

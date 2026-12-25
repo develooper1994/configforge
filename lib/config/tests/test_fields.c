@@ -1047,6 +1047,156 @@ static void test_tables_definitions(void) {
     no_table(t, 1, "says more of a field, and no field before it");
 }
 
+/* The tables of a map (Y-69): each struct has the name that the user gave. */
+typedef struct site {
+    char     name[8];
+    char     host[16];
+    unsigned port;
+    char     tags[2][8];
+    unsigned tags_count;
+} site;
+
+typedef struct label {
+    char name[8];
+    int  value;
+} label;
+
+typedef struct sites {
+    site     at[3];
+    unsigned at_count;
+    label    labels[2];
+    unsigned labels_count;
+    int      last;
+} sites;
+
+static const cf_field site_fields[] = {
+    CF_FIELD_TEXT_WITH(site, host, "host", NULL, CF_REQUIRED, "Where it is"),
+    CF_FIELD_NAME(site, name),
+    CF_FIELD_UINT(site, port, "port", 80, 1, 65535),
+    CF_FIELD_RULE(site, even),
+    CF_FIELD_TEXT(site, tags[0], "opt.tags", NULL),
+    CF_FIELD_LIST(site, tags, tags_count)};
+static const cf_field_table site_table     = {CF_FIELDS_OF(site_fields)};
+static const cf_field       label_fields[] = {CF_FIELD_NAME(label, name),
+                                              CF_FIELD_INT(label, value, "", 9, 0, 99)};
+static const cf_field_table label_table    = {CF_FIELDS_OF(label_fields)};
+
+#if CF_WITH_MEMBERS
+static const cf_field sites_fields[] = {
+    CF_FIELD_TABLES(sites, at, at_count, "srv.<site>", site_table),
+    CF_FIELD_TABLES(sites, labels, labels_count, "labels.<name>", label_table),
+    CF_FIELD_INT(sites, last, "last", 7, 0, 0)};
+
+static void test_maps(void) {
+    static const cf_pair pairs[] = {
+        {"srv.beta.host", "b"},       {"srv.alpha.host", "a"},
+        {"srv.alpha.port", "8080"},   {"srv.beta.opt.tags.count", "1"},
+        {"srv.beta.opt.tags.0", "x"}, {"labels.two", "2"},
+        {"labels.one", "1"}};
+    sites    s;
+    cf_error err = CF_ERROR_INIT;
+
+    memset(&s, 0x5a, sizeof s);
+    check(from(CF_FIELDS_OF(sites_fields), pairs, 7, &s, &err), err.message);
+    check(s.at_count == 2 && s.labels_count == 2 && s.last == 7,
+          "as many as there are");
+    check_text(s.at[0].name, "alpha", "in the order of the names");
+    check_text(s.at[0].host, "a", "with its own values");
+    check(s.at[0].port == 8080 && s.at[0].tags_count == 0, "and its own only");
+    check_text(s.at[1].name, "beta", "the second");
+    check(s.at[1].port == 80 && s.at[1].tags_count == 1, "a default, a list");
+    check_text(s.at[1].tags[0], "x", "in a map");
+    check(s.at[2].name[0] == '\0' && s.at[2].port == 0, "the rest is zero");
+    check_text(s.labels[0].name, "one", "a name");
+    check(s.labels[0].value == 1 && s.labels[1].value == 2, "and what is under it");
+
+    memset(&s, 0x5a, sizeof s);
+    check(from(CF_FIELDS_OF(sites_fields), NULL, 0, &s, &err), err.message);
+    check(s.at_count == 0 && s.labels_count == 0 && s.at[0].port == 0, "none at all");
+    cf_error_clear(&err);
+}
+
+static void maps_refused(const cf_pair* pairs, size_t n, const char* key,
+                         const char* says) {
+    sites    s;
+    sites    was;
+    cf_error err = CF_ERROR_INIT;
+
+    memset(&s, 0x5a, sizeof s);
+    was = s;
+    check(!from(CF_FIELDS_OF(sites_fields), pairs, n, &s, &err), key);
+    check_text(err.key, key, "names the key");
+    has(err.message, says, "says why");
+    check(memcmp(&s, &was, sizeof s) == 0, "the struct is as it was");
+    cf_error_clear(&err);
+}
+
+static void test_maps_refused(void) {
+    static const cf_pair none[]  = {{"srv.a.port", "2"}};
+    static const cf_pair nope[]  = {{"srv.a.host", "a"}, {"srv.a.nope", "2"}};
+    static const cf_pair text[]  = {{"srv", "a"}};
+    static const cf_pair range[] = {{"labels.a", "100"}};
+    static const cf_pair odd[]   = {{"srv.a.host", "a"}, {"srv.a.port", "3"}};
+    static const cf_pair many[]  = {
+        {"labels.a", "1"}, {"labels.b", "1"}, {"labels.c", "1"}};
+    static const cf_pair name[] = {{"srv.a.host", "a"}, {"srv.a2345678.host", "b"}};
+
+    maps_refused(none, 1, "srv.a.host", "required");
+    maps_refused(nope, 2, "srv.a.nope", "srv.a.nope");
+    maps_refused(text, 1, "srv", "srv");
+    maps_refused(range, 1, "labels.a", "0..99");
+    maps_refused(odd, 2, "srv.a.port", "is odd");
+    maps_refused(many, 3, "labels.c",
+                 "labels.c: there are more names than its member holds, which is 2");
+    maps_refused(name, 2, "srv.a2345678", "the name is longer than its member");
+}
+#endif
+
+static void test_maps_definitions(void) {
+    static const cf_field in_list[] = {
+        CF_FIELD_TABLES(sites, at, at_count, "k", site_table)};
+    static const cf_field unnamed[] = {
+        CF_FIELD_TABLES(routes, spare, spare_count, "k.<name>", upstream_table)};
+    static const cf_field flags[]  = {CF_FIELD_TABLES_WITH(
+        sites, at, at_count, "k.<name>", site_table, CF_REQUIRED, NULL)};
+    static const cf_field rule[]   = {CF_FIELD_NAME(label, name),
+                                      CF_FIELD_RULE(label, even),
+                                      CF_FIELD_INT(label, value, "v", 1, 0, 9)};
+    static const cf_field beside[] = {CF_FIELD_NAME(label, name),
+                                      CF_FIELD_INT(label, value, "", 1, 0, 9),
+                                      CF_FIELD_INT(label, value, "v", 1, 0, 9)};
+    static const cf_field twice[]  = {CF_FIELD_NAME(label, name),
+                                      CF_FIELD_NAME(label, name),
+                                      CF_FIELD_INT(label, value, "v", 1, 0, 9)};
+    static const cf_field value[]  = {CF_FIELD_INT(label, value, "", 1, 0, 9)};
+    static const cf_field alone[]  = {CF_FIELD_NAME(label, name)};
+    cf_field              t[1];
+    cf_field_table        table;
+
+    no_table(in_list, 1, "a CF_FIELD_NAME in the table of a list");
+    no_table(unnamed, 1, "the table of a map has one CF_FIELD_NAME");
+    no_table(flags, 1, "a map of structs has no flags");
+    no_table(alone, 1, "a field: a CF_FIELD_NAME outside the table of a map");
+    memcpy(t, &in_list[0], sizeof t);
+    t[0].key     = "k.<name>";
+    t[0].min     = (cf_i64)sizeof(label);
+    t[0].text    = (const char*)&table.fields;
+    table.each   = sizeof(cf_field);
+    table.fields = rule;
+    table.count  = 3;
+    no_table(t, 1, "says more of a field, and no field before it");
+    table.fields = beside;
+    no_table(t, 1, "no other field is beside it");
+    table.fields = twice;
+    no_table(t, 1, "the table of a map has one CF_FIELD_NAME");
+    table.fields = alone;
+    table.count  = 1;
+    no_table(t, 1, "its table has no fields but the name");
+    t[0].key     = "k";
+    table.fields = value;
+    no_table(t, 1, "is that of a map's names");
+}
+
 int main(void) {
     test_defaults();
     test_values();
@@ -1070,5 +1220,10 @@ int main(void) {
     test_tables_other();
 #endif
     test_tables_definitions();
+    test_maps_definitions();
+#if CF_WITH_MEMBERS
+    test_maps();
+    test_maps_refused();
+#endif
     return cf_test_done();
 }

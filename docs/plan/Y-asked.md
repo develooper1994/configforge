@@ -80,3 +80,47 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_members`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a contract with neither a list's tables nor a map takes more instructions than before.
 * **docs**: `docs/decisions/D-290.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-69"></a>
+## Y-69 - A map of structs in a program's own struct, C and C++
+
+* **id**: Y-69
+* **goal**: `[server.alpha]` and `[server.beta]` fill an array of structs in C, each with its name, and a `std::map` in C++.
+* **why**: D-290 holds such tables to a contract, but a program still walks them key by key. pydantic, serde, glaze and Viper fill a map of structs.
+* **needs**: Y-68
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-291. In C the entry is the list's, with a key that ends in `<name>`; a `CF_FIELD_NAME` in its table takes the name. A field of the key `""` is the value of `labels.<name>`.
+  * More names than the array holds, and a name longer than its member, are refused with their place.
+  * In C++ a map from `std::string`, of a struct or of values, known by its member types.
+  * Go, Python, Rust, .NET and what `gen` writes are Y-70.
+* **files**: `lib/config/include/configforge/cf_fields.h`, `lib/config/src/core/fields.c`, `lib/cxx/include/configforge/configforge.hpp`, `lib/config/tests/test_fields.c`, `lib/cxx/tests/test_wrapper_load.cpp`; last the pages.
+* **steps**:
+  1. Tests: two names, a default, a list in one, none, a missing member, an unknown one, too many, a name too long, each contradiction in a table.
+  2. The reading, in both languages. The pages.
+* **accept**: `unit.test_fields`, `unit.test_wrapper_load_cxx11`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a struct without a map takes more instructions than before.
+* **docs**: `docs/decisions/D-291.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-70"></a>
+## Y-70 - Maps of structs in the other languages, and in what `gen` writes
+
+* **id**: Y-70
+* **goal**: `map[string]Server`, `dict[str, Server]`, `BTreeMap<String, Server>`, `Dictionary<string, Server>`, and `gen` writes such a member where it writes a comment today.
+* **why**: D-290's names are defined by every binding and read by key only; the lists have it since D-270 and D-278.
+* **needs**: Y-69
+* **size**: large
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * The language's own map, whose values are a struct or a value. Empty when no source has a name, without being told so.
+  * Refused as a list's struct is: a default that is not empty, a struct inside itself.
+* **files**: `bindings/go/`, `bindings/python/`, `bindings/rust/`, `bindings/dotnet/`, `tools/gen/contract.c`, `tools/gen/cgen.c`; last the pages.
+* **steps**:
+  1. Each binding, with its tests, one after the other.
+  2. `gen` for C++, Rust and Python, then for C's built-in values. The pages.
+* **accept**: the bindings' tests, `gen.contract`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a binding would have to parse keys by itself; the library gives it the names.
+* **docs**: `docs/decisions/D-291.md`; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.

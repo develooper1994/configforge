@@ -1944,6 +1944,11 @@ inline LiveReader Live::reader() {
  *
  *     (servers, cf::in(1, 8))      (mirrors, cf::own)
  *
+ * A std::map or std::unordered_map from std::string is a map whose names the
+ * user picks, [server.alpha] and [server.beta]: of a struct with a CF_FIELDS,
+ * or of values, `labels = {a = "x"}`. It takes cf::own, which is empty, and
+ * cf::key; one of values also cf::in, cf::doc and what else a value takes.
+ *
  * A value is refused by the contract, before the struct is read, with the
  * file and the line it is in; an integer has at least its type's range.
  *
@@ -2733,34 +2738,44 @@ struct single<T, typename std::enable_if<
     }
 };
 
-/* What is around the type a member has: nothing, a std::optional or a
-   std::vector. */
-enum { PLAIN = 0, OPTIONAL = 1, LIST = 2 };
+/* What is around the type a member has: nothing, a std::optional, a std::vector,
+   or a map from std::string, known by its members so that <map> is the
+   program's to include. */
+enum { PLAIN = 0, OPTIONAL = 1, LIST = 2, MAP = 3 };
 
-template <typename M> struct shape {
+template <typename M, typename = void> struct shape {
     typedef M            item;
     static constexpr int kind = PLAIN;
 };
-template <typename T, typename A> struct shape<std::vector<T, A>> {
+template <typename M>
+struct shape<M, typename std::enable_if<
+                    std::is_same<typename M::key_type, std::string>::value &&
+                    !std::is_same<typename M::mapped_type, void>::value>::type> {
+    typedef typename M::mapped_type item;
+    static constexpr int            kind = MAP;
+};
+template <typename T, typename A> struct shape<std::vector<T, A>, void> {
     typedef T            item;
     static constexpr int kind = LIST;
 };
 #if CF_CPP17
-template <typename T> struct shape<std::optional<T>> {
+template <typename T> struct shape<std::optional<T>, void> {
     typedef T            item;
     static constexpr int kind = OPTIONAL;
 };
 #endif
 template <int K> struct kind_is {};
 
-/* What a member is to the contract: a value or some, a section, or a list of
-   tables. */
-enum { VALUE = 0, SECTION = 1, TABLES = 2 };
+/* What a member is to the contract: a value or some, a section, a list of
+   tables, or a map of them. */
+enum { VALUE = 0, SECTION = 1, TABLES = 2, NAMED = 3 };
 template <typename M>
 struct level_of
     : kind_is<has_fields<M>::value ? SECTION
               : (shape<M>::kind == LIST && has_fields<typename shape<M>::item>::value)
                   ? TABLES
+              : (shape<M>::kind == MAP && has_fields<typename shape<M>::item>::value)
+                  ? NAMED
                   : VALUE> {};
 
 /* What CF_FIELDS says of one member. */
@@ -2860,6 +2875,10 @@ template <typename M> struct spec {
         }
     }
     template <typename A> void first(const A& a, std::false_type) {
+        if (shape<M>::kind == MAP) {
+            why = "a map has no default but cf::own, which is empty";
+            return;
+        }
         has = true;
         store(a);
     }
@@ -2880,6 +2899,12 @@ template <typename M> struct spec {
         has = true;
         for (const T i : m) {
             store(i);
+        }
+    }
+    void store_own(const M& m, kind_is<MAP>) {
+        has = true;
+        if (!m.empty()) {
+            why = "the default of a map is an empty one";
         }
     }
     template <typename A> void end(const A& a, bool hi, std::true_type) {
@@ -2925,6 +2950,11 @@ inline void refuse_definition(cf_builder* b, Error& err, const std::string& key,
     cf_builder_define(b, &d);
 }
 
+/* The names of a map in a definition's key. */
+inline const char* any_name() {
+    return ".<name>";
+}
+
 template <typename M>
 void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s) {
     typedef typename spec<M>::one one;
@@ -2932,17 +2962,19 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
     std::vector<cf_value>         values;
     cf_def                        d;
 
+    const std::string whole = (shape<M>::kind == MAP) ? key + any_name() : key;
+
     if (!s.why.empty()) {
         refuse_definition(b, err, key, s.why);
         return;
     }
-    cf_def_init(&d, one::type, key.c_str());
+    cf_def_init(&d, one::type, whole.c_str());
     d.flags       = s.bits;
     d.description = s.about;
     d.unit        = one::unit();
     d.format      = s.written;
     d.step        = s.stride;
-    if (!s.has && shape<M>::kind != OPTIONAL) {
+    if (!s.has && shape<M>::kind != OPTIONAL && shape<M>::kind != MAP) {
         d.flags |= CF_REQUIRED;
     }
     if (s.range.has) {
@@ -2970,13 +3002,13 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
         d.has_default        = s.has ? CF_TRUE : CF_FALSE;
         d.list_defaults      = values.empty() ? nullptr : values.data();
         d.list_default_count = values.size();
-    } else if (s.has) {
+    } else if (s.has && shape<M>::kind != MAP) {
         d.has_default   = CF_TRUE;
         d.default_value = values[0];
     }
     if (cf_builder_define(b, &d) != CF_FALSE) {
         for (const char* name : s.env) {
-            cf_builder_env_name(b, key.c_str(), name);
+            cf_builder_env_name(b, whole.c_str(), name);
         }
     }
 }
@@ -3112,14 +3144,10 @@ template <typename S> class definer {
     void put(const char* text, const M& m, kind_is<TABLES>, const A&... a) {
         typedef typename shape<M>::item T;
         const tables_spec<M>            s(m, a...);
-        const std::string               key = key_of(s.named, text);
-        const T                         one = T();
+        const std::string               key    = key_of(s.named, text);
+        const T                         one    = T();
+        const bool                      itself = inside(type_id<T>());
 
-        bool itself = false;
-
-        for (const chain* c = &within_; c != nullptr; c = c->up) {
-            itself = itself || c->id == type_id<T>();
-        }
         if (itself || !s.why.empty() || (s.bits & CF_SENSITIVE) != 0u) {
             refuse_definition(b_, err_, key,
                               itself           ? "a struct inside itself"
@@ -3133,14 +3161,45 @@ template <typename S> class definer {
         each_field<T>(in);
     }
 
+    template <typename M, typename... A>
+    void put(const char* text, const M& m, kind_is<NAMED>, const A&... a) {
+        typedef typename shape<M>::item T;
+        const tables_spec<M>            s(m, a...);
+        const std::string               key = key_of(s.named, text);
+        const T                         one = T();
+        std::string                     why = s.why;
+
+        if (inside(type_id<T>())) {
+            why = "a struct inside itself";
+        } else if (s.range.has || s.about != nullptr || s.bits != 0u) {
+            why = "a map of structs takes cf::own and cf::key, and nothing else";
+        }
+        if (!why.empty()) {
+            refuse_definition(b_, err_, key, why);
+            return;
+        }
+        definer<T> in(b_, err_, one, key + any_name() + ".", &within_);
+        each_field<T>(in);
+    }
+
+    bool inside(const void* id) const {
+        bool itself = false;
+        for (const chain* c = &within_; c != nullptr; c = c->up) {
+            itself = itself || c->id == id;
+        }
+        return itself;
+    }
+
     std::string key_of(const char* named, const char* text) {
         const std::string mine = prefix_ + member_name(text);
         if (named == nullptr) {
             return mine;
         }
-        if (prefix_.find(".*.") != std::string::npos) {
+        if (prefix_.find(".*.") != std::string::npos ||
+            prefix_.find('<') != std::string::npos) {
             refuse_definition(b_, err_, mine,
-                              "cf::key is a whole key, and a table in a list has none");
+                              "cf::key is a whole key, and a table in a list or a map "
+                              "has none");
         }
         return named;
     }
@@ -3294,6 +3353,37 @@ bool read_member(const cf_config* c, Error& err, const std::string& key, spec<M>
     return true;
 }
 
+/* Each name under `key`, in order; `each` is false to stop. */
+template <typename F>
+bool each_named(const cf_config* c, const std::string& key, const F& each) {
+    cf_iter it;
+
+    (void)cf_iter_children(&it, c, key.c_str());
+    while (cf_iter_next(&it) != CF_FALSE) {
+        if (!each(std::string(it.name, it.namelen))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template <typename M>
+bool read_member(const cf_config* c, Error& err, const std::string& key, spec<M>& s,
+                 M& out, kind_is<MAP>) {
+    out.clear();
+    return each_named(c, key, [&](const std::string& name) {
+        const std::string   at = key + "." + name;
+        typename spec<M>::T item{};
+        const int           r = read_one(c, err, at, s.bits, item);
+
+        if (r <= 0) {
+            return (r < 0) ? false : missing(err, at);
+        }
+        out.emplace(name, std::move(item));
+        return true;
+    });
+}
+
 template <typename S> class reader {
   public:
     reader(const cf_config* c, Error& err, const S& mine, S& out,
@@ -3343,6 +3433,21 @@ template <typename S> class reader {
             }
         }
         return true;
+    }
+    template <typename M, typename... A>
+    bool get(const char* text, const M& mine, M& out, kind_is<NAMED>, const A&... a) {
+        typedef typename shape<M>::item T;
+        const tables_spec<M>            s(mine, a...);
+        const std::string               key =
+            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
+        const T one = T();
+
+        out.clear();
+        return each_named(c_, key, [&](const std::string& name) {
+            reader<T> in(c_, err_, one, out[name], key + "." + name + ".");
+            each_field<T>(in);
+            return in.ok();
+        });
     }
     template <typename M, typename... A>
     bool get(const char* text, const M& mine, M& out, kind_is<VALUE>, const A&... a) {

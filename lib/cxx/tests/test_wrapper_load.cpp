@@ -12,8 +12,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #if CF_CPP17
 #include <filesystem>
@@ -452,6 +454,71 @@ static void test_tables() {
     refused<Full>({}, "each", "empty");
 }
 
+/* A map from std::string is one whose names the user picks (Y-69, D-291). */
+struct Fleet {
+    std::map<std::string, Upstream>      server;
+    std::unordered_map<std::string, int> labels;
+    std::map<std::string, std::string>   tokens;
+    std::map<std::string, Path>          far;
+};
+CF_FIELDS(Fleet, (server), (labels, cf::own, 1, 9), (tokens, cf::secret),
+          (far, cf::own, cf::key("a.far")))
+
+struct Knot {
+    std::map<std::string, Path> at;
+};
+CF_FIELDS(Knot, (at, cf::own, 1, 2))
+struct Filled {
+    std::map<std::string, int> given = {{"a", 1}};
+};
+CF_FIELDS(Filled, (given, cf::own))
+struct Valued {
+    std::map<std::string, int> given;
+};
+CF_FIELDS(Valued, (given, 3))
+
+struct Deep {
+    std::map<std::string, Whole> each;
+};
+CF_FIELDS(Deep, (each))
+
+static void test_maps() {
+    Fleet     f;
+    cf::Error err;
+
+    f.server["old"].host = "old";
+    check(from({{"server.beta.host", "b"},
+                {"server.alpha.host", "a"},
+                {"server.alpha.port", "9"},
+                {"server.alpha.path.0.name", "/"},
+                {"server.alpha.path.count", "1"},
+                {"labels.x", "3"},
+                {"tokens.t", "s"},
+                {"a.far.away.name", "z"}},
+               f, err),
+          err.message());
+    check(f.server.size() == 2 && f.server["alpha"].host == "a" &&
+              f.server["alpha"].port == 9 && f.server["alpha"].path.size() == 1,
+          "a table under its name");
+    check(f.server["beta"].port == 80 && f.server["beta"].tags.size() == 1 &&
+              f.server["beta"].admin.port == 8080,
+          "with the defaults of its struct");
+    check(f.labels.size() == 1 && f.labels["x"] == 3 && f.tokens["t"] == "s",
+          "a value under its name");
+    check(f.far.size() == 1 && f.far["away"].max == 10, "cf::key is the map's");
+    check(from({}, f, err), err.message());
+    check(f.server.empty() && f.labels.empty(), "none at all");
+
+    refused<Fleet>({{"server.a.port", "1"}}, "server.a.host", "required");
+    refused<Fleet>({{"server.a.host", "a"}, {"server.a.hots", "a"}}, "server.a.hots",
+                   "unknown");
+    refused<Fleet>({{"labels.x", "10"}}, "labels.x", "1..9");
+    refused<Knot>({}, "at", "cf::own and cf::key");
+    refused<Filled>({}, "given", "empty");
+    refused<Valued>({}, "given", "no default but cf::own");
+    refused<Deep>({}, "each.<name>.n", "whole key");
+}
+
 #ifdef CF_TEST_REFUSED
 struct Bare {
     int n;
@@ -551,6 +618,7 @@ int main() {
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {
         test_tables();
+        test_maps();
     }
     test_definitions();
 #if CF_WITH_REAL

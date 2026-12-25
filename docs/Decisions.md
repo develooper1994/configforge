@@ -310,6 +310,7 @@ gets reopened every six months.
 | [D-288](decisions/D-288.md) | A text in a contract has a format, by the names of JSON Schema | adds to D-240 | Built: [Y-66](plan/Done.md) |
 | [D-289](decisions/D-289.md) | A schema names parts of itself; a step and a list without a value twice | adds to D-64 | Built: [Y-67](plan/Done.md) |
 | [D-290](decisions/D-290.md) | A contract for tables whose names the user picks, `server.<name>.host` | adds to D-270 | Built: [Y-68](plan/Done.md) |
+| [D-291](decisions/D-291.md) | A map of structs in C is the list's entry with a name in its table | adds to D-277, D-290 | Built: [Y-69](plan/Y-asked.md#y-69) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
