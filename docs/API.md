@@ -2476,7 +2476,7 @@ CF_API const char* cfi_text_format_name(cf_text_format f);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_text_format_name` (lib/config/src/core/textformat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/textformat.c#L28).
+Implementation: [`cfi_text_format_name` (lib/config/src/core/textformat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/textformat.c#L27).
 
 The name of a format, NULL for none; the format of a name, CF_FORMAT_NONE for one
 that is not known; and whether a text is of it.
