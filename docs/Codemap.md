@@ -4952,8 +4952,8 @@
 - cf_text_is_ecma_space 62-69
 - cf_text_comment 71-108
 - text_block_comment 111-132
-- space_words 137-167
-- cf_text_skip 170-235
+- space_words 137-162
+- cf_text_skip 165-230
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15

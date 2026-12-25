@@ -336,6 +336,10 @@ static void comment_runs(void) {
     check(bad == 0, "a comment in runs and one character at a time");
 }
 
+static unsigned next(unsigned seed) {
+    return seed * 1103515245u + 12345u;
+}
+
 /* White space by words against one byte at a time: where it ends, the line, and where
    the line begins, for every mix of a run as long as three words. */
 static void skip_words(void) {
@@ -355,7 +359,7 @@ static void skip_words(void) {
         size_t        i;
 
         for (i = 0; i < sizeof buf; ++i) {
-            seed   = seed * 1103515245u + 12345u;
+            seed   = next(seed);
             buf[i] = set[((seed >> 16) & 0x7FFFu) % ((t & 1) ? 7u : 8u)];
         }
         got.line_start = want.line_start = buf;

@@ -51,6 +51,7 @@ fun:cf_text_seed
 fun:gen_decimal
 # Tests' own generators: a xorshift multiply and an FNV fold, both modular.
 fun:next
+fun:random15
 fun:fnv
 fun:fnv64
 
@@ -65,5 +66,6 @@ fun:f64_mul
 fun:tlv_integer
 # SipHash rotations are built from shifts of the whole word.
 fun:sip_round
-# The tests' xorshift generator.
+# The tests' xorshift generators.
 fun:next
+fun:random64

@@ -172,9 +172,9 @@ static const char js_letters[96] = {
     0,    0, '\r', 0, '\t', 0, 0,    0, 0, 0, 0,    0, 0, 0, 0, 0};
 
 CF_INLINE char js_letter(char c) {
-    const unsigned k = (unsigned)(unsigned char)c - 0x20u;
+    const int k = (int)(unsigned char)c - 0x20;
 
-    return (k < (unsigned)sizeof js_letters) ? js_letters[k] : '\0';
+    return ((k >= 0) && (k < (int)sizeof js_letters)) ? js_letters[k] : '\0';
 }
 
 /* The four hexadecimal digits at p, or CF_FALSE. All four are looked at together, a
