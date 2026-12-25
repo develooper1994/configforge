@@ -407,6 +407,7 @@ static void test_empty(void) {
         cf_edit*   e;
         cf_bool    ok;
 
+        (void)memset(&m, 0, sizeof m);
         (void)spill(path, before[i]);
         c = maybe_open(&m);
         check(m.count == 0u && cf_has(c, "n.count") == (i != 0u), before[i]);
