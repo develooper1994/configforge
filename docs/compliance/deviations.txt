@@ -23,22 +23,22 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 5.9 | lib/serialize/src/window_internal.h | 9 | deviation | D-151: the two checks for the sink's optional storage are CF_INLINE in a private header so every reader that includes it has its own copy, the C89 way to inline them, as cf_port.h's helpers are
 7.1 | lib/platform/src/posix/file.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.1 | lib/platform/src/posix/posix.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/config/src/bridge/dir.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/config/src/bridge/include.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+7.3 | lib/config/src/bridge/dir.c | 17 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
+7.3 | lib/config/src/bridge/include.c | 11 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/config/src/bridge/preferences.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/config/src/bridge/schema.c | 16 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+7.3 | lib/config/src/bridge/schema.c | 16 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/config/src/bridge/secrets.c | 13 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.3 | lib/config/src/bridge/store.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.3 | lib/config/src/core/define.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.3 | lib/config/src/diag/report.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/config/src/sources/appfiles.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/platform/src/posix/posix.c | 52 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+7.3 | lib/config/src/sources/appfiles.c | 6 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
+7.3 | lib/platform/src/posix/posix.c | 52 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/serialize/src/bson.c | 3 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
-7.3 | lib/serialize/src/cbor.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/serialize/src/lazy.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+7.3 | lib/serialize/src/cbor.c | 4 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
+7.3 | lib/serialize/src/lazy.c | 8 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/serialize/src/smile.c | 6 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
-7.3 | lib/serialize/src/tlv.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-7.3 | lib/serialize/src/window.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+7.3 | lib/serialize/src/tlv.c | 3 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
+7.3 | lib/serialize/src/window.c | 7 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/text/src/place.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.4 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.9 | lib/base/src/alloc.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -50,8 +50,8 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 8.9 | lib/config/src/sources/memory.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.9 | lib/config/src/sources/snapshot.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.9 | lib/lanes/src/scalar.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-8.9 | lib/numeric/src/numeric.c | 14 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-8.9 | lib/platform/src/errno_text.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+8.9 | lib/numeric/src/numeric.c | 14 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
+8.9 | lib/platform/src/errno_text.c | 1 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
 8.9 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.9 | lib/serialize/src/detect.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.9 | lib/serialize/src/hcl.c | 3 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
@@ -78,10 +78,10 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.3 | lib/config/src/core/validate.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.3 | lib/lanes/src/scalar.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.3 | lib/numeric/src/numeric.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.3 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.3 | lib/platform/src/posix/posix.c | 1 | tool | a pointer to characters moves by a count: the addon takes the type of what it points at for the type of the pointer
 10.3 | lib/serialize/src/toml.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.3 | lib/text/src/escape.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.3 | lib/text/src/space.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.3 | lib/text/src/space.c | 5 | tool | a pointer to characters moves by a count: the addon takes the type of what it points at for the type of the pointer
 10.4 | lib/base/src/alloc.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/base/src/error.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/bridge/file.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -93,16 +93,15 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/config/src/core/config.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/core/define.c | 13 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/core/edit.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/config/src/core/errors.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/config/src/core/errors.c | 1 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/config/src/core/iterate.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/core/keyspace.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/core/live.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/config/src/core/misread.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/config/src/core/misread.c | 3 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/config/src/core/validate.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/diag/diff.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/diag/explain.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/config/src/diag/serve.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/config/src/sources/appfiles.c | 15 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/config/src/sources/appfiles.c | 15 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/config/src/sources/entry.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/config/src/sources/env.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/lanes/src/scalar.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -111,9 +110,9 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/serialize/src/blob.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/cbor.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/detect.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/serialize/src/dom.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/serialize/src/dom.c | 1 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/serialize/src/ini.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/serialize/src/json.c | 25 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/serialize/src/json.c | 25 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/serialize/src/plist_xml.c | 1 | deviation | a character of the document is compared with an escaped character constant of ASCII, and both are of the character type
 10.4 | lib/serialize/src/tlv.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/toml.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -122,23 +121,23 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/serialize/src/yamlparse.c | 80 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/text/src/encoding.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/text/src/hex.c | 9 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/text/src/plain.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/text/src/plain.c | 1 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/text/src/space.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.6 | lib/config/src/bridge/include.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.6 | lib/config/src/bridge/include.c | 1 | deviation | the operands are the constants of a choice, 16 and less, which every type holds
 10.6 | lib/serialize/src/kdl.c | 2 | deviation | the operands are the constants of a choice, 16 and less, which every type holds
 10.6 | lib/serialize/src/tlv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.6 | lib/serialize/src/toml.c | 2 | deviation | the operands are the constants of a choice, 16 and less, which every type holds
 10.8 | lib/config/src/bridge/flatten.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/config/src/bridge/include.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/config/src/core/config.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/config/src/core/keyspace.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/config/src/bridge/include.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
+10.8 | lib/config/src/core/config.c | 3 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
+10.8 | lib/config/src/core/keyspace.c | 3 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/config/src/core/live.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/config/src/core/validate.c | 9 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/config/src/core/validate.c | 9 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/config/src/sources/entry.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/numeric/src/numeric.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/numeric/src/numeric.c | 7 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/platform/src/file_layer.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/platform/src/posix/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/port/src/port.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/port/src/port.c | 7 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/serialize/src/avro.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/binscan.c | 1 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/bplist.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
@@ -156,51 +155,51 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.8 | lib/serialize/src/schema_codec.c | 3 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/smile.c | 4 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/thrift.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
-10.8 | lib/serialize/src/tlv.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/serialize/src/tlv.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/serialize/src/toml.c | 11 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/treescan.c | 9 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
-10.8 | lib/serialize/src/window.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/serialize/src/window_internal.h | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/serialize/src/window.c | 8 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
+10.8 | lib/serialize/src/window_internal.h | 3 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/serialize/src/yaml.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/serialize/src/yamlparse.c | 29 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/text/src/escape.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/text/src/space.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/serialize/src/yamlparse.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/text/src/escape.c | 1 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
+10.8 | lib/text/src/space.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/text/src/track.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/text/src/utf8.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.1 | lib/config/src/bridge/flatten.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.1 | lib/platform/src/posix/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.1 | lib/platform/src/posix/posix.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.4 | lib/base/src/alloc.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.4 | lib/config/src/core/define.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.4 | lib/config/src/core/define.c | 3 | deviation | offsetof and the sizeof of a member through a null pointer constant: neither operand is evaluated, and the size of a structure up to a member has no other form in C89
 11.4 | lib/text/src/hash.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/base/src/alloc.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/base/src/error.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/bridge/dir.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/bridge/dir.c | 7 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/bridge/dotenv.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/bridge/expr.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/bridge/file.c | 14 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/bridge/expr.c | 3 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/bridge/file.c | 14 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/bridge/flatten.c | 13 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/config/src/bridge/image.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/bridge/include.c | 18 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/bridge/image.c | 7 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/bridge/include.c | 18 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/bridge/preferences.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/bridge/registry.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/bridge/schema.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/bridge/secrets.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/bridge/store.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/core/config.c | 18 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/bridge/store.c | 6 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/core/config.c | 18 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/define.c | 10 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/edit.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/core/fields.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/config/src/core/keyspace.c | 12 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/core/live.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/core/keyspace.c | 12 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/core/live.c | 4 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/members.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/config/src/core/relation.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/core/sha256.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/core/validate.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/core/relation.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/core/sha256.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/core/validate.c | 10 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/diag/diff.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/diag/report.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/diag/serve.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/config/src/sources/appfiles.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/diag/serve.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/sources/appfiles.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/sources/cli.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/sources/defaults.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/sources/entry.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -208,39 +207,39 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 11.5 | lib/config/src/sources/snapshot.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/platform/src/file_layer.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/platform/src/posix/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/platform/src/posix/posix.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/avro.c | 13 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/binscan.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/serialize/src/blob.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/blob.c | 7 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/bplist.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/bson.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/capnp.c | 10 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/cbor.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/serialize/src/codec.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/serialize/src/detect.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/serialize/src/dom.c | 9 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/detect.c | 10 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/serialize/src/dom.c | 9 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/flatbuffers.c | 5 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/hcl.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/hocon.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/serialize/src/ini.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/ini.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/ion.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/serialize/src/json.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/json.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/kdl.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/serialize/src/lazy.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/lazy.c | 6 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/plist_xml.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/protobuf.c | 18 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/schema_codec.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/smile.c | 3 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/thrift.c | 23 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/tlv.c | 7 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/serialize/src/toml.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/toml.c | 10 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/treescan.c | 5 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/serialize/src/ubjson.c | 1 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
-11.5 | lib/serialize/src/window.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/serialize/src/yaml.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.5 | lib/serialize/src/yamlparse.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/serialize/src/window.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/serialize/src/yaml.c | 10 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/serialize/src/yamlparse.c | 4 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.6 | lib/text/src/hash.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-11.8 | lib/config/src/bridge/include.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.8 | lib/config/src/bridge/include.c | 1 | deviation | the array of names is new memory of this function, and memcpy takes no pointer to a pointer to const: no name is written through it
 11.8 | lib/config/src/core/keyspace.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/base/src/error.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/config/src/bridge/schema.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -266,52 +265,51 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.2 | lib/config/include/configforge/cf_source.h | 1 | deviation | D-151: CF_FILE_SOURCE_FLAGS and CF_DROPIN_SOURCE_FLAGS use CF_ENCODING_MASK, 15u << 24, whose value fits but whose left operand is essentially unsigned char. The mask is public, and respelling it moves the 12.2 reports of every source that uses it, the sources' 12.2 card
 12.2 | lib/config/src/bridge/dir.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.2 | lib/config/src/bridge/dotenv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.2 | lib/config/src/bridge/file.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.2 | lib/config/src/bridge/include.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.2 | lib/config/src/bridge/unpack.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.2 | lib/config/src/core/config.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.2 | lib/config/src/core/keyspace.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.2 | lib/config/src/bridge/file.c | 4 | deviation | D-151: CF_ENCODING_MASK and CF_COMPRESSED_MASK are public masks of an unsigned int, whose value fits: the addon takes the type of the small constant that is shifted
+12.2 | lib/config/src/bridge/include.c | 1 | deviation | D-151: CF_ENCODING_MASK and CF_COMPRESSED_MASK are public masks of an unsigned int, whose value fits: the addon takes the type of the small constant that is shifted
+12.2 | lib/config/src/bridge/unpack.c | 3 | deviation | D-151: CF_ENCODING_MASK and CF_COMPRESSED_MASK are public masks of an unsigned int, whose value fits: the addon takes the type of the small constant that is shifted
+12.2 | lib/config/src/core/config.c | 4 | deviation | D-151: CF_ENCODING_MASK and CF_COMPRESSED_MASK are public masks of an unsigned int, whose value fits: the addon takes the type of the small constant that is shifted
+12.2 | lib/config/src/core/keyspace.c | 1 | deviation | D-151: CF_ENCODING_MASK and CF_COMPRESSED_MASK are public masks of an unsigned int, whose value fits: the addon takes the type of the small constant that is shifted
 12.2 | lib/config/src/core/validate.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.2 | lib/text/src/encoding.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.3 | lib/config/src/bridge/include.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/tlv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/toml.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/yamlparse.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/text/src/encoding.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/config/src/bridge/expr.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/config/src/bridge/expr.c | 4 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/config/src/bridge/flatten.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/config/src/bridge/include.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/config/src/bridge/include.c | 10 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/config/src/bridge/registry.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/config/src/bridge/schema.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/config/src/core/config.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/config/src/core/define.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/config/src/core/config.c | 5 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
+13.3 | lib/config/src/core/define.c | 2 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/config/src/core/keyspace.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/config/src/core/live.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/config/src/diag/serve.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/config/src/sources/appfiles.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/config/src/diag/serve.c | 1 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
+13.3 | lib/config/src/sources/appfiles.c | 2 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/config/src/sources/entry.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/numeric/src/numeric.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/numeric/src/numeric.c | 4 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/platform/src/file_layer.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/port/src/port.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/port/src/port.c | 7 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/serialize/src/cbor.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/detect.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/serialize/src/json.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/serialize/src/msgpack.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/serialize/src/json.c | 2 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
+13.3 | lib/serialize/src/msgpack.c | 3 | deviation | the index or place that ++ or -- moves is no other operand of the expression, so the order changes nothing: -Wsequence-point and -Wunsequenced hold this at each build
 13.3 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/toml.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/yamlparse.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/text/src/refs.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.4 | lib/config/src/core/validate.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.4 | lib/config/src/core/validate.c | 2 | deviation | the loop reads the next reference and asks whether there was one: the assignment is in parentheses and compared, so it is not a == that was meant
 13.4 | lib/platform/src/posix/posix.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.4 | lib/text/src/space.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.2 | lib/config/src/core/live.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-14.2 | lib/config/src/core/validate.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+14.2 | lib/config/src/core/validate.c | 1 | deviation | a scanner goes on from the place that its caller holds, or steps over a pair whose first half it just read: the place only grows and the end does not move
 14.2 | lib/config/src/sources/entry.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.2 | lib/serialize/src/avro.c | 1 | deviation | the counter goes down from the number of entries that the document says to none, and only the loop changes it
 14.2 | lib/serialize/src/capnp.c | 3 | deviation | the counter goes down from the number of entries that the document says to none, and only the loop changes it
 14.2 | lib/serialize/src/flatbuffers.c | 4 | deviation | the counter goes down from the number of entries that the document says to none, and only the loop changes it
-14.2 | lib/serialize/src/json.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+14.2 | lib/serialize/src/json.c | 1 | deviation | a scanner goes on from the place that its caller holds, or steps over a pair whose first half it just read: the place only grows and the end does not move
 14.2 | lib/serialize/src/yamlparse.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.2 | lib/text/src/encoding.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.4 | lib/config/src/bridge/flatten.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -326,23 +324,23 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.4 | lib/config/src/core/config.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/config/src/diag/diff.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-15.4 | lib/serialize/src/cbor.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+15.4 | lib/serialize/src/cbor.c | 3 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/hcl.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
-15.4 | lib/serialize/src/json.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+15.4 | lib/serialize/src/json.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/kdl.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/serialize/src/smile.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/tlv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/serialize/src/toml.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-15.4 | lib/serialize/src/window.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-15.4 | lib/serialize/src/yamlparse.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+15.4 | lib/serialize/src/window.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
+15.4 | lib/serialize/src/yamlparse.c | 8 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.5 | lib/base/src/alloc.c | 17 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/base/src/error.c | 7 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/base/src/key.c | 3 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/base/src/value.c | 36 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/dir.c | 4 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/dotenv.c | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/config/src/bridge/expr.c | 42 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+15.5 | lib/config/src/bridge/expr.c | 42 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/file.c | 53 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/flatten.c | 58 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/format_choice.h | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -421,7 +419,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/ubjson.c | 41 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/window.c | 33 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/yaml.c | 59 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/yamlparse.c | 199 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/yamlparse.c | 200 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/encoding.c | 22 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/encoding_mark.h | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/escape.c | 15 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -436,9 +434,9 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 16.4 | lib/config/src/diag/diff.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 16.4 | lib/serialize/src/blob.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.1 | lib/base/src/error.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.1 | lib/config/src/bridge/include.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.1 | lib/config/src/bridge/include.c | 3 | deviation | a printf-style function hands its arguments to the formatter through stdarg.h: a fixed form would need a function for each message
 17.1 | lib/port/include/configforge/cf_port.h | 1 | deviation | D-151: cf_fmt and cf_fmt_append are the public printf-style entry points and take a va_list through stdarg.h. A fixed-argument form would break every caller
-17.1 | lib/port/src/port.c | 20 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.1 | lib/port/src/port.c | 20 | deviation | a printf-style function hands its arguments to the formatter through stdarg.h: a fixed form would need a function for each message
 17.1 | lib/serialize/src/blob.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.1 | lib/text/src/fail.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.2 | lib/config/src/bridge/expr.c | 6 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
@@ -457,70 +455,70 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 17.7 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/base/src/alloc.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/base/src/error.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/bridge/include.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/bridge/schema.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/core/config.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/core/define.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/core/keyspace.c | 13 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/core/live.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/core/misread.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/config/src/bridge/include.c | 3 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/config/src/bridge/schema.c | 3 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/config/src/core/config.c | 5 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/config/src/core/define.c | 10 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/config/src/core/keyspace.c | 13 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/config/src/core/live.c | 2 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/config/src/core/misread.c | 1 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/core/validate.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/config/src/diag/diff.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/config/src/diag/explain.c | 24 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/diag/serve.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/config/src/diag/serve.c | 1 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/diag/usage.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/config/src/sources/appfiles.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/config/src/sources/appfiles.c | 1 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/sources/entry.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/numeric/src/numeric.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/numeric/src/numeric.c | 4 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/platform/src/posix/posix.c | 1 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/port/src/port.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/serialize/src/blob.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/serialize/src/blob.c | 7 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/serialize/src/detect.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/serialize/src/dom.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/serialize/src/ini.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/serialize/src/tlv.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/serialize/src/dom.c | 7 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/serialize/src/ini.c | 2 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/serialize/src/tlv.c | 5 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/serialize/src/toml.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/serialize/src/window.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.8 | lib/serialize/src/yamlparse.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.8 | lib/serialize/src/window.c | 4 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/serialize/src/yamlparse.c | 19 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/text/src/encoding.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/text/src/space.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/base/src/alloc.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/bridge/expr.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/bridge/file.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/config/src/bridge/expr.c | 2 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/config/src/bridge/file.c | 4 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/config/src/bridge/flatten.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/bridge/include.c | 12 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/config/src/bridge/include.c | 12 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/config/src/bridge/registry.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/config/src/bridge/schema.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/core/config.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/core/define.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/config/src/core/config.c | 4 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/config/src/core/define.c | 6 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/config/src/core/edit.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/config/src/core/iterate.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/core/keyspace.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/config/src/core/keyspace.c | 11 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/config/src/core/live.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/core/validate.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/diag/serve.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/sources/appfiles.c | 12 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/config/src/sources/entry.c | 23 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/config/src/core/validate.c | 17 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/config/src/diag/serve.c | 3 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/config/src/sources/appfiles.c | 12 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/config/src/sources/entry.c | 23 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/config/src/sources/env.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/lanes/src/scalar.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/numeric/src/numeric.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/numeric/src/numeric.c | 2 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/platform/src/file_layer.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/platform/src/posix/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/port/src/port.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/platform/src/posix/posix.c | 1 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/port/src/port.c | 5 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/binscan.c | 1 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
-18.4 | lib/serialize/src/blob.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/blob.c | 5 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/bplist.c | 1 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/bson.c | 1 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/capnp.c | 2 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
-18.4 | lib/serialize/src/cbor.c | 14 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/serialize/src/codec.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/cbor.c | 14 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/serialize/src/codec.c | 5 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/hcl.c | 8 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/hocon.c | 4 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/ini.c | 25 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/json.c | 52 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/kdl.c | 15 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
-18.4 | lib/serialize/src/msgpack.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/msgpack.c | 1 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/plist_xml.c | 10 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/properties.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/protobuf.c | 8 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
@@ -530,28 +528,28 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 18.4 | lib/serialize/src/tlv.c | 3 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/toml.c | 102 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/treescan.c | 9 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
-18.4 | lib/serialize/src/window.c | 25 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/serialize/src/window_internal.h | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/window.c | 25 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/serialize/src/window_internal.h | 3 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/yaml.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/serialize/src/yamlparse.c | 84 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/yamlparse.c | 73 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/text/src/encoding.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/text/src/escape.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/text/src/escape.c | 7 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/text/src/refs.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/text/src/space.c | 18 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/text/src/space.c | 18 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/text/src/track.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/text/src/utf8.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.5 | lib/config/include/configforge/cf_define.h | 1 | deviation | D-151: cfi_defset_secrets returns a new array of definition pointers through an out parameter. Its count is the result, so the array has no other way out. One level less would need a struct for one internal call
 18.5 | lib/config/include/configforge/cf_entry.h | 1 | deviation | D-151: cf_cli_expand returns a new argv through an out parameter of type char***. One less level changes the public signature
-18.5 | lib/config/src/bridge/dir.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.5 | lib/config/src/bridge/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.5 | lib/config/src/bridge/schema.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.5 | lib/config/src/core/config.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.5 | lib/config/src/core/define.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.5 | lib/config/src/bridge/dir.c | 1 | deviation | D-151: the function returns a list of pointers through an out parameter and its count as the result, so the list has no other way out. One level less would need a struct for one internal call
+18.5 | lib/config/src/bridge/file.c | 1 | deviation | D-151: the function returns a list of pointers through an out parameter and its count as the result, so the list has no other way out. One level less would need a struct for one internal call
+18.5 | lib/config/src/bridge/schema.c | 1 | deviation | D-151: the function returns a list of pointers through an out parameter and its count as the result, so the list has no other way out. One level less would need a struct for one internal call
+18.5 | lib/config/src/core/config.c | 2 | deviation | D-151: the function returns a list of pointers through an out parameter and its count as the result, so the list has no other way out. One level less would need a struct for one internal call
+18.5 | lib/config/src/core/define.c | 1 | deviation | D-151: the function returns a list of pointers through an out parameter and its count as the result, so the list has no other way out. One level less would need a struct for one internal call
 18.5 | lib/config/src/sources/entry.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 19.2 | lib/base/include/configforge/cf_value.h | 2 | deviation | D-151: cf_value holds its payload in a union whose members the type tag selects. The size and layout are the ABI
 19.2 | lib/base/src/alloc.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 19.2 | lib/config/include/configforge/cf_source.h | 2 | deviation | D-151: cf_source holds the variant per kind in a union whose members the kind selects. The size and layout are the ABI
-19.2 | lib/serialize/src/dom.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+19.2 | lib/serialize/src/dom.c | 4 | deviation | one member at a time is live, as the kind beside the union says, or the other member only gives an array of characters the alignment of a structure
 20.1 | lib/base/include/configforge/cf_error.h | 2 | deviation | D-151: the X-macro lists cf_code.def and cf_reason.def are included inside the enum they expand. The list is the one source of the codes
 20.1 | lib/base/include/configforge/cf_value.h | 1 | deviation | D-151: the X-macro list cf_type.def is included inside the enum it expands. The list is the one source of the types
 20.1 | lib/base/src/error.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -560,7 +558,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 20.1 | lib/config/src/bridge/store.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.1 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.1 | lib/config/src/core/version.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.1 | lib/platform/src/posix/posix.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+20.1 | lib/platform/src/posix/posix.c | 3 | deviation | the header belongs to one platform and stands at the code that needs it, inside the same #if: at the head of the file the condition would be written twice
 20.5 | lib/base/include/configforge/cf_code.def | 2 | deviation | D-151: the X-macro list undefines its own LAST_X helpers so the next include starts clean. Nothing outside the list sees them
 20.5 | lib/base/include/configforge/cf_error.h | 4 | deviation | D-151: the header undefines the X-macro names it defined for the cf_code.def and cf_reason.def expansions. They never leak to a user's file
 20.5 | lib/base/include/configforge/cf_reason.def | 2 | deviation | D-151: the X-macro list undefines its own LAST_X helpers so the next include starts clean. Nothing outside the list sees them
@@ -590,14 +588,14 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 21.10 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.14 | lib/base/src/value.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.14 | lib/config/src/bridge/flatten.c | 3 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
-21.14 | lib/config/src/bridge/include.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.14 | lib/config/src/bridge/include.c | 6 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/config/src/core/define.c | 2 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/config/src/core/members.c | 2 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
-21.14 | lib/config/src/core/misread.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.14 | lib/config/src/core/misread.c | 1 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/config/src/core/validate.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.14 | lib/config/src/diag/serve.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.14 | lib/config/src/diag/serve.c | 3 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/config/src/sources/entry.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.14 | lib/numeric/src/numeric.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.14 | lib/numeric/src/numeric.c | 3 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/avro.c | 2 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/bplist.c | 2 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/bson.c | 1 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
@@ -620,34 +618,34 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 21.15 | lib/serialize/src/yamlparse.c | 1 | deviation | a word of the text is read into a cf_u64 with memcpy: the type has no invalid value, no alignment is asked for, and the byte order does not change the answer (docs/Compliance.md, "Reading a word at a time")
 21.16 | lib/base/src/value.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.16 | lib/config/src/bridge/flatten.c | 6 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
-21.16 | lib/config/src/bridge/include.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/config/src/bridge/include.c | 8 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/config/src/bridge/schema.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.16 | lib/config/src/core/define.c | 5 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/config/src/core/fields.c | 1 | deviation | D-256: the texts are of the same length, and a value has no NUL to stop at
 21.16 | lib/config/src/core/iterate.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.16 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.16 | lib/config/src/core/live.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/config/src/core/live.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/config/src/core/members.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
-21.16 | lib/config/src/core/misread.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/config/src/core/misread.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/config/src/core/validate.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.16 | lib/config/src/diag/serve.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/config/src/diag/serve.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/config/src/sources/cli.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.16 | lib/config/src/sources/entry.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.16 | lib/numeric/src/numeric.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/numeric/src/numeric.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/platform/src/file_layer.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.16 | lib/port/src/port.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/port/src/port.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/avro.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/bplist.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/bson.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/capnp.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
-21.16 | lib/serialize/src/cbor.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/serialize/src/cbor.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/detect.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
-21.16 | lib/serialize/src/dom.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/serialize/src/dom.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/flatbuffers.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/hcl.c | 5 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/hocon.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/ini.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-21.16 | lib/serialize/src/json.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+21.16 | lib/serialize/src/json.c | 6 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/kdl.c | 8 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/plist_xml.c | 7 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/protobuf.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
@@ -659,5 +657,5 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 21.16 | lib/serialize/src/yamlparse.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 22.8 | lib/serialize/src/blob.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 22.9 | lib/serialize/src/blob.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-22.10 | lib/platform/src/posix/file.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-22.10 | lib/platform/src/posix/posix.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+22.10 | lib/platform/src/posix/file.c | 5 | deviation | errno is read at once after a POSIX call that failed, and POSIX says that the call sets it: the addon knows only the functions of the C standard
+22.10 | lib/platform/src/posix/posix.c | 5 | deviation | errno is read at once after a POSIX call that failed, and POSIX says that the call sets it: the addon knows only the functions of the C standard

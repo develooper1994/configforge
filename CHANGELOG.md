@@ -12,11 +12,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - The mutation run of a large pull request ends with the score of what it reached and names the tests it did not, where it was cut off without a result
-* The library's sources: the MISRA reports nobody had decided on are fewer than half of 2.6.0's, by parentheses, unsigned constants, conditions that are comparisons and one declaration a line; the objects are the same.
+- The library's sources: the MISRA reports nobody had decided on are fewer than half of 2.6.0's, by parentheses, unsigned constants, conditions that are comparisons and one declaration a line; the objects are the same
 
 ### Fixed
 
-* YAML: a line indented by more than 2,147,483,645 columns is refused with "the indentation is too long"; the column went round, and keys below another were read as keys of the top.
+- YAML: a line indented by more than 2,147,483,645 columns is refused with "the indentation is too long"; the column went round, and keys below another were read as keys of the top
 
 ## 2.6.0 — 2026-12-25
 
