@@ -11,6 +11,7 @@ import math
 import os
 import tempfile
 
+import codec_fixtures
 import google.protobuf
 from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 from grpc_tools import protoc
@@ -47,6 +48,36 @@ message All {
   map<bool, Inner> by_flag = 32; map<sint64, Level> by_num = 33;
   message Inner { int32 n = 1; Inner in = 2; repeated Inner more = 3; }
   Inner one = 40; base.Old old = 41; int32 far = 536870911;
+}
+"""
+
+# Extensions of a message of another file (D-282), two of one last name among them.
+OTHER = """
+syntax = "proto2";
+package t.other;
+import "base.proto";
+extend t.base.Old { optional int32 trace = 199; }
+"""
+
+EXT = """
+syntax = "proto2";
+package t.ext;
+import "base.proto";
+import "other.proto";
+enum Mode { OFF = 0; ON = 1; }
+message Note { optional string text = 1; optional Note in = 2; }
+message Outer { extend t.base.Old { optional Note note = 104; } }
+extend t.base.Old {
+  optional string trace = 100;
+  repeated sint32 packed = 101 [packed = true];
+  repeated Mode modes = 102;
+  optional group Cut = 103 { optional int32 at = 1; }
+  repeated Note notes = 105;
+}
+message Top {
+  optional t.base.Old one = 1;
+  repeated t.base.Old many = 2;
+  map<string, t.base.Old> named = 3;
 }
 """
 
@@ -106,6 +137,32 @@ def merged(m):
     return first + m.SerializeToString(deterministic=True)
 
 
+def fill_ext(m, pool):
+    """Each extension, at the top, in a list, in a map's value and in pieces."""
+    def x(name):
+        return pool.FindExtensionByName(name)
+
+    m.one.host = "h"
+    m.one.Extensions[x("t.ext.trace")] = "a"
+    m.one.Extensions[x("t.other.trace")] = -1
+    m.one.Extensions[x("t.ext.packed")].extend([0, -1, 300])
+    m.one.Extensions[x("t.ext.modes")].extend([1, 0, 1])
+    m.one.Extensions[x("t.ext.cut")].at = 4
+    getattr(m.one.Extensions[x("t.ext.Outer.note")], "in").text = "deep"
+    m.one.Extensions[x("t.ext.notes")].add().text = "n"
+    m.one.Extensions[x("t.ext.notes")].add()
+    first = m.SerializeToString(deterministic=True)
+    m.Clear()
+    m.one.host = "g"
+    m.one.Extensions[x("t.ext.Outer.note")].text = "second"
+    m.one.Extensions[x("t.ext.packed")].append(5)
+    m.many.add(host="i").Extensions[x("t.other.trace")] = 7
+    m.many.add(host="j")
+    m.named["k"].host = "l"
+    m.named["k"].Extensions[x("t.ext.trace")] = "in a map"
+    return first + m.SerializeToString(deterministic=True)
+
+
 def text(field, v):
     if field.type == field.TYPE_ENUM:
         names = [x.name for x in field.enum_type.values if x.number == v]
@@ -121,7 +178,7 @@ def lines(m, path):
     """A line for each value, "path=value", and one for a container of nothing."""
     out = []
     for f, v in m.ListFields():
-        at = f"{path}{f.name}"
+        at = f"{path}[{f.full_name}]" if f.is_extension else f"{path}{f.name}"
         if f.message_type is not None and f.message_type.GetOptions().map_entry:
             vf = f.message_type.fields_by_name["value"]
             for k in v:
@@ -153,33 +210,45 @@ def table(name, data):
     return f"static const unsigned char {name}[] = {{\n{body}}};\n"
 
 
-def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    out = os.path.join(here, "..", "..", "lib", "config", "tests", "protobuf_vectors.h")
+def compiled(files):
+    """The set that protoc writes for the last of `files`, and a pool of it."""
     with tempfile.TemporaryDirectory() as tmp:
-        for name, source in (("base.proto", BASE), ("main.proto", MAIN)):
+        for name, source in files:
             with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
                 f.write(source)
         path = os.path.join(tmp, "set")
         assert protoc.main(["protoc", f"-I{tmp}", "--include_imports",
-                            f"--descriptor_set_out={path}", "main.proto"]) == 0
+                            f"--descriptor_set_out={path}", files[-1][0]]) == 0
         with open(path, "rb") as f:
             schema = f.read()
     pool = descriptor_pool.DescriptorPool()
     for f in descriptor_pb2.FileDescriptorSet.FromString(schema).file:
         pool.AddSerializedFile(f.SerializeToString())
+    return schema, pool
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = os.path.join(here, "..", "..", "lib", "config", "tests", "protobuf_vectors.h")
+    schema, pool = compiled([("base.proto", BASE), ("main.proto", MAIN)])
     kind = message_factory.GetMessageClass(pool.FindMessageTypeByName("t.All"))
     parts = [table("pv_schema", schema)]
     rows = []
+
+    def vector(kind, data, name):
+        parts.append(table(f"pv_{name}", data))
+        body = ",\n".join("    " + quoted(s) for s in lines(kind.FromString(data), ""))
+        parts.append(f"static const char* const pv_{name}_is[] = {{\n{body},\n    NULL}};\n")
+
     for fill in (fill_kinds, fill_lists, fill_maps, fill_nested, merged):
         m = kind()
-        data = fill(m) or m.SerializeToString(deterministic=True)
-        m = kind.FromString(data)
         name = fill.__name__.replace("fill_", "")
-        parts.append(table(f"pv_{name}", data))
-        body = ",\n".join("    " + quoted(s) for s in lines(m, ""))
-        parts.append(f"static const char* const pv_{name}_is[] = {{\n{body},\n    NULL}};\n")
+        vector(kind, fill(m) or m.SerializeToString(deterministic=True), name)
         rows.append(f"    {{pv_{name}, sizeof pv_{name}, pv_{name}_is}}")
+    schema, pool = compiled([("base.proto", BASE), ("other.proto", OTHER), ("ext.proto", EXT)])
+    parts.append(table("pv_ext_schema", schema))
+    kind = message_factory.GetMessageClass(pool.FindMessageTypeByName("t.ext.Top"))
+    vector(kind, fill_ext(kind(), pool), "ext")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("/*\n * protobuf_vectors.h - written by scripts/check/protobuf_fixtures.py: a "
                 "descriptor set\n * that protoc writes, and messages of its t.All with the "
@@ -192,6 +261,7 @@ def main():
                 "} pv_vector;\n\nstatic const pv_vector pv_vectors[] = {\n")
         f.write(",\n".join(rows))
         f.write("};\n/* clang-format on */\n\n#endif\n")
+    codec_fixtures.main()
 
 
 if __name__ == "__main__":

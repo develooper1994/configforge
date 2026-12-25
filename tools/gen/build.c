@@ -330,7 +330,7 @@ static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
     const cf_entry* e;
     char            key[CF_KEY_MAX + sizeof ".count"];
 
-    if (strchr(d->key, '*') != NULL) { /* in any table of the list */
+    if (strpbrk(d->key, "*<") != NULL) { /* in any table of the list or map */
         const cf_keyspace* ks = cf_keys(c);
         size_t             i;
 
@@ -388,7 +388,7 @@ static int build_check_open(const build_args* a, const cf_config* c,
         }
         /* A member is asked of the tables there are, when it is read. */
         if (!open && !has && (d->flags & CF_REQUIRED) != 0 &&
-            strchr(d->key, '*') == NULL) {
+            strpbrk(d->key, "*<") == NULL) {
             char   names[128] = "none"; /* all eight take 74 */
             char   text[CF_MESSAGE_MAX];
             size_t n = 0;
@@ -651,6 +651,19 @@ static cf_bool build_includes_apart(const build_args* a, const cf_config* c) {
     return CF_TRUE;
 }
 
+/* Whether a name that an include watches is a file it read: it can be one that was
+   not there, or the directory of a `*` (D-287). */
+static cf_bool build_is_file(const char* path) {
+    char     one[1][CF_PLATFORM_NAME_MAX];
+    cf_error e = CF_ERROR_INIT;
+    cf_stamp st;
+
+    return (cf_platform_stamp(path, &st) != CF_FALSE &&
+            cf_platform_dir_list(path, one, 1, &e) == -1)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The inputs the manifest names: the sources, as they were given, and after
    them the files those included, without the build file's directory. */
 static gen_input* build_inputs(const build_args* a, const cf_config* c, cf_arena* arena,
@@ -681,6 +694,9 @@ static gen_input* build_inputs(const build_args* a, const cf_config* c, cf_arena
         for (k = 0; k < more; ++k) {
             const char* path = list[k];
 
+            if (!build_is_file(path)) {
+                continue;
+            }
             input[n].file = path;
             if (a->dir != NULL && strncmp(path, a->dir, a->ndir) == 0) {
                 path += a->ndir;

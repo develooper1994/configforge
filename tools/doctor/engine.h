@@ -162,6 +162,11 @@ struct cf_doctor {
     size_t        nsources;
     int           unchanged;
 
+    /* cf_doctor_contract_file: what a report is held to beside its own
+       definitions. NULL, nothing; the set and its text are in the arena. */
+    cf_arena*        contract_arena;
+    const cf_defset* contract;
+
     /* cf_doctor_redact_all: no value of any key is shown. */
     cf_bool redact_all;
     cf_bool by_source;

@@ -78,9 +78,12 @@ has(equal "${out}" "\"port\": 8080")
 file(
   WRITE "${WORK}/rules.schema.json"
   [=[{"type": "object", "properties": {
-  "tls": {"properties": {"on": {"type": "boolean"}, "cert": {"type": "string"}}},
+  "tls": {"properties": {"on": {"type": "boolean"}, "cert":
+    {"type": "string", "x-env": ["TLS_CERT"]}}},
   "pool": {"properties": {"min": {"type": "integer"}, "max": {"type": "integer"}},
-    "x-configforge-atleast": {"key": "max", "other": "min"}}},
+    "x-configforge-atleast": {"key": "max", "other": "min"}},
+  "url": {"type": "string"}, "host": {"type": "string"}},
+ "not": {"required": ["url", "host"]},
  "if": {"properties": {"tls": {"properties": {"on": {"const": true}},
     "required": ["on"]}}, "required": ["tls"]},
  "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}}
@@ -112,6 +115,12 @@ run_rules(c 0 "cf_builder_relation(b, CF_REL_AT_LEAST, \"pool.max\", related_0, 
           --name app)
 run_rules(json 0 "\"kind\": \"if_equals\", \"key\": \"tls.on\"" --lang
           contract-json)
+run_rules(most 0 "\"kind\": \"at_most_one\", \"key\": \"url\"" --lang
+          contract-json)
+# A variable of a chosen name (Y-63) is in each of them too, and in the page.
+run_rules(env_c 0 "cf_builder_env_name(b, \"tls.cert\", \"TLS_CERT\")" --name app)
+run_rules(env_json 0 "\"env\": [\"TLS_CERT\"]" --lang contract-json)
+run_rules(env_man 0 "TLS_CERT" --lang man --name app)
 
 # Every error of the files with its place (Y-28), as lines and as JSON.
 file(WRITE "${WORK}/many.toml"
@@ -429,6 +438,17 @@ foreach(out app.json app.manifest.json report.json)
     message(FATAL_ERROR "includes: ${out} was written over an included file")
   endif()
 endforeach()
+# What it watches and did not read is none: a file that may be absent, and the
+# directory of a "*".
+file(WRITE "${WORK}/file/site.cfx.toml"
+     "\"$include\" = \"mor*.toml\"\n[server]\n\"$include\" = \"gone.toml?\"\n")
+run_file(includes.toml 0 "")
+file(READ "${WORK}/file/app.manifest.json" manifest)
+has(includes "${manifest}"
+    "\"path\": \"more.toml\", \"rank\": \"user-file\", \"sha256\": \"${sum}\"")
+if(manifest MATCHES "gone|\"path\": \"[.]?\"")
+  message(FATAL_ERROR "includes: the manifest names what was not read\n${manifest}")
+endif()
 
 # The file is the whole description, and a mistake in it has its place. No
 # target is written when one of them cannot be read.

@@ -231,7 +231,10 @@ CF_INLINE cf_bool cf_builder_read(cf_builder* b, const char* path, const char* f
    function reads the document into `ar`, sets `out` (its bytes and the
    name the places of its keys show) and `*name` to the real name, which
    is what a document it includes is resolved against. CF_FALSE with `err`
-   set. NULL in the options: the file loader. */
+   set. A name that ends in '?' says the document may be absent (2.8, D-287): `ref`
+   is without it, and the function answers absence by CF_TRUE with `*name` left
+   NULL, which is an error where the document has to be there. A '*' is for the
+   file loader; another gets it as written. NULL in the options: the file loader. */
 typedef struct cf_include_loader {
     size_t size;
     cf_bool (*load)(void* ctx, const char* from, const char* ref, cf_arena* ar,
@@ -534,16 +537,17 @@ CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
    key's own (D-211): `key`, given, requires every one of the `n` `others`
    (CF_REL_REQUIRES); its number is at least others[0]'s (CF_REL_AT_LEAST,
    two integers or two reals); exactly one of `key` and `others` is given
-   (CF_REL_ONE_OF); or, when its value is `value`, read as the key's type,
-   every one of `others` is given (CF_REL_IF_EQUALS); or its text matches the
-   pattern `value` (CF_REL_MATCHES, 2.3, a key of text and one for a key, `others`
-   NULL and `n` 0, a build with CF_WITH_PATTERN: the schema's `pattern`, D-218).
-   `value` is NULL for the other kinds. A source gives a key; its default does not, but
-   is a value that CF_REL_AT_LEAST, CF_REL_IF_EQUALS and CF_REL_MATCHES see. A
-   configuration that breaks one is refused with CF_E_VALIDATE, the keys and their
-   places, no value. The keys are defined first: an unknown one or kind, and a type the
-   kind does not take, is CF_E_DEFINITION here, in `err` (may be NULL). A write (cf_set)
-   is checked key by key, and a relation it breaks at the next load.
+   (CF_REL_ONE_OF), or at most one (CF_REL_AT_MOST_ONE, 2.8); or, when its value is
+   `value`, read as the key's type, every one of `others` is given (CF_REL_IF_EQUALS);
+   or its text matches the pattern `value` (CF_REL_MATCHES, 2.3, a key of text and one
+   for a key, `others` NULL and `n` 0, a build with CF_WITH_PATTERN: the schema's
+   `pattern`, D-218). `value` is NULL for the other kinds. A source gives a key; its
+   default does not, but is a value that CF_REL_AT_LEAST, CF_REL_IF_EQUALS and
+   CF_REL_MATCHES see. A configuration that breaks one is refused with CF_E_VALIDATE,
+   the keys and their places, no value. The keys are defined first: an unknown one or
+   kind, and a type the kind does not take, is CF_E_DEFINITION here, in `err` (may be
+   NULL). A write (cf_set) is checked key by key, and a relation it breaks at the next
+   load.
 
    Guarantee: basic. the builder stays valid and holds its first failure, this one too;
    cf_builder_create reports it. */
@@ -565,6 +569,18 @@ CF_NODISCARD CF_API cf_bool cf_builder_pattern_budget(cf_builder*   b,
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
+
+/* An environment variable that also gives `key`, by its whole name, without the
+   prefix: cf_builder_env_name(b, "server.port", "PORT") (D-285). Every source of
+   the environment has it, and every .env file. The name made from the key,
+   APP_SERVER_PORT, stays and wins over it; of two names for one key the one that
+   was given first wins. The key is defined before. Refused are a key that is not
+   defined or is a member of a list's tables, a name that is empty or has a '=',
+   and one that another key has. (2.8)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 8) cf_bool cf_builder_env_name(cf_builder* b, const char* key,
+                                                  const char* name);
 
 /* The limits a builder keeps, as options (D-220). `size` first, and
    cf_limit_options_init writes it with the defaults; a NULL `o` is the

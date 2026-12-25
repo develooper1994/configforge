@@ -41,7 +41,8 @@ if(CF_WITH_EMIT) # the writer of a schema
     COMMAND
       ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/schema_work -DTOML=${CF_WITH_TOML}
-      -DINI=${CF_WITH_INI} -DUNIT_SCHEMA=${unit_contract} -P
+      -DINI=${CF_WITH_INI} -DMEMBERS=${CF_WITH_MEMBERS}
+      -DUNIT_SCHEMA=${unit_contract} -P
       ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
 endif()
 
@@ -173,6 +174,16 @@ if(NOT CMAKE_CROSSCOMPILING)
       -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/contract.rs
       -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_contract.rs -P
       ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
+  if(CF_WITH_MEMBERS)
+    add_test(
+      NAME gen.rust_lists
+      COMMAND
+        ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+        -DSCHEMA=${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json -DLANG=rust
+        -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/lists.rs
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_lists.rs -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
+  endif()
 endif()
 
 # The contract as Python (`--lang python`, D-95): the module imported by its
@@ -190,7 +201,8 @@ if(BUILD_SHARED_LIBS AND NOT CMAKE_CROSSCOMPILING)
         ${CMAKE_COMMAND} -E env CONFIGFORGE_LIB=$<TARGET_FILE:configforge>
         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_gen_python.py
         ${CMAKE_SOURCE_DIR}/bindings/python/src $<TARGET_FILE:configforge_gen>
-        ${contract} ${CMAKE_CURRENT_BINARY_DIR}/python)
+        ${contract} ${CMAKE_CURRENT_BINARY_DIR}/python
+        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json>)
   endif()
 endif()
 
@@ -247,6 +259,35 @@ if(NOT CMAKE_CROSSCOMPILING)
     endif()
     configforge_apply_analysis(gen_hpp_test)
     add_test(NAME gen.cpp COMMAND gen_hpp_test)
+
+    # The same for a schema with lists: a vector for each (D-278).
+    if(CF_WITH_MEMBERS)
+      set(tables_schema ${CMAKE_CURRENT_SOURCE_DIR}/tables.schema.json)
+      set(tables_hpp ${CMAKE_CURRENT_BINARY_DIR}/gen_tables.hpp)
+      add_custom_command(
+        OUTPUT ${tables_hpp}
+        COMMAND configforge_gen --schema ${tables_schema} --lang cpp --out
+                ${tables_hpp} --name gen_tables
+        DEPENDS configforge_gen ${tables_schema}
+        VERBATIM)
+      add_executable(gen_tables_test test_gen_tables.cpp ${tables_hpp})
+      target_include_directories(gen_tables_test
+                                 PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+      target_link_libraries(gen_tables_test PRIVATE configforge)
+      set_target_properties(
+        gen_tables_test
+        PROPERTIES CXX_STANDARD 98
+                   CXX_STANDARD_REQUIRED ON
+                   CXX_EXTENSIONS OFF)
+      if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+        target_compile_options(gen_tables_test PRIVATE -pedantic -Werror -Wall
+                                                       -Wextra)
+      elseif(MSVC)
+        configforge_apply_warnings(gen_tables_test)
+      endif()
+      configforge_apply_analysis(gen_tables_test)
+      add_test(NAME gen.cpp_tables COMMAND gen_tables_test)
+    endif()
 
     # Keys named like macros the header's includes define: the generated
     # names must compile with the compiler's extensions on.
@@ -343,7 +384,16 @@ if(NOT CMAKE_CROSSCOMPILING)
                 --out ${gen_tables_cpp}
         DEPENDS configforge_gen ${gen_tables_schema}
         VERBATIM)
-      add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp})
+      # And a map, whose keys have a `<name>` (D-290).
+      set(gen_maps_cpp ${CMAKE_CURRENT_BINARY_DIR}/gen_maps.cpp)
+      set(gen_maps_schema ${CMAKE_CURRENT_SOURCE_DIR}/maps.schema.json)
+      add_custom_command(
+        OUTPUT ${gen_maps_cpp}
+        COMMAND configforge_gen --schema ${gen_maps_schema} --lang cpp --name gen_maps
+                --out ${gen_maps_cpp}
+        DEPENDS configforge_gen ${gen_maps_schema}
+        VERBATIM)
+      add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp} ${gen_maps_cpp})
       set_target_properties(
         gen_tables_cxx11
         PROPERTIES CXX_STANDARD 11

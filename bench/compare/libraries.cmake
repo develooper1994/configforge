@@ -29,7 +29,9 @@ set(CFB_LIB_NAMES
     tomlpp
     tinycbor
     inih
-    libconfig)
+    libconfig
+    libconfuse
+    libucl)
 
 set(LIB_yyjson_URL "https://github.com/ibireme/yyjson")
 set(LIB_yyjson_TAG "0.13.0")
@@ -107,6 +109,20 @@ set(LIB_libconfig_TAG "v1.8.3")
 set(LIB_libconfig_COMMIT "a211339ea575bb1253e3e24eee47089249f6bda1")
 set(LIB_libconfig_DATE "2026-10-21")
 set(LIB_libconfig_LICENSE "LGPL-2.1-or-later")
+
+# libConfuse and libucl are in the whole comparison alone (D-281, whole/): neither
+# reads a syntax that a reader of another library here reads too.
+set(LIB_libconfuse_URL "https://github.com/libconfuse/libconfuse")
+set(LIB_libconfuse_TAG "v3.4")
+set(LIB_libconfuse_COMMIT "45b0d08f83190ed20511cfd612e195e6e2d17377")
+set(LIB_libconfuse_DATE "2026-08-16")
+set(LIB_libconfuse_LICENSE "ISC")
+
+set(LIB_libucl_URL "https://github.com/vstakhov/libucl")
+set(LIB_libucl_TAG "0.9.4")
+set(LIB_libucl_COMMIT "058286f4f85e2a66130e8bdaddf402d9c78d259c")
+set(LIB_libucl_DATE "2026-02-17")
+set(LIB_libucl_LICENSE "BSD-2-Clause")
 
 # The libraries only the diffs job of ci.yml reads (K-4d), not in the
 # benchmark's comparison: fetched when scripts/bench/fetch.cmake is given

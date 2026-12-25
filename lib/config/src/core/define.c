@@ -339,6 +339,17 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
                             "default is outside its own range");
     }
 #endif
+    if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': the default %I is not a multiple of %I", d->key,
+                            v->u.i, d->step);
+    }
+    if ((d->type == CF_TYPE_TEXT) &&
+        !cfi_text_format_holds(d->format, v->u.t.p, v->u.t.n)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': the default is not in the format %s", d->key,
+                            cfi_text_format_name(d->format));
+    }
     if (d->check != NULL) {
         char        reason[CF_MESSAGE_MAX];
         const char* why = cfi_def_asked(d, v, reason, sizeof reason);
@@ -352,7 +363,8 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     return CF_TRUE;
 }
 
-static cf_bool def_check(const cf_def* d, cf_error* err) {
+/* *member: whether the key is of a table in a list or a map. */
+static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
     size_t  klen;
     size_t  i;
     cf_bool migration_ok = CF_TRUE;
@@ -373,7 +385,8 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         if (!cfi_members_here(d->key, err)) {
             return CF_FALSE;
         }
-        why = cfi_member_refused(d);
+        *member = CF_TRUE;
+        why     = cfi_member_refused(d);
         if (why != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL, "'%s': %s", d->key,
                                 why);
@@ -449,6 +462,24 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "permitted-value list is empty, so nothing "
                             "could ever be accepted");
+    }
+    if (d->format != CF_FORMAT_NONE) {
+        if (cfi_text_format_name(d->format) == NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': its format is none that there is", d->key);
+        }
+        if (d->type != CF_TYPE_TEXT) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': a format applies only to text", d->key);
+        }
+    }
+    if ((d->step < 0) || ((d->step != 0) && (d->type != CF_TYPE_INT))) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': a step is of an int, and is 1 or more", d->key);
+    }
+    if (((d->flags & (unsigned)CF_UNIQUE) != 0u) && (d->list_mode == CF_LIST_NONE)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_UNIQUE is for a list", d->key);
     }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
@@ -621,7 +652,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     const char* key;
     size_t      i;
     cf_bool     copied = CF_TRUE;
-    cf_bool     member;
+    cf_bool     member = CF_FALSE;
     cf_def*     kept;
     cf_def      normalized;
     size_t      bytes;
@@ -662,7 +693,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         normalized.migrate_user = NULL;
     }
     d = &normalized;
-    if (!def_check(d, err)) {
+    if (!def_check(d, &member, err)) {
         return CF_FALSE;
     }
     klen = strlen(d->key);
@@ -699,8 +730,13 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
         for (i = 0; (d->list_mode != CF_LIST_NONE) && (i < ds->count); ++i) {
-            if (defset_under(ds->defs[i].key, strlen(ds->defs[i].key), d->key, klen) !=
-                CF_FALSE) {
+            const char* other = ds->defs[i].key;
+            size_t      same  = 0; /* most differ early, so no length is asked for */
+
+            while ((same < klen) && (other[same] == d->key[same])) {
+                ++same;
+            }
+            if ((same == klen) && (other[klen] == '.')) {
                 return cf_error_set(
                     err, CF_E_DEFINITION, d->key, NULL,
                     "a list owns its count and indexed member definitions");
@@ -723,11 +759,11 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             }
         }
     }
-    member = cfi_member_key(d->key);
     if (((ds->tables != NULL) || member) && cfi_member_clash(ds, d)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': a list of tables has its elements under its key "
-                            "and their number, .count, and nothing else",
+                            "and their number, .count, a map the names that a user "
+                            "picks, and neither has another key beside them",
                             d->key);
     }
     if ((ds->count == ds->capacity) && !defset_grow(ds)) {
@@ -808,6 +844,91 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         index_put(ds->index, ds->index_cap, ds->defs, ds->count);
     }
     ++ds->count;
+    return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * The environment's own names (D-285)
+ * ------------------------------------------------------------------ */
+
+const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n) {
+    const cf_env_name* e = ds->env_names;
+
+    while ((e != NULL) && ((strncmp(e->name, name, n) != 0) || (e->name[n] != '\0'))) {
+        e = e->next;
+    }
+    return e;
+}
+
+const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
+                                const cf_env_name* from) {
+    const cf_env_name* e = (from != NULL) ? from->next : ds->env_names;
+
+    while ((e != NULL) && (strcmp(e->key, key) != 0)) {
+        e = e->next;
+    }
+    return e;
+}
+
+static cf_bool env_name_valid(const char* name) {
+    size_t i = 0u;
+
+    while ((name[i] != '\0') && (name[i] != '=') && ((unsigned char)name[i] >= 0x20u) &&
+           ((unsigned char)name[i] != 0x7Fu)) {
+        ++i;
+    }
+    return (name[i] == '\0') ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
+                            cf_error* err) {
+    const cf_def*      d = ((key != NULL) && !cfi_member_key(key))
+                               ? cf_defset_find(ds, key, strlen(key))
+                               : NULL;
+    const cf_env_name* other;
+    const cf_env_name* mine;
+    cf_env_name*       e;
+    cf_bool            copied = CF_TRUE;
+
+    if ((d == NULL) || (strcmp(d->key, key) != 0)) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "a variable is named for '%s', which is no key of the "
+                            "contract that one variable can give",
+                            (key != NULL) ? key : "(null)");
+    }
+    if ((name == NULL) || (name[0] == '\0') || !env_name_valid(name)) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': a variable's name is not empty and has no '=' and "
+                            "no control character",
+                            key);
+    }
+    other = cfi_env_name_find(ds, name, strlen(name));
+    if (other != NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "the variable '%s' gives '%s', and cannot give '%s' too",
+                            name, other->key, key);
+    }
+    e = (cf_env_name*)cf_arena_calloc(ds->arena, sizeof *e);
+    if (e != NULL) {
+        e->name = defset_dup(ds->arena, name, &copied);
+        e->key  = defset_dup(ds->arena, key, &copied);
+    }
+    if ((e == NULL) || !copied) {
+        return cf_error_set(err, CF_E_MEMORY, key, NULL,
+                            "no room for the name of a variable");
+    }
+    e->turn = 1u;
+    for (mine = cfi_env_next(ds, key, NULL); mine != NULL;
+         mine = cfi_env_next(ds, key, mine)) {
+        ++e->turn;
+    }
+    ds->env_turns = (e->turn > ds->env_turns) ? e->turn : ds->env_turns;
+    if (ds->last_env_name == NULL) {
+        ds->env_names = e;
+    } else {
+        ds->last_env_name->next = e;
+    }
+    ds->last_env_name = e;
     return CF_TRUE;
 }
 
@@ -919,7 +1040,8 @@ cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err) {
         if (!cfi_member_prefix_valid(prefix, strlen(prefix)) ||
             cfi_member_clash(ds, &as)) {
             return cf_error_set(err, CF_E_DEFINITION, prefix, NULL,
-                                "'%s' does not open the tables of a list", prefix);
+                                "'%s' does not open the tables of a list or a map",
+                                prefix);
         }
         if (!cfi_member_defined(ds, prefix)) {
             return cf_error_set(err, CF_E_MEMORY, prefix, NULL,
@@ -957,9 +1079,10 @@ static cf_bool open_over(const char* prefix, const char* key, size_t keylen) {
 }
 
 /* Under "upstream.*", which opens the tables of a list. */
-static cf_bool open_over_tables(const char* prefix, const char* key, size_t keylen) {
+static cf_bool open_over_tables(const cf_defset* ds, const char* prefix,
+                                const char* key, size_t keylen) {
     char         pattern[CF_KEY_MAX];
-    const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
+    const size_t n = cfi_member_pattern(ds, key, keylen, pattern, sizeof pattern);
 
     return open_over(prefix, pattern, n);
 }
@@ -974,7 +1097,7 @@ cf_bool cf_defset_is_open(const cf_defset* ds, const char* key, size_t keylen) {
         const char* p = ds->open_prefixes[i];
 
         if (open_over(p, key, keylen) ||
-            (cfi_member_key(p) && open_over_tables(p, key, keylen))) {
+            (cfi_member_key(p) && open_over_tables(ds, p, key, keylen))) {
             return CF_TRUE;
         }
     }
@@ -1212,7 +1335,7 @@ const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen
 
     if ((p == NULL) && (ds != NULL) && (key != NULL) && (ds->tables != NULL)) {
         char         pattern[CF_KEY_MAX];
-        const size_t n = cfi_member_pattern(key, keylen, pattern, sizeof pattern);
+        const size_t n = cfi_member_pattern(ds, key, keylen, pattern, sizeof pattern);
 
         p = (n != 0u) ? defset_list_projection(ds, pattern, n) : NULL;
     }
@@ -1321,13 +1444,47 @@ static size_t nearest_cutoff(size_t keylen) {
 static const char* members_as_defined(const cf_defset* ds, const char* key, size_t* n,
                                       char* buf, size_t cap) {
     const size_t len =
-        (ds->tables != NULL) ? cfi_member_pattern(key, *n, buf, cap) : 0u;
+        (ds->tables != NULL) ? cfi_member_pattern(ds, key, *n, buf, cap) : 0u;
 
     if (len == 0u) {
         return key;
     }
     *n = len;
     return buf;
+}
+
+/* The distance of key[0, n) from the key of a definition, with what stands there for
+   an index or a name (D-290) as `key` has it: it is no part of a mistake. Where `key`
+   ends before one, the definition's does too. */
+static size_t spelt_distance(const char* def, const char* key, size_t n,
+                             size_t cutoff) {
+    char   as[CF_KEY_MAX];
+    size_t at  = 0u; /* in `key`, at the start of the segment */
+    size_t len = 0u;
+    size_t i   = 0u;
+
+    as[0] = '\0';
+    while (def[i] != '\0') {
+        const size_t  to   = strcspn(&def[i], ".");
+        const size_t  have = (at < n) ? strcspn(&key[at], ".") : 0u;
+        const size_t  end  = ((at + have) < n) ? have : ((at < n) ? (n - at) : 0u);
+        const cf_bool any  = ((def[i] == '*') || (def[i] == '<')) ? CF_TRUE : CF_FALSE;
+        const size_t  add  = any ? end : to;
+
+        if ((any && (end == 0u)) || (len > (sizeof(as) - 2u)) ||
+            (add > ((sizeof(as) - 2u) - len))) {
+            break;
+        }
+        if (len != 0u) {
+            as[len] = '.';
+            ++len;
+        }
+        (void)memcpy(&as[len], any ? &key[at] : &def[i], add);
+        len += add;
+        i += to + ((def[i + to] == '.') ? 1u : 0u);
+        at += end + 1u;
+    }
+    return edit_distance(key, n, as, len, cutoff);
 }
 
 size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out) {
@@ -1357,7 +1514,8 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
                                         size_t n, const char* key, size_t keylen) {
     char          pattern[CF_KEY_MAX];
     const char*   asked;
-    const cf_def* best = NULL;
+    const cf_def* best  = NULL;
+    const size_t  whole = keylen;
     size_t        cutoff;
     size_t        best_d;
     size_t        i;
@@ -1379,6 +1537,9 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
             continue;
         }
         d = edit_distance(asked, keylen, def->key, strlen(def->key), cutoff);
+        if ((d >= best_d) && cfi_member_key(def->key)) {
+            d = spelt_distance(def->key, key, whole, nearest_cutoff(whole));
+        }
         if (d < best_d) {
             best_d = d;
             best   = def;
@@ -1408,6 +1569,7 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     char          pattern[CF_KEY_MAX];
     const char*   asked;
     const cf_def* best   = NULL;
+    const size_t  whole  = keylen;
     size_t        best_d = 0;
     size_t        cutoff;
     size_t        i;
@@ -1422,6 +1584,10 @@ const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t key
     for (i = 0; i < ds->count; ++i) {
         const char* k = ds->defs[i].key;
         size_t      d = edit_distance(asked, keylen, k, strlen(k), cutoff);
+
+        if ((d >= best_d) && cfi_member_key(k)) {
+            d = spelt_distance(k, key, whole, nearest_cutoff(whole));
+        }
         if (d < best_d) {
             best_d = d;
             best   = &ds->defs[i];

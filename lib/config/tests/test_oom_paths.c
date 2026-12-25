@@ -853,17 +853,64 @@ static void oom_add_candidate(void) {
     (void)cf_oom_sweep("a candidate added", try_add_candidate, NULL);
 }
 
+#if CF_WITH_MEMBERS
+typedef struct oom_routes {
+    struct oom_route {
+        char host[8];
+        int  port;
+    } up[2];
+    unsigned up_count;
+} oom_routes;
+
+static int try_tables(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    static const cf_field each[] = {
+        CF_FIELD_TEXT(struct oom_route, host, "host", ""),
+        CF_FIELD_INT(struct oom_route, port, "port", 80, 1, 65535)};
+    static const cf_field_table of_each = {CF_FIELDS_OF(each)};
+    static const cf_field       table[] = {
+        CF_FIELD_TABLES(oom_routes, up, up_count, "up", of_each)};
+    static const cf_pair pairs[] = {
+        {"up.count", "2"}, {"up.0.host", "a"}, {"up.1.host", "b"}, {"up.1.port", "9"}};
+    cf_builder* b = cf_build(a);
+    cf_config*  c;
+    oom_routes  s;
+
+    (void)ctx;
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_fields_define(b, CF_FIELDS_OF(table));
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, pairs, 4);
+    c = cf_builder_create(b, err);
+    if (c == NULL) {
+        return CF_OOM_FAILED;
+    }
+    check(cf_fields_read(c, CF_FIELDS_OF(table), &s, err), "a built one is read");
+    check(s.up_count == 2 && s.up[0].port == 80 && s.up[1].port == 9, "whole");
+    *digest = cf_digest(c);
+    cf_config_free(c);
+    return CF_OOM_DONE;
+}
+#endif
+
 /* A struct's table: its definitions, the build and the read (Y-56). The struct is
    whole, or as it was. */
 typedef struct oom_fields {
-    char host[32];
-    int  port;
+    char     host[32];
+    int      port;
+    char     names[4][8];
+    unsigned names_count;
 } oom_fields;
 
 static int try_fields(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
     static const cf_field table[] = {
         CF_FIELD_TEXT(oom_fields, host, "server.host", "0.0.0.0"),
-        CF_FIELD_INT(oom_fields, port, "server.port", 8080, 1, 65535)};
+        CF_FIELD_INT(oom_fields, port, "server.port", 8080, 1, 65535),
+        CF_FIELD_TEXT(oom_fields, names[0], "names", NULL),
+        CF_FIELD_LIST(oom_fields, names, names_count)};
+    static const cf_pair pairs[] = {
+        {"names.count", "3"}, {"names.0", "a"}, {"names.1", "b"}, {"names.2", "c"}};
     cf_builder* b = cf_build(a);
     cf_config*  c;
     oom_fields  s;
@@ -874,12 +921,15 @@ static int try_fields(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error
         return no_room(err, "a builder");
     }
     (void)cf_fields_define(b, CF_FIELDS_OF(table));
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, pairs, 4);
     c = cf_builder_create(b, err);
     if (c == NULL) {
         return CF_OOM_FAILED;
     }
     check(cf_fields_read(c, CF_FIELDS_OF(table), &s, err), "a built one is read");
-    check(s.port == 8080 && strcmp(s.host, "0.0.0.0") == 0, "whole");
+    check(s.port == 8080 && strcmp(s.host, "0.0.0.0") == 0 && s.names_count == 3 &&
+              strcmp(s.names[2], "c") == 0,
+          "whole");
     *digest = cf_digest(c);
     cf_config_free(c);
     return CF_OOM_DONE;
@@ -887,6 +937,9 @@ static int try_fields(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error
 
 static void oom_fields_table(void) {
     (void)cf_oom_sweep("a struct's table", try_fields, NULL);
+#if CF_WITH_MEMBERS
+    (void)cf_oom_sweep("a struct's list of structs", try_tables, NULL);
+#endif
 }
 
 int main(void) {

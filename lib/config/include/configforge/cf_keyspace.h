@@ -141,8 +141,12 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 #define CF_CAND_FAILED 4096u
 
 #if CF_INTERNAL_API
-/* Writeback-only provenance on a synthesized array count. */
+/* On the length that a reader gave an array of a document: no member called
+   "count" has it. */
 #define CFI_CAND_ARRAY_COUNT 8192u
+/* On a value whose user called it "count" where names are the user's (D-290): it is
+   the length of nothing. */
+#define CFI_CAND_NAMED_COUNT 16384u
 #endif
 
 typedef struct cf_candidate {
@@ -183,7 +187,9 @@ typedef enum cf_refusal {
     CF_REFUSAL_REFERENCE, /* a ${...} that is not a well-formed key   */
     CF_REFUSAL_NO_VALUE,  /* a reference to a key that has no value   */
     CF_REFUSAL_NUMBER,    /* a number the declared type cannot hold   */
-    CF_REFUSAL_CHECK      /* the program's own check, cf_def.check (2.6) */
+    CF_REFUSAL_CHECK,     /* the program's own check, cf_def.check (2.6) */
+    CF_REFUSAL_FORMAT,    /* text that is not of cf_def.format (2.8)     */
+    CF_REFUSAL_STEP       /* a number that is no multiple of cf_def.step (2.8) */
 } cf_refusal;
 
 /* The kind's short name ("range"), as the report writes it, and the fixed

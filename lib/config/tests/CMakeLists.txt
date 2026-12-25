@@ -64,6 +64,9 @@ set(CF_UNIT_TESTS
     test_diff
     test_diag
     test_relation
+    test_env_names
+    test_schema_ref
+    test_textformat
     test_schema
     test_yaml
     test_xml
@@ -80,6 +83,7 @@ set(CF_UNIT_TESTS
     test_interpolate
     test_rename
     test_check
+    test_maps
     test_members
     test_migrate
     test_null
@@ -183,6 +187,8 @@ file(
   ${cf_include}/cf_inc
   ${cf_include}/cf_inc/sub
   ${cf_include}/cf_inc/deep
+  ${cf_include}/cf_inc/star
+  ${cf_include}/cf_inc/star/sub.toml
   ${cf_include}/cf_inc/conf.d
   ${cf_include}/cf_inc/conf.d/frag)
 # And test_expr's: the files it writes.
@@ -205,6 +211,12 @@ target_compile_definitions(
   test_smile
   PRIVATE
     CF_TEST_SMILE_MANY="${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/fixtures/smile/many.smile")
+
+# A schema that pydantic wrote.
+target_compile_definitions(
+  test_schema_ref
+  PRIVATE
+    CF_TEST_PYDANTIC="${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/fixtures/schema/pydantic.json")
 
 # test_busy holds a store as another writer does, with a connection of its own.
 if(CF_WITH_SQLITE)
@@ -283,7 +295,10 @@ if(NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     "1:this_member_is_no_array_of_char"
     "2:this_member_is_no_signed_integer"
     "3:this_member_is_no_unsigned_integer"
-    "4:this_member_is_no_signed_integer")
+    "4:this_member_is_no_signed_integer"
+    "5:this_member_is_no_array_of_char"
+    "6:this_member_is_no_unsigned_integer"
+    "7:no member named .+check")
     string(REPLACE ":" ";" parts "${entry}")
     list(GET parts 0 n)
     list(GET parts 1 why)

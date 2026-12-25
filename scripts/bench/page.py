@@ -76,6 +76,91 @@ def max_mib(adapter):
     return None
 
 
+WHOLE_NUMBERS = ("load_us", "lookup_ns", "peak_kib", "bytes_added")
+
+
+def whole_faults(rows):
+    """What is wrong with the rows of the whole libraries (D-281)."""
+    if not isinstance(rows, list):
+        return ["whole is not a list"]
+    known = load_json("settings.json")["whole"]
+    bad = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("lib"), str):
+            bad.append("a whole row has no lib")
+        elif row["lib"] not in known:
+            bad.append("a whole row is of a library that settings.json has not")
+        else:
+            for k in WHOLE_NUMBERS:
+                v = row.get(k)
+                if type(v) not in (int, float) or not 0 <= v < math.inf:
+                    bad.append("the whole row of {} has invalid {}".format(row["lib"], k))
+    return bad
+
+
+def whole_static():
+    """What each configuration library does by itself, from settings.json."""
+    libs = load_json("settings.json")["whole"]
+    pins = libraries_pins()
+    out = ["### Whole libraries\n",
+           ("A program does not pick a configuration library by its reader alone. "
+            "`bench/compare/whole/` has one small program, written once for each: 24 settings "
+            "with defaults (integers with a range, booleans, reals and texts), a file that "
+            "sets 16 of them, the environment and the command line, typed and checked, in one "
+            "struct. What a library does not do, its program does by hand, and that is in its "
+            "numbers. All print the same settings and refuse the same wrong ones before "
+            "anything is measured (`whole.same`; D-281).\n")]
+    names = list(next(iter(libs.values()))["does"])
+    out.append("| Library | Version | Licence | Syntax | How it is used |")
+    out.append("| ------- | ------- | ------- | ------ | -------------- |")
+    for lib in libs.values():
+        pin = pins.get(lib["pin"], {})
+        title = "[{}]({})".format(lib["title"], pin["URL"]) if pin else lib["title"]
+        out.append("| {} | {} | {} | {} | {} |".format(
+            title, pin.get("TAG", "this tree"), pin.get("LICENSE", "MIT"), lib["file"],
+            cell_text(lib["settings"])))
+    out.append("")
+    out.append("What each does by itself:\n")
+    out.append("| Library | " + " | ".join(n[0].upper() + n[1:] for n in names) + " |")
+    out.append("| ------- |" + " --- |" * len(names))
+    for lib in libs.values():
+        out.append("| {} | {} |".format(lib["title"], " | ".join(cell_text(lib["does"][n]) for n in names)))
+    out.append("")
+    return out
+
+
+def whole_table(run):
+    """The whole libraries' numbers of one run; nothing for a run without them."""
+    rows = run.get("whole") or []
+    if not rows or whole_faults(rows):
+        return []
+    libs = load_json("settings.json")["whole"]
+    ours = [r for r in rows if r["lib"].startswith("configforge")]
+    others = [r for r in rows if not r["lib"].startswith("configforge")]
+    names = {"load_us": "the load", "lookup_ns": "the lookup", "peak_kib": "the peak", "bytes_added": "the code"}
+    behind = []
+    if ours and others:
+        for k in WHOLE_NUMBERS:
+            best = min(others, key=lambda r: r[k])
+            if min(r[k] for r in ours) > best[k]:
+                behind.append("{} ({})".format(names[k], libs[best["lib"]]["title"]))
+    out = ["#### Whole libraries\n",
+           ("One load is the file, the environment and the command line into the struct, and "
+            "all of it freed; a lookup is one typed read by the key's text; the peak is what "
+            "one load adds to the process's; the code is what the program is larger by than "
+            "one with no library.{}\n").format(
+                " ConfigForge is behind the best other one in " + ", ".join(behind) + "."
+                if behind else "")]
+    out.append("| Library | Load (\u00b5s) | Lookup (ns) | Peak (KiB) | Code added (KiB) |")
+    out.append("| ------- | --------: | ----------: | ---------: | ---------------: |")
+    for r in sorted(ours, key=lambda r: r["lib"]) + sorted(others, key=lambda r: r["lib"]):
+        mark = "**%s**" if r in ours else "%s"
+        out.append("| {} | {:.1f} | {:.1f} | {} | {:.1f} |".format(
+            mark % libs[r["lib"]]["title"], r["load_us"], r["lookup_ns"], r["peak_kib"],
+            r["bytes_added"] / 1024.0))
+    return out + [""]
+
+
 def cell_text(s):
     return s.replace("|", "\\|").replace("\n", " ")
 
@@ -136,6 +221,8 @@ def static_block():
         marks = " | ".join(c if c in d["formats"] else " " for c in "JYTCIX")
         out.append("| `{}` | {} | {} |".format(d["name"], cell_text(d["what"]), marks))
     out.append("")
+
+    out.extend(whole_static())
 
     out.append("### What each library checks\n")
     out.append("`cfb_compare --mode probe` gives every reader the same eight probe "
@@ -252,6 +339,8 @@ def validate(path):
                 value = c.get(metric)
                 if (type(value) not in (int, float) or not 0 <= value < math.inf):
                     bad.append("an accepted lookup cell has invalid " + metric)
+    if "whole" in r:
+        bad.extend(whole_faults(r["whole"]))
     if bad:
         print("page: {}: {}".format(path, "; ".join(bad)))
         return 1
@@ -556,6 +645,7 @@ def history_block(runs, base, outdir):
     if fulls:
         last = fulls[-1]
         out.extend(lookup_table(last))
+        out.extend(whole_table(last))
         out.append("#### Size and memory\n")
         sizes = {s["lib"]: s["bytes_added"] for s in last.get("sizes", [])}
         mem = {}

@@ -69,19 +69,45 @@ configforge_apply_warnings(fields)
 configforge_apply_analysis(fields)
 string(
   CONCAT fields_args "-E|||env|||APP_TOKEN=x|||$<TARGET_FILE:fields>"
-         "|||--server.port=7000|||--server.timeout=2m|||--log.level=warn")
+         "|||--server.port=7000|||--server.timeout=2m|||--log.level=warn"
+         "|||--server.allow=10.0.0.1|||--server.allow=::1")
 add_test(
   NAME example.fields
   COMMAND
     ${CMAKE_COMMAND} -DEXE=${CMAKE_COMMAND} "-DARGS=${fields_args}"
     -DDIR=${CMAKE_CURRENT_BINARY_DIR}/fields-run
-    "-DEXPECT=0.0.0.0:7000, warn, timeout 120000 ms, tls off" -P
+    "-DEXPECT=0.0.0.0:7000, warn, timeout 120000 ms, tls off, 2 allowed" -P
     ${CF_EXAMPLE_EXPECT})
 add_test(NAME example.fields.required COMMAND fields)
 add_test(NAME example.fields.range COMMAND fields --token=x
                                            --server.port=70000)
-set_tests_properties(example.fields.required example.fields.range
-                     PROPERTIES WILL_FAIL TRUE)
+add_test(NAME example.fields.rule COMMAND fields --token=x
+                                          --server.allow=everybody)
+set_tests_properties(
+  example.fields.required example.fields.range example.fields.rule
+  PROPERTIES WILL_FAIL TRUE)
+
+if(CF_WITH_MEMBERS)
+  add_executable(tables tables.c)
+  target_link_libraries(tables PRIVATE configforge)
+  set_target_properties(
+    tables
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(tables)
+  configforge_apply_analysis(tables)
+  string(CONCAT tables_args "--upstream.count=2|||--upstream.0.host=a"
+                "|||--upstream.1.host=b|||--upstream.1.port=8080")
+  add_test(
+    NAME example.tables
+    COMMAND
+      ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:tables> "-DARGS=${tables_args}"
+      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tables-run
+      "-DEXPECT=2 upstream, a:80, b:8080" -P ${CF_EXAMPLE_EXPECT})
+  add_test(NAME example.tables.required COMMAND tables --upstream.count=1)
+  set_tests_properties(example.tables.required PROPERTIES WILL_FAIL TRUE)
+endif()
 
 # The examples docs/Guide.md walks through. Each is built in every build,
 # so it compiles against any set of options, and run where the parts it

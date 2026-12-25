@@ -1441,9 +1441,9 @@ jobs:
       - name: Did the comparison change
         id: changed
         run: python3 scripts/bench/changed.py --before "${{ github.event.before }}"
-      - name: Install valgrind and expat
+      - name: Install valgrind, expat and flex
         if: steps.changed.outputs.run == 'true'
-        run: bash scripts/buildenv/ubuntu-ci-apt.sh valgrind libexpat1-dev
+        run: bash scripts/buildenv/ubuntu-ci-apt.sh valgrind libexpat1-dev flex
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: steps.changed.outputs.run == 'true'
         with:

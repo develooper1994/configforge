@@ -23,14 +23,15 @@ typedef struct sp_part {
 } sp_part;
 
 typedef struct sp_args {
-    const char* in;
-    const char* as;
-    sp_part*    part; /* the rest, when it is asked for, is one of them */
-    eo_file*    out;  /* one for each */
-    size_t      n;
-    em_set      em;
-    cf_bool     dry_run;
-    cf_bool     overwrite;
+    const char*  in;
+    const char*  as;
+    sp_part*     part; /* the rest, when it is asked for, is one of them */
+    eo_file*     out;  /* one for each */
+    size_t       n;
+    em_set       em;
+    codec_schema by;
+    cf_bool      dry_run;
+    cf_bool      overwrite;
 } sp_args;
 
 /* `--part /path=file` or, with `rest`, `--rest file`. */
@@ -90,6 +91,9 @@ static cf_bool sp_parse(int argc, char** argv, sp_args* a, cf_arena* ar) {
             a->overwrite = CF_TRUE;
             continue;
         }
+        if (codec_schema_flag(&a->by, arg)) {
+            continue;
+        }
         if (strcmp(arg, "--part") == 0 || strcmp(arg, "--rest") == 0) {
             ok = (ok && sp_add(a, value, (arg[2] == 'r') ? CF_TRUE : CF_FALSE))
                      ? CF_TRUE
@@ -104,14 +108,19 @@ static cf_bool sp_parse(int argc, char** argv, sp_args* a, cf_arena* ar) {
             ok    = (ok && a->as == NULL) ? CF_TRUE : CF_FALSE;
             a->as = value;
         } else {
-            ok = (em_option(&a->em, ar, arg, value) == 1) ? CF_TRUE : CF_FALSE;
+            ok = (em_option(&a->em, ar, arg, value) == 1 ||
+                  codec_schema_option(&a->by, arg, value) == 1)
+                     ? CF_TRUE
+                     : CF_FALSE;
         }
         if (!ok) {
             return CF_FALSE;
         }
         ++i;
     }
-    return (a->in != NULL && a->n != 0u) ? CF_TRUE : CF_FALSE;
+    return (a->in != NULL && a->n != 0u && codec_schema_whole(&a->by, a->as))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The destinations: each may be written, and no two, nor one and the input, are
@@ -214,7 +223,8 @@ static int sp_split(sp_args* a, cf_arena* ar) {
     cf_detect       how;
     cv_tree         t;
     size_t          i;
-    int rc = codec_read(a->in, a->as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
+    int             rc =
+        codec_read(a->in, a->as, CODEC_UNPACK, ar, &blob, &from, &how, &method, &a->by);
 
     if (rc == 0) {
         rc = sp_places(a, from);
@@ -291,7 +301,7 @@ int codec_split(int argc, char** argv) {
     } else if (!sp_parse(argc, argv, &a, ar)) {
         fputs("codec: split <file> --part </path>=<file> [--to <format>]... "
               "[--rest <file> [--to <format>]] [--as <format>] [--overwrite] "
-              "[--dry-run] " EM_USAGE "\n",
+              "[--dry-run] " EM_USAGE " " SCHEMA_USAGE "\n",
               stderr);
     } else {
         rc = sp_split(&a, ar);

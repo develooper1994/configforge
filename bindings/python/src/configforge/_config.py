@@ -64,6 +64,7 @@ class flag:
     DEPRECATED = 1 << 2
     TRANSIENT = 1 << 3
     RESTART = 1 << 4
+    UNIQUE = 1 << 5
 
 
 OPTIONAL = 1 << 16
@@ -373,7 +374,8 @@ class Builder:
                     policy: Sequence[str] | None = None,
                     doc: str | None = None, _unit: int | None = None,
                     _ranged: bool = False,
-                    _check: Callable[[Any], str | None] | None = None) -> Builder:
+                    _check: Callable[[Any], str | None] | None = None,
+                    _format: str | None = None, _step: int | None = None) -> Builder:
         """Declare a scalar list; defaults are copied, and ``[]`` is an
         empty default. ``append`` combines lower-precedence lists.
         ``separator=""`` disables environment splitting. Numeric bounds
@@ -418,6 +420,7 @@ class Builder:
             d.aliases = self._keep.argv(aliases)
         if policy is not None:
             d.policy = self._keep.argv(policy)
+        self._formatted(d, _format, _step)
         if _check is not None:
             self._checked(d, _check)
         if default is not None:
@@ -445,6 +448,17 @@ class Builder:
             d.list_default_count = len(default)
         n.lib.cf_builder_define(raw, ctypes.byref(d))
         return self
+
+    def _formatted(self, d: n.cf_def, name: str | None, step: int | None) -> None:
+        """The format of a text, by its name, and the step of an int; None for none."""
+        if name is None and step is None:
+            return
+        if not n.HAVE_ENV_NAME:  # of the same version
+            raise RuntimeError("a Format and a Step need libconfigforge 2.8 (cf_def)")
+        if name is not None:
+            d.format = n.TEXT_FORMATS.index(name)
+        if step is not None:
+            d.step = n.fit(step, ctypes.c_int64)
 
     def _checked(self, d: n.cf_def, check: Callable[[Any], str | None]) -> None:
         """``check`` as the contract's own: what it says of a value, a bool,
@@ -478,7 +492,8 @@ class Builder:
                        lo: float | None, hi: float | None,
                        allowed: Sequence[str] | None, doc: str | None,
                        unit: int | None,
-                       check: Callable[[Any], str | None] | None = None) -> None:
+                       check: Callable[[Any], str | None] | None = None,
+                       text_format: str | None = None, step: int | None = None) -> None:
         """One scalar with all a dataclass's field says of it."""
         kinds = {bool: n.TYPE_BOOL, int: n.TYPE_INT, float: n.TYPE_REAL, str: n.TYPE_TEXT}
         if kind is float and not n.HAVE_REAL:
@@ -499,6 +514,7 @@ class Builder:
                 d.rmax = float("inf") if hi is None else float(hi)
         if allowed is not None:
             d.allowed = self._keep.argv(allowed)
+        self._formatted(d, text_format, step)
         if check is not None:
             self._checked(d, check)
         if default is not None:
@@ -533,6 +549,14 @@ class Builder:
         if not n.HAVE_SCHEMA:
             raise RuntimeError("schema needs libconfigforge 1.2 (cf_builder_schema)")
         n.lib.cf_builder_schema_file(self._live(), self._keep.s(path))
+        return self
+
+    def env_name(self, key: str, name: str) -> Builder:
+        """An environment variable that also gives ``key``, by its whole name:
+        ``env_name("server.port", "PORT")``. The key is defined before."""
+        if not n.HAVE_ENV_NAME:
+            raise RuntimeError("env_name needs libconfigforge 2.8 (cf_builder_env_name)")
+        n.lib.cf_builder_env_name(self._live(), self._keep.s(key), self._keep.s(name))
         return self
 
     def open(self, prefix: str) -> Builder:

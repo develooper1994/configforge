@@ -31,11 +31,13 @@ typedef struct dotenv_state {
 /* The file, its bytes in `bytes`, through the environment's mapping. */
 static cf_bool dotenv_read(dotenv_state* st, const cf_source* s, cf_keyspace* ks,
                            cf_arena* bytes) {
-    cf_listsink out;
-    cf_keymap   map;
-    cf_blob     blob;
-    cf_blob     text;
-    unsigned    enc;
+    cf_listsink         out;
+    cf_keymap           map;
+    cfi_env_turn        names = {NULL, 0u};
+    const cfi_env_turn* given = NULL;
+    cf_blob             blob;
+    cf_blob             text;
+    unsigned            enc;
 
     if (bytes == NULL) {
         st->failed = CF_TRUE;
@@ -61,16 +63,28 @@ static cf_bool dotenv_read(dotenv_state* st, const cf_source* s, cf_keyspace* ks
     }
     cf_keymap_init(&map, CF_KEYMAP_ENV, st->prefix);
     if (cf_defset_count((const cf_defset*)s->ref) != 0) {
+        const cf_defset* const ds = (const cf_defset*)s->ref;
+
+        /* as cf_env_load reads them */
+        names.defs = ds;
+        given      = (ds->env_names != NULL) ? &names : NULL;
+        for (names.turn = ds->env_turns; names.turn != 0u; --names.turn) {
+            if (!cfi_lex_dotenv(text.p, text.n, st->path, &map, &names,
+                                cf_listsink_of(&out), &st->err)) {
+                st->failed = CF_TRUE;
+                return CF_FALSE;
+            }
+        }
         out.natural_pass = CF_TRUE;
-        if (!cf_lex_dotenv(text.p, text.n, st->path, &map, cf_listsink_of(&out),
-                           &st->err)) {
+        if (!cfi_lex_dotenv(text.p, text.n, st->path, &map, given, cf_listsink_of(&out),
+                            &st->err)) {
             st->failed = CF_TRUE;
             return CF_FALSE;
         }
         out.natural_pass = CF_FALSE;
     }
-    if (!cf_lex_dotenv(text.p, text.n, st->path, &map, cf_listsink_of(&out),
-                       &st->err)) {
+    if (!cfi_lex_dotenv(text.p, text.n, st->path, &map, given, cf_listsink_of(&out),
+                        &st->err)) {
         st->failed = CF_TRUE;
         return CF_FALSE;
     }

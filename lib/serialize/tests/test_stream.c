@@ -229,6 +229,13 @@ static const doc_case g_docs[] = {
     {"json5", "refused", "{\n a: 1,\n b: @\n}\n"},
     {"toml", "read", "a = 1\nb = \"x\"\n[t]\nc = [1, 2]\nd = 2024-01-02\n"},
     {"toml", "refused", "a = 1\nb = 2\nc = = 3\n"},
+#if CF_WITH_REAL
+    {"toml", "read",
+     "a = 1.50000000000000000000000000000000000000000000000000\n"
+     "b = 1_0000000000000000000000000000000000000000000000.5e-3\nc = 2\n"},
+#endif
+    {"toml", "refused",
+     "a = 1\nb = 123456789012345678901234567890123456789012345678901234567890\n"},
     {"ini", "read", "; c\n[s]\na = 1\nb = two words\n[t]\nc = x\n"},
     {"ini", "refused", "[s]\na = 1\n[unclosed\n"},
     {"properties", "read", "# c\na = 1\nb : two\\\n  lines\nc=x\n"},

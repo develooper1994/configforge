@@ -5,12 +5,18 @@
  * hold, with the key and the place, before anything is read. Reading goes over
  * the table twice: once to see that every value fits, once to write them, and
  * a struct is never half new. The configuration does not change between.
+ *
+ * A list and a rule are entries behind their field (Y-57, D-276): field_more
+ * gathers them, and says what is wrong with them, for both functions. A list of
+ * structs (Y-58, D-277) is defined under "<key>.*." and read under "<key>.<i>.",
+ * by the same steps; it has no other list of structs in it, so nothing recurses.
  */
 
 #include "configforge/cf_fields.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_iterate.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
@@ -178,6 +184,12 @@ static const char* field_def(const cf_field* f, cf_def* d) {
         break;
     case CF_FIELD_KIND_INT:
     case CF_FIELD_KIND_UINT:
+    case CF_FIELD_KIND_LIST: /* not here: the field before it has it */
+    case CF_FIELD_KIND_RULE:
+    case CF_FIELD_KIND_ENV:
+    case CF_FIELD_KIND_FORMAT:
+    case CF_FIELD_KIND_STEP:
+    case CF_FIELD_KIND_TABLES: /* nor this: it is no one definition */
     default:
         why = field_range(f, d);
         break;
@@ -200,42 +212,318 @@ static cf_bool fields_known(const cf_field* fields, size_t count, size_t each) {
 static cf_field field_at(const cf_field* fields, size_t i, size_t each) {
     cf_field f;
 
+    if (each == sizeof f) {
+        return fields[i];
+    }
     (void)memset(&f, 0, sizeof f);
     (void)memcpy((char*)&f, &((const char*)fields)[i * each], each);
     return f;
 }
 
+/* What the entries behind a field say of it. */
+typedef struct field_extra {
+    size_t               next; /* the next field's index        */
+    const cf_field_rule* rule; /* or NULL                       */
+    size_t               envs; /* how many variables it names   */
+    cf_text_format       format;
+    cf_i64               step;
+    cf_bool              is_list;
+    size_t               array; /* the array's offset            */
+    size_t               holds; /* and how many elements it has  */
+    size_t               count; /* the offset of its count       */
+    size_t               count_size;
+} field_extra;
+
+static const char* field_more_list(const cf_field* f, const cf_field* e,
+                                   field_extra* m) {
+    const char* why = NULL;
+    cf_i64      lo  = 0;
+    cf_i64      hi  = 0;
+
+    if (m->is_list != CF_FALSE) {
+        why = "two lists or two rules for one field";
+    } else if (((cf_u64)e->dflt != (cf_u64)f->offset) ||
+               ((cf_u64)e->min != (cf_u64)f->size)) {
+        why = "its array is not the member before it";
+    } else if (e->max <= 0) {
+        why = "its array has no elements";
+    } else if (!field_ends(e->size, CF_FALSE, &lo, &hi) || (hi < e->max)) {
+        why = "its count's member is too narrow";
+    } else {
+        m->is_list    = CF_TRUE;
+        m->array      = f->offset;
+        m->holds      = (size_t)e->max;
+        m->count      = e->offset;
+        m->count_size = e->size;
+    }
+    return why;
+}
+
+static const char* field_more_rule(const cf_field* e, field_extra* m) {
+    const void* const          at   = e->text;
+    const cf_field_rule* const rule = (const cf_field_rule*)at;
+
+    if (m->rule != NULL) {
+        return "two lists or two rules for one field";
+    }
+    if ((rule == NULL) || (rule->check == NULL)) {
+        return "its rule has no function";
+    }
+    m->rule = rule;
+    return NULL;
+}
+
+static const char* field_more_format(const cf_field* e, field_extra* m) {
+    static const cf_text_format all[] = {
+        CF_FORMAT_NONE, CF_FORMAT_IPV4, CF_FORMAT_IPV6, CF_FORMAT_HOSTNAME,
+        CF_FORMAT_URI,  CF_FORMAT_UUID, CF_FORMAT_DATE, CF_FORMAT_DATE_TIME};
+
+    if ((e->dflt <= 0) || ((cf_u64)e->dflt >= (cf_u64)(sizeof(all) / sizeof(all[0])))) {
+        return "its format is none that there is";
+    }
+    m->format = all[e->dflt];
+    return NULL;
+}
+
+/* Whether an entry of this kind says more of the field before it. */
+static cf_bool field_says_more(cf_field_kind kind) {
+    return ((kind == CF_FIELD_KIND_LIST) || (kind == CF_FIELD_KIND_RULE) ||
+            (kind == CF_FIELD_KIND_ENV) || (kind == CF_FIELD_KIND_FORMAT) ||
+            (kind == CF_FIELD_KIND_STEP))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The field at `i` and what is behind it: NULL, or why they are none. */
+static const char* field_more(const cf_field* fields, size_t count, size_t each,
+                              size_t i, cf_field* f, field_extra* m) {
+    const char* why = NULL;
+
+    (void)memset(m, 0, sizeof *m);
+    m->next   = i + 1u;
+    m->rule   = NULL;
+    m->format = CF_FORMAT_NONE;
+    *f        = field_at(fields, i, each);
+    if (field_says_more(f->kind) != CF_FALSE) {
+        return "an entry that says more of a field, and no field before it";
+    }
+    while ((why == NULL) && (m->next < count)) {
+        cf_field      e;
+        cf_field_kind kind = CF_FIELD_KIND_BOOL;
+
+        /* Only an entry's kind is looked at where nothing is behind the field. */
+        (void)memcpy(
+            &kind, &((const char*)fields)[(m->next * each) + offsetof(cf_field, kind)],
+            sizeof kind);
+        if (field_says_more(kind) == CF_FALSE) {
+            break;
+        }
+        if (f->kind == CF_FIELD_KIND_TABLES) {
+            return "an entry that says more of a field, and no field before it";
+        }
+        e = field_at(fields, m->next, each);
+        if (kind == CF_FIELD_KIND_LIST) {
+            why = field_more_list(f, &e, m);
+        } else if (kind == CF_FIELD_KIND_RULE) {
+            why = field_more_rule(&e, m);
+        } else if (kind == CF_FIELD_KIND_FORMAT) {
+            why = field_more_format(&e, m);
+        } else if (kind == CF_FIELD_KIND_STEP) {
+            m->step = e.dflt;
+            why     = (e.dflt < 1) ? "its step is 1 or more" : NULL;
+        } else {
+            ++m->envs;
+        }
+        ++m->next;
+    }
+    return why;
+}
+
+/* The definition of a list of what `f` is; its default is the empty one. */
+static const char* field_def_list(const cf_field* f, cf_def* d) {
+    cf_field    one = *f;
+    const char* why;
+
+    one.flags |= (unsigned)CF_REQUIRED; /* its default is not looked at */
+    one.text = NULL;
+    why      = field_def(&one, d);
+    (void)memset(&d->default_value, 0, sizeof d->default_value);
+    d->flags          = f->flags;
+    d->has_default    = ((f->flags & (unsigned)CF_REQUIRED) != 0u) ? CF_FALSE : CF_TRUE;
+    d->list_mode      = CF_LIST_REPLACE;
+    d->list_separator = ',';
+    return why;
+}
+
+/* Whether `n` things of `size` bytes from `offset` lie within `whole` bytes. */
+static cf_bool field_inside(size_t offset, size_t size, size_t n, size_t whole) {
+    return ((offset <= whole) && (size != 0u) && (n <= ((whole - offset) / size)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* One entry of an element's table: NULL, or why it is none. */
+static const char* field_in_table(const cf_field_table* t, size_t i, size_t whole,
+                                  cf_field* f, field_extra* m) {
+    const char* why = field_more(t->fields, t->count, t->each, i, f, m);
+
+    if (why != NULL) {
+        return why;
+    }
+    if (f->kind == CF_FIELD_KIND_TABLES) {
+        why = "a list of structs inside another";
+    } else if (f->key == NULL) {
+        why = "a field of its table has no key";
+    } else if (m->envs != 0u) {
+        why = "a field of its table names a variable, which gives one element only";
+    } else if (!field_inside(f->offset, f->size,
+                             (m->is_list != CF_FALSE) ? m->holds : 1u, whole) ||
+               ((m->is_list != CF_FALSE) &&
+                !field_inside(m->count, m->count_size, 1u, whole))) {
+        why = "its field lies outside its struct";
+    } else {
+        /* a field of the struct */
+    }
+    return why;
+}
+
+/* The table of a list of structs, every entry looked at: NULL, or why not. */
+static const char* field_tables(const cf_field* f, cf_field_table* t) {
+    const void* const at  = f->text;
+    const char*       why = NULL;
+    cf_i64            lo  = 0;
+    cf_i64            hi  = 0;
+    size_t            i   = 0;
+
+    (void)memset(t, 0, sizeof *t);
+    if (at != NULL) {
+        *t = *(const cf_field_table*)at;
+    }
+    if (f->key == NULL) {
+        why = "it has no key";
+    } else if ((f->flags & ~(unsigned)CF_REQUIRED) != 0u) {
+        why = "a list of structs has no flag but CF_REQUIRED";
+    } else if (t->count == 0u) {
+        why = "its table has no fields";
+    } else if (!fields_known(t->fields, t->count, t->each)) {
+        why = "its table is none that this library knows";
+    } else if (f->max <= 0) {
+        why = "its array has no elements";
+    } else if (!field_ends(f->size, CF_FALSE, &lo, &hi) || (hi < f->max)) {
+        why = "its count's member is too narrow";
+    } else {
+        /* its entries */
+    }
+    while ((why == NULL) && (i < t->count)) {
+        cf_field    in;
+        field_extra m;
+
+        why = field_in_table(t, i, (size_t)f->min, &in, &m);
+        i   = m.next;
+    }
+    return why;
+}
+
+/* `b` fails: `key` is no field, and why. */
+static cf_bool fields_refuse(cf_builder* b, const char* key, const char* why) {
+    cf_error e = CF_ERROR_INIT;
+
+    (void)cf_error_set(&e, CF_E_DEFINITION, key, NULL, "%s: %s",
+                       (key != NULL) ? key : "a field", why);
+    cfi_builder_refuse(b, &e);
+    return CF_FALSE;
+}
+
+static cf_bool fields_define_one(cf_builder* b, const cf_field* f,
+                                 const field_extra* m) {
+    cf_def      d;
+    const char* why =
+        (m->is_list != CF_FALSE) ? field_def_list(f, &d) : field_def(f, &d);
+
+    if (why != NULL) {
+        return fields_refuse(b, f->key, why);
+    }
+    if (m->rule != NULL) {
+        d.check      = m->rule->check;
+        d.check_user = m->rule->user;
+    }
+    d.format = m->format;
+    d.step   = m->step;
+    return cf_builder_define(b, &d);
+}
+
+/* "<key>.count", and each entry of the table under "<key>.*.". */
+static cf_bool fields_define_tables(cf_builder* b, const cf_field* f) {
+    char           key[CF_KEY_MAX];
+    cf_field_table t;
+    field_extra    m;
+    cf_field       in  = *f;
+    const char*    why = field_tables(f, &t);
+    size_t         i   = 0;
+
+    if (why != NULL) {
+        return fields_refuse(b, f->key, why);
+    }
+    /* The length is a field as any other, with the array's own as its range. */
+    (void)memset(&m, 0, sizeof m);
+    in.key  = key;
+    in.kind = CF_FIELD_KIND_UINT;
+    in.dflt = 0;
+    in.min  = 0;
+    if (cf_fmt(key, sizeof key, "%s.count", f->key) >= sizeof key) {
+        return fields_refuse(b, f->key, "its key is too long");
+    }
+    if (!fields_define_one(b, &in, &m)) {
+        return CF_FALSE;
+    }
+    while (i < t.count) {
+        (void)field_in_table(&t, i, (size_t)f->min, &in, &m);
+        if (cf_fmt(key, sizeof key, "%s.*.%s", f->key, in.key) >= sizeof key) {
+            return fields_refuse(b, f->key, "a key of its table is too long");
+        }
+        in.key = key;
+        if (!fields_define_one(b, &in, &m)) {
+            return CF_FALSE;
+        }
+        i = m.next;
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count,
                          size_t each) {
-    size_t i;
+    size_t  i  = 0;
+    cf_bool ok = CF_TRUE;
 
     if (b == NULL) {
         return CF_FALSE;
     }
     if (!fields_known(fields, count, each)) {
-        cf_error e = CF_ERROR_INIT;
-        (void)cf_error_set(&e, CF_E_DEFINITION, NULL, NULL,
-                           "the table of fields is none that this library knows");
-        cfi_builder_refuse(b, &e);
-        return CF_FALSE;
+        return fields_refuse(b, NULL,
+                             "the table of fields is none that this library knows");
     }
-    for (i = 0; i < count; ++i) {
-        const cf_field f = field_at(fields, i, each);
-        cf_def         d;
-        const char*    why = field_def(&f, &d);
+    while ((ok != CF_FALSE) && (i < count)) {
+        cf_field    f;
+        field_extra m;
+        const char* why = field_more(fields, count, each, i, &f, &m);
 
         if (why != NULL) {
-            cf_error e = CF_ERROR_INIT;
-            (void)cf_error_set(&e, CF_E_DEFINITION, f.key, NULL, "%s: %s",
-                               (f.key != NULL) ? f.key : "a field", why);
-            cfi_builder_refuse(b, &e);
-            return CF_FALSE;
+            ok = fields_refuse(b, f.key, why);
+        } else if (f.kind == CF_FIELD_KIND_TABLES) {
+            ok = fields_define_tables(b, &f);
+        } else {
+            ok = fields_define_one(b, &f, &m);
+            for (++i; (ok != CF_FALSE) && (i < m.next); ++i) {
+                const cf_field e = field_at(fields, i, each);
+
+                if (e.kind == CF_FIELD_KIND_ENV) {
+                    ok = cf_builder_env_name(b, f.key, e.text);
+                }
+            }
         }
-        if (!cf_builder_define(b, &d)) {
-            return CF_FALSE;
-        }
+        i = m.next;
     }
-    return CF_TRUE;
+    return ok;
 }
 
 /* The refusal of a value the member cannot hold, which only a configuration
@@ -371,27 +659,164 @@ static cf_bool field_get(const cf_config* c, const cf_field* f, cf_error* err,
     return CF_TRUE;
 }
 
+/* More elements than the member holds: said where the first one too many is, or,
+   when that is no value, where the length is. */
+static cf_bool field_too_many(const cf_config* c, const char* key, size_t n,
+                              size_t holds, cf_error* err) {
+    char        at[CF_KEY_MAX];
+    const char* place = NULL;
+
+    if (cf_array_key(at, sizeof at, key, holds) < sizeof at) {
+        place = cf_where(c, at);
+    }
+    if ((place == NULL) && (cf_fmt(at, sizeof at, "%s.count", key) < sizeof at)) {
+        place = cf_where(c, at);
+    }
+    return cf_error_set(err, CF_E_CONVERT, key, place,
+                        "%s%s%s: it has %zu elements, and its member holds %zu",
+                        (place != NULL) ? place : "", (place != NULL) ? ": " : "", key,
+                        n, holds);
+}
+
+static cf_bool field_key_long(const char* key, cf_error* err) {
+    return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                        "%s: the keys of its elements are too long", key);
+}
+
+/* A list's elements, zeros behind them, and the count, into the struct `out`; or,
+   with NULL, only whether they are there and fit. */
+static cf_bool field_get_list(const cf_config* c, const cf_field* f,
+                              const field_extra* m, cf_error* err, char* out) {
+    char         key[CF_KEY_MAX];
+    cf_field     one = *f;
+    const size_t n   = cf_array_count(c, f->key);
+    size_t       i;
+
+    if (n > m->holds) {
+        return field_too_many(c, f->key, n, m->holds, err);
+    }
+    if (out != NULL) {
+        (void)memset(&out[m->array], 0, m->holds * f->size);
+        field_put(&out[m->count], m->count_size, (cf_i64)n);
+    }
+    one.key = key;
+    for (i = 0; i < n; ++i) {
+        if (cf_array_key(key, sizeof key, f->key, i) >= sizeof key) {
+            return field_key_long(f->key, err);
+        }
+        if (!cf_has(c, key)) {
+            return field_refused(c, &one, err,
+                                 cf_code_description(cf_try_int(c, key, NULL)));
+        }
+        if (!field_get(c, &one, err,
+                       (out != NULL) ? &out[m->array + (i * f->size)] : NULL)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* A value or a list of them into the struct `out`, or, with NULL, whether it fits. */
+static cf_bool field_get_one(const cf_config* c, const cf_field* f,
+                             const field_extra* m, cf_error* err, char* out) {
+    if (m->is_list != CF_FALSE) {
+        return field_get_list(c, f, m, err, out);
+    }
+    return field_get(c, f, err, (out != NULL) ? &out[f->offset] : NULL);
+}
+
+/* The struct `out`, or, with NULL, whether it fits, from element `at` of `f`. */
+static cf_bool field_get_element(const cf_config* c, const cf_field* f,
+                                 const cf_field_table* t, size_t at, cf_error* err,
+                                 char* out) {
+    char   key[CF_KEY_MAX];
+    size_t i = 0;
+
+    while (i < t->count) {
+        cf_field    in;
+        field_extra m;
+
+        (void)field_in_table(t, i, (size_t)f->min, &in, &m);
+        if (cf_fmt(key, sizeof key, "%s.%zu.%s", f->key, at, in.key) >= sizeof key) {
+            return field_key_long(f->key, err);
+        }
+        in.key = key;
+        if (!field_get_one(c, &in, &m, err, out)) {
+            return CF_FALSE;
+        }
+        i = m.next;
+    }
+    return CF_TRUE;
+}
+
+/* A list of structs, as field_get_list. */
+static cf_bool field_get_tables(const cf_config* c, const cf_field* f,
+                                const cf_field_table* t, cf_error* err, char* out) {
+    const size_t n     = cf_array_count(c, f->key);
+    const size_t array = (size_t)f->dflt;
+    const size_t size  = (size_t)f->min;
+    const size_t holds = (size_t)f->max;
+    size_t       i;
+
+    if (n > holds) {
+        return field_too_many(c, f->key, n, holds, err);
+    }
+    if (out != NULL) {
+        (void)memset(&out[array], 0, holds * size);
+        field_put(&out[f->offset], f->size, (cf_i64)n);
+    }
+    for (i = 0; i < n; ++i) {
+        if (!field_get_element(c, f, t, i, err,
+                               (out != NULL) ? &out[array + (i * size)] : NULL)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* Every field into the struct `out`, or, with NULL, only whether all fit. */
+static cf_bool fields_get(const cf_config* c, const cf_field* fields, size_t count,
+                          size_t each, cf_error* err, char* out) {
+    size_t i = 0;
+
+    while (i < count) {
+        cf_field       f;
+        field_extra    m;
+        cf_field_table t;
+        cf_bool        ok;
+        const char*    why = field_more(fields, count, each, i, &f, &m);
+
+        if ((why == NULL) && (f.kind == CF_FIELD_KIND_TABLES)) {
+            why = field_tables(&f, &t);
+        }
+        if (why != NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, f.key, NULL, "%s: %s",
+                                (f.key != NULL) ? f.key : "a field", why);
+        }
+        if (f.kind == CF_FIELD_KIND_TABLES) {
+            ok = field_get_tables(c, &f, &t, err, out);
+        } else {
+            ok = field_get_one(c, &f, &m, err, out);
+        }
+        if (ok == CF_FALSE) {
+            return CF_FALSE;
+        }
+        i = m.next;
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_fields_read(const cf_config* c, const cf_field* fields, size_t count,
                        size_t each, void* out, cf_error* err) {
-    size_t i;
-
     if ((c == NULL) || (out == NULL) || !fields_known(fields, count, each)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "no configuration, no struct to fill, or no table of "
                             "fields that this library knows");
     }
-    for (i = 0; i < count; ++i) {
-        const cf_field f = field_at(fields, i, each);
-
-        if (!field_get(c, &f, err, NULL)) {
-            return CF_FALSE;
-        }
+    if (!fields_get(c, fields, count, each, err, NULL)) {
+        return CF_FALSE;
     }
-    for (i = 0; i < count; ++i) {
-        const cf_field f = field_at(fields, i, each);
-
-        (void)field_get(c, &f, NULL, &((char*)out)[f.offset]);
-    }
+    (void)fields_get(c, fields, count, each, NULL, (char*)out);
     return CF_TRUE;
 }
 

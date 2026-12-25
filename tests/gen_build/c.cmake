@@ -99,10 +99,61 @@ made(wide64 "{\"a\": 2147483648, \"b\": -9223372036854775808}" 0 "" ${c}
 made(clash "{\"a-b\": 1, \"a_b\": 2}" 2 "another key makes the same C name"
      ${c})
 made(clash_count "{\"l\": [1], \"l_count\": 2}" 2 "the same C name" ${c})
-made(tables "{\"s\": [{\"p\": 1}]}" 2 "an array of tables" ${c})
+made(tables "{\"s\": [{\"p\": 1}]}" 0 "" ${c})
+file(READ "${WORK}/x.h" text)
+set(like "    struct {\n        app_int p; [^\n]*\n    } s\\[1\\];\n")
+if(NOT text MATCHES "${like}    unsigned s_count;\n")
+  message(FATAL_ERROR "tables: the declaration\n${text}")
+endif()
+file(READ "${WORK}/x.c" text)
+set(like "    {\n        /\\* user-file, [^\n]* \\*/\n        {\n            1L,\n")
+if(NOT text MATCHES "${like}        },\n    }, 1u,\n")
+  message(FATAL_ERROR "tables: the definition\n${text}")
+endif()
+# One struct for all of them: the same members, types and lengths.
+set(differ "the tables of this array differ here")
+made(less "{\"s\": [{\"p\": 1, \"q\": 2}, {\"q\": 1}]}" 2 "'s.0.p': ${differ}" ${c})
+made(more "{\"s\": [{\"q\": 1}, {\"p\": 1, \"q\": 2}]}" 2 "'s.1.p': ${differ}" ${c})
+made(last "{\"s\": [{\"q\": 1}, {\"q\": 2, \"r\": 2}]}" 2 "'s.1.r': ${differ}" ${c})
+made(types "{\"s\": [{\"p\": 1}, {\"p\": \"x\"}]}" 2 "'s.1.p': ${differ}" ${c})
+made(lengths "{\"s\": [{\"p\": [1]}, {\"p\": [1, 2]}]}" 2 "'s.1.p.1': ${differ}" ${c})
+made(
+  deep "{\"s\": [{\"t\": [{\"a\": 1}]}, {\"t\": [{\"a\": 1}, {\"a\": 2}]}]}" 2
+  "'s.1.t.1.a': ${differ}" ${c})
+made(inner_null "{\"s\": [{\"p\": [1]}, {\"p\": [1, null]}]}" 2
+     "'s.1.p.count': ${differ}" ${c})
+# The key space has s.10 before s.2.
+set(eleven "{\"p\": 0}")
+foreach(i RANGE 1 9)
+  set(eleven "${eleven}, {\"p\": ${i}}")
+endforeach()
+made(eleven "{\"s\": [${eleven}, {\"p\": 10}]}" 0 "" ${c})
+file(READ "${WORK}/x.c" text)
+string(REGEX MATCHALL "[0-9]+L," text "${text}")
+if(NOT text STREQUAL "0L,;1L,;2L,;3L,;4L,;5L,;6L,;7L,;8L,;9L,;10L,")
+  message(FATAL_ERROR "eleven: the order is ${text}")
+endif()
+made(eleventh "{\"s\": [${eleven}, {\"p\": true}]}" 2 "'s.10.p': ${differ}" ${c})
+set(form "has no plain C form; --target c-baked writes it")
+foreach(
+  no
+  "{\"p\": 1}, null"
+  "null, {\"p\": 1}"
+  "{\"p\": 1}, 1"
+  "1, {\"p\": 1}"
+  "[1], [2]"
+  "[{\"p\": 1}]"
+  "{}, {}"
+  "{\"p\": 1}, {}")
+  made(no_form "{\"s\": [${no}]}" 2 "${form}" ${c})
+endforeach()
+made(clash_in "{\"s\": [{\"a-b\": 1, \"a_b\": 2}]}" 2 "the same C name" ${c})
+made(clash_tables "{\"s\": [{\"a\": 1}], \"s_count\": 2}" 2 "the same C name" ${c})
+made(wide_in "{\"s\": [{\"a\": 1}, {\"a\": 2147483648}]}" 2
+     "'s.1.a': it needs 64 bits" ${c})
 made(tables_baked "{\"s\": [{\"p\": 1}]}" 0 "" ${b})
-made(with_null "{\"s\": [42, null]}" 2 "with a null in it" ${c})
-made(only_null "{\"s\": [null]}" 2 "with a null in it" ${c})
+made(with_null "{\"s\": [42, null]}" 2 "or with a null" ${c})
+made(only_null "{\"s\": [null]}" 2 "or with a null" ${c})
 # An empty one has no element to say what its values are.
 file(
   WRITE "${WORK}/tables.json"
@@ -110,8 +161,24 @@ file(
 {\"type\": \"object\", \"properties\": {\"p\": {\"type\": \"integer\"}}}}}}")
 file(WRITE "${WORK}/empty.json" "{\"s\": []}")
 if(MEMBERS)
-  run(no_tables 2 "an array of tables" --schema tables.json --source
-      empty.json=user-file ${c})
+  set(none "'s.count': an empty array of tables has no plain C form")
+  run(no_tables 2 "${none}" --schema tables.json --source empty.json=user-file
+      ${c})
+  file(WRITE "${WORK}/nothing.json" "{}")
+  # One that no source has is not there, as any key.
+  run(no_source 2 "there is nothing to write" --schema tables.json --source
+      nothing.json=user-file --include defaults ${c})
+  # A default makes the members of all the tables the same.
+  file(
+    WRITE "${WORK}/dflt.json"
+    "{\"type\": \"object\", \"properties\": {\"s\": {\"type\": \"array\", \"items\": \
+{\"type\": \"object\", \"properties\": {\"p\": {\"type\": \"integer\", \"default\": 7}, \
+\"q\": {\"type\": \"integer\"}}}}}}")
+  file(WRITE "${WORK}/two.json" "{\"s\": [{\"p\": 1, \"q\": 1}, {\"q\": 2}]}")
+  run(dflt 2 "'s.0.p': ${differ}, and a C array has one struct; --include defaults"
+      --schema dflt.json --source two.json=user-file ${c})
+  run(dflt_all 0 "" --schema dflt.json --source two.json=user-file --include defaults
+      ${c})
 endif()
 # A table with a `count` and an index is a table until the two agree.
 made(not_a_list "{\"s\": {\"count\": 9, \"0\": 42}}" 0 "" ${c})

@@ -38,6 +38,7 @@ set(cf_codec_scripts
     dump
     packed
     recode
+    schema
     textconv
     train)
 if(CF_WITH_EMIT)
@@ -55,7 +56,10 @@ foreach(script ${cf_codec_scripts})
     COMMAND
       ${CMAKE_COMMAND} -DCODEC=$<TARGET_FILE:configforge_codec>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/${script} -DCBOR=${CF_WITH_CBOR}
-      -DKDL=${CF_WITH_KDL}
+      -DKDL=${CF_WITH_KDL} -DREAL=${CF_WITH_REAL}
+      -DPROTOBUF=${CF_WITH_PROTOBUF} -DTHRIFT=${CF_WITH_THRIFT}
+      -DFLATBUFFERS=${CF_WITH_FLATBUFFERS} -DCAPNP=${CF_WITH_CAPNP}
+      "-DEDIT=$<AND:$<BOOL:${CF_WITH_EMIT}>,$<BOOL:${CF_WITH_DOCEDIT}>>"
       -DMSGPACK=${CF_WITH_MSGPACK} -DBSON=${CF_WITH_BSON}
       -DUBJSON=${CF_WITH_UBJSON}
       -DSMILE=${CF_WITH_SMILE}

@@ -1063,23 +1063,16 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
     return CF_TRUE;
 }
 
-#define TOML_NUMBER_CAPACITY "malformed number: too many digits"
-
-/* The character at s->t.p into `buf`. With no room for it `n` is `cap`, a
-   sentinel, and the number is refused - or, where a number past the range is
-   kept as its text, read on for its syntax alone. */
-static cf_bool toml_number_put(toml_scan* s, char* buf, size_t cap, size_t* n) {
+/* The character at s->t.p into `buf`. With no room for it the number is a
+   long one, read on for its syntax alone: its digits stay in the document. */
+static void toml_number_put(toml_scan* s, char* buf, size_t cap, size_t* n) {
     if ((*n + 1u) < cap) {
         buf[*n] = *s->t.p;
         ++(*n);
-    } else if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
-        s->long_number = CF_TRUE;
     } else {
-        *n = cap;
-        return CF_FALSE;
+        s->long_number = CF_TRUE;
     }
     ++s->t.p;
-    return CF_TRUE;
 }
 
 /* One run of digits in `base`, as the TOML 1.0 ABNF writes it: a digit,
@@ -1093,9 +1086,7 @@ static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t
     for (;;) {
         int d = (s->t.p < s->t.end) ? cf_text_hex_value((unsigned char)*s->t.p) : -1;
         if ((d >= 0) && (d < base)) {
-            if (!toml_number_put(s, buf, cap, n)) {
-                return CF_FALSE;
-            }
+            toml_number_put(s, buf, cap, n);
             any = CF_TRUE;
             continue;
         }
@@ -1230,17 +1221,16 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
     return CF_TRUE;
 }
 
-/* Append the marker and optional exponent sign. Report capacity via the
-   same sentinel as toml_digits. The caller already checked the marker. */
+/* Append the marker and optional exponent sign. The caller already checked
+   the marker. */
 static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
                                 cf_bool exponent) {
-    cf_bool ok = toml_number_put(s, buf, cap, n);
-
-    if ((ok == CF_TRUE) && (exponent == CF_TRUE) && (s->t.p < s->t.end) &&
+    toml_number_put(s, buf, cap, n);
+    if ((exponent == CF_TRUE) && (s->t.p < s->t.end) &&
         ((*s->t.p == '+') || (*s->t.p == '-'))) {
-        ok = toml_number_put(s, buf, cap, n);
+        toml_number_put(s, buf, cap, n);
     }
-    return ((ok == CF_TRUE) && toml_digits(s, 10, buf, cap, n)) ? CF_TRUE : CF_FALSE;
+    return toml_digits(s, 10, buf, cap, n);
 }
 
 /* Known power-of-two radix: preserve syntax and
@@ -1306,6 +1296,42 @@ static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v, int 
     return ok;
 }
 
+#if CF_WITH_REAL
+/* A real past the number's buffer, whose text is the document's own bytes from
+   `start`; with a '_' in them it is a copy without, in the sink's workspace. */
+static cf_bool toml_long_real(toml_scan* s, const char* start, const char** text,
+                              size_t* len) {
+    const size_t n = (size_t)(s->t.p - start);
+    char*        copy;
+    size_t       i;
+    size_t       k = 0u;
+
+    *text = start;
+    *len  = n;
+    if (memchr(start, '_', n) == NULL) {
+        return CF_TRUE;
+    }
+    if (!cfi_doc_sink_has_work(s->out)) {
+        return toml_fail(s, start, CF_REASON_STORAGE,
+                         "a real this long with digit separators needs work storage, "
+                         "which its sink does not lend");
+    }
+    copy = (char*)s->out->reserve_work(s->out->ctx, n);
+    if (copy == NULL) {
+        return toml_no_room(s);
+    }
+    for (i = 0u; i < n; ++i) {
+        if (start[i] != '_') {
+            copy[k] = start[i];
+            ++k;
+        }
+    }
+    *text = copy;
+    *len  = k;
+    return CF_TRUE;
+}
+#endif
+
 static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     const char* start = s->t.p;
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* decimal numeric text */
@@ -1361,9 +1387,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         size_t first = n;
         if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
             return toml_fail(s, start, (n == 0u) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
-                             (n == sizeof buf) ? TOML_NUMBER_CAPACITY
-                                               : ((n == 0u) ? "expected a value"
-                                                            : "malformed number"));
+                             (n == 0u) ? "expected a value" : "malformed number");
         }
         /* Digits then '-' or ':' that were not a date or a time above. */
         if ((s->t.p < s->t.end) &&
@@ -1379,18 +1403,14 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
             is_real = CF_TRUE;
             if (!toml_number_part(s, buf, sizeof buf, &n, CF_FALSE)) {
                 return toml_fail(s, start, CF_REASON_NUMBER,
-                                 (n == sizeof buf)
-                                     ? TOML_NUMBER_CAPACITY
-                                     : "malformed number: no digit after the point");
+                                 "malformed number: no digit after the point");
             }
         }
         if ((s->t.p < s->t.end) && ((*s->t.p == 'e') || (*s->t.p == 'E'))) {
             is_real = CF_TRUE;
             if (!toml_number_part(s, buf, sizeof buf, &n, CF_TRUE)) {
                 return toml_fail(s, start, CF_REASON_NUMBER,
-                                 (n == sizeof buf)
-                                     ? TOML_NUMBER_CAPACITY
-                                     : "malformed number: no digit in the exponent");
+                                 "malformed number: no digit in the exponent");
             }
         }
     }
@@ -1417,16 +1437,15 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
 #if CF_WITH_REAL
     {
-        double   d;
-        unsigned flags = 0u;
-        cf_bool  ok;
-        if (s->long_number && memchr(start, '_', (size_t)(s->t.p - start)) != NULL) {
-            /* The document's own bytes are its digits only without one. */
-            return toml_fail(s, start, CF_REASON_NUMBER, TOML_NUMBER_CAPACITY);
+        const char* text = buf;
+        double      d;
+        unsigned    flags = 0u;
+        cf_bool     ok;
+
+        if (s->long_number && !toml_long_real(s, start, &text, &n)) {
+            return CF_FALSE;
         }
-        ok = s->long_number ? cf_text_to_f64_flags(start, (size_t)(s->t.p - start), &d,
-                                                   NULL, &flags)
-                            : cf_text_to_f64_flags(buf, n, &d, NULL, &flags);
+        ok = cf_text_to_f64_flags(text, n, &d, NULL, &flags);
         if ((flags & CF_F64_UNDERFLOW) != 0u &&
             (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
             return toml_fail(s, start, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);

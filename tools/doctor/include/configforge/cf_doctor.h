@@ -99,6 +99,17 @@ CF_DOCTOR_API cf_bool cf_doctor_only_changed_file(cf_doctor* d, const char* path
                                                   cf_error* err);
 CF_DOCTOR_API size_t  cf_doctor_unchanged_count(const cf_doctor* d);
 
+/* `doctor lint --schema F`: from now on every report is held to the contract in
+   `path` too, a JSON Schema as cf_schema_write and `configforge gen schema` write
+   it. CFD012 then says which required keys and which with a default a report
+   lacks, which of its keys the contract has no name for, and which the contract
+   has and the program that wrote the report does not define; a comparison of two
+   says of a key that one lacks whether the contract has it. No value is checked:
+   the program did, and CFD006 has what it refused. A later call replaces the
+   contract. False with `err` set when the file is none. (2.8) */
+CF_DOCTOR_API cf_bool cf_doctor_contract_file(cf_doctor* d, const char* path,
+                                              cf_error* err);
+
 /* From now on, nothing this context reports shows the value of any
    key, as if each were sensitive: a finding says that a value
    changed, was refused or came from somewhere, not what it is.

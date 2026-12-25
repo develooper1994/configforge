@@ -77,7 +77,9 @@ static const struct {
                     {"reference", "a malformed reference"},
                     {"no-value", "a reference names a key with no value"},
                     {"number-range", "a number its type cannot hold"},
-                    {"check", "refused by the program"}};
+                    {"check", "refused by the program"},
+                    {"format", "not in its format"},
+                    {"step", "not a multiple of its step"}};
 
 const char* cf_refusal_name(cf_refusal k) {
     return ((unsigned)k < (sizeof refusal_rows / sizeof refusal_rows[0]))
@@ -629,8 +631,9 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
     if ((c == NULL) || (ks == NULL)) {
         return CF_FALSE;
     }
-    flags = c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
-                        CF_CAND_PINNED | CF_CAND_EXPR | CF_CAND_NUMBER_TEXT);
+    flags = c->flags &
+            (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED | CF_CAND_PINNED |
+             CF_CAND_EXPR | CF_CAND_NUMBER_TEXT | CFI_CAND_ARRAY_COUNT);
     /* One refused for its references has not been read through: the copy
        is read, and refused, again. */
     if (CF_CAND_REFUSAL(c) == CF_REFUSAL_REFERENCE) {

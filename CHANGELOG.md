@@ -3,6 +3,42 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.8.0 — 2026-12-25
+
+### Added
+
+- `configforge codec` reads Protocol Buffers, Thrift, FlatBuffers and Cap'n Proto documents by a compiled schema: `--schema`, `--message`, `--as` and `--unknown`, in every command that only reads (D-275)
+- `CF_FIELD_LIST` and `CF_FIELD_RULE`: a field of a program's own struct is an array with its count, or has a function that takes or refuses its value (D-276)
+- `CF_FIELD_TABLES`: an array of structs in a program's own struct, each filled from a table of its own (D-277)
+- `configforge gen --lang cpp`: a list is a `std::vector`, of its values or of a struct for each table, and `read` fills all of `Settings` in one call (D-278)
+- `configforge gen --lang rust` and `--lang python`: a list is a `Vec` or a `List`, of its values or of a struct for each table (D-278)
+- `configforge gen build --target c` writes an array of tables as an array of structs with its count (D-279)
+- `configforge gen schema --from` drafts an array of tables by the members of all of them; it was left out (D-280)
+- The weekly benchmark compares whole configuration libraries: one program with a file, the environment and the command line, written with ConfigForge, libconfig, libConfuse and libucl (D-281)
+- Protocol Buffers extensions: `cf_codec_schema.extend` and `configforge codec --extensions` read those that the descriptor set declares, each as `[package.name]` (D-282)
+- `configforge doctor lint` and `doctor diff --schema`: CFD012 also names the keys that a contract and a report do not share; `cf_doctor_contract_file` in the library, `schema` in the Python module, `contract` in the action (D-284)
+- `cf_def.format`: a text is an IPv4 or IPv6 address, a host name, a URI, a UUID, a date or a date-time, or refused; in every binding, and `format` of a schema (D-288)
+- `"$include" = "local.toml?"` reads a file that may be absent, `"$include" = "conf.d/*.toml"` each file that fits, in the order of their names; `$import` takes the `?` (D-287)
+- `cf_builder_env_name`: an environment variable of a chosen name, `PORT` or `DATABASE_URL`, gives a key beside the name made from the key; `x-env` in a schema, `CF_FIELD_ENV` in a table of fields, and a call in every binding (D-285)
+- A contract's JSON Schema names parts of itself with `$ref`, and `anyOf` of something and `null` is optional, so that the schemas pydantic and schemars write are read (D-289)
+- `cf_def.step` and `CF_UNIQUE`: a whole number is a multiple of another, and a list has no value twice; in every binding, and `multipleOf` and `uniqueItems` of a schema (D-289)
+- A definition of `server.<name>.host` holds under every name that a user gives, `[server.alpha]` and `[server.beta]`, with its type, default and whether it is required; `additionalProperties` with a schema says the same (D-290)
+- `CF_REL_AT_MOST_ONE`: of several keys one is given or none; in a JSON Schema a `not` of two keys (D-286)
+
+### Changed
+
+- A schema's `format` that is `ipv4`, `ipv6`, `hostname`, `uri`, `uuid`, `date` or `date-time` is held to, where it was read past (D-288)
+- TOML: a number has any number of digits; one of 40 characters and more was refused with "too many digits", also where its value fits (D-274)
+- Reading the environment passes over a variable without the program's prefix at its first byte; a whole `cf_load` in an environment of 200 variables takes half the instructions of 2.7.0
+- The eight functions that were experimental in 2.7 are promised as they are: the live reader's five, `cf_file_replace_deferred`, `cf_file_sync_directory` and `cf_schema_codec_sized` (D-283)
+
+### Fixed
+
+- `configforge gen --lang rust`: a real is a field of the struct, where it was a comment, and a key `_` no longer makes a module that does not compile
+- A schema with `required` and no `properties` is refused, as a name in `required` beside other properties is; it was read past
+- An array with an empty table in it, `[{"a": 1}, {}]`, is written as that array; `cf_emit`, `cf_doc_emit` and `gen build` wrote a table with `count` and the indexes that had a key. INI, which holds arrays of values only, refuses it as any array of tables
+- `CF_PROFILE=misra` builds with optimization: its stack budget of 1,024 bytes was less than what the Protocol Buffers and Thrift readers take
+
 ## 2.7.0 — 2026-12-25
 
 ### Added

@@ -218,7 +218,7 @@ Things only the maintainer can do or decide. Each unblocks the cards named.
 * 1.4.1 holds a changed default (response files are opt-in, D-79): it
   is released as 1.5.0 or as 1.4.1 - not decided.
 
-* **Answered, 2026-11-26** (relayed from the maintainer's side session): every TO DECIDE discussed that day is answered, each under its card's "Organiser's answers" (D-220 to D-229; the cards they answer follow them and are open: C-2a, F-2a, F-3j, K-6a, K-6b, X-21, Y-11, Y-12, Y-16, Y-17, Y-18, Y-24, Y-27, Y-28, Y-29, Y-36, 2026-11-27). Cards written from those answers (2026-11-27): K-9a, K-9d to K-9g, K-9b (`docs/plan/K-correctness.md`; K-9c is done), K-10c-m, Y-15a, Y-15b, Y-41-m, Y-42 (`docs/plan/Y-asked.md`), C-9-m, C-10c-m, C-10d-m (`docs/plan/C-change-2.md`).
+* **Answered, 2026-11-26** (relayed from the maintainer's side session): every TO DECIDE discussed that day is answered, each under its card's "Organiser's answers" (D-220 to D-229; the cards they answer follow them and are open: C-2a, F-2a, F-3j, K-6a, K-6b, X-21, Y-11, Y-12, Y-16, Y-17, Y-18, Y-24, Y-27, Y-28, Y-29, Y-36, 2026-11-27). Cards written from those answers (2026-11-27): K-9a, K-9d to K-9g, K-9b, K-9c, K-10c-m, Y-15a, Y-15b, Y-41-m, Y-42, C-9-m, C-10c-m, C-10d-m (all done: `docs/plan/Done.md`).
 * **The layout approved, 2026-11-26**: `docs/plan/Layout.md` (stage 0,
   then each `lib/` module: module, tool, bindings, documents; interim
   releases; the "not now" list) is the order of work. 2.0.0's breaks
@@ -281,31 +281,21 @@ of a card's CI.
 <!-- index begin (scripts/work/index.py) -->
 | Order | Card | Version | Size | Needs | Status |
 | ----: | ---- | ------- | ----- | ----- | ------ |
-| 1 | [X-28](plan/X-formats.md#x-28) TOML numbers of any length | 2.8.0 | small | nothing | open |
-| 2 | [X-27](plan/X-formats.md#x-27) The codec tool reads by a schema: `--schema` and `--message` | 2.8.0 | medium | nothing | open |
-| 3 | [Y-57](plan/Y-asked.md#y-57) `cf_field`: a list of values, and the program's own check | 2.8.0 | medium | nothing | open |
-| 4 | [Y-58](plan/Y-asked.md#y-58) `cf_field`: a list of structs | 2.8.0 | medium | nothing | open |
-| 5 | [Y-60](plan/Y-asked.md#y-60) `gen build --target c`: an array of tables | 2.8.0 | medium | nothing | open |
-| 6 | [Y-61](plan/Y-asked.md#y-61) `gen schema --from`: an array of tables in the draft | 2.8.0 | small | nothing | open |
-| 7 | [Y-59a](plan/Y-asked.md#y-59a) `gen --lang cpp`: lists in the generated structs | 2.8.0 | medium | nothing | open |
-| 8 | [Y-59b](plan/Y-asked.md#y-59b) `gen --lang rust` and `--lang python`: lists in the generated structs | 2.8.0 | medium | nothing | open |
-| 9 | [P-18a](plan/P-measured.md#p-18a) Whole libraries compared: the harness, ConfigForge and libconfig | 2.8.0 | medium | nothing | open |
-| 10 | [P-18b](plan/P-measured.md#p-18b) Whole libraries compared: libucl, libConfuse and the page | 2.8.0 | medium | nothing | open |
-| 11 | [X-29](plan/X-formats.md#x-29) Protocol Buffers extensions, when asked | 2.8.0 | medium | nothing | open |
-| 12 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
-| 13 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
-| 14 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |
-| 15 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | L-12b, L-12c | parked: not now |
-| 16 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.4.0 | small | L-17 | parked: not now |
-| 17 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | L-19b | parked: not now |
-| 18 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | P-14 | parked: not now |
-| 19 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
-| 20 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | M-22 | parked: not now |
-| 21 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | M-22 | parked: not now |
-| 22 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | M-27, M-28 | parked: not now |
-| 23 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
-| 24 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | G-9 | parked: not now |
-| 25 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
+| 1 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.9.0 | large | nothing | open |
+| 2 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
+| 3 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
+| 4 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |
+| 5 | [L-30-m](plan/L-tools.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | L-12b, L-12c | parked: not now |
+| 6 | [L-17-m](plan/L-tools.md#l-17-m) The `targets` jobs required | 2.4.0 | small | L-17 | parked: not now |
+| 7 | [L-19-m](plan/L-tools.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | L-19b | parked: not now |
+| 8 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | P-14 | parked: not now |
+| 9 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
+| 10 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | M-22 | parked: not now |
+| 11 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | M-22 | parked: not now |
+| 12 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | M-27, M-28 | parked: not now |
+| 13 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
+| 14 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | G-9 | parked: not now |
+| 15 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
@@ -324,8 +314,8 @@ release gate.
 
 | Card | Version | Waits on | Status |
 | ---- | ------- | -------- | ------ |
-| [L-17-m](plan/L-tools-2.md#l-17-m) | 2.4.0 | maintainer ruleset decision and evidence from active target checks | parked |
-| [L-19-m](plan/L-tools-2.md#l-19-m) | 2.4.0 | approved pilot hardware, toolchain and a test window | parked |
+| [L-17-m](plan/L-tools.md#l-17-m) | 2.4.0 | maintainer ruleset decision and evidence from active target checks | parked |
+| [L-19-m](plan/L-tools.md#l-19-m) | 2.4.0 | approved pilot hardware, toolchain and a test window | parked |
 | [G-9-m](plan/G-guides.md#g-9-m) | 2.4.0 | completed port, licence clearance and an approved public location | parked |
 | [P-15-m](plan/P-measured.md#p-15-m) | 2.4.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
 | [M-19-m](plan/M-maintainer.md#m-19-m) | 2.4.0 | M-18, approved contact and authorization to submit | parked |

@@ -59,6 +59,7 @@ const (
 	Deprecated = uint(C.CF_DEPRECATED)
 	Transient  = uint(C.CF_TRANSIENT)
 	Restart    = uint(C.CF_RESTART)
+	Unique     = uint(C.CF_UNIQUE)
 )
 
 // What a configuration does with a key no definition names.
@@ -356,6 +357,15 @@ func (b *Builder) Schema(text, name string) *Builder {
 func (b *Builder) SchemaFile(path string) *Builder {
 	if h := b.live(); h != nil {
 		C.cf_builder_schema_file(h, b.text(path))
+	}
+	return b
+}
+
+// EnvName names an environment variable that also gives key, by its whole name:
+// EnvName("server.port", "PORT"). The key is defined before.
+func (b *Builder) EnvName(key, name string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_env_name(h, b.text(key), b.text(name))
 	}
 	return b
 }

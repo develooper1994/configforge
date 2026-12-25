@@ -39,6 +39,7 @@ cf_component(
   src/core/errors.c
   src/core/members.c
   src/core/relation.c
+  src/core/textformat.c
   src/sources/entry.c
   src/sources/memory.c
   src/sources/defaults.c

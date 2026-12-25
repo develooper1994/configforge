@@ -274,8 +274,10 @@ static cf_config* contract_create(cf_builder* b, cf_error* err) {
 }
 
 static void case_builder(void) {
-    static char  buf[16384];
-    static char  rep[32768];
+    static char buf[16384];
+#if CF_WITH_REPORT
+    static char rep[32768];
+#endif
     cf_error     err = CF_ERROR_INIT;
     cf_builder*  b   = cf_build(NULL);
     cf_config*   c;

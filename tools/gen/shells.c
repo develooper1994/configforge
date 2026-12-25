@@ -31,8 +31,9 @@ static const cf_def* shell_next(const cf_defset* ds, size_t* at) {
     while (*at < cf_defset_count(ds)) {
         const cf_def* d = cf_defset_at(ds, *at);
         ++*at;
-        /* A member of a list's tables has a number in it, which no word is. */
-        if ((d->flags & CF_DEPRECATED) == 0 && strchr(d->key, '*') == NULL) {
+        /* A member of a list's or a map's tables has a number or a name of the
+           user's in it, which no word is. */
+        if ((d->flags & CF_DEPRECATED) == 0 && strpbrk(d->key, "*<") == NULL) {
             return d;
         }
     }

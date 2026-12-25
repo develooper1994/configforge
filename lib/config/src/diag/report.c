@@ -124,6 +124,9 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"min\": %I, \"max\": %I", d->imin, d->imax);
     }
+    if (d->step != 0) {
+        cf_sink_fmt(out, ", \"step\": %I", d->step);
+    }
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
         report_z_field(out, ", \"unit\": ", d->unit->name);
     }
@@ -807,8 +810,10 @@ static void schema_indent(cf_sink* out, int depth) {
 /* `md`, when set, is written as "markdownDescription" beside the
    description: what an editor that reads Markdown shows on hover
    (D-219). cf_schema_write never passes one, so its output is as it was. */
-static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
-    cf_bool secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
+static void schema_annotations(const schema_ctx* s, const cf_def* d, const char* md) {
+    cf_sink* const     out    = s->out;
+    const cf_env_name* own    = cfi_env_next(s->ds, d->key, NULL);
+    cf_bool            secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
 
     if (d->description != NULL) {
         report_z_field(out, ", \"description\": ", d->description);
@@ -834,6 +839,17 @@ static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
         }
         cf_sink_puts(out, "]");
     }
+    if (own != NULL) {
+        cf_bool first = CF_TRUE;
+
+        cf_sink_puts(out, ", \"x-env\": [");
+        for (; own != NULL; own = cfi_env_next(s->ds, d->key, own)) {
+            cf_sink_puts(out, first ? "" : ", ");
+            report_quote_z(out, own->name);
+            first = CF_FALSE;
+        }
+        cf_sink_puts(out, "]");
+    }
     if (d->has_default && !secret) {
         cf_sink_puts(out, ", \"default\": ");
         report_default(out, d);
@@ -855,9 +871,12 @@ static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
         report_z_field(out, ", \"x-unit\": ", d->unit->name);
     }
-    schema_annotations(out, d, md);
+    schema_annotations(s, d, md);
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"minimum\": %I, \"maximum\": %I", d->imin, d->imax);
+    }
+    if (d->step != 0) {
+        cf_sink_fmt(out, ", \"multipleOf\": %I", d->step);
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
@@ -873,6 +892,9 @@ static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
         }
         if (d->max_len != 0) {
             cf_sink_fmt(out, ", \"maxLength\": %zu", d->max_len);
+        }
+        if (d->format != CF_FORMAT_NONE) {
+            report_z_field(out, ", \"format\": ", cfi_text_format_name(d->format));
         }
         schema_pattern(s, d);
         if (d->allowed != NULL) {
@@ -895,7 +917,10 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
         return;
     }
     cf_sink_puts(s->out, "{ \"type\": \"array\"");
-    schema_annotations(s->out, d, md);
+    if ((d->flags & CF_UNIQUE) != 0) {
+        cf_sink_puts(s->out, ", \"uniqueItems\": true");
+    }
+    schema_annotations(s, d, md);
     cf_sink_puts(s->out, ", \"items\": ");
     item             = *d;
     item.list_mode   = CF_LIST_NONE;
@@ -915,7 +940,7 @@ static void schema_length(schema_ctx* s, const char* name, size_t len) {
     if (d != NULL) {
         const char* md = (s->md != NULL) ? s->md[(size_t)(d - s->ds->defs)] : NULL;
 
-        schema_annotations(s->out, d, md);
+        schema_annotations(s, d, md);
         if (d->has_range && d->imin > 0) {
             cf_sink_fmt(s->out, ", \"minItems\": %I", d->imin);
         }
@@ -959,6 +984,7 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         const char*   bestkey = NULL;
         size_t        bestn   = 0;
         const char*   tables;
+        cf_bool       map;
         const cf_def* leaf   = NULL;
         size_t        leafi  = 0;
         cf_bool       below  = CF_FALSE;
@@ -1015,11 +1041,23 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         }
 
         tables = below ? schema_tables(s, bestkey, clen, &opened) : NULL;
+        /* "<name>", which nothing stands beside: what each name has (D-290) */
+        map = (best[0] == '<') ? CF_TRUE : CF_FALSE;
 
-        cf_sink_puts(out, first ? "\n" : ",\n");
-        schema_indent(out, depth + 2);
-        cf_sink_json_string(out, best, bestn);
-        cf_sink_puts(out, ": ");
+        if (map) {
+            cf_sink_puts(out, "},\n");
+            schema_indent(out, depth + 1);
+            cf_sink_puts(out, "\"x-name\": ");
+            cf_sink_json_string(out, best + 1, bestn - 2u);
+            cf_sink_puts(out, ",\n");
+            schema_indent(out, depth + 1);
+            cf_sink_puts(out, "\"additionalProperties\": ");
+        } else {
+            cf_sink_puts(out, first ? "\n" : ",\n");
+            schema_indent(out, depth + 2);
+            cf_sink_json_string(out, best, bestn);
+            cf_sink_puts(out, ": ");
+        }
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
         } else if (tables != NULL) {
@@ -1038,6 +1076,9 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
             cf_sink_puts(out, "\n");
             schema_indent(out, depth + 2);
             cf_sink_puts(out, "}");
+        }
+        if (map) {
+            return;
         }
         first   = CF_FALSE;
         last    = best;
@@ -1122,6 +1163,22 @@ static void schema_relation(cf_sink* out, const cf_rel* r) {
             schema_term(out, r->others[i], NULL);
         }
         cf_sink_puts(out, "] }");
+        return;
+    }
+    if (r->kind == CF_REL_AT_MOST_ONE) {
+        /* Not two of them: one schema for each pair. */
+        size_t j;
+
+        for (i = 0; i < r->count; ++i) {
+            for (j = i; j < r->count; ++j) {
+                cf_sink_puts(out, (i == 0 && j == 0) ? "" : ",\n    ");
+                cf_sink_puts(out, "{ \"not\": { \"allOf\": [");
+                schema_term(out, (i == 0) ? r->key : r->others[i - 1], NULL);
+                cf_sink_puts(out, ", ");
+                schema_term(out, r->others[j], NULL);
+                cf_sink_puts(out, "] } }");
+            }
+        }
         return;
     }
     cf_sink_puts(out, "{ \"if\": ");

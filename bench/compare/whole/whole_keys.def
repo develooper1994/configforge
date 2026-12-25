@@ -1,0 +1,48 @@
+/* The settings of the whole comparison (D-281): 24 keys in four sections, the
+ * one list that every program includes.
+ *
+ *     WHOLE_INT(section, name, default, min, max)
+ *     WHOLE_BOOL(section, name, default)
+ *     WHOLE_REAL(section, name, default)
+ *     WHOLE_TEXT(section, name, default)
+ *
+ * Each program defines the four, with WHOLE_BEGIN and WHOLE_END, which are before
+ * a section's first key and after its last; this file undefines them. */
+WHOLE_BEGIN(server)
+WHOLE_INT(server, port, 8080, 1, 65535)
+WHOLE_INT(server, workers, 4, 1, 256)
+WHOLE_BOOL(server, tls, 0)
+WHOLE_REAL(server, rate, 1.5)
+WHOLE_TEXT(server, host, "0.0.0.0")
+WHOLE_TEXT(server, name, "app")
+WHOLE_END(server)
+WHOLE_BEGIN(log)
+WHOLE_INT(log, rotate, 7, 0, 365)
+WHOLE_INT(log, size, 1048576, 1024, 1073741824)
+WHOLE_BOOL(log, color, 1)
+WHOLE_REAL(log, sample, 1.0)
+WHOLE_TEXT(log, level, "info")
+WHOLE_TEXT(log, path, "/var/log/app.log")
+WHOLE_END(log)
+WHOLE_BEGIN(database)
+WHOLE_INT(database, pool, 10, 1, 1000)
+WHOLE_INT(database, timeout, 30000, 1, 3600000)
+WHOLE_BOOL(database, readonly, 0)
+WHOLE_REAL(database, backoff, 2.0)
+WHOLE_TEXT(database, url, "localhost:5432")
+WHOLE_TEXT(database, user, "app")
+WHOLE_END(database)
+WHOLE_BEGIN(cache)
+WHOLE_INT(cache, entries, 10000, 0, 10000000)
+WHOLE_INT(cache, ttl, 3600, 0, 604800)
+WHOLE_BOOL(cache, enabled, 1)
+WHOLE_REAL(cache, ratio, 0.75)
+WHOLE_TEXT(cache, dir, "/var/cache/app")
+WHOLE_TEXT(cache, policy, "lru")
+WHOLE_END(cache)
+#undef WHOLE_INT
+#undef WHOLE_BOOL
+#undef WHOLE_REAL
+#undef WHOLE_TEXT
+#undef WHOLE_BEGIN
+#undef WHOLE_END

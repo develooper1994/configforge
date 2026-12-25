@@ -67,6 +67,14 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             return reason;
         }
     }
+    if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
+        *kind = CF_REFUSAL_STEP;
+        if (secret != CF_FALSE) {
+            return sealed(*kind, reason, rcap);
+        }
+        (void)cf_fmt(reason, rcap, "%I is not a multiple of %I", v->u.i, d->step);
+        return reason;
+    }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
         if (!(v->u.r >= d->rmin && v->u.r <= d->rmax)) { /* and NaN */
@@ -97,6 +105,15 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
                 return sealed(*kind, reason, rcap);
             }
             (void)cf_fmt(reason, rcap, "longer than %zu characters", d->max_len);
+            return reason;
+        }
+        if (!cfi_text_format_holds(d->format, v->u.t.p, v->u.t.n)) {
+            *kind = CF_REFUSAL_FORMAT;
+            if (secret != CF_FALSE) {
+                return sealed(*kind, reason, rcap);
+            }
+            (void)cf_fmt(reason, rcap, "not in the format %s",
+                         cfi_text_format_name(d->format));
             return reason;
         }
         if (d->allowed != NULL) {
@@ -973,22 +990,19 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
 
 static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report* rep,
                           cfi_errors* errors, cf_error* err, cf_bool predicted) {
-    expand_ctx* x = (expand_ctx*)cf_arena_calloc(ks->arena, sizeof *x);
-    size_t      i;
+    expand_ctx x; /* once in a call: a device's buffer has no room to give */
+    size_t     i;
 
-    if (x == NULL) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
-                            "no room to replace references");
-    }
-    x->ks        = ks;
-    x->ds        = ds;
-    x->rep       = rep;
-    x->errors    = errors;
-    x->err       = err;
-    x->predicted = predicted;
+    (void)memset(&x, 0, sizeof x);
+    x.ks        = ks;
+    x.ds        = ds;
+    x.rep       = rep;
+    x.errors    = errors;
+    x.err       = err;
+    x.predicted = predicted;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry* e = cf_ks_at_mut(ks, i);
-        if ((e != NULL) && !cfi_entry_failed(e) && !expand_entry(x, e, 0)) {
+        if ((e != NULL) && !cfi_entry_failed(e) && !expand_entry(&x, e, 0)) {
             /* No error: a key it needs had one. */
             if ((err == NULL) ||
                 ((err->code != CF_OK) && !cfi_errors_keep(errors, err))) {
@@ -1259,6 +1273,9 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
     size_t        i;
     size_t        n;
 
+    if ((ds->tables != NULL) && cfi_member_map(ds, length->key, plen)) {
+        return; /* a name that a user picked, and not a length */
+    }
     while (last < cf_ks_count(ks)) {
         const cf_entry* m = cf_ks_at(ks, last);
         if ((m->keylen <= plen) || (memcmp(m->key, length->key, plen + 1u) != 0)) {
@@ -1499,6 +1516,107 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
     return CF_TRUE;
 }
 
+/* ------------------------------------------------------------------ *
+ * CF_UNIQUE (D-289)
+ * ------------------------------------------------------------------ */
+
+/* The number at the end of an element's key; its length was held to the list's. */
+static size_t element_index(const cf_entry* e) {
+    size_t i = e->keylen;
+    size_t n = 0u;
+
+    while (e->key[i - 1u] != '.') {
+        --i;
+    }
+    for (; i < e->keylen; ++i) {
+        n = (n * 10u) + ((size_t)(unsigned char)e->key[i] - (size_t)'0');
+    }
+    return n;
+}
+
+/* Values in their order, and equal ones as they are in the list. */
+static cf_bool element_after(const cf_entry* a, const cf_entry* b) {
+    const int c = cf_value_cmp(&a->selected->value, &b->selected->value);
+
+    return ((c > 0) || ((c == 0) && (element_index(a) > element_index(b)))) ? CF_TRUE
+                                                                            : CF_FALSE;
+}
+
+/* A heap's element `at` down to its place, of `n`. */
+static void element_sift(const cf_entry** v, size_t at, size_t n) {
+    for (;;) {
+        size_t          child = (2u * at) + 1u;
+        const cf_entry* moved = v[at];
+
+        if (child >= n) {
+            return;
+        }
+        if (((child + 1u) < n) && element_after(v[child + 1u], v[child])) {
+            ++child;
+        }
+        if (!element_after(v[child], moved)) {
+            return;
+        }
+        v[at]    = v[child];
+        v[child] = moved;
+        at       = child;
+    }
+}
+
+/* That no value is twice in the `n` elements, whose entries are from `from` on: they
+   are sorted, so that a long list from outside takes no square of its length. */
+static cf_bool list_unique(const cf_keyspace* ks, const cf_def* d, size_t from,
+                           size_t n, cf_error* err) {
+    const size_t     len = strlen(d->key);
+    const cf_entry*  few[32];
+    const cf_entry** v      = few;
+    const cf_entry*  second = NULL;
+    const cf_entry*  first  = NULL;
+    size_t           have   = 0u;
+    size_t           i;
+
+    if (n > (sizeof(few) / sizeof(few[0]))) {
+        v = (n <= ((size_t)-1 / sizeof *v))
+                ? (const cf_entry**)cf_arena_alloc(ks->arena, n * sizeof *v)
+                : NULL;
+        if (v == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
+                                "no room to compare the elements of '%s'", d->key);
+        }
+    }
+    for (i = from; (i < cf_ks_count(ks)) && (have < n); ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+
+        if ((e->selected != NULL) && (e->keylen > (len + 1u)) && (e->key[len] == '.') &&
+            cf_is_digit((unsigned char)e->key[len + 1u])) {
+            v[have] = e;
+            ++have;
+        }
+    }
+    for (i = have / 2u; i > 0u; --i) {
+        element_sift(v, i - 1u, have);
+    }
+    for (i = have; i > 1u; --i) {
+        const cf_entry* last = v[0];
+
+        v[0]      = v[i - 1u];
+        v[i - 1u] = last;
+        element_sift(v, 0u, i - 1u);
+    }
+    for (i = 1u; i < have; ++i) {
+        if (cf_value_equal(&v[i - 1u]->selected->value, &v[i]->selected->value) &&
+            ((second == NULL) || (element_index(v[i]) < element_index(second)))) {
+            first  = v[i - 1u];
+            second = v[i];
+        }
+    }
+    return (second == NULL)
+               ? CF_TRUE
+               : cf_error_set(err, CF_E_VALIDATE, second->key, second->selected->at,
+                              "'%s' has the value of '%s', and a value is once in '%s'",
+                              second->key, first->key, d->key);
+}
+
 cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
                        cf_bool* default_used, cf_error* err) {
     size_t  i;
@@ -1539,7 +1657,27 @@ cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* c
                             "'%s': list count %I has only %zu selected elements",
                             d->key, count->selected->value.u.i, members);
     }
-    return CF_TRUE;
+    return (((d->flags & (unsigned)CF_UNIQUE) == 0u) || (members < 2u))
+               ? CF_TRUE
+               : list_unique(ks, d, cf_ks_lower_bound(ks, d->key, n), members, err);
+}
+
+/* "<map>.count" is a name as any other: marked, that no writer takes it for a length.
+   CF_FALSE where a document has an array there. */
+static cf_bool named_count(const cf_defset* ds, const cf_entry* e) {
+    cf_candidate* c;
+    cf_bool       ok = CF_TRUE;
+
+    if ((e->keylen > COUNT_KEY_TAIL_LEN) &&
+        (memcmp(&e->key[e->keylen - COUNT_KEY_TAIL_LEN], COUNT_KEY_TAIL,
+                COUNT_KEY_TAIL_LEN) == 0) &&
+        cfi_member_map(ds, e->key, e->keylen - COUNT_KEY_TAIL_LEN)) {
+        for (c = e->chain; c != NULL; c = c->next) {
+            ok = ((c->flags & CFI_CAND_ARRAY_COUNT) != 0u) ? CF_FALSE : ok;
+            c->flags |= CFI_CAND_NAMED_COUNT;
+        }
+    }
+    return ok;
 }
 
 static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
@@ -1619,6 +1757,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             /* A typo of a secret's name is kept as that secret (D-84). */
             if (nsecrets == (size_t)-1) {
                 nsecrets = cfi_defset_secrets(ds, cf_ks_arena(ks), &secrets);
+                if ((nsecrets != 0u) && (secrets == NULL)) {
+                    return cf_error_set(err, CF_E_MEMORY, e->key, NULL,
+                                        "no room to look for a secret's name");
+                }
             }
             if ((nsecrets != 0u) &&
                 (cfi_defset_nearest_secret(ds, secrets, nsecrets, e->key, e->keylen) !=
@@ -1698,6 +1840,17 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         if ((d->flags & CF_DEPRECATED) != 0u) {
             ++report->deprecated;
         }
+        if ((ds->tables != NULL) && !named_count(ds, e)) {
+            (void)cf_error_set(err, CF_E_KEY, e->key,
+                               (e->chain->at != NULL) ? e->chain->at : "",
+                               "'%S' is an array, and holds names that the user picks",
+                               e->key, e->keylen - COUNT_KEY_TAIL_LEN);
+            if (!cfi_errors_keep(errors, err)) {
+                return CF_FALSE;
+            }
+            cfi_entry_fail(e);
+            continue;
+        }
         if (!apply_entry(ks, d, e, report, errors, err)) {
             return CF_FALSE;
         }
@@ -1746,7 +1899,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         const cf_def*   d            = &ds->defs[i];
         const cf_entry* e            = cfi_ks_near(ks, d->key, strlen(d->key), &walk);
         cf_bool         list_default = CF_FALSE;
-        if (cfi_member_key(d->key) != CF_FALSE) {
+        if ((ds->tables != NULL) && cfi_member_key(d->key)) {
             continue; /* asked of each element, below */
         }
         if (d->list_mode != CF_LIST_NONE) {

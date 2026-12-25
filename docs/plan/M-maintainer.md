@@ -111,7 +111,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-29-m
 * **goal**: ConfigForge is listed on Meson's WrapDB, the Bazel Central Registry, conda-forge, the ESP-IDF Component Registry, PlatformIO's registry and as a Zephyr module.
-* **why**: M-27 and M-28 prepare; the submissions are other projects' and need the maintainer's accounts (`docs/Done.md:170-176`).
+* **why**: M-27 and M-28 prepare; the submissions are other projects' and need the maintainer's accounts (`docs/Roadmap.md`, "Distribution, as infrastructure").
 * **needs**: M-27, M-28, a tagged release; the maintainer's own access
 * **size**: small (the maintainer's)
 * **version**: 2.4.0
@@ -138,7 +138,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-30-m
 * **goal**: `develooper1994/configforge-doctor` exists with `action.yml` at its root, tagged, and listed on the Marketplace.
-* **why**: "the GitHub Action in a repository of its own with `action.yml` at its root, as the Marketplace requires" (`docs/Done.md:176-178`); today it is `actions/doctor` inside this repository (`ls actions/doctor`).
+* **why**: "the GitHub Action in a repository of its own with `action.yml` at its root, as the Marketplace requires" (`docs/Roadmap.md`, "Distribution, as infrastructure"); today it is `actions/doctor` inside this repository (`ls actions/doctor`).
 * **needs**: a decision to rename (the repository's name is the maintainer's); the maintainer's own access (creating a repository and accepting the Marketplace's terms)
 * **size**: small (the maintainer's)
 * **version**: 2.4.0

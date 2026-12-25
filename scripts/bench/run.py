@@ -19,7 +19,7 @@ reads only `mixed`, converted from JSON by json_to_libconfig.py):
 speed and count at 1 MiB, speed at 16 and 256 MiB, memory at 16 MiB, print
 speed (`write`, P-11, D-167) of the JSON adapters that have a writer on
 `mixed`, `strings-plain`, `strings-escape` and `numbers-edge` at 16 MiB, the
-size rows once, the probes once. A `write` cell says whether what was written
+size rows once, the probes once, the whole libraries once (D-281). A `write` cell says whether what was written
 is the document it was given (`exact`, by Python's json.load).
 
 The result, schema version 1:
@@ -28,7 +28,8 @@ The result, schema version 1:
      "committed_at": "<UTC>", "run_id": "<n>", "machine": {...},
      "compiler": {"id", "version", "flags"}, "libraries": [{name, version,
      commit}], "cells": [{lib, format, doc, size_mib, mode, ...}],
-     "sizes": [{lib, bytes_added}], "probes": [...]}
+     "sizes": [{lib, bytes_added}], "probes": [...],
+     "whole": [{lib, load_us, lookup_ns, peak_kib, bytes_added}]}
 
 Python 3 standard library only.
 """
@@ -341,6 +342,35 @@ def size_rows(build):
     return rows
 
 
+def whole_rows(build):
+    """The small program with each configuration library, whole (D-281): what one
+    load and one lookup take, the peak's growth, and the bytes it adds over the
+    program with no library. The programs hold the medians (whole.c)."""
+    d = os.path.join(build, "whole")
+    try:
+        with open(os.path.join(d, "whole.txt"), encoding="utf-8") as f:
+            programs = [ln.split() for ln in f if ln.strip()]
+    except OSError:
+        return []
+    base = os.path.getsize(os.path.join(d, "whole_empty"))
+    # Not the runner's own variables, whose number differs from one to the next.
+    env = ["env", "-i"] + ["VARIABLE_%d=a value of it" % i for i in range(40)] + [
+        "WHOLE_SERVER__PORT=9000", "WHOLE_LOG__LEVEL=debug",
+        "WHOLE_CACHE__ENABLED=false", "WHOLE_DATABASE__BACKOFF=3.5"]
+    options = ["--server.port=9001", "--cache.policy=least used"]
+    rows = []
+    for lib, name in programs:
+        program = os.path.join(d, "whole_" + lib)
+        settings = os.path.join(COMPARE, "whole", name)
+        row = {"lib": lib}
+        row.update(run_json(taskset() + env + [program, "--time", settings] + options))
+        row.update(run_json(env + [program, "--peak", settings] + options))
+        row["bytes_added"] = os.path.getsize(program) - base
+        rows.append(row)
+        sys.stderr.write("run: whole %s\n" % lib)
+    return rows
+
+
 def probes(compare):
     r = sh([compare, "--mode", "probe"])
     return [ln for ln in r.stdout.splitlines() if ln.strip()]
@@ -608,6 +638,7 @@ def main(argv):
     elif args.scope == "full":
         result["sizes"] = size_rows(build)
         result["probes"] = probes(compare)
+        result["whole"] = whole_rows(build)
     if not args.keep_docs and not args.docs:
         shutil.rmtree(docs, ignore_errors=True)
     out = args.out or ("results-lookup.json" if args.lookup_only else f"results-{args.scope}.json")

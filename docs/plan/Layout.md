@@ -7,23 +7,10 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.8.0} **what was noted for after 2.7.0** (cards of 2026-12-25), in the
-   order to do them:
-   * X-28, TOML numbers of any length: small, and a valid document is refused today;
-   * X-27, the codec tool reads by a schema: the library has it all, and
-     only the tool changes;
-   * Y-57, `cf_field` with a list of values and the program's own check: the
-     next card is built the way it is;
-   * Y-58, `cf_field` with a list of structs: after Y-57;
-   * Y-60, an array of tables from `gen build --target c`: an empty one is refused
-     since 2.7.0, and nothing waits for the rest;
-   * Y-61, an array of tables in the draft of `gen schema --from`: small;
-   * Y-59a, lists in the C++ structs that `gen` writes: it makes the shape;
-   * Y-59b, the same for Rust and Python: after Y-59a;
-   * P-18a, whole libraries compared, the harness and libconfig: after Y-58, so
-     that it measures the one-struct call as it will stay;
-   * P-18b, libucl, libConfuse and the page: after P-18a;
-   * X-29, Protocol Buffers extensions: last, since the fewest will ask for it.
+1. {2.9.0}, in this order: the ideas under "After 2.8.0" in `docs/Roadmap.md`,
+  each with a card when its turn comes, then
+   * P-19, one load faster than every other library's: what P-18b showed, and
+     after every feature.
 
 A new card is named here, under its version, when it is written.
 

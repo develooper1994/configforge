@@ -162,6 +162,22 @@ CF_NODISCARD CF_API cf_bool cf_listsink_finish(cf_listsink* out);
 CF_NODISCARD CF_API cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
                                        const cf_entry_sink* out, cf_error* err);
 
+/* Which of the names that keys were given a reading takes (D-285): each key's
+   `turn`th, or with 0 every variable that is none of them. The two readers below
+   are those of cf_lex_env and cf_lex_dotenv, with `names` or NULL. */
+struct cf_defset;
+typedef struct cfi_env_turn {
+    const struct cf_defset* defs;
+    size_t                  turn;
+} cfi_env_turn;
+
+CF_NODISCARD cf_bool cfi_lex_env(char* const* environment, const cf_keymap* map,
+                                 const cfi_env_turn* names, const cf_entry_sink* out,
+                                 cf_error* err);
+CF_NODISCARD cf_bool cfi_lex_dotenv(const char* text, size_t n, const char* origin,
+                                    const cf_keymap* map, const cfi_env_turn* names,
+                                    const cf_entry_sink* out, cf_error* err);
+
 /* One variable's value, borrowed from the environment, and its length in
    `n` (which may be NULL); NULL when it is not set - an empty value is
    "" and set. The first of two with one name, as getenv takes it.

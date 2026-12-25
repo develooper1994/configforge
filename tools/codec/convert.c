@@ -25,14 +25,15 @@ typedef struct cv_say {
 } cv_say;
 
 typedef struct cv_args {
-    const char* in;
-    const char* to;
-    const char* as;
-    const char* out;
-    const char* compress; /* --compress: a method's name */
-    em_set      em;       /* with none of its options nothing of embed.c runs */
-    cf_bool     strict;
-    cf_bool     compact;
+    const char*  in;
+    const char*  to;
+    const char*  as;
+    const char*  out;
+    const char*  compress; /* --compress: a method's name */
+    em_set       em;       /* with none of its options nothing of embed.c runs */
+    codec_schema by;
+    cf_bool      strict;
+    cf_bool      compact;
 } cv_args;
 
 /* The input once, `--to` once and only for `convert`, `--as`, `--out` and
@@ -58,8 +59,13 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
             a->compact = CF_TRUE;
-        } else if (!same && em_option(&a->em, ar, argv[i],
-                                      (i + 1 < argc) ? argv[i + 1] : NULL) == 1) {
+        } else if (!same && codec_schema_flag(&a->by, argv[i])) {
+            continue;
+        } else if (!same &&
+                   (em_option(&a->em, ar, argv[i],
+                              (i + 1 < argc) ? argv[i + 1] : NULL) == 1 ||
+                    codec_schema_option(&a->by, argv[i],
+                                        (i + 1 < argc) ? argv[i + 1] : NULL) == 1)) {
             ++i;
         } else if (strncmp(argv[i], "--", 2) == 0 || a->in != NULL) {
             return CF_FALSE;
@@ -73,7 +79,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             *slot = argv[++i];
         }
     }
-    return a->in != NULL && (same || a->to != NULL);
+    return a->in != NULL && (same || a->to != NULL) &&
+           codec_schema_whole(&a->by, a->as);
 }
 
 /* The formats whose files can hold comments, which no reader keeps. */
@@ -241,8 +248,9 @@ static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, in
 
 /* cv_convert with the texts that were named opened: those to stay tables are tables of
    the target. `*said`: the reason of a refusal is printed already. */
-static int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in, const cf_codec* from,
-                     const cf_codec* to, cv_result* res, cf_error* err, cf_bool* said) {
+static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
+                                 const cf_codec* from, const cf_codec* to,
+                                 cv_result* res, cf_error* err, cf_bool* said) {
     const unsigned flags = a->compact ? CF_ENCODE_COMPACT : 0u;
     cv_tree        t;
     int            rc;
@@ -301,7 +309,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             fprintf(
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
-                "[--strict] [--compact] [--compress gzip|zstd] " EM_USAGE "\n");
+                "[--strict] [--compact] [--compress gzip|zstd] " EM_USAGE
+                " " SCHEMA_USAGE "\n");
         }
         return 2;
     }
@@ -319,7 +328,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             return rc;
         }
     }
-    rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
+    rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method, &a.by);
     if (rc == 0 && same_format) {
         k.target = from;
         rc       = codec_writes(from);

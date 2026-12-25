@@ -355,6 +355,8 @@ configforge redact <file> [--mask </path>[=<text>]] [--remove </path>]... [--out
                                a copy to give away: values that are named made REDACTED or taken out
 combine, split, patch, select, redact and codec convert take, too, [--decode </path>=<format>]... [--promote </path>=<format>]... [--embedded-depth <n>|auto]
                                the text at this path is a document: paths go into it, and it is a text again, or a table with --promote
+split, patch, select, redact and codec check, dump, textconv, convert and get take, too, [--schema <file> --message <name> --as protobuf|thrift-binary|thrift-compact|flatbuffers|capnp|capnp-packed [--unknown refuse|skip] [--extensions]]
+                               the document is one of a compiled schema
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
@@ -452,6 +454,40 @@ written to standard output byte for byte, with the reason on standard
 error, and the exit is 0. Standard output is binary on Windows, so no line
 ending is changed. Exit 0 printed; 2 unusable input (the file cannot be
 read, `--as` names no format) or the usage; 3 a bug. It never exits 1.
+
+### By a schema
+
+A Protocol Buffers, Thrift, FlatBuffers or Cap'n Proto document does not name
+its values, so the commands that only read one take the schema its compiler
+writes, the name of the message, struct or table that the document is, and the
+format, which is never guessed (D-275):
+
+```sh
+protoc --include_imports --descriptor_set_out=settings.pb settings.proto
+configforge codec dump app.binpb --schema settings.pb --message acme.Settings --as protobuf
+
+thrift --gen json:merge settings.thrift
+configforge codec check app.bin --schema gen-json/settings.json --message Settings --as thrift-compact
+
+flatc --binary --schema settings.fbs
+configforge codec get app.fb host --schema settings.bfbs --message acme.Settings --as flatbuffers
+
+capnp compile -o- settings.capnp > settings.bin
+configforge codec convert app.capnp --to json --schema settings.bin --message Settings --as capnp
+```
+
+`thrift-binary` and `capnp-packed` are the other form of their format. A field
+that the schema does not have is refused by its number; `--unknown skip` passes
+over it, for a document of a newer writer. `--extensions`, with `--as protobuf`,
+reads what the schema's `extend` declares, under `[package.name]`. `check` reads all its files by the
+one schema. The document may be standard input or compressed, the schema is a
+file as its compiler wrote it.
+
+Without `--message` and `--as` the option is the usage, exit 2. A schema that
+is not one, a message that it does not have and a format this build left out
+are exit 2 with the library's message; a document that does not fit the schema
+is exit 1. None of the four is written, so `patch`, `select`, `redact` and
+`split` need a target that is: `--to`, or an `--out` with its extension.
 
 ### Converting between formats
 
@@ -826,7 +862,11 @@ parser (D-208):
   `.` become `_`, a word C or C++ keeps gets a `_` after it, and a list is an
   array with `<name>_count` beside it. A comment says where each value came
   from. Integers are `long`, and `long long` with `--int64`, without which one
-  past 32 bits is refused. An array of tables has no form here.
+  past 32 bits is refused. An array of tables is an array of structs with its
+  count, `APP_CONFIG.upstream[1].host`, where every table has the same members,
+  types and lengths; else it is refused at the first key that differs, and
+  `--include defaults` fills the members that have a default (D-279). An empty
+  one, an array of arrays and one with a null in it have no form here.
 - `--target c-baked --out app_config.c` writes one file of constant tables, which
   `cf_baked.h` reads; the program links `configforge_baked`.
 - `--symbol <name>` is what the C names begin with: `app` for the first,
@@ -922,11 +962,16 @@ name the header's includes define as a macro or a type, such as `linux`,
 its default the schema's. A struct is made of the keys' shape: a key of one
 segment is a field of `Settings`, one of two or more a field of its top
 segment's struct (`server.tls.cert` is `Server::tls_cert`), in the order the
-keys come, and `bind` fills them through a `cf::Binding`. A list has no
-field, and says so in a comment where its field would be; two keys that come
-to one name are refused (`gen: 'a.b' and 'a_b' are both 'a_b' in cpp; rename
-one`). A `Binding` reaches a field through two levels at most, which is why
-the shape stops there. The struct is `Settings` whatever `--name` is.
+keys come. `read` fills it from a configuration. A list is a `std::vector`, of
+its values or, for an array of tables, of a struct named by the list's whole
+key (`srv.upstream` is `std::vector<SrvUpstream> upstream` in `Srv`), whose
+fields are the tables' members (`tls.key` is `tls_key`) and whose lists are
+vectors again (D-278). One that is not set is empty, and a member that a table
+does not have is its default or its type's zero. `bind` fills the fields that
+are no list through a `cf::Binding`, which reaches a field through two levels
+at most: that is why the shape of the other keys stops there. Two keys that
+come to one name are refused (`gen: 'a.b' and 'a_b' are both 'a_b' in cpp;
+rename one`). The struct is `Settings` whatever `--name` is.
 
 ```cpp
 #include "app_contract.hpp"   /* configforge gen --schema app.schema.json
@@ -938,16 +983,14 @@ cf::Config cfg = cf::Builder()
                      .create();
 long port = (long)cfg.get(app::keys::server_port);
 
-cf::Binding<app::Settings> b;
-app::bind(b);
-app::Settings s = b.read(cfg);          /* s.server.port, s.server.host ... */
+app::Settings s = app::read(cfg);       /* s.server.port, s.upstream[0].host ... */
 ```
 
 A key's range and flags are the definition's, not the `Key`'s: a `Key` here
 only names a key and reads it. The header compiles as C++98 and later; from
 C++11 it is checked at compile time as the C file is (D-75), and
 `tests/gen/test_gen_cpp.cpp` builds it from the test contract and holds it
-to the schema.
+to the schema, as `test_gen_tables.cpp` does with lists.
 
 `--lang rust` writes one module, and defines the contract with the schema
 itself: the schema's text is in the file as a string (`SCHEMA`), and
@@ -960,10 +1003,16 @@ lose the rest. What the file adds is read only: a `Key` constant for each key
 (`SERVER_PORT: Key<i64>`, named by the key's identifier in uppercase, its
 default the schema's or the type's zero) and one flat `settings!` struct,
 `Settings`, a field for each key (`server_port`), because `settings!` does
-not nest. A bool is `bool`, an int `i64`, a text `String`; a real, which the
-binding has no `Field` for yet, and a list say so in a comment where their
-constant would be. The identifier rule is the C++ one, with Rust's reserved
-words. The file has no inner attribute or doc comment, so it can be a module
+not nest. A bool is `bool`, an int `i64`, a real `f64`, a text `String`; a
+real and a list have no constant, since a `Key` holds neither, and a comment
+says so. A list is a `Vec`, of its values or, for an array of tables, of a
+struct named by the list's whole key (`srv.up` is `srv_up: Vec<SrvUp>`), and a
+table in one is a struct again (`tls.key` is `tls: SrvUpTls` with `key`). A
+member that is neither required nor has a default is an `Option`. In a list's
+table the binding reads a member by the name of its field, so one whose name is
+no identifier (`max-conn`) is a comment, to be read by its key; a reserved word
+is written `r#type` (D-278). Elsewhere the identifier rule is the C++ one, with
+Rust's reserved words. The file has no inner attribute or doc comment, so it can be a module
 or be `include!`d.
 
 ```rust
@@ -984,8 +1033,14 @@ file as `SCHEMA`, one literal a line, and `contract(b)` gives it to
 `Builder.schema`, so the library reads every rule the schema holds. What the
 file adds only reads: a dataclass for each top segment of the keys and one,
 `Settings`, for the module - deeper keys are flattened into their class by
-their identifier, a list or a type Python does not read is a comment where its
-field would be, and a class comes before the one that uses it. Each field is a
+their identifier, a type Python does not read is a comment where its field
+would be, and a class comes before the one that uses it. A list is a
+`typing.List`, of its values or of a dataclass for each table, named as in Rust;
+one that is not set has the schema's default or is empty, and a member that is
+neither required nor has a default is `Optional`. The binding reads a list, and
+all that is in its tables, by the name of its field: where that is not the key's
+own (`max-conn`, `class`, or a list two sections deep, `srv.a.up`) a comment
+stands in its place. Each other field is a
 `cf.setting(key, default, ...)` of its type (`bool`, `int`, `float`, `str`),
 with `range` the schema's, `doc` its description and `flags` the definition's
 (`cf.flag.REQUIRED`, `SENSITIVE`, `DEPRECATED`, `TRANSIENT`, `RESTART`);
@@ -1057,9 +1112,12 @@ no contract yet. Every value the file holds is a key, its type the value's:
 an integer, a real, a boolean or text; text a format has no types for (INI,
 YAML's plain scalars, `.properties`) is typed by the library's own Tier 0
 inference (D-24), so INI's `port = 8080` is an integer. An array of values of
-one type is a list of that type. What a contract has no type for is left out
-and named on stderr with its key - a null, an array of tables, of arrays or of
-mixed types, an empty array - and the exit code stays 0. `--as` names the
+one type is a list of that type, and an array of tables has the members of all
+its tables, each of the type it has in them: an integer in one and a real in
+another are a real, and any other two types leave the member out (D-280). What a
+contract has no type for is left out and named on stderr with its key - a null,
+an array of arrays or of mixed types, an empty array, a member of an array's
+tables whose name is a number - and the exit code stays 0. `--as` names the
 file's format (`-` reads standard input, whose format it must be told or find
 in the content), `--title` the schema's title (else the file's name without
 its extension), `--out` the file written (else standard output). The draft has
@@ -1155,7 +1213,7 @@ there, an absent value `null`, so a generator never tests for a missing key
 | `name` | the `--name` given, or `null` |
 | `schema_text` | the schema file's bytes, as a string |
 | `open` | the prefixes the schema opens, in order |
-| `relations` | the rules across keys (D-211), and only when the contract has some: objects of `kind` (`"requires"`, `"at_least"`, `"one_of"` or `"if_equals"`), `key`, `others` and, for `"if_equals"`, `value` |
+| `relations` | the rules across keys (D-211), and only when the contract has some: objects of `kind` (`"requires"`, `"at_least"`, `"one_of"`, `"if_equals"`, `"matches"` or `"at_most_one"`), `key`, `others` and, for `"if_equals"`, `value` |
 | `definitions` | one object for each key, in the library's order |
 
 A definition has, in this order: `key`; `type`, `"bool"`, `"int"`, `"real"` or
@@ -1457,6 +1515,7 @@ writes are theirs.
 | `codec pairs` | `cf_format_holds`, `cf_format_limits`: what one format holds and the other does not | `example.documents` |
 | `codec detect` | `cf_inspect_file`; bytes in memory: `cf_codec_detect` | `example.documents`, `unit.test_detect` |
 | `codec check` | `cf_check_file`; bytes in memory: `cf_codec_check` | `example.documents`, `unit.test_detect` |
+| `--schema`, `--message` | `cf_schema_codec`, and the codec it makes in the calls above and below | `unit.test_protobuf`, `codec.schema` |
 | `codec dump`, `codec textconv` | `cf_dom_read`, then `cf_dom_first` and `cf_dom_next`; a value's place: `cf_dom_at` | `example.documents` |
 | `codec format`, `codec convert` | `cf_dom_read`, then `cf_dom_write` | `example.documents` |
 | `codec recode` | `cf_encoding_by_name`, `cf_encoding_recode`; `--check`: `cf_encoding_check` | `example.documents` |
@@ -1465,7 +1524,7 @@ writes are theirs.
 | `gen build --target image`, `report` | `cf_image_write_with`, `cf_report_write` | `unit.test_image`, `unit.test_report` |
 | `gen build --target <format>` | `cf_emit`, `cf_write_new_file` | `unit.test_emit` |
 | `doctor explain`, `doctor dump` | of the running program's own configuration: `cf_explain`, `cf_inspect` | `unit.test_report` |
-| `doctor lint`, `diff`, `history`, `blame`, `drift` | `cf_doctor.h`, the library `configforge_doctor` that the command is made of (D-41): `cf_doctor_lint` and `cf_doctor_diff` of configurations, `cf_doctor_lint_report` of a report in memory, and `cf_doctor_history_files`, `cf_doctor_blame_files` and `cf_doctor_drift_files` | `doctor.api` |
+| `doctor lint`, `diff`, `history`, `blame`, `drift` | `cf_doctor.h`, the library `configforge_doctor` that the command is made of (D-41): `cf_doctor_lint` and `cf_doctor_diff` of configurations, `cf_doctor_lint_report` of a report in memory, `cf_doctor_contract_file` for `--schema`, and `cf_doctor_history_files`, `cf_doctor_blame_files` and `cf_doctor_drift_files` | `doctor.api` |
 
 The commands add choices of their own to three of these:
 

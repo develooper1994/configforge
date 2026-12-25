@@ -118,6 +118,9 @@ internal static partial class Native
     internal static partial int cf_builder_schema_file(IntPtr b, IntPtr path);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_env_name(IntPtr b, IntPtr key, IntPtr name);
+
+    [LibraryImport(Library)]
     internal static partial void cf_builder_unknown(IntPtr b, int policy);
 
     [LibraryImport(Library)]
@@ -346,7 +349,7 @@ internal struct NativeNumbers
     internal int Overflow;
 }
 
-/// <summary>The rest of cf_def as 2.5 has it.</summary>
+/// <summary>The rest of cf_def as 2.8 has it.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativeDefTail
 {
@@ -365,6 +368,10 @@ internal struct NativeDefTail
     internal IntPtr MigrateFromKey;
     internal IntPtr MigrateFrom;
     internal IntPtr MigrateFromUser;
+    internal IntPtr Check;
+    internal IntPtr CheckUser;
+    internal int Format;
+    internal long Step;
 }
 
 /// <summary>cf_iter, which the caller allocates.</summary>

@@ -73,6 +73,8 @@ pub mod flag {
     pub const TRANSIENT: u32 = super::sys::CF_TRANSIENT;
     /// Cannot change while the program runs; see [`Live`](crate::Live).
     pub const RESTART: u32 = super::sys::CF_RESTART;
+    /// Of a list: no value is in it twice.
+    pub const UNIQUE: u32 = super::sys::CF_UNIQUE;
 }
 
 /// A file or directory that may be absent.
@@ -394,6 +396,8 @@ pub struct Def {
     fallback: bool,
     default: Option<DefValue>,
     allowed: Vec<String>,
+    format: Option<TextFormat>,
+    step: i64,
     policy: Vec<String>,
     replaced_by: Option<String>,
     range: Option<(i64, i64)>,
@@ -467,6 +471,27 @@ extern "C" fn check_trampoline(
     0
 }
 
+/// What a text has to be, by the rules JSON Schema's `format` points to
+/// (D-288). It is a check: the value stays the text that was written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TextFormat {
+    /// `192.0.2.1`
+    Ipv4 = 1,
+    /// `2001:db8::1`, without a zone
+    Ipv6 = 2,
+    /// A name of RFC 1123, without a dot at its end
+    Hostname = 3,
+    /// A URI of RFC 3986, with its scheme
+    Uri = 4,
+    /// A UUID of any version
+    Uuid = 5,
+    /// `2026-12-25`
+    Date = 6,
+    /// `2026-12-25T10:00:00Z`
+    DateTime = 7,
+}
+
 /// How a declared scalar list combines its sources.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -507,6 +532,8 @@ impl Def {
             fallback: false,
             default: None,
             allowed: Vec::new(),
+            format: None,
+            step: 0,
             policy: Vec::new(),
             replaced_by: None,
             range: None,
@@ -608,6 +635,34 @@ impl Def {
     /// The permitted spellings of a text value: an enum.
     pub fn allowed(mut self, items: &[&str]) -> Def {
         self.allowed = items.iter().map(|s| s.to_string()).collect();
+        self
+    }
+    /// What a text, or each of a list of them, has to be.
+    ///
+    /// ```
+    /// use configforge::{Builder, Def, TextFormat};
+    /// let e = Builder::new()
+    ///     .define(Def::text("url").default_text("example.org").format(TextFormat::Uri))
+    ///     .create()
+    ///     .unwrap_err();
+    /// assert!(e.message.contains("not in the format uri"));
+    /// ```
+    pub fn format(mut self, format: TextFormat) -> Def {
+        self.format = Some(format);
+        self
+    }
+    /// What an integer, or each of a list of them, is a multiple of, from 1 on.
+    ///
+    /// ```
+    /// use configforge::{Builder, Def};
+    /// let e = Builder::new()
+    ///     .define(Def::int("block").default_int(1000).step(512))
+    ///     .create()
+    ///     .unwrap_err();
+    /// assert!(e.message.contains("not a multiple of 512"));
+    /// ```
+    pub fn step(mut self, step: i64) -> Def {
+        self.step = step;
         self
     }
     /// The program's own rule, asked after the type, the range and the
@@ -976,6 +1031,10 @@ impl Builder {
                 let items: Vec<&str> = def.allowed.iter().map(|s| s.as_str()).collect();
                 d.allowed = self.keep.list(&items);
             }
+            if let Some(format) = def.format {
+                d.format = format as c_int;
+            }
+            d.step = def.step;
             if !def.policy.is_empty() {
                 let items: Vec<&str> = def.policy.iter().map(|s| s.as_str()).collect();
                 d.policy = self.keep.list(&items);
@@ -1011,6 +1070,14 @@ impl Builder {
     pub fn schema_file(mut self, path: &str) -> Builder {
         let p = self.keep.s(path);
         unsafe { sys::cf_builder_schema_file(self.b, p) };
+        self
+    }
+
+    /// An environment variable that also gives `key`, by its whole name:
+    /// `env_name("server.port", "PORT")`. The key is defined before.
+    pub fn env_name(mut self, key: &str, name: &str) -> Builder {
+        let (k, n) = (self.keep.s(key), self.keep.s(name));
+        unsafe { sys::cf_builder_env_name(self.b, k, n) };
         self
     }
 
@@ -1816,6 +1883,20 @@ mod schema_tests {
             Ok(_) => panic!("a port of 70000 was accepted"),
             Err(err) => assert!(err.message.contains("server.port"), "{}", err.message),
         }
+    }
+
+    #[test]
+    fn a_variable_of_a_chosen_name_gives_its_key() {
+        let made = |key: &str| {
+            Builder::new()
+                .define_int("server.port", 80, 1, 65535, 0)
+                .env_name(key, "PORT")
+                .env("env", 10, "APP_", &[("PORT", "9092")])
+                .create()
+        };
+        let cfg = made("server.port").expect("the name is taken");
+        assert_eq!(cfg.int("server.port", 0), 9092);
+        assert!(made("server.prot").is_err());
     }
 
     #[test]

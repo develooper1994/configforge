@@ -427,10 +427,8 @@ token budget).
   moves 30%; read the minimum and the bytes asked of the allocator.
 * **Batch the checks of a unit into one script per shell call** - fewer
   calls, and on Windows each `wsl` call costs disk (below).
-* **An item that turns 🟩 leaves the Roadmap in the same commit**: mark
-  it, then run `python scripts/docs/move_done.py` (`--check` exits 1 while
-  one is left). It moves the item to `docs/Done.md` under its heading and
-  is run by hand, not by `work.py`.
+* **A feature that lands gets its line in `docs/Features.md`**, marked with
+  its version, in the commit that marks its Roadmap item.
 * **Write source through a file, not a heredoc**: heredocs lost
   backslashes again and again here (`'\0'`, `"\n"`, a line
   continuation). Check the result byte for byte.
@@ -584,6 +582,35 @@ reads them. A test that fails unmutated, a crash of the library under a
 test or a sanitizer report is a fault: it gets a card under K at once
 and its fix lands as a patch release (an rc first only as under
 "Release candidates"), the run linked from the card.
+
+## The tools that check the code
+
+Every kind of tool that finds a fault the others miss. The rule: a tool joins
+when it is free and finds what nothing else here finds; it never replaces one
+that works (formatting churn is the cost of a swap, not of an addition). Where
+a tool runs: CI (`.github/workflows`) or verify (`scripts/verify.cmake`, a
+preset or an `EXTRA` step).
+
+| Group | What it finds | Today | Also |
+| ----- | ------------- | ----- | ----- |
+| 1. Formatting | layout that differs from the rule | clang-format 22.1.8 (CI, verify, `scripts/work/format.sh`), cmake-format (verify) | - |
+| 2. Linters, per language | mistakes a language's own checker knows | C: cppcheck, clang-tidy (CI, verify); Rust: clippy (CI); CMake: cmake-lint (verify); shell: shellcheck, Python: ruff, workflows: actionlint (verify, CI `lint`; L-1) | - |
+| 3. Static analysis, path-sensitive | a fault on one path through the code | clang-tidy's `clang-analyzer-*`, GCC `-fanalyzer` (analyze preset), MSVC `/analyze` (CI), CodeQL (CI), Infer (`EXTRA=infer`, CI `infer`; L-3) | - |
+| 4. Static analysis, sound | the proof that a class of fault cannot happen | CBMC (verify `EXTRA`) | Frama-C EVA on `port`, the integer half of `numeric` and `base` (`EXTRA=eva`, CI `eva`; L-3b, 4c3ce8c); IKOS was weighed and not chosen |
+| 5. Rules and standards | a rule a safety standard writes | semgrep for the project's own rules (`gate.semgrep`, `.semgrep/`; verify, CI `lint`; L-3) | cppcheck's MISRA addon (`gate.misra`), CERT and CWE tables |
+| 6. Compilers | what one compiler accepts and another refuses | GCC, clang, MSVC, tcc, pcc, musl, FreeBSD clang (CI `compilers`, matrix) | - |
+| 7. Run-time checks | memory and thread faults while tests run | ASan, LSan and UBSan's default checks (sanitize preset, GCC and MSVC), TSan (CI), Valgrind (verify `EXTRA`; CI `valgrind`), MemorySanitizer (the `msan` preset, `EXTRA=msan`, CI `msan`), clang's extra UBSan groups (the `ubsan-strict` preset, `EXTRA=ubsan-strict`, CI `ubsan-strict`), fatal and wider sanitizer options in the test presets (L-2) | - |
+| 8. Fuzzing | input no test thought of | libFuzzer (CI), ClusterFuzzLite (cflite), AFL++ on the same targets (`EXTRA=afl`, CI `afl`; L-2) | OSS-Fuzz (project files in `oss-fuzz/`; the application is [M-19-m](plan/M-maintainer.md#m-19-m)) |
+| 9. Coverage and mutation | tests that run code without checking it | gcov (CI `coverage`) | mutation testing with Mull (`EXTRA=mutation`, workflow `mutation`; L-11) |
+| 10. Interface | a release that breaks callers, a header that includes what it does not use | abidiff (verify `EXTRA`); include-what-you-use on `lib/*/src` (CI `iwyu`; L-4) | - |
+| 11. Supply chain and security | a leaked secret, a weak dependency, an untraceable build | Dependabot, an SBOM with the release, reproducible-build check (CI), REUSE (verify), gitleaks (CI `secrets`), osv-scanner (CI `osv`), OpenSSF Scorecard (`scorecard.yml`, weekly; the badge in the README) (L-2) | - |
+| 12. Documentation | a dead link, a misspelling | mkdocs build (CI `docs`); codespell (verify, CI `lint`; L-1); lychee: the links inside the repository (`gate.links`, verify, CI `lint`) and, weekly, those to other sites (`docs.yml` job `links`; L-4) | - |
+| 13. Profiling and measurement | where the time and the memory go, so that a speed-up starts from data | `cf_bench` (P-1, CI `bench` runs it); `scripts/work/profile.py` (L-5): perf, callgrind, cachegrind, heaptrack or massif, GCC's vectorization notes on Linux, Visual Studio's collector and xperf on Windows, each where it is present | Intel VTune and AMD uProf (free, vendor-bound) where the maintainer has them |
+
+Wished for, paid (open-source projects may get them free; to be asked for
+only by the maintainer): Coverity Scan, PVS-Studio, Polyspace, LDRA,
+Parasoft C/C++test - each with a MISRA checker of its own, which would be a
+second opinion beside cppcheck's.
 
 ## The machines
 

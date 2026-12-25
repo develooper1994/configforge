@@ -296,6 +296,7 @@ _declare("cf_source_file_encoding", c_char_p, c_void_p, optional=True)
 _declare("cf_builder_response_files", c_int, B, optional=True)
 _declare("cf_builder_schema", c_int, B, c_char_p, c_size_t, c_char_p, optional=True)
 _declare("cf_builder_schema_file", c_int, B, c_char_p, optional=True)
+_declare("cf_builder_env_name", c_int, B, c_char_p, c_char_p, optional=True)
 _declare("cf_builder_credentials", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
 _declare("cf_builder_preferences", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
 _declare("cf_emit_file", c_int, C, c_char_p, c_char_p, c_int, c_int, c_void_p, E,
@@ -305,6 +306,7 @@ HAVE_ENCODING = all(
     for name in ("cf_encoding_by_name", "cf_encoding_name", "cf_source_file_encoding")
 )
 HAVE_RESPONSE_FILES =hasattr(lib, "cf_builder_response_files")
+HAVE_ENV_NAME = hasattr(lib, "cf_builder_env_name")
 HAVE_SCHEMA = hasattr(lib, "cf_builder_schema")
 HAVE_CREDENTIALS = hasattr(lib, "cf_builder_credentials")
 HAVE_PREFERENCES = hasattr(lib, "cf_builder_preferences")
@@ -350,6 +352,8 @@ class cf_def(Structure):
         ("migrate_from_key", c_char_p), ("migrate_from", c_void_p),
         ("migrate_from_user", c_void_p),
         ("check", c_void_p), ("check_user", c_void_p),
+        ("format", c_int),
+        ("step", c_int64),
     ]
 
 
@@ -383,6 +387,8 @@ def _has_check() -> bool:
 
 
 HAVE_CHECK = _has_check()
+# cf_text_format (2.8, D-288), in its order; a library that has it has the variables too.
+TEXT_FORMATS = ("", "ipv4", "ipv6", "hostname", "uri", "uuid", "date", "date-time")
 
 for _limit, _ours in (("key", KEY_MAX), ("source", SOURCE_MAX), ("message", MESSAGE_MAX)):
     _theirs = lib.cf_build_limit(_limit.encode())

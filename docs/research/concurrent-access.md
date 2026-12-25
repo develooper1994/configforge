@@ -81,12 +81,12 @@ at once with `SQLITE_BUSY`.
 **Files.** The library writes no configuration file of its own yet. The
 plan has two cards that will:
 
-* **F-1a** (`docs/plan/F-files.md:31-72`): `cf_platform_write_file`
+* **F-1a** (the card's text, in git): `cf_platform_write_file`
   replaces a file whole or not at all: a temporary in the same directory,
   `fsync`, `rename` (POSIX) or `MoveFileExW` with
   `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` (Windows). Its
   "Rejected" list includes "a lock file (one writer is the rule, D-128)".
-* **F-2a** (`docs/plan/F-files.md:101-131`): an override file the library
+* **F-2a** (the card's text, in git): an override file the library
   owns. `overrides_write` reads the file, applies the changes, emits the
   whole document and replaces the file through F-1a. Its "What a write
   does to a file" says: "two processes writing the same file lose one
@@ -310,7 +310,7 @@ Each case below is one a source shows, not one imagined.
 1. **The lost update.** A read, a change, a replace: two writers both
    read version 1, and the second rename throws away the first change.
    The rename makes each file whole; it does nothing about this. F-2a
-   says so (`docs/plan/F-files.md:114`). git takes a lock to stop it
+   says so (the card's text, in git). git takes a lock to stop it
    [12]; etcd and Consul compare a revision before they write [23][24].
 
 2. **A lock on a file that rename replaces.** A lock belongs to the

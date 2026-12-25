@@ -76,12 +76,42 @@ cf_bool codec_value_as(const char* type, const char* s, cf_value* v);
    one: "  reason: depth (warning, CWE-674)" (K-6b, D-107). */
 void codec_report(const cf_error* err);
 
+/* The schema a document is read by (schema.c, X-27): its options as they were given,
+   zeroed to begin with, and the codec made of them, which lives as long as this and
+   the arena do. */
+typedef struct codec_schema {
+    const char*     path;
+    const char*     message;
+    const char*     unknown;
+    cf_bool         extensions;
+    cf_codec_schema by;
+    cf_codec        codec;
+} codec_schema;
+
+#define SCHEMA_USAGE                                                                   \
+    "[--schema <file> --message <name> [--unknown refuse|skip] [--extensions]]"
+
+/* Whether `arg` is --extensions, which has no argument after it (X-29). */
+cf_bool codec_schema_flag(codec_schema* s, const char* arg);
+/* The option `arg` with the argument after it: 1 when it was one of the three, 0
+   when it is not, -1 when it is malformed or there already. */
+int codec_schema_option(codec_schema* s, const char* arg, const char* next);
+/* Whether the options go together: --schema with --message and --as, or none; and
+   --extensions with the one kind that has them. */
+cf_bool codec_schema_whole(const codec_schema* s, const char* as);
+/* The codec that reads by `s`, whose schema is of the kind `as`: 0 with *out set,
+   else 2 with the reason on stderr. */
+int codec_schema_open(codec_schema* s, const char* as, cf_arena* ar,
+                      const cf_codec** out);
+
 /* `path` read whole ("-" is standard input, binary) into `ar`, and
    its codec: `as` by name when not NULL, else from its name and then
    its content (cf_codec_detect, D-73). 0 when read, with *out and
    *how set; else the exit code (1 or 2) with the reason on stderr.
    `packing` is what to do with compressed bytes; *method (which may be NULL
-   with CODEC_AS_IS) is the method they were unpacked by, or NULL. */
+   with CODEC_AS_IS) is the method they were unpacked by, or NULL. `by`, with a
+   --schema in it, is what the document is read by, and `as` then the kind of that
+   schema; NULL for a command without those options. */
 typedef enum codec_packing {
     CODEC_AS_IS,  /* they are not looked for: textconv */
     CODEC_UNPACK, /* unpacked, once */
@@ -90,7 +120,7 @@ typedef enum codec_packing {
 
 int codec_read(const char* path, const char* as, codec_packing packing, cf_arena* ar,
                cf_blob* out, const cf_codec** codec, cf_detect* how,
-               const char** method);
+               const char** method, codec_schema* by);
 
 /* `blob`, read from `path`, unpacked into `ar` when it is compressed: its
    name is then "path (method)", *method the method and *inner the path

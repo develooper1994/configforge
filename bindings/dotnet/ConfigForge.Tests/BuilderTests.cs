@@ -62,6 +62,25 @@ public class BuilderTests
     }
 
     [Fact]
+    public void EnvNameGivesTheKey()
+    {
+        string chosen = $"CFTEST_{Guid.NewGuid():N}_PORT";
+        try
+        {
+            Environment.SetEnvironmentVariable(chosen, "9092");
+            using Config cfg = Port().EnvName("server.port", chosen)
+                .Env("env", Rank.Env, "CFTEST_NONE_").Create();
+            Assert.Equal(9092, cfg.GetInt("server.port"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(chosen, null);
+        }
+        _ = Assert.Throws<ConfigForgeException>(
+            () => Port().EnvName("server.prot", "PORT").Create());
+    }
+
+    [Fact]
     public void RangeRefused()
     {
         Builder b = Port().Memory(

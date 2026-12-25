@@ -66,18 +66,20 @@ endif()
 string(REPLACE ";" " " CF_BENCH_FLAGS_STR "${CF_BENCH_FLAGS}")
 
 # ---- ConfigForge, configured and built on its own ------------------------
-set(cf_bin "${CMAKE_BINARY_DIR}/configforge")
-if(NOT EXISTS "${cf_bin}/libconfigforge_serialize.a" OR
-   NOT EXISTS "${cf_bin}/libconfigforge.a")
-  message(STATUS "bench/compare: configuring ConfigForge in ${cf_bin}")
+# cfb_configforge(<directory> [<option of ConfigForge>...])
+function(cfb_configforge dir)
+  if(EXISTS "${dir}/libconfigforge_serialize.a" AND EXISTS
+                                                    "${dir}/libconfigforge.a")
+    return()
+  endif()
+  message(STATUS "bench/compare: configuring ConfigForge in ${dir}")
   execute_process(
     COMMAND
-      "${CMAKE_COMMAND}" -S "${CF_ROOT}" -B "${cf_bin}"
-      -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-      -DCMAKE_C_FLAGS_RELEASE= "-DCMAKE_C_FLAGS=${CF_BENCH_FLAGS_STR}"
-      -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF
-      -DCF_ENABLE_GATES=OFF -DCF_WITH_XML=ON -DCF_YAML_BACKEND=builtin
-      -DCF_HARDEN=${cfb_harden}
+      "${CMAKE_COMMAND}" -S "${CF_ROOT}" -B "${dir}" -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} -DCMAKE_C_FLAGS_RELEASE=
+      "-DCMAKE_C_FLAGS=${CF_BENCH_FLAGS_STR}" -DCF_BUILD_TESTING=OFF
+      -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF -DCF_ENABLE_GATES=OFF
+      -DCF_YAML_BACKEND=builtin -DCF_HARDEN=${cfb_harden} ${ARGN}
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
@@ -86,15 +88,18 @@ if(NOT EXISTS "${cf_bin}/libconfigforge_serialize.a" OR
       FATAL_ERROR "bench/compare: ConfigForge does not configure:\n${out}")
   endif()
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" --build "${cf_bin}" --target
-            configforge_serialize configforge --parallel
+    COMMAND "${CMAKE_COMMAND}" --build "${dir}" --target configforge_serialize
+            configforge --parallel
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
   if(NOT rc EQUAL 0)
     message(FATAL_ERROR "bench/compare: ConfigForge does not build:\n${out}")
   endif()
-endif()
+endfunction()
+
+set(cf_bin "${CMAKE_BINARY_DIR}/configforge")
+cfb_configforge("${cf_bin}" -DCF_WITH_XML=ON)
 include("${CF_ROOT}/cmake/ConfigForgeVersion.cmake")
 configforge_read_version(CF_VERSION)
 execute_process(
@@ -247,8 +252,11 @@ endforeach()
 # document, and one with an empty adapter to subtract.
 add_subdirectory(size)
 
-# ---- the checks that need the fetched libraries ---------------------------
 enable_testing()
+# The same small program with each configuration library, whole (D-281).
+add_subdirectory(whole)
+
+# ---- the checks that need the fetched libraries ---------------------------
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND AND CF_BENCH_LIBS)
   set(CF_BENCH_CFBENCH

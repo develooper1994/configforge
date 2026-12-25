@@ -1,0 +1,24 @@
+name = "app"
+
+[app]
+n = 1
+
+# [app.labels] # any names
+# name = 0
+
+# [[pool]]
+# size = 3
+
+# [server.name] # any name
+# env.variable = ""
+# # Where it listens.
+# # Required.
+# host = ""
+# port = 80
+# tls.cert = ""
+
+# [pool.limit.name] # any name
+# max = 4
+
+# [[server.name.up]]
+# weight = 1

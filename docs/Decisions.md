@@ -293,6 +293,23 @@ gets reopened every six months.
 | [D-271](decisions/D-271.md) | A source is asked to make names into keys, by one rule | sources | **Decided** |
 | [D-272](decisions/D-272.md) | 2.6.0 promises the four functions that were experimental in 2.5, three with the size of an entry | — | Built: no card |
 | [D-273](decisions/D-273.md) | The contract of a list's tables is an option of its own, on in every profile | — | Built: [L-36](plan/Done.md) |
+| [D-274](decisions/D-274.md) | A TOML number has any number of digits | — | Built: [X-28](plan/Done.md) |
+| [D-275](decisions/D-275.md) | The codec tool reads by a schema that is named on the command line | — | Built: [X-27](plan/Done.md) |
+| [D-276](decisions/D-276.md) | A list and a rule are entries behind their field | — | Built: [Y-57](plan/Done.md) |
+| [D-277](decisions/D-277.md) | A list of structs in C is one entry with a table behind it | — | Built: [Y-58](plan/Done.md) |
+| [D-278](decisions/D-278.md) | A list in generated code is the language's own, of values or of structs | — | Built: [Y-59a](plan/Done.md), [Y-59b](plan/Done.md) |
+| [D-279](decisions/D-279.md) | An array of tables in plain C is an array of one struct | — | Built: [Y-60](plan/Done.md) |
+| [D-280](decisions/D-280.md) | A draft has the members of an array's tables | amends D-96 | Built: [Y-61](plan/Done.md) |
+| [D-281](decisions/D-281.md) | Whole libraries are compared by one small program | — | Built: [P-18a](plan/Done.md), [P-18b](plan/Done.md) |
+| [D-282](decisions/D-282.md) | Protocol Buffers extensions are read when the program asks for them | — | Built: [X-29](plan/Done.md) |
+| [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
+| [D-284](decisions/D-284.md) | Doctor holds a report to a contract by CFD012 | — | Built: [Y-62](plan/Done.md) |
+| [D-285](decisions/D-285.md) | An environment variable of a chosen name is added to the derived one | completes D-06 | Built: [Y-63](plan/Done.md) |
+| [D-286](decisions/D-286.md) | A sixth relation: at most one of several keys | amends D-211 | Built: [Y-64](plan/Done.md) |
+| [D-287](decisions/D-287.md) | An include may be absent, and may name each file of a directory | amends D-240 | Built: [Y-65](plan/Done.md) |
+| [D-288](decisions/D-288.md) | A text in a contract has a format, by the names of JSON Schema | adds to D-240 | Built: [Y-66](plan/Done.md) |
+| [D-289](decisions/D-289.md) | A schema names parts of itself; a step and a list without a value twice | adds to D-64 | Built: [Y-67](plan/Done.md) |
+| [D-290](decisions/D-290.md) | A contract for tables whose names the user picks, `server.<name>.host` | adds to D-270 | Built: [Y-68](plan/Done.md) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

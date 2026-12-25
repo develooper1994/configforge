@@ -175,6 +175,8 @@ build or test on a machine that already has the tools.
 | toml++ | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | tinycbor | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | inih | BSD-3-Clause | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
+| libConfuse | ISC | the comparison of whole libraries, `bench/compare/whole/` (D-281), fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped; its scanner is made by the runner's flex (BSD-2-Clause) |
+| libucl | BSD-2-Clause | the comparison of whole libraries, `bench/compare/whole/` (D-281), fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | the `alpine:3.20` image (musl, BusyBox, Alpine's gcc) | MIT; GPL-2.0-only; GPL-3.0-or-later with the runtime exception | the Alpine CI job, and the release's static Linux build. Static linking puts musl's code in Doctor, so the archive carries musl's `COPYRIGHT`, fetched from musl's repository at the version linked |
 | `actions/setup-go`, `actions/setup-dotnet` | MIT | the `go` and `dotnet` jobs of `ci.yml`: the bindings' toolchains |
 | `bazel-contrib/setup-bazel` | MIT | the `recipes` job: Bazel, for `packaging/bazel` |

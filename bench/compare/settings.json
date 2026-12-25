@@ -220,5 +220,82 @@
       "refuses": [],
       "touch_exempt": []
     }
+  },
+  "whole": {
+    "configforge": {
+      "title": "ConfigForge",
+      "pin": "",
+      "file": "TOML",
+      "settings": "cf_app_builder, cf_builder_file and a table of cf_field; the default build, with every format.",
+      "does": {
+        "defaults": "yes",
+        "environment": "yes",
+        "command line": "yes",
+        "types": "yes",
+        "ranges": "yes",
+        "unknown keys": "refused, on request",
+        "place of a wrong value": "source and line"
+      }
+    },
+    "configforge-toml": {
+      "title": "ConfigForge, TOML alone",
+      "pin": "",
+      "file": "TOML",
+      "settings": "The same program with a build that has TOML and none of the parts it does not call (`CF_WITH_*`).",
+      "does": {
+        "defaults": "yes",
+        "environment": "yes",
+        "command line": "yes",
+        "types": "yes",
+        "ranges": "yes",
+        "unknown keys": "refused, on request",
+        "place of a wrong value": "source and line"
+      }
+    },
+    "libconfig": {
+      "title": "libconfig",
+      "pin": "libconfig",
+      "file": "its own",
+      "settings": "config_read_file, and config_lookup_<type> for each key.",
+      "does": {
+        "defaults": "no",
+        "environment": "no",
+        "command line": "no",
+        "types": "at the lookup",
+        "ranges": "no",
+        "unknown keys": "no",
+        "place of a wrong value": "line, when asked for"
+      }
+    },
+    "libconfuse": {
+      "title": "libConfuse",
+      "pin": "libconfuse",
+      "file": "its own",
+      "settings": "A table of CFG_* options with their defaults, and cfg_set_validate_func for each range.",
+      "does": {
+        "defaults": "yes",
+        "environment": "no",
+        "command line": "no",
+        "types": "yes",
+        "ranges": "by a function of the program's",
+        "unknown keys": "refused",
+        "place of a wrong value": "line"
+      }
+    },
+    "libucl": {
+      "title": "libucl",
+      "pin": "libucl",
+      "file": "its own",
+      "settings": "ucl_parser_add_file, then ucl_object_validate with a JSON Schema for types, ranges and keys, which is parsed at each load; what the environment and the command line set is put into its objects.",
+      "does": {
+        "defaults": "no",
+        "environment": "no",
+        "command line": "no",
+        "types": "by the schema",
+        "ranges": "by the schema",
+        "unknown keys": "by the schema",
+        "place of a wrong value": "the text of the error; a line for wrong syntax alone"
+      }
+    }
   }
 }

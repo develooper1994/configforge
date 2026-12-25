@@ -36,10 +36,13 @@ enum {
        reports the new one as waiting for a restart (cf_live.h). */
     CF_RESTART = 1u << 4,
 
+    /* Of a list: no value is in it twice (2.8, D-289). */
+    CF_UNIQUE = 1u << 5,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
-    CF_DEF_FLAGS =
-        CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT | CF_RESTART
+    CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
+                   CF_RESTART | CF_UNIQUE
 };
 
 typedef enum cf_on_invalid {
@@ -86,6 +89,21 @@ typedef cf_bool (*cf_check_fn)(const cf_value* v, void* user, char* why, size_t 
    functions below cover the ordinary cases.
    The size field is what lets fields be added later without changing
    a single signature. */
+/* What a text denotes, by the name JSON Schema's `format` has for it and by the RFC
+   that it points to (2.8, D-288): 2673, 4291, 1123, 3986, 4122, and 3339 twice. An
+   address has no zone ("%eth0"), a host no dot at its end, and a URI has a scheme.
+   There can be more in a later release. */
+typedef enum cf_text_format {
+    CF_FORMAT_NONE = 0,
+    CF_FORMAT_IPV4,     /* 192.0.2.1            */
+    CF_FORMAT_IPV6,     /* 2001:db8::1          */
+    CF_FORMAT_HOSTNAME, /* db.example.org       */
+    CF_FORMAT_URI,      /* https://example.org/ */
+    CF_FORMAT_UUID,     /* eight-4-4-4-12 hexadecimal digits */
+    CF_FORMAT_DATE,     /* 2026-12-25           */
+    CF_FORMAT_DATE_TIME /* 2026-12-25T10:00:00Z */
+} cf_text_format;
+
 typedef struct cf_def {
     size_t        size;
     cf_type       type;
@@ -195,6 +213,14 @@ typedef struct cf_def {
        from the contract does not have it. */
     cf_check_fn check;
     void*       check_user;
+
+    /* What a CF_TYPE_TEXT, or each element of a list of them, has to be (2.8,
+       D-288). It is a check: the value stays the text that was written. */
+    cf_text_format format;
+
+    /* A CF_TYPE_INT, or each element of a list of them, is a multiple of this, from
+       1 on; 0 is no such rule (2.8, D-289). */
+    cf_i64 step;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
@@ -248,11 +274,12 @@ struct cf_list_projection;
 /* A rule across keys (2.2, D-211): what cf_builder_relation adds. "Given"
    is given by a source, as CF_REQUIRED has it; a default does not count. */
 typedef enum cf_relation {
-    CF_REL_REQUIRES  = 1, /* with the key given, every other is            */
-    CF_REL_AT_LEAST  = 2, /* the key's number is not below the one other's */
-    CF_REL_ONE_OF    = 3, /* of the key and the others, exactly one is     */
-    CF_REL_IF_EQUALS = 4, /* when the key has the value, every other is    */
-    CF_REL_MATCHES   = 5  /* the key's text matches a pattern (2.3)        */
+    CF_REL_REQUIRES    = 1, /* with the key given, every other is            */
+    CF_REL_AT_LEAST    = 2, /* the key's number is not below the one other's */
+    CF_REL_ONE_OF      = 3, /* of the key and the others, exactly one is     */
+    CF_REL_IF_EQUALS   = 4, /* when the key has the value, every other is    */
+    CF_REL_MATCHES     = 5, /* the key's text matches a pattern (2.3)        */
+    CF_REL_AT_MOST_ONE = 6  /* of the key and the others, one is or none (2.8) */
 } cf_relation;
 
 /* INTERNAL (D-51): the definition set the builder keeps. Its members and
@@ -275,6 +302,15 @@ typedef struct cf_rel {
     cf_value               value; /* and read as the key's type */
     const struct cf_regex* regex; /* CF_REL_MATCHES: the pattern, compiled */
 } cf_rel;
+
+/* A variable that gives a key by a name of its own (D-285). `turn` counts a key's
+   from 1: the first wins. */
+typedef struct cf_env_name {
+    struct cf_env_name* next;
+    const char*         key;
+    const char*         name;
+    size_t              turn;
+} cf_env_name;
 
 typedef struct cf_defset {
     cf_arena* arena;
@@ -331,6 +367,10 @@ typedef struct cf_defset {
                       cf_error* err); /* cfi_defs_relations, with `relations` */
     cf_bool (*fp_store)(struct cf_defset* ds, const struct cf_keyspace* ks,
                         cf_arena* arena); /* ..._fingerprint_store, with `digest_fn` */
+
+    cf_env_name* env_names; /* in the order they were added, or NULL */
+    cf_env_name* last_env_name;
+    size_t       env_turns; /* the most that one key has */
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -373,13 +413,16 @@ CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* 
    of cf_schema_write: an object's properties are keys, a leaf's type,
    range, length, enum, default, x-unit, x-sources (its policy, 2.2), deprecated
    and writeOnly (sensitive) its definition, "required" CF_REQUIRED, an array of scalars
-   a list, and additionalProperties true an open prefix. An object's dependentRequired,
+   a list, and additionalProperties true an open prefix, or with a schema in it what
+   every name there has, "<key>.<name>" (2.8, D-290). An object's dependentRequired,
    `if` and `then`, `oneOf` of required names, x-configforge-atleast and an allOf of
-   these are relations between keys (D-211). A keyword this library does not read -
-   $ref, anyOf, pattern and the rest - is refused by name and place rather than dropped:
-   a constraint the program believes in and the library does not enforce is worse than
-   an error. Read by the JSON reader, so CF_E_CAPABILITY in a build without
-   CF_WITH_JSON. `name` is what errors call the text. (1.2) */
+   these are relations between keys (D-211). `$ref` names a part of the same document,
+   which is read in its place, and what is beside null in an anyOf is optional (2.8,
+   D-289). A keyword this library does not read - patternProperties, $anchor, another
+   anyOf and the rest - is refused by name and place rather than dropped: a constraint
+   the program believes in and the library does not enforce is worse than an error. Read
+   by the JSON reader, so CF_E_CAPABILITY in a build without CF_WITH_JSON. `name` is
+   what errors call the text. (1.2) */
 CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n,
                                              const char* name, cf_error* err);
 /* The same, from a file. (1.2) */
@@ -547,6 +590,7 @@ struct cfi_lists {
     struct cf_list_projection** slots;
     size_t                      cap;
     size_t                      count;
+    size_t                      maps; /* of them, "server.<name>" (D-290) */
 };
 
 cf_bool                          cfi_lists_add(cf_arena* arena, struct cfi_lists** set,
@@ -554,10 +598,12 @@ cf_bool                          cfi_lists_add(cf_arena* arena, struct cfi_lists
 const struct cf_list_projection* cfi_lists_find(const struct cfi_lists* set,
                                                 const char* key, size_t n);
 
-cf_bool       cfi_member_key(const char* key);
-cf_bool       cfi_members_here(const char* key, cf_error* err);
-cf_bool       cfi_member_key_valid(const char* key, size_t n);
-size_t        cfi_member_pattern(const char* key, size_t n, char* out, size_t cap);
+cf_bool cfi_member_key(const char* key);
+cf_bool cfi_members_here(const char* key, cf_error* err);
+cf_bool cfi_member_key_valid(const char* key, size_t n);
+cf_bool cfi_member_map(const cf_defset* ds, const char* key, size_t n);
+size_t  cfi_member_pattern(const cf_defset* ds, const char* key, size_t n, char* out,
+                           size_t cap);
 const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t keylen);
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n);
 const char*   cfi_member_refused(const cf_def* d);
@@ -673,6 +719,20 @@ const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
    False without memory for it. */
 const cf_rel* cfi_defset_pattern(const cf_defset* ds, const char* key);
 cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
+
+/* The name of a format, NULL for none; the format of a name, CF_FORMAT_NONE for one
+   that is not known; and whether a text is of it. */
+CF_API const char* cfi_text_format_name(cf_text_format f);
+cf_text_format     cfi_text_format_named(const char* p, size_t n);
+cf_bool            cfi_text_format_holds(cf_text_format f, const char* p, size_t n);
+
+/* One more name of a variable, and the one that is `name`, or NULL. */
+cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
+                                       cf_error* err);
+const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);
+/* The next name of `key` after `from`, the first for NULL; or NULL. */
+CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
+                                       const cf_env_name* from);
 
 /* The relations' check, once every winner is chosen: with `open`, a key
    without a value is one that a later source may give, as in a build before

@@ -41,6 +41,7 @@ pub const CF_SENSITIVE: u32 = 1 << 1;
 pub const CF_DEPRECATED: u32 = 1 << 2;
 pub const CF_TRANSIENT: u32 = 1 << 3;
 pub const CF_RESTART: u32 = 1 << 4;
+pub const CF_UNIQUE: u32 = 1 << 5;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
@@ -189,6 +190,8 @@ pub struct cf_def {
     pub migrate_from_user: *mut c_void,
     pub check: Option<cf_check_fn>,
     pub check_user: *mut c_void,
+    pub format: c_int,
+    pub step: i64,
 }
 
 pub type cf_check_fn =
@@ -303,7 +306,7 @@ macro_rules! whole {
 }
 whole!(
     cf_live_options: swapped_user *mut std::ffi::c_void,
-    cf_def: check_user *mut c_void,
+    cf_def: step i64,
     cf_number_options: overflow c_int,
     cf_log_event: fingerprint u64
 );
@@ -466,6 +469,11 @@ extern "C" {
     pub fn cf_defset_find(d: *const cf_defset, key: *const c_char, n: usize) -> *const cf_def;
     pub fn cf_where(c: *const cf_config, key: *const c_char) -> *const c_char;
     pub fn cf_builder_define(b: *mut cf_builder, d: *const cf_def) -> cf_bool;
+    pub fn cf_builder_env_name(
+        b: *mut cf_builder,
+        key: *const c_char,
+        name: *const c_char,
+    ) -> cf_bool;
     pub fn cf_builder_open(b: *mut cf_builder, prefix: *const c_char) -> cf_bool;
     pub fn cf_builder_unknown(b: *mut cf_builder, policy: c_int);
     pub fn cf_number_options_init(o: *mut cf_number_options);

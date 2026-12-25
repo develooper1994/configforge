@@ -111,7 +111,7 @@ On 16 MiB JSON, doubling cut allocator calls from 12,729 to 217 but
 increased unused arena capacity from 72,600 to 1,467,288 bytes. On
 16 MiB CBOR the capacity estimate saved 110,990,080 requested bytes.
 Neither trial sped up any mixed 16 MiB read. The card records all
-five formats, both document sizes and both workloads. P-4's trial tables (docs/plan/Done.md, "Before 1.9.0"; the card's text in `git log -- docs/plan/P-allocators.md`)
+five formats, both document sizes and both workloads. P-4's trial tables (docs/plan/Done.md, "Before 1.9.0"; the card's text is in git)
 
 ## Large documents
 
@@ -256,7 +256,7 @@ Where the time goes inside each reader is the profile below.
 ### The profile
 
 One command takes the profile, from HEAD, on every place it can reach and
-with every profiler that is there (`docs/plan/L-tools.md`, group 13):
+with every profiler that is there ([Maintaining](Maintaining.md), "The tools that check the code", group 13):
 
 ```sh
 python scripts/work/profile.py json yaml toml cbor ini           # all reachable places
@@ -607,7 +607,8 @@ one that is faster than what a user would otherwise pick is. `bench/compare/`
 reads the same documents through ConfigForge and through yyjson, simdjson,
 RapidJSON, cJSON, libyaml, rapidyaml, tomlc17, toml++, tinycbor, expat,
 inih and libconfig, under one set of flags and the same work, and reports speed,
-instructions, peak memory and code size (D-111). Later cards, P-2 and P-3
+instructions, peak memory and code size (D-111). Whole configuration libraries
+are compared by a program and not by a document (D-281, "Whole libraries" below). Later cards, P-2 and P-3
 and the SWAR and SIMD backend, are held to the numbers it produces.
 
 ### Lookup after parsing
@@ -937,6 +938,28 @@ Each is chosen to hurt a reader. A letter says the document exists in that forma
 | `invalid-late` | a valid document with its one error in the last KiB: a stray ] (JSON), a tab indent (YAML), a duplicate key (TOML), a truncated last item (CBOR), a line with no = (INI), a mismatched end tag (XML); measures the time to refuse | J | Y | T | C | I | X |
 | `records` | P-1's records (docs/Performance.md, Large documents): strings of 40 to 240 bytes and, once in 64 records, of 16 to 64 KiB, escapes, non-ASCII, 8 to 31 small numbers, a chain of nested tables | J | Y | T | C | I |   |
 | `yaml-aliases` | YAML alone, 1 MiB: plain entries, then aliases of aliases nine levels deep; an outcome table, not a speed row |   | Y |   |   |   |   |
+
+### Whole libraries
+
+A program does not pick a configuration library by its reader alone. `bench/compare/whole/` has one small program, written once for each: 24 settings with defaults (integers with a range, booleans, reals and texts), a file that sets 16 of them, the environment and the command line, typed and checked, in one struct. What a library does not do, its program does by hand, and that is in its numbers. All print the same settings and refuse the same wrong ones before anything is measured (`whole.same`; D-281).
+
+| Library | Version | Licence | Syntax | How it is used |
+| ------- | ------- | ------- | ------ | -------------- |
+| ConfigForge | this tree | MIT | TOML | cf_app_builder, cf_builder_file and a table of cf_field; the default build, with every format. |
+| ConfigForge, TOML alone | this tree | MIT | TOML | The same program with a build that has TOML and none of the parts it does not call (`CF_WITH_*`). |
+| [libconfig](https://github.com/hyperrealm/libconfig) | v1.8.3 | LGPL-2.1-or-later | its own | config_read_file, and config_lookup_<type> for each key. |
+| [libConfuse](https://github.com/libconfuse/libconfuse) | v3.4 | ISC | its own | A table of CFG_* options with their defaults, and cfg_set_validate_func for each range. |
+| [libucl](https://github.com/vstakhov/libucl) | 0.9.4 | BSD-2-Clause | its own | ucl_parser_add_file, then ucl_object_validate with a JSON Schema for types, ranges and keys, which is parsed at each load; what the environment and the command line set is put into its objects. |
+
+What each does by itself:
+
+| Library | Defaults | Environment | Command line | Types | Ranges | Unknown keys | Place of a wrong value |
+| ------- | --- | --- | --- | --- | --- | --- | --- |
+| ConfigForge | yes | yes | yes | yes | yes | refused, on request | source and line |
+| ConfigForge, TOML alone | yes | yes | yes | yes | yes | refused, on request | source and line |
+| libconfig | no | no | no | at the lookup | no | no | line, when asked for |
+| libConfuse | yes | no | no | yes | by a function of the program's | refused | line |
+| libucl | no | no | no | by the schema | by the schema | by the schema | the text of the error; a line for wrong syntax alone |
 
 ### What each library checks
 

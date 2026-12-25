@@ -27,9 +27,9 @@ Every item carries one mark, which moves one way as the work does:
 | 🟩 | done | on `main`, verified at tier 1, CI green |
 | ✅ | released | in a published version (the CHANGELOG names it) |
 
-An item marked 🟩 moves to docs/Done.md in the same commit; one marked ✅
-moves to the CHANGELOG at the next release and leaves. Until then a ✅ item
-stays here, marked, so what is finished is seen beside what is not.
+An item marked 🟩 stays here until a release has it. A released item is ✅:
+the CHANGELOG names it, and [Features](Features.md) says what a user can do
+with it, if it is something a user sees.
 
 ### At a glance
 
@@ -61,19 +61,19 @@ stays here, marked, so what is finished is seen beside what is not.
 | 🟩 | Converting between formats | D-94 |
 | 🟩 | Code for each binding from a contract | D-95, D-96 |
 | 🟩 | 2.0: what the sizing modes break, once | plan item 10 |
-| 🟩 | Sizes and work predicted, then checked: the file buffer and the key space kept, three more measured and left | D-76, plan of the evening ([done](Done.md#sizes-predicted-then-checked-2026-11-06-068e065-dea83f0)) |
+| 🟩 | Sizes and work predicted, then checked: the file buffer and the key space kept, three more measured and left | D-76, plan of the evening |
 | 🟩 | A UTF-8 byte order mark read past by every text reader (`cf_blob_skip_bom`) | 1.5.0 |
 | 🟩 | Checks at compile time where they can be, at run time always: Rust, C++, C11 and `doctor gen`'s output | D-75 |
 | 🟩 | GitHub used for all it offers that fits | plan of the evening |
 | 🟩 | A security pass: secrets in reasons, renames and Doctor's diff; bounds on references and YAML aliases; directories read whole or refused | 1.5.0 |
 | 🟩 | One refusal model: a place and a reason on every refusal | A-10, D-107 |
 | 🟩 | Build profiles, the C version per file, and the feature matrix made from the build | A-11, A-12, D-105, D-106 |
-| 🟩 | A page of the project's limits; every pair of formats and what each can hold | A-13, W5-V2, D-109 ([done](Done.md#suggestions-of-2026-11-17-not-yet-cards)) |
+| 🟩 | A page of the project's limits; every pair of formats and what each can hold | A-13, W5-V2, D-109 |
 | 🟩 | The other libraries measured beside ours; allocation measured | P-1b, P-4 |
 | 🟩 | Static analysis, run-time tools and supply-chain checks in CI; cppcheck on both libraries | L-2, L-3, N-9, N-10 |
 | 🟩 | EVA over `numeric`'s float half (bignum limbs, `cf_gen_digits`, `cf_f64_to_text`, `cf_text_to_f64`, `cf_f64_from_*bits`): a harness and precision work of its own, after L-3b | L-3b |
-| 🟩 | The Linux musl release archive built twice, the bytes compared | N-2 ([done](Done.md#tools-distribution-and-digests-2026-11-14)) |
-| 🟩 | A reload names the keys it changed; `cf_usage` writes `--help` | N-7, N-6 ([done](Done.md#from-a-review-of-the-whole-2026-11-14)) |
+| 🟩 | The Linux musl release archive built twice, the bytes compared | N-2 |
+| 🟩 | A reload names the keys it changed; `cf_usage` writes `--help` | N-7, N-6 |
 | 🟩 | `configforge diff` by value: flat, nested and scalar-array; the Git difftool for JSON | N-1, N-5, N-8, N-3 |
 | 🟩 | The 1.8.0 group's integration findings | I-1 |
 
@@ -397,7 +397,7 @@ each push:
    C++98, cumulatively, with `CF_CXX_LEVEL`.
 9. 🟨 **10, the ideas left**, in this order: Doctor checks a report's
    fingerprint against its contents; limits and the build id in the
-   report and the image header; CFD012 against the contract; `cf_diff_json`;
+   report and the image header; CFD012 against the contract (✅ Y-62); `cf_diff_json`;
    a settle interval in `cf_live`; continuous fuzzing in CI
    (ClusterFuzzLite, done 2026-11-27); INI and `.properties` compared value by value with
    Python's `configparser` and Java's `Properties`; signed release
@@ -610,7 +610,6 @@ verified commits, and a release is cut where the order says so. The
     * a settle interval in `cf_live` for a burst of writes.
     * limits and the build id in the report and the image header -
       with item 8, since a sizing mode is a limit a reader must know.
-    * CFD012 against the contract rather than the key list.
     * native OS sources: gsettings, where the platform is at hand to
       test (macOS's user defaults are done, D-87).
     * the user defaults' other scopes (this host, any user, a managed
@@ -682,7 +681,7 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   `settings.c` is that source's example and no longer writes a file
   itself. Done: `cf_builder_overrides` (D-128), and `settings.c` sets a
   value with `cf_write`.
-* ⬜ **Measured against the libraries a program would otherwise use.**
+* 🟩 **Measured against the libraries a program would otherwise use.**
   `bench/` measures this library against itself. The same documents read
   by inih, libconfig, cJSON, toml++ (or tomlc99), libyaml, and this
   library - time to parse, time to look up, peak memory, the stripped
@@ -690,12 +689,11 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   "Measured" whichever way they come out. The "Fast, and without
   copying" benchmark of the formats above uses the same harness. Done
   when CI runs it on Linux and the table is generated, not written. The
-  readers' half is done (`bench/compare/`, D-111); whole libraries, with
-  layers and a contract, are the cards [P-18a](plan/P-measured.md#p-18a)
-  and [P-18b](plan/P-measured.md#p-18b), for 2.8.0.
-  This is the other comparison, of whole configuration libraries: the
-  one of the readers is "The aim: beat the others at everything" below
-  (P-1b), and this stays open.
+  readers' half is `bench/compare/` (D-111). Whole libraries, with layers
+  and a contract, are its `whole/` (D-281): ConfigForge, libconfig,
+  libConfuse and libucl, in one table that CI writes. What the table says
+  ConfigForge is behind in is the work of "The aim: beat the others at
+  everything" below.
 * 🟨 **Used by a program not written for it.** Every example here was
   written for the library. One small open-source daemon whose
   configuration code is replaced by this library, in a fork, shows what
@@ -734,7 +732,7 @@ first user meets. In the order proposed:
   clean machine, and CI installs each in a job of its own. Go and .NET
   (wave 7) wait for this.
 * 🟨 **Byte order, word size and a bare-metal target in CI.** (The jobs
-  are in CI; that they are required is [L-17-m](plan/L-tools-2.md#l-17-m).) CI ran
+  are in CI; that they are required is [L-17-m](plan/L-tools.md#l-17-m).) CI ran
   x86-64 and arm64, both little endian: the swaps in CBOR, TLV and the
   image (always little endian, ImageFormat.md) never run on a host that
   needs them, and nothing 32-bit runs. Jobs under qemu-user for s390x
@@ -815,7 +813,7 @@ first user meets. In the order proposed:
   L-12b: the matrix of every rule, `docs/compliance/Matrix.md` (D-152);
   L-12c: the compliance report attached to each release (D-153)). MISRA C first,
   then SEI CERT C's rules no tool sees, a CWE table (L-29), and MISRA C++:2023
-  for the wrapper ([L-30-m](plan/L-tools-2.md#l-30-m), parked); each rule's status in a matrix, each deviation in a
+  for the wrapper ([L-30-m](plan/L-tools.md#l-30-m), parked); each rule's status in a matrix, each deviation in a
   record, and a gate (`gate.misra`, cppcheck's MISRA addon on a `misra`
   profile build) that fails a violation with no record. Standards
   disagree (MISRA's no-heap and single-exit rules against CERT's
@@ -954,7 +952,9 @@ first user meets. In the order proposed:
   compiler. Built (P-1b), first round: 11 libraries in 6 formats; the
   README's lead lines wait for the first weekly run. Print speed: JSON,
   three libraries (P-11, D-167); ConfigForge's own line waits for a
-  compact JSON encoder.
+  compact JSON encoder. Whole libraries (D-281): a lookup is the fastest of
+  the four; one load was behind libconfig and libConfuse, and is
+  [P-19](plan/P-measured.md#p-19).
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
   own** (the `lanes` library, A-2, da0dd49, with a scalar form and a SWAR backend, P-2, e0c0904; the SIMD tiers and run-time dispatch remain). The gap, as checked on 2026-11-19 against the libraries'
   own pages: every piece exists somewhere, the whole does not.
@@ -1336,20 +1336,66 @@ Go or .NET binding (a new binding).
 
 The order and its reasons are in [Layout](plan/Layout.md).
 
-* ⬜ **The codec tool reads by a schema**, `--schema` and `--message`
-  ([X-27](plan/X-formats.md#x-27)).
-* ⬜ **TOML numbers of any length** ([X-28](plan/X-formats.md#x-28)).
-* ⬜ **Protocol Buffers extensions**, when asked ([X-29](plan/X-formats.md#x-29)).
-* ⬜ **`cf_field` with lists and the program's own check**: values
-  ([Y-57](plan/Y-asked.md#y-57)), structs ([Y-58](plan/Y-asked.md#y-58)).
-* ⬜ **Lists in the structs that `gen` writes**: C++
-  ([Y-59a](plan/Y-asked.md#y-59a)), Rust and Python
-  ([Y-59b](plan/Y-asked.md#y-59b)).
-* ⬜ **Arrays of tables in `gen`**: from `gen build --target c`
-  ([Y-60](plan/Y-asked.md#y-60)), in the draft of `gen schema --from`
-  ([Y-61](plan/Y-asked.md#y-61)).
-* ⬜ **Whole libraries compared** ([P-18a](plan/P-measured.md#p-18a),
-  [P-18b](plan/P-measured.md#p-18b)).
+* ✅ **The codec tool reads by a schema**, `--schema` and `--message`
+  (X-27).
+* ✅ **TOML numbers of any length** (X-28).
+* ✅ **Protocol Buffers extensions**, when asked (X-29).
+* ✅ **`cf_field` with lists of values and the program's own check**
+  (Y-57).
+* ✅ **`cf_field` with a list of structs** (Y-58).
+* ✅ **Lists in the C++ structs that `gen` writes**
+  (Y-59a).
+* ✅ **Lists in its Rust and Python structs**
+  (Y-59b).
+* ✅ **Arrays of tables from `gen build --target c`**
+  (Y-60).
+* ✅ **Arrays of tables in the draft of `gen schema --from`**
+  (Y-61).
+* ✅ **Doctor holds a report to a contract**
+  (Y-62).
+* ✅ **At most one of several keys** (Y-64).
+* ✅ **An environment variable of a chosen name** (Y-63).
+* ✅ **An include that may be absent, and one of several files**
+  (Y-65).
+* ✅ **A text in a contract has a format** (Y-66).
+* ✅ **`$ref`, `uniqueItems` and `multipleOf` in a contract**
+  (Y-67).
+* ✅ **A contract for tables whose names the user picks**
+  (Y-68).
+* ✅ **Whole libraries compared** (P-18a,
+  P-18b).
+
+### After 2.8.0: what other libraries have (compared 2026-12-25; not yet cards)
+
+Fifteen libraries were gone through feature by feature: libconfig, libucl,
+libConfuse, toml++, glaze, Viper, koanf, figment, config-rs, clap, Dynaconf,
+pydantic-settings, Hydra, Spring Boot, SmallRye Config, .NET's configuration,
+node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the most
+useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
+
+* ⬜ **A map of structs in the program's own struct**, C, C++ and the
+  generators: after Y-68.
+* ⬜ **A struct read under a prefix**: one table of fields for `cache.a` and
+  `cache.b` (Viper's `Sub`).
+* ⬜ **A part of a file as a source, and a source under a prefix**: `[tool.myapp]`
+  of a shared file (pydantic, cosmiconfig).
+* ⬜ **A path relative to the file that gives it** (figment's `RelativePathBuf`).
+* ⬜ **Positional arguments, `-vvv` and `-abc`** where the contract says which
+  letters are flags (clap).
+* ⬜ **Subcommands**, each with its keys (clap, pydantic-settings).
+* ⬜ **A program's struct written back** (glaze, koanf).
+* ⬜ **A search up to the project's root**, asked for by the program
+  (cosmiconfig).
+* ⬜ **A fallback in a reference**, `${key:-value}` (SmallRye).
+* ⬜ **A function of the program's that decodes one value**, an encrypted one in a
+  readable file (SmallRye).
+* ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).
+* ⬜ **Sections for one profile inside a file** (Spring, SmallRye).
+* ⬜ **Hidden keys and headings in the usage** (clap).
+* ⬜ **`null` as absence** for a key whose schema allows it: pydantic and serde write
+  such documents.
+* ⬜ **A table that may be null inside a list's table or under a name**, with required
+  keys: [D-289](decisions/D-289.md) refuses its schema.
 
 ## Open decisions
 

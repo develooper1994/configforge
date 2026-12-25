@@ -543,19 +543,19 @@ static void feed_free(const blob* v) {
 }
 
 /* Protocol Buffers by protobuf_vectors.h's schema, which refuses a field it does not
-   have, or passes over it. */
+   have, or passes over it; the third is one with extensions (D-282). */
 #if CF_WITH_PROTOBUF
 #include "protobuf_vectors.h"
 
 #define PV_VECTORS ((int)(sizeof pv_vectors / sizeof pv_vectors[0]))
 
-static const cf_codec* fz_protobuf(int skips) {
-    static cf_codec_schema s[2];
-    static cf_codec        c[2];
+static const cf_codec* fz_protobuf(int which) {
+    static cf_codec_schema s[3];
+    static cf_codec        c[3];
     static int             made = 0;
     int                    i;
 
-    for (i = 0; i < 2 && !made; ++i) {
+    for (i = 0; i < 3 && !made; ++i) {
         const cf_codec_schema init = CF_CODEC_SCHEMA_INIT;
         cf_error              err  = CF_ERROR_INIT;
 
@@ -566,14 +566,21 @@ static const cf_codec* fz_protobuf(int skips) {
         s[i].n       = sizeof pv_schema;
         s[i].message = "t.All";
         s[i].unknown = (i == 0) ? CF_SCHEMA_UNKNOWN_REFUSE : CF_SCHEMA_UNKNOWN_SKIP;
+        if (i == 2) {
+            s[i].bytes   = pv_ext_schema;
+            s[i].n       = sizeof pv_ext_schema;
+            s[i].message = "t.ext.Top";
+            s[i].extend  = CF_SCHEMA_EXTEND_READ;
+        }
         check(cf_schema_codec(&c[i], &s[i], &err), err.message);
     }
     made = 1;
-    return &c[(skips != 0) ? 1 : 0];
+    return &c[which];
 }
 
-/* The bytes as a schema, by which every vector is read. */
-static void feed_schema(const blob* v) {
+/* The bytes as a schema, by which every vector is read, and the one with extensions. */
+static void feed_schema_of(const blob* v, const char* message, size_t extend,
+                           const pv_vector* docs, int n) {
     static blob           doc;
     static cf_codec       c;
     static cf_error       err;
@@ -586,20 +593,28 @@ static void feed_schema(const blob* v) {
     s.name    = "fz-schema";
     s.bytes   = v->b;
     s.n       = v->n;
-    s.message = "t.All";
+    s.message = message;
+    s.extend  = extend;
     if (!cf_schema_codec(&c, &s, &err)) {
         check(err.message[0] != '\0', "a schema's refusal says why");
         return;
     }
-    for (i = 0; i < PV_VECTORS; ++i) {
-        doc.n = pv_vectors[i].n;
-        memcpy(doc.b, pv_vectors[i].p, doc.n);
+    for (i = 0; i < n; ++i) {
+        doc.n = docs[i].n;
+        memcpy(doc.b, docs[i].p, doc.n);
         feed_through(&c, &doc);
     }
 }
+
+static const pv_vector pv_ext_vector = {pv_ext, sizeof pv_ext, pv_ext_is};
+
+static void feed_schema(const blob* v) {
+    feed_schema_of(v, "t.All", CF_SCHEMA_EXTEND_READ, pv_vectors, PV_VECTORS);
+    feed_schema_of(v, "t.ext.Top", CF_SCHEMA_EXTEND_READ, &pv_ext_vector, 1);
+}
 #else
-static const cf_codec* fz_protobuf(int skips) {
-    (void)skips;
+static const cf_codec* fz_protobuf(int which) {
+    (void)which;
     return NULL;
 }
 
@@ -611,6 +626,7 @@ static void feed_schema(const blob* v) {
 static void feed_protobuf(const blob* v) {
     feed_through(fz_protobuf(0), v);
     feed_through(fz_protobuf(1), v);
+    feed_through(fz_protobuf(2), v);
 }
 
 /* Thrift by thrift_vectors.h's schema: the two protocols, each with the fields that it
@@ -830,6 +846,84 @@ static void feed_capnp(const blob* v) {
     feed_through(fz_capnp(2), v);
     feed_through(fz_capnp(3), v);
 }
+
+/* The bytes as a contract's JSON Schema. What is read is written as a schema, and
+   that one is read, with a definition for each that the first had. */
+#if CF_WITH_SCHEMA && CF_WITH_JSON
+static const char g_contract[] =
+    "{\"$defs\":{\"S\":{\"type\":\"object\",\"required\":[\"p\"],"
+    "\"properties\":{\"p\":{\"type\":\"integer\",\"multipleOf\":8},"
+    "\"n\":{\"$ref\":\"#/$defs/T\",\"default\":\"a\"}}},"
+    "\"T\":{\"enum\":[\"a\",\"b\"],\"type\":\"string\"}},\"type\":\"object\","
+    "\"properties\":{\"s\":{\"$ref\":\"#/$defs/S\"},"
+    "\"o\":{\"anyOf\":[{\"$ref\":\"#/$defs/S\"},{\"type\":\"null\"}],"
+    "\"default\":null},\"l\":{\"type\":\"array\","
+    "\"items\":{\"type\":\"integer\"},\"uniqueItems\":true},";
+static const char g_contract_rest[] =
+    "\"t\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/S\"}},"
+    "\"m\":{\"allOf\":[{\"$ref\":\"#/$defs/S\"}],\"default\":{\"n\":\"b\"}},"
+    "\"x\":{\"type\":[\"number\",\"null\"],\"maximum\":2.5}},"
+    "\"dependentRequired\":{\"x\":[\"l\"]}}";
+
+/* Whether a key is a value and a table too, of which a schema says the table. */
+static cf_bool contract_both(const cf_defset* ds) {
+    size_t i;
+    size_t j;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const char* key = cf_defset_at(ds, i)->key;
+        size_t      n   = strlen(key);
+
+        for (j = 0; j < ds->open_count; ++j) {
+            if (strncmp(ds->open_prefixes[j], key, n) == 0) {
+                return CF_TRUE;
+            }
+        }
+        for (j = 0; j < cf_defset_count(ds); ++j) {
+            const char* other = cf_defset_at(ds, j)->key;
+
+            if (strncmp(other, key, n) == 0 && other[n] == '.') {
+                return CF_TRUE;
+            }
+        }
+    }
+    return CF_FALSE;
+}
+
+static void feed_contract(const blob* v) {
+    static char back[1u << 16];
+    cf_arena*   ar  = cf_arena_new(NULL, 0);
+    cf_error    err = CF_ERROR_INIT;
+    cf_defset   ds;
+    cf_defset   again;
+    size_t      n;
+
+    if (ar == NULL || !cf_defset_init(&ds, ar, 0) || !cf_defset_init(&again, ar, 0)) {
+        cf_arena_free(ar);
+        return;
+    }
+    if (!cf_defset_schema(&ds, v->b, v->n, "fuzz", &err)) {
+        check(err.message[0] != '\0', "a contract's refusal says why");
+    } else if (!contract_both(&ds)) {
+        n = cf_schema_write(&ds, "fuzz", CF_TRUE, back, sizeof back, &err);
+        if (n > 0u && n < sizeof back) {
+            if (cf_defset_schema(&again, back, n, "back", &err)) {
+                check(cf_defset_count(&again) == cf_defset_count(&ds),
+                      "a written contract is read with each definition");
+            } else {
+                /* A schema nests twice for each segment of a key. */
+                check(strstr(err.message, "nesting is too deep") != NULL,
+                      "a written contract is read");
+            }
+        }
+    }
+    cf_arena_free(ar);
+}
+#else
+static void feed_contract(const blob* v) {
+    (void)v;
+}
+#endif
 
 static void feed_dotenv(const blob* v) {
     cf_arena*   ar = cf_arena_fixed(g_arena, sizeof g_arena);
@@ -1426,6 +1520,7 @@ static void fuzz_from_nothing(void) {
         feed_flatbuffers_schema(&v);
         feed_capnp(&v);
         feed_capnp_schema(&v);
+        feed_contract(&v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -1466,6 +1561,7 @@ static void fuzz_from_nothing(void) {
         feed_flatbuffers_schema(&v);
         feed_capnp(&v);
         feed_capnp_schema(&v);
+        feed_contract(&v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -1474,20 +1570,20 @@ static void fuzz_from_nothing(void) {
 
 #if CF_WITH_PROTOBUF
 /* The schema with a few of its bytes changed, or cut short. */
-static void fuzz_schema(void) {
+static void fuzz_schema(const unsigned char* set, size_t n) {
     static blob v;
     int         i;
 
     for (i = 0; i < ROUNDS; ++i) {
         size_t k = pick(4) + 1u;
 
-        v.n = sizeof pv_schema;
-        memcpy(v.b, pv_schema, v.n);
+        v.n = n;
+        memcpy(v.b, set, v.n);
         for (; k > 0u; --k) {
-            v.b[pick(sizeof pv_schema)] = (char)(next() & 0xFF);
+            v.b[pick(n)] = (char)(next() & 0xFF);
         }
         if (pick(8) == 0u) {
-            v.n = pick(sizeof pv_schema);
+            v.n = pick(n);
         }
         feed_schema(&v);
     }
@@ -1562,6 +1658,34 @@ static void fuzz_capnp_schema(void) {
                 (pick(2) != 0u) ? (char)(pick(16) * 4u) : (char)(next() & 0xFF);
         }
         feed_capnp_schema(&v);
+    }
+}
+#endif
+
+/* The words of a schema, some of them moved, cut or changed. */
+#if CF_WITH_SCHEMA && CF_WITH_JSON
+static void contract_seed(blob* v) {
+    v->n = (sizeof g_contract - 1u) + (sizeof g_contract_rest - 1u);
+    memcpy(v->b, g_contract, sizeof g_contract - 1u);
+    memcpy(&v->b[sizeof g_contract - 1u], g_contract_rest, sizeof g_contract_rest - 1u);
+}
+
+static void fuzz_contract(void) {
+    static blob v;
+    int         i;
+
+    contract_seed(&v);
+    feed_contract(&v);
+    for (i = 0; i < ROUNDS; ++i) {
+        size_t k = pick(3) + 1u;
+
+        contract_seed(&v);
+        for (; k > 0u; --k) {
+            size_t n = pick(24) + 1u;
+
+            memcpy(&v.b[pick((unsigned)(v.n - n))], &g_contract[pick(200)], n);
+        }
+        feed_contract(&v);
     }
 }
 #endif
@@ -1711,6 +1835,9 @@ int main(void) {
     }
 #if CF_WITH_PROTOBUF
     write_seed("seed_protobuf_set", (const char*)pv_schema, sizeof pv_schema);
+    write_seed("seed_protobuf_ext_set", (const char*)pv_ext_schema,
+               sizeof pv_ext_schema);
+    write_seed("seed_protobuf_ext", (const char*)pv_ext, sizeof pv_ext);
     for (i = 0; i < PV_VECTORS; ++i) {
         char name[24];
 
@@ -1736,6 +1863,14 @@ int main(void) {
 
         cf_fmt(name, sizeof name, "seed_flatbuffers_%d", i);
         write_seed(name, (const char*)fv_vectors[i].p, fv_vectors[i].n);
+    }
+#endif
+#if CF_WITH_SCHEMA && CF_WITH_JSON
+    {
+        static blob v;
+
+        contract_seed(&v);
+        write_seed("seed_contract", v.b, v.n);
     }
 #endif
 #if CF_WITH_CAPNP
@@ -1858,7 +1993,9 @@ int main(int argc, char** argv) {
     for (i = 0; i < PV_VECTORS; ++i) {
         fuzz_bytes(fz_protobuf(i % 2), pv_vectors[i].p, pv_vectors[i].n);
     }
-    fuzz_schema();
+    fuzz_bytes(fz_protobuf(2), pv_ext, sizeof pv_ext);
+    fuzz_schema(pv_schema, sizeof pv_schema);
+    fuzz_schema(pv_ext_schema, sizeof pv_ext_schema);
 #endif
 #if CF_WITH_THRIFT
     for (i = 0; i < TV_VECTORS; ++i) {
@@ -1882,6 +2019,9 @@ int main(int argc, char** argv) {
         fuzz_bytes(fz_capnp(2 + i % 2), cv_packed[i].p, cv_packed[i].n);
     }
     fuzz_capnp_schema();
+#endif
+#if CF_WITH_SCHEMA && CF_WITH_JSON
+    fuzz_contract();
 #endif
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE

@@ -1,0 +1,34 @@
+# The settings of the whole comparison: 16 of the 24, as a program's user has
+# them. It has the values of whole.toml.
+
+server {
+  # Behind the load balancer, which ends TLS.
+  host = "10.0.0.12";
+  port = 8443;
+  workers = 8;
+  name = "orders";
+}
+
+log {
+  # A week of files of 16 MiB each.
+  level = "warning";
+  path = "/srv/orders/log/orders.log";
+  size = 16777216;
+  color = false;
+}
+
+database {
+  # The primary; the replicas are found through it.
+  url = "db1.internal:5432";
+  user = "orders";
+  pool = 40;
+  timeout = 5000;
+  backoff = 1.25;
+}
+
+cache {
+  # On the local disk, since it is lost with the machine anyway.
+  dir = "/srv/orders/cache";
+  entries = 250000;
+  ratio = 0.9;
+}

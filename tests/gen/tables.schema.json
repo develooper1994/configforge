@@ -4,6 +4,12 @@
     "n": {
       "type": "integer"
     },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "boolean"
+      }
+    },
     "srv": {
       "type": "object",
       "properties": {
@@ -39,6 +45,12 @@
               },
               "host": {
                 "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [

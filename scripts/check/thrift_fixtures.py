@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 
+import codec_fixtures
 from thrift.protocol import TBinaryProtocol, TCompactProtocol
 from thrift.TSerialization import serialize
 
@@ -136,6 +137,7 @@ def main():
                 "} tv_vector;\n\nstatic const tv_vector tv_vectors[] = {\n")
         f.write(",\n".join(rows))
         f.write("};\n/* clang-format on */\n\n#endif\n")
+    codec_fixtures.main()
 
 
 if __name__ == "__main__":

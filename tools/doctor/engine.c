@@ -997,7 +997,9 @@ static cf_bool only_touched(const cf_doctor* D, const char* key) {
             return CF_TRUE;
         }
     }
-    return CF_FALSE;
+    /* A key that the base had: that it is gone is what the change did. */
+    return (doctor_find_key(D->only_base, key, strlen(key)) != NULL) ? CF_TRUE
+                                                                     : CF_FALSE;
 }
 
 static void vfinding(cf_doctor* D, const char* id, const char* sev, const char* key,
@@ -1743,6 +1745,93 @@ static void rule_shadow_divergence(const report* a, const report* b) {
     }
 }
 
+/* Whether the contract has a name for a key: its own, an element's of one of its
+   lists, or one under a prefix that it leaves open. */
+static cf_bool contract_has(const cf_defset* ds, const rkey* k) {
+    return (cf_defset_find(ds, k->key, k->keylen) != NULL ||
+            cf_defset_is_open(ds, k->key, k->keylen))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Whether a report of this contract always has the key: a report leaves out what
+   nothing set, which a required key and one with a default never are. A key of a
+   list's or a map's tables is there as often as there are tables, and a deprecated one
+   is meant to go. */
+static cf_bool contract_wants(const cf_def* def) {
+    return ((def->flags & (unsigned)CF_REQUIRED) != 0u || def->has_default) &&
+                   (def->flags & (unsigned)CF_DEPRECATED) == 0u &&
+                   strpbrk(def->key, "*<") == NULL
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* A report has a key, or the count of the list that it is. */
+static cf_bool report_has(const report* r, const char* key) {
+    char count[CF_KEY_MAX + 8];
+
+    if (doctor_find_key(r, key, strlen(key)) != NULL) {
+        return CF_TRUE;
+    }
+    cf_fmt(count, sizeof count, "%s.count", key);
+    return (doctor_find_key(r, count, strlen(count)) != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+/* CFD012 by a contract. Of two reports, only what both have or both lack: a key
+   that one of them lacks is rule_parity's. */
+static void rule_contract(const report* r, const report* other) {
+    const cf_defset* const ds      = r->D->contract;
+    cf_bool                defines = CF_FALSE;
+    char                   both[600];
+    char                   name[CF_KEY_MAX];
+    size_t                 i;
+
+    if (ds == NULL) {
+        return;
+    }
+    if (other != NULL) {
+        cf_fmt(both, sizeof both, "%s and %s", r->path, other->path);
+    } else {
+        cf_fmt(both, sizeof both, "%s", r->path);
+    }
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* const def = cf_defset_at(ds, i);
+
+        if (contract_wants(def) && !report_has(r, def->key) &&
+            (other == NULL || !report_has(other, def->key))) {
+            finding(r->D, "CFD012", "warning", def->key,
+                    "in the contract, absent in %s", both);
+        }
+    }
+    for (i = 0; i < r->nkeys && !defines; ++i) {
+        defines = r->keys[i].defined;
+    }
+    for (i = 0; i < r->nkeys; ++i) {
+        const rkey* const k = &r->keys[i];
+
+        if (other != NULL && doctor_find_key(other, k->key, k->keylen) == NULL) {
+            continue;
+        }
+        doctor_key_name(k, name, sizeof name);
+        if (!contract_has(ds, k)) {
+            finding(r->D, "CFD012", "warning", name, "in %s, not in the contract",
+                    both);
+        } else if (other == NULL && defines && !k->defined &&
+                   cf_defset_find(ds, k->key, k->keylen) != NULL) {
+            /* Set, and read by nobody: the program is older than the contract. */
+            finding(r->D, "CFD012", "warning", name,
+                    "in the contract, but the program that wrote %s does not define it",
+                    both);
+        } else {
+            /* the contract and the program agree */
+        }
+    }
+}
+
+static void rule_contract_alone(const report* r) {
+    rule_contract(r, NULL);
+}
+
 /* CFD012. A key exists on one side and not the other. */
 static void rule_parity(const report* a, const report* b) {
     size_t i;
@@ -1753,8 +1842,12 @@ static void rule_parity(const report* a, const report* b) {
             continue;
         }
         doctor_key_name(&a->keys[i], name, sizeof name);
-        finding(a->D, "CFD012", "warning", name, "present in %s, absent in %s", a->path,
-                b->path);
+        finding(a->D, "CFD012", "warning", name, "present in %s, absent in %s%s",
+                a->path, b->path,
+                (a->D->contract == NULL) ? ""
+                : contract_has(a->D->contract, &a->keys[i])
+                    ? "; the contract has it"
+                    : "; the contract does not have it");
     }
 }
 
@@ -2022,14 +2115,15 @@ typedef struct lint_entry {
 } lint_entry;
 
 static const lint_entry g_lint_rules[] = {
-    {rule_unreachable, NULL}, {rule_dead_source, NULL},
-    {rule_required, NULL},    {rule_refused, NULL},
-    {rule_policy, NULL},      {rule_sensitive_source, "CFD007"},
-    {rule_inversion, NULL},   {rule_undefined, NULL},
-    {rule_deprecated, NULL},  {rule_empty, NULL},
-    {rule_truncated, NULL},   {rule_default_only, "CFD008"},
-    {rule_unread, "CFD018"},  {rule_fingerprint, NULL},
-    {rule_misread, NULL},     {rule_secret_in_checked_file, NULL}};
+    {rule_unreachable, NULL},   {rule_dead_source, NULL},
+    {rule_required, NULL},      {rule_refused, NULL},
+    {rule_policy, NULL},        {rule_sensitive_source, "CFD007"},
+    {rule_inversion, NULL},     {rule_undefined, NULL},
+    {rule_deprecated, NULL},    {rule_empty, NULL},
+    {rule_truncated, NULL},     {rule_default_only, "CFD008"},
+    {rule_unread, "CFD018"},    {rule_fingerprint, NULL},
+    {rule_misread, NULL},       {rule_secret_in_checked_file, NULL},
+    {rule_contract_alone, NULL}};
 
 const char* doctor_predicted_rule(size_t index) {
     size_t i;
@@ -2093,6 +2187,7 @@ void doctor_diff_reports(const report* a, const report* b) {
        ways round. */
     rule_parity(a, b);
     rule_parity(b, a);
+    rule_contract(a, b);
     for (i = 0; i < sizeof g_diff_rules / sizeof g_diff_rules[0]; ++i) {
         g_diff_rules[i](a, b);
     }
@@ -2632,7 +2727,31 @@ void cf_doctor_free(cf_doctor* d) {
         doctor_release(d->only_base);
         a->release(a->ctx, d->only_base);
     }
+    cf_arena_free(d->contract_arena);
     a->release(a->ctx, d);
+}
+
+cf_bool cf_doctor_contract_file(cf_doctor* d, const char* path, cf_error* err) {
+    cf_arena*  arena;
+    cf_defset* ds;
+
+    if (d == NULL || path == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, path, "no contract");
+    }
+    arena = cf_arena_new(NULL, 0);
+    ds    = (arena != NULL) ? (cf_defset*)cf_arena_alloc(arena, sizeof *ds) : NULL;
+    if (ds == NULL || !cf_defset_init(ds, arena, 0)) {
+        cf_arena_free(arena);
+        return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room for the contract");
+    }
+    if (!cf_defset_schema_file(ds, path, err)) {
+        cf_arena_free(arena);
+        return CF_FALSE;
+    }
+    cf_arena_free(d->contract_arena);
+    d->contract_arena = arena;
+    d->contract       = ds;
+    return CF_TRUE;
 }
 
 cf_bool cf_doctor_only_changed_file(cf_doctor* d, const char* path, cf_error* err) {

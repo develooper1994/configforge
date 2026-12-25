@@ -214,6 +214,50 @@ func TestGetHidesASecret(t *testing.T) {
 
 type itself struct{ In []int }
 
+func TestLoadFormat(t *testing.T) {
+	type formats struct {
+		URL   string   `cf:",format=uri" default:"https://example.org/"`
+		Peers []string `cf:",format=ipv4,optional"`
+	}
+	var s formats
+	if err := LoadFrom(&s, with(map[string]any{"peers.count": 1, "peers.0": "10.0.0.1"})); err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range map[string]string{"url": "example.org", "peers": "here"} {
+		values := map[string]any{key: value}
+		if key == "peers" {
+			values = map[string]any{"peers.count": 1, "peers.0": value}
+		}
+		e := refusal(t, LoadFrom(&s, with(values)))
+		if !strings.Contains(e.Message, "not in the format") {
+			t.Errorf("%s: %s", key, e.Message)
+		}
+	}
+}
+
+func TestLoadStep(t *testing.T) {
+	type steps struct {
+		Block int     `cf:",step=512" default:"4096"`
+		Sizes []uint8 `cf:",step=8,unique,optional"`
+	}
+	for _, c := range []struct {
+		block, last int
+		says        string
+	}{{1024, 16, ""}, {1000, 16, "not a multiple of 512"}, {1024, 12, "not a multiple of 8"},
+		{1024, 8, "'sizes.1' has the value of 'sizes.0'"}} {
+		var s steps
+		err := LoadFrom(&s, with(map[string]any{"block": c.block, "sizes.count": 2,
+			"sizes.0": 8, "sizes.1": c.last}))
+		if c.says == "" {
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else if e := refusal(t, err); !strings.Contains(e.Message, c.says) {
+			t.Errorf("%v: %s", c, e.Message)
+		}
+	}
+}
+
 func TestLoadDefinitions(t *testing.T) {
 	for _, c := range []struct {
 		v    any
@@ -225,6 +269,21 @@ func TestLoadDefinitions(t *testing.T) {
 		{&struct {
 			N []struct{ A int } `cf:",secret"`
 		}{}, "a list of tables is no secret"},
+		{&struct {
+			N int `cf:",format=uri"`
+		}{}, "its type has no format"},
+		{&struct {
+			S string `cf:",format=ipv5"`
+		}{}, `no format is called "ipv5"`},
+		{&struct {
+			S string `cf:",step=3"`
+		}{}, "its type has no step"},
+		{&struct {
+			N int `cf:",step=0"`
+		}{}, "a number from 1"},
+		{&struct {
+			N int `cf:",unique"`
+		}{}, "its type has no unique"},
 		{&struct {
 			N int `cf:",least=3"`
 		}{}, `no option "least=3"`},

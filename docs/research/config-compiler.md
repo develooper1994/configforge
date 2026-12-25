@@ -13,7 +13,7 @@ configuration compiler. Not just a text merger, parser and converter, but
 a configuration compiler. I have not made it fully clear, and I do not
 know the competitors either."
 
-**As the Roadmap holds it** (docs/Done.md:337-341): sources, contract
+**As the Roadmap holds it** (the Roadmap's finished items): sources, contract
 and rules in, one checked artifact out, with what a compiler gives (a
 front end, an intermediate form, passes that check and fold, diagnostics
 with places, a target chosen). To start from: the image format
@@ -111,7 +111,7 @@ them").
   truncation, it proves nothing. It writes every key that has a value,
   defaults included.
 * **A baked configuration** (D-104 layer 1,
-  docs/plan/A-architecture.md:263-271): `configforge gen --bake <file>
+  docs/decisions/D-104.md): `configforge gen --bake <file>
   --schema S` writes C89 `static const` tables with provenance, read by
   `cf_config_from_baked()` with no reader linked. Designed, not built;
   in the 1.9.0 row of docs/Maintaining.md.

@@ -56,6 +56,10 @@ CF_NODISCARD cf_bool cfi_capnp_decode(const cf_codec* self, const cf_blob* in,
 cf_bool cfi_schema_bad(const cf_codec_schema* schema, const unsigned char* p,
                        int reason, const char* what, cf_error* err);
 
+/* Whether the program asks for the extensions of a schema; a structure from before 2.8
+   has no member for it, and is not looked at past its size. */
+cf_bool cfi_schema_extends(const cf_codec_schema* schema);
+
 /* The hash of a name, after `h`: CFI_SCHEMA_HASH before the first part of one. */
 #define CFI_SCHEMA_HASH 2166136261u
 cf_u32 cfi_schema_hash(cf_u32 h, const char* p, size_t n);

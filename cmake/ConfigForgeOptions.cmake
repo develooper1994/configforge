@@ -110,7 +110,7 @@ option(CF_WITH_INCLUDE
        ON)
 option(CF_WITH_LIVE "reloading a configuration, cf_live" ON)
 option(CF_WITH_MEMBERS
-       "a contract for the tables of a list, as in the key hosts.*.name" ON)
+       "a contract for the tables of a list, and for tables a user names" ON)
 option(CF_WITH_STREAM
        "documents read a window at a time; without it a stream is read whole" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)

@@ -36,7 +36,20 @@ from ._config import (
 from ._edit import Edit, edit
 from ._live import Live, Mode, Reload, Status
 from ._native import lib as _lib
-from ._settings import Check, Doc, Range, Secret, define, load, read, section, setting
+from ._settings import (
+    Check,
+    Doc,
+    Format,
+    Range,
+    Secret,
+    Step,
+    Unique,
+    define,
+    load,
+    read,
+    section,
+    setting,
+)
 
 __all__ = [
     "ANY_WRITER",
@@ -56,12 +69,15 @@ __all__ = [
     "Doc",
     "Edit",
     "Error",
+    "Format",
     "Live",
     "Mode",
     "Range",
     "Reload",
     "Secret",
     "Status",
+    "Step",
+    "Unique",
     "define",
     "edit",
     "flag",
@@ -74,7 +90,7 @@ __all__ = [
     "version",
 ]
 
-__version__ = "2.7.0"
+__version__ = "2.8.0"
 
 
 def version() -> str:

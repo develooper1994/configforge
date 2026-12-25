@@ -1,0 +1,31 @@
+name: app
+
+app:
+#   labels: # any names
+#     name: 0
+
+  n: 1
+
+# pool:
+#   - limit:
+#       name: # any name
+#         max: 4
+
+#     size: 3
+
+# server:
+#   name: # any name
+#     env: # any names
+#       variable: ""
+
+#     # Where it listens.
+#     # Required.
+#     host: ""
+
+#     port: 80
+
+#     tls:
+#       cert: ""
+
+#     up:
+#       - weight: 1

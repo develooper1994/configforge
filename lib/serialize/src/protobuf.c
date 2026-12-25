@@ -103,7 +103,7 @@ static const char* pb_cut(pb_cur* c) {
 }
 
 /* Seven bits in each byte, the low ones first. */
-static const char* pb_varint(pb_cur* c, cf_u64* u) {
+static CF_NOINLINE const char* pb_longer(pb_cur* c, cf_u64* u) {
     cf_u64   x     = 0u;
     unsigned shift = 0u;
     unsigned b     = 0x80u;
@@ -122,6 +122,16 @@ static const char* pb_varint(pb_cur* c, cf_u64* u) {
     }
     *u = x;
     return NULL;
+}
+
+/* One byte, as most of them are, without the loop. */
+CF_INLINE const char* pb_varint(pb_cur* c, cf_u64* u) {
+    if ((c->p != c->end) && (*c->p < 0x80u)) {
+        *u = (cf_u64)*c->p;
+        ++c->p;
+        return NULL;
+    }
+    return pb_longer(c, u);
 }
 
 static const char* pb_fixed(pb_cur* c, size_t n, cf_u64* u) {
@@ -290,6 +300,14 @@ typedef struct pb_def {
     unsigned             type;    /* its table, from 1; 0 is none yet */
 } pb_def;
 
+/* An extension, where the program asks for them (D-282). */
+typedef struct pb_ext {
+    pb_rec   of; /* its descriptor */
+    pb_str   package;
+    unsigned up;   /* the message that it is declared in, from 1; 0 is none */
+    unsigned next; /* of the same message; 0 is none */
+} pb_ext;
+
 /* What is open: the set, a file, a message. What is in it begins where the one before
    ended, so one cursor goes through them all. */
 typedef struct pb_level {
@@ -339,6 +357,8 @@ static size_t pb_meets(const pb_str* want, size_t met, const pb_str* s) {
 }
 
 static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n);
+static cf_bool pb_extend(pb_scan* s, const pb_rec* r, const pb_str* package,
+                         unsigned up);
 
 static const char pb_not_utf8[] = "a name that is not UTF-8";
 
@@ -410,6 +430,8 @@ static void pb_file(pb_walk* w, const pb_rec* r) {
    NULL; `*found` is the wanted one, from 1. */
 static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* found,
                         cf_error* err) {
+    const cf_bool extends =
+        ((s != NULL) && cfi_schema_extends(schema)) ? CF_TRUE : CF_FALSE;
     pb_walk w;
 
     (void)memset(&w, 0, sizeof w);
@@ -453,6 +475,8 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
             ok = pb_define(&w, &r, CF_FALSE, err);
         } else if (r.number == ((w.depth == 1) ? 5u : 4u)) {
             ok = pb_define(&w, &r, CF_TRUE, err);
+        } else if ((extends != CF_FALSE) && (r.number == ((w.depth == 1) ? 7u : 6u))) {
+            ok = pb_extend(s, &r, &w.package, w.open[w.depth].up);
         } else {
             /* a default, the options and what else no value needs */
         }
@@ -552,6 +576,13 @@ struct pb_scan {
     pb_def*                defs;
     unsigned               ndefs;
     unsigned               cdefs;
+    pb_ext*                exts;
+    unsigned               nexts;
+    unsigned               cexts;
+    unsigned*              heads;  /* the first of each definition, from 1; 0 is none */
+    cfi_schema_order*      ranges; /* the numbers a message opens, each from... */
+    unsigned               nranges;
+    unsigned               cranges;
     pb_type*               types;
     unsigned               ntypes;
     unsigned               ctypes;
@@ -618,6 +649,23 @@ static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n) {
     s->defs  = to;
     to[n]    = *d;
     s->ndefs = n + 1u;
+    return CF_TRUE;
+}
+
+static cf_bool pb_extend(pb_scan* s, const pb_rec* r, const pb_str* package,
+                         unsigned up) {
+    pb_ext* const to =
+        (pb_ext*)cfi_schema_room(&s->b, s->exts, s->nexts, &s->cexts, sizeof *to);
+
+    if (to == NULL) {
+        return CF_FALSE;
+    }
+    s->exts              = to;
+    to[s->nexts].of      = *r;
+    to[s->nexts].package = *package;
+    to[s->nexts].up      = up;
+    to[s->nexts].next    = 0u;
+    ++s->nexts;
     return CF_TRUE;
 }
 
@@ -693,26 +741,62 @@ static cf_bool pb_names(pb_scan* s) {
     return CF_TRUE;
 }
 
+/* The definition of a full name, which has its dot before it, from 1; 0 is none. */
+static unsigned pb_defined(const pb_scan* s, const pb_str* name) {
+    const cf_u32 hash = cfi_schema_hash(CFI_SCHEMA_HASH, name->p, name->n);
+    unsigned     at   = (unsigned)hash & (s->cnames - 1u);
+    pb_str       want;
+
+    want.p = &name->p[1];
+    want.n = name->n - 1u;
+    while ((s->names[at] != 0u) && ((s->defs[s->names[at] - 1u].hash != hash) ||
+                                    !pb_called(s, s->names[at] - 1u, &want))) {
+        at = (at + 1u) & (s->cnames - 1u);
+    }
+    return s->names[at];
+}
+
+/* Each extension put to the message that it extends; no document reaches one of a
+   message that the set does not define. */
+static cf_bool pb_extended(pb_scan* s) {
+    unsigned cap = 0u;
+    unsigned i;
+
+    if (s->nexts == 0u) {
+        return CF_TRUE;
+    }
+    s->heads = pb_slots(s, NULL, s->ndefs, &cap);
+    if (s->heads == NULL) {
+        return CF_FALSE;
+    }
+    for (i = 0u; i < s->nexts; ++i) {
+        const pb_rec* const of   = &s->exts[i].of;
+        const pb_str        whom = pb_named(pb_over(of->p, (size_t)of->u), 2u);
+        unsigned            d;
+
+        if ((whom.n < 2u) || (whom.p[0] != '.')) {
+            return pb_senseless(s, of->p,
+                                "an extension that does not give the full name of the "
+                                "message it extends");
+        }
+        d = pb_defined(s, &whom);
+        if ((d != 0u) && (s->defs[d - 1u].symbols == CF_FALSE)) {
+            s->exts[i].next  = s->heads[d - 1u];
+            s->heads[d - 1u] = i + 1u;
+        }
+    }
+    return CF_TRUE;
+}
+
 /* The type that a field names, ".pkg.Name", as protoc writes it. */
 static cf_bool pb_refer(pb_scan* s, const pb_str* name, pb_field* f) {
     const unsigned char* const said = (const unsigned char*)name->p;
-    pb_str                     want;
-    cf_u32                     hash;
-    unsigned                   at;
     unsigned                   d;
 
     if ((name->n < 2u) || (name->p[0] != '.')) {
         return pb_senseless(s, said, "the type of a field by less than its full name");
     }
-    want.p = &name->p[1];
-    want.n = name->n - 1u;
-    hash   = cfi_schema_hash(CFI_SCHEMA_HASH, name->p, name->n);
-    at     = (unsigned)hash & (s->cnames - 1u);
-    while ((s->names[at] != 0u) && ((s->defs[s->names[at] - 1u].hash != hash) ||
-                                    !pb_called(s, s->names[at] - 1u, &want))) {
-        at = (at + 1u) & (s->cnames - 1u);
-    }
-    d = s->names[at];
+    d = pb_defined(s, name);
     if (d == 0u) {
         return pb_senseless(s, said,
                             "a type that the set does not define; protoc "
@@ -911,18 +995,202 @@ static cf_bool pb_apart(pb_scan* s, unsigned first, const unsigned char* at) {
     return CF_TRUE;
 }
 
-/* Whether a message's options say that it is a map's entry. */
-static cf_bool pb_is_entry(const pb_rec* of) {
+/* Whether a message's options say yes to the one of `number`. */
+static cf_bool pb_option(const pb_rec* of, unsigned number) {
     pb_cur  c   = pb_over(of->p, (size_t)of->u);
     cf_bool yes = CF_FALSE;
     pb_rec  r;
 
     while ((c.p != c.end) && (pb_next(&c, &r) == NULL)) {
-        if ((r.number == 7u) && (r.wire == PB_VARINT)) {
+        if ((r.number == number) && (r.wire == PB_VARINT)) {
             yes = (r.u != 0u) ? CF_TRUE : CF_FALSE;
         }
     }
     return yes;
+}
+
+/* ------------------------------------------------------------------ *
+ * The extensions of a message (D-282)
+ * ------------------------------------------------------------------ */
+
+/* The numbers that a message opens for them, from `start` to the one before `end`. */
+static cf_bool pb_range(pb_scan* s, const pb_rec* of) {
+    pb_cur                  c     = pb_over(of->p, (size_t)of->u);
+    cf_u64                  start = 0u;
+    cf_u64                  end   = 0u;
+    cfi_schema_order* const to    = (cfi_schema_order*)cfi_schema_room(
+        &s->b, s->ranges, s->nranges, &s->cranges, sizeof *to);
+
+    if (to == NULL) {
+        return CF_FALSE;
+    }
+    s->ranges = to;
+    while (c.p != c.end) {
+        pb_rec            r;
+        const char* const bad = pb_next(&c, &r);
+
+        if (bad != NULL) {
+            return pb_senseless(s, c.p, bad);
+        }
+        if ((r.number == 1u) && (r.wire == PB_VARINT)) {
+            start = r.u;
+        } else if ((r.number == 2u) && (r.wire == PB_VARINT)) {
+            end = r.u;
+        } else {
+            /* the options and what else no value needs */
+        }
+    }
+    if ((start > ((cf_u64)PB_NUMBER_MAX + 1u)) ||
+        (end > ((cf_u64)PB_NUMBER_MAX + 1u))) {
+        return pb_senseless(s, of->p, "a range of extensions past the most there is");
+    }
+    to[s->nranges].number = (cf_i64)start;
+    to[s->nranges].at     = (unsigned)end;
+    ++s->nranges;
+    return CF_TRUE;
+}
+
+/* The ranges by where they start, each with the furthest end so far, so that one look
+   says whether a number is in any. */
+static cf_bool pb_opened(pb_scan* s, const cfi_schema_order** by) {
+    cfi_schema_order* order;
+    cfi_schema_order* in;
+    const unsigned    n        = s->nranges;
+    unsigned          furthest = 0u;
+    unsigned          i;
+
+    *by = NULL;
+    if (n == 0u) {
+        return CF_TRUE;
+    }
+    order = (cfi_schema_order*)cfi_schema_again(&s->b, n, 2u * sizeof *order);
+    if (order == NULL) {
+        return CF_FALSE;
+    }
+    (void)memcpy(order, s->ranges, (size_t)n * sizeof *order);
+    in = &s->ranges[0];
+    (void)memcpy(in, cfi_schema_merge(order, n), (size_t)n * sizeof *in);
+    for (i = 0u; i < n; ++i) {
+        CF_ANALYZER_COUNTED; /* in holds n, which the copy above wrote */
+        if (in[i].at < furthest) {
+            in[i].at = furthest;
+        }
+        furthest = in[i].at;
+    }
+    *by = in;
+    return CF_TRUE;
+}
+
+static cf_bool pb_open_to(const cfi_schema_order* by, unsigned n, unsigned number) {
+    unsigned lo = 0u;
+    unsigned hi = n;
+
+    while (lo < hi) { /* the first that starts after the number */
+        const unsigned mid = lo + ((hi - lo) / 2u);
+
+        if (by[mid].number <= (cf_i64)number) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    return ((lo != 0u) && (number < by[lo - 1u].at)) ? CF_TRUE : CF_FALSE;
+}
+
+/* The most bytes that an extension's name may have with all that it is in: each has
+   them all in its own, so without an end a small schema would ask for a large room. */
+#define PB_BRACKET_MAX 1024u
+
+/* How many bytes `[pkg.Outer.name]` is, for a name of `n` bytes: past the most, any
+   number that is too. */
+static size_t pb_bracketed(const pb_scan* s, const pb_ext* x, size_t n) {
+    size_t   all = 2u;
+    unsigned up;
+
+    if (n > PB_BRACKET_MAX) {
+        return n;
+    }
+    all += n;
+    if (x->package.n != 0u) {
+        if (x->package.n > PB_BRACKET_MAX) {
+            return x->package.n;
+        }
+        all += x->package.n + 1u;
+    }
+    for (up = x->up; up != 0u; up = s->defs[up - 1u].up) {
+        if (s->defs[up - 1u].name.n > PB_BRACKET_MAX) {
+            return s->defs[up - 1u].name.n;
+        }
+        all += s->defs[up - 1u].name.n + 1u;
+    }
+    return all;
+}
+
+/* `in` and a dot before p[at]; where they begin. */
+static size_t pb_before(char* p, size_t at, const pb_str* in) {
+    const size_t to = at - in->n - 1u;
+
+    (void)memcpy(&p[to], in->p, in->n);
+    p[at - 1u] = '.';
+    return to;
+}
+
+/* `[pkg.Outer.name]` at `p`, as protobuf's own text and JSON write an extension's name;
+   `n` is pb_bracketed's. */
+static cf_bool pb_bracket(const pb_scan* s, const pb_ext* x, char* p, size_t n,
+                          pb_str* name) {
+    size_t   at = n - 1u - name->n;
+    unsigned up;
+
+    p[n - 1u] = ']';
+    (void)memcpy(&p[at], name->p, name->n);
+    for (up = x->up; up != 0u; up = s->defs[up - 1u].up) {
+        at = pb_before(p, at, &s->defs[up - 1u].name);
+    }
+    if (x->package.n != 0u) {
+        at = pb_before(p, at, &x->package);
+    }
+    p[at - 1u] = '[';
+    name->p    = p;
+    name->n    = n;
+    return cf_text_is_utf8(p, n) ? CF_TRUE : pb_senseless(s, x->of.p, pb_not_utf8);
+}
+
+/* Room for the names of the extensions from `first`, and what the message opens to
+   them. */
+static cf_bool pb_extends(pb_scan* s, unsigned first, char** names,
+                          const cfi_schema_order** by) {
+    size_t   all = 0u;
+    unsigned i;
+
+    for (i = first; i != 0u; i = s->exts[i - 1u].next) {
+        const pb_ext* const x = &s->exts[i - 1u];
+        const size_t        n =
+            pb_bracketed(s, x, pb_named(pb_over(x->of.p, (size_t)x->of.u), 1u).n);
+
+        if (n > PB_BRACKET_MAX) {
+            return pb_senseless(s, x->of.p, "an extension's name past 1024 bytes");
+        }
+        all += n;
+    }
+    *names = (char*)cfi_schema_again(&s->b, 1u, (all / 16u) + 1u);
+    return ((*names != NULL) && pb_opened(s, by)) ? CF_TRUE : CF_FALSE;
+}
+
+/* The last field is the extension `x`: its number is open to it, and its name is put
+   at `*names`, which goes past it. */
+static cf_bool pb_extension(pb_scan* s, const pb_ext* x, const cfi_schema_order* by,
+                            char** names) {
+    pb_field* const f = &s->fields[s->nfields - 1u];
+    const size_t    n = pb_bracketed(s, x, f->name.n);
+    char* const     p = *names;
+
+    if ((by == NULL) || !pb_open_to(by, s->nranges, f->number)) {
+        return pb_senseless(s, x->of.p,
+                            "an extension outside the ranges that its message opens");
+    }
+    *names = &p[n];
+    return pb_bracket(s, x, p, n, &f->name);
 }
 
 static cf_bool pb_load_message(pb_scan* s, unsigned type) {
@@ -933,14 +1201,38 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
     unsigned            choices = 0u;
     unsigned            need    = 0u;
     cf_bool             map     = CF_FALSE;
-    unsigned            i;
+    cf_bool             old     = CF_FALSE;
+    /* its extensions, after what is its own */
+    unsigned                ext = (s->nexts != 0u) ? s->heads[s->types[type].def] : 0u;
+    const cf_bool           extended = (ext != 0u) ? CF_TRUE : CF_FALSE;
+    char*                   names    = NULL;
+    const cfi_schema_order* by       = NULL;
+    unsigned                i;
 
-    while (c.p != c.end) {
-        pb_rec            r;
-        const char* const bad = pb_next(&c, &r);
+    s->nranges = 0u;
+    while ((c.p != c.end) || (ext != 0u)) {
+        const pb_ext* x = NULL;
+        pb_rec        r;
 
-        if (bad != NULL) {
-            return pb_senseless(s, c.p, bad);
+        if (c.p != c.end) {
+            const char* const bad = pb_next(&c, &r);
+
+            if (bad != NULL) {
+                return pb_senseless(s, c.p, bad);
+            }
+        } else {
+            if (old != CF_FALSE) {
+                return pb_senseless(s, def->p,
+                                    "a MessageSet, whose extensions have a form of "
+                                    "their own");
+            }
+            if ((names == NULL) && !pb_extends(s, ext, &names, &by)) {
+                return CF_FALSE;
+            }
+            x        = &s->exts[ext - 1u];
+            ext      = x->next;
+            r        = x->of;
+            r.number = 2u; /* one more field */
         }
         if ((r.wire == PB_LEN) && (r.number == 2u)) {
             cf_bool  chosen = CF_FALSE;
@@ -949,11 +1241,22 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
             if (!pb_field_of(s, &r, &chosen, &one)) {
                 return CF_FALSE;
             }
-            if (chosen != CF_FALSE) {
+            if (x != NULL) {
+                if (!pb_extension(s, x, by, &names)) {
+                    return CF_FALSE;
+                }
+            } else if (chosen != CF_FALSE) {
                 s->fields[s->nfields - 1u].oneof = oneofs + one + 1u;
+            } else {
+                /* a field of no oneof */
             }
         } else if ((r.wire == PB_LEN) && (r.number == 7u)) {
-            map = pb_is_entry(&r);
+            map = pb_option(&r, 7u);
+            old = pb_option(&r, 1u);
+        } else if ((r.wire == PB_LEN) && (r.number == 5u) && (extended != CF_FALSE)) {
+            if (!pb_range(s, &r)) {
+                return CF_FALSE;
+            }
         } else if ((r.wire == PB_LEN) && (r.number == 8u)) {
             ++choices;
         } else {
@@ -1107,7 +1410,7 @@ static cf_bool pb_load(pb_scan* s) {
     unsigned top   = 0u;
     unsigned i;
 
-    if (!pb_index(s->schema, s, &found, s->b.err) || !pb_names(s) ||
+    if (!pb_index(s->schema, s, &found, s->b.err) || !pb_names(s) || !pb_extended(s) ||
         !pb_table(s, found - 1u, &top)) {
         return CF_FALSE;
     }

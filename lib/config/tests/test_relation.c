@@ -151,6 +151,35 @@ static void test_one_of(void) {
            "one of: both of two");
 }
 
+static void test_at_most_one(void) {
+    static const cf_pair url[]   = {{"db.url", "x"}};
+    static const cf_pair none[]  = {{"pool.min", "2"}};
+    static const cf_pair two[]   = {{"db.host", "x"}, {"db.socket", "y"}};
+    static const cf_pair three[] = {
+        {"db.url", "x"}, {"db.host", "y"}, {"db.socket", "z"}};
+    static const cf_pair     cert[] = {{"tls.key", "k"}};
+    static const char* const some[] = {
+        "at most one of 'db.url', 'db.host', 'db.socket' may be set; 2 are (memory",
+        NULL};
+    static const char* const all[]  = {"may be set; 3 are (memory", NULL};
+    static const char* const both[] = {
+        "at most one of 'db.host', 'db.socket' may be set; both are (memory", NULL};
+    const char* host = "db.host";
+
+    holds(related(CF_REL_AT_MOST_ONE, "db.url", host, "db.socket", NULL), none, 1,
+          "at most one: none");
+    holds(related(CF_REL_AT_MOST_ONE, "db.url", host, "db.socket", NULL), url, 1,
+          "at most one: one");
+    breaks(related(CF_REL_AT_MOST_ONE, "db.url", host, "db.socket", NULL), two, 2, some,
+           "at most one: two of three");
+    breaks(related(CF_REL_AT_MOST_ONE, "db.url", host, "db.socket", NULL), three, 3,
+           all, "at most one: all three");
+    breaks(related(CF_REL_AT_MOST_ONE, host, "db.socket", NULL, NULL), two, 2, both,
+           "at most one: both of two");
+    holds(related(CF_REL_AT_MOST_ONE, "tls.key", "tls.cert", NULL, NULL), cert, 1,
+          "at most one: a default is not given");
+}
+
 static void test_if_equals(void) {
     static const cf_pair off[]  = {{"tls.enabled", "false"}};
     static const cf_pair on[]   = {{"tls.enabled", "true"}};
@@ -350,6 +379,38 @@ static cf_builder* from_schema(const char* text) {
     return b;
 }
 
+/* It is a schema's "not" of two keys, one for each pair, and read again. */
+static void test_at_most_one_schema(void) {
+    static const cf_pair     two[]  = {{"db.host", "x"}, {"db.socket", "y"}};
+    static const char* const says[] = {
+        "at most one of 'db.host', 'db.socket' may be set; both are (memory", NULL};
+#if CF_WITH_REPORT
+    static const cf_pair url[] = {{"db.url", "x"}};
+    static char          written[4096];
+    cf_config*           c = made(
+        related(CF_REL_AT_MOST_ONE, "db.url", "db.host", "db.socket", NULL), url, 1);
+    size_t n     = (c != NULL) ? cf_schema(c, NULL, written, sizeof written) : 0u;
+    size_t pairs = 0u;
+    size_t i;
+
+    check((n > 0u) && (n < sizeof written), "at most one: written");
+    cf_config_free(c);
+    for (i = 0u; (i + 5u <= n) && (n < sizeof written); ++i) {
+        if (memcmp(written + i, "\"not\"", 5) == 0) {
+            ++pairs;
+        }
+    }
+    check(pairs == 3u, "at most one: a schema for each pair");
+    breaks(from_schema(written), two, 2, says, "at most one: read again, broken");
+    holds(from_schema(written), url, 1, "at most one: read again, held");
+#endif
+    breaks(from_schema("{\"properties\": {\"db\": {\"properties\": {\"host\": "
+                       "{\"type\": \"string\"}, \"socket\": {\"type\": "
+                       "\"string\"}}, \"not\": {\"required\": [\"host\", "
+                       "\"socket\"]}}}}"),
+           two, 2, says, "at most one: as a schema is written by hand");
+}
+
 static void test_schema(void) {
     static const cf_pair     on[]    = {{"tls.on", "true"}};
     static const cf_pair     off[]   = {{"tls.on", "false"}};
@@ -404,6 +465,13 @@ static void test_schema_refused(void) {
          "asks for one key", "a oneOf of two keys at once"},
         {IN_TLS("\"oneOf\": [{\"required\": [\"key\"]}]"), "two keys or more",
          "a oneOf of one"},
+        {IN_TLS("\"not\": {\"required\": [\"key\"]}"), "is of two keys",
+         "a not of one"},
+        {IN_TLS("\"not\": {\"required\": [\"key\", \"cert\", \"on\"]}"),
+         "is of two keys", "a not of three"},
+        {IN_TLS("\"not\": {\"type\": \"string\"}"), "\"required\": [names]",
+         "a not of a type"},
+        {IN_TLS("\"not\": 1"), "s.json:", "a not that is no schema"},
         {IN_TLS("\"anyOf\": [{\"required\": [\"key\"]}]"), "'anyOf'", "anyOf"},
         {IN_TLS("\"allOf\": [{\"required\": [\"key\"]}]"), "'required'",
          "an allOf of more than relations"},
@@ -600,6 +668,10 @@ int main(void) {
     test_requires();
     test_at_least();
     test_one_of();
+    test_at_most_one();
+#if CF_WITH_SCHEMA
+    test_at_most_one_schema();
+#endif
     test_if_equals();
     test_refused();
     test_derive();

@@ -327,7 +327,7 @@ static void test_contract() {
                                .create();
     check(static_cast<bool>(cfg), cfg.error().message());
     lacks(cfg.explain("token").c_str(), "hunter2", "a secret is not shown");
-#if CF_WITH_EMIT
+#if CF_WITH_EMIT && CF_WITH_REPORT
     has(cfg.schema("t").c_str(), "The port to listen on", "a member's text");
 #endif
 }
@@ -459,8 +459,94 @@ struct Bare {
 static const cf::Contract<Bare> bare;
 #endif
 
+struct Named {
+    int         port;
+    std::string url;
+};
+CF_FIELDS(Named, (port, 80, 1, 65535, cf::env("PORT"), cf::env("HTTP_PORT")),
+          (url, "", cf::env("DATABASE_URL")))
+
+struct Twice {
+    int a;
+    int b;
+};
+CF_FIELDS(Twice, (a, 1, cf::env("ONE")), (b, 2, cf::env("ONE")))
+
+static void test_variables() {
+    static char               port[] = "HTTP_PORT=8081";
+    static char               url[]  = "DATABASE_URL=pg://h";
+    char*                     env[]  = {port, url, nullptr};
+    cf::Error                 err;
+    cf::Builder               b;
+    const cf::Contract<Named> named;
+    const cf::Contract<Twice> twice;
+    Named                     n;
+
+    b.env("env", CF_RANK_ENV, "APP_", env).define(named);
+    const cf::Config c = b.create();
+    check(c && named.read(c, n, err) && n.port == 8081 && n.url == "pg://h",
+          "cf::env names a member's variables");
+    cf::Builder b2;
+    b2.define(twice);
+    check(!b2.create(), "a variable of two members is refused");
+}
+
+struct Formats {
+    std::string              url;
+    std::vector<std::string> peers;
+};
+CF_FIELDS(Formats, (url, "https://example.org/", cf::format(CF_FORMAT_URI)),
+          (peers, cf::list("::1"), cf::format(CF_FORMAT_IPV6)))
+
+struct Unformed {
+    std::string day;
+};
+CF_FIELDS(Unformed, (day, "today", cf::format(CF_FORMAT_DATE)))
+
+static void test_formats() {
+    static char                  bad[] = "APP_PEERS=::1,localhost";
+    char*                        env[] = {bad, nullptr};
+    const cf::Contract<Formats>  formats;
+    const cf::Contract<Unformed> unformed;
+    cf::Builder                  b;
+    b.define(formats);
+    check(bool(b.create()), "cf::format takes what is of it");
+    cf::Builder b2;
+    b2.env("env", CF_RANK_ENV, "APP_", env).define(formats);
+    check(!b2.create(), "and refuses an element that is not");
+    cf::Builder b3;
+    b3.define(unformed);
+    check(!b3.create(), "and a default");
+}
+
+struct Stepped {
+    int              block;
+    std::vector<int> sizes;
+};
+CF_FIELDS(Stepped, (block, 4096, cf::step(512)),
+          (sizes, cf::list(8), cf::step(8), cf::flags(CF_UNIQUE)))
+
+static bool stepped(const char* one, const char* two) {
+    std::string                 a(one), b(two);
+    char*                       env[] = {&a[0], &b[0], nullptr};
+    const cf::Contract<Stepped> contract;
+    cf::Builder                 from;
+    from.env("env", CF_RANK_ENV, "APP_", env).define(contract);
+    return bool(from.create());
+}
+
+static void test_steps() {
+    check(stepped("APP_BLOCK=1024", "APP_SIZES=8,16"), "multiples, each once");
+    check(!stepped("APP_BLOCK=1000", "APP_SIZES=8,16"), "no multiple");
+    check(!stepped("APP_BLOCK=1024", "APP_SIZES=8,12"), "one of the list is none");
+    check(!stepped("APP_BLOCK=1024", "APP_SIZES=8,16,8"), "one of the list twice");
+}
+
 int main() {
     test_defaults();
+    test_steps();
+    test_formats();
+    test_variables();
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {

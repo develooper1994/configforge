@@ -37,6 +37,11 @@ GOOD = {
     "cells": [{"lib": "configforge", "format": "json", "doc": "mixed", "size_mib": 4, "mode": "parse"}],
 }
 
+WHOLE = [
+    {"lib": "configforge", "load_us": 23.0, "lookup_ns": 22.3, "peak_kib": 480, "bytes_added": 696320},
+    {"lib": "libconfig", "load_us": 15.0, "lookup_ns": 65.5, "peak_kib": 584, "bytes_added": 45056},
+]
+
 
 def validate(results):
     with tempfile.TemporaryDirectory() as tmp:
@@ -91,6 +96,26 @@ class ValidateTest(unittest.TestCase):
         cell = dict(GOOD["cells"][0], mode="lookup", accepted=False,
                     lookups=3, found=2)
         self.assertEqual(validate(changed(kind="full", cells=[cell])), 0)
+
+    def test_a_whole_row_has_its_five_members_and_numbers(self):
+        self.assertEqual(validate(changed(kind="full", whole=WHOLE)), 0)
+        self.assertEqual(validate(changed(kind="full", whole=[])), 0)
+        for fields in ({"load_us": None}, {"lookup_ns": float("nan")}, {"peak_kib": -1},
+                       {"bytes_added": "1"}, {"lib": "another"}, {"lib": 1}):
+            with self.subTest(fields=fields):
+                self.assertEqual(validate(changed(kind="full", whole=[dict(WHOLE[0], **fields)])), 1)
+        short = {k: v for k, v in WHOLE[0].items() if k != "load_us"}
+        for whole in ([short], {}, [1]):
+            self.assertEqual(validate(changed(kind="full", whole=whole)), 1)
+
+    def test_the_whole_table_says_where_configforge_is_behind(self):
+        table = "\n".join(page.whole_table({"whole": WHOLE}))
+        self.assertIn("behind the best other one in the load (libconfig), the code (libconfig).", table)
+        self.assertLess(table.index("| **ConfigForge** | 23.0 | 22.3 | 480 | 680.0 |"),
+                        table.index("| libconfig | 15.0 | 65.5 | 584 | 44.0 |"))
+        ahead = [dict(WHOLE[0], load_us=1, bytes_added=1), WHOLE[1]]
+        self.assertNotIn("behind", "\n".join(page.whole_table({"whole": ahead})))
+        self.assertEqual(page.whole_table(GOOD), [])
 
     def test_a_time_that_is_a_path_is_refused(self):
         self.assertEqual(validate(changed(committed_at="../../../etc/x")), 1)

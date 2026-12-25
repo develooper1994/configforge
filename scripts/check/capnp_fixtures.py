@@ -14,6 +14,8 @@ import re
 import subprocess
 import tempfile
 
+import codec_fixtures
+
 SCHEMA = """@0xbf5147cbbecf40c1;
 enum Level { info @0; warn @1; debug @2; }
 struct Point { x @0 :Float32; y @1 :Float32; }
@@ -145,6 +147,7 @@ def main():
             f.write(",\n".join(rows))
             f.write("};\n")
         f.write("/* clang-format on */\n\n#endif\n")
+    codec_fixtures.main()
 
 
 if __name__ == "__main__":

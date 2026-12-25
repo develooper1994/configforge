@@ -1,0 +1,150 @@
+{
+ "$defs": {
+  "Level": {
+   "enum": [
+    "debug",
+    "info"
+   ],
+   "title": "Level",
+   "type": "string"
+  },
+  "Peer": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "weight": {
+     "default": 2,
+     "multipleOf": 2,
+     "title": "Weight",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "Peer",
+   "type": "object"
+  },
+  "Server": {
+   "properties": {
+    "host": {
+     "default": "localhost",
+     "title": "Host",
+     "type": "string"
+    },
+    "port": {
+     "default": 8080,
+     "maximum": 65535,
+     "minimum": 1,
+     "title": "Port",
+     "type": "integer"
+    },
+    "tls": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Tls"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "title": "Server",
+   "type": "object"
+  },
+  "Tls": {
+   "properties": {
+    "cert": {
+     "title": "Cert",
+     "type": "string"
+    },
+    "key": {
+     "description": "The key",
+     "title": "Key",
+     "type": "string"
+    }
+   },
+   "required": [
+    "cert",
+    "key"
+   ],
+   "title": "Tls",
+   "type": "object"
+  }
+ },
+ "description": "The program's settings",
+ "properties": {
+  "server": {
+   "$ref": "#/$defs/Server"
+  },
+  "admin": {
+   "$ref": "#/$defs/Server",
+   "default": {
+    "host": "localhost",
+    "port": 9000,
+    "tls": null
+   },
+   "description": "For the operators"
+  },
+  "level": {
+   "$ref": "#/$defs/Level",
+   "default": "info"
+  },
+  "mode": {
+   "default": "a",
+   "enum": [
+    "a",
+    "b"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "one": {
+   "const": "x",
+   "default": "x",
+   "title": "One",
+   "type": "string"
+  },
+  "tags": {
+   "default": [],
+   "items": {
+    "type": "string"
+   },
+   "title": "Tags",
+   "type": "array",
+   "uniqueItems": true
+  },
+  "peers": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Peer"
+   },
+   "title": "Peers",
+   "type": "array"
+  },
+  "url": {
+   "anyOf": [
+    {
+     "format": "uri",
+     "minLength": 1,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Url"
+  }
+ },
+ "required": [
+  "server"
+ ],
+ "title": "Settings",
+ "type": "object"
+}

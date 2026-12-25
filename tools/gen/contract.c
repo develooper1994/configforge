@@ -175,9 +175,9 @@ int gen_check(int argc, char** argv) {
     /* Each file has a rank of its own, the later file one lower so that
        it still wins: a candidate holds its source's rank, and the report
        names the source by that rank, so two files at one rank would both
-       be named after the first (docs/plan/C-change-2.md, as
-       cf_builder_app_files does). The builder refuses a 17th source, so
-       the ranks run from CF_RANK_USER_FILE down to 5, above CF_RANK_CLI. */
+       be named after the first, as cf_builder_app_files has it. The builder refuses a
+       17th source, so the ranks run from CF_RANK_USER_FILE down to 5, above
+       CF_RANK_CLI. */
     rank = CF_RANK_USER_FILE;
     for (i = 0; i < argc; ++i) {
         const char* arg = argv[i];
@@ -326,11 +326,9 @@ static void c_flags(FILE* out, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "CF_REQUIRED"},
-                 {CF_SENSITIVE, "CF_SENSITIVE"},
-                 {CF_DEPRECATED, "CF_DEPRECATED"},
-                 {CF_TRANSIENT, "CF_TRANSIENT"},
-                 {CF_RESTART, "CF_RESTART"}};
+    } names[] = {{CF_REQUIRED, "CF_REQUIRED"},     {CF_SENSITIVE, "CF_SENSITIVE"},
+                 {CF_DEPRECATED, "CF_DEPRECATED"}, {CF_TRANSIENT, "CF_TRANSIENT"},
+                 {CF_RESTART, "CF_RESTART"},       {CF_UNIQUE, "CF_UNIQUE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -366,8 +364,8 @@ static void c_list_decl(FILE* out, const char* what, size_t i,
 /* The call that adds relation `i`, whose others c_list_decl declared. */
 static void c_relation(FILE* out, const cf_rel* r, size_t i) {
     static const char* const kind[] = {"CF_REL_REQUIRES", "CF_REL_AT_LEAST",
-                                       "CF_REL_ONE_OF", "CF_REL_IF_EQUALS",
-                                       "CF_REL_MATCHES"};
+                                       "CF_REL_ONE_OF",   "CF_REL_IF_EQUALS",
+                                       "CF_REL_MATCHES",  "CF_REL_AT_MOST_ONE"};
 
     fprintf(out, "\n    ok = ok && cf_builder_relation(b, %s, ",
             kind[(int)r->kind - (int)CF_REL_REQUIRES]);
@@ -483,13 +481,16 @@ static void gen_unit_comment(FILE* out, const cf_unit* unit, const char* start,
 }
 
 /* A definition's key for the compiler's check, whose rule is a key's: with an
-   index where a member of a list's tables has its `*`. */
+   index where a member of a list's tables has its `*`, and a name for a
+   `<name>`. */
 static void c_checked_key(FILE* out, const char* key) {
     char   checked[CF_KEY_MAX];
     size_t i;
 
     for (i = 0; key[i] != '\0' && i + 1u < sizeof checked; ++i) {
-        checked[i] = (char)((key[i] == '*') ? '0' : key[i]);
+        const cf_bool angle = (key[i] == '<' || key[i] == '>') ? CF_TRUE : CF_FALSE;
+
+        checked[i] = (char)((key[i] == '*') ? '0' : (angle ? 'x' : key[i]));
     }
     checked[i] = '\0';
     c_text(out, checked);
@@ -528,6 +529,11 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
         c_i64(out, d->imax);
         fputs(";\n", out);
     }
+    if (d->step != 0) {
+        fputs("    d.step = ", out);
+        c_i64(out, d->step);
+        fputs(";\n", out);
+    }
     if (d->unit == cf_unit_duration_get()) {
         fputs("    d.unit = cf_unit_duration_get();\n", out);
     } else if (d->unit == cf_unit_size_get()) {
@@ -550,6 +556,10 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     }
     if (d->max_len != 0) {
         fprintf(out, "    d.max_len = (size_t)%luu;\n", (unsigned long)d->max_len);
+    }
+    if (d->format != CF_FORMAT_NONE) {
+        fprintf(out, "    d.format = (cf_text_format)%d; /* %s */\n", (int)d->format,
+                cfi_text_format_name(d->format));
     }
     if (d->allowed != NULL) {
         fprintf(out, "    d.allowed = allowed_%lu;\n", (unsigned long)i);
@@ -704,9 +714,10 @@ static void c_comment_name(FILE* out, const char* path) {
    every line of it and ends it as a bool (`cxx`), the one line that
    differs. */
 static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
-    size_t        n = cf_defset_count(ds);
-    size_t        i;
-    const cf_rel* r;
+    size_t             n = cf_defset_count(ds);
+    size_t             i;
+    const cf_rel*      r;
+    const cf_env_name* own;
 
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
@@ -742,6 +753,13 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
     for (i = 0; i < ds->open_count; ++i) {
         fputs("    ok = ok && cf_builder_open(b, ", out);
         c_text(out, ds->open_prefixes[i]);
+        fputs(");\n", out);
+    }
+    for (own = ds->env_names; own != NULL; own = own->next) {
+        fputs("\n    ok = ok && cf_builder_env_name(b, ", out);
+        c_text(out, own->key);
+        fputs(", ", out);
+        c_text(out, own->name);
         fputs(");\n", out);
     }
     i = 0;
@@ -1012,8 +1030,9 @@ static cf_bool gen_reserved(const gen_lang* lang, const char* word) {
 }
 
 /* A key's identifier: its text with '.' and '-' as '_'; `k_` before a
-   digit; `_` after a word the language reserves; in Python, `k` before a
-   name that begins and ends with "__". */
+   digit, and in Rust before a `_` alone, which is no name there; `_` after a word
+   the language reserves; in Python, `k` before a name that begins and ends with
+   "__". */
 static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) {
     size_t i;
     size_t o = 0;
@@ -1021,6 +1040,10 @@ static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) 
     if (n > 0 && cf_is_digit((unsigned char)s[0])) {
         dst[o++] = 'k';
         dst[o++] = '_';
+    } else if (n == 1u && s[0] == '_' && strcmp(lang->name, "rust") == 0) {
+        dst[o++] = 'k';
+    } else {
+        /* a letter, or an underscore with more behind it */
     }
     for (i = 0; i < n; ++i) {
         dst[o] = s[i];
@@ -1046,9 +1069,10 @@ static void gen_append(char* dst, const char* tail) {
     memcpy(dst + strlen(dst), tail, strlen(tail) + 1);
 }
 
-/* A struct's name: a key's top segment in CamelCase, '-' and '_' taken as
-   breaks; `K` before what is empty or starts with a digit, `Table` after
-   one equal to the top struct's name (`top`), `_` after a reserved word. */
+/* A struct's name: a key's top segment, or a list's whole key, in CamelCase,
+   '-', '_', '.' and '*' taken as breaks; `K` before what is empty or starts with a
+   digit, `Table` after one equal to the top struct's name (`top`), `_` after a reserved
+   word. */
 static void gen_struct_name(char* dst, const char* s, size_t n, const char* top,
                             const gen_lang* lang) {
     size_t  i;
@@ -1056,7 +1080,7 @@ static void gen_struct_name(char* dst, const char* s, size_t n, const char* top,
     cf_bool up = CF_TRUE;
 
     for (i = 0; i < n; ++i) {
-        if (s[i] == '-' || s[i] == '_') {
+        if (s[i] == '-' || s[i] == '_' || s[i] == '.' || s[i] == '*') {
             up = CF_TRUE;
         } else {
             dst[o] = s[i];
@@ -1092,13 +1116,245 @@ typedef struct cx_table {
 
 #define CX_TOP ((size_t)-1)
 
+/* A list of tables: a struct, and a field of what it is in. */
+typedef struct cx_list {
+    const char* key; /* its key, the first n characters of this */
+    size_t      n;
+    size_t      at;    /* the place of the first key under it */
+    size_t      owner; /* the list whose tables it is in, or CX_TOP */
+    size_t      table; /* the struct it is in where that is none, or CX_TOP */
+    size_t      first; /* its tables' own keys, by `next`, or CX_TOP */
+    size_t      last;
+    size_t      inner;   /* the first list in its tables, or CX_TOP */
+    size_t      inmost;  /* the latest one */
+    size_t      sibling; /* the next list of its owner, or CX_TOP */
+    char        field[GEN_NAME_MAX];
+    char        type[GEN_NAME_MAX];
+} cx_list;
+
+/* ------------------------------------------------------------------ *
+ * The tables of lists, as Rust and Python have them (D-278)
+ *
+ * Both bindings read a field of such a table by the field's own name, so a
+ * table in one is a struct of its own and not a longer name, and a member
+ * whose name is no identifier is a comment.
+ * ------------------------------------------------------------------ */
+
+typedef enum gt_kind { GT_VALUE = 0, GT_TABLE, GT_LIST } gt_kind;
+
+typedef struct gt_node {
+    const char*   key;    /* the first n characters of this */
+    size_t        n;      /* a list's key ends before its ".*" */
+    size_t        seg;    /* where its own name begins: its last segment */
+    const cf_def* def;    /* a value's, or a list of values' */
+    size_t        at;     /* the place of the first key under it */
+    size_t        parent; /* CX_TOP for a list in no other */
+    size_t        first;  /* what it has, by `next` */
+    size_t        last;
+    size_t        next;
+    gt_kind       kind;
+    cf_bool       named; /* a field can have its name */
+    cf_bool       needs; /* it has a member without a default */
+    char          field[GEN_NAME_MAX];
+    char          type[GEN_NAME_MAX];
+} gt_node;
+
+typedef struct gt_tree {
+    gt_node* nodes; /* each after the one it is in */
+    size_t   n;
+} gt_tree;
+
+/* A word that is a field's name in Rust as r#word, or none at all. */
+static cf_bool gt_rs_raw(const char* word) {
+    return strcmp(word, "crate") != 0 && strcmp(word, "self") != 0 &&
+           strcmp(word, "super") != 0;
+}
+
+/* The field of the segment s[0, n), if it is an identifier of the language. */
+static cf_bool gt_field(char* dst, const char* s, size_t n, const gen_lang* lang) {
+    cf_bool rust = (strcmp(lang->name, "rust") == 0) ? CF_TRUE : CF_FALSE;
+
+    gen_ident(dst, s, n, lang);
+    if (strlen(dst) == n && memcmp(dst, s, n) == 0) {
+        return CF_TRUE;
+    }
+    if (rust && strlen(dst) == n + 1u && memcmp(dst, s, n) == 0) { /* reserved */
+        dst[n] = '\0';
+        if (strcmp(dst, "contract") == 0) { /* by the module, for a function */
+            return CF_TRUE;
+        }
+        if (gt_rs_raw(dst)) {
+            memmove(dst + 2, dst, n + 1u);
+            dst[0] = 'r';
+            dst[1] = '#';
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* A struct's name; in Rust, not one that the module or settings! reads. */
+static void gt_type(char* dst, const char* key, size_t n, const char* top,
+                    const gen_lang* lang) {
+    static const char* const read[] = {"Box",  "Builder", "Err",    "Key",
+                                       "None", "Ok",      "Option", "Result",
+                                       "Some", "String",  "Vec"};
+
+    gen_struct_name(dst, key, n, top, lang);
+    if (strcmp(lang->name, "rust") == 0) {
+        size_t i;
+
+        for (i = 0; i < sizeof read / sizeof read[0]; ++i) {
+            if (strcmp(dst, read[i]) == 0) {
+                gen_append(dst, "Table");
+                break;
+            }
+        }
+    }
+}
+
+/* What is in `parent` under this key: a table or a list that is there already,
+   or a new node. */
+static size_t gt_add(gt_tree* t, size_t parent, gt_kind kind, const cf_def* def,
+                     size_t n, size_t seg, size_t at, const char* top,
+                     const gen_lang* lang) {
+    size_t   i;
+    gt_node* k;
+
+    for (i = t->n; kind != GT_VALUE && i > 0u; --i) { /* most often the latest */
+        k = &t->nodes[i - 1u];
+        if (k->kind == kind && k->n == n && k->parent == parent &&
+            memcmp(k->key, def->key, n) == 0) {
+            return i - 1u;
+        }
+    }
+    i         = t->n++;
+    k         = &t->nodes[i];
+    k->key    = def->key;
+    k->n      = n;
+    k->seg    = seg;
+    k->def    = (kind == GT_VALUE) ? def : NULL;
+    k->at     = at;
+    k->parent = parent;
+    k->first  = CX_TOP;
+    k->last   = CX_TOP;
+    k->next   = CX_TOP;
+    k->kind   = kind;
+    k->named  = gt_field(k->field, def->key + seg, n - seg, lang);
+    if (kind != GT_VALUE) {
+        gt_type(k->type, def->key, n, top, lang);
+    }
+    if (parent != CX_TOP) {
+        gt_node* p = &t->nodes[parent];
+
+        for (at = p->first; at != CX_TOP; at = t->nodes[at].next) {
+            /* `b` and `b.c`: one name, which the first of them has. */
+            const gt_node* o = &t->nodes[at];
+            if ((o->kind != GT_VALUE || kind != GT_VALUE) && o->n == n &&
+                memcmp(o->key + seg, def->key + seg, n - seg) == 0) {
+                k->named = CF_FALSE;
+                break;
+            }
+        }
+        if (p->first == CX_TOP) {
+            p->first = i;
+        } else {
+            t->nodes[p->last].next = i;
+        }
+        p->last = i;
+    }
+    return i;
+}
+
+/* The nodes of one key in a list's tables; the place of the outermost list, whose
+   field is named by its key from `own` on. */
+static size_t gt_key(gt_tree* t, const cf_def* def, size_t own, size_t at,
+                     const char* top, const gen_lang* lang) {
+    const char* key  = def->key;
+    const char* p    = strchr(key, '*');
+    size_t      seg  = (size_t)(p - key) + 2u;
+    size_t      root = gt_add(t, CX_TOP, GT_LIST, def, seg - 3u, own, at, top, lang);
+    size_t      in   = root;
+
+    for (p = strchr(key + seg, '.'); p != NULL; p = strchr(key + seg, '.')) {
+        size_t n = (size_t)(p - key);
+        if (p[1] == '*') {
+            in  = gt_add(t, in, GT_LIST, def, n, seg, at, top, lang);
+            seg = n + 3u;
+        } else {
+            in  = gt_add(t, in, GT_TABLE, def, n, seg, at, top, lang);
+            seg = n + 1u;
+        }
+    }
+    (void)gt_add(t, in, GT_VALUE, def, strlen(key), seg, at, top, lang);
+    return root;
+}
+
+/* A member that the binding does not read without a value: none is its default,
+   and the contract has one in every table. */
+static cf_bool gt_required(const cf_def* d) {
+    return ((d->flags & CF_REQUIRED) != 0u && !d->has_default) ? CF_TRUE : CF_FALSE;
+}
+
+/* What the tables need, once all keys are there: what is in one, and in a table
+   in it, but not in a list, which may be empty. */
+static void gt_needs(gt_tree* t) {
+    size_t i;
+
+    for (i = t->n; i > 0u; --i) {
+        const gt_node* k = &t->nodes[i - 1u];
+        if (k->parent != CX_TOP && k->named &&
+            ((k->kind == GT_VALUE && k->def->list_mode == CF_LIST_NONE &&
+              gt_required(k->def)) ||
+             (k->kind == GT_TABLE && k->needs))) {
+            t->nodes[k->parent].needs = CF_TRUE;
+        }
+    }
+}
+
+/* Room for all that the definitions can make; CF_FALSE when there is none. */
+static cf_bool gt_start(gt_tree* t, const cf_defset* ds) {
+    size_t room = 1;
+    size_t i;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const char* p = strchr(cf_defset_at(ds, i)->key, '*');
+        if (p != NULL) {
+            room += 2u; /* the outermost list, and the value */
+            for (; *p != '\0'; ++p) {
+                room += (*p == '.') ? 1u : 0u;
+            }
+        }
+    }
+    t->n     = 0;
+    t->nodes = (gt_node*)calloc(room, sizeof(gt_node));
+    return (t->nodes != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+/* A node's key, for what is said of it. */
+static void gt_said(const gt_node* g, char* out) {
+    memcpy(out, g->key, g->n);
+    out[g->n] = '\0';
+}
+
+/* `# srv.up.*.max-conn: ...`, for what has no field. */
+static void gt_comment(FILE* out, const char* mark, const char* key, size_t n) {
+    fprintf(out, "    %s ", mark);
+    fwrite(key, 1, n, out);
+    fputs(": its name is no field's; read it by its key\n", out);
+}
+
 typedef struct cx_key {
     const cf_def* def;
     const char*   rest;  /* the key past its top segment: the field's text */
     size_t        table; /* the struct it is in, or CX_TOP */
     size_t        next;  /* the next key of its struct, or CX_TOP */
-    int           skip;  /* 0 a field, 1 a list, 2 a type C++ does not read,
-                            3 a member of a list's tables */
+    size_t        in;    /* the next key of its list's tables, or CX_TOP */
+    size_t        list;  /* the list whose tables it is in, or CX_TOP */
+    size_t        outer; /* the outermost of those */
+    int           skip;  /* 0 a value, 1 a list of values, 2 a type C++ does
+                            not read, 3 either one in a list's tables, 4 a
+                            list that no field can name */
     char full[GEN_NAME_MAX];
     char field[GEN_NAME_MAX];
 } cx_key;
@@ -1108,8 +1364,12 @@ typedef struct cx_model {
     const char*     top; /* the top struct's name, which no other struct takes */
     cx_key*         keys;
     cx_table*       tables;
+    cx_list*        lists;
     size_t          n;
     size_t          tables_n;
+    size_t          lists_n;
+    size_t          lists_max;
+    gt_tree         tree; /* Python's lists of tables, in place of `lists` */
 } cx_model;
 
 static const char* cx_type(cf_type t) {
@@ -1128,6 +1388,21 @@ static const char* cx_type(cf_type t) {
     }
 }
 
+/* Whether a key is under a name that the user picks, "server.<name>.host": a
+   program reads it by its key, and no struct has it (Y-69). */
+static cf_bool gen_named(const char* key) {
+    return (strchr(key, '<') != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+/* What is said of a key without a field: why it has none. */
+static void gen_unread(FILE* out, const char* key, const char* lang) {
+    if (gen_named(key)) {
+        fprintf(out, "%s: under a name that the user picks, read by its key", key);
+    } else {
+        fprintf(out, "%s: a type %s does not read", key, lang);
+    }
+}
+
 /* The struct under a key's top segment, made at its first key. */
 static size_t cx_table_of(cx_model* m, const char* key, size_t top_n, size_t index) {
     const size_t t  = m->tables_n++;
@@ -1141,6 +1416,126 @@ static size_t cx_table_of(cx_model* m, const char* key, size_t top_n, size_t ind
     gen_ident(tb->member, key, top_n, m->lang);
     gen_struct_name(tb->type, key, top_n, m->top, m->lang);
     return t;
+}
+
+/* The dot after the top segment, or NULL for a field of the top struct: a key
+   of one segment, and a list there with what is in it. */
+static const char* cx_dot(const char* key) {
+    const char* dot = strchr(key, '.');
+
+    return (dot != NULL && dot[1] != '*') ? dot : NULL;
+}
+
+/* The list key[0, n), whose first key has the place `index`, in the tables of
+   `owner` or, where that is CX_TOP, in the struct `table`. */
+static size_t cx_list_of(cx_model* m, const char* key, size_t n, size_t owner,
+                         size_t table, size_t index) {
+    size_t      l;
+    cx_list*    li;
+    const char* own = key;
+
+    for (l = m->lists_n; l > 0u; --l) { /* most often the latest */
+        li = &m->lists[l - 1u];
+        if (li->n == n && memcmp(li->key, key, n) == 0) {
+            return l - 1u;
+        }
+    }
+    if (m->lists_n == m->lists_max) {
+        return CX_TOP; /* never: there is one for each '*' of a key */
+    }
+    l           = m->lists_n++;
+    li          = &m->lists[l];
+    li->key     = key;
+    li->n       = n;
+    li->at      = index;
+    li->owner   = owner;
+    li->table   = table;
+    li->first   = CX_TOP;
+    li->inner   = CX_TOP;
+    li->sibling = CX_TOP;
+    if (owner != CX_TOP) {
+        cx_list* o = &m->lists[owner];
+
+        own += o->n + 3u; /* past ".*." */
+        if (o->inner == CX_TOP) {
+            o->inner = l;
+        } else {
+            m->lists[o->inmost].sibling = l;
+        }
+        o->inmost = l;
+    } else if (table != CX_TOP) {
+        own = cx_dot(key) + 1;
+    } else {
+        /* its key is its field's */
+    }
+    gen_ident(li->field, own, n - (size_t)(own - key), m->lang);
+    gen_struct_name(li->type, key, n, m->top, m->lang);
+    return l;
+}
+
+/* The same in Python, whose binding reads a list by the name of its field, in the
+   class of its section: a list that no field can name is a comment. */
+static void cx_in_tree(cx_model* m, size_t i) {
+    cx_key*     k   = &m->keys[i];
+    const char* key = k->def->key;
+    cf_bool     in  = CF_TRUE;
+
+    if (k->table != CX_TOP) {
+        const cx_table* tb = &m->tables[k->table];
+        in                 = (strlen(tb->member) == tb->top_n &&
+                              memcmp(tb->member, tb->top, tb->top_n) == 0)
+                                 ? CF_TRUE
+                                 : CF_FALSE;
+    }
+    if (strchr(key, '*') != NULL) {
+        k->outer =
+            gt_key(&m->tree, k->def, (size_t)(k->rest - key), i, m->top, m->lang);
+        if (!in) {
+            m->tree.nodes[k->outer].named = CF_FALSE;
+        }
+        k->skip = 3;
+    } else if (k->def->list_mode != CF_LIST_NONE) {
+        char field[GEN_NAME_MAX];
+
+        k->skip = (in && gt_field(field, k->rest, strlen(k->rest), m->lang)) ? 1 : 4;
+    } else {
+        k->skip = 0;
+    }
+}
+
+/* The lists that the key at `i` is in the tables of, and its place there. */
+static void cx_in_lists(cx_model* m, size_t i) {
+    cx_key*     k   = &m->keys[i];
+    const char* key = k->def->key;
+    const char* p;
+
+    k->list  = CX_TOP;
+    k->outer = CX_TOP;
+    if (gen_named(key)) {
+        return;
+    }
+    if (strcmp(m->lang->name, "python") == 0) {
+        cx_in_tree(m, i);
+        return;
+    }
+    for (p = strchr(key, '*'); p != NULL; p = strchr(p + 1, '*')) {
+        k->list = cx_list_of(m, key, (size_t)(p - key) - 1u, k->list, k->table, i);
+        if (k->outer == CX_TOP) {
+            k->outer = k->list;
+        }
+    }
+    if (k->list != CX_TOP) {
+        cx_list* li = &m->lists[k->list];
+
+        k->rest = key + li->n + 3u;
+        k->in   = CX_TOP;
+        if (li->first == CX_TOP) {
+            li->first = i;
+        } else {
+            m->keys[li->last].in = i;
+        }
+        li->last = i;
+    }
 }
 
 /* A key of two segments or more: its top segment and its place. */
@@ -1173,7 +1568,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
     }
     for (i = 0; i < m->n; ++i) {
         const char* key  = cf_defset_at(ds, i)->key;
-        const char* dot  = strchr(key, '.');
+        const char* dot  = cx_dot(key);
         m->keys[i].table = CX_TOP;
         if (dot != NULL) {
             under[n].key   = key;
@@ -1196,7 +1591,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
     for (i = 0; i < m->n; ++i) {
         cx_key*     k   = &m->keys[i];
         const char* key = (k->def = cf_defset_at(ds, i))->key;
-        const char* dot = strchr(key, '.');
+        const char* dot = cx_dot(key);
 
         k->next = CX_TOP;
         if (dot != NULL) {
@@ -1209,13 +1604,17 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
             }
         }
         k->rest = (dot != NULL) ? dot + 1 : key;
+        cx_in_lists(m, i);
         gen_ident(k->full, key, strlen(key), m->lang);
         gen_ident(k->field, k->rest, strlen(k->rest), m->lang);
-        k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1
-                  : (strchr(key, '*') != NULL)        ? 3
-                                                      : 0;
-        if (k->skip == 0 && cx_type(k->def->type) == NULL) {
+        if (cx_type(k->def->type) == NULL || gen_named(key)) {
             k->skip = 2;
+        } else if (strcmp(m->lang->name, "python") == 0) {
+            /* cx_in_tree() has said it */
+        } else if (k->list != CX_TOP) {
+            k->skip = 3;
+        } else {
+            k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1 : 0;
         }
     }
     return CF_TRUE;
@@ -1271,101 +1670,128 @@ static cf_bool gen_first_pair(gen_name* names, size_t n, size_t* first,
     return found;
 }
 
-/* The structs' names and members, against each other and against the
-   top struct's fields. */
-static int cx_distinct_tables(const cx_model* m, gen_name* names) {
-    size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
-    const char* shared = NULL;
+/* What the thing at `index` is called among `names`. */
+static const char* gen_name_of(const gen_name* names, size_t n, size_t index) {
+    size_t i;
 
-    for (i = 0; i < m->tables_n; ++i) {
-        names[i].name  = m->tables[i].member;
-        names[i].group = 0;
-        names[i].index = i;
-    }
-    if (gen_first_pair(names, m->tables_n, &first, &second)) {
-        shared = m->tables[first].member;
-    }
-    for (i = 0; i < m->tables_n; ++i) {
-        names[i].name  = m->tables[i].type;
-        names[i].group = 0;
-        names[i].index = i;
-    }
-    if (gen_first_pair(names, m->tables_n, &first, &second)) {
-        shared = m->tables[first].type;
-    }
-    /* The top struct's fields, to look each member up among them. */
-    for (i = 0; i < m->n; ++i) {
-        if (m->keys[i].table == CX_TOP && m->keys[i].skip == 0) {
-            names[n].name  = m->keys[i].field;
-            names[n].group = 0;
-            names[n].index = i;
-            ++n;
+    for (i = 0; i < n; ++i) {
+        if (names[i].index == index) {
+            return names[i].name;
         }
     }
-    qsort(names, n, sizeof *names, gen_name_cmp);
-    for (i = 0; i < m->tables_n && i < first; ++i) {
-        size_t lo = 0, hi = n;
-        while (lo < hi) {
-            const size_t mid = lo + (hi - lo) / 2;
-            if (strcmp(names[mid].name, m->tables[i].member) < 0) {
-                lo = mid + 1;
-            } else {
-                hi = mid;
-            }
-        }
-        if (lo < n && strcmp(names[lo].name, m->tables[i].member) == 0) {
-            return cx_clash(m, m->keys[names[lo].index].def->key,
-                            m->tables[i].first_key, m->tables[i].member);
-        }
-    }
-    if (shared != NULL) {
-        return cx_clash(m, m->tables[first].first_key, m->tables[second].first_key,
-                        shared);
-    }
-    return 0;
+    return "";
 }
 
-/* Two keys of one identifier are refused, whole or as fields of one
-   struct. */
+/* The things that have names: the keys, then the lists of tables, then the
+   structs of the top segments, then Python's nodes. What the thing at `index` is called
+   in what is said of it. */
+static void cx_said(const cx_model* m, size_t index, char* out) {
+    if (index < m->n) {
+        (void)cf_fmt(out, CF_KEY_MAX, "%s", m->keys[index].def->key);
+    } else if (index < m->n + m->lists_n) {
+        const cx_list* li = &m->lists[index - m->n];
+
+        memcpy(out, li->key, li->n);
+        out[li->n] = '\0';
+    } else if (index < m->n + m->lists_n + m->tables_n) {
+        (void)cf_fmt(out, CF_KEY_MAX, "%s",
+                     m->tables[index - m->n - m->lists_n].first_key);
+    } else {
+        gt_said(&m->tree.nodes[index - m->n - m->lists_n - m->tables_n], out);
+    }
+}
+
+static void cx_name(gen_name* names, size_t* n, const char* name, size_t group,
+                    size_t index) {
+    names[*n].name  = name;
+    names[*n].group = group;
+    names[*n].index = index;
+    ++*n;
+}
+
+/* Every field, in the struct that has it: the top one's group is CX_TOP, that of
+   a top segment's its place, that of a list's tables m->n and its place. */
+static size_t cx_fields(const cx_model* m, gen_name* names) {
+    size_t n = 0;
+    size_t i;
+
+    for (i = 0; i < m->n; ++i) {
+        const cx_key* k = &m->keys[i];
+        if (k->skip != 2 && k->skip != 4 && (k->skip != 3 || k->list != CX_TOP)) {
+            cx_name(names, &n, k->field,
+                    (k->list != CX_TOP) ? m->n + k->list : k->table, i);
+        }
+    }
+    for (i = 0; i < m->lists_n; ++i) {
+        const cx_list* li = &m->lists[i];
+        cx_name(names, &n, li->field,
+                (li->owner != CX_TOP) ? m->n + li->owner : li->table, m->n + i);
+    }
+    for (i = 0; i < m->tables_n; ++i) {
+        cx_name(names, &n, m->tables[i].member, CX_TOP, m->n + m->lists_n + i);
+    }
+    for (i = 0; i < m->tree.n; ++i) {
+        const gt_node* g = &m->tree.nodes[i];
+        if (g->parent == CX_TOP && g->named) { /* the others have their own names */
+            cx_name(names, &n, g->field, m->keys[g->at].table,
+                    m->n + m->lists_n + m->tables_n + i);
+        }
+    }
+    return n;
+}
+
+/* Two things of one identifier are refused: keys written whole, fields of one
+   struct, and structs. */
 static int cx_distinct(const cx_model* m) {
-    size_t      first = (size_t)-1, second = (size_t)-1, n, i;
-    const char* shared = NULL;
-    gen_name*   names  = (gen_name*)calloc(m->n > 0 ? m->n : 1, sizeof *names);
-    int         rc;
+    size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
+    const char* name  = NULL;
+    size_t      room  = m->n + m->lists_n + m->tables_n + m->tree.n;
+    gen_name*   names = (gen_name*)calloc(room + 1u, sizeof *names);
 
     if (names == NULL) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
-    n = 0;
     for (i = 0; i < m->n; ++i) {
         if (m->keys[i].skip == 0) {
-            names[n].name  = m->keys[i].full;
-            names[n].group = 0;
-            names[n].index = i;
-            ++n;
+            cx_name(names, &n, m->keys[i].full, 0, i);
         }
     }
     if (gen_first_pair(names, n, &first, &second)) {
-        shared = m->keys[first].full;
+        name = gen_name_of(names, n, first);
+    }
+    n = cx_fields(m, names);
+    if (gen_first_pair(names, n, &first, &second)) {
+        name = gen_name_of(names, n, first);
     }
     n = 0;
-    for (i = 0; i < m->n; ++i) {
-        if (m->keys[i].skip == 0) {
-            names[n].name  = m->keys[i].field;
-            names[n].group = m->keys[i].table;
-            names[n].index = i;
-            ++n;
+    for (i = 0; i < m->lists_n; ++i) {
+        cx_name(names, &n, m->lists[i].type, 0, m->n + i);
+    }
+    for (i = 0; i < m->tables_n; ++i) {
+        cx_name(names, &n, m->tables[i].type, 0, m->n + m->lists_n + i);
+    }
+    for (i = 0; i < m->tree.n; ++i) {
+        if (m->tree.nodes[i].kind != GT_VALUE) {
+            cx_name(names, &n, m->tree.nodes[i].type, 0,
+                    m->n + m->lists_n + m->tables_n + i);
         }
     }
     if (gen_first_pair(names, n, &first, &second)) {
-        shared = m->keys[first].field;
+        name = gen_name_of(names, n, first);
     }
-    rc = shared != NULL
-             ? cx_clash(m, m->keys[first].def->key, m->keys[second].def->key, shared)
-             : cx_distinct_tables(m, names);
     free(names);
-    return rc;
+    if (name != NULL) {
+        char a[CF_KEY_MAX];
+        char b[CF_KEY_MAX];
+        char shared[GEN_NAME_MAX];
+
+        (void)cf_fmt(shared, sizeof shared, "%s", name);
+        cx_said(m, first, a);
+        cx_said(m, second, b);
+        return cx_clash(m, a, b, shared);
+    }
+    return 0;
 }
 
 /* A key's default, or its type's zero, as a C++ expression. */
@@ -1413,21 +1839,25 @@ static void cx_upper(FILE* out, const char* name) {
 
 /* A key's line in its struct, or what it says where its field would be. */
 static void cx_member(FILE* out, const cx_key* k) {
-    if (k->skip == 1) {
-        const char* key = k->def->key;
-        fprintf(out,
-                "    /* %s: a list; its elements are %s.0, %s.1, ... and %s.count */\n",
-                k->rest, key, key, key);
-    } else if (k->skip == 3) {
-        fprintf(out, "    /* %s: in each table of a list, whose number is the * */\n",
-                k->rest);
-    } else if (k->skip == 2) {
-        fprintf(out, "    /* %s: a type C++ does not read */\n", k->rest);
-    } else {
-        fprintf(out, "    %s %s;", cx_type(k->def->type), k->field);
-        gen_unit_comment(out, k->def->unit, " /* ", " */");
-        fputc('\n', out);
+    const char* type = cx_type(k->def->type);
+
+    if (k->skip == 2) {
+        fputs("    /* ", out);
+        gen_unread(out, k->rest, "C++");
+        fputs(" */\n", out);
+        return;
     }
+    if (k->def->list_mode != CF_LIST_NONE) {
+        fprintf(out, "    std::vector<%s> %s;", type, k->field);
+    } else {
+        fprintf(out, "    %s %s;", type, k->field);
+    }
+    gen_unit_comment(out, k->def->unit, " /* ", " */");
+    fputc('\n', out);
+}
+
+static void cx_list_member(FILE* out, const cx_list* li) {
+    fprintf(out, "    std::vector<%s> %s;\n", li->type, li->field);
 }
 
 static void cx_keys(FILE* out, const cx_model* m) {
@@ -1452,14 +1882,70 @@ static void cx_keys(FILE* out, const cx_model* m) {
     fputs("} /* namespace keys */\n\n", out);
 }
 
-static void cx_structs(FILE* out, const cx_model* m) {
-    size_t t;
-    size_t i;
+/* What a list's tables have, in the order the keys come: the next key at *k, or
+   the next list at *l, whichever the schema has first. CX_TOP twice: no more. */
+typedef struct cx_walk {
+    size_t k;
+    size_t l;
+} cx_walk;
 
+/* The next one into *key or *list, the other CX_TOP; CF_FALSE at the end. */
+static cf_bool cx_next(const cx_model* m, cx_walk* w, size_t* key, size_t* list) {
+    *key  = CX_TOP;
+    *list = CX_TOP;
+    if (w->k != CX_TOP && (w->l == CX_TOP || w->k < m->lists[w->l].at)) {
+        *key = w->k;
+        w->k = m->keys[w->k].in;
+    } else if (w->l != CX_TOP) {
+        *list = w->l;
+        w->l  = m->lists[w->l].sibling;
+    } else {
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+/* A field of the top struct or of a top segment's: the key at `i`, or the list
+   of tables whose first key it is. */
+static void cx_field(FILE* out, const cx_model* m, size_t i) {
+    const cx_key* k = &m->keys[i];
+
+    if (k->outer == CX_TOP) {
+        cx_member(out, k);
+    } else if (m->lists[k->outer].at == i) {
+        cx_list_member(out, &m->lists[k->outer]);
+    } else {
+        /* its list is there */
+    }
+}
+
+static void cx_structs(FILE* out, const cx_model* m) {
+    size_t  t;
+    size_t  i;
+    size_t  l;
+    cx_walk w;
+
+    for (t = m->lists_n; t > 0u; --t) { /* a list in a list's tables is after it */
+        const cx_list* li = &m->lists[t - 1u];
+
+        fputs("/* A table of \"", out);
+        fwrite(li->key, 1, li->n, out);
+        fprintf(out, "\". */\nstruct %s {\n", li->type);
+        w.k = li->first;
+        w.l = li->inner;
+        while (cx_next(m, &w, &i, &l)) {
+            if (i != CX_TOP) {
+                cx_member(out, &m->keys[i]);
+            } else {
+                cx_list_member(out, &m->lists[l]);
+            }
+        }
+        fputs("};\n\n", out);
+    }
     for (t = 0; t < m->tables_n; ++t) {
         fprintf(out, "struct %s {\n", m->tables[t].type);
         for (i = m->tables[t].first; i != CX_TOP; i = m->keys[i].next) {
-            cx_member(out, &m->keys[i]);
+            cx_field(out, m, i);
         }
         fputs("};\n\n", out);
     }
@@ -1467,13 +1953,24 @@ static void cx_structs(FILE* out, const cx_model* m) {
     for (i = 0; i < m->n; ++i) {
         const cx_key* k = &m->keys[i];
         if (k->table == CX_TOP) {
-            cx_member(out, k);
+            cx_field(out, m, i);
         } else if (m->tables[k->table].first == i) {
             fprintf(out, "    %s %s;\n", m->tables[k->table].type,
                     m->tables[k->table].member);
         }
     }
     fputs("};\n\n", out);
+}
+
+static cf_bool cx_has_lists(const cx_model* m) {
+    size_t i;
+
+    for (i = 0; i < m->n; ++i) {
+        if (m->keys[i].skip == 1 || m->keys[i].skip == 3) {
+            return CF_TRUE;
+        }
+    }
+    return (m->lists_n > 0u) ? CF_TRUE : CF_FALSE;
 }
 
 static void cx_bind(FILE* out, const cx_model* m) {
@@ -1483,9 +1980,13 @@ static void cx_bind(FILE* out, const cx_model* m) {
     fputs("/* The fields of Settings, each from its key:\n"
           "       cf::Binding<N::Settings> b;\n"
           "       N::bind(b);\n"
-          "       N::Settings s = b.read(cfg); */\n"
-          "inline void bind(cf::Binding<Settings>& b) {\n",
+          "       N::Settings s = b.read(cfg);",
           out);
+    if (cx_has_lists(m)) {
+        fputs("\n   A list is no field of a Binding: read(), below, has them all.",
+              out);
+    }
+    fputs(" */\ninline void bind(cf::Binding<Settings>& b) {\n", out);
     for (i = 0; i < m->n; ++i) {
         const cx_key* k = &m->keys[i];
         if (k->skip != 0) {
@@ -1509,6 +2010,129 @@ static void cx_bind(FILE* out, const cx_model* m) {
     fputs("}\n\n", out);
 }
 
+/* What reads a list: a function for a value of each type that a list has, one for
+   the elements of any, and one for each struct of a list's tables. */
+static void cx_read_lists(FILE* out, const cx_model* m) {
+    static const cf_type types[] = {CF_TYPE_BOOL, CF_TYPE_INT, CF_TYPE_REAL,
+                                    CF_TYPE_TEXT};
+    size_t               t;
+    size_t               i;
+    size_t               l;
+    cx_walk              w;
+
+    fputs("/* What read() reads the lists with. */\n"
+          "inline std::string element(const std::string& list, size_t i) {\n"
+          "    std::string key(cf_array_key(0, 0, list.c_str(), i) + 1u, '\\0');\n"
+          "    key.resize(cf_array_key(&key[0], key.size(), list.c_str(), i));\n"
+          "    return key;\n"
+          "}\n\n",
+          out);
+    for (t = 0; t < sizeof types / sizeof types[0]; ++t) {
+        for (i = 0; i < m->n; ++i) {
+            if (m->keys[i].skip != 2 && m->keys[i].def->list_mode != CF_LIST_NONE &&
+                m->keys[i].def->type == types[t]) {
+                break;
+            }
+        }
+        if (i < m->n) {
+            const char* type = cx_type(types[t]);
+            fprintf(out,
+                    "inline void read_at(const cf::Config& c, const std::string& at, "
+                    "%s& out) {\n    out = c.get<%s>(at.c_str(), %s());\n}\n\n",
+                    type, type, type);
+        }
+    }
+    fputs("template <typename T>\n"
+          "inline void read_list(const cf::Config& c, const std::string& list,\n"
+          "                      std::vector<T>& out) {\n"
+          "    const size_t n = cf_array_count(c.raw(), list.c_str());\n"
+          "    out.clear();\n"
+          "    for (size_t i = 0; i < n; ++i) {\n"
+          "        T e = T();\n"
+          "        read_at(c, element(list, i), e);\n"
+          "        out.push_back(e);\n"
+          "    }\n"
+          "}\n\n",
+          out);
+    for (t = m->lists_n; t > 0u; --t) {
+        const cx_list* li  = &m->lists[t - 1u];
+        cf_bool        any = CF_FALSE;
+
+        fprintf(out,
+                "inline void read_at(const cf::Config& c, const std::string& at, %s& "
+                "out) {\n",
+                li->type);
+        w.k = li->first;
+        w.l = li->inner;
+        while (cx_next(m, &w, &i, &l)) {
+            if (l != CX_TOP) {
+                fputs("    read_list(c, at + \".", out);
+                fwrite(m->lists[l].key + li->n + 3u, 1, m->lists[l].n - li->n - 3u,
+                       out);
+                fprintf(out, "\", out.%s);\n", m->lists[l].field);
+                any = CF_TRUE;
+            } else if (m->keys[i].skip != 2) {
+                const cx_key* k = &m->keys[i];
+                if (k->def->list_mode != CF_LIST_NONE) {
+                    fprintf(out, "    read_list(c, at + \".%s\", out.%s);\n", k->rest,
+                            k->field);
+                } else {
+                    fprintf(out, "    out.%s = c.get<%s>((at + \".%s\").c_str(), ",
+                            k->field, cx_type(k->def->type), k->rest);
+                    cx_default(out, k->def);
+                    fputs(");\n", out);
+                }
+                any = CF_TRUE;
+            } else {
+                /* a comment in the struct */
+            }
+        }
+        if (!any) {
+            fputs("    (void)c;\n    (void)at;\n    (void)out;\n", out);
+        }
+        fputs("}\n\n", out);
+    }
+}
+
+/* `s.up` or `s.srv.up`, read from its key. */
+static void cx_read_one(FILE* out, const cx_model* m, const char* key, size_t n,
+                        size_t table, const char* field) {
+    fputs("    read_list(c, \"", out);
+    fwrite(key, 1, n, out);
+    fputs("\", s.", out);
+    if (table != CX_TOP) {
+        fprintf(out, "%s.", m->tables[table].member);
+    }
+    fprintf(out, "%s);\n", field);
+}
+
+static void cx_read(FILE* out, const cx_model* m, const char* name) {
+    size_t i;
+
+    if (cx_has_lists(m)) {
+        cx_read_lists(out, m);
+    }
+    fprintf(out,
+            "/* All of Settings, %s: `N::Settings s = N::read(cfg);`. */\n"
+            "inline Settings read(const cf::Config& c) {\n"
+            "    cf::Binding<Settings> b;\n"
+            "    %s::bind(b);\n"
+            "    Settings s = b.read(c);\n",
+            cx_has_lists(m) ? "its lists with the rest" : "in one call", name);
+    for (i = 0; i < m->n; ++i) {
+        const cx_key* k = &m->keys[i];
+        if (k->skip == 1) {
+            cx_read_one(out, m, k->def->key, strlen(k->def->key), k->table, k->field);
+        } else if (k->outer != CX_TOP && m->lists[k->outer].at == i) {
+            const cx_list* li = &m->lists[k->outer];
+            cx_read_one(out, m, li->key, li->n, li->table, li->field);
+        } else {
+            /* a field of the Binding, or in a list that is read */
+        }
+    }
+    fputs("    return s;\n}\n\n", out);
+}
+
 static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
                    const char* schema, const char* name) {
     int rc;
@@ -1522,8 +2146,8 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
     cx_upper(out, name);
     fputs("_HPP\n#define CF_GEN_", out);
     cx_upper(out, name);
-    fputs("_HPP\n\n#include <configforge/configforge.hpp>\n\n#include <string>\n\n",
-          out);
+    fputs("_HPP\n\n#include <configforge/configforge.hpp>\n\n#include <string>\n", out);
+    fputs(cx_has_lists(m) ? "#include <vector>\n\n" : "\n", out);
     c_lines(out, gen_checks);
     if (gen_has_reals(ds)) {
         gen_need_reals(out);
@@ -1550,6 +2174,7 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
     cx_keys(out, m);
     cx_structs(out, m);
     cx_bind(out, m);
+    cx_read(out, m, name);
     fprintf(out, "} /* namespace %s */\n\n", name);
     c_lines(out, gen_undefs);
     fputs("\n#endif\n", out);
@@ -1561,16 +2186,31 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
    cx_finish frees it either way. */
 static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
                     const char* top) {
-    size_t room;
+    size_t  room;
+    size_t  i;
+    cf_bool started;
 
     m->lang     = lang;
     m->top      = top;
     m->n        = cf_defset_count(ds);
     m->tables_n = 0;
-    room        = (m->n > 0) ? m->n : 1;
-    m->keys     = (cx_key*)calloc(room, sizeof(cx_key));
-    m->tables   = (cx_table*)calloc(room, sizeof(cx_table));
-    if (m->keys == NULL || m->tables == NULL) {
+    m->lists_n  = 0;
+    room        = 1;
+    for (i = 0; i < m->n; ++i) {
+        const char* p = cf_defset_at(ds, i)->key;
+
+        while ((p = strchr(p, '*')) != NULL) {
+            ++room;
+            ++p;
+        }
+    }
+    m->lists_max = room;
+    m->lists     = (cx_list*)calloc(room, sizeof(cx_list));
+    started      = gt_start(&m->tree, ds);
+    room         = (m->n > 0) ? m->n : 1;
+    m->keys      = (cx_key*)calloc(room, sizeof(cx_key));
+    m->tables    = (cx_table*)calloc(room, sizeof(cx_table));
+    if (!started || m->keys == NULL || m->tables == NULL || m->lists == NULL) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
@@ -1578,12 +2218,15 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
+    gt_needs(&m->tree);
     return cx_distinct(m);
 }
 
 static void cx_finish(cx_model* m) {
     free(m->keys);
     free(m->tables);
+    free(m->lists);
+    free(m->tree.nodes);
 }
 
 /* The contract as a C++ header. */
@@ -1708,66 +2351,111 @@ static const char* rs_type(cf_type t) {
     case CF_TYPE_TEXT:
         return "String";
     case CF_TYPE_REAL:
+        return "f64";
     case CF_TYPE_NULL:
     default:
         return NULL;
     }
 }
 
-/* A key's default, or its type's zero, as a Rust expression. */
-static void rs_default(FILE* out, const cf_def* d) {
-    const cf_value* v = &d->default_value;
+#if CF_WITH_REAL
+/* A real as a Rust f64 literal: the fewest digits that are it, from 15 on, and
+   always a '.' or an exponent. */
+static void rs_real(FILE* out, double v) {
+    char buf[48];
+    int  digits = 15;
 
-    switch (d->type) {
+    do {
+        sprintf(buf, "%.*g", digits, v);
+        ++digits;
+    } while (digits <= 17 && strtod(buf, NULL) != v);
+    fputs(buf, out);
+    if (strpbrk(buf, ".en") == NULL) {
+        fputs(".0", out);
+    }
+}
+#endif
+
+static void rs_value(FILE* out, const cf_value* v) {
+    switch (v->type) {
     case CF_TYPE_BOOL:
-        fputs((d->has_default && v->u.b) ? "true" : "false", out);
+        fputs(v->u.b ? "true" : "false", out);
         break;
     case CF_TYPE_INT:
-        if (d->has_default) {
-            rs_i64(out, v->u.i);
-        } else {
-            fputc('0', out);
-        }
+        rs_i64(out, v->u.i);
         break;
     case CF_TYPE_TEXT:
-        if (d->has_default) {
-            rs_string(out, v->u.t.p, v->u.t.n, CF_FALSE);
-        } else {
-            fputs("\"\"", out);
-        }
+        rs_string(out, v->u.t.p, v->u.t.n, CF_FALSE);
         break;
     case CF_TYPE_REAL:
+#if CF_WITH_REAL
+        rs_real(out, v->u.r);
+#endif
+        break;
     case CF_TYPE_NULL:
     default:
         break;
     }
 }
 
+/* A key's default, or its type's zero, as a Rust expression. */
+static void rs_default(FILE* out, const cf_def* d) {
+    if (d->has_default) {
+        rs_value(out, &d->default_value);
+    } else {
+        fputs((d->type == CF_TYPE_BOOL)   ? "false"
+              : (d->type == CF_TYPE_INT)  ? "0"
+              : (d->type == CF_TYPE_REAL) ? "0.0"
+                                          : "\"\"",
+              out);
+    }
+}
+
+/* The default of a list of values: the schema's, or none. */
+static void rs_list(FILE* out, const cf_def* d) {
+    size_t i;
+
+    fputs("vec![", out);
+    for (i = 0; i < d->list_default_count; ++i) {
+        fputs((i > 0u) ? ", " : "", out);
+        rs_value(out, &d->list_defaults[i]);
+    }
+    fputc(']', out);
+}
+
 /* What the writer knows of each key: a field of the struct and a constant
-   (skip 0), a list (1), a type Rust does not read (2), or a member of a
-   list's tables (3). */
+   (skip 0), a list of values, which is a field (1), a type Rust does not read
+   (2), or a member of a list's tables (3). */
 typedef struct rs_key {
     const cf_def* def;
     int           skip;
+    size_t        outer; /* the outermost list's node, or CX_TOP */
     char          field[GEN_NAME_MAX];
     char          constant[GEN_NAME_MAX];
 } rs_key;
 
-static void rs_shape(rs_key* keys, size_t n, const cf_defset* ds,
-                     const gen_lang* lang) {
+static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
+                     const char* top, const gen_lang* lang) {
     size_t i;
     size_t j;
 
     for (i = 0; i < n; ++i) {
         rs_key* k = &keys[i];
 
-        k->def = cf_defset_at(ds, i);
-        if (k->def->list_mode != CF_LIST_NONE) {
-            k->skip = 1;
+        k->def   = cf_defset_at(ds, i);
+        k->outer = CX_TOP;
+        if (gen_named(k->def->key) || rs_type(k->def->type) == NULL) {
+            k->skip = 2;
         } else if (strchr(k->def->key, '*') != NULL) {
-            k->skip = 3;
+            gt_node* root;
+
+            k->skip     = 3;
+            k->outer    = gt_key(tree, k->def, 0, i, top, lang);
+            root        = &tree->nodes[k->outer];
+            root->named = CF_TRUE; /* its field has its whole key beside it */
+            gen_ident(root->field, root->key, root->n, lang);
         } else {
-            k->skip = (rs_type(k->def->type) == NULL) ? 2 : 0;
+            k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1 : 0;
         }
         gen_ident(k->field, k->def->key, strlen(k->def->key), lang);
         for (j = 0; k->field[j] != '\0'; ++j) {
@@ -1785,34 +2473,64 @@ static void rs_shape(rs_key* keys, size_t n, const cf_defset* ds,
     }
 }
 
-/* Two keys of one identifier are refused: a field and a constant are each
-   one thing. */
-static int rs_distinct(const rs_key* keys, size_t n, const gen_lang* lang) {
+/* What the key or, past those, the node at `index` is called in what is said. */
+static void rs_said(const rs_key* keys, size_t n, const gt_tree* tree, size_t index,
+                    char* out) {
+    if (index < n) {
+        (void)cf_fmt(out, CF_KEY_MAX, "%s", keys[index].def->key);
+    } else {
+        gt_said(&tree->nodes[index - n], out);
+    }
+}
+
+/* Two keys of one identifier are refused: a field, a constant and a struct are
+   each one thing. */
+static int rs_distinct(const rs_key* keys, size_t n, const gt_tree* tree,
+                       const gen_lang* lang) {
     size_t    first = (size_t)-1, second = (size_t)-1, i, pass;
-    gen_name* names = (gen_name*)calloc(n > 0 ? n : 1, sizeof *names);
+    size_t    room = n + tree->n;
+    char      shared[GEN_NAME_MAX];
+    gen_name* names = (gen_name*)calloc(room + 1u, sizeof *names);
 
     if (names == NULL) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
-    for (pass = 0; pass < 2; ++pass) {
+    for (pass = 0; pass < 3u; ++pass) {
         size_t used = 0;
 
-        for (i = 0; i < n; ++i) {
-            if (keys[i].skip == 0) {
-                names[used].name  = pass == 0 ? keys[i].field : keys[i].constant;
-                names[used].group = 0;
-                names[used].index = i;
-                ++used;
+        for (i = 0; i < n && pass < 2u; ++i) {
+            if (keys[i].skip == 0 || (keys[i].skip == 1 && pass == 0u)) {
+                cx_name(names, &used, pass == 0u ? keys[i].field : keys[i].constant, 0,
+                        i);
             }
         }
-        (void)gen_first_pair(names, used, &first, &second);
+        for (i = 0; i < tree->n; ++i) {
+            const gt_node* g = &tree->nodes[i];
+            if (pass == 0u && g->parent == CX_TOP) {
+                cx_name(names, &used, g->field, 0, n + i);
+            } else if (pass == 2u && g->kind != GT_VALUE) {
+                cx_name(names, &used, g->type, 0, n + i);
+            } else {
+                /* a member, whose name is its own, or no constant */
+            }
+        }
+        if (gen_first_pair(names, used, &first, &second)) {
+            /* The field where that is it, though the constant is as well. */
+            (void)cf_fmt(shared, sizeof shared, "%s",
+                         (first < n) ? keys[first].field
+                                     : gen_name_of(names, used, first));
+        }
     }
     free(names);
     if (first != (size_t)-1) {
-        fprintf(stderr, "gen: '%s' and '%s' are both '%s' in %s; rename one\n",
-                keys[first].def->key, keys[second].def->key, keys[first].field,
-                lang->name);
+        char a[CF_KEY_MAX];
+        char b[CF_KEY_MAX];
+
+        rs_said(keys, n, tree, first, a);
+        rs_said(keys, n, tree, second, b);
+        fprintf(stderr, "gen: '%s' and '%s' are both '%s' in %s; rename one\n", a, b,
+                shared, lang->name);
         return 2;
     }
     return 0;
@@ -1863,7 +2581,8 @@ static const char* gen_base(const char* path) {
     return base;
 }
 
-static void rs_keys(FILE* out, const rs_key* keys, size_t n) {
+/* A constant for each key that one names; the reader of the others is `name`. */
+static void rs_keys(FILE* out, const rs_key* keys, size_t n, const char* name) {
     size_t i;
 
     for (i = 0; i < n; ++i) {
@@ -1875,11 +2594,13 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n) {
         } else if (k->skip == 3) {
             fprintf(out, "// %s: in each table of a list, whose number is the *\n",
                     k->def->key);
+        } else if (k->skip == 0 && k->def->type == CF_TYPE_REAL) {
+            fprintf(out, "// %s: a real, which a Key does not have; %s has it\n",
+                    k->def->key, name);
         } else if (k->skip == 2) {
-            fprintf(out, "// %s: %s\n", k->def->key,
-                    (k->def->type == CF_TYPE_REAL)
-                        ? "a real, which the Rust binding does not read yet"
-                        : "a type Rust does not read");
+            fputs("// ", out);
+            gen_unread(out, k->def->key, "Rust");
+            fputc('\n', out);
         } else {
             fprintf(out, "pub const %s: Key<%s> = Key::new(", k->constant,
                     rs_type(k->def->type));
@@ -1893,7 +2614,72 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n) {
     }
 }
 
-static void rs_struct(FILE* out, const rs_key* keys, size_t n, const char* name) {
+/* `name: Vec<T>`, with its key where the struct is no list's table. */
+static void rs_vec(FILE* out, const char* field, const char* type, const char* key,
+                   size_t key_n) {
+    fprintf(out, "        pub %s: Vec<%s>", field, (type != NULL) ? type : "()");
+    if (key != NULL) {
+        fputs(" = ", out);
+        rs_string(out, key, key_n, CF_FALSE);
+    }
+    fputs(" => ", out);
+}
+
+/* A member of a table in a list, whose key is its name (D-278). */
+static void rs_member(FILE* out, const gt_node* g) {
+    const cf_def* d = g->def;
+
+    if (!g->named) {
+        fputs("    ", out);
+        gt_comment(out, "//", g->key, g->n);
+    } else if (g->kind == GT_LIST) {
+        rs_vec(out, g->field, g->type, NULL, 0);
+        fputs("vec![],\n", out);
+    } else if (g->kind == GT_TABLE) {
+        fprintf(out, "        pub %s: %s,\n", g->field, g->type);
+    } else if (rs_type(d->type) == NULL) {
+        fprintf(out, "        // %s: a type Rust does not read\n", d->key);
+    } else {
+        if (d->list_mode != CF_LIST_NONE) {
+            rs_vec(out, g->field, rs_type(d->type), NULL, 0);
+            rs_list(out, d);
+        } else if (d->has_default) {
+            fprintf(out, "        pub %s: %s => ", g->field, rs_type(d->type));
+            rs_default(out, d);
+        } else {
+            fprintf(out,
+                    gt_required(d) ? "        pub %s: %s"
+                                   : "        pub %s: Option<%s>",
+                    g->field, rs_type(d->type));
+        }
+        fputc(',', out);
+        gen_unit_comment(out, d->unit, " // ", "");
+        fputc('\n', out);
+    }
+}
+
+/* A struct for each table in a list, after those it is made of. */
+static void rs_tables(FILE* out, const gt_tree* tree) {
+    size_t i;
+    size_t j;
+
+    for (i = tree->n; i > 0u; --i) {
+        const gt_node* g = &tree->nodes[i - 1u];
+        if (g->kind != GT_VALUE) {
+            fputs("// A table of `", out);
+            fwrite(g->key, 1, g->n, out);
+            fprintf(out, "`.\nconfigforge::settings! {\n    pub struct %s {\n",
+                    g->type);
+            for (j = g->first; j != CX_TOP; j = tree->nodes[j].next) {
+                rs_member(out, &tree->nodes[j]);
+            }
+            fputs("    }\n}\n\n", out);
+        }
+    }
+}
+
+static void rs_struct(FILE* out, const rs_key* keys, size_t n, const gt_tree* tree,
+                      const char* name) {
     size_t i;
 
     fprintf(out, "configforge::settings! {\n    pub struct %s {\n", name);
@@ -1904,24 +2690,46 @@ static void rs_struct(FILE* out, const rs_key* keys, size_t n, const char* name)
             c_text(out, k->def->key);
             fputs(" => ", out);
             rs_default(out, k->def);
-            fputc(',', out);
-            gen_unit_comment(out, k->def->unit, " // ", "");
-            fputc('\n', out);
+        } else if (k->skip == 1) {
+            rs_vec(out, k->field, rs_type(k->def->type), k->def->key,
+                   strlen(k->def->key));
+            rs_list(out, k->def);
+        } else if (k->skip == 3 && tree->nodes[k->outer].at == i) {
+            const gt_node* g = &tree->nodes[k->outer];
+            rs_vec(out, g->field, g->type, g->key, g->n);
+            fputs("vec![],\n", out);
+            continue;
+        } else {
+            continue;
         }
+        fputc(',', out);
+        gen_unit_comment(out, k->def->unit, " // ", "");
+        fputc('\n', out);
     }
     fputs("    }\n}\n", out);
 }
 
-static void rs_emit(FILE* out, const rs_key* keys, size_t n, const char* schema,
-                    const char* name, const char* text, size_t text_n) {
+static void rs_emit(FILE* out, const rs_key* keys, size_t n, const gt_tree* tree,
+                    const char* schema, const char* name, const char* text,
+                    size_t text_n) {
+    size_t  i;
+    cf_bool any = CF_FALSE;
+
+    for (i = 0; i < n; ++i) {
+        any = (any || (keys[i].skip == 0 && keys[i].def->type != CF_TYPE_REAL))
+                  ? CF_TRUE
+                  : CF_FALSE;
+    }
     /* Plain comments: `//!` is an inner attribute, which include! refuses. */
     fputs("// The contract of ", out);
     c_comment_name(out, schema);
     fputs(", in Rust: written by `configforge\n"
           "// gen --schema --lang rust`. Regenerate it from the schema rather\n"
           "// than editing it.\n\n"
-          "use configforge::{Builder, Key};\n\n"
-          "/// The schema, the contract's one source: [`contract`] gives it to a\n"
+          "use configforge::",
+          out);
+    fputs(any ? "{Builder, Key};\n\n" : "Builder;\n\n", out);
+    fputs("/// The schema, the contract's one source: [`contract`] gives it to a\n"
           "/// builder, which reads it as it would read the file.\n"
           "pub const SCHEMA: &str = ",
           out);
@@ -1931,9 +2739,10 @@ static void rs_emit(FILE* out, const rs_key* keys, size_t n, const char* schema,
           out);
     rs_string(out, gen_base(schema), strlen(gen_base(schema)), CF_FALSE);
     fputs(")\n}\n\n", out);
-    rs_keys(out, keys, n);
+    rs_keys(out, keys, n, name);
     fputc('\n', out);
-    rs_struct(out, keys, n, name);
+    rs_tables(out, tree);
+    rs_struct(out, keys, n, tree, name);
 }
 
 /* The contract as a Rust module. */
@@ -1944,17 +2753,20 @@ static int gen_rs_file(FILE* out, const cf_defset* ds, const char* schema,
     rs_key* keys   = (rs_key*)calloc((n > 0) ? n : 1, sizeof(rs_key));
     char*   text   = gen_slurp(schema, &text_n);
     int     rc     = 2;
+    gt_tree tree;
+    cf_bool started = gt_start(&tree, ds);
 
-    if (keys == NULL || text == NULL) {
+    if (!started || keys == NULL || text == NULL) {
         fprintf(stderr, "gen: %s\n",
-                (keys == NULL) ? "cannot start" : "cannot read the schema");
+                (!started || keys == NULL) ? "cannot start" : "cannot read the schema");
     } else {
-        rs_shape(keys, n, ds, self);
-        rc = rs_distinct(keys, n, self);
+        rs_shape(keys, &tree, n, ds, name, self);
+        rc = rs_distinct(keys, n, &tree, self);
         if (rc == 0) {
-            rs_emit(out, keys, n, schema, name, text, text_n);
+            rs_emit(out, keys, n, &tree, schema, name, text, text_n);
         }
     }
+    free(tree.nodes);
     free(keys);
     free(text);
     return rc;
@@ -2140,11 +2952,9 @@ static void py_flags(FILE* out, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "REQUIRED"},
-                 {CF_SENSITIVE, "SENSITIVE"},
-                 {CF_DEPRECATED, "DEPRECATED"},
-                 {CF_TRANSIENT, "TRANSIENT"},
-                 {CF_RESTART, "RESTART"}};
+    } names[] = {{CF_REQUIRED, "REQUIRED"},     {CF_SENSITIVE, "SENSITIVE"},
+                 {CF_DEPRECATED, "DEPRECATED"}, {CF_TRANSIENT, "TRANSIENT"},
+                 {CF_RESTART, "RESTART"},       {CF_UNIQUE, "UNIQUE"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -2178,6 +2988,114 @@ static void py_arg(FILE* out, cf_bool* first, size_t col) {
     }
 }
 
+/* The default of a list of values: a factory, of the schema's or of none. Not
+   `list`, which in the class's scope is its field of that name. */
+static void py_list(FILE* out, const cf_def* d) {
+    cf_def one;
+    size_t i;
+
+    cf_def_init(&one, d->type, d->key);
+    one.has_default = CF_TRUE;
+    fputs("lambda: [", out);
+    for (i = 0; i < d->list_default_count; ++i) {
+        fputs((i > 0u) ? ", " : "", out);
+        one.default_value = d->list_defaults[i];
+        py_default(out, &one);
+    }
+    fputc(']', out);
+}
+
+/* A list of values, which its binding reads by the field's name. */
+static void py_values(FILE* out, const char* field, const cf_def* d) {
+    fprintf(out, "    %s: List_[%s] = Field_(default_factory=", field,
+            py_type(d->type));
+    py_list(out, d);
+    fputs(((d->flags & CF_SENSITIVE) != 0u) ? ", repr=False)" : ")", out);
+    gen_unit_comment(out, d->unit, "  # ", "");
+    fputc('\n', out);
+}
+
+/* A value in a table of a list: its default, None for one that need not be there,
+   or neither. */
+static void py_plain(FILE* out, const gt_node* g) {
+    const cf_def* d      = g->def;
+    cf_bool       secret = ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+
+    if (d->has_default || gt_required(d)) {
+        fprintf(out, "    %s: %s", g->field, py_type(d->type));
+    } else {
+        fprintf(out, "    %s: Optional_[%s]", g->field, py_type(d->type));
+    }
+    if (!gt_required(d)) {
+        fputs(secret ? " = Field_(default=" : " = ", out);
+        if (d->has_default) {
+            py_default(out, d);
+        } else {
+            fputs("None", out);
+        }
+        fputs(secret ? ", repr=False)" : "", out);
+    } else if (secret) {
+        fputs(" = Field_(repr=False)", out);
+    } else {
+        /* the type is all */
+    }
+    gen_unit_comment(out, d->unit, "  # ", "");
+    fputc('\n', out);
+}
+
+/* A list of tables: a field, or a comment. */
+static void py_tables(FILE* out, const gt_node* g) {
+    if (g->named) {
+        fprintf(out, "    %s: List_[%s] = Field_(default_factory=lambda: [])\n",
+                g->field, g->type);
+    } else {
+        gt_comment(out, "#", g->key, g->n);
+    }
+}
+
+/* The class of a list's table, or of a table in one. What has no default is
+   first, as a dataclass wants it. */
+static void py_table(FILE* out, const gt_tree* tree, const gt_node* g) {
+    size_t  i;
+    int     pass;
+    cf_bool any = CF_FALSE;
+
+    fprintf(out, "\n\n@dataclass\nclass %s:\n", g->type);
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = g->first; i != CX_TOP; i = tree->nodes[i].next) {
+            const gt_node* k     = &tree->nodes[i];
+            cf_bool        needs = (k->named && ((k->kind == GT_TABLE && k->needs) ||
+                                                 (k->kind == GT_VALUE &&
+                                                  k->def->list_mode == CF_LIST_NONE &&
+                                                  gt_required(k->def))))
+                                       ? CF_TRUE
+                                       : CF_FALSE;
+
+            if (needs != (pass == 0)) {
+                continue;
+            }
+            any = (any || k->named) ? CF_TRUE : CF_FALSE;
+            if (k->kind == GT_LIST) {
+                py_tables(out, k);
+            } else if (!k->named) {
+                gt_comment(out, "#", k->key, k->n);
+            } else if (k->kind == GT_TABLE) {
+                fprintf(out,
+                        needs ? "    %s: %s\n"
+                              : "    %s: %s = Field_(default_factory=%s)\n",
+                        k->field, k->type, k->type);
+            } else if (k->def->list_mode != CF_LIST_NONE) {
+                py_values(out, k->field, k->def);
+            } else {
+                py_plain(out, k);
+            }
+        }
+    }
+    if (!any) {
+        fputs("    pass\n", out);
+    }
+}
+
 /* A key's line in its class, or what it says where its field would be. */
 static void py_member(FILE* out, const cx_key* k) {
     const cf_def* d     = k->def;
@@ -2185,18 +3103,17 @@ static void py_member(FILE* out, const cx_key* k) {
     size_t        col;
 
     if (k->skip == 1) {
-        fprintf(out,
-                "    # %s: a list; its elements are %s.0, %s.1, ... and %s.count\n",
-                k->rest, d->key, d->key, d->key);
+        py_values(out, k->field, d);
         return;
     }
-    if (k->skip == 3) {
-        fprintf(out, "    # %s: in each table of a list, whose number is the *\n",
-                k->rest);
+    if (k->skip == 4) {
+        gt_comment(out, "#", d->key, strlen(d->key));
         return;
     }
     if (k->skip == 2) {
-        fprintf(out, "    # %s: a type Python does not read\n", k->rest);
+        fputs("    # ", out);
+        gen_unread(out, k->rest, "Python");
+        fputc('\n', out);
         return;
     }
     fprintf(out, "    %s: %s = cf.setting(", k->field, py_type(d->type));
@@ -2231,9 +3148,15 @@ static void py_class(FILE* out, const cx_model* m, size_t t, const char* name) {
     fprintf(out, "\n\n@dataclass\nclass %s:\n", name);
     for (i = 0; i < m->n; ++i) {
         const cx_key* k = &m->keys[i];
-        if (k->table == t) {
+        if (k->table == t && k->skip == 3) {
+            const gt_node* g = &m->tree.nodes[k->outer];
+            if (g->at == i) {
+                py_tables(out, g);
+                any = (any || g->named) ? CF_TRUE : CF_FALSE;
+            }
+        } else if (k->table == t) {
             py_member(out, k);
-            if (k->skip == 0) {
+            if (k->skip == 0 || k->skip == 1) {
                 any = CF_TRUE;
             }
         } else if (t == CX_TOP && m->tables[k->table].first == i) {
@@ -2249,9 +3172,13 @@ static void py_class(FILE* out, const cx_model* m, size_t t, const char* name) {
 
 static void py_emit(FILE* out, const cx_model* m, const char* schema, const char* name,
                     const char* text, size_t text_n) {
-    const char* base = gen_base(schema);
+    const char* base  = gen_base(schema);
+    cf_bool     lists = (m->tree.n > 0u) ? CF_TRUE : CF_FALSE;
     size_t      t;
 
+    for (t = 0; t < m->n; ++t) {
+        lists = (lists || m->keys[t].skip == 1) ? CF_TRUE : CF_FALSE;
+    }
     fputs("\"\"\"The contract of ", out);
     py_escape(out, base, strlen(base));
     fprintf(out,
@@ -2260,9 +3187,12 @@ static void py_emit(FILE* out, const cx_model* m, const char* schema, const char
             "editing it. Read it with ``cf.read(cfg, %s)``: ``contract`` defines the\n"
             "keys already, so the program must not also call ``cf.define``.\"\"\"\n\n"
             "from __future__ import annotations\n\n"
-            "from dataclasses import dataclass\n\n"
+            "from dataclasses import dataclass%s\n\n"
             "import configforge as cf\n\n",
-            name);
+            name,
+            lists ? ", field as Field_\nfrom typing import List as List_, "
+                    "Optional as Optional_"
+                  : "");
     py_schema(out, text, text_n);
     fputs("\n\ndef contract(b: cf.Builder) -> cf.Builder:\n"
           "    \"\"\"Every definition the schema makes, on ``b``.\"\"\"\n"
@@ -2270,6 +3200,11 @@ static void py_emit(FILE* out, const cx_model* m, const char* schema, const char
           out);
     py_string(out, base, strlen(base));
     fputs(")\n", out);
+    for (t = m->tree.n; t > 0u; --t) {
+        if (m->tree.nodes[t - 1u].kind != GT_VALUE) {
+            py_table(out, &m->tree, &m->tree.nodes[t - 1u]);
+        }
+    }
     for (t = 0; t < m->tables_n; ++t) {
         py_class(out, m, t, m->tables[t].type);
     }
@@ -2390,11 +3325,9 @@ static void cj_flags(cf_sink* s, unsigned flags) {
     static const struct {
         unsigned    bit;
         const char* name;
-    } names[] = {{CF_REQUIRED, "required"},
-                 {CF_SENSITIVE, "sensitive"},
-                 {CF_DEPRECATED, "deprecated"},
-                 {CF_TRANSIENT, "transient"},
-                 {CF_RESTART, "restart"}};
+    } names[] = {{CF_REQUIRED, "required"},     {CF_SENSITIVE, "sensitive"},
+                 {CF_DEPRECATED, "deprecated"}, {CF_TRANSIENT, "transient"},
+                 {CF_RESTART, "restart"},       {CF_UNIQUE, "unique"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 
@@ -2470,8 +3403,10 @@ static void cj_list(cf_sink* s, const cf_def* d) {
 }
 
 /* One definition, its members at three levels. */
-static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
-    const char* type = cf_type_name(d->type);
+static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
+    const char*        type  = cf_type_name(d->type);
+    const cf_env_name* own   = cfi_env_next(ds, d->key, NULL);
+    cf_bool            first = CF_TRUE;
 
     if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0 || d->type == CF_TYPE_NULL
 #if !CF_WITH_REAL
@@ -2523,11 +3458,35 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
     cj_member(s, 3, "max_length");
     cj_bound(s, d->max_len);
     cf_sink_puts(s, ",\n");
+    if (d->step != 0) {
+        cf_value step;
+
+        cf_value_int(&step, d->step);
+        cj_member(s, 3, "step");
+        (void)cj_value(s, &step);
+        cf_sink_puts(s, ",\n");
+    }
+    if (d->format != CF_FORMAT_NONE) {
+        cj_member(s, 3, "format");
+        cj_string(s, cfi_text_format_name(d->format));
+        cf_sink_puts(s, ",\n");
+    }
     cj_member(s, 3, "allowed");
     cj_text_list(s, d->allowed);
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "aliases");
     cj_text_list(s, d->aliases);
+    if (own != NULL) {
+        cf_sink_puts(s, ",\n");
+        cj_member(s, 3, "env");
+        cf_sink_puts(s, "[");
+        for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
+            cf_sink_puts(s, first ? "" : ", ");
+            cj_string(s, own->name);
+            first = CF_FALSE;
+        }
+        cf_sink_puts(s, "]");
+    }
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "policy");
     cj_text_list(s, d->policy);
@@ -2540,8 +3499,8 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
 
 /* The rules across keys, a member that is there when the contract has some. */
 static void cj_relations(cf_sink* out, const cf_rel* r) {
-    static const char* const kind[] = {"requires", "at_least", "one_of", "if_equals",
-                                       "matches"};
+    static const char* const kind[] = {"requires",  "at_least", "one_of",
+                                       "if_equals", "matches",  "at_most_one"};
 
     if (r == NULL) {
         return;
@@ -2603,7 +3562,7 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
     for (i = 0; i < count; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
 
-        if (!cj_definition(out, d)) {
+        if (!cj_definition(out, ds, d)) {
             fprintf(stderr, "gen: '%s' has a value the contract JSON cannot hold\n",
                     d->key);
             return 2;
@@ -3080,49 +4039,103 @@ int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* k
     return rc;
 }
 
-/* The walk: the document's events, with the path of each, into the
-   definitions. A value is a definition at its path; an array of one
-   scalar type is a list; what a contract has no type for is named on
-   stderr and left out. */
-enum { SD_TABLE, SD_ARRAY, SD_SKIPPED };
+/* The walk: the document's events, with the path of each, into what is
+   known of each key, and from that the definitions, when the document has
+   ended. A value is a definition at its path; an array of one scalar type
+   is a list; an array of tables has its tables' members below a `*`, each
+   of the type it has in all of them (D-280). What a contract has no type
+   for is named on stderr and left out. */
+typedef enum sd_shape {
+    SD_NULL, /* a null, which says nothing */
+    SD_VALUE,
+    SD_LIST, /* of values; of CF_TYPE_NULL where `why` says why */
+    SD_TABLE,
+    SD_TABLES, /* an array of them */
+    SD_LEFT    /* left out, and what is under it, for `why` */
+} sd_shape;
+
+typedef struct sd_key {
+    struct sd_key* next; /* in the order they were met */
+    struct sd_key* up;   /* the table or the array it is in, or NULL */
+    const char*    key;
+    size_t         keylen;
+    const char*    why;
+    sd_shape       shape;
+    cf_type        type;
+    cf_bool        used;   /* a definition was made below it */
+    cf_bool        joined; /* an integer in one table and a real in another */
+} sd_key;
+
+typedef enum sd_kind {
+    SD_IN_TABLE,
+    SD_IN_ARRAY,
+    SD_SKIPPED /* an array in an array, and all in it */
+} sd_kind;
 
 typedef struct sd_frame {
-    size_t saved; /* the path's length outside this container */
-    int    kind;  /* SD_SKIPPED: inside an array, which it has left out */
+    size_t  saved; /* the paths' lengths outside this container */
+    size_t  saved_at;
+    sd_kind kind;
+    sd_key* rec;   /* the container's; NULL for the document */
+    sd_key* first; /* of the outermost array it is in, or NULL */
+
+    /* Of an array: its elements so far, the type of its scalars, and what
+       else it has. */
+    size_t  index;
+    cf_type etype;
+    cf_bool evalue;
+    cf_bool etable;
+    cf_bool earray;
+    cf_bool emixed;
 } sd_frame;
 
 typedef struct sd_walk {
     const cf_keyspace* ks;
-    cf_defset*         ds;
-    cf_error           err;
-    char               path[CF_KEY_MAX];
+    cf_arena*          ar;
+    char               path[CF_KEY_MAX]; /* with a `*` for an index */
     size_t             plen;
+    char               at[CF_KEY_MAX]; /* with the index, as the key space has it */
+    size_t             atlen;
     sd_frame           stack[CF_MAX_DEPTH + 4];
     int                depth; /* containers open; the root is the first */
-
-    /* The array being read, when one is: how many scalars it has held,
-       their type, and what else. */
-    size_t  index;
-    cf_type etype;
-    cf_bool etable;
-    cf_bool earray;
-    cf_bool emixed;
+    sd_key*            keys;
+    sd_key*            last;
 } sd_walk;
 
-/* The key of the next member, joined by a dot below the root. */
-static cf_bool sd_name(sd_walk* w, const char* name, size_t n) {
-    size_t need = w->plen + ((w->plen > 0) ? 1u : 0u) + n;
+/* `name` after a path, joined by a dot below the root. */
+static cf_bool sd_join(char* path, size_t* plen, const char* name, size_t n) {
+    size_t need = *plen + ((*plen > 0) ? 1u : 0u) + n;
 
-    if (need >= sizeof w->path) {
+    if (need >= (size_t)CF_KEY_MAX) {
         return CF_FALSE;
     }
-    if (w->plen > 0) {
-        w->path[w->plen++] = '.';
+    if (*plen > 0) {
+        path[(*plen)++] = '.';
     }
-    memcpy(w->path + w->plen, name, n);
-    w->plen          = need;
-    w->path[w->plen] = '\0';
+    memcpy(path + *plen, name, n);
+    *plen      = need;
+    path[need] = '\0';
     return CF_TRUE;
+}
+
+/* The paths of the next member, or of the next element of an array. */
+static cf_bool sd_name(sd_walk* w, const char* name, size_t n) {
+    char num[32];
+
+    if (w->depth > 0 && w->stack[w->depth - 1].kind == SD_IN_ARRAY) {
+        sprintf(num, "%lu", (unsigned long)w->stack[w->depth - 1].index);
+        return sd_join(w->at, &w->atlen, num, strlen(num)) &&
+               sd_join(w->path, &w->plen, "*", 1);
+    }
+    return name == NULL ||
+           (sd_join(w->at, &w->atlen, name, n) && sd_join(w->path, &w->plen, name, n));
+}
+
+static void sd_back(sd_walk* w, size_t plen, size_t atlen) {
+    w->plen         = plen;
+    w->path[plen]   = '\0';
+    w->atlen        = atlen;
+    w->at[w->atlen] = '\0';
 }
 
 /* The type a scalar's definition has: the value's, except that text a
@@ -3134,7 +4147,7 @@ static cf_type sd_type(const sd_walk* w, const cf_value* v) {
     if (v->type != CF_TYPE_TEXT) {
         return v->type;
     }
-    e = cf_ks_find(w->ks, w->path, w->plen);
+    e = cf_ks_find(w->ks, w->at, w->atlen);
     if (e != NULL && e->selected != NULL &&
         (e->selected->flags & CF_CAND_TEXTUAL) != 0) {
         switch (cf_infer_scalar(v->u.t.p, v->u.t.n)) {
@@ -3152,138 +4165,282 @@ static cf_type sd_type(const sd_walk* w, const cf_value* v) {
     return CF_TYPE_TEXT;
 }
 
-static void sd_left_out(const sd_walk* w, const char* why) {
-    fprintf(stderr, "gen schema: %s: %s; left out\n", w->path, why);
-}
-
-/* The key at the path, defined as `type`, a list when `list`: no
-   default, no range, an empty description to fill in. */
-static cf_bool sd_define(sd_walk* w, cf_type type, cf_bool list) {
-    cf_def d;
-
-    cf_def_init(&d, type, w->path);
-    d.description = "";
-    if (list) {
-        d.list_mode = CF_LIST_REPLACE;
+/* What another table of the array has at `k`, put to what is known of it. */
+static void sd_meet(sd_key* k, sd_shape shape, cf_type type, const char* why) {
+    if (k->shape == SD_LEFT || shape == SD_NULL) {
+        return;
     }
-    return cf_define(w->ds, &d, &w->err);
+    if (shape == SD_LEFT || k->shape == SD_NULL ||
+        (k->shape == SD_LIST && k->type == CF_TYPE_NULL &&
+         (shape == SD_LIST || shape == SD_TABLES))) {
+        /* The first that says something, or says that there is no type. */
+        if (shape != SD_LIST || type != CF_TYPE_NULL || k->shape == SD_NULL) {
+            k->shape = shape;
+            k->type  = type;
+            k->why   = why;
+        }
+    } else if ((k->shape == SD_TABLES && shape == SD_LIST && type == CF_TYPE_NULL) ||
+               (k->shape == shape &&
+                (k->type == type || (shape == SD_LIST && type == CF_TYPE_NULL)))) {
+        /* nothing new */
+    } else if (k->shape == shape &&
+               (k->type == CF_TYPE_INT || k->type == CF_TYPE_REAL) &&
+               (type == CF_TYPE_INT || type == CF_TYPE_REAL)) {
+        k->type   = CF_TYPE_REAL;
+        k->joined = CF_TRUE;
+    } else {
+        k->shape = SD_LEFT;
+        k->why   = "the tables of the array have it as two types";
+    }
 }
 
-static cf_bool sd_begin(void* ctx, const char* name, size_t n, int kind) {
-    sd_walk* w     = (sd_walk*)ctx;
-    int      under = (w->depth > 0) ? w->stack[w->depth - 1].kind : SD_TABLE;
-    size_t   saved = w->plen;
+/* What the key at the path is: a new record, or in an array that of the tables
+   before this one. NULL without memory. */
+static sd_key* sd_note(sd_walk* w, sd_shape shape, cf_type type, const char* why) {
+    const sd_frame* f = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
+    sd_key*         k = (f != NULL) ? f->first : NULL;
+
+    for (; k != NULL; k = k->next) {
+        if (k->up == f->rec && k->keylen == w->plen &&
+            memcmp(k->key, w->path, w->plen) == 0) {
+            sd_meet(k, shape, type, why);
+            return k;
+        }
+    }
+    k = (sd_key*)cf_arena_calloc(w->ar, sizeof *k);
+    if (k == NULL) {
+        return NULL;
+    }
+    k->key = cf_arena_dup(w->ar, w->path, w->plen);
+    if (k->key == NULL) {
+        return NULL;
+    }
+    k->keylen = w->plen;
+    k->up     = (f != NULL) ? f->rec : NULL;
+    k->shape  = shape;
+    k->type   = type;
+    k->why    = why;
+    if (w->last == NULL) {
+        w->keys = k;
+    } else {
+        w->last->next = k;
+    }
+    w->last = k;
+    return k;
+}
+
+static cf_bool sd_begin(void* ctx, const char* name, size_t n, sd_kind kind) {
+    sd_walk*  w     = (sd_walk*)ctx;
+    sd_frame* under = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
+    sd_frame  f;
 
     if (w->depth >= (int)(sizeof w->stack / sizeof w->stack[0])) {
         return CF_FALSE;
     }
-    if (under == SD_ARRAY || under == SD_SKIPPED) {
-        if (under == SD_ARRAY) {
-            if (kind == SD_ARRAY) {
-                w->earray = CF_TRUE;
-            } else {
-                w->etable = CF_TRUE;
-            }
-        }
-        kind = SD_SKIPPED;
-    } else {
-        if (name != NULL && !sd_name(w, name, n)) {
+    memset(&f, 0, sizeof f);
+    f.saved    = w->plen;
+    f.saved_at = w->atlen;
+    f.kind     = kind;
+    f.etype    = CF_TYPE_NULL;
+    if (under != NULL && under->kind == SD_SKIPPED) {
+        f.kind = SD_SKIPPED;
+    } else if (under != NULL && under->kind == SD_IN_ARRAY && kind == SD_IN_ARRAY) {
+        under->earray = CF_TRUE;
+        f.kind        = SD_SKIPPED;
+    } else if (under != NULL) {
+        if (!sd_name(w, name, n)) {
             return CF_FALSE;
         }
-        if (kind == SD_ARRAY) {
-            w->index  = 0;
-            w->etype  = CF_TYPE_NULL;
-            w->etable = CF_FALSE;
-            w->earray = CF_FALSE;
-            w->emixed = CF_FALSE;
+        f.first = under->first;
+        if (under->kind == SD_IN_ARRAY) {
+            under->etable = CF_TRUE;
+            f.rec         = under->rec;
+        } else {
+            f.rec = sd_note(w, (kind == SD_IN_ARRAY) ? SD_NULL : SD_TABLE, CF_TYPE_NULL,
+                            NULL);
+            if (f.rec == NULL) {
+                return CF_FALSE;
+            }
+            if (f.first == NULL && kind == SD_IN_ARRAY) {
+                f.first = f.rec;
+            }
         }
+    } else {
+        /* the document */
     }
-    w->stack[w->depth].saved = saved;
-    w->stack[w->depth].kind  = kind;
-    ++w->depth;
+    if (under != NULL) {
+        ++under->index;
+    }
+    w->stack[w->depth++] = f;
     return CF_TRUE;
 }
 
 static cf_bool sd_begin_table(void* ctx, const char* name, size_t n) {
-    return sd_begin(ctx, name, n, SD_TABLE);
+    return sd_begin(ctx, name, n, SD_IN_TABLE);
 }
 
 static cf_bool sd_begin_array(void* ctx, const char* name, size_t n) {
-    return sd_begin(ctx, name, n, SD_ARRAY);
+    return sd_begin(ctx, name, n, SD_IN_ARRAY);
 }
 
 static cf_bool sd_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                          cf_bool textual, const cf_loc* at) {
-    sd_walk* w     = (sd_walk*)ctx;
-    int      under = (w->depth > 0) ? w->stack[w->depth - 1].kind : SD_TABLE;
-    size_t   saved = w->plen;
-    cf_type  type;
-    cf_bool  ok;
+    sd_walk*  w     = (sd_walk*)ctx;
+    sd_frame* under = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
+    size_t    plen  = w->plen;
+    size_t    atlen = w->atlen;
+    cf_type   type;
+    cf_bool   ok = CF_TRUE;
 
     (void)textual; /* cf_doc_emit says none: the key space does (sd_type) */
     (void)at;
-    if (under == SD_SKIPPED) {
+    if (under == NULL || under->kind == SD_SKIPPED) {
         return CF_TRUE;
     }
-    if (under == SD_ARRAY) {
-        char num[32];
-
-        sprintf(num, "%lu", (unsigned long)w->index);
-        ok = sd_name(w, num, strlen(num));
-    } else {
-        ok = sd_name(w, name, n);
-    }
-    if (!ok) {
+    if (!sd_name(w, name, n)) {
         return CF_FALSE;
     }
     type = sd_type(w, v);
-    if (under == SD_ARRAY) {
-        if (w->index == 0) {
-            w->etype = type;
-        } else if (w->etype != type) {
-            w->emixed = CF_TRUE;
+    if (under->kind == SD_IN_ARRAY) {
+        if (!under->evalue) {
+            under->etype = type;
+        } else if (under->etype != type) {
+            under->emixed = CF_TRUE;
         }
-        ++w->index;
-        ok = CF_TRUE;
+        under->evalue = CF_TRUE;
+        ++under->index;
     } else if (type == CF_TYPE_NULL) {
-        sd_left_out(w, "a null, whose type the sample does not show");
-        ok = CF_TRUE;
+        ok = sd_note(w, SD_NULL, type, "a null, whose type the sample does not show") !=
+             NULL;
     } else {
-        ok = sd_define(w, type, CF_FALSE);
+        ok = sd_note(w, SD_VALUE, type, NULL) != NULL;
     }
-    w->plen          = saved;
-    w->path[w->plen] = '\0';
+    sd_back(w, plen, atlen);
     return ok;
+}
+
+/* What an array that has ended is, put to its record. */
+static void sd_array_done(const sd_frame* f) {
+    sd_shape    shape = SD_LEFT;
+    const char* why   = NULL;
+
+    if (f->etable && !f->evalue && !f->earray) {
+#if CF_WITH_MEMBERS
+        shape = SD_TABLES;
+#else
+        why = "an array of tables, and this build was compiled without "
+              "CF_WITH_MEMBERS";
+#endif
+    } else if (f->earray && !f->etable) {
+        why = "an array of arrays, which a contract has no type for";
+    } else if (f->emixed || f->etable) {
+        why = "an array of mixed types, which a contract has no type for";
+    } else {
+        shape = SD_LIST;
+        if (!f->evalue) {
+            why = "an empty array, whose element type the sample does not show";
+        } else if (f->etype == CF_TYPE_NULL) {
+            why = "an array of nulls, whose type the sample does not show";
+        } else {
+            /* a list of values */
+        }
+    }
+    sd_meet(f->rec, shape, f->etype, why);
 }
 
 static cf_bool sd_end(void* ctx) {
     sd_walk* w = (sd_walk*)ctx;
     sd_frame f;
-    cf_bool  ok = CF_TRUE;
 
     if (w->depth == 0) {
         return CF_FALSE;
     }
     f = w->stack[--w->depth];
-    if (f.kind == SD_ARRAY) {
-        if (w->etable) {
-            sd_left_out(w, "an array of tables, which a contract has no type for");
-        } else if (w->earray) {
-            sd_left_out(w, "an array of arrays, which a contract has no type for");
-        } else if (w->emixed) {
-            sd_left_out(w, "an array of mixed types, which a contract has no type for");
-        } else if (w->index == 0) {
-            sd_left_out(w,
-                        "an empty array, whose element type the sample does not show");
-        } else if (w->etype == CF_TYPE_NULL) {
-            sd_left_out(w, "an array of nulls, whose type the sample does not show");
-        } else {
-            ok = sd_define(w, w->etype, CF_TRUE);
+    if (f.kind == SD_IN_ARRAY) {
+        sd_array_done(&f);
+    }
+    sd_back(w, f.saved, f.saved_at);
+    return CF_TRUE;
+}
+
+static void sd_left_out(const sd_key* k, const char* why) {
+    fprintf(stderr, "gen schema: %s: %s; left out\n", k->key, why);
+}
+
+/* Whether what `k` is in is left out, and `k` with it. */
+static cf_bool sd_under_left(const sd_key* k) {
+    for (k = k->up; k != NULL; k = k->up) {
+        if (k->shape == SD_LEFT) {
+            return CF_TRUE;
         }
     }
-    w->plen          = f.saved;
-    w->path[w->plen] = '\0';
-    return ok;
+    return CF_FALSE;
+}
+
+/* Whether a key with a `*` has a whole number for a name, which a definition
+   with a `*` takes for an index and may not have. */
+static cf_bool sd_numbered(const char* key) {
+    const char* p = key;
+
+    if (strchr(key, '*') == NULL) {
+        return CF_FALSE;
+    }
+    while (*p != '\0') {
+        const size_t digits = strspn(p, "0123456789");
+        const size_t n      = strcspn(p, ".");
+
+        if (digits == n) {
+            return CF_TRUE;
+        }
+        p += n + ((p[n] == '.') ? 1u : 0u);
+    }
+    return CF_FALSE;
+}
+
+/* The definitions of what the walk has found: no default, no range, an empty
+   description to fill in. */
+static cf_bool sd_define(const sd_walk* w, cf_defset* ds, cf_error* err) {
+    const sd_key* k;
+    sd_key*       up;
+    cf_def        d;
+
+    for (k = w->keys; k != NULL; k = k->next) {
+        if (k->shape == SD_TABLE || k->shape == SD_TABLES || sd_under_left(k)) {
+            continue;
+        }
+        if (k->shape == SD_LEFT || k->type == CF_TYPE_NULL) {
+            sd_left_out(k, k->why);
+            continue;
+        }
+        if (sd_numbered(k->key)) {
+            sd_left_out(k, "a name that is a number is an index in the contract of an "
+                           "array of tables");
+            continue;
+        }
+        if (k->joined) {
+            fprintf(stderr,
+                    "gen schema: %s: an integer in one table of the array and a real "
+                    "in another; a real, which JSON and TOML write with a point\n",
+                    k->key);
+        }
+        cf_def_init(&d, k->type, k->key);
+        d.description = "";
+        if (k->shape == SD_LIST) {
+            d.list_mode = CF_LIST_REPLACE;
+        }
+        if (!cf_define(ds, &d, err)) {
+            return CF_FALSE;
+        }
+        for (up = k->up; up != NULL; up = up->up) {
+            up->used = CF_TRUE;
+        }
+    }
+    for (k = w->keys; k != NULL; k = k->next) {
+        if (k->shape == SD_TABLES && !k->used && !sd_under_left(k)) {
+            sd_left_out(k, "an array of tables with no member that has a type");
+        }
+    }
+    return CF_TRUE;
 }
 
 /* A file's base name without its extension: the contract's title. */
@@ -3412,9 +4569,8 @@ int gen_schema(int argc, char** argv) {
         cf_arena_free(ar);
         return 2;
     }
-    w->ks  = &ks;
-    w->ds  = &ds;
-    w->err = err;
+    w->ks = &ks;
+    w->ar = ar;
     memset(&sink, 0, sizeof sink);
     sink.size        = sizeof sink;
     sink.begin_table = sd_begin_table;
@@ -3422,10 +4578,8 @@ int gen_schema(int argc, char** argv) {
     sink.scalar      = sd_scalar;
     sink.end         = sd_end;
     sink.ctx         = w;
-    if (!cf_doc_emit(&ks, &sink, &err)) {
-        /* The definition's own refusal says why, when it was one. */
-        fprintf(stderr, "gen: %s\n",
-                (w->err.message[0] != '\0') ? w->err.message : err.message);
+    if (!cf_doc_emit(&ks, &sink, &err) || !sd_define(w, &ds, &err)) {
+        fprintf(stderr, "gen: %s\n", err.message);
         cf_arena_free(ar);
         return 2;
     }

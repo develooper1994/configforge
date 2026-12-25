@@ -456,7 +456,9 @@ function(cf_limits_section4 out)
       "${yaml}\n**The depth rule.** The configuration layer counts the "
       "document as level one, so "
       "\`CF_MAX_DEPTH\` ${depth} allows ${inside} levels of tables and arrays "
-      "inside it. `cf_build_limit(\"depth\")` gives the build's limit. "
+      "inside it. A contract's JSON Schema nests twice for each segment of a "
+      "key, so at 32 one whose keys have 15 segments or fewer is read back. "
+      "`cf_build_limit(\"depth\")` gives the build's limit. "
       "See [D-109](decisions/D-109.md) "
       "for each codec's nesting limit.\n")
   # cmake-lint: disable=C0103

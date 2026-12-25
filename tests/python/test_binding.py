@@ -413,6 +413,12 @@ def short(v):
 
 
 @dataclasses.dataclass
+class Formats:
+    url: Annotated[str, cf.Format("uri")] = "https://example.org/"
+    peers: Annotated[list[str], cf.Format("ipv4")] = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass
 class Path:
     name: str
     max: Annotated[int, cf.Range(1, 100)] = 10
@@ -595,6 +601,63 @@ class Loading(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             c.derive("d", {"port": "7"})
         self.assertEqual(c.derive("d", {"port": "3"})["port"], 3)
+
+    def test_step_and_unique(self):
+        @dataclasses.dataclass
+        class Steps:
+            block: Annotated[int, cf.Step(512)] = 4096
+            sizes: Annotated[list[int], cf.Step(8), cf.Unique] = \
+                dataclasses.field(default_factory=list)
+
+        def load(*argv):
+            return cf.load(Steps, app="cftest", argv=["cftest", *argv])
+
+        self.assertEqual(load("--block=1024", "--sizes=8", "--sizes=16"), Steps(1024, [8, 16]))
+        for argv, says in ((["--block=1000"], "1000 is not a multiple of 512"),
+                           (["--sizes=12"], "12 is not a multiple of 8"),
+                           (["--sizes=8", "--sizes=8"], "'sizes.1' has the value of 'sizes.0'")):
+            with self.assertRaisesRegex(cf.Error, says):
+                load(*argv)
+
+        @dataclasses.dataclass
+        class Text:
+            a: Annotated[str, cf.Step(2)] = ""
+
+        @dataclasses.dataclass
+        class Zero:
+            a: Annotated[int, cf.Step(0)] = 0
+
+        @dataclasses.dataclass
+        class One:
+            a: Annotated[int, cf.Unique] = 0
+
+        for of, says in ((Text, "a Step is for an int"), (Zero, "1 or more"),
+                         (One, "Unique is for a list")):
+            with self.assertRaisesRegex(TypeError, says):
+                cf.load(of, app="cftest", argv=["cftest"])
+
+    def test_format(self):
+        s = cf.load(Formats, app="cftest", argv=["cftest", "--peers=10.0.0.1"])
+        self.assertEqual(s, Formats(peers=["10.0.0.1"]))
+        with self.assertRaisesRegex(cf.Error, "url: not in the format uri"):
+            cf.load(Formats, app="cftest", argv=["cftest", "--url=example.org"])
+        with self.assertRaisesRegex(cf.Error, "not in the format ipv4"):
+            cf.load(Formats, app="cftest", argv=["cftest", "--peers=10.0.0.1", "--peers=here"])
+
+        @dataclasses.dataclass
+        class Unknown:
+            a: Annotated[str, cf.Format("ipv5")] = ""
+
+        @dataclasses.dataclass
+        class Number:
+            a: Annotated[int, cf.Format("uri")] = 1
+
+        for of, says in ((Unknown, "no format is called 'ipv5'"), (Number, "is for a text")):
+            with self.assertRaisesRegex(TypeError, says):
+                cf.load(of, app="cftest", argv=["cftest"])
+        with mock.patch("configforge._native.HAVE_ENV_NAME", False), \
+                self.assertRaisesRegex(RuntimeError, "2.8"):
+            cf.load(Formats, app="cftest", argv=["cftest"])
 
     def test_checks_of_earlier_builds(self):
         """A snapshot of a Live has its checks as long as it is there."""
@@ -1066,6 +1129,18 @@ class Schema(unittest.TestCase):
              .memory("m", rank.USER_FILE, {"server.port": 70000}))
         with self.assertRaisesRegex(cf.Error, "server.port"):
             b.create()
+
+    def test_a_variable_of_a_chosen_name(self):
+        def made(key):
+            return (cf.Builder().define_int("server.port", 80, 1, 65535)
+                    .env_name(key, "PORT")
+                    .env("env", rank.ENV, "APP_", {"PORT": "9092"}).create())
+        self.assertEqual(made("server.port").get("server.port", 0, type=int), 9092)
+        with self.assertRaisesRegex(cf.Error, "server.prot"):
+            made("server.prot")
+        with mock.patch("configforge._native.HAVE_ENV_NAME", False), \
+                self.assertRaises(RuntimeError):
+            made("server.port")
 
     def test_a_schema_file(self):
         path = os.path.join(WORK, "s.schema.json")

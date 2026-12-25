@@ -769,7 +769,14 @@ static const shape shapes[] = {
     {"{\"t\":{\"0\":\"a\",\"1\":\"b\"}}", 1},
     {"{}", 1},
     /* keys that an array of one member has too, and that are not one */
-    {"{\"l\":[{}]}", 1},
+    /* an empty table in an array has no key: the length says that it is there */
+    {"{\"l\":[{}]}", 0},
+    {"{\"l\":[{},{}]}", 0},
+    {"{\"l\":[{\"a\":\"b\"},{}]}", 0},
+    {"{\"l\":[{},{\"a\":\"b\"}]}", 0},
+    {"{\"l\":[[],{}]}", 0},
+    {"{\"l\":[\"a\",{},\"b\"]}", 0},
+    {"{\"l\":[{},1,1,1,1,1,1,1,1,1,{},{},2,{}]}", 0},
     /* arrays, with a table among the members, or a count among the
        members of one */
     {"{\"t\":{\"count\":1,\"0\":{\"a\":\"b\"}}}", 0},
@@ -809,6 +816,9 @@ static void test_written_as(void) {
                  "indexes from 0 and their count are an array");
     written_from("json", "{\"l\":[]}", "{\n  \"l\": []\n}\n",
                  "a count of zero and nothing else is an empty array");
+    written_from("json", "{\"l\":[\"a\",{},\"b\",{}]}",
+                 "{\n  \"l\": [\n    \"a\",\n    {},\n    \"b\",\n    {}\n  ]\n}\n",
+                 "an array with empty tables is an array");
     written_from("json", "{\"t\":{\"count\":0,\"0\":\"a\"}}",
                  "{\n  \"t\": {\n    \"0\": \"a\",\n    \"count\": 0\n  }\n}\n",
                  "a count of zero and an index is a table");

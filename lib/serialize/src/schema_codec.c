@@ -29,6 +29,13 @@ cf_bool cfi_schema_bad(const cf_codec_schema* schema, const unsigned char* p,
     return CF_FALSE;
 }
 
+cf_bool cfi_schema_extends(const cf_codec_schema* schema) {
+    return ((schema->size >= (offsetof(cf_codec_schema, extend) + sizeof(size_t))) &&
+            (schema->extend == CF_SCHEMA_EXTEND_READ))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 cf_u32 cfi_schema_hash(cf_u32 h, const char* p, size_t n) {
     cf_u32 x = h;
     size_t i;
@@ -177,6 +184,27 @@ static sc_decode sc_reader(const cf_codec_schema* s, cf_error* err) {
     return reader;
 }
 
+/* Whether `extend`, where the structure has it, is one of its two values, and is asked
+   of a format that has extensions. */
+static cf_bool sc_extend(const cf_codec_schema* s, cf_error* err) {
+    if ((s->size < (offsetof(cf_codec_schema, extend) + sizeof(size_t))) ||
+        (s->extend == CF_SCHEMA_EXTEND_REFUSE)) {
+        return CF_TRUE;
+    }
+    if (s->extend != CF_SCHEMA_EXTEND_READ) {
+        return cf_error_set(err, CF_E_DEFINITION, NULL, s->name,
+                            "schema '%s': `extend` is neither CF_SCHEMA_EXTEND_REFUSE "
+                            "nor CF_SCHEMA_EXTEND_READ",
+                            s->name);
+    }
+    if (s->kind != CF_SCHEMA_PROTOBUF) {
+        return cf_error_set(err, CF_E_DEFINITION, NULL, s->name,
+                            "schema '%s': only Protocol Buffers has extensions",
+                            s->name);
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size,
                               const cf_codec_schema* schema, cf_error* err) {
     sc_decode reader;
@@ -212,6 +240,9 @@ cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size,
             "schema '%s': `unknown` is neither CF_SCHEMA_UNKNOWN_REFUSE "
             "nor CF_SCHEMA_UNKNOWN_SKIP",
             schema->name);
+    }
+    if (!sc_extend(schema, err)) {
+        return CF_FALSE;
     }
     reader = sc_reader(schema, err);
     if (reader == NULL) {

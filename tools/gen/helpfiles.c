@@ -189,9 +189,11 @@ static void range(FILE* out, const cf_def* d, cf_bool* any) {
     }
 }
 
-static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
-    cf_bool any = CF_FALSE;
-    char    env[256];
+static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
+                        const cf_keymap* map) {
+    const cf_env_name* own = cfi_env_next(ds, d->key, NULL);
+    cf_bool            any = CF_FALSE;
+    char               env[256];
 
     if ((d->flags & CF_REQUIRED) != 0) {
         fact(out, &any, "Required");
@@ -213,8 +215,23 @@ static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
         fputs("..", out);
         value(out, &hi, HELP_MAN);
     }
+    if (d->step != 0) {
+        cf_value step;
+
+        fact(out, &any, "A multiple of ");
+        cf_value_int(&step, d->step);
+        value(out, &step, HELP_MAN);
+    }
+    if (d->format != CF_FORMAT_NONE) {
+        const char* name = cfi_text_format_name(d->format);
+
+        fact(out, &any, "Format ");
+        roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
+    }
     if (d->list_mode != CF_LIST_NONE) {
-        fact(out, &any, "Repeatable");
+        fact(out, &any,
+             (d->flags & CF_UNIQUE) != 0 ? "Repeatable, each value once"
+                                         : "Repeatable");
     }
     if ((d->flags & CF_DEPRECATED) != 0) {
         fact(out, &any, "Deprecated");
@@ -227,6 +244,10 @@ static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
                                           sizeof env) != 0) {
         fact(out, &any, "Environment ");
         roff_key(out, env);
+    }
+    for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
+        fact(out, &any, "Environment ");
+        roff(out, own->name, strlen(own->name), CF_FALSE, CF_FALSE);
     }
     if ((d->flags & CF_SENSITIVE) != 0) {
         fact(out, &any, "Sensitive");
@@ -275,7 +296,7 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
         }
         fputc('\n', out);
         description(out, d->description, HELP_MAN, 0);
-        man_details(out, d, env_prefix != NULL ? &map : NULL);
+        man_details(out, ds, d, env_prefix != NULL ? &map : NULL);
     }
     return 0;
 }
@@ -343,10 +364,39 @@ static void sample_key(FILE* out, const cf_def* d, const char* key, help_format 
     fputc('\n', out);
 }
 
-/* The tables of a list are shown as one, and commented out: no table is a
+/* The tables of a list or a map are shown as one, and commented out: no table is a
    default. */
 static cf_bool in_table(const cf_def* d) {
-    return strchr(d->key, '*') != NULL;
+    return strpbrk(d->key, "*<") != NULL;
+}
+
+/* A segment of a key as it stands in a sample: a "<name>" is a name like any. */
+static size_t sample_segment(const char** segment, const char* end) {
+    size_t n = (size_t)(end - *segment);
+
+    if (n > 2u && (*segment)[0] == '<') {
+        ++*segment;
+        n -= 2u;
+    }
+    return n;
+}
+
+/* key[0, n) in a sample of TOML, without the "*" of a list's tables. */
+static void sample_path(FILE* out, const char* key, size_t n) {
+    size_t from = 0;
+
+    while (from < n) {
+        const char*  segment = key + from;
+        const size_t len     = strcspn(segment, ".");
+        const char*  end     = segment + ((len < n - from) ? len : n - from);
+        const size_t shown   = sample_segment(&segment, end);
+
+        if (*segment != '*') {
+            fputs((from != 0) ? "." : "", out);
+            fwrite(segment, 1, shown, out);
+        }
+        from = (size_t)(end - key) + 1u;
+    }
 }
 
 /* A member's lines, "# " before each, which leaves the sample of its table
@@ -377,10 +427,13 @@ static void sample_member(FILE* out, const cf_def* d, const char* key, help_form
         indent(out, depth);
     }
     if (fmt == HELP_YAML) {
-        yaml_text(out, key, strlen(key));
+        const size_t shown = sample_segment(&key, key + strlen(key));
+
+        yaml_text(out, key, shown);
         fputs(": ", out);
     } else {
-        fprintf(out, "%s = ", key);
+        sample_path(out, key, strlen(key));
+        fputs(" = ", out);
     }
     if (!active(d)) {
         placeholder(out, d);
@@ -423,24 +476,33 @@ static void sample_roots(FILE* out, const cf_defset* ds, help_format fmt,
     }
 }
 
-/* The length of `key` up to its star `level`, or 0 when it has fewer. */
-static size_t star_length(const char* key, size_t level) {
-    const char* p = key;
+/* The length of `key` up to its "*" or "<name>" number `level`, or 0 when it has
+   fewer. A "<name>" at its end is a key and no table, and what is over it stands for
+   its table where nothing else does. */
+static size_t table_length(const char* key, size_t level) {
+    size_t from = 0;
+    size_t had  = 0;
 
     for (;;) {
-        p = strchr(p, '*');
-        if (p == NULL) {
+        const size_t  to  = from + strcspn(key + from, ".");
+        const cf_bool one = (key[from] == '*' || key[from] == '<') ? CF_TRUE : CF_FALSE;
+
+        if (one && key[to] == '\0') {
+            return (had == 0 && level == 1u) ? from - 1u : 0;
+        }
+        had += one ? 1u : 0u;
+        if (one && had == level) {
+            return to;
+        }
+        if (key[to] == '\0') {
             return 0;
         }
-        ++p;
-        if (--level == 0) {
-            return (size_t)(p - key);
-        }
+        from = to + 1u;
     }
 }
 
-/* "[[up]]" and "[[up.path]]", an outer list's before those in it; what is in
-   a table of a table is written as a dotted key. */
+/* "[[up]]", "[[up.path]]" and "[server.name]", an outer one's before those in it;
+   what is in a table of a table is written as a dotted key. */
 static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
     const size_t n     = cf_defset_count(ds);
     size_t       level = 1;
@@ -452,9 +514,8 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
         any = CF_FALSE;
         for (i = 0; i < n; ++i) {
             const char*  key = cf_defset_at(ds, i)->key;
-            const size_t len = star_length(key, level);
+            const size_t len = table_length(key, level);
             size_t       j   = 0;
-            size_t       k;
 
             if (len == 0) {
                 continue;
@@ -467,19 +528,16 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
                 continue; /* written with that one */
             }
             gap(out, first);
-            fputs("# [[", out);
-            for (k = 0; k + 2u < len; ++k) {
-                if (key[k] == '.' && key[k + 1u] == '*') {
-                    ++k;
-                } else {
-                    fputc(key[k], out);
-                }
-            }
-            fputs("]]\n", out);
+            fputs((key[len - 1u] == '*') ? "# [[" : "# [", out);
+            sample_path(out, key, len);
+            fputs((key[len - 1u] == '*')   ? "]]\n"
+                  : (key[len - 1u] == '>') ? "] # any name\n"
+                                           : "] # any names\n",
+                  out);
             for (j = i; j < n; ++j) {
                 const cf_def* d = cf_defset_at(ds, j);
 
-                if (under(d->key, key, len) && star_length(d->key, level + 1u) == 0 &&
+                if (under(d->key, key, len) && table_length(d->key, level + 1u) == 0 &&
                     !cfi_table_length(ds, d)) {
                     sample_member(out, d, d->key + len + 1, HELP_TOML, 0, CF_FALSE);
                 }
@@ -541,7 +599,15 @@ static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* ke
     size_t  len = (size_t)(end - key);
     cf_bool set = CF_FALSE;
 
-    if (memchr(key, '*', len) != NULL || strncmp(end, ".*", 2) == 0) {
+    if (memchr(key, '*', len) != NULL || memchr(key, '<', len) != NULL ||
+        strncmp(end, ".*", 2) == 0 || strncmp(end, ".<", 2) == 0) {
+        const cf_bool any = (*segment == '<') ? CF_TRUE : CF_FALSE;
+        /* the values of names, which have no table of their own to say it */
+        const cf_bool names =
+            (strncmp(end, ".<", 2) == 0 && strchr(end + 1, '.') == NULL) ? CF_TRUE
+                                                                         : CF_FALSE;
+        const size_t shown = sample_segment(&segment, end);
+
         fputs("# ", out);
         if (dash) {
             indent(out, depth - 1u);
@@ -549,8 +615,8 @@ static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* ke
         } else {
             indent(out, depth);
         }
-        yaml_text(out, segment, (size_t)(end - segment));
-        fputs(":\n", out);
+        yaml_text(out, segment, shown);
+        fputs(any ? ": # any name\n" : names ? ": # any names\n" : ":\n", out);
         return;
     }
     indent(out, depth);

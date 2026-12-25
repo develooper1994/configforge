@@ -167,10 +167,28 @@ duration, a size, a real, a choice (an enum from its names) and a text. A text
 lies in the struct's own array, so nothing is left to free, and one that is too
 long is refused, never cut. A number outside its member's range is refused with
 the key and the place, a range the member cannot hold when the table is defined.
-The struct is written only when every member was read. With files or other
-sources, `cf_fields_define` and `cf_fields_read` stand around a builder of your
-own. Where nothing may be read at run time, `gen build` writes such a struct as
-constants instead.
+The struct is written only when every member was read.
+
+Two entries say more of the field before them: that it is a list, and that a
+function of yours has to take its value (2.8, D-276):
+
+```c
+unsigned short ports[8];                                /* in the struct */
+unsigned       ports_count;
+
+static const cf_field_rule local = {is_local, NULL};    /* a cf_check_fn, its user */
+
+CF_FIELD_UINT(settings, ports[0], "ports", 0, 1, 65535),        /* in the table */
+CF_FIELD_LIST(settings, ports, ports_count),
+CF_FIELD_RULE(settings, local),
+```
+
+A file gives an array, the environment `MYAPP_PORTS=80,443`, the command line
+`--ports=80 --ports=443`. The range, the names and the rule hold for each
+element. More elements than the array has are refused, never cut; with no source
+the list is empty. With files or other sources, `cf_fields_define` and `cf_fields_read` stand
+around a builder of your own. Where nothing may be read at run time, `gen
+build` writes such a struct as constants instead.
 
 Keys are lowercase, dotted paths: `server.port`, `upstream.1.host`. A
 key is the same key in every source - that is what makes "which source
@@ -326,13 +344,78 @@ Each property is a key; its type, range, length, `enum`, `default`,
 makes it `CF_REQUIRED`, an array of scalars is a list, and
 `"additionalProperties": true` opens a prefix. It is the reverse of
 `cf_schema` (section 10), and what `cf_schema` writes reads back as the
-same contract. A keyword the library cannot enforce - `$ref`, `anyOf`,
-`patternProperties` and the rest - is refused by name and place, never
-dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
+same contract. A keyword the library cannot enforce - `patternProperties`,
+`$anchor`, an `anyOf` of two types and the rest - is refused by name and place,
+never dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
+
+A schema that pydantic or schemars 1 wrote is read too (2.8, D-289): `$ref` names a
+part of the same document, by `#/$defs/Server` or any other JSON Pointer, and what
+stands beside it adds to that part. `anyOf` of something and `null` is that thing,
+and may be absent. A part that leads to itself has no end as keys and is refused with
+the way it takes, and another document is not opened.
+
+### Steps, and lists without a value twice
+
+A whole number may have to be a multiple of another, and a list to have each value
+once (2.8, D-289):
+
+```c
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_INT, "disk.blocks");
+d.list_mode = CF_LIST_REPLACE;
+d.flags     = CF_UNIQUE;          /* 'disk.blocks.2' has the value of 'disk.blocks.0' */
+d.step      = 512;                /* 1000 is not a multiple of 512 */
+cf_builder_define(b, &d);
+```
+
+| | Step | Each value once |
+| --- | --- | --- |
+| A table of fields | `CF_FIELD_STEP(settings, 512)` behind the field | `CF_UNIQUE` among its flags |
+| `CF_FIELDS`, C++ | `cf::step(512)` | `cf::flags(CF_UNIQUE)` |
+| Python | `cf.Step(512)` | `cf.Unique` |
+| Go | `step=512` | `unique` |
+| .NET | `[Step(512)]` | `[Unique]` |
+| Rust | `Def::step(512)` | `flag::UNIQUE` |
+| JSON Schema | `"multipleOf": 512` | `"uniqueItems": true` |
+
+A step is of whole numbers only, for 0.1 has no exact value as a `double`.
+
+### A text of a format
+
+A definition says what a text has to be, and a value that is not is refused, as
+one out of its range is (2.8, D-288):
+
+```c
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_TEXT, "upstream");
+d.format = CF_FORMAT_URI;
+cf_builder_define(b, &d);          /* upstream: not in the format uri */
+```
+
+| Format | Is | From |
+| --- | --- | --- |
+| `ipv4` | `192.0.2.1`, no zero in front of a number | RFC 2673 |
+| `ipv6` | `2001:db8::1`, `::ffff:192.0.2.1`; without a zone | RFC 4291 |
+| `hostname` | `db.example.org`; no dot at its end, no `_` | RFC 1123 |
+| `uri` | `https://example.org/`; with its scheme | RFC 3986 |
+| `uuid` | 32 hexadecimal digits in five groups | RFC 4122 |
+| `date` | `2026-12-25`, a day that there is | RFC 3339 |
+| `date-time` | `2026-12-25T10:00:00Z`, with its offset | RFC 3339 |
+
+It is a check and no conversion: the value stays the text that was written. A list
+has it for each element, and references are replaced before the look. In a table of
+fields it is `CF_FIELD_FORMAT(settings, CF_FORMAT_URI)` behind the field, in
+`CF_FIELDS` `cf::format(CF_FORMAT_URI)`, in Python `Annotated[str,
+cf.Format("uri")]`, in Go the tag's `format=uri`, in .NET
+`[Format(TextFormat.Uri)]`, in Rust `Def::format(TextFormat::Uri)`, and in a schema
+`"format": "uri"`. A schema's format that is none of the seven, or a number's, says
+nothing here, as before.
 
 ### Rules between keys
 
-A definition speaks of one key. Four rules speak of several, and there is no
+A definition speaks of one key. Five rules speak of several, and there is no
 expression language behind them (D-211):
 
 ```c
@@ -355,7 +438,10 @@ so `CF_REL_AT_LEAST` compares it and `CF_REL_IF_EQUALS` sees it.
 `cf_set` and an edit are checked key by key; a rule they break is refused at
 the next load.
 
-A build with `CF_WITH_PATTERN` (off by default) has a fifth, of one key: its
+`CF_REL_AT_MOST_ONE` is `CF_REL_ONE_OF` for keys that may all be absent: a
+`password` or a `password_file` or neither.
+
+A build with `CF_WITH_PATTERN` (off by default) has a sixth, of one key: its
 text matches a regular expression, the schema's `pattern` (D-218):
 
 ```c
@@ -371,7 +457,7 @@ so its time grows with the text times the pattern and no faster, and takes
 message has the pattern and the place, never the value.
 
 In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
-`oneOf` and one keyword of the library's own, which other validators ignore:
+`oneOf`, `not` of two keys, and one keyword of the library's own, which other validators ignore:
 
 ```json
 "allOf": [
@@ -379,6 +465,7 @@ In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
                                  "required": ["enabled"]}}, "required": ["tls"]},
    "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}},
   {"oneOf": [{"required": ["url"]}, {"required": ["socket"]}]},
+  {"not": {"required": ["password", "password_file"]}},
   {"x-configforge-atleast": {"key": "pool.max", "other": "pool.min"}}
 ]
 ```
@@ -387,7 +474,7 @@ In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
 type; `then` and each
 schema of a `oneOf` ask for keys by `required`. Under `if` the key is in
 `required` too: to JSON Schema an absent property passes any test. `else`, a
-pattern, and a `oneOf` of anything else are refused by name. `configforge gen
+pattern, and a `oneOf` or a `not` of anything else are refused by name. `configforge gen
 build` and `gen check` hold files to the rules before the program starts.
 With `gen build --runtime`, a missing key is one the run may still give.
 
@@ -503,6 +590,25 @@ cfg = cf_builder_create(b, &err);           /* a file it cannot read is reported
 C++ has `responseFiles()`, Python `response_files()` and Rust
 `response_files()`. `cf_app` never expands; a program that relied on it
 before 1.5.0 moves to the three lines above.
+
+**A variable of a chosen name** (2.8, D-285). A platform sets `PORT`, or a
+program's users have set `DATABASE_URL` for years. A key takes such a name
+beside the one made from it, by its whole name and without the prefix:
+
+```c
+cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+cf_builder_env_name(b, "server.port", "PORT");       /* as often as needed */
+```
+
+`APP_SERVER_PORT` stays, and wins when both are set, since it names this
+program; of several chosen names the first that was given wins. Everything
+else is as for any variable: the rank, a policy that names `env`, a list by its
+separator, and `cf_explain` with the variable's name. A `.env` file has the names
+too. One name belongs to one key; `cf_builder_create` refuses a second. In a
+schema it is `"x-env": ["PORT"]`, in a table of fields `CF_FIELD_ENV(settings,
+"PORT")` behind the field, `cf::env("PORT")` among what
+`CF_FIELDS` says of a member, and a call of the builder in every binding: `envName`
+in C++, `EnvName` in Go and .NET, `env_name` in Python and Rust.
 
 `examples/c/layers.c` uses all of the usual ones at once - a shipped
 `app.toml`, a `conf.d/`, a `.env`, the environment and the command line -
@@ -765,14 +871,75 @@ with its defaults and what it requires:
 
 | Language | The member | How many there may be |
 | -------- | ---------- | --------------------- |
+| C | `upstream up[8]; unsigned up_count;` and `CF_FIELD_TABLES` | the array's length |
 | C++ | `std::vector<Upstream>` whose struct has a `CF_FIELDS` | `(upstream, cf::in(1, 8))` |
 | Python | `upstream: list[Upstream]`, a dataclass | `Annotated[list[Upstream], cf.Range(1, 8)]` |
 | Rust | `upstream: Vec<Upstream>` in `settings!` | `= _ in 1..=8` |
 | Go | `Upstream []Upstream` | `` `cf:",min=1,max=8"` `` |
 | .NET | `List<Upstream>`, an array, an `IReadOnlyList` | `[MinLength(1), MaxLength(8)]` |
 
-Such a list is required unless it is said to be empty by itself: `cf::own`,
+C's element has a table of its own, whose keys start at the element
+(`examples/c/tables.c`, D-277):
+
+```c
+static const cf_field upstream_fields[] = {
+    CF_FIELD_TEXT_WITH(upstream, host, "host", NULL, CF_REQUIRED, "Where it is"),
+    CF_FIELD_UINT(upstream, port, "port", 80, 1, 65535)};
+static const cf_field_table upstream_table = {CF_FIELDS_OF(upstream_fields)};
+
+CF_FIELD_TABLES(settings, up, up_count, "upstream", upstream_table),   /* in the table */
+```
+
+In C the list is empty when no source gives it, and required with
+`CF_FIELD_TABLES_WITH(..., CF_REQUIRED, NULL)`. In the others such a list is
+required unless it is said to be empty by itself: `cf::own`,
 `field(default_factory=list)`, `=> vec![]`, `optional`, `= []`.
+
+### Tables whose names the user picks
+
+Where the user names the tables, a word in angle brackets stands for the name (2.8,
+D-290):
+
+```c
+cf_builder_text(b, "server.<name>.host", NULL, CF_REQUIRED);
+cf_builder_int (b, "server.<name>.port", 80, 1, 65535, 0);
+```
+
+```toml
+[server.alpha]
+host = "10.0.0.1"
+
+[server.beta]
+host = "10.0.0.2"
+port = 8080
+```
+
+`cf_get_int(cfg, "server.alpha.port", 0)` is 80, and a table without a host is
+refused as `'server.beta.host' is required`. The word is what the usage shows,
+`--server.<name>.port`; any will do, the same for the whole map. A map that nobody
+gives asks nothing.
+
+A name says which table is meant, so two sources that have `server.alpha` give one
+table, each the members that it has: `--server.alpha.port=9` changes one. No
+definition stands beside the names, as `server.default.port` would, since a user may
+pick that name. A list may be in such a table and a map in a list's,
+`upstream.*.limit.<user>.max`, and `labels.<name>` is a value of each name.
+
+The program asks for the names:
+
+```c
+cf_iter it;
+
+if (cf_iter_children(&it, cfg, "server")) {
+    while (cf_iter_next(&it)) {
+        /* it.name, of it.namelen bytes: alpha, then beta */
+    }
+}
+```
+
+In a schema the map is an object whose `additionalProperties` is the schema of what
+each name has, which is what pydantic writes of a `dict[str, Server]`. `x-name`
+beside it says the word where it is not `name`.
 
 ### Which keys the program reads
 
@@ -1184,8 +1351,20 @@ section, `repeated` an array, a map a table, an enum its value's name.
 contract applies; declare the field `optional` where the difference
 matters. A field that the schema does not have is refused by its number.
 Where the writer may be newer than the schema, set
-`s.unknown = CF_SCHEMA_UNKNOWN_SKIP`. The set, the structure and the codec
-are yours and must outlive the configurations read with them.
+`s.unknown = CF_SCHEMA_UNKNOWN_SKIP`.
+
+What the set declares with `extend` is such a field too, until you set
+`s.extend = CF_SCHEMA_EXTEND_READ` (D-282). Its name is then
+`[acme.trace]`, as protobuf's own JSON writes it. No key of a
+configuration has a bracket: give the source `CF_FOLD_NAMES` and the key is
+`_acme.trace_`. A document that you read yourself, or convert, keeps the
+name.
+
+The set, the structure and the codec
+are yours and must outlive the configurations read with them. Without a
+program, `configforge codec dump --schema settings.pb --message
+acme.Settings --as protobuf` shows what a file holds, and
+[the others](Tools.md#by-a-schema) take the same options.
 
 ### A Thrift struct
 
@@ -1206,7 +1385,8 @@ cf_schema_codec(&settings, &s, &err);
 The file is one struct, as the serializers of Thrift's libraries write it,
 and the bytes do not say in which protocol: you do. `merge` puts the types
 of included files in the JSON too. The keys, a field that is absent and
-one that the schema does not have are as for Protocol Buffers.
+one that the schema does not have are as for Protocol Buffers. `--as
+thrift-binary` and `thrift-compact` are the command line's names for the two.
 
 ### A FlatBuffers table
 
@@ -1225,7 +1405,8 @@ cf_schema_codec(&settings, &s, &err);
 
 A writer leaves a scalar out when it has the schema's default, so give
 the same defaults in your contract, or declare the field `= null` in the
-schema where the difference matters. A union is two keys, `shape_type` and
+schema where the difference matters. The command line has `--as
+flatbuffers`. A union is two keys, `shape_type` and
 `shape`. When the schema has a `file_identifier`, a file without it is
 refused.
 
@@ -1246,7 +1427,8 @@ cf_schema_codec(&settings, &s, &err);
 
 `CF_SCHEMA_CAPNP_PACKED` reads packed messages by the same schema. A
 number that has the schema's default is not there, as in FlatBuffers. The
-member of a union that is set is a key like the others.
+member of a union that is set is a key like the others. The command line
+has `--as capnp` and `--as capnp-packed`.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,
@@ -1471,16 +1653,28 @@ binding and `gen build --extensions` use.
   loses to it. Put the member first, as above.
 * **Formats mix.** The included document is read by its own name's format, else by
   its content: a TOML file can include a JSON one.
+* **A file that may be absent** (2.8, D-287) has a `?` behind its name:
+  `"$include" = "local.toml?"`, and for a part `"$import" = "local.toml?#/db"`. Only
+  absence is forgiven: a file that is there and cannot be read is an error.
+* **Each file of a directory** that fits (2.8): `"$include" = "conf.d/*.toml"`. A
+  `*` stands for any bytes, in the last part of the name only; the order is that of
+  the names' bytes, so the last wins, as in a drop-in directory. A name that begins
+  with a dot does not fit, no file that fits is no error, and a directory that is not
+  there is one, unless a `?` is behind it. All the `*` of a source take at most
+  4,096 files. `$import` takes none.
 * **What it may reach.** The file's own directory and below (`root` moves it), a
   depth of 16 (`max_depth`; 0 is unlimited), and never itself: a cycle is refused
   whatever the depth. An absolute path or a `..` that leaves `root` is refused.
   In a drop-in directory read with `CF_TRUSTED_DIR` the included file and the
   directories on the way to it are held to its rules.
 * **Provenance.** `explain()` names the included file and line. A change in an
-  included file is seen by `cf_changed`, the watchers and `cf_live`.
+  included file is seen by `cf_changed`, the watchers and `cf_live`, and so is an
+  absent one that comes, and a file that comes to a `*` or goes from it.
 * **Another place to read from.** `cf_include_loader` replaces the file loader: a
   function that gets the name as written and the including document's name and
-  returns the bytes, from memory, an archive or a store.
+  returns the bytes, from memory, an archive or a store. It gets a name without its
+  `?`, and says that there is no such document by `CF_TRUE` with no name; a `*` is
+  its own to read.
 
 C++ has `Builder::fileWithOptions(name, rank, path, "include,import", root, maxDepth)`
 and Rust `Builder::file_with(..., "include,import", root, max_depth)`.
@@ -2937,7 +3131,9 @@ configforge gen build --schema app.schema.json --source base.yaml=sys-file \
 ```
 
 After `#include "app_config.h"` a value is a member, `APP_CONFIG.server.port`,
-and a misspelt name does not compile.
+and a misspelt name does not compile. A list is an array with its count beside
+it, and an array of tables one of structs: `APP_CONFIG.upstream[i].host` for `i`
+below `APP_CONFIG.upstream_count`.
 
 Or as tables, with `--target c-baked`, for a program that looks keys up by
 name or has to say where a value came from. It links `configforge_baked`,
@@ -2958,7 +3154,7 @@ For such a target:
   options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),
   `CF_WITH_SCHEMA` (a JSON Schema as the contract), `CF_WITH_INCLUDE`
   (`$include`, `$import` and expressions), `CF_WITH_LIVE` (`cf_live`),
-  `CF_WITH_MEMBERS` (a contract for the tables of a list, `hosts.*.name`)
+  `CF_WITH_MEMBERS` (a contract for the tables of a list or a map, `hosts.*.name`)
   and `CF_WITH_STREAM` (documents read a window at a time);
 * shorten the limits (`CF_KEY_MAX`, `CF_MESSAGE_MAX`, `CF_PATH_MAX`,
   `CF_MAX_DEPTH`) and set `CF_STACK_BUDGET`: the build measures every
