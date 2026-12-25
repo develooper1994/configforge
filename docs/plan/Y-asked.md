@@ -233,7 +233,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-75
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (2db746f5)
 * **decided**:
   * D-297: every field goes into an edit, and the library takes out what did not change.
 * **files**: `lib/config/src/core/fields.c`, `lib/config/src/core/edit.c`, `lib/config/src/bridge/file.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
