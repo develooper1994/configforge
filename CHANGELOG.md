@@ -14,6 +14,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge gen --lang rust` and `--lang python`: a list is a `Vec` or a `List`, of its values or of a struct for each table (D-278)
 - `configforge gen build --target c` writes an array of tables as an array of structs with its count (D-279)
 - `configforge gen schema --from` drafts an array of tables by the members of all of them; it was left out (D-280)
+- The weekly benchmark compares whole configuration libraries: one program with a file, the environment and the command line, written with ConfigForge, libconfig, libConfuse and libucl (D-281)
 
 ### Changed
 

@@ -23,6 +23,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
    * P-18a, whole libraries compared, the harness and libconfig: after Y-58, so
      that it measures the one-struct call as it will stay;
    * P-18b, libucl, libConfuse and the page: after P-18a;
+   * P-19, one load faster than every other library's: what P-18b showed;
    * X-29, Protocol Buffers extensions: last, since the fewest will ask for it.
 
 A new card is named here, under its version, when it is written.

@@ -148,3 +148,29 @@ Left out on purpose, with the reason:
 * **accept**: `whole.same`, `gate.perfpage`, `gate.actionlint`; ACCEPT-LINUX and ACCEPT-CI; a dispatched run of the bench workflow that ends green with four rows.
 * **stop if**: a library needs a change to its sources to build.
 * **docs**: `CHANGELOG.md` "### Added"; `docs/Performance.md`; `docs/Dependencies.md` (a row each, beside yyjson's); `docs/Roadmap.md` ("Measured against the libraries a program would otherwise use" gets 🟩).
+
+---
+
+<a id="p-19"></a>
+## P-19 - One load, faster than every other library's
+
+* **id**: P-19
+* **goal**: `whole_configforge` (D-281) loads its 24 settings in less time than libconfig, libConfuse and libucl, and its peak is not above theirs with TOML alone.
+* **why**: the first numbers of the whole comparison: a load took 23 µs, and libconfig's 15 and libConfuse's 21. The lookup is the fastest. The maintainer asked to be ahead of the others, and of the version before, in nearly everything and with proof, and in speed first.
+* **needs**: nothing
+* **size**: large
+* **version**: 2.8.0
+* **status**: open
+* **decided**:
+  * Measured by `whole_<library> --time` and by callgrind on a loop of loads, 292,278 instructions at the start against libconfig's 179,169, and by `strace -c`: 13 system calls a load, against 7.
+  * The order: the system calls of opening a file; memory that is cleared or taken larger than it is used; a key that is hashed, checked or searched for more than once; the environment.
+  * What the load promises stays: where a value came from, the contract, what a file may be (a link that is swapped, a file that is not regular), strong guarantees, and frames of 2048 bytes. A check is not dropped for speed; it is done once.
+  * The rule of docs/Performance.md for a change: 5 % in its cell with both compilers, and nothing else above 1 % worse.
+* **files**: `lib/config/src/`, `lib/base/src/`, `lib/platform/src/`, `lib/text/src/`; last `docs/Performance.md` ("What was tried"), `CHANGELOG.md`.
+* **steps**:
+  1. The profile by function and by line; the list of what is done twice.
+  2. One change at a time, with the count before and after; the ones that do not pay are reverted and written down.
+  3. The 18 documents of the reader's comparison and the lookup, unchanged or better.
+* **accept**: `load_us` of `configforge` under that of each other library, in the same run, with GCC and with Clang; ACCEPT-LINUX and ACCEPT-CI.
+* **stop if**: the next change would break a promise above.
+* **docs**: `docs/Performance.md`; `CHANGELOG.md` "### Changed"; `docs/Roadmap.md` ("The aim").

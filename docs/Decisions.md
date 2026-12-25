@@ -300,6 +300,7 @@ gets reopened every six months.
 | [D-278](decisions/D-278.md) | A list in generated code is the language's own, of values or of structs | — | Built: [Y-59a](plan/Y-asked.md#y-59a), [Y-59b](plan/Y-asked.md#y-59b) |
 | [D-279](decisions/D-279.md) | An array of tables in plain C is an array of one struct | — | Built: [Y-60](plan/Y-asked.md#y-60) |
 | [D-280](decisions/D-280.md) | A draft has the members of an array's tables | amends D-96 | Built: [Y-61](plan/Y-asked.md#y-61) |
+| [D-281](decisions/D-281.md) | Whole libraries are compared by one small program | — | Built: [P-18a](plan/P-measured.md#p-18a), [P-18b](plan/P-measured.md#p-18b) |
 | [D-283](decisions/D-283.md) | 2.8.0 promises the eight functions that were experimental in 2.7 | — | Built: no card |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,

@@ -682,7 +682,7 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   `settings.c` is that source's example and no longer writes a file
   itself. Done: `cf_builder_overrides` (D-128), and `settings.c` sets a
   value with `cf_write`.
-* ⬜ **Measured against the libraries a program would otherwise use.**
+* 🟩 **Measured against the libraries a program would otherwise use.**
   `bench/` measures this library against itself. The same documents read
   by inih, libconfig, cJSON, toml++ (or tomlc99), libyaml, and this
   library - time to parse, time to look up, peak memory, the stripped
@@ -690,12 +690,11 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   "Measured" whichever way they come out. The "Fast, and without
   copying" benchmark of the formats above uses the same harness. Done
   when CI runs it on Linux and the table is generated, not written. The
-  readers' half is done (`bench/compare/`, D-111); whole libraries, with
-  layers and a contract, are the cards [P-18a](plan/P-measured.md#p-18a)
-  and [P-18b](plan/P-measured.md#p-18b), for 2.8.0.
-  This is the other comparison, of whole configuration libraries: the
-  one of the readers is "The aim: beat the others at everything" below
-  (P-1b), and this stays open.
+  readers' half is `bench/compare/` (D-111). Whole libraries, with layers
+  and a contract, are its `whole/` (D-281): ConfigForge, libconfig,
+  libConfuse and libucl, in one table that CI writes. What the table says
+  ConfigForge is behind in is the work of "The aim: beat the others at
+  everything" below.
 * 🟨 **Used by a program not written for it.** Every example here was
   written for the library. One small open-source daemon whose
   configuration code is replaced by this library, in a fork, shows what
@@ -954,7 +953,9 @@ first user meets. In the order proposed:
   compiler. Built (P-1b), first round: 11 libraries in 6 formats; the
   README's lead lines wait for the first weekly run. Print speed: JSON,
   three libraries (P-11, D-167); ConfigForge's own line waits for a
-  compact JSON encoder.
+  compact JSON encoder. Whole libraries (D-281): a lookup is the fastest of
+  the four; one load was behind libconfig and libConfuse, and is
+  [P-19](plan/P-measured.md#p-19).
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
   own** (the `lanes` library, A-2, da0dd49, with a scalar form and a SWAR backend, P-2, e0c0904; the SIMD tiers and run-time dispatch remain). The gap, as checked on 2026-11-19 against the libraries'
   own pages: every piece exists somewhere, the whole does not.
