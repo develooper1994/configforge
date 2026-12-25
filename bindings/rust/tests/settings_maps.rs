@@ -105,3 +105,21 @@ fn what_is_no_map() {
     assert!(why::<Named>().contains("whole key"));
     assert!(why::<Marked>().contains("no range and no flags"));
 }
+
+#[test]
+fn one_struct_under_two_keys() {
+    let pairs = [("a.b.name", "x"), ("c.name", "y"), ("c.max", "3")];
+    let b = Path::define_under(
+        Path::define_under(Builder::new(), "a.b").memory("m", rank::USER_FILE, &pairs),
+        "c",
+    );
+    let cfg = b.unknown(Unknown::Reject).create().unwrap();
+    assert_eq!(Path::read_under(&cfg, "a.b").unwrap().max, 10);
+    let c = Path::read_under(&cfg, "c").unwrap();
+    assert_eq!((c.name.as_str(), c.max), ("y", 3));
+    let e = Path::define_under(Builder::new(), "d")
+        .create()
+        .err()
+        .unwrap();
+    assert_eq!(e.key, "d.name");
+}

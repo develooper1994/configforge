@@ -8,6 +8,7 @@ cf_builder_codec|the first failure is deferred to cf_builder_create, so a defini
 cf_builder_credentials|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_define|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_fields_define|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
+cf_fields_define_under|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_digest_key|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_dir|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_document|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")

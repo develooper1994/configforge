@@ -407,10 +407,11 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                                    f.step)
 
 
-def define(builder: Builder, cls: type[Any]) -> Builder:
+def define(builder: Builder, cls: type[Any], *, under: str = "") -> Builder:
     """Every field of ``cls``, nested sections included, defined in
-    ``builder``."""
-    _define(builder, cls, "")
+    ``builder``; with ``under="cache.a"`` every key is under that one, as
+    for a second instance of the class."""
+    _define(builder, cls, under + "." if under else "")
     return builder
 
 
@@ -464,10 +465,10 @@ def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
     return cls(**values)
 
 
-def read(cfg: Config, cls: type[T]) -> T:
+def read(cfg: Config, cls: type[T], *, under: str = "") -> T:
     """An instance of ``cls`` filled from ``cfg``; an unset field has its
-    default."""
-    return typing.cast(T, _read(cfg, cls, ""))
+    default. ``under`` is as ``define`` had it."""
+    return typing.cast(T, _read(cfg, cls, under + "." if under else ""))
 
 
 def load(cls: type[T], *, app: str | None = None, builder: Builder | None = None,

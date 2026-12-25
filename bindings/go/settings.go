@@ -98,10 +98,16 @@ func LoadFrom(v any, b *Builder) error {
 // DefineStruct defines a key for each field of the struct v points to, as
 // Load does. With Fill it is Load for a program that keeps its Config.
 func (b *Builder) DefineStruct(v any) *Builder {
+	return b.DefineStructUnder("", v)
+}
+
+// DefineStructUnder is DefineStruct with every key under that one, for a second
+// struct of the same type: "cache.a" and "cache.b". FillUnder reads it.
+func (b *Builder) DefineStructUnder(key string, v any) *Builder {
 	s, err := target(v)
 	if err == nil {
 		var p *plan
-		if p, err = planOf(s.Type()); err == nil {
+		if p, err = planOf(s.Type(), key); err == nil {
 			for i := range p.fields {
 				if err = b.defineField(&p.fields[i], s.FieldByIndex(p.fields[i].index)); err != nil {
 					break
@@ -118,11 +124,16 @@ func (b *Builder) DefineStruct(v any) *Builder {
 // Fill reads each field of the struct v points to; the struct is as it was
 // when one of them is refused.
 func (c *Config) Fill(v any) error {
+	return c.FillUnder("", v)
+}
+
+// FillUnder is Fill for the keys of DefineStructUnder.
+func (c *Config) FillUnder(key string, v any) error {
 	s, err := target(v)
 	if err != nil {
 		return err
 	}
-	p, err := planOf(s.Type())
+	p, err := planOf(s.Type(), key)
 	if err != nil {
 		return err
 	}
@@ -245,12 +256,16 @@ func target(v any) (reflect.Value, error) {
 	return p.Elem(), nil
 }
 
-func planOf(t reflect.Type) (*plan, error) {
+// planOf is the struct's fields with their keys, under `under` where that is one.
+func planOf(t reflect.Type, under string) (*plan, error) {
+	p := &plan{}
+	if under != "" { // as many as the program names, so not kept
+		return p, p.add(t, nil, under+".", nil)
+	}
 	if got, ok := plans.Load(t); ok {
 		r := got.(planned)
 		return r.p, r.err
 	}
-	p := &plan{}
 	err := p.add(t, nil, "", nil)
 	plans.Store(t, planned{p, err})
 	return p, err

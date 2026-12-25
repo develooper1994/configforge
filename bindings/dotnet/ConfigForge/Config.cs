@@ -54,10 +54,17 @@ public sealed class Config : IDisposable
     }
 
     /// <summary>The type's value from a configuration that
-    /// <see cref="Builder.Define{T}"/> gave its contract.</summary>
+    /// <see cref="Builder.Define{T}()"/> gave its contract.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
     [RequiresDynamicCode(Scalar.Reflects)]
     public T Read<T>() where T : notnull => (T)Contract.Of(typeof(T)).Read(this);
+
+    /// <summary>The type's value from the keys that
+    /// <see cref="Builder.Define{T}(string)"/> defined under
+    /// <paramref name="under"/>.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public T Read<T>(string under) where T : notnull => (T)Contract.Of(typeof(T), Native.Whole(under)).Read(this);
 
     /// <summary>A key's value as a <typeparamref name="T"/>: any type a property
     /// of <see cref="Load{T}"/>'s can have. Throws

@@ -124,3 +124,22 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: the bindings' tests, `gen.contract`, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a binding would have to parse keys by itself; the library gives it the names.
 * **docs**: `docs/decisions/D-291.md`; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.
+
+<a id="y-71"></a>
+## Y-71 - A program's struct under a key
+
+* **id**: Y-71
+* **goal**: one table of fields, or one struct, is defined and read for `cache.a` and for `cache.b`.
+* **why**: C writes the keys of a table whole, so two structs of one type need two tables; a library cannot put its struct under the program's key. Viper and koanf have it.
+* **needs**: nothing
+* **size**: small
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-292: the key is an argument of the call that defines and of the one that reads, in every language. What a field names whole stays so.
+* **files**: `lib/config/include/configforge/cf_fields.h`, `lib/config/src/core/fields.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. The two functions in C, with a test: two keys, none, a key too long, a refusal's key. Then each language.
+* **accept**: `unit.test_fields`, `unit.test_wrapper_load_cxx11`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: `cf_load` takes more than 1% more instructions.
+* **docs**: `docs/decisions/D-292.md` and its row; `CHANGELOG.md` "### Added"; `docs/Guide.md`; `docs/Roadmap.md`.

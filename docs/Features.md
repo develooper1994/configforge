@@ -65,6 +65,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - The program's own struct filled in one call, in C, C++, Python, Rust, Go and .NET ([Guide](Guide.md#2-the-first-program), 2.5)
 - In that struct, lists, lists of structs and a check of its own, in C (**2.8**)
 - In that struct, tables whose names the user picks, in all of these languages (**2.9**) ([Guide](Guide.md#tables-whose-names-the-user-picks))
+- One struct under several keys, `cache.a` and `cache.b` (**2.9**) ([Guide](Guide.md#2-the-first-program))
 - Which keys the program reads ([Guide](Guide.md#which-keys-the-program-reads), 1.1); reads the contract does not have (2.1)
 - Where a value was set, for a program's own refusal of it (`cf_where`, 2.5)
 - `--help` written from the contract (`cf_usage`, 1.8)

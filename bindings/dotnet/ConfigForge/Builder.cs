@@ -291,7 +291,7 @@ public sealed class Builder : IDisposable
     }
 
     /// <summary>A key for each property of <typeparamref name="T"/>, as
-    /// <see cref="Config.Load{T}"/> has it. With <see cref="Config.Read{T}"/> it
+    /// <see cref="Config.Load{T}"/> has it. With <see cref="Config.Read{T}()"/> it
     /// is Load for a program that keeps its <see cref="Config"/>. Throws
     /// <see cref="ArgumentException"/> for a type that cannot be a contract.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
@@ -300,6 +300,18 @@ public sealed class Builder : IDisposable
     {
         BuilderHandle h = Live();
         Contract.Of(typeof(T)).Define(h.DangerousGetHandle(), h.Pins);
+        return this;
+    }
+
+    /// <summary><see cref="Define{T}()"/> with every key under
+    /// <paramref name="under"/>, for a second value of the same type: <c>cache.a</c>
+    /// and <c>cache.b</c>.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public Builder Define<T>(string under) where T : notnull
+    {
+        BuilderHandle h = Live();
+        Contract.Of(typeof(T), Native.Whole(under)).Define(h.DangerousGetHandle(), h.Pins);
         return this;
     }
 

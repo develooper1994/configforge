@@ -609,8 +609,24 @@ static void test_steps() {
     check(!stepped("APP_BLOCK=1024", "APP_SIZES=8,16,8"), "one of the list twice");
 }
 
+static void test_under() {
+    const cf::Contract<Stepped> a("disk.a"), b("disk.b");
+    char                        size[] = "APP_DISK__B__BLOCK=1024";
+    char*                       env[]  = {size, nullptr};
+    cf::Builder                 from;
+    from.env("env", CF_RANK_ENV, "APP_", env).define(a).define(b);
+    from.unknown(CF_UNKNOWN_REJECT);
+    const cf::Config cfg = from.create();
+    Stepped          s, t;
+    cf::Error        err;
+
+    check(bool(cfg) && a.read(cfg, s, err) && b.read(cfg, t, err), "both are read");
+    check(s.block == 4096 && t.block == 1024, "each from its own keys");
+}
+
 int main() {
     test_defaults();
+    test_under();
     test_steps();
     test_formats();
     test_variables();

@@ -101,7 +101,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_entry.h`](#cf_entryh) - 14
 - [`cf_error.h`](#cf_errorh) - 13
 - [`cf_explain.h`](#cf_explainh) - 4
-- [`cf_fields.h`](#cf_fieldsh) - 3
+- [`cf_fields.h`](#cf_fieldsh) - 5
 - [`cf_file.h`](#cf_fileh) - 9
 - [`cf_flatten.h`](#cf_flattenh) - 10
 - [`cf_image.h`](#cf_imageh) - 14
@@ -3991,7 +3991,7 @@ D-277); a build without CF_WITH_MEMBERS refuses it.
 CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L960).
+Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L991).
 
 The struct from the command line, the environment and the defaults, the
 sources of cf_app; a key the table does not have is refused. For files and
@@ -4003,7 +4003,7 @@ with `err` set, otherwise.
 CF_API cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields, size_t count, size_t each);
 ```
 
-Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L569).
+Implementation: [`cf_fields_define` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L582).
 
 A definition for each field. CF_FALSE for an entry that contradicts itself -
 a range its member cannot hold, a default with no name - which
@@ -4014,11 +4014,34 @@ Guarantee: basic. The fields before the wrong one are defined.
 CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L946).
+Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L971).
 
 Each field from a configuration.
 Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
 with `err` naming the key and where its value was set, otherwise.
+
+```c
+CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_define_under(struct cf_builder* b, const char*        under, const cf_field*    fields, size_t count, size_t each);
+```
+
+Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_fields_define_under` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L587).
+
+The two above with every key of the table under `under`, NULL for none: one table
+for the structs of "cache.a" and "cache.b" (2.9, D-292). A variable that a
+CF_FIELD_ENV names is that one variable wherever the table is.
+Guarantee: basic. As cf_fields_define.
+
+```c
+CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under( const struct cf_config* c, const char* under, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
+```
+
+Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_fields_read_under` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L976).
+
+Guarantee: strong. As cf_fields_read.
 
 ## cf_file.h
 

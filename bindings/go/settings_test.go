@@ -469,3 +469,29 @@ func TestKeyName(t *testing.T) {
 		}
 	}
 }
+
+func TestUnder(t *testing.T) {
+	type cache struct {
+		Dir  string
+		Size int `default:"64"`
+		Up   map[string]int
+	}
+	var a, b cache
+	src := with(map[string]any{"cache.a.dir": "/a", "cache.b.dir": "/b", "cache.b.size": 2, "cache.b.up.x": 1})
+	cfg, err := src.DefineStructUnder("cache.a", &a).DefineStructUnder("cache.b", &b).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if err := errors.Join(cfg.FillUnder("cache.a", &a), cfg.FillUnder("cache.b", &b)); err != nil {
+		t.Fatal(err)
+	}
+	if a.Dir != "/a" || a.Size != 64 || b.Dir != "/b" || b.Size != 2 || b.Up["x"] != 1 {
+		t.Fatal(a, b)
+	}
+	_, err = New().DefineStructUnder("cache.c", &cache{}).Create()
+	var e *Error
+	if !errors.As(err, &e) || e.Key != "cache.c.dir" {
+		t.Fatal(err)
+	}
+}

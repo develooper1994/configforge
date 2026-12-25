@@ -11,6 +11,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The same in the other languages: `map[string]T` in Go, `dict[str, T]` in Python, `BTreeMap<String, T>` or `HashMap` in Rust, `Dictionary<string, T>` and its interfaces in .NET (D-291)
 - `configforge gen --lang cpp`, `rust` and `python`: names that the user picks are a map, of values or of a struct; they were a comment (D-291)
 - `Config.Children` in the .NET binding: the names right under a key
+- `cf_fields_define_under` and `cf_fields_read_under`: a program's struct under a key, `cache.a` and `cache.b` from one table; the same in C++, Python, Go, Rust and .NET (D-292)
 
 ## 2.8.0 — unreleased
 

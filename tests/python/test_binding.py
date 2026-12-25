@@ -550,6 +550,17 @@ class Loading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.load(Whole, app="loaded", builder=cf.Builder())
 
+    def test_under_a_key(self):
+        b = of({"cache.a.host": "a", "cache.b.host": "b", "cache.b.port": "9"})
+        cf.define(b, Upstream, under="cache.a")
+        cf.define(b, Upstream, under="cache.b")
+        with b.unknown(cf.UNKNOWN_REJECT).create() as cfg:
+            self.assertEqual(cf.read(cfg, Upstream, under="cache.a"), Upstream("a"))
+            self.assertEqual(cf.read(cfg, Upstream, under="cache.b"), Upstream("b", 9))
+        with self.assertRaises(cf.Error) as e:
+            cf.define(cf.Builder(), Upstream, under="cache.c").create()
+        self.assertEqual(e.exception.key, "cache.c.host")
+
     def test_names_that_the_user_picks(self):
         s = cf.load(Fleet, builder=of({
             "server.beta.host": "b", "server.alpha.host": "a", "server.alpha.port": "9",

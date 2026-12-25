@@ -345,6 +345,16 @@ public class SettingsTests
     }
 
     [Fact]
+    public void UnderAKey()
+    {
+        using Config cfg = With(("cache.a.name", "x"), ("cache.b.name", "y"), ("cache.b.max", "3"))
+            .Define<Path>("cache.a").Define<Path>("cache.b").Unknown(UnknownPolicy.Reject).Create();
+        Assert.Equal((new Path("x"), new Path("y", 3)), (cfg.Read<Path>("cache.a"), cfg.Read<Path>("cache.b")));
+        Assert.Equal("c.name",
+            Assert.Throws<ConfigForgeException>(() => new Builder().Define<Path>("c").Create()).Key);
+    }
+
+    [Fact]
     public void NamesThatTheUserPicks()
     {
         Fleet f = From<Fleet>("""

@@ -1197,7 +1197,75 @@ static void test_maps_definitions(void) {
     no_table(t, 1, "is that of a map's names");
 }
 
+typedef struct cache {
+    char     dir[16];
+    unsigned size;
+    unsigned ports[2];
+    unsigned ports_count;
+} cache;
+
+static const cf_field cache_fields[] = {
+    CF_FIELD_TEXT_WITH(cache, dir, "dir", NULL, CF_REQUIRED, NULL),
+    CF_FIELD_UINT(cache, size, "size", 64, 1, 512),
+    CF_FIELD_UINT(cache, ports[0], "ports", 0, 1, 65535),
+    CF_FIELD_LIST(cache, ports, ports_count)};
+
+/* One table for two structs (D-292). */
+static void test_under(void) {
+    static const cf_pair pairs[] = {
+        {"cache.a.dir", "/a"},        {"cache.b.dir", "/b"},    {"cache.b.size", "128"},
+        {"cache.b.ports.count", "1"}, {"cache.b.ports.0", "9"}, {"dir", "/top"}};
+    char        deep[CF_KEY_MAX];
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_build(NULL);
+    cf_config*  c;
+    cache       a;
+    cache       z;
+
+    check(cf_fields_define_under(b, "cache.a", CF_FIELDS_OF(cache_fields)) &&
+              cf_fields_define_under(b, "cache.b", CF_FIELDS_OF(cache_fields)) &&
+              cf_fields_define_under(b, NULL, CF_FIELDS_OF(cache_fields)),
+          "defined three times");
+    cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+    (void)cf_builder_memory(b, "m", CF_RANK_USER_FILE, pairs, 6);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, err.message);
+    if (c == NULL) {
+        return;
+    }
+    check(cf_fields_read_under(c, "cache.a", CF_FIELDS_OF(cache_fields), &a, &err),
+          err.message);
+    check(strcmp(a.dir, "/a") == 0 && a.size == 64u && a.ports_count == 0u,
+          "the first");
+    check(cf_fields_read_under(c, "cache.b", CF_FIELDS_OF(cache_fields), &z, &err),
+          err.message);
+    check(strcmp(z.dir, "/b") == 0 && z.size == 128u && z.ports_count == 1u &&
+              z.ports[0] == 9u,
+          "the second");
+    check(cf_fields_read_under(c, "", CF_FIELDS_OF(cache_fields), &z, &err) &&
+              strcmp(z.dir, "/top") == 0,
+          "and one under nothing");
+    memset(deep, 'k', sizeof deep);
+    deep[sizeof deep - 1u] = '\0';
+    check(!cf_fields_read_under(c, deep, CF_FIELDS_OF(cache_fields), &z, &err) &&
+              strstr(err.message, "too long") != NULL,
+          "a key that is too long there");
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    (void)cf_fields_define_under(b, "cache.a", CF_FIELDS_OF(cache_fields));
+    c = cf_builder_create(b, &err);
+    check(c == NULL && strcmp(err.key, "cache.a.dir") == 0, "a refusal names its key");
+    cf_config_free(c);
+    b = cf_build(NULL);
+    check(!cf_fields_define_under(b, deep, CF_FIELDS_OF(cache_fields)),
+          "and one is not defined");
+    c = cf_builder_create(b, &err);
+    check(c == NULL, "which create says");
+}
+
 int main(void) {
+    test_under();
     test_defaults();
     test_values();
     test_refusals();

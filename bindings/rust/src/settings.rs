@@ -23,6 +23,15 @@ pub trait Settings: Sized {
     fn read(cfg: &Config) -> Result<Self, Error> {
         Self::read_in(cfg, "")
     }
+    /// [`define`](Settings::define) with every key under `key`, for a second
+    /// struct of the same type: `cache.a` and `cache.b`.
+    fn define_under(b: Builder, key: &str) -> Builder {
+        Self::define_in(b, &format!("{key}."))
+    }
+    /// [`read`](Settings::read) of what `define_under` defined.
+    fn read_under(cfg: &Config, key: &str) -> Result<Self, Error> {
+        Self::read_in(cfg, &format!("{key}."))
+    }
     #[doc(hidden)]
     fn define_in(b: Builder, prefix: &str) -> Builder;
     #[doc(hidden)]

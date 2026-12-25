@@ -190,6 +190,26 @@ the list is empty. With files or other sources, `cf_fields_define` and `cf_field
 around a builder of your own. Where nothing may be read at run time, `gen
 build` writes such a struct as constants instead.
 
+One table serves two structs of the same type, each under a key of its own (2.9,
+D-292):
+
+```c
+(void)cf_fields_define_under(b, "cache.a", CF_FIELDS_OF(cache_fields));
+(void)cf_fields_define_under(b, "cache.b", CF_FIELDS_OF(cache_fields));
+/* ... the configuration c of b ... */
+cf_fields_read_under(c, "cache.a", CF_FIELDS_OF(cache_fields), &a, &err);
+```
+
+So does the struct of another language, where the two calls take the key as well:
+
+| Language | Defined | Read |
+| -------- | ------- | ---- |
+| C++ | `cf::Contract<Cache> a("cache.a")`, `b.define(a)` | `a.read(cfg, out, err)` |
+| Python | `cf.define(b, Cache, under="cache.a")` | `cf.read(cfg, Cache, under="cache.a")` |
+| Rust | `Cache::define_under(b, "cache.a")` | `Cache::read_under(&cfg, "cache.a")` |
+| Go | `b.DefineStructUnder("cache.a", &a)` | `cfg.FillUnder("cache.a", &a)` |
+| .NET | `b.Define<Cache>("cache.a")` | `cfg.Read<Cache>("cache.a")` |
+
 Keys are lowercase, dotted paths: `server.port`, `upstream.1.host`. A
 key is the same key in every source - that is what makes "which source
 won" a question with one answer.

@@ -3486,13 +3486,18 @@ template <typename S> class Contract {
                   "cf::load: the struct needs a CF_FIELDS beside it, in its namespace");
 
   public:
-    Contract() : mine_(), err_() {
+    Contract() : mine_(), err_(), prefix_() {
+    }
+    /* With every key under this one, for a second struct of the same type:
+       Contract<Cache>("cache.a") (2.9). A cf::key stays as it is. */
+    explicit Contract(const std::string& under)
+        : mine_(), err_(), prefix_(under.empty() ? under : under + ".") {
     }
 
     /* Builder::define(contract) calls this. */
     void defineInto(cf_builder* b) const {
         err_ = Error();
-        detail::definer<S> d(b, err_, mine_, std::string());
+        detail::definer<S> d(b, err_, mine_, prefix_);
         detail::each_field<S>(d);
     }
     /* What defineInto found that no contract can say: a default its type does
@@ -3505,7 +3510,7 @@ template <typename S> class Contract {
        was when this is false, and `err` says why. */
     bool read(const Config& c, S& out, Error& err) const {
         S                 made = S();
-        detail::reader<S> r(c.raw(), err, mine_, made, std::string());
+        detail::reader<S> r(c.raw(), err, mine_, made, prefix_);
         detail::each_field<S>(r);
         if (r.ok()) {
             out = std::move(made);
@@ -3516,6 +3521,7 @@ template <typename S> class Contract {
   private:
     S             mine_;
     mutable Error err_;
+    std::string   prefix_;
 };
 
 /* The struct from the builder's sources; the builder is empty afterwards. A key

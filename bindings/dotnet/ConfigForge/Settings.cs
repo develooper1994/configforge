@@ -581,6 +581,9 @@ internal sealed class Contract
 
     internal static Contract Of(Type t) => Known.GetOrAdd(t, static k => new Contract(k, null, "", []));
 
+    // As many as the program names, so not kept.
+    internal static Contract Of(Type t, string under) => new(t, null, under + ".", []);
+
     private Contract(Type t, object? initial, string prefix, IReadOnlyList<Type> within)
     {
         type = t;

@@ -566,8 +566,27 @@ static cf_bool fields_define_tables(cf_builder* b, const cf_field* f) {
     return CF_TRUE;
 }
 
+/* The field with its key under `under`, written into `key`, which holds CF_KEY_MAX;
+   CF_FALSE where that is too long. */
+static cf_bool field_under(cf_field* f, const char* under, char* key) {
+    if ((under == NULL) || (under[0] == '\0')) {
+        return CF_TRUE;
+    }
+    if (cf_fmt(key, CF_KEY_MAX, "%s.%s", under, f->key) >= CF_KEY_MAX) {
+        return CF_FALSE;
+    }
+    f->key = key;
+    return CF_TRUE;
+}
+
 cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count,
                          size_t each) {
+    return cf_fields_define_under(b, NULL, fields, count, each);
+}
+
+cf_bool cf_fields_define_under(cf_builder* b, const char* under, const cf_field* fields,
+                               size_t count, size_t each) {
+    char    key[CF_KEY_MAX];
     size_t  i  = 0;
     cf_bool ok = CF_TRUE;
 
@@ -585,6 +604,8 @@ cf_bool cf_fields_define(cf_builder* b, const cf_field* fields, size_t count,
 
         if (why != NULL) {
             ok = fields_refuse(b, f.key, why);
+        } else if (!field_under(&f, under, key)) {
+            ok = fields_refuse(b, f.key, "its key is too long there");
         } else if (f.kind == CF_FIELD_KIND_TABLES) {
             ok = fields_define_tables(b, &f);
         } else {
@@ -911,8 +932,9 @@ static cf_bool field_get_tables(const cf_config* c, const cf_field* f,
 }
 
 /* Every field into the struct `out`, or, with NULL, only whether all fit. */
-static cf_bool fields_get(const cf_config* c, const cf_field* fields, size_t count,
-                          size_t each, cf_error* err, char* out) {
+static cf_bool fields_get(const cf_config* c, const char* under, const cf_field* fields,
+                          size_t count, size_t each, cf_error* err, char* out) {
+    char   key[CF_KEY_MAX];
     size_t i = 0;
 
     while (i < count) {
@@ -922,6 +944,9 @@ static cf_bool fields_get(const cf_config* c, const cf_field* fields, size_t cou
         cf_bool        ok;
         const char*    why = field_on_top(fields, count, each, i, &f, &m);
 
+        if ((why == NULL) && !field_under(&f, under, key)) {
+            why = "its key is too long there";
+        }
         if ((why == NULL) && (f.kind == CF_FIELD_KIND_TABLES)) {
             why = field_tables(&f, &t);
         }
@@ -945,15 +970,21 @@ static cf_bool fields_get(const cf_config* c, const cf_field* fields, size_t cou
 
 cf_bool cf_fields_read(const cf_config* c, const cf_field* fields, size_t count,
                        size_t each, void* out, cf_error* err) {
+    return cf_fields_read_under(c, NULL, fields, count, each, out, err);
+}
+
+cf_bool cf_fields_read_under(const cf_config* c, const char* under,
+                             const cf_field* fields, size_t count, size_t each,
+                             void* out, cf_error* err) {
     if ((c == NULL) || (out == NULL) || !fields_known(fields, count, each)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "no configuration, no struct to fill, or no table of "
                             "fields that this library knows");
     }
-    if (!fields_get(c, fields, count, each, err, NULL)) {
+    if (!fields_get(c, under, fields, count, each, err, NULL)) {
         return CF_FALSE;
     }
-    (void)fields_get(c, fields, count, each, NULL, (char*)out);
+    (void)fields_get(c, under, fields, count, each, NULL, (char*)out);
     return CF_TRUE;
 }
 
