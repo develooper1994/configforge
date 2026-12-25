@@ -400,7 +400,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: Y-83
 * **size**: medium
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (c9a92e1b)
 * **decided**:
   * D-305: within one table; keys of two tables are refused.
 * **files**: `lib/config/src/core/relation.c`, `lib/config/src/core/members.c`, `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`; last the pages.
