@@ -191,6 +191,7 @@ cfi_file_write_private
 cfi_fmt_shown
 cfi_ks_is_array
 cfi_ks_near
+cfi_ks_take_defaults
 cfi_overrides_write
 cfi_path_up
 cfi_platform_slurp

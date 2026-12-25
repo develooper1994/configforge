@@ -587,6 +587,8 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
             return CF_TRUE;
         }
     }
+#else
+    (void)less; /* only a real has an exponent */
 #endif
     return js_number_value(s, start, is_real, v);
 }

@@ -467,6 +467,34 @@ static void test_defined_a_few(void) {
     check(got[1] < (3u * got[0]), "twice as many need about twice the room");
 }
 
+/* A contract that is applied again gives a list's tables no second default. */
+static void test_applied_twice(cf_arena* ar) {
+    cf_defset       ds;
+    cf_keyspace     ks;
+    cf_error        err = CF_ERROR_INIT;
+    cf_value        v;
+    const cf_entry* e;
+    size_t          n;
+
+    cf_defset_init(&ds, ar, 4);
+    check(cf_def_int(&ds, "hosts.*.port", 22, 1, 99, 0, &err), "a member is defined");
+    cf_defset_seal(&ds);
+    check(cf_ks_init(&ks, ar, 4), "a key space");
+    cf_value_int(&v, 23);
+    check(cf_ks_add(&ks, "hosts.0.port", 12, CF_RANK_USER_FILE, &v, NULL), "a port");
+    cf_value_int(&v, 1);
+    check(cf_ks_add(&ks, "hosts.count", 11, CF_RANK_USER_FILE, &v, NULL), "a length");
+    check(cf_ks_resolve(&ks) &&
+              cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, NULL, &err),
+          "it is applied");
+    n = cf_ks_candidate_count(&ks);
+    check(cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, NULL, &err), "and again");
+    e = cf_ks_find(&ks, "hosts.0.port", 12);
+    check(n == 3u && cf_ks_candidate_count(&ks) == 3u, "one default, and one only");
+    check(e != NULL && e->selected != NULL && e->selected->value.u.i == 23,
+          "the port is the file's");
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -484,6 +512,9 @@ int main(void) {
     test_null_text_is_empty();
     test_open_range_text();
     test_defined_a_few();
+#if CF_WITH_MEMBERS
+    test_applied_twice(ar);
+#endif
 
     cf_arena_free(ar);
     return cf_test_done();

@@ -544,6 +544,92 @@ static void test_near(cf_arena* ar) {
     check(wrong == 0, "a walk finds what the search finds");
 }
 
+/* A key of three letters: `n` of 0 to 124, in the order of the keys. */
+static void key_of(unsigned n, char* key) {
+    key[0] = (char)('a' + (int)(n / 25u));
+    key[1] = (char)('a' + (int)((n / 5u) % 5u));
+    key[2] = (char)('a' + (int)(n % 5u));
+    key[3] = '\0';
+}
+
+static unsigned next_of(unsigned* seed) {
+    *seed = ((*seed * 1103515245u) + 12345u) & 0x7FFFFFFFu;
+    return *seed >> 8;
+}
+
+/* What two key spaces with the same candidates differ in. */
+static unsigned differs(const cf_keyspace* a, const cf_keyspace* b) {
+    unsigned wrong = cf_ks_count(a) != cf_ks_count(b);
+    size_t   i;
+
+    for (i = 0; i < cf_ks_count(a) && wrong == 0; ++i) {
+        const cf_entry*     x = cf_ks_at(a, i);
+        const cf_entry*     y = cf_ks_at(b, i);
+        const cf_candidate* c = x->chain;
+        const cf_candidate* d = y->chain;
+
+        wrong += strcmp(x->key, y->key) != 0;
+        wrong += (x->selected == NULL) != (y->selected == NULL);
+        wrong += x->selected != NULL && y->selected != NULL &&
+                 x->selected->value.u.i != y->selected->value.u.i;
+        for (; c != NULL && d != NULL; c = c->next, d = d->next) {
+            wrong += c->value.u.i != d->value.u.i || c->outcome != d->outcome ||
+                     c->source != d->source;
+        }
+        wrong += c != NULL || d != NULL;
+    }
+    return wrong;
+}
+
+/* Defaults put into their places are where sorting everything has them. */
+static void test_take_defaults(void) {
+    unsigned seed  = 7u;
+    unsigned wrong = 0;
+    unsigned round;
+
+    for (round = 0; round < 400u; ++round) {
+        cf_arena*          ar  = cf_arena_new(NULL, 0);
+        const unsigned     n   = next_of(&seed) % 60u;
+        const unsigned     gap = 1u + (next_of(&seed) % 40u);
+        const cf_cand_rec* was;
+        cf_keyspace        ks;
+        cf_keyspace        all;
+        cf_value           v;
+        char               key[4];
+        unsigned           i;
+        size_t             first;
+
+        cf_ks_init(&ks, ar, 1);
+        cf_ks_init(&all, ar, 1);
+        for (i = 0; i < n; ++i) {
+            const int source = (int)(next_of(&seed) % 6u) * 10;
+
+            key_of(next_of(&seed) % 125u, key);
+            cf_value_int(&v, (cf_i64)i);
+            check(cf_ks_add(&ks, key, 3, source, &v, NULL) &&
+                      cf_ks_add(&all, key, 3, source, &v, NULL),
+                  "a candidate is added");
+        }
+        check(cf_ks_resolve(&ks), "the first are resolved");
+        first       = cf_ks_candidate_count(&ks);
+        was         = ks.cands;
+        ks.resolved = CF_FALSE;
+        for (i = next_of(&seed) % gap; i < 125u; i += 1u + (next_of(&seed) % gap)) {
+            /* Every eighth round has one that is not in its order. */
+            key_of(((round % 8u) == 7u) ? (124u - i) : i, key);
+            cf_value_int(&v, 1000 + (cf_i64)i);
+            check(cf_ks_add_default(&ks, key, 3, 40, &v) &&
+                      cf_ks_add_default(&all, key, 3, 40, &v),
+                  "a default is added");
+        }
+        check(cfi_ks_take_defaults(&ks, first, was), "the defaults are taken");
+        check(cf_ks_resolve(&all), "all are resolved");
+        wrong += differs(&ks, &all);
+        cf_arena_free(ar);
+    }
+    check(wrong == 0, "a default goes where sorting has it");
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -557,6 +643,7 @@ int main(void) {
     test_fixed_candidate_strings();
     test_candidate_custom_allocation_limit();
     test_near(ar);
+    test_take_defaults();
     test_group_boundaries(ar);
     test_group_resolution_exhaustion();
 

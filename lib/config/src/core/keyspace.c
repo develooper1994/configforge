@@ -1251,6 +1251,140 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
     return CF_TRUE;
 }
 
+/* The record a candidate of a chain lies in. */
+static const cf_cand_rec* rec_of(const cf_candidate* c) {
+    return (const cf_cand_rec*)(const void*)((const char*)(const void*)c -
+                                             offsetof(cf_cand_rec, cand));
+}
+
+/* A candidate where the array of them has gone to, growing. */
+static cf_candidate* cand_moved(const cf_keyspace* ks, const cf_cand_rec* was,
+                                const cf_candidate* c) {
+    return (c != NULL) ? &ks->cands[rec_of(c) - was].cand : NULL;
+}
+
+static void entry_moved(const cf_keyspace* ks, const cf_cand_rec* was, cf_entry* e) {
+    cf_candidate* c;
+
+    e->chain    = cand_moved(ks, was, e->chain);
+    e->selected = cand_moved(ks, was, e->selected);
+    for (c = e->chain; c != NULL; c = c->next) {
+        c->next = cand_moved(ks, was, c->next);
+    }
+}
+
+/* The candidate of `r` among those of its key, and who is chosen of them then. */
+static void entry_take(cf_entry* e, cf_cand_rec* r) {
+    cf_candidate*  chosen = NULL;
+    cf_candidate** at     = &e->chain;
+    cf_candidate*  c;
+
+    while ((*at != NULL) && (cand_cmp(rec_of(*at), r) <= 0)) {
+        at = &(*at)->next;
+    }
+    r->cand.next = *at;
+    *at          = &r->cand;
+    for (c = e->chain; c != NULL; c = c->next) {
+        if (cf_outcome_can_win(c->outcome) != CF_FALSE) {
+            c->outcome = (chosen == NULL) ? CF_OUT_SELECTED : CF_OUT_SHADOWED;
+            chosen     = (chosen == NULL) ? c : chosen;
+        }
+    }
+    e->selected = chosen;
+}
+
+/* How many of the candidates from `first` on have a key of their own, or (size_t)-1
+   where one is not after the one before it. */
+static size_t keys_beside(const cf_keyspace* ks, size_t first) {
+    size_t more = 0u;
+    size_t at   = 0u;
+    size_t i;
+
+    for (i = first; i < ks->ncand; ++i) {
+        const cf_cand_rec* r   = &ks->cands[i];
+        int                cmp = 1;
+
+        if ((i > first) &&
+            (cf_cmp_bytes(r[-1].key, r[-1].keylen, r->key, r->keylen) >= 0)) {
+            return (size_t)-1;
+        }
+        while ((at < ks->count) && (cmp > 0)) {
+            const cf_entry* e = &ks->entries[at];
+
+            /* A default is most often given for a key that is there, and by it. */
+            cmp = (e->key == r->key)
+                      ? 0
+                      : cf_cmp_bytes(r->key, r->keylen, e->key, e->keylen);
+            at += (cmp > 0) ? 1u : 0u;
+        }
+        more += (cmp != 0) ? 1u : 0u;
+    }
+    return more;
+}
+
+cf_bool cfi_ks_take_defaults(cf_keyspace* ks, size_t first, const cf_cand_rec* was) {
+    const size_t more = keys_beside(ks, first);
+    const size_t all  = ks->count + more;
+    cf_entry*    out  = ks->entries;
+    size_t       from = ks->count;
+    size_t       i    = ks->ncand;
+    size_t       k;
+
+    if (more == (size_t)-1) {
+        return cf_ks_resolve(ks);
+    }
+    if (more != 0u) {
+        out = (cf_entry*)cf_arena_alloc(ks->arena, all * sizeof(cf_entry));
+        if (out == NULL) {
+            ks->count = 0u;
+            return CF_FALSE;
+        }
+    }
+    /* From the end, so that an entry is read before one is written over it. */
+    k = all;
+    while (k > 0u) {
+        cf_cand_rec* r   = (i > first) ? &ks->cands[i - 1u] : NULL;
+        int          cmp = -1; /* the default's key against the entry's */
+        cf_entry*    e;
+
+        --k;
+        e = &out[k];
+        if (from == 0u) {
+            cmp = 1;
+        } else if (r != NULL) {
+            const cf_entry* old = &ks->entries[from - 1u];
+
+            cmp = (old->key == r->key)
+                      ? 0
+                      : cf_cmp_bytes(r->key, r->keylen, old->key, old->keylen);
+        } else {
+            /* the entries are what is left */
+        }
+        if (cmp <= 0) {
+            --from;
+            *e = ks->entries[from];
+            if (ks->cands != was) {
+                entry_moved(ks, was, e);
+            }
+        } else if (r != NULL) {
+            e->key      = r->key;
+            e->keylen   = r->keylen;
+            e->chain    = NULL;
+            e->selected = NULL;
+        } else {
+            /* neither is left: not before k is 0 */
+        }
+        if ((r != NULL) && (cmp >= 0)) {
+            entry_take(e, r);
+            --i;
+        }
+    }
+    ks->entries  = out;
+    ks->count    = all;
+    ks->resolved = CF_TRUE;
+    return CF_TRUE;
+}
+
 /* public signature (and it writes through ks) */
 /* cppcheck-suppress constParameterPointer */
 void cf_ks_infer_untyped(cf_keyspace* ks) {
