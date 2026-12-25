@@ -3,7 +3,9 @@ the program writes it from the test contract, the module is imported by its
 path, and a configuration is read through its dataclass.
 
     CONFIGFORGE_LIB=<libconfigforge> python3 test_gen_python.py
-        <bindings/python/src> <configforge-gen> <schema> <workdir>
+        <bindings/python/src> <configforge-gen> <schema> <workdir> [<lists>]
+
+`lists` is a schema with lists of values and of tables (D-278).
 """
 
 import importlib.util
@@ -47,6 +49,7 @@ assert s.server.host == "0.0.0.0", s.server.host
 assert s.server.mode == "dev" and s.server.tls is False
 assert s.ratio == 0.25, s.ratio
 assert settings(**{"server.port": 9443}).server.port == 9443
+assert s.tags == ["a", "bé"], s.tags
 
 try:
     settings(**{"server.port": 70000})
@@ -72,4 +75,44 @@ got = (d.k__init__, d.k__post_init__, d.k__repr__, d.k__eq__, d.k__class__, d.k_
        d.x.k__init__, d.x.k__class__, d.k__hash__.y)
 assert got == tuple(range(9)), got
 assert d == cf.read(dunder.contract(cf.Builder()).create(), dunder.Settings) and repr(d)
+
+if len(sys.argv) > 5 and sys.argv[5]:
+    lists = load("gen_lists", sys.argv[5])
+
+    def listed(text):
+        """Settings of a JSON document, through the contract with lists."""
+        path = os.path.join(WORK, "lists.json")
+        with open(path, "w", encoding="utf-8") as out:
+            json.dump(text, out)
+        b = lists.contract(cf.Builder()).file("f", cf.rank.USER_FILE, path)
+        return cf.read(b.create(), lists.Settings)
+
+    none = listed({})
+    assert none.tags == ["a", 'b"c'] and none.ports == [] and none.srv.up == [], none
+    assert none.srv.name == "s" and none.list is True, none
+    none.ports.append(1)
+    assert listed({}).ports == [], "each has a list of its own"
+
+    some = listed({"tags": ["z"], "ports": [1, 2], "key": [{}, {"type": "ec"}],
+                   "srv": {"up": [
+                       {"host": "a", "token": "hidden", "class": 3, "tls": {"cert": "c"},
+                        "path": [{}, {"name": "/b"}], "tags": []},
+                       {"host": "b", "note": "n", "weight": 2.5, "tls": {"on": False}}]}})
+    assert some.tags == ["z"] and some.ports == [1, 2], some
+    assert [k.type for k in some.key] == ["rsa", "ec"], some
+    a, b = some.srv.up
+    assert (a.host, a.weight, a.note) == ("a", 0.1, None), a
+    assert (b.host, b.weight, b.note) == ("b", 2.5, "n"), b
+    assert (a.tls.on, a.tls.cert, b.tls.on, b.tls.cert) == (True, "c", False, None), some
+    assert [p.name for p in a.path] == ["/", "/b"] and b.path == [], some
+    assert a.tags == [] and b.tags == ["x"], some
+    assert a.token == "hidden" and "hidden" not in repr(some), some
+    assert not hasattr(a, "class_") and not hasattr(a, "max_conn"), a
+    assert not hasattr(some.srv, "a_deep"), some.srv
+    try:
+        listed({"srv": {"up": [{"note": "n"}]}})
+    except cf.Error as err:
+        assert "srv.up.0.host" in str(err), str(err)
+    else:
+        raise AssertionError("a table without its host was accepted")
 print("gen.python ok")

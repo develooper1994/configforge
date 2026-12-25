@@ -50,7 +50,7 @@ pub const SERVER_MODE: Key<String> = Key::new("server.mode", "dev");
 pub const SERVER_TLS: Key<bool> = Key::new("server.tls", false);
 pub const SERVER_TOKEN: Key<String> = Key::new("server.token", "");
 pub const SERVER_BIG: Key<i64> = Key::new("server.big", 0);
-// ratio: a real, which the Rust binding does not read yet
+// ratio: a real, which a Key does not have; Settings has it
 // tags: a list; its elements are tags.0, tags.1, ... and tags.count
 pub const OLD: Key<i64> = Key::new("old", 0);
 
@@ -62,6 +62,8 @@ configforge::settings! {
         pub server_tls: bool = "server.tls" => false,
         pub server_token: String = "server.token" => "",
         pub server_big: i64 = "server.big" => 0,
+        pub ratio: f64 = "ratio" => 0.25,
+        pub tags: Vec<String> = "tags" => vec!["a", "bé"],
         pub old: i64 = "old" => 0,
     }
 }

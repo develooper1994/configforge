@@ -11,6 +11,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `CF_FIELD_LIST` and `CF_FIELD_RULE`: a field of a program's own struct is an array with its count, or has a function that takes or refuses its value (D-276)
 - `CF_FIELD_TABLES`: an array of structs in a program's own struct, each filled from a table of its own (D-277)
 - `configforge gen --lang cpp`: a list is a `std::vector`, of its values or of a struct for each table, and `read` fills all of `Settings` in one call (D-278)
+- `configforge gen --lang rust` and `--lang python`: a list is a `Vec` or a `List`, of its values or of a struct for each table (D-278)
 - `configforge gen build --target c` writes an array of tables as an array of structs with its count (D-279)
 - `configforge gen schema --from` drafts an array of tables by the members of all of them; it was left out (D-280)
 
@@ -21,6 +22,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `configforge gen --lang rust`: a real is a field of the struct, where it was a comment, and a key `_` no longer makes a module that does not compile
 - An array with an empty table in it, `[{"a": 1}, {}]`, is written as that array; `cf_emit`, `cf_doc_emit` and `gen build` wrote a table with `count` and the indexes that had a key. INI, which holds arrays of values only, refuses it as any array of tables
 
 ## 2.7.0 — 2026-12-25

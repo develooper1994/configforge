@@ -338,6 +338,11 @@ sc_run(unit_on_string 2 --schema unit-on-string.json)
 sc_has(unit_on_string "stderr" "${sc_err}"
        "x-unit.*is a JSON Schema keyword this library does not read")
 
+# `_` alone is a key, and no name of a field in Rust.
+file(WRITE ${WORK}/lone.json "{\"properties\":{\"_\":{\"type\":\"integer\"}}}")
+sc_run(lone 0 --schema lone.json --lang rust)
+sc_has(lone "output" "${sc_out}" "pub k_: i64 = \"_\" => 0")
+
 # Two lists of tables, or a list and a field, that are one name in C++ (D-278).
 if(MEMBERS)
   set(of_x "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":")
@@ -350,6 +355,12 @@ if(MEMBERS)
     "{\"properties\":{\"l.a-b\":{\"type\":\"integer\"},\"l.a_b\":${of_x}}}")
   sc_run(fields 2 --schema fields.json --lang cpp)
   sc_has(fields "stderr" "${sc_err}" "'l.a-b' and 'l.a_b' are both 'a_b' in cpp")
+  foreach(lang IN ITEMS rust python)
+    sc_run(types_${lang} 2 --schema types.json --lang ${lang})
+    sc_has(types_${lang} "stderr" "${sc_err}" "'a.b' and 'a_b' are both '")
+    sc_run(fields_${lang} 2 --schema fields.json --lang ${lang})
+    sc_has(fields_${lang} "stderr" "${sc_err}" "'l.a-b' and 'l.a_b' are both '")
+  endforeach()
 endif()
 
 # A shell command is one string, however long.

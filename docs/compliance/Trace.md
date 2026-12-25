@@ -274,7 +274,7 @@
 | D-275 | The codec tool reads by a schema that is named on the command line | `codec.schema`, `codec.usage`. |
 | D-276 | A list and a rule are entries behind their field | `unit.test_fields`, `unit.test_oom_paths`, `example.fields`. |
 | D-277 | A list of structs in C is one entry with a table behind it | `unit.test_fields`, `unit.test_oom_paths`, `example.tables`. |
-| D-278 | A list in generated code is the language's own, of values or of structs | `gen.cpp`, `gen.cpp_tables`, `gen.schema`. |
+| D-278 | A list in generated code is the language's own, of values or of structs | `gen.cpp`, `gen.cpp_tables`, `gen.schema`, `gen.rust_lists`, `gen.python`. |
 | D-279 | An array of tables in plain C is an array of one struct | `gen_build.c`. |
 | D-280 | A draft has the members of an array's tables | `gen.schema`. |
 | D-283 | 2.8.0 promises the eight functions that were experimental in 2.7 | `gate.abi`, `gate.abi.serialize`, `gate.nodiscard`. |

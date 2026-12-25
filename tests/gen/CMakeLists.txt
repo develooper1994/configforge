@@ -174,6 +174,16 @@ if(NOT CMAKE_CROSSCOMPILING)
       -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/contract.rs
       -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_contract.rs -P
       ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
+  if(CF_WITH_MEMBERS)
+    add_test(
+      NAME gen.rust_lists
+      COMMAND
+        ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+        -DSCHEMA=${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json -DLANG=rust
+        -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/lists.rs
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_lists.rs -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
+  endif()
 endif()
 
 # The contract as Python (`--lang python`, D-95): the module imported by its
@@ -191,7 +201,8 @@ if(BUILD_SHARED_LIBS AND NOT CMAKE_CROSSCOMPILING)
         ${CMAKE_COMMAND} -E env CONFIGFORGE_LIB=$<TARGET_FILE:configforge>
         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_gen_python.py
         ${CMAKE_SOURCE_DIR}/bindings/python/src $<TARGET_FILE:configforge_gen>
-        ${contract} ${CMAKE_CURRENT_BINARY_DIR}/python)
+        ${contract} ${CMAKE_CURRENT_BINARY_DIR}/python
+        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json>)
   endif()
 endif()
 

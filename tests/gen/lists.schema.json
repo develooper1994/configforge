@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "tags": {"type": "array", "items": {"type": "string"}, "default": ["a", "b\"c"]},
+    "list": {"type": "boolean", "default": true},
+    "ports": {"type": "array", "items": {"type": "integer"}},
+    "key": {
+      "type": "array",
+      "items": {"type": "object", "properties": {"type": {"type": "string", "default": "rsa"}}}
+    },
+    "srv": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "default": "s"},
+        "up": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["host"],
+            "properties": {
+              "weight": {"type": "number", "default": 0.1},
+              "host": {"type": "string"},
+              "note": {"type": "string"},
+              "token": {"type": "string", "writeOnly": true},
+              "class": {"type": "integer", "default": 1},
+              "max-conn": {"type": "integer", "default": 5},
+              "tags": {"type": "array", "items": {"type": "string"}, "default": ["x"]},
+              "tls": {
+                "type": "object",
+                "properties": {"on": {"type": "boolean", "default": true}, "cert": {"type": "string"}}
+              },
+              "path": {
+                "type": "array",
+                "items": {"type": "object", "properties": {"name": {"type": "string", "default": "/"}}}
+              }
+            }
+          }
+        },
+        "a": {
+          "type": "object",
+          "properties": {"deep": {"type": "array", "items": {"type": "integer"}}}
+        }
+      }
+    }
+  }
+}

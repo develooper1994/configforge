@@ -1002,10 +1002,16 @@ lose the rest. What the file adds is read only: a `Key` constant for each key
 (`SERVER_PORT: Key<i64>`, named by the key's identifier in uppercase, its
 default the schema's or the type's zero) and one flat `settings!` struct,
 `Settings`, a field for each key (`server_port`), because `settings!` does
-not nest. A bool is `bool`, an int `i64`, a text `String`; a real, which the
-binding has no `Field` for yet, and a list say so in a comment where their
-constant would be. The identifier rule is the C++ one, with Rust's reserved
-words. The file has no inner attribute or doc comment, so it can be a module
+not nest. A bool is `bool`, an int `i64`, a real `f64`, a text `String`; a
+real and a list have no constant, since a `Key` holds neither, and a comment
+says so. A list is a `Vec`, of its values or, for an array of tables, of a
+struct named by the list's whole key (`srv.up` is `srv_up: Vec<SrvUp>`), and a
+table in one is a struct again (`tls.key` is `tls: SrvUpTls` with `key`). A
+member that is neither required nor has a default is an `Option`. In a list's
+table the binding reads a member by the name of its field, so one whose name is
+no identifier (`max-conn`) is a comment, to be read by its key; a reserved word
+is written `r#type` (D-278). Elsewhere the identifier rule is the C++ one, with
+Rust's reserved words. The file has no inner attribute or doc comment, so it can be a module
 or be `include!`d.
 
 ```rust
@@ -1026,8 +1032,14 @@ file as `SCHEMA`, one literal a line, and `contract(b)` gives it to
 `Builder.schema`, so the library reads every rule the schema holds. What the
 file adds only reads: a dataclass for each top segment of the keys and one,
 `Settings`, for the module - deeper keys are flattened into their class by
-their identifier, a list or a type Python does not read is a comment where its
-field would be, and a class comes before the one that uses it. Each field is a
+their identifier, a type Python does not read is a comment where its field
+would be, and a class comes before the one that uses it. A list is a
+`typing.List`, of its values or of a dataclass for each table, named as in Rust;
+one that is not set has the schema's default or is empty, and a member that is
+neither required nor has a default is `Optional`. The binding reads a list, and
+all that is in its tables, by the name of its field: where that is not the key's
+own (`max-conn`, `class`, or a list two sections deep, `srv.a.up`) a comment
+stands in its place. Each other field is a
 `cf.setting(key, default, ...)` of its type (`bool`, `int`, `float`, `str`),
 with `range` the schema's, `doc` its description and `flags` the definition's
 (`cf.flag.REQUIRED`, `SENSITIVE`, `DEPRECATED`, `TRANSIENT`, `RESTART`);
