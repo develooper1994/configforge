@@ -153,7 +153,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: the codec tool's `--schema`, for its flag alone (named in words, so that `ready.py` can pass before it is)
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (6b8e85f0)
 * **decided**:
   * D-282. It comes last in 2.8.0, after X-27, whose tool is where it is of most use.
   * `cf_codec_schema` gets a last member `size_t extend`, with `CF_SCHEMA_EXTEND_REFUSE = 0`, the default, and `CF_SCHEMA_EXTEND_READ = 1`. `CF_CODEC_SCHEMA_INIT` ends with the first. Another value is `CF_E_DEFINITION`: `` schema '%s': `extend` is neither CF_SCHEMA_EXTEND_REFUSE nor CF_SCHEMA_EXTEND_READ ``.
