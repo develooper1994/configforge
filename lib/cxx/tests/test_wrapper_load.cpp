@@ -634,6 +634,11 @@ static void test_commands() {
     check(!b2.create(), "its argument is required");
 }
 
+/* Of this build of the test alone: they run side by side. */
+#ifndef CF_TEST_NAME
+#define CF_TEST_NAME "test_wrapper_load"
+#endif
+
 struct Peer {
     std::string host;
     float       load;
@@ -655,7 +660,7 @@ CF_FIELDS(Window, (width, 640, 1, 9999), (verb, Verb::serve),
 
 static cf::Config window_open(const cf::Contract<Window>& w) {
     cf::Builder b;
-    b.define(w).overrides("user", CF_RANK_USER_FILE, "cf_window.json");
+    b.define(w).overrides("user", CF_RANK_USER_FILE, CF_TEST_NAME ".json");
     return b.create();
 }
 
@@ -665,7 +670,7 @@ static void test_written_back() {
     Window                     w;
     Window                     again;
 
-    (void)std::remove("cf_window.json");
+    (void)std::remove(CF_TEST_NAME ".json");
     {
         const cf::Config c = window_open(contract);
         check(c && contract.read(c, w, err), "a window of defaults");
@@ -701,7 +706,7 @@ static void test_written_back() {
     check(last && contract.read(last, w, err) && w.recent.size() == 1 && w.by.empty() &&
               w.peers.size() == 1,
           "shorter");
-    (void)std::remove("cf_window.json");
+    (void)std::remove(CF_TEST_NAME ".json");
 }
 
 struct Formats {

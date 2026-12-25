@@ -3386,7 +3386,7 @@ The configuration that the edit was begun from.
 Guarantee: nothrow.
 
 ```c
-CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
+CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
@@ -4167,7 +4167,7 @@ Implementation: [`cf_fields_read_under` (lib/config/src/core/fields.c)](https://
 Guarantee: strong. As cf_fields_read.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields, size_t count, size_t each, const void* in, cf_error* err);
+CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields, size_t count, size_t each, const void* in, cf_error* err);
 ```
 
 Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.

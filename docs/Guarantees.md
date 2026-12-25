@@ -340,6 +340,7 @@ allocation words (the default where its header says none).
 | `cf_feed_mem` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_fields_define` | `cf_fields.h` | basic | distinct objects | unsafe | may |
 | `cf_fields_define_under` | `cf_fields.h` | basic | distinct objects | unsafe | may |
+| `cf_fields_edit` | `cf_fields.h` | basic | distinct objects | unsafe | may |
 | `cf_fields_read` | `cf_fields.h` | strong | distinct objects | unsafe | may |
 | `cf_fields_read_under` | `cf_fields.h` | strong | distinct objects | unsafe | may |
 | `cf_file_options_init` | `cf_file.h` | nothrow | distinct objects | unsafe | may |
@@ -613,7 +614,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 203, strong 148, basic 99, not yet 0
+nothrow 203, strong 148, basic 100, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

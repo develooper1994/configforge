@@ -103,7 +103,7 @@ CF_API const struct cf_config* cfi_edit_config(const cf_edit* e);
 
 /* The edit refused with `err`, which commit then reports; CF_FALSE.
    Guarantee: nothrow. */
-CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
+CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
 #endif
 
 /* Drop the edit; nothing is written.

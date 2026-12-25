@@ -356,9 +356,10 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under(
    the policy are cf_edit_commit's to ask, as of every edit.
    Guarantee: basic. After a refusal `e` holds what it was given before and
    cf_edit_commit refuses it with the same error. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool
-cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields,
-               size_t count, size_t each, const void* in, cf_error* err);
+CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* under,
+                                             const cf_field* fields, size_t count,
+                                             size_t each, const void* in,
+                                             cf_error* err);
 
 #ifdef __cplusplus
 }

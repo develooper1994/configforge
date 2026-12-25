@@ -39,3 +39,4 @@ cf_builder_text|the first failure is deferred to cf_builder_create, so a definit
 cf_builder_unpacker|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_writable|the first failure is deferred to cf_builder_create, so a definition block need not check each call (configforge.h, "Tier 1 and 2")
 cf_builder_write_wait|fails for a NULL builder alone, like the other builder calls (configforge.h, "Tier 1 and 2")
+cf_fields_edit|a refused edit is refused at its commit with the same error, which is the call to check (cf_fields.h)
