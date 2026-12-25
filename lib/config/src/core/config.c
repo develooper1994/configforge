@@ -3371,7 +3371,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
 
     /* A default for each, and what the files say of some. */
-    i = (c->defs.count == 0u) ? 64u : (c->defs.count + (c->defs.count / 2u) + 16u);
+    i = c->defs.count + (c->defs.count / 2u) + 16u;
+    if ((c->defs.count == 0u) || (i < 48u)) {
+        i = (c->defs.count == 0u) ? 64u : 48u;
+    }
     if (!cf_ks_init(&c->keys, c->arena, cf_arena_is_fixed(c->arena) ? 64u : i)) {
         (void)cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the key space");
         return create_failed(b, err, e, e);

@@ -45,6 +45,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - a table that a schema requires and lets be null asks for its keys once one of them is there (D-304)
 - a file is read through one descriptor, with a `fstat` before and after the read: 5 system calls for a load, which were 12
 - a program's struct is defined with the room for all of its keys at once, and each key of it is looked up once for the check and the writing
+- one load takes 14 µs where it took 23 (24 settings, a TOML file, the environment and the command line), less than libconfig, libConfuse and libucl take in the same comparison (docs/Performance.md)
 
 ### Fixed
 

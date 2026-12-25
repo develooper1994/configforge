@@ -953,8 +953,9 @@ first user meets. In the order proposed:
   README's lead lines wait for the first weekly run. Print speed: JSON,
   three libraries (P-11, D-167); ConfigForge's own line waits for a
   compact JSON encoder. Whole libraries (D-281): a lookup is the fastest of
-  the four; one load was behind libconfig and libConfuse, and is
-  [P-19](plan/P-measured.md#p-19).
+  the four, and so is one load since [P-19](plan/P-measured.md#p-19) (2.9.0): 14.0 µs against libconfig's
+  15.6 with GCC, 13.9 against 14.1 with Clang. Behind still: the peak memory, about
+  80 KiB above libconfig's with TOML alone, and the size of the code.
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
   own** (the `lanes` library, A-2, da0dd49, with a scalar form and a SWAR backend, P-2, e0c0904; the SIMD tiers and run-time dispatch remain). The gap, as checked on 2026-11-19 against the libraries'
   own pages: every piece exists somewhere, the whole does not.
