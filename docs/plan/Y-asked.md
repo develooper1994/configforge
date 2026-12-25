@@ -171,7 +171,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (a9a17654)
 * **decided**:
   * D-276. Two entries that say more of the field **before** them in the table, and no new member of `cf_field`:
     ```c
