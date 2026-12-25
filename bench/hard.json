@@ -1,0 +1,260 @@
+{
+ "documents": [
+  {
+   "format": "json",
+   "doc": "whitespace",
+   "best": "simdjson-dom",
+   "ratio": 0.04,
+   "worst": 0.04,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "ini",
+   "doc": "records",
+   "best": "inih",
+   "ratio": 0.06,
+   "worst": 0.06,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "toml",
+   "doc": "nest-deep",
+   "best": "tomlc17",
+   "ratio": 0.06,
+   "worst": 0.06,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "strings-utf8",
+   "best": "simdjson-ondemand",
+   "ratio": 0.08,
+   "worst": 0.08,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "numbers-edge",
+   "best": "simdjson-ondemand",
+   "ratio": 0.09,
+   "worst": 0.09,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "toml",
+   "doc": "array-huge",
+   "best": "tomlc17",
+   "ratio": 0.13,
+   "worst": 0.13,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "toml",
+   "doc": "numbers-edge",
+   "best": "tomlc17",
+   "ratio": 0.13,
+   "worst": 0.13,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "toml",
+   "doc": "numbers-int",
+   "best": "tomlc17",
+   "ratio": 0.18,
+   "worst": 0.18,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "strings-escape",
+   "best": "yyjson",
+   "ratio": 0.22,
+   "worst": 0.22,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "invalid-late",
+   "best": "simdjson-dom",
+   "ratio": 0.23,
+   "worst": 0.23,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "records",
+   "best": "simdjson-ondemand",
+   "ratio": 0.25,
+   "worst": 0.25,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "mixed",
+   "best": "simdjson-ondemand",
+   "ratio": 0.31,
+   "worst": 0.31,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "numbers-int",
+   "best": "simdjson-ondemand",
+   "ratio": 0.31,
+   "worst": 0.31,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "table-wide",
+   "best": "simdjson-dom",
+   "ratio": 0.34,
+   "worst": 0.34,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "array-huge",
+   "best": "simdjson-ondemand",
+   "ratio": 0.35,
+   "worst": 0.35,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "many-tiny",
+   "best": "yyjson",
+   "ratio": 0.35,
+   "worst": 0.35,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "nest-deep",
+   "best": "simdjson-ondemand",
+   "ratio": 0.36,
+   "worst": 0.36,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "strings-plain",
+   "best": "expat",
+   "ratio": 0.36,
+   "worst": 0.36,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "strings-utf8",
+   "best": "expat",
+   "ratio": 0.36,
+   "worst": 0.36,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "keys-prefix",
+   "best": "simdjson-ondemand",
+   "ratio": 0.39,
+   "worst": 0.39,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "nest-deep",
+   "best": "expat",
+   "ratio": 0.43,
+   "worst": 0.43,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "mixed",
+   "best": "expat",
+   "ratio": 0.46,
+   "worst": 0.46,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "whitespace",
+   "best": "expat",
+   "ratio": 0.47,
+   "worst": 0.47,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "table-wide",
+   "best": "expat",
+   "ratio": 0.48,
+   "worst": 0.48,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "strings-escape",
+   "best": "expat",
+   "ratio": 0.49,
+   "worst": 0.49,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "json",
+   "doc": "strings-plain",
+   "best": "simdjson-ondemand",
+   "ratio": 0.5,
+   "worst": 0.5,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "yaml",
+   "doc": "strings-utf8",
+   "best": "rapidyaml",
+   "ratio": 0.5,
+   "worst": 0.5,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "array-huge",
+   "best": "expat",
+   "ratio": 0.52,
+   "worst": 0.52,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "toml",
+   "doc": "records",
+   "best": "tomlc17",
+   "ratio": 0.62,
+   "worst": 0.62,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "many-tiny",
+   "best": "expat",
+   "ratio": 0.64,
+   "worst": 0.64,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "xml",
+   "doc": "invalid-late",
+   "best": "expat",
+   "ratio": 0.87,
+   "worst": 0.87,
+   "commit": "8fa66633"
+  },
+  {
+   "format": "yaml",
+   "doc": "strings-escape",
+   "best": "libyaml",
+   "ratio": 0.89,
+   "worst": 0.89,
+   "commit": "8fa66633"
+  }
+ ]
+}

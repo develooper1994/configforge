@@ -339,7 +339,8 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
        (D-84): which one, a key name and not a value. An added field. */
     if (d == NULL && e != NULL && e->chain != NULL &&
         (e->chain->flags & CF_CAND_SECRET_LIKE) != 0) {
-        const cf_def* like = cfi_defset_nearest_secret(ds, NULL, 0, e->key, e->keylen);
+        const cf_def* like =
+            cfi_defset_nearest_secret(ds, NULL, 0, e->key, e->keylen, NULL);
         if (like != NULL) {
             cf_sink_puts(out, ",\n");
             cf_sink_puts(out, indent);
@@ -807,6 +808,72 @@ static void schema_indent(cf_sink* out, int depth) {
     }
 }
 
+/* The type of a property, with the null that it may be. */
+static void schema_type(cf_sink* out, const char* name, unsigned flags) {
+    cf_sink_fmt(out,
+                ((flags & (unsigned)CF_NULLABLE) != 0u)
+                    ? "{ \"type\": [\"%s\", \"null\"]"
+                    : "{ \"type\": \"%s\"",
+                name);
+}
+
+/* What each command is for, beside its name: the word that editors know. */
+static void schema_commands(const schema_ctx* s, const cf_def* d) {
+    const char*  dot = strrchr(d->key, '.');
+    const size_t at  = (dot != NULL) ? ((size_t)(dot - d->key) + 1u) : 0u;
+    char         name[CF_KEY_MAX];
+    size_t       i;
+
+    (void)memcpy(name, d->key, at);
+    name[at] = '\0';
+    if (!cfi_commands_told(s->ds, name)) {
+        return;
+    }
+    cf_sink_puts(s->out, ", \"enumDescriptions\": [");
+    for (i = 0u; d->allowed[i] != NULL; ++i) {
+        const size_t n = at + cf_fmt(&name[at], sizeof(name) - at, "%s", d->allowed[i]);
+        const cf_table_text* told =
+            (n < sizeof name) ? cfi_table_text(s->ds, name, n) : NULL;
+
+        cf_sink_puts(s->out, (i == 0u) ? "" : ", ");
+        report_quote_z(s->out, (told != NULL) ? told->text : "");
+    }
+    cf_sink_puts(s->out, "]");
+}
+
+/* What the command line has for the key (D-295). */
+static void schema_command(const schema_ctx* s, const cf_def* d) {
+    const cf_argument* a = s->ds->arguments;
+
+    if ((d->aliases != NULL) && (d->aliases[0] != NULL)) {
+        size_t i;
+
+        cf_sink_puts(s->out, ", \"x-alias\": [");
+        for (i = 0; d->aliases[i] != NULL; ++i) {
+            cf_sink_puts(s->out, (i == 0u) ? "" : ", ");
+            report_quote_z(s->out, d->aliases[i]);
+        }
+        cf_sink_puts(s->out, "]");
+    }
+    if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
+        cf_sink_puts(s->out, ", \"x-counted\": true");
+    }
+    if ((d->flags & (unsigned)CF_COMMAND) != 0u) {
+        cf_sink_puts(s->out, ", \"x-command\": true");
+        schema_commands(s, d);
+    }
+    while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
+        a = a->next;
+    }
+    if (a != NULL) {
+        cf_value turn;
+
+        cf_value_int(&turn, (cf_i64)a->turn);
+        cf_sink_puts(s->out, ", \"x-argument\": ");
+        (void)cf_sink_json_value(s->out, &turn);
+    }
+}
+
 /* `md`, when set, is written as "markdownDescription" beside the
    description: what an editor that reads Markdown shows on hover
    (D-219). cf_schema_write never passes one, so its output is as it was. */
@@ -829,6 +896,12 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
            honours it will not echo the value in hints. */
         cf_sink_puts(out, ", \"writeOnly\": true");
     }
+    if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
+        cf_sink_puts(out, ", \"x-file-relative\": true");
+    }
+    if ((d->flags & (unsigned)CF_HIDDEN) != 0u) {
+        cf_sink_puts(out, ", \"x-hidden\": true");
+    }
     if (d->policy != NULL && d->policy[0] != NULL) {
         size_t i;
 
@@ -850,6 +923,7 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
         }
         cf_sink_puts(out, "]");
     }
+    schema_command(s, d);
     if (d->has_default && !secret) {
         cf_sink_puts(out, ", \"default\": ");
         report_default(out, d);
@@ -867,7 +941,7 @@ static void schema_pattern(schema_ctx* s, const cf_def* d) {
 
 static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* out = s->out;
-    cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
+    schema_type(out, cf_type_json_name(d->type), d->flags);
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
         report_z_field(out, ", \"x-unit\": ", d->unit->name);
     }
@@ -916,7 +990,7 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
         schema_scalar(s, d, md);
         return;
     }
-    cf_sink_puts(s->out, "{ \"type\": \"array\"");
+    schema_type(s->out, "array", d->flags);
     if ((d->flags & CF_UNIQUE) != 0) {
         cf_sink_puts(s->out, ", \"uniqueItems\": true");
     }
@@ -931,12 +1005,13 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink_puts(s->out, " }");
 }
 
-/* What a definition of a list of tables' length says, in its array. */
+/* The type of a list of tables, and what a definition of its length says. */
 static void schema_length(schema_ctx* s, const char* name, size_t len) {
     char          key[CF_KEY_MAX];
     const size_t  n = cf_fmt(key, sizeof key, "%S.count", name, len);
     const cf_def* d = (n < sizeof key) ? cfi_defset_exact(s->ds, key, n) : NULL;
 
+    schema_type(s->out, "array", (d != NULL) ? d->flags : 0u);
     if (d != NULL) {
         const char* md = (s->md != NULL) ? s->md[(size_t)(d - s->ds->defs)] : NULL;
 
@@ -950,8 +1025,136 @@ static void schema_length(schema_ctx* s, const char* name, size_t len) {
     }
 }
 
+/* The schema that asks for `key`, and for its value where there is one: a
+   table for every segment before the last, each required, so that an absent
+   key does not pass (schema.c reads it back). */
+static void schema_term(cf_sink* out, const char* key, const cf_value* value) {
+    const size_t n     = strlen(key);
+    size_t       plen  = 0;
+    size_t       depth = 0;
+    size_t       len;
+    const char*  sg = schema_segment(key, n, plen, &len);
+
+    while ((size_t)(sg - key) + len < n) {
+        cf_sink_puts(out, "{ \"properties\": { ");
+        cf_sink_json_string(out, sg, len);
+        cf_sink_puts(out, ": ");
+        plen = (size_t)(sg - key) + len;
+        sg   = schema_segment(key, n, plen, &len);
+        ++depth;
+    }
+    cf_sink_puts(out, "{ ");
+    if (value != NULL) {
+        cf_sink_puts(out, "\"properties\": { ");
+        cf_sink_json_string(out, sg, len);
+        cf_sink_puts(out, ": { \"const\": ");
+        cf_sink_json_value(out, value);
+        cf_sink_puts(out, " } }, ");
+    }
+    cf_sink_puts(out, "\"required\": [");
+    cf_sink_json_string(out, sg, len);
+    cf_sink_puts(out, "] }");
+    /* back up the tables: the prefix ends before each segment closed */
+    for (; depth > 0; --depth) {
+        size_t start = plen;
+
+        while (start > 0 && key[start - 1] != '.') {
+            --start;
+        }
+        cf_sink_puts(out, " }, \"required\": [");
+        cf_sink_json_string(out, key + start, plen - start);
+        cf_sink_puts(out, "] }");
+        plen = (start > 0) ? start - 1 : 0;
+    }
+}
+
+/* A relation as a schema of its own, which stands in the root's allOf: its
+   keys may be in any tables. */
+static void schema_relation(cf_sink* out, const cf_rel* r) {
+    const size_t in = (r->in != 0u) ? (r->in + 1u) : 0u; /* the table that says it */
+    size_t       i;
+
+    if (r->kind == CF_REL_AT_LEAST) {
+        report_z_field(out, "{ \"x-configforge-atleast\": { \"key\": ", &r->key[in]);
+        report_z_field(out, ", \"other\": ", &r->others[0][in]);
+        cf_sink_puts(out, " } }");
+        return;
+    }
+    if (r->kind == CF_REL_ONE_OF) {
+        cf_sink_puts(out, "{ \"oneOf\": [");
+        schema_term(out, &r->key[in], NULL);
+        for (i = 0; i < r->count; ++i) {
+            cf_sink_puts(out, ", ");
+            schema_term(out, &r->others[i][in], NULL);
+        }
+        cf_sink_puts(out, "] }");
+        return;
+    }
+    if (r->kind == CF_REL_AT_MOST_ONE) {
+        /* Not two of them: one schema for each pair. */
+        size_t j;
+
+        for (i = 0; i < r->count; ++i) {
+            for (j = i; j < r->count; ++j) {
+                cf_sink_puts(out, (i == 0 && j == 0) ? "" : ",\n    ");
+                cf_sink_puts(out, "{ \"not\": { \"allOf\": [");
+                schema_term(out, &((i == 0) ? r->key : r->others[i - 1])[in], NULL);
+                cf_sink_puts(out, ", ");
+                schema_term(out, &r->others[j][in], NULL);
+                cf_sink_puts(out, "] } }");
+            }
+        }
+        return;
+    }
+    cf_sink_puts(out, "{ \"if\": ");
+    schema_term(out, &r->key[in], (r->kind == CF_REL_IF_EQUALS) ? &r->value : NULL);
+    cf_sink_puts(out, ", \"then\": ");
+    if (r->count > 1) {
+        cf_sink_puts(out, "{ \"allOf\": [");
+    }
+    for (i = 0; i < r->count; ++i) {
+        cf_sink_puts(out, (i == 0) ? "" : ", ");
+        schema_term(out, &r->others[i][in], NULL);
+    }
+    cf_sink_puts(out, (r->count > 1) ? "] } }" : " }");
+}
+
+/* The relations of the keys in the table p[0, plen), or of those in none. */
+static void schema_relations(const schema_ctx* s, const char* p, size_t plen,
+                             int depth) {
+    const cf_rel* r;
+    cf_bool       any = CF_FALSE;
+
+    for (r = s->ds->relations; r != NULL; r = r->next) {
+        const cf_def* d = cf_defset_find(s->ds, r->key, strlen(r->key));
+
+        /* A pattern is written with its key. The value of a sensitive key is
+           left out, as its default is, and with it what it is compared for. */
+        if ((r->in != plen) || (strncmp(r->key, p, plen) != 0) ||
+            (r->kind == CF_REL_MATCHES) ||
+            ((r->kind == CF_REL_IF_EQUALS) && (d != NULL) &&
+             ((d->flags & CF_SENSITIVE) != 0u))) {
+            continue;
+        }
+        cf_sink_puts(s->out, ",\n");
+        schema_indent(s->out, depth + (any ? 2 : 1));
+        cf_sink_puts(s->out, any ? "" : "\"allOf\": [\n");
+        if (!any) {
+            schema_indent(s->out, depth + 2);
+        }
+        schema_relation(s->out, r);
+        any = CF_TRUE;
+    }
+    if (any != CF_FALSE) {
+        cf_sink_puts(s->out, "\n");
+        schema_indent(s->out, depth + 1);
+        cf_sink_puts(s->out, "]");
+    }
+}
+
 /* The members of the object for the prefix (p, plen): its type, its
-   properties in byte order of their names, and whether it is closed.
+   properties in byte order of their names, the relations within it where it is a
+   table of a list or a map, and whether it is closed.
    Each property is the smallest name after the previous one, found by
    a scan, so the definitions need not be sealed and no buffer is
    needed for a name: every name is a slice of a key that exists. */
@@ -964,7 +1167,8 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
     cf_bool     first   = CF_TRUE;
     /* Once sealed the definitions are sorted and searched; what is left to
        scan is the open prefixes, or everything before that. */
-    const size_t scanned = s->ds->sealed ? cf_defset_count(s->ds) : 0;
+    const size_t         scanned = s->ds->sealed ? cf_defset_count(s->ds) : 0;
+    const cf_table_text* told    = (plen > 0u) ? cfi_table_text(s->ds, p, plen) : NULL;
 
     if (depth >= CF_MAX_DEPTH) {
         if (!s->failed) {
@@ -976,6 +1180,11 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
     }
     schema_indent(out, depth + 1);
     cf_sink_puts(out, "\"type\": \"object\",\n");
+    if (told != NULL) {
+        schema_indent(out, depth + 1);
+        report_z_field(out, "\"description\": ", told->text);
+        cf_sink_puts(out, ",\n");
+    }
     schema_indent(out, depth + 1);
     cf_sink_puts(out, "\"properties\": {");
 
@@ -1061,7 +1270,6 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         if (leaf != NULL && !below && !opened) {
             schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
         } else if (tables != NULL) {
-            cf_sink_puts(out, "{ \"type\": \"array\"");
             schema_length(s, bestkey, clen);
             cf_sink_puts(out, ", \"items\": {\n");
             schema_object(s, tables, clen + 2u, (open || opened) ? CF_TRUE : CF_FALSE,
@@ -1099,108 +1307,16 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         cf_sink_puts(out, open ? "\"additionalProperties\": true"
                                : "\"additionalProperties\": false");
     }
-}
-
-/* The schema that asks for `key`, and for its value where there is one: a
-   table for every segment before the last, each required, so that an absent
-   key does not pass (schema.c reads it back). */
-static void schema_term(cf_sink* out, const char* key, const cf_value* value) {
-    const size_t n     = strlen(key);
-    size_t       plen  = 0;
-    size_t       depth = 0;
-    size_t       len;
-    const char*  sg = schema_segment(key, n, plen, &len);
-
-    while ((size_t)(sg - key) + len < n) {
-        cf_sink_puts(out, "{ \"properties\": { ");
-        cf_sink_json_string(out, sg, len);
-        cf_sink_puts(out, ": ");
-        plen = (size_t)(sg - key) + len;
-        sg   = schema_segment(key, n, plen, &len);
-        ++depth;
+    if ((plen > 0u) && ((p[plen - 1u] == '*') || (p[plen - 1u] == '>'))) {
+        schema_relations(s, p, plen, depth);
     }
-    cf_sink_puts(out, "{ ");
-    if (value != NULL) {
-        cf_sink_puts(out, "\"properties\": { ");
-        cf_sink_json_string(out, sg, len);
-        cf_sink_puts(out, ": { \"const\": ");
-        cf_sink_json_value(out, value);
-        cf_sink_puts(out, " } }, ");
-    }
-    cf_sink_puts(out, "\"required\": [");
-    cf_sink_json_string(out, sg, len);
-    cf_sink_puts(out, "] }");
-    /* back up the tables: the prefix ends before each segment closed */
-    for (; depth > 0; --depth) {
-        size_t start = plen;
-
-        while (start > 0 && key[start - 1] != '.') {
-            --start;
-        }
-        cf_sink_puts(out, " }, \"required\": [");
-        cf_sink_json_string(out, key + start, plen - start);
-        cf_sink_puts(out, "] }");
-        plen = (start > 0) ? start - 1 : 0;
-    }
-}
-
-/* A relation as a schema of its own, which stands in the root's allOf: its
-   keys may be in any tables. */
-static void schema_relation(cf_sink* out, const cf_rel* r) {
-    size_t i;
-
-    if (r->kind == CF_REL_AT_LEAST) {
-        report_z_field(out, "{ \"x-configforge-atleast\": { \"key\": ", r->key);
-        report_z_field(out, ", \"other\": ", r->others[0]);
-        cf_sink_puts(out, " } }");
-        return;
-    }
-    if (r->kind == CF_REL_ONE_OF) {
-        cf_sink_puts(out, "{ \"oneOf\": [");
-        schema_term(out, r->key, NULL);
-        for (i = 0; i < r->count; ++i) {
-            cf_sink_puts(out, ", ");
-            schema_term(out, r->others[i], NULL);
-        }
-        cf_sink_puts(out, "] }");
-        return;
-    }
-    if (r->kind == CF_REL_AT_MOST_ONE) {
-        /* Not two of them: one schema for each pair. */
-        size_t j;
-
-        for (i = 0; i < r->count; ++i) {
-            for (j = i; j < r->count; ++j) {
-                cf_sink_puts(out, (i == 0 && j == 0) ? "" : ",\n    ");
-                cf_sink_puts(out, "{ \"not\": { \"allOf\": [");
-                schema_term(out, (i == 0) ? r->key : r->others[i - 1], NULL);
-                cf_sink_puts(out, ", ");
-                schema_term(out, r->others[j], NULL);
-                cf_sink_puts(out, "] } }");
-            }
-        }
-        return;
-    }
-    cf_sink_puts(out, "{ \"if\": ");
-    schema_term(out, r->key, (r->kind == CF_REL_IF_EQUALS) ? &r->value : NULL);
-    cf_sink_puts(out, ", \"then\": ");
-    if (r->count > 1) {
-        cf_sink_puts(out, "{ \"allOf\": [");
-    }
-    for (i = 0; i < r->count; ++i) {
-        cf_sink_puts(out, (i == 0) ? "" : ", ");
-        schema_term(out, r->others[i], NULL);
-    }
-    cf_sink_puts(out, (r->count > 1) ? "] } }" : " }");
 }
 
 static size_t schema_write(const cf_defset* ds, const char* title, cf_bool closed,
                            const char* const* md, char* buf, size_t cap,
                            cf_error* err) {
-    cf_sink       out;
-    schema_ctx    s;
-    const cf_rel* r;
-    cf_bool       any = CF_FALSE;
+    cf_sink    out;
+    schema_ctx s;
 
     cf_sink_init(&out, buf, cap);
     if (ds == NULL) {
@@ -1222,20 +1338,7 @@ static size_t schema_write(const cf_defset* ds, const char* title, cf_bool close
         cf_sink_puts(&out, ",\n");
     }
     schema_object(&s, "", 0, CF_FALSE, 0);
-    for (r = ds->relations; r != NULL; r = r->next) {
-        const cf_def* d = cf_defset_find(ds, r->key, strlen(r->key));
-
-        /* A pattern is written with its key. The value of a sensitive key is
-           left out, as its default is, and with it what it is compared for. */
-        if (r->kind == CF_REL_MATCHES || (r->kind == CF_REL_IF_EQUALS && d != NULL &&
-                                          (d->flags & CF_SENSITIVE) != 0)) {
-            continue;
-        }
-        cf_sink_puts(&out, any ? ",\n    " : ",\n  \"allOf\": [\n    ");
-        schema_relation(&out, r);
-        any = CF_TRUE;
-    }
-    cf_sink_puts(&out, any ? "\n  ]" : "");
+    schema_relations(&s, "", 0u, 0);
     cf_sink_puts(&out, "\n}\n");
     cf_sink_terminate(&out);
     if (s.failed) {

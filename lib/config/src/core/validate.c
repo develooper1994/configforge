@@ -91,6 +91,16 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
     }
 #endif
     if (d->type == CF_TYPE_TEXT) {
+        /* A program reads the text to its first NUL, and a bound is on all of it. */
+        if (((d->min_len != 0u) || (d->max_len != 0u)) && (v->u.t.n != 0u) &&
+            (memchr(v->u.t.p, '\0', v->u.t.n) != NULL)) {
+            *kind = CF_REFUSAL_FORMAT;
+            if (secret != CF_FALSE) {
+                return sealed(*kind, reason, rcap);
+            }
+            (void)cf_fmt(reason, rcap, "holds a NUL byte");
+            return reason;
+        }
         if ((d->min_len != 0u) && (v->u.t.n < d->min_len)) {
             *kind = CF_REFUSAL_TOO_SHORT;
             if (secret != CF_FALSE) {
@@ -178,6 +188,10 @@ cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v) {
  *            key is the whole story of the part it supplied.
  *   typing   the result is text, typed by the contract like a value from
  *            the environment, so port = ${base.port} is an integer.
+ *   absence  ${key:-text} is the text where the key has no value or an empty
+ *            one, and the text may refer in its turn (D-299).
+ *   decoding ${name::text} is what the program's decoder of that name makes of
+ *            the text (D-300).
  *   names    only keys: ${env:HOME} would be a second environment source
  *            with no name in explain(), and the environment is already
  *            a source. A name that is not a key is refused, which keeps
@@ -222,9 +236,91 @@ static size_t expr_extent(const char* p, size_t n, size_t start) {
     return (size_t)-1;
 }
 
-/* The next ${name} at or after *i: 1 with its name and *i past the '}';
-   0 at the end; -1 for a "${" that names no key. "$${" is skipped. With
-   `expr` (the `expr` extension is on for the value) a "${=" is 2, *i past
+/* The "}" that ends the text of a "${key:-text}" which starts at `start`: its
+   index, or (size_t)-1. A "${" inside opens one more, and with `expr` a "${=" an
+   expression, whose quoted "}" closes nothing. */
+static size_t fallback_extent(const char* p, size_t n, size_t start, cf_bool expr) {
+    size_t j     = start;
+    size_t depth = 1;
+
+    while (j < n) {
+        if ((p[j] == '$') && ((j + 2u) < n) && (p[j + 1u] == '$') &&
+            (p[j + 2u] == '{')) {
+            j += 3u;
+        } else if ((expr != CF_FALSE) && (p[j] == '$') && ((j + 2u) < n) &&
+                   (p[j + 1u] == '{') && (p[j + 2u] == '=')) {
+            j = expr_extent(p, n, j + 3u);
+            if (j == (size_t)-1) {
+                return j;
+            }
+            ++j;
+        } else if ((p[j] == '$') && ((j + 1u) < n) && (p[j + 1u] == '{')) {
+            ++depth;
+            j += 2u;
+        } else if (p[j] == '}') {
+            --depth;
+            if (depth == 0u) {
+                return j;
+            }
+            ++j;
+        } else {
+            ++j;
+        }
+    }
+    return (size_t)-1;
+}
+
+/* What a "${" opens, as ref_next says it: 0 is the end of the text. */
+enum {
+    REF_BAD      = -1,
+    REF_KEY      = 1,
+    REF_EXPR     = 2,
+    REF_FALLBACK = 3,
+    REF_DECODE   = 4,
+    REF_NO_END   = 5
+};
+
+/* The length of the name of a reference, from the byte after its "${", and what
+   its end makes of it: "}" a key, ":-" one with a text for its absence, "::" a
+   decoder with the text it reads. (size_t)-1 when nothing ends it. */
+static size_t ref_name(const char* p, size_t n, int* kind) {
+    size_t k;
+
+    for (k = 0; k < n; ++k) {
+        if (p[k] == '}') {
+            *kind = REF_KEY;
+            return k;
+        }
+        if ((p[k] == ':') && ((k + 1u) < n) &&
+            ((p[k + 1u] == '-') || (p[k + 1u] == ':'))) {
+            *kind = (p[k + 1u] == '-') ? REF_FALLBACK : REF_DECODE;
+            return k;
+        }
+    }
+    return (size_t)-1;
+}
+
+/* The "}" that ends the text of a "${name::text}", which starts at `at`; (size_t)-1
+   when there is none before the next "${". */
+static size_t decode_extent(const char* p, size_t n, size_t at) {
+    size_t k;
+
+    for (k = at; k < n; ++k) {
+        if (p[k] == '}') {
+            return k;
+        }
+        if ((p[k] == '$') && ((k + 1u) < n) && (p[k + 1u] == '{')) {
+            break;
+        }
+    }
+    return (size_t)-1;
+}
+
+/* The next ${name} at or after *i: REF_KEY with its name and *i past the '}';
+   REF_FALLBACK for a ${name:-text}, *i at its text, the references in which
+   follow; REF_DECODE for a ${name::text}, *i past its '}', or REF_NO_END without
+   one; 0 at the end; REF_BAD for a "${" that names no key. "$${" is skipped. With
+   `expr` (the `expr` extension is on for the value) a "${=" is REF_EXPR, *i past
    its "=": the references in the expression follow as references. */
 static int ref_next(const char* p, size_t n, size_t* i, const char** name, size_t* nlen,
                     cf_bool expr) {
@@ -237,16 +333,25 @@ static int ref_next(const char* p, size_t n, size_t* i, const char** name, size_
         } else if ((expr != CF_FALSE) && (p[k] == '$') && (p[k + 1u] == '{') &&
                    ((k + 2u) < n) && (p[k + 2u] == '=')) {
             *i = k + 3u; /* an unclosed one is refused when it is evaluated */
-            return 2;
+            return REF_EXPR;
         } else if ((p[k] == '$') && (p[k + 1u] == '{')) {
-            const char* close = (const char*)memchr(p + k + 2, '}', n - k - 2u);
-            *name             = p + k + 2;
-            *nlen = (close != NULL) ? (size_t)(close - *name) : (n - k - 2u);
-            if ((close == NULL) || (*nlen == 0u) || !cf_key_valid(*name, *nlen)) {
-                return -1;
+            int          kind = REF_KEY;
+            const size_t end  = ref_name(p + k + 2u, n - k - 2u, &kind);
+
+            *name = p + k + 2u;
+            *nlen = (end != (size_t)-1) ? end : (n - k - 2u);
+            if ((end == (size_t)-1) || (end == 0u) || !cf_key_valid(*name, end)) {
+                return REF_BAD;
             }
-            *i = (size_t)(close - p) + 1u;
-            return 1;
+            *i = k + 2u + end + ((kind == REF_KEY) ? 1u : 2u);
+            if (kind == REF_DECODE) {
+                *i = decode_extent(p, n, *i);
+                if (*i == (size_t)-1) {
+                    return REF_NO_END;
+                }
+                ++*i;
+            }
+            return kind;
         } else {
             ++*i; /* any other character, a lone '$' among them */
         }
@@ -268,6 +373,36 @@ static char* unescape(cf_arena* ar, const char* p, size_t n, size_t* out_n) {
     return out;
 }
 
+/* Whether each "${key:-" from the first, whose text starts at `at`, has its "}".
+   One pass: a value of nothing but openings is read once. An expression with no
+   end is refused as one. */
+static cf_bool fallbacks_end(const char* p, size_t n, size_t at, cf_bool expr) {
+    size_t depth = 1;
+
+    while (at < n) {
+        if ((p[at] == '$') && ((at + 2u) < n) && (p[at + 1u] == '$') &&
+            (p[at + 2u] == '{')) {
+            at += 3u;
+        } else if ((expr != CF_FALSE) && (p[at] == '$') && ((at + 2u) < n) &&
+                   (p[at + 1u] == '{') && (p[at + 2u] == '=')) {
+            at = expr_extent(p, n, at + 3u);
+            if (at == (size_t)-1) {
+                return CF_TRUE;
+            }
+            ++at;
+        } else if ((p[at] == '$') && ((at + 1u) < n) && (p[at + 1u] == '{')) {
+            ++depth;
+            at += 2u;
+        } else {
+            if ((p[at] == '}') && (depth > 0u)) {
+                --depth;
+            }
+            ++at;
+        }
+    }
+    return (depth == 0u) ? CF_TRUE : CF_FALSE;
+}
+
 /* Whether a value somebody wrote has references, and whether they are
    well formed. One with none is unescaped now; one with some waits, as
    written, for the keys it names. The refusal of a `secret` one quotes
@@ -280,6 +415,7 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
     size_t      i    = 0;
     size_t      nlen = 0;
     size_t      refs = 0;
+    size_t      text = 0; /* where the first text for an absence starts */
     int         r;
     cf_bool     expr;
 
@@ -290,13 +426,31 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
     p    = c->value.u.t.p;
     n    = c->value.u.t.n;
     expr = ((c->flags & CF_CAND_EXPR) != 0u) ? CF_TRUE : CF_FALSE;
-    while ((r = ref_next(p, n, &i, &name, &nlen, expr)) > 0) {
+    r    = ref_next(p, n, &i, &name, &nlen, expr);
+    while ((r > 0) && (r != REF_NO_END)) {
         ++refs; /* an expression counts: it too waits for the references */
+        if ((r == REF_FALLBACK) && (text == 0u)) {
+            text = i;
+        }
+        r = ref_next(p, n, &i, &name, &nlen, expr);
     }
-    if (r < 0) {
+    if ((r == 0) && (text != 0u) && !fallbacks_end(p, n, text, expr)) {
         *kind = CF_REFUSAL_REFERENCE;
         if (secret != CF_FALSE) {
             return sealed(*kind, reason, rcap);
+        }
+        (void)cf_fmt(reason, rcap, "a '${key:-' has no '}' that ends its text");
+        return reason;
+    }
+    if (r != 0) {
+        *kind = CF_REFUSAL_REFERENCE;
+        if (secret != CF_FALSE) {
+            return sealed(*kind, reason, rcap);
+        }
+        if (r == REF_NO_END) {
+            (void)cf_fmt(reason, rcap, "'${%S::' has no '}' that ends its text", name,
+                         (nlen > 40u) ? (size_t)40 : nlen);
+            return reason;
         }
         (void)cf_fmt(reason, rcap,
                      "'${%S' refers to no key: a reference is ${key}, the key as the "
@@ -372,6 +526,12 @@ static cf_bool underflow_refused(cf_error* err, const cf_entry* e,
     return CF_FALSE;
 }
 
+/* A null where there may be one: it stays in the chain, and is no value. */
+static void null_said(cf_candidate* c) {
+    c->outcome = CF_OUT_NULL;
+    c->reason  = "null, which says nothing";
+}
+
 /* One candidate against its definition: converted, type-checked and
    validated. NULL when it passes; a template passes until it is one. */
 static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
@@ -439,6 +599,10 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         (void)cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
                      cf_type_name(d->type));
         return reason;
+    } else if ((c->value.type == CF_TYPE_NULL) &&
+               ((d->flags & (unsigned)CF_NULLABLE) != 0u)) {
+        null_said(c);
+        return NULL;
     } else if (c->value.type != d->type) {
         /* A typed source said something different from the declaration.
            Coercing here would undo the only reason to have a typed
@@ -546,7 +710,8 @@ enum {
     VALIDATE_EXPAND_NO_ROOM,
     VALIDATE_EXPAND_TOO_LARGE,
     VALIDATE_EXPAND_TOTAL,
-    VALIDATE_EXPAND_EXPR
+    VALIDATE_EXPAND_EXPR,
+    VALIDATE_EXPAND_DECODER
 };
 
 /* The result of one expression of a value, kept from the measuring pass to
@@ -576,20 +741,53 @@ static int expand_bad(expand_ctx* x, size_t at, const char* what) {
     return VALIDATE_EXPAND_EXPR;
 }
 
-/* The key named by the reference at p[i], and *next past its "}"; NULL when
-   it is not a reference to a key with a value before `end`. */
-static const cf_entry* expand_key(const cf_keyspace* ks, const char* p, size_t i,
-                                  size_t end, size_t* next) {
-    const char*     name  = p + i + 2;
-    const char*     close = (const char*)memchr(name, '}', end - i - 2u);
-    const cf_entry* t;
-
-    if (close == NULL) {
-        return NULL;
+/* Whether a key gives a "${key:-text}" its value: not without one, nor with an
+   empty text. */
+static cf_bool ref_given(const cf_entry* t) {
+    if ((t == NULL) || (t->selected == NULL)) {
+        return CF_FALSE;
     }
-    *next = (size_t)(close - p) + 1u;
-    t     = cf_ks_find(ks, name, (size_t)(close - name));
-    return ((t != NULL) && (t->selected != NULL)) ? t : NULL;
+    return ((t->selected->value.type != CF_TYPE_TEXT) ||
+            (t->selected->value.u.t.n != 0u))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+enum { EXPAND_REF_BAD, EXPAND_REF_VALUE, EXPAND_REF_TEXT, EXPAND_REF_DECODE };
+
+/* The reference at p[i], before `end`: its key in *t and *next past the whole of
+   it; or its text is to be read, from *next up to its "}"; or a decoder's, from
+   *next too; or it is none to a key with a finished value. */
+static int expand_ref(const cf_keyspace* ks, const char* p, size_t i, size_t end,
+                      cf_bool expr, size_t* next, const cf_entry** t) {
+    const char*  name = p + i + 2u;
+    int          kind = REF_KEY;
+    const size_t n    = ref_name(name, end - i - 2u, &kind);
+
+    if (n == (size_t)-1) {
+        return EXPAND_REF_BAD;
+    }
+    *next = i + 2u + n + 1u;
+    if (kind == REF_DECODE) {
+        ++*next;
+        return EXPAND_REF_DECODE;
+    }
+    *t = cf_ks_find(ks, name, n);
+    if (kind == REF_FALLBACK) {
+        ++*next;
+        if (ref_given(*t) == CF_FALSE) {
+            return EXPAND_REF_TEXT;
+        }
+        *next = fallback_extent(p, end, *next, expr);
+        if (*next == (size_t)-1) {
+            return EXPAND_REF_BAD;
+        }
+        ++*next;
+    }
+    return ((*t != NULL) && ((*t)->selected != NULL) &&
+            (((*t)->selected->flags & CF_CAND_TEMPLATE) == 0u))
+               ? EXPAND_REF_VALUE
+               : EXPAND_REF_BAD;
 }
 
 /* The expression of the "${=" in `p` that starts at `from` (the byte after
@@ -614,6 +812,7 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
     for (pass = 0; pass < 2; ++pass) {
         size_t  i     = from;
         size_t  j     = 0;
+        size_t  texts = 0; /* of absent keys, which their "}" ends */
         cf_bool quote = CF_FALSE;
 
         while (i < close) {
@@ -627,14 +826,23 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
                 i += 3u;
             } else if ((p[i] == '$') && ((i + 1u) < close) && (p[i + 1u] == '{')) {
                 size_t          next = 0;
-                const cf_entry* t    = expand_key(ks, p, i, close, &next);
+                const cf_entry* t    = NULL;
+                const int       ref  = expand_ref(ks, p, i, close, CF_FALSE, &next, &t);
                 const char*     s;
                 char            tmp[CF_VALUE_TEXT_MAX];
                 size_t          sn;
                 size_t          k;
 
-                if (t == NULL) {
+                if (ref == EXPAND_REF_BAD) {
                     return expand_bad(x, i, "'${' in an expression opens no reference");
+                }
+                if (ref == EXPAND_REF_DECODE) {
+                    return expand_bad(x, i, "a decoder in an expression");
+                }
+                if (ref == EXPAND_REF_TEXT) {
+                    ++texts;
+                    i = next;
+                    continue;
                 }
                 sn = ref_text(t, tmp, sizeof tmp, &s);
                 for (k = 0; k < sn; ++k) {
@@ -647,6 +855,9 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
                     j += ((quote != CF_FALSE) && (s[k] == '\'')) ? 2 : 1;
                 }
                 i = next;
+            } else if ((texts > 0u) && (p[i] == '}')) {
+                --texts;
+                ++i;
             } else {
                 if (p[i] == '\'') {
                     quote = (quote != CF_FALSE) ? CF_FALSE : CF_TRUE;
@@ -660,6 +871,9 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
             if (j > (size_t)CF_EXPAND_MAX) {
                 return expand_bad(x, from, "the expression is too long");
             }
+        }
+        if (texts != 0u) {
+            return expand_bad(x, from, "a '${key:-' has no '}' that ends its text");
         }
         if (pass == 0) {
             len = j;
@@ -687,6 +901,72 @@ static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from
     return VALIDATE_EXPAND_OK;
 }
 
+/* The program's decoder that the "${name::" of `n` bytes at `name` asks for. */
+static const cf_decoder* decoder_find(const cf_defset* ds, const char* name, size_t n) {
+    const cf_decoder* k = ds->decoders;
+
+    while ((k != NULL) && ((strlen(k->name) != n) || (memcmp(k->name, name, n) != 0))) {
+        k = k->next;
+    }
+    return k;
+}
+
+/* What the decoder of the "${name::text}" at p[i] makes of its text, which is
+   p[from, to). A decoder that needs more room than the text had is called once
+   more, with what it asked for. What it takes from the arena counts as expanded
+   text. */
+static int expand_decode(expand_ctx* x, const char* p, size_t i, size_t from, size_t to,
+                         size_t cap, expand_result* res) {
+    const cf_decoder* k    = decoder_find(x->ds, p + i + 2u, from - i - 4u);
+    size_t            room = (to - from) + 64u;
+    int               turn;
+
+    x->col = i + 1u;
+    if (k == NULL) {
+        (void)cf_fmt(x->reason, sizeof x->reason, "no such decoder");
+        return VALIDATE_EXPAND_DECODER;
+    }
+    for (turn = 0; turn < 2; ++turn) {
+        char*  buf  = NULL;
+        size_t need = 0;
+
+        if (!expand_fits(x->total, room, (size_t)CF_EXPAND_TOTAL_MAX)) {
+            return VALIDATE_EXPAND_TOTAL;
+        }
+        buf = (char*)cf_arena_alloc(x->ks->arena, room);
+        if (buf == NULL) {
+            return VALIDATE_EXPAND_NO_ROOM;
+        }
+        x->total += room;
+        x->reason[0] = '\0';
+        if (!k->fn(p + from, to - from, buf, room, &need, k->user, x->reason,
+                   sizeof x->reason)) {
+            x->reason[sizeof x->reason - 1u] = '\0';
+            if (x->reason[0] == '\0') {
+                (void)cf_fmt(x->reason, sizeof x->reason, "its decoder refuses it");
+            }
+            return VALIDATE_EXPAND_DECODER;
+        }
+        if (need <= room) {
+            if (cf_text_utf8_valid(buf, need) != need) {
+                (void)cf_fmt(x->reason, sizeof x->reason,
+                             "what its decoder gives is not UTF-8");
+                return VALIDATE_EXPAND_DECODER;
+            }
+            res->p = buf;
+            res->n = need;
+            return VALIDATE_EXPAND_OK;
+        }
+        if (need > cap) {
+            return VALIDATE_EXPAND_TOO_LARGE;
+        }
+        room = need;
+    }
+    (void)cf_fmt(x->reason, sizeof x->reason,
+                 "its decoder asks for more room than it asked for");
+    return VALIDATE_EXPAND_DECODER;
+}
+
 /* The template with each reference replaced, measured and then written,
    into the arena. Every key it names is finished by now. The measuring
    pass refuses a result past `cap` - CF_EXPAND_MAX, or what is left of
@@ -704,9 +984,10 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
     int             pass;
 
     for (pass = 0; pass < 2; ++pass) {
-        expand_result* res = results;
-        size_t         i   = 0;
-        size_t         j   = 0;
+        expand_result* res   = results;
+        size_t         i     = 0;
+        size_t         j     = 0;
+        size_t         texts = 0; /* of absent keys, which their "}" ends */
 
         while (i < n) {
             if ((p[i] == '$') && ((i + 2u) < n) && (p[i + 1u] == '$') &&
@@ -751,15 +1032,49 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
                 i   = close + 1u;
             } else if ((p[i] == '$') && ((i + 1u) < n) && (p[i + 1u] == '{')) {
                 size_t          next = 0;
-                const cf_entry* t    = expand_key(ks, p, i, n, &next);
-                const char*     s;
-                char            tmp[CF_VALUE_TEXT_MAX];
-                size_t          sn;
+                const cf_entry* t    = NULL;
+                const int       ref  = expand_ref(
+                    ks, p, i, n, ((c->flags & CF_CAND_EXPR) != 0u) ? CF_TRUE : CF_FALSE,
+                    &next, &t);
+                const char* s;
+                char        tmp[CF_VALUE_TEXT_MAX];
+                size_t      sn;
 
-                if (t == NULL) {
+                if (ref == EXPAND_REF_BAD) {
                     return expand_bad(x, i, "'${' opens no reference");
                 }
-                sn = ref_text(t, tmp, sizeof tmp, &s);
+                if (ref == EXPAND_REF_TEXT) {
+                    ++texts;
+                    i = next;
+                    continue;
+                }
+                if (ref == EXPAND_REF_DECODE) {
+                    const size_t close = decode_extent(p, n, next);
+
+                    if (close == (size_t)-1) {
+                        return expand_bad(x, i, "'${' opens no reference");
+                    }
+                    if (out == NULL) {
+                        int er;
+
+                        res = (expand_result*)cf_arena_calloc(ks->arena, sizeof *res);
+                        if (res == NULL) {
+                            return VALIDATE_EXPAND_NO_ROOM;
+                        }
+                        er = expand_decode(x, p, i, next, close, cap, res);
+                        if (er != VALIDATE_EXPAND_OK) {
+                            return er;
+                        }
+                        *tail = res;
+                        tail  = &res->next;
+                    }
+                    s    = res->p;
+                    sn   = res->n;
+                    res  = res->next;
+                    next = close + 1u;
+                } else {
+                    sn = ref_text(t, tmp, sizeof tmp, &s);
+                }
                 if (!expand_fits(j, sn, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
                 }
@@ -768,6 +1083,9 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
                 }
                 j += sn;
                 i = next;
+            } else if ((texts > 0u) && (p[i] == '}')) {
+                --texts;
+                ++i;
             } else {
                 if (!expand_fits(j, 1, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
@@ -798,6 +1116,19 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
     return VALIDATE_EXPAND_OK;
 }
 
+/* Past the "}" of the "${key:-text}" of `c` whose text starts at `i`; `inside` is
+   where the expression around it ends, if it is in one. */
+static size_t expand_past(const cf_candidate* c, size_t i, size_t inside) {
+    const cf_bool in = (i <= inside) ? CF_TRUE : CF_FALSE;
+    const size_t  n  = c->value.u.t.n;
+    const cf_bool expr =
+        ((in == CF_FALSE) && ((c->flags & CF_CAND_EXPR) != 0u)) ? CF_TRUE : CF_FALSE;
+    const size_t end = fallback_extent(
+        c->value.u.t.p, ((in != CF_FALSE) && (inside < n)) ? inside : n, i, expr);
+
+    return (end == (size_t)-1) ? n : (end + 1u);
+}
+
 /* A reference in `c`, the winner of `e`, names a key with no value. The
    name is part of what was written, so for a sensitive key it is not
    quoted: "${mark}" in a password is eight bytes of the password. */
@@ -813,6 +1144,37 @@ static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_def* d
                               "run gives cannot be part of a value made now"
                             : "%s: ${%S} names a key with no value",
                         e->key, name, nlen);
+}
+
+/* Whether `e` may hold what the decoder called `name` gives. A name that is none of
+   the program's is not quoted for a sensitive key: it is part of its value. */
+static cf_bool decoder_allowed(expand_ctx* x, const cf_entry* e, const cf_def* d,
+                               const cf_candidate* c, const char* name, size_t nlen) {
+    const cf_decoder* k  = decoder_find(x->ds, name, nlen);
+    const char*       at = (c->at != NULL) ? c->at : "";
+    const cf_bool     secret =
+        ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) ? CF_TRUE : CF_FALSE;
+
+    if (k == NULL) {
+        if (secret != CF_FALSE) {
+            (void)cf_error_set(
+                x->err, CF_E_VALIDATE, e->key, at,
+                "%s: a '${name::' that names no decoder of the program's", e->key);
+        } else {
+            (void)cf_error_set(x->err, CF_E_VALIDATE, e->key, at,
+                               "%s: ${%S:: names no decoder of the program's", e->key,
+                               name, nlen);
+        }
+    } else if ((secret == CF_FALSE) && ((k->flags & CF_DECODES_PLAIN) == 0u)) {
+        (void)cf_error_set(x->err, CF_E_VALIDATE, e->key, at,
+                           "%s is decoded by %s and is not sensitive, so it would show "
+                           "the secret",
+                           e->key, k->name);
+    } else {
+        return CF_TRUE;
+    }
+    cf_error_place(x->err, CF_REASON_DECODER, 0, 0);
+    return CF_FALSE;
 }
 
 /* Move to the next eligible candidate after the current winner is refused. */
@@ -848,6 +1210,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         size_t        nlen = 0;
         size_t        left;
         size_t        cap;
+        size_t        inside  = 0; /* where the expression being read ends */
         cf_bool       missing = CF_FALSE;
         int           built;
         int           rn;
@@ -872,8 +1235,18 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             cf_entry*     t;
             const cf_def* td;
 
-            if (rn == 2) {
-                continue; /* an expression starts: its references follow */
+            if (rn == REF_DECODE) {
+                if (!decoder_allowed(x, e, d, c, name, nlen)) {
+                    return CF_FALSE;
+                }
+                continue;
+            }
+            if (rn == REF_EXPR) {
+                /* An expression starts: its references follow. */
+                if (i > inside) {
+                    inside = expr_extent(c->value.u.t.p, c->value.u.t.n, i);
+                }
+                continue;
             }
             t  = find_mut(x->ks, name, nlen);
             td = (t != NULL) ? cf_defset_find(x->ds, t->key, t->keylen) : NULL;
@@ -908,6 +1281,17 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
                     return CF_FALSE;
                 }
             }
+            if (rn == REF_FALLBACK) {
+                /* A key that gives the value ends it here, and what its text would
+                   refer to is not asked for. As expand_ref does it. */
+                if (ref_given(t) != CF_FALSE) {
+                    i = expand_past(c, i, inside);
+                    continue;
+                }
+                if (x->ds->open_run == CF_FALSE) {
+                    continue;
+                }
+            }
             /* Its own selected candidate may have been refused, too. */
             if ((t == NULL) || (t->selected == NULL)) {
                 if (!x->predicted || (d == NULL) || (d->list_mode != CF_LIST_NONE) ||
@@ -935,12 +1319,15 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         left  = (size_t)CF_EXPAND_TOTAL_MAX - x->total;
         cap   = (left < (size_t)CF_EXPAND_MAX) ? left : (size_t)CF_EXPAND_MAX;
         built = expand_build(x, c, cap);
-        if (built == VALIDATE_EXPAND_EXPR) {
+        if ((built == VALIDATE_EXPAND_EXPR) || (built == VALIDATE_EXPAND_DECODER)) {
             /* The reason names no operand: the key may be sensitive. */
             (void)cf_error_set(
                 x->err, CF_E_CONVERT, e->key, (c->at != NULL) ? c->at : "",
                 "%s: %s (column %U of the value)", e->key, x->reason, (cf_u64)x->col);
-            cf_error_place(x->err, CF_REASON_EXPRESSION, 0, 0);
+            cf_error_place(x->err,
+                           (built == VALIDATE_EXPAND_DECODER) ? CF_REASON_DECODER
+                                                              : CF_REASON_EXPRESSION,
+                           0, 0);
             return CF_FALSE;
         }
         if ((built == VALIDATE_EXPAND_TOTAL) ||
@@ -1190,6 +1577,11 @@ void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
 #define COUNT_KEY_TAIL ".count"
 #define COUNT_KEY_TAIL_LEN 6u
 
+/* How many unknown keys a load compares with the names of secrets letter by letter:
+   a document that has more of them is not worth the time, and what is left is held
+   to be a secret's. */
+#define NEAREST_COMPARED 65536u
+
 enum { ARRAY_INDEX, ARRAY_LENGTH, ARRAY_OTHER };
 
 /* What the key is to the array whose name, and the dot after it, end at
@@ -1363,6 +1755,12 @@ static void validate_policies(cf_keyspace* ks, const cf_defset* ds,
     size_t i;
     size_t walk = 0;
 
+    for (i = 0; (i < ds->count) && (ds->defs[i].policy == NULL); ++i) {
+        /* most contracts have none */
+    }
+    if (i == ds->count) {
+        return;
+    }
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
         const cf_def* d = cfi_defset_near(ds, e->key, e->keylen, &walk);
@@ -1680,6 +2078,103 @@ static cf_bool named_count(const cf_defset* ds, const cf_entry* e) {
     return ok;
 }
 
+/* Whether a key belongs to a command that was not given (D-296). */
+static cf_bool elsewhere(const cf_keyspace* ks, const cf_defset* ds, const char* key) {
+    char scope[CF_KEY_MAX];
+
+    if (ds->commands == NULL) {
+        return CF_FALSE;
+    }
+    cfi_command_scope(ds, ks, scope, sizeof scope);
+    return (cfi_command_in(ds, scope, key) != CFI_COMMAND_IN) ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether a table of the contract has the name key[0, n), which is no element of a
+   list. The definitions are sorted. */
+static cf_bool table_named(const cf_defset* ds, const char* key, size_t n) {
+    char         pattern[CF_KEY_MAX];
+    char         under[CF_KEY_MAX];
+    const size_t len = cfi_member_pattern(ds, key, n, pattern, sizeof pattern);
+    const size_t m   = (len != 0u) ? len : n;
+    size_t       lo  = 0u;
+    size_t       hi  = ds->count;
+
+    if ((m + 2u) > sizeof under) {
+        return CF_FALSE;
+    }
+    (void)memcpy(under, (len != 0u) ? pattern : key, m);
+    under[m]      = '.';
+    under[m + 1u] = '\0';
+    if (!ds->sealed || (under[m - 1u] == '*')) {
+        return CF_FALSE;
+    }
+    while (lo < hi) {
+        const size_t mid = lo + ((hi - lo) / 2u);
+        const char*  at  = ds->defs[mid].key;
+
+        if (cf_key_cmp(at, strlen(at), under, m + 1u) < 0) {
+            lo = mid + 1u;
+        } else {
+            hi = mid;
+        }
+    }
+    return ((lo < ds->count) && (strncmp(ds->defs[lo].key, under, m + 1u) == 0) &&
+            (ds->defs[lo].key[m + 1u] != '*'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The definition of the list key[0, n) that may be null, or NULL: a list of values has
+   its own, and one of tables that of its length. */
+static const cf_def* list_nullable(const cf_defset* ds, const char* key, size_t n) {
+    char          length[(size_t)CF_KEY_MAX + sizeof COUNT_KEY_TAIL];
+    const cf_def* d = cf_defset_find(ds, key, n);
+
+    if ((d == NULL) && (n < (size_t)CF_KEY_MAX)) {
+        (void)memcpy(length, key, n);
+        (void)memcpy(&length[n], COUNT_KEY_TAIL, sizeof COUNT_KEY_TAIL);
+        d = cf_defset_find(ds, length, n + COUNT_KEY_TAIL_LEN);
+    }
+    return ((d != NULL) && ((d->flags & (unsigned)CF_NULLABLE) != 0u)) ? d : NULL;
+}
+
+/* Whether each source that has the key says a null where the contract has a table, or
+   a list that may be null: that it has nothing there, which is what an empty table
+   says. */
+static cf_bool null_holder(const cf_defset* ds, cf_entry* e) {
+    cf_candidate* c = e->chain;
+
+    while ((c != NULL) && (c->value.type == CF_TYPE_NULL)) {
+        c = c->next;
+    }
+    if ((c != NULL) || (!table_named(ds, e->key, e->keylen) &&
+                        (list_nullable(ds, e->key, e->keylen) == NULL))) {
+        return CF_FALSE;
+    }
+    for (c = e->chain; c != NULL; c = c->next) {
+        null_said(c);
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_said_null(const cf_keyspace* ks, const cf_def* d, const char* key,
+                      const cf_entry* e) {
+    const size_t n = strlen(key);
+    size_t       m = n;
+
+    if ((d->flags & (unsigned)CF_NULLABLE) == 0u) {
+        return CF_FALSE;
+    }
+    if ((d->list_mode == CF_LIST_NONE) && (n > COUNT_KEY_TAIL_LEN) &&
+        (strcmp(&key[n - COUNT_KEY_TAIL_LEN], COUNT_KEY_TAIL) == 0)) {
+        m = n - COUNT_KEY_TAIL_LEN; /* the length of a list of tables */
+    }
+    return (cfi_entry_null(e) || (((m != n) || (d->list_mode != CF_LIST_NONE)) &&
+                                  cfi_entry_null(cf_ks_find(ks, key, m))))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
                           cf_unknown_policy unknown, cf_apply_report* report,
                           cf_error* err, cf_bool predicted) {
@@ -1690,6 +2185,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     cf_bool         lists; /* whether the contract has any, of values or tables */
     const cf_def**  secrets  = NULL;
     size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
+    size_t          compare  = NEAREST_COMPARED;
     cfi_errors*     errors   = names->errors;
 
     if (report == NULL) {
@@ -1734,6 +2230,9 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
         if (((d != NULL) && (d->list_mode != CF_LIST_NONE)) ||
             ((d == NULL) && lists && (cf_defset_list(ds, e->key, e->keylen) != NULL))) {
+            if (null_holder(ds, e) != CF_FALSE) {
+                continue;
+            }
             (void)cf_error_set(err, CF_E_KEY, e->key, NULL,
                                "'%s': a declared list uses .count and canonical "
                                "decimal indices, not scalar or nested members",
@@ -1748,6 +2247,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             cf_candidate* c;
             cf_bool       closed_unknown = CF_FALSE;
 
+            if ((e->chain != NULL) && (e->chain->value.type == CF_TYPE_NULL) &&
+                null_holder(ds, e)) {
+                continue;
+            }
             if ((unknown == CF_UNKNOWN_REJECT) &&
                 !cf_defset_is_open(ds, e->key, e->keylen)) {
                 closed_unknown = CF_TRUE;
@@ -1763,8 +2266,8 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                 }
             }
             if ((nsecrets != 0u) &&
-                (cfi_defset_nearest_secret(ds, secrets, nsecrets, e->key, e->keylen) !=
-                 NULL)) {
+                (cfi_defset_nearest_secret(ds, secrets, nsecrets, e->key, e->keylen,
+                                           &compare) != NULL)) {
                 for (c = e->chain; c != NULL; c = c->next) {
                     c->flags |= CF_CAND_SECRET_LIKE;
                 }
@@ -1919,7 +2422,8 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
         if ((e == NULL) || (e->selected == NULL)) {
             if (((d->flags & CF_REQUIRED) != 0u) && !predicted && !ds->open_run &&
-                !cfi_entry_failed(e)) {
+                !cfi_entry_failed(e) && !elsewhere(ks, ds, d->key) &&
+                !cfi_said_null(ks, d, d->key, e)) {
                 (void)cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
                                    "'%s' is required and has no value", d->key);
                 if (!cfi_errors_keep(errors, err)) {
@@ -1936,15 +2440,16 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
     }
     if (whole && (ds->tables != NULL) && !ds->partial &&
-        !cfi_members_whole(ks, ds, (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
-                           report, errors, err)) {
+        !cfi_members_whole(ks, ds, names,
+                           (predicted || ds->open_run) ? CF_TRUE : CF_FALSE, report,
+                           err)) {
         return CF_FALSE;
     }
     /* A write has only the keys it writes; the rest of a relation is not
        here to be asked. */
     return ((ds->partial != CF_FALSE) || (ds->relate == NULL))
                ? CF_TRUE
-               : ds->relate(ks, ds, names,
+               : ds->relate(ks, ds, names, NULL,
                             (predicted || ds->open_run) ? CF_TRUE : CF_FALSE, err);
 }
 

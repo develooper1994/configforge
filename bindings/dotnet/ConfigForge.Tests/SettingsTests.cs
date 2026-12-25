@@ -251,7 +251,7 @@ public class SettingsTests
 
     private sealed class Odd
     {
-        public Dictionary<string, int> M { get; set; } = [];
+        public Dictionary<int, int> M { get; set; } = [];
     }
 
     private sealed class Loop
@@ -302,13 +302,249 @@ public class SettingsTests
         public List<Path> Up { get; set; } = [new Path("/")];
     }
 
-    private static Balancer Balance(string text)
+    public sealed class Site
+    {
+        public required string Host { get; set; }
+        public ushort Port { get; set; } = 80;
+        public List<Path> Paths { get; set; } = [];
+        public Dictionary<string, int> Limit { get; set; } = [];
+        [Secret]
+        public string? Key { get; set; }
+    }
+
+    public sealed class Fleet
+    {
+        public Dictionary<string, Site> Server { get; set; } = [];
+        [Range(1, 9)]
+        public IReadOnlyDictionary<string, byte> Labels { get; set; } = new Dictionary<string, byte>();
+        public SortedDictionary<string, Path>? Far { get; set; }
+        [Secret]
+        public IDictionary<string, Level>? Levels { get; set; }
+    }
+
+    public sealed record ByName(Dictionary<string, Path> Each);
+
+    private sealed class Knot
+    {
+        public Dictionary<string, Knot> Each { get; set; } = [];
+    }
+
+    private sealed class Filled
+    {
+        public Dictionary<string, int> Each { get; set; } = new() { ["a"] = 1 };
+    }
+
+    private sealed class Lists
+    {
+        public Dictionary<string, List<int>> Each { get; set; } = [];
+    }
+
+    private sealed class Numbered
+    {
+        public Dictionary<int, int> Each { get; set; } = [];
+    }
+
+    private sealed record Job(
+        [Argument] string Source,
+        [Alias("v"), Counted] int Verbose = 0,
+        [Alias("p"), Alias("listen")] int Port = 80);
+
+    [Fact]
+    public void TheCommandLine()
+    {
+        Job Run(params string[] args)
+        {
+            using Config cfg = new Builder().Define<Job>().Cli("cli", Rank.Cli, ["prog", .. args]).Create();
+            return cfg.Read<Job>();
+        }
+        Assert.Equal(new Job("a", 3, 8080), Run("-vvp8080", "a", "-v"));
+        Assert.Equal(new Job("-a", 0, 9), Run("--listen", "9", "--", "-a"));
+        Assert.Contains("one argument too many",
+                        Assert.Throws<ConfigForgeException>(() => Run("a", "b")).Message);
+        _ = Assert.Throws<ConfigForgeException>(() => Run());
+    }
+
+    private enum Verb
+    {
+        Serve,
+        Build,
+    }
+
+    private sealed record Tool([Command] Verb Command, bool Verbose = false);
+
+    private sealed record Serve([Argument] string Root, [Alias("p")] int Port = 80);
+
+    private sealed record Build([Alias("p")] string Path = "out");
+
+    [Fact]
+    public void CommandsHaveTheirKeys()
+    {
+        Config Run(params string[] args) =>
+            new Builder().Define<Tool>().Define<Serve>("serve").Define<Build>("build")
+                .Cli("cli", Rank.Cli, ["prog", .. args]).Create();
+        using Config one = Run("serve", "-p", "81", "www");
+        Assert.Equal(Verb.Serve, one.Read<Tool>().Command);
+        Assert.Equal(new Serve("www", 81), one.Read<Serve>("serve"));
+        using Config two = Run("build", "--path=x", "--verbose");
+        Assert.True(two.Read<Tool>().Verbose);
+        Assert.Equal(new Build("x"), two.Read<Build>("build"));
+        _ = Assert.Throws<ConfigForgeException>(() => Run("serve"));
+    }
+
+    private sealed record Inner(int Port = 80);
+
+    private sealed class Told
+    {
+        [Description("Where it listens")]
+        public Inner Server { get; set; } = new();
+
+        [Description("Each by its name")]
+        public Dictionary<string, Inner> Peers { get; set; } = [];
+
+        [Hidden]
+        public bool Dump { get; set; }
+    }
+
+    [Fact]
+    public void TheUsageHasTheSections()
+    {
+        using Config cfg = new Builder().Define<Told>().Create();
+        string text = cfg.Usage("tool", "TOOL_");
+        Assert.StartsWith("Usage: tool [options]\n", text, StringComparison.Ordinal);
+        Assert.Contains("\n[server] Where it listens\n  --server.port <int>\n", text, StringComparison.Ordinal);
+        Assert.Contains("\n[peers] Each by its name\n", text, StringComparison.Ordinal);
+        Assert.Contains("env TOOL_SERVER_PORT", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("dump", text, StringComparison.Ordinal);
+        using Config two = new Builder().DefineInt("a.n", 1).Describe("a", "One").Create();
+        Assert.Contains("[a] One", two.Usage("t"), StringComparison.Ordinal);
+    }
+
+    private sealed record Spare(int N, int? Port, string? Host, List<int>? Tags, List<Inner>? Peers, int? Set = 5);
+
+    [Fact]
+    public void ANullIsAbsent()
+    {
+        string path = System.IO.Path.GetTempFileName() + ".json";
+        try
+        {
+            System.IO.File.WriteAllText(path,
+                "{\"n\":1,\"port\":null,\"host\":null,\"tags\":null,\"peers\":null,\"set\":null}");
+            using Config cfg = new Builder().File("f", Rank.UserFile, path).Define<Spare>().Create();
+            Assert.Equal(new Spare(1, null, null, null, null), cfg.Read<Spare>());
+            System.IO.File.WriteAllText(path, "{\"n\":null}");
+            var e = Assert.Throws<ConfigForgeException>(
+                () => new Builder().File("f", Rank.UserFile, path).Define<Spare>().Create());
+            Assert.Contains("null where int", e.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    private sealed record Places([FileRelative] string Data, [FileRelative] string None = "here");
+
+    [Fact]
+    public void APathRelativeToItsFile()
+    {
+        string path = System.IO.Path.GetTempFileName() + ".toml";
+        System.IO.File.WriteAllText(path, "Data = \"x\"\n".ToLowerInvariant());
+        try
+        {
+            using Config cfg = new Builder().File("f", Rank.UserFile, path)
+                .Define<Places>().Create();
+            string front = path[..(path.LastIndexOfAny(['/', '\\']) + 1)];
+            Assert.Equal(new Places(front + "x"), cfg.Read<Places>());
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void APartOfAFile()
+    {
+        string path = System.IO.Path.GetTempFileName();
+        System.IO.File.WriteAllText(path, "[tool.Other]\nA = 1\n[tool.app]\nname = \"x\"\n");
+        try
+        {
+            using Config cfg = new Builder().FilePart("f", Rank.UserFile, path, "tool.app", "c")
+                .Define<Path>("c").Create();
+            Assert.Equal(new Path("x"), cfg.Read<Path>("c"));
+            Assert.Throws<ConfigForgeException>(
+                () => new Builder().FilePart("f", Rank.UserFile, path, "tool.app.name").Create());
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void UnderAKey()
+    {
+        using Config cfg = With(("cache.a.name", "x"), ("cache.b.name", "y"), ("cache.b.max", "3"))
+            .Define<Path>("cache.a").Define<Path>("cache.b").Unknown(UnknownPolicy.Reject).Create();
+        Assert.Equal((new Path("x"), new Path("y", 3)), (cfg.Read<Path>("cache.a"), cfg.Read<Path>("cache.b")));
+        Assert.Equal("c.name",
+            Assert.Throws<ConfigForgeException>(() => new Builder().Define<Path>("c").Create()).Key);
+    }
+
+    [Fact]
+    public void NamesThatTheUserPicks()
+    {
+        Fleet f = From<Fleet>("""
+            {"server": {"beta": {"host": "b", "paths": [{"name": "/"}]},
+                        "alpha": {"host": "a", "port": 9, "limit": {"ann": 3}}},
+             "labels": {"one": 1}, "far": {"y": {"name": "n"}, "x": {"name": "m", "max": 3}}}
+            """);
+        Assert.Equal((string[])["alpha", "beta"], f.Server.Keys);
+        Assert.Equal(("a", (ushort)9, 3), (f.Server["alpha"].Host, f.Server["alpha"].Port, f.Server["alpha"].Limit["ann"]));
+        Assert.Equal((ushort)80, f.Server["beta"].Port);
+        Assert.Equal([new Path("/")], f.Server["beta"].Paths);
+        Assert.Empty(f.Server["beta"].Limit);
+        Assert.Equal((byte)1, f.Labels["one"]);
+        Assert.Equal((Path[])[new Path("m", 3), new Path("n")], f.Far!.Values);
+        Assert.Null(f.Levels);
+
+        Assert.Empty(new Builder().Load<Fleet>().Server);
+        Assert.Empty(new Builder().Load<ByName>().Each);
+        Assert.Equal(new Path("p"), From<ByName>("""{"each": {"a": {"name": "p"}}}""").Each["a"]);
+    }
+
+    [Theory]
+    [InlineData("""{"server": {"a": {"port": 1}}}""", "server.a.host")]
+    [InlineData("""{"server": {"a": {"host": "a", "port": 65536}}}""", "server.a.port")]
+    [InlineData("""{"server": {"a": {"host": "a", "hots": 1}}}""", "server.a.hots")]
+    [InlineData("""{"labels": {"a": 10}}""", "labels.a")]
+    [InlineData("""{"levels": {"a": "hunter2"}}""", "levels.a")]
+    public void NamesThatAreRefused(string text, string key)
+    {
+        ConfigForgeException e = Assert.Throws<ConfigForgeException>(() => From<Fleet>(text));
+        Assert.Equal(key, e.Key);
+        Assert.DoesNotContain("hunter2", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhatIsNoMap()
+    {
+        static string Why<T>() where T : notnull => Assert.Throws<ArgumentException>(() => new Builder().Load<T>()).Message;
+        Assert.Contains("inside itself", Why<Knot>(), StringComparison.Ordinal);
+        Assert.Contains("is empty", Why<Filled>(), StringComparison.Ordinal);
+        Assert.Contains("no lists", Why<Lists>(), StringComparison.Ordinal);
+        Assert.Contains("each: no configuration value", Why<Numbered>(), StringComparison.Ordinal);
+    }
+
+    private static Balancer Balance(string text) => From<Balancer>(text);
+
+    private static T From<T>(string text) where T : notnull
     {
         string file = System.IO.Path.GetTempFileName();
         try
         {
             File.WriteAllText(file + ".json", text);
-            return new Builder().File("file", Rank.UserFile, file + ".json").Unknown(UnknownPolicy.Reject).Load<Balancer>();
+            return new Builder().File("file", Rank.UserFile, file + ".json").Unknown(UnknownPolicy.Reject).Load<T>();
         }
         finally
         {

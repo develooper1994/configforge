@@ -5,7 +5,7 @@ The order was to measure (P-1), then a portable word-at-a-time path in C89
 readers' word scans are the library's own (D-258), and no SIMD backend is added
 (D-169). What was measured and tried is in [Performance](../Performance.md).
 The rules below hold for any further work on speed, such as
-[P-19](P-measured.md#p-19). Optimization comes after the features of its
+[P-19](Done.md). Optimization comes after the features of its
 version (the maintainer, 2026-11-17), so that it measures the code as it will
 stay. Each wave of it starts by profiling again, since the last one moved where
 the time is.

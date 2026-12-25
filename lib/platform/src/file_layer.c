@@ -166,6 +166,27 @@ cf_bool cfi_file_lock_name(const char* path, char* out, size_t cap) {
     return file_dot_name(path, ".cf-lock", NULL, out, cap);
 }
 
+cf_bool cfi_stamp_same(const cf_stamp* a, const cf_stamp* b) {
+    return ((a->mtime == b->mtime) && (a->size == b->size) &&
+            (a->present == b->present))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+#if !CF_PLATFORM_POSIX
+/* cppcheck-suppress constParameterPointer */
+cf_bool cfi_platform_slurp(const char* path, cf_arena* ar, void (*between)(void* user),
+                           void* user, cfi_slurp* out) {
+    (void)path;
+    (void)ar;
+    (void)between;
+    (void)user;
+    out->rest   = NULL;
+    out->steady = CF_FALSE;
+    return CF_FALSE;
+}
+#endif
+
 /* A platform with no files to write says so once, here, for every call. */
 static cf_bool file_available(const char* path, cf_error* err) {
     if (cf_platform_write_steps() == 0u) {

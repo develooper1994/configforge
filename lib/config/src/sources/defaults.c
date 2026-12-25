@@ -26,16 +26,22 @@
 #include "configforge/cf_keyspace.h"
 /* IWYU pragma: end_keep */
 
+static CF_NOINLINE cf_bool defaults_refuse(cf_keyspace* ks, const char* key,
+                                           const cf_value* v) {
+    cf_error err = CF_ERROR_INIT;
+
+    (void)cf_encoding_check(key, v->u.t.p, v->u.t.n, &err);
+    cfi_ks_refuse(ks, &err);
+    return CF_FALSE;
+}
+
 /* A default the program wrote is UTF-8 too (D-108), named by its key; a value
    that is not text has no bytes to look at. */
 static cf_bool defaults_utf8(cf_keyspace* ks, const char* key, const cf_value* v) {
-    cf_error err = CF_ERROR_INIT;
-
-    if ((v->type != CF_TYPE_TEXT) || cf_encoding_check(key, v->u.t.p, v->u.t.n, &err)) {
+    if ((v->type != CF_TYPE_TEXT) || cf_encoding_check(key, v->u.t.p, v->u.t.n, NULL)) {
         return CF_TRUE;
     }
-    cfi_ks_refuse(ks, &err);
-    return CF_FALSE;
+    return defaults_refuse(ks, key, v);
 }
 
 static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
@@ -86,8 +92,11 @@ static cf_bool cf_defaults_load(const cf_source* s, cf_keyspace* ks) {
         /* No location: a value declared in code has no file, line or
            variable name to point at. */
         if (!defaults_utf8(ks, d->key, &d->default_value) ||
-            !cf_ks_add_default(ks, d->key, strlen(d->key), s->rank,
-                               &d->default_value)) {
+            !((ds->arena == cf_ks_arena(ks))
+                  ? cfi_ks_add_kept_default(ks, d->key, strlen(d->key), s->rank,
+                                            &d->default_value)
+                  : cf_ks_add_default(ks, d->key, strlen(d->key), s->rank,
+                                      &d->default_value))) {
             return CF_FALSE;
         }
     }

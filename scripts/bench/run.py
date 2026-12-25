@@ -3,7 +3,7 @@
 
     run.py --scope quick|full --build <dir> --cfbench <cf_bench>
            [--docs <dir>] [--sizes 1,16,256] [--reps N] [--out <file>]
-           [--flags shipped|bare|native] [--mixed-only] [--cold]
+           [--flags shipped|bare|native] [--mixed-only] [--hard] [--cold]
     run.py --check touch|probes|write --compare <cfb_compare> --cfbench <cf_bench>
            --work <dir>
 
@@ -44,6 +44,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import hard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -242,6 +244,8 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
             if not ok:
                 continue
         elif args.mixed_only and name != "mixed":
+            continue
+        if getattr(args, "hard", False) and (fmt, name) not in hard.names():
             continue
         if fmt in ALONE and size > 16:
             continue
@@ -570,6 +574,8 @@ def main(argv):
     ap.add_argument("--skip", default="",
                     help="libraries not run, comma separated (the PR lookup check leaves out the slow ones)")
     ap.add_argument("--mixed-only", action="store_true")
+    ap.add_argument("--hard", action="store_true",
+                    help="only the documents of bench/hard.json (hard.py)")
     ap.add_argument("--lookup-only", action="store_true",
                     help="validate only typed lookup on mixed 16 MiB, without size or probe runs")
     ap.add_argument("--cold", action="store_true")

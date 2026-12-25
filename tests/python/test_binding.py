@@ -21,7 +21,7 @@ import tempfile
 import threading
 import typing
 import unittest
-from typing import Annotated, List, Literal, Optional, Union
+from typing import Annotated, Dict, List, Literal, Optional, Union
 from unittest import mock
 
 sys.path.insert(0, sys.argv.pop(1))
@@ -446,6 +446,20 @@ class Balancer:
 
 
 @dataclasses.dataclass
+class Fleet:
+    server: dict[str, Upstream]
+    labels: dict[str, Annotated[int, cf.Range(1, 9)]]
+    tokens: Annotated[dict[str, str], cf.Secret]
+    far: dict[str, Path] = dataclasses.field(default_factory=dict)
+    other: Optional[dict[str, Path]] = None  # noqa: UP045
+
+
+@dataclasses.dataclass
+class Knot:
+    each: dict[str, Knot]
+
+
+@dataclasses.dataclass
 class Own:
     port: Annotated[int, cf.Range(1, 65535), cf.Check(even)] = 8080
     wait: Annotated[datetime.timedelta, cf.Check(short)] = datetime.timedelta(seconds=1)
@@ -466,6 +480,51 @@ def leave(v):
 @dataclasses.dataclass
 class In:
     host: str = "h"
+
+
+class Verb(enum.Enum):
+    SERVE = "serve"
+    BUILD = "build"
+
+
+@dataclasses.dataclass
+class Peer:
+    host: str = "here"
+    load: float = 0.5
+
+
+@dataclasses.dataclass
+class Window:
+    token: Annotated[str | None, cf.Secret] = None
+    width: int = 640
+    verb: Verb = Verb.SERVE
+    wait: datetime.timedelta = datetime.timedelta(seconds=5)
+    recent: list[str] = dataclasses.field(default_factory=list)
+    peers: list[Peer] = dataclasses.field(default_factory=list)
+    by: dict[str, Peer] = dataclasses.field(default_factory=dict)
+    labels: dict[str, str] = dataclasses.field(default_factory=dict)
+    home: Peer = dataclasses.field(default_factory=Peer)
+
+
+@dataclasses.dataclass
+class ToldTls:
+    """The certificate."""
+
+    cert: str = ""
+
+
+@dataclasses.dataclass
+class ToldServer:
+    port: Annotated[int, cf.Doc("The port")] = 80
+    tls: ToldTls = section(ToldTls)  # noqa: RUF009
+
+
+@dataclasses.dataclass
+class ToldTool:
+    server: Annotated[ToldServer, cf.Doc("Where it listens")] = section(ToldServer)  # noqa: RUF009
+    other: ToldServer = section(ToldServer)  # noqa: RUF009
+    peers: list[ToldTls] = dataclasses.field(default_factory=list)
+    dump: Annotated[bool, cf.Hidden] = False
 
 
 class Loading(unittest.TestCase):
@@ -536,12 +595,216 @@ class Loading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.load(Whole, app="loaded", builder=cf.Builder())
 
+    def test_the_command_line(self):
+        @dataclasses.dataclass
+        class Job:
+            source: Annotated[str, cf.Argument]
+            verbose: Annotated[int, cf.Alias("v"), cf.Counted] = 0
+            port: Annotated[int, cf.Alias("p"), cf.Alias("listen")] = 80
+            files: Annotated[list[str], cf.Argument] = dataclasses.field(
+                default_factory=list)
+
+        def run(*argv):
+            b = cf.define(cf.Builder(), Job).cli("cli", rank.CLI, ["prog", *argv])
+            with b.create() as cfg:
+                return cf.read(cfg, Job)
+
+        self.assertEqual(run("a", "-vvp8080", "b", "c", "-v"), Job("a", 3, 8080, ["b", "c"]))
+        self.assertEqual(run("--", "-a").source, "-a")
+        self.assertEqual(run("a", "--listen", "9").port, 9)
+        with self.assertRaisesRegex(cf.Error, "source"):
+            run()
+
+        b = cf.Builder().define_int("n", 1).alias("n", "n").define_text("t", "").argument("t")
+        with b.cli("cli", rank.CLI, ["prog", "x", "-n3"]).create() as cfg:
+            self.assertEqual((cfg["n"], cfg["t"]), (3, "x"))
+        b = cf.Builder().define_text("t", "").argument("t")
+        with self.assertRaisesRegex(cf.Error, "one argument too many"):
+            b.cli("cli", rank.CLI, ["prog", "x", "y"]).create()
+
+    def test_the_usage(self):
+        with cf.define(cf.Builder(), ToldTool).create() as cfg:
+            text = cfg.usage("tool", "TOOL_")
+        self.assertIn("Usage: tool [options]\n\nOptions:\n  --other.port <int>\n", text)
+        self.assertIn("\n\n[server] Where it listens\n  --server.port <int>\n"
+                      "        The port\n        default 80; env TOOL_SERVER_PORT\n", text)
+        self.assertIn("\n[server.tls] The certificate.\n", text)
+        self.assertIn("\n[peers.<n>] The certificate.\n", text)
+        self.assertNotIn("Server(", text)
+        self.assertNotIn("dump", text)
+
+        b = cf.Builder().define_int("a.n", 1).define_int("x", 1, flags=flag.HIDDEN)
+        with b.describe("a", "One").create() as cfg:
+            self.assertEqual(cfg.usage("t"), "Usage: t [options]\n\n[a] One\n"
+                             "  --a.n <int>\n        default 1\n")
+
+    def test_none_is_absent(self):
+        @dataclasses.dataclass
+        class Spare:
+            n: int
+            port: int | None = 80
+            host: str | None = None
+            tags: list[str] | None = None
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.json")
+            for text, want in (('{"n": 1, "port": null, "host": null, "tags": null}', Spare(1)),
+                               ('{"n": 1, "port": 2, "tags": ["x"]}', Spare(1, 2, None, ["x"])),
+                               ('{"n": null}', None)):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                b = cf.define(cf.Builder().file("f", rank.USER_FILE, path), Spare)
+                if want is None:
+                    with self.assertRaisesRegex(cf.Error, "null where int"):
+                        b.create()
+                    continue
+                with b.create() as cfg:
+                    self.assertEqual(cf.read(cfg, Spare), want)
+
+    def test_written_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "window.json")
+
+            def opened():
+                b = cf.Builder().overrides("user", path)
+                return cf.define(b, Window, under="ui").create()
+
+            cfg = opened()
+            w = cf.read(cfg, Window, under="ui")
+            e = cf.edit(cfg, "user").put(w, under="ui")
+            self.assertEqual(len(e), 0)
+            e.abort()
+            w.token, w.width, w.verb = "hunter2", 800, Verb.BUILD
+            w.wait = datetime.timedelta(milliseconds=1500)
+            w.recent, w.peers = ["a", "b"], [Peer("h", 0.1), Peer("i")]
+            w.by, w.labels = {"x": Peer("j", 2)}, {"k": "v", "l": "w"}
+            w.home.load = 1.25
+            with cf.edit(cfg, "user") as e:
+                e.put(w, under="ui")
+            del cfg
+            cfg = opened()
+            again = cf.read(cfg, Window, under="ui")
+            self.assertEqual(again, w)
+            self.assertEqual(cfg.where("ui.home.host"), "default")
+
+            again.token, again.recent, again.labels = None, ["b"], {"l": "w"}
+            again.peers.pop(0)
+            with cf.edit(cfg, "user") as e:
+                e.put(again, under="ui")
+            self.assertEqual(cf.read(opened(), Window, under="ui"), again)
+
+            for field, value in (("labels", {"a.b": "x"}), ("recent", [None]),
+                                 ("wait", datetime.timedelta(microseconds=1))):
+                bad = dataclasses.replace(again, **{field: value})
+                with self.assertRaises(ValueError):
+                    cf.edit(cfg, "user").put(bad, under="ui")
+            with self.assertRaises(TypeError):
+                cf.edit(cfg, "user").put(dataclasses.replace(again, width="800"), under="ui")
+
+    def test_commands(self):
+        @dataclasses.dataclass
+        class Tool:
+            command: Annotated[typing.Literal["serve", "build"], cf.Command]
+            verbose: bool = False
+
+        @dataclasses.dataclass
+        class Serve:
+            root: Annotated[str, cf.Argument]
+            port: Annotated[int, cf.Alias("p")] = 80
+
+        @dataclasses.dataclass
+        class Build:
+            path: Annotated[str, cf.Alias("p")] = "out"
+
+        parts = {"serve": Serve, "build": Build}
+
+        def run(*argv):
+            b = cf.define(cf.Builder(), Tool)
+            for name, part in parts.items():
+                cf.define(b, part, under=name)
+            with b.cli("cli", rank.CLI, ["prog", *argv]).create() as cfg:
+                tool = cf.read(cfg, Tool)
+                return tool, cf.read(cfg, parts[tool.command], under=tool.command)
+
+        self.assertEqual(run("serve", "-p", "81", "www"), (Tool("serve"), Serve("www", 81)))
+        self.assertEqual(run("build", "--path=x", "--verbose"), (Tool("build", True), Build("x")))
+        with self.assertRaisesRegex(cf.Error, "serve.root"):
+            run("serve")
+        with self.assertRaisesRegex(TypeError, "one of some texts"):
+            @dataclasses.dataclass
+            class Bad:
+                command: Annotated[str, cf.Command] = ""
+            cf.define(cf.Builder(), Bad)
+
+    def test_a_path_relative_to_its_file(self):
+        @dataclasses.dataclass
+        class Paths:
+            data: Annotated[str, cf.FileRelative] = "here"
+            more: Annotated[list[str], cf.FileRelative] = dataclasses.field(
+                default_factory=list)
+            none: Annotated[str, cf.FileRelative] = "here"
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "f.toml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("data = \"x\"\nmore = [\"y\", \"/z\"]\n")
+            b = cf.define(cf.Builder(), Paths).file("f", rank.USER_FILE, path)
+            with b.create() as cfg:
+                p = cf.read(cfg, Paths)
+            self.assertEqual(p.data, path[:-len("f.toml")] + "x")
+            self.assertEqual(p.more, [path[:-len("f.toml")] + "y", "/z"])
+            self.assertEqual(p.none, "here")
+
+    def test_a_part_of_a_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "pyproject.toml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("[tool.Other]\nA = 1\n[tool.app]\nsize = 9\n")
+            b = cf.Builder().file("f", rank.USER_FILE, path, part="tool.app",
+                                  under="cache")
+            with b.create() as cfg:
+                self.assertEqual(cfg["cache.size"], 9)
+            with self.assertRaises(cf.Error):
+                cf.Builder().file("f", rank.USER_FILE, path, part="tool.app.size").create()
+
+    def test_under_a_key(self):
+        b = of({"cache.a.host": "a", "cache.b.host": "b", "cache.b.port": "9"})
+        cf.define(b, Upstream, under="cache.a")
+        cf.define(b, Upstream, under="cache.b")
+        with b.unknown(cf.UNKNOWN_REJECT).create() as cfg:
+            self.assertEqual(cf.read(cfg, Upstream, under="cache.a"), Upstream("a"))
+            self.assertEqual(cf.read(cfg, Upstream, under="cache.b"), Upstream("b", 9))
+        with self.assertRaises(cf.Error) as e:
+            cf.define(cf.Builder(), Upstream, under="cache.c").create()
+        self.assertEqual(e.exception.key, "cache.c.host")
+
+    def test_names_that_the_user_picks(self):
+        s = cf.load(Fleet, builder=of({
+            "server.beta.host": "b", "server.alpha.host": "a", "server.alpha.port": "9",
+            "server.beta.path.count": "1", "server.beta.path.0.name": "/",
+            "labels.one": "1", "tokens.t": "MARKER-3391", "far.x.name": "y"}))
+        self.assertEqual(s.server, {"alpha": Upstream("a", 9),
+                                    "beta": Upstream("b", path=[Path("/")])})
+        self.assertEqual((s.labels, s.far, s.other), ({"one": 1}, {"x": Path("y")}, None))
+        self.assertEqual(s.tokens["t"], "MARKER-3391")
+        self.assertNotIn("MARKER", repr(s))
+        self.assertEqual(cf.load(Fleet, builder=cf.Builder()), Fleet({}, {}, {}))
+        for values, key in (({"server.a.port": "1"}, "server.a.host"),
+                            ({"labels.a": "10"}, "labels.a"),
+                            ({"server.a.host": "a", "server.a.nope": "1"}, "server.a.nope")):
+            with self.subTest(key=key), self.assertRaises(cf.Error) as e:
+                cf.load(Fleet, builder=of(values).unknown(cf.UNKNOWN_REJECT))
+            self.assertEqual(e.exception.key, key)
+        with self.assertRaisesRegex(TypeError, "a Knot inside itself"):
+            cf.load(Knot, builder=cf.Builder())
+
     def test_a_type_the_contract_cannot_hold(self):
         def one(tp, default=dataclasses.MISSING):
             f = dataclasses.field() if default is dataclasses.MISSING else dataclasses.field(default=default)
             return dataclasses.make_dataclass("One", [("x", tp, f)])
 
-        for tp in (dict, bytes, Union[int, str], List[List[int]], list, Literal[1, 2],
+        for tp in (dict, Dict[int, int], Dict[str, List[int]],
+                   Annotated[Dict[str, Tls], cf.Range(1, 2)], bytes, Union[int, str], List[List[int]], list, Literal[1, 2],
                    Optional[Tls], Annotated[int, cf.Secret], Annotated[str, cf.Range(1, 2)],
                    Annotated[List[int], cf.Range(1)]):
             with self.subTest(tp=tp), self.assertRaises(TypeError) as e:
@@ -1157,6 +1420,105 @@ class Schema(unittest.TestCase):
                 cf.Builder().schema(self.TEXT)
             with self.assertRaisesRegex(RuntimeError, "cf_builder_schema"):
                 cf.Builder().schema_file("s.json")
+
+
+class Profiles(unittest.TestCase):
+    """A profile's settings in the file itself (D-301)."""
+
+    def test_table(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.json")
+            for table in ("profile", "envs"):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"n": 1, table: {"live": {"n": 2}}}, f)
+                for active, want in (("live", 2), ("", 1), (None, 1)):
+                    b = cf.Builder().define_int("n", 0).profiles(active, table)
+                    with b.file("file", cf.rank.USER_FILE, path).create() as c:
+                        self.assertEqual(c["n"], want)
+        with self.assertRaises(cf.Error):
+            cf.Builder().profiles("../x").create()
+
+    def test_file_by(self):
+        """A file that a key's value chooses (D-302)."""
+        with tempfile.TemporaryDirectory() as d:
+            for name, size in (("a", 1), ("b", 2)):
+                with open(os.path.join(d, name + ".json"), "w", encoding="utf-8") as f:
+                    json.dump({"size": size}, f)
+            for value, want in (("a", 1), ("b", 2)):
+                b = cf.Builder().define_text("db", value)
+                with b.file_by("db", os.path.join(d, "*.json"), under="c").create() as c:
+                    self.assertEqual(c["c.size"], want)
+            with self.assertRaisesRegex(cf.Error, "chosen by 'db'"):
+                (cf.Builder().define_text("db", "none")
+                 .file_by("db", os.path.join(d, "*.json")).create())
+
+
+class Decoder(unittest.TestCase):
+    """A text that the program decodes (D-300)."""
+
+    def build(self, text, decode, **more):
+        return (cf.Builder().memory("file", cf.rank.USER_FILE, {"key": text})
+                .define_text("key", "", flags=flag.SENSITIVE if more.get("secret", True) else 0)
+                .decoder("vault", decode, **more).create())
+
+    def test_values(self):
+        self.assertEqual(self.build("a ${vault::cba}", lambda t: t[::-1])["key"], "a abc")
+        self.assertEqual(self.build("${vault::9}", lambda t: b"z" * 9000)["key"], "z" * 9000)
+        self.assertEqual(self.build("${vault::x}", str.upper, secret=False)["key"], "X")
+
+    def test_refused(self):
+        def fails(text):
+            raise ValueError(f"no such key: {text}")
+
+        with self.assertRaises(cf.Error) as e:
+            self.build("${vault::TOP}", fails)
+        self.assertIn("ValueError", str(e.exception))
+        self.assertNotIn("TOP", str(e.exception))
+        self.assertEqual(e.exception.reason, "decoder")
+        with self.assertRaises(cf.Error):
+            self.build("${vault::x}", lambda t: 5.5)
+
+    def test_interrupt(self):
+        def stops(_text):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.build("${vault::x}", stops)
+
+
+class SearchUp(unittest.TestCase):
+    """A file looked for up to the project's root (D-298)."""
+
+    def setUp(self):
+        self.top = os.path.join(WORK, "py_search")
+        self.deep = os.path.join(self.top, "p", "a", "b")
+        os.makedirs(self.deep, exist_ok=True)
+        os.makedirs(os.path.join(self.top, "p", ".git"), exist_ok=True)
+        for path, text in (("app.ini", "9"), ("p/app.ini", "1"), ("p/a/x.ini", "2")):
+            with open(os.path.join(self.top, path), "w", encoding="utf-8") as f:
+                f.write(f"n = {text}\n")
+
+    def found(self, files, roots=None):
+        return (cf.Builder().define_int("n", 0, 0, 100)
+                .search_up("project", files, start=self.deep, roots=roots, flags=cf.OPTIONAL)
+                .create()["n"])
+
+    def test_up_to_the_root(self):
+        self.assertEqual(self.found(["app.ini"]), 1)
+        self.assertEqual(self.found(["app.ini", "x.ini"]), 2)
+        self.assertEqual(self.found(["app.ini"], ["b"]), 0)
+        self.assertEqual(self.found(["app.ini"], ["no-such-marker"]), 0)
+
+    def test_a_relative_directory_is_refused(self):
+        with self.assertRaisesRegex(cf.Error, "absolute path"):
+            cf.Builder().search_up("p", ["app.ini"], start="rel").create()
+
+    def test_app_files(self):
+        cfg = (cf.Builder().define_int("n", 3, 0, 100)
+               .app_files("cf-no-such-program", "ini").create())
+        self.assertEqual(cfg["n"], 3)
+        with self.assertRaises(cf.Error):
+            cf.Builder().app_files("..", "ini").create()
 
 
 class NumberText(unittest.TestCase):

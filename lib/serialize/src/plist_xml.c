@@ -69,12 +69,15 @@ typedef struct px_scan {
     cf_bool    array[CF_MAX_DEPTH];
 } px_scan;
 
-/* "<what> <<name>>" */
+/* "<what> <<name>>", or without the name where it is none of a property list's: it
+   may be a secret that was not escaped. */
 static cf_bool px_fail_tag(px_scan* s, const cfi_spot* w, int reason, const char* what,
                            const px_tag* t) {
+    const char* const p = (t->name != PX_OTHER) ? t->p : "...";
+    const size_t      n = (t->name != PX_OTHER) ? t->n : 3u;
+
     return cf_text_fail_at(s->c.err, CF_E_SOURCE, s->c.file, w->line, w->col,
-                           (size_t)(w->at - s->c.base), reason, "%s <%S>", what, t->p,
-                           t->n);
+                           (size_t)(w->at - s->c.base), reason, "%s <%S>", what, p, n);
 }
 
 static cf_bool px_is_space(char c) {

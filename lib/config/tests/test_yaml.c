@@ -308,7 +308,7 @@ static void test_refuses(void) {
             "f: &f [*e, *e, *e, *e, *e, *e, *e, *e]\n",
             "far more than the document", "a billion laughs, refused in linear time");
     refused("port: !!int eighty\n", "not a !!int", "a core tag on the wrong value");
-    refused("port: !custom 80\n", "not one this library resolves",
+    refused("port: !custom 80\n", "a tag that this library does not resolve",
             "a tag of the writing application's");
     refused("a: 1\n---\nb: 2\n", "a second document", "a second document is refused");
     refused("- a\n- b\n", "a mapping at the top", "a top-level sequence is refused");
@@ -343,7 +343,8 @@ static void test_fuzz_finds(void) {
        suffix holds no '!' (ns-tag-char): `!%00aw!` is neither. */
     refused("a: !%00aw!\n", "a tag's handle between two '!' holds only letters",
             "a handle of other characters");
-    refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n", "tag:e.com,2000:x is not one",
+    refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n",
+            "a tag that this library does not",
             "a declared handle still resolves (refused only as an unknown tag)");
     /* A byte order mark (D-248, YAML 1.2.2): kept inside a quoted scalar,
        as JSON may hold one (5.2, nb-json), and equal to the escape; refused

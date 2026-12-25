@@ -86,13 +86,13 @@ static void refused(const char* text, const char* why, const char* what) {
 }
 
 static void test_refuses(void) {
-    refused("server.Port=1\n", "is not a valid key",
+    refused("server.Port=1\n", "that is not a valid key",
             "a key the library cannot hold - Spring's camelCase - is refused, not "
             "guessed at");
     refused("caf\\"
             "u00e9.name=x\n",
-            "is not a valid key", "so is one it cannot spell");
-    refused("colon\\:key=1\n", "'colon:key' is not a valid key",
+            "that is not a valid key", "so is one it cannot spell");
+    refused("colon\\:key=1\n", "a name that is not a valid key",
             "an escaped separator is part of the key, and named when it cannot be one");
     refused("a=\\"
             "u12\n",

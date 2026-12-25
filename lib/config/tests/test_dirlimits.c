@@ -126,6 +126,30 @@ static void test_too_many_secrets(void) {
     empty("cf_many_secrets", "s", 257);
 }
 
+#if CF_WITH_INI && CF_WITH_INCLUDE
+/* Each file has its profiles, and a later one is over an earlier one's (D-301). */
+static void test_profiles(void) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_build(NULL);
+    cf_config*  c;
+
+    check(
+        spill("cf_many.d/1.ini", "a = 1\nb = 1\nc = 1\n[profile.p]\na = 2\nb = 2\n") &&
+            spill("cf_many.d/2.ini", "b = 3\n[profile.q]\nc = 9\n"),
+        "two files");
+    cf_builder_profiles(b, NULL, "p");
+    cf_builder_dir(b, "conf.d", CF_RANK_SYS_FILE, "cf_many.d", "ini", 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, err.message);
+    check(cf_get_int(c, "a", 0) == 2, "the first file's profile");
+    check(cf_get_int(c, "b", 0) == 3, "under the second file");
+    check(cf_get_int(c, "c", 0) == 1, "and not another profile's");
+    cf_config_free(c);
+    remove("cf_many.d/1.ini");
+    remove("cf_many.d/2.ini");
+}
+#endif
+
 #if defined(_WIN32)
 /* A name NTFS allows and this library cannot carry. 169 CJK characters
    are 507 bytes of UTF-8: the name fits a listing's slot, and with the
@@ -262,6 +286,9 @@ int main(void) {
     if (cf_platform_has_dir_list()) {
         test_too_many_files();
         test_too_many_secrets();
+#if CF_WITH_INI && CF_WITH_INCLUDE
+        test_profiles();
+#endif
     } else {
         puts("skipped: no directory listing");
     }

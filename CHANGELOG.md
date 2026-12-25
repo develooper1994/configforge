@@ -3,6 +3,65 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.9.0 — 2026-12-26
+
+### Added
+
+- A map of structs in a program's own struct: `CF_FIELD_TABLES` with the key `server.<name>` and a `CF_FIELD_NAME` in C, and a `std::map` or `std::unordered_map` from `std::string` in C++, of a struct or of values (D-291)
+- The same in the other languages: `map[string]T` in Go, `dict[str, T]` in Python, `BTreeMap<String, T>` or `HashMap` in Rust, `Dictionary<string, T>` and its interfaces in .NET (D-291)
+- `configforge gen --lang cpp`, `rust` and `python`: names that the user picks are a map, of values or of a struct; they were a comment (D-291)
+- `Config.Children` in the .NET binding: the names right under a key
+- `cf_fields_define_under` and `cf_fields_read_under`: a program's struct under a key, `cache.a` and `cache.b` from one table; the same in C++, Python, Go, Rust and .NET (D-292)
+- `part` and `under` of `cf_file_source_options`: the one table of a shared file that is read, `[tool.myapp]`, and the key that a file is under; `filePart`, `FilePart` and `file_part` in C++, Go, .NET and Rust, two arguments of `file` in Python (D-293)
+- `CF_FILE_RELATIVE`: a relative path that a file gives is relative to that file, an included one's to the included file; `x-file-relative` in a schema, `FileRelative` in Python and .NET, `file-relative` in Go (D-294)
+- `cf_builder_argument`: the next argument without a dash gives a key, and a list takes all that are left; `CF_FIELD_ARGUMENT` in a struct, `x-argument` in a schema, and the same in every language (D-295)
+- `cf_builder_alias`: one more option for a key that a shorthand, a struct or a schema defines; `CF_FIELD_ALIAS`, `x-alias` (D-295)
+- `CF_COUNTED`: each time an int's option stands on the command line adds one, `-vvv`; `x-counted` in a schema (D-295)
+- Flags of one letter in one word, `-xvf`, the last of which may take a value, `-xp80` (D-295)
+- `CF_COMMAND`: the commands of a program, `tool serve --port 80`, each a table of keys with its own options, arguments, required keys and usage; `x-command` in a schema, and the same in every language (D-296)
+- `configforge gen`: the completions for Bash, Zsh and Fish offer what the command before the cursor has, and the man page has a line for each (D-296)
+- `cf_fields_edit`: a program's struct written back as an edit, only what changed; `Contract::edit` in C++, `SetStruct` in Go, `put` in Python and Rust, `Put` in .NET (D-297)
+- `cf_edit_changes`: what the configuration already says goes out of an edit again (D-297)
+- `Edit` in the Go and the .NET binding, and `overrides` of a builder in C++ and every binding: a file that the program writes (D-297)
+- `--no-tls` works for an alias too (D-295)
+- `cf_builder_search_up`: a file looked for from the current directory up to the project's root, which has a `.git` or a marker of the program's own; `CF_TRUSTED_DIR` refuses one that others could have put there; the same in every language (D-298)
+- `app_files` in C++, Python and Rust, `AppFiles` in Go and .NET: `cf_builder_app_files`, which they did not have
+- `${key:-text}`: the text where the key has no value or an empty one; it may refer in its turn, `${a:-${b:-c}}` (D-299)
+- `cf_builder_decoder`: `${name::text}` in a value is what a function of the program's makes of the text, an encrypted password in a readable file for one; C++, Python, .NET, Go and Rust take a callable (D-300)
+- `cf_builder_profiles`: `[profile.production]` in a file is over the keys beside it when that is the profile, in every format; in C++, Python, .NET, Go and Rust too (D-301)
+- `cf_builder_file_by`: a file that the value of a key chooses, `conf/db-*.toml` for `db = mysql`, whichever source has the value; in C++, Python, .NET, Go and Rust too (D-302)
+- `cf_builder_describe`: what a table or a command is for, as a heading in the usage and in man pages, samples, completions and schemas; `CF_HIDDEN` for a key that none of them offers (D-303)
+- the usage in C++, Python, .NET, Go and Rust: `usage`
+- `CF_NULLABLE`: a null in a document says nothing about the key, and the sources below and the default count; the optional types of every language have it (D-304)
+- relations of the keys within each table of a list or a map, `peers.*.key` requires `peers.*.cert`, in `cf_builder_relation` and in a schema's `items` and `additionalProperties`, `pattern` included (D-305)
+
+### Changed
+
+- A command line that is refused says which argument and why, `argv[2]: '-x' is an option, and the letter behind it is none`; it was "source 'cli' could not be read" (D-295)
+- An overrides file has a list that is written with its length as an array, `[1, 2]`, where its format has one; it was a table of `0`, `1` and `count`, and a list could not become shorter (D-297)
+- An `Edit` in Rust and Python keeps what its configuration was built from, and may outlive it
+- a schema's `description` of a table is read, and stands in the usage and the samples (D-303)
+- `server: null`, or `server:` with nothing under it, is an empty table and no unknown key (D-304)
+- a table that a schema requires and lets be null asks for its keys once one of them is there (D-304)
+- a file is read through one descriptor, with a `fstat` before and after the read: 5 system calls for a load, which were 12
+- a program's struct is defined with the room for all of its keys at once, and each key of it is looked up once for the check and the writing
+- what an exported file holds in the clear is said in the Guide; a new file with the value of a sensitive key has mode 0600
+- a text whose definition has a length or a pattern is refused with a NUL in it, and so is an argument of a response file
+- each include counts 128 bytes against the budget of the document that has it
+- a control character of a file is shown as `\n` or `\x1b` in `explain`, a difference and a message
+- a refusal at the place of a value says where it is and no longer what is there, in YAML, HCL, KDL, property lists, INI, `.properties` and `.env`
+- one load takes 14 µs where it took 23 (24 settings, a TOML file, the environment and the command line), less than libconfig, libConfuse and libucl take in the same comparison (docs/Performance.md)
+
+### Fixed
+
+- Python: a settings class loads under Python 3.15, whose `dataclass()` no longer leaves a text in `__doc__`
+- a named pipe as a configuration file: one that was made more than a second before its writer wrote was read a second time, and the program waited for a writer that did not come
+- `configforge gen`: a description whose lines end with CR, NEL, LS or PS is comments only in a sample
+- a difference treats a key as sensitive when either side's contract does
+- a document with many unknown keys beside many sensitive ones is read in a time that has a bound
+- `Edit::set` in C++ refuses a `std::string` with a NUL in it; it wrote the part before it
+- `configforge.hpp`: a `std::vector<std::string>` with the default `cf::own` compiles where `-Wrange-loop-construct` is an error
+
 ## 2.8.0 — 2026-12-25
 
 ### Added

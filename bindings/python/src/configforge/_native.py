@@ -26,6 +26,7 @@ from ctypes import (
     c_size_t,
     c_uint,
     c_uint64,
+    c_ulong,
     c_void_p,
 )
 
@@ -107,6 +108,8 @@ class cf_log_event(Structure):
 LOG_FN = CFUNCTYPE(None, c_void_p, POINTER(cf_log_event))
 BUILD_FN = CFUNCTYPE(c_void_p, c_void_p)
 CHECK_FN = CFUNCTYPE(c_int, c_void_p, c_void_p, c_void_p, c_void_p)
+DECODE_FN = CFUNCTYPE(c_int, POINTER(c_char), c_size_t, POINTER(c_char), c_size_t,
+                      POINTER(c_size_t), c_void_p, POINTER(c_char), c_size_t)
 HEALTH_FN = CFUNCTYPE(c_int, c_void_p, c_void_p, c_void_p)
 
 
@@ -240,6 +243,7 @@ for _name, _res, _args in [
     ("cf_inspect", c_size_t, (C, c_char_p, c_size_t)),
     ("cf_diff_text", c_size_t, (C, C, c_char_p, c_size_t)),
     ("cf_schema", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
+    ("cf_usage", c_size_t, (C, c_char_p, c_char_p, c_char_p, c_size_t)),
     ("cf_derive", C, (C, c_char_p, POINTER(cf_pair), c_size_t, E)),
     ("cf_digest", c_uint64, (C,)),
     ("cf_count", c_size_t, (C,)),
@@ -256,6 +260,14 @@ for _name, _res, _args in [
     ("cf_edit_set_bool", c_int, (c_void_p, c_char_p, c_int)),
     ("cf_edit_unset", c_int, (c_void_p, c_char_p)),
     ("cf_edit_count", c_size_t, (c_void_p,)),
+    ("cf_edit_changes", c_int, (c_void_p, c_size_t)),
+    ("cf_builder_overrides", c_int, (B, c_char_p, c_int, c_char_p)),
+    ("cf_builder_app_files", c_int, (B, c_char_p, c_char_p)),
+    ("cf_builder_profiles", c_int, (B, c_char_p, c_char_p)),
+    ("cf_builder_decoder", c_int, (B, c_char_p, DECODE_FN, c_void_p, c_uint)),
+    ("cf_builder_search_up", c_int, (B, c_char_p, c_int, c_char_p, POINTER(c_char_p),
+                                     POINTER(c_char_p), c_uint)),
+    ("cf_builder_writable", c_int, (B, c_char_p)),
     ("cf_edit_commit", c_int, (c_void_p, c_char_p, E)),
     ("cf_edit_abort", None, (c_void_p,)),
     ("cf_live_commit", c_int, (L, c_void_p, c_char_p, E)),
@@ -297,6 +309,9 @@ _declare("cf_builder_response_files", c_int, B, optional=True)
 _declare("cf_builder_schema", c_int, B, c_char_p, c_size_t, c_char_p, optional=True)
 _declare("cf_builder_schema_file", c_int, B, c_char_p, optional=True)
 _declare("cf_builder_env_name", c_int, B, c_char_p, c_char_p, optional=True)
+_declare("cf_builder_describe", c_int, B, c_char_p, c_char_p, optional=True)
+_declare("cf_builder_alias", c_int, B, c_char_p, c_char_p, optional=True)
+_declare("cf_builder_argument", c_int, B, c_char_p, optional=True)
 _declare("cf_builder_credentials", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
 _declare("cf_builder_preferences", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
 _declare("cf_emit_file", c_int, C, c_char_p, c_char_p, c_int, c_int, c_void_p, E,
@@ -307,6 +322,8 @@ HAVE_ENCODING = all(
 )
 HAVE_RESPONSE_FILES =hasattr(lib, "cf_builder_response_files")
 HAVE_ENV_NAME = hasattr(lib, "cf_builder_env_name")
+HAVE_DESCRIBE = hasattr(lib, "cf_builder_describe")
+HAVE_ARGUMENT = hasattr(lib, "cf_builder_argument")
 HAVE_SCHEMA = hasattr(lib, "cf_builder_schema")
 HAVE_CREDENTIALS = hasattr(lib, "cf_builder_credentials")
 HAVE_PREFERENCES = hasattr(lib, "cf_builder_preferences")
@@ -367,11 +384,30 @@ class cf_number_options(Structure):
                 ("overflow", c_int)]
 
 
+class cf_file_source_options(Structure):
+    _fields_ = [("size", c_size_t), ("format", c_char_p), ("flags", c_uint),
+                ("extensions", c_uint), ("max_depth", c_size_t), ("root", c_char_p),
+                ("loader", c_void_p), ("expr_max_ops", c_size_t), ("writable", c_int),
+                ("lock", c_void_p), ("wait_ms", c_ulong), ("write_attempts", c_uint),
+                ("read_attempts", c_uint), ("part", c_char_p), ("under", c_char_p)]
+
+
+# The init leaves the size the library knows, so a later member that an older
+# library does not have is seen by it.
+_declare("cf_file_source_options_init_sized", None, POINTER(cf_file_source_options),
+         c_size_t, optional=True)
+_declare("cf_builder_file_with", c_int, B, c_char_p, c_int, c_char_p,
+         POINTER(cf_file_source_options), optional=True)
+_declare("cf_builder_file_by", c_int, B, c_char_p, c_int, c_char_p, c_char_p,
+         POINTER(cf_file_source_options), optional=True)
+HAVE_FILE_SIZED = hasattr(lib, "cf_file_source_options_init_sized")
+
 # Present from the library that keeps a number's text (K-10a, D-241).
 _declare("cf_number_options_init", None, POINTER(cf_number_options), optional=True)
 _declare("cf_builder_numbers", c_int, B, POINTER(cf_number_options), optional=True)
 _declare("cf_get_number_text", c_char_p, C, c_char_p, POINTER(c_size_t), optional=True)
 HAVE_NUMBER_TEXT = hasattr(lib, "cf_get_number_text")
+HAVE_CHANGES = hasattr(lib, "cf_edit_changes")
 _declare("cf_def_init_sized", None, POINTER(cf_def), c_size_t, c_int, c_char_p)
 _declare("cf_builder_define", c_int, B, POINTER(cf_def))
 _declare("cf_unit_duration_get", c_void_p, optional=True)

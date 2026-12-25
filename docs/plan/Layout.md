@@ -7,8 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.9.0}, in this order: the ideas under "After 2.8.0" in `docs/Roadmap.md`,
-  each with a card when its turn comes, then
+1. {2.9.0}: its features are done, Y-69 to Y-84. What is left:
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.
 

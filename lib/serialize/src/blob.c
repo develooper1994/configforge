@@ -168,25 +168,12 @@ void cf_blob_arena_done(cf_arena* bytes, cf_arena* ar) {
 #error "CF_BLOB_FIRST_CAP must be at least 2"
 #endif
 
-cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) {
-    FILE*  f;
+cf_bool cfi_blob_rest(cf_blob* b, cf_arena* ar, const char* path, void* stream,
+                      cf_error* err) {
+    FILE*  f = (FILE*)stream;
     char*  buf;
     size_t cap = 0;
     size_t len = 0;
-
-    if ((b == NULL) || (ar == NULL) || (path == NULL)) {
-        return cf_error_set(err, CF_E_SOURCE, NULL, path, "no path given");
-    }
-    /* A build with no files says so, as a capability it lacks (D-220). */
-    if (!cf_platform_has_files()) {
-        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
-                            "this build has no files to read");
-    }
-    /* Through the platform, so a path is UTF-8 on every system. */
-    f = cf_platform_fopen(path, "rb");
-    if (f == NULL) {
-        return cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot open '%s'", path);
-    }
 
     /* The size the system reports is a prediction (D-76), not a fact:
        a pipe or a device cannot seek, a /proc file says 0, a file can
@@ -256,7 +243,38 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
     return CF_TRUE;
 }
 
+cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) {
+    cfi_slurp whole;
+    void*     f;
+
+    if ((b == NULL) || (ar == NULL) || (path == NULL)) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, path, "no path given");
+    }
+    /* A build with no files says so, as a capability it lacks (D-220). */
+    if (!cf_platform_has_files()) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "this build has no files to read");
+    }
+    if (cfi_platform_slurp(path, ar, NULL, NULL, &whole) &&
+        cfi_stamp_same(&whole.before, &whole.after)) {
+        cf_blob_mem(b, whole.p, whole.n, path);
+        return CF_TRUE;
+    }
+    /* Through the platform, so a path is UTF-8 on every system. */
+    f = (whole.rest != NULL) ? whole.rest : cf_platform_fopen(path, "rb");
+    if (f == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot open '%s'", path);
+    }
+    return cfi_blob_rest(b, ar, path, f, err);
+}
+
 #else
+
+cf_bool cfi_blob_rest(cf_blob* b, cf_arena* ar, const char* path, void* stream,
+                      cf_error* err) {
+    (void)stream;
+    return cf_blob_file(b, ar, path, err);
+}
 
 cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) {
     (void)b;

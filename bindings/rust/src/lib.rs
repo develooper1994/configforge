@@ -43,8 +43,9 @@ pub use settings::{load, load_from, NoDefault, NoRange, Secret, Setting, Setting
 #[doc(hidden)]
 pub mod made {
     pub use crate::settings::{
-        define_list, define_section, define_single, define_tables, doc_of, key_of, not_among,
-        read_list, read_single, read_tables, within, Element, Number, Spec,
+        define_list, define_named, define_section, define_single, define_tables, define_values,
+        doc_of, key_of, not_among, read_list, read_single, read_tables, within, Element, Field,
+        NoPut, Number, Put, Spec,
     };
     pub use crate::DefValue;
 }
@@ -75,6 +76,17 @@ pub mod flag {
     pub const RESTART: u32 = super::sys::CF_RESTART;
     /// Of a list: no value is in it twice.
     pub const UNIQUE: u32 = super::sys::CF_UNIQUE;
+    /// A relative path in a file is relative to that file.
+    pub const FILE_RELATIVE: u32 = super::sys::CF_FILE_RELATIVE;
+    /// Each time an int's option stands on the command line adds one: `-vvv` is 3.
+    pub const COUNTED: u32 = super::sys::CF_COUNTED;
+    /// A text with allowed values: the program's command, the first argument without a
+    /// dash. The table of its name has its keys.
+    pub const COMMAND: u32 = super::sys::CF_COMMAND;
+    /// Not in the usage, a sample or a shell's completion; read like any other key.
+    pub const HIDDEN: u32 = super::sys::CF_HIDDEN;
+    /// A document may have a null here, which says nothing: the sources below and the default count.
+    pub const NULLABLE: u32 = super::sys::CF_NULLABLE;
 }
 
 /// A file or directory that may be absent.
@@ -275,6 +287,8 @@ struct Keep {
     logger: Option<log::SharedLogger>,
     /// The checks of its definitions, kept as the logger is.
     checks: Vec<std::sync::Arc<Check>>,
+    /// Its decoders, kept the same way.
+    decoders: Vec<std::sync::Arc<Decoder>>,
 }
 
 impl Keep {
@@ -427,6 +441,57 @@ struct Check {
     f: Box<CheckFn>,
 }
 
+type DecodeFn = dyn Fn(&str) -> Result<String, String> + Send + Sync;
+
+struct Decoder {
+    f: Box<DecodeFn>,
+}
+
+/// `text` as far as it fits, and a NUL, at `why`.
+unsafe fn say(text: &str, why: *mut c_char, cap: usize) {
+    let mut n = text.len().min(cap - 1);
+    while !text.is_char_boundary(n) {
+        n -= 1;
+    }
+    unsafe {
+        ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, why, n);
+        *why.add(n) = 0;
+    }
+}
+
+/// Called by the library for each `${name::text}` in a value that is used.
+extern "C" fn decode_trampoline(
+    text: *const c_char,
+    n: usize,
+    out: *mut c_char,
+    cap: usize,
+    need: *mut usize,
+    user: *mut std::ffi::c_void,
+    why: *mut c_char,
+    whycap: usize,
+) -> sys::cf_bool {
+    let decoder = unsafe { &*(user as *const Decoder) };
+    let bytes = unsafe { std::slice::from_raw_parts(text as *const u8, n) };
+    // A panic must not unwind into C.
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        (decoder.f)(std::str::from_utf8(bytes).map_err(|_| "not UTF-8".to_string())?)
+    }))
+    .unwrap_or_else(|_| Err("its decoder panicked".to_string()));
+    match made {
+        Ok(made) => unsafe {
+            *need = made.len();
+            if made.len() <= cap {
+                ptr::copy_nonoverlapping(made.as_ptr() as *const c_char, out, made.len());
+            }
+            1
+        },
+        Err(reason) => {
+            unsafe { say(&reason, why, whycap) };
+            0
+        }
+    }
+}
+
 /// Called by the library for each value of a key that has a check.
 extern "C" fn check_trampoline(
     v: *const sys::cf_value,
@@ -460,14 +525,7 @@ extern "C" fn check_trampoline(
         Ok(Err(text)) => text,
         Err(_) => "its check panicked".to_string(),
     };
-    let mut n = text.len().min(cap - 1);
-    while !text.is_char_boundary(n) {
-        n -= 1;
-    }
-    unsafe {
-        ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, why, n);
-        *why.add(n) = 0;
-    }
+    unsafe { say(&text, why, cap) };
     0
 }
 
@@ -880,6 +938,63 @@ impl Builder {
         self
     }
 
+    /// The table `part` of a file (`tool.myapp`), as if it were the file, with
+    /// every key of it under the key `under`. The names outside the part need
+    /// not be keys, and a file without it has none.
+    pub fn file_part(
+        mut self,
+        name: &str,
+        rank: i32,
+        path: &str,
+        part: Option<&str>,
+        under: Option<&str>,
+        flags: u32,
+    ) -> Builder {
+        let (n, p) = (self.keep.s(name), self.keep.s(path));
+        let part = part.map_or(ptr::null(), |t| self.keep.s(t));
+        let under = under.map_or(ptr::null(), |t| self.keep.s(t));
+        let mut o = std::mem::MaybeUninit::<sys::cf_file_source_options>::uninit();
+        unsafe {
+            sys::cf_file_source_options_init_sized(
+                o.as_mut_ptr(),
+                std::mem::size_of::<sys::cf_file_source_options>(),
+            );
+            let o = &mut *o.as_mut_ptr();
+            o.flags = flags;
+            o.part = part;
+            o.under = under;
+            sys::cf_builder_file_with(self.b, n, rank, p, o);
+        }
+        self
+    }
+
+    /// The file that the value of `key` chooses: the value goes in the place of the `*`
+    /// in `pattern`, `conf/db-*.toml`. It is a name of letters, digits, `_` and `-`; with
+    /// none, no file is read. `under` as in [`Builder::file_part`].
+    pub fn file_by(
+        mut self,
+        key: &str,
+        pattern: &str,
+        rank: i32,
+        under: Option<&str>,
+        flags: u32,
+    ) -> Builder {
+        let (k, p) = (self.keep.s(key), self.keep.s(pattern));
+        let under = under.map_or(ptr::null(), |t| self.keep.s(t));
+        let mut o = std::mem::MaybeUninit::<sys::cf_file_source_options>::uninit();
+        unsafe {
+            sys::cf_file_source_options_init_sized(
+                o.as_mut_ptr(),
+                std::mem::size_of::<sys::cf_file_source_options>(),
+            );
+            let o = &mut *o.as_mut_ptr();
+            o.flags = flags;
+            o.under = under;
+            sys::cf_builder_file_by(self.b, ptr::null(), rank, k, p, o);
+        }
+        self
+    }
+
     /// A drop-in directory: every file in byte order, at one rank.
     pub fn dir(mut self, name: &str, rank: i32, path: &str, flags: u32) -> Builder {
         let (n, p) = (self.keep.s(name), self.keep.s(path));
@@ -1073,6 +1188,110 @@ impl Builder {
         self
     }
 
+    /// One more option that gives `key`, without its dashes: `alias("port", "p")` is
+    /// `-p 80` and `-p80`, and flags of one letter are one word, `-xvf`. The key is
+    /// defined before.
+    pub fn alias(mut self, key: &str, name: &str) -> Builder {
+        let (k, n) = (self.keep.s(key), self.keep.s(name));
+        unsafe { sys::cf_builder_alias(self.b, k, n) };
+        self
+    }
+
+    /// A program's files from where its platform keeps them, `config.toml` of the
+    /// system and of the user, and a profile's; one that is not there is no error.
+    pub fn app_files(mut self, name: &str, format: &str) -> Builder {
+        let (n, f) = (self.keep.s(name), self.keep.s(format));
+        unsafe { sys::cf_builder_app_files(self.b, n, f) };
+        self
+    }
+
+    /// A file looked for from the directory `from`, `None` for the current one, up to
+    /// the root of its project: the nearest directory with one of `files` gives it. The
+    /// root has one of `roots`, `None` for `.git`; nothing above it is read, and without
+    /// one only `from` itself is.
+    pub fn search_up(
+        mut self,
+        name: &str,
+        rank: i32,
+        from: Option<&str>,
+        files: &[&str],
+        roots: Option<&[&str]>,
+        flags: u32,
+    ) -> Builder {
+        let (n, d) = (self.keep.s(name), self.keep.opt(from));
+        let f = self.keep.list(files);
+        let r = roots.map_or(ptr::null(), |r| self.keep.list(r));
+        unsafe { sys::cf_builder_search_up(self.b, n, rank, d, f, r, flags) };
+        self
+    }
+
+    /// In every file added after this, `[profile.production]` is over the keys beside it
+    /// when that is the profile. `active` is its name, `Some("")` for none; `None` finds
+    /// it in the command line and the environment, as [`Builder::app_files`] does.
+    /// `table` is what the table is called, `None` for `profile`.
+    pub fn profiles(mut self, active: Option<&str>, table: Option<&str>) -> Builder {
+        let (t, a) = (self.keep.opt(table), self.keep.opt(active));
+        unsafe { sys::cf_builder_profiles(self.b, t, a) };
+        self
+    }
+
+    /// `${name::text}` in a value is what `decode` makes of the text: a file that
+    /// anybody may read then has one secret in it, and the key to it is the program's.
+    /// The key of such a value must be [`flag::SENSITIVE`]. What an `Err` says is shown, so
+    /// it must have nothing of the text in it.
+    pub fn decoder<F>(self, name: &str, decode: F) -> Builder
+    where
+        F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+    {
+        self.decoder_with(name, Box::new(decode), 0)
+    }
+
+    /// [`Builder::decoder`] for texts that are no secret: any key may have one.
+    pub fn plain_decoder<F>(self, name: &str, decode: F) -> Builder
+    where
+        F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+    {
+        self.decoder_with(name, Box::new(decode), 1)
+    }
+
+    fn decoder_with(mut self, name: &str, f: Box<DecodeFn>, flags: u32) -> Builder {
+        let decoder = std::sync::Arc::new(Decoder { f });
+        let user = std::sync::Arc::as_ptr(&decoder) as *mut std::ffi::c_void;
+        let n = self.keep.s(name);
+        self.keep.decoders.push(decoder);
+        unsafe { sys::cf_builder_decoder(self.b, n, Some(decode_trampoline), user, flags) };
+        self
+    }
+
+    /// A file that the program writes too, through [`Edit`]: it may be missing until
+    /// the first write. It is the program's own: a write keeps its values and not its
+    /// comments.
+    pub fn overrides(mut self, name: &str, rank: i32, path: &str) -> Builder {
+        let (n, p) = (self.keep.s(name), self.keep.s(path));
+        unsafe {
+            if sys::cf_builder_overrides(self.b, n, rank, p) != 0 {
+                sys::cf_builder_writable(self.b, n);
+            }
+        }
+        self
+    }
+
+    /// The next argument without a dash gives `key`; a list takes all that are left.
+    /// One more than the program takes is then refused.
+    pub fn argument(mut self, key: &str) -> Builder {
+        let k = self.keep.s(key);
+        unsafe { sys::cf_builder_argument(self.b, k) };
+        self
+    }
+
+    /// What a table of keys is for, or a command: `describe("server", "Where it
+    /// listens")`. The usage has its keys under that line. The keys are defined before.
+    pub fn describe(mut self, table: &str, text: &str) -> Builder {
+        let (n, t) = (self.keep.s(table), self.keep.s(text));
+        unsafe { sys::cf_builder_describe(self.b, n, t) };
+        self
+    }
+
     /// An environment variable that also gives `key`, by its whole name:
     /// `env_name("server.port", "PORT")`. The key is defined before.
     pub fn env_name(mut self, key: &str, name: &str) -> Builder {
@@ -1152,7 +1371,7 @@ impl Builder {
         }
         Ok(Config {
             c,
-            _keep: std::mem::take(&mut self.keep),
+            _keep: std::sync::Arc::new(std::mem::take(&mut self.keep)),
             _shared: None,
         })
     }
@@ -1176,7 +1395,8 @@ impl Drop for Builder {
 /// fail, and which can say why each value is what it is.
 pub struct Config {
     c: *mut sys::cf_config,
-    _keep: Keep,
+    /// An [`Edit`] keeps it too.
+    _keep: std::sync::Arc<Keep>,
     /// For a snapshot a [`Live`] built: the strings of every builder it
     /// was given, which the snapshot's sources may point into.
     _shared: Option<std::sync::Arc<std::sync::Mutex<Vec<Keep>>>>,
@@ -1201,7 +1421,7 @@ impl Config {
     fn shared(c: *mut sys::cf_config, kept: std::sync::Arc<std::sync::Mutex<Vec<Keep>>>) -> Config {
         Config {
             c,
-            _keep: Keep::default(),
+            _keep: std::sync::Arc::default(),
             _shared: Some(kept),
         }
     }
@@ -1382,6 +1602,14 @@ impl Config {
             .is_some_and(|d| d.flags & flag::SENSITIVE != 0)
     }
 
+    /// The `--help` text of the program, from its contract; with the prefix of the
+    /// environment's variables each key's variable too.
+    pub fn usage(&self, program: &str, env_prefix: Option<&str>) -> String {
+        let (p, e) = (c(program), env_prefix.map(c));
+        let e = e.as_ref().map_or(ptr::null(), |e| e.as_ptr());
+        render(|buf, cap| unsafe { sys::cf_usage(self.c, p.as_ptr(), e, buf, cap) })
+    }
+
     /// Why `key` has the value it has: every source that set it.
     pub fn explain(&self, key: &str) -> String {
         let k = c(key);
@@ -1404,6 +1632,7 @@ impl Config {
         let mut keep = Keep {
             logger: self._keep.logger.clone(),
             checks: self._keep.checks.clone(),
+            decoders: self._keep.decoders.clone(),
             ..Keep::default()
         };
         let s = keep.s(source);
@@ -1420,7 +1649,7 @@ impl Config {
         // strings are kept with it all the same, as the builder's are.
         Ok(Config {
             c: d,
-            _keep: keep,
+            _keep: std::sync::Arc::new(keep),
             _shared: self._shared.clone(),
         })
     }

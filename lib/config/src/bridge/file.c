@@ -52,6 +52,7 @@ typedef struct file_state {
     const char*            bytes; /* a document's bytes */
     size_t                 nbytes;
     cf_bool                document;
+    const char*            above;  /* cfi_source_file_trusted's, or NULL */
     const char*            envvar; /* a document held in this variable, or NULL */
     unsigned               flags;
     cf_error               err;
@@ -63,38 +64,71 @@ typedef struct file_state {
     const char*            unpacked;      /* the method that unpacked it, or NULL */
     cfi_unpackers          unpackers;     /* the program's own, borrowed */
     cfi_write_how          writes;        /* how an overrides file is written */
-    cfi_include_opts       inc; /* include and import (Y-42); none by default */
+    cfi_include_opts       inc;   /* include and import (Y-42); none by default */
+    cf_stamp               stamp; /* of the file as it was read; none is not present */
 } file_state;
 
 /* A file read and trusted only when it did not move while it was read: the
    stamp is taken before and after, and a read is made again when the two
    differ. A hint, as every stamp is (a rewrite of the same length inside one
    clock tick passes it); it catches most writers that write in place. */
-cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
-                            unsigned attempts, void (*between)(void* user), void* user,
-                            cf_error* err) {
+static cf_bool read_stable(cf_blob* b, cf_arena* ar, const char* path,
+                           unsigned attempts, void (*between)(void* user), void* user,
+                           cf_stamp* got, cf_error* err) {
     unsigned tries = (attempts == 0u) ? 3U : attempts;
+    cf_bool  whole = CF_TRUE; /* it is a plain file, read in one go */
     unsigned i;
 
     for (i = 0; i < tries; i++) {
         cf_stamp before = {0, 0, CF_FALSE}; /* MSVC C4701: set only when stamped */
         cf_stamp after;
-        cf_bool  have = (path != NULL) && cf_platform_stamp(path, &before);
+        cf_bool  have;
+        cf_bool  steady = CF_TRUE;
+        void*    rest   = NULL;
 
+        if (whole != CF_FALSE) {
+            cfi_slurp in;
+
+            whole = cfi_platform_slurp(path, ar, between, user, &in);
+            if (whole != CF_FALSE) {
+                if (cfi_stamp_same(&in.before, &in.after) != CF_FALSE) {
+                    cf_blob_mem(b, in.p, in.n, path);
+                    /* By its fields: no byte between them goes into the state. */
+                    got->mtime   = in.before.mtime;
+                    got->size    = in.before.size;
+                    got->present = in.before.present;
+                    return CF_TRUE;
+                }
+                continue;
+            }
+            rest   = in.rest;
+            steady = ((rest == NULL) || (in.steady != CF_FALSE)) ? CF_TRUE : CF_FALSE;
+        }
+        have = (path != NULL) && cf_platform_stamp(path, &before);
         if (between != NULL) {
             between(user);
         }
-        if (!cf_blob_file(b, ar, path, err)) {
+        if ((rest != NULL) ? !cfi_blob_rest(b, ar, path, rest, err)
+                           : !cf_blob_file(b, ar, path, err)) {
             return CF_FALSE;
         }
-        if (!have || !cf_platform_stamp(path, &after) ||
-            ((before.mtime == after.mtime) && (before.size == after.size) &&
-             (before.present == after.present))) {
+        /* A pipe is stamped by its writer and gives its bytes once. */
+        if ((steady == CF_FALSE) || !have || !cf_platform_stamp(path, &after) ||
+            cfi_stamp_same(&before, &after)) {
+            *got = before;
             return CF_TRUE;
         }
     }
     return cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' changed while it was read",
                         path);
+}
+
+cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
+                            unsigned attempts, void (*between)(void* user), void* user,
+                            cf_error* err) {
+    cf_stamp got;
+
+    return read_stable(b, ar, path, attempts, between, user, &got, err);
 }
 
 /* A document's bytes through its codec into the key space, at the
@@ -155,13 +189,32 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if (((codec->caps & CF_CODEC_TYPED) == 0u) && (s->ref != NULL)) {
         cf_flatten_lists(&flat, (const cf_defset*)s->ref); /* the definitions decide */
     }
+    if ((io != NULL) && (io->under != NULL) && !cfi_flatten_under(&flat, io->under)) {
+        return cf_error_set(err, CF_E_KEY, NULL, path,
+                            "'%s': no key can be under '%s', it is too long", path,
+                            io->under);
+    }
+#if CF_WITH_INCLUDE
+    if ((io != NULL) && ((io->part != NULL) || (io->profiles != NULL))) {
+        /* Not on the stack: few files have one, and it is large. */
+        cfi_part* part = (cfi_part*)cf_arena_alloc(cf_ks_arena(ks), sizeof *part);
+
+        if (part == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'",
+                                path);
+        }
+        cfi_flatten_part(&flat, part, io->part, io->profiles);
+    }
+#endif
     if ((io != NULL) && (io->folding != NULL) &&
         !cfi_flatten_fold(&flat, io->folding)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
     }
     if (io != NULL) {
-        io->files  = NULL;
-        io->nfiles = 0;
+        if (io->again == CF_FALSE) {
+            io->files  = NULL;
+            io->nfiles = 0;
+        }
 #if CF_WITH_INCLUDE
         if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u) {
             inc = cfi_include_open(cf_ks_arena(ks), &flat, path, io);
@@ -247,8 +300,25 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
                         const cf_blob* blob, const char* path, cfi_include_opts* io,
                         cf_error* err) {
     const source_in in = source_whole(blob, CF_FALSE);
+    cf_bool         ok = source_read_in(s, ks, codec, &in, path, io, err);
 
-    return source_read_in(s, ks, codec, &in, path, io, err);
+#if CF_WITH_INCLUDE
+    if (ok && (io != NULL) && (io->active != NULL)) {
+        /* The same bytes once more for the profile's table: what is read later at a
+           rank is over what was read before (D-301). */
+        const char* part     = io->part;
+        const char* profiles = io->profiles;
+
+        io->part     = io->active;
+        io->profiles = NULL;
+        io->again    = CF_TRUE;
+        ok           = source_read_in(s, ks, codec, &in, path, io, err);
+        io->part     = part;
+        io->profiles = profiles;
+        io->again    = CF_FALSE;
+    }
+#endif
+    return ok;
 }
 
 /* The codec the name or the program chooses, and how: the codec handed
@@ -583,9 +653,13 @@ static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
         cf_blob_mem(blob, value, n, st->path);
     } else if (st->document != CF_FALSE) {
         cf_blob_mem(blob, st->bytes, st->nbytes, st->path);
-    } else if (!cf_file_read_stable(blob, bytes, st->path, st->read_attempts, NULL,
-                                    NULL, &st->err)) {
+    } else if (!read_stable(blob, bytes, st->path, st->read_attempts, NULL, NULL,
+                            &st->stamp, &st->err)) {
         (void)cfi_source_excused(st->flags, st->path, &st->err);
+        return CF_FALSE;
+    } else if ((st->above != NULL) &&
+               !cf_platform_file_trusted(st->above, st->path, &st->err)) {
+        /* Behind the read: what was not there to look at is then not read either. */
         return CF_FALSE;
     } else {
         /* every other case needs nothing */
@@ -688,7 +762,8 @@ static file_feed* file_feed_open(const file_state* st, const cf_codec* codec,
         (codec->size <
          offsetof(cf_codec, decode_stream) + sizeof codec->decode_stream) ||
         (codec->decode_stream == NULL) || ((st->flags & CF_ENCODING_MASK) != 0u) ||
-        ((st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u)) {
+        ((st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u) ||
+        (st->inc.active != NULL)) { /* which is read twice */
         return NULL;
     }
     f = (file_feed*)cf_arena_calloc(work, sizeof *f);
@@ -811,14 +886,19 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
     cf_arena*   ar = cf_ks_arena(ks);
     cf_arena*   bytes;
 
-    st->failed     = CF_TRUE; /* until it is read */
-    st->inc.files  = NULL;
-    st->inc.nfiles = 0;
-    st->used       = NULL;
-    st->encoding   = NULL;
-    st->unpacked   = NULL;
-    st->how        = CF_DETECT_NONE;
+    st->failed        = CF_TRUE; /* until it is read */
+    st->stamp.present = CF_FALSE;
+    st->inc.files     = NULL;
+    st->inc.nfiles    = 0;
+    st->used          = NULL;
+    st->encoding      = NULL;
+    st->unpacked      = NULL;
+    st->how           = CF_DETECT_NONE;
     cf_error_clear(&st->err);
+    if (st->path == NULL) { /* no file is chosen (D-302) */
+        st->failed = CF_FALSE;
+        return CF_TRUE;
+    }
 
     bytes = cf_blob_arena(ar);
     if (bytes == NULL) {
@@ -861,6 +941,16 @@ static size_t file_extra_paths(const cf_source* s, const char* const** list) {
 static const cf_source_vtable cf_file_vt = {
     sizeof(cf_source_vtable), "file", file_load, file_destroy, file_path, NULL,
     file_extra_paths};
+
+cf_bool cfi_source_file_stamp(const cf_source* s, cf_stamp* out) {
+    const file_state* st = (s->vt == &cf_file_vt) ? (const file_state*)s->ext : NULL;
+
+    if ((st == NULL) || !st->stamp.present) {
+        return CF_FALSE;
+    }
+    *out = st->stamp;
+    return CF_TRUE;
+}
 
 /* The same reading, from bytes held in memory: there is no file to stamp
    or to watch, so no path. */
@@ -984,6 +1074,10 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
     cf_value        formatted;
     char            spelling[CF_VALUE_TEXT_MAX];
 
+    if (item->op != CF_WRITE_SET) {
+        *out = *in; /* as it was written, or a length */
+        return CF_TRUE;
+    }
     /* YAML's ordinary reader is text-first, but its writeback encoder
        represents typed integers with an explicit tag. */
     if ((codec->caps & CF_CODEC_TYPED) == 0 && codec != cf_codec_by_name("yaml") &&
@@ -1155,6 +1249,44 @@ static cf_bool overrides_secret(const cf_defset* ds, const cf_keyspace* ks) {
     return CF_FALSE;
 }
 
+/* An element that a batch deletes behind the new length of its list goes for good:
+   what is left is a whole array, and not one with a part cut out of it. So does a
+   member of an element, which leaves the element where it is. */
+static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
+                              const cf_write_item* item, const char* const* drop,
+                              size_t ndrop) {
+    const size_t root = (item->value.type == CF_TYPE_INT)
+                            ? cfi_defset_length(ds, item->key, strlen(item->key))
+                            : 0u;
+    size_t       i;
+
+    if (root == 0u) {
+        return;
+    }
+    for (i = 0; i < ndrop; ++i) {
+        const char* at = drop[i];
+        cf_entry*   e;
+        cf_i64      index = 0;
+        size_t      k     = root + 1u;
+
+        if (strncmp(at, item->key, root + 1u) != 0) {
+            continue;
+        }
+        while (cf_is_digit((unsigned char)at[k]) && index <= item->value.u.i &&
+               index <= ((CF_I64_MAX - 9) / 10)) {
+            index = (index * 10) + (cf_i64)(at[k] - '0');
+            ++k;
+        }
+        if (k == root + 1u || (index < item->value.u.i && at[k] != '.')) {
+            continue;
+        }
+        e = cf_ks_at_mut(ks, cf_ks_lower_bound(ks, at, strlen(at)));
+        if (e != NULL && strcmp(e->key, at) == 0) {
+            e->selected = NULL;
+        }
+    }
+}
+
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
@@ -1225,8 +1357,15 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
                          "a key or value is longer than the sizing cap");
             return 0;
         }
-        if (!cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
-                       rd->name)) {
+        /* The length of a list makes it an array, in a format that has them. */
+        if (!(((codec->caps & CF_CODEC_ARRAYS) != 0u && v.type == CF_TYPE_INT &&
+               ((items[i].op == CFI_WRITE_LENGTH) ||
+                (cfi_defset_length((const cf_defset*)rd->ref, items[i].key,
+                                   strlen(items[i].key)) != 0u)))
+                  ? cfi_ks_add_array_count(ks, items[i].key, strlen(items[i].key),
+                                           rd->rank, &v)
+                  : cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
+                              rd->name))) {
             cf_arena_free(ar);
             cf_error_set(err, CF_E_MEMORY, items[i].key, rd->name,
                          "no room to write '%s'", path);
@@ -1237,6 +1376,11 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_arena_free(ar);
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
         return 0;
+    }
+    for (i = 0; i < count && ndrop != 0u; ++i) {
+        if (items[i].op != CF_WRITE_DELETE) {
+            overrides_shorten(ks, (const cf_defset*)rd->ref, &items[i], drop, ndrop);
+        }
     }
     if (!overrides_keep_candidates(ks, drop, ndrop, path, err)) {
         cf_arena_free(ar);
@@ -1504,6 +1648,43 @@ void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max
         st->inc.expr_max_ops = expr_max_ops;
         st->inc.root         = root;
         st->inc.loader       = loader;
+    }
+}
+
+void cfi_source_file_part(const cf_source* s, const char* part, const char* under) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->inc.part  = part;
+        st->inc.under = under;
+    }
+}
+
+void cfi_source_file_path(const cf_source* s, const char* path) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->path = path;
+    }
+}
+
+void cfi_source_file_trusted(const cf_source* s, const char* above) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->above = above;
+    }
+}
+
+void cfi_source_file_profiles(const cf_source* s, const char* profiles,
+                              const char* active) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->inc.profiles = profiles;
+        st->inc.active   = active;
+    } else {
+        cfi_source_dir_profiles(s, profiles, active);
     }
 }
 
