@@ -59,7 +59,8 @@ To do, in this order:
    strict UBSan build is quiet but for `unit.test_wrapper_cxx20`, which is the C++
    library's own `<format>` on this machine.
    Infer, s390x, the build without an OS and MSan with XML too; CI's Infer and MSan now
-   see the XML reader. Not made: EVA, MSVC, fuzz_xmldiff against libxml2, and CI.
+   see the XML reader. fuzz_xmldiff against the pinned libxml2: 1.76 million inputs, no
+   difference without a reason. Not made: EVA, MSVC, and CI.
 4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
    array-huge 92), JSON table-wide and escapes against yyjson, writing real
    numbers (Dragonbox or xjb tables). Keep a change only with 5% in its cell with
