@@ -436,7 +436,9 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
 
 def _describe(builder: Builder, section: type[Any], table: str, doc: str | None) -> None:
     """The table's text: what is said of the field, or its class's own docstring."""
-    said = section.__dict__.get("__doc__")
+    # Its own and not a base's; asked of the class, since Python 3.15's dataclass()
+    # leaves something there that writes the text when it is asked for.
+    said = section.__doc__ if "__doc__" in section.__dict__ else None
     if said and said.startswith(section.__name__ + "("):  # the one dataclass() makes
         said = None
     text = doc or inspect.cleandoc(said or "")

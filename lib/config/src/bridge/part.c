@@ -220,12 +220,16 @@ static cf_bool part_end(void* ctx) {
     return ok;
 }
 
+/* public signature: cf_doc_sink fixes it */
+/* cppcheck-suppress constParameterCallback */
 static char* part_text(void* ctx, size_t n) {
     const cfi_part* p = (const cfi_part*)ctx;
 
     return p->up->reserve_text(p->up->ctx, n);
 }
 
+/* public signature: cf_doc_sink fixes it */
+/* cppcheck-suppress constParameterCallback */
 static void* part_work(void* ctx, size_t n) {
     const cfi_part* p = (const cfi_part*)ctx;
 

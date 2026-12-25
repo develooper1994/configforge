@@ -206,6 +206,8 @@ static cf_bool cli_counts_text(void* ctx, const char* key, size_t klen,
     return out->to->typed(out->to->ctx, key, klen, &v, at);
 }
 
+/* public signature: the sink fixes it */
+/* cppcheck-suppress constParameterCallback */
 static cf_bool cli_counts_typed(void* ctx, const char* key, size_t klen,
                                 const cf_value* value, const char* at) {
     const cli_counts* out = (const cli_counts*)ctx;

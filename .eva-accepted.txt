@@ -153,3 +153,15 @@ lib/numeric/src/numeric.c cf_f64_to_text signed_overflow
 # with its length. EVA keeps no relation between a string and its length, nor
 # between len and cap, so memmove's two validity clauses are Unknown.
 lib/port/src/port.c cf_puts_n precondition_of_memmove
+
+# cf_put writes one byte at buf + len, and only where len + 1 is below `cap`, which
+# is the size of buf in every call; the same relation, which EVA does not keep once
+# buf is a block from the allocator (an error's long message, shown).
+lib/port/src/port.c cf_put mem_access
+
+# text_put_shown's tmp is written from its start by cfi_fmt_shown, which ends what it
+# writes with a NUL, and its last byte is one too. EVA joins the loop's writes, so
+# that each byte of tmp is maybe not written, and holds strlen's and memmove's
+# clauses, which ask for bytes that are, for Unknown.
+lib/base/src/error.c text_len precondition_of_strlen
+lib/base/src/error.c text_put_message precondition_of_memmove
