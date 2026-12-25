@@ -2846,8 +2846,9 @@ if (!cf_edit_commit(e, "from the window", &err)) {
 | Python | `b.overrides("user", path)` | `with cf.edit(cfg, "user") as e: e.put(s)` |
 | Rust | `b.overrides("user", rank, path)` | `e.put(&s); e.commit(None)` |
 
-A list goes whole, with the elements it had beyond its new length removed. A map
-loses the names that the struct no longer has. A pointer that is nil, `None` or
+A list loses the elements beyond its new length, and a map the names that the struct
+no longer has. What the struct does not know of an element that stays, a newer
+version's setting or a person's, stays with it, and a `${...}` stays as it is written. A pointer that is nil, `None` or
 `null` unsets its key, and the next source down gives it again.
 
 A program that has no struct sets its keys one by one and calls

@@ -94,6 +94,24 @@ static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char
     return cli_scoped(in, raw, rawlen, out, cap);
 }
 
+/* Whether the letter is an alias of any key, in use or not. */
+static cf_bool cli_letter_of(const void* ctx, char letter) {
+    const cf_defset* ds = ((const cli_scope*)ctx)->defs;
+    size_t           i;
+    size_t           j;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+
+        for (j = 0; (d->aliases != NULL) && (d->aliases[j] != NULL); ++j) {
+            if ((d->aliases[j][0] == letter) && (d->aliases[j][1] == '\0')) {
+                return CF_TRUE;
+            }
+        }
+    }
+    return CF_FALSE;
+}
+
 /* The key of an argument: the command that is still to be named, else its own turn's
    (D-295), or the list's before it. */
 static size_t cli_argument_of(void* ctx, const char* text, cf_bool last, char* out,
@@ -219,17 +237,18 @@ static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
     cli_counts           counts;
 
     if (ds != NULL) {
-        in.defs           = ds;
-        in.turn           = 0u;
-        in.n              = 0u;
-        in.under[0]       = '\0';
-        in.arguments.key  = cli_argument_of;
-        in.arguments.ctx  = &in;
-        in.arguments.done = CF_FALSE;
-        built.classify    = cli_kind_of;
-        built.alias       = cli_alias_of;
-        built.ctx         = &in;
-        spec              = &built;
+        in.defs             = ds;
+        in.turn             = 0u;
+        in.n                = 0u;
+        in.under[0]         = '\0';
+        in.arguments.key    = cli_argument_of;
+        in.arguments.letter = cli_letter_of;
+        in.arguments.ctx    = &in;
+        in.arguments.done   = CF_FALSE;
+        built.classify      = cli_kind_of;
+        built.alias         = cli_alias_of;
+        built.ctx           = &in;
+        spec                = &built;
     }
 
     if (!cf_listsink_init(&out, ks, s->rank, ds, CF_TRUE)) {

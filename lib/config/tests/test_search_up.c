@@ -199,6 +199,26 @@ static void case_trusted(void) {
     trusted(0777, 0755, 0644, CF_FALSE, "the root");
     trusted(0755, 0755, 0644, CF_TRUE, "and again");
 }
+
+/* A file that is put there between the search and the read is held to the same. */
+static void case_appears(void) {
+    static const char* const late[] = {"late.ini", NULL};
+    cf_builder*              b      = cf_build(NULL);
+    cf_config*               c;
+
+    cf_error_clear(&g_err);
+    cf_builder_int(b, "n", 0, 0, 100, 0);
+    check(cf_builder_search_up(b, "project", CF_RANK_USER_FILE, P "/a/b", late, NULL,
+                               CF_OPTIONAL | CF_TRUSTED_DIR),
+          "none is there");
+    check(spill(P "/late.ini", "n = 9\n") && chmod(P "/late.ini", 0666) == 0,
+          "and then one is");
+    c = cf_builder_create(b, &g_err);
+    check(c == NULL, "that all may write");
+    has(g_err.message, "written by users other", "and it says so");
+    cf_config_free(c);
+    (void)remove(P "/late.ini");
+}
 #else
 static void case_trusted(void) {
     cf_config* c = search(P, app, NULL, CF_TRUSTED_DIR);
@@ -220,6 +240,9 @@ int main(void) {
     case_named();
     case_refused();
     case_trusted();
+#if defined(CF_TEST_POSIX)
+    case_appears();
+#endif
 #endif
     return cf_test_done();
 }

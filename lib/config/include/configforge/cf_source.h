@@ -427,6 +427,10 @@ cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
    under (D-293); NULL for none, both borrowed. */
 void cfi_source_file_part(const cf_source* s, const char* part, const char* under);
 
+/* Internal: the directory above the one whose entry and everything from there down to
+   the file nobody else may write, looked at when the file is read; borrowed. */
+void cfi_source_file_trusted(const cf_source* s, const char* above);
+
 /* Internal: the path of a file source from here on, borrowed; NULL: it reads nothing,
    as one that is optional and not there (D-302). */
 void cfi_source_file_path(const cf_source* s, const char* path);
@@ -495,12 +499,13 @@ CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b,
 CF_API size_t cfi_path_up(cf_app_platform platform, const char* path, size_t n);
 
 /* cf_builder_search_up's search: the path of the file, or of the first of `files`
-   in the project's root when none is there, in `buf`, of CF_PATH_MAX bytes.
+   in the project's root when none is there, in `buf`, of CF_PATH_MAX bytes. With
+   CF_TRUSTED_DIR `above` is what cfi_source_file_trusted is told, else NULL.
    Guarantee: basic. A refusal says why in `err` and leaves `buf` unspecified. */
 CF_NODISCARD CF_API cf_bool cfi_search_up(cf_arena* ar, const char* from,
                                           const char* const* files,
                                           const char* const* roots, unsigned flags,
-                                          char* buf, cf_error* err);
+                                          char* buf, const char** above, cf_error* err);
 
 /* Internal: `val` as a profile's name in `out`, cut where it does not fit: 1, 0 for an
    empty one, -1 for one that is none. */
@@ -590,6 +595,10 @@ typedef struct cfi_overrides_ghost {
     const struct cf_defset* defs;
     cfi_write_how           how;
 } cfi_overrides_ghost;
+
+/* What cf_write tells an overrides file alone: a text that is written as it is, with no
+   "${" of it made a literal, and the length of an array, defined or not. */
+enum { CFI_WRITE_RAW = 2, CFI_WRITE_LENGTH = 3 };
 
 /* Whether `s`, or a stand-in for it, writes as an overrides file does. */
 CF_NODISCARD CF_API cf_bool cfi_source_is_overrides_write(const cf_source* s);

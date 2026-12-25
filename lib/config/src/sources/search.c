@@ -161,12 +161,11 @@ static size_t search_from(const char* from, char* buf, cf_error* err) {
     return n;
 }
 
-/* The root's own directory entry and everything from it down to the file, by the
-   rules of a drop-in directory (D-83). */
+/* The directory above the root: the root's own entry there and everything from it down
+   to the file is held to the rules of a drop-in directory (D-83) when it is read. */
 static cf_bool search_trusted(cf_arena* ar, const char* path, size_t root,
-                              cf_error* err) {
-    size_t      n = cfi_path_up(SEARCH_PLATFORM, path, root);
-    const char* above;
+                              const char** above, cf_error* err) {
+    size_t n = cfi_path_up(SEARCH_PLATFORM, path, root);
 
     if (!cf_platform_has_trusted_dir()) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
@@ -177,16 +176,16 @@ static cf_bool search_trusted(cf_arena* ar, const char* path, size_t root,
     if (n == 0u) {
         n = root;
     }
-    above = cf_arena_dup(ar, path, n);
-    if (above == NULL) {
+    *above = cf_arena_dup(ar, path, n);
+    if (*above == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no memory for '%s'", path);
     }
-    return cf_platform_file_trusted(above, path, err);
+    return CF_TRUE;
 }
 
 cf_bool cfi_search_up(cf_arena* ar, const char* from, const char* const* files,
                       const char* const* roots, unsigned flags, char* buf,
-                      cf_error* err) {
+                      const char** above, cf_error* err) {
     static const char* const git[] = {".git", NULL};
     const char*              dir; /* where it begins; each parent is a start of it */
     size_t                   start;
@@ -194,6 +193,7 @@ cf_bool cfi_search_up(cf_arena* ar, const char* from, const char* const* files,
     size_t                   found = 0; /* the directory with the file, its length */
     size_t                   which = 0;
 
+    *above = NULL;
     if ((files == NULL) || (files[0] == NULL)) {
         return cf_error_set(err, CF_E_POLICY, NULL, NULL,
                             "cf_builder_search_up: no file to look for");
@@ -238,8 +238,8 @@ cf_bool cfi_search_up(cf_arena* ar, const char* from, const char* const* files,
                             "cf_builder_search_up: a path past the limit, to '%s'",
                             files[which]);
     }
-    if ((found != 0u) && ((flags & CF_TRUSTED_DIR) != 0u)) {
-        return search_trusted(ar, buf, n, err);
+    if ((flags & (unsigned)CF_TRUSTED_DIR) != 0u) {
+        return search_trusted(ar, buf, n, above, err);
     }
     return CF_TRUE;
 }

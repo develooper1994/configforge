@@ -143,15 +143,19 @@ static cf_bool part_array(void* ctx, const char* name, size_t n) {
 
 /* Whether a value goes on, by the name that is left of its own; `ok` is what the
    reader is told when it does not. */
-static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_loc* at,
-                          cf_bool* ok) {
+static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_value* v,
+                          const cf_loc* at, cf_bool* ok) {
+    /* `tool:` with nothing behind it is a table with nothing in it. */
+    const cf_bool none =
+        ((v != NULL) && (v->type == CF_TYPE_NULL)) ? CF_TRUE : CF_FALSE;
+
     part_what what = PART_IN;
     size_t    to   = 0u;
     size_t    rest = 0u;
 
     *ok = CF_TRUE;
     if (p->skipped != 0u) {
-        if ((p->in_them != CF_FALSE) && (p->skipped == 1u) &&
+        if ((none == CF_FALSE) && (p->in_them != CF_FALSE) && (p->skipped == 1u) &&
             ((*name == NULL) || (memchr(*name, '.', *n) == NULL))) {
             *ok = part_misplaced(p, at);
         }
@@ -160,13 +164,14 @@ static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_lo
     if (p->in == 0u) {
         what = (p->ways == 0u) ? PART_WAY : part_step(p, name, n, &to);
         if ((what == PART_IN) && part_profiles(p, *name, *n, &rest)) {
-            if ((rest == 0u) || (memchr(*name + (*n - rest), '.', rest) == NULL)) {
+            if ((none == CF_FALSE) &&
+                ((rest == 0u) || (memchr(*name + (*n - rest), '.', rest) == NULL))) {
                 *ok = part_misplaced(p, at);
             }
             return CF_FALSE;
         }
     }
-    if (what == PART_WAY) {
+    if ((what == PART_WAY) && ((none == CF_FALSE) || (p->ways == 0u))) {
         *ok = part_refuse(p, at);
     }
     return (what == PART_IN) ? CF_TRUE : CF_FALSE;
@@ -177,7 +182,7 @@ static cf_bool part_scalar(void* ctx, const char* name, size_t n, const cf_value
     cfi_part* p = (cfi_part*)ctx;
     cf_bool   ok;
 
-    return part_value(p, &name, &n, at, &ok)
+    return part_value(p, &name, &n, v, at, &ok)
                ? p->up->scalar(p->up->ctx, name, n, v, textual, at)
                : ok;
 }
@@ -187,7 +192,7 @@ static cf_bool part_number(void* ctx, const char* name, size_t n, const cf_value
     cfi_part* p = (cfi_part*)ctx;
     cf_bool   ok;
 
-    return part_value(p, &name, &n, at, &ok)
+    return part_value(p, &name, &n, v, at, &ok)
                ? cf_sink_number(p->up, name, n, v, text, len, at)
                : ok;
 }

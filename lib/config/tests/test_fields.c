@@ -1252,6 +1252,17 @@ static void test_under(void) {
           "a key that is too long there");
     cf_config_free(c);
 
+    /* A text under a key is one where misreads are counted too. */
+    b = cf_build(NULL);
+    cf_builder_track_misreads(b);
+    (void)cf_fields_define_under(b, "cache.a", CF_FIELDS_OF(cache_fields));
+    (void)cf_builder_memory(b, "m", CF_RANK_USER_FILE, pairs, 1);
+    c = cf_builder_create(b, &err);
+    check(cf_fields_read_under(c, "cache.a", CF_FIELDS_OF(cache_fields), &a, &err),
+          err.message);
+    check_text(a.dir, "/a", "with its misreads counted");
+    cf_config_free(c);
+
     b = cf_build(NULL);
     (void)cf_fields_define_under(b, "cache.a", CF_FIELDS_OF(cache_fields));
     c = cf_builder_create(b, &err);

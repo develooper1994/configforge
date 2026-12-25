@@ -148,6 +148,21 @@ static void test_refused(void) {
     refuse(tool(), "build -p", "needs a value");
 }
 
+/* "-uSECRET" is an option of `remote`, and its value is nobody's to quote. */
+static void test_unquoted(void) {
+    static const char* const lines[] = {"serve -uhunter2 www", "-uhunter2 remote list",
+                                        "build -uhunter2=x", "serve -vuhunter2 www"};
+    size_t                   i;
+
+    for (i = 0; i < (sizeof lines / sizeof lines[0]); ++i) {
+        refuse(tool(), lines[i], "is an option");
+        check((strstr(g_err.message, "unter") == NULL) &&
+                  (strstr(g_err.key, "unter") == NULL),
+              "without the value");
+    }
+    refuse(tool(), "serve -xyz www", "unknown key 'xyz'");
+}
+
 /* A file gives the keys of every command, and the command itself. */
 static void test_other_sources(void) {
     static const cf_pair pairs[] = {
@@ -303,6 +318,7 @@ static void test_schema(void) {
 int main(void) {
     test_scope();
     test_refused();
+    test_unquoted();
     test_other_sources();
     test_relations();
     test_definitions();

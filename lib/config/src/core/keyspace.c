@@ -985,7 +985,7 @@ static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
 }
 
 const cf_candidate* cfi_ks_leading(const cf_keyspace* ks, const char* key,
-                                   size_t keylen) {
+                                   size_t keylen, cf_bool nullable) {
     const cf_cand_rec* best = NULL;
     size_t             i;
 
@@ -994,6 +994,7 @@ const cf_candidate* cfi_ks_leading(const cf_keyspace* ks, const char* key,
 
         if ((r->keylen == keylen) && (memcmp(r->key, key, keylen) == 0) &&
             cf_outcome_can_win(r->cand.outcome) &&
+            ((nullable == CF_FALSE) || (r->cand.value.type != CF_TYPE_NULL)) &&
             ((best == NULL) || (cand_cmp(r, best) < 0))) {
             best = r;
         }

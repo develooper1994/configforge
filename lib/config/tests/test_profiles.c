@@ -79,6 +79,21 @@ static void test_formats(void) {
          " \"host\": \"h\", \"port\": \"8080\","
          " \"db\": {\"name\": \"test\", \"user\": \"u\"}}",
          "json");
+    /* Nothing at a profile's name, or for all of them, is a table with nothing in it.
+     */
+    {
+        static const char* const none[] = {
+            "{\"port\": \"1\", \"profile\": null}",
+            "{\"port\": \"1\", \"profile\": {\"prod\": null}}"};
+        size_t i;
+
+        for (i = 0; i < (sizeof none / sizeof none[0]); ++i) {
+            cf_config* c = made(none[i], "json", "prod");
+
+            value(c, "port", "1");
+            cf_config_free(c);
+        }
+    }
     refused("{\"profile\": 1}", "json", "a table for each profile");
     refused("{\"profile\": [1]}", "json", "a table for each profile");
     refused("{\"profile\": {\"port\": 1}}", "json", "a table for each profile");

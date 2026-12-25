@@ -90,6 +90,25 @@ static void test_value(void) {
     cf_config_free(c);
 }
 
+/* A null says nothing where the key may have one, and the next source chooses. */
+static void test_null(void) {
+    static const char* const text[] = {"mysql", "", NULL};
+    size_t                   i;
+
+    for (i = 0; i < (sizeof text / sizeof text[0]); ++i) {
+        cf_builder* b = cf_build(NULL);
+        cf_config*  c;
+
+        cf_error_clear(&g_err);
+        cf_builder_text(b, "db", text[i], CF_NULLABLE);
+        cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "cf_by_db_*.json", NULL);
+        cf_builder_document(b, "doc", CF_RANK_CLI, "{\"db\": null}", 12u, "json", 0u);
+        c = cf_builder_create(b, &g_err);
+        value(c, "host", (i == 0u) ? "my" : "(none)");
+        cf_config_free(c);
+    }
+}
+
 /* A chosen file has the key that chooses the next. */
 static void test_chain(void) {
     cf_builder* b = with("lite", NULL);
@@ -157,6 +176,10 @@ static void test_refused(void) {
     cf_builder_text(b, "db", "mysql", CF_SENSITIVE);
     cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "cf_by_db_*.json", NULL);
     refused(b, CF_E_DEFINITION, "is sensitive");
+    b = cf_build(NULL);
+    cf_builder_int(b, "db", 1, 0, 9, 0u);
+    cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "cf_by_db_*.json", NULL);
+    refused(b, CF_E_DEFINITION, "is no text");
 
     b = cf_build(NULL);
     cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "cf_by_db.json", NULL);
@@ -200,6 +223,7 @@ int main(void) {
         check(spill(g_files[i][0], g_files[i][1]), g_files[i][0]);
     }
     test_value();
+    test_null();
     test_chain();
     test_options();
     test_refused();

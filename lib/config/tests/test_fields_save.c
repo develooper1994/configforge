@@ -1,0 +1,349 @@
+/* What a program does not know of a file stays in it when its struct is saved, and what
+   the file says as "${...}" stays that (D-297). */
+
+#include "configforge/configforge.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_edit.h"
+#include "configforge/cf_fields.h"
+#include "cf_test.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#include <sys/types.h>
+#define make_dir(p) mkdir(p, 0755)
+#endif
+
+typedef struct worker {
+    char     key[16];
+    char     tags[3][8];
+    unsigned ntags;
+} worker;
+
+typedef struct site {
+    char name[8];
+    char key[8];
+} site;
+
+typedef struct settings {
+    char     other[8];
+    worker   w[4];
+    unsigned nw;
+    site     m[3];
+    unsigned nm;
+    char     s[4][16];
+    unsigned ns;
+    char     path[4][64];
+    unsigned npath;
+} settings;
+
+static const cf_field worker_fields[]     = {CF_FIELD_TEXT(worker, key, "k", NULL),
+                                             CF_FIELD_TEXT(worker, tags[0], "t", NULL),
+                                             CF_FIELD_LIST(worker, tags, ntags)};
+static const cf_field_table worker_table  = {CF_FIELDS_OF(worker_fields)};
+static const cf_field       site_fields[] = {CF_FIELD_NAME(site, name),
+                                             CF_FIELD_TEXT(site, key, "k", NULL)};
+static const cf_field_table site_table    = {CF_FIELDS_OF(site_fields)};
+
+static const cf_field fields[] = {
+    CF_FIELD_TEXT(settings, other, "o", NULL),
+    CF_FIELD_TABLES(settings, w, nw, "w", worker_table),
+    CF_FIELD_TABLES(settings, m, nm, "m.<name>", site_table),
+    CF_FIELD_TEXT_WITH(settings, s[0], "s", NULL, CF_SENSITIVE, NULL),
+    CF_FIELD_LIST(settings, s, ns),
+    CF_FIELD_TEXT_WITH(settings, path[0], "p", NULL, CF_FILE_RELATIVE, NULL),
+    CF_FIELD_LIST(settings, path, npath)};
+
+static const char* const user_file = "cf_fields_save.d/user.json";
+static const char* const low_file  = "cf_fields_save.low.json";
+
+/* "${dec::terces}" is "secret". */
+static cf_bool backwards(const char* text, size_t n, char* out, size_t cap,
+                         size_t* need, void* user, char* why, size_t whycap) {
+    size_t i;
+
+    (void)user;
+    (void)why;
+    (void)whycap;
+    *need = n;
+    for (i = 0; (n <= cap) && (i < n); ++i) {
+        out[i] = text[n - 1u - i];
+    }
+    return CF_TRUE;
+}
+
+static cf_config* load(settings* s, const char* low) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_build(NULL);
+    cf_config*  c;
+
+    (void)cf_fields_define(b, CF_FIELDS_OF(fields));
+    (void)cf_builder_text(b, "w.*.dflt", "unsaid", 0);
+    (void)cf_builder_decoder(b, "dec", backwards, NULL, 0);
+    cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+    if (low != NULL) {
+        (void)spill(low_file, low);
+        (void)cf_builder_file(b, "low", CF_RANK_SYS_FILE, low_file, NULL, 0);
+    }
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, user_file), "a file");
+    (void)cf_builder_writable(b, "user");
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(fields), s, &err), err.message);
+    return c;
+}
+
+/* The user's file without its white space. */
+static const char* slurp(void) {
+    static char buf[2048];
+    FILE*       f = fopen(user_file, "rb");
+    size_t      n = 0;
+    int         c;
+
+    while ((f != NULL) && ((c = fgetc(f)) != EOF) && (n < (sizeof buf - 1u))) {
+        if ((c != ' ') && (c != '\n')) {
+            buf[n] = (char)c;
+            ++n;
+        }
+    }
+    if (f != NULL) {
+        (void)fclose(f);
+    }
+    buf[n] = '\0';
+    return buf;
+}
+
+static void copy(char* to, const char* from) {
+    (void)memcpy(to, from, strlen(from) + 1u);
+}
+
+/* What a user does to the settings. */
+typedef enum act {
+    NOTHING,
+    OTHER,       /* another field */
+    CHANGE_1,    /* the second worker's key */
+    DROP_0,      /* the first worker */
+    DROP_LAST,   /* the last */
+    INSERT_0,    /* one before the first */
+    SWAP,        /* the first two */
+    DROP_CHANGE, /* the first gone and the second changed */
+    TAG_0,       /* the first tag of the first worker gone */
+    SITE,        /* a site's key */
+    SITE_GONE,   /* the first site */
+    SECRET,      /* one more secret */
+    SECRET_0,    /* the first secret gone */
+    PATH,        /* one more path */
+    PATH_0       /* the first path gone */
+} act;
+
+static void apply(settings* s, act what) {
+    worker one;
+
+    switch (what) {
+    case NOTHING:
+        break;
+    case OTHER:
+        copy(s->other, "new");
+        break;
+    case CHANGE_1:
+        copy(s->w[1].key, "B");
+        break;
+    case DROP_CHANGE:
+        copy(s->w[1].key, "B");
+        (void)memmove(&s->w[0], &s->w[1], 3u * sizeof s->w[0]);
+        --s->nw;
+        break;
+    case DROP_0:
+        (void)memmove(&s->w[0], &s->w[1], 3u * sizeof s->w[0]);
+        --s->nw;
+        break;
+    case DROP_LAST:
+        --s->nw;
+        (void)memset(&s->w[s->nw], 0, sizeof s->w[0]);
+        break;
+    case INSERT_0:
+        (void)memmove(&s->w[1], &s->w[0], 3u * sizeof s->w[0]);
+        (void)memset(&s->w[0], 0, sizeof s->w[0]);
+        copy(s->w[0].key, "n");
+        ++s->nw;
+        break;
+    case SWAP:
+        one     = s->w[0];
+        s->w[0] = s->w[1];
+        s->w[1] = one;
+        break;
+    case TAG_0:
+        (void)memmove(s->w[0].tags[0], s->w[0].tags[1], 2u * sizeof s->w[0].tags[0]);
+        --s->w[0].ntags;
+        break;
+    case SITE:
+        copy(s->m[0].key, "K");
+        break;
+    case SITE_GONE:
+        s->m[0] = s->m[1];
+        --s->nm;
+        (void)memset(&s->m[1], 0, sizeof s->m[1]);
+        break;
+    case SECRET:
+        copy(s->s[s->ns], "n");
+        ++s->ns;
+        break;
+    case SECRET_0:
+        (void)memmove(s->s[0], s->s[1], 3u * sizeof s->s[0]);
+        --s->ns;
+        break;
+    case PATH:
+        copy(s->path[s->npath], "/abs");
+        ++s->npath;
+        break;
+    case PATH_0:
+    default:
+        (void)memmove(s->path[0], s->path[1], 3u * sizeof s->path[0]);
+        --s->npath;
+        break;
+    }
+}
+
+/* One change: the user's file before it and after, "" for a refusal. */
+static void one(const char* low, const char* before, act what, const char* after) {
+    static settings s;
+    static settings again;
+    cf_error        err = CF_ERROR_INIT;
+    cf_config*      c;
+    cf_edit*        e;
+    cf_bool         ok;
+
+    (void)spill(user_file, before);
+    c = load(&s, low);
+    apply(&s, what);
+    e  = cf_edit_begin(c, "user", &err);
+    ok = cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, NULL);
+    if (what == NOTHING) {
+        check(ok && (cf_edit_count(e) == 0u), "nothing changed is no change");
+    }
+    ok = cf_edit_commit(e, NULL, &err);
+    cf_config_free(c);
+    if (after[0] == '\0') {
+        check(!ok, "refused");
+        has(err.message, "does not know", err.message);
+        check_text(slurp(), before, "and the file is as it was");
+        return;
+    }
+    check(ok, err.message);
+    check_text(slurp(), after, before);
+    c = load(&again, low);
+    check(memcmp(&s, &again, sizeof s) == 0,
+          "the struct is read again as it was saved");
+    cf_config_free(c);
+}
+
+/* A member that the struct has not, q, in an element of a list. */
+static void test_list(void) {
+    static const char* const two =
+        "{\"w\":[{\"k\":\"a\",\"q\":1},{\"k\":\"b\",\"q\":2}]}";
+
+    one(NULL, two, NOTHING, two);
+    one(NULL, two, OTHER,
+        "{\"o\":\"new\",\"w\":[{\"k\":\"a\",\"q\":1},{\"k\":\"b\",\"q\":2}]}");
+    one(NULL, two, CHANGE_1, "{\"w\":[{\"k\":\"a\",\"q\":1},{\"k\":\"B\",\"q\":2}]}");
+    one(NULL, two, DROP_LAST, "{\"w\":[{\"k\":\"a\",\"q\":1}]}");
+    one(NULL, two, DROP_0, "{\"w\":[{\"k\":\"b\",\"q\":2}]}");
+    one(NULL, two, INSERT_0,
+        "{\"w\":[{\"k\":\"n\",\"t\":[]},{\"k\":\"a\",\"q\":1},{\"k\":\"b\",\"q\":2}]}");
+    one(NULL, two, SWAP, "{\"w\":[{\"k\":\"b\",\"q\":2},{\"k\":\"a\",\"q\":1}]}");
+    /* Which of both is left cannot be told, but where nothing depends on it. */
+    one(NULL, two, DROP_CHANGE, "");
+    one(NULL, "{\"w\":[{\"k\":\"a\"},{\"k\":\"b\"}]}", DROP_CHANGE,
+        "{\"w\":[{\"k\":\"B\"}]}");
+}
+
+/* Lists in a list, known and not. */
+static void test_deeper(void) {
+    one(NULL, "{\"w\":[{\"k\":\"a\",\"q\":[1,2],\"t\":[\"x\",\"y\"]},{\"k\":\"b\"}]}",
+        TAG_0, "{\"w\":[{\"k\":\"a\",\"q\":[1,2],\"t\":[\"y\"]},{\"k\":\"b\"}]}");
+    one(NULL, "{\"w\":[{\"k\":\"a\"},{\"k\":\"b\",\"q\":[1,2]}]}", DROP_0,
+        "{\"w\":[{\"k\":\"b\",\"q\":[1,2]}]}");
+    one(NULL, "{\"w\":[{\"k\":\"a\"},{\"k\":\"b\",\"q\":{\"r\":[{\"z\":1}]}}]}",
+        INSERT_0,
+        "{\"w\":[{\"k\":\"n\",\"t\":[]},{\"k\":\"a\"},{\"k\":\"b\",\"q\":{\"r\":[{"
+        "\"z\":1}]}}]"
+        "}");
+}
+
+/* A list of a source below: whole into the user's file, with what it has. */
+static void test_below(void) {
+    static const char* const low =
+        "{\"w\":[{\"k\":\"a\",\"q\":\"${o}!\"},{\"k\":\"b\"}],"
+        "\"p\":[\"x\"],\"o\":\"old\"}";
+
+    one(low, "{}", NOTHING, "{}");
+    one(low, "{}", OTHER, "{\"o\":\"new\"}");
+    one(low, "{}", CHANGE_1, "{\"w\":[{\"k\":\"a\",\"q\":\"${o}!\"},{\"k\":\"B\"}]}");
+}
+
+static void test_map(void) {
+    static const char* const two =
+        "{\"m\":{\"a\":{\"k\":\"1\",\"q\":\"KEEP\"},\"b\":{\"k\":\"2\",\"q\":[3]}}}";
+
+    one(NULL, two, NOTHING, two);
+    one(NULL, two, SITE,
+        "{\"m\":{\"a\":{\"k\":\"K\",\"q\":\"KEEP\"},\"b\":{\"k\":\"2\",\"q\":[3]}}}");
+    one(NULL, two, SITE_GONE, "{\"m\":{\"b\":{\"k\":\"2\",\"q\":[3]}}}");
+}
+
+/* What a file has as a reference, a decoder's text or a path beside it. */
+static void test_written(void) {
+    static const char* const s = "{\"s\":[\"${dec::terces}\",\"${dec::owt}\"]}";
+    static const char* const p = "{\"p\":[\"a\",\"b\"]}";
+
+    one(NULL, s, SECRET, "{\"s\":[\"${dec::terces}\",\"${dec::owt}\",\"n\"]}");
+    one(NULL, s, SECRET_0, "{\"s\":[\"${dec::owt}\"]}");
+    one("{\"s\":[\"${dec::terces}\"]}", "{}", SECRET,
+        "{\"s\":[\"${dec::terces}\",\"n\"]}");
+    one(NULL, p, PATH, "{\"p\":[\"a\",\"b\",\"/abs\"]}");
+    one(NULL, p, PATH_0, "{\"p\":[\"b\"]}");
+    one(NULL, "{\"o\":\"o\",\"w\":[{\"k\":\"a\",\"t\":[\"x\",\"${o}y\"]}]}", TAG_0,
+        "{\"o\":\"o\",\"w\":[{\"k\":\"a\",\"t\":[\"${o}y\"]}]}");
+}
+
+/* A path of a file elsewhere is the same file in the user's. */
+static void test_path_below(void) {
+    static settings s;
+    static settings again;
+    cf_error        err = CF_ERROR_INIT;
+    cf_config*      c;
+    cf_edit*        e;
+
+    (void)spill(user_file, "{}");
+    c = load(&s, "{\"p\":[\"x\"]}");
+    check_text(s.path[0], "x", "beside the file, which is where the program is");
+    apply(&s, PATH);
+    e = cf_edit_begin(c, "user", &err);
+    check(cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, NULL) &&
+              cf_edit_commit(e, NULL, &err),
+          err.message);
+    cf_config_free(c);
+    c = load(&again, NULL);
+    check(again.npath == 2 && strlen(again.path[0]) > 2u &&
+              strcmp(&again.path[0][strlen(again.path[0]) - 2u], "/x") == 0 &&
+              strstr(again.path[0], "cf_fields_save.d") == NULL,
+          again.path[0]);
+    cf_config_free(c);
+}
+
+int main(void) {
+    (void)make_dir("cf_fields_save.d");
+    test_list();
+    test_deeper();
+    test_below();
+    test_map();
+    test_written();
+    test_path_below();
+    (void)remove(user_file);
+    (void)remove(low_file);
+    return cf_test_done();
+}

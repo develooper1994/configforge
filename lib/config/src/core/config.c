@@ -861,18 +861,25 @@ cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format
 cf_bool cf_builder_search_up(cf_builder* b, const char* name, int rank,
                              const char* from, const char* const* files,
                              const char* const* roots, unsigned flags) {
-    char     path[CF_PATH_MAX];
-    cf_error e = CF_ERROR_INIT;
+    char        path[CF_PATH_MAX];
+    const char* above = NULL;
+    cf_error    e     = CF_ERROR_INIT;
 
     if ((b == NULL) || b->failed) {
         return CF_FALSE;
     }
-    if (!cfi_search_up(b->arena, from, files, roots, flags, path, &e)) {
+    if (!cfi_search_up(b->arena, from, files, roots, flags, path, &above, &e)) {
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    return cf_builder_file(b, (name != NULL) ? name : path, rank, path, NULL,
-                           flags & ~(unsigned)CF_TRUSTED_DIR);
+    if (!cf_builder_file(b, (name != NULL) ? name : path, rank, path, NULL,
+                         flags & ~(unsigned)CF_TRUSTED_DIR)) {
+        return CF_FALSE;
+    }
+    if (above != NULL) {
+        cfi_source_file_trusted(&b->sources[b->nsources - 1u], above);
+    }
+    return CF_TRUE;
 }
 
 /* A copy of a string the caller handed over, in the builder's arena: no
@@ -3129,16 +3136,25 @@ static cf_bool config_load(cf_config* c, cfi_errors* errors, size_t i, cf_error*
     return CF_TRUE;
 }
 
+/* Whether a null says nothing for the key (D-290's CF_NULLABLE). */
+static cf_bool nullable(const cf_def* d) {
+    return ((d != NULL) && ((d->flags & (unsigned)CF_NULLABLE) != 0u)) ? CF_TRUE
+                                                                       : CF_FALSE;
+}
+
 /* What `key` has by now, under an old name of it too. */
-static const cf_candidate* config_leading(const cf_config* c, const char* key) {
-    const cf_candidate* best = cfi_ks_leading(&c->keys, key, strlen(key));
-    size_t              i;
+static const cf_candidate* config_leading(const cf_config* c, const char* key,
+                                          const cf_def* own) {
+    const cf_candidate* best =
+        cfi_ks_leading(&c->keys, key, strlen(key), nullable(own));
+    size_t i;
 
     for (i = 0; i < c->defs.count; ++i) {
         const cf_def* d = &c->defs.defs[i];
 
         if ((d->replaced_by != NULL) && (strcmp(d->replaced_by, key) == 0)) {
-            const cf_candidate* old = cfi_ks_leading(&c->keys, d->key, strlen(d->key));
+            const cf_candidate* old =
+                cfi_ks_leading(&c->keys, d->key, strlen(d->key), nullable(d));
 
             if ((old != NULL) && ((best == NULL) || (old->source < best->source))) {
                 best = old;
@@ -3150,8 +3166,8 @@ static const cf_candidate* config_leading(const cf_config* c, const char* key) {
 
 /* The path that the value of its key makes of the pattern, given to the source. */
 static cf_bool config_choose(cf_config* c, config_choice* x, cf_error* e) {
-    const cf_candidate* v    = config_leading(c, x->key);
     const cf_def*       d    = cf_defset_find(&c->defs, x->key, strlen(x->key));
+    const cf_candidate* v    = config_leading(c, x->key, d);
     const char*         path = NULL;
     char                text[64];
     char                name[64];
@@ -3160,6 +3176,10 @@ static cf_bool config_choose(cf_config* c, config_choice* x, cf_error* e) {
     if ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) {
         return cf_error_set(e, CF_E_DEFINITION, x->key, x->pattern,
                             "'%s' is sensitive, and the name of a file is not", x->key);
+    }
+    if ((d != NULL) && ((d->type != CF_TYPE_TEXT) || (d->list_mode != CF_LIST_NONE))) {
+        return cf_error_set(e, CF_E_DEFINITION, x->key, x->pattern,
+                            "'%s' chooses a file by its name and is no text", x->key);
     }
     name[0] = '\0';
     if (v != NULL) {
@@ -4229,8 +4249,107 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
     return CF_TRUE;
 }
 
+const cf_keyspace* cfi_config_keys(const cf_config* c) {
+    return &c->keys;
+}
+
+const cf_source_view* cfi_config_sources(const cf_config* c) {
+    return &c->sv;
+}
+
+/* Whether the text is a path that the working directory has no part in. */
+static cf_bool place_full(const cf_text* t) {
+    cf_bool full = ((t->n == 0u) || place_sep(t->p[0])) ? CF_TRUE : CF_FALSE;
+
+#if CF_PLATFORM_WIN32
+    if ((t->n > 1u) && (t->p[1] == ':')) {
+        full = CF_TRUE;
+    }
+#endif
+    return full;
+}
+
+cf_bool cfi_config_rewrite(const cf_config* c, cf_arena* ar, const char* key,
+                           const cf_candidate* k, const cf_source* to,
+                           const char** text, cf_value* value) {
+    const cf_bool here = (cfi_cand_source(&c->sv, k) == to) ? CF_TRUE : CF_FALSE;
+    const cf_def* d    = cf_defset_find(&c->defs, key, strlen(key));
+    char          dir[CF_PATH_MAX];
+    char*         p;
+    size_t        n;
+
+    *text = NULL;
+    if ((here == CF_FALSE) && (d != NULL) &&
+        ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) &&
+        (value->type == CF_TYPE_TEXT) && !place_full(&value->u.t)) {
+        /* Its directory is another's, or none: the file it goes to has its own. */
+        if (!cf_platform_cwd(dir, sizeof dir)) {
+            return CF_FALSE;
+        }
+        n = strlen(dir);
+        p = (char*)cf_arena_alloc(ar, n + value->u.t.n + 2u);
+        if (p == NULL) {
+            return CF_FALSE;
+        }
+        (void)memcpy(p, dir, n);
+        if ((n > 0u) && !place_sep(dir[n - 1u])) {
+            p[n] = '/';
+            ++n;
+        }
+        (void)memcpy(&p[n], value->u.t.p, value->u.t.n);
+        p[n + value->u.t.n] = '\0';
+        cf_value_text(value, p, n + value->u.t.n);
+    } else if ((here != CF_FALSE) || ((k->flags & CF_CAND_EXPR) == 0u)) {
+        *text = k->written;
+    } else {
+        /* an expression is one where its source says so: its value */
+    }
+    return CF_TRUE;
+}
+
+/* The items as the source gets them, each with its text as it was written. */
+static cf_bool write_raw(const cf_source* s, const cf_write_item* items,
+                         const cfi_as_written* raws, size_t count, cf_arena** storage,
+                         const cf_write_item** out, cf_error* err) {
+    const cf_bool  file = cfi_source_is_overrides_write(s);
+    cf_write_item* made;
+    size_t         i;
+
+    if (*storage == NULL) {
+        *storage = cf_arena_new(NULL, 0);
+    }
+    made = (*storage != NULL)
+               ? (cf_write_item*)cf_arena_calloc(*storage, (count + 1u) * sizeof *made)
+               : NULL;
+    if (made == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, s->name, "no room for the change");
+    }
+    for (i = 0; i < count; ++i) {
+        made[i] = items[i];
+        if (items[i].op != CF_WRITE_SET) {
+            continue;
+        }
+        if (raws[i].length != CF_FALSE) {
+            made[i].op = (file != CF_FALSE) ? CFI_WRITE_LENGTH : CF_WRITE_SET;
+        } else if (raws[i].text != NULL) {
+            cf_value_text(&made[i].value, raws[i].text, strlen(raws[i].text));
+            made[i].op = (file != CF_FALSE) ? CFI_WRITE_RAW : CF_WRITE_SET;
+        } else {
+            /* its value */
+        }
+    }
+    *out = made;
+    return CF_TRUE;
+}
+
 cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* items,
                  size_t count, const char* meta, cf_error* err) {
+    return cfi_write(c, target, items, NULL, count, meta, err);
+}
+
+cf_bool cfi_write(const cf_config* c, const char* target, const cf_write_item* items,
+                  const cfi_as_written* raws, size_t count, const char* meta,
+                  cf_error* err) {
     const cf_source*     s       = NULL;
     cf_bool              granted = CF_FALSE;
     cf_bool              ok;
@@ -4273,6 +4392,9 @@ cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* it
         return CF_FALSE;
     }
     ok = write_local_keys(c, s, items, count, &storage, &local, err);
+    if ((ok != CF_FALSE) && (raws != NULL)) {
+        ok = write_raw(s, local, raws, count, &storage, &local, err);
+    }
     if (ok != CF_FALSE) {
         if (cfi_source_is_overrides_write(s) != CF_FALSE) {
             ok = cfi_overrides_write(s, &c->keys, local, count, meta, NULL, NULL, err);

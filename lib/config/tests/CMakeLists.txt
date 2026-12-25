@@ -148,6 +148,7 @@ set(CF_UNIT_TESTS
     test_command
     test_subcommand
     test_fields_edit
+    test_fields_save
     test_part)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.

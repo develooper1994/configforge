@@ -15,21 +15,24 @@
 #include "configforge/cf_define.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_iterate.h"
+#include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_source.h"
 #include "configforge/cf_value.h"
 
 #include <stdlib.h>
 #include <string.h>
 
 struct cf_edit {
-    cf_config*     base;
-    cf_arena*      arena;
-    const char*    target;
-    cf_write_item* items;
-    size_t         count;
-    size_t         cap;
-    cf_error       first; /* the first refused set, reported by commit */
-    cf_bool        failed;
+    cf_config*      base;
+    cf_arena*       arena;
+    const char*     target;
+    cf_write_item*  items;
+    cfi_as_written* raws; /* beside each item */
+    size_t          count;
+    size_t          cap;
+    cf_error        first; /* the first refused set, reported by commit */
+    cf_bool         failed;
 };
 
 cf_edit* cf_edit_begin(cf_config* c, const char* target, cf_error* err) {
@@ -87,20 +90,26 @@ static cf_write_item* edit_slot(cf_edit* e, const char* key) {
     }
     for (i = 0; i < e->count; ++i) {
         if (strcmp(e->items[i].key, key) == 0) {
+            (void)memset(&e->raws[i], 0, sizeof e->raws[i]);
             return &e->items[i];
         }
     }
     if (e->count == e->cap) {
-        size_t n = (e->cap == 0u) ? 8 : (e->cap * 2u);
-        grown    = (cf_write_item*)cf_arena_calloc(e->arena, n * sizeof *grown);
-        if (grown == NULL) {
+        const size_t    n = (e->cap == 0u) ? 8u : (e->cap * 2u);
+        cfi_as_written* raws =
+            (cfi_as_written*)cf_arena_calloc(e->arena, n * sizeof *raws);
+
+        grown = (cf_write_item*)cf_arena_calloc(e->arena, n * sizeof *grown);
+        if ((grown == NULL) || (raws == NULL)) {
             (void)edit_refuse(e, CF_E_MEMORY, key, "no room for the change");
             return NULL;
         }
         if (e->count > 0u) {
             (void)memcpy(grown, e->items, e->count * sizeof *grown);
+            (void)memcpy(raws, e->raws, e->count * sizeof *raws);
         }
         e->items = grown;
+        e->raws  = raws;
         e->cap   = n;
     }
     {
@@ -196,19 +205,50 @@ cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err) {
  * The items are put in the order of their keys, so that what is under a key stands
  * together. Each item is then kept, dropped, or - of an unset one - replaced by the
  * keys there are.
+ *
+ * A key that no item names and that is under one of the names that stay is a member
+ * that the program does not know: it stays too, and goes with its element where the
+ * list is moved. What a file had as "${...}" is written as that and not as its value.
  * ------------------------------------------------------------------ */
 
 enum { EDIT_OPEN = 0, EDIT_KEEP, EDIT_DROP };
 
+typedef struct edit_item {
+    cf_write_item  it;
+    cfi_as_written raw;
+    unsigned char  mark;
+} edit_item;
+
 typedef struct edit_part {
-    cf_edit*       e;
-    cf_write_item* items; /* sorted */
-    size_t         n;
-    unsigned char* mark;
+    cf_edit*   e;
+    edit_item* items; /* sorted */
+    size_t     n;
 } edit_part;
 
+/* An element that is, or was, in a list. */
+typedef struct edit_element {
+    size_t  first; /* its items, first up to last */
+    size_t  last;
+    size_t  mate; /* 1 + the element that it was, 0 for none */
+    cf_bool same; /* and that one said what it says */
+    cf_bool gone; /* as one that was: taken by an element that is */
+} edit_element;
+
+/* A list whose length an item gives. */
+typedef struct edit_list {
+    const edit_part* p;
+    const char*      root; /* "ports." */
+    size_t           rootlen;
+    const cf_source* from; /* that gave it */
+    const cf_source* to;   /* that is written */
+    size_t           now;  /* its length */
+    size_t           was;  /* and before */
+    edit_element*    is;   /* the larger of both: an element that is and one that was */
+    cf_bool          moved; /* an element is at another place */
+} edit_list;
+
 static int edit_order(const void* a, const void* b) {
-    return strcmp(((const cf_write_item*)a)->key, ((const cf_write_item*)b)->key);
+    return strcmp(((const edit_item*)a)->it.key, ((const edit_item*)b)->it.key);
 }
 
 /* The first item whose key is not before the `n` bytes at `key`. */
@@ -219,7 +259,7 @@ static size_t edit_from(const edit_part* p, const char* key, size_t n) {
     while (lo < hi) {
         const size_t mid = lo + ((hi - lo) / 2u);
 
-        if (strncmp(p->items[mid].key, key, n) < 0) {
+        if (strncmp(p->items[mid].it.key, key, n) < 0) {
             lo = mid + 1u;
         } else {
             hi = mid;
@@ -228,8 +268,8 @@ static size_t edit_from(const edit_part* p, const char* key, size_t n) {
     return lo;
 }
 
-/* Whether the item says what the configuration has. */
-static cf_bool edit_same(const cf_config* c, const cf_write_item* it) {
+/* Whether the item says what the configuration has at `key`. */
+static cf_bool edit_same(const cf_config* c, const cf_write_item* it, const char* key) {
     const cf_value* const v    = &it->value;
     cf_bool               b    = CF_FALSE;
     cf_i64                i    = 0;
@@ -238,32 +278,32 @@ static cf_bool edit_same(const cf_config* c, const cf_write_item* it) {
     cf_bool               same = CF_FALSE;
 
     if (it->op == CF_WRITE_DELETE) {
-        return (cf_has(c, it->key) == CF_FALSE) ? CF_TRUE : CF_FALSE;
+        return (cf_has(c, key) == CF_FALSE) ? CF_TRUE : CF_FALSE;
     }
-    if (!cf_has(c, it->key)) {
+    if (!cf_has(c, key)) {
         /* No list and an empty one read alike. */
         return ((v->type == CF_TYPE_INT) && (v->u.i == 0) &&
-                (cfi_defset_length(cf_defs(c), it->key, strlen(it->key)) != 0u))
+                (cfi_defset_length(cf_defs(c), key, strlen(key)) != 0u))
                    ? CF_TRUE
                    : CF_FALSE;
     }
     if (v->type == CF_TYPE_BOOL) {
-        same = ((cf_try_bool(c, it->key, &b) == CF_OK) && (b == v->u.b)) ? CF_TRUE
-                                                                         : CF_FALSE;
+        same =
+            ((cf_try_bool(c, key, &b) == CF_OK) && (b == v->u.b)) ? CF_TRUE : CF_FALSE;
     } else if (v->type == CF_TYPE_INT) {
-        same = ((cf_try_int(c, it->key, &i) == CF_OK) && (i == v->u.i)) ? CF_TRUE
-                                                                        : CF_FALSE;
+        same =
+            ((cf_try_int(c, key, &i) == CF_OK) && (i == v->u.i)) ? CF_TRUE : CF_FALSE;
 #if CF_WITH_REAL
     } else if (v->type == CF_TYPE_REAL) {
         cf_value now;
         double   r = 0.0;
 
-        same = (cf_try_real(c, it->key, &r) == CF_OK) ? CF_TRUE : CF_FALSE;
+        same = (cf_try_real(c, key, &r) == CF_OK) ? CF_TRUE : CF_FALSE;
         cf_value_real(&now, r);
         same = ((same != CF_FALSE) && cf_value_equal(&now, v)) ? CF_TRUE : CF_FALSE;
 #endif
     } else {
-        same = ((cf_try_text(c, it->key, &p, &n) == CF_OK) && (n == v->u.t.n) &&
+        same = ((cf_try_text(c, key, &p, &n) == CF_OK) && (n == v->u.t.n) &&
                 (memcmp(p, v->u.t.p, n) == 0))
                    ? CF_TRUE
                    : CF_FALSE;
@@ -271,62 +311,468 @@ static cf_bool edit_same(const cf_config* c, const cf_write_item* it) {
     return same;
 }
 
-/* Whether the key itself is set or unset in the part. */
-static cf_bool edit_has(const edit_part* p, const char* key) {
+/* The item of the key itself, set or unset, or NULL. */
+static edit_item* edit_find(const edit_part* p, const char* key) {
     const size_t i = edit_from(p, key, strlen(key) + 1u);
 
-    return ((i < p->n) && (strcmp(p->items[i].key, key) == 0)) ? CF_TRUE : CF_FALSE;
+    return ((i < p->n) && (strcmp(p->items[i].it.key, key) == 0)) ? &p->items[i] : NULL;
 }
 
-/* The keys that the configuration has under `key` and the part does not name: how
-   many, each unset where `drop` is. */
-static cf_bool edit_rest(const edit_part* p, const char* key, cf_bool drop, size_t* n) {
-    cf_iter it;
+/* The number of an element at `at`, and where it ends; `at` itself for none. */
+static const char* edit_index(const char* at, size_t* index) {
+    const char* p = at;
+    size_t      n = 0;
 
-    *n = 0;
-    (void)cf_iter_keys(&it, p->e->base, key);
-    while (cf_iter_next(&it) != CF_FALSE) {
-        if (edit_has(p, it.key) != CF_FALSE) {
+    while (cf_is_digit((unsigned char)*p) && (n < (((size_t)-1 / 10u) - 1u))) {
+        n = (n * 10u) + (size_t)(*p - '0');
+        ++p;
+    }
+    *index = n;
+    return ((*p == '.') || (*p == '\0')) ? p : at;
+}
+
+/* Whether the key is behind the length that an item gives to a list it is in: `from`
+   is how many of its bytes are no question. */
+static cf_bool edit_beyond(const edit_part* p, const char* key, size_t from) {
+    char   length[CF_KEY_MAX];
+    size_t i;
+
+    for (i = from; key[i] != '\0'; ++i) {
+        const edit_item* it;
+        size_t           index = 0;
+
+        if ((key[i] != '.') || (edit_index(&key[i + 1u], &index) == &key[i + 1u]) ||
+            (cf_fmt(length, sizeof length, "%S.count", key, i) >= sizeof length)) {
             continue;
         }
-        ++*n;
-        if ((drop != CF_FALSE) && !cf_edit_unset(p->e, it.key)) {
+        it = edit_find(p, length);
+        if ((it != NULL) && (it->it.op == CF_WRITE_SET) &&
+            (it->it.value.type == CF_TYPE_INT) && ((cf_i64)index >= it->it.value.u.i)) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* Whether a name under a table that is unset is one of those that were set there: the
+   `n` bytes of the table's key are before it. */
+static cf_bool edit_stays(const edit_part* p, const char* key, size_t n) {
+    const char* const end = strchr(&key[n + 1u], '.');
+    size_t            len;
+    size_t            i;
+
+    if (end == NULL) {
+        return CF_FALSE;
+    }
+    len = (size_t)(end - key) + 1u;
+    i   = edit_from(p, key, len);
+    return ((i < p->n) && (strncmp(p->items[i].it.key, key, len) == 0)) ? CF_TRUE
+                                                                        : CF_FALSE;
+}
+
+/* What the configuration has under a table that is unset and no item names is unset,
+   but for what the program does not know of a name that stays. */
+static cf_bool edit_table(const edit_part* p, const char* key) {
+    const size_t n = strlen(key);
+    cf_iter      it;
+
+    (void)cf_iter_keys(&it, p->e->base, key);
+    while (cf_iter_next(&it) != CF_FALSE) {
+        if ((it.keylen <= n) || (edit_find(p, it.key) != NULL) ||
+            (edit_stays(p, it.key, n) && !edit_beyond(p, it.key, n + 1u))) {
+            continue;
+        }
+        if (!cf_edit_unset(p->e, it.key)) {
             return CF_FALSE;
         }
     }
     return CF_TRUE;
 }
 
-/* The list whose length item `at` is: every item in it is kept, or, when they say
-   what there is, none. */
-static cf_bool edit_list(const edit_part* p, size_t at, size_t root) {
-    char* const  under = cf_arena_dup(p->e->arena, p->items[at].key, root + 1u);
-    const size_t first = (under != NULL) ? edit_from(p, under, root + 1u) : 0u;
-    size_t       last  = first;
-    size_t       rest  = 0;
-    cf_bool      same  = CF_TRUE;
-    size_t       i;
+/* The key of the element `at` of the list, with `tail` behind it. */
+static cf_bool list_key(const edit_list* l, size_t at, const char* tail, char* key) {
+    return (cf_fmt(key, CF_KEY_MAX, "%s%zu%s", l->root, at, tail) < (size_t)CF_KEY_MAX)
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
-    if (under == NULL) {
-        return edit_refuse(p->e, CF_E_MEMORY, p->items[at].key,
-                           "no room for the change");
-    }
-    while ((last < p->n) && (strncmp(p->items[last].key, under, root + 1u) == 0)) {
-        same = ((same != CF_FALSE) && edit_same(p->e->base, &p->items[last]))
+/* What is behind the number in a key of the list. */
+static const char* list_tail(const edit_list* l, const char* key, size_t* index) {
+    const char* const at  = &key[l->rootlen];
+    const char* const end = edit_index(at, index);
+
+    return (end != at) ? end : NULL;
+}
+
+/* Whether the element `now` says what `was` did. */
+static cf_bool list_equal(const edit_list* l, size_t now, size_t was) {
+    char    key[CF_KEY_MAX];
+    size_t  i;
+    size_t  index = 0;
+    cf_bool same  = CF_TRUE;
+
+    for (i = l->is[now].first; (same != CF_FALSE) && (i < l->is[now].last); ++i) {
+        const cf_write_item* it = &l->p->items[i].it;
+
+        same = (list_key(l, was, list_tail(l, it->key, &index), key) &&
+                edit_same(l->p->e->base, it, key))
                    ? CF_TRUE
                    : CF_FALSE;
-        ++last;
     }
-    under[root] = '\0'; /* "ports" and not "ports." */
-    if (!edit_rest(p, under, CF_FALSE, &rest)) {
+    return same;
+}
+
+static void list_mate(edit_list* l, size_t now, size_t was, cf_bool same) {
+    l->is[now].mate = was + 1u;
+    l->is[now].same = same;
+    l->is[was].gone = CF_TRUE;
+    if (now != was) {
+        l->moved = CF_TRUE;
+    }
+}
+
+/* Which element each was: the one at its place when that says the same, another that
+   does, and else the one at its place, changed. CF_FALSE when some have no such one
+   while others are gone: which is which cannot be told. */
+static cf_bool list_mates(edit_list* l) {
+    const size_t both  = (l->now < l->was) ? l->now : l->was;
+    size_t       alone = 0;
+    size_t       i;
+    size_t       j;
+
+    for (i = 0; i < both; ++i) {
+        if (list_equal(l, i, i) != CF_FALSE) {
+            list_mate(l, i, i, CF_TRUE);
+        }
+    }
+    for (i = 0; i < l->now; ++i) {
+        for (j = 0; (l->is[i].mate == 0u) && (j < l->was); ++j) {
+            if ((l->is[j].gone == CF_FALSE) && (j != i) && list_equal(l, i, j)) {
+                list_mate(l, i, j, CF_TRUE);
+            }
+        }
+    }
+    for (i = 0; i < l->now; ++i) {
+        if (l->is[i].mate != 0u) {
+            continue;
+        }
+        if ((i < l->was) && (l->is[i].gone == CF_FALSE) && (l->now >= l->was)) {
+            list_mate(l, i, i, CF_FALSE);
+        } else {
+            ++alone;
+        }
+    }
+    for (j = 0; (alone != 0u) && (j < l->was); ++j) {
+        if (l->is[j].gone == CF_FALSE) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The candidate of the key that came with the list, NULL for one that another source
+   put there and for a default. */
+static const cf_candidate* list_gave(const edit_list* l, const char* key) {
+    const cf_config* const c = l->p->e->base;
+    const cf_entry* const  e = cf_ks_find(cfi_config_keys(c), key, strlen(key));
+    const cf_candidate*    k = (e != NULL) ? e->chain : NULL;
+
+    while ((k != NULL) && (!cf_outcome_can_win(k->outcome) ||
+                           (cfi_cand_source(cfi_config_sources(c), k) != l->from))) {
+        k = k->next;
+    }
+    return ((k != NULL) && (k->source != CF_RANK_DEFAULT)) ? k : NULL;
+}
+
+/* Whether the key, `tail` behind the number of an element, is a member that no item
+   says anything of: `now` is an element with the members that are said. */
+static cf_bool list_unknown(const edit_list* l, size_t now, const char* tail) {
+    char key[CF_KEY_MAX];
+
+    return ((tail[0] != '\0') && (now < l->now) && list_key(l, now, tail, key) &&
+            (edit_find(l->p, key) == NULL) && !edit_beyond(l->p, key, l->rootlen))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Whether a part of the tail is a number, so that it is in a list of the element. */
+static cf_bool list_deeper(const char* tail) {
+    const char* p     = tail;
+    size_t      index = 0;
+
+    while (p != NULL) {
+        if (edit_index(&p[1], &index) != &p[1]) {
+            return CF_TRUE;
+        }
+        p = strchr(&p[1], '.');
+    }
+    return CF_FALSE;
+}
+
+/* The value of `k`, as `key` of the source that is written, into the edit. */
+static cf_bool list_carry(const edit_list* l, const char* key, const cf_candidate* k) {
+    cf_edit* const e     = l->p->e;
+    cf_value       value = k->value;
+    const char*    text  = NULL;
+    size_t         i;
+
+    if (!cfi_config_rewrite(e->base, e->arena, key, k, l->to, &text, &value)) {
+        return edit_refuse(e, CF_E_MEMORY, key, "no room for the change");
+    }
+    if (!cf_edit_unset(e, key)) {
         return CF_FALSE;
     }
-    same = ((same != CF_FALSE) && (rest == 0u)) ? CF_TRUE : CF_FALSE;
-    for (i = first; i < last; ++i) {
-        p->mark[i] = (same != CF_FALSE) ? EDIT_DROP : EDIT_KEEP;
+    for (i = 0; (i < e->count) && (strcmp(e->items[i].key, key) != 0); ++i) {
     }
-    return ((same != CF_FALSE) || (rest == 0u)) ? CF_TRUE
-                                                : edit_rest(p, under, CF_TRUE, &rest);
+    if (i < e->count) {
+        e->items[i].op    = CF_WRITE_SET;
+        e->items[i].value = value;
+        e->raws[i].text   = text;
+        e->raws[i].length =
+            ((k->flags & (unsigned)CFI_CAND_ARRAY_COUNT) != 0u) ? CF_TRUE : CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+/* The members that no item knows, each to where its element is now; `told` is whether
+   every element that is has the one it was. */
+static cf_bool list_members(const edit_list* l, cf_bool told, cf_bool carry) {
+    char    at[CF_KEY_MAX];
+    char    key[CF_KEY_MAX];
+    cf_iter it;
+
+    (void)cf_fmt(at, sizeof at, "%S", l->root, l->rootlen - 1u);
+    (void)cf_iter_keys(&it, l->p->e->base, at);
+    while (cf_iter_next(&it) != CF_FALSE) {
+        size_t              was  = 0;
+        const char* const   tail = list_tail(l, it.key, &was);
+        const cf_candidate* k;
+        size_t              now = 0;
+
+        if ((tail == NULL) || (was >= l->was)) {
+            continue;
+        }
+        while ((now < l->now) && (l->is[now].mate != (was + 1u))) {
+            ++now;
+        }
+        if (!list_unknown(l, (now < l->now) ? now : 0u, tail)) {
+            continue;
+        }
+        k = list_gave(l, it.key);
+        if (k == NULL) {
+            continue;
+        }
+        if ((now == l->now) ? !told
+                            : ((l->is[now].same == CF_FALSE) && list_deeper(tail) &&
+                               (carry != CF_FALSE))) {
+            return edit_refuse(l->p->e, CF_E_CAPABILITY, it.key,
+                               "the program does not know this member, and cannot say "
+                               "which element of the changed list it belongs to");
+        }
+        if ((now < l->now) && (carry != CF_FALSE) &&
+            (!list_key(l, now, tail, key) || !list_carry(l, key, k))) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* What the source that is written has of the list, and no item says, is unset: all of
+   it, or what is behind the length of a list. */
+static cf_bool list_unset(const edit_list* l, cf_bool all) {
+    char    at[CF_KEY_MAX];
+    cf_iter it;
+
+    (void)cf_fmt(at, sizeof at, "%S", l->root, l->rootlen - 1u);
+    (void)cf_iter_keys(&it, l->p->e->base, at);
+    while (cf_iter_next(&it) != CF_FALSE) {
+        if ((it.keylen >= l->rootlen) && (edit_find(l->p, it.key) == NULL) &&
+            ((all != CF_FALSE) || edit_beyond(l->p, it.key, l->rootlen - 1u)) &&
+            !cf_edit_unset(l->p->e, it.key)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The text of the list that a file has otherwise than as its value, for an item that
+   says that value: at its own place, or of the same definition. */
+static cf_bool list_raw(const edit_list* l, size_t now, edit_item* item) {
+    cf_edit* const         e  = l->p->e;
+    const cf_defset* const ds = cf_defs(e->base);
+    const cf_def* const    d  = cf_defset_find(ds, item->it.key, strlen(item->it.key));
+    char                   key[CF_KEY_MAX];
+    size_t                 index = 0;
+    cf_iter                it;
+    const cf_candidate*    k = NULL;
+
+    if ((l->is[now].mate != 0u) &&
+        list_key(l, l->is[now].mate - 1u, list_tail(l, item->it.key, &index), key) &&
+        edit_same(e->base, &item->it, key)) {
+        k = list_gave(l, key);
+    }
+    (void)cf_fmt(key, sizeof key, "%S", l->root, l->rootlen - 1u);
+    (void)cf_iter_keys(&it, e->base, key);
+    while ((k == NULL) && (cf_iter_next(&it) != CF_FALSE)) {
+        const cf_candidate* const has = list_gave(l, it.key);
+
+        if ((has != NULL) && (has->written != NULL) &&
+            (cf_defset_find(ds, it.key, it.keylen) == d) &&
+            edit_same(e->base, &item->it, it.key)) {
+            k = has;
+        }
+    }
+    if ((k != NULL) && !cfi_config_rewrite(e->base, e->arena, item->it.key, k, l->to,
+                                           &item->raw.text, &item->it.value)) {
+        return edit_refuse(e, CF_E_MEMORY, item->it.key, "no room for the change");
+    }
+    return CF_TRUE;
+}
+
+/* Whether the item is the length of an empty list in an element that had none. */
+static cf_bool list_none(const edit_list* l, size_t now, const cf_write_item* it) {
+    char            key[CF_KEY_MAX];
+    size_t          index = 0;
+    const cf_entry* e;
+
+    if ((l->is[now].mate == 0u) || (it->op != CF_WRITE_SET) ||
+        (it->value.type != CF_TYPE_INT) || (it->value.u.i != 0) ||
+        (cfi_defset_length(cf_defs(l->p->e->base), it->key, strlen(it->key)) == 0u) ||
+        !list_key(l, l->is[now].mate - 1u, list_tail(l, it->key, &index), key) ||
+        !edit_same(l->p->e->base, it, key)) {
+        return CF_FALSE;
+    }
+    e = cf_ks_find(cfi_config_keys(l->p->e->base), key, strlen(key));
+    return ((e == NULL) || (e->selected == NULL) ||
+            ((e->selected->flags & (unsigned)CFI_CAND_ARRAY_COUNT) == 0u))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The items of the list marked. In its own file, with every element at its place, what
+   is not changed is left as it stands there; else the list is given whole. */
+static cf_bool list_marks(const edit_list* l, cf_bool patch) {
+    size_t i;
+    size_t k;
+
+    for (i = 0; i < l->now; ++i) {
+        for (k = l->is[i].first; k < l->is[i].last; ++k) {
+            edit_item* const item = &l->p->items[k];
+
+            item->mark = ((patch != CF_FALSE) && (i < l->was) &&
+                          edit_same(l->p->e->base, &item->it, item->it.key))
+                             ? EDIT_DROP
+                             : EDIT_KEEP;
+            if ((item->mark == EDIT_KEEP) && list_none(l, i, &item->it)) {
+                /* The list that the element at this place had is no more. */
+                item->it.op = CF_WRITE_DELETE;
+                item->mark  = (cf_has(l->p->e->base, item->it.key) != CF_FALSE)
+                                  ? EDIT_KEEP
+                                  : EDIT_DROP;
+            }
+            if ((item->mark == EDIT_KEEP) && (item->it.op == CF_WRITE_SET) &&
+                !list_raw(l, i, item)) {
+                return CF_FALSE;
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
+/* Where the items of each element are. */
+static void list_items(edit_list* l, size_t first) {
+    size_t i;
+    size_t index = 0;
+
+    for (i = first;
+         (i < l->p->n) && (strncmp(l->p->items[i].it.key, l->root, l->rootlen) == 0);
+         ++i) {
+        if ((list_tail(l, l->p->items[i].it.key, &index) == NULL) ||
+            (index >= l->now)) {
+            l->p->items[i].mark = EDIT_KEEP; /* the length; an element behind it */
+            continue;
+        }
+        if (l->is[index].last == 0u) {
+            l->is[index].first = i;
+        }
+        l->is[index].last = i + 1u;
+    }
+}
+
+/* The source that is written, NULL for none of that name. */
+static const cf_source* edit_target(const cf_edit* e) {
+    const cf_source_view* const sv = cfi_config_sources(e->base);
+    size_t                      i;
+
+    for (i = 0; i < sv->count; ++i) {
+        if ((sv->items[i] != NULL) && (sv->items[i]->name != NULL) &&
+            (strcmp(sv->items[i]->name, e->target) == 0)) {
+            return sv->items[i];
+        }
+    }
+    return NULL;
+}
+
+/* The list whose length item `at` is. */
+static cf_bool edit_list_of(const edit_part* p, size_t at, size_t root) {
+    cf_edit* const         e      = p->e;
+    const cf_config* const c      = e->base;
+    edit_item* const       length = &p->items[at];
+    const cf_entry* const  had =
+        cf_ks_find(cfi_config_keys(c), length->it.key, strlen(length->it.key));
+    const cf_def* const d      = cf_defset_list(cf_defs(c), length->it.key, root);
+    const cf_i64        before = cf_get_int(c, length->it.key, 0);
+    const cf_i64        after  = length->it.value.u.i;
+    edit_list           l;
+    cf_bool             told;
+    cf_bool             patch;
+    size_t              most;
+    size_t              i;
+
+    (void)memset(&l, 0, sizeof l);
+    l.p       = p;
+    l.root    = cf_arena_dup(e->arena, length->it.key, root + 1u);
+    l.rootlen = root + 1u;
+    l.to      = edit_target(e);
+    l.now     = (after > 0) ? (size_t)after : 0u;
+    l.was     = (before > 0) ? (size_t)before : 0u;
+    if ((had != NULL) && (had->selected != NULL)) {
+        l.from = cfi_cand_source(cfi_config_sources(c), had->selected);
+    }
+    most = (l.now > l.was) ? l.now : l.was;
+    if (l.now > p->n) {
+        return edit_refuse(e, CF_E_VALIDATE, length->it.key,
+                           "the list is longer than the elements that were set");
+    }
+    l.is = (edit_element*)cf_arena_calloc(e->arena, (most + 1u) * sizeof *l.is);
+    if ((l.root == NULL) || (l.is == NULL)) {
+        return edit_refuse(e, CF_E_MEMORY, length->it.key, "no room for the change");
+    }
+    list_items(&l, edit_from(p, l.root, l.rootlen));
+    told  = list_mates(&l);
+    patch = (l.now == l.was) ? CF_TRUE : CF_FALSE;
+    for (i = 0; (patch != CF_FALSE) && (i < l.now); ++i) {
+        patch = l.is[i].same;
+    }
+    if ((patch != CF_FALSE) && (l.moved == CF_FALSE)) {
+        length->mark = EDIT_DROP; /* nothing changed */
+        return list_marks(&l, CF_TRUE);
+    }
+    /* An element of a list that is added up from its sources is its source's own. */
+    patch = ((l.moved == CF_FALSE) &&
+             ((l.from == l.to) ||
+              ((d != NULL) && (d->list_mode == CF_LIST_APPEND) && (l.now == l.was))))
+                ? CF_TRUE
+                : CF_FALSE;
+    if ((patch != CF_FALSE) && (l.now == l.was)) {
+        length->mark = EDIT_DROP;
+    }
+    return (list_marks(&l, patch) &&
+            ((l.from != l.to) ||
+             list_unset(&l, (patch == CF_FALSE) ? CF_TRUE : CF_FALSE)) &&
+            list_members(&l, told, (patch == CF_FALSE) ? CF_TRUE : CF_FALSE))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* Whether the list of `root` bytes is in another whose length is given too. */
@@ -342,7 +788,7 @@ static cf_bool edit_inside(const edit_part* p, const char* key, size_t root) {
         }
         while (lo < hi) { /* the first that is not before "<the table>.count" */
             const size_t mid = lo + ((hi - lo) / 2u);
-            const char*  at  = p->items[mid].key;
+            const char*  at  = p->items[mid].it.key;
             int          r   = strncmp(at, key, i + 1u);
 
             r = (r != 0) ? r : strcmp(&at[i + 1u], "count");
@@ -368,24 +814,27 @@ static cf_bool edit_mark(const edit_part* p) {
     size_t                 i;
 
     for (i = 0; i < p->n; ++i) {
-        const char* const key = p->items[i].key;
-        const size_t      n   = strlen(key);
-        const size_t      root =
-            (p->items[i].op == CF_WRITE_SET) ? cfi_defset_length(ds, key, n) : 0u;
+        const cf_write_item* const it = &p->items[i].it;
+        const size_t               n  = strlen(it->key);
+        const size_t               root =
+            ((it->op == CF_WRITE_SET) && (it->value.type == CF_TYPE_INT))
+                ? cfi_defset_length(ds, it->key, n)
+                : 0u;
 
-        if ((root != 0u) && !edit_inside(p, key, root) && !edit_list(p, i, root)) {
+        if ((root != 0u) && !edit_inside(p, it->key, root) &&
+            !edit_list_of(p, i, root)) {
             return CF_FALSE;
         }
     }
     for (i = 0; i < p->n; ++i) {
-        size_t rest = 0;
+        edit_item* const item = &p->items[i];
 
-        if (p->mark[i] != EDIT_OPEN) {
+        if (item->mark != EDIT_OPEN) {
             continue;
         }
-        p->mark[i] = edit_same(p->e->base, &p->items[i]) ? EDIT_DROP : EDIT_KEEP;
-        if ((p->items[i].op == CF_WRITE_DELETE) &&
-            !edit_rest(p, p->items[i].key, CF_TRUE, &rest)) {
+        item->mark =
+            edit_same(p->e->base, &item->it, item->it.key) ? EDIT_DROP : EDIT_KEEP;
+        if ((item->it.op == CF_WRITE_DELETE) && !edit_table(p, item->it.key)) {
             return CF_FALSE;
         }
     }
@@ -405,12 +854,14 @@ cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     }
     p.e     = e;
     p.n     = e->count - from;
-    p.items = (cf_write_item*)cf_arena_calloc(e->arena, p.n * sizeof *p.items);
-    p.mark  = (unsigned char*)cf_arena_calloc(e->arena, p.n);
-    if ((p.items == NULL) || (p.mark == NULL)) {
+    p.items = (edit_item*)cf_arena_calloc(e->arena, p.n * sizeof *p.items);
+    if (p.items == NULL) {
         return edit_refuse(e, CF_E_MEMORY, NULL, "no room for the change");
     }
-    (void)memcpy(p.items, &e->items[from], p.n * sizeof *p.items);
+    for (i = 0; i < p.n; ++i) {
+        p.items[i].it  = e->items[from + i];
+        p.items[i].raw = e->raws[from + i];
+    }
     qsort(p.items, p.n, sizeof *p.items, edit_order);
     had = e->count;
     if (edit_mark(&p) == CF_FALSE) {
@@ -418,12 +869,14 @@ cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     }
     /* What was found to unset stands behind; the kept ones go in front of it. */
     for (i = 0; i < p.n; ++i) {
-        if (p.mark[i] == EDIT_KEEP) {
-            e->items[from] = p.items[i];
+        if (p.items[i].mark == EDIT_KEEP) {
+            e->items[from] = p.items[i].it;
+            e->raws[from]  = p.items[i].raw;
             ++from;
         }
     }
     (void)memmove(&e->items[from], &e->items[had], (e->count - had) * sizeof *e->items);
+    (void)memmove(&e->raws[from], &e->raws[had], (e->count - had) * sizeof *e->raws);
     e->count -= had - from;
     return CF_TRUE;
 }
@@ -451,7 +904,7 @@ cf_bool cf_edit_commit(cf_edit* e, const char* note, cf_error* err) {
         cf_edit_abort(e);
         return CF_FALSE;
     }
-    ok = cf_write(e->base, e->target, e->items, e->count, note, err);
+    ok = cfi_write(e->base, e->target, e->items, e->raws, e->count, note, err);
     cf_edit_abort(e);
     return ok;
 }

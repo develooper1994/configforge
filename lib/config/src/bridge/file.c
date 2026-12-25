@@ -52,6 +52,7 @@ typedef struct file_state {
     const char*            bytes; /* a document's bytes */
     size_t                 nbytes;
     cf_bool                document;
+    const char*            above;  /* cfi_source_file_trusted's, or NULL */
     const char*            envvar; /* a document held in this variable, or NULL */
     unsigned               flags;
     cf_error               err;
@@ -653,6 +654,10 @@ static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
                             &st->stamp, &st->err)) {
         (void)cfi_source_excused(st->flags, st->path, &st->err);
         return CF_FALSE;
+    } else if ((st->above != NULL) &&
+               !cf_platform_file_trusted(st->above, st->path, &st->err)) {
+        /* Behind the read: what was not there to look at is then not read either. */
+        return CF_FALSE;
     } else {
         /* every other case needs nothing */
     }
@@ -1066,6 +1071,10 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
     cf_value        formatted;
     char            spelling[CF_VALUE_TEXT_MAX];
 
+    if (item->op != CF_WRITE_SET) {
+        *out = *in; /* as it was written, or a length */
+        return CF_TRUE;
+    }
     /* YAML's ordinary reader is text-first, but its writeback encoder
        represents typed integers with an explicit tag. */
     if ((codec->caps & CF_CODEC_TYPED) == 0 && codec != cf_codec_by_name("yaml") &&
@@ -1238,7 +1247,8 @@ static cf_bool overrides_secret(const cf_defset* ds, const cf_keyspace* ks) {
 }
 
 /* An element that a batch deletes behind the new length of its list goes for good:
-   what is left is a whole array, and not one with a part cut out of it. */
+   what is left is a whole array, and not one with a part cut out of it. So does a
+   member of an element, which leaves the element where it is. */
 static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
                               const cf_write_item* item, const char* const* drop,
                               size_t ndrop) {
@@ -1263,7 +1273,7 @@ static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
             index = (index * 10) + (cf_i64)(at[k] - '0');
             ++k;
         }
-        if (k == root + 1u || index < item->value.u.i) {
+        if (k == root + 1u || (index < item->value.u.i && at[k] != '.')) {
             continue;
         }
         e = cf_ks_at_mut(ks, cf_ks_lower_bound(ks, at, strlen(at)));
@@ -1345,8 +1355,9 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         }
         /* The length of a list makes it an array, in a format that has them. */
         if (!(((codec->caps & CF_CODEC_ARRAYS) != 0u && v.type == CF_TYPE_INT &&
-               cfi_defset_length((const cf_defset*)rd->ref, items[i].key,
-                                 strlen(items[i].key)) != 0u)
+               ((items[i].op == CFI_WRITE_LENGTH) ||
+                (cfi_defset_length((const cf_defset*)rd->ref, items[i].key,
+                                   strlen(items[i].key)) != 0u)))
                   ? cfi_ks_add_array_count(ks, items[i].key, strlen(items[i].key),
                                            rd->rank, &v)
                   : cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
@@ -1650,6 +1661,14 @@ void cfi_source_file_path(const cf_source* s, const char* path) {
 
     if (st != NULL) {
         st->path = path;
+    }
+}
+
+void cfi_source_file_trusted(const cf_source* s, const char* above) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->above = above;
     }
 }
 

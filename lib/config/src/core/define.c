@@ -159,7 +159,11 @@ void cfi_defset_expect(cf_defset* ds, size_t more) {
         !cf_arena_is_fixed(ds->arena)) {
         /* Refused, the doubling still works. */
         if (more > (ds->capacity - ds->count)) {
-            (void)defset_grow(ds, ds->count + more);
+            /* At least doubled: a call for each few would copy all of them each time.
+             */
+            (void)defset_grow(ds, ((ds->count + more) > (2u * ds->capacity))
+                                      ? (ds->count + more)
+                                      : (2u * ds->capacity));
         }
         (void)index_reserve(ds, ds->count + more);
     }

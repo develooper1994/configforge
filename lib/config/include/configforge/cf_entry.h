@@ -246,9 +246,12 @@ CF_NODISCARD CF_API cf_bool cf_lex_cli(int argc, char* const* argv,
 /* The same with the arguments that have no dash and what is behind a "--" (D-295):
    `key` writes the key that `text` is for and answers its length, or 0 for one too
    many, which is refused; `last` is CF_TRUE behind the "--", and it sets `done` when
-   nothing behind this one can be read. NULL passes them over. */
+   nothing behind this one can be read. NULL passes them over. `letter` is whether the
+   letter is an alias in a command that is not in use: "-tSECRET" is then no name that
+   an error may quote. */
 typedef struct cfi_cli_arguments {
     size_t (*key)(void* ctx, const char* text, cf_bool last, char* out, size_t cap);
+    cf_bool (*letter)(const void* ctx, char letter);
     void*   ctx;
     cf_bool done;
 } cfi_cli_arguments;

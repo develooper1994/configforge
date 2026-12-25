@@ -293,7 +293,7 @@
 | D-294 | A path is relative to the file that gives it, where its definition says so | `unit.test_file_relative`, `unit.test_wrapper_include`, `python.binding` [shared-python-ini]. |
 | D-295 | Arguments without a dash, counted options and letters in one word are said by the contract | `unit.test_command`, `unit.test_lex`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
 | D-296 | A command of a program is a table of keys, and one key names it | `unit.test_subcommand`, `gen.shells`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
-| D-297 | A struct is written back as an edit, and the library leaves what did not change | `unit.test_fields_edit`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
+| D-297 | A struct is written back as an edit, and the library leaves what did not change | `unit.test_fields_edit`, `unit.test_fields_save`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
 | D-298 | A file is looked for up to the project's root, and not above it | `unit.test_search_up`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx17`, `python.binding` [shared-python-ini]. |
 | D-299 | A reference may say what stands for a key with no value | `unit.test_interpolate`, `unit.test_expr`. |
 | D-300 | A program's function may decode one text in a value | `unit.test_decoder`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding` [shared-python-ini]. |

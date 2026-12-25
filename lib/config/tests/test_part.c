@@ -141,6 +141,22 @@ static void test_formats(void) {
 }
 
 #if CF_WITH_JSON
+/* A null where the table is to be, or one on the way to it, is an empty one. */
+static void test_null(void) {
+    static const char* const docs[] = {"{\"a\": null, \"x\": 1}",
+                                       "{\"a\": {\"b\": null}}", "{\"a\": {}}"};
+    size_t                   i;
+
+    for (i = 0; i < (sizeof docs / sizeof docs[0]); ++i) {
+        cf_config* c = made("cf_part.json", docs[i], "a.b", NULL, 0u, 0u);
+        cf_iter    it;
+
+        check(c != NULL, g_err.message);
+        check(cf_iter_keys(&it, c, NULL) && !cf_iter_next(&it), docs[i]);
+        cf_config_free(c);
+    }
+}
+
 static void test_refused(void) {
     static const char* const bad[] = {"", ".", "a.", ".a", "a..b"};
     static const char        doc[] = "{\n\"a\": 1,\n\"b\": [1],\n\"c\": {\"d\": 1}}";
@@ -231,6 +247,7 @@ int main(void) {
     test_formats();
 #if CF_WITH_JSON
     test_refused();
+    test_null();
     test_include();
 #endif
 #else

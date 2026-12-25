@@ -702,7 +702,7 @@ static cf_bool field_get_text(const cf_config* c, const cf_field* f, cf_error* e
 
     /* A key without a value is no misread of a text (cf_misreads). */
     if ((f->kind == CF_FIELD_KIND_CHOICE) || !cf_tracks_misreads(c) ||
-        cf_has(c, f->key)) {
+        (*seen != NULL) || cf_has(c, f->key)) {
         const cf_code code = field_value(c, f, CF_TYPE_TEXT, seen, &v);
 
         if (code == CF_OK) {

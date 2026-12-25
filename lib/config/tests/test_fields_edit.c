@@ -168,7 +168,7 @@ static void test_round(const char* file) {
     check(memcmp(&s, &again, sizeof s) == 0, "read as it was written");
     check(changes(c, &again) == 0, "and is no change again");
     again.port_list[1] = 7;
-    check(changes(c, &again) == 3, "a list is given whole, with its length");
+    check(changes(c, &again) == 1, "one element of a list in its own file");
     again.ports = 0;
     (void)memset(again.port_list, 0, sizeof again.port_list);
     again.ups = 1;

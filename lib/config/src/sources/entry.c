@@ -477,7 +477,8 @@ typedef struct cli_reading {
     const cf_cli_spec*   spec;
     const cf_entry_sink* out;
     cf_error*            err;
-    int                  i; /* the argument that is read */
+    int                  i;         /* the argument that is read */
+    cfi_cli_arguments*   arguments; /* or NULL */
 } cli_reading;
 
 /* One value of one key. */
@@ -622,6 +623,11 @@ static cf_bool cli_option(cli_reading* r, const char* a) {
     if (klen == 0u) {
         return cli_refuse(r, a, strcspn(a, "="), "is not a valid option");
     }
+    if ((a[1] != '-') && (n > 1u) && (r->arguments != NULL) &&
+        (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN) &&
+        r->arguments->letter(r->arguments->ctx, a[1])) {
+        return cli_refuse(r, a, 2u, "is an option of another command");
+    }
     if (negated != CF_FALSE) {
         val = "false";
     } else if (had_eq != CF_FALSE) {
@@ -650,12 +656,13 @@ cf_bool cfi_lex_cli(int argc, char* const* argv, const cf_keymap* map,
         return cf_error_set(err, CF_E_SOURCE, NULL, "cli",
                             "nothing to read the command line into");
     }
-    r.argc = (argv != NULL) ? argc : 0;
-    r.argv = argv;
-    r.map  = map;
-    r.spec = spec;
-    r.out  = out;
-    r.err  = err;
+    r.argc      = (argv != NULL) ? argc : 0;
+    r.argv      = argv;
+    r.map       = map;
+    r.spec      = spec;
+    r.out       = out;
+    r.err       = err;
+    r.arguments = arguments;
     for (r.i = 1; (ok != CF_FALSE) && (r.i < r.argc); ++r.i) {
         const char* a = r.argv[r.i];
 
