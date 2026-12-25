@@ -9,8 +9,11 @@ that finishes its last step (docs/Plan.md, "The loop").
 Everything for it is in the branch, at `4fae7fd1`. Do not push to the branch while its
 full run goes: a push cancels it.
 
-- Full CI: run 51849390010, rehearsal: run 51849392893, both on `4fae7fd1`. They had
-  not ended when this was written.
+- Full CI: run 51849390010, rehearsal: run 51849392893, both on `4fae7fd1`. Two
+  jobs of it are red and neither is the code's: `recipes` (PlatformIO could not load
+  the list of SPDX licences) and `valgrind` (`unit.test_fuzz` past its 120 seconds on
+  a slow machine; 600 in this branch). Run the failed jobs again, once, when the run
+  has ended; `diffs` may fail.
 - The run before it (51842472583, on `25329b57`) had two red jobs, `profiles (default)`
   and `analyze`; both are fixed in `4fae7fd1` and seen green on this machine. Every
   other job was green, `diffs` had not ended.

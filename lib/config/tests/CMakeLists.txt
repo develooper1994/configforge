@@ -516,5 +516,6 @@ endif()
 # The fuzzer is the slowest test here and the one most worth running
 # under the sanitiser, where a read one byte past the end is a report
 # rather than a pass. Given a longer timeout because a future corpus
-# will make it slower and a timeout failure reads like a hang.
-set_tests_properties(unit.test_fuzz PROPERTIES TIMEOUT 120)
+# will make it slower and a timeout failure reads like a hang: under
+# Valgrind on a slow machine it took more than two minutes.
+set_tests_properties(unit.test_fuzz PROPERTIES TIMEOUT 600)
