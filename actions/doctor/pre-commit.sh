@@ -46,7 +46,7 @@ worst=0
 for r in "${reports[@]}"; do
   CF_DOCTOR="$doctor" CF_REPORT="$r" CF_BASE="$base" CF_BASELINE="$baseline" \
     CF_SEVERITY="$severity" CF_FAIL_ON="$fail_on" CF_ONLY_CHANGED="$only_changed" \
-    CF_SCHEMA="$schema" \
+    CF_CONTRACT="$schema" \
     bash "$here/run.sh"
   rc=$?
   if [ "$rc" -gt "$worst" ]; then worst="$rc"; fi

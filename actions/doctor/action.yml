@@ -61,8 +61,8 @@ inputs:
     description: This project's severities ("CFD010 warning")
     required: false
     default: ""
-  schema:
-    description: The contract, a JSON Schema whose keys the reports are held to
+  contract:
+    description: The JSON Schema whose keys the reports are held to (doctor --schema)
     required: false
     default: ""
   fail-on:
@@ -137,7 +137,7 @@ runs:
         CF_ONLY_CHANGED: ${{ inputs.only-changed }}
         CF_BASELINE: ${{ inputs.baseline }}
         CF_SEVERITY: ${{ inputs.severity }}
-        CF_SCHEMA: ${{ inputs.schema }}
+        CF_CONTRACT: ${{ inputs.contract }}
         CF_FAIL_ON: ${{ inputs.fail-on }}
         CF_SARIF: ${{ inputs.sarif }}
         CF_MARKDOWN: ${{ runner.temp }}/configforge-doctor.md

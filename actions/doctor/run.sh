@@ -16,7 +16,7 @@
 #   CF_ONLY_CHANGED  true: the lint reports only what the change touched
 #                 against CF_BASE (doctor lint --only-changed), so a large
 #                 configuration can adopt Doctor one change at a time
-#   CF_SCHEMA     optional: a contract, a JSON Schema; CFD012 says where the
+#   CF_CONTRACT   optional: a contract, a JSON Schema; CFD012 says where the
 #                 keys of a report and of it differ (doctor --schema)
 #   CF_SHOW_VALUES  true: show values (doctor without --redact-all);
 #                 anything else hides them
@@ -39,7 +39,7 @@ esac
 opts=()
 if [ -n "${CF_BASELINE:-}" ]; then opts+=(--baseline "$CF_BASELINE"); fi
 if [ -n "${CF_SEVERITY:-}" ]; then opts+=(--severity "$CF_SEVERITY"); fi
-if [ -n "${CF_SCHEMA:-}" ]; then opts+=(--schema "$CF_SCHEMA"); fi
+if [ -n "${CF_CONTRACT:-}" ]; then opts+=(--schema "$CF_CONTRACT"); fi
 if [ "${CF_SHOW_VALUES:-false}" != "true" ]; then opts+=(--redact-all); fi
 lint=() # the lint's own options; the diff has a base already
 if [ "${CF_ONLY_CHANGED:-false}" = "true" ]; then
