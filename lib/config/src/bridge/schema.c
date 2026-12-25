@@ -152,7 +152,7 @@ static snode* st_add(stree* t, const char* name, size_t n, int kind) {
         t->failed = CF_TRUE;
         return NULL;
     }
-    s->nlen   = (name != NULL) ? n : 0;
+    s->nlen   = (name != NULL) ? n : 0u;
     s->kind   = kind;
     s->parent = t->cur;
     if (t->cur != NULL) {
@@ -2068,7 +2068,7 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
                        at->name, at->nlen);
     }
     for (i = first; i < w->ds->count; ++i) {
-        char        length[CF_KEY_MAX + sizeof ".count"];
+        char        length[(size_t)CF_KEY_MAX + sizeof ".count"];
         const char* key = w->ds->defs[i].key;
 
         if (cfi_member_key(key) != CF_FALSE) {
@@ -2375,7 +2375,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             return sw_fail(w, p, "is a property whose schema is not an object", p->name,
                            p->nlen);
         }
-        if (n >= CF_KEY_MAX) {
+        if (n >= (size_t)CF_KEY_MAX) {
             return sw_fail(w, p, "makes a key longer than CF_KEY_MAX", p->name,
                            p->nlen);
         }

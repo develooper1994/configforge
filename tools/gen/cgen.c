@@ -477,6 +477,7 @@ static cf_bool cg_tables(cg_ctx* g, cg_part part, const char* name, size_t lo,
     cg_table t;
     size_t   i;
 
+    memset(&first, 0, sizeof first);
     for (i = 0; i < n; ++i) {
         if (!cg_table_at(g, lo, hi, at, i, &t)) {
             return cg_refuse(g, g->keys[lo]->key, CG_NO_LIST);

@@ -43,6 +43,11 @@ set(usage "^codec: [a-z]+ <file>")
 set(any "")
 set(least "-2147483648")
 
+if(NOT REAL)
+  message(STATUS "skipped: the documents have reals, and CF_WITH_REAL is off")
+  return()
+endif()
+
 # kind(<kind> <schema's file> <message> <the option's value>)
 function(kind name file message built option)
   set(by --schema ${file}.schema.bin --message ${message} --as ${name})

@@ -2610,7 +2610,7 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n, const char* name) {
 /* `name: Vec<T>`, with its key where the struct is no list's table. */
 static void rs_vec(FILE* out, const char* field, const char* type, const char* key,
                    size_t key_n) {
-    fprintf(out, "        pub %s: Vec<%s>", field, type);
+    fprintf(out, "        pub %s: Vec<%s>", field, (type != NULL) ? type : "()");
     if (key != NULL) {
         fputs(" = ", out);
         rs_string(out, key, key_n, CF_FALSE);
