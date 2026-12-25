@@ -482,6 +482,19 @@ static void gen_unit_comment(FILE* out, const cf_unit* unit, const char* start,
     fputs(end, out);
 }
 
+/* A definition's key for the compiler's check, whose rule is a key's: with an
+   index where a member of a list's tables has its `*`. */
+static void c_checked_key(FILE* out, const char* key) {
+    char   checked[CF_KEY_MAX];
+    size_t i;
+
+    for (i = 0; key[i] != '\0' && i + 1u < sizeof checked; ++i) {
+        checked[i] = (char)((key[i] == '*') ? '0' : key[i]);
+    }
+    checked[i] = '\0';
+    c_text(out, checked);
+}
+
 /* What one definition says, past cf_def_init's zeros. */
 static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     char   target[64];
@@ -490,7 +503,7 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     fprintf(out, "\n    cf_def_init(&d, %s, ", c_type(d->type));
     c_text(out, d->key);
     fputs(");\n    CF_GEN_KEY(", out);
-    c_text(out, d->key);
+    c_checked_key(out, d->key);
     fputs(");\n", out);
     if (d->flags != 0) {
         c_flags(out, d->flags);
