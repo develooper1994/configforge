@@ -1471,8 +1471,8 @@ static size_t spelt_distance(const char* def, const char* key, size_t n,
         const cf_bool any  = ((def[i] == '*') || (def[i] == '<')) ? CF_TRUE : CF_FALSE;
         const size_t  add  = any ? end : to;
 
-        if ((any && (end == 0u)) || (len > (sizeof as - 2u)) ||
-            (add > (sizeof as - 2u - len))) {
+        if ((any && (end == 0u)) || (len > (sizeof(as) - 2u)) ||
+            (add > ((sizeof(as) - 2u) - len))) {
             break;
         }
         if (len != 0u) {
