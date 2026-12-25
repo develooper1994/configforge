@@ -6,13 +6,12 @@ that finishes its last step (docs/Plan.md, "The loop").
 
 ## 1. 2.9.0: `claude/batch-18`, PR 367 to `dev`
 
-Everything for it is in the branch, at `20eec029`. Do not push to the branch while its
+Everything for it is in the branch, at `25329b57`. Do not push to the branch while its
 full run goes: a push cancels it.
 
-- Full CI: run 51841061545, on `20eec029`. It had not ended when this was written.
-- Green already on the commit before it (`2b1f133d`): the release rehearsal
-  (run 51838780064) and EVA. The one commit after it changes three tests only,
-  for the Windows analyzer; the rehearsal on it is run 51841100936.
+- Full CI: run 51842472583, rehearsal: run 51842475071, both on `25329b57`. They had
+  not ended when this was written. EVA was green on `2b1f133d`; what came after it are
+  three tests for the Windows analyzer and one preprocessor condition for MISRA.
 - `diffs` of the old run had not ended; it is allowed to fail.
 
 When the run is green:
@@ -38,7 +37,7 @@ explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, no PR yet
 
-It has batch-18 merged into it, up to `20eec029`: merge again what 2.9.0 still gets.
+It has batch-18 merged into it, up to `25329b57`: merge again what 2.9.0 still gets.
 
 Done, each with tests:
 
@@ -64,10 +63,10 @@ To do, in this order:
    is D-308.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
-3. Checks not made on the new code: minimal's 1024-byte frames for `xml_decode`
-   (1744 bytes with the default limits; XML is off in the small profiles), MISRA
-   records, clang-tidy, iwyu, Infer, EVA, 32-bit and big-endian targets, the
-   MSVC build, fuzz_xmldiff against libxml2, GCC and clang both for speed.
+3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
+   parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. What
+   the strict UBSan build found is fixed; its whole run has to be seen once more.
+   Not made: Infer, EVA, s390x, MSVC, fuzz_xmldiff against libxml2, and CI.
 4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
    array-huge 92), JSON table-wide and escapes against yyjson, writing real
    numbers (Dragonbox or xjb tables). Keep a change only with 5% in its cell with
