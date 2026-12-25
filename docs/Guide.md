@@ -1728,6 +1728,63 @@ In a struct they stand behind the field: `CF_FIELD_ALIAS(settings, "p")`,
 | Rust | `.alias("port", "p")` | `flag::COUNTED` | `.argument("from")` |
 | a schema | `"x-alias": ["p"]` | `"x-counted": true` | `"x-argument": 1` |
 
+### Commands
+
+`tool serve --port 80` and `tool build --release` are one program with two sets of
+keys. The key that names the command has `CF_COMMAND`, and the table of each name has
+that command's keys (2.9, D-296):
+
+```c
+static const char* const commands[] = { "serve", "build", NULL };
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_TEXT, "command");
+d.flags   = CF_COMMAND | CF_REQUIRED;
+d.allowed = commands;
+cf_builder_define(b, &d);
+
+cf_builder_int(b, "serve.port", 80, 1, 65535, 0u);
+cf_builder_alias(b, "serve.port", "p");
+cf_builder_text(b, "serve.root", NULL, CF_REQUIRED);
+cf_builder_argument(b, "serve.root");
+cf_builder_text(b, "build.profile", "debug", 0u);
+cf_builder_alias(b, "build.profile", "p");
+```
+
+Behind `serve`, `--port` and `-p` are `serve.port`, and an option that the command does
+not have is the program's own. The whole name, `--serve.port`, works in every place.
+`-p` may be one key of `serve` and another of `build`. `serve.root` is required only
+when the command is `serve`, and the same holds for a rule between keys.
+
+Each key is still a key: a file has `[serve]` with `port = 80`, and the environment
+`MYAPP_SERVE__PORT`. A command may have commands: `remote.what` with `CF_COMMAND` in the
+table of `remote` makes `tool remote add`.
+
+`cf_usage` of a configuration whose command is `serve` shows the usage of
+`tool serve`. The completions that `configforge gen` writes for Bash, Zsh and Fish offer
+what the command has.
+
+In a program's own structs, each command is a struct under its name, and the one that
+was given is read: `cf_fields_define_under(b, "serve", ...)`, then
+`cf_fields_read_under(c, "serve", ...)`. In Python:
+
+```python
+class Tool:
+    command: Annotated[Literal["serve", "build"], cf.Command]
+
+parts = {"serve": Serve, "build": Build}
+b = cf.define(cf.Builder(), Tool)
+for name, part in parts.items():
+    cf.define(b, part, under=name)
+...
+tool = cf.read(cfg, Tool)
+job = cf.read(cfg, parts[tool.command], under=tool.command)
+```
+
+The key is `cf::command` in C++ (an enumeration with `CF_ENUM`, or `cf::among`),
+`oneof=serve|build,command` in Go, `[Command]` on an enum in .NET, `flag::COMMAND` in Rust
+and `"x-command": true` beside the `enum` in a schema.
+
 ### A path relative to its file
 
 `data = "db"` in `/etc/myapp/app.toml` reads as a path beside that file, and a program

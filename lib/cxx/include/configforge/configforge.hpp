@@ -2163,7 +2163,10 @@ constexpr detail::flags_t secret = {CF_SENSITIVE};
 constexpr detail::own_t   own    = {0};
 /* Of an int: -vvv is 3. And the next argument without a dash gives the member, or a
    std::vector all that are left (2.9, D-295). */
-constexpr detail::flags_t    counted  = {CF_COUNTED};
+constexpr detail::flags_t counted = {CF_COUNTED};
+/* Of a text with cf::among or an enumeration: the program's command, each with a table
+   of its name (2.9, D-296). */
+constexpr detail::flags_t    command  = {CF_COMMAND};
 constexpr detail::argument_t argument = {0};
 
 constexpr detail::flags_t flags(unsigned bits) {

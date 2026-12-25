@@ -179,3 +179,27 @@ fn letters_counts_and_arguments() {
     let e = run(&["a", "b"]).err().unwrap();
     assert!(e.message.contains("one argument too many"), "{}", e.message);
 }
+
+#[test]
+fn commands_have_their_keys() {
+    let run = |args: &[&str]| {
+        Builder::new()
+            .define(
+                configforge::Def::text("command")
+                    .allowed(&["serve", "build"])
+                    .flags(flag::COMMAND),
+            )
+            .define_int("serve.port", 80, 1, 65535, 0)
+            .alias("serve.port", "p")
+            .define_text("build.path", Some("out"), 0)
+            .alias("build.path", "p")
+            .cli("cli", rank::CLI, args)
+            .create()
+    };
+    let cfg = run(&["serve", "-p", "81"]).unwrap();
+    assert_eq!(cfg.text("command").unwrap(), "serve");
+    assert_eq!(cfg.int("serve.port", 0), 81);
+    let cfg = run(&["build", "--path", "x"]).unwrap();
+    assert_eq!(cfg.text("build.path").unwrap(), "x");
+    assert!(run(&["deploy"]).is_err());
+}

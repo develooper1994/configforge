@@ -2843,7 +2843,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         }
     }
 
-    if (!config_split_order(c, b->inherit, e)) {
+    if (!config_split_order(c, b->inherit, e) || !cfi_commands_check(&c->defs, e)) {
         return create_failed(b, err, e, e);
     }
     cf_defset_seal(&c->defs);

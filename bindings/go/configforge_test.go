@@ -435,3 +435,48 @@ func TestCommandLine(t *testing.T) {
 		t.Fatal("an argument too many")
 	}
 }
+
+func TestCommands(t *testing.T) {
+	type tool struct {
+		Command string `cf:",oneof=serve|build,command"`
+		Verbose bool   `default:"false"`
+	}
+	type serve struct {
+		Root string `cf:",argument"`
+		Port int    `cf:",alias=p" default:"80"`
+	}
+	type build struct {
+		Path string `cf:",alias=p" default:"out"`
+	}
+	var top tool
+	var s serve
+	var b build
+	open := func(args ...string) (*Config, error) {
+		return New().DefineStruct(&top).DefineStructUnder("serve", &s).DefineStructUnder("build", &b).
+			Cli("cli", RankCli, append([]string{"prog"}, args...)).Create()
+	}
+	cfg, err := open("serve", "-p", "81", "www")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if err = cfg.Fill(&top); err != nil || top.Command != "serve" {
+		t.Fatal(top, err)
+	}
+	if err = cfg.FillUnder("serve", &s); err != nil || s.Port != 81 || s.Root != "www" {
+		t.Fatal(s, err)
+	}
+	other, err := open("build", "-p", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if err = other.FillUnder("build", &b); err != nil || b.Path != "x" {
+		t.Fatal(b, err)
+	}
+	s = serve{} // what a struct holds is its default
+	if c, err := open("serve"); err == nil {
+		c.Close()
+		t.Fatal("serve without its argument")
+	}
+}

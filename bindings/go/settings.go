@@ -71,7 +71,8 @@ func (e *Error) Is(target error) bool {
 // whole number is a multiple of, unique for a slice with no value twice, secret, restart,
 // file-relative for a path that a file gives relative to itself, alias=p for the
 // option -p too, counted for an int that -vvv makes 3, argument for the next argument
-// without a dash (a slice takes all that are left),
+// without a dash (a slice takes all that are left), command behind oneof= for the
+// program's commands,
 // and optional for a field that may stay as it is. The default is the
 // default tag's, or the value the struct already has when that is not zero;
 // a field with neither is required, unless it is a pointer. The doc tag is
@@ -436,13 +437,15 @@ func (f *field) option(options string) error {
 			f.argument = true
 		case name == "counted" && !given && !f.slice && (f.kind == kindInt || f.kind == kindUint):
 			f.flags |= Counted
+		case name == "command" && !given && !f.slice && len(f.oneof) != 0:
+			f.flags |= Command
 		case name == "restart" && !given:
 			f.flags |= Restart
 		case name == "file-relative" && !given && (f.kind == kindText || f.kind == kindMade):
 			f.flags |= FileRelative
 		case name == "optional" && !given:
 			f.optional = true
-		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique" || name == "file-relative" || name == "counted":
+		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique" || name == "file-relative" || name == "counted" || name == "command":
 			return argument(f.key, "its type has no "+name)
 		default:
 			return argument(f.key, fmt.Sprintf("the cf tag has no option %q", o))

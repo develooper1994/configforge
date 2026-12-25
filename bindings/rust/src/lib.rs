@@ -80,6 +80,9 @@ pub mod flag {
     pub const FILE_RELATIVE: u32 = super::sys::CF_FILE_RELATIVE;
     /// Each time an int's option stands on the command line adds one: `-vvv` is 3.
     pub const COUNTED: u32 = super::sys::CF_COUNTED;
+    /// A text with allowed values: the program's command, the first argument without a
+    /// dash. The table of its name has its keys.
+    pub const COMMAND: u32 = super::sys::CF_COMMAND;
 }
 
 /// A file or directory that may be absent.

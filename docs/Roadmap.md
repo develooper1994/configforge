@@ -1385,7 +1385,7 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   ([Y-73](plan/Y-asked.md#y-73)).
 * ✅ **Positional arguments, `-vvv` and `-abc`** where the contract says which
   letters are flags ([Y-74](plan/Y-asked.md#y-74)).
-* ⬜ **Subcommands**, each with its keys (clap, pydantic-settings).
+* ✅ **Subcommands**, each with its keys ([Y-75](plan/Y-asked.md#y-75)).
 * ⬜ **A program's struct written back** (glaze, koanf).
 * ⬜ **A search up to the project's root**, asked for by the program
   (cosmiconfig).

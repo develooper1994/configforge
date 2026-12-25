@@ -18,6 +18,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_alias`: one more option for a key that a shorthand, a struct or a schema defines; `CF_FIELD_ALIAS`, `x-alias` (D-295)
 - `CF_COUNTED`: each time an int's option stands on the command line adds one, `-vvv`; `x-counted` in a schema (D-295)
 - Flags of one letter in one word, `-xvf`, the last of which may take a value, `-xp80` (D-295)
+- `CF_COMMAND`: the commands of a program, `tool serve --port 80`, each a table of keys with its own options, arguments, required keys and usage; `x-command` in a schema, and the same in every language (D-296)
+- `configforge gen`: the completions for Bash, Zsh and Fish offer what the command before the cursor has, and the man page has a line for each (D-296)
+- `--no-tls` works for an alias too (D-295)
 
 ### Changed
 

@@ -70,6 +70,9 @@ const (
 	FileRelative = uint(C.CF_FILE_RELATIVE)
 	// Each time an int's option stands on the command line adds one: -vvv is 3.
 	Counted = uint(C.CF_COUNTED)
+	// A text with allowed values: the program's command, the first argument
+	// without a dash. The table of its name has its keys.
+	Command = uint(C.CF_COMMAND)
 )
 
 // What a configuration does with a key no definition names.

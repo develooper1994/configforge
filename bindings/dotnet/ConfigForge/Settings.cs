@@ -113,6 +113,14 @@ public sealed class CountedAttribute : Attribute
 {
 }
 
+/// <summary>A text with <c>[AllowedValues]</c>, or an enum: the program's command, the
+/// first argument without a dash; <c>serve.port</c> is <c>--port</c> behind
+/// <c>serve</c>.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class CommandAttribute : Attribute
+{
+}
+
 /// <summary>A list has no value twice.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class UniqueAttribute : Attribute
@@ -377,6 +385,7 @@ internal sealed class Setting
     internal bool Restart { get; init; }
     internal bool FileRelative { get; init; }
     internal bool Counted { get; init; }
+    internal bool Command { get; init; }
     internal bool Argument { get; init; }
     internal string[] Aliases { get; init; } = [];
     internal string? Description { get; init; }
@@ -460,6 +469,7 @@ internal sealed class Setting
                    (Restart ? (uint)DefineFlags.Restart : 0) |
                    (FileRelative ? (uint)DefineFlags.FileRelative : 0) |
                    (Counted ? (uint)DefineFlags.Counted : 0) |
+                   (Command ? (uint)DefineFlags.Command : 0) |
                    (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
         tail->MaxLength = (nuint)MaxLength;
@@ -804,6 +814,7 @@ internal sealed class Contract
             Secret = Say<SecretAttribute>() is not null,
             FileRelative = Say<FileRelativeAttribute>() is not null,
             Counted = Say<CountedAttribute>() is not null,
+            Command = Say<CommandAttribute>() is not null,
             Argument = Say<ArgumentAttribute>() is not null,
             Aliases = All<AliasAttribute>().Select(a => a.Name).ToArray(),
             Restart = Say<RestartAttribute>() is not null,

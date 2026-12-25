@@ -161,6 +161,10 @@ cfi_builder_app_files
 cfi_builder_create_predicted
 cfi_builder_open_run
 cfi_cand_source
+cfi_command_at
+cfi_command_in
+cfi_command_never
+cfi_command_short
 cfi_doc_editor
 cfi_doc_editor_for
 cfi_doc_find

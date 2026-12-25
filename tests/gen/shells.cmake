@@ -118,6 +118,102 @@ echo "${COMPREPLY[*]}"]=])
   endif()
 endif()
 
+# A program with commands (D-296): what is offered depends on the words before.
 foreach(shell bash zsh fish powershell)
-  file(REMOVE "${WORK}/myapp.${shell}")
+  shell_run(
+    "${shell} commands"
+    0
+    "${GEN}"
+    --schema
+    "${CMAKE_CURRENT_LIST_DIR}/commands.schema.json"
+    --lang
+    "${shell}"
+    --name
+    tool
+    --out
+    "${WORK}/tool.${shell}")
+endforeach()
+
+function(shell_offers name want)
+  if(NOT shell_out STREQUAL "${want}")
+    message(FATAL_ERROR "${name}:\n${shell_out}expected:\n${want}")
+  endif()
+endfunction()
+
+if(BASH)
+  file(
+    WRITE "${WORK}/ask.bash"
+    [=[source ./tool.bash
+ask() {
+    COMP_WORDS=("$@")
+    COMP_CWORD=$(($# - 1))
+    _tool_complete
+    echo "${COMPREPLY[*]}"
+}
+ask tool ""
+ask tool serve --
+ask tool -v serve --level ""
+ask tool remote ""
+ask tool remote add --n
+]=])
+  shell_run("bash commands" 0 "${BASH}" ./ask.bash)
+  shell_offers(
+    "bash commands"
+    "--verbose serve build remote
+--verbose --port --level --root
+debug info
+--verbose add list
+--name
+")
+endif()
+
+# _arguments itself is Zsh's: what it is given is looked at.
+if(ZSH)
+  file(
+    WRITE "${WORK}/ask.zsh"
+    [=[_arguments() { print -r -- "$CURRENT ${(j:,:)words} ${#@} $@[-1]" }
+ask() {
+    local -a words
+    local CURRENT
+    words=("$@")
+    CURRENT=$#
+    source ./tool.zsh
+}
+ask tool ""
+ask tool -v serve --level=
+ask tool remote ""
+ask tool remote add x --n
+]=])
+  shell_run("zsh commands" 0 "${ZSH}" -f ./ask.zsh)
+  shell_offers(
+    "zsh commands"
+    "2 tool, 2 1:command:(serve build remote)
+3 tool,-v,--level= 5 *:file:_files
+2 tool, 2 1:command:(add list)
+3 tool,x,--n 3 *:file:_files
+")
+endif()
+
+if(FISH)
+  file(
+    WRITE "${WORK}/ask.fish"
+    [=[source ./tool.fish
+for line in "tool serve --" "tool serve --level " "tool remote " "tool remote add --n"
+    string join -- " " (complete -C $line | string replace -r "\t.*" "" | sort)
+end
+true # string join of one word is 1
+]=])
+  shell_run("fish commands" 0 "${FISH}" --no-config ./ask.fish)
+  shell_offers(
+    "fish commands"
+    "--level --port --root --verbose
+debug info
+add list
+--name
+")
+endif()
+
+foreach(shell bash zsh fish powershell)
+  file(REMOVE "${WORK}/myapp.${shell}" "${WORK}/tool.${shell}"
+       "${WORK}/ask.${shell}")
 endforeach()

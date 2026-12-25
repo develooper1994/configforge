@@ -491,6 +491,13 @@ static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': CF_COUNTED is for one int without a unit", d->key);
     }
+    if (((d->flags & (unsigned)CF_COMMAND) != 0u) &&
+        ((d->type != CF_TYPE_TEXT) || (d->list_mode != CF_LIST_NONE) ||
+         (d->allowed == NULL) || cfi_member_key(d->key))) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_COMMAND is for one text with allowed values",
+                            d->key);
+    }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "length bounds are inverted");
@@ -850,6 +857,10 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                             "no room for the list of a table's member");
     }
+    if (((d->flags & (unsigned)CF_COMMAND) != 0u) &&
+        !cfi_defset_command(ds, key, err)) {
+        return CF_FALSE;
+    }
     if (ds->index != NULL) {
         index_put(ds->index, ds->index_cap, ds->defs, ds->count);
     }
@@ -873,8 +884,21 @@ static size_t defset_own(const cf_defset* ds, const char* key) {
     return i;
 }
 
-/* The key that has the alias, or NULL. */
-static const char* defset_aliased(const cf_defset* ds, const char* alias) {
+/* Whether two keys may be of two commands: they part before the last segment of each.
+   Which keys name commands is only known when all are defined. */
+static cf_bool defset_may_part(const char* a, const char* b) {
+    const char* p = a;
+    const char* q = b;
+
+    while ((*p == *q) && (*p != '\0')) {
+        ++p;
+        ++q;
+    }
+    return ((strchr(p, '.') != NULL) && (strchr(q, '.') != NULL)) ? CF_TRUE : CF_FALSE;
+}
+
+/* The key that has the alias where `mine` can have it too, or NULL. */
+static const char* defset_aliased(cf_defset* ds, const char* alias, const char* mine) {
     const char* key = NULL;
     size_t      i;
     size_t      j;
@@ -883,7 +907,11 @@ static const char* defset_aliased(const cf_defset* ds, const char* alias) {
         const char* const* names = ds->defs[i].aliases;
 
         for (j = 0u; (names != NULL) && (names[j] != NULL); ++j) {
-            if (strcmp(names[j], alias) == 0) {
+            if (strcmp(names[j], alias) != 0) {
+                /* another name */
+            } else if (defset_may_part(ds->defs[i].key, mine)) {
+                ds->shared = CF_TRUE;
+            } else {
                 key = ds->defs[i].key;
             }
         }
@@ -912,7 +940,7 @@ cf_bool cfi_defset_alias(cf_defset* ds, const char* key, const char* alias,
                             "and has no '='",
                             key);
     }
-    other = defset_aliased(ds, alias);
+    other = defset_aliased(ds, alias, key);
     if (other != NULL) {
         return cf_error_set(err, CF_E_DEFINITION, key, NULL,
                             "the option '%s' gives '%s', and cannot give '%s' too",
@@ -943,6 +971,7 @@ cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn,
     const size_t at     = defset_own(ds, key);
     cf_bool      copied = CF_TRUE;
     cf_bool      twice  = CF_FALSE;
+    cf_bool      behind = CF_FALSE;
     cf_argument* a;
     cf_argument* before = NULL;
     cf_argument* p;
@@ -960,12 +989,29 @@ cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn,
     if ((a == NULL) || !copied) {
         return cf_error_set(err, CF_E_MEMORY, key, NULL, "no room for an argument");
     }
+    a->rest = (ds->defs[at].list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
+    a->turn = turn;
+    if (turn == 0u) {
+        for (p = ds->arguments; p != NULL; p = p->next) {
+            a->turn = p->turn;
+        }
+        ++a->turn;
+    }
     for (p = ds->arguments; p != NULL; p = p->next) {
-        if ((turn == 0u) || (p->turn < turn)) {
+        const cf_bool same = (strcmp(p->key, key) == 0) ? CF_TRUE : CF_FALSE;
+
+        if (p->turn <= a->turn) {
             before = p;
         }
-        if ((p->turn == turn) || (strcmp(p->key, key) == 0)) {
-            twice = CF_TRUE;
+        if (same || (p->turn == a->turn) || ((p->turn < a->turn) ? p->rest : a->rest)) {
+            /* they cannot be together, unless two commands have them */
+            if (!same && defset_may_part(p->key, key)) {
+                ds->shared = CF_TRUE;
+            } else if (same || (p->turn == a->turn)) {
+                twice = CF_TRUE;
+            } else {
+                behind = CF_TRUE;
+            }
         }
     }
     if (twice != CF_FALSE) {
@@ -974,18 +1020,13 @@ cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn,
                             "argument",
                             key);
     }
-    a->turn = turn;
-    if (turn == 0u) {
-        a->turn = (before != NULL) ? (before->turn + 1u) : 1u;
-    }
-    a->rest = (ds->defs[at].list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
-    a->next = (before != NULL) ? before->next : ds->arguments;
-    if (((before != NULL) && before->rest) || (a->rest && (a->next != NULL))) {
+    if (behind != CF_FALSE) {
         return cf_error_set(err, CF_E_DEFINITION, key, NULL,
                             "'%s': an argument is behind a list, which takes all that "
                             "are left",
                             key);
     }
+    a->next = (before != NULL) ? before->next : ds->arguments;
     if (before != NULL) {
         before->next = a;
     } else {

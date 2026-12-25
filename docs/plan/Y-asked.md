@@ -203,3 +203,23 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_command`, `unit.test_lex`, `unit.test_wrapper_load_cxx17`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a program that names no argument and no counted key reads its command line otherwise than before, except for letters in one word.
 * **docs**: `docs/decisions/D-295.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-75"></a>
+## Y-75 - Commands, each with its keys
+
+* **id**: Y-75
+* **goal**: `tool serve --port 80` and `tool build --release` in one contract, where each command has its options, arguments and required keys.
+* **why**: a program with commands takes `argv[1]` off by hand and builds one configuration for each, so its file, usage and completions know nothing of the others. clap and pydantic-settings have it.
+* **needs**: Y-74
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-296: the command is a key with allowed values, and the table of each name has its keys.
+* **files**: `lib/config/src/core/command.c`, `lib/config/src/sources/cli.c`, `lib/config/src/core/define.c`, `lib/config/src/core/validate.c`, `lib/config/src/core/relation.c`, `lib/config/src/diag/usage.c`, `tools/gen/`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: a short and a whole name, one letter in two commands, required keys, rules, a file, a command of a command, what a definition may not be, a schema and back.
+  2. The scope in one file; the lexer, the checks and the usage ask it. Then the completions, the man page and each language.
+* **accept**: `unit.test_subcommand`, `unit.test_command`, `gen.shells`, the bindings' tests, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a load without commands takes more than 1% more instructions.
+* **docs**: `docs/decisions/D-296.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

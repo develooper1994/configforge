@@ -69,6 +69,9 @@ class flag:
     """A relative path in a file is relative to that file."""
     COUNTED = 1 << 7
     """Each time an int's option stands on the command line adds one: -vvv is 3."""
+    COMMAND = 1 << 8
+    """A text with allowed values: the program's command, the first argument without a
+    dash. The table of its name has its keys."""
 
 
 OPTIONAL = 1 << 16

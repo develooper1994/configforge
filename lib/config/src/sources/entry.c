@@ -595,7 +595,10 @@ static size_t cli_key(const cli_reading* r, const char* raw, size_t n, cf_bool h
     if ((n > 3u) && (memcmp(raw, "no-", 3) == 0) &&
         ((klen == 0u) ||
          (!had_eq && (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN)))) {
-        blen = cf_keymap_to_key(r->map, raw + 3, n - 3u, base, sizeof base);
+        blen = cli_alias(r->spec, raw + 3, n - 3u, base, sizeof base);
+        if (blen == 0u) {
+            blen = cf_keymap_to_key(r->map, raw + 3, n - 3u, base, sizeof base);
+        }
     }
     if ((blen != 0u) && (cli_classify(r->spec, base, blen) == CF_CLI_FLAG)) {
         (void)memcpy(key, base, blen + 1u);
@@ -636,10 +639,9 @@ cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
 }
 
 cf_bool cfi_lex_cli(int argc, char* const* argv, const cf_keymap* map,
-                    const cf_cli_spec* spec, const cfi_cli_arguments* arguments,
+                    const cf_cli_spec* spec, cfi_cli_arguments* arguments,
                     const cf_entry_sink* out, cf_error* err) {
     cli_reading r;
-    size_t      turn    = 0u;
     cf_bool     options = CF_TRUE; /* no "--" yet */
     cf_bool     ok      = CF_TRUE;
 
@@ -666,10 +668,12 @@ cf_bool cfi_lex_cli(int argc, char* const* argv, const cf_keymap* map,
             if (arguments == NULL) {
                 continue; /* the program's own, not configuration */
             }
-            ++turn;
-            klen = arguments->key(arguments->ctx, turn, key, sizeof key);
+            klen = arguments->key(arguments->ctx, a, !options, key, sizeof key);
             ok   = (klen != 0u) ? cli_put(&r, key, klen, a)
                                 : cli_refuse(&r, "", 0u, "is one argument too many");
+            if (arguments->done != CF_FALSE) {
+                break;
+            }
         } else if ((a[1] == '-') && (a[2] == '\0')) {
             options = CF_FALSE; /* "--" ends option parsing */
         } else if ((a[1] != '-') && cli_is_bundle(&r, &a[1])) {

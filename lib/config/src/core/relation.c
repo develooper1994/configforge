@@ -429,7 +429,9 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
     const cf_rel* r;
     relation_view view;
     cf_bool       ok = CF_TRUE;
+    char          scope[CF_KEY_MAX];
 
+    cfi_command_scope(ds, ks, scope, sizeof scope);
     view.ks    = ks;
     view.ds    = ds;
     view.names = names;
@@ -439,6 +441,10 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
 
         if (relation_failed(&view, r) != CF_FALSE) {
             continue; /* a key of it has an error of its own */
+        }
+        if ((r->kind != CF_REL_AT_LEAST) && (r->kind != CF_REL_MATCHES) &&
+            (cfi_command_in(ds, scope, r->key) != CFI_COMMAND_IN)) {
+            continue; /* what another command needs is not asked for (D-296) */
         }
         switch (r->kind) {
         case CF_REL_REQUIRES:

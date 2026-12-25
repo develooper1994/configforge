@@ -826,6 +826,9 @@ static void schema_command(const schema_ctx* s, const cf_def* d) {
     if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
         cf_sink_puts(s->out, ", \"x-counted\": true");
     }
+    if ((d->flags & (unsigned)CF_COMMAND) != 0u) {
+        cf_sink_puts(s->out, ", \"x-command\": true");
+    }
     while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
         a = a->next;
     }

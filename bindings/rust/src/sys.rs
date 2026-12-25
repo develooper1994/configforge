@@ -44,6 +44,7 @@ pub const CF_RESTART: u32 = 1 << 4;
 pub const CF_UNIQUE: u32 = 1 << 5;
 pub const CF_FILE_RELATIVE: u32 = 1 << 6;
 pub const CF_COUNTED: u32 = 1 << 7;
+pub const CF_COMMAND: u32 = 1 << 8;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;

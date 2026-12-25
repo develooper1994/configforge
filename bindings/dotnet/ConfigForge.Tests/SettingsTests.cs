@@ -364,6 +364,33 @@ public class SettingsTests
         _ = Assert.Throws<ConfigForgeException>(() => Run());
     }
 
+    private enum Verb
+    {
+        Serve,
+        Build,
+    }
+
+    private sealed record Tool([Command] Verb Command, bool Verbose = false);
+
+    private sealed record Serve([Argument] string Root, [Alias("p")] int Port = 80);
+
+    private sealed record Build([Alias("p")] string Path = "out");
+
+    [Fact]
+    public void CommandsHaveTheirKeys()
+    {
+        Config Run(params string[] args) =>
+            new Builder().Define<Tool>().Define<Serve>("serve").Define<Build>("build")
+                .Cli("cli", Rank.Cli, ["prog", .. args]).Create();
+        using Config one = Run("serve", "-p", "81", "www");
+        Assert.Equal(Verb.Serve, one.Read<Tool>().Command);
+        Assert.Equal(new Serve("www", 81), one.Read<Serve>("serve"));
+        using Config two = Run("build", "--path=x", "--verbose");
+        Assert.True(two.Read<Tool>().Verbose);
+        Assert.Equal(new Build("x"), two.Read<Build>("build"));
+        _ = Assert.Throws<ConfigForgeException>(() => Run("serve"));
+    }
+
     private sealed record Places([FileRelative] string Data, [FileRelative] string None = "here");
 
     [Fact]

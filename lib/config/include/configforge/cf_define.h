@@ -51,10 +51,17 @@ enum {
        --no-verbose 0 (2.9, D-295). Any other source gives the number. */
     CF_COUNTED = 1u << 7,
 
+    /* Of a text with `allowed`: the program's commands (2.9, D-296). The first argument
+       without a dash is the command, and the table of its name has its keys: after
+       `tool serve`, --port is serve.port. What belongs to another command is not
+       required, and its short names are not known. The key is at the root, or in a
+       command's table, which then has commands of its own: `tool remote add`. */
+    CF_COMMAND = 1u << 8,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
-                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED
+                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED | CF_COMMAND
 };
 
 typedef enum cf_on_invalid {
@@ -324,6 +331,13 @@ typedef struct cf_env_name {
     size_t              turn;
 } cf_env_name;
 
+/* A key that names the command, and the length of its table with the dot (D-296). */
+typedef struct cf_command {
+    struct cf_command* next;
+    const char*        key;
+    size_t             table;
+} cf_command;
+
 /* A key that an argument without a dash gives (D-295): `turn` is which one, from 1. */
 typedef struct cf_argument {
     struct cf_argument* next;
@@ -391,6 +405,8 @@ typedef struct cf_defset {
     cf_env_name* env_names; /* in the order they were added, or NULL */
     cf_env_name* last_env_name;
     cf_argument* arguments; /* by their turn, or NULL */
+    cf_command*  commands;  /* the CF_COMMAND keys in their order, or NULL */
+    cf_bool      shared;    /* two keys may be of two commands: ask at create */
     size_t       env_turns; /* the most that one key has */
 } cf_defset;
 
@@ -752,8 +768,37 @@ cf_bool            cfi_text_format_holds(cf_text_format f, const char* p, size_t
 cf_bool cfi_defset_alias(cf_defset* ds, const char* key, const char* alias,
                          cf_error* err);
 cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn, cf_error* err);
-cf_bool cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
-                            cf_error* err);
+
+/* ---- commands (command.c, D-296) ---- */
+
+/* Where a key is for a scope, "" or "serve." or "remote.add.". */
+typedef enum cfi_command_place {
+    CFI_COMMAND_IN = 0, /* one of its keys                              */
+    CFI_COMMAND_BELOW,  /* in the table of a command yet to be given    */
+    CFI_COMMAND_APART   /* in the table of a command that was not given */
+} cfi_command_place;
+
+/* A definition with CF_COMMAND is one, and what all of them together may be, which is
+   known when every key is defined. */
+cf_bool cfi_defset_command(cf_defset* ds, const char* key, cf_error* err);
+cf_bool cfi_commands_check(const cf_defset* ds, cf_error* err);
+
+/* The key that names the command in scope[0, n), or NULL; whether a name is one of its
+   commands; and the scope that the values have. */
+CF_API const cf_def* cfi_command_at(const cf_defset* ds, const char* scope, size_t n);
+cf_bool              cfi_command_is(const cf_def* d, const char* name, size_t n);
+void cfi_command_scope(const cf_defset* ds, const struct cf_keyspace* ks, char* scope,
+                       size_t cap);
+
+CF_API cfi_command_place cfi_command_in(const cf_defset* ds, const char* scope,
+                                        const char* key);
+/* Whether the keys are of two commands of which one is given; and a key as it is typed
+   in a scope. */
+CF_API cf_bool     cfi_command_never(const cf_defset* ds, const char* a, const char* b);
+CF_API const char* cfi_command_short(const cf_defset* ds, const char* scope,
+                                     const char* key);
+cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
+                                       cf_error* err);
 const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);
 /* The next name of `key` after `from`, the first for NULL; or NULL. */
 CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,

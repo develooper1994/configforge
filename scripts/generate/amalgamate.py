@@ -91,6 +91,7 @@ SOURCES = [
     "config/src/core/errors.c",
     "config/src/core/members.c",
     "config/src/core/relation.c",
+    "config/src/core/command.c",
     "config/src/core/textformat.c",
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/window.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_emit.c",

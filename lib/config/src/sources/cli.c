@@ -24,9 +24,17 @@
 /* The spec is built from the definition set when there is one. Without
    it the lexer gets NULL and falls back to the two forms that need no
    knowledge - the same shape as the environment's two spellings. */
+typedef struct cli_scope {
+    const cf_defset*  defs;
+    size_t            turn;              /* the arguments taken */
+    size_t            n;                 /* the length of the scope */
+    char              under[CF_KEY_MAX]; /* the scope (D-296) */
+    cfi_cli_arguments arguments;
+} cli_scope;
+
 static cf_cli_kind cli_kind_of(const void* ctx, const char* key, size_t klen) {
-    const cf_defset* ds = (const cf_defset*)ctx;
-    const cf_def*    d  = cf_defset_find(ds, key, klen);
+    const cli_scope* in = (const cli_scope*)ctx;
+    const cf_def*    d  = cf_defset_find(in->defs, key, klen);
 
     if (d == NULL) {
         return CF_CLI_UNKNOWN;
@@ -37,15 +45,37 @@ static cf_cli_kind cli_kind_of(const void* ctx, const char* key, size_t klen) {
                : CF_CLI_VALUE;
 }
 
+/* The key that `raw` is the name of in the scope, or in one around it: --port after
+   `serve` is serve.port. At the root it is its own name, and nothing is found. */
+static size_t cli_scoped(const cli_scope* in, const char* raw, size_t rawlen, char* out,
+                         size_t cap) {
+    size_t n = in->n;
+
+    while ((n != 0u) && ((n + rawlen) < cap)) {
+        (void)memcpy(out, in->under, n);
+        (void)memcpy(&out[n], raw, rawlen);
+        out[n + rawlen] = '\0';
+        if (cf_defset_find(in->defs, out, n + rawlen) != NULL) {
+            return n + rawlen;
+        }
+        do {
+            --n;
+        } while ((n != 0u) && (in->under[n - 1u] != '.'));
+    }
+    return 0u;
+}
+
 static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char* out,
                            size_t cap) {
-    const cf_defset* ds = (const cf_defset*)ctx;
+    const cli_scope* in = (const cli_scope*)ctx;
+    const cf_defset* ds = in->defs;
     size_t           i;
     size_t           j;
 
     for (i = 0; i < cf_defset_count(ds); ++i) {
         const cf_def* d = cf_defset_at(ds, i);
-        if ((d == NULL) || (d->aliases == NULL)) {
+        if ((d == NULL) || (d->aliases == NULL) ||
+            (cfi_command_in(ds, in->under, d->key) != CFI_COMMAND_IN)) {
             continue;
         }
         for (j = 0; d->aliases[j] != NULL; ++j) {
@@ -61,28 +91,46 @@ static size_t cli_alias_of(const void* ctx, const char* raw, size_t rawlen, char
             return n;
         }
     }
-    return 0;
+    return cli_scoped(in, raw, rawlen, out, cap);
 }
 
-/* The key of an argument (D-295): its own turn's, or the list's before it. */
-static size_t cli_argument_of(const void* ctx, size_t turn, char* out, size_t cap) {
-    const cf_argument* a     = (const cf_argument*)ctx;
-    const cf_argument* found = NULL;
-    size_t             left  = turn;
-    size_t             n     = 0u;
+/* The key of an argument: the command that is still to be named, else its own turn's
+   (D-295), or the list's before it. */
+static size_t cli_argument_of(void* ctx, const char* text, cf_bool last, char* out,
+                              size_t cap) {
+    cli_scope*         in = (cli_scope*)ctx;
+    const cf_argument* a  = in->defs->arguments;
+    const cf_def*      d =
+        (last == CF_FALSE) ? cfi_command_at(in->defs, in->under, in->n) : NULL;
+    const char* key = NULL;
+    size_t      n   = strlen(text);
 
-    for (; (a != NULL) && (found == NULL); a = a->next) {
-        --left;
-        found = ((left == 0u) || a->rest) ? a : NULL;
-    }
-    if (found != NULL) {
-        n = strlen(found->key);
-        if (n < cap) {
-            (void)memcpy(out, found->key, n + 1u);
+    if (d != NULL) {
+        key = d->key;
+        if (cfi_command_is(d, text, n) && ((in->n + n + 2u) <= sizeof in->under)) {
+            (void)memcpy(&in->under[in->n], text, n);
+            in->n += n;
+            in->under[in->n] = '.';
+            ++in->n;
+            in->under[in->n] = '\0';
         } else {
-            n = 0u;
+            in->arguments.done = CF_TRUE; /* refused as any value that is not allowed */
+        }
+    } else {
+        size_t left = ++in->turn;
+
+        for (; (a != NULL) && (key == NULL); a = a->next) {
+            if (cfi_command_in(in->defs, in->under, a->key) == CFI_COMMAND_IN) {
+                --left;
+                key = ((left == 0u) || a->rest) ? a->key : NULL;
+            }
         }
     }
+    n = (key != NULL) ? strlen(key) : 0u;
+    if ((n == 0u) || (n >= cap)) {
+        return 0u;
+    }
+    (void)memcpy(out, key, n + 1u);
     return n;
 }
 
@@ -157,22 +205,29 @@ static cf_bool cli_counts_any(const cf_defset* ds) {
 }
 
 static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
-    const cf_defset*         ds = (const cf_defset*)s->ref;
-    cf_listsink              out;
-    cf_keymap                map;
-    cf_cli_spec              built;
-    const cf_cli_spec*       spec = NULL;
-    cf_error                 err  = CF_ERROR_INIT;
-    const cf_entry_sink*     to;
-    const cfi_cli_arguments* arguments = NULL;
-    cfi_cli_arguments        given;
-    cli_counts               counts;
+    const cf_defset*     ds = (const cf_defset*)s->ref;
+    cf_listsink          out;
+    cf_keymap            map;
+    cf_cli_spec          built;
+    const cf_cli_spec*   spec = NULL;
+    cf_error             err  = CF_ERROR_INIT;
+    const cf_entry_sink* to;
+    cfi_cli_arguments*   arguments = NULL;
+    cli_scope            in;
+    cli_counts           counts;
 
     if (ds != NULL) {
-        built.classify = cli_kind_of;
-        built.alias    = cli_alias_of;
-        built.ctx      = ds;
-        spec           = &built;
+        in.defs           = ds;
+        in.turn           = 0u;
+        in.n              = 0u;
+        in.under[0]       = '\0';
+        in.arguments.key  = cli_argument_of;
+        in.arguments.ctx  = &in;
+        in.arguments.done = CF_FALSE;
+        built.classify    = cli_kind_of;
+        built.alias       = cli_alias_of;
+        built.ctx         = &in;
+        spec              = &built;
     }
 
     if (!cf_listsink_init(&out, ks, s->rank, ds, CF_TRUE)) {
@@ -180,10 +235,8 @@ static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
     }
     to = cf_listsink_of(&out);
     if (ds != NULL) {
-        if (ds->arguments != NULL) {
-            given.key = cli_argument_of;
-            given.ctx = ds->arguments;
-            arguments = &given;
+        if ((ds->arguments != NULL) || (ds->commands != NULL)) {
+            arguments = &in.arguments;
         }
         if (cli_counts_any(ds)) {
             counts.sink.text  = cli_counts_text;

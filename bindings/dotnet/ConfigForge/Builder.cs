@@ -51,6 +51,10 @@ public enum DefineFlags : uint
     /// <summary>Each time an int's option stands on the command line adds one:
     /// <c>-vvv</c> is 3.</summary>
     Counted = 1u << 7,
+
+    /// <summary>A text with allowed values: the program's command, the first argument
+    /// without a dash. The table of its name has its keys.</summary>
+    Command = 1u << 8,
 }
 
 /// <summary>A file source's flags.</summary>

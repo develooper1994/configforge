@@ -75,7 +75,7 @@ static void put_key(cf_sink* out, const char* key) {
     }
 }
 
-static void put_flags(cf_sink* out, const cf_def* d) {
+static void put_flags(cf_sink* out, const cf_def* d, const char* typed) {
     size_t i;
 
     cf_sink_puts(out, "  ");
@@ -85,7 +85,7 @@ static void put_flags(cf_sink* out, const cf_def* d) {
         cf_sink_puts(out, ", ");
     }
     cf_sink_puts(out, "--");
-    put_key(out, d->key);
+    put_key(out, typed);
     if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
         cf_sink_puts(out, "[=<int>]");
     } else if (d->type != CF_TYPE_BOOL) {
@@ -110,19 +110,37 @@ static void put_flags(cf_sink* out, const cf_def* d) {
     cf_sink_putc(out, '\n');
 }
 
-/* The arguments of the first line: " <from> [<to>] [<files>...]" (D-295). */
-static void put_arguments(cf_sink* out, const cf_defset* ds) {
+/* The first line behind the program: " serve [options] <from> [<to>] [<files>...]"
+   (D-295, D-296). */
+static void put_arguments(cf_sink* out, const cf_defset* ds, const char* scope) {
+    const cf_def*      next = cfi_command_at(ds, scope, strlen(scope));
     const cf_argument* a;
+    const char*        p;
+    size_t             i;
 
+    for (p = scope; *p != '\0'; p += i + 1u) { /* each name has its dot */
+        i = strcspn(p, ".");
+        cf_sink_fmt(out, " %S", p, i);
+    }
+    cf_sink_puts(out, " [options]");
+    if (next != NULL) {
+        for (i = 0; next->allowed[i] != NULL; ++i) {
+            cf_sink_puts(out, (i == 0u) ? " <" : "|");
+            cf_sink_puts(out, next->allowed[i]);
+        }
+        cf_sink_puts(out, "> ...");
+    }
     for (a = ds->arguments; a != NULL; a = a->next) {
         const cf_def* d = cf_defset_find(ds, a->key, strlen(a->key));
         const cf_bool must =
             ((d != NULL) && ((d->flags & CF_REQUIRED) != 0u)) ? CF_TRUE : CF_FALSE;
 
-        cf_sink_puts(out, must ? " <" : " [<");
-        cf_sink_puts(out, a->key);
-        cf_sink_puts(out, a->rest ? ">..." : ">");
-        cf_sink_puts(out, must ? "" : "]");
+        if (cfi_command_in(ds, scope, a->key) == CFI_COMMAND_IN) {
+            cf_sink_puts(out, must ? " <" : " [<");
+            cf_sink_puts(out, cfi_command_short(ds, scope, a->key));
+            cf_sink_puts(out, a->rest ? ">..." : ">");
+            cf_sink_puts(out, must ? "" : "]");
+        }
     }
 }
 
@@ -132,8 +150,8 @@ static void put_argument(usage_items* u, const cf_defset* ds, const cf_def* d) {
     cf_i64             n = 1;
 
     while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
+        n += cfi_command_never(ds, a->key, d->key) ? 0 : 1;
         a = a->next;
-        ++n;
     }
     if (a != NULL) {
         cf_value turn;
@@ -205,6 +223,9 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
     if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
         item(&u, "counted");
     }
+    if ((d->flags & (unsigned)CF_COMMAND) != 0u) {
+        item(&u, "the command");
+    }
     put_argument(&u, ds, d);
     if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
         item(&u, "in a file, relative to it");
@@ -239,6 +260,7 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     const cf_defset* ds;
     cf_keymap        map;
     cf_sink          out;
+    char             scope[CF_KEY_MAX];
     size_t           i;
     size_t           n;
 
@@ -254,10 +276,8 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     cf_sink_init(&out, buf, cap);
     cf_sink_puts(&out, "Usage: ");
     cf_sink_puts(&out, (program != NULL) ? program : "program");
-    cf_sink_puts(&out, " [options]");
-    if (ds != NULL) {
-        put_arguments(&out, ds);
-    }
+    cfi_command_scope(ds, cf_keys(c), scope, sizeof scope);
+    put_arguments(&out, ds, scope);
     cf_sink_puts(&out, "\n");
     if (n > 0u) {
         cf_sink_puts(&out, "\nOptions:\n");
@@ -268,7 +288,12 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
 
-        put_flags(&out, d);
+        if ((cfi_command_in(ds, scope, d->key) == CFI_COMMAND_APART) ||
+            (((d->flags & (unsigned)CF_COMMAND) != 0u) &&
+             (cfi_command_at(ds, scope, strlen(scope)) != d))) {
+            continue; /* of another command, or the choice that is made */
+        }
+        put_flags(&out, d, cfi_command_short(ds, scope, d->key));
         put_description(&out, d->description);
         put_details(&out, ds, d, (env_prefix != NULL) ? &map : NULL);
     }

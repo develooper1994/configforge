@@ -590,6 +590,50 @@ static void test_command_line() {
     check(!b2.create(), "an option that is none, and an argument too many");
 }
 
+enum class Verb { serve, build };
+CF_ENUM(Verb, (serve), (build))
+
+struct Tool {
+    Verb command;
+    bool verbose;
+};
+CF_FIELDS(Tool, (command, cf::command), (verbose, false))
+
+struct Serve {
+    std::string root;
+    int         port;
+};
+CF_FIELDS(Serve, (root, cf::argument), (port, 80, cf::alias("p")))
+
+struct Build {
+    std::string path;
+};
+CF_FIELDS(Build, (path, "out", cf::alias("p")))
+
+static void test_commands() {
+    static char               line[5][8] = {"prog", "serve", "-p", "81", "www"};
+    char*                     argv[5];
+    cf::Error                 err;
+    cf::Builder               b;
+    const cf::Contract<Tool>  tool;
+    const cf::Contract<Serve> serve("serve");
+    const cf::Contract<Build> build("build");
+    Tool                      t;
+    Serve                     s;
+
+    for (int i = 0; i < 5; ++i) {
+        argv[i] = line[i];
+    }
+    b.define(tool).define(serve).define(build).cli("cli", CF_RANK_CLI, 5, argv);
+    const cf::Config c = b.create();
+    check(c && tool.read(c, t, err) && t.command == Verb::serve &&
+              serve.read(c, s, err) && s.port == 81 && s.root == "www",
+          "a command and its struct");
+    cf::Builder b2;
+    b2.define(tool).define(serve).define(build).cli("cli", CF_RANK_CLI, 2, argv);
+    check(!b2.create(), "its argument is required");
+}
+
 struct Formats {
     std::string              url;
     std::vector<std::string> peers;
@@ -663,6 +707,7 @@ int main() {
     test_formats();
     test_variables();
     test_command_line();
+    test_commands();
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {

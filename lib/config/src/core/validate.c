@@ -1680,6 +1680,17 @@ static cf_bool named_count(const cf_defset* ds, const cf_entry* e) {
     return ok;
 }
 
+/* Whether a key belongs to a command that was not given (D-296). */
+static cf_bool elsewhere(const cf_keyspace* ks, const cf_defset* ds, const char* key) {
+    char scope[CF_KEY_MAX];
+
+    if (ds->commands == NULL) {
+        return CF_FALSE;
+    }
+    cfi_command_scope(ds, ks, scope, sizeof scope);
+    return (cfi_command_in(ds, scope, key) != CFI_COMMAND_IN) ? CF_TRUE : CF_FALSE;
+}
+
 static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
                           cf_unknown_policy unknown, cf_apply_report* report,
                           cf_error* err, cf_bool predicted) {
@@ -1919,7 +1930,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
         if ((e == NULL) || (e->selected == NULL)) {
             if (((d->flags & CF_REQUIRED) != 0u) && !predicted && !ds->open_run &&
-                !cfi_entry_failed(e)) {
+                !cfi_entry_failed(e) && !elsewhere(ks, ds, d->key)) {
                 (void)cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
                                    "'%s' is required and has no value", d->key);
                 if (!cfi_errors_keep(errors, err)) {

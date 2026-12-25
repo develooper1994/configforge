@@ -103,6 +103,11 @@ class Counted:
     adds one, so ``-vvv`` is 3."""
 
 
+class Command:
+    """``Annotated[Literal["serve", "build"], Command]``: the program's command, the
+    first argument without a dash; ``serve.port`` is ``--port`` behind ``serve``."""
+
+
 class FileRelative:
     """``Annotated[str, FileRelative]``: a path. A relative one in a file is relative to
     that file, and is read with the file's directory in front."""
@@ -275,8 +280,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
         for e in extras:
-            if e in (Secret, Unique, FileRelative, Counted, Argument) or isinstance(
-                    e, (Secret, Unique, FileRelative, Counted, Argument, Alias, Check, Range,
+            if e in (Secret, Unique, FileRelative, Counted, Command, Argument) or isinstance(
+                    e, (Secret, Unique, FileRelative, Counted, Command, Argument, Alias, Check, Range,
                         Format, Step)):
                 raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
         if spec and (spec.flags or spec.range is not None):
@@ -327,8 +332,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                     out.doc = e.text
                 elif isinstance(e, Range):
                     out.min, out.max = e.min, e.max
-                elif e in (Secret, Unique, FileRelative, Counted, Argument) or isinstance(
-                        e, (Secret, Unique, FileRelative, Counted, Argument, Alias, Check,
+                elif e in (Secret, Unique, FileRelative, Counted, Command, Argument) or isinstance(
+                        e, (Secret, Unique, FileRelative, Counted, Command, Argument, Alias, Check,
                             Format, Step)):
                     raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
                                     "the dataclass's fields have")
@@ -384,6 +389,10 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             if out.kind is not int or out.is_list or out.unit:
                 raise TypeError(f"{where}: Counted is for an int")
             out.flags |= flag.COUNTED
+        elif e is Command or isinstance(e, Command):
+            if not out.allowed or out.is_list:
+                raise TypeError(f"{where}: Command is for one of some texts")
+            out.flags |= flag.COMMAND
         elif e is Argument or isinstance(e, Argument):
             out.argument = True
         elif isinstance(e, Alias):

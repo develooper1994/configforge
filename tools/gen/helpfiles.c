@@ -263,24 +263,67 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
     }
 }
 
-/* The arguments in their order, where the program takes some (D-295). */
-static void man_synopsis(FILE* out, const cf_defset* ds, const char* name) {
+/* One line of the synopsis: the words up to a command, and the arguments of its scope
+   (D-295, D-296). */
+static void man_line(FILE* out, const cf_defset* ds, const char* name,
+                     const char* scope) {
+    const cf_def*      next = cfi_command_at(ds, scope, strlen(scope));
     const cf_argument* a;
+    const char*        p;
+    size_t             n;
 
-    fputs(".SH SYNOPSIS\n.B ", out);
+    fputs(".B ", out);
     roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
+    for (p = scope; *p != '\0'; p += n + 1) {
+        n = strcspn(p, ".");
+        fputc(' ', out);
+        roff(out, p, n, CF_FALSE, CF_FALSE);
+    }
     fputs("\n[options]", out);
+    if (next != NULL) {
+        for (n = 0; next->allowed[n] != NULL; ++n) {
+            fputs(n == 0 ? " \\fB" : "\\fR|\\fB", out);
+            roff(out, next->allowed[n], strlen(next->allowed[n]), CF_FALSE, CF_FALSE);
+        }
+        fputs("\\fR ...", out);
+    }
     for (a = ds->arguments; a != NULL; a = a->next) {
         const cf_def* d    = cf_defset_find(ds, a->key, strlen(a->key));
         const cf_bool must = d != NULL && (d->flags & CF_REQUIRED) != 0;
+        const char*   typed;
 
+        if (cfi_command_in(ds, scope, a->key) != CFI_COMMAND_IN) {
+            continue;
+        }
+        typed = cfi_command_short(ds, scope, a->key);
         fputs(must ? " \\fI" : " [\\fI", out);
-        roff(out, a->key, strlen(a->key), CF_FALSE, CF_FALSE);
+        roff(out, typed, strlen(typed), CF_FALSE, CF_FALSE);
         fputs("\\fR", out);
         fputs(a->rest ? "..." : "", out);
         fputs(must ? "" : "]", out);
     }
     fputc('\n', out);
+}
+
+static void man_synopsis(FILE* out, const cf_defset* ds, const char* name) {
+    const cf_command* c;
+    char              scope[CF_KEY_MAX];
+    size_t            i;
+
+    fputs(".SH SYNOPSIS\n", out);
+    man_line(out, ds, name, "");
+    for (c = ds->commands; c != NULL; c = c->next) {
+        const cf_def* d = cf_defset_find(ds, c->key, strlen(c->key));
+
+        for (i = 0; d != NULL && d->allowed[i] != NULL; ++i) {
+            if (c->table + strlen(d->allowed[i]) + 2 <= sizeof scope) {
+                memcpy(scope, d->key, c->table);
+                cf_fmt(scope + c->table, sizeof scope - c->table, "%s.", d->allowed[i]);
+                fputs(".br\n", out);
+                man_line(out, ds, name, scope);
+            }
+        }
+    }
 }
 
 int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix) {
@@ -295,7 +338,7 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
     fputs(" 1 \"\" \"ConfigForge\" \"User Commands\"\n.SH NAME\n", out);
     roff(out, name, strlen(name), CF_TRUE, CF_FALSE);
     fputs(" \\- a program configured with ConfigForge\n", out);
-    if (ds->arguments != NULL) {
+    if (ds->arguments != NULL || ds->commands != NULL) {
         man_synopsis(out, ds, name);
     }
     fputs(".SH OPTIONS\n", out);

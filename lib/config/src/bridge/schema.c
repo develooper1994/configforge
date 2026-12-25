@@ -506,7 +506,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
     static const char* const k_str[] = {
         "type",    "minLength",  "maxLength",       "enum",      "const",
         "default", "deprecated", "writeOnly",       "x-sources", "x-env",
-        "x-alias", "x-argument", "x-file-relative",
+        "x-alias", "x-argument", "x-file-relative", "x-command",
 #if CF_WITH_PATTERN
         "pattern",
 #endif
@@ -539,6 +539,7 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
                                         "multipleOf",
                                         "uniqueItems",
                                         "x-file-relative",
+                                        "x-command",
 #if CF_WITH_PATTERN
                                         "pattern",
 #endif
@@ -1504,6 +1505,8 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         !sw_flag(w, s, "x-file-relative", "x-file-relative is true or false",
                  CF_FILE_RELATIVE, &d.flags) ||
         !sw_flag(w, s, "x-counted", "x-counted is true or false", CF_COUNTED,
+                 &d.flags) ||
+        !sw_flag(w, s, "x-command", "x-command is true or false", CF_COMMAND,
                  &d.flags)) {
         return CF_FALSE;
     }

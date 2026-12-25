@@ -577,6 +577,41 @@ class Loading(unittest.TestCase):
         with self.assertRaisesRegex(cf.Error, "one argument too many"):
             b.cli("cli", rank.CLI, ["prog", "x", "y"]).create()
 
+    def test_commands(self):
+        @dataclasses.dataclass
+        class Tool:
+            command: Annotated[typing.Literal["serve", "build"], cf.Command]
+            verbose: bool = False
+
+        @dataclasses.dataclass
+        class Serve:
+            root: Annotated[str, cf.Argument]
+            port: Annotated[int, cf.Alias("p")] = 80
+
+        @dataclasses.dataclass
+        class Build:
+            path: Annotated[str, cf.Alias("p")] = "out"
+
+        parts = {"serve": Serve, "build": Build}
+
+        def run(*argv):
+            b = cf.define(cf.Builder(), Tool)
+            for name, part in parts.items():
+                cf.define(b, part, under=name)
+            with b.cli("cli", rank.CLI, ["prog", *argv]).create() as cfg:
+                tool = cf.read(cfg, Tool)
+                return tool, cf.read(cfg, parts[tool.command], under=tool.command)
+
+        self.assertEqual(run("serve", "-p", "81", "www"), (Tool("serve"), Serve("www", 81)))
+        self.assertEqual(run("build", "--path=x", "--verbose"), (Tool("build", True), Build("x")))
+        with self.assertRaisesRegex(cf.Error, "serve.root"):
+            run("serve")
+        with self.assertRaisesRegex(TypeError, "one of some texts"):
+            @dataclasses.dataclass
+            class Bad:
+                command: Annotated[str, cf.Command] = ""
+            cf.define(cf.Builder(), Bad)
+
     def test_a_path_relative_to_its_file(self):
         @dataclasses.dataclass
         class Paths:
