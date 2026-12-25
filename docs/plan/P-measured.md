@@ -50,7 +50,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **needs**: nothing
 * **size**: large
 * **version**: 2.9.0
-* **status**: open
+* **status**: done (7758d49d)
 * **decided**:
   * Measured by `whole_<library> --time` and by callgrind on a loop of loads, 292,278 instructions at the start against libconfig's 179,169, and by `strace -c`: 13 system calls a load, against 7.
   * After the features of its version: the maintainer wants the plan done before what makes it faster. X-29 is before it.
