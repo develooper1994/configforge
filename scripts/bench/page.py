@@ -626,10 +626,10 @@ def history_block(runs, base, outdir):
     out.append("Each library writes the document it has already read, compact, to a buffer in memory; "
                "the speed is the bytes written per second, by that library's own output (D-167).\n")
     out.extend(inexact_writes(runs))
-    out.append("The XML reader is expat with the layer's own handlers and flattening on top, so "
-               "its line is expat's plus what the layer costs: the rows below are an overhead "
-               "of the layer, not a place where it is behind.\n")
-    table("Overhead of the layer over expat", sorted(xml, key=lambda r: r[0]), "", expat=True)
+    out.append("Until 2.9 the XML reader was expat with the layer's own handlers and flattening on "
+               "top; the library reads XML itself since 2.10 (D-306), and rows of an older commit "
+               "are of the old reader.\n")
+    table("XML against expat", sorted(xml, key=lambda r: r[0]), "", expat=True)
 
     out.append("#### Each format over time\n")
     out.append("ConfigForge's line is from every push (the quick run); each other library's is "

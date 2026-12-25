@@ -82,7 +82,7 @@ CF_NODISCARD CF_API cf_bool cf_edit_unset(cf_edit* e, const char* key);
    key unset stands for all that is under it, but for what was set there: "site" unset
    and "site.blog.root" set leaves the site "blog".
    Guarantee: basic. As cf_edit_set_text. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_edit_changes(cf_edit* e, size_t from);
+CF_NODISCARD CF_API cf_bool cf_edit_changes(cf_edit* e, size_t from);
 
 /* How many keys the edit changes.
    Guarantee: nothrow. 0 for a NULL edit. */

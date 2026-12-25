@@ -35,13 +35,17 @@ cf_build_in
 cf_build_limit
 cf_build_profile
 cf_builder_abort
+cf_builder_alias
 cf_builder_app_files
+cf_builder_argument
 cf_builder_bool
 cf_builder_cli
 cf_builder_codec
 cf_builder_create
 cf_builder_credentials
+cf_builder_decoder
 cf_builder_define
+cf_builder_describe
 cf_builder_digest_fn
 cf_builder_digest_key
 cf_builder_dir
@@ -53,6 +57,7 @@ cf_builder_env_document
 cf_builder_env_name
 cf_builder_errors
 cf_builder_file
+cf_builder_file_by
 cf_builder_file_codec
 cf_builder_file_with
 cf_builder_fingerprint
@@ -67,6 +72,7 @@ cf_builder_open
 cf_builder_overrides
 cf_builder_pattern_budget
 cf_builder_preferences
+cf_builder_profiles
 cf_builder_real real
 cf_builder_registry
 cf_builder_relation
@@ -74,6 +80,7 @@ cf_builder_replay
 cf_builder_response_files
 cf_builder_schema
 cf_builder_schema_file
+cf_builder_search_up
 cf_builder_secrets
 cf_builder_sizing
 cf_builder_source
@@ -145,6 +152,7 @@ cf_dom_value
 cf_dom_write
 cf_edit_abort
 cf_edit_begin
+cf_edit_changes
 cf_edit_commit
 cf_edit_count
 cf_edit_set_bool
@@ -176,7 +184,10 @@ cf_feature_count
 cf_feed_file
 cf_feed_mem
 cf_fields_define
+cf_fields_define_under
+cf_fields_edit
 cf_fields_read
+cf_fields_read_under
 cf_file_options_init
 cf_file_replace
 cf_file_replace_deferred

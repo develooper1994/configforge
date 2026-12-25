@@ -272,10 +272,8 @@ Guarantee: basic. A refused name or format fails the builder (CF_E_POLICY),
 which cf_builder_create reports; CF_FALSE for a NULL or failed builder.
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_search_up(cf_builder* b, const char* name, int rank, const char* from, const char* const* files, const char* const* roots, unsigned           flags);
+CF_API cf_bool cf_builder_search_up(cf_builder* b, const char* name, int rank, const char* from, const char* const* files, const char* const* roots, unsigned flags);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_search_up` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L861).
 
@@ -303,10 +301,8 @@ Guarantee: basic. A refusal fails the builder, which cf_builder_create reports;
 CF_FALSE for a NULL or failed builder.
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_profiles(cf_builder* b, const char* table, const char* active);
+CF_API cf_bool cf_builder_profiles(cf_builder* b, const char* table, const char* active);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_profiles` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L785).
 
@@ -426,10 +422,8 @@ that does not reach `flags` (a member is read only where `size` reaches it).
 Guarantee: basic. the failure is held by the builder; cf_builder_create reports it.
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank, const char* key, const char* pattern, const cf_file_source_options* o);
+CF_API cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank, const char* key, const char* pattern, const cf_file_source_options* o);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_file_by` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1374).
 
@@ -790,10 +784,8 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it (nowhere to hold it for a NULL builder).
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_describe(cf_builder* b, const char* table, const char* text);
+CF_API cf_bool cf_builder_describe(cf_builder* b, const char* table, const char* text);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_describe` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1945).
 
@@ -808,10 +800,8 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it (nowhere to hold it for a NULL builder).
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_alias(cf_builder* b, const char* key, const char* name);
+CF_API cf_bool cf_builder_alias(cf_builder* b, const char* key, const char* name);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_alias` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1906).
 
@@ -824,10 +814,8 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it (nowhere to hold it for a NULL builder).
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_argument(cf_builder* b, const char* key);
+CF_API cf_bool cf_builder_argument(cf_builder* b, const char* key);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_argument` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1919).
 
@@ -1459,10 +1447,8 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it.
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_decoder(cf_builder* b, const char* name, cf_decode_fn fn, void* user, unsigned flags);
+CF_API cf_bool cf_builder_decoder(cf_builder* b, const char* name, cf_decode_fn fn, void* user, unsigned flags);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_decoder` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2338).
 
@@ -3481,10 +3467,8 @@ the defaults - supplies it again.
 Guarantee: basic. As cf_edit_set_text.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_edit_changes(cf_edit* e, size_t from);
+CF_NODISCARD CF_API cf_bool cf_edit_changes(cf_edit* e, size_t from);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_edit_changes` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L830).
 
@@ -4295,10 +4279,8 @@ Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
 with `err` naming the key and where its value was set, otherwise.
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_define_under(struct cf_builder* b, const char*        under, const cf_field*    fields, size_t count, size_t each);
+CF_API cf_bool cf_fields_define_under(struct cf_builder* b, const char* under, const cf_field* fields, size_t count, size_t each);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_fields_define_under` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L592).
 
@@ -4308,20 +4290,16 @@ CF_FIELD_ENV names is that one variable wherever the table is.
 Guarantee: basic. As cf_fields_define.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under( const struct cf_config* c, const char* under, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_fields_read_under(const struct cf_config* c, const char*             under, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_fields_read_under` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1044).
 
 Guarantee: strong. As cf_fields_read.
 
 ```c
-CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields, size_t count, size_t each, const void* in, cf_error* err);
+CF_API cf_bool cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields, size_t count, size_t each, const void* in, cf_error* err);
 ```
-
-Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_fields_edit` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1381).
 
