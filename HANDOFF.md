@@ -12,7 +12,7 @@ full run goes: a push cancels it.
 - Full CI: run 51841061545, on `20eec029`. It had not ended when this was written.
 - Green already on the commit before it (`2b1f133d`): the release rehearsal
   (run 51838780064) and EVA. The one commit after it changes three tests only,
-  for the Windows analyzer; a rehearsal on the commit that is released is still due.
+  for the Windows analyzer; the rehearsal on it is run 51841100936.
 - `diffs` of the old run had not ended; it is allowed to fail.
 
 When the run is green:
@@ -59,10 +59,9 @@ The whole suite passed before the last merge, but for `gate.format.cmake` and
 
 To do, in this order:
 
-1. The version is 2.10.0 already, with its changelog, D-306 and 2.9's
-   functions as `CF_API`. JSON's and the loader's work has no decision page:
-   D-307 is free; name whose ideas they are (Lemire and fast_float, simdjson,
-   yyjson, Vognsen).
+1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
+   and lists of records) and 2.9's functions as `CF_API`. The next free decision
+   is D-308.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks not made on the new code: minimal's 1024-byte frames for `xml_decode`
