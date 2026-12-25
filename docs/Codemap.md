@@ -316,13 +316,13 @@
 - #define CF_RANGE_TEXT_MAX 633
 - struct cf_list_projection 678-682
 - struct cfi_lists 685-690
-- enum cf_unknown_policy 735-739
-- struct cf_apply_report 741-747
-- struct cf_rank_names 764-767
-- struct cfi_names 782-787
-- struct cfi_errors 790-797
-- enum cfi_command_place 847-851
-- #define CFI_DEFAULT_RANK 907
+- enum cf_unknown_policy 738-742
+- struct cf_apply_report 744-750
+- struct cf_rank_names 767-770
+- struct cfi_names 785-790
+- struct cfi_errors 793-800
+- enum cfi_command_place 850-854
+- #define CFI_DEFAULT_RANK 910
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -460,7 +460,7 @@
 - #define CF_KS_CONV_FAIL 420
 - typedef cf_ks_convert_fn 421
 - typedef cfi_near_cmp 535
-- struct cfi_sha256 625-630
+- struct cfi_sha256 632-637
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -1414,35 +1414,35 @@
 - defset_projected 1520-1531
 - cf_defset_find 1533-1537
 - defset_near_cmp 1539-1550
-- cfi_defset_near 1552-1562
-- cf_defset_list 1564-1574
-- key_dots 1576-1584
-- cfi_defset_length 1586-1607
-- cf_defset_count 1609-1611
-- cf_defset_at 1613-1618
-- letters_of 1637-1645
-- letters_apart 1648-1657
-- edit_distance 1659-1714
-- nearest_cutoff 1718-1727
-- members_as_defined 1731-1741
-- spelt_distance 1746-1775
-- cfi_defset_secrets 1777-1798
-- cfi_defset_nearest_secret 1800-1859
-- entry_secret_as 1861-1868
-- cfi_entry_secret 1870-1875
-- cf_defset_nearest 1877-1910
-- fp_mix 1923-1934
-- cf_fingerprint_seed 1936-1938
-- cf_fingerprint_step 1942-1950
-- fp_update 1955-1961
-- fp_sha_field 1963-1978
-- cf_fp_begin 1982-1992
-- cf_fp_entry 1995-2006
-- cf_fp_text 2011-2048
-- fp_walk 2051-2079
-- cf_defset_fingerprint 2081-2086
-- cf_defset_fingerprint_text 2088-2104
-- cfi_defset_fingerprint_store 2106-2121
+- cfi_defset_near 1552-1581
+- cf_defset_list 1583-1593
+- key_dots 1595-1603
+- cfi_defset_length 1605-1626
+- cf_defset_count 1628-1630
+- cf_defset_at 1632-1637
+- letters_of 1656-1664
+- letters_apart 1667-1676
+- edit_distance 1678-1733
+- nearest_cutoff 1737-1746
+- members_as_defined 1750-1760
+- spelt_distance 1765-1794
+- cfi_defset_secrets 1796-1817
+- cfi_defset_nearest_secret 1819-1878
+- entry_secret_as 1880-1887
+- cfi_entry_secret 1889-1894
+- cf_defset_nearest 1896-1929
+- fp_mix 1942-1953
+- cf_fingerprint_seed 1955-1957
+- cf_fingerprint_step 1961-1969
+- fp_update 1974-1980
+- fp_sha_field 1982-1997
+- cf_fp_begin 2001-2011
+- cf_fp_entry 2014-2025
+- cf_fp_text 2030-2067
+- fp_walk 2070-2098
+- cf_defset_fingerprint 2100-2105
+- cf_defset_fingerprint_text 2107-2123
+- cfi_defset_fingerprint_store 2125-2140
 `lib/config/src/core/edit.c`
 - struct cf_edit 25-35
 - cf_edit_begin 37-67
@@ -1587,71 +1587,78 @@
 - cf_ks_resize 214-233
 - cf_ks_grow 236-238
 - cfi_ks_expect 244-262
-- cfi_ks_expect_lines 278-309
-- ks_pack_strings 313-348
-- cf_ks_push_as 352-441
-- cf_ks_push 443-448
-- cfi_ks_add_kept_default 450-454
-- cf_ks_add 456-459
-- cfi_ks_add_array_count 461-465
-- cf_ks_add_text 467-487
-- cfi_ks_keep_numbers 489-498
-- cfi_ks_add_number 500-520
-- cf_ks_add_authored 522-526
-- cf_ks_add_default 528-532
-- cf_ks_remember_original 534-556
-- cf_ks_rename_impl 558-634
-- cf_ks_rename 636-639
-- cf_ks_rename_with 641-645
-- cf_ks_rename_list 647-650
-- cf_ks_add_candidate 652-684
-- cf_ks_add_resolved 686-690
-- cfi_ks_add_pinned 692-696
-- cf_ks_original_key 698-725
-- ks_rec_of 729-748
-- cfi_ks_number_text 750-762
-- cfi_ks_set_number_text 764-780
-- cf_ks_replay 782-823
-- cfi_ks_map_origins 825-835
-- ks_fail 840-848
-- cf_ks_append_list 850-935
-- cf_ks_reject 937-940
-- cand_cmp 958-985
-- cfi_ks_leading 987-1003
-- cand_ordered 1005-1011
-- cand_merge 1013-1036
-- cand_buffer 1038-1040
-- cand_sort 1044-1080
-- cfi_ks_mark_order 1083-1089
-- cfi_ks_finish_order 1094-1139
-- cf_ks_candidate_count 1146-1148
-- cf_ks_resolve 1150-1252
-- cf_ks_infer_untyped 1256-1275
-- cf_ks_at_mut 1277-1282
-- cf_ks_reselect 1284-1308
-- cf_ks_is_sorted 1310-1323
-- cf_ks_lower_bound 1325-1343
-- cfi_near 1345-1374
-- ks_near_cmp 1376-1380
-- cfi_ks_near 1382-1391
-- cf_ks_find 1393-1415
-- cf_ks_get 1417-1423
-- cf_ks_count 1425-1427
-- cf_ks_at 1429-1434
-- fnv1a 1445-1457
-- ks_value_bytes 1461-1468
-- cf_ks_value_digest 1470-1476
-- cf_ks_digest_text 1480-1495
-- struct sip_state 1504-1509
-- sip_round 1511-1526
-- sip_word 1530-1541
-- cf_siphash24 1543-1577
-- ks_hex_digits 1581-1589
-- cf_ks_secret_digest_text 1591-1612
-- cfi_ks_digest_add 1614-1630
-- ks_digest 1636-1649
-- cf_ks_digest 1651-1653
-- cfi_ks_digest_except 1655-1657
+- commas_of 282-298
+- cfi_ks_expect_lines 300-338
+- ks_pack_strings 342-377
+- cf_ks_push_as 381-470
+- cf_ks_push 472-477
+- cfi_ks_add_kept_default 479-483
+- cf_ks_add 485-488
+- cfi_ks_add_array_count 490-494
+- cf_ks_add_text 496-516
+- cfi_ks_keep_numbers 518-527
+- cfi_ks_add_number 529-549
+- cf_ks_add_authored 551-555
+- cf_ks_add_default 557-561
+- cf_ks_remember_original 563-585
+- cf_ks_rename_impl 587-663
+- cf_ks_rename 665-668
+- cf_ks_rename_with 670-674
+- cf_ks_rename_list 676-679
+- cf_ks_add_candidate 681-713
+- cf_ks_add_resolved 715-719
+- cfi_ks_add_pinned 721-725
+- cf_ks_original_key 727-754
+- ks_rec_of 758-777
+- cfi_ks_number_text 779-791
+- cfi_ks_set_number_text 793-809
+- cf_ks_replay 811-852
+- cfi_ks_map_origins 854-864
+- ks_fail 869-877
+- cf_ks_append_list 879-964
+- cf_ks_reject 966-969
+- cand_cmp 987-1014
+- cfi_ks_leading 1016-1032
+- cand_ordered 1034-1040
+- cand_merge 1042-1065
+- cand_buffer 1067-1069
+- cand_sort 1073-1109
+- cfi_ks_mark_order 1112-1118
+- cfi_ks_finish_order 1123-1168
+- cf_ks_candidate_count 1175-1177
+- cf_ks_resolve 1179-1281
+- rec_of 1284-1287
+- cand_moved 1290-1293
+- entry_moved 1295-1303
+- entry_take 1306-1323
+- keys_beside 1327-1352
+- cfi_ks_take_defaults 1354-1415
+- cf_ks_infer_untyped 1419-1438
+- cf_ks_at_mut 1440-1445
+- cf_ks_reselect 1447-1471
+- cf_ks_is_sorted 1473-1486
+- cf_ks_lower_bound 1488-1506
+- cfi_near 1508-1537
+- ks_near_cmp 1539-1543
+- cfi_ks_near 1545-1554
+- cf_ks_find 1556-1578
+- cf_ks_get 1580-1586
+- cf_ks_count 1588-1590
+- cf_ks_at 1592-1597
+- fnv1a 1608-1620
+- ks_value_bytes 1624-1631
+- cf_ks_value_digest 1633-1639
+- cf_ks_digest_text 1643-1658
+- struct sip_state 1667-1672
+- sip_round 1674-1689
+- sip_word 1693-1704
+- cf_siphash24 1706-1740
+- ks_hex_digits 1744-1752
+- cf_ks_secret_digest_text 1754-1775
+- cfi_ks_digest_add 1777-1793
+- ks_digest 1799-1812
+- cf_ks_digest 1814-1816
+- cfi_ks_digest_except 1818-1820
 `lib/config/src/core/live.c`
 - cf_live_options_init 22-29
 - struct cf_live 33-96
@@ -1758,66 +1765,68 @@
 - cfi_member_pattern 142-179
 - table_of 182-187
 - cfi_member_map 190-201
-- cfi_member_find 203-232
-- cfi_member_refused 238-262
-- table_measured 265-271
-- beside_elements 276-291
-- cfi_member_clash 293-333
-- cfi_member_prefix_valid 337-346
-- map_defined 349-364
-- cfi_member_defined 366-401
-- members_from 409-424
-- member_next 428-448
-- struct member_at 452-462
-- shares 464-468
-- element_at 471-490
-- element_next 495-511
-- element_start 513-518
-- element_key 521-525
-- cfi_table_length 527-529
-- cfi_members_length 532-545
-- length_of 549-557
-- index_below 560-571
-- elements_of 575-597
-- struct empty_walk 601-607
-- empty_start 613-617
-- element_there 621-638
-- empty_next 640-661
-- empty_length 667-691
-- has_default 693-701
-- default_add 705-711
-- member_default 715-740
-- element_defaults 742-760
-- cfi_members_defaults 762-795
-- table_length 798-803
-- is_below 806-817
-- drop_others 822-841
-- name_given 846-866
-- names_own 869-893
-- cfi_members_own 900-931
-- member_missed 935-949
-- list_whole 953-969
-- named_whole 972-989
-- element_whole 993-1034
-- element_related 1037-1047
-- value_related 1051-1067
-- table_whole 1071-1106
-- table_unmeasured 1109-1122
-- cfi_members_whole 1124-1167
-- cfi_members_here 1171-1176
-- cfi_member_key_valid 1180-1184
-- cfi_member_map 1186-1191
-- cfi_member_pattern 1193-1201
-- cfi_member_find 1203-1208
-- cfi_member_refused 1210-1213
-- cfi_member_clash 1215-1219
-- cfi_member_prefix_valid 1221-1225
-- cfi_member_defined 1227-1231
-- cfi_table_length 1233-1237
-- cfi_members_length 1239-1243
-- cfi_members_defaults 1245-1250
-- cfi_members_own 1252-1256
-- cfi_members_whole 1258-1268
+- cfi_member_is 203-229
+- cfi_member_find 231-260
+- cfi_member_refused 266-290
+- table_measured 293-299
+- beside_elements 304-319
+- cfi_member_clash 321-361
+- cfi_member_prefix_valid 365-374
+- map_defined 377-392
+- cfi_member_defined 394-429
+- members_from 437-452
+- member_next 456-476
+- struct member_at 480-491
+- shares 493-497
+- element_at 500-531
+- member_entry 536-548
+- element_next 553-568
+- element_start 570-582
+- element_key 585-589
+- cfi_table_length 591-593
+- cfi_members_length 596-609
+- length_of 613-621
+- index_below 624-635
+- elements_of 639-669
+- struct empty_walk 673-679
+- empty_start 685-690
+- element_there 694-711
+- empty_next 713-735
+- empty_length 741-765
+- has_default 767-774
+- default_add 778-784
+- member_default 788-827
+- element_defaults 829-849
+- cfi_members_defaults 851-887
+- table_length 890-895
+- is_below 898-909
+- drop_others 914-933
+- name_given 938-958
+- names_own 961-986
+- cfi_members_own 993-1024
+- member_missed 1028-1042
+- list_whole 1046-1062
+- named_whole 1065-1082
+- element_whole 1086-1130
+- element_related 1133-1143
+- value_related 1147-1163
+- table_whole 1167-1202
+- table_unmeasured 1205-1218
+- cfi_members_whole 1220-1264
+- cfi_members_here 1268-1273
+- cfi_member_key_valid 1277-1281
+- cfi_member_map 1283-1288
+- cfi_member_pattern 1290-1298
+- cfi_member_find 1300-1305
+- cfi_member_refused 1307-1310
+- cfi_member_clash 1312-1316
+- cfi_member_prefix_valid 1318-1322
+- cfi_member_defined 1324-1328
+- cfi_table_length 1330-1334
+- cfi_members_length 1336-1340
+- cfi_members_defaults 1342-1347
+- cfi_members_own 1349-1353
+- cfi_members_whole 1355-1365
 `lib/config/src/core/misread.c`
 - claimed 19-26
 - slot_ready 28-30
@@ -2241,14 +2250,14 @@
 - #define CF_F64_DIGITS 63
 - #define CF_F64_UNDERFLOW 95
 - #define CF_F64_OVERFLOW 96
-- enum cf_scalar_kind 123-128
-- #define CF_UNIT_BASE_DEFAULT 155
-- #define CF_UNIT_BASE_S 156
-- #define CF_UNIT_BASE_US 157
-- struct cf_unit_options 159-167
-- struct cf_unit 173-186
-- struct cf_unit_term 211-214
-- struct cf_unit_table 216-228
+- enum cf_scalar_kind 128-133
+- #define CF_UNIT_BASE_DEFAULT 160
+- #define CF_UNIT_BASE_S 161
+- #define CF_UNIT_BASE_US 162
+- struct cf_unit_options 164-172
+- struct cf_unit 178-191
+- struct cf_unit_term 216-219
+- struct cf_unit_table 221-233
 `lib/numeric/src/numeric.c`
 - cf_text_to_u64 29-56
 - cf_text_to_i64 58-101
@@ -2284,50 +2293,57 @@
 - cf_text_reaches 882-916
 - struct cf_long_text 920-924
 - cf_slow_path 929-1003
-- big_read 1007-1032
-- cf_text_to_f64 1046-1048
-- cf_text_to_f64_flags 1050-1217
-- cf_f64_bits 1222-1226
-- cf_f64_from_bits 1228-1232
-- cf_f64_from_f16_bits 1237-1252
-- cf_f64_from_f32_bits 1254-1269
-- cf_looks_real 1282-1330
-- cf_has_leading_zero 1334-1357
-- cf_infer_scalar 1359-1381
-- struct ubig 1398-1400
-- ubig_zero 1402-1408
-- ubig_muladd 1411-1422
-- ubig_add 1424-1435
-- ubig_mul64 1438-1452
-- ubig_divmod 1455-1466
-- ubig_to_i64 1468-1483
-- struct unit_num 1499-1504
-- unit_digit 1506-1508
-- unit_push 1510-1522
-- unit_number 1525-1568
-- unit_add 1572-1591
-- unit_finish 1594-1599
-- unit_refuse 1601-1606
-- unit_failed 1608-1613
-- unit_is_bare 1616-1629
-- unit_find 1631-1642
-- cf_unit_table_read 1648-1705
-- cf_unit_options_init 1711-1720
-- cf_unit_parse 1722-1731
-- cf_unit_format 1733-1741
-- unit_put_num 1747-1764
-- unit_put_str 1766-1771
-- unit_hand_over 1773-1780
-- unit_put_negative 1783-1787
-- duration_base 1821-1838
-- iso_designator 1842-1885
-- duration_iso 1890-1941
-- duration_parse 1943-1968
-- duration_format 1984-2017
-- size_parse 2049-2068
-- size_format 2078-2098
-- cf_unit_duration_get 2118-2120
-- cf_unit_size_get 2122-2124
+- struct f64_wide 1026-1029
+- f64_mul 1102-1121
+- f64_mul_wide 1124-1131
+- f64_zeros 1134-1149
+- f64_normal 1151-1157
+- f64_product 1161-1217
+- big_read 1224-1249
+- cf_f64_from_decimal 1263-1285
+- cf_text_to_f64 1287-1289
+- cf_text_to_f64_flags 1291-1475
+- cf_f64_bits 1480-1484
+- cf_f64_from_bits 1486-1490
+- cf_f64_from_f16_bits 1495-1510
+- cf_f64_from_f32_bits 1512-1527
+- cf_looks_real 1540-1588
+- cf_has_leading_zero 1592-1615
+- cf_infer_scalar 1617-1639
+- struct ubig 1656-1658
+- ubig_zero 1660-1666
+- ubig_muladd 1669-1680
+- ubig_add 1682-1693
+- ubig_mul64 1696-1710
+- ubig_divmod 1713-1724
+- ubig_to_i64 1726-1741
+- struct unit_num 1757-1762
+- unit_digit 1764-1766
+- unit_push 1768-1780
+- unit_number 1783-1826
+- unit_add 1830-1849
+- unit_finish 1852-1857
+- unit_refuse 1859-1864
+- unit_failed 1866-1871
+- unit_is_bare 1874-1887
+- unit_find 1889-1900
+- cf_unit_table_read 1906-1963
+- cf_unit_options_init 1969-1978
+- cf_unit_parse 1980-1989
+- cf_unit_format 1991-1999
+- unit_put_num 2005-2022
+- unit_put_str 2024-2029
+- unit_hand_over 2031-2038
+- unit_put_negative 2041-2045
+- duration_base 2079-2096
+- iso_designator 2100-2143
+- duration_iso 2148-2199
+- duration_parse 2201-2226
+- duration_format 2242-2275
+- size_parse 2307-2326
+- size_format 2336-2356
+- cf_unit_duration_get 2376-2378
+- cf_unit_size_get 2380-2382
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
@@ -2806,27 +2822,31 @@
 - #define CF_ANALYZER_FILLED 317
 - #define CF_ANALYZER_COUNTED 319
 - #define CF_ANALYZER_FILLED 320
-- #define CF_ATOMIC_KIND 333
-- #define CF_ATOMIC_GCC_ATOMIC 336
-- #define CF_ATOMIC_KIND 337
-- #define CF_ATOMIC_GCC_SYNC 340
-- #define CF_ATOMIC_KIND 341
-- #define CF_ATOMIC_WIN32 343
-- #define CF_ATOMIC_KIND 344
-- #define CF_ATOMIC_C11 348
-- #define CF_ATOMIC_KIND 349
-- #define CF_ATOMIC_NONE 351
-- #define CF_ATOMIC_KIND 352
-- struct cf_refcount 361-363
-- cf_is_digit 385-387
-- cf_is_upper 388-390
-- cf_is_lower 391-393
-- cf_is_alpha 394-396
-- cf_is_alnum 397-399
-- cf_is_space 400-403
-- cf_to_lower 404-406
-- cf_to_upper 407-409
-- #define CF_I64_DIGITS 422
+- #define CF_HAVE_CLZ64 332
+- #define CF_HAVE_CLZ64 334
+- #define CF_WORD_LITTLE 338
+- #define CF_WORD_LITTLE 340
+- #define CF_ATOMIC_KIND 353
+- #define CF_ATOMIC_GCC_ATOMIC 356
+- #define CF_ATOMIC_KIND 357
+- #define CF_ATOMIC_GCC_SYNC 360
+- #define CF_ATOMIC_KIND 361
+- #define CF_ATOMIC_WIN32 363
+- #define CF_ATOMIC_KIND 364
+- #define CF_ATOMIC_C11 368
+- #define CF_ATOMIC_KIND 369
+- #define CF_ATOMIC_NONE 371
+- #define CF_ATOMIC_KIND 372
+- struct cf_refcount 381-383
+- cf_is_digit 405-407
+- cf_is_upper 408-410
+- cf_is_lower 411-413
+- cf_is_alpha 414-416
+- cf_is_alnum 417-419
+- cf_is_space 420-423
+- cf_to_lower 424-426
+- cf_to_upper 427-429
+- #define CF_I64_DIGITS 442
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -2877,31 +2897,31 @@
 - struct cf_feed_memory 70-74
 - struct cf_sink 129-133
 - #define CF_SINK_TEXT_LENT 189
-- struct cf_doc_sink 195-245
-- typedef cfi_toml_observer 252
-- typedef cfi_toml_position_fn 253
-- struct cf_codec 406-441
-- #define CF_ENCODER_STATE_MAX 447
-- struct cf_encoder_head 455-457
-- #define CFI_ENCODE_TEXT_WRITEBACK 460
-- #define CFI_ENCODE_LONG_KEYS 463
-- #define CFI_TEXTUAL_NUMBER 468
-- struct cfi_window 559-575
-- typedef cfi_compose_leaf_fn 622
-- struct cf_tlv_tag_more 753-757
-- #define CF_TLV_TAG_MORE_INIT 760
-- struct cf_tlv_tag 766-785
-- struct cf_tlv_layout 790-810
-- #define CF_TLV_LAYOUT_INIT 812
-- #define cf_tlv_codec 831
-- struct cf_codec_schema 873-884
-- #define CF_CODEC_SCHEMA_INIT 886
-- #define cf_schema_codec 903
-- struct cf_compose 907-916
-- #define CF_COMPOSE_INIT 918
-- #define cf_codec_compose 930
-- enum cf_detect_how 949-955
-- struct cf_detect 960-964
+- struct cf_doc_sink 195-248
+- typedef cfi_toml_observer 255
+- typedef cfi_toml_position_fn 256
+- struct cf_codec 409-444
+- #define CF_ENCODER_STATE_MAX 450
+- struct cf_encoder_head 458-460
+- #define CFI_ENCODE_TEXT_WRITEBACK 463
+- #define CFI_ENCODE_LONG_KEYS 466
+- #define CFI_TEXTUAL_NUMBER 471
+- struct cfi_window 562-578
+- typedef cfi_compose_leaf_fn 625
+- struct cf_tlv_tag_more 756-760
+- #define CF_TLV_TAG_MORE_INIT 763
+- struct cf_tlv_tag 769-788
+- struct cf_tlv_layout 793-813
+- #define CF_TLV_LAYOUT_INIT 815
+- #define cf_tlv_codec 834
+- struct cf_codec_schema 876-887
+- #define CF_CODEC_SCHEMA_INIT 889
+- #define cf_schema_codec 906
+- struct cf_compose 910-919
+- #define CF_COMPOSE_INIT 921
+- #define cf_codec_compose 933
+- enum cf_detect_how 952-958
+- struct cf_detect 963-967
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3688,54 +3708,62 @@
 - struct js_scan 57-73
 - js_loc 78-82
 - js_fail 84-91
-- js_space 94-106
-- js_too_long 113-115
-- js_put 117-127
-- js_put_cp 129-134
-- js_escape 154-199
-- js_string 204-280
-- js5_is_id 285-294
-- js5_name 302-347
-- js_number_value 354-395
-- js_number 397-452
-- js5_hex 456-500
-- js5_number 506-571
-- js_string_ends 585-628
-- js_word_ends 633-658
-- js_hold 661-675
-- js_between 680-716
-- js_member_name 722-757
-- js_name_lies 762-782
-- js_kept 785-790
-- js_object 792-845
-- js_array 847-874
-- js_text_scalar 876-889
-- js_text_insitu 896-906
-- js_text 910-963
-- js_value 965-1042
-- js_start 1044-1053
-- js_top 1056-1072
-- js_bottom 1075-1082
-- js_document 1085-1089
-- js_decode 1091-1107
-- js_decode_feed 1111-1129
-- json_decode_stream 1131-1135
-- json5_decode_stream 1137-1141
-- json_decode 1149-1156
-- cfi_json_projection_probe 1159-1165
-- json5_decode 1168-1175
-- cfi_json_decode_insitu 1178-1189
-- js_lazy_scan 1198-1206
-- js_lazy_string 1210-1258
-- js_lazy_word 1261-1267
-- js_lazy_name 1270-1292
-- js_lazy_walk 1296-1361
-- cfi_json_lazy_index 1363-1369
-- cfi_json_lazy_name 1371-1386
-- js_lazy_same 1389-1395
-- cfi_json_lazy_named 1397-1451
-- js_lazy_read 1454-1496
-- cfi_json_lazy_value 1498-1515
+- js_space 94-117
+- js_too_long 124-126
+- js_put 128-138
+- js_put_cp 140-146
+- js_letter 174-178
+- js_hex4 183-197
+- js_escapes 203-243
+- js_escape 246-291
+- js_string_in 298-382
+- js_string 384-386
+- js5_is_id 391-400
+- js5_name 408-453
+- js_number_value 460-501
+- js_digits 504-519
+- js_number 523-594
+- js5_hex 598-642
+- js5_number 648-713
+- js_string_ends 728-771
+- js_word_ends 776-801
+- js_hold 804-818
+- js_solid 821-825
+- js_comma 830-855
+- js_between 860-899
+- js_member_name 905-940
+- js_name_lies 945-965
+- js_kept 968-973
+- js_object 975-1028
+- js_array 1030-1057
+- js_text_scalar 1059-1072
+- js_text_insitu 1079-1089
+- js_text 1094-1154
+- js_value 1156-1158
+- js_value_at 1161-1235
+- js_start 1237-1246
+- js_top 1249-1265
+- js_bottom 1268-1275
+- js_document 1278-1282
+- js_decode 1284-1300
+- js_decode_feed 1304-1322
+- json_decode_stream 1324-1328
+- json5_decode_stream 1330-1334
+- json_decode 1342-1349
+- cfi_json_projection_probe 1352-1358
+- json5_decode 1361-1368
+- cfi_json_decode_insitu 1371-1382
+- js_lazy_scan 1391-1399
+- js_lazy_string 1403-1451
+- js_lazy_word 1454-1460
+- js_lazy_name 1463-1485
+- js_lazy_walk 1489-1554
+- cfi_json_lazy_index 1556-1562
+- cfi_json_lazy_name 1564-1579
+- js_lazy_same 1582-1588
+- cfi_json_lazy_named 1590-1644
+- js_lazy_read 1647-1689
+- cfi_json_lazy_value 1691-1708
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -4561,34 +4589,66 @@
 - typedef cfi_text_ends 134
 - cfi_text_skip 148-153
 `lib/serialize/src/xml.c`
-- struct xml_name 71-76
-- struct xml_slot 86-90
-- struct xml_level 92-97
-- struct xml_scan 99-134
-- typedef xml_byte_index 141
-- typedef xml_byte_index 146
-- xml_offset 150-154
-- xml_fail 157-171
-- xml_grow 175-193
-- xml_plain_name 195-204
-- xml_slot_of 212-228
-- xml_slot_put 230-238
-- xml_index_room 244-273
-- xml_find 276-290
-- xml_remember 292-322
-- xml_close_run 325-332
-- xml_scan_start 334-412
-- xml_scan_end 414-439
-- xml_scan_text 441-455
-- xml_doctype 457-466
-- xml_decl 471-494
-- xml_here 500-504
-- xml_sink_failed 506-508
-- xml_emit_start 510-571
-- xml_emit_text 573-590
-- xml_emit_end 592-626
-- xml_run 630-678
-- xml_decode 680-742
+- struct xml_name 78-81
+- struct xml_slot 87-91
+- struct xml_level 93-100
+- struct xml_scan 102-136
+- xml_space 142-145
+- xml_stop 148-150
+- xml_no_char 153-161
+- xml_not_a_char 163-166
+- xml_name_wide 169-186
+- xml_name_byte 188-193
+- xml_name_length 197-219
+- xml_cut 223-229
+- xml_past 233-257
+- xml_spaces 259-270
+- xml_comment 272-284
+- xml_instruction 287-313
+- xml_fail_name 320-325
+- xml_no_room 327-329
+- xml_same 331-336
+- xml_slot_of 339-356
+- xml_slot_put 358-365
+- xml_names_end 368-370
+- xml_many 372-375
+- xml_index_room 380-410
+- xml_find 413-427
+- xml_remember 429-463
+- struct xml_ahead 470-476
+- xml_tag_end 482-508
+- xml_no_element 512-538
+- xml_note_new 542-552
+- xml_look 556-635
+- xml_first_of_list 639-648
+- xml_refused 654-656
+- xml_scalar 658-672
+- xml_settle 676-691
+- xml_run_over 694-702
+- xml_begin 705-728
+- xml_text_add 735-770
+- xml_reference 773-842
+- xml_break 845-851
+- xml_content 854-909
+- xml_cdata 912-939
+- xml_take_name 946-966
+- xml_attribute_value 970-1028
+- xml_equals 1030-1042
+- xml_attribute 1044-1070
+- xml_child 1073-1112
+- xml_close 1115-1172
+- xml_open 1175-1236
+- xml_end_tag 1239-1268
+- xml_marked 1275-1292
+- xml_declared 1295-1318
+- xml_version 1321-1331
+- xml_declaration 1335-1387
+- xml_recode 1390-1411
+- xml_wide 1415-1436
+- xml_named 1438-1447
+- xml_start 1450-1519
+- xml_read 1521-1575
+- xml_decode 1577-1605
 `lib/serialize/src/yaml.c`
 - struct yaml_level 82-85
 - struct yaml_rec 93-102
@@ -4798,11 +4858,11 @@
 - struct cf_text_escaper 81-87
 - struct cf_text_track 107-110
 - struct cf_text_syntax 119-123
-- typedef cf_regex 233
-- #define CF_REGEX_MATCH 244
-- #define CF_REGEX_NONE 245
-- #define CF_REGEX_STEPS 246
-- #define CF_REGEX_MEMORY 247
+- typedef cf_regex 237
+- #define CF_REGEX_MATCH 248
+- #define CF_REGEX_NONE 249
+- #define CF_REGEX_STEPS 250
+- #define CF_REGEX_MEMORY 251
 `lib/text/src/encoding.c`
 - struct enc_name 80-84
 - enc_same 100-112
@@ -4838,11 +4898,10 @@
 `lib/text/src/place.c`
 - cf_text_place 16-46
 `lib/text/src/plain.c`
-- plain_nonzero 20-22
-- plain_load 24-29
-- plain_bytes 32-35
-- cf_text_plain 37-50
-- cf_text_plain_ascii 52-69
+- plain_bytes 15-18
+- cf_text_plain 20-41
+- cf_text_plain_ascii 43-66
+- cfi_text_markup 68-93
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -4886,25 +4945,30 @@
 - cf_regex_compile 851-857
 - cf_regex_match 859-867
 `lib/text/src/space.c`
-- cf_text_break 10-29
-- cf_text_eol 31-36
-- cf_text_blanks 38-47
-- cf_text_trim 49-58
-- cf_text_is_ecma_space 60-67
-- cf_text_comment 69-106
-- text_block_comment 109-130
-- cf_text_skip 132-190
+- cf_text_break 12-31
+- cf_text_eol 33-38
+- cf_text_blanks 40-49
+- cf_text_trim 51-60
+- cf_text_is_ecma_space 62-69
+- cf_text_comment 71-108
+- text_block_comment 111-132
+- space_words 137-162
+- cf_text_skip 165-230
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
 - cf_text_track_col 17-19
 `lib/text/src/utf8.c`
-- cf_text_utf8_decode 15-57
-- utf8_load 64-69
-- utf8_ascii 73-87
-- utf8_length 91-119
-- cf_text_utf8_valid 121-133
-- cf_text_utf8_encode 135-156
+- cf_text_utf8_decode 16-58
+- utf8_ascii 62-85
+- utf8_length 89-117
+- utf8_blocks 148-177
+- cf_text_utf8_valid 179-196
+- cf_text_utf8_encode 198-219
+`lib/text/src/word_internal.h`
+- word_first 25-27
+- word_load 30-35
+- word_nonzero 39-41
 `tools/args.c`
 - args_utf8 18-48
 - wmain 52-66
@@ -6342,26 +6406,26 @@
 - What is deliberately not here 449-466
 `scripts/verify.cmake`
 - sizes 498-510
-- profiles 511-556
-- kqueue 557-585
-- tidy 586-600
-- clang 601-618
-- abi 619-738
-- wasm 739-768
-- proofs 769-783
-- eva 784-799
-- mutation 800-844
-- valgrind 845-880
-- shared 881-891
-- components 892-915
-- compilers 916-967
-- yaml 968-995
-- fuzz 996-1034
-- coverage 1035-1072
-- mcdc 1073-1125
-- tsan 1126-1160
-- msan 1161-1194
-- ubsan-strict 1195-1209
-- afl 1210-1237
-- infer 1238-1316
-- conformance 1317-1568
+- profiles 511-549
+- kqueue 550-578
+- tidy 579-593
+- clang 594-611
+- abi 612-731
+- wasm 732-761
+- proofs 762-776
+- eva 777-792
+- mutation 793-837
+- valgrind 838-873
+- shared 874-884
+- components 885-908
+- compilers 909-960
+- yaml 961-988
+- fuzz 989-1027
+- coverage 1028-1065
+- mcdc 1066-1118
+- tsan 1119-1153
+- msan 1154-1187
+- ubsan-strict 1188-1202
+- afl 1203-1230
+- infer 1231-1309
+- conformance 1310-1561
