@@ -292,7 +292,7 @@ of a card's CI.
 | 9 | [P-18a](plan/P-measured.md#p-18a) Whole libraries compared: the harness, ConfigForge and libconfig | 2.8.0 | medium | nothing | done (e596c566) |
 | 10 | [P-18b](plan/P-measured.md#p-18b) Whole libraries compared: libucl, libConfuse and the page | 2.8.0 | medium | nothing | done (9647f550) |
 | 11 | [X-29](plan/X-formats.md#x-29) Protocol Buffers extensions, when asked | 2.8.0 | medium | nothing | done (6b8e85f0) |
-| 12 | [Y-62](plan/Y-asked.md#y-62) Doctor holds a report to a contract | 2.8.0 | medium | nothing | open |
+| 12 | [Y-62](plan/Y-asked.md#y-62) Doctor holds a report to a contract | 2.8.0 | medium | nothing | done (1fc2ecdb) |
 | 13 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.8.0 | large | nothing | open |
 | 14 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 15 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |

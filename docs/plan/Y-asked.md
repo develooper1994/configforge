@@ -419,7 +419,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (1fc2ecdb)
 * **decided**:
   * D-284. The contract is a file, a JSON Schema as `configforge gen schema` writes it and `configforge diff --schema` reads it, by the library's own `cf_defset_schema_file`. A report's own definitions are no contract for this: they are the build's that wrote it, which is what is in question.
   * The library half is `cf_doctor_contract_file(D, path, &err)` beside `cf_doctor_only_changed_file` in `cf_doctor.h`; the tool has the option. In a build without `CF_WITH_SCHEMA` it is refused by `cf_defset_schema_file`'s own message.
