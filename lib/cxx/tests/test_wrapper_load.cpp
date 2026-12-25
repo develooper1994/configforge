@@ -491,8 +491,37 @@ static void test_variables() {
     check(!b2.create(), "a variable of two members is refused");
 }
 
+struct Formats {
+    std::string              url;
+    std::vector<std::string> peers;
+};
+CF_FIELDS(Formats, (url, "https://example.org/", cf::format(CF_FORMAT_URI)),
+          (peers, cf::list("::1"), cf::format(CF_FORMAT_IPV6)))
+
+struct Unformed {
+    std::string day;
+};
+CF_FIELDS(Unformed, (day, "today", cf::format(CF_FORMAT_DATE)))
+
+static void test_formats() {
+    static char                  bad[] = "APP_PEERS=::1,localhost";
+    char*                        env[] = {bad, nullptr};
+    const cf::Contract<Formats>  formats;
+    const cf::Contract<Unformed> unformed;
+    cf::Builder                  b;
+    b.define(formats);
+    check(bool(b.create()), "cf::format takes what is of it");
+    cf::Builder b2;
+    b2.env("env", CF_RANK_ENV, "APP_", env).define(formats);
+    check(!b2.create(), "and refuses an element that is not");
+    cf::Builder b3;
+    b3.define(unformed);
+    check(!b3.create(), "and a default");
+}
+
 int main() {
     test_defaults();
+    test_formats();
     test_variables();
     test_values();
     test_refusals();

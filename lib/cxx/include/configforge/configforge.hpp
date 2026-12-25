@@ -1929,6 +1929,7 @@ inline LiveReader Live::reader() {
  *     (port, 8080, cf::key("listen"), cf::doc("The port to listen on"),
  *      cf::flags(CF_RESTART))
  *     (port, 8080, cf::env("PORT"))  the variable PORT gives it too
+ *     (url, cf::format(CF_FORMAT_URI))  a text, or each of a list, of a format
  *
  * A member is a bool, an integer, a float or a double, a std::string, an
  * enumeration with CF_ENUM, a std::chrono::duration ("1m30s", or a number
@@ -2098,6 +2099,9 @@ struct env_t {
 struct doc_t {
     const char* text;
 };
+struct format_t {
+    cf_text_format is;
+};
 struct own_t {
     int unused;
 };
@@ -2120,6 +2124,10 @@ constexpr detail::env_t env(const char* name) {
 }
 constexpr detail::doc_t doc(const char* text) {
     return detail::doc_t{text};
+}
+/* What a text has to be: an address, a URI, a date (2.8, D-288). */
+constexpr detail::format_t format(cf_text_format is) {
+    return detail::format_t{is};
 }
 
 namespace detail {
@@ -2762,10 +2770,12 @@ template <typename M> struct spec {
     unsigned                 bits;
     int                      given;
     bool                     has;
+    cf_text_format           written; /* cf::format */
 
     template <typename... A>
     explicit spec(const M& m, const A&... a)
-        : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false) {
+        : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false),
+          written(CF_FORMAT_NONE) {
         one::limit(range);
         const int each[] = {0, (say(a), 0)...};
         (void)each;
@@ -2785,6 +2795,9 @@ template <typename M> struct spec {
     }
     void say(const env_t& e) {
         env.push_back(e.name);
+    }
+    void say(const format_t& f) {
+        written = f.is;
     }
     void say(const among_t& a) {
         among = a.texts;
@@ -2911,6 +2924,7 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
     d.flags       = s.bits;
     d.description = s.about;
     d.unit        = one::unit();
+    d.format      = s.written;
     if (!s.has && shape<M>::kind != OPTIONAL) {
         d.flags |= CF_REQUIRED;
     }

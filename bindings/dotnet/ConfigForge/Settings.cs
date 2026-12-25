@@ -39,6 +39,41 @@ public sealed class RestartAttribute : Attribute
 {
 }
 
+/// <summary>What a text has to be, by the rules JSON Schema's <c>format</c> points
+/// to.</summary>
+public enum TextFormat
+{
+    /// <summary>192.0.2.1</summary>
+    IPv4 = 1,
+
+    /// <summary>2001:db8::1, without a zone</summary>
+    IPv6 = 2,
+
+    /// <summary>A name of RFC 1123, without a dot at its end.</summary>
+    Hostname = 3,
+
+    /// <summary>A URI of RFC 3986, with its scheme.</summary>
+    Uri = 4,
+
+    /// <summary>A UUID of any version.</summary>
+    Uuid = 5,
+
+    /// <summary>2026-12-25</summary>
+    Date = 6,
+
+    /// <summary>2026-12-25T10:00:00Z</summary>
+    DateTime = 7,
+}
+
+/// <summary>What a string, or each of a list of them, has to be. It is a check:
+/// the value stays the text that was written.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class FormatAttribute(TextFormat format) : Attribute
+{
+    /// <summary>The format.</summary>
+    public TextFormat Format { get; } = format;
+}
+
 internal enum Kind
 {
     Bool,
@@ -297,6 +332,7 @@ internal sealed class Setting
     internal bool Restart { get; init; }
     internal string? Description { get; init; }
     internal object[]? Allowed { get; init; }
+    internal TextFormat? Format { get; init; }
     internal object? Low { get; init; }
     internal object? High { get; init; }
     internal int MinLength { get; init; }
@@ -371,6 +407,7 @@ internal sealed class Setting
                    (Restart ? (uint)DefineFlags.Restart : 0);
         tail->MinLength = (nuint)MinLength;
         tail->MaxLength = (nuint)MaxLength;
+        tail->Format = (int)(Format ?? 0);
         if (Item.Kind == Kind.Duration)
         {
             tail->Unit = Native.cf_unit_duration_get();
@@ -654,6 +691,7 @@ internal sealed class Contract
             Restart = Say<RestartAttribute>() is not null,
             Description = Say<DescriptionAttribute>()?.Description,
             Allowed = Say<AllowedValuesAttribute>()?.Values.Where(v => v is not null).Cast<object>().ToArray(),
+            Format = Say<FormatAttribute>()?.Format,
             Low = range?.Minimum,
             High = range?.Maximum,
             MinLength = text ? Say<StringLengthAttribute>()?.MinimumLength ?? Say<MinLengthAttribute>()?.Length ?? 0 : 0,
@@ -662,6 +700,10 @@ internal sealed class Contract
         if (m.Setting.Allowed is not null && item.NativeType != NativeValue.Text)
         {
             throw Wrong(key, "only a text has allowed values");
+        }
+        if (m.Setting.Format is not null && item.NativeType != NativeValue.Text)
+        {
+            throw Wrong(key, "only a text has a format");
         }
         members.Add(m);
     }

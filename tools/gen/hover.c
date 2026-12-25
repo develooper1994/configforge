@@ -207,6 +207,12 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
         cf_sink_puts(o, ".");
         any = CF_TRUE;
     }
+    if (d->format != CF_FORMAT_NONE) {
+        cf_sink_puts(o, any ? " In the format " : "In the format ");
+        hv_code_z(o, cfi_text_format_name(d->format), md);
+        cf_sink_puts(o, ".");
+        any = CF_TRUE;
+    }
     if (d->type == CF_TYPE_TEXT && d->max_len != 0) {
         cf_sink_fmt(o, "%sFrom %zu to %zu characters.", any ? " " : "", d->min_len,
                     d->max_len);

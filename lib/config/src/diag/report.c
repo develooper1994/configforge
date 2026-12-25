@@ -886,6 +886,9 @@ static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
         if (d->max_len != 0) {
             cf_sink_fmt(out, ", \"maxLength\": %zu", d->max_len);
         }
+        if (d->format != CF_FORMAT_NONE) {
+            report_z_field(out, ", \"format\": ", cfi_text_format_name(d->format));
+        }
         schema_pattern(s, d);
         if (d->allowed != NULL) {
             size_t i;

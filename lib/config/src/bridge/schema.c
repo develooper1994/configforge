@@ -340,6 +340,8 @@ static cf_bool sw_known(const swalk* w, const snode* s, const char* const* known
                                       "title",       "$comment",
                                       "examples",    "format",
                                       "readOnly",    NULL};
+    /* "format" is one for another type than text and for a format that is not
+       of the seven (D-288): "int32", "password". */
     for (c = s->first; c != NULL; c = c->next) {
         if (!sn_among(c, known) && !sn_among(c, ann)) {
             return sw_fail(
@@ -545,6 +547,10 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
                 return sw_fail(w, c, "maxLength is a count", NULL, 0);
             }
             d->max_len = (size_t)v;
+        }
+        c = sn_child(s, "format");
+        if ((c != NULL) && (c->kind == SN_SCALAR) && (c->value.type == CF_TYPE_TEXT)) {
+            d->format = cfi_text_format_named(c->value.u.t.p, c->value.u.t.n);
         }
         c = sn_child(s, "enum");
         if ((c != NULL) && !sw_texts(w, c, "enum is an array",

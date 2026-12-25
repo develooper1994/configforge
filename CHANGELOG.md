@@ -17,12 +17,14 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The weekly benchmark compares whole configuration libraries: one program with a file, the environment and the command line, written with ConfigForge, libconfig, libConfuse and libucl (D-281)
 - Protocol Buffers extensions: `cf_codec_schema.extend` and `configforge codec --extensions` read those that the descriptor set declares, each as `[package.name]` (D-282)
 - `configforge doctor lint` and `doctor diff --schema`: CFD012 also names the keys that a contract and a report do not share; `cf_doctor_contract_file` in the library, `schema` in the Python module, `contract` in the action (D-284)
+- `cf_def.format`: a text is an IPv4 or IPv6 address, a host name, a URI, a UUID, a date or a date-time, or refused; in every binding, and `format` of a schema (D-288)
 - `"$include" = "local.toml?"` reads a file that may be absent, `"$include" = "conf.d/*.toml"` each file that fits, in the order of their names; `$import` takes the `?` (D-287)
 - `cf_builder_env_name`: an environment variable of a chosen name, `PORT` or `DATABASE_URL`, gives a key beside the name made from the key; `x-env` in a schema, `CF_FIELD_ENV` in a table of fields, and a call in every binding (D-285)
 - `CF_REL_AT_MOST_ONE`: of several keys one is given or none; in a JSON Schema a `not` of two keys (D-286)
 
 ### Changed
 
+- A schema's `format` that is `ipv4`, `ipv6`, `hostname`, `uri`, `uuid`, `date` or `date-time` is held to, where it was read past (D-288)
 - TOML: a number has any number of digits; one of 40 characters and more was refused with "too many digits", also where its value fits (D-274)
 - The eight functions that were experimental in 2.7 are promised as they are: the live reader's five, `cf_file_replace_deferred`, `cf_file_sync_directory` and `cf_schema_codec_sized` (D-283)
 

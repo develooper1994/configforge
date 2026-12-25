@@ -186,6 +186,7 @@ static const char* field_def(const cf_field* f, cf_def* d) {
     case CF_FIELD_KIND_LIST: /* not here: the field before it has it */
     case CF_FIELD_KIND_RULE:
     case CF_FIELD_KIND_ENV:
+    case CF_FIELD_KIND_FORMAT:
     case CF_FIELD_KIND_TABLES: /* nor this: it is no one definition */
     default:
         why = field_range(f, d);
@@ -222,6 +223,7 @@ typedef struct field_extra {
     size_t               next; /* the next field's index        */
     const cf_field_rule* rule; /* or NULL                       */
     size_t               envs; /* how many variables it names   */
+    cf_text_format       format;
     cf_bool              is_list;
     size_t               array; /* the array's offset            */
     size_t               holds; /* and how many elements it has  */
@@ -268,10 +270,22 @@ static const char* field_more_rule(const cf_field* e, field_extra* m) {
     return NULL;
 }
 
+static const char* field_more_format(const cf_field* e, field_extra* m) {
+    static const cf_text_format all[] = {
+        CF_FORMAT_NONE, CF_FORMAT_IPV4, CF_FORMAT_IPV6, CF_FORMAT_HOSTNAME,
+        CF_FORMAT_URI,  CF_FORMAT_UUID, CF_FORMAT_DATE, CF_FORMAT_DATE_TIME};
+
+    if ((e->dflt <= 0) || (e->dflt >= (cf_i64)(sizeof all / sizeof all[0]))) {
+        return "its format is none that there is";
+    }
+    m->format = all[e->dflt];
+    return NULL;
+}
+
 /* Whether an entry of this kind says more of the field before it. */
 static cf_bool field_says_more(cf_field_kind kind) {
     return ((kind == CF_FIELD_KIND_LIST) || (kind == CF_FIELD_KIND_RULE) ||
-            (kind == CF_FIELD_KIND_ENV))
+            (kind == CF_FIELD_KIND_ENV) || (kind == CF_FIELD_KIND_FORMAT))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -284,10 +298,11 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
     m->next    = i + 1u;
     m->rule    = NULL;
     m->envs    = 0u;
+    m->format  = CF_FORMAT_NONE;
     m->is_list = CF_FALSE;
     *f         = field_at(fields, i, each);
     if (field_says_more(f->kind) != CF_FALSE) {
-        return "a list, a rule or a variable with no field before it";
+        return "a list, a rule, a variable or a format with no field before it";
     }
     while ((why == NULL) && (m->next < count)) {
         cf_field      e;
@@ -301,13 +316,15 @@ static const char* field_more(const cf_field* fields, size_t count, size_t each,
             break;
         }
         if (f->kind == CF_FIELD_KIND_TABLES) {
-            return "a list, a rule or a variable with no field before it";
+            return "a list, a rule, a variable or a format with no field before it";
         }
         e = field_at(fields, m->next, each);
         if (kind == CF_FIELD_KIND_LIST) {
             why = field_more_list(f, &e, m);
         } else if (kind == CF_FIELD_KIND_RULE) {
             why = field_more_rule(&e, m);
+        } else if (kind == CF_FIELD_KIND_FORMAT) {
+            why = field_more_format(&e, m);
         } else {
             ++m->envs;
         }
@@ -423,6 +440,7 @@ static cf_bool fields_define_one(cf_builder* b, const cf_field* f,
         d.check      = m->rule->check;
         d.check_user = m->rule->user;
     }
+    d.format = m->format;
     return cf_builder_define(b, &d);
 }
 

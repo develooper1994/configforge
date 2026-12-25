@@ -551,6 +551,10 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     if (d->max_len != 0) {
         fprintf(out, "    d.max_len = (size_t)%luu;\n", (unsigned long)d->max_len);
     }
+    if (d->format != CF_FORMAT_NONE) {
+        fprintf(out, "    d.format = (cf_text_format)%d; /* %s */\n", (int)d->format,
+                cfi_text_format_name(d->format));
+    }
     if (d->allowed != NULL) {
         fprintf(out, "    d.allowed = allowed_%lu;\n", (unsigned long)i);
     }
@@ -3419,6 +3423,11 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
     cj_member(s, 3, "max_length");
     cj_bound(s, d->max_len);
     cf_sink_puts(s, ",\n");
+    if (d->format != CF_FORMAT_NONE) {
+        cj_member(s, 3, "format");
+        cj_string(s, cfi_text_format_name(d->format));
+        cf_sink_puts(s, ",\n");
+    }
     cj_member(s, 3, "allowed");
     cj_text_list(s, d->allowed);
     cf_sink_puts(s, ",\n");

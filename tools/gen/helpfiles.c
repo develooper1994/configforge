@@ -215,6 +215,12 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
         fputs("..", out);
         value(out, &hi, HELP_MAN);
     }
+    if (d->format != CF_FORMAT_NONE) {
+        const char* name = cfi_text_format_name(d->format);
+
+        fact(out, &any, "Format ");
+        roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
+    }
     if (d->list_mode != CF_LIST_NONE) {
         fact(out, &any, "Repeatable");
     }

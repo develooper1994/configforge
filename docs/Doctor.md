@@ -838,6 +838,7 @@ its length, a byte of it, the bounds, or the permitted values:
 | `no-value` | a reference names a key with no value |
 | `number-range` | a number its type cannot hold |
 | `check` | refused by the program |
+| `format` | not in its format |
 
 The same wording is in `cf_error`, `explain()`, the log line of a
 fallback, a report's `reason`, and Doctor's text, Markdown and SARIF. The

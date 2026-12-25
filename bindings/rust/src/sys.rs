@@ -189,6 +189,8 @@ pub struct cf_def {
     pub migrate_from_user: *mut c_void,
     pub check: Option<cf_check_fn>,
     pub check_user: *mut c_void,
+    pub format: c_int,
+    pub _pad: c_int,
 }
 
 pub type cf_check_fn =
@@ -303,7 +305,7 @@ macro_rules! whole {
 }
 whole!(
     cf_live_options: swapped_user *mut std::ffi::c_void,
-    cf_def: check_user *mut c_void,
+    cf_def: _pad c_int,
     cf_number_options: overflow c_int,
     cf_log_event: fingerprint u64
 );

@@ -352,6 +352,7 @@ class cf_def(Structure):
         ("migrate_from_key", c_char_p), ("migrate_from", c_void_p),
         ("migrate_from_user", c_void_p),
         ("check", c_void_p), ("check_user", c_void_p),
+        ("format", c_int),
     ]
 
 
@@ -385,6 +386,8 @@ def _has_check() -> bool:
 
 
 HAVE_CHECK = _has_check()
+# cf_text_format (2.8, D-288), in its order; a library that has it has the variables too.
+TEXT_FORMATS = ("", "ipv4", "ipv6", "hostname", "uri", "uuid", "date", "date-time")
 
 for _limit, _ours in (("key", KEY_MAX), ("source", SOURCE_MAX), ("message", MESSAGE_MAX)):
     _theirs = lib.cf_build_limit(_limit.encode())

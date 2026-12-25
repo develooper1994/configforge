@@ -339,6 +339,12 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
                             "default is outside its own range");
     }
 #endif
+    if ((d->type == CF_TYPE_TEXT) &&
+        !cfi_text_format_holds(d->format, v->u.t.p, v->u.t.n)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': the default is not in the format %s", d->key,
+                            cfi_text_format_name(d->format));
+    }
     if (d->check != NULL) {
         char        reason[CF_MESSAGE_MAX];
         const char* why = cfi_def_asked(d, v, reason, sizeof reason);
@@ -449,6 +455,16 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "permitted-value list is empty, so nothing "
                             "could ever be accepted");
+    }
+    if (d->format != CF_FORMAT_NONE) {
+        if (cfi_text_format_name(d->format) == NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': its format is none that there is", d->key);
+        }
+        if (d->type != CF_TYPE_TEXT) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': a format applies only to text", d->key);
+        }
     }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,

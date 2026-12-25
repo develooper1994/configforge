@@ -157,6 +157,30 @@ public class SettingsTests
         public required IPAddress Peer { get; set; }
     }
 
+    public sealed class Formats
+    {
+        [Format(TextFormat.Uri)] public string Url { get; set; } = "https://example.org/";
+        [Format(TextFormat.IPv4)] public List<string> Peers { get; set; } = [];
+    }
+
+    public sealed class NoText
+    {
+        [Format(TextFormat.Uri)] public int Number { get; set; } = 1;
+    }
+
+    [Fact]
+    public void AFormat()
+    {
+        Formats s = With(("peers.count", 1), ("peers.0", "10.0.0.1")).Load<Formats>();
+        Assert.Equal(new[] { "10.0.0.1" }, s.Peers);
+        ConfigForgeException e = Assert.Throws<ConfigForgeException>(
+            () => With(("url", "example.org")).Load<Formats>());
+        Assert.Contains("not in the format uri", e.Message, StringComparison.Ordinal);
+        _ = Assert.Throws<ConfigForgeException>(
+            () => With(("peers.count", 1), ("peers.0", "here")).Load<Formats>());
+        _ = Assert.Throws<ArgumentException>(() => With().Load<NoText>());
+    }
+
     [Fact]
     public void ASecretIsNotShown()
     {

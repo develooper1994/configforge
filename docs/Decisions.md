@@ -307,6 +307,7 @@ gets reopened every six months.
 | [D-285](decisions/D-285.md) | An environment variable of a chosen name is added to the derived one | completes D-06 | Built: [Y-63](plan/Y-asked.md#y-63) |
 | [D-286](decisions/D-286.md) | A sixth relation: at most one of several keys | amends D-211 | Built: [Y-64](plan/Y-asked.md#y-64) |
 | [D-287](decisions/D-287.md) | An include may be absent, and may name each file of a directory | amends D-240 | Built: [Y-65](plan/Y-asked.md#y-65) |
+| [D-288](decisions/D-288.md) | A text in a contract has a format, by the names of JSON Schema | adds to D-240 | Built: [Y-66](plan/Y-asked.md#y-66) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

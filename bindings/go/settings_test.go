@@ -214,6 +214,27 @@ func TestGetHidesASecret(t *testing.T) {
 
 type itself struct{ In []int }
 
+func TestLoadFormat(t *testing.T) {
+	type formats struct {
+		URL   string   `cf:",format=uri" default:"https://example.org/"`
+		Peers []string `cf:",format=ipv4,optional"`
+	}
+	var s formats
+	if err := LoadFrom(&s, with(map[string]any{"peers.count": 1, "peers.0": "10.0.0.1"})); err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range map[string]string{"url": "example.org", "peers": "here"} {
+		values := map[string]any{key: value}
+		if key == "peers" {
+			values = map[string]any{"peers.count": 1, "peers.0": value}
+		}
+		e := refusal(t, LoadFrom(&s, with(values)))
+		if !strings.Contains(e.Message, "not in the format") {
+			t.Errorf("%s: %s", key, e.Message)
+		}
+	}
+}
+
 func TestLoadDefinitions(t *testing.T) {
 	for _, c := range []struct {
 		v    any
@@ -225,6 +246,12 @@ func TestLoadDefinitions(t *testing.T) {
 		{&struct {
 			N []struct{ A int } `cf:",secret"`
 		}{}, "a list of tables is no secret"},
+		{&struct {
+			N int `cf:",format=uri"`
+		}{}, "its type has no format"},
+		{&struct {
+			S string `cf:",format=ipv5"`
+		}{}, `no format is called "ipv5"`},
 		{&struct {
 			N int `cf:",least=3"`
 		}{}, `no option "least=3"`},

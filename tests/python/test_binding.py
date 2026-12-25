@@ -413,6 +413,12 @@ def short(v):
 
 
 @dataclasses.dataclass
+class Formats:
+    url: Annotated[str, cf.Format("uri")] = "https://example.org/"
+    peers: Annotated[list[str], cf.Format("ipv4")] = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass
 class Path:
     name: str
     max: Annotated[int, cf.Range(1, 100)] = 10
@@ -595,6 +601,29 @@ class Loading(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             c.derive("d", {"port": "7"})
         self.assertEqual(c.derive("d", {"port": "3"})["port"], 3)
+
+    def test_format(self):
+        s = cf.load(Formats, app="cftest", argv=["cftest", "--peers=10.0.0.1"])
+        self.assertEqual(s, Formats(peers=["10.0.0.1"]))
+        with self.assertRaisesRegex(cf.Error, "url: not in the format uri"):
+            cf.load(Formats, app="cftest", argv=["cftest", "--url=example.org"])
+        with self.assertRaisesRegex(cf.Error, "not in the format ipv4"):
+            cf.load(Formats, app="cftest", argv=["cftest", "--peers=10.0.0.1", "--peers=here"])
+
+        @dataclasses.dataclass
+        class Unknown:
+            a: Annotated[str, cf.Format("ipv5")] = ""
+
+        @dataclasses.dataclass
+        class Number:
+            a: Annotated[int, cf.Format("uri")] = 1
+
+        for of, says in ((Unknown, "no format is called 'ipv5'"), (Number, "is for a text")):
+            with self.assertRaisesRegex(TypeError, says):
+                cf.load(of, app="cftest", argv=["cftest"])
+        with mock.patch("configforge._native.HAVE_ENV_NAME", False), \
+                self.assertRaisesRegex(RuntimeError, "2.8"):
+            cf.load(Formats, app="cftest", argv=["cftest"])
 
     def test_checks_of_earlier_builds(self):
         """A snapshot of a Live has its checks as long as it is there."""

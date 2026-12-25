@@ -643,7 +643,8 @@ static cf_bool value_refused(const cf_def* d, const cf_value* v) {
     unit_value(d, &x);
     k = cf_def_refusal(d, &x);
     return (k == CF_REFUSAL_RANGE || k == CF_REFUSAL_ALLOWED ||
-            k == CF_REFUSAL_TOO_SHORT || k == CF_REFUSAL_TOO_LONG)
+            k == CF_REFUSAL_TOO_SHORT || k == CF_REFUSAL_TOO_LONG ||
+            k == CF_REFUSAL_FORMAT)
                ? CF_TRUE
                : CF_FALSE;
 }

@@ -530,8 +530,8 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
   * D-288. `cf_def` has `cf_text_format format`: none, `ipv4`, `ipv6`, `hostname`, `uri`, `uuid`, `date`, `date-time`, by the names and the rules of JSON Schema (RFC 2673, 4291, 1123, 3986, 4122, 3339). The enumeration may grow.
   * It is a check and no conversion: the text stays as it was written. A list has it for each element. For another type than text it is refused by `cf_define`.
   * Written from the RFCs, without a table larger than 256 bytes and without the platform's `inet_pton`, which a device does not have.
-  * A schema's `format` is read and written; one that is not in the list is refused by name, as before. `gen` writes it in the manual page and in the sample.
-  * The option `CF_WITH_FORMATS` is not made: the seven checks are measured first, and D-273 asks for 4 KB.
+  * A schema's `format` is read and written; one that is not in the list is an annotation, as before. `gen` writes it in the manual page and in the sample.
+  * The option `CF_WITH_FORMATS` is not made: the seven checks are 2.4 KB on a Cortex-M4, and D-273 asks for 4 KB.
 * **files**: `lib/config/include/configforge/cf_define.h`, `lib/config/src/core/validate.c`, a new `lib/config/src/core/textformat.c`, `lib/config/src/bridge/schema.c`, `tools/gen/`, `lib/cxx/`, `bindings/`, `tests/unit/`; last the pages.
 * **steps**:
   1. Tests that fail, with the examples of the RFCs and of JSON-Schema-Test-Suite (MIT), `optional/format`.

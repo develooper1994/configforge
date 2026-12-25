@@ -99,6 +99,15 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             (void)cf_fmt(reason, rcap, "longer than %zu characters", d->max_len);
             return reason;
         }
+        if (!cfi_text_format_holds(d->format, v->u.t.p, v->u.t.n)) {
+            *kind = CF_REFUSAL_FORMAT;
+            if (secret != CF_FALSE) {
+                return sealed(*kind, reason, rcap);
+            }
+            (void)cf_fmt(reason, rcap, "not in the format %s",
+                         cfi_text_format_name(d->format));
+            return reason;
+        }
         if (d->allowed != NULL) {
             size_t i = 0;
             while ((d->allowed[i] != NULL) &&

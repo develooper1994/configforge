@@ -86,6 +86,21 @@ typedef cf_bool (*cf_check_fn)(const cf_value* v, void* user, char* why, size_t 
    functions below cover the ordinary cases.
    The size field is what lets fields be added later without changing
    a single signature. */
+/* What a text denotes, by the name JSON Schema's `format` has for it and by the RFC
+   that it points to (2.8, D-288): 2673, 4291, 1123, 3986, 4122, and 3339 twice. An
+   address has no zone ("%eth0"), a host no dot at its end, and a URI has a scheme.
+   There can be more in a later release. */
+typedef enum cf_text_format {
+    CF_FORMAT_NONE = 0,
+    CF_FORMAT_IPV4,     /* 192.0.2.1            */
+    CF_FORMAT_IPV6,     /* 2001:db8::1          */
+    CF_FORMAT_HOSTNAME, /* db.example.org       */
+    CF_FORMAT_URI,      /* https://example.org/ */
+    CF_FORMAT_UUID,     /* eight-4-4-4-12 hexadecimal digits */
+    CF_FORMAT_DATE,     /* 2026-12-25           */
+    CF_FORMAT_DATE_TIME /* 2026-12-25T10:00:00Z */
+} cf_text_format;
+
 typedef struct cf_def {
     size_t        size;
     cf_type       type;
@@ -195,6 +210,10 @@ typedef struct cf_def {
        from the contract does not have it. */
     cf_check_fn check;
     void*       check_user;
+
+    /* What a CF_TYPE_TEXT, or each element of a list of them, has to be (2.8,
+       D-288). It is a check: the value stays the text that was written. */
+    cf_text_format format;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
@@ -687,6 +706,12 @@ const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
    False without memory for it. */
 const cf_rel* cfi_defset_pattern(const cf_defset* ds, const char* key);
 cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
+
+/* The name of a format, NULL for none; the format of a name, CF_FORMAT_NONE for one
+   that is not known; and whether a text is of it. */
+CF_API const char* cfi_text_format_name(cf_text_format f);
+cf_text_format     cfi_text_format_named(const char* p, size_t n);
+cf_bool            cfi_text_format_holds(cf_text_format f, const char* p, size_t n);
 
 /* One more name of a variable, and the one that is `name`, or NULL. */
 cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,

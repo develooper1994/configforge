@@ -348,6 +348,38 @@ same contract. A keyword the library cannot enforce - `$ref`, `anyOf`,
 `patternProperties` and the rest - is refused by name and place, never
 dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
 
+### A text of a format
+
+A definition says what a text has to be, and a value that is not is refused, as
+one out of its range is (2.8, D-288):
+
+```c
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_TEXT, "upstream");
+d.format = CF_FORMAT_URI;
+cf_builder_define(b, &d);          /* upstream: not in the format uri */
+```
+
+| Format | Is | From |
+| --- | --- | --- |
+| `ipv4` | `192.0.2.1`, no zero in front of a number | RFC 2673 |
+| `ipv6` | `2001:db8::1`, `::ffff:192.0.2.1`; without a zone | RFC 4291 |
+| `hostname` | `db.example.org`; no dot at its end, no `_` | RFC 1123 |
+| `uri` | `https://example.org/`; with its scheme | RFC 3986 |
+| `uuid` | 32 hexadecimal digits in five groups | RFC 4122 |
+| `date` | `2026-12-25`, a day that there is | RFC 3339 |
+| `date-time` | `2026-12-25T10:00:00Z`, with its offset | RFC 3339 |
+
+It is a check and no conversion: the value stays the text that was written. A list
+has it for each element, and references are replaced before the look. In a table of
+fields it is `CF_FIELD_FORMAT(settings, CF_FORMAT_URI)` behind the field, in
+`CF_FIELDS` `cf::format(CF_FORMAT_URI)`, in Python `Annotated[str,
+cf.Format("uri")]`, in Go the tag's `format=uri`, in .NET
+`[Format(TextFormat.Uri)]`, in Rust `Def::format(TextFormat::Uri)`, and in a schema
+`"format": "uri"`. A schema's format that is none of the seven, or a number's, says
+nothing here, as before.
+
 ### Rules between keys
 
 A definition speaks of one key. Five rules speak of several, and there is no

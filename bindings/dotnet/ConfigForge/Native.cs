@@ -349,7 +349,7 @@ internal struct NativeNumbers
     internal int Overflow;
 }
 
-/// <summary>The rest of cf_def as 2.5 has it.</summary>
+/// <summary>The rest of cf_def as 2.8 has it.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativeDefTail
 {
@@ -368,6 +368,9 @@ internal struct NativeDefTail
     internal IntPtr MigrateFromKey;
     internal IntPtr MigrateFrom;
     internal IntPtr MigrateFromUser;
+    internal IntPtr Check;
+    internal IntPtr CheckUser;
+    internal int Format;
 }
 
 /// <summary>cf_iter, which the caller allocates.</summary>
