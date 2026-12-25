@@ -57,3 +57,20 @@ fn no_app_files() {
         .unwrap();
     assert_eq!(cfg.int("n", -1), 3);
 }
+
+/// `Builder::profiles` (Y-80, D-301).
+#[test]
+fn a_profile_in_the_file() {
+    let path = std::env::temp_dir().join(format!("cf-profiles-{}.ini", std::process::id()));
+    fs::write(&path, "n = 1\n[profile.live]\nn = 2\n").unwrap();
+    for (active, want) in [(Some("live"), 2), (Some(""), 1), (None, 1)] {
+        let cfg = Builder::new()
+            .define_int("n", 0, 0, 100, 0)
+            .profiles(active, None)
+            .file("file", rank::USER_FILE, path.to_str().unwrap(), 0, None)
+            .create()
+            .unwrap();
+        assert_eq!(cfg.int("n", -1), want, "{active:?}");
+    }
+    fs::remove_file(path).unwrap();
+}

@@ -4,7 +4,9 @@
  * A file that several programs share holds each one's settings in a table of its
  * own: `[tool.myapp]` in pyproject.toml. This stands between the reader and the
  * flattener and passes on what is in that table and nothing else, so the names
- * outside it need not be keys (D-293).
+ * outside it need not be keys (D-293). It passes over the table whose tables are the
+ * settings of profiles too: the source that reads one of them has it as its part
+ * (D-301).
  */
 
 #include "configforge/cf_flatten.h"
@@ -59,11 +61,39 @@ static cf_bool part_refuse(cfi_part* p, const cf_loc* at) {
     return CF_FALSE;
 }
 
+/* Whether the member `name` of the part is the table of the profiles; `rest` is what
+   follows it in the name, and has no length for the table itself. */
+static cf_bool part_profiles(const cfi_part* p, const char* name, size_t n,
+                             size_t* rest) {
+    size_t len;
+
+    if ((p->profiles == NULL) || (name == NULL)) {
+        return CF_FALSE;
+    }
+    len = strlen(p->profiles);
+    if ((n < len) || (memcmp(name, p->profiles, len) != 0) ||
+        ((n > len) && (name[len] != '.'))) {
+        return CF_FALSE;
+    }
+    *rest = (n > len) ? (n - len - 1u) : 0u;
+    return CF_TRUE;
+}
+
+/* What stands where a profile's table is to be is none. */
+static cf_bool part_misplaced(cfi_part* p, const cf_loc* at) {
+    p->misplaced = CF_TRUE;
+    return part_refuse(p, at);
+}
+
 static cf_bool part_open(cfi_part* p, const char* name, size_t n, cf_bool is_array) {
     part_what what = PART_IN;
     size_t    at   = 0u;
+    size_t    rest = 0u;
 
     if (p->skipped != 0u) {
+        if ((p->in_them != CF_FALSE) && (p->skipped == 1u) && (is_array != CF_FALSE)) {
+            return part_misplaced(p, NULL);
+        }
         ++p->skipped;
         return CF_TRUE;
     }
@@ -77,6 +107,14 @@ static cf_bool part_open(cfi_part* p, const char* name, size_t n, cf_bool is_arr
             return p->up->begin_table(p->up->ctx, name, n);
         }
         what = part_step(p, &name, &n, &at);
+        if ((what == PART_IN) && part_profiles(p, name, n, &rest)) {
+            if (is_array != CF_FALSE) {
+                return part_misplaced(p, NULL);
+            }
+            /* [profile.prod] is a table in the table that nothing else opened. */
+            p->in_them = (rest == 0u) ? CF_TRUE : CF_FALSE;
+            what       = PART_OTHER;
+        }
     }
     if (what == PART_OTHER) {
         p->skipped = 1u;
@@ -109,13 +147,24 @@ static cf_bool part_value(cfi_part* p, const char** name, size_t* n, const cf_lo
                           cf_bool* ok) {
     part_what what = PART_IN;
     size_t    to   = 0u;
+    size_t    rest = 0u;
 
     *ok = CF_TRUE;
     if (p->skipped != 0u) {
+        if ((p->in_them != CF_FALSE) && (p->skipped == 1u) &&
+            ((*name == NULL) || (memchr(*name, '.', *n) == NULL))) {
+            *ok = part_misplaced(p, at);
+        }
         return CF_FALSE;
     }
     if (p->in == 0u) {
         what = (p->ways == 0u) ? PART_WAY : part_step(p, name, n, &to);
+        if ((what == PART_IN) && part_profiles(p, *name, *n, &rest)) {
+            if ((rest == 0u) || (memchr(*name + (*n - rest), '.', rest) == NULL)) {
+                *ok = part_misplaced(p, at);
+            }
+            return CF_FALSE;
+        }
     }
     if (what == PART_WAY) {
         *ok = part_refuse(p, at);
@@ -149,6 +198,9 @@ static cf_bool part_end(void* ctx) {
 
     if (p->skipped != 0u) {
         --p->skipped;
+        if (p->skipped == 0u) {
+            p->in_them = CF_FALSE;
+        }
     } else if (p->in != 0u) {
         --p->in;
         ok = p->up->end(p->up->ctx);
@@ -175,12 +227,14 @@ static void* part_work(void* ctx, size_t n) {
     return p->up->reserve_work(p->up->ctx, n);
 }
 
-void cfi_flatten_part(cf_flatten* f, cfi_part* p, const char* name) {
+void cfi_flatten_part(cf_flatten* f, cfi_part* p, const char* name,
+                      const char* profiles) {
     (void)memset(p, 0, sizeof *p);
-    p->up   = &f->sink;
-    p->name = name;
-    p->n    = strlen(name);
-    p->sink = f->sink;
+    p->up       = &f->sink;
+    p->name     = (name != NULL) ? name : "";
+    p->n        = strlen(p->name);
+    p->profiles = profiles;
+    p->sink     = f->sink;
 
     p->sink.ctx          = p;
     p->sink.begin_table  = part_table;
@@ -199,9 +253,16 @@ cf_bool cfi_part_verdict(const cfi_part* p, cf_bool ok, const char* path,
     if (p->refused == CF_FALSE) {
         return ok;
     }
-    (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
-                       "'%s': '%s' is to be read from it, and is not a table", path,
-                       p->name);
+    if (p->misplaced != CF_FALSE) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "'%s': '%s' has a table for each profile, and there is "
+                           "something else in it or in its place",
+                           path, p->profiles);
+    } else {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "'%s': '%s' is to be read from it, and is not a table", path,
+                           p->name);
+    }
     cf_error_place(err, CF_REASON_STRUCTURE, p->line, p->col);
     return CF_FALSE;
 }

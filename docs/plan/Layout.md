@@ -19,7 +19,8 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
   commands, Y-76, a program's struct written back, Y-77, a search up to the project's
   root, Y-78, a text for an
   absent key in a reference, Y-79, a function
-  that decodes one text, then the other ideas under
+  that decodes one text, Y-80, a profile's
+  settings in the file itself, then the other ideas under
   "After 2.8.0" in `docs/Roadmap.md`, each with a card when its turn comes, then
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.

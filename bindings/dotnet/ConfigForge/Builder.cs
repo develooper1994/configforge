@@ -243,6 +243,19 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    /// <summary>In every file added after this, <c>[profile.production]</c> is over the
+    /// keys beside it when that is the profile. <paramref name="active"/> is its name,
+    /// "" for none; null finds it in the command line and the environment, as
+    /// <see cref="AppFiles"/> does. <paramref name="table"/> is what the table is
+    /// called.</summary>
+    public Builder Profiles(string? active = null, string table = "profile")
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_profiles(h.DangerousGetHandle(), h.Pins.Text(table),
+                                       h.Pins.Text(active));
+        return this;
+    }
+
     /// <summary><c>${name::text}</c> in a value is what <paramref name="decode"/> makes
     /// of the text: a file that anybody may read then has one secret in it, and the key
     /// to it is the program's. The key of such a value must be sensitive, unless

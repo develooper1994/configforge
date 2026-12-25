@@ -162,8 +162,8 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                             io->under);
     }
 #if CF_WITH_INCLUDE
-    if ((io != NULL) && (io->part != NULL)) {
-        cfi_flatten_part(&flat, &part, io->part);
+    if ((io != NULL) && ((io->part != NULL) || (io->profiles != NULL))) {
+        cfi_flatten_part(&flat, &part, io->part, io->profiles);
     }
 #endif
     if ((io != NULL) && (io->folding != NULL) &&
@@ -171,8 +171,10 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
     }
     if (io != NULL) {
-        io->files  = NULL;
-        io->nfiles = 0;
+        if (io->again == CF_FALSE) {
+            io->files  = NULL;
+            io->nfiles = 0;
+        }
 #if CF_WITH_INCLUDE
         if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u) {
             inc = cfi_include_open(cf_ks_arena(ks), &flat, path, io);
@@ -258,8 +260,25 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
                         const cf_blob* blob, const char* path, cfi_include_opts* io,
                         cf_error* err) {
     const source_in in = source_whole(blob, CF_FALSE);
+    cf_bool         ok = source_read_in(s, ks, codec, &in, path, io, err);
 
-    return source_read_in(s, ks, codec, &in, path, io, err);
+#if CF_WITH_INCLUDE
+    if (ok && (io != NULL) && (io->active != NULL)) {
+        /* The same bytes once more for the profile's table: what is read later at a
+           rank is over what was read before (D-301). */
+        const char* part     = io->part;
+        const char* profiles = io->profiles;
+
+        io->part     = io->active;
+        io->profiles = NULL;
+        io->again    = CF_TRUE;
+        ok           = source_read_in(s, ks, codec, &in, path, io, err);
+        io->part     = part;
+        io->profiles = profiles;
+        io->again    = CF_FALSE;
+    }
+#endif
+    return ok;
 }
 
 /* The codec the name or the program chooses, and how: the codec handed
@@ -699,7 +718,8 @@ static file_feed* file_feed_open(const file_state* st, const cf_codec* codec,
         (codec->size <
          offsetof(cf_codec, decode_stream) + sizeof codec->decode_stream) ||
         (codec->decode_stream == NULL) || ((st->flags & CF_ENCODING_MASK) != 0u) ||
-        ((st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u)) {
+        ((st->inc.extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0u) ||
+        (st->inc.active != NULL)) { /* which is read twice */
         return NULL;
     }
     f = (file_feed*)cf_arena_calloc(work, sizeof *f);
@@ -1571,6 +1591,18 @@ void cfi_source_file_part(const cf_source* s, const char* part, const char* unde
     if (st != NULL) {
         st->inc.part  = part;
         st->inc.under = under;
+    }
+}
+
+void cfi_source_file_profiles(const cf_source* s, const char* profiles,
+                              const char* active) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->inc.profiles = profiles;
+        st->inc.active   = active;
+    } else {
+        cfi_source_dir_profiles(s, profiles, active);
     }
 }
 

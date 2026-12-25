@@ -381,6 +381,10 @@ typedef struct cfi_include_opts {
                                                  while they are read; NULL: off */
     const char* part;  /* the table of the document that is read; NULL: all of it */
     const char* under; /* the key that every key is under; NULL: none (D-293) */
+    const char*
+        profiles;       /* the table that has the profiles', passed over; NULL: none */
+    const char* active; /* the active one's, read over the rest; NULL: none (D-301) */
+    cf_bool     again;  /* this is that second reading of the document */
 } cfi_include_opts;
 
 typedef struct cfi_include cfi_include;
@@ -421,6 +425,13 @@ cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
 /* Internal: the part of its file that a source reads, and the key that all of it is
    under (D-293); NULL for none, both borrowed. */
 void cfi_source_file_part(const cf_source* s, const char* part, const char* under);
+
+/* Internal: the table of profiles that a file, a document or each file of a directory
+   has, and the active one's in it, as a part (D-301); NULL for none, both borrowed. */
+void cfi_source_file_profiles(const cf_source* s, const char* profiles,
+                              const char* active);
+void cfi_source_dir_profiles(const cf_source* s, const char* profiles,
+                             const char* active);
 
 /* Internal: turns include and import on for a file or document source made
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
@@ -481,6 +492,10 @@ CF_NODISCARD CF_API cf_bool cfi_search_up(cf_arena* ar, const char* from,
                                           const char* const* files,
                                           const char* const* roots, unsigned flags,
                                           char* buf, cf_error* err);
+
+/* Internal: `val` as a profile's name in `out`, cut where it does not fit: 1, 0 for an
+   empty one, -1 for one that is none. */
+int cfi_profile_name(const char* val, char* out, size_t cap);
 
 /* The profile a program was started with (D-120): `--profile=NAME` or
    `--profile NAME` in argv[1..] up to a `--` (the last wins, an empty NAME is

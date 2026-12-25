@@ -192,6 +192,26 @@ CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_search_up(cf_builder* b, const char* na
                                                    const char* const* roots,
                                                    unsigned           flags);
 
+/* A file's settings for one profile, in the file itself (D-301): in every file,
+ * directory and document that is added after this call, the table `table` (NULL:
+ * "profile") has one table for each profile. The active one's is read as if its keys
+ * stood in the file, over those that do; the others are passed over.
+ *
+ *     port = 8080                      cf_builder_profiles(b, NULL, NULL);
+ *     [profile.production]             cf_builder_app_files(b, "myapp", "toml");
+ *     port = 80                        ./myapp --profile production
+ *
+ * `active` is the profile's name, "" for none; NULL finds it as cf_builder_app_files
+ * does, in the command line and the environment that the builder has by now, and
+ * cf_builder_app_files goes by it. cf_profile says which it was. A list of
+ * the profile's replaces the file's. A file that the program writes to is read whole,
+ * that table too, and so is one that a file includes. (2.9)
+ * Guarantee: basic. the builder holds the first failure, a name that is none
+ * (CF_E_POLICY) or a build without CF_WITH_INCLUDE (CF_E_CAPABILITY), and
+ * cf_builder_create reports it. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_profiles(cf_builder* b, const char* table,
+                                                  const char* active);
+
 /* The configuration profile the program ran under (D-120): the text key
  * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
  * when cf_builder_app_files was called, which then also reads

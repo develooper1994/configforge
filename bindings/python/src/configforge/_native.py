@@ -262,6 +262,7 @@ for _name, _res, _args in [
     ("cf_edit_changes", c_int, (c_void_p, c_size_t)),
     ("cf_builder_overrides", c_int, (B, c_char_p, c_int, c_char_p)),
     ("cf_builder_app_files", c_int, (B, c_char_p, c_char_p)),
+    ("cf_builder_profiles", c_int, (B, c_char_p, c_char_p)),
     ("cf_builder_decoder", c_int, (B, c_char_p, DECODE_FN, c_void_p, c_uint)),
     ("cf_builder_search_up", c_int, (B, c_char_p, c_int, c_char_p, POINTER(c_char_p),
                                      POINTER(c_char_p), c_uint)),

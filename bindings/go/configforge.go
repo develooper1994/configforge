@@ -273,6 +273,24 @@ func (b *Builder) AppFiles(name, format string) *Builder {
 	return b
 }
 
+// Profiles makes [profile.production], in every file added after it, go over the keys
+// beside it when that is the profile. active is its name, "" to find it in the command
+// line and the environment as AppFiles does; table is what the table is called, "" for
+// profile.
+func (b *Builder) Profiles(active, table string) *Builder {
+	if h := b.live(); h != nil {
+		var name, in *C.char
+		if active != "" {
+			name = b.text(active)
+		}
+		if table != "" {
+			in = b.text(table)
+		}
+		C.cf_builder_profiles(h, in, name)
+	}
+	return b
+}
+
 // SearchUp is a file looked for from the directory from, "" for the current one, up
 // to the root of its project: the nearest directory with one of files gives it. The
 // root has one of roots, nil for ".git"; nothing above it is read, and without one

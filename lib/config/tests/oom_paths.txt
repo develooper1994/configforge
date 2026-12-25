@@ -10,6 +10,7 @@
 cf_builder_create|test_oom_paths.c:test_builder_document
 cf_builder_decoder|test_oom_paths.c:test_builder_file
 cf_builder_open|test_oom_paths.c:test_builder_document
+cf_builder_profiles|test_oom_paths.c:test_builder_file
 cf_builder_relation|test_oom_paths.c:test_builder_document
 cf_builder_pattern_budget|-|it allocates nothing
 cf_codec_decode|test_oom_decode.c:sweep_codec

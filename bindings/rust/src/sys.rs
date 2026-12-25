@@ -379,6 +379,11 @@ extern "C" {
         format: *const c_char,
     ) -> cf_bool;
     /// 2.9 (experimental).
+    pub fn cf_builder_profiles(
+        b: *mut cf_builder,
+        table: *const c_char,
+        active: *const c_char,
+    ) -> cf_bool;
     pub fn cf_builder_decoder(
         b: *mut cf_builder,
         name: *const c_char,

@@ -23,6 +23,20 @@ public sealed class SearchTests : IDisposable
 
     public void Dispose() => Directory.Delete(top, true);
 
+    /// <summary>Builder.Profiles (Y-80, D-301).</summary>
+    [Theory]
+    [InlineData("live", 2)]
+    [InlineData("", 1)]
+    [InlineData(null, 1)]
+    public void Profiles(string? active, long want)
+    {
+        string path = Path.Combine(top, "p.ini");
+        File.WriteAllText(path, "n = 1\n[profile.live]\nn = 2\n");
+        using Config cfg = new Builder().DefineInt("n", 0, 0, 100).Profiles(active)
+            .File("file", Rank.UserFile, path).Create();
+        Assert.Equal(want, cfg.GetInt("n"));
+    }
+
     [Theory]
     [InlineData(1, null, "app.ini")]
     [InlineData(2, null, "app.ini", "x.ini")]

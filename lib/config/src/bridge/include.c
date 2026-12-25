@@ -1315,6 +1315,17 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
     inc->hook.member = inc_member;
     inc->hook.ctx    = inc;
     f->hook          = &inc->hook;
+    if ((io->again != CF_FALSE) && (io->nfiles != 0u)) {
+        /* Added to what the first reading of the document took (D-301). */
+        inc->files = (const char**)cf_arena_alloc(ar, io->nfiles * sizeof(char*));
+        if (inc->files == NULL) {
+            return NULL;
+        }
+        (void)memcpy((void*)inc->files, (const void*)io->files,
+                     io->nfiles * sizeof(char*));
+        inc->nfiles = io->nfiles;
+        inc->cap    = io->nfiles;
+    }
     return inc;
 }
 

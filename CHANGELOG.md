@@ -28,6 +28,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `app_files` in C++, Python and Rust, `AppFiles` in Go and .NET: `cf_builder_app_files`, which they did not have
 - `${key:-text}`: the text where the key has no value or an empty one; it may refer in its turn, `${a:-${b:-c}}` (D-299)
 - `cf_builder_decoder`: `${name::text}` in a value is what a function of the program's makes of the text, an encrypted password in a readable file for one; C++, Python, .NET, Go and Rust take a callable (D-300)
+- `cf_builder_profiles`: `[profile.production]` in a file is over the keys beside it when that is the profile, in every format; in C++, Python, .NET, Go and Rust too (D-301)
 
 ### Changed
 

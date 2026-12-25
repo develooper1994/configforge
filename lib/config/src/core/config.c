@@ -137,6 +137,8 @@ struct cf_builder {
        that create defines the key, and the name, NULL for none. */
     cf_bool     profile_key;
     const char* profile;
+    cf_bool     profile_given; /* by the program, to cf_builder_profiles */
+    const char* profiles;      /* the table that has theirs in a file, or NULL */
 };
 
 struct cf_config {
@@ -633,14 +635,19 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
     } else {
         derive_prefix(name, prefix, sizeof prefix);
     }
-    found = cfi_app_profile(b->cli_argc, b->cli_argv, environment, prefix, pname,
-                            sizeof pname);
+    found = (b->profile_given != CF_FALSE)
+                ? 0
+                : cfi_app_profile(b->cli_argc, b->cli_argv, environment, prefix, pname,
+                                  sizeof pname);
     if (found < 0) {
         app_files_refuse(b, name,
                          "cf_builder_app_files: '%s' is not a profile name: letters, "
                          "digits, '_' and '-', up to 32",
                          pname);
         return CF_FALSE;
+    }
+    if (b->profile_given != CF_FALSE) {
+        profile = b->profile;
     }
     if (found > 0) {
         profile = cf_arena_dup(b->arena, pname, strlen(pname));
@@ -671,6 +678,144 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
     b->profile_key = CF_TRUE;
     b->profile     = profile;
     return !b->failed;
+}
+
+/* Whether `part` is one name or more, none empty, no more than a document nests. */
+static cf_bool builder_part_ok(const char* part) {
+    size_t  names = 1u;
+    size_t  n     = 0u; /* of the name so far */
+    size_t  i;
+    cf_bool ok = CF_TRUE;
+
+    for (i = 0u; (part[i] != '\0') && ok; ++i) {
+        if (part[i] != '.') {
+            ++n;
+        } else {
+            ok = (n != 0u) ? CF_TRUE : CF_FALSE;
+            n  = 0u;
+            ++names;
+        }
+    }
+    return (ok && (n != 0u) && (names <= (size_t)CF_FLATTEN_MAX_DEPTH)) ? CF_TRUE
+                                                                        : CF_FALSE;
+}
+
+/* The profile's table in the table of them, in the part of the file that is read;
+   NULL, the builder failed, when it does not fit. */
+static const char* builder_profile_part(cf_builder* b, const char* part) {
+    const char* pieces[3];
+    size_t      n     = 0u;
+    size_t      i     = 0u;
+    cf_error    e     = CF_ERROR_INIT;
+    char*       whole = NULL;
+
+    pieces[0] = part;
+    pieces[1] = b->profiles;
+    pieces[2] = b->profile;
+    for (i = 0u; i < 3u; ++i) {
+        n += (pieces[i] != NULL) ? (strlen(pieces[i]) + 1u) : 0u;
+    }
+    whole = (char*)cf_arena_alloc(b->arena, n);
+    if (whole == NULL) {
+        (void)cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for a profile");
+        builder_fail(b, &e);
+        return NULL;
+    }
+    n = 0u;
+    for (i = 0u; i < 3u; ++i) {
+        const size_t len = (pieces[i] != NULL) ? strlen(pieces[i]) : 0u;
+
+        if (len != 0u) {
+            (void)memcpy(&whole[n], pieces[i], len);
+            n += len;
+            whole[n] = (i < 2u) ? '.' : '\0';
+            ++n;
+        }
+    }
+    if (!builder_part_ok(whole)) {
+        (void)cf_error_set(&e, CF_E_DEFINITION, NULL, whole,
+                           "'%s' is deeper than a document nests", whole);
+        builder_fail(b, &e);
+        return NULL;
+    }
+    return whole;
+}
+
+/* The document just added, `part` of it or all, has the profiles' tables where the
+   program has said that there are any (D-301). */
+static cf_bool builder_profiled(cf_builder* b, const char* part) {
+    const char* active = NULL;
+
+    if (b->profiles == NULL) {
+        return CF_TRUE;
+    }
+    if (b->profile != NULL) {
+        active = builder_profile_part(b, part);
+        if (active == NULL) {
+            return CF_FALSE;
+        }
+    }
+    cfi_source_file_profiles(&b->sources[b->nsources - 1u], b->profiles, active);
+    return CF_TRUE;
+}
+
+cf_bool cf_builder_profiles(cf_builder* b, const char* table, const char* active) {
+    const char* what = (table != NULL) ? table : "profile";
+    const char* own  = NULL;
+    size_t      n    = strlen(what);
+    char        name[64];
+    int         found = 0;
+    cf_error    e     = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+#if CF_WITH_INCLUDE
+    if (active != NULL) {
+        found = cfi_profile_name(active, name, sizeof name);
+    } else {
+        /* Without a prefix the variable would be PROFILE, which is anybody's. */
+        static char* const nothing[] = {NULL};
+        char* const*       env       = (b->env != NULL) ? b->env : cf_environ();
+
+        found = cfi_app_profile(b->cli_argc, b->cli_argv,
+                                (b->prefix[0] != '\0') ? env : nothing, b->prefix, name,
+                                sizeof name);
+    }
+    if (!cf_key_valid(what, n) || (memchr(what, '.', n) != NULL)) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, what,
+                           "'%s' is not one segment of a key, and so no table that has "
+                           "the profiles' tables",
+                           what);
+    } else if (found < 0) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, what,
+                           "'%s' is not a profile name: letters, digits, '_' and '-', "
+                           "up to 32",
+                           name);
+    } else {
+        what = cf_arena_dup(b->arena, what, n);
+        own  = (found > 0) ? cf_arena_dup(b->arena, name, strlen(name)) : NULL;
+        if ((what != NULL) && ((found == 0) || (own != NULL))) {
+            b->profiles      = what;
+            b->profile       = own;
+            b->profile_given = (active != NULL) ? CF_TRUE : CF_FALSE;
+            b->profile_key   = CF_TRUE;
+            return CF_TRUE;
+        }
+        (void)cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for a profile");
+    }
+#else
+    (void)own;
+    (void)n;
+    (void)name;
+    (void)found;
+    (void)active;
+    (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, what,
+                       "the profiles' tables of a file are asked for, and this build "
+                       "was compiled without CF_WITH_INCLUDE");
+#endif
+    builder_fail(b, &e);
+    return CF_FALSE;
 }
 
 cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format) {
@@ -1019,6 +1164,7 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
         if (ok != CF_FALSE) {
             cfi_source_file_attempts(&b->sources[b->nsources - 1u], o->read_attempts);
             builder_include(b, o, extensions);
+            ok = builder_profiled(b, o->part);
         }
         return ok;
     }
@@ -1059,7 +1205,7 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
     cfi_source_file_attempts(s, o->read_attempts);
     ++b->nsources;
     builder_include(b, o, extensions);
-    return CF_TRUE;
+    return (o->writable != CF_FALSE) ? CF_TRUE : builder_profiled(b, o->part);
 }
 
 cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* path,
@@ -1071,26 +1217,6 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
                         builder_is_cfx(b, path, flags) ? (CF_EXT_REF | CF_EXT_INCLUDE |
                                                           CF_EXT_IMPORT | CF_EXT_EXPR)
                                                        : CF_EXT_REF);
-}
-
-/* Whether `part` is one name or more, none empty, no more than a document nests. */
-static cf_bool builder_part_ok(const char* part) {
-    size_t  names = 1u;
-    size_t  n     = 0u; /* of the name so far */
-    size_t  i;
-    cf_bool ok = CF_TRUE;
-
-    for (i = 0u; (part[i] != '\0') && ok; ++i) {
-        if (part[i] != '.') {
-            ++n;
-        } else {
-            ok = (n != 0u) ? CF_TRUE : CF_FALSE;
-            n  = 0u;
-            ++names;
-        }
-    }
-    return (ok && (n != 0u) && (names <= (size_t)CF_FLATTEN_MAX_DEPTH)) ? CF_TRUE
-                                                                        : CF_FALSE;
 }
 
 /* The options a caller's struct holds, member by member as far as its size
@@ -1292,7 +1418,7 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
         builder_include(b, &o,
                         CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR);
     }
-    return CF_TRUE;
+    return builder_profiled(b, NULL);
 }
 
 cf_bool cf_builder_document(cf_builder* b, const char* name, int rank,
@@ -1339,7 +1465,7 @@ cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank,
     }
     cf_source_file_unpackers(s, b->unpackers, b->nunpackers);
     ++b->nsources;
-    return CF_TRUE;
+    return builder_profiled(b, NULL);
 }
 
 cf_bool cf_builder_dotenv(cf_builder* b, const char* name, int rank, const char* path,
@@ -1507,7 +1633,7 @@ cf_bool cf_builder_dir(cf_builder* b, const char* name, int rank, const char* pa
     }
     cf_source_dir_unpackers(s, b->unpackers, b->nunpackers);
     ++b->nsources;
-    return CF_TRUE;
+    return builder_profiled(b, NULL);
 }
 
 /* A codec a builder can take: 1.0's size at least, a name, and reading

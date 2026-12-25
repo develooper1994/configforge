@@ -1362,6 +1362,23 @@ class Schema(unittest.TestCase):
                 cf.Builder().schema_file("s.json")
 
 
+class Profiles(unittest.TestCase):
+    """A profile's settings in the file itself (D-301)."""
+
+    def test_table(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.json")
+            for table in ("profile", "envs"):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"n": 1, table: {"live": {"n": 2}}}, f)
+                for active, want in (("live", 2), ("", 1), (None, 1)):
+                    b = cf.Builder().define_int("n", 0).profiles(active, table)
+                    with b.file("file", cf.rank.USER_FILE, path).create() as c:
+                        self.assertEqual(c["n"], want)
+        with self.assertRaises(cf.Error):
+            cf.Builder().profiles("../x").create()
+
+
 class Decoder(unittest.TestCase):
     """A text that the program decodes (D-300)."""
 

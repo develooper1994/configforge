@@ -64,3 +64,20 @@ func num(t *testing.T, cfg *Config) int64 {
 	}
 	return n
 }
+
+func TestProfiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.ini")
+	if err := os.WriteFile(path, []byte("n = 1\n[envs.live]\nn = 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for active, want := range map[string]int64{"live": 2, "": 1, "other": 1} {
+		cfg, err := New().DefineInt("n", 0, 0, 100).Profiles(active, "envs").File("file", RankUserFile, path).Create()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := num(t, cfg); got != want {
+			t.Errorf("%q: %d", active, got)
+		}
+		cfg.Close()
+	}
+}

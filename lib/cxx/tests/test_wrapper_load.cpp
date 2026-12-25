@@ -693,6 +693,17 @@ static cf_bool same(const char* text, size_t n, char* out, size_t cap, size_t* n
     return CF_TRUE;
 }
 
+static void test_profiles() {
+    static const char doc[] = "{\"n\": 1, \"envs\": {\"live\": {\"n\": 2}}}";
+    cf::Builder       b;
+
+    check(spill(CF_TEST_NAME ".json", doc), "a file with a profile");
+    b.profiles("live", "envs").file("file", CF_RANK_USER_FILE, CF_TEST_NAME ".json");
+    const cf::Config c = b.create();
+    check(c && cf_get_int(c.raw(), "n", 0) == 2, "the profile's");
+    (void)std::remove(CF_TEST_NAME ".json");
+}
+
 static void test_decoded() {
     int        calls = 0;
     const auto count = [&calls](const std::string& text, std::string& out,
@@ -843,6 +854,7 @@ int main() {
     test_command_line();
     test_commands();
     test_searched();
+    test_profiles();
     test_decoded();
     test_written_back();
     test_values();

@@ -721,6 +721,35 @@ returns the name (NULL for none), a derived configuration keeps it, and the
 report's `"profile"` is it unless the program's own `cf_report_info.profile`
 names one.
 
+### A profile in the file itself
+
+A profile that changes a few keys needs no second file (2.9, D-301). The program
+says so before it adds its files:
+
+```c
+cf_builder_profiles(b, NULL, NULL);
+cf_builder_app_files(b, "myapp", "toml");
+```
+
+```toml
+port = 8080
+log = "debug"
+
+[profile.production]
+port = 80
+```
+
+With `--profile production` the port is 80, and `log` is what the file says for all.
+The tables of other profiles are passed over. A list in a profile's table replaces the
+file's. Every format has it, and so has each file of a `conf.d/`; a file that is
+included is read as it stands.
+
+The second argument is another name for the table, the third the profile's name where
+the program knows it: `""` is none, and NULL looks in the command line and the
+environment that the builder has by then. In that table only tables may stand, so
+`[profile]` with a key in it is refused. In C++, Python and Rust it is `profiles`, in
+Go and .NET `Profiles`.
+
 ## 5. Asking why
 
 This is the question the library exists to answer:

@@ -319,7 +319,23 @@ static int try_decoder(void* ctx, const cf_allocator* a, cf_u64* digest,
     return finish_create(b, digest, err);
 }
 
+static int try_profiles(void* ctx, const cf_allocator* a, cf_u64* digest,
+                        cf_error* err) {
+    const load_case* lc = (const load_case*)ctx;
+    cf_builder*      b  = cf_build(a);
+
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_builder_profiles(b, "server", "x");
+    (void)cf_builder_file(b, "file", CF_RANK_USER_FILE, lc->path, NULL, 0);
+    return finish_create(b, digest, err);
+}
+
 static void test_builder_file(void) {
+    static load_case profiled = {"json", "{\"n\": 1, \"server\": {\"x\": {\"n\": 2}}}",
+                                 "cf_oom_profiles.json"};
     static load_case lc = {"json", "{\"server\": {\"port\": 8080}, \"name\": \"x\"}",
                            "cf_oom_paths.json"};
 
@@ -330,6 +346,10 @@ static void test_builder_file(void) {
     (void)cf_oom_sweep("a file", try_builder_file, (void*)&lc);
     (void)cf_oom_sweep("a file looked for", try_builder_search, (void*)&lc);
     (void)cf_oom_sweep("a text decoded", try_decoder, NULL);
+    if (cf_has_feature("include")) {
+        check(spill(profiled.path, profiled.text), "a file with a profile");
+        (void)cf_oom_sweep("a profile in a file", try_profiles, (void*)&profiled);
+    }
 }
 
 #if CF_WITH_DIR

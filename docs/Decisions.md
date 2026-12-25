@@ -320,6 +320,7 @@ gets reopened every six months.
 | [D-298](decisions/D-298.md) | A file is looked for up to the project's root, and not above it | adds to D-83, D-124 | Built: [Y-77](plan/Y-asked.md#y-77) |
 | [D-299](decisions/D-299.md) | A reference may say what stands for a key with no value | adds to D-10, D-228 | Built: [Y-78](plan/Y-asked.md#y-78) |
 | [D-300](decisions/D-300.md) | A program's function may decode one text in a value | adds to D-10, D-31 | Built: [Y-79](plan/Y-asked.md#y-79) |
+| [D-301](decisions/D-301.md) | A file's settings for one profile are in the file itself | adds to D-120, D-293 | Built: [Y-80](plan/Y-asked.md#y-80) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

@@ -1194,6 +1194,16 @@ impl Builder {
         self
     }
 
+    /// In every file added after this, `[profile.production]` is over the keys beside it
+    /// when that is the profile. `active` is its name, `Some("")` for none; `None` finds
+    /// it in the command line and the environment, as [`Builder::app_files`] does.
+    /// `table` is what the table is called, `None` for `profile`.
+    pub fn profiles(mut self, active: Option<&str>, table: Option<&str>) -> Builder {
+        let (t, a) = (self.keep.opt(table), self.keep.opt(active));
+        unsafe { sys::cf_builder_profiles(self.b, t, a) };
+        self
+    }
+
     /// `${name::text}` in a value is what `decode` makes of the text: a file that
     /// anybody may read then has one secret in it, and the key to it is the program's.
     /// The key of such a value must be [`flag::SENSITIVE`]. What an `Err` says is shown, so

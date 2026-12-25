@@ -96,6 +96,9 @@ internal static partial class Native
     internal static partial int cf_builder_app_files(IntPtr b, IntPtr name, IntPtr format);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_profiles(IntPtr b, IntPtr table, IntPtr active);
+
+    [LibraryImport(Library)]
     internal static partial int cf_builder_decoder(IntPtr b, IntPtr name, IntPtr fn, IntPtr user, uint flags);
 
     [LibraryImport(Library)]

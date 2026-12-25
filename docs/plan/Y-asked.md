@@ -304,3 +304,25 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_decoder`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a value without a reference pays for it.
 * **docs**: `docs/decisions/D-300.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-80"></a>
+## Y-80 - A profile's settings in the file itself
+
+* **id**: Y-80
+* **goal**: `[profile.production]` in a file is over the keys beside it when that is the profile.
+* **why**: a profile that changes three keys needs a second file today. Spring Boot and SmallRye Config keep them in one.
+* **needs**: Y-72
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-301: a table of tables, asked for by the program, read once and decoded twice.
+* **files**: `lib/config/src/bridge/part.c`, `lib/config/src/bridge/file.c`, `lib/config/src/bridge/dir.c`, `lib/config/src/core/config.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: the four formats, the profile before and after what it is over, another profile's keys, lists, a part of a file, an include in it, a directory, and what is no table.
+  2. The filter passes over the table; the document is decoded again for the active one.
+  3. The name, from the program, the command line or the environment.
+  4. C++, Python, .NET, Go, Rust.
+* **accept**: `unit.test_profiles`, `unit.test_dirlimits`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: a program without profiles pays for it.
+* **docs**: `docs/decisions/D-301.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

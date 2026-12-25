@@ -1394,7 +1394,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
 * ✅ **A function of the program's that decodes one value**, an encrypted one in a
   readable file (SmallRye) ([Y-79](plan/Y-asked.md#y-79)).
 * ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).
-* ⬜ **Sections for one profile inside a file** (Spring, SmallRye).
+* ✅ **Sections for one profile inside a file** (Spring, SmallRye)
+  ([Y-80](plan/Y-asked.md#y-80)).
 * ⬜ **Hidden keys and headings in the usage** (clap).
 * ⬜ **`null` as absence** for a key whose schema allows it: pydantic and serde write
   such documents.

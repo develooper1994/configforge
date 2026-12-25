@@ -1123,6 +1123,16 @@ class Builder {
         return *this;
     }
 
+    /* In every file added after this, [profile.production] is over the keys beside it
+       when that is the profile (cf_builder_profiles, 2.9). 0 for `active` finds it in
+       the command line and the environment, 0 for `table` is "profile". */
+    Builder& profiles(const char* active = 0, const char* table = 0) {
+        if (b_) {
+            (void)cf_builder_profiles(b_, table, active);
+        }
+        return *this;
+    }
+
     /* "${name::text}" in a value is what `fn` makes of the text (cf_builder_decoder,
        2.9); the key must be sensitive unless `flags` has CF_DECODES_PLAIN. */
     Builder& decoder(const char* name, cf_decode_fn fn, void* user = 0,

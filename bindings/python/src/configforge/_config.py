@@ -271,6 +271,14 @@ class Builder:
             self._keep.argv(files), None if roots is None else self._keep.argv(roots), flags)
         return self
 
+    def profiles(self, active: str | None = None, table: str | None = None) -> Builder:
+        """In every file added after this, ``[profile.production]`` is over the keys
+        beside it when that is the profile (2.9). ``active`` is its name, ``""`` for
+        none; None finds it in the command line and the environment, as `app_files`
+        does. ``table`` is what the table is called, None for ``profile``."""
+        n.lib.cf_builder_profiles(self._live(), self._keep.s(table), self._keep.s(active))
+        return self
+
     def decoder(self, name: str, decode: Callable[[str], str | bytes], *,
                 secret: bool = True) -> Builder:
         """``${name::text}`` in a value is what ``decode`` makes of the text (2.9):

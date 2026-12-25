@@ -132,6 +132,7 @@ set(CF_UNIT_TESTS
     test_places
     test_appfiles
     test_decoder
+    test_profiles
     test_search_up
     test_app_profile
     test_serve

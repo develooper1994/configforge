@@ -176,16 +176,21 @@ typedef struct cfi_part {
     const cf_doc_sink* up;
     const char*        name;
     size_t             n;
-    size_t   at[CF_FLATTEN_MAX_DEPTH + 1]; /* how much of name the open tables are */
-    size_t   ways;                         /* the open tables on the way to it */
-    size_t   in;                           /* the open ones in it */
-    size_t   skipped;                      /* and in another */
-    cf_bool  refused;
-    unsigned line;
-    unsigned col;
+    size_t      at[CF_FLATTEN_MAX_DEPTH + 1]; /* how much of name the open tables are */
+    size_t      ways;                         /* the open tables on the way to it */
+    size_t      in;                           /* the open ones in it */
+    size_t      skipped;                      /* and in another */
+    const char* profiles;  /* the table in it whose tables are profiles; NULL: none */
+    cf_bool     in_them;   /* what is skipped is that table (D-301) */
+    cf_bool     misplaced; /* and what was refused is in it or in its place */
+    cf_bool     refused;
+    unsigned    line;
+    unsigned    col;
 } cfi_part;
 #if CF_WITH_INCLUDE
-void    cfi_flatten_part(cf_flatten* f, cfi_part* p, const char* name);
+/* `name` NULL is the whole document. */
+void    cfi_flatten_part(cf_flatten* f, cfi_part* p, const char* name,
+                         const char* profiles);
 cf_bool cfi_part_verdict(const cfi_part* p, cf_bool ok, const char* path,
                          cf_error* err);
 #endif
