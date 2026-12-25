@@ -341,6 +341,15 @@ static cf_bool ini_line_ends(const char* p, size_t n, size_t* i, unsigned* state
     return (*i < n) ? CF_TRUE : CF_FALSE;
 }
 
+/* A name that is refused, and where; what it is may be a value's text. Apart, so that
+   the loop over the lines keeps its registers. */
+static CF_NOINLINE cf_bool ini_name_refused(const ini_scan* s, const char* at,
+                                            cf_reason reason, const char* what,
+                                            cf_error* err) {
+    return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
+                           cfi_text_offset(&s->t, at), reason, "%s", what);
+}
+
 /* The document, its text at s->t. */
 static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) {
     int          depth = 0;
@@ -440,32 +449,33 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
         }
 
         {
-            const char*  kstart = s->t.p;
-            const char*  eq;
-            const char*  key;
-            const char*  val;
-            size_t       klen;
-            size_t       vlen;
-            cf_value     v;
-            cf_loc       at;
-            unsigned int col = cfi_text_col(&s->t, s->t.p);
+            const char* const kstart = s->t.p;
+            const char* const end    = s->t.end; /* the line is held: neither moves */
+            const char*       eq     = kstart;
+            const char*       key;
+            const char*       val;
+            size_t            klen;
+            size_t            vlen;
+            cf_value          v;
+            cf_loc            at;
+            unsigned int      col = cfi_text_col(&s->t, s->t.p);
 
-            while ((s->t.p < s->t.end) && (*s->t.p != '=') && (*s->t.p != '\n')) {
-                ++s->t.p;
+            while ((eq < end) && (*eq != '=') && (*eq != '\n')) {
+                ++eq;
             }
-            if ((s->t.p >= s->t.end) || (*s->t.p != '=')) {
+            s->t.p = eq;
+            if ((eq >= end) || (*eq != '=')) {
                 return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                        cfi_text_offset(&s->t, s->t.p), CF_REASON_SYNTAX,
                                        "expected 'key = value'");
             }
-            klen = cf_text_trim(kstart, (size_t)(s->t.p - kstart), &key);
-            eq   = s->t.p;
-            ++s->t.p;
-
+            klen = cf_text_trim(kstart, (size_t)(eq - kstart), &key);
             {
-                const char* vstart = s->t.p;
-                s->t.p             = ini_lf_end(s->t.p, s->t.end);
-                vlen = cf_text_trim(vstart, (size_t)(s->t.p - vstart), &val);
+                const char* const vstart = &eq[1];
+                const char* const vend   = ini_lf_end(vstart, end);
+
+                s->t.p = vend;
+                vlen   = cf_text_trim(vstart, (size_t)(vend - vstart), &val);
             }
             /* Quotes are stripped when they wrap the whole value.
                They are never required, so a value that merely contains
@@ -517,10 +527,9 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                                 key, nlen, earlier);
                         }
                         if ((nlen > klimit) || !out->begin_array(out->ctx, key, nlen)) {
-                            return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line,
-                                                   0, cfi_text_offset(&s->t, kstart),
-                                                   CF_REASON_KEY,
-                                                   "a name that is not a valid key");
+                            return ini_name_refused(s, kstart, CF_REASON_KEY,
+                                                    "a name that is not a valid key",
+                                                    err);
                         }
                         run.name = key;
                         if (names.copies != CF_FALSE) {
@@ -558,10 +567,8 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                     /* name[i]: the flat name.i every format's element is */
                     if (((klen + 1u) > (klimit + 1u)) ||
                         !cf_sink_grow(out, &flat, &fcap, 0, klen + 1u)) {
-                        return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
-                                               cfi_text_offset(&s->t, kstart),
-                                               CF_REASON_TOO_LONG,
-                                               "a name that is too long");
+                        return ini_name_refused(s, kstart, CF_REASON_TOO_LONG,
+                                                "a name that is too long", err);
                     }
                     (void)memcpy(flat, key, nlen);
                     flat[nlen] = '.';
@@ -570,10 +577,8 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
                     klen = klen - 1u;
                 }
                 if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
-                    return cf_text_fail_at(err, CF_E_KEY, s->file, s->t.tr.line, 0,
-                                           cfi_text_offset(&s->t, kstart),
-                                           CF_REASON_KEY,
-                                           "a name that is not a valid key");
+                    return ini_name_refused(s, kstart, CF_REASON_KEY,
+                                            "a name that is not a valid key", err);
                 }
             }
         }

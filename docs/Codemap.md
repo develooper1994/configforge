@@ -3611,9 +3611,10 @@
 - ini_names_add 290-320
 - ini_names_seen 326-334
 - ini_line_ends 338-342
-- ini_document 345-607
-- ini_decode 609-615
-- ini_decode_stream 619-634
+- ini_name_refused 346-351
+- ini_document 354-612
+- ini_decode 614-620
+- ini_decode_stream 624-639
 `lib/serialize/src/ini_edit.c`
 - struct ie_line 31-39
 - struct ie_walk 41-49
