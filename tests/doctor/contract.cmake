@@ -18,6 +18,8 @@ function(doctor_run expected)
     message(FATAL_ERROR "${ARGN}: expected exit ${expected}, got ${rc}")
   endif()
   string(REGEX REPLACE " +" " " out "${out}${err}")
+  # A list of findings cannot hold the semicolon that is in some.
+  string(REPLACE ";" "," out "${out}")
   set(all
       "${out}"
       PARENT_SCOPE)
@@ -137,11 +139,11 @@ findings("only what changed" "warning limit in the contract, absent in lacks.jso
 report(left.json "${host}" "${count}" "${typo}" "${more}")
 report(right.json "${count}" "${typo}" "${unread}")
 doctor_run(0 diff left.json right.json --schema contract.json --fail-on never)
-string(CONCAT gone "warning server.host present in left.json, absent in right.json; "
+string(CONCAT gone "warning server.host present in left.json, absent in right.json, "
               "the contract has it")
-string(CONCAT more "warning verbose present in left.json, absent in right.json; "
+string(CONCAT more "warning verbose present in left.json, absent in right.json, "
               "the contract does not have it")
-string(CONCAT name "warning name present in right.json, absent in left.json; "
+string(CONCAT name "warning name present in right.json, absent in left.json, "
               "the contract has it")
 findings(
   "two reports"

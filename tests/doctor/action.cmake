@@ -195,7 +195,8 @@ if(NOT rc EQUAL 0 OR NOT text MATCHES "CFD002")
 endif()
 file(
   WRITE ${WORK}/action_contract.json
-  [[{"type": "object", "properties": {"only_here": {"type": "string", "default": "x"}}}]]
+  [[{"type": "object", "properties": {
+  "only_here": {"type": "string", "default": "x"}}}]]
 )
 execute_process(
   COMMAND ${CMAKE_COMMAND} -E env CONFIGFORGE_DOCTOR=${DOCTOR} ${BASH}
