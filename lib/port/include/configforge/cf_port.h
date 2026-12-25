@@ -298,7 +298,7 @@ typedef int cf_bool;
 /* A helper kept out of its caller, so that its locals are not added to the
    caller's stack frame (gate.stack's budget): in a portable build of GCC too,
    whose frames have the same budget. */
-#if CF_GNUC
+#if CF_GNUC > 0
 #define CF_NOINLINE __attribute__((noinline))
 #else
 #define CF_NOINLINE
