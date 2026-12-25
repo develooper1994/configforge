@@ -12,7 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - The mutation run of a large pull request ends with the score of what it reached and names the tests it did not, where it was cut off without a result
-- The library's sources: the MISRA reports nobody had decided on are fewer than half of 2.6.0's, by parentheses, unsigned constants, conditions that are comparisons and one declaration a line; the objects are the same
+- The library's sources: 858 MISRA reports are undecided where 2.6.0 had 6,009, by parentheses, unsigned constants, conditions that are comparisons and one declaration a line, which leave the compiled code as it was, and by reasons written for the rest
 
 ### Fixed
 
