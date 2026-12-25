@@ -1572,7 +1572,7 @@ jobs:
           ldd "$RUNNER_TEMP"/infer/lib/infer/infer/bin/infer | grep 'not found' || true
       - name: Build the libraries with clang
         run: |
-          cmake -S . -B binfer -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF -DCF_WITH_CXX=OFF -DCF_WITH_XML=OFF -DCF_WITH_SQLITE=OFF
+          cmake -S . -B binfer -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF -DCF_WITH_CXX=OFF -DCF_WITH_SQLITE=OFF
           cmake --build binfer --target configforge configforge_serialize
       - name: Run Infer
         run: |

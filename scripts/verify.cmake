@@ -1264,7 +1264,6 @@ foreach(x ${EXTRA})
       -DCF_BUILD_EXAMPLES=OFF
       -DCF_BUILD_TOOLS=OFF
       -DCF_WITH_CXX=OFF
-      -DCF_WITH_XML=OFF
       -DCF_WITH_SQLITE=OFF)
     step(
       "infer build"

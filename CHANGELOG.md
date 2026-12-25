@@ -16,7 +16,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON is read faster: numbers, escapes, white space and text past ASCII (D-307)
 - A list of records with a contract loads in about half the time and with two fifths less memory (D-307)
 
-## 2.9.0 — unreleased
+## 2.9.0 — 2026-12-26
 
 ### Added
 
