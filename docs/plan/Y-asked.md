@@ -36,7 +36,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (59dfa4ea)
 * **decided**:
   * D-289. `$ref` takes `#/$defs/<name>`, `#/definitions/<name>` and any JSON Pointer in the same document; another document is refused by name, since a contract opens no other file. The words beside it apply too, as in 2020-12, and one that says another thing than the part it names is refused.
   * What is read is the part in the place of the reference. A reference to itself, by any way, is refused with its path: a contract of a tree has no end. 4 MiB brought by references from one document at most, so that references of references cannot make more.
