@@ -343,6 +343,8 @@ static int try_file_by(void* ctx, const cf_allocator* a, cf_u64* digest,
         return no_room(err, "a builder");
     }
     (void)cf_builder_text(b, "which", "paths", 0u);
+    (void)cf_builder_int(b, "server.port", 0, 0, 0, 0u);
+    (void)cf_builder_describe(b, "server", "Where it listens");
     (void)cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "which", "cf_oom_*.json",
                              NULL);
     return finish_create(b, digest, err);

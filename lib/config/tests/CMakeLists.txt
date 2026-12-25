@@ -141,6 +141,7 @@ set(CF_UNIT_TESTS
     test_fold
     test_file_relative
     test_file_by
+    test_describe
     test_command
     test_subcommand
     test_fields_edit

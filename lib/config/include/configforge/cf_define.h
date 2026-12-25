@@ -58,10 +58,16 @@ enum {
        command's table, which then has commands of its own: `tool remote add`. */
     CF_COMMAND = 1u << 8,
 
+    /* Not offered: the usage, a man page, a sample and a shell's completion are without
+       the key, for a switch of the developers (2.9, D-303). It is read, checked and
+       reported like any other, and a schema has it with "x-hidden". */
+    CF_HIDDEN = 1u << 9,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
-                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED | CF_COMMAND
+                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED | CF_COMMAND |
+                   CF_HIDDEN
 };
 
 typedef enum cf_on_invalid {
@@ -353,6 +359,13 @@ typedef struct cf_env_name {
     size_t              turn;
 } cf_env_name;
 
+/* What a table of keys is for, or a command (D-303); by name in byte order. */
+typedef struct cf_table_text {
+    struct cf_table_text* next;
+    const char*           name; /* "server", "servers.*", "remote.add" */
+    const char*           text;
+} cf_table_text;
+
 /* A key that names the command, and the length of its table with the dot (D-296). */
 typedef struct cf_command {
     struct cf_command* next;
@@ -432,6 +445,8 @@ typedef struct cf_defset {
     cf_command*  commands;  /* the CF_COMMAND keys in their order, or NULL */
     cf_bool      shared;    /* two keys may be of two commands: ask at create */
     size_t       env_turns; /* the most that one key has */
+
+    cf_table_text* texts; /* what the tables are for, or NULL */
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -822,6 +837,22 @@ CF_NODISCARD CF_API cf_bool cfi_command_never(const cf_defset* ds, const char* a
                                               const char* b);
 CF_API const char*          cfi_command_short(const cf_defset* ds, const char* scope,
                                               const char* key);
+/* What the table `name` is for. The second refuses a name that is neither a table of a
+   key nor a command; the first takes it as it is. */
+cf_bool cfi_defset_table(cf_defset* ds, const char* name, const char* text,
+                         cf_error* err);
+cf_bool cfi_defset_describe(cf_defset* ds, const char* name, const char* text,
+                            cf_error* err);
+/* The text of the table name[0, n), and of the innermost one that has a text and the
+   key in it; or NULL. */
+CF_API const cf_table_text* cfi_table_text(const cf_defset* ds, const char* name,
+                                           size_t n);
+CF_API const cf_table_text* cfi_table_of(const cf_defset* ds, const char* key);
+/* Whether a command of the scope has a text; and whether `name` is one of them. */
+CF_API cf_bool cfi_commands_told(const cf_defset* ds, const char* scope);
+CF_API cf_bool cfi_command_named(const cf_defset* ds, const char* scope,
+                                 const char* name);
+
 cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                                        cf_error* err);
 const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);

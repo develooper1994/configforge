@@ -56,6 +56,10 @@ public enum DefineFlags : uint
     /// <summary>A text with allowed values: the program's command, the first argument
     /// without a dash. The table of its name has its keys.</summary>
     Command = 1u << 8,
+
+    /// <summary>Not in the usage, a sample or a shell's completion; read like any other
+    /// key.</summary>
+    Hidden = 1u << 9,
 }
 
 /// <summary>A file source's flags.</summary>
@@ -492,6 +496,17 @@ public sealed class Builder : IDisposable
     {
         BuilderHandle h = Live();
         _ = Native.cf_builder_argument(h.DangerousGetHandle(), h.Pins.Text(key));
+        return this;
+    }
+
+    /// <summary>What a table of keys is for, or a command:
+    /// <c>Describe("server", "Where it listens")</c>. The usage has its keys under that
+    /// line. The keys are defined before.</summary>
+    public Builder Describe(string table, string text)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_describe(h.DangerousGetHandle(), h.Pins.Text(table),
+                                       h.Pins.Text(text));
         return this;
     }
 

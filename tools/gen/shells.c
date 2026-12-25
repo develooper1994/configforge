@@ -43,7 +43,8 @@ static const cf_def* shell_next(const cf_defset* ds, size_t* at) {
         ++*at;
         /* A member of a list's or a map's tables has a number or a name of the
            user's in it, which no word is. */
-        if ((d->flags & CF_DEPRECATED) == 0 && strpbrk(d->key, "*<") == NULL) {
+        if ((d->flags & (CF_DEPRECATED | CF_HIDDEN)) == 0 &&
+            strpbrk(d->key, "*<") == NULL) {
             return d;
         }
     }
@@ -111,6 +112,16 @@ static void shell_commands(FILE* out, const cf_defset* ds, const char* scope,
             before = " ";
         }
     }
+}
+
+/* Guarantee: nothrow. What the command `word` of the scope is for, or NULL. */
+static const char* shell_told(const cf_defset* ds, const char* scope,
+                              const char* word) {
+    char                 name[CF_KEY_MAX];
+    const size_t         n = cf_fmt(name, sizeof name, "%s%s", scope, word);
+    const cf_table_text* t = n < sizeof name ? cfi_table_text(ds, name, n) : NULL;
+
+    return t != NULL && t->text[0] != '\n' ? t->text : NULL;
 }
 
 /* Guarantee: basic. Every scope but the first, with `sep` between. */
@@ -255,12 +266,9 @@ static void zsh_char(FILE* out, char c) {
     }
 }
 
-/* Guarantee: basic. Quote a spelling for Zsh's expansion of the action. */
-static void zsh_word(FILE* out, const char* s) {
-    if (*s == '\0') {
-        fputs("'\\'''\\''", out);
-    }
-    for (; *s != '\0'; ++s) {
+/* Guarantee: basic. Quote s[0, n) for Zsh's expansion of the action. */
+static void zsh_line(FILE* out, const char* s, size_t n) {
+    for (; n != 0; --n) {
         const unsigned char c = (unsigned char)*s;
         if (c == '\n' || c == '\r') {
             fputs(c == '\n' ? "$'\\''\\n'\\''" : "$'\\''\\r'\\''", out);
@@ -270,7 +278,39 @@ static void zsh_word(FILE* out, const char* s) {
             }
             zsh_char(out, *s);
         }
+        ++s;
     }
+}
+
+/* Guarantee: basic. The same of a spelling, which may be empty. */
+static void zsh_word(FILE* out, const char* s) {
+    if (*s == '\0') {
+        fputs("'\\'''\\''", out);
+    }
+    zsh_line(out, s, strlen(s));
+}
+
+/* Guarantee: basic. The commands of a scope, and behind each what it is for. */
+static void zsh_commands(FILE* out, const cf_defset* ds, const char* scope) {
+    const cf_def* d   = cfi_command_at(ds, scope, strlen(scope));
+    const char*   sep = "";
+    size_t        i;
+
+    fputs(" \\\n    '1:command:((", out);
+    for (i = 0; d->allowed[i] != NULL; ++i) {
+        const char* told = shell_told(ds, scope, d->allowed[i]);
+
+        if (shell_plain_word(d->allowed[i])) {
+            fputs(sep, out);
+            zsh_word(out, d->allowed[i]);
+            if (told != NULL) {
+                fputs("\\:", out);
+                zsh_line(out, told, strcspn(told, "\n"));
+            }
+            sep = " ";
+        }
+    }
+    fputs("))'", out);
 }
 
 /* Guarantee: basic. Write Zsh's ordered _arguments specs of one scope. */
@@ -309,7 +349,9 @@ static void zsh_scope(FILE* out, const cf_defset* ds, const char* scope) {
         }
         fputc('\'', out);
     }
-    if (cfi_command_at(ds, scope, strlen(scope)) != NULL) {
+    if (cfi_commands_told(ds, scope)) {
+        zsh_commands(out, ds, scope);
+    } else if (cfi_command_at(ds, scope, strlen(scope)) != NULL) {
         fputs(" \\\n    '1:command:(", out);
         shell_commands(out, ds, scope, "");
         fputs(")'", out);
@@ -383,6 +425,30 @@ static void fish_word(FILE* out, const char* s) {
     fputc('"', out);
 }
 
+/* Guarantee: basic. A line for each command of a scope, with what it is for. */
+static void fish_commands(FILE* out, const cf_defset* ds, const char* name,
+                          const char* fn, const char* scope) {
+    const cf_def* d = cfi_command_at(ds, scope, strlen(scope));
+    size_t        i;
+
+    for (i = 0; d->allowed[i] != NULL; ++i) {
+        const char* told = shell_told(ds, scope, d->allowed[i]);
+
+        if (shell_plain_word(d->allowed[i])) {
+            fprintf(out, "complete -c %s -n '__%s_at \"%s\"' -f -a '%s'", name, fn,
+                    scope, d->allowed[i]);
+            if (told != NULL) {
+                fputs(" -d '", out);
+                for (; *told != '\0' && *told != '\n'; ++told) {
+                    fish_char(out, *told);
+                }
+                fputc('\'', out);
+            }
+            fputc('\n', out);
+        }
+    }
+}
+
 /* Guarantee: basic. Write one Fish completion command per flag of a scope; `fn` is the
    function that knows the scope, or NULL. */
 static void fish_scope(FILE* out, const cf_defset* ds, const char* name, const char* fn,
@@ -390,7 +456,9 @@ static void fish_scope(FILE* out, const cf_defset* ds, const char* name, const c
     size_t        at = 0;
     const cf_def* d;
 
-    if (cfi_command_at(ds, scope, strlen(scope)) != NULL) {
+    if (cfi_commands_told(ds, scope)) {
+        fish_commands(out, ds, name, fn, scope);
+    } else if (cfi_command_at(ds, scope, strlen(scope)) != NULL) {
         fprintf(out, "complete -c %s -n '__%s_at \"%s\"' -f -a '", name, fn, scope);
         shell_commands(out, ds, scope, "");
         fputs("'\n", out);
@@ -478,10 +546,13 @@ static void powershell_commands(FILE* out, const cf_defset* ds) {
     char              scope[CF_KEY_MAX];
 
     while (shell_scope(ds, &at, &i, scope, sizeof scope)) {
-        const char* key  = at->key;
-        const char* word = scope + at->table;
+        const char*          key  = at->key;
+        const char*          word = scope + at->table;
+        const cf_table_text* t    = cfi_table_text(ds, scope, strlen(scope) - 1u);
 
-        fprintf(out, "        ,@('%.*s', '%s')\n", (int)strcspn(word, "."), word, key);
+        fprintf(out, "        ,@('%.*s', '", (int)strcspn(word, "."), word);
+        powershell_description(out, t != NULL && t->text[0] != '\n' ? t->text : key);
+        fputs("')\n", out);
     }
 }
 

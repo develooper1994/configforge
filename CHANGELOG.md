@@ -30,12 +30,15 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_decoder`: `${name::text}` in a value is what a function of the program's makes of the text, an encrypted password in a readable file for one; C++, Python, .NET, Go and Rust take a callable (D-300)
 - `cf_builder_profiles`: `[profile.production]` in a file is over the keys beside it when that is the profile, in every format; in C++, Python, .NET, Go and Rust too (D-301)
 - `cf_builder_file_by`: a file that the value of a key chooses, `conf/db-*.toml` for `db = mysql`, whichever source has the value; in C++, Python, .NET, Go and Rust too (D-302)
+- `cf_builder_describe`: what a table or a command is for, as a heading in the usage and in man pages, samples, completions and schemas; `CF_HIDDEN` for a key that none of them offers (D-303)
+- the usage in C++, Python, .NET, Go and Rust: `usage`
 
 ### Changed
 
 - A command line that is refused says which argument and why, `argv[2]: '-x' is an option, and the letter behind it is none`; it was "source 'cli' could not be read" (D-295)
 - An overrides file has a list that is written with its length as an array, `[1, 2]`, where its format has one; it was a table of `0`, `1` and `count`, and a list could not become shorter (D-297)
 - An `Edit` in Rust and Python keeps what its configuration was built from, and may outlive it
+- a schema's `description` of a table is read, and stands in the usage and the samples (D-303)
 
 ### Fixed
 

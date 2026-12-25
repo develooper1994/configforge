@@ -436,6 +436,47 @@ func TestCommandLine(t *testing.T) {
 	}
 }
 
+func TestUsage(t *testing.T) {
+	type inner struct {
+		Port int `default:"80"`
+	}
+	type outer struct {
+		Tls inner `doc:"The certificate"`
+	}
+	type tool struct {
+		Server inner            `doc:"Where it listens"`
+		Peers  map[string]outer `doc:"Each by its name"`
+		List   []outer          `cf:",optional" doc:"In turn"`
+		Dump   bool             `cf:",hidden" default:"false"`
+	}
+	cfg, err := New().DefineStruct(&tool{}).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	text, err := cfg.Usage("tool", "TOOL_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Usage: tool [options]\n", "\n[server] Where it listens\n  --server.port <int>\n",
+		"env TOOL_SERVER_PORT", "\n[list.<n>.tls] The certificate\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("no %q in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "dump") {
+		t.Fatal(text)
+	}
+	two, err := New().DefineInt("a.n", 1, 0, 9).Describe("a", "One").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer two.Close()
+	if text, _ = two.Usage("t", ""); text != "Usage: t [options]\n\n[a] One\n  --a.n <int>\n        default 1; range 0..9\n" {
+		t.Fatal(text)
+	}
+}
+
 func TestCommands(t *testing.T) {
 	type tool struct {
 		Command string `cf:",oneof=serve|build,command"`

@@ -1397,7 +1397,8 @@ useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured la
   ([Y-81](plan/Y-asked.md#y-81)).
 * ✅ **Sections for one profile inside a file** (Spring, SmallRye)
   ([Y-80](plan/Y-asked.md#y-80)).
-* ⬜ **Hidden keys and headings in the usage** (clap).
+* ✅ **Hidden keys and headings in the usage** (clap)
+  ([Y-82](plan/Y-asked.md#y-82)).
 * ⬜ **`null` as absence** for a key whose schema allows it: pydantic and serde write
   such documents.
 * ⬜ **A table that may be null inside a list's table or under a name**, with required

@@ -1906,6 +1906,43 @@ The key is `cf::command` in C++ (an enumeration with `CF_ENUM`, or `cf::among`),
 `oneof=serve|build,command` in Go, `[Command]` on an enum in .NET, `flag::COMMAND` in Rust
 and `"x-command": true` beside the `enum` in a schema.
 
+### Headings in the usage, and hidden keys
+
+The usage is one list until a table has a text (2.9, D-303):
+
+```c
+cf_builder_describe(b, "server", "Where it listens");
+cf_builder_describe(b, "serve", "Answers requests"); /* a command */
+```
+
+```
+Commands:
+  serve
+        Answers requests
+  build
+
+Options:
+  --verbose
+        default false
+
+[server] Where it listens
+  --server.port <int>
+        default 8080
+```
+
+The keys are defined first. The tables of a list are `peers.*`. A man page, a sample
+file, a schema (`description`) and the completions of Zsh, Fish and PowerShell have the
+text too.
+
+A key with `CF_HIDDEN` is in the schema and in none of the others. It is read and checked
+like any other, and it is no secret: errors and reports name it.
+
+A section of a struct says it in place: `(server, cf::doc("Where it listens"))` in C++,
+`Annotated[Server, cf.Doc("...")]` or the docstring of the class in Python,
+`[Description("...")]` in .NET, the `doc` tag in Go. Hidden are `cf::hidden`,
+`cf.Hidden`, `[Hidden]` and `hidden` in the `cf` tag. The text itself is
+`cfg.usage("myapp", "MYAPP_")` in each of them (`Usage` in Go and .NET).
+
 ### A path relative to its file
 
 `data = "db"` in `/etc/myapp/app.toml` reads as a path beside that file, and a program

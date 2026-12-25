@@ -1928,6 +1928,19 @@ cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name) {
     return CF_TRUE;
 }
 
+cf_bool cf_builder_describe(cf_builder* b, const char* table, const char* text) {
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if (!cfi_defset_describe(&b->defs, table, text, &e)) {
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o) {
     cf_limit_options        defaults;
     const cf_limit_options* use;
@@ -3692,13 +3705,14 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
 static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
                               const char* source_name, const cf_pair* pairs,
                               size_t count, const cf_source* overlay, cf_error* err) {
-    cf_builder*        b;
-    const cf_rel*      rel;
-    const cf_env_name* own;
-    const cf_argument* given;
-    const cf_decoder*  k;
-    size_t             i;
-    const char*        name;
+    cf_builder*          b;
+    const cf_rel*        rel;
+    const cf_table_text* told;
+    const cf_env_name*   own;
+    const cf_argument*   given;
+    const cf_decoder*    k;
+    size_t               i;
+    const char*          name;
 
     b = builder_on(ar, owns);
     if (b == NULL) {
@@ -3801,6 +3815,12 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     }
     for (own = base->defs.env_names; own != NULL; own = own->next) {
         if (!cfi_defset_env_name(&b->defs, own->key, own->name, err)) {
+            cf_builder_abort(b);
+            return NULL;
+        }
+    }
+    for (told = base->defs.texts; told != NULL; told = told->next) {
+        if (!cfi_defset_table(&b->defs, told->name, told->text, err)) {
             cf_builder_abort(b);
             return NULL;
         }

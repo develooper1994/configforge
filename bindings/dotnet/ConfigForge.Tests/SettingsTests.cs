@@ -391,6 +391,34 @@ public class SettingsTests
         _ = Assert.Throws<ConfigForgeException>(() => Run("serve"));
     }
 
+    private sealed record Inner(int Port = 80);
+
+    private sealed class Told
+    {
+        [Description("Where it listens")]
+        public Inner Server { get; set; } = new();
+
+        [Description("Each by its name")]
+        public Dictionary<string, Inner> Peers { get; set; } = [];
+
+        [Hidden]
+        public bool Dump { get; set; }
+    }
+
+    [Fact]
+    public void TheUsageHasTheSections()
+    {
+        using Config cfg = new Builder().Define<Told>().Create();
+        string text = cfg.Usage("tool", "TOOL_");
+        Assert.StartsWith("Usage: tool [options]\n", text, StringComparison.Ordinal);
+        Assert.Contains("\n[server] Where it listens\n  --server.port <int>\n", text, StringComparison.Ordinal);
+        Assert.Contains("\n[peers] Each by its name\n", text, StringComparison.Ordinal);
+        Assert.Contains("env TOOL_SERVER_PORT", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("dump", text, StringComparison.Ordinal);
+        using Config two = new Builder().DefineInt("a.n", 1).Describe("a", "One").Create();
+        Assert.Contains("[a] One", two.Usage("t"), StringComparison.Ordinal);
+    }
+
     private sealed record Places([FileRelative] string Data, [FileRelative] string None = "here");
 
     [Fact]

@@ -333,6 +333,22 @@ public sealed class Config : IDisposable
         return code == 0 ? value : throw Refused(code, key);
     }
 
+    /// <summary>The <c>--help</c> text of the program, from its contract; with the prefix
+    /// of the environment's variables each key's variable too.</summary>
+    public unsafe string Usage(string program, string? environmentPrefix = null)
+    {
+        ConfigHandle h = Live();
+        string name = Native.Whole(program);
+        string? prefix = environmentPrefix is null ? null : Native.Whole(environmentPrefix);
+        nuint n = Native.cf_usage(h, name, prefix, null, 0);
+        byte[] buf = new byte[checked((int)n + 1)];
+        fixed (byte* p = buf)
+        {
+            n = Native.cf_usage(h, name, prefix, p, (nuint)buf.Length);
+        }
+        return System.Text.Encoding.UTF8.GetString(buf, 0, (int)Math.Min(n, (nuint)buf.Length - 1));
+    }
+
     /// <summary>Every candidate for one key, the winner, and why.</summary>
     public unsafe string Explain(string key)
     {

@@ -88,6 +88,35 @@ foreach(what tables maps)
     endif()
   endforeach()
 endforeach()
+
+# What the tables and the commands are for, and no hidden key (D-303).
+set(told "${CMAKE_CURRENT_LIST_DIR}/told.schema.json")
+foreach(lang man sample-toml sample-yaml)
+  run(0
+      "${GEN}"
+      --schema
+      "${told}"
+      --lang
+      "${lang}"
+      --name
+      tool)
+  file(READ "${CMAKE_CURRENT_LIST_DIR}/golden_told_${lang}.txt" expected)
+  if(NOT output STREQUAL expected)
+    message(FATAL_ERROR "${lang} of told: ${output}")
+  endif()
+endforeach()
+run(0
+    "${GEN}"
+    --schema
+    "${told}"
+    --lang
+    c)
+if(NOT output MATCHES "cf_builder_describe\\(b, \"log\", \"Where the" OR NOT output
+                                                                         MATCHES
+                                                                         "CF_HIDDEN")
+  message(FATAL_ERROR "C of told: ${output}")
+endif()
+
 run(0
     "${GEN}"
     --schema

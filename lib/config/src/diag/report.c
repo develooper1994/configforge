@@ -810,6 +810,30 @@ static void schema_indent(cf_sink* out, int depth) {
 /* `md`, when set, is written as "markdownDescription" beside the
    description: what an editor that reads Markdown shows on hover
    (D-219). cf_schema_write never passes one, so its output is as it was. */
+/* What each command is for, beside its name: the word that editors know. */
+static void schema_commands(const schema_ctx* s, const cf_def* d) {
+    const char*  dot = strrchr(d->key, '.');
+    const size_t at  = (dot != NULL) ? ((size_t)(dot - d->key) + 1u) : 0u;
+    char         name[CF_KEY_MAX];
+    size_t       i;
+
+    (void)memcpy(name, d->key, at);
+    name[at] = '\0';
+    if (!cfi_commands_told(s->ds, name)) {
+        return;
+    }
+    cf_sink_puts(s->out, ", \"enumDescriptions\": [");
+    for (i = 0u; d->allowed[i] != NULL; ++i) {
+        const size_t n = at + cf_fmt(&name[at], sizeof name - at, "%s", d->allowed[i]);
+        const cf_table_text* told =
+            (n < sizeof name) ? cfi_table_text(s->ds, name, n) : NULL;
+
+        cf_sink_puts(s->out, (i == 0u) ? "" : ", ");
+        report_quote_z(s->out, (told != NULL) ? told->text : "");
+    }
+    cf_sink_puts(s->out, "]");
+}
+
 /* What the command line has for the key (D-295). */
 static void schema_command(const schema_ctx* s, const cf_def* d) {
     const cf_argument* a = s->ds->arguments;
@@ -828,6 +852,7 @@ static void schema_command(const schema_ctx* s, const cf_def* d) {
     }
     if ((d->flags & (unsigned)CF_COMMAND) != 0u) {
         cf_sink_puts(s->out, ", \"x-command\": true");
+        schema_commands(s, d);
     }
     while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
         a = a->next;
@@ -862,6 +887,9 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
     }
     if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
         cf_sink_puts(out, ", \"x-file-relative\": true");
+    }
+    if ((d->flags & (unsigned)CF_HIDDEN) != 0u) {
+        cf_sink_puts(out, ", \"x-hidden\": true");
     }
     if (d->policy != NULL && d->policy[0] != NULL) {
         size_t i;
@@ -999,7 +1027,8 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
     cf_bool     first   = CF_TRUE;
     /* Once sealed the definitions are sorted and searched; what is left to
        scan is the open prefixes, or everything before that. */
-    const size_t scanned = s->ds->sealed ? cf_defset_count(s->ds) : 0;
+    const size_t         scanned = s->ds->sealed ? cf_defset_count(s->ds) : 0;
+    const cf_table_text* told    = (plen > 0u) ? cfi_table_text(s->ds, p, plen) : NULL;
 
     if (depth >= CF_MAX_DEPTH) {
         if (!s->failed) {
@@ -1011,6 +1040,11 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
     }
     schema_indent(out, depth + 1);
     cf_sink_puts(out, "\"type\": \"object\",\n");
+    if (told != NULL) {
+        schema_indent(out, depth + 1);
+        report_z_field(out, "\"description\": ", told->text);
+        cf_sink_puts(out, ",\n");
+    }
     schema_indent(out, depth + 1);
     cf_sink_puts(out, "\"properties\": {");
 

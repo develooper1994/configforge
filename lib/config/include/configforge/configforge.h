@@ -662,6 +662,18 @@ CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name);
 
+/* What a table of keys is for, or a command: cf_builder_describe(b, "server", "Where
+   it listens") (D-303). The usage puts the keys of the table under a line with its
+   name and the text, and what a command does behind its name; a man page, a sample
+   file and a schema have the text too. The innermost table that has a text is a key's.
+   The keys are defined before. A list's tables are "servers.*". A second text of one
+   table is the one that stays. Refused are a name that no key is under and that is no
+   command, and an empty text. (2.9)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_describe(cf_builder* b, const char* table,
+                                                  const char* text);
+
 /* One more name for `key` on the command line, without its dashes:
    cf_builder_alias(b, "server.port", "p") takes -p 80, -p80 and -p=80, and a longer
    name --port 80 (D-295). Several flags of one letter are one word, -xvf. The key is
@@ -1453,8 +1465,9 @@ CF_API size_t cf_schema(const cf_config* c, const char* title, char* buf, size_t
    its flags (its aliases, then --key), value, description, and one line
    of what the contract knows - required, default, range, length,
    repeatable, environment name, deprecated, sensitive. A sensitive
-   key's default is not shown. `env_prefix` is the one given to
-   cf_builder_env ("MYAPP_" for cf_app); NULL leaves the environment
+   key's default is not shown, and a CF_HIDDEN key not at all. A table
+   with a text (cf_builder_describe) has its keys under a line of its own. `env_prefix`
+   is the one given to cf_builder_env ("MYAPP_" for cf_app); NULL leaves the environment
    name out. `program` NULL is "program". Measure-or-write: the length
    of the whole text, without the NUL; NULL `buf` only measures, and a
    short one gets the prefix that fits. It does not intercept --help:

@@ -121,6 +121,12 @@ public sealed class CommandAttribute : Attribute
 {
 }
 
+/// <summary>In no usage, sample or completion; read like any other key.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class HiddenAttribute : Attribute
+{
+}
+
 /// <summary>A list has no value twice.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class UniqueAttribute : Attribute
@@ -439,6 +445,7 @@ internal sealed class Setting
     internal bool Restart { get; init; }
     internal bool FileRelative { get; init; }
     internal bool Counted { get; init; }
+    internal bool Hidden { get; init; }
     internal bool Command { get; init; }
     internal bool Argument { get; init; }
     internal string[] Aliases { get; init; } = [];
@@ -523,6 +530,7 @@ internal sealed class Setting
                    (Restart ? (uint)DefineFlags.Restart : 0) |
                    (FileRelative ? (uint)DefineFlags.FileRelative : 0) |
                    (Counted ? (uint)DefineFlags.Counted : 0) |
+                   (Hidden ? (uint)DefineFlags.Hidden : 0) |
                    (Command ? (uint)DefineFlags.Command : 0) |
                    (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
@@ -656,6 +664,8 @@ internal sealed class Contract
         internal ParameterInfo? Parameter;
         internal Setting? Setting;
         internal Contract? Section;
+        internal string? Table;    // the key of the section
+        internal string? About;    // what it is for
         internal Contract? Tables; // of a list's elements; Setting is the list's length
         internal bool Measured;    // whether the length has a definition of its own
         internal string? Map;      // the key of a map; its values are Setting, or Section
@@ -814,6 +824,8 @@ internal sealed class Contract
                 throw Wrong(key, "a section is not marked; its properties are");
             }
             m.Section = new Contract(t, m.Map is null ? value : null, key + ".", inside);
+            m.Table = m.Map ?? key;
+            m.About = Say<DescriptionAttribute>()?.Description;
             members.Add(m);
             return;
         }
@@ -868,6 +880,7 @@ internal sealed class Contract
             Secret = Say<SecretAttribute>() is not null,
             FileRelative = Say<FileRelativeAttribute>() is not null,
             Counted = Say<CountedAttribute>() is not null,
+            Hidden = Say<HiddenAttribute>() is not null,
             Command = Say<CommandAttribute>() is not null,
             Argument = Say<ArgumentAttribute>() is not null,
             Aliases = All<AliasAttribute>().Select(a => a.Name).ToArray(),
@@ -931,6 +944,10 @@ internal sealed class Contract
                 _ = Native.cf_builder_numbers(builder, &o);
             }
             m.Section?.Define(builder, pins);
+            if (!string.IsNullOrEmpty(m.About) && m.Section!.members.Count > 0)
+            {
+                _ = Native.cf_builder_describe(builder, pins.Text(m.Table!), pins.Text(m.About));
+            }
             m.Tables?.Define(builder, pins);
             if (m.Tables is not null && !m.Measured)
             {

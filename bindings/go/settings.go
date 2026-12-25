@@ -72,11 +72,11 @@ func (e *Error) Is(target error) bool {
 // file-relative for a path that a file gives relative to itself, alias=p for the
 // option -p too, counted for an int that -vvv makes 3, argument for the next argument
 // without a dash (a slice takes all that are left), command behind oneof= for the
-// program's commands,
+// program's commands, hidden for one that no usage or completion offers,
 // and optional for a field that may stay as it is. The default is the
 // default tag's, or the value the struct already has when that is not zero;
 // a field with neither is required, unless it is a pointer. The doc tag is
-// the key's description.
+// the key's description; a section's stands over its keys in the usage.
 //
 // A field is a bool, an integer (at least its type's range holds), a float,
 // a string, a time.Duration, a type with UnmarshalText - its error is the
@@ -116,6 +116,9 @@ func (b *Builder) DefineStructUnder(key string, v any) *Builder {
 				if err = b.defineField(&p.fields[i], s.FieldByIndex(p.fields[i].index)); err != nil {
 					break
 				}
+			}
+			if err == nil {
+				b.describe(p, "")
 			}
 		}
 	}
@@ -240,7 +243,20 @@ func (f field) under(list string) *field {
 	return &f
 }
 
-type plan struct{ fields []field }
+type plan struct {
+	fields []field
+	told   [][2]string // the sections with a doc tag, and what it says
+}
+
+// describe says what the sections of the plan are for; list is what stands before
+// the plan's keys, "" or "server.*.".
+func (b *Builder) describe(p *plan, list string) {
+	for _, t := range p.told {
+		if b.err == nil {
+			b.Describe(list+t[0], t[1])
+		}
+	}
+}
 
 type planned struct {
 	p   *plan
@@ -349,8 +365,12 @@ func (p *plan) add(t reflect.Type, index []int, prefix string, within []reflect.
 			if options != "" {
 				return argument(prefix+name, "a struct is a section and takes a name alone")
 			}
+			had := len(p.fields)
 			if err := p.add(sf.Type, at, prefix+name+".", within); err != nil {
 				return err
+			}
+			if doc := sf.Tag.Get("doc"); doc != "" && len(p.fields) > had {
+				p.told = append(p.told, [2]string{prefix + name, doc})
 			}
 			continue
 		}
@@ -379,6 +399,9 @@ func (p *plan) add(t reflect.Type, index []int, prefix string, within []reflect.
 				return err
 			}
 			p.fields = append(p.fields, f)
+			if doc := sf.Tag.Get("doc"); doc != "" && len(f.tables.fields) > 0 {
+				p.told = append(p.told, [2]string{prefix + name, doc})
+			}
 			continue
 		}
 		f, err := typeOf(sf.Type)
@@ -439,6 +462,8 @@ func (f *field) option(options string) error {
 			f.flags |= Counted
 		case name == "command" && !given && !f.slice && len(f.oneof) != 0:
 			f.flags |= Command
+		case name == "hidden" && !given:
+			f.flags |= Hidden
 		case name == "restart" && !given:
 			f.flags |= Restart
 		case name == "file-relative" && !given && (f.kind == kindText || f.kind == kindMade):
@@ -672,6 +697,7 @@ func (b *Builder) defineTables(f *field, x reflect.Value) error {
 			return err
 		}
 	}
+	b.describe(f.tables, each+".")
 	return nil
 }
 

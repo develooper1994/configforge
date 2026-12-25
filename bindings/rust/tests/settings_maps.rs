@@ -181,6 +181,22 @@ fn letters_counts_and_arguments() {
 }
 
 #[test]
+fn the_usage_has_the_tables() {
+    let cfg = Builder::new()
+        .define_int("a.n", 1, 0, 9, 0)
+        .define_int("x", 1, 0, 9, flag::HIDDEN)
+        .describe("a", "One")
+        .create()
+        .unwrap();
+    assert_eq!(
+        cfg.usage("t", Some("T_")),
+        "Usage: t [options]\n\n[a] One\n  --a.n <int>\n        \
+         default 1; range 0..9; env T_A_N\n"
+    );
+    assert!(!cfg.usage("t", None).contains("env"));
+}
+
+#[test]
 fn commands_have_their_keys() {
     let run = |args: &[&str]| {
         Builder::new()

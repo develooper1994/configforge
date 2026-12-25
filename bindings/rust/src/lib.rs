@@ -83,6 +83,8 @@ pub mod flag {
     /// A text with allowed values: the program's command, the first argument without a
     /// dash. The table of its name has its keys.
     pub const COMMAND: u32 = super::sys::CF_COMMAND;
+    /// Not in the usage, a sample or a shell's completion; read like any other key.
+    pub const HIDDEN: u32 = super::sys::CF_HIDDEN;
 }
 
 /// A file or directory that may be absent.
@@ -1280,6 +1282,14 @@ impl Builder {
         self
     }
 
+    /// What a table of keys is for, or a command: `describe("server", "Where it
+    /// listens")`. The usage has its keys under that line. The keys are defined before.
+    pub fn describe(mut self, table: &str, text: &str) -> Builder {
+        let (n, t) = (self.keep.s(table), self.keep.s(text));
+        unsafe { sys::cf_builder_describe(self.b, n, t) };
+        self
+    }
+
     /// An environment variable that also gives `key`, by its whole name:
     /// `env_name("server.port", "PORT")`. The key is defined before.
     pub fn env_name(mut self, key: &str, name: &str) -> Builder {
@@ -1588,6 +1598,14 @@ impl Config {
     fn is_sensitive(&self, key: &str) -> bool {
         self.definition(key)
             .is_some_and(|d| d.flags & flag::SENSITIVE != 0)
+    }
+
+    /// The `--help` text of the program, from its contract; with the prefix of the
+    /// environment's variables each key's variable too.
+    pub fn usage(&self, program: &str, env_prefix: Option<&str>) -> String {
+        let (p, e) = (c(program), env_prefix.map(c));
+        let e = e.as_ref().map_or(ptr::null(), |e| e.as_ptr());
+        render(|buf, cap| unsafe { sys::cf_usage(self.c, p.as_ptr(), e, buf, cap) })
     }
 
     /// Why `key` has the value it has: every source that set it.

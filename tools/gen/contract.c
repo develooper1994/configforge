@@ -334,7 +334,8 @@ static void c_flags(FILE* out, unsigned flags) {
                  {CF_UNIQUE, "CF_UNIQUE"},
                  {CF_FILE_RELATIVE, "CF_FILE_RELATIVE"},
                  {CF_COUNTED, "CF_COUNTED"},
-                 {CF_COMMAND, "CF_COMMAND"}};
+                 {CF_COMMAND, "CF_COMMAND"},
+                 {CF_HIDDEN, "CF_HIDDEN"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -720,11 +721,12 @@ static void c_comment_name(FILE* out, const char* path) {
    every line of it and ends it as a bool (`cxx`), the one line that
    differs. */
 static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
-    size_t             n = cf_defset_count(ds);
-    size_t             i;
-    const cf_rel*      r;
-    const cf_env_name* own;
-    const cf_argument* given;
+    size_t               n = cf_defset_count(ds);
+    size_t               i;
+    const cf_rel*        r;
+    const cf_env_name*   own;
+    const cf_argument*   given;
+    const cf_table_text* told;
 
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
@@ -772,6 +774,13 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
     for (given = ds->arguments; given != NULL; given = given->next) {
         fputs("\n    ok = ok && cf_builder_argument(b, ", out);
         c_text(out, given->key);
+        fputs(");\n", out);
+    }
+    for (told = ds->texts; told != NULL; told = told->next) {
+        fputs("\n    ok = ok && cf_builder_describe(b, ", out);
+        c_text(out, told->name);
+        fputs(", ", out);
+        c_text(out, told->text);
         fputs(");\n", out);
     }
     i = 0;
@@ -3130,7 +3139,8 @@ static void py_flags(FILE* out, unsigned flags) {
                  {CF_UNIQUE, "UNIQUE"},
                  {CF_FILE_RELATIVE, "FILE_RELATIVE"},
                  {CF_COUNTED, "COUNTED"},
-                 {CF_COMMAND, "COMMAND"}};
+                 {CF_COMMAND, "COMMAND"},
+                 {CF_HIDDEN, "HIDDEN"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3516,7 +3526,8 @@ static void cj_flags(cf_sink* s, unsigned flags) {
                  {CF_UNIQUE, "unique"},
                  {CF_FILE_RELATIVE, "file-relative"},
                  {CF_COUNTED, "counted"},
-                 {CF_COMMAND, "command"}};
+                 {CF_COMMAND, "command"},
+                 {CF_HIDDEN, "hidden"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 

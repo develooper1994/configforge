@@ -145,6 +145,9 @@ internal static partial class Native
     internal static partial int cf_builder_env_name(IntPtr b, IntPtr key, IntPtr name);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_describe(IntPtr b, IntPtr table, IntPtr text);
+
+    [LibraryImport(Library)]
     internal static partial int cf_builder_alias(IntPtr b, IntPtr key, IntPtr name);
 
     [LibraryImport(Library)]
@@ -207,6 +210,10 @@ internal static partial class Native
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int cf_try_real(ConfigHandle c, string key, out double value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial nuint cf_usage(ConfigHandle c, string program, string? prefix,
+                                                  byte* buf, nuint cap);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static unsafe partial nuint cf_explain(ConfigHandle c, string key, byte* buf,

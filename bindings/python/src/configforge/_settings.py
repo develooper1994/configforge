@@ -33,6 +33,7 @@ import collections.abc
 import dataclasses
 import datetime
 import enum
+import inspect
 import pathlib
 import sys
 import types
@@ -64,7 +65,8 @@ class Range:
 @dataclasses.dataclass(frozen=True)
 class Doc:
     """``Annotated[int, Doc("The port to listen on.")]``: what the usage text
-    and the schema say of the key."""
+    and the schema say of the key, or of a section's keys together. A section without
+    one has the docstring of its class."""
 
     text: str
 
@@ -106,6 +108,11 @@ class Counted:
 class Command:
     """``Annotated[Literal["serve", "build"], Command]``: the program's command, the
     first argument without a dash; ``serve.port`` is ``--port`` behind ``serve``."""
+
+
+class Hidden:
+    """``Annotated[bool, Hidden]``: in no usage, sample or completion; read like any
+    other key."""
 
 
 class FileRelative:
@@ -279,10 +286,13 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             raise TypeError(f"{where}: a section is there or its fields are optional, "
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
+        out.doc = spec.doc if spec else None
         for e in extras:
-            if e in (Secret, Unique, FileRelative, Counted, Command, Argument) or isinstance(
-                    e, (Secret, Unique, FileRelative, Counted, Command, Argument, Alias, Check, Range,
-                        Format, Step)):
+            if isinstance(e, Doc):
+                out.doc = e.text
+            if e in (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument) or isinstance(
+                    e, (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument, Alias,
+                        Check, Range, Format, Step)):
                 raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
         if spec and (spec.flags or spec.range is not None):
             raise TypeError(f"{where}: a section has no flags and no range; its fields have")
@@ -332,9 +342,9 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                     out.doc = e.text
                 elif isinstance(e, Range):
                     out.min, out.max = e.min, e.max
-                elif e in (Secret, Unique, FileRelative, Counted, Command, Argument) or isinstance(
-                        e, (Secret, Unique, FileRelative, Counted, Command, Argument, Alias, Check,
-                            Format, Step)):
+                elif e in (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument) or isinstance(
+                        e, (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument,
+                            Alias, Check, Format, Step)):
                     raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
                                     "the dataclass's fields have")
             if out.flags & flag.SENSITIVE:
@@ -395,6 +405,8 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             out.flags |= flag.COMMAND
         elif e is Argument or isinstance(e, Argument):
             out.argument = True
+        elif e is Hidden or isinstance(e, Hidden):
+            out.flags |= flag.HIDDEN
         elif isinstance(e, Alias):
             out.aliases.append(e.name)
         elif isinstance(e, Check):
@@ -418,6 +430,16 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
             yield _field(cls, f, hints[f.name], prefix)
 
 
+def _describe(builder: Builder, section: type[Any], table: str, doc: str | None) -> None:
+    """The table's text: what is said of the field, or its class's own docstring."""
+    said = section.__dict__.get("__doc__")
+    if said and said.startswith(section.__name__ + "("):  # the one dataclass() makes
+        said = None
+    text = doc or inspect.cleandoc(said or "")
+    if text and n.HAVE_DESCRIBE and next(_fields(section, ""), None):
+        builder.describe(table, text)
+
+
 def _define(builder: Builder, cls: type[Any], prefix: str,
             within: tuple[type[Any], ...] = ()) -> None:
     if cls in within:
@@ -429,9 +451,11 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                 builder._define_scalar(f.key + ".count", int, None, f.flags, f.min or 0, f.max,
                                        None, f.doc, None, None)
             _define(builder, f.section, f.key + ".*.", within)
+            _describe(builder, f.section, f.key + ".*", None)
             continue
         if f.section is not None:
             _define(builder, f.section, f.key + (".<name>." if f.is_map else "."), within)
+            _describe(builder, f.section, f.key, f.doc)
             continue
         assert f.kind is not None
         text = f.to_text or (lambda v: v)

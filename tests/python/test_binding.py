@@ -506,6 +506,27 @@ class Window:
     home: Peer = dataclasses.field(default_factory=Peer)
 
 
+@dataclasses.dataclass
+class ToldTls:
+    """The certificate."""
+
+    cert: str = ""
+
+
+@dataclasses.dataclass
+class ToldServer:
+    port: Annotated[int, cf.Doc("The port")] = 80
+    tls: ToldTls = section(ToldTls)  # noqa: RUF009
+
+
+@dataclasses.dataclass
+class ToldTool:
+    server: Annotated[ToldServer, cf.Doc("Where it listens")] = section(ToldServer)  # noqa: RUF009
+    other: ToldServer = section(ToldServer)  # noqa: RUF009
+    peers: list[ToldTls] = dataclasses.field(default_factory=list)
+    dump: Annotated[bool, cf.Hidden] = False
+
+
 class Loading(unittest.TestCase):
     maxDiff = None
 
@@ -600,6 +621,22 @@ class Loading(unittest.TestCase):
         b = cf.Builder().define_text("t", "").argument("t")
         with self.assertRaisesRegex(cf.Error, "one argument too many"):
             b.cli("cli", rank.CLI, ["prog", "x", "y"]).create()
+
+    def test_the_usage(self):
+        with cf.define(cf.Builder(), ToldTool).create() as cfg:
+            text = cfg.usage("tool", "TOOL_")
+        self.assertIn("Usage: tool [options]\n\nOptions:\n  --other.port <int>\n", text)
+        self.assertIn("\n\n[server] Where it listens\n  --server.port <int>\n"
+                      "        The port\n        default 80; env TOOL_SERVER_PORT\n", text)
+        self.assertIn("\n[server.tls] The certificate.\n", text)
+        self.assertIn("\n[peers.<n>] The certificate.\n", text)
+        self.assertNotIn("Server(", text)
+        self.assertNotIn("dump", text)
+
+        b = cf.Builder().define_int("a.n", 1).define_int("x", 1, flags=flag.HIDDEN)
+        with b.describe("a", "One").create() as cfg:
+            self.assertEqual(cfg.usage("t"), "Usage: t [options]\n\n[a] One\n"
+                             "  --a.n <int>\n        default 1\n")
 
     def test_written_back(self):
         with tempfile.TemporaryDirectory() as d:

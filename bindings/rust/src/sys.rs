@@ -45,6 +45,7 @@ pub const CF_UNIQUE: u32 = 1 << 5;
 pub const CF_FILE_RELATIVE: u32 = 1 << 6;
 pub const CF_COUNTED: u32 = 1 << 7;
 pub const CF_COMMAND: u32 = 1 << 8;
+pub const CF_HIDDEN: u32 = 1 << 9;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
@@ -529,6 +530,11 @@ extern "C" {
     pub fn cf_builder_alias(b: *mut cf_builder, key: *const c_char, name: *const c_char)
         -> cf_bool;
     pub fn cf_builder_argument(b: *mut cf_builder, key: *const c_char) -> cf_bool;
+    pub fn cf_builder_describe(
+        b: *mut cf_builder,
+        table: *const c_char,
+        text: *const c_char,
+    ) -> cf_bool;
     pub fn cf_builder_env_name(
         b: *mut cf_builder,
         key: *const c_char,
@@ -566,6 +572,13 @@ extern "C" {
         key: *const c_char,
         fallback: *const c_char,
     ) -> *const c_char;
+    pub fn cf_usage(
+        c: *const cf_config,
+        program: *const c_char,
+        env_prefix: *const c_char,
+        buf: *mut c_char,
+        cap: usize,
+    ) -> usize;
     pub fn cf_explain(
         c: *const cf_config,
         key: *const c_char,

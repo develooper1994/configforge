@@ -156,6 +156,127 @@ void cfi_command_scope(const cf_defset* ds, const cf_keyspace* ks, char* scope,
     }
 }
 
+/* ---- what a table is for (D-303) ---- */
+
+/* name[0, n) and the name of `t` in byte order. */
+static int table_order(const cf_table_text* t, const char* name, size_t n) {
+    return cf_cmp_bytes(t->name, strlen(t->name), name, n);
+}
+
+const cf_table_text* cfi_table_text(const cf_defset* ds, const char* name, size_t n) {
+    const cf_table_text* t = ds->texts;
+
+    while ((t != NULL) && (table_order(t, name, n) < 0)) {
+        t = t->next;
+    }
+    return ((t != NULL) && (table_order(t, name, n) == 0)) ? t : NULL;
+}
+
+const cf_table_text* cfi_table_of(const cf_defset* ds, const char* key) {
+    size_t               n     = strlen(key);
+    const cf_table_text* found = NULL;
+
+    while ((found == NULL) && (n > 0u) && (ds->texts != NULL)) {
+        --n;
+        if (key[n] == '.') {
+            found = cfi_table_text(ds, key, n);
+        }
+    }
+    return found;
+}
+
+cf_bool cfi_command_named(const cf_defset* ds, const char* scope, const char* name) {
+    const size_t  at = command_table(name);
+    const cf_def* d  = cfi_command_at(ds, name, at);
+
+    return ((d != NULL) && (strlen(scope) == at) && (memcmp(scope, name, at) == 0) &&
+            cfi_command_is(d, &name[at], strlen(&name[at])))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+cf_bool cfi_commands_told(const cf_defset* ds, const char* scope) {
+    const cf_table_text* t = ds->texts;
+
+    while ((t != NULL) && !cfi_command_named(ds, scope, t->name)) {
+        t = t->next;
+    }
+    return (t != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cfi_defset_table(cf_defset* ds, const char* name, const char* text,
+                         cf_error* err) {
+    const size_t   n     = strlen(name);
+    cf_table_text* prior = NULL;
+    cf_table_text* t     = ds->texts;
+    char*          said  = cf_arena_dup(ds->arena, text, strlen(text));
+    cf_table_text* made  = NULL;
+
+    while ((t != NULL) && (table_order(t, name, n) < 0)) {
+        prior = t;
+        t     = t->next;
+    }
+    if ((t != NULL) && (table_order(t, name, n) == 0) && (said != NULL)) {
+        t->text = said; /* the last one that is given */
+        return CF_TRUE;
+    }
+    if (said != NULL) {
+        made = (cf_table_text*)cf_arena_calloc(ds->arena, sizeof *made);
+    }
+    if (made != NULL) {
+        made->name = cf_arena_dup(ds->arena, name, n);
+    }
+    if ((made == NULL) || (made->name == NULL)) {
+        return cf_error_set(err, CF_E_MEMORY, name, NULL,
+                            "no room for the text of a table");
+    }
+    made->text = said;
+    made->next = t;
+    if (prior != NULL) {
+        prior->next = made;
+    } else {
+        ds->texts = made;
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_defset_describe(cf_defset* ds, const char* name, const char* text,
+                            cf_error* err) {
+    const size_t  n    = (name != NULL) ? strlen(name) : 0u;
+    cf_bool       is   = CF_FALSE;
+    cf_bool       list = CF_FALSE;
+    const cf_def* d;
+    size_t        i;
+
+    if ((n == 0u) || (text == NULL) || (text[0] == '\0')) {
+        return cf_error_set(err, CF_E_DEFINITION, name, NULL,
+                            "the text of a table has a name and is not empty");
+    }
+    for (i = 0u; !is && !list && (i < ds->count); ++i) {
+        const char* key = ds->defs[i].key;
+
+        if ((strncmp(key, name, n) == 0) && (key[n] == '.')) {
+            list = (key[n + 1u] == '*') ? CF_TRUE : CF_FALSE;
+            is   = list ? CF_FALSE : CF_TRUE;
+        }
+    }
+    if (list) {
+        return cf_error_set(err, CF_E_DEFINITION, name, NULL,
+                            "'%s' is a list of tables: the text is that of '%s.*'",
+                            name, name);
+    }
+    d = cfi_command_at(ds, name, command_table(name));
+    if ((d != NULL) &&
+        cfi_command_is(d, &name[command_table(name)], n - command_table(name))) {
+        is = CF_TRUE; /* a command may have no key */
+    }
+    return is ? cfi_defset_table(ds, name, text, err)
+              : cf_error_set(err, CF_E_DEFINITION, name, NULL,
+                             "'%s' is no table of a key and no command, so there is "
+                             "nothing that the text is for",
+                             name);
+}
+
 /* Whether two arguments cannot be together: one key or one turn, or one behind a
    list. */
 static cf_bool arguments_clash(const cf_argument* a, const cf_argument* b) {

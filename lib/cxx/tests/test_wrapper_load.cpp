@@ -513,7 +513,7 @@ static void test_maps() {
     refused<Fleet>({{"server.a.host", "a"}, {"server.a.hots", "a"}}, "server.a.hots",
                    "unknown");
     refused<Fleet>({{"labels.x", "10"}}, "labels.x", "1..9");
-    refused<Knot>({}, "at", "cf::own and cf::key");
+    refused<Knot>({}, "at", "cf::own, cf::key and cf::doc");
     refused<Filled>({}, "given", "empty");
     refused<Valued>({}, "given", "no default but cf::own");
     refused<Deep>({}, "each.<name>.n", "whole key");
@@ -598,6 +598,31 @@ struct Tool {
     bool verbose;
 };
 CF_FIELDS(Tool, (command, cf::command), (verbose, false))
+
+struct Plain {
+    int  n;
+    bool verbose;
+};
+CF_FIELDS(Plain, (n, 1), (verbose, false))
+
+struct Told {
+    Plain                        inner;
+    std::map<std::string, Plain> each;
+    bool                         dump;
+};
+CF_FIELDS(Told, (inner, cf::doc("What it does"), cf::key("in")),
+          (each, cf::doc("Each by its name")), (dump, false, cf::hidden))
+
+static void test_usage() {
+    cf::Builder b;
+    b.define(cf::Contract<Told>());
+    const cf::Config  c    = b.create();
+    const std::string text = c ? c.usage("tool", "TOOL_") : std::string();
+    check(text.find("\n[in] What it does\n") != std::string::npos, "a section's text");
+    check(text.find("\n[each] Each by its name\n") != std::string::npos, "a map's");
+    check(text.find("env TOOL_IN_VERBOSE") != std::string::npos, "the variable");
+    check(text.find("dump") == std::string::npos, "a hidden member");
+}
 
 struct Serve {
     std::string root;
@@ -861,6 +886,7 @@ int main() {
     test_variables();
     test_command_line();
     test_commands();
+    test_usage();
     test_searched();
     test_profiles();
     test_decoded();

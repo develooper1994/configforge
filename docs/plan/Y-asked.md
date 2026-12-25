@@ -347,3 +347,25 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `unit.test_file_by`, `unit.test_oom_paths`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
 * **stop if**: a program without such a file pays for it.
 * **docs**: `docs/decisions/D-302.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.
+
+<a id="y-82"></a>
+## Y-82 - Headings in the usage, texts for commands, hidden keys
+
+* **id**: Y-82
+* **goal**: the usage has the keys of a table under a line that says what it is for, each command with what it does, and no key that is hidden.
+* **why**: a list of thirty options in the order of their names is hard to read, and clap and pydantic-settings have all three.
+* **needs**: Y-75
+* **size**: medium
+* **version**: 2.9.0
+* **status**: open
+* **decided**:
+  * D-303: one text for a table, and `CF_HIDDEN`.
+* **files**: `lib/config/src/core/command.c`, `lib/config/src/diag/usage.c`, `lib/config/src/diag/report.c`, `lib/config/src/bridge/schema.c`, `tools/gen/helpfiles.c`, `tools/gen/shells.c`, `lib/cxx/include/configforge/configforge.hpp`, `bindings/`; last the pages.
+* **steps**:
+  1. Tests: sections, a list's and a map's tables, commands of commands, a schema and back, a derived configuration, what is refused.
+  2. The texts beside the definitions, the usage, the schema's writer and reader.
+  3. The man page, the samples and the completions.
+  4. C++, Python, .NET, Go, Rust, with the usage itself.
+* **accept**: `unit.test_describe`, `unit.test_help`, `gen.shells`, `gen.helpfiles`, `unit.test_wrapper_load_cxx11`, `python.binding`, the Go, .NET and Rust suites, `gate.trace`; ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI.
+* **stop if**: the usage of a program without texts changes.
+* **docs**: `docs/decisions/D-303.md` and its row; `CHANGELOG.md`; `docs/Guide.md`; `docs/Features.md`; `docs/Roadmap.md`.

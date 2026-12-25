@@ -743,6 +743,18 @@ class Config {
         return s;
     }
 
+    /* The --help text of the program, from its contract; `prefix` is that of the
+       environment's variables, or null to leave them out (cf_usage). */
+    std::string usage(const char* program, const char* prefix = 0) const {
+        size_t n = cf_usage(c_, program, prefix, 0, 0);
+        if (n == 0) {
+            return std::string();
+        }
+        std::string s(n, '\0');
+        cf_usage(c_, program, prefix, &s[0], n + 1);
+        return s;
+    }
+
     /* What changed since `before`, a line per key with where each new
        value came from and secrets redacted (cf_diff_text): the line a
        reload should log. */
@@ -1455,6 +1467,15 @@ class Builder {
         return *this;
     }
 
+    /* What a table of keys is for, or a command, in the usage: describe("server",
+       "Where it listens") (2.9, D-303). */
+    Builder& describe(const char* table, const char* text) {
+        if (b_) {
+            cf_builder_describe(b_, table, text);
+        }
+        return *this;
+    }
+
     /* One more option for `key`, "p" for -p, and the key that the next argument
        without a dash gives (2.9, D-295). */
     Builder& alias(const char* key, const char* name) {
@@ -2092,6 +2113,8 @@ inline LiveReader Live::reader() {
  *     (port, 8080, cf::alias("p"))  and the option -p
  *     (verbose, 0, cf::alias("v"), cf::counted)  -vvv is 3
  *     (files, cf::argument)         the arguments without a dash
+ *     (dump, false, cf::hidden)     not in the usage
+ *     (server, cf::doc("Where it listens"))  a section: a line over its keys
  *     (url, cf::format(CF_FORMAT_URI))  a text, or each of a list, of a format
  *     (block, 4096, cf::step(512))  a multiple of 512, and so each of a list
  *
@@ -2293,7 +2316,9 @@ constexpr detail::own_t   own    = {0};
 constexpr detail::flags_t counted = {CF_COUNTED};
 /* Of a text with cf::among or an enumeration: the program's command, each with a table
    of its name (2.9, D-296). */
-constexpr detail::flags_t    command  = {CF_COMMAND};
+constexpr detail::flags_t command = {CF_COMMAND};
+/* In no usage, sample or completion (2.9, D-303). */
+constexpr detail::flags_t    hidden   = {CF_HIDDEN};
 constexpr detail::argument_t argument = {0};
 
 constexpr detail::flags_t flags(unsigned bits) {
@@ -3288,18 +3313,29 @@ inline std::string member_name(const char* text) {
     return t.substr(0, t.find_first_of(", \t\n"));
 }
 
-/* A section says no more than its key. */
-inline const char* section_key() {
-    return nullptr;
-}
-inline const char* section_key(const key_t& k) {
-    return k.name;
-}
-template <typename... A> const char* section_key(const A&...) {
-    static_assert(never<A...>::value,
-                  "a member that is a section takes cf::key and nothing else");
-    return nullptr;
-}
+/* A section says no more than its key and what it is for. */
+struct section_spec {
+    const char* named = nullptr;
+    const char* about = nullptr;
+
+    template <typename... A> explicit section_spec(const A&... a) {
+        const int all[] = {0, (say(a), 0)...};
+        (void)all;
+    }
+
+  private:
+    void say(const key_t& k) {
+        named = k.name;
+    }
+    void say(const doc_t& d) {
+        about = d.text;
+    }
+    template <typename T> void say(const T&) {
+        static_assert(never<T>::value,
+                      "a member that is a section takes cf::key and cf::doc, and "
+                      "nothing else");
+    }
+};
 
 /* The structs a definer is inside of: one with a list of itself has no last
    table. */
@@ -3326,8 +3362,13 @@ template <typename S> class definer {
   private:
     template <typename M, typename... A>
     void put(const char* text, const M& m, kind_is<SECTION>, const A&... a) {
-        definer<M> in(b_, err_, m, key_of(section_key(a...), text) + ".", &within_);
+        const section_spec s(a...);
+        const std::string  key = key_of(s.named, text);
+        definer<M>         in(b_, err_, m, key + ".", &within_);
         each_field<M>(in);
+        if (s.about != nullptr) {
+            cf_builder_describe(b_, key.c_str(), s.about);
+        }
     }
     template <typename M, typename... A>
     void put(const char* text, const M& m, kind_is<VALUE>, const A&... a) {
@@ -3365,8 +3406,9 @@ template <typename S> class definer {
 
         if (inside(type_id<T>())) {
             why = "a struct inside itself";
-        } else if (s.range.has || s.about != nullptr || s.bits != 0u) {
-            why = "a map of structs takes cf::own and cf::key, and nothing else";
+        } else if (s.range.has || s.bits != 0u) {
+            why = "a map of structs takes cf::own, cf::key and cf::doc, and nothing "
+                  "else";
         }
         if (!why.empty()) {
             refuse_definition(b_, err_, key, why);
@@ -3374,6 +3416,9 @@ template <typename S> class definer {
         }
         definer<T> in(b_, err_, one, key + any_name() + ".", &within_);
         each_field<T>(in);
+        if (s.about != nullptr) {
+            cf_builder_describe(b_, key.c_str(), s.about);
+        }
     }
 
     bool inside(const void* id) const {
@@ -3597,7 +3642,7 @@ template <typename S> class reader {
   private:
     template <typename M, typename... A>
     bool get(const char* text, const M& mine, M& out, kind_is<SECTION>, const A&... a) {
-        const char* k = section_key(a...);
+        const char* k = section_spec(a...).named;
         reader<M>   in(c_, err_, mine, out,
                        ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
                            ".");
@@ -3798,7 +3843,7 @@ template <typename S> class writer {
     template <typename M, typename... A>
     bool put(const char* text, const M& mine, const M& in, kind_is<SECTION>,
              const A&... a) {
-        const char* k = section_key(a...);
+        const char* k = section_spec(a...).named;
         writer<M>   w(c_, e_, err_, mine, in,
                       ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
                           ".");

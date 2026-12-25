@@ -72,6 +72,8 @@ class flag:
     COMMAND = 1 << 8
     """A text with allowed values: the program's command, the first argument without a
     dash. The table of its name has its keys."""
+    HIDDEN = 1 << 9
+    """Not in the usage, a sample or a shell's completion; read like any other key."""
 
 
 OPTIONAL = 1 << 16
@@ -679,6 +681,15 @@ class Builder:
         n.lib.cf_builder_env_name(self._live(), self._keep.s(key), self._keep.s(name))
         return self
 
+    def describe(self, table: str, text: str) -> Builder:
+        """What a table of keys is for, or a command: ``describe("server", "Where it
+        listens")``. The usage has its keys under that line. The keys are defined
+        before."""
+        if not n.HAVE_DESCRIBE:
+            raise RuntimeError("describe needs libconfigforge 2.9 (cf_builder_describe)")
+        n.lib.cf_builder_describe(self._live(), self._keep.s(table), self._keep.s(text))
+        return self
+
     def open(self, prefix: str) -> Builder:
         """Exempt a prefix from unknown-key rejection: a plugin's settings."""
         n.lib.cf_builder_open(self._live(), self._keep.s(prefix))
@@ -957,6 +968,12 @@ class Config(collections.abc.Mapping):
     def changes_since(self, before: Config) -> str:
         """What changed since ``before``, a line a key, secrets redacted."""
         return n.render(lambda buf, cap: n.lib.cf_diff_text(before._c, self._c, buf, cap))
+
+    def usage(self, program: str, env_prefix: str | None = None) -> str:
+        """The ``--help`` text of the program, from its contract; with ``env_prefix``
+        the variable of each key too."""
+        p, e = n.text(program), n.text(env_prefix) if env_prefix is not None else None
+        return n.render(lambda buf, cap: n.lib.cf_usage(self._c, p, e, buf, cap))
 
     def schema(self, title: str) -> str:
         """The contract as a JSON Schema, for editors."""

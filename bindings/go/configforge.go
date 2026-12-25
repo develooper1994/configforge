@@ -77,6 +77,8 @@ const (
 	// A text with allowed values: the program's command, the first argument
 	// without a dash. The table of its name has its keys.
 	Command = uint(C.CF_COMMAND)
+	// Hidden is a key that no usage, sample or completion offers.
+	Hidden = uint(C.CF_HIDDEN)
 )
 
 // What a configuration does with a key no definition names.
@@ -500,6 +502,15 @@ func (b *Builder) Argument(key string) *Builder {
 	return b
 }
 
+// Describe says what a table of keys is for, or a command: Describe("server", "Where
+// it listens"). The usage has its keys under that line. The keys are defined before.
+func (b *Builder) Describe(table, text string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_describe(h, b.text(table), b.text(text))
+	}
+	return b
+}
+
 // EnvName names an environment variable that also gives key, by its whole name:
 // EnvName("server.port", "PORT"). The key is defined before.
 func (b *Builder) EnvName(key, name string) *Builder {
@@ -657,6 +668,28 @@ func (c *Config) Has(key string) bool {
 		return C.CF_OK
 	})
 	return found
+}
+
+// Usage is the --help text of the program, from its contract; with the prefix of the
+// environment's variables, "MYAPP_", each key's variable too, and none with "".
+func (c *Config) Usage(program, envPrefix string) (string, error) {
+	var s string
+	name := C.CString(program)
+	defer C.free(unsafe.Pointer(name))
+	var prefix *C.char
+	if envPrefix != "" {
+		prefix = C.CString(envPrefix)
+		defer C.free(unsafe.Pointer(prefix))
+	}
+	err := c.read("", func(h *C.cf_config, _ *C.char) C.cf_code {
+		n := C.cf_usage(h, name, prefix, nil, 0)
+		buf := (*C.char)(C.malloc(n + 1))
+		defer C.free(unsafe.Pointer(buf))
+		C.cf_usage(h, name, prefix, buf, n+1)
+		s = C.GoStringN(buf, C.int(n))
+		return C.CF_OK
+	})
+	return s, err
 }
 
 // Explain is the key's provenance: which source gave its value, where,

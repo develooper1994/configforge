@@ -217,3 +217,52 @@ foreach(shell bash zsh fish powershell)
   file(REMOVE "${WORK}/myapp.${shell}" "${WORK}/tool.${shell}"
        "${WORK}/ask.${shell}")
 endforeach()
+
+# What a command is for stands beside it, and a hidden key nowhere (D-303).
+foreach(shell bash zsh fish powershell)
+  shell_run(
+    "${shell} told"
+    0
+    "${GEN}"
+    --schema
+    "${CMAKE_CURRENT_LIST_DIR}/told.schema.json"
+    --lang
+    "${shell}"
+    --name
+    tool
+    --out
+    "${WORK}/told.${shell}")
+  file(READ "${WORK}/told.${shell}" told)
+  if(told MATCHES "dump|raw")
+    message(FATAL_ERROR "${shell}: a hidden key: ${told}")
+  endif()
+endforeach()
+if(NOT told MATCHES "'serve', 'Answers ''requests'': 1:2 .\\$x.'")
+  message(FATAL_ERROR "powershell told: ${told}")
+endif()
+# _arguments reads the words between "((" and "))" with eval.
+if(ZSH)
+  file(
+    WRITE "${WORK}/told_ask.zsh"
+    [=[_arguments() {
+    local last="$@[-1]"
+    local -a words
+    last="${last#1:command:\(\(}"
+    eval "words=( ${last%\)\)} )"
+    print -rl -- $words
+}
+words=(tool "")
+CURRENT=2
+source ./told.zsh
+]=])
+  shell_run("zsh told" 0 "${ZSH}" -f ./told_ask.zsh)
+  shell_offers("zsh told" "serve:Answers 'requests': 1:2 [$x]\nremote\n")
+endif()
+if(FISH)
+  file(WRITE "${WORK}/told_ask.fish" "source ./told.fish\ncomplete -C 'tool s'\n")
+  shell_run("fish told" 0 "${FISH}" --no-config ./told_ask.fish)
+  shell_offers("fish told" "serve\tAnswers 'requests': 1:2 [$x]\n")
+endif()
+foreach(shell bash zsh fish powershell)
+  file(REMOVE "${WORK}/told.${shell}" "${WORK}/told_ask.${shell}")
+endforeach()

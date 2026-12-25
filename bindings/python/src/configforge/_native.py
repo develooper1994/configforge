@@ -243,6 +243,7 @@ for _name, _res, _args in [
     ("cf_inspect", c_size_t, (C, c_char_p, c_size_t)),
     ("cf_diff_text", c_size_t, (C, C, c_char_p, c_size_t)),
     ("cf_schema", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
+    ("cf_usage", c_size_t, (C, c_char_p, c_char_p, c_char_p, c_size_t)),
     ("cf_derive", C, (C, c_char_p, POINTER(cf_pair), c_size_t, E)),
     ("cf_digest", c_uint64, (C,)),
     ("cf_count", c_size_t, (C,)),
@@ -308,6 +309,7 @@ _declare("cf_builder_response_files", c_int, B, optional=True)
 _declare("cf_builder_schema", c_int, B, c_char_p, c_size_t, c_char_p, optional=True)
 _declare("cf_builder_schema_file", c_int, B, c_char_p, optional=True)
 _declare("cf_builder_env_name", c_int, B, c_char_p, c_char_p, optional=True)
+_declare("cf_builder_describe", c_int, B, c_char_p, c_char_p, optional=True)
 _declare("cf_builder_alias", c_int, B, c_char_p, c_char_p, optional=True)
 _declare("cf_builder_argument", c_int, B, c_char_p, optional=True)
 _declare("cf_builder_credentials", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
@@ -320,6 +322,7 @@ HAVE_ENCODING = all(
 )
 HAVE_RESPONSE_FILES =hasattr(lib, "cf_builder_response_files")
 HAVE_ENV_NAME = hasattr(lib, "cf_builder_env_name")
+HAVE_DESCRIBE = hasattr(lib, "cf_builder_describe")
 HAVE_ARGUMENT = hasattr(lib, "cf_builder_argument")
 HAVE_SCHEMA = hasattr(lib, "cf_builder_schema")
 HAVE_CREDENTIALS = hasattr(lib, "cf_builder_credentials")
