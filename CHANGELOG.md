@@ -54,6 +54,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- Python: a settings class loads under Python 3.15, whose `dataclass()` no longer leaves a text in `__doc__`
 - a named pipe as a configuration file: one that was made more than a second before its writer wrote was read a second time, and the program waited for a writer that did not come
 - `configforge gen`: a description whose lines end with CR, NEL, LS or PS is comments only in a sample
 - a difference treats a key as sensitive when either side's contract does
