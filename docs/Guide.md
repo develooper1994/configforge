@@ -183,7 +183,7 @@ CF_FIELD_LIST(settings, ports, ports_count),
 CF_FIELD_RULE(settings, local),
 ```
 
-A file gives an array, the environment `APP_PORTS=80,443`, the command line
+A file gives an array, the environment `MYAPP_PORTS=80,443`, the command line
 `--ports=80 --ports=443`. The range, the names and the rule hold for each
 element. More elements than the array has are refused, never cut; with no source
 the list is empty. With files or other sources, `cf_fields_define` and `cf_fields_read` stand
@@ -783,13 +783,28 @@ with its defaults and what it requires:
 
 | Language | The member | How many there may be |
 | -------- | ---------- | --------------------- |
+| C | `upstream up[8]; unsigned up_count;` and `CF_FIELD_TABLES` | the array's length |
 | C++ | `std::vector<Upstream>` whose struct has a `CF_FIELDS` | `(upstream, cf::in(1, 8))` |
 | Python | `upstream: list[Upstream]`, a dataclass | `Annotated[list[Upstream], cf.Range(1, 8)]` |
 | Rust | `upstream: Vec<Upstream>` in `settings!` | `= _ in 1..=8` |
 | Go | `Upstream []Upstream` | `` `cf:",min=1,max=8"` `` |
 | .NET | `List<Upstream>`, an array, an `IReadOnlyList` | `[MinLength(1), MaxLength(8)]` |
 
-Such a list is required unless it is said to be empty by itself: `cf::own`,
+C's element has a table of its own, whose keys start at the element
+(`examples/c/tables.c`, D-277):
+
+```c
+static const cf_field upstream_fields[] = {
+    CF_FIELD_TEXT_WITH(upstream, host, "host", NULL, CF_REQUIRED, "Where it is"),
+    CF_FIELD_UINT(upstream, port, "port", 80, 1, 65535)};
+static const cf_field_table upstream_table = {CF_FIELDS_OF(upstream_fields)};
+
+CF_FIELD_TABLES(settings, up, up_count, "upstream", upstream_table),   /* in the table */
+```
+
+In C the list is empty when no source gives it, and required with
+`CF_FIELD_TABLES_WITH(..., CF_REQUIRED, NULL)`. In the others such a list is
+required unless it is said to be empty by itself: `cf::own`,
 `field(default_factory=list)`, `=> vec![]`, `optional`, `= []`.
 
 ### Which keys the program reads

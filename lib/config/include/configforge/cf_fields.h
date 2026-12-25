@@ -44,6 +44,16 @@
  *     CF_FIELD_UINT(settings, ports[0], "ports", 0, 1, 65535),
  *     CF_FIELD_LIST(settings, ports, ports_count),
  *     CF_FIELD_RULE(settings, local),
+ *
+ * And one entry is a list of structs, each filled from a table of its own (2.8,
+ * D-277); a build without CF_WITH_MEMBERS refuses it.
+ *
+ *     upstream up[8];
+ *     unsigned up_count;
+ *
+ *     static const cf_field_table upstream_table = {CF_FIELDS_OF(upstream_fields)};
+ *
+ *     CF_FIELD_TABLES(settings, up, up_count, "upstream", upstream_table),
  */
 
 #ifndef CONFIGFORGE_CF_FIELDS_H
@@ -75,8 +85,10 @@ typedef enum cf_field_kind {
                                element: the member is its count, `dflt` the
                                array's offset, `min` an element's size and
                                `max` how many there are                   */
-    CF_FIELD_KIND_RULE      /* (2.8) the field before has a rule: `text` is
+    CF_FIELD_KIND_RULE,     /* (2.8) the field before has a rule: `text` is
                                the address of a cf_field_rule             */
+    CF_FIELD_KIND_TABLES    /* (2.8) a list of structs: as a list, and `text`
+                               is the address of a cf_field_table         */
 } cf_field_kind;
 
 /* One key and the member it fills; made by the macros below, whose order of
@@ -108,6 +120,14 @@ typedef struct cf_field_rule {
     cf_check_fn check;
     void*       user;
 } cf_field_rule;
+
+/* The table that each struct of a list is filled from (2.8): {CF_FIELDS_OF(t)}.
+   Its keys are those of the element: "host" for "upstream.*.host". */
+typedef struct cf_field_table {
+    const cf_field* fields;
+    size_t          count;
+    size_t          each;
+} cf_field_table;
 
 /* The table, its length and the size of an entry, as the functions below take
    them: an entry can get more members, and a program that was built before has
@@ -220,6 +240,18 @@ typedef struct cf_field_rule {
 #define CF_FIELD_RULE(S, rule)                                                         \
     { NULL, CF_FIELD_KIND_RULE, 0u, 0u, 0u, NULL, 0, 0, 0,                             \
       (const char*)&(rule).check, NULL CF_FIELD_NO_REAL_ }
+/* The array `m` of structs, `n` of which there are, from the list of tables
+   `key`; `table` is a cf_field_table that is a constant. An element has its
+   fields' defaults and what they require. More than fit are refused; with no
+   source the list is empty, and CF_REQUIRED, the one flag it may have, asks for
+   one that is set. An element's table has no list of structs in it. */
+#define CF_FIELD_TABLES_WITH(S, m, n, key, table, flags, about)                        \
+    { (key), CF_FIELD_KIND_TABLES, offsetof(S, n), CF_FIELD_UNSIGNED_(S, n), (flags),  \
+      (about), (cf_i64)offsetof(S, m), (cf_i64)sizeof(((S*)0)->m[0]),                  \
+      (cf_i64)(sizeof(((S*)0)->m) / sizeof(((S*)0)->m[0])),                            \
+      (const char*)&(table).fields, NULL CF_FIELD_NO_REAL_ }
+#define CF_FIELD_TABLES(S, m, n, key, table)                                           \
+    CF_FIELD_TABLES_WITH(S, m, n, key, table, 0u, NULL)
 /* NOLINTEND(bugprone-macro-parentheses) */
 /* clang-format on */
 

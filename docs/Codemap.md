@@ -331,44 +331,47 @@
 - #define CONFIGFORGE_CF_EXPLAIN_H 12
 - #define CF_MAX_SOURCES 24
 `lib/config/include/configforge/cf_fields.h`
-- #define CONFIGFORGE_CF_FIELDS_H 50
-- enum cf_field_kind 65-80
-- struct cf_field 84-102
-- struct cf_field_rule 107-110
-- #define CF_FIELDS_OF 115
-- #define CF_FIELD_NO_REAL_ 121
-- #define CF_FIELD_NO_REAL_ 123
-- #define CF_FIELD_TYPE_ 130
-- #define CF_FIELD_CHECK_ 131
-- #define CF_FIELD_WHOLE_ 133
-- #define CF_FIELD_SIGNED_ 136
-- #define CF_FIELD_UNSIGNED_ 139
-- #define CF_FIELD_FLOATING_ 142
-- #define CF_FIELD_ARRAY_ 146
-- #define CF_FIELD_WHOLE_ 151
-- #define CF_FIELD_SIGNED_ 152
-- #define CF_FIELD_UNSIGNED_ 153
-- #define CF_FIELD_FLOATING_ 154
-- #define CF_FIELD_ARRAY_ 155
-- #define CF_FIELD_WHOLE_OF_ 157
-- #define CF_FIELD_BOOL_WITH 164
-- #define CF_FIELD_INT_WITH 167
-- #define CF_FIELD_UINT_WITH 170
-- #define CF_FIELD_DURATION_WITH 173
-- #define CF_FIELD_BYTES_WITH 176
-- #define CF_FIELD_TEXT_WITH 179
-- #define CF_FIELD_CHOICE_WITH 182
-- #define CF_FIELD_REAL_WITH 186
-- #define CF_FIELD_REAL 189
-- #define CF_FIELD_BOOL 193
-- #define CF_FIELD_INT 194
-- #define CF_FIELD_UINT 196
-- #define CF_FIELD_DURATION 198
-- #define CF_FIELD_BYTES 200
-- #define CF_FIELD_TEXT 202
-- #define CF_FIELD_CHOICE 205
-- #define CF_FIELD_LIST 214
-- #define CF_FIELD_RULE 220
+- #define CONFIGFORGE_CF_FIELDS_H 60
+- enum cf_field_kind 75-92
+- struct cf_field 96-114
+- struct cf_field_rule 119-122
+- struct cf_field_table 126-130
+- #define CF_FIELDS_OF 135
+- #define CF_FIELD_NO_REAL_ 141
+- #define CF_FIELD_NO_REAL_ 143
+- #define CF_FIELD_TYPE_ 150
+- #define CF_FIELD_CHECK_ 151
+- #define CF_FIELD_WHOLE_ 153
+- #define CF_FIELD_SIGNED_ 156
+- #define CF_FIELD_UNSIGNED_ 159
+- #define CF_FIELD_FLOATING_ 162
+- #define CF_FIELD_ARRAY_ 166
+- #define CF_FIELD_WHOLE_ 171
+- #define CF_FIELD_SIGNED_ 172
+- #define CF_FIELD_UNSIGNED_ 173
+- #define CF_FIELD_FLOATING_ 174
+- #define CF_FIELD_ARRAY_ 175
+- #define CF_FIELD_WHOLE_OF_ 177
+- #define CF_FIELD_BOOL_WITH 184
+- #define CF_FIELD_INT_WITH 187
+- #define CF_FIELD_UINT_WITH 190
+- #define CF_FIELD_DURATION_WITH 193
+- #define CF_FIELD_BYTES_WITH 196
+- #define CF_FIELD_TEXT_WITH 199
+- #define CF_FIELD_CHOICE_WITH 202
+- #define CF_FIELD_REAL_WITH 206
+- #define CF_FIELD_REAL 209
+- #define CF_FIELD_BOOL 213
+- #define CF_FIELD_INT 214
+- #define CF_FIELD_UINT 216
+- #define CF_FIELD_DURATION 218
+- #define CF_FIELD_BYTES 220
+- #define CF_FIELD_TEXT 222
+- #define CF_FIELD_CHOICE 225
+- #define CF_FIELD_LIST 234
+- #define CF_FIELD_RULE 240
+- #define CF_FIELD_TABLES_WITH 248
+- #define CF_FIELD_TABLES 253
 `lib/config/include/configforge/cf_flatten.h`
 - #define CONFIGFORGE_CF_FLATTEN_H 16
 - #define CF_FLATTEN_MAX_DEPTH 31
@@ -1300,31 +1303,42 @@
 - cfi_errors_hand 33-40
 - cfi_errors_keep 42-53
 `lib/config/src/core/fields.c`
-- field_ends 28-45
-- field_signed 47-51
-- field_names 54-61
-- field_range 64-82
-- field_text 84-99
-- field_choice 101-118
-- field_real 121-133
-- field_def 137-191
-- fields_known 195-202
-- field_at 205-211
-- struct field_extra 214-222
-- field_more_list 224-247
-- field_more_rule 249-261
-- field_more 264-294
-- field_def_list 297-310
-- cf_fields_define 312-353
-- field_refused 357-367
-- field_put 371-384
-- field_get_text 387-422
-- field_get_real 425-449
-- field_get 454-486
-- field_get_list 490-529
-- fields_get 532-557
-- cf_fields_read 559-571
-- cf_load 573-591
+- field_ends 30-47
+- field_signed 49-53
+- field_names 56-63
+- field_range 66-84
+- field_text 86-101
+- field_choice 103-120
+- field_real 123-135
+- field_def 139-194
+- fields_known 198-205
+- field_at 208-217
+- struct field_extra 220-228
+- field_more_list 230-253
+- field_more_rule 255-267
+- field_more 270-304
+- field_def_list 307-320
+- field_inside 323-327
+- field_in_table 330-349
+- field_tables 352-386
+- fields_refuse 389-396
+- fields_define_one 398-412
+- fields_define_tables 415-450
+- cf_fields_define 452-479
+- field_refused 483-493
+- field_put 497-510
+- field_get_text 513-548
+- field_get_real 551-575
+- field_get 580-612
+- field_too_many 616-631
+- field_key_long 633-636
+- field_get_list 640-669
+- field_get_one 672-678
+- field_get_element 681-702
+- field_get_tables 705-727
+- fields_get 730-759
+- cf_fields_read 761-773
+- cf_load 775-793
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41

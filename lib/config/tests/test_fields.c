@@ -1,7 +1,8 @@
 /*
  * test_fields.c - a struct filled from one table (Y-56, D-256): each kind of member,
  * the refusals and that a refusal leaves the struct as it was, and the tables that
- * are no contract; a list of each kind and the program's own rule (Y-57, D-276).
+ * are no contract; a list of each kind and the program's own rule (Y-57, D-276); a
+ * list of structs (Y-58, D-277).
  */
 
 #include <configforge/configforge.h>
@@ -777,6 +778,275 @@ static void test_older_lists(void) {
     cf_error_clear(&err);
 }
 
+/* A list of structs, each with guards. */
+typedef struct upstream {
+    char           g0;
+    char           host[16];
+    unsigned short port;
+    char           tags[2][8];
+    unsigned char  tags_count;
+    char           g1;
+} upstream;
+
+typedef struct routes {
+    char     g0;
+    upstream up[12];
+    char     g1;
+    unsigned up_count;
+    upstream spare[2];
+    size_t   spare_count;
+    int      last;
+} routes;
+
+static const cf_field upstream_fields[] = {
+    CF_FIELD_TEXT_WITH(upstream, host, "host", NULL, CF_REQUIRED, "Where it is"),
+    CF_FIELD_UINT(upstream, port, "port", 80, 1, 65535), CF_FIELD_RULE(upstream, even),
+    CF_FIELD_TEXT(upstream, tags[0], "opt.tags", NULL),
+    CF_FIELD_LIST(upstream, tags, tags_count)};
+static const cf_field_table upstream_table = {CF_FIELDS_OF(upstream_fields)};
+
+static const cf_field route_fields[] = {
+    CF_FIELD_TABLES(routes, up, up_count, "srv.up", upstream_table),
+    CF_FIELD_TABLES_WITH(routes, spare, spare_count, "spare", upstream_table, 0u,
+                         "The others"),
+    CF_FIELD_INT(routes, last, "last", 7, 0, 0)};
+
+#if CF_WITH_MEMBERS
+static void test_tables(void) {
+    static const cf_pair pairs[] = {
+        {"srv.up.count", "2"},  {"srv.up.1.host", "b"},
+        {"srv.up.0.host", "a"}, {"srv.up.0.port", "8080"},
+        {"spare.0.host", "c"},  {"srv.up.1.opt.tags.count", "2"},
+        {"spare.count", "1"},   {"srv.up.1.opt.tags.0", "x"},
+        {"last", "8"},          {"srv.up.1.opt.tags.1", "1234567"}};
+    static const cf_pair numbers[] = {
+        {"srv.up.10.host", "k"}, {"srv.up.9.host", "j"}, {"srv.up.8.host", "i"},
+        {"srv.up.2.host", "c"},  {"srv.up.1.host", "b"}, {"srv.up.0.host", "a"},
+        {"srv.up.3.host", "d"},  {"srv.up.4.host", "e"}, {"srv.up.5.host", "f"},
+        {"srv.up.6.host", "g"},  {"srv.up.7.host", "h"}, {"srv.up.count", "11"}};
+    static char  env0[] = "APP_SRV__UP__0__HOST=envhost";
+    static char* envp[] = {env0, NULL};
+    routes       s;
+    cf_error     err = CF_ERROR_INIT;
+    cf_builder*  b;
+    cf_config*   c;
+    size_t       i;
+
+    memset(&s, 0x5A, sizeof s);
+    check(from(CF_FIELDS_OF(route_fields), NULL, 0, &s, &err), err.message);
+    check(s.up_count == 0 && s.spare_count == 0 && s.last == 7 &&
+              s.up[0].host[0] == '\0' && s.up[11].port == 0,
+          "none: no count, and zeros");
+
+    memset(&s, 0x5A, sizeof s);
+    check(from(CF_FIELDS_OF(route_fields), pairs, sizeof pairs / sizeof pairs[0], &s,
+               &err),
+          err.message);
+    check(s.up_count == 2 && strcmp(s.up[0].host, "a") == 0 && s.up[0].port == 8080 &&
+              s.up[0].tags_count == 0,
+          "the first");
+    check(strcmp(s.up[1].host, "b") == 0 && s.up[1].port == 80 &&
+              s.up[1].tags_count == 2 && strcmp(s.up[1].tags[1], "1234567") == 0,
+          "the second, with a default and a list of its own");
+    check(s.up[2].host[0] == '\0' && s.up[2].port == 0, "zeros behind them");
+    check(s.spare_count == 1 && strcmp(s.spare[0].host, "c") == 0 && s.last == 8,
+          "another list by the same table");
+    check(s.g0 == 0x5A && s.g1 == 0x5A, "and nothing beside them");
+
+    check(from(CF_FIELDS_OF(route_fields), numbers, 12, &s, &err), err.message);
+    check(s.up_count == 11, "eleven");
+    for (i = 0; i < 11u; ++i) {
+        check(s.up[i].host[0] == "abcdefghijk"[i], "in the order of their numbers");
+    }
+
+    b = cf_build(NULL);
+    (void)cf_fields_define(b, CF_FIELDS_OF(route_fields));
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, pairs,
+                            sizeof pairs / sizeof pairs[0]);
+    (void)cf_builder_env(b, "env", CF_RANK_ENV, "APP_", envp);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(route_fields), &s, &err),
+          err.message);
+    check(strcmp(s.up[0].host, "envhost") == 0 && s.up[0].port == 8080 &&
+              strcmp(s.up[1].host, "b") == 0,
+          "one member from the environment, over the file's");
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    (void)cf_fields_define(b, CF_FIELDS_OF(route_fields));
+    (void)cf_builder_env(b, "env", CF_RANK_ENV, "APP_", envp);
+    c = cf_builder_create(b, &err);
+    check(c == NULL || !cf_fields_read(c, CF_FIELDS_OF(route_fields), &s, &err) ||
+              s.up_count == 0,
+          "the environment alone gives no length");
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
+static void tables_refused(const cf_pair* pairs, size_t n, const char* key,
+                           const char* says) {
+    routes   s;
+    routes   was;
+    cf_error err = CF_ERROR_INIT;
+
+    memset(&s, 0x5A, sizeof s);
+    memcpy(&was, &s, sizeof s);
+    check(!from(CF_FIELDS_OF(route_fields), pairs, n, &s, &err), says);
+    check_text(err.key, key, "names the key");
+    has(err.message, says, "says why");
+    check(memcmp(&s, &was, sizeof s) == 0, "the struct is as it was");
+    cf_error_clear(&err);
+}
+
+static void test_tables_refused(void) {
+    static const cf_pair none[] = {
+        {"srv.up.count", "2"}, {"srv.up.0.host", "a"}, {"srv.up.1.port", "2"}};
+    static const cf_pair nope[] = {
+        {"srv.up.count", "1"}, {"srv.up.0.host", "a"}, {"srv.up.0.nope", "2"}};
+    static const cf_pair text[]  = {{"spare", "a"}};
+    static const cf_pair range[] = {
+        {"spare.count", "1"}, {"spare.0.host", "a"}, {"spare.0.port", "65536"}};
+    static const cf_pair odd[]       = {{"spare.count", "2"},
+                                        {"spare.0.host", "a"},
+                                        {"spare.1.host", "b"},
+                                        {"spare.1.port", "3"}};
+    static const cf_pair many[]      = {{"spare.count", "3"},
+                                        {"spare.0.host", "a"},
+                                        {"spare.1.host", "b"},
+                                        {"spare.2.host", "c"}};
+    static const cf_pair tags[]      = {{"spare.count", "1"},
+                                        {"spare.0.host", "a"},
+                                        {"spare.0.opt.tags.count", "3"},
+                                        {"spare.0.opt.tags.0", "a"},
+                                        {"spare.0.opt.tags.1", "b"},
+                                        {"spare.0.opt.tags.2", "c"}};
+    static const cf_pair long_host[] = {{"spare.count", "1"},
+                                        {"spare.0.host", "0123456789abcdef"}};
+
+    tables_refused(none, 3, "srv.up.1.host", "required");
+    tables_refused(nope, 3, "srv.up.0.nope", "srv.up.0.nope");
+    tables_refused(text, 1, "spare", "spare");
+    tables_refused(range, 3, "spare.0.port", "1..65535");
+    tables_refused(odd, 4, "spare.1.port", "is odd");
+    tables_refused(many, 4, "spare.count", "0..2");
+    tables_refused(tags, 6, "spare.0.opt.tags",
+                   "file: spare.0.opt.tags: it has 3 elements, and its member holds 2");
+    tables_refused(long_host, 2, "spare.0.host", "15");
+}
+
+static void test_tables_other(void) {
+    static const cf_field one[]        = {CF_FIELD_TABLES_WITH(
+        routes, spare, spare_count, "spare", upstream_table, CF_REQUIRED, NULL)};
+    static const cf_pair  many[]       = {{"spare.count", "3"},
+                                          {"spare.0.host", "a"},
+                                          {"spare.1.host", "b"},
+                                          {"spare.2.host", "c"}};
+    static const cf_pair  lacks_host[] = {{"spare.count", "1"}, {"spare.0.port", "4"}};
+    static const cf_pair  zero[]       = {{"spare.count", "0"}};
+    routes                s;
+    cf_error              err = CF_ERROR_INIT;
+    cf_builder*           b   = cf_build(NULL);
+    cf_config*            c;
+
+    memset(&s, 0, sizeof s);
+    check(!from(CF_FIELDS_OF(one), NULL, 0, &s, &err) && err.code == CF_E_REQUIRED,
+          "a required list with no source");
+    check_text(err.key, "spare.count", "by its length");
+    check(from(CF_FIELDS_OF(one), zero, 1, &s, &err) && s.spare_count == 0,
+          "an empty one that is set");
+
+    /* Of configurations without the contract. */
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, many, 4);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && !cf_fields_read(c, CF_FIELDS_OF(one), &s, &err) &&
+              s.spare[0].host[0] == '\0',
+          "more than fit");
+    has(err.message, "file: spare: it has 3 elements, and its member holds 2",
+        "says so and where");
+    cf_config_free(c);
+    b = cf_build(NULL);
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, lacks_host, 2);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(one), &s, &err), err.message);
+    check(s.spare_count == 1 && s.spare[0].host[0] == '\0' && s.spare[0].port == 4,
+          "a text with no value is empty, as outside a list");
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+#endif
+
+static void test_tables_definitions(void) {
+    static const cf_field_table none     = {upstream_fields, 0, sizeof(cf_field)};
+    static const cf_field_table unknown  = {NULL, 1, sizeof(cf_field)};
+    static const cf_field       nested[] = {
+        CF_FIELD_TABLES(routes, spare, spare_count, "k", upstream_table)};
+    static const cf_field_table nested_table = {CF_FIELDS_OF(nested)};
+    static const cf_field       rule[]       = {
+        CF_FIELD_TABLES(lists, names, names_count, "k", upstream_table),
+        CF_FIELD_RULE(lists, even)};
+    cf_field       t[1];
+    cf_field       in[2];
+    cf_field_table table;
+
+    memcpy(t, &nested[0], sizeof t);
+#if !CF_WITH_MEMBERS
+    {
+        routes   s;
+        cf_error err = CF_ERROR_INIT;
+        check(!from(t, 1, sizeof t[0], NULL, 0, &s, &err), "this build has no members");
+        check(err.code == CF_E_DEFINITION, err.message);
+        cf_error_clear(&err);
+    }
+#endif
+    no_table(rule, 2, "a list or a rule with no field before it");
+    t[0].text = (const char*)&none.fields;
+    no_table(t, 1, "its table has no fields");
+    t[0].text = NULL;
+    no_table(t, 1, "its table has no fields");
+    t[0].text = (const char*)&unknown.fields;
+    no_table(t, 1, "its table is none that this library knows");
+    t[0].text = (const char*)&nested_table.fields;
+    no_table(t, 1, "a list of structs inside another");
+    memcpy(t, &nested[0], sizeof t);
+    t[0].flags = CF_REQUIRED | CF_SENSITIVE;
+    no_table(t, 1, "a list of structs has no flag but CF_REQUIRED");
+    memcpy(t, &nested[0], sizeof t);
+    t[0].max = 0;
+    no_table(t, 1, "its array has no elements");
+    memcpy(t, &nested[0], sizeof t);
+    t[0].size = 1;
+    t[0].max  = 256;
+    no_table(t, 1, "its count's member is too narrow");
+    memcpy(t, &nested[0], sizeof t);
+    t[0].key = NULL;
+    no_table(t, 1, "a field: it has no key");
+
+    /* The element's table, wrong in itself. */
+    memcpy(t, &nested[0], sizeof t);
+    table.fields = in;
+    table.count  = 1;
+    table.each   = sizeof in[0];
+    t[0].text    = (const char*)&table.fields;
+    memcpy(&in[0], &upstream_fields[1], sizeof in[0]);
+    in[0].offset = sizeof(upstream) - 1u;
+    no_table(t, 1, "its field lies outside its struct");
+    in[0].offset = sizeof(upstream) + 4u;
+    no_table(t, 1, "its field lies outside its struct");
+    memcpy(&in[0], &upstream_fields[3], sizeof in[0]);
+    memcpy(&in[1], &upstream_fields[4], sizeof in[1]);
+    table.count = 2;
+    in[1].max   = 200;
+    no_table(t, 1, "its field lies outside its struct");
+    in[1].max    = 2;
+    in[1].offset = sizeof(upstream);
+    no_table(t, 1, "its field lies outside its struct");
+    in[0].key = NULL;
+    no_table(t, 1, "a field of its table has no key");
+    table.fields = &in[1];
+    table.count  = 1;
+    no_table(t, 1, "a list or a rule with no field before it");
+}
+
 int main(void) {
     test_defaults();
     test_values();
@@ -794,5 +1064,11 @@ int main(void) {
     test_rules();
     test_lists_definitions();
     test_older_lists();
+#if CF_WITH_MEMBERS
+    test_tables();
+    test_tables_refused();
+    test_tables_other();
+#endif
+    test_tables_definitions();
     return cf_test_done();
 }
