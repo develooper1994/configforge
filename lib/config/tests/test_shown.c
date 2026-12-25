@@ -13,6 +13,7 @@
 #include "configforge/configforge.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_emit.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "cf_test.h"
 
@@ -24,6 +25,13 @@
 #define HAS_MODES 1
 #else
 #define HAS_MODES 0
+#endif
+
+/* A build without a platform reads a file and writes none. */
+#if defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE
+#define HAS_FILES 0
+#else
+#define HAS_FILES 1
 #endif
 
 #define MARK "S3CR3T"
@@ -216,7 +224,7 @@ static void test_nul(void) {
 #endif
 }
 
-#if CF_WITH_EMIT
+#if CF_WITH_EMIT && HAS_FILES
 #if HAS_MODES
 static int mode_of(const char* path) {
     struct stat st;
@@ -364,7 +372,7 @@ int main(void) {
     test_table();
     test_diff();
     test_nul();
-#if CF_WITH_EMIT
+#if CF_WITH_EMIT && HAS_FILES
     test_export();
 #endif
 #if CF_WITH_INCLUDE

@@ -241,6 +241,12 @@ static void test_writable(void) {
 #endif
 
 int main(void) {
+    /* Used by the formats that are in. */
+    (void)value;
+    (void)refused;
+#if CF_WITH_INCLUDE
+    (void)only;
+#endif
 #if CF_WITH_JSON
     test_under();
 #endif

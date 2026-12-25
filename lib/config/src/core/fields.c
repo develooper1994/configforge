@@ -1346,9 +1346,10 @@ static CF_NOINLINE cf_bool field_give_tables(const field_out* o, const cf_field*
     return CF_TRUE;
 }
 
-/* Every field of the struct. */
-static cf_bool fields_give(const field_out* o, const char* under,
-                           const cf_field* fields, size_t count, size_t each) {
+/* Every field of the struct. Apart, for a frame of its own. */
+static CF_NOINLINE cf_bool fields_give(const field_out* o, const char* under,
+                                       const cf_field* fields, size_t count,
+                                       size_t each) {
     char   key[CF_KEY_MAX];
     size_t i = 0;
 

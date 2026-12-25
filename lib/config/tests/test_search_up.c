@@ -14,6 +14,7 @@
 #include <sys/types.h>
 #endif
 
+#include <configforge/cf_platform_file.h>
 #include <configforge/configforge.h>
 
 #include <string.h>
@@ -51,7 +52,7 @@ static void case_paths(void) {
     up(CF_APP_WINDOWS, "\\\\\\share", "");
 }
 
-#if CF_WITH_INI
+#if CF_WITH_INI && !CF_PLATFORM_NONE
 
 #define P CF_SEARCH_DIR "/p"
 
@@ -236,11 +237,11 @@ static void case_trusted(void) {
 }
 #endif
 
-#endif /* CF_WITH_INI */
+#endif /* CF_WITH_INI && !CF_PLATFORM_NONE */
 
 int main(void) {
     case_paths();
-#if CF_WITH_INI
+#if CF_WITH_INI && !CF_PLATFORM_NONE
     case_found();
     case_root();
     case_missing();

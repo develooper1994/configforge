@@ -20,6 +20,7 @@
 
 #include <configforge/configforge.h>
 #include <configforge/cf_keyspace.h>
+#include <configforge/cf_platform_file.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -361,7 +362,11 @@ static void test_builder_file(void) {
     }
     check(spill(lc.path, lc.text), "the file is written");
     (void)cf_oom_sweep("a file", try_builder_file, (void*)&lc);
+#if !CF_PLATFORM_NONE /* it has no directory to begin in */
     (void)cf_oom_sweep("a file looked for", try_builder_search, (void*)&lc);
+#else
+    (void)try_builder_search;
+#endif
     (void)cf_oom_sweep("a text decoded", try_decoder, NULL);
     (void)cf_oom_sweep("a file that a value chooses", try_file_by, NULL);
     if (cf_has_feature("include")) {

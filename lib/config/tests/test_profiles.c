@@ -276,6 +276,9 @@ static void test_name(void) {
 }
 
 int main(void) {
+    /* Used by the formats that are in. */
+    (void)both;
+    (void)refused;
     if (!cf_has_feature("include")) {
         cf_builder* b = cf_build(NULL);
 

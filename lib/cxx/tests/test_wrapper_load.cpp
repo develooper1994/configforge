@@ -4,6 +4,7 @@
  * a struct is not touched by a read that failed.
  */
 
+#include <configforge/cf_platform_file.h>
 #include <configforge/configforge.hpp>
 
 #include "cf_test.h"
@@ -729,6 +730,7 @@ static cf::Config window_open(const cf::Contract<Window>& w) {
 
 /* The current directory is in no project of the marker, so only it is looked in. */
 static void test_searched() {
+#if !CF_PLATFORM_NONE /* it has no directory to begin in */
     static const char* const files[] = {"no.json", CF_TEST_NAME ".json", 0};
     static const char* const roots[] = {"no-such-marker", 0};
     cf::Builder              b;
@@ -739,6 +741,7 @@ static void test_searched() {
     const cf::Config c = b.create();
     check(c && cf_get_int(c.raw(), "n", -1) == 4, "found where it is");
     (void)std::remove(CF_TEST_NAME ".json");
+#endif
 }
 
 static bool backwards(const std::string& text, std::string& out, std::string& why) {
@@ -939,7 +942,11 @@ int main() {
     if (cf_has_feature("json") != CF_FALSE && cf_has_feature("emit") != CF_FALSE &&
         cf_has_feature("writeback") != CF_FALSE &&
         cf_has_feature("members") != CF_FALSE) {
+#if !CF_PLATFORM_NONE /* it writes no file */
         test_written_back();
+#else
+        (void)&test_written_back;
+#endif
     }
     test_values();
     test_refusals();
