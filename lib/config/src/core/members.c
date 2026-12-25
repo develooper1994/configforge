@@ -646,21 +646,21 @@ static size_t elements_of(const cf_keyspace* ks, const cf_entry* length, cf_u64 
     const cf_entry* e     = cf_ks_at(ks, k);
 
     while (shares(e, length->key, n) != CF_FALSE) {
-        const size_t to = ((met != 0u) && shares(e, last->key, met))
-                              ? e->keylen
-                              : segment_end(e->key, e->keylen, n);
+        /* another member of the last one */
+        const cf_bool more =
+            ((met != 0u) && shares(e, last->key, met)) ? CF_TRUE : CF_FALSE;
+        const size_t to =
+            (more != CF_FALSE) ? e->keylen : segment_end(e->key, e->keylen, n);
 
-        if ((met != 0u) && (to == e->keylen) && shares(e, last->key, met)) {
-            /* another member of it */
-        } else if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
-                   index_below(e->key, n, to, count)) {
+        if ((more == CF_FALSE) && (!valued || (e->selected != NULL)) &&
+            segment_index(e->key, n, to) && index_below(e->key, n, to, count)) {
             if (!shares(last, e->key, (to < e->keylen) ? (to + 1u) : to)) {
                 ++found;
             }
             last = e;
             met  = (to < e->keylen) ? (to + 1u) : 0u;
         } else {
-            /* one that is not counted */
+            /* another member of the last, or one that is not counted */
         }
         ++k;
         e = cf_ks_at(ks, k);

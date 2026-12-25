@@ -1260,6 +1260,8 @@ static void big_read(cf_big* b, const char* s, size_t i, size_t len) {
 #define NUMERIC_NDIG_CLAMP (CF_PARSE_DIGITS + 20)
 #define NUMERIC_EXP10_CLAMP 1000000000
 
+/* Written to where a double is IEEE's and is evaluated as one: not in every build. */
+/* cppcheck-suppress constParameterPointer */
 cf_bool cf_f64_from_decimal(cf_u64 digits, int exp10, double* out) {
     cf_bool done = CF_FALSE;
 

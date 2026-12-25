@@ -277,7 +277,7 @@ void cfi_ks_expect(cf_keyspace* ks, size_t more) {
 
 /* A document in braces has a value before each comma, on however many lines it is:
    as many as three looks into it say. Commas in texts make it a little more. */
-#define CF_KS_LOOK 2048u
+#define CF_KS_LOOK ((size_t)2048u)
 
 static size_t commas_of(const char* text, size_t n) {
     const size_t look = (n < (3u * CF_KS_LOOK)) ? (n / 3u) : CF_KS_LOOK;
@@ -1282,8 +1282,9 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
 
 /* The record a candidate of a chain lies in. */
 static const cf_cand_rec* rec_of(const cf_candidate* c) {
-    return (const cf_cand_rec*)(const void*)((const char*)(const void*)c -
-                                             offsetof(cf_cand_rec, cand));
+    const void* rec = (const char*)c - offsetof(cf_cand_rec, cand);
+
+    return (const cf_cand_rec*)rec;
 }
 
 /* A candidate where the array of them has gone to, growing. */
