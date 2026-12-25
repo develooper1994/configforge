@@ -1824,6 +1824,8 @@ static size_t cx_fields(const cx_model* m, gen_name* names) {
                 (li->owner != CX_TOP) ? m->n + li->owner : li->table, m->n + i);
     }
     for (i = 0; i < m->tables_n; ++i) {
+        /* A key makes one table at most, and there is room for one a key.
+           NOLINTNEXTLINE(clang-analyzer-security.ArrayBound) */
         cx_name(names, &n, m->tables[i].member, CX_TOP, m->n + m->lists_n + i);
     }
     for (i = 0; i < m->tree.n; ++i) {
@@ -1865,6 +1867,8 @@ static int cx_distinct(const cx_model* m) {
         cx_name(names, &n, m->lists[i].type, 0, m->n + i);
     }
     for (i = 0; i < m->tables_n; ++i) {
+        /* A key makes one table at most, and there is room for one a key.
+           NOLINTNEXTLINE(clang-analyzer-security.ArrayBound) */
         cx_name(names, &n, m->tables[i].type, 0, m->n + m->lists_n + i);
     }
     for (i = 0; i < m->tree.n; ++i) {

@@ -55,12 +55,10 @@ static size_t line_length(const char* s, size_t* ends) {
     while (s[n] != '\0' && *ends == 0) {
         const unsigned char* const p = (const unsigned char*)s + n;
 
-        if (p[0] == 0x0Du && p[1] == 0x0Au) {
+        if ((p[0] == 0x0Du && p[1] == 0x0Au) || (p[0] == 0xC2u && p[1] == 0x85u)) {
             *ends = 2;
         } else if (p[0] == 0x0Au || p[0] == 0x0Du) {
             *ends = 1;
-        } else if (p[0] == 0xC2u && p[1] == 0x85u) {
-            *ends = 2;
         } else if (p[0] == 0xE2u && p[1] == 0x80u && (p[2] == 0xA8u || p[2] == 0xA9u)) {
             *ends = 3;
         } else {

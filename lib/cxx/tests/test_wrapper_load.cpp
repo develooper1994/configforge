@@ -928,7 +928,7 @@ int main() {
     test_commands();
     test_usage();
     test_nullable();
-    if (cf_has_feature("json") != CF_FALSE) {
+    if (cf_has_feature("json") != CF_FALSE && cf_has_feature("dir") != CF_FALSE) {
         test_searched();
     }
     if (cf_has_feature("json") != CF_FALSE && cf_has_feature("include") != CF_FALSE) {

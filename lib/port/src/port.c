@@ -445,40 +445,52 @@ static size_t fmt_control(const char* p, size_t left) {
     return n;
 }
 
-size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n) {
+/* One such character, of `n` bytes at p. */
+static void fmt_put_shown(cf_fmt_out* o, const char* p, size_t n) {
     static const char hex[] = "0123456789abcdef";
-    size_t            i     = 0u;
+    const unsigned    c     = (unsigned)(unsigned char)p[n - 1u];
 
+    if (p[0] == '\n') {
+        cf_puts_n(o, "\\n", 2u);
+    } else if (p[0] == '\r') {
+        cf_puts_n(o, "\\r", 2u);
+    } else if (p[0] == '\t') {
+        cf_puts_n(o, "\\t", 2u);
+    } else {
+        cf_puts_n(o, (n == 1u) ? "\\x" : "\\u00", (n == 1u) ? 2u : 4u);
+        cf_put(o, hex[c / 16u]);
+        cf_put(o, hex[c % 16u]);
+    }
+}
+
+size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n) {
+    const cf_bool room = ((buf != NULL) && (at < cap)) ? CF_TRUE : CF_FALSE;
+    cf_fmt_out    o;
+    size_t        i = 0u;
+
+    o.buf = (room != CF_FALSE) ? &buf[at] : NULL;
+    o.cap = (room != CF_FALSE) ? (cap - at) : 0u;
+    o.len = 0u;
     while (i < n) {
-        size_t run = 0u;
+        size_t run = i;
         size_t len = 0u;
 
-        while (((i + run) < n) && (len == 0u)) {
-            len = fmt_control(&p[i + run], n - (i + run));
+        while ((run < n) && (len == 0u)) {
+            len = fmt_control(&p[run], n - run);
             run += (len == 0u) ? 1u : 0u;
         }
-        if (run != 0u) {
-            at = cf_fmt_append(buf, cap, at, "%S", &p[i], run);
-            i += run;
+        if (run != i) {
+            cf_puts_n(&o, &p[i], run - i);
         }
         if (len != 0u) {
-            const unsigned c = (unsigned)(unsigned char)p[i + (len - 1u)];
-
-            if (p[i] == '\n') {
-                at = cf_fmt_append(buf, cap, at, "\\n");
-            } else if (p[i] == '\r') {
-                at = cf_fmt_append(buf, cap, at, "\\r");
-            } else if (p[i] == '\t') {
-                at = cf_fmt_append(buf, cap, at, "\\t");
-            } else {
-                at =
-                    cf_fmt_append(buf, cap, at, "%s%c%c", (len == 1u) ? "\\x" : "\\u00",
-                                  (int)hex[c / 16u], (int)hex[c % 16u]);
-            }
-            i += len;
+            fmt_put_shown(&o, &p[run], len);
         }
+        i = run + len;
     }
-    return at;
+    if (o.buf != NULL) {
+        o.buf[(o.len < o.cap) ? o.len : (o.cap - 1u)] = '\0';
+    }
+    return at + o.len;
 }
 
 cf_bool cfi_text_plain(const char* s, size_t n) {

@@ -7036,7 +7036,7 @@ CF_API size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_fmt_shown` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L448).
+Implementation: [`cfi_fmt_shown` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L466).
 
 Guarantee: nothrow. As cf_fmt_append, of p[0, n) as a line of a terminal or a log may
 have it: a control character, a NUL, DEL and one of C1 as "\\n", "\\x1b" and
@@ -7048,7 +7048,7 @@ CF_NODISCARD CF_API cf_bool cfi_text_plain(const char* s, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_text_plain` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L484).
+Implementation: [`cfi_text_plain` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L496).
 
 Guarantee: nothrow. Whether s[0, n) has no such character.
 
@@ -7068,7 +7068,7 @@ report so that a restricted build is distinguishable from a full one.
 CF_API const char* cf_port_description(void);
 ```
 
-Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L497).
+Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L509).
 
 Guarantee: nothrow.
 
