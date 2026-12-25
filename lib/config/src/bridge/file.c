@@ -63,38 +63,68 @@ typedef struct file_state {
     const char*            unpacked;      /* the method that unpacked it, or NULL */
     cfi_unpackers          unpackers;     /* the program's own, borrowed */
     cfi_write_how          writes;        /* how an overrides file is written */
-    cfi_include_opts       inc; /* include and import (Y-42); none by default */
+    cfi_include_opts       inc;   /* include and import (Y-42); none by default */
+    cf_stamp               stamp; /* of the file as it was read; none is not present */
 } file_state;
 
 /* A file read and trusted only when it did not move while it was read: the
    stamp is taken before and after, and a read is made again when the two
    differ. A hint, as every stamp is (a rewrite of the same length inside one
    clock tick passes it); it catches most writers that write in place. */
-cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
-                            unsigned attempts, void (*between)(void* user), void* user,
-                            cf_error* err) {
+static cf_bool read_stable(cf_blob* b, cf_arena* ar, const char* path,
+                           unsigned attempts, void (*between)(void* user), void* user,
+                           cf_stamp* got, cf_error* err) {
     unsigned tries = (attempts == 0u) ? 3U : attempts;
+    cf_bool  whole = CF_TRUE; /* it is a plain file, read in one go */
     unsigned i;
 
     for (i = 0; i < tries; i++) {
         cf_stamp before = {0, 0, CF_FALSE}; /* MSVC C4701: set only when stamped */
         cf_stamp after;
-        cf_bool  have = (path != NULL) && cf_platform_stamp(path, &before);
+        cf_bool  have;
+        cf_bool  steady = CF_TRUE;
+        void*    rest   = NULL;
 
+        if (whole != CF_FALSE) {
+            cfi_slurp in;
+
+            whole = cfi_platform_slurp(path, ar, between, user, &in);
+            if (whole != CF_FALSE) {
+                if (cfi_stamp_same(&in.before, &in.after)) {
+                    cf_blob_mem(b, in.p, in.n, path);
+                    *got = in.before;
+                    return CF_TRUE;
+                }
+                continue;
+            }
+            rest   = in.rest;
+            steady = ((rest == NULL) || (in.steady != CF_FALSE)) ? CF_TRUE : CF_FALSE;
+        }
+        have = (path != NULL) && cf_platform_stamp(path, &before);
         if (between != NULL) {
             between(user);
         }
-        if (!cf_blob_file(b, ar, path, err)) {
+        if ((rest != NULL) ? !cfi_blob_rest(b, ar, path, rest, err)
+                           : !cf_blob_file(b, ar, path, err)) {
             return CF_FALSE;
         }
-        if (!have || !cf_platform_stamp(path, &after) ||
-            ((before.mtime == after.mtime) && (before.size == after.size) &&
-             (before.present == after.present))) {
+        /* A pipe is stamped by its writer and gives its bytes once. */
+        if ((steady == CF_FALSE) || !have || !cf_platform_stamp(path, &after) ||
+            cfi_stamp_same(&before, &after)) {
+            *got = before;
             return CF_TRUE;
         }
     }
     return cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' changed while it was read",
                         path);
+}
+
+cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
+                            unsigned attempts, void (*between)(void* user), void* user,
+                            cf_error* err) {
+    cf_stamp got;
+
+    return read_stable(b, ar, path, attempts, between, user, &got, err);
 }
 
 /* A document's bytes through its codec into the key space, at the
@@ -613,8 +643,8 @@ static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
         cf_blob_mem(blob, value, n, st->path);
     } else if (st->document != CF_FALSE) {
         cf_blob_mem(blob, st->bytes, st->nbytes, st->path);
-    } else if (!cf_file_read_stable(blob, bytes, st->path, st->read_attempts, NULL,
-                                    NULL, &st->err)) {
+    } else if (!read_stable(blob, bytes, st->path, st->read_attempts, NULL, NULL,
+                            &st->stamp, &st->err)) {
         (void)cfi_source_excused(st->flags, st->path, &st->err);
         return CF_FALSE;
     } else {
@@ -842,13 +872,14 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
     cf_arena*   ar = cf_ks_arena(ks);
     cf_arena*   bytes;
 
-    st->failed     = CF_TRUE; /* until it is read */
-    st->inc.files  = NULL;
-    st->inc.nfiles = 0;
-    st->used       = NULL;
-    st->encoding   = NULL;
-    st->unpacked   = NULL;
-    st->how        = CF_DETECT_NONE;
+    st->failed        = CF_TRUE; /* until it is read */
+    st->stamp.present = CF_FALSE;
+    st->inc.files     = NULL;
+    st->inc.nfiles    = 0;
+    st->used          = NULL;
+    st->encoding      = NULL;
+    st->unpacked      = NULL;
+    st->how           = CF_DETECT_NONE;
     cf_error_clear(&st->err);
     if (st->path == NULL) { /* no file is chosen (D-302) */
         st->failed = CF_FALSE;
@@ -896,6 +927,16 @@ static size_t file_extra_paths(const cf_source* s, const char* const** list) {
 static const cf_source_vtable cf_file_vt = {
     sizeof(cf_source_vtable), "file", file_load, file_destroy, file_path, NULL,
     file_extra_paths};
+
+cf_bool cfi_source_file_stamp(const cf_source* s, cf_stamp* out) {
+    const file_state* st = (s->vt == &cf_file_vt) ? (const file_state*)s->ext : NULL;
+
+    if ((st == NULL) || !st->stamp.present) {
+        return CF_FALSE;
+    }
+    *out = st->stamp;
+    return CF_TRUE;
+}
 
 /* The same reading, from bytes held in memory: there is no file to stamp
    or to watch, so no path. */

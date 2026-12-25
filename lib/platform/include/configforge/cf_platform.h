@@ -294,12 +294,6 @@ CF_API int cf_platform_preferences_walk(const char* domain, cf_arena* arena,
  * a drop-in directory there is.
  * ------------------------------------------------------------------ */
 
-typedef struct cf_stamp {
-    cf_i64  mtime;
-    cf_i64  size;
-    cf_bool present;
-} cf_stamp;
-
 /* False when the path cannot be stamped, which is not an error: a file
    that is not there yet has a stamp saying so, and its arrival is a
    change like any other. */

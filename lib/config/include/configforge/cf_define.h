@@ -802,6 +802,13 @@ void cfi_errors_hand(cfi_errors* s, const cf_error* e);
 /* The first refusal of a builder, which cf_builder_create says; `e` is cleared. */
 struct cf_builder;
 void cfi_builder_refuse(struct cf_builder* b, cf_error* e);
+/* The value of a key: CF_E_KEY where there is none, CF_E_CONVERT for one that is not
+   of the type. */
+CF_NODISCARD cf_code cfi_config_value(const struct cf_config* c, const char* key,
+                                      cf_type want, const cf_value** out);
+/* `more` definitions come now: the room for them at once, where there is any. */
+void cfi_builder_expect(struct cf_builder* b, size_t more);
+void cfi_defset_expect(cf_defset* ds, size_t more);
 /* The key has an error, and whether it has one. */
 void    cfi_entry_fail(cf_entry* e);
 cf_bool cfi_entry_failed(const cf_entry* e);

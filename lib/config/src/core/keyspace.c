@@ -343,9 +343,12 @@ static CF_NOINLINE const char* ks_pack_strings(cf_arena* arena, const char* key,
     return block;
 }
 
-static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int source,
-                          const cf_value* value, const char* at, cf_outcome outcome,
-                          const char* reason, unsigned flags) {
+/* The candidate; `kept`: the key is valid, and it and a text stay as long as the key
+   space does. */
+static cf_bool cf_ks_push_as(cf_keyspace* ks, const char* key, size_t keylen,
+                             int source, const cf_value* value, const char* at,
+                             cf_outcome outcome, const char* reason, unsigned flags,
+                             cf_bool kept) {
     cf_cand_rec* r;
     const char*  k;
     const char*  packed_text = NULL;
@@ -358,7 +361,8 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     if ((ks == NULL) || (value == NULL) || ks->resolved || (ks->cands == NULL)) {
         return CF_FALSE;
     }
-    if (!cfi_key_valid_n(key, keylen, cfi_ks_key_limit(ks))) {
+    if ((kept == CF_FALSE) ? !cfi_key_valid_n(key, keylen, cfi_ks_key_limit(ks))
+                           : (keylen > cfi_ks_key_limit(ks))) {
         return CF_FALSE;
     }
     if ((ks->ncand == ks->ccand) && !cf_ks_grow(ks)) {
@@ -367,7 +371,7 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     /* Custom/dynamic allocators keep the original individual request
        sizes and order. Invalid text also retains the original path. */
     packed = CF_FALSE;
-    if (((at != NULL) || (value->type == CF_TYPE_TEXT)) &&
+    if ((kept == CF_FALSE) && ((at != NULL) || (value->type == CF_TYPE_TEXT)) &&
         (cf_arena_is_fixed(ks->arena) == CF_TRUE) &&
         ((value->type != CF_TYPE_TEXT) ||
          ((value->u.t.p != NULL) && (value->u.t.n != (size_t)-1)))) {
@@ -376,6 +380,8 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     if (packed == CF_TRUE) {
         k = ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text,
                             &packed_at);
+    } else if (kept == CF_TRUE) {
+        k = key;
     } else {
         k = cf_arena_dup(ks->arena, key, keylen);
     }
@@ -408,7 +414,7 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
             r->cand.value.u.t.p = packed_text;
         }
         r->cand.at = packed_at;
-    } else {
+    } else if (kept == CF_FALSE) {
         /* Text is copied so the caller's buffer need not outlive the call. */
         if (value->type == CF_TYPE_TEXT) {
             const char* p = cf_arena_dup(ks->arena, value->u.t.p, value->u.t.n);
@@ -423,9 +429,24 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
                 return CF_FALSE;
             }
         }
+    } else {
+        /* the texts are where they stay */
     }
     ++ks->ncand;
     return CF_TRUE;
+}
+
+static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int source,
+                          const cf_value* value, const char* at, cf_outcome outcome,
+                          const char* reason, unsigned flags) {
+    return cf_ks_push_as(ks, key, keylen, source, value, at, outcome, reason, flags,
+                         CF_FALSE);
+}
+
+cf_bool cfi_ks_add_kept_default(cf_keyspace* ks, const char* key, size_t keylen,
+                                int source, const cf_value* value) {
+    return cf_ks_push_as(ks, key, keylen, source, value, NULL, CF_OUT_PENDING, NULL,
+                         CF_CAND_DEFAULT, CF_TRUE);
 }
 
 cf_bool cf_ks_add(cf_keyspace* ks, const char* key, size_t keylen, int source,

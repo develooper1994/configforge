@@ -354,6 +354,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
                         unsigned* used, cf_bool* by_content, cf_arena* arena,
                         cf_error* err);
 
+struct cf_stamp;
 struct cf_include_loader;
 struct cf_flatten;
 struct cf_unpacker; /* IWYU pragma: export */
@@ -436,6 +437,10 @@ void cfi_source_file_profiles(const cf_source* s, const char* profiles,
                               const char* active);
 void cfi_source_dir_profiles(const cf_source* s, const char* profiles,
                              const char* active);
+
+/* Internal: the stamp of the file as its last load read it; CF_FALSE where there is
+   none, as for a file that was not there, and for every other source. */
+CF_NODISCARD cf_bool cfi_source_file_stamp(const cf_source* s, struct cf_stamp* out);
 
 /* Internal: turns include and import on for a file or document source made
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth

@@ -65,9 +65,8 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
     return (ds->defs != NULL) ? CF_TRUE : CF_FALSE;
 }
 
-static cf_bool defset_grow(cf_defset* ds) {
-    size_t  ncap = ds->capacity * 2u;
-    cf_def* nd   = (cf_def*)cf_arena_alloc(ds->arena, ncap * sizeof(cf_def));
+static cf_bool defset_grow(cf_defset* ds, size_t ncap) {
+    cf_def* nd = (cf_def*)cf_arena_alloc(ds->arena, ncap * sizeof(cf_def));
 
     if (nd == NULL) {
         return CF_FALSE;
@@ -76,6 +75,15 @@ static cf_bool defset_grow(cf_defset* ds) {
     ds->defs     = nd;
     ds->capacity = ncap;
     return CF_TRUE;
+}
+
+void cfi_defset_expect(cf_defset* ds, size_t more) {
+    const size_t most = 4096u; /* beyond it the doubling does */
+
+    if ((ds->defs != NULL) && (ds->sealed == CF_FALSE) && (more <= most) &&
+        (more > (ds->capacity - ds->count)) && !cf_arena_is_fixed(ds->arena)) {
+        (void)defset_grow(ds, ds->count + more); /* refused: the doubling still works */
+    }
 }
 
 /* ------------------------------------------------------------------ *
@@ -110,9 +118,9 @@ static size_t index_hash(const char* key, size_t n) {
     return index_hash_fold(index_hash_extend(index_hash_start(), key, n));
 }
 
-static void index_put(size_t* slots, size_t cap, const cf_def* defs, size_t pos) {
+static void index_put(size_t* slots, size_t cap, size_t hash, size_t pos) {
     size_t mask = cap - 1u;
-    size_t at   = index_hash(defs[pos].key, strlen(defs[pos].key)) & mask;
+    size_t at   = hash & mask;
     while (slots[at] != 0u) {
         at = (at + 1u) & mask;
     }
@@ -139,7 +147,7 @@ static cf_bool index_reserve(cf_defset* ds, size_t need) {
         return CF_FALSE;
     }
     for (i = 0; i < ds->count; ++i) {
-        index_put(slots, cap, ds->defs, i);
+        index_put(slots, cap, index_hash(ds->defs[i].key, strlen(ds->defs[i].key)), i);
     }
     ds->index     = slots;
     ds->index_cap = cap;
@@ -671,8 +679,8 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     cf_bool     copied = CF_TRUE;
     cf_bool     member = CF_FALSE;
     cf_def*     kept;
-    cf_def      normalized;
     size_t      bytes;
+    size_t      hash = 0;
 
     if ((ds == NULL) || (ds->defs == NULL)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
@@ -686,8 +694,13 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "descriptor was not initialised with cf_def_init");
     }
-    (void)memset(&normalized, 0, sizeof normalized);
-    bytes = (d->size < sizeof normalized) ? d->size : sizeof normalized;
+    if ((ds->count == ds->capacity) && !defset_grow(ds, ds->capacity * 2u)) {
+        return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
+                            "no room for another definition");
+    }
+    /* Written where it will be, and one of the set only when the count says so. */
+    kept  = &ds->defs[ds->count];
+    bytes = (d->size < sizeof *kept) ? d->size : sizeof *kept;
     if ((bytes > DEF_SIZE_MIGRATE) && (bytes < DEF_SIZE_MIGRATE_FROM)) {
         bytes = DEF_SIZE_MIGRATE;
     } else if ((bytes > DEF_SIZE_MIGRATE_FROM) && (bytes < DEF_SIZE_CHECK)) {
@@ -695,21 +708,24 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     } else {
         /* a size that ends with a member */
     }
-    (void)memcpy(&normalized, d, bytes);
+    (void)memcpy(kept, d, bytes);
+    if (bytes < sizeof *kept) {
+        (void)memset(&((char*)kept)[bytes], 0, sizeof *kept - bytes);
+    }
     if (d->size < DEF_SIZE_LIST) {
-        normalized.list_mode          = CF_LIST_NONE;
-        normalized.list_separator     = 0;
-        normalized.list_defaults      = NULL;
-        normalized.list_default_count = 0;
+        kept->list_mode          = CF_LIST_NONE;
+        kept->list_separator     = 0;
+        kept->list_defaults      = NULL;
+        kept->list_default_count = 0;
     }
     if (d->size < DEF_SIZE_UNIT) {
-        normalized.unit = NULL;
+        kept->unit = NULL;
     }
     if (d->size < DEF_SIZE_MIGRATE) {
-        normalized.migrate      = NULL;
-        normalized.migrate_user = NULL;
+        kept->migrate      = NULL;
+        kept->migrate_user = NULL;
     }
-    d = &normalized;
+    d = kept;
     if (!def_check(d, &member, err)) {
         return CF_FALSE;
     }
@@ -719,32 +735,28 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         /* The same three refusals as the scan below, each without one:
            the key itself, a list above it - one look-up a segment - and,
            only for a new list, a key already under it. */
-        cf_u64 prefix_hash  = index_hash_start();
-        size_t prefix_start = 0;
-        if (index_find(ds, d->key, klen) != NULL) {
-            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
-                                "'%s' is defined twice", d->key);
-        }
-        while (prefix_start < klen) {
-            size_t        dot = prefix_start + ((prefix_start != 0U) ? 1U : 0U);
+        cf_u64 h    = index_hash_start();
+        size_t from = 0; /* of the bytes that `h` does not have */
+
+        for (i = 0; (ds->lists != NULL) && (i < klen); ++i) {
             const cf_def* above;
-            while ((dot < klen) && (d->key[dot] != '.')) {
-                ++dot;
+
+            if (d->key[i] != '.') {
+                continue;
             }
-            if (dot >= klen) {
-                break;
-            }
-            i = dot;
-            /* Resume at the previous separator, which belongs to this prefix. */
-            prefix_hash =
-                index_hash_extend(prefix_hash, &d->key[prefix_start], i - prefix_start);
-            prefix_start = i;
-            above = index_find_hashed(ds, d->key, i, index_hash_fold(prefix_hash));
+            h     = index_hash_extend(h, &d->key[from], i - from);
+            from  = i;
+            above = index_find_hashed(ds, d->key, i, index_hash_fold(h));
             if ((above != NULL) && (above->list_mode != CF_LIST_NONE)) {
                 return cf_error_set(
                     err, CF_E_DEFINITION, d->key, NULL,
                     "a list owns its count and indexed member definitions");
             }
+        }
+        hash = index_hash_fold(index_hash_extend(h, &d->key[from], klen - from));
+        if (index_find_hashed(ds, d->key, klen, hash) != NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s' is defined twice", d->key);
         }
         for (i = 0; (d->list_mode != CF_LIST_NONE) && (i < ds->count); ++i) {
             const char* other = ds->defs[i].key;
@@ -783,20 +795,11 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
                             "picks, and neither has another key beside them",
                             d->key);
     }
-    if ((ds->count == ds->capacity) && !defset_grow(ds)) {
-        return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
-                            "no room for another definition");
-    }
     key = cf_arena_dup(ds->arena, d->key, klen);
     if (key == NULL) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL, "no room to copy the key");
     }
 
-    /* As far as the caller's struct reaches and no further (D-51): a
-       1.0 caller's cf_def is smaller than a later library's. */
-    kept = &ds->defs[ds->count];
-    (void)memset(kept, 0, sizeof *kept);
-    *kept      = *d;
     kept->size = sizeof *kept;
     kept->key  = key;
 
@@ -862,7 +865,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return CF_FALSE;
     }
     if (ds->index != NULL) {
-        index_put(ds->index, ds->index_cap, ds->defs, ds->count);
+        index_put(ds->index, ds->index_cap, hash, ds->count);
     }
     ++ds->count;
     return CF_TRUE;

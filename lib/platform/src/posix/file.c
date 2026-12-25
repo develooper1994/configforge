@@ -87,6 +87,97 @@ cf_bool cf_platform_has_files(void) {
     return CF_TRUE;
 }
 
+/* The stamp of an open file that has a size. A pipe, a device and what /proc makes
+   have none, and are read as a stream. */
+static cf_bool slurp_stamp(int fd, cf_stamp* out, cf_bool* steady) {
+    struct stat st;
+
+    *steady = ((fstat(fd, &st) == 0) && S_ISREG(st.st_mode)) ? CF_TRUE : CF_FALSE;
+    if ((*steady == CF_FALSE) || (st.st_size <= 0)) {
+        return CF_FALSE;
+    }
+    out->mtime   = (cf_i64)st.st_mtime;
+    out->size    = (cf_i64)st.st_size;
+    out->present = CF_TRUE;
+    return CF_TRUE;
+}
+
+/* At most `cap` bytes, fewer at the end of the file; -1 for an error. */
+static long slurp_read(int fd, char* buf, size_t size, size_t cap) {
+    size_t len = 0u;
+
+    /* A read asks for one byte more than the size, so one that gives the size
+       has seen the end. */
+    while ((len < cap) && (len != size)) {
+        const ssize_t got = read(fd, &buf[len], cap - len);
+
+        if (got > 0) {
+            len += (size_t)got;
+        } else if (got == 0) {
+            break;
+        } else if (errno != EINTR) {
+            return -1;
+        } else {
+            /* a signal: again */
+        }
+    }
+    return (long)len;
+}
+
+cf_bool cfi_platform_slurp(const char* path, cf_arena* ar, void (*between)(void* user),
+                           void* user, cfi_slurp* out) {
+    /* A size beyond it is left to the stream: a read of more than 2 GiB is cut. */
+    const cf_i64 most  = 0x3FFFFFFF;
+    int          flags = O_RDONLY;
+    cf_bool      ok    = CF_FALSE;
+    cf_bool      begun = CF_FALSE;
+    int          fd;
+
+    out->rest   = NULL;
+    out->steady = CF_FALSE;
+
+#if defined(O_CLOEXEC)
+    flags |= O_CLOEXEC;
+#endif
+    fd = (path != NULL) ? open(path, flags) : -1;
+    if (fd < 0) {
+        return CF_FALSE;
+    }
+#if !defined(O_CLOEXEC)
+    (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
+#endif
+    if ((slurp_stamp(fd, &out->before, &out->steady) != CF_FALSE) &&
+        (out->before.size <= most)) {
+        const size_t size = (size_t)out->before.size;
+        char*        buf  = (char*)cf_arena_alloc(ar, size + 2u);
+
+        if (between != NULL) {
+            between(user);
+        }
+        if (buf != NULL) {
+            const long got = slurp_read(fd, buf, size, size + 1u);
+
+            begun = CF_TRUE;
+            if (got >= 0) {
+                buf[got] = '\0';
+                out->p   = buf;
+                out->n   = (size_t)got;
+                ok       = slurp_stamp(fd, &out->after, &out->steady);
+                if (out->n > size) {
+                    out->after.size = -1; /* it grew, whatever the stamp says */
+                }
+            }
+        }
+    }
+    if (begun == CF_FALSE) {
+        out->rest = (void*)fdopen(fd, "rb");
+    }
+    if (out->rest == NULL) {
+        (void)close(fd);
+    }
+    return ok;
+}
+
 unsigned long cf_platform_now_ms(void) {
 #if defined(CLOCK_MONOTONIC)
     struct timespec ts;

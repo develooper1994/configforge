@@ -415,6 +415,13 @@ static void builder_fail(cf_builder* b, cf_error* e) {
     cf_error_clear(e);
 }
 
+/* The number of definitions that come now, for the room of them at once. */
+void cfi_builder_expect(cf_builder* b, size_t more) {
+    if (!b->failed) {
+        cfi_defset_expect(&b->defs, more);
+    }
+}
+
 /* For fields.c, whose definitions are refused before one is made. */
 void cfi_builder_refuse(cf_builder* b, cf_error* e) {
     builder_fail(b, e);
@@ -2010,25 +2017,23 @@ cf_bool cf_builder_schema_file(cf_builder* b, const char* path) {
 }
 
 cf_bool cf_builder_define(cf_builder* b, const cf_def* d) {
-    cf_error e = CF_ERROR_INIT;
 
     if ((b == NULL) || b->failed) {
         return CF_FALSE;
     }
-    if (!cf_define(&b->defs, d, &e)) {
-        builder_fail(b, &e);
+    if (!cf_define(&b->defs, d, &b->pending)) {
+        b->failed = CF_TRUE;
         return CF_FALSE;
     }
     return CF_TRUE;
 }
 
 cf_bool cf_builder_bool(cf_builder* b, const char* key, cf_bool dflt, unsigned flags) {
-    cf_error e = CF_ERROR_INIT;
     if ((b == NULL) || b->failed) {
         return CF_FALSE;
     }
-    if (!cf_def_bool(&b->defs, key, dflt, flags, &e)) {
-        builder_fail(b, &e);
+    if (!cf_def_bool(&b->defs, key, dflt, flags, &b->pending)) {
+        b->failed = CF_TRUE;
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -2036,12 +2041,11 @@ cf_bool cf_builder_bool(cf_builder* b, const char* key, cf_bool dflt, unsigned f
 
 cf_bool cf_builder_int(cf_builder* b, const char* key, cf_i64 dflt, cf_i64 min,
                        cf_i64 max, unsigned flags) {
-    cf_error e = CF_ERROR_INIT;
     if ((b == NULL) || b->failed) {
         return CF_FALSE;
     }
-    if (!cf_def_int(&b->defs, key, dflt, min, max, flags, &e)) {
-        builder_fail(b, &e);
+    if (!cf_def_int(&b->defs, key, dflt, min, max, flags, &b->pending)) {
+        b->failed = CF_TRUE;
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -2049,12 +2053,11 @@ cf_bool cf_builder_int(cf_builder* b, const char* key, cf_i64 dflt, cf_i64 min,
 
 cf_bool cf_builder_text(cf_builder* b, const char* key, const char* dflt,
                         unsigned flags) {
-    cf_error e = CF_ERROR_INIT;
     if ((b == NULL) || b->failed) {
         return CF_FALSE;
     }
-    if (!cf_def_text(&b->defs, key, dflt, flags, &e)) {
-        builder_fail(b, &e);
+    if (!cf_def_text(&b->defs, key, dflt, flags, &b->pending)) {
+        b->failed = CF_TRUE;
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -2063,12 +2066,11 @@ cf_bool cf_builder_text(cf_builder* b, const char* key, const char* dflt,
 #if CF_WITH_REAL
 cf_bool cf_builder_real(cf_builder* b, const char* key, double dflt, double min,
                         double max, unsigned flags) {
-    cf_error e = CF_ERROR_INIT;
     if (b == NULL || b->failed) {
         return CF_FALSE;
     }
-    if (!cf_def_real(&b->defs, key, dflt, min, max, flags, &e)) {
-        builder_fail(b, &e);
+    if (!cf_def_real(&b->defs, key, dflt, min, max, flags, &b->pending)) {
+        b->failed = CF_TRUE;
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -3444,7 +3446,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
 
             if ((p != NULL) && !config_is_ghost(&c->sources[i])) {
                 c->watch_paths[c->watch_count] = p;
-                (void)cf_platform_stamp(p, &c->watch_stamps[c->watch_count]);
+                if (!cfi_source_file_stamp(&c->sources[i],
+                                           &c->watch_stamps[c->watch_count])) {
+                    (void)cf_platform_stamp(p, &c->watch_stamps[c->watch_count]);
+                }
                 ++c->watch_count;
             }
             /* What an include read: watched beside the file that named it. */
@@ -4509,8 +4514,8 @@ double cf_get_real(const cf_config* c, const char* key, double fallback) {
 }
 #endif
 
-static cf_code try_of(const cf_config* c, const char* key, cf_type want,
-                      const cf_value** out) {
+cf_code cfi_config_value(const cf_config* c, const char* key, cf_type want,
+                         const cf_value** out) {
     const cf_value* v = lookup_as(c, key, want);
 
     if (v == NULL) {
@@ -4525,7 +4530,7 @@ static cf_code try_of(const cf_config* c, const char* key, cf_type want,
 
 cf_code cf_try_bool(const cf_config* c, const char* key, cf_bool* out) {
     const cf_value* v = NULL;
-    cf_code         r = try_of(c, key, CF_TYPE_BOOL, &v);
+    cf_code         r = cfi_config_value(c, key, CF_TYPE_BOOL, &v);
     if ((r == CF_OK) && (out != NULL)) {
         *out = v->u.b;
     }
@@ -4534,7 +4539,7 @@ cf_code cf_try_bool(const cf_config* c, const char* key, cf_bool* out) {
 
 cf_code cf_try_int(const cf_config* c, const char* key, cf_i64* out) {
     const cf_value* v = NULL;
-    cf_code         r = try_of(c, key, CF_TYPE_INT, &v);
+    cf_code         r = cfi_config_value(c, key, CF_TYPE_INT, &v);
     if ((r == CF_OK) && (out != NULL)) {
         *out = v->u.i;
     }
@@ -4544,7 +4549,7 @@ cf_code cf_try_int(const cf_config* c, const char* key, cf_i64* out) {
 cf_code cf_try_text(const cf_config* c, const char* key, const char** out,
                     size_t* len) {
     const cf_value* v = NULL;
-    cf_code         r = try_of(c, key, CF_TYPE_TEXT, &v);
+    cf_code         r = cfi_config_value(c, key, CF_TYPE_TEXT, &v);
     if (r == CF_OK) {
         if (out != NULL) {
             *out = v->u.t.p;
@@ -4559,7 +4564,7 @@ cf_code cf_try_text(const cf_config* c, const char* key, const char** out,
 #if CF_WITH_REAL
 cf_code cf_try_real(const cf_config* c, const char* key, double* out) {
     const cf_value* v = NULL;
-    cf_code         r = try_of(c, key, CF_TYPE_REAL, &v);
+    cf_code         r = cfi_config_value(c, key, CF_TYPE_REAL, &v);
     if (r == CF_OK && out != NULL) {
         *out = v->u.r;
     }

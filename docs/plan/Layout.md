@@ -7,19 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.9.0}, in this order: Y-69 and Y-70, a map of structs in the program's own
-  struct, Y-71, one under a key, Y-72, one table of a file, Y-73, a path
-  relative to its file, Y-74, arguments and letters of the command line, Y-75,
-  commands, Y-76, a program's struct written back, Y-77, a search up to the project's
-  root, Y-78, a text for an
-  absent key in a reference, Y-79, a function
-  that decodes one text, Y-80, a profile's
-  settings in the file itself, Y-81, a file that a
-  value chooses, Y-82, texts for tables and
-  commands, and hidden keys, Y-83, a null as
-  absence, Y-84, relations
-  within a list's tables, then the other ideas under
-  "After 2.8.0" in `docs/Roadmap.md`, each with a card when its turn comes, then
+1. {2.9.0}: its features are done, Y-69 to Y-84. What is left:
    * P-19, one load faster than every other library's: what P-18b showed, and
      after every feature.
 

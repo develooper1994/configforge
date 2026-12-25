@@ -67,6 +67,18 @@ cf_bool cf_platform_has_files(void) {
     return CF_TRUE;
 }
 
+/* The way with one descriptor refuses, so the proof takes the other one, which is the
+   one that every platform has. */
+cf_bool cfi_platform_slurp(const char* path, struct cf_arena* ar,
+                           void (*between)(void* user), void* user, cfi_slurp* out) {
+    (void)path;
+    (void)ar;
+    (void)between;
+    (void)user;
+    out->rest = NULL;
+    return CF_FALSE;
+}
+
 void* cf_platform_fopen(const char* path, const char* mode) {
     (void)path;
     (void)mode;

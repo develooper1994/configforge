@@ -534,6 +534,10 @@ CF_API const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key,
 typedef int (*cfi_near_cmp)(const void* table, size_t i, const char* key,
                             size_t keylen);
 
+/* Internal: a default whose valid key and whose text stay as long as the key space. */
+CF_NODISCARD cf_bool cfi_ks_add_kept_default(cf_keyspace* ks, const char* key,
+                                             size_t keylen, int source,
+                                             const cf_value* value);
 /* The key among `n` sorted items, asked first where the last one was: a walk
    over two sorted tables then costs a comparison a key and not a search. Any
    order of keys is answered right. *walk is the walk's, 0 at first. */

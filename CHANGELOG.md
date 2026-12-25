@@ -43,9 +43,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - a schema's `description` of a table is read, and stands in the usage and the samples (D-303)
 - `server: null`, or `server:` with nothing under it, is an empty table and no unknown key (D-304)
 - a table that a schema requires and lets be null asks for its keys once one of them is there (D-304)
+- a file is read through one descriptor, with a `fstat` before and after the read: 5 system calls for a load, which were 12
+- a program's struct is defined with the room for all of its keys at once, and each key of it is looked up once for the check and the writing
 
 ### Fixed
 
+- a named pipe as a configuration file: one that was made more than a second before its writer wrote was read a second time, and the program waited for a writer that did not come
 - `configforge.hpp`: a `std::vector<std::string>` with the default `cf::own` compiles where `-Wrange-loop-construct` is an error
 
 ## 2.8.0 — 2026-12-25

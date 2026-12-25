@@ -26,6 +26,7 @@ set(CF_UNIT_TESTS
     test_lock
     test_busy
     test_fork
+    test_read_once
     test_stable
     test_report
     test_image

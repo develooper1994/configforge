@@ -2,8 +2,8 @@
 
 What ConfigForge does for a program and for the people who run it, one line a
 feature. The number in brackets is the version that brought it, where the
-[CHANGELOG](../CHANGELOG.md) says so. **2.8** and **2.9** mark what is
-only in those versions, which are not released yet. Many features are build options, and some are off by
+[CHANGELOG](../CHANGELOG.md) says so. **2.9** marks what is only in 2.9.0, which
+is not released yet. Many features are build options, and some are off by
 default: the [Guide](Guide.md#12-small-targets) and the README's "Leaving parts
 out" say which.
 

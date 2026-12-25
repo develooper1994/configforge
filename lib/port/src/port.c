@@ -83,9 +83,31 @@ cf_i32 cf_ref_get(const cf_refcount* rc) {
  * Byte-wise comparison
  * ------------------------------------------------------------------ */
 
+#if defined(__GNUC__) && defined(__BYTE_ORDER__) && defined(__OPTIMIZE__) &&           \
+    !defined(__OPTIMIZE_SIZE__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#define CF_CMP_WORDS 1
+#else
+#define CF_CMP_WORDS 0
+#endif
+
 int cf_cmp_bytes(const char* a, size_t alen, const char* b, size_t blen) {
     const size_t n = (alen < blen) ? alen : blen;
-    const int    c = (n != 0u) ? memcmp(a, b, n) : 0;
+    int          c;
+
+#if CF_CMP_WORDS
+    /* The first eight bytes as one number: most keys differ there. */
+    if (n >= 8u) {
+        cf_u64 x;
+        cf_u64 y;
+
+        (void)memcpy(&x, a, sizeof x);
+        (void)memcpy(&y, b, sizeof y);
+        if (x != y) {
+            return (__builtin_bswap64(x) < __builtin_bswap64(y)) ? -1 : 1;
+        }
+    }
+#endif
+    c = (n != 0u) ? memcmp(a, b, n) : 0;
 
     if (c != 0) {
         return (c < 0) ? -1 : 1;

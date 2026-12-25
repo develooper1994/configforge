@@ -159,6 +159,7 @@ cf_text_utf8_valid
 cf_u64_to_text
 cfi_app_places
 cfi_app_profile
+cfi_blob_rest
 cfi_builder_app_files
 cfi_builder_create_predicted
 cfi_builder_open_run
@@ -189,6 +190,7 @@ cfi_ks_is_array
 cfi_ks_near
 cfi_overrides_write
 cfi_path_up
+cfi_platform_slurp
 cfi_search_up
 cfi_sha256_final
 cfi_sha256_init
@@ -196,6 +198,7 @@ cfi_sha256_update
 cfi_source_file_attempts
 cfi_source_is_overrides_write
 cfi_source_overrides_format
+cfi_stamp_same
 cfi_store_write_how
 cfi_table_length
 cfi_table_of

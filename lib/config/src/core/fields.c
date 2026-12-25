@@ -602,6 +602,7 @@ cf_bool cf_fields_define_under(cf_builder* b, const char* under, const cf_field*
         return fields_refuse(b, NULL,
                              "the table of fields is none that this library knows");
     }
+    cfi_builder_expect(b, count);
     while ((ok != CF_FALSE) && (i < count)) {
         cf_field    f;
         field_extra m;
@@ -665,18 +666,47 @@ static void field_put(void* to, size_t size, cf_i64 v) {
     }
 }
 
+/* How many fields' values are remembered from the look at them to the writing. */
+#define FIELDS_SEEN 32u
+
+/* The value of a field, looked up, or as `seen` has it from the last time; `seen` may
+   be NULL. */
+static cf_code field_value(const cf_config* c, const cf_field* f, cf_type want,
+                           const cf_value** seen, const cf_value** v) {
+    cf_code code = CF_OK;
+
+    if ((seen != NULL) && (*seen != NULL)) {
+        *v = *seen;
+        return CF_OK;
+    }
+    code = cfi_config_value(c, f->key, want, v);
+    if ((code == CF_OK) && (seen != NULL)) {
+        *seen = *v;
+    }
+    return code;
+}
+
 /* The text of a text or a choice; "" for a text with no value. */
 static cf_bool field_get_text(const cf_config* c, const cf_field* f, cf_error* err,
-                              void* to) {
-    const char*  p    = "";
-    size_t       n    = 0;
-    const size_t many = field_names(f);
-    size_t       i;
+                              const cf_value** seen, void* to) {
+    const cf_value* v    = NULL;
+    const char*     p    = "";
+    size_t          n    = 0;
+    const size_t    many = field_names(f);
+    size_t          i;
 
-    if (cf_has(c, f->key) || (f->kind == CF_FIELD_KIND_CHOICE)) {
-        const cf_code code = cf_try_text(c, f->key, &p, &n);
-        if (code != CF_OK) {
+    /* A key without a value is no misread of a text (cf_misreads). */
+    if ((f->kind == CF_FIELD_KIND_CHOICE) || !cf_tracks_misreads(c) ||
+        cf_has(c, f->key)) {
+        const cf_code code = field_value(c, f, CF_TYPE_TEXT, seen, &v);
+
+        if (code == CF_OK) {
+            p = v->u.t.p;
+            n = v->u.t.n;
+        } else if ((code != CF_E_KEY) || (f->kind == CF_FIELD_KIND_CHOICE)) {
             return field_refused(c, f, err, cf_code_description(code));
+        } else {
+            /* "" */
         }
     }
     if (f->kind == CF_FIELD_KIND_TEXT) {
@@ -705,13 +735,15 @@ static cf_bool field_get_text(const cf_config* c, const cf_field* f, cf_error* e
 
 #if CF_WITH_REAL
 static cf_bool field_get_real(const cf_config* c, const cf_field* f, cf_error* err,
-                              void* to) {
-    double        v    = 0.0;
-    const cf_code code = cf_try_real(c, f->key, &v);
+                              const cf_value** seen, void* to) {
+    const cf_value* found = NULL;
+    const cf_code   code  = field_value(c, f, CF_TYPE_REAL, seen, &found);
+    double          v;
 
     if (code != CF_OK) {
         return field_refused(c, f, err, cf_code_description(code));
     }
+    v = found->u.r;
     if (f->size == sizeof(double)) {
         if (to != NULL) {
             (void)memcpy(to, &v, sizeof v);
@@ -734,29 +766,31 @@ static cf_bool field_get_real(const cf_config* c, const cf_field* f, cf_error* e
 /* The field's value into `to`, or, with NULL, only whether there is one that
    fits. */
 static cf_bool field_get(const cf_config* c, const cf_field* f, cf_error* err,
-                         void* to) {
-    cf_i64  v  = 0;
-    cf_i64  lo = 0;
-    cf_i64  hi = 0;
-    cf_code code;
+                         const cf_value** seen, void* to) {
+    const cf_value* found = NULL;
+    cf_i64          v     = 0;
+    cf_i64          lo    = 0;
+    cf_i64          hi    = 0;
+    cf_code         code;
 
     if ((f->kind == CF_FIELD_KIND_TEXT) || (f->kind == CF_FIELD_KIND_CHOICE)) {
-        return field_get_text(c, f, err, to);
+        return field_get_text(c, f, err, seen, to);
     }
 #if CF_WITH_REAL
     if (f->kind == CF_FIELD_KIND_REAL) {
-        return field_get_real(c, f, err, to);
+        return field_get_real(c, f, err, seen, to);
     }
 #endif
-    if (f->kind == CF_FIELD_KIND_BOOL) {
-        cf_bool b = CF_FALSE;
-        code      = cf_try_bool(c, f->key, &b);
-        v         = (b != CF_FALSE) ? 1 : 0;
-    } else {
-        code = cf_try_int(c, f->key, &v);
-    }
+    code =
+        field_value(c, f, (f->kind == CF_FIELD_KIND_BOOL) ? CF_TYPE_BOOL : CF_TYPE_INT,
+                    seen, &found);
     if (code != CF_OK) {
         return field_refused(c, f, err, cf_code_description(code));
+    }
+    if (f->kind == CF_FIELD_KIND_BOOL) {
+        v = (found->u.b != CF_FALSE) ? 1 : 0;
+    } else {
+        v = found->u.i;
     }
     if (!field_ends(f->size, field_signed(f), &lo, &hi) || (v < lo) || (v > hi)) {
         return field_refused(c, f, err, "the value is outside its member's range");
@@ -816,7 +850,7 @@ static cf_bool field_get_list(const cf_config* c, const cf_field* f,
             return field_refused(c, &one, err,
                                  cf_code_description(cf_try_int(c, key, NULL)));
         }
-        if (!field_get(c, &one, err,
+        if (!field_get(c, &one, err, NULL,
                        (out != NULL) ? &out[m->array + (i * f->size)] : NULL)) {
             return CF_FALSE;
         }
@@ -826,11 +860,12 @@ static cf_bool field_get_list(const cf_config* c, const cf_field* f,
 
 /* A value or a list of them into the struct `out`, or, with NULL, whether it fits. */
 static cf_bool field_get_one(const cf_config* c, const cf_field* f,
-                             const field_extra* m, cf_error* err, char* out) {
+                             const field_extra* m, cf_error* err, const cf_value** seen,
+                             char* out) {
     if (m->is_list != CF_FALSE) {
         return field_get_list(c, f, m, err, out);
     }
-    return field_get(c, f, err, (out != NULL) ? &out[f->offset] : NULL);
+    return field_get(c, f, err, seen, (out != NULL) ? &out[f->offset] : NULL);
 }
 
 /* The struct `out`, or, with NULL, whether it fits, from the table `one` of `f`;
@@ -861,7 +896,7 @@ static cf_bool field_get_element(const cf_config* c, const cf_field* f,
             return field_key_long(f->key, err);
         }
         in.key = key;
-        if (!field_get_one(c, &in, &m, err, out)) {
+        if (!field_get_one(c, &in, &m, err, NULL, out)) {
             return CF_FALSE;
         }
     }
@@ -944,7 +979,8 @@ static cf_bool field_get_tables(const cf_config* c, const cf_field* f,
 
 /* Every field into the struct `out`, or, with NULL, only whether all fit. */
 static cf_bool fields_get(const cf_config* c, const char* under, const cf_field* fields,
-                          size_t count, size_t each, cf_error* err, char* out) {
+                          size_t count, size_t each, cf_error* err,
+                          const cf_value** seen, char* out) {
     char   key[CF_KEY_MAX];
     size_t i = 0;
 
@@ -969,7 +1005,8 @@ static cf_bool fields_get(const cf_config* c, const char* under, const cf_field*
             ok = (field_is_map(&f) != CF_FALSE) ? field_get_map(c, &f, &t, err, out)
                                                 : field_get_tables(c, &f, &t, err, out);
         } else {
-            ok = field_get_one(c, &f, &m, err, out);
+            ok =
+                field_get_one(c, &f, &m, err, (i < FIELDS_SEEN) ? &seen[i] : NULL, out);
         }
         if (ok == CF_FALSE) {
             return CF_FALSE;
@@ -987,15 +1024,18 @@ cf_bool cf_fields_read(const cf_config* c, const cf_field* fields, size_t count,
 cf_bool cf_fields_read_under(const cf_config* c, const char* under,
                              const cf_field* fields, size_t count, size_t each,
                              void* out, cf_error* err) {
+    const cf_value* seen[FIELDS_SEEN];
+
     if ((c == NULL) || (out == NULL) || !fields_known(fields, count, each)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "no configuration, no struct to fill, or no table of "
                             "fields that this library knows");
     }
-    if (!fields_get(c, under, fields, count, each, err, NULL)) {
+    (void)memset((void*)seen, 0, sizeof seen);
+    if (!fields_get(c, under, fields, count, each, err, seen, NULL)) {
         return CF_FALSE;
     }
-    (void)fields_get(c, under, fields, count, each, NULL, (char*)out);
+    (void)fields_get(c, under, fields, count, each, NULL, seen, (char*)out);
     return CF_TRUE;
 }
 
@@ -1180,9 +1220,9 @@ static cf_bool field_give_one(const field_out* o, const cf_field* f,
 }
 
 /* The struct `base` into the table `one` of `f`. */
-static cf_bool field_give_element(const field_out* o, const cf_field* f,
-                                  const cf_field_table* t, const char* one,
-                                  const char* base) {
+static CF_NOINLINE cf_bool field_give_element(const field_out* o, const cf_field* f,
+                                              const cf_field_table* t, const char* one,
+                                              const char* base) {
     char   key[CF_KEY_MAX];
     size_t i = 0;
 
@@ -1243,8 +1283,8 @@ static const char* field_bad_name(const char* name, size_t size, size_t i,
 }
 
 /* A list of structs, or a map of them: the names it has no more go with its key. */
-static cf_bool field_give_tables(const field_out* o, const cf_field* f,
-                                 const cf_field_table* t) {
+static CF_NOINLINE cf_bool field_give_tables(const field_out* o, const cf_field* f,
+                                             const cf_field_table* t) {
     char          key[CF_KEY_MAX];
     char          one[CF_KEY_MAX];
     const cf_bool map   = field_is_map(f);
