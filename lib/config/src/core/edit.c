@@ -17,7 +17,6 @@
 #include "configforge/cf_iterate.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_source.h"
 #include "configforge/cf_value.h"
 
 #include <stdlib.h>
@@ -477,11 +476,11 @@ static const cf_candidate* list_gave(const edit_list* l, const char* key) {
     const cf_entry* const  e = cf_ks_find(cfi_config_keys(c), key, strlen(key));
     const cf_candidate*    k = (e != NULL) ? e->chain : NULL;
 
-    while ((k != NULL) && (!cf_outcome_can_win(k->outcome) ||
-                           (cfi_cand_source(cfi_config_sources(c), k) != l->from))) {
+    while ((k != NULL) &&
+           (!cf_outcome_can_win(k->outcome) || (cfi_config_gave(c, k) != l->from))) {
         k = k->next;
     }
-    return ((k != NULL) && (k->source != CF_RANK_DEFAULT)) ? k : NULL;
+    return (l->from != NULL) ? k : NULL;
 }
 
 /* Whether the key, `tail` behind the number of an element, is a member that no item
@@ -699,20 +698,6 @@ static void list_items(edit_list* l, size_t first) {
     }
 }
 
-/* The source that is written, NULL for none of that name. */
-static const cf_source* edit_target(const cf_edit* e) {
-    const cf_source_view* const sv = cfi_config_sources(e->base);
-    size_t                      i;
-
-    for (i = 0; i < sv->count; ++i) {
-        if ((sv->items[i] != NULL) && (sv->items[i]->name != NULL) &&
-            (strcmp(sv->items[i]->name, e->target) == 0)) {
-            return sv->items[i];
-        }
-    }
-    return NULL;
-}
-
 /* The list whose length item `at` is. */
 static cf_bool edit_list_of(const edit_part* p, size_t at, size_t root) {
     cf_edit* const         e      = p->e;
@@ -733,11 +718,11 @@ static cf_bool edit_list_of(const edit_part* p, size_t at, size_t root) {
     l.p       = p;
     l.root    = cf_arena_dup(e->arena, length->it.key, root + 1u);
     l.rootlen = root + 1u;
-    l.to      = edit_target(e);
+    l.to      = cfi_config_named(c, e->target);
     l.now     = (after > 0) ? (size_t)after : 0u;
     l.was     = (before > 0) ? (size_t)before : 0u;
     if ((had != NULL) && (had->selected != NULL)) {
-        l.from = cfi_cand_source(cfi_config_sources(c), had->selected);
+        l.from = cfi_config_gave(c, had->selected);
     }
     most = (l.now > l.was) ? l.now : l.was;
     if (l.now > p->n) {

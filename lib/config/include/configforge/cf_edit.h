@@ -80,8 +80,8 @@ CF_NODISCARD CF_API cf_bool cf_edit_unset(cf_edit* e, const char* key);
    A member of an element that was not set is one that the program does not know: it
    stays, and goes with its element. CF_E_CAPABILITY where nothing says with which. A
    key unset stands for all that is under it, but for what was set there: "site" unset
-   and "site.blog.root" set leaves the site "blog". Guarantee: basic. As
-   cf_edit_set_text. */
+   and "site.blog.root" set leaves the site "blog".
+   Guarantee: basic. As cf_edit_set_text. */
 CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_edit_changes(cf_edit* e, size_t from);
 
 /* How many keys the edit changes.
@@ -117,19 +117,25 @@ CF_NODISCARD cf_bool cfi_write(const struct cf_config* c, const char* target,
                                const cfi_as_written* raws, size_t count,
                                const char* meta, cf_error* err);
 
-/* The configuration's keys and sources. */
-const struct cf_keyspace*    cfi_config_keys(const struct cf_config* c);
-const struct cf_source_view* cfi_config_sources(const struct cf_config* c);
+/* The configuration's keys. */
+struct cf_keyspace;
+const struct cf_keyspace* cfi_config_keys(const struct cf_config* c);
+
+/* The source of that name, and the one that gave a candidate; NULL for none, and for a
+   default. */
+struct cf_candidate;
+struct cf_source;
+const struct cf_source* cfi_config_named(const struct cf_config* c, const char* name);
+const struct cf_source* cfi_config_gave(const struct cf_config*    c,
+                                        const struct cf_candidate* k);
 
 /* What is written to the source `to` for the candidate `k` of `key`, so that it is read
    there as it is here: its text as it was written into `*text`, or NULL for its value,
    which a path of another place replaces in `*value`. CF_FALSE without the memory. */
-struct cf_candidate;
-struct cf_source;
 CF_NODISCARD cf_bool cfi_config_rewrite(const struct cf_config* c, cf_arena* ar,
                                         const char* key, const struct cf_candidate* k,
                                         const struct cf_source* to, const char** text,
-                                        cf_value* value);
+                                        struct cf_value* value);
 
 /* The configuration that the edit was begun from.
    Guarantee: nothrow. */

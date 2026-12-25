@@ -4253,8 +4253,20 @@ const cf_keyspace* cfi_config_keys(const cf_config* c) {
     return &c->keys;
 }
 
-const cf_source_view* cfi_config_sources(const cf_config* c) {
-    return &c->sv;
+const cf_source* cfi_config_named(const cf_config* c, const char* name) {
+    size_t i;
+
+    for (i = 0; i < c->sv.count; ++i) {
+        if ((c->sv.items[i]->name != NULL) &&
+            (strcmp(c->sv.items[i]->name, name) == 0)) {
+            return c->sv.items[i];
+        }
+    }
+    return NULL;
+}
+
+const cf_source* cfi_config_gave(const cf_config* c, const cf_candidate* k) {
+    return (k->source != (int)CF_RANK_DEFAULT) ? cfi_cand_source(&c->sv, k) : NULL;
 }
 
 /* Whether the text is a path that the working directory has no part in. */

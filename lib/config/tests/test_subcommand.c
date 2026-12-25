@@ -152,6 +152,7 @@ static void test_refused(void) {
 static void test_unquoted(void) {
     static const char* const lines[] = {"serve -uhunter2 www", "-uhunter2 remote list",
                                         "build -uhunter2=x", "serve -vuhunter2 www"};
+    cf_builder*              b;
     size_t                   i;
 
     for (i = 0; i < (sizeof lines / sizeof lines[0]); ++i) {
@@ -160,7 +161,9 @@ static void test_unquoted(void) {
                   (strstr(g_err.key, "unter") == NULL),
               "without the value");
     }
-    refuse(tool(), "serve -xyz www", "unknown key 'xyz'");
+    b = tool();
+    cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+    refuse(b, "serve -xyz www", "unknown key 'xyz'");
 }
 
 /* A file gives the keys of every command, and the command itself. */
