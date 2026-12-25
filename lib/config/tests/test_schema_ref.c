@@ -564,7 +564,6 @@ static void test_pydantic(void) {
     cf_config_free(c);
 }
 #endif
-#endif
 
 static void test_table_default(void) {
     const cf_def* d;
