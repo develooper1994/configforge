@@ -289,7 +289,7 @@ of a card's CI.
 | 6 | [Y-61](plan/Y-asked.md#y-61) `gen schema --from`: an array of tables in the draft | 2.8.0 | small | nothing | done (6ac1c2b5) |
 | 7 | [Y-59a](plan/Y-asked.md#y-59a) `gen --lang cpp`: lists in the generated structs | 2.8.0 | medium | nothing | done (a1bffaf8) |
 | 8 | [Y-59b](plan/Y-asked.md#y-59b) `gen --lang rust` and `--lang python`: lists in the generated structs | 2.8.0 | medium | nothing | done (54aabb98) |
-| 9 | [P-18a](plan/P-measured.md#p-18a) Whole libraries compared: the harness, ConfigForge and libconfig | 2.8.0 | medium | nothing | open |
+| 9 | [P-18a](plan/P-measured.md#p-18a) Whole libraries compared: the harness, ConfigForge and libconfig | 2.8.0 | medium | nothing | done (e596c566) |
 | 10 | [P-18b](plan/P-measured.md#p-18b) Whole libraries compared: libucl, libConfuse and the page | 2.8.0 | medium | nothing | open |
 | 11 | [P-19](plan/P-measured.md#p-19) One load, faster than every other library's | 2.8.0 | large | nothing | open |
 | 12 | [X-29](plan/X-formats.md#x-29) Protocol Buffers extensions, when asked | 2.8.0 | medium | nothing | open |

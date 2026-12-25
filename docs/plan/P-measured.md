@@ -84,7 +84,7 @@ Left out on purpose, with the reason:
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (e596c566)
 * **decided**:
   * D-281, for P-18a and P-18b. The readers' half of the Roadmap's item (inih, libconfig, cJSON, toml++, libyaml: parse, lookup, memory, size) is done in `bench/compare/` and is not made again.
   * **One task, one program for each library**, `bench/compare/whole/whole_<library>.c`, in C, all with the `main` of `whole.c`. The task: 24 keys in four sections (8 integers with a range, 4 booleans, 4 reals, 8 texts), each with a default; then a file that sets 16 of them; then the environment, which sets 4; then the command line, which sets 2; the result in one `struct whole_settings`. The list of keys is one X-macro file, `whole_keys.def`, that every program includes.
