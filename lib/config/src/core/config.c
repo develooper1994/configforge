@@ -303,7 +303,7 @@ static size_t place_dir(const cf_config* cfg, const cf_candidate* c,
     path = ((s->vt != NULL) && (s->vt->path != NULL)) ? s->vt->path(s) : NULL;
     n    = source_extra(s, &extra);
     for (i = 0u; (i < n) && (found == NULL); ++i) {
-        if (place_in(c->at, extra[i])) {
+        if (place_in(c->at, extra[i]) != CF_FALSE) {
             found = extra[i];
         }
     }
@@ -2327,7 +2327,7 @@ static cf_bool digest_name_valid(const char* name) {
         }
         ++n;
     }
-    for (i = 0u; (ok != CF_FALSE) && (i < (sizeof ours / sizeof ours[0])); ++i) {
+    for (i = 0u; (ok != CF_FALSE) && (i < (sizeof(ours) / sizeof(ours[0]))); ++i) {
         if (strcmp(name, ours[i]) == 0) {
             ok = CF_FALSE;
         }

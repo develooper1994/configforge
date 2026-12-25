@@ -927,7 +927,7 @@ static cf_bool field_get_map(const cf_config* c, const cf_field* f,
         (void)memset(&out[array], 0, holds * size);
     }
     (void)cf_iter_children(&it, c, key);
-    while (cf_iter_next(&it)) {
+    while (cf_iter_next(&it) != CF_FALSE) {
         char one[CF_KEY_MAX];
 
         if (cf_fmt(one, sizeof one, "%s.%S", key, it.name, it.namelen) >= sizeof one) {

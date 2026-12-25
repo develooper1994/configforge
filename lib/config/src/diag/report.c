@@ -830,7 +830,7 @@ static void schema_commands(const schema_ctx* s, const cf_def* d) {
     }
     cf_sink_puts(s->out, ", \"enumDescriptions\": [");
     for (i = 0u; d->allowed[i] != NULL; ++i) {
-        const size_t n = at + cf_fmt(&name[at], sizeof name - at, "%s", d->allowed[i]);
+        const size_t n = at + cf_fmt(&name[at], sizeof(name) - at, "%s", d->allowed[i]);
         const cf_table_text* told =
             (n < sizeof name) ? cfi_table_text(s->ds, name, n) : NULL;
 
