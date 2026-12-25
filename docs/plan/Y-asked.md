@@ -474,7 +474,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: small
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (cbc84b72)
 * **decided**:
   * D-286. The sixth relation, after `CF_REL_MATCHES`, checked where the others are and worded as they are: `'password' and 'password_file' are both given: at most one may be`.
   * A key that only its default gives is not given, as for `CF_REL_ONE_OF`.
