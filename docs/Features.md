@@ -29,7 +29,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - JSON5 and JSONC ([Formats](Formats.md), 1.3.1)
 - XML through expat, and `.env` ([Formats](Formats.md), XML since 0.4)
 - CBOR and TLV by a layout the program gives, BER-TLV among them ([Guide](Guide.md#a-tlv-layout), 1.5)
-- MessagePack, with other binary and typed formats ([Formats](Formats.md))
+- MessagePack ([Formats](Formats.md))
 - BSON, UBJSON, Smile, Ion, Bencode, Avro, property lists, HCL, HOCON and KDL ([Formats](Formats.md), 2.5)
 - Protocol Buffers by a descriptor set ([Guide](Guide.md#a-protocol-buffers-message), 2.5); extensions (**2.8**)
 - Thrift, FlatBuffers and Cap'n Proto by a compiled schema ([Guide](Guide.md#a-thrift-struct), 2.6)
