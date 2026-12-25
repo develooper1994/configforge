@@ -372,12 +372,13 @@ int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char*
                  const gen_lang* self) {
     const cf_command* at = ds->commands;
     size_t            i  = 0;
-    char              scope[CF_KEY_MAX];
     (void)schema;
     (void)self;
 
     fprintf(out, "#compdef %s\n", name);
     if (ds->commands != NULL) {
+        char scope[CF_KEY_MAX];
+
         fputs("local at=\"\" i\n"
               "for ((i = 2; i < CURRENT; ++i)); do\n"
               "    case \"$at${words[i]}\" in\n        (",
@@ -499,12 +500,13 @@ int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char
                   const gen_lang* self) {
     const cf_command* at = ds->commands;
     size_t            i  = 0;
-    char              scope[CF_KEY_MAX];
     char              fn[SHELL_NAME_MAX + 1];
     (void)schema;
     (void)self;
 
     if (ds->commands != NULL) {
+        char scope[CF_KEY_MAX];
+
         shell_function(name, fn);
         fprintf(out,
                 "function __%s_at\n"

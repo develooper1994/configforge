@@ -5984,15 +5984,15 @@
 - zsh_word 289-294
 - zsh_commands 297-317
 - zsh_scope 320-367
-- gen_zsh_file 371-398
-- fish_char 401-406
-- fish_word 409-429
-- fish_commands 432-453
-- fish_scope 457-495
-- gen_fish_file 498-525
-- powershell_description 528-542
-- powershell_commands 546-560
-- gen_powershell_file 563-589
+- gen_zsh_file 371-399
+- fish_char 402-407
+- fish_word 410-430
+- fish_commands 433-454
+- fish_scope 458-496
+- gen_fish_file 499-527
+- powershell_description 530-544
+- powershell_commands 548-562
+- gen_powershell_file 565-591
 `tools/gen/spawn.h`
 `tools/gen/spawn_none.c`
 - spawn_find 12-17
