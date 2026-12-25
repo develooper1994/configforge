@@ -498,7 +498,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (ba1c4c92)
 * **decided**:
   * D-287. The member keeps its name, so that a file is valid in its own format; what is asked is in the text. A `?` at the end says the file may be absent; a name that ends in `?` is not one that Windows can have.
   * Only absence is forgiven: a file that is there and cannot be read or parsed is an error as before.
