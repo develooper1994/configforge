@@ -125,7 +125,7 @@ Left out on purpose, with the reason:
 * **needs**: the card before it, the harness, landed (named in words, so that `ready.py` can pass before it is)
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (9647f550)
 * **decided**:
   * D-281. After P-18a, whose harness it fills.
   * The pins, in `bench/compare/libraries.cmake`, as the others are, each checked again with `git ls-remote --tags` on the day:
