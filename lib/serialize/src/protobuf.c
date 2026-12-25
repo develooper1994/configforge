@@ -1055,6 +1055,7 @@ static cf_bool pb_range(pb_scan* s, const pb_rec* of) {
 static cf_bool pb_opened(pb_scan* s, const cfi_schema_order** by) {
     cfi_schema_order* order;
     cfi_schema_order* in;
+    unsigned          furthest = 0u;
     unsigned          i;
 
     *by = NULL;
@@ -1069,10 +1070,11 @@ static cf_bool pb_opened(pb_scan* s, const cfi_schema_order** by) {
     in = &s->ranges[0];
     (void)memcpy(in, cfi_schema_merge(order, s->nranges),
                  (size_t)s->nranges * sizeof *in);
-    for (i = 1u; i < s->nranges; ++i) {
-        if (in[i].at < in[i - 1u].at) {
-            in[i].at = in[i - 1u].at;
+    for (i = 0u; i < s->nranges; ++i) {
+        if (in[i].at < furthest) {
+            in[i].at = furthest;
         }
+        furthest = in[i].at;
     }
     *by = in;
     return CF_TRUE;
