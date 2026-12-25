@@ -447,7 +447,7 @@ shape that Y-59a makes. The decisions are D-276 to D-280.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.8.0
-* **status**: open
+* **status**: done (9324dc2b)
 * **decided**:
   * D-285. A call on the builder, `cf_builder_env_name(b, key, name)`, once for each name: exact names as the process has them, without the prefix. (The card first had a member of `cf_def`; the page says why it is a call.)
   * The derived name stays, and wins when both are set: it is the one that names this program. Among the chosen ones the first that is set wins. The value is the environment source's in every way: its rank, a policy that names `env`, lists by their separator, `explain()` with the variable's name.
