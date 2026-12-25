@@ -304,7 +304,7 @@ static void test_valid_blocks(void) {
             memcpy(text + n, s, k);
             n += k;
         }
-        while (n != 0u && hits-- != 0u) {
+        for (; n != 0u && hits != 0u; --hits) {
             text[random15() % n] = (char)(unsigned char)(random15() & 0xFFu);
         }
         if (n != 0u && (random15() & 3u) == 0u) {
