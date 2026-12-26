@@ -339,23 +339,34 @@ static void test_encodings(void) {
 }
 
 /* Every beginning of a document is refused, and none is read past its end. */
-static void test_cut(void) {
-    static const char doc[] =
-        "<?xml version='1.0' encoding='UTF-8'?><!--c--><c a='&#65;'><?p q?>"
-        "<l><x>&amp;\r\n</x></l><l y=\"2\"/><t><![CDATA[z]]>\xE2\x82\xAC</t></c>";
-    size_t n;
+static void cut(const char* doc, size_t len) {
+    cf_error whole = CF_ERROR_INIT;
+    size_t   n;
 
-    for (n = 0; n + 1u < sizeof doc; ++n) {
+    check(decode(doc, len, CF_TRUE, &whole), whole.message);
+    cf_error_clear(&whole);
+    for (n = 0; n < len; ++n) {
         cf_error err = CF_ERROR_INIT;
 
-        check(decode(doc, n, (n & 1u) != 0u ? CF_TRUE : CF_FALSE, &err) ==
-                  ((n == sizeof doc - 1u) ? CF_TRUE : CF_FALSE),
+        check(!decode(doc, n, (n & 1u) != 0u ? CF_TRUE : CF_FALSE, &err),
               "a document that is cut is refused");
         check(err.reason == CF_REASON_TRUNCATED || err.reason == CF_REASON_EMPTY ||
                   err.reason == CF_REASON_ENCODING,
               err.message);
         cf_error_clear(&err);
     }
+}
+
+static void test_cut(void) {
+    static const char doc[] =
+        "<?xml version='1.0' encoding='UTF-8'?><!--c--><c a='&#65;'><?p q?>"
+        "<l><x>&amp;\r\n</x></l><l y=\"2\"/><t><![CDATA[z]]>\xE2\x82\xAC</t></c>";
+    static const char named[] =
+        "<!DOCTYPE p:c PUBLIC '-//a' \"b>c\" ><p:c p:a='1' xmlns:p='u'><p:s "
+        "q:b='2' xmlns:q='u'>t</p:s><p:s/></p:c>";
+
+    cut(doc, sizeof doc - 1u);
+    cut(named, sizeof named - 1u);
 }
 
 /* What is read at once: long runs of blanks and their lines, references one after
@@ -383,6 +394,276 @@ static void test_runs(void) {
     BAD("<c><\xC2\xB7/></c>", CF_REASON_SYNTAX, 1, 5);
 }
 
+/* Refused as `reason` at the place, the message naming `says`. */
+static void says(const char* doc, int reason, unsigned line, unsigned col,
+                 const char* said) {
+    cf_error err = CF_ERROR_INIT;
+
+    bad(doc, strlen(doc), reason, line, col);
+    check(!decode(doc, strlen(doc), CF_TRUE, &err), doc);
+    has(err.message, said, doc);
+    cf_error_clear(&err);
+}
+
+static void test_prefixes(void) {
+    gives("<c xmlns:p='u'><p:x>1</p:x></c>", "{ xmlns:p=u p:x=1 } ");
+    gives("<c p:a='1' xmlns:p='u'/>", "{ p:a=1 xmlns:p=u } ");
+    gives("<p:c p:b='2' xmlns:p='u'></p:c >", "{ p:b=2 xmlns:p=u } ");
+    gives("<c><p:s p:a='1' xmlns:p='u'><p:t>1</p:t></p:s></c>",
+          "{ p:s{ p:a=1 xmlns:p=u p:t=1 } } ");
+    gives("<c><p:s xmlns:p='u'/></c>", "{ p:s{ xmlns:p=u } } ");
+    gives("<c xml:lang='en'><xml:x>1</xml:x></c>", "{ xml:lang=en xml:x=1 } ");
+    gives("<c xmlns='d' xmlns:xml='x' xmlns:a='u' xmlns:b='u'><s a:k='1' b:k='2'/></c>",
+          "{ xmlns=d xmlns:xml=x xmlns:a=u xmlns:b=u s{ a:k=1 b:k=2 } } ");
+    gives("<c xmlns:a='u' xmlns:b='u'><a:l>1</a:l><b:l>2</b:l></c>",
+          "{ xmlns:a=u xmlns:b=u a:l=1 b:l=2 } ");
+    gives("<c xmlns:p='u'><p:l>1</p:l><p:l>2</p:l></c>", "{ xmlns:p=u p:l[ =1 =2 } } ");
+    /* The look ahead takes a name with its prefix. */
+    gives("<c xmlns:p='u'><p:l><x>1</x></p:l><p:l><x>2</x></p:l></c>",
+          "{ xmlns:p=u p:l[ { x=1 } { x=2 } } } ");
+    gives("<c xmlns:p='u'><s><p:l a='1'/><p:l p:a='2'/></s><s><p:m/></s></c>",
+          "{ xmlns:p=u s[ { p:l[ { a=1 } { p:a=2 } } } { p:m= } } } ");
+    gives("<c xmlns:p='u'><s><p:a q='1'/><p:b q='2'/><p:b/></s></c>",
+          "{ xmlns:p=u s{ p:a{ q=1 } p:b[ { q=2 } = } } } ");
+    gives("<c xmlns:p='u'><s xmlns:p='v'/><p:x>1</p:x></c>",
+          "{ xmlns:p=u s{ xmlns:p=v } p:x=1 } ");
+    gives("<c><\xC3\xA9:\xC3\xA9 xmlns:\xC3\xA9='u'/></c>",
+          "{ \xC3\xA9:\xC3\xA9{ xmlns:\xC3\xA9=u } } ");
+    /* A processing instruction's target is as it was. */
+    gives("<c><?a:b:c x?></c>", "{ } ");
+
+    says("<c><p:x/></c>", CF_REASON_SYNTAX, 1, 5, "declares (p:x)");
+    says("<p:c/>", CF_REASON_SYNTAX, 1, 2, "declares (p:c)");
+    says("<c p:a='1'/>", CF_REASON_SYNTAX, 1, 4, "declares (p:a)");
+    says("<c>\n<s a='1'\n q:b='2'/></c>", CF_REASON_SYNTAX, 3, 2, "(q:b)");
+    says("<c xmlns:p='u'><p:x q:y='1'></p:x></c>", CF_REASON_SYNTAX, 1, 21, "(q:y)");
+    /* A prefix is not seen after its element has closed. */
+    says("<c><s xmlns:p='u'/><p:x/></c>", CF_REASON_SYNTAX, 1, 21, "(p:x)");
+    says("<c><s xmlns:p='u'></s><t p:a='1'/></c>", CF_REASON_SYNTAX, 1, 26, "(p:a)");
+    /* found declared once, and its element ended: at the same depth, and in a list */
+    says("<c><s xmlns:p='u'><p:x/></s><t><p:y/></t></c>", CF_REASON_SYNTAX, 1, 32,
+         "(p:y)");
+    says("<c><s xmlns:p='u'><p:x/><p:x/></s><s><p:x/></s></c>", CF_REASON_SYNTAX, 1, 38,
+         "(p:x)");
+    gives("<c><s xmlns:p='u'><p:x/></s><t xmlns:p='v'><p:y/></t></c>",
+          "{ s{ xmlns:p=u p:x= } t{ xmlns:p=v p:y= } } ");
+    /* A declaration is the whole prefix's. */
+    says("<c xmlns:pq='u' xmlns:q='u'><p:x/></c>", CF_REASON_SYNTAX, 1, 30, "(p:x)");
+    says("<a:b:c/>", CF_REASON_SYNTAX, 1, 2, "two colons (a:b:c)");
+    says("<c xmlns:a:b='u'/>", CF_REASON_SYNTAX, 1, 4, "two colons");
+    says("<:a/>", CF_REASON_SYNTAX, 1, 2, "empty side of its colon (:a)");
+    says("<a:/>", CF_REASON_SYNTAX, 1, 2, "empty side of its colon (a:)");
+    says("<c :a='1'/>", CF_REASON_SYNTAX, 1, 4, "empty side of its colon (:a)");
+    says("<c a:='1'/>", CF_REASON_SYNTAX, 1, 4, "empty side of its colon (a:)");
+    says("<c xmlns:='1'/>", CF_REASON_SYNTAX, 1, 4, "empty side of its colon");
+    says("<c xmlns:p='u' p:1='1'/>", CF_REASON_SYNTAX, 1, 16, "(p:1)");
+    says("<c xmlns:xmlns='u'/>", CF_REASON_SYNTAX, 1, 4, "xmlns:xmlns");
+    says("<c xmlns:p=''/>", CF_REASON_SYNTAX, 1, 4, "nothing (xmlns:p)");
+    says("<xmlns:c/>", CF_REASON_SYNTAX, 1, 2, "xmlns (xmlns:c)");
+    says("<c><xmlns:a></xmlns:a></c>", CF_REASON_SYNTAX, 1, 5, "xmlns (xmlns:a)");
+    says("<c xmlns:a='u' xmlns:b='u'><a:x></b:x></c>", CF_REASON_SYNTAX, 1, 33,
+         "end tag");
+    says("<c><a></a:b></c>", CF_REASON_SYNTAX, 1, 7, "end tag");
+    BAD("<c xmlns:p='u'><p:x", CF_REASON_TRUNCATED, 1, 20);
+    BAD("<c p:", CF_REASON_TRUNCATED, 1, 6);
+}
+
+static void test_doctype(void) {
+    static const char* const read[] = {
+        "<!DOCTYPE c><c a='1'/>",
+        "<!DOCTYPE c ><c a='1'/>",
+        "<?xml version='1.0'?>\n<!--a-->\n<?p q?><!DOCTYPE\n\tc\r\n><!--b--> <?r?>\n"
+        "<c a='1'/>",
+        "<!DOCTYPE c SYSTEM 'x.dtd'><c a='1'/>",
+        "<!DOCTYPE c SYSTEM \"a>[<'b\" ><c a='1'/>",
+        "<!DOCTYPE c PUBLIC \"-//A//DTD B 1.0//EN\" \"http://a/b.dtd\"><c a='1'/>",
+        "<!DOCTYPE c\nPUBLIC\n'a b\r\n-()+,./:=?;!*#@$_%'\n''\n><c a='1'/>"};
+    size_t i;
+
+    for (i = 0; i < sizeof read / sizeof read[0]; ++i) {
+        gives(read[i], "{ a=1 } ");
+    }
+    gives("<!DOCTYPE p:c SYSTEM ''><p:c xmlns:p='u'/>", "{ xmlns:p=u } ");
+
+    says("<!DOCTYPE c [<!ENTITY x 'y'>]><c>&x;</c>", CF_REASON_UNSUPPORTED, 1, 1,
+         "entities");
+    says("<!DOCTYPE c[]><c/>", CF_REASON_UNSUPPORTED, 1, 1, "entities");
+    says("<!DOCTYPE c SYSTEM 'a' []><c/>", CF_REASON_UNSUPPORTED, 1, 1, "entities");
+    says("<!DOCTYPE c><!DOCTYPE c><c/>", CF_REASON_SYNTAX, 1, 13, "a second DOCTYPE");
+    says("<c/><!DOCTYPE c>", CF_REASON_SYNTAX, 1, 5, "before the root");
+    says("<c><!DOCTYPE c></c>", CF_REASON_SYNTAX, 1, 4, "before the root");
+    says("<!DOCTYPE d><c/>", CF_REASON_SYNTAX, 1, 13, "DOCTYPE's (c)");
+    says("<!DOCTYPE cc><c/>", CF_REASON_SYNTAX, 1, 14, "DOCTYPE's (c)");
+    says("<!DOCTYPE c><cc/>", CF_REASON_SYNTAX, 1, 13, "DOCTYPE's (cc)");
+    says("<!DOCTYPEc><c/>", CF_REASON_SYNTAX, 1, 10, "DOCTYPE");
+    says("<!DOCTYPE ><c/>", CF_REASON_SYNTAX, 1, 11, "DOCTYPE");
+    says("<!DOCTYPE 1><c/>", CF_REASON_SYNTAX, 1, 11, "DOCTYPE");
+    says("<!DOCTYPE c x><c/>", CF_REASON_SYNTAX, 1, 13, "DOCTYPE");
+    says("<!DOCTYPE c SYSTEM'a'><c/>", CF_REASON_SYNTAX, 1, 19, "DOCTYPE");
+    says("<!DOCTYPE c SYSTEM><c/>", CF_REASON_SYNTAX, 1, 19, "DOCTYPE");
+    says("<!DOCTYPE c SYSTEM a><c/>", CF_REASON_SYNTAX, 1, 20, "DOCTYPE");
+    says("<!DOCTYPE c PUBLIC 'a'><c/>", CF_REASON_SYNTAX, 1, 23, "DOCTYPE");
+    says("<!DOCTYPE c PUBLIC 'a''b'><c/>", CF_REASON_SYNTAX, 1, 23, "DOCTYPE");
+    says("<!DOCTYPE c PUBLIC '<' 'b'><c/>", CF_REASON_SYNTAX, 1, 21,
+         "public identifier");
+    says("<!DOCTYPE c PUBLIC 'a\tb' 'c'><c/>", CF_REASON_SYNTAX, 1, 22,
+         "public identifier");
+    says("<!DOCTYPE c SYSTEM 'a' 'b'><c/>", CF_REASON_SYNTAX, 1, 24, "DOCTYPE");
+    says("<!DOCTYPE c SYSTEM '\x01'><c/>", CF_REASON_SYNTAX, 1, 21, "character");
+    BAD("<!DOCTYPE c", CF_REASON_TRUNCATED, 1, 12);
+    BAD("<!DOCTYPE c SYSTEM 'a", CF_REASON_TRUNCATED, 1, 21);
+    BAD("<!DOCTYPE c>", CF_REASON_TRUNCATED, 1, 13);
+}
+
+static void test_text_beside(void) {
+    gives("<c><conn driver='pg'>host</conn></c>", "{ conn{ driver=pg #text=host } } ");
+    gives("<c a='1'>t</c>", "{ a=1 #text=t } ");
+    gives("<c><s a='1'>  x  y \n </s></c>", "{ s{ a=1 #text=x  y } } ");
+    gives("<c><s a='1'>  \n </s></c>", "{ s{ a=1 } } ");
+    gives("<c><s a='1'>&#32;&#10;<![CDATA[ ]]></s></c>", "{ s{ a=1 } } ");
+    gives("<c><s a='1'>&#32;x&#32;</s></c>", "{ s{ a=1 #text=x } } ");
+    gives("<c><s a='q&amp;r'>a &lt; b\r\nc</s></c>", "{ s{ a=q&r #text=a < b\nc } } ");
+    gives("<c><s a='1'>x<!-- -->y<?p?><![CDATA[<z>]]></s></c>",
+          "{ s{ a=1 #text=xy<z> } } ");
+    gives("<c><s a='1'>&#65;&#66;</s><t>2</t></c>", "{ s{ a=1 #text=AB } t=2 } ");
+    gives("<c><l a='1'>x</l><l>y</l><l/></c>", "{ l[ { a=1 #text=x } =y = } } ");
+    gives("<c><l>y</l><l a='1'>x</l></c>", "{ l[ =y { a=1 #text=x } } } ");
+    gives("<c><p w='1'>a</p><p w='2'>b</p><p w='3'/></c>",
+          "{ p[ { w=1 #text=a } { w=2 #text=b } { w=3 } } } ");
+    says("<c a='1'>t<x/></c>", CF_REASON_STRUCTURE, 1, 11, "beside child elements");
+    says("<c><s a='1'><x/>t</s></c>", CF_REASON_STRUCTURE, 1, 18,
+         "beside child elements");
+    says("<c a='1'><x/>&#65;</c>", CF_REASON_STRUCTURE, 1, 19, "beside child elements");
+    says("<c><a>1</a>t</c>", CF_REASON_STRUCTURE, 1, 13, "beside child elements");
+}
+
+/* The head of a Maven project and of a Spring one. */
+static void test_heads(void) {
+    gives("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+          "<project xmlns=\"urn:pom\"\n"
+          "         xmlns:xsi=\"urn:xsi\"\n"
+          "         xsi:schemaLocation=\"urn:pom http://x/maven-4.0.0.xsd\">\n"
+          "  <modelVersion>4.0.0</modelVersion>\n"
+          "  <groupId>a.b</groupId>\n"
+          "</project>\n",
+          "{ xmlns=urn:pom xmlns:xsi=urn:xsi "
+          "xsi:schemaLocation=urn:pom http://x/maven-4.0.0.xsd modelVersion=4.0.0 "
+          "groupId=a.b } ");
+    gives("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+          "<beans xmlns=\"urn:beans\"\n"
+          "       xmlns:xsi=\"urn:xsi\"\n"
+          "       xmlns:context=\"urn:context\"\n"
+          "       xsi:schemaLocation=\"urn:beans beans.xsd\">\n"
+          "  <context:annotation-config/>\n"
+          "  <bean id=\"a\" class=\"x.Y\"><property name=\"p\" value=\"1\"/></bean>\n"
+          "</beans>\n",
+          "{ xmlns=urn:beans xmlns:xsi=urn:xsi xmlns:context=urn:context "
+          "xsi:schemaLocation=urn:beans beans.xsd context:annotation-config= "
+          "bean{ id=a class=x.Y property{ name=p value=1 } } } ");
+}
+
+/* Many prefixed names, many declarations, and prefixes declared again level under
+   level. A quadratic look for a declaration would not end here in time. */
+static void test_many_prefixes(void) {
+    static char doc[1024 * 1024];
+    cf_error    err = CF_ERROR_INIT;
+    char*       d   = doc;
+    int         i;
+    int         k;
+
+    d += sprintf(d, "<c xmlns:p='u'>");
+    for (i = 0; i < 10000; ++i) {
+        d += sprintf(d, "<p:n%05d p:a='1'/>", i);
+    }
+    sprintf(d, "</c>");
+    check(decode(doc, strlen(doc), CF_TRUE, &err), err.message);
+    cf_error_clear(&err);
+    check(!decode(doc, strlen(doc), CF_FALSE, &err) && err.reason == CF_REASON_STORAGE,
+          "too many names for a sink that lends no memory");
+    cf_error_clear(&err);
+
+    d = doc;
+    d += sprintf(d, "<c");
+    for (i = 0; i < 10000; ++i) {
+        d += sprintf(d, " xmlns:p%05d='u'", i);
+    }
+    d += sprintf(d, ">");
+    for (i = 0; i < 10000; ++i) {
+        d += sprintf(d, "<p%05d:a/>", i);
+    }
+    sprintf(d, "</c>");
+    check(decode(doc, strlen(doc), CF_TRUE, &err), err.message);
+    cf_error_clear(&err);
+    sprintf(d, "<p99999:a/></c>");
+    check(!decode(doc, strlen(doc), CF_TRUE, &err) && err.reason == CF_REASON_SYNTAX,
+          "one more that none declares");
+    cf_error_clear(&err);
+
+    /* Each level declares p again and one of its own, past the few names too. */
+    for (k = 0; k < 2; ++k) {
+        d = doc;
+        d += sprintf(d, "<c>");
+        for (i = 0; i < CF_MAX_DEPTH - 2; ++i) {
+            d += sprintf(
+                d, "<p:s%d xmlns:p='u' xmlns:q%d='u'%s q0:a='1'>", i, i,
+                ((i % 2) != 0) ? " a='' b='' c='' d='' e='' f='' g='' h='' i=''" : "");
+        }
+        d += sprintf(d, "<p:x q0:y='1' q%d:z='1'/>", CF_MAX_DEPTH - 3);
+        for (i = CF_MAX_DEPTH - 3; i >= 0; --i) {
+            d += sprintf(d, "</p:s%d>", i);
+        }
+        sprintf(d, (k == 0) ? "</c>" : "<q1:x/></c>");
+        check(decode(doc, strlen(doc), CF_TRUE, &err) ==
+                  ((k == 0) ? CF_TRUE : CF_FALSE),
+              (k == 0) ? err.message : "a prefix after its element has closed");
+        cf_error_clear(&err);
+    }
+}
+
+/* One byte at a time. */
+static size_t drip(void* ctx, char* buf, size_t cap, cf_error* err) {
+    const char** p = (const char**)ctx;
+
+    (void)err;
+    if ((**p == '\0') || (cap == 0u)) {
+        return 0u;
+    }
+    *buf = **p;
+    ++*p;
+    return 1u;
+}
+
+static void test_in_pieces(void) {
+    const char* left = "<!DOCTYPE p:c PUBLIC 'a' 'b'><p:c xmlns:p='u' p:a='1'>t</p:c>";
+    cf_doc_sink out;
+    cf_feed     feed;
+    cf_error    err = CF_ERROR_INIT;
+
+    memset(&g_trace, 0, sizeof g_trace);
+    memset(&out, 0, sizeof out);
+    memset(&feed, 0, sizeof feed);
+    out.size         = sizeof out;
+    out.ctx          = &g_trace;
+    out.begin_table  = on_table;
+    out.begin_array  = on_array;
+    out.scalar       = on_scalar;
+    out.end          = on_end;
+    out.reserve_text = room_text;
+    out.reserve_work = room_work;
+    feed.size        = sizeof feed;
+    feed.read        = drip;
+    feed.ctx         = (void*)&left;
+    feed.name        = "d";
+    check(cf_codec_decode_stream(cf_codec_by_name("xml"), &feed, &out, &err),
+          err.message);
+    check_text(g_trace.text, "{ xmlns:p=u p:a=1 #text=t } ", "a document in pieces");
+    while (g_trace.nwork > 0u) {
+        --g_trace.nwork;
+        free(g_trace.work[g_trace.nwork]);
+    }
+    cf_error_clear(&err);
+}
+
 #endif /* CF_WITH_XML */
 
 int main(void) {
@@ -396,6 +677,12 @@ int main(void) {
     test_encodings();
     test_cut();
     test_runs();
+    test_prefixes();
+    test_doctype();
+    test_text_beside();
+    test_heads();
+    test_many_prefixes();
+    test_in_pieces();
 #endif
     return cf_test_done();
 }

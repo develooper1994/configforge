@@ -9,6 +9,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - XML in UTF-16 without a mark, in windows-1252, windows-1254 and ISO-8859-9, and with every name that XML 1.0's fifth edition allows (D-306)
 - XML is written as well as read: `cf_emit`, the converter and an overrides file take it, and `#text` is the text of an element with attributes (D-308)
+- XML names with a prefix are read as written (`xsi:schemaLocation`); a prefix that no open element declares is refused (D-308)
+- An XML DOCTYPE without an internal subset is passed over, and nothing is opened or fetched (D-308)
+- XML text beside attributes, in an element with no child, is read as the key `#text` (D-308)
 
 ### Changed
 

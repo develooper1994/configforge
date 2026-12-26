@@ -177,6 +177,10 @@ storage that the configuration lends; a sink of a program's own that has no
 `reserve_work` refuses that one with "needs work storage", and reads every
 other. Binary, octal and hexadecimal integers must fit in signed 64 bits.
 
+An XML prefix declaration is one of its element's names. A sink without
+`reserve_work` has room for 32 names of the open elements, declarations among
+them (D-306).
+
 Every text reader reports a position as a line and a column of
 `unsigned int` (`cf_loc`, in `cf_error.h`), so on a document of more
 than 4,294,967,295 lines, or a line of that many bytes, a reported

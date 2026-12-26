@@ -940,8 +940,8 @@ static void kw_51_expat_encoding(void) {
 }
 
 static void kw_52_expat_namespace(void) {
-    KW_REFUSED("xml", "<p:doc xmlns:p='one&#x0A;two'/>", CF_REASON_UNSUPPORTED,
-               "KW-52: a prefix");
+    KW_ACCEPTED("xml", "<p:doc xmlns:p='one&#x0A;two'/>",
+                "KW-52: a prefix, whose namespace is never joined to a name");
 }
 
 static void kw_53_expat_memory(void) {
@@ -978,7 +978,8 @@ static void kw_57_libxml2_external(void) {
                "KW-57: an external parameter entity");
     kw_doctype("<!DOCTYPE d [<!ENTITY e SYSTEM \"file:///x\">]><d>&e;</d>",
                "KW-57: an external entity");
-    kw_doctype("<!DOCTYPE d SYSTEM \"file:///x\"><d/>", "KW-57: an external DTD");
+    KW_ACCEPTED("xml", "<!DOCTYPE d SYSTEM \"file:///x\"><d/>",
+                "KW-57: an external DTD, which is never opened");
 }
 
 static void kw_58_libxml2_recursion(void) {
@@ -1037,8 +1038,8 @@ static void kw_65_libxml2_endless(void) {
 }
 
 static void kw_66_libxml2_leak(void) {
-    KW_REFUSED("xml", "<a xmlns:p=\"u\"/>", CF_REASON_UNSUPPORTED,
-               "KW-66: a namespace, and nothing left behind");
+    KW_ACCEPTED("xml", "<a xmlns:p=\"u\"/>",
+                "KW-66: a namespace, and nothing left behind");
 }
 
 static void kw_67_libxml2_format(void) {

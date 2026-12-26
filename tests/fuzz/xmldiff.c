@@ -6,7 +6,7 @@
  * mapping against libxml2's events, and what differs there is this
  * reader's own rules (D-23's key mapping), which its tests hold. Each side
  * answers accept or refuse; both refusing is agreement. ConfigForge refuses
- * more than ill-formed text (a DOCTYPE, a namespace prefix, mixed content,
+ * more than ill-formed text (a DOCTYPE with a subset, mixed content,
  * an attribute and a child of one name, siblings of one name apart, a
  * value at the root: lib/serialize/src/xml.c:3-24), so the sides are
  *
