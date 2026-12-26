@@ -456,7 +456,7 @@ static void test_prefixes(void) {
          "end tag");
     says("<c><a></a:b></c>", CF_REASON_SYNTAX, 1, 7, "end tag");
     BAD("<c xmlns:p='u'><p:x", CF_REASON_TRUNCATED, 1, 20);
-    BAD("<c p:", CF_REASON_TRUNCATED, 1, 4);
+    BAD("<c p:", CF_REASON_TRUNCATED, 1, 6);
 }
 
 static void test_doctype(void) {

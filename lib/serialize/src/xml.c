@@ -129,6 +129,8 @@ typedef struct xml_scan {
     cfi_gather  room;
     cfi_spot    at; /* where that element begins */
 
+    cf_bool prefixed; /* the start tag being read has a name with a colon */
+
     /* A value that waits for what is after it. */
     cf_bool  waits;
     cf_u32   wait_at;
@@ -676,7 +678,7 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
             continue;
         }
         ++p;
-        n    = xml_name_length(p, end, CF_FALSE);
+        n    = xml_name_length(p, end, CF_TRUE);
         same = ((up[d].prev != NULL) && (up[d].nprev == n) &&
                 (memcmp(up[d].prev, p, n) == 0))
                    ? CF_TRUE
@@ -1145,20 +1147,59 @@ static cf_bool xml_cdata(xml_scan* s) {
  * Tags
  * ================================================================== */
 
-/* The name at the cursor and past it. */
-static cf_bool xml_take_name(xml_scan* s, const char* what, cf_u32* at, size_t* n) {
-    cfi_spot w;
+static cf_bool xml_is(const char* p, size_t n, const char* word) {
+    return ((n == strlen(word)) && (memcmp(p, word, n) == 0)) ? CF_TRUE : CF_FALSE;
+}
 
+/* The name at the cursor, which has a colon, and past it: a prefix and a name, each
+   without one. Whether the prefix is declared is asked where the tag ends. */
+static cf_bool xml_take_prefixed(xml_scan* s, cf_bool attr, size_t* n) {
+    const char* const p    = s->c.p;
+    const size_t      all  = xml_name_length(p, s->c.end, CF_TRUE);
+    const cf_u32      at   = (cf_u32)(size_t)(p - s->c.base);
+    const char*       what = NULL;
+    size_t            pre;
+    size_t            post;
+    cfi_spot          w;
+
+    *n = all;
+    if (&p[all] >= s->c.end) { /* cut: said where the tag is not found to end */
+        cfi_cur_steps(&s->c, all);
+        return CF_TRUE;
+    }
+    pre  = (size_t)((const char*)memchr(p, (int)':', all) - p);
+    post = all - pre - 1u;
+    if ((pre == 0u) || (post == 0u)) {
+        what = "a name with an empty side of its colon";
+    } else if (memchr(&p[pre + 1u], (int)':', post) != NULL) {
+        what = "a name with two colons";
+    } else if (xml_name_length(&p[pre + 1u], &p[all], CF_FALSE) != post) {
+        what = "a name whose part after the colon is no name";
+    } else if (!xml_is(p, pre, "xmlns")) {
+        /* any other prefix */
+    } else if (!attr) {
+        what = "an element's prefix cannot be xmlns";
+    } else if (xml_is(&p[pre + 1u], post, "xmlns")) {
+        what = "a declaration of the prefix that declares, xmlns:xmlns";
+    } else {
+        /* a declaration */
+    }
+    if (what != NULL) {
+        cfi_cur_here(&s->c, &w);
+        return xml_fail_name(s, &w, CF_REASON_SYNTAX, what, at, all);
+    }
+    s->prefixed = CF_TRUE;
+    cfi_cur_steps(&s->c, all);
+    return CF_TRUE;
+}
+
+/* The name at the cursor and past it; `attr` for an attribute's. */
+static cf_bool xml_take_name(xml_scan* s, const char* what, cf_bool attr, cf_u32* at,
+                             size_t* n) {
     *n  = xml_name_length(s->c.p, s->c.end, CF_FALSE);
     *at = (cf_u32)(size_t)(s->c.p - s->c.base);
     if ((&s->c.p[*n] < s->c.end) && (s->c.p[*n] == ':')) {
-        cfi_cur_here(&s->c, &w);
-        *n = xml_name_length(s->c.p, s->c.end, CF_TRUE);
-        return xml_fail_name(
-            s, &w, CF_REASON_UNSUPPORTED,
-            "namespaces are not in the XML this library reads: a key has no room for a "
-            "prefix",
-            *at, *n);
+        return xml_take_prefixed(s, attr, n);
     }
     if (*n == 0u) {
         return cfi_cur_fail(
@@ -1257,7 +1298,7 @@ static cf_bool xml_attribute(xml_scan* s) {
     cfi_spot    w;
 
     cfi_cur_here(&s->c, &w);
-    if (!xml_take_name(s, "a tag with what is no attribute", &at, &n)) {
+    if (!xml_take_name(s, "a tag with what is no attribute", CF_TRUE, &at, &n)) {
         return CF_FALSE;
     }
     if ((s->level[s->depth].is & (unsigned)XML_IS_ATTRS) == 0u) {
@@ -1270,11 +1311,15 @@ static cf_bool xml_attribute(xml_scan* s) {
         return xml_fail_name(s, &w, CF_REASON_DUPLICATE_KEY, "an attribute twice", at,
                              n);
     }
-    return (xml_remember(s, at, n, CF_TRUE, gap, mark) && xml_equals(s) &&
-            xml_attribute_value(s, &p, &len) &&
-            xml_scalar(s, &s->at, at, n, CF_TRUE, p, len))
-               ? CF_TRUE
-               : CF_FALSE;
+    if (!xml_remember(s, at, n, CF_TRUE, gap, mark) || !xml_equals(s) ||
+        !xml_attribute_value(s, &p, &len)) {
+        return CF_FALSE;
+    }
+    if ((len == 0u) && (n > 6u) && (memcmp(&s->c.base[at], "xmlns:", 6u) == 0)) {
+        return xml_fail_name(s, &w, CF_REASON_SYNTAX, "a prefix declared as nothing",
+                             at, n);
+    }
+    return xml_scalar(s, &s->at, at, n, CF_TRUE, p, len);
 }
 
 /* A child of the element that is open last: a list, a collision, or new. */
@@ -1320,6 +1365,94 @@ static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
     l->prev = (cf_u32)(s->nnames - 1u);
     return CF_TRUE;
 }
+
+/* ================================================================== *
+ * Prefixes
+ * ================================================================== */
+
+/* Whether an open element has the attribute `name`. A level's attributes are among its
+   names, and go with it, so these are the declarations in scope and no others. */
+static cf_bool xml_in_scope(const xml_scan* s, const char* name, size_t n) {
+    cf_u32 d;
+
+    for (d = s->depth; d > 0u; --d) {
+        if ((s->capindex != 0u) && xml_many(s, d)) {
+            cf_u32 mark = 0u;
+
+            if (xml_slot_of(s, name, n, d, &mark)->owner == s->level[d].owner) {
+                return CF_TRUE;
+            }
+        } else {
+            size_t i;
+
+            for (i = s->level[d].first; i < xml_names_end(s, d); ++i) {
+                if (xml_same(s, &s->names[i], name, n) != CF_FALSE) {
+                    return CF_TRUE;
+                }
+            }
+        }
+    }
+    return CF_FALSE;
+}
+
+/* The prefix of the name at `at`, when it has one, is declared. The name is in the tag
+   that begins at `tag`. */
+static cf_bool xml_prefix(xml_scan* s, const cfi_spot* tag, cf_u32 at, size_t n) {
+    const char* const name  = &s->c.base[at];
+    const char* const colon = (const char*)memchr(name, (int)':', n);
+    const char*       p;
+    size_t            pre;
+    size_t            have = 0u;
+    cfi_spot          w;
+
+    if (colon == NULL) {
+        return CF_TRUE;
+    }
+    pre = (size_t)(colon - name);
+    if (xml_is(name, pre, "xml") || xml_is(name, pre, "xmlns")) {
+        return CF_TRUE;
+    }
+    if (!cfi_cur_put(&s->c, &s->room, &have, "xmlns:", 6u) ||
+        !cfi_cur_put(&s->c, &s->room, &have, name, pre)) {
+        return CF_FALSE;
+    }
+    if (xml_in_scope(s, s->room.p, have)) {
+        return CF_TRUE;
+    }
+    w = *tag;
+    for (p = tag->at; p < name; ++p) {
+        ++w.col;
+        if (*p == '\n') {
+            ++w.line;
+            w.col = 1u;
+        }
+    }
+    w.at = name;
+    return xml_fail_name(s, &w, CF_REASON_SYNTAX,
+                         "a prefix that no element here declares", at, n);
+}
+
+/* The prefixes of the start tag that ends: its own attributes, all read by now, count
+   for every name of it. */
+static cf_bool xml_prefixes(xml_scan* s, const cfi_spot* tag) {
+    const xml_level* const l = &s->level[s->depth];
+    size_t                 i;
+
+    s->prefixed = CF_FALSE;
+    if (!xml_prefix(s, tag, l->at, (size_t)l->n)) {
+        return CF_FALSE;
+    }
+    for (i = l->first; i < s->nnames; ++i) {
+        if (!xml_prefix(s, tag, s->names[i].at, (size_t)(s->names[i].n >> 1))) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* ================================================================== *
+ * The end of an element
+ * ================================================================== */
 
 /* The element that is open last ends, the cursor after its tag. */
 static cf_bool xml_close(xml_scan* s, const cfi_spot* w) {
@@ -1391,7 +1524,7 @@ static cf_bool xml_open(xml_scan* s) {
 
     cfi_cur_here(&s->c, &w);
     ++s->c.p;
-    if (!xml_take_name(s, "a < that begins no tag", &at, &n)) {
+    if (!xml_take_name(s, "a < that begins no tag", CF_FALSE, &at, &n)) {
         return CF_FALSE;
     }
     if (s->depth >= (cf_u32)CF_MAX_DEPTH) {
@@ -1423,7 +1556,7 @@ static cf_bool xml_open(xml_scan* s) {
         }
         if (*s->c.p == '>') {
             ++s->c.p;
-            return CF_TRUE;
+            return s->prefixed ? xml_prefixes(s, &w) : CF_TRUE;
         }
         if (*s->c.p == '/') {
             if (!cfi_cur_sees(&s->c, "/>")) {
@@ -1433,6 +1566,9 @@ static cf_bool xml_open(xml_scan* s) {
                                     "a tag with a / that is not at its end");
             }
             s->c.p = &s->c.p[2];
+            if (s->prefixed && !xml_prefixes(s, &w)) {
+                return CF_FALSE;
+            }
             return xml_close(s, &w);
         }
         if (s->c.p == before) {
@@ -1808,6 +1944,7 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     s.room.p   = text;
     s.room.cap = sizeof text;
     s.waits    = CF_FALSE;
+    s.prefixed = CF_FALSE;
     s.at.at    = NULL;
     s.at.line  = 1u;
     s.at.col   = 1u;
