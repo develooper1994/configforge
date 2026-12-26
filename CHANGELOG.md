@@ -8,7 +8,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - The settings inside an HTML page are read: `<script type="application/json">` under its `id`, and named `meta` values under `meta`; `.html` and `.htm`, behind `CF_WITH_HTML` (D-313)
+- `configforge query --format <name>` writes its rows in every format that is written and has a list of tables, under `--name <key>` where the format needs one (D-314)
 - CSV and TSV are read and written: a list of tables under `rows`, its first record the names; `configforge convert --rows <key>` names the list on the other side (D-312)
+
+### Fixed
+
+- The YAML writer gives an empty list at the top as `[]`; it wrote nothing, which reads as an empty table
 
 ## 2.10.0 — 2026-12-26
 

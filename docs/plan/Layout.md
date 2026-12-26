@@ -7,9 +7,8 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.11.0}: SQL and a page's settings to a document, and tables as CSV and TSV: Q-1.
-2. {2.12.0}: SQL and the documents both ways: Q-2, Q-3, Q-4, Q-5.
-3. {2.13.0}: speed, when every card above is done: P-20.
+1. {2.12.0}: SQL and the documents both ways: Q-2, Q-3, Q-4, Q-5.
+2. {2.13.0}: speed, when every card above is done: P-20.
 
 2.10.0 (speed, and XML without expat) has no card left: what is to do before its
 release is in `HANDOFF.md`.

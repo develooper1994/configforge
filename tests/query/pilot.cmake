@@ -5,6 +5,7 @@
 #
 # Run with -DQUERY=<configforge-query> -DMAKE_DB=<query_make_db>
 # -DWORK=<a directory of its own> and -DYAML, -DTOML, -DCBOR as built.
+cmake_policy(SET CMP0057 NEW) # if(... IN_LIST ...)
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 set(DATA "${CMAKE_CURRENT_LIST_DIR}/data")
@@ -231,5 +232,114 @@ if(YAML)
   expect(nodes "${q_out}" "${want}, \"value\": 443")
 else()
   message("skipped: the refusals and limits need the yaml reader")
+endif()
+
+# Q-1 (D-314): the rows in every format that is written, byte for byte as hex,
+# each read back by hand once. A format without a line here fails.
+set(ROWS "SELECT name, port FROM registrations WHERE port > 0 ORDER BY port")
+set(REG --source "registrations=sqlite:${DB}/registrations")
+q_run(bogus 2 "${ROWS}" ${REG} --format bogus)
+string(REGEX REPLACE "^.*these are: table json csv ?([^\n]*)\n.*$" "\\1"
+                     written "${q_err}")
+string(REPLACE " " ";" written "json ${written}")
+string(CONCAT hex_bson
+              "52000000046e004a0000000330001e000000026e616d650005000000"
+              "73616d650010706f727400bb0100000003310021000000026e616d65"
+              "00080000006368616e6765640010706f727400bc010000000000")
+string(CONCAT hex_cbor
+              "bf616e9fbf646e616d656473616d6564706f72741901bbffbf646e61"
+              "6d65676368616e67656464706f72741901bcffffff")
+string(CONCAT hex_json
+              "7b0a2020226e223a205b0a202020207b0a202020202020226e616d65"
+              "223a202273616d65222c0a20202020202022706f7274223a20343433"
+              "0a202020207d2c0a202020207b0a202020202020226e616d65223a20"
+              "226368616e676564222c0a20202020202022706f7274223a20343434"
+              "0a202020207d0a20205d0a7d0a")
+string(CONCAT hex_json5
+              "7b0a2020226e223a205b0a202020207b0a202020202020226e616d65"
+              "223a202273616d65222c0a20202020202022706f7274223a20343433"
+              "0a202020207d2c0a202020207b0a202020202020226e616d65223a20"
+              "226368616e676564222c0a20202020202022706f7274223a20343434"
+              "0a202020207d0a20205d0a7d0a")
+string(CONCAT hex_msgpack
+              "df00000001a16edd00000002df00000002a46e616d65a473616d65a4"
+              "706f7274cd01bbdf00000002a46e616d65a76368616e676564a4706f"
+              "7274cd01bc")
+string(CONCAT hex_smile
+              "3a290a00fa806ef8fa836e616d654373616d6583706f7274240db6fb"
+              "fa836e616d65466368616e67656483706f7274240db8fbf9fb")
+string(CONCAT hex_toml
+              "6e203d205b7b206e616d65203d202273616d65222c20706f7274203d"
+              "20343433207d2c207b206e616d65203d20226368616e676564222c20"
+              "706f7274203d20343434207d5d0a")
+string(CONCAT hex_tsv
+              "6e616d6509706f72740d0a73616d65093434330d0a6368616e676564"
+              "093434340d0a")
+string(CONCAT hex_ubjson
+              "7b69016e5b7b69046e616d6553690473616d656904706f72744901bb"
+              "7d7b69046e616d655369076368616e6765646904706f72744901bc7d"
+              "5d7d")
+string(CONCAT hex_xml
+              "3c636f6e6669673e0a20203c6e3e0a202020203c6e616d653e73616d"
+              "653c2f6e616d653e0a202020203c706f72743e3434333c2f706f7274"
+              "3e0a20203c2f6e3e0a20203c6e3e0a202020203c6e616d653e636861"
+              "6e6765643c2f6e616d653e0a202020203c706f72743e3434343c2f70"
+              "6f72743e0a20203c2f6e3e0a3c2f636f6e6669673e0a")
+string(CONCAT hex_yaml
+              "226e223a0a20202d0a202020206e616d653a202273616d65220a2020"
+              "2020706f72743a203434330a20202d0a202020206e616d653a202263"
+              "68616e676564220a20202020706f72743a203434340a")
+foreach(format IN LISTS written)
+  if(NOT DEFINED hex_${format})
+    message(FATAL_ERROR "'${format}' is written and has no line here")
+  endif()
+  set(name --name n)
+  if(format STREQUAL "tsv")
+    set(name)
+  endif()
+  execute_process(
+    COMMAND "${QUERY}" "${ROWS}" ${REG} --format ${format} ${name}
+    OUTPUT_FILE "${WORK}/rows.out"
+    RESULT_VARIABLE rc)
+  file(READ "${WORK}/rows.out" got HEX)
+  if(NOT rc EQUAL 0 OR NOT got STREQUAL "${hex_${format}}")
+    message(FATAL_ERROR "${format}: exit ${rc}, and the rows are\n${got}")
+  endif()
+endforeach()
+file(REMOVE "${WORK}/rows.out")
+
+q_run(no_list 2 "${ROWS}" ${REG} --format ini)
+expect(no_list "${q_err}" "ini has no list of tables|'ini' is no format")
+q_refused(name_csv "--name: a csv file has no name for its rows" "${ROWS}"
+          ${REG} --format csv --name n)
+q_refused(name_table "--name: a table has no name for its rows" "${ROWS}"
+          ${REG} --name n)
+set(ALL "SELECT name, port FROM registrations ORDER BY name")
+set(NONE "SELECT name FROM registrations WHERE port = 1")
+if("yaml" IN_LIST written)
+  q_refused(twice "two columns are named 'name', which yaml cannot hold"
+            "SELECT name, port AS name FROM registrations" ${REG} --format yaml)
+  q_run(null 0 "${ALL}" ${REG} --format yaml)
+  expect(null "${q_out}" "name: \"unreported\"\n  port: null\n$")
+  q_run(empty 0 "${NONE}" ${REG} --format yaml)
+  expect(empty "${q_out}" "^\\[\\]\n$")
+endif()
+if("tsv" IN_LIST written)
+  q_refused(name_tsv "--name: a tsv file has no name for its rows" "${ROWS}"
+            ${REG} --format tsv --name n)
+  q_run(empty_tsv 0 "${NONE}" ${REG} --format tsv)
+  expect(empty_tsv "${q_out}" "^name\r?\n$")
+endif()
+if("toml" IN_LIST written)
+  q_refused(top "toml has no list at its top: give its key with --name"
+            "${ROWS}" ${REG} --format toml)
+  q_refused(null "row 3, column 'port' is NULL, which toml cannot hold"
+            "${ALL}" ${REG} --format toml --name n)
+endif()
+if("xml" IN_LIST written)
+  q_refused(xml_none "xml cannot hold a list of 0" "${NONE}" ${REG} --format
+            xml --name n)
+  q_refused(xml_one "xml cannot hold a list of 1" "${ROWS} LIMIT 1" ${REG}
+            --format xml --name n)
 endif()
 file(REMOVE "${DB}")

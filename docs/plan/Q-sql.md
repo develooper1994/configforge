@@ -23,38 +23,6 @@ What holds for every card here:
   a text in single quotes with `'` doubled, for both dialects; nothing of the
   document reaches the script in another way.
 
-<a id="q-1"></a>
-## Q-1 - A result of `query` in every format that is written
-
-* **id**: Q-1
-* **goal**: `configforge query ... --format <name>` writes its rows in every format that has a writer, not only `table`, `json` and `csv`.
-* **why**: SQL to a document is the first of the two directions; today it stops at JSON and needs a second program.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.11.0
-* **status**: open
-* **decided**:
-  * `table`, `json` and `csv` stay byte for byte as they are. Any other name is looked up with `cf_codec_by_name`; one that is unknown or has no writer is a usage error (exit 2) that lists the names that can be written.
-  * The rows are given straight to the codec's writer, with no JSON between: the document is a list of tables, one a row, the columns in the statement's order.
-  * `--name <key>` puts the list under that key. Formats whose top is a table (TOML, XML, HCL and the like) need it: without it, exit 2 and `query: <format> has no list at its top: give its key with --name`. With a format that has one it is allowed and does the same. A given `--name` with `table` or `csv` is a usage error.
-  * A format that holds no list of tables even under a name (INI, `.properties`, `.env`: the table of D-109 says which; `tsv` holds one under `rows` alone, which `query` gives it by itself, `--name` being a usage error as for `csv`) is a usage error that says so. What a writer refuses is passed on with the row: XML has no list of one element or of none, so a result of 0 or 1 rows is refused there (exit 2).
-  * Two columns of one name: exit 2 naming it, for these formats only; `AS` is the way round.
-  * NULL is the format's null. A format with none (TOML, INI): exit 2, `query: row <n>, column '<c>' is NULL, which <format> cannot hold`. The same shape of message for a BLOB, in every format, and for any value the writer refuses.
-  * Nothing is written to stdout before the whole result is held (`struct q_result` holds it already), so a refusal leaves no half document.
-  * Rejected: an option that drops NULLs. `COALESCE` or a `WHERE` says it in the statement.
-* **files**: `tools/query/main.c` (`enum q_format`, `usage`, `option`, `answer`), new `tools/query/result_doc.c` with its line in `tools/query/CMakeLists.txt`, `tests/query/pilot.cmake`; touched last: `docs/Tools.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. In `tests/query/pilot.cmake`, a two-row result as YAML, TOML with `--name`, XML with `--name` and CBOR, each compared with a kept file of its own, since XML reads back as text and a named list is not the bare one of `--format json`; the refusals above with their exact texts, XML with 0 and with 1 row among them. See it fail.
-  2. `result_doc.c`: one function that takes the result, the codec and the name and fills a `cf_sink`.
-  3. The option and the usage in `main.c`.
-  4. ACCEPT; the documents; the shell completions, if they list the formats.
-* **accept**: ACCEPT, with `CF_WITH_SQLITE` on; every written format that `configforge codec formats` lists is in the test, and one added later without a line there fails it.
-* **stop if**: a writer cannot be driven without a document read first.
-* **docs**: `docs/Tools.md` "configforge query"; `CHANGELOG.md` "Added"; the next free D-number, with its row.
-* **notes**: empty.
-
----
-
 <a id="q-2"></a>
 ## Q-2 - A document as a script of SQL, by its nodes
 
@@ -128,7 +96,7 @@ What holds for every card here:
 * **id**: Q-4
 * **goal**: `configforge query --document --source <what> --format <name>` writes whole tables with their relations as one document, and gives back exactly the document that Q-2 or Q-3 made a script of.
 * **why**: the other direction. With Q-1 alone a result is one table, and the relations are lost.
-* **needs**: Q-1, Q-3
+* **needs**: Q-3
 * **size**: large
 * **version**: 2.12.0
 * **status**: open

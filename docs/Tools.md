@@ -1263,7 +1263,8 @@ it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)).
 
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
-                  [--format table|json|csv] [--emit-sql standard]
+                  [--format table|json|csv|<format>] [--name <key>]
+                  [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
 ```
@@ -1278,6 +1279,15 @@ unless the entry names it; a SQLite table by its own name, and a PostgreSQL
 one by its schema and its name. `\,` is a comma
 inside an entry; an empty entry, and two entries with one name, are exit 2.
 A statement reads at least one `--source` or one [`source()`](#source).
+
+`--format` takes the name of any format that is written and has a list of
+tables: the rows are such a list, one table a row, the columns in the
+statement's order. `--name <key>` puts the list under a key; TOML, XML and
+BSON, whose top is a table, need it, and `table`, `csv` and `tsv` have no
+place for it. What a format cannot hold is exit 2 with nothing printed, never
+a changed value: a NULL in TOML, XML or another format without null (`COALESCE`
+or a `WHERE` says what is meant), a BLOB, two columns of one name, and in XML a
+list of no row or of one, which would not read back as a list.
 
 A document is the table of its nodes, `(path, type, value, present)`, one
 row a node in document order: `path` is reversible (the root is empty, a

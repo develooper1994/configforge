@@ -3,7 +3,8 @@
  * statement over documents and tables of SQLite and PostgreSQL.
  *
  *     configforge query <sql-or-file> --source <entry>[,<entry>...]
- *                       [--source ...] [--format table|json|csv]
+ *                       [--source ...] [--format table|json|csv|<format>] [--name
+ * <key>]
  *                       [--emit-sql standard] [--max-rows <n>]
  *                       [--max-input-bytes <n>] [--timeout-ms <n>]
  *                       [--pushdown on|off] [--explain] [--stats]
@@ -21,6 +22,7 @@
 #include "../args.h"
 #include "configforge/cf_numeric.h"
 #include "provider.h"
+#include "result.h"
 #include "stats.h"
 
 #include <stdlib.h>
@@ -84,21 +86,6 @@ static int q_progress(void* ctx) {
 /* ------------------------------------------------------------------ *
  * The result, held until the statement has finished
  * ------------------------------------------------------------------ */
-
-typedef struct q_cell {
-    int type; /* SQLITE_INTEGER, SQLITE_FLOAT, SQLITE_TEXT, SQLITE_BLOB, SQLITE_NULL */
-    char*  text;
-    size_t n;
-} q_cell;
-
-typedef struct q_result {
-    int     cols;
-    q_cell* names; /* the columns' names, one per column */
-    q_cell* cells; /* rows * cols */
-    long    rows;
-    long    cap;
-    size_t  bytes;
-} q_result;
 
 static void result_free(q_result* r) {
     long i;
@@ -195,6 +182,8 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
                 (void)cf_fmt(err, cap, "no room for the result");
                 return 2;
             }
+            row[j].i = sqlite3_column_int64(st, j);
+            row[j].r = sqlite3_column_double(st, j);
             r->bytes += (size_t)n + 8u;
         }
         ++r->rows;
@@ -416,7 +405,8 @@ static int usage(void) {
     fputs("  configforge query <sql-or-file> --source <entry>[,<entry>...] "
           "[--source ...]\n",
           stderr);
-    fputs("                    [--format table|json|csv] [--emit-sql standard]\n",
+    fputs("                    [--format table|json|csv|<format>] [--name <key>]\n"
+          "                    [--emit-sql standard]\n",
           stderr);
     fputs("                    [--max-rows <n>] [--max-input-bytes <n>] "
           "[--timeout-ms <n>]\n",
@@ -473,16 +463,24 @@ static char* statement_of(const char* arg, char* err, size_t cap) {
     return text;
 }
 
-typedef enum q_format { Q_FORMAT_TABLE, Q_FORMAT_JSON, Q_FORMAT_CSV } q_format;
+typedef enum q_format {
+    Q_FORMAT_TABLE,
+    Q_FORMAT_JSON,
+    Q_FORMAT_CSV,
+    Q_FORMAT_DOC
+} q_format;
 
 /* What the command line asked for. */
 typedef struct q_options {
-    q_format format;
-    int      emit;  /* --emit-sql standard */
-    cf_bool  whole; /* --pushdown off */
-    cf_bool  explain;
-    cf_bool  stats;
-    q_limits lim;
+    q_format        format;
+    const char*     document; /* --format, any other name */
+    const char*     name;     /* --name */
+    const cf_codec* codec;
+    int             emit;  /* --emit-sql standard */
+    cf_bool         whole; /* --pushdown off */
+    cf_bool         explain;
+    cf_bool         stats;
+    q_limits        lim;
 } q_options;
 
 /* The sources as the binder sees them: each one's columns as the
@@ -752,6 +750,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     sqlite3*         db      = NULL;
     q_sources*       sources = NULL;
     char*            text    = NULL;
+    size_t           len     = 0;
     q_guard          g;
     q_budget         b;
     q_result         r;
@@ -826,9 +825,14 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     for (i = 0; i < Q_PLAN_RELATIONS; ++i) {
         q_entry_free(&c.view_entry[i]);
     }
+    if (rc == 0 && !opt->emit && opt->format == Q_FORMAT_DOC) {
+        rc = q_result_document(&r, opt->codec, opt->name, &text, &len, err, cap);
+    }
     if (rc == 0) {
         if (opt->emit) {
             fputs(text, stdout);
+        } else if (opt->format == Q_FORMAT_DOC) {
+            (void)fwrite(text, 1, len, stdout);
         } else if (opt->format == Q_FORMAT_JSON) {
             print_json(&r);
         } else if (opt->format == Q_FORMAT_CSV) {
@@ -880,8 +884,13 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
         } else if (strcmp(value, "csv") == 0) {
             opt->format = Q_FORMAT_CSV;
         } else {
-            return -1;
+            opt->format   = Q_FORMAT_DOC;
+            opt->document = value;
         }
+        return 0;
+    }
+    if (strcmp(flag, "--name") == 0) {
+        opt->name = value;
         return 0;
     }
     if (strcmp(flag, "--emit-sql") == 0) {
@@ -915,6 +924,24 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
         return rc;
     }
     return -1;
+}
+
+/* --format and --name together. */
+static int format_ready(q_options* opt, char* err, size_t cap) {
+    if (opt->name != NULL && opt->format == Q_FORMAT_JSON) {
+        opt->format   = Q_FORMAT_DOC;
+        opt->document = "json";
+    }
+    if (opt->format == Q_FORMAT_DOC) {
+        opt->codec = q_result_codec(opt->document, opt->name, err, cap);
+        return (opt->codec != NULL) ? 0 : 2;
+    }
+    if (opt->name != NULL) {
+        (void)cf_fmt(err, cap, "--name: a %s has no name for its rows",
+                     (opt->format == Q_FORMAT_CSV) ? "csv file" : "table");
+        return 2;
+    }
+    return 0;
 }
 
 /* Whether the plan reads source(). */
@@ -995,6 +1022,9 @@ int tool_main(int argc, char** argv) {
     }
     if (rc == 0 && what == NULL) {
         rc = -1;
+    }
+    if (rc == 0) {
+        rc = format_ready(&opt, err, sizeof err);
     }
     if (rc == 0) {
         rc = q_entries_check(&list, err, sizeof err);

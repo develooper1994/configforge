@@ -4961,8 +4961,8 @@
 - yaml_write_plain 184-205
 - cfi_yaml_put_value 208-233
 - yaml_enc_scalar 235-270
-- yaml_enc_end 272-292
-- cfi_yaml_encoder 294-309
+- yaml_enc_end 272-300
+- cfi_yaml_encoder 302-317
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 24-30
 - typedef yaml_enc_fits 33
@@ -6402,44 +6402,44 @@
 - lite_next 190-233
 - lite_close 235-245
 `tools/query/main.c`
-- struct q_guard 40-44
-- q_authorize 51-71
-- q_late 73-78
-- q_progress 80-82
-- struct q_cell 88-92
-- struct q_result 94-101
-- result_free 103-118
-- dup_bytes 120-129
-- collect 132-218
-- shown 224-226
-- shown_len 228-233
-- print_blob 235-246
-- pad 248-254
-- print_table 257-296
-- json_text 298-317
-- json_number 320-330
-- print_json 333-359
-- csv_field 363-383
-- print_csv 385-406
-- usage 412-433
-- statement_of 437-474
-- enum q_format 476-486
-- struct q_catalog 490-495
-- adapter_of 498-508
-- kept 510-518
-- table_info_sql 520-535
-- columns_of 539-592
-- catalog_sources 595-621
-- open_views 628-664
-- standard_like 668-682
-- execute 685-721
-- fill_rest 724-745
-- run 747-849
-- budget 853-864
-- option 867-918
-- uses_source 921-930
-- answer 933-960
-- tool_main 962-1013
+- struct q_guard 42-46
+- q_authorize 53-73
+- q_late 75-80
+- q_progress 82-84
+- result_free 90-105
+- dup_bytes 107-116
+- collect 119-207
+- shown 213-215
+- shown_len 217-222
+- print_blob 224-235
+- pad 237-243
+- print_table 246-285
+- json_text 287-306
+- json_number 309-319
+- print_json 322-348
+- csv_field 352-372
+- print_csv 374-395
+- usage 401-423
+- statement_of 427-464
+- enum q_format 466-471
+- struct q_options 474-484
+- struct q_catalog 488-493
+- adapter_of 496-506
+- kept 508-516
+- table_info_sql 518-533
+- columns_of 537-590
+- catalog_sources 593-619
+- open_views 626-662
+- standard_like 666-680
+- execute 683-719
+- fill_rest 722-743
+- run 745-853
+- budget 857-868
+- option 871-927
+- format_ready 930-945
+- uses_source 948-957
+- answer 960-987
+- tool_main 989-1043
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-43
@@ -6539,6 +6539,16 @@
 - hear 115-140
 - q_resolve 142-168
 `tools/query/resolve.h`
+`tools/query/result.h`
+- struct q_cell 13-19
+- struct q_result 21-28
+`tools/query/result_doc.c`
+- is_table_text 18-20
+- q_result_codec 22-68
+- check_cells 71-106
+- put_cell 108-128
+- put_rows 131-193
+- q_result_document 195-223
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40
