@@ -762,15 +762,15 @@ internal sealed class Contract
             // starts as: it stays as constructed when its key has no value.
             bool must = q.IsDefined(typeof(RequiredMemberAttribute));
             object? value = initial is null || must ? null : q.GetValue(initial);
-            NullabilityState nullable = initial is null && !must
-                ? NullabilityState.Nullable
-                : new NullabilityInfoContext().Create(q).WriteState;
-            Add(new Member { Property = q }, q.Name, q.PropertyType, nullable, value, must, prefix, inside);
+            NullabilityState own = new NullabilityInfoContext().Create(q).WriteState;
+            Add(new Member { Property = q }, q.Name, q.PropertyType,
+                initial is null && !must ? NullabilityState.Nullable : own, value, must, prefix, inside,
+                own == NullabilityState.Nullable);
         }
     }
 
     private void Add(Member m, string name, Type declared, NullabilityState nullable, object? value,
-                     bool must, string prefix, List<Type> inside)
+                     bool must, string prefix, List<Type> inside, bool takesNull = true)
     {
         T? Say<T>() where T : Attribute => m.Parameter?.GetCustomAttribute<T>() ?? m.Property?.GetCustomAttribute<T>();
         IEnumerable<T> All<T>() where T : Attribute =>
@@ -779,7 +779,7 @@ internal sealed class Contract
         string key = prefix + (Say<ConfigKeyAttribute>()?.Name ?? Scalar.KeyName(name));
         Type t = Nullable.GetUnderlyingType(declared) ?? declared;
         bool list = false;
-        bool none = nullable == NullabilityState.Nullable;
+        bool open = nullable == NullabilityState.Nullable; // its key may have no value
         if (MapOf(t) is { } named)
         {
             if (value is IEnumerable full && full.Cast<object>().Any())
@@ -798,7 +798,7 @@ internal sealed class Contract
             value = null;
             nullable = NullabilityState.Nullable; // no definition of a name is required
             must = false;
-            none = false;
+            open = false;
         }
         Scalar? item = Scalar.Of(t);
         if (item is null && m.Map is not null && ElementOf(t) is not null)
@@ -863,13 +863,13 @@ internal sealed class Contract
                 Declared = t,
                 Required = must,
                 Empty = value is not null,
-                Nullable = none,
+                Nullable = open && takesNull,
                 Restart = Say<RestartAttribute>() is not null,
                 Description = Say<DescriptionAttribute>()?.Description,
                 Low = least ?? 0,
                 High = most is null or < 0 ? int.MaxValue : most,
             };
-            m.Measured = must || none || least is not null || most is not null || m.Setting.Restart ||
+            m.Measured = must || open || least is not null || most is not null || m.Setting.Restart ||
                 m.Setting.Description is not null;
             members.Add(m);
             return;
@@ -892,7 +892,7 @@ internal sealed class Contract
             FileRelative = Say<FileRelativeAttribute>() is not null,
             Counted = Say<CountedAttribute>() is not null,
             Hidden = Say<HiddenAttribute>() is not null,
-            Nullable = none,
+            Nullable = open && takesNull,
             Command = Say<CommandAttribute>() is not null,
             Argument = Say<ArgumentAttribute>() is not null,
             Aliases = All<AliasAttribute>().Select(a => a.Name).ToArray(),

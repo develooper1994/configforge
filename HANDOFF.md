@@ -6,23 +6,14 @@ that finishes its last step (docs/Plan.md, "The loop").
 
 ## 1. 2.9.0
 
-`dev` is at `c5fb5fa5`, with PR 370 (the third review of PR 368) merged; this branch has the
-same fixes. Its full CI is run 51903829246, queued on 2026-12-26 05:36 UTC.
+`dev` is at `f760e9d6` (PR 371). PR 372 has what the third review of PR 368 found; this
+branch has the same fixes. Its full CI is run 51920458114.
 
-1. That run green, and no comment on PR 368 unanswered.
-2. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
-3. The merge deletes `dev`: push it again from main's commit.
-4. Tag main's commit v2.9.0 (below), note in issue 151.
+1. That run green and no comment unanswered: merge PR 372 to `dev`, then PR 368 to `main`.
+2. If the merge deletes `dev`, push it again from main's commit.
+3. Tag main's commit v2.9.0, note in issue 151. v2.6.0, v2.7.0 and v2.8.0 are tagged.
 
-Tags that do not exist yet, as far as last seen (v2.5.0 was the newest):
-
-| Tag | Commit |
-| --- | ------ |
-| v2.6.0 | 29eac5afdcc0b8c3f55e215716d5ac3aa15ddcf5 |
-| v2.7.0 | 605227838610fc67148698ec28667ae709cb7fc5 |
-| v2.8.0 | 8fa666339480a32f99cba89334ccc9cefc064f55 |
-
-This session's token may not push a tag nor delete a branch (403). SECURITY.md
+A cloud session's token may not push a tag nor delete a branch (403). SECURITY.md
 holds: what the "Security" lines of an unreleased version are about is not
 explained in public before the release.
 

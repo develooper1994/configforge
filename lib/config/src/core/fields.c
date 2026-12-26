@@ -1145,8 +1145,9 @@ static double field_take_real(const field_out* o, const cf_field* f, const char*
         return v;
     }
     (void)memcpy(&x, from, sizeof x);
-    return ((cf_try_real(o->c, key, &has) == CF_OK) && !(x < (float)has) &&
-            !(x > (float)has))
+    /* Asked so that a NaN is not what is there. */
+    return ((cf_try_real(o->c, key, &has) == CF_OK) && (x >= (float)has) &&
+            (x <= (float)has))
                ? has
                : field_widen(x);
 }
@@ -1196,7 +1197,7 @@ static cf_bool field_give(const field_out* o, const cf_field* f, const char* key
 
 /* How many elements the struct's count says, set as the list's length; a map has
    none. A count of 0 does not tell a list that may be null and is from an empty one:
-   where there is none, it stays so. */
+   where there is none, it stays so, and what the edit gave it before goes. */
 static cf_bool field_give_count(const field_out* o, const char* key, const void* from,
                                 size_t size, size_t holds, cf_bool map,
                                 cf_bool nullable, size_t* n) {
@@ -1214,7 +1215,7 @@ static cf_bool field_give_count(const field_out* o, const char* key, const void*
         return field_key_long(key, o->err);
     }
     return ((v == 0u) && (nullable != CF_FALSE) && !cf_has(o->c, at))
-               ? field_set(o, at, cf_edit_unset(o->e, at)) /* the element is there */
+               ? field_set(o, key, cf_edit_unset(o->e, key)) /* the element is there */
                : field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
 }
 

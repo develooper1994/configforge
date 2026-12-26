@@ -3735,8 +3735,8 @@ inline double real_out(const cf_config* c, const std::string& key, float x) {
     double has = 0.0;
     double ten = 1.0;
 
-    if (cf_try_real(c, key.c_str(), &has) == CF_OK && !(x < static_cast<float>(has)) &&
-        !(x > static_cast<float>(has))) {
+    if (cf_try_real(c, key.c_str(), &has) == CF_OK && x >= static_cast<float>(has) &&
+        x <= static_cast<float>(has)) { /* and a NaN is not */
         return has;
     }
     for (int i = 0; i < 10; ++i, ten *= 10.0) {
@@ -3851,12 +3851,12 @@ template <typename S> class writer {
         return ok;
     }
     /* An empty container does not tell a list that may be null and is from an empty
-       one: where there is none, it stays so. */
+       one: where there is none, it stays so, and what the edit gave it before goes. */
     bool length(const std::string& key, size_t n) {
         const std::string at = key + ".count";
         if (n == 0 && (bits_ & static_cast<unsigned>(CF_NULLABLE)) != 0u &&
             cf_has(c_, at.c_str()) == CF_FALSE) {
-            return true;
+            return said(key, cf_edit_unset(e_, key.c_str()));
         }
         return said(key, cf_edit_set_int(e_, at.c_str(), static_cast<cf_i64>(n)));
     }

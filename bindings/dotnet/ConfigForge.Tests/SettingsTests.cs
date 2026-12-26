@@ -681,6 +681,40 @@ public class SettingsTests
         public List<Path> S { get; set; } = [];
     }
 
+    public sealed record Beside(string Mode = "x")
+    {
+        public int Port { get; init; } = 80;
+        public int? Limit { get; init; } = 7;
+        public string? Note { get; init; } = "n";
+        public List<int> Few { get; init; } = [1];
+    }
+
+    // A property beside a constructor's parameters stays as constructed without its
+    // key or with a null, and takes that null only where its type may be null.
+    [Fact]
+    public void ANullBesideParameters()
+    {
+        Beside plain = new Builder().Load<Beside>();
+        Assert.Equal((80, 7, "n", 1), (plain.Port, plain.Limit, plain.Note, plain.Few.Count));
+        string file = $"cf-{Guid.NewGuid():N}.json";
+        try
+        {
+            File.WriteAllText(file, """{"limit": null, "note": null}""");
+            Beside none = new Builder().File("f", Rank.UserFile, file).Load<Beside>();
+            Assert.Equal((80, 7, "n"), (none.Port, none.Limit, none.Note));
+            foreach (string key in (string[])["port", "few"])
+            {
+                File.WriteAllText(file, $$"""{"{{key}}": null}""");
+                Assert.Equal(key, Assert.Throws<ConfigForgeException>(
+                    () => new Builder().File("f", Rank.UserFile, file).Load<Beside>()).Key);
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [Fact]
     public void OneCall()
     {
