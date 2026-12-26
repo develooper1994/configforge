@@ -98,6 +98,12 @@ To do, in this order:
    the program, never the default. UTF-8 is half the instructions of XML's
    `strings-utf8` and next to none elsewhere; the names of a level, the other large
    cost, are what makes a list of a repeated element, and cannot be left out.
+   XML on 2026-12-26 (1 MiB, GCC, MiB/s, ours and pugixml's): ahead in array-huge 201/130,
+   strings-escape 354/315, strings-plain 6209/2436, strings-utf8 2853/2236, whitespace
+   2446/1266 (behind with Clang, 1518/1824); behind in many-tiny 206/273, nest-deep 144/194,
+   table-wide 253/304, invalid-late 249/373; mixed even. Tried and left: names by sixteen
+   bytes at once, fewer instructions and no time won in any document. What it waits for is
+   to be seen with counters first, not guessed.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
 SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.
