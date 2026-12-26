@@ -41,17 +41,17 @@ set(LIB_yyjson_DATE "2026-09-08")
 set(LIB_yyjson_LICENSE "MIT")
 
 set(LIB_simdjson_URL "https://github.com/simdjson/simdjson")
-set(LIB_simdjson_TAG "v5.0.5")
-set(LIB_simdjson_COMMIT "9c003534b1be3bc4f1322bfa7a770a7ffbf247d9")
-set(LIB_simdjson_DATE "2026-10-14")
+set(LIB_simdjson_TAG "v5.5.0")
+set(LIB_simdjson_COMMIT "a4d43ea3620344f64e058a896ed9c9237f57d924")
+set(LIB_simdjson_DATE "2026-12-20")
 set(LIB_simdjson_LICENSE "Apache-2.0 OR MIT")
 
 # RapidJSON's last release is a 2016 tag that does not build with today's
 # compilers: the default branch, master, at its newest commit 30 days old.
 set(LIB_rapidjson_URL "https://github.com/Tencent/rapidjson")
 set(LIB_rapidjson_TAG "")
-set(LIB_rapidjson_COMMIT "24b5e7a8b27f42fa16b96fc70aade9106cf7102f")
-set(LIB_rapidjson_DATE "2025-02-05")
+set(LIB_rapidjson_COMMIT "297637bc0a0f00dc504dbc1a47ebdaa577f8ae19")
+set(LIB_rapidjson_DATE "2026-11-03")
 set(LIB_rapidjson_LICENSE "MIT")
 
 set(LIB_cjson_URL "https://github.com/DaveGamble/cJSON")
@@ -62,9 +62,9 @@ set(LIB_cjson_LICENSE "MIT")
 
 # 0.2.6 (2026-11-20) is two days old, and 0.2.6-rc.1 a release candidate.
 set(LIB_libyaml_URL "https://github.com/yaml/libyaml")
-set(LIB_libyaml_TAG "0.2.5")
-set(LIB_libyaml_COMMIT "2c891fc7a770e8ba2fec34fc6b545c672beb37e6")
-set(LIB_libyaml_DATE "2020-06-01")
+set(LIB_libyaml_TAG "0.2.7")
+set(LIB_libyaml_COMMIT "1ebd83d894d4fc476a23977e85a2164c28aadf6b")
+set(LIB_libyaml_DATE "2026-11-23")
 set(LIB_libyaml_LICENSE "MIT")
 
 set(LIB_rapidyaml_URL "https://github.com/biojppm/rapidyaml")
@@ -75,16 +75,16 @@ set(LIB_rapidyaml_LICENSE "MIT")
 
 # tomlc17 has no release tag: master (main), 2026-10-22.
 set(LIB_tomlc17_URL "https://github.com/cktan/tomlc17")
-set(LIB_tomlc17_TAG "")
-set(LIB_tomlc17_COMMIT "4987cf895df61f702d19e3481f34b032ab29ed3a")
-set(LIB_tomlc17_DATE "2026-10-22")
+set(LIB_tomlc17_TAG "R261116")
+set(LIB_tomlc17_COMMIT "bfc5b9cd953daa07d095dc7e893954b2115ee8e0")
+set(LIB_tomlc17_DATE "2026-11-16")
 set(LIB_tomlc17_LICENSE "MIT")
 
 # v3.5.0 (2026-11-22) is a day old.
 set(LIB_tomlpp_URL "https://github.com/marzer/tomlplusplus")
-set(LIB_tomlpp_TAG "v3.4.0")
-set(LIB_tomlpp_COMMIT "30172438cee64926dc41fdd9c11fb3ba5b2ba9de")
-set(LIB_tomlpp_DATE "2023-10-13")
+set(LIB_tomlpp_TAG "v3.5.2")
+set(LIB_tomlpp_COMMIT "2a9b0e63044640a395b332620f55a31b0468c055")
+set(LIB_tomlpp_DATE "2026-12-22")
 set(LIB_tomlpp_LICENSE "MIT")
 
 set(LIB_tinycbor_URL "https://github.com/intel/tinycbor")
@@ -95,9 +95,9 @@ set(LIB_tinycbor_LICENSE "MIT")
 
 # r63 (2026-11-01) is 21 days old.
 set(LIB_inih_URL "https://github.com/benhoyt/inih")
-set(LIB_inih_TAG "r62")
-set(LIB_inih_COMMIT "26254ee9de7681f8825433415443e7116ff24b98")
-set(LIB_inih_DATE "2025-09-11")
+set(LIB_inih_TAG "r63")
+set(LIB_inih_COMMIT "611ab51f8dd7ec583543815b0de693495045fbf8")
+set(LIB_inih_DATE "2026-11-02")
 set(LIB_inih_LICENSE "BSD-3-Clause")
 
 # libconfig (LGPL-2.1-or-later) is in the comparison only (L-15b): fetched when
@@ -120,9 +120,9 @@ set(LIB_libconfuse_DATE "2026-08-16")
 set(LIB_libconfuse_LICENSE "ISC")
 
 set(LIB_libucl_URL "https://github.com/vstakhov/libucl")
-set(LIB_libucl_TAG "0.9.4")
-set(LIB_libucl_COMMIT "058286f4f85e2a66130e8bdaddf402d9c78d259c")
-set(LIB_libucl_DATE "2026-02-17")
+set(LIB_libucl_TAG "0.10.0")
+set(LIB_libucl_COMMIT "d6659c1255042b832af2bf47e6c565319e1671ff")
+set(LIB_libucl_DATE "2026-10-31")
 set(LIB_libucl_LICENSE "BSD-2-Clause")
 
 # pugixml: a tree read in place, the C++ library programs use for XML.
@@ -139,7 +139,7 @@ set(LIB_pugixml_LICENSE "MIT")
 # below). CFB_FUZZ_LIB_NAMES: what only the diffs job reads; nothing now.
 set(CFB_FUZZ_LIB_NAMES "")
 
-set(LIB_libxml2_URL "https://gitlab.gnome.org/GNOME/libxml2.git")
+set(LIB_libxml2_URL "https://github.com/GNOME/libxml2")
 set(LIB_libxml2_TAG "v2.15.4")
 set(LIB_libxml2_COMMIT "96498992efa48d52b0e8b83058bd88dbdaf153c1")
 set(LIB_libxml2_DATE "2026-09-01")

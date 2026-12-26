@@ -132,19 +132,18 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
     return CF_SKIP_UNCLOSED;
 }
 
-#if CF_WORD_LITTLE
+#if CF_WORD_LITTLE || defined(VECTOR_BYTES)
 /* Past the spaces, tabs and line feeds at p, eight at a time and the lines counted:
    simdjson's classes of bytes, in a word for a vector. Up to seven are left. */
 static const char* space_words(cf_text_track* t, const char* p, const char* end) {
 #ifdef VECTOR_BYTES
     while ((size_t)(end - p) >= VECTOR_BYTES) {
-        const __m128i v     = vector_load(p);
-        const __m128i feeds = vector_is(v, 0x0Au);
-        unsigned      lines = vector_mask(feeds);
-        unsigned      other =
-            0xFFFFu ^
-            vector_mask(_mm_or_si128(
-                feeds, _mm_or_si128(vector_is(v, 0x20u), vector_is(v, 0x09u))));
+        const vector v     = vector_load(p);
+        const vector feeds = vector_is(v, 0x0Au);
+        unsigned     lines = vector_mask(feeds);
+        unsigned     other =
+            0xFFFFu ^ vector_mask(vector_or(
+                          feeds, vector_or(vector_is(v, 0x20u), vector_is(v, 0x09u))));
         size_t n = VECTOR_BYTES;
 
         if (other != 0u) {
@@ -157,7 +156,7 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
             many = (many & 0x3333u) + ((many >> 2) & 0x3333u);
             many = (many + (many >> 4)) & 0x0F0Fu;
             t->line += (many + (many >> 8)) & 0x1Fu;
-            t->line_start = &p[32 - __builtin_clz(lines)];
+            t->line_start = &p[vector_last(lines) + 1u];
         }
         p += n;
         if (n != VECTOR_BYTES) {
@@ -165,6 +164,7 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
         }
     }
 #endif
+#if CF_WORD_LITTLE
     while ((size_t)(end - p) >= sizeof(cf_u64)) {
         const cf_u64 w = word_load(p);
         cf_u64       other;
@@ -188,6 +188,7 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
             break;
         }
     }
+#endif
     return p;
 }
 #endif
@@ -209,7 +210,7 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                  const char* end, const char** bad) {
     const char* p = *pp;
 
-#if CF_WORD_LITTLE
+#if CF_WORD_LITTLE || defined(VECTOR_BYTES)
     /* Where two bytes in a row are white space, more are likely. */
     if ((sy->rule != CF_NL_NONE) && ((end - p) >= 2) &&
         ((unsigned char)p[0] <= 0x20u) && ((unsigned char)p[1] <= 0x20u)) {
