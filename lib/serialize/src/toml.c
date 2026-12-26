@@ -342,6 +342,12 @@ static cf_bool toml_space_lines(toml_scan* s) {
     if ((p != NULL) && (p < s->t.soft) && ((unsigned char)*p >= (unsigned char)'$')) {
         return CF_TRUE;
     }
+    /* Or one space, behind a comma. */
+    if ((p != NULL) && (p < s->t.soft) && (*p == ' ') && (&p[1] < s->t.soft) &&
+        ((unsigned char)p[1] >= (unsigned char)'$')) {
+        s->t.p = &p[1];
+        return CF_TRUE;
+    }
     return toml_comment_result(s, cfi_text_skip(&s->t, &toml_syntax));
 }
 
@@ -1136,9 +1142,10 @@ static void toml_number_put(toml_scan* s, char* buf, size_t cap, size_t* n) {
    then digits each optionally after one underscore - so an underscore
    only ever stands between two digits. Appended to buf without the
    underscores; false when there is no digit, or an underscore is not
-   between two. */
-static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t* n) {
-    cf_bool any = CF_FALSE;
+   between two. `before`: a digit of the run has been read. */
+static cf_bool toml_digits(toml_scan* s, cf_bool before, int base, char* buf,
+                           size_t cap, size_t* n) {
+    cf_bool any = before;
 
     for (;;) {
         int d = (s->t.p < s->t.end) ? cf_text_hex_value((unsigned char)*s->t.p) : -1;
@@ -1287,7 +1294,7 @@ static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
         ((*s->t.p == '+') || (*s->t.p == '-'))) {
         toml_number_put(s, buf, cap, n);
     }
-    return toml_digits(s, 10, buf, cap, n);
+    return toml_digits(s, CF_FALSE, 10, buf, cap, n);
 }
 
 /* Known power-of-two radix: preserve syntax and
@@ -1389,14 +1396,46 @@ static cf_bool toml_long_real(toml_scan* s, const char* start, const char** text
 }
 #endif
 
+/* An integer of up to 18 digits with nothing special in it, and what ends it: the most
+   of them. CF_FALSE for any other, which is left where it stands, and the digits that
+   it begins with, behind its sign, are counted. */
+static cf_bool toml_short_int(toml_scan* s, cf_value* v, size_t* digits) {
+    const char* const p     = s->t.p;
+    const size_t      left  = (size_t)(s->t.end - p);
+    const size_t      first = ((left != 0u) && (p[0] == '-')) ? 1u : 0u;
+    const size_t      most  = (left < (first + 19u)) ? left : (first + 19u);
+    cf_i64            x     = 0;
+    size_t            i     = first;
+
+    while ((i < most) && cf_is_digit((unsigned char)p[i])) {
+        const int d = p[i] - '0';
+
+        x = (x * 10) + (cf_i64)d;
+        ++i;
+    }
+    *digits = i - first;
+    if ((i == first) || (i == most) || ((p[first] == '0') && (i > (first + 1u))) ||
+        ((p[i] != ',') && (p[i] != ']') && (p[i] != '\n') && (p[i] != '\r') &&
+         (p[i] != ' ') && (p[i] != '}'))) {
+        return CF_FALSE;
+    }
+    cf_value_int(v, (first != 0u) ? -x : x);
+    s->t.p = &p[i];
+    return CF_TRUE;
+}
+
 static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     const char* start = s->t.p;
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* decimal numeric text */
     size_t      n       = 0;
+    size_t      digits  = 0;
     cf_bool     is_real = CF_FALSE;
 
     *textual       = CF_FALSE;
     s->long_number = CF_FALSE;
+    if (toml_short_int(s, v, &digits) != CF_FALSE) {
+        return CF_TRUE;
+    }
     /* Four digits and '-', or two and ':', begin a date or a time. */
     if (((toml_fixed(s->t.p, s->t.end, 4) >= 0) && ((s->t.end - s->t.p) > 4) &&
          (s->t.p[4] == '-')) ||
@@ -1442,7 +1481,13 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
     {
         size_t first = n;
-        if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+        if (digits != 0u) { /* those that were read above */
+            (void)memcpy(&buf[n], s->t.p, digits);
+            n += digits;
+            s->t.p = &s->t.p[digits];
+        }
+        if (!toml_digits(s, (digits != 0u) ? CF_TRUE : CF_FALSE, 10, buf, sizeof buf,
+                         &n)) {
             return toml_fail(s, start, (n == 0u) ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
                              (n == 0u) ? "expected a value" : "malformed number");
         }
