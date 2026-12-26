@@ -93,6 +93,74 @@ static void track_breaks(void) {
     }
 }
 
+/* Runs longer than the scan's blocks: the end, the line and where it starts are those
+   of a byte at a time, wherever the run stops and the breaks are. */
+static void long_runs(void) {
+    static const size_t  every[]  = {1, 3, 17, 63, 64, 65, 200, 1000};
+    const cf_text_syntax sy       = {CF_BLANK_SPTAB, CF_NL_LF, 0};
+    char                 doc[330] = "";
+    size_t               e, n;
+
+    for (e = 0; e < COUNT(every); ++e) {
+        for (n = 0; n < sizeof doc; ++n) {
+            const char*   p   = doc;
+            const char*   bad = NULL;
+            cf_text_track got, want;
+            size_t        i;
+
+            cf_text_track_init(&got, doc);
+            cf_text_track_init(&want, doc);
+            for (i = 0; i < sizeof doc; ++i) {
+                doc[i] = ((i % every[e]) == (every[e] - 1u)) ? '\n'
+                         : ((i % 5u) == 0u)                  ? '\t'
+                                                             : ' ';
+                if ((i < n) && (doc[i] == '\n')) {
+                    cf_text_track_line(&want, doc + i + 1);
+                }
+            }
+            doc[n] = 'x';
+            check(cf_text_skip(&sy, &got, &p, doc + sizeof doc, &bad) == CF_SKIP_OK &&
+                      p == doc + n,
+                  "a long run ends at its first other byte");
+            check(got.line == want.line && got.line_start == want.line_start,
+                  "the place after a long run");
+        }
+    }
+}
+
+/* Lines with nothing in them behind a comment go by as those before it do. */
+static void runs_behind_comments(void) {
+    static const cf_text_syntax sy = {CF_BLANK_TOML, CF_NL_TOML,
+                                      CF_SYN_HASH | CF_SYN_TOML_COMMENT};
+    char                        doc[200];
+    size_t                      n;
+
+    for (n = 0; n < (sizeof doc - 8u); ++n) {
+        const char*   p   = doc;
+        const char*   bad = NULL;
+        cf_text_track tr;
+        size_t        i;
+        unsigned      lines = 2u;
+        size_t        start = 4u;
+
+        (void)memcpy(doc, "# c\n", 4);
+        for (i = 4u; i < (n + 4u); ++i) {
+            doc[i] = ((i % 7u) == 0u) ? '\n' : ((i % 3u) == 0u) ? '\t' : ' ';
+            if (doc[i] == '\n') {
+                ++lines;
+                start = i + 1u;
+            }
+        }
+        doc[i] = 'x';
+        cf_text_track_init(&tr, doc);
+        check(cf_text_skip(&sy, &tr, &p, doc + i + 1u, &bad) == CF_SKIP_OK &&
+                  p == doc + i,
+              "the run behind a comment ends at its first other byte");
+        check(tr.line == lines && tr.line_start == doc + start,
+              "the place after a run behind a comment");
+    }
+}
+
 /* The alphabets and maximum lengths of test_reader_corpus.c (A-7). */
 static void track_corpus(void) {
     static const struct {
@@ -295,6 +363,35 @@ static void plain(void) {
           "an empty one");
 }
 
+/* What is long is taken by 64 bytes: each byte that ends a run, and those beside them,
+   at every place of a text of every length to 200, for quotes that are turned and one
+   that is not. */
+static void plain_far(void) {
+    static const char ends[] = {'"',    '\'',   '\\',   '<',    '\x7F', '\x7E', '\x1F',
+                                '\x20', '\x00', '\x5D', '\x80', '\xFF', '\x02', '\x25'};
+    static const char quotes[] = {'"', '\'', '<', '`'};
+    char              buf[208];
+    size_t            n, at, e, q;
+    int               bad = 0;
+
+    for (n = 16; n <= 200; ++n) {
+        for (at = 0; at < n; ++at) {
+            for (e = 0; e < sizeof ends; ++e) {
+                char* p = buf + (at + e) % 8u;
+
+                memset(buf, 'a', sizeof buf);
+                p[at] = ends[e];
+                p[n]  = '"';
+                for (q = 0; q < sizeof quotes; ++q) {
+                    bad += cf_text_plain(p, n, quotes[q]) !=
+                           plain_bytewise(p, n, quotes[q], CF_FALSE);
+                }
+            }
+        }
+    }
+    check(bad == 0, "the plain run, 64 at a time and one at a time");
+}
+
 /* The inside of a TOML comment is taken in runs: every byte at every place of a
    comment of three words, against the rule read one character at a time. */
 static void comment_runs(void) {
@@ -336,12 +433,56 @@ static void comment_runs(void) {
     check(bad == 0, "a comment in runs and one character at a time");
 }
 
+static unsigned next(unsigned seed) {
+    return seed * 1103515245u + 12345u;
+}
+
+/* White space by words against one byte at a time: where it ends, the line, and where
+   the line begins, for every mix of a run as long as three words. */
+static void skip_words(void) {
+    static const cf_text_syntax json  = {CF_BLANK_INI, CF_NL_LF, 0};
+    static const char           set[] = {' ', '\n', '\t', '\r', ' ', ' ', '\n', 'x'};
+    unsigned                    seed  = 3u;
+    int                         bad   = 0;
+    int                         t;
+
+    for (t = 0; t < 40000; ++t) {
+        char          buf[28];
+        cf_text_track got  = {NULL, 7u};
+        cf_text_track want = {NULL, 7u};
+        const char*   p    = buf;
+        const char*   q    = buf;
+        const char*   where;
+        size_t        i;
+
+        for (i = 0; i < sizeof buf; ++i) {
+            seed   = next(seed);
+            buf[i] = set[((seed >> 16) & 0x7FFFu) % ((t & 1) ? 7u : 8u)];
+        }
+        got.line_start = want.line_start = buf;
+        while (q < buf + sizeof buf && *q != 'x') {
+            if (*q++ == '\n') {
+                cf_text_track_line(&want, q);
+            }
+        }
+        bad += (cf_text_skip(&json, &got, &p, buf + sizeof buf, &where) == CF_SKIP_OK &&
+                p == q && got.line == want.line && got.line_start == want.line_start)
+                   ? 0
+                   : 1;
+    }
+    check(bad == 0, "white space by words and by bytes");
+}
+
 int main(void) {
+    skip_words();
     breaks();
     plain();
+    plain_far();
     comment_runs();
     blanks();
     track_breaks();
+    long_runs();
+    runs_behind_comments();
     track_corpus();
     skips();
     failures();

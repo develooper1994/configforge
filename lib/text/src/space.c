@@ -5,6 +5,9 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_port.h"
 
+#include "vector_internal.h"
+#include "word_internal.h"
+
 #include <stddef.h>
 
 size_t cf_text_break(unsigned rule, const char* p, const char* end) {
@@ -129,10 +132,143 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
     return CF_SKIP_UNCLOSED;
 }
 
+#ifdef VECTOR_BYTES
+#define SPACE_BLOCK (4u * VECTOR_BYTES)
+
+/* The sixteen bytes at p: *all keeps its ones where they are spaces, tabs and line
+   feeds, and each byte of *many is one more where they are line feeds. */
+CF_INLINE void space_sixteen(const char* p, vector* all, vector* many) {
+    const vector v     = vector_load(p);
+    const vector feeds = vector_is(v, 0x0Au);
+
+    *all = vector_and(
+        *all, vector_or(feeds, vector_or(vector_is(v, 0x20u), vector_is(v, 0x09u))));
+    *many = vector_minus(*many, feeds); /* all ones are -1 */
+}
+
+/* Past the blocks of 64 bytes at p that are all spaces, tabs and line feeds. The lines
+   are added up in the vectors, and where the last begins is looked for once, at the
+   end: both for each sixteen bytes were most of the time of a long run. */
+static const char* space_blocks(cf_text_track* t, const char* p, const char* end) {
+    unsigned lines = 0u;
+
+    while ((size_t)(end - p) >= SPACE_BLOCK) {
+        vector all  = vector_all(0xFFu);
+        vector many = vector_all(0u);
+
+        space_sixteen(p, &all, &many);
+        space_sixteen(p + VECTOR_BYTES, &all, &many);
+        space_sixteen(p + (2u * VECTOR_BYTES), &all, &many);
+        space_sixteen(p + (3u * VECTOR_BYTES), &all, &many);
+        if (vector_mask(all) != 0xFFFFu) {
+            break;
+        }
+        lines += vector_sum(many);
+        p += SPACE_BLOCK;
+    }
+    if (lines != 0u) {
+        const char* at = p;
+        unsigned    feeds;
+
+        do {
+            at -= VECTOR_BYTES;
+            feeds = vector_mask(vector_is(vector_load(at), 0x0Au));
+        } while (feeds == 0u);
+        t->line += lines;
+        t->line_start = &at[vector_last(feeds) + 1u];
+    }
+    return p;
+}
+#endif
+
+#if CF_WORD_LITTLE || defined(VECTOR_BYTES)
+/* Past the spaces, tabs and line feeds at p, eight at a time and the lines counted:
+   simdjson's classes of bytes, in a word for a vector. Up to seven are left. */
+static const char* space_words(cf_text_track* t, const char* p, const char* end) {
+#ifdef VECTOR_BYTES
+    while ((size_t)(end - p) >= VECTOR_BYTES) {
+        const vector v     = vector_load(p);
+        const vector feeds = vector_is(v, 0x0Au);
+        unsigned     lines = vector_mask(feeds);
+        unsigned     other =
+            0xFFFFu ^ vector_mask(vector_or(
+                          feeds, vector_or(vector_is(v, 0x20u), vector_is(v, 0x09u))));
+        size_t n = VECTOR_BYTES;
+
+        if (other != 0u) {
+            n = vector_first(other);
+            lines &= (other - 1u) & ~other; /* those below its first */
+        }
+        if (lines != 0u) {
+            unsigned many = lines - ((lines >> 1) & 0x5555u);
+
+            many = (many & 0x3333u) + ((many >> 2) & 0x3333u);
+            many = (many + (many >> 4)) & 0x0F0Fu;
+            t->line += (many + (many >> 8)) & 0x1Fu;
+            t->line_start = &p[vector_last(lines) + 1u];
+        }
+        p += n;
+        if (n != VECTOR_BYTES) {
+            return p;
+        }
+        if ((size_t)(end - p) >= SPACE_BLOCK) {
+            p = space_blocks(t, p, end);
+        }
+    }
+#endif
+#if CF_WORD_LITTLE
+    while ((size_t)(end - p) >= sizeof(cf_u64)) {
+        const cf_u64 w = word_load(p);
+        cf_u64       other;
+        cf_u64       lines;
+        size_t       n = sizeof w;
+
+        lines = word_nonzero(w ^ WORD_ALL(0x0Au)) & WORD_TOP;
+        other = word_nonzero(w ^ WORD_ALL(0x20u)) & word_nonzero(w ^ WORD_ALL(0x09u)) &
+                lines;
+        lines ^= WORD_ALL(0x80u);
+        if (other != (cf_u64)0) {
+            n = word_first(other);
+            lines &= (other - (cf_u64)1) & ~other; /* those below its first */
+        }
+        if (lines != (cf_u64)0) {
+            t->line += (unsigned)(((lines >> 7) * WORD_ALL(1u)) >> 56);
+            t->line_start = &p[8 - (__builtin_clzll(lines) / 8)];
+        }
+        p += n;
+        if (n != sizeof w) {
+            break;
+        }
+    }
+#endif
+    return p;
+}
+#endif
+
+const char* cfi_text_blank_run(cf_text_track* t, const char* p, const char* end) {
+#if CF_WORD_LITTLE
+    p = space_words(t, p, end);
+#endif
+    while ((p < end) && ((*p == ' ') || (*p == '\t') || (*p == '\n'))) {
+        ++p;
+        if (p[-1] == '\n') {
+            cf_text_track_line(t, p);
+        }
+    }
+    return p;
+}
+
 int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                  const char* end, const char** bad) {
     const char* p = *pp;
 
+#if CF_WORD_LITTLE || defined(VECTOR_BYTES)
+    /* Where two bytes in a row are white space, more are likely. */
+    if ((sy->rule != CF_NL_NONE) && ((end - p) >= 2) &&
+        ((unsigned char)p[0] <= 0x20u) && ((unsigned char)p[1] <= 0x20u)) {
+        p = space_words(t, p, end);
+    }
+#endif
     while (p < end) {
         size_t      n;
         const char* next;
@@ -181,6 +317,11 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                 *pp = p;
                 return result;
             }
+#if CF_WORD_LITTLE || defined(VECTOR_BYTES)
+            if (sy->rule != CF_NL_NONE) {
+                p = space_words(t, p, end); /* its break, and the lines behind it */
+            }
+#endif
             continue;
         }
         break;

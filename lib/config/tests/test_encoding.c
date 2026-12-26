@@ -500,7 +500,7 @@ static void test_xml(void) {
         unit(buf, &n, 0x015Eu, big);
         wide(buf, &n, "</ad></config>", big);
         from_file(&g, NULL, 0, "cf_encoding_q.xml", buf, n, "ad");
-        check(g.ok, "a UTF-16 XML file with its mark and declaration is read by expat");
+        check(g.ok, "a UTF-16 XML file with its mark and declaration is read");
         check_text(g.value, S_CEDILLA, "its text is UTF-8 in the key space");
     }
 

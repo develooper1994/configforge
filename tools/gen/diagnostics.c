@@ -4,6 +4,7 @@
  */
 
 #include "diagnostics.h"
+#include "configforge/cf_numeric.h"
 #include "gen.h"
 
 #include <configforge/cf_log.h>
@@ -33,8 +34,8 @@ static cf_u64 diagnostics_tail(const char* s, size_t* n) {
     if (at == *n || at < 2 || s[at - 1] != ':' || *n - at > 10u) {
         return 0;
     }
-    for (value = 0; at < *n; ++at) {
-        value = value * 10u + (cf_u64)(unsigned char)(s[at] - '0');
+    if (!cf_text_to_u64(&s[at], *n - at, &value, NULL)) {
+        return 0; /* ten digits are a number */
     }
     while (s[*n - 1] != ':') {
         --*n;

@@ -186,11 +186,9 @@ CF_NODISCARD CF_API cf_bool cf_builder_app_files(cf_builder* b, const char* name
  * platform can say.
  * Guarantee: basic. A refusal fails the builder, which cf_builder_create reports;
  * CF_FALSE for a NULL or failed builder. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_search_up(cf_builder* b, const char* name,
-                                                   int rank, const char* from,
-                                                   const char* const* files,
-                                                   const char* const* roots,
-                                                   unsigned           flags);
+CF_API cf_bool cf_builder_search_up(cf_builder* b, const char* name, int rank,
+                                    const char* from, const char* const* files,
+                                    const char* const* roots, unsigned flags);
 
 /* A file's settings for one profile, in the file itself (D-301): in every file,
  * directory and document that is added after this call, the table `table` (NULL:
@@ -209,8 +207,8 @@ CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_search_up(cf_builder* b, const char* na
  * Guarantee: basic. the builder holds the first failure, a name that is none
  * (CF_E_POLICY) or a build without CF_WITH_INCLUDE (CF_E_CAPABILITY), and
  * cf_builder_create reports it. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_profiles(cf_builder* b, const char* table,
-                                                  const char* active);
+CF_API cf_bool cf_builder_profiles(cf_builder* b, const char* table,
+                                   const char* active);
 
 /* The configuration profile the program ran under (D-120): the text key
  * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
@@ -403,7 +401,7 @@ CF_NODISCARD CF_API cf_bool cf_builder_file_with(
  * key's; `o` as in cf_builder_file_with, but not `writable`. (2.9)
  * Guarantee: basic. the builder holds the first failure and cf_builder_create reports
  * it. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank,
+CF_API cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank,
                                                  const char* key, const char* pattern,
                                                  const cf_file_source_options* o);
 /* clang-format on */
@@ -673,8 +671,7 @@ CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* n
    command, and an empty text. (2.9)
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_describe(cf_builder* b, const char* table,
-                                                  const char* text);
+CF_API cf_bool cf_builder_describe(cf_builder* b, const char* table, const char* text);
 
 /* One more name for `key` on the command line, without its dashes:
    cf_builder_alias(b, "server.port", "p") takes -p 80, -p80 and -p=80, and a longer
@@ -683,8 +680,7 @@ CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_describe(cf_builder* b, const char* tab
    cf_def.aliases for a definition that is made by a shorthand. (2.9)
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_alias(cf_builder* b, const char* key,
-                                               const char* name);
+CF_API cf_bool cf_builder_alias(cf_builder* b, const char* key, const char* name);
 
 /* The next argument without a dash gives `key`: after
        cf_builder_argument(b, "from");
@@ -696,7 +692,7 @@ CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_alias(cf_builder* b, const char* key,
    CF_REQUIRED. The key is defined before. (2.9)
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_argument(cf_builder* b, const char* key);
+CF_API cf_bool cf_builder_argument(cf_builder* b, const char* key);
 
 /* The limits a builder keeps, as options (D-220). `size` first, and
    cf_limit_options_init writes it with the defaults; a NULL `o` is the
@@ -1381,9 +1377,8 @@ CF_NODISCARD CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_
    segment or that is taken, no function, or another flag.
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_decoder(cf_builder* b, const char* name,
-                                                 cf_decode_fn fn, void* user,
-                                                 unsigned flags);
+CF_API cf_bool cf_builder_decoder(cf_builder* b, const char* name, cf_decode_fn fn,
+                                  void* user, unsigned flags);
 
 /* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
    digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`

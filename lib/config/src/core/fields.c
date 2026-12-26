@@ -894,7 +894,8 @@ static cf_bool field_get_element(const cf_config* c, const cf_field* f,
                 in.key = one;
                 return field_refused(c, &in, err, "the name is longer than its member");
             }
-            if (out != NULL) { /* all of which is 0 */
+            /* all of which is 0; of a list, no name */
+            if ((out != NULL) && (name != NULL)) {
                 (void)memcpy(&out[in.offset], name, n);
             }
             continue;

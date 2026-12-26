@@ -71,7 +71,7 @@ These are not build options: each is a constant in the file named, read from it.
 | `RX_CODE_MAX` | 20000 | `lib/text/src/regex.c` | the instructions one pattern compiles to | `unit.test_regex` |
 | `RX_GROUPS_MAX` | 32 | `lib/text/src/regex.c` | groups inside one another, the whole pattern one of them | `unit.test_regex` |
 | `YP_KEY_MAX` | 1024 | `lib/serialize/src/yamlparse.c` | an implicit YAML key (spec 7.4.2) | - |
-| `CF_XML_INPUT_MAX` | 2147483647 | `lib/serialize/src/xml.c` | the bytes of one XML document (2 GiB less one) | - |
+| `XML_INPUT_MAX` | 2147483647 | `lib/serialize/src/xml.c` | the bytes of one XML document (2 GiB less one) | - |
 
 <!-- limits:3:end -->
 
@@ -140,7 +140,7 @@ The one limit a reader of its own states in a constant:
 
 | Format | What the reader refuses | Read from |
 | ------ | ----------------------- | --------- |
-| XML | a document of more than 2147483647 bytes (`CF_XML_INPUT_MAX`; the call to expat takes an `int`) | `lib/serialize/src/xml.c` |
+| XML | a document of more than 2147483647 bytes (`XML_INPUT_MAX`; it keeps places in 32 bits) | `lib/serialize/src/xml.c` |
 
 <!-- limits:5:end -->
 
@@ -176,6 +176,10 @@ characters that has digit separators is copied without them, into the work
 storage that the configuration lends; a sink of a program's own that has no
 `reserve_work` refuses that one with "needs work storage", and reads every
 other. Binary, octal and hexadecimal integers must fit in signed 64 bits.
+
+An XML prefix declaration is one of its element's names. A sink without
+`reserve_work` has room for 32 names of the open elements, declarations among
+them (D-306).
 
 Every text reader reports a position as a line and a column of
 `unsigned int` (`cf_loc`, in `cf_error.h`), so on a document of more

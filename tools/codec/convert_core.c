@@ -762,11 +762,16 @@ static void cv_refused(cv_out* o, cv_node* n) {
     cv_note(o->check, n, what, CF_FALSE);
 }
 
+static cf_bool cv_is_text(const cv_node* n) {
+    return (n->nlen == 5u && memcmp(n->name, "#text", 5) == 0) ? CF_TRUE : CF_FALSE;
+}
+
 /* The members of a table in the order its target needs - its values,
    then its arrays, then its tables - and of an array in the order they
    came. A node left out is not walked. */
 static void cv_emit_members(cv_out* o, cv_node* n) {
     static const cv_nkind order[3] = {CVN_VALUE, CVN_ARRAY, CVN_TABLE};
+    const cv_node*        text     = NULL;
     cv_node*              c;
     unsigned              pass;
 
@@ -776,9 +781,18 @@ static void cv_emit_members(cv_out* o, cv_node* n) {
         }
         return;
     }
+    /* XML's "#text" is the element's text, and its writer takes it first. */
+    if (strcmp(o->target->name, "xml") == 0) {
+        for (c = n->first; c != NULL && !o->failed; c = c->next) {
+            if (c->kind == CVN_VALUE && cv_is_text(c)) {
+                cv_emit(o, c);
+                text = c;
+            }
+        }
+    }
     for (pass = 0; pass < 3u; ++pass) {
         for (c = n->first; c != NULL && !o->failed; c = c->next) {
-            if (c->kind == order[pass]) {
+            if (c->kind == order[pass] && c != text) {
                 cv_emit(o, c);
             }
         }
@@ -881,8 +895,9 @@ static void cv_emit(cv_out* o, cv_node* n) {
         return;
     }
     cv_emit_members(o, n);
+    /* What only its end shows: XML's array of one element. */
     if (!o->failed && !s->end(s->ctx)) {
-        o->failed = CF_TRUE;
+        cv_refused(o, n);
     }
 }
 

@@ -19,6 +19,8 @@
 
 #if CF_WITH_PATTERN
 
+#include "configforge/cf_numeric.h"
+
 #include <string.h>
 
 /* The most instructions one pattern is: a count in a count multiplies. */
@@ -458,17 +460,18 @@ static void rx_repeat(rx_build* b, size_t atom, size_t least, size_t most) {
    limit, which is refused. */
 static size_t rx_number(rx_build* b) {
     const size_t from = b->at;
-    size_t       v    = 0u;
+    size_t       n    = 0u;
+    cf_u64       v    = 0u;
 
-    while ((b->at < b->n) && (b->p[b->at] >= '0') && (b->p[b->at] <= '9')) {
-        v = (v * 10u) + (size_t)(b->p[b->at] - '0');
-        if (v > RX_COUNT_MAX) {
-            rx_refuse(b, from, "a count over 1000 is not supported");
-            return RX_NONE;
-        }
-        ++b->at;
+    if ((from >= b->n) || !cf_is_digit((unsigned char)b->p[from])) {
+        return RX_NONE;
     }
-    return (b->at == from) ? RX_NONE : v;
+    if (!cf_text_to_u64(&b->p[from], b->n - from, &v, &n) || (v > RX_COUNT_MAX)) {
+        rx_refuse(b, from, "a count over 1000 is not supported");
+        return RX_NONE;
+    }
+    b->at = from + n;
+    return (size_t)v;
 }
 
 /* '*', '+', '?' or a count, over the instructions from `atom` on. */

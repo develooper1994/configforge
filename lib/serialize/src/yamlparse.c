@@ -24,6 +24,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "escapes_internal.h"
 #include "window_internal.h"
 #include "yaml_internal.h"
 
@@ -194,11 +195,12 @@ static size_t yp_lines(const char* p, size_t from, size_t n) {
 }
 
 /* One line more of a stream, at least, after what is in hand; at the end of the
-   input, what there is. The text before y->keep, or before y->p, is let go. */
+   input, what there is. The text before y->keep, or before y->p, is let go, but not
+   the start of the line at y->p, which has text before y->p only at the input's end. */
 static void yp_more(yp* y) {
     const size_t line = yp_off(y, y->tr.line_start);
     const size_t at   = yp_off(y, y->p);
-    const size_t from = (y->keep < at) ? y->keep : at;
+    const size_t from = (y->keep < line) ? y->keep : line;
     const size_t had  = yp_off(y, y->end) - from; /* whole lines */
     size_t       seen = had;                      /* and what holds no more */
     size_t       whole;
@@ -367,9 +369,21 @@ static cf_bool yp_comment(yp* y) {
    yp_comment. */
 static cf_bool yp_skip(yp* y) {
     while (y->p < y->end) {
-        size_t      n = cf_text_break(CF_NL_ANY, y->p, y->end);
+        size_t      n;
         const char* next;
 
+        /* Where two bytes in a row are white space, more are likely. */
+        if (((y->end - y->p) >= 2) && ((unsigned char)y->p[0] <= 0x20u) &&
+            ((unsigned char)y->p[1] <= 0x20u)) {
+            y->p = cfi_text_blank_run(&y->tr, y->p, y->end);
+            if (y->p >= y->end) {
+                if (cfi_streamed(y->w)) {
+                    yp_more(y);
+                }
+                continue;
+            }
+        }
+        n = cf_text_break(CF_NL_ANY, y->p, y->end);
         if (n != 0u) {
             y->p += n;
             yp_line(y);
@@ -829,6 +843,14 @@ static int yp_plain_stop(const yp* y) {
     return 0;
 }
 
+/* Room for k bytes more of the value, where it grows with the document: else a run
+   that does not fit would be looked through again at each of its bytes. */
+static cf_bool yp_room(yp* y, size_t n, size_t k) {
+    return ((k < (y->cap - n)) || !cfi_streamed(y->w))
+               ? CF_TRUE
+               : yp_grow(y, &y->buf, &y->cap, n, n + k + 1u);
+}
+
 /* k bytes that stand for themselves, moved to the value in one piece. False
    where they do not fit: the reader then takes them one at a time and refuses
    the first that does not. */
@@ -1027,6 +1049,15 @@ static const cf_text_esc_simple yp_simple[] = {
 static const cf_text_esc_family yp_family = {yp_simple, "x",           "u",      "U",
                                              0u,        CF_ESC_AT_BAD, CF_NL_ANY};
 
+/* Those of one byte, for escapes_run. */
+static const char yp_letters[ESCAPES_LETTERS] = {
+    ' ', 0,    '"',  0, 0,    0,      0,    0, 0, 0, 0, 0, 0,    0, 0,    '/',
+    0,   0,    0,    0, 0,    0,      0,    0, 0, 0, 0, 0, 0,    0, 0,    0,
+    0,   0,    0,    0, 0,    0,      0,    0, 0, 0, 0, 0, 0,    0, 0,    0,
+    0,   0,    0,    0, 0,    0,      0,    0, 0, 0, 0, 0, '\\', 0, 0,    0,
+    0,   '\a', '\b', 0, 0,    '\033', '\f', 0, 0, 0, 0, 0, 0,    0, '\n', 0,
+    0,   0,    '\r', 0, '\t', 0,      '\v', 0, 0, 0, 0, 0, 0,    0, 0,    0};
+
 /* With y->p on the letter after the backslash. */
 static cf_bool yp_escape(yp* y, size_t* k, int n) {
     cf_text_esc r;
@@ -1076,8 +1107,15 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
         int c;
 
         c = yp_c(y, 0);
-        if ((c != quote) && (c != '\\') && yp_take(y, &k, yp_quoted_run(y, quote))) {
-            continue;
+        if ((c != quote) && (c != '\\')) {
+            const size_t run = yp_quoted_run(y, quote);
+
+            if (!yp_room(y, k, run)) {
+                return CF_FALSE;
+            }
+            if (yp_take(y, &k, run) != 0) {
+                continue;
+            }
         }
         if (c < 0) {
             return yp_fail(y, CF_REASON_TRUNCATED, "a quoted value is not closed");
@@ -1094,6 +1132,13 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
             break;
         }
         if ((quote == '"') && (c == '\\')) {
+            const char* const was = y->p;
+
+            k = escapes_run(yp_letters, CF_FALSE, &y->p, y->end, y->buf, y->cap, y->cap,
+                            k);
+            if (y->p != was) {
+                continue;
+            }
             ++y->p;
             if (!yp_escape(y, &k, n)) {
                 return CF_FALSE;
@@ -1285,10 +1330,16 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
         leading_blank = yp_blank((unsigned char)*y->p);
         while ((y->p < y->end) && !yp_brk(*y->p)) {
             /* A backslash means nothing here and goes one at a time. */
-            if (((unsigned char)*y->p < 0x80u) &&
-                yp_take(y, &k,
-                        cf_text_plain_ascii(y->p, (size_t)(y->end - y->p), '\\'))) {
-                continue;
+            if ((unsigned char)*y->p < 0x80u) {
+                const size_t run =
+                    cf_text_plain_ascii(y->p, (size_t)(y->end - y->p), '\\');
+
+                if (!yp_room(y, k, run)) {
+                    return CF_FALSE;
+                }
+                if (yp_take(y, &k, run) != 0) {
+                    continue;
+                }
             }
             if (!yp_printable((unsigned char)*y->p)) {
                 return yp_fail(y, CF_REASON_CONTROL,
@@ -1727,6 +1778,65 @@ static int yp_tabbed(const yp* y) {
     return 0;
 }
 
+/* The entries from the key at the cursor on that are one short word each side, as
+   "port: 80", where the line after it begins a word at the mapping's column m too: such
+   a line ends the value, and is no marker. The cursor is left at the first entry that
+   is anything else, on its line. A whole document only. */
+static CF_NOINLINE cf_bool yp_pairs(yp* y, int m) {
+    const size_t in = (size_t)m;
+
+    for (;;) {
+        const char* const key  = y->p;
+        const char* const kend = yp_word(key, y->end);
+        const size_t      klen = (size_t)(kend - key);
+        const char*       val;
+        const char*       next;
+        size_t            vlen;
+        size_t            k = 0u;
+        yp_place          at;
+
+        if ((klen == 0u) || (klen > (size_t)YP_KEY_MAX) || ((klen + 1u) >= y->cap) ||
+            ((y->end - kend) < 4) || (kend[0] != ':') || (kend[1] != ' ')) {
+            return CF_TRUE;
+        }
+        val  = kend + 2;
+        next = yp_word(val, y->end);
+        vlen = (size_t)(next - val);
+        if ((vlen == 0u) || ((vlen == 1u) && (*val == '-')) ||
+            ((vlen + 1u) >= y->cap) || (next >= y->end) || (*next != '\n')) {
+            return CF_TRUE;
+        }
+        ++next;
+        if ((size_t)(y->end - next) <= in) {
+            return CF_TRUE;
+        }
+        while ((k < in) && (next[k] == ' ')) {
+            ++k;
+        }
+        if ((k != in) || !yp_wordly(next[in]) || (next[in] == '-') ||
+            (next[in] == '.')) {
+            return CF_TRUE;
+        }
+        at = yp_here(y, key);
+        (void)memcpy(y->buf, key, klen);
+        y->buf[klen] = '\0';
+        y->p         = kend;
+        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, klen, CF_TRUE, &at)) {
+            return CF_FALSE;
+        }
+        at = yp_here(y, val);
+        (void)memcpy(y->buf, val, vlen);
+        y->buf[vlen] = '\0';
+        y->p         = next - 1;
+        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, vlen, CF_TRUE, &at)) {
+            return CF_FALSE;
+        }
+        y->p = next;
+        yp_line(y);
+        y->p = next + in;
+    }
+}
+
 /* The entries of a block mapping at column m. */
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
     int empty_value = 0; /* the last entry's value was empty */
@@ -1735,6 +1845,8 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
         return CF_FALSE;
     }
     for (;;) {
+        const unsigned line = y->tr.line;
+
         if ((*y->p == '?') && yp_blankz(yp_c(y, 1))) {
             empty_value = 0;
             ++y->p;
@@ -1803,9 +1915,66 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                                         : "this line is indented more than its "
                                           "mapping's keys");
         }
+        /* From the second on, a mapping of one being read as any node, and where the
+           entry before was one line: empty lines between them are likely again. */
+        if (!cfi_streamed(y->w) && (y->tr.line == (line + 1u))) {
+            const char* const was = y->p;
+
+            if (!yp_pairs(y, m)) {
+                return CF_FALSE;
+            }
+            empty_value = (y->p == was) ? empty_value : 0;
+        }
     }
     --y->depth;
     return yp_end(y);
+}
+
+/* The entries from the '-' at the cursor on that are one short word each, as "- 12",
+   where the line after it is an entry of the same sequence, at column s: such a line
+   ends the word, which is then no key and has no second line. The cursor is left at the
+   '-' of the first entry that is anything else, on its line. A whole document only. */
+static CF_NOINLINE cf_bool yp_words(yp* y, int s) {
+    const size_t in = (size_t)s;
+
+    for (;;) {
+        const char* const from = y->p + 2;
+        const char*       q;
+        const char*       next;
+        size_t            n;
+        size_t            k = 0u;
+        yp_place          at;
+
+        if (((y->end - y->p) < 4) || (y->p[1] != ' ')) {
+            return CF_TRUE;
+        }
+        q = yp_word(from, y->end);
+        n = (size_t)(q - from);
+        if ((n == 0u) || ((n == 1u) && (*from == '-')) || ((n + 1u) >= y->cap) ||
+            (q >= y->end) || (*q != '\n')) {
+            return CF_TRUE;
+        }
+        next = q + 1;
+        if ((size_t)(y->end - next) < (in + 2u)) {
+            return CF_TRUE;
+        }
+        while ((k < in) && (next[k] == ' ')) {
+            ++k;
+        }
+        if ((k != in) || (next[in] != '-') || (next[in + 1u] != ' ')) {
+            return CF_TRUE;
+        }
+        at = yp_here(y, from);
+        (void)memcpy(y->buf, from, n);
+        y->buf[n] = '\0';
+        y->p      = q;
+        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, n, CF_TRUE, &at)) {
+            return CF_FALSE;
+        }
+        y->p = next;
+        yp_line(y);
+        y->p = next + in;
+    }
 }
 
 /* The entries of a block sequence at column s. */
@@ -1832,6 +2001,10 @@ static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
         }
         if (!((*y->p == '-') && yp_blankz(yp_c(y, 1)))) {
             break; /* the mapping this sequence is the value of goes on */
+        }
+        /* From the second on: a sequence of one is read as any node. */
+        if (!cfi_streamed(y->w) && !yp_words(y, s)) {
+            return CF_FALSE;
         }
     }
     --y->depth;
@@ -2002,6 +2175,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         }
     } else if ((nlen == 3u) && (memcmp(name, "TAG", 3) == 0)) {
         yp_tagdef d;
+        size_t    k;
         int       i;
         d.h = y->p;
         while ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
@@ -2020,6 +2194,16 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         d.pn = (size_t)(y->p - d.pre);
         if (d.pn == 0u) {
             return yp_fail(y, CF_REASON_SYNTAX, "the TAG directive names a prefix");
+        }
+        /* an escape in it is one whether a tag uses the prefix or not (ns-uri-char) */
+        for (k = 0; k < d.pn; ++k) {
+            if ((d.pre[k] == '%') &&
+                (((d.pn - k) < 3u) ||
+                 (cf_text_hex_value((unsigned char)d.pre[k + 1u]) < 0) ||
+                 (cf_text_hex_value((unsigned char)d.pre[k + 2u]) < 0))) {
+                return yp_fail(y, CF_REASON_ESCAPE,
+                               "an escape in a tag is two hexadecimal digits");
+            }
         }
         for (i = 0; i < y->ntags; ++i) {
             if ((y->tags[i].hn == d.hn) && (memcmp(y->tags[i].h, d.h, d.hn) == 0)) {
@@ -2134,7 +2318,9 @@ static cf_bool yp_documents(yp* y) {
         if (yp_marker(y)) {
             continue;
         }
-        return yp_fail(y, CF_REASON_SYNTAX, "expected the end of the document");
+        return yp_fail(y, CF_REASON_SYNTAX,
+                       (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
+                                                 : "expected the end of the document");
     }
     if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;

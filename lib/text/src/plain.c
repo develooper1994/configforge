@@ -3,44 +3,112 @@
  * time: strings are most of a document, and most of a string is this.
  */
 
-#include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
 
-#include <string.h>
+#include "configforge/cf_port.h"
 
-/* The byte b in each of a word's eight. */
-#define PLAIN_WORD 8u
-#define PLAIN_ALL(b)                                                                   \
-    (((((cf_u64)0x01010101u) << 32) | (cf_u64)0x01010101u) * (cf_u64)(b))
-#define PLAIN_LOW PLAIN_ALL(0x7Fu)
-#define PLAIN_TOP PLAIN_ALL(0x80u)
+#include "vector_internal.h"
+#include "word_internal.h"
 
-/* The top bit of each byte that is not zero. No byte carries into the next,
-   so the answer is exact and does not hang on the byte order. */
-static cf_u64 plain_nonzero(cf_u64 w) {
-    return ((w & PLAIN_LOW) + PLAIN_LOW) | w;
-}
-
-static cf_u64 plain_load(const char* p) {
-    cf_u64 w;
-
-    (void)memcpy((void*)&w, (const void*)p, sizeof w);
-    return w;
-}
+#include <stddef.h>
 
 /* The top bit of each byte that a string takes as it is, high ones too. */
 static cf_u64 plain_bytes(cf_u64 w, cf_u64 quotes) {
-    return (((w & PLAIN_LOW) + PLAIN_ALL(0x60u)) | w) & plain_nonzero(w ^ quotes) &
-           plain_nonzero(w ^ PLAIN_ALL(0x5Cu)) & plain_nonzero(w ^ PLAIN_ALL(0x7Fu));
+    return (((w & WORD_LOW) + WORD_ALL(0x60u)) | w) & word_nonzero(w ^ quotes) &
+           word_nonzero(w ^ WORD_ALL(0x5Cu)) & word_nonzero(w ^ WORD_ALL(0x7Fu));
 }
 
+#ifdef VECTOR_BYTES
+/* All ones in each byte that a string does not take as it is. */
+static vector plain_stops(vector v, char quote) {
+    return vector_or(vector_or(vector_is(v, (unsigned char)quote), vector_is(v, 0x5Cu)),
+                     vector_or(vector_is(v, 0x7Fu), vector_upto(v, 0x1Fu)));
+}
+#endif
+
+#ifdef VECTOR_BYTES
+#define PLAIN_STEP ((size_t)64u)
+
+/* The first of the 32 bytes of a and b that a string does not take, or 32. `turn` makes
+   the quote 20 and leaves what is below 20 there, so that one question is for both. */
+CF_INLINE size_t plain_first(vector a, vector b, vector turn) {
+    const vector   x = vector_or(vector_upto(vector_xor(a, turn), 0x20u),
+                                 vector_or(vector_is(a, 0x5Cu), vector_is(a, 0x7Fu)));
+    const vector   y = vector_or(vector_upto(vector_xor(b, turn), 0x20u),
+                                 vector_or(vector_is(b, 0x5Cu), vector_is(b, 0x7Fu)));
+    const unsigned m = vector_mask(x) | (vector_mask(y) << 16);
+
+    return (m != 0u) ? vector_first(m) : (2u * VECTOR_BYTES);
+}
+
+/* cf_text_plain of a string whose first sixteen go on as they are, by 64 bytes while
+   there are as many: apart, so that a short one, as most names are, pays for nothing of
+   it. The place in the 64 that end it is found in what was read of them. */
+static CF_NOINLINE size_t plain_long(const char* p, size_t n, char quote) {
+    const vector turn = vector_all((unsigned)(unsigned char)quote ^ 0x20u);
+    size_t       i    = VECTOR_BYTES;
+    size_t       from;
+    unsigned     stop;
+
+    while (((n - i) >= PLAIN_STEP) && (((unsigned char)quote & 0xE0u) == 0x20u)) {
+        const vector a = vector_load(&p[i]);
+        const vector b = vector_load(&p[i + 16u]);
+        const vector c = vector_load(&p[i + 32u]);
+        const vector d = vector_load(&p[i + 48u]);
+        const vector least =
+            vector_min(vector_min(vector_xor(a, turn), vector_xor(b, turn)),
+                       vector_min(vector_xor(c, turn), vector_xor(d, turn)));
+        const vector slash =
+            vector_or(vector_or(vector_is(a, 0x5Cu), vector_is(b, 0x5Cu)),
+                      vector_or(vector_is(c, 0x5Cu), vector_is(d, 0x5Cu)));
+        const vector del =
+            vector_or(vector_or(vector_is(a, 0x7Fu), vector_is(b, 0x7Fu)),
+                      vector_or(vector_is(c, 0x7Fu), vector_is(d, 0x7Fu)));
+
+        if (vector_mask(vector_or(vector_upto(least, 0x20u), vector_or(slash, del))) !=
+            0u) {
+            const size_t k = plain_first(a, b, turn);
+
+            return (k < (2u * VECTOR_BYTES)) ? (i + k)
+                                             : (i + k + plain_first(c, d, turn));
+        }
+        i += PLAIN_STEP;
+    }
+    while ((n - i) >= VECTOR_BYTES) {
+        stop = vector_mask(plain_stops(vector_load(&p[i]), quote));
+        if (stop != 0u) {
+            return i + vector_first(stop);
+        }
+        i += VECTOR_BYTES;
+    }
+    from = n - VECTOR_BYTES; /* the last sixteen again, without what was seen */
+    stop = vector_mask(plain_stops(vector_load(&p[from]), quote)) >> (i - from);
+    return (stop != 0u) ? (i + vector_first(stop)) : n;
+}
+#endif
+
 size_t cf_text_plain(const char* p, size_t n, char quote) {
-    const cf_u64 quotes = PLAIN_ALL((unsigned char)quote);
+    const cf_u64 quotes = WORD_ALL((unsigned char)quote);
     size_t       i      = 0u;
 
-    while (((n - i) >= PLAIN_WORD) &&
-           ((plain_bytes(plain_load(&p[i]), quotes) & PLAIN_TOP) == PLAIN_TOP)) {
-        i += PLAIN_WORD;
+#ifdef VECTOR_BYTES
+    if (n >= VECTOR_BYTES) {
+        const unsigned stop = vector_mask(plain_stops(vector_load(p), quote));
+
+        return (stop != 0u) ? vector_first(stop) : plain_long(p, n, quote);
+    }
+#endif
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 stop = ~plain_bytes(word_load(&p[i]), quotes) & WORD_TOP;
+
+        if (stop != (cf_u64)0) {
+#if CF_WORD_LITTLE
+            return i + word_first(stop);
+#else
+            break;
+#endif
+        }
+        i += WORD_BYTES;
     }
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && (p[i] != quote) &&
            (p[i] != '\\') && (p[i] != '\x7F')) {
@@ -50,19 +118,99 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
 }
 
 size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
-    const cf_u64 quotes = PLAIN_ALL((unsigned char)quote);
+    const cf_u64 quotes = WORD_ALL((unsigned char)quote);
     size_t       i      = 0u;
 
-    while ((n - i) >= PLAIN_WORD) {
-        const cf_u64 w = plain_load(&p[i]);
+#ifdef VECTOR_BYTES
+    while ((n - i) >= VECTOR_BYTES) {
+        const vector   v    = vector_load(&p[i]);
+        const unsigned stop = vector_mask(vector_or(plain_stops(v, quote), v));
 
-        if ((plain_bytes(w, quotes) & ~w & PLAIN_TOP) != PLAIN_TOP) {
-            break;
+        if (stop != 0u) {
+            return i + vector_first(stop);
         }
-        i += PLAIN_WORD;
+        i += VECTOR_BYTES;
+    }
+    if (i != 0u) { /* the last sixteen again, without what was seen */
+        const size_t   from = n - VECTOR_BYTES;
+        const vector   v    = vector_load(&p[from]);
+        const unsigned stop =
+            vector_mask(vector_or(plain_stops(v, quote), v)) >> (i - from);
+
+        return (stop != 0u) ? (i + vector_first(stop)) : n;
+    }
+#endif
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 w = word_load(&p[i]);
+
+        const cf_u64 stop = ~(plain_bytes(w, quotes) & ~w) & WORD_TOP;
+
+        if (stop != (cf_u64)0) {
+#if CF_WORD_LITTLE
+            return i + word_first(stop);
+#else
+            break;
+#endif
+        }
+        i += WORD_BYTES;
     }
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && ((unsigned char)p[i] < 0x7Fu) &&
            (p[i] != quote) && (p[i] != '\\')) {
+        ++i;
+    }
+    return i;
+}
+
+#ifdef VECTOR_BYTES
+/* All ones in each byte that XML's text does not take as it is. */
+static vector markup_stops(vector v, char other) {
+    return vector_or(
+        vector_or(vector_or(vector_is(v, (unsigned char)other), vector_is(v, 0x3Cu)),
+                  vector_or(vector_is(v, 0x26u), vector_is(v, 0xEFu))),
+        vector_upto(v, 0x1Fu));
+}
+#endif
+
+size_t cfi_text_markup(const char* p, size_t n, char other) {
+    const cf_u64 last = WORD_ALL((unsigned char)other);
+    size_t       i    = 0u;
+
+#ifdef VECTOR_BYTES
+    while ((n - i) >= VECTOR_BYTES) {
+        const vector   v    = vector_load(&p[i]);
+        const unsigned stop = vector_mask(markup_stops(v, other));
+
+        if (stop != 0u) {
+            return i + vector_first(stop);
+        }
+        i += VECTOR_BYTES;
+    }
+    if (i != 0u) { /* the last sixteen again, without what was seen */
+        const size_t   from = n - VECTOR_BYTES;
+        const vector   v    = vector_load(&p[from]);
+        const unsigned stop = vector_mask(markup_stops(v, other)) >> (i - from);
+
+        return (stop != 0u) ? (i + vector_first(stop)) : n;
+    }
+#endif
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 w = word_load(&p[i]);
+        const cf_u64 m = (((w & WORD_LOW) + WORD_ALL(0x60u)) | w) &
+                         word_nonzero(w ^ last) & word_nonzero(w ^ WORD_ALL(0x3Cu)) &
+                         word_nonzero(w ^ WORD_ALL(0x26u)) &
+                         word_nonzero(w ^ WORD_ALL(0xEFu));
+
+        if ((m & WORD_TOP) != WORD_TOP) {
+#if CF_WORD_LITTLE
+            return i + word_first(~m & WORD_TOP);
+#else
+            break;
+#endif
+        }
+        i += WORD_BYTES;
+    }
+    while ((i < n) && ((unsigned char)p[i] >= 0x20u) && (p[i] != '<') &&
+           (p[i] != '&') && (p[i] != other) && (p[i] != '\xEF')) {
         ++i;
     }
     return i;

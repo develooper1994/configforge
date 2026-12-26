@@ -96,6 +96,11 @@ CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* ou
 #define CF_F64_OVERFLOW 2u
 CF_NODISCARD CF_API cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out,
                                                  size_t* end, unsigned* flags);
+
+/* digits x 10^exp10 for a reader that has the digits already, 19 at most: the
+   double that cf_text_to_f64 gives for their text, or CF_FALSE where one step
+   does not settle it, and the text has to be read. (2.10) */
+CF_NODISCARD CF_API cf_bool cf_f64_from_decimal(cf_u64 digits, int exp10, double* out);
 #endif /* CF_INTERNAL_API */
 
 /* A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5) */

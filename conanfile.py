@@ -8,8 +8,8 @@
 # Doctor, the tests and the examples are the project's, not a consumer's.
 #
 # Every CF_WITH_* option is a recipe option with the build's default, and
-# with_xml and with_sqlite bring expat and sqlite3 from ConanCenter
-# (docs/Dependencies.md); YAML is read by the built-in parser.
+# with_sqlite brings sqlite3 from ConanCenter (docs/Dependencies.md);
+# YAML and XML are read by the library itself.
 
 import os
 import re
@@ -84,8 +84,6 @@ class ConfigForgeConan(ConanFile):
         self.settings.rm_safe("compiler.cppstd")
 
     def requirements(self):
-        if self.options.with_xml:
-            self.requires("expat/[>=2.6 <3]")
         if self.options.with_sqlite:
             self.requires("sqlite3/[>=3.35 <4]")
         if self.options.with_zlib:
@@ -134,9 +132,6 @@ class ConfigForgeConan(ConanFile):
         ser.libs = ["configforge_serialize"]
         ser.set_property("cmake_target_name", "ConfigForge::configforge_serialize")
         ser.set_property("pkg_config_name", "configforge_serialize")
-        if self.options.with_xml:
-            lib.requires.append("expat::expat")
-            ser.requires.append("expat::expat")
         if self.options.with_sqlite:
             lib.requires.append("sqlite3::sqlite3")
         if self.options.with_zlib:

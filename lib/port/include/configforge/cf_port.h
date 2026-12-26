@@ -304,6 +304,14 @@ typedef int cf_bool;
 #define CF_NOINLINE
 #endif
 
+/* A step of a loop put in each of its callers, where a compiler that counts them would
+   call it: measured, and only where it was (D-307). */
+#if CF_GNUC > 0
+#define CF_IN_PLACE CF_INLINE __attribute__((always_inline))
+#else
+#define CF_IN_PLACE CF_INLINE
+#endif
+
 /* The one finding of MSVC's analyzer (/analyze) the library silences,
    on its own line before each statement it is wrong about, with the
    reason beside it: C6385, a read past an array, where the array was
@@ -318,6 +326,26 @@ typedef int cf_bool;
 #else
 #define CF_ANALYZER_COUNTED ((void)0)
 #define CF_ANALYZER_FILLED ((void)0)
+#endif
+
+/* ------------------------------------------------------------------ *
+ * Bits of a word
+ *
+ * CF_HAVE_CLZ64: the compiler counts the zeros at either end of 64 bits
+ * itself, __builtin_clzll and __builtin_ctzll. CF_WORD_LITTLE: and the
+ * first byte in memory is a word's lowest, so that a scan may ask a word
+ * where it has to stop.
+ * ------------------------------------------------------------------ */
+#if defined(__GNUC__) && defined(__SIZEOF_LONG_LONG__) && (__SIZEOF_LONG_LONG__ == 8)
+#define CF_HAVE_CLZ64 1
+#else
+#define CF_HAVE_CLZ64 0
+#endif
+#if CF_HAVE_CLZ64 && defined(__BYTE_ORDER__) &&                                        \
+    (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#define CF_WORD_LITTLE 1
+#else
+#define CF_WORD_LITTLE 0
 #endif
 
 /* ------------------------------------------------------------------ *

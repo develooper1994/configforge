@@ -166,13 +166,10 @@ static cf_bool probe_end(void* ctx) {
 
 /* Both the probe and the encoding pass use the same document shape. */
 static cf_bool emit_document(const cf_keyspace* ks, const cf_doc_sink* sink,
-                             const emit_filter* f, cf_error* err) {
-#if CF_WITH_WRITEBACK
-    if (f->raw) {
-        return cfi_doc_emit_overrides(ks, sink, keep, f, err);
-    }
-#endif
-    return cf_doc_emit_where(ks, sink, keep, f, err);
+                             const emit_filter* f, cf_bool xml, cf_error* err) {
+    return cfi_doc_emit_how(
+        ks, sink, keep, f,
+        (f->raw ? CFI_EMIT_OVERRIDES : 0u) | (xml ? CFI_EMIT_XML : 0u), err);
 }
 
 /* CF_FALSE when the walk itself failed; `err` says why. */
@@ -188,15 +185,16 @@ static cf_bool find_array(const cf_keyspace* ks, const emit_filter* f,
     probe.scalar      = probe_scalar;
     probe.end         = probe_end;
     probe.ctx         = found;
-    return emit_document(ks, &probe, f, err);
+    return emit_document(ks, &probe, f, CF_FALSE, err);
 }
 
 typedef struct emit_literals {
     cf_doc_sink* encoded;
     cf_sink*     out;
-    /* A binary encoder (CF_CODEC_BINARY) doubles each ${ itself, as it
-       writes the text's length: nothing is done after it. */
-    cf_bool binary;
+    /* A binary encoder (CF_CODEC_BINARY) doubles each ${ itself, as it writes the
+       text's length, and XML's does, whose attributes go before what is written:
+       nothing is done after them. */
+    cf_bool doubles;
     cf_bool raw; /* emit_filter's: nothing is doubled */
 } emit_literals;
 
@@ -244,7 +242,7 @@ static cf_bool literal_scalar(void* ctx, const char* name, size_t n, const cf_va
     if (!encoded->scalar(encoded->ctx, name, n, v, textual, at)) {
         return CF_FALSE;
     }
-    if (literals->binary || literals->raw) {
+    if (literals->doubles || literals->raw) {
         return CF_TRUE;
     }
     if (v->type == CF_TYPE_TEXT) {
@@ -269,6 +267,7 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     cf_doc_sink   literal_sink;
     emit_literals literals;
     cf_sink       out;
+    cf_bool       xml;
     /* The encoder's state, on the stack: CF_ENCODER_STATE_MAX, which
        follows the limits as the encoders' state does, and which each
        built-in encoder is asserted at compile time to fit. The check
@@ -323,13 +322,15 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
         cf_error_set(err, CF_E_MEMORY, NULL, format, "encoder refused");
         return 0;
     }
-    literals.binary = ((codec->caps & CF_CODEC_BINARY) != 0) ? CF_TRUE : CF_FALSE;
-    literals.raw    = f->raw;
+    xml = (codec == cf_codec_by_name("xml")) ? CF_TRUE : CF_FALSE;
+    literals.doubles =
+        (xml || (codec->caps & CF_CODEC_BINARY) != 0) ? CF_TRUE : CF_FALSE;
+    literals.raw = f->raw;
     if (f->raw &&
         (codec == cf_codec_by_name("yaml") || codec == cf_codec_by_name("toml") ||
          codec == cf_codec_by_name("json5"))) {
         state.head.flags |= CFI_ENCODE_TEXT_WRITEBACK;
-    } else if (literals.binary && !f->raw) {
+    } else if (literals.doubles && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }
     if (codec == cf_codec_by_name("toml") &&
@@ -345,7 +346,7 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     literal_sink.scalar      = literal_scalar;
     literal_sink.end         = literal_end;
     literal_sink.ctx         = &literals;
-    if (!emit_document(ks, &literal_sink, f, err)) {
+    if (!emit_document(ks, &literal_sink, f, xml, err)) {
         /* The walk may have written part of the document before it failed,
            and half a file reads as a whole one to anything that looks no
            further than the buffer. */

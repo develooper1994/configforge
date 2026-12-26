@@ -277,10 +277,12 @@ typedef cf_bool (*cf_emit_pred)(const void* ctx, const cf_entry* e);
 CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks,
                                               const cf_doc_sink* out, cf_emit_pred pred,
                                               const void* ctx, cf_error* err);
-/* Internal override writer: preserve decoded array and scalar provenance. */
-CF_NODISCARD cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks,
-                                            const cf_doc_sink* out, cf_emit_pred pred,
-                                            const void* ctx, cf_error* err);
+/* The same for one writer, `how` of these. */
+#define CFI_EMIT_OVERRIDES 1u /* preserve decoded array and scalar provenance */
+#define CFI_EMIT_XML 2u       /* a table's declarations before its other values */
+CF_NODISCARD cf_bool cfi_doc_emit_how(const cf_keyspace* ks, const cf_doc_sink* out,
+                                      cf_emit_pred pred, const void* ctx, unsigned how,
+                                      cf_error* err);
 #endif /* CF_INTERNAL_API */
 
 #ifdef __cplusplus

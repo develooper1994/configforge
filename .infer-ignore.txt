@@ -173,9 +173,6 @@ INTEGER_OVERFLOW_L1 lib/config/src/core/live.c cf_live_open_with
 BUFFER_OVERRUN_L2 lib/config/src/bridge/schema.c cf_defset_schema
 INTEGER_OVERFLOW_L1 lib/config/src/bridge/schema.c cf_defset_schema
 
-# The last segment of an element's key is an index, digits only.
-INTEGER_OVERFLOW_L1 lib/config/src/core/validate.c element_index
-
 # cf_sink_json_string again (cfi_report_reads above), with the name of a type
 # or of a format.
 BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_scalar
@@ -184,10 +181,52 @@ BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_scalar
 # cfi_defset_in_list reads below keylen, and list_nullable copies a key of n <
 # CF_KEY_MAX with the tail that its array has room for; Infer has no bound for a
 # length that a field or a callee gives.
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_create
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c write_authorized
 BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_fields_define_under
 
 # `p` is "" once a letter has its value, and the loop ends at its NUL: nothing is
 # added to it.
 BUFFER_OVERRUN_L1 lib/config/src/sources/entry.c cli_bundle
+
+# null_holder asks for a table of the entry's name, whose length is held to
+# CF_KEY_MAX before it is copied; Infer adds the length to itself.
+BUFFER_OVERRUN_L2 lib/config/src/core/validate.c defs_apply
+
+# xml_open refuses a depth of CF_MAX_DEPTH before it adds one, and there is one
+# level more than that.
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_read
+
+# f64_mul gives both words of the product, from an integer of 128 bits, which
+# Infer does not follow.
+PULSE_UNINITIALIZED_VALUE lib/numeric/src/numeric.c f64_product
+
+# cfi_key_valid_n (lib/base/src/key.c) refuses a length of CF_KEY_MAX or more before it
+# reads, and key_mark reads the byte after i only where i + 1 is below that length
+# (D-310): never past the 256 bytes that the key is in. Infer keeps the bound of i in
+# the callee, and not that of i + 1.
+BUFFER_OVERRUN_L2 lib/config/src/bridge/secrets.c secrets_load
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_app
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c derive_onto
+BUFFER_OVERRUN_L2 lib/config/src/core/edit.c cf_edit_commit
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_load
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c fields_define_one
+BUFFER_OVERRUN_L2 lib/config/src/core/live.c live_keep
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cfi_lex_dotenv
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_is_bundle
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_key
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_option
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c entry_natural_def
+
+# s->depth is 1 to CF_MAX_DEPTH while a name is asked for or kept, since xml_open refuses
+# one more before it adds it, and `level` has CF_MAX_DEPTH + 1; Infer has no bound for a
+# field.
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_find_many
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_index_name
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_index_room
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_open
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_unsorted
+
+# yp_here sets every member of the place that it returns by value, and Infer loses them
+# there, as it does pb_named's above.
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/yamlparse.c yp_pairs
+PULSE_UNINITIALIZED_VALUE lib/serialize/src/yamlparse.c yp_words

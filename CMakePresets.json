@@ -30,14 +30,14 @@
     },
     {
       "name": "msan",
-      "displayName": "Memory sanitizer, with no library that is not built with it: expat, sqlite and libstdc++ are off, YAML is the built-in parser (clang)",
+      "displayName": "Memory sanitizer, with no library that is not built with it: sqlite and libstdc++ are off, YAML is the built-in parser (clang)",
       "binaryDir": "${sourceDir}/build-msan",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "CF_SANITIZE_MEMORY": "ON",
-        "CF_WITH_XML": "OFF",
+        "CF_WITH_XML": "ON",
         "CF_WITH_SQLITE": "OFF",
         "CF_WITH_CXX": "OFF"
       }
@@ -147,7 +147,7 @@
     },
     {
       "name": "full",
-      "displayName": "Every part that builds on a host with expat, sqlite3, zlib and zstd.",
+      "displayName": "Every part that builds on a host with sqlite3, zlib and zstd.",
       "binaryDir": "${sourceDir}/build-full",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",

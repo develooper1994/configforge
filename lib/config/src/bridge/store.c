@@ -21,7 +21,7 @@
  * is what it is across a restart.
  *
  * Through sqlite3 (D-26): the dependency is the feature. Its memory is
- * its own, as expat's and libyaml's are.
+ * its own, as libyaml's are.
  */
 
 #include "configforge/cf_keyspace.h"

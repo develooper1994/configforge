@@ -15,6 +15,7 @@
  */
 
 #include "codecs_internal.h"
+#include "digits_internal.h"
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -37,29 +38,21 @@ static size_t be_at(const be_scan* s) {
     return cfi_view_at(&s->b.v);
 }
 
-static cf_bool be_is_digit(unsigned c) {
-    return ((c >= (unsigned)'0') && (c <= (unsigned)'9')) ? CF_TRUE : CF_FALSE;
-}
-
 /* The digits of a number, the first of which is `c`, up to a byte that is none: that
    byte in `c`, all of them read past. */
 static cf_bool be_digits(be_scan* s, size_t start, unsigned* c, cf_u64* n) {
-    const cf_u64 most = ~(cf_u64)0;
-    cf_bool      more = CF_TRUE;
+    cf_bool more = CF_TRUE;
 
     *n = 0u;
     while (more != CF_FALSE) {
-        const cf_u64 digit = (cf_u64)*c - (cf_u64)'0';
-
-        if (*n > ((most - digit) / 10u)) {
+        if (!digits_put(n, *c - (unsigned)'0', 10u)) {
             return cfi_bin_fail(&s->b, start, CF_REASON_NUMBER_RANGE,
                                 "a number past 64 bits");
         }
-        *n = (*n * 10u) + digit;
         if (!cfi_bin_next(&s->b, start, c)) {
             return CF_FALSE;
         }
-        more = be_is_digit(*c);
+        more = (cf_is_digit((int)*c) != 0) ? CF_TRUE : CF_FALSE;
         if ((more != CF_FALSE) && (*n == 0u)) {
             return cfi_bin_fail(&s->b, start, CF_REASON_SYNTAX,
                                 "a number that is not canonical, with a leading zero");
@@ -85,7 +78,7 @@ static cf_bool be_int(be_scan* s, size_t start, const char* name, size_t nlen) {
             return CF_FALSE;
         }
     }
-    if (!be_is_digit(c)) {
+    if (!cf_is_digit((int)c)) {
         return cfi_bin_marker(&s->b, start, "an integer without digits, but with",
                               (char)(unsigned char)c);
     }
@@ -161,7 +154,7 @@ static cf_bool be_value(be_scan* s, size_t start, unsigned c, const char* name,
     if ((c == (unsigned)'l') || (c == (unsigned)'d')) {
         return be_open(s, start, (c == (unsigned)'l') ? CF_TRUE : CF_FALSE, name, nlen);
     }
-    if (!be_is_digit(c)) {
+    if (!cf_is_digit((int)c)) {
         return cfi_bin_marker(&s->b, start, "a value that begins with",
                               (char)(unsigned char)c);
     }
@@ -187,7 +180,7 @@ static cf_bool be_item(be_scan* s) {
         return (s->b.out->end(s->b.out->ctx)) ? CF_TRUE : cfi_bin_unrecorded(&s->b);
     }
     if (s->array[s->depth] == CF_FALSE) {
-        if (!be_is_digit(c)) {
+        if (!cf_is_digit((int)c)) {
             return cfi_bin_marker(
                 &s->b, start, "a dictionary's key is a string, and this begins with",
                 (char)(unsigned char)c);

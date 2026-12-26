@@ -159,6 +159,17 @@ size_t cf_codec_kind(const cf_codec* c, char* buf, size_t cap) {
     return len;
 }
 
+/* Whether the two names are one, ASCII letters of either case alike. Most differ in the
+   first byte, and a program with small documents asks once for each. */
+static cf_bool name_is(const char* a, const char* b) {
+    while ((*a != '\0') &&
+           (cf_to_lower((unsigned char)*a) == cf_to_lower((unsigned char)*b))) {
+        ++a;
+        ++b;
+    }
+    return ((*a == '\0') && (*b == '\0')) ? CF_TRUE : CF_FALSE;
+}
+
 const cf_codec* cf_codec_by_name(const char* name) {
     size_t i;
 
@@ -166,8 +177,7 @@ const cf_codec* cf_codec_by_name(const char* name) {
         return NULL;
     }
     for (i = 0; cf_codecs[i] != NULL; ++i) {
-        if (cf_cmp_ascii_ci(name, strlen(name), cf_codecs[i]->name,
-                            strlen(cf_codecs[i]->name)) == 0) {
+        if (name_is(name, cf_codecs[i]->name) != CF_FALSE) {
             return cf_codecs[i];
         }
     }
@@ -244,7 +254,7 @@ const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n, const char
     for (i = 0; (list != NULL) && (i < n); ++i) {
         const cf_codec* c = list[i];
         if (name != NULL) {
-            if (cf_cmp_ascii_ci(name, strlen(name), c->name, strlen(c->name)) == 0) {
+            if (name_is(name, c->name) != CF_FALSE) {
                 return c;
             }
         } else if ((ext != NULL) && (c->extensions != NULL) &&
@@ -470,7 +480,9 @@ static const cf_format_info cf_formats[] = {
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL | CF_REFUSES_NULL,
      READS_STREAM, (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
     /* XML: the leaf is an element too, so one table fewer than the others */
-    {"xml", ".xml", "CF_WITH_XML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1u},
+    {"xml", ".xml", "CF_WITH_XML",
+     CF_HOLDS_ARRAYS | CF_HOLDS_TABLE_ARRAYS | CF_HOLDS_ANY_NAME | CF_HOLDS_LINE_BREAK,
+     READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1u},
     {"yaml", ".yaml;.yml", "CF_WITH_YAML",
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,

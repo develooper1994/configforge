@@ -267,6 +267,84 @@ static void check_f64_roundtrip(double value, size_t element) {
     }
 }
 
+/* The digits of a text, without its sign, point and exponent and the zeros at its ends.
+ */
+static size_t text_digits(const char* t, char* d) {
+    size_t n = 0;
+
+    for (; (*t != '\0') && (*t != 'e'); ++t) {
+        if ((*t >= '0') && (*t <= '9') && ((n != 0u) || (*t != '0'))) {
+            d[n++] = *t;
+        }
+    }
+    while ((n != 0u) && (d[n - 1u] == '0')) {
+        --n;
+    }
+    d[n] = '\0';
+    return n;
+}
+
+/* Whether v's text reads back as v, and neither it cut one digit shorter nor that with
+   its last digit one more does: the two that are nearest of all that are as short. */
+static int is_shortest(double v) {
+    char   t[CF_F64_DIGITS];
+    char   d[CF_F64_DIGITS];
+    double back = 0.0;
+    cf_u64 m    = 0;
+    size_t n;
+    size_t i;
+    int    e;
+    int    up;
+
+    if ((cf_f64_to_text(v, t, sizeof t) == 0u) ||
+        !cf_text_to_f64(t, strlen(t), &back, NULL) ||
+        (cf_f64_bits(back) != cf_f64_bits(v))) {
+        return 0;
+    }
+    n = text_digits(t, d);
+    for (i = 0; (i + 1u) < n; ++i) {
+        m = (m * 10u) + (cf_u64)(d[i] - '0');
+    }
+    if (m == 0u) {
+        return (n == 1u); /* there is no shorter one */
+    }
+    /* The power of ten of a text of n - 1 digits near v is one of these. */
+    for (e = -345; e <= 310; ++e) {
+        for (up = 0; up < 2; ++up) {
+            if (cf_f64_from_decimal(m + (cf_u64)up, e, &back) &&
+                (cf_f64_bits(back) == cf_f64_bits(v))) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* The text is the shortest at every exponent, for the first and the last fractions,
+   some between them, and the powers of two, whose gaps are two (D-25). */
+static void test_f64_shortest(void) {
+    cf_u64   seed = ((cf_u64)0x9E3779B9u << 32) | 0x7F4A7C15u;
+    unsigned e;
+    unsigned k;
+    int      bad = 0;
+
+    for (e = 0; e < 2047u; e += 3u) {
+        for (k = 0; k < 6u; ++k) {
+            const cf_u64 all = ((cf_u64)1 << 52) - 1u;
+            cf_u64       f;
+
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            f = (k < 2u) ? (cf_u64)k : ((k == 2u) ? all : (seed & all));
+            if ((e != 0u) || (f != 0u)) {
+                bad += !is_shortest(cf_f64_from_bits(((cf_u64)e << 52) | f));
+            }
+        }
+    }
+    check(bad == 0, "the shortest text at every exponent");
+}
+
 static void test_f64_roundtrip(void) {
     static const double vals[] = {
         0.1, 0.2, 0.3, 1.0 / 3.0, 2.0 / 3.0, 1.0, 2.0, 3.0, 10.0, 1e10, 1e-10, 1e100,
@@ -786,6 +864,88 @@ static void test_unit_misc(void) {
     check(cf_unit_format(NULL, 1, NULL, 0) == 0, "no unit, no text");
 }
 
+#if CF_WITH_REAL
+static cf_u64 g_seed = (cf_u64)88172645u;
+
+static cf_u64 random64(void) {
+    g_seed ^= g_seed << 13;
+    g_seed ^= g_seed >> 7;
+    g_seed ^= g_seed << 17;
+    return g_seed;
+}
+
+/* digits x 10^exp10 in one step, against the C library's reading of the text. No
+   decimal point is in it, so the locale has no say. */
+static int one_step(cf_u64 digits, int exp10, int* open) {
+    char   text[CF_I64_DIGITS + 16];
+    char   num[CF_I64_DIGITS];
+    double got  = -1.0;
+    double read = -1.0;
+    double want;
+
+    cf_u64_to_text(digits, num, sizeof num);
+    sprintf(text, "%se%d", num, exp10);
+    want = strtod(text, NULL);
+    if (!cf_f64_from_decimal(digits, exp10, &got)) {
+        ++*open;
+        got = want;
+    }
+    /* What the step leaves open is read as text, and comes out the same. */
+    if (!cf_text_to_f64(text, strlen(text), &read, NULL)) {
+        read = want; /* refused as past the range: test_f64_parse has those */
+    }
+    return ((memcmp(&got, &want, sizeof got) == 0) &&
+            (memcmp(&read, &want, sizeof read) == 0))
+               ? 0
+               : 1;
+}
+
+static void test_f64_one_step(void) {
+    /* Next to a half between two doubles, or at the edges of the range. */
+    static const struct {
+        unsigned long hi, lo; /* the digits: hi x 10^9 + lo */
+        int           exp10;
+    } hard[]          = {{9007199ul, 254740993ul, 0},
+                         {9007199ul, 254740993ul, 22},
+                         {9007199ul, 254740993ul, -22},
+                         {179769313ul, 486231570ul, 291},
+                         {179769313ul, 486231580ul, 291},
+                         {22250738ul, 585072014ul, -324},
+                         {22250738ul, 585072011ul, -324},
+                         {0ul, 5ul, -324},
+                         {0ul, 1ul, -320},
+                         {0ul, 1ul, 308},
+                         {0ul, 1ul, 23},
+                         {0ul, 0ul, 300},
+                         {892303ul, 137482413ul, -17},
+                         {670390396ul, 497129854ul, -16},
+                         {123456789ul, 12345678ul, 37}};
+    const cf_u64 giga = (cf_u64)1000000000ul;
+    int          bad  = 0;
+    int          open = 0;
+    size_t       i;
+
+    for (i = 0; i < sizeof hard / sizeof hard[0]; ++i) {
+        bad += one_step((cf_u64)hard[i].hi * giga + (cf_u64)hard[i].lo, hard[i].exp10,
+                        &open);
+    }
+    check(bad == 0, "the hard numbers in one step");
+
+    bad = open = 0;
+    for (i = 0; i < 60000u; ++i) {
+        const cf_u64 r = random64();
+        cf_u64       d = random64() >> (unsigned)(r % 64u);
+        const int    e = (int)((r >> 8) % 600u) - 330;
+
+        d %= giga * giga * (cf_u64)10; /* 19 digits */
+        bad += one_step(d, e, &open);
+    }
+    check(bad == 0, "60000 numbers in one step");
+    /* Under the least double, over the largest, and a few in between. */
+    check(open < 9000, "and few are left to the text");
+}
+#endif
+
 /* ---------------------------------------------------------------- */
 
 int main(int argc, char** argv) {
@@ -811,7 +971,9 @@ int main(int argc, char** argv) {
     test_f64_parse();
     test_f64_exact_bits();
     test_f64_carry();
+    test_f64_one_step();
     test_f64_roundtrip();
+    test_f64_shortest();
     test_f64_halfway();
     test_f64_rejects_nonfinite();
     test_f64_prefix();

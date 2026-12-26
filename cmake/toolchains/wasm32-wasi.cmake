@@ -28,6 +28,13 @@ set(CMAKE_SYSROOT "${WASI_SYSROOT}")
 # complexity checks). The library itself needs neither.
 set(CMAKE_C_FLAGS_INIT
     "-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS")
+# WebAssembly's vectors, for the scans of a text (D-309): every browser and
+# runtime of today loads such a module; one that does not refuses it whole.
+option(CF_WASM_SIMD "Build for WebAssembly's simd128" ON)
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES CF_WASM_SIMD)
+if(CF_WASM_SIMD)
+  string(APPEND CMAKE_C_FLAGS_INIT " -msimd128")
+endif()
 # The linker's own stack is 64 KiB, which a chain of includes at its bound
 # overruns without a word.
 string(CONCAT CMAKE_EXE_LINKER_FLAGS_INIT

@@ -115,6 +115,8 @@ static void test_keys(void) {
           "an empty bare segment is not a path");
     check(q_path_parse("a[01]", back, 8, &n, keys, sizeof keys) != 0,
           "an index with a leading zero is not a path");
+    check(q_path_parse("a[18446744073709551616]", back, 8, &n, keys, sizeof keys) != 0,
+          "an index past 64 bits is refused, and is not the first");
     check(q_path_parse("a.b c", back, 8, &n, keys, sizeof keys) != 0,
           "a space in a bare key is not a path");
 }

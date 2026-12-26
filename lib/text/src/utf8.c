@@ -9,8 +9,10 @@
 
 #include "configforge/cf_port.h"
 
+#include "vector_internal.h"
+#include "word_internal.h"
+
 #include <stddef.h>
-#include <string.h>
 
 size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     const unsigned char* u;
@@ -56,29 +58,26 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     return k;
 }
 
-/* Eight bytes as they lie: only their top bits are asked for, all at once, so the
-   byte order means nothing. */
-#define UTF8_WORD ((size_t)8u)
-#define UTF8_TOP ((((cf_u64)0x80808080u) << 32) | (cf_u64)0x80808080u)
-
-static cf_u64 utf8_load(const char* p) {
-    cf_u64 w;
-
-    (void)memcpy((void*)&w, (const void*)p, sizeof w);
-    return w;
-}
-
 /* The bytes below 0x80 that begin at p, two words at a time while they last:
    most documents are nothing else. */
 static size_t utf8_ascii(const char* p, size_t n) {
     size_t i = 0u;
 
-    while (((n - i) >= (2u * UTF8_WORD)) &&
-           (((utf8_load(&p[i]) | utf8_load(&p[i + UTF8_WORD])) & UTF8_TOP) == 0u)) {
-        i += 2u * UTF8_WORD;
+    while (((n - i) >= (2u * WORD_BYTES)) &&
+           (((word_load(&p[i]) | word_load(&p[i + WORD_BYTES])) & WORD_TOP) == 0u)) {
+        i += 2u * WORD_BYTES;
     }
-    while (((n - i) >= UTF8_WORD) && ((utf8_load(&p[i]) & UTF8_TOP) == 0u)) {
-        i += UTF8_WORD;
+    while ((n - i) >= WORD_BYTES) {
+        const cf_u64 high = word_load(&p[i]) & WORD_TOP;
+
+        if (high != (cf_u64)0) {
+#if CF_WORD_LITTLE
+            return i + word_first(high);
+#else
+            break;
+#endif
+        }
+        i += WORD_BYTES;
     }
     while ((i < n) && ((unsigned char)p[i] < 0x80u)) {
         ++i;
@@ -118,13 +117,159 @@ static size_t utf8_length(const unsigned char* p, size_t n) {
     return k;
 }
 
+/* One byte at a time without a branch: Per Vognsen's automaton, whose state is the
+   shift that picks the next one out of the byte's row. A row for each of twelve
+   classes of bytes for one for each byte: 352 bytes of tables, not two thousand, and
+   what looks up the class is not what the next byte waits for. State 0 is refused and
+   stays, 6 is between two characters, the others are inside one. */
+#define UTF8_ROW(hi, lo) (((cf_u64)(hi) << 32) | (cf_u64)(lo))
+#define UTF8_BETWEEN 6u
+#define UTF8_BLOCK ((size_t)16u)
+
+static const cf_u64 utf8_rows[12] = {
+    UTF8_ROW(0x00000000u, 0x00000180u), UTF8_ROW(0x001200C0u, 0x12306000u),
+    UTF8_ROW(0x000048C0u, 0x12306000u), UTF8_ROW(0x00004803u, 0x12306000u),
+    UTF8_ROW(0x00000000u, 0x00000300u), UTF8_ROW(0x00000000u, 0x00000780u),
+    UTF8_ROW(0x00000000u, 0x00000900u), UTF8_ROW(0x00000000u, 0x00000480u),
+    UTF8_ROW(0x00000000u, 0x00000A80u), UTF8_ROW(0x00000000u, 0x00000600u),
+    UTF8_ROW(0x00000000u, 0x00000C00u), UTF8_ROW(0x00000000u, 0x00000000u)};
+
+/* The class of each byte: 0 below 0x80. */
+static const unsigned char utf8_class[256] = {
+    0,  0,  0, 0, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,  0,  0, 0, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,  0,  0, 0, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,  0,  0, 0, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,  0,  0, 0, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,  0,  0, 0, 0,  0,  0,  0,  1,  1,  1,  1,  1,  1,  1,  1, 1, 1, 1, 1, 1, 1, 1, 1,
+    2,  2,  2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 3, 3, 3, 3, 3, 3, 3, 3,
+    3,  3,  3, 3, 3,  3,  3,  3,  3,  3,  3,  3,  3,  3,  3,  3, 3, 3, 3, 3, 3, 3, 3, 3,
+    11, 11, 4, 4, 4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4,  4,  4, 4, 4,  4,  4,  4,  5,  7,  7,  7,  7,  7,  7,  7, 7, 7, 7, 7, 7, 6, 7, 7,
+    8,  9,  9, 9, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11};
+
+/* How many of the n bytes at p are whole characters, by blocks: it stops after a block
+   that has a wrong one, or before one that is not there in full, or where plain ASCII
+   begins again. The bytes past what it answers are for utf8_length to judge. */
+static size_t utf8_blocks(const char* p, size_t n) {
+    size_t good  = 0u;
+    size_t i     = 0u;
+    cf_u64 state = UTF8_BETWEEN;
+
+    while ((n - i) >= UTF8_BLOCK) {
+        const size_t stop = i + UTF8_BLOCK;
+
+        while (i < stop) {
+            const cf_u64 row = utf8_rows[utf8_class[(unsigned char)p[i]]];
+
+            state = row >> (state & 0x3Fu); /* only its low six bits count */
+            ++i;
+        }
+        state &= 0x3Fu;
+        if (state == UTF8_BETWEEN) {
+            good = i;
+            if (((n - i) >= WORD_BYTES) && ((word_load(&p[i]) & WORD_TOP) == 0u)) {
+                break;
+            }
+        } else if (state == 0u) {
+            break;
+        } else {
+            /* the block ends inside a character */
+        }
+    }
+    return good;
+}
+
+#ifdef VECTOR_BYTES
+#define UTF8_STEP ((size_t)64u)
+#define UTF8_BEHIND ((size_t)3u)
+
+/* The top bit of a byte is set where the sixteen at p are wrong, given the three before
+   them. A byte continues a character exactly where the one before it is C0 or more, the
+   one two before E0 or more, or the one three before F0 or more: less 0x40, 0x60 and
+   0x70 each of those has its top bit. After E0 a byte is not below A0 and after ED it
+   is, after F0 not below 90 and after F4 it is: turned about where it is below, E0 and
+   ED are one question, and so are F0 and F4. C0, C1 and what is above F4 are never
+   there: utf8_steps asks for those once for 64. */
+CF_INLINE vector utf8_wrong(const char* p, vector v) {
+    const vector one   = vector_load(p - 1);
+    const vector asked = vector_or(vector_less(one, 0x40u),
+                                   vector_or(vector_less(vector_load(p - 2), 0x60u),
+                                             vector_less(vector_load(p - 3), 0x70u)));
+    const vector three =
+        vector_xor(one, vector_and(vector_below(v, 0xA0u), vector_all(0x0Du)));
+    const vector four =
+        vector_xor(one, vector_and(vector_below(v, 0x90u), vector_all(0x04u)));
+
+    return vector_or(vector_xor(asked, vector_below(v, 0xC0u)),
+                     vector_or(vector_is(three, 0xEDu), vector_is(four, 0xF4u)));
+}
+
+/* How many of the bytes from `at` to n are whole characters, by 64 bytes and as
+   utf8_blocks has it, 0 when the first 64 are wrong. A character begins at `at`, and
+   three bytes that were looked at are before it (D-309). */
+static size_t utf8_steps(const char* p, size_t at, size_t n) {
+    size_t i = at;
+
+    while ((n - i) >= UTF8_STEP) {
+        const vector a = vector_load(&p[i]);
+        const vector b = vector_load(&p[i + 16u]);
+        const vector c = vector_load(&p[i + 32u]);
+        const vector d = vector_load(&p[i + 48u]);
+        const vector x = vector_all(0xC0u);
+        const vector most =
+            vector_max(vector_max(a, b), vector_max(c, d)); /* the greatest there is */
+        const vector least = vector_min(vector_min(vector_xor(a, x), vector_xor(b, x)),
+                                        vector_min(vector_xor(c, x), vector_xor(d, x)));
+        const vector wrong = vector_or(
+            vector_or(utf8_wrong(&p[i], a), utf8_wrong(&p[i + 16u], b)),
+            vector_or(utf8_wrong(&p[i + 32u], c), utf8_wrong(&p[i + 48u], d)));
+
+        /* C0 and C1 turned about C0 are 0 and 1. */
+        if ((vector_mask(vector_or(wrong, vector_upto(least, 1u))) != 0u) ||
+            (vector_mask(vector_upto(most, 0xF4u)) != 0xFFFFu)) {
+            break;
+        }
+        i += UTF8_STEP;
+        if (vector_mask(most) == 0u) {
+            break; /* plain ASCII again */
+        }
+    }
+    if ((i != at) && ((unsigned char)p[i - 1u] >= 0x80u)) {
+        do { /* the last one may be cut: back to where it begins */
+            --i;
+        } while (((unsigned char)p[i] & 0xC0u) == 0x80u);
+    }
+    return i - at;
+}
+#endif
+
 size_t cf_text_utf8_valid(const char* p, size_t n) {
     size_t i = utf8_ascii(p, n);
     size_t k = 1u;
 
     while ((i < n) && (k != 0u)) {
-        k = utf8_length((const unsigned char*)&p[i], n - i);
-        i += k;
+        size_t blocks;
+
+#ifdef VECTOR_BYTES
+        if (i >= UTF8_BEHIND) {
+            blocks = utf8_steps(p, i, n);
+        } else if ((n - i) >= UTF8_STEP) {
+            blocks = utf8_length((const unsigned char*)&p[i], n - i);
+        } else {
+            blocks = 0u; /* too short for a step */
+        }
+        if (blocks == 0u) {
+            blocks = utf8_blocks(&p[i], n - i);
+        }
+#else
+        blocks = utf8_blocks(&p[i], n - i);
+#endif
+        i += blocks;
+        if (blocks == 0u) {
+            k = utf8_length((const unsigned char*)&p[i], n - i);
+            i += k;
+        }
         if ((i < n) && ((unsigned char)p[i] < 0x80u)) {
             i += utf8_ascii(&p[i], n - i);
         }
