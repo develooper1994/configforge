@@ -10,8 +10,10 @@ The review of PR 368 (`dev` to `main`) found six faults in what 2.9.0 adds. They
 fixed with tests in `8f9aa1e5` and before it, and the six threads are answered. Do not
 merge PR 368 while its head is `91dda46c`.
 
-1. Full CI run 51865870429 and rehearsal 51865872724 are on `8f9aa1e5`. When both are
-   green: `git push origin 8f9aa1e5:dev` (a fast-forward), and PR 368 follows.
+1. Full CI run 51865870429 and rehearsal 51865872724 are on `8f9aa1e5`. The rehearsal is
+   green, and so is the run but for `valgrind`, where `unit.test_fuzz` passed its 120
+   seconds on a slow runner (2.10.0 has 600): run the failed job once more. Then
+   `git push origin 8f9aa1e5:dev` (a fast-forward), and PR 368 follows.
 2. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
 3. The merge deletes `dev`: push it again from main's commit.
 4. Tag main's commit v2.9.0 (below), note in issue 151, then remove the merged
@@ -47,7 +49,12 @@ Done, each with tests:
   reader over expat; all that differs is letters of XML's fifth edition, which
   expat does not know. The old reader is `git show 8fa6663:lib/serialize/src/xml.c`.
 
-The whole suite passed before the last merge, but for `gate.format.cmake` and
+- **TOML**: six shorter ways (D-307). Whole numbers, arrays and deep headers are read
+  twice as fast, records by a quarter. Proven on 2.7 million random documents beside
+  2.9.0's reader. bench/hard.json is still of 2.8.0: take it again with bench.yml's
+  numbers before choosing the next document.
+
+The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
 To do, in this order:
