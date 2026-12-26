@@ -58,11 +58,32 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     return k;
 }
 
-/* The bytes below 0x80 that begin at p, two words at a time while they last:
-   most documents are nothing else. */
+#ifdef VECTOR_BYTES
+#define UTF8_ASCII_STEP ((size_t)64u)
+#endif
+
+/* The bytes below 0x80 that begin at p, by 64 with vectors and then two words at a time
+   while they last: most documents are nothing else. */
 static size_t utf8_ascii(const char* p, size_t n) {
     size_t i = 0u;
 
+#ifdef VECTOR_BYTES
+    /* The first two words are asked alone: a run between two letters is often short. */
+    if ((n >= UTF8_ASCII_STEP) &&
+        (((word_load(p) | word_load(&p[WORD_BYTES])) & WORD_TOP) == 0u)) {
+        i = 2u * WORD_BYTES;
+    }
+    while ((i != 0u) && ((n - i) >= UTF8_ASCII_STEP)) {
+        const vector low =
+            vector_or(vector_or(vector_load(&p[i]), vector_load(&p[i + 16u])),
+                      vector_or(vector_load(&p[i + 32u]), vector_load(&p[i + 48u])));
+
+        if (vector_mask(vector_below(low, 0u)) != 0u) {
+            break; /* the words find where */
+        }
+        i += UTF8_ASCII_STEP;
+    }
+#endif
     while (((n - i) >= (2u * WORD_BYTES)) &&
            (((word_load(&p[i]) | word_load(&p[i + WORD_BYTES])) & WORD_TOP) == 0u)) {
         i += 2u * WORD_BYTES;

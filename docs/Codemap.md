@@ -5087,13 +5087,13 @@
 - cf_text_track_col 17-19
 `lib/text/src/utf8.c`
 - cf_text_utf8_decode 17-59
-- utf8_ascii 63-86
-- utf8_length 90-118
-- utf8_blocks 154-181
-- utf8_wrong 194-206
-- utf8_steps 211-244
-- cf_text_utf8_valid 247-276
-- cf_text_utf8_encode 278-299
+- utf8_ascii 67-107
+- utf8_length 111-139
+- utf8_blocks 175-202
+- utf8_wrong 215-227
+- utf8_steps 232-265
+- cf_text_utf8_valid 268-297
+- cf_text_utf8_encode 299-320
 `lib/text/src/vector_internal.h`
 - typedef vector 38
 - vector_load 40-44
