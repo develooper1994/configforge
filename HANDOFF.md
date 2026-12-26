@@ -101,9 +101,11 @@ To do, in this order:
    XML on 2026-12-26 (1 MiB, GCC, MiB/s, ours and pugixml's): ahead in array-huge 201/130,
    strings-escape 354/315, strings-plain 6209/2436, strings-utf8 2853/2236, whitespace
    2446/1266 (behind with Clang, 1518/1824); behind in many-tiny 206/273, nest-deep 144/194,
-   table-wide 253/304, invalid-late 249/373; mixed even. Tried and left: names by sixteen
-   bytes at once, fewer instructions and no time won in any document. What it waits for is
-   to be seen with counters first, not guessed.
+   table-wide 253/304, invalid-late 249/373; mixed even. Then names in order out of the
+   index (`XML_IS_SORTED`): table-wide 246 to 385 with GCC, 250 to 366 with Clang, ahead of
+   pugixml. Tried and left: names by sixteen bytes at once, 4 to 10% slower where names are
+   short. `cfb_compare` builds the library only when CMake configures: configure again and
+   see that the two programs differ (`sha1sum`) before you believe that nothing changed.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
 SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.

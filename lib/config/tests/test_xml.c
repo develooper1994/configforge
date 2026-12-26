@@ -121,6 +121,40 @@ static void refused(const char* text, const char* why, const char* what) {
     cf_config_free(c);
 }
 
+/* The names of a level that has many are in no index while they come in order. */
+#define IN_ORDER                                                                       \
+    "<a0>1</a0><a1>1</a1><a2>1</a2><a3>1</a3><a4>1</a4><a5>1</a5><a6>1</a6>"           \
+    "<a7>1</a7><a8>1</a8><a9>1</a9>"
+
+static void test_order(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c =
+        load("<c>" IN_ORDER "<a90>1</a90><a10>7</a10><a91>8</a91></c>", &err);
+
+    check(c != NULL, "many names, then one out of order");
+    check(cf_get_int(c, "a10", 0) == 7, "which is read");
+    check(cf_get_int(c, "a91", 0) == 8, "and one after it");
+    cf_config_free(c);
+    refused("<c>" IN_ORDER "<a0>1</a0></c>", "must be next to each other",
+            "the first of many again, all in order");
+    refused("<c>" IN_ORDER "<a5>1</a5></c>", "must be next to each other",
+            "one in the middle again");
+    refused("<c>" IN_ORDER "<a10>1</a10><b>1</b><a10>1</a10></c>",
+            "must be next to each other", "one that ended the order again");
+    refused("<c a3=\"1\">" IN_ORDER "</c>", "have the same name",
+            "an attribute before many children in order");
+    c = load("<c xmlns:a=\"u\" xmlns:b=\"u\" xmlns:c=\"u\" xmlns:d=\"u\" "
+             "xmlns:e=\"u\" xmlns:f=\"u\" xmlns:g=\"u\" xmlns:h=\"u\" "
+             "xmlns:i=\"u\" xmlns:j=\"u\"><a:x>1</a:x><f:x>2</f:x><j:x>3</j:x></c>",
+             &err);
+    check(c != NULL && cf_get_int(c, "f:x", 0) == 2, "a prefix out of many in order");
+    cf_config_free(c);
+    refused("<c xmlns:a=\"u\" xmlns:b=\"u\" xmlns:c=\"u\" xmlns:d=\"u\" "
+            "xmlns:e=\"u\" xmlns:f=\"u\" xmlns:g=\"u\" xmlns:h=\"u\" "
+            "xmlns:i=\"u\" xmlns:k=\"u\"><j:x>1</j:x></c>",
+            "a prefix that no element here declares", "and one that is not there");
+}
+
 static void test_refuses(void) {
     refused("<!DOCTYPE c [<!ENTITY x \"y\">]><c>&x;</c>", "a DOCTYPE is not read",
             "a DOCTYPE, and with it every entity, is refused");
@@ -372,6 +406,7 @@ int main(void) {
     check(cf_has_feature("xml"), "the build says it reads XML");
     test_reads();
     test_same_as_json();
+    test_order();
     test_refuses();
     test_marks();
     test_declared_version();

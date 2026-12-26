@@ -4627,86 +4627,92 @@
 - typedef cfi_text_ends 134
 - cfi_text_skip 148-153
 `lib/serialize/src/xml.c`
-- struct xml_name 91-94
-- struct xml_slot 100-104
-- struct xml_level 108-115
-- struct xml_scan 117-167
-- xml_space 173-176
-- xml_stop 179-181
-- xml_no_char 184-192
-- xml_not_a_char 194-197
-- xml_name_wide 200-217
-- xml_name_length 257-291
-- xml_cut 295-301
-- xml_past 305-329
-- xml_spaces 332-347
-- xml_comment 349-361
-- xml_instruction 364-390
-- xml_fail_name 397-402
-- xml_no_room 404-406
-- xml_same 408-413
-- xml_slot_of 417-440
-- xml_slot_fill 442-447
-- xml_slot_put 449-455
-- xml_names_end 458-460
-- xml_many 462-465
-- xml_index_room 470-500
-- xml_find 504-524
-- xml_remember 527-566
-- typedef xml_far 574
-- typedef xml_far 576
-- struct xml_ahead 580-586
-- xml_tag_end 592-618
-- xml_no_element 622-648
-- xml_seek 652-657
-- xml_note_new 661-671
-- xml_look 675-755
-- xml_first_of_list 759-768
-- xml_refused 774-776
-- xml_scalar 778-792
-- xml_settle 796-811
-- xml_run_over 814-822
-- xml_begin 825-848
-- xml_text_add 855-890
-- xml_ref_number 894-932
-- xml_ref 936-992
-- xml_ref_fail 995-1030
-- xml_text_char 1033-1046
-- xml_references 1050-1076
-- xml_break 1079-1085
-- xml_blank_run 1089-1102
-- xml_content 1105-1152
-- xml_cdata 1155-1182
-- xml_is 1188-1190
-- xml_take_prefixed 1194-1234
-- xml_take_name 1237-1250
-- xml_attribute_value 1254-1315
-- xml_equals 1317-1329
-- xml_attribute 1331-1366
-- xml_child 1369-1410
-- xml_in_scope 1419-1443
-- xml_prefix 1447-1491
-- xml_prefixes 1495-1509
-- xml_trim 1516-1524
-- xml_hash_text 1528-1545
-- xml_close 1548-1599
-- xml_open 1602-1676
-- xml_end_tag 1679-1708
-- xml_pubid 1715-1720
-- xml_literal 1724-1755
-- xml_doctype 1759-1806
-- xml_marked 1809-1823
-- xml_declared 1826-1849
-- xml_version 1852-1862
-- xml_declaration 1866-1918
-- xml_recode 1921-1942
-- xml_wide 1946-1967
-- xml_named 1969-1978
-- xml_start 1981-2053
-- xml_read 2055-2109
-- xml_decode_in 2112-2154
-- xml_decode 2157-2161
-- cfi_xml_name_ok 2166-2169
+- struct xml_name 93-96
+- struct xml_slot 102-106
+- struct xml_level 110-117
+- struct xml_scan 119-169
+- xml_space 175-178
+- xml_stop 181-183
+- xml_no_char 186-194
+- xml_not_a_char 196-199
+- xml_name_wide 202-219
+- xml_name_length 259-293
+- xml_cut 297-303
+- xml_past 307-331
+- xml_spaces 334-349
+- xml_comment 351-363
+- xml_instruction 366-392
+- xml_fail_name 399-404
+- xml_no_room 406-408
+- xml_same 410-415
+- xml_slot_of 419-442
+- xml_slot_fill 444-449
+- xml_slot_put 451-457
+- xml_names_end 460-462
+- xml_many 464-467
+- xml_indexed 470-475
+- xml_order 479-488
+- xml_ascending 491-503
+- xml_index_room 508-538
+- xml_unsorted 542-556
+- xml_find_many 560-585
+- xml_find 589-603
+- xml_index_name 607-631
+- xml_remember 634-657
+- typedef xml_far 665
+- typedef xml_far 667
+- struct xml_ahead 671-677
+- xml_tag_end 683-709
+- xml_no_element 713-739
+- xml_seek 743-748
+- xml_note_new 752-762
+- xml_look 766-846
+- xml_first_of_list 850-859
+- xml_refused 865-867
+- xml_scalar 869-883
+- xml_settle 887-902
+- xml_run_over 905-913
+- xml_begin 916-939
+- xml_text_add 946-981
+- xml_ref_number 985-1023
+- xml_ref 1027-1083
+- xml_ref_fail 1086-1121
+- xml_text_char 1124-1137
+- xml_references 1141-1167
+- xml_break 1170-1176
+- xml_blank_run 1180-1193
+- xml_content 1196-1243
+- xml_cdata 1246-1273
+- xml_is 1279-1281
+- xml_take_prefixed 1285-1325
+- xml_take_name 1328-1341
+- xml_attribute_value 1345-1406
+- xml_equals 1408-1420
+- xml_attribute 1422-1457
+- xml_child 1460-1501
+- xml_in_scope 1510-1551
+- xml_prefix 1555-1599
+- xml_prefixes 1603-1617
+- xml_trim 1624-1632
+- xml_hash_text 1636-1653
+- xml_close 1656-1707
+- xml_open 1710-1784
+- xml_end_tag 1787-1816
+- xml_pubid 1823-1828
+- xml_literal 1832-1863
+- xml_doctype 1867-1914
+- xml_marked 1917-1931
+- xml_declared 1934-1957
+- xml_version 1960-1970
+- xml_declaration 1974-2026
+- xml_recode 2029-2050
+- xml_wide 2054-2075
+- xml_named 2077-2086
+- xml_start 2089-2161
+- xml_read 2163-2217
+- xml_decode_in 2220-2262
+- xml_decode 2265-2269
+- cfi_xml_name_ok 2274-2277
 `lib/serialize/src/xml_emit.c`
 - xe_blank 46-48
 - xe_trimmed 50-52
