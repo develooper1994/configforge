@@ -81,7 +81,14 @@ To do, in this order:
    Infer, s390x, the build without an OS and MSan with XML too; CI's Infer and MSan now
    see the XML reader. fuzz_xmldiff against the pinned libxml2: 1.76 million inputs, no
    difference without a reason. Not made: EVA, MSVC, and CI.
-4. Then speed where a rival is ahead. XML beside pugixml, which checks less. JSON beside
+4. Then speed where a rival is ahead, on a machine with hardware counters (the cloud's has
+   none) and by docs/Performance.md, "Why a document is slow: the procedure". Not begun, so that
+   it starts with counters: first `json-whitespace` (81% of the time is `space_words`; by 64
+   bytes it was slower, D-309), then `numbers-int`, `numbers-edge` and `array-huge` (`js_scalar_at`).
+   `scripts/bench/counters.py` was run here without counters only (a stand-in for perf gave the
+   counted page): look at its first page with real ones before you trust it. A first lead:
+   counting the lines of a blank run by masks is among the hottest instructions of `space_words`.
+   XML beside pugixml, which checks less. JSON beside
    simdjson: `whitespace`, `strings-utf8`, `records`; beside yyjson,
    `nest-deep` and `table-wide`. Writing real numbers (Dragonbox or xjb tables). Keep a
    change only with 5% in its cell with both compilers and nothing else 1% worse.

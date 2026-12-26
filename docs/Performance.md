@@ -356,6 +356,71 @@ not a scan but text made for each value (`cf_vformat` and
 check of every string; the first is work to remove, not to speed up.
 INI is already fast and its time is its one loop.
 
+### Why a document is slow: the procedure
+
+`profile.py` says where this library's time goes. `scripts/bench/counters.py`
+says why, beside a rival or beside the build before, on one document. Use it for
+every change made for speed, in this order.
+
+1. **The machine.** `python3 scripts/bench/counters.py --check`. Hardware
+   counters: yes, load under 0.5, no battery; the last column says what to do
+   about each. Without counters go on, but a wrong guess of a branch is then
+   valgrind's model of one, and what waits on memory is not seen.
+2. **The programs and the documents**, once:
+
+   ```sh
+   cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DCF_BUILD_BENCH=ON
+   cmake --build build-bench --target cf_bench --parallel
+   mkdir -p build-prof/docs && build-bench/bench/cf_bench --emit-docs build-prof/docs --size 1
+   cmake -DLIBS=$PWD/build-prof/libs -P scripts/bench/fetch.cmake
+   cmake -S bench/compare -B build-cfb -DCF_BENCH_LIBS=$PWD/build-prof/libs \
+       -DCF_BENCH_SYMBOLS=ON
+   cmake --build build-cfb --target cfb_compare --parallel
+   ```
+
+3. **Beside the rival that is ahead.** One document at a time:
+
+   ```sh
+   python3 scripts/bench/counters.py --exe build-cfb/cfb_compare \
+       --lib configforge,simdjson-ondemand,yyjson \
+       --doc build-prof/docs/json-whitespace-1.json --keep build-prof/perf \
+       --out build-prof/why.md
+   ```
+
+4. **Read it by this table**, and write the cause down before any code:
+
+   | What it shows | What it is | What helps |
+   | ------------- | ---------- | ---------- |
+   | more instructions a byte than the rival, the same instructions a cycle | more work | a wider step, one pass for two, a test that is made twice |
+   | wrong guesses with a fifth of the cycles or more | a branch the data decides | a mask or a table for the branch, the common case first |
+   | few instructions a cycle, few wrong guesses, few misses | each step waits for the one before | two independent streams, a shorter chain |
+   | few instructions a cycle, many L1d misses | memory | touch less, in order; smaller records |
+   | the same all over, and still slower | the measurement | step 1 again |
+
+   "Their cycles, about" takes 15 cycles for a wrong guess (`--penalty`).
+5. **The line.** `perf annotate --stdio -i build-prof/perf/<case>.data <function>`.
+6. **The change, and one at a time.** Keep the build before
+   (`cp build-cfb/cfb_compare build-prof/before`). `build-cfb/configforge*` is made
+   when CMake configures: remove it and configure again, or the old library is
+   measured.
+7. **The verdict**, with every document of the format and not only the one the
+   change is for:
+
+   ```sh
+   python3 scripts/bench/counters.py --exe build-prof/before --exe build-cfb/cfb_compare \
+       --no-functions $(printf -- '--doc %s ' build-prof/docs/json-*-1.json)
+   ```
+
+   Ten rounds, the two in turn on one processor. "faster" and "slower" need 1%
+   and nine rounds of ten; "not proven" is no change. The change stays with 5%
+   in its own cell with GCC and with Clang (`-DCMAKE_C_COMPILER=clang
+   -DCMAKE_CXX_COMPILER=clang++`), and nothing "slower".
+8. **What was found goes into the decision**, a change that was left too, with
+   its numbers and the processor's name.
+
+WebAssembly has no counters: `node --cpu-prof` on a program that reads the
+document through the module names its functions, and the time decides.
+
 ### The word-at-a-time backend of lanes (P-2)
 
 `cf_bench lanes` runs each span operation of lanes' word backend against
