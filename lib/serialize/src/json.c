@@ -90,15 +90,8 @@ static cf_bool js_fail(js_scan* s, const char* at, int reason, const char* what)
                            "%s", what);
 }
 
-/* White space and, in JSON5, comments. */
-static cf_bool js_space(js_scan* s) {
-    /* Most often there is nothing to skip: white space and comments begin
-       with a control byte, a space, a slash or a byte past ASCII. */
-    if ((s->t.p < s->t.soft) &&
-        ((unsigned char)(*s->t.p - '!') < (unsigned char)('~' - '!')) &&
-        (*s->t.p != '/')) {
-        return CF_TRUE;
-    }
+/* White space and, in JSON5, comments: where there is any. */
+static CF_NOINLINE cf_bool js_space_more(js_scan* s) {
     /* Or one space or one line feed. */
     if (((s->t.p + 1) < s->t.soft) && ((*s->t.p == ' ') || (*s->t.p == '\n')) &&
         ((unsigned char)(s->t.p[1] - '!') < (unsigned char)('~' - '!')) &&
@@ -114,6 +107,17 @@ static cf_bool js_space(js_scan* s) {
         return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "a comment is not closed");
     }
     return (!cfi_text_failed(&s->t)) ? CF_TRUE : CF_FALSE;
+}
+
+/* Most often there is nothing to skip: white space and comments begin with a
+   control byte, a space, a slash or a byte past ASCII. */
+CF_INLINE cf_bool js_space(js_scan* s) {
+    if ((s->t.p < s->t.soft) &&
+        ((unsigned char)(*s->t.p - '!') < (unsigned char)('~' - '!')) &&
+        (*s->t.p != '/')) {
+        return CF_TRUE;
+    }
+    return js_space_more(s);
 }
 
 /* k bytes onto a string being decoded, or measured with a NULL
@@ -501,6 +505,12 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
 #endif
 }
 
+/* cf_value_int, without the call: once a number. */
+CF_INLINE void js_int(cf_value* v, cf_i64 i) {
+    v->type = CF_TYPE_INT;
+    v->u.i  = i;
+}
+
 /* The digits at *pp, onto *w: how many they are. */
 CF_INLINE size_t js_digits(const char** pp, const char* end, cf_u64* w) {
     const char* p = *pp;
@@ -575,7 +585,7 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
     }
     s->t.p = p;
     if ((is_real == CF_FALSE) && (n <= 18u)) {
-        cf_value_int(v, (neg != CF_FALSE) ? -(cf_i64)w : (cf_i64)w);
+        js_int(v, (neg != CF_FALSE) ? -(cf_i64)w : (cf_i64)w);
         return CF_TRUE;
     }
 #if CF_WITH_REAL
@@ -713,8 +723,29 @@ static cf_bool js5_number(js_scan* s, cf_value* v, cf_bool* textual) {
     return js_number_value(s, start, is_real, v);
 }
 
-static cf_bool js_value(js_scan* s, const char* name, size_t nlen);
-static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen);
+static cf_bool js_object(js_scan* s, const char* name, size_t nlen);
+static cf_bool js_array(js_scan* s, const char* name, size_t nlen);
+static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen);
+
+/* The value at the cursor, which is past the white space before it and before the
+   end. A container goes straight to its own reader: it needs no place and nothing
+   held. '[' and '{' differ in one bit, so any other value asks once. */
+CF_INLINE cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
+    if (((unsigned char)*s->t.p | 0x20u) == (unsigned char)'{') {
+        return (*s->t.p == '{') ? js_object(s, name, nlen) : js_array(s, name, nlen);
+    }
+    return js_scalar_at(s, name, nlen);
+}
+
+CF_INLINE cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
+    if (!js_space(s)) {
+        return CF_FALSE;
+    }
+    if (s->t.p >= s->t.end) {
+        return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
+    }
+    return js_value_at(s, name, nlen);
+}
 
 enum {
     JS_IN_ESC    = 1u,
@@ -855,48 +886,66 @@ CF_INLINE cf_bool js_comma(js_scan* s, char close) {
     return CF_TRUE;
 }
 
+/* What stands before a member or an element. */
+enum { JS_FAILED, JS_MEMBER, JS_CLOSED };
+
 /* Before a member or an element: past white space and the comma that
-   separates them, with *done set where the container closes. JSON5
-   allows a comma before the close. */
-static cf_bool js_between(js_scan* s, cf_bool* first, char close, const char* unclosed,
-                          const char* expected, cf_bool* done) {
-    *done = CF_FALSE;
-    if ((*first == CF_FALSE) && js_comma(s, close)) {
-        return CF_TRUE;
-    }
+   separates them, or the close of the container. JSON5 allows a comma before
+   the close. */
+static CF_NOINLINE int js_between_more(js_scan* s, cf_bool first, char close,
+                                       const char* unclosed, const char* expected) {
     if (!js_space(s)) {
-        return CF_FALSE;
+        return JS_FAILED;
     }
     if (s->t.p >= s->t.end) {
-        return js_fail(s, s->t.p, CF_REASON_TRUNCATED, unclosed);
+        (void)js_fail(s, s->t.p, CF_REASON_TRUNCATED, unclosed);
+        return JS_FAILED;
     }
     if (*s->t.p == close) {
         ++s->t.p;
-        *done = CF_TRUE;
-        return CF_TRUE;
+        return JS_CLOSED;
     }
-    if (!*first) {
+    if (first == CF_FALSE) {
         if (*s->t.p != ',') {
-            return js_fail(s, s->t.p, CF_REASON_SYNTAX, expected);
+            (void)js_fail(s, s->t.p, CF_REASON_SYNTAX, expected);
+            return JS_FAILED;
         }
         ++s->t.p;
         if (!js_space(s)) {
-            return CF_FALSE;
+            return JS_FAILED;
         }
         if (s->t.p >= s->t.end) {
-            return js_fail(s, s->t.p, CF_REASON_TRUNCATED, unclosed);
+            (void)js_fail(s, s->t.p, CF_REASON_TRUNCATED, unclosed);
+            return JS_FAILED;
         }
         if (*s->t.p == close) {
             if (!s->json5) {
-                return js_fail(s, s->t.p, CF_REASON_SYNTAX, "trailing comma");
+                (void)js_fail(s, s->t.p, CF_REASON_SYNTAX, "trailing comma");
+                return JS_FAILED;
             }
             ++s->t.p;
-            *done = CF_TRUE;
-            return CF_TRUE;
+            return JS_CLOSED;
         }
     }
-    *first = CF_FALSE;
-    return CF_TRUE;
+    return JS_MEMBER;
+}
+
+/* The same, where the comma, the close or the first member is at hand. */
+CF_INLINE int js_between(js_scan* s, cf_bool first, char close, const char* unclosed,
+                         const char* expected) {
+    if ((first == CF_FALSE) && js_comma(s, close)) {
+        return JS_MEMBER;
+    }
+    if (s->t.p < s->t.soft) {
+        if (*s->t.p == close) {
+            ++s->t.p;
+            return JS_CLOSED;
+        }
+        if ((first != CF_FALSE) && js_solid(*s->t.p)) {
+            return JS_MEMBER;
+        }
+    }
+    return js_between_more(s, first, close, unclosed, expected);
 }
 
 /* A member name, decoded into s->kbuf. Where the sizing mode lets a key
@@ -975,7 +1024,7 @@ static cf_bool js_kept(js_scan* s, size_t klen) {
 
 static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
-    cf_bool done  = CF_FALSE;
+    int     got;
 
     if (++s->depth > JS_MAX_DEPTH) {
         return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
@@ -987,13 +1036,11 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     for (;;) {
         const char* lies;
         size_t      klen = 0;
-        if (!js_between(s, &first, '}', "object is not closed", "expected ',' or '}'",
-                        &done)) {
-            return CF_FALSE;
-        }
-        if (done != CF_FALSE) {
+        got = js_between(s, first, '}', "object is not closed", "expected ',' or '}'");
+        if (got != JS_MEMBER) {
             break;
         }
+        first = CF_FALSE;
         lies = js_name_lies(s, &klen);
         if (lies == NULL) {
             klen = js_member_name(s);
@@ -1022,6 +1069,9 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
             /* the member is read */
         }
     }
+    if (got == JS_FAILED) {
+        return CF_FALSE;
+    }
     --s->depth;
     return s->out->end(s->out->ctx)
                ? CF_TRUE
@@ -1030,7 +1080,7 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
 
 static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
-    cf_bool done  = CF_FALSE;
+    int     got;
 
     if (++s->depth > JS_MAX_DEPTH) {
         return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
@@ -1040,16 +1090,17 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     }
     ++s->t.p; /* '[' */
     for (;;) {
-        if (!js_between(s, &first, ']', "array is not closed", "expected ',' or ']'",
-                        &done)) {
-            return CF_FALSE;
-        }
-        if (done != CF_FALSE) {
+        got = js_between(s, first, ']', "array is not closed", "expected ',' or ']'");
+        if (got != JS_MEMBER) {
             break;
         }
+        first = CF_FALSE;
         if (!js_value_at(s, NULL, 0)) {
             return CF_FALSE;
         }
+    }
+    if (got == JS_FAILED) {
+        return CF_FALSE;
     }
     --s->depth;
     return s->out->end(s->out->ctx)
@@ -1154,20 +1205,13 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     return js_text_scalar(s, name, nlen, at, start, text, n);
 }
 
-static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
-    return js_space(s) ? js_value_at(s, name, nlen) : CF_FALSE;
-}
-
-/* The value at the cursor, which is past the white space before it. */
-static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
+/* Any other value, or none. */
+static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
     cf_value    v;
     cf_loc      at;
     const char* start;
     cf_bool     textual = CF_FALSE;
 
-    if (s->t.p >= s->t.end) {
-        return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
-    }
     if (cfi_streamed(s->t.w) && !js_hold(s)) {
         return CF_FALSE;
     }
@@ -1175,10 +1219,6 @@ static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
     js_loc(s, start, &at);
 
     switch (*s->t.p) {
-    case '{':
-        return js_object(s, name, nlen);
-    case '[':
-        return js_array(s, name, nlen);
     case '"':
         return js_text(s, name, nlen, &at);
 
@@ -1210,7 +1250,8 @@ static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
         if (s->json5 && (*s->t.p == '\'')) {
             return js_text(s, name, nlen, &at);
         }
-        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
+        v.type = CF_TYPE_NULL; /* an analyzer cannot see that a refusal ends here */
+        v.u.i  = 0;
         if (s->json5 ? !js5_number(s, &v, &textual) : !js_number(s, &v)) {
             return CF_FALSE;
         }
@@ -1225,10 +1266,15 @@ static cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
     if (!textual && ((v.type == CF_TYPE_INT) || (v.type == CF_TYPE_REAL) ||
                      (v.type == CF_TYPE_TEXT))) {
         /* The literal goes with the value, or is it (D-241). */
-        return cf_sink_number(s->out, name, nlen, &v, start, (size_t)(s->t.p - start),
-                              &at)
-                   ? CF_TRUE
-                   : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+        /* A sink with no `number` of its own is called without cf_sink_number
+           between. */
+        if ((s->out->size >= offsetof(cf_doc_sink, number) + sizeof s->out->number) &&
+            (s->out->number != NULL)) {
+            return s->out->number(s->out->ctx, name, nlen, &v, start,
+                                  (size_t)(s->t.p - start), &at)
+                       ? CF_TRUE
+                       : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+        }
     }
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
@@ -1534,16 +1580,19 @@ static cf_bool js_lazy_walk(js_scan* s, cfi_lazy_index* ix, const char* stop) {
         do {
             const cf_bool table = (close[depth] == '}') ? CF_TRUE : CF_FALSE;
 
-            if (!js_between(s, &first, close[depth],
-                            table ? "object is not closed" : "array is not closed",
-                            table ? "expected ',' or '}'" : "expected ',' or ']'",
-                            &done)) {
+            const int got =
+                js_between(s, first, close[depth],
+                           table ? "object is not closed" : "array is not closed",
+                           table ? "expected ',' or '}'" : "expected ',' or ']'");
+
+            if (got == JS_FAILED) {
                 return CF_FALSE;
             }
+            done  = (got == JS_CLOSED) ? CF_TRUE : CF_FALSE;
+            first = CF_FALSE;
             if (done != CF_FALSE) {
                 cfi_lazy_close(ix);
                 --depth;
-                first = CF_FALSE;
             } else if (table && !js_lazy_name(s, ix)) {
                 return CF_FALSE;
             } else {
