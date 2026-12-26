@@ -107,19 +107,17 @@ Parked for the maintainer: the `-m` cards.
 
 ## 3. Claude-Speed: where the speed work stands
 
-`claude/speed-counters` is finished and tested as it is (`15f93f08`). Two trials wait on
-`work/speed-trials`, one commit on top of it; delete that branch when both are settled.
+2.10.0 is closed for speed work. `claude/speed-counters` goes on for the next release: when
+2.10.0 is out, merge `dev` and go on there. Both trials are settled: the simple lines of TOML
+are in (`96a59687`), the way of its own for JSON numbers is left, with its numbers in D-307.
 
-- **JSON numbers** (`js_number_at` in `json.c`): the same answers on 1.1 million random
-  documents, clang-tidy clean. `table-wide` 8% fewer instructions with Clang, 2% with GCC;
-  Clang `array-huge` +5% and `numbers-edge` +3.5%, nothing else proven. To do: measure
-  against `15f93f08` on a quiet machine, `many-tiny` with GCC too (4.6% slower, not proven),
-  then keep it or record it in D-307.
-- **TOML's simple lines** (`toml_pairs` in `toml.c`): it compiles, clang-tidy is clean;
-  not measured and not compared with the old reader yet. It needs a test of its own.
+The computer was in use when these were chosen, so they were chosen by instructions. On a
+quiet one, measure the time of `96a59687`: TOML's `table-wide` guesses wrong 14 times a
+KB and not 9, with 43% fewer instructions.
 
-After them, in this order: JSON with Clang, which is behind yyjson on `table-wide` (16%),
-`numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied while it is scanned; YAML by
-the counters; one count of XML `strings-utf8` with Clang beside pugixml; AVX2 at run time
-as a question with numbers in issue 151, since it changes D-309. Every way of a scan has to
-pass `unit.test_text_vector`.
+Next, in this order: YAML's plain entries handed over in one step (`table-wide` spends 63%
+of its instructions between the parser and the sink); JSON with Clang, which is behind
+yyjson on `table-wide` (16%), `numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied
+while it is scanned; one count of XML `strings-utf8` with Clang beside pugixml; AVX2 at run
+time as a question with numbers in issue 151, since it changes D-309. Every way of a scan
+has to pass `unit.test_text_vector`.
