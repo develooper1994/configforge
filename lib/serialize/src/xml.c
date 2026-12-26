@@ -87,8 +87,10 @@ typedef struct xml_name {
 typedef struct xml_slot {
     cf_u32 entry;
     cf_u32 owner; /* the level's number; 0 is free */
-    cf_u32 depth;
+    cf_u32 mark;  /* the level's depth, and above XML_DEPTH_BITS the name's hash */
 } xml_slot;
+
+#define XML_DEPTH_BITS 0xFFFFu
 
 typedef struct xml_level {
     cf_u32   at; /* the element's name */
@@ -340,33 +342,45 @@ static cf_bool xml_same(const xml_scan* s, const xml_name* e, const char* name,
                : CF_FALSE;
 }
 
-/* The slot that has the name at the level, or the free one where it would go. */
+/* The slot that has the name at the level, or the free one where it would go, and in
+   `mark` what a slot of the name has. A name is compared only where the hash is its. */
 static xml_slot* xml_slot_of(const xml_scan* s, const char* name, size_t n,
-                             cf_u32 depth) {
+                             cf_u32 depth, cf_u32* mark) {
     const cf_u32 owner = s->level[depth].owner;
-    size_t       i     = cf_text_hash(s->seed, name, n) & (s->capindex - 1u);
+    const size_t hash  = cf_text_hash(s->seed, name, n);
+    const cf_u32 want  = ((cf_u32)hash & ~(cf_u32)XML_DEPTH_BITS) | depth;
+    size_t       i     = hash & (s->capindex - 1u);
 
+    *mark = want;
     for (;;) {
-        xml_slot* x = &s->index[i];
+        xml_slot*    x  = &s->index[i];
+        const cf_u32 at = x->mark & (cf_u32)XML_DEPTH_BITS;
 
-        if ((x->owner == 0u) || (x->depth > s->depth) ||
-            (s->level[x->depth].owner != x->owner)) {
+        if ((x->owner == 0u) || (at > s->depth) || (s->level[at].owner != x->owner)) {
             return x;
         }
-        if ((x->owner == owner) && xml_same(s, &s->names[x->entry], name, n)) {
+        if ((x->owner == owner) && (x->mark == want) &&
+            xml_same(s, &s->names[x->entry], name, n)) {
             return x;
         }
         i = (i + 1u) & (s->capindex - 1u);
     }
 }
 
-static void xml_slot_put(xml_scan* s, cf_u32 entry, cf_u32 depth) {
-    const xml_name* e = &s->names[entry];
-    xml_slot*       x = xml_slot_of(s, &s->c.base[e->at], (size_t)(e->n >> 1), depth);
-
+static void xml_slot_fill(xml_scan* s, xml_slot* x, cf_u32 entry, cf_u32 depth,
+                          cf_u32 mark) {
     x->entry = entry;
     x->owner = s->level[depth].owner;
-    x->depth = depth;
+    x->mark  = mark;
+}
+
+static void xml_slot_put(xml_scan* s, cf_u32 entry, cf_u32 depth) {
+    const xml_name* e    = &s->names[entry];
+    cf_u32          mark = 0u;
+    xml_slot*       x    = xml_slot_of(s, &s->c.base[e->at], (size_t)(e->n >> 1), depth,
+                                       &mark);
+
+    xml_slot_fill(s, x, entry, depth, mark);
 }
 
 /* Where the names of the level at `depth` end. */
@@ -414,14 +428,21 @@ static cf_bool xml_index_room(xml_scan* s) {
     return CF_TRUE;
 }
 
-/* A name at the level that is open last, or XML_NONE. */
-static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n) {
+/* A name at the level that is open last, or XML_NONE. Where the index was asked and
+   has it not, `gap` is the slot where it goes and `mark` what goes in it. */
+static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n, xml_slot** gap,
+                       cf_u32* mark) {
     size_t i = s->level[s->depth].first;
 
+    *gap = NULL;
     if ((s->capindex != 0u) && xml_many(s, s->depth)) {
-        const xml_slot* x = xml_slot_of(s, name, n, s->depth);
+        xml_slot* x = xml_slot_of(s, name, n, s->depth, mark);
 
-        return (x->owner == s->level[s->depth].owner) ? x->entry : XML_NONE;
+        if (x->owner == s->level[s->depth].owner) {
+            return x->entry;
+        }
+        *gap = x;
+        return XML_NONE;
     }
     for (; i < s->nnames; ++i) {
         if (xml_same(s, &s->names[i], name, n) != CF_FALSE) {
@@ -431,7 +452,9 @@ static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n) {
     return XML_NONE;
 }
 
-static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr) {
+/* The name that xml_find has not found is one of the level's, at `gap` if it has one. */
+static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
+                            xml_slot* gap, cf_u32 mark) {
     const size_t used = s->nnames * sizeof(xml_name);
     char*        room = (char*)(void*)s->names;
     size_t       many;
@@ -460,6 +483,8 @@ static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr) {
             for (i = s->level[s->depth].first; i < s->nnames; ++i) {
                 xml_slot_put(s, (cf_u32)i, s->depth);
             }
+        } else if (gap != NULL) {
+            xml_slot_fill(s, gap, (cf_u32)(s->nnames - 1u), s->depth, mark);
         } else {
             xml_slot_put(s, (cf_u32)(s->nnames - 1u), s->depth);
         }
@@ -1064,10 +1089,12 @@ static cf_bool xml_equals(xml_scan* s) {
 }
 
 static cf_bool xml_attribute(xml_scan* s) {
-    cf_u32      at  = 0u;
-    size_t      n   = 0u;
-    const char* p   = NULL;
-    size_t      len = 0u;
+    cf_u32      at   = 0u;
+    size_t      n    = 0u;
+    const char* p    = NULL;
+    size_t      len  = 0u;
+    xml_slot*   gap  = NULL;
+    cf_u32      mark = 0u;
     cfi_spot    w;
 
     cfi_cur_here(&s->c, &w);
@@ -1080,11 +1107,11 @@ static cf_bool xml_attribute(xml_scan* s) {
             return CF_FALSE;
         }
     }
-    if (xml_find(s, &s->c.base[at], n) != XML_NONE) {
+    if (xml_find(s, &s->c.base[at], n, &gap, &mark) != XML_NONE) {
         return xml_fail_name(s, &w, CF_REASON_DUPLICATE_KEY, "an attribute twice", at,
                              n);
     }
-    return (xml_remember(s, at, n, CF_TRUE) && xml_equals(s) &&
+    return (xml_remember(s, at, n, CF_TRUE, gap, mark) && xml_equals(s) &&
             xml_attribute_value(s, &p, &len) &&
             xml_scalar(s, &s->at, at, n, CF_TRUE, p, len))
                ? CF_TRUE
@@ -1096,6 +1123,8 @@ static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
                          cf_bool* member) {
     xml_level* const  l    = &s->level[s->depth];
     const char* const name = &s->c.base[at];
+    xml_slot*         gap  = NULL;
+    cf_u32            mark = 0u;
     cf_u32            found;
 
     l->is |= (unsigned)XML_IS_KIDS;
@@ -1113,7 +1142,7 @@ static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
         return xml_settle(s, l, CF_TRUE);
     }
     *member = CF_FALSE;
-    found   = xml_find(s, name, n);
+    found   = xml_find(s, name, n, &gap, &mark);
     if (found != XML_NONE) {
         return ((s->names[found].n & 1u) != 0u)
                    ? xml_fail_name(s, w, CF_REASON_STRUCTURE,
@@ -1126,7 +1155,7 @@ static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
                                    at, n);
     }
     if (!xml_settle(s, l, CF_FALSE) || !xml_run_over(s, l) ||
-        !xml_remember(s, at, n, CF_FALSE)) {
+        !xml_remember(s, at, n, CF_FALSE, gap, mark)) {
         return CF_FALSE;
     }
     l->prev = (cf_u32)(s->nnames - 1u);
