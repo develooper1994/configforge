@@ -126,6 +126,18 @@ AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. 
 Claude-Platform's processor has it. None of these gains, `96a59687` and later, is in
 `CHANGELOG.md`: they go under the version after 2.10.0 when `dev` has its heading.
 
-Next, in this order: JSON with Clang, which was behind yyjson on `table-wide` (16%),
-`numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied while it is scanned; one count
-of XML `strings-utf8` with Clang beside pugixml.
+JSON's rows of whole numbers have a loop of their own (`js_members`), and JSON's hot functions
+are aligned: both in D-307. Aligning the hot functions of the other readers is not tried.
+
+Next, in this order (the maintainer: against simdjson first, then what helped is shared):
+
+1. JSON with Clang: `numbers-edge`, 12% behind simdjson and 15% behind yyjson, and `mixed`, 5%
+   behind simdjson; `whitespace` of JSON, at half of simdjson's speed.
+2. What helped, in TOML, YAML and XML too; the aligned functions as well.
+3. The binary formats: CBOR, MessagePack, BSON, UBJSON, Smile, Ion and the others. Their
+   counters have not been looked at yet.
+4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
+   beside pugixml.
+
+MSVC can be called from WSL (`cmd.exe`, `vcvars64.bat`): the single file and the tests of the
+scans pass with 19.44 and 19.52. AVX2 for MSVC, left in D-309, can be tried there now.
