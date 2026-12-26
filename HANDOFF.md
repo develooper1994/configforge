@@ -107,6 +107,11 @@ To do, in this order:
 
 Parked for the maintainer: the `-m` cards.
 
+Before a full CI is started, run here what only it runs: the presets `ubsan-strict` and
+`analyze` (cppcheck 2.19), `embedded-cbor` and `embedded-json`, and the build without
+parts of the job `profiles (default)`. On 2026-12-26 they were red in eight jobs after
+the push's own CI had been green.
+
 ## 3. Claude-Speed: where the speed work stands
 
 `claude/speed-counters` is finished and tested as it is (`15f93f08`). Two trials wait on

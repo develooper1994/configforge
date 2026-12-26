@@ -249,7 +249,7 @@ size_t cf_text_utf8_valid(const char* p, size_t n) {
     size_t k = 1u;
 
     while ((i < n) && (k != 0u)) {
-        size_t blocks = 0u;
+        size_t blocks;
 
 #ifdef VECTOR_BYTES
         if (i >= UTF8_BEHIND) {
@@ -257,12 +257,14 @@ size_t cf_text_utf8_valid(const char* p, size_t n) {
         } else if ((n - i) >= UTF8_STEP) {
             blocks = utf8_length((const unsigned char*)&p[i], n - i);
         } else {
-            /* too short for a step */
+            blocks = 0u; /* too short for a step */
         }
-#endif
         if (blocks == 0u) {
             blocks = utf8_blocks(&p[i], n - i);
         }
+#else
+        blocks = utf8_blocks(&p[i], n - i);
+#endif
         i += blocks;
         if (blocks == 0u) {
             k = utf8_length((const unsigned char*)&p[i], n - i);

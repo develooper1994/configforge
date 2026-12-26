@@ -234,7 +234,7 @@ int main(void) {
 #else
 
 int main(void) {
-    return 0;
+    return cf_test_done();
 }
 
 #endif

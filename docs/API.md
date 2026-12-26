@@ -8649,7 +8649,7 @@ CF_API size_t cf_text_utf8_encode(cf_u32 cp, char out[4]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L278).
+Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L280).
 
 Writes cp into out[0..3] and returns 1 to 4; the caller has refused
 surrogates and values above 0x10FFFF.
@@ -8923,7 +8923,7 @@ CF_NODISCARD CF_API const cf_regex* cf_regex_compile(cf_arena* ar, const char* p
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_regex_compile` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L654).
+Implementation: [`cf_regex_compile` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L653).
 
 `pattern` compiled into `ar`; NULL with `err` set: CF_E_DEFINITION with the
 column of what is refused, CF_E_MEMORY, or CF_E_CAPABILITY in a build
@@ -8935,7 +8935,7 @@ CF_NODISCARD CF_API int cf_regex_match(const cf_regex* r, const char* text, size
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_regex_match` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L797).
+Implementation: [`cf_regex_match` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L796).
 
 ## cf_value.h
 

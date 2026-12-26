@@ -1902,8 +1902,7 @@ static cf_bool emit_values(const cf_keyspace* ks, const cf_doc_sink* out, size_t
 static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
                           size_t hi, size_t plen, int depth, const emit_ctx* f,
                           cf_error* err) {
-    size_t i;
-    int    pass;
+    int pass;
 
     /* Leaves first. */
     if (!emit_values(ks, out, lo, hi, plen, f, CF_TRUE, err) ||
@@ -1915,7 +1914,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     /* Then the containers, each a contiguous run because the keys are
        sorted: the arrays in one pass, then the tables. */
     for (pass = 0; pass < 2; ++pass) {
-        i = lo;
+        size_t i = lo;
+
         while (i < hi) {
             const cf_entry* e = cf_ks_at(ks, i);
             cf_bool         leaf;

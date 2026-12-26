@@ -467,6 +467,7 @@ static void test_defined_a_few(void) {
     check(got[1] < (3u * got[0]), "twice as many need about twice the room");
 }
 
+#if CF_WITH_MEMBERS
 /* A contract that is applied again gives a list's tables no second default. */
 static void test_applied_twice(cf_arena* ar) {
     cf_defset       ds;
@@ -494,6 +495,7 @@ static void test_applied_twice(cf_arena* ar) {
     check(e != NULL && e->selected != NULL && e->selected->value.u.i == 23,
           "the port is the file's");
 }
+#endif
 
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);

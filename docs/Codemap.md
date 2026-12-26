@@ -4000,13 +4000,13 @@
 `lib/serialize/src/properties.c`
 - struct prop_scan 48-53
 - prop_fail 55-58
-- prop_eol 61-73
-- prop_next_line 76-79
-- prop_element 98-182
-- prop_line_ends 187-211
-- prop_document 214-308
-- prop_decode 310-317
-- prop_decode_stream 321-337
+- prop_eol 61-72
+- prop_next_line 75-78
+- prop_element 97-181
+- prop_line_ends 186-210
+- prop_document 213-307
+- prop_decode 309-316
+- prop_decode_stream 320-336
 `lib/serialize/src/properties_edit.c`
 - struct pe_line 26-34
 - pe_blank 36-38
@@ -4414,66 +4414,66 @@
 - toml_unlist 894-908
 - toml_find 912-932
 - toml_step 936-944
-- toml_room 949-1007
-- toml_new 1011-1038
-- toml_add 1043-1053
-- toml_order 1057-1064
-- toml_key_find 1067-1093
-- toml_key_add 1096-1124
-- toml_track_init 1129-1158
-- toml_define_key 1163-1218
-- toml_define_header 1226-1326
-- toml_number_put 1330-1338
-- toml_digits 1345-1365
-- toml_fixed 1376-1382
-- toml_time 1386-1414
-- toml_datetime 1422-1479
-- toml_number_part 1483-1491
-- toml_radix_int 1495-1543
-- toml_long_real 1548-1578
-- toml_number_ends 1582-1587
-- toml_short_real 1592-1627
-- toml_short_number 1634-1660
-- toml_number 1662-1805
-- toml_key_ends 1825-1868
-- toml_string_ends 1881-1930
-- toml_word_ends 1934-1952
-- toml_hold 1955-1968
-- toml_keyval 1972-2018
-- toml_numeric 2021-2023
-- toml_comma 2028-2053
-- toml_numbers 2059-2095
-- toml_array 2100-2171
-- toml_inline_table 2176-2235
-- toml_lies 2241-2251
-- toml_emit_text 2253-2260
-- toml_value 2262-2370
-- toml_line_first 2397-2406
-- cfi_toml_has_tables 2410-2426
-- toml_plan_room 2429-2463
-- toml_plan_append 2467-2480
-- toml_plan_add 2488-2529
-- toml_plan_init 2532-2551
-- toml_plan_order 2555-2600
-- toml_track_reset 2603-2612
-- toml_remember_closed 2627-2665
-- toml_closed_prefix 2668-2695
-- toml_close_to 2697-2727
-- toml_push 2729-2770
-- toml_header 2772-2868
-- toml_next_line 2872-2883
-- toml_lines 2886-2914
-- toml_read 2918-2960
-- toml_dry_open 2963-2968
-- toml_dry_scalar 2970-2979
-- toml_dry_end 2981-2984
-- toml_plan 2992-3023
-- toml_document 3026-3067
-- toml_decode_scan 3069-3075
-- toml_decode_stream 3079-3094
-- cfi_toml_decode_ordered 3100-3106
-- cfi_toml_decode_include 3111-3123
-- toml_decode 3125-3127
+- toml_room 949-1008
+- toml_new 1012-1039
+- toml_add 1044-1054
+- toml_order 1058-1065
+- toml_key_find 1068-1094
+- toml_key_add 1097-1125
+- toml_track_init 1130-1159
+- toml_define_key 1164-1219
+- toml_define_header 1227-1327
+- toml_number_put 1331-1339
+- toml_digits 1346-1366
+- toml_fixed 1377-1383
+- toml_time 1387-1415
+- toml_datetime 1423-1480
+- toml_number_part 1484-1492
+- toml_radix_int 1496-1544
+- toml_long_real 1549-1579
+- toml_number_ends 1583-1588
+- toml_short_real 1593-1628
+- toml_short_number 1635-1661
+- toml_number 1663-1806
+- toml_key_ends 1826-1869
+- toml_string_ends 1882-1931
+- toml_word_ends 1935-1953
+- toml_hold 1956-1969
+- toml_keyval 1973-2019
+- toml_numeric 2022-2024
+- toml_comma 2029-2054
+- toml_numbers 2060-2096
+- toml_array 2101-2172
+- toml_inline_table 2177-2236
+- toml_lies 2242-2252
+- toml_emit_text 2254-2261
+- toml_value 2263-2371
+- toml_line_first 2398-2407
+- cfi_toml_has_tables 2411-2427
+- toml_plan_room 2430-2464
+- toml_plan_append 2468-2481
+- toml_plan_add 2489-2530
+- toml_plan_init 2533-2552
+- toml_plan_order 2556-2601
+- toml_track_reset 2604-2613
+- toml_remember_closed 2628-2666
+- toml_closed_prefix 2669-2696
+- toml_close_to 2698-2728
+- toml_push 2730-2771
+- toml_header 2773-2869
+- toml_next_line 2873-2884
+- toml_lines 2887-2915
+- toml_read 2919-2961
+- toml_dry_open 2964-2969
+- toml_dry_scalar 2971-2980
+- toml_dry_end 2982-2985
+- toml_plan 2993-3024
+- toml_document 3027-3068
+- toml_decode_scan 3070-3076
+- toml_decode_stream 3080-3095
+- cfi_toml_decode_ordered 3101-3107
+- cfi_toml_decode_include 3112-3124
+- toml_decode 3126-3128
 `lib/serialize/src/toml_edit.c`
 - te_at 34-39
 - te_line_end 41-46
@@ -4673,66 +4673,66 @@
 - xml_order 508-517
 - xml_ascending 520-532
 - xml_index_room 537-567
-- xml_unsorted 571-585
-- xml_find_many 589-614
-- xml_find 618-632
-- xml_index_name 636-660
-- xml_names_room 663-674
-- xml_remember 677-692
-- typedef xml_far 700
+- xml_unsorted 571-586
+- xml_find_many 590-615
+- xml_find 619-633
+- xml_index_name 637-662
+- xml_names_room 665-676
+- xml_remember 679-694
 - typedef xml_far 702
-- struct xml_ahead 706-712
-- xml_tag_end 718-747
-- xml_no_element 751-777
-- xml_seek 781-786
-- xml_note_new 790-800
-- xml_look 804-883
-- xml_first_of_list 887-896
-- xml_refused 902-904
-- xml_scalar 906-920
-- xml_settle 924-939
-- xml_run_over 942-950
-- xml_begin 953-976
-- xml_text_add 983-1018
-- xml_ref_number 1022-1060
-- xml_ref 1064-1120
-- xml_ref_fail 1123-1158
-- xml_text_char 1161-1174
-- xml_references 1178-1204
-- xml_break 1207-1213
-- xml_blank_run 1217-1230
-- xml_content 1233-1288
-- xml_cdata 1291-1318
-- xml_is 1324-1326
-- xml_take_prefixed 1330-1370
-- xml_take_name 1373-1386
-- xml_attribute_value 1390-1451
-- xml_equals 1453-1465
-- xml_attribute 1467-1502
-- xml_child 1505-1548
-- xml_in_scope 1557-1598
-- xml_prefix 1602-1646
-- xml_prefixes 1650-1664
-- xml_trim 1671-1679
-- xml_hash_text 1683-1700
-- xml_close 1703-1754
-- xml_open 1757-1831
-- xml_end_tag 1834-1863
-- xml_pubid 1870-1875
-- xml_literal 1879-1910
-- xml_doctype 1914-1961
-- xml_marked 1964-1978
-- xml_declared 1981-2004
-- xml_version 2007-2017
-- xml_declaration 2021-2073
-- xml_recode 2076-2097
-- xml_wide 2101-2122
-- xml_named 2124-2133
-- xml_start 2136-2208
-- xml_read 2210-2264
-- xml_decode_in 2267-2309
-- xml_decode 2312-2316
-- cfi_xml_name_ok 2321-2324
+- typedef xml_far 704
+- struct xml_ahead 708-714
+- xml_tag_end 720-749
+- xml_no_element 753-779
+- xml_seek 783-788
+- xml_note_new 792-802
+- xml_look 806-885
+- xml_first_of_list 889-898
+- xml_refused 904-906
+- xml_scalar 908-922
+- xml_settle 926-941
+- xml_run_over 944-952
+- xml_begin 955-978
+- xml_text_add 985-1020
+- xml_ref_number 1024-1056
+- xml_ref 1060-1116
+- xml_ref_fail 1119-1153
+- xml_text_char 1156-1169
+- xml_references 1173-1199
+- xml_break 1202-1208
+- xml_blank_run 1212-1225
+- xml_content 1228-1283
+- xml_cdata 1286-1313
+- xml_is 1319-1321
+- xml_take_prefixed 1325-1365
+- xml_take_name 1368-1381
+- xml_attribute_value 1385-1446
+- xml_equals 1448-1460
+- xml_attribute 1462-1497
+- xml_child 1500-1543
+- xml_in_scope 1552-1593
+- xml_prefix 1597-1641
+- xml_prefixes 1645-1659
+- xml_trim 1666-1674
+- xml_hash_text 1678-1695
+- xml_close 1698-1749
+- xml_open 1752-1826
+- xml_end_tag 1829-1858
+- xml_pubid 1865-1870
+- xml_literal 1874-1905
+- xml_doctype 1909-1956
+- xml_marked 1959-1973
+- xml_declared 1976-1999
+- xml_version 2002-2012
+- xml_declaration 2016-2068
+- xml_recode 2071-2092
+- xml_wide 2096-2117
+- xml_named 2119-2128
+- xml_start 2131-2205
+- xml_read 2207-2261
+- xml_decode_in 2264-2306
+- xml_decode 2309-2313
+- cfi_xml_name_ok 2318-2321
 `lib/serialize/src/xml_emit.c`
 - xe_blank 46-48
 - xe_trimmed 50-52
@@ -5025,42 +5025,42 @@
 - cf_text_ref_unescape 37-49
 - cf_text_ref_widen 51-70
 `lib/text/src/regex.c`
-- enum rx_op 35-44
-- struct rx_inst 46-50
-- struct rx_range 52-55
-- struct cf_regex 57-61
-- struct rx_build 77-91
-- struct rx_group 94-99
-- struct rx_item 102-107
-- rx_refuse 109-115
-- rx_room 118-140
-- rx_emit 142-149
-- rx_range_add 151-171
-- rx_set_add 174-189
-- rx_set_emit 192-201
-- rx_is 203-205
-- rx_next 208-219
-- rx_hex 222-237
-- rx_unicode 240-268
-- rx_named 270-274
-- rx_escape 277-358
-- rx_read 361-372
-- rx_class 375-415
-- rx_repeat 419-456
-- rx_number 460-474
-- rx_quantifier 477-513
-- rx_alternative 517-533
-- rx_close 536-545
-- rx_open 548-564
-- rx_parse 566-652
-- cf_regex_compile 654-686
-- struct rx_run 693-703
-- rx_step 706-714
-- rx_follow 718-776
-- rx_takes 778-795
-- cf_regex_match 797-849
-- cf_regex_compile 853-859
-- cf_regex_match 861-869
+- enum rx_op 34-43
+- struct rx_inst 45-49
+- struct rx_range 51-54
+- struct cf_regex 56-60
+- struct rx_build 76-90
+- struct rx_group 93-98
+- struct rx_item 101-106
+- rx_refuse 108-114
+- rx_room 117-139
+- rx_emit 141-148
+- rx_range_add 150-170
+- rx_set_add 173-188
+- rx_set_emit 191-200
+- rx_is 202-204
+- rx_next 207-218
+- rx_hex 221-236
+- rx_unicode 239-267
+- rx_named 269-273
+- rx_escape 276-357
+- rx_read 360-371
+- rx_class 374-414
+- rx_repeat 418-455
+- rx_number 459-473
+- rx_quantifier 476-512
+- rx_alternative 516-532
+- rx_close 535-544
+- rx_open 547-563
+- rx_parse 565-651
+- cf_regex_compile 653-685
+- struct rx_run 692-702
+- rx_step 705-713
+- rx_follow 717-775
+- rx_takes 777-794
+- cf_regex_match 796-848
+- cf_regex_compile 852-858
+- cf_regex_match 860-868
 `lib/text/src/space.c`
 - cf_text_break 13-32
 - cf_text_eol 34-39
@@ -5085,8 +5085,8 @@
 - utf8_blocks 154-181
 - utf8_wrong 194-206
 - utf8_steps 211-244
-- cf_text_utf8_valid 247-276
-- cf_text_utf8_encode 278-299
+- cf_text_utf8_valid 247-278
+- cf_text_utf8_encode 280-301
 `lib/text/src/vector_internal.h`
 - typedef vector 38
 - vector_load 40-44

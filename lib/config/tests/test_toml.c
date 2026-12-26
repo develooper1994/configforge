@@ -1036,8 +1036,6 @@ static void test_table_scan_boundaries(void) {
     }
 }
 
-#endif /* CF_WITH_TOML */
-
 /* A header tries the nodes that the last one went through, and an array of tables is
    looked for at the beginning of a line alone. */
 static void test_header_paths(void) {
@@ -1085,6 +1083,8 @@ static void test_header_paths(void) {
         cf_config_free(cfg);
     }
 }
+
+#endif /* CF_WITH_TOML */
 
 int main(void) {
 #if CF_WITH_TOML

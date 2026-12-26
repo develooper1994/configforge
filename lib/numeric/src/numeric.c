@@ -727,8 +727,8 @@ static cf_bool gen_digits_product(double v, cf_digits* out) {
     a    = ((r.hi - (tens * (cf_u64)10)) << 60) | (r.lo >> 4);
     b    = ((cf_u64)10 * one) - a;
     half = w.hi >> (5 - h);
-    if ((q != 0) && ((((a - half) + (cf_u64)3) <= (cf_u64)6) ||
-                     (((b - half) + (cf_u64)3) <= (cf_u64)6))) {
+    if ((q != 0) && ((((a > half) ? (a - half) : (half - a)) <= (cf_u64)3) ||
+                     (((b > half) ? (b - half) : (half - b)) <= (cf_u64)3))) {
         return CF_FALSE;
     }
     if ((a + odd) <= half) {
@@ -739,7 +739,7 @@ static cf_bool gen_digits_product(double v, cf_digits* out) {
         const cf_u64 middle = (cf_u64)1 << 63;
 
         if (((q < 0) || (q >= F64_POW_STEP)) &&
-            (((r.lo - middle) + (cf_u64)4) <= (cf_u64)8)) {
+            (((r.lo > middle) ? (r.lo - middle) : (middle - r.lo)) <= (cf_u64)4)) {
             return CF_FALSE;
         }
         gen_digits_whole(r.hi +

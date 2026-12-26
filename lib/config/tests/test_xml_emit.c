@@ -83,8 +83,8 @@ static cf_bool record_array(void* ctx, const char* name, size_t n) {
 
 static cf_bool record_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                              cf_bool textual, const cf_loc* at) {
-    record* r = (record*)ctx;
-    char    tmp[CF_VALUE_TEXT_MAX];
+    record* r                      = (record*)ctx;
+    char    tmp[CF_VALUE_TEXT_MAX] = "";
 
     (void)textual;
     (void)at;
