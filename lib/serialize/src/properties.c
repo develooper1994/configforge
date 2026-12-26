@@ -61,13 +61,12 @@ static cf_bool prop_fail(prop_scan* s, int reason, const char* what) {
 static const char* prop_eol(const prop_scan* s) {
     const char* const p  = s->t.p;
     const char*       to = s->t.end;
-    const char*       q;
 
     if (p < to) {
-        q  = (const char*)memchr(p, '\n', (size_t)(to - p));
-        to = (q != NULL) ? q : to;
-        q  = (const char*)memchr(p, '\r', (size_t)(to - p));
-        to = (q != NULL) ? q : to;
+        const char* q = (const char*)memchr(p, '\n', (size_t)(to - p));
+        to            = (q != NULL) ? q : to;
+        q             = (const char*)memchr(p, '\r', (size_t)(to - p));
+        to            = (q != NULL) ? q : to;
     }
     return to;
 }

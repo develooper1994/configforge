@@ -570,12 +570,13 @@ static cf_bool xml_index_room(xml_scan* s) {
    index. */
 static void xml_unsorted(xml_scan* s) {
     const size_t was = s->capindex;
-    size_t       i;
 
     s->level[s->depth].is &= ~(unsigned)XML_IS_SORTED;
     if (!xml_index_room(s)) {
         s->capindex = 0u;
     } else if (was == s->capindex) {
+        size_t i;
+
         for (i = s->level[s->depth].first; i < s->nnames; ++i) {
             xml_slot_put(s, (cf_u32)i, s->depth);
         }
@@ -636,7 +637,6 @@ static cf_u32 xml_find(xml_scan* s, const char* name, size_t n, xml_slot** gap,
 static CF_NOINLINE void xml_index_name(xml_scan* s, size_t many, xml_slot* gap,
                                        cf_u32 mark) {
     const size_t was = s->capindex;
-    size_t       i;
 
     if ((many == (XML_FEW + 1u)) && xml_ascending(s)) {
         s->level[s->depth].is |= (unsigned)XML_IS_SORTED;
@@ -649,6 +649,8 @@ static CF_NOINLINE void xml_index_name(xml_scan* s, size_t many, xml_slot* gap,
     } else if (was != s->capindex) {
         /* made with this name in it */
     } else if (many == (XML_FEW + 1u)) {
+        size_t i;
+
         for (i = s->level[s->depth].first; i < s->nnames; ++i) {
             xml_slot_put(s, (cf_u32)i, s->depth);
         }
@@ -1026,27 +1028,21 @@ static const char* xml_ref_number(const char* p, const char* end, cf_u32* cp) {
     if ((p < end) && (*p == 'x')) {
         digits = ++p;
         while (p < end) {
-            unsigned d = (unsigned)(unsigned char)*p - (unsigned)'0';
+            const int d = cf_text_hex_value((int)(unsigned char)*p);
 
-            if (d > 9u) {
-                d = ((unsigned)(unsigned char)*p | 0x20u) - (unsigned)'a';
-                if (d > 5u) {
-                    break;
-                }
-                d += 10u;
+            if (d < 0) {
+                break;
             }
-            v = (v > 0x10FFFFu) ? v : ((v * 16u) + d);
+            v = (v > 0x10FFFFu) ? v : ((v * 16u) + (cf_u32)d);
             ++p;
         }
     } else {
         digits = p;
         while (p < end) {
-            const unsigned d = (unsigned)(unsigned char)*p - (unsigned)'0';
-
-            if (d > 9u) {
+            if (!cf_is_digit((unsigned char)*p)) {
                 break;
             }
-            v = (v > 0x10FFFFu) ? v : ((v * 10u) + d);
+            v = (v > 0x10FFFFu) ? v : ((v * 10u) + (cf_u32)(*p - '0'));
             ++p;
         }
     }
@@ -1133,10 +1129,9 @@ static cf_bool xml_ref_fail(xml_scan* s) {
             ++p;
         }
         while ((p < end) && (*p != ';')) {
-            const unsigned char c = (unsigned char)*p;
+            const int d = cf_text_hex_value((int)(unsigned char)*p);
 
-            if (!cf_is_digit(c) &&
-                ((base == 10u) || (((c | 0x20u) - (unsigned)'a') > 5u))) {
+            if ((d < 0) || (d >= (int)base)) {
                 return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
                                     "a character reference that is no number");
             }
@@ -2180,11 +2175,13 @@ static cf_bool xml_start(xml_scan* s, const cf_blob* in, const cf_doc_sink* out,
     size_t   good;
     cf_bool  ascii = CF_FALSE;
 
-    cfi_cur_open(&s->c, in, out, "<xml>", err);
-    if (in->n > (size_t)XML_INPUT_MAX) {
-        return cf_text_fail_at(err, CF_E_SOURCE, s->c.file, 1u, 0u, 0u,
-                               CF_REASON_BUDGET, "%s", "too large for this XML reader");
+    if (in->n > (size_t)XML_INPUT_MAX) { /* before a pointer to its end is made */
+        (void)cf_text_fail_at(err, CF_E_SOURCE, (in->name != NULL) ? in->name : "<xml>",
+                              1u, 0u, 0u, CF_REASON_BUDGET, "%s",
+                              "too large for this XML reader");
+        return CF_FALSE;
     }
+    cfi_cur_open(&s->c, in, out, "<xml>", err);
     if (in->n != 0u) {
         wide = xml_wide(in, &mark);
     }

@@ -96,9 +96,9 @@ static void track_breaks(void) {
 /* Runs longer than the scan's blocks: the end, the line and where it starts are those
    of a byte at a time, wherever the run stops and the breaks are. */
 static void long_runs(void) {
-    static const size_t  every[] = {1, 3, 17, 63, 64, 65, 200, 1000};
-    const cf_text_syntax sy      = {CF_BLANK_SPTAB, CF_NL_LF, 0};
-    char                 doc[330];
+    static const size_t  every[]  = {1, 3, 17, 63, 64, 65, 200, 1000};
+    const cf_text_syntax sy       = {CF_BLANK_SPTAB, CF_NL_LF, 0};
+    char                 doc[330] = "";
     size_t               e, n;
 
     for (e = 0; e < COUNT(every); ++e) {

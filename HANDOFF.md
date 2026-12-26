@@ -14,8 +14,21 @@ unreleased version are about is not explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
 
-The cards of 2.11.0 and 2.12.0 (SQL both ways, a page's settings) are written and read
-cold: docs/plan/Q-sql.md. They open when 2.10.0 is out.
+**Dated 2026-12-26.** `499be7f6` was green in the full CI (run 51990715075). What is left:
+PR 376 to `dev`, the release PR from `dev` to `main`, the tag `v2.10.0` on its merge
+commit (Claude-Speed), then the recipes (docs/Maintaining.md), bench.yml from `main`,
+`page.py` and `hard.py`.
+
+**The order from here** (the maintainer, 2026-12-26, in place of the earlier word to stop after
+2.10.0): every planned feature first, then speed, the weakest cells first. The cards, in order:
+Q-7 (CSV and TSV), Q-1, Q-6 in 2.11.0; Q-2, Q-3, Q-4, Q-5 in 2.12.0; P-20 (speed) after them;
+P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
+`claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
+Claude-Speed's work (`work/speed-binary`) is the first step of P-20.
+
+**How the sessions tell each other things**: by a comment on the open pull request, since that wakes
+the cloud session and issue 151 does not. A session that starts writes there that it is there,
+which branch it has and what it takes, before it takes anything.
 
 Done, each with tests:
 
@@ -69,8 +82,10 @@ To do, in this order:
    the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built, and a key may be
    `p:port` or `#text` (D-310, the maintainer's yes of 2026-12-26); the writer declares
    prefixes (D-311). D-309 (vectors) is built; the next free decision is D-312.
-2. bench/compare's numbers with the new XML reader: run bench.yml by hand
-   (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
+2. **Closed for speed work on 2026-12-26 at `15f93f08`**: what Claude-Speed does after it is
+   for the next release. bench.yml publishes from `main` only, so its numbers
+   (`-f sizes=1,16 -f publish=true`), `scripts/bench/page.py` and `scripts/bench/hard.py`
+   come right after the release, not before it.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
    parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. The
    strict UBSan build is quiet but for `unit.test_wrapper_cxx20`, which is the C++
@@ -104,6 +119,11 @@ To do, in this order:
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
 Parked for the maintainer: the `-m` cards.
+
+Before a full CI is started, run here what only it runs: the presets `ubsan-strict` and
+`analyze` (cppcheck 2.19), `embedded-cbor`, `embedded-json`, `full`, `server` and `misra`, and the build without
+parts of the job `profiles (default)`. On 2026-12-26 they were red in eight jobs after
+the push's own CI had been green.
 
 ## 3. Claude-Speed: where the speed work stands
 

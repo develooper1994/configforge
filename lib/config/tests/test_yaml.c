@@ -392,6 +392,8 @@ static void test_fuzz_finds(void) {
     refused("a: 1\n\xef\xbb\xbf"
             "b: 2\n",
             "a byte order mark may stand only before", "a BOM at a key's start");
+    refused(" a: 1\n\xef\xbb\xbf b: 2\n", "a byte order mark may stand only before",
+            "a BOM at a line's start, left of its mapping");
     refused("a: x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
             "a BOM inside a plain value");
     refused("a: |\n  x\xef\xbb\xbfy\n", "a byte order mark may stand only before",

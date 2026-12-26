@@ -5,8 +5,9 @@
  * The root is `config`. A table is an element, a value an element with text,
  * an array its name repeated. "#text", the first value of its table, is the
  * element's text, and the other values of that table are its attributes: an
- * attribute is put where the start tag ends, in the output, and nothing is
- * kept of a value. A declaration, "xmlns" or "xmlns:p", is an attribute in
+ * attribute goes where the start tag ends, in the output, and nothing is
+ * kept of a value; behind a text they are written after it and change places with it
+ * once, at the table's end. A declaration, "xmlns" or "xmlns:p", is an attribute in
  * every table and comes before its other members, so a name's prefix is
  * looked for among those that are written (D-311).
  *
@@ -250,6 +251,62 @@ static void xe_insert(xml_enc* e, const char* name, size_t n, const char* p, siz
     e->mark += k;
 }
 
+static void xe_turn(char* p, size_t n) {
+    size_t i;
+
+    for (i = 0; i < n / 2u; ++i) {
+        const char c = p[i];
+
+        p[i]          = p[n - 1u - i];
+        p[n - 1u - i] = c;
+    }
+}
+
+/* The attributes behind the text, if any, put at the mark and the text behind them:
+   each turned about, and then both together. */
+static void xe_settle(xml_enc* e) {
+    if (e->tail != 0u) {
+        const size_t text = e->tail - e->mark;
+        const size_t more = e->out->len - e->tail;
+
+        if (e->out->buf != NULL && e->out->cap > 0) {
+            char* const p = e->out->buf + e->mark;
+
+            xe_turn(p, text);
+            xe_turn(p + text, more);
+            xe_turn(p, text + more);
+        }
+        e->mark += more;
+        e->tail = 0u;
+    }
+}
+
+/* An attribute of the last table. Behind a text it is only written, or each would move
+   all of it; where the room ends each is put in its place, for the buffer to hold the
+   beginning of the document. */
+static void xe_add(xml_enc* e, const char* name, size_t n, const char* p, size_t len,
+                   cf_bool refs) {
+    cf_sink* const out = e->out;
+    cf_sink        size;
+
+    if ((e->is[e->frames - 1u] & XE_TEXT) == 0u) {
+        xe_insert(e, name, n, p, len, refs);
+        return;
+    }
+    cf_sink_init(&size, NULL, 0);
+    xe_attribute(&size, name, n, p, len, refs);
+    if (out->buf == NULL || out->cap == 0u ||
+        (out->len < out->cap && size.len < out->cap - out->len)) {
+        if (e->tail == 0u) {
+            e->tail = out->len;
+        }
+        xe_attribute(out, name, n, p, len, refs);
+    } else {
+        xe_settle(e);
+        xe_insert(e, name, n, p, len, refs);
+    }
+}
+
 /* A new line at the indentation of an element with `level` above it. */
 static void xe_line(xml_enc* e, unsigned level) {
     if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
@@ -279,9 +336,8 @@ static void xe_push(xml_enc* e, const char* name, size_t n, unsigned is) {
 
 /* Whether there is room for a name of `n` bytes, or prefix, below the open ones. */
 static cf_bool xe_room(const xml_enc* e, size_t n) {
-    return (n < (size_t)CF_KEY_MAX - e->plen && n <= (size_t)e->low - e->plen)
-               ? CF_TRUE
-               : CF_FALSE;
+    return (n < (size_t)CF_KEY_MAX - e->plen && n <= e->low - e->plen) ? CF_TRUE
+                                                                       : CF_FALSE;
 }
 
 /* A declaration of the last table, whose start tag is the last thing written but for
@@ -305,7 +361,7 @@ static cf_bool xe_declare(xml_enc* e, const char* name, size_t n, const char* p,
             if (k > 255u || !xe_room(e, k + XE_HEAD)) {
                 return CF_FALSE;
             }
-            e->low              = (cf_u16)(e->low - (k + XE_HEAD));
+            e->low -= k + XE_HEAD;
             e->path[e->low]     = (char)(unsigned char)(e->frames >> 8);
             e->path[e->low + 1] = (char)(unsigned char)(e->frames & 0xFFu);
             e->path[e->low + 2] = (char)(unsigned char)k;
@@ -315,7 +371,7 @@ static cf_bool xe_declare(xml_enc* e, const char* name, size_t n, const char* p,
     if ((*is & (XE_TEXT | XE_ATTR)) == 0u) {
         e->mark = e->out->len - 1u;
     }
-    xe_insert(e, name, n, p, len, refs);
+    xe_add(e, name, n, p, len, refs);
     *is |= XE_ATTR;
     return CF_TRUE;
 }
@@ -432,7 +488,7 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
             if (!xe_known(e, name, n)) {
                 return CF_FALSE;
             }
-            xe_insert(e, name, n, p, len, refs);
+            xe_add(e, name, n, p, len, refs);
             e->is[top] |= XE_ATTR;
             return CF_TRUE;
         }
@@ -468,8 +524,8 @@ static cf_bool xe_end(void* ctx) {
     if (e->frames == 0u || !xe_settled(e)) {
         return CF_FALSE;
     }
-    while (((size_t)e->low + XE_HEAD) <= sizeof e->path && xe_owner(e) == e->frames) {
-        e->low = (cf_u16)(e->low + (unsigned char)e->path[e->low + 2] + XE_HEAD);
+    while ((e->low + XE_HEAD) <= sizeof e->path && xe_owner(e) == e->frames) {
+        e->low += (size_t)(unsigned char)e->path[e->low + 2] + XE_HEAD;
     }
     top  = --e->frames;
     is   = e->is[top];
@@ -487,6 +543,7 @@ static cf_bool xe_end(void* ctx) {
         n    = 6u;
     }
     if ((is & XE_TEXT) != 0u) {
+        xe_settle(e);
         /* Without an attribute the reader gives the text as the value. */
         if ((is & XE_ATTR) == 0u) {
             return CF_FALSE;
@@ -517,7 +574,7 @@ cf_bool cfi_xml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     }
     memset(e, 0, sizeof *e);
     e->out = out;
-    e->low = (cf_u16)sizeof e->path;
+    e->low = sizeof e->path;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = xe_table;

@@ -26,7 +26,9 @@ typedef struct xml_enc {
     size_t          plen;
     /* In a table whose text is written: where in the output its next
        attribute goes. */
-    size_t        mark;
+    size_t mark;
+    /* Where the attributes begin that are still behind that text, 0 for none. */
+    size_t        tail;
     unsigned      frames; /* open tables and arrays */
     unsigned      level;  /* open elements */
     unsigned char is[XE_FRAMES];
@@ -35,7 +37,7 @@ typedef struct xml_enc {
     cf_u16 from[XE_FRAMES];
     /* The names from the front, and from the end down the prefixes declared by the
        open elements, the last first: the declaring frame, the length and the prefix. */
-    cf_u16 low; /* where those begin */
+    size_t low; /* where those begin */
     char   path[CF_KEY_MAX + XE_PREFIXES];
 } xml_enc;
 

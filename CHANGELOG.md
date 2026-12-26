@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.10.0 — unreleased
+## 2.10.0 — 2026-12-26
 
 ### Added
 
@@ -20,9 +20,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML is read by the library itself, 1.2 to 4 times as fast as expat; `CF_WITH_XML` is on by default and needs no other library (D-306)
 - XML is read faster: long runs of blanks five times or more, references about twice, an element of many names and deep nesting by a quarter or more (D-306)
 - A sink without `reserve_work` gets no XML document whose open elements have more than 32 names (D-306)
-- JSON is read faster: numbers, escapes, white space and text past ASCII (D-307)
+- JSON is read faster: numbers, escapes, white space, short names and strings, and text past ASCII (D-307)
 - Text is scanned sixteen bytes at a time on x86-64 (SSE2), AArch64 (NEON) and WebAssembly (simd128, on in the toolchain file, `CF_WASM_SIMD=OFF` for a runtime without it), by every reader: long strings and text past ASCII two to four times as fast in JSON and XML, white space in JSON 1.8 times; `CF_NO_SIMD` leaves it out (D-309)
-- TOML is read faster: whole numbers, arrays and deep `[headers]` about twice as fast (D-307)
+- TOML is read faster: whole numbers, arrays and deep `[headers]` about twice as fast, and a table of many keys by a further three quarters (D-307)
+- A real of 16 or 17 digits is written ten times as fast with GCC and seven with Clang, with the same text; JSON full of such numbers four times (D-25, D-307)
 - Reals are read faster, with one reader of digits for JSON and TOML: twice as fast in TOML, a quarter faster in JSON (D-307)
 - Strings with escapes are read faster: four times or more in TOML, twice in YAML, and by two fifths in JSON (D-307)
 - YAML is read faster: lists of short values three to four times, mappings of short entries about twice (D-307)
@@ -33,6 +34,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - TOML: a dotted key may add to a table that a header only passed through, `[a.b.c]` and then `b.d = 1` under `[a]`; it was refused
+- YAML read from a stream: a quoted value or a block scalar with one very long line took time by the square of its length
 - `configforge query`: a node path whose index is past 64 bits is refused; it wrapped round, and named another element
 
 ## 2.9.0 — 2026-12-26

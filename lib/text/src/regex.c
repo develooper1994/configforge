@@ -11,7 +11,6 @@
  */
 
 #include "configforge/cf_text.h"
-#include "configforge/cf_numeric.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -19,6 +18,8 @@
 #include <stddef.h>
 
 #if CF_WITH_PATTERN
+
+#include "configforge/cf_numeric.h"
 
 #include <string.h>
 

@@ -102,7 +102,8 @@ CF_API cf_loc cf_dom_at(const cf_dom_node* n);
    tables where a header would take them (TOML: at the top; INI: in every
    table), and TOML gets the tables of one name
    as one and refuses a value or an array whose name came before; for "xml" a
-   table's "#text" goes first and its "xmlns" and "xmlns:p" next. `out`
+   table's "#text" goes first and its "xmlns" and "xmlns:p" next, and a name
+   given twice is refused, for its reader would have a list. `out`
    counts what would have been written past its
    room, as cf_sink does, so a call with no room measures. CF_FALSE with
    `err` set when `c` does not write (CF_E_CAPABILITY) or its encoder

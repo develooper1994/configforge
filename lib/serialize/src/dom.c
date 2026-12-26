@@ -586,6 +586,16 @@ static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     return n;
 }
 
+/* Whether n's name came before it in its table and the format would make something else
+   of the two: TOML takes tables of one name as one, and XML's reader a list of any. */
+static cf_bool dom_twice(const cf_dom_node* n, dom_form form) {
+    return (((form == DOM_TOML) && n->extra) ||
+            ((form == DOM_XML) &&
+             (n->extra || ((n->kind == CF_DOM_TABLE) && (n->u.table.head != NULL)))))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The tree in the order the format asks, the document's where it asks for
    none: a node, then its members, then its end; then the next node, or the
    parents' ends until one has a next. NULL, or the node that was refused. */
@@ -596,7 +606,7 @@ static const cf_dom_node* dom_walk(cf_doc_sink* s, const cf_dom_node* root,
     for (;;) {
         const cf_dom_node* m = NULL;
 
-        if (((form == DOM_TOML) && n->extra) || !dom_put(s, n)) {
+        if (dom_twice(n, form) || !dom_put(s, n)) {
             return n;
         }
         if (n->kind != CF_DOM_SCALAR) {
@@ -665,9 +675,13 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         /* every other case needs nothing */
     }
     bad = dom_walk(&sink, dom->root, form);
-    if ((bad != NULL) && (form == DOM_TOML) && bad->extra) {
+    if ((bad != NULL) && dom_twice(bad, form)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
-                           "'%S' is given twice in one table, and TOML has a name once",
+                           (form == DOM_XML)
+                               ? "'%S' is given twice in one table, and XML would have "
+                                 "a list of it"
+                               : "'%S' is given twice in one table, and TOML has a "
+                                 "name once",
                            bad->name, bad->nlen);
         cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
         return CF_FALSE;

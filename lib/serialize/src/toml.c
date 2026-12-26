@@ -950,7 +950,6 @@ static CF_NOINLINE cf_bool toml_room(toml_scan* s, size_t text) {
     if ((s->nnodes + 1u) > s->cnodes) {
         size_t     c  = s->cnodes * 2u;
         size_t     nb = c * 2u;
-        size_t     i;
         toml_node* nodes;
         cf_u32*    buckets;
         if ((c > ((cf_u32)-1 / 4u)) || (nb > ((size_t)-1 / sizeof *buckets))) {
@@ -963,6 +962,8 @@ static CF_NOINLINE cf_bool toml_room(toml_scan* s, size_t text) {
         }
         (void)memcpy(nodes, s->nodes, s->nnodes * sizeof *nodes);
         if (s->stale == CF_FALSE) {
+            size_t i;
+
             (void)memset(buckets, 0, nb * sizeof *buckets);
             for (i = 1; i < s->nnodes;
                  ++i) { /* in their order, which is that of memory */
@@ -1065,12 +1066,12 @@ static int toml_order(const toml_scan* s, const char* p, size_t n, cf_u32 i) {
 
 /* toml_find for a key of the table that lines are read into. */
 CF_IN_PLACE cf_u32 toml_key_find(toml_scan* s, const char* p, size_t n) {
-    cf_u32 i;
-
     if (s->many == TOML_HASHED) {
         return toml_find(s, s->body, 0, p, n, 0);
     }
     if (s->many <= TOML_FEW) {
+        cf_u32 i;
+
         for (i = s->nodes[s->body].count; i != 0u; i = s->nodes[i].chain) {
             const toml_node* const x = &s->nodes[i];
 
@@ -1642,7 +1643,7 @@ CF_IN_PLACE cf_bool toml_short_number(toml_scan* s, cf_value* v, size_t* digits)
     cf_i64            i    = 0;
 
     /* From one digit to DIGITS_U64. */
-    if ((at < end) && ((n - 1u) < DIGITS_U64) && ((n == 1u) || (*from != '0'))) {
+    if ((at < end) && (n != 0u) && (n <= DIGITS_U64) && ((n == 1u) || (*from != '0'))) {
         if (toml_number_ends(*at) && digits_i64(n, w, neg, &i)) {
             cf_value_int(v, i);
             s->t.p = at;
