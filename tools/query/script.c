@@ -322,8 +322,9 @@ static cf_bool w_allowed(w_guard* g, int action, const char* a, const char* b) {
     case SQLITE_REINDEX:
     case SQLITE_TRANSACTION:
     case SQLITE_INSERT:
-    case SQLITE_SELECT:
         return CF_TRUE;
+    case SQLITE_SELECT: /* no CREATE TABLE ... AS SELECT, which reads another */
+        return g->makes ? CF_FALSE : CF_TRUE;
     case SQLITE_READ:
         return g->makes || w_is(a, "sqlite_master") || w_is(a, "sqlite_sequence");
     case SQLITE_UPDATE:

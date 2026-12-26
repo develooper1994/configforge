@@ -6678,17 +6678,17 @@
 - w_catalog 247-297
 - struct w_guard 304-307
 - w_is 309-311
-- w_allowed 316-340
-- w_authorize 342-353
-- w_line 356-366
-- w_script 368-421
-- w_file 424-460
-- w_source 466-492
-- w_entries 496-551
-- w_database 554-580
-- w_run 582-589
-- w_open 591-629
-- w_close 631-634
+- w_allowed 316-341
+- w_authorize 343-354
+- w_line 357-367
+- w_script 369-422
+- w_file 425-461
+- w_source 467-493
+- w_entries 497-552
+- w_database 555-581
+- w_run 583-590
+- w_open 592-630
+- w_close 632-635
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40

@@ -147,6 +147,8 @@ script(2 "row 1, column 'dept': it names no row, and would be lost"
 script(2 "table 'c': its list has the name of something"
        "CREATE TABLE p(id INTEGER PRIMARY KEY, c); CREATE TABLE c(p REFERENCES p);
 INSERT INTO p VALUES (1, 1); INSERT INTO c VALUES (1);" --nest c.p)
+script(2 "not allowed" "${two}CREATE TABLE c AS SELECT x FROM a;")
+script(2 "not allowed" "CREATE TABLE c AS SELECT 1 AS x;")
 script(2 "column 'x': text that is not UTF-8"
        "${two}INSERT INTO a VALUES (char(0) || CAST(x'c3' AS TEXT));")
 string(ASCII 195 half)
