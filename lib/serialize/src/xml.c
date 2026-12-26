@@ -1753,6 +1753,31 @@ static cf_bool xml_close(xml_scan* s, const cfi_spot* w) {
     return CF_TRUE;
 }
 
+/* The end of an element that is a text of one piece and nothing more, `>80</port>` from
+   the cursor on: its text is *text and *len, and the cursor is behind its end tag.
+   CF_FALSE, and the cursor where it was, for any other. */
+CF_IN_PLACE cf_bool xml_leaf(xml_scan* s, const char* name, size_t n, const char** text,
+                             size_t* len) {
+    const char* const end = s->c.end;
+    const char* const p   = &s->c.p[1];
+    const char*       q;
+
+    /* Most often it is a line's end or a tag that begins here, and no text. */
+    if ((p >= end) || ((unsigned char)*p <= (unsigned char)' ') || (*p == '<') ||
+        (p[-1] != '>') || s->prefixed || (n >= (size_t)CF_KEY_MAX)) {
+        return CF_FALSE;
+    }
+    q = xml_stop(p, end, ']');
+    if (((size_t)(end - q) < (n + 3u)) || (q[0] != '<') || (q[1] != '/') ||
+        (q[n + 2u] != '>') || xml_space(q[-1]) || !xml_alike(&q[2], name, n)) {
+        return CF_FALSE;
+    }
+    *text  = p;
+    *len   = (size_t)(q - p);
+    s->c.p = &q[n + 3u];
+    return CF_TRUE;
+}
+
 /* The start tag at the cursor, and the element's end when it is empty. */
 static cf_bool xml_open(xml_scan* s) {
     cf_u32     at     = 0u;
@@ -1772,6 +1797,18 @@ static cf_bool xml_open(xml_scan* s) {
     if (s->depth > 0u) {
         if (!xml_child(s, &w, at, n, &member)) {
             return CF_FALSE;
+        }
+        if (xml_leaf(s, &s->c.base[at], n, &s->text, &s->ntext)) {
+            s->at = w;
+            ++s->opened;
+            if (member) {
+                return xml_scalar(s, &w, at, n, CF_FALSE, s->text, s->ntext);
+            }
+            s->waits     = CF_TRUE;
+            s->wait_at   = at;
+            s->wait_n    = (cf_u32)n;
+            s->wait_spot = w;
+            return CF_TRUE;
         }
     } else if ((s->dtd_n != 0u) && (s->c.p < s->c.end) &&
                ((n != (size_t)s->dtd_n) ||
