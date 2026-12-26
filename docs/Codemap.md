@@ -4918,12 +4918,12 @@
 - yp_none_here 1868-1871
 - yp_tab_before 1874-1883
 - yp_block_node 1885-1985
-- yp_directive 1992-2069
-- yp_init 2071-2077
-- yp_documents 2080-2160
-- cf_yaml_parse 2162-2176
-- cfi_yaml_parse_window 2178-2200
-- typedef cf_yamlparse_empty 2205
+- yp_directive 1992-2080
+- yp_init 2082-2088
+- yp_documents 2091-2171
+- cf_yaml_parse 2173-2187
+- cfi_yaml_parse_window 2189-2211
+- typedef cf_yamlparse_empty 2216
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

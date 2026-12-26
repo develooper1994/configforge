@@ -2019,6 +2019,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         }
     } else if ((nlen == 3u) && (memcmp(name, "TAG", 3) == 0)) {
         yp_tagdef d;
+        size_t    k;
         int       i;
         d.h = y->p;
         while ((y->p < y->end) && !yp_blankz((unsigned char)*y->p)) {
@@ -2037,6 +2038,16 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
         d.pn = (size_t)(y->p - d.pre);
         if (d.pn == 0u) {
             return yp_fail(y, CF_REASON_SYNTAX, "the TAG directive names a prefix");
+        }
+        /* an escape in it is one whether a tag uses the prefix or not (ns-uri-char) */
+        for (k = 0; k < d.pn; ++k) {
+            if ((d.pre[k] == '%') &&
+                (((d.pn - k) < 3u) ||
+                 (cf_text_hex_value((unsigned char)d.pre[k + 1u]) < 0) ||
+                 (cf_text_hex_value((unsigned char)d.pre[k + 2u]) < 0))) {
+                return yp_fail(y, CF_REASON_ESCAPE,
+                               "an escape in a tag is two hexadecimal digits");
+            }
         }
         for (i = 0; i < y->ntags; ++i) {
             if ((y->tags[i].hn == d.hn) && (memcmp(y->tags[i].h, d.h, d.hn) == 0)) {
