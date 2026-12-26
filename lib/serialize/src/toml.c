@@ -675,8 +675,8 @@ static cf_bool toml_key_grow(toml_scan* s, toml_dkey* k, size_t used) {
    is left where it stands for toml_key_segment, whose words say what is wrong. */
 static size_t toml_key_bare(toml_scan* s, const toml_dkey* k, size_t used) {
     const char* const p    = s->t.p;
-    char* const       dst  = &k->buf[used];
     const size_t      left = (size_t)(s->t.end - p);
+    char* const       dst  = &k->buf[used];
     size_t            most = k->cap - used;
     size_t            n    = 0;
 
@@ -691,10 +691,11 @@ static size_t toml_key_bare(toml_scan* s, const toml_dkey* k, size_t used) {
         ++n;
     }
     if ((n == most) || ((unsigned char)p[n] >= 0x80u)) {
-        return 0;
+        n = 0;
+    } else {
+        dst[n] = '\0';
+        s->t.p = &p[n];
     }
-    dst[n] = '\0';
-    s->t.p += n;
     return n;
 }
 
@@ -799,6 +800,15 @@ static cf_u32 toml_hash(cf_u32 seed, cf_u32 parent, cf_u8 elem, const char* p, s
                         : (cf_u32)cf_text_hash(from, p, n);
 }
 
+/* Whether the node is the child of `parent` named p[0..n). */
+static cf_bool toml_named(const toml_scan* s, const toml_node* x, cf_u32 parent,
+                          const char* p, size_t n) {
+    return ((x->parent == parent) && (x->elem == 0u) && ((size_t)x->len == n) &&
+            (memcmp(s->pool + x->name, p, n) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The child of `parent` named p[0..n), or element `index` of it; 0 when
    there is none. */
 static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p,
@@ -807,10 +817,9 @@ static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const cha
         s->buckets[toml_hash(s->seed, parent, elem, p, n, index) & (s->nbuckets - 1u)];
     while (i != 0u) {
         const toml_node* x = &s->nodes[i];
-        if ((x->parent == parent) && (x->elem == elem) &&
-            (elem
-                 ? (x->name == index)
-                 : (((size_t)x->len == n) && (memcmp(s->pool + x->name, p, n) == 0)))) {
+        if ((elem != 0u)
+                ? ((x->parent == parent) && (x->elem == elem) && (x->name == index))
+                : (toml_named(s, x, parent, p, n) != CF_FALSE)) {
             return i;
         }
         i = x->chain;
@@ -821,12 +830,10 @@ static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const cha
 /* The same for segment `i` of a header, which most often is the last header's too: that
    node is tried first, and is the one when its parent and its name are. */
 static cf_u32 toml_step(toml_scan* s, cf_u32 parent, const toml_dkey* k, int i) {
-    const char* const      p = TOML_SEG(k, i);
-    const size_t           n = k->len[i];
-    const toml_node* const x = &s->nodes[s->path[i]];
+    const char* const p = TOML_SEG(k, i);
+    const size_t      n = k->len[i];
 
-    if ((s->path[i] == 0u) || (x->parent != parent) || (x->elem != 0u) ||
-        ((size_t)x->len != n) || (memcmp(s->pool + x->name, p, n) != 0)) {
+    if ((s->path[i] == 0u) || !toml_named(s, &s->nodes[s->path[i]], parent, p, n)) {
         s->path[i] = toml_find(s, parent, 0, p, n, 0);
     }
     return s->path[i];
@@ -1991,11 +1998,13 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
 /* Whether nothing but blanks is before `at` on its line, which begins behind a line's
    end, the document's start or its mark (a byte past ASCII, which no value ends with
    but in a comment or a text). */
-static cf_bool toml_line_first(const char* p, const char* at) {
-    while ((at != p) && ((at[-1] == ' ') || (at[-1] == '\t'))) {
-        --at;
+static cf_bool toml_line_first(const char* p, size_t at) {
+    size_t i = at;
+
+    while ((i != 0u) && ((p[i - 1u] == ' ') || (p[i - 1u] == '\t'))) {
+        --i;
     }
-    return ((at == p) || (at[-1] == '\n') || ((unsigned char)at[-1] >= 0x80u))
+    return ((i == 0u) || (p[i - 1u] == '\n') || ((unsigned char)p[i - 1u] >= 0x80u))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -2014,7 +2023,7 @@ cf_bool cfi_toml_has_tables(const char* p, size_t n) {
             q = end;
         } else {
             ++q;
-            found = (*q == '[') ? toml_line_first(p, &q[-1]) : CF_FALSE;
+            found = (*q == '[') ? toml_line_first(p, (size_t)(q - p) - 1u) : CF_FALSE;
         }
     }
     return found;
