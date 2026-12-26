@@ -361,10 +361,10 @@ static void test_format_refusals(void) {
           "a format this build lacks is refused");
     has(err.message, ABSENT_OPTION, "naming the option to turn on");
 #endif
-#if CF_WITH_XML
-    /* XML is read only (D-23): writing it is refused, and says so. */
-    check(cf_emit(c, "xml", CF_EMIT_ALL, 0, buf, sizeof buf, &err) == 0,
-          "XML is not written");
+#if CF_WITH_PROPERTIES
+    /* .properties is read only: writing it is refused, and says so. */
+    check(cf_emit(c, "properties", CF_EMIT_ALL, 0, buf, sizeof buf, &err) == 0,
+          ".properties is not written");
     has(err.message, "can be read but not written", "and the reason is given");
 #endif
 

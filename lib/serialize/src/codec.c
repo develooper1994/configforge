@@ -442,7 +442,7 @@ typedef struct cf_format_info {
     size_t      max_depth; /* and deepest nesting below the document */
 } cf_format_info;
 
-#define NO_LIMIT ((size_t)-1)
+#define NO_LIMIT ((size_t) - 1)
 /* A reader allows the document and CF_MAX_DEPTH - 1 levels inside it. */
 #define DEPTH_MAX ((size_t)CF_MAX_DEPTH - 1u)
 

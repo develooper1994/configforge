@@ -209,8 +209,7 @@ static void test_bytes(void) {
            "  <z>1</z>\n"
            "</config>\n",
            CF_TRUE, "an array is its name repeated");
-    writes("{\"a\":\"1 < 2 & 3 > 0\\r.\\n\\t\\\"'\",\"b\":\"]]>\",\"c\":\"${x}\"}",
-           0u,
+    writes("{\"a\":\"1 < 2 & 3 > 0\\r.\\n\\t\\\"'\",\"b\":\"]]>\",\"c\":\"${x}\"}", 0u,
            "<config>\n"
            "  <a>1 &lt; 2 &amp; 3 &gt; 0&#13;.\n\t\"'</a>\n"
            "  <b>]]&gt;</b>\n"

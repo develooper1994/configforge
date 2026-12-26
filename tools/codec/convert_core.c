@@ -771,7 +771,7 @@ static cf_bool cv_is_text(const cv_node* n) {
    came. A node left out is not walked. */
 static void cv_emit_members(cv_out* o, cv_node* n) {
     static const cv_nkind order[3] = {CVN_VALUE, CVN_ARRAY, CVN_TABLE};
-    const cv_node*        text = NULL;
+    const cv_node*        text     = NULL;
     cv_node*              c;
     unsigned              pass;
 
