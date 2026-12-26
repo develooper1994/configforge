@@ -862,12 +862,8 @@ CF_INLINE cf_bool js_comma(js_scan* s, char close) {
 /* Before a member or an element: past white space and the comma that
    separates them, with *done set where the container closes. JSON5
    allows a comma before the close. */
-static cf_bool js_between(js_scan* s, cf_bool* first, char close, const char* unclosed,
+static CF_NOINLINE cf_bool js_between_more(js_scan* s, cf_bool* first, char close, const char* unclosed,
                           const char* expected, cf_bool* done) {
-    *done = CF_FALSE;
-    if ((*first == CF_FALSE) && js_comma(s, close)) {
-        return CF_TRUE;
-    }
     if (!js_space(s)) {
         return CF_FALSE;
     }
@@ -901,6 +897,28 @@ static cf_bool js_between(js_scan* s, cf_bool* first, char close, const char* un
     }
     *first = CF_FALSE;
     return CF_TRUE;
+}
+
+/* The same, where the comma, the close or the first member is at hand. */
+CF_INLINE cf_bool js_between(js_scan* s, cf_bool* first, char close,
+                             const char* unclosed, const char* expected,
+                             cf_bool* done) {
+    *done = CF_FALSE;
+    if ((*first == CF_FALSE) && js_comma(s, close)) {
+        return CF_TRUE;
+    }
+    if (s->t.p < s->t.soft) {
+        if (*s->t.p == close) {
+            ++s->t.p;
+            *done = CF_TRUE;
+            return CF_TRUE;
+        }
+        if ((*first != CF_FALSE) && js_solid(*s->t.p)) {
+            *first = CF_FALSE;
+            return CF_TRUE;
+        }
+    }
+    return js_between_more(s, first, close, unclosed, expected, done);
 }
 
 /* A member name, decoded into s->kbuf. Where the sizing mode lets a key
