@@ -1638,6 +1638,18 @@ class Encoding(unittest.TestCase):
         with patched, raised:
             cf.Builder().file("f", rank.USER_FILE, self.path, encoding="windows-1254")
 
+    def test_a_library_of_an_earlier_version_names_what_it_has_not(self):
+        b = cf.Builder()
+        for name, call in {
+            "cf_builder_profiles": lambda: b.profiles("dev"),
+            "cf_builder_search_up": lambda: b.search_up("f", ["a.json"]),
+            "cf_builder_decoder": lambda: b.decoder("d", str),
+            "cf_builder_file_by": lambda: b.file_by("k", "a-*.json"),
+        }.items():
+            old = mock.patch("configforge._native.lib", object())
+            with old, self.assertRaisesRegex(RuntimeError, name):
+                call()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

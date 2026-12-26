@@ -1145,8 +1145,9 @@ static double field_take_real(const field_out* o, const cf_field* f, const char*
         return v;
     }
     (void)memcpy(&x, from, sizeof x);
-    return ((cf_try_real(o->c, key, &has) == CF_OK) && !(x < (float)has) &&
-            !(x > (float)has))
+    /* Asked so that a NaN is not what is there. */
+    return ((cf_try_real(o->c, key, &has) == CF_OK) && (x >= (float)has) &&
+            (x <= (float)has))
                ? has
                : field_widen(x);
 }
@@ -1196,7 +1197,7 @@ static cf_bool field_give(const field_out* o, const cf_field* f, const char* key
 
 /* How many elements the struct's count says, set as the list's length; a map has
    none. A count of 0 does not tell a list that may be null and is from an empty one:
-   where there is none, it stays so. */
+   where there is none, it stays so, and what the edit gave it before goes. */
 static cf_bool field_give_count(const field_out* o, const char* key, const void* from,
                                 size_t size, size_t holds, cf_bool map,
                                 cf_bool nullable, size_t* n) {
@@ -1214,7 +1215,7 @@ static cf_bool field_give_count(const field_out* o, const char* key, const void*
         return field_key_long(key, o->err);
     }
     return ((v == 0u) && (nullable != CF_FALSE) && !cf_has(o->c, at))
-               ? field_set(o, at, cf_edit_unset(o->e, at)) /* the element is there */
+               ? field_set(o, key, cf_edit_unset(o->e, key)) /* the element is there */
                : field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
 }
 
@@ -1387,6 +1388,7 @@ cf_bool cf_fields_edit(cf_edit* e, const char* under, const cf_field* fields,
                        size_t count, size_t each, const void* in, cf_error* err) {
     const size_t from = cf_edit_count(e);
     cf_error     why  = CF_ERROR_INIT;
+    cf_bool      done;
     field_out    o;
 
     if (e == NULL) {
@@ -1407,8 +1409,9 @@ cf_bool cf_fields_edit(cf_edit* e, const char* under, const cf_field* fields,
     } else {
         (void)cf_error_set(&why, CF_E_MEMORY, NULL, NULL, "no room for the change");
     }
+    done = cfi_edit_refuse(e, &why);
     cf_error_copy(err, &why);
-    return cfi_edit_refuse(e, &why);
+    return done;
 }
 
 cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields,

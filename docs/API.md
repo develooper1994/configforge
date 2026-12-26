@@ -3486,7 +3486,7 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_edit_changes(cf_edit* e, size_t fr
 
 Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_edit_changes` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L920).
+Implementation: [`cf_edit_changes` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L932).
 
 Only what changes (2.9, D-297): of what was set and unset since the edit had `from`
 keys (cf_edit_count, 0 for all), whatever the configuration already says goes out
@@ -3509,7 +3509,7 @@ Guarantee: basic. As cf_edit_set_text.
 CF_API size_t cf_edit_count(const cf_edit* e);
 ```
 
-Implementation: [`cf_edit_count` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L966).
+Implementation: [`cf_edit_count` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L978).
 
 How many keys the edit changes.
 Guarantee: nothrow. 0 for a NULL edit.
@@ -3518,7 +3518,7 @@ Guarantee: nothrow. 0 for a NULL edit.
 CF_NODISCARD CF_API cf_bool cf_edit_commit(cf_edit* e, const char* note, cf_error* err);
 ```
 
-Implementation: [`cf_edit_commit` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L978).
+Implementation: [`cf_edit_commit` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L990).
 
 Check and write the whole change, `note` (who, when, why) beside each
 value. Consumes the edit either way.
@@ -3538,21 +3538,22 @@ The configuration that the edit was begun from.
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
+CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, cf_error* err);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
 Implementation: [`cfi_edit_refuse` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L195).
 
-The edit refused with `err`, which commit then reports; CF_FALSE.
+The edit refused with `err`, which commit then reports; CF_FALSE. One that was
+refused before keeps its error, and `err` is that one.
 Guarantee: nothrow.
 
 ```c
 CF_API void cf_edit_abort(cf_edit* e);
 ```
 
-Implementation: [`cf_edit_abort` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L970).
+Implementation: [`cf_edit_abort` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L982).
 
 Drop the edit; nothing is written.
 Guarantee: nothrow. A NULL edit is accepted; the edit is consumed.
@@ -4268,7 +4269,7 @@ D-277); a build without CF_WITH_MEMBERS refuses it.
 CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1414).
+Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1417).
 
 The struct from the command line, the environment and the defaults, the
 sources of cf_app; a key the table does not have is refused. For files and
@@ -4326,7 +4327,7 @@ CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* unde
 
 Experimental since 2.9: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_fields_edit` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1386).
+Implementation: [`cf_fields_edit` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1387).
 
 The struct `in` written back (2.9, D-297): each field whose value is not the one of
 the configuration that `e` was begun from is set in `e`, and cf_edit_commit writes

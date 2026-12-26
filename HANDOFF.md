@@ -6,11 +6,12 @@ before you build on it. Delete this file in the commit that finishes its last st
 
 ## 1. 2.9.0
 
-`dev` is at `8f9aa1e5`, whose full CI is green (run 51865870429, second attempt).
-PR 368 takes it to `main`. PR 369 (`claude/bold-bell-vnym56` to `dev`) has what the
-second review of PR 368 found; merge it first.
+`dev` is at `f760e9d6`: PR 369, 370 and 371 are in it, and its tree had a green full CI
+(run 51911869128). PR 368 takes it to `main`. The third review of PR 368 found three
+faults more (a NaN over a float, a list emptied in the same edit, a null for a .NET
+property that takes none); `claude/bold-bell-vnym56` has their fixes.
 
-1. PR 369 green: merge it to `dev`; then the full CI on `dev`, for the code changed.
+1. Its PR green, the full CI too: merge it to `dev`.
 2. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`. The
    merge deletes `dev`: push it again from main's commit.
 3. The tags, by whoever may push them (a cloud session gets 403): v2.6.0 `29eac5af`,
