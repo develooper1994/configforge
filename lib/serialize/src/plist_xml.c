@@ -15,6 +15,7 @@
  */
 
 #include "codecs_internal.h"
+#include "digits_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_build_options.h"
@@ -376,38 +377,22 @@ static cf_bool px_is_char(cf_u32 c) {
 
 /* The character by number at the cursor, past its "&#". */
 static cf_bool px_number_char(px_scan* s, const cfi_spot* w, cf_u32* c) {
-    cf_u32  base   = 10u;
-    cf_bool digits = CF_FALSE;
+    const char* at;
+    unsigned    base = 10u;
+    cf_u64      w64  = 0u;
+    cf_bool     over = CF_FALSE;
+    size_t      n;
 
-    *c = 0u;
     if ((s->c.p < s->c.end) && (*s->c.p == 'x')) {
         base = 16u;
         cfi_cur_step(&s->c);
     }
-    while (s->c.p < s->c.end) {
-        const char b = *s->c.p;
-        cf_u32     d = 16u;
-
-        if ((b >= '0') && (b <= '9')) {
-            d = (cf_u32)b - (cf_u32)'0';
-        } else if ((b >= 'a') && (b <= 'f')) {
-            d = ((cf_u32)b - (cf_u32)'a') + 10u;
-        } else if ((b >= 'A') && (b <= 'F')) {
-            d = ((cf_u32)b - (cf_u32)'A') + 10u;
-        } else {
-            /* no digit */
-        }
-        if (d >= base) {
-            break;
-        }
-        digits = CF_TRUE;
-        *c     = (*c * base) + d;
-        if (*c > 0x10FFFFu) {
-            *c = 0x110000u; /* no character, and stays none */
-        }
-        cfi_cur_step(&s->c);
-    }
-    if ((digits == CF_FALSE) || (s->c.p >= s->c.end) || (*s->c.p != ';')) {
+    at = s->c.p;
+    n  = digits_read_base(&at, s->c.end, base, &w64, &over);
+    cfi_cur_steps(&s->c, n);
+    /* Past the last character it is none, and stays none. */
+    *c = (over || (w64 > 0x10FFFFu)) ? 0x110000u : (cf_u32)w64;
+    if ((n == 0u) || (s->c.p >= s->c.end) || (*s->c.p != ';')) {
         return cfi_cur_fail_at(&s->c, w, CF_REASON_ESCAPE,
                                "a character by number that is not "
                                "&#<digits>; or &#x<digits>;");
@@ -596,7 +581,7 @@ static cf_bool px_text(px_scan* s, const px_tag* t, const cfi_spot* w, cfi_gathe
 static cf_bool px_integer(px_scan* s, const cfi_spot* w, const char* p, size_t len,
                           cf_value* v) {
     const cf_u64 most  = ~(cf_u64)0 >> 1;
-    cf_u64       base  = 10u;
+    unsigned     base  = 10u;
     cf_u64       n     = 0u;
     cf_u64       limit = most;
     cf_bool      minus = CF_FALSE;
@@ -619,31 +604,17 @@ static cf_bool px_integer(px_scan* s, const cfi_spot* w, const char* p, size_t l
         return cfi_cur_fail_at(&s->c, w, CF_REASON_SYNTAX,
                                "an <integer> without digits");
     }
-    for (; i < len; ++i) {
-        const char c = p[i];
-        cf_u64     d = 16u;
+    {
+        const char* at = &p[i];
 
-        if ((c >= '0') && (c <= '9')) {
-            d = (cf_u64)c - (cf_u64)'0';
-        } else if ((c >= 'a') && (c <= 'f')) {
-            d = ((cf_u64)c - (cf_u64)'a') + 10u;
-        } else if ((c >= 'A') && (c <= 'F')) {
-            d = ((cf_u64)c - (cf_u64)'A') + 10u;
-        } else {
-            /* no digit */
-        }
-        if (d >= base) {
+        (void)digits_read_base(&at, &p[len], base, &n, &over);
+        if (at != &p[len]) {
             return cfi_cur_fail_at(
                 &s->c, w, CF_REASON_SYNTAX,
                 "an <integer> with something in it that is no digit");
         }
-        if ((base == 16u) && (n > ((limit - d) / base))) {
-            over = CF_TRUE;
-        } else if (base == 16u) {
-            n = (n * base) + d;
-        } else {
-            /* cfi_cur_number reads them */
-        }
+        /* cfi_cur_number has the last word on a decimal one. */
+        over = ((base == 16u) && (over || (n > limit))) ? CF_TRUE : CF_FALSE;
     }
     if ((over != CF_FALSE) && ((s->c.numbers & CF_NUMBERS_TEXT) != 0u)) {
         cf_value_text(v, p, len);

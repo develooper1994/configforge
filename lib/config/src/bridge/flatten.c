@@ -1562,20 +1562,9 @@ static cf_bool count_value(const cf_entry* e, cf_u64* out) {
 #define INDEX_DIGITS_MAX 18
 
 static cf_bool index_value(const char* d, size_t n, cf_u64* out) {
-    cf_u64 v = 0;
-    size_t i;
-
-    if (n == 0 || n > INDEX_DIGITS_MAX || (n > 1 && d[0] == '0')) {
-        return CF_FALSE;
-    }
-    for (i = 0; i < n; ++i) {
-        if (!cf_is_digit((unsigned char)d[i])) {
-            return CF_FALSE;
-        }
-        v = v * 10u + (cf_u64)(d[i] - '0');
-    }
-    *out = v;
-    return CF_TRUE;
+    return (n <= INDEX_DIGITS_MAX && (n <= 1 || d[0] != '0'))
+               ? cf_text_to_u64(d, n, out, NULL)
+               : CF_FALSE;
 }
 
 /* An array is a group of index keys and the length key the flattener

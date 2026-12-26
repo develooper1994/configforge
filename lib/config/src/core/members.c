@@ -17,6 +17,7 @@
  */
 
 #include "configforge/cf_define.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -623,15 +624,11 @@ static cf_u64 length_of(const cf_candidate* c) {
 /* Whether the index key[from, to) is below a length. */
 static cf_bool index_below(const char* key, size_t from, size_t to, cf_u64 length) {
     cf_u64 index = 0u;
-    size_t i;
 
-    if ((to - from) > 19u) {
-        return CF_FALSE; /* past what a length may be */
-    }
-    for (i = from; i < to; ++i) {
-        index = (index * 10u) + ((cf_u64)(unsigned char)key[i] - (cf_u64)'0');
-    }
-    return (index < length) ? CF_TRUE : CF_FALSE;
+    /* One past 64 bits is past what a length may be. */
+    return (cf_text_to_u64(&key[from], to - from, &index, NULL) && (index < length))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The elements below `count` that have an entry under a list's length, and a value
@@ -1029,7 +1026,7 @@ static cf_bool member_missed(const cf_keyspace* ks, const member_at* m, const cf
                              const char* at, cf_error* err) {
     const size_t limit = cfi_ks_key_limit(ks);
     const size_t n     = m->end + strlen(&d->key[m->patlen]) +
-                         ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u);
+                     ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u);
 
     return ((n > limit) || (n >= (size_t)CF_KEY_MAX))
                ? cf_error_set(err, CF_E_KEY, d->key, at,

@@ -10,6 +10,7 @@
 #endif
 
 #include "stats.h"
+#include "configforge/cf_numeric.h"
 
 #include <string.h>
 
@@ -41,6 +42,8 @@ static unsigned long peak_proc(void) {
     char          line[128];
     FILE*         f   = fopen("/proc/self/status", "r");
     unsigned long kib = 0ul;
+    cf_u64        n   = 0u;
+    size_t        len = 0u;
     const char*   p;
 
     if (f == NULL) {
@@ -52,8 +55,8 @@ static unsigned long peak_proc(void) {
         }
         for (p = line + 6; *p == ' ' || *p == '\t'; ++p) {
         }
-        for (; *p >= '0' && *p <= '9'; ++p) {
-            kib = kib * 10ul + (unsigned long)(*p - '0');
+        if (cf_text_to_u64(p, strlen(p), &n, &len)) {
+            kib = (unsigned long)n;
         }
     }
     (void)fclose(f);

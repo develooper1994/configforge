@@ -5,6 +5,7 @@
  */
 
 #include "query.h"
+#include "configforge/cf_numeric.h"
 
 #include <configforge/cf_platform_file.h>
 
@@ -178,21 +179,18 @@ int q_path_parse(const char* path, q_seg* segs, size_t max, size_t* n, char* buf
             return -1;
         }
         if (path[i] == '[') {
-            size_t v = 0, digits = 0;
+            cf_u64 v      = 0u;
+            size_t digits = 0;
             ++i;
-            while (path[i] >= '0' && path[i] <= '9') {
-                v = v * 10u + (size_t)(path[i] - '0');
-                ++i;
-                ++digits;
-            }
-            /* Decimal, no leading zero. */
-            if (digits == 0 || path[i] != ']' ||
-                (digits > 1 && path[i - digits] == '0')) {
+            /* Decimal, no leading zero, and one that a size holds. */
+            if (!cf_text_to_u64(&path[i], strlen(&path[i]), &v, &digits) ||
+                v > (cf_u64)(size_t)-1 || path[i + digits] != ']' ||
+                (digits > 1 && path[i] == '0')) {
                 return -1;
             }
-            ++i;
+            i += digits + 1u;
             seg.is_index = 1;
-            seg.index    = v;
+            seg.index    = (size_t)v;
             seg.key      = NULL;
             seg.keylen   = 0;
         } else {

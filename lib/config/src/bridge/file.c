@@ -1271,18 +1271,18 @@ static void overrides_shorten(cf_keyspace* ks, const cf_defset* ds,
     for (i = 0; i < ndrop; ++i) {
         const char* at = drop[i];
         cf_entry*   e;
-        cf_i64      index = 0;
-        size_t      k     = root + 1u;
+        cf_u64      index = 0u;
+        size_t      n     = 0u;
 
         if (strncmp(at, item->key, root + 1u) != 0) {
             continue;
         }
-        while (cf_is_digit((unsigned char)at[k]) && index <= item->value.u.i &&
-               index <= ((CF_I64_MAX - 9) / 10)) {
-            index = (index * 10) + (cf_i64)(at[k] - '0');
-            ++k;
+        if (item->value.u.i < 0 || !cf_is_digit((unsigned char)at[root + 1u])) {
+            continue;
         }
-        if (k == root + 1u || (index < item->value.u.i && at[k] != '.')) {
+        /* An index past 64 bits is past the length. */
+        if (cf_text_to_u64(&at[root + 1u], strlen(&at[root + 1u]), &index, &n) &&
+            index < (cf_u64)item->value.u.i && at[root + 1u + n] != '.') {
             continue;
         }
         e = cf_ks_at_mut(ks, cf_ks_lower_bound(ks, at, strlen(at)));

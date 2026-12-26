@@ -9,6 +9,7 @@
  */
 
 #include "configforge/configforge.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_edit.h"
@@ -334,15 +335,16 @@ static edit_item* edit_find(const edit_part* p, const char* key) {
 
 /* The number of an element at `at`, and where it ends; `at` itself for none. */
 static const char* edit_index(const char* at, size_t* index) {
-    const char* p = at;
-    size_t      n = 0;
+    cf_u64 n   = 0u;
+    size_t end = 0u;
 
-    while (cf_is_digit((unsigned char)*p) && (n < (((size_t)-1 / 10u) - 1u))) {
-        n = (n * 10u) + (size_t)(*p - '0');
-        ++p;
+    *index = 0u;
+    if (!cf_text_to_u64(at, strlen(at), &n, &end) || (n > (cf_u64)CF_I64_MAX) ||
+        (n > (cf_u64)(size_t)-1) || ((at[end] != '.') && (at[end] != '\0'))) {
+        return at;
     }
-    *index = n;
-    return ((*p == '.') || (*p == '\0')) ? p : at;
+    *index = (size_t)n;
+    return &at[end];
 }
 
 /* Whether the key is behind the length that an item gives to a list it is in: `from`
@@ -824,8 +826,8 @@ static cf_bool edit_mark(const edit_part* p) {
         const size_t               n  = strlen(it->key);
         const size_t               root =
             ((it->op == CF_WRITE_SET) && (it->value.type == CF_TYPE_INT))
-                ? cfi_defset_length(ds, it->key, n)
-                : 0u;
+                              ? cfi_defset_length(ds, it->key, n)
+                              : 0u;
 
         if ((root != 0u) && !edit_inside(p, it->key, root) &&
             !edit_list_of(p, i, root)) {

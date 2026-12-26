@@ -1503,16 +1503,10 @@ const cf_def* cfi_defset_in_list(const cf_defset* ds, const char* key, size_t ke
     if ((key[i] == '0') && ((keylen - i) != 1u)) {
         return NULL;
     }
-    for (; i < keylen; ++i) {
-        const unsigned char c     = (unsigned char)key[i];
-        const unsigned      digit = (c > '0') ? (c - (unsigned)'0') : 0u;
-
-        if ((c < '0') || (c > '9') || (index > (((cf_u64)CF_I64_MAX - digit) / 10u))) {
-            return NULL;
-        }
-        index = (index * 10u) + digit;
-    }
-    return &p->item;
+    return (cf_text_to_u64(key + i, keylen - i, &index, NULL) &&
+            (index <= (cf_u64)CF_I64_MAX))
+               ? &p->item
+               : NULL;
 }
 
 /* A key no definition has: what is in a declared list, or in a table of a

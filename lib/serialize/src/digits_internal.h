@@ -10,6 +10,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_text.h"
 
 #include <stddef.h>
 
@@ -71,6 +72,38 @@ CF_INLINE size_t digits_read_long(const char** pp, const char* end, cf_u64* w) {
     *w  = v;
     *pp = p;
     return (size_t)(p - start) + digits_read(pp, end, w);
+}
+
+/* One digit more of *w: CF_FALSE, and *w as it was, where a u64 does not hold it. For
+   digits that are not beside each other in memory, or not decimal. */
+CF_INLINE cf_bool digits_put(cf_u64* w, unsigned d, unsigned base) {
+    if (*w > ((CF_U64_MAX - (cf_u64)d) / (cf_u64)base)) {
+        return CF_FALSE;
+    }
+    *w = (*w * (cf_u64)base) + (cf_u64)d;
+    return CF_TRUE;
+}
+
+/* The digits of `base`, 16 at most, at *pp, put after those that *w has: how many they
+   are. They are read to their end where a u64 does not hold them, which *over says. */
+CF_INLINE size_t digits_read_base(const char** pp, const char* end, unsigned base,
+                                  cf_u64* w, cf_bool* over) {
+    const char* const start = *pp;
+    const char*       p     = start;
+
+    while (p < end) {
+        const int d = cf_text_hex_value((int)(unsigned char)*p);
+
+        if ((d < 0) || ((unsigned)d >= base)) {
+            break;
+        }
+        if (!digits_put(w, (unsigned)d, base)) {
+            *over = CF_TRUE;
+        }
+        ++p;
+    }
+    *pp = p;
+    return (size_t)(p - start);
 }
 
 /* The integer that n digits, worth w, are: CF_FALSE where an i64 does not hold it. */
