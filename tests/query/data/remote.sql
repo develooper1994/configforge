@@ -33,3 +33,23 @@ INSERT INTO inventory.spent VALUES (1.10, 1);
 -- A scan that is held.
 CREATE VIEW inventory.held AS
     SELECT CASE WHEN pg_sleep(20) IS NULL THEN 0 ELSE 1 END AS n;
+
+-- Two schemas for --document (Q-4, D-317): tables with keys, two of whose names differ
+-- in case alone, and what `convert --to sql` made of a document.
+DROP SCHEMA IF EXISTS company CASCADE;
+CREATE SCHEMA company;
+CREATE TABLE company.dept(id integer PRIMARY KEY, name text, open boolean);
+CREATE TABLE company.emp(
+    id integer PRIMARY KEY, dept integer REFERENCES company.dept, "Dept" double precision);
+CREATE TABLE company."Emp"(x text);
+INSERT INTO company.dept VALUES (2, 'b', true), (1, 'a', false);
+INSERT INTO company.emp VALUES (3, 2, 1.5), (1, 2, -2);
+DROP SCHEMA IF EXISTS made CASCADE;
+CREATE SCHEMA made;
+SET search_path = made;
+\ir ../../codec/data/sql-records.postgres.sql
+DROP SCHEMA IF EXISTS nodes CASCADE;
+CREATE SCHEMA nodes;
+SET search_path = nodes;
+\ir ../../codec/data/sql-nodes.postgres.sql
+RESET search_path;

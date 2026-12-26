@@ -160,45 +160,9 @@ void codec_notes(const char* cmd, const cf_codec* target, const cf_codec* from,
     }
 }
 
-/* What a finding says of the node: the words after its path. */
-static const char* cv_what(cv_kind kind) {
-    switch (kind) {
-    case CV_NAME:
-        return "a name it would write unquoted";
-    case CV_EMPTY_NAME:
-        return "an empty name";
-    case CV_ARRAY:
-        return "an array";
-    case CV_EMPTY_ARRAY:
-        return "an empty array";
-    case CV_TABLE_ARRAY:
-        return "an array of tables";
-    case CV_NESTED_ARRAY:
-        return "an array of arrays";
-    case CV_EMPTY_TABLE:
-        return "an empty table";
-    case CV_LONG_PATH:
-        return "a table path too long";
-    case CV_LONG_NAME:
-        return "a name too long";
-    case CV_NULL:
-        return "a null";
-    case CV_LINE_BREAK:
-        return "text with a line break";
-    case CV_NUL:
-        return "text with a NUL byte";
-    case CV_DEEP:
-        return "a table or array nested too deep";
-    case CV_NONE:
-    case CV_OTHER:
-        break;
-    }
-    return "a value of this kind";
-}
-
 /* `<cmd>: <path>: <what>, which <format> cannot hold; left out`. */
 static void cv_print(const cv_say* k, const cv_finding* f) {
-    fprintf(stderr, "%s: %s: %s", k->cmd, f->path, cv_what(f->kind));
+    fprintf(stderr, "%s: %s: %s", k->cmd, f->path, cv_words(f->kind));
     if (f->kind == CV_LONG_PATH) {
         fprintf(stderr, " (the path above it and its name pass %u bytes)",
                 (unsigned)(CF_KEY_MAX - 2));

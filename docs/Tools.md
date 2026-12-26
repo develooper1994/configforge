@@ -1331,6 +1331,9 @@ configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
+configforge query --document --source <what> --format <format>
+                  [--nest <table>.<column>]...
+                  [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
 ```
 
 The first argument is a file of SQL when a file of that name exists, and
@@ -1371,6 +1374,45 @@ tables: one row a member, its columns every member's scalar keys in order
 of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
+
+### A database as a document
+
+`--document` takes no statement: it writes every table of its one source as one
+document (D-317). The source is `sqlite:<db>`, a database opened read-only;
+`sql:<file>`, a script of SQL; `postgres:<profile>/<schema>`, a schema; or entries
+that are tables, `sqlite:<db>/<table>` and `postgres:<profile>/<schema>.<table>`.
+
+A script or a database that [`convert --to sql`](#to-a-script-of-sql) made gives
+back the document it was made of, in either shape and any format that holds it;
+only the order of a record's members is not kept by the related tables. Rows
+that were added, changed or taken away since are in the document as they are.
+What was recorded beside the tables is checked: a table or a column that is
+recorded and not there, or there and not recorded, is exit 2.
+
+Any other database is a list for each table, its rows in the order of the
+primary key, else of the row's number. A foreign key is the plain value it is,
+until `--nest` puts the rows in the row that they name:
+
+```text
+$ configforge query --document --source sqlite:company.db --format json --nest emp.dept
+{"dept": [{"id": 1, "name": "a", "emp": [{"id": 3, "name": "Ada"}]}, ...
+```
+
+`--nest <table>.<column>` takes a column that is a foreign key of its own, which
+the table then does without. A row whose key is NULL or names no row, a table
+nested twice, tables that are in each other, and a list whose name the rows
+have already are exit 2: no row is lost and none is there twice. A column
+declared `BOOLEAN` that holds nothing but 0, 1 and NULL is of booleans. Views
+are not written, and a virtual table is refused. What the format cannot hold
+is exit 2, as for a statement: a NULL in TOML, a BLOB anywhere, text that is
+not UTF-8.
+
+A script is read by SQLite, in a database in memory, and only makes tables and
+indexes and fills them; any other statement is refused by its line. So the
+dialect is SQLite's, `.dump` of its shell included; a script for PostgreSQL is
+run there first and read with `postgres:`. All tables are read in one
+transaction. The limits are 10,000,000 rows, 1 GiB of values or of script,
+1 GiB of SQLite's heap and 10 minutes, and the three flags lower them.
 
 ### PostgreSQL
 

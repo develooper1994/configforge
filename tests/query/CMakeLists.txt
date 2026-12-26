@@ -39,6 +39,19 @@ add_test(
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
 
+# Q-4: a database, or a script of SQL, as a document, and the documents that
+# `convert --to sql` made a script of, back.
+add_test(
+  NAME query.document
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DCODEC=$<TARGET_FILE:configforge_codec>
+    -DMAKE_DB=$<TARGET_FILE:query_make_db>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/document_work -DYAML=${CF_WITH_YAML}
+    -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON=${CF_WITH_JSON}
+    -DDATA=${CMAKE_SOURCE_DIR}/tests/codec/data
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/document.cmake)
+
 # Y-44: the other side of --emit-sql standard, and query.replay.
 add_executable(query_replay replay.c ${CMAKE_SOURCE_DIR}/tools/query/source.c
                             ${CMAKE_SOURCE_DIR}/tools/query/documents.c
@@ -72,6 +85,7 @@ if(CF_WITH_PQ)
     NAME query.remote
     COMMAND
       ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+      -DCODEC=$<TARGET_FILE:configforge_codec>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/remote_work -DYAML=${CF_WITH_YAML} -P
       ${CMAKE_CURRENT_SOURCE_DIR}/remote.cmake)
   set_tests_properties(query.remote PROPERTIES SKIP_REGULAR_EXPRESSION

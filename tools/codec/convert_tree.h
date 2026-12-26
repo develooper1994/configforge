@@ -64,6 +64,12 @@ typedef struct cv_tree {
    event out of place. */
 cv_node* cv_member(cv_tree* t, cv_nkind kind, const char* name, size_t n,
                    const cf_value* v);
+/* A tree of `ar` with nothing in it, for a document that no reader gives but events of
+   cv_member's: false without memory. */
+cf_bool cv_empty_tree(cv_tree* t, cf_arena* ar, const char* name);
+/* The real `n` keeps the digits `p` spells it with where a double does not hold them
+   all: false without memory. */
+cf_bool cv_digits(cv_tree* t, cv_node* n, const char* p, size_t len);
 /* The member of `parent` called `name`, or NULL. */
 cv_node* cv_look(const cv_tree* t, const cv_node* parent, const char* name, size_t n);
 

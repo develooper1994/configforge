@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - The settings inside an HTML page are read: `<script type="application/json">` under its `id`, and named `meta` values under `meta`; `.html` and `.htm`, behind `CF_WITH_HTML` (D-313)
+- `configforge query --document` writes a whole SQLite database, a PostgreSQL schema or a script of SQL as one document in any format that holds it; what `convert --to sql` made comes back as the document it was made of, and `--nest` puts the rows of a table in the rows they name (D-317)
 - `configforge convert --to sql` writes a document's lists of tables as related tables of SQL, with `--key` for a record's own key and `--ref` for a foreign key; what the tables could not give back is refused by its path (D-316)
 - `configforge convert --to sql --shape nodes` writes any document as a script of SQL that makes a table of its nodes, for SQLite or PostgreSQL, with nothing lost (D-315)
 - `configforge query --format <name>` writes its rows in every format that is written and has a list of tables, under `--name <key>` where the format needs one (D-314)
@@ -15,6 +16,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `configforge query --format` refuses text and column names that are not UTF-8; they were written as they were
 - The YAML writer gives an empty list at the top as `[]`; it wrote nothing, which reads as an empty table
 
 ## 2.10.0 — 2026-12-26

@@ -36,6 +36,9 @@ const char* q_type_name(q_type t) {
 
 void q_limits_init(q_limits* lim) {
     lim->rows        = Q_RESULT_ROWS;
+    lim->source_rows = Q_MAX_ROWS;
+    lim->heap        = Q_HEAP_LIMIT;
+    lim->staging     = Q_STAGING_BYTES;
     lim->doc_bytes   = Q_MAX_SOURCE_BYTES;
     lim->table_bytes = (size_t)-1;
     lim->timeout_ms  = Q_DEADLINE_MS;

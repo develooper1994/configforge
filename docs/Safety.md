@@ -248,6 +248,20 @@ as any key the key rules refuse, and nothing is opened. When they are on:
 * A loader a program plugs in (`cf_include_loader`) replaces the file loader and its
   checks: what it serves is the program's responsibility.
 
+## A script of SQL
+
+`configforge query --document --source sql:<file>` gives the script to SQLite, in
+a database in memory that is gone afterwards. SQLite asks an authorizer for
+each thing that a statement does, and it lets a script make tables and
+indexes, insert literal rows and open and close a transaction. The functions
+`replace`, `char` and `unistr` are let through, since the scripts of
+`convert` and of SQLite's shell write a line's end with them, and so is
+`PRAGMA foreign_keys`, which such a script begins with. No statement can open
+a file, load an extension, read what another table holds, or make a view, a
+trigger or a virtual table; each is exit 2 with its line. The script's bytes,
+the rows, SQLite's heap and the time are bounded, and the target
+`fuzz_script` gives it any bytes.
+
 ## Serving a report
 
 `cf_serve_report` (D-123) answers one `GET /report` on a connected socket the

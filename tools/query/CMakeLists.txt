@@ -6,6 +6,9 @@ add_executable(
   configforge_query
   main.c
   result_doc.c
+  script.c
+  whole.c
+  ../codec/convert_core.c
   source.c
   documents.c
   lite.c

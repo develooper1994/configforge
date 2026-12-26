@@ -5304,19 +5304,18 @@
 - cv_has_comments 125-136
 - cv_compact_ok 139-145
 - codec_notes 147-161
-- cv_what 164-197
-- cv_print 200-210
-- codec_writes 213-223
-- codec_losses 225-250
-- cv_report 254-285
-- cv_opened 289-333
-- cv_sql_target 340-346
-- cv_by_nodes 348-350
-- cv_sql_ready 354-383
-- cv_stem 387-407
-- cv_sql_write 410-466
-- cv_to_sql 468-527
-- codec_convert 529-618
+- cv_print 164-174
+- codec_writes 177-187
+- codec_losses 189-214
+- cv_report 218-249
+- cv_opened 253-297
+- cv_sql_target 304-310
+- cv_by_nodes 312-314
+- cv_sql_ready 318-347
+- cv_stem 351-371
+- cv_sql_write 374-430
+- cv_to_sql 432-491
+- codec_convert 493-582
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5336,44 +5335,47 @@
 - cv_rec_array 344-346
 - cv_rec_scalar 348-363
 - cv_long_number 369-402
-- cv_rec_number 404-423
-- cv_rec_end 425-433
-- cv_rec_text 436-438
-- cv_rec_work 440-442
-- cv_esc 450-473
-- cv_path 477-502
-- cv_note 506-553
-- cv_plain_name 557-569
-- cv_pass_names 572-585
-- cv_pass_arrays 589-620
-- cv_array_kind 625-645
-- cv_pass_bits 655-714
-- cv_as_text 725-746
-- cv_refused 749-763
-- cv_is_text 765-767
-- cv_emit_members 772-800
-- cv_bare 806-824
-- cv_spelt 833-845
-- cv_emit_number 847-863
-- cv_emit 865-902
-- cv_run 906-938
-- cv_record 945-974
-- cv_drop_empty 980-1000
-- cv_empty 1003-1010
-- cv_emptied_in 1012-1037
-- cv_emptied 1039-1045
-- cv_is_table 1053-1056
-- cv_find_rows 1061-1128
-- cv_run_rows 1132-1196
-- cv_rows 1198-1219
-- cv_find 1222-1249
-- cv_pass_out 1251-1255
-- cv_bytes 1258-1286
-- cv_read_into 1289-1302
-- cv_read 1304-1310
-- cv_read_beside 1312-1320
-- cv_write 1322-1358
-- cv_convert 1360-1368
+- cv_digits 404-416
+- cv_rec_number 418-426
+- cv_rec_end 428-436
+- cv_rec_text 439-441
+- cv_rec_work 443-445
+- cv_words 451-484
+- cv_esc 488-511
+- cv_path 515-540
+- cv_note 544-591
+- cv_plain_name 595-607
+- cv_pass_names 610-623
+- cv_pass_arrays 627-658
+- cv_array_kind 663-683
+- cv_pass_bits 693-752
+- cv_as_text 763-784
+- cv_refused 787-801
+- cv_is_text 803-805
+- cv_emit_members 810-838
+- cv_bare 844-862
+- cv_spelt 871-883
+- cv_emit_number 885-901
+- cv_emit 903-940
+- cv_run 944-976
+- cv_record 983-1012
+- cv_drop_empty 1018-1038
+- cv_empty 1041-1048
+- cv_emptied_in 1050-1075
+- cv_emptied 1077-1083
+- cv_is_table 1091-1094
+- cv_find_rows 1099-1166
+- cv_run_rows 1170-1234
+- cv_rows 1236-1257
+- cv_find 1260-1287
+- cv_pass_out 1289-1293
+- cv_bytes 1296-1324
+- cv_read_into 1327-1340
+- cv_empty_tree 1342-1352
+- cv_read 1354-1360
+- cv_read_beside 1362-1370
+- cv_write 1372-1408
+- cv_convert 1410-1418
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -6502,96 +6504,108 @@
 - lite_next 190-233
 - lite_close 235-245
 `tools/query/main.c`
-- struct q_guard 42-46
-- q_authorize 53-73
-- q_late 75-80
-- q_progress 82-84
-- result_free 90-105
-- dup_bytes 107-116
-- collect 119-207
-- shown 213-215
-- shown_len 217-222
-- print_blob 224-235
-- pad 237-243
-- print_table 246-285
-- json_text 287-306
-- json_number 309-319
-- print_json 322-348
-- csv_field 352-372
-- print_csv 374-395
-- usage 401-423
-- statement_of 427-464
-- enum q_format 466-471
-- struct q_options 474-484
-- struct q_catalog 488-493
-- adapter_of 496-506
-- kept 508-516
-- table_info_sql 518-533
-- columns_of 537-590
-- catalog_sources 593-619
-- open_views 626-662
-- standard_like 666-680
-- execute 683-719
-- fill_rest 722-743
-- run 745-853
-- budget 857-868
-- option 871-927
-- format_ready 930-945
-- uses_source 948-957
-- answer 960-987
-- tool_main 989-1043
+- struct q_guard 46-50
+- q_authorize 57-77
+- q_late 79-84
+- q_progress 86-88
+- result_free 94-109
+- dup_bytes 111-120
+- collect 123-211
+- shown 217-219
+- shown_len 221-226
+- print_blob 228-239
+- pad 241-247
+- print_table 250-289
+- json_text 291-310
+- json_number 313-323
+- print_json 326-352
+- csv_field 356-376
+- print_csv 378-399
+- usage 405-434
+- statement_of 438-475
+- enum q_format 477-482
+- struct q_options 485-502
+- struct q_catalog 506-511
+- adapter_of 514-524
+- kept 526-534
+- table_info_sql 536-551
+- columns_of 555-608
+- catalog_sources 611-637
+- open_views 644-680
+- standard_like 684-698
+- execute 701-737
+- fill_rest 740-761
+- run 763-871
+- budget 875-886
+- whole_source 889-917
+- option 920-998
+- format_ready 1001-1016
+- uses_source 1019-1028
+- answer 1031-1058
+- whole_ready 1061-1086
+- whole_write 1089-1122
+- whole 1124-1145
+- whole_limits 1148-1156
+- tool_main 1158-1226
 `tools/query/node_view.c`
 - q_type_name 15-35
-- q_limits_init 37-43
-- q_expired 45-48
-- struct qv_ctx 56-71
-- qv_fail 73-81
-- qv_charge 84-93
-- qv_add 97-181
-- qv_open 183-197
-- qv_table 199-201
-- qv_array 203-205
-- qv_end 207-214
-- integer_text 217-237
-- qv_scalar 239-301
-- qv_text 304-319
-- qv_work 321-329
-- read_bytes 333-360
-- qv_read 364-397
-- q_view_read 399-432
-- q_view_free 434-441
-- q_view_find 443-452
+- q_limits_init 37-46
+- q_expired 48-51
+- struct qv_ctx 59-74
+- qv_fail 76-84
+- qv_charge 87-96
+- qv_add 100-184
+- qv_open 186-200
+- qv_table 202-204
+- qv_array 206-208
+- qv_end 210-217
+- integer_text 220-240
+- qv_scalar 242-304
+- qv_text 307-322
+- qv_work 324-332
+- read_bytes 336-363
+- qv_read 367-400
+- q_view_read 402-435
+- q_view_free 437-444
+- q_view_find 446-455
 `tools/query/pg.c`
-- struct pg_state 36-55
-- struct pg_type 59-65
-- type_of 80-89
-- env_text 98-129
-- profile_path 134-157
-- profile_read 159-187
-- local_host 190-195
-- left_ms 201-205
-- wait_for 209-239
-- late 241-245
-- said 249-260
-- no_notice 263-266
-- addresses 271-303
-- pg_connect 305-385
-- pg_result 388-423
-- column_type 454-460
-- describe 462-515
-- pg_open 517-543
-- scan_sql 549-585
-- explain 587-595
-- oid_of 598-607
-- pg_scan 609-659
-- big_endian 663-673
-- is_nan 677-682
-- width_of 686-699
-- pg_datum 703-745
-- same_types 749-763
-- count_input 766-781
-- pg_next 783-823
-- pg_close 825-841
+- struct pg_state 37-56
+- struct pg_type 60-66
+- type_of 81-90
+- env_text 99-130
+- profile_path 135-158
+- profile_read 160-188
+- local_host 191-196
+- left_ms 202-206
+- wait_for 210-240
+- late 242-246
+- said 250-261
+- no_notice 264-267
+- addresses 272-304
+- pg_connect 306-386
+- pg_result 389-424
+- column_type 455-461
+- describe 463-516
+- pg_open 518-544
+- scan_sql 550-586
+- explain 588-596
+- oid_of 599-608
+- pg_scan 610-660
+- big_endian 664-674
+- is_nan 678-683
+- width_of 687-700
+- pg_datum 704-746
+- same_types 750-764
+- count_input 767-782
+- pg_next 784-824
+- pg_close 826-842
+- pg_ask 872-887
+- pg_forget 890-904
+- pg_table 908-965
+- pg_col 967-976
+- pg_keyed 979-1026
+- pg_schema 1029-1071
+- q_pg_whole 1073-1108
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -6613,17 +6627,17 @@
 - only_use 147-166
 - q_push_plan 168-231
 `tools/query/query.h`
-- struct q_limits 31-38
-- enum q_type 46-55
-- struct q_node 60-68
-- struct q_view 71-77
-- enum q_xkind 102-117
-- struct q_expr 119-131
-- struct q_table 135-145
-- struct q_relation 147-161
-- struct q_item 163-170
-- struct q_sort 172-178
-- struct q_plan 180-190
+- struct q_limits 31-41
+- enum q_type 49-58
+- struct q_node 63-71
+- struct q_view 74-80
+- enum q_xkind 105-120
+- struct q_expr 122-134
+- struct q_table 138-148
+- struct q_relation 150-164
+- struct q_item 166-173
+- struct q_sort 175-181
+- struct q_plan 183-193
 `tools/query/resolve.c`
 - look_up 31-62
 - struct lookup 66-70
@@ -6636,12 +6650,39 @@
 - struct q_cell 13-19
 - struct q_result 21-28
 `tools/query/result_doc.c`
-- is_table_text 18-20
-- q_result_codec 22-68
-- check_cells 71-106
-- put_cell 108-128
-- put_rows 131-193
-- q_result_document 195-223
+- is_table_text 19-21
+- q_result_codec 23-69
+- is_utf8 71-73
+- check_cells 76-122
+- put_cell 124-144
+- put_rows 147-209
+- q_result_document 211-239
+`tools/query/script.c`
+- w_no_room 14-17
+- w_kept 19-29
+- w_quoted 31-48
+- w_said 50-58
+- w_progress 60-67
+- w_prepare 73-81
+- w_text 84-88
+- w_column 90-99
+- w_columns 102-137
+- w_order 141-188
+- w_links 190-226
+- w_catalog 228-278
+- struct w_guard 285-288
+- w_is 290-292
+- w_allowed 297-321
+- w_authorize 323-334
+- w_line 337-347
+- w_script 349-402
+- w_file 405-441
+- w_source 447-473
+- w_entries 477-532
+- w_database 535-561
+- w_run 563-570
+- w_open 572-609
+- w_close 611-614
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40
@@ -6666,10 +6707,11 @@
 - insert_sql 375-386
 - bind_datum 390-406
 - provider_of 409-421
-- q_relate 423-447
-- q_fill 449-497
-- q_staged_free 499-504
-- q_stage 506-519
+- q_make 423-435
+- q_relate 437-452
+- q_fill 454-502
+- q_staged_free 504-509
+- q_stage 511-524
 `tools/query/source.h`
 - enum q_ekind 15-31
 - struct q_entries 33-36
@@ -6792,6 +6834,59 @@
 - name_items 1398-1418
 - bind_sort 1421-1442
 - q_bind 1444-1509
+`tools/query/whole.c`
+- enum w_type 17-24
+- enum w_gap 26-34
+- struct w_place 37-41
+- struct w_plan 44-60
+- struct w_ctx 62-70
+- w_full 72-79
+- w_failed 81-89
+- w_utf8 92-94
+- w_path 97-120
+- w_value 128-157
+- w_real 161-169
+- w_typed 173-209
+- w_type_of 211-229
+- w_add 236-241
+- w_reach 245-263
+- w_bad_cell 265-270
+- w_order_of 272-286
+- w_places 288-290
+- w_remember 294-331
+- w_list_of 334-367
+- w_row 370-426
+- w_select 429-437
+- w_without 440-460
+- w_table 462-535
+- w_tables 538-567
+- w_name 574-582
+- w_booleans 585-615
+- w_flat 617-639
+- w_named 642-663
+- w_find 665-676
+- w_col_named 678-688
+- w_nest 690-728
+- w_corrupt 737-740
+- w_recorded 743-770
+- w_word 773-777
+- w_about 780-827
+- w_part 830-860
+- w_whole 863-898
+- w_step 900-907
+- w_undo 912-975
+- struct w_open_node 978-981
+- struct w_walk 983-989
+- w_below 993-1020
+- w_node 1023-1050
+- w_node_row 1052-1123
+- w_nodes 1125-1173
+- w_tree 1179-1242
+`tools/query/whole.h`
+- struct w_col 20-24
+- struct w_link 27-31
+- struct w_rel 33-42
+- struct w_db 45-53
 `tools/say.h`
 - tool_line 15-27
 `tools/stdout_done.h`

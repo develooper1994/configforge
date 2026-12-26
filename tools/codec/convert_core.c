@@ -401,6 +401,20 @@ static size_t cv_long_number(const char* p, size_t n, char* out) {
     return (digits > 17u) ? k : 0u;
 }
 
+cf_bool cv_digits(cv_tree* t, cv_node* n, const char* p, size_t len) {
+    if (len > 17u) {
+        char* copy = (char*)cf_arena_alloc(t->ar, len + 1u);
+
+        if (copy == NULL) {
+            t->nomem = CF_TRUE;
+            return CF_FALSE;
+        }
+        n->ndigits = cv_long_number(p, len, copy);
+        n->digits  = (n->ndigits != 0u) ? copy : NULL;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool cv_rec_number(void* ctx, const char* name, size_t n, const cf_value* v,
                              const char* text, size_t len, const cf_loc* at) {
     cv_tree* t = (cv_tree*)ctx;
@@ -408,18 +422,7 @@ static cf_bool cv_rec_number(void* ctx, const char* name, size_t n, const cf_val
     if (!cv_rec_scalar(ctx, name, n, v, CF_FALSE, at)) {
         return CF_FALSE;
     }
-    if (v->type == CF_TYPE_REAL && len > 17u) {
-        cv_node* node = t->cur->last;
-        char*    copy = (char*)cf_arena_alloc(t->ar, len + 1u);
-
-        if (copy == NULL) {
-            t->nomem = CF_TRUE;
-            return CF_FALSE;
-        }
-        node->ndigits = cv_long_number(text, len, copy);
-        node->digits  = (node->ndigits != 0u) ? copy : NULL;
-    }
-    return CF_TRUE;
+    return (v->type == CF_TYPE_REAL) ? cv_digits(t, t->cur->last, text, len) : CF_TRUE;
 }
 
 static cf_bool cv_rec_end(void* ctx) {
@@ -444,6 +447,41 @@ static void* cv_rec_work(void* ctx, size_t n) {
 /* ------------------------------------------------------------------ *
  * Findings
  * ------------------------------------------------------------------ */
+
+const char* cv_words(cv_kind kind) {
+    switch (kind) {
+    case CV_NAME:
+        return "a name it would write unquoted";
+    case CV_EMPTY_NAME:
+        return "an empty name";
+    case CV_ARRAY:
+        return "an array";
+    case CV_EMPTY_ARRAY:
+        return "an empty array";
+    case CV_TABLE_ARRAY:
+        return "an array of tables";
+    case CV_NESTED_ARRAY:
+        return "an array of arrays";
+    case CV_EMPTY_TABLE:
+        return "an empty table";
+    case CV_LONG_PATH:
+        return "a table path too long";
+    case CV_LONG_NAME:
+        return "a name too long";
+    case CV_NULL:
+        return "a null";
+    case CV_LINE_BREAK:
+        return "text with a line break";
+    case CV_NUL:
+        return "text with a NUL byte";
+    case CV_DEEP:
+        return "a table or array nested too deep";
+    case CV_NONE:
+    case CV_OTHER:
+        break;
+    }
+    return "a value of this kind";
+}
 
 /* `n` bytes of text into `out` at `at` (NULL out: only measured), a
    control byte as \xNN. Returns the new position. */
@@ -1299,6 +1337,18 @@ static int cv_read_into(const cf_blob* in, const cf_codec* from, cv_tree* t,
                          ? (size_t)-1
                          : in->n * CV_FACTOR + CV_FLOOR;
     return cv_record(from, in, t, err);
+}
+
+cf_bool cv_empty_tree(cv_tree* t, cf_arena* ar, const char* name) {
+    memset(t, 0, sizeof *t);
+    t->ar     = ar;
+    t->seed   = cf_text_seed(t);
+    t->budget = (size_t)-1;
+    t->file   = (cv_file*)cf_arena_calloc(ar, sizeof *t->file);
+    if (t->file != NULL) {
+        t->file->name = name;
+    }
+    return (t->file != NULL) ? CF_TRUE : CF_FALSE;
 }
 
 int cv_read(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,

@@ -100,6 +100,9 @@ typedef struct q_staged {
     q_relation_desc   d;
 } q_staged;
 
+/* The table that `d` describes made for `e`, in a schema that is there: 0, or 2. */
+int q_make(sqlite3* db, const q_entry* e, const q_relation_desc* d, char* err,
+           size_t cap);
 /* The entry opened and its table made, empty: 0, or 2. */
 int q_relate(sqlite3* db, const q_entry* e, q_budget* b, q_staged* s, char* err,
              size_t cap);

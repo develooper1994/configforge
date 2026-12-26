@@ -7,6 +7,7 @@
 #include "result.h"
 
 #include "configforge/cf_error.h"
+#include "configforge/cf_text.h"
 
 #include <sqlite3.h>
 #include <stdlib.h>
@@ -67,6 +68,10 @@ const cf_codec* q_result_codec(const char* format, const char* name, char* err,
     return c;
 }
 
+static int is_utf8(const q_cell* c) {
+    return c->n == 0u || cf_text_utf8_valid(c->text, c->n) == c->n;
+}
+
 /* What no document of `c` can hold, by the row and the column. */
 static int check_cells(const q_result* r, const cf_codec* c, char* err, size_t cap) {
     const int nulls = is_table_text(c->name);
@@ -75,6 +80,10 @@ static int check_cells(const q_result* r, const cf_codec* c, char* err, size_t c
     int       j, k;
 
     for (j = 0; j < r->cols; ++j) {
+        if (!is_utf8(&r->names[j])) {
+            (void)cf_fmt(err, cap, "the name of column %d is not UTF-8", j + 1);
+            return 2;
+        }
         for (k = 0; k < j; ++k) {
             if (r->names[j].n == r->names[k].n &&
                 memcmp(r->names[j].text, r->names[k].text, r->names[j].n) == 0) {
@@ -90,7 +99,14 @@ static int check_cells(const q_result* r, const cf_codec* c, char* err, size_t c
     (void)cf_format_holds(c->name, &holds);
     for (i = 0; i < r->rows; ++i) {
         for (j = 0; j < r->cols; ++j) {
-            const int type = r->cells[(size_t)i * (size_t)r->cols + (size_t)j].type;
+            const q_cell* cell = &r->cells[(size_t)i * (size_t)r->cols + (size_t)j];
+            const int     type = cell->type;
+
+            if (type == SQLITE_TEXT && !is_utf8(cell)) {
+                (void)cf_fmt(err, cap, "row %zu, column '%s' is text that is not UTF-8",
+                             (size_t)i + 1u, r->names[j].text);
+                return 2;
+            }
 
             if (type == SQLITE_BLOB ||
                 (type == SQLITE_NULL && !nulls && (holds & CF_HOLDS_NULL) == 0u)) {

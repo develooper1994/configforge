@@ -21,7 +21,7 @@ commit (Claude-Speed), then the recipes (docs/Maintaining.md), bench.yml from `m
 
 **The order from here** (the maintainer, 2026-12-26, in place of the earlier word to stop after
 2.10.0): every planned feature first, then speed, the weakest cells first. The cards, in order:
-2.11.0 has Q-7 (CSV and TSV), Q-6 (HTML), Q-1 (the rows of a query) Q-2 and Q-3 (a document as SQL) done, and Q-4, Q-5 to come, once planned for 2.12.0: one release less to wait for; P-20 (speed) after them;
+2.11.0 has Q-7 (CSV and TSV), Q-6 (HTML), Q-1 (the rows of a query) Q-2 and Q-3 (a document as SQL) and Q-4 (SQL as a document) done, and Q-5 to come, once planned for 2.12.0: one release less to wait for; P-20 (speed) after them;
 P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
 `claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
 Claude-Speed's work (`work/speed-binary`) is the first step of P-20.

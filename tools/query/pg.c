@@ -16,6 +16,7 @@
 #endif
 
 #include "provider.h"
+#include "whole.h"
 #include "resolve.h"
 
 #include <libpq-fe.h>
@@ -405,7 +406,7 @@ static int pg_result(pg_state* s, PGresult** out, char* err, size_t cap) {
         return 0;
     }
     st = PQresultStatus(*out);
-    if (st != PGRES_TUPLES_OK && st != PGRES_SINGLE_TUPLE) {
+    if (st != PGRES_TUPLES_OK && st != PGRES_SINGLE_TUPLE && st != PGRES_COMMAND_OK) {
         const char* code = PQresultErrorField(*out, PG_DIAG_SQLSTATE);
         int         rc;
 
@@ -796,9 +797,9 @@ static int pg_next(void* state, q_batch* out, char* err, size_t cap) {
     if (rc != 0 || s->rows == NULL || PQntuples(s->rows) == 0) {
         return rc;
     }
-    if (++s->given > Q_MAX_ROWS) {
+    if (++s->given > s->b->lim->source_rows) {
         (void)cf_fmt(err, cap, "%s: more than %d rows, the limit of a source",
-                     s->e->locator, (int)Q_MAX_ROWS);
+                     s->e->locator, (int)s->b->lim->source_rows);
         return 2;
     }
     if (count_input(s, err, cap) != 0) {
@@ -841,3 +842,267 @@ static void pg_close(void* state) {
 }
 
 const q_provider q_provider_postgres = {CF_TRUE, pg_open, pg_scan, pg_next, pg_close};
+
+/* ------------------------------------------------------------------ *
+ * A schema whole, for --document (Q-4, D-317)
+ * ------------------------------------------------------------------ */
+
+static const char pg_tables[] =
+    "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+    "WHERE n.nspname::text = $1 AND c.relkind IN ('r', 'p', 'f') AND NOT "
+    "c.relispartition ORDER BY c.oid";
+/* A primary or a foreign key's columns: its table, the column, how many there are, and
+   what they name, which is empty for a primary key and in another schema. */
+static const char pg_keys[] =
+    "SELECT con.contype, c.relname, a.attname, cardinality(con.conkey), "
+    "coalesce(fc.relname::text, ''), coalesce(fa.attname::text, '') ";
+static const char pg_keys_from[] =
+    "FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid "
+    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+    "CROSS JOIN LATERAL unnest(con.conkey) WITH ORDINALITY k(att, ord) "
+    "JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.att "
+    "LEFT JOIN pg_class fc ON fc.oid = con.confrelid AND "
+    "fc.relnamespace = c.relnamespace "
+    "LEFT JOIN pg_attribute fa ON fa.attrelid = fc.oid AND "
+    "fa.attnum = con.confkey[k.ord] ";
+static const char pg_keys_of[] =
+    "WHERE n.nspname::text = $1 AND con.contype IN ('p', 'f') ORDER BY con.oid, k.ord";
+
+/* `sql` run with the schema for $1, or with nothing: its rows in *out. */
+static int pg_ask(pg_state* s, const char* sql, const char* space, PGresult** out,
+                  char* err, size_t cap) {
+    PGresult* more = NULL;
+    int       rc;
+
+    if (!PQsendQueryParams(s->conn, sql, (space != NULL) ? 1 : 0, NULL,
+                           (space != NULL) ? &space : NULL, NULL, NULL, 0)) {
+        return said(s, "cannot ask for the tables", PQerrorMessage(s->conn), err, cap);
+    }
+    rc = pg_result(s, out, err, cap);
+    if (rc == 0) {
+        rc = pg_result(s, &more, err, cap);
+        PQclear(more);
+    }
+    return rc;
+}
+
+/* What a table had of the state, before the next. */
+static void pg_forget(pg_state* s) {
+    PQclear(s->rows);
+    PQclear(s->desc);
+    free(s->column);
+    free(s->row);
+    free(s->from);
+    free(s->sql);
+    s->rows   = NULL;
+    s->desc   = NULL;
+    s->column = NULL;
+    s->row    = NULL;
+    s->from   = NULL;
+    s->sql    = NULL;
+    s->given  = 0;
+}
+
+/* The table `r` in the coordinator under a name of its own, and its columns too: two
+   names that differ in case alone are two here and one there. */
+static int pg_table(w_db* w, pg_state* s, q_entry* e, size_t at, w_rel* r, q_budget* b,
+                    char* err, size_t cap) {
+    q_staged  staged;
+    q_scan    all;
+    q_column* own;
+    char      name[32];
+    size_t    i;
+    int       rc;
+
+    (void)cf_fmt(name, sizeof name, "t%zu", at);
+    e->name  = name;
+    e->table = w_kept(w->ar, r->name, strlen(r->name));
+    r->sql   = w_quoted(w->ar, name);
+    r->order = "rowid";
+    r->key   = W_NONE;
+    rc       = (e->table != NULL && r->sql != NULL) ? describe(s, err, cap)
+                                                    : w_no_room(err, cap);
+    if (rc != 0) {
+        return rc;
+    }
+    r->ncols = s->count;
+    r->col   = (w_col*)cf_arena_calloc(w->ar, (s->count + 1u) * sizeof *r->col);
+    own      = (q_column*)cf_arena_calloc(w->ar, (s->count + 1u) * sizeof *own);
+    if (r->col == NULL || own == NULL) {
+        return w_no_room(err, cap);
+    }
+    for (i = 0; i < s->count; ++i) {
+        (void)cf_fmt(name, sizeof name, "c%zu", i);
+        own[i]            = s->column[i];
+        own[i].name       = w_kept(w->ar, name, strlen(name));
+        r->col[i].name    = w_kept(w->ar, s->column[i].name, strlen(s->column[i].name));
+        r->col[i].sql     = w_quoted(w->ar, name);
+        r->col[i].boolean = (s->column[i].push == Q_PUSH_BOOL) ? CF_TRUE : CF_FALSE;
+        if (own[i].name == NULL || r->col[i].name == NULL || r->col[i].sql == NULL) {
+            return w_no_room(err, cap);
+        }
+    }
+    (void)cf_fmt(name, sizeof name, "t%zu", at);
+    memset(&staged, 0, sizeof staged);
+    memset(&all, 0, sizeof all);
+    staged.p          = &q_provider_postgres;
+    staged.state      = s;
+    staged.e          = e;
+    staged.d.identity = e->locator;
+    staged.d.column   = own;
+    staged.d.count    = s->count;
+    rc                = q_make(w->db, e, &staged.d, err, cap);
+    if (rc == 0) {
+        rc = q_fill(w->db, &staged, &all, b, err, cap);
+    }
+    if (rc == 0) { /* the scan's end */
+        PGresult* more = NULL;
+
+        rc = pg_result(s, &more, err, cap);
+        PQclear(more);
+    }
+    return rc;
+}
+
+static size_t pg_col(const w_rel* r, const char* name) {
+    size_t i;
+
+    for (i = 0; i < r->ncols; ++i) {
+        if (strcmp(r->col[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return W_NONE;
+}
+
+/* The keys, a row for each of their columns, of the tables that were read. */
+static int pg_keyed(w_db* w, const PGresult* keys, char* err, size_t cap) {
+    const int n = PQntuples(keys);
+    size_t    i;
+    int       k;
+
+    for (i = 0; i < w->n; ++i) {
+        w_rel* r = &w->rel[i];
+        char*  order;
+        size_t len = 1u, used = 0;
+
+        for (k = 0; k < (int)r->ncols; ++k) {
+            len += strlen(r->col[k].sql) + 1u;
+        }
+        order   = (char*)cf_arena_calloc(w->ar, len);
+        r->link = (w_link*)cf_arena_calloc(w->ar, ((size_t)n + 1u) * sizeof *r->link);
+        if (order == NULL || r->link == NULL) {
+            return w_no_room(err, cap);
+        }
+        for (k = 0; k < n; ++k) {
+            const size_t col   = pg_col(r, PQgetvalue(keys, k, 2));
+            const int    alone = strcmp(PQgetvalue(keys, k, 3), "1") == 0;
+
+            if (strcmp(PQgetvalue(keys, k, 1), r->name) != 0 || col == W_NONE) {
+                continue;
+            }
+            if (PQgetvalue(keys, k, 0)[0] == 'p') {
+                r->key = alone ? col : W_NONE;
+                used += cf_fmt(order + used, len - used, "%s%s",
+                               (used != 0u) ? "," : "", r->col[col].sql);
+                r->order = order;
+            } else if (alone && PQgetvalue(keys, k, 4)[0] != '\0') {
+                w_link* l = &r->link[r->nlinks++];
+
+                l->col   = col;
+                l->table = w_kept(w->ar, PQgetvalue(keys, k, 4),
+                                  strlen(PQgetvalue(keys, k, 4)));
+                l->to    = w_kept(w->ar, PQgetvalue(keys, k, 5),
+                                  strlen(PQgetvalue(keys, k, 5)));
+                if (l->table == NULL || l->to == NULL) {
+                    return w_no_room(err, cap);
+                }
+            } else {
+                /* a key of several columns, or into another schema */
+            }
+        }
+    }
+    return 0;
+}
+
+/* All in one transaction, so that the tables agree. */
+static int pg_schema(w_db* w, pg_state* s, q_entry* e, q_budget* b, char* err,
+                     size_t cap) {
+    PGresult* begun = NULL;
+    PGresult* names = NULL;
+    PGresult* keys  = NULL;
+    char      sql[sizeof pg_keys + sizeof pg_keys_from + sizeof pg_keys_of];
+    size_t    i, n = 0;
+    int rc = pg_ask(s, "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY", NULL, &begun,
+                    err, cap);
+
+    PQclear(begun);
+    (void)cf_fmt(sql, sizeof sql, "%s%s%s", pg_keys, pg_keys_from, pg_keys_of);
+    if (rc == 0) {
+        rc = pg_ask(s, pg_tables, e->space, &names, err, cap);
+    }
+    if (rc == 0) {
+        rc = pg_ask(s, sql, e->space, &keys, err, cap);
+    }
+    if (rc == 0) {
+        n      = (size_t)PQntuples(names);
+        w->rel = (w_rel*)cf_arena_calloc(w->ar, (n + 1u) * sizeof *w->rel);
+        rc     = (w->rel != NULL) ? 0 : w_no_room(err, cap);
+    }
+    if (rc == 0 && n == 0u) {
+        (void)cf_fmt(err, cap, "%s: there is no table in it", e->locator);
+        rc = 2;
+    }
+    for (i = 0; i < n && rc == 0; ++i) {
+        const char* name = PQgetvalue(names, (int)i, 0);
+        w_rel*      r    = &w->rel[w->n++];
+
+        r->name = w_kept(w->ar, name, strlen(name));
+        rc      = (r->name != NULL) ? pg_table(w, s, e, i, r, b, err, cap)
+                                    : w_no_room(err, cap);
+        pg_forget(s);
+    }
+    if (rc == 0) {
+        rc = pg_keyed(w, keys, err, cap);
+    }
+    PQclear(names);
+    PQclear(keys);
+    return rc;
+}
+
+int q_pg_whole(w_db* w, const char* where, q_budget* b, char* err, size_t cap) {
+    const char* slash = strchr(where, '/');
+    pg_state*   s     = (pg_state*)calloc(1u, sizeof *s);
+    cf_config*  c     = NULL;
+    q_entry     e;
+    char*       locator = (char*)cf_arena_alloc(w->ar, strlen(where) + 10u);
+    int         rc      = 2;
+
+    memset(&e, 0, sizeof e);
+    if (s == NULL || locator == NULL || slash == NULL) {
+        free(s);
+        return w_no_room(err, cap);
+    }
+    (void)cf_fmt(locator, strlen(where) + 10u, "postgres:%s", where);
+    w->name   = locator;
+    e.kind    = Q_E_POSTGRES;
+    e.locator = locator;
+    e.profile = w_kept(w->ar, where, (size_t)(slash - where));
+    e.space   = w_kept(w->ar, slash + 1, strlen(slash + 1));
+    s->e      = &e;
+    s->b      = b;
+    if (e.profile == NULL || e.space == NULL) {
+        (void)w_no_room(err, cap);
+    } else {
+        c = profile_read(&e, err, cap);
+    }
+    if (c != NULL) {
+        rc = pg_connect(s, c, err, cap);
+        cf_config_free(c);
+        if (rc == 0) {
+            rc = pg_schema(w, s, &e, b, err, cap);
+        }
+    }
+    pg_close(s);
+    return rc;
+}

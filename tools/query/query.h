@@ -29,6 +29,9 @@
 #define Q_DEADLINE_MS 10000UL                         /* the whole run */
 
 typedef struct q_limits {
+    long   source_rows; /* a source's rows */
+    size_t heap;        /* SQLite's, of --document */
+    size_t staging;     /* the bytes that are staged */
     long   rows;        /* rows of the result */
     size_t doc_bytes;   /* a document's bytes */
     size_t table_bytes; /* the values copied from one SQLite table;

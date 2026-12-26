@@ -8,6 +8,8 @@
  *                       [--emit-sql standard] [--max-rows <n>]
  *                       [--max-input-bytes <n>] [--timeout-ms <n>]
  *                       [--pushdown on|off] [--explain] [--stats]
+ *     configforge query --document --source <what> --format <format>
+ *                       [--nest <table>.<column>]... and the three limits
  *
  * The statement is read by the parser of the portable subset (subset.c).
  * Each source is staged into an in-memory SQLite, the coordinator, as a
@@ -24,6 +26,7 @@
 #include "provider.h"
 #include "result.h"
 #include "stats.h"
+#include "whole.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +37,7 @@
 #endif
 
 #define Q_ERR 768
+#define Q_MAX_NEST 256
 
 /* ------------------------------------------------------------------ *
  * The authorizer and the deadline
@@ -412,11 +416,18 @@ static int usage(void) {
           "[--timeout-ms <n>]\n",
           stderr);
     fputs("                    [--pushdown on|off] [--explain] [--stats]\n\n", stderr);
+    fputs("  configforge query --document --source <what> --format <format>\n"
+          "                    [--nest <table>.<column>]... [--max-rows <n>]\n"
+          "                    [--max-input-bytes <n>] [--timeout-ms <n>]\n\n",
+          stderr);
     fputs("An entry is [name=|schema.name=]<file>[#<selector>] or "
           "[name=|schema.name=]sqlite:<db>/<table>\n"
           "or [name=|schema.name=]postgres:<profile>/<schema>.<table>.\n",
           stderr);
     fputs("source('<file>[#<selector>]') reads a document inside this directory.\n",
+          stderr);
+    fputs("With --document, <what> is sqlite:<db>, sql:<file>, "
+          "postgres:<profile>/<schema> or\nentries that are tables.\n",
           stderr);
     fputs("Exit codes: 0 done, with rows or without; 2 any error.\n", stderr);
     return 2;
@@ -480,7 +491,14 @@ typedef struct q_options {
     cf_bool         whole; /* --pushdown off */
     cf_bool         explain;
     cf_bool         stats;
-    q_limits        lim;
+    /* --document (whole.c, D-317) */
+    cf_bool     whole_doc;
+    cf_bool     statement; /* a flag that only a statement has */
+    w_kind      kind;
+    const char* rest; /* of the source, when it is no entry */
+    const char* nest[Q_MAX_NEST];
+    size_t      nnest;
+    q_limits    lim;
 } q_options;
 
 /* The sources as the binder sees them: each one's columns as the
@@ -867,6 +885,37 @@ static int budget(const char* flag, const char* text, unsigned long most,
     return 0;
 }
 
+/* A --source of --document: one that is whole, or entries that are tables. */
+static int whole_source(q_options* opt, q_entries* list, const char* value, char* err,
+                        size_t cap) {
+    const char*  rest = NULL;
+    const w_kind kind = w_source(value, &rest);
+    size_t       i;
+    int          rc = 0;
+
+    if (opt->rest != NULL || (kind != W_ENTRIES && list->count != 0u)) {
+        (void)cf_fmt(err, cap,
+                     "--document reads one source, or entries that are tables");
+        return 2;
+    }
+    if (kind != W_ENTRIES) {
+        opt->kind = kind;
+        opt->rest = rest;
+        return 0;
+    }
+    rc = q_entries_add(list, value, err, cap);
+    for (i = 0; i < list->count && rc == 0; ++i) {
+        if (list->e[i].kind == Q_E_DOCUMENT) {
+            (void)cf_fmt(err, cap,
+                         "--document: '%s' is no table of a database; `configforge "
+                         "convert` writes a document as another",
+                         list->e[i].locator);
+            rc = 2;
+        }
+    }
+    return rc;
+}
+
 /* One flag and its value: 0, 2 with the reason, or -1 for no such flag. */
 static int option(const char* flag, const char* value, q_options* opt, q_entries* list,
                   char* err, size_t cap) {
@@ -874,7 +923,19 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
     int           rc;
 
     if (strcmp(flag, "--source") == 0) {
-        return q_entries_add(list, value, err, cap);
+        return opt->whole_doc ? whole_source(opt, list, value, err, cap)
+                              : q_entries_add(list, value, err, cap);
+    }
+    if (strcmp(flag, "--nest") == 0) {
+        if (!opt->whole_doc) {
+            return -1;
+        }
+        if (opt->nnest == Q_MAX_NEST) {
+            (void)cf_fmt(err, cap, "more than %d --nest", Q_MAX_NEST);
+            return 2;
+        }
+        opt->nest[opt->nnest++] = value;
+        return 0;
     }
     if (strcmp(flag, "--format") == 0) {
         if (strcmp(value, "table") == 0) {
@@ -894,22 +955,31 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
         return 0;
     }
     if (strcmp(flag, "--emit-sql") == 0) {
-        opt->emit = 1;
+        opt->emit      = 1;
+        opt->statement = CF_TRUE;
         return (strcmp(value, "standard") == 0) ? 0 : -1;
     }
     if (strcmp(flag, "--pushdown") == 0) {
-        opt->whole = (strcmp(value, "off") == 0) ? CF_TRUE : CF_FALSE;
+        opt->whole     = (strcmp(value, "off") == 0) ? CF_TRUE : CF_FALSE;
+        opt->statement = CF_TRUE;
         return (opt->whole || strcmp(value, "on") == 0) ? 0 : -1;
     }
     if (strcmp(flag, "--max-rows") == 0) {
-        rc = budget(flag, value, (unsigned long)Q_RESULT_ROWS, &n, err, cap);
+        rc = budget(flag, value,
+                    (unsigned long)(opt->whole_doc ? W_ROWS : Q_RESULT_ROWS), &n, err,
+                    cap);
         if (rc == 0) {
             opt->lim.rows = (long)n;
+            if (opt->whole_doc) {
+                opt->lim.source_rows = (long)n;
+            }
         }
         return rc;
     }
     if (strcmp(flag, "--max-input-bytes") == 0) {
-        rc = budget(flag, value, (unsigned long)Q_MAX_SOURCE_BYTES, &n, err, cap);
+        rc = budget(flag, value,
+                    (unsigned long)(opt->whole_doc ? W_BYTES : Q_MAX_SOURCE_BYTES), &n,
+                    err, cap);
         if (rc == 0) {
             opt->lim.doc_bytes   = (size_t)n;
             opt->lim.table_bytes = (size_t)n;
@@ -917,7 +987,8 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
         return rc;
     }
     if (strcmp(flag, "--timeout-ms") == 0) {
-        rc = budget(flag, value, Q_DEADLINE_MS, &n, err, cap);
+        rc = budget(flag, value, opt->whole_doc ? W_DEADLINE_MS : Q_DEADLINE_MS, &n,
+                    err, cap);
         if (rc == 0) {
             opt->lim.timeout_ms = n;
         }
@@ -986,6 +1057,104 @@ static int answer(const char* what, const q_entries* list, const q_options* opt,
     return rc;
 }
 
+/* The options of --document together: its format is written by its codec. */
+static int whole_ready(q_options* opt, const q_entries* list, char* err, size_t cap) {
+    const char* format = (opt->format == Q_FORMAT_JSON)  ? "json"
+                         : (opt->format == Q_FORMAT_CSV) ? "csv"
+                                                         : opt->document;
+
+    if (opt->statement || (opt->rest == NULL && list->count == 0u) || format == NULL) {
+        return -1;
+    }
+    opt->codec = cf_codec_by_name(format);
+    if (opt->codec == NULL || opt->codec->encoder == NULL ||
+        (opt->codec->caps & CF_CODEC_WRITE) == 0u ||
+        opt->codec->encoder_state_size > CF_ENCODER_STATE_MAX) {
+        (void)cf_fmt(err, cap, "'%s' is no format that is written", format);
+        return 2;
+    }
+    if (cv_is_table(opt->codec)) {
+        (void)cf_fmt(err, cap,
+                     "--document: %s holds one table, and no document of them", format);
+        return 2;
+    }
+    if (opt->name != NULL) {
+        (void)cf_fmt(err, cap, "--name: a document's lists have their tables' names");
+        return 2;
+    }
+    return 0;
+}
+
+/* The document written: 0, or 2 with the reason and nothing on standard output. */
+static int whole_write(cv_tree* t, const cf_codec* to, char* err, size_t cap) {
+    cv_result res;
+    cf_error  e  = CF_ERROR_INIT;
+    int       rc = cv_write(t, to, &res, 0u, &e);
+
+    if (res.nfindings != 0u) {
+        (void)cf_fmt(err, cap, "%s: %s, which %s cannot hold", res.findings[0].path,
+                     cv_words(res.findings[0].kind), to->name);
+        return 2;
+    }
+    if (rc != 0) {
+        (void)cf_fmt(err, cap, "%s", e.message);
+        return 2;
+    }
+    if (res.as_text != 0u) {
+        fprintf(
+            stderr,
+            "query: %s carries no types: %lu value(s) that were numbers, booleans or "
+            "nulls are written as their text\n",
+            to->name, (unsigned long)res.as_text);
+    }
+    if (res.rounded != 0u) {
+        fprintf(
+            stderr,
+            "query: %s does not hold every digit: %lu long number(s) are written as "
+            "the nearest real number\n",
+            to->name, (unsigned long)res.rounded);
+    }
+    if (fwrite(res.out.p, 1, res.out.n, stdout) != res.out.n || fflush(stdout) != 0) {
+        (void)cf_fmt(err, cap, "cannot write the result");
+        return 2;
+    }
+    return 0;
+}
+
+static int whole(const q_entries* list, const q_options* opt, char* err, size_t cap) {
+    w_db    w;
+    cv_tree t;
+    int     rc;
+
+    memset(&w, 0, sizeof w);
+    w.lim = &opt->lim;
+    w.ar  = cf_arena_new(NULL, 0);
+    if (w.ar == NULL) {
+        return w_no_room(err, cap);
+    }
+    rc = w_open(&w, opt->kind, opt->rest, list, err, cap);
+    if (rc == 0) {
+        rc = w_tree(&w, opt->nest, opt->nnest, &t, err, cap);
+    }
+    w_close(&w);
+    if (rc == 0) {
+        rc = whole_write(&t, opt->codec, err, cap);
+    }
+    cf_arena_free(w.ar);
+    return rc;
+}
+
+/* The limits of --document in the place of a statement's. */
+static void whole_limits(q_limits* lim) {
+    lim->rows        = W_ROWS;
+    lim->source_rows = W_ROWS;
+    lim->heap        = W_HEAP;
+    lim->staging     = W_BYTES;
+    lim->doc_bytes   = W_BYTES;
+    lim->table_bytes = W_BYTES;
+    lim->timeout_ms  = W_DEADLINE_MS;
+}
+
 int tool_main(int argc, char** argv) {
     static q_entries list;
     static q_options opt;
@@ -1004,11 +1173,23 @@ int tool_main(int argc, char** argv) {
         return 0;
     }
     q_limits_init(&opt.lim);
+    /* It says what the other flags mean, wherever it stands. */
+    for (i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--document") == 0) {
+            opt.whole_doc = CF_TRUE;
+            whole_limits(&opt.lim);
+        }
+    }
     for (i = 1; i < argc && rc == 0; ++i) {
+        if (strcmp(argv[i], "--document") == 0) {
+            continue;
+        }
         if (strcmp(argv[i], "--explain") == 0) {
-            opt.explain = CF_TRUE;
+            opt.explain   = CF_TRUE;
+            opt.statement = CF_TRUE;
         } else if (strcmp(argv[i], "--stats") == 0) {
-            opt.stats = CF_TRUE;
+            opt.stats     = CF_TRUE;
+            opt.statement = CF_TRUE;
         } else if (strncmp(argv[i], "--", 2) == 0) {
             rc = (i + 1 < argc)
                      ? option(argv[i], argv[i + 1], &opt, &list, err, sizeof err)
@@ -1020,17 +1201,19 @@ int tool_main(int argc, char** argv) {
             what = argv[i];
         }
     }
-    if (rc == 0 && what == NULL) {
+    if (rc == 0 && (what == NULL) != (opt.whole_doc != CF_FALSE)) {
         rc = -1;
     }
     if (rc == 0) {
-        rc = format_ready(&opt, err, sizeof err);
+        rc = opt.whole_doc ? whole_ready(&opt, &list, err, sizeof err)
+                           : format_ready(&opt, err, sizeof err);
     }
     if (rc == 0) {
         rc = q_entries_check(&list, err, sizeof err);
     }
     if (rc == 0) {
-        rc = answer(what, &list, &opt, &no_source, err, sizeof err);
+        rc = opt.whole_doc ? whole(&list, &opt, err, sizeof err)
+                           : answer(what, &list, &opt, &no_source, err, sizeof err);
     }
     q_entries_free(&list);
     if (rc == -1 || no_source) {

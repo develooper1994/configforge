@@ -188,7 +188,7 @@ static int doc_open(void** state, const q_entry* e, q_budget* b, q_relation_desc
     }
     s->e   = e;
     s->sel = -1;
-    rc = q_view_read(&s->v, e->locator, NULL, Q_STAGING_BYTES - b->staged, b->lim, err,
+    rc = q_view_read(&s->v, e->locator, NULL, b->lim->staging - b->staged, b->lim, err,
                      cap);
     if (rc == 0 && e->selector != NULL) {
         rc = records(s, err, cap);
