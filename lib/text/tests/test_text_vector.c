@@ -14,7 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef CF_NO_SIMD
+#ifdef CF_TEST_SIXTEEN /* test_text_vector_sixteen.c */
+#define CF_NO_AVX2 1
+#elif !defined(CF_NO_SIMD)
 #define CF_NO_SIMD 1
 #endif
 #define cf_text_plain words_plain
@@ -56,11 +58,11 @@ size_t      cf_text_utf8_encode(cf_u32 cp, char out[4]);
 #undef cfi_text_blank_run
 #undef cf_text_utf8_valid
 
-#ifdef VECTOR_BYTES
-#error "the scans of this file are to be those by words"
+#if defined(VECTOR_WIDE) || (defined(VECTOR_BYTES) && !defined(CF_TEST_SIXTEEN))
+#error "the scans of this file are to be those by words, or by sixteen bytes"
 #endif
 
-#define LONGEST 210u
+#define LONGEST 330u
 
 static unsigned long g_seed = 1ul;
 
@@ -194,6 +196,39 @@ static void pieces(void) {
     check(bad == 0, "random pieces read the same by vectors and by words");
 }
 
+/* A character's first two bytes, every pair of them from 80 on, with none to two
+   continuations behind, in a long text that has nothing else wrong: at places on both
+   sides of where a vector ends. What a second byte may be is the rule that one byte
+   changed in a good text does not reach: ED A0, F4 90. */
+static void each_pair(void) {
+    static const size_t places[] = {70u, 95u, 126u, 127u, 159u};
+    char                t[256];
+    int                 bad = 0;
+    size_t              at;
+    unsigned            pair;
+    unsigned            more;
+
+    for (at = 0; at < (sizeof places / sizeof places[0]); ++at) {
+        for (pair = 0x8000u; pair <= 0xFFFFu; ++pair) {
+            for (more = 0; more < 3u; ++more) {
+                size_t end = places[at];
+
+                (void)memset(t, 'a', sizeof t);
+                t[3]     = (char)0xC3; /* not all ASCII before it */
+                t[4]     = (char)0xA9;
+                t[end++] = (char)(pair >> 8);
+                t[end++] = (char)(pair & 0xFFu);
+                (void)memset(&t[end], 0x80, more);
+                t[200] = (char)0xC3; /* nor behind it */
+                t[201] = (char)0xA9;
+                bad +=
+                    (cf_text_utf8_valid(t, sizeof t) != words_utf8_valid(t, sizeof t));
+            }
+        }
+    }
+    check(bad == 0, "each two bytes that a character begins with, in a long text");
+}
+
 int main(void) {
     each_byte("a", 1u, "a run of letters, each byte at each place");
     each_byte(" ", 1u, "a run of blanks, each byte at each place");
@@ -201,6 +236,7 @@ int main(void) {
     each_byte("\xC3\xA9", 2u, "characters of two bytes, each byte at each place");
     each_byte("\xE2\x82\xAC", 3u, "characters of three, each byte at each place");
     each_byte("\xF0\x9F\x98\x80", 4u, "characters of four, each byte at each place");
+    each_pair();
     pieces();
     return cf_test_done();
 }

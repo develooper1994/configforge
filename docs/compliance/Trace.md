@@ -305,6 +305,6 @@
 | D-306 | XML is read by the library itself | `unit.test_xml`, `unit.test_xml_text`, `unit.test_reason`, `unit.test_weaknesses`. |
 | D-307 | JSON's common cases take the short way | `unit.test_numeric`, `unit.test_json_text`, `unit.test_utf8_refused`, `unit.test_members`, `unit.test_toml`, `unit.test_codec_edges`, `unit.test_stream_native`. |
 | D-308 | More of the XML that programs have, and a writer | `unit.test_xml`, `unit.test_xml_text`, `unit.test_xml_emit`. |
-| D-309 | The scans of a text go by vectors where the compiler's target has them | `unit.test_text`, `unit.test_text_space`. |
+| D-309 | The scans of a text go by vectors where the compiler's target has them | `unit.test_text`, `unit.test_text_space`, `unit.test_text_vector`, `unit.test_text_vector_sixteen`. |
 | D-310 | A key may have a prefix, and may be the text beside attributes | `unit.test_keyspace`, `unit.test_xml`, `unit.test_interpolate`. |
 | D-311 | XML's writer declares prefixes | `unit.test_xml_emit`, `unit.test_xml`. |

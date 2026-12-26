@@ -5020,12 +5020,16 @@
 `lib/text/src/plain.c`
 - plain_bytes 16-19
 - plain_stops 23-26
-- plain_first 34-42
-- plain_long 47-87
-- cf_text_plain 90-118
-- cf_text_plain_ascii 120-162
-- markup_stops 166-171
-- cfi_text_markup 174-217
+- plain_first 36-44
+- plain_long 49-94
+- cf_text_plain 97-125
+- ascii_long 135-140
+- ascii_from 143-168
+- cf_text_plain_ascii 171-199
+- markup_stops 203-208
+- markup_long 219-224
+- markup_from 227-252
+- cfi_text_markup 255-285
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -5087,13 +5091,15 @@
 - cf_text_track_col 17-19
 `lib/text/src/utf8.c`
 - cf_text_utf8_decode 17-59
-- utf8_ascii 67-107
-- utf8_length 111-139
-- utf8_blocks 175-202
-- utf8_wrong 215-227
-- utf8_steps 232-265
-- cf_text_utf8_valid 268-297
-- cf_text_utf8_encode 299-320
+- utf8_ascii_from 67-100
+- utf8_ascii_long 106-110
+- utf8_ascii 113-129
+- utf8_length 133-161
+- utf8_blocks 197-224
+- utf8_wrong 237-249
+- utf8_steps 254-293
+- cf_text_utf8_valid 296-325
+- cf_text_utf8_encode 327-348
 `lib/text/src/vector_internal.h`
 - typedef vector 38
 - vector_load 40-44
@@ -5144,6 +5150,25 @@
 - vector_last 252-254
 - vector_first 258-263
 - vector_last 265-270
+- vector_wide 285-287
+`lib/text/src/wide.c`
+- wide_load 28-32
+- wide_all 34-36
+- wide_is 39-41
+- wide_upto 43-45
+- wide_less 48-50
+- wide_or 52-54
+- wide_xor 56-58
+- wide_mask 61-63
+- cfi_wide_plain 67-84
+- cfi_wide_plain_ascii 87-106
+- cfi_wide_markup 109-129
+- cfi_wide_ascii 132-146
+- wide_table 164-168
+- wide_upper 171-173
+- wide_wrong 177-191
+- cfi_wide_utf8 195-267
+- typedef cfi_wide_none 272
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

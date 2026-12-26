@@ -119,8 +119,10 @@ On a quiet computer, measure the time of `96a59687`, `17f1c5d3`, `2c3bc009` and 
 `82f06c33`. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
 `numbers-edge` with Clang 25 and not 18, XML's `nest-deep` has 1.4% more instructions.
 
-AVX2 at run time is with the maintainer, its numbers in issue 151: 40% for long strings, 1%
-of instructions for everyday documents. Nothing of it is in a branch.
+AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. Its time is to
+be measured on a quiet computer too. AVX-512 waits for an answer in issue 151 on whether
+Claude-Platform's processor has it. None of these gains, `96a59687` and later, is in
+`CHANGELOG.md`: they go under the version after 2.10.0 when `dev` has its heading.
 
 Next, in this order: JSON with Clang, which was behind yyjson on `table-wide` (16%),
 `numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied while it is scanned; one count

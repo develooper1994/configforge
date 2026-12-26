@@ -28,6 +28,8 @@ static vector plain_stops(vector v, char quote) {
 
 #ifdef VECTOR_BYTES
 #define PLAIN_STEP ((size_t)64u)
+/* From here on 32 bytes at once are asked for: names of 200 bytes paid for the call. */
+#define PLAIN_LONG (VECTOR_BYTES + (3u * PLAIN_STEP))
 
 /* The first of the 32 bytes of a and b that a string does not take, or 32. `turn` makes
    the quote 20 and leaves what is below 20 there, so that one question is for both. */
@@ -73,6 +75,11 @@ static CF_NOINLINE size_t plain_long(const char* p, size_t n, char quote) {
                                              : (i + k + plain_first(c, d, turn));
         }
         i += PLAIN_STEP;
+#ifdef VECTOR_WIDE
+        if ((i == PLAIN_LONG) && vector_wide()) {
+            i += cfi_wide_plain(&p[i], n - i, quote);
+        }
+#endif
     }
     while ((n - i) >= VECTOR_BYTES) {
         stop = vector_mask(plain_stops(vector_load(&p[i]), quote));
@@ -117,27 +124,57 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
     return i;
 }
 
+#ifdef VECTOR_BYTES
+/* cf_text_plain_ascii of n bytes, sixteen of them or more, whose first i go on as they
+   are. `ask`: a long one goes to ascii_long. */
+CF_IN_PLACE size_t ascii_from(const char* p, size_t n, char quote, size_t i,
+                              cf_bool ask);
+
+#ifdef VECTOR_WIDE
+/* Apart, so that a short one pays for nothing of the call. */
+static CF_NOINLINE size_t ascii_long(const char* p, size_t n, char quote) {
+    const size_t i =
+        VECTOR_LONG + cfi_wide_plain_ascii(&p[VECTOR_LONG], n - VECTOR_LONG, quote);
+
+    return ascii_from(p, n, quote, i, CF_FALSE);
+}
+#endif
+
+CF_IN_PLACE size_t ascii_from(const char* p, size_t n, char quote, size_t i,
+                              cf_bool ask) {
+    size_t   from;
+    vector   v;
+    unsigned stop;
+
+    while ((n - i) >= VECTOR_BYTES) {
+        v    = vector_load(&p[i]);
+        stop = vector_mask(vector_or(plain_stops(v, quote), v));
+        if (stop != 0u) {
+            return i + vector_first(stop);
+        }
+        i += VECTOR_BYTES;
+#ifdef VECTOR_WIDE
+        if (ask && (i == VECTOR_LONG) && vector_wide()) {
+            return ascii_long(p, n, quote);
+        }
+#else
+        (void)ask;
+#endif
+    }
+    from = n - VECTOR_BYTES; /* the last sixteen again, without what was seen */
+    v    = vector_load(&p[from]);
+    stop = vector_mask(vector_or(plain_stops(v, quote), v)) >> (i - from);
+    return (stop != 0u) ? (i + vector_first(stop)) : n;
+}
+#endif
+
 size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
     const cf_u64 quotes = WORD_ALL((unsigned char)quote);
     size_t       i      = 0u;
 
 #ifdef VECTOR_BYTES
-    while ((n - i) >= VECTOR_BYTES) {
-        const vector   v    = vector_load(&p[i]);
-        const unsigned stop = vector_mask(vector_or(plain_stops(v, quote), v));
-
-        if (stop != 0u) {
-            return i + vector_first(stop);
-        }
-        i += VECTOR_BYTES;
-    }
-    if (i != 0u) { /* the last sixteen again, without what was seen */
-        const size_t   from = n - VECTOR_BYTES;
-        const vector   v    = vector_load(&p[from]);
-        const unsigned stop =
-            vector_mask(vector_or(plain_stops(v, quote), v)) >> (i - from);
-
-        return (stop != 0u) ? (i + vector_first(stop)) : n;
+    if (n >= VECTOR_BYTES) {
+        return ascii_from(p, n, quote, 0u, CF_TRUE);
     }
 #endif
     while ((n - i) >= WORD_BYTES) {
@@ -171,26 +208,57 @@ static vector markup_stops(vector v, char other) {
 }
 #endif
 
+#ifdef VECTOR_BYTES
+/* cfi_text_markup of n bytes, sixteen of them or more, whose first i go on as they
+   are. `ask`: a long one goes to markup_long. */
+CF_IN_PLACE size_t markup_from(const char* p, size_t n, char other, size_t i,
+                               cf_bool ask);
+
+#ifdef VECTOR_WIDE
+/* Apart, so that a short one pays for nothing of the call. */
+static CF_NOINLINE size_t markup_long(const char* p, size_t n, char other) {
+    const size_t i =
+        VECTOR_LONG + cfi_wide_markup(&p[VECTOR_LONG], n - VECTOR_LONG, other);
+
+    return markup_from(p, n, other, i, CF_FALSE);
+}
+#endif
+
+CF_IN_PLACE size_t markup_from(const char* p, size_t n, char other, size_t i,
+                               cf_bool ask) {
+    size_t   from;
+    vector   v;
+    unsigned stop;
+
+    while ((n - i) >= VECTOR_BYTES) {
+        v    = vector_load(&p[i]);
+        stop = vector_mask(markup_stops(v, other));
+        if (stop != 0u) {
+            return i + vector_first(stop);
+        }
+        i += VECTOR_BYTES;
+#ifdef VECTOR_WIDE
+        if (ask && (i == VECTOR_LONG) && vector_wide()) {
+            return markup_long(p, n, other);
+        }
+#else
+        (void)ask;
+#endif
+    }
+    from = n - VECTOR_BYTES; /* the last sixteen again, without what was seen */
+    v    = vector_load(&p[from]);
+    stop = vector_mask(markup_stops(v, other)) >> (i - from);
+    return (stop != 0u) ? (i + vector_first(stop)) : n;
+}
+#endif
+
 size_t cfi_text_markup(const char* p, size_t n, char other) {
     const cf_u64 last = WORD_ALL((unsigned char)other);
     size_t       i    = 0u;
 
 #ifdef VECTOR_BYTES
-    while ((n - i) >= VECTOR_BYTES) {
-        const vector   v    = vector_load(&p[i]);
-        const unsigned stop = vector_mask(markup_stops(v, other));
-
-        if (stop != 0u) {
-            return i + vector_first(stop);
-        }
-        i += VECTOR_BYTES;
-    }
-    if (i != 0u) { /* the last sixteen again, without what was seen */
-        const size_t   from = n - VECTOR_BYTES;
-        const vector   v    = vector_load(&p[from]);
-        const unsigned stop = vector_mask(markup_stops(v, other)) >> (i - from);
-
-        return (stop != 0u) ? (i + vector_first(stop)) : n;
+    if (n >= VECTOR_BYTES) {
+        return markup_from(p, n, other, 0u, CF_TRUE);
     }
 #endif
     while ((n - i) >= WORD_BYTES) {

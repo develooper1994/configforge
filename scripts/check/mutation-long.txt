@@ -131,6 +131,7 @@ unit.test_fuzz text regex.c
 unit.test_fuzz text space.c
 unit.test_fuzz text track.c
 unit.test_fuzz text utf8.c
+unit.test_fuzz text wide.c
 unit.test_marker base
 unit.test_marker config
 unit.test_marker lanes

@@ -270,6 +270,29 @@ CF_INLINE size_t vector_last(unsigned m) {
 }
 #endif
 
+/* Thirty-two bytes at once, for long runs (wide.c): AVX2, which not every x86-64
+   processor has, so it is asked of the one that the program runs on. The compiler's own
+   question reads a word that its runtime made before main, and asks whether the system
+   keeps the registers too. CF_NO_AVX2 leaves it out. MSVC has no such way here. */
+#if defined(VECTOR_SSE2) && defined(__x86_64__) && !defined(_MSC_VER) &&               \
+    !defined(CF_NO_AVX2) &&                                                            \
+    (defined(__clang__) || (CF_GNUC > 4) || ((CF_GNUC == 4) && (CF_GNUC_MINOR >= 9)))
+#define VECTOR_WIDE 1
+
+/* The bytes that a scan by sixteen looks at itself before it asks for more. */
+#define VECTOR_LONG ((size_t)128u)
+
+CF_INLINE cf_bool vector_wide(void) {
+    return (__builtin_cpu_supports("avx2") != 0) ? CF_TRUE : CF_FALSE;
+}
+
+size_t cfi_wide_plain(const char* p, size_t n, char quote);
+size_t cfi_wide_plain_ascii(const char* p, size_t n, char quote);
+size_t cfi_wide_markup(const char* p, size_t n, char other);
+size_t cfi_wide_ascii(const char* p, size_t n);
+size_t cfi_wide_utf8(const char* p, size_t at, size_t n);
+#endif
+
 #endif
 
 #endif
