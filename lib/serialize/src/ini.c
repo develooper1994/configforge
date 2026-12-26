@@ -350,6 +350,40 @@ static CF_NOINLINE cf_bool ini_name_refused(const ini_scan* s, const char* at,
                            cfi_text_offset(&s->t, at), (int)reason, "%s", what);
 }
 
+/* cf_text_trim, where the text has at most one space before it and one behind it:
+   nearly all of a key's and a value's. */
+CF_INLINE size_t ini_trim(const char* p, size_t n, const char** out) {
+    if ((n > 1u) && (*p == ' ')) {
+        ++p;
+        --n;
+    }
+    if ((n > 1u) && (p[n - 1u] == ' ')) {
+        --n;
+    }
+    if ((n != 0u) && ((unsigned char)*p > (unsigned char)' ') &&
+        ((unsigned char)p[n - 1u] > (unsigned char)' ')) {
+        *out = p;
+        return n;
+    }
+    return cf_text_trim(p, n, out);
+}
+
+/* Past the line feed at the cursor and the white space behind it, most often none. */
+CF_INLINE void ini_blanks(cfi_text* t) {
+    if ((t->p < t->end) && (*t->p == '\n')) {
+        ++t->p;
+        cf_text_track_line(&t->tr, t->p);
+    }
+    /* Where two bytes in a row are white space, more are likely. */
+    if (((t->end - t->p) >= 2) && ((unsigned char)t->p[0] <= (unsigned char)' ') &&
+        ((unsigned char)t->p[1] <= (unsigned char)' ')) {
+        t->p = cfi_text_blank_run(&t->tr, t->p, t->end);
+    }
+    if ((t->p < t->end) && ((unsigned char)*t->p <= (unsigned char)' ')) {
+        t->p = cf_text_blanks(CF_BLANK_INI, t->p, t->end);
+    }
+}
+
 /* The document, its text at s->t. */
 static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) {
     int          depth = 0;
@@ -373,7 +407,7 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
     }
 
     for (;;) {
-        s->t.p = cf_text_blanks(CF_BLANK_INI, s->t.p, s->t.end);
+        ini_blanks(&s->t);
         if (cfi_text_short(&s->t) != CF_FALSE) {
             cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
             continue;
@@ -451,31 +485,28 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
         {
             const char* const kstart = s->t.p;
             const char* const end    = s->t.end; /* the line is held: neither moves */
-            const char*       eq     = kstart;
-            const char*       key;
-            const char*       val;
-            size_t            klen;
-            size_t            vlen;
-            cf_value          v;
-            cf_loc            at;
-            unsigned int      col = cfi_text_col(&s->t, s->t.p);
+            const char* const vend   = ini_lf_end(kstart, end);
+            const char*  eq = (const char*)memchr(kstart, '=', (size_t)(vend - kstart));
+            const char*  key;
+            const char*  val;
+            size_t       klen;
+            size_t       vlen;
+            cf_value     v;
+            cf_loc       at;
+            unsigned int col = cfi_text_col(&s->t, s->t.p);
 
-            while ((eq < end) && (*eq != '=') && (*eq != '\n')) {
-                ++eq;
-            }
-            s->t.p = eq;
-            if ((eq >= end) || (*eq != '=')) {
+            s->t.p = (eq != NULL) ? eq : vend;
+            if (eq == NULL) {
                 return cf_text_fail_at(err, CF_E_SOURCE, s->file, s->t.tr.line, 0,
                                        cfi_text_offset(&s->t, s->t.p), CF_REASON_SYNTAX,
                                        "expected 'key = value'");
             }
-            klen = cf_text_trim(kstart, (size_t)(eq - kstart), &key);
+            klen = ini_trim(kstart, (size_t)(eq - kstart), &key);
             {
                 const char* const vstart = &eq[1];
-                const char* const vend   = ini_lf_end(vstart, end);
 
                 s->t.p = vend;
-                vlen   = cf_text_trim(vstart, (size_t)(vend - vstart), &val);
+                vlen   = ini_trim(vstart, (size_t)(vend - vstart), &val);
             }
             /* Quotes are stripped when they wrap the whole value.
                They are never required, so a value that merely contains
@@ -498,7 +529,8 @@ static cf_bool ini_document(ini_scan* s, const cf_doc_sink* out, cf_error* err) 
 
             {
                 size_t index = 0;
-                size_t nlen  = cfi_ini_bracket(key, klen, &index);
+                size_t nlen =
+                    (key[klen - 1u] == ']') ? cfi_ini_bracket(key, klen, &index) : 0u;
 
                 if ((nlen > 0u) && (index == 0u)) {
                     /* name[]: one more element of the run, or a new run */
