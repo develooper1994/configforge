@@ -65,13 +65,19 @@ Done, each with tests:
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
+Paused on 2026-12-26 for the allowance. The last commit (D-311, the TOML dotted-key
+fix, `scripts/bench/accepts.py`) was pushed while its checks still ran: the XML and
+emit tests had passed before the TOML fix; the whole suite and `gate.misra`
+(cppcheck 2.19) are to be run again on it, and the MISRA record refreshed if it asks.
+2.9.0: #371 green, then into dev, the full CI on dev, then #368 into main.
+
 To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
    and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer):
    the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built, and a key may be
-   `p:port` or `#text` (D-310, the maintainer's yes of 2026-12-26). Open: the writer still
-   refuses prefixes but `xml:`. D-309 (vectors) is built; the next free decision is D-311.
+   `p:port` or `#text` (D-310, the maintainer's yes of 2026-12-26); the writer declares
+   prefixes (D-311). D-309 (vectors) is built; the next free decision is D-312.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the

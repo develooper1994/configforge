@@ -421,8 +421,8 @@ typedef struct cf_codec {
        shorter and would have been global mutable state.
        An encoder writes the names it is given and remembers none: each
        name comes once in its table, and for TOML and INI a table's
-       values before its tables, and for XML "#text" before the rest of its
-       table. cf_dom_write sees to them. */
+       values before its tables, and for XML "#text", then its "xmlns" and
+       "xmlns:p", before the rest of its table. cf_dom_write sees to them. */
     cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
     size_t encoder_state_size;
 
@@ -601,6 +601,11 @@ CF_API void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col);
 /* The refusal of a value or a look-back longer than the window, at the
    next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE. */
 CF_NODISCARD CF_API cf_bool cfi_window_too_long(cfi_window* w);
+#if CF_WITH_XML && CF_WITH_EMIT
+/* Whether a value of this name is a declaration of XML, "xmlns" or "xmlns:p", which its
+   writer takes before the other members of the table but "#text" (D-311). */
+cf_bool cfi_xml_declares(const char* name, size_t n);
+#endif
 #endif /* CF_INTERNAL_API */
 
 /* Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)

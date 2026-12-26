@@ -16,6 +16,10 @@
    and no array is in an array. */
 #define XE_FRAMES (2 * CF_MAX_DEPTH + 2)
 
+/* What the declared prefixes have for themselves; the rest of the names' room is
+   theirs too. */
+#define XE_PREFIXES (2 * CF_MAX_DEPTH + 8)
+
 typedef struct xml_enc {
     cf_encoder_head head; /* first: CF_ENCODE_COMPACT, CF_ENCODE_ESCAPE_REFS */
     cf_sink*        out;
@@ -29,7 +33,10 @@ typedef struct xml_enc {
     /* Where each frame's name begins in path; it ends where the next begins.
        A table in an array has the array's. */
     cf_u16 from[XE_FRAMES];
-    char   path[CF_KEY_MAX];
+    /* The names from the front, and from the end down the prefixes declared by the
+       open elements, the last first: the declaring frame, the length and the prefix. */
+    cf_u16 low; /* where those begin */
+    char   path[CF_KEY_MAX + XE_PREFIXES];
 } xml_enc;
 
 /* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */

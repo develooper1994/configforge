@@ -286,6 +286,62 @@ static void test_text(void) {
            "xml needs no declaration");
 }
 
+/* D-311: a declaration is an attribute of its table, before the table's other members,
+   and a name's prefix is one that an open element declares. */
+static void test_prefixes(void) {
+    writes("{\"xmlns:p\":\"u<\",\"p:port\":\"1\",\"l\":[\"1\",\"2\"]}", 0u,
+           "<config xmlns:p=\"u&lt;\">\n"
+           "  <p:port>1</p:port>\n"
+           "  <l>1</l>\n"
+           "  <l>2</l>\n"
+           "</config>\n",
+           CF_TRUE, "at the root, a value");
+    writes("{\"xmlns\":\"\",\"a\":{\"xmlns\":\" d \",\"xmlns:q\":\"v\"}}",
+           CF_ENCODE_COMPACT,
+           "<config xmlns=\"\"><a xmlns=\" d \" xmlns:q=\"v\"></a></config>", CF_TRUE,
+           "a namespace without a prefix, and declarations alone");
+    writes(
+        "{\"p:t\":{\"xmlns:p\":\"u\",\"p:a\":{\"p:b\":\"1\"},\"p:l\":[\"1\",\"2\"]}}",
+        CF_ENCODE_COMPACT,
+        "<config><p:t xmlns:p=\"u\"><p:a><p:b>1</p:b></p:a><p:l>1</p:l><p:l>2</p:l>"
+        "</p:t></config>",
+        CF_TRUE, "a table that declares its own prefix");
+    writes("{\"p:m\":[{\"xmlns:p\":\"u\",\"p:a\":\"1\"},{\"xmlns:p\":\"v\"}]}",
+           CF_ENCODE_COMPACT,
+           "<config><p:m xmlns:p=\"u\"><p:a>1</p:a></p:m><p:m xmlns:p=\"v\"></p:m>"
+           "</config>",
+           CF_TRUE, "each table of a list declares it");
+    writes_read(
+        "{\"p:c\":{\"#text\":\"x\",\"xmlns:p\":\"u\",\"p:d\":\"1\"}}",
+        CF_ENCODE_COMPACT, "<config><p:c xmlns:p=\"u\" p:d=\"1\">x</p:c></config>",
+        "{\"p:c\":{\"xmlns:p\":\"u\",\"p:d\":\"1\",\"#text\":\"x\"}}", "beside a text");
+    writes("{\"xmlns:p\":\"u\",\"a\":{\"xmlns:p\":\"v\"},\"p:b\":\"1\"}",
+           CF_ENCODE_COMPACT,
+           "<config xmlns:p=\"u\"><a xmlns:p=\"v\"></a><p:b>1</p:b></config>", CF_TRUE,
+           "declared again below, and still declared after it");
+
+    refused("{\"p:a\":\"1\"}", "a value's prefix");
+    refused("{\"p:a\":{\"b\":\"1\"}}", "a table's prefix");
+    refused("{\"p:a\":{\"xmlns:q\":\"u\"}}", "a table that declares another");
+    refused("{\"p:a\":{\"b\":{\"xmlns:p\":\"u\"}}}", "declared too deep");
+    refused("{\"p:a\":[\"1\",\"2\"]}", "a list's prefix");
+    refused("{\"p:a\":[{\"xmlns:p\":\"u\"},{\"b\":\"1\"}]}",
+            "the second table's prefix");
+    refused("{\"a\":{\"xmlns:p\":\"u\"},\"p:b\":\"1\"}",
+            "a prefix whose element has ended");
+    refused("{\"xmlns:pq\":\"u\",\"p:b\":\"1\"}", "a prefix that begins another");
+    refused("{\"c\":{\"#text\":\"x\",\"p:d\":\"1\"}}", "an attribute's prefix");
+    refused("{\"a\":\"1\",\"xmlns:p\":\"u\"}", "a declaration after a value");
+    refused("{\"c\":{\"xmlns:p\":\"u\",\"#text\":\"x\"}}", "#text after a declaration");
+    refused("{\"xmlns:p\":\"\"}", "a prefix declared as nothing");
+    refused("{\"xmlns:\":\"u\"}", "a declaration of no prefix");
+    refused("{\"xmlns:xmlns\":\"u\"}", "xmlns declared");
+    refused("{\"xmlns:a:b\":\"u\"}", "two colons in a declaration");
+    refused("{\"xmlns:p\":\"\\u0001\"}", "a declaration's character");
+    refused("{\"xmlns:p\":{\"a\":\"1\"}}", "a declaration that is a table");
+    refused("{\"xmlns:p\":[\"1\",\"2\"]}", "a declaration that is a list");
+}
+
 static void test_refusals(void) {
     refused("{\"a b\":\"1\"}", "a name with a blank");
     refused("{\"\":\"1\"}", "an empty name");
@@ -293,8 +349,6 @@ static void test_refusals(void) {
     refused("{\"-a\":\"1\"}", "a name that begins with a hyphen");
     refused("{\"a<\":\"1\"}", "a name with markup");
     refused("{\"#a\":\"1\"}", "a name that is not #text");
-    refused("{\"p:a\":\"1\"}", "a prefix");
-    refused("{\"xmlns:p\":\"u\"}", "a namespace declaration as an element");
     refused("{\"xml:\":\"u\"}", "a prefix with no name");
     refused("{\"xml:a:b\":\"u\"}", "two colons");
     refused("{\"a b\":{\"c\":\"1\"}}", "a table's name");
@@ -321,7 +375,6 @@ static void test_refusals(void) {
     refused("{\"c\":{\"#text\":\"x\",\"d\":{\"e\":\"1\"}}}", "#text beside a table");
     refused("{\"c\":{\"#text\":\"x\",\"d\":[\"1\",\"2\"]}}", "#text beside an array");
     refused("{\"c\":{\"d\":\"1\",\"#text\":\"x\"}}", "#text after another value");
-    refused("{\"c\":{\"#text\":\"x\",\"p:d\":\"1\"}}", "a prefixed attribute");
     refused("{\"c\":{\"#text\":\"x\",\"d\":\"\\u0001\"}}", "an attribute's character");
 }
 
@@ -399,17 +452,43 @@ static void emit_refused(const char* json, const char* key, const char* what) {
     cf_config_free(c);
 }
 
-/* A key holds only a-z, 0-9, '_' and '-', so a configuration has neither
-   "#text" nor a prefix: of its names the writer refuses those that begin
-   with a digit or a hyphen. */
+/* Of a configuration's names the writer refuses those that begin with a digit or a
+   hyphen, and a prefix that no table around them declares. */
 static void test_emit_refusals(void) {
     emit_refused("{\"s\":{\"1a\":\"1\"}}", "'s.1a'", "a name, by its key");
     emit_refused("{\"s\":{\"-a\":{\"b\":\"1\"}}}", "'s.-a'", "a table, by its key");
+    emit_refused("{\"s\":{\"p:a\":\"1\"}}", "'s.p:a'", "a prefix, by its key");
     emit_refused("{\"s\":{\"a\":\"x \"}}", "'s.a'", "a text, by its key");
     emit_refused("{\"s\":{\"a\":\"\\u0001\"}}", "'s.a'", "a character, by its key");
     emit_refused("{\"s\":{\"l\":[\"1\"]}}", "'s.l'", "one element, by its key");
     emit_refused("{\"s\":{\"l\":[[\"1\",\"2\"],[\"3\",\"4\"]]}}", "'s.l",
                  "an array in an array, by its key");
+}
+
+/* The keys of a configuration are sorted, so "p:a" is before "xmlns:p" there; and an
+   attribute goes before the text that is written, with its "${" doubled all the same.
+ */
+static void test_emit_attributes(void) {
+    static const char json[] =
+        "{\"p:a\":\"1\",\"xmlns:p\":\"u\",\"a\":\"2\","
+        "\"c\":{\"z\":\"$${z}\",\"y\":\"$${y}\",\"#text\":\"$${t}\"}}";
+    static char buf[OUT_MAX];
+    cf_error    err = CF_ERROR_INIT;
+    cf_config*  c   = load(json);
+
+    check(c != NULL, "prefixes and attributes in a configuration");
+    if (c == NULL) {
+        return;
+    }
+    check(cf_emit(c, "xml", CF_EMIT_ALL, 0, buf, sizeof buf, &err) != 0, err.message);
+    check_text(buf,
+               "<config xmlns:p=\"u\">\n"
+               "  <a>2</a>\n"
+               "  <p:a>1</p:a>\n"
+               "  <c y=\"$${y}\" z=\"$${z}\">$${t}</c>\n"
+               "</config>\n",
+               "the declaration first, each reference doubled once");
+    cf_config_free(c);
 }
 
 static void test_emit(void) {
@@ -466,7 +545,8 @@ static void test_emit(void) {
 static void test_dom(void) {
     static const char json[] =
         "{\"c\":{\"d\":\"1\",\"#text\":\"x\",\"e\":\"2\"},\"p\":[{\"w\":\"1\","
-        "\"#text\":\"a\"},\"b\"]}";
+        "\"#text\":\"a\"},\"b\"],\"q:e\":{\"q:f\":\"1\",\"xmlns:r\":\"v\","
+        "\"g\":\"2\",\"xmlns:q\":\"u\"}}";
     static char buf[OUT_MAX];
     cf_error    err = CF_ERROR_INIT;
     cf_blob     in;
@@ -487,8 +567,12 @@ static void test_dom(void) {
                "  <c d=\"1\" e=\"2\">x</c>\n"
                "  <p w=\"1\">a</p>\n"
                "  <p>b</p>\n"
+               "  <q:e xmlns:r=\"v\" xmlns:q=\"u\">\n"
+               "    <q:f>1</q:f>\n"
+               "    <g>2</g>\n"
+               "  </q:e>\n"
                "</config>\n",
-               "\"#text\" wherever it stands in the tree");
+               "\"#text\" and declarations wherever they stand in the tree");
     cf_dom_free(dom);
 }
 #endif
@@ -499,9 +583,11 @@ int main(void) {
 #if CF_WITH_XML && CF_WITH_EMIT && CF_WITH_JSON
     test_bytes();
     test_text();
+    test_prefixes();
     test_refusals();
     test_limits();
     test_emit_refusals();
+    test_emit_attributes();
     test_emit();
 #if CF_WITH_DOM
     test_dom();

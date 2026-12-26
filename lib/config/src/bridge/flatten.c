@@ -1679,6 +1679,7 @@ typedef struct emit_ctx {
     cf_emit_pred pred;
     const void*  ctx;
     cf_bool      writeback;
+    cf_bool      xml;
 } emit_ctx;
 
 static cf_bool included(const emit_ctx* f, const cf_entry* e) {
@@ -1858,13 +1859,26 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     return CF_TRUE;
 }
 
-static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
-                          size_t hi, size_t plen, int depth, const emit_ctx* f,
-                          cf_error* err) {
-    size_t i;
-    int    pass;
+/* Whether the value of this name goes in the first pass over a table's values: all but
+   for XML, whose writer has "#text" and the declarations of prefixes before the rest.
+ */
+static cf_bool emit_early(const emit_ctx* f, const char* name, size_t n) {
+#if CF_WITH_XML
+    if (f != NULL && f->xml) {
+        return (name[0] == '#' || cfi_xml_declares(name, n)) ? CF_TRUE : CF_FALSE;
+    }
+#endif
+    (void)f;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
 
-    /* Leaves first. */
+static cf_bool emit_values(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
+                           size_t hi, size_t plen, const emit_ctx* f, cf_bool early,
+                           cf_error* err) {
+    size_t i;
+
     for (i = lo; i < hi; ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
         cf_bool         leaf;
@@ -1874,13 +1888,28 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             continue;
         }
         n = seg_len(e, plen, &leaf);
-        if (!leaf || !included(f, e)) {
+        if (!leaf || emit_early(f, e->key + plen, n) != early || !included(f, e)) {
             continue;
         }
         if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value,
                          emit_textual(f, e->selected), NULL)) {
             return emit_refused(ks, err, e);
         }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
+                          size_t hi, size_t plen, int depth, const emit_ctx* f,
+                          cf_error* err) {
+    size_t i;
+    int    pass;
+
+    /* Leaves first. */
+    if (!emit_values(ks, out, lo, hi, plen, f, CF_TRUE, err) ||
+        (f != NULL && f->xml &&
+         !emit_values(ks, out, lo, hi, plen, f, CF_FALSE, err))) {
+        return CF_FALSE;
     }
 
     /* Then the containers, each a contiguous run because the keys are
@@ -2032,14 +2061,15 @@ cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink* out, cf_error* err
     return cf_doc_emit_where(ks, out, NULL, NULL, err);
 }
 
-static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
-                              cf_emit_pred pred, const void* ctx, cf_bool writeback,
-                              cf_error* err) {
+cf_bool cfi_doc_emit_how(const cf_keyspace* ks, const cf_doc_sink* out,
+                         cf_emit_pred pred, const void* ctx, unsigned how,
+                         cf_error* err) {
     emit_ctx f;
 
     f.pred      = pred;
     f.ctx       = ctx;
-    f.writeback = writeback;
+    f.writeback = ((how & CFI_EMIT_OVERRIDES) != 0u) ? CF_TRUE : CF_FALSE;
+    f.xml       = ((how & CFI_EMIT_XML) != 0u) ? CF_TRUE : CF_FALSE;
 
     if (ks == NULL || out == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to emit");
@@ -2057,15 +2087,8 @@ static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
 
 cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
                           cf_emit_pred pred, const void* ctx, cf_error* err) {
-    return doc_emit_where(ks, out, pred, ctx, CF_FALSE, err);
+    return cfi_doc_emit_how(ks, out, pred, ctx, 0u, err);
 }
-
-#if CF_WITH_WRITEBACK
-cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks, const cf_doc_sink* out,
-                               cf_emit_pred pred, const void* ctx, cf_error* err) {
-    return doc_emit_where(ks, out, pred, ctx, CF_TRUE, err);
-}
-#endif
 
 #else /* !CF_WITH_EMIT */
 

@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - An XML DOCTYPE without an internal subset is passed over, and nothing is opened or fetched (D-308)
 - XML text beside attributes, in an element with no child, is read as the key `#text` (D-308)
 - A key may have a `:` inside a name and a `#` at the start of one, in every format, so an XML file with `p:port` or `#text` loads as a configuration; `CF_FOLD_NAMES` makes the keys it made (D-310)
+- XML is written with the prefixes that the document declares: `xmlns` and `xmlns:p` are attributes of their element, and a name whose prefix none declares is refused (D-311)
 
 ### Changed
 
@@ -28,6 +29,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- TOML: a dotted key may add to a table that a header only passed through, `[a.b.c]` and then `b.d = 1` under `[a]`; it was refused
 - `configforge query`: a node path whose index is past 64 bits is refused; it wrapped round, and named another element
 
 ## 2.9.0 — 2026-12-26

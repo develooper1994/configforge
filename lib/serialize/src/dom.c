@@ -502,12 +502,40 @@ static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
     return n;
 }
 
-/* XML's "#text", the element's text, which its writer takes before the other
-   members of the table. */
-static cf_bool dom_is_text(const cf_dom_node* n) {
-    return ((n != NULL) && (n->nlen == 5u) && (memcmp(n->name, "#text", 5) == 0))
-               ? CF_TRUE
-               : CF_FALSE;
+/* Where a member of a table stands for XML's writer: "#text", the element's text, then
+   what declares a prefix, then the rest. */
+static int dom_rank(const cf_dom_node* n) {
+    int rank = 2;
+
+    if ((n->nlen == 5u) && (strncmp(n->name, "#text", 5) == 0)) {
+        rank = 0;
+    }
+#if CF_WITH_XML && CF_WITH_EMIT
+    if ((n->kind == CF_DOM_SCALAR) &&
+        (cfi_xml_declares(n->name, n->nlen) != CF_FALSE)) {
+        rank = 1;
+    }
+#endif
+    return rank;
+}
+
+/* The first member of p after `n`, or from its first where that is NULL, in XML's
+   order: `rank` is n's. */
+static const cf_dom_node* dom_ranked(const cf_dom_node* p, const cf_dom_node* n,
+                                     int rank) {
+    const cf_dom_node* m = (n != NULL) ? n->next : p->first;
+
+    while (rank <= 2) {
+        while ((m != NULL) && (dom_rank(m) != rank)) {
+            m = m->next;
+        }
+        if (m != NULL) {
+            return m;
+        }
+        m = p->first;
+        ++rank;
+    }
+    return NULL;
 }
 
 /* The first member of p, or where TOML walks several tables as one, of the
@@ -526,11 +554,7 @@ static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* m;
 
     if ((form == DOM_XML) && (n->kind == CF_DOM_TABLE)) {
-        for (m = n->first; m != NULL; m = m->next) {
-            if (dom_is_text(m) != CF_FALSE) {
-                return m;
-            }
-        }
+        return dom_ranked(n, NULL, 0);
     }
     if (!dom_tables_last(n, form)) {
         return dom_first_from(n, form);
@@ -544,8 +568,7 @@ static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* p = n->parent;
 
     if ((form == DOM_XML) && (p->kind == CF_DOM_TABLE)) {
-        n = dom_is_text(n) ? p->first : n->next;
-        return dom_is_text(n) ? n->next : n;
+        return dom_ranked(p, n, dom_rank(n));
     }
     if (dom_tables_last(p, form) != CF_FALSE) {
         const cf_dom_node* m;

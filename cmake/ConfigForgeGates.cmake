@@ -226,6 +226,10 @@ function(configforge_add_gates tgt)
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     add_test(
+      NAME bench.accepts
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_accepts.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    add_test(
       NAME bench.counters
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_counters.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

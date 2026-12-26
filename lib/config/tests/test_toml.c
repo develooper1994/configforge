@@ -997,6 +997,13 @@ static void test_header_paths(void) {
         {"[[a]]\n[a.b]\nx = \"1\"\n[c]\n[[a]]\n[a.b]\nx = \"2\"\n", "a.0.b.x", "1"},
         {"[a.bc]\nx = \"1\"\n[a.b]\nx = \"2\"\n[a.\"b\"c]\n", NULL, NULL},
         {"[a.b]\nx = \"1\"\n[a.'b']\n", NULL, NULL},
+        /* tomlc17's tab9: a table that a header only passed through is defined by the
+           dotted keys, once: a header for it is then one too many. */
+        {"[a.b.c]\n[a]\nb.d = \"1\"\nb.e = \"2\"\n", "a.b.e", "2"},
+        {"[a.b.c]\nx = \"1\"\n[a]\nb.d = \"2\"\n[a.b.e]\ny = \"3\"\n", "a.b.c.x", "1"},
+        {"[a.b.c]\n[a]\nb.d = \"1\"\n[a.b]\n", NULL, NULL},
+        {"[a.b.c]\n[a]\nb.c = \"1\"\n", NULL, NULL},
+        {"[a.b.c]\n[a]\nb = \"1\"\n", NULL, NULL},
         {"[a.b]\nx = [[1]]\n[a.b.x]\n", NULL, NULL}};
     size_t i;
 

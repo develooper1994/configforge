@@ -1021,6 +1021,9 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
             if (c == 0u) {
                 return 0;
             }
+        } else if (s->nodes[c].kind == (cf_u8)TOML_IMPLICIT) {
+            /* Only on the way to a header's table: defined now, and by this. */
+            s->nodes[c].kind = (cf_u8)TOML_DOTTED;
         } else if (s->nodes[c].kind != (cf_u8)TOML_DOTTED) {
             const char* why;
             switch ((toml_def)s->nodes[c].kind) {
