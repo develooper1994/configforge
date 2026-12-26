@@ -363,6 +363,35 @@ static void plain(void) {
           "an empty one");
 }
 
+/* What is long is taken by 64 bytes: each byte that ends a run, and those beside them,
+   at every place of a text of every length to 200, for quotes that are turned and one
+   that is not. */
+static void plain_far(void) {
+    static const char ends[] = {'"',    '\'',   '\\',   '<',    '\x7F', '\x7E', '\x1F',
+                                '\x20', '\x00', '\x5D', '\x80', '\xFF', '\x02', '\x25'};
+    static const char quotes[] = {'"', '\'', '<', '`'};
+    char              buf[208];
+    size_t            n, at, e, q;
+    int               bad = 0;
+
+    for (n = 16; n <= 200; ++n) {
+        for (at = 0; at < n; ++at) {
+            for (e = 0; e < sizeof ends; ++e) {
+                char* p = buf + (at + e) % 8u;
+
+                memset(buf, 'a', sizeof buf);
+                p[at] = ends[e];
+                p[n]  = '"';
+                for (q = 0; q < sizeof quotes; ++q) {
+                    bad += cf_text_plain(p, n, quotes[q]) !=
+                           plain_bytewise(p, n, quotes[q], CF_FALSE);
+                }
+            }
+        }
+    }
+    check(bad == 0, "the plain run, 64 at a time and one at a time");
+}
+
 /* The inside of a TOML comment is taken in runs: every byte at every place of a
    comment of three words, against the rule read one character at a time. */
 static void comment_runs(void) {
@@ -448,6 +477,7 @@ int main(void) {
     skip_words();
     breaks();
     plain();
+    plain_far();
     comment_runs();
     blanks();
     track_breaks();
