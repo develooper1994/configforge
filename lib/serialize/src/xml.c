@@ -1157,7 +1157,7 @@ static cf_bool xml_is(const char* p, size_t n, const char* word) {
 
 /* The name at the cursor, which has a colon, and past it: a prefix and a name, each
    without one. Whether the prefix is declared is asked where the tag ends. */
-static cf_bool xml_take_prefixed(xml_scan* s, cf_bool attr, size_t* n) {
+static CF_NOINLINE cf_bool xml_take_prefixed(xml_scan* s, cf_bool attr, size_t* n) {
     const char* const p    = s->c.p;
     const size_t      all  = xml_name_length(p, s->c.end, CF_TRUE);
     const cf_u32      at   = (cf_u32)(size_t)(p - s->c.base);
@@ -1438,7 +1438,7 @@ static cf_bool xml_prefix(xml_scan* s, const cfi_spot* tag, cf_u32 at, size_t n)
 
 /* The prefixes of the start tag that ends: its own attributes, all read by now, count
    for every name of it. */
-static cf_bool xml_prefixes(xml_scan* s, const cfi_spot* tag) {
+static CF_NOINLINE cf_bool xml_prefixes(xml_scan* s, const cfi_spot* tag) {
     const xml_level* const l = &s->level[s->depth];
     size_t                 i;
 
@@ -1459,7 +1459,7 @@ static cf_bool xml_prefixes(xml_scan* s, const cfi_spot* tag) {
  * ================================================================== */
 
 /* The blanks at the ends of an element's text are none of its value. */
-static void xml_trim(xml_scan* s) {
+CF_INLINE void xml_trim(xml_scan* s) {
     while ((s->ntext > 0u) && xml_space(s->text[0])) {
         ++s->text;
         --s->ntext;
@@ -1471,7 +1471,7 @@ static void xml_trim(xml_scan* s) {
 
 /* The text of an element that has attributes and no child: the key "#text" of its
    table, after them. No element or attribute has that name. */
-static cf_bool xml_hash_text(xml_scan* s) {
+static CF_NOINLINE cf_bool xml_hash_text(xml_scan* s) {
     const cf_doc_sink* out = s->c.out;
     const xml_level*   l   = &s->level[s->depth];
     cf_value           v;
@@ -1560,8 +1560,18 @@ static cf_bool xml_open(xml_scan* s) {
     if (s->depth >= (cf_u32)CF_MAX_DEPTH) {
         return xml_fail_name(s, &w, CF_REASON_DEPTH, "nesting is too deep", at, n);
     }
-    if ((s->depth > 0u) && !xml_child(s, &w, at, n, &member)) {
-        return CF_FALSE;
+    if (s->depth > 0u) {
+        if (!xml_child(s, &w, at, n, &member)) {
+            return CF_FALSE;
+        }
+    } else if ((s->dtd_n != 0u) && (s->c.p < s->c.end) &&
+               ((n != (size_t)s->dtd_n) ||
+                (memcmp(&s->c.base[at], &s->c.base[s->dtd_at], n) != 0))) {
+        /* A name that is cut is said of where the tag does not end. */
+        return xml_fail_name(s, &w, CF_REASON_SYNTAX,
+                             "a root element whose name is not the DOCTYPE's", at, n);
+    } else {
+        /* the root a DOCTYPE names, or none named one */
     }
     ++s->depth;
     ++s->opened;
@@ -1739,27 +1749,6 @@ static cf_bool xml_doctype(xml_scan* s) {
             "configuration is attacked, and configuration needs neither");
     }
     return cfi_cur_fail(&s->c, xml_cut(s), "a DOCTYPE with what is not of one");
-}
-
-/* The root element, whose name a DOCTYPE has said. */
-static cf_bool xml_root(xml_scan* s) {
-    if (s->dtd_n != 0u) {
-        const char* const name = &s->c.p[1];
-        const size_t      n    = xml_name_length(name, s->c.end, CF_TRUE);
-
-        /* A name that is none, or is cut, is said of by the tag's reader. */
-        if ((n != 0u) && (&name[n] < s->c.end) &&
-            ((n != (size_t)s->dtd_n) ||
-             (memcmp(name, &s->c.base[s->dtd_at], n) != 0))) {
-            cfi_spot w;
-
-            cfi_cur_here(&s->c, &w);
-            return xml_fail_name(s, &w, CF_REASON_SYNTAX,
-                                 "a root element whose name is not the DOCTYPE's",
-                                 (cf_u32)(size_t)(name - s->c.base), n);
-        }
-    }
-    return xml_open(s);
 }
 
 /* What begins with "<!" at the cursor. */
@@ -2036,14 +2025,12 @@ static cf_bool xml_read(xml_scan* s) {
             ok = xml_marked(s);
         } else if (s->c.p[1] == '?') {
             ok = xml_instruction(s);
-        } else if (s->depth > 0u) {
-            ok = xml_open(s);
-        } else if (rooted) {
+        } else if ((s->depth == 0u) && rooted) {
             return cfi_cur_fail(&s->c, CF_REASON_TRAILING,
                                 "more after the root element");
         } else {
             rooted = CF_TRUE;
-            ok     = xml_root(s);
+            ok     = xml_open(s);
         }
         if (!ok) {
             return CF_FALSE;
