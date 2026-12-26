@@ -3,8 +3,10 @@ package configforge
 import (
 	"errors"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -122,5 +124,43 @@ func TestEditRefusals(t *testing.T) {
 	}
 	if err := cfg.Edit("user").Commit(""); err != ErrClosed {
 		t.Fatal(err)
+	}
+}
+
+// A name of a map stays when the program has nothing to say of it but what it is not.
+func TestMapNameWithUnknownStays(t *testing.T) {
+	type site struct {
+		Host string   `cf:",optional"`
+		Tags []string `cf:",optional"`
+	}
+	type settings struct {
+		Sites map[string]site
+	}
+	path := filepath.Join(t.TempDir(), "sites.json")
+	was := `{"sites": {"a": {"unknown": "keep"}}}`
+	if err := os.WriteFile(path, []byte(was), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var s settings
+	cfg, err := New().Overrides("user", RankUserFile, path).Unknown(UnknownIgnore).DefineStruct(&s).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if err := cfg.Fill(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Sites) != 1 {
+		t.Fatal(s)
+	}
+	e := cfg.Edit("user").SetStruct(&s)
+	if e.Len() != 0 {
+		t.Fatal(e.Len())
+	}
+	if err := e.Commit(""); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(path); !strings.Contains(string(now), `"unknown": "keep"`) {
+		t.Fatal(string(now))
 	}
 }

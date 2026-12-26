@@ -620,13 +620,15 @@ static cf_bool cli_option(cli_reading* r, const char* a) {
     const size_t klen    = cli_key(r, raw, n, had_eq, key, &negated);
     const char*  val     = "true";
 
-    if (klen == 0u) {
-        return cli_refuse(r, a, strcspn(a, "="), "is not a valid option");
-    }
     if ((a[1] != '-') && (n > 1u) && (r->arguments != NULL) &&
-        (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN) &&
+        ((klen == 0u) || (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN)) &&
         r->arguments->letter(r->arguments->ctx, a[1])) {
         return cli_refuse(r, a, 2u, "is an option of another command");
+    }
+    if (klen == 0u) {
+        /* Behind one dash and a letter may be the letter's value, a secret. */
+        return cli_refuse(r, a, (a[1] == '-') ? strcspn(a, "=") : 2u,
+                          "is not a valid option");
     }
     if (negated != CF_FALSE) {
         val = "false";

@@ -243,7 +243,8 @@ func (e *Edit) field(f *field, x reflect.Value) {
 			each(f.key+"."+strconv.Itoa(i), x.Index(i))
 		}
 		if f.optional && x.Len() == 0 && !e.c.Has(f.key+".count") {
-			return // there was none, and it is read as an empty one
+			e.Unset(f.key + ".count") // there was none, and it is read as an empty one
+			return
 		}
 		e.with(f.key+".count", func(h *C.cf_edit, k *C.char) {
 			C.cf_edit_set_int(h, k, C.cf_i64(x.Len()))
@@ -253,7 +254,7 @@ func (e *Edit) field(f *field, x reflect.Value) {
 	case f.pointer:
 		e.put(f, f.key, x.Elem())
 	case f.optional && x.IsZero() && !e.c.Has(f.key):
-		// it was not there, and is as it was
+		e.Unset(f.key) // it was not there; a map's name that has nothing else stays
 	default:
 		e.put(f, f.key, x)
 	}

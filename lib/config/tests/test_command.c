@@ -121,6 +121,7 @@ static void test_letters(void) {
     refuse(letters(), "-xo -v", "needs a value");
     refuse(letters(), "-pv", "port");
     refuse(letters(), "--a..b=secret", "argv[1]: '--a..b' is not a valid option");
+    refuse(letters(), "-z://user:secret", "argv[1]: '-z' is not a valid option");
     refuse(letters(), "--verbose=many", "verbose");
 }
 

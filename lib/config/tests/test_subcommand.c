@@ -146,6 +146,10 @@ static void test_refused(void) {
     refuse(tool(), "remote add", "'remote.add.name' is required");
     refuse(tool(), "remote list x", "one argument too many");
     refuse(tool(), "build -p", "needs a value");
+    refuse(tool(), "serve -uhttps://a:secret www",
+           "argv[2]: '-u' is an option of another command");
+    refuse(tool(), "serve -usecret www",
+           "argv[2]: '-u' is an option of another command");
 }
 
 /* "-uSECRET" is an option of `remote`, and its value is nobody's to quote. */

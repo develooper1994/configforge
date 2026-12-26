@@ -90,6 +90,7 @@ static cf_write_item* edit_slot(cf_edit* e, const char* key) {
     for (i = 0; i < e->count; ++i) {
         if (strcmp(e->items[i].key, key) == 0) {
             (void)memset(&e->raws[i], 0, sizeof e->raws[i]);
+            e->raws[i].again = CF_TRUE;
             return &e->items[i];
         }
     }
@@ -119,6 +120,7 @@ static cf_write_item* edit_slot(cf_edit* e, const char* key) {
             (void)edit_refuse(e, CF_E_MEMORY, key, "no room for the change");
             return NULL;
         }
+        (void)memset(&e->raws[e->count], 0, sizeof *e->raws);
         ++e->count;
         return slot;
     }
@@ -847,6 +849,74 @@ static cf_bool edit_mark(const edit_part* p) {
     return CF_TRUE;
 }
 
+/* The items to look at, sorted: those after the first `from`, and those before that
+   were set again. */
+static cf_bool edit_part_of(edit_part* p, cf_edit* e, size_t from) {
+    size_t i;
+
+    p->e     = e;
+    p->n     = 0;
+    p->items = (edit_item*)cf_arena_calloc(e->arena, e->count * sizeof *p->items);
+    if (p->items == NULL) {
+        return edit_refuse(e, CF_E_MEMORY, NULL, "no room for the change");
+    }
+    for (i = 0; i < e->count; ++i) {
+        if ((i >= from) || (e->raws[i].again != CF_FALSE)) {
+            p->items[p->n].it  = e->items[i];
+            p->items[p->n].raw = e->raws[i];
+            ++p->n;
+        }
+    }
+    qsort(p->items, p->n, sizeof *p->items, edit_order);
+    return CF_TRUE;
+}
+
+/* Whether item `at` of the edit, which had it before, is no more: it is under a table
+   that was unset since, or behind the length that a list was given; or cf_edit_changes
+   made it for what is there, and makes it again. */
+static cf_bool edit_over(const edit_part* p, size_t at) {
+    const char* const key  = p->e->items[at].key;
+    const cf_bool     made = p->e->raws[at].made;
+    char              table[CF_KEY_MAX + 8];
+    size_t            i;
+
+    for (i = 1; key[i] != '\0'; ++i) {
+        const edit_item* it;
+
+        if (key[i] != '.') {
+            continue;
+        }
+        (void)cf_fmt(table, sizeof table, "%S.count", key, i);
+        it = (made != CF_FALSE) ? edit_find(p, table) : NULL;
+        if ((it != NULL) && (it->it.op == CF_WRITE_SET)) {
+            return CF_TRUE;
+        }
+        table[i] = '\0';
+        it       = edit_find(p, table);
+        if ((it != NULL) && (it->it.op == CF_WRITE_DELETE) &&
+            ((made != CF_FALSE) || !edit_stays(p, key, i))) {
+            return CF_TRUE;
+        }
+    }
+    return edit_beyond(p, key, 0);
+}
+
+/* The items that are not looked at and stay, in front; how many they are. */
+static size_t edit_before(const edit_part* p, size_t from) {
+    cf_edit* const e = p->e;
+    size_t         n = 0;
+    size_t         i;
+
+    for (i = 0; i < from; ++i) {
+        if ((e->raws[i].again == CF_FALSE) && !edit_over(p, i)) {
+            e->items[n] = e->items[i];
+            e->raws[n]  = e->raws[i];
+            ++n;
+        }
+    }
+    return n;
+}
+
 cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     edit_part p;
     size_t    had;
@@ -855,21 +925,20 @@ cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     if ((e == NULL) || (e->failed != CF_FALSE)) {
         return CF_FALSE;
     }
-    if (from >= e->count) {
+    if (e->count == 0u) {
         return CF_TRUE;
     }
-    p.e     = e;
-    p.n     = e->count - from;
-    p.items = (edit_item*)cf_arena_calloc(e->arena, p.n * sizeof *p.items);
-    if (p.items == NULL) {
-        return edit_refuse(e, CF_E_MEMORY, NULL, "no room for the change");
+    if (!edit_part_of(&p, e, (from < e->count) ? from : e->count)) {
+        return CF_FALSE;
     }
+    from = edit_before(&p, (from < e->count) ? from : e->count);
+    /* What is looked at stands behind them, so that a key is found in the edit. */
     for (i = 0; i < p.n; ++i) {
-        p.items[i].it  = e->items[from + i];
-        p.items[i].raw = e->raws[from + i];
+        e->items[from + i] = p.items[i].it;
+        e->raws[from + i]  = p.items[i].raw;
     }
-    qsort(p.items, p.n, sizeof *p.items, edit_order);
-    had = e->count;
+    e->count = from + p.n;
+    had      = e->count;
     if (edit_mark(&p) == CF_FALSE) {
         return CF_FALSE;
     }
@@ -881,9 +950,15 @@ cf_bool cf_edit_changes(cf_edit* e, size_t from) {
             ++from;
         }
     }
+    for (i = had; i < e->count; ++i) {
+        e->raws[i].made = CF_TRUE;
+    }
     (void)memmove(&e->items[from], &e->items[had], (e->count - had) * sizeof *e->items);
     (void)memmove(&e->raws[from], &e->raws[had], (e->count - had) * sizeof *e->raws);
     e->count -= had - from;
+    for (i = 0; i < e->count; ++i) {
+        e->raws[i].again = CF_FALSE;
+    }
     return CF_TRUE;
 }
 
