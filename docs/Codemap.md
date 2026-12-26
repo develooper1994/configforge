@@ -5298,23 +5298,25 @@
 - codec_combine 180-208
 `tools/codec/convert.c`
 - struct cv_say 24-27
-- struct cv_args 29-43
-- cv_parse 48-98
-- cv_has_comments 101-112
-- cv_compact_ok 115-121
-- codec_notes 123-137
-- cv_what 140-173
-- cv_print 176-186
-- codec_writes 189-199
-- codec_losses 201-226
-- cv_report 230-261
-- cv_opened 265-309
-- cv_sql_target 316-322
-- cv_sql_ready 326-351
-- cv_stem 355-375
-- cv_sql_write 378-429
-- cv_to_sql 431-489
-- codec_convert 491-577
+- struct cv_args 29-44
+- cv_more 47-60
+- cv_parse 65-122
+- cv_has_comments 125-136
+- cv_compact_ok 139-145
+- codec_notes 147-161
+- cv_what 164-197
+- cv_print 200-210
+- codec_writes 213-223
+- codec_losses 225-250
+- cv_report 254-285
+- cv_opened 289-333
+- cv_sql_target 340-346
+- cv_by_nodes 348-350
+- cv_sql_ready 354-383
+- cv_stem 387-407
+- cv_sql_write 410-465
+- cv_to_sql 467-526
+- codec_convert 528-617
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5612,6 +5614,56 @@
 - sq_nodes 538-586
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-27
+- struct sq_records 61-67
+`tools/codec/sql_records.c`
+- struct sr_member 25-44
+- struct sr_row 46-50
+- struct sr_table 52-69
+- struct sr_ref 71-76
+- struct sr_ctx 78-91
+- sr_nomem 97-100
+- sr_path_of 102-115
+- sr_refuse 118-130
+- sr_refuse_name 132-136
+- sr_hash 142-151
+- sr_slots 153-176
+- sr_joined 179-199
+- sr_find 201-217
+- sr_place 220-278
+- sr_value 284-330
+- sr_table_new 332-347
+- sr_record 352-411
+- sr_list 414-451
+- sr_top 454-489
+- struct sr_name 495-498
+- sr_low 500-502
+- sr_name_order 504-517
+- sr_apart 520-535
+- sr_reserved 537-553
+- sr_names 555-604
+- sr_nulls 607-626
+- sr_cell 629-645
+- sr_order 647-660
+- sr_distinct 664-701
+- sr_named 705-733
+- sr_keys 735-767
+- sr_points 770-785
+- sr_refs 787-835
+- sr_type 841-848
+- sr_type_name 850-856
+- sr_label 859-862
+- sr_key_name 864-870
+- sr_reference 872-879
+- sr_column 881-906
+- sr_create 908-938
+- sr_alter 941-958
+- sr_about 961-980
+- sr_abouts 982-1033
+- sr_number 1035-1039
+- sr_scalar 1041-1066
+- sr_cells 1069-1085
+- sr_write 1087-1132
+- sq_tables 1134-1166
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6780,12 +6832,12 @@
 - components 885-908
 - compilers 909-960
 - yaml 961-988
-- fuzz 989-1033
-- coverage 1034-1071
-- mcdc 1072-1124
-- tsan 1125-1159
-- msan 1160-1193
-- ubsan-strict 1194-1208
-- afl 1209-1236
-- infer 1237-1314
-- conformance 1315-1566
+- fuzz 989-1034
+- coverage 1035-1072
+- mcdc 1073-1125
+- tsan 1126-1160
+- msan 1161-1194
+- ubsan-strict 1195-1209
+- afl 1210-1237
+- infer 1238-1315
+- conformance 1316-1567

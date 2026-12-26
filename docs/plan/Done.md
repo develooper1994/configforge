@@ -449,3 +449,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-6 | The settings inside an HTML page | 0f62fc77 | Q-sql.md |
 | Q-1 | A result of `query` in every format that is written | 7e6adfbd | Q-sql.md |
 | Q-2 | A document as a script of SQL, by its nodes | 9a2e1721 | Q-sql.md |
+| Q-3 | A document as related tables | 2e5d759f | Q-sql.md |
