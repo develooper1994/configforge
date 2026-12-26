@@ -624,8 +624,30 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
 #define TOML_BARE_ASCII                                                                \
     "a bare key holds only ASCII letters, digits, '_' and '-'; quote it"
 
-static cf_bool toml_bare(int c) {
-    return (cf_is_alnum(c) || (c == '_') || (c == '-')) ? CF_TRUE : CF_FALSE;
+/* 1 for each byte of a bare key: A-Z, a-z, 0-9, '_' and '-'. */
+/* clang-format off */
+static const unsigned char toml_bare_class[256] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+/* clang-format on */
+
+CF_INLINE cf_bool toml_bare(unsigned char c) {
+    return (toml_bare_class[c] != 0u) ? CF_TRUE : CF_FALSE;
 }
 
 /* One key segment: bare, "quoted" or 'quoted'. A quoted one that does not
@@ -2703,12 +2725,30 @@ static cf_bool toml_header(toml_scan* s) {
     return toml_end_of_line(s);
 }
 
+/* Past a line feed that stands right behind a value, where the next line begins with
+   its text, as most do; CF_FALSE, and the cursor where it was, for anything else. */
+CF_INLINE cf_bool toml_next_line(toml_scan* s) {
+    const char* const p = s->t.p;
+
+    if (((s->t.soft - p) < 2) || (p[0] != '\n') ||
+        ((unsigned char)(p[1] - '$') > (unsigned char)('~' - '$'))) {
+        return CF_FALSE;
+    }
+    s->t.p             = &p[1];
+    s->t.tr.line_start = &p[1];
+    ++s->t.tr.line;
+    return CF_TRUE;
+}
+
 /* Read up to the next header, or to EOF when headers are included. */
 static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
+    cf_bool there = CF_FALSE; /* the cursor is on the first byte of a line's text */
+
     for (;;) {
-        if (!toml_space_lines(s)) {
+        if ((there == CF_FALSE) && !toml_space_lines(s)) {
             return CF_FALSE;
         }
+        there = CF_FALSE;
         if (s->t.p >= s->t.end) {
             return cfi_text_failed(&s->t) ? CF_FALSE : CF_TRUE;
         }
@@ -2719,7 +2759,11 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
             if (!toml_header(s)) {
                 return CF_FALSE;
             }
-        } else if (!toml_keyval(s) || !toml_end_of_line(s)) {
+        } else if (!toml_keyval(s)) {
+            return CF_FALSE;
+        } else if (toml_next_line(s)) {
+            there = CF_TRUE;
+        } else if (!toml_end_of_line(s)) {
             return CF_FALSE;
         } else {
             /* every other case needs nothing */

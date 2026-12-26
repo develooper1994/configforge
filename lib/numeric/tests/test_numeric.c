@@ -267,6 +267,84 @@ static void check_f64_roundtrip(double value, size_t element) {
     }
 }
 
+/* The digits of a text, without its sign, point and exponent and the zeros at its ends.
+ */
+static size_t text_digits(const char* t, char* d) {
+    size_t n = 0;
+
+    for (; (*t != '\0') && (*t != 'e'); ++t) {
+        if ((*t >= '0') && (*t <= '9') && ((n != 0u) || (*t != '0'))) {
+            d[n++] = *t;
+        }
+    }
+    while ((n != 0u) && (d[n - 1u] == '0')) {
+        --n;
+    }
+    d[n] = '\0';
+    return n;
+}
+
+/* Whether v's text reads back as v, and neither it cut one digit shorter nor that with
+   its last digit one more does: the two that are nearest of all that are as short. */
+static int is_shortest(double v) {
+    char   t[CF_F64_DIGITS];
+    char   d[CF_F64_DIGITS];
+    double back = 0.0;
+    cf_u64 m    = 0;
+    size_t n;
+    size_t i;
+    int    e;
+    int    up;
+
+    if ((cf_f64_to_text(v, t, sizeof t) == 0u) ||
+        !cf_text_to_f64(t, strlen(t), &back, NULL) ||
+        (cf_f64_bits(back) != cf_f64_bits(v))) {
+        return 0;
+    }
+    n = text_digits(t, d);
+    for (i = 0; (i + 1u) < n; ++i) {
+        m = (m * 10u) + (cf_u64)(d[i] - '0');
+    }
+    if (m == 0u) {
+        return (n == 1u); /* there is no shorter one */
+    }
+    /* The power of ten of a text of n - 1 digits near v is one of these. */
+    for (e = -345; e <= 310; ++e) {
+        for (up = 0; up < 2; ++up) {
+            if (cf_f64_from_decimal(m + (cf_u64)up, e, &back) &&
+                (cf_f64_bits(back) == cf_f64_bits(v))) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* The text is the shortest at every exponent, for the first and the last fractions,
+   some between them, and the powers of two, whose gaps are two (D-25). */
+static void test_f64_shortest(void) {
+    cf_u64   seed = ((cf_u64)0x9E3779B9u << 32) | 0x7F4A7C15u;
+    unsigned e;
+    unsigned k;
+    int      bad = 0;
+
+    for (e = 0; e < 2047u; e += 3u) {
+        for (k = 0; k < 6u; ++k) {
+            const cf_u64 all = ((cf_u64)1 << 52) - 1u;
+            cf_u64       f;
+
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            f = (k < 2u) ? (cf_u64)k : ((k == 2u) ? all : (seed & all));
+            if ((e != 0u) || (f != 0u)) {
+                bad += !is_shortest(cf_f64_from_bits(((cf_u64)e << 52) | f));
+            }
+        }
+    }
+    check(bad == 0, "the shortest text at every exponent");
+}
+
 static void test_f64_roundtrip(void) {
     static const double vals[] = {
         0.1, 0.2, 0.3, 1.0 / 3.0, 2.0 / 3.0, 1.0, 2.0, 3.0, 10.0, 1e10, 1e-10, 1e100,
@@ -895,6 +973,7 @@ int main(int argc, char** argv) {
     test_f64_carry();
     test_f64_one_step();
     test_f64_roundtrip();
+    test_f64_shortest();
     test_f64_halfway();
     test_f64_rejects_nonfinite();
     test_f64_prefix();
