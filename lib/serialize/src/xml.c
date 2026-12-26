@@ -567,6 +567,15 @@ static const char* xml_no_element(const char* p, const char* end) {
     return NULL;
 }
 
+/* The first `c` from p, or NULL. In tags with nothing between them it is at p or the
+   byte after, which needs no call. */
+static const char* xml_seek(const char* p, const char* end, char c) {
+    if (((size_t)(end - p) >= 2u) && ((p[0] == c) || (p[1] == c))) {
+        return (p[0] == c) ? p : &p[1];
+    }
+    return (const char*)memchr(p, (int)c, (size_t)(end - p));
+}
+
 /* One more note, or XML_NO_NOTE when there is no room: those there are stay right,
    and what comes after them is looked at again. */
 static size_t xml_note_new(xml_scan* s, cf_bool* full) {
@@ -609,7 +618,7 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
         cf_bool same;
         size_t  note = XML_NO_NOTE;
 
-        p = (const char*)memchr(p, (int)'<', (size_t)(end - p));
+        p = xml_seek(p, end, '<');
         if ((p == NULL) || ((size_t)(end - p) < 3u)) {
             break;
         }
@@ -618,7 +627,7 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
                 break;
             }
             --d;
-            p = (const char*)memchr(p, (int)'>', (size_t)(end - p));
+            p = xml_seek(&p[2], end, '>');
             continue;
         }
         if ((p[1] == '!') || (p[1] == '?')) {
@@ -1000,7 +1009,13 @@ static void xml_break(xml_scan* s) {
 static const char* xml_blank_run(xml_scan* s, const char* start) {
     const char* const p = s->c.p;
 
-    s->c.p = cfi_text_blank_run(&s->c.tr, p, s->c.end);
+    /* One line feed before what is no blank is no run. */
+    if ((*p == '\n') && ((s->c.end - p) >= 2) && ((unsigned char)p[1] > 0x20u)) {
+        s->c.p = &p[1];
+        cf_text_track_line(&s->c.tr, s->c.p);
+    } else {
+        s->c.p = cfi_text_blank_run(&s->c.tr, p, s->c.end);
+    }
     return ((p == start) && ((s->level[s->depth].is & (unsigned)XML_IS_TEXT) == 0u))
                ? s->c.p
                : start;
