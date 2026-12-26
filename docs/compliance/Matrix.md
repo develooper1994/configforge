@@ -213,7 +213,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.15.2 | clean | - | - | - |
 | R.15.3 | clean | - | - | - |
 | R.15.4 | backlog | 23 | 13 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.15.5 | deviation | 4330 | 98 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
+| R.15.5 | deviation | 4333 | 98 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
 | R.15.6 | clean | - | - | - |
 | R.15.7 | clean | - | - | - |
 
@@ -240,7 +240,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.17.5 | not checked | - | - | review |
 | R.17.6 | clean | - | - | - |
 | R.17.7 | backlog | 1 | 1 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.17.8 | backlog | 167 | 31 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.17.8 | backlog | 166 | 30 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.17.9 | not checked | - | - | review |
 | R.17.10 | not checked | - | - | review |
 | R.17.11 | not checked | - | - | review |

@@ -1490,10 +1490,10 @@
 - edit_part_of 854-872
 - edit_over 877-902
 - edit_before 905-918
-- cf_edit_changes 920-963
-- cf_edit_count 965-967
-- cf_edit_abort 969-975
-- cf_edit_commit 977-991
+- cf_edit_changes 920-964
+- cf_edit_count 966-968
+- cf_edit_abort 970-976
+- cf_edit_commit 978-992
 `lib/config/src/core/errors.c`
 - cfi_entry_fail 18-24
 - cfi_entry_null 26-33

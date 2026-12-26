@@ -374,7 +374,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/config/src/core/command.c | 12 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/config.c | 281 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/define.c | 127 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/config/src/core/edit.c | 42 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/config/src/core/edit.c | 45 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/errors.c | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/fields.c | 81 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/iterate.c | 11 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -481,7 +481,6 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 17.8 | lib/config/src/bridge/schema.c | 9 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/core/config.c | 6 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/core/define.c | 10 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
-17.8 | lib/config/src/core/edit.c | 1 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/core/keyspace.c | 13 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/core/live.c | 2 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/config/src/core/misread.c | 1 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from

@@ -919,6 +919,7 @@ static size_t edit_before(const edit_part* p, size_t from) {
 
 cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     edit_part p;
+    size_t    kept; /* the items in front that stay */
     size_t    had;
     size_t    i;
 
@@ -931,13 +932,13 @@ cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     if (!edit_part_of(&p, e, (from < e->count) ? from : e->count)) {
         return CF_FALSE;
     }
-    from = edit_before(&p, (from < e->count) ? from : e->count);
+    kept = edit_before(&p, (from < e->count) ? from : e->count);
     /* What is looked at stands behind them, so that a key is found in the edit. */
     for (i = 0; i < p.n; ++i) {
-        e->items[from + i] = p.items[i].it;
-        e->raws[from + i]  = p.items[i].raw;
+        e->items[kept + i] = p.items[i].it;
+        e->raws[kept + i]  = p.items[i].raw;
     }
-    e->count = from + p.n;
+    e->count = kept + p.n;
     had      = e->count;
     if (edit_mark(&p) == CF_FALSE) {
         return CF_FALSE;
@@ -945,17 +946,17 @@ cf_bool cf_edit_changes(cf_edit* e, size_t from) {
     /* What was found to unset stands behind; the kept ones go in front of it. */
     for (i = 0; i < p.n; ++i) {
         if (p.items[i].mark == EDIT_KEEP) {
-            e->items[from] = p.items[i].it;
-            e->raws[from]  = p.items[i].raw;
-            ++from;
+            e->items[kept] = p.items[i].it;
+            e->raws[kept]  = p.items[i].raw;
+            ++kept;
         }
     }
     for (i = had; i < e->count; ++i) {
         e->raws[i].made = CF_TRUE;
     }
-    (void)memmove(&e->items[from], &e->items[had], (e->count - had) * sizeof *e->items);
-    (void)memmove(&e->raws[from], &e->raws[had], (e->count - had) * sizeof *e->raws);
-    e->count -= had - from;
+    (void)memmove(&e->items[kept], &e->items[had], (e->count - had) * sizeof *e->items);
+    (void)memmove(&e->raws[kept], &e->raws[had], (e->count - had) * sizeof *e->raws);
+    e->count -= had - kept;
     for (i = 0; i < e->count; ++i) {
         e->raws[i].again = CF_FALSE;
     }
