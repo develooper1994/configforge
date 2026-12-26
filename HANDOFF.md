@@ -111,12 +111,15 @@ Parked for the maintainer: the `-m` cards.
 2.10.0 is out, merge `dev` and go on there. Both trials are settled: the simple lines of TOML
 are in (`96a59687`), the way of its own for JSON numbers is left, with its numbers in D-307.
 
-The computer was in use when these were chosen, so they were chosen by instructions. On a
-quiet one, measure the time of `96a59687`: TOML's `table-wide` guesses wrong 14 times a
-KB and not 9, with 43% fewer instructions.
+In since then, each chosen by instructions because the computer was in use: YAML's plain
+entries in one step (`17f1c5d3`), XML's elements of one text in one step (`2c3bc009`).
 
-Next, in this order: JSON with Clang, which is behind
-yyjson on `table-wide` (16%), `numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied
-while it is scanned; one count of XML `strings-utf8` with Clang beside pugixml; AVX2 at run
-time as a question with numbers in issue 151, since it changes D-309. Every way of a scan
-has to pass `unit.test_text_vector`.
+On a quiet computer, measure the time of `96a59687`, `17f1c5d3` and `2c3bc009` against
+`82f06c33`. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
+`numbers-edge` with Clang 25 and not 18, XML's `nest-deep` has 1.4% more instructions.
+
+Next, in this order: AVX2 at run time as a question with numbers in issue 151, since it
+changes D-309 (every way of a scan has to pass `unit.test_text_vector`); JSON with Clang,
+which is behind yyjson on `table-wide` (16%), `numbers-edge` (15%) and `mixed` (5%); JSON
+`records`, copied while it is scanned; one count of XML `strings-utf8` with Clang beside
+pugixml.
