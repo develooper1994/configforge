@@ -198,6 +198,17 @@ static cf_bool read_twice(const cf_codec* codec, const blob* v, const cf_error* 
     return CF_FALSE;
 }
 
+/* Whether a stream of YAML may refuse at a later byte: the whole read looks ahead for
+   the ':' that makes a key of a collection, and refuses it at its start; a stream meets
+   a fault inside the collection first. */
+static cf_bool inside_a_key(const cf_codec* codec, const cf_error* err,
+                            const outcome* whole) {
+    return (strcmp(codec->name, "yaml") == 0 && !whole->ok &&
+            whole->reason == (int)CF_REASON_KEY && err->offset > whole->offset)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The bytes read again as a stream by a codec with a reader of its own for one
    (D-173): it reads the same key space, or refuses at the same byte. It may find
    another of several faults: one before a byte that is not UTF-8, and in a binary
@@ -235,7 +246,8 @@ static void feed_streamed(const cf_codec* codec, const blob* v, const outcome* w
         cf_ks_resolve(&ks);
         cf_ks_infer_untyped(&ks);
     }
-    if (!ok && read_twice(codec, v, &err, whole)) {
+    if (!ok &&
+        (read_twice(codec, v, &err, whole) || inside_a_key(codec, &err, whole))) {
         return;
     }
     if (ok != whole->ok || (ok && cf_ks_digest(&ks) != whole->digest) ||

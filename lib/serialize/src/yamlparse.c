@@ -195,11 +195,12 @@ static size_t yp_lines(const char* p, size_t from, size_t n) {
 }
 
 /* One line more of a stream, at least, after what is in hand; at the end of the
-   input, what there is. The text before y->keep, or before y->p, is let go. */
+   input, what there is. The text before y->keep, or before y->p, is let go, but not
+   the start of the line at y->p, which has text before y->p only at the input's end. */
 static void yp_more(yp* y) {
     const size_t line = yp_off(y, y->tr.line_start);
     const size_t at   = yp_off(y, y->p);
-    const size_t from = (y->keep < at) ? y->keep : at;
+    const size_t from = (y->keep < line) ? y->keep : line;
     const size_t had  = yp_off(y, y->end) - from; /* whole lines */
     size_t       seen = had;                      /* and what holds no more */
     size_t       whole;

@@ -794,6 +794,7 @@ static void test_yaml(bytes* b) {
     same(c, b, NULL, "yaml: every kind of flow");
     every_change(c, b, "yaml: each byte of flow changed, and a cut at each");
     slid(c, b, "a: 1\n", "b: c\n\n\n d\n", "yaml: in a plain scalar");
+    slid(c, b, "a: 1\n", "b: c\n \t \t", "yaml: in blanks that no line's end follows");
     slid(c, b, "a: 1\n", "\xef\xbb\xbf# b\n\n---\n", "yaml: in what follows a mark");
 
     yaml_long(c, b, "a: ", "xyz\xc3\xa7 ", n, "\nb: 1\n", NULL, "yaml: a long line");
