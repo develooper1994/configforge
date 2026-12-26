@@ -843,6 +843,14 @@ static int yp_plain_stop(const yp* y) {
     return 0;
 }
 
+/* Room for k bytes more of the value, where it grows with the document: else a run
+   that does not fit would be looked through again at each of its bytes. */
+static cf_bool yp_room(yp* y, size_t n, size_t k) {
+    return ((k < (y->cap - n)) || !cfi_streamed(y->w))
+               ? CF_TRUE
+               : yp_grow(y, &y->buf, &y->cap, n, n + k + 1u);
+}
+
 /* k bytes that stand for themselves, moved to the value in one piece. False
    where they do not fit: the reader then takes them one at a time and refuses
    the first that does not. */
@@ -1099,8 +1107,15 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
         int c;
 
         c = yp_c(y, 0);
-        if ((c != quote) && (c != '\\') && yp_take(y, &k, yp_quoted_run(y, quote))) {
-            continue;
+        if ((c != quote) && (c != '\\')) {
+            const size_t run = yp_quoted_run(y, quote);
+
+            if (!yp_room(y, k, run)) {
+                return CF_FALSE;
+            }
+            if (yp_take(y, &k, run) != 0) {
+                continue;
+            }
         }
         if (c < 0) {
             return yp_fail(y, CF_REASON_TRUNCATED, "a quoted value is not closed");
@@ -1315,10 +1330,16 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
         leading_blank = yp_blank((unsigned char)*y->p);
         while ((y->p < y->end) && !yp_brk(*y->p)) {
             /* A backslash means nothing here and goes one at a time. */
-            if (((unsigned char)*y->p < 0x80u) &&
-                yp_take(y, &k,
-                        cf_text_plain_ascii(y->p, (size_t)(y->end - y->p), '\\'))) {
-                continue;
+            if ((unsigned char)*y->p < 0x80u) {
+                const size_t run =
+                    cf_text_plain_ascii(y->p, (size_t)(y->end - y->p), '\\');
+
+                if (!yp_room(y, k, run)) {
+                    return CF_FALSE;
+                }
+                if (yp_take(y, &k, run) != 0) {
+                    continue;
+                }
             }
             if (!yp_printable((unsigned char)*y->p)) {
                 return yp_fail(y, CF_REASON_CONTROL,

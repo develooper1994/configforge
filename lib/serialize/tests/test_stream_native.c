@@ -803,6 +803,15 @@ static void test_yaml(bytes* b) {
     yaml_long(c, b, "a: x\n", "\n", n, "b: 1\n", NULL, "yaml: many empty lines");
     yaml_long(c, b, "a: x\n", "\n", n, " y\nb: }", "", "yaml: many empty lines inside");
     yaml_long(c, b, "a: \"", "\\L\n  ", n, "\"\n", NULL, "yaml: a long quoted scalar");
+    yaml_long(c, b, "a: \"", "x", n, "\"\n", NULL, "yaml: a quoted scalar in one line");
+    yaml_long(c, b, "a: '", "x y", n, "'\n", NULL, "yaml: and one in single quotes");
+    yaml_long(c, b, "a: |\n  ", "xyz", n, "\n", NULL,
+              "yaml: a block scalar's long line");
+    b->n = 0; /* looked through once, not at each byte */
+    text(b, "a: \"");
+    fill(b, "x", ROOM / 8u);
+    text(b, "\"\n");
+    same(c, b, NULL, "yaml: a quoted scalar of an eighth of the room");
     yaml_long(c, b, "a: >\n", "  b\n\n", n, " c\n", "", "yaml: a long block scalar");
     yaml_long(c, b, "a: &", "k", n, " 1\nb: *k", "not defined",
               "yaml: a long anchor's name");

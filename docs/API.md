@@ -3372,7 +3372,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L627).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L637).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
@@ -3381,7 +3381,8 @@ cover what follows them, a table's values and arrays go before its
 tables where a header would take them (TOML: at the top; INI: in every
 table), and TOML gets the tables of one name
 as one and refuses a value or an array whose name came before; for "xml" a
-table's "#text" goes first and its "xmlns" and "xmlns:p" next. `out`
+table's "#text" goes first and its "xmlns" and "xmlns:p" next, and a name
+given twice is refused, for its reader would have a list. `out`
 counts what would have been written past its
 room, as cf_sink does, so a call with no room measures. CF_FALSE with
 `err` set when `c` does not write (CF_E_CAPABILITY) or its encoder

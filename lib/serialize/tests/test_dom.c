@@ -539,6 +539,36 @@ static void test_names_once(void) {
     }
 }
 
+/* XML's reader makes a list of an element that is there again, and refuses an attribute
+   that is: of two members of one name the writer takes neither. */
+static void test_xml_once(void) {
+    static const char* const text[] = {
+        "{\"c\": {\"a\": \"1\", \"a\": \"2\"}}",
+        "{\"c\": {\"a\": \"1\", \"b\": \"2\", \"a\": \"3\"}}",
+        "{\"c\": {\"#text\": \"x\", \"a\": \"1\", \"a\": \"2\"}}",
+        "{\"a\": {\"x\": \"1\"}, \"a\": {\"y\": \"2\"}}",
+        "{\"a\": [\"1\", \"2\"], \"a\": {\"y\": \"2\"}}"};
+    size_t i;
+
+    if (cf_codec_by_name("json") == NULL || cf_codec_by_name("xml") == NULL ||
+        !can_write(cf_codec_by_name("xml"))) {
+        return;
+    }
+    for (i = 0; i < sizeof text / sizeof text[0]; ++i) {
+        cf_error err = CF_ERROR_INIT;
+        cf_dom*  dom = read_text("json", text[i], "once.json");
+        char     buf[256];
+        cf_sink  out;
+
+        cf_sink_init(&out, buf, sizeof buf);
+        check(!cf_dom_write(dom, cf_codec_by_name("xml"), &out, &err) &&
+                  strstr(err.message, "'a' is given twice") != NULL,
+              text[i]);
+        cf_error_clear(&err);
+        cf_dom_free(dom);
+    }
+}
+
 /* The places of the scalar events, in order. */
 typedef struct places {
     cf_loc at[64];
@@ -1075,6 +1105,7 @@ int main(void) {
     test_header_again();
     test_repeated_names();
     test_names_once();
+    test_xml_once();
     test_locations();
     test_accessors();
     test_refusals();

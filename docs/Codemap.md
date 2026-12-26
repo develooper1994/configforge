@@ -4734,32 +4734,35 @@
 - xml_decode 2309-2313
 - cfi_xml_name_ok 2318-2321
 `lib/serialize/src/xml_emit.c`
-- xe_blank 46-48
-- xe_trimmed 50-52
-- xe_chars 55-80
-- xe_name 84-105
-- xe_owner 110-113
-- xe_declared 116-128
-- xe_known 131-136
-- xe_settled 140-148
-- cfi_xml_declares 150-155
-- xe_escape 159-211
-- xe_attribute 213-220
-- xe_insert 224-251
-- xe_line 254-261
-- xe_tag 263-267
-- xe_push 270-278
-- xe_room 281-285
-- xe_declare 289-321
-- xe_table 324-357
-- xe_array 359-375
-- xe_count 378-382
-- xe_scalar 384-459
-- xe_end 461-510
-- cfi_xml_encoder 512-529
+- xe_blank 47-49
+- xe_trimmed 51-53
+- xe_chars 56-81
+- xe_name 85-106
+- xe_owner 111-114
+- xe_declared 117-129
+- xe_known 132-137
+- xe_settled 141-149
+- cfi_xml_declares 151-156
+- xe_escape 160-212
+- xe_attribute 214-221
+- xe_insert 225-252
+- xe_turn 254-263
+- xe_settle 267-282
+- xe_add 287-308
+- xe_line 311-318
+- xe_tag 320-324
+- xe_push 327-335
+- xe_room 338-341
+- xe_declare 345-377
+- xe_table 380-413
+- xe_array 415-431
+- xe_count 434-438
+- xe_scalar 440-515
+- xe_end 517-567
+- cfi_xml_encoder 569-586
 `lib/serialize/src/xml_internal.h`
-- struct xml_enc 23-40
-- typedef xml_enc_fits 43
+- struct xml_enc 23-42
+- typedef xml_enc_fits 45
 `lib/serialize/src/yaml.c`
 - struct yaml_level 82-85
 - struct yaml_rec 93-102
@@ -4924,41 +4927,42 @@
 - yp_colon 808-811
 - yp_plain_start 815-826
 - yp_plain_stop 830-844
-- yp_take 849-857
-- yp_plain_line 860-914
-- yp_plain_ends 919-931
-- yp_plain 935-990
-- yp_quoted_fold 995-1033
-- yp_escape 1054-1074
-- yp_quoted_run 1079-1090
-- yp_quoted 1092-1170
-- yp_block_breaks 1175-1232
-- yp_block_scalar 1236-1357
-- yp_peek_node 1367-1486
-- yp_is_key 1490-1512
-- yp_deeper 1521-1526
-- yp_alias 1529-1555
-- yp_flow_skip 1559-1588
-- yp_flow_pair_value 1592-1608
-- yp_flow_key 1610-1625
-- yp_flow_collection 1627-1692
-- yp_flow_node 1695-1722
-- yp_block_key 1725-1747
-- yp_tabbed 1750-1758
-- yp_pairs 1764-1817
-- yp_block_map 1820-1910
-- yp_words 1916-1957
-- yp_block_seq 1960-1991
-- yp_same_seq 1996-1999
-- yp_none_here 2003-2006
-- yp_tab_before 2009-2018
-- yp_block_node 2020-2120
-- yp_directive 2127-2215
-- yp_init 2217-2223
-- yp_documents 2226-2306
-- cf_yaml_parse 2308-2322
-- cfi_yaml_parse_window 2324-2346
-- typedef cf_yamlparse_empty 2351
+- yp_room 848-852
+- yp_take 857-865
+- yp_plain_line 868-922
+- yp_plain_ends 927-939
+- yp_plain 943-998
+- yp_quoted_fold 1003-1041
+- yp_escape 1062-1082
+- yp_quoted_run 1087-1098
+- yp_quoted 1100-1185
+- yp_block_breaks 1190-1247
+- yp_block_scalar 1251-1378
+- yp_peek_node 1388-1507
+- yp_is_key 1511-1533
+- yp_deeper 1542-1547
+- yp_alias 1550-1576
+- yp_flow_skip 1580-1609
+- yp_flow_pair_value 1613-1629
+- yp_flow_key 1631-1646
+- yp_flow_collection 1648-1713
+- yp_flow_node 1716-1743
+- yp_block_key 1746-1768
+- yp_tabbed 1771-1779
+- yp_pairs 1785-1838
+- yp_block_map 1841-1931
+- yp_words 1937-1978
+- yp_block_seq 1981-2012
+- yp_same_seq 2017-2020
+- yp_none_here 2024-2027
+- yp_tab_before 2030-2039
+- yp_block_node 2041-2141
+- yp_directive 2148-2236
+- yp_init 2238-2244
+- yp_documents 2247-2327
+- cf_yaml_parse 2329-2343
+- cfi_yaml_parse_window 2345-2367
+- typedef cf_yamlparse_empty 2372
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

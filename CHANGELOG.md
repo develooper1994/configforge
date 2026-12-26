@@ -34,6 +34,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - TOML: a dotted key may add to a table that a header only passed through, `[a.b.c]` and then `b.d = 1` under `[a]`; it was refused
+- YAML read from a stream: a quoted value or a block scalar with one very long line took time by the square of its length
 - `configforge query`: a node path whose index is past 64 bits is refused; it wrapped round, and named another element
 
 ## 2.9.0 — 2026-12-26
