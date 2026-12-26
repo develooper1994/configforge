@@ -254,9 +254,8 @@ static const unsigned char xml_class[256] = {
 #undef C
 #undef W
 
-/* The length of the name at p, with a colon in it only where `colon` is set; 0 where
-   none begins. */
-static size_t xml_name_length(const char* p, const char* end, cf_bool colon) {
+/* xml_name_length for every name. */
+static CF_NOINLINE size_t xml_name_any(const char* p, const char* end, cf_bool colon) {
     const char* const start = p;
 
     if ((p < end) && (xml_class[(unsigned char)*p] == XML_NAME_LATER)) {
@@ -290,6 +289,36 @@ static size_t xml_name_length(const char* p, const char* end, cf_bool colon) {
         }
     }
     return (size_t)(p - start);
+}
+
+/* The length of the name at p, with a colon in it only where `colon` is set; 0 where
+   none begins. Most are of ASCII and have no colon. */
+CF_INLINE size_t xml_name_length(const char* p, const char* end, cf_bool colon) {
+    const char* q = p;
+
+    if ((p < end) && (xml_class[(unsigned char)*p] != XML_NAME_LATER)) {
+        while ((q < end) &&
+               ((xml_class[(unsigned char)*q] & (unsigned)XML_NAME) != 0u)) {
+            ++q;
+        }
+        if ((q != p) && (q < end) && ((unsigned char)*q < 0x80u) && (*q != ':')) {
+            return (size_t)(q - p);
+        }
+    }
+    return xml_name_any(p, end, colon);
+}
+
+/* Whether the n bytes at a, one or more, are those at b: a name of one needs no call.
+ */
+CF_INLINE cf_bool xml_alike(const char* a, const char* b, size_t n) {
+    return ((*a == *b) && ((n == 1u) || (memcmp(a, b, n) == 0))) ? CF_TRUE : CF_FALSE;
+}
+
+/* cfi_cur_here, asked for at each tag. */
+CF_INLINE void xml_here(const cfi_cur* c, cfi_spot* w) {
+    w->at   = c->p;
+    w->line = c->tr.line;
+    w->col  = (unsigned int)(c->p - c->tr.line_start) + 1u;
 }
 
 /* What is said of a tag or a declaration that is not one: that it is cut when it has
@@ -630,21 +659,27 @@ static CF_NOINLINE void xml_index_name(xml_scan* s, size_t many, xml_slot* gap,
     }
 }
 
-/* The name that xml_find has not found is one of the level's, at `gap` if any. */
-static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
-                            xml_slot* gap, cf_u32 mark) {
+/* Room for a name more than there are. */
+static CF_NOINLINE cf_bool xml_names_room(xml_scan* s) {
     const size_t used = s->nnames * sizeof(xml_name);
     void*        any  = s->names;
     char*        room = (char*)any;
-    size_t       many;
 
-    if ((used + sizeof(xml_name)) > s->capnames) {
-        if (!cf_sink_grow(s->c.out, &room, &s->capnames, used,
-                          used + sizeof(xml_name))) {
-            return xml_no_room(s);
-        }
-        any      = room;
-        s->names = (xml_name*)any;
+    if (!cf_sink_grow(s->c.out, &room, &s->capnames, used, used + sizeof(xml_name))) {
+        return xml_no_room(s);
+    }
+    any      = room;
+    s->names = (xml_name*)any;
+    return CF_TRUE;
+}
+
+/* The name that xml_find has not found is one of the level's, at `gap` if any. */
+CF_INLINE cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
+                               xml_slot* gap, cf_u32 mark) {
+    size_t many;
+
+    if ((((s->nnames + 1u) * sizeof(xml_name)) > s->capnames) && !xml_names_room(s)) {
+        return CF_FALSE;
     }
     s->names[s->nnames].at = at;
     s->names[s->nnames].n  = ((cf_u32)n << 1) | (attr ? 1u : 0u);
@@ -680,10 +715,13 @@ typedef struct xml_ahead {
 
 /* Past the rest of a tag. Whether it has attributes and whether it is empty; NULL
    where the document ends in it. */
-static const char* xml_tag_end(const char* p, const char* end, cf_bool* attrs,
-                               cf_bool* empty) {
+CF_INLINE const char* xml_tag_end(const char* p, const char* end, cf_bool* attrs,
+                                  cf_bool* empty) {
     *attrs = CF_FALSE;
     *empty = CF_FALSE;
+    if ((p < end) && (*p == '>')) {
+        return &p[1];
+    }
     while (p < end) {
         const char c = *p;
 
@@ -807,11 +845,10 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
             continue;
         }
         ++p;
-        n = xml_name_length(p, end, CF_TRUE);
-        same =
-            ((n != 0u) && (up[d].nprev == n) && (memcmp(&base[up[d].prev], p, n) == 0))
-                ? CF_TRUE
-                : CF_FALSE;
+        n    = xml_name_length(p, end, CF_TRUE);
+        same = ((n != 0u) && (up[d].nprev == n) && xml_alike(&base[up[d].prev], p, n))
+                   ? CF_TRUE
+                   : CF_FALSE;
         if (same && (up[d].prev_note != XML_NO_NOTE)) {
             s->notes[up[d].prev_note] = '\1';
         }
@@ -1197,6 +1234,14 @@ static cf_bool xml_content(xml_scan* s) {
     const char* const end   = s->c.end;
     const char*       start = s->c.p;
 
+    /* One line feed between two tags. */
+    if (((end - start) >= 2) && (start[0] == '\n') && (start[1] == '<') &&
+        ((s->level[s->depth].is & (unsigned)XML_IS_TEXT) == 0u)) {
+        s->c.p             = &start[1];
+        s->c.tr.line_start = s->c.p;
+        ++s->c.tr.line;
+        return CF_TRUE;
+    }
     if ((start < end) && ((unsigned char)*start <= 0x20u)) {
         start = xml_blank_run(s, start);
     }
@@ -1325,8 +1370,8 @@ static CF_NOINLINE cf_bool xml_take_prefixed(xml_scan* s, cf_bool attr, size_t* 
 }
 
 /* The name at the cursor and past it; `attr` for an attribute's. */
-static cf_bool xml_take_name(xml_scan* s, const char* what, cf_bool attr, cf_u32* at,
-                             size_t* n) {
+CF_INLINE cf_bool xml_take_name(xml_scan* s, const char* what, cf_bool attr, cf_u32* at,
+                                size_t* n) {
     *n  = xml_name_length(s->c.p, s->c.end, CF_FALSE);
     *at = (cf_u32)(size_t)(s->c.p - s->c.base);
     if ((&s->c.p[*n] < s->c.end) && (s->c.p[*n] == ':')) {
@@ -1480,7 +1525,9 @@ static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
         return xml_settle(s, l, CF_TRUE);
     }
     *member = CF_FALSE;
-    found   = xml_find(s, name, n, &gap, &mark);
+    /* The first has none before it to be compared with. */
+    found =
+        (s->nnames == (size_t)l->first) ? XML_NONE : xml_find(s, name, n, &gap, &mark);
     if (found != XML_NONE) {
         return ((s->names[found].n & 1u) != 0u)
                    ? xml_fail_name(s, w, CF_REASON_STRUCTURE,
@@ -1714,7 +1761,7 @@ static cf_bool xml_open(xml_scan* s) {
     cfi_spot   w;
     xml_level* l;
 
-    cfi_cur_here(&s->c, &w);
+    xml_here(&s->c, &w);
     ++s->c.p;
     if (!xml_take_name(s, "a < that begins no tag", CF_FALSE, &at, &n)) {
         return CF_FALSE;
@@ -1790,9 +1837,9 @@ static cf_bool xml_end_tag(xml_scan* s) {
     const size_t           n    = (size_t)l->n;
     cfi_spot               w;
 
-    cfi_cur_here(&s->c, &w);
+    xml_here(&s->c, &w);
     if ((s->depth == 0u) || ((size_t)(s->c.end - name) < n) ||
-        (memcmp(name, &s->c.base[l->at], n) != 0) ||
+        !xml_alike(name, &s->c.base[l->at], n) ||
         ((&name[n] < s->c.end) && (name[n] != '>') && !xml_space(name[n]))) {
         return cfi_cur_fail(&s->c,
                             (memchr(name, (int)'>', (size_t)(s->c.end - name)) == NULL)
