@@ -1002,7 +1002,6 @@ static CF_NOINLINE void gen_digits_exact(double v, cf_digits* out) {
 /* The digits of v, which is above 0: by the short ways, or the exact one, whose numbers
    take a kilobyte of stack that the others do not. */
 static void cf_gen_digits(double v, cf_digits* out) {
-    out->d[0] = '0'; /* there is a digit always: said for who reads d[0] alone */
 #if CF_F64_EVAL_ONCE
     if (gen_digits_short(v, out)) {
         return;
