@@ -187,25 +187,66 @@ static cf_bool xml_name_wide(cf_u32 cp, cf_bool first) {
                : CF_FALSE;
 }
 
-static cf_bool xml_name_byte(char c) {
-    return (cf_is_lower((unsigned char)c) || cf_is_digit((unsigned char)c) ||
-            ((c >= 'A') && (c <= 'Z')) || (c == '_') || (c == '-') || (c == '.'))
-               ? CF_TRUE
-               : CF_FALSE;
-}
+/* What a byte is in a name. */
+enum {
+    XML_NAME       = 1, /* of a name, in ASCII */
+    XML_NAME_LATER = 3, /* and not its first   */
+    XML_NAME_COLON = 4,
+    XML_NAME_WIDE  = 8 /* of a character past ASCII, which is decoded */
+};
+
+#define N XML_NAME
+#define L XML_NAME_LATER
+#define C XML_NAME_COLON
+#define W XML_NAME_WIDE
+/* clang-format off */
+static const unsigned char xml_class[256] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L, L, 0,
+    L, L, L, L, L, L, L, L, L, L, C, 0, 0, 0, 0, 0,
+    0, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N,
+    N, N, N, N, N, N, N, N, N, N, N, 0, 0, 0, 0, N,
+    0, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N,
+    N, N, N, N, N, N, N, N, N, N, N, 0, 0, 0, 0, 0,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W,
+    W, W, W, W, W, W, W, W, W, W, W, W, W, W, W, W};
+/* clang-format on */
+#undef N
+#undef L
+#undef C
+#undef W
 
 /* The length of the name at p, with a colon in it only where `colon` is set; 0 where
    none begins. */
 static size_t xml_name_length(const char* p, const char* end, cf_bool colon) {
     const char* const start = p;
 
-    if ((p < end) && (cf_is_digit((unsigned char)*p) || (*p == '-') || (*p == '.'))) {
+    if ((p < end) && (xml_class[(unsigned char)*p] == XML_NAME_LATER)) {
         return 0u;
     }
-    while (p < end) {
-        if (xml_name_byte(*p) || (colon && (*p == ':'))) {
+    for (;;) {
+        unsigned c = 0u;
+
+        while (p < end) {
+            c = xml_class[(unsigned char)*p];
+            if ((c & (unsigned)XML_NAME) == 0u) {
+                break;
+            }
             ++p;
-        } else if ((unsigned char)*p >= 0x80u) {
+        }
+        if (p >= end) {
+            break;
+        }
+        if (colon && (c == (unsigned)XML_NAME_COLON)) {
+            ++p;
+        } else if (c == (unsigned)XML_NAME_WIDE) {
             cf_u32       cp = 0u;
             const size_t n  = cf_text_utf8_decode(p, end, &cp);
 
