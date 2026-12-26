@@ -57,7 +57,8 @@ The whole suite passed after the last change, but for `gate.format.cmake` and
 Two sessions, so that they do not meet: Claude-Speed, which has hardware counters (WSL 2 with
 Ubuntu 26.04), does step 4 on `claude/speed-counters` by the list in issue 151. The cloud
 session, Claude-Platform, does the rest and merges that branch here: the suite, `gate.misra`
-with its records, clang-tidy 21, and old beside new on random documents.
+with its records (`scripts/check/backlog.py` against dev's: a `backlog` row may not grow,
+each new report is mended or gets a reason), clang-tidy 21, and old beside new on random documents.
 
 To do, in this order:
 
