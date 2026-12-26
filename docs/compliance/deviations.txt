@@ -428,7 +428,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/compose.c | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/detect.c | 26 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/digits_internal.h | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/dom.c | 42 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/dom.c | 43 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/escapes_internal.h | 5 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/flatbuffers.c | 91 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/hcl.c | 58 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -646,7 +646,6 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 21.14 | lib/serialize/src/bson.c | 1 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/capnp.c | 1 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/detect.c | 2 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
-21.14 | lib/serialize/src/dom.c | 1 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/flatbuffers.c | 2 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/hcl.c | 4 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
 21.14 | lib/serialize/src/hocon.c | 1 | deviation | the texts are characters of a stated length and not strings that end with a NUL, so strncmp would stop at a NUL that is a part of them
@@ -692,7 +691,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 21.16 | lib/serialize/src/capnp.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/cbor.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/detect.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
-21.16 | lib/serialize/src/dom.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
+21.16 | lib/serialize/src/dom.c | 2 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/flatbuffers.c | 3 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/hcl.c | 5 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them
 21.16 | lib/serialize/src/hocon.c | 1 | deviation | the operands are arrays of characters, compared byte by byte as the file format defines them

@@ -65,10 +65,9 @@ Done, each with tests:
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
-Paused on 2026-12-26 for the allowance. The last commit (D-311, the TOML dotted-key
-fix, `scripts/bench/accepts.py`) was pushed while its checks still ran: the XML and
-emit tests had passed before the TOML fix; the whole suite and `gate.misra`
-(cppcheck 2.19) are to be run again on it, and the MISRA record refreshed if it asks.
+Paused on 2026-12-26 for the allowance, with everything pushed and checked: the whole
+suite, `gate.misra` (cppcheck 2.19), and XML's writer over 60,000 random trees under
+ASan and UBSan.
 2.9.0: #371 green, then into dev, the full CI on dev, then #368 into main.
 
 To do, in this order:
