@@ -418,8 +418,7 @@ static void xml_slot_fill(xml_scan* s, xml_slot* x, cf_u32 entry, cf_u32 depth,
 static void xml_slot_put(xml_scan* s, cf_u32 entry, cf_u32 depth) {
     const xml_name* e    = &s->names[entry];
     cf_u32          mark = 0u;
-    xml_slot*       x    = xml_slot_of(s, &s->c.base[e->at], (size_t)(e->n >> 1), depth,
-                                       &mark);
+    xml_slot* x = xml_slot_of(s, &s->c.base[e->at], (size_t)(e->n >> 1), depth, &mark);
 
     xml_slot_fill(s, x, entry, depth, mark);
 }
@@ -493,7 +492,7 @@ static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n, xml_slot**
     return XML_NONE;
 }
 
-/* The name that xml_find has not found is one of the level's, at `gap` if it has one. */
+/* The name that xml_find has not found is one of the level's, at `gap` if any. */
 static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
                             xml_slot* gap, cf_u32 mark) {
     const size_t used = s->nnames * sizeof(xml_name);
@@ -1013,12 +1012,11 @@ static cf_bool xml_references(xml_scan* s) {
     do {
         char        spare[4];
         const char* p;
-        size_t      n    = 0u;
+        size_t      n = 0u;
         /* A table's ntext is of a child of it, whose value may wait. */
-        const int here =
-            ((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) &&
-            (s->gathered != CF_FALSE) && (s->ntext != 0u) &&
-            ((s->room.cap - s->ntext) > sizeof spare);
+        const int here = ((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) &&
+                         (s->gathered != CF_FALSE) && (s->ntext != 0u) &&
+                         ((s->room.cap - s->ntext) > sizeof spare);
 
         p = xml_ref(s->c.p, end, here ? &s->room.p[s->ntext] : spare, &n);
         if (p == NULL) {
