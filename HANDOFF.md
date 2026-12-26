@@ -1,23 +1,21 @@
 # Handoff
 
-State of 2026-12-26, after the second review of PR 368, by Claude-Platform. Check each line against
-the tree and the runs before you build on it. Delete this file in the commit
-that finishes its last step (docs/Plan.md, "The loop").
+State of 2026-12-26, by Claude-Platform. Check each line against the tree and the runs
+before you build on it. Delete this file in the commit that finishes its last step
+(docs/Plan.md, "The loop").
 
 ## 1. 2.9.0
 
-`dev` is at `f760e9d6` (PR 371). PR 372 has what the third review of PR 368 found; this
-branch has the same fixes. Its full CI was started again for `3e3be685`: the newest `ci full` run of its branch.
+In `main` (`ed612b1e`) and tagged; `dev` begins again there. Left: see that its release
+run ends well and that "Latest" is 2.9.0 (it was 2.6.0, whose release ended last).
 
-1. That run green and no comment unanswered: merge PR 372 to `dev`, then PR 368 to `main`.
-2. If the merge deletes `dev`, push it again from main's commit.
-3. Tag main's commit v2.9.0, note in issue 151. v2.6.0, v2.7.0 and v2.8.0 are tagged.
+A cloud session's token may not push a tag nor delete a branch (403): Claude-Speed does
+it when a line in issue 151 names it. SECURITY.md holds: what the "Security" lines of an
+unreleased version are about is not explained in public before the release.
 
-A cloud session's token may not push a tag nor delete a branch (403). SECURITY.md
-holds: what the "Security" lines of an unreleased version are about is not
-explained in public before the release.
+## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
 
-## 2. 2.10.0: `claude/batch-19`, no PR yet
+Then 2.11.0: HTML's embedded settings (docs/Roadmap.md, "2.11.0").
 
 It has batch-18 merged into it, up to `8f9aa1e5`: merge again what 2.9.0 still gets.
 
@@ -56,16 +54,10 @@ Done, each with tests:
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
-Paused on 2026-12-26 for the allowance, with everything pushed and checked: the whole
-suite, `gate.misra` (cppcheck 2.19), and XML's writer over 60,000 random trees under
-ASan and UBSan.
-2.9.0: #371 green, then into dev, the full CI on dev, then #368 into main.
-
-Two sessions, so that they do not meet: the one with hardware counters does step 4 alone, on
-`claude/speed-counters` cut from this branch, and only the readers of JSON, TOML and YAML with
-the scans in `lib/text`. The cloud session does the rest: 2.9.0, this branch's CI, XML, and
-merging `claude/speed-counters` here. A machine that has shown its counters: WSL 2 with Ubuntu
-26.04 (`counters.py --check` said yes); whether it counts cache misses too is not known.
+Two sessions, so that they do not meet: Claude-Speed, which has hardware counters (WSL 2 with
+Ubuntu 26.04), does step 4 on `claude/speed-counters` by the list in issue 151. The cloud
+session, Claude-Platform, does the rest and merges that branch here: the suite, `gate.misra`
+with its records, clang-tidy 21, and old beside new on random documents.
 
 To do, in this order:
 

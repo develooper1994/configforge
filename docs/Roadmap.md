@@ -1405,6 +1405,28 @@ useful first. Before P-19, since speed is measured last.
 * ✅ **A table that may be null inside a list's table or under a name**, with required
   keys, and relations within such a table (Y-84).
 
+### 2.11.0: the settings inside an HTML page (accepted by the maintainer, 2026-12-26; not yet a card)
+
+A page is not a configuration: `<p>a <b>b</b></p>` is mixed content, which has no
+key (D-23), so reading HTML as XML is read would refuse nearly every page. What a
+page does carry is data for a program, and that is what is read:
+
+* the JSON of `<script type="application/json">`, by the JSON reader;
+* `<meta name="..." content="...">`, each value a text.
+
+`.html` and `.htm` are one format, and it is read only. Nothing is fetched and no
+script is run. The rest of the page is passed over, and only as much of HTML's
+syntax is known as it takes to pass it safely: comments, quoted attributes, and
+the elements whose content is text (`script`, `style`, `textarea`, `title`). A
+tree of the page, HTML5's error recovery and writing are not part of it.
+
+To settle in the card, with what is proposed: `meta` is a table of that name; a
+script's data is under its `id`, and one script without an `id` is the top level;
+two that give one key are an error. The hardest inputs to keep as tests: `</script>`
+inside a JSON string, `<!--` inside a script, an attribute without quotes, a page
+cut short. Speed is measured against a reader of HTML (lexbor, gumbo) that is asked
+for the same two things.
+
 ## Open decisions
 
 None. Two were decided on 2026-11-11:

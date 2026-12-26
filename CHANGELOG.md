@@ -25,6 +25,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - TOML is read faster: whole numbers, arrays and deep `[headers]` about twice as fast (D-307)
 - Reals are read faster, with one reader of digits for JSON and TOML: twice as fast in TOML, a quarter faster in JSON (D-307)
 - Strings with escapes are read faster: four times or more in TOML, twice in YAML, and by two fifths in JSON (D-307)
+- YAML is read faster: lists of short values three to four times, mappings of short entries about twice (D-307)
+- INI is read a quarter to four times faster, `.properties` a third to nine times (D-309)
+- A small document starts sooner, in every format: its codec is found by name without a call (D-307)
 - A list of records with a contract loads in about half the time and with two fifths less memory (D-307)
 
 ### Fixed
