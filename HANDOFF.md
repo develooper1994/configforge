@@ -58,6 +58,10 @@ session, Claude-Platform, does the rest and merges that branch here: the suite, 
 with its records (`scripts/check/backlog.py` against dev's: a `backlog` row may not grow,
 each new report is mended or gets a reason), clang-tidy 21, and old beside new on random documents.
 
+Before a push that touches `lib/`, build the single file for Windows too, since it takes
+in windows.h, whose macros (`near`, `far`, `small`) are no names for a variable:
+`python3 scripts/generate/amalgamate.py . <dir>`, then `x86_64-w64-mingw32-gcc -c`.
+
 To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON

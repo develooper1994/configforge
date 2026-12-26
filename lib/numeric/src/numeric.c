@@ -633,11 +633,11 @@ static f64_wide f64_normal(f64_wide w) {
 /* 10^q cut off to 128 bits whose first is set, for q from F64_POW_LOW to below
    F64_POW_HIGH; whole for 0 to 27. */
 CF_INLINE f64_wide f64_power(int q) {
-    const int at   = q - F64_POW_LOW;
-    cf_u64    near = f64_pow_near[at % F64_POW_STEP];
+    const int at    = q - F64_POW_LOW;
+    cf_u64    power = f64_pow_near[at % F64_POW_STEP];
 
-    near <<= f64_zeros(near);
-    return f64_normal(f64_mul_wide(f64_pow_far[at / F64_POW_STEP], near));
+    power <<= f64_zeros(power);
+    return f64_normal(f64_mul_wide(f64_pow_far[at / F64_POW_STEP], power));
 }
 #else
 #define CF_F64_PRODUCT 0
