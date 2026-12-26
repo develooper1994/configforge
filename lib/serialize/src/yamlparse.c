@@ -1756,6 +1756,65 @@ static int yp_tabbed(const yp* y) {
     return 0;
 }
 
+/* The entries from the key at the cursor on that are one short word each side, as
+   "port: 80", where the line after it begins a word at the mapping's column m too: such
+   a line ends the value, and is no marker. The cursor is left at the first entry that
+   is anything else, on its line. A whole document only. */
+static CF_NOINLINE cf_bool yp_pairs(yp* y, int m) {
+    const size_t in = (size_t)m;
+
+    for (;;) {
+        const char* const key  = y->p;
+        const char* const kend = yp_word(key, y->end);
+        const size_t      klen = (size_t)(kend - key);
+        const char*       val;
+        const char*       next;
+        size_t            vlen;
+        size_t            k = 0u;
+        yp_place          at;
+
+        if ((klen == 0u) || (klen > (size_t)YP_KEY_MAX) || ((klen + 1u) >= y->cap) ||
+            ((y->end - kend) < 4) || (kend[0] != ':') || (kend[1] != ' ')) {
+            return CF_TRUE;
+        }
+        val  = kend + 2;
+        next = yp_word(val, y->end);
+        vlen = (size_t)(next - val);
+        if ((vlen == 0u) || ((vlen == 1u) && (*val == '-')) ||
+            ((vlen + 1u) >= y->cap) || (next >= y->end) || (*next != '\n')) {
+            return CF_TRUE;
+        }
+        ++next;
+        if ((size_t)(y->end - next) <= in) {
+            return CF_TRUE;
+        }
+        while ((k < in) && (next[k] == ' ')) {
+            ++k;
+        }
+        if ((k != in) || !yp_wordly(next[in]) || (next[in] == '-') ||
+            (next[in] == '.')) {
+            return CF_TRUE;
+        }
+        at = yp_here(y, key);
+        (void)memcpy(y->buf, key, klen);
+        y->buf[klen] = '\0';
+        y->p         = kend;
+        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, klen, CF_TRUE, &at)) {
+            return CF_FALSE;
+        }
+        at = yp_here(y, val);
+        (void)memcpy(y->buf, val, vlen);
+        y->buf[vlen] = '\0';
+        y->p         = next - 1;
+        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, vlen, CF_TRUE, &at)) {
+            return CF_FALSE;
+        }
+        y->p = next;
+        yp_line(y);
+        y->p = next + in;
+    }
+}
+
 /* The entries of a block mapping at column m. */
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
     int empty_value = 0; /* the last entry's value was empty */
@@ -1764,6 +1823,8 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
         return CF_FALSE;
     }
     for (;;) {
+        const unsigned line = y->tr.line;
+
         if ((*y->p == '?') && yp_blankz(yp_c(y, 1))) {
             empty_value = 0;
             ++y->p;
@@ -1832,9 +1893,66 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                                         : "this line is indented more than its "
                                           "mapping's keys");
         }
+        /* From the second on, a mapping of one being read as any node, and where the
+           entry before was one line: empty lines between them are likely again. */
+        if (!cfi_streamed(y->w) && (y->tr.line == (line + 1u))) {
+            const char* const was = y->p;
+
+            if (!yp_pairs(y, m)) {
+                return CF_FALSE;
+            }
+            empty_value = (y->p == was) ? empty_value : 0;
+        }
     }
     --y->depth;
     return yp_end(y);
+}
+
+/* The entries from the '-' at the cursor on that are one short word each, as "- 12",
+   where the line after it is an entry of the same sequence, at column s: such a line
+   ends the word, which is then no key and has no second line. The cursor is left at the
+   '-' of the first entry that is anything else, on its line. A whole document only. */
+static CF_NOINLINE cf_bool yp_words(yp* y, int s) {
+    const size_t in = (size_t)s;
+
+    for (;;) {
+        const char* const from = y->p + 2;
+        const char*       q;
+        const char*       next;
+        size_t            n;
+        size_t            k = 0u;
+        yp_place          at;
+
+        if (((y->end - y->p) < 4) || (y->p[1] != ' ')) {
+            return CF_TRUE;
+        }
+        q = yp_word(from, y->end);
+        n = (size_t)(q - from);
+        if ((n == 0u) || ((n == 1u) && (*from == '-')) || ((n + 1u) >= y->cap) ||
+            (q >= y->end) || (*q != '\n')) {
+            return CF_TRUE;
+        }
+        next = q + 1;
+        if ((size_t)(y->end - next) < (in + 2u)) {
+            return CF_TRUE;
+        }
+        while ((k < in) && (next[k] == ' ')) {
+            ++k;
+        }
+        if ((k != in) || (next[in] != '-') || (next[in + 1u] != ' ')) {
+            return CF_TRUE;
+        }
+        at = yp_here(y, from);
+        (void)memcpy(y->buf, from, n);
+        y->buf[n] = '\0';
+        y->p      = q;
+        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, n, CF_TRUE, &at)) {
+            return CF_FALSE;
+        }
+        y->p = next;
+        yp_line(y);
+        y->p = next + in;
+    }
 }
 
 /* The entries of a block sequence at column s. */
@@ -1861,6 +1979,10 @@ static cf_bool yp_block_seq(yp* y, int s, const yp_props* pr) {
         }
         if (!((*y->p == '-') && yp_blankz(yp_c(y, 1)))) {
             break; /* the mapping this sequence is the value of goes on */
+        }
+        /* From the second on: a sequence of one is read as any node. */
+        if (!cfi_streamed(y->w) && !yp_words(y, s)) {
+            return CF_FALSE;
         }
     }
     --y->depth;

@@ -40,7 +40,7 @@ hand.
 | space | `yamlparse.c` | `yp_comment` | 29 | `cf_text_comment` | keep (a word at a time: the library's per-byte search costs far more) |
 | space | `yamlparse.c` | `yp_skip` | 37 | `cf_text_skip` | keep (YAML's comment rule (a '#' after white space)) |
 | space | `yamlparse.c` | `yp_line_rest` | 12 | `cf_text_eol` | keep (YAML's rule: nothing but a comment may follow) |
-| space | `properties.c` | `prop_eol` | 3 | `cf_text_eol` | shared |
+| space | `properties.c` | `prop_eol` | 13 | `cf_text_eol` | shared |
 | space | `properties.c` | `prop_next_line` | 4 | `cf_text_break` | shared |
 | line | `toml.c` | `toml_newline` | 9 | `cf_text_break` | shared (TOML's two-byte break) |
 | line | `yamlparse.c` | `yp_eat_break` | 4 | `cf_text_break` | shared |
@@ -51,6 +51,6 @@ hand.
 | utf8 | 5 | 53 | 0 |
 | escape | 2 | 67 | 0 |
 | number | 6 | 316 | 0 |
-| space | 11 | 136 | 0 |
+| space | 11 | 146 | 0 |
 | line | 3 | 20 | 0 |
 <!-- helpers:end -->
