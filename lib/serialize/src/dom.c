@@ -527,7 +527,7 @@ static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
 
     if ((form == DOM_XML) && (n->kind == CF_DOM_TABLE)) {
         for (m = n->first; m != NULL; m = m->next) {
-            if (dom_is_text(m)) {
+            if (dom_is_text(m) != CF_FALSE) {
                 return m;
             }
         }

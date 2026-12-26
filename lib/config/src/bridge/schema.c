@@ -1040,8 +1040,9 @@ static const snode* sw_token(const snode* s, char* token, size_t n) {
             return NULL;
         }
         c = s->first;
-        for (; (c != NULL) && (at > 0u); --at) {
+        while ((c != NULL) && (at > 0u)) {
             c = c->next;
+            --at;
         }
     } else {
         /* a value has nothing in it */
