@@ -441,9 +441,9 @@ static void test_prefixes(void) {
     says("<c><s xmlns:p='u'/><p:x/></c>", CF_REASON_SYNTAX, 1, 21, "(p:x)");
     says("<c><s xmlns:p='u'></s><t p:a='1'/></c>", CF_REASON_SYNTAX, 1, 26, "(p:a)");
     /* found declared once, and its element ended: at the same depth, and in a list */
-    says("<c><s xmlns:p='u'><p:x/></s><t><p:y/></t></c>", CF_REASON_SYNTAX, 1, 32,
+    says("<c><s xmlns:p='u'><p:x/></s><t><p:y/></t></c>", CF_REASON_SYNTAX, 1, 33,
          "(p:y)");
-    says("<c><s xmlns:p='u'><p:x/><p:x/></s><s><p:x/></s></c>", CF_REASON_SYNTAX, 1, 38,
+    says("<c><s xmlns:p='u'><p:x/><p:x/></s><s><p:x/></s></c>", CF_REASON_SYNTAX, 1, 39,
          "(p:x)");
     gives("<c><s xmlns:p='u'><p:x/></s><t xmlns:p='v'><p:y/></t></c>",
           "{ s{ xmlns:p=u p:x= } t{ xmlns:p=v p:y= } } ");
