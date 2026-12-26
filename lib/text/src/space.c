@@ -192,6 +192,19 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
 }
 #endif
 
+const char* cfi_text_blank_run(cf_text_track* t, const char* p, const char* end) {
+#if CF_WORD_LITTLE
+    p = space_words(t, p, end);
+#endif
+    while ((p < end) && ((*p == ' ') || (*p == '\t') || (*p == '\n'))) {
+        ++p;
+        if (p[-1] == '\n') {
+            cf_text_track_line(t, p);
+        }
+    }
+    return p;
+}
+
 int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                  const char* end, const char** bad) {
     const char* p = *pp;

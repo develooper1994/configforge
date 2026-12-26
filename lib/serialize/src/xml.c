@@ -256,11 +256,16 @@ static cf_bool xml_past(xml_scan* s, const char* mark, const char* what) {
     }
 }
 
+/* One blank is the rule in a tag, a long run of them between two tags. */
 static void xml_spaces(xml_scan* s) {
     const char*       p   = s->c.p;
     const char* const end = s->c.end;
 
     while ((p < end) && xml_space(*p)) {
+        if ((*p != '\r') && ((end - p) >= 2) && ((unsigned char)p[1] <= 0x20u)) {
+            p = cfi_text_blank_run(&s->c.tr, p, end);
+            continue;
+        }
         ++p;
         if (p[-1] == '\n') {
             cf_text_track_line(&s->c.tr, p);
@@ -850,21 +855,38 @@ static void xml_break(xml_scan* s) {
     }
 }
 
+/* The blanks at the cursor, a CR not among them, at once. Those before the text are
+   none of it, so where the piece that is open begins with them it begins after. */
+static const char* xml_blank_run(xml_scan* s, const char* start) {
+    const char* const p = s->c.p;
+
+    s->c.p = cfi_text_blank_run(&s->c.tr, p, s->c.end);
+    return ((p == start) && ((s->level[s->depth].is & (unsigned)XML_IS_TEXT) == 0u))
+               ? s->c.p
+               : start;
+}
+
 /* The text at the cursor, up to a '<' or the end. */
 static cf_bool xml_content(xml_scan* s) {
     const char* const end   = s->c.end;
     const char*       start = s->c.p;
 
+    if ((start < end) && ((unsigned char)*start <= 0x20u)) {
+        start = xml_blank_run(s, start);
+    }
     for (;;) {
-        const char* p = xml_stop(s->c.p, end, ']');
+        const char* p = s->c.p;
 
+        /* After blanks, a tag is most often what is there. */
+        if ((p < end) && (*p != '<')) {
+            p = xml_stop(p, end, ']');
+        }
         s->c.p = p;
         if ((p >= end) || (*p == '<')) {
             return (p == start) ? CF_TRUE : xml_text_add(s, start, (size_t)(p - start));
         }
         if (*p == '\n') {
-            ++s->c.p;
-            cf_text_track_line(&s->c.tr, s->c.p);
+            start = xml_blank_run(s, start);
         } else if ((*p == '&') || (*p == '\r')) {
             char   out[4] = {'\n', '\0', '\0', '\0'};
             size_t n      = 1u;
