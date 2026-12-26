@@ -3976,17 +3976,18 @@ fails.
 ### Keys
 
 Canonical form is dotted, lowercase ASCII, and at most CF_KEY_MAX - 1
-bytes, so that a key and its terminator fit the buffers sized by the
-limit. Comparison is byte-wise and case-sensitive: case-insensitive
-keys are Viper's most-reported defect, because they silently collapse
-two distinct parameters. Derivation to MYAPP_SERVER_PORT and
+bytes: letters, digits, '_' and '-' in each segment, a ':' between two of
+the first three, and a '#' before a segment's first (D-310), so that a key and its
+terminator fit the buffers sized by the limit. Comparison is byte-wise and
+case-sensitive: case-insensitive keys are Viper's most-reported defect, because they
+silently collapse two distinct parameters. Derivation to MYAPP_SERVER_PORT and
 --server-port belongs to the source that needs it, not here.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_key_valid(const char* key, size_t len);
 ```
 
-Implementation: [`cf_key_valid` (lib/base/src/key.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/key.c#L11).
+Implementation: [`cf_key_valid` (lib/base/src/key.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/key.c#L37).
 
 Guarantee: strong. A pure check; CF_FALSE says the key is not canonical.
 Thread: safe.
@@ -8637,7 +8638,7 @@ CF_API size_t cf_text_utf8_valid(const char* p, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L247).
+Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L248).
 
 The length of the longest valid prefix of p[0..n).
 
@@ -8647,7 +8648,7 @@ CF_API size_t cf_text_utf8_encode(cf_u32 cp, char out[4]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L272).
+Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L279).
 
 Writes cp into out[0..3] and returns 1 to 4; the caller has refused
 surrogates and values above 0x10FFFF.

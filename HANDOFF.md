@@ -52,12 +52,15 @@ Done, each with tests:
 - **Escapes** of JSON, TOML and YAML by one reader (`escapes_internal.h`, D-307), and long
   strings decoded once: `strings-escape` ahead of every rival with GCC in all three.
 
-- **Scans by vectors** (D-309): SSE2 or NEON where the compiler's target has it, MSVC too (not compiled here: CI). strings-plain,
+- **Scans by vectors** (D-309): SSE2, NEON or WebAssembly's simd128 where the compiler's target has it, MSVC too (not compiled here: CI). strings-plain,
   strings-utf8, keys-prefix and whitespace of JSON 1.8 to 3.1 times as fast, XML's two
   2.3 and 2.9 times. Open: `many-tiny` of JSON read 2% slower on a loaded machine, with 5%
   fewer instructions: measure it again on a quiet one. The MISRA record (cppcheck 2.19,
   CI's) is to be taken again from CI's log for `vector_internal.h` and the three scans. NEON's speed
-  is not measured.
+  is not measured. The check of UTF-8 was written again, 1.6 times as fast, for every reader.
+  `JSON.parse` of Node 22 is behind our WebAssembly build but for `whitespace`, `numbers-int` and
+  `array-huge`. On WebAssembly with Ubuntu 24.04's wasi-libc `unit.test_search_up` and
+  `consumer.nodiscard` fail; the first does so without simd128 too, the second is about headers.
 
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
@@ -66,10 +69,9 @@ To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
    and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer):
-   the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built. Open, a design
-   choice for the maintainer: a configuration key has neither ':' nor '#', so `cf_config` refuses a
-   file with a prefix or `#text` ("not a valid key"), and only the codec reads it; and the writer
-   refuses prefixes but `xml:`. D-309 (vectors) is built; the next free decision is D-310.
+   the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built, and a key may be
+   `p:port` or `#text` (D-310, the maintainer's yes of 2026-12-26). Open: the writer still
+   refuses prefixes but `xml:`. D-309 (vectors) is built; the next free decision is D-311.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the

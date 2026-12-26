@@ -88,8 +88,10 @@
 - cf_error_set 298-329
 - cf_error_set_long 331-386
 `lib/base/src/key.c`
-- cf_key_valid 11-15
-- cfi_key_valid_n 17-51
+- key_word 12-17
+- key_mark 22-35
+- cf_key_valid 37-41
+- cfi_key_valid_n 43-77
 `lib/base/src/value.c`
 - cf_type_name 13-28
 - cf_type_json_name 32-47
@@ -5029,37 +5031,54 @@
 - utf8_ascii 63-86
 - utf8_length 90-118
 - utf8_blocks 154-181
-- utf8_never 189-200
-- utf8_steps 205-244
-- cf_text_utf8_valid 247-270
-- cf_text_utf8_encode 272-293
+- utf8_wrong 194-209
+- utf8_steps 214-245
+- cf_text_utf8_valid 248-277
+- cf_text_utf8_encode 279-300
 `lib/text/src/vector_internal.h`
-- typedef vector 34
-- vector_load 36-38
-- vector_all 40-42
-- vector_or 44-46
-- vector_and 48-50
-- vector_without 53-55
-- vector_mask 58-60
-- vector_is 63-65
-- vector_from 67-69
-- vector_upto 71-73
-- vector_later 76-78
-- typedef vector 84
-- vector_load 86-88
-- vector_all 90-92
-- vector_or 94-96
-- vector_and 98-100
-- vector_without 102-104
-- vector_mask 108-116
-- vector_is 118-120
-- vector_from 122-124
-- vector_upto 126-128
-- vector_later 130-132
-- vector_first 138-140
-- vector_last 142-144
-- vector_first 148-153
-- vector_last 155-160
+- typedef vector 37
+- vector_load 39-41
+- vector_all 43-45
+- vector_or 47-49
+- vector_and 51-53
+- vector_without 56-58
+- vector_mask 61-63
+- vector_is 66-68
+- vector_from 70-72
+- vector_upto 74-76
+- vector_xor 78-80
+- vector_less 83-85
+- vector_below 88-90
+- typedef vector 96
+- vector_load 98-100
+- vector_all 102-104
+- vector_or 106-108
+- vector_and 110-112
+- vector_without 114-116
+- vector_mask 118-120
+- vector_is 122-124
+- vector_from 126-128
+- vector_upto 130-132
+- vector_xor 134-136
+- vector_less 138-140
+- vector_below 142-144
+- typedef vector 150
+- vector_load 152-154
+- vector_all 156-158
+- vector_or 160-162
+- vector_and 164-166
+- vector_without 168-170
+- vector_mask 174-182
+- vector_is 184-186
+- vector_from 188-190
+- vector_upto 192-194
+- vector_xor 196-198
+- vector_less 200-202
+- vector_below 204-206
+- vector_first 212-214
+- vector_last 216-218
+- vector_first 222-227
+- vector_last 229-234
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

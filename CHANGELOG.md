@@ -12,6 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML names with a prefix are read as written (`xsi:schemaLocation`); a prefix that no open element declares is refused (D-308)
 - An XML DOCTYPE without an internal subset is passed over, and nothing is opened or fetched (D-308)
 - XML text beside attributes, in an element with no child, is read as the key `#text` (D-308)
+- A key may have a `:` inside a name and a `#` at the start of one, in every format, so an XML file with `p:port` or `#text` loads as a configuration; `CF_FOLD_NAMES` makes the keys it made (D-310)
 
 ### Changed
 
@@ -19,7 +20,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML is read faster: long runs of blanks five times or more, references about twice, an element of many names and deep nesting by a quarter or more (D-306)
 - A sink without `reserve_work` gets no XML document whose open elements have more than 32 names (D-306)
 - JSON is read faster: numbers, escapes, white space and text past ASCII (D-307)
-- Text is scanned sixteen bytes at a time on x86-64 (SSE2) and AArch64 (NEON), by every reader: long strings and text past ASCII two to three times as fast in JSON and XML, white space in JSON 1.8 times; `CF_NO_SIMD` leaves it out (D-309)
+- Text is scanned sixteen bytes at a time on x86-64 (SSE2), AArch64 (NEON) and WebAssembly (simd128, on in the toolchain file, `CF_WASM_SIMD=OFF` for a runtime without it), by every reader: long strings and text past ASCII two to four times as fast in JSON and XML, white space in JSON 1.8 times; `CF_NO_SIMD` leaves it out (D-309)
 - TOML is read faster: whole numbers, arrays and deep `[headers]` about twice as fast (D-307)
 - Reals are read faster, with one reader of digits for JSON and TOML: twice as fast in TOML, a quarter faster in JSON (D-307)
 - Strings with escapes are read faster: four times or more in TOML, twice in YAML, and by two fifths in JSON (D-307)

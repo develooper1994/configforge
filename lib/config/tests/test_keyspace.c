@@ -40,6 +40,20 @@ static void test_key_validation(void) {
     check(!cf_key_valid("Server.Port", 11), "uppercase rejected");
     check(!cf_key_valid("SERVER_PORT", 11), "env spelling rejected as a key");
 
+    /* D-310: XML's prefix and its text beside attributes, and nothing that a
+       reference, "${key:-text}" or "${name::text}", would read another way. */
+    check(cf_key_valid("p:port", 6) && cf_key_valid("a.xmlns:p2.b", 12), "a prefix");
+    check(cf_key_valid("#text", 5) && cf_key_valid("a.#text", 7), "the text beside");
+    check(!cf_key_valid(":a", 2) && !cf_key_valid("a:", 2) &&
+              !cf_key_valid("a.:b", 4) && !cf_key_valid("a:.b", 4),
+          "a colon at an end of a segment rejected");
+    check(!cf_key_valid("a:-b", 4) && !cf_key_valid("a-:b", 4) &&
+              !cf_key_valid("a::b", 4),
+          "a colon that a reference would take rejected");
+    check(!cf_key_valid("#", 1) && !cf_key_valid("a#b", 3) && !cf_key_valid("##a", 3) &&
+              !cf_key_valid("a.#", 3) && !cf_key_valid("#:a", 3),
+          "a number sign that begins no name rejected");
+
     check(cf_key_segments("a.b.c", 5) == 3, "three segments");
     check(cf_key_segments("a", 1) == 1, "one segment");
     check(cf_key_segments("bad key", 7) == 0, "invalid key has no segments");

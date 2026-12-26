@@ -472,8 +472,8 @@ static void test_doctype(void) {
     static const char* const read[] = {
         "<!DOCTYPE c><c a='1'/>",
         "<!DOCTYPE c ><c a='1'/>",
-        "<?xml version='1.0'?>\n<!--a-->\n<?p q?><!DOCTYPE\n\tc\r\n><!--b--> <?r?>\n"
-        "<c a='1'/>",
+        ("<?xml version='1.0'?>\n<!--a-->\n<?p q?><!DOCTYPE\n\tc\r\n><!--b--> <?r?>\n"
+         "<c a='1'/>"),
         "<!DOCTYPE c SYSTEM 'x.dtd'><c a='1'/>",
         "<!DOCTYPE c SYSTEM \"a>[<'b\" ><c a='1'/>",
         "<!DOCTYPE c PUBLIC \"-//A//DTD B 1.0//EN\" \"http://a/b.dtd\"><c a='1'/>",

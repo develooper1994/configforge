@@ -103,10 +103,11 @@ typedef struct cf_error {
  * Keys
  *
  * Canonical form is dotted, lowercase ASCII, and at most CF_KEY_MAX - 1
- * bytes, so that a key and its terminator fit the buffers sized by the
- * limit. Comparison is byte-wise and case-sensitive: case-insensitive
- * keys are Viper's most-reported defect, because they silently collapse
- * two distinct parameters. Derivation to MYAPP_SERVER_PORT and
+ * bytes: letters, digits, '_' and '-' in each segment, a ':' between two of
+ * the first three, and a '#' before a segment's first (D-310), so that a key and its
+ * terminator fit the buffers sized by the limit. Comparison is byte-wise and
+ * case-sensitive: case-insensitive keys are Viper's most-reported defect, because they
+ * silently collapse two distinct parameters. Derivation to MYAPP_SERVER_PORT and
  * --server-port belongs to the source that needs it, not here.
  * ------------------------------------------------------------------ */
 

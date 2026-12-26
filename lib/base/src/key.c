@@ -8,6 +8,32 @@
 
 #include <stddef.h>
 
+/* A byte of a name but for '-', ':' and '#'. */
+static cf_bool key_word(char c) {
+    return (cf_is_lower((unsigned char)c) || cf_is_digit((unsigned char)c) ||
+            (c == '_'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* A ':' or a '#' at key[i], i below len, where a key may have it: XML's "p:port" and
+   "#text" (D-310). A ':' is between two bytes of a name, so that "${key:-text}" and
+   "${name::text}" are read one way; a '#' begins a segment that goes on. */
+static cf_bool key_mark(const char* key, size_t len, size_t i) {
+    cf_bool ok = CF_FALSE;
+
+    if (((i + 1u) < len) && (key_word(key[i + 1u]) != CF_FALSE)) {
+        if (key[i] == ':') {
+            ok =
+                ((i != 0u) && (key_word(key[i - 1u]) != CF_FALSE)) ? CF_TRUE : CF_FALSE;
+        } else {
+            ok = ((key[i] == '#') && ((i == 0u) || (key[i - 1u] == '.'))) ? CF_TRUE
+                                                                          : CF_FALSE;
+        }
+    }
+    return ok;
+}
+
 cf_bool cf_key_valid(const char* key, size_t len) {
     /* CF_KEY_MAX counts the terminator, as every buffer that holds a key
        does: the longest key is one byte shorter. */
@@ -38,7 +64,7 @@ cf_bool cfi_key_valid_n(const char* key, size_t len, size_t limit) {
         /* Canonical form is lowercase ASCII. Uppercase is rejected
            rather than folded, because folding is where two distinct
            keys quietly become one. */
-        if ((c == '_') || (c == '-')) {
+        if ((c == '_') || (c == '-') || (key_mark(key, len, i) != CF_FALSE)) {
             continue;
         }
         /* A dot is not the last byte, which was looked at; another dot after it

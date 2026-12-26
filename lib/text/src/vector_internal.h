@@ -1,9 +1,10 @@
 /*
  * vector_internal.h - sixteen bytes at once for the scans of this library, where the
- * compiler's own target has them: SSE2, which every x86-64 processor has, or NEON,
- * which every AArch64 one has, so nothing is asked of the processor at run time
- * (D-309). VECTOR_BYTES is not defined elsewhere, nor with CF_NO_SIMD, and the scans
- * go by words, with the same answers.
+ * compiler's own target has them: SSE2, which every x86-64 processor has, NEON, which
+ * every AArch64 one has, or WebAssembly's simd128, where the module is built with it
+ * (-msimd128), so nothing is asked of the processor at run time (D-309). VECTOR_BYTES
+ * is not defined elsewhere, nor with CF_NO_SIMD, and the scans go by words, with the
+ * same answers.
  */
 
 #ifndef CONFIGFORGE_TEXT_VECTOR_INTERNAL_H
@@ -18,12 +19,14 @@
 #define VECTOR_SSE2 1
 #elif defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)
 #define VECTOR_NEON 1
+#elif defined(__wasm_simd128__)
+#define VECTOR_WASM 1
 #else
 /* words */
 #endif
 #endif
 
-#if defined(VECTOR_SSE2) || defined(VECTOR_NEON)
+#if defined(VECTOR_SSE2) || defined(VECTOR_NEON) || defined(VECTOR_WASM)
 
 #define VECTOR_BYTES ((size_t)16u)
 
@@ -72,9 +75,72 @@ CF_INLINE vector vector_upto(vector v, unsigned b) {
     return _mm_cmpeq_epi8(_mm_min_epu8(v, vector_all(b)), v);
 }
 
-/* v moved on by a byte, the last one of `before` coming in. */
-CF_INLINE vector vector_later(vector before, vector v) {
-    return _mm_or_si128(_mm_slli_si128(v, 1), _mm_srli_si128(before, 15));
+CF_INLINE vector vector_xor(vector a, vector b) {
+    return _mm_xor_si128(a, b);
+}
+
+/* Each byte of v less b, 0 where b is more. */
+CF_INLINE vector vector_less(vector v, unsigned b) {
+    return _mm_subs_epu8(v, vector_all(b));
+}
+
+/* All ones in each byte that is below b, both with a sign: 0x80 is the lowest. */
+CF_INLINE vector vector_below(vector v, unsigned b) {
+    return _mm_cmplt_epi8(v, vector_all(b));
+}
+
+#elif defined(VECTOR_WASM)
+
+#include <wasm_simd128.h>
+
+typedef v128_t vector;
+
+CF_INLINE vector vector_load(const char* p) {
+    return wasm_v128_load(p);
+}
+
+CF_INLINE vector vector_all(unsigned b) {
+    return wasm_u8x16_splat((unsigned char)b);
+}
+
+CF_INLINE vector vector_or(vector a, vector b) {
+    return wasm_v128_or(a, b);
+}
+
+CF_INLINE vector vector_and(vector a, vector b) {
+    return wasm_v128_and(a, b);
+}
+
+CF_INLINE vector vector_without(vector a, vector b) {
+    return wasm_v128_andnot(b, a);
+}
+
+CF_INLINE unsigned vector_mask(vector v) {
+    return (unsigned)wasm_i8x16_bitmask(v);
+}
+
+CF_INLINE vector vector_is(vector v, unsigned b) {
+    return wasm_i8x16_eq(v, vector_all(b));
+}
+
+CF_INLINE vector vector_from(vector v, unsigned b) {
+    return wasm_u8x16_ge(v, vector_all(b));
+}
+
+CF_INLINE vector vector_upto(vector v, unsigned b) {
+    return wasm_u8x16_le(v, vector_all(b));
+}
+
+CF_INLINE vector vector_xor(vector a, vector b) {
+    return wasm_v128_xor(a, b);
+}
+
+CF_INLINE vector vector_less(vector v, unsigned b) {
+    return wasm_u8x16_sub_sat(v, vector_all(b));
+}
+
+CF_INLINE vector vector_below(vector v, unsigned b) {
+    return wasm_i8x16_lt(v, vector_all(b));
 }
 
 #else /* NEON */
@@ -127,8 +193,16 @@ CF_INLINE vector vector_upto(vector v, unsigned b) {
     return vcleq_u8(v, vector_all(b));
 }
 
-CF_INLINE vector vector_later(vector before, vector v) {
-    return vextq_u8(before, v, 15);
+CF_INLINE vector vector_xor(vector a, vector b) {
+    return veorq_u8(a, b);
+}
+
+CF_INLINE vector vector_less(vector v, unsigned b) {
+    return vqsubq_u8(v, vector_all(b));
+}
+
+CF_INLINE vector vector_below(vector v, unsigned b) {
+    return vcltq_s8(vreinterpretq_s8_u8(v), vreinterpretq_s8_u8(vector_all(b)));
 }
 
 #endif

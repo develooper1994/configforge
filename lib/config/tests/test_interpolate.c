@@ -529,7 +529,7 @@ static void test_absent(void) {
     absent_refused("${host:-x", "has no '}'");
     absent_refused("${host:-${name}", "has no '}'");
     absent_refused("${host:-$${x", "has no '}'");
-    absent_refused("${host:x}", "refers to no key");
+    absent_refused("${host:x}", "names a key with no value"); /* D-310: one key */
     absent_refused("${:-x}", "refers to no key");
     absent_refused("${HOME:-x}", "refers to no key");
     absent_refused("${host:-${HOME}}", "refers to no key");

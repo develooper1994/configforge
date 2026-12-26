@@ -182,65 +182,66 @@ static size_t utf8_blocks(const char* p, size_t n) {
 
 #ifdef VECTOR_BYTES
 #define UTF8_STEP ((size_t)64u)
+#define UTF8_BEHIND ((size_t)3u)
 
-/* All ones in a byte of v that no character has where it is, before is what came one
-   byte earlier: C0, C1 and what is above F4, and a second byte that makes an overlong
-   form, a surrogate or more than U+10FFFF. */
-static vector utf8_never(vector v, vector before) {
-    const vector a0    = vector_from(v, 0xA0u);
-    const vector b0    = vector_from(v, 0x90u);
-    const vector three = vector_or(vector_without(a0, vector_is(before, 0xE0u)),
-                                   vector_and(a0, vector_is(before, 0xEDu)));
-    const vector four  = vector_or(vector_without(b0, vector_is(before, 0xF0u)),
-                                   vector_and(b0, vector_is(before, 0xF4u)));
-    const vector lead  = vector_or(vector_from(v, 0xF5u),
-                                   vector_is(vector_and(v, vector_all(0xFEu)), 0xC0u));
+/* The top bit of a byte is set where the sixteen at p are wrong, given the three before
+   them. A byte continues a character exactly where the one before it is C0 or more, the
+   one two before E0 or more, or the one three before F0 or more: less 0x40, 0x60 and
+   0x70 each of those has its top bit. After E0 a byte is not below A0 and after ED it
+   is, after F0 not below 90 and after F4 it is: turned about where it is below, E0 and
+   ED are one question, and so are F0 and F4. C0 and C1 are never there, and what is
+   above F4 is for `most`. */
+CF_INLINE vector utf8_wrong(const char* p) {
+    const vector v     = vector_load(p);
+    const vector one   = vector_load(p - 1);
+    const vector asked = vector_or(vector_less(one, 0x40u),
+                                   vector_or(vector_less(vector_load(p - 2), 0x60u),
+                                             vector_less(vector_load(p - 3), 0x70u)));
+    const vector three =
+        vector_xor(one, vector_and(vector_below(v, 0xA0u), vector_all(0x0Du)));
+    const vector four =
+        vector_xor(one, vector_and(vector_below(v, 0x90u), vector_all(0x04u)));
 
-    return vector_or(lead, vector_or(three, four));
+    return vector_or(
+        vector_xor(asked, vector_below(v, 0xC0u)),
+        vector_or(vector_or(vector_is(three, 0xEDu), vector_is(four, 0xF4u)),
+                  vector_is(vector_and(v, vector_all(0xFEu)), 0xC0u)));
 }
 
-/* utf8_blocks by 64 bytes: the bytes that begin a character of two, of three and of
-   four, each a bit, moved on by one, two and three places say where the bytes that
-   continue one must be, and they must be nowhere else (D-309). */
-static size_t utf8_steps(const char* p, size_t n) {
-    size_t i      = 0u;
-    cf_u64 into   = 0u; /* what the step before asks of this one's first bytes */
-    vector before = vector_all(0u);
+/* How many of the bytes from `at` to n are whole characters, by 64 bytes and as
+   utf8_blocks has it, 0 when the first 64 are wrong. A character begins at `at`, and
+   three bytes that were looked at are before it (D-309). */
+static size_t utf8_steps(const char* p, size_t at, size_t n) {
+    size_t i = at;
 
     while ((n - i) >= UTF8_STEP) {
-        cf_u64   high  = 0u;
-        cf_u64   two   = 0u;
-        cf_u64   three = 0u;
-        cf_u64   four  = 0u;
-        vector   never = vector_all(0u);
+        vector   wrong = vector_all(0u);
+        vector   most  = vector_all(0u);
+        vector   high  = vector_all(0u);
         unsigned k;
 
         for (k = 0u; k < UTF8_STEP; k += 16u) {
             const vector v = vector_load(&p[i + k]);
 
-            never = vector_or(never, utf8_never(v, vector_later(before, v)));
-            high |= (cf_u64)vector_mask(v) << k;
-            two |= (cf_u64)vector_mask(vector_from(v, 0xC0u)) << k;
-            three |= (cf_u64)vector_mask(vector_from(v, 0xE0u)) << k;
-            four |= (cf_u64)vector_mask(vector_from(v, 0xF0u)) << k;
-            before = v;
+            wrong = vector_or(wrong, utf8_wrong(&p[i + k]));
+            most  = vector_or(most, vector_less(v, 0xF4u));
+            high  = vector_or(high, v);
         }
-        if (((high & ~two) != ((two << 1) | (three << 2) | (four << 3) | into)) ||
-            (vector_mask(never) != 0u)) {
+        if ((vector_mask(wrong) != 0u) ||
+            (vector_mask(vector_is(most, 0u)) != 0xFFFFu)) {
             break;
         }
-        into = (two >> 63) | (three >> 62) | (four >> 61);
         i += UTF8_STEP;
-        if ((high == (cf_u64)0) && (into == (cf_u64)0)) {
+        if (vector_mask(high) == 0u) {
             break; /* plain ASCII again */
         }
     }
-    if (into != (cf_u64)0) { /* back to where the character that is cut begins */
-        do {
+    if ((i != at) && ((unsigned char)p[i - 1u] >= 0x80u)) {
+        do { /* the last one may be cut: back to where it begins */
             --i;
         } while (((unsigned char)p[i] & 0xC0u) == 0x80u);
     }
-    return i;
+    return i - at;
 }
 #endif
 
@@ -252,7 +253,13 @@ size_t cf_text_utf8_valid(const char* p, size_t n) {
         size_t blocks = 0u;
 
 #ifdef VECTOR_BYTES
-        blocks = utf8_steps(&p[i], n - i);
+        if (i >= UTF8_BEHIND) {
+            blocks = utf8_steps(p, i, n);
+        } else if ((n - i) >= UTF8_STEP) {
+            blocks = utf8_length((const unsigned char*)&p[i], n - i);
+        } else {
+            /* too short for a step */
+        }
 #endif
         if (blocks == 0u) {
             blocks = utf8_blocks(&p[i], n - i);

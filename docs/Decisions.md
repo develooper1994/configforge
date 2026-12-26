@@ -329,6 +329,7 @@ gets reopened every six months.
 | [D-307](decisions/D-307.md) | JSON's common cases take the short way | adds to D-26 | Built |
 | [D-308](decisions/D-308.md) | More of the XML that programs have, and a writer | amends D-23 | **Decided** |
 | [D-309](decisions/D-309.md) | The scans of a text go by vectors where the compiler's target has them | amends D-169 and D-258 | Built |
+| [D-310](decisions/D-310.md) | A key may have a prefix, and may be the text beside attributes | amends D-308 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

@@ -131,10 +131,6 @@ static void test_refuses(void) {
             "a list whose elements are apart is refused");
     refused("<c><s>text<x>1</x></s></c>", "text beside child elements",
             "mixed content is refused");
-    refused("<c><s unit=\"ms\">5</s></c>", "not a valid key: #text",
-            "text beside an attribute is the key #text, which a configuration has not");
-    refused("<c xmlns:p=\"u\"><p:x>1</p:x></c>", "not a valid key",
-            "a name with a prefix is no key of a configuration");
     refused("<c><p:x>1</p:x></c>", "a prefix that no element here declares",
             "a prefix that none declares");
     refused("<!DOCTYPE d><c/>", "DOCTYPE's",
@@ -143,6 +139,50 @@ static void test_refuses(void) {
             "a root with only text is refused");
     refused("<c><a>1</a>", "cf_xml.xml:1:", "a syntax error names the place");
     refused("<c><Bad>1</Bad></c>", "not a valid key", "a name the library cannot hold");
+}
+
+/* D-310: a prefix and the text beside attributes are keys, and each writer gives them
+   back or refuses them, none writes something else. */
+static void test_marks(void) {
+    static const char* const formats[] = {"json", "yaml", "toml", "ini", "xml"};
+    cf_error                 err       = CF_ERROR_INIT;
+    static char              out[1024];
+    size_t                   i;
+    cf_config* c = load("<c xmlns:p=\"u\">\n<p:port unit=\"tcp\">8080</p:port>\n"
+                        "</c>",
+                        &err);
+
+    check(c != NULL, "names with a prefix, and text beside an attribute, are keys");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(cf_get_int(c, "p:port.#text", 0) == 8080, "the text is #text");
+    check(strcmp(cf_get_text(c, "p:port.unit", ""), "tcp") == 0,
+          "beside the attribute");
+    check(strcmp(cf_get_text(c, "xmlns:p", ""), "u") == 0,
+          "a declaration is a key too");
+    for (i = 0; i < sizeof formats / sizeof formats[0]; ++i) {
+        cf_builder* b;
+        cf_config*  back;
+
+        if (!cf_has_feature(formats[i]) ||
+            !cf_emit(c, formats[i], CF_EMIT_ALL, 0, out, sizeof out, &err)) {
+            check(strcmp(formats[i], "ini") == 0 || strcmp(formats[i], "xml") == 0 ||
+                      !cf_has_feature(formats[i]),
+                  formats[i]);
+            continue;
+        }
+        b = cf_build(NULL);
+        cf_builder_document(b, "back", CF_RANK_USER_FILE, out, strlen(out), formats[i],
+                            0);
+        back = cf_builder_create(b, &err);
+        check(back != NULL && cf_get_int(back, "p:port.#text", 0) == 8080 &&
+                  strcmp(cf_get_text(back, "xmlns:p", ""), "u") == 0,
+              formats[i]);
+        cf_config_free(back);
+    }
+    cf_config_free(c);
 }
 
 /* #205: XML 1.0 2.8, VersionNum ::= '1.' [0-9]+ */
@@ -329,6 +369,7 @@ int main(void) {
     test_reads();
     test_same_as_json();
     test_refuses();
+    test_marks();
     test_declared_version();
     test_doctype();
     test_empty_root();
