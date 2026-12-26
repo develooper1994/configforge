@@ -26,6 +26,19 @@ cf_bool shell_program_name(const char* name) {
     return CF_TRUE;
 }
 
+/* Guarantee: nothrow. The name as a function of a shell may have it. */
+static void shell_function(const char* name, char* fn) {
+    size_t i;
+
+    for (i = 0; name[i] != '\0'; ++i) {
+        fn[i] = name[i];
+        if (name[i] == '-' || name[i] == '.') {
+            fn[i] = '_';
+        }
+    }
+    fn[i] = '\0';
+}
+
 /* Guarantee: nothrow. Find the next flag in definition order. */
 static const cf_def* shell_next(const cf_defset* ds, size_t* at) {
     while (*at < cf_defset_count(ds)) {
@@ -33,11 +46,98 @@ static const cf_def* shell_next(const cf_defset* ds, size_t* at) {
         ++*at;
         /* A member of a list's or a map's tables has a number or a name of the
            user's in it, which no word is. */
-        if ((d->flags & CF_DEPRECATED) == 0 && strpbrk(d->key, "*<") == NULL) {
+        if ((d->flags & (CF_DEPRECATED | CF_HIDDEN)) == 0 &&
+            strpbrk(d->key, "*<") == NULL) {
             return d;
         }
     }
     return NULL;
+}
+
+/* Guarantee: nothrow. Check for a word that needs no quoting or expansion. */
+static cf_bool shell_plain_word(const char* s) {
+    return *s != '\0' &&
+           s[strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                       "0123456789._-+:@%/=")] == '\0';
+}
+
+/* ---- a program with commands (D-296) ----
+
+   Its script asks which commands the words before the cursor name, "" or "serve." or
+   "remote.add.", and offers what has a meaning there, as it is typed there. */
+
+/* Guarantee: nothrow. The next scope after `scope` in the order of the definitions, ""
+   being the first; CF_FALSE when there is none. `at` and `i` keep the place. */
+static cf_bool shell_scope(const cf_defset* ds, const cf_command** at, size_t* i,
+                           char* scope, size_t cap) {
+    while (*at != NULL) {
+        const cf_def* d = cf_defset_find(ds, (*at)->key, strlen((*at)->key));
+
+        if (d != NULL && d->allowed[*i] != NULL) {
+            const size_t n = strlen(d->allowed[*i]);
+
+            if ((*at)->table + n + 2 <= cap && shell_plain_word(d->allowed[*i])) {
+                memcpy(scope, d->key, (*at)->table);
+                memcpy(scope + (*at)->table, d->allowed[*i], n);
+                memcpy(scope + (*at)->table + n, ".", 2);
+                ++*i;
+                return CF_TRUE;
+            }
+            ++*i;
+        } else {
+            *at = (*at)->next;
+            *i  = 0;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* Guarantee: nothrow. The next flag that has a meaning in the scope. */
+static const cf_def* shell_next_in(const cf_defset* ds, const char* scope, size_t* at) {
+    const cf_def* d = shell_next(ds, at);
+
+    while (d != NULL && (cfi_command_in(ds, scope, d->key) != CFI_COMMAND_IN ||
+                         (d->flags & CF_COMMAND) != 0)) {
+        d = shell_next(ds, at);
+    }
+    return d;
+}
+
+/* Guarantee: basic. The commands that may follow in the scope, each a plain word. */
+static void shell_commands(FILE* out, const cf_defset* ds, const char* scope,
+                           const char* before) {
+    const cf_def* d = cfi_command_at(ds, scope, strlen(scope));
+    size_t        i;
+
+    for (i = 0; d != NULL && d->allowed[i] != NULL; ++i) {
+        if (shell_plain_word(d->allowed[i])) {
+            fprintf(out, "%s%s", before, d->allowed[i]);
+            before = " ";
+        }
+    }
+}
+
+/* Guarantee: nothrow. What the command `word` of the scope is for, or NULL. */
+static const char* shell_told(const cf_defset* ds, const char* scope,
+                              const char* word) {
+    char                 name[CF_KEY_MAX];
+    const size_t         n = cf_fmt(name, sizeof name, "%s%s", scope, word);
+    const cf_table_text* t = n < sizeof name ? cfi_table_text(ds, name, n) : NULL;
+
+    return t != NULL && t->text[0] != '\n' ? t->text : NULL;
+}
+
+/* Guarantee: basic. Every scope but the first, with `sep` between. */
+static void shell_scopes(FILE* out, const cf_defset* ds, const char* sep) {
+    const cf_command* at      = ds->commands;
+    size_t            i       = 0;
+    const char*       between = "";
+    char              scope[CF_KEY_MAX];
+
+    while (shell_scope(ds, &at, &i, scope, sizeof scope)) {
+        fprintf(out, "%s%.*s", between, (int)(strlen(scope) - 1), scope);
+        between = sep;
+    }
 }
 
 /* Guarantee: nothrow. Read the list of spellings of a text key. */
@@ -46,6 +146,11 @@ static const char* const* shell_allowed(const cf_def* d) {
         return d->allowed;
     }
     return NULL;
+}
+
+/* Guarantee: nothrow. Whether an option stands without a value. */
+static cf_bool shell_flag(const cf_def* d) {
+    return d->type == CF_TYPE_BOOL || (d->flags & CF_COUNTED) != 0;
 }
 
 /* Guarantee: nothrow. Use the key when the description has no first line. */
@@ -57,19 +162,12 @@ static const char* shell_description(const cf_def* d) {
     return d->description;
 }
 
-/* Guarantee: nothrow. Check for a word that needs no quoting or expansion. */
-static cf_bool shell_plain_word(const char* s) {
-    return *s != '\0' &&
-           s[strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-                       "0123456789._-+:@%/=")] == '\0';
-}
-
 /* Guarantee: basic. Write a case only when at least one spelling can be used. */
-static void bash_cases(FILE* out, const cf_defset* ds) {
+static void bash_cases(FILE* out, const cf_defset* ds, const char* scope) {
     const cf_def* d;
     size_t        at        = 0;
     cf_bool       have_case = CF_FALSE;
-    while ((d = shell_next(ds, &at)) != NULL) {
+    while ((d = shell_next_in(ds, scope, &at)) != NULL) {
         const char* const* value     = shell_allowed(d);
         cf_bool            have_word = CF_FALSE;
         if (value == NULL) {
@@ -84,7 +182,8 @@ static void bash_cases(FILE* out, const cf_defset* ds) {
                 have_case = CF_TRUE;
             }
             if (!have_word) {
-                fprintf(out, "        --%s) COMPREPLY=( $(compgen -W \"", d->key);
+                fprintf(out, "        --%s) COMPREPLY=( $(compgen -W \"",
+                        cfi_command_short(ds, scope, d->key));
                 have_word = CF_TRUE;
             } else {
                 fputc(' ', out);
@@ -100,24 +199,52 @@ static void bash_cases(FILE* out, const cf_defset* ds) {
     }
 }
 
+/* Guarantee: basic. What Bash offers in one scope. */
+static void bash_scope(FILE* out, const cf_defset* ds, const char* scope) {
+    const cf_def* d;
+    size_t        at  = 0;
+    const char*   sep = "";
+
+    bash_cases(out, ds, scope);
+    fputs("    COMPREPLY=( $(compgen -W \"", out);
+    while ((d = shell_next_in(ds, scope, &at)) != NULL) {
+        fprintf(out, "%s--%s", sep, cfi_command_short(ds, scope, d->key));
+        sep = " ";
+    }
+    shell_commands(out, ds, scope, sep);
+    fputs("\" -- \"$cur\") )\n", out);
+}
+
+/* Guarantee: basic. The scope first, and then what is offered in it. */
+static void bash_scopes(FILE* out, const cf_defset* ds) {
+    const cf_command* at = ds->commands;
+    size_t            i  = 0;
+    char              scope[CF_KEY_MAX];
+
+    fputs("    local at=\"\" i\n"
+          "    for ((i = 1; i < COMP_CWORD; ++i)); do\n"
+          "        case \"$at${COMP_WORDS[i]}\" in\n            ",
+          out);
+    shell_scopes(out, ds, "|");
+    fputs(") at=\"$at${COMP_WORDS[i]}.\" ;;\n        esac\n    done\n"
+          "    case \"$at\" in\n",
+          out);
+    while (shell_scope(ds, &at, &i, scope, sizeof scope)) {
+        fprintf(out, "    %s)\n", scope);
+        bash_scope(out, ds, scope);
+        fputs("    return 0 ;;\n", out);
+    }
+    fputs("    esac\n", out);
+}
+
 /* Guarantee: basic. Write Bash's completion function and register it. */
 int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
                   const gen_lang* self) {
-    char          fn[SHELL_NAME_MAX + 1];
-    size_t        i;
-    size_t        at = 0;
-    const cf_def* d;
-    const char*   sep = "";
+    char fn[SHELL_NAME_MAX + 1];
     (void)schema;
     (void)self;
 
-    for (i = 0; name[i] != '\0'; ++i) {
-        fn[i] = name[i];
-        if (fn[i] == '-' || fn[i] == '.') {
-            fn[i] = '_';
-        }
-    }
-    fn[i] = '\0';
+    shell_function(name, fn);
     fprintf(out,
             "# bash completion for %s, written by configforge gen\n"
             "_%s_complete() {\n"
@@ -125,13 +252,11 @@ int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char
             "    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n"
             "    prev=\"${COMP_WORDS[COMP_CWORD-1]}\"\n",
             name, fn);
-    bash_cases(out, ds);
-    fputs("    COMPREPLY=( $(compgen -W \"", out);
-    while ((d = shell_next(ds, &at)) != NULL) {
-        fprintf(out, "%s--%s", sep, d->key);
-        sep = " ";
+    if (ds->commands != NULL) {
+        bash_scopes(out, ds);
     }
-    fprintf(out, "\" -- \"$cur\") )\n}\ncomplete -F _%s_complete %s\n", fn, name);
+    bash_scope(out, ds, "");
+    fprintf(out, "}\ncomplete -F _%s_complete %s\n", fn, name);
     return 0;
 }
 
@@ -144,12 +269,9 @@ static void zsh_char(FILE* out, char c) {
     }
 }
 
-/* Guarantee: basic. Quote a spelling for Zsh's expansion of the action. */
-static void zsh_word(FILE* out, const char* s) {
-    if (*s == '\0') {
-        fputs("'\\'''\\''", out);
-    }
-    for (; *s != '\0'; ++s) {
+/* Guarantee: basic. Quote s[0, n) for Zsh's expansion of the action. */
+static void zsh_line(FILE* out, const char* s, size_t n) {
+    for (; n != 0; --n) {
         const unsigned char c = (unsigned char)*s;
         if (c == '\n' || c == '\r') {
             fputs(c == '\n' ? "$'\\''\\n'\\''" : "$'\\''\\r'\\''", out);
@@ -159,22 +281,52 @@ static void zsh_word(FILE* out, const char* s) {
             }
             zsh_char(out, *s);
         }
+        ++s;
     }
 }
 
-/* Guarantee: basic. Write Zsh's ordered _arguments specs. */
-int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
-                 const gen_lang* self) {
+/* Guarantee: basic. The same of a spelling, which may be empty. */
+static void zsh_word(FILE* out, const char* s) {
+    if (*s == '\0') {
+        fputs("'\\'''\\''", out);
+    }
+    zsh_line(out, s, strlen(s));
+}
+
+/* Guarantee: basic. The commands of a scope, and behind each what it is for. */
+static void zsh_commands(FILE* out, const cf_defset* ds, const char* scope) {
+    const cf_def* d   = cfi_command_at(ds, scope, strlen(scope));
+    const char*   sep = "";
+    size_t        i;
+
+    fputs(" \\\n    '1:command:((", out);
+    for (i = 0; d->allowed[i] != NULL; ++i) {
+        const char* told = shell_told(ds, scope, d->allowed[i]);
+
+        if (shell_plain_word(d->allowed[i])) {
+            fputs(sep, out);
+            zsh_word(out, d->allowed[i]);
+            if (told != NULL) {
+                fputs("\\:", out);
+                zsh_line(out, told, strcspn(told, "\n"));
+            }
+            sep = " ";
+        }
+    }
+    fputs("))'", out);
+}
+
+/* Guarantee: basic. Write Zsh's ordered _arguments specs of one scope. */
+static void zsh_scope(FILE* out, const cf_defset* ds, const char* scope) {
     size_t        at = 0;
     const cf_def* d;
-    (void)schema;
-    (void)self;
 
-    fprintf(out, "#compdef %s\n_arguments", name);
-    while ((d = shell_next(ds, &at)) != NULL) {
+    fputs("_arguments", out);
+    while ((d = shell_next_in(ds, scope, &at)) != NULL) {
         const char*        s;
         const char* const* value = shell_allowed(d);
-        fprintf(out, " \\\n    '--%s%s[", d->key, d->type == CF_TYPE_BOOL ? "" : "=");
+        fprintf(out, " \\\n    '--%s%s[", cfi_command_short(ds, scope, d->key),
+                shell_flag(d) ? "" : "=");
         for (s = shell_description(d); *s != '\0' && *s != '\n'; ++s) {
             if (strchr("[]:\\", *s) != NULL) {
                 fputc('\\', out);
@@ -185,7 +337,7 @@ int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char*
             zsh_char(out, *s);
         }
         fputc(']', out);
-        if (d->type != CF_TYPE_BOOL) {
+        if (!shell_flag(d)) {
             fputs(":VALUE:", out);
         }
         if (value != NULL) {
@@ -200,7 +352,49 @@ int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char*
         }
         fputc('\'', out);
     }
+    if (cfi_commands_told(ds, scope)) {
+        zsh_commands(out, ds, scope);
+    } else if (cfi_command_at(ds, scope, strlen(scope)) != NULL) {
+        fputs(" \\\n    '1:command:(", out);
+        shell_commands(out, ds, scope, "");
+        fputs(")'", out);
+    } else if (ds->commands != NULL) {
+        fputs(" \\\n    '*:file:_files'", out);
+    } else {
+        /* options only */
+    }
     fputc('\n', out);
+}
+
+/* Guarantee: basic. Write Zsh's completion; with commands, their words are taken off
+   the line before _arguments reads the rest. */
+int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+                 const gen_lang* self) {
+    const cf_command* at = ds->commands;
+    size_t            i  = 0;
+    (void)schema;
+    (void)self;
+
+    fprintf(out, "#compdef %s\n", name);
+    if (ds->commands != NULL) {
+        char scope[CF_KEY_MAX];
+
+        fputs("local at=\"\" i\n"
+              "for ((i = 2; i < CURRENT; ++i)); do\n"
+              "    case \"$at${words[i]}\" in\n        (",
+              out);
+        shell_scopes(out, ds, "|");
+        fputs(") at=\"$at${words[i]}.\"; words[i]=(); ((--CURRENT)); ((--i)) ;;\n"
+              "    esac\ndone\ncase \"$at\" in\n",
+              out);
+        while (shell_scope(ds, &at, &i, scope, sizeof scope)) {
+            fprintf(out, "(%s) ", scope);
+            zsh_scope(out, ds, scope);
+            fputs("    return ;;\n", out);
+        }
+        fputs("esac\n", out);
+    }
+    zsh_scope(out, ds, "");
     return 0;
 }
 
@@ -235,18 +429,52 @@ static void fish_word(FILE* out, const char* s) {
     fputc('"', out);
 }
 
-/* Guarantee: basic. Write one Fish completion command per flag. */
-int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
-                  const gen_lang* self) {
+/* Guarantee: basic. A line for each command of a scope, with what it is for. */
+static void fish_commands(FILE* out, const cf_defset* ds, const char* name,
+                          const char* fn, const char* scope) {
+    const cf_def* d = cfi_command_at(ds, scope, strlen(scope));
+    size_t        i;
+
+    for (i = 0; d->allowed[i] != NULL; ++i) {
+        const char* told = shell_told(ds, scope, d->allowed[i]);
+
+        if (shell_plain_word(d->allowed[i])) {
+            fprintf(out, "complete -c %s -n '__%s_at \"%s\"' -f -a '%s'", name, fn,
+                    scope, d->allowed[i]);
+            if (told != NULL) {
+                fputs(" -d '", out);
+                for (; *told != '\0' && *told != '\n'; ++told) {
+                    fish_char(out, *told);
+                }
+                fputc('\'', out);
+            }
+            fputc('\n', out);
+        }
+    }
+}
+
+/* Guarantee: basic. Write one Fish completion command per flag of a scope; `fn` is the
+   function that knows the scope, or NULL. */
+static void fish_scope(FILE* out, const cf_defset* ds, const char* name, const char* fn,
+                       const char* scope) {
     size_t        at = 0;
     const cf_def* d;
-    (void)schema;
-    (void)self;
 
-    while ((d = shell_next(ds, &at)) != NULL) {
+    if (cfi_commands_told(ds, scope)) {
+        fish_commands(out, ds, name, fn, scope);
+    } else if (cfi_command_at(ds, scope, strlen(scope)) != NULL) {
+        fprintf(out, "complete -c %s -n '__%s_at \"%s\"' -f -a '", name, fn, scope);
+        shell_commands(out, ds, scope, "");
+        fputs("'\n", out);
+    }
+    while ((d = shell_next_in(ds, scope, &at)) != NULL) {
         const char*        s;
         const char* const* value = shell_allowed(d);
-        fprintf(out, "complete -c %s -l %s -d '", name, d->key);
+        fprintf(out, "complete -c %s ", name);
+        if (fn != NULL) {
+            fprintf(out, "-n '__%s_at \"%s\"' ", fn, scope);
+        }
+        fprintf(out, "-l %s -d '", cfi_command_short(ds, scope, d->key));
         for (s = shell_description(d); *s != '\0' && *s != '\n'; ++s) {
             fish_char(out, *s);
         }
@@ -260,11 +488,41 @@ int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char
                 sep = " ";
             }
             fputc('\'', out);
-        } else if (d->type != CF_TYPE_BOOL) {
+        } else if (!shell_flag(d)) {
             fputs(" -r", out);
         }
         fputc('\n', out);
     }
+}
+
+/* Guarantee: basic. Write Fish's completion. */
+int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+                  const gen_lang* self) {
+    const cf_command* at = ds->commands;
+    size_t            i  = 0;
+    char              fn[SHELL_NAME_MAX + 1];
+    (void)schema;
+    (void)self;
+
+    if (ds->commands != NULL) {
+        char scope[CF_KEY_MAX];
+
+        shell_function(name, fn);
+        fprintf(out,
+                "function __%s_at\n"
+                "    set -l at ''\n"
+                "    for word in (commandline -opc)[2..-1]\n"
+                "        if contains -- \"$at$word\" ",
+                fn);
+        shell_scopes(out, ds, " ");
+        fputs("\n            set at \"$at$word.\"\n        end\n    end\n"
+              "    test \"$at\" = \"$argv[1]\"\nend\n",
+              out);
+        while (shell_scope(ds, &at, &i, scope, sizeof scope)) {
+            fish_scope(out, ds, name, fn, scope);
+        }
+    }
+    fish_scope(out, ds, name, (ds->commands != NULL) ? fn : NULL, "");
     return 0;
 }
 
@@ -282,6 +540,24 @@ static void powershell_description(FILE* out, const char* s) {
         }
         fputc((unsigned char)*s, out);
         ++s;
+    }
+}
+
+/* Guarantee: basic. The commands themselves; an option of one has its whole name,
+   --serve.port, which it has everywhere. */
+static void powershell_commands(FILE* out, const cf_defset* ds) {
+    const cf_command* at = ds->commands;
+    size_t            i  = 0;
+    char              scope[CF_KEY_MAX];
+
+    while (shell_scope(ds, &at, &i, scope, sizeof scope)) {
+        const char*          key  = at->key;
+        const char*          word = scope + at->table;
+        const cf_table_text* t    = cfi_table_text(ds, scope, strlen(scope) - 1u);
+
+        fprintf(out, "        ,@('%.*s', '", (int)strcspn(word, "."), word);
+        powershell_description(out, t != NULL && t->text[0] != '\n' ? t->text : key);
+        fputs("')\n", out);
     }
 }
 
@@ -303,6 +579,7 @@ int gen_powershell_file(FILE* out, const cf_defset* ds, const char* schema,
         powershell_description(out, shell_description(d));
         fputs("')\n", out);
     }
+    powershell_commands(out, ds);
     fputs("    )\n"
           "    $options | Where-Object { $_[0] -like \"$wordToComplete*\" } | "
           "ForEach-Object {\n"

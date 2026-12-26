@@ -188,7 +188,7 @@ static void test_structure(void) {
     refused("", "the document is empty");
     refused("  <!-- a -->\n", "doc:2:1: the document is empty");
     refused("key = 1", "a property list is XML, and this is not");
-    refused("<config/>", "a property list begins with <plist>, and this with <config>");
+    refused("<config/>", "a property list begins with <plist>, and this with <...>");
     refused("</plist>", "a property list begins with <plist>, and this with");
     refused("<plist version=\"2.0\"><dict/></plist>", "a version that is not 1.0");
     refused("<plist/>", "a configuration is a <dict> at the top");
@@ -208,7 +208,7 @@ static void test_structure(void) {
     refused("<plist><dict><key>a</key><key>b</key></dict></plist>",
             "a <key> with no value");
     refused(with("<array><key>b</key></array>"), "a <key> where a value belongs");
-    refused(with("<b/>"), "an element that a property list does not have here, <b>");
+    refused(with("<b/>"), "an element that a property list does not have here, <...>");
     refused(with("<plist/>"), "does not have here, <plist>");
     refused(with("text"), "text where an element belongs");
     refused(with("<date>2026-12-24T00:00:00Z</date>"),

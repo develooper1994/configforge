@@ -25,6 +25,16 @@ package configforge
 //     p[i].key = k;
 //     p[i].value = v;
 // }
+// static void cfgo_file_options(cf_file_source_options* o) { cf_file_source_options_init(o); }
+// /* By value: Go's pointer rules let no Go memory with C pointers in it be passed. */
+// static void cfgo_file_with(cf_builder* b, const char* name, int rank, const char* path,
+//                            cf_file_source_options o) {
+//     (void)cf_builder_file_with(b, name, rank, path, &o);
+// }
+// static void cfgo_file_by(cf_builder* b, const char* name, int rank, const char* key,
+//                          const char* pattern, cf_file_source_options o) {
+//     (void)cf_builder_file_by(b, name, rank, key, pattern, &o);
+// }
 // static cf_error* cfgo_error(void) {
 //     cf_error* e = (cf_error*)calloc(1, sizeof(cf_error));
 //     if (e != NULL) e->size = sizeof(cf_error);
@@ -60,6 +70,17 @@ const (
 	Transient  = uint(C.CF_TRANSIENT)
 	Restart    = uint(C.CF_RESTART)
 	Unique     = uint(C.CF_UNIQUE)
+	// A relative path in a file is relative to that file.
+	FileRelative = uint(C.CF_FILE_RELATIVE)
+	// Each time an int's option stands on the command line adds one: -vvv is 3.
+	Counted = uint(C.CF_COUNTED)
+	// A text with allowed values: the program's command, the first argument
+	// without a dash. The table of its name has its keys.
+	Command = uint(C.CF_COMMAND)
+	// Hidden is a key that no usage, sample or completion offers.
+	Hidden = uint(C.CF_HIDDEN)
+	// A document may have a null here, which says nothing: the sources below and the default count.
+	Nullable = uint(C.CF_NULLABLE)
 )
 
 // What a configuration does with a key no definition names.
@@ -77,6 +98,10 @@ type FileOption uint
 // Optional: a missing file is no error (CF_OPTIONAL). An unreadable one
 // still is.
 const Optional = FileOption(C.CF_OPTIONAL)
+
+// TrustedDir is for SearchUp: a file that somebody else could have put there is
+// refused, where the platform can say.
+const TrustedDir = FileOption(C.CF_TRUSTED_DIR)
 
 // Stream: a large file is read a window at a time and not whole (CF_STREAM).
 const Stream = FileOption(C.CF_STREAM)
@@ -161,6 +186,7 @@ func (p *pins) argv(items []string) **C.char {
 
 func (p *pins) free() {
 	for _, q := range *p {
+		decoders.Delete(q)
 		C.free(q)
 	}
 	*p = nil
@@ -243,6 +269,104 @@ func (b *Builder) File(name string, rank int, path string, opts ...FileOption) *
 	if h := b.live(); h != nil {
 		C.cf_builder_file(h, b.text(name), C.int(rank), b.text(path), nil, flags)
 	}
+	return b
+}
+
+// AppFiles is a program's files from where its platform keeps them, config.toml of
+// the system and of the user, and a profile's; one that is not there is no error.
+func (b *Builder) AppFiles(name, format string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_app_files(h, b.text(name), b.text(format))
+	}
+	return b
+}
+
+// FileBy is the file that the value of key chooses: the value goes in the place of the *
+// in pattern, "conf/db-*.toml". It is a name of letters, digits, _ and -; with none, no
+// file is read. under is as in FilePart, and a name of "" is the key's.
+func (b *Builder) FileBy(name string, rank int, key, pattern, under string, opts ...FileOption) *Builder {
+	h := b.live()
+	if h == nil {
+		return b
+	}
+	var o C.cf_file_source_options
+	C.cfgo_file_options(&o)
+	for _, f := range opts {
+		o.flags |= C.uint(f)
+	}
+	if under != "" {
+		o.under = b.text(under)
+	}
+	if name == "" {
+		name = key
+	}
+	C.cfgo_file_by(h, b.text(name), C.int(rank), b.text(key), b.text(pattern), o)
+	return b
+}
+
+// Profiles makes [profile.production], in every file added after it, go over the keys
+// beside it when that is the profile. active is its name, "" to find it in the command
+// line and the environment as AppFiles does; table is what the table is called, "" for
+// profile.
+func (b *Builder) Profiles(active, table string) *Builder {
+	if h := b.live(); h != nil {
+		var name, in *C.char
+		if active != "" {
+			name = b.text(active)
+		}
+		if table != "" {
+			in = b.text(table)
+		}
+		C.cf_builder_profiles(h, in, name)
+	}
+	return b
+}
+
+// SearchUp is a file looked for from the directory from, "" for the current one, up
+// to the root of its project: the nearest directory with one of files gives it. The
+// root has one of roots, nil for ".git"; nothing above it is read, and without one
+// only from itself is.
+func (b *Builder) SearchUp(name string, rank int, from string, files, roots []string, opts ...FileOption) *Builder {
+	h := b.live()
+	if h == nil {
+		return b
+	}
+	var flags C.uint
+	for _, o := range opts {
+		flags |= C.uint(o)
+	}
+	var start *C.char
+	if from != "" {
+		start = b.text(from)
+	}
+	var marks **C.char
+	if roots != nil {
+		marks = b.argv(roots)
+	}
+	C.cf_builder_search_up(h, b.text(name), C.int(rank), start, b.argv(files), marks, flags)
+	return b
+}
+
+// FilePart is the table part of a file, "tool.myapp", as if it were the file,
+// with every key of it under the key under; "" for either is none. The names
+// outside the part need not be keys, and a file without it has none.
+func (b *Builder) FilePart(name string, rank int, path, part, under string, opts ...FileOption) *Builder {
+	h := b.live()
+	if h == nil {
+		return b
+	}
+	var o C.cf_file_source_options
+	C.cfgo_file_options(&o)
+	for _, f := range opts {
+		o.flags |= C.uint(f)
+	}
+	if part != "" {
+		o.part = b.text(part)
+	}
+	if under != "" {
+		o.under = b.text(under)
+	}
+	C.cfgo_file_with(h, b.text(name), C.int(rank), b.text(path), o)
 	return b
 }
 
@@ -357,6 +481,34 @@ func (b *Builder) Schema(text, name string) *Builder {
 func (b *Builder) SchemaFile(path string) *Builder {
 	if h := b.live(); h != nil {
 		C.cf_builder_schema_file(h, b.text(path))
+	}
+	return b
+}
+
+// Alias names one more option that gives key, without its dashes: Alias("port",
+// "p") is -p 80 and -p80, and flags of one letter are one word, -xvf. The key is
+// defined before.
+func (b *Builder) Alias(key, name string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_alias(h, b.text(key), b.text(name))
+	}
+	return b
+}
+
+// Argument says that the next argument without a dash gives key; a list takes all
+// that are left. One more than the program takes is then refused.
+func (b *Builder) Argument(key string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_argument(h, b.text(key))
+	}
+	return b
+}
+
+// Describe says what a table of keys is for, or a command: Describe("server", "Where
+// it listens"). The usage has its keys under that line. The keys are defined before.
+func (b *Builder) Describe(table, text string) *Builder {
+	if h := b.live(); h != nil {
+		C.cf_builder_describe(h, b.text(table), b.text(text))
 	}
 	return b
 }
@@ -518,6 +670,28 @@ func (c *Config) Has(key string) bool {
 		return C.CF_OK
 	})
 	return found
+}
+
+// Usage is the --help text of the program, from its contract; with the prefix of the
+// environment's variables, "MYAPP_", each key's variable too, and none with "".
+func (c *Config) Usage(program, envPrefix string) (string, error) {
+	var s string
+	name := C.CString(program)
+	defer C.free(unsafe.Pointer(name))
+	var prefix *C.char
+	if envPrefix != "" {
+		prefix = C.CString(envPrefix)
+		defer C.free(unsafe.Pointer(prefix))
+	}
+	err := c.read("", func(h *C.cf_config, _ *C.char) C.cf_code {
+		n := C.cf_usage(h, name, prefix, nil, 0)
+		buf := (*C.char)(C.malloc(n + 1))
+		defer C.free(unsafe.Pointer(buf))
+		C.cf_usage(h, name, prefix, buf, n+1)
+		s = C.GoStringN(buf, C.int(n))
+		return C.CF_OK
+	})
+	return s, err
 }
 
 // Explain is the key's provenance: which source gave its value, where,

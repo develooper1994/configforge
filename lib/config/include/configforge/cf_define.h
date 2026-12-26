@@ -39,10 +39,41 @@ enum {
     /* Of a list: no value is in it twice (2.8, D-289). */
     CF_UNIQUE = 1u << 5,
 
+    /* Of a text, or of a list of them: a path that a file gives as a relative one is
+       relative to the directory of that file, and is read with it in front: "data" in
+       conf/app.toml is conf/data (2.9, D-294). An absolute path, an empty text, and a
+       value of any other source or of the definition are as they are. References and
+       the rules of the definition come first. */
+    CF_FILE_RELATIVE = 1u << 6,
+
+    /* Of an int: each time its option stands on the command line without a value adds
+       one, so that --verbose --verbose, -v -v and -vv are 2; --verbose=3 is 3, and
+       --no-verbose 0 (2.9, D-295). Any other source gives the number. */
+    CF_COUNTED = 1u << 7,
+
+    /* Of a text with `allowed`: the program's commands (2.9, D-296). The first argument
+       without a dash is the command, and the table of its name has its keys: after
+       `tool serve`, --port is serve.port. What belongs to another command is not
+       required, and its short names are not known. The key is at the root, or in a
+       command's table, which then has commands of its own: `tool remote add`. */
+    CF_COMMAND = 1u << 8,
+
+    /* Not offered: the usage, a man page, a sample and a shell's completion are without
+       the key, for a switch of the developers (2.9, D-303). It is read, checked and
+       reported like any other, and a schema has it with "x-hidden". */
+    CF_HIDDEN = 1u << 9,
+
+    /* A document may have a null here, which says nothing: the key has what the sources
+       below say, or its default, or no value (2.9, D-304). One that is required is
+       given with it. Of a list, a null in its place, not in it. A schema has "null"
+       beside the type. */
+    CF_NULLABLE = 1u << 10,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
-                   CF_RESTART | CF_UNIQUE
+                   CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED | CF_COMMAND |
+                   CF_HIDDEN | CF_NULLABLE
 };
 
 typedef enum cf_on_invalid {
@@ -81,6 +112,28 @@ typedef cf_bool (*cf_migrate_fn)(const cf_value* in, cf_value* out, void* user,
    cheap: it runs for every value a source has for the key, at every create,
    derive and reload, and for the default when the key is defined. */
 typedef cf_bool (*cf_check_fn)(const cf_value* v, void* user, char* why, size_t cap);
+
+/* Turns the `n` bytes of the text in a "${name::text}" into the text it stands for
+   (2.9, D-300): the text decrypted, say. Writes at most `cap` bytes to `out`, no NUL
+   after them, sets `need` to how many there are, and returns CF_TRUE; when `need`
+   is more than `cap` it is called once more, with room for that many. Else it
+   writes a short reason to `why` (`whycap` bytes), which is shown and so must have
+   nothing of the text in it, and returns CF_FALSE. `text` has no NUL at its end.
+   It runs for each value that is used, at every create, derive and reload. */
+typedef cf_bool (*cf_decode_fn)(const char* text, size_t n, char* out, size_t cap,
+                                size_t* need, void* user, char* why, size_t whycap);
+
+/* What a decoder gives is no secret: a key that is not CF_SENSITIVE may have it. */
+#define CF_DECODES_PLAIN 1u
+
+/* One of them, as cf_builder_decoder was given it. */
+typedef struct cf_decoder {
+    const struct cf_decoder* next;
+    const char*              name;
+    cf_decode_fn             fn;
+    void*                    user;
+    unsigned                 flags;
+} cf_decoder;
 
 /* A descriptor rather than a chained builder. C89 has no designated
    initializers, so a positionally filled struct would be fragile and
@@ -301,7 +354,17 @@ typedef struct cf_rel {
                                      CF_REL_MATCHES: the pattern; else NULL */
     cf_value               value; /* and read as the key's type */
     const struct cf_regex* regex; /* CF_REL_MATCHES: the pattern, compiled */
+    size_t in; /* of the keys "peers.*.a", what "peers.*" has: each such table is
+                  held to it (2.9, D-305); 0 for keys that are in none */
 } cf_rel;
+
+/* A table of a list or a map, "peers.3", and what stands for it, "peers.*". */
+typedef struct cfi_element {
+    const char* key;
+    size_t      n;
+    const char* pattern;
+    size_t      patlen;
+} cfi_element;
 
 /* A variable that gives a key by a name of its own (D-285). `turn` counts a key's
    from 1: the first wins. */
@@ -311,6 +374,28 @@ typedef struct cf_env_name {
     const char*         name;
     size_t              turn;
 } cf_env_name;
+
+/* What a table of keys is for, or a command (D-303); by name in byte order. */
+typedef struct cf_table_text {
+    struct cf_table_text* next;
+    const char*           name; /* "server", "servers.*", "remote.add" */
+    const char*           text;
+} cf_table_text;
+
+/* A key that names the command, and the length of its table with the dot (D-296). */
+typedef struct cf_command {
+    struct cf_command* next;
+    const char*        key;
+    size_t             table;
+} cf_command;
+
+/* A key that an argument without a dash gives (D-295): `turn` is which one, from 1. */
+typedef struct cf_argument {
+    struct cf_argument* next;
+    const char*         key;
+    size_t              turn;
+    cf_bool             rest; /* a list, which takes all that are left */
+} cf_argument;
 
 typedef struct cf_defset {
     cf_arena* arena;
@@ -349,11 +434,14 @@ typedef struct cf_defset {
     const char*                fp_text;   /* what it gave when the configuration was
                                              created; NULL before that */
 
+    const cf_decoder* decoders; /* the program's (D-300), or NULL */
+
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
     struct cf_schema_unit* schema_units;
     cf_rel*                relations; /* in the order they were added, or NULL */
     cf_rel*                last_relation;
+    cf_bool                members_related; /* one is of a list's or a map's tables */
     /* The CF_REL_MATCHES of them by key: open addressing, under half full. */
     const cf_rel** patterns;
     size_t         patterns_cap;
@@ -363,14 +451,20 @@ typedef struct cf_defset {
     /* Code that only a program that asks for it links (L-33): each is set by
        the call that gives it something to do, and NULL without one. */
     cf_bool (*relate)(const struct cf_keyspace* ks, const struct cf_defset* ds,
-                      const struct cfi_names* names, cf_bool open,
+                      const struct cfi_names* names, const cfi_element* of,
+                      cf_bool   open,
                       cf_error* err); /* cfi_defs_relations, with `relations` */
     cf_bool (*fp_store)(struct cf_defset* ds, const struct cf_keyspace* ks,
                         cf_arena* arena); /* ..._fingerprint_store, with `digest_fn` */
 
     cf_env_name* env_names; /* in the order they were added, or NULL */
     cf_env_name* last_env_name;
+    cf_argument* arguments; /* by their turn, or NULL */
+    cf_command*  commands;  /* the CF_COMMAND keys in their order, or NULL */
+    cf_bool      shared;    /* two keys may be of two commands: ask at create */
     size_t       env_turns; /* the most that one key has */
+
+    cf_table_text* texts; /* what the tables are for, or NULL */
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -560,11 +654,13 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
 size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out);
 
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
-   cf_defset_nearest uses, or NULL. With the `n` secrets listed in
-   `only`, a name costs `n` comparisons; with `only` NULL every
-   definition is walked. Internal (D-84). */
+   cf_defset_nearest uses, or in the table that `key` is, or NULL. With the `n` secrets
+   listed in `only`, a name costs `n` comparisons; with `only` NULL every definition is
+   walked. *left, unless NULL, is how many names may still be compared letter by letter:
+   once it is 0, a name that could be near one is held to be. Internal (D-84). */
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
-                                        size_t n, const char* key, size_t keylen);
+                                        size_t n, const char* key, size_t keylen,
+                                        size_t* left);
 
 /* cf_defset_find for a walk over a key space: cfi_near's *walk. Internal. */
 const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,
@@ -708,9 +804,22 @@ void cfi_errors_hand(cfi_errors* s, const cf_error* e);
 /* The first refusal of a builder, which cf_builder_create says; `e` is cleared. */
 struct cf_builder;
 void cfi_builder_refuse(struct cf_builder* b, cf_error* e);
+/* The value of a key: CF_E_KEY where there is none, CF_E_CONVERT for one that is not
+   of the type. */
+CF_NODISCARD cf_code cfi_config_value(const struct cf_config* c, const char* key,
+                                      cf_type want, const cf_value** out);
+/* `more` definitions come now: the room for them at once, where there is any. */
+void cfi_builder_expect(struct cf_builder* b, size_t more);
+void cfi_defset_expect(cf_defset* ds, size_t more);
 /* The key has an error, and whether it has one. */
 void    cfi_entry_fail(cf_entry* e);
 cf_bool cfi_entry_failed(const cf_entry* e);
+/* Whether a document has a null for the key, and may (CF_OUT_NULL). */
+cf_bool cfi_entry_null(const cf_entry* e);
+/* Whether `key`, which `d` defines and whose entry, a list's length, is `e`, is said to
+   be null, which is all that a key that is required asks. */
+cf_bool cfi_said_null(const cf_keyspace* ks, const cf_def* d, const char* key,
+                      const cf_entry* e);
 
 /* The name of the source of `c`, or NULL. */
 const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
@@ -727,6 +836,56 @@ cf_text_format     cfi_text_format_named(const char* p, size_t n);
 cf_bool            cfi_text_format_holds(cf_text_format f, const char* p, size_t n);
 
 /* One more name of a variable, and the one that is `name`, or NULL. */
+/* One more option of `key`, and the argument whose turn is `turn`, 0 for the next. */
+cf_bool cfi_defset_alias(cf_defset* ds, const char* key, const char* alias,
+                         cf_error* err);
+cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn, cf_error* err);
+
+/* ---- commands (command.c, D-296) ---- */
+
+/* Where a key is for a scope, "" or "serve." or "remote.add.". */
+typedef enum cfi_command_place {
+    CFI_COMMAND_IN = 0, /* one of its keys                              */
+    CFI_COMMAND_BELOW,  /* in the table of a command yet to be given    */
+    CFI_COMMAND_APART   /* in the table of a command that was not given */
+} cfi_command_place;
+
+/* A definition with CF_COMMAND is one, and what all of them together may be, which is
+   known when every key is defined. */
+cf_bool cfi_defset_command(cf_defset* ds, const char* key, cf_error* err);
+cf_bool cfi_commands_check(const cf_defset* ds, cf_error* err);
+
+/* The key that names the command in scope[0, n), or NULL; whether a name is one of its
+   commands; and the scope that the values have. */
+CF_API const cf_def* cfi_command_at(const cf_defset* ds, const char* scope, size_t n);
+cf_bool              cfi_command_is(const cf_def* d, const char* name, size_t n);
+void cfi_command_scope(const cf_defset* ds, const struct cf_keyspace* ks, char* scope,
+                       size_t cap);
+
+CF_API cfi_command_place cfi_command_in(const cf_defset* ds, const char* scope,
+                                        const char* key);
+/* Whether the keys are of two commands of which one is given; and a key as it is typed
+   in a scope. */
+CF_NODISCARD CF_API cf_bool cfi_command_never(const cf_defset* ds, const char* a,
+                                              const char* b);
+CF_API const char*          cfi_command_short(const cf_defset* ds, const char* scope,
+                                              const char* key);
+/* What the table `name` is for. The second refuses a name that is neither a table of a
+   key nor a command; the first takes it as it is. */
+cf_bool cfi_defset_table(cf_defset* ds, const char* name, const char* text,
+                         cf_error* err);
+cf_bool cfi_defset_describe(cf_defset* ds, const char* name, const char* text,
+                            cf_error* err);
+/* The text of the table name[0, n), and of the innermost one that has a text and the
+   key in it; or NULL. */
+CF_API const cf_table_text* cfi_table_text(const cf_defset* ds, const char* name,
+                                           size_t n);
+CF_API const cf_table_text* cfi_table_of(const cf_defset* ds, const char* key);
+/* Whether a command of the scope has a text; and whether `name` is one of them. */
+CF_NODISCARD CF_API cf_bool cfi_commands_told(const cf_defset* ds, const char* scope);
+CF_NODISCARD CF_API cf_bool cfi_command_named(const cf_defset* ds, const char* scope,
+                                              const char* name);
+
 cf_bool            cfi_defset_env_name(cf_defset* ds, const char* key, const char* name,
                                        cf_error* err);
 const cf_env_name* cfi_env_name_find(const cf_defset* ds, const char* name, size_t n);
@@ -736,9 +895,13 @@ CF_API const cf_env_name* cfi_env_next(const cf_defset* ds, const char* key,
 
 /* The relations' check, once every winner is chosen: with `open`, a key
    without a value is one that a later source may give, as in a build before
-   the run (D-211). */
+   the run (D-211). Those of the table `of`, or of the keys that are in none. */
 cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
-                           const cfi_names* names, cf_bool open, cf_error* err);
+                           const cfi_names* names, const cfi_element* of, cf_bool open,
+                           cf_error* err);
+/* The length of the "peers.*" or "<map>.<name>" that `key` is in, the innermost one,
+   or 0. */
+size_t cfi_member_element(const char* key);
 
 /* CF_RANK_DEFAULT, for what is below cf_source.h. */
 #define CFI_DEFAULT_RANK 40
@@ -752,6 +915,11 @@ void cfi_entry_choose(cf_entry* e, const cf_def* d, const cfi_names* names,
 cf_bool cfi_list_whole(const cf_keyspace* ks, const cf_def* d, const cf_entry* count,
                        cf_bool* default_used, cf_error* err);
 
+/* The bytes of the list that the key is the length of, by the contract: 5 for
+   "ports.count"; 0 where it is no length. */
+CF_NODISCARD CF_API size_t cfi_defset_length(const cf_defset* ds, const char* key,
+                                             size_t n);
+
 /* Whether d is the length of a list of tables: "upstream.count". */
 CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* d);
 
@@ -761,8 +929,9 @@ CF_NODISCARD CF_API cf_bool cfi_table_length(const cf_defset* ds, const cf_def* 
 cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err);
 void    cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names);
 cf_bool cfi_members_length(const cf_defset* ds, const cf_entry* e);
-cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
-                          cf_apply_report* report, cfi_errors* errors, cf_error* err);
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds,
+                          const cfi_names* names, cf_bool open, cf_apply_report* report,
+                          cf_error* err);
 
 /* cf_defs_apply for a builder. `predicted` is for a predicted report only:
    closed unknowns cannot win under REJECT, and missing required keys are

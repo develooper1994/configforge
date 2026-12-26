@@ -99,6 +99,41 @@ static void test_hex(void) {
 
 /* ---------------------------------------------------------------- */
 
+/* Words of eight bytes, a last one with some of the bytes before it, and memcmp for the
+   long: every length by every place where two differ, and by which byte is there. */
+static void test_compare_places(void) {
+    static const unsigned char marks[] = {0u, 1u, 0x7Fu, 0x80u, 0xFFu};
+    char                       a[80];
+    char                       b[80];
+    size_t                     n;
+    size_t                     at;
+    size_t                     k;
+    unsigned long              wrong = 0;
+
+    for (n = 0; n <= sizeof a; ++n) {
+        (void)memset(a, 'k', sizeof a);
+        (void)memset(b, 'k', sizeof b);
+        wrong += (cf_cmp_bytes(a, n, b, n) != 0) ? 1u : 0u;
+        for (at = 0; at < n; ++at) {
+            wrong += (cf_cmp_bytes(a, n, b, at) != 1) ? 1u : 0u;
+            wrong += (cf_cmp_bytes(a, at, b, n) != -1) ? 1u : 0u;
+            for (k = 0; k < sizeof marks; ++k) {
+                const int want = (marks[k] < (unsigned char)'k') ? 1 : -1;
+
+                b[at] = (char)marks[k];
+                if ((at + 1u) < n) { /* what is behind the first place says nothing */
+                    b[n - 1u] = (want > 0) ? 'z' : 'a';
+                }
+                wrong += (cf_cmp_bytes(a, n, b, n) != want) ? 1u : 0u;
+                wrong += (cf_cmp_bytes(b, n, a, n) != -want) ? 1u : 0u;
+                b[n - 1u] = 'k';
+            }
+            b[at] = 'k';
+        }
+    }
+    check(wrong == 0u, "the order of bytes at every place");
+}
+
 int main(int argc, char** argv) {
     const char* want = (argc > 1) ? argv[1] : "C";
     const char* got;
@@ -109,6 +144,7 @@ int main(int argc, char** argv) {
 
     test_ascii_case();
     test_compare();
+    test_compare_places();
     test_fmt();
     test_hex();
 

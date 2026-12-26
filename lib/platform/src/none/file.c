@@ -79,6 +79,13 @@ int cf_platform_write_file_new(const char* path, const void* data, size_t size,
     return cf_platform_write_file_with(path, data, size, o, fail_at, NULL, NULL, err);
 }
 
+int cfi_file_write_private(const char* path, const void* data, size_t size,
+                           const cf_file_options* o, cf_bool only_new, cf_error* err) {
+    return (only_new != CF_FALSE)
+               ? cf_platform_write_file_new(path, data, size, o, 0u, err)
+               : cf_platform_write_file_with(path, data, size, o, 0u, NULL, NULL, err);
+}
+
 unsigned cf_platform_write_steps(void) {
     return 0u;
 }

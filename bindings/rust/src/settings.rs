@@ -2,7 +2,7 @@
 //! [`load`], the macro [`settings!`](crate::settings) that makes a struct
 //! or an enumeration loadable, and the types a field can have.
 
-use crate::{c, flag, sys, Builder, Config, Def, DefValue, Error, ListMode, Unknown};
+use crate::{c, flag, sys, Builder, Config, Def, DefValue, Edit, Error, ListMode, Unknown};
 use std::fmt;
 use std::os::raw::c_int;
 use std::path::PathBuf;
@@ -23,10 +23,24 @@ pub trait Settings: Sized {
     fn read(cfg: &Config) -> Result<Self, Error> {
         Self::read_in(cfg, "")
     }
+    /// [`define`](Settings::define) with every key under `key`, for a second
+    /// struct of the same type: `cache.a` and `cache.b`.
+    fn define_under(b: Builder, key: &str) -> Builder {
+        Self::define_in(b, &format!("{key}."))
+    }
+    /// [`read`](Settings::read) of what `define_under` defined.
+    fn read_under(cfg: &Config, key: &str) -> Result<Self, Error> {
+        Self::read_in(cfg, &format!("{key}."))
+    }
     #[doc(hidden)]
     fn define_in(b: Builder, prefix: &str) -> Builder;
     #[doc(hidden)]
     fn read_in(cfg: &Config, prefix: &str) -> Result<Self, Error>;
+    /// Every field, set in `e`; [`Edit::put`](crate::Edit::put) calls it.
+    #[doc(hidden)]
+    fn put_in(&self, e: &mut Edit, prefix: &str) {
+        e.refuse(prefix, "only a struct of settings! is written back");
+    }
 }
 
 /// The program's settings, from its command line (`--server.port=9000`),
@@ -359,6 +373,111 @@ where
     }
 }
 
+/// A field's value written back: what every type of a field has but a [`Text`] whose
+/// type has no `Display`.
+#[doc(hidden)]
+pub trait Put {
+    fn put(&self, e: &mut Edit, key: &str);
+}
+
+macro_rules! put {
+    ($($t:ty),*) => {$(
+        impl Put for $t {
+            fn put(&self, e: &mut Edit, key: &str) {
+                e.stored(key, <$t as Single>::stored(self));
+            }
+        }
+    )*};
+}
+put!(bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f64, Duration);
+
+impl Put for String {
+    fn put(&self, e: &mut Edit, key: &str) {
+        e.set(key, self.as_str());
+    }
+}
+
+impl Put for Secret {
+    fn put(&self, e: &mut Edit, key: &str) {
+        e.set(key, self.expose());
+    }
+}
+
+impl Put for PathBuf {
+    fn put(&self, e: &mut Edit, key: &str) {
+        match self.to_str() {
+            Some(s) => e.set(key, s),
+            None => e.refuse(key, "the path is not UTF-8"),
+        };
+    }
+}
+
+impl<T: fmt::Display> Put for Text<T> {
+    fn put(&self, e: &mut Edit, key: &str) {
+        e.set(key, self.0.to_string());
+    }
+}
+
+impl<T: Put> Put for Option<T> {
+    fn put(&self, e: &mut Edit, key: &str) {
+        match self {
+            Some(v) => v.put(e, key),
+            None => {
+                e.unset(key);
+            }
+        }
+    }
+}
+
+impl<T: Put> Put for Vec<T> {
+    fn put(&self, e: &mut Edit, key: &str) {
+        for (i, v) in self.iter().enumerate() {
+            v.put(e, &format!("{key}.{i}"));
+        }
+        e.set(&format!("{key}.count"), self.len() as i64);
+    }
+}
+
+macro_rules! put_named {
+    ($($map:ident),*) => {$(
+        impl<T: Put> Put for std::collections::$map<String, T> {
+            fn put(&self, e: &mut Edit, key: &str) {
+                e.unset(key); // the names that are no more
+                for (name, v) in self {
+                    if name.is_empty() || name.contains('.') {
+                        e.refuse(key, &format!("{name:?} is no part of a key"));
+                    } else {
+                        v.put(e, &format!("{key}.{name}"));
+                    }
+                }
+            }
+        }
+    )*};
+}
+put_named!(BTreeMap, HashMap);
+
+/// A field in the macro's code, where its type is known: the method of one with
+/// [`Put`] is found first, and another's is the refusal.
+#[doc(hidden)]
+pub struct Field<'a, T>(pub &'a T);
+
+impl<T: Put> Field<'_, T> {
+    pub fn put_field(&self, e: &mut Edit, key: &str) {
+        self.0.put(e, key);
+    }
+}
+
+#[doc(hidden)]
+pub trait NoPut {
+    fn put_field(&self, e: &mut Edit, key: &str);
+}
+
+impl<T> NoPut for Field<'_, T> {
+    fn put_field(&self, e: &mut Edit, key: &str) {
+        e.refuse(key, "its type has no Display, so it is not written back");
+    }
+}
+
 fn definition(b: &mut Builder, key: &str, why: String) {
     b.refuse(Error::of(
         sys::CF_E_DEFINITION,
@@ -522,6 +641,20 @@ macro_rules! __configforge_setting {
             ) -> Result<Vec<Self>, $crate::Error> {
                 $crate::made::read_list::<$t>(cfg, key, dflt, flags)
             }
+            fn define_named(
+                b: $crate::Builder,
+                key: &str,
+                spec: $crate::made::Spec<Self::End>,
+            ) -> $crate::Builder {
+                $crate::made::define_values::<$t>(b, key, spec)
+            }
+            fn read_named(
+                cfg: &$crate::Config,
+                key: &str,
+                flags: u32,
+            ) -> Result<Self, $crate::Error> {
+                $crate::made::read_single::<$t>(cfg, key, None, flags)
+            }
         }
     };
 }
@@ -535,12 +668,13 @@ setting_of!(
 );
 __configforge_setting!(@ [<T: FromStr>] Text<T> [where T::Err: fmt::Display]);
 
-/// `None` when unset; a default makes it `Some` in every configuration that
+/// `None` when unset, which a `null` in a document is too; a default makes it `Some` in every configuration that
 /// does not say otherwise.
 impl<T: Single> Setting for Option<T> {
     type Default = T::Written;
     type Bound = T::End;
-    fn define(b: Builder, key: &str, dflt: Option<T::Written>, spec: Spec<T::End>) -> Builder {
+    fn define(b: Builder, key: &str, dflt: Option<T::Written>, mut spec: Spec<T::End>) -> Builder {
+        spec.flags |= flag::NULLABLE;
         define_one::<T>(b, key, dflt, spec, false)
     }
     fn read(
@@ -553,7 +687,7 @@ impl<T: Single> Setting for Option<T> {
     }
 }
 
-/// What a `Vec` can hold: every [`Single`], and a struct of
+/// What a `Vec` and a map can hold: every [`Single`], and a struct of
 /// [`settings!`](crate::settings), which is a table of a list.
 pub trait Element: Sized {
     #[doc(hidden)]
@@ -574,6 +708,11 @@ pub trait Element: Sized {
         dflt: Option<Vec<Self::Written>>,
         flags: u32,
     ) -> Result<Vec<Self>, Error>;
+    #[doc(hidden)]
+    fn define_named(b: Builder, key: &str, spec: Spec<Self::End>) -> Builder;
+    /// One of a map's, by its whole key.
+    #[doc(hidden)]
+    fn read_named(cfg: &Config, key: &str, flags: u32) -> Result<Self, Error>;
 }
 
 /// A list: a file's array, a variable's text split at its commas, an option
@@ -596,6 +735,64 @@ impl<T: Element> Setting for Vec<T> {
     ) -> Result<Vec<T>, Error> {
         T::read_all(cfg, key, dflt, flags)
     }
+}
+
+/// A map whose names the user picks, `[server.alpha]` and `[server.beta]`, of
+/// structs or of values. It is empty when there are none, and has no default.
+/// The range is its values'; a map of structs has none.
+macro_rules! named {
+    ($map:ident) => {
+        impl<T: Element> Setting for std::collections::$map<String, T> {
+            type Default = NoDefault;
+            type Bound = T::End;
+            fn define(b: Builder, key: &str, _: Option<NoDefault>, spec: Spec<T::End>) -> Builder {
+                T::define_named(b, key, spec)
+            }
+            fn read(
+                cfg: &Config,
+                key: &str,
+                _: Option<NoDefault>,
+                flags: u32,
+            ) -> Result<Self, Error> {
+                cfg.children(key)
+                    .into_iter()
+                    .map(|name| {
+                        let one = T::read_named(cfg, &format!("{key}.{name}"), flags)?;
+                        Ok((name, one))
+                    })
+                    .collect()
+            }
+        }
+    };
+}
+named!(BTreeMap);
+named!(HashMap);
+
+#[doc(hidden)]
+pub fn define_values<T: Single>(mut b: Builder, key: &str, spec: Spec<T::End>) -> Builder {
+    match def_of::<T>(&format!("{key}.<name>"), spec, false) {
+        Ok(def) => b.define(def),
+        Err(why) => {
+            definition(&mut b, key, why);
+            b
+        }
+    }
+}
+
+#[doc(hidden)]
+pub fn define_named<T: Settings>(mut b: Builder, key: &str, spec: Spec<i64>) -> Builder {
+    if b.is_refused() {
+        return b;
+    }
+    let why = if key.len() + ".<name>.".len() >= sys::CF_KEY_MAX {
+        "a struct inside itself"
+    } else if spec.range.is_some() || spec.flags != 0 {
+        "a map of structs has no range and no flags; their fields have"
+    } else {
+        return T::define_in(b, &format!("{key}.<name>."));
+    };
+    definition(&mut b, key, why.to_string());
+    b
 }
 
 #[doc(hidden)]
@@ -694,14 +891,14 @@ pub fn read_tables<T: Settings>(
     }
 }
 
-/// A key that is whole has no place in a table of a list, which are many.
+/// A key that is whole has no place in a table of a list or a map, which are many.
 #[doc(hidden)]
 pub fn within(mut b: Builder, prefix: &str, field: &str, named: Option<&str>) -> Builder {
-    if named.is_some() && prefix.contains(".*.") {
+    if named.is_some() && (prefix.contains(".*.") || prefix.contains('<')) {
         definition(
             &mut b,
             &format!("{prefix}{field}"),
-            "it names a whole key, and a table in a list has none".to_string(),
+            "it names a whole key, and a table in a list or a map has none".to_string(),
         );
     }
     b
@@ -751,7 +948,7 @@ pub fn not_among(key: &str) -> String {
 ///
 /// ```no_run
 /// use configforge::{flag, Secret};
-/// use std::time::Duration;
+/// use std::{collections::BTreeMap, time::Duration};
 ///
 /// configforge::settings! {
 ///     #[derive(Debug)]
@@ -760,6 +957,7 @@ pub fn not_among(key: &str) -> String {
 ///         server: Server,
 ///         hosts: Vec<String> => vec!["localhost"],
 ///         mirror: Vec<Mirror> = _ in 0..=8 => vec![],   // [[mirror]] in TOML
+///         site: BTreeMap<String, Mirror>,               // [site.alpha]
 ///         level: Level = "log.level" => Level::Info,
 ///         cache: Option<u32> = _ in 1..=64,
 ///     }
@@ -785,7 +983,7 @@ pub fn not_among(key: &str) -> String {
 ///
 /// - `= "key"`: its whole key. Without it, or with `= _`, the key is the
 ///   field's name, under the name of the field its struct is in:
-///   `server.port`. In a `Vec` of a struct no key is whole, and none is named.
+///   `server.port`. In a `Vec` or a map of a struct no key is whole, and none is named.
 /// - `in lo..=hi`: the range of a number, a `Duration` or a list's elements;
 ///   of a `Vec` of a struct, how many there may be.
 ///   An integer without one has its type's: a value a `u16` cannot hold is
@@ -895,6 +1093,28 @@ macro_rules! settings {
                     )?, )*
                 })
             }
+
+            fn put_in(&self, e: &mut $crate::Edit, prefix: &str) {
+                #[allow(unused_imports)]
+                use $crate::made::NoPut as _;
+                let _ = (&e, prefix);
+                $(
+                    $crate::made::Field(&self.$field).put_field(
+                        e,
+                        &$crate::made::key_of(
+                            prefix,
+                            stringify!($field),
+                            $crate::settings!(@key $($key)?),
+                        ),
+                    );
+                )*
+            }
+        }
+
+        impl $crate::made::Put for $name {
+            fn put(&self, e: &mut $crate::Edit, key: &str) {
+                <$name as $crate::Settings>::put_in(self, e, &format!("{key}."));
+            }
         }
 
         impl $crate::Setting for $name {
@@ -936,6 +1156,20 @@ macro_rules! settings {
                 _: u32,
             ) -> Result<Vec<$name>, $crate::Error> {
                 $crate::made::read_tables::<$name>(cfg, key, dflt)
+            }
+            fn define_named(
+                b: $crate::Builder,
+                key: &str,
+                spec: $crate::made::Spec<i64>,
+            ) -> $crate::Builder {
+                $crate::made::define_named::<$name>(b, key, spec)
+            }
+            fn read_named(
+                cfg: &$crate::Config,
+                key: &str,
+                _: u32,
+            ) -> Result<$name, $crate::Error> {
+                <$name as $crate::Settings>::read_in(cfg, &format!("{key}."))
             }
         }
 
@@ -984,6 +1218,14 @@ macro_rules! settings {
             }
         }
         $crate::__configforge_setting!($name);
+
+        impl $crate::made::Put for $name {
+            fn put(&self, e: &mut $crate::Edit, key: &str) {
+                e.set(key, match self {
+                    $( $name::$variant => $text, )+
+                });
+            }
+        }
 
         $crate::settings! { $($rest)* }
     };

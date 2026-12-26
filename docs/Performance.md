@@ -710,6 +710,12 @@ times the median in other formats for the same document and size. Run
 to repeat the check. A finding starts an investigation; it does not fail
 the weekly benchmark.
 
+`bench/hard.json` keeps the documents that another library reads faster at 16 MiB, hardest
+first, with the ratio of the last results and the lowest there ever was. A document that is
+in it stays, so that a change to a reader is tried on what was hard before. `python3
+scripts/bench/hard.py --add results.json` adds to it, and `run.py --scope full --hard
+--sizes 16` runs these documents alone.
+
 * **The same bytes.** `cf_bench --emit-docs <dir>` writes every document
   as a file, deterministic (a fixed seed, mixed with the document's
   number, so one document does not change when another is added), and
@@ -880,6 +886,14 @@ section "Measured" of `docs/Maintaining.md` stay and are linked there.
 | An alias replayed inside another anchor is recorded by where its text already is, not copied again | `yaml/aliases` 1 MiB, GCC | 2730671789 | 1528336700 (-44%) | kept | batch 10 |
 | A value's place (`file:line:column`) put together without `cf_fmt` | a load of 40,000 array elements, 300 KB of JSON, GCC | 178081675 | 163462685 (-8%) | kept | batch 10 |
 | Two halves already in order copied, not merged, in the sort of the keys | the same load | 163462685 | 148790468 (-9%) | kept; 20,000 names in no order cost 2% more | batch 10 |
+| A file read through one descriptor, `open`, `fstat`, `read`, `fstat`, `close`: 5 system calls, which were 12 (P-19) | one load (Whole libraries), GCC | 23.0 µs | 19.7 µs | kept | P-19 |
+| A definition written where it stays, its key hashed once; the room for a struct's keys at once; no second `cf_error` | same | 247432 instructions | 231688 | kept | P-19 |
+| A field looked up once, for the check and for the writing; a default's key and text not copied again | same | 231688 | 205768 (-11%), 16.3 µs | kept | P-19 |
+| The hash a word at a time, the environment's variables without the prefix gone past once, the first eight bytes of two keys compared as one number | same | 205768 | 193760 (-6%), 15.5 µs | kept | P-19 |
+| The candidates that are in order at the end, the defaults, left out of the sort; policies not looked for where there are none | same | 193760 | 182115 (-6%), 14.5 µs | kept | P-19 |
+| Keys of up to 64 bytes compared without `memcmp`, tables of the size they need | same | 180103 | 171619 (-5%), 14.0 µs | kept | P-19 |
+| A key's bytes checked a word at a time | same | 182115 | 181915 | reverted: most keys are shorter than two words | - |
+| A definition copied in pieces of 64 bytes, not by a string instruction | same | 14.4 µs | 14.7 µs | reverted | - |
 
 <!-- bench:static:begin -->
 

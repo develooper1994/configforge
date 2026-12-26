@@ -1,0 +1,8 @@
+{"properties": {
+ "command": {"type": "string", "enum": ["serve", "build", "remote"], "x-command": true},
+ "verbose": {"type": "integer", "x-counted": true, "x-alias": ["v"], "description": "Say more"},
+ "serve": {"type": "object", "properties": {"port": {"type": "integer", "default": 80, "x-alias": ["p"]},
+   "level": {"type": "string", "enum": ["debug", "info"]}, "root": {"type": "string", "x-argument": 1}}},
+ "build": {"type": "object", "properties": {"profile": {"type": "string", "enum": ["fast", "small"]}}},
+ "remote": {"type": "object", "properties": {"what": {"type": "string", "enum": ["add", "list"], "x-command": true},
+   "add": {"type": "object", "properties": {"name": {"type": "string", "x-argument": 1}}}}}}}

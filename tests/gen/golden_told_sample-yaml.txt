@@ -1,0 +1,16 @@
+all: 1
+
+# command: "serve"
+
+# Where the .messages go
+# .and how
+log:
+  file: out
+
+# remote:
+  # add: ""
+
+# Answers 'requests': 1:2 [$x]
+# and more
+serve:
+  port: 80

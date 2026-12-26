@@ -953,8 +953,9 @@ first user meets. In the order proposed:
   README's lead lines wait for the first weekly run. Print speed: JSON,
   three libraries (P-11, D-167); ConfigForge's own line waits for a
   compact JSON encoder. Whole libraries (D-281): a lookup is the fastest of
-  the four; one load was behind libconfig and libConfuse, and is
-  [P-19](plan/P-measured.md#p-19).
+  the four, and so is one load since P-19 (2.9.0): 14.0 µs against libconfig's
+  15.6 with GCC, 13.9 against 14.1 with Clang. Behind still: the peak memory, about
+  80 KiB above libconfig's with TOML alone, and the size of the code.
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
   own** (the `lanes` library, A-2, da0dd49, with a scalar form and a SWAR backend, P-2, e0c0904; the SIMD tiers and run-time dispatch remain). The gap, as checked on 2026-11-19 against the libraries'
   own pages: every piece exists somewhere, the whole does not.
@@ -1371,31 +1372,38 @@ Fifteen libraries were gone through feature by feature: libconfig, libucl,
 libConfuse, toml++, glaze, Viper, koanf, figment, config-rs, clap, Dynaconf,
 pydantic-settings, Hydra, Spring Boot, SmallRye Config, .NET's configuration,
 node-convict and cosmiconfig. What the cards of 2.8.0 do not have is here, the most
-useful first. Before [P-19](plan/P-measured.md#p-19), since speed is measured last.
+useful first. Before P-19, since speed is measured last.
 
-* ⬜ **A map of structs in the program's own struct**, C, C++ and the
-  generators: after Y-68.
-* ⬜ **A struct read under a prefix**: one table of fields for `cache.a` and
-  `cache.b` (Viper's `Sub`).
-* ⬜ **A part of a file as a source, and a source under a prefix**: `[tool.myapp]`
-  of a shared file (pydantic, cosmiconfig).
-* ⬜ **A path relative to the file that gives it** (figment's `RelativePathBuf`).
-* ⬜ **Positional arguments, `-vvv` and `-abc`** where the contract says which
-  letters are flags (clap).
-* ⬜ **Subcommands**, each with its keys (clap, pydantic-settings).
-* ⬜ **A program's struct written back** (glaze, koanf).
-* ⬜ **A search up to the project's root**, asked for by the program
-  (cosmiconfig).
-* ⬜ **A fallback in a reference**, `${key:-value}` (SmallRye).
-* ⬜ **A function of the program's that decodes one value**, an encrypted one in a
-  readable file (SmallRye).
-* ⬜ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups).
-* ⬜ **Sections for one profile inside a file** (Spring, SmallRye).
-* ⬜ **Hidden keys and headings in the usage** (clap).
-* ⬜ **`null` as absence** for a key whose schema allows it: pydantic and serde write
-  such documents.
-* ⬜ **A table that may be null inside a list's table or under a name**, with required
-  keys: [D-289](decisions/D-289.md) refuses its schema.
+* ✅ **A map of structs in the program's own struct**, C and C++
+  (Y-69).
+* ✅ **The same in Go, Python, Rust and .NET, and in what `gen` writes**
+  (Y-70).
+* ✅ **A struct read under a prefix**: one table of fields for `cache.a` and
+  `cache.b` (Y-71).
+* ✅ **A part of a file as a source, and a file under a key**: `[tool.myapp]`
+  of a shared file (Y-72).
+* ✅ **A path relative to the file that gives it**
+  (Y-73).
+* ✅ **Positional arguments, `-vvv` and `-abc`** where the contract says which
+  letters are flags (Y-74).
+* ✅ **Subcommands**, each with its keys (Y-75).
+* ✅ **A program's struct written back** (Y-76).
+* ✅ **A search up to the project's root**, asked for by the program
+  (cosmiconfig) (Y-77).
+* ✅ **A fallback in a reference**, `${key:-value}` (SmallRye)
+  (Y-78).
+* ✅ **A function of the program's that decodes one value**, an encrypted one in a
+  readable file (SmallRye) (Y-79).
+* ✅ **A file chosen by a key's value**, `db = mysql` (Hydra's config groups)
+  (Y-81).
+* ✅ **Sections for one profile inside a file** (Spring, SmallRye)
+  (Y-80).
+* ✅ **Hidden keys and headings in the usage** (clap)
+  (Y-82).
+* ✅ **`null` as absence** for a key whose schema allows it: pydantic and serde write
+  such documents (Y-83).
+* ✅ **A table that may be null inside a list's table or under a name**, with required
+  keys, and relations within such a table (Y-84).
 
 ## Open decisions
 

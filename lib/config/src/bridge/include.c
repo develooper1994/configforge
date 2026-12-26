@@ -90,6 +90,11 @@ cf_bool cfi_path_is_cfx(const char* path) {
    directory as often as it has lines. */
 #define INC_STAR_NAMES 262144u
 
+/* What one include costs of the document's budget, whatever it holds:
+   without it a file of ten includes of a file of ten, and so on, is as many reads as
+   its depth allows, and none of them counts. */
+#define INC_COST 128u
+
 /* A document being read: the chain of them is the stack of resolved names
    a cycle is found in, and lives on the C stack of the reads. */
 typedef struct inc_frame {
@@ -118,6 +123,7 @@ struct cfi_include {
     const char*      tried;   /* the name the file loader made of a reference */
     size_t           starred; /* files that a `*` took */
     size_t           listed;  /* and names that it looked at */
+    size_t           bytes;   /* that the included documents have together */
     cf_bool          failed;  /* `err` holds the refusal */
     cf_error         err;     /* the refusal, naming the member */
     cf_error         derr;    /* what a loader or a reader said */
@@ -938,6 +944,28 @@ static cf_bool inc_absent(cfi_include* inc, cf_bool loaded, const char* real) {
     return absent;
 }
 
+/* One more document of `n` bytes: counted against the
+   budget of the document that has them all (D-82), its bytes against the factor that
+   the budget is of those. */
+static cf_bool inc_charge(cfi_include* inc, const char* from, unsigned line,
+                          const char* ref, size_t n) {
+    cf_flatten* const f = inc->f;
+
+    if (f->budget == 0u) {
+        return CF_TRUE;
+    }
+    if ((INC_COST > (f->budget - f->spent)) || (n > ((size_t)-1 - inc->bytes)) ||
+        (((inc->bytes + n) / CF_DECODE_FACTOR) > f->budget)) {
+        return inc_fail(inc, CF_E_SOURCE, CF_REASON_BUDGET, from, line,
+                        "'%s': the includes of one document are more than its budget "
+                        "of %U bytes",
+                        ref, (cf_u64)f->budget);
+    }
+    f->spent += INC_COST;
+    inc->bytes += n;
+    return CF_TRUE;
+}
+
 static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
                        const char* ref, const char* ptr, cf_bool optional) {
     cf_arena*       bytes;
@@ -980,7 +1008,7 @@ static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
                         "no room to read '%s'", ref);
     }
     raw.name = name;
-    if (!inc_check(inc, from, line, name)) {
+    if (!inc_check(inc, from, line, name) || !inc_charge(inc, from, line, ref, raw.n)) {
         cf_blob_arena_done(bytes, inc->ar);
         return CF_FALSE;
     }
@@ -1315,6 +1343,17 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
     inc->hook.member = inc_member;
     inc->hook.ctx    = inc;
     f->hook          = &inc->hook;
+    if ((io->again != CF_FALSE) && (io->nfiles != 0u)) {
+        /* Added to what the first reading of the document took (D-301). */
+        inc->files = (const char**)cf_arena_alloc(ar, io->nfiles * sizeof(char*));
+        if (inc->files == NULL) {
+            return NULL;
+        }
+        (void)memcpy((void*)inc->files, (const void*)io->files,
+                     io->nfiles * sizeof(char*));
+        inc->nfiles = io->nfiles;
+        inc->cap    = io->nfiles;
+    }
     return inc;
 }
 

@@ -286,7 +286,7 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
     char text[CF_MESSAGE_MAX];
     if (name != NULL) {
         /* The name before what is said of it, where both do not fit. */
-        const size_t room = sizeof text - 4u;
+        const size_t room = sizeof(text) - 4u;
         size_t       wn   = strlen(what);
         if (n > (room / 2u)) {
             n = room / 2u;
@@ -494,35 +494,68 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         SCHEMA_INT_EXCLUSIVE_MAX
     };
     static const char* const k_int[] = {
-        "type",      "minimum",          "exclusiveMinimum",
-        "maximum",   "exclusiveMaximum", "multipleOf",
-        "x-unit",    "default",          "deprecated",
-        "writeOnly", "x-sources",        "x-env",
-        NULL};
-    static const char* const k_num[] = {"type",      "minimum",    "maximum",
-                                        "default",   "deprecated", "writeOnly",
-                                        "x-sources", "x-env",      NULL};
-    static const char* const k_str[] = {
-        "type",    "minLength",  "maxLength", "enum",      "const",
-        "default", "deprecated", "writeOnly", "x-sources", "x-env",
+        "type",       "minimum",   "exclusiveMinimum", "maximum", "exclusiveMaximum",
+        "multipleOf", "x-unit",    "x-counted",        "default", "x-hidden",
+        "deprecated", "writeOnly", "x-sources",        "x-env",   "x-alias",
+        "x-argument", NULL};
+    static const char* const k_num[] = {
+        "type",      "minimum", "maximum", "default",    "deprecated", "writeOnly",
+        "x-sources", "x-env",   "x-alias", "x-argument", "x-hidden",   NULL};
+    static const char* const k_str[] = {"type",
+                                        "minLength",
+                                        "maxLength",
+                                        "enum",
+                                        "const",
+                                        "default",
+                                        "deprecated",
+                                        "writeOnly",
+                                        "x-sources",
+                                        "x-env",
+                                        "x-alias",
+                                        "x-argument",
+                                        "x-file-relative",
+                                        "x-command",
+                                        "x-hidden",
+                                        "enumDescriptions",
 #if CF_WITH_PATTERN
-        "pattern",
+                                        "pattern",
 #endif
-        NULL};
+                                        NULL};
     static const char* const k_bool[] = {
-        "type", "default", "deprecated", "writeOnly", "x-sources", "x-env", NULL};
+        "type",  "default", "deprecated", "writeOnly", "x-sources",
+        "x-env", "x-alias", "x-argument", "x-hidden",  NULL};
     /* Every keyword a leaf of any type may have: where the type is none, one
        outside these is refused by its own name first, so "$anchor" is called
        "$anchor" and not "no type". */
-    static const char* const k_any[] = {
-        "type",      "items",      "default",          "deprecated",       "writeOnly",
-        "minimum",   "maximum",    "exclusiveMinimum", "exclusiveMaximum", "x-unit",
-        "x-sources", "x-env",      "minLength",        "maxLength",        "enum",
-        "const",     "multipleOf", "uniqueItems",
+    static const char* const k_any[] = {"type",
+                                        "items",
+                                        "default",
+                                        "deprecated",
+                                        "writeOnly",
+                                        "minimum",
+                                        "maximum",
+                                        "exclusiveMinimum",
+                                        "exclusiveMaximum",
+                                        "x-unit",
+                                        "x-counted",
+                                        "x-sources",
+                                        "x-env",
+                                        "x-alias",
+                                        "x-argument",
+                                        "minLength",
+                                        "maxLength",
+                                        "enum",
+                                        "const",
+                                        "multipleOf",
+                                        "uniqueItems",
+                                        "x-file-relative",
+                                        "x-command",
+                                        "x-hidden",
+                                        "enumDescriptions",
 #if CF_WITH_PATTERN
-        "pattern",
+                                        "pattern",
 #endif
-        NULL};
+                                        NULL};
     const snode* type = sn_child(s, "type");
     const snode* c;
 
@@ -884,12 +917,19 @@ static cf_bool sw_union(const swalk* w, snode* to, const snode* more) {
 /* The words of `part` added to `to`. What only describes is said by the nearest; any
    other word that both have adds up or is the same. */
 static cf_bool sw_add(const swalk* w, snode* to, const snode* part) {
-    static const char* const k_nearest[] = {"description", "markdownDescription",
-                                            "title",       "$comment",
-                                            "examples",    "readOnly",
-                                            "deprecated",  "default",
-                                            "$defs",       "definitions",
-                                            "$schema",     "$id",
+    static const char* const k_nearest[] = {"description",
+                                            "markdownDescription",
+                                            "enumDescriptions",
+                                            "title",
+                                            "$comment",
+                                            "examples",
+                                            "readOnly",
+                                            "deprecated",
+                                            "default",
+                                            "$defs",
+                                            "definitions",
+                                            "$schema",
+                                            "$id",
                                             NULL};
     static const char* const k_adds[]    = {"properties", "required", "allOf", NULL};
     const snode*             c;
@@ -1366,6 +1406,35 @@ static cf_bool sw_defined(const swalk* w, const snode* s, const cf_def* d) {
     return sw_fail(w, s, why, NULL, 0);
 }
 
+/* The refusal that the definitions gave, with the schema's place first. */
+static cf_bool sw_refused(const swalk* w, const snode* at) {
+    char why[CF_MESSAGE_MAX];
+
+    if (w->err->code == CF_E_MEMORY) {
+        return CF_FALSE;
+    }
+    (void)cf_fmt(why, sizeof why, "%s", w->err->message);
+    return sw_fail(w, at, why, NULL, 0);
+}
+
+/* `said`, a text or NULL, as what the table `name` is for (D-303). */
+static cf_bool sw_told(const swalk* w, const snode* said, const char* name) {
+    const char* text = NULL;
+
+    if ((said != NULL) && (said->kind == SN_SCALAR) &&
+        (said->value.type == CF_TYPE_TEXT) && (said->value.u.t.n > 0u)) {
+        text = sw_dup(w, said);
+        if (text == NULL) {
+            return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                                "no room for the text of a table");
+        }
+    }
+    return ((text == NULL) || (text[0] == '\0') ||
+            cfi_defset_table(w->ds, name, text, w->err))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The variables that x-env names for a key that is defined (D-285). */
 static cf_bool sw_env_names(const swalk* w, const snode* s, const char* key) {
     const snode*       c     = sn_child(s, "x-env");
@@ -1381,14 +1450,62 @@ static cf_bool sw_env_names(const swalk* w, const snode* s, const char* key) {
     }
     for (; *names != NULL; ++names) {
         if (!cfi_defset_env_name(w->ds, key, *names, w->err)) {
-            char why[CF_MESSAGE_MAX];
-
-            if (w->err->code == CF_E_MEMORY) {
-                return CF_FALSE;
-            }
-            (void)cf_fmt(why, sizeof why, "%s", w->err->message);
-            return sw_fail(w, c, why, NULL, 0);
+            return sw_refused(w, c);
         }
+    }
+    return CF_TRUE;
+}
+
+/* The options that x-alias names, and the argument that x-argument numbers from 1
+   (D-295). */
+static cf_bool sw_command(const swalk* w, const snode* s, const char* key) {
+    const snode*       a     = sn_child(s, "x-alias");
+    const snode*       n     = sn_child(s, "x-argument");
+    const char* const* names = NULL;
+    cf_i64             turn  = 0;
+
+    if ((a != NULL) && !sw_texts(w, a, "x-alias is an array",
+                                 "x-alias holds names of options", &names)) {
+        return CF_FALSE;
+    }
+    for (; (names != NULL) && (*names != NULL); ++names) {
+        if (!cfi_defset_alias(w->ds, key, *names, w->err)) {
+            return sw_refused(w, a);
+        }
+    }
+    if (n == NULL) {
+        return CF_TRUE;
+    }
+    if (!sw_int(n, &turn) || (turn < 1) || (turn > 65535)) {
+        return sw_fail(w, n, "x-argument is the argument's number, from 1", NULL, 0);
+    }
+    return cfi_defset_argument(w->ds, key, (size_t)turn, w->err) ? CF_TRUE
+                                                                 : sw_refused(w, n);
+}
+
+/* What each command of a key is for: enumDescriptions, in the order of enum, which only
+   describes when the key is no such one (D-303). */
+static cf_bool sw_commands(const swalk* w, const snode* s, const cf_def* d) {
+    const snode* const told = sn_child(s, "enumDescriptions");
+    const char* const  dot  = strrchr(d->key, '.');
+    const size_t       at   = (dot != NULL) ? (strlen(d->key) - strlen(dot) + 1u) : 0u;
+    char               name[CF_KEY_MAX];
+    const snode*       text;
+    size_t             i = 0u;
+
+    if ((told == NULL) || (told->kind != SN_ARRAY) || (d->allowed == NULL) ||
+        ((d->flags & (unsigned)CF_COMMAND) == 0u)) {
+        return CF_TRUE;
+    }
+    (void)memcpy(name, d->key, at);
+    for (text = told->first; (text != NULL) && (d->allowed[i] != NULL);
+         text = text->next) {
+        const size_t n = cf_fmt(&name[at], sizeof(name) - at, "%s", d->allowed[i]);
+
+        if (((at + n) < sizeof name) && !sw_told(w, text, name)) {
+            return CF_FALSE;
+        }
+        ++i;
     }
     return CF_TRUE;
 }
@@ -1402,13 +1519,14 @@ static cf_bool sw_want(const swalk* w, const snode* at, const char* key);
 /* A property that is a value or a list of values. */
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
-    static const char* const k_arr[] = {"type",       "items",       "default",
-                                        "deprecated", "writeOnly",   "x-sources",
-                                        "x-env",      "uniqueItems", NULL};
-    cf_def                   d;
-    const snode*             c;
-    const snode*             desc = sn_child(s, "description");
-    const snode*             body = s;
+    static const char* const k_arr[] = {
+        "type",  "items",   "default",    "deprecated",  "writeOnly",       "x-sources",
+        "x-env", "x-alias", "x-argument", "uniqueItems", "x-file-relative", "x-hidden",
+        NULL};
+    cf_def       d;
+    const snode* c;
+    const snode* desc = sn_child(s, "description");
+    const snode* body = s;
 
     cf_def_init(&d, CF_TYPE_TEXT, key);
     if (sn_text(sn_child(s, "type"), "array") != CF_FALSE) {
@@ -1448,11 +1566,21 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         !sw_flag(w, s, "deprecated", "deprecated is true or false", CF_DEPRECATED,
                  &d.flags) ||
         !sw_flag(w, s, "writeOnly", "writeOnly is true or false", CF_SENSITIVE,
-                 &d.flags)) {
+                 &d.flags) ||
+        !sw_flag(w, s, "x-file-relative", "x-file-relative is true or false",
+                 CF_FILE_RELATIVE, &d.flags) ||
+        !sw_flag(w, s, "x-counted", "x-counted is true or false", CF_COUNTED,
+                 &d.flags) ||
+        !sw_flag(w, s, "x-command", "x-command is true or false", CF_COMMAND,
+                 &d.flags) ||
+        !sw_flag(w, s, "x-hidden", "x-hidden is true or false", CF_HIDDEN, &d.flags)) {
         return CF_FALSE;
     }
     if (required != CF_FALSE) {
         d.flags |= sw_flag_required(w);
+    }
+    if (s->nullable != CF_FALSE) {
+        d.flags |= (unsigned)CF_NULLABLE;
     }
     c = sn_child(s, "x-sources");
     if (c != NULL) {
@@ -1496,8 +1624,8 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         }
         d.has_default = CF_TRUE;
     }
-    if (!sw_defined(w, s, &d) || !sw_env_names(w, s, key) ||
-        (required && !sw_want(w, s, key))) {
+    if (!sw_defined(w, s, &d) || !sw_env_names(w, s, key) || !sw_command(w, s, key) ||
+        !sw_commands(w, s, &d) || (required && !s->nullable && !sw_want(w, s, key))) {
         return CF_FALSE;
     }
 #if CF_WITH_PATTERN
@@ -2042,10 +2170,11 @@ static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
 
 /* A table that may be null need not be there, so what it requires is required when
    one of its keys is given: each key defined from `first` on asks for the first of
-   `wanted`, and that one for the others. A list of tables is given with its length.
-   What has no key that a relation can name is refused, not left out. */
+   `wanted`, and that one for the others; `in` is the length of the table's key. A list
+   of tables is given with its length. What has no key that a relation can name is
+   refused, not left out. */
 static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
-                        size_t first, size_t open) {
+                        size_t in, size_t first, size_t open) {
     const char* const* all = sw_term_keys(w, wanted->first, wanted->count);
     size_t             i;
 
@@ -2054,12 +2183,6 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
     }
     if (wanted->count == 0u) {
         return CF_TRUE;
-    }
-    if (cfi_member_key(all[0]) != CF_FALSE) {
-        return sw_fail(w, at,
-                       "may be null and requires keys, which a table in a list or "
-                       "under a name cannot yet",
-                       at->name, at->nlen);
     }
     if (w->ds->open_count != open) {
         return sw_fail(w, at,
@@ -2071,8 +2194,8 @@ static cf_bool sw_maybe(const swalk* w, const snode* at, const sw_terms* wanted,
         char        length[(size_t)CF_KEY_MAX + sizeof ".count"];
         const char* key = w->ds->defs[i].key;
 
-        if (cfi_member_key(key) != CF_FALSE) {
-            const size_t n = strcspn(key, "*<");
+        if (cfi_member_key(&key[in]) != CF_FALSE) {
+            const size_t n = in + strcspn(&key[in], "*<");
 
             if (key[n] == '<') {
                 return sw_fail(w, at,
@@ -2143,13 +2266,15 @@ static cf_bool sw_length(const swalk* w, const snode* p, const char* key,
     if (desc == NULL) {
         desc = sn_child(p, "title");
     }
-    if ((lo == NULL) && (hi == NULL) && (desc == NULL) && !required) {
+    if ((lo == NULL) && (hi == NULL) && (desc == NULL) && !required && !p->nullable) {
         return CF_TRUE;
     }
     d.description = sw_dup(w, desc);
     d.flags       = required ? sw_flag_required(w) : 0u;
-    return (sw_defined(w, p, &d) && (!required || sw_want(w, p, key))) ? CF_TRUE
-                                                                       : CF_FALSE;
+    d.flags |= p->nullable ? (unsigned)CF_NULLABLE : 0u;
+    return (sw_defined(w, p, &d) && (!required || p->nullable || sw_want(w, p, key)))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
@@ -2168,13 +2293,13 @@ static cf_bool sw_member(const swalk* w, const snode* p, char* key, size_t n,
         const size_t open   = w->ds->open_count;
         sw_terms     wanted = {NULL, NULL, 0u};
 
-        if (!p->nullable || required || (sn_child(p, "default") != NULL)) {
+        if (!p->nullable || (sn_child(p, "default") != NULL)) {
             return sw_object(w, p, key, n, depth + 1);
         }
         w->refs->wanted = &wanted;
         ok              = sw_object(w, p, key, n, depth + 1);
         w->refs->wanted = outer;
-        return ok ? sw_maybe(w, p, &wanted, first, open) : CF_FALSE;
+        return ok ? sw_maybe(w, p, &wanted, n, first, open) : CF_FALSE;
     }
     if (tables == NULL) {
         return sw_leaf(w, p, key, required);
@@ -2312,6 +2437,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
     const snode*             type     = sn_child(s, "type");
     const snode*             dflt     = sn_child(s, "default");
     const sw_frame* const    top      = w->refs->top;
+    const size_t             had      = w->ds->count;
     const snode*             p;
 
     if (depth >= CF_MAX_DEPTH) {
@@ -2365,7 +2491,11 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             return sw_fail(w, req->first, "is required and is not a property",
                            req->first->value.u.t.p, req->first->value.u.t.n);
         }
-        return sw_relations(w, s, key, klen);
+        return (sw_told(w, (w->ds->count > had) ? sn_child(s, "description") : NULL,
+                        key) &&
+                sw_relations(w, s, key, klen))
+                   ? CF_TRUE
+                   : CF_FALSE;
     }
     for (p = props->first; p != NULL; p = p->next) {
         size_t       n = klen + ((klen > 0u) ? 1u : 0u) + p->nlen;
@@ -2425,6 +2555,10 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                                e->value.u.t.p, e->value.u.t.n);
             }
         }
+    }
+    if ((klen > 0u) && (w->ds->count > had) &&
+        !sw_told(w, sn_child(s, "description"), key)) {
+        return CF_FALSE;
     }
     return sw_relations(w, s, key, klen);
 }

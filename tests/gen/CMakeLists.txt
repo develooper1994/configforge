@@ -175,14 +175,16 @@ if(NOT CMAKE_CROSSCOMPILING)
       -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_contract.rs -P
       ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
   if(CF_WITH_MEMBERS)
-    add_test(
-      NAME gen.rust_lists
-      COMMAND
-        ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
-        -DSCHEMA=${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json -DLANG=rust
-        -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/lists.rs
-        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_lists.rs -P
-        ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
+    foreach(kind lists maps)
+      add_test(
+        NAME gen.rust_${kind}
+        COMMAND
+          ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+          -DSCHEMA=${CMAKE_CURRENT_SOURCE_DIR}/${kind}.schema.json -DLANG=rust
+          -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/${kind}.rs
+          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gen_${kind}.rs -P
+          ${CMAKE_CURRENT_SOURCE_DIR}/golden.cmake)
+    endforeach()
   endif()
 endif()
 
@@ -202,7 +204,8 @@ if(BUILD_SHARED_LIBS AND NOT CMAKE_CROSSCOMPILING)
         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_gen_python.py
         ${CMAKE_SOURCE_DIR}/bindings/python/src $<TARGET_FILE:configforge_gen>
         ${contract} ${CMAKE_CURRENT_BINARY_DIR}/python
-        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json>)
+        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json>
+        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/maps.schema.json>)
   endif()
 endif()
 
@@ -260,33 +263,36 @@ if(NOT CMAKE_CROSSCOMPILING)
     configforge_apply_analysis(gen_hpp_test)
     add_test(NAME gen.cpp COMMAND gen_hpp_test)
 
-    # The same for a schema with lists: a vector for each (D-278).
+    # The same for a schema with lists, a vector for each (D-278), and for one with
+    # names that the user picks, a map for each (D-291).
     if(CF_WITH_MEMBERS)
-      set(tables_schema ${CMAKE_CURRENT_SOURCE_DIR}/tables.schema.json)
-      set(tables_hpp ${CMAKE_CURRENT_BINARY_DIR}/gen_tables.hpp)
-      add_custom_command(
-        OUTPUT ${tables_hpp}
-        COMMAND configforge_gen --schema ${tables_schema} --lang cpp --out
-                ${tables_hpp} --name gen_tables
-        DEPENDS configforge_gen ${tables_schema}
-        VERBATIM)
-      add_executable(gen_tables_test test_gen_tables.cpp ${tables_hpp})
-      target_include_directories(gen_tables_test
-                                 PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-      target_link_libraries(gen_tables_test PRIVATE configforge)
-      set_target_properties(
-        gen_tables_test
-        PROPERTIES CXX_STANDARD 98
-                   CXX_STANDARD_REQUIRED ON
-                   CXX_EXTENSIONS OFF)
-      if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-        target_compile_options(gen_tables_test PRIVATE -pedantic -Werror -Wall
-                                                       -Wextra)
-      elseif(MSVC)
-        configforge_apply_warnings(gen_tables_test)
-      endif()
-      configforge_apply_analysis(gen_tables_test)
-      add_test(NAME gen.cpp_tables COMMAND gen_tables_test)
+      foreach(kind tables maps)
+        set(kind_schema ${CMAKE_CURRENT_SOURCE_DIR}/${kind}.schema.json)
+        set(kind_hpp ${CMAKE_CURRENT_BINARY_DIR}/gen_${kind}.hpp)
+        add_custom_command(
+          OUTPUT ${kind_hpp}
+          COMMAND configforge_gen --schema ${kind_schema} --lang cpp --out ${kind_hpp}
+                  --name gen_${kind}
+          DEPENDS configforge_gen ${kind_schema}
+          VERBATIM)
+        add_executable(gen_${kind}_test test_gen_${kind}.cpp ${kind_hpp})
+        target_include_directories(gen_${kind}_test
+                                   PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+        target_link_libraries(gen_${kind}_test PRIVATE configforge)
+        set_target_properties(
+          gen_${kind}_test
+          PROPERTIES CXX_STANDARD 98
+                     CXX_STANDARD_REQUIRED ON
+                     CXX_EXTENSIONS OFF)
+        if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+          target_compile_options(gen_${kind}_test PRIVATE -pedantic -Werror -Wall
+                                                          -Wextra)
+        elseif(MSVC)
+          configforge_apply_warnings(gen_${kind}_test)
+        endif()
+        configforge_apply_analysis(gen_${kind}_test)
+        add_test(NAME gen.cpp_${kind} COMMAND gen_${kind}_test)
+      endforeach()
     endif()
 
     # Keys named like macros the header's includes define: the generated

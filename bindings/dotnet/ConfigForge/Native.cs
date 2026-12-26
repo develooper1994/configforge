@@ -93,6 +93,30 @@ internal static partial class Native
                                                 IntPtr format, uint flags);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_app_files(IntPtr b, IntPtr name, IntPtr format);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_builder_file_by(IntPtr b, IntPtr name, int rank, IntPtr key,
+                                                          IntPtr pattern, NativeFileOptions* o);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_profiles(IntPtr b, IntPtr table, IntPtr active);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_decoder(IntPtr b, IntPtr name, IntPtr fn, IntPtr user, uint flags);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_search_up(IntPtr b, IntPtr name, int rank, IntPtr from,
+                                                     IntPtr files, IntPtr roots, uint flags);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial void cf_file_source_options_init_sized(NativeFileOptions* o, nuint size);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_builder_file_with(IntPtr b, IntPtr name, int rank, IntPtr path,
+                                                            NativeFileOptions* o);
+
+    [LibraryImport(Library)]
     internal static partial int cf_builder_memory(IntPtr b, IntPtr name, int rank, IntPtr pairs,
                                                   nuint count);
 
@@ -121,6 +145,51 @@ internal static partial class Native
     internal static partial int cf_builder_env_name(IntPtr b, IntPtr key, IntPtr name);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_describe(IntPtr b, IntPtr table, IntPtr text);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_alias(IntPtr b, IntPtr key, IntPtr name);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_argument(IntPtr b, IntPtr key);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_overrides(IntPtr b, IntPtr name, int rank, IntPtr path);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_writable(IntPtr b, IntPtr name);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr cf_edit_begin(ConfigHandle c, string target, IntPtr err);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_text(IntPtr e, string key, string value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_int(IntPtr e, string key, long value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_bool(IntPtr e, string key, int value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_set_real(IntPtr e, string key, double value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_unset(IntPtr e, string key);
+
+    [LibraryImport(Library)]
+    internal static partial nuint cf_edit_count(IntPtr e);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_edit_changes(IntPtr e, nuint from);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_edit_commit(IntPtr e, string? note, IntPtr err);
+
+    [LibraryImport(Library)]
+    internal static partial void cf_edit_abort(IntPtr e);
+
+    [LibraryImport(Library)]
     internal static partial void cf_builder_unknown(IntPtr b, int policy);
 
     [LibraryImport(Library)]
@@ -143,6 +212,10 @@ internal static partial class Native
     internal static partial int cf_try_real(ConfigHandle c, string key, out double value);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial nuint cf_usage(ConfigHandle c, string program, string? prefix,
+                                                  byte* buf, nuint cap);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static unsafe partial nuint cf_explain(ConfigHandle c, string key, byte* buf,
                                                     nuint cap);
 
@@ -157,6 +230,9 @@ internal static partial class Native
 
     [LibraryImport(Library)]
     internal static unsafe partial int cf_iter_keys(NativeIter* it, ConfigHandle c, IntPtr prefix);
+
+    [LibraryImport(Library)]
+    internal static unsafe partial int cf_iter_children(NativeIter* it, ConfigHandle c, byte* prefix);
 
     [LibraryImport(Library)]
     internal static unsafe partial int cf_iter_next(NativeIter* it);
@@ -338,6 +414,27 @@ internal struct NativeDefHead
     internal long High;
 }
 
+/// <summary>cf_file_source_options.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeFileOptions
+{
+    internal nuint Size;
+    internal IntPtr Format;
+    internal uint Flags;
+    internal uint Extensions;
+    internal nuint MaxDepth;
+    internal IntPtr Root;
+    internal IntPtr Loader;
+    internal nuint ExprMaxOps;
+    internal int Writable;
+    internal IntPtr Lock;
+    internal CULong WaitMs;
+    internal uint WriteAttempts;
+    internal uint ReadAttempts;
+    internal IntPtr Part;
+    internal IntPtr Under;
+}
+
 /// <summary>cf_number_options.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativeNumbers
@@ -393,9 +490,22 @@ internal unsafe struct NativeIter
 
 /// <summary>What the C side borrows - texts, argv, pair arrays - kept until
 /// the configuration that may point into it is freed.</summary>
+/// <summary>cf_decode_fn.</summary>
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+internal unsafe delegate int NativeDecode(byte* text, nuint n, byte* made, nuint cap,
+                                          nuint* need, IntPtr user, byte* why, nuint whycap);
+
 internal sealed class Pins
 {
     private readonly System.Collections.Generic.List<IntPtr> items = new();
+    private readonly System.Collections.Generic.List<Delegate> calls = new();
+
+    /// <summary>A function the library calls, kept from the collector.</summary>
+    internal IntPtr Call(NativeDecode call)
+    {
+        calls.Add(call);
+        return Marshal.GetFunctionPointerForDelegate(call);
+    }
 
     internal IntPtr Text(string? s)
     {
@@ -435,6 +545,8 @@ internal sealed class Pins
     {
         items.AddRange(other.items);
         other.items.Clear();
+        calls.AddRange(other.calls);
+        other.calls.Clear();
     }
 
     /// <summary>A new set holding these items; this one is left empty.</summary>
@@ -452,6 +564,7 @@ internal sealed class Pins
             Marshal.FreeCoTaskMem(p);
         }
         items.Clear();
+        calls.Clear();
     }
 }
 

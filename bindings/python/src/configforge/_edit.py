@@ -5,6 +5,9 @@
         e["log.level"] = "debug"
         del e["feature.beta"]          # the next source down supplies it
 
+    with cf.edit(cfg, "user") as e:
+        e.put(settings)                # a dataclass: what of it changed
+
 Leaving the block commits the whole change, or raises :class:`Error`
 and writes nothing; an exception inside the block drops it. Or by hand:
 ``e = cf.edit(cfg, "store"); e.set(...); e.commit(note)``. Under a
@@ -18,6 +21,7 @@ from typing import Any
 
 from . import _native as n
 from ._config import Config, Error
+from ._settings import flat
 
 
 class Edit:
@@ -29,6 +33,7 @@ class Edit:
         if not self._e:
             raise Error._from(e)
         self._note = note
+        self._cfg = cfg  # what it was built from may still point into its texts
 
     def _live(self) -> int:
         if not self._e:
@@ -56,6 +61,31 @@ class Edit:
     def unset(self, key: str) -> Edit:
         """Delete ``key`` from the target, so the next source down supplies it."""
         n.lib.cf_edit_unset(self._live(), n.text(key))
+        return self
+
+    def put(self, settings: Any, *, under: str = "") -> Edit:
+        """The dataclass ``settings`` written back (2.9): every field whose value
+        is not as the configuration has it; ``under`` is as ``define`` had it. A
+        list goes whole, None unsets its key, and a map loses the names that it
+        no longer has. A field that did not change keeps the source it has."""
+        if not n.HAVE_CHANGES:
+            raise RuntimeError("Edit.put needs libconfigforge 2.9 (cf_edit_changes)")
+        first = len(self)
+        for key, value in flat(settings, under):
+            if value is None:
+                self.unset(key)
+            else:
+                self.set(key, value)
+        n.lib.cf_edit_changes(self._live(), first)
+        return self
+
+    def changes(self, first: int = 0) -> Edit:
+        """Only what changes (2.9): what the configuration already says, of the keys
+        after the first ``first``, goes out of the edit again. A list needs its
+        length, ``ports.count``, beside its elements."""
+        if not n.HAVE_CHANGES:
+            raise RuntimeError("Edit.changes needs libconfigforge 2.9 (cf_edit_changes)")
+        n.lib.cf_edit_changes(self._live(), first)
         return self
 
     __setitem__ = set

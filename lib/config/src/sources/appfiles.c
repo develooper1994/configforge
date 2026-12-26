@@ -390,6 +390,18 @@ static const char* appf_env_profile(char* const* environment, const char* prefix
         environment, var, n);
 }
 
+int cfi_profile_name(const char* val, char* out, size_t cap) {
+    const size_t n    = strlen(val);
+    const size_t room = (n < (cap - 1u)) ? n : (cap - 1u);
+
+    (void)memcpy(out, val, room);
+    out[room] = '\0';
+    if (n == 0u) {
+        return 0;
+    }
+    return appf_name_ok(val, n) ? 1 : -1;
+}
+
 int cfi_app_profile(int argc, char* const* argv, char* const* environment,
                     const char* prefix, char* out, size_t cap) {
     const char* val  = appf_cli_profile(argc, argv);

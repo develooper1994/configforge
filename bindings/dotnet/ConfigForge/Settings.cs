@@ -39,6 +39,13 @@ public sealed class RestartAttribute : Attribute
 {
 }
 
+/// <summary>A path: a relative one in a file is relative to that file, and is read
+/// with the file's directory in front.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class FileRelativeAttribute : Attribute
+{
+}
+
 /// <summary>What a text has to be, by the rules JSON Schema's <c>format</c> points
 /// to.</summary>
 public enum TextFormat
@@ -81,6 +88,43 @@ public sealed class StepAttribute(long by) : Attribute
 {
     /// <summary>The step.</summary>
     public long By { get; } = by;
+}
+
+/// <summary>One more option of the command line, without its dashes: <c>[Alias("p")]</c>
+/// is <c>-p</c>.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
+public sealed class AliasAttribute(string name) : Attribute
+{
+    /// <summary>The option.</summary>
+    public string Name { get; } = name;
+}
+
+/// <summary>The next argument without a dash gives the value; a list takes all that are
+/// left.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class ArgumentAttribute : Attribute
+{
+}
+
+/// <summary>An int: each time its option stands on the command line adds one, so
+/// <c>-vvv</c> is 3.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class CountedAttribute : Attribute
+{
+}
+
+/// <summary>A text with <c>[AllowedValues]</c>, or an enum: the program's command, the
+/// first argument without a dash; <c>serve.port</c> is <c>--port</c> behind
+/// <c>serve</c>.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class CommandAttribute : Attribute
+{
+}
+
+/// <summary>In no usage, sample or completion; read like any other key.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class HiddenAttribute : Attribute
+{
 }
 
 /// <summary>A list has no value twice.</summary>
@@ -226,6 +270,66 @@ internal sealed class Scalar
         }
     }
 
+    internal static ConfigForgeException Unwritten(string key, string why)
+    {
+        const int Convert = 3; // CF_E_CONVERT
+        return new(Convert, Native.Text(Native.cf_code_name(Convert)), key, "", $"{key}: {why}", "", 0, 0);
+    }
+
+    /// <summary>The value into the edit; <paramref name="initial"/> is the key's
+    /// default, as for Read.</summary>
+    internal Edit Write(Edit e, Config c, string key, object value, object? initial)
+    {
+        object v;
+        try
+        {
+            v = Kind == Kind.Real ? Number(c, key, value, initial) : Store(value);
+            if (v is double same && value is decimal exact && c.Has(key) && c.GetReal(key) == same &&
+                !exact.Equals(Exact(c, key, initial)))
+            {
+                e.Another(key, same);
+            }
+        }
+        catch (Exception x) when (x is FormatException or OverflowException or InvalidCastException)
+        {
+            throw Unwritten(key, x.Message);
+        }
+        return v switch
+        {
+            bool b => e.Set(key, b),
+            long i => e.Set(key, i),
+            double r => e.Set(key, r),
+            _ => ((string)v).Contains('\0', StringComparison.Ordinal)
+                ? throw Unwritten(key, "the text has a NUL character in it")
+                : e.Set(key, (string)v),
+        };
+    }
+
+    // The double that the configuration has when it reads as this value, and else the
+    // one with the value's digits: 0.1f is 0.1 and not 0.100000001490116.
+    private double Number(Config c, string key, object value, object? initial)
+    {
+        if (value is double d)
+        {
+            return d;
+        }
+        if (c.Has(key))
+        {
+            double has = c.GetReal(key);
+            if (value.Equals(Type == typeof(decimal) ? Exact(c, key, initial) : Convert.ChangeType(has, Type, CultureInfo.InvariantCulture)))
+            {
+                return has;
+            }
+        }
+        double r = double.Parse(((IFormattable)value).ToString(value is float ? "R" : null, CultureInfo.InvariantCulture),
+                                CultureInfo.InvariantCulture);
+        return value is not decimal exact ||
+               (decimal.TryParse(r.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float,
+                                 CultureInfo.InvariantCulture, out decimal back) && back == exact)
+            ? r
+            : throw new FormatException($"{exact} has more digits than are written");
+    }
+
     internal object Make(string text)
     {
         if (Type == typeof(Uri))
@@ -345,6 +449,13 @@ internal sealed class Setting
     internal bool Empty { get; init; } // of a list of tables: an absent one is empty, not null
     internal bool Secret { get; init; }
     internal bool Restart { get; init; }
+    internal bool FileRelative { get; init; }
+    internal bool Counted { get; init; }
+    internal bool Hidden { get; init; }
+    internal bool Nullable { get; init; }
+    internal bool Command { get; init; }
+    internal bool Argument { get; init; }
+    internal string[] Aliases { get; init; } = [];
     internal string? Description { get; init; }
     internal object[]? Allowed { get; init; }
     internal TextFormat? Format { get; init; }
@@ -358,7 +469,7 @@ internal sealed class Setting
     /// <summary>The value for the member, null when the key has none.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
     [RequiresDynamicCode(Scalar.Reflects)]
-    internal object? Read(Config c, IReadOnlyList<int> at)
+    internal object? Read(Config c, IReadOnlyList<string> at)
     {
         string key = KeyAt(at);
         if (!List)
@@ -388,17 +499,19 @@ internal sealed class Setting
     internal object? Collection(Array array) =>
         Declared.IsAssignableFrom(array.GetType()) ? array : Activator.CreateInstance(Declared, array);
 
-    /// <summary>The key in the tables whose places in their lists are
-    /// <paramref name="at"/>: "server.*.port" is server.1.port at 1.</summary>
-    internal string KeyAt(IReadOnlyList<int> at)
+    /// <summary>The key in the tables whose places in their lists and names in their
+    /// maps are <paramref name="at"/>: "server.*.port" is server.1.port at 1.</summary>
+    internal string KeyAt(IReadOnlyList<string> at) => KeyAt(Key, at);
+
+    internal static string KeyAt(string key, IReadOnlyList<string> at)
     {
         if (at.Count == 0)
         {
-            return Key;
+            return key;
         }
         int n = 0;
-        return string.Join('.', Key.Split('.').Select(
-            part => part == "*" ? at[n++].ToString(CultureInfo.InvariantCulture) : part));
+        return string.Join('.', key.Split('.').Select(
+            part => part is "*" or Contract.Named ? at[n++] : part));
     }
 
     internal unsafe void Define(IntPtr builder, Pins pins)
@@ -422,6 +535,11 @@ internal sealed class Setting
         d->Description = pins.Text(Description);
         d->Flags = (Required ? (uint)DefineFlags.Required : 0) | (Secret ? (uint)DefineFlags.Sensitive : 0) |
                    (Restart ? (uint)DefineFlags.Restart : 0) |
+                   (FileRelative ? (uint)DefineFlags.FileRelative : 0) |
+                   (Counted ? (uint)DefineFlags.Counted : 0) |
+                   (Hidden ? (uint)DefineFlags.Hidden : 0) |
+                   (Nullable ? (uint)DefineFlags.Nullable : 0) |
+                   (Command ? (uint)DefineFlags.Command : 0) |
                    (Unique ? (uint)DefineFlags.Unique : 0);
         tail->MinLength = (nuint)MinLength;
         tail->MaxLength = (nuint)MaxLength;
@@ -463,6 +581,14 @@ internal sealed class Setting
             Store(&d->Default, Default, pins);
         }
         _ = Native.cf_builder_define(builder, room);
+        foreach (string name in Aliases)
+        {
+            _ = Native.cf_builder_alias(builder, pins.Text(Key), pins.Text(name));
+        }
+        if (Argument)
+        {
+            _ = Native.cf_builder_argument(builder, pins.Text(Key));
+        }
     }
 
     private unsafe void Range(NativeDefHead* d, double* r)
@@ -546,8 +672,31 @@ internal sealed class Contract
         internal ParameterInfo? Parameter;
         internal Setting? Setting;
         internal Contract? Section;
+        internal string? Table;    // the key of the section
+        internal string? About;    // what it is for
         internal Contract? Tables; // of a list's elements; Setting is the list's length
         internal bool Measured;    // whether the length has a definition of its own
+        internal string? Map;      // the key of a map; its values are Setting, or Section
+        internal Type? Declared;   // of the map
+        internal bool Empty;       // of the map: an absent one is empty, not null
+    }
+
+    /// <summary>What a key has in place of a name that the user picks.</summary>
+    internal const string Named = "<name>";
+
+    // A map: the dictionary to make, whose keys are texts.
+    private static Type? MapOf(Type t)
+    {
+        if (!t.IsGenericType || t.GetGenericArguments() is not [{ } from, { } to])
+        {
+            return null;
+        }
+        Type of = t.GetGenericTypeDefinition();
+        return from == typeof(string) &&
+            (of == typeof(Dictionary<,>) || of == typeof(SortedDictionary<,>) || of == typeof(IDictionary<,>) ||
+             of == typeof(IReadOnlyDictionary<,>))
+            ? to
+            : null;
     }
 
     private static readonly ConcurrentDictionary<Type, Contract> Known = new();
@@ -557,6 +706,9 @@ internal sealed class Contract
     private readonly List<Member> members = [];
 
     internal static Contract Of(Type t) => Known.GetOrAdd(t, static k => new Contract(k, null, "", []));
+
+    // As many as the program names, so not kept.
+    internal static Contract Of(Type t, string under) => new(t, null, under + ".", []);
 
     private Contract(Type t, object? initial, string prefix, IReadOnlyList<Type> within)
     {
@@ -610,22 +762,49 @@ internal sealed class Contract
             // starts as: it stays as constructed when its key has no value.
             bool must = q.IsDefined(typeof(RequiredMemberAttribute));
             object? value = initial is null || must ? null : q.GetValue(initial);
-            NullabilityState nullable = initial is null && !must
-                ? NullabilityState.Nullable
-                : new NullabilityInfoContext().Create(q).WriteState;
-            Add(new Member { Property = q }, q.Name, q.PropertyType, nullable, value, must, prefix, inside);
+            NullabilityState own = new NullabilityInfoContext().Create(q).WriteState;
+            Add(new Member { Property = q }, q.Name, q.PropertyType,
+                initial is null && !must ? NullabilityState.Nullable : own, value, must, prefix, inside,
+                own == NullabilityState.Nullable);
         }
     }
 
     private void Add(Member m, string name, Type declared, NullabilityState nullable, object? value,
-                     bool must, string prefix, List<Type> inside)
+                     bool must, string prefix, List<Type> inside, bool takesNull = true)
     {
         T? Say<T>() where T : Attribute => m.Parameter?.GetCustomAttribute<T>() ?? m.Property?.GetCustomAttribute<T>();
+        IEnumerable<T> All<T>() where T : Attribute =>
+            (m.Parameter?.GetCustomAttributes<T>() ?? []).Concat(m.Property?.GetCustomAttributes<T>() ?? []);
 
         string key = prefix + (Say<ConfigKeyAttribute>()?.Name ?? Scalar.KeyName(name));
         Type t = Nullable.GetUnderlyingType(declared) ?? declared;
         bool list = false;
+        bool open = nullable == NullabilityState.Nullable; // its key may have no value
+        if (MapOf(t) is { } named)
+        {
+            if (value is IEnumerable full && full.Cast<object>().Any())
+            {
+                throw Wrong(key, "the default of a map is empty");
+            }
+            if (Say<RequiredAttribute>() is not null)
+            {
+                throw Wrong(key, "a map is empty when no name is there, and not required");
+            }
+            m.Map = key;
+            m.Declared = t;
+            m.Empty = nullable != NullabilityState.Nullable || value is not null;
+            key += "." + Named;
+            declared = t = Nullable.GetUnderlyingType(named) ?? named;
+            value = null;
+            nullable = NullabilityState.Nullable; // no definition of a name is required
+            must = false;
+            open = false;
+        }
         Scalar? item = Scalar.Of(t);
+        if (item is null && m.Map is not null && ElementOf(t) is not null)
+        {
+            throw Wrong(key, "a map has values or sections, and no lists; a list is a section's");
+        }
         if (item is null && ElementOf(t) is { } element)
         {
             item = Scalar.Of(element);
@@ -654,7 +833,9 @@ internal sealed class Contract
             {
                 throw Wrong(key, "a section is not marked; its properties are");
             }
-            m.Section = new Contract(t, value, key + ".", inside);
+            m.Section = new Contract(t, m.Map is null ? value : null, key + ".", inside);
+            m.Table = m.Map ?? key;
+            m.About = Say<DescriptionAttribute>()?.Description;
             members.Add(m);
             return;
         }
@@ -682,12 +863,13 @@ internal sealed class Contract
                 Declared = t,
                 Required = must,
                 Empty = value is not null,
+                Nullable = open && takesNull,
                 Restart = Say<RestartAttribute>() is not null,
                 Description = Say<DescriptionAttribute>()?.Description,
                 Low = least ?? 0,
                 High = most is null or < 0 ? int.MaxValue : most,
             };
-            m.Measured = must || least is not null || most is not null || m.Setting.Restart ||
+            m.Measured = must || open || least is not null || most is not null || m.Setting.Restart ||
                 m.Setting.Description is not null;
             members.Add(m);
             return;
@@ -707,6 +889,13 @@ internal sealed class Contract
             Required = must,
             Default = value,
             Secret = Say<SecretAttribute>() is not null,
+            FileRelative = Say<FileRelativeAttribute>() is not null,
+            Counted = Say<CountedAttribute>() is not null,
+            Hidden = Say<HiddenAttribute>() is not null,
+            Nullable = open && takesNull,
+            Command = Say<CommandAttribute>() is not null,
+            Argument = Say<ArgumentAttribute>() is not null,
+            Aliases = All<AliasAttribute>().Select(a => a.Name).ToArray(),
             Restart = Say<RestartAttribute>() is not null,
             Description = Say<DescriptionAttribute>()?.Description,
             Allowed = Say<AllowedValuesAttribute>()?.Values.Where(v => v is not null).Cast<object>().ToArray(),
@@ -767,6 +956,10 @@ internal sealed class Contract
                 _ = Native.cf_builder_numbers(builder, &o);
             }
             m.Section?.Define(builder, pins);
+            if (!string.IsNullOrEmpty(m.About) && m.Section!.members.Count > 0)
+            {
+                _ = Native.cf_builder_describe(builder, pins.Text(m.Table!), pins.Text(m.About));
+            }
             m.Tables?.Define(builder, pins);
             if (m.Tables is not null && !m.Measured)
             {
@@ -785,9 +978,10 @@ internal sealed class Contract
 
     internal object Read(Config c) => Read(c, []);
 
-    private object Read(Config c, IReadOnlyList<int> at)
+    private object Read(Config c, IReadOnlyList<string> at)
     {
-        List<object?> values = members.ConvertAll(m => m.Section?.Read(c, at) ?? Value(m, c, at));
+        List<object?> values = members.ConvertAll(
+            m => m.Map is not null ? Names(m, c, at) : m.Section?.Read(c, at) ?? Value(m, c, at));
         object made;
         if (constructor is null)
         {
@@ -808,7 +1002,124 @@ internal sealed class Contract
         return made;
     }
 
-    private static object? Value(Member m, Config c, IReadOnlyList<int> at)
+    private static object? Names(Member m, Config c, IReadOnlyList<string> at)
+    {
+        IReadOnlyList<string> names = c.Children(Setting.KeyAt(m.Map!, at));
+        if (names.Count == 0 && !m.Empty)
+        {
+            return null;
+        }
+        Type of = m.Declared!.GetGenericArguments()[1];
+        var all = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), of))!;
+        foreach (string name in names)
+        {
+            string[] one = [.. at, name];
+            all.Add(name, m.Section is not null ? m.Section.Read(c, one) : Value(m, c, one));
+        }
+        return m.Declared.IsAssignableFrom(all.GetType()) ? all : Activator.CreateInstance(m.Declared, all);
+    }
+
+    /// <summary>Every member's value into the edit, each as Read reads it.</summary>
+    internal void Write(Edit e, Config c, object from, IReadOnlyList<string> at)
+    {
+        foreach (Member m in members)
+        {
+            string? map = m.Map is null ? null : Setting.KeyAt(m.Map, at);
+            if (m.Property?.GetMethod is null)
+            {
+                throw Wrong(map ?? m.Setting?.Key ?? m.Parameter!.Name!, "no property gives the parameter's value");
+            }
+            object? v = m.Property.GetValue(from);
+            if (map is null)
+            {
+                Write(m, e, c, v, at);
+                continue;
+            }
+            _ = e.Unset(map); // the names that are no more
+            foreach (object pair in (IEnumerable?)v ?? Array.Empty<object>())
+            {
+                Type p = pair.GetType();
+                string name = (string)p.GetProperty("Key")!.GetValue(pair)!;
+                if (name.Length == 0 || name.Contains('.', StringComparison.Ordinal))
+                {
+                    throw Scalar.Unwritten(map, $"\"{name}\" is no part of a key");
+                }
+                object? value = p.GetProperty("Value")!.GetValue(pair)
+                    ?? throw Scalar.Unwritten($"{map}.{name}", "null is no value of a name");
+                Write(m, e, c, value, [.. at, name]);
+            }
+        }
+    }
+
+    /// <summary>A section that is null: none of its keys stays.</summary>
+    private void Unset(Edit e, IReadOnlyList<string> at)
+    {
+        foreach (Member m in members)
+        {
+            if (m.Map is null && m.Section is not null)
+            {
+                m.Section.Unset(e, at);
+                continue;
+            }
+            string key = Setting.KeyAt(m.Map ?? m.Setting!.Key, at);
+            _ = e.Unset(m.Map is null && m.Tables is not null ? key[..^".count".Length] : key);
+        }
+    }
+
+    private static void Write(Member m, Edit e, Config c, object? v, IReadOnlyList<string> at)
+    {
+        if (m.Section is not null)
+        {
+            if (v is null)
+            {
+                m.Section.Unset(e, at);
+            }
+            else
+            {
+                m.Section.Write(e, c, v, at);
+            }
+            return;
+        }
+        string key = m.Setting!.KeyAt(at);
+        if (m.Tables is null && !m.Setting.List)
+        {
+            _ = v is null ? e.Unset(key) : m.Setting.Item.Write(e, c, key, v, m.Setting.Default);
+            return;
+        }
+        if (m.Tables is not null)
+        {
+            key = key[..^".count".Length];
+        }
+        if (v is null)
+        {
+            _ = e.Unset(key);
+            return;
+        }
+        object[] own = m.Setting.Default is IEnumerable all ? [.. all.Cast<object>()] : [];
+        int n = 0;
+        ++e.Lists;
+        foreach (object? item in (IEnumerable)v)
+        {
+            string i = n.ToString(CultureInfo.InvariantCulture);
+            ++n;
+            if (item is null)
+            {
+                throw Scalar.Unwritten($"{key}.{i}", "null is no value of a list");
+            }
+            if (m.Tables is not null)
+            {
+                m.Tables.Write(e, c, item, [.. at, i]);
+            }
+            else
+            {
+                _ = m.Setting.Item.Write(e, c, $"{key}.{i}", item, n <= own.Length ? own[n - 1] : null);
+            }
+        }
+        --e.Lists;
+        _ = e.Set(key + ".count", (long)n);
+    }
+
+    private static object? Value(Member m, Config c, IReadOnlyList<string> at)
     {
         object? v = m.Setting!.Read(c, at);
         if (m.Tables is not null && (v is not null || m.Setting.Empty))
@@ -816,7 +1127,7 @@ internal sealed class Contract
             var all = Array.CreateInstance(m.Tables.type, checked((int)(long)(v ?? 0L)));
             for (int i = 0; i < all.Length; ++i)
             {
-                all.SetValue(m.Tables.Read(c, [.. at, i]), i);
+                all.SetValue(m.Tables.Read(c, [.. at, i.ToString(CultureInfo.InvariantCulture)]), i);
             }
             return m.Setting.Collection(all);
         }

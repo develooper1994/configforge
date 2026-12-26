@@ -4,6 +4,7 @@
  * a struct is not touched by a read that failed.
  */
 
+#include <configforge/cf_platform_file.h>
 #include <configforge/configforge.hpp>
 
 #include "cf_test.h"
@@ -12,8 +13,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #if CF_CPP17
 #include <filesystem>
@@ -452,6 +456,71 @@ static void test_tables() {
     refused<Full>({}, "each", "empty");
 }
 
+/* A map from std::string is one whose names the user picks (Y-69, D-291). */
+struct Fleet {
+    std::map<std::string, Upstream>      server;
+    std::unordered_map<std::string, int> labels;
+    std::map<std::string, std::string>   tokens;
+    std::map<std::string, Path>          far;
+};
+CF_FIELDS(Fleet, (server), (labels, cf::own, 1, 9), (tokens, cf::secret),
+          (far, cf::own, cf::key("a.far")))
+
+struct Knot {
+    std::map<std::string, Path> at;
+};
+CF_FIELDS(Knot, (at, cf::own, 1, 2))
+struct Filled {
+    std::map<std::string, int> given = {{"a", 1}};
+};
+CF_FIELDS(Filled, (given, cf::own))
+struct Valued {
+    std::map<std::string, int> given;
+};
+CF_FIELDS(Valued, (given, 3))
+
+struct Deep {
+    std::map<std::string, Whole> each;
+};
+CF_FIELDS(Deep, (each))
+
+static void test_maps() {
+    Fleet     f;
+    cf::Error err;
+
+    f.server["old"].host = "old";
+    check(from({{"server.beta.host", "b"},
+                {"server.alpha.host", "a"},
+                {"server.alpha.port", "9"},
+                {"server.alpha.path.0.name", "/"},
+                {"server.alpha.path.count", "1"},
+                {"labels.x", "3"},
+                {"tokens.t", "s"},
+                {"a.far.away.name", "z"}},
+               f, err),
+          err.message());
+    check(f.server.size() == 2 && f.server["alpha"].host == "a" &&
+              f.server["alpha"].port == 9 && f.server["alpha"].path.size() == 1,
+          "a table under its name");
+    check(f.server["beta"].port == 80 && f.server["beta"].tags.size() == 1 &&
+              f.server["beta"].admin.port == 8080,
+          "with the defaults of its struct");
+    check(f.labels.size() == 1 && f.labels["x"] == 3 && f.tokens["t"] == "s",
+          "a value under its name");
+    check(f.far.size() == 1 && f.far["away"].max == 10, "cf::key is the map's");
+    check(from({}, f, err), err.message());
+    check(f.server.empty() && f.labels.empty(), "none at all");
+
+    refused<Fleet>({{"server.a.port", "1"}}, "server.a.host", "required");
+    refused<Fleet>({{"server.a.host", "a"}, {"server.a.hots", "a"}}, "server.a.hots",
+                   "unknown");
+    refused<Fleet>({{"labels.x", "10"}}, "labels.x", "1..9");
+    refused<Knot>({}, "at", "cf::own, cf::key and cf::doc");
+    refused<Filled>({}, "given", "empty");
+    refused<Valued>({}, "given", "no default but cf::own");
+    refused<Deep>({}, "each.<name>.n", "whole key");
+}
+
 #ifdef CF_TEST_REFUSED
 struct Bare {
     int n;
@@ -489,6 +558,345 @@ static void test_variables() {
     cf::Builder b2;
     b2.define(twice);
     check(!b2.create(), "a variable of two members is refused");
+}
+
+struct Job {
+    std::string              source;
+    int                      verbose;
+    int                      port;
+    std::vector<std::string> files;
+};
+CF_FIELDS(Job, (source, cf::argument), (verbose, 0, cf::alias("v"), cf::counted),
+          (port, 80, cf::alias("p"), cf::alias("listen")),
+          (files, cf::own, cf::argument))
+
+static void test_command_line() {
+    static char             line[6][8] = {"prog", "a", "-vvp81", "b", "c", "-v"};
+    char*                   argv[6];
+    cf::Error               err;
+    cf::Builder             b;
+    const cf::Contract<Job> job;
+    Job                     j;
+
+    for (int i = 0; i < 6; ++i) {
+        argv[i] = line[i];
+    }
+    b.define(job).cli("cli", CF_RANK_CLI, 6, argv);
+    const cf::Config c = b.create();
+    check(c && job.read(c, j, err) && j.source == "a" && j.verbose == 3 &&
+              j.port == 81 && j.files.size() == 2 && j.files[1] == "c",
+          "letters, counts and arguments");
+    cf::Builder b2;
+    b2.defineText("t", "").alias("t", "t").argument("t").cli("cli", CF_RANK_CLI, 5,
+                                                             argv);
+    check(!b2.create(), "an option that is none, and an argument too many");
+}
+
+enum class Verb { serve, build };
+CF_ENUM(Verb, (serve), (build))
+
+struct Tool {
+    Verb command;
+    bool verbose;
+};
+CF_FIELDS(Tool, (command, cf::command), (verbose, false))
+
+struct Plain {
+    int  n;
+    bool verbose;
+};
+CF_FIELDS(Plain, (n, 1), (verbose, false))
+
+struct Told {
+    Plain                        inner;
+    std::map<std::string, Plain> each;
+    bool                         dump;
+};
+CF_FIELDS(Told, (inner, cf::doc("What it does"), cf::key("in")),
+          (each, cf::doc("Each by its name")), (dump, false, cf::hidden))
+
+static void test_usage() {
+    cf::Builder b;
+
+    if (cf_has_feature("members") == CF_FALSE) {
+        return; /* a map of a struct needs them */
+    }
+    b.define(cf::Contract<Told>());
+    const cf::Config  c    = b.create();
+    const std::string text = c ? c.usage("tool", "TOOL_") : std::string();
+    check(text.find("\n[in] What it does\n") != std::string::npos, "a section's text");
+    check(text.find("\n[each] Each by its name\n") != std::string::npos, "a map's");
+    check(text.find("env TOOL_IN_VERBOSE") != std::string::npos, "the variable");
+    check(text.find("dump") == std::string::npos, "a hidden member");
+}
+
+struct Spare {
+    int         n;
+    std::string host;
+};
+CF_FIELDS(Spare, (n, 7, cf::nullable), (host))
+
+struct Bare {
+    std::vector<int>   n;
+    std::vector<Spare> each;
+};
+CF_FIELDS(Bare, (n, cf::own, cf::nullable), (each, cf::own, cf::nullable))
+
+/* A vector does not say that there is no list: written back, there is still none. */
+static void test_nullable_list() {
+    const cf::Contract<Bare> bare;
+    cf::Error                err;
+    Bare                     b;
+    cf::Builder              made;
+
+    (void)std::remove(CF_TEST_NAME "-bare.json");
+    made.overrides("user", CF_RANK_USER_FILE, CF_TEST_NAME "-bare.json").define(bare);
+    const cf::Config c = made.create();
+    check(c && bare.read(c, b, err), "no list");
+    cf::Edit e(c, "user");
+    check(bare.edit(c, e, b, err) && e.size() == 0, "is no change");
+    b.n.push_back(1);
+    check(bare.edit(c, e, b, err) && e.size() == 2, "and one is");
+    cf::Edit twice(c, "user");
+    b.each.resize(1);
+    check(bare.edit(c, twice, b, err) && twice.size() > 2, "two lists");
+    b.each.clear();
+    check(bare.edit(c, twice, b, err) && twice.size() == 2,
+          "a list given and then none");
+}
+
+static void test_nullable() {
+    cf::Error                 err;
+    Spare                     s;
+    cf::Builder               b;
+    const cf::Contract<Spare> spare;
+
+    if (cf_has_feature("json") == CF_FALSE) {
+        return;
+    }
+    check(spill(CF_TEST_NAME "-null.json", "{\"n\": null, \"host\": \"h\"}") != 0,
+          "a file");
+    b.file("f", CF_RANK_USER_FILE, CF_TEST_NAME "-null.json").define(spare);
+    const cf::Config c = b.create();
+    check(bool(c) && spare.read(c, s, err) && s.n == 7 && s.host == "h",
+          "a null leaves the default");
+
+    cf::Builder again;
+    check(spill(CF_TEST_NAME "-null.json", "{\"host\": null}") != 0, "another");
+    again.file("f", CF_RANK_USER_FILE, CF_TEST_NAME "-null.json").define(spare);
+    check(!again.create(), "a null where there may be none");
+}
+
+struct Serve {
+    std::string root;
+    int         port;
+};
+CF_FIELDS(Serve, (root, cf::argument), (port, 80, cf::alias("p")))
+
+struct Build {
+    std::string path;
+};
+CF_FIELDS(Build, (path, "out", cf::alias("p")))
+
+static void test_commands() {
+    static char               line[5][8] = {"prog", "serve", "-p", "81", "www"};
+    char*                     argv[5];
+    cf::Error                 err;
+    cf::Builder               b;
+    const cf::Contract<Tool>  tool;
+    const cf::Contract<Serve> serve("serve");
+    const cf::Contract<Build> build("build");
+    Tool                      t;
+    Serve                     s;
+
+    for (int i = 0; i < 5; ++i) {
+        argv[i] = line[i];
+    }
+    b.define(tool).define(serve).define(build).cli("cli", CF_RANK_CLI, 5, argv);
+    const cf::Config c = b.create();
+    check(c && tool.read(c, t, err) && t.command == Verb::serve &&
+              serve.read(c, s, err) && s.port == 81 && s.root == "www",
+          "a command and its struct");
+    cf::Builder b2;
+    b2.define(tool).define(serve).define(build).cli("cli", CF_RANK_CLI, 2, argv);
+    check(!b2.create(), "its argument is required");
+}
+
+/* Of this build of the test alone: they run side by side. */
+#ifndef CF_TEST_NAME
+#define CF_TEST_NAME "test_wrapper_load"
+#endif
+
+#if CF_WITH_REAL
+typedef float      Share;
+static const Share k_half  = 0.5F;
+static const Share k_tenth = 0.1F;
+#else
+typedef int        Share;
+static const Share k_half  = 5;
+static const Share k_tenth = 1;
+#endif
+
+struct Peer {
+    std::string host;
+    Share       load;
+};
+CF_FIELDS(Peer, (host), (load, k_half))
+
+struct Window {
+    int                                width;
+    Verb                               verb;
+    std::chrono::seconds               wait;
+    std::vector<std::string>           recent;
+    std::vector<Peer>                  peers;
+    std::map<std::string, Peer>        by;
+    std::map<std::string, std::string> labels;
+};
+CF_FIELDS(Window, (width, 640, 1, 9999), (verb, Verb::serve),
+          (wait, std::chrono::seconds(5)), (recent, cf::own), (peers, cf::own),
+          (by, cf::own), (labels, cf::own))
+
+static cf::Config window_open(const cf::Contract<Window>& w) {
+    cf::Builder b;
+    b.define(w).overrides("user", CF_RANK_USER_FILE, CF_TEST_NAME ".json");
+    return b.create();
+}
+
+/* The current directory is in no project of the marker, so only it is looked in. */
+static void test_searched() {
+#if !CF_PLATFORM_NONE /* it has no directory to begin in */
+    static const char* const files[] = {"no.json", CF_TEST_NAME ".json", 0};
+    static const char* const roots[] = {"no-such-marker", 0};
+    cf::Builder              b;
+
+    check(spill(CF_TEST_NAME ".json", "{\"n\": 4}"), "a file to find");
+    b.search_up("project", CF_RANK_USER_FILE, files, 0, 0, roots)
+        .app_files("cf-no-such-program", "json");
+    const cf::Config c = b.create();
+    check(c && cf_get_int(c.raw(), "n", -1) == 4, "found where it is");
+    (void)std::remove(CF_TEST_NAME ".json");
+#endif
+}
+
+static bool backwards(const std::string& text, std::string& out, std::string& why) {
+    why = "no text";
+    out.assign(text.rbegin(), text.rend());
+    return !text.empty();
+}
+
+static cf_bool same(const char* text, size_t n, char* out, size_t cap, size_t* need,
+                    void*, char*, size_t) {
+    *need = n;
+    if (n <= cap) {
+        std::memcpy(out, text, n);
+    }
+    return CF_TRUE;
+}
+
+static void test_profiles() {
+    static const char doc[] = "{\"n\": 1, \"envs\": {\"live\": {\"n\": 2}}}";
+    cf::Builder       b;
+
+    check(spill(CF_TEST_NAME ".json", doc), "a file with a profile");
+    b.profiles("live", "envs").file("file", CF_RANK_USER_FILE, CF_TEST_NAME ".json");
+    const cf::Config c = b.create();
+    check(c && cf_get_int(c.raw(), "n", 0) == 2, "the profile's");
+    (void)std::remove(CF_TEST_NAME ".json");
+
+    check(spill(CF_TEST_NAME "-a.json", "{\"n\": 3}"), "a file to choose");
+    cf::Builder by;
+    by.defineText("which", "a")
+        .fileBy("which", CF_TEST_NAME "-*.json", CF_RANK_USER_FILE, "x");
+    const cf::Config d = by.create();
+    check(d && cf_get_int(d.raw(), "x.n", 0) == 3, "the file that a value chose");
+    (void)std::remove(CF_TEST_NAME "-a.json");
+}
+
+static void test_decoded() {
+    int        calls = 0;
+    const auto count = [&calls](const std::string& text, std::string& out,
+                                std::string& why) {
+        ++calls;
+        return backwards(text, out, why);
+    };
+    cf_pair pair = {"key", "${same::a} ${vault::cba}"};
+    {
+        cf::Builder b;
+        b.memory("file", CF_RANK_USER_FILE, &pair, 1);
+        b.decoder("vault", count).decoder("same", same, 0, CF_DECODES_PLAIN);
+        b.defineText("key", "", CF_SENSITIVE);
+        const cf::Config c = b.create();
+        check(c && std::string(cf_get_text(c.raw(), "key", "")) == "a abc" &&
+                  calls == 1,
+              "a callable decodes");
+    }
+    pair.value = "${vault::}";
+    {
+        cf::Builder b;
+        b.memory("file", CF_RANK_USER_FILE, &pair, 1);
+        b.decoder("vault", count);
+        b.defineText("key", "", CF_SENSITIVE);
+        const cf::Config c = b.create();
+        check(!c && std::strstr(c.error().message(), "no text") != 0,
+              "and says why it does not");
+    }
+}
+
+static void test_written_back() {
+    const cf::Contract<Window> contract("ui");
+    cf::Error                  err;
+    Window                     w;
+    Window                     again;
+
+    (void)std::remove(CF_TEST_NAME ".json");
+    {
+        const cf::Config c = window_open(contract);
+        check(c && contract.read(c, w, err), "a window of defaults");
+        cf::Edit none(c, "user");
+        check(contract.edit(c, none, w, err) && none.size() == 0, "nothing to write");
+        w.width  = 800;
+        w.verb   = Verb::build;
+        w.wait   = std::chrono::seconds(9);
+        w.recent = {"a", "b"};
+        w.peers.resize(1);
+        w.peers[0].host = "h";
+        w.peers[0].load = k_tenth;
+        w.by["x"]       = w.peers[0];
+        w.labels["k"]   = "v";
+        cf::Edit e(c, "user");
+        check(contract.edit(c, e, w, err) && e.commit("test", &err), err.message());
+        w.labels["a.b"] = "v";
+        cf::Edit bad(c, "user");
+        check(!contract.edit(c, bad, w, err), "a name with a dot");
+        w.labels.erase("a.b");
+        cf::Edit cut(c, "user");
+        cut.set("ui.labels.k", std::string("a\0b", 3));
+        check(!cut.commit("test", &err), "a text with a NUL is not cut");
+    }
+    const cf::Config c = window_open(contract);
+    check(c && contract.read(c, again, err) && again.width == 800 &&
+              again.verb == Verb::build && again.wait == w.wait &&
+              again.recent == w.recent && again.peers.size() == 1 &&
+              again.by.count("x") == 1 && again.labels == w.labels,
+          "the window as it was");
+#if CF_WITH_REAL
+    {
+        Window   odd = again;
+        cf::Edit nan(c, "user");
+
+        odd.peers[0].load = std::numeric_limits<float>::quiet_NaN();
+        check(contract.edit(c, nan, odd, err) && nan.size() != 0, "a NaN is a change");
+    }
+#endif
+    again.recent.pop_back();
+    again.by.clear();
+    cf::Edit e(c, "user");
+    check(contract.edit(c, e, again, err) && e.commit(0, &err), err.message());
+    const cf::Config last = window_open(contract);
+    check(last && contract.read(last, w, err) && w.recent.size() == 1 && w.by.empty() &&
+              w.peers.size() == 1,
+          "shorter");
+    (void)std::remove(CF_TEST_NAME ".json");
 }
 
 struct Formats {
@@ -542,15 +950,54 @@ static void test_steps() {
     check(!stepped("APP_BLOCK=1024", "APP_SIZES=8,16,8"), "one of the list twice");
 }
 
+static void test_under() {
+    const cf::Contract<Stepped> a("disk.a"), b("disk.b");
+    char                        size[] = "APP_DISK__B__BLOCK=1024";
+    char*                       env[]  = {size, nullptr};
+    cf::Builder                 from;
+    from.env("env", CF_RANK_ENV, "APP_", env).define(a).define(b);
+    from.unknown(CF_UNKNOWN_REJECT);
+    const cf::Config cfg = from.create();
+    Stepped          s, t;
+    cf::Error        err;
+
+    check(bool(cfg) && a.read(cfg, s, err) && b.read(cfg, t, err), "both are read");
+    check(s.block == 4096 && t.block == 1024, "each from its own keys");
+}
+
 int main() {
     test_defaults();
+    test_under();
     test_steps();
     test_formats();
     test_variables();
+    test_command_line();
+    test_commands();
+    test_usage();
+    test_nullable();
+    if (cf_has_feature("json") != CF_FALSE && cf_has_feature("dir") != CF_FALSE) {
+        test_searched();
+    }
+    if (cf_has_feature("json") != CF_FALSE && cf_has_feature("include") != CF_FALSE) {
+        test_profiles();
+    }
+    test_decoded();
+    if (cf_has_feature("json") != CF_FALSE && cf_has_feature("emit") != CF_FALSE &&
+        cf_has_feature("writeback") != CF_FALSE &&
+        cf_has_feature("members") != CF_FALSE) {
+#if !CF_PLATFORM_NONE /* it writes no file */
+        test_written_back();
+        test_nullable_list();
+#else
+        (void)&test_written_back;
+        (void)&test_nullable_list;
+#endif
+    }
     test_values();
     test_refusals();
     if (cf_has_feature("members") != CF_FALSE) {
         test_tables();
+        test_maps();
     }
     test_definitions();
 #if CF_WITH_REAL

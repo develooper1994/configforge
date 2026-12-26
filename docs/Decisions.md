@@ -310,6 +310,21 @@ gets reopened every six months.
 | [D-288](decisions/D-288.md) | A text in a contract has a format, by the names of JSON Schema | adds to D-240 | Built: [Y-66](plan/Done.md) |
 | [D-289](decisions/D-289.md) | A schema names parts of itself; a step and a list without a value twice | adds to D-64 | Built: [Y-67](plan/Done.md) |
 | [D-290](decisions/D-290.md) | A contract for tables whose names the user picks, `server.<name>.host` | adds to D-270 | Built: [Y-68](plan/Done.md) |
+| [D-291](decisions/D-291.md) | A map of structs in C is the list's entry with a name in its table | adds to D-277, D-290 | Built: [Y-69](plan/Done.md) |
+| [D-292](decisions/D-292.md) | A struct is read under a key, so that one contract serves two | adds to D-256 | Built: [Y-71](plan/Done.md) |
+| [D-293](decisions/D-293.md) | One table of a file is a source, and a file is put under a key | adds to D-228 | Built: [Y-72](plan/Done.md) |
+| [D-294](decisions/D-294.md) | A path is relative to the file that gives it, where its definition says so | adds to D-228 | Built: [Y-73](plan/Done.md) |
+| [D-295](decisions/D-295.md) | Arguments without a dash, counted options and letters in one word are said by the contract | adds to D-29 | Built: [Y-74](plan/Done.md) |
+| [D-296](decisions/D-296.md) | A command of a program is a table of keys, and one key names it | adds to D-295 | Built: [Y-75](plan/Done.md) |
+| [D-297](decisions/D-297.md) | A struct is written back as an edit, and the library leaves what did not change | adds to D-54, D-256 | Built: [Y-76](plan/Done.md) |
+| [D-298](decisions/D-298.md) | A file is looked for up to the project's root, and not above it | adds to D-83, D-124 | Built: [Y-77](plan/Done.md) |
+| [D-299](decisions/D-299.md) | A reference may say what stands for a key with no value | adds to D-10, D-228 | Built: [Y-78](plan/Done.md) |
+| [D-300](decisions/D-300.md) | A program's function may decode one text in a value | adds to D-10, D-31 | Built: [Y-79](plan/Done.md) |
+| [D-301](decisions/D-301.md) | A file's settings for one profile are in the file itself | adds to D-120, D-293 | Built: [Y-80](plan/Done.md) |
+| [D-302](decisions/D-302.md) | The value of a key chooses a file | adds to D-2 | Built: [Y-81](plan/Done.md) |
+| [D-303](decisions/D-303.md) | A table has a text, and a key may be hidden | adds to D-296 | Built: [Y-82](plan/Done.md) |
+| [D-304](decisions/D-304.md) | A null where the contract allows one says nothing | adds to D-289 and D-297 | Built: [Y-83](plan/Done.md) |
+| [D-305](decisions/D-305.md) | Relations within each table of a list or a map | adds to D-211, D-289 and D-290 | Built: [Y-84](plan/Done.md) |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

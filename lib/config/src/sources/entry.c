@@ -469,135 +469,230 @@ static cf_bool cli_is_option(const char* a) {
     return ((a != NULL) && (a[0] == '-') && (a[1] != '\0')) ? CF_TRUE : CF_FALSE;
 }
 
-cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
-                   const cf_cli_spec* spec, const cf_entry_sink* out, cf_error* err) {
-    char key[CF_KEY_MAX];
+/* A command line as it is read. */
+typedef struct cli_reading {
+    int                  argc;
+    char* const*         argv;
+    const cf_keymap*     map;
+    const cf_cli_spec*   spec;
+    const cf_entry_sink* out;
+    cf_error*            err;
+    int                  i;         /* the argument that is read */
+    cfi_cli_arguments*   arguments; /* or NULL */
+} cli_reading;
+
+/* One value of one key. */
+static cf_bool cli_put(const cli_reading* r, const char* key, size_t klen,
+                       const char* val) {
     char at[32];
     char origin[32];
-    int  i;
+
+    /* The location is the argument index: it is what identifies the
+       occurrence when the same option appears twice. */
+    (void)cf_fmt(at, sizeof at, "argv[%d]", r->i);
+
+    /* What is read, never an argument that is the program's own (D-108). */
+    (void)cf_fmt(origin, sizeof origin, "argument %d", r->i);
+    if (!cf_encoding_check(origin, val, strlen(val), r->err)) {
+        return CF_FALSE;
+    }
+    if (!r->out->text(r->out->ctx, key, klen, val, strlen(val), at)) {
+        return cf_error_set(r->err, CF_E_MEMORY, key, at, "could not record '%s'", key);
+    }
+    return CF_TRUE;
+}
+
+/* The argument behind the option `a`, which is its value; NULL and the refusal
+   where there is none. */
+static const char* cli_next(cli_reading* r, const char* key, const char* a) {
+    /* Safe only because a declaration said this option takes
+       a value. Without one the next argument might be the
+       program's, and eating it is the classic way a parser
+       that guesses ruins a command line. */
+    if (((r->i + 1) >= r->argc) || (r->argv[r->i + 1] == NULL) ||
+        cli_is_option(r->argv[r->i + 1])) {
+        (void)cf_error_set(r->err, CF_E_KEY, key, "cli", "argv[%d]: '%s' needs a value",
+                           r->i, a);
+        cf_error_place(r->err, CF_REASON_SYNTAX, 0, 0);
+        return NULL;
+    }
+    ++r->i;
+    return r->argv[r->i];
+}
+
+/* Refused with argv[i] and `text`, which has the part of it that is no value: that may
+   be a secret. */
+static cf_bool cli_refuse(const cli_reading* r, const char* text, size_t n,
+                          const char* what) {
+    (void)cf_error_set(r->err, CF_E_KEY, NULL, "cli", "argv[%d]%s%S%s %s", r->i,
+                       (n != 0u) ? ": '" : "", text, n, (n != 0u) ? "'" : "", what);
+    cf_error_place(r->err, CF_REASON_KEY, 0, 0);
+    return CF_FALSE;
+}
+
+/* Whether a word with one dash, `raw`, is letters that are options each. One that is
+   an alias or a key as a whole is not, and one whose first letter is no alias. */
+static cf_bool cli_is_bundle(const cli_reading* r, const char* raw) {
+    char         key[CF_KEY_MAX];
+    const size_t n = strcspn(raw, "=");
+    size_t       klen;
+
+    if ((n < 2u) || (cli_alias(r->spec, raw, 1u, key, sizeof key) == 0u) ||
+        (cli_alias(r->spec, raw, n, key, sizeof key) != 0u)) {
+        return CF_FALSE;
+    }
+    klen = cf_keymap_to_key(r->map, raw, n, key, sizeof key);
+    return ((klen == 0u) || (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* "-abc" and "-p8080" (D-295): the first letter that takes a value has what is behind
+   it, and where that is nothing the next argument. */
+static cf_bool cli_bundle(cli_reading* r, const char* a) {
+    const char* p = &a[1];
+
+    while (*p != '\0') {
+        char         key[CF_KEY_MAX];
+        const size_t klen = cli_alias(r->spec, p, 1u, key, sizeof key);
+        const char*  val  = "true";
+
+        if (klen == 0u) {
+            return cli_refuse(r, a, (size_t)(p - a),
+                              "is an option, and the letter behind it is none");
+        }
+        ++p;
+        if (*p == '=') {
+            val = p + 1;
+            p   = "";
+        } else if (cli_classify(r->spec, key, klen) == CF_CLI_VALUE) {
+            val = (*p != '\0') ? p : cli_next(r, key, a);
+            p   = "";
+        } else {
+            /* a flag, and the next letter */
+        }
+        if ((val == NULL) || !cli_put(r, key, klen, val)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The key of an option, raw[0, n), into `key`, and whether it is negated; 0 for a
+   word that is no key. */
+static size_t cli_key(const cli_reading* r, const char* raw, size_t n, cf_bool had_eq,
+                      char* key, cf_bool* negated) {
+    char   base[CF_KEY_MAX];
+    size_t blen = 0u;
+    size_t klen = cli_alias(r->spec, raw, n, key, CF_KEY_MAX);
+
+    base[0] = '\0';
+    if (klen == 0u) {
+        klen = cf_keymap_to_key(r->map, raw, n, key, CF_KEY_MAX);
+    }
+    /* --no-key negates a declared flag. Only a declared one: a key
+       legitimately named "no-proxy" exists, and without a contract
+       there is no way to tell the two apart, so without one the
+       literal reading wins. */
+    if ((n > 3u) && (memcmp(raw, "no-", 3) == 0) &&
+        ((klen == 0u) ||
+         (!had_eq && (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN)))) {
+        blen = cli_alias(r->spec, raw + 3, n - 3u, base, sizeof base);
+        if (blen == 0u) {
+            blen = cf_keymap_to_key(r->map, raw + 3, n - 3u, base, sizeof base);
+        }
+    }
+    if ((blen != 0u) && (cli_classify(r->spec, base, blen) == CF_CLI_FLAG)) {
+        (void)memcpy(key, base, blen + 1u);
+        klen     = blen;
+        *negated = CF_TRUE;
+    }
+    return klen;
+}
+
+/* An option by its whole name, with two dashes or one. */
+static cf_bool cli_option(cli_reading* r, const char* a) {
+    char         key[CF_KEY_MAX];
+    const char*  raw     = (a[1] == '-') ? &a[2] : &a[1];
+    const size_t n       = strcspn(raw, "=");
+    cf_bool      had_eq  = (raw[n] == '=') ? CF_TRUE : CF_FALSE;
+    cf_bool      negated = CF_FALSE;
+    const size_t klen    = cli_key(r, raw, n, had_eq, key, &negated);
+    const char*  val     = "true";
+
+    if ((a[1] != '-') && (n > 1u) && (r->arguments != NULL) &&
+        ((klen == 0u) || (cli_classify(r->spec, key, klen) == CF_CLI_UNKNOWN)) &&
+        r->arguments->letter(r->arguments->ctx, a[1])) {
+        return cli_refuse(r, a, 2u, "is an option of another command");
+    }
+    if (klen == 0u) {
+        /* Behind one dash and a letter may be the letter's value, a secret. */
+        return cli_refuse(r, a, (a[1] == '-') ? strcspn(a, "=") : 2u,
+                          "is not a valid option");
+    }
+    if (negated != CF_FALSE) {
+        val = "false";
+    } else if (had_eq != CF_FALSE) {
+        val = &raw[n + 1u];
+    } else if (cli_classify(r->spec, key, klen) == CF_CLI_VALUE) {
+        val = cli_next(r, key, a);
+    } else {
+        /* it stands for itself */
+    }
+    return ((val != NULL) && cli_put(r, key, klen, val)) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
+                   const cf_cli_spec* spec, const cf_entry_sink* out, cf_error* err) {
+    return cfi_lex_cli(argc, argv, map, spec, NULL, out, err);
+}
+
+cf_bool cfi_lex_cli(int argc, char* const* argv, const cf_keymap* map,
+                    const cf_cli_spec* spec, cfi_cli_arguments* arguments,
+                    const cf_entry_sink* out, cf_error* err) {
+    cli_reading r;
+    cf_bool     options = CF_TRUE; /* no "--" yet */
+    cf_bool     ok      = CF_TRUE;
 
     if ((out == NULL) || (map == NULL)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, "cli",
                             "nothing to read the command line into");
     }
-    if (argv == NULL) {
-        return CF_TRUE;
-    }
-    for (i = 1; i < argc; ++i) {
-        const char* a = argv[i];
-        const char* eq;
-        const char* val = NULL;
-        const char* raw;
-        size_t      rawlen;
-        size_t      klen;
-        cf_cli_kind kind;
-        cf_bool     negated = CF_FALSE;
-        cf_bool     had_eq;
+    r.argc      = (argv != NULL) ? argc : 0;
+    r.argv      = argv;
+    r.map       = map;
+    r.spec      = spec;
+    r.out       = out;
+    r.err       = err;
+    r.arguments = arguments;
+    for (r.i = 1; (ok != CF_FALSE) && (r.i < r.argc); ++r.i) {
+        const char* a = r.argv[r.i];
 
         if (a == NULL) {
             continue;
         }
-        if ((a[0] != '-') || (a[1] == '\0')) {
-            continue; /* positional, not configuration */
-        }
-        if ((a[1] == '-') && (a[2] == '\0')) {
-            break; /* "--" ends option parsing */
-        }
+        if ((options == CF_FALSE) || !cli_is_option(a)) {
+            char   key[CF_KEY_MAX];
+            size_t klen;
 
-        if (a[1] == '-') {
-            raw = a + 2;
-        } else {
-            /* A single dash is an alias, and only a declaration can say
-               what it stands for. Bundled short flags such as -abc are
-               deliberately absent: unbundling them requires knowing that
-               every letter is a flag, and being wrong eats a value. */
-            raw = a + 1;
-        }
-
-        eq     = strchr(raw, '=');
-        had_eq = (eq != NULL) ? CF_TRUE : CF_FALSE;
-        rawlen = had_eq ? (size_t)(eq - raw) : strlen(raw);
-        if (had_eq != CF_FALSE) {
-            val = eq + 1;
-        }
-
-        klen = cli_alias(spec, raw, rawlen, key, sizeof key);
-        if (klen == 0u) {
-            klen = cf_keymap_to_key(map, raw, rawlen, key, sizeof key);
-        }
-
-        /* --no-key negates a declared flag. Only a declared one: a key
-           legitimately named "no-proxy" exists, and without a contract
-           there is no way to tell the two apart, so without one the
-           literal reading wins. */
-        if ((klen == 0u) && (rawlen > 3u) && (memcmp(raw, "no-", 3) == 0)) {
-            size_t blen = cf_keymap_to_key(map, raw + 3, rawlen - 3u, key, sizeof key);
-            if ((blen != 0u) && (cli_classify(spec, key, blen) == CF_CLI_FLAG)) {
-                klen    = blen;
-                negated = CF_TRUE;
+            if (arguments == NULL) {
+                continue; /* the program's own, not configuration */
             }
-        } else if (!had_eq && (rawlen > 3u) && (memcmp(raw, "no-", 3) == 0) &&
-                   (cli_classify(spec, key, klen) == CF_CLI_UNKNOWN)) {
-            size_t blen = 0;
-            char   base[CF_KEY_MAX];
-            blen = cf_keymap_to_key(map, raw + 3, rawlen - 3u, base, sizeof base);
-            if ((blen != 0u) && (cli_classify(spec, base, blen) == CF_CLI_FLAG)) {
-                (void)memcpy(key, base, blen + 1u);
-                klen    = blen;
-                negated = CF_TRUE;
+            klen = arguments->key(arguments->ctx, a, !options, key, sizeof key);
+            ok   = (klen != 0u) ? cli_put(&r, key, klen, a)
+                                : cli_refuse(&r, "", 0u, "is one argument too many");
+            if (arguments->done != CF_FALSE) {
+                break;
             }
+        } else if ((a[1] == '-') && (a[2] == '\0')) {
+            options = CF_FALSE; /* "--" ends option parsing */
+        } else if ((a[1] != '-') && cli_is_bundle(&r, &a[1])) {
+            ok = cli_bundle(&r, a);
         } else {
-            /* every other case needs nothing */
-        }
-
-        if (klen == 0u) {
-            (void)cf_error_set(err, CF_E_KEY, NULL, "cli",
-                               "argv[%d]: '%s' is not a valid option", i, a);
-            cf_error_place(err, CF_REASON_KEY, 0, 0);
-            return CF_FALSE;
-        }
-
-        kind = cli_classify(spec, key, klen);
-
-        if (negated != CF_FALSE) {
-            val = "false";
-        } else if (!had_eq) {
-            if (kind == CF_CLI_VALUE) {
-                /* Safe only because a declaration said this option takes
-                   a value. Without one the next argument might be the
-                   program's, and eating it is the classic way a parser
-                   that guesses ruins a command line. */
-                if (((i + 1) >= argc) || (argv[i + 1] == NULL) ||
-                    cli_is_option(argv[i + 1])) {
-                    (void)cf_error_set(err, CF_E_KEY, key, "cli",
-                                       "argv[%d]: '%s' needs a value", i, a);
-                    cf_error_place(err, CF_REASON_SYNTAX, 0, 0);
-                    return CF_FALSE;
-                }
-                val = argv[++i];
-            } else {
-                val = "true";
-            }
-        } else {
-            /* every other case needs nothing */
-        }
-
-        /* The location is the argument index: it is what identifies the
-           occurrence when the same option appears twice. */
-        (void)cf_fmt(at, sizeof at, "argv[%d]", i);
-
-        /* An option's value, never a positional argument, which is the
-           program's own (D-108). */
-        (void)cf_fmt(origin, sizeof origin, "argument %d", i);
-        if (!cf_encoding_check(origin, val, strlen(val), err)) {
-            return CF_FALSE;
-        }
-        if (!out->text(out->ctx, key, klen, val, strlen(val), at)) {
-            return cf_error_set(err, CF_E_MEMORY, key, at, "could not record '%s'",
-                                key);
+            ok = cli_option(&r, a);
         }
     }
-    return CF_TRUE;
+    return ok;
 }
 
 /* ------------------------------------------------------------------ *
@@ -720,6 +815,10 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
                 cf_error_place(err, CF_REASON_UNSUPPORTED, 0, 0);
                 return CF_FALSE;
             }
+            if (memchr(line, '\0', len) != NULL) {
+                return cf_error_set(err, CF_E_SOURCE, NULL, a + 1,
+                                    "%s: an argument that holds a NUL byte", a + 1);
+            }
             if (!argv_push(&b, line, len)) {
                 return cf_error_set(err, CF_E_MEMORY, NULL, a + 1,
                                     "no room to expand '%s'", a + 1);
@@ -814,7 +913,8 @@ cf_bool cfi_lex_dotenv(const char* text, size_t n, const char* origin,
                so a name that derives no key is a mistake rather than
                somebody else's variable. */
             return cf_text_fail(err, CF_E_KEY, origin, line, 0, CF_REASON_KEY,
-                                "'%S' is not a usable name", name, namelen);
+                                "a name that no key can have; a value of more than one "
+                                "line belongs in a file of its own");
         }
         cf_fmt(at, sizeof at, "%s:%u", origin, line);
         if (!out->text(out->ctx, key, klen, val, vallen, at)) {

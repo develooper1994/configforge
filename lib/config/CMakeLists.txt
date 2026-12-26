@@ -39,6 +39,7 @@ cf_component(
   src/core/errors.c
   src/core/members.c
   src/core/relation.c
+  src/core/command.c
   src/core/textformat.c
   src/sources/entry.c
   src/sources/memory.c
@@ -48,6 +49,7 @@ cf_component(
   src/sources/compat.c
   src/sources/snapshot.c
   src/sources/appfiles.c
+  src/sources/search.c
   src/diag/explain.c
   src/diag/report.c
   src/diag/diff.c
@@ -55,6 +57,7 @@ cf_component(
   src/diag/serve.c
   src/bridge/flatten.c
   src/bridge/include.c
+  src/bridge/part.c
   src/bridge/expr.c
   src/bridge/image.c
   src/bridge/image_share.c

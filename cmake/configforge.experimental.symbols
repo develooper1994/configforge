@@ -2,4 +2,14 @@
 # Checked by gate.abi against the headers and the built library;
 # rewrite with cmake -DSRC=. -DWRITE=ON -P cmake/gates/GateAbi.cmake.
 # One line a name, "name major.minor": the release it came in, which the next minor makes promised or removes (D-89).
-cf_builder_env_name 2.8
+cf_builder_alias 2.9
+cf_builder_argument 2.9
+cf_builder_decoder 2.9
+cf_builder_describe 2.9
+cf_builder_file_by 2.9
+cf_builder_profiles 2.9
+cf_builder_search_up 2.9
+cf_edit_changes 2.9
+cf_fields_define_under 2.9
+cf_fields_edit 2.9
+cf_fields_read_under 2.9

@@ -82,11 +82,11 @@ static int try_build(void* ctx, const cf_allocator* alloc, cf_u64* digest,
         /* Static, because the pairs have to outlive the builder and
            because a few hundred of them is more stack than the budget
            allows. */
-        static cf_pair pairs[512];
-        static char    keys[512][16];
+        static cf_pair pairs[1200];
+        static char    keys[1200][16];
         size_t         i;
-        if (extra > 512) {
-            extra = 512;
+        if (extra > 1200) {
+            extra = 1200;
         }
         for (i = 0; i < extra; ++i) {
             cf_fmt(keys[i], sizeof keys[i], "bulk.k%u", (unsigned)i);
@@ -384,7 +384,7 @@ int main(void) {
     /* The widest sweep: enough keys that the arena takes dozens of
        blocks, so dozens of different places in the library get to be
        the one where the machine ran out. */
-    sweep(512, "five hundred more keys");
+    sweep(1200, "twelve hundred more keys");
     check(g_not_growing == 0, "a bigger configuration took strictly more allocations");
 
     test_sweep_with_sources();

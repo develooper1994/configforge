@@ -42,6 +42,11 @@ pub const CF_DEPRECATED: u32 = 1 << 2;
 pub const CF_TRANSIENT: u32 = 1 << 3;
 pub const CF_RESTART: u32 = 1 << 4;
 pub const CF_UNIQUE: u32 = 1 << 5;
+pub const CF_FILE_RELATIVE: u32 = 1 << 6;
+pub const CF_COUNTED: u32 = 1 << 7;
+pub const CF_COMMAND: u32 = 1 << 8;
+pub const CF_HIDDEN: u32 = 1 << 9;
+pub const CF_NULLABLE: u32 = 1 << 10;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
@@ -101,6 +106,14 @@ pub struct cf_file_source_options {
     /// With the `expr` extension: the most operations one expression may hold
     /// (256 by default, 0 unlimited).
     pub expr_max_ops: usize,
+    pub writable: cf_bool,
+    pub lock: *const std::ffi::c_void,
+    pub wait_ms: std::ffi::c_ulong,
+    pub write_attempts: u32,
+    pub read_attempts: u32,
+    /// 2.9: the one table of the file that is read, and the key all is under.
+    pub part: *const c_char,
+    pub under: *const c_char,
 }
 
 #[repr(C)]
@@ -273,6 +286,16 @@ pub struct cf_log_event {
     pub fingerprint: u64,
 }
 
+pub type cf_decode_fn = extern "C" fn(
+    text: *const c_char,
+    n: usize,
+    out: *mut c_char,
+    cap: usize,
+    need: *mut usize,
+    user: *mut std::ffi::c_void,
+    why: *mut c_char,
+    whycap: usize,
+) -> cf_bool;
 pub type cf_log_fn = extern "C" fn(user: *mut std::ffi::c_void, e: *const cf_log_event);
 
 #[repr(C)]
@@ -352,6 +375,41 @@ extern "C" {
         format: *const c_char,
         flags: u32,
     ) -> cf_bool;
+    pub fn cf_builder_app_files(
+        b: *mut cf_builder,
+        name: *const c_char,
+        format: *const c_char,
+    ) -> cf_bool;
+    /// 2.9 (experimental).
+    pub fn cf_builder_file_by(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        key: *const c_char,
+        pattern: *const c_char,
+        o: *const cf_file_source_options,
+    ) -> cf_bool;
+    pub fn cf_builder_profiles(
+        b: *mut cf_builder,
+        table: *const c_char,
+        active: *const c_char,
+    ) -> cf_bool;
+    pub fn cf_builder_decoder(
+        b: *mut cf_builder,
+        name: *const c_char,
+        decode: Option<cf_decode_fn>,
+        user: *mut std::ffi::c_void,
+        flags: u32,
+    ) -> cf_bool;
+    pub fn cf_builder_search_up(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        from: *const c_char,
+        files: *const *const c_char,
+        roots: *const *const c_char,
+        flags: u32,
+    ) -> cf_bool;
     pub fn cf_emit_file(
         cfg: *const cf_config,
         path: *const c_char,
@@ -371,6 +429,7 @@ extern "C" {
         o: *const cf_file_source_options,
     ) -> cf_bool;
     pub fn cf_file_source_options_init(o: *mut cf_file_source_options);
+    pub fn cf_file_source_options_init_sized(o: *mut cf_file_source_options, size: usize);
     pub fn cf_extensions_parse(text: *const c_char, bits: *mut u32, err: *mut cf_error) -> cf_bool;
     /// 1.8: the flags' encoding for a name, and a name for the flags
     /// (cf_encoding.h), and the encoding a file source read (D-108).
@@ -469,6 +528,14 @@ extern "C" {
     pub fn cf_defset_find(d: *const cf_defset, key: *const c_char, n: usize) -> *const cf_def;
     pub fn cf_where(c: *const cf_config, key: *const c_char) -> *const c_char;
     pub fn cf_builder_define(b: *mut cf_builder, d: *const cf_def) -> cf_bool;
+    pub fn cf_builder_alias(b: *mut cf_builder, key: *const c_char, name: *const c_char)
+        -> cf_bool;
+    pub fn cf_builder_argument(b: *mut cf_builder, key: *const c_char) -> cf_bool;
+    pub fn cf_builder_describe(
+        b: *mut cf_builder,
+        table: *const c_char,
+        text: *const c_char,
+    ) -> cf_bool;
     pub fn cf_builder_env_name(
         b: *mut cf_builder,
         key: *const c_char,
@@ -506,6 +573,13 @@ extern "C" {
         key: *const c_char,
         fallback: *const c_char,
     ) -> *const c_char;
+    pub fn cf_usage(
+        c: *const cf_config,
+        program: *const c_char,
+        env_prefix: *const c_char,
+        buf: *mut c_char,
+        cap: usize,
+    ) -> usize;
     pub fn cf_explain(
         c: *const cf_config,
         key: *const c_char,
@@ -570,6 +644,14 @@ extern "C" {
     pub fn cf_edit_set_real(e: *mut cf_edit, key: *const c_char, v: f64) -> cf_bool;
     pub fn cf_edit_unset(e: *mut cf_edit, key: *const c_char) -> cf_bool;
     pub fn cf_edit_count(e: *const cf_edit) -> usize;
+    pub fn cf_edit_changes(e: *mut cf_edit, from: usize) -> cf_bool;
+    pub fn cf_builder_overrides(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        path: *const c_char,
+    ) -> cf_bool;
+    pub fn cf_builder_writable(b: *mut cf_builder, name: *const c_char) -> cf_bool;
     pub fn cf_edit_commit(e: *mut cf_edit, note: *const c_char, err: *mut cf_error) -> cf_bool;
     pub fn cf_edit_abort(e: *mut cf_edit);
     pub fn cf_live_commit(

@@ -288,14 +288,19 @@ typedef int cf_bool;
 #define CF_UNUSED_RESULT __attribute__((warn_unused_result))
 #define CF_LIKELY(x) __builtin_expect(!!(x), 1)
 #define CF_UNLIKELY(x) __builtin_expect(!!(x), 0)
-/* A helper kept out of its caller, so that its locals are not added to the
-   caller's stack frame (gate.stack's budget). */
-#define CF_NOINLINE __attribute__((noinline))
 #else
 #define CF_PRINTFLIKE(fmt, first)
 #define CF_UNUSED_RESULT
 #define CF_LIKELY(x) (x)
 #define CF_UNLIKELY(x) (x)
+#endif
+
+/* A helper kept out of its caller, so that its locals are not added to the
+   caller's stack frame (gate.stack's budget): in a portable build of GCC too,
+   whose frames have the same budget. */
+#if CF_GNUC > 0
+#define CF_NOINLINE __attribute__((noinline))
+#else
 #define CF_NOINLINE
 #endif
 
@@ -449,6 +454,14 @@ CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
 CF_API size_t cf_fmt(char* buf, size_t cap, const char* fmt, ...);
 /* Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing. */
 CF_API size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...);
+#if CF_INTERNAL_API
+/* Guarantee: nothrow. As cf_fmt_append, of p[0, n) as a line of a terminal or a log may
+ * have it: a control character, a NUL, DEL and one of C1 as "\\n", "\\x1b" and
+ * "\\u0085", every other byte as it is. */
+CF_API size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n);
+/* Guarantee: nothrow. Whether s[0, n) has no such character. */
+CF_NODISCARD CF_API cf_bool cfi_text_plain(const char* s, size_t n);
+#endif
 /* Guarantee: nothrow. As cf_fmt. */
 CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
 

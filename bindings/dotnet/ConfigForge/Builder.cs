@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace ConfigForge;
 
@@ -44,6 +45,25 @@ public enum DefineFlags : uint
 
     /// <summary>Of a list: no value is in it twice.</summary>
     Unique = 1u << 5,
+
+    /// <summary>A relative path in a file is relative to that file.</summary>
+    FileRelative = 1u << 6,
+
+    /// <summary>Each time an int's option stands on the command line adds one:
+    /// <c>-vvv</c> is 3.</summary>
+    Counted = 1u << 7,
+
+    /// <summary>A text with allowed values: the program's command, the first argument
+    /// without a dash. The table of its name has its keys.</summary>
+    Command = 1u << 8,
+
+    /// <summary>Not in the usage, a sample or a shell's completion; read like any other
+    /// key.</summary>
+    Hidden = 1u << 9,
+
+    /// <summary>A document may have a null here, which says nothing: the sources below
+    /// and the default count (2.9).</summary>
+    Nullable = 1u << 10,
 }
 
 /// <summary>A file source's flags.</summary>
@@ -54,6 +74,9 @@ public enum FileFlags : uint
     None = 0,
     /// <summary>The file may be absent.</summary>
     Optional = 1u << 16,
+    /// <summary>For <see cref="Builder.SearchUp"/>: a file that somebody else could have
+    /// put there is refused, where the platform can say.</summary>
+    TrustedDir = 1u << 17,
     /// <summary>A large file is read a window at a time and not whole.</summary>
     Stream = 1u << 19,
     /// <summary>The names in the file are made into keys: <c>Label</c> into label and
@@ -147,6 +170,20 @@ public sealed class Builder : IDisposable
         return list;
     }
 
+    /// <summary>A file that the program writes too, through <see cref="Edit"/>: it may
+    /// be missing until the first write. It is the program's own: a write keeps its
+    /// values and not its comments.</summary>
+    public Builder Overrides(string name, int rank, string path)
+    {
+        BuilderHandle h = Live();
+        IntPtr n = h.Pins.Text(name);
+        if (Native.cf_builder_overrides(h.DangerousGetHandle(), n, rank, h.Pins.Text(path)) != 0)
+        {
+            _ = Native.cf_builder_writable(h.DangerousGetHandle(), n);
+        }
+        return this;
+    }
+
     /// <summary>Command-line arguments as a source.</summary>
     public Builder Cli(string name, int rank, string[] argv)
     {
@@ -183,6 +220,127 @@ public sealed class Builder : IDisposable
         BuilderHandle h = Live();
         _ = Native.cf_builder_file(h.DangerousGetHandle(), h.Pins.Text(name), rank,
                                    h.Pins.Text(path), IntPtr.Zero, (uint)flags);
+        return this;
+    }
+
+    /// <summary>A program's files from where its platform keeps them, <c>config.toml</c>
+    /// of the system and of the user, and a profile's; one that is not there is no
+    /// error.</summary>
+    public Builder AppFiles(string name, string format)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_app_files(h.DangerousGetHandle(), h.Pins.Text(name),
+                                        h.Pins.Text(format));
+        return this;
+    }
+
+    /// <summary>A file looked for from the directory <paramref name="from"/>, null for the
+    /// current one, up to the root of its project: the nearest directory with one of
+    /// <paramref name="files"/> gives it. The root has one of <paramref name="roots"/>,
+    /// null for <c>.git</c>; nothing above it is read, and without one only
+    /// <paramref name="from"/> itself is.</summary>
+    public Builder SearchUp(string name, int rank, string[] files, FileFlags flags = FileFlags.None,
+                            string? from = null, string[]? roots = null)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_search_up(
+            h.DangerousGetHandle(), h.Pins.Text(name), rank,
+            from is null ? IntPtr.Zero : h.Pins.Text(from), h.Pins.Array(Texts(h.Pins, files)),
+            roots is null ? IntPtr.Zero : h.Pins.Array(Texts(h.Pins, roots)), (uint)flags);
+        return this;
+    }
+
+    /// <summary>The file that the value of <paramref name="key"/> chooses: the value goes
+    /// in the place of the <c>*</c> in <paramref name="pattern"/>, <c>conf/db-*.toml</c>.
+    /// It is a name of letters, digits, <c>_</c> and <c>-</c>; with none, no file is
+    /// read. <paramref name="under"/> as in <see cref="FilePart"/>.</summary>
+    public unsafe Builder FileBy(string key, string pattern, int rank = Rank.UserFile,
+                                 string? under = null, FileFlags flags = FileFlags.None,
+                                 string? name = null)
+    {
+        BuilderHandle h = Live();
+        NativeFileOptions o = default;
+        Native.cf_file_source_options_init_sized(&o, (nuint)sizeof(NativeFileOptions));
+        o.Flags = (uint)flags;
+        o.Under = h.Pins.Text(under);
+        _ = Native.cf_builder_file_by(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                      h.Pins.Text(key), h.Pins.Text(pattern), &o);
+        return this;
+    }
+
+    /// <summary>In every file added after this, <c>[profile.production]</c> is over the
+    /// keys beside it when that is the profile. <paramref name="active"/> is its name,
+    /// "" for none; null finds it in the command line and the environment, as
+    /// <see cref="AppFiles"/> does. <paramref name="table"/> is what the table is
+    /// called.</summary>
+    public Builder Profiles(string? active = null, string table = "profile")
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_profiles(h.DangerousGetHandle(), h.Pins.Text(table),
+                                       h.Pins.Text(active));
+        return this;
+    }
+
+    /// <summary><c>${name::text}</c> in a value is what <paramref name="decode"/> makes
+    /// of the text: a file that anybody may read then has one secret in it, and the key
+    /// to it is the program's. The key of such a value must be sensitive, unless
+    /// <paramref name="secret"/> is false. One that throws refuses the text; the message
+    /// has the exception's type and not what it says, which may have the text in
+    /// it.</summary>
+    public unsafe Builder Decoder(string name, Func<string, string> decode, bool secret = true)
+    {
+        ArgumentNullException.ThrowIfNull(decode);
+        BuilderHandle h = Live();
+        int Call(byte* text, nuint n, byte* made, nuint cap, nuint* need, IntPtr user,
+                 byte* why, nuint whycap)
+        {
+            byte[] bytes;
+            int result = 1;
+            try
+            {
+                bytes = Encoding.UTF8.GetBytes(
+                    decode(Encoding.UTF8.GetString(text, checked((int)n))));
+            }
+#pragma warning disable CA1031 // no exception may pass the C frames
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                bytes = Encoding.ASCII.GetBytes($"its decoder threw {e.GetType().Name}\0");
+                made = why;
+                cap = whycap;
+                result = 0;
+            }
+            if (result != 0)
+            {
+                *need = (nuint)bytes.Length;
+            }
+            if ((nuint)bytes.Length <= cap)
+            {
+                bytes.CopyTo(new Span<byte>(made, bytes.Length));
+            }
+            return result;
+        }
+        _ = Native.cf_builder_decoder(h.DangerousGetHandle(), h.Pins.Text(name),
+                                      h.Pins.Call(Call), IntPtr.Zero, secret ? 0u : 1u);
+        return this;
+    }
+
+    /// <summary>The table <paramref name="part"/> of a file, <c>tool.myapp</c>, as if
+    /// it were the file, with every key of it under <paramref name="under"/>; null
+    /// for either is none. The names outside the part need not be keys, and a file
+    /// without it has none.</summary>
+    public unsafe Builder FilePart(string name, int rank, string path, string? part,
+                                   string? under = null, FileFlags flags = FileFlags.None)
+    {
+        BuilderHandle h = Live();
+        NativeFileOptions o = default;
+        Native.cf_file_source_options_init_sized(&o, (nuint)sizeof(NativeFileOptions));
+        o.Flags = (uint)flags;
+        o.Part = part is null ? IntPtr.Zero : h.Pins.Text(part);
+        o.Under = under is null ? IntPtr.Zero : h.Pins.Text(under);
+        _ = Native.cf_builder_file_with(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                        h.Pins.Text(path), &o);
         return this;
     }
 
@@ -291,7 +449,7 @@ public sealed class Builder : IDisposable
     }
 
     /// <summary>A key for each property of <typeparamref name="T"/>, as
-    /// <see cref="Config.Load{T}"/> has it. With <see cref="Config.Read{T}"/> it
+    /// <see cref="Config.Load{T}"/> has it. With <see cref="Config.Read{T}()"/> it
     /// is Load for a program that keeps its <see cref="Config"/>. Throws
     /// <see cref="ArgumentException"/> for a type that cannot be a contract.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
@@ -303,6 +461,18 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    /// <summary><see cref="Define{T}()"/> with every key under
+    /// <paramref name="under"/>, for a second value of the same type: <c>cache.a</c>
+    /// and <c>cache.b</c>.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public Builder Define<T>(string under) where T : notnull
+    {
+        BuilderHandle h = Live();
+        Contract.Of(typeof(T), Native.Whole(under)).Define(h.DangerousGetHandle(), h.Pins);
+        return this;
+    }
+
     /// <summary>A <typeparamref name="T"/> from this builder's sources, which it
     /// consumes.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
@@ -311,6 +481,37 @@ public sealed class Builder : IDisposable
     {
         using Config c = Define<T>().Create();
         return c.Read<T>();
+    }
+
+    /// <summary>One more option that gives <paramref name="key"/>, without its dashes:
+    /// <c>Alias("port", "p")</c> is <c>-p 80</c> and <c>-p80</c>, and flags of one
+    /// letter are one word, <c>-xvf</c>. The key is defined before.</summary>
+    public Builder Alias(string key, string name)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_alias(h.DangerousGetHandle(), h.Pins.Text(key),
+                                    h.Pins.Text(name));
+        return this;
+    }
+
+    /// <summary>The next argument without a dash gives <paramref name="key"/>; a list
+    /// takes all that are left. One more than the program takes is then refused.</summary>
+    public Builder Argument(string key)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_argument(h.DangerousGetHandle(), h.Pins.Text(key));
+        return this;
+    }
+
+    /// <summary>What a table of keys is for, or a command:
+    /// <c>Describe("server", "Where it listens")</c>. The usage has its keys under that
+    /// line. The keys are defined before.</summary>
+    public Builder Describe(string table, string text)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_describe(h.DangerousGetHandle(), h.Pins.Text(table),
+                                       h.Pins.Text(text));
+        return this;
     }
 
     /// <summary>An environment variable that also gives <paramref name="key"/>, by

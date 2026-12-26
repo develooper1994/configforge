@@ -114,6 +114,37 @@ static void baked_puts(baked_out* o, const char* s) {
     }
 }
 
+/* s[0, n) as explain of the library shows a text: a control character, DEL and one of
+   C1 as "\\n", "\\x1b" and "\\u0085". */
+static void baked_shown(baked_out* o, const char* s, size_t n) {
+    static const char hex[] = "0123456789abcdef";
+    size_t            i;
+
+    for (i = 0u; i < n; ++i) {
+        const unsigned c    = (unsigned)(unsigned char)s[i];
+        const unsigned next = ((i + 1u) < n) ? (unsigned)(unsigned char)s[i + 1u] : 0u;
+
+        if (c == 0x0Au) {
+            baked_puts(o, "\\n");
+        } else if (c == 0x0Du) {
+            baked_puts(o, "\\r");
+        } else if (c == 0x09u) {
+            baked_puts(o, "\\t");
+        } else if ((c < 0x20u) || (c == 0x7Fu)) {
+            baked_puts(o, "\\x");
+            baked_put(o, hex[c / 16u]);
+            baked_put(o, hex[c % 16u]);
+        } else if ((c == 0xC2u) && (next >= 0x80u) && (next < 0xA0u)) {
+            baked_puts(o, "\\u00");
+            baked_put(o, hex[next / 16u]);
+            baked_put(o, hex[next % 16u]);
+            ++i;
+        } else {
+            baked_put(o, s[i]);
+        }
+    }
+}
+
 /* To `width` from `from`, and by one space at least: explain's columns. */
 static void baked_pad(baked_out* o, size_t from, size_t width) {
     do {
@@ -144,7 +175,7 @@ static void baked_value(baked_out* o, const cf_baked_entry* e) {
         baked_put(o, '>');
     } else if (e->kind == CF_BAKED_TEXT) {
         baked_put(o, '"');
-        baked_puts(o, e->s);
+        baked_shown(o, e->s, e->n);
         baked_put(o, '"');
     } else {
         baked_puts(o, e->s);

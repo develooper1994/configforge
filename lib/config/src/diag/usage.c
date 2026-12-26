@@ -8,11 +8,13 @@
  * same keys, which drifts. This writes it from the first.
  *
  * The layout is one block a definition, in the order the set holds them
- * (by key); the exact text is that of card N-6 (docs/plan/Done.md), and
- * held by test_help. Nothing here wraps a line or asks the terminal.
- * Measure-or-write through cf_sink, as cf_schema and cf_explain are.
+ * (by key), and a table that has a text
+ * of its own after the others (D-303); the exact text is that of card N-6
+ * (docs/plan/Done.md), and held by test_help. Nothing here wraps a line or asks the
+ * terminal. Measure-or-write through cf_sink, as cf_schema and cf_explain are.
  */
 
+#include "configforge/cf_build_options.h"
 #include "configforge/configforge.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_entry.h"
@@ -75,7 +77,7 @@ static void put_key(cf_sink* out, const char* key) {
     }
 }
 
-static void put_flags(cf_sink* out, const cf_def* d) {
+static void put_flags(cf_sink* out, const cf_def* d, const char* typed) {
     size_t i;
 
     cf_sink_puts(out, "  ");
@@ -85,8 +87,10 @@ static void put_flags(cf_sink* out, const cf_def* d) {
         cf_sink_puts(out, ", ");
     }
     cf_sink_puts(out, "--");
-    put_key(out, d->key);
-    if (d->type != CF_TYPE_BOOL) {
+    put_key(out, typed);
+    if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
+        cf_sink_puts(out, "[=<int>]");
+    } else if (d->type != CF_TYPE_BOOL) {
         cf_sink_puts(out, " <");
         if ((d->allowed != NULL) && (d->allowed[0] != NULL)) {
             for (i = 0; d->allowed[i] != NULL; ++i) {
@@ -102,15 +106,66 @@ static void put_flags(cf_sink* out, const cf_def* d) {
         if (d->list_mode != CF_LIST_NONE) {
             cf_sink_puts(out, "...");
         }
+    } else {
+        /* a flag has no value to show */
     }
     cf_sink_putc(out, '\n');
 }
 
-static void put_description(cf_sink* out, const char* text) {
-    if ((text == NULL) || (text[0] == '\0')) {
-        return;
+/* The first line behind the program: " serve [options] <from> [<to>] [<files>...]"
+   (D-295, D-296). */
+static void put_arguments(cf_sink* out, const cf_defset* ds, const char* scope) {
+    const cf_def*      next = cfi_command_at(ds, scope, strlen(scope));
+    const cf_argument* a;
+    const char*        p;
+    size_t             i;
+
+    for (p = scope; *p != '\0'; p += i + 1u) { /* each name has its dot */
+        i = strcspn(p, ".");
+        cf_sink_fmt(out, " %S", p, i);
     }
-    cf_sink_puts(out, USAGE_INDENT);
+    cf_sink_puts(out, " [options]");
+    if (next != NULL) {
+        for (i = 0; next->allowed[i] != NULL; ++i) {
+            cf_sink_puts(out, (i == 0u) ? " <" : "|");
+            cf_sink_puts(out, next->allowed[i]);
+        }
+        cf_sink_puts(out, "> ...");
+    }
+    for (a = ds->arguments; a != NULL; a = a->next) {
+        const cf_def* d = cf_defset_find(ds, a->key, strlen(a->key));
+        const cf_bool must =
+            ((d != NULL) && ((d->flags & CF_REQUIRED) != 0u)) ? CF_TRUE : CF_FALSE;
+
+        if (cfi_command_in(ds, scope, a->key) == CFI_COMMAND_IN) {
+            cf_sink_puts(out, must ? " <" : " [<");
+            cf_sink_puts(out, cfi_command_short(ds, scope, a->key));
+            cf_sink_puts(out, a->rest ? ">..." : ">");
+            cf_sink_puts(out, must ? "" : "]");
+        }
+    }
+}
+
+/* Which argument gives the key, if one does. */
+static void put_argument(usage_items* u, const cf_defset* ds, const cf_def* d) {
+    const cf_argument* a = ds->arguments;
+    cf_i64             n = 1;
+
+    while ((a != NULL) && (strcmp(a->key, d->key) != 0)) {
+        n += cfi_command_never(ds, a->key, d->key) ? 0 : 1;
+        a = a->next;
+    }
+    if (a != NULL) {
+        cf_value turn;
+
+        cf_value_int(&turn, n);
+        item(u, a->rest ? "the arguments from " : "argument ");
+        put_value(u->out, &turn);
+    }
+}
+
+/* A text, its later lines as far in as a description, and the end of its line. */
+static void put_lines(cf_sink* out, const char* text) {
     for (; *text != '\0'; ++text) {
         cf_sink_putc(out, *text);
         if (*text == '\n') {
@@ -120,6 +175,13 @@ static void put_description(cf_sink* out, const char* text) {
     cf_sink_putc(out, '\n');
 }
 
+static void put_description(cf_sink* out, const char* text) {
+    if ((text == NULL) || (text[0] == '\0')) {
+        return;
+    }
+    cf_sink_puts(out, USAGE_INDENT);
+    put_lines(out, text);
+}
 static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
                         const cf_keymap* env) {
     const cf_env_name* own = cfi_env_next(ds, d->key, NULL);
@@ -164,6 +226,16 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
                      ? "repeatable, each value once"
                      : "repeatable");
     }
+    if ((d->flags & (unsigned)CF_COUNTED) != 0u) {
+        item(&u, "counted");
+    }
+    if ((d->flags & (unsigned)CF_COMMAND) != 0u) {
+        item(&u, "the command");
+    }
+    put_argument(&u, ds, d);
+    if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
+        item(&u, "in a file, relative to it");
+    }
     if ((d->flags & CF_DEPRECATED) != 0u) {
         if (d->replaced_by != NULL) {
             item(&u, "deprecated, use --");
@@ -189,13 +261,77 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
     }
 }
 
+/* The commands that may follow, each with what it is for, when one of them says so. */
+static void put_commands(cf_sink* out, const cf_defset* ds, const char* scope) {
+    const cf_def* d = cfi_command_at(ds, scope, strlen(scope));
+    char          name[CF_KEY_MAX];
+    size_t        i;
+
+    if ((d == NULL) || !cfi_commands_told(ds, scope)) {
+        return;
+    }
+    cf_sink_puts(out, "\nCommands:\n");
+    for (i = 0u; d->allowed[i] != NULL; ++i) {
+        const size_t n = cf_fmt(name, sizeof name, "%s%s", scope, d->allowed[i]);
+        const cf_table_text* t = (n < sizeof name) ? cfi_table_text(ds, name, n) : NULL;
+
+        cf_sink_puts(out, "  ");
+        cf_sink_puts(out, d->allowed[i]);
+        cf_sink_putc(out, '\n');
+        put_description(out, (t != NULL) ? t->text : NULL);
+    }
+}
+
+/* The keys of the table `t`, or those of none that has a text, under their line. */
+static void put_options(cf_sink* out, const cf_defset* ds, const char* scope,
+                        const cf_table_text* t, const cf_keymap* env) {
+    const size_t n     = cf_defset_count(ds);
+    const size_t len   = (t != NULL) ? strlen(t->name) : 0u;
+    cf_bool      first = CF_TRUE;
+    size_t       i;
+
+    for (i = 0u; i < n; ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+
+        if (((d->flags & (unsigned)CF_HIDDEN) != 0u) ||
+            ((t != NULL) &&
+             ((strncmp(d->key, t->name, len) != 0) || (d->key[len] != '.'))) ||
+            (cfi_table_of(ds, d->key) != t) ||
+            (cfi_command_in(ds, scope, d->key) == CFI_COMMAND_APART) ||
+            (((d->flags & (unsigned)CF_COMMAND) != 0u) &&
+             (cfi_command_at(ds, scope, strlen(scope)) != d))) {
+            continue; /* of another command, or the choice that is made */
+        }
+        if (first && (t == NULL)) {
+            cf_sink_puts(out, "\nOptions:\n");
+        } else if (first != CF_FALSE) {
+            cf_sink_puts(out, "\n[");
+            put_key(out, t->name);
+            cf_sink_putc(out, ']');
+            if (cfi_command_named(ds, scope, t->name) != CF_FALSE) {
+                cf_sink_putc(out, '\n'); /* said with the commands */
+            } else {
+                cf_sink_putc(out, ' ');
+                put_lines(out, t->text);
+            }
+        } else {
+            /* under the line that is there */
+        }
+        first = CF_FALSE;
+        put_flags(out, d, cfi_command_short(ds, scope, d->key));
+        put_description(out, d->description);
+        put_details(out, ds, d, env);
+    }
+}
+
 size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
                 char* buf, size_t cap) {
     const cf_defset* ds;
     cf_keymap        map;
     cf_sink          out;
-    size_t           i;
-    size_t           n;
+    char             scope[CF_KEY_MAX];
+
+    const cf_table_text* t;
 
     if (c == NULL) {
         if ((buf != NULL) && (cap > 0u)) {
@@ -204,24 +340,20 @@ size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix,
         return 0;
     }
     ds = cf_defs(c);
-    n  = cf_defset_count(ds);
 
     cf_sink_init(&out, buf, cap);
     cf_sink_puts(&out, "Usage: ");
     cf_sink_puts(&out, (program != NULL) ? program : "program");
-    cf_sink_puts(&out, " [options]\n");
-    if (n > 0u) {
-        cf_sink_puts(&out, "\nOptions:\n");
-    }
+    cfi_command_scope(ds, cf_keys(c), scope, sizeof scope);
+    put_arguments(&out, ds, scope);
+    cf_sink_puts(&out, "\n");
+    put_commands(&out, ds, scope);
     if (env_prefix != NULL) {
         cf_keymap_init(&map, CF_KEYMAP_ENV, env_prefix);
     }
-    for (i = 0; i < n; ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
-
-        put_flags(&out, d);
-        put_description(&out, d->description);
-        put_details(&out, ds, d, (env_prefix != NULL) ? &map : NULL);
+    put_options(&out, ds, scope, NULL, (env_prefix != NULL) ? &map : NULL);
+    for (t = ds->texts; t != NULL; t = t->next) {
+        put_options(&out, ds, scope, t, (env_prefix != NULL) ? &map : NULL);
     }
     cf_sink_terminate(&out);
     return out.len;

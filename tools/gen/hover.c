@@ -226,6 +226,10 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
         cf_sink_puts(o, any ? " Each value once." : "Each value once.");
         any = CF_TRUE;
     }
+    if ((d->flags & CF_FILE_RELATIVE) != 0) {
+        cf_sink_puts(o, any ? " Relative to this file." : "Relative to this file.");
+        any = CF_TRUE;
+    }
     if ((d->flags & CF_SENSITIVE) != 0) {
         cf_sink_puts(o, any ? " Sensitive: its value is never shown."
                             : "Sensitive: its value is never shown.");

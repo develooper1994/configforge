@@ -258,7 +258,9 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         cf_value_text(&v, val, vlen);
         if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
             return cf_text_fail_at(err, CF_E_KEY, s->file, line, 0, kstart,
-                                   CF_REASON_KEY, "'%S' is not a valid key", key, klen);
+                                   CF_REASON_KEY,
+                                   "a name that is not a valid key; a value of more "
+                                   "than one line needs a '\\' at the end of each");
         }
     }
     if (cfi_text_failed(&s->t) != CF_FALSE) {
