@@ -4695,11 +4695,11 @@
 - xml_recode 1917-1938
 - xml_wide 1942-1963
 - xml_named 1965-1974
-- xml_start 1977-2046
-- xml_read 2048-2102
-- xml_decode_in 2105-2147
-- xml_decode 2150-2154
-- cfi_xml_name_ok 2159-2162
+- xml_start 1977-2049
+- xml_read 2051-2105
+- xml_decode_in 2108-2150
+- xml_decode 2153-2157
+- cfi_xml_name_ok 2162-2165
 `lib/serialize/src/xml_emit.c`
 - xe_blank 46-48
 - xe_trimmed 50-52

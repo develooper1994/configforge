@@ -138,6 +138,10 @@ static void test_refuses(void) {
     refused("<c>just text</c>", "the root element holds settings",
             "a root with only text is refused");
     refused("<c><a>1</a>", "cf_xml.xml:1:", "a syntax error names the place");
+    refused(
+        "\xEF\xBB\xBF<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><c><a>1</a></c>",
+        "the encoding that is declared is not the document's",
+        "a mark of UTF-8 before a declaration of another encoding");
     refused("<c><Bad>1</Bad></c>", "not a valid key", "a name the library cannot hold");
 }
 

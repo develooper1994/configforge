@@ -2012,8 +2012,11 @@ static cf_bool xml_start(xml_scan* s, const cf_blob* in, const cf_doc_sink* out,
         fits = (any16 || (said == CF_ENCODING_UTF16LE) || (said == CF_ENCODING_UTF16BE))
                    ? CF_TRUE
                    : CF_FALSE;
+        /* a mark of UTF-8 says the encoding as one of UTF-16 does */
         if ((fits != ((wide != CF_ENCODING_UTF8) ? CF_TRUE : CF_FALSE)) ||
-            (fits && !any16 && (said != wide))) {
+            (fits && !any16 && (said != wide)) ||
+            ((said != CF_ENCODING_UTF8) && (in->n >= 3u) &&
+             (memcmp(in->p, "\xEF\xBB\xBF", 3) == 0))) {
             return cfi_cur_fail(&s->c, CF_REASON_ENCODING,
                                 "the encoding that is declared is not the document's");
         }
