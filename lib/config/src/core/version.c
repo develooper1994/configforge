@@ -134,6 +134,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_XML
                                           "xml",
 #endif
+#if CF_WITH_HTML
+                                          "html",
+#endif
 #if CF_WITH_YAML
                                           "yaml",
 #endif

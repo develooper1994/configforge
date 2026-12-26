@@ -470,7 +470,7 @@ After the features above (the maintainer, 2026-11-24):
   [Scorecard review](Scorecard.md) records each published check, the release
   workflow change and the settings that remain with the maintainer (P-14).
 
-### 2.11.0: the settings inside an HTML page (accepted by the maintainer, 2026-12-26; card Q-6)
+### 2.11.0: the settings inside an HTML page (accepted by the maintainer, 2026-12-26; built, D-313)
 
 A page is not a configuration: `<p>a <b>b</b></p>` is mixed content, which has no
 key (D-23), so reading HTML as XML is read would refuse nearly every page. What a

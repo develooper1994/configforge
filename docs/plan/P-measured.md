@@ -47,7 +47,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **id**: P-20
 * **goal**: the cells of `bench/compare` where a rival is ahead are taken in the order of how far it is ahead, and each gain goes into a part that all the readers use.
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
-* **needs**: Q-5, Q-6
+* **needs**: Q-5
 * **size**: large
 * **version**: 2.13.0
 * **status**: open

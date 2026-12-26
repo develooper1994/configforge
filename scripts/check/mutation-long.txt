@@ -86,6 +86,7 @@ unit.test_fuzz serialize dom.c
 unit.test_fuzz serialize flatbuffers.c
 unit.test_fuzz serialize hcl.c
 unit.test_fuzz serialize hocon.c
+unit.test_fuzz serialize html.c
 unit.test_fuzz serialize ini.c
 unit.test_fuzz serialize ini_edit.c
 unit.test_fuzz serialize ini_emit.c

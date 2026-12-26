@@ -184,35 +184,3 @@ What holds for every card here:
 * **stop if**: a difference is found whose mending changes a decision of Q-2 to Q-4.
 * **docs**: `docs/Performance.md`; `CHANGELOG.md` "Added"; `docs/Safety.md`, where the fuzz targets are named.
 * **notes**: empty.
-
----
-
-<a id="q-6"></a>
-## Q-6 - The settings inside an HTML page
-
-* **id**: Q-6
-* **goal**: a `.html` or `.htm` file is read as the data it carries: its JSON scripts and its `meta` values.
-* **why**: the maintainer's, 2026-12-26. A page's own data is what a program looks for in it, and it stands here because it is the other bridge of 2.11.0.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.11.0
-* **status**: open
-* **decided**:
-  * A codec `html`, read only, for `.html` and `.htm`, behind `CF_WITH_HTML`, on where `CF_WITH_XML` is on, off in the profiles that leave XML out. It needs the JSON reader.
-  * `<script type="application/json">`: its content by the JSON reader, under its `id`. One such script in the page, without an `id`, is the top level; a second beside it without an `id` is an error. `application/ld+json` is not read.
-  * `<meta name="..." content="...">`: a text under `meta.<name>`, where the name is one key whatever it holds. A `meta` without `name` or `content` is passed over. Character references in `content`: the numeric ones and `amp`, `lt`, `gt`, `quot`, `apos`; another stays as it is written.
-  * Two values for one key are an error with the place of the second.
-  * Passed over: every other element and all text. Known of HTML's syntax: comments, the doctype, attributes in double quotes, single quotes and none, names without regard to case, and the elements whose content is text (`script`, `style`, `textarea`, `title`), which end only at their own end tag. A script's JSON ends at the first `</script`, as in a browser, also inside a JSON string; a page cut short inside a script, a tag or a comment is an error.
-  * UTF-8 only; a `charset` that names another is an error. Nothing is fetched and nothing is run. A page with neither kind of data is an empty document.
-  * The place of each value is that of the page, not of the script.
-* **files**: new `lib/serialize/src/html.c`, `lib/serialize/CMakeLists.txt`, `cmake/ConfigForgeOptions.cmake`, the table of formats in `lib/serialize/src/codec.c`, new `lib/serialize/tests/test_html.c`, a fuzz target; touched last: `docs/Formats.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. The tests: each rule above, and the hard inputs, kept: `</script>` in a JSON string, `<!--` in a script, an attribute without quotes that holds `>`, upper-case names, a page cut at every byte. See them fail.
-  2. The scan from one `<` to the next by the vector scans of `lib/text`; the JSON by the reader there is, with its places moved.
-  3. Every gate that lists the formats.
-  4. The speed beside lexbor and gumbo asked for the same two things.
-  5. ACCEPT; the documents.
-* **accept**: ACCEPT; the fuzz target runs 10 minutes clean; no other reader is more than 1% slower.
-* **stop if**: the JSON reader cannot start in the middle of a document with right places and without a copy.
-* **docs**: `docs/Formats.md`; `CHANGELOG.md` "Added"; the next free D-number, with its row.
-* **notes**: empty.

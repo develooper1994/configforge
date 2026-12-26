@@ -60,6 +60,9 @@ endif()
 if(CF_WITH_PROPERTIES)
   list(APPEND readers properties)
 endif()
+if(CF_WITH_HTML)
+  list(APPEND readers html)
+endif()
 if(CF_WITH_CSV)
   list(APPEND readers csv tsv)
 endif()
@@ -164,7 +167,8 @@ set(all_readers
     capnp_schema
     contract
     csv
-    tsv)
+    tsv
+    html)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -176,6 +180,7 @@ set(utf8_readers
     properties
     csv
     tsv
+    html
     dotenv
     hcl
     hocon

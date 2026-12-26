@@ -66,9 +66,10 @@ option(CF_WITH_LZ4
 option(CF_WITH_PATTERN
        "the schema's pattern, by a bounded regular-expression engine" OFF)
 option(CF_WITH_XML "the XML reader" ON)
+option(CF_WITH_HTML "the reader of the settings inside an HTML page" ON)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
-  foreach(format INI TOML YAML XML PROPERTIES CSV HCL HOCON KDL)
+  foreach(format INI TOML YAML XML HTML PROPERTIES CSV HCL HOCON KDL)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -76,6 +77,9 @@ if(NOT CF_WITH_BINARY_FORMATS)
   foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF THRIFT FLATBUFFERS CAPNP TLV)
     set(CF_WITH_${format} OFF)
   endforeach()
+endif()
+if(CF_WITH_HTML AND NOT CF_WITH_JSON)
+  set(CF_WITH_HTML OFF) # a page's scripts are JSON
 endif()
 if(CF_WITH_THRIFT AND NOT CF_WITH_JSON)
   set(CF_WITH_THRIFT OFF) # and so is Thrift's
@@ -260,6 +264,7 @@ set(CF_FEATURES
     LZ4
     PATTERN
     XML
+    HTML
     YAML
     SQLITE
     REAL

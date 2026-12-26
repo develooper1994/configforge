@@ -72,6 +72,9 @@ static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_HOCON
     &cf_codec_hocon,
 #endif
+#if CF_WITH_HTML
+    &cf_codec_html,
+#endif
 #if CF_WITH_KDL
     &cf_codec_kdl,
 #endif
@@ -514,6 +517,7 @@ static const cf_format_info cf_formats[] = {
     {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"kdl", ".kdl", "CF_WITH_KDL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"html", ".html;.htm", "CF_WITH_HTML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};

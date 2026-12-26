@@ -123,6 +123,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_codec("csv", &v);
 #elif CF_FUZZ_TARGET == 41
     feed_codec("tsv", &v);
+#elif CF_FUZZ_TARGET == 42
+    feed_codec("html", &v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

@@ -234,6 +234,7 @@ it before every release, are D-56.
 | XML, read and written, behind `CF_WITH_XML` (D-23, D-308) | done |
 | a SQLite store - typed, written in one transaction, each value with its writer's note - behind `CF_WITH_SQLITE` | done |
 | a directory of secrets, one file a key, as containers and systemd hand them over | done |
+| The settings inside an HTML page, its JSON scripts and `meta` values, behind `CF_WITH_HTML` | done |
 | CSV and TSV, read and written as a table of records, behind `CF_WITH_CSV` | done |
 | Java `.properties`, read as java.util.Properties reads it, behind `CF_WITH_PROPERTIES` | done |
 | CBOR (RFC 8949), read with each value placed by its byte, written, and chosen from content, behind `CF_WITH_CBOR` (D-91) | done |
@@ -370,6 +371,7 @@ What each profile sets:
 | `CF_WITH_LZ4` | on | off | off | off | off | off | off |
 | `CF_WITH_PATTERN` | on | off | off | off | off | off | on |
 | `CF_WITH_XML` | on | on | off | off | off | off | on |
+| `CF_WITH_HTML` | on | on | off | off | off | off | on |
 | `CF_WITH_YAML` | on | on | on | on | off | off | on |
 | `CF_WITH_SQLITE` | on | off | off | off | off | off | off |
 | `CF_WITH_PREFERENCES` | off | off | off | off | off | off | off |
@@ -424,16 +426,17 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_WITH_CAPNP` `CF_WITH_CBOR` `CF_WITH_COMPOSE` `CF_WITH_COMPRESS`
 `CF_WITH_CSV` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOCEDIT`
 `CF_WITH_DOM` `CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_FLATBUFFERS`
-`CF_WITH_HCL` `CF_WITH_HOCON` `CF_WITH_IMAGE` `CF_WITH_IMAGE_SHARE`
-`CF_WITH_INCLUDE` `CF_WITH_INFLATE` `CF_WITH_INI` `CF_WITH_INSITU`
-`CF_WITH_ION` `CF_WITH_JSON` `CF_WITH_KDL` `CF_WITH_LAZY` `CF_WITH_LIVE`
-`CF_WITH_LZ4` `CF_WITH_LZMA` `CF_WITH_MEMBERS` `CF_WITH_MSGPACK`
-`CF_WITH_PATTERN` `CF_WITH_PLIST` `CF_WITH_PREFERENCES`
-`CF_WITH_PROPERTIES` `CF_WITH_PROTOBUF` `CF_WITH_REAL` `CF_WITH_REPORT`
-`CF_WITH_SCHEMA` `CF_WITH_SMILE` `CF_WITH_SQLITE` `CF_WITH_STREAM`
-`CF_WITH_TEXT_FORMATS` `CF_WITH_THRIFT` `CF_WITH_TLV` `CF_WITH_TOML`
-`CF_WITH_UBJSON` `CF_WITH_WRITEBACK` `CF_WITH_XML` `CF_WITH_YAML`
-`CF_WITH_ZLIB` `CF_WITH_ZSTD` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
+`CF_WITH_HCL` `CF_WITH_HOCON` `CF_WITH_HTML` `CF_WITH_IMAGE`
+`CF_WITH_IMAGE_SHARE` `CF_WITH_INCLUDE` `CF_WITH_INFLATE` `CF_WITH_INI`
+`CF_WITH_INSITU` `CF_WITH_ION` `CF_WITH_JSON` `CF_WITH_KDL`
+`CF_WITH_LAZY` `CF_WITH_LIVE` `CF_WITH_LZ4` `CF_WITH_LZMA`
+`CF_WITH_MEMBERS` `CF_WITH_MSGPACK` `CF_WITH_PATTERN` `CF_WITH_PLIST`
+`CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_PROTOBUF`
+`CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SCHEMA` `CF_WITH_SMILE`
+`CF_WITH_SQLITE` `CF_WITH_STREAM` `CF_WITH_TEXT_FORMATS`
+`CF_WITH_THRIFT` `CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_UBJSON`
+`CF_WITH_WRITEBACK` `CF_WITH_XML` `CF_WITH_YAML` `CF_WITH_ZLIB`
+`CF_WITH_ZSTD` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
 `CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->

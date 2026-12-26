@@ -24,6 +24,7 @@ FEATURES = {
     "toml": True,
     "properties": True,
     "csv": True,
+    "html": True,
     "yaml": True,
     "xml": False,
     "sqlite": False,

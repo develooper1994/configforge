@@ -65,7 +65,8 @@ foreach(
   XML:xml
   HCL:hcl
   HOCON:hocon
-  KDL:kdl)
+  KDL:kdl
+  HTML:html)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)

@@ -28,6 +28,7 @@
 
 #include "codecs_internal.h"
 #include "doc_sink_internal.h"
+#include "html_internal.h"
 #include "json_internal.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_serialize.h"
@@ -1535,6 +1536,63 @@ static cf_bool js_document(js_scan* s, const cf_doc_sink* out, cf_error* err,
     js_start(s, out, err, json5);
     return (js_top(s) && js_object(s, NULL, 0) && js_bottom(s)) ? CF_TRUE : CF_FALSE;
 }
+
+#if CF_WITH_HTML
+/* The members of the object at the cursor, into the table that is open already. */
+static cf_bool js_part_members(js_scan* s, cfi_json_member_ok ok, void* ctx) {
+    cf_bool first = CF_TRUE;
+    int     got;
+
+    ++s->t.p; /* '{' */
+    for (;;) {
+        const char* at;
+        size_t      klen;
+
+        got = js_between(s, first, '}', "object is not closed", "expected ',' or '}'");
+        if (got != JS_MEMBER) {
+            break;
+        }
+        first = CF_FALSE;
+        at    = s->t.p;
+        klen  = js_member_name(s);
+        if ((klen == (size_t)-1) || !ok(ctx, s->kbuf, klen, &s->t, at) ||
+            !js_space(s)) {
+            return CF_FALSE;
+        }
+        if ((s->t.p >= s->t.end) || (*s->t.p != ':')) {
+            return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
+        }
+        ++s->t.p;
+        if (((klen + 1u) > sizeof(s->scratch)) ? !js_value(s, s->kbuf, klen)
+                                               : !js_kept(s, klen)) {
+            return CF_FALSE;
+        }
+    }
+    return (got != JS_FAILED) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cfi_json_part(const cfi_text* t, const char* file, const cf_doc_sink* out,
+                      const char* name, size_t n, cfi_json_member_ok ok, void* ctx,
+                      cf_error* err) {
+    js_scan s;
+    cf_bool read;
+#ifdef CF_PROJECTION_PILOT
+    s.probe = NULL;
+#endif
+
+    s.t     = *t;
+    s.file  = file;
+    s.wbase = NULL;
+    js_start(&s, out, err, CF_FALSE);
+    s.depth = 1; /* in the page's own table */
+    if (ok != NULL) {
+        read = (js_top(&s) && js_part_members(&s, ok, ctx)) ? CF_TRUE : CF_FALSE;
+    } else {
+        read = js_value(&s, name, n);
+    }
+    return (read && js_bottom(&s)) ? CF_TRUE : CF_FALSE;
+}
+#endif /* CF_WITH_HTML */
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
                          cf_bool json5, char* wbase

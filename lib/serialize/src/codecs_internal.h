@@ -61,6 +61,9 @@ extern const cf_codec cf_codec_hcl;
 #if CF_WITH_HOCON
 extern const cf_codec cf_codec_hocon;
 #endif
+#if CF_WITH_HTML
+extern const cf_codec cf_codec_html;
+#endif
 #if CF_WITH_KDL
 extern const cf_codec cf_codec_kdl;
 #endif

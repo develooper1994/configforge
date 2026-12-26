@@ -1966,11 +1966,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 205-211
-- cf_feature_count 219-221
-- cf_feature_at 223-229
-- cf_build_limit 231-248
-- cf_has_feature 250-263
+- compiled_count 208-214
+- cf_feature_count 222-224
+- cf_feature_at 226-232
+- cf_build_limit 234-251
+- cf_has_feature 253-266
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-107
@@ -3287,35 +3287,35 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 84-90
-- cf_codec_at 92-94
-- cf_codec_select 96-112
-- kind_add 116-124
-- cf_codec_kind 126-164
-- name_is 168-175
-- cf_codec_by_name 177-189
-- path_ext 201-218
-- ext_matches 220-236
-- cf_codec_by_path 238-251
-- cf_codec_among 253-272
-- codec_has_self 283-288
-- cf_codec_can_read 290-296
-- cfi_codec_decode_raw 298-311
-- cf_codec_decode 313-324
-- cf_codec_decode_insitu 326-362
-- codec_has_stream 369-374
-- cf_codec_decode_stream 380-439
-- struct cf_format_info 449-457
-- cf_format_of_path 521-534
-- cf_format_at 536-543
-- cf_format_holds 545-561
-- cf_format_reads 563-576
-- cf_format_limits 578-592
-- cf_format_option 594-606
-- cf_sink_key_limit 612-619
-- cfi_sink_numbers 621-626
-- cf_sink_number 628-636
-- cf_sink_grow 638-663
+- cf_codec_count 87-93
+- cf_codec_at 95-97
+- cf_codec_select 99-115
+- kind_add 119-127
+- cf_codec_kind 129-167
+- name_is 171-178
+- cf_codec_by_name 180-192
+- path_ext 204-221
+- ext_matches 223-239
+- cf_codec_by_path 241-254
+- cf_codec_among 256-275
+- codec_has_self 286-291
+- cf_codec_can_read 293-299
+- cfi_codec_decode_raw 301-314
+- cf_codec_decode 316-327
+- cf_codec_decode_insitu 329-365
+- codec_has_stream 372-377
+- cf_codec_decode_stream 383-442
+- struct cf_format_info 452-460
+- cf_format_of_path 525-538
+- cf_format_at 540-547
+- cf_format_holds 549-565
+- cf_format_reads 567-580
+- cf_format_limits 582-596
+- cf_format_option 598-610
+- cf_sink_key_limit 616-623
+- cfi_sink_numbers 625-630
+- cf_sink_number 632-640
+- cf_sink_grow 642-667
 `lib/serialize/src/codecs_internal.h`
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
@@ -3687,6 +3687,46 @@
 - ho_member 618-648
 - ho_next 652-691
 - ho_decode 693-719
+`lib/serialize/src/html.c`
+- struct html_str 27-30
+- enum html_kind 32-41
+- struct html_scan 43-58
+- struct html_attrs 61-68
+- html_line 75-87
+- html_fail_at 89-94
+- html_fail 96-99
+- html_no_room 101-104
+- html_blank 110-114
+- html_letter 116-120
+- html_is 123-135
+- html_named 138-144
+- html_find_end 147-162
+- html_number 170-193
+- html_ref 197-228
+- html_text 231-268
+- html_add 271-303
+- html_wanted 311-333
+- html_value 336-359
+- html_attributes 362-404
+- html_raw_end 408-421
+- html_script_end 425-456
+- html_utf8 459-468
+- html_charset 471-498
+- html_meta 500-520
+- html_script 523-554
+- html_element 557-599
+- html_comment 602-634
+- html_page 637-671
+- html_twice 677-680
+- html_slot 683-696
+- html_keys 699-744
+- html_member_ok 748-766
+- html_refused 772-774
+- html_json 776-785
+- html_give 787-829
+- html_decode 831-847
+`lib/serialize/src/html_internal.h`
+- typedef cfi_json_member_ok 18
 `lib/serialize/src/ini.c`
 - struct ini_scan 55-58
 - ini_lf_end 61-65
@@ -3780,72 +3820,74 @@
 - ion_decode 821-826
 - ion_decode_stream 830-840
 `lib/serialize/src/json.c`
-- struct js_scan 69-90
-- js_loc 95-99
-- js_fail 101-108
-- js_space_more 111-127
-- js_space 131-138
-- js_too_long 145-147
-- js_put 149-159
-- js_put_cp 161-167
-- js_escape 196-241
-- js_string_in 248-332
-- js_string 334-336
-- js5_is_id 341-350
-- js5_name 358-403
-- js_number_value 410-451
-- js_int 454-457
-- js_number 463-537
-- js5_hex 541-578
-- js5_number 584-649
-- js_value_at 659-664
-- js_value 666-674
-- js_string_ends 686-729
-- js_word_ends 734-759
-- js_hold 762-776
-- js_solid 779-783
-- js_comma 788-813
-- js_between_more 821-857
-- js_between 860-875
-- js_member_name 881-916
-- js_name_lies 921-944
-- js_stops 948-954
-- js_name_near 958-978
-- js_kept 982-987
-- js_object 989-1052
-- js_numeric 1056-1058
-- js_numbers 1064-1099
-- js_array 1102-1143
-- js_text_scalar 1145-1158
-- js_text_insitu 1165-1175
-- js_text_kept 1182-1240
-- js_text 1244-1291
-- js_members 1308-1379
-- js_counted 1382-1393
-- js_scalar_at 1397-1482
-- js_start 1484-1501
-- js_top 1504-1520
-- js_bottom 1523-1530
-- js_document 1533-1537
-- js_decode 1539-1555
-- js_decode_feed 1559-1577
-- json_decode_stream 1579-1583
-- json5_decode_stream 1585-1589
-- json_decode 1597-1604
-- cfi_json_projection_probe 1607-1613
-- json5_decode 1616-1623
-- cfi_json_decode_insitu 1626-1637
-- js_lazy_scan 1646-1654
-- js_lazy_string 1658-1706
-- js_lazy_word 1709-1715
-- js_lazy_name 1718-1740
-- js_lazy_walk 1744-1812
-- cfi_json_lazy_index 1814-1820
-- cfi_json_lazy_name 1822-1837
-- js_lazy_same 1840-1846
-- cfi_json_lazy_named 1848-1902
-- js_lazy_read 1905-1947
-- cfi_json_lazy_value 1949-1966
+- struct js_scan 70-91
+- js_loc 96-100
+- js_fail 102-109
+- js_space_more 112-128
+- js_space 132-139
+- js_too_long 146-148
+- js_put 150-160
+- js_put_cp 162-168
+- js_escape 197-242
+- js_string_in 249-333
+- js_string 335-337
+- js5_is_id 342-351
+- js5_name 359-404
+- js_number_value 411-452
+- js_int 455-458
+- js_number 464-538
+- js5_hex 542-579
+- js5_number 585-650
+- js_value_at 660-665
+- js_value 667-675
+- js_string_ends 687-730
+- js_word_ends 735-760
+- js_hold 763-777
+- js_solid 780-784
+- js_comma 789-814
+- js_between_more 822-858
+- js_between 861-876
+- js_member_name 882-917
+- js_name_lies 922-945
+- js_stops 949-955
+- js_name_near 959-979
+- js_kept 983-988
+- js_object 990-1053
+- js_numeric 1057-1059
+- js_numbers 1065-1100
+- js_array 1103-1144
+- js_text_scalar 1146-1159
+- js_text_insitu 1166-1176
+- js_text_kept 1183-1241
+- js_text 1245-1292
+- js_members 1309-1380
+- js_counted 1383-1394
+- js_scalar_at 1398-1483
+- js_start 1485-1502
+- js_top 1505-1521
+- js_bottom 1524-1531
+- js_document 1534-1538
+- js_part_members 1542-1572
+- cfi_json_part 1574-1594
+- js_decode 1597-1613
+- js_decode_feed 1617-1635
+- json_decode_stream 1637-1641
+- json5_decode_stream 1643-1647
+- json_decode 1655-1662
+- cfi_json_projection_probe 1665-1671
+- json5_decode 1674-1681
+- cfi_json_decode_insitu 1684-1695
+- js_lazy_scan 1704-1712
+- js_lazy_string 1716-1764
+- js_lazy_word 1767-1773
+- js_lazy_name 1776-1798
+- js_lazy_walk 1802-1870
+- cfi_json_lazy_index 1872-1878
+- cfi_json_lazy_name 1880-1895
+- js_lazy_same 1898-1904
+- cfi_json_lazy_named 1906-1960
+- js_lazy_read 1963-2005
+- cfi_json_lazy_value 2007-2024
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
