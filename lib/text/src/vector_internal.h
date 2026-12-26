@@ -286,6 +286,20 @@ CF_INLINE cf_bool vector_wide(void) {
     return (__builtin_cpu_supports("avx2") != 0) ? CF_TRUE : CF_FALSE;
 }
 
+/* Sixty-four, inside cfi_wide_utf8: AVX-512, on a processor that has VBMI2 too.
+   Those before it slow down for registers of this width, and stay with AVX2.
+   CF_NO_AVX512 leaves it out. */
+#if !defined(CF_NO_AVX512) && (defined(__clang__) || (CF_GNUC >= 8))
+#define VECTOR_WIDEST 1
+
+CF_INLINE cf_bool vector_widest(void) {
+    return ((__builtin_cpu_supports("avx512bw") != 0) &&
+            (__builtin_cpu_supports("avx512vbmi2") != 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+#endif
+
 size_t cfi_wide_plain(const char* p, size_t n, char quote);
 size_t cfi_wide_plain_ascii(const char* p, size_t n, char quote);
 size_t cfi_wide_markup(const char* p, size_t n, char other);

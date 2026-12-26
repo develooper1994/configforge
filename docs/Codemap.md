@@ -5153,24 +5153,30 @@
 - vector_first 258-263
 - vector_last 265-270
 - vector_wide 285-287
+- vector_widest 295-300
 `lib/text/src/wide.c`
-- wide_load 28-32
-- wide_all 34-36
-- wide_is 39-41
-- wide_upto 43-45
-- wide_less 48-50
-- wide_or 52-54
-- wide_xor 56-58
-- wide_mask 61-63
-- cfi_wide_plain 67-84
-- cfi_wide_plain_ascii 87-106
-- cfi_wide_markup 109-129
-- cfi_wide_ascii 132-146
-- wide_table 164-168
-- wide_upper 171-173
-- wide_wrong 177-191
-- cfi_wide_utf8 195-267
-- typedef cfi_wide_none 272
+- wide_load 29-33
+- wide_all 35-37
+- wide_is 40-42
+- wide_upto 44-46
+- wide_less 49-51
+- wide_or 53-55
+- wide_xor 57-59
+- wide_mask 62-64
+- cfi_wide_plain 68-85
+- cfi_wide_plain_ascii 88-107
+- cfi_wide_markup 110-130
+- cfi_wide_ascii 133-147
+- wide_table 218-222
+- wide_upper 225-227
+- wide_wrong 231-245
+- widest_load 254-258
+- widest_all 260-262
+- widest_table 264-268
+- widest_upper 270-272
+- widest_utf8 275-305
+- cfi_wide_utf8 310-337
+- typedef cfi_wide_none 342
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

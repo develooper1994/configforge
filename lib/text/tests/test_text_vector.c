@@ -138,6 +138,34 @@ static void each_byte(const char* run, size_t k, const char* what) {
     check(bad == 0, what);
 }
 
+/* A long run with one byte in it that may be an edge, at places that step over those of
+   a register of 64 bytes and are anywhere within one (wide.c). */
+static void far(const char* run, size_t k, const char* what) {
+    const size_t n   = 3001u;
+    char* const  t   = (char*)malloc(n);
+    int          bad = 0;
+    size_t       at;
+
+    if (t == NULL) {
+        check(0, "memory");
+        return;
+    }
+    for (at = 0; at < n; ++at) {
+        t[at] = run[at % k];
+    }
+    bad += !agree(t, n);
+    for (at = 900u; at < n; at += 1u + next(5u)) {
+        const char was = t[at];
+
+        t[at] = (char)g_edges[next((unsigned)sizeof g_edges)];
+        bad += !agree(t, n);
+        bad += !agree(&t[next(64u)], n - 64u);
+        t[at] = was;
+    }
+    free(t);
+    check(bad == 0, what);
+}
+
 /* Texts made of pieces that a scan has a rule for, one behind the other. */
 static void pieces(void) {
     static const char* const all[] = {"a",
@@ -236,6 +264,13 @@ int main(void) {
     each_byte("\xC3\xA9", 2u, "characters of two bytes, each byte at each place");
     each_byte("\xE2\x82\xAC", 3u, "characters of three, each byte at each place");
     each_byte("\xF0\x9F\x98\x80", 4u, "characters of four, each byte at each place");
+    far("a", 1u, "a long run of letters");
+    far("\xC3\xA9", 2u, "a long run of characters of two bytes");
+    far("\xE2\x82\xAC", 3u, "a long run of characters of three");
+    far("\xF0\x9F\x98\x80", 4u, "a long run of characters of four");
+    far("\xC5\x9F"
+        "a\xE2\x82\xAC b\xF0\x9F\x98\x80",
+        12u, "a long run of all of them");
     each_pair();
     pieces();
     return cf_test_done();
