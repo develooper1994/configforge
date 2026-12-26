@@ -1467,10 +1467,17 @@ static CF_NOINLINE cf_bool toml_short_real(toml_scan* s, cf_value* v, const char
 }
 #endif
 
+/* In both of its callers, which a compiler that counts them would not do (D-307). */
+#if CF_GNUC
+#define TOML_IN_PLACE CF_INLINE __attribute__((always_inline))
+#else
+#define TOML_IN_PLACE CF_INLINE
+#endif
+
 /* A decimal number with nothing special in it, and what ends it: the most of them.
    CF_FALSE for any other, which is left where it stands, and the digits that it begins
    with, behind its sign, are counted: DIGITS_U64 at most. */
-static cf_bool toml_short_number(toml_scan* s, cf_value* v, size_t* digits) {
+TOML_IN_PLACE cf_bool toml_short_number(toml_scan* s, cf_value* v, size_t* digits) {
     const char* const p    = s->t.p;
     const char* const end  = s->t.end;
     const cf_bool     neg  = ((p < end) && (*p == '-')) ? CF_TRUE : CF_FALSE;
@@ -1856,11 +1863,89 @@ static cf_bool toml_keyval(toml_scan* s) {
     return CF_TRUE;
 }
 
+/* Whether a number of TOML that toml_short_number takes may begin with c. */
+CF_INLINE cf_bool toml_numeric(char c) {
+    return (cf_is_digit((unsigned char)c) || (c == '-')) ? CF_TRUE : CF_FALSE;
+}
+
+/* The comma at the cursor and the space, or the line feed and its indentation, that
+   most often follow it: CF_TRUE with the cursor at a number, and CF_FALSE, the cursor
+   where it was, for anything else. */
+CF_INLINE cf_bool toml_comma(toml_scan* s) {
+    const char* const end  = s->t.end;
+    const char*       p    = s->t.p;
+    const char*       line = NULL;
+
+    if (((end - p) < 3) || (*p != ',')) {
+        return CF_FALSE;
+    }
+    ++p;
+    if (*p == '\n') {
+        ++p;
+        line = p;
+    }
+    while ((p < end) && (*p == ' ')) {
+        ++p;
+    }
+    if ((p >= end) || !toml_numeric(*p)) {
+        return CF_FALSE;
+    }
+    if (line != NULL) {
+        s->t.tr.line_start = line;
+        ++s->t.tr.line;
+    }
+    s->t.p = p;
+    return CF_TRUE;
+}
+
+/* The numbers from the cursor on in the array of a whole document, each as toml_value
+   reads and gives it: a list of them needs no more of what the other values do. How
+   many were read is added to *count. The cursor is left behind the last one, or at a
+   value that toml_short_number does not take, and *at_value says which. */
+static CF_NOINLINE cf_bool toml_numbers(toml_scan* s, cf_u32* count,
+                                        cf_bool* at_value) {
+    const cf_doc_sink* const out = s->out;
+    const cf_bool            own =
+        ((out->size >= (offsetof(cf_doc_sink, number) + sizeof out->number)) &&
+         (out->number != NULL))
+            ? CF_TRUE
+            : CF_FALSE;
+    cf_value v;
+    cf_loc   at;
+    size_t   digits = 0u;
+
+    *at_value      = CF_FALSE;
+    s->long_number = CF_FALSE;
+    cf_value_null(&v);
+    do {
+        const char* const start = s->t.p;
+        cf_bool           ok;
+
+        if (!toml_short_number(s, &v, &digits)) {
+            *at_value = CF_TRUE;
+            return CF_TRUE;
+        }
+        ++*count;
+        toml_loc(s, start, &at);
+        if (own != CF_FALSE) {
+            ok = out->number(out->ctx, NULL, 0, &v, start, (size_t)(s->t.p - start),
+                             &at);
+        } else {
+            ok = out->scalar(out->ctx, NULL, 0, &v, CF_FALSE, &at);
+        }
+        if (!ok) {
+            return toml_fail(s, start, CF_REASON_KEY, "not a valid key");
+        }
+    } while (toml_comma(s));
+    return CF_TRUE;
+}
+
 /* `node`, when the definitions are kept, is the array's: an element that
    is a table or an array is recorded under it by number, so that a key
    twice in `[{a = 1, a = 2}]` is found as anywhere else. */
 static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 node) {
-    cf_u32 count = 0;
+    cf_u32  count = 0;
+    cf_bool run   = CF_FALSE; /* whether toml_numbers is to be asked */
 
     if (++s->depth > TOML_MAX_DEPTH) {
         return toml_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
@@ -1881,7 +1966,8 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             break;
         }
         {
-            cf_u32 elem = 0;
+            cf_u32  elem     = 0;
+            cf_bool at_value = CF_TRUE;
             if ((node != 0u) && ((*s->t.p == '{') || (*s->t.p == '['))) {
                 elem = toml_add(s, node, 1, NULL, 0, count,
                                 (*s->t.p == '{') ? TOML_INLINE : TOML_VALUE);
@@ -1889,9 +1975,23 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
                     return CF_FALSE;
                 }
             }
-            ++count;
-            if (!toml_value(s, NULL, 0, elem)) {
-                return CF_FALSE;
+            /* From the second on: a list of one is read as any value. */
+            if ((run != CF_FALSE) && toml_numeric(*s->t.p)) {
+                const cf_u32 before = count;
+
+                if (!toml_numbers(s, &count, &at_value)) {
+                    return CF_FALSE;
+                }
+                run = (count != before) ? CF_TRUE : CF_FALSE; /* dates are asked once */
+            } else if (count == 0u) {
+                run =
+                    ((s->order == NULL) && !cfi_streamed(s->t.w)) ? CF_TRUE : CF_FALSE;
+            }
+            if (at_value != CF_FALSE) {
+                ++count;
+                if (!toml_value(s, NULL, 0, elem)) {
+                    return CF_FALSE;
+                }
             }
         }
         if (!toml_space_lines(s)) {
