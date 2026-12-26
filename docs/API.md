@@ -3448,7 +3448,7 @@ CF_NODISCARD CF_API cf_bool cf_edit_set_bool(cf_edit* e, const char* key, cf_boo
 CF_NODISCARD CF_API cf_bool cf_edit_set_real(cf_edit* e, const char* key, double value);
 ```
 
-Implementation: [`cf_edit_set_text` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L128), [`cf_edit_set_int` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L148), [`cf_edit_set_bool` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L158), [`cf_edit_set_real` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L169).
+Implementation: [`cf_edit_set_text` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L130), [`cf_edit_set_int` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L150), [`cf_edit_set_bool` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L160), [`cf_edit_set_real` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L171).
 
 Set a key: as text, which the contract types as it types a file's, or
 already typed. A key set twice keeps the second. False for no memory
@@ -3461,7 +3461,7 @@ or written until commit.
 CF_NODISCARD CF_API cf_bool cf_edit_unset(cf_edit* e, const char* key);
 ```
 
-Implementation: [`cf_edit_unset` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L180).
+Implementation: [`cf_edit_unset` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L182).
 
 Delete a key from the target, so that the next source down - a file,
 the defaults - supplies it again.
@@ -3471,7 +3471,7 @@ Guarantee: basic. As cf_edit_set_text.
 CF_NODISCARD CF_API cf_bool cf_edit_changes(cf_edit* e, size_t from);
 ```
 
-Implementation: [`cf_edit_changes` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L852).
+Implementation: [`cf_edit_changes` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L922).
 
 Only what changes (2.9, D-297): of what was set and unset since the edit had `from`
 keys (cf_edit_count, 0 for all), whatever the configuration already says goes out
@@ -3482,7 +3482,10 @@ are those that were set, and the ones it had beyond them are unset: in the sourc
 that has the list, with each element at its place, only what changed is written, and
 else the whole list, what a file has as "${...}" as that and not as its value.
 A member of an element that was not set is one that the program does not know: it
-stays, and goes with its element. CF_E_CAPABILITY where nothing says with which. A
+stays, and goes with its element. A key that the edit had already counts too when it
+was set again, and what the edit had under a table unset or behind a list's length
+goes as the configuration's does: the struct written last is what is written.
+CF_E_CAPABILITY where nothing says with which. A
 key unset stands for all that is under it, but for what was set there: "site" unset
 and "site.blog.root" set leaves the site "blog".
 Guarantee: basic. As cf_edit_set_text.
@@ -3491,7 +3494,7 @@ Guarantee: basic. As cf_edit_set_text.
 CF_API size_t cf_edit_count(const cf_edit* e);
 ```
 
-Implementation: [`cf_edit_count` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L892).
+Implementation: [`cf_edit_count` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L967).
 
 How many keys the edit changes.
 Guarantee: nothrow. 0 for a NULL edit.
@@ -3500,7 +3503,7 @@ Guarantee: nothrow. 0 for a NULL edit.
 CF_NODISCARD CF_API cf_bool cf_edit_commit(cf_edit* e, const char* note, cf_error* err);
 ```
 
-Implementation: [`cf_edit_commit` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L904).
+Implementation: [`cf_edit_commit` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L979).
 
 Check and write the whole change, `note` (who, when, why) beside each
 value. Consumes the edit either way.
@@ -3514,7 +3517,7 @@ CF_API const struct cf_config* cfi_edit_config(const cf_edit* e);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_edit_config` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L190).
+Implementation: [`cfi_edit_config` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L192).
 
 The configuration that the edit was begun from.
 Guarantee: nothrow.
@@ -3525,7 +3528,7 @@ CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_edit_refuse` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L194).
+Implementation: [`cfi_edit_refuse` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L196).
 
 The edit refused with `err`, which commit then reports; CF_FALSE.
 Guarantee: nothrow.
@@ -3534,7 +3537,7 @@ Guarantee: nothrow.
 CF_API void cf_edit_abort(cf_edit* e);
 ```
 
-Implementation: [`cf_edit_abort` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L896).
+Implementation: [`cf_edit_abort` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L971).
 
 Drop the edit; nothing is written.
 Guarantee: nothrow. A NULL edit is accepted; the edit is consumed.
@@ -3872,7 +3875,7 @@ than guesswork.
 CF_NODISCARD CF_API cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map, const cf_cli_spec* spec, const cf_entry_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_lex_cli` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L643).
+Implementation: [`cf_lex_cli` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L645).
 
 `spec` may be NULL, which is Tier 0.
 
@@ -3906,7 +3909,7 @@ itself is a loop.
 CF_NODISCARD CF_API cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_argc, char*** out_argv, cf_error* err);
 ```
 
-Implementation: [`cf_cli_expand` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L734).
+Implementation: [`cf_cli_expand` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L736).
 
 Guarantee: basic. The arena stays valid and keeps the copies made so far until it
 is released; `*out_argc` and `*out_argv` are then unspecified and `err` is set.
@@ -3950,7 +3953,7 @@ escape and the natural spelling behave identically in both.
 CF_NODISCARD CF_API cf_bool cf_lex_dotenv(const char* text, size_t n, const char* origin, const cf_keymap* map, const cf_entry_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_lex_dotenv` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L840).
+Implementation: [`cf_lex_dotenv` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L842).
 
 Guarantee: basic. `err` is set and the sink stays valid; the entries read before
 the failure stay recorded in it, so the caller drops what it records into.

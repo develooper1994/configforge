@@ -362,6 +362,58 @@ static void test_changes(void) {
     check(cf_edit_changes(NULL, 0) == CF_FALSE, "no edit");
 }
 
+/* Two structs written into one edit: the second is what is written. */
+static void test_changes_again(void) {
+    static cf_error err;
+    cf_builder*     b = cf_build(NULL);
+    cf_config*      c;
+    cf_edit*        e;
+    size_t          from;
+    char            q[24];
+    const char*     at;
+    cf_def          d;
+
+    err.size = sizeof err;
+    path     = "cf_edit_again.json";
+    (void)spill(path, "{\"m\": {\"a\": 1, \"old\": 5},"
+                      " \"s\": [{\"n\": 1, \"x\": 10}, {\"n\": 2, \"x\": 20}]}");
+    cf_def_init(&d, CF_TYPE_INT, "s.*.n");
+    (void)cf_builder_define(b, &d);
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path), "a file");
+    (void)cf_builder_writable(b, "user");
+    cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, err.message);
+    e = cf_edit_begin(c, "user", NULL);
+    check(cf_edit_set_int(e, "m.b", 9), "a name of the caller's own");
+
+    /* the first: a and b are 2, old is no more, the list loses its first */
+    from = cf_edit_count(e);
+    check(cf_edit_unset(e, "m") && cf_edit_set_int(e, "m.a", 2) &&
+              cf_edit_set_int(e, "m.b", 2) && cf_edit_set_int(e, "s.0.n", 2) &&
+              cf_edit_set_int(e, "s.count", 1) && cf_edit_changes(e, from),
+          "the first");
+    /* the second: a as it was in the file, no b, a new one; the list as it was */
+    from = cf_edit_count(e);
+    check(cf_edit_unset(e, "m") && cf_edit_set_int(e, "m.a", 1) &&
+              cf_edit_set_int(e, "m.c", 3) && cf_edit_set_int(e, "s.0.n", 1) &&
+              cf_edit_set_int(e, "s.1.n", 2) && cf_edit_set_int(e, "s.count", 2) &&
+              cf_edit_changes(e, from),
+          "the second");
+    (void)cf_fmt(q, sizeof q, "%zu", cf_edit_count(e));
+    check(cf_edit_count(e) == 2, q); /* m.c, and m.old unset */
+    check(cf_edit_commit(e, NULL, &err), err.message);
+    cf_config_free(c);
+    check(strstr(slurp(), "\"b\"") == NULL && strstr(slurp(), "old") == NULL &&
+              strstr(slurp(), "\"a\": 1") != NULL && strstr(slurp(), "\"c\": 3") != NULL,
+          slurp());
+    at = strstr(slurp(), "\"x\": 10"); /* what the program does not know, at its place */
+    check(at != NULL && strstr(at, "\"n\": 2") != NULL &&
+              strstr(at, "\"x\": 20") != NULL,
+          slurp());
+    (void)remove(path);
+}
+
 /* How many changes are left of one that makes the list whose length is `key` empty. */
 static size_t emptied(cf_edit* e, const char* key) {
     const size_t from = cf_edit_count(e);
@@ -443,6 +495,7 @@ int main(void) {
     test_file();
     test_refusals();
     test_changes();
+    test_changes_again();
     test_over_null();
     test_empty();
 #if CF_WITH_REAL

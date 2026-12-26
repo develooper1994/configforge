@@ -737,6 +737,12 @@ class Loading(unittest.TestCase):
                 e.put(again, under="ui")
             self.assertEqual(cf.read(opened(), Window, under="ui"), again)
 
+            with cf.edit(opened(), "user") as e:  # the last one is what is written
+                more = dataclasses.replace(again, width=1, recent=["q", "r", "s"],
+                                           labels={"l": "x", "m": "y"})
+                e.put(more, under="ui").put(again, under="ui")
+                self.assertEqual(len(e), 0)
+
             for field, value in (("labels", {"a.b": "x"}), ("recent", [None]),
                                  ("wait", datetime.timedelta(microseconds=1))):
                 bad = dataclasses.replace(again, **{field: value})

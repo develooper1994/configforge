@@ -326,7 +326,7 @@
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
-- struct cfi_as_written 107-110
+- struct cfi_as_written 112-117
 `lib/config/include/configforge/cf_emit.h`
 - #define CONFIGFORGE_CF_EMIT_H 15
 - enum cf_emit_what 27-38
@@ -1448,49 +1448,52 @@
 - struct cf_edit 26-36
 - cf_edit_begin 38-68
 - edit_refuse 71-77
-- edit_slot 80-126
-- cf_edit_set_text 128-146
-- cf_edit_set_int 148-156
-- cf_edit_set_bool 158-166
-- cf_edit_set_real 169-177
-- cf_edit_unset 180-188
-- cfi_edit_config 190-192
-- cfi_edit_refuse 194-200
-- struct edit_item 216-220
-- struct edit_part 222-226
-- struct edit_element 229-235
-- struct edit_list 238-248
-- edit_order 250-252
-- edit_from 255-269
-- edit_nullable 273-283
-- edit_same 286-327
-- edit_find 330-334
-- edit_index 337-348
-- edit_beyond 352-371
-- edit_stays 375-388
-- edit_table 392-407
-- list_key 410-414
-- list_tail 417-422
-- list_equal 425-440
-- list_mate 442-449
-- list_mates 454-488
-- list_gave 492-502
-- list_unknown 506-513
-- list_deeper 516-527
-- list_carry 530-552
-- list_members 556-595
-- list_unset 599-613
-- list_raw 617-647
-- list_none 650-667
-- list_marks 671-697
-- list_items 700-717
-- edit_list_of 720-784
-- edit_inside 787-817
-- edit_mark 820-850
-- cf_edit_changes 852-890
-- cf_edit_count 892-894
-- cf_edit_abort 896-902
-- cf_edit_commit 904-918
+- edit_slot 80-128
+- cf_edit_set_text 130-148
+- cf_edit_set_int 150-158
+- cf_edit_set_bool 160-168
+- cf_edit_set_real 171-179
+- cf_edit_unset 182-190
+- cfi_edit_config 192-194
+- cfi_edit_refuse 196-202
+- struct edit_item 218-222
+- struct edit_part 224-228
+- struct edit_element 231-237
+- struct edit_list 240-250
+- edit_order 252-254
+- edit_from 257-271
+- edit_nullable 275-285
+- edit_same 288-329
+- edit_find 332-336
+- edit_index 339-350
+- edit_beyond 354-373
+- edit_stays 377-390
+- edit_table 394-409
+- list_key 412-416
+- list_tail 419-424
+- list_equal 427-442
+- list_mate 444-451
+- list_mates 456-490
+- list_gave 494-504
+- list_unknown 508-515
+- list_deeper 518-529
+- list_carry 532-554
+- list_members 558-597
+- list_unset 601-615
+- list_raw 619-649
+- list_none 652-669
+- list_marks 673-699
+- list_items 702-719
+- edit_list_of 722-786
+- edit_inside 789-819
+- edit_mark 822-852
+- edit_part_of 856-874
+- edit_over 879-904
+- edit_before 907-920
+- cf_edit_changes 922-965
+- cf_edit_count 967-969
+- cf_edit_abort 971-977
+- cf_edit_commit 979-993
 `lib/config/src/core/errors.c`
 - cfi_entry_fail 18-24
 - cfi_entry_null 26-33
@@ -2144,15 +2147,15 @@
 - cli_is_bundle 535-548
 - cli_bundle 552-579
 - cli_key 583-611
-- cli_option 614-641
-- cf_lex_cli 643-646
-- cfi_lex_cli 648-694
-- struct argv_build 700-705
-- argv_push 707-732
-- cf_cli_expand 734-829
-- cf_lex_dotenv 840-843
-- cfi_lex_dotenv 845-925
-- cf_lex_dotenv 929-937
+- cli_option 614-643
+- cf_lex_cli 645-648
+- cfi_lex_cli 650-696
+- struct argv_build 702-707
+- argv_push 709-734
+- cf_cli_expand 736-831
+- cf_lex_dotenv 842-845
+- cfi_lex_dotenv 847-927
+- cf_lex_dotenv 931-939
 `lib/config/src/sources/env.c`
 - env_first 25-34
 - cf_env_load 36-80
