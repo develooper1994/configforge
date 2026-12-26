@@ -4905,10 +4905,11 @@
 `lib/text/src/place.c`
 - cf_text_place 16-46
 `lib/text/src/plain.c`
-- plain_bytes 15-18
-- cf_text_plain 20-41
-- cf_text_plain_ascii 43-66
-- cfi_text_markup 68-93
+- plain_bytes 16-19
+- plain_stops 23-27
+- cf_text_plain 30-62
+- cf_text_plain_ascii 64-98
+- cfi_text_markup 100-140
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -4952,26 +4953,36 @@
 - cf_regex_compile 851-857
 - cf_regex_match 859-867
 `lib/text/src/space.c`
-- cf_text_break 12-31
-- cf_text_eol 33-38
-- cf_text_blanks 40-49
-- cf_text_trim 51-60
-- cf_text_is_ecma_space 62-69
-- cf_text_comment 71-108
-- text_block_comment 111-132
-- space_words 137-162
-- cf_text_skip 165-230
+- cf_text_break 13-32
+- cf_text_eol 34-39
+- cf_text_blanks 41-50
+- cf_text_trim 52-61
+- cf_text_is_ecma_space 63-70
+- cf_text_comment 72-109
+- text_block_comment 112-133
+- space_words 138-192
+- cf_text_skip 195-260
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
 - cf_text_track_col 17-19
 `lib/text/src/utf8.c`
-- cf_text_utf8_decode 16-58
-- utf8_ascii 62-85
-- utf8_length 89-117
-- utf8_blocks 153-180
-- cf_text_utf8_valid 182-199
-- cf_text_utf8_encode 201-222
+- cf_text_utf8_decode 17-59
+- utf8_ascii 63-86
+- utf8_length 90-118
+- utf8_blocks 154-181
+- utf8_never 189-200
+- utf8_steps 205-246
+- cf_text_utf8_valid 249-272
+- cf_text_utf8_encode 274-295
+`lib/text/src/vector_internal.h`
+- vector_load 22-24
+- vector_all 26-28
+- vector_mask 31-33
+- vector_is 36-38
+- vector_from 40-42
+- vector_upto 44-46
+- vector_first 49-51
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

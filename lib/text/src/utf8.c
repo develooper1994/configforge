@@ -9,6 +9,7 @@
 
 #include "configforge/cf_port.h"
 
+#include "vector_internal.h"
 #include "word_internal.h"
 
 #include <stddef.h>
@@ -179,13 +180,85 @@ static size_t utf8_blocks(const char* p, size_t n) {
     return good;
 }
 
+#ifdef VECTOR_BYTES
+#define UTF8_STEP ((size_t)64u)
+
+/* All ones in a byte of v that no character has where it is, before is what came one
+   byte earlier: C0, C1 and what is above F4, and a second byte that makes an overlong
+   form, a surrogate or more than U+10FFFF. */
+static __m128i utf8_never(__m128i v, __m128i before) {
+    const __m128i a0    = vector_from(v, 0xA0u);
+    const __m128i b0    = vector_from(v, 0x90u);
+    const __m128i three = _mm_or_si128(_mm_andnot_si128(a0, vector_is(before, 0xE0u)),
+                                       _mm_and_si128(a0, vector_is(before, 0xEDu)));
+    const __m128i four  = _mm_or_si128(_mm_andnot_si128(b0, vector_is(before, 0xF0u)),
+                                       _mm_and_si128(b0, vector_is(before, 0xF4u)));
+    const __m128i lead  = _mm_or_si128(
+        vector_from(v, 0xF5u), vector_is(_mm_and_si128(v, vector_all(0xFEu)), 0xC0u));
+
+    return _mm_or_si128(lead, _mm_or_si128(three, four));
+}
+
+/* utf8_blocks by 64 bytes: the bytes that begin a character of two, of three and of
+   four, each a bit, moved on by one, two and three places say where the bytes that
+   continue one must be, and they must be nowhere else (D-309). */
+static size_t utf8_steps(const char* p, size_t n) {
+    size_t  i      = 0u;
+    cf_u64  into   = 0u; /* what the step before asks of this one's first bytes */
+    __m128i before = _mm_setzero_si128();
+
+    while ((n - i) >= UTF8_STEP) {
+        cf_u64   high  = 0u;
+        cf_u64   two   = 0u;
+        cf_u64   three = 0u;
+        cf_u64   four  = 0u;
+        __m128i  never = _mm_setzero_si128();
+        unsigned k;
+
+        for (k = 0u; k < UTF8_STEP; k += 16u) {
+            const __m128i v = vector_load(&p[i + k]);
+
+            never = _mm_or_si128(
+                never, utf8_never(v, _mm_or_si128(_mm_slli_si128(v, 1),
+                                                  _mm_srli_si128(before, 15))));
+            high |= (cf_u64)vector_mask(v) << k;
+            two |= (cf_u64)vector_mask(vector_from(v, 0xC0u)) << k;
+            three |= (cf_u64)vector_mask(vector_from(v, 0xE0u)) << k;
+            four |= (cf_u64)vector_mask(vector_from(v, 0xF0u)) << k;
+            before = v;
+        }
+        if (((high & ~two) != ((two << 1) | (three << 2) | (four << 3) | into)) ||
+            (vector_mask(never) != 0u)) {
+            break;
+        }
+        into = (two >> 63) | (three >> 62) | (four >> 61);
+        i += UTF8_STEP;
+        if ((high == (cf_u64)0) && (into == (cf_u64)0)) {
+            break; /* plain ASCII again */
+        }
+    }
+    if (into != (cf_u64)0) { /* back to where the character that is cut begins */
+        do {
+            --i;
+        } while (((unsigned char)p[i] & 0xC0u) == 0x80u);
+    }
+    return i;
+}
+#endif
+
 size_t cf_text_utf8_valid(const char* p, size_t n) {
     size_t i = utf8_ascii(p, n);
     size_t k = 1u;
 
     while ((i < n) && (k != 0u)) {
-        const size_t blocks = utf8_blocks(&p[i], n - i);
+        size_t blocks = 0u;
 
+#ifdef VECTOR_BYTES
+        blocks = utf8_steps(&p[i], n - i);
+#endif
+        if (blocks == 0u) {
+            blocks = utf8_blocks(&p[i], n - i);
+        }
         i += blocks;
         if (blocks == 0u) {
             k = utf8_length((const unsigned char*)&p[i], n - i);

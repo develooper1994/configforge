@@ -5,6 +5,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_port.h"
 
+#include "vector_internal.h"
 #include "word_internal.h"
 
 #include <stddef.h>
@@ -135,6 +136,35 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
 /* Past the spaces, tabs and line feeds at p, eight at a time and the lines counted:
    simdjson's classes of bytes, in a word for a vector. Up to seven are left. */
 static const char* space_words(cf_text_track* t, const char* p, const char* end) {
+#ifdef VECTOR_BYTES
+    while ((size_t)(end - p) >= VECTOR_BYTES) {
+        const __m128i v     = vector_load(p);
+        const __m128i feeds = vector_is(v, 0x0Au);
+        unsigned      lines = vector_mask(feeds);
+        unsigned      other =
+            0xFFFFu ^
+            vector_mask(_mm_or_si128(
+                feeds, _mm_or_si128(vector_is(v, 0x20u), vector_is(v, 0x09u))));
+        size_t n = VECTOR_BYTES;
+
+        if (other != 0u) {
+            n = vector_first(other);
+            lines &= (other - 1u) & ~other; /* those below its first */
+        }
+        if (lines != 0u) {
+            unsigned many = lines - ((lines >> 1) & 0x5555u);
+
+            many = (many & 0x3333u) + ((many >> 2) & 0x3333u);
+            many = (many + (many >> 4)) & 0x0F0Fu;
+            t->line += (many + (many >> 8)) & 0x1Fu;
+            t->line_start = &p[32 - __builtin_clz(lines)];
+        }
+        p += n;
+        if (n != VECTOR_BYTES) {
+            return p;
+        }
+    }
+#endif
     while ((size_t)(end - p) >= sizeof(cf_u64)) {
         const cf_u64 w = word_load(p);
         cf_u64       other;

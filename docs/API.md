@@ -8620,7 +8620,7 @@ CF_API size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_decode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L16).
+Implementation: [`cf_text_utf8_decode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L17).
 
 The code point at p, and its length, or 0 when p does not start a
 whole, valid sequence before end, and 0 when p == end. *cp is written
@@ -8633,7 +8633,7 @@ CF_API size_t cf_text_utf8_valid(const char* p, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L182).
+Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L249).
 
 The length of the longest valid prefix of p[0..n).
 
@@ -8643,7 +8643,7 @@ CF_API size_t cf_text_utf8_encode(cf_u32 cp, char out[4]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L201).
+Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L274).
 
 Writes cp into out[0..3] and returns 1 to 4; the caller has refused
 surrogates and values above 0x10FFFF.
@@ -8728,7 +8728,7 @@ CF_API size_t cf_text_break(unsigned rule, const char* p, const char* end);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_break` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L12).
+Implementation: [`cf_text_break` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L13).
 
 The length of the break at p, or 0.
 
@@ -8739,7 +8739,7 @@ CF_API const char* cf_text_blanks(unsigned set, const char* p, const char* end);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_eol` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L33), [`cf_text_blanks` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L40).
+Implementation: [`cf_text_eol` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L34), [`cf_text_blanks` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L41).
 
 The first break at or after p, or end.
 
@@ -8749,7 +8749,7 @@ CF_API size_t cf_text_trim(const char* p, size_t n, const char** out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_trim` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L51).
+Implementation: [`cf_text_trim` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L52).
 
 Trim space, TAB and CR at both ends as INI and dotenv do.
 
@@ -8788,7 +8788,7 @@ CF_API size_t cf_text_plain_ascii(const char* p, size_t n, char quote);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L20), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L43).
+Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L30), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L64).
 
 How many bytes from p a quoted string takes as they are: up to the first
 that is a control byte (below 0x20, or DEL), `quote` or a backslash, n when
@@ -8800,7 +8800,7 @@ CF_API size_t cfi_text_markup(const char* p, size_t n, char other);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L68).
+Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L100).
 
 How many bytes from p a scan of markup takes as they are: up to the first that is a
 control byte below 0x20, '&lt;', '&', `other`, or 0xEF, which begins the two characters
@@ -8812,7 +8812,7 @@ CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char**
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L165).
+Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L195).
 
 Past blanks, comments and line breaks, counting each break in t.
 On refusal, bad and pp point at the refused byte or the end of an
@@ -8824,7 +8824,7 @@ CF_API int cf_text_comment(const cf_text_syntax* sy, const char** pp, const char
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_comment` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L71).
+Implementation: [`cf_text_comment` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L72).
 
 One '#' comment at pp, to its line's end. The TOML rule consumes a
 CR before LF and checks the comment body.
@@ -8858,7 +8858,7 @@ CF_NODISCARD CF_API cf_bool cf_text_is_ecma_space(cf_u32 cp);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_is_ecma_space` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L62).
+Implementation: [`cf_text_is_ecma_space` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L63).
 
 The ECMAScript 5.1 whitespace and line terminators beyond the basic
 ASCII spaces and CR/LF, including VT, FF, U+2028 and U+2029.

@@ -50,14 +50,21 @@ Done, each with tests:
   2.9.0's reader. bench/hard.json is still of 2.8.0: take it again with bench.yml's
   numbers before choosing the next document.
 
+- **Scans by vectors** (D-309): SSE2 where the compiler's target has it. strings-plain,
+  strings-utf8, keys-prefix and whitespace of JSON 1.8 to 3.1 times as fast, XML's two
+  2.3 and 2.9 times. Open: `many-tiny` of JSON read 4% slower on a loaded machine, with 5%
+  fewer instructions: measure it again on a quiet one. The MISRA record (cppcheck 2.19,
+  CI's) is to be taken again from CI's log for `vector_internal.h` and the three scans.
+  NEON has no backend yet.
+
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
 To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
-   and lists of records) and 2.9's functions as `CF_API`. The next free decision
-   is D-308.
+   and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer)
+   is decided and not built, D-309 (vectors) is built; the next free decision is D-310.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
