@@ -269,6 +269,14 @@ typedef struct reals {
 static const cf_field real_fields[] = {CF_FIELD_REAL(reals, f, "f", 0.5, 0.0, 0.0),
                                        CF_FIELD_REAL(reals, d, "d", 0.5, 0.0, 0.0)};
 
+static float not_a_number(void) {
+    static const float zero = 0.0F;
+    const float        big  = 3.0e38F;
+    const float        inf  = big * (big + zero);
+
+    return inf - inf;
+}
+
 /* A float is written as short as it was, and under a key of the program's. */
 static void test_reals(void) {
     cf_error    err = CF_ERROR_INIT;
@@ -290,6 +298,12 @@ static void test_reals(void) {
     check(cf_edit_commit(e, NULL, &err), err.message);
     has(slurp(), "\"d\": 0.1,", "a double");
     has(slurp(), "\"f\": 0.1\n", "a float");
+    /* Not a number is neither less nor more than what is there, and still another. */
+    r.f = not_a_number();
+    e   = cf_edit_begin(c, "user", &err);
+    check(cf_fields_edit(e, "a.b", CF_FIELDS_OF(real_fields), &r, &err), err.message);
+    check(cf_edit_count(e) == 2u, "a NaN is a change, as 0.1 is");
+    cf_edit_abort(e);
     cf_config_free(c);
     (void)remove(path);
 }
@@ -297,6 +311,43 @@ static void test_reals(void) {
 
 /* cf_edit_changes by hand: what is before `from`, a table that is unset, a list in a
    list's table. */
+typedef struct loose {
+    char     names[2][8];
+    unsigned count;
+} loose;
+
+static const cf_field loose_fields[] = {
+    CF_FIELD_TEXT_WITH(loose, names[0], "names", NULL, CF_NULLABLE, NULL),
+    CF_FIELD_LIST(loose, names, count)};
+
+/* A list that there is none of, given in an edit and then given empty: the last says.
+ */
+static void test_empty_again(void) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_build(NULL);
+    cf_config*  c;
+    cf_edit*    e;
+    loose       s;
+
+    path = "cf_fields_edit_loose.json";
+    (void)cf_fields_define(b, CF_FIELDS_OF(loose_fields));
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path), "a file");
+    (void)cf_builder_writable(b, "user");
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(loose_fields), &s, &err),
+          err.message);
+    e = cf_edit_begin(c, "user", &err);
+    (void)strcpy(s.names[0], "one");
+    s.count = 1u;
+    check(cf_fields_edit(e, NULL, CF_FIELDS_OF(loose_fields), &s, &err), err.message);
+    check(cf_edit_count(e) == 2u, "an element and the length");
+    s.count = 0u;
+    check(cf_fields_edit(e, NULL, CF_FIELDS_OF(loose_fields), &s, &err), err.message);
+    check(cf_edit_count(e) == 0u, "nothing is left of the first");
+    cf_edit_abort(e);
+    cf_config_free(c);
+}
+
 /* A null in the file gives way to the table or the list that is written there. */
 static void test_over_null(void) {
     static const char* const was[] = {"{\"t\": null}", "{\"t\": {\"n\": null}}"};
@@ -498,6 +549,7 @@ int main(void) {
     test_changes();
     test_changes_again();
     test_over_null();
+    test_empty_again();
     test_empty();
 #if CF_WITH_REAL
     test_reals();

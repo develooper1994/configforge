@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -656,6 +657,12 @@ static void test_nullable_list() {
     check(bare.edit(c, e, b, err) && e.size() == 0, "is no change");
     b.n.push_back(1);
     check(bare.edit(c, e, b, err) && e.size() == 2, "and one is");
+    cf::Edit twice(c, "user");
+    b.each.resize(1);
+    check(bare.edit(c, twice, b, err) && twice.size() > 2, "two lists");
+    b.each.clear();
+    check(bare.edit(c, twice, b, err) && twice.size() == 2,
+          "a list given and then none");
 }
 
 static void test_nullable() {
@@ -872,6 +879,15 @@ static void test_written_back() {
               again.recent == w.recent && again.peers.size() == 1 &&
               again.by.count("x") == 1 && again.labels == w.labels,
           "the window as it was");
+#if CF_WITH_REAL
+    {
+        Window   odd = again;
+        cf::Edit nan(c, "user");
+
+        odd.peers[0].load = std::numeric_limits<float>::quiet_NaN();
+        check(contract.edit(c, nan, odd, err) && nan.size() != 0, "a NaN is a change");
+    }
+#endif
     again.recent.pop_back();
     again.by.clear();
     cf::Edit e(c, "user");

@@ -85,6 +85,22 @@ func TestWrittenBack(t *testing.T) {
 	}
 }
 
+// The last struct says: a list given in an edit and then given empty is none again.
+func TestWrittenTwice(t *testing.T) {
+	cfg, w := windowOpen(t, filepath.Join(t.TempDir(), "window.json"))
+	defer cfg.Close()
+	w.Peers = []peer{{"h", 0.1}}
+	e := cfg.Edit("user").SetStructUnder("ui", &w)
+	defer e.Close()
+	if e.Len() == 0 {
+		t.Fatal("no change")
+	}
+	w.Peers = nil
+	if n := e.SetStructUnder("ui", &w).Len(); n != 0 {
+		t.Fatal(n)
+	}
+}
+
 func TestEditRefusals(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "window.json")
 	cfg, w := windowOpen(t, path)
