@@ -82,6 +82,7 @@ if(CF_WITH_MSGPACK OR CF_WITH_BSON OR CF_WITH_UBJSON OR CF_WITH_SMILE OR CF_WITH
 endif()
 # What the readers of the configuration languages share.
 if(CF_WITH_PLIST
+   OR CF_WITH_XML
    OR CF_WITH_HCL
    OR CF_WITH_HOCON
    OR CF_WITH_KDL)

@@ -62,11 +62,16 @@
 #define XML_INPUT_MAX 0x7FFFFFFFu
 #define XML_NONE 0xFFFFFFFFu
 
+/* Whether the open levels are in a frame of their own. A program that keeps its keys
+   this short counts its stack, and one frame with all of it is past a kilobyte; the
+   others have the levels in the reader itself, which is faster by a twentieth. */
+#define XML_APART (CF_KEY_MAX < 128)
+
 /* What there is room for in the reader itself; past it the sink's workspace is
    asked for more. */
-#define XML_NAMES 32u
+#define XML_NAMES (XML_APART ? 16u : 32u)
 #define XML_NOTES 64u
-#define XML_TEXT 128u
+#define XML_TEXT (XML_APART ? 64u : 128u)
 
 /* A level is asked through the index when it has more names than this. */
 #define XML_FEW 8u
@@ -154,7 +159,11 @@ typedef struct xml_scan {
     cf_u32   wait_n;
     cfi_spot wait_spot;
 
+#if XML_APART
+    xml_level* level; /* CF_MAX_DEPTH + 1 of them */
+#else
     xml_level level[CF_MAX_DEPTH + 1];
+#endif
 } xml_scan;
 
 /* ================================================================== *
@@ -558,16 +567,23 @@ static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
  * The look ahead
  * ================================================================== */
 
+/* A place or a count of the document, of which each level has four. */
+#if XML_APART
+typedef cf_u32 xml_far;
+#else
+typedef size_t xml_far;
+#endif
+
 /* An element on the way: its name, its last child's, and their notes. */
 typedef struct xml_ahead {
-    const char* prev; /* the last child's name, or NULL */
-    size_t      nprev;
-    size_t      prev_note; /* the note of the run the last child is of */
-    size_t      note;      /* its own, XML_NO_NOTE without one */
-    cf_bool     member;    /* one of a run whose first has the note */
+    xml_far prev;      /* the last child's name in the document */
+    xml_far nprev;     /* 0 without one */
+    xml_far prev_note; /* the note of the run the last child is of */
+    xml_far note;      /* its own, XML_NO_NOTE without one */
+    cf_bool member;    /* one of a run whose first has the note */
 } xml_ahead;
 
-#define XML_NO_NOTE ((size_t)-1)
+#define XML_NO_NOTE 0xFFFFFFFFu
 
 /* Past the rest of a tag. Whether it has attributes and whether it is empty; NULL
    where the document ends in it. */
@@ -640,7 +656,7 @@ static const char* xml_seek(const char* p, const char* end, char c) {
 
 /* One more note, or XML_NO_NOTE when there is no room: those there are stay right,
    and what comes after them is looked at again. */
-static size_t xml_note_new(xml_scan* s, cf_bool* full) {
+static xml_far xml_note_new(xml_scan* s, cf_bool* full) {
     if (*full ||
         ((s->nnotes == s->capnotes) &&
          !cf_sink_grow(s->c.out, &s->notes, &s->capnotes, s->nnotes, s->nnotes + 1u))) {
@@ -649,13 +665,14 @@ static size_t xml_note_new(xml_scan* s, cf_bool* full) {
     }
     s->notes[s->nnotes] = '\0';
     ++s->nnotes;
-    return s->nnotes - 1u;
+    return (xml_far)(s->nnotes - 1u);
 }
 
 /* Makes the notes from the element whose name ends at p. What is wrong in the
    document ends the look, and is found when it is read. */
 static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
     xml_ahead         up[CF_MAX_DEPTH + 1];
+    const char* const base  = s->c.base;
     const char* const end   = s->c.end;
     const char*       p     = &name[n];
     size_t            d     = 0u;
@@ -666,19 +683,19 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
     s->nnotes = 0u;
     s->note   = 0u;
 
-    up[0].prev      = name;
-    up[0].nprev     = n;
+    up[0].prev      = (xml_far)(name - base);
+    up[0].nprev     = (xml_far)n;
     up[0].prev_note = xml_note_new(s, &full);
     p               = xml_tag_end(p, end, &attrs, &empty);
     if (!empty) {
         d            = 1u;
-        up[1].prev   = NULL;
+        up[1].nprev  = 0u;
         up[1].note   = 0u;
         up[1].member = CF_FALSE;
     }
     while (p != NULL) {
         cf_bool same;
-        size_t  note = XML_NO_NOTE;
+        xml_far note = XML_NO_NOTE;
 
         p = xml_seek(p, end, '<');
         if ((p == NULL) || ((size_t)(end - p) < 3u)) {
@@ -697,11 +714,11 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
             continue;
         }
         ++p;
-        n    = xml_name_length(p, end, CF_TRUE);
-        same = ((up[d].prev != NULL) && (up[d].nprev == n) &&
-                (memcmp(up[d].prev, p, n) == 0))
-                   ? CF_TRUE
-                   : CF_FALSE;
+        n = xml_name_length(p, end, CF_TRUE);
+        same =
+            ((n != 0u) && (up[d].nprev == n) && (memcmp(&base[up[d].prev], p, n) == 0))
+                ? CF_TRUE
+                : CF_FALSE;
         if (same && (up[d].prev_note != XML_NO_NOTE)) {
             s->notes[up[d].prev_note] = '\1';
         }
@@ -718,8 +735,8 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
         if (attrs && !same) {
             note = xml_note_new(s, &full);
         }
-        up[d].prev  = name;
-        up[d].nprev = n;
+        up[d].prev  = (xml_far)(name - base);
+        up[d].nprev = (xml_far)n;
         if (!same) {
             up[d].prev_note = note;
         }
@@ -728,7 +745,7 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
                 break;
             }
             ++d;
-            up[d].prev   = NULL;
+            up[d].nprev  = 0u;
             up[d].note   = note;
             up[d].member = same;
         }
@@ -2084,12 +2101,20 @@ static cf_bool xml_read(xml_scan* s) {
                                  "a document without an element");
 }
 
+#if XML_APART
+static CF_NOINLINE cf_bool xml_decode_in(const cf_blob* in, const cf_doc_sink* out,
+                                         xml_level* level, cf_error* err) {
+#else
 static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+#endif
     xml_scan s;
     xml_name names[XML_NAMES];
     char     notes[XML_NOTES];
     char     text[XML_TEXT];
 
+#if XML_APART
+    s.level = level;
+#endif
     s.depth     = 0u;
     s.opened    = 0u;
     s.names     = names;
@@ -2120,6 +2145,14 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     s.at.col    = 1u;
     return (xml_start(&s, in, out, err) && xml_read(&s)) ? CF_TRUE : CF_FALSE;
 }
+
+#if XML_APART
+static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    xml_level level[CF_MAX_DEPTH + 1];
+
+    return xml_decode_in(in, out, level, err);
+}
+#endif
 
 #if CF_WITH_EMIT
 

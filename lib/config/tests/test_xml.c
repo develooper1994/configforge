@@ -168,7 +168,8 @@ static void test_marks(void) {
 
         if (!cf_has_feature(formats[i]) ||
             !cf_emit(c, formats[i], CF_EMIT_ALL, 0, out, sizeof out, &err)) {
-            check(strcmp(formats[i], "ini") == 0 || !cf_has_feature(formats[i]),
+            check(strcmp(formats[i], "ini") == 0 || !cf_has_feature("emit") ||
+                      !cf_has_feature(formats[i]),
                   formats[i]);
             continue;
         }
