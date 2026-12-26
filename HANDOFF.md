@@ -6,11 +6,10 @@ that finishes its last step (docs/Plan.md, "The loop").
 
 ## 1. 2.9.0
 
-`dev` is at `8f9aa1e5`, whose full CI is green (run 51865870429, second attempt). PR 369
-(`claude/bold-bell-vnym56` to `dev`) has what the second review of PR 368 found, and is
-merged into this branch already.
+`dev` is at `c5fb5fa5`, with PR 370 (the third review of PR 368) merged; this branch has the
+same fixes. Its full CI is run 51903829246, queued on 2026-12-26 05:36 UTC.
 
-1. PR 369 green: merge it to `dev`; then the full CI on `dev`, for the code changed.
+1. That run green, and no comment on PR 368 unanswered.
 2. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
 3. The merge deletes `dev`: push it again from main's commit.
 4. Tag main's commit v2.9.0 (below), note in issue 151.
@@ -50,6 +49,9 @@ Done, each with tests:
   2.9.0's reader. bench/hard.json is still of 2.8.0: take it again with bench.yml's
   numbers before choosing the next document.
 
+- **Escapes** of JSON, TOML and YAML by one reader (`escapes_internal.h`, D-307), and long
+  strings decoded once: `strings-escape` ahead of every rival with GCC in all three.
+
 - **Scans by vectors** (D-309): SSE2 or NEON where the compiler's target has it, MSVC too (not compiled here: CI). strings-plain,
   strings-utf8, keys-prefix and whitespace of JSON 1.8 to 3.1 times as fast, XML's two
   2.3 and 2.9 times. Open: `many-tiny` of JSON read 2% slower on a loaded machine, with 5%
@@ -64,7 +66,10 @@ To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
    and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer):
-   the writer is built, the reader's part (prefixes, DOCTYPE, `#text`) is not; D-309 (vectors) is built; the next free decision is D-310.
+   the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built. Open, a design
+   choice for the maintainer: a configuration key has neither ':' nor '#', so `cf_config` refuses a
+   file with a prefix or `#text` ("not a valid key"), and only the codec reads it; and the writer
+   refuses prefixes but `xml:`. D-309 (vectors) is built; the next free decision is D-310.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
@@ -75,7 +80,7 @@ To do, in this order:
    see the XML reader. fuzz_xmldiff against the pinned libxml2: 1.76 million inputs, no
    difference without a reason. Not made: EVA, MSVC, and CI.
 4. Then speed where a rival is ahead. XML beside pugixml, which checks less. JSON beside
-   simdjson: `whitespace`, `strings-utf8`, `strings-escape`, `records`; beside yyjson,
+   simdjson: `whitespace`, `strings-utf8`, `records`; beside yyjson,
    `nest-deep` and `table-wide`. Writing real numbers (Dragonbox or xjb tables). Keep a
    change only with 5% in its cell with both compilers and nothing else 1% worse.
    To decide with the maintainer, who raised it: a reader that checks less, asked for by
