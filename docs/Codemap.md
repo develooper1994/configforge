@@ -4907,9 +4907,10 @@
 `lib/text/src/plain.c`
 - plain_bytes 16-19
 - plain_stops 23-27
-- cf_text_plain 30-62
-- cf_text_plain_ascii 64-98
-- cfi_text_markup 100-140
+- cf_text_plain 30-69
+- cf_text_plain_ascii 71-113
+- markup_stops 117-123
+- cfi_text_markup 126-169
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35

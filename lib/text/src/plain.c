@@ -41,6 +41,13 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
         }
         i += VECTOR_BYTES;
     }
+    if (i != 0u) { /* the last sixteen again, without what was seen */
+        const size_t   from = n - VECTOR_BYTES;
+        const __m128i  v    = vector_load(&p[from]);
+        const unsigned stop = vector_mask(plain_stops(v, quote)) >> (i - from);
+
+        return (stop != 0u) ? (i + vector_first(stop)) : n;
+    }
 #endif
     while ((n - i) >= WORD_BYTES) {
         const cf_u64 stop = ~plain_bytes(word_load(&p[i]), quotes) & WORD_TOP;
@@ -75,6 +82,14 @@ size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
         }
         i += VECTOR_BYTES;
     }
+    if (i != 0u) { /* the last sixteen again, without what was seen */
+        const size_t   from = n - VECTOR_BYTES;
+        const __m128i  v    = vector_load(&p[from]);
+        const unsigned stop =
+            vector_mask(_mm_or_si128(plain_stops(v, quote), v)) >> (i - from);
+
+        return (stop != 0u) ? (i + vector_first(stop)) : n;
+    }
 #endif
     while ((n - i) >= WORD_BYTES) {
         const cf_u64 w = word_load(&p[i]);
@@ -97,6 +112,17 @@ size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
     return i;
 }
 
+#ifdef VECTOR_BYTES
+/* All ones in each byte that XML's text does not take as it is. */
+static __m128i markup_stops(__m128i v, char other) {
+    return _mm_or_si128(
+        _mm_or_si128(
+            _mm_or_si128(vector_is(v, (unsigned char)other), vector_is(v, 0x3Cu)),
+            _mm_or_si128(vector_is(v, 0x26u), vector_is(v, 0xEFu))),
+        vector_upto(v, 0x1Fu));
+}
+#endif
+
 size_t cfi_text_markup(const char* p, size_t n, char other) {
     const cf_u64 last = WORD_ALL((unsigned char)other);
     size_t       i    = 0u;
@@ -104,16 +130,19 @@ size_t cfi_text_markup(const char* p, size_t n, char other) {
 #ifdef VECTOR_BYTES
     while ((n - i) >= VECTOR_BYTES) {
         const __m128i  v    = vector_load(&p[i]);
-        const unsigned stop = vector_mask(_mm_or_si128(
-            _mm_or_si128(
-                _mm_or_si128(vector_is(v, (unsigned char)other), vector_is(v, 0x3Cu)),
-                _mm_or_si128(vector_is(v, 0x26u), vector_is(v, 0xEFu))),
-            vector_upto(v, 0x1Fu)));
+        const unsigned stop = vector_mask(markup_stops(v, other));
 
         if (stop != 0u) {
             return i + vector_first(stop);
         }
         i += VECTOR_BYTES;
+    }
+    if (i != 0u) { /* the last sixteen again, without what was seen */
+        const size_t   from = n - VECTOR_BYTES;
+        const __m128i  v    = vector_load(&p[from]);
+        const unsigned stop = vector_mask(markup_stops(v, other)) >> (i - from);
+
+        return (stop != 0u) ? (i + vector_first(stop)) : n;
     }
 #endif
     while ((n - i) >= WORD_BYTES) {

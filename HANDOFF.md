@@ -52,7 +52,7 @@ Done, each with tests:
 
 - **Scans by vectors** (D-309): SSE2 where the compiler's target has it. strings-plain,
   strings-utf8, keys-prefix and whitespace of JSON 1.8 to 3.1 times as fast, XML's two
-  2.3 and 2.9 times. Open: `many-tiny` of JSON read 4% slower on a loaded machine, with 5%
+  2.3 and 2.9 times. Open: `many-tiny` of JSON read 2% slower on a loaded machine, with 5%
   fewer instructions: measure it again on a quiet one. The MISRA record (cppcheck 2.19,
   CI's) is to be taken again from CI's log for `vector_internal.h` and the three scans.
   NEON has no backend yet.
