@@ -2882,8 +2882,120 @@ CF_INLINE cf_bool toml_next_line(toml_scan* s) {
     return CF_TRUE;
 }
 
+/* After a line that toml_pairs does not take come others like it, most often: so many
+   are read by toml_keyval before it is asked again. A header begins anew. */
+#define TOML_WAIT 7u
+
+/* Whether toml_pairs may read: the text is all there, the definitions are kept, and the
+   sink takes a name where it lies and asks for no positions. */
+static cf_bool toml_pairs_may(const toml_scan* s) {
+    return (!cfi_streamed(s->t.w) && (s->track != CF_FALSE) && (s->plan == CF_FALSE) &&
+            ((s->numbers & CF_SINK_TEXT_LENT) != 0u) && (s->position == NULL))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The value at the cursor that ends its line or has what may follow it: a number that
+   toml_short_number takes, a string with no escape, true or false. CF_FALSE, and the
+   cursor where it was, for any other. */
+CF_IN_PLACE cf_bool toml_short_value(toml_scan* s, cf_value* v) {
+    const char* const p    = s->t.p;
+    const size_t      left = (size_t)(s->t.end - p);
+    size_t            n    = 0u;
+
+    if ((*p == '"') || (*p == '\'')) {
+        n = cf_text_plain_ascii(&p[1], left - 1u, *p);
+        if ((n == 0u) || (left <= (n + 1u)) || (p[n + 1u] != *p)) {
+            return CF_FALSE;
+        }
+        v->type  = CF_TYPE_TEXT;
+        v->u.t.p = &p[1];
+        v->u.t.n = n;
+        s->t.p   = &p[n + 2u];
+        return CF_TRUE;
+    }
+    if (cf_is_digit((unsigned char)*p) || (*p == '-')) {
+        return toml_short_number(s, v, &n);
+    }
+    if ((left > 4u) && (memcmp(p, "true\n", 5u) == 0)) {
+        cf_value_bool(v, CF_TRUE);
+        s->t.p = &p[4];
+        return CF_TRUE;
+    }
+    if ((left > 5u) && (memcmp(p, "false\n", 6u) == 0)) {
+        cf_value_bool(v, CF_FALSE);
+        s->t.p = &p[5];
+        return CF_TRUE;
+    }
+    return CF_FALSE;
+}
+
+/* The lines from the cursor on that are a bare key and a simple value, each as
+   toml_keyval reads and gives it. The cursor is left at the first line of another kind,
+   and *there says so, or behind a value with something else than the next line. */
+static CF_NOINLINE cf_bool toml_pairs(toml_scan* s, cf_bool* there) {
+    const cf_doc_sink* const out = s->out;
+    const cf_bool            own =
+        ((out->size >= (offsetof(cf_doc_sink, number) + sizeof out->number)) &&
+         (out->number != NULL))
+            ? CF_TRUE
+            : CF_FALSE;
+    cf_value v;
+    cf_loc   at;
+
+    s->long_number = CF_FALSE;
+    cf_value_null(&v);
+    do {
+        const char* const name = s->t.p;
+        const char*       p    = name;
+        const char*       start;
+        size_t            n;
+        cf_bool           ok;
+
+        *there = CF_TRUE;
+        while ((p < s->t.end) && toml_bare((unsigned char)*p)) {
+            ++p;
+        }
+        n = (size_t)(p - name);
+        if ((n == 0u) || ((s->t.end - p) < 4) || (n >= s->klimit) ||
+            ((s->nused + n) > ((size_t)CF_KEY_MAX - 2u))) {
+            return CF_TRUE;
+        }
+        p += (*p == ' ') ? 1 : 0;
+        if (*p != '=') {
+            return CF_TRUE;
+        }
+        ++p;
+        p += (*p == ' ') ? 1 : 0;
+        start  = p;
+        s->t.p = p;
+        if (!toml_short_value(s, &v) || (toml_key_find(s, name, n) != 0u)) {
+            s->t.p = name;
+            return CF_TRUE;
+        }
+        if (toml_key_add(s, name, n, TOML_VALUE) == 0u) {
+            return CF_FALSE;
+        }
+        toml_loc(s, start, &at);
+        if ((own != CF_FALSE) &&
+            ((v.type == CF_TYPE_INT) || (v.type == CF_TYPE_REAL))) {
+            ok = out->number(out->ctx, name, n, &v, start, (size_t)(s->t.p - start),
+                             &at);
+        } else {
+            ok = out->scalar(out->ctx, name, n, &v, CF_FALSE, &at);
+        }
+        if (!ok) {
+            return toml_fail(s, start, CF_REASON_KEY, "not a valid key");
+        }
+        *there = toml_next_line(s);
+    } while (*there != CF_FALSE);
+    return CF_TRUE;
+}
+
 /* Read up to the next header, or to EOF when headers are included. */
 static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
+    const cf_bool pairs = toml_pairs_may(s);
+    unsigned      wait  = 0u; /* the lines before toml_pairs is asked again */
     cf_bool there = CF_FALSE; /* the cursor is on the first byte of a line's text */
 
     for (;;) {
@@ -2901,11 +3013,20 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
             if (!toml_header(s)) {
                 return CF_FALSE;
             }
+            wait = 0u;
         } else {
-            if (!toml_keyval(s)) {
+            const char* const was = s->t.p;
+
+            if ((pairs != CF_FALSE) && (wait == 0u) && !toml_pairs(s, &there)) {
                 return CF_FALSE;
             }
-            there = toml_next_line(s);
+            if (s->t.p == was) {
+                wait = (wait == 0u) ? TOML_WAIT : (wait - 1u);
+                if (!toml_keyval(s)) {
+                    return CF_FALSE;
+                }
+                there = toml_next_line(s);
+            }
             if ((there == CF_FALSE) && !toml_end_of_line(s)) {
                 return CF_FALSE;
             }
