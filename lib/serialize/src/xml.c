@@ -15,15 +15,21 @@
  *   attributes and children   one namespace: an attribute and a child
  *                             element of one name are an error
  *   text                      an element holding only text is a value,
- *                             its surrounding whitespace trimmed; text
- *                             beside child elements or attributes is
- *                             mixed content, refused
+ *                             its surrounding whitespace trimmed; beside
+ *                             attributes it is the key "#text" of the
+ *                             element's table, after them; beside child
+ *                             elements it is mixed content, refused
  *   types                     none: every value is text, typed by its
  *                             definition, as an INI value is (D-24)
- *   DOCTYPE                   refused: entities and external references
- *                             are how XML configuration gets attacked,
- *                             and configuration needs neither
- *   namespaces                refused: a key has no room for a prefix
+ *   names with a prefix       the key as written, "xsi:schemaLocation"; the
+ *                             prefix is one an open element declares, and
+ *                             "xmlns:xsi" is an attribute like another. Names
+ *                             are compared, not namespaces (D-308)
+ *   DOCTYPE                   one that names the root, and may name a DTD,
+ *                             is passed over and nothing is opened; one with
+ *                             an internal subset is refused: entities and
+ *                             external references are how XML configuration
+ *                             gets attacked
  *
  * All else is XML 1.0, fifth edition: what is not well-formed is refused.
  *
