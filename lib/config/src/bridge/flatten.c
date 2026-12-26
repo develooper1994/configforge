@@ -1847,8 +1847,8 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     }
     if (!(is_array ? out->begin_array(out->ctx, name, nlen)
                    : out->begin_table(out->ctx, name, nlen))) {
-        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "sink refused '%S'",
-                            e->key + plen, n);
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "sink refused '%S'", e->key,
+                            plen + n);
     }
     /* An array was asked about as a whole, so what is in it is not
        filtered again. */
@@ -1861,9 +1861,10 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                    : emit_table(ks, out, i, j, plen + n + 1, depth + 1, f, err))) {
         return CF_FALSE;
     }
+    /* XML's writer refuses an array of one element here (D-308). */
     if (!out->end(out->ctx)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                            "sink refused the end of '%S'", e->key + plen, n);
+                            "sink refused the end of '%S'", e->key, plen + n);
     }
     return CF_TRUE;
 }

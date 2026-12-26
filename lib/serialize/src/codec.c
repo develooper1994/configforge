@@ -470,7 +470,9 @@ static const cf_format_info cf_formats[] = {
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL | CF_REFUSES_NULL,
      READS_STREAM, (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
     /* XML: the leaf is an element too, so one table fewer than the others */
-    {"xml", ".xml", "CF_WITH_XML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1u},
+    {"xml", ".xml", "CF_WITH_XML",
+     CF_HOLDS_ARRAYS | CF_HOLDS_TABLE_ARRAYS | CF_HOLDS_ANY_NAME | CF_HOLDS_LINE_BREAK,
+     READS_WHOLE, NO_LIMIT, DEPTH_MAX - 1u},
     {"yaml", ".yaml;.yml", "CF_WITH_YAML",
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
