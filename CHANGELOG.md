@@ -14,6 +14,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML is read by the library itself, 1.2 to 4 times as fast as expat; `CF_WITH_XML` is on by default and needs no other library (D-306)
 - A sink without `reserve_work` gets no XML document whose open elements have more than 32 names (D-306)
 - JSON is read faster: numbers, escapes, white space and text past ASCII (D-307)
+- TOML with deep `[headers]` is read more than twice as fast (D-307)
 - A list of records with a contract loads in about half the time and with two fifths less memory (D-307)
 
 ## 2.9.0 — 2026-12-26

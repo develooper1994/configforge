@@ -165,7 +165,8 @@ typedef struct toml_scan {
     size_t     npool;
     size_t     cpool;
     cf_u32     body;
-    cf_u32     seed; /* what every hash of a name starts from */
+    cf_u32     path[TOML_MAX_DEPTH]; /* the nodes that the last header went through */
+    cf_u32     seed;                 /* what every hash of a name starts from */
 
     /* The plan (toml_plan), on the first of two readings: the sections,
        a header and the lines after it, in the document's order, and the
@@ -304,7 +305,9 @@ static cf_bool toml_fail(toml_scan* s, const char* at, int reason, const char* w
 }
 
 static void toml_blank(toml_scan* s) {
-    s->t.p = cf_text_blanks(CF_BLANK_TOML, s->t.p, s->t.end);
+    if ((s->t.p < s->t.end) && ((unsigned char)*s->t.p <= (unsigned char)' ')) {
+        s->t.p = cf_text_blanks(CF_BLANK_TOML, s->t.p, s->t.end);
+    }
 }
 
 /* The same where no pointer into the text is kept: a stream is read on. */
@@ -668,6 +671,33 @@ static cf_bool toml_key_grow(toml_scan* s, toml_dkey* k, size_t used) {
     return CF_TRUE;
 }
 
+/* A bare segment that fits as it is, copied and its length told; 0 for any other, which
+   is left where it stands for toml_key_segment, whose words say what is wrong. */
+static size_t toml_key_bare(toml_scan* s, const toml_dkey* k, size_t used) {
+    const char* const p    = s->t.p;
+    char* const       dst  = &k->buf[used];
+    const size_t      left = (size_t)(s->t.end - p);
+    size_t            most = k->cap - used;
+    size_t            n    = 0;
+
+    if ((s->klimit - used) < most) {
+        most = s->klimit - used;
+    }
+    if (left < most) {
+        most = left;
+    }
+    while ((n < most) && toml_bare((unsigned char)p[n])) {
+        dst[n] = p[n];
+        ++n;
+    }
+    if ((n == most) || ((unsigned char)p[n] >= 0x80u)) {
+        return 0;
+    }
+    dst[n] = '\0';
+    s->t.p += n;
+    return n;
+}
+
 /* A dotted key into segments. Only relative keys count the open path. */
 static cf_bool toml_key(toml_scan* s, toml_dkey* k, size_t prefix) {
     size_t  used = 0;
@@ -684,13 +714,16 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k, size_t prefix) {
             return toml_fail(s, s->t.p, CF_REASON_TOO_LONG,
                              "the key has too many parts");
         }
-        if ((s->klimit > ((size_t)CF_KEY_MAX - 1u)) && !toml_key_grow(s, k, used)) {
-            return CF_FALSE;
+        n = ((used < k->cap) && (used < s->klimit)) ? toml_key_bare(s, k, used) : 0u;
+        if (n == 0u) {
+            if ((s->klimit > ((size_t)CF_KEY_MAX - 1u)) && !toml_key_grow(s, k, used)) {
+                return CF_FALSE;
+            }
+            if ((used + 2u) > k->cap) {
+                return toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the key is too long");
+            }
+            n = toml_key_segment(s, k->buf + used, k->cap - used);
         }
-        if ((used + 2u) > k->cap) {
-            return toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the key is too long");
-        }
-        n = toml_key_segment(s, k->buf + used, k->cap - used);
         if (n == (size_t)-1) {
             return CF_FALSE;
         }
@@ -783,6 +816,20 @@ static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const cha
         i = x->chain;
     }
     return 0;
+}
+
+/* The same for segment `i` of a header, which most often is the last header's too: that
+   node is tried first, and is the one when its parent and its name are. */
+static cf_u32 toml_step(toml_scan* s, cf_u32 parent, const toml_dkey* k, int i) {
+    const char* const      p = TOML_SEG(k, i);
+    const size_t           n = k->len[i];
+    const toml_node* const x = &s->nodes[s->path[i]];
+
+    if ((s->path[i] == 0u) || (x->parent != parent) || (x->elem != 0u) ||
+        ((size_t)x->len != n) || (memcmp(s->pool + x->name, p, n) != 0)) {
+        s->path[i] = toml_find(s, parent, 0, p, n, 0);
+    }
+    return s->path[i];
 }
 
 /* Room for one more node: a block twice the size, the nodes copied, and
@@ -887,6 +934,7 @@ static cf_bool toml_track_init(toml_scan* s) {
     s->buckets = NULL;
     s->pool    = NULL;
     s->seed    = (cf_u32)cf_text_seed(s);
+    (void)memset(s->path, 0, sizeof s->path);
     if (!cfi_doc_sink_has_work(o)) {
         return CF_TRUE;
     }
@@ -975,12 +1023,13 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
     *existed = CF_FALSE;
     *through = -1;
     for (i = 0; (i + 1) < k->n; ++i) {
-        c = toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
+        c = toml_step(s, node, k, i);
         if (c == 0u) {
             c = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_IMPLICIT);
             if (c == 0u) {
                 return CF_FALSE;
             }
+            s->path[i] = c;
         } else {
             switch ((toml_def)s->nodes[c].kind) {
             case TOML_IMPLICIT:
@@ -1005,7 +1054,7 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
         }
         node = c;
     }
-    c = toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
+    c = toml_step(s, node, k, i);
     if (is_array != CF_FALSE) {
         if (c == 0u) {
             c = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_TABLES);
@@ -1029,6 +1078,7 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
         if (node == 0u) {
             return CF_FALSE;
         }
+        s->path[i] = node;
     } else if (s->nodes[c].kind == (cf_u8)TOML_IMPLICIT) {
         s->nodes[c].kind = (cf_u8)TOML_HEADER;
         node             = c;
@@ -1938,7 +1988,20 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
  * on for want of workspace is read once more in its own order.
  * ------------------------------------------------------------------ */
 
-/* Whether the document may have an array of tables: a [[ anywhere. */
+/* Whether nothing but blanks is before `at` on its line, which begins behind a line's
+   end, the document's start or its mark (a byte past ASCII, which no value ends with
+   but in a comment or a text). */
+static cf_bool toml_line_first(const char* p, const char* at) {
+    while ((at != p) && ((at[-1] == ' ') || (at[-1] == '\t'))) {
+        --at;
+    }
+    return ((at == p) || (at[-1] == '\n') || ((unsigned char)at[-1] >= 0x80u))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Whether the document may have an array of tables: a [[ that is first on its line. One
+   behind a key is an array in an array. */
 cf_bool cfi_toml_has_tables(const char* p, size_t n) {
     const char* const end   = p + n;
     const char*       q     = p;
@@ -1951,7 +2014,7 @@ cf_bool cfi_toml_has_tables(const char* p, size_t n) {
             q = end;
         } else {
             ++q;
-            found = (*q == '[') ? CF_TRUE : CF_FALSE;
+            found = (*q == '[') ? toml_line_first(p, &q[-1]) : CF_FALSE;
         }
     }
     return found;
@@ -2139,6 +2202,7 @@ static void toml_track_reset(toml_scan* s) {
     s->nnodes        = 1;
     s->npool         = 0;
     s->body          = 0;
+    (void)memset(s->path, 0, sizeof s->path);
 }
 
 /* ------------------------------------------------------------------ *

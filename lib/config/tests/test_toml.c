@@ -969,6 +969,46 @@ static void test_table_scan_boundaries(void) {
 
 #endif /* CF_WITH_TOML */
 
+/* A header tries the nodes that the last one went through, and an array of tables is
+   looked for at the beginning of a line alone. */
+static void test_header_paths(void) {
+    static const struct {
+        const char* text;
+        const char* key; /* NULL: refused */
+        const char* want;
+    } c[] = {
+        /* The document has a mark, or its header is indented: still read in order. */
+        {"\xEF\xBB\xBF[[a]]\nx = 1\n[b]\n[[a]]\nx = 2\n", "a.1.x", "2"},
+        {"\t [[a]]\nx = 1\n[b]\r\n \t[[a]]\nx = 2\n", "a.1.x", "2"},
+        /* The same names under another parent, and under another element. */
+        {"[a.b.c]\nx = 1\n[d.b.c]\nx = 2\n[a.b.e]\nx = 3\n", "d.b.c.x", "2"},
+        {"[[a]]\n[a.b.c]\nx = 1\n[[a]]\n[a.b.c]\nx = 2\n", "a.1.b.c.x", "2"},
+        {"[[a]]\n[a.b]\nx = 1\n[c]\n[[a]]\n[a.b]\nx = 2\n", "a.0.b.x", "1"},
+        {"[a.bc]\nx = 1\n[a.b]\nx = 2\n[a.\"b\"c]\n", NULL, NULL},
+        {"[a.b]\nx = 1\n[a.'b']\n", NULL, NULL},
+        {"[a.b]\nx = [[1]]\n[a.b.x]\n", NULL, NULL}};
+    size_t i;
+
+    for (i = 0; i < sizeof c / sizeof c[0]; ++i) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  cfg;
+
+        cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+        (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, c[i].text,
+                                  strlen(c[i].text), "toml", 0u);
+        cfg = cf_builder_create(b, &err);
+        if (c[i].key == NULL) {
+            check(cfg == NULL, c[i].text);
+        } else {
+            check_text((cfg != NULL) ? cf_get_text(cfg, c[i].key, "(none)")
+                                     : err.message,
+                       c[i].want, c[i].text);
+        }
+        cf_config_free(cfg);
+    }
+}
+
 int main(void) {
 #if CF_WITH_TOML
     test_reads();
@@ -993,6 +1033,7 @@ int main(void) {
     test_reopened_source_order();
     test_table_scan_boundaries();
     test_many_keys();
+    test_header_paths();
     test_seeded();
 #if CF_WITH_EMIT
     test_round_trip();
