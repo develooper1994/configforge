@@ -193,10 +193,12 @@ const cf_config* cfi_edit_config(const cf_edit* e) {
     return e->base;
 }
 
-cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err) {
+cf_bool cfi_edit_refuse(cf_edit* e, cf_error* err) {
     if (!e->failed) {
         cf_error_copy(&e->first, err);
         e->failed = CF_TRUE;
+    } else {
+        cf_error_copy(err, &e->first);
     }
     return CF_FALSE;
 }
@@ -503,6 +505,16 @@ static const cf_candidate* list_gave(const edit_list* l, const char* key) {
     return (l->from != NULL) ? k : NULL;
 }
 
+/* list_gave() where it is also what the key's value is of: over another source's value
+   it says something else. */
+static const cf_candidate* list_won(const edit_list* l, const char* key) {
+    const cf_entry* const e =
+        cf_ks_find(cfi_config_keys(l->p->e->base), key, strlen(key));
+    const cf_candidate* const k = list_gave(l, key);
+
+    return ((e != NULL) && (e->selected == k)) ? k : NULL;
+}
+
 /* Whether the key, `tail` behind the number of an element, is a member that no item
    says anything of: `now` is an element with the members that are said. */
 static cf_bool list_unknown(const edit_list* l, size_t now, const char* tail) {
@@ -628,12 +640,12 @@ static cf_bool list_raw(const edit_list* l, size_t now, edit_item* item) {
     if ((l->is[now].mate != 0u) &&
         list_key(l, l->is[now].mate - 1u, list_tail(l, item->it.key, &index), key) &&
         edit_same(e->base, &item->it, key)) {
-        k = list_gave(l, key);
+        k = list_won(l, key);
     }
     (void)cf_fmt(key, sizeof key, "%S", l->root, l->rootlen - 1u);
     (void)cf_iter_keys(&it, e->base, key);
     while ((k == NULL) && (cf_iter_next(&it) != CF_FALSE)) {
-        const cf_candidate* const has = list_gave(l, it.key);
+        const cf_candidate* const has = list_won(l, it.key);
 
         if ((has != NULL) && (has->written != NULL) &&
             (cf_defset_find(ds, it.key, it.keylen) == d) &&

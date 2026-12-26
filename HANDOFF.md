@@ -7,7 +7,7 @@ that finishes its last step (docs/Plan.md, "The loop").
 ## 1. 2.9.0
 
 `dev` is at `f760e9d6` (PR 371). PR 372 has what the third review of PR 368 found; this
-branch has the same fixes. Its full CI is run 51920458114.
+branch has the same fixes. Its full CI was started again for `3e3be685`: the newest `ci full` run of its branch.
 
 1. That run green and no comment unanswered: merge PR 372 to `dev`, then PR 368 to `main`.
 2. If the merge deletes `dev`, push it again from main's commit.

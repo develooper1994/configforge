@@ -83,10 +83,12 @@ static cf_bool backwards(const char* text, size_t n, char* out, size_t cap,
 
 static unsigned    low_ext  = CF_EXT_REF; /* what the file below the user's may have */
 static const char* low_name = "cf_fields_save.low.json"; /* as the program has it */
+static cf_bool     over     = CF_FALSE; /* whether a source above both has s.0 */
 
 static cf_config* load(settings* s, const char* low) {
-    cf_error               err = CF_ERROR_INIT;
-    cf_builder*            b   = cf_build(NULL);
+    static const cf_pair   above[] = {{"s.0", "new"}};
+    cf_error               err     = CF_ERROR_INIT;
+    cf_builder*            b       = cf_build(NULL);
     cf_config*             c;
     cf_file_source_options o;
 
@@ -102,6 +104,9 @@ static cf_config* load(settings* s, const char* low) {
     }
     check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, user_file), "a file");
     (void)cf_builder_writable(b, "user");
+    if (over != CF_FALSE) {
+        (void)cf_builder_memory(b, "over", CF_RANK_ENV, above, 1u);
+    }
     c = cf_builder_create(b, &err);
     check(c != NULL && cf_fields_read(c, CF_FIELDS_OF(fields), s, &err), err.message);
     return c;
@@ -230,6 +235,7 @@ static void one(const char* low, const char* before, act what, const char* after
     static settings s;
     static settings again;
     cf_error        err = CF_ERROR_INIT;
+    cf_error        why = CF_ERROR_INIT;
     cf_config*      c;
     cf_edit*        e;
     cf_bool         ok;
@@ -238,7 +244,7 @@ static void one(const char* low, const char* before, act what, const char* after
     c = load(&s, low);
     apply(&s, what);
     e  = cf_edit_begin(c, "user", &err);
-    ok = cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, NULL);
+    ok = cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, &why);
     if (what == NOTHING) {
         check(ok && (cf_edit_count(e) == 0u), "nothing changed is no change");
     }
@@ -247,6 +253,8 @@ static void one(const char* low, const char* before, act what, const char* after
     if (after[0] == '\0') {
         check(!ok, "refused");
         has(err.message, "does not know", err.message);
+        check(why.code == err.code, "the edit is refused with the same error");
+        check_text(why.message, err.message, "and the same words");
         check_text(slurp(), before, "and the file is as it was");
         return;
     }
@@ -321,6 +329,12 @@ static void test_written(void) {
     one(NULL, s, SECRET_0, "{\"s\":[\"${dec::owt}\"]}");
     one("{\"s\":[\"${dec::terces}\"]}", "{}", SECRET,
         "{\"s\":[\"${dec::terces}\",\"n\"]}");
+    /* The value of a source above is not what the list's own source wrote there. */
+    over = CF_TRUE;
+    one("{\"s\":[\"${dec::dlo}\"]}", "{}", SECRET, "{\"s\":[\"new\",\"n\"]}");
+    one("{\"s\":[\"${dec::dlo}\",\"${dec::wen}\"]}", "{}", SECRET,
+        "{\"s\":[\"${dec::wen}\",\"${dec::wen}\",\"n\"]}");
+    over = CF_FALSE;
     one(NULL, p, PATH, "{\"p\":[\"a\",\"b\",\"/abs\"]}");
     one(NULL, p, PATH_0, "{\"p\":[\"b\"]}");
     one(NULL, "{\"o\":\"o\",\"w\":[{\"k\":\"a\",\"t\":[\"x\",\"${o}y\"]}]}", TAG_0,

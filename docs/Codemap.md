@@ -1460,45 +1460,46 @@
 - cf_edit_set_real 171-179
 - cf_edit_unset 182-190
 - cfi_edit_config 192-194
-- cfi_edit_refuse 196-202
-- struct edit_item 218-222
-- struct edit_part 224-228
-- struct edit_element 231-237
-- struct edit_list 240-250
-- edit_order 252-254
-- edit_from 257-271
-- edit_nullable 275-285
-- edit_same 288-329
-- edit_find 332-336
-- edit_index 339-350
-- edit_beyond 354-373
-- edit_stays 377-390
-- edit_table 394-409
-- list_key 412-416
-- list_tail 419-424
-- list_equal 427-442
-- list_mate 444-451
-- list_mates 456-490
-- list_gave 494-504
-- list_unknown 508-515
-- list_deeper 518-529
-- list_carry 532-554
-- list_members 558-597
-- list_unset 601-615
-- list_raw 619-649
-- list_none 652-669
-- list_marks 673-699
-- list_items 702-719
-- edit_list_of 722-786
-- edit_inside 789-819
-- edit_mark 822-852
-- edit_part_of 856-874
-- edit_over 879-904
-- edit_before 907-920
-- cf_edit_changes 922-966
-- cf_edit_count 968-970
-- cf_edit_abort 972-978
-- cf_edit_commit 980-994
+- cfi_edit_refuse 196-204
+- struct edit_item 220-224
+- struct edit_part 226-230
+- struct edit_element 233-239
+- struct edit_list 242-252
+- edit_order 254-256
+- edit_from 259-273
+- edit_nullable 277-287
+- edit_same 290-331
+- edit_find 334-338
+- edit_index 341-352
+- edit_beyond 356-375
+- edit_stays 379-392
+- edit_table 396-411
+- list_key 414-418
+- list_tail 421-426
+- list_equal 429-444
+- list_mate 446-453
+- list_mates 458-492
+- list_gave 496-506
+- list_won 510-516
+- list_unknown 520-527
+- list_deeper 530-541
+- list_carry 544-566
+- list_members 570-609
+- list_unset 613-627
+- list_raw 631-661
+- list_none 664-681
+- list_marks 685-711
+- list_items 714-731
+- edit_list_of 734-798
+- edit_inside 801-831
+- edit_mark 834-864
+- edit_part_of 868-886
+- edit_over 891-916
+- edit_before 919-932
+- cf_edit_changes 934-978
+- cf_edit_count 980-982
+- cf_edit_abort 984-990
+- cf_edit_commit 992-1006
 `lib/config/src/core/errors.c`
 - cfi_entry_fail 18-24
 - cfi_entry_null 26-33
@@ -1567,8 +1568,8 @@
 - field_bad_name 1295-1309
 - field_give_tables 1312-1353
 - fields_give 1356-1385
-- cf_fields_edit 1387-1413
-- cf_load 1415-1433
+- cf_fields_edit 1387-1415
+- cf_load 1417-1435
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41

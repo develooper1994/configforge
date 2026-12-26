@@ -260,13 +260,8 @@ for _name, _res, _args in [
     ("cf_edit_set_bool", c_int, (c_void_p, c_char_p, c_int)),
     ("cf_edit_unset", c_int, (c_void_p, c_char_p)),
     ("cf_edit_count", c_size_t, (c_void_p,)),
-    ("cf_edit_changes", c_int, (c_void_p, c_size_t)),
     ("cf_builder_overrides", c_int, (B, c_char_p, c_int, c_char_p)),
     ("cf_builder_app_files", c_int, (B, c_char_p, c_char_p)),
-    ("cf_builder_profiles", c_int, (B, c_char_p, c_char_p)),
-    ("cf_builder_decoder", c_int, (B, c_char_p, DECODE_FN, c_void_p, c_uint)),
-    ("cf_builder_search_up", c_int, (B, c_char_p, c_int, c_char_p, POINTER(c_char_p),
-                                     POINTER(c_char_p), c_uint)),
     ("cf_builder_writable", c_int, (B, c_char_p)),
     ("cf_edit_commit", c_int, (c_void_p, c_char_p, E)),
     ("cf_edit_abort", None, (c_void_p,)),
@@ -316,6 +311,20 @@ _declare("cf_builder_credentials", c_int, B, c_char_p, c_int, c_char_p, c_uint, 
 _declare("cf_builder_preferences", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
 _declare("cf_emit_file", c_int, C, c_char_p, c_char_p, c_int, c_int, c_void_p, E,
          optional=True)
+# 2.9: a library of before loads without them, and needs() says so at the call.
+_declare("cf_edit_changes", c_int, c_void_p, c_size_t, optional=True)
+_declare("cf_builder_profiles", c_int, B, c_char_p, c_char_p, optional=True)
+_declare("cf_builder_decoder", c_int, B, c_char_p, DECODE_FN, c_void_p, c_uint, optional=True)
+_declare("cf_builder_search_up", c_int, B, c_char_p, c_int, c_char_p, POINTER(c_char_p),
+         POINTER(c_char_p), c_uint, optional=True)
+
+
+def needs(what: str, name: str) -> None:
+    """Refuse ``what`` where the library of an earlier version has no ``name`` (2.9)."""
+    if not hasattr(lib, name):
+        raise RuntimeError(f"{what} needs libconfigforge 2.9 ({name})")
+
+
 HAVE_ENCODING = all(
     hasattr(lib, name)
     for name in ("cf_encoding_by_name", "cf_encoding_name", "cf_source_file_encoding")

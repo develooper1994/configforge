@@ -149,9 +149,10 @@ CF_NODISCARD cf_bool cfi_config_rewrite(const struct cf_config* c, cf_arena* ar,
    Guarantee: nothrow. */
 CF_API const struct cf_config* cfi_edit_config(const cf_edit* e);
 
-/* The edit refused with `err`, which commit then reports; CF_FALSE.
+/* The edit refused with `err`, which commit then reports; CF_FALSE. One that was
+   refused before keeps its error, and `err` is that one.
    Guarantee: nothrow. */
-CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, const cf_error* err);
+CF_NODISCARD CF_API cf_bool cfi_edit_refuse(cf_edit* e, cf_error* err);
 #endif
 
 /* Drop the edit; nothing is written.
