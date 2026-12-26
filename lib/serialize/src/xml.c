@@ -131,6 +131,10 @@ typedef struct xml_scan {
 
     cf_bool prefixed; /* the start tag being read has a name with a colon */
 
+    /* The name a DOCTYPE gave the root element; dtd_n is 0 without one. */
+    cf_u32 dtd_at;
+    cf_u32 dtd_n;
+
     /* A value that waits for what is after it. */
     cf_bool  waits;
     cf_u32   wait_at;
@@ -1617,6 +1621,121 @@ static cf_bool xml_end_tag(xml_scan* s) {
  * The document
  * ================================================================== */
 
+/* XML 1.0 2.3, PubidChar. */
+static cf_bool xml_pubid(char c) {
+    return (cf_is_alpha((unsigned char)c) || cf_is_digit((unsigned char)c) ||
+            ((c != '\0') && (strchr(" \r\n-'()+,./:=?;!*#@$_%", (int)c) != NULL)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Blanks and a literal in quotes, past them: a DOCTYPE's system identifier, or with
+   `pubid` its public one. */
+static cf_bool xml_literal(xml_scan* s, cf_bool pubid) {
+    const char* const before = s->c.p;
+    char              mark[2];
+    const char*       p;
+
+    xml_spaces(s);
+    if ((s->c.p == before) || (s->c.p >= s->c.end) ||
+        ((*s->c.p != '"') && (*s->c.p != '\''))) {
+        return cfi_cur_fail(&s->c, xml_cut(s),
+                            "a DOCTYPE without a literal where one is due");
+    }
+    mark[0] = *s->c.p;
+    mark[1] = '\0';
+    ++s->c.p;
+    if (!pubid) {
+        return xml_past(s, mark, "a DOCTYPE that does not end");
+    }
+    p = s->c.p;
+    while ((p < s->c.end) && (*p != mark[0]) && xml_pubid(*p)) {
+        ++p;
+    }
+    cfi_cur_steps(&s->c, (size_t)(p - s->c.p));
+    if (p >= s->c.end) {
+        return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED, "a DOCTYPE that does not end");
+    }
+    if (*p != mark[0]) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "a character that a public identifier does not have");
+    }
+    ++s->c.p;
+    return CF_TRUE;
+}
+
+/* The DOCTYPE at the cursor, passed over: it names the root element and may name a
+   DTD, which is never opened. One with declarations of its own is refused. */
+static cf_bool xml_doctype(xml_scan* s) {
+    const char* before;
+    size_t      n;
+    cfi_spot    w;
+
+    cfi_cur_here(&s->c, &w);
+    if (s->opened != 0u) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                            "a DOCTYPE that is not before the root element");
+    }
+    if (s->dtd_n != 0u) {
+        return cfi_cur_fail(&s->c, CF_REASON_SYNTAX, "a second DOCTYPE");
+    }
+    s->c.p = &s->c.p[9];
+    before = s->c.p;
+    xml_spaces(s);
+    n = xml_name_length(s->c.p, s->c.end, CF_TRUE);
+    if ((s->c.p == before) || (n == 0u)) {
+        return cfi_cur_fail(&s->c, xml_cut(s), "a DOCTYPE without a name");
+    }
+    s->dtd_at = (cf_u32)(size_t)(s->c.p - s->c.base);
+    s->dtd_n  = (cf_u32)n;
+    cfi_cur_steps(&s->c, n);
+    before = s->c.p;
+    xml_spaces(s);
+    if (s->c.p != before) {
+        const cf_bool pubid = cfi_cur_sees(&s->c, "PUBLIC");
+
+        if (pubid || cfi_cur_sees(&s->c, "SYSTEM")) {
+            s->c.p = &s->c.p[6];
+            if ((pubid && !xml_literal(s, CF_TRUE)) || !xml_literal(s, CF_FALSE)) {
+                return CF_FALSE;
+            }
+            xml_spaces(s);
+        }
+    }
+    if ((s->c.p < s->c.end) && (*s->c.p == '>')) {
+        ++s->c.p;
+        return CF_TRUE;
+    }
+    if ((s->c.p < s->c.end) && (*s->c.p == '[')) {
+        return cfi_cur_fail_at(
+            &s->c, &w, CF_REASON_UNSUPPORTED,
+            "a DOCTYPE is not read: entities and external references are how XML "
+            "configuration is attacked, and configuration needs neither");
+    }
+    return cfi_cur_fail(&s->c, xml_cut(s), "a DOCTYPE with what is not of one");
+}
+
+/* The root element, whose name a DOCTYPE has said. */
+static cf_bool xml_root(xml_scan* s) {
+    if (s->dtd_n != 0u) {
+        const char* const name = &s->c.p[1];
+        const size_t      n    = xml_name_length(name, s->c.end, CF_TRUE);
+
+        /* A name that is none, or is cut, is said of by the tag's reader. */
+        if ((n != 0u) && (&name[n] < s->c.end) &&
+            ((n != (size_t)s->dtd_n) ||
+             (memcmp(name, &s->c.base[s->dtd_at], n) != 0))) {
+            cfi_spot w;
+
+            cfi_cur_here(&s->c, &w);
+            return xml_fail_name(s, &w, CF_REASON_SYNTAX,
+                                 "a root element whose name is not the DOCTYPE's",
+                                 (cf_u32)(size_t)(name - s->c.base), n);
+        }
+    }
+    return xml_open(s);
+}
+
 /* What begins with "<!" at the cursor. */
 static cf_bool xml_marked(xml_scan* s) {
     if (cfi_cur_sees(&s->c, "<!--") != CF_FALSE) {
@@ -1626,10 +1745,7 @@ static cf_bool xml_marked(xml_scan* s) {
         return xml_cdata(s);
     }
     if (cfi_cur_sees(&s->c, "<!DOCTYPE") != CF_FALSE) {
-        return cfi_cur_fail(&s->c, CF_REASON_UNSUPPORTED,
-                            "a DOCTYPE is not read: entities and external references "
-                            "are how XML configuration is attacked, and configuration "
-                            "needs neither");
+        return xml_doctype(s);
     }
     return cfi_cur_fail(&s->c,
                         ((size_t)(s->c.end - s->c.p) < 9u) ? CF_REASON_TRUNCATED
@@ -1894,12 +2010,14 @@ static cf_bool xml_read(xml_scan* s) {
             ok = xml_marked(s);
         } else if (s->c.p[1] == '?') {
             ok = xml_instruction(s);
-        } else if ((s->depth == 0u) && rooted) {
+        } else if (s->depth > 0u) {
+            ok = xml_open(s);
+        } else if (rooted) {
             return cfi_cur_fail(&s->c, CF_REASON_TRAILING,
                                 "more after the root element");
         } else {
             rooted = CF_TRUE;
-            ok     = xml_open(s);
+            ok     = xml_root(s);
         }
         if (!ok) {
             return CF_FALSE;
@@ -1945,6 +2063,8 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     s.room.cap = sizeof text;
     s.waits    = CF_FALSE;
     s.prefixed = CF_FALSE;
+    s.dtd_at   = 0u;
+    s.dtd_n    = 0u;
     s.at.at    = NULL;
     s.at.line  = 1u;
     s.at.col   = 1u;
