@@ -460,7 +460,7 @@ static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
 }
 
 /* What the format being written asks of the order. */
-typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI } dom_form;
+typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI, DOM_XML } dom_form;
 
 /* Whether p's tables are walked after its other members: where a header
    would take what follows it. TOML writes one for a table at the top only,
@@ -502,6 +502,14 @@ static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
     return n;
 }
 
+/* XML's "#text", the element's text, which its writer takes before the other
+   members of the table. */
+static cf_bool dom_is_text(const cf_dom_node* n) {
+    return ((n != NULL) && (n->nlen == 5u) && (memcmp(n->name, "#text", 5) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The first member of p, or where TOML walks several tables as one, of the
    first of them from p that has one. */
 static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
@@ -517,6 +525,13 @@ static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
 static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* m;
 
+    if ((form == DOM_XML) && (n->kind == CF_DOM_TABLE)) {
+        for (m = n->first; m != NULL; m = m->next) {
+            if (dom_is_text(m)) {
+                return m;
+            }
+        }
+    }
     if (!dom_tables_last(n, form)) {
         return dom_first_from(n, form);
     }
@@ -528,6 +543,10 @@ static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
 static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* p = n->parent;
 
+    if ((form == DOM_XML) && (p->kind == CF_DOM_TABLE)) {
+        n = dom_is_text(n) ? p->first : n->next;
+        return dom_is_text(n) ? n->next : n;
+    }
     if (dom_tables_last(p, form) != CF_FALSE) {
         const cf_dom_node* m;
 
@@ -617,6 +636,8 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         form = DOM_TOML;
     } else if (strcmp(c->name, "ini") == 0) {
         form = DOM_INI;
+    } else if (strcmp(c->name, "xml") == 0) {
+        form = DOM_XML;
     } else {
         /* every other case needs nothing */
     }

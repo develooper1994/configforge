@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - XML in UTF-16 without a mark, in windows-1252, windows-1254 and ISO-8859-9, and with every name that XML 1.0's fifth edition allows (D-306)
+- XML is written as well as read: `cf_emit`, the converter and an overrides file take it, and `#text` is the text of an element with attributes (D-308)
 
 ### Changed
 
@@ -16,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON is read faster: numbers, escapes, white space and text past ASCII (D-307)
 - Text is scanned sixteen bytes at a time on x86-64 (SSE2) and AArch64 (NEON), by every reader: long strings and text past ASCII two to three times as fast in JSON and XML, white space in JSON 1.8 times; `CF_NO_SIMD` leaves it out (D-309)
 - TOML is read faster: whole numbers, arrays and deep `[headers]` about twice as fast (D-307)
+- Reals are read faster, with one reader of digits for JSON and TOML: twice as fast in TOML, a quarter faster in JSON (D-307)
 - A list of records with a contract loads in about half the time and with two fifths less memory (D-307)
 
 ## 2.9.0 — 2026-12-26

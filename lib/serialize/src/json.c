@@ -42,6 +42,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 #include "lazy_internal.h"
+#include "digits_internal.h"
 #include "number_internal.h"
 #include "window_internal.h"
 
@@ -511,24 +512,6 @@ CF_INLINE void js_int(cf_value* v, cf_i64 i) {
     v->u.i  = i;
 }
 
-/* The digits at *pp, onto *w: how many they are. */
-CF_INLINE size_t js_digits(const char** pp, const char* end, cf_u64* w) {
-    const char* p = *pp;
-    cf_u64      v = *w;
-
-    while ((p < end) && cf_is_digit((unsigned char)*p)) {
-        v = (v * (cf_u64)10) + (cf_u64)(unsigned)(*p - '0'); /* only of use to 19 */
-        ++p;
-    }
-    *w = v;
-    {
-        const size_t n = (size_t)(p - *pp);
-
-        *pp = p;
-        return n;
-    }
-}
-
 /* A number is worth what its digits came to while they were read, as yyjson's
    read_num has it; one of more digits than a word holds is read again, as text. */
 static cf_bool js_number(js_scan* s, cf_value* v) {
@@ -551,7 +534,7 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
            frac   = "." 1*DIGIT
            exp    = ("e" / "E") [ "-" / "+" ] 1*DIGIT */
     p += (neg != CF_FALSE) ? 1 : 0;
-    n = js_digits(&p, end, &w);
+    n = digits_read(&p, end, &w);
     if (n == 0u) {
         s->t.p = p;
         return js_fail(s, start,
@@ -564,7 +547,7 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
     if ((p < end) && (*p == '.')) {
         is_real = CF_TRUE;
         ++p;
-        frac = js_digits(&p, end, &w);
+        frac = digits_read_long(&p, end, &w);
         if (frac == 0u) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: no digit after the point");
@@ -577,24 +560,27 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
             less = (*p == '-') ? CF_TRUE : CF_FALSE;
             ++p;
         }
-        en = js_digits(&p, end, &e);
+        en = digits_read(&p, end, &e);
         if (en == 0u) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: no digit in the exponent");
         }
     }
     s->t.p = p;
-    if ((is_real == CF_FALSE) && (n <= 18u)) {
-        js_int(v, (neg != CF_FALSE) ? -(cf_i64)w : (cf_i64)w);
-        return CF_TRUE;
+    if (is_real == CF_FALSE) {
+        cf_i64 i = 0;
+
+        if (digits_i64(n, w, neg, &i)) {
+            js_int(v, i);
+            return CF_TRUE;
+        }
     }
 #if CF_WITH_REAL
-    if ((is_real != CF_FALSE) && ((n + frac) <= 19u) && (en <= 4u)) {
-        const int exp10 = ((less != CF_FALSE) ? -(int)e : (int)e) - (int)frac;
-        double    d     = 0.0;
+    if (is_real != CF_FALSE) {
+        double d = 0.0;
 
-        if (cf_f64_from_decimal(w, exp10, &d)) {
-            cf_value_real(v, (neg != CF_FALSE) ? -d : d);
+        if (digits_f64(n + frac, w, frac, en, e, less, neg, &d)) {
+            cf_value_real(v, d);
             return CF_TRUE;
         }
     }

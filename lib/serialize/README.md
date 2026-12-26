@@ -69,7 +69,7 @@ Each format is an option of the first command:
 | `CF_WITH_HOCON` | ON | HOCON, one document |
 | `CF_WITH_KDL` | ON | KDL 2, a node is a key |
 | `CF_WITH_TLV` | ON | TLV, by a layout you give |
-| `CF_WITH_XML` | ON | XML, read only |
+| `CF_WITH_XML` | ON | XML |
 
 These serve several formats at once: `CF_WITH_EMIT` (every writer),
 `CF_WITH_REAL` (floating point), `CF_WITH_DOM` (the read-only tree),

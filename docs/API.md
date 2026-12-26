@@ -3372,7 +3372,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L585).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L604).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
@@ -3380,7 +3380,8 @@ go to it directly. For the codecs named "toml" and "ini", whose headers
 cover what follows them, a table's values and arrays go before its
 tables where a header would take them (TOML: at the top; INI: in every
 table), and TOML gets the tables of one name
-as one and refuses a value or an array whose name came before. `out`
+as one and refuses a value or an array whose name came before; for "xml" a
+table's "#text" goes first. `out`
 counts what would have been written past its
 room, as cf_sink does, so a call with no room measures. CF_FALSE with
 `err` set when `c` does not write (CF_E_CAPABILITY) or its encoder
@@ -4564,7 +4565,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2041).
+Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2042).
 
 Walk a resolved key space, emitting the document it describes.
 Structure is reconstructed from the sorted keys with nothing built:
@@ -4589,7 +4590,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_do
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2068).
+Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2069).
 
 ## cf_image.h
 
@@ -7433,7 +7434,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L589).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L591).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -7444,7 +7445,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L615).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L617).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -7457,7 +7458,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_number(const cf_doc_sink* out, const char* n
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L605).
+Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L607).
 
 A typed number to the sink, with its literal: the sink's number when it
 reaches that member and sets it, otherwise scalar (not textual).
@@ -7669,7 +7670,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L498).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L500).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -7679,7 +7680,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L571).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L573).
 
 Guarantee: nothrow.
 
@@ -7687,7 +7688,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_at(size_t i);
 ```
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L513).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L515).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -7699,11 +7700,11 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L522).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L524).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
-format this library has no writer for (xml, properties) and for a
+format this library has no writer for (properties, ion) and for a
 name it does not know. (1.8)
 Guarantee: strong. `holds` is written only on success.
 
@@ -7711,7 +7712,7 @@ Guarantee: strong. `holds` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 ```
 
-Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L540).
+Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L542).
 
 CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
 whether or not this build has its codec; CF_FALSE, *reads untouched, for
@@ -7723,7 +7724,7 @@ Guarantee: strong. `reads` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L555).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L557).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,

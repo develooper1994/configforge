@@ -231,7 +231,7 @@ it before every release, are D-56.
 | parts a program can leave out, each refusing by name (D-38) | done |
 | secrets kept out of diagnostics and out of freed memory | done |
 | YAML 1.2 through a parser of the library's own, on by default, all of yaml-test-suite (D-69); libfyaml or libyaml by `CF_YAML_BACKEND`; typed by the contract (D-39) | done |
-| XML, read only, behind `CF_WITH_XML` (D-23) | done |
+| XML, read and written, behind `CF_WITH_XML` (D-23, D-308) | done |
 | a SQLite store - typed, written in one transaction, each value with its writer's note - behind `CF_WITH_SQLITE` | done |
 | a directory of secrets, one file a key, as containers and systemd hand them over | done |
 | Java `.properties`, read as java.util.Properties reads it, behind `CF_WITH_PROPERTIES` | done |

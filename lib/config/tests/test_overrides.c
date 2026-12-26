@@ -310,6 +310,9 @@ static void test_formats(void) {
 #if CF_WITH_CBOR
     one_format("cf_ov.cbor", "CBOR");
 #endif
+#if CF_WITH_XML
+    one_format("cf_ov.xml", "XML");
+#endif
 }
 
 /* (i), (j): a format that is not written, a name that is no format, an
@@ -332,9 +335,9 @@ static void refused_at_create(const char* path, unsigned flags, const char* word
 }
 
 static void test_not_writable(void) {
-#if CF_WITH_XML
-    refused_at_create("cf_ov.xml", CF_OPTIONAL, "can be read but not written",
-                      "(i) XML is read, not written");
+#if CF_WITH_PROPERTIES
+    refused_at_create("cf_ov.properties", CF_OPTIONAL, "can be read but not written",
+                      "(i) .properties is read, not written");
 #endif
     refused_at_create("cf_ov.zzz", CF_OPTIONAL, "no format is called by its name",
                       "(i) a name that is no format");

@@ -421,7 +421,8 @@ typedef struct cf_codec {
        shorter and would have been global mutable state.
        An encoder writes the names it is given and remembers none: each
        name comes once in its table, and for TOML and INI a table's
-       values before its tables. cf_dom_write sees to both. */
+       values before its tables, and for XML "#text" before the rest of its
+       table. cf_dom_write sees to them. */
     cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
     size_t encoder_state_size;
 
@@ -647,7 +648,7 @@ CF_API const char* cf_format_at(size_t i);
 
 /* CF_TRUE and *holds the bits of the format called `format`, whether
    or not this build has its codec; CF_FALSE, *holds untouched, for a
-   format this library has no writer for (xml, properties) and for a
+   format this library has no writer for (properties, ion) and for a
    name it does not know. (1.8)
    Guarantee: strong. `holds` is written only on success. */
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);

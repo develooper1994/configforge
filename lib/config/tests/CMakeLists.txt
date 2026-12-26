@@ -75,6 +75,7 @@ set(CF_UNIT_TESTS
     test_yaml
     test_xml
     test_xml_text
+    test_xml_emit
     test_store
     test_secretsdir
     test_properties

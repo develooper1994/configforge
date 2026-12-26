@@ -63,8 +63,8 @@ The whole suite passed after the last change, but for `gate.format.cmake` and
 To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
-   and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer)
-   is decided and not built, D-309 (vectors) is built; the next free decision is D-310.
+   and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer):
+   the writer is built, the reader's part (prefixes, DOCTYPE, `#text`) is not; D-309 (vectors) is built; the next free decision is D-310.
 2. bench/compare's numbers with the new XML reader: run bench.yml by hand
    (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
@@ -74,13 +74,14 @@ To do, in this order:
    Infer, s390x, the build without an OS and MSan with XML too; CI's Infer and MSan now
    see the XML reader. fuzz_xmldiff against the pinned libxml2: 1.76 million inputs, no
    difference without a reason. Not made: EVA, MSVC, and CI.
-4. Then speed where a rival is ahead: JSON beside yyjson, `nest-deep` (126 of 332 MiB/s at
-   4 MiB, GCC) and `table-wide` (540 of 1027), and writing real numbers (Dragonbox or
-   xjb tables). TOML and INI have no rival ahead that was seen: tomlc17 and inih refuse
-   the documents they seemed to win, and the time to a refusal was counted as a speed
-   (`scripts/bench/hard.py`, mended). simdjson is ahead by SIMD, which D-169 and D-258
-   leave out. Keep a change only with 5% in its cell with both compilers and nothing
-   else 1% worse.
+4. Then speed where a rival is ahead. XML beside pugixml, which checks less. JSON beside
+   simdjson: `whitespace`, `strings-utf8`, `strings-escape`, `records`; beside yyjson,
+   `nest-deep` and `table-wide`. Writing real numbers (Dragonbox or xjb tables). Keep a
+   change only with 5% in its cell with both compilers and nothing else 1% worse.
+   To decide with the maintainer, who raised it: a reader that checks less, asked for by
+   the program, never the default. UTF-8 is half the instructions of XML's
+   `strings-utf8` and next to none elsewhere; the names of a level, the other large
+   cost, are what makes a list of a repeated element, and cannot be left out.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
 SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.
