@@ -81,6 +81,17 @@ CF_INLINE vector vector_below(vector v, unsigned b) {
     return _mm_cmplt_epi8(v, vector_all(b));
 }
 
+/* Each byte of a less that of b, modulo 256; and the sum of the bytes of v. */
+CF_INLINE vector vector_minus(vector a, vector b) {
+    return _mm_sub_epi8(a, b);
+}
+
+CF_INLINE unsigned vector_sum(vector v) {
+    const __m128i two = _mm_sad_epu8(v, _mm_setzero_si128());
+
+    return (unsigned)_mm_cvtsi128_si32(two) + (unsigned)_mm_extract_epi16(two, 4);
+}
+
 #elif defined(VECTOR_WASM)
 
 #include <wasm_simd128.h>
@@ -125,6 +136,20 @@ CF_INLINE vector vector_less(vector v, unsigned b) {
 
 CF_INLINE vector vector_below(vector v, unsigned b) {
     return wasm_i8x16_lt(v, vector_all(b));
+}
+
+CF_INLINE vector vector_minus(vector a, vector b) {
+    return wasm_i8x16_sub(a, b);
+}
+
+CF_INLINE unsigned vector_sum(vector v) {
+    const vector four =
+        wasm_u32x4_extadd_pairwise_u16x8(wasm_u16x8_extadd_pairwise_u8x16(v));
+
+    return (unsigned)wasm_i32x4_extract_lane(four, 0) +
+           (unsigned)wasm_i32x4_extract_lane(four, 1) +
+           (unsigned)wasm_i32x4_extract_lane(four, 2) +
+           (unsigned)wasm_i32x4_extract_lane(four, 3);
 }
 
 #else /* NEON */
@@ -179,6 +204,14 @@ CF_INLINE vector vector_less(vector v, unsigned b) {
 
 CF_INLINE vector vector_below(vector v, unsigned b) {
     return vcltq_s8(vreinterpretq_s8_u8(v), vreinterpretq_s8_u8(vector_all(b)));
+}
+
+CF_INLINE vector vector_minus(vector a, vector b) {
+    return vsubq_u8(a, b);
+}
+
+CF_INLINE unsigned vector_sum(vector v) {
+    return (unsigned)vaddlvq_u8(v);
 }
 
 #endif
