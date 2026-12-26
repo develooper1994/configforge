@@ -605,8 +605,8 @@ and the way to make them are in
 A reader that is faster than itself last month is not shown to be fast;
 one that is faster than what a user would otherwise pick is. `bench/compare/`
 reads the same documents through ConfigForge and through yyjson, simdjson,
-RapidJSON, cJSON, libyaml, rapidyaml, tomlc17, toml++, tinycbor, expat,
-inih and libconfig, under one set of flags and the same work, and reports speed,
+RapidJSON, cJSON, libyaml, rapidyaml, tomlc17, toml++, tinycbor, pugixml,
+libxml2, expat, inih and libconfig, under one set of flags and the same work, and reports speed,
 instructions, peak memory and code size (D-111). Whole configuration libraries
 are compared by a program and not by a document (D-281, "Whole libraries" below). Later cards, P-2 and P-3
 and the SWAR and SIMD backend, are held to the numbers it produces.
@@ -841,16 +841,16 @@ learns from" said "not confirmed":
 ### What is not compared
 
 JSON5, JSONC, `.properties`, dotenv and TLV: no library was found whose
-job is the same. pugixml (a DOM for XML), libfyaml (which ConfigForge can
-use as a backend, D-62) and libcbor (a tree, a different interface) are
-a second round. libconfig reads only the `mixed` document, converted from
-JSON to its own syntax (`scripts/bench/json_to_libconfig.py`): the other
-documents hold a value it has no type for or a shape its syntax cannot say.
+job is the same. libfyaml (which ConfigForge can use as a backend, D-62)
+and libcbor (a tree, a different interface) are a second round. libconfig
+reads only the `mixed` document, converted from JSON to its own syntax
+(`scripts/bench/json_to_libconfig.py`): the other documents hold a value it
+has no type for or a shape its syntax cannot say.
 
-The XML row cannot be a win: ConfigForge's XML reader is expat (D-23)
-with the layer's own handlers and flattening on top, so its line is
-expat's plus what the layer costs, and the page says overhead of the
-layer and not behind.
+XML is read by three other libraries. They do not all check the same:
+pugixml does not check well-formedness fully, UTF-8 or duplicate
+attributes (the settings table above and the probes say what each takes),
+so a speed of it is not a speed at the same work.
 
 ### The machine
 
@@ -914,7 +914,9 @@ Each library's sources are compiled by this project's compiler with one set of f
 | [toml++](https://github.com/marzer/tomlplusplus) | v3.4.0 | `30172438cee6` | MIT | TOML | toml::parse of a string_view with TOML_EXCEPTIONS=0 and TOML_HEADER_ONLY=1, the parse_result checked. No option checks more than it does. |
 | [tinycbor](https://github.com/intel/tinycbor) | v7.1 | `da6421f2b5b9` | MIT | CBOR | cbor_parser_init and the iteration calls, with cbor_value_validate first. Strict: CborValidateUtf8 \| CborValidateCompleteData, the checks ConfigForge's CBOR reader also makes. The check for unique keys exists only with sorted keys (CborValidateMapIsSorted), which a document is not, so a duplicate key is not checked. |
 | [inih](https://github.com/benhoyt/inih) | r62 | `26254ee9de76` | BSD-3-Clause | INI | ini_parse_string with INI_STOP_ON_FIRST_ERROR 1, INI_USE_STACK 0, INI_ALLOW_REALLOC 1 and INI_MAX_LINE 8192 (its default of 200 bytes would refuse the long-line documents; without INI_ALLOW_REALLOC a heap buffer stays at 200 bytes whatever INI_MAX_LINE is). A slice with no NUL after it (many-tiny) is copied first: ini_parse_string needs one. |
-| expat | the system's (libexpat1-dev) | - | MIT | XML | XML_Parse in one call, handlers for start, end and character data; ConfigForge's mapping (D-23) rebuilt from the events. The system's libexpat1-dev. |
+| [pugixml](https://github.com/zeux/pugixml) | v1.16 | `c8033ce9d039` | MIT | XML | load_buffer_inplace with parse_default and encoding_utf8 over a copy of the input in a buffer kept between documents (the copy is timed), the document object reused, the tree walked; ConfigForge's mapping (D-23) rebuilt from it. Strict and loose are the same. It does not check: UTF-8, the characters of a name or of text, a duplicate attribute, a second root or text after the root, a `<` or an undefined entity in a value. A document it reads is not shown to be well-formed. |
+| [libxml2](https://gitlab.gnome.org/GNOME/libxml2.git) | v2.15.4 | `96498992efa4` | MIT | XML | xmlCtxtReadMemory over a SAX2 context kept between documents (its dictionary of names is reused), handlers only, no tree, with XML_PARSE_NOENT, NONET, NO_XXE and HUGE (without HUGE a depth over 256 is refused); ConfigForge's mapping (D-23) rebuilt from the events. Built with no optional part (no iconv, ICU, zlib, threads, ...). It checks well-formedness and UTF-8; a namespace error (an undeclared prefix) does not make it refuse. |
+| expat | the system's (libexpat1-dev) | - | MIT | XML | XML_Parse in one call over a parser kept between documents (XML_ParserReset), handlers for start, end and character data; ConfigForge's mapping (D-23) rebuilt from the events, nothing allocated per element. The system's libexpat1-dev. It checks well-formedness and UTF-8, not namespaces. |
 | [libconfig](https://github.com/hyperrealm/libconfig) | v1.8.3 | `a211339ea575` | LGPL-2.1-or-later | libconfig (up to 16 MiB) | config_read_string over the document converted from the `mixed` JSON one by scripts/bench/json_to_libconfig.py (objects are groups, arrays lists, an integer past 32 bits written with the L suffix, a null dropped and counted in the file's first comment), CONFIG_OPTION_ALLOW_SCIENTIFIC_NOTATION on; the C API only (the C++ part is not built), built with LIBCONFIG_STATIC from the sources of its git tree (grammar.c and scanner.c are generated and committed there). The walk is config_setting_get_elem; lookup is config_lookup with the dotted path (an array index written [n]). Strict and loose are the same: the library has no option that checks more. |
 
 Notes on a library:
@@ -926,10 +928,11 @@ Notes on a library:
 * **rapidyaml**: An alias is kept as a reference and not expanded.
 * **tomlc17**: The library has limits of its own that ConfigForge does not: an array of many elements (`array too large`), a table of many keys (`table too large`) and a dotted key of many parts (`too many key parts`) are refused. They are shown as refusals, not left out. Refused in this round: `array-huge` (array too large), `numbers-int` (array too large), `numbers-edge` (array too large), `table-wide` (table too large), `nest-deep` (too many key parts), `records` (too many key parts).
 * **inih**: The handler is given names and values, not structure: sections and name[] runs are rebuilt from them. Its line limit is a limit of the library: P-1's records, with strings of up to 64 KiB on a line, are refused. Refused in this round: `records` (a line over INI_MAX_LINE (8192 bytes)).
+* **pugixml**: A DOM read in place: it does less checking than ConfigForge, and its speed is that of a reader that does.
 * **expat**: Until 2.9 ConfigForge read XML through it.
 * **libconfig**: Only the `mixed` document is read: the others hold a value libconfig has no type for (an integer past 64 bits, a null) or a shape its syntax cannot say. Its licence, LGPL-2.1-or-later, attaches to distributing a binary that links it: it is built into cfb_compare only, a tool that is never shipped (L-15b). libconfig's parse is quadratic in a group's members (`mixed`'s root group holds about 100,000 members at 16 MiB; 16 MiB parses in about 3 minutes here), so cells above 16 MiB are not run (`max_mib`, an option of the library's entry; absent means no cap).
 
-Not compared, and said so: JSON5, JSONC, `.properties`, dotenv and TLV (no library found whose job is the same), and pugixml, a DOM for XML (second round, with libfyaml and libcbor).
+Not compared, and said so: JSON5, JSONC, `.properties`, dotenv and TLV (no library found whose job is the same); libfyaml and libcbor wait for a second round.
 
 ### The documents
 
@@ -993,6 +996,8 @@ What each does by itself:
 | tomlpp | TOML | nesting-100 |
 | tinycbor | CBOR | int-past-int64, nesting-100 |
 | inih | INI | invalid-utf8, nesting-100 |
+| pugixml | XML | invalid-utf8, duplicate-key, trailing-text, nesting-100, lone-surrogate, nul-in-string |
+| libxml2 | XML | duplicate-key, nesting-100 |
 | expat | XML | duplicate-key, nesting-100 |
 
 <!-- bench:static:end -->

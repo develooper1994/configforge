@@ -208,8 +208,8 @@ def static_block():
             out.append(f"* **{title}**: {text.strip()}")
         out.append("")
     out.append("Not compared, and said so: JSON5, JSONC, `.properties`, dotenv and TLV "
-               "(no library found whose job is the same), and pugixml, a DOM for XML "
-               "(second round, with libfyaml and libcbor).\n")
+               "(no library found whose job is the same); libfyaml and libcbor "
+               "wait for a second round.\n")
 
     out.append("### The documents\n")
     out.append("Each is chosen to hurt a reader. A letter says the document exists in "
@@ -585,13 +585,13 @@ def history_block(runs, base, outdir):
     out = []
     rows = ratios(runs)
 
-    def table(title, sel, heading, expat=False):
+    def table(title, sel, heading):
         out.append(f"#### {title}\n")
         if not sel:
             out.append("None in the latest runs.\n")
             return
         out.append("| Format | Document | MiB | ConfigForge MiB/s | {} | {} MiB/s | ConfigForge against it | Commit |".format(
-            "expat" if expat else "Best other", "expat" if expat else "its"))
+            "Best other", "its"))
         out.append("| ------ | -------- | --: | ----------------: | ---------- | -------: | ---------------------: | ------ |")
         for ratio, key, cf, lib, other, commit in sel:
             link = f"[`{commit[:7]}`]({base}{commit})" if base else f"`{commit[:7]}`"
@@ -629,7 +629,7 @@ def history_block(runs, base, outdir):
     out.append("Until 2.9 the XML reader was expat with the layer's own handlers and flattening on "
                "top; the library reads XML itself since 2.10 (D-306), and rows of an older commit "
                "are of the old reader.\n")
-    table("XML against expat", sorted(xml, key=lambda r: r[0]), "", expat=True)
+    table("XML", sorted(xml, key=lambda r: r[0]), "")
 
     out.append("#### Each format over time\n")
     out.append("ConfigForge's line is from every push (the quick run); each other library's is "
