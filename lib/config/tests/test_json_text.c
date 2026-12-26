@@ -7,6 +7,7 @@
 #include <configforge/configforge.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cf_test.h"
@@ -221,6 +222,128 @@ static void case_places(void) {
     cf_config_free(c);
 }
 
+/* What a sink is told of a document, as text. */
+typedef struct told {
+    char   text[8192];
+    size_t n;
+    int    left; /* the values before one is refused */
+} told;
+
+static cf_bool told_line(told* s, const char* what, const char* name, size_t n,
+                         const cf_loc* at) {
+    char line[256];
+
+    (void)sprintf(line, "%s %.*s %u:%u\n", what, (int)n, (name != NULL) ? name : "",
+                  (at != NULL) ? at->line : 0u, (at != NULL) ? at->col : 0u);
+    if ((s->n + strlen(line)) < sizeof s->text) {
+        (void)strcpy(&s->text[s->n], line);
+        s->n += strlen(line);
+    }
+    return CF_TRUE;
+}
+
+static cf_bool told_table(void* ctx, const char* name, size_t n) {
+    return told_line((told*)ctx, "table", name, n, NULL);
+}
+
+static cf_bool told_array(void* ctx, const char* name, size_t n) {
+    return told_line((told*)ctx, "array", name, n, NULL);
+}
+
+static cf_bool told_end(void* ctx) {
+    return told_line((told*)ctx, "end", "", 0u, NULL);
+}
+
+static cf_bool told_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    told* const s = (told*)ctx;
+    char        what[64];
+
+    (void)sprintf(what, "type %d%s %.0f", (int)v->type, textual ? " textual" : "",
+                  (v->type == CF_TYPE_INT) ? (double)v->u.i : 0.0);
+    (void)told_line(s, what, name, n, at);
+    return (--s->left != 0) ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool told_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                           const char* text, size_t len, const cf_loc* at) {
+    (void)told_line((told*)ctx, "number", text, len, at);
+    return told_scalar(ctx, name, n, v, CF_FALSE, at);
+}
+
+static void tell(told* s, const char* text, size_t n, unsigned numbers, int own,
+                 int left) {
+    cf_blob     blob;
+    cf_doc_sink sink;
+    cf_error    err = CF_ERROR_INIT;
+
+    s->n       = 0;
+    s->text[0] = '\0';
+    s->left    = left;
+    (void)memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = told_table;
+    sink.begin_array = told_array;
+    sink.scalar      = told_scalar;
+    sink.end         = told_end;
+    sink.ctx         = s;
+    sink.numbers     = numbers;
+    sink.number      = own ? told_number : NULL;
+    cf_blob_mem(&blob, text, n, "json");
+    if (!cf_codec_decode(cf_codec_by_name("json"), &blob, &sink, &err)) {
+        (void)told_line(s, "error", err.message, strlen(err.message), &err.where);
+    }
+}
+
+/* A sink that takes a text where it lies is given whole numbers that follow each other
+   in an object by a loop of their own (D-307): what it is told is what any other sink
+   is told. */
+static void case_number_members(void) {
+    static const char* const members[] = {
+        "\"a\":1",         "\"b\": -23",  "\"c\":  4",   "\"d\":0",
+        "\"e\":-0",        "\"\":5",      "\"f\":1.5",   "\"fifteen bytes..\":6",
+        "\"g\":2e3",       "\"h\":2E3",   "\"i\":01",    "\"sixteen bytes...\":7",
+        "\"j\":-",         "\"k\":+1",    "\"l\":8x",    "\"m\":9223372036854775807",
+        "\"n\" :9",        "\"o\"1",      "\"p\\n\":1",  "\"q\":9223372036854775808",
+        "\"r\":true",      "\"s\":\"v\"", "\"t\":[1,2]", "\"u\":-9223372036854775808",
+        "\"w\":{\"y\":1}", "\"v\\:1",     "z:1",         ""};
+    static const char* const between[] = {",",  ",\n",   ",\n  ", ", ",
+                                          " ,", ",\r\n", ",,"};
+    const unsigned           count     = (unsigned)(sizeof members / sizeof members[0]);
+    const unsigned           gaps      = (unsigned)(sizeof between / sizeof between[0]);
+    static told              loop;
+    static told              plain;
+    unsigned                 i;
+    int                      bad = 0;
+
+    for (i = 0; i < (count * count * gaps * 4u); ++i) {
+        const char* const one  = members[i % count];
+        const char* const two  = members[(i / count) % count];
+        const char* const gap  = between[(i / (count * count)) % gaps];
+        const unsigned    how  = i / (count * count * gaps);
+        const int         left = (int)(i % 9u); /* 0: none is refused */
+        char              text[512];
+        char*             doc;
+        size_t            n;
+
+        (void)sprintf(text, "{\"aa\":1,\"ab\":2%s\"ac\":3%s%s%s%s%s\"ad\":4%s\"ae\":5}",
+                      gap, gap, one, gap, two, gap, gap);
+        n = strlen(text) - (((how & 2u) != 0u) ? (i % 24u) : 0u);
+        /* its own block, so that a read past the end is seen */
+        doc = (char*)malloc(n);
+        if (doc == NULL) {
+            check(0, "memory");
+            return;
+        }
+        (void)memcpy(doc, text, n);
+        tell(&loop, doc, n, CF_SINK_TEXT_LENT, (int)(how & 1u), left);
+        tell(&plain, doc, n, 0u, (int)(how & 1u), left);
+        bad += (strcmp(loop.text, plain.text) != 0) ? 1 : 0;
+        free(doc);
+    }
+    check(bad == 0, "members with numbers are read as one by one");
+}
+
 int main(void) {
     case_lengths();
     case_places_in_short();
@@ -228,6 +351,7 @@ int main(void) {
     case_pairs();
     case_integers();
     case_places();
+    case_number_members();
     return cf_test_done();
 }
 

@@ -57,6 +57,15 @@
  * Decoding
  * ================================================================== */
 
+/* Where a hot function begins: a processor keeps decoded instructions by blocks of 32
+   bytes, and a function that another change moved off them was 10% slower with the same
+   instructions (D-307). */
+#if (CF_GNUC > 0) && defined(__x86_64__)
+#define JS_ALIGNED __attribute__((aligned(64)))
+#else
+#define JS_ALIGNED
+#endif
+
 typedef struct js_scan {
     cfi_text           t;
     const char*        file;
@@ -71,8 +80,10 @@ typedef struct js_scan {
     unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     int                depth;
     cf_bool            json5;
-    cf_bool near16; /* a name of 15 bytes or less may be taken where it lies */
-    char*   wbase;  /* in situ: the caller's writable `begin`, else NULL */
+    cf_bool     near16;  /* a name of 15 bytes or less may be taken where it lies */
+    const char* counted; /* behind the last member with a whole number */
+    unsigned    run;     /* those one behind the other, up to JS_NUMBERS_RUN */
+    char*       wbase;   /* in situ: the caller's writable `begin`, else NULL */
 #ifdef CF_PROJECTION_PILOT
     const cf_projection_probe* probe;
 #endif
@@ -975,7 +986,7 @@ static cf_bool js_kept(js_scan* s, size_t klen) {
     return js_value(s, keep, klen);
 }
 
-static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
+static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
     int     got;
 
@@ -1050,7 +1061,7 @@ CF_INLINE cf_bool js_numeric(char c) {
    each as js_scalar_at reads and gives it: a list of them needs no more of what the
    other values do. JS_MEMBER where a value of another kind is at the cursor, JS_CLOSED
    where what stands behind the last number is still to be looked at. */
-static CF_NOINLINE int js_numbers(js_scan* s) {
+static JS_ALIGNED CF_NOINLINE int js_numbers(js_scan* s) {
     const cf_doc_sink* const out = s->out;
     const cf_bool            own =
         ((out->size >= (offsetof(cf_doc_sink, number) + sizeof out->number)) &&
@@ -1088,7 +1099,7 @@ static CF_NOINLINE int js_numbers(js_scan* s) {
 }
 #endif
 
-static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
+static JS_ALIGNED cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
     int     got;
 
@@ -1230,7 +1241,7 @@ static cf_bool js_text_kept(js_scan* s, const char* name, size_t nlen, const cf_
 
 /* A string value. One without an escape, as most are, may be handed over where it lies
    (D-149), and has no need of the storage that js_text_kept takes. */
-static cf_bool js_text(js_scan* s, const char* name, size_t nlen) {
+static JS_ALIGNED cf_bool js_text(js_scan* s, const char* name, size_t nlen) {
     const char* start;
     cf_value    v;
     cf_loc      at;
@@ -1279,8 +1290,111 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen) {
                : js_fail(s, start, CF_REASON_KEY, "key is not valid");
 }
 
+#if defined(VECTOR_BYTES) && !defined(CF_PROJECTION_PILOT)
+#define JS_MEMBERS 1
+
+/* The members with a whole number close behind each other after which js_members is
+   asked: an object of a few pays nothing for it. */
+#define JS_NUMBERS_RUN 2u
+
+/* The bytes ahead that a turn of js_members reads without asking again: a quote, the
+   sixteen that a name is looked for in, its colon, a space and a sign. */
+#define JS_AHEAD 24
+
+/* The members behind the value that the cursor is behind that are a comma, a name below
+   sixteen bytes with no escape and a whole number, each read and given as js_scalar_at
+   does: a table of numbers has no need of the way back to js_object between them. The
+   cursor is left behind the last such value, for js_object to go on from there. */
+static JS_ALIGNED CF_NOINLINE cf_bool js_members(js_scan* s) {
+    const cf_doc_sink* const out  = s->out;
+    const char* const        soft = s->t.soft;
+    const cf_bool            own =
+        ((out->size >= (offsetof(cf_doc_sink, number) + sizeof out->number)) &&
+         (out->number != NULL))
+            ? CF_TRUE
+            : CF_FALSE;
+    const char* p = s->t.p;
+    cf_value    v;
+    cf_loc      at;
+
+    while (((soft - p) > 2) && (*p == ',')) {
+        const char* line = NULL;
+        const char* name;
+        const char* start;
+        cf_u64      w = 0;
+        cf_i64      i = 0;
+        unsigned    stop;
+        size_t      nlen;
+        size_t      n;
+        cf_bool     neg;
+        cf_bool     ok;
+
+        ++p;
+        if (*p == '\n') {
+            ++p;
+            line = p;
+        }
+        while ((p < soft) && (*p == ' ')) {
+            ++p;
+        }
+        if (((soft - p) < JS_AHEAD) || (*p != '"')) {
+            break;
+        }
+        name = &p[1];
+        stop = js_stops(name);
+        if (stop == 0u) {
+            break;
+        }
+        nlen = vector_first(stop);
+        p    = &name[nlen];
+        if ((p[0] != '"') || (p[1] != ':')) {
+            break;
+        }
+        p += (p[2] == ' ') ? 3 : 2;
+        start = p;
+        neg   = (*p == '-') ? CF_TRUE : CF_FALSE;
+        p += (neg != CF_FALSE) ? 1 : 0;
+        n = digits_read(&p, soft, &w);
+        if ((n == 0u) || ((n > 1u) && (p[-(ptrdiff_t)n] == '0')) || (p >= soft) ||
+            (*p == '.') || (((unsigned char)*p | 0x20u) == (unsigned char)'e') ||
+            !digits_i64(n, w, neg, &i)) {
+            break; /* another value, or one to refuse: from its comma on */
+        }
+        if (line != NULL) {
+            s->t.tr.line_start = line;
+            ++s->t.tr.line;
+        }
+        js_loc(s, start, &at);
+        js_int(&v, i);
+        s->t.p = p;
+        ok = (own != CF_FALSE) ? out->number(out->ctx, name, nlen, &v, start,
+                                             (size_t)(p - start), &at)
+                               : out->scalar(out->ctx, name, nlen, &v, CF_FALSE, &at);
+        if (!ok) {
+            return js_fail(s, start, CF_REASON_KEY, "key is not valid");
+        }
+    }
+    s->counted = s->t.p;
+    return CF_TRUE;
+}
+
+/* Behind the whole number at `start` that a member had: whether js_members is asked. */
+CF_INLINE cf_bool js_counted(js_scan* s, const char* start) {
+    const cf_bool close = ((start - s->counted) < 24) ? CF_TRUE : CF_FALSE;
+
+    s->counted = s->t.p;
+    s->run     = (close != CF_FALSE) ? (s->run + 1u) : 0u;
+    if ((s->run < JS_NUMBERS_RUN) || (s->near16 == CF_FALSE) ||
+        (s->json5 != CF_FALSE)) {
+        return CF_TRUE;
+    }
+    s->run = 0u;
+    return js_members(s);
+}
+#endif
+
 /* Any other value, or none. */
-static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
+static JS_ALIGNED cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
     cf_value    v;
     cf_loc      at;
     const char* start;
@@ -1344,15 +1458,27 @@ static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
            between. */
         if ((s->out->size >= offsetof(cf_doc_sink, number) + sizeof s->out->number) &&
             (s->out->number != NULL)) {
-            return s->out->number(s->out->ctx, name, nlen, &v, start,
-                                  (size_t)(s->t.p - start), &at)
-                       ? CF_TRUE
-                       : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+            if (!s->out->number(s->out->ctx, name, nlen, &v, start,
+                                (size_t)(s->t.p - start), &at)) {
+                return js_fail(s, start, CF_REASON_KEY, "key is not valid");
+            }
+#ifdef JS_MEMBERS
+            if ((name != NULL) && (v.type == CF_TYPE_INT) && !cfi_streamed(s->t.w)) {
+                return js_counted(s, start);
+            }
+#endif
+            return CF_TRUE;
         }
     }
-    return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
-               ? CF_TRUE
-               : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+    if (!s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)) {
+        return js_fail(s, start, CF_REASON_KEY, "key is not valid");
+    }
+#ifdef JS_MEMBERS
+    if ((name != NULL) && (v.type == CF_TYPE_INT) && !cfi_streamed(s->t.w)) {
+        return js_counted(s, start);
+    }
+#endif
+    return CF_TRUE;
 }
 
 static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool json5) {
@@ -1366,6 +1492,8 @@ static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool 
     s->tcap    = 0u;
     s->klimit  = cf_sink_key_limit(out);
     s->numbers = cfi_sink_numbers(out);
+    s->counted = s->t.p;
+    s->run     = 0u;
     s->near16  = (((s->numbers & CF_SINK_TEXT_LENT) != 0u) && !cfi_streamed(s->t.w) &&
                   (s->klimit >= 16u))
                      ? CF_TRUE
