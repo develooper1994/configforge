@@ -69,8 +69,10 @@ To do, in this order:
    the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built, and a key may be
    `p:port` or `#text` (D-310, the maintainer's yes of 2026-12-26); the writer declares
    prefixes (D-311). D-309 (vectors) is built; the next free decision is D-312.
-2. bench/compare's numbers with the new XML reader: run bench.yml by hand
-   (`-f sizes=1,16 -f publish=true`), then `scripts/bench/page.py`.
+2. **Closed for speed work on 2026-12-26 at `15f93f08`**: what Claude-Speed does after it is
+   for the next release. bench.yml publishes from `main` only, so its numbers
+   (`-f sizes=1,16 -f publish=true`), `scripts/bench/page.py` and `scripts/bench/hard.py`
+   come right after the release, not before it.
 3. Checks. Made on this machine: clang-tidy, cppcheck, iwyu, the MISRA records, the
    parts alone, MinGW, i386 and arm, the small profiles, the SDK of each format. The
    strict UBSan build is quiet but for `unit.test_wrapper_cxx20`, which is the C++
