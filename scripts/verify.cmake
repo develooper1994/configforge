@@ -1010,6 +1010,12 @@ foreach(x ${EXTRA})
     if(fuzz_methods)
       list(APPEND fuzz_methods -DCF_WITH_COMPRESS=ON)
     endif()
+    # The scripts of SQL are run where SQLite is (Q-2).
+    find_library(FUZZ_SQLITE sqlite3)
+    find_path(FUZZ_SQLITE_H sqlite3.h)
+    if(FUZZ_SQLITE AND FUZZ_SQLITE_H)
+      list(APPEND fuzz_methods -DCF_WITH_SQLITE=ON)
+    endif()
     step(
       "fuzz configure"
       ${CMAKE_COMMAND}

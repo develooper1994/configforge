@@ -5297,19 +5297,24 @@
 - cb_merge 129-178
 - codec_combine 180-208
 `tools/codec/convert.c`
-- struct cv_say 23-26
-- struct cv_args 28-39
-- cv_parse 44-88
-- cv_has_comments 91-102
-- cv_compact_ok 105-111
-- codec_notes 113-127
-- cv_what 130-163
-- cv_print 166-176
-- codec_writes 179-189
-- codec_losses 191-216
-- cv_report 220-251
-- cv_opened 255-299
-- codec_convert 301-374
+- struct cv_say 24-27
+- struct cv_args 29-43
+- cv_parse 48-98
+- cv_has_comments 101-112
+- cv_compact_ok 115-121
+- codec_notes 123-137
+- cv_what 140-173
+- cv_print 176-186
+- codec_writes 189-199
+- codec_losses 201-226
+- cv_report 230-261
+- cv_opened 265-309
+- cv_sql_target 316-322
+- cv_sql_ready 326-351
+- cv_stem 355-375
+- cv_sql_write 378-429
+- cv_to_sql 431-489
+- codec_convert 491-577
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5574,6 +5579,39 @@
 - sp_apart 185-216
 - sp_split 218-285
 - codec_split 287-311
+`tools/codec/sql_out.c`
+- sq_open 23-31
+- sq_close 33-36
+- sq_flush 38-44
+- sq_room 47-75
+- sq_put 77-89
+- sq_puts 91-93
+- sq_doubled 100-112
+- sq_name 114-118
+- sq_returns 123-152
+- sq_text 154-162
+- sq_begin 168-183
+- sq_commit 185-187
+- sq_row 189-201
+- sq_rows_end 203-208
+- sq_starts 211-223
+- sq_table_ok 225-244
+- struct sq_path 251-255
+- sq_enter 258-285
+- sq_next 289-310
+- sq_is_nan 313-315
+- sq_is_nan 317-320
+- sq_type 323-342
+- sq_probe 346-357
+- sq_near_middle 362-404
+- sq_exact 408-436
+- sq_real 441-461
+- sq_node_value 466-489
+- sq_check 492-517
+- sq_depth 519-536
+- sq_nodes 538-586
+`tools/codec/sql_out.h`
+- enum sq_dialect 13-27
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6335,6 +6373,15 @@
 - start 387-400
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
+`tools/node_path.c`
+- bare_key 11-26
+- q_path_put 28-59
+- q_path_write 61-67
+- hex_digit 69-80
+- parse_quoted 84-125
+- q_path_parse 127-183
+`tools/node_path.h`
+- struct q_seg 21-26
 `tools/out_file.c`
 - out_fits 33-41
 - out_too_long 47-51
@@ -6444,29 +6491,23 @@
 - q_type_name 15-35
 - q_limits_init 37-43
 - q_expired 45-48
-- bare_key 54-69
-- q_path_put 71-102
-- q_path_write 104-110
-- hex_digit 112-123
-- parse_quoted 127-168
-- q_path_parse 170-226
-- struct qv_ctx 234-249
-- qv_fail 251-259
-- qv_charge 262-271
-- qv_add 275-359
-- qv_open 361-375
-- qv_table 377-379
-- qv_array 381-383
-- qv_end 385-392
-- integer_text 395-415
-- qv_scalar 417-479
-- qv_text 482-497
-- qv_work 499-507
-- read_bytes 511-538
-- qv_read 542-575
-- q_view_read 577-610
-- q_view_free 612-619
-- q_view_find 621-630
+- struct qv_ctx 56-71
+- qv_fail 73-81
+- qv_charge 84-93
+- qv_add 97-181
+- qv_open 183-197
+- qv_table 199-201
+- qv_array 203-205
+- qv_end 207-214
+- integer_text 217-237
+- qv_scalar 239-301
+- qv_text 304-319
+- qv_work 321-329
+- read_bytes 333-360
+- qv_read 364-397
+- q_view_read 399-432
+- q_view_free 434-441
+- q_view_find 443-452
 `tools/query/pg.c`
 - struct pg_state 36-55
 - struct pg_type 59-65
@@ -6519,18 +6560,17 @@
 - only_use 147-166
 - q_push_plan 168-231
 `tools/query/query.h`
-- struct q_limits 29-36
-- enum q_type 44-53
-- struct q_node 58-66
-- struct q_view 69-75
-- struct q_seg 98-103
-- enum q_xkind 125-140
-- struct q_expr 142-154
-- struct q_table 158-168
-- struct q_relation 170-184
-- struct q_item 186-193
-- struct q_sort 195-201
-- struct q_plan 203-213
+- struct q_limits 31-38
+- enum q_type 46-55
+- struct q_node 60-68
+- struct q_view 71-77
+- enum q_xkind 102-117
+- struct q_expr 119-131
+- struct q_table 135-145
+- struct q_relation 147-161
+- struct q_item 163-170
+- struct q_sort 172-178
+- struct q_plan 180-190
 `tools/query/resolve.c`
 - look_up 31-62
 - struct lookup 66-70
@@ -6740,12 +6780,12 @@
 - components 885-908
 - compilers 909-960
 - yaml 961-988
-- fuzz 989-1027
-- coverage 1028-1065
-- mcdc 1066-1118
-- tsan 1119-1153
-- msan 1154-1187
-- ubsan-strict 1188-1202
-- afl 1203-1230
-- infer 1231-1308
-- conformance 1309-1560
+- fuzz 989-1033
+- coverage 1034-1071
+- mcdc 1072-1124
+- tsan 1125-1159
+- msan 1160-1193
+- ubsan-strict 1194-1208
+- afl 1209-1236
+- infer 1237-1314
+- conformance 1315-1566
