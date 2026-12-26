@@ -167,6 +167,7 @@ typedef struct toml_scan {
     cf_u32     body;
     cf_u32     path[TOML_MAX_DEPTH]; /* the nodes that the last header went through */
     cf_u32     seed;                 /* what every hash of a name starts from */
+    cf_u32     hash;                 /* of the name that toml_find looked for last */
 
     /* The plan (toml_plan), on the first of two readings: the sections,
        a header and the lines after it, in the document's order, and the
@@ -305,8 +306,13 @@ static cf_bool toml_fail(toml_scan* s, const char* at, int reason, const char* w
 }
 
 static void toml_blank(toml_scan* s) {
-    if ((s->t.p < s->t.end) && ((unsigned char)*s->t.p <= (unsigned char)' ')) {
-        s->t.p = cf_text_blanks(CF_BLANK_TOML, s->t.p, s->t.end);
+    const char* const p = s->t.p;
+
+    if ((p < s->t.end) && ((unsigned char)*p <= (unsigned char)' ')) {
+        s->t.p = ((*p == ' ') && (&p[1] < s->t.end) &&
+                  ((unsigned char)p[1] > (unsigned char)' '))
+                     ? &p[1] /* most often the only one */
+                     : cf_text_blanks(CF_BLANK_TOML, p, s->t.end);
     }
 }
 
@@ -744,7 +750,9 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k, size_t prefix) {
             (((prefix + used) - 1u) > ((size_t)CF_KEY_MAX - 2u))) {
             ok = toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the key is too long");
         } else {
-            toml_blank(s);
+            if ((s->t.p < s->t.end) && (*s->t.p != '.')) {
+                toml_blank(s);
+            }
             if ((s->t.p < s->t.end) && (*s->t.p == '.')) {
                 ++s->t.p;
                 continue;
@@ -817,10 +825,12 @@ static cf_bool toml_named(const toml_scan* s, const toml_node* x, cf_u32 parent,
 
 /* The child of `parent` named p[0..n), or element `index` of it; 0 when
    there is none. */
-static cf_u32 toml_find(const toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p,
+static cf_u32 toml_find(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p,
                         size_t n, cf_u32 index) {
-    cf_u32 i =
-        s->buckets[toml_hash(s->seed, parent, elem, p, n, index) & (s->nbuckets - 1u)];
+    cf_u32 i;
+
+    s->hash = toml_hash(s->seed, parent, elem, p, n, index);
+    i       = s->buckets[s->hash & (s->nbuckets - 1u)];
     while (i != 0u) {
         const toml_node* x = &s->nodes[i];
         if ((elem != 0u)
@@ -903,7 +913,8 @@ static cf_bool toml_room(toml_scan* s, size_t text) {
 
 /* A new child of `parent`; 0, with the error set, when there is no room.
    An element's name is its number, and an element is never looked up by
-   text, so its hash takes the number in place of a name. */
+   text, so its hash takes the number in place of a name. A name is added only where
+   toml_find has just not found it, and its hash is that one's. */
 static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, size_t n,
                        cf_u32 index, toml_def kind) {
     toml_node* x;
@@ -930,7 +941,8 @@ static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, s
         x->len  = (toml_len)n;
         s->npool += n;
     }
-    h = toml_hash(s->seed, parent, elem, p, n, index) & (cf_u32)(s->nbuckets - 1u);
+    h = ((elem != 0u) ? toml_hash(s->seed, parent, elem, p, n, index) : s->hash) &
+        (cf_u32)(s->nbuckets - 1u);
     x->chain      = s->buckets[h];
     s->buckets[h] = i;
     return i;

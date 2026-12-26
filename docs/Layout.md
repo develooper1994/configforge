@@ -32,7 +32,7 @@ hand.
 | number | `toml.c` | `toml_number` | 144 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
 | number | `yaml.c` | `yaml_fy_version_ok` | 28 | - | keep (a library version, not a configuration number; inline) |
 | space | `json.c` | `js_space` | 24 | `cf_text_skip` | shared |
-| space | `toml.c` | `toml_blank` | 5 | `cf_text_blanks` | shared |
+| space | `toml.c` | `toml_blank` | 10 | `cf_text_blanks` | shared |
 | space | `toml.c` | `toml_space_lines` | 16 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_end_of_line` | 11 | `cf_text_blanks` | keep (TOML's rule: only a comment may follow) |
 | space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | keep (one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions) |
@@ -51,6 +51,6 @@ hand.
 | utf8 | 5 | 244 | 0 |
 | escape | 2 | 67 | 0 |
 | number | 6 | 320 | 0 |
-| space | 11 | 135 | 0 |
+| space | 11 | 140 | 0 |
 | line | 3 | 20 | 0 |
 <!-- helpers:end -->
