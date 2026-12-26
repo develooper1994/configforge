@@ -14,6 +14,11 @@ unreleased version are about is not explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
 
+**Dated 2026-12-26.** `499be7f6` was green in the full CI (run 51990715075). What is left:
+PR 376 to `dev`, the release PR from `dev` to `main`, the tag `v2.10.0` on its merge
+commit (Claude-Speed), then the recipes (docs/Maintaining.md), bench.yml from `main`,
+`page.py` and `hard.py`.
+
 The cards of 2.11.0 and 2.12.0 (SQL both ways, a page's settings) are written and read
 cold: docs/plan/Q-sql.md. They open when 2.10.0 is out.
 

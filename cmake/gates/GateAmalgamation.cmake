@@ -300,3 +300,22 @@ endif()
 message("${from_lib}")
 
 message("amalgamation gate: clean, and identical to the library")
+
+# A program may include <windows.h> and then the single file. That header defines plain
+# words away (rpcndr.h: `#define small char`), so none of them may be a name here.
+if("${CMAKE_HOST_SYSTEM_NAME}" STREQUAL "Linux"
+   AND NOT WINDOWS
+   AND NOT CC MATCHES "pcc|tcc")
+  execute_process(
+    COMMAND
+      ${CC} ${sysroot_flag} -std=c89 -fsyntax-only ${THREAD_DEFS} -Dsmall=char
+      -Dhyper=long -Dinterface=struct -Dnear= -Dfar= -DIN= -DOUT= -DOPTIONAL= -I
+      "${BIN}/amalgamation" "${BIN}/amalgamation/configforge.c"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE out)
+  if(NOT rc EQUAL 0)
+    message("${out}")
+    message(FATAL_ERROR "a name in the amalgamation is a macro of <windows.h>")
+  endif()
+endif()

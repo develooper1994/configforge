@@ -34,10 +34,10 @@ CF_INLINE cf_bool escapes_hex4(const char* p, cf_u32* out) {
                      ((cf_u32)(unsigned char)p[2] << 16) |
                      ((cf_u32)(unsigned char)p[3] << 24);
     const cf_u32 low   = w & 0x7F7F7F7Fu;
-    const cf_u32 small = low | 0x20202020u;
+    const cf_u32 lower = low | 0x20202020u;
     const cf_u32 digit = (low + 0x50505050u) & ~(low + 0x46464646u);
-    const cf_u32 alpha = ((low & 0x40404040u) << 1) & (small + 0x1F1F1F1Fu) &
-                         ~(small + 0x19191919u) & 0x80808080u;
+    const cf_u32 alpha = ((low & 0x40404040u) << 1) & (lower + 0x1F1F1F1Fu) &
+                         ~(lower + 0x19191919u) & 0x80808080u;
     cf_u32       v     = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
 
     v    = ((v << 4) | (v >> 8)) & 0x00FF00FFu;
