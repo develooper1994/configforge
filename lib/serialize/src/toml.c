@@ -127,11 +127,18 @@ typedef enum toml_def {
     TOML_TABLES    /* an array of tables                              */
 } toml_def;
 
+/* A table's keys are kept in a list while they are few, or come in order: a key above
+   the last of them is none of them, and has no hash. Any other table has them in the
+   buckets, and so has what headers make. */
+#define TOML_FEW 8u
+#define TOML_HASHED ((cf_u32) - 1)
+
 typedef struct toml_node {
-    cf_u32   parent;
-    cf_u32   chain; /* the next node in the same bucket; 0 ends it */
+    cf_u32 parent;
+    cf_u32
+        chain; /* the next node in the same bucket, or in its table's list; 0 ends it */
     cf_u32   name;  /* the name's offset in the pool, or the element's number */
-    cf_u32   count; /* elements so far, for an array */
+    cf_u32   count; /* elements so far, for an array; the last of a table's list */
     cf_u32   head;  /* the plan's list (toml_plan): its first item, */
     cf_u32   tail;  /* and its last; 0 when there is none           */
     toml_len len;
@@ -173,6 +180,8 @@ typedef struct toml_scan {
     size_t     cnodes;
     cf_u32*    buckets;
     size_t     nbuckets;
+    cf_bool    stale; /* nothing is in the buckets, which are not cleared yet */
+    cf_u32     many;  /* the keys in the list of `body`, or TOML_HASHED */
     char*      pool;
     size_t     npool;
     size_t     cpool;
@@ -869,14 +878,47 @@ static cf_bool toml_named(const toml_scan* s, const toml_node* x, cf_u32 parent,
                : CF_FALSE;
 }
 
+/* The node into the bucket of its hash. */
+CF_IN_PLACE void toml_insert(toml_scan* s, cf_u32 i, cf_u32 hash) {
+    cf_u32* const b = &s->buckets[hash & (s->nbuckets - 1u)];
+
+    if (s->stale != CF_FALSE) {
+        (void)memset(s->buckets, 0, s->nbuckets * sizeof *s->buckets);
+        s->stale = CF_FALSE;
+    }
+    s->nodes[i].chain = *b;
+    *b                = i;
+}
+
+/* The keys in the list of the table into the buckets. */
+static CF_NOINLINE void toml_unlist(toml_scan* s, cf_u32 table) {
+    cf_u32 i = s->nodes[table].count;
+
+    while (i != 0u) {
+        const toml_node* const x    = &s->nodes[i];
+        const cf_u32           next = x->chain;
+
+        toml_insert(s, i, toml_hash(s->seed, table, 0, s->pool + x->name, x->len, 0));
+        i = next;
+    }
+    s->nodes[table].count = 0;
+    if (table == s->body) {
+        s->many = TOML_HASHED;
+    }
+}
+
 /* The child of `parent` named p[0..n), or element `index` of it; 0 when
    there is none. */
 static cf_u32 toml_find(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p,
                         size_t n, cf_u32 index) {
     cf_u32 i;
 
+    if ((elem == 0u) && (s->nodes[parent].count != 0u) &&
+        (s->nodes[parent].kind != (cf_u8)TOML_TABLES)) {
+        toml_unlist(s, parent);
+    }
     s->hash = toml_hash(s->seed, parent, elem, p, n, index);
-    i       = s->buckets[s->hash & (s->nbuckets - 1u)];
+    i = (s->stale == CF_FALSE) ? s->buckets[s->hash & (s->nbuckets - 1u)] : (cf_u32)0;
     while (i != 0u) {
         const toml_node* x = &s->nodes[i];
         if ((elem != 0u)
@@ -904,7 +946,7 @@ static cf_u32 toml_step(toml_scan* s, cf_u32 parent, const toml_dkey* k, int i) 
 /* Room for one more node: a block twice the size, the nodes copied, and
    a bucket array twice that, rehashed. What was outgrown stays where the
    sink put it until the decode is over. */
-static cf_bool toml_room(toml_scan* s, size_t text) {
+static CF_NOINLINE cf_bool toml_room(toml_scan* s, size_t text) {
     if ((s->nnodes + 1u) > s->cnodes) {
         size_t     c  = s->cnodes * 2u;
         size_t     nb = c * 2u;
@@ -920,17 +962,24 @@ static cf_bool toml_room(toml_scan* s, size_t text) {
             return toml_no_room(s);
         }
         (void)memcpy(nodes, s->nodes, s->nnodes * sizeof *nodes);
-        (void)memset(buckets, 0, nb * sizeof *buckets);
-        for (i = 1; i < s->nnodes; ++i) {
-            toml_node*  x  = &nodes[i];
-            const char* nm = x->elem ? NULL : (s->pool + x->name);
-            cf_u32      h;
+        if (s->stale == CF_FALSE) {
+            (void)memset(buckets, 0, nb * sizeof *buckets);
+            for (i = 1; i < s->nnodes;
+                 ++i) { /* in their order, which is that of memory */
+                toml_node* const       x  = &nodes[i];
+                const toml_node* const up = &nodes[x->parent];
 
-            h = toml_hash(s->seed, x->parent, x->elem, nm, x->len, x->name);
-            h &= (cf_u32)(nb - 1u);
+                if ((x->elem != 0u) || (up->count == 0u) ||
+                    (up->kind == (cf_u8)TOML_TABLES)) { /* not in a list */
+                    const char* const nm = x->elem ? NULL : (s->pool + x->name);
+                    const cf_u32      h =
+                        toml_hash(s->seed, x->parent, x->elem, nm, x->len, x->name) &
+                        (cf_u32)(nb - 1u);
 
-            x->chain   = buckets[h];
-            buckets[h] = (cf_u32)i;
+                    x->chain   = buckets[h];
+                    buckets[h] = (cf_u32)i;
+                }
+            }
         }
         s->nodes    = nodes;
         s->cnodes   = c;
@@ -957,17 +1006,15 @@ static cf_bool toml_room(toml_scan* s, size_t text) {
     return CF_TRUE;
 }
 
-/* A new child of `parent`; 0, with the error set, when there is no room.
-   An element's name is its number, and an element is never looked up by
-   text, so its hash takes the number in place of a name. A name is added only where
-   toml_find has just not found it, and its hash is that one's. */
-static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, size_t n,
-                       cf_u32 index, toml_def kind) {
+/* A new child of `parent` that nothing finds yet; 0, with the error set, when there is
+   no room. An element's name is its number. */
+CF_IN_PLACE cf_u32 toml_new(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p,
+                            size_t n, cf_u32 index, toml_def kind) {
     toml_node* x;
-    cf_u32     h;
     cf_u32     i;
 
-    if (!toml_room(s, elem ? 0 : n)) {
+    if (((s->nnodes >= s->cnodes) || (n > (s->cpool - s->npool))) &&
+        !toml_room(s, elem ? 0 : n)) {
         return 0;
     }
     i         = (cf_u32)s->nnodes++;
@@ -987,10 +1034,92 @@ static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, s
         x->len  = (toml_len)n;
         s->npool += n;
     }
-    h = ((elem != 0u) ? toml_hash(s->seed, parent, elem, p, n, index) : s->hash) &
-        (cf_u32)(s->nbuckets - 1u);
-    x->chain      = s->buckets[h];
-    s->buckets[h] = i;
+    return i;
+}
+
+/* The same, in the buckets. An element is never looked up by text, so its hash takes
+   the number in place of a name. A name is added only where toml_find has just not
+   found it, and its hash is that one's. */
+static cf_u32 toml_add(toml_scan* s, cf_u32 parent, cf_u8 elem, const char* p, size_t n,
+                       cf_u32 index, toml_def kind) {
+    const cf_u32 i = toml_new(s, parent, elem, p, n, index, kind);
+
+    if (i != 0u) {
+        toml_insert(s, i,
+                    (elem != 0u) ? toml_hash(s->seed, parent, elem, p, n, index)
+                                 : s->hash);
+    }
+    return i;
+}
+
+/* The name beside that of node i, a shorter one below a longer, so that numbered keys
+   are in order (k9, k10): below 0, 0 or above 0. */
+static int toml_order(const toml_scan* s, const char* p, size_t n, cf_u32 i) {
+    const toml_node* const x = &s->nodes[i];
+
+    if (n != (size_t)x->len) {
+        return (n < (size_t)x->len) ? -1 : 1;
+    }
+    return memcmp(p, s->pool + x->name, n);
+}
+
+/* toml_find for a key of the table that lines are read into. */
+CF_IN_PLACE cf_u32 toml_key_find(toml_scan* s, const char* p, size_t n) {
+    cf_u32 i;
+
+    if (s->many == TOML_HASHED) {
+        return toml_find(s, s->body, 0, p, n, 0);
+    }
+    if (s->many <= TOML_FEW) {
+        for (i = s->nodes[s->body].count; i != 0u; i = s->nodes[i].chain) {
+            const toml_node* const x = &s->nodes[i];
+
+            if (((size_t)x->len == n) &&
+                ((n == 0u) || ((s->pool[x->name] == *p) &&
+                               (memcmp(s->pool + x->name, p, n) == 0)))) {
+                return i;
+            }
+        }
+        return 0;
+    }
+    {
+        const int c = toml_order(s, p, n, s->nodes[s->body].count);
+
+        if (c >= 0) {
+            return (c > 0) ? (cf_u32)0 : s->nodes[s->body].count;
+        }
+    }
+    return toml_find(s, s->body, 0, p, n, 0);
+}
+
+/* toml_add for it, where toml_key_find has just not found it. */
+static cf_u32 toml_key_add(toml_scan* s, const char* p, size_t n, toml_def kind) {
+    const cf_u32 body = s->body;
+    cf_u32       i;
+
+    if (s->many == TOML_HASHED) {
+        return toml_add(s, body, 0, p, n, 0, kind);
+    }
+    i = toml_new(s, body, 0, p, n, 0, kind);
+    if (i != 0u) {
+        s->nodes[i].chain    = s->nodes[body].count;
+        s->nodes[body].count = i;
+        ++s->many;
+        if (s->many ==
+            (TOML_FEW + 1u)) { /* a list from now on only if it is in order */
+            cf_u32 k = i;
+
+            while (s->nodes[k].chain != 0u) {
+                const toml_node* const x = &s->nodes[k];
+
+                if (toml_order(s, s->pool + x->name, x->len, x->chain) <= 0) {
+                    toml_unlist(s, body);
+                    break;
+                }
+                k = x->chain;
+            }
+        }
+    }
     return i;
 }
 
@@ -1018,10 +1147,11 @@ static cf_bool toml_track_init(toml_scan* s) {
         (s->buckets == NULL)) {
         return toml_no_room(s);
     }
-    (void)memset(s->buckets, 0, s->nbuckets * sizeof *s->buckets);
     (void)memset(&s->nodes[0], 0, sizeof s->nodes[0]);
     s->nodes[0].kind = (cf_u8)TOML_HEADER;
     s->nnodes        = 1;
+    s->stale         = CF_TRUE;
+    s->many          = 0;
     s->npool         = 0;
     s->track         = CF_TRUE;
     return CF_TRUE;
@@ -1037,9 +1167,12 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
 
     for (i = 0; (i + 1) < k->n; ++i) {
         cf_u32 c;
-        c = toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
+        c = (i == 0) ? toml_key_find(s, TOML_SEG(k, i), k->len[i])
+                     : toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0);
         if (c == 0u) {
-            c = toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_DOTTED);
+            c = (i == 0)
+                    ? toml_key_add(s, TOML_SEG(k, i), k->len[i], TOML_DOTTED)
+                    : toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, TOML_DOTTED);
             if (c == 0u) {
                 return 0;
             }
@@ -1074,12 +1207,14 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
         }
         node = c;
     }
-    if (toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0) != 0u) {
+    if (((i == 0) ? toml_key_find(s, TOML_SEG(k, i), k->len[i])
+                  : toml_find(s, node, 0, TOML_SEG(k, i), k->len[i], 0)) != 0u) {
         (void)toml_fail_named(s, at, TOML_SEG(k, i), k->len[i], CF_REASON_DUPLICATE_KEY,
                               "is already defined; TOML defines a key once");
         return 0;
     }
-    return toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, kind);
+    return (i == 0) ? toml_key_add(s, TOML_SEG(k, i), k->len[i], kind)
+                    : toml_add(s, node, 0, TOML_SEG(k, i), k->len[i], 0, kind);
 }
 
 /* A [header] or [[header]]: each leading segment a table, or the last
@@ -1091,6 +1226,7 @@ static cf_u32 toml_define_key(toml_scan* s, const toml_dkey* k, const char* at,
 static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* at,
                                   cf_bool is_array, cf_bool* existed, int* through) {
     cf_u32 node = 0;
+    cf_u32 many = 0;
     cf_u32 c;
     int    i;
 
@@ -1156,6 +1292,7 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
     } else if (s->nodes[c].kind == (cf_u8)TOML_IMPLICIT) {
         s->nodes[c].kind = (cf_u8)TOML_HEADER;
         node             = c;
+        many             = TOML_HASHED; /* what headers made in it */
     } else {
         const char* why;
         int         reason = CF_REASON_STRUCTURE;
@@ -1184,6 +1321,7 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
         return toml_fail_named(s, at, TOML_SEG(k, i), k->len[i], reason, why);
     }
     s->body = node;
+    s->many = many;
     return CF_TRUE;
 }
 
@@ -2039,6 +2177,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
                                  cf_u32 node) {
     cf_bool first = CF_TRUE;
     cf_u32  body  = s->body;
+    cf_u32  many  = s->many;
 
     if (++s->depth > TOML_MAX_DEPTH) {
         return toml_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
@@ -2049,6 +2188,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
     ++s->t.p; /* '{' */
     if (node != 0u) {
         s->body = node;
+        s->many = 0;
     }
     /* TOML 1.1: over several lines, with comments, and a comma after the
        last key. */
@@ -2085,6 +2225,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
     if (node != 0u) {
         s->nodes[node].kind = (cf_u8)TOML_SEALED;
         s->body             = body;
+        s->many             = many;
     }
     --s->depth;
     return toml_emit_end(s, &s->t.p[-1], NULL)
@@ -2460,10 +2601,11 @@ static cf_bool toml_plan_order(toml_scan* s) {
 
 /* The definitions forgotten, for the second reading; the memory kept. */
 static void toml_track_reset(toml_scan* s) {
-    (void)memset(s->buckets, 0, s->nbuckets * sizeof *s->buckets);
     (void)memset(&s->nodes[0], 0, sizeof s->nodes[0]);
     s->nodes[0].kind = (cf_u8)TOML_HEADER;
     s->nnodes        = 1;
+    s->stale         = CF_TRUE;
+    s->many          = 0;
     s->npool         = 0;
     s->body          = 0;
     (void)memset(s->path, 0, sizeof s->path);
