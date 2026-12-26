@@ -4915,17 +4915,18 @@
 - yp_block_key 1724-1746
 - yp_tabbed 1749-1757
 - yp_block_map 1760-1838
-- yp_block_seq 1841-1868
-- yp_same_seq 1873-1876
-- yp_none_here 1880-1883
-- yp_tab_before 1886-1895
-- yp_block_node 1897-1997
-- yp_directive 2004-2081
-- yp_init 2083-2089
-- yp_documents 2092-2172
-- cf_yaml_parse 2174-2188
-- cfi_yaml_parse_window 2190-2212
-- typedef cf_yamlparse_empty 2217
+- yp_words 1844-1885
+- yp_block_seq 1888-1919
+- yp_same_seq 1924-1927
+- yp_none_here 1931-1934
+- yp_tab_before 1937-1946
+- yp_block_node 1948-2048
+- yp_directive 2055-2132
+- yp_init 2134-2140
+- yp_documents 2143-2223
+- cf_yaml_parse 2225-2239
+- cfi_yaml_parse_window 2241-2263
+- typedef cf_yamlparse_empty 2268
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29
