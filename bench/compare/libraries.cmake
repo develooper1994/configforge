@@ -11,8 +11,7 @@
 #
 # Chosen on 2026-11-22: the newest release tag at least 30 days old.
 #
-# expat is not here: it is the system's (libexpat1-dev), the one ConfigForge's
-# XML reader links too, so the two XML rows run one library; its version is
+# expat is not here: it is the system's (libexpat1-dev); its version is
 # recorded in the results.
 #
 # c4core is not here either: rapidyaml 0.16.0 carries it inside its own tree
@@ -31,7 +30,9 @@ set(CFB_LIB_NAMES
     inih
     libconfig
     libconfuse
-    libucl)
+    libucl
+    pugixml
+    libxml2)
 
 set(LIB_yyjson_URL "https://github.com/ibireme/yyjson")
 set(LIB_yyjson_TAG "0.13.0")
@@ -124,15 +125,20 @@ set(LIB_libucl_COMMIT "058286f4f85e2a66130e8bdaddf402d9c78d259c")
 set(LIB_libucl_DATE "2026-02-17")
 set(LIB_libucl_LICENSE "BSD-2-Clause")
 
-# The libraries only the diffs job of ci.yml reads (K-4d), not in the
-# benchmark's comparison: fetched when scripts/bench/fetch.cmake is given
-# -DFUZZ=ON, built into fuzz_xmldiff by tests/fuzz/CMakeLists.txt, linked into
-# nothing else. Chosen on 2026-12-12 by the same rule: the newest release tag
-# at least 30 days old (v2.15.4 is the newest, 2026-09-01; `git ls-remote
-# --tags` shows its peeled ^{} line, the commit below).
-set(CFB_FUZZ_LIB_NAMES libxml2)
+# pugixml: a tree read in place, the C++ library programs use for XML.
+set(LIB_pugixml_URL "https://github.com/zeux/pugixml")
+set(LIB_pugixml_TAG "v1.16")
+set(LIB_pugixml_COMMIT "c8033ce9d039e7f9d134877c363397b3cfe20816")
+set(LIB_pugixml_DATE "2026-06-15")
+set(LIB_pugixml_LICENSE "MIT")
 
-# libxml2's SAX2 parser answers well-formed or not, for xmldiff.c.
+# libxml2's SAX2 parser is in the comparison, and the diffs job of ci.yml reads
+# it too (K-4d, tests/fuzz/xmldiff.c). Chosen on 2026-12-12 by the same rule:
+# the newest release tag at least 30 days old (v2.15.4 is the newest,
+# 2026-09-01; `git ls-remote --tags` shows its peeled ^{} line, the commit
+# below). CFB_FUZZ_LIB_NAMES: what only the diffs job reads; nothing now.
+set(CFB_FUZZ_LIB_NAMES "")
+
 set(LIB_libxml2_URL "https://gitlab.gnome.org/GNOME/libxml2.git")
 set(LIB_libxml2_TAG "v2.15.4")
 set(LIB_libxml2_COMMIT "96498992efa48d52b0e8b83058bd88dbdaf153c1")
