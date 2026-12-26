@@ -505,6 +505,12 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
 #endif
 }
 
+/* cf_value_int, without the call: once a number. */
+CF_INLINE void js_int(cf_value* v, cf_i64 i) {
+    v->type = CF_TYPE_INT;
+    v->u.i  = i;
+}
+
 /* The digits at *pp, onto *w: how many they are. */
 CF_INLINE size_t js_digits(const char** pp, const char* end, cf_u64* w) {
     const char* p = *pp;
@@ -579,7 +585,7 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
     }
     s->t.p = p;
     if ((is_real == CF_FALSE) && (n <= 18u)) {
-        cf_value_int(v, (neg != CF_FALSE) ? -(cf_i64)w : (cf_i64)w);
+        js_int(v, (neg != CF_FALSE) ? -(cf_i64)w : (cf_i64)w);
         return CF_TRUE;
     }
 #if CF_WITH_REAL
@@ -1244,7 +1250,8 @@ static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
         if (s->json5 && (*s->t.p == '\'')) {
             return js_text(s, name, nlen, &at);
         }
-        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
+        v.type = CF_TYPE_NULL; /* an analyzer cannot see that a refusal ends here */
+        v.u.i  = 0;
         if (s->json5 ? !js5_number(s, &v, &textual) : !js_number(s, &v)) {
             return CF_FALSE;
         }
@@ -1259,10 +1266,15 @@ static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
     if (!textual && ((v.type == CF_TYPE_INT) || (v.type == CF_TYPE_REAL) ||
                      (v.type == CF_TYPE_TEXT))) {
         /* The literal goes with the value, or is it (D-241). */
-        return cf_sink_number(s->out, name, nlen, &v, start, (size_t)(s->t.p - start),
-                              &at)
-                   ? CF_TRUE
-                   : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+        /* A sink with no `number` of its own is called without cf_sink_number
+           between. */
+        if ((s->out->size >= offsetof(cf_doc_sink, number) + sizeof s->out->number) &&
+            (s->out->number != NULL)) {
+            return s->out->number(s->out->ctx, name, nlen, &v, start,
+                                  (size_t)(s->t.p - start), &at)
+                       ? CF_TRUE
+                       : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+        }
     }
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
