@@ -1,7 +1,7 @@
 /*
- * escapes_internal.h - a run of escapes in a string, for the readers of JSON and TOML:
- * the ones that a string most often has, at the cursor's speed. Whatever is not among
- * them is left to cf_text_esc_decode, which has every rule and every refusal.
+ * escapes_internal.h - a run of escapes in a string, for the readers of JSON, TOML and
+ * YAML: the ones that a string most often has, at the cursor's speed. Whatever is not
+ * among them is left to cf_text_esc_decode, which has every rule and every refusal.
  */
 #ifndef CF_ESCAPES_INTERNAL_H
 #define CF_ESCAPES_INTERNAL_H

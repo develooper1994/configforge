@@ -181,7 +181,7 @@ typedef struct long_text {
     int         seen;
     int         same;
     char        text[40000];
-    char        work[70000];
+    char        work[1 << 20];
     size_t      used;
 } long_text;
 
@@ -235,7 +235,7 @@ static void test_long_escapes(void) {
                                           {"ab\\\"", "ab\""}};
     static const size_t      lengths[] = {1,   84,  85,  127,  128,  252,  253,   254,
                                           255, 256, 257, 1000, 8191, 8192, 10000, 0};
-    static const char* const formats[] = {"json", "toml", NULL};
+    static const char* const formats[] = {"json", "toml", "yaml", NULL};
     static long_text         t;
     static char              want[40000];
     static char              doc[1 << 18];
@@ -251,7 +251,8 @@ static void test_long_escapes(void) {
 
         for (u = 0; (codec != NULL) && (u < (sizeof unit / sizeof unit[0])); ++u) {
             for (l = 0; lengths[l] != 0u; ++l) {
-                for (lent = 0; lent < 2; ++lent) {
+                for (lent = (f == 2u) ? 1 : 0; lent < 2;
+                     ++lent) { /* YAML's needs one */
                     const size_t wrote = strlen(unit[u].written);
                     const size_t reads = strlen(unit[u].read);
                     cf_doc_sink  sink;
@@ -264,7 +265,9 @@ static void test_long_escapes(void) {
                         memcpy(&want[k * reads], unit[u].read, reads);
                     }
                     for (i = 0; i < 3; ++i) {
-                        p += sprintf(p, json ? "%s\"k%d\":\"" : "%sk%d = \"",
+                        p += sprintf(p,
+                                     json ? "%s\"k%d\":\""
+                                          : ((f == 1u) ? "%sk%d = \"" : "%sk%d: \""),
                                      json ? ((i == 0) ? "{" : ",") : "", i);
                         for (k = 0; k < lengths[l]; ++k) {
                             memcpy(p, unit[u].written, wrote);

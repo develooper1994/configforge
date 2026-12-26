@@ -24,6 +24,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "escapes_internal.h"
 #include "window_internal.h"
 #include "yaml_internal.h"
 
@@ -1027,6 +1028,15 @@ static const cf_text_esc_simple yp_simple[] = {
 static const cf_text_esc_family yp_family = {yp_simple, "x",           "u",      "U",
                                              0u,        CF_ESC_AT_BAD, CF_NL_ANY};
 
+/* Those of one byte, for escapes_run. */
+static const char yp_letters[ESCAPES_LETTERS] = {
+    ' ', 0,    '"',  0, 0,    0,      0,    0, 0, 0, 0, 0, 0,    0, 0,    '/',
+    0,   0,    0,    0, 0,    0,      0,    0, 0, 0, 0, 0, 0,    0, 0,    0,
+    0,   0,    0,    0, 0,    0,      0,    0, 0, 0, 0, 0, 0,    0, 0,    0,
+    0,   0,    0,    0, 0,    0,      0,    0, 0, 0, 0, 0, '\\', 0, 0,    0,
+    0,   '\a', '\b', 0, 0,    '\033', '\f', 0, 0, 0, 0, 0, 0,    0, '\n', 0,
+    0,   0,    '\r', 0, '\t', 0,      '\v', 0, 0, 0, 0, 0, 0,    0, 0,    0};
+
 /* With y->p on the letter after the backslash. */
 static cf_bool yp_escape(yp* y, size_t* k, int n) {
     cf_text_esc r;
@@ -1094,6 +1104,13 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
             break;
         }
         if ((quote == '"') && (c == '\\')) {
+            const char* const was = y->p;
+
+            k = escapes_run(yp_letters, CF_FALSE, &y->p, y->end, y->buf, y->cap, y->cap,
+                            k);
+            if (y->p != was) {
+                continue;
+            }
             ++y->p;
             if (!yp_escape(y, &k, n)) {
                 return CF_FALSE;
