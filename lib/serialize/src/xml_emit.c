@@ -116,7 +116,7 @@ static unsigned xe_owner(const xml_enc* e) {
 static cf_bool xe_declared(const xml_enc* e, const char* pre, size_t n) {
     size_t i = e->low;
 
-    while (i < sizeof e->path) {
+    while ((i + 2u) < sizeof e->path) {
         const size_t len = (size_t)(unsigned char)e->path[i + 2u];
 
         if (len == n && memcmp(e->path + i + XE_HEAD, pre, n) == 0) {

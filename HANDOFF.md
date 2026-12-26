@@ -61,6 +61,12 @@ suite, `gate.misra` (cppcheck 2.19), and XML's writer over 60,000 random trees u
 ASan and UBSan.
 2.9.0: #371 green, then into dev, the full CI on dev, then #368 into main.
 
+Two sessions, so that they do not meet: the one with hardware counters does step 4 alone, on
+`claude/speed-counters` cut from this branch, and only the readers of JSON, TOML and YAML with
+the scans in `lib/text`. The cloud session does the rest: 2.9.0, this branch's CI, XML, and
+merging `claude/speed-counters` here. A machine that has shown its counters: WSL 2 with Ubuntu
+26.04 (`counters.py --check` said yes); whether it counts cache misses too is not known.
+
 To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON

@@ -417,6 +417,8 @@ static xml_slot* xml_slot_of(const xml_scan* s, const char* name, size_t n,
         xml_slot*    x  = &s->index[i];
         const cf_u32 at = x->mark & (cf_u32)XML_DEPTH_BITS;
 
+        /* `at` is no deeper than s->depth, which is no deeper than the levels. */
+        CF_ANALYZER_COUNTED;
         if ((x->owner == 0u) || (at > s->depth) || (s->level[at].owner != x->owner)) {
             return x;
         }
