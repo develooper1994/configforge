@@ -4255,7 +4255,7 @@ D-277); a build without CF_WITH_MEMBERS refuses it.
 CF_NODISCARD CF_API cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1417).
+Implementation: [`cf_load` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1418).
 
 The struct from the command line, the environment and the defaults, the
 sources of cf_app; a key the table does not have is refused. For files and
@@ -4278,7 +4278,7 @@ Guarantee: basic. The fields before the wrong one are defined.
 CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1039).
+Implementation: [`cf_fields_read` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1040).
 
 Each field from a configuration.
 Guarantee: strong. `out` is written only when every field was read; CF_FALSE,
@@ -4299,7 +4299,7 @@ Guarantee: basic. As cf_fields_define.
 CF_NODISCARD CF_API cf_bool cf_fields_read_under(const struct cf_config* c, const char*             under, const cf_field* fields, size_t count, size_t each, void* out, cf_error* err);
 ```
 
-Implementation: [`cf_fields_read_under` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1044).
+Implementation: [`cf_fields_read_under` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1045).
 
 Guarantee: strong. As cf_fields_read.
 
@@ -4307,7 +4307,7 @@ Guarantee: strong. As cf_fields_read.
 CF_API cf_bool cf_fields_edit(struct cf_edit* e, const char* under, const cf_field* fields, size_t count, size_t each, const void* in, cf_error* err);
 ```
 
-Implementation: [`cf_fields_edit` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1387).
+Implementation: [`cf_fields_edit` (lib/config/src/core/fields.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/fields.c#L1388).
 
 The struct `in` written back (2.9, D-297): each field whose value is not the one of
 the configuration that `e` was begun from is set in `e`, and cf_edit_commit writes

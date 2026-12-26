@@ -20,7 +20,10 @@
 CF_INLINE char escapes_letter(const char* letters, char c) {
     const int k = (int)(unsigned char)c - 0x20;
 
-    return ((k >= 0) && (k < ESCAPES_LETTERS)) ? letters[k] : '\0';
+    if ((k < 0) || (k >= ESCAPES_LETTERS)) {
+        return '\0';
+    }
+    return letters[k];
 }
 
 /* The four hexadecimal digits at p, or CF_FALSE. All four are looked at together, a

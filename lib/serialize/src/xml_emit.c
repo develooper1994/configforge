@@ -468,7 +468,7 @@ static cf_bool xe_end(void* ctx) {
     if (e->frames == 0u || !xe_settled(e)) {
         return CF_FALSE;
     }
-    while (e->low < sizeof e->path && xe_owner(e) == e->frames) {
+    while (((size_t)e->low + XE_HEAD) <= sizeof e->path && xe_owner(e) == e->frames) {
         e->low = (cf_u16)(e->low + (unsigned char)e->path[e->low + 2] + XE_HEAD);
     }
     top  = --e->frames;
@@ -493,12 +493,10 @@ static cf_bool xe_end(void* ctx) {
         }
     } else if ((is & XE_HOLDS) != 0u) {
         xe_line(e, e->level);
-    } else if ((is & XE_ATTR) != 0u) {
-        /* declarations alone: no text, so none is given */
-    } else if (top != 0u) {
+    } else if ((is & XE_ATTR) == 0u && top != 0u) {
         return CF_FALSE; /* the reader takes an empty element for a text */
     } else {
-        /* an empty document */
+        /* declarations alone, which have no text to give, or an empty document */
     }
     xe_tag(e, "</", name, n);
     if (top != 0u) {

@@ -444,16 +444,10 @@ CF_INLINE void js_int(cf_value* v, cf_i64 i) {
 }
 
 /* In both of its callers, which a compiler that counts them would not do: a call a
-   number is 7 to 12% of a document of numbers in tables. */
-#if CF_GNUC
-#define JS_IN_PLACE CF_INLINE __attribute__((always_inline))
-#else
-#define JS_IN_PLACE CF_INLINE
-#endif
-
-/* A number is worth what its digits came to while they were read, as yyjson's
+   number is 7 to 12% of a document of numbers in tables.
+   A number is worth what its digits came to while they were read, as yyjson's
    read_num has it; one of more digits than a word holds is read again, as text. */
-JS_IN_PLACE cf_bool js_number(js_scan* s, cf_value* v) {
+CF_IN_PLACE cf_bool js_number(js_scan* s, cf_value* v) {
     const char* const start   = s->t.p;
     const char* const end     = s->t.end;
     const char*       p       = start;

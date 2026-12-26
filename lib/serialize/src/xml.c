@@ -62,11 +62,16 @@
 #define XML_INPUT_MAX 0x7FFFFFFFu
 #define XML_NONE 0xFFFFFFFFu
 
+/* Whether the open levels are in a frame of their own. A program that keeps its keys
+   this short counts its stack, and one frame with all of it is past a kilobyte; the
+   others have the levels in the reader itself, which is faster by a twentieth. */
+#define XML_APART (CF_KEY_MAX < 128)
+
 /* What there is room for in the reader itself; past it the sink's workspace is
    asked for more. */
-#define XML_NAMES 32u
+#define XML_NAMES (XML_APART ? 16u : 32u)
 #define XML_NOTES 64u
-#define XML_TEXT 128u
+#define XML_TEXT (XML_APART ? 64u : 128u)
 
 /* A level is asked through the index when it has more names than this. */
 #define XML_FEW 8u
@@ -79,7 +84,9 @@ enum {
     XML_IS_BEGUN  = 8,  /* the sink has its table                     */
     XML_IS_MEMBER = 16, /* it is one of a list                       */
     XML_IS_RUN    = 32, /* the sink has a list that its last child is of */
-    XML_IS_SCOPE  = 64  /* it declares a prefix                       */
+    XML_IS_SCOPE  = 64, /* it declares a prefix                       */
+    XML_IS_SORTED =
+        128 /* its names, which are many, are in order and not in the index */
 };
 
 /* A name at an open level, an attribute's or a child's, where the document has it. */
@@ -154,7 +161,11 @@ typedef struct xml_scan {
     cf_u32   wait_n;
     cfi_spot wait_spot;
 
+#if XML_APART
+    xml_level* level; /* CF_MAX_DEPTH + 1 of them */
+#else
     xml_level level[CF_MAX_DEPTH + 1];
+#endif
 } xml_scan;
 
 /* ================================================================== *
@@ -455,6 +466,42 @@ static cf_bool xml_many(const xml_scan* s, cf_u32 depth) {
                                                                          : CF_FALSE;
 }
 
+/* Whether the names of the level are asked by the index, where there is one. */
+static cf_bool xml_indexed(const xml_scan* s, cf_u32 depth) {
+    return (((s->level[depth].is & (unsigned)XML_IS_SORTED) == 0u) &&
+            xml_many(s, depth))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The name beside that of the entry, in the order of their bytes: below 0, 0 or
+   above 0. */
+static int xml_order(const xml_scan* s, const char* name, size_t n, size_t entry) {
+    const xml_name* const e    = &s->names[entry];
+    const size_t          have = (size_t)(e->n >> 1);
+    const int             c    = memcmp(name, &s->c.base[e->at], (n < have) ? n : have);
+
+    if ((c != 0) || (n == have)) {
+        return c;
+    }
+    return (n < have) ? -1 : 1;
+}
+
+/* Whether the names of the level that is open last are each above the one before. */
+static cf_bool xml_ascending(const xml_scan* s) {
+    size_t i = (size_t)s->level[s->depth].first + 1u;
+
+    while (i < s->nnames) {
+        const xml_name* const e = &s->names[i];
+
+        if (xml_order(s, &s->c.base[e->at], (size_t)(e->n >> 1), i - 1u) <= 0) {
+            return CF_FALSE;
+        }
+        ++i;
+    }
+    return CF_TRUE;
+}
+
 /* Room in the index for the names as they are: twice the room when it is half full,
    and the open levels that have many moved over. CF_FALSE leaves the names to be
    asked one after another, which answers the same. */
@@ -481,7 +528,7 @@ static cf_bool xml_index_room(xml_scan* s) {
     s->index    = slot;
     s->capindex = c;
     for (d = 1u; d <= s->depth; ++d) {
-        if (xml_many(s, d) != CF_FALSE) {
+        if (xml_indexed(s, d) != CF_FALSE) {
             for (i = s->level[d].first; i < xml_names_end(s, d); ++i) {
                 xml_slot_put(s, (cf_u32)i, d);
             }
@@ -490,14 +537,37 @@ static cf_bool xml_index_room(xml_scan* s) {
     return CF_TRUE;
 }
 
-/* A name at the level that is open last, or XML_NONE. Where the index was asked and
-   has it not, `gap` is the slot where it goes and `mark` what goes in it. */
-static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n, xml_slot** gap,
-                       cf_u32* mark) {
-    size_t i = s->level[s->depth].first;
+/* The names of the level that is open last are in order no more: they go into the
+   index. */
+static void xml_unsorted(xml_scan* s) {
+    const size_t was = s->capindex;
+    size_t       i;
 
-    *gap = NULL;
-    if ((s->capindex != 0u) && xml_many(s, s->depth)) {
+    s->level[s->depth].is &= ~(unsigned)XML_IS_SORTED;
+    if (!xml_index_room(s)) {
+        s->capindex = 0u;
+    } else if (was == s->capindex) {
+        for (i = s->level[s->depth].first; i < s->nnames; ++i) {
+            xml_slot_put(s, (cf_u32)i, s->depth);
+        }
+    } else {
+        /* made with them in it */
+    }
+}
+
+/* xml_find where the level has many names. While they come in order, one above the last
+   is none of them, and the index, whose slots are all over its memory, is not asked. */
+static CF_NOINLINE cf_u32 xml_find_many(xml_scan* s, const char* name, size_t n,
+                                        xml_slot** gap, cf_u32* mark) {
+    size_t i;
+
+    if ((s->level[s->depth].is & (unsigned)XML_IS_SORTED) != 0u) {
+        if (xml_order(s, name, n, s->nnames - 1u) > 0) {
+            return XML_NONE;
+        }
+        xml_unsorted(s);
+    }
+    if (s->capindex != 0u) {
         xml_slot* x = xml_slot_of(s, name, n, s->depth, mark);
 
         if (x->owner == s->level[s->depth].owner) {
@@ -505,6 +575,24 @@ static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n, xml_slot**
         }
         *gap = x;
         return XML_NONE;
+    }
+    for (i = s->level[s->depth].first; i < s->nnames; ++i) {
+        if (xml_same(s, &s->names[i], name, n) != CF_FALSE) {
+            return (cf_u32)i;
+        }
+    }
+    return XML_NONE;
+}
+
+/* A name at the level that is open last, or XML_NONE. Where the index was asked and
+   has it not, `gap` is the slot where it goes and `mark` what goes in it. */
+static cf_u32 xml_find(xml_scan* s, const char* name, size_t n, xml_slot** gap,
+                       cf_u32* mark) {
+    size_t i = s->level[s->depth].first;
+
+    *gap = NULL;
+    if ((s->nnames - i) > XML_FEW) {
+        return xml_find_many(s, name, n, gap, mark);
     }
     for (; i < s->nnames; ++i) {
         if (xml_same(s, &s->names[i], name, n) != CF_FALSE) {
@@ -514,11 +602,40 @@ static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n, xml_slot**
     return XML_NONE;
 }
 
+/* The last of the `many` names of a level goes into the index, at `gap` if any, unless
+   they are in order. */
+static CF_NOINLINE void xml_index_name(xml_scan* s, size_t many, xml_slot* gap,
+                                       cf_u32 mark) {
+    const size_t was = s->capindex;
+    size_t       i;
+
+    if ((many == (XML_FEW + 1u)) && xml_ascending(s)) {
+        s->level[s->depth].is |= (unsigned)XML_IS_SORTED;
+    }
+    if ((s->level[s->depth].is & (unsigned)XML_IS_SORTED) != 0u) {
+        return;
+    }
+    if (!xml_index_room(s)) {
+        s->capindex = 0u; /* and what it had is made again if there is room */
+    } else if (was != s->capindex) {
+        /* made with this name in it */
+    } else if (many == (XML_FEW + 1u)) {
+        for (i = s->level[s->depth].first; i < s->nnames; ++i) {
+            xml_slot_put(s, (cf_u32)i, s->depth);
+        }
+    } else if (gap != NULL) {
+        xml_slot_fill(s, gap, (cf_u32)(s->nnames - 1u), s->depth, mark);
+    } else {
+        xml_slot_put(s, (cf_u32)(s->nnames - 1u), s->depth);
+    }
+}
+
 /* The name that xml_find has not found is one of the level's, at `gap` if any. */
 static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
                             xml_slot* gap, cf_u32 mark) {
     const size_t used = s->nnames * sizeof(xml_name);
-    char*        room = (char*)(void*)s->names;
+    void*        any  = s->names;
+    char*        room = (char*)any;
     size_t       many;
 
     if ((used + sizeof(xml_name)) > s->capnames) {
@@ -526,30 +643,15 @@ static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
                           used + sizeof(xml_name))) {
             return xml_no_room(s);
         }
-        s->names = (xml_name*)(void*)room;
+        any      = room;
+        s->names = (xml_name*)any;
     }
     s->names[s->nnames].at = at;
     s->names[s->nnames].n  = ((cf_u32)n << 1) | (attr ? 1u : 0u);
     ++s->nnames;
     many = s->nnames - s->level[s->depth].first;
     if (many > XML_FEW) {
-        const size_t was = s->capindex;
-
-        if (!xml_index_room(s)) {
-            s->capindex = 0u; /* and what it had is made again if there is room */
-        } else if (was != s->capindex) {
-            /* made with this name in it */
-        } else if (many == (XML_FEW + 1u)) {
-            size_t i;
-
-            for (i = s->level[s->depth].first; i < s->nnames; ++i) {
-                xml_slot_put(s, (cf_u32)i, s->depth);
-            }
-        } else if (gap != NULL) {
-            xml_slot_fill(s, gap, (cf_u32)(s->nnames - 1u), s->depth, mark);
-        } else {
-            xml_slot_put(s, (cf_u32)(s->nnames - 1u), s->depth);
-        }
+        xml_index_name(s, many, gap, mark);
     }
     return CF_TRUE;
 }
@@ -558,16 +660,23 @@ static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
  * The look ahead
  * ================================================================== */
 
+/* A place or a count of the document, of which each level has four. */
+#if XML_APART
+typedef cf_u32 xml_far;
+#else
+typedef size_t xml_far;
+#endif
+
 /* An element on the way: its name, its last child's, and their notes. */
 typedef struct xml_ahead {
-    const char* prev; /* the last child's name, or NULL */
-    size_t      nprev;
-    size_t      prev_note; /* the note of the run the last child is of */
-    size_t      note;      /* its own, XML_NO_NOTE without one */
-    cf_bool     member;    /* one of a run whose first has the note */
+    xml_far prev;      /* the last child's name in the document */
+    xml_far nprev;     /* 0 without one */
+    xml_far prev_note; /* the note of the run the last child is of */
+    xml_far note;      /* its own, XML_NO_NOTE without one */
+    cf_bool member;    /* one of a run whose first has the note */
 } xml_ahead;
 
-#define XML_NO_NOTE ((size_t)-1)
+#define XML_NO_NOTE 0xFFFFFFFFu
 
 /* Past the rest of a tag. Whether it has attributes and whether it is empty; NULL
    where the document ends in it. */
@@ -640,7 +749,7 @@ static const char* xml_seek(const char* p, const char* end, char c) {
 
 /* One more note, or XML_NO_NOTE when there is no room: those there are stay right,
    and what comes after them is looked at again. */
-static size_t xml_note_new(xml_scan* s, cf_bool* full) {
+static xml_far xml_note_new(xml_scan* s, cf_bool* full) {
     if (*full ||
         ((s->nnotes == s->capnotes) &&
          !cf_sink_grow(s->c.out, &s->notes, &s->capnotes, s->nnotes, s->nnotes + 1u))) {
@@ -649,13 +758,14 @@ static size_t xml_note_new(xml_scan* s, cf_bool* full) {
     }
     s->notes[s->nnotes] = '\0';
     ++s->nnotes;
-    return s->nnotes - 1u;
+    return (xml_far)(s->nnotes - 1u);
 }
 
 /* Makes the notes from the element whose name ends at p. What is wrong in the
    document ends the look, and is found when it is read. */
 static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
     xml_ahead         up[CF_MAX_DEPTH + 1];
+    const char* const base  = s->c.base;
     const char* const end   = s->c.end;
     const char*       p     = &name[n];
     size_t            d     = 0u;
@@ -666,19 +776,19 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
     s->nnotes = 0u;
     s->note   = 0u;
 
-    up[0].prev      = name;
-    up[0].nprev     = n;
+    up[0].prev      = (xml_far)(name - base);
+    up[0].nprev     = (xml_far)n;
     up[0].prev_note = xml_note_new(s, &full);
     p               = xml_tag_end(p, end, &attrs, &empty);
     if (!empty) {
         d            = 1u;
-        up[1].prev   = NULL;
+        up[1].nprev  = 0u;
         up[1].note   = 0u;
         up[1].member = CF_FALSE;
     }
     while (p != NULL) {
         cf_bool same;
-        size_t  note = XML_NO_NOTE;
+        xml_far note = XML_NO_NOTE;
 
         p = xml_seek(p, end, '<');
         if ((p == NULL) || ((size_t)(end - p) < 3u)) {
@@ -697,11 +807,11 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
             continue;
         }
         ++p;
-        n    = xml_name_length(p, end, CF_TRUE);
-        same = ((up[d].prev != NULL) && (up[d].nprev == n) &&
-                (memcmp(up[d].prev, p, n) == 0))
-                   ? CF_TRUE
-                   : CF_FALSE;
+        n = xml_name_length(p, end, CF_TRUE);
+        same =
+            ((n != 0u) && (up[d].nprev == n) && (memcmp(&base[up[d].prev], p, n) == 0))
+                ? CF_TRUE
+                : CF_FALSE;
         if (same && (up[d].prev_note != XML_NO_NOTE)) {
             s->notes[up[d].prev_note] = '\1';
         }
@@ -718,8 +828,8 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
         if (attrs && !same) {
             note = xml_note_new(s, &full);
         }
-        up[d].prev  = name;
-        up[d].nprev = n;
+        up[d].prev  = (xml_far)(name - base);
+        up[d].nprev = (xml_far)n;
         if (!same) {
             up[d].prev_note = note;
         }
@@ -728,7 +838,7 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
                 break;
             }
             ++d;
-            up[d].prev   = NULL;
+            up[d].nprev  = 0u;
             up[d].note   = note;
             up[d].member = same;
         }
@@ -1194,14 +1304,16 @@ static CF_NOINLINE cf_bool xml_take_prefixed(xml_scan* s, cf_bool attr, size_t* 
         what = "a name with two colons";
     } else if (xml_name_length(&p[pre + 1u], &p[all], CF_FALSE) != post) {
         what = "a name whose part after the colon is no name";
-    } else if (!xml_is(p, pre, "xmlns")) {
-        /* any other prefix */
-    } else if (!attr) {
-        what = "an element's prefix cannot be xmlns";
-    } else if (xml_is(&p[pre + 1u], post, "xmlns")) {
-        what = "a declaration of the prefix that declares, xmlns:xmlns";
+    } else if (xml_is(p, pre, "xmlns")) {
+        if (!attr) {
+            what = "an element's prefix cannot be xmlns";
+        } else if (xml_is(&p[pre + 1u], post, "xmlns")) {
+            what = "a declaration of the prefix that declares, xmlns:xmlns";
+        } else {
+            /* a declaration */
+        }
     } else {
-        /* a declaration */
+        /* any other prefix */
     }
     if (what != NULL) {
         cfi_cur_here(&s->c, &w);
@@ -1402,7 +1514,24 @@ static cf_u32 xml_in_scope(const xml_scan* s, const char* name, size_t n) {
         if ((s->level[d].is & (unsigned)XML_IS_SCOPE) == 0u) {
             continue; /* most declare none, and may have many names */
         }
-        if ((s->capindex != 0u) && xml_many(s, d)) {
+        if ((s->level[d].is & (unsigned)XML_IS_SORTED) != 0u) {
+            size_t low  = s->level[d].first;
+            size_t high = xml_names_end(s, d);
+
+            while (low < high) {
+                const size_t mid = low + ((high - low) / 2u);
+                const int    c   = xml_order(s, name, n, mid);
+
+                if (c == 0) {
+                    return d;
+                }
+                if (c < 0) {
+                    high = mid;
+                } else {
+                    low = mid + 1u;
+                }
+            }
+        } else if ((s->capindex != 0u) && xml_many(s, d)) {
             cf_u32 mark = 0u;
 
             if (xml_slot_of(s, name, n, d, &mark)->owner == s->level[d].owner) {
@@ -1995,8 +2124,11 @@ static cf_bool xml_start(xml_scan* s, const cf_blob* in, const cf_doc_sink* out,
         fits = (any16 || (said == CF_ENCODING_UTF16LE) || (said == CF_ENCODING_UTF16BE))
                    ? CF_TRUE
                    : CF_FALSE;
+        /* a mark of UTF-8 says the encoding as one of UTF-16 does */
         if ((fits != ((wide != CF_ENCODING_UTF8) ? CF_TRUE : CF_FALSE)) ||
-            (fits && !any16 && (said != wide))) {
+            (fits && !any16 && (said != wide)) ||
+            ((said != CF_ENCODING_UTF8) && (in->n >= 3u) &&
+             (memcmp(in->p, "\xEF\xBB\xBF", 3) == 0))) {
             return cfi_cur_fail(&s->c, CF_REASON_ENCODING,
                                 "the encoding that is declared is not the document's");
         }
@@ -2084,12 +2216,20 @@ static cf_bool xml_read(xml_scan* s) {
                                  "a document without an element");
 }
 
+#if XML_APART
+static CF_NOINLINE cf_bool xml_decode_in(const cf_blob* in, const cf_doc_sink* out,
+                                         xml_level* level, cf_error* err) {
+#else
 static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+#endif
     xml_scan s;
     xml_name names[XML_NAMES];
     char     notes[XML_NOTES];
     char     text[XML_TEXT];
 
+#if XML_APART
+    s.level = level;
+#endif
     s.depth     = 0u;
     s.opened    = 0u;
     s.names     = names;
@@ -2120,6 +2260,14 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     s.at.col    = 1u;
     return (xml_start(&s, in, out, err) && xml_read(&s)) ? CF_TRUE : CF_FALSE;
 }
+
+#if XML_APART
+static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    xml_level level[CF_MAX_DEPTH + 1];
+
+    return xml_decode_in(in, out, level, err);
+}
+#endif
 
 #if CF_WITH_EMIT
 

@@ -1548,28 +1548,28 @@
 - field_key_long 830-833
 - field_get_list 837-866
 - field_get_one 869-876
-- field_get_element 880-911
-- field_get_map 914-955
-- field_get_tables 958-985
-- fields_get 988-1037
-- cf_fields_read 1039-1042
-- cf_fields_read_under 1044-1060
-- struct field_out 1067-1072
-- field_unfit 1074-1076
-- field_set 1079-1082
-- field_take_int 1085-1110
-- field_widen 1115-1134
-- field_take_real 1137-1153
-- field_give 1157-1196
-- field_give_count 1201-1220
-- field_give_one 1223-1246
-- field_give_element 1249-1273
-- field_name_at 1276-1292
-- field_bad_name 1295-1309
-- field_give_tables 1312-1353
-- fields_give 1356-1385
-- cf_fields_edit 1387-1415
-- cf_load 1417-1435
+- field_get_element 880-912
+- field_get_map 915-956
+- field_get_tables 959-986
+- fields_get 989-1038
+- cf_fields_read 1040-1043
+- cf_fields_read_under 1045-1061
+- struct field_out 1068-1073
+- field_unfit 1075-1077
+- field_set 1080-1083
+- field_take_int 1086-1111
+- field_widen 1116-1135
+- field_take_real 1138-1154
+- field_give 1158-1197
+- field_give_count 1202-1221
+- field_give_one 1224-1247
+- field_give_element 1250-1274
+- field_name_at 1277-1293
+- field_bad_name 1296-1310
+- field_give_tables 1313-1354
+- fields_give 1357-1386
+- cf_fields_edit 1388-1416
+- cf_load 1418-1436
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41
@@ -2829,35 +2829,37 @@
 - #define CF_UNLIKELY 295
 - #define CF_NOINLINE 302
 - #define CF_NOINLINE 304
-- #define CF_ANALYZER_COUNTED 316
-- #define CF_ANALYZER_FILLED 317
-- #define CF_ANALYZER_COUNTED 319
-- #define CF_ANALYZER_FILLED 320
-- #define CF_HAVE_CLZ64 332
-- #define CF_HAVE_CLZ64 334
-- #define CF_WORD_LITTLE 338
-- #define CF_WORD_LITTLE 340
-- #define CF_ATOMIC_KIND 353
-- #define CF_ATOMIC_GCC_ATOMIC 356
-- #define CF_ATOMIC_KIND 357
-- #define CF_ATOMIC_GCC_SYNC 360
+- #define CF_IN_PLACE 310
+- #define CF_IN_PLACE 312
+- #define CF_ANALYZER_COUNTED 324
+- #define CF_ANALYZER_FILLED 325
+- #define CF_ANALYZER_COUNTED 327
+- #define CF_ANALYZER_FILLED 328
+- #define CF_HAVE_CLZ64 340
+- #define CF_HAVE_CLZ64 342
+- #define CF_WORD_LITTLE 346
+- #define CF_WORD_LITTLE 348
 - #define CF_ATOMIC_KIND 361
-- #define CF_ATOMIC_WIN32 363
-- #define CF_ATOMIC_KIND 364
-- #define CF_ATOMIC_C11 368
+- #define CF_ATOMIC_GCC_ATOMIC 364
+- #define CF_ATOMIC_KIND 365
+- #define CF_ATOMIC_GCC_SYNC 368
 - #define CF_ATOMIC_KIND 369
-- #define CF_ATOMIC_NONE 371
+- #define CF_ATOMIC_WIN32 371
 - #define CF_ATOMIC_KIND 372
-- struct cf_refcount 381-383
-- cf_is_digit 405-407
-- cf_is_upper 408-410
-- cf_is_lower 411-413
-- cf_is_alpha 414-416
-- cf_is_alnum 417-419
-- cf_is_space 420-423
-- cf_to_lower 424-426
-- cf_to_upper 427-429
-- #define CF_I64_DIGITS 442
+- #define CF_ATOMIC_C11 376
+- #define CF_ATOMIC_KIND 377
+- #define CF_ATOMIC_NONE 379
+- #define CF_ATOMIC_KIND 380
+- struct cf_refcount 389-391
+- cf_is_digit 413-415
+- cf_is_upper 416-418
+- cf_is_lower 419-421
+- cf_is_alpha 422-424
+- cf_is_alnum 425-427
+- cf_is_space 428-431
+- cf_to_lower 432-434
+- cf_to_upper 435-437
+- #define CF_I64_DIGITS 450
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -3517,10 +3519,10 @@
 - cfi_dom_textual 447-449
 - dom_put 452-460
 `lib/serialize/src/escapes_internal.h`
-- escapes_letter 20-24
-- escapes_hex4 29-43
-- escapes_unicode 47-72
-- escapes_run 79-113
+- escapes_letter 20-27
+- escapes_hex4 32-46
+- escapes_unicode 50-75
+- escapes_run 82-116
 `lib/serialize/src/flatbuffers.c`
 - struct fb_bytes 33-36
 - struct fb_str 38-41
@@ -3744,53 +3746,53 @@
 - js5_name 345-390
 - js_number_value 397-438
 - js_int 441-444
-- js_number 456-530
-- js5_hex 534-571
-- js5_number 577-642
-- js_value_at 651-656
-- js_value 658-666
-- js_string_ends 678-721
-- js_word_ends 726-751
-- js_hold 754-768
-- js_solid 771-775
-- js_comma 780-805
-- js_between_more 813-849
-- js_between 852-867
-- js_member_name 873-908
-- js_name_lies 913-933
-- js_kept 936-941
-- js_object 943-997
-- js_numeric 1001-1003
-- js_numbers 1009-1044
-- js_array 1047-1088
-- js_text_scalar 1090-1103
-- js_text_insitu 1110-1120
-- js_text_kept 1127-1185
-- js_text 1189-1212
-- js_scalar_at 1215-1288
-- js_start 1290-1301
-- js_top 1304-1320
-- js_bottom 1323-1330
-- js_document 1333-1337
-- js_decode 1339-1355
-- js_decode_feed 1359-1377
-- json_decode_stream 1379-1383
-- json5_decode_stream 1385-1389
-- json_decode 1397-1404
-- cfi_json_projection_probe 1407-1413
-- json5_decode 1416-1423
-- cfi_json_decode_insitu 1426-1437
-- js_lazy_scan 1446-1454
-- js_lazy_string 1458-1506
-- js_lazy_word 1509-1515
-- js_lazy_name 1518-1540
-- js_lazy_walk 1544-1612
-- cfi_json_lazy_index 1614-1620
-- cfi_json_lazy_name 1622-1637
-- js_lazy_same 1640-1646
-- cfi_json_lazy_named 1648-1702
-- js_lazy_read 1705-1747
-- cfi_json_lazy_value 1749-1766
+- js_number 450-524
+- js5_hex 528-565
+- js5_number 571-636
+- js_value_at 645-650
+- js_value 652-660
+- js_string_ends 672-715
+- js_word_ends 720-745
+- js_hold 748-762
+- js_solid 765-769
+- js_comma 774-799
+- js_between_more 807-843
+- js_between 846-861
+- js_member_name 867-902
+- js_name_lies 907-927
+- js_kept 930-935
+- js_object 937-991
+- js_numeric 995-997
+- js_numbers 1003-1038
+- js_array 1041-1082
+- js_text_scalar 1084-1097
+- js_text_insitu 1104-1114
+- js_text_kept 1121-1179
+- js_text 1183-1206
+- js_scalar_at 1209-1282
+- js_start 1284-1295
+- js_top 1298-1314
+- js_bottom 1317-1324
+- js_document 1327-1331
+- js_decode 1333-1349
+- js_decode_feed 1353-1371
+- json_decode_stream 1373-1377
+- json5_decode_stream 1379-1383
+- json_decode 1391-1398
+- cfi_json_projection_probe 1401-1407
+- json5_decode 1410-1417
+- cfi_json_decode_insitu 1420-1431
+- js_lazy_scan 1440-1448
+- js_lazy_string 1452-1500
+- js_lazy_word 1503-1509
+- js_lazy_name 1512-1534
+- js_lazy_walk 1538-1606
+- cfi_json_lazy_index 1608-1614
+- cfi_json_lazy_name 1616-1631
+- js_lazy_same 1634-1640
+- cfi_json_lazy_named 1642-1696
+- js_lazy_read 1699-1741
+- cfi_json_lazy_value 1743-1760
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -4418,46 +4420,46 @@
 - toml_long_real 1388-1418
 - toml_number_ends 1422-1427
 - toml_short_real 1432-1467
-- toml_short_number 1480-1506
-- toml_number 1508-1651
-- toml_key_ends 1671-1714
-- toml_string_ends 1727-1776
-- toml_word_ends 1780-1798
-- toml_hold 1801-1814
-- toml_keyval 1818-1864
-- toml_numeric 1867-1869
-- toml_comma 1874-1899
-- toml_numbers 1905-1941
-- toml_array 1946-2015
-- toml_inline_table 2020-2076
-- toml_lies 2082-2092
-- toml_emit_text 2094-2101
-- toml_value 2103-2211
-- toml_line_first 2238-2247
-- cfi_toml_has_tables 2251-2267
-- toml_plan_room 2270-2304
-- toml_plan_append 2308-2321
-- toml_plan_add 2329-2370
-- toml_plan_init 2373-2392
-- toml_plan_order 2396-2441
-- toml_track_reset 2444-2452
-- toml_remember_closed 2467-2505
-- toml_closed_prefix 2508-2535
-- toml_close_to 2537-2567
-- toml_push 2569-2610
-- toml_header 2612-2708
-- toml_lines 2711-2732
-- toml_read 2736-2778
-- toml_dry_open 2781-2786
-- toml_dry_scalar 2788-2797
-- toml_dry_end 2799-2802
-- toml_plan 2810-2841
-- toml_document 2844-2885
-- toml_decode_scan 2887-2893
-- toml_decode_stream 2897-2912
-- cfi_toml_decode_ordered 2918-2924
-- cfi_toml_decode_include 2929-2941
-- toml_decode 2943-2945
+- toml_short_number 1474-1500
+- toml_number 1502-1645
+- toml_key_ends 1665-1708
+- toml_string_ends 1721-1770
+- toml_word_ends 1774-1792
+- toml_hold 1795-1808
+- toml_keyval 1812-1858
+- toml_numeric 1861-1863
+- toml_comma 1868-1893
+- toml_numbers 1899-1935
+- toml_array 1940-2011
+- toml_inline_table 2016-2072
+- toml_lies 2078-2088
+- toml_emit_text 2090-2097
+- toml_value 2099-2207
+- toml_line_first 2234-2243
+- cfi_toml_has_tables 2247-2263
+- toml_plan_room 2266-2300
+- toml_plan_append 2304-2317
+- toml_plan_add 2325-2366
+- toml_plan_init 2369-2388
+- toml_plan_order 2392-2437
+- toml_track_reset 2440-2448
+- toml_remember_closed 2463-2501
+- toml_closed_prefix 2504-2531
+- toml_close_to 2533-2563
+- toml_push 2565-2606
+- toml_header 2608-2704
+- toml_lines 2707-2728
+- toml_read 2732-2774
+- toml_dry_open 2777-2782
+- toml_dry_scalar 2784-2793
+- toml_dry_end 2795-2798
+- toml_plan 2806-2837
+- toml_document 2840-2881
+- toml_decode_scan 2883-2889
+- toml_decode_stream 2893-2908
+- cfi_toml_decode_ordered 2914-2920
+- cfi_toml_decode_include 2925-2937
+- toml_decode 2939-2941
 `lib/serialize/src/toml_edit.c`
 - te_at 34-39
 - te_line_end 41-46
@@ -4627,83 +4629,92 @@
 - typedef cfi_text_ends 134
 - cfi_text_skip 148-153
 `lib/serialize/src/xml.c`
-- struct xml_name 86-89
-- struct xml_slot 95-99
-- struct xml_level 103-110
-- struct xml_scan 112-158
-- xml_space 164-167
-- xml_stop 170-172
-- xml_no_char 175-183
-- xml_not_a_char 185-188
-- xml_name_wide 191-208
-- xml_name_length 248-282
-- xml_cut 286-292
-- xml_past 296-320
-- xml_spaces 323-338
-- xml_comment 340-352
-- xml_instruction 355-381
-- xml_fail_name 388-393
-- xml_no_room 395-397
-- xml_same 399-404
-- xml_slot_of 408-431
-- xml_slot_fill 433-438
-- xml_slot_put 440-446
-- xml_names_end 449-451
-- xml_many 453-456
-- xml_index_room 461-491
-- xml_find 495-515
-- xml_remember 518-555
-- struct xml_ahead 562-568
-- xml_tag_end 574-600
-- xml_no_element 604-630
-- xml_seek 634-639
-- xml_note_new 643-653
-- xml_look 657-736
-- xml_first_of_list 740-749
-- xml_refused 755-757
-- xml_scalar 759-773
-- xml_settle 777-792
-- xml_run_over 795-803
-- xml_begin 806-829
-- xml_text_add 836-871
-- xml_ref_number 875-913
-- xml_ref 917-973
-- xml_ref_fail 976-1011
-- xml_text_char 1014-1027
-- xml_references 1031-1057
-- xml_break 1060-1066
-- xml_blank_run 1070-1083
-- xml_content 1086-1133
-- xml_cdata 1136-1163
-- xml_is 1169-1171
-- xml_take_prefixed 1175-1213
-- xml_take_name 1216-1229
-- xml_attribute_value 1233-1294
-- xml_equals 1296-1308
-- xml_attribute 1310-1345
-- xml_child 1348-1389
-- xml_in_scope 1398-1422
-- xml_prefix 1426-1470
-- xml_prefixes 1474-1488
-- xml_trim 1495-1503
-- xml_hash_text 1507-1524
-- xml_close 1527-1578
-- xml_open 1581-1655
-- xml_end_tag 1658-1687
-- xml_pubid 1694-1699
-- xml_literal 1703-1734
-- xml_doctype 1738-1785
-- xml_marked 1788-1802
-- xml_declared 1805-1828
-- xml_version 1831-1841
-- xml_declaration 1845-1897
-- xml_recode 1900-1921
-- xml_wide 1925-1946
-- xml_named 1948-1957
-- xml_start 1960-2029
-- xml_read 2031-2085
-- xml_decode 2087-2122
-- cfi_xml_name_ok 2126-2129
+- struct xml_name 93-96
+- struct xml_slot 102-106
+- struct xml_level 110-117
+- struct xml_scan 119-169
+- xml_space 175-178
+- xml_stop 181-183
+- xml_no_char 186-194
+- xml_not_a_char 196-199
+- xml_name_wide 202-219
+- xml_name_length 259-293
+- xml_cut 297-303
+- xml_past 307-331
+- xml_spaces 334-349
+- xml_comment 351-363
+- xml_instruction 366-392
+- xml_fail_name 399-404
+- xml_no_room 406-408
+- xml_same 410-415
+- xml_slot_of 419-442
+- xml_slot_fill 444-449
+- xml_slot_put 451-457
+- xml_names_end 460-462
+- xml_many 464-467
+- xml_indexed 470-475
+- xml_order 479-488
+- xml_ascending 491-503
+- xml_index_room 508-538
+- xml_unsorted 542-556
+- xml_find_many 560-585
+- xml_find 589-603
+- xml_index_name 607-631
+- xml_remember 634-657
+- typedef xml_far 665
+- typedef xml_far 667
+- struct xml_ahead 671-677
+- xml_tag_end 683-709
+- xml_no_element 713-739
+- xml_seek 743-748
+- xml_note_new 752-762
+- xml_look 766-846
+- xml_first_of_list 850-859
+- xml_refused 865-867
+- xml_scalar 869-883
+- xml_settle 887-902
+- xml_run_over 905-913
+- xml_begin 916-939
+- xml_text_add 946-981
+- xml_ref_number 985-1023
+- xml_ref 1027-1083
+- xml_ref_fail 1086-1121
+- xml_text_char 1124-1137
+- xml_references 1141-1167
+- xml_break 1170-1176
+- xml_blank_run 1180-1193
+- xml_content 1196-1243
+- xml_cdata 1246-1273
+- xml_is 1279-1281
+- xml_take_prefixed 1285-1325
+- xml_take_name 1328-1341
+- xml_attribute_value 1345-1406
+- xml_equals 1408-1420
+- xml_attribute 1422-1457
+- xml_child 1460-1501
+- xml_in_scope 1510-1551
+- xml_prefix 1555-1599
+- xml_prefixes 1603-1617
+- xml_trim 1624-1632
+- xml_hash_text 1636-1653
+- xml_close 1656-1707
+- xml_open 1710-1784
+- xml_end_tag 1787-1816
+- xml_pubid 1823-1828
+- xml_literal 1832-1863
+- xml_doctype 1867-1914
+- xml_marked 1917-1931
+- xml_declared 1934-1957
+- xml_version 1960-1970
+- xml_declaration 1974-2026
+- xml_recode 2029-2050
+- xml_wide 2054-2075
+- xml_named 2077-2086
+- xml_start 2089-2161
+- xml_read 2163-2217
+- xml_decode_in 2220-2262
+- xml_decode 2265-2269
+- cfi_xml_name_ok 2274-2277
 `lib/serialize/src/xml_emit.c`
 - xe_blank 46-48
 - xe_trimmed 50-52
@@ -4726,8 +4737,8 @@
 - xe_array 359-375
 - xe_count 378-382
 - xe_scalar 384-459
-- xe_end 461-512
-- cfi_xml_encoder 514-531
+- xe_end 461-510
+- cfi_xml_encoder 512-529
 `lib/serialize/src/xml_internal.h`
 - struct xml_enc 23-40
 - typedef xml_enc_fits 43
@@ -4924,12 +4935,12 @@
 - yp_none_here 2002-2005
 - yp_tab_before 2008-2017
 - yp_block_node 2019-2119
-- yp_directive 2126-2203
-- yp_init 2205-2211
-- yp_documents 2214-2294
-- cf_yaml_parse 2296-2310
-- cfi_yaml_parse_window 2312-2334
-- typedef cf_yamlparse_empty 2339
+- yp_directive 2126-2214
+- yp_init 2216-2222
+- yp_documents 2225-2305
+- cf_yaml_parse 2307-2321
+- cfi_yaml_parse_window 2323-2345
+- typedef cf_yamlparse_empty 2350
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29
@@ -5058,48 +5069,48 @@
 - cf_text_utf8_encode 279-300
 `lib/text/src/vector_internal.h`
 - typedef vector 38
-- vector_load 40-42
-- vector_all 44-46
-- vector_or 48-50
-- vector_and 52-54
-- vector_mask 57-59
-- vector_is 62-64
-- vector_upto 66-68
-- vector_xor 70-72
-- vector_less 75-77
-- vector_below 80-82
-- vector_minus 85-87
-- vector_sum 89-93
-- typedef vector 99
-- vector_load 101-103
-- vector_all 105-107
-- vector_or 109-111
-- vector_and 113-115
-- vector_mask 117-119
-- vector_is 121-123
-- vector_upto 125-127
-- vector_xor 129-131
-- vector_less 133-135
-- vector_below 137-139
-- vector_minus 141-143
-- vector_sum 145-153
-- typedef vector 159
-- vector_load 161-163
-- vector_all 165-167
-- vector_or 169-171
-- vector_and 173-175
-- vector_mask 179-187
-- vector_is 189-191
-- vector_upto 193-195
-- vector_xor 197-199
-- vector_less 201-203
-- vector_below 205-207
-- vector_minus 209-211
-- vector_sum 213-215
-- vector_first 221-223
-- vector_last 225-227
-- vector_first 231-236
-- vector_last 238-243
+- vector_load 40-44
+- vector_all 46-48
+- vector_or 50-52
+- vector_and 54-56
+- vector_mask 59-61
+- vector_is 64-66
+- vector_upto 68-70
+- vector_xor 72-74
+- vector_less 77-79
+- vector_below 82-84
+- vector_minus 87-89
+- vector_sum 91-95
+- typedef vector 101
+- vector_load 103-105
+- vector_all 107-109
+- vector_or 111-113
+- vector_and 115-117
+- vector_mask 119-121
+- vector_is 123-125
+- vector_upto 127-129
+- vector_xor 131-133
+- vector_less 135-137
+- vector_below 139-141
+- vector_minus 143-145
+- vector_sum 147-155
+- typedef vector 161
+- vector_load 163-165
+- vector_all 167-169
+- vector_or 171-173
+- vector_and 175-177
+- vector_mask 181-189
+- vector_is 191-193
+- vector_upto 195-197
+- vector_xor 199-201
+- vector_less 203-205
+- vector_below 207-209
+- vector_minus 211-213
+- vector_sum 215-217
+- vector_first 223-225
+- vector_last 227-229
+- vector_first 233-238
+- vector_last 240-245
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

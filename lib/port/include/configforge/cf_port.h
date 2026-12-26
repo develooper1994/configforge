@@ -304,6 +304,14 @@ typedef int cf_bool;
 #define CF_NOINLINE
 #endif
 
+/* A step of a loop put in each of its callers, where a compiler that counts them would
+   call it: measured, and only where it was (D-307). */
+#if CF_GNUC > 0
+#define CF_IN_PLACE CF_INLINE __attribute__((always_inline))
+#else
+#define CF_IN_PLACE CF_INLINE
+#endif
+
 /* The one finding of MSVC's analyzer (/analyze) the library silences,
    on its own line before each statement it is wrong about, with the
    reason beside it: C6385, a read past an array, where the array was
