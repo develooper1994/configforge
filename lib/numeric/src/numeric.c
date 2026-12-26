@@ -679,10 +679,10 @@ static void gen_digits_whole(cf_u64 m, int d, cf_digits* out) {
     {
         cf_u32 low = (cf_u32)m;
 
-        while (low != 0u) {
+        do { /* m is not 0 here either */
             text[--at] = (char)('0' + (int)(low % 10u));
             low /= 10u;
-        }
+        } while (low != 0u);
     }
     n = sizeof text - at;
     (void)memcpy(out->d, &text[at], n);
