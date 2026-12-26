@@ -10,6 +10,7 @@
 
 #include "codec.h"
 #include "convert_core.h"
+#include "convert_tree.h"
 #include "embed.h"
 
 #include <stdio.h>
@@ -29,6 +30,7 @@ typedef struct cv_args {
     const char*  to;
     const char*  as;
     const char*  out;
+    const char*  rows;     /* --rows: the name of the list a table is */
     const char*  compress; /* --compress: a method's name */
     em_set       em;       /* with none of its options nothing of embed.c runs */
     codec_schema by;
@@ -55,6 +57,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             slot = &a->out;
         } else if (strcmp(argv[i], "--compress") == 0) {
             slot = &a->compress;
+        } else if (strcmp(argv[i], "--rows") == 0 && !same) {
+            slot = &a->rows;
         } else if (strcmp(argv[i], "--strict") == 0) {
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
@@ -255,13 +259,28 @@ static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
     cv_tree        t;
     int            rc;
 
+    if (a->rows != NULL && cv_is_table(from) == cv_is_table(to)) {
+        fprintf(stderr,
+                "codec convert: --rows names the list between csv or tsv and another "
+                "format, and %s to %s is not that\n",
+                from->name, to->name);
+        *said = CF_TRUE;
+        return 2;
+    }
     if (a->em.rules == NULL && a->em.depth == NULL) {
-        return cv_convert(ar, in, from, to, res, flags, err);
+        rc = cv_read(ar, in, from, &t, err);
+        if (rc == 0 && a->rows != NULL) {
+            rc = cv_rows(&t, a->rows, from, to, err);
+        }
+        return (rc != 0) ? rc : cv_write(&t, to, res, flags, err);
     }
     rc    = em_ready(&a->em);
     *said = (rc != 0) ? CF_TRUE : CF_FALSE;
     if (rc == 0) {
         rc = cv_read(ar, in, from, &t, err);
+    }
+    if (rc == 0 && a->rows != NULL) {
+        rc = cv_rows(&t, a->rows, from, to, err);
     }
     if (rc != 0) {
         return rc;
@@ -309,7 +328,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
             fprintf(
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
-                "[--strict] [--compact] [--compress gzip|zstd] " EM_USAGE
+                "[--strict] [--compact] [--compress gzip|zstd] [--rows <key>] " EM_USAGE
                 " " SCHEMA_USAGE "\n");
         }
         return 2;

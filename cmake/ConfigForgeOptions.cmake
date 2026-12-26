@@ -13,7 +13,7 @@ cf_profile_load()
 # whatever its own option says; ON lets each format's option decide. JSON is
 # in neither: Report Replay and Doctor read it.
 option(CF_WITH_TEXT_FORMATS
-       "the text formats: INI, TOML, YAML, XML, Java .properties, HCL and HOCON"
+       "the text formats: INI, TOML, YAML, XML, Java .properties, CSV, HCL and HOCON"
        ON)
 option(CF_WITH_BINARY_FORMATS "the binary formats: CBOR, MessagePack and TLV"
        ON)
@@ -21,6 +21,7 @@ option(CF_WITH_INI "the INI codec" ON)
 option(CF_WITH_JSON
        "the JSON and JSON5 codec, which Report Replay and Doctor read" ON)
 option(CF_WITH_TOML "the TOML codec" ON)
+option(CF_WITH_CSV "the CSV and TSV codecs" ON)
 option(CF_WITH_PROPERTIES "the Java .properties reader" ON)
 option(CF_WITH_CBOR "the CBOR codec" ON)
 option(CF_WITH_MSGPACK "the MessagePack codec" ON)
@@ -67,7 +68,7 @@ option(CF_WITH_PATTERN
 option(CF_WITH_XML "the XML reader" ON)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
-  foreach(format INI TOML YAML XML PROPERTIES HCL HOCON KDL)
+  foreach(format INI TOML YAML XML PROPERTIES CSV HCL HOCON KDL)
     set(CF_WITH_${format} OFF)
   endforeach()
 endif()
@@ -232,6 +233,7 @@ set(CF_FEATURES
     JSON
     TOML
     PROPERTIES
+    CSV
     CBOR
     MSGPACK
     BSON

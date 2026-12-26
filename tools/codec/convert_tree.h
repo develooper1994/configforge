@@ -54,6 +54,8 @@ typedef struct cv_tree {
     size_t    serial;
     size_t    spent;
     size_t    budget;
+    cv_node*  rows;    /* the list a target that is one table is written from, */
+    cv_node*  columns; /* and a table with its records' names */
     cf_bool   over;
     cf_bool   nomem;
 } cv_tree;
@@ -86,6 +88,13 @@ int cv_read_beside(cv_tree* with, const cf_blob* in, const cf_codec* from, cv_tr
    are left out of it. */
 int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_flags,
              cf_error* err);
+
+/* Whether a document of `c` is one table, a list of records under "rows": CSV, TSV. */
+cf_bool cv_is_table(const cf_codec* c);
+/* The list called `name` is the one such a target is written from, or the one that was
+   read has that name: just one of the two is a table. 0, or 2 with `err` set. */
+int cv_rows(cv_tree* t, const char* name, const cf_codec* from, const cf_codec* to,
+            cf_error* err);
 
 /* The tables under `n` that hold nothing any more, because all that was in them was
    taken out, left out of it when `to` has no empty table; each is said on stderr. */

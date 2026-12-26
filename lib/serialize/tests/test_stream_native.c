@@ -22,9 +22,9 @@
 
 #if CF_WITH_STREAM &&                                                                  \
     (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
-     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML ||              \
-     CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || \
-     CF_WITH_BENCODE)
+     CF_WITH_PROPERTIES || CF_WITH_CSV || CF_WITH_INI || CF_WITH_TOML ||               \
+     CF_WITH_YAML || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || \
+     CF_WITH_AVRO || CF_WITH_BENCODE)
 
 #define WINDOW ((size_t)CF_STREAM_WINDOW)
 #define ROOM (WINDOW * 24u + 65536u)
@@ -589,6 +589,57 @@ static void test_properties(bytes* b) {
 }
 
 #endif /* CF_WITH_PROPERTIES */
+
+#if CF_WITH_STREAM && CF_WITH_CSV
+
+/* ------------------------------------------------------------------ *
+ * CSV and TSV
+ * ------------------------------------------------------------------ */
+
+static const char g_csv[] =
+    "a,\"b,\"\"\",c\r\n\r\n1,,\"\"\n\"x\ny\",\"\"\"\",\xc3\xa9\n"
+    "\t ,'q',\"r\r\ns,\"\r\n,,";
+
+static void test_csv(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("csv");
+    size_t          at, few = 0;
+
+    b->n = 0;
+    text(b, g_csv);
+    same(c, b, NULL, "csv: every kind of field");
+    every_change(c, b, "csv: each byte changed, and a cut at each");
+    every_failure(c, b, "csv: a read that fails at each byte");
+    slid(c, b, "a\r\n", "\"x\ny\"\r\n\n\"\"\"\"\nz",
+         "csv: the window ends at each byte");
+    b->n = 0;
+    text(b, "a\tb\r\n1\t\"x\t\"\n,\t\n");
+    same(cf_codec_by_name("tsv"), b, NULL, "tsv: every kind of field");
+    every_change(cf_codec_by_name("tsv"), b, "tsv: each byte changed");
+
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        text(b, "a,b\n");
+        fill(b, "\n", at);
+        text(b, "1,\"");
+        fill(b, "x\"\"\n", WINDOW * 2u);
+        text(b, "\"\n2,3\n");
+        same(c, b, NULL, "csv: a record longer than the window");
+        text(b, "4,\"");
+        same(c, b, "is not closed", "csv: a quote that is not closed");
+    }
+    for (at = WINDOW; at <= WINDOW * 4u; at += WINDOW * 3u) {
+        size_t took;
+
+        b->n = 0;
+        text(b, "a,b\n");
+        fill(b, "1,\"2\"\n", at * 6u); /* whole records */
+        took = held(c, b, "csv: many records");
+        few  = (few == 0) ? took : few;
+        check(took <= few, "csv: more records hold no more");
+    }
+}
+
+#endif /* CF_WITH_CSV */
 
 #if CF_WITH_STREAM && CF_WITH_INI
 
@@ -1819,9 +1870,9 @@ static void test_tlv(bytes* b) {
 int main(void) {
 #if CF_WITH_STREAM &&                                                                  \
     (CF_WITH_CBOR || CF_WITH_MSGPACK || CF_WITH_TLV || CF_WITH_JSON ||                 \
-     CF_WITH_PROPERTIES || CF_WITH_INI || CF_WITH_TOML || CF_WITH_YAML ||              \
-     CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || \
-     CF_WITH_BENCODE)
+     CF_WITH_PROPERTIES || CF_WITH_CSV || CF_WITH_INI || CF_WITH_TOML ||               \
+     CF_WITH_YAML || CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || \
+     CF_WITH_AVRO || CF_WITH_BENCODE)
     bytes b;
 
     b.p    = (unsigned char*)malloc(ROOM);
@@ -1836,6 +1887,9 @@ int main(void) {
 #endif
 #if CF_WITH_PROPERTIES
         test_properties(&b);
+#endif
+#if CF_WITH_CSV
+        test_csv(&b);
 #endif
 #if CF_WITH_INI
         test_ini(&b);

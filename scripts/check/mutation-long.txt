@@ -76,6 +76,8 @@ unit.test_fuzz serialize cbor.c
 unit.test_fuzz serialize cbor_emit.c
 unit.test_fuzz serialize codec.c
 unit.test_fuzz serialize compose.c
+unit.test_fuzz serialize csv.c
+unit.test_fuzz serialize csv_emit.c
 unit.test_fuzz serialize detect.c
 unit.test_fuzz serialize doc_comments.c
 unit.test_fuzz serialize docedit.c
@@ -124,6 +126,7 @@ unit.test_fuzz text escape.c
 unit.test_fuzz text fail.c
 unit.test_fuzz text hash.c
 unit.test_fuzz text hex.c
+unit.test_fuzz text marks.c
 unit.test_fuzz text place.c
 unit.test_fuzz text plain.c
 unit.test_fuzz text refs.c

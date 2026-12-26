@@ -22,6 +22,7 @@
 #define cf_text_plain words_plain
 #define cf_text_plain_ascii words_plain_ascii
 #define cfi_text_markup words_markup
+#define cfi_text_marks words_marks
 #define cf_text_break words_break
 #define cf_text_eol words_eol
 #define cf_text_blanks words_blanks
@@ -36,6 +37,8 @@
 size_t      cf_text_plain(const char* p, size_t n, char quote);
 size_t      cf_text_plain_ascii(const char* p, size_t n, char quote);
 size_t      cfi_text_markup(const char* p, size_t n, char other);
+size_t      cfi_text_marks(const char* p, size_t n, char sep, cf_u16* at, size_t cap,
+                           size_t* seen);
 size_t      cf_text_break(unsigned rule, const char* p, const char* end);
 const char* cf_text_eol(unsigned rule, const char* p, const char* end);
 const char* cf_text_blanks(unsigned set, const char* p, const char* end);
@@ -49,12 +52,14 @@ int         cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char*
 size_t      cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp);
 size_t      cf_text_utf8_valid(const char* p, size_t n);
 size_t      cf_text_utf8_encode(cf_u32 cp, char out[4]);
+#include "../src/marks.c"
 #include "../src/plain.c"
 #include "../src/space.c"
 #include "../src/utf8.c"
 #undef cf_text_plain
 #undef cf_text_plain_ascii
 #undef cfi_text_markup
+#undef cfi_text_marks
 #undef cfi_text_blank_run
 #undef cf_text_utf8_valid
 
@@ -71,6 +76,45 @@ static unsigned next(unsigned below) {
     return (unsigned)(g_seed >> 8) % below;
 }
 
+/* Every mark of the n bytes at p, block by block of `cap` places, is where a look at
+   each byte finds one; both ways. */
+static int marks_agree(const char* p, size_t n, char sep, size_t cap) {
+    cf_u16   at[130];
+    size_t   from    = 0u;
+    size_t   next_at = 0u;
+    unsigned way;
+
+    for (way = 0u; way < 2u; ++way) {
+        from    = 0u;
+        next_at = 0u;
+        while (from < n) {
+            size_t       seen = 0u;
+            const size_t got =
+                (way == 0u) ? cfi_text_marks(p + from, n - from, sep, at, cap, &seen)
+                            : words_marks(p + from, n - from, sep, at, cap, &seen);
+            size_t i;
+
+            if ((seen == 0u) || (seen > (n - from)) || (got > cap)) {
+                return 0;
+            }
+            for (i = 0u; i <= got; ++i) {
+                const size_t to = (i < got) ? (from + at[i]) : (from + seen);
+
+                while ((next_at < to) && (p[next_at] != sep) && (p[next_at] != '"') &&
+                       ((unsigned char)p[next_at] > 0x0Du)) {
+                    ++next_at;
+                }
+                if (next_at != to) {
+                    return 0;
+                }
+                next_at += (i < got) ? 1u : 0u;
+            }
+            from += seen;
+        }
+    }
+    return 1;
+}
+
 /* Whether the two ways agree on the n bytes at p. */
 static int agree(const char* p, size_t n) {
     static const char quotes[] = {'"', '\'', ']', '`'};
@@ -85,6 +129,9 @@ static int agree(const char* p, size_t n) {
             (cfi_text_markup(p, n, quotes[i]) != words_markup(p, n, quotes[i]))) {
             return 0;
         }
+    }
+    if (!marks_agree(p, n, ',', 64u) || !marks_agree(p, n, '\t', 130u)) {
+        return 0;
     }
     if (cf_text_utf8_valid(p, n) != words_utf8_valid(p, n)) {
         return 0;

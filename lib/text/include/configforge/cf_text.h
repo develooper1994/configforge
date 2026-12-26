@@ -186,6 +186,13 @@ CF_API size_t cf_text_plain_ascii(const char* p, size_t n, char quote);
    control byte below 0x20, '<', '&', `other`, or 0xEF, which begins the two characters
    that XML does not have; n when there is none. */
 CF_API size_t cfi_text_markup(const char* p, size_t n, char other);
+/* The places in p[0..n) of what a table's text may turn at: each `sep`, '"' and byte of
+   0x0D or less (a tab and a line's end among them), in order, into at[0..cap). It ends
+   early where fewer than 64 more would fit, or at 65535 bytes: *seen is how many bytes
+   were looked at, at least one of them where n is not 0. How many places there are.
+   `cap` is 64 or more. */
+CF_API size_t cfi_text_marks(const char* p, size_t n, char sep, cf_u16* at, size_t cap,
+                             size_t* seen);
 
 /* Past the run of spaces, tabs and line feeds at p, each line feed counted in t. A CR
    ends it. */

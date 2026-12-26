@@ -18,6 +18,7 @@ cf_component(
   src/hex.c
   src/hash.c
   src/plain.c
+  src/marks.c
   src/encoding.c
   src/place.c
   src/escape.c
@@ -32,6 +33,7 @@ cf_component(
   src/hex.c
   src/hash.c
   src/plain.c
+  src/marks.c
   src/encoding.c
   src/place.c
   src/escape.c

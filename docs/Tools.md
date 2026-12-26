@@ -331,7 +331,7 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>]
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -546,6 +546,18 @@ A document written in its own format keeps what stood without quotes so:
 YAML's `true` and TOML's date come out as they were, and a `"true"` in quotes
 stays in quotes. `configforge convert` is the same command as
 `configforge codec convert`.
+
+A CSV or TSV file is one list of records, which has no name in it: the
+document it is read as has them under `rows`, and that is the list one is
+written from. `--rows <key>` names another on the side that is not CSV or
+TSV. A list, a table or a null in a record is left out by name, as is
+whatever stands beside the list:
+
+```console
+$ configforge convert services.csv --to toml --rows services
+codec convert: note: csv carries no types, so its values are written to toml as text
+services = [{ name = "web", port = "80" }, { name = "db" }]
+```
 
 ### Combining and splitting documents
 

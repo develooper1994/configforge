@@ -47,6 +47,7 @@ foreach(
   JSON:json
   TOML:toml
   PROPERTIES:properties
+  CSV:csv
   CBOR:cbor
   MSGPACK:msgpack
   BSON:bson

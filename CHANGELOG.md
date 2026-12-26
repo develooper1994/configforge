@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.11.0 — unreleased
+
+### Added
+
+- CSV and TSV are read and written: a list of tables under `rows`, its first record the names; `configforge convert --rows <key>` names the list on the other side (D-312)
+
 ## 2.10.0 — 2026-12-26
 
 ### Added

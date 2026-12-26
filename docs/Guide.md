@@ -1325,6 +1325,7 @@ a log.
 | TOML | `CF_WITH_TOML` | TOML 1.1.0, all of toml-test; dates and times, inf and nan read as their text, typed by the contract (D-62) |
 | YAML | `CF_WITH_YAML` | YAML 1.2, all of yaml-test-suite, through the built-in parser (D-69); libfyaml 0.9.1+ or libyaml by `CF_YAML_BACKEND` (D-62); typed by the contract (D-39) |
 | XML | `CF_WITH_XML` | read and written; typed by the contract, mapped as D-23 and D-308 declare |
+| CSV, TSV | `CF_WITH_CSV` | read and written: a list of tables under `rows`, its first record the names; every value is a text, typed by the contract |
 | Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
 | MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; byte strings, extension types and the timestamp refused by name (D-141) |
@@ -1345,7 +1346,7 @@ a log.
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
-TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
+TOML, YAML, XML, CSV, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
 MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol
 Buffers, Thrift, FlatBuffers, Cap'n Proto, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.

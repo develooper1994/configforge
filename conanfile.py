@@ -23,6 +23,7 @@ FEATURES = {
     "json": True,
     "toml": True,
     "properties": True,
+    "csv": True,
     "yaml": True,
     "xml": False,
     "sqlite": False,

@@ -27,6 +27,10 @@ extern const cf_codec cf_codec_xml;
 #if CF_WITH_PROPERTIES
 extern const cf_codec cf_codec_properties;
 #endif
+#if CF_WITH_CSV
+extern const cf_codec cf_codec_csv;
+extern const cf_codec cf_codec_tsv;
+#endif
 #if CF_WITH_CBOR
 extern const cf_codec cf_codec_cbor;
 #endif

@@ -52,6 +52,10 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_PROPERTIES
                                           "properties",
 #endif
+#if CF_WITH_CSV
+                                          "csv",
+                                          "tsv",
+#endif
 #if CF_WITH_CBOR
                                           "cbor",
 #endif

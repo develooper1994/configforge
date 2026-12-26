@@ -1170,6 +1170,14 @@ static const char* const g_xml =
 /* Every construct the .properties reader takes: both separators and
    whitespace, both comment marks, a continuation, the escapes, a
    surrogate pair, and a bad escape for a mutation to reach. */
+static const char* const g_csv        = "name,\"port, \"\"n\"\"\",host\r\n"
+                                        "web,8080,\"0.0.0.0\"\n"
+                                        "\n"
+                                        "\"two\r\nlines\",,\"\"\r\n"
+                                        "caf\xC3\xA9,\t1,x y\n";
+static const char* const g_tsv        = "name\tport\n"
+                                        "C:\\web\t80,81\r\n"
+                                        "\"a\tb\"\t\n";
 static const char* const g_properties = "# comment\n"
                                         "! comment\n"
                                         "server.port = 8080\n"
@@ -1506,6 +1514,8 @@ static void fuzz_from_nothing(void) {
         feed_codec("yaml", &v);
         feed_codec("xml", &v);
         feed_codec("properties", &v);
+        feed_codec("csv", &v);
+        feed_codec("tsv", &v);
         feed_codec("cbor", &v);
         feed_codec("msgpack", &v);
         feed_codec("bson", &v);
@@ -1792,6 +1802,7 @@ static const char g_bad_ini[]        = "[server]\nname = caf\xE9\n";
 static const char g_bad_toml[]       = "[server]\nname = \"caf\xE9\"\n";
 static const char g_bad_yaml[]       = "server:\n  name: caf\xE9\n";
 static const char g_bad_properties[] = "server.name = caf\xE9\n";
+static const char g_bad_csv[]        = "name\ncaf\xE9\n";
 static const char g_bad_hcl[]        = "name = \"caf\xE9\"\n";
 static const char g_bad_hocon[]      = "name = caf\xE9\n";
 static const char g_bad_kdl[]        = "name \"caf\xE9\"\n";
@@ -1809,6 +1820,8 @@ int main(void) {
     write_seed("seed_yaml", g_yaml, strlen(g_yaml));
     write_seed("seed_xml", g_xml, strlen(g_xml));
     write_seed("seed_properties", g_properties, strlen(g_properties));
+    write_seed("seed_csv", g_csv, strlen(g_csv));
+    write_seed("seed_tsv", g_tsv, strlen(g_tsv));
     write_seed("seed_json5_esc", g_esc_json5, strlen(g_esc_json5));
     write_seed("seed_toml_esc", g_esc_toml, strlen(g_esc_toml));
     write_seed("seed_yaml_esc", g_esc_yaml, strlen(g_esc_yaml));
@@ -1906,6 +1919,8 @@ int main(void) {
     write_seed("seed_toml_utf8", g_bad_toml, strlen(g_bad_toml));
     write_seed("seed_yaml_utf8", g_bad_yaml, strlen(g_bad_yaml));
     write_seed("seed_properties_utf8", g_bad_properties, strlen(g_bad_properties));
+    write_seed("seed_csv_utf8", g_bad_csv, strlen(g_bad_csv));
+    write_seed("seed_tsv_utf8", g_bad_csv, strlen(g_bad_csv));
     write_seed("seed_hcl_utf8", g_bad_hcl, strlen(g_bad_hcl));
     write_seed("seed_hocon_utf8", g_bad_hocon, strlen(g_bad_hocon));
     write_seed("seed_kdl_utf8", g_bad_kdl, strlen(g_bad_kdl));
@@ -1954,6 +1969,8 @@ int main(int argc, char** argv) {
     fuzz_text("yaml", g_yaml, 0);
     fuzz_text("xml", g_xml, 0);
     fuzz_text("properties", g_properties, 0);
+    fuzz_text("csv", g_csv, 0);
+    fuzz_text("tsv", g_tsv, 0);
     fuzz_text("json5", g_esc_json5, 0);
     fuzz_text("toml", g_esc_toml, 0);
     fuzz_text("yaml", g_esc_yaml, 0);

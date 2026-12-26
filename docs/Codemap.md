@@ -625,18 +625,18 @@
 - literal_end 211-214
 - escape_written 220-232
 - literal_scalar 234-259
-- emit_run 264-360
-- cf_emit 362-398
-- cfi_emit_keyspace 401-422
-- emit_packed 427-472
-- emit_has_secret 475-497
-- emit_file_mode 499-530
-- cf_emit_file 532-536
-- cf_write_new_file 538-541
-- cf_emit 545-557
-- cf_emit_file 559-565
-- cf_write_new_file 567-570
-- cfi_emit_keyspace 575-594
+- emit_run 264-367
+- cf_emit 369-405
+- cfi_emit_keyspace 408-429
+- emit_packed 434-479
+- emit_has_secret 482-504
+- emit_file_mode 506-537
+- cf_emit_file 539-543
+- cf_write_new_file 545-548
+- cf_emit 552-564
+- cf_emit_file 566-572
+- cf_write_new_file 574-577
+- cfi_emit_keyspace 582-601
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 38-46
 - struct expr_state 48-60
@@ -1966,11 +1966,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 201-207
-- cf_feature_count 215-217
-- cf_feature_at 219-225
-- cf_build_limit 227-244
-- cf_has_feature 246-259
+- compiled_count 205-211
+- cf_feature_count 219-221
+- cf_feature_at 223-229
+- cf_build_limit 231-248
+- cf_has_feature 250-263
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-107
@@ -2917,28 +2917,28 @@
 - struct cf_doc_sink 195-248
 - typedef cfi_toml_observer 255
 - typedef cfi_toml_position_fn 256
-- struct cf_codec 409-445
-- #define CF_ENCODER_STATE_MAX 451
-- struct cf_encoder_head 459-461
-- #define CFI_ENCODE_TEXT_WRITEBACK 464
-- #define CFI_ENCODE_LONG_KEYS 467
-- #define CFI_TEXTUAL_NUMBER 472
-- struct cfi_window 563-579
-- typedef cfi_compose_leaf_fn 631
-- struct cf_tlv_tag_more 762-766
-- #define CF_TLV_TAG_MORE_INIT 769
-- struct cf_tlv_tag 775-794
-- struct cf_tlv_layout 799-819
-- #define CF_TLV_LAYOUT_INIT 821
-- #define cf_tlv_codec 840
-- struct cf_codec_schema 882-893
-- #define CF_CODEC_SCHEMA_INIT 895
-- #define cf_schema_codec 912
-- struct cf_compose 916-925
-- #define CF_COMPOSE_INIT 927
-- #define cf_codec_compose 939
-- enum cf_detect_how 958-964
-- struct cf_detect 969-973
+- struct cf_codec 409-448
+- #define CF_ENCODER_STATE_MAX 454
+- struct cf_encoder_head 462-464
+- #define CFI_ENCODE_TEXT_WRITEBACK 467
+- #define CFI_ENCODE_LONG_KEYS 470
+- #define CFI_TEXTUAL_NUMBER 475
+- struct cfi_window 566-582
+- typedef cfi_compose_leaf_fn 634
+- struct cf_tlv_tag_more 765-769
+- #define CF_TLV_TAG_MORE_INIT 772
+- struct cf_tlv_tag 778-797
+- struct cf_tlv_layout 802-822
+- #define CF_TLV_LAYOUT_INIT 824
+- #define cf_tlv_codec 843
+- struct cf_codec_schema 885-896
+- #define CF_CODEC_SCHEMA_INIT 898
+- #define cf_schema_codec 915
+- struct cf_compose 919-928
+- #define CF_COMPOSE_INIT 930
+- #define cf_codec_compose 942
+- enum cf_detect_how 961-967
+- struct cf_detect 972-976
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3287,35 +3287,35 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 80-86
-- cf_codec_at 88-90
-- cf_codec_select 92-108
-- kind_add 112-120
-- cf_codec_kind 122-160
-- name_is 164-171
-- cf_codec_by_name 173-185
-- path_ext 197-214
-- ext_matches 216-232
-- cf_codec_by_path 234-247
-- cf_codec_among 249-268
-- codec_has_self 279-284
-- cf_codec_can_read 286-292
-- cfi_codec_decode_raw 294-307
-- cf_codec_decode 309-320
-- cf_codec_decode_insitu 322-358
-- codec_has_stream 365-370
-- cf_codec_decode_stream 376-435
-- struct cf_format_info 445-453
-- cf_format_of_path 510-523
-- cf_format_at 525-532
-- cf_format_holds 534-550
-- cf_format_reads 552-565
-- cf_format_limits 567-581
-- cf_format_option 583-595
-- cf_sink_key_limit 601-608
-- cfi_sink_numbers 610-615
-- cf_sink_number 617-625
-- cf_sink_grow 627-652
+- cf_codec_count 84-90
+- cf_codec_at 92-94
+- cf_codec_select 96-112
+- kind_add 116-124
+- cf_codec_kind 126-164
+- name_is 168-175
+- cf_codec_by_name 177-189
+- path_ext 201-218
+- ext_matches 220-236
+- cf_codec_by_path 238-251
+- cf_codec_among 253-272
+- codec_has_self 283-288
+- cf_codec_can_read 290-296
+- cfi_codec_decode_raw 298-311
+- cf_codec_decode 313-324
+- cf_codec_decode_insitu 326-362
+- codec_has_stream 369-374
+- cf_codec_decode_stream 380-439
+- struct cf_format_info 449-457
+- cf_format_of_path 521-534
+- cf_format_at 536-543
+- cf_format_holds 545-561
+- cf_format_reads 563-576
+- cf_format_limits 578-592
+- cf_format_option 594-606
+- cf_sink_key_limit 612-619
+- cfi_sink_numbers 621-626
+- cf_sink_number 628-636
+- cf_sink_grow 638-663
 `lib/serialize/src/codecs_internal.h`
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
@@ -3336,6 +3336,43 @@
 - compose_name_valid 235-250
 - cf_codec_compose_sized 252-310
 - cf_codec_compose_sized 314-327
+`lib/serialize/src/csv.c`
+- struct csv_name 38-41
+- struct csv_scan 43-59
+- struct csv_field 61-66
+- csv_fail 68-73
+- csv_forget 80-87
+- csv_more 90-101
+- csv_mark 104-106
+- csv_past 109-112
+- csv_behind 119-148
+- csv_quoted 151-202
+- csv_take 205-233
+- csv_name_ok 242-265
+- csv_header 269-320
+- csv_refused 326-330
+- csv_record 332-375
+- csv_record_ends 379-395
+- csv_next 399-434
+- csv_document 436-477
+- csv_read 479-490
+- csv_decode 492-494
+- tsv_decode 496-498
+- csv_decode_stream 502-520
+`lib/serialize/src/csv_emit.c`
+- csv_form 28-56
+- csv_put_text 58-87
+- csv_enc_table 89-104
+- csv_enc_array 106-119
+- csv_enc_scalar 121-157
+- csv_enc_end 159-175
+- csv_begin 177-193
+- cfi_csv_encoder 195-197
+- cfi_tsv_encoder 199-201
+`lib/serialize/src/csv_internal.h`
+- enum csv_at 19-27
+- struct csv_enc 29-36
+- typedef csv_enc_fits 38
 `lib/serialize/src/detect.c`
 - struct trial 32-39
 - trial_mix 41-49
@@ -3493,37 +3530,43 @@
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`
-- struct dom_names 30-34
-- struct cf_dom_node 36-52
-- struct cf_dom 54-64
-- dom_add 69-105
-- dom_open 107-121
-- dom_table 123-125
-- dom_array 127-129
-- dom_place 132-150
-- dom_scalar 152-176
-- dom_end 178-186
-- dom_text 190-198
-- dom_work 200-208
-- dom_same_name 210-215
-- dom_member 219-225
-- dom_repeat 228-235
-- dom_link_few 240-253
-- struct dom_seen 256-260
-- dom_link_table 265-306
-- dom_link 311-322
-- cf_dom_read 324-382
-- cf_dom_free 384-388
-- cf_dom_root 390-392
-- cf_dom_kind 394-396
-- cf_dom_name 398-403
-- cf_dom_first 405-407
-- cf_dom_next 409-411
-- cf_dom_find 413-425
-- cf_dom_value 427-433
-- cf_dom_at 435-445
-- cfi_dom_textual 447-449
-- dom_put 452-460
+- struct dom_names 32-36
+- struct cf_dom_node 38-54
+- struct cf_dom 56-66
+- dom_add 71-107
+- dom_open 109-123
+- dom_table 125-127
+- dom_array 129-131
+- dom_place 134-152
+- dom_scalar 154-178
+- dom_end 180-188
+- dom_text 192-200
+- dom_work 202-210
+- dom_same_name 212-217
+- dom_member 221-227
+- dom_repeat 230-237
+- dom_link_few 242-255
+- struct dom_seen 258-262
+- dom_link_table 267-308
+- dom_link 313-324
+- cf_dom_read 326-384
+- cf_dom_free 386-390
+- cf_dom_root 392-394
+- cf_dom_kind 396-398
+- cf_dom_name 400-405
+- cf_dom_first 407-409
+- cf_dom_next 411-413
+- cf_dom_find 415-427
+- cf_dom_value 429-435
+- cf_dom_at 437-447
+- cfi_dom_textual 449-451
+- dom_put 454-462
+- struct dom_columns 469-476
+- dom_column_at 479-486
+- dom_columns_grow 489-510
+- dom_columns_of 513-554
+- dom_record 557-586
+- dom_write_rows 589-648
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
 - escapes_hex4 32-46
@@ -4984,11 +5027,11 @@
 - struct cf_text_escaper 81-87
 - struct cf_text_track 107-110
 - struct cf_text_syntax 119-123
-- typedef cf_regex 241
-- #define CF_REGEX_MATCH 252
-- #define CF_REGEX_NONE 253
-- #define CF_REGEX_STEPS 254
-- #define CF_REGEX_MEMORY 255
+- typedef cf_regex 248
+- #define CF_REGEX_MATCH 259
+- #define CF_REGEX_NONE 260
+- #define CF_REGEX_STEPS 261
+- #define CF_REGEX_MEMORY 262
 `lib/text/src/encoding.c`
 - struct enc_name 80-84
 - enc_same 100-112
@@ -5021,6 +5064,9 @@
 - cf_text_hash 66-88
 `lib/text/src/hex.c`
 - cf_text_hex_value 7-18
+`lib/text/src/marks.c`
+- marks_of 20-30
+- cfi_text_marks 33-66
 `lib/text/src/place.c`
 - cf_text_place 16-46
 `lib/text/src/plain.c`
@@ -5209,19 +5255,19 @@
 - cb_merge 129-178
 - codec_combine 180-208
 `tools/codec/convert.c`
-- struct cv_say 22-25
-- struct cv_args 27-37
-- cv_parse 42-84
-- cv_has_comments 87-98
-- cv_compact_ok 101-107
-- codec_notes 109-123
-- cv_what 126-159
-- cv_print 162-172
-- codec_writes 175-185
-- codec_losses 187-212
-- cv_report 216-247
-- cv_opened 251-280
-- codec_convert 282-355
+- struct cv_say 23-26
+- struct cv_args 28-39
+- cv_parse 44-88
+- cv_has_comments 91-102
+- cv_compact_ok 105-111
+- codec_notes 113-127
+- cv_what 130-163
+- cv_print 166-176
+- codec_writes 179-189
+- codec_losses 191-216
+- cv_report 220-251
+- cv_opened 255-299
+- codec_convert 301-374
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5267,13 +5313,18 @@
 - cv_empty 1003-1010
 - cv_emptied_in 1012-1037
 - cv_emptied 1039-1045
-- cv_find 1048-1075
-- cv_bytes 1078-1106
-- cv_read_into 1109-1122
-- cv_read 1124-1130
-- cv_read_beside 1132-1140
-- cv_write 1142-1167
-- cv_convert 1169-1177
+- cv_is_table 1053-1056
+- cv_find_rows 1061-1128
+- cv_run_rows 1132-1196
+- cv_rows 1198-1219
+- cv_find 1222-1249
+- cv_pass_out 1251-1255
+- cv_bytes 1258-1286
+- cv_read_into 1289-1302
+- cv_read 1304-1310
+- cv_read_beside 1312-1320
+- cv_write 1322-1358
+- cv_convert 1360-1368
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -5281,7 +5332,7 @@
 `tools/codec/convert_tree.h`
 - enum cv_nkind 12-18
 - struct cv_node 20-41
-- struct cv_tree 44-59
+- struct cv_tree 44-61
 `tools/codec/detect.c`
 - ignore_value_text 18-23
 - keep_table 28-33
