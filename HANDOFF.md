@@ -115,12 +115,14 @@ In since then, each chosen by instructions because the computer was in use: YAML
 entries in one step (`17f1c5d3`), XML's elements of one text in one step
 (`2c3bc009`), the run of ASCII by 64 bytes (`f88902b3`).
 
-On a quiet computer, measure the time of `96a59687`, `17f1c5d3`, `2c3bc009` and `f88902b3` against
-`82f06c33`. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
-`numbers-edge` with Clang 25 and not 18, XML's `nest-deep` has 1.4% more instructions.
+The time of all five of these, AVX2 with them, is measured against `82f06c33` on a quiet
+computer, GCC / Clang: `table-wide` of YAML +105 / +141%, of TOML +42 / +37%, of XML
++21 / +30%; XML `array-huge` +43 / +65%; `mixed` of TOML +8 / +13%, YAML +10 / +8%, XML
++18 / +30%, JSON +2% / not proven; `strings-utf8` and `strings-plain` +27 to +78%. Nothing is
+proven slower. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
+`numbers-edge` with Clang 25 and not 18.
 
-AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. Its time is to
-be measured on a quiet computer too. AVX-512 waits for an answer in issue 151 on whether
+AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. AVX-512 waits for an answer in issue 151 on whether
 Claude-Platform's processor has it. None of these gains, `96a59687` and later, is in
 `CHANGELOG.md`: they go under the version after 2.10.0 when `dev` has its heading.
 
