@@ -2759,14 +2759,14 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
             if (!toml_header(s)) {
                 return CF_FALSE;
             }
-        } else if (!toml_keyval(s)) {
-            return CF_FALSE;
-        } else if (toml_next_line(s)) {
-            there = CF_TRUE;
-        } else if (!toml_end_of_line(s)) {
-            return CF_FALSE;
         } else {
-            /* every other case needs nothing */
+            if (!toml_keyval(s)) {
+                return CF_FALSE;
+            }
+            there = toml_next_line(s);
+            if ((there == CF_FALSE) && !toml_end_of_line(s)) {
+                return CF_FALSE;
+            }
         }
     }
 }
