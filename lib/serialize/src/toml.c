@@ -57,6 +57,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "digits_internal.h"
 #include "number_internal.h"
 
 #include <string.h>
@@ -1415,17 +1416,14 @@ static cf_bool toml_short_int(toml_scan* s, cf_value* v, size_t* digits) {
     const char* const p     = s->t.p;
     const size_t      left  = (size_t)(s->t.end - p);
     const size_t      first = ((left != 0u) && (p[0] == '-')) ? 1u : 0u;
-    const size_t      most  = (left < (first + 19u)) ? left : (first + 19u);
-    cf_u64            x     = 0u; /* holds the nineteen digits read at most */
-    size_t            i     = first;
+    const size_t      most =
+        (left < (first + DIGITS_U64)) ? left : (first + DIGITS_U64);
+    const char*       at    = &p[first];
+    cf_u64            x     = 0u;
+    size_t            i;
 
-    while ((i < most) && cf_is_digit((unsigned char)p[i])) {
-        const int d = p[i] - '0';
-
-        x = (x * 10u) + (cf_u64)d;
-        ++i;
-    }
-    *digits = i - first;
+    *digits = digits_read(&at, &p[most], &x);
+    i       = first + *digits;
     if ((i == first) || (i == most) || ((p[first] == '0') && (i > (first + 1u))) ||
         ((p[i] != ',') && (p[i] != ']') && (p[i] != '\n') && (p[i] != '\r') &&
          (p[i] != ' ') && (p[i] != '}'))) {

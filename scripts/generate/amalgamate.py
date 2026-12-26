@@ -69,7 +69,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/codecs_internal.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/ini_internal.h", "serialize/src/window_internal.h", "serialize/src/treescan_internal.h", "serialize/src/lazy_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/binscan_internal.h", "serialize/src/schema_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/bson_internal.h", "serialize/src/ubjson_internal.h", "serialize/src/smile_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "text/src/word_internal.h", "text/src/vector_internal.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/codecs_internal.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/digits_internal.h", "serialize/src/ini_internal.h", "serialize/src/window_internal.h", "serialize/src/treescan_internal.h", "serialize/src/lazy_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/binscan_internal.h", "serialize/src/schema_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/bson_internal.h", "serialize/src/ubjson_internal.h", "serialize/src/smile_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "text/src/word_internal.h", "text/src/vector_internal.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -118,7 +118,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # What a source includes of ours, by its public name or from beside it.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"'
-    r'|"(?:\.\./)?((?:file_prim|codecs_internal|detect_orders|number_internal|ini_internal|window_internal|treescan_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|binscan_internal|schema_internal|msgpack_internal|bson_internal|ubjson_internal|smile_internal|doc_sink_internal|word_internal|vector_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|codecs_internal|detect_orders|number_internal|digits_internal|ini_internal|window_internal|treescan_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|binscan_internal|schema_internal|msgpack_internal|bson_internal|ubjson_internal|smile_internal|doc_sink_internal|word_internal|vector_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 
