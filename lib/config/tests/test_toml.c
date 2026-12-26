@@ -336,6 +336,16 @@ static void test_radix_width(void) {
     text[73] = '\0';
     refused(text, "malformed number",
             "malformed suffix takes precedence over overflow");
+
+    /* Nineteen digits, past the short way of reading an integer. */
+    c = load("m = -9223372036854775808\nn = 9223372036854775807 \n", &err);
+    check(c != NULL && cf_get_int(c, "m", 0) == (-CF_I64_MAX - 1) &&
+              cf_get_int(c, "n", 0) == CF_I64_MAX,
+          "the two ends of i64 in decimal");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    refused("x = 9844674407370955161\n", "does not fit in 64 bits",
+            "nineteen digits above signed i64 are rejected");
 }
 
 /* A quoted key past CF_KEY_MAX - 1 bytes is refused as a key, the way a
