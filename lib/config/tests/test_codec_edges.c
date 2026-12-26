@@ -174,6 +174,130 @@ static void test_encoders(void) {
     cf_config_free(c);
 }
 
+/* One string of a document of three, each `n` escapes long and each compared. */
+typedef struct long_text {
+    const char* want;
+    size_t      n;
+    int         seen;
+    int         same;
+    char        text[40000];
+    char        work[70000];
+    size_t      used;
+} long_text;
+
+static cf_bool lt_open(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+static cf_bool lt_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+static cf_bool lt_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual, const cf_loc* at) {
+    long_text* t = (long_text*)ctx;
+    (void)name;
+    (void)n;
+    (void)textual;
+    (void)at;
+    ++t->seen;
+    if ((v->type == CF_TYPE_TEXT) && (v->u.t.n == t->n) &&
+        (memcmp(v->u.t.p, t->want, t->n) == 0)) {
+        ++t->same;
+    }
+    return CF_TRUE;
+}
+static char* lt_text(void* ctx, size_t n) {
+    long_text* t = (long_text*)ctx;
+    return (n <= sizeof t->text) ? t->text : NULL;
+}
+static void* lt_work(void* ctx, size_t n) {
+    long_text* t = (long_text*)ctx;
+    char*      p = &t->work[t->used];
+    if (n > (sizeof t->work - t->used)) {
+        return NULL;
+    }
+    t->used += (n + 15u) & ~(size_t)15u;
+    return p;
+}
+
+/* Strings of escapes around the length that the stack has room for, and past the block
+   that a reader is lent for the next ones, with and without such a block. */
+static void test_long_escapes(void) {
+    static const struct {
+        const char* written;
+        const char* read;
+    } unit[]                           = {{"\\n", "\n"},
+                                          {"\\u00e9", "\xc3\xa9"},
+                                          {"\\u20ac", "\xe2\x82\xac"},
+                                          {"ab\\\"", "ab\""}};
+    static const size_t      lengths[] = {1,   84,  85,  127,  128,  252,  253,   254,
+                                          255, 256, 257, 1000, 8191, 8192, 10000, 0};
+    static const char* const formats[] = {"json", "toml", NULL};
+    static long_text         t;
+    static char              want[40000];
+    static char              doc[1 << 18];
+    size_t                   f;
+    size_t                   u;
+    size_t                   l;
+    size_t                   k;
+    int                      lent;
+
+    for (f = 0; formats[f] != NULL; ++f) {
+        const cf_codec* codec = cf_codec_by_name(formats[f]);
+        const cf_bool   json  = (f == 0u) ? CF_TRUE : CF_FALSE;
+
+        for (u = 0; (codec != NULL) && (u < (sizeof unit / sizeof unit[0])); ++u) {
+            for (l = 0; lengths[l] != 0u; ++l) {
+                for (lent = 0; lent < 2; ++lent) {
+                    const size_t wrote = strlen(unit[u].written);
+                    const size_t reads = strlen(unit[u].read);
+                    cf_doc_sink  sink;
+                    cf_error     err = CF_ERROR_INIT;
+                    cf_blob      b;
+                    char*        p = doc;
+                    int          i;
+
+                    for (k = 0; k < lengths[l]; ++k) {
+                        memcpy(&want[k * reads], unit[u].read, reads);
+                    }
+                    for (i = 0; i < 3; ++i) {
+                        p += sprintf(p, json ? "%s\"k%d\":\"" : "%sk%d = \"",
+                                     json ? ((i == 0) ? "{" : ",") : "", i);
+                        for (k = 0; k < lengths[l]; ++k) {
+                            memcpy(p, unit[u].written, wrote);
+                            p += wrote;
+                        }
+                        p += sprintf(p, json ? "\"" : "\"\n");
+                    }
+                    p += sprintf(p, "%s", json ? "}" : "");
+
+                    t.want = want;
+                    t.n    = lengths[l] * reads;
+                    t.seen = 0;
+                    t.same = 0;
+                    t.used = 0;
+                    memset(&sink, 0, sizeof sink);
+                    sink.size         = sizeof(cf_doc_sink);
+                    sink.begin_table  = lt_open;
+                    sink.begin_array  = lt_open;
+                    sink.scalar       = lt_scalar;
+                    sink.end          = lt_end;
+                    sink.ctx          = &t;
+                    sink.reserve_text = lt_text;
+                    sink.reserve_work = (lent != 0) ? lt_work : NULL;
+                    cf_blob_mem(&b, doc, (size_t)(p - doc), "long");
+                    check(codec->decode(&b, &sink, &err), "long escapes are read");
+                    check((t.seen == 3) && (t.same == 3),
+                          "and each is what was written");
+                }
+            }
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     const char* dir = (argc > 1) ? argv[1] : CF_EDGES_DIR;
 
@@ -182,5 +306,6 @@ int main(int argc, char** argv) {
     run_file(dir, "ini");
     run_file(dir, "properties");
     test_encoders();
+    test_long_escapes();
     return cf_test_done();
 }

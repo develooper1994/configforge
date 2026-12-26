@@ -58,6 +58,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 #include "digits_internal.h"
+#include "escapes_internal.h"
 #include "number_internal.h"
 
 #include <string.h>
@@ -87,6 +88,14 @@ static const cf_text_esc_simple toml_simple[] = {{'"', 34}, {'\\', 92}, {'b', 8}
                                                  {'r', 13}, {'e', 27},  {0, 0}};
 const cf_text_esc_family cfi_toml_family = {toml_simple,      "x",       "u", "U", 0u,
                                             CF_ESC_AT_DIGITS, CF_NL_NONE};
+
+/* Those of one letter, but \x, for escapes_run. */
+static const char toml_letters[ESCAPES_LETTERS] = {
+    0,    0, '"',  0, 0,    0, 0,    0, 0, 0,      0,    0, 0, 0, 0, 0, 0, 0, 0,    0,
+    0,    0, 0,    0, 0,    0, 0,    0, 0, 0,      0,    0, 0, 0, 0, 0, 0, 0, 0,    0,
+    0,    0, 0,    0, 0,    0, 0,    0, 0, 0,      0,    0, 0, 0, 0, 0, 0, 0, 0,    0,
+    '\\', 0, 0,    0, 0,    0, '\b', 0, 0, '\033', '\f', 0, 0, 0, 0, 0, 0, 0, '\n', 0,
+    0,    0, '\r', 0, '\t', 0, 0,    0, 0, 0,      0,    0, 0, 0, 0, 0};
 
 /* What the open path is made of. A table segment is one header segment;
    an array of tables is one segment plus an element that has no name. */
@@ -149,6 +158,8 @@ typedef struct toml_scan {
     size_t               klimit;      /* the longest a key may be (cf_sink_key_limit) */
     unsigned             numbers;     /* CF_NUMBERS_* the sink asked for */
     cf_bool              long_number; /* the number read is past its buffer */
+    char*                tbuf; /* a long string with escapes: NULL, or a block lent */
+    size_t               tcap;
     char                 names_buf[CF_KEY_MAX];
     /* The paths of the arrays closed so far, for a sink without workspace. */
     unsigned char closed_buf[CF_KEY_MAX + TOML_MAX_DEPTH + sizeof(toml_len)];
@@ -373,12 +384,12 @@ static cf_bool toml_end_of_line(toml_scan* s) {
 
 /* Append k bytes, keeping room for the NUL; false, with the error set,
    when they do not fit. A NULL destination only counts. */
-static cf_bool toml_put(toml_scan* s, char* dst, size_t* n, size_t cap, const char* p,
-                        size_t k) {
+static cf_bool toml_put(toml_scan* s, char* dst, size_t room, size_t* n, size_t cap,
+                        const char* p, size_t k) {
     if ((*n + k + 1u) > cap) {
         return toml_fail(s, s->t.p, CF_REASON_TOO_LONG, "the string is too long");
     }
-    if (dst != NULL) {
+    if ((dst != NULL) && ((*n + k) < room)) {
         (void)memcpy(dst + *n, p, k);
     }
     *n += k;
@@ -401,8 +412,10 @@ static size_t toml_newline(toml_scan* s) {
    `multi` allows the multi-line forms, """ and ''', which a key may not
    be: their opening line break is dropped, line breaks are LF, and in
    the basic form a backslash ending a line drops it and the space and
-   line breaks after it. */
-static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
+   line breaks after it. A string of `cap` bytes or more is refused; one of `room` or
+   more is measured to its end, and what is at dst is then worth nothing. */
+static size_t toml_string_in(toml_scan* s, char* dst, size_t room, size_t cap,
+                             cf_bool multi) {
     char    q  = *s->t.p;
     size_t  n  = 0;
     cf_bool ml = CF_FALSE;
@@ -436,7 +449,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                                       : "the key is too long");
                 return (size_t)-1;
             }
-            if (dst != NULL) {
+            if ((dst != NULL) && (n < room) && (plain < (room - n))) {
                 (void)memcpy(dst + n, s->t.p, plain);
             }
             n += plain;
@@ -453,7 +466,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                     ++run;
                 }
                 if (run < 3u) {
-                    if (!toml_put(s, dst, &n, cap, s->t.p, run)) {
+                    if (!toml_put(s, dst, room, &n, cap, s->t.p, run)) {
                         return (size_t)-1;
                     }
                     s->t.p += run;
@@ -465,12 +478,12 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                     return (size_t)-1;
                 }
                 /* """"" is two quotes in the string, then its end. */
-                if (!toml_put(s, dst, &n, cap, s->t.p, run - 3u)) {
+                if (!toml_put(s, dst, room, &n, cap, s->t.p, run - 3u)) {
                     return (size_t)-1;
                 }
             }
             s->t.p += run;
-            if (dst != NULL) {
+            if ((dst != NULL) && (n < room)) {
                 dst[n] = '\0';
             }
             return n;
@@ -481,7 +494,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                                 "a string may not contain a control character");
                 return (size_t)-1;
             }
-            if (!toml_put(s, dst, &n, cap, "\n", 1)) {
+            if (!toml_put(s, dst, room, &n, cap, "\n", 1)) {
                 return (size_t)-1;
             }
             continue;
@@ -535,7 +548,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                                       : "the key is too long");
                 return (size_t)-1;
             }
-            if (dst != NULL) {
+            if ((dst != NULL) && (n < room) && (k < (room - n))) {
                 (void)memcpy(dst + n, s->t.p, k);
             }
             n += k;
@@ -543,10 +556,16 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             continue;
         }
         if ((c == '\\') && (q == '"')) {
-            cf_text_esc r;
-            char        enc[4];
-            size_t      k;
+            cf_text_esc       r;
+            char              enc[4];
+            size_t            k;
+            const char* const was = s->t.p;
 
+            n = escapes_run(toml_letters, CF_FALSE, &s->t.p, s->t.end, dst, room, cap,
+                            n);
+            if (s->t.p != was) {
+                continue;
+            }
             ++s->t.p;
             if (s->t.p >= s->t.end) {
                 (void)toml_fail(s, s->t.p, CF_REASON_TRUNCATED,
@@ -576,7 +595,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                                       : "the key is too long");
                 return (size_t)-1;
             }
-            if (dst != NULL) {
+            if ((dst != NULL) && (n < room) && (k < (room - n))) {
                 (void)memcpy(dst + n, enc, k);
             }
             n += k;
@@ -587,7 +606,7 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                             multi ? "the string is too long" : "the key is too long");
             return (size_t)-1;
         }
-        if (dst != NULL) {
+        if ((dst != NULL) && (n < room)) {
             dst[n] = (char)c;
         }
         ++n;
@@ -595,6 +614,10 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
     }
     (void)toml_fail(s, s->t.p, CF_REASON_TRUNCATED, "the string is not closed");
     return (size_t)-1;
+}
+
+static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
+    return toml_string_in(s, dst, cap, cap, multi);
 }
 
 /* The refusal of a byte past ASCII in a bare key. */
@@ -1996,15 +2019,25 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     case '"':
     case '\'': {
         char          local[256];
-        char*         text = local;
+        char*         text = (s->tbuf != NULL) ? s->tbuf : local;
+        char* const   into = text;
+        const size_t  room = (s->tbuf != NULL) ? s->tcap : sizeof local;
         const char*   lies;
         cf_text_track tr = s->t.tr;
-        size_t        n  = toml_string(s, NULL, (size_t)-1, CF_TRUE);
+        size_t        n;
+
+        n = cf_text_plain_ascii(&start[1], (size_t)(s->t.end - start) - 1u, *start);
+        if ((n != 0u) && ((size_t)(s->t.end - start) > (n + 1u)) &&
+            (start[n + 1u] == *start)) {
+            s->t.p = &start[n + 2u]; /* no escape in it: most have none */
+        } else {
+            n = toml_string_in(s, s->plan ? NULL : into, room, (size_t)-1, CF_TRUE);
+        }
         if (n == (size_t)-1) {
             return CF_FALSE;
         }
-        /* Measuring uses the same grammar. Planning emits no text, so it
-           must leave the receiver's output storage for the real pass. */
+        /* Planning emits no text, so it must leave the receiver's output storage
+           for the real pass. */
         if (s->plan == CF_TRUE) {
             return CF_TRUE;
         }
@@ -2029,12 +2062,20 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         if (lies != NULL) {
             (void)memcpy(text, lies, n);
             text[n] = '\0';
+        } else if ((n < room) && (text != into)) {
+            (void)memcpy(text, into, n + 1u);
+        } else if (n < room) {
+            /* it is there already */
         } else {
-            /* The second pass reads the same lines again. */
+            /* The second pass reads the same lines again. The next long string has a
+               block, where there is one to lend. */
             s->t.p  = start;
             s->t.tr = tr;
             if (toml_string(s, text, n + 1u, CF_TRUE) == (size_t)-1) {
                 return CF_FALSE;
+            }
+            if (n < ESCAPES_BLOCK) {
+                (void)cf_sink_grow(s->out, &s->tbuf, &s->tcap, 0u, n + 1u);
             }
         }
         cf_value_text(&v, text, n);
@@ -2715,6 +2756,8 @@ static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err
     if (s->klimit > (size_t)65535u) {
         s->klimit = 65535u;
     }
+    s->tbuf      = NULL;
+    s->tcap      = 0u;
     s->plan      = CF_FALSE;
     s->starved   = CF_FALSE;
     s->order     = NULL;

@@ -19,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Text is scanned sixteen bytes at a time on x86-64 (SSE2) and AArch64 (NEON), by every reader: long strings and text past ASCII two to three times as fast in JSON and XML, white space in JSON 1.8 times; `CF_NO_SIMD` leaves it out (D-309)
 - TOML is read faster: whole numbers, arrays and deep `[headers]` about twice as fast (D-307)
 - Reals are read faster, with one reader of digits for JSON and TOML: twice as fast in TOML, a quarter faster in JSON (D-307)
+- Strings with escapes are read faster: four times or more in TOML, and by two fifths in JSON (D-307)
 - A list of records with a contract loads in about half the time and with two fifths less memory (D-307)
 
 ### Fixed

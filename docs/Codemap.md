@@ -3510,6 +3510,11 @@
 - cf_dom_at 435-445
 - cfi_dom_textual 447-449
 - dom_put 452-460
+`lib/serialize/src/escapes_internal.h`
+- escapes_letter 20-24
+- escapes_hex4 29-43
+- escapes_unicode 47-72
+- escapes_run 79-113
 `lib/serialize/src/flatbuffers.c`
 - struct fb_bytes 33-36
 - struct fb_str 38-41
@@ -3716,68 +3721,66 @@
 - ion_decode 821-826
 - ion_decode_stream 830-840
 `lib/serialize/src/json.c`
-- struct js_scan 58-74
-- js_loc 79-83
-- js_fail 85-92
-- js_space_more 95-111
-- js_space 115-122
-- js_too_long 129-131
-- js_put 133-143
-- js_put_cp 145-151
-- js_letter 179-183
-- js_hex4 188-202
-- js_escapes 208-249
-- js_escape 252-297
-- js_string_in 304-388
-- js_string 390-392
-- js5_is_id 397-406
-- js5_name 414-459
-- js_number_value 466-507
-- js_int 510-513
-- js_number 517-591
-- js5_hex 595-632
-- js5_number 638-703
-- js_value_at 712-717
-- js_value 719-727
-- js_string_ends 739-782
-- js_word_ends 787-812
-- js_hold 815-829
-- js_solid 832-836
-- js_comma 841-866
-- js_between_more 874-910
-- js_between 913-928
-- js_member_name 934-969
-- js_name_lies 974-994
-- js_kept 997-1002
-- js_object 1004-1058
-- js_array 1060-1088
-- js_text_scalar 1090-1103
-- js_text_insitu 1110-1120
-- js_text 1125-1185
-- js_scalar_at 1188-1261
-- js_start 1263-1272
-- js_top 1275-1291
-- js_bottom 1294-1301
-- js_document 1304-1308
-- js_decode 1310-1326
-- js_decode_feed 1330-1348
-- json_decode_stream 1350-1354
-- json5_decode_stream 1356-1360
-- json_decode 1368-1375
-- cfi_json_projection_probe 1378-1384
-- json5_decode 1387-1394
-- cfi_json_decode_insitu 1397-1408
-- js_lazy_scan 1417-1425
-- js_lazy_string 1429-1477
-- js_lazy_word 1480-1486
-- js_lazy_name 1489-1511
-- js_lazy_walk 1515-1583
-- cfi_json_lazy_index 1585-1591
-- cfi_json_lazy_name 1593-1608
-- js_lazy_same 1611-1617
-- cfi_json_lazy_named 1619-1673
-- js_lazy_read 1676-1718
-- cfi_json_lazy_value 1720-1737
+- struct js_scan 59-77
+- js_loc 82-86
+- js_fail 88-95
+- js_space_more 98-114
+- js_space 118-125
+- js_too_long 132-134
+- js_put 136-146
+- js_put_cp 148-154
+- js_escape 183-228
+- js_string_in 235-319
+- js_string 321-323
+- js5_is_id 328-337
+- js5_name 345-390
+- js_number_value 397-438
+- js_int 441-444
+- js_number 448-522
+- js5_hex 526-563
+- js5_number 569-634
+- js_value_at 643-648
+- js_value 650-658
+- js_string_ends 670-713
+- js_word_ends 718-743
+- js_hold 746-760
+- js_solid 763-767
+- js_comma 772-797
+- js_between_more 805-841
+- js_between 844-859
+- js_member_name 865-900
+- js_name_lies 905-925
+- js_kept 928-933
+- js_object 935-989
+- js_array 991-1019
+- js_text_scalar 1021-1034
+- js_text_insitu 1041-1051
+- js_text_kept 1058-1116
+- js_text 1120-1143
+- js_scalar_at 1146-1219
+- js_start 1221-1232
+- js_top 1235-1251
+- js_bottom 1254-1261
+- js_document 1264-1268
+- js_decode 1270-1286
+- js_decode_feed 1290-1308
+- json_decode_stream 1310-1314
+- json5_decode_stream 1316-1320
+- json_decode 1328-1335
+- cfi_json_projection_probe 1338-1344
+- json5_decode 1347-1354
+- cfi_json_decode_insitu 1357-1368
+- js_lazy_scan 1377-1385
+- js_lazy_string 1389-1437
+- js_lazy_word 1440-1446
+- js_lazy_name 1449-1471
+- js_lazy_walk 1475-1543
+- cfi_json_lazy_index 1545-1551
+- cfi_json_lazy_name 1553-1568
+- js_lazy_same 1571-1577
+- cfi_json_lazy_named 1579-1633
+- js_lazy_read 1636-1678
+- cfi_json_lazy_value 1680-1697
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -4354,93 +4357,94 @@
 `lib/serialize/src/tlv_internal.h`
 - struct cfi_tlv_more 20-26
 `lib/serialize/src/toml.c`
-- typedef toml_len 74
-- enum toml_kind 93-103
-- enum toml_def 111-119
-- struct toml_node 121-131
-- struct toml_scan 133-185
-- struct toml_section 189-192
-- struct toml_item 201-204
-- struct toml_dkey 212-219
-- toml_position_say 226-246
-- toml_position 250-253
-- toml_emit_begin 255-266
-- toml_emit_scalar 268-284
-- toml_emit_end 286-292
-- toml_loc 294-298
-- toml_fail 300-307
-- toml_blank 309-318
-- toml_blank_on 321-330
-- toml_comment_result 333-342
-- toml_space_lines 344-359
-- toml_end_of_line 362-372
-- toml_put 376-386
-- toml_newline 390-398
-- toml_string 405-598
-- toml_bare 604-606
-- toml_key_segment 611-643
-- toml_key_measure 649-663
-- toml_key_grow 668-685
-- toml_key_bare 689-713
-- toml_key 716-765
-- toml_fail_named 777-800
-- toml_no_room 802-807
-- toml_hash 810-816
-- toml_named 819-825
-- toml_find 829-845
-- toml_step 849-857
-- toml_room 862-913
-- toml_add 919-950
-- toml_track_init 955-983
-- toml_define_key 988-1035
-- toml_define_header 1043-1140
-- toml_number_put 1144-1152
-- toml_digits 1159-1179
-- toml_fixed 1190-1196
-- toml_time 1200-1228
-- toml_datetime 1236-1293
-- toml_number_part 1297-1305
-- toml_radix_int 1309-1357
-- toml_long_real 1362-1392
-- toml_number_ends 1396-1401
-- toml_short_real 1406-1441
-- toml_short_number 1447-1473
-- toml_number 1475-1618
-- toml_key_ends 1638-1681
-- toml_string_ends 1694-1743
-- toml_word_ends 1747-1765
-- toml_hold 1768-1781
-- toml_keyval 1785-1831
-- toml_array 1836-1889
-- toml_inline_table 1894-1950
-- toml_lies 1956-1966
-- toml_emit_text 1968-1975
-- toml_value 1977-2067
-- toml_line_first 2094-2103
-- cfi_toml_has_tables 2107-2123
-- toml_plan_room 2126-2160
-- toml_plan_append 2164-2177
-- toml_plan_add 2185-2226
-- toml_plan_init 2229-2248
-- toml_plan_order 2252-2297
-- toml_track_reset 2300-2308
-- toml_remember_closed 2323-2361
-- toml_closed_prefix 2364-2391
-- toml_close_to 2393-2423
-- toml_push 2425-2466
-- toml_header 2468-2564
-- toml_lines 2567-2588
-- toml_read 2592-2634
-- toml_dry_open 2637-2642
-- toml_dry_scalar 2644-2653
-- toml_dry_end 2655-2658
-- toml_plan 2666-2697
-- toml_document 2700-2739
-- toml_decode_scan 2741-2747
-- toml_decode_stream 2751-2766
-- cfi_toml_decode_ordered 2772-2778
-- cfi_toml_decode_include 2783-2795
-- toml_decode 2797-2799
+- typedef toml_len 75
+- enum toml_kind 102-112
+- enum toml_def 120-128
+- struct toml_node 130-140
+- struct toml_scan 142-196
+- struct toml_section 200-203
+- struct toml_item 212-215
+- struct toml_dkey 223-230
+- toml_position_say 237-257
+- toml_position 261-264
+- toml_emit_begin 266-277
+- toml_emit_scalar 279-295
+- toml_emit_end 297-303
+- toml_loc 305-309
+- toml_fail 311-318
+- toml_blank 320-329
+- toml_blank_on 332-341
+- toml_comment_result 344-353
+- toml_space_lines 355-370
+- toml_end_of_line 373-383
+- toml_put 387-397
+- toml_newline 401-409
+- toml_string_in 417-617
+- toml_string 619-621
+- toml_bare 627-629
+- toml_key_segment 634-666
+- toml_key_measure 672-686
+- toml_key_grow 691-708
+- toml_key_bare 712-736
+- toml_key 739-788
+- toml_fail_named 800-823
+- toml_no_room 825-830
+- toml_hash 833-839
+- toml_named 842-848
+- toml_find 852-868
+- toml_step 872-880
+- toml_room 885-936
+- toml_add 942-973
+- toml_track_init 978-1006
+- toml_define_key 1011-1058
+- toml_define_header 1066-1163
+- toml_number_put 1167-1175
+- toml_digits 1182-1202
+- toml_fixed 1213-1219
+- toml_time 1223-1251
+- toml_datetime 1259-1316
+- toml_number_part 1320-1328
+- toml_radix_int 1332-1380
+- toml_long_real 1385-1415
+- toml_number_ends 1419-1424
+- toml_short_real 1429-1464
+- toml_short_number 1470-1496
+- toml_number 1498-1641
+- toml_key_ends 1661-1704
+- toml_string_ends 1717-1766
+- toml_word_ends 1770-1788
+- toml_hold 1791-1804
+- toml_keyval 1808-1854
+- toml_array 1859-1912
+- toml_inline_table 1917-1973
+- toml_lies 1979-1989
+- toml_emit_text 1991-1998
+- toml_value 2000-2108
+- toml_line_first 2135-2144
+- cfi_toml_has_tables 2148-2164
+- toml_plan_room 2167-2201
+- toml_plan_append 2205-2218
+- toml_plan_add 2226-2267
+- toml_plan_init 2270-2289
+- toml_plan_order 2293-2338
+- toml_track_reset 2341-2349
+- toml_remember_closed 2364-2402
+- toml_closed_prefix 2405-2432
+- toml_close_to 2434-2464
+- toml_push 2466-2507
+- toml_header 2509-2605
+- toml_lines 2608-2629
+- toml_read 2633-2675
+- toml_dry_open 2678-2683
+- toml_dry_scalar 2685-2694
+- toml_dry_end 2696-2699
+- toml_plan 2707-2738
+- toml_document 2741-2782
+- toml_decode_scan 2784-2790
+- toml_decode_stream 2794-2809
+- cfi_toml_decode_ordered 2815-2821
+- cfi_toml_decode_include 2826-2838
+- toml_decode 2840-2842
 `lib/serialize/src/toml_edit.c`
 - te_at 34-39
 - te_line_end 41-46

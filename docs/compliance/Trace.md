@@ -303,6 +303,6 @@
 | D-304 | A null where the contract allows one says nothing | `unit.test_nullable`, `unit.test_schema_ref`, `unit.test_wrapper_load_cxx11`, `python.binding` [shared-python-ini]. |
 | D-305 | Relations within each table of a list or a map | `unit.test_relation_within`, `unit.test_relation`, `unit.test_schema_ref`. |
 | D-306 | XML is read by the library itself | `unit.test_xml`, `unit.test_xml_text`, `unit.test_reason`, `unit.test_weaknesses`. |
-| D-307 | JSON's common cases take the short way | `unit.test_numeric`, `unit.test_json_text`, `unit.test_utf8_refused`, `unit.test_members`, `unit.test_toml`. |
+| D-307 | JSON's common cases take the short way | `unit.test_numeric`, `unit.test_json_text`, `unit.test_utf8_refused`, `unit.test_members`, `unit.test_toml`, `unit.test_codec_edges`. |
 | D-308 | More of the XML that programs have, and a writer | `unit.test_xml`, `unit.test_xml_text`, `unit.test_xml_emit`. |
 | D-309 | The scans of a text go by vectors where the compiler's target has them | `unit.test_text`, `unit.test_text_space`. |

@@ -43,6 +43,7 @@
 #include "configforge/cf_value.h"
 #include "lazy_internal.h"
 #include "digits_internal.h"
+#include "escapes_internal.h"
 #include "number_internal.h"
 #include "window_internal.h"
 
@@ -63,6 +64,8 @@ typedef struct js_scan {
     char               scratch[CF_KEY_MAX];
     char*              kbuf; /* the member name: scratch, or a block the sink lent */
     size_t             kcap;
+    char*              tbuf; /* a long string with escapes: NULL, or a block lent */
+    size_t             tcap;
     size_t             klimit;  /* the longest a name may be (cf_sink_key_limit) */
     unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     int                depth;
@@ -169,84 +172,12 @@ static const cf_text_esc_family js5_family = {
 
 /* What JSON's one letter after a backslash stands for, from the space on, or NUL for
    none. */
-static const char js_letters[96] = {
+static const char js_letters[ESCAPES_LETTERS] = {
     0,    0, '"',  0, 0,    0, 0,    0, 0, 0, 0,    0, 0, 0, 0, '/', 0, 0, 0,    0,
     0,    0, 0,    0, 0,    0, 0,    0, 0, 0, 0,    0, 0, 0, 0, 0,   0, 0, 0,    0,
     0,    0, 0,    0, 0,    0, 0,    0, 0, 0, 0,    0, 0, 0, 0, 0,   0, 0, 0,    0,
     '\\', 0, 0,    0, 0,    0, '\b', 0, 0, 0, '\f', 0, 0, 0, 0, 0,   0, 0, '\n', 0,
     0,    0, '\r', 0, '\t', 0, 0,    0, 0, 0, 0,    0, 0, 0, 0, 0};
-
-CF_INLINE char js_letter(char c) {
-    const int k = (int)(unsigned char)c - 0x20;
-
-    return ((k >= 0) && (k < (int)sizeof js_letters)) ? js_letters[k] : '\0';
-}
-
-/* The four hexadecimal digits at p, or CF_FALSE. All four are looked at together, a
-   byte of the word for each: a digit has its top bit set by the first pair of sums, a
-   letter by the second, and a word where one byte has neither is refused. */
-CF_INLINE cf_bool js_hex4(const char* p, cf_u32* out) {
-    const cf_u32 w = (cf_u32)(unsigned char)p[0] | ((cf_u32)(unsigned char)p[1] << 8) |
-                     ((cf_u32)(unsigned char)p[2] << 16) |
-                     ((cf_u32)(unsigned char)p[3] << 24);
-    const cf_u32 low   = w & 0x7F7F7F7Fu;
-    const cf_u32 small = low | 0x20202020u;
-    const cf_u32 digit = (low + 0x50505050u) & ~(low + 0x46464646u);
-    const cf_u32 alpha = ((low & 0x40404040u) << 1) & (small + 0x1F1F1F1Fu) &
-                         ~(small + 0x19191919u) & 0x80808080u;
-    cf_u32       v     = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
-
-    v    = ((v << 4) | (v >> 8)) & 0x00FF00FFu;
-    *out = ((v & 0xFFu) << 8) | (v >> 16);
-    return ((((digit | alpha) & ~w) & 0x80808080u) == 0x80808080u) ? CF_TRUE : CF_FALSE;
-}
-
-/* The escapes that follow one another at the cursor, JSON's only: simdjson takes them
-   so, without a look for plain text between two. It stops at whatever is not one that
-   it knows, at one too near the end of the text, and where the four bytes that it may
-   write have no room; js_escape has those. */
-static size_t js_escapes(js_scan* s, char* dst, size_t room, size_t cap, size_t from) {
-    const char*       p   = s->t.p;
-    const char* const end = s->t.end;
-    size_t            n   = from;
-    char              spare[4];
-
-    while (((end - p) >= 12) && (*p == '\\') && ((cap - n) > sizeof spare)) {
-        char*      to = spare;
-        const char e  = js_letter(p[1]);
-        cf_u32     v  = 0u;
-        cf_u32     lo = 0u;
-
-        if ((dst != NULL) && (n < room)) {
-            if ((room - n) <= sizeof spare) {
-                break;
-            }
-            to = &dst[n];
-        }
-        if (e != '\0') {
-            *to = e;
-            ++n;
-            p += 2;
-            continue;
-        }
-        if ((p[1] != 'u') || (js_hex4(&p[2], &v) == CF_FALSE)) {
-            break;
-        }
-        if ((v < 0xD800u) || (v > 0xDFFFu)) {
-            n += cf_text_utf8_encode(v, to);
-            p += 6;
-            continue;
-        }
-        if ((v > 0xDBFFu) || (p[6] != '\\') || (p[7] != 'u') ||
-            (js_hex4(&p[8], &lo) == CF_FALSE) || (lo < 0xDC00u) || (lo > 0xDFFFu)) {
-            break;
-        }
-        n += cf_text_utf8_encode(0x10000u + ((v - 0xD800u) << 10) + (lo - 0xDC00u), to);
-        p += 12;
-    }
-    s->t.p = p;
-    return n;
-}
 
 /* With s->t.p on the letter after the backslash. */
 static cf_bool js_escape(js_scan* s, char* dst, size_t room, size_t cap, size_t* n) {
@@ -369,7 +300,7 @@ static size_t js_string_in(js_scan* s, char* dst, size_t room, size_t cap) {
         if (s->json5 == CF_FALSE) {
             const char* const was = s->t.p;
 
-            n = js_escapes(s, dst, room, cap, n);
+            n = escapes_run(js_letters, CF_TRUE, &s->t.p, s->t.end, dst, room, cap, n);
             if (s->t.p != was) {
                 continue;
             }
@@ -1120,40 +1051,34 @@ static cf_bool js_text_insitu(js_scan* s, const char* name, size_t nlen,
 }
 #endif
 
-/* A string value: decoded into the stack while it is measured, and again into the
-   sink's storage where it is longer. */
-static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
-    const char*         start = s->t.p;
+/* A string value that is not handed over where it lies: decoded into the stack while it
+   is measured, and again into the sink's storage where it is longer. The first such
+   string has a block lent, and the next ones are decoded into that and copied. `n` is
+   its length where it has no escape, and the cursor is then behind it, or -1. */
+static cf_bool js_text_kept(js_scan* s, const char* name, size_t nlen, const cf_loc* at,
+                            const char* start, size_t plain) {
     const cf_text_track saved = s->t.tr;
     char                local[256];
-    char*               text = local;
-    size_t              n;
-    cf_bool             plain;
+    char* const         into = (s->tbuf != NULL) ? s->tbuf : local;
+    const size_t        room = (s->tbuf != NULL) ? s->tcap : sizeof local;
+    char*               text = into;
+    size_t              n    = plain;
 
-#if CF_WITH_INSITU
-    if (s->wbase != NULL) {
-        return js_text_insitu(s, name, nlen, at);
-    }
-#endif
-    n = cf_text_plain(&start[1], (size_t)(s->t.end - start) - 1u, *start);
-    if (((size_t)(s->t.end - start) > (n + 1u)) && (start[n + 1u] == *start)) {
-        s->t.p = &start[n + 2u]; /* no escape in it: most have none */
-    } else {
-        n = js_string_in(s, local, sizeof local, (size_t)-1);
-    }
-
-    if (n == (size_t)-1) {
-        return CF_FALSE;
+    if (plain == (size_t)-1) {
+        n = js_string_in(s, into, room, (size_t)-1);
+        if (n == (size_t)-1) {
+            return CF_FALSE;
+        }
     }
 #ifdef CF_PROJECTION_PILOT
     if (s->probe != NULL && s->probe->ignore_text(s->out->ctx, name, nlen)) {
         return CF_TRUE;
     }
 #endif
-    /* Every escape is longer than what it stands for, so a string as long as
-       its bytes has none, and may be handed over where it lies (D-149). */
-    plain = ((size_t)(s->t.p - start) == (n + 2u)) ? CF_TRUE : CF_FALSE;
-    if ((plain == CF_TRUE) && ((s->numbers & CF_SINK_TEXT_LENT) != 0u)) {
+    /* Every escape is longer than what it stands for: a string as long as its bytes has
+       none, only a DEL, or in JSON5 a control character. */
+    if (((s->numbers & CF_SINK_TEXT_LENT) != 0u) &&
+        ((size_t)(s->t.p - start) == (n + 2u))) {
         return js_text_scalar(s, name, nlen, at, start, &start[1], n);
     }
     if (n >= sizeof local) {
@@ -1168,20 +1093,53 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
                                 "no room to decode a JSON string");
         }
     }
-    if (plain == CF_TRUE) {
+    if (plain != (size_t)-1) {
         (void)memcpy(text, &start[1], n);
         text[n] = '\0';
-    } else if (text != local) {
+    } else if (text == into) {
+        /* it is there already */
+    } else if (n < room) {
+        (void)memcpy(text, into, n + 1u);
+    } else {
         /* Measuring counted the lines a continuation holds: count again. */
         s->t.p  = start;
         s->t.tr = saved;
         if (js_string(s, text, n + 1u) == (size_t)-1) {
             return CF_FALSE;
         }
-    } else {
-        /* it is there already */
+        if (n < ESCAPES_BLOCK) {
+            /* Without the block the next one is decoded twice too. */
+            (void)cf_sink_grow(s->out, &s->tbuf, &s->tcap, 0u, n + 1u);
+        }
     }
     return js_text_scalar(s, name, nlen, at, start, text, n);
+}
+
+/* A string value. One without an escape, as most are, may be handed over where it lies
+   (D-149), and has no need of the storage that js_text_kept takes. */
+static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
+    const char* const start = s->t.p;
+    size_t            n;
+
+#if CF_WITH_INSITU
+    if (s->wbase != NULL) {
+        return js_text_insitu(s, name, nlen, at);
+    }
+#endif
+    n = cf_text_plain(&start[1], (size_t)(s->t.end - start) - 1u, *start);
+    if (((size_t)(s->t.end - start) <= (n + 1u)) || (start[n + 1u] != *start)) {
+        return js_text_kept(s, name, nlen, at, start, (size_t)-1);
+    }
+    s->t.p = &start[n + 2u];
+    if ((s->numbers & CF_SINK_TEXT_LENT) == 0u) {
+        return js_text_kept(s, name, nlen, at, start, n);
+    }
+#ifdef CF_PROJECTION_PILOT
+    if (s->probe != NULL && s->probe->ignore_text(s->out->ctx, name, nlen)) {
+        return CF_TRUE;
+    }
+#endif
+    return js_text_scalar(s, name, nlen, at, start, &start[1], n);
 }
 
 /* Any other value, or none. */
@@ -1267,6 +1225,8 @@ static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool 
     s->json5   = json5;
     s->kbuf    = s->scratch;
     s->kcap    = sizeof s->scratch;
+    s->tbuf    = NULL;
+    s->tcap    = 0u;
     s->klimit  = cf_sink_key_limit(out);
     s->numbers = cfi_sink_numbers(out);
 }

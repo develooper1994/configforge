@@ -20,7 +20,7 @@ hand.
 | --- | --- | --- | ---: | --- | --- |
 | utf8 | `blob.c` | `cf_text_is_utf8` | 3 | `cf_text_utf8_valid` | shared (public name over the one validator) |
 | utf8 | `json.c` | `js_put_cp` | 7 | `cf_text_utf8_encode` | shared |
-| utf8 | `toml.c` | `toml_string` | 194 | `cf_text_utf8_decode` | shared (inline) |
+| utf8 | `toml.c` | `toml_string` | 3 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yaml_emit.c` | `yaml_quote` | 28 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yamlparse.c` | `yp_put_cp` | 12 | `cf_text_utf8_encode` | shared |
 | escape | `json.c` | `js_escape` | 46 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
@@ -48,7 +48,7 @@ hand.
 
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
-| utf8 | 5 | 244 | 0 |
+| utf8 | 5 | 53 | 0 |
 | escape | 2 | 67 | 0 |
 | number | 6 | 316 | 0 |
 | space | 11 | 124 | 0 |
