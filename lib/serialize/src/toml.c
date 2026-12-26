@@ -1416,13 +1416,13 @@ static cf_bool toml_short_int(toml_scan* s, cf_value* v, size_t* digits) {
     const size_t      left  = (size_t)(s->t.end - p);
     const size_t      first = ((left != 0u) && (p[0] == '-')) ? 1u : 0u;
     const size_t      most  = (left < (first + 19u)) ? left : (first + 19u);
-    cf_i64            x     = 0;
+    cf_u64            x     = 0u; /* holds the nineteen digits read at most */
     size_t            i     = first;
 
     while ((i < most) && cf_is_digit((unsigned char)p[i])) {
         const int d = p[i] - '0';
 
-        x = (x * 10) + (cf_i64)d;
+        x = (x * 10u) + (cf_u64)d;
         ++i;
     }
     *digits = i - first;
@@ -1431,7 +1431,8 @@ static cf_bool toml_short_int(toml_scan* s, cf_value* v, size_t* digits) {
          (p[i] != ' ') && (p[i] != '}'))) {
         return CF_FALSE;
     }
-    cf_value_int(v, (first != 0u) ? -x : x);
+    /* Eighteen digits at most are here, which an i64 holds. */
+    cf_value_int(v, (first != 0u) ? -(cf_i64)x : (cf_i64)x);
     s->t.p = &p[i];
     return CF_TRUE;
 }

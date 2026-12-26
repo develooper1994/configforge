@@ -347,7 +347,75 @@ static void test_valid_blocks(void) {
     check(bad == 0, "every pair of bytes");
 }
 
+/* The hardest places of the scans that go by 16 and by 64 bytes (D-309): every pair of
+   bytes across the end of a vector and of a step, among characters that keep the scan
+   from its way for ASCII. */
+static void test_valid_steps(void) {
+    static const size_t places[] = {13u, 14u, 15u, 16u, 61u, 62u, 63u, 64u, 125u, 126u};
+    int                 bad      = 0;
+    size_t              w;
+    int                 t;
+
+    for (w = 0; w < sizeof places / sizeof places[0]; ++w) {
+        for (t = 0x8000; t < 65536; ++t) {
+            char         text[136];
+            cf_u32       cp;
+            const size_t at = places[w];
+            size_t       i  = 0;
+            size_t       k  = 1;
+
+            memset(text, 'x', sizeof text);
+            text[0]      = '\xC3';
+            text[1]      = '\xA9';
+            text[at]     = (char)(unsigned char)((unsigned)t >> 8);
+            text[at + 1] = (char)(unsigned char)((unsigned)t & 0xFFu);
+            text[at + 2] = '\x80';
+            text[at + 3] = ((t & 1) != 0) ? '\x80' : 'x';
+            while ((i < sizeof text) && (k != 0u)) {
+                k = cf_text_utf8_decode(text + i, text + sizeof text, &cp);
+                i += k;
+            }
+            bad += (cf_text_utf8_valid(text, sizeof text) == i) ? 0 : 1;
+        }
+    }
+    check(bad == 0, "every pair of bytes where a vector or a step ends");
+}
+
+/* Every byte at every place of two vectors and a half, for the scans of a string. */
+static void test_plain_places(void) {
+    static const char quotes[] = {'"', '\''};
+    int               bad      = 0;
+    size_t            q;
+    size_t            at;
+    int               b;
+
+    for (q = 0; q < sizeof quotes; ++q) {
+        for (at = 0; at < 40u; ++at) {
+            for (b = 0; b < 256; ++b) {
+                char          text[41];
+                const cf_bool stops =
+                    (b < 0x20) || (b == 0x7F) || (b == '\\') || (b == (int)quotes[q]);
+                const cf_bool high = (b >= 0x80);
+
+                memset(text, 'x', sizeof text);
+                text[at] = (char)(unsigned char)b;
+                bad += (cf_text_plain(text, sizeof text, quotes[q]) ==
+                        (stops ? at : sizeof text))
+                           ? 0
+                           : 1;
+                bad += (cf_text_plain_ascii(text, sizeof text, quotes[q]) ==
+                        ((stops || high) ? at : sizeof text))
+                           ? 0
+                           : 1;
+            }
+        }
+    }
+    check(bad == 0, "every byte at every place of a string's run");
+}
+
 int main(void) {
+    test_valid_steps();
+    test_plain_places();
     test_valid_blocks();
     test_decode_valid();
     test_decode_refused();

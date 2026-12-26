@@ -193,6 +193,32 @@
       ],
       "touch_exempt": []
     },
+    "pugixml": {
+      "title": "pugixml",
+      "adapters": [
+        "pugixml"
+      ],
+      "formats": [
+        "xml"
+      ],
+      "settings": "load_buffer_inplace with parse_default and encoding_utf8 over a copy of the input in a buffer kept between documents (the copy is timed), the document object reused, the tree walked; ConfigForge's mapping (D-23) rebuilt from it. Strict and loose are the same. It does not check: UTF-8, the characters of a name or of text, a duplicate attribute, a second root or text after the root, a `<` or an undefined entity in a value. A document it reads is not shown to be well-formed.",
+      "notes": "A DOM read in place: it checks less than ConfigForge, expat and libxml2 do, and is as fast as a reader that checks less can be. Beside the readers that check, compare those two.",
+      "refuses": [],
+      "touch_exempt": []
+    },
+    "libxml2": {
+      "title": "libxml2",
+      "adapters": [
+        "libxml2"
+      ],
+      "formats": [
+        "xml"
+      ],
+      "settings": "xmlCtxtReadMemory over a SAX2 context kept between documents (its dictionary of names is reused), handlers only, no tree, with XML_PARSE_NOENT, NONET, NO_XXE and HUGE (without HUGE a depth over 256 is refused); ConfigForge's mapping (D-23) rebuilt from the events. Built with no optional part (no iconv, ICU, zlib, threads, ...). It checks well-formedness and UTF-8; a namespace error (an undeclared prefix) does not make it refuse.",
+      "notes": "",
+      "refuses": [],
+      "touch_exempt": []
+    },
     "expat": {
       "title": "expat",
       "adapters": [
@@ -201,7 +227,7 @@
       "formats": [
         "xml"
       ],
-      "settings": "XML_Parse in one call, handlers for start, end and character data; ConfigForge's mapping (D-23) rebuilt from the events. The system's libexpat1-dev.",
+      "settings": "XML_Parse in one call over a parser kept between documents (XML_ParserReset), handlers for start, end and character data; ConfigForge's mapping (D-23) rebuilt from the events, nothing allocated per element. The system's libexpat1-dev. It checks well-formedness and UTF-8, not namespaces.",
       "notes": "Until 2.9 ConfigForge read XML through it.",
       "refuses": [],
       "touch_exempt": []

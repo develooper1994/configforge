@@ -1,99 +1,59 @@
-// expat: XML_Parse in one call, handlers for start, end and character data. The
-// structure ConfigForge reports (D-23) is rebuilt from the events: the root's
-// name is not a key; an element with only text is a value, trimmed; a run of
-// elements of one name is an array, its elements without names; attributes are
-// not in the documents.
-#include "touch.h"
+// expat: XML_Parse in one call over a parser kept between documents
+// (XML_ParserReset), handlers for start, end and character data. The structure
+// ConfigForge reports (D-23) is rebuilt by xml_shape.h; the glue allocates
+// nothing per element. expat does not process namespaces here (a prefixed name
+// is a name as written).
+#include "xml_shape.h"
 
 #include <expat.h>
 
-#include <string>
-#include <vector>
+#include <cstring>
 
 namespace {
 
-struct Frame {
-    std::string name;
-    std::string text;
-    bool        has_children = false;
-    // the run of same-named children, open until a different name or the end
-    std::string run_name;
-    size_t      run_len          = 0;
-    bool        run_is_container = false;
+// expat's names are only good during the call: the run's name is copied, into a
+// string that keeps its room.
+struct Name {
+    using Kept = std::string;
+    const char*   s;
+    static size_t length(const Kept& k) {
+        return k.size();
+    }
+    bool same(const Kept& k) const {
+        return std::strcmp(k.c_str(), s) == 0;
+    }
+    void keep(Kept& k) const {
+        k.assign(s);
+    }
 };
 
-struct State {
-    Touch*             t;
-    std::vector<Frame> stack;
-};
+using Shape = XmlShape<Name>;
 
-// A run ends: its key is one string, and an array container when it has two or more.
-void flush_run(Frame& f, Touch& t) {
-    if (f.run_len == 0)
-        return;
-    touch_string(t, f.run_name.size());
-    if (f.run_len >= 2)
-        ++t.containers;
-    f.run_len = 0;
+void XMLCALL on_start(void* ud, const XML_Char*, const XML_Char** atts) {
+    Shape* s = static_cast<Shape*>(ud);
+    s->start();
+    for (; *atts; atts += 2)
+        s->attribute(std::strlen(atts[0]), std::strlen(atts[1]));
 }
 
-void on_start(void* ud, const XML_Char* name, const XML_Char**) {
-    State* s = static_cast<State*>(ud);
-    if (!s->stack.empty())
-        s->stack.back().has_children = true;
-    Frame f;
-    f.name = name;
-    s->stack.push_back(std::move(f));
+void XMLCALL on_text(void* ud, const XML_Char* p, int n) {
+    static_cast<Shape*>(ud)->characters(p, (size_t)n);
 }
 
-void on_text(void* ud, const XML_Char* p, int n) {
-    State* s = static_cast<State*>(ud);
-    if (!s->stack.empty())
-        s->stack.back().text.append(p, (size_t)n);
-}
-
-void on_end(void* ud, const XML_Char*) {
-    State* s = static_cast<State*>(ud);
-    Touch& t = *s->t;
-    Frame  f = std::move(s->stack.back());
-    s->stack.pop_back();
-    flush_run(f, t);
-    if (s->stack.empty())
-        return; // the root element
-    if (f.has_children) {
-        ++t.containers;
-    } else {
-        size_t b = 0, e = f.text.size();
-        while (b < e && (f.text[b] == ' ' || f.text[b] == '\n' || f.text[b] == '\t' ||
-                         f.text[b] == '\r'))
-            ++b;
-        while (e > b && (f.text[e - 1] == ' ' || f.text[e - 1] == '\n' ||
-                         f.text[e - 1] == '\t' || f.text[e - 1] == '\r'))
-            --e;
-        touch_string(t, e - b);
-    }
-    Frame& parent = s->stack.back();
-    if (parent.run_len > 0 && parent.run_name == f.name) {
-        ++parent.run_len;
-    } else {
-        flush_run(parent, t);
-        parent.run_name = f.name;
-        parent.run_len  = 1;
-    }
+void XMLCALL on_end(void* ud, const XML_Char* name) {
+    static_cast<Shape*>(ud)->end(Name{name});
 }
 
 bool parse(const char* p, size_t n, bool, Touch& t) {
-    State s;
-    s.t               = &t;
-    XML_Parser parser = XML_ParserCreate(nullptr);
-    if (!parser)
+    static XML_Parser parser = XML_ParserCreate(nullptr);
+    static Shape      shape;
+    if (!parser || !XML_ParserReset(parser, nullptr))
         return false;
-    XML_SetUserData(parser, &s);
+    shape.begin(t);
+    XML_SetUserData(parser, &shape);
     XML_SetElementHandler(parser, on_start, on_end);
     XML_SetCharacterDataHandler(parser, on_text);
-    bool ok = XML_Parse(parser, p, (int)n, 1) != XML_STATUS_ERROR;
-    XML_ParserFree(parser);
-    return ok;
+    return XML_Parse(parser, p, (int)n, 1) != XML_STATUS_ERROR;
 }
 
 const Adapter a = {"expat", "expat", "xml", CFB_VERSION, parse};

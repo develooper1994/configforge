@@ -60,5 +60,9 @@ inih ini strict invalid-utf8=read duplicate-key=read int-past-int64=n/a truncate
 inih ini loose invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
 libconfig libconfig strict
 libconfig libconfig loose
+pugixml xml strict invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=read nesting-100=read lone-surrogate=read nul-in-string=read
+pugixml xml loose invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=read nesting-100=read lone-surrogate=read nul-in-string=read
+libxml2 xml strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse
+libxml2 xml loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse
 expat xml strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse
 expat xml loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse
