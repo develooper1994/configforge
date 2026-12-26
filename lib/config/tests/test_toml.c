@@ -978,14 +978,15 @@ static void test_header_paths(void) {
         const char* want;
     } c[] = {
         /* The document has a mark, or its header is indented: still read in order. */
-        {"\xEF\xBB\xBF[[a]]\nx = 1\n[b]\n[[a]]\nx = 2\n", "a.1.x", "2"},
-        {"\t [[a]]\nx = 1\n[b]\r\n \t[[a]]\nx = 2\n", "a.1.x", "2"},
+        {"\xEF\xBB\xBF[[a]]\nx = \"1\"\n[b]\n[[a]]\nx = \"2\"\n", "a.1.x", "2"},
+        {"\t [[a]]\nx = \"1\"\n[b]\r\n \t[[a]]\nx = \"2\"\n", "a.1.x", "2"},
         /* The same names under another parent, and under another element. */
-        {"[a.b.c]\nx = 1\n[d.b.c]\nx = 2\n[a.b.e]\nx = 3\n", "d.b.c.x", "2"},
-        {"[[a]]\n[a.b.c]\nx = 1\n[[a]]\n[a.b.c]\nx = 2\n", "a.1.b.c.x", "2"},
-        {"[[a]]\n[a.b]\nx = 1\n[c]\n[[a]]\n[a.b]\nx = 2\n", "a.0.b.x", "1"},
-        {"[a.bc]\nx = 1\n[a.b]\nx = 2\n[a.\"b\"c]\n", NULL, NULL},
-        {"[a.b]\nx = 1\n[a.'b']\n", NULL, NULL},
+        {"[a.b.c]\nx = \"1\"\n[d.b.c]\nx = \"2\"\n[a.b.e]\nx = \"3\"\n", "d.b.c.x",
+         "2"},
+        {"[[a]]\n[a.b.c]\nx = \"1\"\n[[a]]\n[a.b.c]\nx = \"2\"\n", "a.1.b.c.x", "2"},
+        {"[[a]]\n[a.b]\nx = \"1\"\n[c]\n[[a]]\n[a.b]\nx = \"2\"\n", "a.0.b.x", "1"},
+        {"[a.bc]\nx = \"1\"\n[a.b]\nx = \"2\"\n[a.\"b\"c]\n", NULL, NULL},
+        {"[a.b]\nx = \"1\"\n[a.'b']\n", NULL, NULL},
         {"[a.b]\nx = [[1]]\n[a.b.x]\n", NULL, NULL}};
     size_t i;
 
