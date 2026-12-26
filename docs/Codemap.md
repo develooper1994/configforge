@@ -4959,10 +4959,10 @@
 - yp_block_node 2041-2141
 - yp_directive 2148-2236
 - yp_init 2238-2244
-- yp_documents 2247-2327
-- cf_yaml_parse 2329-2343
-- cfi_yaml_parse_window 2345-2367
-- typedef cf_yamlparse_empty 2372
+- yp_documents 2247-2329
+- cf_yaml_parse 2331-2345
+- cfi_yaml_parse_window 2347-2369
+- typedef cf_yamlparse_empty 2374
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

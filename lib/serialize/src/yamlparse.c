@@ -2318,7 +2318,9 @@ static cf_bool yp_documents(yp* y) {
         if (yp_marker(y)) {
             continue;
         }
-        return yp_fail(y, CF_REASON_SYNTAX, "expected the end of the document");
+        return yp_fail(y, CF_REASON_SYNTAX,
+                       (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
+                                                 : "expected the end of the document");
     }
     if (yp_lost(y) != CF_FALSE) {
         return CF_FALSE;
