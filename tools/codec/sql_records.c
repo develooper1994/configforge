@@ -560,7 +560,8 @@ static cf_bool sr_names(sr_ctx* c) {
     cf_bool      ok = CF_TRUE;
     size_t       i;
 
-    for (t = c->first, room = 0; t != NULL; t = t->next) {
+    room = 0;
+    for (t = c->first; t != NULL; t = t->next) {
         ++count;
         room = (t->ncolumns > room) ? t->ncolumns : room;
         if (t->ncolumns > most) {
@@ -576,9 +577,11 @@ static cf_bool sr_names(sr_ctx* c) {
     if (names == NULL) {
         return sr_nomem(c);
     }
-    for (t = c->first, i = 0; t != NULL; t = t->next, ++i) {
+    i = 0;
+    for (t = c->first; t != NULL; t = t->next) {
         names[i].p = t->name;
         names[i].n = t->nlen;
+        ++i;
     }
     ok = sr_apart(c, names, count);
     for (t = c->first; t != NULL && ok; t = t->next) {

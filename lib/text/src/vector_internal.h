@@ -288,8 +288,10 @@ CF_INLINE cf_bool vector_wide(void) {
 
 /* Sixty-four, inside cfi_wide_utf8: AVX-512, on a processor that has VBMI2 too.
    Those before it slow down for registers of this width, and stay with AVX2.
-   CF_NO_AVX512 leaves it out. */
-#if !defined(CF_NO_AVX512) && (defined(__clang__) || (CF_GNUC >= 8))
+   CF_NO_AVX512 leaves it out, and so does a build that is not optimized, where each
+   register is kept on the stack: 2.4 KB of it. */
+#if !defined(CF_NO_AVX512) && defined(__OPTIMIZE__) &&                                 \
+    (defined(__clang__) || (CF_GNUC >= 8))
 #define VECTOR_WIDEST 1
 
 CF_INLINE cf_bool vector_widest(void) {

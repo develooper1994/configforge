@@ -114,9 +114,9 @@ CF_INLINE cf_bool html_blank(char c) {
 }
 
 CF_INLINE cf_bool html_letter(char c) {
-    return ((unsigned char)(((unsigned char)c | 0x20u) - (unsigned char)'a') < 26u)
-               ? CF_TRUE
-               : CF_FALSE;
+    const char low = (char)((unsigned char)c | 0x20u);
+
+    return ((low >= 'a') && (low <= 'z')) ? CF_TRUE : CF_FALSE;
 }
 
 /* Whether the n bytes at p are `word`, which is in small letters, in either case. */
@@ -749,13 +749,13 @@ static cf_bool html_member_ok(void* ctx, const char* name, size_t n, const cfi_t
                               const char* at) {
     html_scan* const s = (html_scan*)ctx;
     const html_item* was;
-    size_t           h;
 
     if ((s->metas != 0u) && (n == HTML_META_N) && (memcmp(name, HTML_META, n) == 0)) {
         for (was = s->items; was->kind != HTML_VALUE; ++was) {
         }
     } else {
-        h = html_slot(s, HTML_SCRIPT, name, n);
+        const size_t h = html_slot(s, HTML_SCRIPT, name, n);
+
         if (s->seen[h] == 0u) {
             return CF_TRUE;
         }
