@@ -3287,29 +3287,30 @@
 - cf_codec_select 92-108
 - kind_add 112-120
 - cf_codec_kind 122-160
-- cf_codec_by_name 162-175
-- path_ext 187-204
-- ext_matches 206-222
-- cf_codec_by_path 224-237
-- cf_codec_among 239-258
-- codec_has_self 269-274
-- cf_codec_can_read 276-282
-- cfi_codec_decode_raw 284-297
-- cf_codec_decode 299-310
-- cf_codec_decode_insitu 312-348
-- codec_has_stream 355-360
-- cf_codec_decode_stream 366-425
-- struct cf_format_info 435-443
-- cf_format_of_path 500-513
-- cf_format_at 515-522
-- cf_format_holds 524-540
-- cf_format_reads 542-555
-- cf_format_limits 557-571
-- cf_format_option 573-585
-- cf_sink_key_limit 591-598
-- cfi_sink_numbers 600-605
-- cf_sink_number 607-615
-- cf_sink_grow 617-642
+- name_is 164-171
+- cf_codec_by_name 173-185
+- path_ext 197-214
+- ext_matches 216-232
+- cf_codec_by_path 234-247
+- cf_codec_among 249-268
+- codec_has_self 279-284
+- cf_codec_can_read 286-292
+- cfi_codec_decode_raw 294-307
+- cf_codec_decode 309-320
+- cf_codec_decode_insitu 322-358
+- codec_has_stream 365-370
+- cf_codec_decode_stream 376-435
+- struct cf_format_info 445-453
+- cf_format_of_path 510-523
+- cf_format_at 525-532
+- cf_format_holds 534-550
+- cf_format_reads 552-565
+- cf_format_limits 567-581
+- cf_format_option 583-595
+- cf_sink_key_limit 601-608
+- cfi_sink_numbers 610-615
+- cf_sink_number 617-625
+- cf_sink_grow 627-652
 `lib/serialize/src/codecs_internal.h`
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
