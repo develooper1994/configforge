@@ -5032,9 +5032,11 @@
 - cf_text_is_ecma_space 63-70
 - cf_text_comment 72-109
 - text_block_comment 112-133
-- space_words 138-193
-- cfi_text_blank_run 196-207
-- cf_text_skip 209-274
+- space_sixteen 140-147
+- space_blocks 152-181
+- space_words 187-245
+- cfi_text_blank_run 248-259
+- cf_text_skip 261-326
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
@@ -5060,32 +5062,38 @@
 - vector_xor 70-72
 - vector_less 75-77
 - vector_below 80-82
-- typedef vector 88
-- vector_load 90-92
-- vector_all 94-96
-- vector_or 98-100
-- vector_and 102-104
-- vector_mask 106-108
-- vector_is 110-112
-- vector_upto 114-116
-- vector_xor 118-120
-- vector_less 122-124
-- vector_below 126-128
-- typedef vector 134
-- vector_load 136-138
-- vector_all 140-142
-- vector_or 144-146
-- vector_and 148-150
-- vector_mask 154-162
-- vector_is 164-166
-- vector_upto 168-170
-- vector_xor 172-174
-- vector_less 176-178
-- vector_below 180-182
-- vector_first 188-190
-- vector_last 192-194
-- vector_first 198-203
-- vector_last 205-210
+- vector_minus 85-87
+- vector_sum 89-93
+- typedef vector 99
+- vector_load 101-103
+- vector_all 105-107
+- vector_or 109-111
+- vector_and 113-115
+- vector_mask 117-119
+- vector_is 121-123
+- vector_upto 125-127
+- vector_xor 129-131
+- vector_less 133-135
+- vector_below 137-139
+- vector_minus 141-143
+- vector_sum 145-153
+- typedef vector 159
+- vector_load 161-163
+- vector_all 165-167
+- vector_or 169-171
+- vector_and 173-175
+- vector_mask 179-187
+- vector_is 189-191
+- vector_upto 193-195
+- vector_xor 197-199
+- vector_less 201-203
+- vector_below 205-207
+- vector_minus 209-211
+- vector_sum 213-215
+- vector_first 221-223
+- vector_last 225-227
+- vector_first 231-236
+- vector_last 238-243
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

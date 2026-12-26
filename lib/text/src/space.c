@@ -132,6 +132,55 @@ static int text_block_comment(unsigned rule, cf_text_track* t, const char** pp,
     return CF_SKIP_UNCLOSED;
 }
 
+#ifdef VECTOR_BYTES
+#define SPACE_BLOCK (4u * VECTOR_BYTES)
+
+/* The sixteen bytes at p: *all keeps its ones where they are spaces, tabs and line
+   feeds, and each byte of *many is one more where they are line feeds. */
+CF_INLINE void space_sixteen(const char* p, vector* all, vector* many) {
+    const vector v     = vector_load(p);
+    const vector feeds = vector_is(v, 0x0Au);
+
+    *all = vector_and(
+        *all, vector_or(feeds, vector_or(vector_is(v, 0x20u), vector_is(v, 0x09u))));
+    *many = vector_minus(*many, feeds); /* all ones are -1 */
+}
+
+/* Past the blocks of 64 bytes at p that are all spaces, tabs and line feeds. The lines
+   are added up in the vectors, and where the last begins is looked for once, at the
+   end: both for each sixteen bytes were most of the time of a long run. */
+static const char* space_blocks(cf_text_track* t, const char* p, const char* end) {
+    unsigned lines = 0u;
+
+    while ((size_t)(end - p) >= SPACE_BLOCK) {
+        vector all  = vector_all(0xFFu);
+        vector many = vector_all(0u);
+
+        space_sixteen(p, &all, &many);
+        space_sixteen(p + VECTOR_BYTES, &all, &many);
+        space_sixteen(p + (2u * VECTOR_BYTES), &all, &many);
+        space_sixteen(p + (3u * VECTOR_BYTES), &all, &many);
+        if (vector_mask(all) != 0xFFFFu) {
+            break;
+        }
+        lines += vector_sum(many);
+        p += SPACE_BLOCK;
+    }
+    if (lines != 0u) {
+        const char* at = p;
+        unsigned    feeds;
+
+        do {
+            at -= VECTOR_BYTES;
+            feeds = vector_mask(vector_is(vector_load(at), 0x0Au));
+        } while (feeds == 0u);
+        t->line += lines;
+        t->line_start = &at[vector_last(feeds) + 1u];
+    }
+    return p;
+}
+#endif
+
 #if CF_WORD_LITTLE || defined(VECTOR_BYTES)
 /* Past the spaces, tabs and line feeds at p, eight at a time and the lines counted:
    simdjson's classes of bytes, in a word for a vector. Up to seven are left. */
@@ -161,6 +210,9 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
         p += n;
         if (n != VECTOR_BYTES) {
             return p;
+        }
+        if ((size_t)(end - p) >= SPACE_BLOCK) {
+            p = space_blocks(t, p, end);
         }
     }
 #endif

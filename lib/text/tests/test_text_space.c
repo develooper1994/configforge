@@ -93,6 +93,41 @@ static void track_breaks(void) {
     }
 }
 
+/* Runs longer than the scan's blocks: the end, the line and where it starts are those
+   of a byte at a time, wherever the run stops and the breaks are. */
+static void long_runs(void) {
+    static const size_t  every[] = {1, 3, 17, 63, 64, 65, 200, 1000};
+    const cf_text_syntax sy      = {CF_BLANK_SPTAB, CF_NL_LF, 0};
+    char                 doc[330];
+    size_t               e, n;
+
+    for (e = 0; e < COUNT(every); ++e) {
+        for (n = 0; n < sizeof doc; ++n) {
+            const char*   p   = doc;
+            const char*   bad = NULL;
+            cf_text_track got, want;
+            size_t        i;
+
+            cf_text_track_init(&got, doc);
+            cf_text_track_init(&want, doc);
+            for (i = 0; i < sizeof doc; ++i) {
+                doc[i] = ((i % every[e]) == (every[e] - 1u)) ? '\n'
+                         : ((i % 5u) == 0u)                  ? '\t'
+                                                             : ' ';
+                if ((i < n) && (doc[i] == '\n')) {
+                    cf_text_track_line(&want, doc + i + 1);
+                }
+            }
+            doc[n] = 'x';
+            check(cf_text_skip(&sy, &got, &p, doc + sizeof doc, &bad) == CF_SKIP_OK &&
+                      p == doc + n,
+                  "a long run ends at its first other byte");
+            check(got.line == want.line && got.line_start == want.line_start,
+                  "the place after a long run");
+        }
+    }
+}
+
 /* The alphabets and maximum lengths of test_reader_corpus.c (A-7). */
 static void track_corpus(void) {
     static const struct {
@@ -383,6 +418,7 @@ int main(void) {
     comment_runs();
     blanks();
     track_breaks();
+    long_runs();
     track_corpus();
     skips();
     failures();
