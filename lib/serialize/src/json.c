@@ -443,9 +443,17 @@ CF_INLINE void js_int(cf_value* v, cf_i64 i) {
     v->u.i  = i;
 }
 
+/* In both of its callers, which a compiler that counts them would not do: a call a
+   number is 7 to 12% of a document of numbers in tables. */
+#if CF_GNUC
+#define JS_IN_PLACE CF_INLINE __attribute__((always_inline))
+#else
+#define JS_IN_PLACE CF_INLINE
+#endif
+
 /* A number is worth what its digits came to while they were read, as yyjson's
    read_num has it; one of more digits than a word holds is read again, as text. */
-static cf_bool js_number(js_scan* s, cf_value* v) {
+JS_IN_PLACE cf_bool js_number(js_scan* s, cf_value* v) {
     const char* const start   = s->t.p;
     const char* const end     = s->t.end;
     const char*       p       = start;
@@ -988,6 +996,54 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
                : js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
 }
 
+#ifndef CF_PROJECTION_PILOT
+/* Whether a number of JSON may begin with c. */
+CF_INLINE cf_bool js_numeric(char c) {
+    return (cf_is_digit((unsigned char)c) || (c == '-')) ? CF_TRUE : CF_FALSE;
+}
+
+/* The number at the cursor and those that follow it in the array of a whole document,
+   each as js_scalar_at reads and gives it: a list of them needs no more of what the
+   other values do. JS_MEMBER where a value of another kind is at the cursor, JS_CLOSED
+   where what stands behind the last number is still to be looked at. */
+static CF_NOINLINE int js_numbers(js_scan* s) {
+    const cf_doc_sink* const out = s->out;
+    const cf_bool            own =
+        ((out->size >= (offsetof(cf_doc_sink, number) + sizeof out->number)) &&
+         (out->number != NULL))
+            ? CF_TRUE
+            : CF_FALSE;
+    cf_value v;
+    cf_loc   at;
+
+    do {
+        const char* const start = s->t.p;
+        cf_bool           ok;
+
+        js_loc(s, start, &at);
+        v.type = CF_TYPE_NULL; /* an analyzer cannot see that a refusal ends here */
+        v.u.i  = 0;
+        if (!js_number(s, &v)) {
+            return JS_FAILED;
+        }
+        if (own != CF_FALSE) {
+            ok = out->number(out->ctx, NULL, 0, &v, start, (size_t)(s->t.p - start),
+                             &at);
+        } else {
+            ok = out->scalar(out->ctx, NULL, 0, &v, CF_FALSE, &at);
+        }
+        if (!ok) {
+            (void)js_fail(s, start, CF_REASON_KEY, "key is not valid");
+            return JS_FAILED;
+        }
+        if (!js_comma(s, ']')) {
+            return JS_CLOSED;
+        }
+    } while (js_numeric(*s->t.p));
+    return JS_MEMBER;
+}
+#endif
+
 static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
     int     got;
@@ -1004,6 +1060,19 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
         if (got != JS_MEMBER) {
             break;
         }
+#ifndef CF_PROJECTION_PILOT
+        /* From the second on: a list of one is read as any value. */
+        if ((first == CF_FALSE) && js_numeric(*s->t.p) && (s->json5 == CF_FALSE) &&
+            !cfi_streamed(s->t.w)) {
+            got = js_numbers(s);
+            if (got == JS_FAILED) {
+                return CF_FALSE;
+            }
+            if (got == JS_CLOSED) {
+                continue;
+            }
+        }
+#endif
         first = CF_FALSE;
         if (!js_value_at(s, NULL, 0)) {
             return CF_FALSE;
