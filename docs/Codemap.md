@@ -5025,42 +5025,42 @@
 - cf_text_ref_unescape 37-49
 - cf_text_ref_widen 51-70
 `lib/text/src/regex.c`
-- enum rx_op 34-43
-- struct rx_inst 45-49
-- struct rx_range 51-54
-- struct cf_regex 56-60
-- struct rx_build 76-90
-- struct rx_group 93-98
-- struct rx_item 101-106
-- rx_refuse 108-114
-- rx_room 117-139
-- rx_emit 141-148
-- rx_range_add 150-170
-- rx_set_add 173-188
-- rx_set_emit 191-200
-- rx_is 202-204
-- rx_next 207-218
-- rx_hex 221-236
-- rx_unicode 239-267
-- rx_named 269-273
-- rx_escape 276-357
-- rx_read 360-371
-- rx_class 374-414
-- rx_repeat 418-455
-- rx_number 459-473
-- rx_quantifier 476-512
-- rx_alternative 516-532
-- rx_close 535-544
-- rx_open 547-563
-- rx_parse 565-651
-- cf_regex_compile 653-685
-- struct rx_run 692-702
-- rx_step 705-713
-- rx_follow 717-775
-- rx_takes 777-794
-- cf_regex_match 796-848
-- cf_regex_compile 852-858
-- cf_regex_match 860-868
+- enum rx_op 36-45
+- struct rx_inst 47-51
+- struct rx_range 53-56
+- struct cf_regex 58-62
+- struct rx_build 78-92
+- struct rx_group 95-100
+- struct rx_item 103-108
+- rx_refuse 110-116
+- rx_room 119-141
+- rx_emit 143-150
+- rx_range_add 152-172
+- rx_set_add 175-190
+- rx_set_emit 193-202
+- rx_is 204-206
+- rx_next 209-220
+- rx_hex 223-238
+- rx_unicode 241-269
+- rx_named 271-275
+- rx_escape 278-359
+- rx_read 362-373
+- rx_class 376-416
+- rx_repeat 420-457
+- rx_number 461-475
+- rx_quantifier 478-514
+- rx_alternative 518-534
+- rx_close 537-546
+- rx_open 549-565
+- rx_parse 567-653
+- cf_regex_compile 655-687
+- struct rx_run 694-704
+- rx_step 707-715
+- rx_follow 719-777
+- rx_takes 779-796
+- cf_regex_match 798-850
+- cf_regex_compile 854-860
+- cf_regex_match 862-870
 `lib/text/src/space.c`
 - cf_text_break 13-32
 - cf_text_eol 34-39

@@ -19,6 +19,8 @@
 
 #if CF_WITH_PATTERN
 
+#include "configforge/cf_numeric.h"
+
 #include <string.h>
 
 /* The most instructions one pattern is: a count in a count multiplies. */

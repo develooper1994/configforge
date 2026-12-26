@@ -8923,7 +8923,7 @@ CF_NODISCARD CF_API const cf_regex* cf_regex_compile(cf_arena* ar, const char* p
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_regex_compile` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L653).
+Implementation: [`cf_regex_compile` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L655).
 
 `pattern` compiled into `ar`; NULL with `err` set: CF_E_DEFINITION with the
 column of what is refused, CF_E_MEMORY, or CF_E_CAPABILITY in a build
@@ -8935,7 +8935,7 @@ CF_NODISCARD CF_API int cf_regex_match(const cf_regex* r, const char* text, size
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_regex_match` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L796).
+Implementation: [`cf_regex_match` (lib/text/src/regex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/regex.c#L798).
 
 ## cf_value.h
 
