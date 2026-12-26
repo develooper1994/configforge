@@ -78,7 +78,8 @@ enum {
     XML_IS_TEXT   = 4,  /* it has text other than whitespace          */
     XML_IS_BEGUN  = 8,  /* the sink has its table                     */
     XML_IS_MEMBER = 16, /* it is one of a list                       */
-    XML_IS_RUN    = 32  /* the sink has a list that its last child is of */
+    XML_IS_RUN    = 32, /* the sink has a list that its last child is of */
+    XML_IS_SCOPE  = 64  /* it declares a prefix                       */
 };
 
 /* A name at an open level, an attribute's or a child's, where the document has it. */
@@ -136,6 +137,12 @@ typedef struct xml_scan {
     cfi_spot    at; /* where that element begins */
 
     cf_bool prefixed; /* the start tag being read has a name with a colon */
+
+    /* The prefix found declared last, and the level that declares it, by its owner. */
+    cf_u32 pre_at;
+    cf_u32 pre_n;
+    cf_u32 pre_depth; /* 0 for none */
+    cf_u32 pre_owner;
 
     /* The name a DOCTYPE gave the root element; dtd_n is 0 without one. */
     cf_u32 dtd_at;
@@ -1325,9 +1332,12 @@ static cf_bool xml_attribute(xml_scan* s) {
         !xml_attribute_value(s, &p, &len)) {
         return CF_FALSE;
     }
-    if ((len == 0u) && (n > 6u) && (memcmp(&s->c.base[at], "xmlns:", 6u) == 0)) {
-        return xml_fail_name(s, &w, CF_REASON_SYNTAX, "a prefix declared as nothing",
-                             at, n);
+    if ((n > 6u) && (memcmp(&s->c.base[at], "xmlns:", 6u) == 0)) {
+        if (len == 0u) {
+            return xml_fail_name(s, &w, CF_REASON_SYNTAX,
+                                 "a prefix declared as nothing", at, n);
+        }
+        s->level[s->depth].is |= (unsigned)XML_IS_SCOPE;
     }
     return xml_scalar(s, &s->at, at, n, CF_TRUE, p, len);
 }
@@ -1380,29 +1390,33 @@ static cf_bool xml_child(xml_scan* s, const cfi_spot* w, cf_u32 at, size_t n,
  * Prefixes
  * ================================================================== */
 
-/* Whether an open element has the attribute `name`. A level's attributes are among its
-   names, and go with it, so these are the declarations in scope and no others. */
-static cf_bool xml_in_scope(const xml_scan* s, const char* name, size_t n) {
+/* The level of the open element that has the attribute `name`, a declaration, or 0. A
+   level's attributes are among its names, and go with it, so these are the declarations
+   in scope and no others. */
+static cf_u32 xml_in_scope(const xml_scan* s, const char* name, size_t n) {
     cf_u32 d;
 
     for (d = s->depth; d > 0u; --d) {
+        if ((s->level[d].is & (unsigned)XML_IS_SCOPE) == 0u) {
+            continue; /* most declare none, and may have many names */
+        }
         if ((s->capindex != 0u) && xml_many(s, d)) {
             cf_u32 mark = 0u;
 
             if (xml_slot_of(s, name, n, d, &mark)->owner == s->level[d].owner) {
-                return CF_TRUE;
+                return d;
             }
         } else {
             size_t i;
 
             for (i = s->level[d].first; i < xml_names_end(s, d); ++i) {
                 if (xml_same(s, &s->names[i], name, n) != CF_FALSE) {
-                    return CF_TRUE;
+                    return d;
                 }
             }
         }
     }
-    return CF_FALSE;
+    return 0u;
 }
 
 /* The prefix of the name at `at`, when it has one, is declared. The name is in the tag
@@ -1413,6 +1427,7 @@ static cf_bool xml_prefix(xml_scan* s, const cfi_spot* tag, cf_u32 at, size_t n)
     const char*       p;
     size_t            pre;
     size_t            have = 0u;
+    cf_u32            d;
     cfi_spot          w;
 
     if (colon == NULL) {
@@ -1422,11 +1437,21 @@ static cf_bool xml_prefix(xml_scan* s, const cfi_spot* tag, cf_u32 at, size_t n)
     if (xml_is(name, pre, "xml") || xml_is(name, pre, "xmlns")) {
         return CF_TRUE;
     }
+    if ((s->pre_depth != 0u) && (s->pre_depth <= s->depth) &&
+        (s->level[s->pre_depth].owner == s->pre_owner) && (s->pre_n == (cf_u32)pre) &&
+        (memcmp(&s->c.base[s->pre_at], name, pre) == 0)) {
+        return CF_TRUE;
+    }
     if (!cfi_cur_put(&s->c, &s->room, &have, "xmlns:", 6u) ||
         !cfi_cur_put(&s->c, &s->room, &have, name, pre)) {
         return CF_FALSE;
     }
-    if (xml_in_scope(s, s->room.p, have)) {
+    d = xml_in_scope(s, s->room.p, have);
+    if (d != 0u) {
+        s->pre_at    = at;
+        s->pre_n     = (cf_u32)pre;
+        s->pre_depth = d;
+        s->pre_owner = s->level[d].owner;
         return CF_TRUE;
     }
     w = *tag;
@@ -2063,30 +2088,34 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     char     notes[XML_NOTES];
     char     text[XML_TEXT];
 
-    s.depth    = 0u;
-    s.opened   = 0u;
-    s.names    = names;
-    s.nnames   = 0u;
-    s.capnames = sizeof names;
-    s.index    = NULL;
-    s.capindex = 0u;
-    s.seed     = cf_text_seed(&s);
-    s.notes    = notes;
-    s.capnotes = sizeof notes;
-    s.nnotes   = 0u;
-    s.note     = 0u;
-    s.text     = "";
-    s.ntext    = 0u;
-    s.gathered = CF_FALSE;
-    s.room.p   = text;
-    s.room.cap = sizeof text;
-    s.waits    = CF_FALSE;
-    s.prefixed = CF_FALSE;
-    s.dtd_at   = 0u;
-    s.dtd_n    = 0u;
-    s.at.at    = NULL;
-    s.at.line  = 1u;
-    s.at.col   = 1u;
+    s.depth     = 0u;
+    s.opened    = 0u;
+    s.names     = names;
+    s.nnames    = 0u;
+    s.capnames  = sizeof names;
+    s.index     = NULL;
+    s.capindex  = 0u;
+    s.seed      = cf_text_seed(&s);
+    s.notes     = notes;
+    s.capnotes  = sizeof notes;
+    s.nnotes    = 0u;
+    s.note      = 0u;
+    s.text      = "";
+    s.ntext     = 0u;
+    s.gathered  = CF_FALSE;
+    s.room.p    = text;
+    s.room.cap  = sizeof text;
+    s.waits     = CF_FALSE;
+    s.prefixed  = CF_FALSE;
+    s.pre_at    = 0u;
+    s.pre_n     = 0u;
+    s.pre_depth = 0u;
+    s.pre_owner = 0u;
+    s.dtd_at    = 0u;
+    s.dtd_n     = 0u;
+    s.at.at     = NULL;
+    s.at.line   = 1u;
+    s.at.col    = 1u;
     return (xml_start(&s, in, out, err) && xml_read(&s)) ? CF_TRUE : CF_FALSE;
 }
 

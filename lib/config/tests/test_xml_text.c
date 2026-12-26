@@ -440,6 +440,13 @@ static void test_prefixes(void) {
     /* A prefix is not seen after its element has closed. */
     says("<c><s xmlns:p='u'/><p:x/></c>", CF_REASON_SYNTAX, 1, 21, "(p:x)");
     says("<c><s xmlns:p='u'></s><t p:a='1'/></c>", CF_REASON_SYNTAX, 1, 26, "(p:a)");
+    /* found declared once, and its element ended: at the same depth, and in a list */
+    says("<c><s xmlns:p='u'><p:x/></s><t><p:y/></t></c>", CF_REASON_SYNTAX, 1, 32,
+         "(p:y)");
+    says("<c><s xmlns:p='u'><p:x/><p:x/></s><s><p:x/></s></c>", CF_REASON_SYNTAX, 1, 38,
+         "(p:x)");
+    gives("<c><s xmlns:p='u'><p:x/></s><t xmlns:p='v'><p:y/></t></c>",
+          "{ s{ xmlns:p=u p:x= } t{ xmlns:p=v p:y= } } ");
     /* A declaration is the whole prefix's. */
     says("<c xmlns:pq='u' xmlns:q='u'><p:x/></c>", CF_REASON_SYNTAX, 1, 30, "(p:x)");
     says("<a:b:c/>", CF_REASON_SYNTAX, 1, 2, "two colons (a:b:c)");
