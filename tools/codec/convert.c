@@ -36,11 +36,28 @@ typedef struct cv_args {
     const char*  dialect;  /* of --to sql, as the next two */
     const char*  shape;
     const char*  table;
-    em_set       em; /* with none of its options nothing of embed.c runs */
+    sq_records   records; /* --key and --ref */
+    em_set       em;      /* with none of its options nothing of embed.c runs */
     codec_schema by;
     cf_bool      strict;
     cf_bool      compact;
 } cv_args;
+
+/* One more --key or --ref, of which there are no more than arguments. */
+static cf_bool cv_more(cv_args* a, cf_arena* ar, size_t most, cf_bool key,
+                       const char* value) {
+    const char*** list  = key ? &a->records.keys : &a->records.refs;
+    size_t*       count = key ? &a->records.nkeys : &a->records.nrefs;
+
+    if (*list == NULL) {
+        *list = (const char**)cf_arena_alloc(ar, most * sizeof **list);
+    }
+    if (*list == NULL || value == NULL) {
+        return CF_FALSE;
+    }
+    (*list)[(*count)++] = value;
+    return CF_TRUE;
+}
 
 /* The input once, `--to` once and only for `convert`, `--as`, `--out` and
    `--compress` once, `--strict` and `--compact` as flags; anything else is the usage.
@@ -69,6 +86,13 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             slot = &a->shape;
         } else if (strcmp(argv[i], "--table") == 0 && !same) {
             slot = &a->table;
+        } else if ((strcmp(argv[i], "--key") == 0 || strcmp(argv[i], "--ref") == 0) &&
+                   !same) {
+            if (!cv_more(a, ar, (size_t)argc, strcmp(argv[i], "--key") == 0,
+                         (i + 1 < argc) ? argv[i + 1] : NULL)) {
+                return CF_FALSE;
+            }
+            ++i;
         } else if (strcmp(argv[i], "--strict") == 0) {
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
@@ -321,6 +345,10 @@ static const cf_codec* cv_sql_target(void) {
     return &sql;
 }
 
+static cf_bool cv_by_nodes(const cv_args* a) {
+    return (a->shape != NULL && strcmp(a->shape, "nodes") == 0) ? CF_TRUE : CF_FALSE;
+}
+
 /* The words after --dialect and --shape, and what does not go with a script: 0, or 2
    with the reason printed. */
 static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
@@ -334,8 +362,12 @@ static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
     } else {
         /* sqlite */
     }
-    if (a->shape == NULL || strcmp(a->shape, "nodes") != 0) {
-        why = "--to sql needs --shape nodes";
+    if (a->shape != NULL && strcmp(a->shape, "nodes") != 0 &&
+        strcmp(a->shape, "records") != 0) {
+        why = "--shape is records or nodes";
+    }
+    if (cv_by_nodes(a) && (a->records.nkeys != 0u || a->records.nrefs != 0u)) {
+        why = "--key and --ref are for --shape records";
     }
     if (a->compact) {
         why = "sql has no compact form";
@@ -394,7 +426,11 @@ static int cv_sql_write(const cv_args* a, const cv_tree* t, cf_arena* ar,
 #endif
     }
     if (sq_open(&o, stage, dialect)) {
-        rc = sq_nodes(&o, t, table, &err);
+        sq_records how = a->records;
+
+        how.table = table;
+        rc        = cv_by_nodes(a) ? sq_nodes(&o, t, table, &err)
+                                   : sq_tables(&o, t, &how, &err);
     }
     if (rc == 1) {
         fputs("codec convert: ", stderr);
@@ -451,7 +487,8 @@ static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
     if (rc != 0) {
         return rc;
     }
-    if (table == NULL) {
+    /* The nodes are one table; of a csv the list has no name of its own either. */
+    if (table == NULL && (cv_by_nodes(a) || cv_is_table(from))) {
         table = cv_stem(ar, a->in);
         table = (table != NULL) ? table : "";
     }
@@ -462,7 +499,7 @@ static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
         }
     }
     rc = cv_read(ar, &blob, from, &t, &err);
-    if (rc == 0) {
+    if (rc == 0 && table != NULL) {
         rc = sq_table_ok(table, strlen(table), dialect, &err);
         if (rc != 0) {
             fputs("codec convert: ", stderr);
@@ -519,8 +556,9 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
                 "[--strict] [--compact] [--compress gzip|zstd] [--rows <key>] " EM_USAGE
-                "\n                [--dialect sqlite|postgres] [--shape nodes] "
-                "[--table <name>]"
+                "\n                [--dialect sqlite|postgres] [--shape records|nodes] "
+                "[--table <name>]\n                [--key <table>=<column>]... "
+                "[--ref <table>.<column>=<table>.<column>]..."
                 " " SCHEMA_USAGE "\n");
         }
         return 2;
@@ -530,8 +568,10 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         cf_arena_free(ar);
         return rc;
     }
-    if (a.dialect != NULL || a.shape != NULL || a.table != NULL) {
-        fprintf(stderr, "codec convert: --dialect, --shape and --table are for --to "
+    if (a.dialect != NULL || a.shape != NULL || a.table != NULL ||
+        a.records.nkeys != 0u || a.records.nrefs != 0u) {
+        fprintf(stderr, "codec convert: --dialect, --shape, --table, --key "
+                        "and --ref are for --to "
                         "sql\n");
         cf_arena_free(ar);
         return 2;

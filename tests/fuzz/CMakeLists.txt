@@ -314,6 +314,7 @@ if(CF_WITH_EMIT
   add_executable(
     fuzz_sql
     sql.c ${CMAKE_SOURCE_DIR}/tools/codec/sql_out.c
+    ${CMAKE_SOURCE_DIR}/tools/codec/sql_records.c
     ${CMAKE_SOURCE_DIR}/tools/codec/convert_core.c
     ${CMAKE_SOURCE_DIR}/tools/node_path.c)
   target_compile_definitions(fuzz_sql PRIVATE CF_INTERNAL_API=1)

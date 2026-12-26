@@ -102,6 +102,41 @@ static const cv_node* sb_next(const cv_node* n) {
     return (n != NULL) ? n->next : NULL;
 }
 
+/* The script of `t`'s lists of tables run with the references held to: 0, or 1 when
+   it is refused, or -1 with `why`. */
+static int sb_related(const cv_tree* t, const char** why, cf_error* err) {
+    sqlite3*   db = NULL;
+    sq_records how;
+    sq_out     o;
+    int        rc;
+
+    memset(&how, 0, sizeof how);
+    if (!sq_open(&o, NULL, SQ_SQLITE)) {
+        return 1;
+    }
+    rc = sq_tables(&o, t, &how, err);
+    if (rc != 0 || o.failed) {
+        rc   = (o.n == 0u || rc == 2) ? 1 : -1;
+        *why = "a refusal wrote something";
+        sq_close(&o);
+        return rc;
+    }
+    sq_put(&o, "", 1);
+    *why = NULL;
+    if (sqlite3_open(":memory:", &db) != SQLITE_OK ||
+        sqlite3_exec(db, "PRAGMA foreign_keys = ON", NULL, NULL, NULL) != SQLITE_OK) {
+        *why = "no database";
+    } else if (sqlite3_exec(db, o.p, NULL, NULL, NULL) != SQLITE_OK) {
+        *why = "SQLite refuses it";
+        fprintf(stderr, "%s\n", sqlite3_errmsg(db));
+    } else {
+        /* it ran */
+    }
+    (void)sqlite3_close(db);
+    sq_close(&o);
+    return (*why == NULL) ? 0 : -1;
+}
+
 /* The script of `t` run and read back. 0: the same; 1: the script is refused, with
    `err` set; -1 with `why`. */
 static int sb_check(const cv_tree* t, const char* table, const char** why,

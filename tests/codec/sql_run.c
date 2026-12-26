@@ -10,7 +10,8 @@
 
 static int g_failed;
 
-static void run(const char* codec, const char* text, size_t n, const char* table) {
+static void run(const char* codec, const char* text, size_t n, const char* table,
+                int related) {
     cf_arena*   ar  = cf_arena_new(NULL, 0);
     cf_error    err = CF_ERROR_INIT;
     const char* why = NULL;
@@ -19,7 +20,7 @@ static void run(const char* codec, const char* text, size_t n, const char* table
 
     cf_blob_mem(&in, text, n, codec);
     if (ar == NULL || cv_read(ar, &in, cf_codec_by_name(codec), &t, &err) != 0 ||
-        sb_check(&t, table, &why, &err) != 0) {
+        sb_check(&t, table, &why, &err) != 0 || sb_related(&t, &why, &err) != related) {
         fprintf(stderr, "%s '%s': %s\n", codec, table,
                 (why != NULL) ? why : err.message);
         ++g_failed;
@@ -41,13 +42,24 @@ int main(void) {
         "2.2250738585072014e-308,5.561248034546964e+85,1e22,1e23]}",
 #endif
     };
+    static const char* const lists[] = {
+        "{\"a\":[{\"b\":1}]}",
+        "{\"a'\\\"b\":[{\"c;\\n\":{\"d\":[\"'\\r\\n\",null]},\"\":[{\"\":[true]},{\"\":"
+        "[]}]}]}",
+        "{\"order\":[{\"select\":\"x\",\"table\":[{\"from\":1},{\"from\":2}]}],"
+        "\"group\":"
+        "[{\"value\":[]}]}",
+    };
     char*  big;
     size_t i, n = 0;
 
     for (i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
-        run("json", texts[i], strlen(texts[i]), tables[i]);
+        run("json", texts[i], strlen(texts[i]), tables[i], 1);
     }
-    run("json", "{\"a\":1}", 7u, tables[5]);
+    run("json", "{\"a\":1}", 7u, tables[5], 1);
+    for (i = 0; i < sizeof lists / sizeof lists[0]; ++i) {
+        run("json", lists[i], strlen(lists[i]), "t", 0);
+    }
     big = (char*)malloc(40000u);
     if (big == NULL) {
         return 1;
@@ -61,7 +73,7 @@ int main(void) {
             n += (size_t)sprintf(big + n, ",\"%lu\"", (unsigned long)k);
         }
         n += (size_t)sprintf(big + n, "]}");
-        run("json", big, n, "rows");
+        run("json", big, n, "rows", 1);
     }
     free(big);
     if (g_failed == 0) {

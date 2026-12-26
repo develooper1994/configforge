@@ -331,7 +331,7 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape nodes] [--table <name>]
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape records|nodes] [--table <name>] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -560,6 +560,36 @@ services = [{ name = "web", port = "80" }, { name = "db" }]
 ```
 
 #### To a script of SQL
+
+`--to sql` writes each list of tables of the document as a table, and what is
+nested in a record as columns or as a table of its own (D-316). Of
+
+```json
+{"orders": [{"no": "A1", "ship": {"city": "Ankara"}, "items": [{"sku": "x", "n": 2}, {"sku": "y", "n": 1}]}]}
+```
+
+`configforge convert orders.json --to sql --key orders=no` makes
+
+```sql
+CREATE TABLE "orders" ("_pos" BIGINT NOT NULL, "no" TEXT NOT NULL PRIMARY KEY, "ship.city" TEXT);
+CREATE TABLE "orders.items" ("_id" INTEGER PRIMARY KEY, "_parent" TEXT NOT NULL REFERENCES "orders" ("no"), "_pos" BIGINT NOT NULL, "sku" TEXT, "n" BIGINT, UNIQUE ("_parent", "_pos"));
+```
+
+and their rows. A table in a record is columns named by their path, a list is a
+table whose `_parent` is the key of the row that holds it, a list of scalars has
+its one column `value`, and `_pos` is the place in the list. `--key` names a
+record's own key, an integer or a text that every record has and no two share;
+without one `_id` is made. `--ref` makes a foreign key of a value that names
+another list's record, and every such value has to be there; nothing is guessed
+from a name. `--table` names the table when the document has one list, as a CSV
+file has, whose table is else called as the file.
+
+A column has one type, which all its values have. What the tables could not give
+back is exit 1, with its path, and `--shape nodes` holds it: a member that is no
+list of tables, a column of two types (integers and reals too), a null where
+other records have no such member, an empty table, a list in a list, a number
+past 64 bits, two names that differ in case alone and a -0.0 (both in SQLite
+only). The order of a record's members is not kept.
 
 `--to sql --shape nodes` writes a script that makes one table of the
 document's nodes, and nothing of a document is lost in it (D-315):

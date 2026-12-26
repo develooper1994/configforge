@@ -56,4 +56,18 @@ int sq_table_ok(const char* p, size_t n, sq_dialect dialect, cf_error* err);
    written for a document that SQL cannot hold; 2 when there is no memory. */
 int sq_nodes(sq_out* o, const cv_tree* t, const char* table, cf_error* err);
 
+/* What the user says of the tables: the name of the only one, and the --key and --ref
+   there were. */
+typedef struct sq_records {
+    const char*  table;
+    const char** keys;
+    size_t       nkeys;
+    const char** refs;
+    size_t       nrefs;
+} sq_records;
+
+/* The script of `t`'s lists of tables as related tables (sql_records.c, D-316); as
+   sq_nodes. */
+int sq_tables(sq_out* o, const cv_tree* t, const sq_records* how, cf_error* err);
+
 #endif /* CONFIGFORGE_CODEC_SQL_OUT_H */

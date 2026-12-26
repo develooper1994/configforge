@@ -25,6 +25,7 @@ add_executable(
   schema.c
   split.c
   sql_out.c
+  sql_records.c
   value_arg.c
   ../args.c
   ../node_path.c

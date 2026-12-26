@@ -23,47 +23,13 @@ What holds for every card here:
   a text in single quotes with `'` doubled, for both dialects; nothing of the
   document reaches the script in another way.
 
-<a id="q-3"></a>
-## Q-3 - A document as related tables
-
-* **id**: Q-3
-* **goal**: `configforge codec convert <file> --to sql` writes each list of tables as a table, and what is nested in a record as a child table that refers to it.
-* **why**: it is the form in which a person or a program uses the data in a database.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.11.0
-* **status**: open
-* **decided**:
-  * This is `--shape records`, and the default. Each key at the top that holds a list of tables is a table of that name. A list of tables at the top is named by `--table`, else by the file's stem. Anything else at the top (a scalar, a list of scalars) is an error that names its path and `--shape nodes`.
-  * In a record: a scalar is a column; a table is columns named by their path in the record, a list is a child table named by its parent's name and that path, both as `q_path_put` writes a path: the key `a.b` is `"a.b"` with its quotes and the key `b` of `a` is `a.b`, so no two are one name. A child's rows hold `_parent` (the parent's key), and the record's columns, or one column `value` for a list of scalars.
-  * Every table written has `_pos`, the place in its list from 0: with a key of the user's own the order would be lost otherwise.
-  * What would leave no trace is an error that names its path and `--shape nodes`: an empty table in a record, a list at the top with nothing in it, a record with no value, a list in a list.
-  * A record's key: `--key <table>=<column>` names one, and it has to be there, not null and different in every row. Without it a column `_id` from 1 is made, and `_configforge` says that it was. `_id`, `_pos`, `_parent` in the document's own names are an error.
-  * `--ref <table>.<column>=<table>.<column>` makes a foreign key of a plain value; one that points at no row is an error with its path. Nothing is guessed from a name such as `customer_id`.
-  * Tables are written parents first. References that go round are `DEFERRABLE INITIALLY DEFERRED` in both dialects.
-  * Column types come from every value of the column: all integers `BIGINT`, all reals `REAL` (`DOUBLE PRECISION`), booleans `BOOLEAN`, texts `TEXT`; a column of nothing but null is `TEXT`, and `_configforge_columns` says `null` for its type. Any mix is an error, integers and reals too: 1 would come back as 1.0. A negative zero is an error in `sqlite` where the column gives it back without its sign. Types from a contract are not part of this card.
-  * Null and absent: a column where some records have no key and others hold null is an error that names `--shape nodes`; else `_configforge_columns` says for the column which of the two NULL is. The same for a list that is empty in one record and absent in another.
-  * Two names that differ only in case are an error in `sqlite`, which does not tell them apart.
-* **files**: `tools/codec/sql_out.c`, new `tools/codec/sql_records.c`, `tools/codec/convert.c`, the codec tool's list of sources, `tests/codec/sql.cmake`; touched last: `docs/Tools.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. Tests for each row of Roadmap's table of relations: unrelated tables, one to one, one to many two levels deep, many to many with `--ref`, a cycle; then one for each error above. See them fail.
-  2. The first pass: the tables, the columns and their types. The second: the rows.
-  3. The keys and the references.
-  4. ACCEPT; the documents, with the example of an order and its items.
-* **accept**: ACCEPT; the scripts run in SQLite with `PRAGMA foreign_keys = ON`, and in PostgreSQL where the job has one.
-* **stop if**: a document of the tests gives rows whose meaning changed and no error.
-* **docs**: `docs/Tools.md` "Converting between formats"; `CHANGELOG.md` "Added"; the next free D-number, with its row.
-* **notes**: empty.
-
----
-
 <a id="q-4"></a>
 ## Q-4 - A database, or a script of SQL, as a document
 
 * **id**: Q-4
 * **goal**: `configforge query --document --source <what> --format <name>` writes whole tables with their relations as one document, and gives back exactly the document that Q-2 or Q-3 made a script of.
 * **why**: the other direction. With Q-1 alone a result is one table, and the relations are lost.
-* **needs**: Q-3
+* **needs**: nothing
 * **size**: large
 * **version**: 2.11.0
 * **status**: open
@@ -71,7 +37,7 @@ What holds for every card here:
   * `--document` takes no statement, and `--format` has to be given: a format that is written, `json` too, always by its codec. `table` and `csv` are usage errors, and so is `--name`, since the top is a table. Its `--source` is one of these: `sqlite:<db>`, every table of it; `postgres:<profile>/<schema>`, every table of the schema; `sql:<file>`, a script; or one or more of `query`'s own table entries.
   * A script of `--dialect sqlite` comes back through `sql:` or `sqlite:`, one of `postgres` through `postgres:` after the user has run it.
   * Its limits are its own, since a document of 256 MiB is meant to go both ways and `query`'s 100,000 rows and 16 MiB are not: 10,000,000 rows and 1 GiB of values from a source, 1 GiB of SQLite's heap, 10 minutes. The three flags of `query` lower them.
-  * **A script is read by SQLite itself**, in a database in memory: no reader of SQL is written here. An authorizer lets through these action codes: `SQLITE_CREATE_TABLE`, `SQLITE_CREATE_INDEX`, `SQLITE_REINDEX`, `SQLITE_TRANSACTION`, `SQLITE_INSERT`, `SQLITE_SELECT` (an `INSERT` of many rows reports it) and, on `sqlite_master` only, `SQLITE_UPDATE`; `SQLITE_READ` on `sqlite_master` and for an index. Every other is refused with the line, `SQLITE_FUNCTION`, `SQLITE_RECURSIVE`, `SQLITE_ATTACH`, `SQLITE_PRAGMA`, `SQLITE_CREATE_TRIGGER` and `SQLITE_CREATE_VTABLE` among them. `SQLITE_DBCONFIG_DEFENSIVE` is on and `load_extension` off. So it reads SQLite's dialect; a dump of another database that SQLite refuses is exit 2 with SQLite's message and the line, and the way for PostgreSQL is `postgres:`.
+  * **A script is read by SQLite itself**, in a database in memory: no reader of SQL is written here. An authorizer lets through these action codes: `SQLITE_CREATE_TABLE`, `SQLITE_CREATE_INDEX`, `SQLITE_REINDEX`, `SQLITE_TRANSACTION`, `SQLITE_INSERT`, `SQLITE_SELECT` (an `INSERT` of many rows reports it) and, on `sqlite_master` only, `SQLITE_UPDATE`; `SQLITE_READ` on `sqlite_master` and for an index. Every other is refused with the line, `SQLITE_FUNCTION` (but for `replace` and `char`, which a script of Q-2 writes a carriage return with), `SQLITE_RECURSIVE`, `SQLITE_ATTACH`, `SQLITE_PRAGMA`, `SQLITE_CREATE_TRIGGER` and `SQLITE_CREATE_VTABLE` among them. `SQLITE_DBCONFIG_DEFENSIVE` is on and `load_extension` off. So it reads SQLite's dialect; a dump of another database that SQLite refuses is exit 2 with SQLite's message and the line, and the way for PostgreSQL is `postgres:`.
   * With a `_configforge` table: its shape is undone, so `nodes` gives the tree and `records` nests the child tables, drops what was made, and tells null from absent. A version it does not know is exit 2, and so is a script where only one of its two tables is there.
   * Without one: the flat form. Each table is a key at the top with a list of its rows in the order of the primary key, else of `rowid`; a foreign key stays the plain value it is.
   * `--nest <child>.<column>` puts the rows of `child` as a list inside the row their foreign key names, and drops that column. A child whose key is null or points at no row, one asked under two parents, and a cycle are errors: no row is lost and none is written twice.

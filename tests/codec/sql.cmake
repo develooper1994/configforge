@@ -84,7 +84,7 @@ if(EXISTS ${WORK}/nul.sql)
 endif()
 
 # The options and what they go with.
-sq(2 "needs --shape nodes" ${doc} --to sql)
+sq(2 "--shape is records or nodes" ${doc} --to sql --shape x)
 sq(2 "--dialect is sqlite or postgres" ${doc} --to sql --shape nodes --dialect x)
 sq(2 "no compact form" ${doc} --to sql --shape nodes --compact)
 sq(2 "are for --to sql" ${doc} --to json --table t)
@@ -94,6 +94,69 @@ if(INI)
   sq(0 "ini carries no types" a.ini --to sql --shape nodes)
   if(NOT sq_out MATCHES "'s\\.port','string','8080'")
     message(FATAL_ERROR "a text without a type did not stay one\n${sq_out}")
+  endif()
+endif()
+
+# The tables of a document (Q-3, D-316): not related, one to one, one to many in
+# two levels, a value that refers to another list, and one that goes round.
+set(doc ${DATA}/sql-records.json)
+set(related --key people=id --key orders=no --ref orders.buyer=people.id --ref
+            people.boss=people.id)
+foreach(dialect sqlite postgres)
+  sq(0 - ${doc} --to sql ${related} --dialect ${dialect} --out ${dialect}.sql)
+  same(${WORK}/${dialect}.sql ${DATA}/sql-records.${dialect}.sql)
+endforeach()
+
+# no(<stderr regex> <document> <args>...): exit 1, by the document's path.
+function(no err_re text)
+  file(WRITE ${WORK}/no.json "${text}")
+  sq(1 "${err_re}" no.json --to sql ${ARGN})
+endfunction()
+set(nodes "; --shape nodes holds it")
+no("^codec convert: a: is not a list of tables${nodes}" "{\"a\": 1}")
+no("a: is not a list of tables${nodes}" "{\"a\": [1]}")
+no("a: is not a list of tables${nodes}" "{\"a\": []}")
+no("the document: there is no list of tables in it" "{}")
+no("a\\[0\\]: a table with nothing in it" "{\"a\": [{}]}")
+no("a\\[1\\]\\.b: a table with nothing in it" "{\"a\": [{\"c\": 1}, {\"b\": {}}]}")
+no("a\\[0\\]\\.b\\[0\\]: a list in a list" "{\"a\": [{\"b\": [[], [1]]}]}"
+   --table t --shape records --dialect postgres --key t=b)
+no("a\\[1\\]: is not of one kind" "{\"a\": [{\"b\": 1}, 2]}")
+no("a\\[1\\]\\.b: is not of one kind" "{\"a\": [{\"b\": 1}, {\"b\": {\"c\": 1}}]}")
+no("a\\[1\\]\\.b: is not of one type" "{\"a\": [{\"b\": 1}, {\"b\": 1.0}]}")
+no("a\\[0\\]\\.b: is null, and other" "{\"a\": [{\"b\": null}, {\"c\": 1}]}")
+no("a\\[1\\]\\.b: is an empty list, and other"
+   "{\"a\": [{\"c\": 1}, {\"b\": []}]}")
+no("a\\[0\\]\\.b: a number of more digits" "{\"a\": [{\"b\": 18446744073709551615}]}")
+no("a\\[0\\]\\.b: -0\\.0, whose sign" "{\"a\": [{\"b\": -0.0}]}")
+no("a\\[0\\]\\._pos: _id, _pos and _parent are" "{\"a\": [{\"_pos\": 1}]}")
+no("'(B|b)': another name differs from it in case" "{\"a\": [{\"b\": 1, \"B\": 1}]}")
+no("'(A|a)': another name differs from it in case"
+   "{\"a\": [{\"b\": 1}], \"A\": [{\"b\": 1}]}")
+no("a\\[1\\]\\.b: another record has this value" "{\"a\": [{\"b\": 1}, {\"b\": 1}]}"
+   --key a=b)
+no("a\\[1\\]: a key is not null and in every" "{\"a\": [{\"b\": 1}, {\"c\": 1}]}"
+   --key a=b)
+no("'a=c': --key is <table>=<column>" "{\"a\": [{\"b\": 1}]}" --key a=c)
+no("a key is an integer or a text" "{\"a\": [{\"b\": true}]}" --key a=b)
+no("a\\[0\\]\\.b: no record has the value"
+   "{\"a\": [{\"b\": 1}], \"c\": [{\"d\": 2}]}" --ref a.b=c.d)
+no("are not both" "{\"a\": [{\"b\": 1}], \"c\": [{\"d\": \"2\"}]}" --ref a.b=c.d)
+no("there is no such" "{\"a\": [{\"b\": 1}]}" --ref a.b=c.d)
+no("--table names the one list" "{\"a\": [{\"b\": 1}], \"c\": [{\"d\": 2}]}"
+   --table t)
+file(WRITE ${WORK}/ok.json "{\"a\": [{\"b\": -0.0, \"B\": \"x\"}]}")
+sq(0 - ok.json --to sql --dialect postgres --table "t t")
+if(NOT sq_out MATCHES "INSERT INTO \"t t\" VALUES\n\\(1,0,'-0\\.0'::float8,'x'\\);")
+  message(FATAL_ERROR "postgres keeps both\n${sq_out}")
+endif()
+sq(2 "--key and --ref are for --shape records" ok.json --to sql --shape nodes
+   --key a=b)
+if(CSV)
+  file(WRITE ${WORK}/list.csv "n,p\nx,1\n")
+  sq(0 - list.csv --to sql)
+  if(NOT sq_out MATCHES "\\(1,'list','records',NULL,'rows','_id'\\)")
+    message(FATAL_ERROR "a csv's list has the file's name\n${sq_out}")
   endif()
 endif()
 file(REMOVE_RECURSE ${WORK})
