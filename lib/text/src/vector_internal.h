@@ -38,7 +38,9 @@
 typedef __m128i vector;
 
 CF_INLINE vector vector_load(const char* p) {
-    return _mm_loadu_si128((const __m128i*)(const void*)p);
+    const void* const at = p;
+
+    return _mm_loadu_si128((const __m128i*)at);
 }
 
 CF_INLINE vector vector_all(unsigned b) {

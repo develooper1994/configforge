@@ -1467,17 +1467,11 @@ static CF_NOINLINE cf_bool toml_short_real(toml_scan* s, cf_value* v, const char
 }
 #endif
 
-/* In both of its callers, which a compiler that counts them would not do (D-307). */
-#if CF_GNUC
-#define TOML_IN_PLACE CF_INLINE __attribute__((always_inline))
-#else
-#define TOML_IN_PLACE CF_INLINE
-#endif
-
-/* A decimal number with nothing special in it, and what ends it: the most of them.
+/* In both of its callers, which a compiler that counts them would not do (D-307).
+   A decimal number with nothing special in it, and what ends it: the most of them.
    CF_FALSE for any other, which is left where it stands, and the digits that it begins
    with, behind its sign, are counted: DIGITS_U64 at most. */
-TOML_IN_PLACE cf_bool toml_short_number(toml_scan* s, cf_value* v, size_t* digits) {
+CF_IN_PLACE cf_bool toml_short_number(toml_scan* s, cf_value* v, size_t* digits) {
     const char* const p    = s->t.p;
     const char* const end  = s->t.end;
     const cf_bool     neg  = ((p < end) && (*p == '-')) ? CF_TRUE : CF_FALSE;
@@ -1986,6 +1980,8 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             } else if (count == 0u) {
                 run =
                     ((s->order == NULL) && !cfi_streamed(s->t.w)) ? CF_TRUE : CF_FALSE;
+            } else {
+                /* asked already */
             }
             if (at_value != CF_FALSE) {
                 ++count;

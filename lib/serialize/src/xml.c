@@ -527,7 +527,8 @@ static cf_u32 xml_find(const xml_scan* s, const char* name, size_t n, xml_slot**
 static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
                             xml_slot* gap, cf_u32 mark) {
     const size_t used = s->nnames * sizeof(xml_name);
-    char*        room = (char*)(void*)s->names;
+    void*        any  = s->names;
+    char*        room = (char*)any;
     size_t       many;
 
     if ((used + sizeof(xml_name)) > s->capnames) {
@@ -535,7 +536,8 @@ static cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
                           used + sizeof(xml_name))) {
             return xml_no_room(s);
         }
-        s->names = (xml_name*)(void*)room;
+        any      = room;
+        s->names = (xml_name*)any;
     }
     s->names[s->nnames].at = at;
     s->names[s->nnames].n  = ((cf_u32)n << 1) | (attr ? 1u : 0u);
@@ -1211,14 +1213,16 @@ static CF_NOINLINE cf_bool xml_take_prefixed(xml_scan* s, cf_bool attr, size_t* 
         what = "a name with two colons";
     } else if (xml_name_length(&p[pre + 1u], &p[all], CF_FALSE) != post) {
         what = "a name whose part after the colon is no name";
-    } else if (!xml_is(p, pre, "xmlns")) {
-        /* any other prefix */
-    } else if (!attr) {
-        what = "an element's prefix cannot be xmlns";
-    } else if (xml_is(&p[pre + 1u], post, "xmlns")) {
-        what = "a declaration of the prefix that declares, xmlns:xmlns";
+    } else if (xml_is(p, pre, "xmlns")) {
+        if (!attr) {
+            what = "an element's prefix cannot be xmlns";
+        } else if (xml_is(&p[pre + 1u], post, "xmlns")) {
+            what = "a declaration of the prefix that declares, xmlns:xmlns";
+        } else {
+            /* a declaration */
+        }
     } else {
-        /* a declaration */
+        /* any other prefix */
     }
     if (what != NULL) {
         cfi_cur_here(&s->c, &w);
