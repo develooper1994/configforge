@@ -919,10 +919,14 @@ static void test_f64_one_step(void) {
                          {0ul, 0ul, 300},
                          {892303ul, 137482413ul, -17},
                          {670390396ul, 497129854ul, -16},
-                         {123456789ul, 12345678ul, 37}};
+                         {123456789ul, 12345678ul, 37},
+                         {45035996ul, 273704975ul, -1},
+                         {45035996ul, 273704995ul, -1},
+                         {450359962ul, 737049750ul, -2}};
     const cf_u64 giga = (cf_u64)1000000000ul;
     int          bad  = 0;
     int          open = 0;
+    double       past = 0.0;
     size_t       i;
 
     for (i = 0; i < sizeof hard / sizeof hard[0]; ++i) {
@@ -930,6 +934,8 @@ static void test_f64_one_step(void) {
                         &open);
     }
     check(bad == 0, "the hard numbers in one step");
+    check(!cf_f64_from_decimal(((cf_u64)17976931ul * giga) + 348623159ul, 292, &past),
+          "past the largest is not a number of one step");
 
     bad = open = 0;
     for (i = 0; i < 60000u; ++i) {

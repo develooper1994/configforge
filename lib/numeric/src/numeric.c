@@ -556,22 +556,22 @@ static const f64_wide f64_pow_far[25] = {
      F64_WORD(0x570F09EAu, 0xA7EA7648u)}, /* 10^308 */
 };
 
-/* 5^0 to 5^27, whole. */
+/* 5^0 to 5^27, whole, each moved up until its first bit is set. */
 static const cf_u64 f64_pow_near[F64_POW_STEP] = {
-    F64_WORD(0x00000000u, 0x00000001u), F64_WORD(0x00000000u, 0x00000005u),
-    F64_WORD(0x00000000u, 0x00000019u), F64_WORD(0x00000000u, 0x0000007Du),
-    F64_WORD(0x00000000u, 0x00000271u), F64_WORD(0x00000000u, 0x00000C35u),
-    F64_WORD(0x00000000u, 0x00003D09u), F64_WORD(0x00000000u, 0x0001312Du),
-    F64_WORD(0x00000000u, 0x0005F5E1u), F64_WORD(0x00000000u, 0x001DCD65u),
-    F64_WORD(0x00000000u, 0x009502F9u), F64_WORD(0x00000000u, 0x02E90EDDu),
-    F64_WORD(0x00000000u, 0x0E8D4A51u), F64_WORD(0x00000000u, 0x48C27395u),
-    F64_WORD(0x00000001u, 0x6BCC41E9u), F64_WORD(0x00000007u, 0x1AFD498Du),
-    F64_WORD(0x00000023u, 0x86F26FC1u), F64_WORD(0x000000B1u, 0xA2BC2EC5u),
-    F64_WORD(0x00000378u, 0x2DACE9D9u), F64_WORD(0x00001158u, 0xE460913Du),
-    F64_WORD(0x000056BCu, 0x75E2D631u), F64_WORD(0x0001B1AEu, 0x4D6E2EF5u),
-    F64_WORD(0x00087867u, 0x8326EAC9u), F64_WORD(0x002A5A05u, 0x8FC295EDu),
-    F64_WORD(0x00D3C21Bu, 0xCECCEDA1u), F64_WORD(0x0422CA8Bu, 0x0A00A425u),
-    F64_WORD(0x14ADF4B7u, 0x320334B9u), F64_WORD(0x6765C793u, 0xFA10079Du),
+    F64_WORD(0x80000000u, 0x00000000u), F64_WORD(0xA0000000u, 0x00000000u),
+    F64_WORD(0xC8000000u, 0x00000000u), F64_WORD(0xFA000000u, 0x00000000u),
+    F64_WORD(0x9C400000u, 0x00000000u), F64_WORD(0xC3500000u, 0x00000000u),
+    F64_WORD(0xF4240000u, 0x00000000u), F64_WORD(0x98968000u, 0x00000000u),
+    F64_WORD(0xBEBC2000u, 0x00000000u), F64_WORD(0xEE6B2800u, 0x00000000u),
+    F64_WORD(0x9502F900u, 0x00000000u), F64_WORD(0xBA43B740u, 0x00000000u),
+    F64_WORD(0xE8D4A510u, 0x00000000u), F64_WORD(0x9184E72Au, 0x00000000u),
+    F64_WORD(0xB5E620F4u, 0x80000000u), F64_WORD(0xE35FA931u, 0xA0000000u),
+    F64_WORD(0x8E1BC9BFu, 0x04000000u), F64_WORD(0xB1A2BC2Eu, 0xC5000000u),
+    F64_WORD(0xDE0B6B3Au, 0x76400000u), F64_WORD(0x8AC72304u, 0x89E80000u),
+    F64_WORD(0xAD78EBC5u, 0xAC620000u), F64_WORD(0xD8D726B7u, 0x177A8000u),
+    F64_WORD(0x87867832u, 0x6EAC9000u), F64_WORD(0xA968163Fu, 0x0A57B400u),
+    F64_WORD(0xD3C21BCEu, 0xCCEDA100u), F64_WORD(0x84595161u, 0x401484A0u),
+    F64_WORD(0xA56FA5B9u, 0x9019A5C8u), F64_WORD(0xCECB8F27u, 0xF4200F3Au),
 };
 
 /* a times b, and c: at most 2^128 less 2^64, so it always fits. */
@@ -633,11 +633,10 @@ static f64_wide f64_normal(f64_wide w) {
 /* 10^q cut off to 128 bits whose first is set, for q from F64_POW_LOW to below
    F64_POW_HIGH; whole for 0 to 27. */
 CF_INLINE f64_wide f64_power(int q) {
-    const int at    = q - F64_POW_LOW;
-    cf_u64    power = f64_pow_near[at % F64_POW_STEP];
+    const int at = q - F64_POW_LOW;
 
-    power <<= f64_zeros(power);
-    return f64_normal(f64_mul_wide(f64_pow_far[at / F64_POW_STEP], power));
+    return f64_normal(
+        f64_mul_wide(f64_pow_far[at / F64_POW_STEP], f64_pow_near[at % F64_POW_STEP]));
 }
 #else
 #define CF_F64_PRODUCT 0
@@ -1277,7 +1276,7 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg,
 #if CF_F64_PRODUCT
 /* The bits of the double nearest to digits x 10^exp10, or CF_FALSE where the product
    does not say, or it is past the largest. */
-static cf_bool f64_product(cf_u64 digits, int exp10, cf_u64* out) {
+CF_IN_PLACE cf_bool f64_product(cf_u64 digits, int exp10, cf_u64* out) {
     const cf_bool exact = ((exp10 >= 0) && (exp10 < F64_POW_STEP)) ? CF_TRUE : CF_FALSE;
     f64_wide      w;
     cf_u64        rest;
@@ -1300,6 +1299,15 @@ static cf_bool f64_product(cf_u64 digits, int exp10, cf_u64* out) {
         ++e;
     }
     w = f64_normal(w);
+    /* Nearly every number: all 53 bits, and neither near a half nor past the largest.
+       Its shifts are known, and nothing of the rest is asked. */
+    if ((e >= -1022) && (e < 1023)) {
+        rest = w.hi & (cf_u64)0x7FFu;
+        if ((rest != (cf_u64)0x3FFu) && (rest != (cf_u64)0x400u)) {
+            *out = ((cf_u64)(e + 1022) << 52) + (w.hi >> 11) + (rest >> 10);
+            return CF_TRUE;
+        }
+    }
     if (e < -1022) {
         bits = e + 1075; /* a subnormal has its own unit, 2^-1074 */
     }

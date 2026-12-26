@@ -130,8 +130,8 @@ are aligned: both in D-307. Aligning the hot functions of the other readers is n
 
 Next, in this order (the maintainer: against simdjson first, then what helped is shared):
 
-1. JSON with Clang: `numbers-edge`, 12% behind simdjson and 15% behind yyjson, and `mixed`, 5%
-   behind simdjson; `whitespace` of JSON, at half of simdjson's speed.
+1. JSON with Clang: `numbers-edge` and `mixed`, each 5% behind simdjson, what was tried is in
+   D-307; `whitespace` of JSON, at half of simdjson's speed.
 2. What helped, in TOML, YAML and XML too; the aligned functions as well.
 3. The binary formats: CBOR, MessagePack, BSON, UBJSON, Smile, Ion and the others. Their
    counters have not been looked at yet.
