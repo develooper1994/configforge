@@ -1051,11 +1051,30 @@ internal sealed class Contract
         }
     }
 
+    /// <summary>A section that is null: none of its keys stays.</summary>
+    private void Unset(Edit e, IReadOnlyList<string> at)
+    {
+        foreach (Member m in members)
+        {
+            if (m.Map is null && m.Section is not null)
+            {
+                m.Section.Unset(e, at);
+                continue;
+            }
+            string key = Setting.KeyAt(m.Map ?? m.Setting!.Key, at);
+            _ = e.Unset(m.Map is null && m.Tables is not null ? key[..^".count".Length] : key);
+        }
+    }
+
     private static void Write(Member m, Edit e, Config c, object? v, IReadOnlyList<string> at)
     {
         if (m.Section is not null)
         {
-            if (v is not null)
+            if (v is null)
+            {
+                m.Section.Unset(e, at);
+            }
+            else
             {
                 m.Section.Write(e, c, v, at);
             }

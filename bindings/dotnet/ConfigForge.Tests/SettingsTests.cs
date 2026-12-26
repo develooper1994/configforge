@@ -715,6 +715,50 @@ public class SettingsTests
         }
     }
 
+    public sealed class Peer
+    {
+        public int Port { get; set; } = 80;
+
+        public List<string> Tags { get; set; } = [];
+
+        public Dictionary<string, int> Limits { get; set; } = [];
+    }
+
+    public sealed class House
+    {
+        public string Name { get; set; } = "n";
+
+        public Peer? Home { get; set; }
+    }
+
+    // A section that is null is written as no key of it.
+    [Fact]
+    public void ANullSectionGoes()
+    {
+        string file = $"cf-{Guid.NewGuid():N}.json";
+        try
+        {
+            File.WriteAllText(file, """{"name": "x", "home": {"port": 1, "tags": ["a"], "limits": {"l": 2}}}""");
+            using (Config cfg = new Builder().Overrides("user", Rank.UserFile, file).Define<House>().Create())
+            {
+                House h = cfg.Read<House>();
+                Assert.Equal((1, 1, 2), (h.Home!.Port, h.Home.Tags.Count, h.Home.Limits["l"]));
+                h.Home = null;
+                using Edit e = cfg.Edit("user");
+                e.Put(h).Commit();
+            }
+            string text = File.ReadAllText(file);
+            Assert.DoesNotContain("port", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("tags", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("limits", text, StringComparison.Ordinal);
+            Assert.Contains("\"x\"", text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [Fact]
     public void OneCall()
     {

@@ -269,6 +269,7 @@ class Builder:
         to the root of its project (2.9): the nearest directory with one of ``files``
         gives it. The root has one of ``roots`` (None: ``.git``); nothing above it is
         read, and without one only ``start`` itself is."""
+        n.needs("search_up", "cf_builder_search_up")
         n.lib.cf_builder_search_up(
             self._live(), self._keep.s(name), rank, self._keep.s(start),
             self._keep.argv(files), None if roots is None else self._keep.argv(roots), flags)
@@ -281,6 +282,7 @@ class Builder:
         place of the ``*`` in ``pattern``, ``"conf/db-*.toml"``. It is a name of
         letters, digits, ``_`` and ``-``; with none, no file is read. ``under`` as in
         `file`."""
+        n.needs("file_by", "cf_builder_file_by")
         o = n.cf_file_source_options()
         n.lib.cf_file_source_options_init_sized(ctypes.byref(o), ctypes.sizeof(o))
         o.format, o.flags, o.under = self._keep.s(format), flags, self._keep.s(under)
@@ -294,6 +296,7 @@ class Builder:
         beside it when that is the profile (2.9). ``active`` is its name, ``""`` for
         none; None finds it in the command line and the environment, as `app_files`
         does. ``table`` is what the table is called, None for ``profile``."""
+        n.needs("profiles", "cf_builder_profiles")
         n.lib.cf_builder_profiles(self._live(), self._keep.s(table), self._keep.s(active))
         return self
 
@@ -304,6 +307,7 @@ class Builder:
         the program's. The key of such a value must be sensitive, unless ``secret``
         is False. One that raises refuses the text; the message has the exception's
         type and not what it says, which may have the text in it."""
+        n.needs("decoder", "cf_builder_decoder")
         raised = self._keep.raised
 
         def call(text: Any, size: int, out: Any, cap: int, need: Any, _user: Any,

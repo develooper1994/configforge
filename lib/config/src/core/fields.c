@@ -1388,6 +1388,7 @@ cf_bool cf_fields_edit(cf_edit* e, const char* under, const cf_field* fields,
                        size_t count, size_t each, const void* in, cf_error* err) {
     const size_t from = cf_edit_count(e);
     cf_error     why  = CF_ERROR_INIT;
+    cf_bool      done;
     field_out    o;
 
     if (e == NULL) {
@@ -1408,8 +1409,9 @@ cf_bool cf_fields_edit(cf_edit* e, const char* under, const cf_field* fields,
     } else {
         (void)cf_error_set(&why, CF_E_MEMORY, NULL, NULL, "no room for the change");
     }
+    done = cfi_edit_refuse(e, &why);
     cf_error_copy(err, &why);
-    return cfi_edit_refuse(e, &why);
+    return done;
 }
 
 cf_bool cf_load(const char* name, int argc, char* const* argv, const cf_field* fields,
