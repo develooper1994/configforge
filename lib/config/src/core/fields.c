@@ -1214,7 +1214,7 @@ static cf_bool field_give_count(const field_out* o, const char* key, const void*
         return field_key_long(key, o->err);
     }
     return ((v == 0u) && (nullable != CF_FALSE) && !cf_has(o->c, at))
-               ? CF_TRUE
+               ? field_set(o, at, cf_edit_unset(o->e, at)) /* the element is there */
                : field_set(o, at, cf_edit_set_int(o->e, at, (cf_i64)v));
 }
 

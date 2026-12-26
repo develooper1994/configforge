@@ -78,7 +78,10 @@ CF_NODISCARD CF_API cf_bool cf_edit_unset(cf_edit* e, const char* key);
    that has the list, with each element at its place, only what changed is written, and
    else the whole list, what a file has as "${...}" as that and not as its value.
    A member of an element that was not set is one that the program does not know: it
-   stays, and goes with its element. CF_E_CAPABILITY where nothing says with which. A
+   stays, and goes with its element. A key that the edit had already counts too when it
+   was set again, and what the edit had under a table unset or behind a list's length
+   goes as the configuration's does: the struct written last is what is written.
+   CF_E_CAPABILITY where nothing says with which. A
    key unset stands for all that is under it, but for what was set there: "site" unset
    and "site.blog.root" set leaves the site "blog".
    Guarantee: basic. As cf_edit_set_text. */
@@ -102,11 +105,15 @@ const cf_allocator* cfi_config_allocator(const struct cf_config* c);
 
 #if CF_INTERNAL_API
 /* What a change carries beside its value: the text that a file had for it, "${...}"
-   and all, which is what is written in place of the value; and whether the key is the
-   length of an array that no definition knows. */
+   and all, which is what is written in place of the value; whether the key is the
+   length of an array that no definition knows. Of cf_edit_changes: whether the edit had
+   the key when it was set, since it last looked, and whether the item is its own, for
+   what it found to unset or to move. */
 typedef struct cfi_as_written {
     const char* text; /* NULL: the value itself */
     cf_bool     length;
+    cf_bool     again;
+    cf_bool     made;
 } cfi_as_written;
 
 /* cf_write, with what each item carries, or NULL.
