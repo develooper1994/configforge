@@ -12,6 +12,7 @@
 #include "convert_core.h"
 #include "convert_tree.h"
 #include "embed.h"
+#include "sql_out.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -32,7 +33,10 @@ typedef struct cv_args {
     const char*  out;
     const char*  rows;     /* --rows: the name of the list a table is */
     const char*  compress; /* --compress: a method's name */
-    em_set       em;       /* with none of its options nothing of embed.c runs */
+    const char*  dialect;  /* of --to sql, as the next two */
+    const char*  shape;
+    const char*  table;
+    em_set       em; /* with none of its options nothing of embed.c runs */
     codec_schema by;
     cf_bool      strict;
     cf_bool      compact;
@@ -59,6 +63,12 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             slot = &a->compress;
         } else if (strcmp(argv[i], "--rows") == 0 && !same) {
             slot = &a->rows;
+        } else if (strcmp(argv[i], "--dialect") == 0 && !same) {
+            slot = &a->dialect;
+        } else if (strcmp(argv[i], "--shape") == 0 && !same) {
+            slot = &a->shape;
+        } else if (strcmp(argv[i], "--table") == 0 && !same) {
+            slot = &a->table;
         } else if (strcmp(argv[i], "--strict") == 0) {
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
@@ -298,6 +308,186 @@ static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
     return cv_write(&t, to, res, flags, err);
 }
 
+/* ------------------------------------------------------------------ *
+ * To a script of SQL (sql_out.c, D-315): a target of convert, and no codec
+ * ------------------------------------------------------------------ */
+
+/* What the notes say of the target: a script has types and no comments. */
+static const cf_codec* cv_sql_target(void) {
+    static cf_codec sql;
+
+    sql.name = "sql";
+    sql.caps = CF_CODEC_WRITE | CF_CODEC_TYPED;
+    return &sql;
+}
+
+/* The words after --dialect and --shape, and what does not go with a script: 0, or 2
+   with the reason printed. */
+static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
+    const char* why = NULL;
+
+    *dialect = SQ_SQLITE;
+    if (a->dialect != NULL && strcmp(a->dialect, "postgres") == 0) {
+        *dialect = SQ_POSTGRES;
+    } else if (a->dialect != NULL && strcmp(a->dialect, "sqlite") != 0) {
+        why = "--dialect is sqlite or postgres";
+    } else {
+        /* sqlite */
+    }
+    if (a->shape == NULL || strcmp(a->shape, "nodes") != 0) {
+        why = "--to sql needs --shape nodes";
+    }
+    if (a->compact) {
+        why = "sql has no compact form";
+    }
+    if (a->rows != NULL) {
+        why = "--rows names the list of a csv or tsv, and sql has --table";
+    }
+    if (why != NULL) {
+        fprintf(stderr, "codec convert: %s\n", why);
+        return 2;
+    }
+    return 0;
+}
+
+/* `path`'s name without its directories and its last extension; NULL for standard
+   input or without memory. */
+static const char* cv_stem(cf_arena* ar, const char* path) {
+    const char* base = path;
+    const char* p;
+    const char* dot;
+    char*       made;
+    size_t      n;
+
+    for (p = path; *p != '\0'; ++p) {
+        if (*p == '/' || *p == '\\') {
+            base = p + 1;
+        }
+    }
+    dot  = strrchr(base, '.');
+    n    = (dot != NULL && dot != base) ? (size_t)(dot - base) : strlen(base);
+    made = (strcmp(path, "-") == 0) ? NULL : (char*)cf_arena_alloc(ar, n + 1u);
+    if (made != NULL) {
+        memcpy(made, base, n);
+        made[n] = '\0';
+    }
+    return made;
+}
+
+/* The script made of `t` and written where `a` says. The exit code. */
+static int cv_sql_write(const cv_args* a, const cv_tree* t, cf_arena* ar,
+                        const char* table, sq_dialect dialect, const char* method) {
+    cf_error err   = CF_ERROR_INIT;
+    FILE*    stage = NULL;
+    sq_out   o;
+    int      rc = 2;
+
+    /* Bytes to be packed are kept, and those for a file wait in another. */
+    if (method == NULL) {
+        stage = (a->out != NULL) ? out_file_stage(0) : stdout;
+        if (stage == NULL) {
+            fprintf(stderr, "codec: cannot write %s\n", a->out);
+            return 2;
+        }
+#ifdef _WIN32
+        (void)_setmode(_fileno(stage), _O_BINARY);
+#endif
+    }
+    if (sq_open(&o, stage, dialect)) {
+        rc = sq_nodes(&o, t, table, &err);
+    }
+    if (rc == 1) {
+        fputs("codec convert: ", stderr);
+        tool_line(stderr, err.message);
+    } else if (rc == 2) {
+        fprintf(stderr, "codec: out of memory\n");
+    } else if (!sq_flush(&o) || (stage == stdout && fflush(stage) != 0)) {
+        fprintf(stderr, "codec: cannot write %s\n",
+                (a->out != NULL) ? a->out : "standard output");
+        rc = 2;
+    } else if (method != NULL) {
+        const char* bytes = o.p;
+        size_t      n     = o.n;
+
+        rc = codec_pack(method, ar, &bytes, &n);
+        rc = (rc == 0) ? codec_write_bytes(a->out, bytes, n) : rc;
+    } else {
+        /* written */
+    }
+    sq_close(&o);
+    if (stage != NULL && stage != stdout) {
+        if (rc != 0) {
+            (void)fclose(stage);
+        } else if (out_file_commit(stage, a->out, &err) != 0) {
+            fprintf(stderr, "codec: cannot write %s\n", a->out);
+            rc = 2;
+        } else {
+            /* the file is there, whole */
+        }
+    }
+    return rc;
+}
+
+static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
+    const cf_codec* from   = NULL;
+    const char*     method = NULL;
+    const char*     table  = a->table;
+    cf_error        err    = CF_ERROR_INIT;
+    sq_dialect      dialect;
+    cf_detect       how;
+    cf_blob         blob;
+    cv_tree         t;
+    cv_result       res;
+    cv_say          k;
+    int             rc = cv_sql_ready(a, &dialect);
+
+    memset(&res, 0, sizeof res);
+    k.cmd    = "codec convert";
+    k.target = cv_sql_target();
+    if (rc == 0) {
+        rc = codec_read(a->in, a->as, CODEC_UNPACK, ar, &blob, &from, &how, &method,
+                        &a->by);
+    }
+    if (rc != 0) {
+        return rc;
+    }
+    if (table == NULL) {
+        table = cv_stem(ar, a->in);
+        table = (table != NULL) ? table : "";
+    }
+    if (a->em.rules != NULL || a->em.depth != NULL) {
+        rc = em_ready(&a->em);
+        if (rc != 0) {
+            return rc;
+        }
+    }
+    rc = cv_read(ar, &blob, from, &t, &err);
+    if (rc == 0) {
+        rc = sq_table_ok(table, strlen(table), dialect, &err);
+        if (rc != 0) {
+            fputs("codec convert: ", stderr);
+            tool_line(stderr, err.message);
+            return 2;
+        }
+    }
+    if (rc == 0 && (a->em.rules != NULL || a->em.depth != NULL)) {
+        rc = em_into(&a->em, &t, CF_FALSE);
+        if (rc == 0) {
+            em_promoted(&a->em, k.target);
+            rc = em_close(&a->em, &t, t.root);
+        }
+        if (rc != 0) {
+            return rc;
+        }
+        em_say(&a->em);
+    }
+    rc = cv_report(&k, a, from, rc, &res, &err);
+    if (rc == 0) {
+        rc = codec_pack_method(a->compress, a->out, &method);
+    }
+    return (rc == 0) ? cv_sql_write(a, &t, ar, table, dialect, method) : rc;
+}
+
 int codec_convert(int argc, char** argv, cf_bool same_format) {
     cv_args         a;
     cv_say          k;
@@ -329,8 +519,21 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
                 "[--strict] [--compact] [--compress gzip|zstd] [--rows <key>] " EM_USAGE
+                "\n                [--dialect sqlite|postgres] [--shape nodes] "
+                "[--table <name>]"
                 " " SCHEMA_USAGE "\n");
         }
+        return 2;
+    }
+    if (!same_format && strcmp(a.to, "sql") == 0) {
+        rc = cv_to_sql(&a, ar);
+        cf_arena_free(ar);
+        return rc;
+    }
+    if (a.dialect != NULL || a.shape != NULL || a.table != NULL) {
+        fprintf(stderr, "codec convert: --dialect, --shape and --table are for --to "
+                        "sql\n");
+        cf_arena_free(ar);
         return 2;
     }
     k.target = NULL;

@@ -334,6 +334,7 @@ gets reopened every six months.
 | [D-312](decisions/D-312.md) | CSV and TSV are one table of records | adds to D-109 | Built |
 | [D-313](decisions/D-313.md) | An HTML page is read for the data it carries | adds to D-308 | Built |
 | [D-314](decisions/D-314.md) | The rows of a query in every format that is written | adds to D-246 | Built |
+| [D-315](decisions/D-315.md) | A document as a script of SQL, by its nodes | adds to D-314 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

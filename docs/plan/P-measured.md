@@ -49,7 +49,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
 * **needs**: Q-5
 * **size**: large
-* **version**: 2.13.0
+* **version**: 2.12.0
 * **status**: open
 * **decided**:
   * The list, of 2026-12-26 (1 MiB, GCC, one thread), taken again before the first change: YAML `aliases` about 10 times behind; JSON `many-tiny` 3.6 and `whitespace` 3.2 times behind simdjson, which is ahead in nine cells of thirteen; TOML `nest-deep` behind tomlc17, once it is shown that it reads the document. Of the binary formats only CBOR has a rival beside it: MessagePack, BSON and the others get one each (msgpack-c, mpack, libbson, ion-c, avro-c) before they are called fast.
@@ -78,7 +78,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **why**: the maintainer's, 2026-12-26: many cores, and vectors on each, planned if it will help, and parked for now.
 * **needs**: P-20
 * **size**: large
-* **version**: 2.13.0
+* **version**: 2.12.0
 * **status**: parked: when asked
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** P-20 is done, and somebody has files of 64 MiB or more: below that one core is done before the threads are up.

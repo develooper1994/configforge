@@ -12,7 +12,8 @@ configforge_apply_warnings(query_make_db)
 configforge_apply_analysis(query_make_db)
 
 add_executable(query_path_test path_test.c
-                               ${CMAKE_SOURCE_DIR}/tools/query/node_view.c)
+                               ${CMAKE_SOURCE_DIR}/tools/query/node_view.c
+                            ${CMAKE_SOURCE_DIR}/tools/node_path.c)
 target_link_libraries(query_path_test PRIVATE configforge)
 target_include_directories(query_path_test
                            PRIVATE ${CMAKE_SOURCE_DIR}/tools/query)
@@ -42,7 +43,8 @@ add_test(
 add_executable(query_replay replay.c ${CMAKE_SOURCE_DIR}/tools/query/source.c
                             ${CMAKE_SOURCE_DIR}/tools/query/documents.c
                             ${CMAKE_SOURCE_DIR}/tools/query/lite.c
-                            ${CMAKE_SOURCE_DIR}/tools/query/node_view.c)
+                            ${CMAKE_SOURCE_DIR}/tools/query/node_view.c
+                            ${CMAKE_SOURCE_DIR}/tools/node_path.c)
 target_link_libraries(query_replay PRIVATE configforge ${CF_SQLITE_LIBRARY})
 target_include_directories(query_replay PRIVATE ${CMAKE_SOURCE_DIR}/tools/query
                                                 ${CF_SQLITE_INCLUDE_DIR})

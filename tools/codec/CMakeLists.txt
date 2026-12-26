@@ -24,11 +24,13 @@ add_executable(
   recode.c
   schema.c
   split.c
+  sql_out.c
   value_arg.c
   ../args.c
+  ../node_path.c
   ../out_file.c)
 set_source_files_properties(
-  edit.c embed.c train.c value_arg.c
+  edit.c embed.c train.c value_arg.c ../node_path.c
   ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress/src/gzip.c
   PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)
 # Compressed input (Y-19). The serialization library knows no compression, so

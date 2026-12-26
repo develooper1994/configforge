@@ -23,48 +23,15 @@ What holds for every card here:
   a text in single quotes with `'` doubled, for both dialects; nothing of the
   document reaches the script in another way.
 
-<a id="q-2"></a>
-## Q-2 - A document as a script of SQL, by its nodes
-
-* **id**: Q-2
-* **goal**: `configforge codec convert <file> --to sql --shape nodes` writes any document that can be read as a script that makes one table of its nodes.
-* **why**: the shape that loses nothing comes first; the records of Q-3 refer to it for what they cannot hold.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.12.0
-* **status**: open
-* **decided**:
-  * `sql` is a target of `convert` and no codec: it is not in the table of formats, and `cf_codec_by_name` does not know it. The library gains nothing. `tools/codec` needs no SQLite for it.
-  * `--dialect sqlite` (default) or `postgres`. `--shape records` (default from Q-3 on; until then only `nodes`) or `nodes`. `--table <name>` names the table; without it the file's stem.
-  * The script: `BEGIN;`, `CREATE TABLE`, the rows, `COMMIT;`. An `INSERT` carries at most 500 rows. No `DROP` and no `IF NOT EXISTS`: a table that is there already stops the script, and the transaction leaves nothing behind.
-  * Columns: `seq` (the order, from 0, the primary key), `path`, `type`, `value`, as `docs/Tools.md` describes them for `query`, `path` written by `q_path_put`'s rules. In `sqlite` `value` has no type and holds the scalar in its own; in `postgres` it is `text`, and `type` says how to read it.
-  * Types are `convert`'s, not `query`'s: what a format without types gives as text stays text (INI's `port = 8080` is the text `8080`), so that it comes back as it was.
-  * Values: an integer in digits; a real in the shortest digits that read back the same, with `.0` where it would read as an integer; a boolean `1`/`0`. Infinity is `9e999` in `sqlite`. A NaN, a text holding NUL, and a name past 63 bytes in `postgres` are errors with the path.
-  * Two tables come with every script and are what the way back reads. `_configforge`: one row a table written, with `version` (`1`), `name`, `shape`, `parent`, `path` in the document and `key` (its key column). `_configforge_columns`, which Q-3 fills: one row a column, with `table`, `column`, `path` in the record, `type` (`int`, `real`, `bool`, `string`), `made` (1 when the document has no such value) and `null` (`null` or `absent`: what a NULL there is). A document whose own table would have one of the two names is an error.
-  * `postgres` writes `standard_conforming_strings` on for the transaction, so that `\` in a text is a plain character. SQLite cannot read that line, so a `postgres` script is for PostgreSQL alone.
-* **files**: new `tools/codec/sql_out.c` and `sql_out.h`, `tools/codec/convert.c` (the options, the usage), the codec tool's list of sources, new `tests/codec/sql.cmake` with its line in `tests/codec/CMakeLists.txt`, `tools/query/node_view.c` only if its path writer has to be shared; touched last: `docs/Tools.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. `tests/codec/sql.cmake`: a document with every type but bytes, names holding `"`, `'`, `;`, a line break and `--`, and one empty table and list; the script compared with a kept file for each dialect. See it fail.
-  2. The writer, straight from the events of the reader where the order allows it, with no second tree.
-  3. Where the build has SQLite, the script run in a database in memory by a test program and its rows compared with `query`'s view of the same document.
-  4. The hostile names of step 1 as a fuzz target: whatever the document, SQLite reads the script as the statements that were meant and no other.
-  5. ACCEPT; the documents.
-* **accept**: ACCEPT; the fuzz target runs 10 minutes clean; the speed on `records` and `strings-plain` of 4 MiB is written in the notes.
-* **stop if**: the script cannot be made without holding the whole of it in memory for a document of 256 MiB.
-* **docs**: `docs/Tools.md` "Converting between formats"; `CHANGELOG.md` "Added"; the next free D-number, with its row.
-* **notes**: empty.
-
----
-
 <a id="q-3"></a>
 ## Q-3 - A document as related tables
 
 * **id**: Q-3
 * **goal**: `configforge codec convert <file> --to sql` writes each list of tables as a table, and what is nested in a record as a child table that refers to it.
 * **why**: it is the form in which a person or a program uses the data in a database.
-* **needs**: Q-2
+* **needs**: nothing
 * **size**: large
-* **version**: 2.12.0
+* **version**: 2.11.0
 * **status**: open
 * **decided**:
   * This is `--shape records`, and the default. Each key at the top that holds a list of tables is a table of that name. A list of tables at the top is named by `--table`, else by the file's stem. Anything else at the top (a scalar, a list of scalars) is an error that names its path and `--shape nodes`.
@@ -98,7 +65,7 @@ What holds for every card here:
 * **why**: the other direction. With Q-1 alone a result is one table, and the relations are lost.
 * **needs**: Q-3
 * **size**: large
-* **version**: 2.12.0
+* **version**: 2.11.0
 * **status**: open
 * **decided**:
   * `--document` takes no statement, and `--format` has to be given: a format that is written, `json` too, always by its codec. `table` and `csv` are usage errors, and so is `--name`, since the top is a table. Its `--source` is one of these: `sqlite:<db>`, every table of it; `postgres:<profile>/<schema>`, every table of the schema; `sql:<file>`, a script; or one or more of `query`'s own table entries.
@@ -133,7 +100,7 @@ What holds for every card here:
 * **why**: "both ways" is a promise about every document, and no list of examples shows it.
 * **needs**: Q-4
 * **size**: medium
-* **version**: 2.12.0
+* **version**: 2.11.0
 * **status**: open
 * **decided**:
   * A target of the `diffs` job: a random tree, `--shape nodes` always, `--shape records` where Q-3 takes it, back, compared by value. A refusal is counted and printed by its reason, so that a shape that refuses nearly all is seen.

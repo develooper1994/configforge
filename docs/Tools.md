@@ -331,7 +331,7 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>]
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape nodes] [--table <name>]
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -558,6 +558,40 @@ $ configforge convert services.csv --to toml --rows services
 codec convert: note: csv carries no types, so its values are written to toml as text
 services = [{ name = "web", port = "80" }, { name = "db" }]
 ```
+
+#### To a script of SQL
+
+`--to sql --shape nodes` writes a script that makes one table of the
+document's nodes, and nothing of a document is lost in it (D-315):
+
+```console
+$ printf '{"port": 80, "tags": ["a"]}' | configforge convert - --as json --to sql --shape nodes --table app
+BEGIN;
+...
+CREATE TABLE "app" ("seq" INTEGER PRIMARY KEY, "path" TEXT NOT NULL, "type" TEXT NOT NULL, "value");
+INSERT INTO "app" VALUES
+(0,'','table',NULL),
+(1,'port','int',80),
+(2,'tags','array',NULL),
+(3,'tags[0]','string','a');
+COMMIT;
+```
+
+`path` and `type` are those of [`configforge query`](#configforge-query)'s
+node view, but a type is what this command reads: INI's `port = 8080` is a
+text. The table has the file's stem for its name, or `--table`. `--dialect` is
+`sqlite`, the default, whose `value` has each scalar in its own type, or
+`postgres`, whose `value` is text. A boolean is 1 or 0, and an integer past 64
+bits, or a number of more digits than a double has, is its digits as text. The
+tables `_configforge` and `_configforge_columns` say what the script made.
+
+The whole script is one transaction, and a table that is there already stops
+it. Nothing is written to a database: the script is a text, to be read and
+then run. A NaN, or a text with a NUL byte, is exit 1 with its path. In the
+`sqlite` dialect a number that an older SQLite would read a last place wrong
+(up to 3.45 at the least, some three in 10,000) is written as an exact
+quotient with the number beside it, and a carriage return, which the `sqlite3`
+program drops at the end of a line, through `replace`.
 
 ### Combining and splitting documents
 

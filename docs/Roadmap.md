@@ -505,7 +505,7 @@ written, not only `table`, `json` and `csv`, straight from the rows. A format wi
 list at its top (TOML, XML) needs a name for it. A value that the format cannot hold,
 such as NULL in TOML, is an error that names its row and column.
 
-**2.12.0, a document as SQL.** `convert --to sql` writes a script of `CREATE TABLE`
+**A document as SQL (in 2.11.0 too, since 2026-12-26).** `convert --to sql` writes a script of `CREATE TABLE`
 and `INSERT` in one transaction, for `--dialect sqlite` or `postgres`; the reader of
 it runs it, the tool does not. Two shapes:
 
