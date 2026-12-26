@@ -5045,49 +5045,43 @@
 - cf_text_utf8_valid 248-277
 - cf_text_utf8_encode 279-300
 `lib/text/src/vector_internal.h`
-- typedef vector 37
-- vector_load 39-41
-- vector_all 43-45
-- vector_or 47-49
-- vector_and 51-53
-- vector_without 56-58
-- vector_mask 61-63
-- vector_is 66-68
-- vector_from 70-72
-- vector_upto 74-76
-- vector_xor 78-80
-- vector_less 83-85
-- vector_below 88-90
-- typedef vector 96
-- vector_load 98-100
-- vector_all 102-104
-- vector_or 106-108
-- vector_and 110-112
-- vector_without 114-116
-- vector_mask 118-120
-- vector_is 122-124
-- vector_from 126-128
-- vector_upto 130-132
-- vector_xor 134-136
-- vector_less 138-140
-- vector_below 142-144
-- typedef vector 150
-- vector_load 152-154
-- vector_all 156-158
-- vector_or 160-162
-- vector_and 164-166
-- vector_without 168-170
-- vector_mask 174-182
-- vector_is 184-186
-- vector_from 188-190
-- vector_upto 192-194
-- vector_xor 196-198
-- vector_less 200-202
-- vector_below 204-206
-- vector_first 212-214
-- vector_last 216-218
-- vector_first 222-227
-- vector_last 229-234
+- typedef vector 38
+- vector_load 40-42
+- vector_all 44-46
+- vector_or 48-50
+- vector_and 52-54
+- vector_mask 57-59
+- vector_is 62-64
+- vector_upto 66-68
+- vector_xor 70-72
+- vector_less 75-77
+- vector_below 80-82
+- typedef vector 88
+- vector_load 90-92
+- vector_all 94-96
+- vector_or 98-100
+- vector_and 102-104
+- vector_mask 106-108
+- vector_is 110-112
+- vector_upto 114-116
+- vector_xor 118-120
+- vector_less 122-124
+- vector_below 126-128
+- typedef vector 134
+- vector_load 136-138
+- vector_all 140-142
+- vector_or 144-146
+- vector_and 148-150
+- vector_mask 154-162
+- vector_is 164-166
+- vector_upto 168-170
+- vector_xor 172-174
+- vector_less 176-178
+- vector_below 180-182
+- vector_first 188-190
+- vector_last 192-194
+- vector_first 198-203
+- vector_last 205-210
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35

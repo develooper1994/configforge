@@ -14,12 +14,13 @@
 
 #include <stddef.h>
 
-#if !defined(CF_NO_SIMD) && (defined(__GNUC__) || defined(_MSC_VER))
-#if defined(__SSE2__) || (defined(_M_X64) && !defined(_M_ARM64EC))
+/* Only MSVC and what stands in for it define _M_X64 without CF_GNUC. */
+#if !defined(CF_NO_SIMD)
+#if (CF_GNUC && defined(__SSE2__)) || (defined(_M_X64) && !defined(_M_ARM64EC))
 #define VECTOR_SSE2 1
-#elif defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)
+#elif CF_GNUC && defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)
 #define VECTOR_NEON 1
-#elif defined(__wasm_simd128__)
+#elif CF_GNUC && defined(__wasm_simd128__)
 #define VECTOR_WASM 1
 #else
 /* words */
@@ -52,11 +53,6 @@ CF_INLINE vector vector_and(vector a, vector b) {
     return _mm_and_si128(a, b);
 }
 
-/* What b has and a has not. */
-CF_INLINE vector vector_without(vector a, vector b) {
-    return _mm_andnot_si128(a, b);
-}
-
 /* A bit for each byte, the first byte's lowest: its top one. */
 CF_INLINE unsigned vector_mask(vector v) {
     return (unsigned)_mm_movemask_epi8(v);
@@ -65,10 +61,6 @@ CF_INLINE unsigned vector_mask(vector v) {
 /* All ones in each byte that is b, that is at least b, that is at most b. */
 CF_INLINE vector vector_is(vector v, unsigned b) {
     return _mm_cmpeq_epi8(v, vector_all(b));
-}
-
-CF_INLINE vector vector_from(vector v, unsigned b) {
-    return _mm_cmpeq_epi8(_mm_max_epu8(v, vector_all(b)), v);
 }
 
 CF_INLINE vector vector_upto(vector v, unsigned b) {
@@ -111,20 +103,12 @@ CF_INLINE vector vector_and(vector a, vector b) {
     return wasm_v128_and(a, b);
 }
 
-CF_INLINE vector vector_without(vector a, vector b) {
-    return wasm_v128_andnot(b, a);
-}
-
 CF_INLINE unsigned vector_mask(vector v) {
     return (unsigned)wasm_i8x16_bitmask(v);
 }
 
 CF_INLINE vector vector_is(vector v, unsigned b) {
     return wasm_i8x16_eq(v, vector_all(b));
-}
-
-CF_INLINE vector vector_from(vector v, unsigned b) {
-    return wasm_u8x16_ge(v, vector_all(b));
 }
 
 CF_INLINE vector vector_upto(vector v, unsigned b) {
@@ -165,10 +149,6 @@ CF_INLINE vector vector_and(vector a, vector b) {
     return vandq_u8(a, b);
 }
 
-CF_INLINE vector vector_without(vector a, vector b) {
-    return vbicq_u8(b, a);
-}
-
 /* NEON has no movemask: a bit of its own is left in each byte, and the bytes of each
    half are added together. */
 CF_INLINE unsigned vector_mask(vector v) {
@@ -183,10 +163,6 @@ CF_INLINE unsigned vector_mask(vector v) {
 
 CF_INLINE vector vector_is(vector v, unsigned b) {
     return vceqq_u8(v, vector_all(b));
-}
-
-CF_INLINE vector vector_from(vector v, unsigned b) {
-    return vcgeq_u8(v, vector_all(b));
 }
 
 CF_INLINE vector vector_upto(vector v, unsigned b) {
@@ -208,7 +184,7 @@ CF_INLINE vector vector_below(vector v, unsigned b) {
 #endif
 
 /* The place of the lowest bit of m, and of the highest; m is not 0. */
-#if defined(__GNUC__)
+#if CF_GNUC
 CF_INLINE size_t vector_first(unsigned m) {
     return (size_t)__builtin_ctz(m);
 }

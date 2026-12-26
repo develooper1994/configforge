@@ -143,7 +143,7 @@ static cf_bool xe_settled(xml_enc* e) {
     if ((e->is[top] & XE_ASKS) == 0u) {
         return CF_TRUE;
     }
-    e->is[top] &= (unsigned char)~(unsigned)XE_ASKS;
+    e->is[top] ^= (unsigned char)XE_ASKS; /* it is set */
     return xe_known(e, e->path + e->from[top], e->plen - e->from[top]);
 }
 
