@@ -759,6 +759,14 @@ static const char g_yaml_flow[] =
     "   z: 'a\n    b', c, }\n- &b !!map\n  k: ~\n- *b\n-\t2 \n"
     "\xef\xbb\xbf# past the end\n\n# of it\n";
 
+/* Entries of one word each side, which a whole document's reader hands over in one step
+   (D-307) and a stream's does not. */
+static const char g_yaml_pairs[] =
+    "port: 80\nhost: a.b/c\nnone: null\ntilde: ~\nneg: -5\nr: 1.5e3\nyes: true\n"
+    "in:\n  x: 1\n  y: two\n  z: null\n  w: 3\nkept: &k\n  p: 1\n  q: 2\n  s: 3\n  t: "
+    "4\n"
+    "again: *k\nlist:\n- a: 1\n  b: 2\n- c: 3\nlast: 9\nend: x\n";
+
 static void yaml_long(const cf_codec* c, bytes* b, const char* before, const char* unit,
                       size_t n, const char* after, const char* says, const char* what) {
     size_t at;
@@ -789,6 +797,10 @@ static void test_yaml(bytes* b) {
     every_change(c, b, "yaml: each byte changed, and a cut at each");
     every_failure(c, b, "yaml: a read that fails at each byte");
     slid(c, b, "#\r\n", g_yaml_flow, "yaml: the window ends at each byte");
+    b->n = 0;
+    text(b, g_yaml_pairs);
+    same(c, b, NULL, "yaml: entries of one word each side");
+    every_change(c, b, "yaml: each byte of such entries changed, and a cut at each");
     b->n = 0;
     text(b, g_yaml_flow);
     same(c, b, NULL, "yaml: every kind of flow");

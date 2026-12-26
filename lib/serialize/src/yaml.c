@@ -1448,6 +1448,53 @@ static cf_bool yaml_b_node(void* ctx, const cf_yp_node* nd) {
     return yaml_node((yaml_scan*)ctx, &e, nd->anchor, nd->alen);
 }
 
+/* An entry of two plain words, as the two nodes that it is. */
+static cf_bool yaml_pair_nodes(yaml_scan* s, const cf_yp_pair* p) {
+    yaml_ev e;
+
+    yaml_ev_init(&e, YAML_EV_SCALAR, NULL, p->line, p->ckey);
+    e.off   = p->okey;
+    e.from  = NULL;
+    e.text  = p->key;
+    e.n     = p->nkey;
+    e.plain = CF_TRUE;
+    if (!yaml_node(s, &e, NULL, 0u)) {
+        return CF_FALSE;
+    }
+    e.col  = p->cval;
+    e.off  = p->oval;
+    e.text = p->val;
+    e.n    = p->nval;
+    return yaml_node(s, &e, NULL, 0u);
+}
+
+/* The same in one step, where no anchor is open to record it, the key fits, and the
+   value is not null nor a number that the program asked for by CF_NUMBERS_*. */
+static cf_bool yaml_b_pair(void* ctx, const cf_yp_pair* p) {
+    yaml_scan* const s = (yaml_scan*)ctx;
+    cf_value         v;
+    cf_loc           at;
+
+    if ((s->nopen != 0) || (s->depth < 0) || !s->level[s->depth].is_map ||
+        !s->level[s->depth].want_key || (p->nkey >= s->kcap) ||
+        ((s->numbers & (CF_NUMBERS_NONFINITE | CF_NUMBERS_TEXT)) != 0u) ||
+        yaml_is_null(p->val, p->nval)) {
+        return yaml_pair_nodes(s, p);
+    }
+    s->read += 2u;
+    (void)memcpy(s->key, p->key, p->nkey);
+    s->key[p->nkey] = '\0';
+    s->klen         = p->nkey;
+    cf_value_text(&v, p->val, p->nval);
+    at.file = s->file;
+    at.line = p->line;
+    at.col  = p->cval;
+    return s->out->scalar(s->out->ctx, s->key, p->nkey, &v, CF_TRUE, &at)
+               ? CF_TRUE
+               : yaml_fail_off(s, p->line, p->cval, p->oval, CF_REASON_KEY,
+                               "not a valid key");
+}
+
 /* The parser decodes each scalar into room the sink lends, as the
    anchors' recordings do. */
 static void* yaml_b_work(void* ctx, size_t n) {
@@ -1462,6 +1509,7 @@ static void yaml_b_events(cf_yp_events* ev, yaml_scan* s) {
     ev->alias      = yaml_b_alias;
     ev->stream_end = yaml_b_stream_end;
     ev->work       = yaml_b_work;
+    ev->pair       = yaml_b_pair;
 }
 
 static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {

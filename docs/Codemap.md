@@ -2951,7 +2951,8 @@
 - #define CF_YAML_LIBYAML 24
 - #define CF_YP_NOWHERE 33
 - struct cf_yp_node 35-54
-- struct cf_yp_events 56-66
+- struct cf_yp_pair 57-67
+- struct cf_yp_events 69-81
 `lib/serialize/src/avro.c`
 - enum av_kind 38-55
 - struct av_str 57-60
@@ -3388,9 +3389,9 @@
 - dc_alias 334-342
 - dc_place 344-349
 - dc_work 351-353
-- dc_yaml_cut 355-375
-- cfi_doc_uncomment 379-429
-- typedef cfi_doc_comments_unused 433
+- dc_yaml_cut 355-376
+- cfi_doc_uncomment 380-430
+- typedef cfi_doc_comments_unused 434
 `lib/serialize/src/doc_sink_internal.h`
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
@@ -4815,10 +4816,12 @@
 - yaml_b_stream_end 1422-1424
 - yaml_b_alias 1426-1430
 - yaml_b_node 1432-1449
-- yaml_b_work 1453-1456
-- yaml_b_events 1458-1465
-- yaml_decode 1467-1474
-- yaml_decode_stream 1478-1494
+- yaml_pair_nodes 1452-1469
+- yaml_b_pair 1473-1496
+- yaml_b_work 1500-1503
+- yaml_b_events 1505-1513
+- yaml_decode 1515-1522
+- yaml_decode_stream 1526-1542
 `lib/serialize/src/yaml_edit.c`
 - enum ye_tag 33-46
 - struct ye_frame 49-57
@@ -4853,7 +4856,7 @@
 - ye_add 617-665
 - ye_nameless 668-673
 - ye_tag_of 675-681
-- cfi_yaml_edit 683-758
+- cfi_yaml_edit 683-759
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82
@@ -4948,20 +4951,20 @@
 - yp_flow_node 1695-1722
 - yp_block_key 1725-1747
 - yp_tabbed 1750-1758
-- yp_pairs 1764-1817
-- yp_block_map 1820-1910
-- yp_words 1916-1957
-- yp_block_seq 1960-1991
-- yp_same_seq 1996-1999
-- yp_none_here 2003-2006
-- yp_tab_before 2009-2018
-- yp_block_node 2020-2120
-- yp_directive 2127-2215
-- yp_init 2217-2223
-- yp_documents 2226-2306
-- cf_yaml_parse 2308-2322
-- cfi_yaml_parse_window 2324-2346
-- typedef cf_yamlparse_empty 2351
+- yp_pairs 1764-1840
+- yp_block_map 1843-1933
+- yp_words 1939-1980
+- yp_block_seq 1983-2014
+- yp_same_seq 2019-2022
+- yp_none_here 2026-2029
+- yp_tab_before 2032-2041
+- yp_block_node 2043-2143
+- yp_directive 2150-2238
+- yp_init 2240-2246
+- yp_documents 2249-2329
+- cf_yaml_parse 2331-2345
+- cfi_yaml_parse_window 2347-2369
+- typedef cf_yamlparse_empty 2374
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

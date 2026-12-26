@@ -115,8 +115,7 @@ The computer was in use when these were chosen, so they were chosen by instructi
 quiet one, measure the time of `96a59687`: TOML's `table-wide` guesses wrong 14 times a
 KB and not 9, with 43% fewer instructions.
 
-Next, in this order: YAML's plain entries handed over in one step (`table-wide` spends 63%
-of its instructions between the parser and the sink); JSON with Clang, which is behind
+Next, in this order: JSON with Clang, which is behind
 yyjson on `table-wide` (16%), `numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied
 while it is scanned; one count of XML `strings-utf8` with Clang beside pugixml; AVX2 at run
 time as a question with numbers in issue 151, since it changes D-309. Every way of a scan
