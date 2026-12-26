@@ -81,7 +81,8 @@ static cf_bool backwards(const char* text, size_t n, char* out, size_t cap,
     return CF_TRUE;
 }
 
-static unsigned low_ext = CF_EXT_REF; /* what the file below the user's may have */
+static unsigned    low_ext  = CF_EXT_REF; /* what the file below the user's may have */
+static const char* low_name = "cf_fields_save.low.json"; /* as the program has it */
 
 static cf_config* load(settings* s, const char* low) {
     cf_error               err = CF_ERROR_INIT;
@@ -97,7 +98,7 @@ static cf_config* load(settings* s, const char* low) {
         (void)spill(low_file, low);
         cf_file_source_options_init(&o);
         o.extensions = low_ext;
-        (void)cf_builder_file_with(b, "low", CF_RANK_SYS_FILE, low_file, &o);
+        (void)cf_builder_file_with(b, "low", CF_RANK_SYS_FILE, low_name, &o);
     }
     check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, user_file), "a file");
     (void)cf_builder_writable(b, "user");
@@ -338,17 +339,20 @@ static void test_expressions(void) {
     low_ext = CF_EXT_REF;
 }
 
-/* A path of a file elsewhere is the same file in the user's. */
-static void test_path_below(void) {
+/* The paths that the file below gives, one more and the user's file written. */
+static void path_moved(const char* low, const char* first) {
     static settings s;
     static settings again;
+    char            was[CF_PATH_MAX];
     cf_error        err = CF_ERROR_INIT;
     cf_config*      c;
     cf_edit*        e;
+    size_t          n;
 
     (void)spill(user_file, "{}");
-    c = load(&s, "{\"p\":[\"x\"]}");
-    check_text(s.path[0], "x", "beside the file, which is where the program is");
+    c = load(&s, low);
+    check_text(s.path[0], first, "beside its file");
+    copy(was, s.path[0]);
     apply(&s, PATH);
     e = cf_edit_begin(c, "user", &err);
     check(cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, NULL) &&
@@ -356,11 +360,35 @@ static void test_path_below(void) {
           err.message);
     cf_config_free(c);
     c = load(&again, NULL);
-    check(again.npath == 2 && strlen(again.path[0]) >= 2u &&
-              strcmp(&again.path[0][strlen(again.path[0]) - 2u], "/x") == 0 &&
+    n = strlen(again.path[0]);
+    check(again.npath == 2u && n >= strlen(was) &&
+              strcmp(&again.path[0][n - strlen(was)], was) == 0 &&
               strstr(again.path[0], "cf_fields_save.d") == NULL,
           again.path[0]);
     cf_config_free(c);
+}
+
+/* A path of a file elsewhere is the same file in the user's. */
+static void test_path_below(void) {
+    static char low[CF_PATH_MAX];
+    static char first[CF_PATH_MAX];
+    size_t      n;
+
+    path_moved("{\"p\":[\"x\"]}", "x");
+    /* The same of a file that the program names by its whole path. */
+    if (cf_platform_cwd(low, sizeof low - sizeof "/cf_fields_save.low.json")) {
+        n = strlen(low);
+        copy(first, low);
+        copy(&first[n], "/x");
+        copy(&low[n], "/cf_fields_save.low.json");
+        low_name = low;
+        path_moved("{\"p\":[\"x\"]}", first);
+        path_moved("{\"o\":\"x\",\"p\":[\"${o}\"]}", first);
+        low_name = low_file;
+        /* One that no directory was put before stays as it was written. */
+        one("{\"p\":[\"${o}/k\"]}", "{\"o\":\"/r\"}", PATH,
+            "{\"o\":\"/r\",\"p\":[\"${o}/k\",\"/abs\"]}");
+    }
 }
 
 #endif

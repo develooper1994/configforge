@@ -32,6 +32,7 @@ public sealed class EditTests : IDisposable
         public IPAddress Address { get; set; } = IPAddress.Loopback;
         public decimal Price { get; set; } = 1.10m;
         public List<string> Recent { get; set; } = ["z"];
+        public List<decimal> Rates { get; set; } = [];
         public Peer[] Peers { get; set; } = [];
         public Dictionary<string, Peer> By { get; set; } = [];
         public Dictionary<string, int> Labels { get; set; } = [];
@@ -113,6 +114,29 @@ public sealed class EditTests : IDisposable
         Assert.Throws<ConfigForgeException>(() => fly.Set("ui.verb", "fly").Commit());
         Assert.Throws<InvalidOperationException>(() => fly.Commit());
         Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public void ADecimalOfTheSameDouble()
+    {
+        File.WriteAllText(file, """{"ui": {"price": 0.100000000000000001, "rates": [0.100000000000000001]}}""");
+        using (Config cfg = Open())
+        {
+            Window w = cfg.Read<Window>("ui");
+            Assert.Equal(0.100000000000000001m, w.Price);
+            using Edit none = cfg.Edit("user");
+            Assert.Equal(0, none.Put(w, "ui").Count);
+            using Edit list = cfg.Edit("user");
+            Assert.Equal("ui.rates.0", Assert.Throws<ConfigForgeException>(
+                () => list.Put(new Window { Price = w.Price, Rates = [0.1m] }, "ui")).Key);
+            w.Price = 0.1m;
+            using Edit e = cfg.Edit("user");
+            Assert.Equal(1, e.Put(w, "ui").Count);
+            e.Commit();
+        }
+        Assert.Matches("\"price\": *0\\.1\\b", File.ReadAllText(file));
+        using Config again = Open();
+        Assert.Equal(0.1m, again.Read<Window>("ui").Price);
     }
 
     [Fact]

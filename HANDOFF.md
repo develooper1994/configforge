@@ -1,23 +1,19 @@
 # Handoff
 
-State of 2026-12-25, after the review of PR 368, by Claude-Platform. Check each line against
+State of 2026-12-26, after the second review of PR 368, by Claude-Platform. Check each line against
 the tree and the runs before you build on it. Delete this file in the commit
 that finishes its last step (docs/Plan.md, "The loop").
 
-## 1. 2.9.0: its last commit is on `claude/batch-18`, not yet on `dev`
+## 1. 2.9.0
 
-The review of PR 368 (`dev` to `main`) found six faults in what 2.9.0 adds. They are
-fixed with tests in `8f9aa1e5` and before it, and the six threads are answered. Do not
-merge PR 368 while its head is `91dda46c`.
+`dev` is at `8f9aa1e5`, whose full CI is green (run 51865870429, second attempt). PR 369
+(`claude/bold-bell-vnym56` to `dev`) has what the second review of PR 368 found, and is
+merged into this branch already.
 
-1. Full CI run 51865870429 and rehearsal 51865872724 are on `8f9aa1e5`. The rehearsal is
-   green, and so is the run but for `valgrind`, where `unit.test_fuzz` passed its 120
-   seconds on a slow runner (2.10.0 has 600): run the failed job once more. Then
-   `git push origin 8f9aa1e5:dev` (a fast-forward), and PR 368 follows.
+1. PR 369 green: merge it to `dev`; then the full CI on `dev`, for the code changed.
 2. Merge PR 368 when `mergeable_state` is `clean` or `unstable`, never `blocked`.
 3. The merge deletes `dev`: push it again from main's commit.
-4. Tag main's commit v2.9.0 (below), note in issue 151, then remove the merged
-   `claude/batch-18`.
+4. Tag main's commit v2.9.0 (below), note in issue 151.
 
 Tags that do not exist yet, as far as last seen (v2.5.0 was the newest):
 
@@ -71,11 +67,13 @@ To do, in this order:
    Infer, s390x, the build without an OS and MSan with XML too; CI's Infer and MSan now
    see the XML reader. fuzz_xmldiff against the pinned libxml2: 1.76 million inputs, no
    difference without a reason. Not made: EVA, MSVC, and CI.
-4. Then speed where a rival is ahead: TOML (nest-deep 41 MiB/s, table-wide 54,
-   array-huge 92), JSON table-wide and escapes against yyjson, writing real
-   numbers (Dragonbox or xjb tables). Keep a change only with 5% in its cell with
-   both compilers and nothing else 1% worse. `bench/hard.json` and
-   `scripts/bench/hard.py` hold the documents that resist.
+4. Then speed where a rival is ahead: JSON beside yyjson, `nest-deep` (126 of 332 MiB/s at
+   4 MiB, GCC) and `table-wide` (540 of 1027), and writing real numbers (Dragonbox or
+   xjb tables). TOML and INI have no rival ahead that was seen: tomlc17 and inih refuse
+   the documents they seemed to win, and the time to a refusal was counted as a speed
+   (`scripts/bench/hard.py`, mended). simdjson is ahead by SIMD, which D-169 and D-258
+   leave out. Keep a change only with 5% in its cell with both compilers and nothing
+   else 1% worse.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
 SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.

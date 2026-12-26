@@ -1,5 +1,6 @@
 // Create, update and delete as one change (cf_edit.h).
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
@@ -62,6 +63,7 @@ public sealed class Edit : IDisposable
 {
     private readonly Config config;
     private EditHandle? e;
+    private readonly List<(string Key, double Value)> another = [];
 
     internal Edit(Config config, ConfigHandle handle, string target)
     {
@@ -163,8 +165,30 @@ public sealed class Edit : IDisposable
     private Edit Put(Contract contract, object settings)
     {
         int first = Count;
+        another.Clear();
+        Lists = 0;
         contract.Write(this, config, settings, []);
-        return Changes(first);
+        _ = Changes(first);
+        foreach ((string key, double value) in another)
+        {
+            _ = Set(key, value);
+        }
+        return this;
+    }
+
+    /// <summary>How many lists the value that is written is in.</summary>
+    internal int Lists { get; set; }
+
+    /// <summary>A decimal that is not the one there, and is the same double: Changes sees
+    /// no change in it, so it is set after that. The elements of a list are compared as
+    /// doubles, so there it is refused.</summary>
+    internal void Another(string key, double value)
+    {
+        if (Lists > 0)
+        {
+            throw new FormatException("the decimal differs from the one there by less than a list's elements are compared by");
+        }
+        another.Add((key, value));
     }
 
     /// <summary>Checks the whole change and writes it, <paramref name="note"/> (who,
