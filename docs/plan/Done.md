@@ -446,3 +446,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Y-84 | Relations within each table of a list or a map | c9a92e1b | Y-asked.md |
 | P-19 | One load, faster than every other library's | 7758d49d | P-measured.md |
 | Q-7 | CSV and TSV, read and written | 50fa801f | Q-sql.md |
+| Q-6 | The settings inside an HTML page | 0f62fc77 | Q-sql.md |

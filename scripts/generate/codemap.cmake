@@ -227,7 +227,7 @@ foreach(path IN LISTS code documents)
 endforeach()
 
 string(LENGTH "${page}" bytes)
-# 160 KiB: a worker searches the map, never reads it whole (CLAUDE.md,
+# 176 KiB: a worker searches the map, never reads it whole (CLAUDE.md,
 # "Tokens"); raised from 64 KiB on 2026-11-28, from 96 KiB on 2026-12-23 and from
 # 128 KiB on 2026-12-24, as the features of 2.1.0, 2.3.0 and 2.5.0's ten readers
 # grew it.

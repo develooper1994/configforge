@@ -176,6 +176,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
+| Q-1 | Claude-Platform | `claude/bold-bell-vnym56` | 2026-12-26 | in work |
 
 ## Notes
 
