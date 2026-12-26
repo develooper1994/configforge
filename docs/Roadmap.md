@@ -1427,6 +1427,52 @@ inside a JSON string, `<!--` inside a script, an attribute without quotes, a pag
 cut short. Speed is measured against a reader of HTML (lexbor, gumbo) that is asked
 for the same two things.
 
+### 2.11.0 and 2.12.0: between SQL and the documents (accepted by the maintainer, 2026-12-26; not yet cards)
+
+SQL is a bridge and not one more document format: a document is a tree, SQL is
+tables. `configforge query` (D-246) stays read-only, and no part of this writes to a
+database.
+
+**2.11.0, a result as a document.** `query --format` takes every format that is
+written, not only `table`, `json` and `csv`, straight from the rows. A format with no
+list at its top (TOML, XML) needs a name for it. A value that the format cannot hold,
+such as NULL in TOML, is an error that names its row and column.
+
+**2.12.0, a document as SQL.** `convert --to sql` writes a script of `CREATE TABLE`
+and `INSERT` in one transaction, for `--dialect sqlite` or `postgres`; the reader of
+it runs it, the tool does not. Two shapes:
+
+* *records*: a list of tables is a table, one row an element;
+* *nodes*: the `(path, type, value, present)` of `query`, which any document has and
+  which gives the same document back.
+
+Column types come from the contract when there is one, else from every value of the
+column; a column of mixed types is an error. Names and values are always quoted by
+the dialect's rule. `COPY` for PostgreSQL is a later step, for speed.
+
+**How tables that are related, or not, stand in a document:**
+
+| In SQL | In a document |
+| --- | --- |
+| tables with nothing between them | one key each at the top, each a list of records |
+| one to one | a table inside the record |
+| one to many, the many owned by the one | a list inside the record; in SQL a child table with the parent's key and the position |
+| many to many, or a row that several share | each table its own list, and the key's value where it is referred to |
+
+From SQL the flat form is the default: each table a list, a foreign key the plain
+value it is. It loses nothing and holds cycles. Nesting is asked for by name, and only
+for rows that one parent owns; a shared row is never written twice. From a document,
+what is nested becomes a child table by itself, but a plain value that refers to
+another list is a foreign key only where the user says so: nothing in the document
+does. A record's key is the one the contract or the user names, else one is made and
+is marked as made.
+
+Not part of it: reading `.sql` files. Each database has its own dialect, so that is a
+SQL engine; load the file into SQLite and ask `query`.
+
+To settle in the cards: how the several tables of one document are named on the
+command line, and how the made keys are marked so that the way back leaves them out.
+
 ## Open decisions
 
 None. Two were decided on 2026-11-11:

@@ -101,4 +101,4 @@ To do, in this order:
    see that the two programs differ (`sha1sum`) before you believe that nothing changed.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
-SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.
+SQL is 2.11.0 (a result as a document) and 2.12.0 (a document as SQL), the maintainer's yes of 2026-12-26: docs/Roadmap.md. Parked for the maintainer: the `-m` cards.
