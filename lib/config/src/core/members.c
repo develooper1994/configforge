@@ -1026,7 +1026,7 @@ static cf_bool member_missed(const cf_keyspace* ks, const member_at* m, const cf
                              const char* at, cf_error* err) {
     const size_t limit = cfi_ks_key_limit(ks);
     const size_t n     = m->end + strlen(&d->key[m->patlen]) +
-                     ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u);
+                         ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u);
 
     return ((n > limit) || (n >= (size_t)CF_KEY_MAX))
                ? cf_error_set(err, CF_E_KEY, d->key, at,

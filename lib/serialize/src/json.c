@@ -194,7 +194,7 @@ CF_INLINE cf_bool js_hex4(const char* p, cf_u32* out) {
     const cf_u32 digit = (low + 0x50505050u) & ~(low + 0x46464646u);
     const cf_u32 alpha = ((low & 0x40404040u) << 1) & (small + 0x1F1F1F1Fu) &
                          ~(small + 0x19191919u) & 0x80808080u;
-    cf_u32 v = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
+    cf_u32       v     = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
 
     v    = ((v << 4) | (v >> 8)) & 0x00FF00FFu;
     *out = ((v & 0xFFu) << 8) | (v >> 16);

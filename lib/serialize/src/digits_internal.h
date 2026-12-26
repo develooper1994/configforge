@@ -45,10 +45,10 @@ CF_INLINE size_t digits_read_long(const char** pp, const char* end, cf_u64* w) {
 
     while ((size_t)(end - p) >= 8u) {
         const unsigned char* const b = (const unsigned char*)p;
-        const cf_u64 low = (cf_u64)b[0] | ((cf_u64)b[1] << 8) | ((cf_u64)b[2] << 16) |
-                           ((cf_u64)b[3] << 24) | ((cf_u64)b[4] << 32) |
-                           ((cf_u64)b[5] << 40) | ((cf_u64)b[6] << 48) |
-                           ((cf_u64)b[7] << 56);
+        const cf_u64 low  = (cf_u64)b[0] | ((cf_u64)b[1] << 8) | ((cf_u64)b[2] << 16) |
+                            ((cf_u64)b[3] << 24) | ((cf_u64)b[4] << 32) |
+                            ((cf_u64)b[5] << 40) | ((cf_u64)b[6] << 48) |
+                            ((cf_u64)b[7] << 56);
         const cf_u64 high = ones * 0xF0u;
         cf_u64       d;
 

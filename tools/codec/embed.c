@@ -416,7 +416,7 @@ static int em_write(const em_set* s, const em_open* o, cv_tree* t) {
         n->name    = NULL;
         n->nlen    = 0u;
         rc         = eo_encode(&inner, o->rule->codec, s->cmd, o->rule->path,
-                       o->rule->line ? CF_ENCODE_COMPACT : 0u, &out);
+                               o->rule->line ? CF_ENCODE_COMPACT : 0u, &out);
         n->parent  = parent;
         n->name    = name;
         n->nlen    = nlen;

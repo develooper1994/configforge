@@ -173,10 +173,10 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
             cf_bool     empty_blob;
 
             row[j].type = sqlite3_column_type(st, j);
-            t           = (row[j].type == SQLITE_BLOB) ? sqlite3_column_blob(st, j)
-                                                       : (const void*)sqlite3_column_text(st, j);
-            n           = sqlite3_column_bytes(st, j);
-            empty_blob  = (row[j].type == SQLITE_BLOB && n == 0 &&
+            t = (row[j].type == SQLITE_BLOB) ? sqlite3_column_blob(st, j)
+                                             : (const void*)sqlite3_column_text(st, j);
+            n = sqlite3_column_bytes(st, j);
+            empty_blob = (row[j].type == SQLITE_BLOB && n == 0 &&
                           sqlite3_errcode(db) != SQLITE_NOMEM);
             /* No text for a value that is not NULL is SQLite out of memory;
                the length then describes nothing that can be copied. */
@@ -610,7 +610,7 @@ static int catalog_sources(sqlite3* db, cf_arena* ar, const q_entries* list,
                       : (e->kind == Q_E_POSTGRES)
                           ? "postgres"
                           : adapter_of(ar, e->locator,
-                                      (e->selector != NULL) ? "records" : "nodes");
+                                       (e->selector != NULL) ? "records" : "nodes");
         if (t->adapter == NULL) {
             (void)cf_fmt(err, cap, "no room for the columns");
             return 2;
