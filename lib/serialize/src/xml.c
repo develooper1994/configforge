@@ -1,5 +1,5 @@
 /*
- * xml.c - XML, read. C89. Read only, and by no other library.
+ * xml.c - XML, read; the writer is xml_emit.c. C89, and by no other library.
  *
  * XML has no canonical mapping onto keys, so this reader declares one
  * (D-23) and refuses what falls outside it by name:
@@ -39,6 +39,7 @@
 #include "doc_sink_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
+#include "xml_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
 #include "configforge/cf_error.h"
@@ -1604,6 +1605,27 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     return (xml_start(&s, in, out, err) && xml_read(&s)) ? CF_TRUE : CF_FALSE;
 }
 
+#if CF_WITH_EMIT
+
+cf_bool cfi_xml_name_ok(const char* p, size_t n) {
+    return ((n != 0u) && (xml_name_length(p, &p[n], CF_FALSE) == n)) ? CF_TRUE
+                                                                     : CF_FALSE;
+}
+
+const cf_codec cf_codec_xml = {sizeof(cf_codec),
+                               "xml",
+                               ".xml",
+                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS |
+                                   CF_CODEC_SELF_ENCODED | CF_CODEC_COMPACT,
+                               xml_decode,
+                               cfi_xml_encoder,
+                               sizeof(xml_enc),
+                               NULL,
+                               NULL,
+                               NULL};
+
+#else /* !CF_WITH_EMIT: read only */
+
 const cf_codec cf_codec_xml = {sizeof(cf_codec),
                                "xml",
                                ".xml",
@@ -1614,5 +1636,7 @@ const cf_codec cf_codec_xml = {sizeof(cf_codec),
                                NULL,
                                NULL,
                                NULL};
+
+#endif /* CF_WITH_EMIT */
 
 #endif /* CF_WITH_XML */
