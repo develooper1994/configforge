@@ -112,14 +112,16 @@ Parked for the maintainer: the `-m` cards.
 are in (`96a59687`), the way of its own for JSON numbers is left, with its numbers in D-307.
 
 In since then, each chosen by instructions because the computer was in use: YAML's plain
-entries in one step (`17f1c5d3`), XML's elements of one text in one step (`2c3bc009`).
+entries in one step (`17f1c5d3`), XML's elements of one text in one step
+(`2c3bc009`), the run of ASCII by 64 bytes (`f88902b3`).
 
-On a quiet computer, measure the time of `96a59687`, `17f1c5d3` and `2c3bc009` against
+On a quiet computer, measure the time of `96a59687`, `17f1c5d3`, `2c3bc009` and `f88902b3` against
 `82f06c33`. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
 `numbers-edge` with Clang 25 and not 18, XML's `nest-deep` has 1.4% more instructions.
 
-Next, in this order: AVX2 at run time as a question with numbers in issue 151, since it
-changes D-309 (every way of a scan has to pass `unit.test_text_vector`); JSON with Clang,
-which is behind yyjson on `table-wide` (16%), `numbers-edge` (15%) and `mixed` (5%); JSON
-`records`, copied while it is scanned; one count of XML `strings-utf8` with Clang beside
-pugixml.
+AVX2 at run time is with the maintainer, its numbers in issue 151: 40% for long strings, 1%
+of instructions for everyday documents. Nothing of it is in a branch.
+
+Next, in this order: JSON with Clang, which was behind yyjson on `table-wide` (16%),
+`numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied while it is scanned; one count
+of XML `strings-utf8` with Clang beside pugixml.
