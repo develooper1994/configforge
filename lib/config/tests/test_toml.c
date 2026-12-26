@@ -772,6 +772,65 @@ static void test_many_keys(void) {
     cf_config_free(c);
 }
 
+/* The document of `n` keys in the table, in an order: rising, falling, or neither.
+   `kind` puts them in a [header] or an inline table; key `twice` is written once more
+   at the end, and with `child` a header under the table comes last. */
+static void keys_doc(char* t, unsigned n, int order, int in_line, unsigned twice,
+                     int child) {
+    unsigned i;
+
+    t += sprintf(t, "%s", (in_line != 0) ? "t = { z = 0" : "[t]\nz.y = 0\n");
+    for (i = 0; i < n; ++i) {
+        const unsigned k = (order == 0)   ? i
+                           : (order == 1) ? ((n - 1u) - i)
+                                          : ((i * 7u) % n);
+        t += sprintf(t, (in_line != 0) ? ", k%u = 1" : "k%u = 1\n", k);
+    }
+    if (twice < n) {
+        t += sprintf(t, (in_line != 0) ? ", k%u = 2" : "k%u = 2\n", twice);
+    }
+    t += sprintf(t, "%s", (in_line != 0) ? " }\n" : "z.x = 1\n");
+    if (child != 0) {
+        (void)sprintf(t, "[t.k0]\na = 1\n");
+    }
+}
+
+/* A table's keys are kept in a list while they are few or in order, and hashed after
+   that: a key written twice is refused from either, wherever the first one is. */
+static void test_keys_in_order(void) {
+    static const unsigned sizes[] = {1, 2, 8, 9, 10, 11, 65, 131};
+    static char           t[4096];
+    unsigned              s;
+    int                   way;
+    int                   bad = 0;
+
+    for (s = 0; s < (unsigned)(sizeof sizes / sizeof sizes[0]); ++s) {
+        for (way = 0; way < 6; ++way) {
+            const unsigned n = sizes[s];
+            unsigned       twice;
+            cf_config*     c;
+            cf_error       err = CF_ERROR_INIT;
+
+            keys_doc(t, n, way % 3, way / 3, n, 0);
+            c = load(t, &err);
+            bad += (c == NULL);
+            cf_config_free(c);
+            keys_doc(t, n, way % 3, way / 3, n, 1);
+            c = load(t, &err);
+            bad += (c != NULL); /* t.k0 is a value */
+            cf_config_free(c);
+            for (twice = 0; twice < n; twice += (n < 12u) ? 1u : 13u) {
+                keys_doc(t, n, way % 3, way / 3, twice, 0);
+                c = load(t, &err);
+                bad +=
+                    ((c != NULL) || (strstr(err.message, "already defined") == NULL));
+                cf_config_free(c);
+            }
+        }
+    }
+    check(bad == 0, "a key written twice is found in a list and in the buckets");
+}
+
 #include "cf_seeded_codec_test.h"
 
 static const char g_seeded_doc[] = "title = 1\n"
@@ -1051,6 +1110,7 @@ int main(void) {
     test_reopened_source_order();
     test_table_scan_boundaries();
     test_many_keys();
+    test_keys_in_order();
     test_header_paths();
     test_seeded();
 #if CF_WITH_EMIT

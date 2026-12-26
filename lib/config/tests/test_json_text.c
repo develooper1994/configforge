@@ -82,6 +82,50 @@ static void case_lengths(void) {
     check(bad == 0, "escapes in strings of every length");
 }
 
+/* A name and a value of 0 to 40 bytes, about the sixteen that the reader looks at
+   together, near the end of the text and far from it: as they are, with what stands
+   between them, with an escape at each place, and with a byte that is refused there. */
+static void case_places_in_short(void) {
+    static const char* const between[] = {"\":\"", "\" :\"", "\": \"", "\"\n:\n\""};
+    static char              doc[400];
+    static char              body[64];
+    static char              want[64];
+    size_t                   n;
+    size_t                   at;
+    unsigned                 way;
+    int                      bad = 0;
+
+    for (n = 0; n <= 40u; ++n) {
+        memset(body, 'v', n);
+        body[n] = '\0';
+        for (way = 0; way < 8u; ++way) {
+            const char* const tail =
+                (way < 4u) ? "" : ",\"z\":\"0123456789012345678901234567890\"";
+
+            sprintf(doc, "{\"k%s%s\"%s}", between[way % 4u], body, tail);
+            bad += !reads(doc, body, n);
+            /* the name longer, and "k" the second member */
+            sprintf(doc, "{\"n%s%s\",\"k\":\"%s\"%s}", body, between[way % 4u], body,
+                    tail);
+            bad += !reads(doc, body, n);
+            for (at = 0; at < n; at += (way == 0u) ? 1u : 5u) {
+                memcpy(want, body, n + 1u);
+                want[at] = '\n';
+                sprintf(doc, "{\"k%s%.*s\\n%s\"%s}", between[way % 4u], (int)at, body,
+                        &body[at + 1u], tail);
+                bad += !reads(doc, want, n);
+                /* the same place raw: a line feed is refused in a value and a name */
+                sprintf(doc, "{\"k%s%s\"%s}", between[way % 4u], want, tail);
+                bad += !reads(doc, NULL, 0u);
+                sprintf(doc, "{\"n%s%s1\",\"k\":\"v\"%s}", want, between[way % 4u],
+                        tail);
+                bad += !reads(doc, NULL, 0u);
+            }
+        }
+    }
+    check(bad == 0, "short names and strings, and what stops them at each place");
+}
+
 static void case_hex(void) {
     int bad = 0;
     int at;
@@ -179,6 +223,7 @@ static void case_places(void) {
 
 int main(void) {
     case_lengths();
+    case_places_in_short();
     case_hex();
     case_pairs();
     case_integers();
