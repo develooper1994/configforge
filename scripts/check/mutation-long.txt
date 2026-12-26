@@ -14,13 +14,123 @@ unit.test_lanes_swar_all port
 unit.test_lanes_swar_all serialize
 unit.test_lanes_swar_all text
 unit.test_fuzz base
-unit.test_fuzz config
+unit.test_fuzz config bridge/dir.c
+unit.test_fuzz config bridge/dotenv.c
+unit.test_fuzz config bridge/emit.c
+unit.test_fuzz config bridge/expr.c
+unit.test_fuzz config bridge/file.c
+unit.test_fuzz config bridge/flatten.c
+unit.test_fuzz config bridge/image.c
+unit.test_fuzz config bridge/image_share.c
+unit.test_fuzz config bridge/include.c
+unit.test_fuzz config bridge/part.c
+unit.test_fuzz config bridge/preferences.c
+unit.test_fuzz config bridge/registry.c
+unit.test_fuzz config bridge/schema.c
+unit.test_fuzz config bridge/secrets.c
+unit.test_fuzz config bridge/store.c
+unit.test_fuzz config bridge/unpack.c
+unit.test_fuzz config core/command.c
+unit.test_fuzz config core/config.c
+unit.test_fuzz config core/define.c
+unit.test_fuzz config core/edit.c
+unit.test_fuzz config core/errors.c
+unit.test_fuzz config core/fields.c
+unit.test_fuzz config core/iterate.c
+unit.test_fuzz config core/keyspace.c
+unit.test_fuzz config core/live.c
+unit.test_fuzz config core/members.c
+unit.test_fuzz config core/misread.c
+unit.test_fuzz config core/relation.c
+unit.test_fuzz config core/sha256.c
+unit.test_fuzz config core/textformat.c
+unit.test_fuzz config core/validate.c
+unit.test_fuzz config core/version.c
+unit.test_fuzz config diag/diff.c
+unit.test_fuzz config diag/explain.c
+unit.test_fuzz config diag/report.c
+unit.test_fuzz config diag/serve.c
+unit.test_fuzz config diag/usage.c
+unit.test_fuzz config sources/appfiles.c
+unit.test_fuzz config sources/cli.c
+unit.test_fuzz config sources/compat.c
+unit.test_fuzz config sources/defaults.c
+unit.test_fuzz config sources/entry.c
+unit.test_fuzz config sources/env.c
+unit.test_fuzz config sources/memory.c
+unit.test_fuzz config sources/search.c
+unit.test_fuzz config sources/snapshot.c
 unit.test_fuzz lanes
 unit.test_fuzz numeric
 unit.test_fuzz platform
 unit.test_fuzz port
-unit.test_fuzz serialize
-unit.test_fuzz text
+unit.test_fuzz serialize avro.c
+unit.test_fuzz serialize bencode.c
+unit.test_fuzz serialize binscan.c
+unit.test_fuzz serialize blob.c
+unit.test_fuzz serialize bplist.c
+unit.test_fuzz serialize bson.c
+unit.test_fuzz serialize bson_emit.c
+unit.test_fuzz serialize capnp.c
+unit.test_fuzz serialize cbor.c
+unit.test_fuzz serialize cbor_emit.c
+unit.test_fuzz serialize codec.c
+unit.test_fuzz serialize compose.c
+unit.test_fuzz serialize detect.c
+unit.test_fuzz serialize doc_comments.c
+unit.test_fuzz serialize docedit.c
+unit.test_fuzz serialize docedit_api.c
+unit.test_fuzz serialize dom.c
+unit.test_fuzz serialize flatbuffers.c
+unit.test_fuzz serialize hcl.c
+unit.test_fuzz serialize hocon.c
+unit.test_fuzz serialize ini.c
+unit.test_fuzz serialize ini_edit.c
+unit.test_fuzz serialize ini_emit.c
+unit.test_fuzz serialize ion.c
+unit.test_fuzz serialize json.c
+unit.test_fuzz serialize json_edit.c
+unit.test_fuzz serialize json_emit.c
+unit.test_fuzz serialize kdl.c
+unit.test_fuzz serialize lazy.c
+unit.test_fuzz serialize msgpack.c
+unit.test_fuzz serialize msgpack_emit.c
+unit.test_fuzz serialize plist_xml.c
+unit.test_fuzz serialize properties.c
+unit.test_fuzz serialize properties_edit.c
+unit.test_fuzz serialize protobuf.c
+unit.test_fuzz serialize schema_codec.c
+unit.test_fuzz serialize smile.c
+unit.test_fuzz serialize smile_emit.c
+unit.test_fuzz serialize thrift.c
+unit.test_fuzz serialize tlv.c
+unit.test_fuzz serialize tlv_edit.c
+unit.test_fuzz serialize toml.c
+unit.test_fuzz serialize toml_edit.c
+unit.test_fuzz serialize toml_emit.c
+unit.test_fuzz serialize treescan.c
+unit.test_fuzz serialize ubjson.c
+unit.test_fuzz serialize ubjson_emit.c
+unit.test_fuzz serialize version.c
+unit.test_fuzz serialize window.c
+unit.test_fuzz serialize xml.c
+unit.test_fuzz serialize xml_emit.c
+unit.test_fuzz serialize yaml.c
+unit.test_fuzz serialize yaml_edit.c
+unit.test_fuzz serialize yaml_emit.c
+unit.test_fuzz serialize yamlparse.c
+unit.test_fuzz text encoding.c
+unit.test_fuzz text escape.c
+unit.test_fuzz text fail.c
+unit.test_fuzz text hash.c
+unit.test_fuzz text hex.c
+unit.test_fuzz text place.c
+unit.test_fuzz text plain.c
+unit.test_fuzz text refs.c
+unit.test_fuzz text regex.c
+unit.test_fuzz text space.c
+unit.test_fuzz text track.c
+unit.test_fuzz text utf8.c
 unit.test_marker base
 unit.test_marker config
 unit.test_marker lanes
