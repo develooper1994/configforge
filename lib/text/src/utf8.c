@@ -189,10 +189,9 @@ static size_t utf8_blocks(const char* p, size_t n) {
    one two before E0 or more, or the one three before F0 or more: less 0x40, 0x60 and
    0x70 each of those has its top bit. After E0 a byte is not below A0 and after ED it
    is, after F0 not below 90 and after F4 it is: turned about where it is below, E0 and
-   ED are one question, and so are F0 and F4. C0 and C1 are never there, and what is
-   above F4 is for `most`. */
-CF_INLINE vector utf8_wrong(const char* p) {
-    const vector v     = vector_load(p);
+   ED are one question, and so are F0 and F4. C0, C1 and what is above F4 are never
+   there: utf8_steps asks for those once for 64. */
+CF_INLINE vector utf8_wrong(const char* p, vector v) {
     const vector one   = vector_load(p - 1);
     const vector asked = vector_or(vector_less(one, 0x40u),
                                    vector_or(vector_less(vector_load(p - 2), 0x60u),
@@ -202,10 +201,8 @@ CF_INLINE vector utf8_wrong(const char* p) {
     const vector four =
         vector_xor(one, vector_and(vector_below(v, 0x90u), vector_all(0x04u)));
 
-    return vector_or(
-        vector_xor(asked, vector_below(v, 0xC0u)),
-        vector_or(vector_or(vector_is(three, 0xEDu), vector_is(four, 0xF4u)),
-                  vector_is(vector_and(v, vector_all(0xFEu)), 0xC0u)));
+    return vector_or(vector_xor(asked, vector_below(v, 0xC0u)),
+                     vector_or(vector_is(three, 0xEDu), vector_is(four, 0xF4u)));
 }
 
 /* How many of the bytes from `at` to n are whole characters, by 64 bytes and as
@@ -215,24 +212,26 @@ static size_t utf8_steps(const char* p, size_t at, size_t n) {
     size_t i = at;
 
     while ((n - i) >= UTF8_STEP) {
-        vector   wrong = vector_all(0u);
-        vector   most  = vector_all(0u);
-        vector   high  = vector_all(0u);
-        unsigned k;
+        const vector a = vector_load(&p[i]);
+        const vector b = vector_load(&p[i + 16u]);
+        const vector c = vector_load(&p[i + 32u]);
+        const vector d = vector_load(&p[i + 48u]);
+        const vector x = vector_all(0xC0u);
+        const vector most =
+            vector_max(vector_max(a, b), vector_max(c, d)); /* the greatest there is */
+        const vector least = vector_min(vector_min(vector_xor(a, x), vector_xor(b, x)),
+                                        vector_min(vector_xor(c, x), vector_xor(d, x)));
+        const vector wrong = vector_or(
+            vector_or(utf8_wrong(&p[i], a), utf8_wrong(&p[i + 16u], b)),
+            vector_or(utf8_wrong(&p[i + 32u], c), utf8_wrong(&p[i + 48u], d)));
 
-        for (k = 0u; k < UTF8_STEP; k += 16u) {
-            const vector v = vector_load(&p[i + k]);
-
-            wrong = vector_or(wrong, utf8_wrong(&p[i + k]));
-            most  = vector_or(most, vector_less(v, 0xF4u));
-            high  = vector_or(high, v);
-        }
-        if ((vector_mask(wrong) != 0u) ||
-            (vector_mask(vector_is(most, 0u)) != 0xFFFFu)) {
+        /* C0 and C1 turned about C0 are 0 and 1. */
+        if ((vector_mask(vector_or(wrong, vector_upto(least, 1u))) != 0u) ||
+            (vector_mask(vector_upto(most, 0xF4u)) != 0xFFFFu)) {
             break;
         }
         i += UTF8_STEP;
-        if (vector_mask(high) == 0u) {
+        if (vector_mask(most) == 0u) {
             break; /* plain ASCII again */
         }
     }

@@ -88,6 +88,15 @@ CF_INLINE vector vector_minus(vector a, vector b) {
     return _mm_sub_epi8(a, b);
 }
 
+/* The greater, and the lesser, of each two bytes. */
+CF_INLINE vector vector_max(vector a, vector b) {
+    return _mm_max_epu8(a, b);
+}
+
+CF_INLINE vector vector_min(vector a, vector b) {
+    return _mm_min_epu8(a, b);
+}
+
 CF_INLINE unsigned vector_sum(vector v) {
     const __m128i two = _mm_sad_epu8(v, _mm_setzero_si128());
 
@@ -142,6 +151,14 @@ CF_INLINE vector vector_below(vector v, unsigned b) {
 
 CF_INLINE vector vector_minus(vector a, vector b) {
     return wasm_i8x16_sub(a, b);
+}
+
+CF_INLINE vector vector_max(vector a, vector b) {
+    return wasm_u8x16_max(a, b);
+}
+
+CF_INLINE vector vector_min(vector a, vector b) {
+    return wasm_u8x16_min(a, b);
 }
 
 CF_INLINE unsigned vector_sum(vector v) {
@@ -210,6 +227,14 @@ CF_INLINE vector vector_below(vector v, unsigned b) {
 
 CF_INLINE vector vector_minus(vector a, vector b) {
     return vsubq_u8(a, b);
+}
+
+CF_INLINE vector vector_max(vector a, vector b) {
+    return vmaxq_u8(a, b);
+}
+
+CF_INLINE vector vector_min(vector a, vector b) {
+    return vminq_u8(a, b);
 }
 
 CF_INLINE unsigned vector_sum(vector v) {

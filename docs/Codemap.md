@@ -5000,10 +5000,12 @@
 `lib/text/src/plain.c`
 - plain_bytes 16-19
 - plain_stops 23-26
-- cf_text_plain 29-68
-- cf_text_plain_ascii 70-112
-- markup_stops 116-121
-- cfi_text_markup 124-167
+- plain_first 34-42
+- plain_long 47-87
+- cf_text_plain 90-118
+- cf_text_plain_ascii 120-162
+- markup_stops 166-171
+- cfi_text_markup 174-217
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -5068,10 +5070,10 @@
 - utf8_ascii 63-86
 - utf8_length 90-118
 - utf8_blocks 154-181
-- utf8_wrong 194-209
-- utf8_steps 214-245
-- cf_text_utf8_valid 248-277
-- cf_text_utf8_encode 279-300
+- utf8_wrong 194-206
+- utf8_steps 211-244
+- cf_text_utf8_valid 247-276
+- cf_text_utf8_encode 278-299
 `lib/text/src/vector_internal.h`
 - typedef vector 38
 - vector_load 40-44
@@ -5085,37 +5087,43 @@
 - vector_less 77-79
 - vector_below 82-84
 - vector_minus 87-89
-- vector_sum 91-95
-- typedef vector 101
-- vector_load 103-105
-- vector_all 107-109
-- vector_or 111-113
-- vector_and 115-117
-- vector_mask 119-121
-- vector_is 123-125
-- vector_upto 127-129
-- vector_xor 131-133
-- vector_less 135-137
-- vector_below 139-141
-- vector_minus 143-145
-- vector_sum 147-155
-- typedef vector 161
-- vector_load 163-165
-- vector_all 167-169
-- vector_or 171-173
-- vector_and 175-177
-- vector_mask 181-189
-- vector_is 191-193
-- vector_upto 195-197
-- vector_xor 199-201
-- vector_less 203-205
-- vector_below 207-209
-- vector_minus 211-213
-- vector_sum 215-217
-- vector_first 223-225
-- vector_last 227-229
-- vector_first 233-238
-- vector_last 240-245
+- vector_max 92-94
+- vector_min 96-98
+- vector_sum 100-104
+- typedef vector 110
+- vector_load 112-114
+- vector_all 116-118
+- vector_or 120-122
+- vector_and 124-126
+- vector_mask 128-130
+- vector_is 132-134
+- vector_upto 136-138
+- vector_xor 140-142
+- vector_less 144-146
+- vector_below 148-150
+- vector_minus 152-154
+- vector_max 156-158
+- vector_min 160-162
+- vector_sum 164-172
+- typedef vector 178
+- vector_load 180-182
+- vector_all 184-186
+- vector_or 188-190
+- vector_and 192-194
+- vector_mask 198-206
+- vector_is 208-210
+- vector_upto 212-214
+- vector_xor 216-218
+- vector_less 220-222
+- vector_below 224-226
+- vector_minus 228-230
+- vector_max 232-234
+- vector_min 236-238
+- vector_sum 240-242
+- vector_first 248-250
+- vector_last 252-254
+- vector_first 258-263
+- vector_last 265-270
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35
