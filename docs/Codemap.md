@@ -3654,9 +3654,11 @@
 - ini_names_seen 326-334
 - ini_line_ends 338-342
 - ini_name_refused 346-351
-- ini_document 354-612
-- ini_decode 614-620
-- ini_decode_stream 624-639
+- ini_trim 355-369
+- ini_blanks 372-385
+- ini_document 388-644
+- ini_decode 646-652
+- ini_decode_stream 656-671
 `lib/serialize/src/ini_edit.c`
 - struct ie_line 31-39
 - struct ie_walk 41-49
@@ -3987,15 +3989,15 @@
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
-- struct prop_scan 48-52
-- prop_fail 54-57
-- prop_eol 60-62
-- prop_next_line 65-68
-- prop_element 84-156
-- prop_line_ends 161-185
-- prop_document 188-271
-- prop_decode 273-280
-- prop_decode_stream 284-300
+- struct prop_scan 48-53
+- prop_fail 55-58
+- prop_eol 61-73
+- prop_next_line 76-79
+- prop_element 98-182
+- prop_line_ends 187-211
+- prop_document 214-308
+- prop_decode 310-317
+- prop_decode_stream 321-337
 `lib/serialize/src/properties_edit.c`
 - struct pe_line 26-34
 - pe_blank 36-38
@@ -4914,19 +4916,20 @@
 - yp_flow_node 1694-1721
 - yp_block_key 1724-1746
 - yp_tabbed 1749-1757
-- yp_block_map 1760-1838
-- yp_words 1844-1885
-- yp_block_seq 1888-1919
-- yp_same_seq 1924-1927
-- yp_none_here 1931-1934
-- yp_tab_before 1937-1946
-- yp_block_node 1948-2048
-- yp_directive 2055-2132
-- yp_init 2134-2140
-- yp_documents 2143-2223
-- cf_yaml_parse 2225-2239
-- cfi_yaml_parse_window 2241-2263
-- typedef cf_yamlparse_empty 2268
+- yp_pairs 1763-1816
+- yp_block_map 1819-1909
+- yp_words 1915-1956
+- yp_block_seq 1959-1990
+- yp_same_seq 1995-1998
+- yp_none_here 2002-2005
+- yp_tab_before 2008-2017
+- yp_block_node 2019-2119
+- yp_directive 2126-2203
+- yp_init 2205-2211
+- yp_documents 2214-2294
+- cf_yaml_parse 2296-2310
+- cfi_yaml_parse_window 2312-2334
+- typedef cf_yamlparse_empty 2339
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29
