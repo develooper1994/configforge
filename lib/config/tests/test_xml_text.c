@@ -340,13 +340,15 @@ static void test_encodings(void) {
 
 /* Every beginning of a document is refused, and none is read past its end. */
 static void cut(const char* doc, size_t len) {
-    size_t n;
+    cf_error whole = CF_ERROR_INIT;
+    size_t   n;
 
-    for (n = 0; n <= len; ++n) {
+    check(decode(doc, len, CF_TRUE, &whole), whole.message);
+    cf_error_clear(&whole);
+    for (n = 0; n < len; ++n) {
         cf_error err = CF_ERROR_INIT;
 
-        check(decode(doc, n, (n & 1u) != 0u ? CF_TRUE : CF_FALSE, &err) ==
-                  ((n == len) ? CF_TRUE : CF_FALSE),
+        check(!decode(doc, n, (n & 1u) != 0u ? CF_TRUE : CF_FALSE, &err),
               "a document that is cut is refused");
         check(err.reason == CF_REASON_TRUNCATED || err.reason == CF_REASON_EMPTY ||
                   err.reason == CF_REASON_ENCODING,

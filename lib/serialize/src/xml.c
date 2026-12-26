@@ -831,7 +831,7 @@ static cf_bool xml_text_add(xml_scan* s, const char* p, size_t n) {
         }
         l->is |= (unsigned)XML_IS_TEXT;
     }
-    if ((l->is & (unsigned)XML_IS_BEGUN) != 0u) {
+    if ((l->is & (unsigned)XML_IS_KIDS) != 0u) {
         return CF_TRUE; /* refused where the element ends */
     }
     if (s->ntext == 0u) {
@@ -998,7 +998,7 @@ static cf_bool xml_ref_fail(xml_scan* s) {
 /* A character of the text that the document does not have as it is. */
 static cf_bool xml_text_char(xml_scan* s, const char* out, size_t n) {
     /* What a slice of the document cannot be is gathered from the start. */
-    if (((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) && (s->ntext == 0u) &&
+    if (((s->level[s->depth].is & (unsigned)XML_IS_KIDS) == 0u) && (s->ntext == 0u) &&
         !xml_space(out[0])) {
         if (!cfi_cur_put(&s->c, &s->room, &s->ntext, out, n)) {
             return CF_FALSE;
@@ -1021,7 +1021,7 @@ static cf_bool xml_references(xml_scan* s) {
         const char* p;
         size_t      n = 0u;
         /* A table's ntext is of a child of it, whose value may wait. */
-        const int here = ((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) &&
+        const int here = ((s->level[s->depth].is & (unsigned)XML_IS_KIDS) == 0u) &&
                          (s->gathered != CF_FALSE) && (s->ntext != 0u) &&
                          ((s->room.cap - s->ntext) > sizeof spare);
 
@@ -1458,21 +1458,53 @@ static cf_bool xml_prefixes(xml_scan* s, const cfi_spot* tag) {
  * The end of an element
  * ================================================================== */
 
+/* The blanks at the ends of an element's text are none of its value. */
+static void xml_trim(xml_scan* s) {
+    while ((s->ntext > 0u) && xml_space(s->text[0])) {
+        ++s->text;
+        --s->ntext;
+    }
+    while ((s->ntext > 0u) && xml_space(s->text[s->ntext - 1u])) {
+        --s->ntext;
+    }
+}
+
+/* The text of an element that has attributes and no child: the key "#text" of its
+   table, after them. No element or attribute has that name. */
+static cf_bool xml_hash_text(xml_scan* s) {
+    const cf_doc_sink* out = s->c.out;
+    const xml_level*   l   = &s->level[s->depth];
+    cf_value           v;
+    cf_loc             loc;
+
+    xml_trim(s);
+    loc.file = s->c.file;
+    loc.line = s->at.line;
+    loc.col  = s->at.col;
+    cf_value_text(&v, s->text, s->ntext);
+    return (out->scalar(out->ctx, "#text", 5u, &v, CF_TRUE, &loc) != CF_FALSE)
+               ? CF_TRUE
+               : xml_fail_name(s, &s->at, CF_REASON_KEY,
+                               "not a valid key: #text, the text of an element with "
+                               "attributes",
+                               l->at, (size_t)l->n);
+}
+
 /* The element that is open last ends, the cursor after its tag. */
 static cf_bool xml_close(xml_scan* s, const cfi_spot* w) {
     xml_level* const l = &s->level[s->depth];
 
     if ((l->is & (unsigned)XML_IS_BEGUN) != 0u) {
         if ((l->is & (unsigned)XML_IS_TEXT) != 0u) {
-            return ((l->is & (unsigned)XML_IS_KIDS) != 0u)
-                       ? xml_fail_name(s, w, CF_REASON_STRUCTURE,
-                                       "text beside child elements: an element holds a "
-                                       "value or settings, not both",
-                                       l->at, (size_t)l->n)
-                       : xml_fail_name(s, w, CF_REASON_SYNTAX,
-                                       "text in an element with attributes: an element "
-                                       "holds a value or settings, not both",
-                                       l->at, (size_t)l->n);
+            if ((l->is & (unsigned)XML_IS_KIDS) != 0u) {
+                return xml_fail_name(s, w, CF_REASON_STRUCTURE,
+                                     "text beside child elements: an element holds a "
+                                     "value or settings, not both",
+                                     l->at, (size_t)l->n);
+            }
+            if (!xml_hash_text(s)) {
+                return CF_FALSE;
+            }
         }
         if (!xml_settle(s, l, CF_FALSE) || !xml_run_over(s, l)) {
             return CF_FALSE;
@@ -1490,13 +1522,7 @@ static cf_bool xml_close(xml_scan* s, const cfi_spot* w) {
             return xml_refused(s, w, l->at, (size_t)l->n);
         }
     } else {
-        while ((s->ntext > 0u) && xml_space(s->text[0])) {
-            ++s->text;
-            --s->ntext;
-        }
-        while ((s->ntext > 0u) && xml_space(s->text[s->ntext - 1u])) {
-            --s->ntext;
-        }
+        xml_trim(s);
         if (l->n >= (cf_u32)CF_KEY_MAX) {
             return xml_fail_name(s, &s->at, CF_REASON_TOO_LONG, "the key is too long",
                                  l->at, (size_t)l->n);
