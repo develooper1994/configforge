@@ -3,8 +3,8 @@
  * refuses, and that the reader gives back what it wrote.
  *
  * Most cases are a JSON document given to the XML encoder event by event, in
- * the document's order. "#text" and a name with a prefix are checked by their
- * bytes only: the reader takes them with the rest of D-308.
+ * the document's order. The reader gives "#text" after the attributes, where the
+ * writer takes it first, so what is read back of it is given apart.
  */
 
 #include <configforge/configforge.h>
@@ -240,32 +240,49 @@ static void test_bytes(void) {
            "<config>\n  <a>$${x}$$</a>\n</config>\n", CF_FALSE, "references escaped");
 }
 
+/* `json` is written as exactly `want`, and read back as the document `read`. */
+static void writes_read(const char* json, unsigned flags, const char* want,
+                        const char* read, const char* what) {
+    static char buf[OUT_MAX];
+
+    writes(json, flags, want, CF_FALSE, what);
+    if (encode(json, flags, buf, sizeof buf, NULL)) {
+        round_trip(read, buf, what);
+    }
+}
+
 /* "#text", the first of its table: the other values are attributes. */
 static void test_text(void) {
-    writes("{\"conn\":{\"#text\":\"host\",\"driver\":\"pg\"},\"z\":\"1\"}", 0u,
-           "<config>\n"
-           "  <conn driver=\"pg\">host</conn>\n"
-           "  <z>1</z>\n"
-           "</config>\n",
-           CF_FALSE, "text beside an attribute");
-    writes("{\"c\":{\"#text\":\"a<b&c>\\r\\n d\",\"q\":\"<&>\\\"'\\r\\n\\t\","
-           "\"e\":\"\",\"s\":\" x \",\"n\":null,\"i\":7,\"xml:lang\":\"en\"}}",
-           0u,
-           "<config>\n"
-           "  <c q=\"&lt;&amp;&gt;&quot;'&#13;&#10;&#9;\" e=\"\" s=\" x \" n=\"null\""
-           " i=\"7\" xml:lang=\"en\">a&lt;b&amp;c&gt;&#13;\n d</c>\n"
-           "</config>\n",
-           CF_FALSE, "attributes in their order, escaped");
-    writes("{\"p\":[{\"#text\":\"a\",\"w\":\"1\"},{\"#text\":\"b\",\"w\":\"2\"}]}",
-           CF_ENCODE_COMPACT, "<config><p w=\"1\">a</p><p w=\"2\">b</p></config>",
-           CF_FALSE, "in an array, compact");
-    writes("{\"#text\":\"t\",\"a\":\"1\"}", 0u, "<config a=\"1\">t</config>\n",
-           CF_FALSE, "at the root");
-    writes("{\"c\":{\"#text\":\"${t}\",\"d\":\"${a}\"}}", CF_ENCODE_ESCAPE_REFS,
-           "<config>\n  <c d=\"$${a}\">$${t}</c>\n</config>\n", CF_FALSE,
-           "references escaped in an attribute and beside it");
+    writes_read("{\"conn\":{\"#text\":\"host\",\"driver\":\"pg\"},\"z\":\"1\"}", 0u,
+                "<config>\n"
+                "  <conn driver=\"pg\">host</conn>\n"
+                "  <z>1</z>\n"
+                "</config>\n",
+                "{\"conn\":{\"driver\":\"pg\",\"#text\":\"host\"},\"z\":\"1\"}",
+                "text beside an attribute");
+    writes_read(
+        "{\"c\":{\"#text\":\"a<b&c>\\r\\n d\",\"q\":\"<&>\\\"'\\r\\n\\t\","
+        "\"e\":\"\",\"s\":\" x \",\"n\":null,\"i\":7,\"xml:lang\":\"en\"}}",
+        0u,
+        "<config>\n"
+        "  <c q=\"&lt;&amp;&gt;&quot;'&#13;&#10;&#9;\" e=\"\" s=\" x \" n=\"null\""
+        " i=\"7\" xml:lang=\"en\">a&lt;b&amp;c&gt;&#13;\n d</c>\n"
+        "</config>\n",
+        "{\"c\":{\"q\":\"<&>\\\"'\\r\\n\\t\",\"e\":\"\",\"s\":\" x \","
+        "\"n\":\"null\",\"i\":\"7\",\"xml:lang\":\"en\",\"#text\":\"a<b&c>\\r\\n d\"}}",
+        "attributes in their order, escaped");
+    writes_read("{\"p\":[{\"#text\":\"a\",\"w\":\"1\"},{\"#text\":\"b\",\"w\":\"2\"}]}",
+                CF_ENCODE_COMPACT, "<config><p w=\"1\">a</p><p w=\"2\">b</p></config>",
+                "{\"p\":[{\"w\":\"1\",\"#text\":\"a\"},{\"w\":\"2\",\"#text\":\"b\"}]}",
+                "in an array, compact");
+    writes_read("{\"#text\":\"t\",\"a\":\"1\"}", 0u, "<config a=\"1\">t</config>\n",
+                "{\"a\":\"1\",\"#text\":\"t\"}", "at the root");
+    writes_read("{\"c\":{\"#text\":\"${t}\",\"d\":\"${a}\"}}", CF_ENCODE_ESCAPE_REFS,
+                "<config>\n  <c d=\"$${a}\">$${t}</c>\n</config>\n",
+                "{\"c\":{\"d\":\"$${a}\",\"#text\":\"$${t}\"}}",
+                "references escaped in an attribute and beside it");
     writes("{\"xml:space\":\"x\"}", 0u,
-           "<config>\n  <xml:space>x</xml:space>\n</config>\n", CF_FALSE,
+           "<config>\n  <xml:space>x</xml:space>\n</config>\n", CF_TRUE,
            "xml needs no declaration");
 }
 

@@ -131,10 +131,14 @@ static void test_refuses(void) {
             "a list whose elements are apart is refused");
     refused("<c><s>text<x>1</x></s></c>", "text beside child elements",
             "mixed content is refused");
-    refused("<c><s unit=\"ms\">5</s></c>", "text in an element with attributes",
-            "an attribute beside text is refused");
-    refused("<c xmlns:p=\"u\"><p:x>1</p:x></c>", "namespaces are not",
-            "a namespaced element is refused");
+    refused("<c><s unit=\"ms\">5</s></c>", "not a valid key: #text",
+            "text beside an attribute is the key #text, which a configuration has not");
+    refused("<c xmlns:p=\"u\"><p:x>1</p:x></c>", "not a valid key",
+            "a name with a prefix is no key of a configuration");
+    refused("<c><p:x>1</p:x></c>", "a prefix that no element here declares",
+            "a prefix that none declares");
+    refused("<!DOCTYPE d><c/>", "DOCTYPE's",
+            "a DOCTYPE of another name than the root's");
     refused("<c>just text</c>", "the root element holds settings",
             "a root with only text is refused");
     refused("<c><a>1</a>", "cf_xml.xml:1:", "a syntax error names the place");
@@ -175,6 +179,15 @@ static void test_declared_version(void) {
         check(c != NULL, "a version of 1. and digits is read");
         cf_config_free(c);
     }
+}
+
+/* A DOCTYPE that only names its DTD is passed over; nothing is opened. */
+static void test_doctype(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("<!DOCTYPE c SYSTEM \"no/such.dtd\"><c><a>1</a></c>", &err);
+    check(c != NULL && cf_get_int(c, "a", 0) == 1, "read without the DTD");
+    cf_config_free(c);
+    cf_error_clear(&err);
 }
 
 static void test_empty_root(void) {
@@ -317,6 +330,7 @@ int main(void) {
     test_same_as_json();
     test_refuses();
     test_declared_version();
+    test_doctype();
     test_empty_root();
     test_typed_by_contract();
     test_names_by_level();
