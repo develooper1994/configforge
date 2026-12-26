@@ -171,4 +171,14 @@ if(CSV)
     message(FATAL_ERROR "a csv's list has the file's name\n${sq_out}")
   endif()
 endif()
+
+# --copy (Q-5, D-318): the rows as COPY has them, for psql.
+foreach(shape nodes records)
+  sq(0 - ${DATA}/sql-${shape}.json --to sql --shape ${shape} --dialect postgres
+     --copy --out ${WORK}/copy.sql)
+  same(${WORK}/copy.sql ${DATA}/sql-${shape}.copy.sql)
+endforeach()
+sq(2 "--copy is for --dialect postgres" ${doc} --to sql --copy)
+sq(2 "are for --to sql" ${doc} --to json --copy)
+
 file(REMOVE_RECURSE ${WORK})

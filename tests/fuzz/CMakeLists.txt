@@ -361,6 +361,41 @@ if(CF_WITH_SQLITE AND CF_WITH_JSON)
   set_tests_properties(fuzz.script PROPERTIES LABELS fuzz TIMEOUT ${limit})
 endif()
 
+# Q-5: documents to SQL and back, and SQL to documents and back.
+if(CF_WITH_SQLITE
+   AND CF_WITH_JSON
+   AND CF_WITH_REAL)
+  set(q "${CMAKE_SOURCE_DIR}/tools/query")
+  set(c "${CMAKE_SOURCE_DIR}/tools/codec")
+  foreach(shape nodes records)
+    file(READ "${CMAKE_SOURCE_DIR}/tests/codec/data/sql-${shape}.json" text)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fuzz_sql_both_${shape}" "0${text}")
+  endforeach()
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fuzz_sql_both_script"
+       "4CREATE TABLE a(b INTEGER PRIMARY KEY, c, d BOOLEAN);\n"
+       "INSERT INTO a VALUES(1, 'x', 0), (2, NULL, 1), (3, 1.5, 1);\n")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fuzz_sql_both_made"
+       "8The bytes that choose the rows, the columns and the values of each.")
+  add_executable(
+    fuzz_sql_both
+    sql_both.c ${q}/script.c ${q}/whole.c ${q}/source.c ${q}/documents.c
+    ${q}/lite.c ${q}/node_view.c ${c}/convert_core.c ${c}/sql_out.c
+    ${c}/sql_records.c ${CMAKE_SOURCE_DIR}/tools/node_path.c)
+  target_compile_definitions(fuzz_sql_both PRIVATE CF_INTERNAL_API=1)
+  target_include_directories(fuzz_sql_both PRIVATE ${q} ${c}
+                                                   ${CF_SQLITE_INCLUDE_DIR})
+  target_link_libraries(fuzz_sql_both PRIVATE configforge ${CF_SQLITE_LIBRARY})
+  configforge_apply_analysis(fuzz_sql_both)
+  cf_fuzz_engine(fuzz_sql_both)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_sql_both")
+  set(seeds fuzz_sql_both_nodes,fuzz_sql_both_records,fuzz_sql_both_script,fuzz_sql_both_made)
+  add_test(NAME fuzz.sql_both
+           COMMAND fuzz_sql_both corpus_sql_both -max_total_time=${CF_FUZZ_SECONDS}
+                   -max_len=8192 -seed_inputs=${seeds} -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.sql_both PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
 # Y-16, Y-17: any bytes to a built-in unpacking method. The seeds are files:
 # a document, one with every optional part, two in a row and one of zeros.
 set(unpack_methods "")

@@ -47,7 +47,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **id**: P-20
 * **goal**: the cells of `bench/compare` where a rival is ahead are taken in the order of how far it is ahead, and each gain goes into a part that all the readers use.
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
-* **needs**: Q-5
+* **needs**: nothing
 * **size**: large
 * **version**: 2.12.0
 * **status**: open
@@ -66,7 +66,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **accept**: ACCEPT; for each cell still behind, the notes say by how much, what was tried and what the counters show.
 * **stop if**: a gain needs a decision of the design changed.
 * **docs**: `docs/Performance.md`; `CHANGELOG.md` "Changed"; the decision of each reader.
-* **notes**: CSV, measured 2026-12-26 on a busy machine with one thread, MiB/s, our events and our tree beside Polars 2.2.0, which makes columns of text (so neither is the same work): records 561 and 61 to 489, quotes in every field 262 and 84 to 304, long texts 1277 and 422 to 1149, 20 columns of small numbers 300 and 27 to 221. Two weak cells: quoted fields, and the tree of a list of many small tables, which every format shares. csv-parser, libcsv, rapidcsv and 1000 columns are not measured yet.
+* **notes**: CSV, measured 2026-12-26 on a busy machine with one thread, MiB/s, our events and our tree beside Polars 2.2.0, which makes columns of text (so neither is the same work): records 561 and 61 to 489, quotes in every field 262 and 84 to 304, long texts 1277 and 422 to 1149, 20 columns of small numbers 300 and 27 to 221. Two weak cells: quoted fields, and the tree of a list of many small tables, which every format shares. csv-parser, libcsv, rapidcsv and 1000 columns are not measured yet. SQL both ways, measured the same day (docs/Performance.md, "Documents and SQL"): `sqlite3 -json` is 3 times as fast as `query --document` and DuckDB loads 1.8 times as fast as `convert` with `sqlite3`. callgrind: the node of 176 bytes is set to zero by the arena and again by `cv_new`; `cf_sink_json_string` goes a byte at a time (15%), `cf_sink_puts` with a `strlen` for each mark (12%), a lock of SQLite for each column (4%; `SQLITE_OPEN_NOMUTEX`), and a real is written with the tests of `sq_real`. The writer of strings is shared by every program that writes JSON: it comes first.
 
 ---
 

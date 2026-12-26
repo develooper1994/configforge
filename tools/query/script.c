@@ -170,7 +170,7 @@ static int w_order(w_db* w, w_rel* r, char* err, size_t cap) {
         if (n != 0u) {
             order[n++] = ',';
         }
-        strcpy(order + n, r->col[col].sql);
+        memcpy(order + n, r->col[col].sql, strlen(r->col[col].sql) + 1u);
         n += strlen(r->col[col].sql);
         r->order = order;
     }
@@ -220,6 +220,25 @@ static int w_links(w_db* w, w_rel* r, char* err, size_t cap) {
     }
     if (rc == 0 && step != SQLITE_DONE && step != SQLITE_ROW) {
         rc = w_said(w, err, cap);
+    }
+    (void)sqlite3_finalize(st);
+    return rc;
+}
+
+static int w_left_out(w_db* w, char* err, size_t cap) {
+    sqlite3_stmt* st = NULL;
+    int           rc = w_prepare(w, &st,
+                                 "SELECT total(type = 'view'), total(type = 'trigger') "
+                                 "FROM sqlite_master",
+                                 NULL, err, cap);
+
+    if (rc == 0 && sqlite3_step(st) == SQLITE_ROW) {
+        w->views    = (size_t)sqlite3_column_int64(st, 0);
+        w->triggers = (size_t)sqlite3_column_int64(st, 1);
+    } else if (rc == 0) {
+        rc = w_said(w, err, cap);
+    } else {
+        /* said */
     }
     (void)sqlite3_finalize(st);
     return rc;
@@ -605,7 +624,8 @@ int w_open(w_db* w, w_kind kind, const char* rest, const q_entries* list, char* 
     if (sqlite3_exec(w->db, "BEGIN", NULL, NULL, NULL) != SQLITE_OK) {
         return w_said(w, err, cap);
     }
-    return w_catalog(w, err, cap);
+    rc = w_catalog(w, err, cap);
+    return (rc == 0) ? w_left_out(w, err, cap) : rc;
 }
 
 void w_close(w_db* w) {

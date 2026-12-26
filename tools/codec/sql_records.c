@@ -1042,7 +1042,7 @@ static void sr_scalar(sq_out* o, const cv_node* n) {
     char text[CF_VALUE_TEXT_MAX + 1];
 
     if (n == NULL || n->value.type == CF_TYPE_NULL) {
-        sq_puts(o, "NULL");
+        sq_null(o);
     } else if (n->value.type == CF_TYPE_TEXT) {
         sq_text(o, n->value.u.t.p, n->value.u.t.n);
     } else if (n->value.type == CF_TYPE_BOOL) {
@@ -1050,10 +1050,11 @@ static void sr_scalar(sq_out* o, const cv_node* n) {
                                              : (n->value.u.b ? "TRUE" : "FALSE"));
 #if CF_WITH_REAL
     } else if (n->value.type == CF_TYPE_REAL) {
-        const double  r     = n->value.u.r;
-        const cf_bool words = (o->dialect == SQ_POSTGRES && (r == 0.0 || r - r != 0.0))
-                                  ? CF_TRUE
-                                  : CF_FALSE;
+        const double  r = n->value.u.r;
+        const cf_bool words =
+            (o->dialect == SQ_POSTGRES && !o->data && (r == 0.0 || r - r != 0.0))
+                ? CF_TRUE
+                : CF_FALSE;
 
         /* An infinity is a word there, and a bare -0.0 has no sign. */
         sq_puts(o, words ? "'" : "");
@@ -1095,10 +1096,10 @@ static cf_bool sr_write(sr_ctx* c, sq_out* o, sr_table* t) {
     for (i = 0; i < t->n && !o->failed; ++i) {
         const sr_row* row = &t->rows[i];
 
-        sq_row(o, t->name, t->nlen);
+        sq_data_row(o, t->name, t->nlen);
         if (t->key == NULL) {
             sr_number(o, i + 1u);
-            sq_puts(o, ",");
+            sq_comma(o);
         }
         if (t->parent != NULL) {
             const cv_node* key = t->parent->rows[row->parent].key;
@@ -1108,11 +1109,11 @@ static cf_bool sr_write(sr_ctx* c, sq_out* o, sr_table* t) {
             } else {
                 sr_number(o, row->parent + 1u);
             }
-            sq_puts(o, ",");
+            sq_comma(o);
         }
         sr_number(o, row->node->pos);
         if (t->scalars) {
-            sq_puts(o, ",");
+            sq_comma(o);
             sr_scalar(o, row->node);
         } else {
             for (j = 0; j < t->ncolumns; ++j) {
@@ -1120,11 +1121,11 @@ static cf_bool sr_write(sr_ctx* c, sq_out* o, sr_table* t) {
             }
             sr_cells(c, &t->outline, row->node, cells);
             for (j = 0; j < t->ncolumns; ++j) {
-                sq_puts(o, ",");
+                sq_comma(o);
                 sr_scalar(o, cells[j]);
             }
         }
-        sq_puts(o, ")");
+        sq_data_end(o);
     }
     sq_rows_end(o);
     free((void*)cells);

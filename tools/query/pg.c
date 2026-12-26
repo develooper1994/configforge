@@ -868,6 +868,13 @@ static const char pg_keys_from[] =
 static const char pg_keys_of[] =
     "WHERE n.nspname::text = $1 AND con.contype IN ('p', 'f') ORDER BY con.oid, k.ord";
 
+static const char pg_left_out[] =
+    "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n "
+    "ON n.oid = c.relnamespace WHERE n.nspname::text = $1 AND "
+    "c.relkind IN ('v', 'm')), (SELECT count(*) FROM pg_trigger t JOIN pg_class c "
+    "ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
+    "WHERE n.nspname::text = $1 AND NOT t.tgisinternal)";
+
 /* `sql` run with the schema for $1, or with nothing: its rows in *out. */
 static int pg_ask(pg_state* s, const char* sql, const char* space, PGresult** out,
                   char* err, size_t cap) {
@@ -933,8 +940,11 @@ static int pg_table(w_db* w, pg_state* s, q_entry* e, size_t at, w_rel* r, q_bud
     }
     for (i = 0; i < s->count; ++i) {
         (void)cf_fmt(name, sizeof name, "c%zu", i);
-        own[i]            = s->column[i];
-        own[i].name       = w_kept(w->ar, name, strlen(name));
+        own[i]      = s->column[i];
+        own[i].name = w_kept(w->ar, name, strlen(name));
+        if (strcmp(own[i].type, "REAL") == 0) {
+            own[i].type = ""; /* one of REAL keeps -0.0 as 0 */
+        }
         r->col[i].name    = w_kept(w->ar, s->column[i].name, strlen(s->column[i].name));
         r->col[i].sql     = w_quoted(w->ar, name);
         r->col[i].boolean = (s->column[i].push == Q_PUSH_BOOL) ? CF_TRUE : CF_FALSE;
@@ -1031,6 +1041,7 @@ static int pg_schema(w_db* w, pg_state* s, q_entry* e, q_budget* b, char* err,
     PGresult* begun = NULL;
     PGresult* names = NULL;
     PGresult* keys  = NULL;
+    PGresult* left  = NULL;
     char      sql[sizeof pg_keys + sizeof pg_keys_from + sizeof pg_keys_of];
     size_t    i, n = 0;
     int rc = pg_ask(s, "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY", NULL, &begun,
@@ -1065,6 +1076,14 @@ static int pg_schema(w_db* w, pg_state* s, q_entry* e, q_budget* b, char* err,
     if (rc == 0) {
         rc = pg_keyed(w, keys, err, cap);
     }
+    if (rc == 0) {
+        rc = pg_ask(s, pg_left_out, e->space, &left, err, cap);
+    }
+    if (rc == 0 && PQntuples(left) == 1) {
+        w->views    = (size_t)strtoul(PQgetvalue(left, 0, 0), NULL, 10);
+        w->triggers = (size_t)strtoul(PQgetvalue(left, 0, 1), NULL, 10);
+    }
+    PQclear(left);
     PQclear(names);
     PQclear(keys);
     return rc;

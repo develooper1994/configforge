@@ -50,6 +50,8 @@ typedef struct w_db {
     w_rel*          rel;
     size_t          n;
     int             late;
+    size_t          views; /* what a database has and a document does not */
+    size_t          triggers;
 } w_db;
 
 /* What a --source of --document is. */

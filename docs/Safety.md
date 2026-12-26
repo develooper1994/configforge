@@ -260,7 +260,8 @@ indexes, insert literal rows and open and close a transaction. The functions
 a file, load an extension, read what another table holds, or make a view, a
 trigger or a virtual table; each is exit 2 with its line. The script's bytes,
 the rows, SQLite's heap and the time are bounded, and the target
-`fuzz_script` gives it any bytes.
+`fuzz_script` gives it any bytes. `fuzz_sql_both` holds that a document made into
+a script and read back is the same document (D-318).
 
 ## Serving a report
 

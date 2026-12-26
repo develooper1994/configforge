@@ -151,7 +151,35 @@ static void sq_returns(sq_out* o, const char* p, size_t n) {
     sq_puts(o, "}',char(13))");
 }
 
+/* A value of COPY's text form, whose four bytes that mean something have a backslash.
+ */
+static void sq_copied(sq_out* o, const char* p, size_t n) {
+    size_t from = 0, i;
+
+    for (i = 0; i < n; ++i) {
+        const char  c    = p[i];
+        const char* with = (c == '\\')   ? "\\\\"
+                           : (c == '\t') ? "\\t"
+                           : (c == '\n') ? "\\n"
+                           : (c == '\r') ? "\\r"
+                                         : NULL;
+
+        if (with != NULL) {
+            sq_put(o, p + from, i - from);
+            sq_put(o, with, 2u);
+            from = i + 1u;
+        }
+    }
+    sq_put(o, p + from, n - from);
+}
+
 void sq_text(sq_out* o, const char* p, size_t n) {
+    if (o->data) {
+        if (n != 0u) {
+            sq_copied(o, p, n);
+        }
+        return;
+    }
     if (o->dialect == SQ_SQLITE && n != 0u && memchr(p, '\r', n) != NULL) {
         sq_returns(o, p, n);
         return;
@@ -200,7 +228,36 @@ void sq_row(sq_out* o, const char* table, size_t n) {
     ++o->rows;
 }
 
+void sq_data_row(sq_out* o, const char* table, size_t n) {
+    if (!o->copy) {
+        sq_row(o, table, n);
+        return;
+    }
+    if (!o->data) {
+        sq_puts(o, "COPY ");
+        sq_name(o, table, n);
+        sq_puts(o, " FROM stdin;\n");
+        o->data = CF_TRUE;
+    }
+}
+
+void sq_comma(sq_out* o) {
+    sq_puts(o, o->data ? "\t" : ",");
+}
+
+void sq_data_end(sq_out* o) {
+    sq_puts(o, o->data ? "\n" : ")");
+}
+
+void sq_null(sq_out* o) {
+    sq_puts(o, o->data ? "\\N" : "NULL");
+}
+
 void sq_rows_end(sq_out* o) {
+    if (o->data) {
+        sq_puts(o, "\\.\n");
+        o->data = CF_FALSE;
+    }
     if (o->rows != 0u) {
         sq_puts(o, ";\n");
     }
@@ -465,10 +522,10 @@ void sq_real(sq_out* o, double r) {
    else as text. A number with more digits than a double has is its digits. */
 static void sq_node_value(sq_out* o, const cv_node* n) {
     char        text[CF_VALUE_TEXT_MAX + 1];
-    const char* quote = (o->dialect == SQ_SQLITE) ? "" : "'";
+    const char* quote = (o->dialect == SQ_SQLITE || o->data) ? "" : "'";
 
     if (n->kind != CVN_VALUE || n->value.type == CF_TYPE_NULL) {
-        sq_puts(o, "NULL");
+        sq_null(o);
     } else if (n->digits != NULL) {
         sq_text(o, n->digits, n->ndigits);
     } else if (n->value.type == CF_TYPE_TEXT) {
@@ -590,15 +647,15 @@ int sq_nodes(sq_out* o, const cv_tree* t, const char* table, cf_error* err) {
         path.n = 0;
     }
     while (rc == 0 && n != NULL && !o->failed) {
-        sq_row(o, table, strlen(table));
+        sq_data_row(o, table, strlen(table));
         sq_put(o, num, cf_fmt(num, sizeof num, "%zu", seq++));
-        sq_puts(o, ",");
+        sq_comma(o);
         sq_text(o, path.p, path.n);
-        sq_puts(o, ",'");
-        sq_puts(o, sq_type(n));
-        sq_puts(o, "',");
+        sq_comma(o);
+        sq_text(o, sq_type(n), strlen(sq_type(n)));
+        sq_comma(o);
         sq_node_value(o, n);
-        sq_puts(o, ")");
+        sq_data_end(o);
         n = sq_next(n, &path, lens, &depth, &nomem);
     }
     if (rc == 0) {

@@ -221,10 +221,13 @@ q_run(whole 0 --document --source "postgres:good/company" --format json --nest
       emp.dept)
 string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
 set(WHOLE
-    "{\"dept\":[{\"id\":1,\"name\":\"a\",\"open\":false,\"emp\":[]},{\"id\":2,\"name\":\"b\",\"open\":true,\"emp\":[{\"id\":1,\"Dept\":-2.0},{\"id\":3,\"Dept\":1.5}]}],\"Emp\":[]}"
+    "{\"dept\":[{\"id\":1,\"name\":\"a\",\"open\":false,\"emp\":[{\"id\":2,\"Dept\":-0.0}]},{\"id\":2,\"name\":\"b\",\"open\":true,\"emp\":[{\"id\":1,\"Dept\":-2.0},{\"id\":3,\"Dept\":1.5}]}],\"Emp\":[]}"
 )
 if(NOT "${q_out}" STREQUAL "${WHOLE}")
   message(FATAL_ERROR "whole: the document is\n${q_out}\nnot\n${WHOLE}")
+endif()
+if(NOT "${q_err}" MATCHES "not in the document: 1 views, 0 triggers")
+  message(FATAL_ERROR "whole: the view is not said: ${q_err}")
 endif()
 q_refused(whole_type "amount.*numeric" --document --source
           "postgres:good/inventory" --format json)
@@ -237,8 +240,10 @@ foreach(shape records nodes)
             json
     OUTPUT_VARIABLE WHOLE
     RESULT_VARIABLE rc)
-  q_run(${schema} 0 --document --source "postgres:good/${schema}" --format json)
-  if(NOT rc EQUAL 0 OR NOT "${q_out}" STREQUAL "${WHOLE}")
-    message(FATAL_ERROR "${schema}: the document is\n${q_out}\nnot\n${WHOLE}")
-  endif()
+  foreach(from ${schema} copied_${schema})
+    q_run(${from} 0 --document --source "postgres:good/${from}" --format json)
+    if(NOT rc EQUAL 0 OR NOT "${q_out}" STREQUAL "${WHOLE}")
+      message(FATAL_ERROR "${from}: the document is\n${q_out}\nnot\n${WHOLE}")
+    endif()
+  endforeach()
 endforeach()

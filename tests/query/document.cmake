@@ -210,4 +210,11 @@ if(TOML)
   script(0 - "${two}INSERT INTO a VALUES (NULL);")
   run(${QUERY} 2 "a null, which toml cannot hold" ${from} --format toml)
 endif()
+# What a database has beside its tables is counted, and not in the document.
+file(WRITE ${WORK}/view.sql
+     "CREATE TABLE a(x); INSERT INTO a VALUES (1); CREATE VIEW v AS SELECT x FROM a;"
+     "CREATE TRIGGER g AFTER INSERT ON a BEGIN DELETE FROM a; END;")
+run(${MAKE_DB} 0 - view.sql view.db)
+run(${QUERY} 0 "not in the document: 1 views, 1 triggers" --document --source
+    sqlite:view.db --format json)
 file(REMOVE_RECURSE ${WORK})

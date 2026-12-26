@@ -331,7 +331,7 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape records|nodes] [--table <name>] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape records|nodes] [--table <name>] [--copy] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -590,6 +590,10 @@ list of tables, a column of two types (integers and reals too), a null where
 other records have no such member, an empty table, a list in a list, a number
 past 64 bits, two names that differ in case alone and a -0.0 (both in SQLite
 only). The order of a record's members is not kept.
+
+`--copy`, with `--dialect postgres`, writes the rows as `COPY ... FROM stdin` in
+place of `INSERT`, which the server reads several times as fast. `psql` reads
+such a script; most drivers do not.
 
 `--to sql --shape nodes` writes a script that makes one table of the
 document's nodes, and nothing of a document is lost in it (D-315):
@@ -1403,7 +1407,8 @@ the table then does without. A row whose key is NULL or names no row, a table
 nested twice, tables that are in each other, and a list whose name the rows
 have already are exit 2: no row is lost and none is there twice. A column
 declared `BOOLEAN` that holds nothing but 0, 1 and NULL is of booleans. Views
-are not written, and a virtual table is refused. What the format cannot hold
+and triggers are not data: a line on standard error counts those there are. A
+virtual table is refused. What the format cannot hold
 is exit 2, as for a statement: a NULL in TOML, a BLOB anywhere, text that is
 not UTF-8.
 

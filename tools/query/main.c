@@ -1140,6 +1140,10 @@ static int whole(const q_entries* list, const q_options* opt, char* err, size_t 
     if (rc == 0) {
         rc = whole_write(&t, opt->codec, err, cap);
     }
+    if (rc == 0 && (w.views != 0u || w.triggers != 0u)) {
+        fprintf(stderr, "query: not in the document: %lu views, %lu triggers\n",
+                (unsigned long)w.views, (unsigned long)w.triggers);
+    }
     cf_arena_free(w.ar);
     return rc;
 }

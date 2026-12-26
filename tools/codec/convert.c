@@ -37,6 +37,7 @@ typedef struct cv_args {
     const char*  shape;
     const char*  table;
     sq_records   records; /* --key and --ref */
+    cf_bool      copy;    /* COPY for INSERT, for psql */
     em_set       em;      /* with none of its options nothing of embed.c runs */
     codec_schema by;
     cf_bool      strict;
@@ -93,6 +94,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
                 return CF_FALSE;
             }
             ++i;
+        } else if (strcmp(argv[i], "--copy") == 0 && !same) {
+            a->copy = CF_TRUE;
         } else if (strcmp(argv[i], "--strict") == 0) {
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
@@ -333,6 +336,9 @@ static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
     if (cv_by_nodes(a) && (a->records.nkeys != 0u || a->records.nrefs != 0u)) {
         why = "--key and --ref are for --shape records";
     }
+    if (a->copy && *dialect != SQ_POSTGRES) {
+        why = "--copy is for --dialect postgres, whose psql reads it";
+    }
     if (a->compact) {
         why = "sql has no compact form";
     }
@@ -392,6 +398,7 @@ static int cv_sql_write(const cv_args* a, cv_tree* t, cf_arena* ar, const char* 
     if (sq_open(&o, stage, dialect)) {
         sq_records how = a->records;
 
+        o.copy = a->copy;
         sq_kept(t);
         how.table = table;
         rc        = cv_by_nodes(a) ? sq_nodes(&o, t, table, &err)
@@ -522,7 +529,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
                 "[--strict] [--compact] [--compress gzip|zstd] [--rows <key>] " EM_USAGE
                 "\n                [--dialect sqlite|postgres] [--shape records|nodes] "
-                "[--table <name>]\n                [--key <table>=<column>]... "
+                "[--table <name>] [--copy]\n                [--key "
+                "<table>=<column>]... "
                 "[--ref <table>.<column>=<table>.<column>]..."
                 " " SCHEMA_USAGE "\n");
         }
@@ -534,10 +542,9 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         return rc;
     }
     if (a.dialect != NULL || a.shape != NULL || a.table != NULL ||
-        a.records.nkeys != 0u || a.records.nrefs != 0u) {
-        fprintf(stderr, "codec convert: --dialect, --shape, --table, --key "
-                        "and --ref are for --to "
-                        "sql\n");
+        a.records.nkeys != 0u || a.records.nrefs != 0u || a.copy) {
+        fprintf(stderr, "codec convert: --dialect, --shape, --table, --key, "
+                        "--ref and --copy are for --to sql\n");
         cf_arena_free(ar);
         return 2;
     }

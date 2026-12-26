@@ -24,6 +24,8 @@ typedef struct sq_out {
     cf_bool    failed;
     sq_dialect dialect;
     unsigned   rows; /* of the INSERT that is open */
+    cf_bool    copy; /* data by COPY ... FROM stdin (D-318), for PostgreSQL */
+    cf_bool    data; /* the rows of such a COPY are open */
 } sq_out;
 
 /* CF_FALSE when there is no memory. */
@@ -48,6 +50,13 @@ void sq_commit(sq_out* o);
    the end of the rows, which another table's or another statement needs. */
 void sq_row(sq_out* o, const char* table, size_t n);
 void sq_rows_end(sq_out* o);
+
+/* The same for a row of the document, by a COPY when `copy` is set: the values, each
+   after the first behind a sq_comma, are what sq_null, sq_text and sq_real write. */
+void sq_data_row(sq_out* o, const char* table, size_t n);
+void sq_comma(sq_out* o);
+void sq_data_end(sq_out* o);
+void sq_null(sq_out* o);
 
 /* Whether a table can be called so: 0, or 1 with `err` set. */
 int sq_table_ok(const char* p, size_t n, sq_dialect dialect, cf_error* err);

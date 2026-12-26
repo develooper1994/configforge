@@ -1136,9 +1136,9 @@ static int w_nodes(w_ctx* c, w_plan* p) {
         free(k);
         return w_corrupt(c, p->rel->name, "it has not the columns that are read");
     }
-    in_order = *p->rel;
-    q.rel    = &in_order;
-    sql = sqlite3_mprintf("%s ORDER BY \"%w\"", p->rel->sql, p->rel->col[seq].name);
+    in_order     = *p->rel;
+    q.rel        = &in_order;
+    sql          = sqlite3_mprintf("%s ORDER BY %s", p->rel->sql, p->rel->col[seq].sql);
     in_order.sql = sql;
     rc           = (k != NULL && sql != NULL) ? w_recorded(c, &q, cols, 3u, &st)
                                               : w_no_room(c->err, c->cap);

@@ -5298,24 +5298,24 @@
 - codec_combine 180-208
 `tools/codec/convert.c`
 - struct cv_say 24-27
-- struct cv_args 29-44
-- cv_more 47-60
-- cv_parse 65-122
-- cv_has_comments 125-136
-- cv_compact_ok 139-145
-- codec_notes 147-161
-- cv_print 164-174
-- codec_writes 177-187
-- codec_losses 189-214
-- cv_report 218-249
-- cv_opened 253-297
-- cv_sql_target 304-310
-- cv_by_nodes 312-314
-- cv_sql_ready 318-347
-- cv_stem 351-371
-- cv_sql_write 374-430
-- cv_to_sql 432-491
-- codec_convert 493-582
+- struct cv_args 29-45
+- cv_more 48-61
+- cv_parse 66-125
+- cv_has_comments 128-139
+- cv_compact_ok 142-148
+- codec_notes 150-164
+- cv_print 167-177
+- codec_writes 180-190
+- codec_losses 192-217
+- cv_report 221-252
+- cv_opened 256-300
+- cv_sql_target 307-313
+- cv_by_nodes 315-317
+- cv_sql_ready 321-353
+- cv_stem 357-377
+- cv_sql_write 380-437
+- cv_to_sql 439-498
+- codec_convert 500-589
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5593,31 +5593,36 @@
 - sq_doubled 100-112
 - sq_name 114-118
 - sq_returns 123-152
-- sq_text 154-162
-- sq_begin 168-183
-- sq_commit 185-187
-- sq_row 189-201
-- sq_rows_end 203-208
-- sq_starts 211-223
-- sq_table_ok 225-244
-- struct sq_path 251-255
-- sq_enter 258-285
-- sq_next 289-310
-- sq_is_nan 313-315
-- sq_is_nan 317-320
-- sq_type 323-342
-- sq_probe 346-357
-- sq_near_middle 362-404
-- sq_exact 408-436
-- sq_real 441-461
-- sq_node_value 466-489
-- sq_check 492-517
-- sq_depth 519-536
-- sq_kept 538-562
-- sq_nodes 564-612
+- sq_copied 156-174
+- sq_text 176-190
+- sq_begin 196-211
+- sq_commit 213-215
+- sq_row 217-229
+- sq_data_row 231-242
+- sq_comma 244-246
+- sq_data_end 248-250
+- sq_null 252-254
+- sq_rows_end 256-265
+- sq_starts 268-280
+- sq_table_ok 282-301
+- struct sq_path 308-312
+- sq_enter 315-342
+- sq_next 346-367
+- sq_is_nan 370-372
+- sq_is_nan 374-377
+- sq_type 380-399
+- sq_probe 403-414
+- sq_near_middle 419-461
+- sq_exact 465-493
+- sq_real 498-518
+- sq_node_value 523-546
+- sq_check 549-574
+- sq_depth 576-593
+- sq_kept 595-619
+- sq_nodes 621-669
 `tools/codec/sql_out.h`
-- enum sq_dialect 13-27
-- struct sq_records 65-71
+- enum sq_dialect 13-29
+- struct sq_records 74-80
 `tools/codec/sql_records.c`
 - struct sr_member 25-44
 - struct sr_row 46-50
@@ -5663,10 +5668,10 @@
 - sr_about 961-980
 - sr_abouts 982-1033
 - sr_number 1035-1039
-- sr_scalar 1041-1066
-- sr_cells 1069-1085
-- sr_write 1087-1132
-- sq_tables 1134-1166
+- sr_scalar 1041-1067
+- sr_cells 1070-1086
+- sr_write 1088-1133
+- sq_tables 1135-1167
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6544,9 +6549,9 @@
 - answer 1031-1058
 - whole_ready 1061-1086
 - whole_write 1089-1122
-- whole 1124-1145
-- whole_limits 1148-1156
-- tool_main 1158-1226
+- whole 1124-1149
+- whole_limits 1152-1160
+- tool_main 1162-1230
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-46
@@ -6599,13 +6604,13 @@
 - count_input 767-782
 - pg_next 784-824
 - pg_close 826-842
-- pg_ask 872-887
-- pg_forget 890-904
-- pg_table 908-965
-- pg_col 967-976
-- pg_keyed 979-1026
-- pg_schema 1029-1071
-- q_pg_whole 1073-1108
+- pg_ask 879-894
+- pg_forget 897-911
+- pg_table 915-975
+- pg_col 977-986
+- pg_keyed 989-1036
+- pg_schema 1039-1090
+- q_pg_whole 1092-1127
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -6669,20 +6674,21 @@
 - w_columns 102-137
 - w_order 141-188
 - w_links 190-226
-- w_catalog 228-278
-- struct w_guard 285-288
-- w_is 290-292
-- w_allowed 297-321
-- w_authorize 323-334
-- w_line 337-347
-- w_script 349-402
-- w_file 405-441
-- w_source 447-473
-- w_entries 477-532
-- w_database 535-561
-- w_run 563-570
-- w_open 572-609
-- w_close 611-614
+- w_left_out 228-245
+- w_catalog 247-297
+- struct w_guard 304-307
+- w_is 309-311
+- w_allowed 316-340
+- w_authorize 342-353
+- w_line 356-366
+- w_script 368-421
+- w_file 424-460
+- w_source 466-492
+- w_entries 496-551
+- w_database 554-580
+- w_run 582-589
+- w_open 591-629
+- w_close 631-634
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40
@@ -6886,7 +6892,7 @@
 - struct w_col 20-24
 - struct w_link 27-31
 - struct w_rel 33-42
-- struct w_db 45-53
+- struct w_db 45-55
 `tools/say.h`
 - tool_line 15-27
 `tools/stdout_done.h`

@@ -43,7 +43,8 @@ CREATE TABLE company.emp(
     id integer PRIMARY KEY, dept integer REFERENCES company.dept, "Dept" double precision);
 CREATE TABLE company."Emp"(x text);
 INSERT INTO company.dept VALUES (2, 'b', true), (1, 'a', false);
-INSERT INTO company.emp VALUES (3, 2, 1.5), (1, 2, -2);
+INSERT INTO company.emp VALUES (3, 2, 1.5), (1, 2, -2), (2, 1, '-0.0');
+CREATE VIEW company.open AS SELECT id FROM company.dept WHERE open;
 DROP SCHEMA IF EXISTS made CASCADE;
 CREATE SCHEMA made;
 SET search_path = made;
@@ -52,4 +53,14 @@ DROP SCHEMA IF EXISTS nodes CASCADE;
 CREATE SCHEMA nodes;
 SET search_path = nodes;
 \ir ../../codec/data/sql-nodes.postgres.sql
+-- A row that is written again stands after the others.
+UPDATE "sql-nodes" SET value = value WHERE seq < 3;
+DROP SCHEMA IF EXISTS copied_made CASCADE;
+CREATE SCHEMA copied_made;
+SET search_path = copied_made;
+\ir ../../codec/data/sql-records.copy.sql
+DROP SCHEMA IF EXISTS copied_nodes CASCADE;
+CREATE SCHEMA copied_nodes;
+SET search_path = copied_nodes;
+\ir ../../codec/data/sql-nodes.copy.sql
 RESET search_path;

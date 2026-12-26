@@ -494,7 +494,7 @@ Two formats of one reader and one writer, for documents that are a table. A fiel
 nothing is a key that is absent, `""` is the empty text, and every value is a text, so
 that a file comes back as it was. Fast by the vector scans there are.
 
-### 2.11.0 and 2.12.0: between SQL and the documents (accepted by the maintainer, 2026-12-26; cards Q-1 to Q-5)
+### 2.11.0 and 2.12.0: between SQL and the documents (accepted by the maintainer, 2026-12-26; done)
 
 SQL is a bridge and not one more document format: a document is a tree, SQL is
 tables. `configforge query` (D-246) stays read-only, and no part of this writes to a
