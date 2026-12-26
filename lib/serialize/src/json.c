@@ -44,6 +44,7 @@
 #include "lazy_internal.h"
 #include "digits_internal.h"
 #include "escapes_internal.h"
+#include "../../text/src/vector_internal.h"
 #include "number_internal.h"
 #include "window_internal.h"
 
@@ -70,7 +71,8 @@ typedef struct js_scan {
     unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     int                depth;
     cf_bool            json5;
-    char*              wbase; /* in situ: the caller's writable `begin`, else NULL */
+    cf_bool near16; /* a name of 15 bytes or less may be taken where it lies */
+    char*   wbase;  /* in situ: the caller's writable `begin`, else NULL */
 #ifdef CF_PROJECTION_PILOT
     const cf_projection_probe* probe;
 #endif
@@ -638,6 +640,7 @@ static cf_bool js5_number(js_scan* s, cf_value* v, cf_bool* textual) {
 static cf_bool js_object(js_scan* s, const char* name, size_t nlen);
 static cf_bool js_array(js_scan* s, const char* name, size_t nlen);
 static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen);
+static cf_bool js_text(js_scan* s, const char* name, size_t nlen);
 
 /* The value at the cursor, which is past the white space before it and before the
    end. A container goes straight to its own reader: it needs no place and nothing
@@ -646,7 +649,7 @@ CF_INLINE cf_bool js_value_at(js_scan* s, const char* name, size_t nlen) {
     if (((unsigned char)*s->t.p | 0x20u) == (unsigned char)'{') {
         return (*s->t.p == '{') ? js_object(s, name, nlen) : js_array(s, name, nlen);
     }
-    return js_scalar_at(s, name, nlen);
+    return (*s->t.p == '"') ? js_text(s, name, nlen) : js_scalar_at(s, name, nlen);
 }
 
 CF_INLINE cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
@@ -923,8 +926,46 @@ static const char* js_name_lies(js_scan* s, size_t* n) {
     }
     s->t.p = &text[k + 1u];
     *n     = k;
+    if ((k < 16u) && (s->klimit >= 16u)) {
+        s->near16 = CF_TRUE;
+    }
     return text;
 }
+
+#ifdef VECTOR_BYTES
+/* A bit for each of the sixteen bytes at p that a string does not take as it is. */
+CF_INLINE unsigned js_stops(const char* p) {
+    const vector v = vector_load(p);
+
+    return vector_mask(
+        vector_or(vector_or(vector_is(v, 0x22u), vector_is(v, 0x5Cu)),
+                  vector_or(vector_is(v, 0x7Fu), vector_upto(v, 0x1Fu))));
+}
+
+/* js_name_lies for a name below sixteen bytes with the colon right behind it, the
+   cursor past that, where the value begins at once: what most members are. */
+CF_IN_PLACE const char* js_name_near(js_scan* s, size_t* n) {
+    const char* const text = &s->t.p[1];
+    unsigned          stop;
+    const char*       p;
+
+    if ((s->near16 == CF_FALSE) || ((s->t.soft - text) < 24) || (*s->t.p != '"')) {
+        return NULL;
+    }
+    stop = js_stops(text);
+    if (stop == 0u) {
+        s->near16 = CF_FALSE; /* the next name is as long, most often */
+        return NULL;
+    }
+    *n = vector_first(stop);
+    p  = &text[*n];
+    if ((p[0] != '"') || (p[1] != ':') || (js_solid(p[2]) == CF_FALSE)) {
+        return NULL;
+    }
+    s->t.p = &p[2];
+    return text;
+}
+#endif
 
 /* The value of the member whose name is in the buffer that the next name goes into. */
 static cf_bool js_kept(js_scan* s, size_t klen) {
@@ -953,7 +994,16 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
             break;
         }
         first = CF_FALSE;
-        lies  = js_name_lies(s, &klen);
+#ifdef VECTOR_BYTES
+        lies = js_name_near(s, &klen);
+        if (lies != NULL) {
+            if (!js_value_at(s, lies, klen)) {
+                return CF_FALSE;
+            }
+            continue;
+        }
+#endif
+        lies = js_name_lies(s, &klen);
         if (lies == NULL) {
             klen = js_member_name(s);
         }
@@ -1180,29 +1230,53 @@ static cf_bool js_text_kept(js_scan* s, const char* name, size_t nlen, const cf_
 
 /* A string value. One without an escape, as most are, may be handed over where it lies
    (D-149), and has no need of the storage that js_text_kept takes. */
-static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
-    const char* const start = s->t.p;
-    size_t            n;
+static cf_bool js_text(js_scan* s, const char* name, size_t nlen) {
+    const char* start;
+    cf_value    v;
+    cf_loc      at;
+    size_t      left;
+    size_t      n;
+
+    if (cfi_streamed(s->t.w) && !js_hold(s)) {
+        return CF_FALSE;
+    }
+    start = s->t.p;
+    js_loc(s, start, &at);
 
 #if CF_WITH_INSITU
     if (s->wbase != NULL) {
-        return js_text_insitu(s, name, nlen, at);
+        return js_text_insitu(s, name, nlen, &at);
     }
 #endif
-    n = cf_text_plain(&start[1], (size_t)(s->t.end - start) - 1u, *start);
-    if (((size_t)(s->t.end - start) <= (n + 1u)) || (start[n + 1u] != *start)) {
-        return js_text_kept(s, name, nlen, at, start, (size_t)-1);
+    left = (size_t)(s->t.end - start) - 1u;
+#ifdef VECTOR_BYTES
+    {
+        const unsigned stop =
+            ((left >= VECTOR_BYTES) && (*start == '"')) ? js_stops(&start[1]) : 0u;
+
+        n = (stop != 0u) ? vector_first(stop) : cf_text_plain(&start[1], left, *start);
+    }
+#else
+    n = cf_text_plain(&start[1], left, *start);
+#endif
+    if ((n >= left) || (start[n + 1u] != *start)) {
+        return js_text_kept(s, name, nlen, &at, start, (size_t)-1);
     }
     s->t.p = &start[n + 2u];
     if ((s->numbers & CF_SINK_TEXT_LENT) == 0u) {
-        return js_text_kept(s, name, nlen, at, start, n);
+        return js_text_kept(s, name, nlen, &at, start, n);
     }
 #ifdef CF_PROJECTION_PILOT
     if (s->probe != NULL && s->probe->ignore_text(s->out->ctx, name, nlen)) {
         return CF_TRUE;
     }
 #endif
-    return js_text_scalar(s, name, nlen, at, start, &start[1], n);
+    v.type  = CF_TYPE_TEXT;
+    v.u.t.p = &start[1];
+    v.u.t.n = n;
+    return s->out->scalar(s->out->ctx, name, nlen, &v, CF_FALSE, &at)
+               ? CF_TRUE
+               : js_fail(s, start, CF_REASON_KEY, "key is not valid");
 }
 
 /* Any other value, or none. */
@@ -1220,7 +1294,7 @@ static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
 
     switch (*s->t.p) {
     case '"':
-        return js_text(s, name, nlen, &at);
+        return js_text(s, name, nlen);
 
     case 't':
         if (((size_t)(s->t.end - s->t.p) < 4u) || (memcmp(s->t.p, "true", 4) != 0)) {
@@ -1248,7 +1322,7 @@ static cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen) {
 
     default:
         if (s->json5 && (*s->t.p == '\'')) {
-            return js_text(s, name, nlen, &at);
+            return js_text(s, name, nlen);
         }
         v.type = CF_TYPE_NULL; /* an analyzer cannot see that a refusal ends here */
         v.u.i  = 0;
@@ -1292,6 +1366,10 @@ static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool 
     s->tcap    = 0u;
     s->klimit  = cf_sink_key_limit(out);
     s->numbers = cfi_sink_numbers(out);
+    s->near16  = (((s->numbers & CF_SINK_TEXT_LENT) != 0u) && !cfi_streamed(s->t.w) &&
+                  (s->klimit >= 16u))
+                     ? CF_TRUE
+                     : CF_FALSE;
 }
 
 /* To the document's '{'. */
