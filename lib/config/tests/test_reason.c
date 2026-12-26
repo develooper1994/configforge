@@ -390,7 +390,7 @@ static const reason_row rows[] = {
 #endif
     ROW("cbor", "\xA1\x61\x61\x41\x61", UNSUPPORTED, 0, 0, 3),
 #if CF_WITH_XML
-    ROW("xml", "<!DOCTYPE a><a/>", UNSUPPORTED, 0, 0, 0),
+    ROW("xml", "<!DOCTYPE a []><a/>", UNSUPPORTED, 0, 0, 0),
 #endif
     ROW("yaml", "a: !foo 1\n", UNSUPPORTED, 0, 0, 3),
     ROW("json", "{\"a\" 1}", SYNTAX, 0, 0, 5),
