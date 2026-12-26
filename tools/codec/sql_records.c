@@ -942,11 +942,12 @@ static void sr_create(const sr_ctx* c, sq_out* o, const sr_table* t) {
 
 /* PostgreSQL has a reference only to a table that is there. */
 static void sr_alter(const sr_ctx* c, sq_out* o) {
-    const char* name;
-    size_t      i, n = 0;
+    size_t i;
 
     for (i = 0; i < c->nrefs && c->dialect == SQ_POSTGRES; ++i) {
         const sr_ref* r = &c->refs[i];
+        const char*   name;
+        size_t        n = 0;
 
         sq_puts(o, "ALTER TABLE ");
         sq_name(o, r->from->name, r->from->nlen);
@@ -1036,9 +1037,10 @@ static void sr_abouts(const sr_ctx* c, sq_out* o) {
 }
 
 static void sr_number(sq_out* o, size_t v) {
-    char num[32];
+    char         num[32];
+    const size_t n = cf_fmt(num, sizeof num, "%zu", v);
 
-    sq_put(o, num, cf_fmt(num, sizeof num, "%zu", v));
+    sq_put(o, num, n);
 }
 
 static void sr_scalar(sq_out* o, const cv_node* n) {
@@ -1065,7 +1067,9 @@ static void sr_scalar(sq_out* o, const cv_node* n) {
         sq_puts(o, words ? "'::float8" : "");
 #endif
     } else {
-        sq_put(o, text, cf_value_to_text(&n->value, text, sizeof text));
+        const size_t len = cf_value_to_text(&n->value, text, sizeof text);
+
+        sq_put(o, text, len);
     }
 }
 

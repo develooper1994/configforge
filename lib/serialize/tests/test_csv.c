@@ -189,10 +189,11 @@ static void from_json(const char* format, const char* json, const char* want,
     if (want != NULL) {
         check(n != 0u && strcmp(got, want) == 0, what);
     } else {
-        check(d != NULL && n == 0u && strstr(err.message, says) != NULL, what);
+        check(d != NULL && n == 0u && says != NULL && strstr(err.message, says) != NULL,
+              what);
     }
     if ((want != NULL) ? (n == 0u || strcmp(got, want) != 0)
-                       : (strstr(err.message, says) == NULL)) {
+                       : (says == NULL || strstr(err.message, says) == NULL)) {
         printf("  %s (%s)\n", got, err.message);
     }
     cf_dom_free(d);

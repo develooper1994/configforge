@@ -266,12 +266,15 @@ void sq_rows_end(sq_out* o) {
 
 /* `p` begins with `with`, whatever its case. */
 static cf_bool sq_starts(const char* p, size_t n, const char* with) {
-    size_t i;
+    const size_t len = strlen(with);
+    size_t       i;
 
-    for (i = 0; with[i] != '\0'; ++i) {
-        const char c = (char)((i < n && p[i] >= 'A' && p[i] <= 'Z') ? p[i] - 'A' + 'a'
-                              : (i < n)                             ? p[i]
-                                                                    : '\0');
+    if (n < len) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < len; ++i) {
+        const char c = (p[i] >= 'A' && p[i] <= 'Z') ? (char)(p[i] - 'A' + 'a') : p[i];
+
         if (c != with[i]) {
             return CF_FALSE;
         }
@@ -467,6 +470,7 @@ static void sq_exact(sq_out* o, double r, const char* text) {
     double       a    = (r < 0.0) ? -r : r;
     int          k    = 0;
     char         num[CF_VALUE_TEXT_MAX + 1];
+    size_t       len;
     cf_value     v;
 
     for (; a < full; a *= 2.0) {
@@ -477,7 +481,8 @@ static void sq_exact(sq_out* o, double r, const char* text) {
     }
     cf_value_int(&v, (r < 0.0) ? -(cf_i64)a : (cf_i64)a);
     sq_puts(o, "(");
-    sq_put(o, num, cf_value_to_text(&v, num, sizeof num));
+    len = cf_value_to_text(&v, num, sizeof num);
+    sq_put(o, num, len);
     while (k != 0) {
         const int some = (k > 32 || k < -32) ? 32 : ((k < 0) ? -k : k);
 
@@ -539,7 +544,9 @@ static void sq_node_value(sq_out* o, const cv_node* n) {
             sq_real(o, n->value.u.r);
 #endif
         } else {
-            sq_put(o, text, cf_value_to_text(&n->value, text, sizeof text));
+            const size_t len = cf_value_to_text(&n->value, text, sizeof text);
+
+            sq_put(o, text, len);
         }
         sq_puts(o, quote);
     }
@@ -647,8 +654,11 @@ int sq_nodes(sq_out* o, const cv_tree* t, const char* table, cf_error* err) {
         path.n = 0;
     }
     while (rc == 0 && n != NULL && !o->failed) {
+        const size_t len = cf_fmt(num, sizeof num, "%zu", seq);
+
         sq_data_row(o, table, strlen(table));
-        sq_put(o, num, cf_fmt(num, sizeof num, "%zu", seq++));
+        ++seq;
+        sq_put(o, num, len);
         sq_comma(o);
         sq_text(o, path.p, path.n);
         sq_comma(o);

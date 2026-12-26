@@ -12,12 +12,14 @@ A cloud session's token may not push a tag nor delete a branch (403): Claude-Spe
 it when a line in issue 151 names it. SECURITY.md holds: what the "Security" lines of an
 unreleased version are about is not explained in public before the release.
 
-## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
+## 2. 2.10.0 is out of our hands, 2.11.0: `claude/bold-bell-vnym56`, draft PR 378 to `dev`
 
-**Dated 2026-12-26.** `499be7f6` was green in the full CI (run 51990715075). What is left:
-PR 376 to `dev`, the release PR from `dev` to `main`, the tag `v2.10.0` on its merge
-commit (Claude-Speed), then the recipes (docs/Maintaining.md), bench.yml from `main`,
-`page.py` and `hard.py`.
+**Dated 2026-12-26.** 2.10.0 is in `main` as `1322e72c`; the tag `v2.10.0` on it is the
+maintainer's (a session on their machine can push one, the cloud session cannot). After it is
+published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
+GitHub deletes a branch when it is merged, `dev` too: push `dev` again from `main`'s commit.
+
+2.11.0: the full CI and the rehearsal of the release on PR 378's head, then the same way.
 
 **The order from here** (the maintainer, 2026-12-26, in place of the earlier word to stop after
 2.10.0): every planned feature first, then speed, the weakest cells first. The cards, in order:

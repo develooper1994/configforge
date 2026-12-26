@@ -5603,23 +5603,23 @@
 - sq_data_end 248-250
 - sq_null 252-254
 - sq_rows_end 256-265
-- sq_starts 268-280
-- sq_table_ok 282-301
-- struct sq_path 308-312
-- sq_enter 315-342
-- sq_next 346-367
-- sq_is_nan 370-372
-- sq_is_nan 374-377
-- sq_type 380-399
-- sq_probe 403-414
-- sq_near_middle 419-461
-- sq_exact 465-493
-- sq_real 498-518
-- sq_node_value 523-546
-- sq_check 549-574
-- sq_depth 576-593
-- sq_kept 595-619
-- sq_nodes 621-669
+- sq_starts 268-283
+- sq_table_ok 285-304
+- struct sq_path 311-315
+- sq_enter 318-345
+- sq_next 349-370
+- sq_is_nan 373-375
+- sq_is_nan 377-380
+- sq_type 383-402
+- sq_probe 406-417
+- sq_near_middle 422-464
+- sq_exact 468-498
+- sq_real 503-523
+- sq_node_value 528-553
+- sq_check 556-581
+- sq_depth 583-600
+- sq_kept 602-626
+- sq_nodes 628-679
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-29
 - struct sq_records 74-80
@@ -5664,14 +5664,14 @@
 - sr_reference 875-882
 - sr_column 884-909
 - sr_create 911-941
-- sr_alter 944-961
-- sr_about 964-983
-- sr_abouts 985-1036
-- sr_number 1038-1042
-- sr_scalar 1044-1070
-- sr_cells 1073-1089
-- sr_write 1091-1136
-- sq_tables 1138-1170
+- sr_alter 944-962
+- sr_about 965-984
+- sr_abouts 986-1037
+- sr_number 1039-1044
+- sr_scalar 1046-1074
+- sr_cells 1077-1093
+- sr_write 1095-1140
+- sq_tables 1142-1174
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42

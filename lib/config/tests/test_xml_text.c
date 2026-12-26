@@ -53,7 +53,8 @@ static cf_bool on_scalar(void* ctx, const char* name, size_t n, const cf_value* 
                          cf_bool is_text, const cf_loc* at) {
     trace* t = (trace*)ctx;
 
-    t->places = (t->places * 31u) + ((size_t)at->line * 1000u) + (size_t)at->col;
+    t->places =
+        ((t->places & 0xFFFFFFu) * 31u) + ((size_t)at->line * 1000u) + (size_t)at->col;
     check(is_text != CF_FALSE && v->type == CF_TYPE_TEXT, "every value is text");
     put_name(t, name, n, "=");
     put(t, v->u.t.p, v->u.t.n);
@@ -709,8 +710,8 @@ static void test_leaves(void) {
 
         for (way = 0; way < 2; ++way) {
             const char* part[5];
-            char        doc[256];
-            size_t      n = 0;
+            char        doc[256] = "";
+            size_t      n        = 0;
             size_t      k;
             cf_error    err = CF_ERROR_INIT;
 
