@@ -2,8 +2,7 @@
 
 What ConfigForge does for a program and for the people who run it, one line a
 feature. The number in brackets is the version that brought it, where the
-[CHANGELOG](../CHANGELOG.md) says so. **2.8** marks what is only in 2.8.0, which
-is not released yet. Many features are build options, and some are off by
+[CHANGELOG](../CHANGELOG.md) says so. Many features are build options, and some are off by
 default: the [Guide](Guide.md#12-small-targets) and the README's "Leaving parts
 out" say which.
 
@@ -16,8 +15,20 @@ out" say which.
 - A document the program holds in memory ([Guide](Guide.md#4-sources-and-precedence), 1.4), or a whole document in one environment variable
 - A source or a codec that the program writes itself ([Guide](Guide.md#a-format-of-your-own))
 - A program's files where the platform keeps them, and profiles ([Guide](Guide.md#a-programs-files-where-the-platform-keeps-them), 2.1)
-- A variable of a chosen name, such as `PORT`, beside the name made from the key ([Guide](Guide.md#4-sources-and-precedence), **2.8**)
+- A variable of a chosen name, such as `PORT`, beside the name made from the key ([Guide](Guide.md#4-sources-and-precedence), 2.8)
 - One value made from others, `${key}` ([Guide](Guide.md#one-value-made-from-others), 0.4)
+- One table of a shared file, `[tool.myapp]`, and a file under a key (2.9) ([Guide](Guide.md#a-table-of-a-shared-file))
+- A file that the value of a key chooses, `conf/db-mysql.toml` for `db = mysql` (2.9) ([Guide](Guide.md#a-file-that-a-value-chooses))
+- Headings in the usage, a text for each command, and hidden keys (2.9) ([Guide](Guide.md#headings-in-the-usage-and-hidden-keys))
+- A `null` in a document as absence, where the contract allows it (2.9) ([Guide](Guide.md#a-null-in-a-document))
+- Rules between the keys of each table of a list or a map (2.9) ([Guide](Guide.md#rules-between-keys))
+- `[profile.production]`, a profile's settings in the file itself (2.9) ([Guide](Guide.md#a-profile-in-the-file-itself))
+- `-vvv`, `-xvf`, `-p80` and arguments without a dash, `copy <from> [<to>]`, each a key like any other (2.9) ([Guide](Guide.md#letters-counts-and-arguments))
+- Commands, `tool serve --port 80`, each with its keys, its usage and its completions (2.9) ([Guide](Guide.md#commands))
+- A path relative to the file that gives it, whichever file wins (2.9) ([Guide](Guide.md#a-path-relative-to-its-file))
+- `${server.host:-localhost}`, a text for a key that has no value (2.9) ([Guide](Guide.md#one-value-made-from-others))
+- `${vault::9f86...}`, one encrypted value in a readable file, decoded by the program's function (2.9) ([Guide](Guide.md#one-encrypted-value))
+- The project's file, found from any directory of the project (2.9) ([Guide](Guide.md#the-projects-file-from-anywhere-in-it))
 - Files that include files (2.1); a file that may be absent, or each file that fits a pattern (2.8) ([Guide](Guide.md#files-that-include-files))
 - Simple expressions, `${= 8000 + 80}`, off by default ([Guide](Guide.md#simple-expressions), 2.1)
 
@@ -64,6 +75,8 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - Keys checked at compile time in C11, C++ and Rust ([Guide](Guide.md#in-c11-and-later), 1.4 to 1.5)
 - The program's own struct filled in one call, in C, C++, Python, Rust, Go and .NET ([Guide](Guide.md#2-the-first-program), 2.5)
 - In that struct, lists, lists of structs and a check of its own, in C (2.8)
+- In that struct, tables whose names the user picks, in all of these languages (2.9) ([Guide](Guide.md#tables-whose-names-the-user-picks))
+- One struct under several keys, `cache.a` and `cache.b` (2.9) ([Guide](Guide.md#2-the-first-program))
 - Which keys the program reads ([Guide](Guide.md#which-keys-the-program-reads), 1.1); reads the contract does not have (2.1)
 - Where a value was set, for a program's own refusal of it (`cf_where`, 2.5)
 - `--help` written from the contract (`cf_usage`, 1.8)
@@ -91,6 +104,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 
 ## Editing files
 
+- A program's struct written back, only what changed, in C and every binding (2.9) ([Guide](Guide.md#a-struct-written-back))
 - One value of a user's file set or removed, comments and layout kept ([Guide](Guide.md#editing-a-users-file), 2.4)
 - From the command line: `configforge codec get`, `set`, `unset` and `uncomment` ([Tools](Tools.md#editing-a-document), 2.4)
 - A list of changes applied all or none, `configforge patch` ([Tools](Tools.md#a-list-of-changes), 2.5)

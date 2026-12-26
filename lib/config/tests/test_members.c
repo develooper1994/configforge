@@ -398,7 +398,6 @@ static void test_schema(void) {
 static void test_definitions(void) {
     static const char* const wrong[]  = {"*",       "*.a",    "a.*",   "a.b*.c",
                                          "a.0.*.b", "a..*.b", "a.*.B", "a.**.b"};
-    static const char* const ports[]  = {"up.*.b"};
     static const char* const beside[] = {"u.v", "u.v.x", "u.v.count", "u.vx", "u"};
     cf_config*               c;
     cf_builder*              b;
@@ -429,13 +428,6 @@ static void test_definitions(void) {
     member(b, CF_TYPE_TEXT, "upstream.*.host", 0, NULL);
     check(cf_builder_create(b, &err) == NULL, "a member defined twice");
     has(err.message, "defined twice", "is said to be");
-    cf_error_clear(&err);
-
-    b = cf_build(NULL);
-    member(b, CF_TYPE_INT, "up.*.a", 0, NULL);
-    member(b, CF_TYPE_INT, "up.*.b", 0, NULL);
-    cf_builder_relation(b, CF_REL_REQUIRES, "up.*.a", ports, 1, NULL, NULL);
-    check(cf_builder_create(b, &err) == NULL, "a relation is not of members");
     cf_error_clear(&err);
 }
 

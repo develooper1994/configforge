@@ -46,6 +46,8 @@ typedef struct dir_state {
     const char**           files; /* what the includes of the last load read (Y-42) */
     size_t                 nfiles;
     size_t                 cap;
+    const char*            profiles; /* the profiles' table of each file, or NULL */
+    const char*            active;   /* and the active one's in it (D-301) */
 } dir_state;
 
 #if CF_WITH_DIR
@@ -237,6 +239,8 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
         memset(&io, 0, sizeof io);
         io.extensions = CF_EXT_REF;
         io.folding    = ((st->flags & CF_FOLD_NAMES) != 0u) ? scratch : NULL;
+        io.profiles   = st->profiles;
+        io.active     = st->active;
         if (cfi_path_is_cfx(inner)) {
             io.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
             io.max_depth    = 16;
@@ -367,6 +371,18 @@ void cf_source_dir_codecs(cf_source* s, const struct cf_codec* const* codecs,
     st          = (dir_state*)s->ext;
     st->codecs  = codecs;
     st->ncodecs = (codecs != NULL) ? n : 0u;
+}
+
+void cfi_source_dir_profiles(const cf_source* s, const char* profiles,
+                             const char* active) {
+    dir_state* st;
+
+    if ((s == NULL) || (s->vt != &cf_dir_vt) || (s->ext == NULL)) {
+        return;
+    }
+    st           = (dir_state*)s->ext;
+    st->profiles = profiles;
+    st->active   = active;
 }
 
 void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list,

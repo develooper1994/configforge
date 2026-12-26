@@ -132,7 +132,7 @@ static void test_both(void) {
     refused("a b=1 { b 2 }", "doc:1:9: a property and a child of one name, 'b'");
     refused("a (u8)1", "doc:1:3: a type annotation, which a configuration has no");
     refused("(x)a 1", "doc:1:1: a type annotation");
-    refused("a b=(\"x y\")1", "no place for, 'x y'");
+    refused("a b=(\"x y\")1", "has no place for");
     one_int("a b=1 b=2", "a.b", 2);
 }
 
@@ -268,8 +268,8 @@ static void test_keywords(void) {
     check_text(cf_get_text(c, "d.0", ""), "-inf", "#-inf is its text");
     check_text(cf_get_text(c, "d.1", ""), "nan", "#nan is its text");
     cf_config_free(c);
-    refused("a #yes", "doc:1:3: a keyword that KDL does not have, '#yes'");
-    refused("a #", "a keyword that KDL does not have, '#'");
+    refused("a #yes", "doc:1:3: a keyword that KDL does not have");
+    refused("a #", "a keyword that KDL does not have");
     refused("a #true#false", "no blank before the next");
     refused("#true 1", "no name of a node where one belongs, '#'");
 }

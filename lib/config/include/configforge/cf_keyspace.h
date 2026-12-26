@@ -147,6 +147,9 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 /* On a value whose user called it "count" where names are the user's (D-290): it is
    the length of nothing. */
 #define CFI_CAND_NAMED_COUNT 16384u
+/* On a path that has its file's directory in front already (CF_FILE_RELATIVE): a
+   configuration derived from this one adds none. */
+#define CFI_CAND_PLACED 32768u
 #endif
 
 typedef struct cf_candidate {
@@ -471,6 +474,12 @@ CF_NODISCARD CF_API cf_bool cf_ks_reject(cf_keyspace* ks, const char* key,
 /* Sort the candidates, group them into entries, and mark the
    highest-precedence non-rejected candidate of each as selected.
    Lookup is available afterwards, not before. */
+/* Internal: what wins for `key` among the candidates that are in by now, before
+   cf_ks_resolve; NULL for none. A null is passed over where it says nothing. A walk
+   over all of them. */
+const cf_candidate* cfi_ks_leading(const cf_keyspace* ks, const char* key,
+                                   size_t keylen, cf_bool nullable);
+
 /* Sorts and groups the candidates. Returns false when there was no room
    to do it, which is not the same as an empty configuration: the caller
    must distinguish, or a target out of memory gets a snapshot with no
@@ -526,6 +535,10 @@ CF_API const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key,
 typedef int (*cfi_near_cmp)(const void* table, size_t i, const char* key,
                             size_t keylen);
 
+/* Internal: a default whose valid key and whose text stay as long as the key space. */
+CF_NODISCARD cf_bool cfi_ks_add_kept_default(cf_keyspace* ks, const char* key,
+                                             size_t keylen, int source,
+                                             const cf_value* value);
 /* The key among `n` sorted items, asked first where the last one was: a walk
    over two sorted tables then costs a comparison a key and not a search. Any
    order of keys is answered right. *walk is the walk's, 0 at first. */

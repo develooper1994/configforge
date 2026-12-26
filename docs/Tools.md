@@ -967,8 +967,10 @@ its values or, for an array of tables, of a struct named by the list's whole
 key (`srv.upstream` is `std::vector<SrvUpstream> upstream` in `Srv`), whose
 fields are the tables' members (`tls.key` is `tls_key`) and whose lists are
 vectors again (D-278). One that is not set is empty, and a member that a table
-does not have is its default or its type's zero. `bind` fills the fields that
-are no list through a `cf::Binding`, which reaches a field through two levels
+does not have is its default or its type's zero. Names that the user picks,
+`server.<name>.host`, are a `std::map<std::string, Server> server` in the same way,
+and `labels.<name>` is a map of values (2.9, D-291); a name right under a name is a
+comment. `bind` fills the fields that are no list and no map through a `cf::Binding`, which reaches a field through two levels
 at most: that is why the shape of the other keys stops there. Two keys that
 come to one name are refused (`gen: 'a.b' and 'a_b' are both 'a_b' in cpp;
 rename one`). The struct is `Settings` whatever `--name` is.
@@ -990,7 +992,8 @@ A key's range and flags are the definition's, not the `Key`'s: a `Key` here
 only names a key and reads it. The header compiles as C++98 and later; from
 C++11 it is checked at compile time as the C file is (D-75), and
 `tests/gen/test_gen_cpp.cpp` builds it from the test contract and holds it
-to the schema, as `test_gen_tables.cpp` does with lists.
+to the schema, as `test_gen_tables.cpp` does with lists and `test_gen_maps.cpp`
+with maps.
 
 `--lang rust` writes one module, and defines the contract with the schema
 itself: the schema's text is in the file as a string (`SCHEMA`), and
@@ -1011,7 +1014,8 @@ table in one is a struct again (`tls.key` is `tls: SrvUpTls` with `key`). A
 member that is neither required nor has a default is an `Option`. In a list's
 table the binding reads a member by the name of its field, so one whose name is
 no identifier (`max-conn`) is a comment, to be read by its key; a reserved word
-is written `r#type` (D-278). Elsewhere the identifier rule is the C++ one, with
+is written `r#type` (D-278). Names that the user picks are a
+`BTreeMap<String, T>` (2.9, D-291). Elsewhere the identifier rule is the C++ one, with
 Rust's reserved words. The file has no inner attribute or doc comment, so it can be a module
 or be `include!`d.
 
@@ -1036,6 +1040,7 @@ file adds only reads: a dataclass for each top segment of the keys and one,
 their identifier, a type Python does not read is a comment where its field
 would be, and a class comes before the one that uses it. A list is a
 `typing.List`, of its values or of a dataclass for each table, named as in Rust;
+names that the user picks are a `typing.Dict` in the same way (2.9, D-291);
 one that is not set has the schema's default or is empty, and a member that is
 neither required nor has a default is `Optional`. The binding reads a list, and
 all that is in its tables, by the name of its field: where that is not the key's

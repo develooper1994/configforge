@@ -37,9 +37,15 @@ from ._edit import Edit, edit
 from ._live import Live, Mode, Reload, Status
 from ._native import lib as _lib
 from ._settings import (
+    Alias,
+    Argument,
     Check,
+    Command,
+    Counted,
     Doc,
+    FileRelative,
     Format,
+    Hidden,
     Range,
     Secret,
     Step,
@@ -63,13 +69,19 @@ __all__ = [
     "UNKNOWN_IGNORE",
     "UNKNOWN_REJECT",
     "UNKNOWN_WARN",
+    "Alias",
+    "Argument",
     "Builder",
     "Check",
+    "Command",
     "Config",
+    "Counted",
     "Doc",
     "Edit",
     "Error",
+    "FileRelative",
     "Format",
+    "Hidden",
     "Live",
     "Mode",
     "Range",
@@ -90,7 +102,7 @@ __all__ = [
     "version",
 ]
 
-__version__ = "2.8.0"
+__version__ = "2.9.0"
 
 
 def version() -> str:

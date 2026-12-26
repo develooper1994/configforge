@@ -2,11 +2,15 @@
  * test_define.c - the typed contract.
  */
 
+#include "configforge/configforge.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_define.h"
+#include "configforge/cf_fields.h"
 #include "configforge/cf_source.h"
 
 #include <float.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cf_test.h"
@@ -424,6 +428,45 @@ static void test_open_range_text(void) {
 #endif
 }
 
+/* What an allocator is asked for in all. */
+static void* count_alloc(void* ctx, size_t n) {
+    *(size_t*)ctx += n;
+    return malloc(n);
+}
+
+static void count_release(void* ctx, void* p) {
+    (void)ctx;
+    free(p);
+}
+
+/* A few fields at a time under many keys are not a new table each time. */
+static void test_defined_a_few(void) {
+    typedef struct one {
+        int n;
+    } one;
+    static const cf_field fields[] = {CF_FIELD_INT(one, n, "n", 0, 0, 0)};
+    size_t                got[2]   = {0u, 0u};
+    int                   k;
+
+    for (k = 0; k < 2; ++k) {
+        cf_allocator a;
+        cf_builder*  b;
+        char         key[16];
+        int          i;
+
+        a.alloc   = count_alloc;
+        a.release = count_release;
+        a.ctx     = &got[k];
+        b         = cf_build(&a);
+        for (i = 0; i < (500 << k); ++i) {
+            (void)cf_fmt(key, sizeof key, "k%d", i);
+            check(cf_fields_define_under(b, key, CF_FIELDS_OF(fields)), key);
+        }
+        cf_builder_abort(b);
+    }
+    check(got[1] < (3u * got[0]), "twice as many need about twice the room");
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -440,6 +483,7 @@ int main(void) {
     test_defaults_are_ordinary_candidates(ar);
     test_null_text_is_empty();
     test_open_range_text();
+    test_defined_a_few();
 
     cf_arena_free(ar);
     return cf_test_done();

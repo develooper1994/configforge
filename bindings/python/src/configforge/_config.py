@@ -65,6 +65,16 @@ class flag:
     TRANSIENT = 1 << 3
     RESTART = 1 << 4
     UNIQUE = 1 << 5
+    FILE_RELATIVE = 1 << 6
+    """A relative path in a file is relative to that file."""
+    COUNTED = 1 << 7
+    """Each time an int's option stands on the command line adds one: -vvv is 3."""
+    COMMAND = 1 << 8
+    """A text with allowed values: the program's command, the first argument without a
+    dash. The table of its name has its keys."""
+    HIDDEN = 1 << 9
+    NULLABLE = 1 << 10
+    """Not in the usage, a sample or a shell's completion; read like any other key."""
 
 
 OPTIONAL = 1 << 16
@@ -237,9 +247,98 @@ class Builder:
                              self._keep.argv(items))
         return self
 
+    def overrides(self, name: str, path: str, rank: int = rank.USER_FILE) -> Builder:
+        """A file that the program writes too, through :func:`edit` (2.9): the file
+        may be missing until the first write. It is the program's own: a write keeps
+        its values and not its comments."""
+        if n.lib.cf_builder_overrides(self._live(), n.text(name), rank, n.text(path)):
+            n.lib.cf_builder_writable(self._live(), n.text(name))
+        return self
+
+    def app_files(self, name: str, format: str) -> Builder:
+        """A program's files from where its platform keeps them, ``config.toml`` of
+        the system and of the user, and a profile's; one that is not there is no
+        error."""
+        n.lib.cf_builder_app_files(self._live(), n.text(name), n.text(format))
+        return self
+
+    def search_up(self, name: str, files: Sequence[str], *, rank: int = rank.USER_FILE,
+                  start: str | None = None, roots: Sequence[str] | None = None,
+                  flags: int = 0) -> Builder:
+        """A file looked for from the directory ``start`` (None: the current one) up
+        to the root of its project (2.9): the nearest directory with one of ``files``
+        gives it. The root has one of ``roots`` (None: ``.git``); nothing above it is
+        read, and without one only ``start`` itself is."""
+        n.needs("search_up", "cf_builder_search_up")
+        n.lib.cf_builder_search_up(
+            self._live(), self._keep.s(name), rank, self._keep.s(start),
+            self._keep.argv(files), None if roots is None else self._keep.argv(roots), flags)
+        return self
+
+    def file_by(self, key: str, pattern: str, rank: int = rank.USER_FILE, *,
+                under: str | None = None, format: str | None = None, flags: int = 0,
+                name: str | None = None) -> Builder:
+        """The file that the value of ``key`` chooses (2.9): the value goes in the
+        place of the ``*`` in ``pattern``, ``"conf/db-*.toml"``. It is a name of
+        letters, digits, ``_`` and ``-``; with none, no file is read. ``under`` as in
+        `file`."""
+        n.needs("file_by", "cf_builder_file_by")
+        o = n.cf_file_source_options()
+        n.lib.cf_file_source_options_init_sized(ctypes.byref(o), ctypes.sizeof(o))
+        o.format, o.flags, o.under = self._keep.s(format), flags, self._keep.s(under)
+        n.lib.cf_builder_file_by(self._live(), self._keep.s(name), rank,
+                                 self._keep.s(key), self._keep.s(pattern),
+                                 ctypes.byref(o))
+        return self
+
+    def profiles(self, active: str | None = None, table: str | None = None) -> Builder:
+        """In every file added after this, ``[profile.production]`` is over the keys
+        beside it when that is the profile (2.9). ``active`` is its name, ``""`` for
+        none; None finds it in the command line and the environment, as `app_files`
+        does. ``table`` is what the table is called, None for ``profile``."""
+        n.needs("profiles", "cf_builder_profiles")
+        n.lib.cf_builder_profiles(self._live(), self._keep.s(table), self._keep.s(active))
+        return self
+
+    def decoder(self, name: str, decode: Callable[[str], str | bytes], *,
+                secret: bool = True) -> Builder:
+        """``${name::text}`` in a value is what ``decode`` makes of the text (2.9):
+        a file that anybody may read then has one secret in it, and the key to it is
+        the program's. The key of such a value must be sensitive, unless ``secret``
+        is False. One that raises refuses the text; the message has the exception's
+        type and not what it says, which may have the text in it."""
+        n.needs("decoder", "cf_builder_decoder")
+        raised = self._keep.raised
+
+        def call(text: Any, size: int, out: Any, cap: int, need: Any, _user: Any,
+                 why: Any, whycap: int) -> int:
+            try:
+                made = decode(ctypes.string_at(text, size).decode("utf-8", "replace"))
+                data = made.encode("utf-8") if isinstance(made, str) else bytes(made)
+            except BaseException as exc:  # noqa: BLE001 - never across the C frame
+                if not isinstance(exc, Exception):
+                    raised.append(exc)
+                said = f"its decoder raised {type(exc).__name__}"
+                text = said.encode("ascii", "replace")[:whycap - 1]
+                ctypes.memmove(why, text + b"\0", len(text) + 1)
+                return 0
+            need[0] = len(data)
+            if len(data) <= cap:
+                ctypes.memmove(out, data, len(data))
+            return 1
+
+        fn = n.DECODE_FN(call)
+        self._keep.items.append(fn)  # the C side keeps the pointer
+        n.lib.cf_builder_decoder(self._live(), self._keep.s(name), fn, None,
+                                 0 if secret else 1)
+        return self
+
     def file(self, name: str, rank: int, path: str, format: str | None = None,
-             flags: int = 0, encoding: str | None = None) -> Builder:
-        """A file. ``encoding`` names the encoding it is written in when that
+             flags: int = 0, encoding: str | None = None, *, part: str | None = None,
+             under: str | None = None) -> Builder:
+        """A file. ``part`` is the one table of it that is read, as if it were
+        the file (``"tool.myapp"`` of a pyproject.toml; a file without it has no
+        keys), and ``under`` the key that all its keys are under. ``encoding`` names the encoding it is written in when that
         is not UTF-8 (``"windows-1254"``, ``"latin5"``, ``"utf-16le"``...; a
         UTF-16 file with its byte-order mark needs none), and it is recoded
         to UTF-8 as it is read (D-108)."""
@@ -250,6 +349,17 @@ class Builder:
             if not n.lib.cf_encoding_by_name(encoding.encode(), ctypes.byref(found)):
                 raise ValueError(f"{encoding!r} is not an encoding this library reads")
             flags |= found.value
+        if part is not None or under is not None:
+            o = n.cf_file_source_options()
+            if n.HAVE_FILE_SIZED:
+                n.lib.cf_file_source_options_init_sized(ctypes.byref(o), ctypes.sizeof(o))
+            if o.size < ctypes.sizeof(o):
+                raise RuntimeError("part and under need libconfigforge 2.9")
+            o.format, o.flags = self._keep.s(format), flags
+            o.part, o.under = self._keep.s(part), self._keep.s(under)
+            n.lib.cf_builder_file_with(self._live(), self._keep.s(name), rank,
+                                       self._keep.s(path), ctypes.byref(o))
+            return self
         n.lib.cf_builder_file(self._live(), self._keep.s(name), rank, self._keep.s(path),
                               self._keep.s(format), flags)
         return self
@@ -551,12 +661,38 @@ class Builder:
         n.lib.cf_builder_schema_file(self._live(), self._keep.s(path))
         return self
 
+    def alias(self, key: str, name: str) -> Builder:
+        """One more option that gives ``key``, without its dashes: ``alias("port",
+        "p")`` is ``-p 80`` and ``-p80``, and flags of one letter are one word,
+        ``-xvf``. The key is defined before."""
+        if not n.HAVE_ARGUMENT:
+            raise RuntimeError("alias needs libconfigforge 2.9 (cf_builder_alias)")
+        n.lib.cf_builder_alias(self._live(), self._keep.s(key), self._keep.s(name))
+        return self
+
+    def argument(self, key: str) -> Builder:
+        """The next argument without a dash gives ``key``; a list takes all that are
+        left. One more than the program takes is then refused."""
+        if not n.HAVE_ARGUMENT:
+            raise RuntimeError("argument needs libconfigforge 2.9 (cf_builder_argument)")
+        n.lib.cf_builder_argument(self._live(), self._keep.s(key))
+        return self
+
     def env_name(self, key: str, name: str) -> Builder:
         """An environment variable that also gives ``key``, by its whole name:
         ``env_name("server.port", "PORT")``. The key is defined before."""
         if not n.HAVE_ENV_NAME:
             raise RuntimeError("env_name needs libconfigforge 2.8 (cf_builder_env_name)")
         n.lib.cf_builder_env_name(self._live(), self._keep.s(key), self._keep.s(name))
+        return self
+
+    def describe(self, table: str, text: str) -> Builder:
+        """What a table of keys is for, or a command: ``describe("server", "Where it
+        listens")``. The usage has its keys under that line. The keys are defined
+        before."""
+        if not n.HAVE_DESCRIBE:
+            raise RuntimeError("describe needs libconfigforge 2.9 (cf_builder_describe)")
+        n.lib.cf_builder_describe(self._live(), self._keep.s(table), self._keep.s(text))
         return self
 
     def open(self, prefix: str) -> Builder:
@@ -837,6 +973,12 @@ class Config(collections.abc.Mapping):
     def changes_since(self, before: Config) -> str:
         """What changed since ``before``, a line a key, secrets redacted."""
         return n.render(lambda buf, cap: n.lib.cf_diff_text(before._c, self._c, buf, cap))
+
+    def usage(self, program: str, env_prefix: str | None = None) -> str:
+        """The ``--help`` text of the program, from its contract; with ``env_prefix``
+        the variable of each key too."""
+        p, e = n.text(program), n.text(env_prefix) if env_prefix is not None else None
+        return n.render(lambda buf, cap: n.lib.cf_usage(self._c, p, e, buf, cap))
 
     def schema(self, title: str) -> str:
         """The contract as a JSON Schema, for editors."""

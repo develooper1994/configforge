@@ -432,6 +432,32 @@ int cf_platform_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX], 
 /* Who may write here is an access control list, not a mode, and an
    answer read from one by a rule written for modes would be wrong both
    ways; so this platform does not say (D-83). */
+cf_bool cf_platform_cwd(char* out, size_t cap) {
+    wchar_t     w[CF_PLATFORM_NAME_MAX];
+    const DWORD n = GetCurrentDirectoryW(CF_PLATFORM_NAME_MAX, w);
+
+    if ((out == NULL) || (cap == 0u) || (n == 0) || (n >= CF_PLATFORM_NAME_MAX)) {
+        return CF_FALSE;
+    }
+    return (WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL) > 0)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+int cf_platform_path_kind(const char* path) {
+    wchar_t wpath[CF_PLATFORM_NAME_MAX];
+    DWORD   at;
+
+    if (!win32_wide(path, wpath, CF_PLATFORM_NAME_MAX)) {
+        return CF_PATH_NONE;
+    }
+    at = GetFileAttributesW(wpath);
+    if (at == INVALID_FILE_ATTRIBUTES) {
+        return CF_PATH_NONE;
+    }
+    return ((at & FILE_ATTRIBUTE_DIRECTORY) != 0) ? CF_PATH_DIR : CF_PATH_OTHER;
+}
+
 cf_bool cf_platform_has_trusted_dir(void) {
     return CF_FALSE;
 }

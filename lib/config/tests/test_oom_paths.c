@@ -20,6 +20,7 @@
 
 #include <configforge/configforge.h>
 #include <configforge/cf_keyspace.h>
+#include <configforge/cf_platform_file.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -274,7 +275,85 @@ static int try_builder_file(void* ctx, const cf_allocator* a, cf_u64* digest,
     return finish_create(b, digest, err);
 }
 
+static int try_builder_search(void* ctx, const cf_allocator* a, cf_u64* digest,
+                              cf_error* err) {
+    static const char* const nobody[] = {"no-such-marker", NULL};
+    const load_case*         lc       = (const load_case*)ctx;
+    cf_builder*              b        = cf_build(a);
+    const char*              files[2];
+
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    files[0] = lc->path;
+    files[1] = NULL;
+    (void)cf_builder_search_up(b, "file", CF_RANK_USER_FILE, NULL, files, nobody,
+                               CF_OPTIONAL);
+    return finish_create(b, digest, err);
+}
+
+static cf_bool as_it_is(const char* text, size_t n, char* out, size_t cap, size_t* need,
+                        void* user, char* why, size_t whycap) {
+    (void)user;
+    (void)why;
+    (void)whycap;
+    *need = 200u;
+    if (*need <= cap) {
+        memset(out, (n > 0u) ? text[0] : ' ', *need);
+    }
+    return CF_TRUE;
+}
+
+static int try_decoder(void* ctx, const cf_allocator* a, cf_u64* digest,
+                       cf_error* err) {
+    static const cf_pair pair = {"key", "a ${up::x} b"};
+    cf_builder*          b    = cf_build(a);
+
+    (void)ctx;
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_builder_decoder(b, "up", as_it_is, NULL, CF_DECODES_PLAIN);
+    (void)cf_builder_memory(b, "file", CF_RANK_USER_FILE, &pair, 1);
+    return finish_create(b, digest, err);
+}
+
+static int try_profiles(void* ctx, const cf_allocator* a, cf_u64* digest,
+                        cf_error* err) {
+    const load_case* lc = (const load_case*)ctx;
+    cf_builder*      b  = cf_build(a);
+
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_builder_profiles(b, "server", "x");
+    (void)cf_builder_file(b, "file", CF_RANK_USER_FILE, lc->path, NULL, 0);
+    return finish_create(b, digest, err);
+}
+
+static int try_file_by(void* ctx, const cf_allocator* a, cf_u64* digest,
+                       cf_error* err) {
+    cf_builder* b = cf_build(a);
+
+    (void)ctx;
+    *digest = 0;
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_builder_text(b, "which", "paths", 0u);
+    (void)cf_builder_int(b, "server.port", 0, 0, 0, 0u);
+    (void)cf_builder_describe(b, "server", "Where it listens");
+    (void)cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "which", "cf_oom_*.json",
+                             NULL);
+    return finish_create(b, digest, err);
+}
+
 static void test_builder_file(void) {
+    static load_case profiled = {"json", "{\"n\": 1, \"server\": {\"x\": {\"n\": 2}}}",
+                                 "cf_oom_profiles.json"};
     static load_case lc = {"json", "{\"server\": {\"port\": 8080}, \"name\": \"x\"}",
                            "cf_oom_paths.json"};
 
@@ -283,6 +362,17 @@ static void test_builder_file(void) {
     }
     check(spill(lc.path, lc.text), "the file is written");
     (void)cf_oom_sweep("a file", try_builder_file, (void*)&lc);
+#if !CF_PLATFORM_NONE /* it has no directory to begin in */
+    (void)cf_oom_sweep("a file looked for", try_builder_search, (void*)&lc);
+#else
+    (void)try_builder_search;
+#endif
+    (void)cf_oom_sweep("a text decoded", try_decoder, NULL);
+    (void)cf_oom_sweep("a file that a value chooses", try_file_by, NULL);
+    if (cf_has_feature("include")) {
+        check(spill(profiled.path, profiled.text), "a file with a profile");
+        (void)cf_oom_sweep("a profile in a file", try_profiles, (void*)&profiled);
+    }
 }
 
 #if CF_WITH_DIR

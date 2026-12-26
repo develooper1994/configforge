@@ -225,7 +225,8 @@ CF_API size_t cf_env_key(const char* prefix, const char* var, size_t varlen, cha
  * the environment needs one.
  *
  * Arguments that are not options are ignored: they are the program's
- * positional arguments, not configuration.
+ * positional arguments, not configuration. A contract may name some as
+ * keys (cf_builder_argument, 2.9), and then one too many is refused.
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. A NULL `s` fails with `s` as it was; argv is borrowed. */
@@ -353,6 +354,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
                         unsigned* used, cf_bool* by_content, cf_arena* arena,
                         cf_error* err);
 
+struct cf_stamp;
 struct cf_include_loader;
 struct cf_flatten;
 struct cf_unpacker; /* IWYU pragma: export */
@@ -378,6 +380,12 @@ typedef struct cfi_include_opts {
     size_t                           nunpackers;
     cf_arena*                        folding; /* CF_FOLD_NAMES: where the names are kept
                                                  while they are read; NULL: off */
+    const char* part;  /* the table of the document that is read; NULL: all of it */
+    const char* under; /* the key that every key is under; NULL: none (D-293) */
+    const char*
+        profiles;       /* the table that has the profiles', passed over; NULL: none */
+    const char* active; /* the active one's, read over the rest; NULL: none (D-301) */
+    cf_bool     again;  /* this is that second reading of the document */
 } cfi_include_opts;
 
 typedef struct cfi_include cfi_include;
@@ -414,6 +422,29 @@ cf_bool cfi_path_is_cfx(const char* path);
 cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
                            const struct cf_unpacker* const* list, size_t n,
                            cf_arena* ar);
+
+/* Internal: the part of its file that a source reads, and the key that all of it is
+   under (D-293); NULL for none, both borrowed. */
+void cfi_source_file_part(const cf_source* s, const char* part, const char* under);
+
+/* Internal: the directory above the one whose entry and everything from there down to
+   the file nobody else may write, looked at when the file is read; borrowed. */
+void cfi_source_file_trusted(const cf_source* s, const char* above);
+
+/* Internal: the path of a file source from here on, borrowed; NULL: it reads nothing,
+   as one that is optional and not there (D-302). */
+void cfi_source_file_path(const cf_source* s, const char* path);
+
+/* Internal: the table of profiles that a file, a document or each file of a directory
+   has, and the active one's in it, as a part (D-301); NULL for none, both borrowed. */
+void cfi_source_file_profiles(const cf_source* s, const char* profiles,
+                              const char* active);
+void cfi_source_dir_profiles(const cf_source* s, const char* profiles,
+                             const char* active);
+
+/* Internal: the stamp of the file as its last load read it; CF_FALSE where there is
+   none, as for a file that was not there, and for every other source. */
+CF_NODISCARD cf_bool cfi_source_file_stamp(const cf_source* s, struct cf_stamp* out);
 
 /* Internal: turns include and import on for a file or document source made
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
@@ -461,6 +492,24 @@ CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b,
                                                   const char* name, const char* format,
                                                   cf_app_platform platform,
                                                   char* const*    environment);
+
+/* The first bytes of the absolute `path` that are the directory above its first
+   `n`: 0 when none is above, or the path is not absolute. Text alone.
+   Guarantee: nothrow. A read. */
+CF_API size_t cfi_path_up(cf_app_platform platform, const char* path, size_t n);
+
+/* cf_builder_search_up's search: the path of the file, or of the first of `files`
+   in the project's root when none is there, in `buf`, of CF_PATH_MAX bytes. With
+   CF_TRUSTED_DIR `above` is what cfi_source_file_trusted is told, else NULL.
+   Guarantee: basic. A refusal says why in `err` and leaves `buf` unspecified. */
+CF_NODISCARD CF_API cf_bool cfi_search_up(cf_arena* ar, const char* from,
+                                          const char* const* files,
+                                          const char* const* roots, unsigned flags,
+                                          char* buf, const char** above, cf_error* err);
+
+/* Internal: `val` as a profile's name in `out`, cut where it does not fit: 1, 0 for an
+   empty one, -1 for one that is none. */
+int cfi_profile_name(const char* val, char* out, size_t cap);
 
 /* The profile a program was started with (D-120): `--profile=NAME` or
    `--profile NAME` in argv[1..] up to a `--` (the last wins, an empty NAME is
@@ -546,6 +595,10 @@ typedef struct cfi_overrides_ghost {
     const struct cf_defset* defs;
     cfi_write_how           how;
 } cfi_overrides_ghost;
+
+/* What cf_write tells an overrides file alone: a text that is written as it is, with no
+   "${" of it made a literal, and the length of an array, defined or not. */
+enum { CFI_WRITE_RAW = 2, CFI_WRITE_LENGTH = 3 };
 
 /* Whether `s`, or a stand-in for it, writes as an overrides file does. */
 CF_NODISCARD CF_API cf_bool cfi_source_is_overrides_write(const cf_source* s);

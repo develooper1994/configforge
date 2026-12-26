@@ -544,6 +544,9 @@ CF_NODISCARD CF_API cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* i
 /* The file at `path` opened as a feed, and closed again (D-174). */
 CF_NODISCARD CF_API cf_bool cfi_feed_open(cf_feed* f, const char* path, cf_error* err);
 CF_API void                 cfi_feed_close(cf_feed* f);
+/* What is left of an open FILE*, which it closes, as cf_blob_file reads `path`. */
+CF_NODISCARD CF_API cf_bool cfi_blob_rest(cf_blob* b, cf_arena* ar, const char* path,
+                                          void* stream, cf_error* err);
 
 /* The read window (2.4, D-173): a streaming reader's bounded view of a
    feed, over a buffer of `cap` bytes the reader supplies (CF_STREAM_WINDOW

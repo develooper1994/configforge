@@ -190,6 +190,26 @@ the list is empty. With files or other sources, `cf_fields_define` and `cf_field
 around a builder of your own. Where nothing may be read at run time, `gen
 build` writes such a struct as constants instead.
 
+One table serves two structs of the same type, each under a key of its own (2.9,
+D-292):
+
+```c
+(void)cf_fields_define_under(b, "cache.a", CF_FIELDS_OF(cache_fields));
+(void)cf_fields_define_under(b, "cache.b", CF_FIELDS_OF(cache_fields));
+/* ... the configuration c of b ... */
+cf_fields_read_under(c, "cache.a", CF_FIELDS_OF(cache_fields), &a, &err);
+```
+
+So does the struct of another language, where the two calls take the key as well:
+
+| Language | Defined | Read |
+| -------- | ------- | ---- |
+| C++ | `cf::Contract<Cache> a("cache.a")`, `b.define(a)` | `a.read(cfg, out, err)` |
+| Python | `cf.define(b, Cache, under="cache.a")` | `cf.read(cfg, Cache, under="cache.a")` |
+| Rust | `Cache::define_under(b, "cache.a")` | `Cache::read_under(&cfg, "cache.a")` |
+| Go | `b.DefineStructUnder("cache.a", &a)` | `cfg.FillUnder("cache.a", &a)` |
+| .NET | `b.Define<Cache>("cache.a")` | `cfg.Read<Cache>("cache.a")` |
+
 Keys are lowercase, dotted paths: `server.port`, `upstream.1.host`. A
 key is the same key in every source - that is what makes "which source
 won" a question with one answer.
@@ -441,6 +461,19 @@ the next load.
 `CF_REL_AT_MOST_ONE` is `CF_REL_ONE_OF` for keys that may all be absent: a
 `password` or a `password_file` or neither.
 
+Keys of a list's tables, or of what a map has under each name, are related within
+each table (2.9, D-305): with
+
+```c
+static const char* const own[] = {"peers.*.cert"};
+cf_builder_relation(b, CF_REL_REQUIRES, "peers.*.key", own, 1, NULL, &err);
+```
+
+a file whose second peer has a key and no certificate is refused with `'peers.1.key'
+(app.toml:9:7) requires 'peers.1.cert', which no source sets`. All keys of such a rule
+are in the same table. A schema says it in the `items` of the list, or in the
+`additionalProperties` of the map.
+
 A build with `CF_WITH_PATTERN` (off by default) has a sixth, of one key: its
 text matches a regular expression, the schema's `pattern` (D-218):
 
@@ -653,6 +686,32 @@ third's (34, 36). A program that adds sources of its own with ranks from 28
 to 36 shares that band with these. The environment is the builder's: the one
 `cf_builder_env` was given, or the process's.
 
+### The project's file, from anywhere in it
+
+A tool that is started somewhere in a project reads the project's file (2.9,
+D-298):
+
+```c
+static const char* const files[] = {"myapp.toml", ".config/myapp.toml", NULL};
+
+cf_builder_search_up(b, "project", CF_RANK_USER_FILE - 2, NULL, files, NULL,
+                     CF_OPTIONAL);
+```
+
+The search begins in the current directory, or in the absolute one given in
+place of the first `NULL`, and goes up. The nearest directory that has one of
+the names gives the file, and there the first name of the list wins. It ends at
+the root of the project, the nearest directory with a `.git`, or with one of the
+markers given in place of the second `NULL`. Nothing above the root is read, and
+in no project only the directory itself is looked in: a `/tmp/myapp.toml` of
+somebody else is never the program's.
+
+With `CF_TRUSTED_DIR` a file is refused that others than its owner could have put
+there or changed, on a platform that can say so. Where no file is found, the
+source is the first name in the root, so the report shows where one would be
+read. In C++ and Rust it is `search_up`, in Go and .NET `SearchUp`, in Python
+`Builder.search_up("project", ["myapp.toml"])`.
+
 ### Profiles
 
 A program that called `cf_builder_app_files` also reads a file per
@@ -674,6 +733,35 @@ defines the key `profile` itself keeps its definition. `cf_profile(cfg)`
 returns the name (NULL for none), a derived configuration keeps it, and the
 report's `"profile"` is it unless the program's own `cf_report_info.profile`
 names one.
+
+### A profile in the file itself
+
+A profile that changes a few keys needs no second file (2.9, D-301). The program
+says so before it adds its files:
+
+```c
+cf_builder_profiles(b, NULL, NULL);
+cf_builder_app_files(b, "myapp", "toml");
+```
+
+```toml
+port = 8080
+log = "debug"
+
+[profile.production]
+port = 80
+```
+
+With `--profile production` the port is 80, and `log` is what the file says for all.
+The tables of other profiles are passed over. A list in a profile's table replaces the
+file's. Every format has it, and so has each file of a `conf.d/`; a file that is
+included is read as it stands.
+
+The second argument is another name for the table, the third the profile's name where
+the program knows it: `""` is none, and NULL looks in the command line and the
+environment that the builder has by then. In that table only tables may stand, so
+`[profile]` with a key in it is refused. In C++, Python and Rust it is `profiles`, in
+Go and .NET `Profiles`.
 
 ## 5. Asking why
 
@@ -744,11 +832,53 @@ server.url = "https://web1:9443/"  (text)
   default     not present
 ```
 
+`${key:-text}` is the text where the key has no value, or an empty one (2.9,
+D-299), and the text may refer in its turn:
+
+```ini
+url = https://${server.host:-${fallback.host:-localhost}}/
+```
+
+A default that the program gave a key is its value, so the text is then not
+used. What is not used is not asked for either.
+
 A reference to a key with no value, a cycle, and a plain key showing a
 `CF_SENSITIVE` one are refused at construction, naming the key. `$${`
 is a literal `${`, and `${HOME}`, which names no key, is refused rather
 than read as a directory called "${HOME}". A program's own default is
 never read for references.
+
+### One encrypted value
+
+A file that anybody may read can have one value in it that is encrypted (2.9,
+D-300). The program gives the function that decrypts it a name, and the value
+says that name before its text:
+
+```ini
+[db]
+user = app
+password = ${vault::9f86d081884c7d65}
+```
+
+```c
+static cf_bool open_vault(const char* text, size_t n, char* out, size_t cap,
+                          size_t* need, void* user, char* why, size_t whycap) {
+    /* Write at most `cap` bytes to `out` and set `*need` to how many there are;
+       with too little room it is called once more. A reason in `why` is shown. */
+}
+
+cf_builder_decoder(b, "vault", open_vault, &keys, 0);
+cf_builder_text(b, "db.password", NULL, CF_SENSITIVE);
+```
+
+```python
+builder.decoder("vault", lambda text: fernet.decrypt(text.encode()))
+```
+
+The key has to be `CF_SENSITIVE`, because what is decoded is a secret;
+`CF_DECODES_PLAIN` says of a decoder that it is not, base64 for one. The text
+ends at the first `}`, and what the function gives is neither read for
+references nor shown. The library has no cipher of its own.
 
 ## 6. Reading values
 
@@ -858,6 +988,9 @@ defined with the members, so `upstream.count` needs a definition only to say how
 many there may be: `cf_builder_int(b, "upstream.count", 1, 1, 8, 0)`. A program
 reads the tables in order with `cf_array_count` and `cf_array_key`.
 
+Who may set the members says nothing about how many there are: where a source must
+not make the list longer or shorter, give `upstream.count` the same policy.
+
 The whole list is that of the source that has its length: a file above another
 replaces the list, and no member of a table comes from the table of the same
 number below. A source above that one changes one member with its key,
@@ -925,7 +1058,41 @@ definition stands beside the names, as `server.default.port` would, since a user
 pick that name. A list may be in such a table and a map in a list's,
 `upstream.*.limit.<user>.max`, and `labels.<name>` is a value of each name.
 
-The program asks for the names:
+A struct of the program's own takes them in one call (2.9, D-291). In C a field of
+the element is its name; in C++ the map's key is:
+
+```c
+static const cf_field server_fields[] = {
+    CF_FIELD_NAME(server, name),                       /* char name[32] */
+    CF_FIELD_TEXT_WITH(server, host, "host", NULL, CF_REQUIRED, NULL),
+    CF_FIELD_UINT(server, port, "port", 80, 1, 65535)};
+static const cf_field_table server_table = {CF_FIELDS_OF(server_fields)};
+
+CF_FIELD_TABLES(settings, servers, count, "server.<name>", server_table),
+```
+
+```cpp
+struct Settings {
+    std::map<std::string, Server>      server;   /* [server.alpha] */
+    std::map<std::string, std::string> labels;   /* labels = {team = "x"} */
+};
+CF_FIELDS(Settings, (server), (labels))
+```
+
+For `labels.<name>` in C the element has the name and one field of the key `""`.
+
+| Language | The member |
+| -------- | ---------- |
+| C++ | `std::map<std::string, Server>`, `std::unordered_map` |
+| Python | `server: dict[str, Server]`, a dataclass |
+| Rust | `server: BTreeMap<String, Server>`, `HashMap`, in `settings!` |
+| Go | `Server map[string]Server` |
+| .NET | `Dictionary<string, Server>`, `SortedDictionary`, their interfaces |
+
+Each has a map of values too, `dict[str, int]`, whose range is the values'. A map is
+empty where no source has a name, and is not told so.
+
+A program without such a struct asks for the names:
 
 ```c
 cf_iter it;
@@ -1220,6 +1387,9 @@ builder. Directory and include-specific refusal rules still apply.
 For ordinary files, start with the short forms below. They add a required
 user-ranked source or export the configured values (not untouched defaults).
 Export does not modify a managed source through the write-back policy API.
+What is exported is in the clear, a `CF_SENSITIVE` key's value and what a decoder
+made of a `${name::text}` included: with such a value among them a new file has mode
+0600, whatever the umask, and one that was there keeps its mode (POSIX).
 
 | Language | Read with a Builder | Export after creating the config |
 | --- | --- | --- |
@@ -1611,6 +1781,226 @@ bases and bases that declare their own encoding keep their own rules.
 `CF_WITH_COMPOSE=OFF` leaves a stub that reports `CF_E_CAPABILITY`.
 Composition is currently a C API. The C++, Rust and Python bindings
 will take these callbacks when the document events become public.
+
+### A table of a shared file
+
+A file that several programs share has a table for each, as `pyproject.toml` has
+`[tool.myapp]`. `part` reads that table alone, as if it were the file, and `under`
+puts what a file has under a key (2.9, D-293):
+
+```c
+cf_file_source_options o;
+cf_file_source_options_init(&o);
+o.part  = "tool.myapp"; /* [tool.myapp] port = 1 is the key port */
+o.under = "server";     /* and with this server.port; each works alone */
+cf_builder_file_with(b, "project", CF_RANK_USER_FILE, "pyproject.toml", &o);
+```
+
+What is outside the table is passed over, so its names need not be keys. A file
+without the table has no keys, and a value or an array in its place is refused. In the
+other languages: `filePart` (C++), `FilePart` (Go, .NET), `file_part` (Rust), and
+`file(..., part=, under=)` in Python.
+
+### A file that a value chooses
+
+A program that works with one of several databases can have a file for each
+(2.9, D-302):
+
+```c
+cf_builder_text(b, "db", "sqlite", 0u);
+cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "conf/db-*.toml", NULL);
+```
+
+```
+./myapp --db mysql                # also reads conf/db-mysql.toml
+```
+
+The value takes the place of the `*`, from whichever source it comes. It is a name of
+letters, digits, `_` and `-`; with no value, no file is read. The file is read after
+every other source and has the rank that it is given. It may have the key that chooses
+the next such file, but it cannot give its own key another value.
+
+The last argument is that of `cf_builder_file_with`: `under = "db"` puts what the file
+has under `db`, and `CF_OPTIONAL` in `flags` allows a value without a file. A derived
+configuration keeps the value; to change it, load again. In C++ it is `fileBy`, in
+Python and Rust `file_by`, in Go and .NET `FileBy`.
+
+### Letters, counts and arguments
+
+`tool -vvx -p8080 in.txt out.txt` needs three things that a key's name does not say
+(2.9, D-295):
+
+```c
+cf_def d;
+
+cf_builder_int(b, "port", 80, 1, 65535, 0u);
+cf_builder_alias(b, "port", "p");        /* -p 80, -p80 and -p=80 */
+
+cf_def_init(&d, CF_TYPE_INT, "verbose");
+d.flags = CF_COUNTED;                    /* each time adds one: -vv is 2 */
+cf_builder_define(b, &d);
+cf_builder_alias(b, "verbose", "v");
+
+cf_builder_text(b, "from", NULL, CF_REQUIRED);
+cf_builder_text(b, "to", ".", 0u);
+cf_builder_argument(b, "from");          /* the first argument without a dash */
+cf_builder_argument(b, "to");            /* and the second */
+```
+
+Letters that take no value are one word, and the last of them may take one: `-vvxp 80`.
+`--verbose=5` sets the number and `--no-verbose` makes it 0. What is behind `--` is an
+argument also when it begins with a dash. A list as the last argument takes all that
+are left.
+
+A program that names no argument has the rest of the command line to itself, as
+before. With one named, an argument more than the program takes is refused, and
+`cf_usage` begins with `Usage: tool [options] <from> [<to>]`.
+
+In a struct they stand behind the field: `CF_FIELD_ALIAS(settings, "p")`,
+`CF_FIELD_ARGUMENT(settings)`, and `CF_COUNTED` among the flags. In the other languages:
+
+| | option | counted | argument |
+|---|---|---|---|
+| C++ | `cf::alias("p")` | `cf::counted` | `cf::argument` |
+| Python | `cf.Alias("p")` | `cf.Counted` | `cf.Argument` |
+| Go | `alias=p` | `counted` | `argument` |
+| .NET | `[Alias("p")]` | `[Counted]` | `[Argument]` |
+| Rust | `.alias("port", "p")` | `flag::COUNTED` | `.argument("from")` |
+| a schema | `"x-alias": ["p"]` | `"x-counted": true` | `"x-argument": 1` |
+
+### Commands
+
+`tool serve --port 80` and `tool build --release` are one program with two sets of
+keys. The key that names the command has `CF_COMMAND`, and the table of each name has
+that command's keys (2.9, D-296):
+
+```c
+static const char* const commands[] = { "serve", "build", NULL };
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_TEXT, "command");
+d.flags   = CF_COMMAND | CF_REQUIRED;
+d.allowed = commands;
+cf_builder_define(b, &d);
+
+cf_builder_int(b, "serve.port", 80, 1, 65535, 0u);
+cf_builder_alias(b, "serve.port", "p");
+cf_builder_text(b, "serve.root", NULL, CF_REQUIRED);
+cf_builder_argument(b, "serve.root");
+cf_builder_text(b, "build.profile", "debug", 0u);
+cf_builder_alias(b, "build.profile", "p");
+```
+
+Behind `serve`, `--port` and `-p` are `serve.port`, and an option that the command does
+not have is the program's own. The whole name, `--serve.port`, works in every place.
+`-p` may be one key of `serve` and another of `build`. `serve.root` is required only
+when the command is `serve`, and the same holds for a rule between keys.
+
+Each key is still a key: a file has `[serve]` with `port = 80`, and the environment
+`MYAPP_SERVE__PORT`. A command may have commands: `remote.what` with `CF_COMMAND` in the
+table of `remote` makes `tool remote add`.
+
+`cf_usage` of a configuration whose command is `serve` shows the usage of
+`tool serve`. The completions that `configforge gen` writes for Bash, Zsh and Fish offer
+what the command has.
+
+In a program's own structs, each command is a struct under its name, and the one that
+was given is read: `cf_fields_define_under(b, "serve", ...)`, then
+`cf_fields_read_under(c, "serve", ...)`. In Python:
+
+```python
+class Tool:
+    command: Annotated[Literal["serve", "build"], cf.Command]
+
+parts = {"serve": Serve, "build": Build}
+b = cf.define(cf.Builder(), Tool)
+for name, part in parts.items():
+    cf.define(b, part, under=name)
+...
+tool = cf.read(cfg, Tool)
+job = cf.read(cfg, parts[tool.command], under=tool.command)
+```
+
+The key is `cf::command` in C++ (an enumeration with `CF_ENUM`, or `cf::among`),
+`oneof=serve|build,command` in Go, `[Command]` on an enum in .NET, `flag::COMMAND` in Rust
+and `"x-command": true` beside the `enum` in a schema.
+
+### Headings in the usage, and hidden keys
+
+The usage is one list until a table has a text (2.9, D-303):
+
+```c
+cf_builder_describe(b, "server", "Where it listens");
+cf_builder_describe(b, "serve", "Answers requests"); /* a command */
+```
+
+```
+Commands:
+  serve
+        Answers requests
+  build
+
+Options:
+  --verbose
+        default false
+
+[server] Where it listens
+  --server.port <int>
+        default 8080
+```
+
+The keys are defined first. The tables of a list are `peers.*`. A man page, a sample
+file, a schema (`description`) and the completions of Zsh, Fish and PowerShell have the
+text too.
+
+A key with `CF_HIDDEN` is in the schema and in none of the others. It is read and checked
+like any other, and it is no secret: errors and reports name it.
+
+A section of a struct says it in place: `(server, cf::doc("Where it listens"))` in C++,
+`Annotated[Server, cf.Doc("...")]` or the docstring of the class in Python,
+`[Description("...")]` in .NET, the `doc` tag in Go. Hidden are `cf::hidden`,
+`cf.Hidden`, `[Hidden]` and `hidden` in the `cf` tag. The text itself is
+`cfg.usage("myapp", "MYAPP_")` in each of them (`Usage` in Go and .NET).
+
+### A null in a document
+
+A key with `CF_NULLABLE` may be `null` in a document, which then says nothing about it: a
+source below counts, or the default, or the key has no value (2.9, D-304). In JSON:
+
+```json
+{"port": null, "tags": null, "server": null}
+```
+
+`"type": ["integer", "null"]` in a schema sets the flag, and so does the type of a field:
+`std::optional<int>`, `int | None`, `Option<u16>`, `*int` or `optional` in Go, `int?`.
+A required key that may be null has to be there, and `null` is enough.
+
+`server: null`, and `server:` with nothing under it in YAML, is an empty table and needs
+no flag. Anywhere else a null is a value of the wrong type, and an error. `cf_explain`
+shows a null with the outcome `null`.
+
+### A path relative to its file
+
+`data = "db"` in `/etc/myapp/app.toml` reads as a path beside that file, and a program
+that opens it opens one under its working directory. With `CF_FILE_RELATIVE` the
+key's value has the directory in front, `/etc/myapp/db` (2.9, D-294):
+
+```c
+cf_def d;
+
+cf_def_init(&d, CF_TYPE_TEXT, "data");
+d.flags = CF_FILE_RELATIVE;  /* or among the flags of a CF_FIELD */
+cf_builder_define(b, &d);
+```
+
+It is the directory of the file that has the value: of a drop-in, and of an included
+file. An absolute path and an empty text stay, and so does what the environment, the
+command line and the definition give, which is relative to the working directory. A
+list has it for each value. `cf_explain` also shows what the file says.
+
+In the other languages: `cf::flags(CF_FILE_RELATIVE)` (C++), `cf.FileRelative`
+(Python), `file-relative` (Go), `[FileRelative]` (.NET), `flag::FILE_RELATIVE` (Rust),
+and `"x-file-relative": true` in a schema.
 
 ### Files that include files
 
@@ -2092,6 +2482,9 @@ others refuse, since their structure is only known by reading them (D-180).
 
 ## 9. Secrets
 
+A document that cannot be read is refused with its line and column, and without the
+text that was there: a password that lacks its quotes is what is there most often.
+
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:
 `explain()`, `inspect()`, `cf_diff_text`, a validation message and a
 value-blind report all show that it exists, where it was set and how
@@ -2431,6 +2824,44 @@ whole change, and writes it in one transaction or not at all. Under
 `cf_live`, `cf_live_commit(live, e, note, &err)` commits and reloads in
 one step, so the change reaches readers through the same build, check
 and mode an edited file does (D-54).
+
+### A struct written back
+
+A program that read its settings into a struct changes the struct, and
+`cf_fields_edit` puts it into an edit (2.9, D-297). What the configuration already
+says stays out, so a window's new width is one key in the file and not forty:
+
+```c
+cf_edit* e = cf_edit_begin(cfg, "user", &err);
+
+s.port = 9090;
+if (cf_fields_edit(e, NULL, CF_FIELDS_OF(fields), &s, &err)) {
+    /* only "port" is in the edit; the others keep the source they have */
+}
+if (!cf_edit_commit(e, "from the window", &err)) {
+    /* nothing written; err names the key and why */
+}
+```
+
+`user` is a file that the program writes, which may be missing until then:
+`cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path)` and
+`cf_builder_writable(b, "user")`. In the other languages one call does both:
+
+| Language | The file | The struct |
+|---|---|---|
+| C++ | `b.overrides("user", rank, path)` | `contract.edit(cfg, e, s, err)`, `e.commit()` |
+| Go | `b.Overrides("user", rank, path)` | `cfg.Edit("user").SetStruct(&s).Commit("")` |
+| .NET | `b.Overrides("user", rank, path)` | `cfg.Edit("user").Put(s).Commit()` |
+| Python | `b.overrides("user", path)` | `with cf.edit(cfg, "user") as e: e.put(s)` |
+| Rust | `b.overrides("user", rank, path)` | `e.put(&s); e.commit(None)` |
+
+A list loses the elements beyond its new length, and a map the names that the struct
+no longer has. What the struct does not know of an element that stays, a newer
+version's setting or a person's, stays with it, and a `${...}` stays as it is written. A pointer that is nil, `None` or
+`null` unsets its key, and the next source down gives it again.
+
+A program that has no struct sets its keys one by one and calls
+`cf_edit_changes(e, 0)`, which leaves out what is as it was.
 
 ### Editing a user's file
 
@@ -3213,7 +3644,9 @@ float or a double, a `std::string`, an enumeration with `CF_ENUM`, a
 `std::chrono::duration`, a type made from a `std::string` as
 `std::filesystem::path` is - what its constructor throws is the refusal,
 with the file and the line - or a `std::vector` or `std::optional` of one,
-or a `std::vector` of a struct, which is a list of tables.
+or a `std::vector` of a struct, which is a list of tables. A `std::map` or
+`std::unordered_map` from `std::string`, of a struct or of a value, has the
+names that the user picks (2.9).
 
 `load` throws `cf::Refused`, which is a `cf::Error` and a
 `std::exception`. `cf::try_load(s, err, "myapp", argc, argv)` is false
@@ -3480,7 +3913,8 @@ a section (`server.port`). A field without a default is required, and an
 `str`; a `Literal` of texts or an `Enum` (its values when they are texts,
 its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
 written `1h30m`; or a `list` of one of them, or of a dataclass, which is a
-list of tables. The library checks all of it,
+list of tables; or a `dict[str, T]` of the same, whose names the user picks (2.9).
+The library checks all of it,
 so a refusal has the key and the place it always had, and a type the
 contract cannot hold is a `TypeError` that names the field. `load` reads
 the command line, the environment and the defaults, and refuses a key the
@@ -3556,7 +3990,8 @@ the `default` tag's, or the value the struct already has when that is
 not zero; a field with neither is required, a pointer is nil and an
 `optional` one stays as it is. A field is a bool, a number (at least its
 type's range holds), a string, a `time.Duration`, a type with
-`UnmarshalText`, or a slice of one or of a struct (a list of tables).
+`UnmarshalText`, or a slice of one or of a struct (a list of tables), or a
+map from string of the same, whose names the user picks (2.9).
 
 `LoadFrom(&s, builder)` takes files and other sources.
 `builder.DefineStruct(&s)` and `cfg.Fill(&s)` are its two halves, for a

@@ -3,9 +3,10 @@ the program writes it from the test contract, the module is imported by its
 path, and a configuration is read through its dataclass.
 
     CONFIGFORGE_LIB=<libconfigforge> python3 test_gen_python.py
-        <bindings/python/src> <configforge-gen> <schema> <workdir> [<lists>]
+        <bindings/python/src> <configforge-gen> <schema> <workdir> [<lists> <maps>]
 
-`lists` is a schema with lists of values and of tables (D-278).
+`lists` is a schema with lists of values and of tables (D-278), `maps` one with
+names that the user picks (D-291).
 """
 
 import importlib.util
@@ -113,6 +114,31 @@ if len(sys.argv) > 5 and sys.argv[5]:
         listed({"srv": {"up": [{"note": "n"}]}})
     except cf.Error as err:
         assert "srv.up.0.host" in str(err), str(err)
+    else:
+        raise AssertionError("a table without its host was accepted")
+if len(sys.argv) > 6 and sys.argv[6]:
+    maps = load("gen_maps", sys.argv[6])
+
+    def mapped(pairs):
+        """Settings of a source's pairs, through the contract with maps."""
+        b = maps.contract(cf.Builder()).memory("m", cf.rank.USER_FILE, pairs)
+        return cf.read(b.create(), maps.Settings)
+
+    none = mapped({})
+    assert (none.server, none.app.labels, none.app.n) == ({}, {}, 1), none
+    some = mapped({"server.beta.host": "b", "server.alpha.host": "a",
+                   "server.alpha.port": "9", "server.alpha.tls.cert": "c",
+                   "server.alpha.env.home": "/root", "server.alpha.up.count": "1",
+                   "app.labels.one": "1", "pool.count": "1", "pool.0.limit.x.max": "7"})
+    assert list(some.server) == ["alpha", "beta"] and some.app.labels == {"one": 1}, some
+    a, b = some.server["alpha"], some.server["beta"]
+    assert (a.host, a.port, a.tls.cert, a.env) == ("a", 9, "c", {"home": "/root"}), a
+    assert (b.host, b.port, b.tls.cert, b.env, b.up) == ("b", 80, None, {}, []), b
+    assert a.up[0].weight == 1 and some.pool[0].limit["x"].max == 7, some
+    try:
+        mapped({"server.a.port": "1"})
+    except cf.Error as err:
+        assert err.key == "server.a.host", str(err)
     else:
         raise AssertionError("a table without its host was accepted")
 print("gen.python ok")

@@ -122,6 +122,18 @@ int cf_platform_dir_list_trusted(const char* path, char (*names)[CF_PLATFORM_NAM
     return cf_platform_dir_list(path, names, max, err);
 }
 
+cf_bool cf_platform_cwd(char* out, size_t cap) {
+    if ((out != NULL) && (cap > 0u)) {
+        out[0] = '\0';
+    }
+    return CF_FALSE;
+}
+
+int cf_platform_path_kind(const char* path) {
+    (void)path;
+    return CF_PATH_NONE;
+}
+
 int cf_platform_world_readable(const char* path) {
     (void)path;
     return -1;

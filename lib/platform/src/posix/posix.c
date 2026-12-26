@@ -307,6 +307,23 @@ cf_bool cf_platform_stamp(const char* path, cf_stamp* out) {
     return CF_TRUE;
 }
 
+cf_bool cf_platform_cwd(char* out, size_t cap) {
+    if ((out == NULL) || (cap == 0u)) {
+        return CF_FALSE;
+    }
+    /* Linux gives "(unreachable)/..." for a directory outside the root. */
+    return ((getcwd(out, cap) != NULL) && (out[0] == '/')) ? CF_TRUE : CF_FALSE;
+}
+
+int cf_platform_path_kind(const char* path) {
+    struct stat st;
+
+    if ((path == NULL) || (stat(path, &st) != 0)) {
+        return CF_PATH_NONE;
+    }
+    return S_ISDIR(st.st_mode) ? CF_PATH_DIR : CF_PATH_OTHER;
+}
+
 /* There is no registry here, and a source that read none would look
    like an empty one. */
 cf_bool cf_platform_has_registry(void) {

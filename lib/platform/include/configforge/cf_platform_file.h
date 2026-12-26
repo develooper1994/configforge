@@ -19,6 +19,7 @@
 #ifndef CONFIGFORGE_CF_PLATFORM_FILE_H
 #define CONFIGFORGE_CF_PLATFORM_FILE_H
 
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_file.h"
 #include "configforge/cf_port.h"
@@ -83,6 +84,13 @@ extern "C" {
  * the file cannot be opened, or on a build with no stdio.
  * ------------------------------------------------------------------ */
 
+/* What a change check compares of a file (cf_platform_stamp, cf_platform.h). */
+typedef struct cf_stamp {
+    cf_i64  mtime;
+    cf_i64  size;
+    cf_bool present;
+} cf_stamp;
+
 #if CF_INTERNAL_API
 CF_API void* cf_platform_fopen(const char* path, const char* mode);
 
@@ -91,6 +99,26 @@ CF_API void* cf_platform_fopen(const char* path, const char* mode);
  * a build with no files answers CF_E_CAPABILITY and not a plain "cannot
  * open" (K-11b, D-220). */
 CF_NODISCARD CF_API cf_bool cf_platform_has_files(void);
+
+/* A plain file read whole through one descriptor, between two stamps of it, which are
+   the same when it did not change: its bytes and a NUL, from `ar`. `between`, unless
+   NULL, is called after the first. CF_FALSE, and nothing said, for whatever else there
+   is at the path, for an error, and on a platform that has it not. `rest` is then the
+   FILE* that was opened, for the caller to read and close, because a pipe is opened
+   once only; or NULL, and cf_platform_fopen says why. */
+typedef struct cfi_slurp {
+    const char* p;
+    size_t      n;
+    cf_stamp    before;
+    cf_stamp    after;
+    void*       rest;
+    cf_bool     steady; /* `rest` is a plain file, which a stamp says something of */
+} cfi_slurp;
+CF_NODISCARD CF_API cf_bool cfi_platform_slurp(const char* path, cf_arena*        ar,
+                                               void (*between)(void* user), void* user,
+                                               cfi_slurp* out);
+/* Whether two stamps are of one state. Guarantee: nothrow. */
+CF_NODISCARD CF_API cf_bool cfi_stamp_same(const cf_stamp* a, const cf_stamp* b);
 
 /* ------------------------------------------------------------------ *
  * The core of cf_file_replace (cf_file.h; D-224, D-127)
@@ -150,6 +178,13 @@ CF_API int cf_platform_write_file_if_with(const char* path, const void* data,
 CF_API int cf_platform_write_file_new(const char* path, const void* data, size_t size,
                                       const cf_file_options* o, unsigned fail_at,
                                       cf_error* err);
+
+/* cf_file_replace, or with `only_new` cf_platform_write_file_new, of a document with
+   secrets: a file that was not there is its owner's alone (0600), whatever the umask.
+   One that was there keeps its mode. Windows: as those are. */
+CF_API int cfi_file_write_private(const char* path, const void* data, size_t size,
+                                  const cf_file_options* o, cf_bool only_new,
+                                  cf_error* err);
 
 /* How many steps can fail: POSIX 6, Windows 5, none 0. */
 CF_API unsigned cf_platform_write_steps(void);

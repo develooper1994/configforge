@@ -853,7 +853,7 @@ static cf_bool name_given(const cf_keyspace* ks, const char* key, size_t n) {
 
         for (c = e->chain; c != NULL; c = c->next) {
             if (((c->flags & (unsigned)CF_CAND_DEFAULT) == 0u) &&
-                (c->outcome != CF_OUT_TRUNCATED) &&
+                (c->outcome != CF_OUT_TRUNCATED) && (c->outcome != CF_OUT_NULL) &&
                 ((c->outcome != CF_OUT_REJECTED) ||
                  (CF_CAND_REFUSAL(c) != CF_REFUSAL_NONE))) {
                 given = CF_TRUE;
@@ -1017,8 +1017,12 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
             }
         } else if (ok && !open && ((d->flags & CF_REQUIRED) != 0u) &&
                    ((e == NULL) || (e->selected == NULL)) && !cfi_entry_failed(e)) {
-            ok = cf_error_set(err, CF_E_REQUIRED, key, at,
-                              "'%s' is required and has no value", key);
+            key[n - ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u)] = '\0';
+            ok = (cfi_said_null(ks, d, key, e) ||
+                  cf_error_set(err, CF_E_REQUIRED, key, at,
+                               "'%s' is required and has no value", key))
+                     ? CF_TRUE
+                     : CF_FALSE;
         } else {
             /* it has a value, or need have none */
         }
@@ -1029,13 +1033,47 @@ static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
     return CF_TRUE;
 }
 
+/* What the relations of the contract say of one element (D-305). */
+static cf_bool element_related(const cf_keyspace* ks, const cf_defset* ds,
+                               const cfi_names* names, const member_at* m, cf_bool open,
+                               cf_error* err) {
+    cfi_element of;
+
+    of.key     = m->key;
+    of.n       = m->end - 1u;
+    of.pattern = m->pattern;
+    of.patlen  = m->patlen - 1u;
+    return ds->members_related ? ds->relate(ks, ds, names, &of, open, err) : CF_TRUE;
+}
+
+/* The same of a value that a map has under a name, "labels.<name>", which has nothing
+   to be related to but may have a pattern. */
+static cf_bool value_related(const cf_keyspace* ks, const cf_defset* ds,
+                             const cfi_names* names, const cf_entry* e, cf_bool open,
+                             cf_error* err) {
+    char        pattern[CF_KEY_MAX];
+    cfi_element of;
+
+    if (!ds->members_related || !has_maps(ds)) {
+        return CF_TRUE;
+    }
+    of.key     = e->key;
+    of.n       = e->keylen;
+    of.pattern = pattern;
+    of.patlen  = cfi_member_pattern(ds, e->key, e->keylen, pattern, sizeof pattern);
+    return ((of.patlen != 0u) && (pattern[of.patlen - 1u] == '>'))
+               ? ds->relate(ks, ds, names, &of, open, err)
+               : CF_TRUE;
+}
+
 /* A list has its length and as many elements; one that no source gave a
    member of is a table still. */
 static cf_bool table_whole(const cf_keyspace* ks, const cf_defset* ds,
-                           const cf_entry* length, cf_bool open, size_t* room,
-                           cf_apply_report* report, cfi_errors* errors, cf_error* err) {
-    const cf_i64 count = length->selected->value.u.i;
-    const size_t found = elements_of(ks, length, (cf_u64)count, CF_TRUE);
+                           const cfi_names* names, const cf_entry* length, cf_bool open,
+                           size_t* room, cf_apply_report* report, cf_error* err) {
+    cfi_errors*  errors = names->errors;
+    const cf_i64 count  = length->selected->value.u.i;
+    const size_t found  = elements_of(ks, length, (cf_u64)count, CF_TRUE);
     empty_walk   w;
 
     if ((cf_u64)found == (cf_u64)count) {
@@ -1059,7 +1097,8 @@ static cf_bool table_whole(const cf_keyspace* ks, const cf_defset* ds,
     empty_start((cf_u64)count, CF_TRUE, &w);
     while (empty_next(ks, ds, length, &w) != CF_FALSE) {
         if (!element_whole(ks, ds, &w.m, open, length->selected->at, report, errors,
-                           err)) {
+                           err) ||
+            !element_related(ks, ds, names, &w.m, open, err)) {
             return CF_FALSE;
         }
     }
@@ -1082,8 +1121,10 @@ static cf_bool table_unmeasured(const cf_keyspace* ks, const member_at* m,
     return cfi_errors_keep(errors, err);
 }
 
-cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
-                          cf_apply_report* report, cfi_errors* errors, cf_error* err) {
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds,
+                          const cfi_names* names, cf_bool open, cf_apply_report* report,
+                          cf_error* err) {
+    cfi_errors*     errors = names->errors;
     const cf_entry* before = NULL;
     size_t          room   = EMPTY_TABLES_MAX;
     member_at       m;
@@ -1102,7 +1143,8 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool op
                  !table_unmeasured(ks, &m, e, errors, err)) ||
                 !named_whole(ks, ds, &m, report, errors, err) ||
                 !element_whole(ks, ds, &m, open, e->selected->at, report, errors,
-                               err)) {
+                               err) ||
+                !element_related(ks, ds, names, &m, open, err)) {
                 return CF_FALSE;
             }
         }
@@ -1112,8 +1154,11 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool op
         if ((d != NULL) && (cf_defset_list(ds, e->key, e->keylen) == NULL)) {
             ++report->defaults_used;
         }
+        if (!value_related(ks, ds, names, e, open, err)) {
+            return CF_FALSE;
+        }
         if (table_length(ds, e) &&
-            !table_whole(ks, ds, e, open, &room, report, errors, err)) {
+            !table_whole(ks, ds, names, e, open, &room, report, err)) {
             return CF_FALSE;
         }
         before = e;
@@ -1210,13 +1255,14 @@ void cfi_members_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* name
     (void)names;
 }
 
-cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds, cf_bool open,
-                          cf_apply_report* report, cfi_errors* errors, cf_error* err) {
+cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds,
+                          const cfi_names* names, cf_bool open, cf_apply_report* report,
+                          cf_error* err) {
     (void)ks;
     (void)ds;
     (void)open;
     (void)report;
-    (void)errors;
+    (void)names;
     (void)err;
     return CF_TRUE;
 }

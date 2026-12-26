@@ -83,9 +83,42 @@ cf_i32 cf_ref_get(const cf_refcount* rc) {
  * Byte-wise comparison
  * ------------------------------------------------------------------ */
 
+#if defined(__GNUC__) && defined(__BYTE_ORDER__) && defined(__OPTIMIZE__) &&           \
+    !defined(__OPTIMIZE_SIZE__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#define CF_CMP_WORDS 1
+#define CF_CMP_SHORT 64u
+#else
+#define CF_CMP_WORDS 0
+#endif
+
 int cf_cmp_bytes(const char* a, size_t alen, const char* b, size_t blen) {
     const size_t n = (alen < blen) ? alen : blen;
-    const int    c = (n != 0u) ? memcmp(a, b, n) : 0;
+    int          c;
+
+#if CF_CMP_WORDS
+    /* Eight bytes as one number, the last ones with some seen before: a key ends
+       before a call of memcmp has begun. */
+    if ((n >= sizeof(cf_u64)) && (n <= CF_CMP_SHORT)) {
+        const size_t last = n - sizeof(cf_u64);
+        size_t       i    = 0;
+
+        for (;;) {
+            cf_u64 x;
+            cf_u64 y;
+
+            (void)memcpy(&x, &a[i], sizeof x);
+            (void)memcpy(&y, &b[i], sizeof y);
+            if (x != y) {
+                return (__builtin_bswap64(x) < __builtin_bswap64(y)) ? -1 : 1;
+            }
+            if (i == last) {
+                return (alen == blen) ? 0 : ((alen < blen) ? -1 : 1);
+            }
+            i = ((i + sizeof x) < last) ? (i + sizeof x) : last;
+        }
+    }
+#endif
+    c = (n != 0u) ? memcmp(a, b, n) : 0;
 
     if (c != 0) {
         return (c < 0) ? -1 : 1;
@@ -125,6 +158,11 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
 
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
+    }
+    if ((v < 10u) && (cap > 1u)) { /* an index, a column */
+        buf[0] = (char)('0' + (int)v);
+        buf[1] = '\0';
+        return 1;
     }
     /* Two digits a division, and none wider than what is left needs. */
     while (v > (cf_u64)0xFFFFFFFFu) {
@@ -388,6 +426,80 @@ size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...) {
     r = cf_vformat(&o, fmt, ap);
     va_end(ap);
     return at + r;
+}
+
+/* How many bytes at p[0, left) are one character that a terminal acts on: 0, 1, or 2
+   for one of C1. */
+static size_t fmt_control(const char* p, size_t left) {
+    const unsigned char c = (unsigned char)p[0];
+    size_t              n = 0u;
+
+    if ((c < 0x20u) || (c == 0x7Fu)) {
+        n = 1u;
+    } else if ((c == 0xC2u) && (left > 1u) && ((unsigned char)p[1] >= 0x80u) &&
+               ((unsigned char)p[1] < 0xA0u)) {
+        n = 2u;
+    } else {
+        /* a character to be read */
+    }
+    return n;
+}
+
+/* One such character, of `n` bytes at p. */
+static void fmt_put_shown(cf_fmt_out* o, const char* p, size_t n) {
+    static const char hex[] = "0123456789abcdef";
+    const unsigned    c     = (unsigned)(unsigned char)p[n - 1u];
+
+    if (p[0] == '\n') {
+        cf_puts_n(o, "\\n", 2u);
+    } else if (p[0] == '\r') {
+        cf_puts_n(o, "\\r", 2u);
+    } else if (p[0] == '\t') {
+        cf_puts_n(o, "\\t", 2u);
+    } else {
+        cf_puts_n(o, (n == 1u) ? "\\x" : "\\u00", (n == 1u) ? 2u : 4u);
+        cf_put(o, hex[c / 16u]);
+        cf_put(o, hex[c % 16u]);
+    }
+}
+
+size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, size_t n) {
+    const cf_bool room = ((buf != NULL) && (at < cap)) ? CF_TRUE : CF_FALSE;
+    cf_fmt_out    o;
+    size_t        i = 0u;
+
+    o.buf = (room != CF_FALSE) ? &buf[at] : NULL;
+    o.cap = (room != CF_FALSE) ? (cap - at) : 0u;
+    o.len = 0u;
+    while (i < n) {
+        size_t run = i;
+        size_t len = 0u;
+
+        while ((run < n) && (len == 0u)) {
+            len = fmt_control(&p[run], n - run);
+            run += (len == 0u) ? 1u : 0u;
+        }
+        if (run != i) {
+            cf_puts_n(&o, &p[i], run - i);
+        }
+        if (len != 0u) {
+            fmt_put_shown(&o, &p[run], len);
+        }
+        i = run + len;
+    }
+    if (o.buf != NULL) {
+        o.buf[(o.len < o.cap) ? o.len : (o.cap - 1u)] = '\0';
+    }
+    return at + o.len;
+}
+
+cf_bool cfi_text_plain(const char* s, size_t n) {
+    size_t i = 0u;
+
+    while ((i < n) && (fmt_control(&s[i], n - i) == 0u)) {
+        ++i;
+    }
+    return (i == n) ? CF_TRUE : CF_FALSE;
 }
 
 /* ------------------------------------------------------------------ *

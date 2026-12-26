@@ -52,6 +52,10 @@
  * CF_FIELD_STEP(settings, 512) behind a whole number what it is a multiple of
  * (2.8, D-289).
  *
+ * CF_FIELD_ALIAS(settings, "p") behind a field is one more name of its option, -p,
+ * and CF_FIELD_ARGUMENT(settings) says that the next argument without a dash gives
+ * it (2.9, D-295).
+ *
  * And one entry is a list of structs, each filled from a table of its own (2.8,
  * D-277); a build without CF_WITH_MEMBERS refuses it.
  *
@@ -76,6 +80,7 @@ extern "C" {
 
 struct cf_config;
 struct cf_builder;
+struct cf_edit;
 
 /* What a member is. An integer has its own width, which its value and its
    range have to fit. */
@@ -100,8 +105,13 @@ typedef enum cf_field_kind {
                                before                                     */
     CF_FIELD_KIND_FORMAT,   /* (2.8) the field before is a text of the format
                                `dflt`, a cf_text_format                   */
-    CF_FIELD_KIND_STEP      /* (2.8) and a whole number that is a multiple of
+    CF_FIELD_KIND_STEP,     /* (2.8) and a whole number that is a multiple of
                                `dflt`                                     */
+    CF_FIELD_KIND_NAME,     /* (2.9) in the table of a map's structs, an array
+                               of char: the name the user gave             */
+    CF_FIELD_KIND_ALIAS,    /* (2.9) the option `text` also gives the field
+                               before                                     */
+    CF_FIELD_KIND_ARGUMENT  /* (2.9) and the next argument without a dash */
 } cf_field_kind;
 
 /* One key and the member it fills; made by the macros below, whose order of
@@ -257,6 +267,15 @@ typedef struct cf_field_table {
 #define CF_FIELD_ENV(S, name)                                                          \
     { NULL, CF_FIELD_KIND_ENV, 0u, 0u, 0u, NULL, 0, 0, 0, (name),                      \
       NULL CF_FIELD_NO_REAL_ }
+/* The field before this entry has one more option, `name`, without dashes: "p". */
+#define CF_FIELD_ALIAS(S, name)                                                        \
+    { NULL, CF_FIELD_KIND_ALIAS, 0u, 0u, 0u, NULL, 0, 0, 0, (name),                    \
+      NULL CF_FIELD_NO_REAL_ }
+/* The next argument without a dash gives the field before this entry; an array takes
+   all that are left. */
+#define CF_FIELD_ARGUMENT(S)                                                           \
+    { NULL, CF_FIELD_KIND_ARGUMENT, 0u, 0u, 0u, NULL, 0, 0, 0, NULL,                   \
+      NULL CF_FIELD_NO_REAL_ }
 /* The text before this entry, or each of a list of them, is of `format`, a
    cf_text_format: CF_FORMAT_IPV4. */
 #define CF_FIELD_FORMAT(S, format)                                                     \
@@ -271,7 +290,12 @@ typedef struct cf_field_table {
    `key`; `table` is a cf_field_table that is a constant. An element has its
    fields' defaults and what they require. More than fit are refused; with no
    source the list is empty, and CF_REQUIRED, the one flag it may have, asks for
-   one that is set. An element's table has no list of structs in it. */
+   one that is set. An element's table has no list of structs in it.
+   With a key that ends in a name of the user's, "server.<name>" (2.9, D-290), the
+   structs are the tables of a map, in the order of their names, and `table` has
+   one CF_FIELD_NAME. A field of the key "" is then the value of the name itself,
+   "labels.<name>": it is the table's one field beside the name, and its default is
+   not looked at. A map has no flags. */
 #define CF_FIELD_TABLES_WITH(S, m, n, key, table, flags, about)                        \
     { (key), CF_FIELD_KIND_TABLES, offsetof(S, n), CF_FIELD_UNSIGNED_(S, n), (flags),  \
       (about), (cf_i64)offsetof(S, m), (cf_i64)sizeof(((S*)0)->m[0]),                  \
@@ -279,6 +303,10 @@ typedef struct cf_field_table {
       (const char*)&(table).fields, NULL CF_FIELD_NO_REAL_ }
 #define CF_FIELD_TABLES(S, m, n, key, table)                                           \
     CF_FIELD_TABLES_WITH(S, m, n, key, table, 0u, NULL)
+/* In the table of a map's structs, the array of char that takes the name. */
+#define CF_FIELD_NAME(S, m)                                                            \
+    { NULL, CF_FIELD_KIND_NAME, offsetof(S, m), CF_FIELD_ARRAY_(S, m), 0u, NULL, 0, 0, \
+      0, NULL, NULL CF_FIELD_NO_REAL_ }
 /* NOLINTEND(bugprone-macro-parentheses) */
 /* clang-format on */
 
@@ -304,6 +332,34 @@ CF_API cf_bool cf_fields_define(struct cf_builder* b, const cf_field* fields,
 CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c,
                                            const cf_field* fields, size_t count,
                                            size_t each, void* out, cf_error* err);
+
+/* The two above with every key of the table under `under`, NULL for none: one table
+   for the structs of "cache.a" and "cache.b" (2.9, D-292). A variable that a
+   CF_FIELD_ENV names is that one variable wherever the table is.
+   Guarantee: basic. As cf_fields_define. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_define_under(struct cf_builder* b,
+                                                     const char*        under,
+                                                     const cf_field*    fields,
+                                                     size_t count, size_t each);
+/* Guarantee: strong. As cf_fields_read. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under(
+    const struct cf_config* c, const char* under, const cf_field* fields, size_t count,
+    size_t each, void* out, cf_error* err);
+
+/* The struct `in` written back (2.9, D-297): each field whose value is not the one of
+   the configuration that `e` was begun from is set in `e`, and cf_edit_commit writes
+   them. A field that did not change stays out, so it keeps the source it has. Of a
+   list that changed every element is set, with those it no longer has unset; an empty
+   text where the key has no value is no change. A member that cannot be a value - a
+   text with no NUL in it, a count beyond the array, an index past a choice's names,
+   a map's name that is no part of a key - is refused, and the range, the rules and
+   the policy are cf_edit_commit's to ask, as of every edit.
+   Guarantee: basic. After a refusal `e` holds what it was given before and
+   cf_edit_commit refuses it with the same error. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* under,
+                                             const cf_field* fields, size_t count,
+                                             size_t each, const void* in,
+                                             cf_error* err);
 
 #ifdef __cplusplus
 }

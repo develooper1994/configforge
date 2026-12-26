@@ -164,6 +164,54 @@ CF_API cf_bool cf_builder_response_files(cf_builder* b);
 CF_NODISCARD CF_API cf_bool cf_builder_app_files(cf_builder* b, const char* name,
                                                  const char* format);
 
+/* A file looked for from the directory `from` up to the root of the project it is
+ * in (2.9, D-298), then added as cf_builder_file does with a NULL format. `files`
+ * and `roots` are lists that NULL ends:
+ *
+ *     static const char* const files[] = {"myapp.toml", ".config/myapp.toml", NULL};
+ *     cf_builder_search_up(b, "project", CF_RANK_USER_FILE, NULL, files, NULL,
+ *                          CF_OPTIONAL);
+ *
+ * The nearest directory with one of `files` gives the file, in it the first of the
+ * list; the rest are not read. The root is the nearest directory with one of
+ * `roots`, a file or a directory: NULL is ".git". Nothing above it is looked at,
+ * and where there is no root, `from` alone is: a file in a parent that is nobody's
+ * project, `/tmp/myapp.toml`, is not the program's. `from` is absolute and has no
+ * `..`; NULL is the current directory.
+ *
+ * With none there, the source is the first of `files` in the root, which
+ * CF_OPTIONAL lets be missing: the report names it. `name` NULL names the source by
+ * its path. CF_TRUSTED_DIR refuses a file that somebody else could have put there:
+ * the root, the file and each directory between them are held to D-83, where the
+ * platform can say.
+ * Guarantee: basic. A refusal fails the builder, which cf_builder_create reports;
+ * CF_FALSE for a NULL or failed builder. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_search_up(cf_builder* b, const char* name,
+                                                   int rank, const char* from,
+                                                   const char* const* files,
+                                                   const char* const* roots,
+                                                   unsigned           flags);
+
+/* A file's settings for one profile, in the file itself (D-301): in every file,
+ * directory and document that is added after this call, the table `table` (NULL:
+ * "profile") has one table for each profile. The active one's is read as if its keys
+ * stood in the file, over those that do; the others are passed over.
+ *
+ *     port = 8080                      cf_builder_profiles(b, NULL, NULL);
+ *     [profile.production]             cf_builder_app_files(b, "myapp", "toml");
+ *     port = 80                        ./myapp --profile production
+ *
+ * `active` is the profile's name, "" for none; NULL finds it as cf_builder_app_files
+ * does, in the command line and the environment that the builder has by now, and
+ * cf_builder_app_files goes by it. cf_profile says which it was. A list of
+ * the profile's replaces the file's. A file that the program writes to is read whole,
+ * that table too, and so is one that a file includes. (2.9)
+ * Guarantee: basic. the builder holds the first failure, a name that is none
+ * (CF_E_POLICY) or a build without CF_WITH_INCLUDE (CF_E_CAPABILITY), and
+ * cf_builder_create reports it. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_profiles(cf_builder* b, const char* table,
+                                                  const char* active);
+
 /* The configuration profile the program ran under (D-120): the text key
  * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
  * when cf_builder_app_files was called, which then also reads
@@ -281,7 +329,17 @@ typedef struct cf_include_loader {
                  a file that another writer keeps changing, before CF_E_BUSY;
                  0, the default, is 3.
      read_attempts: (2.3) how many reads in all are made of a file that changes
-                 while it is read; 0, the default, is 3. */
+                 while it is read; 0, the default, is 3.
+     part:       (2.9) the one table of the file that is read, as if it were the
+                 file: "tool.myapp" for [tool.myapp] of a file that programs
+                 share, each name as the file writes it. The names outside it
+                 need not be keys. A file without it has no keys; one with a
+                 value or an array there is refused. NULL, the default: all of
+                 the file. A build without CF_WITH_INCLUDE has only that.
+     under:      (2.9) the key that every key of the file is under: "cache"
+                 makes `size` cache.size. NULL, the default: none. A reference
+                 in the file names a whole key as in any other. Neither goes with
+                 `writable` (D-293). */
 typedef struct cf_file_source_options {
     size_t                   size;
     const char*              format;
@@ -296,6 +354,8 @@ typedef struct cf_file_source_options {
     unsigned long            wait_ms;
     unsigned                 write_attempts;
     unsigned                 read_attempts;
+    const char*              part;
+    const char*              under;
 } cf_file_source_options;
 
 /* The legacy function symbol initializes only the original 2.1 fields.
@@ -325,6 +385,27 @@ CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t 
 CF_NODISCARD CF_API cf_bool cf_builder_file_with(
     cf_builder* b, const char* name, int rank, const char* path,
     const cf_file_source_options* o);
+/* clang-format on */
+
+/* clang-format off */
+/* The file that a key's value chooses (D-302): `pattern` with the value in place of its
+ * one `*`, read after every other source, at `rank` like any.
+ *
+ *     cf_builder_text(b, "db", "sqlite", 0u);
+ *     cf_builder_file_by(b, NULL, CF_RANK_USER_FILE, "db", "conf/db-*.toml", NULL);
+ *     ./myapp --db mysql               reads conf/db-mysql.toml
+ *
+ * The value is the one that `key` has from every source and its default, and is a name:
+ * 1 to 32 letters, digits, `_` and `-`, so that it leads out of no directory. A key with
+ * no value, or an empty one, chooses none. The files are read in the order in which they
+ * were added, so one may set the key that chooses the next, but not its own key to
+ * something else, nor may a derived configuration (CF_E_POLICY). `name` NULL is the
+ * key's; `o` as in cf_builder_file_with, but not `writable`. (2.9)
+ * Guarantee: basic. the builder holds the first failure and cf_builder_create reports
+ * it. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_file_by(cf_builder* b, const char* name, int rank,
+                                                 const char* key, const char* pattern,
+                                                 const cf_file_source_options* o);
 /* clang-format on */
 
 /* An overrides file: cf_builder_file_with with CF_OPTIONAL and `writable`
@@ -543,11 +624,13 @@ CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
    for a key, `others` NULL and `n` 0, a build with CF_WITH_PATTERN: the schema's
    `pattern`, D-218). `value` is NULL for the other kinds. A source gives a key; its
    default does not, but is a value that CF_REL_AT_LEAST, CF_REL_IF_EQUALS and
-   CF_REL_MATCHES see. A configuration that breaks one is refused with CF_E_VALIDATE,
-   the keys and their places, no value. The keys are defined first: an unknown one or
-   kind, and a type the kind does not take, is CF_E_DEFINITION here, in `err` (may be
-   NULL). A write (cf_set) is checked key by key, and a relation it breaks at the next
-   load.
+   CF_REL_MATCHES see. Keys of a list's tables or a map's, "peers.*.key" and
+   "peers.*.cert", are related within each table (2.9, D-305): all of them are then in
+   that table, and the innermost "*" or "<name>" says which. A configuration that breaks
+   one is refused with CF_E_VALIDATE, the keys and their places, no value. The keys are
+   defined first: an unknown one or kind, and a type the kind does not take, is
+   CF_E_DEFINITION here, in `err` (may be NULL). A write (cf_set) is checked key by key,
+   and a relation it breaks at the next load.
 
    Guarantee: basic. the builder stays valid and holds its first failure, this one too;
    cf_builder_create reports it. */
@@ -579,8 +662,41 @@ CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
    and one that another key has. (2.8)
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
-CF_EXPERIMENTAL(2, 8) cf_bool cf_builder_env_name(cf_builder* b, const char* key,
-                                                  const char* name);
+CF_API cf_bool cf_builder_env_name(cf_builder* b, const char* key, const char* name);
+
+/* What a table of keys is for, or a command: cf_builder_describe(b, "server", "Where
+   it listens") (D-303). The usage puts the keys of the table under a line with its
+   name and the text, and what a command does behind its name; a man page, a sample
+   file and a schema have the text too. The innermost table that has a text is a key's.
+   The keys are defined before. A list's tables are "servers.*". A second text of one
+   table is the one that stays. Refused are a name that no key is under and that is no
+   command, and an empty text. (2.9)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_describe(cf_builder* b, const char* table,
+                                                  const char* text);
+
+/* One more name for `key` on the command line, without its dashes:
+   cf_builder_alias(b, "server.port", "p") takes -p 80, -p80 and -p=80, and a longer
+   name --port 80 (D-295). Several flags of one letter are one word, -xvf. The key is
+   defined before, and is no member of a list's tables; a name is one key's. It is
+   cf_def.aliases for a definition that is made by a shorthand. (2.9)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_alias(cf_builder* b, const char* key,
+                                               const char* name);
+
+/* The next argument without a dash gives `key`: after
+       cf_builder_argument(b, "from");
+       cf_builder_argument(b, "to");
+   `copy a b` is --from=a --to=b (D-295). What is behind a "--" is an argument too,
+   and "-" is one. A list takes all that are left, so it is the last. With one of these
+   calls an argument more than the program takes is refused; without any, arguments
+   are the program's own and are passed over. A key that has to be given is
+   CF_REQUIRED. The key is defined before. (2.9)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_argument(cf_builder* b, const char* key);
 
 /* The limits a builder keeps, as options (D-220). `size` first, and
    cf_limit_options_init writes it with the defaults; a NULL `o` is the
@@ -1255,6 +1371,20 @@ CF_NODISCARD CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kin
    cf_builder_create reports it. */
 CF_NODISCARD CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn);
 
+/* A function that reads "${name::text}" in a value: `fn` gets the text, and what it
+   gives stands in the value (D-300). A file that anybody may read then has one
+   secret in it, "password = ${vault::2b7e1516...}", and the key to it is the
+   program's. The key of such a value must be CF_SENSITIVE unless `flags` has
+   CF_DECODES_PLAIN. `name` is copied and is as one segment of a key; `user` is
+   borrowed until the configuration, and each one derived from it, is freed.
+   False, and the builder holds the failure (CF_E_POLICY), for a name that is no such
+   segment or that is taken, no function, or another flag.
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it. */
+CF_EXPERIMENTAL(2, 9) cf_bool cf_builder_decoder(cf_builder* b, const char* name,
+                                                 cf_decode_fn fn, void* user,
+                                                 unsigned flags);
+
 /* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
    digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`
    allows, always terminated when `cap` is not 0; the length it needs.
@@ -1337,8 +1467,9 @@ CF_API size_t cf_schema(const cf_config* c, const char* title, char* buf, size_t
    its flags (its aliases, then --key), value, description, and one line
    of what the contract knows - required, default, range, length,
    repeatable, environment name, deprecated, sensitive. A sensitive
-   key's default is not shown. `env_prefix` is the one given to
-   cf_builder_env ("MYAPP_" for cf_app); NULL leaves the environment
+   key's default is not shown, and a CF_HIDDEN key not at all. A table
+   with a text (cf_builder_describe) has its keys under a line of its own. `env_prefix`
+   is the one given to cf_builder_env ("MYAPP_" for cf_app); NULL leaves the environment
    name out. `program` NULL is "program". Measure-or-write: the length
    of the whole text, without the NUL; NULL `buf` only measures, and a
    short one gets the prefix that fits. It does not intercept --help:

@@ -67,6 +67,8 @@ CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_wha
    With CF_WITH_COMPRESS a path whose last extension is gzip's or zstd's
    (`app.toml.gz`) is written packed, its format told by the name without it
    (D-201); a method this build left out is refused.
+   A document with the value of a CF_SENSITIVE key makes a new file with mode 0600,
+   whatever the umask; one that is there keeps its mode (POSIX).
    Returns CF_TRUE when the file holds the document.
    Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
    returns CF_FALSE with `err` set. */

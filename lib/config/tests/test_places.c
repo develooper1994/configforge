@@ -80,14 +80,16 @@ static const place_case ini_cases[] = {
     {"INI after header", "[section] x",
      "t.ini:1: trailing text after a section header"},
     {"INI missing separator", "\nkey", "t.ini:2: expected 'key = value'"},
-    {"INI invalid key", "a b = value\r\n", "t.ini:1: 'a b' is not a valid key"}};
+    {"INI invalid key", "a b = value\r\n", "t.ini:1: a name that is not a valid key"}};
 
 static const place_case properties_cases[] = {
     {"properties continuation",
      "a=one\\\n  \\"
      "u1",
      "t.properties:2: \\u needs four hexadecimal digits"},
-    {"properties form feed", "\fBad=1", "t.properties:1: 'Bad' is not a valid key"},
+    {"properties form feed", "\fBad=1",
+     "t.properties:1: a name that is not a valid key; a value of more than one line "
+     "needs a '\\' at the end of each"},
     {"properties CRLF",
      "# c\r\na=\\"
      "u1",
@@ -96,7 +98,9 @@ static const place_case properties_cases[] = {
      "! c\ra=\\"
      "u1",
      "t.properties:2: \\u needs four hexadecimal digits"},
-    {"properties invalid key", "A=one", "t.properties:1: 'A' is not a valid key"},
+    {"properties invalid key", "A=one",
+     "t.properties:1: a name that is not a valid key; a value of more than one line "
+     "needs a '\\' at the end of each"},
     {"properties surrogate",
      "a=\\"
      "uD800",
@@ -108,8 +112,12 @@ static const place_case dotenv_cases[] = {
     {"dotenv CRLF", "A=1\r\n bad\r\n", "t.dotenv:2: expected NAME=value"},
     {"dotenv CR only", "\r\r bad", "t.dotenv:1: expected NAME=value"},
     {"dotenv blank lines", "\n\t\n\n bad", "t.dotenv:4: expected NAME=value"},
-    {"dotenv empty name", "# c\n=value", "t.dotenv:2: '' is not a usable name"},
-    {"dotenv invalid name", "A=1\n.=value", "t.dotenv:2: '.' is not a usable name"}};
+    {"dotenv empty name", "# c\n=value",
+     "t.dotenv:2: a name that no key can have; a value of more than one line belongs "
+     "in a file of its own"},
+    {"dotenv invalid name", "A=1\n.=value",
+     "t.dotenv:2: a name that no key can have; a value of more than one line belongs "
+     "in a file of its own"}};
 
 static cf_bool entry_text(void* ctx, const char* key, size_t klen, const char* value,
                           size_t vlen, const char* at) {

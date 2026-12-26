@@ -54,10 +54,22 @@ public sealed class Config : IDisposable
     }
 
     /// <summary>The type's value from a configuration that
-    /// <see cref="Builder.Define{T}"/> gave its contract.</summary>
+    /// <see cref="Builder.Define{T}()"/> gave its contract.</summary>
     [RequiresUnreferencedCode(Scalar.Reflects)]
     [RequiresDynamicCode(Scalar.Reflects)]
     public T Read<T>() where T : notnull => (T)Contract.Of(typeof(T)).Read(this);
+
+    /// <summary>The type's value from the keys that
+    /// <see cref="Builder.Define{T}(string)"/> defined under
+    /// <paramref name="under"/>.</summary>
+    [RequiresUnreferencedCode(Scalar.Reflects)]
+    [RequiresDynamicCode(Scalar.Reflects)]
+    public T Read<T>(string under) where T : notnull => (T)Contract.Of(typeof(T), Native.Whole(under)).Read(this);
+
+    /// <summary>A change to <paramref name="target"/>, a source by its name. Whether it
+    /// can and may be written is asked by <see cref="ConfigForge.Edit.Commit"/>, with the
+    /// rest.</summary>
+    public Edit Edit(string target) => new(this, Live(), target);
 
     /// <summary>A key's value as a <typeparamref name="T"/>: any type a property
     /// of <see cref="Load{T}"/>'s can have. Throws
@@ -203,6 +215,39 @@ public sealed class Config : IDisposable
         return keys.ConvertAll(k => KeyValuePair.Create(k, this[k] ?? ""));
     }
 
+    /// <summary>The names right under a key, each once and in the order of the keys:
+    /// auth and cache where plugins.auth.size and plugins.cache.size have values.</summary>
+    public unsafe IReadOnlyList<string> Children(string key)
+    {
+        byte[] prefix = System.Text.Encoding.UTF8.GetBytes(Native.Whole(key) + "\0");
+        ConfigHandle h = Live();
+        var names = new List<string>();
+        bool held = false;
+        try
+        {
+            h.DangerousAddRef(ref held);
+            NativeIter it;
+            fixed (byte* p = prefix) // which the walk borrows
+            {
+                if (Native.cf_iter_children(&it, h, p) != 0)
+                {
+                    while (Native.cf_iter_next(&it) != 0)
+                    {
+                        names.Add(System.Text.Encoding.UTF8.GetString(it.Name, checked((int)it.NameLength)));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (held)
+            {
+                h.DangerousRelease();
+            }
+        }
+        return names;
+    }
+
     /// <summary>Where the key's value was set, as messages say it
     /// (<c>app.toml:3:8</c>, <c>MYAPP_PORT</c>), or null.</summary>
     public string? Where(string key)
@@ -286,6 +331,22 @@ public sealed class Config : IDisposable
             throw new NotSupportedException("the native library was built without reals", e);
         }
         return code == 0 ? value : throw Refused(code, key);
+    }
+
+    /// <summary>The <c>--help</c> text of the program, from its contract; with the prefix
+    /// of the environment's variables each key's variable too.</summary>
+    public unsafe string Usage(string program, string? environmentPrefix = null)
+    {
+        ConfigHandle h = Live();
+        string name = Native.Whole(program);
+        string? prefix = environmentPrefix is null ? null : Native.Whole(environmentPrefix);
+        nuint n = Native.cf_usage(h, name, prefix, null, 0);
+        byte[] buf = new byte[checked((int)n + 1)];
+        fixed (byte* p = buf)
+        {
+            n = Native.cf_usage(h, name, prefix, p, (nuint)buf.Length);
+        }
+        return System.Text.Encoding.UTF8.GetString(buf, 0, (int)Math.Min(n, (nuint)buf.Length - 1));
     }
 
     /// <summary>Every candidate for one key, the winner, and why.</summary>

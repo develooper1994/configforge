@@ -249,6 +249,12 @@ static void md_cell(const char* t) {
         } else if (strchr("|\\*_`[]#~", (int)ch) != NULL) {
             putchar('\\');
             putchar((int)ch);
+        } else if (ch < 0x20u || ch == 0x7Fu) {
+            putchar('?');
+        } else if (ch == 0xC2u && (unsigned char)t[1] >= 0x80u &&
+                   (unsigned char)t[1] < 0xA0u) {
+            putchar('?'); /* one of C1, which a terminal acts on too */
+            ++t;
         } else {
             putchar((int)ch);
         }

@@ -122,20 +122,20 @@ static void test_strings(void) {
 static void test_refused(void) {
     /* Code, by name and with its place. */
     refused("a = 1\nb = var.x\n", "doc:2:5: an expression");
-    refused("b = var.x", "code, at 'var'");
+    refused("b = var.x", "value and not as code");
     refused("a = 1 + 2", "doc:1:7: an expression");
-    refused("a = -x", "at '-'");
-    refused("a = !true", "at '!'");
-    refused("a = (1)", "at '('");
-    refused("a = f(1)", "at 'f'");
-    refused("a = x ? 1 : 2", "at 'x'");
-    refused("a = true ? 1 : 2", "at '?'");
-    refused("a = [for x in y : x]", "at 'for'");
-    refused("a = {for k, v in y : k => v}", "at 'for'");
-    refused("a = [1, 2][0]", "at '['");
-    refused("a = \"x\".y", "at '.'");
-    refused("a = {(x) = 1}", "at '('");
-    refused("a = {x.y = 1}", "at '.'");
+    refused("a = -x", "value and not as code");
+    refused("a = !true", "value and not as code");
+    refused("a = (1)", "value and not as code");
+    refused("a = f(1)", "value and not as code");
+    refused("a = x ? 1 : 2", "value and not as code");
+    refused("a = true ? 1 : 2", "value and not as code");
+    refused("a = [for x in y : x]", "value and not as code");
+    refused("a = {for k, v in y : k => v}", "value and not as code");
+    refused("a = [1, 2][0]", "value and not as code");
+    refused("a = \"x\".y", "value and not as code");
+    refused("a = {(x) = 1}", "value and not as code");
+    refused("a = {x.y = 1}", "value and not as code");
     refused("a = \"x ${y}\"", "doc:1:8: a template");
     refused("a = \"x %{ if y }\"", "a template");
     refused("a = <<EOT\none\nis ${y}\nEOT\n", "doc:3:4: a template");
@@ -157,10 +157,10 @@ static void test_refused(void) {
     refused("a = ", "no value where one belongs");
     refused("a =\n1", "no value where one belongs");
     refused("a = [,]", "no value where one belongs");
-    refused("a = [1 2]", "at '2'");
-    refused("a = {b = 1 c = 2}", "at 'c'");
-    refused("a = {b = 1\n, c = 2}", "at ','");
-    refused("a = {for = 1}", "at 'for'");
+    refused("a = [1 2]", "value and not as code");
+    refused("a = {b = 1 c = 2}", "value and not as code");
+    refused("a = {b = 1\n, c = 2}", "value and not as code");
+    refused("a = {for = 1}", "value and not as code");
     refused("a = {b", "a name without its value");
     refused("a", "neither = and a value");
     refused("a 1 {}", "neither = and a value");

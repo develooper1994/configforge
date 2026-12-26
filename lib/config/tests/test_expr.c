@@ -5,6 +5,7 @@
  * working directory.
  */
 
+#include <configforge/cf_port.h>
 #include <configforge/configforge.h>
 
 #include <stddef.h>
@@ -396,6 +397,72 @@ static void test_parse(void) {
     check(bits == (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_EXPR), "both bits");
 }
 
+/* A text for an absent key, in an expression and around one (D-299). */
+static void test_absent(void) {
+    cf_config* c;
+
+    c = load("n = \"${= ${no.key:-20} * 2 + ${base.port:-7}}\"\n[base]\nport = 1\n",
+             CF_EXT_EXPR, 256, "a.toml");
+    check(c != NULL && cf_get_int(c, "n", 0) == 41, "in an expression");
+    cf_config_free(c);
+
+    c = load("s = \"${no.key:-${= 1 + 1} and ${= '}'}}!\"\n", CF_EXT_EXPR, 256,
+             "a.toml");
+    check_text(cf_get_text(c, "s", err_text), "2 and }!", "an expression in the text");
+    cf_config_free(c);
+
+    c = load("s = \"${host:-${= '}'}}!\"\nhost = \"h\"\n", CF_EXT_EXPR, 256, "a.toml");
+    check_text(cf_get_text(c, "s", err_text), "h!", "and one that is passed by");
+    cf_config_free(c);
+
+    c = load("s = \"${= 'http://${no.key:-local}/'}\"\n", CF_EXT_EXPR, 256, "a.toml");
+    check_text(cf_get_text(c, "s", err_text), "http://local/", "in a quoted text");
+    cf_config_free(c);
+
+    refused("s = \"${= '${no.key:-x' }\"\n", "has no '}'", "a text with no end");
+    refused("s = \"${= ${no.key:-${= 1}} }\"\n", "opens no reference",
+            "an expression in an expression");
+}
+
+/* Pieces put together at random: what is built never has the secret in it. */
+static void test_absent_random(void) {
+    static const char* const pieces[] = {"${secret", "${secret:-", "${host", "${host:-",
+                                         "${no",     "${no:-",     ":-",     "}",
+                                         "}",        "}",          "$${",    "'",
+                                         "'",        "${= ",       "${= '",  "1+1",
+                                         " ",        "a",          "${url",  "${= ${",
+                                         "'}"};
+    unsigned long            seed     = 777;
+    int                      built    = 0;
+    int                      bad      = 0;
+    int                      round;
+
+    for (round = 0; round < 6000; ++round) {
+        char       body[512];
+        cf_config* c;
+        int        k;
+
+        strcpy(body, "secret = \"S3CR3T\"\nhost = \"h'}\"\n"
+                     "url = \"${no:-${host:-x}}\"\ns = \"");
+        for (k = 0; k < 2 + round % 9; ++k) {
+            seed = (seed * 1103515245UL + 12345UL) & 0x7fffffffUL;
+            CF_ANALYZER_COUNTED; /* the rest of a division by their count */
+            strcat(body, pieces[(seed >> 16) % (sizeof pieces / sizeof pieces[0])]);
+        }
+        strcat(body, "\"\n");
+        c = load(body, CF_EXT_EXPR, 256, "random.toml");
+        if (c != NULL) {
+            ++built;
+            if (strstr(cf_get_text(c, "s", ""), "S3CR3T") != NULL) {
+                puts(body);
+                ++bad;
+            }
+        }
+        cf_config_free(c);
+    }
+    check(built > 100 && bad == 0, "no secret in what is built");
+}
+
 int main(void) {
     if (!cf_platform_has_files() || !spill(D "probe", "x")) {
         puts("skipped: no files to write here");
@@ -412,6 +479,8 @@ int main(void) {
     test_off();
     test_bound_per_source();
     test_double_extension();
+    test_absent();
+    test_absent_random();
     test_parse();
     return cf_test_done();
 }

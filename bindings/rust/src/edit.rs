@@ -9,7 +9,8 @@
 //!
 //! An edit not committed is dropped, and nothing is written.
 
-use crate::{c, new_error, nul_refusal, sys, Config, Error};
+use crate::{c, new_error, nul_refusal, sys, Config, DefValue, Error, Keep, Settings};
+use std::sync::{Arc, Mutex};
 
 /// A value an edit sets: the contract types text as it types a file's.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,6 +57,9 @@ impl From<String> for EditValue {
 /// A change to one writable source, gathered before anything is written.
 pub struct Edit {
     e: *mut sys::cf_edit,
+    /// The texts that the edit's snapshot may point into, which it outlives the
+    /// [`Config`] with.
+    _keep: (Arc<Keep>, Option<Arc<Mutex<Vec<Keep>>>>),
     /// The first key or text value set that held a NUL: not handed to the
     /// library, and the whole edit refused at commit, as a builder is at
     /// create - a value with a NUL is never written as a different one.
@@ -72,7 +76,11 @@ impl Edit {
         if raw.is_null() {
             return Err(Error::from_raw(&e));
         }
-        Ok(Edit { e: raw, nul: None })
+        Ok(Edit {
+            e: raw,
+            _keep: (cfg._keep.clone(), cfg._shared.clone()),
+            nul: None,
+        })
     }
 
     /// Set `key`. A key set twice keeps the second. A key or a text value
@@ -110,6 +118,66 @@ impl Edit {
     pub fn unset(&mut self, key: &str) -> &mut Edit {
         let k = c(key);
         unsafe { sys::cf_edit_unset(self.e, k.as_ptr()) };
+        self
+    }
+
+    /// The struct written back, one of [`settings!`](crate::settings): every field
+    /// whose value is not as the configuration has it. A `Vec` goes whole, `None`
+    /// unsets its key, and a map loses the names that it no longer has. A field that
+    /// did not change keeps the source it has.
+    ///
+    /// ```no_run
+    /// # configforge::settings! { struct Settings { port: u16 => 80, } }
+    /// # let cfg = Settings::define(configforge::Builder::new()).create().unwrap();
+    /// let mut s = Settings::read(&cfg);
+    /// s.port = 9090;
+    /// let mut e = configforge::Edit::begin(&cfg, "user").unwrap();
+    /// e.put(&s);
+    /// e.commit(None).unwrap();
+    /// ```
+    pub fn put<S: Settings>(&mut self, settings: &S) -> &mut Edit {
+        self.put_in(settings, "")
+    }
+
+    /// [`put`](Edit::put) of what `define_under` defined.
+    pub fn put_under<S: Settings>(&mut self, key: &str, settings: &S) -> &mut Edit {
+        self.put_in(settings, &format!("{key}."))
+    }
+
+    fn put_in<S: Settings>(&mut self, settings: &S, prefix: &str) -> &mut Edit {
+        let first = self.len();
+        settings.put_in(self, prefix);
+        self.changes(first)
+    }
+
+    /// Only what changes: what the configuration already says, of the keys after the
+    /// first `first`, goes out of the edit again. A list needs its length,
+    /// `ports.count`, beside its elements.
+    pub fn changes(&mut self, first: usize) -> &mut Edit {
+        unsafe { sys::cf_edit_changes(self.e, first) };
+        self
+    }
+
+    /// A value of a field, or why there is none that can be written.
+    pub(crate) fn stored(&mut self, key: &str, value: Result<DefValue, String>) {
+        match value {
+            Ok(DefValue::Bool(b)) => self.set(key, b),
+            Ok(DefValue::Int(i)) => self.set(key, i),
+            Ok(DefValue::Real(r)) => self.set(key, r),
+            Ok(DefValue::Text(t)) => self.set(key, t),
+            Err(why) => self.refuse(key, &why),
+        };
+    }
+
+    pub(crate) fn refuse(&mut self, key: &str, why: &str) -> &mut Edit {
+        if self.nul.is_none() {
+            self.nul = Some(Error::of(
+                sys::CF_E_CONVERT,
+                key,
+                "",
+                format!("{key}: {why}"),
+            ));
+        }
         self
     }
 

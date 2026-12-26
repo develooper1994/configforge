@@ -22,7 +22,9 @@ it is read. ``setting()`` gives a field another key, and ``section()`` is a
 nested dataclass whose fields keep the whole keys ``setting()`` gave them.
 ``list[Server]`` is a list of tables, ``[[server]]`` in TOML, whose every
 table has the contract; ``Annotated[list[Server], Range(1, 8)]`` says how
-many there may be.
+many there may be. ``dict[str, Server]`` is a map whose names the user picks,
+``[server.alpha]`` and ``[server.beta]``, and ``dict[str, int]`` one of values;
+it is empty when there are none.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ import collections.abc
 import dataclasses
 import datetime
 import enum
+import inspect
 import pathlib
 import sys
 import types
@@ -62,7 +65,8 @@ class Range:
 @dataclasses.dataclass(frozen=True)
 class Doc:
     """``Annotated[int, Doc("The port to listen on.")]``: what the usage text
-    and the schema say of the key."""
+    and the schema say of the key, or of a section's keys together. A section without
+    one has the docstring of its class."""
 
     text: str
 
@@ -82,6 +86,38 @@ class Step:
     is a multiple of, from 1 on."""
 
     by: int
+
+
+@dataclasses.dataclass(frozen=True)
+class Alias:
+    """``Annotated[int, Alias("p")]``: one more option, ``-p``, without its dashes."""
+
+    name: str
+
+
+class Argument:
+    """``Annotated[str, Argument]``: the next argument without a dash gives it; a list
+    takes all that are left."""
+
+
+class Counted:
+    """``Annotated[int, Counted]``: each time its option stands on the command line
+    adds one, so ``-vvv`` is 3."""
+
+
+class Command:
+    """``Annotated[Literal["serve", "build"], Command]``: the program's command, the
+    first argument without a dash; ``serve.port`` is ``--port`` behind ``serve``."""
+
+
+class Hidden:
+    """``Annotated[bool, Hidden]``: in no usage, sample or completion; read like any
+    other key."""
+
+
+class FileRelative:
+    """``Annotated[str, FileRelative]``: a path. A relative one in a file is relative to
+    that file, and is read with the file's directory in front."""
 
 
 class Unique:
@@ -145,6 +181,7 @@ class _Field:
     kind: type | None = None  # bool, int, float or str; None for a section
     section: type[Any] | None = None
     is_list: bool = False
+    is_map: bool = False
     optional: bool = False
     has_default: bool = False
     default: Any = None
@@ -154,6 +191,8 @@ class _Field:
     allowed: list[str] | None = None
     format: str | None = None
     step: int | None = None
+    aliases: list[str] = dataclasses.field(default_factory=list)
+    argument: bool = False
     doc: str | None = None
     unit: bool = False
     to_python: Callable[[Any], Any] | None = None
@@ -218,14 +257,15 @@ def _hints(cls: type[Any]) -> dict[str, Any]:
 
 
 def _name(extra: Any) -> str:
-    return "Secret" if extra is Secret else type(extra).__name__
+    return (extra if isinstance(extra, type) else type(extra)).__name__
 
 
 def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _Field:
     where = f"{cls.__name__}.{f.name}"
     spec = f.metadata.get(_META)
-    if spec and ".*." in prefix:
-        raise TypeError(f"{where}: setting() names a whole key, and a table in a list has none")
+    if spec and (".*." in prefix or "<" in prefix):
+        raise TypeError(f"{where}: setting() names a whole key, and a table in a list "
+                        "or a map has none")
     out = _Field(f.name, spec.key if spec else prefix + f.name)
     extras: list[Any] = []
 
@@ -246,15 +286,38 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             raise TypeError(f"{where}: a section is there or its fields are optional, "
                             "it cannot be None itself")
         out.section = typing.cast("type[Any]", tp)
+        out.doc = spec.doc if spec else None
         for e in extras:
-            if e in (Secret, Unique) or isinstance(
-                    e, (Secret, Unique, Check, Range, Format, Step)):
+            if isinstance(e, Doc):
+                out.doc = e.text
+            if e in (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument) or isinstance(
+                    e, (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument, Alias,
+                        Check, Range, Format, Step)):
                 raise TypeError(f"{where}: a section has no {_name(e)}; its fields have")
         if spec and (spec.flags or spec.range is not None):
             raise TypeError(f"{where}: a section has no flags and no range; its fields have")
         return out
 
-    if typing.get_origin(tp) in (list, collections.abc.Sequence) or tp is list:
+    if typing.get_origin(tp) in (dict, collections.abc.Mapping) or tp is dict:
+        out.is_map = True
+        args = typing.get_args(tp)
+        if len(args) != 2 or args[0] is not str:
+            raise TypeError(f"{where}: a map is from str and names the type of its values, "
+                            "dict[str, int]")
+        tp = args[1]
+        if (f.default_factory() if f.default_factory is not dataclasses.MISSING
+                else f.default is not dataclasses.MISSING and f.default):
+            raise TypeError(f"{where}: the default of a map is empty")
+        if dataclasses.is_dataclass(tp):
+            if extras or (spec and (spec.flags or spec.range is not None or spec.doc)):
+                raise TypeError(f"{where}: a map of a dataclass has nothing beside it; "
+                                "the dataclass's fields have")
+            out.section = typing.cast("type[Any]", tp)
+            return out
+        if _ANNOTATED is not None and typing.get_origin(tp) is _ANNOTATED:
+            tp, *more = typing.get_args(tp)
+            extras += more
+    elif typing.get_origin(tp) in (list, collections.abc.Sequence) or tp is list:
         out.is_list = True
         args = typing.get_args(tp)
         if len(args) != 1:
@@ -279,10 +342,13 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
                     out.doc = e.text
                 elif isinstance(e, Range):
                     out.min, out.max = e.min, e.max
-                elif e in (Secret, Unique) or isinstance(
-                        e, (Secret, Unique, Check, Format, Step)):
+                elif e in (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument) or isinstance(
+                        e, (Secret, Unique, FileRelative, Hidden, Counted, Command, Argument,
+                            Alias, Check, Format, Step)):
                     raise TypeError(f"{where}: a list of a dataclass has no {_name(e)}; "
                                     "the dataclass's fields have")
+            if out.optional:
+                out.flags |= flag.NULLABLE
             if out.flags & flag.SENSITIVE:
                 raise TypeError(f"{where}: a list of a dataclass is not sensitive; "
                                 "the dataclass's fields are")
@@ -292,12 +358,16 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             extras += more
     _element(where, tp, out)
 
-    if f.default is not dataclasses.MISSING:
+    if out.is_map:
+        pass  # no name is known that lacks a value
+    elif f.default is not dataclasses.MISSING:
         out.has_default, out.default = True, f.default
     elif f.default_factory is not dataclasses.MISSING:
         out.has_default, out.default = True, f.default_factory()
     elif not out.optional:
         out.flags |= flag.REQUIRED
+    if out.optional and not out.is_map:
+        out.flags |= flag.NULLABLE
 
     if spec:
         out.flags |= spec.flags
@@ -325,6 +395,24 @@ def _field(cls: type[Any], f: dataclasses.Field[Any], tp: Any, prefix: str) -> _
             if not out.is_list:
                 raise TypeError(f"{where}: Unique is for a list")
             out.flags |= flag.UNIQUE
+        elif e is FileRelative or isinstance(e, FileRelative):
+            if out.kind is not str:
+                raise TypeError(f"{where}: FileRelative is for a text")
+            out.flags |= flag.FILE_RELATIVE
+        elif e is Counted or isinstance(e, Counted):
+            if out.kind is not int or out.is_list or out.unit:
+                raise TypeError(f"{where}: Counted is for an int")
+            out.flags |= flag.COUNTED
+        elif e is Command or isinstance(e, Command):
+            if not out.allowed or out.is_list:
+                raise TypeError(f"{where}: Command is for one of some texts")
+            out.flags |= flag.COMMAND
+        elif e is Argument or isinstance(e, Argument):
+            out.argument = True
+        elif e is Hidden or isinstance(e, Hidden):
+            out.flags |= flag.HIDDEN
+        elif isinstance(e, Alias):
+            out.aliases.append(e.name)
         elif isinstance(e, Check):
             out.checks.append(e.fn)
         elif e is Secret or isinstance(e, Secret):
@@ -346,6 +434,31 @@ def _fields(cls: type[Any], prefix: str) -> Iterator[_Field]:
             yield _field(cls, f, hints[f.name], prefix)
 
 
+def _under(section: type[Any], prefix: str, table: str) -> bool:
+    """Whether a key of the section is in the table: setting() may have put it elsewhere."""
+    for f in _fields(section, prefix):
+        if f.section is None:
+            if f.key.startswith(table + "."):
+                return True
+        elif _under(f.section, f.key + (".*." if f.is_list else ".<name>." if f.is_map else "."),
+                    table):
+            return True
+    return False
+
+
+def _describe(builder: Builder, section: type[Any], prefix: str, table: str,
+              doc: str | None) -> None:
+    """The table's text: what is said of the field, or its class's own docstring."""
+    # Its own and not a base's; asked of the class, since Python 3.15's dataclass()
+    # leaves something there that writes the text when it is asked for.
+    said = section.__doc__ if "__doc__" in section.__dict__ else None
+    if said and said.startswith(section.__name__ + "("):  # the one dataclass() makes
+        said = None
+    text = doc or inspect.cleandoc(said or "")
+    if text and n.HAVE_DESCRIBE and _under(section, prefix, table):
+        builder.describe(table, text)
+
+
 def _define(builder: Builder, cls: type[Any], prefix: str,
             within: tuple[type[Any], ...] = ()) -> None:
     if cls in within:
@@ -357,9 +470,12 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                 builder._define_scalar(f.key + ".count", int, None, f.flags, f.min or 0, f.max,
                                        None, f.doc, None, None)
             _define(builder, f.section, f.key + ".*.", within)
+            _describe(builder, f.section, f.key + ".*.", f.key + ".*", None)
             continue
         if f.section is not None:
-            _define(builder, f.section, f.key + ".", within)
+            inside = f.key + (".<name>." if f.is_map else ".")
+            _define(builder, f.section, inside, within)
+            _describe(builder, f.section, inside, f.key, f.doc)
             continue
         assert f.kind is not None
         text = f.to_text or (lambda v: v)
@@ -377,14 +493,20 @@ def _define(builder: Builder, cls: type[Any], prefix: str,
                                 _step=f.step)
         else:
             default = text(f.default) if f.default is not None else None
-            builder._define_scalar(f.key, f.kind, default, f.flags, lo, hi, f.allowed,
-                                   f.doc, unit, check, f.format, f.step)
+            builder._define_scalar(f.key + (".<name>" if f.is_map else ""), f.kind, default,
+                                   f.flags, lo, hi, f.allowed, f.doc, unit, check, f.format,
+                                   f.step)
+        for name in f.aliases:
+            builder.alias(f.key, name)
+        if f.argument:
+            builder.argument(f.key)
 
 
-def define(builder: Builder, cls: type[Any]) -> Builder:
+def define(builder: Builder, cls: type[Any], *, under: str = "") -> Builder:
     """Every field of ``cls``, nested sections included, defined in
-    ``builder``."""
-    _define(builder, cls, "")
+    ``builder``; with ``under="cache.a"`` every key is under that one, as
+    for a second instance of the class."""
+    _define(builder, cls, under + "." if under else "")
     return builder
 
 
@@ -412,6 +534,14 @@ def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
                                   for i in range(count or 0)]
             else:
                 values[f.name] = None
+        elif f.is_map:
+            section, kind = f.section, f.kind
+            found = {}
+            for name in cfg.children(f.key):
+                at = f"{f.key}.{name}"
+                found[name] = (_read(cfg, section, at + ".") if section is not None
+                               else _back(cfg, f, at, cfg.get(at, type=kind)))
+            values[f.name] = found if found or not f.optional else None
         elif f.section is not None:
             values[f.name] = _read(cfg, f.section, f.key + ".")
         elif f.is_list:
@@ -430,10 +560,57 @@ def _read(cfg: Config, cls: type[Any], prefix: str) -> Any:
     return cls(**values)
 
 
-def read(cfg: Config, cls: type[T]) -> T:
+def read(cfg: Config, cls: type[T], *, under: str = "") -> T:
     """An instance of ``cls`` filled from ``cfg``; an unset field has its
-    default."""
-    return typing.cast(T, _read(cfg, cls, ""))
+    default. ``under`` is as ``define`` had it."""
+    return typing.cast(T, _read(cfg, cls, under + "." if under else ""))
+
+
+def _flat(obj: Any, prefix: str) -> Iterator[tuple[str, Any]]:
+    for f in _fields(type(obj), prefix):
+        v = getattr(obj, f.name)
+        if f.is_list:
+            if v is None:
+                yield f.key, None
+                continue
+            for i, x in enumerate(v):
+                if f.section is not None:
+                    yield from _flat(x, f"{f.key}.{i}.")
+                else:
+                    yield f"{f.key}.{i}", _out(f, f"{f.key}.{i}", x)
+            yield f.key + ".count", len(v)
+        elif f.is_map:
+            yield f.key, None  # the names that are no more
+            for name, x in (v or {}).items():
+                if not name or "." in name:
+                    raise ValueError(f"{f.key}: {name!r} is no part of a key")
+                if f.section is not None:
+                    yield from _flat(x, f"{f.key}.{name}.")
+                else:
+                    yield f"{f.key}.{name}", _out(f, f"{f.key}.{name}", x)
+        elif f.section is not None:
+            yield from _flat(v, f.key + ".")
+        else:
+            yield f.key, None if v is None else _out(f, f.key, v)
+
+
+def _out(f: _Field, key: str, value: Any) -> Any:
+    """``value`` as the contract holds it."""
+    if value is None:
+        raise ValueError(f"{key}: None in a list or a map is no value")
+    v = f.to_text(value) if f.to_text else value
+    if f.kind is str:
+        return str.__str__(v) if isinstance(v, str) else v  # a Secret shows its text
+    if f.kind is float and isinstance(v, int) and not isinstance(v, bool):
+        v = float(v)
+    if f.kind is not None and type(v) is not f.kind:
+        raise TypeError(f"{key}: {type(v).__name__} where a {f.kind.__name__} belongs")
+    return v
+
+
+def flat(obj: Any, under: str) -> list[tuple[str, Any]]:
+    """Every key of the dataclass and its value, None for one that is not there."""
+    return list(_flat(obj, under + "." if under else ""))
 
 
 def load(cls: type[T], *, app: str | None = None, builder: Builder | None = None,

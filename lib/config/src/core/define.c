@@ -9,6 +9,7 @@
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
 #include <float.h>
@@ -47,8 +48,8 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
     if ((ds == NULL) || (arena == NULL)) {
         return CF_FALSE;
     }
-    if (hint < 8u) {
-        hint = 8;
+    if (hint < 2u) {
+        hint = 2;
     }
     /* Zeroed whole rather than field by field. Adding open_prefixes and
        forgetting to initialise open_count segfaulted every caller that
@@ -65,9 +66,8 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
     return (ds->defs != NULL) ? CF_TRUE : CF_FALSE;
 }
 
-static cf_bool defset_grow(cf_defset* ds) {
-    size_t  ncap = ds->capacity * 2u;
-    cf_def* nd   = (cf_def*)cf_arena_alloc(ds->arena, ncap * sizeof(cf_def));
+static cf_bool defset_grow(cf_defset* ds, size_t ncap) {
+    cf_def* nd = (cf_def*)cf_arena_alloc(ds->arena, ncap * sizeof(cf_def));
 
     if (nd == NULL) {
         return CF_FALSE;
@@ -81,7 +81,7 @@ static cf_bool defset_grow(cf_defset* ds) {
 /* ------------------------------------------------------------------ *
  * The index of an unsealed set
  *
- * Open addressing over FNV-1a of the key's bytes, which is the equality
+ * Open addressing over a hash of the key's bytes, which is the equality
  * cf_key_cmp has. Positions in `defs` do not move until the set is
  * sealed, so the index stores them; a set that outgrows half its index
  * gets one twice the size, rehashed, from the arena. Without memory for
@@ -110,9 +110,15 @@ static size_t index_hash(const char* key, size_t n) {
     return index_hash_fold(index_hash_extend(index_hash_start(), key, n));
 }
 
-static void index_put(size_t* slots, size_t cap, const cf_def* defs, size_t pos) {
+/* Of a definition's key, a word at a time; index_hash, which can go on from a prefix,
+   is for the lists. */
+static size_t def_hash(const char* key, size_t n) {
+    return cf_text_hash(0u, key, n);
+}
+
+static void index_put(size_t* slots, size_t cap, size_t hash, size_t pos) {
     size_t mask = cap - 1u;
-    size_t at   = index_hash(defs[pos].key, strlen(defs[pos].key)) & mask;
+    size_t at   = hash & mask;
     while (slots[at] != 0u) {
         at = (at + 1u) & mask;
     }
@@ -139,11 +145,33 @@ static cf_bool index_reserve(cf_defset* ds, size_t need) {
         return CF_FALSE;
     }
     for (i = 0; i < ds->count; ++i) {
-        index_put(slots, cap, ds->defs, i);
+        index_put(slots, cap, def_hash(ds->defs[i].key, strlen(ds->defs[i].key)), i);
     }
     ds->index     = slots;
     ds->index_cap = cap;
     return CF_TRUE;
+}
+
+void cfi_defset_expect(cf_defset* ds, size_t more) {
+    const size_t most = 4096u; /* beyond it the doubling does */
+
+    if ((ds->defs != NULL) && (ds->sealed == CF_FALSE) && (more <= most) &&
+        !cf_arena_is_fixed(ds->arena)) {
+        /* Refused, the doubling still works. */
+        if (more > (ds->capacity - ds->count)) {
+            /* At least doubled: a call for each few would copy all of them each time.
+             */
+            (void)defset_grow(ds, ((ds->count + more) > (2u * ds->capacity))
+                                      ? (ds->count + more)
+                                      : (2u * ds->capacity));
+        }
+        (void)index_reserve(ds, ds->count + more);
+    }
+}
+
+/* Whether `name` is key[0, n), which has no NUL in it or is none. */
+static cf_bool key_is(const char* name, const char* key, size_t n) {
+    return ((strncmp(name, key, n) == 0) && (strlen(name) == n)) ? CF_TRUE : CF_FALSE;
 }
 
 static cf_def* index_find_hashed(const cf_defset* ds, const char* key, size_t n,
@@ -152,7 +180,7 @@ static cf_def* index_find_hashed(const cf_defset* ds, const char* key, size_t n,
     size_t at   = hash & mask;
     while (ds->index[at] != 0u) {
         cf_def* d = &ds->defs[ds->index[at] - 1u];
-        if (cf_key_cmp(d->key, strlen(d->key), key, n) == 0) {
+        if (key_is(d->key, key, n) != CF_FALSE) {
             return d;
         }
         at = (at + 1u) & mask;
@@ -161,7 +189,7 @@ static cf_def* index_find_hashed(const cf_defset* ds, const char* key, size_t n,
 }
 
 static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
-    return index_find_hashed(ds, key, n, index_hash(key, n));
+    return index_find_hashed(ds, key, n, def_hash(key, n));
 }
 
 /* The slot of the list key[0, n), whose hash this is: its own, or the empty one
@@ -340,6 +368,11 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
 #endif
     if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
+        if ((d->flags & CF_SENSITIVE) != 0u) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': the default is not a multiple of its step",
+                                d->key);
+        }
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': the default %I is not a multiple of %I", d->key,
                             v->u.i, d->step);
@@ -364,7 +397,8 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
 }
 
 /* *member: whether the key is of a table in a list or a map. */
-static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
+static cf_bool def_check(const cf_def* d, size_t* keylen, cf_bool* member,
+                         cf_error* err) {
     size_t  klen;
     size_t  i;
     cf_bool migration_ok = CF_TRUE;
@@ -372,7 +406,8 @@ static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
     if ((d == NULL) || (d->key == NULL)) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL, "definition has no key");
     }
-    klen = strlen(d->key);
+    klen    = strlen(d->key);
+    *keylen = klen;
     if (!cf_key_valid(d->key, klen)) {
         const char* why;
 
@@ -480,6 +515,23 @@ static cf_bool def_check(const cf_def* d, cf_bool* member, cf_error* err) {
     if (((d->flags & (unsigned)CF_UNIQUE) != 0u) && (d->list_mode == CF_LIST_NONE)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': CF_UNIQUE is for a list", d->key);
+    }
+    if (((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) && (d->type != CF_TYPE_TEXT)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_FILE_RELATIVE is for a text", d->key);
+    }
+    if (((d->flags & (unsigned)CF_COUNTED) != 0u) &&
+        ((d->type != CF_TYPE_INT) || (d->list_mode != CF_LIST_NONE) ||
+         (d->unit != NULL))) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_COUNTED is for one int without a unit", d->key);
+    }
+    if (((d->flags & (unsigned)CF_COMMAND) != 0u) &&
+        ((d->type != CF_TYPE_TEXT) || (d->list_mode != CF_LIST_NONE) ||
+         (d->allowed == NULL) || cfi_member_key(d->key))) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': CF_COMMAND is for one text with allowed values",
+                            d->key);
     }
     if ((d->max_len != 0u) && (d->min_len > d->max_len)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
@@ -619,7 +671,7 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     (void)memcpy(count_key, d->key, klen);
     (void)memcpy(count_key + klen, ".count", sizeof(".count"));
     cf_def_init(&p->count, CF_TYPE_INT, count_key);
-    p->count.flags       = d->flags;
+    p->count.flags       = d->flags & ~(unsigned)CF_NULLABLE;
     p->count.on_invalid  = d->on_invalid;
     p->count.description = d->description;
     p->count.policy      = d->policy;
@@ -629,7 +681,7 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     p->count.has_default = d->has_default;
     cf_value_int(&p->count.default_value, (cf_i64)d->list_default_count);
     p->item = *d;
-    p->item.flags &= ~(unsigned)CF_REQUIRED;
+    p->item.flags &= ~((unsigned)CF_REQUIRED | (unsigned)CF_NULLABLE);
     p->item.has_default = CF_FALSE;
     cf_value_null(&p->item.default_value);
     p->item.aliases            = NULL;
@@ -648,14 +700,14 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
 }
 
 cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
-    size_t      klen;
+    size_t      klen = 0;
     const char* key;
     size_t      i;
     cf_bool     copied = CF_TRUE;
     cf_bool     member = CF_FALSE;
     cf_def*     kept;
-    cf_def      normalized;
     size_t      bytes;
+    size_t      hash = 0;
 
     if ((ds == NULL) || (ds->defs == NULL)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
@@ -669,8 +721,14 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "descriptor was not initialised with cf_def_init");
     }
-    (void)memset(&normalized, 0, sizeof normalized);
-    bytes = (d->size < sizeof normalized) ? d->size : sizeof normalized;
+    if ((ds->count == ds->capacity) &&
+        !defset_grow(ds, (ds->capacity < 8u) ? 16u : (ds->capacity * 2u))) {
+        return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
+                            "no room for another definition");
+    }
+    /* Written where it will be, and one of the set only when the count says so. */
+    kept  = &ds->defs[ds->count];
+    bytes = (d->size < sizeof *kept) ? d->size : sizeof *kept;
     if ((bytes > DEF_SIZE_MIGRATE) && (bytes < DEF_SIZE_MIGRATE_FROM)) {
         bytes = DEF_SIZE_MIGRATE;
     } else if ((bytes > DEF_SIZE_MIGRATE_FROM) && (bytes < DEF_SIZE_CHECK)) {
@@ -678,56 +736,49 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     } else {
         /* a size that ends with a member */
     }
-    (void)memcpy(&normalized, d, bytes);
+    (void)memcpy(kept, d, bytes);
+    if (bytes < sizeof *kept) {
+        (void)memset(&((char*)kept)[bytes], 0, sizeof *kept - bytes);
+    }
     if (d->size < DEF_SIZE_LIST) {
-        normalized.list_mode          = CF_LIST_NONE;
-        normalized.list_separator     = 0;
-        normalized.list_defaults      = NULL;
-        normalized.list_default_count = 0;
+        kept->list_mode          = CF_LIST_NONE;
+        kept->list_separator     = 0;
+        kept->list_defaults      = NULL;
+        kept->list_default_count = 0;
     }
     if (d->size < DEF_SIZE_UNIT) {
-        normalized.unit = NULL;
+        kept->unit = NULL;
     }
     if (d->size < DEF_SIZE_MIGRATE) {
-        normalized.migrate      = NULL;
-        normalized.migrate_user = NULL;
+        kept->migrate      = NULL;
+        kept->migrate_user = NULL;
     }
-    d = &normalized;
-    if (!def_check(d, &member, err)) {
+    d = kept;
+    if (!def_check(d, &klen, &member, err)) {
         return CF_FALSE;
     }
-    klen = strlen(d->key);
 
     if (index_reserve(ds, ds->count + 1u) != CF_FALSE) {
         /* The same three refusals as the scan below, each without one:
            the key itself, a list above it - one look-up a segment - and,
            only for a new list, a key already under it. */
-        cf_u64 prefix_hash  = index_hash_start();
-        size_t prefix_start = 0;
-        if (index_find(ds, d->key, klen) != NULL) {
-            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
-                                "'%s' is defined twice", d->key);
-        }
-        while (prefix_start < klen) {
-            size_t        dot = prefix_start + ((prefix_start != 0U) ? 1U : 0U);
+        for (i = 0; (ds->lists != NULL) && (i < klen); ++i) {
             const cf_def* above;
-            while ((dot < klen) && (d->key[dot] != '.')) {
-                ++dot;
+
+            if (d->key[i] != '.') {
+                continue;
             }
-            if (dot >= klen) {
-                break;
-            }
-            i = dot;
-            /* Resume at the previous separator, which belongs to this prefix. */
-            prefix_hash =
-                index_hash_extend(prefix_hash, &d->key[prefix_start], i - prefix_start);
-            prefix_start = i;
-            above = index_find_hashed(ds, d->key, i, index_hash_fold(prefix_hash));
+            above = index_find(ds, d->key, i);
             if ((above != NULL) && (above->list_mode != CF_LIST_NONE)) {
                 return cf_error_set(
                     err, CF_E_DEFINITION, d->key, NULL,
                     "a list owns its count and indexed member definitions");
             }
+        }
+        hash = def_hash(d->key, klen);
+        if (index_find_hashed(ds, d->key, klen, hash) != NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "'%s' is defined twice", d->key);
         }
         for (i = 0; (d->list_mode != CF_LIST_NONE) && (i < ds->count); ++i) {
             const char* other = ds->defs[i].key;
@@ -766,32 +817,35 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
                             "picks, and neither has another key beside them",
                             d->key);
     }
-    if ((ds->count == ds->capacity) && !defset_grow(ds)) {
-        return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
-                            "no room for another definition");
-    }
     key = cf_arena_dup(ds->arena, d->key, klen);
     if (key == NULL) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL, "no room to copy the key");
     }
 
-    /* As far as the caller's struct reaches and no further (D-51): a
-       1.0 caller's cf_def is smaller than a later library's. */
-    kept = &ds->defs[ds->count];
-    (void)memset(kept, 0, sizeof *kept);
-    *kept      = *d;
     kept->size = sizeof *kept;
     kept->key  = key;
 
     /* Nothing the caller handed over is borrowed past this call: a
        description, a new name, the lists - each copied, so a buffer the
        caller frees afterwards is never read. */
-    kept->description      = defset_dup(ds->arena, d->description, &copied);
-    kept->replaced_by      = defset_dup(ds->arena, d->replaced_by, &copied);
-    kept->migrate_from_key = defset_dup(ds->arena, d->migrate_from_key, &copied);
-    kept->allowed          = defset_dup_list(ds->arena, d->allowed, &copied);
-    kept->aliases          = defset_dup_list(ds->arena, d->aliases, &copied);
-    kept->policy           = defset_dup_list(ds->arena, d->policy, &copied);
+    if (d->description != NULL) {
+        kept->description = defset_dup(ds->arena, d->description, &copied);
+    }
+    if (d->replaced_by != NULL) {
+        kept->replaced_by = defset_dup(ds->arena, d->replaced_by, &copied);
+    }
+    if (d->migrate_from_key != NULL) {
+        kept->migrate_from_key = defset_dup(ds->arena, d->migrate_from_key, &copied);
+    }
+    if (d->allowed != NULL) {
+        kept->allowed = defset_dup_list(ds->arena, d->allowed, &copied);
+    }
+    if (d->aliases != NULL) {
+        kept->aliases = defset_dup_list(ds->arena, d->aliases, &copied);
+    }
+    if (d->policy != NULL) {
+        kept->policy = defset_dup_list(ds->arena, d->policy, &copied);
+    }
     if (!copied) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                             "no room to copy the definition");
@@ -840,10 +894,181 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                             "no room for the list of a table's member");
     }
+    if (((d->flags & (unsigned)CF_COMMAND) != 0u) &&
+        !cfi_defset_command(ds, key, err)) {
+        return CF_FALSE;
+    }
     if (ds->index != NULL) {
-        index_put(ds->index, ds->index_cap, ds->defs, ds->count);
+        index_put(ds->index, ds->index_cap, hash, ds->count);
     }
     ++ds->count;
+    return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * The command line's own names, and its arguments (D-295)
+ * ------------------------------------------------------------------ */
+
+/* The definition of `key` itself, which is no member of a list's tables: its place in
+   the set, or its count. */
+static size_t defset_own(const cf_defset* ds, const char* key) {
+    size_t i = 0u;
+
+    while ((i < ds->count) && ((key == NULL) || cfi_member_key(key) ||
+                               (strcmp(ds->defs[i].key, key) != 0))) {
+        ++i;
+    }
+    return i;
+}
+
+/* Whether two keys may be of two commands: they part before the last segment of each.
+   Which keys name commands is only known when all are defined. */
+static cf_bool defset_may_part(const char* a, const char* b) {
+    const char* p = a;
+    const char* q = b;
+
+    while ((*p == *q) && (*p != '\0')) {
+        ++p;
+        ++q;
+    }
+    return ((strchr(p, '.') != NULL) && (strchr(q, '.') != NULL)) ? CF_TRUE : CF_FALSE;
+}
+
+/* The key that has the alias where `mine` can have it too, or NULL. */
+static const char* defset_aliased(cf_defset* ds, const char* alias, const char* mine) {
+    const char* key = NULL;
+    size_t      i;
+    size_t      j;
+
+    for (i = 0u; (i < ds->count) && (key == NULL); ++i) {
+        const char* const* names = ds->defs[i].aliases;
+
+        for (j = 0u; (names != NULL) && (names[j] != NULL); ++j) {
+            if (strcmp(names[j], alias) != 0) {
+                /* another name */
+            } else if (defset_may_part(ds->defs[i].key, mine) != CF_FALSE) {
+                ds->shared = CF_TRUE;
+            } else {
+                key = ds->defs[i].key;
+            }
+        }
+    }
+    return key;
+}
+
+cf_bool cfi_defset_alias(cf_defset* ds, const char* key, const char* alias,
+                         cf_error* err) {
+    const size_t at     = defset_own(ds, key);
+    cf_bool      copied = CF_TRUE;
+    size_t       n      = 0u;
+    const char*  other;
+    const char** names;
+
+    if (at == ds->count) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "an option is named for '%s', which is no key of the "
+                            "contract that one option can give",
+                            (key != NULL) ? key : "(null)");
+    }
+    if ((alias == NULL) || (alias[0] == '\0') || (alias[0] == '-') ||
+        (strchr(alias, '=') != NULL)) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': an option's name is not empty, begins with no '-' "
+                            "and has no '='",
+                            key);
+    }
+    other = defset_aliased(ds, alias, key);
+    if (other != NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "the option '%s' gives '%s', and cannot give '%s' too",
+                            alias, other, key);
+    }
+    while ((ds->defs[at].aliases != NULL) && (ds->defs[at].aliases[n] != NULL)) {
+        ++n;
+    }
+    names = (const char**)cf_arena_calloc(ds->arena, (n + 2u) * sizeof *names);
+    if (names != NULL) {
+        size_t i;
+
+        for (i = 0u; i < n; ++i) {
+            names[i] = ds->defs[at].aliases[i];
+        }
+        names[n] = defset_dup(ds->arena, alias, &copied);
+    }
+    if ((names == NULL) || !copied) {
+        return cf_error_set(err, CF_E_MEMORY, key, NULL,
+                            "no room for the name of an option");
+    }
+    ds->defs[at].aliases = names;
+    return CF_TRUE;
+}
+
+cf_bool cfi_defset_argument(cf_defset* ds, const char* key, size_t turn,
+                            cf_error* err) {
+    const size_t at     = defset_own(ds, key);
+    cf_bool      copied = CF_TRUE;
+    cf_bool      twice  = CF_FALSE;
+    cf_bool      behind = CF_FALSE;
+    cf_argument* a;
+    cf_argument* before = NULL;
+    cf_argument* p;
+
+    if (at == ds->count) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "an argument is '%s', which is no key of the contract that "
+                            "one argument can give",
+                            (key != NULL) ? key : "(null)");
+    }
+    a = (cf_argument*)cf_arena_calloc(ds->arena, sizeof *a);
+    if (a != NULL) {
+        a->key = defset_dup(ds->arena, key, &copied);
+    }
+    if ((a == NULL) || !copied) {
+        return cf_error_set(err, CF_E_MEMORY, key, NULL, "no room for an argument");
+    }
+    a->rest = (ds->defs[at].list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
+    a->turn = turn;
+    if (turn == 0u) {
+        for (p = ds->arguments; p != NULL; p = p->next) {
+            a->turn = p->turn;
+        }
+        ++a->turn;
+    }
+    for (p = ds->arguments; p != NULL; p = p->next) {
+        const cf_bool same = (strcmp(p->key, key) == 0) ? CF_TRUE : CF_FALSE;
+
+        if (p->turn <= a->turn) {
+            before = p;
+        }
+        if (same || (p->turn == a->turn) || ((p->turn < a->turn) ? p->rest : a->rest)) {
+            /* they cannot be together, unless two commands have them */
+            if (!same && defset_may_part(p->key, key)) {
+                ds->shared = CF_TRUE;
+            } else if (same || (p->turn == a->turn)) {
+                twice = CF_TRUE;
+            } else {
+                behind = CF_TRUE;
+            }
+        }
+    }
+    if (twice != CF_FALSE) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': two arguments of one key, or two keys of one "
+                            "argument",
+                            key);
+    }
+    if (behind != CF_FALSE) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "'%s': an argument is behind a list, which takes all that "
+                            "are left",
+                            key);
+    }
+    a->next = (before != NULL) ? before->next : ds->arguments;
+    if (before != NULL) {
+        before->next = a;
+    } else {
+        ds->arguments = a;
+    }
     return CF_TRUE;
 }
 
@@ -1107,7 +1332,7 @@ cf_bool cf_defset_is_open(const cf_defset* ds, const char* key, size_t keylen) {
 static int def_order(const void* a, const void* b) {
     const cf_def* x = (const cf_def*)a;
     const cf_def* y = (const cf_def*)b;
-    return cf_key_cmp(x->key, strlen(x->key), y->key, strlen(y->key));
+    return strcmp(x->key, y->key); /* the order of cf_key_cmp: bytes, then length */
 }
 
 static void defset_inherit_sensitive(cf_defset* ds);
@@ -1313,9 +1538,15 @@ const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen
 
 static int defset_near_cmp(const void* table, size_t i, const char* key,
                            size_t keylen) {
-    const char* name = ((const cf_def*)table)[i].key;
+    const char* const name = ((const cf_def*)table)[i].key;
+    const int         r    = strncmp(name, key, keylen);
+    size_t            n;
 
-    return cf_key_cmp(name, strlen(name), key, keylen);
+    if (r != 0) {
+        return r;
+    }
+    n = strlen(name); /* less than keylen where the key has a NUL in it */
+    return (n == keylen) ? 0 : ((n < keylen) ? -1 : 1);
 }
 
 const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,
@@ -1340,6 +1571,39 @@ const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen
         p = (n != 0u) ? defset_list_projection(ds, pattern, n) : NULL;
     }
     return (p != NULL) ? cfi_defset_exact(ds, p->item.key, p->keylen) : NULL;
+}
+
+static size_t key_dots(const char* key, size_t n) {
+    size_t dots = 0;
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        dots += (key[i] == '.') ? 1u : 0u;
+    }
+    return dots;
+}
+
+size_t cfi_defset_length(const cf_defset* ds, const char* key, size_t n) {
+    static const char tail[] = ".count";
+    const size_t      most   = sizeof(tail) - 1u;
+    const size_t      root   = (n > most) ? (n - most) : 0u;
+    const cf_def*     d;
+    cf_entry          e;
+
+    if ((ds == NULL) || (root == 0u) || (memcmp(&key[root], tail, most) != 0)) {
+        return 0u;
+    }
+    (void)memset(&e, 0, sizeof e);
+    e.key    = key;
+    e.keylen = n;
+    if (cfi_members_length(ds, &e) != CF_FALSE) {
+        return root;
+    }
+    /* A list is found by any key in it: this one is beside its elements. */
+    d = cf_defset_list(ds, key, n);
+    return ((d != NULL) && (key_dots(d->key, strlen(d->key)) == key_dots(key, root)))
+               ? root
+               : 0u;
 }
 
 size_t cf_defset_count(const cf_defset* ds) {
@@ -1368,6 +1632,29 @@ const cf_def* cf_defset_at(const cf_defset* ds, size_t i) {
  * ------------------------------------------------------------------ */
 
 #define CF_EDIT_MAX (CF_KEY_MAX + 1)
+
+/* The bytes of a text as a set: one bit for the 64 values that the low bits have. */
+static cf_u64 letters_of(const char* p, size_t n) {
+    cf_u64 set = 0u;
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        set |= (cf_u64)1u << ((unsigned)(unsigned char)p[i] & 63u);
+    }
+    return set;
+}
+
+/* Whether more than `cutoff` letters of `a` are not in `b`: each takes an edit. */
+static cf_bool letters_apart(cf_u64 a, cf_u64 b, size_t cutoff) {
+    cf_u64 only = a & ~b;
+    size_t n    = 0u;
+
+    while ((only != 0u) && (n <= cutoff)) {
+        only &= only - 1u;
+        ++n;
+    }
+    return (n > cutoff) ? CF_TRUE : CF_FALSE;
+}
 
 static size_t edit_distance(const char* a, size_t alen, const char* b, size_t blen,
                             size_t cutoff) {
@@ -1511,7 +1798,8 @@ size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out
 }
 
 const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
-                                        size_t n, const char* key, size_t keylen) {
+                                        size_t n, const char* key, size_t keylen,
+                                        size_t* left) {
     char          pattern[CF_KEY_MAX];
     const char*   asked;
     const cf_def* best  = NULL;
@@ -1519,6 +1807,7 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     size_t        cutoff;
     size_t        best_d;
     size_t        i;
+    cf_u64        letters;
 
     if ((ds == NULL) || (key == NULL) || (keylen == 0u) ||
         cf_defset_is_open(ds, key, keylen)) {
@@ -1530,14 +1819,35 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     if (only == NULL) {
         n = ds->count;
     }
+    letters = letters_of(asked, keylen);
     for (i = 0; i < n; ++i) {
-        const cf_def* def = (only != NULL) ? only[i] : &ds->defs[i];
+        const cf_def* def    = (only != NULL) ? only[i] : &ds->defs[i];
+        const size_t  deflen = strlen(def->key);
+        cf_bool       member;
         size_t        d;
         if ((def->flags & CF_SENSITIVE) == 0u) {
             continue;
         }
-        d = edit_distance(asked, keylen, def->key, strlen(def->key), cutoff);
-        if ((d >= best_d) && cfi_member_key(def->key)) {
+        /* What stands at the table of a secret may be the secret itself: `db: x` for
+           a `db.password`. */
+        if ((deflen > keylen) && (def->key[keylen] == '.') &&
+            (memcmp(def->key, asked, keylen) == 0)) {
+            return def;
+        }
+        member = cfi_member_key(def->key);
+        if (!member &&
+            ((((deflen > keylen) ? (deflen - keylen) : (keylen - deflen)) > cutoff) ||
+             letters_apart(letters, letters_of(def->key, deflen), cutoff))) {
+            continue;
+        }
+        if (left != NULL) {
+            if (*left == 0u) {
+                return def; /* enough was compared: held to be one */
+            }
+            --*left;
+        }
+        d = edit_distance(asked, keylen, def->key, deflen, cutoff);
+        if ((d >= best_d) && member) {
             d = spelt_distance(def->key, key, whole, nearest_cutoff(whole));
         }
         if (d < best_d) {

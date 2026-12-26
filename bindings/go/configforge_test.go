@@ -358,3 +358,198 @@ func TestConcurrent(t *testing.T) {
 	cfg.Close()
 	wg.Wait()
 }
+
+func TestFilePart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f.toml")
+	if err := os.WriteFile(path, []byte("[tool.Other]\nA = 1\n[tool.app]\nsize = 9\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := New().FilePart("f", RankUserFile, path, "tool.app", "cache").
+		FilePart("g", RankUserFile, path, "tool.none", "", Optional).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if n, err := cfg.Int("cache.size"); err != nil || n != 9 {
+		t.Fatal(n, err)
+	}
+	if _, err := New().FilePart("f", RankUserFile, path, "tool.app.size", "").Create(); err == nil {
+		t.Fatal("a value is no part")
+	}
+}
+
+func TestFileRelative(t *testing.T) {
+	type paths struct {
+		Data string   `cf:",file-relative" default:"here"`
+		More []string `cf:",file-relative" default:""`
+		None string   `cf:",file-relative" default:"here"`
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f.toml")
+	if err := os.WriteFile(path, []byte("data = \"x\"\nmore = [\"y\", \"/z\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var p paths
+	cfg, err := New().DefineStruct(&p).File("f", RankUserFile, path).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if err := cfg.Fill(&p); err != nil {
+		t.Fatal(err)
+	}
+	front := strings.TrimSuffix(path, "f.toml")
+	if p.Data != front+"x" || len(p.More) != 2 || p.More[0] != front+"y" || p.More[1] != "/z" || p.None != "here" {
+		t.Fatal(p)
+	}
+	type wrong struct {
+		N int `cf:",file-relative" default:"1"`
+	}
+	if _, err := New().DefineStruct(&wrong{}).Create(); err == nil {
+		t.Fatal("a number is no path")
+	}
+}
+
+func TestCommandLine(t *testing.T) {
+	type job struct {
+		Source  string   `cf:",argument"`
+		Verbose int      `cf:",alias=v,counted" default:"0"`
+		Port    int      `cf:",alias=p,alias=listen" default:"80"`
+		Files   []string `cf:",argument" default:""`
+	}
+	var j job
+	if err := LoadFrom(&j, New().Cli("cli", RankCli, []string{"prog", "a", "-vvp8080", "b", "c", "-v"})); err != nil {
+		t.Fatal(err)
+	}
+	if j.Source != "a" || j.Verbose != 3 || j.Port != 8080 || len(j.Files) != 2 || j.Files[1] != "c" {
+		t.Fatal(j)
+	}
+	if err := LoadFrom(&job{}, New().Cli("cli", RankCli, []string{"prog"})); err == nil {
+		t.Fatal("an argument that is not there")
+	}
+	type one struct {
+		N    int    `cf:",alias=n" default:"0"`
+		Text string `cf:",argument" default:""`
+	}
+	if err := LoadFrom(&one{}, New().Cli("cli", RankCli, []string{"prog", "x", "y"})); err == nil {
+		t.Fatal("an argument too many")
+	}
+}
+
+func TestNullIsAbsent(t *testing.T) {
+	type table struct{ N int }
+	type spare struct {
+		N    int
+		Port *int
+		Host string  `cf:",optional"`
+		List []table `cf:",optional"`
+	}
+	path := filepath.Join(t.TempDir(), "a.json")
+	load := func(text string) (*Config, error) {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return New().File("f", RankUserFile, path).DefineStruct(&spare{}).Create()
+	}
+	cfg, err := load(`{"n": 1, "port": null, "host": null, "list": null}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	var got spare
+	if err := cfg.Fill(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.N != 1 || got.Port != nil || got.Host != "" || got.List != nil {
+		t.Fatalf("%+v", got)
+	}
+	if _, err := load(`{"n": null}`); err == nil || !strings.Contains(err.Error(), "null where int") {
+		t.Fatal(err)
+	}
+}
+
+func TestUsage(t *testing.T) {
+	type inner struct {
+		Port int `default:"80"`
+	}
+	type outer struct {
+		Tls inner `doc:"The certificate"`
+	}
+	type tool struct {
+		Server inner            `doc:"Where it listens"`
+		Peers  map[string]outer `doc:"Each by its name"`
+		List   []outer          `cf:",optional" doc:"In turn"`
+		Dump   bool             `cf:",hidden" default:"false"`
+	}
+	cfg, err := New().DefineStruct(&tool{}).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	text, err := cfg.Usage("tool", "TOOL_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Usage: tool [options]\n", "\n[server] Where it listens\n  --server.port <int>\n",
+		"env TOOL_SERVER_PORT", "\n[list.<n>.tls] The certificate\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("no %q in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "dump") {
+		t.Fatal(text)
+	}
+	two, err := New().DefineInt("a.n", 1, 0, 9).Describe("a", "One").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer two.Close()
+	if text, _ = two.Usage("t", ""); text != "Usage: t [options]\n\n[a] One\n  --a.n <int>\n        default 1; range 0..9\n" {
+		t.Fatal(text)
+	}
+}
+
+func TestCommands(t *testing.T) {
+	type tool struct {
+		Command string `cf:",oneof=serve|build,command"`
+		Verbose bool   `default:"false"`
+	}
+	type serve struct {
+		Root string `cf:",argument"`
+		Port int    `cf:",alias=p" default:"80"`
+	}
+	type build struct {
+		Path string `cf:",alias=p" default:"out"`
+	}
+	var top tool
+	var s serve
+	var b build
+	open := func(args ...string) (*Config, error) {
+		return New().DefineStruct(&top).DefineStructUnder("serve", &s).DefineStructUnder("build", &b).
+			Cli("cli", RankCli, append([]string{"prog"}, args...)).Create()
+	}
+	cfg, err := open("serve", "-p", "81", "www")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if err = cfg.Fill(&top); err != nil || top.Command != "serve" {
+		t.Fatal(top, err)
+	}
+	if err = cfg.FillUnder("serve", &s); err != nil || s.Port != 81 || s.Root != "www" {
+		t.Fatal(s, err)
+	}
+	other, err := open("build", "-p", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if err = other.FillUnder("build", &b); err != nil || b.Path != "x" {
+		t.Fatal(b, err)
+	}
+	s = serve{} // what a struct holds is its default
+	if c, err := open("serve"); err == nil {
+		c.Close()
+		t.Fatal("serve without its argument")
+	}
+}

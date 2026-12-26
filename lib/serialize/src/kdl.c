@@ -786,8 +786,9 @@ static cf_bool kd_keyword(kd_scan* s, kd_item* it) {
             it->textual = CF_TRUE;
         }
     } else {
-        return cfi_cur_fail_text(c, &it->at, CF_REASON_SYNTAX,
-                                 "a keyword that KDL does not have,", c->p, n + 1u);
+        /* Not shown: it may be a secret that lacks its quotes. */
+        return cfi_cur_fail_at(c, &it->at, CF_REASON_SYNTAX,
+                               "a keyword that KDL does not have");
     }
     cfi_cur_steps(c, n + 1u);
     return CF_TRUE;
@@ -816,11 +817,9 @@ static cf_bool kd_type(kd_scan* s, cf_bool quiet) {
     }
     cfi_cur_step(c);
     if (quiet == CF_FALSE) {
-        return cfi_cur_fail_text(
+        return cfi_cur_fail_at(
             c, &w, CF_REASON_UNSUPPORTED,
-            "a type annotation, which a configuration has no place "
-            "for,",
-            p, n);
+            "a type annotation, which a configuration has no place for");
     }
     return kd_within(s, &some);
 }

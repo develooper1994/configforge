@@ -69,16 +69,22 @@ func (e *Error) Is(target error) bool {
 // the field out. After it come min= and max=, oneof=a|b, format= with ipv4,
 // ipv6, hostname, uri, uuid, date or date-time for a text, step= for what a
 // whole number is a multiple of, unique for a slice with no value twice, secret, restart,
+// file-relative for a path that a file gives relative to itself, alias=p for the
+// option -p too, counted for an int that -vvv makes 3, argument for the next argument
+// without a dash (a slice takes all that are left), command behind oneof= for the
+// program's commands, hidden for one that no usage or completion offers,
 // and optional for a field that may stay as it is. The default is the
 // default tag's, or the value the struct already has when that is not zero;
 // a field with neither is required, unless it is a pointer. The doc tag is
-// the key's description.
+// the key's description; a section's stands over its keys in the usage.
 //
 // A field is a bool, an integer (at least its type's range holds), a float,
 // a string, a time.Duration, a type with UnmarshalText - its error is the
 // refusal - or a slice of one; a struct is a section, and a slice of structs a
 // list of tables ([[server]] in TOML), whose min= and max= are how many there
 // may be. Every table has the struct's contract; the tables have no default.
+// A map from string, of structs or of values, has the names that the user picks
+// ([server.alpha] and [server.beta]); it is empty when there are none.
 func Load(v any, name string) error {
 	return LoadFrom(v, App(name, os.Args).Unknown(UnknownReject))
 }
@@ -96,14 +102,23 @@ func LoadFrom(v any, b *Builder) error {
 // DefineStruct defines a key for each field of the struct v points to, as
 // Load does. With Fill it is Load for a program that keeps its Config.
 func (b *Builder) DefineStruct(v any) *Builder {
+	return b.DefineStructUnder("", v)
+}
+
+// DefineStructUnder is DefineStruct with every key under that one, for a second
+// struct of the same type: "cache.a" and "cache.b". FillUnder reads it.
+func (b *Builder) DefineStructUnder(key string, v any) *Builder {
 	s, err := target(v)
 	if err == nil {
 		var p *plan
-		if p, err = planOf(s.Type()); err == nil {
+		if p, err = planOf(s.Type(), key); err == nil {
 			for i := range p.fields {
 				if err = b.defineField(&p.fields[i], s.FieldByIndex(p.fields[i].index)); err != nil {
 					break
 				}
+			}
+			if err == nil {
+				b.describe(p, "")
 			}
 		}
 	}
@@ -116,11 +131,16 @@ func (b *Builder) DefineStruct(v any) *Builder {
 // Fill reads each field of the struct v points to; the struct is as it was
 // when one of them is refused.
 func (c *Config) Fill(v any) error {
+	return c.FillUnder("", v)
+}
+
+// FillUnder is Fill for the keys of DefineStructUnder.
+func (c *Config) FillUnder(key string, v any) error {
 	s, err := target(v)
 	if err != nil {
 		return err
 	}
-	p, err := planOf(s.Type())
+	p, err := planOf(s.Type(), key)
 	if err != nil {
 		return err
 	}
@@ -200,9 +220,10 @@ type field struct {
 	index    []int
 	key      string
 	kind     kind
-	item     reflect.Type // the type behind a pointer or in a slice
+	item     reflect.Type // the type behind a pointer, in a slice or in a map
 	pointer  bool
 	slice    bool
+	named    bool // a map, whose names the user picks
 	optional bool
 	flags    uint
 	doc      string
@@ -211,7 +232,9 @@ type field struct {
 	oneof    []string
 	format   int   // a cf_text_format
 	step     int64 // or 0
-	tables   *plan // of a slice of structs, with keys from the element on
+	aliases  []string
+	argument bool
+	tables   *plan // of a slice or a map of structs, with keys from the element on
 }
 
 // under is a table's field with the key it has in an element of its list.
@@ -220,7 +243,20 @@ func (f field) under(list string) *field {
 	return &f
 }
 
-type plan struct{ fields []field }
+type plan struct {
+	fields []field
+	told   [][2]string // the sections with a doc tag, and what it says
+}
+
+// describe says what the sections of the plan are for; list is what stands before
+// the plan's keys, "" or "server.*.".
+func (b *Builder) describe(p *plan, list string) {
+	for _, t := range p.told {
+		if b.err == nil {
+			b.Describe(list+t[0], t[1])
+		}
+	}
+}
 
 type planned struct {
 	p   *plan
@@ -242,12 +278,16 @@ func target(v any) (reflect.Value, error) {
 	return p.Elem(), nil
 }
 
-func planOf(t reflect.Type) (*plan, error) {
+// planOf is the struct's fields with their keys, under `under` where that is one.
+func planOf(t reflect.Type, under string) (*plan, error) {
+	p := &plan{}
+	if under != "" { // as many as the program names, so not kept
+		return p, p.add(t, nil, under+".", nil)
+	}
 	if got, ok := plans.Load(t); ok {
 		r := got.(planned)
 		return r.p, r.err
 	}
-	p := &plan{}
 	err := p.add(t, nil, "", nil)
 	plans.Store(t, planned{p, err})
 	return p, err
@@ -260,6 +300,8 @@ func typeOf(t reflect.Type) (field, error) {
 		f.pointer, f.optional, f.item = true, true, t.Elem()
 	} else if t.Kind() == reflect.Slice && !reflect.PointerTo(t).Implements(unmarshaler) {
 		f.slice, f.item = true, t.Elem()
+	} else if isMap(t) {
+		f.named, f.optional, f.item = true, true, t.Elem()
 	}
 	switch {
 	case f.item == durationType:
@@ -283,6 +325,12 @@ func typeOf(t reflect.Type) (field, error) {
 		}
 	}
 	return f, nil
+}
+
+// isMap is whether t is a map whose names the user picks.
+func isMap(t reflect.Type) bool {
+	return t.Kind() == reflect.Map && t.Key().Kind() == reflect.String &&
+		!reflect.PointerTo(t).Implements(unmarshaler)
 }
 
 func isSection(t reflect.Type) bool {
@@ -317,8 +365,12 @@ func (p *plan) add(t reflect.Type, index []int, prefix string, within []reflect.
 			if options != "" {
 				return argument(prefix+name, "a struct is a section and takes a name alone")
 			}
+			had := len(p.fields)
 			if err := p.add(sf.Type, at, prefix+name+".", within); err != nil {
 				return err
+			}
+			if doc := sf.Tag.Get("doc"); doc != "" && len(p.fields) > had {
+				p.told = append(p.told, [2]string{prefix + name, doc})
 			}
 			continue
 		}
@@ -336,6 +388,20 @@ func (p *plan) add(t reflect.Type, index []int, prefix string, within []reflect.
 				return err
 			}
 			p.fields = append(p.fields, f)
+			continue
+		}
+		if isMap(sf.Type) && isSection(sf.Type.Elem()) {
+			f := field{index: at, key: prefix + name, named: true, tables: &plan{}}
+			if _, ok := sf.Tag.Lookup("default"); ok || options != "" {
+				return argument(f.key, "a map of structs takes a name alone")
+			}
+			if err := f.tables.add(sf.Type.Elem(), nil, "", within); err != nil {
+				return err
+			}
+			p.fields = append(p.fields, f)
+			if doc := sf.Tag.Get("doc"); doc != "" && len(f.tables.fields) > 0 {
+				p.told = append(p.told, [2]string{prefix + name, doc})
+			}
 			continue
 		}
 		f, err := typeOf(sf.Type)
@@ -388,11 +454,23 @@ func (f *field) option(options string) error {
 			f.flags |= Unique
 		case name == "secret" && !given:
 			f.flags |= Sensitive
+		case name == "alias" && given:
+			f.aliases = append(f.aliases, value)
+		case name == "argument" && !given:
+			f.argument = true
+		case name == "counted" && !given && !f.slice && (f.kind == kindInt || f.kind == kindUint):
+			f.flags |= Counted
+		case name == "command" && !given && !f.slice && len(f.oneof) != 0:
+			f.flags |= Command
+		case name == "hidden" && !given:
+			f.flags |= Hidden
 		case name == "restart" && !given:
 			f.flags |= Restart
+		case name == "file-relative" && !given && (f.kind == kindText || f.kind == kindMade):
+			f.flags |= FileRelative
 		case name == "optional" && !given:
 			f.optional = true
-		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique":
+		case name == "min" || name == "max" || name == "oneof" || name == "format" || name == "step" || name == "unique" || name == "file-relative" || name == "counted" || name == "command":
 			return argument(f.key, "its type has no "+name)
 		default:
 			return argument(f.key, fmt.Sprintf("the cf tag has no option %q", o))
@@ -590,15 +668,19 @@ func (f *field) store(b *Builder, to *C.cf_value, v value) {
 }
 
 // defineTables defines the fields of a list's tables, "server.*.port", and its
-// length where the field says something of that.
+// length where the field says something of that; or those of a map's,
+// "server.<name>.port".
 func (b *Builder) defineTables(f *field, x reflect.Value) error {
-	if x.Len() != 0 {
+	each := f.key + ".*"
+	if f.named {
+		each = f.key + ".<name>"
+	} else if x.Len() != 0 {
 		return argument(f.key, "a list of tables has no default")
 	}
 	if f.flags&Sensitive != 0 {
 		return argument(f.key, "a list of tables is no secret; its fields are")
 	}
-	if !f.optional || f.min != "" || f.max != "" || f.doc != "" || f.flags != 0 {
+	if !f.named {
 		length := *f
 		length.key, length.tables = f.key+".count", nil
 		if length.min == "" {
@@ -611,14 +693,18 @@ func (b *Builder) defineTables(f *field, x reflect.Value) error {
 	table := reflect.Zero(x.Type().Elem())
 	for i := range f.tables.fields {
 		g := &f.tables.fields[i]
-		if err := b.defineField(g.under(f.key+".*"), table.FieldByIndex(g.index)); err != nil {
+		if err := b.defineField(g.under(each), table.FieldByIndex(g.index)); err != nil {
 			return err
 		}
 	}
+	b.describe(f.tables, each+".")
 	return nil
 }
 
 func (b *Builder) defineField(f *field, x reflect.Value) error {
+	if f.named && (x.Len() != 0 || f.dflt != nil) {
+		return argument(f.key, "a map has no default")
+	}
 	if f.tables != nil {
 		return b.defineTables(f, x)
 	}
@@ -626,15 +712,20 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 	if h == nil {
 		return nil // Create says why
 	}
-	all, given, err := f.defaults(x)
-	if err != nil {
+	var all []value
+	var given bool
+	var err error
+	key := f.key
+	if f.named {
+		key += ".<name>"
+	} else if all, given, err = f.defaults(x); err != nil {
 		return argument(f.key, "its default: "+err.Error())
 	}
 	lo, hi, ranged, err := f.ends()
 	if err != nil {
 		return argument(f.key, err.Error())
 	}
-	d := C.cfgo_def(f.ctype(), b.text(f.key))
+	d := C.cfgo_def(f.ctype(), b.text(key))
 	if d == nil {
 		return &Error{Code: int(C.CF_E_MEMORY), Name: "memory", Message: "no room for a definition"}
 	}
@@ -642,6 +733,9 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 	d.flags = C.uint(f.flags)
 	if !given && !f.optional {
 		d.flags |= C.CF_REQUIRED
+	}
+	if f.optional && !f.named {
+		d.flags |= C.CF_NULLABLE
 	}
 	if f.doc != "" {
 		d.description = b.text(f.doc)
@@ -679,6 +773,12 @@ func (b *Builder) defineField(f *field, x reflect.Value) error {
 	}
 	if b.err == nil {
 		C.cf_builder_define(h, d)
+		for _, name := range f.aliases {
+			b.Alias(f.key, name)
+		}
+		if f.argument {
+			b.Argument(f.key)
+		}
 	}
 	return nil
 }
@@ -757,6 +857,57 @@ func (c *Config) one(f *field, key string, to reflect.Value) error {
 	return nil
 }
 
+// table is a new struct from the fields under `at`.
+func (c *Config) table(f *field, at string, t reflect.Type) (reflect.Value, error) {
+	table := reflect.New(t).Elem()
+	for j := range f.tables.fields {
+		g := &f.tables.fields[j]
+		if err := c.fillField(g.under(at), table.FieldByIndex(g.index)); err != nil {
+			return table, err
+		}
+	}
+	return table, nil
+}
+
+// names are those that the user picked under a map's key, in order.
+func (c *Config) names(key string) (all []string, err error) {
+	err = c.read(key, func(h *C.cf_config, k *C.char) C.cf_code {
+		var it C.cf_iter
+		C.cf_iter_children(&it, h, k)
+		for C.cf_iter_next(&it) != C.CF_FALSE {
+			all = append(all, C.GoStringN(it.name, C.int(it.namelen)))
+		}
+		return C.CF_OK
+	})
+	return all, err
+}
+
+func (c *Config) fillMap(f *field, to reflect.Value) error {
+	names, err := c.names(f.key)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 && f.index == nil {
+		return refused(C.CF_E_KEY, f.key) // Get, not a struct
+	}
+	all := reflect.MakeMapWithSize(to.Type(), len(names))
+	for _, name := range names {
+		at := f.key + "." + name
+		item := reflect.New(to.Type().Elem()).Elem()
+		if f.tables != nil {
+			item, err = c.table(f, at, to.Type().Elem())
+		} else {
+			err = c.one(f, at, item)
+		}
+		if err != nil {
+			return err
+		}
+		all.SetMapIndex(reflect.ValueOf(name).Convert(to.Type().Key()), item)
+	}
+	to.Set(all)
+	return nil
+}
+
 func (c *Config) fillTables(f *field, to reflect.Value) error {
 	if !c.Has(f.key + ".count") {
 		return nil
@@ -767,13 +918,9 @@ func (c *Config) fillTables(f *field, to reflect.Value) error {
 	}
 	all := reflect.MakeSlice(to.Type(), 0, 0)
 	for i := int64(0); i < n; i++ {
-		table := reflect.New(to.Type().Elem()).Elem()
-		at := f.key + "." + strconv.FormatInt(i, 10)
-		for j := range f.tables.fields {
-			g := &f.tables.fields[j]
-			if err := c.fillField(g.under(at), table.FieldByIndex(g.index)); err != nil {
-				return err
-			}
+		table, err := c.table(f, f.key+"."+strconv.FormatInt(i, 10), to.Type().Elem())
+		if err != nil {
+			return err
 		}
 		all = reflect.Append(all, table)
 	}
@@ -782,6 +929,9 @@ func (c *Config) fillTables(f *field, to reflect.Value) error {
 }
 
 func (c *Config) fillField(f *field, to reflect.Value) error {
+	if f.named {
+		return c.fillMap(f, to)
+	}
 	if f.tables != nil {
 		return c.fillTables(f, to)
 	}

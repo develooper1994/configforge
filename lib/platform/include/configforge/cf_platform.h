@@ -294,12 +294,6 @@ CF_API int cf_platform_preferences_walk(const char* domain, cf_arena* arena,
  * a drop-in directory there is.
  * ------------------------------------------------------------------ */
 
-typedef struct cf_stamp {
-    cf_i64  mtime;
-    cf_i64  size;
-    cf_bool present;
-} cf_stamp;
-
 /* False when the path cannot be stamped, which is not an error: a file
    that is not there yet has a stamp saying so, and its arrival is a
    change like any other. */
@@ -319,6 +313,20 @@ CF_API void cf_platform_lock_give(cf_lock* held);
 
 /* cf_platform_fopen, opening a file by a UTF-8 path, is declared in
    cf_platform_file.h, which this header includes. */
+
+/* ------------------------------------------------------------------ *
+ * Where a program is, and what is at a path (D-298)
+ * ------------------------------------------------------------------ */
+
+#if CF_INTERNAL_API
+/* The current directory, absolute, in UTF-8. False when there is none, it does
+   not fit or cannot be told. */
+CF_NODISCARD CF_API cf_bool cf_platform_cwd(char* out, size_t cap);
+
+/* What a path is, with links followed. What cannot be looked at is not there. */
+enum { CF_PATH_NONE = 0, CF_PATH_DIR = 1, CF_PATH_OTHER = 2 };
+CF_NODISCARD CF_API int cf_platform_path_kind(const char* path);
+#endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *
  * Who can read a file

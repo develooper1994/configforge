@@ -26,6 +26,7 @@ set(CF_UNIT_TESTS
     test_lock
     test_busy
     test_fork
+    test_read_once
     test_stable
     test_report
     test_image
@@ -53,6 +54,7 @@ set(CF_UNIT_TESTS
     test_features
     test_wipe
     test_secrets
+    test_shown
     test_marker
     test_digestfn
     test_digestkey
@@ -64,6 +66,7 @@ set(CF_UNIT_TESTS
     test_diff
     test_diag
     test_relation
+    test_relation_within
     test_env_names
     test_schema_ref
     test_textformat
@@ -131,11 +134,23 @@ set(CF_UNIT_TESTS
     test_reader_corpus
     test_places
     test_appfiles
+    test_decoder
+    test_profiles
+    test_search_up
     test_app_profile
     test_serve
     test_misreads
     test_stream_file
-    test_fold)
+    test_fold
+    test_file_relative
+    test_file_by
+    test_describe
+    test_nullable
+    test_command
+    test_subcommand
+    test_fields_edit
+    test_fields_save
+    test_part)
 
 # The descriptor test re-executes itself, so pass the emulator to its child.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
@@ -194,6 +209,9 @@ file(
 # And test_expr's: the files it writes.
 set(cf_expr ${CMAKE_CURRENT_BINARY_DIR}/expr)
 file(MAKE_DIRECTORY ${cf_expr}/cf_expr)
+# And test_file_relative's: a file is in a directory.
+set(cf_relative ${CMAKE_CURRENT_BINARY_DIR}/relative)
+file(MAKE_DIRECTORY ${cf_relative}/cf_rel/d)
 # WebAssembly (WASI preview 1) has no file notification, so nothing for
 # test_watch to watch with; and no shell, so test_file's drop-in
 # directory is made here rather than by the test. No processes, sockets or
@@ -225,6 +243,18 @@ if(CF_WITH_SQLITE)
 endif()
 target_compile_definitions(test_appfiles
                            PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
+# test_search_up's: a project with its file at the root and one nearer, a worktree
+# whose .git is a file, and a directory that has the name of the file (D-298).
+set(cf_search "${CMAKE_CURRENT_BINARY_DIR}/cf_search.d")
+file(MAKE_DIRECTORY ${cf_search}/p/.git ${cf_search}/p/a/b ${cf_search}/p/c/d
+     ${cf_search}/p/w/x ${cf_search}/p/dir/app.ini)
+file(WRITE ${cf_search}/app.ini "n = 9\n")
+file(WRITE ${cf_search}/p/app.ini "n = 1\n")
+file(WRITE ${cf_search}/p/a/.config/app.ini "n = 2\n")
+file(WRITE ${cf_search}/p/w/.git "gitdir: elsewhere\n")
+target_compile_definitions(test_search_up PRIVATE CF_SEARCH_DIR="${cf_search}")
+set_tests_properties(unit.test_search_up PROPERTIES WORKING_DIRECTORY
+                                                    ${cf_search}/p/a/b)
 target_compile_definitions(test_app_profile
                            PRIVATE CF_PROFILE_DIR="${cf_profile}")
 # Like test_lex below, these exercise the real process command line on Windows.
@@ -235,6 +265,8 @@ add_test(NAME unit.test_app_profile.invalid COMMAND test_app_profile
 set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
                                                   ${cf_include})
 set_tests_properties(unit.test_expr PROPERTIES WORKING_DIRECTORY ${cf_expr})
+set_tests_properties(unit.test_file_relative PROPERTIES WORKING_DIRECTORY
+                                                        ${cf_relative})
 
 # What configforge.h adds for a C11 program (D-53), where the compiler
 # can build one. CF_FORCE_PORTABLE turns every later-standard path off,
@@ -433,6 +465,7 @@ set_tests_properties(
 # Modes, owners and groups are POSIX's.
 if(UNIX AND NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
   target_compile_definitions(test_trusted PRIVATE CF_TEST_POSIX=1)
+  target_compile_definitions(test_search_up PRIVATE CF_TEST_POSIX=1)
 endif()
 # And test_credentials's: it sets $CREDENTIALS_DIRECTORY to a relative
 # path, which is only the test's own in a working directory of its own.

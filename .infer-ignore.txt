@@ -22,6 +22,7 @@ INTEGER_OVERFLOW_L1 lib/text/src/refs.c cf_text_ref_widen
 # it, which is the one close(fd) on that path; Infer's model of fdopen
 # takes the descriptor over on both outcomes.
 USE_AFTER_FREE lib/platform/src/posix/file.c cf_platform_fopen
+USE_AFTER_FREE lib/platform/src/posix/file.c cfi_platform_slurp
 
 # cf_error owns its text (M-11b, D-176): text_put in lib/base/src/error.c
 # writes at most room - 1 bytes into the inline store its switch picks
@@ -45,34 +46,42 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_overrides_ok
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot_mask
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_two_digests
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_bool
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_codec
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_fn
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_errors
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_fingerprint
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_int
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_limits
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_numbers
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_open
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_real
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_relation
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_response_files
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_schema
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_schema_file
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_sizing
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_source
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_text
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_unpacker
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_writable
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cfi_config_keep_values
 BUFFER_OVERRUN_L2 lib/config/src/core/live.c live_build
+BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c image_load_src
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_profile_part
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_alias
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_argument
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_decoder
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_describe
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_by
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_profiles
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_search_up
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_fields_edit
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c replay_load
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cfi_lex_cli
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_next
+BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_refuse
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_cli_expand
-BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_cli
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cfi_lex_env
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_env_name
 BUFFER_OVERRUN_L2 lib/config/src/bridge/include.c inc_star
@@ -159,14 +168,6 @@ BUFFER_OVERRUN_L2 lib/config/src/core/members.c member_default
 # before it subtracts; Infer loses the test in the call through the walk.
 INTEGER_OVERFLOW_L1 lib/config/src/core/live.c cf_live_open_with
 
-# field_at copies an entry of `each` bytes over a cf_field that is all zeros;
-# Infer takes no length that varies for a copy, and calls each member unread.
-PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c field_more
-PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c field_tables
-PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c cf_fields_define
-PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c field_get_element
-PULSE_UNINITIALIZED_VALUE lib/config/src/core/fields.c fields_get
-
 # The root is read with an empty key, and no list holds that:
 # cfi_defset_in_list (define.c) leaves where a key is no longer than its list's and the dot.
 BUFFER_OVERRUN_L2 lib/config/src/bridge/schema.c cf_defset_schema
@@ -178,3 +179,15 @@ INTEGER_OVERFLOW_L1 lib/config/src/core/validate.c element_index
 # cf_sink_json_string again (cfi_report_reads above), with the name of a type
 # or of a format.
 BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_scalar
+
+# defset_list_projection steps from one dot to the next with from <= to <= keylen,
+# cfi_defset_in_list reads below keylen, and list_nullable copies a key of n <
+# CF_KEY_MAX with the tail that its array has room for; Infer has no bound for a
+# length that a field or a callee gives.
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_create
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c write_authorized
+BUFFER_OVERRUN_L2 lib/config/src/core/fields.c cf_fields_define_under
+
+# `p` is "" once a letter has its value, and the loop ends at its NUL: nothing is
+# added to it.
+BUFFER_OVERRUN_L1 lib/config/src/sources/entry.c cli_bundle

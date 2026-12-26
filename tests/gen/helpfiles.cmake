@@ -88,6 +88,35 @@ foreach(what tables maps)
     endif()
   endforeach()
 endforeach()
+
+# What the tables and the commands are for, and no hidden key (D-303).
+set(told "${CMAKE_CURRENT_LIST_DIR}/told.schema.json")
+foreach(lang man sample-toml sample-yaml)
+  run(0
+      "${GEN}"
+      --schema
+      "${told}"
+      --lang
+      "${lang}"
+      --name
+      tool)
+  file(READ "${CMAKE_CURRENT_LIST_DIR}/golden_told_${lang}.txt" expected)
+  if(NOT output STREQUAL expected)
+    message(FATAL_ERROR "${lang} of told: ${output}")
+  endif()
+endforeach()
+run(0
+    "${GEN}"
+    --schema
+    "${told}"
+    --lang
+    c)
+if(NOT output MATCHES "cf_builder_describe\\(b, \"log\", \"Where the" OR NOT output
+                                                                         MATCHES
+                                                                         "CF_HIDDEN")
+  message(FATAL_ERROR "C of told: ${output}")
+endif()
+
 run(0
     "${GEN}"
     --schema
@@ -124,6 +153,36 @@ run(2
     bash
     --env-prefix
     MYAPP_)
+
+# Whatever ends a line for some reader ends the comment too: no line of a
+# description is one of the document's own.
+set(ends "${WORK}/ends.schema.json")
+file(
+  WRITE "${ends}"
+  "{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\",\"description\":"
+  "\"one\\rtwo: 2\\u0085three: 3\\u2028four: 4\\u2029five: 5\\r\\nsix: 6\"},"
+  "\"m\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"k\":"
+  "{\"type\":\"integer\",\"description\":\"one\\rtwo: 2\"}}}}}}")
+foreach(lang sample-toml sample-yaml)
+  run(0 "${GEN}" --schema "${ends}" --lang "${lang}")
+  foreach(word "two: 2" "three: 3" "four: 4" "five: 5" "six: 6")
+    if(NOT output MATCHES "\n *# ${word}\n")
+      message(FATAL_ERROR "${lang}: '${word}' is no comment:\n${output}")
+    endif()
+  endforeach()
+  if(output MATCHES "\r" OR NOT output MATCHES "\n# *# two: 2\n")
+    message(FATAL_ERROR "${lang}: a member's description:\n${output}")
+  endif()
+endforeach()
+if(CMAKE_HOST_UNIX)
+  file(READ "${schema}" text)
+  file(WRITE "${WORK}/a\nb.schema.json" "${text}")
+  run(0 "${GEN}" --schema "${WORK}/a\nb.schema.json" --lang rust)
+  if(NOT output MATCHES "a_b\\.schema\\.json")
+    message(FATAL_ERROR "a file's name of two lines:\n${output}")
+  endif()
+endif()
+
 find_program(MAN man)
 if(MAN)
   # A path works for both man-db and macOS man; BSD man has no -l flag.

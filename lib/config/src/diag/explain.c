@@ -88,7 +88,9 @@ static size_t explain_value(char* buf, size_t cap, size_t at, const cf_value* v,
     }
     if (v->type == CF_TYPE_TEXT) {
         /* From the value itself: a text may be longer than any room here. */
-        return cf_fmt_append(buf, cap, at, "\"%s\"", (v->u.t.n != 0u) ? v->u.t.p : "");
+        at = cf_fmt_append(buf, cap, at, "\"");
+        at = cfi_fmt_shown(buf, cap, at, v->u.t.p, v->u.t.n);
+        return cf_fmt_append(buf, cap, at, "\"");
     }
     n = cf_value_to_text(v, tmp, sizeof tmp);
     if (n == 0u) {
@@ -133,7 +135,8 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
 
         at = cf_fmt_append(buf, cap, at, "%s", cf_outcome_name(c->outcome));
         if (c->reason != NULL) {
-            at = cf_fmt_append(buf, cap, at, ": %s", c->reason);
+            at = cf_fmt_append(buf, cap, at, ": ");
+            at = cfi_fmt_shown(buf, cap, at, c->reason, strlen(c->reason));
         }
         if (original != NULL) {
             at = cf_fmt_append(buf, cap, at, ", written as %s", original);
@@ -142,10 +145,13 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
            it names explains its own part. Not for a secret, whose
            template may hold literal parts of it. */
         if ((c->written != NULL) && ((c->flags & CF_CAND_TEMPLATE) == 0u) && !secret) {
-            at = cf_fmt_append(buf, cap, at, ", from \"%s\"", c->written);
+            at = cf_fmt_append(buf, cap, at, ", from \"");
+            at = cfi_fmt_shown(buf, cap, at, c->written, strlen(c->written));
+            at = cf_fmt_append(buf, cap, at, "\"");
         }
         if (c->at != NULL) {
-            at = cf_fmt_append(buf, cap, at, "   %s", c->at);
+            at = cf_fmt_append(buf, cap, at, "   ");
+            at = cfi_fmt_shown(buf, cap, at, c->at, strlen(c->at));
         }
         at = cf_fmt_append(buf, cap, at, "\n");
     }

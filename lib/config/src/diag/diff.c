@@ -106,11 +106,17 @@ size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn,
     return changes;
 }
 
-/* Whether the key is a secret in `c`: the entry the key is of, by the
+/* Whether the key is a secret in `a` or in `b`: the entry the key is of, by the
    predicate every output uses (D-84). The walk above passes the key, not
    the entry, so it is found again here in the keyspace it came from. */
-static cf_bool diff_secret(const cf_config* c, const char* key, size_t klen) {
-    return cfi_entry_secret(cf_defs(c), cf_ks_find(cf_keys(c), key, klen));
+static cf_bool diff_secret(const cf_config* a, const cf_config* b, const char* key,
+                           size_t klen) {
+    /* Of either: what the key was before is no less a secret for a contract that has
+       forgotten it. */
+    return (cfi_entry_secret(cf_defs(a), cf_ks_find(cf_keys(a), key, klen)) ||
+            cfi_entry_secret(cf_defs(b), cf_ks_find(cf_keys(b), key, klen)))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* ------------------------------------------------------------------ *
@@ -147,8 +153,9 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
         return;
     }
     if (v->type == CF_TYPE_TEXT) {
-        t->at = cf_fmt_append(t->buf, t->cap, t->at, "\"%s\"",
-                              (v->u.t.n != 0u) ? v->u.t.p : "");
+        t->at = cf_fmt_append(t->buf, t->cap, t->at, "\"");
+        t->at = cfi_fmt_shown(t->buf, t->cap, t->at, v->u.t.p, v->u.t.n);
+        t->at = cf_fmt_append(t->buf, t->cap, t->at, "\"");
         return;
     }
     n = cf_value_to_text(v, tmp, sizeof tmp);
@@ -162,14 +169,15 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
 static void diff_put_origin(diff_text* t, const cf_config* c, const cf_candidate* k) {
     t->at = cf_fmt_append(t->buf, t->cap, t->at, "%s", cfi_source_name(c, k));
     if (k->at != NULL) {
-        t->at = cf_fmt_append(t->buf, t->cap, t->at, " %s", k->at);
+        t->at = cf_fmt_append(t->buf, t->cap, t->at, " ");
+        t->at = cfi_fmt_shown(t->buf, t->cap, t->at, k->at, strlen(k->at));
     }
 }
 
 static cf_bool diff_line(void* ctx, const char* key, size_t klen, cf_change kind,
                          const cf_candidate* before, const cf_candidate* after) {
-    diff_text* t   = (diff_text*)ctx;
-    cf_bool secret = diff_secret((kind == CF_CHANGE_REMOVED) ? t->a : t->b, key, klen);
+    diff_text* t      = (diff_text*)ctx;
+    cf_bool    secret = diff_secret(t->a, t->b, key, klen);
 
     t->at = cf_fmt_append(t->buf, t->cap, t->at, "%S: ", key, klen);
     switch (kind) {
@@ -238,7 +246,7 @@ static cf_bool diff_json_line(void* ctx, const char* key, size_t klen, cf_change
                               const cf_candidate* before, const cf_candidate* after) {
     static const char* const kinds[] = {"added", "removed", "value", "origin"};
     diff_json*               j       = (diff_json*)ctx;
-    cf_bool secret = diff_secret((kind == CF_CHANGE_REMOVED) ? j->a : j->b, key, klen);
+    cf_bool                  secret  = diff_secret(j->a, j->b, key, klen);
 
     cf_sink_puts(&j->out, "{\"key\": ");
     cf_sink_json_string(&j->out, key, klen);

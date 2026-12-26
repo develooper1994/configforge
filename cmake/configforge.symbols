@@ -50,6 +50,7 @@ cf_builder_document_limits
 cf_builder_dotenv
 cf_builder_env
 cf_builder_env_document
+cf_builder_env_name
 cf_builder_errors
 cf_builder_file
 cf_builder_file_codec

@@ -766,6 +766,42 @@ const cf_doc_sink* cf_flatten_sink(cf_flatten* f) {
     return (f != NULL) ? &f->sink : NULL;
 }
 
+cf_bool cfi_flatten_under(cf_flatten* f, const char* key) {
+    const size_t n = strlen(key);
+
+    if (fl_fit(f, n) == CF_FALSE) {
+        return CF_FALSE;
+    }
+    (void)memcpy(f->path, key, n);
+    f->plen = n;
+    return CF_TRUE;
+}
+
+/* Where the reader's events go: the part's sink, when one is read. */
+static const cf_doc_sink* fl_first(cf_flatten* f) {
+#if CF_WITH_INCLUDE
+    if (f->part != NULL) {
+        return &f->part->sink;
+    }
+#endif
+    return cf_flatten_sink(f);
+}
+
+/* The reader's answer, unless the part made it. */
+static cf_bool fl_last(const cf_flatten* f, cf_bool ok, const char* path,
+                       cf_error* err) {
+#if CF_WITH_INCLUDE
+    if (f->part != NULL) {
+        return cfi_part_verdict(f->part, ok, path, err);
+    }
+#else
+    (void)f;
+    (void)path;
+    (void)err;
+#endif
+    return ok;
+}
+
 void cf_flatten_lists(cf_flatten* f, const struct cf_defset* ds) {
     if (f != NULL) {
         f->lists = ds;
@@ -1252,8 +1288,8 @@ cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed*
     cf_flatten_budget(f, 0);
     fl_meter(&m, 0);
     f->work = work;
-    ok = cf_codec_decode_stream(codec, &m.feed, fl_lent(cf_flatten_sink(f), &own), err);
-    ok = flatten_verdict(f, ok, m.n, m.tighter, path, err);
+    ok      = cf_codec_decode_stream(codec, &m.feed, fl_lent(fl_first(f), &own), err);
+    ok      = fl_last(f, flatten_verdict(f, ok, m.n, m.tighter, path, err), path, err);
     f->work = NULL;
     return ok;
 }
@@ -1261,7 +1297,10 @@ cf_bool cfi_flatten_decode_stream(cf_flatten* f, const cf_codec* codec, cf_feed*
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {
-    return flatten_decode_to(f, codec, blob, cf_flatten_sink(f), path, CF_FALSE, err);
+    const cf_bool ok =
+        flatten_decode_to(f, codec, blob, fl_first(f), path, CF_FALSE, err);
+
+    return fl_last(f, ok, path, err);
 }
 
 #if CF_WITH_WRITEBACK

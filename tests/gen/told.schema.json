@@ -1,0 +1,9 @@
+{"properties": {
+ "command": {"type": "string", "enum": ["serve", "remote"], "x-command": true,
+   "enumDescriptions": ["Answers 'requests': 1:2 [$x]\nand more", ""]},
+ "dump": {"type": "boolean", "default": false, "x-hidden": true},
+ "all": {"type": "integer", "default": 1},
+ "log": {"type": "object", "description": "Where the .messages go\n.and how", "properties": {
+   "file": {"type": "string", "default": "out"}, "raw": {"type": "boolean", "x-hidden": true}}},
+ "serve": {"type": "object", "properties": {"port": {"type": "integer", "default": 80}}},
+ "remote": {"type": "object", "properties": {"add": {"type": "string"}}}}}

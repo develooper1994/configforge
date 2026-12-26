@@ -195,13 +195,17 @@ allocation words (the default where its header says none).
 | `cf_build_limit` | `cf_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_build_profile` | `cf_version.h` | strong | distinct objects | unsafe | may |
 | `cf_builder_abort` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_builder_alias` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_app_files` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_argument` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_bool` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_cli` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_codec` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_create` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_builder_credentials` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_decoder` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_define` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_describe` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_digest_fn` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_digest_key` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_dir` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -213,6 +217,7 @@ allocation words (the default where its header says none).
 | `cf_builder_env_name` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_errors` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_file_by` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file_codec` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file_with` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_fingerprint` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -227,6 +232,7 @@ allocation words (the default where its header says none).
 | `cf_builder_overrides` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_pattern_budget` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_builder_preferences` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_profiles` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_real` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_registry` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_relation` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -234,6 +240,7 @@ allocation words (the default where its header says none).
 | `cf_builder_response_files` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_schema` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_schema_file` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_search_up` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_secrets` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_sizing` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_source` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -305,6 +312,7 @@ allocation words (the default where its header says none).
 | `cf_dom_write` | `cf_dom.h` | basic | distinct objects | unsafe | may |
 | `cf_edit_abort` | `cf_edit.h` | nothrow | distinct objects | unsafe | may |
 | `cf_edit_begin` | `cf_edit.h` | strong | distinct objects | unsafe | may |
+| `cf_edit_changes` | `cf_edit.h` | basic | distinct objects | unsafe | may |
 | `cf_edit_commit` | `cf_edit.h` | strong | distinct objects | unsafe | may |
 | `cf_edit_count` | `cf_edit.h` | nothrow | distinct objects | unsafe | may |
 | `cf_edit_set_bool` | `cf_edit.h` | basic | distinct objects | unsafe | may |
@@ -336,7 +344,10 @@ allocation words (the default where its header says none).
 | `cf_feed_file` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_feed_mem` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_fields_define` | `cf_fields.h` | basic | distinct objects | unsafe | may |
+| `cf_fields_define_under` | `cf_fields.h` | basic | distinct objects | unsafe | may |
+| `cf_fields_edit` | `cf_fields.h` | basic | distinct objects | unsafe | may |
 | `cf_fields_read` | `cf_fields.h` | strong | distinct objects | unsafe | may |
+| `cf_fields_read_under` | `cf_fields.h` | strong | distinct objects | unsafe | may |
 | `cf_file_options_init` | `cf_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_replace` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_replace_deferred` | `cf_file.h` | strong | distinct objects | unsafe | may |
@@ -608,7 +619,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 203, strong 147, basic 95, not yet 0
+nothrow 203, strong 148, basic 105, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

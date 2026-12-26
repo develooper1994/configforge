@@ -1,0 +1,38 @@
+.TH TOOL 1 "" "ConfigForge" "User Commands"
+.SH NAME
+tool \- a program configured with ConfigForge
+.SH SYNOPSIS
+.B tool
+[options] \fBserve\fR|\fBremote\fR ...
+.br
+.B tool serve
+[options]
+.br
+.B tool remote
+[options]
+.SH COMMANDS
+.TP
+.B serve
+Answers 'requests': 1:2 [$x]
+and more
+.SH OPTIONS
+.TP
+.B \-\-all \fIint\fR
+.br
+Default 1.
+.TP
+.B \-\-command \fIserve|remote\fR
+.TP
+.B \-\-remote.add \fItext\fR
+.SS log
+Where the .messages go
+\&.and how
+.TP
+.B \-\-log.file \fItext\fR
+.br
+Default "out".
+.SS serve
+.TP
+.B \-\-serve.port \fIint\fR
+.br
+Default 80.

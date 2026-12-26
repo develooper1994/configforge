@@ -428,3 +428,20 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Y-66 | A text in a contract has a format | 653761a7 | Y-asked.md |
 | Y-67 | `$ref`, `uniqueItems` and `multipleOf` in a contract | 59dfa4ea | Y-asked.md |
 | Y-68 | A contract for tables whose names the user picks | b91b82c3 | Y-asked.md |
+| Y-69 | A map of structs in a program's own struct, C and C++ | b99edd8d | Y-asked.md |
+| Y-70 | Maps of structs in the other languages, and in what `gen` writes | 1e70ae92 | Y-asked.md |
+| Y-71 | A program's struct under a key | 9b551791 | Y-asked.md |
+| Y-72 | One table of a file as a source, and a file under a key | 390ac3cc | Y-asked.md |
+| Y-73 | A path relative to the file that gives it | e07df984 | Y-asked.md |
+| Y-74 | Arguments, counted options and letters in one word | f976068d | Y-asked.md |
+| Y-75 | Commands, each with its keys | f55345f2 | Y-asked.md |
+| Y-76 | A program's struct written back | 2db746f5 | Y-asked.md |
+| Y-77 | A search up to the project's root | 1eb27b63 | Y-asked.md |
+| Y-78 | A text for an absent key in a reference | 351cc93f | Y-asked.md |
+| Y-79 | One text in a value, decoded by the program | c3a0f89e | Y-asked.md |
+| Y-80 | A profile's settings in the file itself | da0751ab | Y-asked.md |
+| Y-81 | A file that the value of a key chooses | 552dd32d | Y-asked.md |
+| Y-82 | Headings in the usage, texts for commands, hidden keys | c7665bf2 | Y-asked.md |
+| Y-83 | A null as absence | 2fbd4274 | Y-asked.md |
+| Y-84 | Relations within each table of a list or a map | c9a92e1b | Y-asked.md |
+| P-19 | One load, faster than every other library's | 7758d49d | P-measured.md |
