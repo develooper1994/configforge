@@ -333,6 +333,11 @@ static void test_fuzz_finds(void) {
 
     /* A '%' in a tag escapes two hexadecimal digits (ns-uri-char, 5.6);
        one at the tag's end, or one digit before it, was kept as text. */
+    refused("%TAG ! tag:c%rm,\n---\na: b\n",
+            "an escape in a tag is two hexadecimal digits",
+            "nor one in a TAG directive's prefix, used or not");
+    refused("%TAG ! tag:c%4\n---\na: b\n",
+            "an escape in a tag is two hexadecimal digits", "nor one cut short there");
     refused("a: !!x%=\n", "an escape in a tag is two hexadecimal digits",
             "a '%' and one byte at a tag's end");
     refused("a: !!x%4\n", "an escape in a tag is two hexadecimal digits",
@@ -387,6 +392,8 @@ static void test_fuzz_finds(void) {
     refused("a: 1\n\xef\xbb\xbf"
             "b: 2\n",
             "a byte order mark may stand only before", "a BOM at a key's start");
+    refused(" a: 1\n\xef\xbb\xbf b: 2\n", "a byte order mark may stand only before",
+            "a BOM at a line's start, left of its mapping");
     refused("a: x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
             "a BOM inside a plain value");
     refused("a: |\n  x\xef\xbb\xbfy\n", "a byte order mark may stand only before",

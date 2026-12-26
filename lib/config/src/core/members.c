@@ -17,6 +17,7 @@
  */
 
 #include "configforge/cf_define.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -198,6 +199,34 @@ cf_bool cfi_member_map(const cf_defset* ds, const char* key, size_t n) {
     return (map_word(ds, (len != 0u) ? pattern : key, (len != 0u) ? len : n) != NULL)
                ? CF_TRUE
                : CF_FALSE;
+}
+
+cf_bool cfi_member_is(const cf_defset* ds, const char* def, const char* key, size_t n) {
+    size_t i = 0u;
+    size_t k = 0u;
+
+    if ((ds->tables == NULL) || has_maps(ds)) {
+        return CF_FALSE;
+    }
+    while (k < n) {
+        const size_t to = segment_end(key, n, k);
+
+        if (segment_index(key, k, to) != CF_FALSE) {
+            k = (def[i] == '*') ? to : k;
+            i += (k == to) ? 1u : 0u;
+        } else {
+            while ((k < to) && (def[i] == key[k]) && (def[i] != '\0')) {
+                ++i;
+                ++k;
+            }
+        }
+        if ((k != to) || ((to < n) && (def[i] != '.'))) {
+            return CF_FALSE;
+        }
+        i += (to < n) ? 1u : 0u;
+        k = to + 1u;
+    }
+    return (def[i] == '\0') ? CF_TRUE : CF_FALSE;
 }
 
 const cf_def* cfi_member_find(const cf_defset* ds, const char* key, size_t n) {
@@ -450,15 +479,16 @@ static const cf_def* member_next(const cf_defset* ds, const char* pattern, size_
 /* An element of a contract's list or map, as a walk over the key space meets it:
    key[0, end) is "<list>.<index>." and `pattern` the same with "*". */
 typedef struct member_at {
-    const char*     key;
-    size_t          keylen;
-    const cf_entry* before; /* the entry of the walk's last step, or NULL */
-    size_t          from;   /* where the walk goes on in the key */
-    size_t          list;   /* the length of the list's own key */
-    size_t          end;
-    char            pattern[CF_KEY_MAX];
-    size_t          patlen;
-    cf_bool         named; /* in a map */
+    const char* key;
+    size_t      keylen;
+    size_t      from; /* where the walk goes on in the key */
+    size_t      list; /* the length of the list's own key */
+    size_t      end;
+    char        pattern[CF_KEY_MAX];
+    size_t      patlen;
+    cf_bool     named; /* in a map */
+    const char* seen;  /* the key that `pattern` was made for, NULL for none */
+    size_t      seen_from;
 } member_at;
 
 static cf_bool shares(const cf_entry* a, const char* key, size_t n) {
@@ -471,6 +501,16 @@ static cf_bool shares(const cf_entry* a, const char* key, size_t n) {
 static cf_bool element_at(const cf_defset* ds, member_at* m, size_t from, size_t to) {
     size_t last;
 
+    /* Another element of the list that the one before was of: all but the index is as
+       it was. */
+    if ((m->seen != NULL) && (m->seen_from == from) && !m->named &&
+        (memcmp(m->seen, m->key, from) == 0) && segment_index(m->key, from, to)) {
+        m->seen = m->key;
+        m->list = from - 1u;
+        m->end  = to + 1u;
+        return CF_TRUE;
+    }
+    m->seen   = NULL;
     m->patlen = cfi_member_pattern(ds, m->key, to, m->pattern, sizeof m->pattern - 1u);
     last      = m->patlen;
     while ((last > 0u) && (m->pattern[last - 1u] != '.')) {
@@ -486,7 +526,26 @@ static cf_bool element_at(const cf_defset* ds, member_at* m, size_t from, size_t
     m->pattern[m->patlen] = '\0';
     m->list               = from - 1u;
     m->end                = to + 1u;
+    m->seen               = m->key;
+    m->seen_from          = from;
     return CF_TRUE;
+}
+
+/* The element's entry of member `suffix`, or NULL: *at is the place of the element's
+   first entry at the first call, and goes on from call to call, the members being
+   asked for in the order of their names, which is the entries' too. */
+static const cf_entry* member_entry(const cf_keyspace* ks, const member_at* m,
+                                    const char* suffix, size_t* at) {
+    const size_t n = strlen(suffix);
+    int          r = -1;
+
+    while ((*at < ks->count) && (r < 0) && shares(&ks->entries[*at], m->key, m->end)) {
+        const cf_entry* e = &ks->entries[*at];
+
+        r = cf_key_cmp(&e->key[m->end], e->keylen - m->end, suffix, n);
+        *at += (r < 0) ? 1u : 0u;
+    }
+    return (r == 0) ? &ks->entries[*at] : NULL;
 }
 
 /* The next element of a list with a contract that the entry is the first
@@ -502,8 +561,7 @@ static cf_bool element_next(const cf_defset* ds, member_at* m) {
 
         m->from = to + 1u;
         if ((from != 0u) && (to < m->keylen) &&
-            (maps || segment_index(m->key, from, to)) &&
-            !shares(m->before, m->key, to + 1u)) {
+            (maps || segment_index(m->key, from, to))) {
             found = element_at(ds, m, from, to);
         }
     }
@@ -511,10 +569,17 @@ static cf_bool element_next(const cf_defset* ds, member_at* m) {
 }
 
 static void element_start(member_at* m, const cf_entry* e, const cf_entry* before) {
+    size_t i = 0u;
+
     m->key    = e->key;
     m->keylen = e->keylen;
-    m->before = before;
     m->from   = 0u;
+    /* The segments the entry before has too are of elements that were met. */
+    while ((before != NULL) && (i < e->keylen) && (i < before->keylen) &&
+           (e->key[i] == before->key[i])) {
+        ++i;
+        m->from = (e->key[i - 1u] == '.') ? i : m->from;
+    }
 }
 
 /* The key of member `d` in the element, or 0 when it has no room. */
@@ -559,15 +624,11 @@ static cf_u64 length_of(const cf_candidate* c) {
 /* Whether the index key[from, to) is below a length. */
 static cf_bool index_below(const char* key, size_t from, size_t to, cf_u64 length) {
     cf_u64 index = 0u;
-    size_t i;
 
-    if ((to - from) > 19u) {
-        return CF_FALSE; /* past what a length may be */
-    }
-    for (i = from; i < to; ++i) {
-        index = (index * 10u) + ((cf_u64)(unsigned char)key[i] - (cf_u64)'0');
-    }
-    return (index < length) ? CF_TRUE : CF_FALSE;
+    /* One past 64 bits is past what a length may be. */
+    return (cf_text_to_u64(&key[from], to - from, &index, NULL) && (index < length))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The elements below `count` that have an entry under a list's length, and a value
@@ -578,17 +639,25 @@ static size_t elements_of(const cf_keyspace* ks, const cf_entry* length, cf_u64 
     size_t          k     = cf_ks_lower_bound(ks, length->key, n);
     size_t          found = 0u;
     const cf_entry* last  = NULL;
+    size_t          met   = 0u; /* "<list>.<index>." of the last, when it has members */
     const cf_entry* e     = cf_ks_at(ks, k);
 
     while (shares(e, length->key, n) != CF_FALSE) {
-        const size_t to = segment_end(e->key, e->keylen, n);
+        /* another member of the last one */
+        const cf_bool more =
+            ((met != 0u) && shares(e, last->key, met)) ? CF_TRUE : CF_FALSE;
+        const size_t to =
+            (more != CF_FALSE) ? e->keylen : segment_end(e->key, e->keylen, n);
 
-        if ((!valued || (e->selected != NULL)) && segment_index(e->key, n, to) &&
-            index_below(e->key, n, to, count)) {
+        if ((more == CF_FALSE) && (!valued || (e->selected != NULL)) &&
+            segment_index(e->key, n, to) && index_below(e->key, n, to, count)) {
             if (!shares(last, e->key, (to < e->keylen) ? (to + 1u) : to)) {
                 ++found;
             }
             last = e;
+            met  = (to < e->keylen) ? (to + 1u) : 0u;
+        } else {
+            /* another member of the last, or one that is not counted */
         }
         ++k;
         e = cf_ks_at(ks, k);
@@ -614,6 +683,7 @@ static void empty_start(cf_u64 count, cf_bool valued, empty_walk* w) {
     w->index  = 0u;
     w->count  = count;
     w->valued = valued;
+    w->m.seen = NULL; /* its key is written over for each element */
 }
 
 /* Whether the element key[0, n), which ends in a dot, has an entry of its own or of
@@ -653,6 +723,7 @@ static cf_bool empty_next(const cf_keyspace* ks, const cf_defset* ds,
             if (!element_there(ks, w->key, n, w->valued)) {
                 w->m.key    = w->key;
                 w->m.keylen = n;
+                w->m.seen   = NULL;
                 next        = element_at(ds, &w->m, list + 1u, n - 1u);
             }
         }
@@ -690,8 +761,7 @@ static cf_u64 empty_length(const cf_keyspace* ks, const cf_defset* ds,
     return (cost != 0u) ? most : 0u;
 }
 
-static cf_bool has_default(const cf_keyspace* ks, const char* key, size_t n) {
-    const cf_entry*     e = cf_ks_find(ks, key, n);
+static cf_bool has_default(const cf_entry* e) {
     const cf_candidate* c = (e != NULL) ? e->chain : NULL;
 
     while ((c != NULL) && ((c->flags & CF_CAND_DEFAULT) == 0u)) {
@@ -704,7 +774,7 @@ static cf_bool has_default(const cf_keyspace* ks, const char* key, size_t n) {
    for when it is known that the element is in the list. */
 static cf_bool default_add(cf_keyspace* ks, const char* key, size_t n,
                            const cf_value* v) {
-    return ((n > cfi_ks_key_limit(ks)) || has_default(ks, key, n) ||
+    return ((n > cfi_ks_key_limit(ks)) || has_default(cf_ks_find(ks, key, n)) ||
             cf_ks_add_default(ks, key, n, CFI_DEFAULT_RANK, v))
                ? CF_TRUE
                : CF_FALSE;
@@ -712,13 +782,27 @@ static cf_bool default_add(cf_keyspace* ks, const char* key, size_t n,
 
 /* The default of member `d` in an element; a list's are its values and their
    count, as cf_defaults_load gives those of a list that is in no table. */
-static cf_bool member_default(cf_keyspace* ks, const member_at* m, const cf_def* d) {
+static cf_bool member_default(cf_keyspace* ks, const member_at* m, const cf_def* d,
+                              size_t* at) {
     char     key[CF_KEY_MAX];
-    size_t   n = element_key(m, d, key, sizeof key);
+    size_t   n;
     size_t   i;
     size_t   k;
     cf_value count;
 
+    if (d->list_mode == CF_LIST_NONE) {
+        const cf_entry* e = member_entry(ks, m, &d->key[m->patlen], at);
+
+        if (e != NULL) {
+            /* Its key is there to be shared, and the value is the contract's. */
+            return (has_default(e) ||
+                    cfi_ks_add_kept_default(ks, e->key, e->keylen, CFI_DEFAULT_RANK,
+                                            &d->default_value))
+                       ? CF_TRUE
+                       : CF_FALSE;
+        }
+    }
+    n = element_key(m, d, key, sizeof key);
     if (n == 0u) {
         return CF_TRUE;
     }
@@ -740,7 +824,8 @@ static cf_bool member_default(cf_keyspace* ks, const member_at* m, const cf_def*
 }
 
 static cf_bool element_defaults(cf_keyspace* ks, const cf_defset* ds,
-                                const member_at* m, cf_error* err) {
+                                const member_at* m, size_t entry, cf_error* err) {
+    size_t        at = entry;
     size_t        k  = members_from(ds, m->pattern, m->patlen);
     const cf_def* d  = member_next(ds, m->pattern, m->patlen, &k);
     cf_bool       ok = CF_TRUE;
@@ -749,11 +834,12 @@ static cf_bool element_defaults(cf_keyspace* ks, const cf_defset* ds,
        again. */
     ks->resolved = CF_FALSE;
     while (ok && (d != NULL)) {
-        if (d->has_default && !member_default(ks, m, d)) {
+        if (d->has_default && !member_default(ks, m, d, &at)) {
             ok = cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                               "no room for the defaults of a list's tables");
         }
-        d = member_next(ds, m->pattern, m->patlen, &k);
+        at = ds->sealed ? at : entry; /* unsealed, they are in any order */
+        d  = member_next(ds, m->pattern, m->patlen, &k);
     }
     ks->resolved = CF_TRUE;
     return ok;
@@ -768,25 +854,28 @@ cf_bool cfi_members_defaults(cf_keyspace* ks, const cf_defset* ds, cf_error* err
     empty_walk   w;
     size_t       i;
 
+    const cf_cand_rec* const was = ks->cands;
+
+    m.seen = NULL;
     for (i = 0u; i < count; ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
 
         element_start(&m, e, (i != 0u) ? cf_ks_at(ks, i - 1u) : NULL);
         while (element_next(ds, &m) != CF_FALSE) {
-            if (!element_defaults(ks, ds, &m, err)) {
+            if (!element_defaults(ks, ds, &m, i, err)) {
                 return CF_FALSE;
             }
         }
         empty_start(empty_length(ks, ds, e, &room, &spare), CF_FALSE, &w);
         while (empty_next(ks, ds, e, &w) != CF_FALSE) {
-            if (!element_defaults(ks, ds, &w.m, err)) {
+            if (!element_defaults(ks, ds, &w.m, count, err)) {
                 return CF_FALSE;
             }
         }
     }
     if (cf_ks_candidate_count(ks) != before) {
         ks->resolved = CF_FALSE;
-        if (!cf_ks_resolve(ks)) {
+        if (!cfi_ks_take_defaults(ks, before, was)) {
             return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
                                 "no room for the defaults of a list's tables");
         }
@@ -871,6 +960,7 @@ static void names_own(cf_keyspace* ks, const cf_defset* ds, const cfi_names* nam
     member_at       m;
     size_t          i;
 
+    m.seen = NULL;
     for (i = 0u; i < cf_ks_count(ks); ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
 
@@ -991,33 +1081,36 @@ static cf_bool named_whole(const cf_keyspace* ks, const cf_defset* ds,
 /* What is asked of the members of one element when all of them are read: a
    required one has a value, and a list has the elements its length says. */
 static cf_bool element_whole(const cf_keyspace* ks, const cf_defset* ds,
-                             const member_at* m, cf_bool open, const char* at,
-                             cf_apply_report* report, cfi_errors* errors,
-                             cf_error* err) {
-    size_t        k = members_from(ds, m->pattern, m->patlen);
-    const cf_def* d = member_next(ds, m->pattern, m->patlen, &k);
+                             const member_at* m, size_t entry, cf_bool open,
+                             const char* at, cf_apply_report* report,
+                             cfi_errors* errors, cf_error* err) {
+    size_t        next = entry;
+    size_t        k    = members_from(ds, m->pattern, m->patlen);
+    const cf_def* d    = member_next(ds, m->pattern, m->patlen, &k);
 
     for (; d != NULL; d = member_next(ds, m->pattern, m->patlen, &k)) {
         char            key[CF_KEY_MAX];
-        size_t          n  = element_key(m, d, key, sizeof key);
+        size_t          n  = m->end + strlen(&d->key[m->patlen]);
         const cf_entry* e  = NULL;
         cf_bool         ok = CF_TRUE;
 
-        if (n == 0u) {
+        if (n >= sizeof key) {
             /* too long for a key */
         } else if (d->list_mode != CF_LIST_NONE) {
+            (void)element_key(m, d, key, sizeof key);
             n += COUNT_TAIL_LEN;
             ok = list_whole(ks, d, key, &e, report, err);
         } else {
-            e = cf_ks_find(ks, key, n);
+            next = ds->sealed ? next : entry;
+            e    = member_entry(ks, m, &d->key[m->patlen], &next);
         }
-        if ((n == 0u) || (n >= sizeof key) || (d->has_default && (e == NULL) && ok)) {
+        if ((n >= sizeof key) || (d->has_default && (e == NULL) && ok)) {
             if (d->has_default || ((d->flags & CF_REQUIRED) != 0u)) {
                 ok = member_missed(ks, m, d, at, err);
             }
         } else if (ok && !open && ((d->flags & CF_REQUIRED) != 0u) &&
                    ((e == NULL) || (e->selected == NULL)) && !cfi_entry_failed(e)) {
-            key[n - ((d->list_mode != CF_LIST_NONE) ? COUNT_TAIL_LEN : 0u)] = '\0';
+            (void)element_key(m, d, key, sizeof key);
             ok = (cfi_said_null(ks, d, key, e) ||
                   cf_error_set(err, CF_E_REQUIRED, key, at,
                                "'%s' is required and has no value", key))
@@ -1096,8 +1189,8 @@ static cf_bool table_whole(const cf_keyspace* ks, const cf_defset* ds,
     *room -= (size_t)((cf_u64)count - (cf_u64)found);
     empty_start((cf_u64)count, CF_TRUE, &w);
     while (empty_next(ks, ds, length, &w) != CF_FALSE) {
-        if (!element_whole(ks, ds, &w.m, open, length->selected->at, report, errors,
-                           err) ||
+        if (!element_whole(ks, ds, &w.m, cf_ks_lower_bound(ks, w.m.key, w.m.end), open,
+                           length->selected->at, report, errors, err) ||
             !element_related(ks, ds, names, &w.m, open, err)) {
             return CF_FALSE;
         }
@@ -1130,6 +1223,7 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds,
     member_at       m;
     size_t          i;
 
+    m.seen = NULL;
     for (i = 0u; i < cf_ks_count(ks); ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
         const cf_def*   d;
@@ -1142,8 +1236,8 @@ cf_bool cfi_members_whole(const cf_keyspace* ks, const cf_defset* ds,
             if ((!m.named && !shares(before, e->key, m.list + 1u) &&
                  !table_unmeasured(ks, &m, e, errors, err)) ||
                 !named_whole(ks, ds, &m, report, errors, err) ||
-                !element_whole(ks, ds, &m, open, e->selected->at, report, errors,
-                               err) ||
+                !element_whole(ks, ds, &m, cf_ks_lower_bound(ks, m.key, m.end), open,
+                               e->selected->at, report, errors, err) ||
                 !element_related(ks, ds, names, &m, open, err)) {
                 return CF_FALSE;
             }

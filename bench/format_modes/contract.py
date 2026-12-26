@@ -7,7 +7,7 @@ from pathlib import Path
 
 FULL = ("sax", "dom", "auto-events", "auto-tree")
 FIELD = ("sax-find", "dom-find", "select", "index", "auto-field", "auto-occurrences")
-READ_ONLY = {"properties", "xml", "tlv-le", "tlv-be"}
+READ_ONLY = {"properties", "tlv-le", "tlv-be"}
 
 
 def tlv(order, fields):

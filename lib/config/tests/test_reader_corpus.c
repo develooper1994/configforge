@@ -274,20 +274,23 @@ static const char* const a_cbordiff[] = {
    (tests/fuzz/tomldiff.known), each a document of its own at length 1: a byte that is
    no UTF-8, an array of tables reopened after another table (read since K-4e), a
    dotted key of 11 parts, a time with a fraction of 130 digits, a key of 300 bytes, a
-   float of 60 digits (read since 2.8), a leap second, 1e-331 and the year 0 (judged by
-   the harness), and a bare key of non-ASCII letters (refused by its own message). */
+   float of 60 digits (read since 2.8), a leap second, 1e-331 the year 0 (judged by
+   the harness), 31 arrays in each other, and a bare key of non-ASCII letters (refused
+   by its own message). */
 #define D10 "1111111111"
 #define D100 D10 D10 D10 D10 D10 D10 D10 D10 D10 D10
-static const char* const a_tomldiff[] = {"s = \"caf\xE9\"\n",
-                                         "[[a]]\n[b]\n[[a]]\n",
-                                         "a.b.c.d.e.f.g.h.i.j.k = 1\n",
-                                         "t = 08:08:08." D100 D10 D10 D10 "\n",
-                                         "a\xCA\x9D = 1\n",
-                                         "t = 8" D10 D10 D10 D10 D10 D10 ".0880\n",
-                                         "t = 08:08:60.4064\n",
-                                         "t = 1e-331\n",
-                                         "t = 0000-10-28\n",
-                                         K100 K100 K100 " = 1\n"};
+static const char* const a_tomldiff[] = {
+    "s = \"caf\xE9\"\n",
+    "[[a]]\n[b]\n[[a]]\n",
+    "a.b.c.d.e.f.g.h.i.j.k = 1\n",
+    "t = 08:08:08." D100 D10 D10 D10 "\n",
+    "a\xCA\x9D = 1\n",
+    "t = 8" D10 D10 D10 D10 D10 D10 ".0880\n",
+    "t = 08:08:60.4064\n",
+    "t = 1e-331\n",
+    "t = 0000-10-28\n",
+    "k = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n",
+    K100 K100 K100 " = 1\n"};
 
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},

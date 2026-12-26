@@ -11,6 +11,7 @@
  */
 
 #include "engine.h"
+#include "configforge/cf_numeric.h"
 
 #include <limits.h>
 #include <stdarg.h>
@@ -536,17 +537,15 @@ const rsrc* doctor_find_source(const report* r, const char* name) {
     return NULL;
 }
 
-/* Read a bounded decimal coordinate without overflowing a signed long. */
+/* Read a bounded decimal coordinate, 0 for none, that a signed long holds. */
 static cf_bool place_decimal(const char* start, const char* end, long* number) {
-    long value = 0;
-    for (; start != end; ++start) {
-        int digit = *start - '0';
-        if (!cf_is_digit(*start) || value > (LONG_MAX - digit) / 10L) {
-            return CF_FALSE;
-        }
-        value = value * 10L + digit;
+    cf_u64 value = 0u;
+
+    if (start != end && (!cf_text_to_u64(start, (size_t)(end - start), &value, NULL) ||
+                         value > (cf_u64)LONG_MAX)) {
+        return CF_FALSE;
     }
-    *number = value;
+    *number = (long)value;
     return CF_TRUE;
 }
 

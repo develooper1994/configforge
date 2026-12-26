@@ -1562,20 +1562,9 @@ static cf_bool count_value(const cf_entry* e, cf_u64* out) {
 #define INDEX_DIGITS_MAX 18
 
 static cf_bool index_value(const char* d, size_t n, cf_u64* out) {
-    cf_u64 v = 0;
-    size_t i;
-
-    if (n == 0 || n > INDEX_DIGITS_MAX || (n > 1 && d[0] == '0')) {
-        return CF_FALSE;
-    }
-    for (i = 0; i < n; ++i) {
-        if (!cf_is_digit((unsigned char)d[i])) {
-            return CF_FALSE;
-        }
-        v = v * 10u + (cf_u64)(d[i] - '0');
-    }
-    *out = v;
-    return CF_TRUE;
+    return (n <= INDEX_DIGITS_MAX && (n <= 1 || d[0] != '0'))
+               ? cf_text_to_u64(d, n, out, NULL)
+               : CF_FALSE;
 }
 
 /* An array is a group of index keys and the length key the flattener
@@ -1690,6 +1679,7 @@ typedef struct emit_ctx {
     cf_emit_pred pred;
     const void*  ctx;
     cf_bool      writeback;
+    cf_bool      xml;
 } emit_ctx;
 
 static cf_bool included(const emit_ctx* f, const cf_entry* e) {
@@ -1847,8 +1837,8 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     }
     if (!(is_array ? out->begin_array(out->ctx, name, nlen)
                    : out->begin_table(out->ctx, name, nlen))) {
-        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "sink refused '%S'",
-                            e->key + plen, n);
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "sink refused '%S'", e->key,
+                            plen + n);
     }
     /* An array was asked about as a whole, so what is in it is not
        filtered again. */
@@ -1861,20 +1851,34 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                    : emit_table(ks, out, i, j, plen + n + 1, depth + 1, f, err))) {
         return CF_FALSE;
     }
+    /* XML's writer refuses an array of one element here (D-308). */
     if (!out->end(out->ctx)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                            "sink refused the end of '%S'", e->key + plen, n);
+                            "sink refused the end of '%S'", e->key, plen + n);
     }
     return CF_TRUE;
 }
 
-static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
-                          size_t hi, size_t plen, int depth, const emit_ctx* f,
-                          cf_error* err) {
-    size_t i;
-    int    pass;
+/* Whether the value of this name goes in the first pass over a table's values: all but
+   for XML, whose writer has "#text" and the declarations of prefixes before the rest.
+ */
+static cf_bool emit_early(const emit_ctx* f, const char* name, size_t n) {
+#if CF_WITH_XML
+    if (f != NULL && f->xml) {
+        return (name[0] == '#' || cfi_xml_declares(name, n)) ? CF_TRUE : CF_FALSE;
+    }
+#endif
+    (void)f;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
 
-    /* Leaves first. */
+static cf_bool emit_values(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
+                           size_t hi, size_t plen, const emit_ctx* f, cf_bool early,
+                           cf_error* err) {
+    size_t i;
+
     for (i = lo; i < hi; ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
         cf_bool         leaf;
@@ -1884,7 +1888,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             continue;
         }
         n = seg_len(e, plen, &leaf);
-        if (!leaf || !included(f, e)) {
+        if (!leaf || emit_early(f, e->key + plen, n) != early || !included(f, e)) {
             continue;
         }
         if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value,
@@ -1892,11 +1896,26 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             return emit_refused(ks, err, e);
         }
     }
+    return CF_TRUE;
+}
+
+static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
+                          size_t hi, size_t plen, int depth, const emit_ctx* f,
+                          cf_error* err) {
+    int pass;
+
+    /* Leaves first. */
+    if (!emit_values(ks, out, lo, hi, plen, f, CF_TRUE, err) ||
+        (f != NULL && f->xml &&
+         !emit_values(ks, out, lo, hi, plen, f, CF_FALSE, err))) {
+        return CF_FALSE;
+    }
 
     /* Then the containers, each a contiguous run because the keys are
        sorted: the arrays in one pass, then the tables. */
     for (pass = 0; pass < 2; ++pass) {
-        i = lo;
+        size_t i = lo;
+
         while (i < hi) {
             const cf_entry* e = cf_ks_at(ks, i);
             cf_bool         leaf;
@@ -2042,14 +2061,15 @@ cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink* out, cf_error* err
     return cf_doc_emit_where(ks, out, NULL, NULL, err);
 }
 
-static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
-                              cf_emit_pred pred, const void* ctx, cf_bool writeback,
-                              cf_error* err) {
+cf_bool cfi_doc_emit_how(const cf_keyspace* ks, const cf_doc_sink* out,
+                         cf_emit_pred pred, const void* ctx, unsigned how,
+                         cf_error* err) {
     emit_ctx f;
 
     f.pred      = pred;
     f.ctx       = ctx;
-    f.writeback = writeback;
+    f.writeback = ((how & CFI_EMIT_OVERRIDES) != 0u) ? CF_TRUE : CF_FALSE;
+    f.xml       = ((how & CFI_EMIT_XML) != 0u) ? CF_TRUE : CF_FALSE;
 
     if (ks == NULL || out == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to emit");
@@ -2067,15 +2087,8 @@ static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
 
 cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
                           cf_emit_pred pred, const void* ctx, cf_error* err) {
-    return doc_emit_where(ks, out, pred, ctx, CF_FALSE, err);
+    return cfi_doc_emit_how(ks, out, pred, ctx, 0u, err);
 }
-
-#if CF_WITH_WRITEBACK
-cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks, const cf_doc_sink* out,
-                               cf_emit_pred pred, const void* ctx, cf_error* err) {
-    return doc_emit_where(ks, out, pred, ctx, CF_TRUE, err);
-}
-#endif
 
 #else /* !CF_WITH_EMIT */
 

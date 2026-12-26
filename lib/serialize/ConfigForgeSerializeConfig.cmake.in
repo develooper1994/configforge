@@ -27,9 +27,6 @@ endif()
 # Do not export absolute paths from the SDK builder's system.
 if(@CF_SERIALIZE_STATIC@)
   include(CMakeFindDependencyMacro)
-  if(@CF_SERIALIZE_EXPAT@)
-    find_dependency(EXPAT)
-  endif()
   if("@_CF_YAML_LIBFYAML@" STREQUAL "ON")
     find_dependency(PkgConfig)
     pkg_check_modules(ConfigForgeSerializeFYAML REQUIRED IMPORTED_TARGET

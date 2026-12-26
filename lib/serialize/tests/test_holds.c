@@ -27,8 +27,9 @@ static void check(int ok, const char* what) {
     }
 }
 
-static const char* const g_writers[] = {"ini",  "json",    "json5", "toml",   "yaml",
-                                        "cbor", "msgpack", "bson",  "ubjson", "smile"};
+static const char* const g_writers[] = {"ini",    "json",  "json5",   "toml",
+                                        "yaml",   "cbor",  "msgpack", "bson",
+                                        "ubjson", "smile", "xml"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -62,8 +63,6 @@ static void test_known(void) {
               "no bit beyond the table's");
         check(holds != 0, "a format holds something");
     }
-    check(cf_format_holds("xml", &untouched) == CF_FALSE && untouched == 0x5A5Au,
-          "xml has no writer: false, holds untouched");
     check(cf_format_holds("ion", &untouched) == CF_FALSE && untouched == 0x5A5Au,
           "ion has no writer: false, holds untouched");
     check(cf_format_holds("properties", &untouched) == CF_FALSE && untouched == 0x5A5Au,
@@ -95,7 +94,13 @@ static void test_caps(void) {
               what);
         sprintf(what, "%s: empty, table and nested arrays iff CF_CODEC_ARRAYS",
                 g_writers[i]);
-        if ((c->caps & CF_CODEC_ARRAYS) != 0u) {
+        if (strcmp(g_writers[i], "xml") == 0) {
+            /* An array is its name repeated: of tables, but neither empty
+               nor in another (D-308). */
+            check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
+                            CF_HOLDS_NESTED_ARRAYS)) == CF_HOLDS_TABLE_ARRAYS,
+                  what);
+        } else if ((c->caps & CF_CODEC_ARRAYS) != 0u) {
             check(has_all(holds, CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
                                      CF_HOLDS_NESTED_ARRAYS),
                   what);
@@ -126,7 +131,7 @@ static void test_every_writer(void) {
         if (c->encoder != NULL && (c->caps & CF_CODEC_WRITE) != 0u) {
             char what[128];
 
-            sprintf(what, "the codec '%s' writes and is one of the six", c->name);
+            sprintf(what, "the codec '%s' writes and is one of these", c->name);
             check(is_writer(c->name), what);
         }
     }

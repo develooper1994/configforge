@@ -215,6 +215,9 @@ typedef struct cf_doc_sink {
        reports exhaustion. The TOML reader keeps what the document has
        defined in it, to refuse what TOML forbids defining twice; without
        this callback it does not check, and a later key wins as in 1.1.
+       The XML reader keeps the names of the open elements in it, and refuses
+       a document with more than 32 of them, or in an encoding other than
+       UTF-8, when there is none.
        The configuration loader supplies it from the caller's arena. (1.2) */
     void* (*reserve_work)(void* ctx, size_t n);
 
@@ -254,7 +257,7 @@ typedef cf_bool (*cfi_toml_position_fn)(cfi_toml_observer* ctx, size_t offset,
                                         cf_bool located, const size_t* count,
                                         cf_bool ok);
 #if CF_WITH_TOML
-/* True when the input contains two adjacent opening brackets. */
+/* True when a line of the input begins with two opening brackets. */
 cf_bool cfi_toml_has_tables(const char* p, size_t n);
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
@@ -418,7 +421,8 @@ typedef struct cf_codec {
        shorter and would have been global mutable state.
        An encoder writes the names it is given and remembers none: each
        name comes once in its table, and for TOML and INI a table's
-       values before its tables. cf_dom_write sees to both. */
+       values before its tables, and for XML "#text", then its "xmlns" and
+       "xmlns:p", before the rest of its table. cf_dom_write sees to them. */
     cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
     size_t encoder_state_size;
 
@@ -597,6 +601,11 @@ CF_API void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col);
 /* The refusal of a value or a look-back longer than the window, at the
    next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE. */
 CF_NODISCARD CF_API cf_bool cfi_window_too_long(cfi_window* w);
+#if CF_WITH_XML && CF_WITH_EMIT
+/* Whether a value of this name is a declaration of XML, "xmlns" or "xmlns:p", which its
+   writer takes before the other members of the table but "#text" (D-311). */
+cf_bool cfi_xml_declares(const char* name, size_t n);
+#endif
 #endif /* CF_INTERNAL_API */
 
 /* Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)
@@ -644,7 +653,7 @@ CF_API const char* cf_format_at(size_t i);
 
 /* CF_TRUE and *holds the bits of the format called `format`, whether
    or not this build has its codec; CF_FALSE, *holds untouched, for a
-   format this library has no writer for (xml, properties) and for a
+   format this library has no writer for (properties, ion) and for a
    name it does not know. (1.8)
    Guarantee: strong. `holds` is written only on success. */
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);

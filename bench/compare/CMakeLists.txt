@@ -63,6 +63,10 @@ else()
   message(
     FATAL_ERROR "bench/compare: CF_BENCH_FLAGSET is shipped, bare or native")
 endif()
+option(CF_BENCH_SYMBOLS "-g, for perf annotate: the code is the same" OFF)
+if(CF_BENCH_SYMBOLS)
+  list(APPEND CF_BENCH_FLAGS -g)
+endif()
 string(REPLACE ";" " " CF_BENCH_FLAGS_STR "${CF_BENCH_FLAGS}")
 
 # ---- ConfigForge, configured and built on its own ------------------------

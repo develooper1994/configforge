@@ -460,7 +460,7 @@ static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
 }
 
 /* What the format being written asks of the order. */
-typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI } dom_form;
+typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI, DOM_XML } dom_form;
 
 /* Whether p's tables are walked after its other members: where a header
    would take what follows it. TOML writes one for a table at the top only,
@@ -502,6 +502,42 @@ static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
     return n;
 }
 
+/* Where a member of a table stands for XML's writer: "#text", the element's text, then
+   what declares a prefix, then the rest. */
+static int dom_rank(const cf_dom_node* n) {
+    int rank = 2;
+
+    if ((n->nlen == 5u) && (strncmp(n->name, "#text", 5) == 0)) {
+        rank = 0;
+    }
+#if CF_WITH_XML && CF_WITH_EMIT
+    if ((n->kind == CF_DOM_SCALAR) &&
+        (cfi_xml_declares(n->name, n->nlen) != CF_FALSE)) {
+        rank = 1;
+    }
+#endif
+    return rank;
+}
+
+/* The first member of p after `n`, or from its first where that is NULL, in XML's
+   order: `rank` is n's. */
+static const cf_dom_node* dom_ranked(const cf_dom_node* p, const cf_dom_node* n,
+                                     int rank) {
+    const cf_dom_node* m = (n != NULL) ? n->next : p->first;
+
+    while (rank <= 2) {
+        while ((m != NULL) && (dom_rank(m) != rank)) {
+            m = m->next;
+        }
+        if (m != NULL) {
+            return m;
+        }
+        m = p->first;
+        ++rank;
+    }
+    return NULL;
+}
+
 /* The first member of p, or where TOML walks several tables as one, of the
    first of them from p that has one. */
 static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
@@ -517,6 +553,9 @@ static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
 static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* m;
 
+    if ((form == DOM_XML) && (n->kind == CF_DOM_TABLE)) {
+        return dom_ranked(n, NULL, 0);
+    }
     if (!dom_tables_last(n, form)) {
         return dom_first_from(n, form);
     }
@@ -528,6 +567,9 @@ static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
 static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* p = n->parent;
 
+    if ((form == DOM_XML) && (p->kind == CF_DOM_TABLE)) {
+        return dom_ranked(p, n, dom_rank(n));
+    }
     if (dom_tables_last(p, form) != CF_FALSE) {
         const cf_dom_node* m;
 
@@ -544,6 +586,16 @@ static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     return n;
 }
 
+/* Whether n's name came before it in its table and the format would make something else
+   of the two: TOML takes tables of one name as one, and XML's reader a list of any. */
+static cf_bool dom_twice(const cf_dom_node* n, dom_form form) {
+    return (((form == DOM_TOML) && n->extra) ||
+            ((form == DOM_XML) &&
+             (n->extra || ((n->kind == CF_DOM_TABLE) && (n->u.table.head != NULL)))))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The tree in the order the format asks, the document's where it asks for
    none: a node, then its members, then its end; then the next node, or the
    parents' ends until one has a next. NULL, or the node that was refused. */
@@ -554,7 +606,7 @@ static const cf_dom_node* dom_walk(cf_doc_sink* s, const cf_dom_node* root,
     for (;;) {
         const cf_dom_node* m = NULL;
 
-        if (((form == DOM_TOML) && n->extra) || !dom_put(s, n)) {
+        if (dom_twice(n, form) || !dom_put(s, n)) {
             return n;
         }
         if (n->kind != CF_DOM_SCALAR) {
@@ -617,13 +669,19 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         form = DOM_TOML;
     } else if (strcmp(c->name, "ini") == 0) {
         form = DOM_INI;
+    } else if (strcmp(c->name, "xml") == 0) {
+        form = DOM_XML;
     } else {
         /* every other case needs nothing */
     }
     bad = dom_walk(&sink, dom->root, form);
-    if ((bad != NULL) && (form == DOM_TOML) && bad->extra) {
+    if ((bad != NULL) && dom_twice(bad, form)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
-                           "'%S' is given twice in one table, and TOML has a name once",
+                           (form == DOM_XML)
+                               ? "'%S' is given twice in one table, and XML would have "
+                                 "a list of it"
+                               : "'%S' is given twice in one table, and TOML has a "
+                                 "name once",
                            bad->name, bad->nlen);
         cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
         return CF_FALSE;

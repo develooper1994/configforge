@@ -1,5 +1,5 @@
 /*
- * test_xml.c - XML through expat (D-23): the mapping it declares, what
+ * test_xml.c - XML (D-23, D-306): the mapping it declares, what
  * it refuses by name, and that an XML document and the JSON written for
  * the same configuration are the same configuration.
  */
@@ -121,6 +121,40 @@ static void refused(const char* text, const char* why, const char* what) {
     cf_config_free(c);
 }
 
+/* The names of a level that has many are in no index while they come in order. */
+#define IN_ORDER                                                                       \
+    "<a0>1</a0><a1>1</a1><a2>1</a2><a3>1</a3><a4>1</a4><a5>1</a5><a6>1</a6>"           \
+    "<a7>1</a7><a8>1</a8><a9>1</a9>"
+
+static void test_order(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c =
+        load("<c>" IN_ORDER "<a90>1</a90><a10>7</a10><a91>8</a91></c>", &err);
+
+    check(c != NULL, "many names, then one out of order");
+    check(cf_get_int(c, "a10", 0) == 7, "which is read");
+    check(cf_get_int(c, "a91", 0) == 8, "and one after it");
+    cf_config_free(c);
+    refused("<c>" IN_ORDER "<a0>1</a0></c>", "must be next to each other",
+            "the first of many again, all in order");
+    refused("<c>" IN_ORDER "<a5>1</a5></c>", "must be next to each other",
+            "one in the middle again");
+    refused("<c>" IN_ORDER "<a10>1</a10><b>1</b><a10>1</a10></c>",
+            "must be next to each other", "one that ended the order again");
+    refused("<c a3=\"1\">" IN_ORDER "</c>", "have the same name",
+            "an attribute before many children in order");
+    c = load("<c xmlns:a=\"u\" xmlns:b=\"u\" xmlns:c=\"u\" xmlns:d=\"u\" "
+             "xmlns:e=\"u\" xmlns:f=\"u\" xmlns:g=\"u\" xmlns:h=\"u\" "
+             "xmlns:i=\"u\" xmlns:j=\"u\"><a:x>1</a:x><f:x>2</f:x><j:x>3</j:x></c>",
+             &err);
+    check(c != NULL && cf_get_int(c, "f:x", 0) == 2, "a prefix out of many in order");
+    cf_config_free(c);
+    refused("<c xmlns:a=\"u\" xmlns:b=\"u\" xmlns:c=\"u\" xmlns:d=\"u\" "
+            "xmlns:e=\"u\" xmlns:f=\"u\" xmlns:g=\"u\" xmlns:h=\"u\" "
+            "xmlns:i=\"u\" xmlns:k=\"u\"><j:x>1</j:x></c>",
+            "a prefix that no element here declares", "and one that is not there");
+}
+
 static void test_refuses(void) {
     refused("<!DOCTYPE c [<!ENTITY x \"y\">]><c>&x;</c>", "a DOCTYPE is not read",
             "a DOCTYPE, and with it every entity, is refused");
@@ -131,14 +165,62 @@ static void test_refuses(void) {
             "a list whose elements are apart is refused");
     refused("<c><s>text<x>1</x></s></c>", "text beside child elements",
             "mixed content is refused");
-    refused("<c><s unit=\"ms\">5</s></c>", "text in an element with attributes",
-            "an attribute beside text is refused");
-    refused("<c xmlns:p=\"u\"><p:x>1</p:x></c>", "namespaces are not",
-            "a namespaced element is refused");
+    refused("<c><p:x>1</p:x></c>", "a prefix that no element here declares",
+            "a prefix that none declares");
+    refused("<!DOCTYPE d><c/>", "DOCTYPE's",
+            "a DOCTYPE of another name than the root's");
     refused("<c>just text</c>", "the root element holds settings",
             "a root with only text is refused");
     refused("<c><a>1</a>", "cf_xml.xml:1:", "a syntax error names the place");
+    refused(
+        "\xEF\xBB\xBF<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><c><a>1</a></c>",
+        "the encoding that is declared is not the document's",
+        "a mark of UTF-8 before a declaration of another encoding");
     refused("<c><Bad>1</Bad></c>", "not a valid key", "a name the library cannot hold");
+}
+
+/* D-310: a prefix and the text beside attributes are keys, and each writer gives them
+   back or refuses them, none writes something else. */
+static void test_marks(void) {
+    static const char* const formats[] = {"json", "yaml", "toml", "ini", "xml"};
+    cf_error                 err       = CF_ERROR_INIT;
+    static char              out[1024];
+    size_t                   i;
+    cf_config* c = load("<c xmlns:p=\"u\">\n<p:port unit=\"tcp\">8080</p:port>\n"
+                        "</c>",
+                        &err);
+
+    check(c != NULL, "names with a prefix, and text beside an attribute, are keys");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(cf_get_int(c, "p:port.#text", 0) == 8080, "the text is #text");
+    check(strcmp(cf_get_text(c, "p:port.unit", ""), "tcp") == 0,
+          "beside the attribute");
+    check(strcmp(cf_get_text(c, "xmlns:p", ""), "u") == 0,
+          "a declaration is a key too");
+    for (i = 0; i < sizeof formats / sizeof formats[0]; ++i) {
+        cf_builder* b;
+        cf_config*  back;
+
+        if (!cf_has_feature(formats[i]) ||
+            !cf_emit(c, formats[i], CF_EMIT_ALL, 0, out, sizeof out, &err)) {
+            check(strcmp(formats[i], "ini") == 0 || !cf_has_feature("emit") ||
+                      !cf_has_feature(formats[i]),
+                  formats[i]);
+            continue;
+        }
+        b = cf_build(NULL);
+        cf_builder_document(b, "back", CF_RANK_USER_FILE, out, strlen(out), formats[i],
+                            0);
+        back = cf_builder_create(b, &err);
+        check(back != NULL && cf_get_int(back, "p:port.#text", 0) == 8080 &&
+                  strcmp(cf_get_text(back, "xmlns:p", ""), "u") == 0,
+              formats[i]);
+        cf_config_free(back);
+    }
+    cf_config_free(c);
 }
 
 /* #205: XML 1.0 2.8, VersionNum ::= '1.' [0-9]+ */
@@ -160,12 +242,8 @@ static void test_declared_version(void) {
                       err.where.line == 1 && err.where.col > 0 &&
                       err.offset < strlen(doc),
                   "the invalid version reports a located syntax error");
-            /* A newer Expat can refuse it before our version callback. Both
-               diagnostics identify the declaration; other failures still fail. */
-            check(strstr(err.message,
-                         "the XML declaration's version is not 1.<digits>") != NULL ||
-                      strstr(err.message, "XML declaration not well-formed") != NULL,
-                  err.message);
+            has(err.message, "the XML declaration's version is not 1.<digits>",
+                "the message says which");
         }
         cf_config_free(c);
         cf_error_clear(&err);
@@ -179,6 +257,15 @@ static void test_declared_version(void) {
         check(c != NULL, "a version of 1. and digits is read");
         cf_config_free(c);
     }
+}
+
+/* A DOCTYPE that only names its DTD is passed over; nothing is opened. */
+static void test_doctype(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("<!DOCTYPE c SYSTEM \"no/such.dtd\"><c><a>1</a></c>", &err);
+    check(c != NULL && cf_get_int(c, "a", 0) == 1, "read without the DTD");
+    cf_config_free(c);
+    cf_error_clear(&err);
 }
 
 static void test_empty_root(void) {
@@ -319,8 +406,11 @@ int main(void) {
     check(cf_has_feature("xml"), "the build says it reads XML");
     test_reads();
     test_same_as_json();
+    test_order();
     test_refuses();
+    test_marks();
     test_declared_version();
+    test_doctype();
     test_empty_root();
     test_typed_by_contract();
     test_names_by_level();

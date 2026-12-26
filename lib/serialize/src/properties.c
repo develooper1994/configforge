@@ -49,6 +49,7 @@ typedef struct prop_scan {
     cfi_text    t;
     const char* file;
     cf_error*   err;
+    const char* eol; /* the end of the physical line an element is read from */
 } prop_scan;
 
 static cf_bool prop_fail(prop_scan* s, int reason, const char* what) {
@@ -58,7 +59,16 @@ static cf_bool prop_fail(prop_scan* s, int reason, const char* what) {
 
 /* The end of the physical line at s->t.p, without moving. */
 static const char* prop_eol(const prop_scan* s) {
-    return cf_text_eol(CF_NL_ANY, s->t.p, s->t.end);
+    const char* const p  = s->t.p;
+    const char*       to = s->t.end;
+
+    if (p < to) {
+        const char* q = (const char*)memchr(p, '\n', (size_t)(to - p));
+        to            = (q != NULL) ? q : to;
+        q             = (const char*)memchr(p, '\r', (size_t)(to - p));
+        to            = (q != NULL) ? q : to;
+    }
+    return to;
 }
 
 /* Past a line break, counting it. */
@@ -76,6 +86,9 @@ static const cf_text_esc_simple prop_simple[] = {
 static const cf_text_esc_family prop_family = {
     prop_simple, "", "u", "", CF_ESC_PAIRS, CF_ESC_AT_LETTER, CF_NL_NONE};
 
+/* From how many bytes on a value's line is asked for a backslash as a whole. */
+#define PROP_RUN 16u
+
 /* Read one logical line's element - the key, or the value - unescaping
    it into out. A key stops at an unescaped '=', ':' or whitespace; a
    value runs to the end of the logical line. Continuations are followed:
@@ -86,7 +99,18 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
     size_t n = 0;
 
     for (;;) {
-        const char* eol = prop_eol(s);
+        const char* const eol  = s->eol;
+        const size_t      left = (size_t)(eol - s->t.p);
+
+        /* The rest of a value's line with no backslash in it is the value's own. A
+           short one is as fast by the byte. */
+        if (!is_key && (left >= PROP_RUN) && (left <= (cap - n)) &&
+            (memchr(s->t.p, '\\', left) == NULL)) {
+            (void)memcpy(out + n, s->t.p, left);
+            n += left;
+            s->t.p = eol;
+            break;
+        }
         while (s->t.p < eol) {
             char        c = *s->t.p;
             cf_text_esc r;
@@ -150,6 +174,7 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
         if (s->t.p >= s->t.end) {
             break;
         }
+        s->eol = prop_eol(s);
     }
     *len = n;
     return CF_TRUE;
@@ -209,6 +234,16 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
 
         /* Blanks go by in pieces, and what follows has the two bytes that a
            line break may be. */
+        if ((s->t.p < s->t.end) && (*s->t.p == '\n')) {
+            ++s->t.p;
+            cf_text_track_line(&s->t.tr, s->t.p);
+        }
+        /* Where two bytes in a row are white space, more are likely. */
+        if (((s->t.end - s->t.p) >= 2) &&
+            ((unsigned char)s->t.p[0] <= (unsigned char)' ') &&
+            ((unsigned char)s->t.p[1] <= (unsigned char)' ')) {
+            s->t.p = cfi_text_blank_run(&s->t.tr, s->t.p, s->t.end);
+        }
         s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
         if (cfi_text_short(&s->t) != CF_FALSE) {
             cfi_text_more(&s->t, (size_t)CFI_TEXT_AHEAD);
@@ -236,6 +271,7 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         line   = s->t.tr.line;
         col    = cfi_text_col(&s->t, s->t.p);
         kstart = cfi_text_offset(&s->t, s->t.p);
+        s->eol = prop_eol(s);
         if (!prop_element(s, CF_TRUE, key, sizeof key, &klen)) {
             return CF_FALSE;
         }

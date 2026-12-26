@@ -182,6 +182,14 @@ CF_API unsigned int cf_text_track_col(const cf_text_track* t, const char* at);
    there is none. The second stops at any byte past ASCII as well. */
 CF_API size_t cf_text_plain(const char* p, size_t n, char quote);
 CF_API size_t cf_text_plain_ascii(const char* p, size_t n, char quote);
+/* How many bytes from p a scan of markup takes as they are: up to the first that is a
+   control byte below 0x20, '<', '&', `other`, or 0xEF, which begins the two characters
+   that XML does not have; n when there is none. */
+CF_API size_t cfi_text_markup(const char* p, size_t n, char other);
+
+/* Past the run of spaces, tabs and line feeds at p, each line feed counted in t. A CR
+   ends it. */
+CF_API const char* cfi_text_blank_run(cf_text_track* t, const char* p, const char* end);
 
 /* Past blanks, comments and line breaks, counting each break in t.
    On refusal, bad and pp point at the refused byte or the end of an

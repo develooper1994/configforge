@@ -7,6 +7,7 @@ cfb_library(
   "${LIB_DIR}/src/ucl_emitter_streamline.c"
   "${LIB_DIR}/src/ucl_emitter_utils.c"
   "${LIB_DIR}/src/ucl_hash.c"
+  "${LIB_DIR}/src/ucl_cbor.c"
   "${LIB_DIR}/src/ucl_msgpack.c"
   "${LIB_DIR}/src/ucl_parser.c"
   "${LIB_DIR}/src/ucl_schema.c"

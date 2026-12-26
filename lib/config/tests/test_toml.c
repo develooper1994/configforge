@@ -336,6 +336,16 @@ static void test_radix_width(void) {
     text[73] = '\0';
     refused(text, "malformed number",
             "malformed suffix takes precedence over overflow");
+
+    /* Nineteen digits, past the short way of reading an integer. */
+    c = load("m = -9223372036854775808\nn = 9223372036854775807 \n", &err);
+    check(c != NULL && cf_get_int(c, "m", 0) == (-CF_I64_MAX - 1) &&
+              cf_get_int(c, "n", 0) == CF_I64_MAX,
+          "the two ends of i64 in decimal");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    refused("x = 9844674407370955161\n", "does not fit in 64 bits",
+            "nineteen digits above signed i64 are rejected");
 }
 
 /* A quoted key past CF_KEY_MAX - 1 bytes is refused as a key, the way a
@@ -762,6 +772,65 @@ static void test_many_keys(void) {
     cf_config_free(c);
 }
 
+/* The document of `n` keys in the table, in an order: rising, falling, or neither.
+   `kind` puts them in a [header] or an inline table; key `twice` is written once more
+   at the end, and with `child` a header under the table comes last. */
+static void keys_doc(char* t, unsigned n, int order, int in_line, unsigned twice,
+                     int child) {
+    unsigned i;
+
+    t += sprintf(t, "%s", (in_line != 0) ? "t = { z = 0" : "[t]\nz.y = 0\n");
+    for (i = 0; i < n; ++i) {
+        const unsigned k = (order == 0)   ? i
+                           : (order == 1) ? ((n - 1u) - i)
+                                          : ((i * 7u) % n);
+        t += sprintf(t, (in_line != 0) ? ", k%u = 1" : "k%u = 1\n", k);
+    }
+    if (twice < n) {
+        t += sprintf(t, (in_line != 0) ? ", k%u = 2" : "k%u = 2\n", twice);
+    }
+    t += sprintf(t, "%s", (in_line != 0) ? " }\n" : "z.x = 1\n");
+    if (child != 0) {
+        (void)sprintf(t, "[t.k0]\na = 1\n");
+    }
+}
+
+/* A table's keys are kept in a list while they are few or in order, and hashed after
+   that: a key written twice is refused from either, wherever the first one is. */
+static void test_keys_in_order(void) {
+    static const unsigned sizes[] = {1, 2, 8, 9, 10, 11, 65, 131};
+    static char           t[4096];
+    unsigned              s;
+    int                   way;
+    int                   bad = 0;
+
+    for (s = 0; s < (unsigned)(sizeof sizes / sizeof sizes[0]); ++s) {
+        for (way = 0; way < 6; ++way) {
+            const unsigned n = sizes[s];
+            unsigned       twice;
+            cf_config*     c;
+            cf_error       err = CF_ERROR_INIT;
+
+            keys_doc(t, n, way % 3, way / 3, n, 0);
+            c = load(t, &err);
+            bad += (c == NULL);
+            cf_config_free(c);
+            keys_doc(t, n, way % 3, way / 3, n, 1);
+            c = load(t, &err);
+            bad += (c != NULL); /* t.k0 is a value */
+            cf_config_free(c);
+            for (twice = 0; twice < n; twice += (n < 12u) ? 1u : 13u) {
+                keys_doc(t, n, way % 3, way / 3, twice, 0);
+                c = load(t, &err);
+                bad +=
+                    ((c != NULL) || (strstr(err.message, "already defined") == NULL));
+                cf_config_free(c);
+            }
+        }
+    }
+    check(bad == 0, "a key written twice is found in a list and in the buckets");
+}
+
 #include "cf_seeded_codec_test.h"
 
 static const char g_seeded_doc[] = "title = 1\n"
@@ -967,6 +1036,54 @@ static void test_table_scan_boundaries(void) {
     }
 }
 
+/* A header tries the nodes that the last one went through, and an array of tables is
+   looked for at the beginning of a line alone. */
+static void test_header_paths(void) {
+    static const struct {
+        const char* text;
+        const char* key; /* NULL: refused */
+        const char* want;
+    } c[] = {
+        /* The document has a mark, or its header is indented: still read in order. */
+        {"\xEF\xBB\xBF[[a]]\nx = \"1\"\n[b]\n[[a]]\nx = \"2\"\n", "a.1.x", "2"},
+        {"\t [[a]]\nx = \"1\"\n[b]\r\n \t[[a]]\nx = \"2\"\n", "a.1.x", "2"},
+        /* The same names under another parent, and under another element. */
+        {"[a.b.c]\nx = \"1\"\n[d.b.c]\nx = \"2\"\n[a.b.e]\nx = \"3\"\n", "d.b.c.x",
+         "2"},
+        {"[[a]]\n[a.b.c]\nx = \"1\"\n[[a]]\n[a.b.c]\nx = \"2\"\n", "a.1.b.c.x", "2"},
+        {"[[a]]\n[a.b]\nx = \"1\"\n[c]\n[[a]]\n[a.b]\nx = \"2\"\n", "a.0.b.x", "1"},
+        {"[a.bc]\nx = \"1\"\n[a.b]\nx = \"2\"\n[a.\"b\"c]\n", NULL, NULL},
+        {"[a.b]\nx = \"1\"\n[a.'b']\n", NULL, NULL},
+        /* tomlc17's tab9: a table that a header only passed through is defined by the
+           dotted keys, once: a header for it is then one too many. */
+        {"[a.b.c]\n[a]\nb.d = \"1\"\nb.e = \"2\"\n", "a.b.e", "2"},
+        {"[a.b.c]\nx = \"1\"\n[a]\nb.d = \"2\"\n[a.b.e]\ny = \"3\"\n", "a.b.c.x", "1"},
+        {"[a.b.c]\n[a]\nb.d = \"1\"\n[a.b]\n", NULL, NULL},
+        {"[a.b.c]\n[a]\nb.c = \"1\"\n", NULL, NULL},
+        {"[a.b.c]\n[a]\nb = \"1\"\n", NULL, NULL},
+        {"[a.b]\nx = [[1]]\n[a.b.x]\n", NULL, NULL}};
+    size_t i;
+
+    for (i = 0; i < sizeof c / sizeof c[0]; ++i) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  cfg;
+
+        cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+        (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, c[i].text,
+                                  strlen(c[i].text), "toml", 0u);
+        cfg = cf_builder_create(b, &err);
+        if (c[i].key == NULL) {
+            check(cfg == NULL, c[i].text);
+        } else {
+            check_text((cfg != NULL) ? cf_get_text(cfg, c[i].key, "(none)")
+                                     : err.message,
+                       c[i].want, c[i].text);
+        }
+        cf_config_free(cfg);
+    }
+}
+
 #endif /* CF_WITH_TOML */
 
 int main(void) {
@@ -993,6 +1110,8 @@ int main(void) {
     test_reopened_source_order();
     test_table_scan_boundaries();
     test_many_keys();
+    test_keys_in_order();
+    test_header_paths();
     test_seeded();
 #if CF_WITH_EMIT
     test_round_trip();

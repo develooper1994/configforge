@@ -337,14 +337,14 @@ CF_NODISCARD CF_API cf_bool cf_fields_read(const struct cf_config* c,
    for the structs of "cache.a" and "cache.b" (2.9, D-292). A variable that a
    CF_FIELD_ENV names is that one variable wherever the table is.
    Guarantee: basic. As cf_fields_define. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_define_under(struct cf_builder* b,
-                                                     const char*        under,
-                                                     const cf_field*    fields,
-                                                     size_t count, size_t each);
+CF_API cf_bool cf_fields_define_under(struct cf_builder* b, const char* under,
+                                      const cf_field* fields, size_t count,
+                                      size_t each);
 /* Guarantee: strong. As cf_fields_read. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under(
-    const struct cf_config* c, const char* under, const cf_field* fields, size_t count,
-    size_t each, void* out, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_fields_read_under(const struct cf_config* c,
+                                                 const char*             under,
+                                                 const cf_field* fields, size_t count,
+                                                 size_t each, void* out, cf_error* err);
 
 /* The struct `in` written back (2.9, D-297): each field whose value is not the one of
    the configuration that `e` was begun from is set in `e`, and cf_edit_commit writes
@@ -356,10 +356,9 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_read_under(
    the policy are cf_edit_commit's to ask, as of every edit.
    Guarantee: basic. After a refusal `e` holds what it was given before and
    cf_edit_commit refuses it with the same error. */
-CF_EXPERIMENTAL(2, 9) cf_bool cf_fields_edit(struct cf_edit* e, const char* under,
-                                             const cf_field* fields, size_t count,
-                                             size_t each, const void* in,
-                                             cf_error* err);
+CF_API cf_bool cf_fields_edit(struct cf_edit* e, const char* under,
+                              const cf_field* fields, size_t count, size_t each,
+                              const void* in, cf_error* err);
 
 #ifdef __cplusplus
 }

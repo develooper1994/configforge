@@ -19,6 +19,7 @@
  */
 
 #include "../args.h"
+#include "configforge/cf_numeric.h"
 #include "provider.h"
 #include "stats.h"
 
@@ -851,18 +852,14 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
    it lowers. */
 static int budget(const char* flag, const char* text, unsigned long most,
                   unsigned long* out, char* err, size_t cap) {
-    unsigned long v = 0;
-    size_t        i;
+    cf_u64 v = 0u;
 
-    for (i = 0; text[i] >= '0' && text[i] <= '9' && v <= most; ++i) {
-        v = v * 10u + (unsigned long)(text[i] - '0');
-    }
-    if (i == 0 || text[i] != '\0' || v > most) {
+    if (!cf_text_to_u64(text, strlen(text), &v, NULL) || v > most) {
         (void)cf_fmt(err, cap, "%s: '%s' is not a number from 0 to %zu, the limit",
                      flag, text, (size_t)most);
         return 2;
     }
-    *out = v;
+    *out = (unsigned long)v;
     return 0;
 }
 

@@ -2,8 +2,8 @@
 
 The order was to measure (P-1), then a portable word-at-a-time path in C89
 (P-2, P-3), then SIMD behind `CF_WITH_SIMD`. All of it is done or decided: the
-readers' word scans are the library's own (D-258), and no SIMD backend is added
-(D-169). What was measured and tried is in [Performance](../Performance.md).
+readers' word scans are the library's own (D-258), and beside them stand scans by
+SSE2, NEON and WebAssembly's vectors (D-309, which amends D-169). What was measured and tried is in [Performance](../Performance.md).
 The rules below hold for any further work on speed, such as
 [P-19](Done.md). Optimization comes after the features of its
 version (the maintainer, 2026-11-17), so that it measures the code as it will

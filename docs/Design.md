@@ -1939,8 +1939,8 @@ Rules:
   has no sensible configuration meaning
 * namespace prefixes are part of the key and are quoted when they contain a colon
 * XML carries no types, so every value is `CF_TEXT` and the definition converts it
-* XML is read-only. Writing XML back while preserving formatting, comments and entities is
-  harder than the TOML case and is not attempted
+* XML is written whole, by the encoder (D-308): a file's formatting, comments and entities are
+  not preserved, and it has no in-place editor
 
 ### SQLite
 

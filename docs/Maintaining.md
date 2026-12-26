@@ -561,7 +561,7 @@ the three is a gate on a merge or a release.
   week into `SKIPPED` and `mutation-long.txt`.
 * **The long pieces** (as long as they take): the eight unit tests
   `SKIPPED` in `mutation.py` are too long for a shard. `mutation-long`
-  (Saturdays) runs them in the 64 pieces of
+  (Saturdays) runs them in the 174 pieces of
   `scripts/check/mutation-long.txt`, one test against the mutants of
   one component (`<test> <component>`, or `<test> <component> <file>`),
   at most eight at a time, each inside one job (358 minutes, the step

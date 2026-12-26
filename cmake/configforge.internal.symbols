@@ -30,6 +30,7 @@ cf_doc_emit
 cf_doc_emit_where
 cf_f64_bits real
 cf_f64_from_bits real
+cf_f64_from_decimal real
 cf_f64_from_f16_bits real
 cf_f64_from_f32_bits real
 cf_f64_to_text real
@@ -190,6 +191,7 @@ cfi_file_write_private
 cfi_fmt_shown
 cfi_ks_is_array
 cfi_ks_near
+cfi_ks_take_defaults
 cfi_overrides_write
 cfi_path_up
 cfi_platform_slurp
@@ -206,6 +208,8 @@ cfi_table_length
 cfi_table_of
 cfi_table_text
 cfi_text_format_name
+cfi_text_blank_run
+cfi_text_markup
 cfi_text_plain
 cfi_window_failed
 cfi_window_mark

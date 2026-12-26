@@ -5,6 +5,7 @@
  */
 
 #include "codec.h"
+#include "configforge/cf_numeric.h"
 
 #include "../out_file.h"
 #include "configforge/cf_build_options.h"
@@ -47,16 +48,14 @@ static int tr_no_room(void) {
 
 /* A size in bytes, TR_LEAST to CF_UNPACK_DICT_MAX. */
 static cf_bool tr_size(const char* text, size_t* out) {
-    size_t      n = 0u;
-    const char* p = text;
+    cf_u64 n = 0u;
 
-    while (*p >= '0' && *p <= '9' && n <= CF_UNPACK_DICT_MAX) {
-        n = n * 10u + (size_t)(*p - '0');
-        ++p;
+    if (!cf_text_to_u64(text, strlen(text), &n, NULL) || n < TR_LEAST ||
+        n > CF_UNPACK_DICT_MAX) {
+        return CF_FALSE;
     }
-    *out = n;
-    return (cf_bool)(p != text && *p == '\0' && n >= TR_LEAST &&
-                     n <= CF_UNPACK_DICT_MAX);
+    *out = (size_t)n;
+    return CF_TRUE;
 }
 
 /* The file at `path` after the samples there are. An empty one is none. */
