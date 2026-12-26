@@ -9,6 +9,7 @@
  */
 
 #include "configforge/cf_define.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 
 #include <string.h>
@@ -79,19 +80,15 @@ static cf_bool format_ipv4(const char* p, size_t n) {
 
     for (part = 0; part < 4; ++part) {
         const size_t k = format_digits(p, n, i);
-        unsigned     v = 0;
-        size_t       j;
+        cf_u64       v = 0u;
 
         if ((k == 0u) || (k > 3u) || ((k > 1u) && (p[i] == '0'))) {
             return CF_FALSE;
         }
-        for (j = 0; j < k; ++j) {
-            v = (v * 10u) + (unsigned)(p[i + j] - '0');
-        }
-        i += k;
-        if (v > 255u) {
+        if (!cf_text_to_u64(&p[i], k, &v, NULL) || (v > 255u)) {
             return CF_FALSE;
         }
+        i += k;
         if (part < 3) {
             if ((i == n) || (p[i] != '.')) {
                 return CF_FALSE;

@@ -12,6 +12,7 @@
  */
 
 #include "configforge/cf_compress.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -208,14 +209,15 @@ static void gz_free(voidpf ctx, voidpf p) {
 /* Is a zlib version text 1.2.13 or later? zlib-ng's compatible build says
    "1.3.1.zlib-ng" and is read the same way. */
 static cf_bool version_ok(const char* v) {
-    static const unsigned long least[3] = {1, 2, 13};
-    int                        i;
+    static const cf_u64 least[3] = {1, 2, 13};
+    int                 i;
 
     for (i = 0; i < 3; ++i) {
-        unsigned long part = 0;
-        while (*v >= '0' && *v <= '9' && part < 100000UL) {
-            part = part * 10u + (unsigned long)(*v - '0');
-            ++v;
+        cf_u64 part = 0u;
+        size_t n    = 0u;
+
+        if (cf_text_to_u64(v, strlen(v), &part, &n)) {
+            v += n;
         }
         if (part != least[i]) {
             return part > least[i] ? CF_TRUE : CF_FALSE;

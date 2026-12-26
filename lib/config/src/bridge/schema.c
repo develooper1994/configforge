@@ -1034,15 +1034,12 @@ static const snode* sw_token(const snode* s, char* token, size_t n) {
         c = sn_named(s, token, len);
     } else if ((s->kind == SN_ARRAY) && (len > 0u) && (len < 10u) &&
                ((token[0] != '0') || (len == 1u))) {
-        size_t at = 0u;
+        cf_u64 at = 0u;
 
-        c = s->first;
-        for (i = 0u; i < len; ++i) {
-            if (!cf_is_digit((unsigned char)token[i])) {
-                return NULL;
-            }
-            at = (at * 10u) + ((size_t)(unsigned char)token[i] - (size_t)'0');
+        if (!cf_text_to_u64(token, len, &at, NULL)) {
+            return NULL;
         }
+        c = s->first;
         for (; (c != NULL) && (at > 0u); --at) {
             c = c->next;
         }

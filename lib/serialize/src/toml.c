@@ -1187,18 +1187,12 @@ static cf_bool toml_digits(toml_scan* s, cf_bool before, int base, char* buf,
    The toml-test suite found 01, 1., .5, 1__0 and +0x1 accepted. Dates
    are recognised in order to refuse them. */
 /* n digits at p as a number, or -1 when any is not a digit. */
-static int toml_fixed(const char* p, const char* end, int n) {
-    int v = 0, i;
-    if ((end - p) < n) {
-        return -1;
-    }
-    for (i = 0; i < n; ++i) {
-        if (!cf_is_digit((unsigned char)p[i])) {
-            return -1;
-        }
-        v = (v * 10) + (p[i] - '0');
-    }
-    return v;
+static int toml_fixed(const char* p, const char* end, size_t n) {
+    const char* at = p;
+    cf_u64      w  = 0u;
+
+    return (((end - p) >= (ptrdiff_t)n) && (digits_read(&at, &p[n], &w) == n)) ? (int)w
+                                                                               : -1;
 }
 
 /* HH:MM[:SS[.fraction]] at s->t.p, as TOML 1.1 writes a time: seconds
@@ -1312,42 +1306,31 @@ static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
 
 /* Known power-of-two radix: preserve syntax and
    error order. Report overflow only after syntax, even for long tails. */
-static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v, int base) {
-    unsigned int shift;
-    cf_bool      overflow = CF_FALSE;
-    cf_u64       acc      = 0u;
-    cf_bool      any      = CF_FALSE;
-    cf_bool      ok       = CF_FALSE;
-    if (base == 16) {
-        shift = 4u;
-    } else if (base == 8) {
-        shift = 3u;
-    } else {
-        shift = 1u;
-    }
-    for (;;) {
-        int d = (s->t.p < s->t.end) ? cf_text_hex_value((unsigned char)*s->t.p) : -1;
-        if ((d >= 0) && (d < base)) {
+static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v,
+                              unsigned base) {
+    cf_bool overflow = CF_FALSE;
+    cf_u64  acc      = 0u;
+    cf_bool any      = CF_FALSE;
+    cf_bool ok       = CF_FALSE;
+    cf_bool more     = CF_TRUE;
+
+    /* Read to its end past the range too: that check follows the token's. */
+    while (more != CF_FALSE) {
+        const char* const from = s->t.p;
+
+        more = CF_FALSE;
+        if (digits_read_base(&s->t.p, s->t.end, base, &acc, &overflow) != 0u) {
             any = CF_TRUE;
-            ++s->t.p;
-            /* Keep reading syntax after overflow, but do not shift away
-               bits: the range check follows the complete token check. */
-            if (acc > (CF_U64_MAX >> shift)) {
-                overflow = CF_TRUE;
-            } else {
-                acc = (acc << shift) | (cf_u64)d;
-            }
-            continue;
         }
-        if ((any == CF_TRUE) && (s->t.p < s->t.end) && (&s->t.p[1] < s->t.end) &&
+        if ((any == CF_TRUE) && (s->t.p != from) && ((s->t.end - s->t.p) > 1) &&
             (*s->t.p == '_')) {
-            int next = cf_text_hex_value((unsigned char)s->t.p[1]);
-            if ((next >= 0) && (next < base)) {
+            const int next = cf_text_hex_value((unsigned char)s->t.p[1]);
+
+            if ((next >= 0) && ((unsigned)next < base)) {
                 ++s->t.p;
-                continue;
+                more = CF_TRUE;
             }
         }
-        break;
     }
     if (any == CF_FALSE) {
         ok = toml_fail(s, start, CF_REASON_NUMBER, "malformed integer");
@@ -1535,12 +1518,12 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
     if (((s->t.end - s->t.p) >= 2) && (s->t.p[0] == '0') &&
         ((s->t.p[1] == 'x') || (s->t.p[1] == 'o') || (s->t.p[1] == 'b'))) {
-        int base;
+        unsigned base;
         if (n > 0u) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "a hexadecimal, octal or binary integer has no sign");
         }
-        base = (s->t.p[1] == 'x') ? 16 : (s->t.p[1] == 'o') ? 8 : 2;
+        base = (s->t.p[1] == 'x') ? 16u : (s->t.p[1] == 'o') ? 8u : 2u;
         s->t.p += 2;
         return toml_radix_int(s, start, v, base);
     }

@@ -1101,7 +1101,8 @@ static cf_bool yaml_fy_fail(yaml_scan* s, struct fy_diag* diag) {
    (libfyaml issue 101). A version that cannot be read is not taken. */
 static cf_bool yaml_fy_version_ok(const char** have) {
     const char* p    = fy_library_version();
-    long        v[3] = {0, 0, 0};
+    cf_u64      v[3] = {0u, 0u, 0u};
+    size_t      n;
     int         i;
 
     *have = (p != NULL) ? p : "unknown";
@@ -1109,23 +1110,21 @@ static cf_bool yaml_fy_version_ok(const char** have) {
         return CF_FALSE;
     }
     for (i = 0; i < 3; ++i) {
-        if (!cf_is_digit((unsigned char)*p)) {
+        if (!cf_text_to_u64(p, strlen(p), &v[i], &n)) {
             return CF_FALSE;
         }
-        while (cf_is_digit((unsigned char)*p) && v[i] < 100000L) {
-            v[i] = v[i] * 10 + (*p++ - '0');
-        }
+        p += n;
         if (i < 2 && *p++ != '.') {
             return CF_FALSE;
         }
     }
-    if (v[0] != CF_FYAML_MIN_MAJOR) {
-        return (v[0] > CF_FYAML_MIN_MAJOR) ? CF_TRUE : CF_FALSE;
+    if (v[0] != (cf_u64)CF_FYAML_MIN_MAJOR) {
+        return (v[0] > (cf_u64)CF_FYAML_MIN_MAJOR) ? CF_TRUE : CF_FALSE;
     }
-    if (v[1] != CF_FYAML_MIN_MINOR) {
-        return (v[1] > CF_FYAML_MIN_MINOR) ? CF_TRUE : CF_FALSE;
+    if (v[1] != (cf_u64)CF_FYAML_MIN_MINOR) {
+        return (v[1] > (cf_u64)CF_FYAML_MIN_MINOR) ? CF_TRUE : CF_FALSE;
     }
-    return (v[2] >= CF_FYAML_MIN_PATCH) ? CF_TRUE : CF_FALSE;
+    return (v[2] >= (cf_u64)CF_FYAML_MIN_PATCH) ? CF_TRUE : CF_FALSE;
 }
 
 /* The token start mark for a block scalar is just after its header.

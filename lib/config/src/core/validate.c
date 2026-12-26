@@ -1928,15 +1928,12 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
 /* The number at the end of an element's key; its length was held to the list's. */
 static size_t element_index(const cf_entry* e) {
     size_t i = e->keylen;
-    size_t n = 0u;
+    cf_u64 n = 0u;
 
     while (e->key[i - 1u] != '.') {
         --i;
     }
-    for (; i < e->keylen; ++i) {
-        n = (n * 10u) + ((size_t)(unsigned char)e->key[i] - (size_t)'0');
-    }
-    return n;
+    return cf_text_to_u64(&e->key[i], e->keylen - i, &n, NULL) ? (size_t)n : 0u;
 }
 
 /* Values in their order, and equal ones as they are in the list. */

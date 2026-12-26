@@ -6,6 +6,7 @@
  */
 
 #include "embed.h"
+#include "configforge/cf_numeric.h"
 
 #include "codec.h"
 #include "edit_out.h"
@@ -77,7 +78,8 @@ int em_option(em_set* s, cf_arena* ar, const char* arg, char* value) {
 /* `--embedded-depth`'s number: without the option 1 with a rule and 0 without. False
    for what is none. */
 static cf_bool em_depth(const em_set* s, unsigned* n) {
-    const char* p = s->depth;
+    const char* p     = s->depth;
+    cf_u64      depth = 0u;
 
     *n = (s->rules != NULL) ? 1u : 0u;
     if (p == NULL) {
@@ -87,10 +89,11 @@ static cf_bool em_depth(const em_set* s, unsigned* n) {
         *n = EM_DEPTH_MAX;
         return CF_TRUE;
     }
-    for (*n = 0u; *p >= '0' && *p <= '9' && *n <= EM_DEPTH_MAX; ++p) {
-        *n = *n * 10u + (unsigned)(*p - '0');
+    if (!cf_text_to_u64(p, strlen(p), &depth, NULL) || depth > EM_DEPTH_MAX) {
+        return CF_FALSE;
     }
-    return (*p == '\0' && p != s->depth && *n <= EM_DEPTH_MAX) ? CF_TRUE : CF_FALSE;
+    *n = (unsigned)depth;
+    return CF_TRUE;
 }
 
 /* One rule's codec and depth, with those before it done. */
@@ -413,7 +416,7 @@ static int em_write(const em_set* s, const em_open* o, cv_tree* t) {
         n->name    = NULL;
         n->nlen    = 0u;
         rc         = eo_encode(&inner, o->rule->codec, s->cmd, o->rule->path,
-                               o->rule->line ? CF_ENCODE_COMPACT : 0u, &out);
+                       o->rule->line ? CF_ENCODE_COMPACT : 0u, &out);
         n->parent  = parent;
         n->name    = name;
         n->nlen    = nlen;

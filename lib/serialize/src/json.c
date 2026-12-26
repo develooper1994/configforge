@@ -194,7 +194,7 @@ CF_INLINE cf_bool js_hex4(const char* p, cf_u32* out) {
     const cf_u32 digit = (low + 0x50505050u) & ~(low + 0x46464646u);
     const cf_u32 alpha = ((low & 0x40404040u) << 1) & (small + 0x1F1F1F1Fu) &
                          ~(small + 0x19191919u) & 0x80808080u;
-    cf_u32       v     = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
+    cf_u32 v = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
 
     v    = ((v << 4) | (v >> 8)) & 0x00FF00FFu;
     *out = ((v & 0xFFu) << 8) | (v >> 16);
@@ -597,15 +597,7 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
     cf_u64      mag    = 0;
     cf_bool     over   = CF_FALSE;
 
-    while ((s->t.p < s->t.end) && (cf_text_hex_value((unsigned char)*s->t.p) >= 0)) {
-        if (mag > (CF_U64_MAX >> 4)) {
-            over = CF_TRUE;
-        } else {
-            mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->t.p);
-        }
-        ++s->t.p;
-    }
-    if (s->t.p == digits) {
+    if (digits_read_base(&s->t.p, s->t.end, 16u, &mag, &over) == 0u) {
         return js_fail(s, start, CF_REASON_NUMBER,
                        "malformed number: no hexadecimal digit");
     }
@@ -633,6 +625,7 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
         return CF_TRUE;
     }
 #else
+    (void)digits; /* only a real is read from them again */
     return js_fail(s, start, CF_REASON_UNSUPPORTED,
                    "this build has no floating point support");
 #endif
@@ -1027,7 +1020,7 @@ static cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
             break;
         }
         first = CF_FALSE;
-        lies = js_name_lies(s, &klen);
+        lies  = js_name_lies(s, &klen);
         if (lies == NULL) {
             klen = js_member_name(s);
         }

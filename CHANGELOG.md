@@ -20,6 +20,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Reals are read faster, with one reader of digits for JSON and TOML: twice as fast in TOML, a quarter faster in JSON (D-307)
 - A list of records with a contract loads in about half the time and with two fifths less memory (D-307)
 
+### Fixed
+
+- `configforge query`: a node path whose index is past 64 bits is refused; it wrapped round, and named another element
+
 ## 2.9.0 — 2026-12-26
 
 ### Added
