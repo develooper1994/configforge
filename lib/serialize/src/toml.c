@@ -1409,30 +1409,84 @@ static cf_bool toml_long_real(toml_scan* s, const char* start, const char** text
 }
 #endif
 
-/* An integer of up to 18 digits with nothing special in it, and what ends it: the most
-   of them. CF_FALSE for any other, which is left where it stands, and the digits that
-   it begins with, behind its sign, are counted. */
-static cf_bool toml_short_int(toml_scan* s, cf_value* v, size_t* digits) {
-    const char* const p     = s->t.p;
-    const size_t      left  = (size_t)(s->t.end - p);
-    const size_t      first = ((left != 0u) && (p[0] == '-')) ? 1u : 0u;
-    const size_t      most =
-        (left < (first + DIGITS_U64)) ? left : (first + DIGITS_U64);
-    const char*       at    = &p[first];
-    cf_u64            x     = 0u;
-    size_t            i;
+/* What may come after a number that is read at once. */
+static cf_bool toml_number_ends(char c) {
+    return ((c == ',') || (c == ']') || (c == '\n') || (c == '\r') || (c == ' ') ||
+            (c == '}'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
-    *digits = digits_read(&at, &p[most], &x);
-    i       = first + *digits;
-    if ((i == first) || (i == most) || ((p[first] == '0') && (i > (first + 1u))) ||
-        ((p[i] != ',') && (p[i] != ']') && (p[i] != '\n') && (p[i] != '\r') &&
-         (p[i] != ' ') && (p[i] != '}'))) {
-        return CF_FALSE;
+#if CF_WITH_REAL
+/* The rest of a real whose n digits before `at`, worth w, are read. Apart, so that an
+   integer does not carry what a real needs. */
+static CF_NOINLINE cf_bool toml_short_real(toml_scan* s, cf_value* v, const char* at,
+                                           size_t n, cf_u64 w) {
+    const char* const end  = s->t.end;
+    const cf_bool     neg  = (*s->t.p == '-') ? CF_TRUE : CF_FALSE;
+    cf_u64            e    = 0u;
+    size_t            frac = 0u;
+    size_t            en   = 0u;
+    cf_bool           less = CF_FALSE;
+    double            d    = 0.0;
+
+    if (*at == '.') {
+        ++at;
+        frac = digits_read_long(&at, end, &w);
+        if (frac == 0u) {
+            return CF_FALSE;
+        }
     }
-    /* Eighteen digits at most are here, which an i64 holds. */
-    cf_value_int(v, (first != 0u) ? -(cf_i64)x : (cf_i64)x);
-    s->t.p = &p[i];
-    return CF_TRUE;
+    if ((at < end) && ((*at == 'e') || (*at == 'E'))) {
+        ++at;
+        if ((at < end) && ((*at == '+') || (*at == '-'))) {
+            less = (*at == '-') ? CF_TRUE : CF_FALSE;
+            ++at;
+        }
+        en = digits_read(&at, end, &e);
+        if (en == 0u) {
+            return CF_FALSE;
+        }
+    }
+    if ((at < end) && toml_number_ends(*at) &&
+        digits_f64(n + frac, w, frac, en, e, less, neg, &d)) {
+        cf_value_real(v, d);
+        s->t.p = at;
+        return CF_TRUE;
+    }
+    return CF_FALSE;
+}
+#endif
+
+/* A decimal number with nothing special in it, and what ends it: the most of them.
+   CF_FALSE for any other, which is left where it stands, and the digits that it begins
+   with, behind its sign, are counted: DIGITS_U64 at most. */
+static cf_bool toml_short_number(toml_scan* s, cf_value* v, size_t* digits) {
+    const char* const p    = s->t.p;
+    const char* const end  = s->t.end;
+    const cf_bool     neg  = ((p < end) && (*p == '-')) ? CF_TRUE : CF_FALSE;
+    const char* const from = &p[neg];
+    const char*       at   = from;
+    cf_u64            w    = 0u;
+    const size_t      n    = digits_read(&at, end, &w);
+    cf_i64            i    = 0;
+
+    /* From one digit to DIGITS_U64. */
+    if ((at < end) && ((n - 1u) < DIGITS_U64) && ((n == 1u) || (*from != '0'))) {
+        if (toml_number_ends(*at) && digits_i64(n, w, neg, &i)) {
+            cf_value_int(v, i);
+            s->t.p = at;
+            return CF_TRUE;
+        }
+#if CF_WITH_REAL
+        if (((*at == '.') || (*at == 'e') || (*at == 'E')) &&
+            toml_short_real(s, v, at, n, w)) {
+            return CF_TRUE;
+        }
+#endif
+    }
+    *digits = (n < DIGITS_U64) ? n : DIGITS_U64;
+    return CF_FALSE;
 }
 
 static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
@@ -1444,7 +1498,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
 
     *textual       = CF_FALSE;
     s->long_number = CF_FALSE;
-    if (toml_short_int(s, v, &digits) != CF_FALSE) {
+    if (toml_short_number(s, v, &digits) != CF_FALSE) {
         return CF_TRUE;
     }
     /* Four digits and '-', or two and ':', begin a date or a time. */

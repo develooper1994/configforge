@@ -547,7 +547,7 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
     if ((p < end) && (*p == '.')) {
         is_real = CF_TRUE;
         ++p;
-        frac = digits_read(&p, end, &w);
+        frac = digits_read_long(&p, end, &w);
         if (frac == 0u) {
             return js_fail(s, start, CF_REASON_NUMBER,
                            "malformed number: no digit after the point");
@@ -567,17 +567,20 @@ static cf_bool js_number(js_scan* s, cf_value* v) {
         }
     }
     s->t.p = p;
-    if ((is_real == CF_FALSE) && (n <= DIGITS_I64)) {
-        js_int(v, (neg != CF_FALSE) ? -(cf_i64)w : (cf_i64)w);
-        return CF_TRUE;
+    if (is_real == CF_FALSE) {
+        cf_i64 i = 0;
+
+        if (digits_i64(n, w, neg, &i)) {
+            js_int(v, i);
+            return CF_TRUE;
+        }
     }
 #if CF_WITH_REAL
-    if ((is_real != CF_FALSE) && ((n + frac) <= DIGITS_U64) && (en <= 4u)) {
-        const int exp10 = ((less != CF_FALSE) ? -(int)e : (int)e) - (int)frac;
-        double    d     = 0.0;
+    if (is_real != CF_FALSE) {
+        double d = 0.0;
 
-        if (cf_f64_from_decimal(w, exp10, &d)) {
-            cf_value_real(v, (neg != CF_FALSE) ? -d : d);
+        if (digits_f64(n + frac, w, frac, en, e, less, neg, &d)) {
+            cf_value_real(v, d);
             return CF_TRUE;
         }
     }
