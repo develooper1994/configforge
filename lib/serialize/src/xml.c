@@ -476,7 +476,7 @@ typedef struct xml_ahead {
     cf_bool     member;    /* one of a run whose first has the note */
 } xml_ahead;
 
-#define XML_NO_NOTE ((size_t) - 1)
+#define XML_NO_NOTE ((size_t)-1)
 
 /* Past the rest of a tag. Whether it has attributes and whether it is empty; NULL
    where the document ends in it. */
