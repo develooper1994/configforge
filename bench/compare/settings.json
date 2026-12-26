@@ -202,7 +202,7 @@
         "xml"
       ],
       "settings": "load_buffer_inplace with parse_default and encoding_utf8 over a copy of the input in a buffer kept between documents (the copy is timed), the document object reused, the tree walked; ConfigForge's mapping (D-23) rebuilt from it. Strict and loose are the same. It does not check: UTF-8, the characters of a name or of text, a duplicate attribute, a second root or text after the root, a `<` or an undefined entity in a value. A document it reads is not shown to be well-formed.",
-      "notes": "A DOM read in place: it does less checking than ConfigForge, and its speed is that of a reader that does.",
+      "notes": "A DOM read in place: it checks less than ConfigForge, expat and libxml2 do, and is as fast as a reader that checks less can be. Beside the readers that check, compare those two.",
       "refuses": [],
       "touch_exempt": []
     },
