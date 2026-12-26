@@ -284,6 +284,11 @@ internal sealed class Scalar
         try
         {
             v = Kind == Kind.Real ? Number(c, key, value, initial) : Store(value);
+            if (v is double same && value is decimal exact && c.Has(key) && c.GetReal(key) == same &&
+                !exact.Equals(Exact(c, key, initial)))
+            {
+                e.Another(key, same);
+            }
         }
         catch (Exception x) when (x is FormatException or OverflowException or InvalidCastException)
         {
@@ -1073,6 +1078,7 @@ internal sealed class Contract
         }
         object[] own = m.Setting.Default is IEnumerable all ? [.. all.Cast<object>()] : [];
         int n = 0;
+        ++e.Lists;
         foreach (object? item in (IEnumerable)v)
         {
             string i = n.ToString(CultureInfo.InvariantCulture);
@@ -1090,6 +1096,7 @@ internal sealed class Contract
                 _ = m.Setting.Item.Write(e, c, $"{key}.{i}", item, n <= own.Length ? own[n - 1] : null);
             }
         }
+        --e.Lists;
         _ = e.Set(key + ".count", (long)n);
     }
 

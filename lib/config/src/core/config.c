@@ -4312,10 +4312,12 @@ cf_bool cfi_config_rewrite(const cf_config* c, cf_arena* ar, const char* key,
         (void)memcpy(&p[n], value->u.t.p, value->u.t.n);
         p[n + value->u.t.n] = '\0';
         cf_value_text(value, p, n + value->u.t.n);
-    } else if ((here != CF_FALSE) || ((k->flags & CF_CAND_EXPR) == 0u)) {
+    } else if ((here != CF_FALSE) ||
+               ((k->flags & (CF_CAND_EXPR | CFI_CAND_PLACED)) == 0u)) {
         *text = k->written;
     } else {
-        /* an expression is one where its source says so: its value */
+        /* An expression is one where its source says so, and a path that has its
+           file's directory in front is another beside another file: the value. */
     }
     return CF_TRUE;
 }

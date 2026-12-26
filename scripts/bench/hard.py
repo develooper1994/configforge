@@ -4,7 +4,8 @@
     hard.py --add <full results>   add what the results show, rewrite bench/hard.json
     hard.py --list                 print the list, hardest first
 
-A document is hard when another library reads it faster at 16 MiB. Once in the list
+A document is hard when another library reads it faster at 16 MiB; one that refuses
+what ConfigForge reads has only given up sooner. Once in the list
 it stays, faster or not: `ratio` is ConfigForge's speed over the best other's in the
 last results, `worst` the lowest that any results had. So a change to a reader is
 tried on what was hard for the one before it:
@@ -43,14 +44,15 @@ def add(kept, results):
     speeds = {}
     for c in results["cells"]:
         if c["mode"] == "speed" and c["size_mib"] == 16 and c.get("mib_s"):
-            speeds.setdefault((c["format"], c["doc"]), {})[c["lib"]] = c["mib_s"]
+            speeds.setdefault((c["format"], c["doc"]), {})[c["lib"]] = (c["mib_s"], c.get("accepted"))
     by = {(d["format"], d["doc"]): d for d in kept["documents"]}
     for key, libs in speeds.items():
-        others = {lib: v for lib, v in libs.items() if lib != OWN}
-        if OWN not in libs or not others:
+        ours, read = libs.get(OWN, (0, None))
+        others = {lib: v for lib, (v, a) in libs.items() if lib != OWN and a == read}
+        if not ours or not others:
             continue
         best = max(sorted(others), key=others.get)
-        ratio = round(libs[OWN] / others[best], 2)
+        ratio = round(ours / others[best], 2)
         if key not in by and ratio >= 1:
             continue
         worst = min(ratio, by.get(key, {}).get("worst", ratio))

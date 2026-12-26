@@ -35,6 +35,15 @@ class Hard(unittest.TestCase):
         self.assertEqual(then["documents"][0]["worst"], 0.25)
         self.assertEqual(then["documents"][0]["commit"], "b" * 8)
 
+    def test_a_refusal_is_no_speed(self):
+        told = results("a", big={"configforge": 100, "quits": 900, "reads": 50},
+                       bad={"configforge": 100, "quits": 900})
+        for c in told["cells"]:
+            c["accepted"] = c["lib"] != "quits" and c["doc"] != "bad"
+        # "bad" is refused by both, which is the work that is measured there.
+        self.assertEqual([(d["doc"], d["best"]) for d in
+                          hard.add({"documents": []}, told)["documents"]], [("bad", "quits")])
+
     def test_every_name_is_a_document(self):
         with open(os.path.join(HERE, "..", "..", "bench", "compare", "documents.json"),
                   encoding="utf-8") as f:

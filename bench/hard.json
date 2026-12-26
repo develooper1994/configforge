@@ -9,22 +9,6 @@
    "commit": "8fa66633"
   },
   {
-   "format": "ini",
-   "doc": "records",
-   "best": "inih",
-   "ratio": 0.06,
-   "worst": 0.06,
-   "commit": "8fa66633"
-  },
-  {
-   "format": "toml",
-   "doc": "nest-deep",
-   "best": "tomlc17",
-   "ratio": 0.06,
-   "worst": 0.06,
-   "commit": "8fa66633"
-  },
-  {
    "format": "json",
    "doc": "strings-utf8",
    "best": "simdjson-ondemand",
@@ -38,30 +22,6 @@
    "best": "simdjson-ondemand",
    "ratio": 0.09,
    "worst": 0.09,
-   "commit": "8fa66633"
-  },
-  {
-   "format": "toml",
-   "doc": "array-huge",
-   "best": "tomlc17",
-   "ratio": 0.13,
-   "worst": 0.13,
-   "commit": "8fa66633"
-  },
-  {
-   "format": "toml",
-   "doc": "numbers-edge",
-   "best": "tomlc17",
-   "ratio": 0.13,
-   "worst": 0.13,
-   "commit": "8fa66633"
-  },
-  {
-   "format": "toml",
-   "doc": "numbers-int",
-   "best": "tomlc17",
-   "ratio": 0.18,
-   "worst": 0.18,
    "commit": "8fa66633"
   },
   {
@@ -222,14 +182,6 @@
    "best": "expat",
    "ratio": 0.52,
    "worst": 0.52,
-   "commit": "8fa66633"
-  },
-  {
-   "format": "toml",
-   "doc": "records",
-   "best": "tomlc17",
-   "ratio": 0.62,
-   "worst": 0.62,
    "commit": "8fa66633"
   },
   {
