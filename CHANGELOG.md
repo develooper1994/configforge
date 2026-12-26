@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - XML is read by the library itself, 1.2 to 4 times as fast as expat; `CF_WITH_XML` is on by default and needs no other library (D-306)
+- XML is read faster: long runs of blanks five times or more, references about twice, an element of many names and deep nesting by a quarter or more (D-306)
 - A sink without `reserve_work` gets no XML document whose open elements have more than 32 names (D-306)
 - JSON is read faster: numbers, escapes, white space and text past ASCII (D-307)
 - Text is scanned sixteen bytes at a time on x86-64 (SSE2) and AArch64 (NEON), by every reader: long strings and text past ASCII two to three times as fast in JSON and XML, white space in JSON 1.8 times; `CF_NO_SIMD` leaves it out (D-309)

@@ -358,6 +358,31 @@ static void test_cut(void) {
     }
 }
 
+/* What is read at once: long runs of blanks and their lines, references one after
+   another, and names past those that are asked one by one. */
+static void test_runs(void) {
+    /* A table's text after a child whose value was gathered and waits. */
+    gives("<c><a>&lt;x</a>&#32;&#32;<a>&#65;&amp;&#x42;</a>\r\n                    "
+          "<b/></c>",
+          "{ a[ =<x =A&B } b= } ");
+    gives(
+        "<c><a>\n                    \n\t\t\t x&#10;&#10;y\n                 </a></c>",
+        "{ a=x\n\ny } ");
+    BAD("<c><a>\n \t \n\n                    \r\n  \n                 &x;</a></c>",
+        CF_REASON_SYNTAX, 6, 18);
+    BAD("<c\n\n                  \n   a='1'\n\n      1/>", CF_REASON_SYNTAX, 6, 7);
+    BAD("<c><a>&lt;&gt;&quot</a></c>", CF_REASON_SYNTAX, 1, 15);
+    BAD("<c><a>&apos;&apos", CF_REASON_TRUNCATED, 1, 13);
+    BAD("<c><a>&lt", CF_REASON_TRUNCATED, 1, 7);
+    BAD("<c><a>&#x1g;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c><a>&#4294967361;</a></c>", CF_REASON_SYNTAX, 1, 7);
+    BAD("<c a='1' b='' d='' e='' f='' g='' h='' i='' j='' k='' l='' b=''/>",
+        CF_REASON_DUPLICATE_KEY, 1, 60);
+    BAD("<c><a/><b/><d/><e/><f/><g/><h/><i/><j/><k/><l/><d/></c>", CF_REASON_STRUCTURE,
+        1, 48);
+    BAD("<c><\xC2\xB7/></c>", CF_REASON_SYNTAX, 1, 5);
+}
+
 #endif /* CF_WITH_XML */
 
 int main(void) {
@@ -370,6 +395,7 @@ int main(void) {
     test_refused();
     test_encodings();
     test_cut();
+    test_runs();
 #endif
     return cf_test_done();
 }
