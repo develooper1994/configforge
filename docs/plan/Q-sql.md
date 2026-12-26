@@ -187,44 +187,6 @@ What holds for every card here:
 
 ---
 
-<a id="q-7"></a>
-## Q-7 - CSV and TSV, read and written
-
-* **id**: Q-7
-* **goal**: a `.csv` or `.tsv` file is read and written as a document like any other: `convert`, `query`, a source of a configuration, and the SQL of Q-2 to Q-4 work with it.
-* **why**: the maintainer's, 2026-12-26: *"support table formats that resemble SQL, such as CSV and TSV"*. They are what most tables are kept in, and the bridge to SQL is not whole without them.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.11.0
-* **status**: open
-* **decided**:
-  * Two codecs, `csv` (`.csv`) and `tsv` (`.tsv`, `.tab`), one reader and one writer with the separator as the only difference: a tab in place of the comma, the same quotes. No escape by `\`: `C:\temp` in a file of Excel's or Python's would become another text without a word.
-  * Behind `CF_WITH_CSV`, which holds both, on and off in the profiles where `CF_WITH_INI` is on and off.
-  * The document is a table with the one key `rows`, a list of tables, one a record. The top of every document here is a table, and a fixed name makes both ways the same. The writer takes that shape and no other: another key, a second key, a table or a list in a record, are errors that name the path. `convert --rows <key>` gives the name at the tool: from CSV the list is put under it, to CSV the list under it is written.
-  * The first record is the header. A name is one key whatever it holds, a dot too. An empty name, one given twice, and one past the key limit are errors with their place.
-  * Values are texts, as in INI: `00123` stays `00123`. `CF_CODEC_TYPED` is not set.
-  * **Absent and empty are two things**: a field of nothing is a key that is not there, `""` is the empty text. So a list whose records lack keys comes back as it was. Null is an error in the writer, as in TOML.
-  * RFC 4180: a quoted field may hold the separator, line ends and `""`; text after a closing quote, a quote inside a field that did not begin with one, a quote never closed, and a record with fewer or more fields than the header are errors with line and column. CRLF and LF end a record, also mixed; a lone CR is an error outside quotes. The last record may lack its line end. A byte order mark at the start is passed over. NUL is an error.
-  * A line of nothing is passed over, but where the header has one column it is a record without its value.
-  * The writer: columns are the keys in the order they are first met over all records, which needs two passes, so it holds the events of the document until the end and says so in the header. CRLF ends each record (RFC 4180). A field is quoted where it holds the separator, `"`, CR or LF, where it is the empty text, and where it is the first of the first line and begins with a byte order mark. No record at all is an error: the columns are not known.
-  * A cell that begins with `=`, `+`, `-` or `@` is written as it is: a file is data, and a changed cell would not come back. `docs/Formats.md` says what a spreadsheet does with one.
-  * `query --format csv` stays byte for byte as it is; `--format tsv` is Q-1's, by this codec. In `query --source`, both are formats like the others.
-  * Another separator (`;`) and a file without a header are not read, and nothing is guessed.
-* **files**: new `lib/serialize/src/csv.c` and `lib/serialize/tests/test_csv.c`, `lib/serialize/src/codec.c`, `codecs_internal.h`, `lib/serialize/include/configforge/cf_codec*.h` (where the others are declared), `lib/serialize/CMakeLists.txt`, every place that names `CF_WITH_INI`, `tools/codec/convert.c` (`--rows`), a fuzz target; touched last: `docs/Formats.md`, `docs/Tools.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. `test_csv.c`: a line for each rule above, the page cut at every byte, and every document written and read again. See it fail.
-  2. The reader, whole and by a stream, on the scans of `lib/text`: the run up to the next separator, quote or line end is found by vectors, never byte by byte.
-  3. The writer. Then every gate that lists the formats.
-  4. A fuzz target: read, write, read gives the same document; a difference with Python's `csv` (strict) is explained or mended.
-  5. The speed beside csv-parser, libcsv, rapidcsv and DuckDB's or Polars' reader on one thread: records, long texts, quotes in every field, 1000 columns. What each one checks is written beside its number.
-  6. ACCEPT; the documents.
-* **accept**: ACCEPT; the fuzz target runs 10 minutes clean; no other reader is more than 1% slower.
-* **stop if**: a rule above gives a document that does not come back and no error.
-* **docs**: `docs/Formats.md`; `docs/Tools.md`; `CHANGELOG.md` "Added"; the next free D-number, with its row.
-* **notes**: empty.
-
----
-
 <a id="q-6"></a>
 ## Q-6 - The settings inside an HTML page
 

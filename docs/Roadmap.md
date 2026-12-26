@@ -488,7 +488,7 @@ tree of the page, HTML5's error recovery and writing are not part of it.
 Speed is measured against a reader of HTML (lexbor, gumbo) that is asked
 for the same two things.
 
-### 2.11.0: tables as CSV and TSV (asked for by the maintainer, 2026-12-26; card Q-7)
+### 2.11.0: tables as CSV and TSV (asked for by the maintainer, 2026-12-26; built, D-312)
 
 Two formats of one reader and one writer, for documents that are a table. A field of
 nothing is a key that is absent, `""` is the empty text, and every value is a text, so

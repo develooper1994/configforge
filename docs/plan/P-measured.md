@@ -47,7 +47,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **id**: P-20
 * **goal**: the cells of `bench/compare` where a rival is ahead are taken in the order of how far it is ahead, and each gain goes into a part that all the readers use.
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
-* **needs**: Q-5, Q-6, Q-7
+* **needs**: Q-5, Q-6
 * **size**: large
 * **version**: 2.13.0
 * **status**: open
@@ -66,7 +66,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **accept**: ACCEPT; for each cell still behind, the notes say by how much, what was tried and what the counters show.
 * **stop if**: a gain needs a decision of the design changed.
 * **docs**: `docs/Performance.md`; `CHANGELOG.md` "Changed"; the decision of each reader.
-* **notes**: empty.
+* **notes**: CSV, measured 2026-12-26 on a busy machine with one thread, MiB/s, our events and our tree beside Polars 2.2.0, which makes columns of text (so neither is the same work): records 561 and 61 to 489, quotes in every field 262 and 84 to 304, long texts 1277 and 422 to 1149, 20 columns of small numbers 300 and 27 to 221. Two weak cells: quoted fields, and the tree of a list of many small tables, which every format shares. csv-parser, libcsv, rapidcsv and 1000 columns are not measured yet.
 
 ---
 
