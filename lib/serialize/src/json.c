@@ -90,15 +90,8 @@ static cf_bool js_fail(js_scan* s, const char* at, int reason, const char* what)
                            "%s", what);
 }
 
-/* White space and, in JSON5, comments. */
-static cf_bool js_space(js_scan* s) {
-    /* Most often there is nothing to skip: white space and comments begin
-       with a control byte, a space, a slash or a byte past ASCII. */
-    if ((s->t.p < s->t.soft) &&
-        ((unsigned char)(*s->t.p - '!') < (unsigned char)('~' - '!')) &&
-        (*s->t.p != '/')) {
-        return CF_TRUE;
-    }
+/* White space and, in JSON5, comments: where there is any. */
+static CF_NOINLINE cf_bool js_space_more(js_scan* s) {
     /* Or one space or one line feed. */
     if (((s->t.p + 1) < s->t.soft) && ((*s->t.p == ' ') || (*s->t.p == '\n')) &&
         ((unsigned char)(s->t.p[1] - '!') < (unsigned char)('~' - '!')) &&
@@ -114,6 +107,17 @@ static cf_bool js_space(js_scan* s) {
         return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "a comment is not closed");
     }
     return (!cfi_text_failed(&s->t)) ? CF_TRUE : CF_FALSE;
+}
+
+/* Most often there is nothing to skip: white space and comments begin with a
+   control byte, a space, a slash or a byte past ASCII. */
+CF_INLINE cf_bool js_space(js_scan* s) {
+    if ((s->t.p < s->t.soft) &&
+        ((unsigned char)(*s->t.p - '!') < (unsigned char)('~' - '!')) &&
+        (*s->t.p != '/')) {
+        return CF_TRUE;
+    }
+    return js_space_more(s);
 }
 
 /* k bytes onto a string being decoded, or measured with a NULL
