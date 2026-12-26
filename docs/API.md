@@ -121,7 +121,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_serialize.h`](#cf_serializeh) - 57
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 52
-- [`cf_text.h`](#cf_texth) - 30
+- [`cf_text.h`](#cf_texth) - 31
 - [`cf_value.h`](#cf_valueh) - 12
 - [`cf_version.h`](#cf_versionh) - 8
 
@@ -8808,12 +8808,23 @@ control byte below 0x20, '&lt;', '&', `other`, or 0xEF, which begins the two cha
 that XML does not have; n when there is none.
 
 ```c
+CF_API const char* cfi_text_blank_run(cf_text_track* t, const char* p, const char* end);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_text_blank_run` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L196).
+
+Past the run of spaces, tabs and line feeds at p, each line feed counted in t. A CR
+ends it.
+
+```c
 CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp, const char* end, const char** bad);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L196).
+Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L209).
 
 Past blanks, comments and line breaks, counting each break in t.
 On refusal, bad and pp point at the refused byte or the end of an

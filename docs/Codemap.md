@@ -4609,65 +4609,71 @@
 `lib/serialize/src/xml.c`
 - struct xml_name 79-82
 - struct xml_slot 88-92
-- struct xml_level 94-101
-- struct xml_scan 103-137
-- xml_space 143-146
-- xml_stop 149-151
-- xml_no_char 154-162
-- xml_not_a_char 164-167
-- xml_name_wide 170-187
-- xml_name_byte 189-194
-- xml_name_length 198-220
-- xml_cut 224-230
-- xml_past 234-258
-- xml_spaces 260-271
-- xml_comment 273-285
-- xml_instruction 288-314
-- xml_fail_name 321-326
-- xml_no_room 328-330
-- xml_same 332-337
-- xml_slot_of 340-357
-- xml_slot_put 359-366
-- xml_names_end 369-371
-- xml_many 373-376
-- xml_index_room 381-411
-- xml_find 414-428
-- xml_remember 430-464
-- struct xml_ahead 471-477
-- xml_tag_end 483-509
-- xml_no_element 513-539
-- xml_note_new 543-553
-- xml_look 557-636
-- xml_first_of_list 640-649
-- xml_refused 655-657
-- xml_scalar 659-673
-- xml_settle 677-692
-- xml_run_over 695-703
-- xml_begin 706-729
-- xml_text_add 736-771
-- xml_reference 774-843
-- xml_break 846-852
-- xml_content 855-910
-- xml_cdata 913-940
-- xml_take_name 947-967
-- xml_attribute_value 971-1029
-- xml_equals 1031-1043
-- xml_attribute 1045-1071
-- xml_child 1074-1113
-- xml_close 1116-1173
-- xml_open 1176-1237
-- xml_end_tag 1240-1269
-- xml_marked 1276-1293
-- xml_declared 1296-1319
-- xml_version 1322-1332
-- xml_declaration 1336-1388
-- xml_recode 1391-1412
-- xml_wide 1416-1437
-- xml_named 1439-1448
-- xml_start 1451-1520
-- xml_read 1522-1576
-- xml_decode 1578-1606
-- cfi_xml_name_ok 1610-1613
+- struct xml_level 96-103
+- struct xml_scan 105-139
+- xml_space 145-148
+- xml_stop 151-153
+- xml_no_char 156-164
+- xml_not_a_char 166-169
+- xml_name_wide 172-189
+- xml_name_length 229-263
+- xml_cut 267-273
+- xml_past 277-301
+- xml_spaces 304-319
+- xml_comment 321-333
+- xml_instruction 336-362
+- xml_fail_name 369-374
+- xml_no_room 376-378
+- xml_same 380-385
+- xml_slot_of 389-410
+- xml_slot_fill 412-417
+- xml_slot_put 419-425
+- xml_names_end 428-430
+- xml_many 432-435
+- xml_index_room 440-470
+- xml_find 474-494
+- xml_remember 497-534
+- struct xml_ahead 541-547
+- xml_tag_end 553-579
+- xml_no_element 583-609
+- xml_seek 613-618
+- xml_note_new 622-632
+- xml_look 636-715
+- xml_first_of_list 719-728
+- xml_refused 734-736
+- xml_scalar 738-752
+- xml_settle 756-771
+- xml_run_over 774-782
+- xml_begin 785-808
+- xml_text_add 815-850
+- xml_ref_number 854-892
+- xml_ref 896-952
+- xml_ref_fail 955-990
+- xml_text_char 993-1006
+- xml_references 1010-1036
+- xml_break 1039-1045
+- xml_blank_run 1049-1062
+- xml_content 1065-1112
+- xml_cdata 1115-1142
+- xml_take_name 1149-1169
+- xml_attribute_value 1173-1234
+- xml_equals 1236-1248
+- xml_attribute 1250-1278
+- xml_child 1281-1322
+- xml_close 1325-1382
+- xml_open 1385-1446
+- xml_end_tag 1449-1478
+- xml_marked 1485-1502
+- xml_declared 1505-1528
+- xml_version 1531-1541
+- xml_declaration 1545-1597
+- xml_recode 1600-1621
+- xml_wide 1625-1646
+- xml_named 1648-1657
+- xml_start 1660-1729
+- xml_read 1731-1785
+- xml_decode 1787-1815
+- cfi_xml_name_ok 1819-1822
 `lib/serialize/src/xml_emit.c`
 - xe_blank 42-44
 - xe_trimmed 46-48
@@ -4898,11 +4904,11 @@
 - struct cf_text_escaper 81-87
 - struct cf_text_track 107-110
 - struct cf_text_syntax 119-123
-- typedef cf_regex 237
-- #define CF_REGEX_MATCH 248
-- #define CF_REGEX_NONE 249
-- #define CF_REGEX_STEPS 250
-- #define CF_REGEX_MEMORY 251
+- typedef cf_regex 241
+- #define CF_REGEX_MATCH 252
+- #define CF_REGEX_NONE 253
+- #define CF_REGEX_STEPS 254
+- #define CF_REGEX_MEMORY 255
 `lib/text/src/encoding.c`
 - struct enc_name 80-84
 - enc_same 100-112
@@ -4995,7 +5001,8 @@
 - cf_text_comment 72-109
 - text_block_comment 112-133
 - space_words 138-193
-- cf_text_skip 196-261
+- cfi_text_blank_run 196-207
+- cf_text_skip 209-274
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15

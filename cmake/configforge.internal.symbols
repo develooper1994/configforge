@@ -208,6 +208,7 @@ cfi_table_length
 cfi_table_of
 cfi_table_text
 cfi_text_format_name
+cfi_text_blank_run
 cfi_text_markup
 cfi_text_plain
 cfi_window_failed
