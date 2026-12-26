@@ -4,10 +4,9 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
-## 1. 2.9.0
+## 1. What holds
 
-In `main` (`ed612b1e`) and tagged; `dev` begins again there. Left: see that its release
-run ends well and that "Latest" is 2.9.0 (it was 2.6.0, whose release ended last).
+2.9.0 is released and is "Latest"; `main` and `dev` are at `ed612b1e`.
 
 A cloud session's token may not push a tag nor delete a branch (403): Claude-Speed does
 it when a line in issue 151 names it. SECURITY.md holds: what the "Security" lines of an
@@ -15,9 +14,8 @@ unreleased version are about is not explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
 
-Then 2.11.0: HTML's embedded settings (docs/Roadmap.md, "2.11.0").
-
-It has batch-18 merged into it, up to `8f9aa1e5`: merge again what 2.9.0 still gets.
+The cards of 2.11.0 and 2.12.0 (SQL both ways, a page's settings) are written and read
+cold: docs/plan/Q-sql.md. They open when 2.10.0 is out.
 
 Done, each with tests:
 
@@ -101,4 +99,4 @@ To do, in this order:
    see that the two programs differ (`sha1sum`) before you believe that nothing changed.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
-SQL is 2.11.0 (a result as a document) and 2.12.0 (a document as SQL), the maintainer's yes of 2026-12-26: docs/Roadmap.md. Parked for the maintainer: the `-m` cards.
+Parked for the maintainer: the `-m` cards.
