@@ -799,18 +799,115 @@ static cf_bool xml_text_add(xml_scan* s, const char* p, size_t n) {
     return CF_TRUE;
 }
 
-/* The reference at the cursor: its character in out, whose length is *n. */
-static cf_bool xml_reference(xml_scan* s, char* out, size_t* n) {
-    static const char* const names[] = {"lt;", "gt;", "amp;", "quot;", "apos;"};
-    static const char        is[]    = "<>&\"'";
-    const char*              p       = &s->c.p[1];
-    const char* const        end     = s->c.end;
-    size_t                   i;
+/* The number of the character reference whose "&#" p is past: past its ';', or NULL
+   where it is not one of a character XML has. */
+static const char* xml_ref_number(const char* p, const char* end, cf_u32* cp) {
+    const char* digits;
+    cf_u32      v = 0u;
+
+    if ((p < end) && (*p == 'x')) {
+        digits = ++p;
+        while (p < end) {
+            unsigned d = (unsigned)(unsigned char)*p - (unsigned)'0';
+
+            if (d > 9u) {
+                d = ((unsigned)(unsigned char)*p | 0x20u) - (unsigned)'a';
+                if (d > 5u) {
+                    break;
+                }
+                d += 10u;
+            }
+            v = (v > 0x10FFFFu) ? v : ((v * 16u) + d);
+            ++p;
+        }
+    } else {
+        digits = p;
+        while (p < end) {
+            const unsigned d = (unsigned)(unsigned char)*p - (unsigned)'0';
+
+            if (d > 9u) {
+                break;
+            }
+            v = (v > 0x10FFFFu) ? v : ((v * 10u) + d);
+            ++p;
+        }
+    }
+    if ((p >= end) || (*p != ';') || (p == digits) || (v > 0x10FFFFu) ||
+        ((v >= 0xD800u) && (v <= 0xDFFFu)) || (v == 0xFFFEu) || (v == 0xFFFFu) ||
+        ((v < 0x20u) && (v != 0x9u) && (v != 0xAu) && (v != 0xDu))) {
+        return NULL;
+    }
+    *cp = v;
+    return &p[1];
+}
+
+/* The reference at p, an '&': the bytes of its character in out, *n of them, and past
+   it; NULL where there is none. */
+static const char* xml_ref(const char* p, const char* end, char* out, size_t* n) {
+    const size_t left = (size_t)(end - p);
+    char         is   = '\0';
+    size_t       len  = 4u;
+
+    if (left < 4u) {
+        return NULL;
+    }
+    switch (p[1]) {
+    case '#': {
+        cf_u32 cp = 0u;
+
+        p = xml_ref_number(&p[2], end, &cp);
+        if (p == NULL) {
+            return NULL;
+        }
+        if (cp < 0x80u) {
+            out[0] = (char)cp;
+            *n     = 1u;
+        } else {
+            *n = cf_text_utf8_encode(cp, out);
+        }
+        return p;
+    }
+    case 'l':
+        is = ((p[2] == 't') && (p[3] == ';')) ? '<' : '\0';
+        break;
+    case 'g':
+        is = ((p[2] == 't') && (p[3] == ';')) ? '>' : '\0';
+        break;
+    case 'a':
+        if ((p[2] == 'm') && (left >= 5u) && (p[3] == 'p') && (p[4] == ';')) {
+            is  = '&';
+            len = 5u;
+        } else if ((left >= 6u) && (memcmp(&p[2], "pos;", 4u) == 0)) {
+            is  = '\'';
+            len = 6u;
+        } else {
+            /* none */
+        }
+        break;
+    case 'q':
+        if ((left >= 6u) && (memcmp(&p[2], "uot;", 4u) == 0)) {
+            is  = '"';
+            len = 6u;
+        }
+        break;
+    default:
+        break;
+    }
+    if (is == '\0') {
+        return NULL;
+    }
+    out[0] = is;
+    *n     = 1u;
+    return &p[len];
+}
+
+/* What is wrong with the reference at the cursor, which xml_ref has refused. */
+static cf_bool xml_ref_fail(xml_scan* s) {
+    const char*       p   = &s->c.p[1];
+    const char* const end = s->c.end;
 
     if ((p < end) && (*p == '#')) {
-        cf_u32   cp     = 0u;
-        unsigned base   = 10u;
-        cf_bool  digits = CF_FALSE;
+        unsigned base = 10u;
 
         ++p;
         if ((p < end) && (*p == 'x')) {
@@ -819,48 +916,19 @@ static cf_bool xml_reference(xml_scan* s, char* out, size_t* n) {
         }
         while ((p < end) && (*p != ';')) {
             const unsigned char c = (unsigned char)*p;
-            unsigned            v = 16u;
 
-            if (cf_is_digit(c) != CF_FALSE) {
-                v = (unsigned)c & 0x0Fu;
-            } else if ((c >= (unsigned char)'a') && (c <= (unsigned char)'f')) {
-                v = ((unsigned)c - (unsigned)'a') + 10u;
-            } else if ((c >= (unsigned char)'A') && (c <= (unsigned char)'F')) {
-                v = ((unsigned)c - (unsigned)'A') + 10u;
-            } else {
-                /* no digit */
-            }
-            if (v >= base) {
+            if (!cf_is_digit(c) &&
+                ((base == 10u) || (((c | 0x20u) - (unsigned)'a') > 5u))) {
                 return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
                                     "a character reference that is no number");
             }
-            cp     = (cp > 0x10FFFFu) ? cp : ((cp * base) + v);
-            digits = CF_TRUE;
             ++p;
         }
-        if (p >= end) {
-            return cfi_cur_fail(&s->c, CF_REASON_TRUNCATED,
-                                "a reference that does not end");
-        }
-        if (!digits || (cp > 0x10FFFFu) || ((cp >= 0xD800u) && (cp <= 0xDFFFu)) ||
-            (cp == 0xFFFEu) || (cp == 0xFFFFu) ||
-            ((cp < 0x20u) && (cp != 0x9u) && (cp != 0xAu) && (cp != 0xDu))) {
-            return cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
-                                "a reference to a character that XML does not have");
-        }
-        *n     = cf_text_utf8_encode(cp, out);
-        s->c.p = &p[1];
-        return CF_TRUE;
-    }
-    for (i = 0u; i < (sizeof names / sizeof names[0]); ++i) {
-        const size_t len = strlen(names[i]);
-
-        if (((size_t)(end - p) >= len) && (memcmp(p, names[i], len) == 0)) {
-            out[0] = is[i];
-            *n     = 1u;
-            s->c.p = &p[len];
-            return CF_TRUE;
-        }
+        return (p >= end)
+                   ? cfi_cur_fail(&s->c, CF_REASON_TRUNCATED,
+                                  "a reference that does not end")
+                   : cfi_cur_fail(&s->c, CF_REASON_SYNTAX,
+                                  "a reference to a character that XML does not have");
     }
     return cfi_cur_fail(&s->c,
                         (memchr(p, (int)';', (size_t)(end - p)) == NULL) &&
@@ -869,6 +937,53 @@ static cf_bool xml_reference(xml_scan* s, char* out, size_t* n) {
                             : CF_REASON_SYNTAX,
                         "an entity that XML does not have of itself, or an & that "
                         "should be &amp;");
+}
+
+/* A character of the text that the document does not have as it is. */
+static cf_bool xml_text_char(xml_scan* s, const char* out, size_t n) {
+    /* What a slice of the document cannot be is gathered from the start. */
+    if (((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) && (s->ntext == 0u) &&
+        !xml_space(out[0])) {
+        if (!cfi_cur_put(&s->c, &s->room, &s->ntext, out, n)) {
+            return CF_FALSE;
+        }
+        s->text     = s->room.p;
+        s->gathered = CF_TRUE;
+        s->level[s->depth].is |= (unsigned)XML_IS_TEXT;
+        return CF_TRUE;
+    }
+    return xml_text_add(s, out, n);
+}
+
+/* The references at the cursor, one after another. Once the text is gathered and has
+   room for one, its bytes are written there. */
+static cf_bool xml_references(xml_scan* s) {
+    const char* const end = s->c.end;
+
+    do {
+        char        spare[4];
+        const char* p;
+        size_t      n    = 0u;
+        /* A table's ntext is of a child of it, whose value may wait. */
+        const int here =
+            ((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) &&
+            (s->gathered != CF_FALSE) && (s->ntext != 0u) &&
+            ((s->room.cap - s->ntext) > sizeof spare);
+
+        p = xml_ref(s->c.p, end, here ? &s->room.p[s->ntext] : spare, &n);
+        if (p == NULL) {
+            return xml_ref_fail(s);
+        }
+        s->c.p = p;
+        if (here) {
+            s->ntext += n;
+        } else if (!xml_text_char(s, spare, n)) {
+            return CF_FALSE;
+        } else {
+            /* gathered, or none of the value */
+        }
+    } while ((s->c.p < end) && (*s->c.p == '&'));
+    return CF_TRUE;
 }
 
 /* A line break of any kind is a line feed: past the one at the cursor, a CR. */
@@ -913,32 +1028,18 @@ static cf_bool xml_content(xml_scan* s) {
         if (*p == '\n') {
             start = xml_blank_run(s, start);
         } else if ((*p == '&') || (*p == '\r')) {
-            char   out[4] = {'\n', '\0', '\0', '\0'};
-            size_t n      = 1u;
-
             if ((p != start) && !xml_text_add(s, start, (size_t)(p - start))) {
                 return CF_FALSE;
             }
             if (*p == '\r') {
                 xml_break(s);
-            } else if (!xml_reference(s, out, &n)) {
-                return CF_FALSE;
-            } else {
-                /* a character by its number or its name */
-            }
-            /* What a slice of the document cannot be is gathered from the start. */
-            if (((s->level[s->depth].is & (unsigned)XML_IS_BEGUN) == 0u) &&
-                (s->ntext == 0u) && !xml_space(out[0])) {
-                if (!cfi_cur_put(&s->c, &s->room, &s->ntext, out, n)) {
+                if (!xml_text_char(s, "\n", 1u)) {
                     return CF_FALSE;
                 }
-                s->text     = s->room.p;
-                s->gathered = CF_TRUE;
-                s->level[s->depth].is |= (unsigned)XML_IS_TEXT;
-            } else if (!xml_text_add(s, out, n)) {
+            } else if (!xml_references(s)) {
                 return CF_FALSE;
             } else {
-                /* added */
+                /* characters by their numbers or their names */
             }
             start = s->c.p;
         } else if (*p == ']') {
@@ -1055,10 +1156,13 @@ static cf_bool xml_attribute_value(xml_scan* s, const char** text, size_t* len) 
                 xml_break(s);
             } else if (*p != '&') {
                 cfi_cur_step(&s->c);
-            } else if (!xml_reference(s, out, &n)) {
-                return CF_FALSE;
             } else {
-                /* a character by its number or its name */
+                const char* const after = xml_ref(p, end, out, &n);
+
+                if (after == NULL) {
+                    return xml_ref_fail(s);
+                }
+                s->c.p = after;
             }
             if (!cfi_cur_put(&s->c, &s->room, &have, out, n)) {
                 return CF_FALSE;
