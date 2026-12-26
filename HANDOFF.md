@@ -122,8 +122,7 @@ computer, GCC / Clang: `table-wide` of YAML +105 / +141%, of TOML +42 / +37%, of
 proven slower. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
 `numbers-edge` with Clang 25 and not 18.
 
-AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. AVX-512 waits for an answer in issue 151 on whether
-Claude-Platform's processor has it. None of these gains, `96a59687` and later, is in
+AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. None of these gains, `96a59687` and later, is in
 `CHANGELOG.md`: they go under the version after 2.10.0 when `dev` has its heading.
 
 JSON's rows of whole numbers have a loop of their own (`js_members`), and JSON's hot functions
@@ -140,4 +139,9 @@ Next, in this order (the maintainer: against simdjson first, then what helped is
    beside pugixml.
 
 MSVC can be called from WSL (`cmd.exe`, `vcvars64.bat`): the single file and the tests of the
-scans pass with 19.44 and 19.52. AVX2 for MSVC, left in D-309, can be tried there now.
+scans pass with 19.44 and 19.52. AVX2 for MSVC, left in D-309, can be tried there now; the
+maintainer asks whether MSVC gains what GCC and Clang do, after the list above.
+
+Claude-Platform writes the scans for AVX-512, on top of `612b6a31`, and has asked that
+`lib/text/src/wide.c`, `vector_internal.h` and the tests of the scans be left alone until its
+branch is posted in issue 151; it is then taken into this one.
