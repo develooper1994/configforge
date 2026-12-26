@@ -8633,7 +8633,7 @@ CF_API size_t cf_text_utf8_valid(const char* p, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L249).
+Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L247).
 
 The length of the longest valid prefix of p[0..n).
 
@@ -8643,7 +8643,7 @@ CF_API size_t cf_text_utf8_encode(cf_u32 cp, char out[4]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L274).
+Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L272).
 
 Writes cp into out[0..3] and returns 1 to 4; the caller has refused
 surrogates and values above 0x10FFFF.
@@ -8788,7 +8788,7 @@ CF_API size_t cf_text_plain_ascii(const char* p, size_t n, char quote);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L30), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L71).
+Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L29), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L70).
 
 How many bytes from p a quoted string takes as they are: up to the first
 that is a control byte (below 0x20, or DEL), `quote` or a backslash, n when
@@ -8800,7 +8800,7 @@ CF_API size_t cfi_text_markup(const char* p, size_t n, char other);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L126).
+Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L124).
 
 How many bytes from p a scan of markup takes as they are: up to the first that is a
 control byte below 0x20, '&lt;', '&', `other`, or 0xEF, which begins the two characters
@@ -8812,7 +8812,7 @@ CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char**
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L195).
+Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L196).
 
 Past blanks, comments and line breaks, counting each break in t.
 On refusal, bad and pp point at the refused byte or the end of an

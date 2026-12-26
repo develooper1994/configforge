@@ -50,12 +50,12 @@ Done, each with tests:
   2.9.0's reader. bench/hard.json is still of 2.8.0: take it again with bench.yml's
   numbers before choosing the next document.
 
-- **Scans by vectors** (D-309): SSE2 where the compiler's target has it. strings-plain,
+- **Scans by vectors** (D-309): SSE2 or NEON where the compiler's target has it, MSVC too (not compiled here: CI). strings-plain,
   strings-utf8, keys-prefix and whitespace of JSON 1.8 to 3.1 times as fast, XML's two
   2.3 and 2.9 times. Open: `many-tiny` of JSON read 2% slower on a loaded machine, with 5%
   fewer instructions: measure it again on a quiet one. The MISRA record (cppcheck 2.19,
-  CI's) is to be taken again from CI's log for `vector_internal.h` and the three scans.
-  NEON has no backend yet.
+  CI's) is to be taken again from CI's log for `vector_internal.h` and the three scans. NEON's speed
+  is not measured.
 
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
