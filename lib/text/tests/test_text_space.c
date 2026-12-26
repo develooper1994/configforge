@@ -128,6 +128,39 @@ static void long_runs(void) {
     }
 }
 
+/* Lines with nothing in them behind a comment go by as those before it do. */
+static void runs_behind_comments(void) {
+    static const cf_text_syntax sy = {CF_BLANK_TOML, CF_NL_TOML,
+                                      CF_SYN_HASH | CF_SYN_TOML_COMMENT};
+    char                        doc[200];
+    size_t                      n;
+
+    for (n = 0; n < (sizeof doc - 8u); ++n) {
+        const char*   p   = doc;
+        const char*   bad = NULL;
+        cf_text_track tr;
+        size_t        i;
+        unsigned      lines = 2u;
+        size_t        start = 4u;
+
+        (void)memcpy(doc, "# c\n", 4);
+        for (i = 4u; i < (n + 4u); ++i) {
+            doc[i] = ((i % 7u) == 0u) ? '\n' : ((i % 3u) == 0u) ? '\t' : ' ';
+            if (doc[i] == '\n') {
+                ++lines;
+                start = i + 1u;
+            }
+        }
+        doc[i] = 'x';
+        cf_text_track_init(&tr, doc);
+        check(cf_text_skip(&sy, &tr, &p, doc + i + 1u, &bad) == CF_SKIP_OK &&
+                  p == doc + i,
+              "the run behind a comment ends at its first other byte");
+        check(tr.line == lines && tr.line_start == doc + start,
+              "the place after a run behind a comment");
+    }
+}
+
 /* The alphabets and maximum lengths of test_reader_corpus.c (A-7). */
 static void track_corpus(void) {
     static const struct {
@@ -419,6 +452,7 @@ int main(void) {
     blanks();
     track_breaks();
     long_runs();
+    runs_behind_comments();
     track_corpus();
     skips();
     failures();
