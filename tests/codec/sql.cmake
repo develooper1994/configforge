@@ -83,6 +83,18 @@ if(EXISTS ${WORK}/nul.sql)
   message(FATAL_ERROR "a refusal left a file")
 endif()
 
+# The later of two values is the member, in both shapes.
+file(WRITE ${WORK}/twice.json
+     "{\"a\": [{\"b\": 1, \"c\": 0, \"b\": \"x\"}, {\"b\": \"y\", \"c\": 1}]}")
+sq(0 - twice.json --to sql --shape nodes)
+if(NOT sq_out MATCHES "\\(3,'a\\[0\\]\\.c','int',0\\),\n\\(4,'a\\[0\\]\\.b','string','x'\\),\n\\(5,")
+  message(FATAL_ERROR "a value that was replaced is there\n${sq_out}")
+endif()
+sq(0 - twice.json --to sql)
+if(NOT sq_out MATCHES "\\(1,0,0,'x'\\),\n\\(2,1,1,'y'\\);")
+  message(FATAL_ERROR "a value that was replaced is there\n${sq_out}")
+endif()
+
 # The options and what they go with.
 sq(2 "--shape is records or nodes" ${doc} --to sql --shape x)
 sq(2 "--dialect is sqlite or postgres" ${doc} --to sql --shape nodes --dialect x)

@@ -535,6 +535,32 @@ static int sq_depth(const cv_tree* t) {
     return deep;
 }
 
+void sq_kept(cv_tree* t) {
+    cv_node* n = t->root;
+
+    while (n != NULL) {
+        cv_node* k;
+        cv_node* after;
+
+        for (k = n->first; k != NULL; k = after) {
+            after = k->next;
+            if (k->left_out) {
+                *((k->prev != NULL) ? &k->prev->next : &n->first) = k->next;
+                *((k->next != NULL) ? &k->next->prev : &n->last)  = k->prev;
+                --n->count;
+            }
+        }
+        if (n->first != NULL) {
+            n = n->first;
+            continue;
+        }
+        while (n != NULL && n->next == NULL) {
+            n = n->parent;
+        }
+        n = (n != NULL) ? n->next : NULL;
+    }
+}
+
 int sq_nodes(sq_out* o, const cv_tree* t, const char* table, cf_error* err) {
     const cv_node* n = t->root;
     sq_path        path;

@@ -52,6 +52,10 @@ void sq_rows_end(sq_out* o);
 /* Whether a table can be called so: 0, or 1 with `err` set. */
 int sq_table_ok(const char* p, size_t n, sq_dialect dialect, cf_error* err);
 
+/* `t` without the values that a later one of the same name replaced, which the two
+   below take for members. */
+void sq_kept(cv_tree* t);
+
 /* The script of `t`'s nodes in a table called `table`. 0; 1 with `err` set and nothing
    written for a document that SQL cannot hold; 2 when there is no memory. */
 int sq_nodes(sq_out* o, const cv_tree* t, const char* table, cf_error* err);

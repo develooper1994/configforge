@@ -5314,9 +5314,9 @@
 - cv_by_nodes 348-350
 - cv_sql_ready 354-383
 - cv_stem 387-407
-- cv_sql_write 410-465
-- cv_to_sql 467-526
-- codec_convert 528-617
+- cv_sql_write 410-466
+- cv_to_sql 468-527
+- codec_convert 529-618
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5611,10 +5611,11 @@
 - sq_node_value 466-489
 - sq_check 492-517
 - sq_depth 519-536
-- sq_nodes 538-586
+- sq_kept 538-562
+- sq_nodes 564-612
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-27
-- struct sq_records 61-67
+- struct sq_records 65-71
 `tools/codec/sql_records.c`
 - struct sr_member 25-44
 - struct sr_row 46-50

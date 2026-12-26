@@ -407,8 +407,8 @@ static const char* cv_stem(cf_arena* ar, const char* path) {
 }
 
 /* The script made of `t` and written where `a` says. The exit code. */
-static int cv_sql_write(const cv_args* a, const cv_tree* t, cf_arena* ar,
-                        const char* table, sq_dialect dialect, const char* method) {
+static int cv_sql_write(const cv_args* a, cv_tree* t, cf_arena* ar, const char* table,
+                        sq_dialect dialect, const char* method) {
     cf_error err   = CF_ERROR_INIT;
     FILE*    stage = NULL;
     sq_out   o;
@@ -428,6 +428,7 @@ static int cv_sql_write(const cv_args* a, const cv_tree* t, cf_arena* ar,
     if (sq_open(&o, stage, dialect)) {
         sq_records how = a->records;
 
+        sq_kept(t);
         how.table = table;
         rc        = cv_by_nodes(a) ? sq_nodes(&o, t, table, &err)
                                    : sq_tables(&o, t, &how, &err);

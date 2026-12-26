@@ -29,8 +29,9 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
         cf_blob_mem(&in, (const char*)data + 1, size - 1u, "sql");
         if (cv_read(ar, &in, c, &t, &err) != 0) {
             /* no document */
-        } else if (sb_related(&t, &why, &err) < 0 ||
-                   sb_check(&t, tables[(data[0] >> 2) & 3u], &why, &err) < 0) {
+        } else if (sq_kept(&t),
+                   sb_related(&t, &why, &err) < 0 ||
+                       sb_check(&t, tables[(data[0] >> 2) & 3u], &why, &err) < 0) {
             fprintf(stderr, "sql: %s\n", why);
             abort();
         }

@@ -20,7 +20,8 @@ static void run(const char* codec, const char* text, size_t n, const char* table
 
     cf_blob_mem(&in, text, n, codec);
     if (ar == NULL || cv_read(ar, &in, cf_codec_by_name(codec), &t, &err) != 0 ||
-        sb_check(&t, table, &why, &err) != 0 || sb_related(&t, &why, &err) != related) {
+        (sq_kept(&t), sb_check(&t, table, &why, &err)) != 0 ||
+        sb_related(&t, &why, &err) != related) {
         fprintf(stderr, "%s '%s': %s\n", codec, table,
                 (why != NULL) ? why : err.message);
         ++g_failed;
