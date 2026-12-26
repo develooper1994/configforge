@@ -451,3 +451,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-2 | A document as a script of SQL, by its nodes | 9a2e1721 | Q-sql.md |
 | Q-3 | A document as related tables | 2e5d759f | Q-sql.md |
 | Q-4 | A database, or a script of SQL, as a document | 88ed6c4c | Q-sql.md |
+| Q-5 | Both ways of SQL held together, and COPY | 05313408 | Q-sql.md |
