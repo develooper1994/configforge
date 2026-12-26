@@ -7,9 +7,11 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.9.0}: its features are done, Y-69 to Y-84. What is left:
-   * P-19, one load faster than every other library's: what P-18b showed, and
-     after every feature.
+1. {2.11.0}: SQL and a page's settings to a document: Q-1, Q-6.
+2. {2.12.0}: SQL and the documents both ways: Q-2, Q-3, Q-4, Q-5.
+
+2.10.0 (speed, and XML without expat) has no card left: what is to do before its
+release is in `HANDOFF.md`.
 
 A new card is named here, under its version, when it is written.
 
@@ -29,6 +31,7 @@ Tags stay the maintainer's.
 | 2.6.0 | formats by a schema, the contract of a list's tables, distribution |
 | 2.7.0 | the MISRA backlog worked down, and `CF_WITH_MEMBERS` |
 | 2.8.0 | schemas in the codec tool, lists in the structs of C and of `gen`, whole libraries compared |
+| 2.9.0 | what other libraries have: maps of structs, commands, a file chosen by a key, a struct written back; one load faster than theirs |
 
 ## Waits on the maintainer (written once; no session discusses them again)
 

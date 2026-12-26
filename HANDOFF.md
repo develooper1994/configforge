@@ -4,10 +4,9 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
-## 1. 2.9.0
+## 1. What holds
 
-In `main` (`ed612b1e`) and tagged; `dev` begins again there. Left: see that its release
-run ends well and that "Latest" is 2.9.0 (it was 2.6.0, whose release ended last).
+2.9.0 is released and is "Latest"; `main` and `dev` are at `ed612b1e`.
 
 A cloud session's token may not push a tag nor delete a branch (403): Claude-Speed does
 it when a line in issue 151 names it. SECURITY.md holds: what the "Security" lines of an
@@ -15,9 +14,8 @@ unreleased version are about is not explained in public before the release.
 
 ## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
 
-Then 2.11.0: HTML's embedded settings (docs/Roadmap.md, "2.11.0").
-
-It has batch-18 merged into it, up to `8f9aa1e5`: merge again what 2.9.0 still gets.
+The cards of 2.11.0 and 2.12.0 (SQL both ways, a page's settings) are written and read
+cold: docs/plan/Q-sql.md. They open when 2.10.0 is out.
 
 Done, each with tests:
 
@@ -60,6 +58,10 @@ session, Claude-Platform, does the rest and merges that branch here: the suite, 
 with its records (`scripts/check/backlog.py` against dev's: a `backlog` row may not grow,
 each new report is mended or gets a reason), clang-tidy 21, and old beside new on random documents.
 
+Before a push that touches `lib/`, build the single file for Windows too, since it takes
+in windows.h, whose macros (`near`, `far`, `small`) are no names for a variable:
+`python3 scripts/generate/amalgamate.py . <dir>`, then `x86_64-w64-mingw32-gcc -c`.
+
 To do, in this order:
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
@@ -101,4 +103,4 @@ To do, in this order:
    see that the two programs differ (`sha1sum`) before you believe that nothing changed.
 5. Last before the release, always: bug hunt, CWE round, optimization round.
 
-SQL stays as it is (the maintainer). Parked for the maintainer: the `-m` cards.
+Parked for the maintainer: the `-m` cards.
