@@ -130,11 +130,21 @@ are aligned: both in D-307. Aligning the hot functions of the other readers is n
 
 Next, in this order (the maintainer: against simdjson first, then what helped is shared):
 
-1. JSON with Clang: `numbers-edge`, 12% behind simdjson and 15% behind yyjson, and `mixed`, 5%
-   behind simdjson; `whitespace` of JSON, at half of simdjson's speed.
+1. JSON with Clang: `numbers-edge` and `mixed`, each 5% behind simdjson, what was tried is in
+   D-307; `whitespace` of JSON, at half of simdjson's speed.
 2. What helped, in TOML, YAML and XML too; the aligned functions as well.
-3. The binary formats: CBOR, MessagePack, BSON, UBJSON, Smile, Ion and the others. Their
-   counters have not been looked at yet.
+3. The binary formats, begun: **the code is on `work/speed-binary`**, one commit on top of
+   this branch, not here because the whole suite has not run on it. A value's place
+   ("<name>, byte <n>") is counted on from the last (`cfi_place`, `window_internal.h`),
+   a name of up to 16 bytes is checked as ASCII in one look, and CBOR reads a head of one
+   byte in place. Cycles, GCC / Clang: `cbor-mixed` -41 / -34%, `cbor-array-huge` -45 / -43%,
+   the records of MessagePack, BSON, Ion, UBJSON, Smile and Avro -10 to -18%. Old and new
+   gave the same events, places and errors for 200 000 damaged documents of eight formats,
+   under the sanitizers. To do: break the helper and see which tests notice (a test for
+   places across 9/10, 99/100, 999/1000 and one for a bad byte at each end of a short name
+   are most likely missing); the decision's text; the suite; then onto this branch, and the
+   other branch is deleted. After it: CBOR's `table-wide` and `numbers-int`, where the place
+   still guesses wrong, and the readers of the others one by one.
 4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
    beside pugixml.
 
