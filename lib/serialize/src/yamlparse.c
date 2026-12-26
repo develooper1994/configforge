@@ -368,9 +368,21 @@ static cf_bool yp_comment(yp* y) {
    yp_comment. */
 static cf_bool yp_skip(yp* y) {
     while (y->p < y->end) {
-        size_t      n = cf_text_break(CF_NL_ANY, y->p, y->end);
+        size_t      n;
         const char* next;
 
+        /* Where two bytes in a row are white space, more are likely. */
+        if (((y->end - y->p) >= 2) && ((unsigned char)y->p[0] <= 0x20u) &&
+            ((unsigned char)y->p[1] <= 0x20u)) {
+            y->p = cfi_text_blank_run(&y->tr, y->p, y->end);
+            if (y->p >= y->end) {
+                if (cfi_streamed(y->w)) {
+                    yp_more(y);
+                }
+                continue;
+            }
+        }
+        n = cf_text_break(CF_NL_ANY, y->p, y->end);
         if (n != 0u) {
             y->p += n;
             yp_line(y);

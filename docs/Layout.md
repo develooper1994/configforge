@@ -38,7 +38,7 @@ hand.
 | space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | keep (one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions) |
 | space | `yamlparse.c` | `yp_blanks` | 3 | `cf_text_blanks` | shared |
 | space | `yamlparse.c` | `yp_comment` | 29 | `cf_text_comment` | keep (a word at a time: the library's per-byte search costs far more) |
-| space | `yamlparse.c` | `yp_skip` | 25 | `cf_text_skip` | keep (YAML's comment rule (a '#' after white space)) |
+| space | `yamlparse.c` | `yp_skip` | 37 | `cf_text_skip` | keep (YAML's comment rule (a '#' after white space)) |
 | space | `yamlparse.c` | `yp_line_rest` | 12 | `cf_text_eol` | keep (YAML's rule: nothing but a comment may follow) |
 | space | `properties.c` | `prop_eol` | 3 | `cf_text_eol` | shared |
 | space | `properties.c` | `prop_next_line` | 4 | `cf_text_break` | shared |
@@ -51,6 +51,6 @@ hand.
 | utf8 | 5 | 53 | 0 |
 | escape | 2 | 67 | 0 |
 | number | 6 | 316 | 0 |
-| space | 11 | 124 | 0 |
+| space | 11 | 136 | 0 |
 | line | 3 | 20 | 0 |
 <!-- helpers:end -->

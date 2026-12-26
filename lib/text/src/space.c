@@ -317,6 +317,11 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                 *pp = p;
                 return result;
             }
+#if CF_WORD_LITTLE || defined(VECTOR_BYTES)
+            if (sy->rule != CF_NL_NONE) {
+                p = space_words(t, p, end); /* its break, and the lines behind it */
+            }
+#endif
             continue;
         }
         break;
