@@ -828,8 +828,8 @@ static cf_bool edit_mark(const edit_part* p) {
         const size_t               n  = strlen(it->key);
         const size_t               root =
             ((it->op == CF_WRITE_SET) && (it->value.type == CF_TYPE_INT))
-                              ? cfi_defset_length(ds, it->key, n)
-                              : 0u;
+                ? cfi_defset_length(ds, it->key, n)
+                : 0u;
 
         if ((root != 0u) && !edit_inside(p, it->key, root) &&
             !edit_list_of(p, i, root)) {

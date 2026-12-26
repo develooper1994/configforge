@@ -405,9 +405,11 @@ static void test_changes_again(void) {
     check(cf_edit_commit(e, NULL, &err), err.message);
     cf_config_free(c);
     check(strstr(slurp(), "\"b\"") == NULL && strstr(slurp(), "old") == NULL &&
-              strstr(slurp(), "\"a\": 1") != NULL && strstr(slurp(), "\"c\": 3") != NULL,
+              strstr(slurp(), "\"a\": 1") != NULL &&
+              strstr(slurp(), "\"c\": 3") != NULL,
           slurp());
-    at = strstr(slurp(), "\"x\": 10"); /* what the program does not know, at its place */
+    /* what the program does not know, at its place */
+    at = strstr(slurp(), "\"x\": 10");
     check(at != NULL && strstr(at, "\"n\": 2") != NULL &&
               strstr(at, "\"x\": 20") != NULL,
           slurp());
