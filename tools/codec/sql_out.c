@@ -372,10 +372,17 @@ static const cv_node* sq_next(const cv_node* n, sq_path* path, size_t* lens,
 }
 
 #if CF_WITH_REAL
+cf_bool sq_nan(double r) {
+    const double most = DBL_MAX;
+
+    if (r <= most) {
+        return CF_FALSE;
+    }
+    return (r > most) ? CF_FALSE : CF_TRUE;
+}
+
 static cf_bool sq_is_nan(const cf_value* v) {
-    /* No order holds for a NaN. */
-    return (v->type == CF_TYPE_REAL && !(v->u.r <= 0.0) && !(v->u.r >= 0.0)) ? CF_TRUE
-                                                                             : CF_FALSE;
+    return (v->type == CF_TYPE_REAL) ? sq_nan(v->u.r) : CF_FALSE;
 }
 #else
 static cf_bool sq_is_nan(const cf_value* v) {

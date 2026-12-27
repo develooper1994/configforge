@@ -7,7 +7,6 @@
  * answer as it does without this file. C89.
  */
 
-#include "configforge/cf_text.h"
 #include "configforge/cf_port.h"
 
 #include "vector_internal.h"
@@ -16,6 +15,7 @@
 
 #ifdef VECTOR_WIDE
 
+#include <emmintrin.h>
 #include <immintrin.h>
 
 /* The instructions are for these functions alone: the rest of the library runs on every

@@ -42,6 +42,8 @@ void sq_text(sq_out* o, const char* p, size_t n);
 #if CF_WITH_REAL
 /* A number, which is no NaN, so that it is read as that number and no other. */
 void sq_real(sq_out* o, double r);
+/* No order holds for a NaN. */
+cf_bool sq_nan(double r);
 #endif
 /* The start of a script, with its two tables of its own, and its end. */
 void sq_begin(sq_out* o);

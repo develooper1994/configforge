@@ -3364,15 +3364,15 @@
 - tsv_decode 496-498
 - csv_decode_stream 502-520
 `lib/serialize/src/csv_emit.c`
-- csv_form 28-56
-- csv_put_text 58-87
-- csv_enc_table 89-104
-- csv_enc_array 106-119
-- csv_enc_scalar 121-157
-- csv_enc_end 159-175
-- csv_begin 177-193
-- cfi_csv_encoder 195-197
-- cfi_tsv_encoder 199-201
+- csv_form 29-57
+- csv_put_text 59-88
+- csv_enc_table 90-105
+- csv_enc_array 107-120
+- csv_enc_scalar 122-158
+- csv_enc_end 160-176
+- csv_begin 178-194
+- cfi_csv_encoder 196-198
+- cfi_tsv_encoder 200-202
 `lib/serialize/src/csv_internal.h`
 - enum csv_at 19-27
 - struct csv_enc 29-36
@@ -3692,43 +3692,43 @@
 - ho_next 652-691
 - ho_decode 693-719
 `lib/serialize/src/html.c`
-- struct html_str 27-30
-- enum html_kind 32-41
-- struct html_scan 43-58
-- struct html_attrs 61-68
-- html_line 75-87
-- html_fail_at 89-94
-- html_fail 96-99
-- html_no_room 101-104
-- html_blank 110-114
-- html_letter 116-120
-- html_is 123-135
-- html_named 138-144
-- html_find_end 147-162
-- html_number 170-193
-- html_ref 197-229
-- html_text 232-269
-- html_add 272-304
-- html_wanted 312-334
-- html_value 337-360
-- html_attributes 363-405
-- html_raw_end 409-423
-- html_script_end 427-460
-- html_utf8 463-472
-- html_charset 475-502
-- html_meta 504-524
-- html_script 527-558
-- html_element 561-603
-- html_comment 606-638
-- html_page 641-675
-- html_twice 681-684
-- html_slot 687-700
-- html_keys 703-748
-- html_member_ok 752-770
-- html_refused 776-778
-- html_json 780-789
-- html_give 791-833
-- html_decode 835-851
+- struct html_str 30-33
+- enum html_kind 35-44
+- struct html_scan 46-61
+- struct html_attrs 64-71
+- html_line 78-90
+- html_fail_at 92-97
+- html_fail 99-102
+- html_no_room 104-107
+- html_blank 113-117
+- html_letter 119-123
+- html_is 126-138
+- html_named 141-147
+- html_find_end 150-165
+- html_number 173-196
+- html_ref 200-232
+- html_text 235-272
+- html_add 275-307
+- html_wanted 315-337
+- html_value 340-363
+- html_attributes 366-408
+- html_raw_end 412-426
+- html_script_end 430-463
+- html_utf8 466-475
+- html_charset 478-505
+- html_meta 507-527
+- html_script 530-561
+- html_element 564-606
+- html_comment 609-641
+- html_page 644-678
+- html_twice 684-687
+- html_slot 690-703
+- html_keys 706-751
+- html_member_ok 755-773
+- html_refused 779-781
+- html_json 783-792
+- html_give 794-836
+- html_decode 838-854
 `lib/serialize/src/html_internal.h`
 - typedef cfi_json_member_ok 18
 `lib/serialize/src/ini.c`
@@ -5614,21 +5614,22 @@
 - struct sq_path 313-317
 - sq_enter 320-347
 - sq_next 351-372
-- sq_is_nan 375-379
-- sq_is_nan 381-384
-- sq_type 387-404
-- sq_probe 408-419
-- sq_near_middle 424-466
-- sq_exact 470-502
-- sq_real 507-527
-- sq_node_value 532-557
-- sq_check 560-585
-- sq_depth 587-604
-- sq_kept 606-630
-- sq_nodes 632-683
+- sq_nan 375-382
+- sq_is_nan 384-386
+- sq_is_nan 388-391
+- sq_type 394-411
+- sq_probe 415-426
+- sq_near_middle 431-473
+- sq_exact 477-509
+- sq_real 514-534
+- sq_node_value 539-564
+- sq_check 567-592
+- sq_depth 594-611
+- sq_kept 613-637
+- sq_nodes 639-690
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-29
-- struct sq_records 74-80
+- struct sq_records 76-82
 `tools/codec/sql_records.c`
 - struct sr_member 26-45
 - struct sr_row 47-51
@@ -6848,53 +6849,53 @@
 - bind_sort 1421-1442
 - q_bind 1444-1509
 `tools/query/whole.c`
-- enum w_type 17-24
-- enum w_gap 26-34
-- struct w_place 37-41
-- struct w_plan 44-60
-- struct w_ctx 62-70
-- w_full 72-79
-- w_failed 81-89
-- w_utf8 92-94
-- w_path 97-120
-- w_value 128-157
-- w_real 161-171
-- w_typed 175-211
-- w_type_of 213-231
-- w_add 238-243
-- w_reach 247-265
-- w_bad_cell 267-272
-- w_order_of 274-288
-- w_places 290-292
-- w_remember 296-333
-- w_list_of 336-369
-- w_row 372-428
-- w_select 431-439
-- w_without 442-462
-- w_table 464-537
-- w_tables 540-569
-- w_name 576-584
-- w_booleans 587-617
-- w_flat 619-641
-- w_named 644-665
-- w_find 667-678
-- w_col_named 680-690
-- w_nest 692-730
-- w_corrupt 739-742
-- w_recorded 745-772
-- w_word 775-779
-- w_about 782-829
-- w_part 832-862
-- w_whole 865-900
-- w_step 902-909
-- w_undo 914-977
-- struct w_open_node 980-983
-- struct w_walk 985-991
-- w_below 995-1022
-- w_node 1025-1052
-- w_node_row 1054-1125
-- w_nodes 1127-1175
-- w_tree 1181-1244
+- enum w_type 18-25
+- enum w_gap 27-35
+- struct w_place 38-42
+- struct w_plan 45-61
+- struct w_ctx 63-71
+- w_full 73-80
+- w_failed 82-90
+- w_utf8 93-95
+- w_path 98-121
+- w_value 129-158
+- w_real 162-172
+- w_typed 176-212
+- w_type_of 214-232
+- w_add 239-244
+- w_reach 248-266
+- w_bad_cell 268-273
+- w_order_of 275-289
+- w_places 291-293
+- w_remember 297-334
+- w_list_of 337-370
+- w_row 373-429
+- w_select 432-440
+- w_without 443-463
+- w_table 465-538
+- w_tables 541-570
+- w_name 577-585
+- w_booleans 588-618
+- w_flat 620-642
+- w_named 645-666
+- w_find 668-679
+- w_col_named 681-691
+- w_nest 693-731
+- w_corrupt 740-743
+- w_recorded 746-773
+- w_word 776-780
+- w_about 783-830
+- w_part 833-863
+- w_whole 866-901
+- w_step 903-910
+- w_undo 915-978
+- struct w_open_node 981-984
+- struct w_walk 986-992
+- w_below 996-1023
+- w_node 1026-1053
+- w_node_row 1055-1126
+- w_nodes 1128-1176
+- w_tree 1182-1245
 `tools/query/whole.h`
 - struct w_col 20-24
 - struct w_link 27-31
