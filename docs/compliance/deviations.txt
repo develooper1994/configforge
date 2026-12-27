@@ -433,7 +433,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/avro.c | 117 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/bencode.c | 30 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/binscan.c | 20 | deviation | docs/Compliance.md, 'One exit per function': return as soon as the answer is known, an error or the common case of a scan, is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/blob.c | 26 | deviation | docs/Compliance.md, 'One exit per function': return as soon as the answer is known, an error or the common case of a scan, is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/blob.c | 27 | deviation | docs/Compliance.md, 'One exit per function': return as soon as the answer is known, an error or the common case of a scan, is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/bplist.c | 47 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/bson.c | 41 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/capnp.c | 120 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)

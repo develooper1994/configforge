@@ -405,15 +405,17 @@ CF_INLINE char json_letter(char c) {
     return '-';
 }
 
-/* The bytes of one character, six at most: to[1] is written even where it is one. */
+/* The bytes of one character, six at most, and no byte after them: it may be the next
+   that is read, where the text lies in the sink's own buffer. */
 CF_INLINE size_t json_byte(char* to, char c) {
     static const char hex[]  = "0123456789abcdef";
     const char        letter = json_letter(c);
 
     to[0] = c;
-    if (letter != '-') {
-        to[0] = '\\';
+    if (letter == '-') {
+        return 1u;
     }
+    to[0] = '\\';
     to[1] = letter;
     if (letter == 'u') {
         to[2] = '0';
@@ -422,7 +424,7 @@ CF_INLINE size_t json_byte(char* to, char c) {
         to[5] = hex[(unsigned char)c & 0x0fu];
         return 6u;
     }
-    return (letter == '-') ? 1u : 2u;
+    return 2u;
 }
 
 /* Behind an escape so many bytes are written one by one before the next scan: where

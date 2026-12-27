@@ -3099,15 +3099,15 @@
 - cf_sink_terminate 380-384
 - cf_sink_overflowed 386-388
 - json_letter 393-406
-- json_byte 409-426
-- cfi_json_string_at 432-456
-- cf_sink_json_string 458-484
-- cf_sink_json_value 486-509
-- literal_digits 514-535
-- literal_pass 538-575
-- cfi_sink_literal 577-580
-- cfi_sink_text_refs 583-596
-- cf_loc_text 606-635
+- json_byte 410-428
+- cfi_json_string_at 434-458
+- cf_sink_json_string 460-486
+- cf_sink_json_value 488-511
+- literal_digits 516-537
+- literal_pass 540-577
+- cfi_sink_literal 579-582
+- cfi_sink_text_refs 585-598
+- cf_loc_text 608-637
 `lib/serialize/src/bplist.c`
 - struct bp_level 43-48
 - struct bp_scan 50-62
@@ -6916,35 +6916,35 @@
 - w_order_of 276-290
 - w_places 292-294
 - w_remember 298-335
-- w_list_of 338-371
-- w_row 374-430
-- w_select_linked 435-457
-- w_select 460-468
-- w_without 471-491
-- w_table 493-566
-- w_tables 569-598
-- w_name 605-613
-- w_booleans 616-646
-- w_flat 648-670
-- w_named 673-694
-- w_find 696-707
-- w_col_named 709-719
-- w_nest 721-760
-- w_corrupt 769-772
-- w_recorded 775-802
-- w_word 805-809
-- w_about 812-859
-- w_part 862-892
-- w_whole 895-930
-- w_step 932-939
-- w_undo 944-1007
-- struct w_open_node 1010-1013
-- struct w_walk 1015-1021
-- w_below 1025-1052
-- w_node 1055-1082
-- w_node_row 1084-1155
-- w_nodes 1157-1209
-- w_tree 1215-1278
+- w_list_of 338-373
+- w_row 376-432
+- w_select_linked 438-455
+- w_select 458-466
+- w_without 469-489
+- w_table 491-564
+- w_tables 567-596
+- w_name 603-611
+- w_booleans 614-644
+- w_flat 646-668
+- w_named 671-692
+- w_find 694-705
+- w_col_named 707-717
+- w_nest 719-758
+- w_corrupt 767-770
+- w_recorded 773-800
+- w_word 803-807
+- w_about 810-857
+- w_part 860-890
+- w_whole 893-928
+- w_step 930-937
+- w_undo 942-1005
+- struct w_open_node 1008-1011
+- struct w_walk 1013-1019
+- w_below 1023-1050
+- w_node 1053-1080
+- w_node_row 1082-1153
+- w_nodes 1155-1207
+- w_tree 1213-1276
 `tools/query/whole.h`
 - struct w_col 20-24
 - struct w_link 27-31

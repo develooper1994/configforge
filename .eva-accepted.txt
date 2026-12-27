@@ -147,23 +147,29 @@ lib/numeric/src/numeric.c gen_digits_product shift
 # of text[20], and copied to the 24 of cf_digits, are 17 at most. EVA joins the
 # rounds of a loop and loses the number of digits. The unit tests run numbers of
 # 1 to 17 digits, and the longest, through it under the sanitizers.
-lib/numeric/src/numeric.c gen_digits_whole signed_overflow
 lib/numeric/src/numeric.c gen_digits_whole index_bound
-lib/numeric/src/numeric.c gen_digits_whole precondition_of_memcpy
 
-# The digits d[0..n-1] of cf_digits are written before n is raised (the
-# digit loop, the carry loop, cf_f64_to_text's reads stay below g.n), but
-# EVA does not tie n to the written prefix of d: the same abstraction as
-# cf_big's limbs above. The reads of the carry loop and
-# of cf_f64_to_text are reported as possibly uninitialized.
-lib/numeric/src/numeric.c gen_digits_exact initialization
-lib/numeric/src/numeric.c cf_f64_to_text initialization
+# The decimal exponent k of cf_digits is e2 times log10 of 2, put right by a step or
+# two of a loop: -324..309, and n is 1 to 17. EVA has no range for e2 (above), so in
+# f64_layout k - 1 and -exp10 are reported as possibly overflowing, and the places
+# `at` that are counted from k and n as possibly past the text. For an exponent of
+# -4 to 15 `at` is 22 at most and a copy of 17 behind it ends within the 48 that
+# F64_TEXT_ROOM gives; for any other it is 23 and the exponent's three digits. The
+# round-trip oracle of lib/numeric/tests runs every exponent under the sanitizers.
+lib/numeric/src/numeric.c f64_layout signed_overflow
+lib/numeric/src/numeric.c f64_layout mem_access
 
-# The decimal exponent k of cf_gen_digits is e2 times log10 of 2, put right by a
-# step or two of its first loop: -324..309. EVA has no range for e2 (above) and
-# widens the loop's counter, so ++k, --k and, in cf_f64_to_text, k - 1 and -exp10
-# are reported as possibly overflowing.
-lib/numeric/src/numeric.c cf_f64_to_text signed_overflow
+# cf_u64_to_text fills its text from the end: `at` starts at u64_digits(v), which is
+# below cap there, and goes down once a digit. EVA does not tie the count of digits
+# to the value that is divided, so it takes `at` as possibly below zero. The unit
+# tests write every length of a number, and the powers of ten beside each.
+lib/port/src/port.c cf_u64_to_text mem_access
+
+# fmt_control and fmt_put_shown read a character of a text inside its length (`left`
+# guards the second byte). The texts of the harness are ones the library wrote, whose
+# written part EVA does not tie to the length it returned.
+lib/port/src/port.c fmt_control initialization
+lib/port/src/port.c fmt_put_shown initialization
 
 # cf_puts_n copies min(n, room) bytes to buf + len, where room is what is left
 # of `cap` before the terminator, and reads them from a string the caller gave

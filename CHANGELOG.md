@@ -33,6 +33,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `configforge query --document --nest`: a cell that names a row, and is the key that other rows name, is kept as it is; with a collation those rows were refused
 - `configforge codec get`, `set` and `unset` take a path as `query` prints it (`services[1].port`); `set` made a key called `services[1]`
 - `configforge query` lost rows of a table that TOML or INI opens in several places (`[s.a]`, `[t]`, `[s.b]`); they are one table's now
 

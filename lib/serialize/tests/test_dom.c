@@ -1112,6 +1112,9 @@ static void test_binary_room(void) {
     cf_dom*     d;
     size_t      f;
 
+    if (cf_codec_by_name("json") == NULL) {
+        return;
+    }
     cf_blob_mem(&in, text, sizeof text - 1u, "t");
     d = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
     check(d != NULL, "every size of a number");
