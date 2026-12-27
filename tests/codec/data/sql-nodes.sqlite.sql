@@ -1,4 +1,6 @@
 BEGIN;
+CREATE TEMP TABLE "_configforge_made" ("n" INTEGER NOT NULL);
+INSERT INTO temp."_configforge_made" SELECT count(*) FROM main.sqlite_master WHERE type = 'table';
 CREATE TABLE "_configforge" ("version" INTEGER NOT NULL, "name" TEXT NOT NULL, "shape" TEXT NOT NULL, "parent" TEXT, "path" TEXT NOT NULL, "key" TEXT);
 CREATE TABLE "_configforge_columns" ("table" TEXT NOT NULL, "column" TEXT NOT NULL, "path" TEXT NOT NULL, "type" TEXT NOT NULL, "made" INTEGER NOT NULL, "null" TEXT);
 INSERT INTO "_configforge" VALUES
@@ -20,4 +22,6 @@ lines {r}','{rr}',char(13))),
 (11,'no','array',NULL),
 (12,'big','real','18446744073709551615'),
 (13,'"\"--\""','string','''); DROP TABLE t; --');
+INSERT OR ROLLBACK INTO temp."_configforge_made" SELECT CASE WHEN (SELECT count(*) FROM main.sqlite_master WHERE type = 'table') = "n" + 3 THEN 0 END FROM temp."_configforge_made";
+DROP TABLE temp."_configforge_made";
 COMMIT;

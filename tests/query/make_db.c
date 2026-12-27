@@ -69,6 +69,52 @@ static int members(const char* count, const char* yaml) {
     return (fclose(f) == 0) ? 0 : 1;
 }
 
+/* The script on a database that is there, as the program sqlite3 runs one: a statement
+   that fails is said, and the next one is run. */
+static int script_on(const char* sql_file, const char* db_file) {
+    static char sql[1 << 16];
+    FILE*       f  = fopen(sql_file, "rb");
+    sqlite3*    db = NULL;
+    char*       at = sql;
+    size_t      n  = (f != NULL) ? fread(sql, 1, sizeof sql - 1u, f) : 0u;
+    int         rc = 0;
+
+    if (f != NULL) {
+        (void)fclose(f);
+    }
+    if (n == 0u || n == sizeof sql - 1u ||
+        sqlite3_open_v2(db_file, &db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK) {
+        fprintf(stderr, "make_db: cannot run %s on %s\n", sql_file, db_file);
+        (void)sqlite3_close(db);
+        return 2;
+    }
+    while (*at != '\0') {
+        char* end = strchr(at, ';');
+        char  was = '\0';
+
+        /* up to the ';' that ends it, which is not one in a text */
+        for (; end != NULL; end = strchr(end + 1, ';')) {
+            was    = end[1];
+            end[1] = '\0';
+            if (sqlite3_complete(at)) {
+                break;
+            }
+            end[1] = was;
+        }
+        if (sqlite3_exec(db, at, NULL, NULL, NULL) != SQLITE_OK) {
+            fprintf(stderr, "make_db: %s\n", sqlite3_errmsg(db));
+            rc = 1;
+        }
+        if (end == NULL) {
+            break;
+        }
+        end[1] = was;
+        at     = end + 1;
+    }
+    (void)sqlite3_close(db);
+    return rc;
+}
+
 int main(int argc, char** argv) {
     if (argc == 2 && strcmp(argv[1], "--sqlite-version") == 0) {
         puts(sqlite3_libversion());
@@ -77,9 +123,12 @@ int main(int argc, char** argv) {
     if (argc == 4 && strcmp(argv[1], "--members") == 0) {
         return members(argv[2], argv[3]);
     }
+    if (argc == 4 && strcmp(argv[1], "--on") == 0) {
+        return script_on(argv[2], argv[3]);
+    }
     if (argc == 3) {
         return database(argv[1], argv[2]);
     }
-    fprintf(stderr, "make_db: <sql-file> <db> | --members <n> <yaml>\n");
+    fprintf(stderr, "make_db: [--on] <sql-file> <db> | --members <n> <yaml>\n");
     return 2;
 }

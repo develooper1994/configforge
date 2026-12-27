@@ -11,6 +11,7 @@
 #include "cf_test.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if CF_WITH_CSV && CF_WITH_DOM && CF_WITH_JSON && CF_WITH_EMIT
@@ -242,7 +243,60 @@ static void test_write(void) {
     from_json("csv", many, want, NULL, "forty columns, and the same from the last");
 }
 
+static size_t held; /* of the blocks that are out */
+
+static void* held_alloc(void* ctx, size_t size) {
+    size_t* p = (size_t*)malloc(size + 2u * sizeof(double));
+
+    (void)ctx;
+    if (p == NULL) {
+        return NULL;
+    }
+    *p = size;
+    held += size;
+    return (char*)p + 2u * sizeof(double);
+}
+
+static void held_free(void* ctx, void* q) {
+    (void)ctx;
+    if (q != NULL) {
+        size_t* p = (size_t*)(void*)((char*)q - 2u * sizeof(double));
+
+        held -= *p;
+        free(p);
+    }
+}
+
+/* What a tree takes does not grow with the times it is written. */
+static void test_again(void) {
+    static const char text[] = "{\"rows\":[{\"a\":\"1\",\"b\":\"2\"}]}";
+    char              got[64];
+    cf_allocator      a;
+    cf_error          err = CF_ERROR_INIT;
+    cf_blob           in;
+    cf_dom*           d;
+    size_t            was, i;
+
+    (void)memset(&a, 0, sizeof a);
+    a.alloc   = held_alloc;
+    a.release = held_free;
+    cf_blob_mem(&in, text, sizeof text - 1u, "t");
+    d = cf_dom_read(cf_codec_by_name("json"), &in, &a, &err);
+    check(d != NULL, "a tree of an allocator's");
+    was = held;
+    for (i = 0; d != NULL && i < 1000u; ++i) {
+        cf_sink out;
+
+        cf_sink_init(&out, got, sizeof got);
+        check(cf_dom_write(d, cf_codec_by_name("csv"), &out, &err), "written again");
+    }
+    check(held == was, "a thousand times, and the tree is as large as it was");
+    cf_dom_free(d);
+    check(held == 0u, "and nothing is left");
+}
+
 int main(void) {
+    test_again();
     test_read();
     test_refused();
     test_blocks();
