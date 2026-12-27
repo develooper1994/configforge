@@ -49,7 +49,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
 * **needs**: nothing
 * **size**: large
-* **version**: 2.12.0
+* **version**: 2.14.0
 * **status**: open
 * **decided**:
   * The list, of 2026-12-27, one reading of 1 MiB counted by callgrind (GCC; `--mode count`, which reads once: the `speed` mode chooses its rounds by the clock, so its counts do not compare). Instructions of ours for one of the rival's, where it does less: JSON `many-tiny` 1.8 (simdjson) and 1.3 (yyjson), `whitespace` 1.8 (simdjson), `strings-escape` 1.7 (simdjson) and 1.35 (yyjson), `mixed` 1.3 and `array-huge` 1.2 (yyjson); XML `nest-deep` 1.8, `mixed` 1.3 and `strings-escape` 1.1 (pugixml); JSON `numbers-edge` 1.13 and `records` 1.07. simdjson is its `ondemand` reader; by its `dom` one `many-tiny` is 1.46. Not behind, against what stood here: YAML `aliases` is an attack that we expand to its bound and refuse, and the others do not expand; tomlc17 refuses `nest-deep`.
@@ -80,7 +80,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **why**: the maintainer's, 2026-12-26: many cores, and vectors on each, planned if it will help, and parked for now.
 * **needs**: P-20
 * **size**: large
-* **version**: 2.12.0
+* **version**: 2.14.0
 * **status**: parked: when asked
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** P-20 is done, and somebody has files of 64 MiB or more: below that one core is done before the threads are up.
