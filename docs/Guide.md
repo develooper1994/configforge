@@ -2058,7 +2058,7 @@ binding and `gen build --extensions` use.
   there is one, unless a `?` is behind it. All the `*` of a source take at most
   4,096 files. `$import` takes none.
 * **What it may reach.** The file's own directory and below (`root` moves it), a
-  depth of 16 (`max_depth`; 0 is unlimited), and never itself: a cycle is refused
+  depth of 16 (`max_depth`; 0 is the most there is, 256, for which a thread needs about 1 MiB of stack), and never itself: a cycle is refused
   whatever the depth. An absolute path or a `..` that leaves `root` is refused.
   In a drop-in directory read with `CF_TRUSTED_DIR` the included file and the
   directories on the way to it are held to its rules.
