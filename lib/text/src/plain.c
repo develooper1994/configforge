@@ -117,11 +117,16 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
         }
         i += WORD_BYTES;
     }
+#if CF_WORD_LITTLE
+    /* A zero is no plain byte, so the first past the end stops it. */
+    return i + word_first(~plain_bytes(word_short(&p[i], n - i), quotes) & WORD_TOP);
+#else
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && (p[i] != quote) &&
            (p[i] != '\\') && (p[i] != '\x7F')) {
         ++i;
     }
     return i;
+#endif
 }
 
 #ifdef VECTOR_BYTES
@@ -191,11 +196,19 @@ size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
         }
         i += WORD_BYTES;
     }
+#if CF_WORD_LITTLE
+    {
+        const cf_u64 w = word_short(&p[i], n - i);
+
+        return i + word_first(~(plain_bytes(w, quotes) & ~w) & WORD_TOP);
+    }
+#else
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && ((unsigned char)p[i] < 0x7Fu) &&
            (p[i] != quote) && (p[i] != '\\')) {
         ++i;
     }
     return i;
+#endif
 }
 
 #ifdef VECTOR_BYTES

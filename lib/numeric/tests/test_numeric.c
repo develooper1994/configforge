@@ -954,6 +954,75 @@ static void test_f64_one_step(void) {
 
 /* ---------------------------------------------------------------- */
 
+static size_t digits_in(const char* s) {
+    size_t n     = 0;
+    size_t zeros = 0;
+
+    for (; *s != '\0' && *s != 'e'; ++s) {
+        if (*s >= '0' && *s <= '9' && (n != 0 || *s != '0')) {
+            ++n;
+            zeros = (*s == '0') ? zeros + 1 : 0;
+        }
+    }
+    return n - zeros;
+}
+
+/* The gap below a power of two is half the one above: its text reads back, and is no
+   longer than the shortest that the C library's rounding gives. */
+static void test_powers_of_two(void) {
+    int      e;
+    unsigned back = 0;
+    unsigned more = 0;
+
+    for (e = -1074; e < 1024; ++e) {
+        const double v = ldexp(1.0, e);
+        char         ours[64];
+        char         theirs[64];
+        double       d = 0.0;
+        size_t       end;
+        const size_t n = cf_f64_to_text(v, ours, sizeof ours);
+        int          p = 0;
+
+        back += (cf_text_to_f64(ours, n, &d, &end) && end == n && d == v) ? 0u : 1u;
+        do {
+            sprintf(theirs, "%.*e", p, v);
+            ++p;
+        } while (p < 17 && strtod(theirs, NULL) != v);
+        more += (digits_in(ours) > (size_t)p) ? 1u : 0u;
+    }
+    check(back == 0u, "every power of two reads back");
+    check(more == 0u, "and none has a digit too many");
+}
+
+/* With room for a whole word a number is written by words, else digit by digit. */
+static void test_whole_by_words(void) {
+    cf_u64   p   = 1;
+    unsigned bad = 0;
+    int      i, j;
+
+    for (i = 0; i < 20; ++i) {
+        cf_u64 at[5];
+
+        at[0] = p - 1;
+        at[1] = p;
+        at[2] = p + 1;
+        at[3] = p * 9;
+        at[4] = at[3] - 1;
+        for (j = 0; j < 5; ++j) {
+            char         wide[40];
+            char         tight[40];
+            const size_t n = cf_u64_to_text(at[j], wide, sizeof wide);
+
+            bad += (n != 0 && cf_u64_to_text(at[j], tight, n + 1) == n &&
+                    strcmp(wide, tight) == 0 && cf_u64_to_text(at[j], tight, n) == 0)
+                       ? 0u
+                       : 1u;
+        }
+        p *= 10;
+    }
+    check(bad == 0u, "the two ways of writing a whole number agree at every length");
+}
+
 int main(int argc, char** argv) {
     const char* want = (argc > 1) ? argv[1] : "C";
     const char* got  = setlocale(LC_ALL, want);
@@ -967,6 +1036,8 @@ int main(int argc, char** argv) {
     test_i64();
     test_u64();
     test_small_buffer();
+    test_powers_of_two();
+    test_whole_by_words();
     test_inference();
     test_duration();
     test_size();

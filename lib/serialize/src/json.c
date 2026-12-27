@@ -121,6 +121,16 @@ static CF_NOINLINE cf_bool js_space_more(js_scan* s) {
         }
         return CF_TRUE;
     }
+    /* Or the line feed that a whole document ends with, or its end. */
+    if (!cfi_streamed(s->t.w) && ((s->t.end - s->t.p) <= 1) &&
+        ((s->t.p == s->t.end) || (*s->t.p == '\n'))) {
+        if (s->t.p != s->t.end) {
+            ++s->t.p;
+            s->t.tr.line_start = s->t.p;
+            ++s->t.tr.line;
+        }
+        return CF_TRUE;
+    }
     if (cfi_text_skip(&s->t, s->json5 ? &js5_syntax : &js_syntax) == CF_SKIP_UNCLOSED) {
         return js_fail(s, s->t.p, CF_REASON_TRUNCATED, "a comment is not closed");
     }
@@ -816,11 +826,38 @@ CF_INLINE cf_bool js_comma(js_scan* s, char close) {
 /* What stands before a member or an element. */
 enum { JS_FAILED, JS_MEMBER, JS_CLOSED };
 
+/* So much of an indentation is stepped over a byte at a time; more is for the scan. */
+#define JS_INDENT 8
+
 /* Before a member or an element: past white space and the comma that
    separates them, or the close of the container. JSON5 allows a comma before
    the close. */
 static CF_NOINLINE int js_between_more(js_scan* s, cf_bool first, char close,
                                        const char* unclosed, const char* expected) {
+    /* A line feed and its indentation, or a space, here too, but for a run that is long
+       by its look. */
+    if (((s->t.soft - s->t.p) <= JS_INDENT) ||
+        ((unsigned char)s->t.p[JS_INDENT] > 0x20u)) {
+        const char* const soft = s->t.soft;
+        const char*       p    = s->t.p;
+
+        if ((p < soft) && (*p == '\n')) {
+            ++p;
+            s->t.tr.line_start = p;
+            ++s->t.tr.line;
+        }
+        while ((p < soft) && (*p == ' ') && ((p - s->t.p) < JS_INDENT)) {
+            ++p;
+        }
+        s->t.p = p;
+        if ((p < soft) && (*p == close)) {
+            ++s->t.p;
+            return JS_CLOSED;
+        }
+        if ((p < soft) && (first != CF_FALSE) && js_solid(*p)) {
+            return JS_MEMBER;
+        }
+    }
     if (!js_space(s)) {
         return JS_FAILED;
     }

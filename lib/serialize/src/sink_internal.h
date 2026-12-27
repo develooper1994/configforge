@@ -63,4 +63,8 @@ CF_INLINE void cfi_sink_putc(cf_sink* s, char c) {
     s->len += 1u;
 }
 
+/* cf_sink_json_string's text at `to`, where six bytes for each of the n and the two
+   quotes have room; how long it is. */
+size_t cfi_json_string_at(char* to, const char* p, size_t n);
+
 #endif

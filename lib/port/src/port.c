@@ -176,6 +176,65 @@ static size_t u64_digits(cf_u64 v) {
     return n;
 }
 
+#if CF_WORD_LITTLE
+/* Room for the twenty digits of 64 bits, and for a word written whole behind them. */
+#define U64_TEXT_ROOM 24u
+#define EIGHT_ZEROS (((cf_u64)0x30303030u << 32) | (cf_u64)0x30303030u)
+
+/* The eight digits of v, which is below 10^8, one a byte and the first in the lowest:
+   fours, then twos, then ones, each step on all parts of the word at once. */
+CF_INLINE cf_u64 u64_eight(cf_u32 v) {
+    cf_u64 all = (cf_u64)(v / 10000u) | ((cf_u64)(v % 10000u) << 32);
+    cf_u64 up = ((all * (cf_u64)10486) >> 20) & (((cf_u64)0x7Fu << 32) | (cf_u64)0x7Fu);
+
+    all = up | ((all - (up * (cf_u64)100)) << 16);
+    up  = ((all * (cf_u64)103) >> 10) &
+          (((cf_u64)0x000F000Fu << 32) | (cf_u64)0x000F000Fu);
+    return up | ((all - (up * (cf_u64)10)) << 8);
+}
+
+/* v, which is below 10^8, without the zeros in front, and how many digits that is. */
+CF_INLINE size_t u64_lead(char* to, cf_u32 v) {
+    const cf_u64 word  = u64_eight(v);
+    const int    zeros = __builtin_ctzll(word | ((cf_u64)1 << 56)) / 8;
+    const cf_u64 text  = (word + EIGHT_ZEROS) >> (8 * zeros);
+
+    (void)memcpy(to, &text, sizeof text);
+    return 8u - (size_t)zeros;
+}
+
+CF_INLINE void u64_all_eight(char* to, cf_u32 v) {
+    const cf_u64 text = u64_eight(v) + EIGHT_ZEROS;
+
+    (void)memcpy(to, &text, sizeof text);
+}
+
+/* The digits of v into U64_TEXT_ROOM bytes: no step asks how many there are, which in a
+   list of numbers of any lengths is what a processor cannot foresee. */
+static size_t u64_words(cf_u64 v, char* to) {
+    const cf_u64 part = (cf_u64)100000000u;
+    size_t       n;
+
+    if (v < part) {
+        n = u64_lead(to, (cf_u32)v);
+    } else {
+        const cf_u64 up = v / part;
+
+        if (up < part) {
+            n = u64_lead(to, (cf_u32)up);
+        } else {
+            n = u64_lead(to, (cf_u32)(up / part));
+            u64_all_eight(&to[n], (cf_u32)(up % part));
+            n += 8u;
+        }
+        u64_all_eight(&to[n], (cf_u32)(v % part));
+        n += 8u;
+    }
+    to[n] = '\0';
+    return n;
+}
+#endif
+
 size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     cf_u32 low;
     size_t n;
@@ -184,6 +243,11 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
+#if CF_WORD_LITTLE
+    if (cap >= U64_TEXT_ROOM) {
+        return u64_words(v, buf);
+    }
+#endif
     n = u64_digits(v);
     if (n >= cap) {
         buf[0] = '\0';

@@ -307,10 +307,18 @@ void cf_sink_putc(cf_sink* s, char c) {
     s->len += 1u;
 }
 
+/* Above CF_VALUE_TEXT_MAX: with that much, a number is written by whole words in place.
+ */
+#define SINK_VALUE_ROOM 64u
+
 void cfi_sink_value(cf_sink* out, const cf_value* v) {
     if ((out->buf != NULL) && (out->len < out->cap) &&
-        ((out->cap - out->len) > (size_t)CF_VALUE_TEXT_MAX)) {
-        out->len += cf_value_to_text(v, &out->buf[out->len], CF_VALUE_TEXT_MAX);
+        ((out->cap - out->len) > (size_t)SINK_VALUE_ROOM)) {
+        char* to = &out->buf[out->len];
+
+        out->len += (v->type == CF_TYPE_INT)
+                        ? cf_i64_to_text(v->u.i, to, SINK_VALUE_ROOM)
+                        : cf_value_to_text(v, to, SINK_VALUE_ROOM);
     } else {
         char         tmp[CF_VALUE_TEXT_MAX];
         const size_t len = cf_value_to_text(v, tmp, sizeof tmp);
@@ -421,8 +429,7 @@ CF_INLINE size_t json_byte(char* to, char c) {
    escapes stand close, the scan's start would cost more. */
 #define JSON_CLOSE 3u
 
-/* A string of n bytes at `to`, where six for each and the quotes have room. */
-static size_t json_string_at(char* to, const char* p, size_t n) {
+size_t cfi_json_string_at(char* to, const char* p, size_t n) {
     size_t i    = 0u;
     size_t o    = 1u;
     size_t left = 0u;
@@ -454,7 +461,7 @@ void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
 
     if ((out->buf != NULL) && (out->len < out->cap) &&
         (((out->cap - out->len) / 6u) > (n + 1u))) {
-        out->len += json_string_at(&out->buf[out->len], p, n);
+        out->len += cfi_json_string_at(&out->buf[out->len], p, n);
         return;
     }
     cf_sink_putc(out, '"');

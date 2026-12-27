@@ -25,17 +25,20 @@
    sits at the container's own level. Both are depth + 1 once the
    bracket has been accounted for, which is why there is one function
    and not two. */
-static void js_indent(js_enc* e) {
-    if ((e->head.flags & CF_ENCODE_COMPACT) != 0u) {
-        return;
-    }
+static void js_new_line(js_enc* e) {
     cfi_sink_putc(e->out, '\n');
     if (e->depth >= 0) {
         cfi_sink_indent(e->out, (size_t)e->depth + 1u);
     }
 }
 
-static void js_sep(js_enc* e) {
+CF_INLINE void js_indent(js_enc* e) {
+    if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
+        js_new_line(e);
+    }
+}
+
+CF_INLINE void js_sep(js_enc* e) {
     if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH && e->need_comma[e->depth]) {
         cfi_sink_putc(e->out, ',');
     }
@@ -45,10 +48,72 @@ static void js_sep(js_enc* e) {
     }
 }
 
-static void js_name(js_enc* e, const char* name, size_t n) {
+CF_INLINE void js_name(js_enc* e, const char* name, size_t n) {
     if (name != NULL) {
         cf_sink_json_string(e->out, name, n);
-        cf_sink_puts(e->out, ((e->head.flags & CF_ENCODE_COMPACT) != 0u) ? ":" : ": ");
+        cfi_sink_putc(e->out, ':');
+        if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
+            cfi_sink_putc(e->out, ' ');
+        }
+    }
+}
+
+/* The place of a member without blanks, or NULL: with blanks, or where the sink has not
+   room for a comma, a name of n bytes, its colon and a number whatever they hold. */
+CF_INLINE char* js_place(const js_enc* e, size_t n) {
+    const cf_sink* const out = e->out;
+
+    if (((e->head.flags & CF_ENCODE_COMPACT) == 0u) || (e->depth < 0) ||
+        (e->depth > JS_MAX_DEPTH) || (out->buf == NULL) || (out->len >= out->cap) ||
+        (((out->cap - out->len) / 8u) <= (n + 8u))) {
+        return NULL;
+    }
+    return &out->buf[out->len];
+}
+
+/* The comma and the name at `to`, from js_place, and how long they are. The sink's
+   length moves once a member and not once a mark: each move waits for the last. */
+CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
+    size_t at = (e->need_comma[e->depth] != 0u) ? 1u : 0u;
+
+    to[0]                   = ',';
+    e->need_comma[e->depth] = 1;
+    if (name != NULL) {
+        at += cfi_json_string_at(&to[at], name, n);
+        to[at] = ':';
+        ++at;
+    }
+    return at;
+}
+
+CF_INLINE cf_bool js_number_in(js_enc* e, const char* name, size_t n, cf_i64 v) {
+    char* const to = js_place(e, n);
+
+    if (to != NULL) {
+        const size_t at = js_head_at(e, to, name, n);
+
+        e->out->len += at + cf_i64_to_text(v, &to[at], 32u);
+        return CF_TRUE;
+    }
+    return CF_FALSE;
+}
+
+/* The comma and the name of a member, and `mark` behind them unless it is 0. */
+static void js_head(js_enc* e, const char* name, size_t n, char mark) {
+    char* const to = js_place(e, n);
+
+    if (to != NULL) {
+        size_t at = js_head_at(e, to, name, n);
+
+        to[at] = mark;
+        at += (mark != '\0') ? 1u : 0u;
+        e->out->len += at;
+        return;
+    }
+    js_sep(e);
+    js_name(e, name, n);
+    if (mark != '\0') {
+        cfi_sink_putc(e->out, mark);
     }
 }
 
@@ -64,10 +129,11 @@ static cf_bool js_enc_open(js_enc* e, const char* name, size_t n, char brace) {
     }
     level = e->depth + 1;
     if (e->depth >= 0) {
-        js_sep(e);
+        js_head(e, name, n, brace);
+    } else {
+        js_name(e, name, n);
+        cfi_sink_putc(e->out, brace);
     }
-    js_name(e, name, n);
-    cfi_sink_putc(e->out, brace);
     e->depth             = level;
     e->need_comma[level] = 0;
     e->brace[level]      = brace;
@@ -108,10 +174,10 @@ void cfi_json_put_value(cf_sink* out, const cf_value* v) {
         cf_sink_json_string(out, v->u.t.p, v->u.t.n);
         break;
     case CF_TYPE_NULL:
-        cf_sink_puts(out, "null");
+        cfi_sink_put(out, "null", 4u);
         break;
     case CF_TYPE_BOOL:
-        cf_sink_puts(out, v->u.b ? "true" : "false");
+        cfi_sink_put(out, v->u.b ? "true" : "false", v->u.b ? 4u : 5u);
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
@@ -125,11 +191,13 @@ static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     js_enc* e = (js_enc*)ctx;
 
     (void)at;
+    if ((v->type == CF_TYPE_INT) && js_number_in(e, name, n, v->u.i)) {
+        return CF_TRUE;
+    }
     if (cfi_value_nonfinite(v)) {
         return CF_FALSE; /* JSON has no spelling for it */
     }
-    js_sep(e);
-    js_name(e, name, n);
+    js_head(e, name, n, '\0');
 
     if (v->type != CF_TYPE_TEXT) {
         cfi_json_put_value(e->out, v);

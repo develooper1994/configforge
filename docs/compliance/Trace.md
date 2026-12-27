@@ -315,4 +315,4 @@
 | D-316 | A document's lists as related tables | `codec.sql`, `codec.sql_run`. |
 | D-317 | A database, or a script of SQL, as a document | `query.document`, `query.remote`. |
 | D-318 | Documents and SQL held together, and COPY | `codec.sql`, `query.remote`. |
-| D-319 | What every writer and every binary reader does for each value is shared | `unit.test_text_escape`, `unit.serialize_alone`, `unit.test_holds`. |
+| D-319 | What every writer and every binary reader does for each value is shared | `unit.test_text_escape`, `unit.serialize_alone`, `unit.test_holds`, `unit.test_numeric`. |
