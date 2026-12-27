@@ -175,6 +175,45 @@
       "refuses": [],
       "touch_exempt": []
     },
+    "mpack": {
+      "title": "mpack",
+      "adapters": [
+        "mpack"
+      ],
+      "formats": [
+        "msgpack"
+      ],
+      "settings": "mpack_reader_init_data and mpack_read_tag, an element at a time, with no tree. Strict: each string by mpack_read_utf8_inplace, and nothing after the document. It has no check for a duplicate key.",
+      "notes": "",
+      "refuses": [],
+      "touch_exempt": []
+    },
+    "msgpack-c": {
+      "title": "msgpack-c",
+      "adapters": [
+        "msgpack-c"
+      ],
+      "formats": [
+        "msgpack"
+      ],
+      "settings": "msgpack_unpack_next into its zone, and a walk over the tree. Strict: nothing after the document.",
+      "notes": "it does not check that a string is UTF-8, which ConfigForge's MessagePack reader does for each, so a document of long strings compares a check with none.",
+      "refuses": [],
+      "touch_exempt": []
+    },
+    "libbson": {
+      "title": "libbson",
+      "adapters": [
+        "libbson"
+      ],
+      "formats": [
+        "bson"
+      ],
+      "settings": "bson_init_static and its iterators, a string in place. Strict: bson_validate with BSON_VALIDATE_UTF8 first, the check ConfigForge's BSON reader also makes. It has no check for a duplicate key.",
+      "notes": "built from the MongoDB C driver's repository, without the driver.",
+      "refuses": [],
+      "touch_exempt": []
+    },
     "inih": {
       "title": "inih",
       "adapters": [

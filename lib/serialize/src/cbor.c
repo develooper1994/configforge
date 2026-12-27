@@ -215,10 +215,8 @@ static cf_bool cbor_refused(cbor_scan* s, size_t off, const char* name, size_t n
 
 static cf_bool cbor_emit(cbor_scan* s, size_t start, const char* name, size_t nlen,
                          const cf_value* v, cf_bool textual) {
-    cf_loc at;
-
-    cfi_place_at(&s->place, s->name, start, &at);
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual, &at)) {
+    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                        cfi_place_at(&s->place, s->name, start))) {
         return cbor_refused(s, start, name, nlen);
     }
     return CF_TRUE;

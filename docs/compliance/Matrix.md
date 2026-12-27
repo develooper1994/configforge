@@ -91,7 +91,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.5.6 | clean | - | - | - |
 | R.5.7 | clean | - | - | - |
 | R.5.8 | clean | - | - | - |
-| R.5.9 | deviation | 41 | 9 | a one-line shortcut over a promised call (cf_write_file) is CF_INLINE in the header, so every unit that includes it has its own copy, the C89 way to inline, as cf_port.h's helpers are (D-151) |
+| R.5.9 | deviation | 44 | 10 | a one-line shortcut over a promised call (cf_write_file) is CF_INLINE in the header, so every unit that includes it has its own copy, the C89 way to inline, as cf_port.h's helpers are (D-151) |
 
 ## Rule 6
 
@@ -157,7 +157,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.10.5 | clean | - | - | - |
 | R.10.6 | backlog | 8 | 5 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.7 | clean | - | - | - |
-| R.10.8 | backlog | 253 | 48 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.10.8 | backlog | 250 | 48 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 
 ## Rule 11
 
@@ -213,7 +213,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.15.2 | clean | - | - | - |
 | R.15.3 | clean | - | - | - |
 | R.15.4 | backlog | 25 | 15 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.15.5 | deviation | 4460 | 101 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
+| R.15.5 | deviation | 4463 | 101 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
 | R.15.6 | clean | - | - | - |
 | R.15.7 | clean | - | - | - |
 

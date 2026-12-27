@@ -7,6 +7,8 @@
 #include "configforge/cf_text.h"
 #include "../../text/src/vector_internal.h"
 
+#include <string.h>
+
 /* A window of CF_STREAM_WINDOW bytes over `feed`, its buffer from the sink's
    workspace. CF_FALSE with `err` when the sink lends none, or has no room. */
 CF_NODISCARD cf_bool cfi_window_sink(cfi_window* w, cf_feed* feed,
@@ -93,60 +95,94 @@ CF_NODISCARD cf_bool cfi_view_ended(cfi_view* v);
 size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_t have,
                        cf_u64 n, cf_bool* full);
 
+/* The n bytes at p, 1, 2, 4 or 8, the first the highest. */
+CF_INLINE cf_u64 cfi_big_at(const unsigned char* p, size_t n) {
+    cf_u64 v = (cf_u64)p[0];
+
+    if (n == 8u) {
+        v = (v << 56) | ((cf_u64)p[1] << 48) | ((cf_u64)p[2] << 40) |
+            ((cf_u64)p[3] << 32) | ((cf_u64)p[4] << 24) | ((cf_u64)p[5] << 16) |
+            ((cf_u64)p[6] << 8) | (cf_u64)p[7];
+    } else if (n == 4u) {
+        v = (v << 24) | ((cf_u64)p[1] << 16) | ((cf_u64)p[2] << 8) | (cf_u64)p[3];
+    } else if (n == 2u) {
+        v = (v << 8) | (cf_u64)p[1];
+    } else {
+        /* one */
+    }
+    return v;
+}
+
 /* "<name>, byte <n>": the place that a binary reader explains a value by. */
 typedef struct cfi_place {
-    size_t placed; /* how much of `where` every place has, 0 before the first */
-    size_t n;      /* and with its number */
-    size_t off;    /* the number that is there */
+    size_t n;     /* how long `where` is, 0 before the first */
+    size_t off;   /* the number that is there */
+    size_t until; /* the first that has a digit more than it, or a ninth from its end */
+    cf_u64 low;   /* its last eight digits, a byte each, the last the lowest */
+    cf_u64 fill;  /* what makes them the text's last eight bytes: '0', or before the
+                     first digit the text's own byte */
+    cf_loc loc;   /* `where`, with no line */
     char   where[CF_PATH_MAX + 32];
 } cfi_place;
 
 CF_INLINE void cfi_place_none(cfi_place* at) {
-    at->placed = 0;
-    at->n      = 0;
-    at->off    = 0;
+    at->n     = 0;
+    at->off   = 0;
+    at->until = 0;
 }
 
-/* The first place, and one before the last. */
+/* The first place, one before the last, and one far behind it. */
 void cfi_place_anew(cfi_place* at, const char* name, size_t off);
 
-CF_INLINE size_t place_digit(char c) {
-    const unsigned char at = (unsigned char)c;
+/* The byte b in each of eight. */
+#define PLACE_ALL(b) ((((cf_u64)(b) * 0x01010101u) << 32) | ((cf_u64)(b) * 0x01010101u))
 
-    return (size_t)at - 0x30u;
+/* The eight bytes of w at `to`, the highest first. */
+CF_INLINE void place_store(char* to, cf_u64 w) {
+#if CF_WORD_LITTLE
+    w = CF_WORD_SWAP(w);
+    (void)memcpy(to, &w, sizeof w);
+#else
+    size_t i;
+
+    for (i = 0u; i < 8u; ++i) {
+        to[i] = (char)(unsigned char)((w >> (56u - (8u * i))) & 0xFFu);
+    }
+#endif
+}
+
+/* The eight digits of v, under 100000000, a byte each, the last the lowest: halves,
+   quarters and digits, each by a multiplication that is exact for so small a number. */
+CF_INLINE cf_u64 place_digits(cf_u64 v) {
+    const cf_u64 four = (v % 10000u) | ((v / 10000u) << 32);
+    const cf_u64 cent = ((four * 10486u) >> 20) & (((cf_u64)0x7Fu << 32) | 0x7Fu);
+    const cf_u64 two  = (four - (cent * 100u)) | (cent << 16);
+    const cf_u64 tens =
+        ((two * 103u) >> 10) & (((cf_u64)0x000F000Fu << 32) | 0x000F000Fu);
+
+    return (two - (tens * 10u)) | (tens << 8);
 }
 
 /* The place of `off`, good until the next is asked for. Each value has one, and few are
-   read: the number that is there is counted on, digit by digit from its end. */
-CF_INLINE void cfi_place_at(cfi_place* s, const char* name, size_t off, cf_loc* at) {
-    size_t more = off - s->off;
-    size_t i    = s->n;
+   read, so the number that is there is counted on, its eight digits by one addition:
+   with 0xF6 in each byte a digit past 9 carries into the next by itself, and a byte
+   that did not carry has the 6 of it taken off again. */
+CF_INLINE const cf_loc* cfi_place_at(cfi_place* s, const char* name, size_t off) {
+    const size_t more = off - s->off;
 
-    if (more >= 100u) { /* a long value, or one before the last: written whole */
-        i = s->placed;
+    if ((more < 100000000u) && (off < s->until)) {
+        const size_t tens = (more * 103u) >> 10; /* more / 10, under 179 */
+        const cf_u64 sum  = s->low + PLACE_ALL(0xF6u) +
+                            ((more < 100u) ? (cf_u64)(more + (tens * 246u))
+                                           : place_digits((cf_u64)more));
+
+        s->low = (sum - ((sum >> 5) & PLACE_ALL(0x06u))) & PLACE_ALL(0x0Fu);
+        s->off = off;
+        place_store(&s->where[s->n - 8u], s->low | s->fill);
+    } else {
+        cfi_place_anew(s, name, off);
     }
-    if ((i - s->placed) >= 2u) {
-        /* Two always: whether the last one carries is what no processor guesses. */
-        more += place_digit(s->where[i - 1u]) + (place_digit(s->where[i - 2u]) * 10u);
-        s->where[i - 1u] = (char)('0' + (int)(more % 10u));
-        more /= 10u;
-        s->where[i - 2u] = (char)('0' + (int)(more % 10u));
-        more /= 10u;
-        i -= 2u;
-    }
-    while ((more != 0u) && (i > s->placed)) {
-        --i;
-        more += place_digit(s->where[i]);
-        s->where[i] = (char)('0' + (int)(more % 10u));
-        more /= 10u;
-    }
-    s->off = off;
-    if ((more != 0u) || (s->placed == 0u)) {
-        cfi_place_anew(s, name, off); /* a digit more, or none that fits */
-    }
-    at->file = s->where;
-    at->line = 0;
-    at->col  = 0;
+    return &s->loc;
 }
 
 /* The same for a text reader, with its lines: the whole document, or a stream's

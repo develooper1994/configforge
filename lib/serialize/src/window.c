@@ -343,22 +343,47 @@ size_t cfi_window_skip(cfi_window* w, cf_u64 n) {
 }
 
 void cfi_place_anew(cfi_place* at, const char* name, size_t off) {
-    if (at->placed == 0u) {
-        /* What every place begins with, written once. */
-        static const char tail[] = ", byte ";
-        const size_t      room   = sizeof(at->where) - 1u - (sizeof(tail) - 1u) - 20u;
-        size_t            n      = strlen(name);
+    /* What every place begins with: seven bytes at least before the first digit. */
+    static const char tail[] = ", byte ";
+    const size_t      room   = sizeof(at->where) - 1u - (sizeof(tail) - 1u) - 20u;
+    size_t            from   = strlen(name);
+    size_t            digits;
+    size_t            i;
 
-        if (n > room) {
-            n = room;
-        }
-        (void)memcpy(at->where, name, n);
-        (void)memcpy(&at->where[n], tail, sizeof(tail) - 1u);
-        at->placed = n + (sizeof(tail) - 1u);
+    from = (from > room) ? room : from;
+    if (at->n == 0u) {
+        (void)memcpy(at->where, name, from);
+        (void)memcpy(&at->where[from], tail, sizeof(tail) - 1u);
     }
-    at->off = off;
-    at->n   = at->placed + cf_u64_to_text((cf_u64)off, &at->where[at->placed],
-                                          sizeof at->where - at->placed);
+    from += sizeof(tail) - 1u;
+    digits = cf_u64_to_text((cf_u64)off, &at->where[from], sizeof at->where - from);
+    at->loc.file = at->where;
+    at->loc.line = 0;
+    at->loc.col  = 0;
+    at->off      = off;
+    at->n        = from + digits;
+    at->until    = 1u;
+    at->low      = 0u;
+    at->fill     = 0u;
+    for (i = 0u; i < 8u; ++i) {
+        const cf_u64 c = (cf_u64)(unsigned char)at->where[(at->n - 8u) + i];
+
+        at->low <<= 8;
+        at->fill <<= 8;
+        if ((8u - i) <= digits) {
+            at->low |= c & 0x0Fu;
+            at->fill |= 0x30u;
+            at->until *= 10u;
+        } else {
+            at->fill |= c;
+        }
+    }
+    if (digits > 8u) {
+        const size_t whole = off - (off % at->until);
+
+        /* 0, and so written whole each time, for the last of what a size can be */
+        at->until = (whole <= ((size_t)-1 - at->until)) ? (whole + at->until) : 0u;
+    }
 }
 
 void cfi_view_fill(cfi_view* v, cf_u64 n) {

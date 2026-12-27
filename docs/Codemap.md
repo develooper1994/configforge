@@ -2842,32 +2842,33 @@
 - #define CF_HAVE_CLZ64 340
 - #define CF_HAVE_CLZ64 342
 - #define CF_WORD_LITTLE 346
-- #define CF_WORD_LITTLE 348
-- #define CF_HAVE_AVX2_ASKED 361
+- #define CF_WORD_SWAP 348
+- #define CF_WORD_LITTLE 350
 - #define CF_HAVE_AVX2_ASKED 363
-- #define CF_HAVE_AVX512_ASKED 366
+- #define CF_HAVE_AVX2_ASKED 365
 - #define CF_HAVE_AVX512_ASKED 368
-- #define CF_ATOMIC_KIND 381
-- #define CF_ATOMIC_GCC_ATOMIC 384
-- #define CF_ATOMIC_KIND 385
-- #define CF_ATOMIC_GCC_SYNC 388
-- #define CF_ATOMIC_KIND 389
-- #define CF_ATOMIC_WIN32 391
-- #define CF_ATOMIC_KIND 392
-- #define CF_ATOMIC_C11 396
-- #define CF_ATOMIC_KIND 397
-- #define CF_ATOMIC_NONE 399
-- #define CF_ATOMIC_KIND 400
-- struct cf_refcount 409-411
-- cf_is_digit 433-435
-- cf_is_upper 436-438
-- cf_is_lower 439-441
-- cf_is_alpha 442-444
-- cf_is_alnum 445-447
-- cf_is_space 448-451
-- cf_to_lower 452-454
-- cf_to_upper 455-457
-- #define CF_I64_DIGITS 470
+- #define CF_HAVE_AVX512_ASKED 370
+- #define CF_ATOMIC_KIND 383
+- #define CF_ATOMIC_GCC_ATOMIC 386
+- #define CF_ATOMIC_KIND 387
+- #define CF_ATOMIC_GCC_SYNC 390
+- #define CF_ATOMIC_KIND 391
+- #define CF_ATOMIC_WIN32 393
+- #define CF_ATOMIC_KIND 394
+- #define CF_ATOMIC_C11 398
+- #define CF_ATOMIC_KIND 399
+- #define CF_ATOMIC_NONE 401
+- #define CF_ATOMIC_KIND 402
+- struct cf_refcount 411-413
+- cf_is_digit 435-437
+- cf_is_upper 438-440
+- cf_is_lower 441-443
+- cf_is_alpha 444-446
+- cf_is_alnum 447-449
+- cf_is_space 450-453
+- cf_to_lower 454-456
+- cf_to_upper 457-459
+- #define CF_I64_DIGITS 472
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -3044,26 +3045,27 @@
 - cfi_bin_deep 73-79
 - cfi_bin_refused 81-91
 - cfi_bin_unrecorded 93-98
-- cfi_bin_fits 100-114
-- bin_gather 117-129
-- cfi_bin_text 131-158
-- cfi_bin_emit 160-169
-- cfi_bin_real 172-195
-- cfi_bin_marker 198-212
-- cfi_bin_fail_u 214-220
-- cfi_bin_next 222-230
-- cfi_bin_big 232-246
-- cfi_bin_work 251-259
-- cfi_bin_share 263-273
-- cfi_bin_levels 277-286
-- seen_room 291-319
-- cfi_seen_keep 321-340
-- cfi_seen_get 342-351
-- cfi_bin_end 354-360
+- cfi_bin_fits_not 100-112
+- bin_gather 115-127
+- cfi_bin_text 129-156
+- cfi_bin_emit 158-165
+- cfi_bin_real 168-191
+- cfi_bin_marker 194-208
+- cfi_bin_fail_u 210-216
+- cfi_bin_next 218-226
+- cfi_bin_big 228-242
+- cfi_bin_work 247-255
+- cfi_bin_share 259-269
+- cfi_bin_levels 273-282
+- seen_room 287-315
+- cfi_seen_keep 317-336
+- cfi_seen_get 338-347
+- cfi_bin_end 350-356
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-35
-- struct cfi_seen_at 115-118
-- struct cfi_seen 120-127
+- cfi_bin_fits 70-76
+- struct cfi_seen_at 122-125
+- struct cfi_seen 127-134
 `lib/serialize/src/blob.c`
 - cf_blob_mem 23-30
 - feed_mem_read 36-47
@@ -3235,52 +3237,52 @@
 - cbor_head_near 179-197
 - cbor_head_read 200-202
 - cbor_refused 205-214
-- cbor_emit 216-225
-- cbor_long 228-237
-- cbor_definite 241-256
-- cbor_chunk_ok 259-266
-- cbor_chunks 272-301
-- cbor_take 305-321
-- cbor_gathered 325-361
-- cbor_string 366-422
-- cbor_text 425-430
-- cbor_text_value 432-461
-- cbor_float 467-499
-- cbor_count 507-518
-- cbor_counted 522-537
-- cbor_recount 542-546
-- cbor_enter 550-559
-- cbor_close 561-570
-- cbor_stray 572-576
-- cbor_key_wrong 579-589
-- cbor_key_head 592-601
-- cbor_key 604-611
-- cbor_key_alone 614-618
-- cbor_map 620-666
-- cbor_array 668-698
-- cbor_value 701-769
-- cbor_tagged 775-841
-- cbor_item 844-853
-- cbor_top 856-892
-- cbor_document 895-912
-- cbor_decode_with 915-941
-- cbor_decode_in 944-951
-- cbor_decode 953-955
-- cbor_decode_stream 959-977
-- cfi_cbor_projection_pilot 984-988
-- cfi_cbor_decode_insitu 992-998
-- cbor_lazy_scan 1007-1015
-- cbor_lazy_bytes 1018-1024
-- cbor_lazy_string 1027-1048
-- cbor_lazy_name 1051-1061
-- cbor_lazy_next 1064-1082
-- cbor_lazy_enter 1085-1100
-- cbor_lazy_item 1103-1129
-- cfi_cbor_lazy_index 1131-1168
-- cfi_cbor_lazy_named 1170-1201
-- cfi_cbor_lazy_name 1203-1226
-- cfi_cbor_lazy_value 1228-1254
-- cfi_cbor_decode_writeback 1259-1262
+- cbor_emit 216-223
+- cbor_long 226-235
+- cbor_definite 239-254
+- cbor_chunk_ok 257-264
+- cbor_chunks 270-299
+- cbor_take 303-319
+- cbor_gathered 323-359
+- cbor_string 364-420
+- cbor_text 423-428
+- cbor_text_value 430-459
+- cbor_float 465-497
+- cbor_count 505-516
+- cbor_counted 520-535
+- cbor_recount 540-544
+- cbor_enter 548-557
+- cbor_close 559-568
+- cbor_stray 570-574
+- cbor_key_wrong 577-587
+- cbor_key_head 590-599
+- cbor_key 602-609
+- cbor_key_alone 612-616
+- cbor_map 618-664
+- cbor_array 666-696
+- cbor_value 699-767
+- cbor_tagged 773-839
+- cbor_item 842-851
+- cbor_top 854-890
+- cbor_document 893-910
+- cbor_decode_with 913-939
+- cbor_decode_in 942-949
+- cbor_decode 951-953
+- cbor_decode_stream 957-975
+- cfi_cbor_projection_pilot 982-986
+- cfi_cbor_decode_insitu 990-996
+- cbor_lazy_scan 1005-1013
+- cbor_lazy_bytes 1016-1022
+- cbor_lazy_string 1025-1046
+- cbor_lazy_name 1049-1059
+- cbor_lazy_next 1062-1080
+- cbor_lazy_enter 1083-1098
+- cbor_lazy_item 1101-1127
+- cfi_cbor_lazy_index 1129-1166
+- cfi_cbor_lazy_named 1168-1199
+- cfi_cbor_lazy_name 1201-1224
+- cfi_cbor_lazy_value 1226-1252
+- cfi_cbor_decode_writeback 1257-1260
 `lib/serialize/src/cbor_emit.c`
 - cbor_put 33-42
 - cbor_put_head 46-60
@@ -4030,22 +4032,23 @@
 - struct mp_scan 46-49
 - mp_at 51-53
 - mp_kind 57-89
-- mp_arg 93-109
-- mp_recount 114-120
-- mp_str_len 124-142
-- mp_float 146-157
-- mp_enter 163-165
-- mp_close 167-170
-- mp_key 174-197
-- mp_map 199-238
-- mp_array 240-261
-- mp_ext 265-286
-- mp_item 288-404
-- mp_document 407-441
-- mp_decode_with 443-451
-- mp_decode_stream 455-466
-- mp_decode 472-474
-- cfi_msgpack_decode_writeback 477-480
+- mp_arg 93-103
+- mp_recount 108-114
+- mp_str_len 118-136
+- mp_float 140-151
+- mp_near 165-212
+- mp_enter 216-218
+- mp_close 220-223
+- mp_key 227-250
+- mp_map 252-299
+- mp_array 301-331
+- mp_ext 335-356
+- mp_item 358-476
+- mp_document 479-513
+- mp_decode_with 515-523
+- mp_decode_stream 527-538
+- mp_decode 544-546
+- cfi_msgpack_decode_writeback 549-552
 `lib/serialize/src/msgpack_emit.c`
 - mp_put 26-35
 - mp_put_str_head 38-51
@@ -4734,38 +4737,40 @@
 - cfi_window_sink 283-300
 - cfi_window_gather 302-324
 - cfi_window_skip 326-343
-- cfi_place_anew 345-362
-- cfi_view_fill 364-378
-- cfi_view_ended 380-387
-- cfi_view_gather 389-401
-- cfi_text_open 407-414
-- cfi_text_stream 416-432
-- text_move 435-444
-- cfi_text_more 446-464
-- text_gather 467-500
-- cfi_text_hold 502-526
-- text_skip_comment 529-557
-- cfi_text_comment 559-578
-- cfi_text_skip_more 580-631
+- cfi_place_anew 345-387
+- cfi_view_fill 389-403
+- cfi_view_ended 405-412
+- cfi_view_gather 414-426
+- cfi_text_open 432-439
+- cfi_text_stream 441-457
+- text_move 460-469
+- cfi_text_more 471-489
+- text_gather 492-525
+- cfi_text_hold 527-551
+- text_skip_comment 554-582
+- cfi_text_comment 584-603
+- cfi_text_skip_more 605-656
 `lib/serialize/src/window_internal.h`
-- cfi_streamed 17-24
-- struct cfi_gather 27-30
-- struct cfi_view 41-49
-- cfi_view_left 51-53
-- cfi_view_at 56-58
-- cfi_view_has 65-70
-- cfi_view_utf8 74-86
-- struct cfi_place 97-102
-- cfi_place_none 104-108
-- place_digit 113-117
-- cfi_place_at 121-150
-- struct cfi_text 154-167
-- cfi_text_offset 179-181
-- cfi_text_col 183-187
-- cfi_text_failed 190-192
-- cfi_text_short 195-199
-- typedef cfi_text_ends 207
-- cfi_text_skip 221-226
+- cfi_streamed 19-26
+- struct cfi_gather 29-32
+- struct cfi_view 43-51
+- cfi_view_left 53-55
+- cfi_view_at 58-60
+- cfi_view_has 67-72
+- cfi_view_utf8 76-88
+- cfi_big_at 99-114
+- struct cfi_place 117-126
+- cfi_place_none 128-132
+- place_store 141-152
+- place_digits 156-164
+- cfi_place_at 170-186
+- struct cfi_text 190-203
+- cfi_text_offset 215-217
+- cfi_text_col 219-223
+- cfi_text_failed 226-228
+- cfi_text_short 231-235
+- typedef cfi_text_ends 243
+- cfi_text_skip 257-262
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106

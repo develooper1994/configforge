@@ -31,6 +31,8 @@ NAMES = {
     "yaml": "YAML",
     "toml": "TOML",
     "cbor": "CBOR",
+    "msgpack": "MessagePack",
+    "bson": "BSON",
     "ini": "INI",
     "xml": "XML",
 }

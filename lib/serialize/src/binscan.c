@@ -97,10 +97,8 @@ cf_bool cfi_bin_unrecorded(cfi_bin* s) {
     return CF_FALSE;
 }
 
-cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit, const char* of) {
-    if (n <= (cf_u64)(cfi_view_left(&s->v) / unit)) {
-        return CF_TRUE;
-    }
+cf_bool cfi_bin_fits_not(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                         const char* of) {
     if (cfi_streamed(s->v.w) != CF_FALSE) {
         cfi_view_fill(&s->v, (n <= (CF_U64_MAX / (cf_u64)unit)) ? (n * (cf_u64)unit)
                                                                 : CF_U64_MAX);
@@ -159,10 +157,8 @@ cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool 
 
 cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name, size_t nlen,
                      const cf_value* v, cf_bool textual) {
-    cf_loc at;
-
-    cfi_place_at(&s->place, s->name, start, &at);
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual, &at)) {
+    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                        cfi_place_at(&s->place, s->name, start))) {
         return cfi_bin_refused(s, start, name, nlen);
     }
     return CF_TRUE;

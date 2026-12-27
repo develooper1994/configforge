@@ -173,6 +173,9 @@ build or test on a machine that already has the tools.
 | tomlc17 | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | toml++ | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | tinycbor | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
+| mpack | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
+| msgpack-c | BSL-1.0 | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
+| libbson (of the MongoDB C driver, with the jsonsl it carries, MIT) | Apache-2.0 | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | inih | BSD-3-Clause | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | libConfuse | ISC | the comparison of whole libraries, `bench/compare/whole/` (D-281), fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped; its scanner is made by the runner's flex (BSD-2-Clause) |
 | libucl | BSD-2-Clause | the comparison of whole libraries, `bench/compare/whole/` (D-281), fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |

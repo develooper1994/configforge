@@ -65,8 +65,15 @@ cf_bool cfi_bin_unrecorded(cfi_bin* s);
 
 /* Whether `n` units of `unit` bytes can be there: held to the bytes that are left. A
    stream shows what a window holds. */
-CF_NODISCARD cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
-                                  const char* of);
+CF_NODISCARD cf_bool cfi_bin_fits_not(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                                      const char* of);
+CF_INLINE cf_bool    cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                                  const char* of) {
+    return ((n <= (cf_u64)(cfi_view_left(&s->v) / unit)) ||
+            cfi_bin_fits_not(s, start, n, unit, of))
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
 /* The next `n` bytes, UTF-8: a slice of the document; of a stream, a slice of the
    window, or gathered in `g` when they are more or `kept` for longer. */

@@ -27,6 +27,9 @@ set(CFB_LIB_NAMES
     tomlc17
     tomlpp
     tinycbor
+    mpack
+    msgpack-c
+    libbson
     inih
     libconfig
     libconfuse
@@ -92,6 +95,25 @@ set(LIB_tinycbor_TAG "v7.1")
 set(LIB_tinycbor_COMMIT "da6421f2b5b91e3468c0af7265117427ea73f19e")
 set(LIB_tinycbor_DATE "2026-10-23")
 set(LIB_tinycbor_LICENSE "MIT")
+
+set(LIB_mpack_URL "https://github.com/ludocode/mpack")
+set(LIB_mpack_TAG "v1.1.1")
+set(LIB_mpack_COMMIT "79d3fcd3e04338b06e82d01a62f4aa98c7bad5f7")
+set(LIB_mpack_DATE "2023-01-08")
+set(LIB_mpack_LICENSE "MIT")
+
+set(LIB_msgpack-c_URL "https://github.com/msgpack/msgpack-c")
+set(LIB_msgpack-c_TAG "c-7.0.2")
+set(LIB_msgpack-c_COMMIT "e17beb371b59459a13b48e166a11e123bda5bf93")
+set(LIB_msgpack-c_DATE "2026-08-25")
+set(LIB_msgpack-c_LICENSE "BSL-1.0")
+
+# libbson is a part of the MongoDB C driver's repository.
+set(LIB_libbson_URL "https://github.com/mongodb/mongo-c-driver")
+set(LIB_libbson_TAG "2.6.1")
+set(LIB_libbson_COMMIT "278b25d8387b3d8454098dde4f27152b81961d1e")
+set(LIB_libbson_DATE "2026-12-09")
+set(LIB_libbson_LICENSE "Apache-2.0")
 
 # r63 (2026-11-01) is 21 days old.
 set(LIB_inih_URL "https://github.com/benhoyt/inih")

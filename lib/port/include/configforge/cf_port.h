@@ -344,6 +344,8 @@ typedef int cf_bool;
 #if CF_HAVE_CLZ64 && defined(__BYTE_ORDER__) &&                                        \
     (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
 #define CF_WORD_LITTLE 1
+/* The word's bytes the other way about, by one instruction. */
+#define CF_WORD_SWAP(w) ((cf_u64)__builtin_bswap64(w))
 #else
 #define CF_WORD_LITTLE 0
 #endif

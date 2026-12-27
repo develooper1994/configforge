@@ -13,7 +13,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
   - tables of many names: 1.5 to 3.8 times
   - whole numbers 1.4 to 2 times; reals of a few digits 1.1 to 1.5, of 17 digits 1.4 to 1.9; one that is a power of two is turned to text about 30 times as fast
   - texts of many escapes: JSON 1.6 and 1.7 times, YAML 1.2, TOML 1.1 and 1.2; XML 1.0 to 1.2
-- The binary formats are read faster: CBOR 1.3 to 1.8 times where values are small, MessagePack, BSON, UBJSON, Smile, Ion, Avro and bencode by 6 to 23% (P-20, D-319)
+- The binary formats are read faster. Against 2.11.0, 1 MiB, by time, GCC and Clang alike (P-20, D-319):
+  - MessagePack: 1.6 to 2.4 times where values are small, 1.1 for long texts
+  - CBOR: 1.4 to 2.0 times where values are small
+  - BSON: 1.2 to 1.6 times
+  - UBJSON, Smile, Ion, Avro and bencode: 6 to 23%
 - Very small documents of every text format and of CBOR are read faster, 3 to 22% by time and 1 to 4% by instructions: a short UTF-8 text is checked without a loop, and JSON asks less before its first value (P-20)
 - Strings of many escapes are read faster: JSON by 13% with GCC and 6% with Clang, TOML by 5% and 3% (P-20)
 - `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
