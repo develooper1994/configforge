@@ -145,7 +145,7 @@ static void test_seconds(void) {
               !cf_datetime_from_unix(CF_I64_MAX, 0u, &d),
           "far away");
     check(!cf_datetime_from_unix(0, 1000000000u, &d), "a second of nanoseconds");
-    check(cf_datetime_from_unix(-62167219200, 0u, &d) &&
+    check(cf_datetime_from_unix(-(cf_i64)719528 * 86400, 0u, &d) &&
               cf_datetime_format(&d, buf, sizeof buf) == 20u,
           "the first");
     check_text(buf, "0000-01-01T00:00:00Z", "the first");

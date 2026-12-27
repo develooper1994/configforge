@@ -345,7 +345,7 @@ static cf_bool mp_timestamp(mp_scan* s, size_t start, size_t len, const char* na
     }
     if (len == 8u) {
         ns      = seconds >> 34;
-        seconds = seconds & 0x3FFFFFFFFu;
+        seconds = seconds & (((cf_u64)1u << 34) - 1u);
     }
     if (ns > 999999999u) {
         return cfi_bin_fail(&s->b, start, CF_REASON_SYNTAX,
