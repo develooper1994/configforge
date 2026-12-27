@@ -80,3 +80,25 @@ foreach(bad 65 -1 x "" 1x 99999999999)
     message(FATAL_ERROR "--jobs '${bad}':\n${refused_out}")
   endif()
 endforeach()
+
+# A pipe is read once only: the second writer that a second look would wait for
+# never comes.
+find_program(MKFIFO mkfifo)
+find_program(SH sh)
+if(UNIX AND MKFIFO AND SH)
+  foreach(n 1 2)
+    execute_process(COMMAND "${MKFIFO}" "${WORK}/pipe${n}" RESULT_VARIABLE rc)
+    execute_process(
+      COMMAND "${SH}" -c
+              "printf '{' > pipe${n} & \"$0\" check --jobs ${n} --as json pipe${n} g1.json; rc=$?; wait; exit $rc"
+              "${CODEC}"
+      WORKING_DIRECTORY "${WORK}"
+      TIMEOUT 20
+      RESULT_VARIABLE rc
+      OUTPUT_VARIABLE out)
+    string(REPLACE "pipe${n}" "pipe" said${n} "${rc}\n${out}")
+  endforeach()
+  if(NOT said1 STREQUAL said2 OR NOT said1 MATCHES "^1\npipe: .*g1.json: ok")
+    message(FATAL_ERROR "a pipe: one job\n${said1}\nand two\n${said2}")
+  endif()
+endif()

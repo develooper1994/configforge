@@ -142,9 +142,9 @@ static char* key_kept(cf_arena* ar, const seen* d, long at) {
     return key;
 }
 
-/* The literal as a value for the place that holds `was`. */
+/* The literal as a value for the place that holds `was`, one of the type `is`. */
 static int value_of(cf_value* out, const q_update* u, const q_set* set,
-                    const q_node* was, char* err, size_t cap) {
+                    const q_node* was, q_type is, char* err, size_t cap) {
     /* INI and .properties have texts alone, and are read and written as what they say.
      */
     const cf_bool typed =
@@ -178,11 +178,11 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
     } else if (cf_text_to_i64(text, strlen(text), &i, NULL)) {
         /* What `query` shows of a boolean is 0 or 1, and of a real any number. */
         cf_value_int(out, i);
-        if (was->type == Q_BOOL && (i == 0 || i == 1)) {
+        if (is == Q_BOOL && (i == 0 || i == 1)) {
             cf_value_bool(out, (i != 0) ? CF_TRUE : CF_FALSE);
         }
 #if CF_WITH_REAL
-        if (was->type == Q_REAL) {
+        if (is == Q_REAL) {
             cf_value_real(out, (double)i);
         }
 #endif
@@ -343,8 +343,17 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
         for (set = plan->set; set != NULL; set = set->next) {
             const long     at = target(u, plan, d, r->cells[k].i, set, err, cap);
             cf_doc_change* ch = &e->ch[e->n];
+            q_type         is;
 
-            if (at < 0 || value_of(&ch->value, u, set, &v->rows[at], err, cap) != 0) {
+            if (at < 0) {
+                return 2;
+            }
+            is = v->rows[at].type;
+            if (is == Q_NULL && d->member != NULL) {
+                /* A null has its column's type. */
+                is = column_type(d, plan->rel[0].table->column[set->to->col]);
+            }
+            if (value_of(&ch->value, u, set, &v->rows[at], is, err, cap) != 0) {
                 return 2;
             }
             if (same(&ch->value, &v->rows[at].value)) {

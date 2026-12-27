@@ -127,6 +127,13 @@ if(JSON)
   file(WRITE "${WORK}/a.json5" "// c\n{ s: [ {v: 1,}, /* d */ {v: 2} ] }\n")
   both(a.json5 "s=a.json5#s" "s[0].v: 1 -> 7\n"
        "// c\n{ s: [ {v: 7,}, /* d */ {v: 2} ] }\n" "UPDATE s SET v = 7 WHERE v = 1")
+  # A null takes its column's type.
+  file(WRITE "${WORK}/null.json"
+       "{\"s\": [{\"v\": 1.5, \"b\": true}, {\"v\": null, \"b\": null}]}\n")
+  both(null.json "s=null.json#s"
+       "s[0].v: 1.5 -> 3.0\ns[0].b: true -> false\ns[1].v: null -> 3.0\ns[1].b: null -> false\n"
+       "{\"s\": [{\"v\": 3.0, \"b\": false}, {\"v\": 3.0, \"b\": false}]}\n"
+       "UPDATE s SET v = 3, b = 0")
   # A column has one type; the node view sets what it is told.
   up(2 "" "'s\\[0\\].v' is string, and the column 'v' is int"
      "UPDATE s SET v = 'q' WHERE v = 7" --source "s=a.json5#s" --write)

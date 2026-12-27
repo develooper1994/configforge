@@ -12,6 +12,8 @@ set_tests_properties(unit.test_stream_native PROPERTIES TIMEOUT 2400)
 # M-14: it reads tests/codec/pairs.manifest and its documents from the root.
 set_tests_properties(unit.test_dom PROPERTIES WORKING_DIRECTORY
                                                 ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+# It holds window.c itself, whose functions are then not a DLL's.
+target_compile_definitions(test_place PRIVATE CF_LINKS_STATIC=1)
 # M-16: it reads its JSON documents from the source root.
 set_tests_properties(unit.test_insitu PROPERTIES WORKING_DIRECTORY
                                                   ${CMAKE_CURRENT_SOURCE_DIR}/../../..)

@@ -1083,6 +1083,35 @@ static void test_json_names(void) {
     check(bad == 0, "a name is written as a text of its bytes is");
 }
 
+/* A text in the sink's own buffer is read before it is written over: one byte ahead,
+   where the opening quote takes, and with room for the quick way. */
+static void test_own_buffer(void) {
+    static const char text[] = "a\x7f"
+                               "bc~ plain words, and more of them than a step takes";
+    static char       buf[1024];
+    cf_sink           s;
+
+    memset(buf, 0, sizeof buf);
+    memcpy(buf + 1, text, sizeof text - 1u);
+    cf_sink_init(&s, buf, sizeof buf);
+    cf_sink_json_string(&s, buf + 1, sizeof text - 1u);
+    check(s.len == sizeof text + 1u && buf[0] == '"' &&
+              memcmp(buf + 1, text, sizeof text - 1u) == 0 && buf[s.len - 1u] == '"',
+          "a text one byte ahead in the sink's own buffer");
+    /* Escapes that end before the place of the text. */
+    memcpy(buf + 64,
+           "\"\n\x7f"
+           "b",
+           4u);
+    cf_sink_init(&s, buf, sizeof buf);
+    cf_sink_json_string(&s, buf + 64, 4u);
+    check(s.len == 8u && memcmp(buf,
+                                "\"\\\"\\n\x7f"
+                                "b\"",
+                                8u) == 0,
+          "escapes before the text");
+}
+
 int main(void) {
     test_yaml_breaks();
     test_yaml_long();
@@ -1093,6 +1122,7 @@ int main(void) {
     test_json_sink_caps();
     test_refs();
     test_places();
+    test_own_buffer();
     test_tag();
     return cf_test_done();
 }

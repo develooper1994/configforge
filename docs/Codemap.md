@@ -3100,15 +3100,15 @@
 - cf_sink_terminate 380-384
 - cf_sink_overflowed 386-388
 - json_letter 393-406
-- json_byte 409-426
-- cfi_json_string_at 432-456
-- cf_sink_json_string 458-484
-- cf_sink_json_value 486-509
-- literal_digits 514-535
-- literal_pass 538-575
-- cfi_sink_literal 577-580
-- cfi_sink_text_refs 583-596
-- cf_loc_text 606-635
+- json_byte 410-428
+- cfi_json_string_at 434-458
+- cf_sink_json_string 460-486
+- cf_sink_json_value 488-511
+- literal_digits 516-537
+- literal_pass 540-577
+- cfi_sink_literal 579-582
+- cfi_sink_text_refs 585-598
+- cf_loc_text 608-637
 `lib/serialize/src/bplist.c`
 - struct bp_level 43-48
 - struct bp_scan 50-62
@@ -5447,25 +5447,25 @@
 - struct cv_node 20-41
 - struct cv_tree 44-61
 `tools/codec/detect.c`
-- ignore_value_text 20-25
-- keep_table 30-35
-- keep_scalar 37-46
-- keep_end 48-51
-- lend_text 53-55
-- lend_work 57-59
-- check_strict_json 62-76
-- read_stdin 89-124
-- codec_named 126-143
-- codec_read 145-204
-- codec_detect 206-245
-- ck_usage 247-251
-- struct ck_run 255-267
-- ck_holds 269-279
-- ck_job 284-307
-- ck_file 310-337
-- ck_jobs 340-358
-- ck_args 361-400
-- codec_check 402-437
+- ignore_value_text 21-26
+- keep_table 31-36
+- keep_scalar 38-47
+- keep_end 49-52
+- lend_text 54-56
+- lend_work 58-60
+- check_strict_json 63-77
+- read_stdin 90-125
+- codec_named 127-144
+- codec_read 146-205
+- codec_detect 207-246
+- ck_usage 248-252
+- struct ck_run 256-268
+- ck_holds 270-280
+- ck_job 285-311
+- ck_file 314-341
+- ck_jobs 344-362
+- ck_args 365-404
+- codec_check 406-441
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-48
@@ -6960,10 +6960,10 @@
 - column_type 284-298
 - type_of 300-306
 - types_kept 310-323
-- gather 325-372
-- timed_alloc 375-377
-- timed_release 379-382
-- q_update_make 384-441
+- gather 325-381
+- timed_alloc 384-386
+- timed_release 388-391
+- q_update_make 393-450
 `tools/query/update.h`
 - struct q_update 11-16
 `tools/query/whole.c`

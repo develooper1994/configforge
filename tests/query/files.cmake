@@ -27,7 +27,7 @@ if(NOT YAML)
 endif()
 file(WRITE "${WORK}/h/b.yaml" "s:\n  - {n: web, port: 80}\n  - {n: db, port: 5432}\n")
 file(WRITE "${WORK}/h/a.yaml" "s:\n  - {n: web, port: 81, tls: true}\n")
-file(WRITE "${WORK}/h/B.yaml" "s:\n  - {n: web, port: null}\n")
+file(WRITE "${WORK}/h/C.yaml" "s:\n  - {n: web, port: null}\n")
 file(WRITE "${WORK}/h/empty.yaml" "s: []\n")
 file(WRITE "${WORK}/h/.hidden.yaml" "s:\n  - {n: no}\n")
 file(WRITE "${WORK}/h/note.txt" "no document\n")
@@ -36,7 +36,7 @@ file(WRITE "${WORK}/h/é1.yml" "s:\n  - {n: e}\n")
 # By the bytes of the names; the union of the columns; a file without a row; a
 # directory, a hidden file and another ending are not there.
 run(0
-    "file,n,port,tls\nh/B.yaml,web,,\nh/a.yaml,web,81,1\nh/b.yaml,web,80,\nh/b.yaml,db,5432,\n"
+    "file,n,port,tls\nh/C.yaml,web,,\nh/a.yaml,web,81,1\nh/b.yaml,web,80,\nh/b.yaml,db,5432,\n"
     "^$" "SELECT * FROM t" --source "t=h/*.yaml#s" --format csv)
 run(0 "file\nh/b.yaml\n" "^$" "SELECT file FROM t WHERE n = 'db'" --source
     "t=h/*.yaml#s" --format csv)
@@ -55,7 +55,7 @@ execute_process(
   COMMAND "${QUERY}" "SELECT n FROM t" --source "t=h/?.yaml#s" --emit-sql standard
   WORKING_DIRECTORY "${WORK}" OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT out MATCHES
-   "\"locator\": \"h/\\?.yaml\".*\"files\": .\"h/B.yaml\", \"h/a.yaml\", \"h/b.yaml\".}")
+   "\"locator\": \"h/\\?.yaml\".*\"files\": .\"h/C.yaml\", \"h/a.yaml\", \"h/b.yaml\".}")
   message(FATAL_ERROR "manifest: ${out}${err}")
 endif()
 

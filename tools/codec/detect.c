@@ -9,6 +9,7 @@
 #include "../jobs.h"
 #include "../say.h"
 #include "codec.h"
+#include "../out_file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -282,10 +283,13 @@ static cf_bool ck_holds(const ck_run* r, const cf_codec* c, const cf_blob* blob,
    again. So a refusal is found and said in one place, whatever --jobs is, and what
    that place uses no thread shares. */
 static void ck_job(void* ctx, size_t i) {
-    ck_run* const   r    = (ck_run*)ctx;
-    const char*     path = r->file[i];
-    cf_arena* const ar   = (strcmp(path, "-") != 0) ? cf_arena_new(NULL, 0) : NULL;
-    cf_error        err  = CF_ERROR_INIT;
+    ck_run* const r    = (ck_run*)ctx;
+    const char*   path = r->file[i];
+    /* What is read once only, a pipe or standard input, is ck_file's alone. */
+    cf_arena* const ar  = (strcmp(path, "-") != 0 && out_file_regular(path))
+                              ? cf_arena_new(NULL, 0)
+                              : NULL;
+    cf_error        err = CF_ERROR_INIT;
     cf_blob         blob;
 
     if (ar == NULL) {
