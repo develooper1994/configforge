@@ -3,6 +3,26 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.11.0 — 2026-12-27
+
+### Added
+
+- The settings inside an HTML page are read: `<script type="application/json">` under its `id`, and named `meta` values under `meta`; `.html` and `.htm`, behind `CF_WITH_HTML` (D-313)
+- `configforge convert --to sql --dialect postgres --copy` writes the rows as `COPY ... FROM stdin`, for `psql` (D-318)
+- `configforge query --document` writes a whole SQLite database, a PostgreSQL schema or a script of SQL as one document in any format that holds it; what `convert --to sql` made comes back as the document it was made of, and `--nest` puts the rows of a table in the rows they name (D-317)
+- `configforge convert --to sql` writes a document's lists of tables as related tables of SQL, with `--key` for a record's own key and `--ref` for a foreign key; what the tables could not give back is refused by its path (D-316)
+- `configforge convert --to sql --shape nodes` writes any document as a script of SQL that makes a table of its nodes, for SQLite or PostgreSQL, with nothing lost (D-315)
+- `configforge query --format <name>` writes its rows in every format that is written and has a list of tables, under `--name <key>` where the format needs one (D-314)
+- CSV and TSV are read and written: a list of tables under `rows`, its first record the names; `configforge convert --rows <key>` names the list on the other side (D-312)
+
+### Fixed
+
+- A value of a `cf_dom` read from a binary document has its own byte as its place; it had the first value's
+- `configforge query --format` refuses text and column names that are not UTF-8; they were written as they were
+- `configforge query --format` ends with exit 2 where a long result cannot be written, as on a full disk; it could end with 0. `configforge diff` asks the same of its output
+- The YAML writer gives an empty list at the top as `[]`; it wrote nothing, which reads as an empty table
+- The one-file `configforge.c`, and sources compiled without CMake, have XML and the editing of documents by default, as a CMake build does; each was left out without a word
+
 ## 2.10.0 — 2026-12-26
 
 ### Added

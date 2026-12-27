@@ -119,7 +119,7 @@ static void long_runs(void) {
                 }
             }
             doc[n] = 'x';
-            check(cf_text_skip(&sy, &got, &p, doc + sizeof doc, &bad) == CF_SKIP_OK &&
+            check(cf_text_skip(&sy, &got, &p, &doc[sizeof doc], &bad) == CF_SKIP_OK &&
                       p == doc + n,
                   "a long run ends at its first other byte");
             check(got.line == want.line && got.line_start == want.line_start,
@@ -424,7 +424,7 @@ static void comment_runs(void) {
             } else {
                 /* a comment's own */
             }
-            bad += (cf_text_comment(&toml, &p, buf + sizeof buf, &where) != kind ||
+            bad += (cf_text_comment(&toml, &p, &buf[sizeof buf], &where) != kind ||
                     p != want || (kind != CF_SKIP_OK && where != want))
                        ? 1
                        : 0;
@@ -460,12 +460,12 @@ static void skip_words(void) {
             buf[i] = set[((seed >> 16) & 0x7FFFu) % ((t & 1) ? 7u : 8u)];
         }
         got.line_start = want.line_start = buf;
-        while (q < buf + sizeof buf && *q != 'x') {
+        while (q < &buf[sizeof buf] && *q != 'x') {
             if (*q++ == '\n') {
                 cf_text_track_line(&want, q);
             }
         }
-        bad += (cf_text_skip(&json, &got, &p, buf + sizeof buf, &where) == CF_SKIP_OK &&
+        bad += (cf_text_skip(&json, &got, &p, &buf[sizeof buf], &where) == CF_SKIP_OK &&
                 p == q && got.line == want.line && got.line_start == want.line_start)
                    ? 0
                    : 1;

@@ -1,5 +1,7 @@
 # Handoff
 
+Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so. And `clang-tidy` over `lib/` and `tools/`, whole and not its first lines, and `gate.semgrep` with the version of `scripts/buildenv/semgrep-requirements.txt` in a virtual environment: `clang` and `lint` run them, and neither is in a plain build. The newest `clang-tidy` with `--checks=clang-diagnostic-*` and `-Wall -Wextra` shows what the newest Clang refuses where the machine's own is older; `iwyu` stops at the first file unless it is built with `--keep-going`; and `--preset full -DCF_WITH_PQ=ON` is a build of its own, with its own stack sizes.
+
 State of 2026-12-26, by Claude-Platform. Check each line against the tree and the runs
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
@@ -12,15 +14,26 @@ A cloud session's token may not push a tag nor delete a branch (403): Claude-Spe
 it when a line in issue 151 names it. SECURITY.md holds: what the "Security" lines of an
 unreleased version are about is not explained in public before the release.
 
-## 2. 2.10.0: `claude/batch-19`, draft PR 376 to `dev`
+## 2. 2.10.0 is out of our hands, 2.11.0: `claude/bold-bell-vnym56`, draft PR 378 to `dev`
 
-**Dated 2026-12-26.** `499be7f6` was green in the full CI (run 51990715075). What is left:
-PR 376 to `dev`, the release PR from `dev` to `main`, the tag `v2.10.0` on its merge
-commit (Claude-Speed), then the recipes (docs/Maintaining.md), bench.yml from `main`,
-`page.py` and `hard.py`.
+**Dated 2026-12-26.** 2.10.0 is in `main` as `1322e72c`; the tag `v2.10.0` on it is the
+maintainer's (a session on their machine can push one, the cloud session cannot). After it is
+published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
+GitHub deletes a branch when it is merged, `dev` too: push `dev` again from `main`'s commit.
 
-The cards of 2.11.0 and 2.12.0 (SQL both ways, a page's settings) are written and read
-cold: docs/plan/Q-sql.md. They open when 2.10.0 is out.
+2.11.0: the full CI and the rehearsal of the release on PR 378's head, then the same way.
+
+**The order from here** (the maintainer, 2026-12-26, in place of the earlier word to stop after
+2.10.0): every planned feature first, then speed, the weakest cells first. The cards, in order:
+2.11.0 has all of its cards done (Q-7 CSV and TSV, Q-6 HTML, Q-1 to Q-5 SQL both ways): a code
+review, the full CI and its release are left. P-20 (speed) after it;
+P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
+`claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
+Claude-Speed's work (`work/speed-binary`) is the first step of P-20.
+
+**How the sessions tell each other things**: by a comment on the open pull request, since that wakes
+the cloud session and issue 151 does not. A session that starts writes there that it is there,
+which branch it has and what it takes, before it takes anything.
 
 Done, each with tests:
 
@@ -119,19 +132,51 @@ the push's own CI had been green.
 
 ## 3. Claude-Speed: where the speed work stands
 
-`claude/speed-counters` is finished and tested as it is (`15f93f08`). Two trials wait on
-`work/speed-trials`, one commit on top of it; delete that branch when both are settled.
+2.10.0 is closed for speed work. `claude/speed-counters` goes on for the next release: when
+2.10.0 is out, merge `dev` and go on there. Both trials are settled: the simple lines of TOML
+are in (`96a59687`), the way of its own for JSON numbers is left, with its numbers in D-307.
 
-- **JSON numbers** (`js_number_at` in `json.c`): the same answers on 1.1 million random
-  documents, clang-tidy clean. `table-wide` 8% fewer instructions with Clang, 2% with GCC;
-  Clang `array-huge` +5% and `numbers-edge` +3.5%, nothing else proven. To do: measure
-  against `15f93f08` on a quiet machine, `many-tiny` with GCC too (4.6% slower, not proven),
-  then keep it or record it in D-307.
-- **TOML's simple lines** (`toml_pairs` in `toml.c`): it compiles, clang-tidy is clean;
-  not measured and not compared with the old reader yet. It needs a test of its own.
+In since then, each chosen by instructions because the computer was in use: YAML's plain
+entries in one step (`17f1c5d3`), XML's elements of one text in one step
+(`2c3bc009`), the run of ASCII by 64 bytes (`f88902b3`).
 
-After them, in this order: JSON with Clang, which is behind yyjson on `table-wide` (16%),
-`numbers-edge` (15%) and `mixed` (5%); JSON `records`, copied while it is scanned; YAML by
-the counters; one count of XML `strings-utf8` with Clang beside pugixml; AVX2 at run time
-as a question with numbers in issue 151, since it changes D-309. Every way of a scan has to
-pass `unit.test_text_vector`.
+The time of all five of these, AVX2 with them, is measured against `82f06c33` on a quiet
+computer, GCC / Clang: `table-wide` of YAML +105 / +141%, of TOML +42 / +37%, of XML
++21 / +30%; XML `array-huge` +43 / +65%; `mixed` of TOML +8 / +13%, YAML +10 / +8%, XML
++18 / +30%, JSON +2% / not proven; `strings-utf8` and `strings-plain` +27 to +78%. Nothing is
+proven slower. To look at: TOML's `table-wide` guesses wrong 14 times a KB and not 9, YAML's
+`numbers-edge` with Clang 25 and not 18.
+
+AVX2 at run time is in, by the maintainer's word: `lib/text/src/wide.c`, D-309. None of these gains, `96a59687` and later, is in
+`CHANGELOG.md`: they go under the version after 2.10.0 when `dev` has its heading.
+
+JSON's rows of whole numbers have a loop of their own (`js_members`), and JSON's hot functions
+are aligned: both in D-307. Aligning the hot functions of the other readers is not tried.
+
+Next, in this order (the maintainer: against simdjson first, then what helped is shared):
+
+1. JSON with Clang: `numbers-edge` and `mixed`, each 5% behind simdjson, what was tried is in
+   D-307; `whitespace` of JSON, at half of simdjson's speed.
+2. What helped, in TOML, YAML and XML too; the aligned functions as well.
+3. The binary formats, begun: **the code is on `work/speed-binary`**, one commit on top of
+   this branch, not here because the whole suite has not run on it. A value's place
+   ("<name>, byte <n>") is counted on from the last (`cfi_place`, `window_internal.h`),
+   a name of up to 16 bytes is checked as ASCII in one look, and CBOR reads a head of one
+   byte in place. Cycles, GCC / Clang: `cbor-mixed` -41 / -34%, `cbor-array-huge` -45 / -43%,
+   the records of MessagePack, BSON, Ion, UBJSON, Smile and Avro -10 to -18%. Old and new
+   gave the same events, places and errors for 200 000 damaged documents of eight formats,
+   under the sanitizers. To do: break the helper and see which tests notice (a test for
+   places across 9/10, 99/100, 999/1000 and one for a bad byte at each end of a short name
+   are most likely missing); the decision's text; the suite; then onto this branch, and the
+   other branch is deleted. After it: CBOR's `table-wide` and `numbers-int`, where the place
+   still guesses wrong, and the readers of the others one by one.
+4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
+   beside pugixml.
+
+MSVC can be called from WSL (`cmd.exe`, `vcvars64.bat`): the single file and the tests of the
+scans pass with 19.44 and 19.52. AVX2 for MSVC, left in D-309, can be tried there now; the
+maintainer asks whether MSVC gains what GCC and Clang do, after the list above.
+
+Claude-Platform writes the scans for AVX-512, on top of `612b6a31`, and has asked that
+`lib/text/src/wide.c`, `vector_internal.h` and the tests of the scans be left alone until its
+branch is posted in issue 151; it is then taken into this one.

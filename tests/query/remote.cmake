@@ -215,3 +215,46 @@ q_run(emitted 0 "${ONE}" --source "${PG}.registrations" --emit-sql standard)
 if(NOT "${q_out}" MATCHES "\"adapter\": \"postgres\", \"profile\": \"good\"")
   message(FATAL_ERROR "emitted: no profile in the manifest:\n${q_out}")
 endif()
+
+# 8. A schema whole, as one document (Q-4, D-317).
+q_run(whole 0 --document --source "postgres:good/company" --format json --nest
+      emp.dept)
+string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
+set(WHOLE
+    "{\"dept\":[{\"id\":1,\"name\":\"a\",\"open\":false,\"emp\":[{\"id\":2,\"Dept\":-0.0}]},{\"id\":2,\"name\":\"b\",\"open\":true,\"emp\":[{\"id\":1,\"Dept\":-2.0},{\"id\":3,\"Dept\":1.5}]}],\"Emp\":[]}"
+)
+if(NOT "${q_out}" STREQUAL "${WHOLE}")
+  message(FATAL_ERROR "whole: the document is\n${q_out}\nnot\n${WHOLE}")
+endif()
+if(NOT "${q_err}" MATCHES "not in the document: 1 views, 0 triggers")
+  message(FATAL_ERROR "whole: the view is not said: ${q_err}")
+endif()
+q_run(cased 0 --document --source "postgres:good/cased" --format json --nest c.up)
+string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
+if(NOT "${q_out}" MATCHES "\"p\":\\[{\"K\":2,\"k\":1,\"c\":\\[{\"id\":5}\\]}\\]")
+  message(FATAL_ERROR "cased: the wrong one of two names: ${q_out}")
+endif()
+q_run(heirs 0 --document --source "postgres:good/heirs" --format json)
+string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
+if(NOT "${q_out}" STREQUAL
+   "{\"up\":[{\"id\":1}],\"down\":[{\"id\":2,\"extra\":\"x\"}],\"parts\":[{\"id\":7}]}")
+  message(FATAL_ERROR "heirs: a row is in two tables, or in none: ${q_out}")
+endif()
+q_refused(whole_type "amount.*numeric" --document --source
+          "postgres:good/inventory" --format json)
+q_refused(whole_none "there is no table in it" --document --source
+          "postgres:good/nowhere" --format json)
+foreach(shape records nodes)
+  string(REPLACE "records" "made" schema "${shape}")
+  execute_process(
+    COMMAND "${CODEC}" convert "${DATA}/../../codec/data/sql-${shape}.json" --to
+            json
+    OUTPUT_VARIABLE WHOLE
+    RESULT_VARIABLE rc)
+  foreach(from ${schema} copied_${schema})
+    q_run(${from} 0 --document --source "postgres:good/${from}" --format json)
+    if(NOT rc EQUAL 0 OR NOT "${q_out}" STREQUAL "${WHOLE}")
+      message(FATAL_ERROR "${from}: the document is\n${q_out}\nnot\n${WHOLE}")
+    endif()
+  endforeach()
+endforeach()

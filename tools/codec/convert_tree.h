@@ -54,6 +54,8 @@ typedef struct cv_tree {
     size_t    serial;
     size_t    spent;
     size_t    budget;
+    cv_node*  rows;    /* the list a target that is one table is written from, */
+    cv_node*  columns; /* and a table with its records' names */
     cf_bool   over;
     cf_bool   nomem;
 } cv_tree;
@@ -62,6 +64,12 @@ typedef struct cv_tree {
    event out of place. */
 cv_node* cv_member(cv_tree* t, cv_nkind kind, const char* name, size_t n,
                    const cf_value* v);
+/* A tree of `ar` with nothing in it, for a document that no reader gives but events of
+   cv_member's: false without memory. */
+cf_bool cv_empty_tree(cv_tree* t, cf_arena* ar, const char* name);
+/* The real `n` keeps the digits `p` spells it with where a double does not hold them
+   all: false without memory. */
+cf_bool cv_digits(cv_tree* t, cv_node* n, const char* p, size_t len);
 /* The member of `parent` called `name`, or NULL. */
 cv_node* cv_look(const cv_tree* t, const cv_node* parent, const char* name, size_t n);
 
@@ -86,6 +94,13 @@ int cv_read_beside(cv_tree* with, const cf_blob* in, const cf_codec* from, cv_tr
    are left out of it. */
 int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_flags,
              cf_error* err);
+
+/* Whether a document of `c` is one table, a list of records under "rows": CSV, TSV. */
+cf_bool cv_is_table(const cf_codec* c);
+/* The list called `name` is the one such a target is written from, or the one that was
+   read has that name: just one of the two is a table. 0, or 2 with `err` set. */
+int cv_rows(cv_tree* t, const char* name, const cf_codec* from, const cf_codec* to,
+            cf_error* err);
 
 /* The tables under `n` that hold nothing any more, because all that was in them was
    taken out, left out of it when `to` has no empty table; each is said on stderr. */

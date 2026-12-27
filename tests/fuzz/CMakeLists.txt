@@ -60,6 +60,12 @@ endif()
 if(CF_WITH_PROPERTIES)
   list(APPEND readers properties)
 endif()
+if(CF_WITH_HTML)
+  list(APPEND readers html)
+endif()
+if(CF_WITH_CSV)
+  list(APPEND readers csv tsv)
+endif()
 if(CF_WITH_CBOR)
   list(APPEND readers cbor)
 endif()
@@ -159,7 +165,10 @@ set(all_readers
     flatbuffers_schema
     capnp
     capnp_schema
-    contract)
+    contract
+    csv
+    tsv
+    html)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -169,6 +178,9 @@ set(utf8_readers
     toml
     yaml
     properties
+    csv
+    tsv
+    html
     dotenv
     hcl
     hocon
@@ -288,6 +300,100 @@ if(CF_WITH_EMIT
             -max_len=8192 -seed_inputs=${chain_seeds} -print_final_stats=1)
   math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
   set_tests_properties(fuzz.chain PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
+# Q-2: a document as a script of SQL, run in SQLite and held to the document.
+if(CF_WITH_EMIT
+   AND CF_WITH_SQLITE
+   AND CF_WITH_JSON)
+  set(sql_dir "${CMAKE_CURRENT_BINARY_DIR}")
+  file(WRITE "${sql_dir}/fuzz_sql_seed1"
+       "0{\"a'b\": [1, 79.0116619, true, null, \"'); -- \\r\\n{r}\"]}")
+  file(WRITE "${sql_dir}/fuzz_sql_seed2" "5a: [x, 'it''s', {b: 1e300}]\n")
+  file(WRITE "${sql_dir}/fuzz_sql_seed3" "2[a.\"b;c\"]\nd = -0.0\n")
+  add_executable(
+    fuzz_sql
+    sql.c ${CMAKE_SOURCE_DIR}/tools/codec/sql_out.c
+    ${CMAKE_SOURCE_DIR}/tools/codec/sql_records.c
+    ${CMAKE_SOURCE_DIR}/tools/codec/convert_core.c
+    ${CMAKE_SOURCE_DIR}/tools/node_path.c)
+  target_compile_definitions(fuzz_sql PRIVATE CF_INTERNAL_API=1)
+  target_include_directories(fuzz_sql PRIVATE ${CMAKE_SOURCE_DIR}/tools/codec
+                                              ${CF_SQLITE_INCLUDE_DIR})
+  target_link_libraries(fuzz_sql PRIVATE configforge_serialize
+                                         ${CF_SQLITE_LIBRARY})
+  configforge_apply_analysis(fuzz_sql)
+  cf_fuzz_engine(fuzz_sql)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_sql")
+  add_test(
+    NAME fuzz.sql
+    COMMAND
+      fuzz_sql corpus_sql -max_total_time=${CF_FUZZ_SECONDS} -max_len=8192
+      -seed_inputs=fuzz_sql_seed1,fuzz_sql_seed2,fuzz_sql_seed3
+      -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.sql PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
+# Q-4: any bytes as a script of SQL, and what it made as a document.
+if(CF_WITH_SQLITE AND CF_WITH_JSON)
+  set(q "${CMAKE_SOURCE_DIR}/tools/query")
+  set(d "${CMAKE_SOURCE_DIR}/tests/codec/data")
+  add_executable(
+    fuzz_script
+    script.c ${q}/script.c ${q}/whole.c ${q}/source.c ${q}/documents.c
+    ${q}/lite.c ${q}/node_view.c ${CMAKE_SOURCE_DIR}/tools/node_path.c
+    ${CMAKE_SOURCE_DIR}/tools/codec/convert_core.c)
+  target_compile_definitions(fuzz_script PRIVATE CF_INTERNAL_API=1)
+  target_include_directories(fuzz_script PRIVATE ${q} ${CF_SQLITE_INCLUDE_DIR})
+  target_link_libraries(fuzz_script PRIVATE configforge ${CF_SQLITE_LIBRARY})
+  configforge_apply_analysis(fuzz_script)
+  cf_fuzz_engine(fuzz_script)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_script")
+  add_test(
+    NAME fuzz.script
+    COMMAND
+      fuzz_script corpus_script -max_total_time=${CF_FUZZ_SECONDS}
+      -max_len=8192
+      -seed_inputs=${d}/sql-nodes.sqlite.sql,${d}/sql-records.sqlite.sql
+      -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.script PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
+# Q-5: documents to SQL and back, and SQL to documents and back.
+if(CF_WITH_SQLITE
+   AND CF_WITH_JSON
+   AND CF_WITH_REAL)
+  set(q "${CMAKE_SOURCE_DIR}/tools/query")
+  set(c "${CMAKE_SOURCE_DIR}/tools/codec")
+  foreach(shape nodes records)
+    file(READ "${CMAKE_SOURCE_DIR}/tests/codec/data/sql-${shape}.json" text)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fuzz_sql_both_${shape}" "0${text}")
+  endforeach()
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fuzz_sql_both_script"
+       "4CREATE TABLE a(b INTEGER PRIMARY KEY, c, d BOOLEAN);\n"
+       "INSERT INTO a VALUES(1, 'x', 0), (2, NULL, 1), (3, 1.5, 1);\n")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fuzz_sql_both_made"
+       "8The bytes that choose the rows, the columns and the values of each.")
+  add_executable(
+    fuzz_sql_both
+    sql_both.c ${q}/script.c ${q}/whole.c ${q}/source.c ${q}/documents.c
+    ${q}/lite.c ${q}/node_view.c ${c}/convert_core.c ${c}/sql_out.c
+    ${c}/sql_records.c ${CMAKE_SOURCE_DIR}/tools/node_path.c)
+  target_compile_definitions(fuzz_sql_both PRIVATE CF_INTERNAL_API=1)
+  target_include_directories(fuzz_sql_both PRIVATE ${q} ${c}
+                                                   ${CF_SQLITE_INCLUDE_DIR})
+  target_link_libraries(fuzz_sql_both PRIVATE configforge ${CF_SQLITE_LIBRARY})
+  configforge_apply_analysis(fuzz_sql_both)
+  cf_fuzz_engine(fuzz_sql_both)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_sql_both")
+  set(seeds fuzz_sql_both_nodes,fuzz_sql_both_records,fuzz_sql_both_script,fuzz_sql_both_made)
+  add_test(NAME fuzz.sql_both
+           COMMAND fuzz_sql_both corpus_sql_both -max_total_time=${CF_FUZZ_SECONDS}
+                   -max_len=8192 -seed_inputs=${seeds} -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.sql_both PROPERTIES LABELS fuzz TIMEOUT ${limit})
 endif()
 
 # Y-16, Y-17: any bytes to a built-in unpacking method. The seeds are files:

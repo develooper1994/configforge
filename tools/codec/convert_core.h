@@ -42,6 +42,9 @@ typedef struct cv_result {
     cf_blob           out;     /* the target's bytes, in the arena */
 } cv_result;
 
+/* What a finding says of the node: the words after its path. */
+const char* cv_words(cv_kind kind);
+
 /* `in` read through `from`, written through `to`: the tree, the passes,
    the replay. 0 when written, with *res set; else the exit code convert
    would give (1 a document `from` refuses, 2 a bound or no memory, 3 a

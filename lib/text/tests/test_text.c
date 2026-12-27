@@ -339,7 +339,7 @@ static void test_valid_blocks(void) {
         text[9] = '\x80';
         i       = 0;
         while (i < sizeof text && k != 0u) {
-            k = cf_text_utf8_decode(text + i, text + sizeof text, &cp);
+            k = cf_text_utf8_decode(text + i, &text[sizeof text], &cp);
             i += k;
         }
         bad += (cf_text_utf8_valid(text, sizeof text) == i) ? 0 : 1;
@@ -372,7 +372,7 @@ static void test_valid_steps(void) {
             text[at + 2] = '\x80';
             text[at + 3] = ((t & 1) != 0) ? '\x80' : 'x';
             while ((i < sizeof text) && (k != 0u)) {
-                k = cf_text_utf8_decode(text + i, text + sizeof text, &cp);
+                k = cf_text_utf8_decode(text + i, &text[sizeof text], &cp);
                 i += k;
             }
             bad += (cf_text_utf8_valid(text, sizeof text) == i) ? 0 : 1;

@@ -14,12 +14,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef CF_NO_SIMD
+#ifdef CF_TEST_SIXTEEN /* test_text_vector_sixteen.c */
+#define CF_NO_AVX2 1
+#elif !defined(CF_NO_SIMD)
 #define CF_NO_SIMD 1
 #endif
 #define cf_text_plain words_plain
 #define cf_text_plain_ascii words_plain_ascii
 #define cfi_text_markup words_markup
+#define cfi_text_marks words_marks
 #define cf_text_break words_break
 #define cf_text_eol words_eol
 #define cf_text_blanks words_blanks
@@ -34,6 +37,8 @@
 size_t      cf_text_plain(const char* p, size_t n, char quote);
 size_t      cf_text_plain_ascii(const char* p, size_t n, char quote);
 size_t      cfi_text_markup(const char* p, size_t n, char other);
+size_t      cfi_text_marks(const char* p, size_t n, char sep, cf_u16* at, size_t cap,
+                           size_t* seen);
 size_t      cf_text_break(unsigned rule, const char* p, const char* end);
 const char* cf_text_eol(unsigned rule, const char* p, const char* end);
 const char* cf_text_blanks(unsigned set, const char* p, const char* end);
@@ -47,26 +52,72 @@ int         cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char*
 size_t      cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp);
 size_t      cf_text_utf8_valid(const char* p, size_t n);
 size_t      cf_text_utf8_encode(cf_u32 cp, char out[4]);
+#include "../src/marks.c"
 #include "../src/plain.c"
 #include "../src/space.c"
 #include "../src/utf8.c"
 #undef cf_text_plain
 #undef cf_text_plain_ascii
 #undef cfi_text_markup
+#undef cfi_text_marks
 #undef cfi_text_blank_run
 #undef cf_text_utf8_valid
 
-#ifdef VECTOR_BYTES
-#error "the scans of this file are to be those by words"
+#if defined(VECTOR_WIDE) || (defined(VECTOR_BYTES) && !defined(CF_TEST_SIXTEEN))
+#error "the scans of this file are to be those by words, or by sixteen bytes"
 #endif
 
-#define LONGEST 210u
+#define LONGEST 330u
 
 static unsigned long g_seed = 1ul;
+
+/* Under Valgrind one place in so many of a long text, and one pair of bytes: it looks
+   for a read outside a text, which hangs on the length and on where a scan stops, and
+   every length is there. Each run without it, the sanitizers' too, has all of them. */
+static size_t g_thin = 1u;
 
 static unsigned next(unsigned below) {
     g_seed = ((g_seed * 1103515245ul) + 12345ul) & 0x7FFFFFFFul;
     return (unsigned)(g_seed >> 8) % below;
+}
+
+/* Every mark of the n bytes at p, block by block of `cap` places, is where a look at
+   each byte finds one; both ways. */
+static int marks_agree(const char* p, size_t n, char sep, size_t cap) {
+    cf_u16   at[130];
+    size_t   from    = 0u;
+    size_t   next_at = 0u;
+    unsigned way;
+
+    for (way = 0u; way < 2u; ++way) {
+        from    = 0u;
+        next_at = 0u;
+        while (from < n) {
+            size_t       seen = 0u;
+            const size_t got =
+                (way == 0u) ? cfi_text_marks(p + from, n - from, sep, at, cap, &seen)
+                            : words_marks(p + from, n - from, sep, at, cap, &seen);
+            size_t i;
+
+            if ((seen == 0u) || (seen > (n - from)) || (got > cap)) {
+                return 0;
+            }
+            for (i = 0u; i <= got; ++i) {
+                const size_t to = (i < got) ? (from + at[i]) : (from + seen);
+
+                while ((next_at < to) && (p[next_at] != sep) && (p[next_at] != '"') &&
+                       ((unsigned char)p[next_at] > 0x0Du)) {
+                    ++next_at;
+                }
+                if (next_at != to) {
+                    return 0;
+                }
+                next_at += (i < got) ? 1u : 0u;
+            }
+            from += seen;
+        }
+    }
+    return 1;
 }
 
 /* Whether the two ways agree on the n bytes at p. */
@@ -83,6 +134,9 @@ static int agree(const char* p, size_t n) {
             (cfi_text_markup(p, n, quotes[i]) != words_markup(p, n, quotes[i]))) {
             return 0;
         }
+    }
+    if (!marks_agree(p, n, ',', 64u) || !marks_agree(p, n, '\t', 130u)) {
+        return 0;
     }
     if (cf_text_utf8_valid(p, n) != words_utf8_valid(p, n)) {
         return 0;
@@ -121,7 +175,8 @@ static void each_byte(const char* run, size_t k, const char* what) {
             t[at] = run[at % k];
         }
         bad += !agree(t, n);
-        for (at = 0; at < n; ++at) {
+        at = (n < 40u) ? 0u : next((unsigned)g_thin);
+        for (; at < n; at += (n < 40u) ? 1u : g_thin) {
             const char was = t[at];
             unsigned   b;
 
@@ -133,6 +188,34 @@ static void each_byte(const char* run, size_t k, const char* what) {
         }
         free(t);
     }
+    check(bad == 0, what);
+}
+
+/* A long run with one byte in it that may be an edge, at places that step over those of
+   a register of 64 bytes and are anywhere within one (wide.c). */
+static void far(const char* run, size_t k, const char* what) {
+    const size_t n   = 3001u;
+    char* const  t   = (char*)malloc(n);
+    int          bad = 0;
+    size_t       at;
+
+    if (t == NULL) {
+        check(0, "memory");
+        return;
+    }
+    for (at = 0; at < n; ++at) {
+        t[at] = run[at % k];
+    }
+    bad += !agree(t, n);
+    for (at = 900u; at < n; at += (1u + next(5u)) * g_thin) {
+        const char was = t[at];
+
+        t[at] = (char)g_edges[next((unsigned)sizeof g_edges)];
+        bad += !agree(t, n);
+        bad += !agree(&t[next(64u)], n - 64u);
+        t[at] = was;
+    }
+    free(t);
     check(bad == 0, what);
 }
 
@@ -194,13 +277,57 @@ static void pieces(void) {
     check(bad == 0, "random pieces read the same by vectors and by words");
 }
 
+/* A character's first two bytes, every pair of them from 80 on, with none to two
+   continuations behind, in a long text that has nothing else wrong: at places on both
+   sides of where a vector ends. What a second byte may be is the rule that one byte
+   changed in a good text does not reach: ED A0, F4 90. */
+static void each_pair(void) {
+    static const size_t places[] = {70u, 95u, 126u, 127u, 159u};
+    char                t[256];
+    int                 bad = 0;
+    size_t              at;
+    unsigned            pair;
+    unsigned            more;
+
+    for (at = 0; at < (sizeof places / sizeof places[0]); ++at) {
+        for (pair = 0x8000u; pair <= 0xFFFFu; pair += (unsigned)g_thin) {
+            for (more = 0; more < 3u; ++more) {
+                size_t end = places[at];
+
+                (void)memset(t, 'a', sizeof t);
+                t[3]     = '\xC3'; /* not all ASCII before it */
+                t[4]     = '\xA9';
+                t[end++] = (char)(pair >> 8);
+                t[end++] = (char)(pair & 0xFFu);
+                (void)memset(&t[end], 0x80, more);
+                t[200] = '\xC3'; /* nor behind it */
+                t[201] = '\xA9';
+                bad +=
+                    (cf_text_utf8_valid(t, sizeof t) != words_utf8_valid(t, sizeof t));
+            }
+        }
+    }
+    check(bad == 0, "each two bytes that a character begins with, in a long text");
+}
+
 int main(void) {
+    if (getenv("CF_UNDER_VALGRIND") != NULL) {
+        g_thin = 7u;
+    }
     each_byte("a", 1u, "a run of letters, each byte at each place");
     each_byte(" ", 1u, "a run of blanks, each byte at each place");
     each_byte("\n  ", 3u, "lines of blanks, each byte at each place");
     each_byte("\xC3\xA9", 2u, "characters of two bytes, each byte at each place");
     each_byte("\xE2\x82\xAC", 3u, "characters of three, each byte at each place");
     each_byte("\xF0\x9F\x98\x80", 4u, "characters of four, each byte at each place");
+    far("a", 1u, "a long run of letters");
+    far("\xC3\xA9", 2u, "a long run of characters of two bytes");
+    far("\xE2\x82\xAC", 3u, "a long run of characters of three");
+    far("\xF0\x9F\x98\x80", 4u, "a long run of characters of four");
+    far("\xC5\x9F"
+        "a\xE2\x82\xAC b\xF0\x9F\x98\x80",
+        12u, "a long run of all of them");
+    each_pair();
     pieces();
     return cf_test_done();
 }

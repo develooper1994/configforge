@@ -831,6 +831,200 @@ static void test_keys_in_order(void) {
     check(bad == 0, "a key written twice is found in a list and in the buckets");
 }
 
+/* What a sink is told of a document, as text. */
+typedef struct told {
+    char   text[8192];
+    size_t n;
+    double work[2048];
+    size_t used;
+    char   room[512];
+} told;
+
+static cf_bool told_add(told* s, const char* what, const char* name, size_t nname,
+                        const char* text, size_t ntext, const cf_loc* at) {
+    char   line[512];
+    size_t n;
+
+    if ((nname + ntext) > (sizeof line - 64u)) {
+        return CF_FALSE;
+    }
+    n = (size_t)sprintf(line, "%s %.*s = %.*s @%u:%u\n", what, (int)nname,
+                        (name != NULL) ? name : "", (int)ntext, text,
+                        (at != NULL) ? (unsigned)at->line : 0u,
+                        (at != NULL) ? (unsigned)at->col : 0u);
+    if (n >= (sizeof s->text - s->n)) {
+        return CF_FALSE;
+    }
+    memcpy(&s->text[s->n], line, n + 1u);
+    s->n += n;
+    return CF_TRUE;
+}
+
+static cf_bool told_table(void* ctx, const char* name, size_t n) {
+    return told_add((told*)ctx, "table", name, n, "", 0u, NULL);
+}
+
+static cf_bool told_array(void* ctx, const char* name, size_t n) {
+    return told_add((told*)ctx, "array", name, n, "", 0u, NULL);
+}
+
+static cf_bool told_end(void* ctx) {
+    return told_add((told*)ctx, "end", "", 0u, "", 0u, NULL);
+}
+
+static cf_bool told_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    char num[64];
+
+    if (v->type == CF_TYPE_TEXT) {
+        return told_add((told*)ctx, textual ? "textual" : "text", name, n, v->u.t.p,
+                        v->u.t.n, at);
+    }
+    if (v->type == CF_TYPE_INT) {
+        (void)sprintf(num, "%.0f", (double)v->u.i);
+    } else if (v->type == CF_TYPE_BOOL) {
+        (void)sprintf(num, "%s", v->u.b ? "yes" : "no");
+    } else {
+        (void)sprintf(num, "type %d", (int)v->type);
+    }
+    return told_add((told*)ctx, "scalar", name, n, num, strlen(num), at);
+}
+
+static cf_bool told_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                           const char* text, size_t len, const cf_loc* at) {
+    return told_add((told*)ctx, (v->type == CF_TYPE_INT) ? "int" : "number", name, n,
+                    text, len, at);
+}
+
+static char* told_room(void* ctx, size_t n) {
+    told* s = (told*)ctx;
+    return (n <= sizeof s->room) ? s->room : NULL;
+}
+
+static void* told_work(void* ctx, size_t n) {
+    told*        s    = (told*)ctx;
+    const size_t need = (n + sizeof s->work[0] - 1u) / sizeof s->work[0];
+    void*        p    = &s->work[s->used];
+
+    if (need > ((sizeof s->work / sizeof s->work[0]) - s->used)) {
+        return NULL;
+    }
+    s->used += need;
+    return p;
+}
+
+/* `text` read for a sink of these `numbers`, with or without a `number` of its own; the
+   error, when there is one, is the last line. */
+static void tell(told* s, const char* text, size_t n, unsigned numbers, int own) {
+    cf_blob     blob;
+    cf_doc_sink sink;
+    cf_error    err = CF_ERROR_INIT;
+
+    s->n       = 0;
+    s->used    = 0;
+    s->text[0] = '\0';
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = told_table;
+    sink.begin_array  = told_array;
+    sink.scalar       = told_scalar;
+    sink.end          = told_end;
+    sink.ctx          = s;
+    sink.reserve_text = told_room;
+    sink.reserve_work = told_work;
+    sink.numbers      = numbers;
+    sink.number       = own ? told_number : NULL;
+    cf_blob_mem(&blob, text, n, "toml");
+    if (!cf_codec_decode(cf_codec_by_name("toml"), &blob, &sink, &err)) {
+        (void)told_add(s, "error", "", 0u, err.message, strlen(err.message),
+                       &err.where);
+    }
+}
+
+/* A sink that takes a text where it lies is given the simple lines by a loop of their
+   own (D-307): what it is told is what any other sink is told. */
+static void test_simple_lines(void) {
+    static const char* const lines[] = {"a = 1\n",
+                                        "b = \"two\"\n",
+                                        "c = 'three'\n",
+                                        "d = true\n",
+                                        "e = false\n",
+                                        "f = -4.5e3\n",
+                                        "g=6\n",
+                                        "h = 7 # seven\n",
+                                        "i = \"\"\n",
+                                        "j = \"\\t\"\n",
+                                        "k.l = 8\n",
+                                        "\"m\" = 9\n",
+                                        "n = [1, 2]\n",
+                                        "o = { p = 1 }\n",
+                                        "  q = 10\n",
+                                        "r  =  11\n",
+                                        "s = 1979-05-27\n",
+                                        "t = 0x1F\n",
+                                        "u = 1_000\n",
+                                        "v = 12\r\n",
+                                        "\n",
+                                        "# w\n",
+                                        "[x]\n",
+                                        "[[y]]\n",
+                                        "a = 13\n",
+                                        "z = 014\n",
+                                        "aa = truer\n",
+                                        "ab = \"open\n",
+                                        "ac = 9223372036854775808\n",
+                                        "ad 1\n",
+                                        "ae = 1 2\n",
+                                        "af = \"\xc3\xa9\"\n",
+                                        "ag = 15",
+                                        "ah = \"end\"",
+                                        "ai = true",
+                                        "aj =",
+                                        "ak"};
+    const unsigned           count   = (unsigned)(sizeof lines / sizeof lines[0]);
+    static told              loop;
+    static told              plain;
+    static char              text[512];
+    unsigned                 i;
+    int                      bad = 0;
+
+    for (i = 0; i < (count * count * 4u); ++i) {
+        const char* const one  = lines[i % count];
+        const char* const two  = lines[(i / count) % count];
+        const int         own  = (int)((i / (count * count)) % 2u);
+        const int         many = (int)(i / (count * count * 2u));
+        char*             doc;
+        size_t            n;
+
+        /* `many`: between them more lines than the loop waits for. */
+        (void)sprintf(text, "%s%s%sla = 1\nlb = 2\n", one,
+                      many ? "ba = 1\nbb = 2\nbc = 3\nbd = 4\nbe = 5\nbf = 6\n"
+                             "bg = 7\nbh = 8\nbi = 9\n"
+                           : "",
+                      two);
+        /* All of it, without the last two lines, or without the line feed before them
+           either: a value may be the document's end. */
+        n = strlen(text) - ((i % 3u == 0u) ? 0u : (13u + (i % 3u)));
+        /* its own block, so that a read past the end is seen */
+        doc = (char*)malloc(n);
+        if (doc == NULL) {
+            check(0, "memory");
+            return;
+        }
+        memcpy(doc, text, n);
+        tell(&loop, doc, n, CF_SINK_TEXT_LENT, own);
+        tell(&plain, doc, n, 0u, own);
+        if (strcmp(loop.text, plain.text) != 0) {
+            ++bad;
+        }
+        free(doc);
+    }
+    check(bad == 0, "simple lines are told as all others are");
+    tell(&loop, "a = 1\nb = \"x\"\na = 2\n", 20u, CF_SINK_TEXT_LENT, 1);
+    check(strstr(loop.text, "int a = 1 @1:5\ntext b = x @2:5\nerror") != NULL,
+          "and a key written twice is found among them");
+}
+
 #include "cf_seeded_codec_test.h"
 
 static const char g_seeded_doc[] = "title = 1\n"
@@ -1111,6 +1305,7 @@ int main(void) {
     test_table_scan_boundaries();
     test_many_keys();
     test_keys_in_order();
+    test_simple_lines();
     test_header_paths();
     test_seeded();
 #if CF_WITH_EMIT

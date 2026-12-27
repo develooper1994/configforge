@@ -42,7 +42,7 @@ set(cf_codec_scripts
     textconv
     train)
 if(CF_WITH_EMIT)
-  list(APPEND cf_codec_scripts combine convert embed patch select split)
+  list(APPEND cf_codec_scripts combine convert embed patch select split sql)
   if(CF_WITH_DOCEDIT)
     list(APPEND cf_codec_scripts edit)
   endif()
@@ -63,6 +63,7 @@ foreach(script ${cf_codec_scripts})
       -DMSGPACK=${CF_WITH_MSGPACK} -DBSON=${CF_WITH_BSON}
       -DUBJSON=${CF_WITH_UBJSON}
       -DSMILE=${CF_WITH_SMILE}
+      -DCSV=${CF_WITH_CSV}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DZLIB=${CF_WITH_ZLIB}
       "-DYAML_OTHER=$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>"
@@ -113,4 +114,30 @@ if(CF_WITH_EMIT
   add_test(NAME codec.pairs
            COMMAND codec_pairs --root ${CMAKE_SOURCE_DIR} --docs
                    ${CMAKE_CURRENT_SOURCE_DIR}/pairs.manifest)
+endif()
+
+# Q-2 (D-315): scripts of SQL run in SQLite, their rows held to the document.
+if(CF_WITH_EMIT
+   AND CF_WITH_SQLITE
+   AND CF_WITH_JSON)
+  add_executable(
+    codec_sql_run
+    sql_run.c ${CMAKE_SOURCE_DIR}/tools/codec/sql_out.c
+    ${CMAKE_SOURCE_DIR}/tools/codec/sql_records.c
+    ${CMAKE_SOURCE_DIR}/tools/codec/convert_core.c
+    ${CMAKE_SOURCE_DIR}/tools/node_path.c)
+  target_compile_definitions(codec_sql_run PRIVATE CF_INTERNAL_API=1)
+  target_include_directories(
+    codec_sql_run PRIVATE ${CMAKE_SOURCE_DIR}/tools/codec
+                          ${CF_SQLITE_INCLUDE_DIR})
+  target_link_libraries(codec_sql_run PRIVATE configforge_serialize
+                                              ${CF_SQLITE_LIBRARY})
+  set_target_properties(
+    codec_sql_run
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(codec_sql_run)
+  configforge_apply_analysis(codec_sql_run)
+  add_test(NAME codec.sql_run COMMAND codec_sql_run)
 endif()

@@ -401,6 +401,20 @@ static size_t cv_long_number(const char* p, size_t n, char* out) {
     return (digits > 17u) ? k : 0u;
 }
 
+cf_bool cv_digits(cv_tree* t, cv_node* n, const char* p, size_t len) {
+    if (len > 17u) {
+        char* copy = (char*)cf_arena_alloc(t->ar, len + 1u);
+
+        if (copy == NULL) {
+            t->nomem = CF_TRUE;
+            return CF_FALSE;
+        }
+        n->ndigits = cv_long_number(p, len, copy);
+        n->digits  = (n->ndigits != 0u) ? copy : NULL;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool cv_rec_number(void* ctx, const char* name, size_t n, const cf_value* v,
                              const char* text, size_t len, const cf_loc* at) {
     cv_tree* t = (cv_tree*)ctx;
@@ -408,18 +422,7 @@ static cf_bool cv_rec_number(void* ctx, const char* name, size_t n, const cf_val
     if (!cv_rec_scalar(ctx, name, n, v, CF_FALSE, at)) {
         return CF_FALSE;
     }
-    if (v->type == CF_TYPE_REAL && len > 17u) {
-        cv_node* node = t->cur->last;
-        char*    copy = (char*)cf_arena_alloc(t->ar, len + 1u);
-
-        if (copy == NULL) {
-            t->nomem = CF_TRUE;
-            return CF_FALSE;
-        }
-        node->ndigits = cv_long_number(text, len, copy);
-        node->digits  = (node->ndigits != 0u) ? copy : NULL;
-    }
-    return CF_TRUE;
+    return (v->type == CF_TYPE_REAL) ? cv_digits(t, t->cur->last, text, len) : CF_TRUE;
 }
 
 static cf_bool cv_rec_end(void* ctx) {
@@ -444,6 +447,41 @@ static void* cv_rec_work(void* ctx, size_t n) {
 /* ------------------------------------------------------------------ *
  * Findings
  * ------------------------------------------------------------------ */
+
+const char* cv_words(cv_kind kind) {
+    switch (kind) {
+    case CV_NAME:
+        return "a name it would write unquoted";
+    case CV_EMPTY_NAME:
+        return "an empty name";
+    case CV_ARRAY:
+        return "an array";
+    case CV_EMPTY_ARRAY:
+        return "an empty array";
+    case CV_TABLE_ARRAY:
+        return "an array of tables";
+    case CV_NESTED_ARRAY:
+        return "an array of arrays";
+    case CV_EMPTY_TABLE:
+        return "an empty table";
+    case CV_LONG_PATH:
+        return "a table path too long";
+    case CV_LONG_NAME:
+        return "a name too long";
+    case CV_NULL:
+        return "a null";
+    case CV_LINE_BREAK:
+        return "text with a line break";
+    case CV_NUL:
+        return "text with a NUL byte";
+    case CV_DEEP:
+        return "a table or array nested too deep";
+    case CV_NONE:
+    case CV_OTHER:
+        break;
+    }
+    return "a value of this kind";
+}
 
 /* `n` bytes of text into `out` at `at` (NULL out: only measured), a
    control byte as \xNN. Returns the new position. */
@@ -1044,6 +1082,181 @@ void cv_emptied(cf_arena* ar, cv_node* n, const cf_codec* to, const char* cmd) {
     }
 }
 
+/* ------------------------------------------------------------------ *
+ * A target that is one table: CSV and TSV
+ * ------------------------------------------------------------------ */
+
+#define CV_ROWS "rows"
+
+cf_bool cv_is_table(const cf_codec* c) {
+    return (strcmp(c->name, "csv") == 0 || strcmp(c->name, "tsv") == 0) ? CF_TRUE
+                                                                        : CF_FALSE;
+}
+
+/* The one list of the document that a table is written from, its records' names found
+   in `t->columns`, in the order they are first met; what a field cannot hold and what
+   stands beside the list are findings. 0, or the exit code with `err` set. */
+static int cv_find_rows(cv_check* k, cv_tree* t, cf_error* err) {
+    cv_node* rows =
+        (t->rows != NULL) ? t->rows : cv_look(t, t->root, CV_ROWS, sizeof CV_ROWS - 1u);
+    cv_node* c;
+    cv_node* r;
+
+    if (rows == NULL || rows->kind != CVN_ARRAY) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "has no list named '" CV_ROWS
+                           "', which %s is written from; --rows <key> names another",
+                           k->target->name);
+        return 2;
+    }
+    for (c = t->root->first; c != NULL; c = c->next) {
+        if (c != rows && !c->left_out) {
+            cv_note(k, c, CV_OTHER, CF_FALSE);
+        }
+    }
+    t->columns = (cv_node*)cf_arena_calloc(t->ar, sizeof *t->columns);
+    if (t->columns == NULL) {
+        k->nomem = CF_TRUE;
+        return 0;
+    }
+    t->rows          = rows;
+    t->columns->kind = CVN_TABLE;
+    t->columns->id   = (unsigned long)++t->serial;
+    t->cur           = t->columns;
+    for (r = rows->first; r != NULL; r = r->next) {
+        if (r->kind != CVN_TABLE) {
+            cv_note(k, r, CV_OTHER, CF_FALSE);
+            continue;
+        }
+        for (c = r->first; c != NULL; c = c->next) {
+            if (c->left_out) {
+                continue; /* a later one of its name is in its place */
+            }
+            if (c->kind != CVN_VALUE) {
+                cv_note(k, c, (c->kind == CVN_ARRAY) ? CV_ARRAY : CV_OTHER, CF_FALSE);
+            } else if (c->value.type == CF_TYPE_NULL) {
+                cv_note(k, c, CV_NULL, CF_FALSE);
+            } else if (c->value.type == CF_TYPE_TEXT &&
+                       memchr(c->value.u.t.p, '\0', c->value.u.t.n) != NULL) {
+                cv_note(k, c, CV_NUL, CF_FALSE);
+            } else if (c->nlen == 0) {
+                cv_note(k, c, CV_EMPTY_NAME, CF_FALSE);
+            } else if (cv_look(t, t->columns, c->name, c->nlen) == NULL) {
+                cf_value v;
+
+                cf_value_text(&v, c->name, c->nlen);
+                if (cv_member(t, CVN_VALUE, c->name, c->nlen, &v) == NULL) {
+                    (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
+                    return 2;
+                }
+            } else {
+                /* a column that is known */
+            }
+        }
+    }
+    t->cur = NULL;
+    if (t->columns->first == NULL) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "has no record with a value in '" CV_ROWS
+                           "', so %s has no columns",
+                           k->target->name);
+        return 2;
+    }
+    return 0;
+}
+
+/* The list into the writer: its columns, then a value or a null for each of every
+   record. */
+static cf_bool cv_run_rows(const cv_tree* t, const cf_codec* c, cf_sink* out,
+                           cv_result* res) {
+    const cv_node* col;
+    const cv_node* r;
+    cf_doc_sink    s;
+    cv_out         o;
+    cf_value       none;
+    cf_bool        ok;
+    union {
+        cf_i64 align;
+        char   b[CF_ENCODER_STATE_MAX];
+    } state;
+
+    memset(&s, 0, sizeof s);
+    memset(&o, 0, sizeof o);
+    memset(&none, 0, sizeof none);
+    none.type = CF_TYPE_NULL;
+    o.target  = c;
+    ok        = c->encoder(out, state.b, &s) && s.begin_table(s.ctx, NULL, 0) &&
+                s.begin_array(s.ctx, CV_ROWS, sizeof CV_ROWS - 1u) &&
+                s.begin_array(s.ctx, NULL, 0);
+    for (col = t->columns->first; ok && col != NULL; col = col->next) {
+        ok = s.scalar(s.ctx, NULL, 0, &col->value, CF_FALSE, &o.none);
+    }
+    ok = ok && s.end(s.ctx);
+    for (r = t->rows->first; ok && r != NULL; r = r->next) {
+        const cv_node* next = r->first;
+
+        if (r->left_out) {
+            continue;
+        }
+        ok = s.begin_table(s.ctx, NULL, 0);
+        for (col = t->columns->first; ok && col != NULL; col = col->next) {
+            /* Most records have their names in the columns' order. */
+            const cv_node* n = next;
+
+            /* One left out has another of its name after it, or none. */
+            if (n == NULL || n->left_out || n->nlen != col->nlen ||
+                memcmp(n->name, col->name, n->nlen) != 0) {
+                n = cv_look(t, r, col->name, col->nlen);
+            }
+            if (n == NULL || n->left_out) {
+                ok = s.scalar(s.ctx, col->name, col->nlen, &none, CF_FALSE, &o.none);
+                continue;
+            }
+            next = n->next;
+            if (n->digits != NULL) {
+                cf_value spelt;
+
+                cf_value_text(&spelt, n->digits, n->ndigits);
+                ok = s.scalar(s.ctx, col->name, col->nlen, &spelt, CF_FALSE, &o.none);
+            } else {
+                ok =
+                    s.scalar(s.ctx, col->name, col->nlen, &n->value, CF_FALSE, &o.none);
+            }
+            if (n->value.type != CF_TYPE_TEXT) {
+                ++o.non_text;
+            }
+        }
+        ok = ok && s.end(s.ctx);
+    }
+    if (res != NULL) {
+        res->as_text = o.non_text;
+    }
+    return ok && s.end(s.ctx) && s.end(s.ctx);
+}
+
+int cv_rows(cv_tree* t, const char* name, const cf_codec* from, const cf_codec* to,
+            cf_error* err) {
+    const char* const was  = cv_is_table(from) ? CV_ROWS : name;
+    cv_node* const    rows = cv_look(t, t->root, was, strlen(was));
+
+    if (rows == NULL || rows->kind != CVN_ARRAY) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "has no list named '%s'", was);
+        return 2;
+    }
+    if (cv_is_table(to)) {
+        t->rows = rows;
+    } else {
+        /* The one member of its document: nothing is there that has the name. */
+        rows->name = cf_arena_dup(t->ar, name, strlen(name));
+        rows->nlen = strlen(name);
+        if (rows->name == NULL) {
+            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
+            return 2;
+        }
+    }
+    return 0;
+}
+
 /* The three passes. False when the encoder refused the document. */
 static cf_bool cv_find(cv_check* k, cv_node* root, cv_result* res) {
     const cf_codec* c = k->target;
@@ -1074,15 +1287,21 @@ static cf_bool cv_find(cv_check* k, cv_node* root, cv_result* res) {
     return CF_TRUE;
 }
 
+static cf_bool cv_pass_out(const cv_tree* t, const cf_codec* target, cf_sink* out,
+                           unsigned encode_flags) {
+    return cv_is_table(target) ? cv_run_rows(t, target, out, NULL)
+                               : cv_run(target, t->root, NULL, out, NULL, encode_flags);
+}
+
 /* The tree as bytes in the target's format, from the arena. */
-static cf_bool cv_bytes(const cf_codec* target, cv_node* root, cf_arena* ar,
+static cf_bool cv_bytes(const cf_codec* target, const cv_tree* t, cf_arena* ar,
                         cf_blob* out, unsigned encode_flags, cf_error* err) {
     cf_sink s;
     char*   buf = NULL;
     cf_bool ok;
 
     cf_sink_init(&s, NULL, 0);
-    ok = cv_run(target, root, NULL, &s, NULL, encode_flags);
+    ok = cv_pass_out(t, target, &s, encode_flags);
     if (ok) {
         size_t len = s.len;
 
@@ -1092,7 +1311,7 @@ static cf_bool cv_bytes(const cf_codec* target, cv_node* root, cf_arena* ar,
             return CF_FALSE;
         }
         cf_sink_init(&s, buf, len + 1u);
-        ok     = cv_run(target, root, NULL, &s, NULL, encode_flags) && s.len == len;
+        ok     = cv_pass_out(t, target, &s, encode_flags) && s.len == len;
         out->p = buf;
         out->n = len;
     }
@@ -1121,6 +1340,18 @@ static int cv_read_into(const cf_blob* in, const cf_codec* from, cv_tree* t,
     return cv_record(from, in, t, err);
 }
 
+cf_bool cv_empty_tree(cv_tree* t, cf_arena* ar, const char* name) {
+    memset(t, 0, sizeof *t);
+    t->ar     = ar;
+    t->seed   = cf_text_seed(t);
+    t->budget = (size_t)-1;
+    t->file   = (cv_file*)cf_arena_calloc(ar, sizeof *t->file);
+    if (t->file != NULL) {
+        t->file->name = name;
+    }
+    return (t->file != NULL) ? CF_TRUE : CF_FALSE;
+}
+
 int cv_read(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,
             cf_error* err) {
     memset(t, 0, sizeof *t);
@@ -1146,9 +1377,20 @@ int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_fla
 
     memset(res, 0, sizeof *res);
     memset(&k, 0, sizeof k);
-    k.ar           = t->ar;
-    k.target       = to;
-    held           = cv_find(&k, t->root, res);
+    k.ar     = t->ar;
+    k.target = to;
+    if (cv_is_table(to)) {
+        cf_sink   nothing;
+        const int rc = cv_find_rows(&k, t, err);
+
+        if (rc != 0) {
+            return rc;
+        }
+        cf_sink_init(&nothing, NULL, 0);
+        held = k.nomem || cv_run_rows(t, to, &nothing, res);
+    } else {
+        held = cv_find(&k, t->root, res);
+    }
     res->findings  = k.list;
     res->nfindings = k.n;
     if (k.nomem) {
@@ -1160,7 +1402,7 @@ int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_fla
                            "the '%s' encoder refused the document", to->name);
         return 3;
     }
-    if (!cv_bytes(to, t->root, t->ar, &res->out, encode_flags, err)) {
+    if (!cv_bytes(to, t, t->ar, &res->out, encode_flags, err)) {
         return (err->code == CF_E_MEMORY) ? 2 : 3;
     }
     return 0;

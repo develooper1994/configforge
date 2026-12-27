@@ -38,6 +38,10 @@ static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_PROPERTIES
     &cf_codec_properties,
 #endif
+#if CF_WITH_CSV
+    &cf_codec_csv,
+    &cf_codec_tsv,
+#endif
 #if CF_WITH_CBOR
     &cf_codec_cbor,
 #endif
@@ -67,6 +71,9 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_HOCON
     &cf_codec_hocon,
+#endif
+#if CF_WITH_HTML
+    &cf_codec_html,
 #endif
 #if CF_WITH_KDL
     &cf_codec_kdl,
@@ -463,6 +470,10 @@ typedef struct cf_format_info {
     (CF_HOLDS_ARRAYS | CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |                  \
      CF_HOLDS_NESTED_ARRAYS)
 
+#define HOLDS_TABLE                                                                    \
+    (CF_HOLDS_ARRAYS | CF_HOLDS_TABLE_ARRAYS | CF_HOLDS_EMPTY_TABLE |                  \
+     CF_HOLDS_ANY_NAME | CF_HOLDS_LINE_BREAK | CF_REFUSES_NULL)
+
 /* Every reader gives events, and a tree is made of events. */
 #define READS_WHOLE (CF_READS_EVENTS | CF_READS_DOM)
 #define READS_STREAM (READS_WHOLE | CF_READS_STREAM)
@@ -488,6 +499,9 @@ static const cf_format_info cf_formats[] = {
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
      READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, READS_STREAM, NO_LIMIT, 0u},
+    /* CSV and TSV: a list of tables, and only as "rows" at the top (csv_emit.c) */
+    {"csv", ".csv", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
+    {"tsv", ".tsv;.tab", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
     {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, READS_ALL, NO_LIMIT, DEPTH_MAX},
     {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, READS_STREAM,
      NO_LIMIT, DEPTH_MAX},
@@ -503,6 +517,7 @@ static const cf_format_info cf_formats[] = {
     {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"kdl", ".kdl", "CF_WITH_KDL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"html", ".html;.htm", "CF_WITH_HTML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};

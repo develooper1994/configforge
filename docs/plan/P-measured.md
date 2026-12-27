@@ -40,3 +40,57 @@ rule of [Performance](../Performance.md). The other cards are in
 ---
 
 ---
+
+<a id="p-20"></a>
+## P-20 - Where we are weakest first, by code that every format shares
+
+* **id**: P-20
+* **goal**: the cells of `bench/compare` where a rival is ahead are taken in the order of how far it is ahead, and each gain goes into a part that all the readers use.
+* **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
+* **needs**: nothing
+* **size**: large
+* **version**: 2.12.0
+* **status**: open
+* **decided**:
+  * The list, of 2026-12-26 (1 MiB, GCC, one thread), taken again before the first change: YAML `aliases` about 10 times behind; JSON `many-tiny` 3.6 and `whitespace` 3.2 times behind simdjson, which is ahead in nine cells of thirteen; TOML `nest-deep` behind tomlc17, once it is shown that it reads the document. Of the binary formats only CBOR has a rival beside it: MessagePack, BSON and the others get one each (msgpack-c, mpack, libbson, ion-c, avro-c) before they are called fast.
+  * First what was left half done: `work/speed-binary` (`45c86710`), one commit whose suite has not run. `HANDOFF.md` of `claude/speed-counters` says what its tests lack.
+  * Before a reader gets a loop of its own, it is looked for in the others: the place of a value, short names, runs of digits, separators and line ends, the names of a level. One that three readers have is moved to a shared file first, in a commit that changes no speed by more than 1%, and made fast there.
+  * How the rival does it is read before ours is changed; the idea's source is named in the decision, and code is taken only by Plan.md's rule of licences.
+  * The rules of [P-word-at-a-time.md](P-word-at-a-time.md) hold, with 5% in its cell by both compilers and nothing else more than 1% worse.
+* **files**: `lib/serialize/src`, `lib/text/src`, `bench/compare`; touched last: `docs/Performance.md`, `CHANGELOG.md`, the generated pages.
+* **steps**:
+  1. The table of every cell and its best rival, taken again; the order from it, in the notes.
+  2. The rivals of the binary formats.
+  3. `work/speed-binary`, then the list, one gain a commit.
+  4. ACCEPT; the documents.
+* **accept**: ACCEPT; for each cell still behind, the notes say by how much, what was tried and what the counters show.
+* **stop if**: a gain needs a decision of the design changed.
+* **docs**: `docs/Performance.md`; `CHANGELOG.md` "Changed"; the decision of each reader.
+* **notes**: CSV, measured 2026-12-26 on a busy machine with one thread, MiB/s, our events and our tree beside Polars 2.2.0, which makes columns of text (so neither is the same work): records 561 and 61 to 489, quotes in every field 262 and 84 to 304, long texts 1277 and 422 to 1149, 20 columns of small numbers 300 and 27 to 221. Two weak cells: quoted fields, and the tree of a list of many small tables, which every format shares. csv-parser, libcsv, rapidcsv and 1000 columns are not measured yet. SQL both ways, measured the same day (docs/Performance.md, "Documents and SQL"): `sqlite3 -json` is 3 times as fast as `query --document` and DuckDB loads 1.8 times as fast as `convert` with `sqlite3`. callgrind: the node of 176 bytes is set to zero by the arena and again by `cv_new`; `cf_sink_json_string` goes a byte at a time (15%), `cf_sink_puts` with a `strlen` for each mark (12%), a lock of SQLite for each column (4%; `SQLITE_OPEN_NOMUTEX`), and a real is written with the tests of `sq_real`. The writer of strings is shared by every program that writes JSON: it comes first.
+
+---
+
+<a id="p-21-m"></a>
+## P-21-m - One large document on many cores (parked)
+
+* **id**: P-21-m
+* **goal**: a document of hundreds of MiB is read by several cores, each of them by the vector scans there are, with the events in the order one core gives.
+* **why**: the maintainer's, 2026-12-26: many cores, and vectors on each, planned if it will help, and parked for now.
+* **needs**: P-20
+* **size**: large
+* **version**: 2.12.0
+* **status**: parked: when asked
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** P-20 is done, and somebody has files of 64 MiB or more: below that one core is done before the threads are up.
+  * **Prepare in the repository.** Three measurements decide whether it is worth it. (1) The speed of memory beside one core's: `strings-plain` is near it already and gains nothing; `records` and `array-huge` are far from it. (2) The share of the time that is spent in the caller's events, which stay on one thread. (3) The cost of a split.
+  * **Record to close.** The table for 1, 2, 4 and 8 cores, and the size from which it is ahead.
+* **decided**:
+  * Where it helps, in this order. Lines that stand alone (CSV and TSV without a line end in quotes, one JSON value a line): cut at a line end. CSV with quotes: each piece is scanned for both states, inside and outside quotes, and the right one is known when the piece before it ends. A list of records in JSON: a first pass by vectors finds the quotes and the depth, in pieces, and the list is cut at its commas. YAML, TOML and XML: not at all, since a line's meaning hangs on those before it.
+  * The library starts no thread. The program lends them, by a callback that runs `n` jobs, so C89, small devices and the caller's own pool stay as they are; without it all is on one thread. Memory is taken from the caller before the jobs start.
+  * The first error by place is the one reported, whichever thread met one first.
+* **files**: to be written when the card opens.
+* **steps**: to be written when the card opens.
+* **accept**: twice the speed on 4 cores for `records` of 256 MiB, or the card is closed with its numbers.
+* **stop if**: the measurements above show less than that.
+* **docs**: `docs/Performance.md`.
+* **notes**: empty.

@@ -5,6 +5,10 @@
 add_executable(
   configforge_query
   main.c
+  result_doc.c
+  script.c
+  whole.c
+  ../codec/convert_core.c
   source.c
   documents.c
   lite.c
@@ -14,6 +18,7 @@ add_executable(
   subset.c
   emit.c
   node_view.c
+  ../node_path.c
   ../args.c)
 target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
 target_link_libraries(configforge_query PRIVATE configforge

@@ -1,10 +1,11 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
-tool|x86_64|GNU 15.2.0|MinSizeRel|c40f770|2026-12-26
-base|default|796075
-off|CF_WITH_INI|11095
-off|CF_WITH_JSON|75618
-off|CF_WITH_TOML|36979
-off|CF_WITH_PROPERTIES|5505
+tool|x86_64|GNU 15.2.0|MinSizeRel|d7386a7|2026-12-27
+base|default|822329
+off|CF_WITH_INI|11080
+off|CF_WITH_JSON|84637
+off|CF_WITH_TOML|38534
+off|CF_WITH_PROPERTIES|5490
+off|CF_WITH_CSV|9176
 off|CF_WITH_CBOR|14543
 off|CF_WITH_MSGPACK|6880
 off|CF_WITH_BSON|6282
@@ -22,24 +23,25 @@ off|CF_WITH_HOCON|6625
 off|CF_WITH_KDL|11092
 off|CF_WITH_PLIST|14778
 off|CF_WITH_TLV|27022
-off|CF_WITH_YAML|41356
+off|CF_WITH_YAML|42228
 off|CF_WITH_DIR|3964
 off|CF_WITH_DOTENV|1973
-off|CF_WITH_EMIT|83875
-off|CF_WITH_DOCEDIT|43521
+off|CF_WITH_EMIT|88271
+off|CF_WITH_DOCEDIT|43469
 off|CF_WITH_SCHEMA|26077
 off|CF_WITH_INCLUDE|19330
 off|CF_WITH_LIVE|10241
 off|CF_WITH_MEMBERS|12633
-off|CF_WITH_STREAM|13626
+off|CF_WITH_STREAM|14392
 off|CF_WITH_IMAGE|6514
 off|CF_WITH_REPORT|16801
-off|CF_WITH_REAL|20192
-all|parts|631993
-profile|full|834207
-profile|default|796075
-profile|minimal|460142
-profile|misra|637065
-profile|embedded-json|382716
-profile|embedded-cbor|352282
-profile|server|826682
+off|CF_WITH_REAL|20842
+all|parts|651612
+profile|full|860461
+profile|default|822329
+profile|minimal|471551
+profile|misra|649637
+profile|embedded-json|387101
+profile|embedded-cbor|355784
+profile|server|852936
+##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

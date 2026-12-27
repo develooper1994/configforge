@@ -21,6 +21,7 @@ typedef struct trace {
     char   room[2048];
     void*  work[32];
     size_t nwork;
+    size_t places; /* of the values, one number of them all */
 } trace;
 
 static void put(trace* t, const char* p, size_t n) {
@@ -52,7 +53,8 @@ static cf_bool on_scalar(void* ctx, const char* name, size_t n, const cf_value* 
                          cf_bool is_text, const cf_loc* at) {
     trace* t = (trace*)ctx;
 
-    (void)at;
+    t->places =
+        ((t->places & 0xFFFFFFu) * 31u) + ((size_t)at->line * 1000u) + (size_t)at->col;
     check(is_text != CF_FALSE && v->type == CF_TYPE_TEXT, "every value is text");
     put_name(t, name, n, "=");
     put(t, v->u.t.p, v->u.t.n);
@@ -664,6 +666,91 @@ static void test_in_pieces(void) {
     cf_error_clear(&err);
 }
 
+/* An element that is one piece of text is read in one step (D-306), and one whose end
+   tag has a blank before its '>' is not: they give the same. A '~' is where that blank
+   is. */
+static void test_leaves(void) {
+    static const char* const lines[] = {"<a>1</a~>\n",
+                                        "<b>two words</b~>\n",
+                                        "<b>3</b~>\n",
+                                        "<c> 4</c~>\n",
+                                        "<d>5 </d~>\n",
+                                        "<e></e~>\n",
+                                        "<f>&amp;6</f~>\n",
+                                        "<g>7&#56;</g~>\n",
+                                        "<h>a]b</h~>\n",
+                                        "<i>a]]>b</i~>\n",
+                                        "<j>x\ny</j~>\n",
+                                        "<k>x\r\ny</k~>\n",
+                                        "<l k='1'>8</l~>\n",
+                                        "<m><n>9</n~>\n</m>\n",
+                                        "<o>1<p>2</p~>\n</o>\n",
+                                        "<q>\xc3\xa9</q~>\n",
+                                        "<r>\x01</r~>\n",
+                                        "<s>1</t~>\n",
+                                        "<u>1</uu~>\n",
+                                        "<uu>1</u~>\n",
+                                        "<v>1<!-- c --></v~>\n",
+                                        "<w><![CDATA[1]]></w~>\n",
+                                        "<x:y>1</x:y~>\n",
+                                        "text\n",
+                                        "<z>\xef\xbf\xbe</z~>\n",
+                                        "<a >1</a~>\n",
+                                        "<aa>1</aa~>\n"};
+    const size_t             count   = sizeof lines / sizeof lines[0];
+    static trace             one_step;
+    size_t                   i;
+    int                      bad_ones = 0;
+
+    for (i = 0; i < (count * count * count); ++i) {
+        cf_bool  ok[2];
+        int      reason[2];
+        unsigned line[2];
+        int      way;
+
+        for (way = 0; way < 2; ++way) {
+            const char* part[5];
+            char        doc[256] = "";
+            size_t      n        = 0;
+            size_t      k;
+            cf_error    err = CF_ERROR_INIT;
+
+            part[0] = "<root>\n";
+            part[1] = lines[i % count];
+            part[2] = lines[(i / count) % count];
+            part[3] = lines[i / (count * count)];
+            part[4] = "</root>\n";
+            for (k = 0; k < 5u; ++k) {
+                const char* p = part[k];
+
+                for (; *p != '\0'; ++p) {
+                    if (*p != '~') {
+                        doc[n++] = *p;
+                    } else if (way != 0) {
+                        doc[n++] = ' ';
+                    } else {
+                        /* no blank */
+                    }
+                }
+            }
+            ok[way]     = decode(doc, n, CF_TRUE, &err);
+            reason[way] = (int)err.reason;
+            line[way]   = (unsigned)err.where.line;
+            cf_error_clear(&err);
+            if (way == 0) {
+                one_step = g_trace;
+            }
+        }
+        bad_ones += ((ok[0] != ok[1]) || (reason[0] != reason[1]) ||
+                     (line[0] != line[1]) || (one_step.places != g_trace.places) ||
+                     (strcmp(one_step.text, g_trace.text) != 0))
+                        ? 1
+                        : 0;
+    }
+    check(bad_ones == 0, "an element of one text gives what any other gives");
+    gives("<r><a>1</a><b>2</b><b>3</b><c>4</c></r>", "{ a=1 b[ =2 =3 } c=4 } ");
+}
+
 #endif /* CF_WITH_XML */
 
 int main(void) {
@@ -683,6 +770,7 @@ int main(void) {
     test_heads();
     test_many_prefixes();
     test_in_pieces();
+    test_leaves();
 #endif
     return cf_test_done();
 }

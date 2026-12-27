@@ -76,6 +76,8 @@ unit.test_fuzz serialize cbor.c
 unit.test_fuzz serialize cbor_emit.c
 unit.test_fuzz serialize codec.c
 unit.test_fuzz serialize compose.c
+unit.test_fuzz serialize csv.c
+unit.test_fuzz serialize csv_emit.c
 unit.test_fuzz serialize detect.c
 unit.test_fuzz serialize doc_comments.c
 unit.test_fuzz serialize docedit.c
@@ -84,6 +86,7 @@ unit.test_fuzz serialize dom.c
 unit.test_fuzz serialize flatbuffers.c
 unit.test_fuzz serialize hcl.c
 unit.test_fuzz serialize hocon.c
+unit.test_fuzz serialize html.c
 unit.test_fuzz serialize ini.c
 unit.test_fuzz serialize ini_edit.c
 unit.test_fuzz serialize ini_emit.c
@@ -124,6 +127,7 @@ unit.test_fuzz text escape.c
 unit.test_fuzz text fail.c
 unit.test_fuzz text hash.c
 unit.test_fuzz text hex.c
+unit.test_fuzz text marks.c
 unit.test_fuzz text place.c
 unit.test_fuzz text plain.c
 unit.test_fuzz text refs.c
@@ -131,6 +135,7 @@ unit.test_fuzz text regex.c
 unit.test_fuzz text space.c
 unit.test_fuzz text track.c
 unit.test_fuzz text utf8.c
+unit.test_fuzz text wide.c
 unit.test_marker base
 unit.test_marker config
 unit.test_marker lanes

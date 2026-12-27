@@ -1,0 +1,7 @@
+{"people": [{"id": 7, "name": "Ada", "address": {"city": "Ankara", "zip": "06"}},
+            {"id": 9, "name": "Can", "boss": 7, "address": {"city": "İzmir", "zip": null}}],
+ "orders": [{"no": "A1", "buyer": 9, "paid": true, "tags": ["new", "it's"],
+             "items": [{"sku": "x", "n": 2, "price": 1.5, "parts": [{"p": "lid"}, {"p": "box"}]},
+                       {"sku": "y", "n": 1, "price": 79.0116619}]},
+            {"no": "A2", "buyer": 7, "paid": false, "tags": [], "items": [{"sku": "x", "n": 1, "price": 0.0}]}],
+ "colours": [{"a.b": "red"}, {"a.b": "blue"}]}

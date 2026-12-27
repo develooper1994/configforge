@@ -33,3 +33,53 @@ INSERT INTO inventory.spent VALUES (1.10, 1);
 -- A scan that is held.
 CREATE VIEW inventory.held AS
     SELECT CASE WHEN pg_sleep(20) IS NULL THEN 0 ELSE 1 END AS n;
+
+-- Two schemas for --document (Q-4, D-317): tables with keys, two of whose names differ
+-- in case alone, and what `convert --to sql` made of a document.
+DROP SCHEMA IF EXISTS company CASCADE;
+CREATE SCHEMA company;
+CREATE TABLE company.dept(id integer PRIMARY KEY, name text, open boolean);
+CREATE TABLE company.emp(
+    id integer PRIMARY KEY, dept integer REFERENCES company.dept, "Dept" double precision);
+CREATE TABLE company."Emp"(x text);
+INSERT INTO company.dept VALUES (2, 'b', true), (1, 'a', false);
+INSERT INTO company.emp VALUES (3, 2, 1.5), (1, 2, -2), (2, 1, '-0.0');
+CREATE VIEW company.open AS SELECT id FROM company.dept WHERE open;
+DROP SCHEMA IF EXISTS cased CASCADE;
+CREATE SCHEMA cased;
+CREATE TABLE cased."P"("K" integer, k integer PRIMARY KEY);
+CREATE TABLE cased.p("K" integer, k integer PRIMARY KEY);
+CREATE TABLE cased.c(id integer PRIMARY KEY, up integer REFERENCES cased.p(k));
+INSERT INTO cased."P" VALUES (1, 2);
+INSERT INTO cased.p VALUES (2, 1);
+INSERT INTO cased.c VALUES (5, 1);
+-- A row of a table that inherits is that table's and not its parent's too, and a
+-- partitioned table has the rows of its parts.
+DROP SCHEMA IF EXISTS heirs CASCADE;
+CREATE SCHEMA heirs;
+CREATE TABLE heirs.up(id integer);
+CREATE TABLE heirs.down(extra text) INHERITS (heirs.up);
+CREATE TABLE heirs.parts(id integer) PARTITION BY LIST (id);
+CREATE TABLE heirs.part_one PARTITION OF heirs.parts FOR VALUES IN (7);
+INSERT INTO heirs.up VALUES (1);
+INSERT INTO heirs.down VALUES (2, 'x');
+INSERT INTO heirs.parts VALUES (7);
+DROP SCHEMA IF EXISTS made CASCADE;
+CREATE SCHEMA made;
+SET search_path = made;
+\ir ../../codec/data/sql-records.postgres.sql
+DROP SCHEMA IF EXISTS nodes CASCADE;
+CREATE SCHEMA nodes;
+SET search_path = nodes;
+\ir ../../codec/data/sql-nodes.postgres.sql
+-- A row that is written again stands after the others.
+UPDATE "sql-nodes" SET value = value WHERE seq < 3;
+DROP SCHEMA IF EXISTS copied_made CASCADE;
+CREATE SCHEMA copied_made;
+SET search_path = copied_made;
+\ir ../../codec/data/sql-records.copy.sql
+DROP SCHEMA IF EXISTS copied_nodes CASCADE;
+CREATE SCHEMA copied_nodes;
+SET search_path = copied_nodes;
+\ir ../../codec/data/sql-nodes.copy.sql
+RESET search_path;

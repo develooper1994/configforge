@@ -230,3 +230,8 @@ BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_unsorted
 # there, as it does pb_named's above.
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/yamlparse.c yp_pairs
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/yamlparse.c yp_words
+
+# cf_text_utf8_valid takes `i` from `n`, and utf8_ascii, which gives `i`, never goes past
+# the `n` it is given; Infer takes them for apart where `n` is 0, and its loop is not
+# entered there.
+INTEGER_OVERFLOW_L1 lib/config/src/core/validate.c expand_decode

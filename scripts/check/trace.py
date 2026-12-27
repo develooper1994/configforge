@@ -36,6 +36,8 @@ SCOPED_TESTS = {
     "query.pilot": "sqlite",
     "query.path": "sqlite",
     "query.replay": "sqlite",
+    "query.document": "sqlite",
+    "codec.sql_run": "sqlite",
     "query.remote": "postgres",
     "unit.test_compress": "compress",
     "unit.test_compress_stream": "compress",

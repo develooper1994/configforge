@@ -211,6 +211,38 @@ static void test_registered(void) {
     remove("cf_codec.conf");
 }
 
+/* A codec of the program's own that is called as a built-in one is asked for by that
+   name, and what the built-in one cannot hold is not refused in its place. */
+static void test_named_as_a_built_in(void) {
+#if CF_WITH_EMIT
+    static char out[1024];
+    cf_error    err  = CF_ERROR_INIT;
+    cf_codec    mine = kv_codec;
+    cf_builder* b    = cf_build(NULL);
+    cf_config*  c;
+
+    mine.name = "csv";
+    check(cf_builder_codec(b, &mine), "a codec of the program's own, called csv");
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a configuration with it");
+    if (c == NULL) {
+        return;
+    }
+    check(cf_emit(c, "csv", CF_EMIT_ALL, 0, out, sizeof out, &err) > 0,
+          "is written through it");
+    has(out, "server.port: 8080\n", "in its own syntax");
+    cf_config_free(c);
+#if CF_WITH_CSV
+    c = cf_builder_create(cf_build(NULL), &err);
+    check(c != NULL && cf_emit(c, "CSV", CF_EMIT_ALL, 0, out, sizeof out, &err) == 0,
+          "the built-in one holds no configuration, by any spelling");
+    has(err.message, "one list of tables", "and says so");
+    cf_config_free(c);
+#endif
+#endif
+}
+
 /* The conflicts a registry for the whole process could not show. */
 static void test_registered_refusals(void) {
     static const cf_codec nameless = {sizeof(cf_codec),
@@ -381,6 +413,7 @@ int main(void) {
     test_explain_held();
     test_without_it();
     test_registered();
+    test_named_as_a_built_in();
     test_registered_refusals();
 #if CF_WITH_DIR
     if (cf_platform_has_dir_list()) {
