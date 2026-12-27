@@ -1,14 +1,15 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
-tool|x86_64|GNU 15.2.0|MinSizeRel|21024cd|2026-12-27
-base|default|832050
+tool|x86_64|GNU 15.2.0|MinSizeRel|2c2bd35|2026-12-27
+base|default|833737
 off|CF_WITH_INI|11204
-off|CF_WITH_JSON|86096
+off|CF_WITH_JSON|87732
 off|CF_WITH_TOML|39577
 off|CF_WITH_PROPERTIES|5490
 off|CF_WITH_CSV|9214
+off|CF_WITH_JSONL|1636
 off|CF_WITH_CBOR|15302
 off|CF_WITH_MSGPACK|7571
-off|CF_WITH_BSON|6537
+off|CF_WITH_BSON|6530
 off|CF_WITH_UBJSON|6437
 off|CF_WITH_SMILE|7410
 off|CF_WITH_ION|8582
@@ -26,21 +27,21 @@ off|CF_WITH_TLV|27022
 off|CF_WITH_YAML|44059
 off|CF_WITH_DIR|3964
 off|CF_WITH_DOTENV|1973
-off|CF_WITH_EMIT|93126
+off|CF_WITH_EMIT|93634
 off|CF_WITH_DOCEDIT|43469
 off|CF_WITH_SCHEMA|26077
 off|CF_WITH_INCLUDE|19330
 off|CF_WITH_LIVE|10241
 off|CF_WITH_MEMBERS|12633
-off|CF_WITH_STREAM|14434
+off|CF_WITH_STREAM|15033
 off|CF_WITH_IMAGE|6514
 off|CF_WITH_REPORT|16801
-off|CF_WITH_REAL|21069
-all|parts|655852
-profile|full|870182
-profile|default|832050
-profile|minimal|475200
-profile|misra|654285
-profile|embedded-json|389529
-profile|embedded-cbor|358179
-profile|server|862657
+off|CF_WITH_REAL|21013
+all|parts|657087
+profile|full|871869
+profile|default|833737
+profile|minimal|476156
+profile|misra|655400
+profile|embedded-json|389564
+profile|embedded-cbor|358214
+profile|server|864344
