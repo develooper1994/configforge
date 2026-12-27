@@ -12,8 +12,8 @@ function(ai_recipe name source args input)
                  C_STANDARD_REQUIRED ON
                  C_EXTENSIONS OFF)
     configforge_apply_warnings(ai_${name})
-    configforge_apply_analysis(ai_${name})
   endif()
+  configforge_apply_analysis(ai_${name})
   add_test(
     NAME example.ai.${name}
     COMMAND

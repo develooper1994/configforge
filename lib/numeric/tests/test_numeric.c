@@ -977,6 +977,7 @@ static void test_f64_one_step(void) {
 
 /* ---------------------------------------------------------------- */
 
+#if CF_WITH_REAL
 static size_t digits_in(const char* s) {
     size_t n     = 0;
     size_t zeros = 0;
@@ -1016,6 +1017,7 @@ static void test_powers_of_two(void) {
     check(back == 0u, "every power of two reads back");
     check(more == 0u, "and none has a digit too many");
 }
+#endif /* CF_WITH_REAL */
 
 /* With room for a whole word a number is written by words, else digit by digit. */
 static void test_whole_by_words(void) {
@@ -1059,7 +1061,9 @@ int main(int argc, char** argv) {
     test_i64();
     test_u64();
     test_small_buffer();
+#if CF_WITH_REAL
     test_powers_of_two();
+#endif
     test_whole_by_words();
     test_inference();
     test_duration();

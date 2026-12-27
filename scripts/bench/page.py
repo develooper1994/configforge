@@ -62,7 +62,7 @@ def read(path):
 def libraries_pins():
     text = read(os.path.join(COMPARE, "libraries.cmake"))
     pins = {}
-    for m in re.finditer(r'set\(LIB_(\w+?)_(URL|TAG|COMMIT|DATE|LICENSE)\s+"([^"]*)"\)', text):
+    for m in re.finditer(r'set\(LIB_([\w-]+?)_(URL|TAG|COMMIT|DATE|LICENSE)\s+"([^"]*)"\)', text):
         pins.setdefault(m.group(1), {})[m.group(2)] = m.group(3)
     return pins
 

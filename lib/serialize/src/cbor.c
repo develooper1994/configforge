@@ -184,7 +184,8 @@ CF_IN_PLACE cf_bool cbor_head_near(cbor_scan* s, cbor_head* h) {
     h->indef = CF_FALSE;
     h->brk   = CF_FALSE;
     if (!cfi_view_has(&s->v, 1u)) {
-        return cbor_short(s, h->off);
+        (void)cbor_short(s, h->off);
+        return CF_FALSE;
     }
     b        = *s->v.p++;
     h->major = b >> 5;
@@ -241,7 +242,8 @@ static cf_bool cbor_definite(cbor_scan* s, const cbor_head* h, const char** p,
     if (h->arg > (cf_u64)cbor_left(s)) {
         cfi_view_fill(&s->v, h->arg);
         if (h->arg > (cf_u64)cbor_left(s)) {
-            return cbor_long(s, h, cbor_left(s));
+            (void)cbor_long(s, h, cbor_left(s));
+            return CF_FALSE;
         }
     }
     *n = (size_t)h->arg;

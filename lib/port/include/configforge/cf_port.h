@@ -183,12 +183,15 @@ typedef int cf_bool;
  * inline
  * ------------------------------------------------------------------ */
 
-#if CF_HAVE_C99
+/* clang says that one in a .c file is not used; in the single file every one is. */
+#if CF_HAVE_C99 && (CF_GNUC != 0)
+#define CF_INLINE static inline __attribute__((unused))
+#elif CF_HAVE_C99
 #define CF_INLINE static inline
 #elif defined(_MSC_VER)
 #define CF_INLINE static __inline
 #elif (CF_GNUC != 0)
-#define CF_INLINE static __inline__
+#define CF_INLINE static __inline__ __attribute__((unused))
 #else
 #define CF_INLINE static
 #endif
