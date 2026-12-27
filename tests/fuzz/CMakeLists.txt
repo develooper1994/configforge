@@ -66,6 +66,9 @@ endif()
 if(CF_WITH_CSV)
   list(APPEND readers csv tsv)
 endif()
+if(CF_WITH_JSONL)
+  list(APPEND readers jsonl)
+endif()
 if(CF_WITH_CBOR)
   list(APPEND readers cbor)
 endif()
@@ -168,7 +171,8 @@ set(all_readers
     contract
     csv
     tsv
-    html)
+    html
+    jsonl)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers
@@ -180,6 +184,7 @@ set(utf8_readers
     properties
     csv
     tsv
+    jsonl
     html
     dotenv
     hcl
@@ -333,6 +338,26 @@ if(CF_WITH_EMIT
       -print_final_stats=1)
   math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
   set_tests_properties(fuzz.sql PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
+# Q-10: any bytes as JSON Lines, held to JSON's reader a line at a time.
+if(CF_WITH_JSONL
+   AND CF_WITH_EMIT
+   AND CF_WITH_DOM)
+  add_executable(fuzz_jsonl_lines jsonl.c)
+  target_link_libraries(fuzz_jsonl_lines PRIVATE configforge)
+  configforge_apply_analysis(fuzz_jsonl_lines)
+  cf_fuzz_engine(fuzz_jsonl_lines)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_jsonl_lines")
+  add_test(
+    NAME fuzz.jsonl_lines
+    COMMAND
+      fuzz_jsonl_lines corpus_jsonl_lines -max_total_time=${CF_FUZZ_SECONDS}
+      -max_len=8192 -seed_inputs=seed_jsonl,seed_jsonl_utf8
+      -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.jsonl_lines PROPERTIES FIXTURES_REQUIRED FUZZ_SEEDS
+                                                   LABELS fuzz TIMEOUT ${limit})
 endif()
 
 # Q-4: any bytes as a script of SQL, and what it made as a document.

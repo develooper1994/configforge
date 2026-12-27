@@ -35,6 +35,10 @@ cf_codec_decode_stream
 cf_codec_detect
 cf_codec_kind
 cf_codec_select
+cf_datetime_format
+cf_datetime_from_unix
+cf_datetime_parse
+cf_datetime_to_unix
 cf_default_allocator
 cf_docedit_abort
 cf_docedit_bytes

@@ -1177,6 +1177,8 @@ static const char* const g_html =
     "\"<!--<script></script>-->\"]}"
     "</script>\n<script type=application/json>{\"port\": 80}</SCRIPT >\n"
     "<style>p>b{}</style><p class='>'>t</p>\n";
+static const char* const g_jsonl      = "{\"n\":\"a\\u00e9\",\"p\":[1,-2.5e3]}\r\n"
+                                        " {\"n\":null,\"t\":{\"x\":true}}\n\n";
 static const char* const g_csv        = "name,\"port, \"\"n\"\"\",host\r\n"
                                         "web,8080,\"0.0.0.0\"\n"
                                         "\n"
@@ -1524,6 +1526,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("html", &v);
         feed_codec("csv", &v);
         feed_codec("tsv", &v);
+        feed_codec("jsonl", &v);
         feed_codec("cbor", &v);
         feed_codec("msgpack", &v);
         feed_codec("bson", &v);
@@ -1811,6 +1814,7 @@ static const char g_bad_toml[]       = "[server]\nname = \"caf\xE9\"\n";
 static const char g_bad_yaml[]       = "server:\n  name: caf\xE9\n";
 static const char g_bad_properties[] = "server.name = caf\xE9\n";
 static const char g_bad_html[]       = "<meta name=a content='caf\xE9'>\n";
+static const char g_bad_jsonl[]      = "{\"a\":\"caf\xE9\"}\n";
 static const char g_bad_csv[]        = "name\ncaf\xE9\n";
 static const char g_bad_hcl[]        = "name = \"caf\xE9\"\n";
 static const char g_bad_hocon[]      = "name = caf\xE9\n";
@@ -1830,6 +1834,7 @@ int main(void) {
     write_seed("seed_xml", g_xml, strlen(g_xml));
     write_seed("seed_properties", g_properties, strlen(g_properties));
     write_seed("seed_html", g_html, strlen(g_html));
+    write_seed("seed_jsonl", g_jsonl, strlen(g_jsonl));
     write_seed("seed_csv", g_csv, strlen(g_csv));
     write_seed("seed_tsv", g_tsv, strlen(g_tsv));
     write_seed("seed_json5_esc", g_esc_json5, strlen(g_esc_json5));
@@ -1930,6 +1935,7 @@ int main(void) {
     write_seed("seed_yaml_utf8", g_bad_yaml, strlen(g_bad_yaml));
     write_seed("seed_properties_utf8", g_bad_properties, strlen(g_bad_properties));
     write_seed("seed_html_utf8", g_bad_html, strlen(g_bad_html));
+    write_seed("seed_jsonl_utf8", g_bad_jsonl, strlen(g_bad_jsonl));
     write_seed("seed_csv_utf8", g_bad_csv, strlen(g_bad_csv));
     write_seed("seed_tsv_utf8", g_bad_csv, strlen(g_bad_csv));
     write_seed("seed_hcl_utf8", g_bad_hcl, strlen(g_bad_hcl));
@@ -1981,6 +1987,7 @@ int main(int argc, char** argv) {
     fuzz_text("xml", g_xml, 0);
     fuzz_text("properties", g_properties, 0);
     fuzz_text("html", g_html, 0);
+    fuzz_text("jsonl", g_jsonl, 0);
     fuzz_text("csv", g_csv, 0);
     fuzz_text("tsv", g_tsv, 0);
     fuzz_text("json5", g_esc_json5, 0);

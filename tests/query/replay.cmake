@@ -510,6 +510,10 @@ rows(quoted "\"path\": \"\\\"a.b\\\"\", \"value\": \"dotted\""
      "\"path\": \"\\\"with space\\\"\", \"value\": \"spaced\""
      "\"path\": \"a.b\", \"value\": \"nested\"")
 
+# The files of a pattern are bound again from the manifest's locator.
+replay(files "SELECT file, path FROM t WHERE type = 'table' ORDER BY file, path"
+       --source "t=s*s.yaml")
+
 # ---- --source: names, lists -------------------------------------------------
 q_refused(
   collision
@@ -700,8 +704,8 @@ endif()
 refused(insert "not allowed"
         "INSERT INTO inventory.registrations VALUES ('a', 1)" ${INV})
 refused(delete "not allowed" "DELETE FROM inventory.registrations" ${INV})
-refused(update "not allowed" "UPDATE inventory.registrations SET port = 1"
-        ${INV})
+refused(update "UPDATE takes one --source" "UPDATE inventory.registrations SET port = 1"
+        ${INV} ${SVC})
 refused(drop "not allowed" "DROP TABLE inventory.registrations" ${INV})
 refused(attach "not allowed" "ATTACH DATABASE 'x.db' AS x" ${INV})
 refused(pragma "not allowed" "PRAGMA case_sensitive_like = OFF" ${INV})
@@ -797,6 +801,7 @@ if(linked EQUAL 0)
             "SELECT value FROM source('${OUT}/pipe.yaml')")
     execute_process(COMMAND "${MKFIFO}" "${IN}/own.yaml")
     refused(pipe_inside "not a file" "SELECT value FROM source('own.yaml')")
+    file(REMOVE "${IN}/pipe.yaml" "${OUT}/pipe.yaml" "${IN}/own.yaml")
   else()
     message("skipped: no FIFO here")
   endif()

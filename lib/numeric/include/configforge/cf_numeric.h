@@ -137,6 +137,70 @@ CF_API cf_scalar_kind cf_infer_scalar(const char* s, size_t len);
 #endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *
+ * Dates and times (D-326)
+ *
+ * A configuration has no type for a date: its value is the text, which every reader
+ * gives in one form. These read such a text, and write one. The grammar is RFC 3339's
+ * (`2026-12-27T10:00:00.5+03:00`) and what TOML takes beside it: a space for the `T`,
+ * a time without seconds, a date alone, a time alone, and both without an offset. No
+ * locale, no table of time zones and no call of the platform, so the answer is the
+ * same everywhere. (2.14)
+ * ------------------------------------------------------------------ */
+
+#define CF_DATETIME_DATE 1u   /* year, month and day */
+#define CF_DATETIME_TIME 2u   /* hour, minute, second and nanosecond */
+#define CF_DATETIME_OFFSET 4u /* `offset`: with both others an instant */
+#define CF_DATETIME_NO_ZONE                                                            \
+    8u /* the offset is `-00:00`: UTC, from nobody knows where */
+
+/* Room for any text that cf_datetime_format writes, its end included. */
+#define CF_DATETIME_TEXT_MAX 40
+
+/* What a text says, not moved to another zone. A part that `has` does not name is 0.
+   The parts are all there are, so no `size` stands in front: it does not grow. */
+typedef struct cf_datetime {
+    unsigned has;
+    int      year; /* 0 to 9999 */
+    int      month;
+    int      day;
+    int      hour;
+    int      minute;
+    int      second; /* 60 in a leap second */
+    cf_u32   nanosecond;
+    int      offset; /* minutes east of UTC */
+} cf_datetime;
+
+/* All of a text as a date, a time or both. What is finer than a nanosecond is cut. On a
+   refusal `out` is as it was and `reason`, which may be NULL, is a sentence of the
+   library's own, or NULL for a missing argument.
+   Guarantee: strong. */
+CF_NODISCARD CF_API cf_bool cf_datetime_parse(const char* s, size_t n, cf_datetime* out,
+                                              const char** reason);
+
+/* As RFC 3339 has it: `T`, seconds always, a fraction where there is one without zeros
+   at its end, `Z` for UTC. Returns the length written (the text is terminated), or 0
+   with an empty string when `cap` is too small or a part is out of its range.
+   Guarantee: nothrow. */
+CF_API size_t cf_datetime_format(const cf_datetime* d, char* buf, size_t cap);
+
+/* The seconds from 1970-01-01T00:00:00Z to a date and time with its offset, as POSIX
+   counts them: a leap second is the one after it. Without an offset no one can say, and
+   the answer is CF_FALSE. The fraction is `nanosecond`, before 1970 too.
+   Guarantee: strong. */
+CF_NODISCARD CF_API cf_bool cf_datetime_to_unix(const cf_datetime* d, cf_i64* seconds);
+
+/* The way back, in UTC, for the years 0 to 9999; CF_FALSE outside them.
+   Guarantee: strong. */
+CF_NODISCARD CF_API cf_bool cf_datetime_from_unix(cf_i64 seconds, cf_u32 nanosecond,
+                                                  cf_datetime* out);
+
+#if CF_INTERNAL_API
+/* The date, the time or both that `p` begins with: its bytes, or 0 with the reason. */
+CF_NODISCARD CF_API size_t cfi_datetime_read(const char* p, size_t n, cf_datetime* out,
+                                             const char** why);
+#endif /* CF_INTERNAL_API */
+
+/* ------------------------------------------------------------------ *
  * Units: durations and sizes (D-113, D-222)
  *
  * `"1h30m"` and `"512MiB"` read as the whole number of the unit's base

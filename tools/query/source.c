@@ -6,6 +6,8 @@
 
 #include "provider.h"
 
+#include <configforge/cf_platform.h>
+#include <configforge/cf_platform_file.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -161,7 +163,143 @@ int q_entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap) {
     return 0;
 }
 
+/* Whether `s` is of the pattern `p`: '*' is any run of characters, '?' one of UTF-8. */
+static cf_bool matches(const char* p, const char* s) {
+    const char* star = NULL; /* the last '*', and where the text it took ends */
+    const char* from = NULL;
+
+    while (*s != '\0') {
+        if (*p == '*') {
+            star = p++;
+            from = s;
+        } else if (*p == '?' || (*p == *s && *p != '\0')) {
+            const cf_bool one = (*p == '?') ? CF_TRUE : CF_FALSE;
+
+            ++p;
+            ++s;
+            while (one && ((unsigned char)*s & 0xC0u) == 0x80u) {
+                ++s;
+            }
+        } else if (star != NULL) {
+            p = star + 1;
+            s = ++from;
+        } else {
+            return CF_FALSE;
+        }
+    }
+    while (*p == '*') {
+        ++p;
+    }
+    return (*p == '\0') ? CF_TRUE : CF_FALSE;
+}
+
+static int by_name(const void* a, const void* b) {
+    return strcmp(*(const char* const*)a, *(const char* const*)b);
+}
+
+/* The names in `dir` that match, each behind the `head` bytes of the pattern. */
+static int expand_in(q_entry* e, const char* dir, size_t head, char* err, size_t cap) {
+    char (*names)[CF_PLATFORM_NAME_MAX];
+    cf_error why = CF_ERROR_INIT;
+    int      i, n;
+
+    names   = (char (*)[CF_PLATFORM_NAME_MAX])malloc(Q_MAX_FILES * sizeof *names);
+    e->file = (char**)calloc(Q_MAX_FILES + 1u, sizeof *e->file);
+    if (names == NULL || e->file == NULL) {
+        free(names);
+        (void)cf_fmt(err, cap, "no room for the files of '%s'", e->locator);
+        return 2;
+    }
+    n = cf_platform_dir_list(dir, names, (int)Q_MAX_FILES, &why);
+    if (n < 0) {
+        (void)cf_fmt(err, cap, "%s: %s", e->locator, why.message);
+    }
+    for (i = 0; i < n; ++i) {
+        const size_t len = strlen(names[i]);
+        char*        path;
+
+        if (!matches(e->locator + head, names[i])) {
+            continue;
+        }
+        path = (char*)malloc(head + len + 1u);
+        if (path == NULL) {
+            (void)cf_fmt(err, cap, "no room for the files of '%s'", e->locator);
+            n = -1;
+            break;
+        }
+        memcpy(path, e->locator, head);
+        memcpy(path + head, names[i], len + 1u);
+        e->file[e->files++] = path;
+    }
+    free(names);
+    if (n < 0) {
+        return 2;
+    }
+    if (e->files == 0u) {
+        (void)cf_fmt(err, cap, "no file matches '%s'", e->locator);
+        return 2;
+    }
+    qsort((void*)e->file, e->files, sizeof *e->file, by_name);
+    return 0;
+}
+
+int q_entry_expand(q_entry* e, char* err, size_t cap) {
+    const char* p;
+    size_t      head = 0u;
+    char*       dir;
+    FILE*       f;
+    int         rc;
+
+    if (e->kind != Q_E_DOCUMENT || strpbrk(e->locator, "*?") == NULL) {
+        return 0;
+    }
+    f = (FILE*)cf_platform_fopen(e->locator, "rb");
+    if (f != NULL) {
+        (void)fclose(f);
+        return 0; /* a file has the name as it is written */
+    }
+    for (p = e->locator; *p != '\0'; ++p) {
+#if defined(_WIN32)
+        head = (*p == '/' || *p == '\\') ? (size_t)(p - e->locator) + 1u : head;
+#else
+        head = (*p == '/') ? (size_t)(p - e->locator) + 1u : head;
+#endif
+    }
+    if (strcspn(e->locator, "*?") < head) {
+        (void)cf_fmt(err, cap,
+                     "'%s': only the name of the files is a pattern, not a "
+                     "directory's",
+                     e->locator);
+        return 2;
+    }
+    if (e->locator[head] == '.') {
+        (void)cf_fmt(err, cap, "'%s': a pattern finds no name that begins with a dot",
+                     e->locator);
+        return 2;
+    }
+    if (!e->aliased) {
+        (void)cf_fmt(err, cap, "a pattern needs a name for its table: name=%s",
+                     e->locator);
+        return 2;
+    }
+    dir = (head > 1u) ? dup_n(e->locator, head - 1u)
+                      : dup_n((head == 1u) ? "/" : ".", 1u);
+    if (dir == NULL) {
+        (void)cf_fmt(err, cap, "no room for the files of '%s'", e->locator);
+        return 2;
+    }
+    rc = expand_in(e, dir, head, err, cap);
+    free(dir);
+    return rc;
+}
+
 void q_entry_free(q_entry* e) {
+    size_t i;
+
+    for (i = 0; i < e->files; ++i) {
+        free(e->file[i]);
+    }
+    free((void*)e->file);
     free(e->schema);
     free(e->name);
     free(e->locator);
@@ -207,6 +345,9 @@ int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap) {
              (e.kind == Q_E_POSTGRES && (e.profile == NULL || e.space == NULL)))) {
             (void)cf_fmt(err, cap, "no room for the sources");
             rc = 2;
+        }
+        if (rc == 0) {
+            rc = q_entry_expand(&e, err, cap);
         }
         if (rc == 0 && list->count == Q_MAX_SOURCES) {
             (void)cf_fmt(err, cap, "more than %d sources", Q_MAX_SOURCES);
@@ -387,6 +528,17 @@ static void insert_sql(cf_sink* out, const void* ctx) {
 
 /* The value, bound for the step that follows: SQLite copies it into the
    table then. */
+void q_name_sql(cf_sink* out, const char* name) {
+    cf_sink_putc(out, '"');
+    for (; *name != '\0'; ++name) {
+        if (*name == '"') {
+            cf_sink_putc(out, '"');
+        }
+        cf_sink_putc(out, *name);
+    }
+    cf_sink_putc(out, '"');
+}
+
 static int bind_datum(sqlite3_stmt* st, int col, const q_datum* d) {
     const char* p = (d->p != NULL) ? d->p : "";
 

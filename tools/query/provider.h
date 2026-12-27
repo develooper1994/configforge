@@ -35,17 +35,38 @@ typedef enum q_push {
     Q_PUSH_TEXT  /* and with a text, its order being that of the bytes */
 } q_push;
 
+/* What an UPDATE may put in a column, so that it reads back as it was given. */
+typedef enum q_takes {
+    Q_T_ANY,     /* each value as it is */
+    Q_T_INT,     /* `width` bytes of it */
+    Q_T_REAL,    /* a float where `width` is 4 */
+    Q_T_NUMERIC, /* a number, or a text that reads as none */
+    Q_T_TEXT,
+    Q_T_BOOL,
+    Q_T_BLOB, /* which no literal is */
+    Q_T_NONE, /* a type that is not read */
+    Q_T_MADE  /* the database's own to compute */
+} q_takes;
+
 typedef struct q_column {
     const char* name;
     const char* type; /* as the staged table declares it; "" for none */
     q_push      push;
     const char* reason;
+    q_takes     takes;
+    unsigned    width;  /* of a text the letters it may have; 0: any */
+    cf_bool     padded; /* spaces at the end are not the value's */
 } q_column;
 
 typedef struct q_relation_desc {
     const char* identity; /* for messages; never a secret */
     q_column*   column;
     size_t      count;
+    /* Of a run that is no SELECT: the columns of the primary key, or none where a row
+       is found by the number that q_provider's `number` gives; and what would run. */
+    const size_t* key;
+    size_t        nkey;
+    unsigned long triggers;
 } q_relation_desc;
 
 /* column <op> value, a condition that every row the statement can use has. */
@@ -72,6 +93,18 @@ typedef struct q_batch {
     size_t         rows;
 } q_batch;
 
+/* An UPDATE of a table: one value a column, in every row that is named. */
+typedef struct q_changes {
+    const size_t*  col;
+    const q_datum* to;
+    size_t         cols;
+    const q_datum* key; /* a row's key after another's, or its number */
+    size_t         rows;
+    size_t         at;   /* the row that was not changed, after an error */
+    size_t         more; /* rows that triggers and foreign keys changed with them, where
+                            the database counts them */
+} q_changes;
+
 /* Each returns 0, or 2 with the reason in `err`. `close` takes what `open`
    made, after an error too, and NULL. */
 typedef struct q_provider {
@@ -83,6 +116,11 @@ typedef struct q_provider {
     /* The next rows; none at the end. */
     int (*next)(void* state, q_batch* out, char* err, size_t cap);
     void (*close)(void* state);
+    /* The next two are NULL where a source is no table. The number of the row given
+       as the `row`th, from 0. */
+    cf_i64 (*number)(void* state, size_t row);
+    /* All of it made and kept, or none. */
+    int (*change)(void* state, q_changes* c, char* err, size_t cap);
 } q_provider;
 
 extern const q_provider q_provider_documents; /* documents.c */
@@ -99,6 +137,9 @@ typedef struct q_staged {
     const q_entry*    e;
     q_relation_desc   d;
 } q_staged;
+
+/* `name` in double quotes, each in it doubled. */
+void q_name_sql(cf_sink* out, const char* name);
 
 /* The table that `d` describes made for `e`, in a schema that is there: 0, or 2. */
 int q_make(sqlite3* db, const q_entry* e, const q_relation_desc* d, char* err,

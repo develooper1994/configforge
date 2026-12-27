@@ -260,10 +260,10 @@ static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
     cv_tree        t;
     int            rc;
 
-    if (a->rows != NULL && cv_is_table(from) == cv_is_table(to)) {
+    if (a->rows != NULL && cv_is_rows(from) == cv_is_rows(to)) {
         fprintf(stderr,
-                "codec convert: --rows names the list between csv or tsv and another "
-                "format, and %s to %s is not that\n",
+                "codec convert: --rows names the list between csv, tsv or jsonl and "
+                "another format, and %s to %s is not that\n",
                 from->name, to->name);
         *said = CF_TRUE;
         return 2;
@@ -324,8 +324,10 @@ static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
     *dialect = SQ_SQLITE;
     if (a->dialect != NULL && strcmp(a->dialect, "postgres") == 0) {
         *dialect = SQ_POSTGRES;
+    } else if (a->dialect != NULL && strcmp(a->dialect, "duckdb") == 0) {
+        *dialect = SQ_DUCKDB;
     } else if (a->dialect != NULL && strcmp(a->dialect, "sqlite") != 0) {
-        why = "--dialect is sqlite or postgres";
+        why = "--dialect is sqlite, postgres or duckdb";
     } else {
         /* sqlite */
     }
@@ -343,7 +345,7 @@ static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
         why = "sql has no compact form";
     }
     if (a->rows != NULL) {
-        why = "--rows names the list of a csv or tsv, and sql has --table";
+        why = "--rows names the list of a csv, tsv or jsonl, and sql has --table";
     }
     if (why != NULL) {
         fprintf(stderr, "codec convert: %s\n", why);
@@ -422,6 +424,11 @@ static int cv_sql_write(const cv_args* a, cv_tree* t, cf_arena* ar, const char* 
     } else {
         /* written */
     }
+    if (rc == 0 && dialect == SQ_DUCKDB && a->records.nrefs != 0u) {
+        fputs("codec convert: --ref holds in the document and is no foreign key of the "
+              "script: DuckDB adds none to a table that is there\n",
+              stderr);
+    }
     sq_close(&o);
     if (stage != NULL && stage != stdout) {
         if (rc != 0) {
@@ -460,7 +467,7 @@ static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
         return rc;
     }
     /* The nodes are one table; of a csv the list has no name of its own either. */
-    if (table == NULL && (cv_by_nodes(a) || cv_is_table(from))) {
+    if (table == NULL && (cv_by_nodes(a) || cv_is_rows(from))) {
         table = cv_stem(ar, a->in);
         table = (table != NULL) ? table : "";
     }
@@ -528,7 +535,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
                 "[--strict] [--compact] [--compress gzip|zstd] [--rows <key>] " EM_USAGE
-                "\n                [--dialect sqlite|postgres] [--shape records|nodes] "
+                "\n                [--dialect sqlite|postgres|duckdb] [--shape "
+                "records|nodes] "
                 "[--table <name>] [--copy]\n                [--key "
                 "<table>=<column>]... "
                 "[--ref <table>.<column>=<table>.<column>]..."

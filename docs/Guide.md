@@ -581,6 +581,38 @@ writes only the table; the table's `size` is `sizeof(cf_unit_table)`. The
 functions came in 2.1 and are promised since 2.2, where the table reader took
 its 2.2 name (D-252).
 
+### Dates and times
+
+A date has no type of its own: its value is a text, and `format` (above) says that
+it has to be one. TOML's dates, BSON's datetime, the timestamp of MessagePack and of
+Ion and a property list's date all arrive as that text, `2026-12-27T10:00:00.5+03:00`
+(D-326). A text becomes numbers in one call, the same on every platform, with no
+locale and no table of time zones:
+
+```c
+const char* text = cf_get_text(cfg, "job.starts", "");
+cf_datetime d;
+cf_i64      seconds;
+
+if (cf_datetime_parse(text, strlen(text), &d, NULL) &&
+    cf_datetime_to_unix(&d, &seconds)) {
+    /* d.year, d.hour, d.offset, d.nanosecond; the seconds since 1970 */
+}
+```
+
+`cf_datetime_parse` takes RFC 3339 and what TOML takes beside it: a date alone, a
+time alone, and both without an offset. `d.has` says which parts there were.
+`cf_datetime_to_unix` refuses a time without an offset: which instant it is, no one
+can say. `cf_datetime_from_unix` and `cf_datetime_format` are the way back. A binding
+gives its language's own type instead, read by that language's own reader: `datetime`
+in Python, `DateTimeOffset` in .NET, `time.Time` in Go, and in Rust any type with a
+`FromStr`.
+
+What is refused: a day that the month does not have, a year past 9999, a timestamp of
+Ion that is a year or a month alone or finer than a nanosecond. A binary file that has
+a date is read, and not edited: the editor would write the date back as a text, so it
+refuses the file by name.
+
 ## 4. Sources and precedence
 
 Every source has a rank, and the lowest rank wins. The library's own
@@ -1329,13 +1361,14 @@ a log.
 | XML | `CF_WITH_XML` | read and written; typed by the contract, mapped as D-23 and D-308 declare |
 | HTML | `CF_WITH_HTML` | read only: the JSON scripts of a page under their ids, and its named `meta` values under `meta`; the rest of the page is passed over (D-313) |
 | CSV, TSV | `CF_WITH_CSV` | read and written: a list of tables under `rows`, its first record the names; every value is a text, typed by the contract |
+| JSON Lines | `CF_WITH_JSONL` | read and written: a list of tables under `rows`, one JSON object a line, typed by the file; needs `CF_WITH_JSON` |
 | Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
-| MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; byte strings, extension types and the timestamp refused by name (D-141) |
-| BSON | `CF_WITH_BSON` | the same model; ObjectId, datetime, byte strings and the other database types refused by name (D-142) |
+| MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; the timestamp is its text (D-326); byte strings and other extension types refused by name (D-141) |
+| BSON | `CF_WITH_BSON` | the same model; a datetime is its text (D-326); ObjectId, byte strings and the other database types refused by name (D-142) |
 | UBJSON | `CF_WITH_UBJSON` | the same model; the high-precision number refused by name (D-142) |
 | Smile | `CF_WITH_SMILE` | the same model; shared names and texts are read; big integers, big decimals and byte strings refused by name (D-142) |
-| Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; timestamps, byte strings and S-expressions refused by name (D-142) |
+| Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; a timestamp is its text (D-326); byte strings and S-expressions refused by name (D-142) |
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
@@ -1349,7 +1382,7 @@ a log.
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
-TOML, YAML, XML, HTML, CSV, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
+TOML, YAML, XML, HTML, CSV, JSON Lines, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
 MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol
 Buffers, Thrift, FlatBuffers, Cap'n Proto, TLV). JSON belongs to neither. An embedded build that reads only
 CBOR sets the first and `CF_WITH_JSON=OFF`.
@@ -3990,7 +4023,8 @@ a section (`server.port`). A field without a default is required, and an
 `Optional` one is `None` when unset. A field is a `bool`, `int`, `float` or
 `str`; a `Literal` of texts or an `Enum` (its values when they are texts,
 its members' names otherwise); a `pathlib.Path`; a `datetime.timedelta`,
-written `1h30m`; or a `list` of one of them, or of a dataclass, which is a
+written `1h30m`; a `datetime.datetime`, a `date` or a `time`, read by Python's
+own `fromisoformat` (2.14); or a `list` of one of them, or of a dataclass, which is a
 list of tables; or a `dict[str, T]` of the same, whose names the user picks (2.9).
 The library checks all of it,
 so a refusal has the key and the place it always had, and a type the

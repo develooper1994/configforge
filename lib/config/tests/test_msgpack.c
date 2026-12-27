@@ -240,6 +240,25 @@ static void test_duplicates(void) {
     cf_config_free(c);
 }
 
+/* The timestamp's three lengths (D-326). */
+static void test_dates(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = read("84 a1 61 d6 ff 6b 30 bc 3e "
+                          "a1 62 d7 ff 77 35 94 00 6b 30 bc 3e "
+                          "a1 63 c7 0c ff 3b 9a c9 ff ff ff ff ff ff ff ff ff "
+                          "a1 64 d6 ff 00 00 00 00",
+                          &err);
+
+    check(c != NULL, err.message);
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), "2026-12-27T07:20:30Z", "of 4 bytes");
+        check_text(cf_get_text(c, "b", ""), "2026-12-27T07:20:30.5Z", "of 8");
+        check_text(cf_get_text(c, "c", ""), "1969-12-31T23:59:59.999999999Z", "of 12");
+        check_text(cf_get_text(c, "d", ""), "1970-01-01T00:00:00Z", "the epoch");
+    }
+    cf_config_free(c);
+}
+
 static void test_refusals(void) {
     refused("", "the document is empty", "an empty document");
     refused("92 01 02", "a map at the top, and this is an array",
@@ -249,8 +268,12 @@ static void test_refusals(void) {
             "bin 8");
     refused("81 a1 61 c5 00 01 00", "a byte string", "bin 16");
     refused("81 a1 61 c6 00 00 00 01 00", "a byte string", "bin 32");
-    refused("81 a1 61 d6 ff 00 00 00 00", "an extension type -1",
-            "the timestamp, by its type");
+    refused("81 a1 61 d5 ff 00 00", "an extension type -1", "a timestamp of two bytes");
+    refused("81 a1 61 d7 ff ff ff ff ff 00 00 00 00", "nanoseconds and more",
+            "a timestamp of too many");
+    refused("81 a1 61 d6 ff 00 00", "ends inside", "one cut short");
+    refused("81 a1 61 c7 0c ff 00 00 00 00 7f ff ff ff ff ff ff ff",
+            "a date outside the years 0 to 9999", "one far away");
     refused("81 a1 61 d4 05 00", "an extension type 5", "fixext 1");
     refused("81 a1 61 c7 01 07 00", "an extension type 7", "ext 8");
     refused("81 a1 61 c8 00 01 07 00", "an extension type 7", "ext 16");
@@ -739,6 +762,7 @@ int main(void) {
     test_no_real();
 #endif
     test_duplicates();
+    test_dates();
     test_refusals();
     test_depth();
 #if CF_WITH_EMIT

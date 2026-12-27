@@ -307,7 +307,15 @@ static cf_bool tokens(ps* p) {
                 fail_at(p, t.at, "WITH is " OUTSIDE);
                 return CF_FALSE;
             }
-            if (t.kind != T_WORD || !same_name(t.value, "select")) {
+            if (t.kind == T_WORD &&
+                (same_name(t.value, "insert") || same_name(t.value, "delete"))) {
+                fail_at(p, t.at,
+                        "not allowed: UPDATE is the one statement that changes a "
+                        "document");
+                return CF_FALSE;
+            }
+            if (t.kind != T_WORD ||
+                (!same_name(t.value, "select") && !same_name(t.value, "update"))) {
                 fail_at(p, t.at, "not allowed: the statement only reads");
                 return CF_FALSE;
             }
@@ -862,7 +870,9 @@ static void relation(ps* p, q_plan* plan, int join) {
     }
     if (accept_word(p, "as")) {
         r->alias = take_name(p, "where an alias is expected");
-    } else if (is_name(peek(p, 0))) {
+    } else if (is_name(peek(p, 0)) &&
+               !(plan->items == NULL && is_word(peek(p, 0), "set"))) {
+        /* An UPDATE has no items yet, and its SET is no alias. */
         r->alias = take(p)->value;
     }
 }
@@ -1002,9 +1012,95 @@ static void fetch(ps* p, q_plan* plan) {
     }
 }
 
-static void statement(ps* p, q_plan* plan) {
+/* One column = literal of an UPDATE. */
+static q_set* setting(ps* p, const q_set* before) {
+    q_set*     s = (q_set*)zalloc(p, sizeof *s);
+    const tok* t = peek(p, 0);
+
+    if (s == NULL) {
+        return NULL;
+    }
+    if (!is_name(t)) {
+        fail_tok(p, t, "where a column is expected");
+        return NULL;
+    }
+    s->to = column(p);
+    if (!p->failed && s->to->relation != NULL) {
+        fail_at(p, t->at, "SET names a column alone, without its table");
+    }
+    for (; before != NULL && !p->failed; before = before->next) {
+        if (same_name(before->to->column, s->to->column)) {
+            fail_at(p, t->at, "a column is set twice");
+        }
+    }
+    expect_punct(p, "=");
+    t = peek(p, 0);
+    if (p->failed) {
+        return NULL;
+    }
+    if (is_word(t, "null") || is_word(t, "true") || is_word(t, "false")) {
+        s->word = is_word(t, "null") ? "null" : is_word(t, "true") ? "true" : "false";
+        (void)take(p);
+    } else if (t->kind == T_NUMBER || t->kind == T_STRING ||
+               (is_punct(t, "-") && peek(p, 1)->kind == T_NUMBER)) {
+        s->as = primary(p);
+    } else {
+        fail_tok(p, t, "where a number, a string, TRUE, FALSE or NULL is expected");
+    }
+    return p->failed ? NULL : s;
+}
+
+/* UPDATE <table> SET <column> = <literal>[, ...]. The one item of its plan is the
+   row, which update.c names. */
+static void update(ps* p, q_plan* plan) {
+    q_set** tail = &plan->set;
+
+    relation(p, plan, 0);
+    if (!p->failed && plan->rel[0].locator != NULL) {
+        fail_at(p, plan->rel[0].at, "UPDATE changes a --source, not source()");
+    }
+    if (!p->failed && !accept_word(p, "set")) {
+        fail_tok(p, peek(p, 0), "where SET is expected");
+    }
+    do {
+        *tail = p->failed ? NULL : setting(p, plan->set);
+        tail  = (*tail != NULL) ? &(*tail)->next : tail;
+    } while (!p->failed && accept_punct(p, ","));
+    plan->items = (q_item*)zalloc(p, sizeof *plan->items);
+    if (plan->items != NULL) {
+        plan->items->e    = node(p, QX_NUMBER, 0);
+        plan->items->name = "row";
+        if (plan->items->e != NULL) {
+            plan->items->e->text = "1";
+        }
+    }
+}
+
+/* The end of the statement, and nothing behind it. */
+static void finished(ps* p) {
     int ended = 0;
 
+    while (!p->failed && accept_punct(p, ";")) {
+        ended = 1;
+    }
+    if (!p->failed && peek(p, 0)->kind != T_END) {
+        if (ended) {
+            fail_at(p, peek(p, 0)->at, "one statement only: more follows it");
+        } else {
+            fail_tok(p, peek(p, 0), "is " OUTSIDE);
+        }
+    }
+}
+
+static void statement(ps* p, q_plan* plan) {
+    if (accept_word(p, "update")) {
+        update(p, plan);
+        if (!p->failed && accept_word(p, "where")) {
+            plan->where = need_condition(p, parse_or(p));
+        }
+        finished(p);
+        return;
+    }
     (void)take(p); /* SELECT */
     items(p, plan);
     if (!p->failed && accept_word(p, "from")) {
@@ -1025,18 +1121,7 @@ static void statement(ps* p, q_plan* plan) {
     if (!p->failed) {
         fetch(p, plan);
     }
-    while (!p->failed && accept_punct(p, ";")) {
-        ended = 1;
-    }
-    if (!p->failed && peek(p, 0)->kind != T_END) {
-        if (ended) {
-            char what[160];
-            (void)cf_fmt(what, sizeof what, "one statement only: more follows it");
-            fail_at(p, peek(p, 0)->at, what);
-        } else {
-            fail_tok(p, peek(p, 0), "is " OUTSIDE);
-        }
-    }
+    finished(p);
 }
 
 q_plan* q_parse(cf_arena* ar, const char* sql, char* err, size_t cap) {
@@ -1446,6 +1531,7 @@ int q_bind(cf_arena* ar, q_plan* p, const q_table* tables, size_t ntables,
     binder  b;
     q_item* it;
     q_sort* s;
+    q_set*  u;
     q_expr* g;
     size_t  i, chain = 0;
     int     grouped;
@@ -1481,6 +1567,9 @@ int q_bind(cf_arena* ar, q_plan* p, const q_table* tables, size_t ntables,
         grouped |= bind_expr(&b, it->e, 0, p->nrel, 1);
     }
     (void)bind_expr(&b, p->where, 0, p->nrel, 0);
+    for (u = p->set; u != NULL; u = u->next) {
+        (void)bind_expr(&b, u->to, 0, p->nrel, 0);
+    }
     for (g = p->group; g != NULL; g = g->next) {
         (void)bind_expr(&b, g, 0, p->nrel, 0);
     }

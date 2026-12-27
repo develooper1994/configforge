@@ -12,5 +12,7 @@ cf_component(
   port
   SOURCES
   src/numeric.c
+  src/datetime.c
   SERIALIZE_SOURCES
-  src/numeric.c)
+  src/numeric.c
+  src/datetime.c)

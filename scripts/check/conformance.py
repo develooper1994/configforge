@@ -36,6 +36,7 @@ never run.
 """
 
 import ast
+import datetime
 import json
 import math
 import os
@@ -77,6 +78,9 @@ MODEL = (
     # MessagePack's (D-141): bin 8/16/32; its extension types and a uint 64
     # past the signed range say "which a configuration does not hold".
     "which a configuration has no type for",
+    # Dates that are none of RFC 3339's (D-326).
+    "a timestamp of a year or a month alone, which is no date",
+    "a date outside the years 0 to 9999",
     # HCL's (D-144): code, templates, and a block that would be a list.
     "which a configuration reads as its value and not as code",
     "a template, which needs evaluating",
@@ -572,11 +576,13 @@ def msgpack_values(conform, valid, vectors, wrong_out):
     good = compared = 0
     for path in valid:
         kind, value, h = vectors[path]
-        if kind not in ("nil", "bool", "number", "string", "array", "map"):
+        if kind not in ("nil", "bool", "number", "string", "array", "map", "timestamp"):
             continue
         got = keys_of(conform, "msgpack", path)
         if got is None:
             continue  # refused: counted by report()
+        if kind == "timestamp":
+            value = date_text(*value)
         if kind == "number" and h[:2] in ("ca", "cb"):
             value = float(value)
         compared += 1
@@ -641,6 +647,19 @@ def bson_suite(root, tmp):
     return valid, invalid, vectors
 
 
+def date_text(seconds, ns):
+    """An instant as the readers give it (D-326), or None outside the years 0 to 9999."""
+    # Python's years begin at 1: 400 of them, which are 146097 days, are lent to year 0.
+    lent = 400 if seconds < -62135596800 else 0
+    try:
+        at = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(
+            days=146097 if lent else 0, seconds=seconds)
+    except OverflowError:
+        return None
+    return (f"{at.year - lent:04d}" + at.isoformat()[4:19] +
+            (f".{ns:09d}".rstrip("0") if ns else "") + "Z")
+
+
 def plain_extjson(v):
     """The JSON a canonical extended JSON value stands for, for the kinds that a
     configuration holds."""
@@ -654,6 +673,9 @@ def plain_extjson(v):
             if k == "$numberDouble":
                 words = {"NaN": "nan", "Infinity": "inf", "-Infinity": "-inf"}
                 return words[x] if x in words else float(x)
+            if k == "$date":
+                ms = int(x["$numberLong"])
+                return date_text(ms // 1000, ms % 1000 * 1000000)
         return {k: plain_extjson(x) for k, x in v.items()}
     return v
 
@@ -935,6 +957,22 @@ def avro_suite(tmp):
     return found
 
 
+def ion_date(v):
+    """A timestamp of amazon.ion as the reader gives it (D-326)."""
+    day = v.strftime("%Y-%m-%d") if v.year > 999 else f"{v.year:04d}-{v.month:02d}-{v.day:02d}"
+    if v.precision.name == "DAY":
+        return day
+    # A precision past the microsecond is in the fraction alone.
+    ns = int(v.fractional_seconds * 10**9) if v.fractional_precision else 0
+    away = v.utcoffset()
+    zone = "-00:00" if away is None else "Z"
+    if away:
+        minutes = abs(away) // datetime.timedelta(minutes=1)
+        zone = f"{'-' if away < datetime.timedelta() else '+'}{minutes // 60:02d}:{minutes % 60:02d}"
+    return (f"{day}T{v.hour:02d}:{v.minute:02d}:{v.second:02d}" +
+            (f".{ns:09d}".rstrip("0") if ns else "") + zone)
+
+
 def plain_ion(v):
     """What a configuration has of a value that amazon.ion read."""
     kind = getattr(getattr(v, "ion_type", None), "name", None)
@@ -952,6 +990,8 @@ def plain_ion(v):
         return float(v)
     if kind == "INT":
         return int(v)
+    if kind == "TIMESTAMP":
+        return ion_date(v)
     return str(v) if kind == "STRING" else v
 
 

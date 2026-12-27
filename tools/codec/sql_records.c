@@ -532,19 +532,27 @@ static int sr_name_order(const void* a, const void* b) {
     return (x->n > y->n) ? 1 : ((x->n < y->n) ? -1 : 0);
 }
 
-/* `names`, no two of which are the same, are also not in SQLite's eyes. */
+/* Whether the dialect takes names that differ in the case of ASCII letters for one. */
+static cf_bool sr_folds(const sr_ctx* c) {
+    return (c->dialect != SQ_POSTGRES) ? CF_TRUE : CF_FALSE;
+}
+
+/* `names`, no two of which are the same, are also not in the database's eyes. */
 static cf_bool sr_apart(sr_ctx* c, sr_name* names, size_t n) {
     size_t i;
 
-    if (c->dialect != SQ_SQLITE || n < 2u) {
+    if (!sr_folds(c) || n < 2u) {
         return CF_TRUE;
     }
     qsort(names, n, sizeof *names, sr_name_order);
     for (i = 1; i < n; ++i) {
         if (sr_name_order(&names[i - 1u], &names[i]) == 0) {
             return sr_refuse_name(c, names[i].p, names[i].n,
-                                  "another name differs from it in case alone, and "
-                                  "SQLite takes the two for one" SR_NODES);
+                                  (c->dialect == SQ_SQLITE)
+                                      ? "another name differs from it in case alone, "
+                                        "and SQLite takes the two for one" SR_NODES
+                                      : "another name differs from it in case alone, "
+                                        "and DuckDB takes the two for one" SR_NODES);
         }
     }
     return CF_TRUE;
@@ -560,8 +568,8 @@ static cf_bool sr_reserved(const sr_ctx* c, const char* p, size_t n) {
     for (i = 0; i < sizeof made / sizeof made[0]; ++i) {
         b.p = made[i];
         b.n = strlen(made[i]);
-        if ((c->dialect == SQ_SQLITE) ? sr_name_order(&a, &b) == 0
-                                      : (a.n == b.n && memcmp(a.p, b.p, a.n) == 0)) {
+        if (sr_folds(c) ? sr_name_order(&a, &b) == 0
+                        : (a.n == b.n && memcmp(a.p, b.p, a.n) == 0)) {
             return CF_TRUE;
         }
     }
@@ -973,7 +981,9 @@ static void sr_create(const sr_ctx* c, sq_out* o, const sr_table* t) {
     sq_puts(o, ");\n");
 }
 
-/* PostgreSQL has a reference only to a table that is there. */
+/* PostgreSQL has a reference only to a table that is there. DuckDB adds none to a
+   table, and holds one at each row, so it has only those of the lists in lists; that
+   the others hold was asked of the document. */
 static void sr_alter(const sr_ctx* c, sq_out* o) {
     size_t i;
 
@@ -1089,7 +1099,7 @@ static void sr_scalar(sq_out* o, const cv_node* n) {
 #if CF_WITH_REAL
     } else if (n->value.type == CF_TYPE_REAL) {
         const double  r     = n->value.u.r;
-        const cf_bool words = (o->dialect == SQ_POSTGRES && !o->data &&
+        const cf_bool words = (o->dialect != SQ_SQLITE && !o->data &&
                                (r == 0.0 || r > DBL_MAX || r < -DBL_MAX))
                                   ? CF_TRUE
                                   : CF_FALSE;

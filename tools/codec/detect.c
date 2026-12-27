@@ -6,10 +6,13 @@
  * configuration. C89.
  */
 
+#include "../jobs.h"
 #include "../say.h"
 #include "codec.h"
+#include "../out_file.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
@@ -243,36 +246,149 @@ int codec_detect(int argc, char** argv) {
 }
 
 static int ck_usage(void) {
-    fprintf(stderr,
-            "codec: check <file>... [--as <format>] [--no-unpack] " SCHEMA_USAGE "\n");
+    fprintf(stderr, "codec: check <file>... [--as <format>] [--no-unpack] [--jobs "
+                    "<n>] " SCHEMA_USAGE "\n");
     return 2;
 }
 
-int codec_check(int argc, char** argv) {
-    const char*   as      = NULL;
-    codec_packing packing = CODEC_UNPACK;
-    int           worst   = 0;
-    int           files   = 0;
-    int           a;
-    codec_schema  by;
+/* What `check` was asked, and with --jobs what is known of its files before the first
+   line is printed. */
+typedef struct ck_run {
+    char**          file; /* argv's own, moved together */
+    size_t          files;
+    const char*     as;
+    codec_packing   packing;
+    unsigned        jobs;
+    codec_schema    by;
+    const cf_codec* named; /* --as, for ck_job */
+    unsigned char*  held;  /* one a file: 1 when ck_job found it well formed */
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     const cf_codec* strict_json;
 #endif
+} ck_run;
 
-    memset(&by, 0, sizeof by);
+static cf_bool ck_holds(const ck_run* r, const cf_codec* c, const cf_blob* blob,
+                        cf_arena* ar, cf_error* err) {
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    if (c == r->strict_json) {
+        return check_strict_json(blob, ar, err);
+    }
+#else
+    (void)r;
+#endif
+    return cf_codec_check(c, blob, ar, err);
+}
+
+/* The file `i`, on any thread, without a word: well formed, or for ck_file to look at
+   again. So a refusal is found and said in one place, whatever --jobs is, and what
+   that place uses no thread shares. */
+static void ck_job(void* ctx, size_t i) {
+    ck_run* const r    = (ck_run*)ctx;
+    const char*   path = r->file[i];
+    /* What is read once only, a pipe or standard input, is ck_file's alone. */
+    cf_arena* const ar  = (strcmp(path, "-") != 0 && out_file_regular(path))
+                              ? cf_arena_new(NULL, 0)
+                              : NULL;
+    cf_error        err = CF_ERROR_INIT;
+    cf_blob         blob;
+
+    if (ar == NULL) {
+        return;
+    }
+    if (cf_blob_file(&blob, ar, path, &err) && !codec_is_packed(path, &blob)) {
+        const cf_codec* c = r->named;
+
+        if (c == NULL) {
+            cf_detect how;
+
+            c = cf_codec_detect(NULL, 0, &blob, path, NULL, &how);
+        }
+        if (c != NULL && cf_codec_can_read(c) && ck_holds(r, c, &blob, ar, &err)) {
+            r->held[i] = 1u;
+        }
+    }
+    cf_arena_free(ar);
+}
+
+/* One file, and what is said of it. */
+static int ck_file(ck_run* r, const char* path) {
+    cf_arena* const ar = cf_arena_new(NULL, 0);
+    cf_blob         blob;
+    const cf_codec* c;
+    cf_detect       how;
+    const char*     method = NULL;
+    cf_error        err    = CF_ERROR_INIT;
+    int             rc;
+
+    if (ar == NULL) {
+        fprintf(stderr, "codec: out of memory\n");
+        return 2;
+    }
+    rc = codec_read(path, r->as, r->packing, ar, &blob, &c, &how, &method, &r->by);
+    if (rc == 0) {
+        if (ck_holds(r, c, &blob, ar, &err)) {
+            printf("%s: ok\n", path);
+        } else {
+            printf("%s: ", path);
+            tool_line(stdout, err.message);
+            fflush(stdout);
+            codec_report(&err);
+            rc = 1;
+        }
+    }
+    cf_arena_free(ar);
+    return rc;
+}
+
+/* --jobs' number: 0 is the processors there are. CF_FALSE with the reason said. */
+static cf_bool ck_jobs(const char* s, unsigned* out) {
+    unsigned    n = 0u;
+    const char* p;
+
+    for (p = s; *p >= '0' && *p <= '9' && n <= TOOL_JOBS_MOST; ++p) {
+        n = n * 10u + (unsigned)(*p - '0');
+    }
+    if (p == s || *p != '\0' || n > TOOL_JOBS_MOST) {
+        fprintf(stderr, "codec: --jobs takes a number from 0 to %u, not '%s'\n",
+                TOOL_JOBS_MOST, s);
+        return CF_FALSE;
+    }
+    if (n > 1u && !tool_jobs_threaded()) {
+        fprintf(stderr, "codec: this build has no threads: --jobs takes 0 or 1\n");
+        return CF_FALSE;
+    }
+    *out = (n == 0u) ? tool_jobs_processors() : n;
+    return CF_TRUE;
+}
+
+/* The arguments into `r`: 0, or 2 with the reason said. */
+static int ck_args(ck_run* r, int argc, char** argv) {
+    int a;
+
+    memset(r, 0, sizeof *r);
+    r->file    = argv;
+    r->packing = CODEC_UNPACK;
+    r->jobs    = 1u;
     for (a = 0; a < argc; ++a) {
         if (strcmp(argv[a], "--as") == 0) {
             if (a + 1 >= argc) {
                 return ck_usage();
             }
-            as = argv[++a];
+            r->as = argv[++a];
+        } else if (strcmp(argv[a], "--jobs") == 0) {
+            if (a + 1 >= argc) {
+                return ck_usage();
+            }
+            if (!ck_jobs(argv[++a], &r->jobs)) {
+                return 2;
+            }
         } else if (strcmp(argv[a], "--no-unpack") == 0) {
-            packing = CODEC_REFUSE;
-        } else if (codec_schema_flag(&by, argv[a])) {
+            r->packing = CODEC_REFUSE;
+        } else if (codec_schema_flag(&r->by, argv[a])) {
             continue;
         } else {
-            const int took =
-                codec_schema_option(&by, argv[a], (a + 1 < argc) ? argv[a + 1] : NULL);
+            const int took = codec_schema_option(&r->by, argv[a],
+                                                 (a + 1 < argc) ? argv[a + 1] : NULL);
 
             if (took < 0) {
                 return ck_usage();
@@ -280,63 +396,46 @@ int codec_check(int argc, char** argv) {
             if (took > 0) {
                 ++a;
             } else {
-                ++files;
+                r->file[r->files++] = argv[a];
             }
         }
     }
-    if (files == 0 || !codec_schema_whole(&by, as)) {
-        return ck_usage();
-    }
+    return (r->files == 0u || !codec_schema_whole(&r->by, r->as)) ? ck_usage() : 0;
+}
 
+int codec_check(int argc, char** argv) {
+    ck_run r;
+    int    worst = ck_args(&r, argc, argv);
+    size_t i;
+
+    if (worst != 0) {
+        return worst;
+    }
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     /* codec_read returns a built-in descriptor for both named and
        detected formats. Find strict JSON once per invocation. */
-    strict_json = cf_codec_by_name("json");
+    r.strict_json = cf_codec_by_name("json");
 #endif
-    for (a = 0; a < argc; ++a) {
-        cf_arena*       ar;
-        cf_blob         blob;
-        const cf_codec* c;
-        cf_detect       how;
-        const char*     method = NULL;
-        cf_error        err    = CF_ERROR_INIT;
-        int             rc;
-
-        if (strcmp(argv[a], "--as") == 0 || strcmp(argv[a], "--schema") == 0 ||
-            strcmp(argv[a], "--message") == 0 || strcmp(argv[a], "--unknown") == 0) {
-            ++a;
-            continue;
-        }
-        if (strcmp(argv[a], "--no-unpack") == 0 || codec_schema_flag(&by, argv[a])) {
-            continue;
-        }
-        ar = cf_arena_new(NULL, 0);
-        if (ar == NULL) {
-            fprintf(stderr, "codec: out of memory\n");
-            return 2;
-        }
-        rc = codec_read(argv[a], as, packing, ar, &blob, &c, &how, &method, &by);
-        if (rc == 0) {
-#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-            cf_bool ok = (c == strict_json) ? check_strict_json(&blob, ar, &err)
-                                            : cf_codec_check(c, &blob, ar, &err);
-#else
-            cf_bool ok = cf_codec_check(c, &blob, ar, &err);
-#endif
-            if (ok) {
-                printf("%s: ok\n", argv[a]);
-            } else {
-                printf("%s: ", argv[a]);
-                tool_line(stdout, err.message);
-                fflush(stdout);
-                codec_report(&err);
-                rc = 1;
-            }
-        }
-        if (rc > worst) {
-            worst = rc;
-        }
-        cf_arena_free(ar);
+    if (r.as != NULL) {
+        r.named = cf_codec_by_name(r.as);
     }
+    /* A schema's codec is made anew for each file, and an unknown name is refused. */
+    if (r.jobs > 1u && r.files > 1u && r.by.path == NULL &&
+        (r.as == NULL || r.named != NULL)) {
+        r.held = (unsigned char*)calloc(r.files, 1u);
+        if (r.held != NULL) {
+            tool_jobs_run(r.jobs, r.files, ck_job, &r);
+        }
+    }
+    for (i = 0; i < r.files; ++i) {
+        if (r.held != NULL && r.held[i] != 0u) {
+            printf("%s: ok\n", r.file[i]);
+        } else {
+            const int rc = ck_file(&r, r.file[i]);
+
+            worst = (rc > worst) ? rc : worst;
+        }
+    }
+    free(r.held);
     return worst;
 }

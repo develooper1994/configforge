@@ -1093,14 +1093,16 @@ cf_bool cv_is_table(const cf_codec* c) {
                                                                         : CF_FALSE;
 }
 
-/* The one list of the document that a table is written from, its records' names found
-   in `t->columns`, in the order they are first met; what a field cannot hold and what
-   stands beside the list are findings. 0, or the exit code with `err` set. */
-static int cv_find_rows(cv_check* k, cv_tree* t, cf_error* err) {
+cf_bool cv_is_rows(const cf_codec* c) {
+    return (cv_is_table(c) || strcmp(c->name, "jsonl") == 0) ? CF_TRUE : CF_FALSE;
+}
+
+/* The one list of the document that is written, in `t->rows`; what stands beside it and
+   what of it is no table are findings. 0, or the exit code with `err` set. */
+static int cv_find_list(cv_check* k, cv_tree* t, cf_error* err) {
     cv_node* rows =
         (t->rows != NULL) ? t->rows : cv_look(t, t->root, CV_ROWS, sizeof CV_ROWS - 1u);
     cv_node* c;
-    cv_node* r;
 
     if (rows == NULL || rows->kind != CVN_ARRAY) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
@@ -1114,18 +1116,35 @@ static int cv_find_rows(cv_check* k, cv_tree* t, cf_error* err) {
             cv_note(k, c, CV_OTHER, CF_FALSE);
         }
     }
+    for (c = rows->first; c != NULL; c = c->next) {
+        if (c->kind != CVN_TABLE) {
+            cv_note(k, c, CV_OTHER, CF_FALSE);
+        }
+    }
+    t->rows = rows;
+    return 0;
+}
+
+/* cv_find_list for a target with columns: the records' names, in `t->columns`, in the
+   order they are first met; what a field cannot hold is a finding too. */
+static int cv_find_rows(cv_check* k, cv_tree* t, cf_error* err) {
+    const int rc = cv_find_list(k, t, err);
+    cv_node*  c;
+    cv_node*  r;
+
+    if (rc != 0) {
+        return rc;
+    }
     t->columns = (cv_node*)cf_arena_calloc(t->ar, sizeof *t->columns);
     if (t->columns == NULL) {
         k->nomem = CF_TRUE;
         return 0;
     }
-    t->rows          = rows;
     t->columns->kind = CVN_TABLE;
     t->columns->id   = (unsigned long)++t->serial;
     t->cur           = t->columns;
-    for (r = rows->first; r != NULL; r = r->next) {
+    for (r = t->rows->first; r != NULL; r = r->next) {
         if (r->kind != CVN_TABLE) {
-            cv_note(k, r, CV_OTHER, CF_FALSE);
             continue;
         }
         for (c = r->first; c != NULL; c = c->next) {
@@ -1236,14 +1255,14 @@ static cf_bool cv_run_rows(const cv_tree* t, const cf_codec* c, cf_sink* out,
 
 int cv_rows(cv_tree* t, const char* name, const cf_codec* from, const cf_codec* to,
             cf_error* err) {
-    const char* const was  = cv_is_table(from) ? CV_ROWS : name;
+    const char* const was  = cv_is_rows(from) ? CV_ROWS : name;
     cv_node* const    rows = cv_look(t, t->root, was, strlen(was));
 
     if (rows == NULL || rows->kind != CVN_ARRAY) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "has no list named '%s'", was);
         return 2;
     }
-    if (cv_is_table(to)) {
+    if (cv_is_rows(to)) {
         t->rows = rows;
     } else {
         /* The one member of its document: nothing is there that has the name. */
@@ -1389,7 +1408,18 @@ int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_fla
         cf_sink_init(&nothing, NULL, 0);
         held = k.nomem || cv_run_rows(t, to, &nothing, res);
     } else {
-        held = cv_find(&k, t->root, res);
+        if (cv_is_rows(to)) {
+            const int rc = cv_find_list(&k, t, err);
+
+            if (rc != 0) {
+                return rc;
+            }
+            /* It stands alone: what else had the name is left out. */
+            t->rows->name = cf_arena_dup(t->ar, CV_ROWS, sizeof CV_ROWS - 1u);
+            t->rows->nlen = sizeof CV_ROWS - 1u;
+            k.nomem       = (k.nomem || t->rows->name == NULL) ? CF_TRUE : CF_FALSE;
+        }
+        held = k.nomem || cv_find(&k, t->root, res);
     }
     res->findings  = k.list;
     res->nfindings = k.n;

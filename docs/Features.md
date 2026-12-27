@@ -40,6 +40,7 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - JSON5 and JSONC ([Formats](Formats.md), 1.3.1)
 - XML, read and written with no other library (2.10), and `.env` ([Formats](Formats.md), XML since 0.4)
 - CSV and TSV, a list of tables, read and written ([Formats](Formats.md), 2.11)
+- JSON Lines, a list of tables, read and written ([Formats](Formats.md), 2.13)
 - The settings inside an HTML page, read ([Formats](Formats.md), 2.11)
 - CBOR and TLV by a layout the program gives, BER-TLV among them ([Guide](Guide.md#a-tlv-layout), 1.5)
 - MessagePack ([Formats](Formats.md))
@@ -207,6 +208,7 @@ it before every release, are D-56.
 | a directory of secrets, one file a key, as containers and systemd hand them over | done |
 | The settings inside an HTML page, its JSON scripts and `meta` values, behind `CF_WITH_HTML` | done |
 | CSV and TSV, read and written as a table of records, behind `CF_WITH_CSV` | done |
+| JSON Lines, read and written as a list of tables, behind `CF_WITH_JSONL` | done |
 | Java `.properties`, read as java.util.Properties reads it, behind `CF_WITH_PROPERTIES` | done |
 | CBOR (RFC 8949), read with each value placed by its byte, written, and chosen from content, behind `CF_WITH_CBOR` (D-91) | done |
 | TLV by a layout the program gives - fixed widths or BER-TLV, nests, lists - each value placed by its tag's byte, behind `CF_WITH_TLV` (D-93) | done |

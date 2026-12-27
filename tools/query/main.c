@@ -1,6 +1,7 @@
 /*
- * main.c - configforge-query (Y-43, Y-44, Y-45, D-246): one read-only SQL
- * statement over documents and tables of SQLite and PostgreSQL.
+ * main.c - configforge-query (Y-43, Y-44, Y-45, D-246): one SQL statement that
+ * reads documents and tables of SQLite and PostgreSQL, or changes one of them
+ * (D-320, D-325).
  *
  *     configforge query <sql-or-file> --source <entry>[,<entry>...]
  *                       [--source ...] [--format table|json|csv|<format>] [--name
@@ -26,6 +27,7 @@
 #include "provider.h"
 #include "result.h"
 #include "stats.h"
+#include "update.h"
 #include "whole.h"
 
 #include <stdlib.h>
@@ -288,7 +290,7 @@ static void print_table(const q_result* r) {
     free(width);
 }
 
-static void json_text(const char* p, size_t n) {
+void q_print_text(const char* p, size_t n) {
     static const char hex[] = "0123456789abcdef";
     size_t            i;
 
@@ -333,7 +335,7 @@ static void print_json(const q_result* r) {
         for (j = 0; j < r->cols; ++j) {
             const q_cell* c = &r->cells[(size_t)i * (size_t)r->cols + (size_t)j];
             fputs((j == 0) ? "" : ", ", stdout);
-            json_text(r->names[j].text, r->names[j].n);
+            q_print_text(r->names[j].text, r->names[j].n);
             fputs(": ", stdout);
             if (c->type == SQLITE_INTEGER || c->type == SQLITE_FLOAT) {
                 /* A number JSON cannot spell (inf, nan) is written null. */
@@ -343,7 +345,7 @@ static void print_json(const q_result* r) {
             } else if (c->type == SQLITE_BLOB) {
                 print_blob(c, CF_TRUE);
             } else {
-                json_text(c->text, c->n);
+                q_print_text(c->text, c->n);
             }
         }
         putchar('}');
@@ -403,7 +405,7 @@ static void print_csv(const q_result* r) {
  * ------------------------------------------------------------------ */
 
 static int usage(void) {
-    fputs("ConfigForge query: one read-only SQL statement over documents and "
+    fputs("ConfigForge query: one SQL statement over documents and "
           "database tables\n\n",
           stderr);
     fputs("  configforge query <sql-or-file> --source <entry>[,<entry>...] "
@@ -416,6 +418,9 @@ static int usage(void) {
           "[--timeout-ms <n>]\n",
           stderr);
     fputs("                    [--pushdown on|off] [--explain] [--stats]\n\n", stderr);
+    fputs("  configforge query \"UPDATE <name> SET <column> = <value>[, ...] "
+          "[WHERE ...]\"\n                    --source <entry> [--write]\n\n",
+          stderr);
     fputs("  configforge query --document --source <what> --format <format>\n"
           "                    [--nest <table>.<column>]... [--max-rows <n>]\n"
           "                    [--max-input-bytes <n>] [--timeout-ms <n>]\n\n",
@@ -429,7 +434,9 @@ static int usage(void) {
     fputs("With --document, <what> is sqlite:<db>, sql:<file>, "
           "postgres:<profile>/<schema> or\nentries that are tables.\n",
           stderr);
-    fputs("Exit codes: 0 done, with rows or without; 2 any error.\n", stderr);
+    fputs("Exit codes: 0 done, with rows or without; 1 an UPDATE without "
+          "--write that would change something; 2 any error.\n",
+          stderr);
     return 2;
 }
 
@@ -488,6 +495,7 @@ typedef struct q_options {
     const char*     name;     /* --name */
     const cf_codec* codec;
     int             emit;  /* --emit-sql standard */
+    cf_bool         write; /* --write, of an UPDATE */
     cf_bool         whole; /* --pushdown off */
     cf_bool         explain;
     cf_bool         stats;
@@ -622,6 +630,8 @@ static int catalog_sources(sqlite3* db, cf_arena* ar, const q_entries* list,
         t->locator  = e->locator;
         t->selector = (e->kind == Q_E_SQLITE) ? e->table : e->selector;
         t->profile  = e->profile;
+        t->file     = e->file;
+        t->files    = e->files;
         t->adapter  = (e->kind == Q_E_SQLITE) ? "sqlite"
                       : (e->kind == Q_E_POSTGRES)
                           ? "postgres"
@@ -745,17 +755,31 @@ static int fill_rest(sqlite3* db, cf_arena* ar, const q_plan* plan, const q_cata
     int    rc = 0;
 
     for (i = 0; i < Q_MAX_SOURCES && rc == 0; ++i) {
-        if (staged[i].p == NULL) {
-            continue;
+        if (staged[i].p == NULL || !staged[i].p->pushes) {
+            continue; /* or its rows are there */
         }
         memset(&want, 0, sizeof want);
         want.explain = opt->explain;
         rc = q_push_plan(ar, plan, &c->table[i], &staged[i].d, !opt->whole, &want, err,
                          cap);
+        if (rc == 0 && b->use != Q_READS) {
+            /* What the rows are found by, and what they have now. */
+            const q_set* set;
+            size_t       k;
+
+            for (k = 0; k < staged[i].d.nkey; ++k) {
+                want.want[staged[i].d.key[k]] = 1u;
+            }
+            for (set = plan->set; set != NULL; set = set->next) {
+                want.want[set->to->col] = 1u;
+            }
+        }
         if (rc == 0) {
             rc = q_fill(db, &staged[i], &want, b, err, cap);
         }
-        q_staged_free(&staged[i]);
+        if (b->use == Q_READS) {
+            q_staged_free(&staged[i]);
+        }
     }
     return rc;
 }
@@ -773,6 +797,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     q_budget         b;
     q_result         r;
     q_stats          st;
+    q_update         u;
     size_t           i;
     int              rc = 0;
 
@@ -780,6 +805,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     memset(&b, 0, sizeof b);
     memset(&r, 0, sizeof r);
     memset(&st, 0, sizeof st);
+    memset(&u, 0, sizeof u);
     st.on = opt->stats;
     g.lim = &opt->lim;
     b.lim = &opt->lim;
@@ -794,6 +820,12 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         (void)sqlite3_close(db);
         return 2;
     }
+    if (plan->set != NULL) {
+        rc = q_update_open(&u, list, err, cap);
+        if (u.table) {
+            b.use = opt->write ? Q_CHANGES : Q_LOOKS;
+        }
+    }
     for (i = 0; i < list->count && rc == 0; ++i) {
         q_stats_begin(&st);
         rc = q_relate(db, &list->e[i], &b, &staged[i], err, cap);
@@ -804,7 +836,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
             q_stats_begin(&st);
             rc = q_fill(db, &staged[i], &want, &b, err, cap);
             q_stats_end(&st, Q_STAGING);
-            q_staged_free(&staged[i]);
+            if (b.use == Q_READS) {
+                q_staged_free(&staged[i]);
+            }
         }
         if (rc == 0 && q_late(&g)) {
             (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
@@ -822,6 +856,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     if (rc == 0) {
         rc = q_bind(ar, plan, c.table, list->count, c.views, err, cap);
     }
+    if (rc == 0 && plan->set != NULL) {
+        rc = q_update_row(plan, err, cap);
+    }
     if (rc == 0 && opt->emit) {
         text = q_emit(plan, err, cap);
         rc   = (text == NULL) ? 2 : 0;
@@ -835,6 +872,10 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
             q_stats_end(&st, Q_OPERATORS);
         }
     }
+    if (rc == 0 && u.table) {
+        rc = q_update_table(db, &u, &staged[0], plan, &r, &opt->lim, opt->write, err,
+                            cap);
+    }
     for (i = 0; i < Q_MAX_SOURCES; ++i) {
         q_staged_free(&staged[i]);
     }
@@ -846,7 +887,12 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     if (rc == 0 && !opt->emit && opt->format == Q_FORMAT_DOC) {
         rc = q_result_document(&r, opt->codec, opt->name, &text, &len, err, cap);
     }
-    if (rc == 0) {
+    if (plan->set != NULL) {
+        if (rc == 0 && !u.table) {
+            rc = q_update_make(&u, plan, &r, &opt->lim, opt->write, err, cap);
+        }
+        q_update_close(&u);
+    } else if (rc == 0) {
         if (opt->emit) {
             fputs(text, stdout);
         } else if (opt->format == Q_FORMAT_DOC) {
@@ -1045,7 +1091,14 @@ static int answer(const char* what, const q_entries* list, const q_options* opt,
             plan = q_parse(ar, sql, err, cap);
         }
     }
-    if (plan != NULL) {
+    if (plan != NULL && plan->set != NULL &&
+        (opt->emit || opt->explain || opt->format != Q_FORMAT_TABLE)) {
+        (void)cf_fmt(err, cap,
+                     "UPDATE prints its changes: --format, --emit-sql and --explain "
+                     "are a SELECT's");
+    } else if (plan != NULL && plan->set == NULL && opt->write) {
+        (void)cf_fmt(err, cap, "--write is for an UPDATE");
+    } else if (plan != NULL) {
         /* A statement needs a source: --source, or source() in it. */
         *no_source = list->count == 0 && !uses_source(plan);
         /* source()'s locators are held to their policy before any file of
@@ -1075,7 +1128,7 @@ static int whole_ready(q_options* opt, const q_entries* list, char* err, size_t 
         (void)cf_fmt(err, cap, "'%s' is no format that is written", format);
         return 2;
     }
-    if (cv_is_table(opt->codec)) {
+    if (cv_is_rows(opt->codec)) {
         (void)cf_fmt(err, cap,
                      "--document: %s holds one table, and no document of them", format);
         return 2;
@@ -1195,6 +1248,9 @@ int tool_main(int argc, char** argv) {
         if (strcmp(argv[i], "--explain") == 0) {
             opt.explain   = CF_TRUE;
             opt.statement = CF_TRUE;
+        } else if (strcmp(argv[i], "--write") == 0) {
+            opt.write     = CF_TRUE;
+            opt.statement = CF_TRUE;
         } else if (strcmp(argv[i], "--stats") == 0) {
             opt.stats     = CF_TRUE;
             opt.statement = CF_TRUE;
@@ -1227,7 +1283,7 @@ int tool_main(int argc, char** argv) {
     if (rc == -1 || no_source) {
         return usage();
     }
-    if (rc != 0) {
+    if (rc != 0 && err[0] != '\0') {
         fprintf(stderr, "query: %s\n", err);
     }
     return rc;

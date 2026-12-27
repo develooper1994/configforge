@@ -11,6 +11,7 @@
 #include <sqlite3.h>
 
 #define Q_MAX_SOURCES 32
+#define Q_MAX_FILES ((size_t)4096) /* the files of a pattern's directory */
 
 typedef enum q_ekind { Q_E_DOCUMENT, Q_E_SQLITE, Q_E_POSTGRES } q_ekind;
 
@@ -28,6 +29,9 @@ typedef struct q_entry {
     char*   space;    /* and its table's schema */
     q_ekind kind;
     int     aliased; /* the entry gave the name itself */
+    char**  file;    /* a pattern's files, by the bytes of their names; NULL for a
+                        locator that is a file's */
+    size_t files;
 } q_entry;
 
 typedef struct q_entries {
@@ -35,8 +39,16 @@ typedef struct q_entries {
     size_t  count;
 } q_entries;
 
+/* What the run is to its one table of a database (Q-13). */
+typedef enum q_use {
+    Q_READS,  /* a SELECT */
+    Q_LOOKS,  /* an UPDATE that is shown: the rows have to be found again */
+    Q_CHANGES /* one that is written: a transaction from the first read on */
+} q_use;
+
 /* What the run has staged, against its budget. */
 typedef struct q_budget {
+    q_use           use;
     size_t          staged;
     size_t          rows; /* put in the coordinator, of every source */
     const q_limits* lim;
@@ -47,6 +59,9 @@ typedef struct q_budget {
    texts are freed by q_entry_free, on an error too. */
 int  q_entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap);
 void q_entry_free(q_entry* e);
+/* A document whose locator is a pattern, a path with '*' or '?' in its last part and no
+   file of that very name, given the files it matches (Q-9): 0, or 2. */
+int q_entry_expand(q_entry* e, char* err, size_t cap);
 
 /* One --source argument's entries appended: 0, or 2 with the reason. */
 int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap);

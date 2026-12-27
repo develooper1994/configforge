@@ -83,3 +83,29 @@ CREATE SCHEMA copied_nodes;
 SET search_path = copied_nodes;
 \ir ../../codec/data/sql-nodes.copy.sql
 RESET search_path;
+-- What an UPDATE changes (Q-13, D-325).
+DROP SCHEMA IF EXISTS changed CASCADE;
+CREATE SCHEMA changed;
+CREATE TABLE changed.kinds(
+    id bigint PRIMARY KEY, small smallint, yes boolean, ratio double precision,
+    single real, padded char(4), short varchar(3), "Odd ""name" text,
+    amount numeric, port integer CHECK (port < 70000));
+INSERT INTO changed.kinds VALUES
+    (1, 1, true, 0.5, 0.25, 'ab', 'x', 'q', 1.10, 80),
+    (2, -5, false, -1e300, -2, 'cd', '', '', 2, 81),
+    (3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+CREATE TABLE changed.pairs(a text, b integer, v text, PRIMARY KEY (b, a));
+INSERT INTO changed.pairs VALUES ('x', 1, 'one'), ('y', 1, 'two'), ('x', 2, 'three');
+CREATE TABLE changed.plain(a integer);
+INSERT INTO changed.plain VALUES (1);
+CREATE VIEW changed.seen AS SELECT id, port FROM changed.kinds;
+-- What the server alone computes.
+CREATE TABLE changed.computed(id integer PRIMARY KEY, a integer,
+  b integer GENERATED ALWAYS AS (a * 2) STORED, c integer GENERATED ALWAYS AS IDENTITY);
+INSERT INTO changed.computed(id, a) VALUES (1, 1);
+CREATE TABLE changed.watched(id integer PRIMARY KEY, v integer);
+INSERT INTO changed.watched VALUES (1, 10), (2, 20);
+CREATE FUNCTION changed.no_op() RETURNS trigger LANGUAGE plpgsql AS
+    'BEGIN IF NEW.v = 99 THEN RETURN NULL; END IF; RETURN NEW; END';
+CREATE TRIGGER no_op BEFORE UPDATE ON changed.watched
+    FOR EACH ROW EXECUTE FUNCTION changed.no_op();

@@ -6,6 +6,17 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
+## 0. Where it stopped, 2026-12-27 evening
+
+The maintainer: put speed (P-20) off, publish what is ready, stop.
+
+- **2.12.0**: `dev` is `78dec50b`, its full CI green; PR 387 takes it to `main`.
+- **2.13.0 and 2.14.0** go out as one version, 2.14.0: PR 385 (`claude/batch-19` to `dev`), its
+  full CI and the rehearsal of the release on the head that dated it. After 2.12.0 is in `main`:
+  merge 385, then a release PR from `dev`.
+- Tags are the maintainer's, on the merge commit in `main`: v2.11.0 is `bbe13d85`.
+- Then nothing is open: P-20 is parked. What is below this section is older.
+
 ## 1. What holds
 
 2.9.0 is released and is "Latest"; `main` and `dev` are at `ed612b1e`.
@@ -21,14 +32,16 @@ maintainer's (a session on their machine can push one, the cloud session cannot)
 published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
 GitHub deletes a branch when it is merged, `dev` too: push `dev` again from `main`'s commit.
 
-2.11.0: the full CI and the rehearsal of the release on PR 378's head, then the same way.
+2.11.0 is on `main` (`bbe13d85`, 2026-12-27); its tag is the maintainer's. 2.12.0 is PR 386 (`4226e996`, into
+`dev`), with its full CI (run 52116586001) and its review under way.
 
 **The order from here** (the maintainer, 2026-12-26, in place of the earlier word to stop after
 2.10.0): every planned feature first, then speed, the weakest cells first. The cards, in order:
 2.11.0 has all of its cards done (Q-7 CSV and TSV, Q-6 HTML, Q-1 to Q-5 SQL both ways): a code
 review, the full CI and its release are left. 2.12.0 has what P-20 (speed) gained so far and is
-released after it. Then 2.13.0's five cards, Q-8 to Q-12 (docs/plan/Q-data.md), in that order (the
-maintainer, 2026-12-27), and P-20's rest after them;
+released after it. 2.13.0's head is `bf28fd24`, reviewed in
+PR 385; what follows on `claude/batch-19` is 2.14.0 and is not to go with it.
+Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (`UPDATE` of a database's table, done), and P-20's rest after them;
 P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
 `claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
 Claude-Speed's work (`work/speed-binary`) is the first step of P-20.

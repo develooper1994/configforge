@@ -56,6 +56,9 @@ static const char* const cf_features[] = {"lists",
                                           "csv",
                                           "tsv",
 #endif
+#if CF_WITH_JSONL
+                                          "jsonl",
+#endif
 #if CF_WITH_CBOR
                                           "cbor",
 #endif

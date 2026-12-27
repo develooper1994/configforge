@@ -16,8 +16,14 @@
 /* The formats whose document is a table: a list needs a name in it. */
 static const char* const top_is_table[] = {"toml", "xml", "bson"};
 
+/* Whether the format's text begins with the names of the columns. */
 static int is_table_text(const char* name) {
     return strcmp(name, "tsv") == 0;
+}
+
+/* Whether the format is the rows and nothing else, which it has under "rows". */
+static int is_rows_text(const char* name) {
+    return is_table_text(name) || strcmp(name, "jsonl") == 0;
 }
 
 const cf_codec* q_result_codec(const char* format, const char* name, char* err,
@@ -49,7 +55,7 @@ const cf_codec* q_result_codec(const char* format, const char* name, char* err,
         (void)cf_fmt(err, cap, "%s has no list of tables, which the rows are", c->name);
         return NULL;
     }
-    if (is_table_text(c->name)) {
+    if (is_rows_text(c->name)) {
         if (name != NULL) {
             (void)cf_fmt(err, cap, "--name: a %s file has no name for its rows",
                          c->name);
@@ -147,7 +153,7 @@ static cf_bool put_cell(const cf_doc_sink* to, const q_cell* name, const q_cell*
 static int put_rows(const q_result* r, const cf_codec* c, const char* name,
                     cf_sink* out, char* err, size_t cap) {
     cf_doc_sink to;
-    const char* key   = is_table_text(c->name) ? "rows" : name;
+    const char* key   = is_rows_text(c->name) ? "rows" : name;
     long        i     = -1;
     int         j     = 0;
     cf_bool     ok    = CF_TRUE;

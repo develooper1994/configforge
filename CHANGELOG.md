@@ -3,6 +3,27 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.14.0 — 2026-12-27
+
+### Added
+
+- `configforge query "UPDATE ..."` changes a table of SQLite or PostgreSQL too, all of it or nothing; a PostgreSQL profile has to say `write = true` (D-325)
+- One reader of dates and times for every format and platform: `cf_datetime_parse`, `cf_datetime_format`, `cf_datetime_to_unix` and `cf_datetime_from_unix` (D-326)
+- BSON's datetime, the timestamps of MessagePack and Ion and a property list's date are read, as RFC 3339 text; a file with one was refused before (D-326)
+- Python: a field of a dataclass may be a `datetime.datetime`, a `date` or a `time`, read by `fromisoformat` (D-326)
+
+## 2.13.0 — 2026-12-27
+
+Not published by itself: it is a part of 2.14.0.
+
+### Added
+
+- `configforge query "UPDATE ..."` changes the values of a document and keeps its comments; without `--write` it shows what would change (D-320)
+- `configforge query --source "t=hosts/*.yaml#services"` is every file that matches as one table, with a column `file` (D-321)
+- JSON Lines (`.jsonl`, `.ndjson`) is read, as a stream too, and written, as the list `rows` that CSV is; behind `CF_WITH_JSONL` (D-322)
+- `configforge codec check --jobs <n>` reads its files on several threads, 0 for every processor; 3.8 times as fast on 4 cores, with the same output (D-323)
+- `configforge convert --to sql --dialect duckdb` writes a script that DuckDB runs, in both shapes (D-324)
+
 ## 2.12.0 — 2026-12-27
 
 ### Changed

@@ -37,8 +37,8 @@ static void help(FILE* to) {
           "                                     dump, convert, format\n",
           to);
     fputs("  configforge diff ...               compare two documents by value\n"
-          "  configforge query ...              one SQL statement over documents\n"
-          "                                     and SQLite tables (CF_WITH_SQLITE)\n"
+          "  configforge query ...              one SQL statement, SELECT or UPDATE,\n"
+          "                                     over documents and SQLite tables\n"
           "\n",
           to);
     fputs("  Edit: files changed by their values, in every format\n"
