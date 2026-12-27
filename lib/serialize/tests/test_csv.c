@@ -153,26 +153,25 @@ static void test_refused(void) {
 
 /* A record of more marks than a block has, each kind of byte at every place of it. */
 static void test_blocks(void) {
-    static char text[4096];
-    static char got[4096];
-    size_t      at;
-    int         bad = 0;
+    static const char tail[] = "\r\n\"a\"\"b\r\n\"\"\"\r\n\r\n\"\"\r\nz\r\n";
+    static char       text[4096];
+    static char       got[4096];
+    size_t            at;
+    int               bad = 0;
 
-    for (at = 0; at < 300u; ++at) {
-        cf_error err = CF_ERROR_INIT;
-        cf_dom*  d;
-        size_t   n;
+    /* From one: a line of nothing is another document. */
+    for (at = 1; at < 300u; ++at) {
+        const size_t len = 3u + at + sizeof tail - 1u;
+        cf_error     err = CF_ERROR_INIT;
+        cf_dom*      d;
+        size_t       n;
 
-        memset(text, 'x', at);
         memcpy(text, "h\r\n", 3);
         memset(text + 3, '\t', at);
-        strcpy(text + 3 + at, "\r\n\"a\"\"b\r\n\"\"\"\r\n\r\n\"\"\r\nz\r\n");
-        if (at == 0u) {
-            continue; /* a line of nothing: another document */
-        }
-        d = read_as("csv", text, strlen(text), &err);
+        memcpy(text + 3 + at, tail, sizeof tail);
+        d = read_as("csv", text, len, &err);
         n = (d != NULL) ? write_as(d, "csv", got, sizeof got, &err) : 0u;
-        bad += (n != strlen(text) || memcmp(got, text, n) != 0);
+        bad += (n != len || memcmp(got, text, n) != 0);
         cf_dom_free(d);
     }
     check(bad == 0, "a block of places that ends at each byte of a record");

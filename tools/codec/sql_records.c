@@ -415,12 +415,29 @@ static cf_bool sr_record(sr_ctx* c, sr_table* t, sr_member* in, const cv_node* n
     return CF_TRUE;
 }
 
+/* The place of `t`'s next row, or NULL: there is no memory for it. */
+static sr_row* sr_row_next(sr_ctx* c, sr_table* t) {
+    if (t->n >= t->cap) {
+        const size_t cap  = (t->cap == 0u) ? 16u : t->cap * 2u;
+        sr_row*      grow = (sr_row*)realloc(t->rows, cap * sizeof *grow);
+
+        if (grow == NULL) {
+            (void)sr_nomem(c);
+            return NULL;
+        }
+        t->rows = grow;
+        t->cap  = cap;
+    }
+    return &t->rows[t->n];
+}
+
 /* The elements of `list` as rows of `t`, held by the row `parent`. */
 static cf_bool sr_list(sr_ctx* c, sr_table* t, const cv_node* list, size_t parent) {
     const cv_node* k;
 
     for (k = list->first; k != NULL; k = k->next) {
         const cf_bool scalar = (k->kind == CVN_VALUE) ? CF_TRUE : CF_FALSE;
+        sr_row*       row;
 
         if (k->kind == CVN_ARRAY) {
             return sr_refuse(c, k, "a list in a list is no table", SR_NODES);
@@ -433,19 +450,13 @@ static cf_bool sr_list(sr_ctx* c, sr_table* t, const cv_node* list, size_t paren
         } else {
             /* as the others */
         }
-        if (t->n == t->cap) {
-            const size_t cap  = (t->cap == 0u) ? 16u : t->cap * 2u;
-            sr_row*      grow = (sr_row*)realloc(t->rows, cap * sizeof *grow);
-
-            if (grow == NULL) {
-                return sr_nomem(c);
-            }
-            t->rows = grow;
-            t->cap  = cap;
+        row = sr_row_next(c, t);
+        if (row == NULL) {
+            return CF_FALSE;
         }
-        t->rows[t->n].node   = k;
-        t->rows[t->n].key    = NULL;
-        t->rows[t->n].parent = parent;
+        row->node   = k;
+        row->key    = NULL;
+        row->parent = parent;
         ++t->n;
         if (scalar ? !sr_value(c, &t->outline, k)
                    : !sr_record(c, t, &t->outline, k, t->n - 1u)) {
