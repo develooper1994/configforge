@@ -289,13 +289,13 @@ static void each_pair(void) {
                 size_t end = places[at];
 
                 (void)memset(t, 'a', sizeof t);
-                t[3]     = (char)0xC3; /* not all ASCII before it */
-                t[4]     = (char)0xA9;
+                t[3]     = '\xC3'; /* not all ASCII before it */
+                t[4]     = '\xA9';
                 t[end++] = (char)(pair >> 8);
                 t[end++] = (char)(pair & 0xFFu);
                 (void)memset(&t[end], 0x80, more);
-                t[200] = (char)0xC3; /* nor behind it */
-                t[201] = (char)0xA9;
+                t[200] = '\xC3'; /* nor behind it */
+                t[201] = '\xA9';
                 bad +=
                     (cf_text_utf8_valid(t, sizeof t) != words_utf8_valid(t, sizeof t));
             }
