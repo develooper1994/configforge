@@ -6617,9 +6617,13 @@
 - qv_work 324-332
 - read_bytes 336-363
 - qv_read 367-400
-- q_view_read 402-435
-- q_view_free 437-444
-- q_view_find 446-455
+- struct qv_links 406-413
+- qv_head 416-428
+- qv_order 432-454
+- qv_join 458-514
+- q_view_read 516-553
+- q_view_free 555-562
+- q_view_find 564-573
 `tools/query/pg.c`
 - struct pg_state 37-56
 - struct pg_type 60-66

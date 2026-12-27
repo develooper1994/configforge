@@ -34,6 +34,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - `configforge codec get`, `set` and `unset` take a path as `query` prints it (`services[1].port`); `set` made a key called `services[1]`
+- `configforge query` lost rows of a table that TOML or INI opens in several places (`[s.a]`, `[t]`, `[s.b]`); they are one table's now
 
 ## 2.11.0 — 2026-12-27
 
