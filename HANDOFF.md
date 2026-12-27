@@ -80,6 +80,16 @@ in windows.h, whose macros (`near`, `far`, `small`) are no names for a variable:
 
 To do, in this order:
 
+* Found by the audit of 2026-12-27, before 2.12.0 may go out: the binary
+  writers are slower than 2.11.0 (CBOR and MessagePack `array-huge` 0.66 to
+  0.90, `nest-deep` 0.70 to 0.84): `cf_sink_write` of one byte goes through
+  `cfi_sink_put` and `cfi_sink_copy`. The bench's `--mode write` has no binary
+  writer, so it was not seen: give it one first. Then the lines of the
+  CHANGELOG that do not hold (BSON `nest-deep`, `cbor-many-tiny`'s
+  instructions, XML of `strings-escape`), the three gaps of `test_far`, and the
+  reason under 15.5 for `mp_near` and `escapes_write`.
+* #383 (the findings of #382's review) is to be merged into this branch.
+
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
    and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer):
    the writer and the reader's part (prefixes, DOCTYPE, `#text`) are built, and a key may be
