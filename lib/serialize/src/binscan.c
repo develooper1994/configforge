@@ -18,7 +18,8 @@
 
 void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
                   const char* format, const char* unnamed, cf_error* err) {
-    (void)memset(s, 0, offsetof(cfi_bin, where));
+    (void)memset(s, 0, offsetof(cfi_bin, place));
+    cfi_place_none(&s->place);
     s->v.base = (const unsigned char*)in->p;
     s->v.p    = s->v.base;
     s->v.end  = s->v.base;
@@ -37,7 +38,8 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
     if (!cfi_window_sink(w, in, out, err)) {
         return CF_FALSE;
     }
-    (void)memset(s, 0, offsetof(cfi_bin, where));
+    (void)memset(s, 0, offsetof(cfi_bin, place));
+    cfi_place_none(&s->place);
     s->v.base = (const unsigned char*)w->buf;
     s->v.p    = s->v.base;
     s->v.end  = s->v.base;
@@ -95,10 +97,8 @@ cf_bool cfi_bin_unrecorded(cfi_bin* s) {
     return CF_FALSE;
 }
 
-cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit, const char* of) {
-    if (n <= (cf_u64)(cfi_view_left(&s->v) / unit)) {
-        return CF_TRUE;
-    }
+cf_bool cfi_bin_fits_not(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                         const char* of) {
     if (cfi_streamed(s->v.w) != CF_FALSE) {
         cfi_view_fill(&s->v, (n <= (CF_U64_MAX / (cf_u64)unit)) ? (n * (cf_u64)unit)
                                                                 : CF_U64_MAX);
@@ -141,9 +141,13 @@ cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool 
             !cfi_bin_fits(s, start, n, 1, "bytes")) {
             return CF_FALSE;
         }
-        *p     = (const char*)s->v.p;
-        *len   = (size_t)n;
-        s->v.p = &s->v.p[*len];
+        *p   = (const char*)s->v.p;
+        *len = (size_t)n;
+        if (cfi_view_utf8(&s->v, *len) != CF_FALSE) {
+            s->v.p = &s->v.p[*len];
+            return CF_TRUE;
+        }
+        return cfi_bin_fail(s, start, CF_REASON_UTF8, "a string that is not UTF-8");
     }
     if (!cf_text_is_utf8(*p, *len)) {
         return cfi_bin_fail(s, start, CF_REASON_UTF8, "a string that is not UTF-8");
@@ -151,33 +155,10 @@ cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool 
     return CF_TRUE;
 }
 
-static void bin_place(cfi_bin* s, size_t off, cf_loc* at) {
-    if (s->placed == 0u) {
-        /* What every place begins with, written once. */
-        static const char tail[] = ", byte ";
-        const size_t      room   = sizeof(s->where) - 1u - (sizeof(tail) - 1u) - 20u;
-        size_t            n      = strlen(s->name);
-
-        if (n > room) {
-            n = room;
-        }
-        (void)memcpy(s->where, s->name, n);
-        (void)memcpy(&s->where[n], tail, sizeof(tail) - 1u);
-        s->placed = n + (sizeof(tail) - 1u);
-    }
-    (void)cf_u64_to_text((cf_u64)off, &s->where[s->placed],
-                         sizeof s->where - s->placed);
-    at->file = s->where;
-    at->line = 0;
-    at->col  = 0;
-}
-
 cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name, size_t nlen,
                      const cf_value* v, cf_bool textual) {
-    cf_loc at;
-
-    bin_place(s, start, &at);
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual, &at)) {
+    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                        cfi_place_at(&s->place, s->name, start))) {
         return cfi_bin_refused(s, start, name, nlen);
     }
     return CF_TRUE;

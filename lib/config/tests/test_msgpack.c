@@ -535,12 +535,204 @@ static void test_off(void) {
 
 #endif /* CF_WITH_MSGPACK */
 
+#if CF_WITH_MSGPACK && CF_WITH_STREAM
+/* Values far apart: each is explained by the byte it begins at, whatever carries in
+   that number and however many digits it has, and each width of an integer is read, up
+   to the document's last byte. The document is made as it is asked for: 101 million
+   bytes, so that the ninth digit comes. */
+#define FAR_BYTES 101000000u
+
+typedef struct far_doc {
+    size_t   made;  /* the bytes handed out */
+    size_t   at;    /* where the item that is being handed out begins */
+    size_t   left;  /* its bytes still to come */
+    unsigned step;  /* which item it is */
+    size_t   heard; /* where the next value must begin */
+    unsigned heard_step;
+    unsigned wrong;
+} far_doc;
+
+/* The bytes of item `step`: integers of each width, then a text that jumps. */
+static size_t far_size(unsigned step) {
+    static const size_t jump[] = {0, 1, 37, 99, 255, 1000, 65535, 9, 10, 4096};
+    const unsigned      kind   = step % 10u;
+
+    if (kind < 2u) {
+        return 1u;
+    }
+    if (kind < 9u) {
+        return (size_t)1u + ((size_t)1u << ((kind - 2u) % 4u));
+    }
+    return 3u + jump[(step / 10u) % 10u];
+}
+
+static unsigned far_byte(unsigned step, size_t i) {
+    const unsigned kind = step % 10u;
+
+    if (kind == 0u) {
+        return 0x7Fu;
+    }
+    if (kind == 1u) {
+        return 0xE0u;
+    }
+    if (kind < 6u) {
+        return (i == 0u) ? (0xCCu + (kind - 2u)) : (unsigned)i;
+    }
+    if (kind < 9u) {
+        return (i == 0u) ? (0xD0u + (kind - 6u)) : (0xF0u + (unsigned)i);
+    }
+    if (i < 3u) {
+        const size_t n = far_size(step) - 3u;
+
+        return (i == 0u) ? 0xDAu : (unsigned)((i == 1u) ? (n >> 8) : (n & 0xFFu));
+    }
+    return 0x61u;
+}
+
+static cf_i64 far_int(unsigned step) {
+    const size_t width = far_size(step) - 1u;
+    cf_i64       v     = 0;
+    size_t       i;
+
+    if ((step % 10u) < 2u) {
+        return ((step % 10u) == 0u) ? 127 : -32;
+    }
+    for (i = 1u; i <= width; ++i) {
+        const unsigned b = far_byte(step, i);
+
+        v = (v * 256) + (((step % 10u) >= 6u) ? ((cf_i64)b - 255) : (cf_i64)b);
+    }
+    return ((step % 10u) >= 6u) ? (v - 1) : v;
+}
+
+static size_t far_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    far_doc* const d = (far_doc*)ctx;
+    size_t         n = 0u;
+
+    (void)err;
+    if (d->made == 0u) {
+        (void)memcpy(buf,
+                     "\x81\xA1"
+                     "a\xDD\xFF\xFF\xFF\xFF",
+                     8u);
+        n = 8u;
+    }
+    while (n < cap) {
+        const size_t size = far_size(d->step);
+
+        if (d->left == 0u) {
+            d->left = size;
+        }
+        if ((d->step % 10u) == 9u && (d->left < size - 2u)) {
+            const size_t some = (d->left < (cap - n)) ? d->left : (cap - n);
+
+            (void)memset(&buf[n], 'a', some);
+            n += some;
+            d->left -= some;
+        } else {
+            buf[n++] = (char)(unsigned char)far_byte(d->step, size - d->left);
+            --d->left;
+        }
+        d->step += (d->left == 0u) ? 1u : 0u;
+    }
+    d->made += n;
+    return n;
+}
+
+static cf_bool far_open(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+static cf_bool far_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+static cf_bool far_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                          cf_bool textual, const cf_loc* at) {
+    far_doc* const d = (far_doc*)ctx;
+    char           want[64];
+    const size_t   size = far_size(d->heard_step);
+
+    (void)name;
+    (void)n;
+    (void)textual;
+    (void)sprintf(want, "far, byte %lu", (unsigned long)d->heard);
+    if (strcmp(at->file, want) != 0) {
+        ++d->wrong;
+    }
+    if ((d->heard_step % 10u) == 9u) {
+        d->wrong += ((v->type != CF_TYPE_TEXT) || (v->u.t.n != size - 3u)) ? 1u : 0u;
+    } else {
+        d->wrong +=
+            ((v->type != CF_TYPE_INT) || (v->u.i != far_int(d->heard_step))) ? 1u : 0u;
+    }
+    d->heard += size;
+    ++d->heard_step;
+    return (d->heard < FAR_BYTES) ? CF_TRUE : CF_FALSE; /* far enough */
+}
+static char* far_text(void* ctx, size_t n) {
+    static char room[70000];
+
+    (void)ctx;
+    return (n <= sizeof room) ? room : NULL;
+}
+/* Each call another place: what was lent before is still in use. */
+static void* far_work(void* ctx, size_t n) {
+    static union {
+        double align;
+        char   room[1048576];
+    } w;
+    static size_t used;
+    char* const   p = &w.room[used];
+
+    (void)ctx;
+    n = (n + 15u) & ~(size_t)15u;
+    if (n > (sizeof w.room - used)) {
+        return NULL;
+    }
+    used += n;
+    return p;
+}
+
+static void test_far(void) {
+    static far_doc d;
+    cf_doc_sink    s;
+    cf_feed        f;
+    cf_error       err = CF_ERROR_INIT;
+
+    memset(&s, 0, sizeof s);
+    memset(&f, 0, sizeof f);
+    s.size         = sizeof s;
+    s.ctx          = &d;
+    s.begin_table  = far_open;
+    s.begin_array  = far_open;
+    s.end          = far_end;
+    s.scalar       = far_scalar;
+    s.reserve_text = far_text;
+    s.reserve_work = far_work;
+    f.size         = sizeof f;
+    f.read         = far_read;
+    f.ctx          = &d;
+    f.name         = "far";
+    d.heard        = 8u;
+    check(cf_codec_decode_stream(cf_codec_by_name("msgpack"), &f, &s, &err) == CF_FALSE,
+          "the sink stops it past a hundred million");
+    check(d.heard >= FAR_BYTES, "and it got that far");
+    check(d.wrong == 0u, "every value and its place, a digit more each tenfold");
+}
+#endif
+
 int main(void) {
 #if CF_WITH_MSGPACK
     test_scalars();
     test_integers();
     test_strings();
     test_containers();
+#if CF_WITH_STREAM
+    test_far();
+#endif
 #if CF_WITH_REAL
     test_floats();
 #else

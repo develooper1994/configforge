@@ -171,6 +171,10 @@ function(configforge_apply_analysis tgt)
         POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${CF_ASAN_RUNTIME}
                 "$<TARGET_FILE_DIR:${tgt}>")
+      # An instrumented frame is several times a plain one, and Windows
+      # gives a program 1 MiB of stack where Linux gives 8: the deepest
+      # tests (256 nested includes) need more than that here.
+      target_link_options(${tgt} PRIVATE /STACK:8388608)
     endif()
   endif()
   if(CF_FUZZ AND CF_FUZZ_ENGINE STREQUAL "")

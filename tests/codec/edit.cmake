@@ -152,6 +152,30 @@ if(KDL)
   ed(1 "" "key not found: a" get nul.kdl a)
 endif()
 
+# A path as `query` prints it, and never a key made of its brackets.
+if(YAML)
+  set(list "services:\n  - port: 80 # a\n  - port: 81 # b\n")
+  file(WRITE ${WORK}/list.yaml "${list}")
+  ed(0 "81\n" "^$" get list.yaml "services[1].port")
+endif()
+if(YAML AND NOT YAML_OTHER)
+  ed(0 "" "^$" set list.yaml "services[1].port" 82)
+  string(REPLACE 81 82 list "${list}")
+  is(list.yaml "${list}")
+  ed(0 "" "^$" set list.yaml "\"services\"[0].\"port\"" 79)
+  string(REPLACE 80 79 list "${list}")
+  is(list.yaml "${list}")
+  foreach(bad "services[x].port" "services[].port" "[0]" "services[1]port"
+              "\"a.b\".c" "\"a" "a\"b")
+    ed(2 "" "is no key" set list.yaml "${bad}" 1)
+  endforeach()
+  is(list.yaml "${list}")
+  # A name that has them is the one that is there.
+  file(WRITE ${WORK}/odd.yaml "\"a[0]\": 1\n")
+  ed(0 "" "^$" set odd.yaml "a[0]" 2)
+  is(odd.yaml "\"a[0]\": 2\n")
+endif()
+
 # A message that quotes a name shows what a terminal would obey.
 if(TOML)
   file(WRITE ${WORK}/esc.toml "\"\\u001b[31m\" = 1\n\"\\u001b[31m\" = 2\n")

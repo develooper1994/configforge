@@ -2294,71 +2294,71 @@
 - big_sub_mul 388-410
 - big_div_small 416-437
 - big_slack 440-443
-- struct cf_digits 472-476
-- struct f64_wide 501-504
-- f64_mul 578-598
-- f64_mul_wide 601-605
-- f64_zeros 608-623
-- f64_normal 625-631
-- f64_power 635-640
-- gen_digits_whole 647-690
-- gen_digits_product 700-752
-- rounds_to_nearest 760-766
-- gen_digits_short 772-800
-- gen_digits_eight 808-838
-- gen_digits_exact 842-999
-- cf_gen_digits 1003-1015
-- put 1027-1032
-- cf_f64_to_text 1034-1127
-- cf_text_reaches 1152-1186
-- struct cf_long_text 1190-1194
-- cf_slow_path 1199-1273
-- f64_product 1278-1338
-- big_read 1343-1368
-- cf_f64_from_decimal 1384-1406
-- cf_text_to_f64 1408-1410
-- cf_text_to_f64_flags 1412-1596
-- cf_f64_bits 1601-1605
-- cf_f64_from_bits 1607-1611
-- cf_f64_from_f16_bits 1616-1631
-- cf_f64_from_f32_bits 1633-1648
-- cf_looks_real 1661-1709
-- cf_has_leading_zero 1713-1736
-- cf_infer_scalar 1738-1760
-- struct ubig 1777-1779
-- ubig_zero 1781-1787
-- ubig_muladd 1790-1801
-- ubig_add 1803-1814
-- ubig_mul64 1817-1831
-- ubig_divmod 1834-1845
-- ubig_to_i64 1847-1862
-- struct unit_num 1878-1883
-- unit_digit 1885-1887
-- unit_push 1889-1901
-- unit_number 1904-1947
-- unit_add 1951-1970
-- unit_finish 1973-1978
-- unit_refuse 1980-1985
-- unit_failed 1987-1992
-- unit_is_bare 1995-2008
-- unit_find 2010-2021
-- cf_unit_table_read 2027-2084
-- cf_unit_options_init 2090-2099
-- cf_unit_parse 2101-2110
-- cf_unit_format 2112-2120
-- unit_put_num 2126-2143
-- unit_put_str 2145-2150
-- unit_hand_over 2152-2159
-- unit_put_negative 2162-2166
-- duration_base 2200-2217
-- iso_designator 2221-2264
-- duration_iso 2269-2320
-- duration_parse 2322-2347
-- duration_format 2363-2396
-- size_parse 2428-2447
-- size_format 2457-2477
-- cf_unit_duration_get 2497-2499
-- cf_unit_size_get 2501-2503
+- struct cf_digits 476-480
+- struct f64_wide 505-508
+- f64_mul 582-602
+- f64_mul_wide 605-609
+- f64_zeros 612-627
+- f64_normal 629-635
+- f64_power 639-644
+- gen_digits_whole 651-665
+- gen_digits_product 676-747
+- rounds_to_nearest 755-761
+- gen_digits_short 767-795
+- gen_digits_eight 803-833
+- gen_digits_exact 837-994
+- cf_gen_digits 998-1010
+- f64_layout 1027-1074
+- cf_f64_to_text 1076-1120
+- cf_text_reaches 1145-1179
+- struct cf_long_text 1183-1187
+- cf_slow_path 1192-1266
+- f64_product 1271-1331
+- big_read 1336-1361
+- cf_f64_from_decimal 1377-1399
+- cf_text_to_f64 1401-1403
+- cf_text_to_f64_flags 1405-1589
+- cf_f64_bits 1594-1598
+- cf_f64_from_bits 1600-1604
+- cf_f64_from_f16_bits 1609-1624
+- cf_f64_from_f32_bits 1626-1641
+- cf_looks_real 1654-1702
+- cf_has_leading_zero 1706-1729
+- cf_infer_scalar 1731-1753
+- struct ubig 1770-1772
+- ubig_zero 1774-1780
+- ubig_muladd 1783-1794
+- ubig_add 1796-1807
+- ubig_mul64 1810-1824
+- ubig_divmod 1827-1838
+- ubig_to_i64 1840-1855
+- struct unit_num 1871-1876
+- unit_digit 1878-1880
+- unit_push 1882-1894
+- unit_number 1897-1940
+- unit_add 1944-1963
+- unit_finish 1966-1971
+- unit_refuse 1973-1978
+- unit_failed 1980-1985
+- unit_is_bare 1988-2001
+- unit_find 2003-2014
+- cf_unit_table_read 2020-2077
+- cf_unit_options_init 2083-2092
+- cf_unit_parse 2094-2103
+- cf_unit_format 2105-2113
+- unit_put_num 2119-2136
+- unit_put_str 2138-2143
+- unit_hand_over 2145-2152
+- unit_put_negative 2155-2159
+- duration_base 2193-2210
+- iso_designator 2214-2257
+- duration_iso 2262-2313
+- duration_parse 2315-2340
+- duration_format 2356-2389
+- size_parse 2421-2440
+- size_format 2450-2470
+- cf_unit_duration_get 2490-2492
+- cf_unit_size_get 2494-2496
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
@@ -2809,68 +2809,71 @@
 - #define CF_GNUC_MINOR 176
 - #define CF_GNUC 178
 - #define CF_GNUC_MINOR 179
-- #define CF_INLINE 187
-- #define CF_INLINE 189
-- #define CF_INLINE 191
-- #define CF_INLINE 193
-- #define CF_NODISCARD 212
-- #define CF_NODISCARD 214
-- #define CF_API 237
-- #define CF_API 239
+- #define CF_INLINE 188
+- #define CF_INLINE 190
+- #define CF_INLINE 192
+- #define CF_INLINE 194
+- #define CF_INLINE 196
+- #define CF_NODISCARD 215
+- #define CF_NODISCARD 217
+- #define CF_API 240
 - #define CF_API 242
-- #define CF_API 244
+- #define CF_API 245
 - #define CF_API 247
-- #define CF_INTERNAL_API 257
-- #define CF_EXPERIMENTAL 264
-- #define CF_STATIC_ASSERT 274
-- #define CF_SA_CAT2 276
-- #define CF_SA_CAT 277
-- #define CF_STATIC_ASSERT 278
-- #define CF_PRINTFLIKE 287
-- #define CF_UNUSED_RESULT 288
-- #define CF_LIKELY 289
-- #define CF_UNLIKELY 290
-- #define CF_PRINTFLIKE 292
-- #define CF_UNUSED_RESULT 293
-- #define CF_LIKELY 294
-- #define CF_UNLIKELY 295
-- #define CF_NOINLINE 302
-- #define CF_NOINLINE 304
-- #define CF_IN_PLACE 310
-- #define CF_IN_PLACE 312
-- #define CF_ANALYZER_COUNTED 324
-- #define CF_ANALYZER_FILLED 325
+- #define CF_API 250
+- #define CF_INTERNAL_API 260
+- #define CF_EXPERIMENTAL 267
+- #define CF_STATIC_ASSERT 277
+- #define CF_SA_CAT2 279
+- #define CF_SA_CAT 280
+- #define CF_STATIC_ASSERT 281
+- #define CF_PRINTFLIKE 290
+- #define CF_UNUSED_RESULT 291
+- #define CF_LIKELY 292
+- #define CF_UNLIKELY 293
+- #define CF_PRINTFLIKE 295
+- #define CF_UNUSED_RESULT 296
+- #define CF_LIKELY 297
+- #define CF_UNLIKELY 298
+- #define CF_NOINLINE 305
+- #define CF_NOINLINE 307
+- #define CF_IN_PLACE 313
+- #define CF_IN_PLACE 315
 - #define CF_ANALYZER_COUNTED 327
 - #define CF_ANALYZER_FILLED 328
-- #define CF_HAVE_CLZ64 340
-- #define CF_HAVE_CLZ64 342
-- #define CF_WORD_LITTLE 346
-- #define CF_WORD_LITTLE 348
-- #define CF_HAVE_AVX2_ASKED 361
-- #define CF_HAVE_AVX2_ASKED 363
-- #define CF_HAVE_AVX512_ASKED 366
-- #define CF_HAVE_AVX512_ASKED 368
-- #define CF_ATOMIC_KIND 381
-- #define CF_ATOMIC_GCC_ATOMIC 384
-- #define CF_ATOMIC_KIND 385
-- #define CF_ATOMIC_GCC_SYNC 388
-- #define CF_ATOMIC_KIND 389
-- #define CF_ATOMIC_WIN32 391
-- #define CF_ATOMIC_KIND 392
-- #define CF_ATOMIC_C11 396
-- #define CF_ATOMIC_KIND 397
-- #define CF_ATOMIC_NONE 399
-- #define CF_ATOMIC_KIND 400
-- struct cf_refcount 409-411
-- cf_is_digit 433-435
-- cf_is_upper 436-438
-- cf_is_lower 439-441
-- cf_is_alpha 442-444
-- cf_is_alnum 445-447
-- cf_is_space 448-451
-- cf_to_lower 452-454
-- cf_to_upper 455-457
-- #define CF_I64_DIGITS 470
+- #define CF_ANALYZER_COUNTED 330
+- #define CF_ANALYZER_FILLED 331
+- #define CF_ANALYZER_BOUNDS 339
+- #define CF_HAVE_CLZ64 351
+- #define CF_HAVE_CLZ64 353
+- #define CF_WORD_LITTLE 357
+- #define CF_WORD_SWAP 359
+- #define CF_WORD_LITTLE 361
+- #define CF_HAVE_AVX2_ASKED 374
+- #define CF_HAVE_AVX2_ASKED 376
+- #define CF_HAVE_AVX512_ASKED 379
+- #define CF_HAVE_AVX512_ASKED 381
+- #define CF_ATOMIC_KIND 394
+- #define CF_ATOMIC_GCC_ATOMIC 397
+- #define CF_ATOMIC_KIND 398
+- #define CF_ATOMIC_GCC_SYNC 401
+- #define CF_ATOMIC_KIND 402
+- #define CF_ATOMIC_WIN32 404
+- #define CF_ATOMIC_KIND 405
+- #define CF_ATOMIC_C11 409
+- #define CF_ATOMIC_KIND 410
+- #define CF_ATOMIC_NONE 412
+- #define CF_ATOMIC_KIND 413
+- struct cf_refcount 422-424
+- cf_is_digit 446-448
+- cf_is_upper 449-451
+- cf_is_lower 452-454
+- cf_is_alpha 455-457
+- cf_is_alnum 458-460
+- cf_is_space 461-464
+- cf_to_lower 465-467
+- cf_to_upper 468-470
+- #define CF_I64_DIGITS 483
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -2878,21 +2881,26 @@
 - cf_ref_get 62-80
 - cf_cmp_bytes 94-130
 - cf_cmp_ascii_ci 132-147
-- cf_u64_to_text 153-196
-- cf_i64_to_text 198-221
-- struct cf_fmt_out 230-234
-- cf_put 236-241
-- cf_puts_n 244-251
-- cf_put_hex 253-267
-- cf_vformat 269-381
-- cf_vfmt 383-390
-- cf_fmt 392-405
-- cf_fmt_append 407-429
-- fmt_control 433-446
-- fmt_put_shown 449-464
-- cfi_fmt_shown 466-494
-- cfi_text_plain 496-503
-- cf_port_description 509-519
+- u64_digits 155-177
+- u64_eight 186-194
+- u64_lead 197-204
+- u64_all_eight 206-210
+- u64_words 214-238
+- cf_u64_to_text 241-283
+- cf_i64_to_text 285-319
+- struct cf_fmt_out 328-332
+- cf_put 334-339
+- cf_puts_n 342-349
+- cf_put_hex 351-365
+- cf_vformat 367-479
+- cf_vfmt 481-488
+- cf_fmt 490-503
+- cf_fmt_append 505-527
+- fmt_control 531-544
+- fmt_put_shown 547-562
+- cfi_fmt_shown 564-592
+- cfi_text_plain 594-601
+- cf_port_description 607-617
 `lib/serialize/include/configforge/cf_docedit.h`
 - #define CONFIGFORGE_CF_DOCEDIT_H 29
 - enum cf_doc_op 43-51
@@ -2920,32 +2928,32 @@
 - struct cf_feed 61-66
 - struct cf_feed_memory 70-74
 - struct cf_sink 129-133
-- #define CF_SINK_TEXT_LENT 189
-- struct cf_doc_sink 195-248
-- typedef cfi_toml_observer 255
-- typedef cfi_toml_position_fn 256
-- struct cf_codec 409-448
-- #define CF_ENCODER_STATE_MAX 454
-- struct cf_encoder_head 462-464
-- #define CFI_ENCODE_TEXT_WRITEBACK 467
-- #define CFI_ENCODE_LONG_KEYS 470
-- #define CFI_TEXTUAL_NUMBER 475
-- struct cfi_window 566-582
-- typedef cfi_compose_leaf_fn 634
-- struct cf_tlv_tag_more 765-769
-- #define CF_TLV_TAG_MORE_INIT 772
-- struct cf_tlv_tag 778-797
-- struct cf_tlv_layout 802-822
-- #define CF_TLV_LAYOUT_INIT 824
-- #define cf_tlv_codec 843
-- struct cf_codec_schema 885-896
-- #define CF_CODEC_SCHEMA_INIT 898
-- #define cf_schema_codec 915
-- struct cf_compose 919-928
-- #define CF_COMPOSE_INIT 930
-- #define cf_codec_compose 942
-- enum cf_detect_how 961-967
-- struct cf_detect 972-976
+- #define CF_SINK_TEXT_LENT 190
+- struct cf_doc_sink 196-249
+- typedef cfi_toml_observer 256
+- typedef cfi_toml_position_fn 257
+- struct cf_codec 410-449
+- #define CF_ENCODER_STATE_MAX 455
+- struct cf_encoder_head 463-465
+- #define CFI_ENCODE_TEXT_WRITEBACK 468
+- #define CFI_ENCODE_LONG_KEYS 471
+- #define CFI_TEXTUAL_NUMBER 476
+- struct cfi_window 572-588
+- typedef cfi_compose_leaf_fn 640
+- struct cf_tlv_tag_more 771-775
+- #define CF_TLV_TAG_MORE_INIT 778
+- struct cf_tlv_tag 784-803
+- struct cf_tlv_layout 808-828
+- #define CF_TLV_LAYOUT_INIT 830
+- #define cf_tlv_codec 849
+- struct cf_codec_schema 891-902
+- #define CF_CODEC_SCHEMA_INIT 904
+- #define cf_schema_codec 921
+- struct cf_compose 925-934
+- #define CF_COMPOSE_INIT 936
+- #define cf_codec_compose 948
+- enum cf_detect_how 967-973
+- struct cf_detect 978-982
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3035,68 +3043,72 @@
 - be_decode 235-240
 - be_decode_stream 244-254
 `lib/serialize/src/binscan.c`
-- cfi_bin_blob 19-32
-- cfi_bin_feed 35-50
-- cfi_bin_fail 53-61
-- cfi_bin_over 63-69
-- cfi_bin_deep 71-77
-- cfi_bin_refused 79-89
-- cfi_bin_unrecorded 91-96
-- cfi_bin_fits 98-112
+- cfi_bin_blob 19-33
+- cfi_bin_feed 36-52
+- cfi_bin_fail 55-63
+- cfi_bin_over 65-71
+- cfi_bin_deep 73-79
+- cfi_bin_refused 81-91
+- cfi_bin_unrecorded 93-98
+- cfi_bin_fits_not 100-112
 - bin_gather 115-127
-- cfi_bin_text 129-152
-- bin_place 154-173
-- cfi_bin_emit 175-184
-- cfi_bin_real 187-210
-- cfi_bin_marker 213-227
-- cfi_bin_fail_u 229-235
-- cfi_bin_next 237-245
-- cfi_bin_big 247-261
-- cfi_bin_work 266-274
-- cfi_bin_share 278-288
-- cfi_bin_levels 292-301
-- seen_room 306-334
-- cfi_seen_keep 336-355
-- cfi_seen_get 357-366
-- cfi_bin_end 369-375
+- cfi_bin_text 129-156
+- cfi_bin_emit 158-165
+- cfi_bin_real 168-191
+- cfi_bin_marker 194-208
+- cfi_bin_fail_u 210-216
+- cfi_bin_next 218-226
+- cfi_bin_big 228-242
+- cfi_bin_work 247-255
+- cfi_bin_share 259-269
+- cfi_bin_levels 273-282
+- seen_room 287-315
+- cfi_seen_keep 317-336
+- cfi_seen_get 338-347
+- cfi_bin_end 350-356
 `lib/serialize/src/binscan_internal.h`
-- struct cfi_bin 24-36
-- struct cfi_seen_at 116-119
-- struct cfi_seen 121-128
+- struct cfi_bin 24-35
+- cfi_bin_fits 70-76
+- struct cfi_seen_at 122-125
+- struct cfi_seen 127-134
 `lib/serialize/src/blob.c`
-- cf_blob_mem 22-29
-- feed_mem_read 35-46
-- cf_feed_mem 48-59
-- feed_file_read 62-77
-- feed_file_read 79-86
-- cf_feed_file 89-97
-- cfi_feed_open 100-109
-- cfi_feed_close 111-114
-- cfi_feed_open 116-120
-- cfi_feed_close 123-125
-- cf_blob_skip_bom 128-134
-- cf_text_is_utf8 136-138
-- cf_blob_arena 140-145
-- cf_blob_arena_done 149-153
-- cfi_blob_rest 171-244
-- cf_blob_file 246-269
-- cfi_blob_rest 273-277
-- cf_blob_file 279-284
-- cf_sink_init 292-296
-- cf_sink_write 298-308
-- cf_sink_putc 310-315
-- cf_sink_puts 317-321
-- cf_sink_fmt 323-341
-- cf_sink_terminate 343-347
-- cf_sink_overflowed 349-351
-- json_escape_byte 356-389
-- cf_sink_json_string 391-417
-- cf_sink_json_value 419-443
-- literal_digits 448-469
-- literal_pass 472-509
-- cfi_sink_literal 511-514
-- cfi_sink_text_refs 517-530
-- cf_loc_text 540-569
+- cf_blob_mem 23-30
+- feed_mem_read 36-47
+- cf_feed_mem 49-60
+- feed_file_read 63-78
+- feed_file_read 80-87
+- cf_feed_file 90-98
+- cfi_feed_open 101-110
+- cfi_feed_close 112-115
+- cfi_feed_open 117-121
+- cfi_feed_close 124-126
+- cf_blob_skip_bom 129-135
+- cf_text_is_utf8 137-139
+- cf_blob_arena 141-146
+- cf_blob_arena_done 150-154
+- cfi_blob_rest 172-245
+- cf_blob_file 247-270
+- cfi_blob_rest 274-278
+- cf_blob_file 280-285
+- cf_sink_init 293-297
+- cf_sink_write 299-301
+- cf_sink_putc 303-308
+- cfi_sink_value 314-328
+- cfi_sink_indent 330-352
+- cf_sink_puts 354-358
+- cf_sink_fmt 360-378
+- cf_sink_terminate 380-384
+- cf_sink_overflowed 386-388
+- json_letter 393-406
+- json_byte 410-428
+- cfi_json_string_at 434-458
+- cf_sink_json_string 460-486
+- cf_sink_json_value 488-511
+- literal_digits 516-537
+- literal_pass 540-577
+- cfi_sink_literal 579-582
+- cfi_sink_text_refs 585-598
+- cf_loc_text 608-637
 `lib/serialize/src/bplist.c`
 - struct bp_level 43-48
 - struct bp_scan 50-62
@@ -3133,15 +3145,14 @@
 - bs_decode_stream 410-420
 - cfi_bson_decode_writeback 428-435
 `lib/serialize/src/bson_emit.c`
-- bs_put 27-35
-- bs_head 39-59
-- bs_put_text 63-73
-- bs_enc_open 75-90
-- bs_enc_table 92-94
-- bs_enc_array 96-98
-- bs_enc_scalar 100-149
-- bs_enc_end 153-178
-- cfi_bson_encoder 180-197
+- bs_head 29-49
+- bs_put_text 53-67
+- bs_enc_open 69-84
+- bs_enc_table 86-88
+- bs_enc_array 90-92
+- bs_enc_scalar 94-143
+- bs_enc_end 147-172
+- cfi_bson_encoder 174-191
 `lib/serialize/src/bson_internal.h`
 - struct bs_open 18-21
 - struct bs_enc 23-28
@@ -3219,77 +3230,77 @@
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 54-69
-- struct cbor_head 74-81
-- cbor_left 87-89
-- cbor_at 91-93
-- cbor_fail 96-101
-- cbor_short 104-110
-- cbor_kind 113-133
-- cbor_head_read 137-193
-- cbor_place 196-215
-- cbor_refused 218-227
-- cbor_emit 229-238
-- cbor_long 241-250
-- cbor_definite 254-269
-- cbor_chunk_ok 272-279
-- cbor_chunks 285-314
-- cbor_take 318-334
-- cbor_gathered 338-374
-- cbor_string 379-435
-- cbor_text 438-443
-- cbor_text_value 445-474
-- cbor_float 480-512
-- cbor_count 520-531
-- cbor_counted 535-550
-- cbor_recount 555-559
-- cbor_enter 563-572
-- cbor_close 574-583
-- cbor_stray 585-589
-- cbor_key_wrong 592-602
-- cbor_key_head 605-614
-- cbor_key 617-624
-- cbor_key_alone 627-631
-- cbor_map 633-679
-- cbor_array 681-711
-- cbor_value 714-781
-- cbor_tagged 787-853
-- cbor_item 856-865
-- cbor_top 868-904
-- cbor_document 907-924
-- cbor_decode_with 927-953
-- cbor_decode_in 956-963
-- cbor_decode 965-967
-- cbor_decode_stream 971-989
-- cfi_cbor_projection_pilot 996-1000
-- cfi_cbor_decode_insitu 1004-1010
-- cbor_lazy_scan 1019-1027
-- cbor_lazy_bytes 1030-1036
-- cbor_lazy_string 1039-1060
-- cbor_lazy_name 1063-1073
-- cbor_lazy_next 1076-1094
-- cbor_lazy_enter 1097-1112
-- cbor_lazy_item 1115-1141
-- cfi_cbor_lazy_index 1143-1180
-- cfi_cbor_lazy_named 1182-1213
-- cfi_cbor_lazy_name 1215-1238
-- cfi_cbor_lazy_value 1240-1266
-- cfi_cbor_decode_writeback 1271-1274
+- struct cbor_scan 54-68
+- struct cbor_head 73-80
+- cbor_left 86-88
+- cbor_at 90-92
+- cbor_fail 95-100
+- cbor_short 103-109
+- cbor_kind 112-132
+- cbor_head_more 136-176
+- cbor_head_near 179-198
+- cbor_head_read 201-203
+- cbor_refused 206-215
+- cbor_emit 217-224
+- cbor_long 227-236
+- cbor_definite 240-256
+- cbor_chunk_ok 259-266
+- cbor_chunks 272-301
+- cbor_take 305-321
+- cbor_gathered 325-361
+- cbor_string 366-422
+- cbor_text 425-430
+- cbor_text_value 432-461
+- cbor_float 467-499
+- cbor_count 507-518
+- cbor_counted 522-537
+- cbor_recount 542-546
+- cbor_enter 550-559
+- cbor_close 561-570
+- cbor_stray 572-576
+- cbor_key_wrong 579-589
+- cbor_key_head 592-601
+- cbor_key 604-611
+- cbor_key_alone 614-618
+- cbor_map 620-666
+- cbor_array 668-698
+- cbor_value 701-769
+- cbor_tagged 775-841
+- cbor_item 844-853
+- cbor_top 856-892
+- cbor_document 895-912
+- cbor_decode_with 915-941
+- cbor_decode_in 944-951
+- cbor_decode 953-955
+- cbor_decode_stream 959-977
+- cfi_cbor_projection_pilot 984-988
+- cfi_cbor_decode_insitu 992-998
+- cbor_lazy_scan 1007-1015
+- cbor_lazy_bytes 1018-1024
+- cbor_lazy_string 1027-1048
+- cbor_lazy_name 1051-1061
+- cbor_lazy_next 1064-1082
+- cbor_lazy_enter 1085-1100
+- cbor_lazy_item 1103-1129
+- cfi_cbor_lazy_index 1131-1168
+- cfi_cbor_lazy_named 1170-1201
+- cfi_cbor_lazy_name 1203-1226
+- cfi_cbor_lazy_value 1228-1254
+- cfi_cbor_decode_writeback 1259-1262
 `lib/serialize/src/cbor_emit.c`
-- cbor_put 33-42
-- cbor_put_head 46-60
-- cbor_put_text 63-68
-- cbor_put_int 70-76
-- typedef cbor_float_is_32 81
-- cbor_half 86-113
-- cbor_put_real 117-147
-- cbor_put_byte 151-153
-- cbor_enc_open 158-168
-- cbor_enc_table 170-172
-- cbor_enc_array 174-176
-- cbor_enc_scalar 178-214
-- cbor_enc_end 216-225
-- cfi_cbor_encoder 227-244
+- cbor_put_head 35-48
+- cbor_put_text 51-60
+- cbor_put_int 62-68
+- typedef cbor_float_is_32 73
+- cbor_half 78-105
+- cbor_put_real 109-139
+- cbor_put_byte 143-145
+- cbor_enc_open 150-160
+- cbor_enc_table 162-164
+- cbor_enc_array 166-168
+- cbor_enc_scalar 170-206
+- cbor_enc_end 208-217
+- cfi_cbor_encoder 219-236
 `lib/serialize/src/cbor_internal.h`
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
@@ -3367,15 +3378,15 @@
 - tsv_decode 496-498
 - csv_decode_stream 502-520
 `lib/serialize/src/csv_emit.c`
-- csv_form 29-57
-- csv_put_text 59-88
-- csv_enc_table 90-105
-- csv_enc_array 107-120
-- csv_enc_scalar 122-158
-- csv_enc_end 160-176
-- csv_begin 178-194
-- cfi_csv_encoder 196-198
-- cfi_tsv_encoder 200-202
+- csv_form 30-58
+- csv_put_text 60-89
+- csv_enc_table 91-106
+- csv_enc_array 108-121
+- csv_enc_scalar 123-156
+- csv_enc_end 158-174
+- csv_begin 176-192
+- cfi_csv_encoder 194-196
+- cfi_tsv_encoder 198-200
 `lib/serialize/src/csv_internal.h`
 - enum csv_at 19-27
 - struct csv_enc 29-36
@@ -3577,9 +3588,11 @@
 - dom_write_rows 654-666
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
-- escapes_hex4 32-46
-- escapes_unicode 50-75
-- escapes_run 82-116
+- escapes_digit 38-42
+- escapes_hex4 45-53
+- escapes_write 57-78
+- escapes_unicode 82-107
+- escapes_run 114-165
 `lib/serialize/src/flatbuffers.c`
 - struct fb_bytes 33-36
 - struct fb_str 38-41
@@ -3774,23 +3787,23 @@
 - ie_name_ok 253-274
 - cfi_ini_edit 276-316
 `lib/serialize/src/ini_emit.c`
-- ini_blank 33-35
-- ini_name_bytes 39-52
-- cfi_ini_key_ok 56-71
-- cfi_ini_segment_ok 74-76
-- ini_enc_push 78-94
-- ini_compact 96-98
-- ini_enc_header 102-115
-- ini_enc_table 120-126
-- ini_enc_array 131-145
-- ini_text_form 155-172
-- ini_text_form_long 175-201
-- ini_name_eq 205-233
-- ini_put_value 235-251
-- cfi_ini_put_value 253-256
-- ini_enc_scalar 258-295
-- ini_enc_end 297-309
-- cfi_ini_encoder 311-328
+- ini_blank 34-36
+- ini_name_bytes 40-53
+- cfi_ini_key_ok 57-72
+- cfi_ini_segment_ok 75-77
+- ini_enc_push 79-95
+- ini_compact 97-99
+- ini_enc_header 103-116
+- ini_enc_table 121-127
+- ini_enc_array 132-146
+- ini_text_form 156-173
+- ini_text_form_long 176-202
+- ini_name_eq 206-215
+- ini_put_value 217-231
+- cfi_ini_put_value 233-236
+- ini_enc_scalar 238-275
+- ini_enc_end 277-289
+- cfi_ini_encoder 291-308
 `lib/serialize/src/ini_internal.h`
 - struct ini_enc 21-35
 - typedef ini_enc_fits 38
@@ -3831,71 +3844,71 @@
 - struct js_scan 70-91
 - js_loc 96-100
 - js_fail 102-109
-- js_space_more 112-128
-- js_space 132-139
-- js_too_long 146-148
-- js_put 150-160
-- js_put_cp 162-168
-- js_escape 197-242
-- js_string_in 249-333
-- js_string 335-337
-- js5_is_id 342-351
-- js5_name 359-404
-- js_number_value 411-452
-- js_int 455-458
-- js_number 464-538
-- js5_hex 542-579
-- js5_number 585-650
-- js_value_at 660-665
-- js_value 667-675
-- js_string_ends 687-730
-- js_word_ends 735-760
-- js_hold 763-777
-- js_solid 780-784
-- js_comma 789-814
-- js_between_more 822-858
-- js_between 861-876
-- js_member_name 882-917
-- js_name_lies 922-945
-- js_stops 949-955
-- js_name_near 959-979
-- js_kept 983-988
-- js_object 990-1053
-- js_numeric 1057-1059
-- js_numbers 1065-1100
-- js_array 1103-1144
-- js_text_scalar 1146-1159
-- js_text_insitu 1166-1176
-- js_text_kept 1183-1241
-- js_text 1245-1292
-- js_members 1309-1380
-- js_counted 1383-1394
-- js_scalar_at 1398-1483
-- js_start 1485-1502
-- js_top 1505-1521
-- js_bottom 1524-1531
-- js_document 1534-1538
-- js_part_members 1542-1577
-- cfi_json_part 1579-1599
-- js_decode 1602-1618
-- js_decode_feed 1622-1640
-- json_decode_stream 1642-1646
-- json5_decode_stream 1648-1652
-- json_decode 1660-1667
-- cfi_json_projection_probe 1670-1676
-- json5_decode 1679-1686
-- cfi_json_decode_insitu 1689-1700
-- js_lazy_scan 1709-1717
-- js_lazy_string 1721-1769
-- js_lazy_word 1772-1778
-- js_lazy_name 1781-1803
-- js_lazy_walk 1807-1875
-- cfi_json_lazy_index 1877-1883
-- cfi_json_lazy_name 1885-1900
-- js_lazy_same 1903-1909
-- cfi_json_lazy_named 1911-1965
-- js_lazy_read 1968-2010
-- cfi_json_lazy_value 2012-2029
+- js_space_more 112-138
+- js_space 142-149
+- js_too_long 156-158
+- js_put 160-170
+- js_put_cp 172-178
+- js_escape 207-252
+- js_string_in 259-343
+- js_string 345-347
+- js5_is_id 352-361
+- js5_name 369-414
+- js_number_value 421-462
+- js_int 465-468
+- js_number 474-548
+- js5_hex 552-589
+- js5_number 595-660
+- js_value_at 670-675
+- js_value 677-685
+- js_string_ends 697-740
+- js_word_ends 745-770
+- js_hold 773-787
+- js_solid 790-794
+- js_comma 799-824
+- js_between_more 835-895
+- js_between 898-913
+- js_member_name 919-954
+- js_name_lies 959-982
+- js_stops 986-992
+- js_name_near 996-1016
+- js_kept 1020-1025
+- js_object 1027-1090
+- js_numeric 1094-1096
+- js_numbers 1102-1137
+- js_array 1140-1181
+- js_text_scalar 1183-1196
+- js_text_insitu 1203-1213
+- js_text_kept 1220-1278
+- js_text 1282-1329
+- js_members 1346-1417
+- js_counted 1420-1431
+- js_scalar_at 1435-1520
+- js_start 1522-1539
+- js_top 1542-1558
+- js_bottom 1561-1568
+- js_document 1571-1575
+- js_part_members 1579-1614
+- cfi_json_part 1616-1636
+- js_decode 1639-1655
+- js_decode_feed 1659-1677
+- json_decode_stream 1679-1683
+- json5_decode_stream 1685-1689
+- json_decode 1697-1704
+- cfi_json_projection_probe 1707-1713
+- json5_decode 1716-1723
+- cfi_json_decode_insitu 1726-1737
+- js_lazy_scan 1746-1754
+- js_lazy_string 1758-1806
+- js_lazy_word 1809-1815
+- js_lazy_name 1818-1840
+- js_lazy_walk 1844-1912
+- cfi_json_lazy_index 1914-1920
+- cfi_json_lazy_name 1922-1937
+- js_lazy_same 1940-1946
+- cfi_json_lazy_named 1948-2002
+- js_lazy_read 2005-2047
+- cfi_json_lazy_value 2049-2066
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -3911,17 +3924,23 @@
 - je_add_after 313-340
 - cfi_json_edit 342-384
 `lib/serialize/src/json_emit.c`
-- js_indent 27-36
-- js_sep 38-46
-- js_name 48-53
-- js_enc_open 55-75
-- js_enc_table 77-87
-- js_enc_array 89-91
-- js5_native_number 94-103
-- cfi_json_put_value 105-125
-- js_enc_scalar 127-152
-- js_enc_end 154-173
-- cfi_json_encoder 175-192
+- js_new_line 28-33
+- js_indent 35-39
+- js_sep 41-49
+- js_name 51-59
+- js_place 63-72
+- js_short_name 77-109
+- js_head_at 114-131
+- js_number_in 133-143
+- js_head 146-162
+- js_enc_open 164-185
+- js_enc_table 187-197
+- js_enc_array 199-201
+- js5_native_number 204-213
+- cfi_json_put_value 215-231
+- js_enc_scalar 233-260
+- js_enc_end 262-281
+- cfi_json_encoder 283-300
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-26
 - typedef js_enc_fits 29
@@ -4017,36 +4036,36 @@
 - struct mp_scan 46-49
 - mp_at 51-53
 - mp_kind 57-89
-- mp_arg 93-109
-- mp_recount 114-120
-- mp_str_len 124-142
-- mp_float 146-157
-- mp_enter 163-165
-- mp_close 167-170
-- mp_key 174-197
-- mp_map 199-238
-- mp_array 240-261
-- mp_ext 265-286
-- mp_item 288-404
-- mp_document 407-441
-- mp_decode_with 443-451
-- mp_decode_stream 455-466
-- mp_decode 472-474
-- cfi_msgpack_decode_writeback 477-480
+- mp_arg 93-103
+- mp_recount 108-114
+- mp_str_len 118-136
+- mp_float 140-151
+- mp_near 165-212
+- mp_enter 216-218
+- mp_close 220-223
+- mp_key 227-250
+- mp_map 252-299
+- mp_array 301-331
+- mp_ext 335-356
+- mp_item 358-476
+- mp_document 479-513
+- mp_decode_with 515-523
+- mp_decode_stream 527-538
+- mp_decode 544-546
+- cfi_msgpack_decode_writeback 549-552
 `lib/serialize/src/msgpack_emit.c`
-- mp_put 26-35
-- mp_put_str_head 38-51
-- mp_put_text 54-62
-- mp_put_int 65-95
-- typedef mp_float_is_32 99
-- mp_put_real 103-128
-- mp_enc_member 133-141
-- mp_enc_open 145-166
-- mp_enc_table 168-170
-- mp_enc_array 172-174
-- mp_enc_scalar 176-214
-- mp_enc_end 218-239
-- cfi_msgpack_encoder 241-258
+- mp_put_str_head 27-40
+- mp_put_text 43-55
+- mp_put_int 58-76
+- typedef mp_float_is_32 80
+- mp_put_real 84-109
+- mp_enc_member 114-122
+- mp_enc_open 126-147
+- mp_enc_table 149-151
+- mp_enc_array 153-155
+- mp_enc_scalar 157-195
+- mp_enc_end 199-220
+- cfi_msgpack_encoder 222-239
 `lib/serialize/src/msgpack_internal.h`
 - struct mp_open 18-21
 - struct mp_enc 23-28
@@ -4229,6 +4248,14 @@
 - cf_schema_codec_sized 208-259
 `lib/serialize/src/schema_internal.h`
 - struct cfi_schema_order 75-78
+`lib/serialize/src/sink_internal.h`
+- cfi_sink_copy 21-51
+- cfi_sink_put 57-64
+- cfi_sink_puts 67-69
+- cfi_sink_putc 72-77
+- cfi_sink_low 81-99
+- cfi_sink_head 103-127
+- cfi_name_bare 138-168
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -4259,20 +4286,20 @@
 - sm_decode 573-575
 - cfi_smile_decode_writeback 578-581
 `lib/serialize/src/smile_emit.c`
-- sm_byte 23-25
-- sm_put_vint 29-41
-- sm_put_int 43-53
-- sm_put_real 57-67
-- sm_is_ascii 70-78
-- sm_put_long 81-90
-- sm_put_key 92-106
-- sm_put_text 109-127
-- sm_enc_open 129-145
-- sm_enc_table 147-149
-- sm_enc_array 151-153
-- sm_enc_scalar 155-191
-- sm_enc_end 193-202
-- cfi_smile_encoder 204-221
+- sm_byte 24-26
+- sm_put_vint 30-42
+- sm_put_int 44-54
+- sm_put_real 58-68
+- sm_is_ascii 71-79
+- sm_put_long 82-95
+- sm_put_key 97-111
+- sm_put_text 114-136
+- sm_enc_open 138-154
+- sm_enc_table 156-158
+- sm_enc_array 160-162
+- sm_enc_scalar 164-200
+- sm_enc_end 202-211
+- cfi_smile_encoder 213-230
 `lib/serialize/src/smile_internal.h`
 - struct sm_enc 15-20
 - typedef sm_enc_fits 23
@@ -4599,21 +4626,21 @@
 - te_add 529-574
 - cfi_toml_edit 576-611
 `lib/serialize/src/toml_emit.c`
-- toml_quote 48-63
-- toml_name_ok 67-69
-- cfi_toml_put_name 72-83
-- toml_enc_dotted 88-98
-- toml_compact 100-102
-- toml_key_fits 107-119
-- toml_enc_lead 124-158
-- toml_enc_open_inline 160-175
-- toml_enc_table 177-207
-- toml_enc_array 209-211
-- toml_radix 216-242
-- cfi_toml_put_value 244-260
-- toml_enc_scalar 262-310
-- toml_enc_end 312-333
-- cfi_toml_encoder 335-350
+- toml_quote 48-70
+- toml_name_ok 74-77
+- cfi_toml_put_name 80-86
+- toml_enc_dotted 91-101
+- toml_compact 103-105
+- toml_key_fits 110-122
+- toml_enc_lead 127-161
+- toml_enc_open_inline 163-178
+- toml_enc_table 180-210
+- toml_enc_array 212-214
+- toml_radix 219-245
+- cfi_toml_put_value 247-253
+- toml_enc_scalar 255-303
+- toml_enc_end 305-326
+- cfi_toml_encoder 328-343
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 23-36
 - typedef toml_enc_fits 39
@@ -4681,16 +4708,15 @@
 - ub_decode 489-491
 - cfi_ubjson_decode_writeback 494-497
 `lib/serialize/src/ubjson_emit.c`
-- ub_put 27-36
-- ub_put_int 39-53
-- ub_put_real 56-70
-- ub_put_text 74-79
-- ub_enc_open 81-93
-- ub_enc_table 95-97
-- ub_enc_array 99-101
-- ub_enc_scalar 103-144
-- ub_enc_end 146-155
-- cfi_ubjson_encoder 157-174
+- ub_put_int 28-42
+- ub_put_real 45-59
+- ub_put_text 63-72
+- ub_enc_open 74-86
+- ub_enc_table 88-90
+- ub_enc_array 92-94
+- ub_enc_scalar 96-137
+- ub_enc_end 139-148
+- cfi_ubjson_encoder 150-167
 `lib/serialize/src/ubjson_internal.h`
 - struct ub_enc 15-20
 - typedef ub_enc_fits 23
@@ -4715,32 +4741,40 @@
 - cfi_window_sink 283-300
 - cfi_window_gather 302-324
 - cfi_window_skip 326-343
-- cfi_view_fill 345-359
-- cfi_view_ended 361-368
-- cfi_view_gather 370-382
-- cfi_text_open 388-395
-- cfi_text_stream 397-413
-- text_move 416-425
-- cfi_text_more 427-445
-- text_gather 448-481
-- cfi_text_hold 483-507
-- text_skip_comment 510-538
-- cfi_text_comment 540-559
-- cfi_text_skip_more 561-612
+- cfi_place_anew 345-387
+- cfi_view_fill 389-403
+- cfi_view_ended 405-412
+- cfi_view_gather 414-426
+- cfi_text_open 432-439
+- cfi_text_stream 441-457
+- text_move 460-469
+- cfi_text_more 471-489
+- text_gather 492-525
+- cfi_text_hold 527-551
+- text_skip_comment 554-582
+- cfi_text_comment 584-603
+- cfi_text_skip_more 605-656
 `lib/serialize/src/window_internal.h`
-- cfi_streamed 16-23
-- struct cfi_gather 26-29
-- struct cfi_view 40-48
-- cfi_view_left 50-52
-- cfi_view_at 55-57
-- cfi_view_has 64-69
-- struct cfi_text 81-94
-- cfi_text_offset 106-108
-- cfi_text_col 110-114
-- cfi_text_failed 117-119
-- cfi_text_short 122-126
-- typedef cfi_text_ends 134
-- cfi_text_skip 148-153
+- cfi_streamed 19-26
+- struct cfi_gather 29-32
+- struct cfi_view 43-51
+- cfi_view_left 53-55
+- cfi_view_at 58-60
+- cfi_view_has 67-72
+- cfi_view_utf8 76-88
+- cfi_big_at 99-114
+- struct cfi_place 117-126
+- cfi_place_none 128-132
+- place_store 141-152
+- place_digits 156-164
+- cfi_place_at 170-186
+- struct cfi_text 190-203
+- cfi_text_offset 215-217
+- cfi_text_col 219-223
+- cfi_text_failed 226-228
+- cfi_text_short 231-235
+- typedef cfi_text_ends 243
+- cfi_text_skip 257-262
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106
@@ -4834,32 +4868,32 @@
 - xml_decode 2346-2350
 - cfi_xml_name_ok 2355-2358
 `lib/serialize/src/xml_emit.c`
-- xe_blank 47-49
-- xe_trimmed 51-53
-- xe_chars 56-81
-- xe_name 85-106
-- xe_owner 111-114
-- xe_declared 117-129
-- xe_known 132-137
-- xe_settled 141-149
-- cfi_xml_declares 151-156
-- xe_escape 160-212
-- xe_attribute 214-221
-- xe_insert 225-252
-- xe_turn 254-263
-- xe_settle 267-282
-- xe_add 287-308
-- xe_line 311-318
-- xe_tag 320-324
-- xe_push 327-335
-- xe_room 338-341
-- xe_declare 345-377
-- xe_table 380-413
-- xe_array 415-431
-- xe_count 434-438
-- xe_scalar 440-515
-- xe_end 517-567
-- cfi_xml_encoder 569-586
+- xe_blank 48-50
+- xe_trimmed 52-54
+- xe_chars 60-107
+- xe_name 111-136
+- xe_owner 141-144
+- xe_declared 147-159
+- xe_known 162-167
+- xe_settled 171-179
+- cfi_xml_declares 181-186
+- xe_escape 190-269
+- xe_attribute 271-278
+- xe_insert 282-309
+- xe_turn 311-320
+- xe_settle 324-339
+- xe_add 344-365
+- xe_line 368-373
+- xe_tag 375-382
+- xe_push 385-393
+- xe_room 396-399
+- xe_declare 403-435
+- xe_table 438-471
+- xe_array 473-489
+- xe_count 492-496
+- xe_scalar 498-577
+- xe_end 579-629
+- cfi_xml_encoder 631-648
 `lib/serialize/src/xml_internal.h`
 - struct xml_enc 23-42
 - typedef xml_enc_fits 45
@@ -4957,20 +4991,22 @@
 - ye_tag_of 675-681
 - cfi_yaml_edit 683-759
 `lib/serialize/src/yaml_emit.c`
-- yaml_quote 40-67
-- yaml_reserved 71-82
-- cfi_yaml_put_key 85-102
-- yaml_compact 104-106
-- yaml_lead_flow 112-126
-- yaml_lead 131-153
-- yaml_enc_open 155-171
-- yaml_enc_table 173-175
-- yaml_enc_array 177-179
-- yaml_write_plain 184-205
-- cfi_yaml_put_value 208-233
-- yaml_enc_scalar 235-270
-- yaml_enc_end 272-300
-- cfi_yaml_encoder 302-317
+- yaml_odd_from 34-54
+- yaml_quote_plain 60-80
+- yaml_quote 91-173
+- yaml_reserved 177-194
+- cfi_yaml_put_key 197-204
+- yaml_compact 206-208
+- yaml_lead_flow 214-228
+- yaml_lead 233-253
+- yaml_enc_open 255-271
+- yaml_enc_table 273-275
+- yaml_enc_array 277-279
+- yaml_write_plain 284-305
+- cfi_yaml_put_value 308-332
+- yaml_enc_scalar 334-369
+- yaml_enc_end 371-399
+- cfi_yaml_encoder 401-416
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 24-30
 - typedef yaml_enc_fits 33
@@ -5124,14 +5160,15 @@
 - plain_stops 23-26
 - plain_first 36-44
 - plain_long 49-94
-- cf_text_plain 97-125
-- ascii_long 135-140
-- ascii_from 143-168
-- cf_text_plain_ascii 171-199
-- markup_stops 203-208
-- markup_long 219-224
-- markup_from 227-252
-- cfi_text_markup 255-285
+- cf_text_plain 97-130
+- ascii_long 140-145
+- ascii_from 148-173
+- cf_text_plain_ascii 176-212
+- markup_stops 216-221
+- markup_long 232-237
+- markup_from 240-265
+- markup_bytes 269-273
+- cfi_text_markup 275-306
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35
@@ -5195,13 +5232,13 @@
 - cf_text_utf8_decode 17-59
 - utf8_ascii_from 67-100
 - utf8_ascii_long 106-110
-- utf8_ascii 113-129
-- utf8_length 133-161
-- utf8_blocks 197-224
-- utf8_wrong 237-249
-- utf8_steps 254-293
-- cf_text_utf8_valid 296-327
-- cf_text_utf8_encode 329-350
+- utf8_ascii 113-142
+- utf8_length 146-174
+- utf8_blocks 210-237
+- utf8_wrong 250-262
+- utf8_steps 267-306
+- cf_text_utf8_valid 309-340
+- cf_text_utf8_encode 342-363
 `lib/text/src/vector_internal.h`
 - typedef vector 38
 - vector_load 40-44
@@ -5282,7 +5319,8 @@
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35
-- word_nonzero 39-41
+- word_short 40-58
+- word_nonzero 63-65
 `tools/args.c`
 - args_utf8 18-48
 - wmain 52-66
@@ -5434,15 +5472,16 @@
 - enum ed_op 22-34
 - ed_parse 44-83
 - ed_find 88-119
-- ed_get 121-144
-- ed_type 149-164
-- ed_value 167-189
-- ed_change 192-241
-- ed_run 243-284
-- codec_get 286-288
-- codec_set 290-292
-- codec_unset 294-296
-- codec_uncomment 298-300
+- ed_key 124-168
+- ed_get 170-193
+- ed_type 198-213
+- ed_value 216-238
+- ed_change 241-290
+- ed_run 292-347
+- codec_get 349-351
+- codec_set 353-355
+- codec_unset 357-359
+- codec_uncomment 361-363
 `tools/codec/edit_out.c`
 - eo_format 13-53
 - eo_may 55-61
@@ -6584,9 +6623,13 @@
 - qv_work 324-332
 - read_bytes 336-363
 - qv_read 367-400
-- q_view_read 402-435
-- q_view_free 437-444
-- q_view_find 446-455
+- struct qv_links 406-413
+- qv_head 416-428
+- qv_order 432-454
+- qv_join 458-514
+- q_view_read 516-553
+- q_view_free 555-562
+- q_view_find 564-573
 `tools/query/pg.c`
 - struct pg_state 37-57
 - struct pg_type 61-67
@@ -6874,35 +6917,35 @@
 - w_order_of 276-290
 - w_places 292-294
 - w_remember 298-335
-- w_list_of 338-371
-- w_row 374-430
-- w_select_linked 435-457
-- w_select 460-468
-- w_without 471-491
-- w_table 493-566
-- w_tables 569-598
-- w_name 605-613
-- w_booleans 616-646
-- w_flat 648-670
-- w_named 673-694
-- w_find 696-707
-- w_col_named 709-719
-- w_nest 721-760
-- w_corrupt 769-772
-- w_recorded 775-802
-- w_word 805-809
-- w_about 812-859
-- w_part 862-892
-- w_whole 895-930
-- w_step 932-939
-- w_undo 944-1007
-- struct w_open_node 1010-1013
-- struct w_walk 1015-1021
-- w_below 1025-1052
-- w_node 1055-1082
-- w_node_row 1084-1155
-- w_nodes 1157-1209
-- w_tree 1215-1278
+- w_list_of 338-373
+- w_row 376-432
+- w_select_linked 438-455
+- w_select 458-466
+- w_without 469-489
+- w_table 491-564
+- w_tables 567-596
+- w_name 603-611
+- w_booleans 614-644
+- w_flat 646-668
+- w_named 671-692
+- w_find 694-705
+- w_col_named 707-717
+- w_nest 719-758
+- w_corrupt 767-770
+- w_recorded 773-800
+- w_word 803-807
+- w_about 810-857
+- w_part 860-890
+- w_whole 893-928
+- w_step 930-937
+- w_undo 942-1005
+- struct w_open_node 1008-1011
+- struct w_walk 1013-1019
+- w_below 1023-1050
+- w_node 1053-1080
+- w_node_row 1082-1153
+- w_nodes 1155-1207
+- w_tree 1213-1276
 `tools/query/whole.h`
 - struct w_col 20-24
 - struct w_link 27-31
@@ -6913,26 +6956,27 @@
 `tools/stdout_done.h`
 - tool_stdout_done 12-18
 `docs/Architecture.md`
-- The one decision everything else follows from 12-24
-- Layers 25-86
-- Data flow 87-115
-- Construction is two-phase 116-128
-- Source kinds 129-145
-- Extension points, with recipes 146-338
-- Adding a format 148-185
-- Adding a platform capability 186-214
-- Features by platform 215-235
-- Writing a configuration out 236-262
-- Adding a flat source 263-279
-- Adding a definition attribute 280-287
-- Adding an error code, a value type, or an outcome 288-295
-- Options with defaults 296-330
-- Adding a Doctor rule 331-338
-- Where things live 339-368
-- The gates 369-396
-- Run time 397-423
-- Compile time 424-448
-- What is deliberately not here 449-466
+- The design in brief 12-25
+- The one decision everything else follows from 26-38
+- Layers 39-100
+- Data flow 101-129
+- Construction is two-phase 130-142
+- Source kinds 143-159
+- Extension points, with recipes 160-352
+- Adding a format 162-199
+- Adding a platform capability 200-228
+- Features by platform 229-249
+- Writing a configuration out 250-276
+- Adding a flat source 277-293
+- Adding a definition attribute 294-301
+- Adding an error code, a value type, or an outcome 302-309
+- Options with defaults 310-344
+- Adding a Doctor rule 345-352
+- Where things live 353-382
+- The gates 383-410
+- Run time 411-437
+- Compile time 438-462
+- What is deliberately not here 463-480
 `scripts/verify.cmake`
 - sizes 498-510
 - profiles 511-549

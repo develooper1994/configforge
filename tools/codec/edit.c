@@ -118,6 +118,55 @@ static const cf_dom_node* ed_find(const cf_dom_node* n, const char* key) {
     return found;
 }
 
+/* The key as this command joins its names, of one written as `configforge query` prints
+   a path: a position as `[n]`, a name in quotes. One that the document has as it is
+   written, or that has neither, is itself; NULL for one that is no such path. */
+static const char* ed_key(const char* key, const cf_dom* dom, cf_arena* ar) {
+    const char* p    = key;
+    char*       made = (char*)cf_arena_alloc(ar, 2u * strlen(key) + 1u);
+    size_t      n    = 0u;
+
+    if (strpbrk(key, "[\"") == NULL || ed_find(cf_dom_root(dom), key) != NULL) {
+        return key;
+    }
+    while (made != NULL && *p != '\0') {
+        size_t len;
+
+        if (*p == '[') {
+            ++p;
+            len = strspn(p, "0123456789");
+            if (len == 0u || p[len] != ']' || p == key + 1) {
+                return NULL;
+            }
+            made[n++] = '.';
+        } else if (*p == '"') {
+            /* a name with a dot in it would be read as two */
+            ++p;
+            len = strcspn(p, "\".\\");
+            if (len == 0u || p[len] != '"') {
+                return NULL;
+            }
+        } else {
+            len = strcspn(p, "[.\"");
+        }
+        memcpy(made + n, p, len);
+        n += len;
+        p += len;
+        p += (*p == ']' || *p == '"') ? 1 : 0;
+        if (*p == '.') {
+            made[n++] = *p++;
+        } else if (*p != '[' && *p != '\0') {
+            return NULL;
+        } else {
+            /* a position, or the end */
+        }
+    }
+    if (made != NULL) {
+        made[n] = '\0';
+    }
+    return made;
+}
+
 static int ed_get(const char* key, const cf_dom* dom) {
     const cf_dom_node* n = ed_find(cf_dom_root(dom), key);
     cf_value           v;
@@ -272,6 +321,20 @@ static int ed_run(int argc, char** argv, ed_op op) {
             tool_line(stderr, err.message);
             codec_report(&err);
             rc = 1;
+        }
+    }
+    if (rc == 0 && op != ED_UNCOMMENT) {
+        const char* const key = ed_key(a.at[1], dom, ar);
+
+        if (key == NULL) {
+            fprintf(
+                stderr,
+                "codec: '%s' is no key: names joined by '.', a position as .n or [n], "
+                "a name in quotes without a dot\n",
+                a.at[1]);
+            rc = 2;
+        } else {
+            a.at[1] = key;
         }
     }
     if (rc == 0) {

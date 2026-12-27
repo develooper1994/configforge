@@ -8,7 +8,7 @@
 #include "configforge/cf_numeric.h"
 
 #include <configforge/cf_platform_file.h>
-
+#include <configforge/cf_text.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -399,6 +399,120 @@ static int qv_read(qv_ctx* c, const cf_codec* codec, const char* from, char* err
     return 2;
 }
 
+/* ------------------------------------------------------------------ *
+ * A table in several places
+ * ------------------------------------------------------------------ */
+
+typedef struct qv_links {
+    long*   first; /* a table's or an array's first member, */
+    long*   last;  /* its last, */
+    long*   next;  /* and the member after one; -1 for none */
+    long*   head;  /* the first row of a table's name */
+    size_t* slot;  /* tables by their paths: a row and one, or 0 */
+    size_t  cap;
+} qv_links;
+
+/* The first table with the path of row `i`: itself, when there is none before. */
+static long qv_head(qv_links* k, const q_view* v, size_t seed, size_t i) {
+    const char* path = v->rows[i].path;
+    size_t      at   = cf_text_hash(seed, path, strlen(path)) & (k->cap - 1u);
+
+    while (k->slot[at] != 0u) {
+        if (strcmp(v->rows[k->slot[at] - 1u].path, path) == 0) {
+            return (long)(k->slot[at] - 1u);
+        }
+        at = (at + 1u) & (k->cap - 1u);
+    }
+    k->slot[at] = i + 1u;
+    return (long)i;
+}
+
+/* The rows in `to`, each table's members together, in the order of their first
+   places: how many there are. */
+static size_t qv_order(const qv_links* k, const q_view* v, q_node* to) {
+    long*  moved = k->last; /* no more read: a row's new place */
+    long   at    = 0;
+    size_t n     = 0u;
+
+    while (at >= 0) {
+        to[n]     = v->rows[at];
+        moved[at] = (long)n;
+        if (to[n].parent >= 0) {
+            to[n].parent = moved[k->head[to[n].parent]];
+        }
+        ++n;
+        if (k->first[at] >= 0) {
+            at = k->first[at];
+            continue;
+        }
+        while (at >= 0 && k->next[at] < 0) {
+            at = (v->rows[at].parent >= 0) ? k->head[v->rows[at].parent] : -1;
+        }
+        at = (at >= 0) ? k->next[at] : -1;
+    }
+    return n;
+}
+
+/* INI and TOML may open a table again further on: [s.a], [t], [s.b]. Its rows are one
+   table's, as the library reads them. CF_FALSE without room. */
+static cf_bool qv_join(q_view* v) {
+    const size_t seed = cf_text_seed(v);
+    qv_links     k;
+    q_node*      to    = NULL;
+    cf_bool      twice = CF_FALSE, ok;
+    size_t       i;
+
+    memset(&k, 0, sizeof k);
+    k.cap = 16u;
+    while (k.cap / 2u < v->count) {
+        k.cap *= 2u;
+    }
+    k.head = (long*)malloc((v->count + 1u) * sizeof *k.head);
+    k.slot = (size_t*)calloc(k.cap, sizeof *k.slot);
+    ok     = (k.head != NULL && k.slot != NULL) ? CF_TRUE : CF_FALSE;
+    for (i = 0; ok && i < v->count; ++i) {
+        k.head[i] = (v->rows[i].type == Q_TABLE) ? qv_head(&k, v, seed, i) : (long)i;
+        twice     = (k.head[i] != (long)i) ? CF_TRUE : twice;
+    }
+    if (ok && twice) {
+        k.first = (long*)malloc((v->count + 1u) * sizeof *k.first);
+        k.last  = (long*)malloc((v->count + 1u) * sizeof *k.last);
+        k.next  = (long*)malloc((v->count + 1u) * sizeof *k.next);
+        to      = (q_node*)malloc((v->count + 1u) * sizeof *to);
+        ok      = (k.first != NULL && k.last != NULL && k.next != NULL && to != NULL)
+                      ? CF_TRUE
+                      : CF_FALSE;
+    }
+    if (ok && twice) {
+        for (i = 0; i < v->count; ++i) {
+            const long parent = v->rows[i].parent;
+
+            k.first[i] = -1;
+            k.last[i]  = -1;
+            k.next[i]  = -1;
+            if (parent >= 0 && k.head[i] == (long)i) {
+                const long h = k.head[parent];
+
+                if (k.last[h] >= 0) {
+                    k.next[k.last[h]] = (long)i;
+                } else {
+                    k.first[h] = (long)i;
+                }
+                k.last[h] = (long)i;
+            }
+        }
+        v->count = qv_order(&k, v, to);
+        memcpy(v->rows, to, v->count * sizeof *to);
+    }
+    free(k.first);
+    free(k.last);
+    free(k.next);
+    free(k.head);
+    free(k.slot);
+    free(to);
+    return ok;
+}
+
 int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
                 const q_limits* lim, char* err, size_t cap) {
     const cf_codec* codec = cf_codec_by_path(file);
@@ -425,6 +539,10 @@ int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
         c->lim    = lim;
         rc        = qv_read(c, codec, (open_as != NULL) ? open_as : file, err, cap);
         v->held   = c->held;
+        if (rc == 0 && !qv_join(v)) {
+            (void)cf_fmt(err, cap, "no room to read '%s'", file);
+            rc = 2;
+        }
     }
     if (c != NULL) {
         cf_arena_free(c->work);

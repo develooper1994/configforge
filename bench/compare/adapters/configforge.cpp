@@ -1,4 +1,4 @@
-// ConfigForge: cf_codec_by_name(<format>) and cf_codec_decode into a
+// ConfigForge: cf_codec_by_name(<format>), once, and cf_codec_decode into a
 // cf_doc_sink whose callbacks touch the value, supplying reserve_text from
 // one buffer kept between documents and, in strict mode, reserve_work from
 // blocks freed between documents.
@@ -106,11 +106,11 @@ void release_work(Ctx& x) {
 
 Ctx g_ctx;
 
-bool run(const char* format, const char* p, size_t n, bool work, Touch& t) {
-    const cf_codec* codec = cf_codec_by_name(format);
-    cf_blob         blob;
-    cf_doc_sink     sink;
-    cf_error        err = CF_ERROR_INIT;
+bool run(const cf_codec* codec, const char* format, const char* p, size_t n, bool work,
+         Touch& t) {
+    cf_blob     blob;
+    cf_doc_sink sink;
+    cf_error    err = CF_ERROR_INIT;
     if (!codec)
         return false;
     cf_blob_mem(&blob, p, n, format);
@@ -135,26 +135,32 @@ bool run(const char* format, const char* p, size_t n, bool work, Touch& t) {
 }
 
 bool parse_json(const char* p, size_t n, bool s, Touch& t) {
-    return run("json", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("json");
+    return run(codec, "json", p, n, s, t);
 }
 bool parse_yaml(const char* p, size_t n, bool s, Touch& t) {
     (void)s; // it cannot read without room to work in
-    return run("yaml", p, n, true, t);
+    static const cf_codec* const codec = cf_codec_by_name("yaml");
+    return run(codec, "yaml", p, n, true, t);
 }
 // TOML checks what it defined twice only when it is given room.
 bool parse_toml(const char* p, size_t n, bool s, Touch& t) {
-    return run("toml", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("toml");
+    return run(codec, "toml", p, n, s, t);
 }
 bool parse_cbor(const char* p, size_t n, bool s, Touch& t) {
-    return run("cbor", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("cbor");
+    return run(codec, "cbor", p, n, s, t);
 }
 bool parse_ini(const char* p, size_t n, bool s, Touch& t) {
-    return run("ini", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("ini");
+    return run(codec, "ini", p, n, s, t);
 }
-// The formats that no other library is measured with (D-149): `records` alone.
+// The formats of D-149, read strictly whatever is asked.
 #define CFB_ALONE(format)                                                                \
     bool parse_##format(const char* p, size_t n, bool, Touch& t) {                       \
-        return run(#format, p, n, true, t);                                              \
+        static const cf_codec* const codec = cf_codec_by_name(#format);                  \
+        return run(codec, #format, p, n, true, t);                                       \
     }                                                                                    \
     const Adapter   a_##format = {"configforge", "configforge", #format, CFB_CF_VERSION, \
                                   parse_##format};                                       \
@@ -174,7 +180,8 @@ CFB_ALONE(plist)
 #undef CFB_ALONE
 #if CFB_WITH_XML
 bool parse_xml(const char* p, size_t n, bool s, Touch& t) {
-    return run("xml", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("xml");
+    return run(codec, "xml", p, n, s, t);
 }
 #endif
 
@@ -247,21 +254,25 @@ size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys
 // a list of events; the timed part replays them into the JSON encoder with
 // CF_ENCODE_COMPACT. A cf_sink does not grow: a first untimed pass into no
 // buffer measures, and the timed pass writes into a buffer of that size.
-enum EvKind { EV_TABLE, EV_ARRAY, EV_SCALAR, EV_END };
+enum EvKind : unsigned char { EV_TABLE, EV_ARRAY, EV_SCALAR, EV_END };
 
+// As small as it can be, as the trees of the others are: the names and the texts lie
+// behind each other in one block, which no longer moves when the clock runs.
 struct Ev {
-    EvKind      kind;
-    bool        named;
-    std::string name;
-    cf_value    v;    // a text value points into `text` only at replay
-    std::string text; // the copy of a text value
+    cf_value v;
+    size_t   name; // where in the block, and how long
+    unsigned nlen;
+    EvKind   kind;
+    bool     named;
 };
 
 // The decoder hands a string of 256 bytes or more to reserve_text's buffer
 // (js_text); the recorder owns one, reused, and copies each value out of it.
 struct Rec {
-    std::vector<Ev>   events;
-    std::vector<char> scratch;
+    std::vector<Ev>     events;
+    std::string         block;
+    std::vector<size_t> texts; // where the text of each text value lies, in their order
+    std::vector<char>   scratch;
 };
 
 char* rec_reserve(void* c, size_t n) {
@@ -271,42 +282,45 @@ char* rec_reserve(void* c, size_t n) {
     return s.data();
 }
 
-cf_bool rec_open(std::vector<Ev>& l, EvKind k, const char* name, size_t n) {
+cf_bool rec_open(Rec& r, EvKind k, const char* name, size_t n) {
     Ev e;
     e.kind  = k;
     e.named = name != nullptr;
+    e.name  = r.block.size();
+    e.nlen  = static_cast<unsigned>(n);
     if (name)
-        e.name.assign(name, n);
+        r.block.append(name, n);
     std::memset(&e.v, 0, sizeof e.v);
-    l.push_back(e);
+    r.events.push_back(e);
     return CF_TRUE;
 }
 
 cf_bool rec_table(void* c, const char* name, size_t n) {
-    return rec_open(static_cast<Rec*>(c)->events, EV_TABLE, name, n);
+    return rec_open(*static_cast<Rec*>(c), EV_TABLE, name, n);
 }
 
 cf_bool rec_array(void* c, const char* name, size_t n) {
-    return rec_open(static_cast<Rec*>(c)->events, EV_ARRAY, name, n);
+    return rec_open(*static_cast<Rec*>(c), EV_ARRAY, name, n);
 }
 
 cf_bool rec_scalar(void* c, const char* name, size_t n, const cf_value* v, cf_bool,
                    const cf_loc*) {
-    std::vector<Ev>& l = static_cast<Rec*>(c)->events;
-    rec_open(l, EV_SCALAR, name, n);
-    Ev& e = l.back();
-    e.v   = *v;
-    if (v->type == CF_TYPE_TEXT)
-        e.text.assign(v->u.t.p, v->u.t.n);
+    Rec& r = *static_cast<Rec*>(c);
+    rec_open(r, EV_SCALAR, name, n);
+    r.events.back().v = *v;
+    if (v->type == CF_TYPE_TEXT) {
+        r.texts.push_back(r.block.size());
+        r.block.append(v->u.t.p, v->u.t.n);
+    }
     return CF_TRUE;
 }
 
 cf_bool rec_end(void* c) {
-    return rec_open(static_cast<Rec*>(c)->events, EV_END, nullptr, 0);
+    return rec_open(*static_cast<Rec*>(c), EV_END, nullptr, 0);
 }
 
 // Runs the encoder over the events into `out`; false when it refuses one.
-bool replay(const cf_codec* codec, std::vector<Ev>& events, cf_sink* out) {
+bool replay(const cf_codec* codec, const Rec& rec, cf_sink* out) {
     union {
         cf_i64          align;
         cf_encoder_head head;
@@ -317,20 +331,18 @@ bool replay(const cf_codec* codec, std::vector<Ev>& events, cf_sink* out) {
     if (!codec->encoder(out, &state, &enc))
         return false;
     state.head.flags |= CF_ENCODE_COMPACT;
-    for (Ev& e : events) {
-        const char* name = e.named ? e.name.data() : nullptr;
+    for (const Ev& e : rec.events) {
+        const char* name = e.named ? rec.block.data() + e.name : nullptr;
         bool        ok   = true;
         switch (e.kind) {
         case EV_TABLE:
-            ok = enc.begin_table(enc.ctx, name, e.name.size()) != 0;
+            ok = enc.begin_table(enc.ctx, name, e.nlen) != 0;
             break;
         case EV_ARRAY:
-            ok = enc.begin_array(enc.ctx, name, e.name.size()) != 0;
+            ok = enc.begin_array(enc.ctx, name, e.nlen) != 0;
             break;
         case EV_SCALAR:
-            if (e.v.type == CF_TYPE_TEXT)
-                cf_value_text(&e.v, e.text.data(), e.text.size());
-            ok = enc.scalar(enc.ctx, name, e.name.size(), &e.v, CF_FALSE, nullptr) != 0;
+            ok = enc.scalar(enc.ctx, name, e.nlen, &e.v, CF_FALSE, nullptr) != 0;
             break;
         case EV_END:
             ok = enc.end(enc.ctx) != 0;
@@ -362,17 +374,20 @@ bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
     sink.ctx          = &rec;
     if (!cf_codec_decode(codec, &blob, &sink, &err))
         return false;
-    std::vector<Ev>& events = rec.events;
-    cf_sink          measure;
+    size_t text = 0;
+    for (Ev& e : rec.events)
+        if (e.kind == EV_SCALAR && e.v.type == CF_TYPE_TEXT)
+            e.v.u.t.p = rec.block.data() + rec.texts[text++];
+    cf_sink measure;
     cf_sink_init(&measure, nullptr, 0);
-    if (!replay(codec, events, &measure))
+    if (!replay(codec, rec, &measure))
         return false;
     // a sink keeps one byte for the NUL it may write
     std::string buf(measure.len + 1, '\0');
     cf_sink     o;
     cf_sink_init(&o, &buf[0], buf.size());
     begin();
-    bool ok = replay(codec, events, &o);
+    bool ok = replay(codec, rec, &o);
     end();
     if (!ok || o.len != measure.len)
         return false;

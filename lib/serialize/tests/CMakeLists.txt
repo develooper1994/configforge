@@ -4,7 +4,7 @@ cf_component_tests(serialize configforge_serialize)
 
 # D-109: what each format can hold, held to what its codec says.
 cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu test_lazy
-              test_stream test_inplace test_csv test_html
+              test_stream test_inplace test_csv test_html test_place
               test_stream_native)
 # Under Valgrind on a slow machine its reads, each document cut at each byte, take
 # about as long as verify.cmake lets a test run, 900 seconds. None of them is left out.
@@ -12,6 +12,8 @@ set_tests_properties(unit.test_stream_native PROPERTIES TIMEOUT 2400)
 # M-14: it reads tests/codec/pairs.manifest and its documents from the root.
 set_tests_properties(unit.test_dom PROPERTIES WORKING_DIRECTORY
                                                 ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+# It holds window.c itself, whose functions are then not a DLL's.
+target_compile_definitions(test_place PRIVATE CF_LINKS_STATIC=1)
 # M-16: it reads its JSON documents from the source root.
 set_tests_properties(unit.test_insitu PROPERTIES WORKING_DIRECTORY
                                                   ${CMAKE_CURRENT_SOURCE_DIR}/../../..)

@@ -225,6 +225,37 @@ std::vector<Probe> probes() {
             std::string("\x01", 1));
     add("cbor", "lone-surrogate", std::string("\xa1\x61\x61\x63\xed\xa0\x80", 7));
     add("cbor", "nul-in-string", std::string("\xa1\x61\x61\x63x\x00y", 7));
+    // MessagePack
+    add("msgpack", "invalid-utf8", std::string("\x81\xa1\x61\xa1\xff", 5));
+    add("msgpack", "duplicate-key", std::string("\x82\xa1\x61\x01\xa1\x61\x02", 7));
+    add("msgpack", "int-past-int64",
+        std::string("\x81\xa1\x61\xcf\x80\x00\x00\x00\x00\x00\x00\x00", 12));
+    add("msgpack", "truncated", std::string("\x81\xa1\x61\x92\x01", 5));
+    add("msgpack", "trailing-text", std::string("\x81\xa1\x61\x01\xc1", 5));
+    add("msgpack", "nesting-100",
+        std::string("\x81\xa1\x61", 3) + rep(std::string("\x91", 1), 99) +
+            std::string("\x01", 1));
+    add("msgpack", "lone-surrogate", std::string("\x81\xa1\x61\xa3\xed\xa0\x80", 7));
+    add("msgpack", "nul-in-string", std::string("\x81\xa1\x61\xa3x\x00y", 7));
+    // BSON: its integers are signed, so none is past int64
+    add("bson", "invalid-utf8",
+        std::string("\x0e\0\0\0\x02\x61\0\x02\0\0\0\xff\0\0", 14));
+    add("bson", "duplicate-key",
+        std::string("\x13\0\0\0\x10\x61\0\x01\0\0\0\x10\x61\0\x02\0\0\0\0", 19));
+    add("bson", "int-past-int64", "");
+    add("bson", "truncated", std::string("\x0c\0\0\0\x10\x61\0\x01\0", 9));
+    add("bson", "trailing-text", std::string("\x0c\0\0\0\x10\x61\0\x01\0\0\0\0]", 13));
+    std::string in("\x05\0\0\0\0", 5);
+    for (int i = 0; i < 100; ++i) {
+        std::string at(1, (char)((in.size() + 8) & 0xFF));
+        at += (char)((in.size() + 8) >> 8);
+        in = at + std::string("\0\0\x03\x61\0", 5) + in + std::string(1, '\0');
+    }
+    add("bson", "nesting-100", in);
+    add("bson", "lone-surrogate",
+        std::string("\x10\0\0\0\x02\x61\0\x04\0\0\0\xed\xa0\x80\0\0", 16));
+    add("bson", "nul-in-string",
+        std::string("\x10\0\0\0\x02\x61\0\x04\0\0\0x\0y\0\0", 16));
     // INI
     add("ini", "invalid-utf8", "a = \xff\n");
     add("ini", "duplicate-key", "a = 1\na = 2\n");

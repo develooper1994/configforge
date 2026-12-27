@@ -4,6 +4,30 @@ What the library costs, measured, with the machine and the compiler
 beside every number. A change that is meant to make something faster is
 judged against the numbers here, and adds its own.
 
+## Lead lines
+
+ConfigForge against the best other library of each format, on the `mixed`
+document at 16 MiB: written by `scripts/bench/lead.py` from `bench/lead.json`.
+
+<!-- bench:lead:begin -->
+- **JSON memory:** 148.9x simdjson-ondemand
+- **TOML parse:** 4.3x tomlpp
+- **TOML memory:** 3.4x tomlpp
+- **INI parse:** 3.2x inih
+- **YAML memory:** 1.6x libyaml
+- **YAML parse:** 1.4x libyaml
+- **CBOR parse:** 1.3x tinycbor
+- INI memory: behind inih by 2.1x
+- XML parse: behind expat by 2.1x
+- CBOR memory: behind tinycbor by 2.1x
+- XML memory: behind expat by 2.4x
+- JSON parse: behind simdjson-ondemand by 5.5x
+
+The measurements behind these lines, with the machine and compiler, are below.
+<!-- bench:lead:end -->
+
+## The benchmark
+
 The benchmark is `bench/bench.c`. It is not a test and not a gate and
 is not built by default:
 
@@ -603,6 +627,49 @@ and values are, SSE2 is half as fast. And the readers no longer call lanes
 its own beside `CF_LANES_BACKENDS`, off by default, never in `misra` or
 `minimal`. With nothing to put behind it, it is not added.
 
+### A compiler taught by a run (PGO)
+
+The library's code is the same; the compiler is told which way its tests go. GCC 13,
+built with `-fprofile-generate`, run once over `records`, `mixed`, `strings-utf8` and
+`many-tiny` of six formats, built again with `-fprofile-use`; measured on twelve
+documents that the run had not seen (1 MiB, GCC, 2026-12-27; work is instructions,
+time the median of five). Work is the measure to trust here: the two rows of
+`nest-deep` for XML and JSON were read again in noisy rounds as 0.84 and 0.81 by time,
+with the same work.
+
+| Document | Work | Time |
+| --- | --- | --- |
+| INI `table-wide` | 1.07 | 1.21 times |
+| YAML `table-wide` | 1.06 | 1.19 |
+| JSON `array-huge` | 1.06 | 1.17 |
+| YAML `nest-deep` | 1.04 | 1.09 |
+| JSON `numbers-int` | 1.04 | 1.08 |
+| XML `nest-deep` | 1.05 | 1.07 |
+| TOML `table-wide`, `nest-deep` | 1.05 | 1.06 |
+| XML `table-wide` | 1.07 | 1.04 |
+| CBOR `table-wide` | 1.02 | 1.04 |
+| JSON `nest-deep` | 1.00 | 1.01 |
+| JSON `table-wide` | 0.91 | 0.99 |
+
+A program that builds the library itself can have it by its own documents:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-fprofile-generate
+cmake --build build --target configforge
+# link your program with build/libconfigforge.a and -fprofile-generate, and run it
+# over your own files
+cmake -S . -B build \
+    -DCMAKE_C_FLAGS="-fprofile-use -fprofile-correction -Wno-missing-profile"
+cmake --build build --target configforge
+```
+
+`-Wno-missing-profile`: the library is built with warnings as errors, and a file that
+your program never ran has no profile. The library alone is built this way: the
+tests, inlined by a profile, meet false warnings of GCC's.
+
+`-flto` alone is not worth it: YAML and INI gained 3 to 14%, JSON `array-huge` lost 17%
+and `numbers-int` 5%.
+
 ## The ways to read
 
 `cf_bench ways` reads one 4 MiB document in each way the reader has (M-17):
@@ -968,7 +1035,7 @@ Each library's sources are compiled by this project's compiler with one set of f
 
 | Library | Version | Commit | Licence | Reads | Settings |
 | ------- | ------- | ------ | ------- | ----- | -------- |
-| ConfigForge | this tree | - | MIT | JSON, YAML, TOML, CBOR, INI, XML, MessagePack, BSON, UBJSON, Smile, Bencode, property list, binary, Ion, Avro, HCL, HOCON, KDL, property list, XML | cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306). |
+| ConfigForge | this tree | - | MIT | JSON, YAML, TOML, CBOR, INI, XML, MessagePack, BSON, UBJSON, Smile, Bencode, property list, binary, Ion, Avro, HCL, HOCON, KDL, property list, XML | cf_codec_by_name(<format>) once, as other readers keep their parser between documents, and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306). |
 | [yyjson](https://github.com/ibireme/yyjson) | 0.13.0 | `6447536015f3` | MIT | JSON | yyjson_read with no flag: it validates structure and UTF-8, and reads a copy of the input. Strict and loose are the same: the library has no option that checks more. |
 | [simdjson](https://github.com/simdjson/simdjson) | v5.5.0 | `a4d43ea36203` | Apache-2.0 OR MIT | JSON | The runtime-dispatched kernel it picks, padded input, one parser reused between documents (its documented fast path). dom::parser, and ondemand::parser, which is lazy: the adapter touches every value, so the work is equal. UTF-8 is always validated; no option checks more. |
 | [RapidJSON](https://github.com/Tencent/rapidjson) | commit of 2026-11-03 | `297637bc0a0f` | MIT | JSON | Document::Parse over the bytes and their length. `rapidjson`: kParseValidateEncodingFlag in strict mode (ConfigForge refuses invalid UTF-8 from A-5 on, D-108), the default flags in loose; `rapidjson-nocheck`: the default flags (kParseDefaultFlags), which do not check the encoding. No SSE define in `shipped` (a generic target); RAPIDJSON_SSE42 in `native`. |
@@ -978,6 +1045,9 @@ Each library's sources are compiled by this project's compiler with one set of f
 | [tomlc17](https://github.com/cktan/tomlc17) | R261116 | `bfc5b9cd953d` | MIT | TOML | toml_parse over the bytes and their length; strict turns on its check_utf8 option (a global, off by default). |
 | [toml++](https://github.com/marzer/tomlplusplus) | v3.5.2 | `2a9b0e630446` | MIT | TOML | toml::parse of a string_view with TOML_EXCEPTIONS=0 and TOML_HEADER_ONLY=1, the parse_result checked. No option checks more than it does. |
 | [tinycbor](https://github.com/intel/tinycbor) | v7.1 | `da6421f2b5b9` | MIT | CBOR | cbor_parser_init and the iteration calls, with cbor_value_validate first. Strict: CborValidateUtf8 \| CborValidateCompleteData, the checks ConfigForge's CBOR reader also makes. The check for unique keys exists only with sorted keys (CborValidateMapIsSorted), which a document is not, so a duplicate key is not checked. |
+| [mpack](https://github.com/ludocode/mpack) | v1.1.1 | `79d3fcd3e043` | MIT | MessagePack | mpack_reader_init_data and mpack_read_tag, an element at a time, with no tree. Strict: each string by mpack_read_utf8_inplace, and nothing after the document. It has no check for a duplicate key. |
+| [msgpack-c](https://github.com/msgpack/msgpack-c) | c-7.0.2 | `e17beb371b59` | BSL-1.0 | MessagePack | msgpack_unpack_next into its zone, and a walk over the tree. Strict: nothing after the document. |
+| [libbson](https://github.com/mongodb/mongo-c-driver) | 2.6.1 | `278b25d8387b` | Apache-2.0 | BSON | bson_init_static and its iterators, a string in place. Strict: bson_validate with BSON_VALIDATE_UTF8 first, the check ConfigForge's BSON reader also makes. It has no check for a duplicate key. |
 | [inih](https://github.com/benhoyt/inih) | r63 | `611ab51f8dd7` | BSD-3-Clause | INI | ini_parse_string with INI_STOP_ON_FIRST_ERROR 1, INI_USE_STACK 0, INI_ALLOW_REALLOC 1 and INI_MAX_LINE 8192 (its default of 200 bytes would refuse the long-line documents; without INI_ALLOW_REALLOC a heap buffer stays at 200 bytes whatever INI_MAX_LINE is). A slice with no NUL after it (many-tiny) is copied first: ini_parse_string needs one. |
 | [pugixml](https://github.com/zeux/pugixml) | v1.16 | `c8033ce9d039` | MIT | XML | load_buffer_inplace with parse_default and encoding_utf8 over a copy of the input in a buffer kept between documents (the copy is timed), the document object reused, the tree walked; ConfigForge's mapping (D-23) rebuilt from it. Strict and loose are the same. It does not check: UTF-8, the characters of a name or of text, a duplicate attribute, a second root or text after the root, a `<` or an undefined entity in a value. A document it reads is not shown to be well-formed. |
 | [libxml2](https://github.com/GNOME/libxml2) | v2.15.4 | `96498992efa4` | MIT | XML | xmlCtxtReadMemory over a SAX2 context kept between documents (its dictionary of names is reused), handlers only, no tree, with XML_PARSE_NOENT, NONET, NO_XXE and HUGE (without HUGE a depth over 256 is refused); ConfigForge's mapping (D-23) rebuilt from the events. Built with no optional part (no iconv, ICU, zlib, threads, ...). It checks well-formedness and UTF-8; a namespace error (an undeclared prefix) does not make it refuse. |
@@ -992,6 +1062,8 @@ Notes on a library:
 * **libyaml**: An alias is one event and is not expanded; ConfigForge expands it under D-63 and D-82's bound. The yaml-aliases outcome table shows what each does.
 * **rapidyaml**: An alias is kept as a reference and not expanded.
 * **tomlc17**: The library has limits of its own that ConfigForge does not: an array of many elements (`array too large`), a table of many keys (`table too large`) and a dotted key of many parts (`too many key parts`) are refused. They are shown as refusals, not left out. Refused in this round: `array-huge` (array too large), `numbers-int` (array too large), `numbers-edge` (array too large), `table-wide` (table too large), `nest-deep` (too many key parts), `records` (too many key parts).
+* **msgpack-c**: it does not check that a string is UTF-8, which ConfigForge's MessagePack reader does for each, so a document of long strings compares a check with none.
+* **libbson**: built from the MongoDB C driver's repository, without the driver.
 * **inih**: The handler is given names and values, not structure: sections and name[] runs are rebuilt from them. Its line limit is a limit of the library: P-1's records, with strings of up to 64 KiB on a line, are refused. Refused in this round: `records` (a line over INI_MAX_LINE (8192 bytes)).
 * **pugixml**: A DOM read in place: it checks less than ConfigForge, expat and libxml2 do, and is as fast as a reader that checks less can be. Beside the readers that check, compare those two.
 * **expat**: Until 2.9 ConfigForge read XML through it.
@@ -1001,25 +1073,25 @@ Not compared, and said so: JSON5, JSONC, `.properties`, dotenv and TLV (no libra
 
 ### The documents
 
-Each is chosen to hurt a reader. A letter says the document exists in that format (J JSON, Y YAML, T TOML, C CBOR, I INI, X XML), a blank that the format cannot say it. Sizes 1, 16 and 256 MiB.
+Each is chosen to hurt a reader. A letter says the document exists in that format (J JSON, Y YAML, T TOML, C CBOR, M MessagePack, B BSON, I INI, X XML), a blank that the format cannot say it. Sizes 1, 16 and 256 MiB.
 
-| Name | What it is | J | Y | T | C | I | X |
-| ---- | ---------- | - | - | - | - | - | - |
-| `mixed` | tables of strings, integers, reals, booleans and short arrays, as a configuration looks | J | Y | T | C | I | X |
-| `strings-plain` | strings of 64 to 4096 ASCII bytes, no escape | J | Y | T | C | I | X |
-| `strings-escape` | every byte of every string an escape: a line feed, a backslash, a quote, an e-acute, a character outside the first plane (a surrogate pair in JSON); entities in XML | J | Y | T |   |   | X |
-| `strings-utf8` | half the bytes non-ASCII, two-, three- and four-byte sequences mixed | J | Y | T | C | I | X |
-| `numbers-int` | integers of one to three digits, one a line or element | J | Y | T | C |   |   |
-| `numbers-edge` | the int64 limits and their neighbours, reals of 17 significant digits, the largest and smallest exponents, subnormals | J | Y | T | C |   |   |
-| `nest-deep` | tables or arrays 31 levels deep (CF_MAX_DEPTH 32 allows 31 inside the document), repeated | J | Y | T | C |   | X |
-| `array-huge` | one array of one-digit elements, as many as the size holds (INI: name[] = x lines, D-60) | J | Y | T | C | I | X |
-| `table-wide` | one table of unique short keys, as many as the size holds | J | Y | T | C | I | X |
-| `keys-prefix` | keys sharing a 200-byte prefix (under CF_KEY_MAX): quadratic time on crafted keys | J | Y | T | C | I |   |
-| `whitespace` | mostly blanks, newlines, indentation and comments, a value now and then | J | Y | T |   | I | X |
-| `many-tiny` | documents of 20 to 64 bytes, parsed one at a time from their own slice; measures what one parse costs to start and to end | J | Y | T | C | I | X |
-| `invalid-late` | a valid document with its one error in the last KiB: a stray ] (JSON), a tab indent (YAML), a duplicate key (TOML), a truncated last item (CBOR), a line with no = (INI), a mismatched end tag (XML); measures the time to refuse | J | Y | T | C | I | X |
-| `records` | P-1's records (docs/Performance.md, Large documents): strings of 40 to 240 bytes and, once in 64 records, of 16 to 64 KiB, escapes, non-ASCII, 8 to 31 small numbers, a chain of nested tables | J | Y | T | C | I |   |
-| `yaml-aliases` | YAML alone, 1 MiB: plain entries, then aliases of aliases nine levels deep; an outcome table, not a speed row |   | Y |   |   |   |   |
+| Name | What it is | J | Y | T | C | M | B | I | X |
+| ---- | ---------- | - | - | - | - | - | - | - | - |
+| `mixed` | tables of strings, integers, reals, booleans and short arrays, as a configuration looks | J | Y | T | C | M | B | I | X |
+| `strings-plain` | strings of 64 to 4096 ASCII bytes, no escape | J | Y | T | C | M | B | I | X |
+| `strings-escape` | every byte of every string an escape: a line feed, a backslash, a quote, an e-acute, a character outside the first plane (a surrogate pair in JSON); entities in XML | J | Y | T |   |   |   |   | X |
+| `strings-utf8` | half the bytes non-ASCII, two-, three- and four-byte sequences mixed | J | Y | T | C | M | B | I | X |
+| `numbers-int` | integers of one to three digits, one a line or element | J | Y | T | C | M | B |   |   |
+| `numbers-edge` | the int64 limits and their neighbours, reals of 17 significant digits, the largest and smallest exponents, subnormals | J | Y | T | C | M | B |   |   |
+| `nest-deep` | tables or arrays 31 levels deep (CF_MAX_DEPTH 32 allows 31 inside the document), repeated | J | Y | T | C | M | B |   | X |
+| `array-huge` | one array of one-digit elements, as many as the size holds (INI: name[] = x lines, D-60) | J | Y | T | C | M | B | I | X |
+| `table-wide` | one table of unique short keys, as many as the size holds | J | Y | T | C | M | B | I | X |
+| `keys-prefix` | keys sharing a 200-byte prefix (under CF_KEY_MAX): quadratic time on crafted keys | J | Y | T | C | M | B | I |   |
+| `whitespace` | mostly blanks, newlines, indentation and comments, a value now and then | J | Y | T |   |   |   | I | X |
+| `many-tiny` | documents of 20 to 64 bytes, parsed one at a time from their own slice; measures what one parse costs to start and to end | J | Y | T | C | M | B | I | X |
+| `invalid-late` | a valid document with its one error in the last KiB: a stray ] (JSON), a tab indent (YAML), a duplicate key (TOML), a truncated last item (CBOR, MessagePack, BSON), a line with no = (INI), a mismatched end tag (XML); measures the time to refuse | J | Y | T | C | M | B | I | X |
+| `records` | P-1's records (docs/Performance.md, Large documents): strings of 40 to 240 bytes and, once in 64 records, of 16 to 64 KiB, escapes, non-ASCII, 8 to 31 small numbers, a chain of nested tables | J | Y | T | C | M | B | I |   |
+| `yaml-aliases` | YAML alone, 1 MiB: plain entries, then aliases of aliases nine levels deep; an outcome table, not a speed row |   | Y |   |   |   |   |   |   |
 
 ### Whole libraries
 
@@ -1060,6 +1132,9 @@ What each does by itself:
 | tomlc17 | TOML | nothing ConfigForge checks |
 | tomlpp | TOML | nesting-100 |
 | tinycbor | CBOR | int-past-int64, nesting-100 |
+| mpack | MessagePack | int-past-int64, nesting-100 |
+| msgpack-c | MessagePack | invalid-utf8, int-past-int64, lone-surrogate |
+| libbson | BSON | nesting-100 |
 | inih | INI | invalid-utf8, nesting-100 |
 | pugixml | XML | invalid-utf8, duplicate-key, trailing-text, nesting-100, lone-surrogate, nul-in-string |
 | libxml2 | XML | duplicate-key, nesting-100 |

@@ -37,7 +37,7 @@ COMPARE = os.path.join(ROOT, "bench", "compare")
 STATIC = ("<!-- bench:static:begin -->", "<!-- bench:static:end -->")
 HISTORY = ("<!-- bench:history:begin -->", "<!-- bench:history:end -->")
 NO_HISTORY = "No history yet: the page is filled by CI from the branch bench-history."
-FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml", "libconfig"]
+FORMATS = ["json", "yaml", "toml", "cbor", "msgpack", "bson", "ini", "xml", "libconfig"]
 FORMAT_NAMES = {"json": "JSON", "yaml": "YAML", "toml": "TOML", "cbor": "CBOR",
                 "ini": "INI", "xml": "XML", "libconfig": "libconfig",
                 "msgpack": "MessagePack", "bson": "BSON", "ubjson": "UBJSON",
@@ -62,7 +62,7 @@ def read(path):
 def libraries_pins():
     text = read(os.path.join(COMPARE, "libraries.cmake"))
     pins = {}
-    for m in re.finditer(r'set\(LIB_(\w+?)_(URL|TAG|COMMIT|DATE|LICENSE)\s+"([^"]*)"\)', text):
+    for m in re.finditer(r'set\(LIB_([\w-]+?)_(URL|TAG|COMMIT|DATE|LICENSE)\s+"([^"]*)"\)', text):
         pins.setdefault(m.group(1), {})[m.group(2)] = m.group(3)
     return pins
 
@@ -213,12 +213,13 @@ def static_block():
 
     out.append("### The documents\n")
     out.append("Each is chosen to hurt a reader. A letter says the document exists in "
-               "that format (J JSON, Y YAML, T TOML, C CBOR, I INI, X XML), a blank that "
+               "that format (J JSON, Y YAML, T TOML, C CBOR, M MessagePack, B BSON, I INI, "
+               "X XML), a blank that "
                "the format cannot say it. Sizes 1, 16 and 256 MiB.\n")
-    out.append("| Name | What it is | J | Y | T | C | I | X |")
-    out.append("| ---- | ---------- | - | - | - | - | - | - |")
+    out.append("| Name | What it is | J | Y | T | C | M | B | I | X |")
+    out.append("| ---- | ---------- | - | - | - | - | - | - | - | - |")
     for d in docs["documents"]:
-        marks = " | ".join(c if c in d["formats"] else " " for c in "JYTCIX")
+        marks = " | ".join(c if c in d["formats"] else " " for c in "JYTCMBIX")
         out.append("| `{}` | {} | {} |".format(d["name"], cell_text(d["what"]), marks))
     out.append("")
 

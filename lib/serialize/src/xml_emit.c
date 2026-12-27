@@ -24,6 +24,7 @@
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "xml_internal.h"
+#include "sink_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -52,15 +53,49 @@ static cf_bool xe_trimmed(const char* p, size_t n) {
     return (n == 0 || (!xe_blank(p[0]) && !xe_blank(p[n - 1]))) ? CF_TRUE : CF_FALSE;
 }
 
+/* Below this many bytes a look at each costs less than a scan by blocks does. */
+#define XE_SHORT 16u
+
 /* Whether the bytes are UTF-8 and every character of them is one XML has. */
 static cf_bool xe_chars(const char* p, size_t n) {
+    size_t   next = (n < XE_SHORT) ? n : 0u;
+    size_t   gap  = XE_SHORT;
     unsigned high = 0u;
     size_t   i;
 
-    for (i = 0; i < n; ++i) {
-        const unsigned char c = (unsigned char)p[i];
+    i = 0u;
+    if (n < XE_SHORT) { /* most are, and of ASCII */
+        while ((i < n) && ((unsigned char)p[i] >= 0x20u) &&
+               ((unsigned char)p[i] < 0x80u)) {
+            ++i;
+        }
+        if (i == n) {
+            return CF_TRUE;
+        }
+    }
+    /* By blocks, and byte by byte behind each place where a scan stops. */
+    for (; i < n; ++i) {
+        unsigned char c;
 
-        if (c < 0x20u && c != '\t' && c != '\n' && c != '\r') {
+        if (i >= next) {
+            const size_t run = cfi_text_markup(&p[i], n - i, '<');
+
+            gap = (run < XE_SHORT) ? (gap + gap) : XE_SHORT;
+            if (run != 0u) {
+                high = 0x80u; /* bytes past ASCII are not asked for there */
+            }
+            i += run;
+            if (i >= n) {
+                break;
+            }
+            next = i + gap;
+        }
+        c = (unsigned char)p[i];
+        if ((c < 0x20u) && (c != '\t') && (c != '\n') && (c != '\r')) {
+            return CF_FALSE;
+        }
+        if ((c == 0xEFu) && ((n - i) > 2u) && ((unsigned char)p[i + 1u] == 0xBFu) &&
+            ((unsigned char)p[i + 2u] >= 0xBEu)) { /* U+FFFE and U+FFFF */
             return CF_FALSE;
         }
         high |= c;
@@ -68,16 +103,7 @@ static cf_bool xe_chars(const char* p, size_t n) {
     if (high < 0x80u) {
         return CF_TRUE;
     }
-    if (cf_text_utf8_valid(p, n) != n) {
-        return CF_FALSE;
-    }
-    for (i = 0; i + 2u < n; ++i) { /* U+FFFE and U+FFFF */
-        if ((unsigned char)p[i] == 0xEFu && (unsigned char)p[i + 1u] == 0xBFu &&
-            (unsigned char)p[i + 2u] >= 0xBEu) {
-            return CF_FALSE;
-        }
-    }
-    return CF_TRUE;
+    return (cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
 }
 
 /* A name as the reader takes it back, and the length of its prefix where that has to
@@ -88,6 +114,10 @@ static cf_bool xe_name(const char* p, size_t n, size_t* pre) {
     *pre = 0u;
     if (p == NULL) {
         return CF_FALSE;
+    }
+    if (n != 0u && (cf_is_alpha((unsigned char)p[0]) || p[0] == '_') &&
+        cfi_name_bare(p, n)) {
+        return CF_TRUE; /* as nearly all are */
     }
     colon = (const char*)memchr(p, ':', n);
     if (colon != NULL) {
@@ -159,41 +189,68 @@ cf_bool cfi_xml_declares(const char* name, size_t n) {
    where the reader makes a space of a blank that is written as itself. */
 static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
                       cf_bool refs) {
+    /* The scan stops at all that is escaped but a quote and a dollar sign: a text that
+       has one where it counts goes byte by byte, and so do a short text and the bytes
+       behind an escape, for where they stand close the scan's start would cost more. */
     size_t from = 0;
+    size_t next = 0;
+    size_t gap  = XE_SHORT;
     size_t i;
 
+    if ((n < XE_SHORT) || (attr && memchr(p, '"', n) != NULL) ||
+        (refs && memchr(p, '$', n) != NULL)) {
+        next = n;
+    }
     for (i = 0; i < n; ++i) {
         const char* as;
+        size_t      len = 0u;
 
+        if (i >= next) {
+            const size_t run = cfi_text_markup(&p[i], n - i, '>');
+
+            gap = (run < XE_SHORT) ? (gap + gap) : XE_SHORT;
+            i += run;
+            if (i >= n) {
+                break;
+            }
+            next = i + gap;
+        }
         if ((unsigned char)p[i] > (unsigned char)'>') {
             continue;
         }
         switch (p[i]) {
         case '&':
-            as = "&amp;";
+            as  = "&amp;";
+            len = 5u;
             break;
         case '<':
-            as = "&lt;";
+            as  = "&lt;";
+            len = 4u;
             break;
         case '>':
-            as = "&gt;";
+            as  = "&gt;";
+            len = 4u;
             break;
         case '\r':
-            as = "&#13;";
+            as  = "&#13;";
+            len = 5u;
             break;
         case '"':
-            as = attr ? "&quot;" : NULL;
+            as  = attr ? "&quot;" : NULL;
+            len = 6u;
             break;
         case '\n':
-            as = attr ? "&#10;" : NULL;
+            as  = attr ? "&#10;" : NULL;
+            len = 5u;
             break;
         case '\t':
-            as = attr ? "&#9;" : NULL;
+            as  = attr ? "&#9;" : NULL;
+            len = 4u;
             break;
         case '$': /* "${" is written "$${": one '$' more, before it */
             if (refs && i + 1u < n && p[i + 1u] == '{') {
                 cf_sink_write(out, p + from, i - from);
-                cf_sink_putc(out, '$');
+                cfi_sink_putc(out, '$');
                 from = i;
             }
             as = NULL;
@@ -204,7 +261,7 @@ static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
         }
         if (as != NULL) {
             cf_sink_write(out, p + from, i - from);
-            cf_sink_puts(out, as);
+            cfi_sink_put(out, as, len);
             from = i + 1u;
         }
     }
@@ -213,11 +270,11 @@ static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
 
 static void xe_attribute(cf_sink* out, const char* name, size_t n, const char* p,
                          size_t len, cf_bool refs) {
-    cf_sink_putc(out, ' ');
-    cf_sink_write(out, name, n);
-    cf_sink_puts(out, "=\"");
+    cfi_sink_putc(out, ' ');
+    cfi_sink_put(out, name, n);
+    cfi_sink_puts(out, "=\"");
     xe_escape(out, p, len, CF_TRUE, refs);
-    cf_sink_putc(out, '"');
+    cfi_sink_putc(out, '"');
 }
 
 /* The attribute put at the mark, what follows it moved up. A buffer too short
@@ -310,17 +367,18 @@ static void xe_add(xml_enc* e, const char* name, size_t n, const char* p, size_t
 /* A new line at the indentation of an element with `level` above it. */
 static void xe_line(xml_enc* e, unsigned level) {
     if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
-        for (; level > 0u; --level) {
-            cf_sink_puts(e->out, "  ");
-        }
+        cfi_sink_putc(e->out, '\n');
+        cfi_sink_indent(e->out, level);
     }
 }
 
-static void xe_tag(xml_enc* e, const char* open, const char* name, size_t n) {
-    cf_sink_puts(e->out, open);
-    cf_sink_write(e->out, name, n);
-    cf_sink_putc(e->out, '>');
+static void xe_tag(xml_enc* e, cf_bool end, const char* name, size_t n) {
+    cfi_sink_putc(e->out, '<');
+    if (end) {
+        cfi_sink_putc(e->out, '/');
+    }
+    cfi_sink_put(e->out, name, n);
+    cfi_sink_putc(e->out, '>');
 }
 
 /* A frame, with a name of its own where `name` is not NULL. */
@@ -383,7 +441,7 @@ static cf_bool xe_table(void* ctx, const char* name, size_t n) {
     size_t   pre;
 
     if (e->frames == 0u) {
-        cf_sink_puts(e->out, "<config>");
+        cfi_sink_puts(e->out, "<config>");
         xe_push(e, NULL, 0u, 0u);
         e->level = 1u;
         return CF_TRUE;
@@ -407,7 +465,7 @@ static cf_bool xe_table(void* ctx, const char* name, size_t n) {
         e->is[top + 1u] |= XE_ASKS;
     }
     xe_line(e, e->level);
-    xe_tag(e, "<", name, n);
+    xe_tag(e, CF_FALSE, name, n);
     ++e->level;
     return CF_TRUE;
 }
@@ -461,7 +519,7 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     } else {
         len = cf_value_to_text(v, tmp, sizeof tmp);
     }
-    if (!xe_chars(p, len)) {
+    if ((p != tmp) && !xe_chars(p, len)) {
         return CF_FALSE;
     }
 
@@ -506,9 +564,13 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         return CF_FALSE;
     }
     xe_line(e, e->level);
-    xe_tag(e, "<", name, n);
-    xe_escape(e->out, p, len, CF_FALSE, refs);
-    xe_tag(e, "</", name, n);
+    xe_tag(e, CF_FALSE, name, n);
+    if (p == tmp) {
+        cf_sink_write(e->out, p, len); /* a number or a boolean */
+    } else {
+        xe_escape(e->out, p, len, CF_FALSE, refs);
+    }
+    xe_tag(e, CF_TRUE, name, n);
     e->is[top] |= XE_HOLDS;
     xe_count(e, top);
     return CF_TRUE;
@@ -555,11 +617,11 @@ static cf_bool xe_end(void* ctx) {
     } else {
         /* declarations alone, which have no text to give, or an empty document */
     }
-    xe_tag(e, "</", name, n);
+    xe_tag(e, CF_TRUE, name, n);
     if (top != 0u) {
         xe_count(e, top - 1u);
     } else if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
+        cfi_sink_putc(e->out, '\n');
     } else {
         /* every other case needs nothing */
     }

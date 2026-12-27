@@ -539,6 +539,12 @@ wrote gives the same document again; what a shape cannot carry back is refused, 
 changed. A `.sql` file is read by SQLite itself in memory, only to make tables and
 fill them, so no SQL engine is written here and the dialect is SQLite's.
 
+### 2.13.0: documents as a database (accepted by the maintainer, 2026-12-27)
+
+SQL stays the language, over every format that is read: `UPDATE` with the comments kept, many
+files as one table, JSON Lines, `--jobs`, a DuckDB script. The cards are [Q-8](plan/Q-data.md#q-8) to [Q-12](plan/Q-data.md#q-12) in
+[Q-data.md](plan/Q-data.md).
+
 ## Open decisions
 
 None.

@@ -8,6 +8,7 @@
  */
 
 #include "bson_internal.h"
+#include "sink_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_numeric.h"
@@ -22,17 +23,6 @@
 #if CF_WITH_BSON && CF_WITH_EMIT
 
 #define BS_LENGTH_MAX 0x7FFFFFFFu
-
-/* The low n bytes of `v`, little-endian. */
-static void bs_put(cf_sink* out, cf_u64 v, size_t n) {
-    unsigned char b[8];
-    size_t        i;
-
-    for (i = 0; i < n; ++i) {
-        b[i] = (unsigned char)((v >> (8u * (unsigned)i)) & 0xFFu);
-    }
-    cf_sink_write(out, (const char*)b, n);
-}
 
 /* An element's type and its name, in an array its number. CF_FALSE for a name that
    BSON cannot hold: one with a zero byte. */
@@ -52,9 +42,9 @@ static cf_bool bs_head(bs_enc* e, unsigned type, const char* name, size_t n) {
         /* the name as it is */
     }
     ++open->n;
-    cf_sink_putc(e->out, (char)(unsigned char)type);
-    cf_sink_write(e->out, key, len);
-    cf_sink_putc(e->out, '\0');
+    cfi_sink_putc(e->out, (char)(unsigned char)type);
+    cfi_sink_put(e->out, key, len);
+    cfi_sink_putc(e->out, '\0');
     return CF_TRUE;
 }
 
@@ -66,9 +56,13 @@ static cf_bool bs_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
     if (((cf_u64)n + (cf_u64)extra) >= (cf_u64)BS_LENGTH_MAX) {
         return CF_FALSE;
     }
-    bs_put(out, (cf_u64)n + (cf_u64)extra + 1u, 4u);
-    cfi_sink_text_refs(out, p, n, extra);
-    cf_sink_putc(out, '\0');
+    cfi_sink_low(out, (cf_u64)n + (cf_u64)extra + 1u, 4u);
+    if (extra == 0u) {
+        cfi_sink_put(out, p, n);
+    } else {
+        cfi_sink_text_refs(out, p, n, extra);
+    }
+    cfi_sink_putc(out, '\0');
     return CF_TRUE;
 }
 
@@ -85,7 +79,7 @@ static cf_bool bs_enc_open(bs_enc* e, const char* name, size_t n, unsigned type)
     ++e->depth;
     e->open[e->depth].at = (cf_u32)e->out->len;
     e->open[e->depth].n  = 0;
-    bs_put(e->out, 0u, 4u);
+    cfi_sink_low(e->out, 0u, 4u);
     return CF_TRUE;
 }
 
@@ -119,7 +113,7 @@ static cf_bool bs_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
         if (!bs_head(e, 0x08u, name, n)) {
             return CF_FALSE;
         }
-        bs_put(e->out, (v->u.b != CF_FALSE) ? 1u : 0u, 1u);
+        cfi_sink_low(e->out, (v->u.b != CF_FALSE) ? 1u : 0u, 1u);
         return CF_TRUE;
     case CF_TYPE_INT: {
         const cf_bool narrow = ((v->u.i >= (-2147483647 - 1)) && (v->u.i <= 2147483647))
@@ -129,7 +123,7 @@ static cf_bool bs_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
             return CF_FALSE;
         }
         /* Two's complement: (cf_u64)i is i modulo 2^64, its low bytes written. */
-        bs_put(e->out, (cf_u64)v->u.i, narrow ? 4u : 8u);
+        cfi_sink_low(e->out, (cf_u64)v->u.i, narrow ? 4u : 8u);
         return CF_TRUE;
     }
     case CF_TYPE_REAL:
@@ -137,7 +131,7 @@ static cf_bool bs_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
         if (!bs_head(e, 0x01u, name, n)) {
             return CF_FALSE;
         }
-        bs_put(e->out, cf_f64_bits(v->u.r), 8u);
+        cfi_sink_low(e->out, cf_f64_bits(v->u.r), 8u);
         return CF_TRUE;
 #else
         break;
@@ -159,7 +153,7 @@ static cf_bool bs_enc_end(void* ctx) {
     if (e->depth < 0) {
         return CF_FALSE;
     }
-    cf_sink_putc(out, '\0');
+    cfi_sink_putc(out, '\0');
     at = e->open[e->depth].at;
     n  = out->len - at;
     --e->depth;

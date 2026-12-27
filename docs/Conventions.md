@@ -487,8 +487,8 @@ would have changed the value of each of them in every compiled program.
 A card that names a place in a list of values is read against the list as
 it is now: a reason, a code or a type is appended (D-196).
 
-**A size baseline carries its README table.** `docs/sizes.txt` feeds
-the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
+**A size baseline carries its table.** `docs/sizes.txt` feeds
+the profile sizes in `docs/Build.md` (`gate.matrix`). A baseline refreshed
 from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
 turned every full-tier job red on #220. Refresh both in one commit.
 

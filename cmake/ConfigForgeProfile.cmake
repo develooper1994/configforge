@@ -127,7 +127,7 @@ function(cf_profile_parse file prefix)
       PARENT_SCOPE)
 endfunction()
 
-# Options whose individual code savings are measured for the README.
+# Options whose individual code savings are measured for docs/Build.md.
 set(CF_SIZE_PARTS
     CF_WITH_INI
     CF_WITH_JSON
@@ -363,10 +363,10 @@ function(cf_profile_report)
     message(STATUS "profile: no option differs from it")
   endif()
 
-  # Packaged sources may omit the README used for this optional size estimate.
+  # Packaged sources may omit the page (docs/Build.md) used for this optional size estimate.
   set(readme "")
-  if(EXISTS "${_cf_profile_root}/README.md")
-    file(READ "${_cf_profile_root}/README.md" readme)
+  if(EXISTS "${_cf_profile_root}/docs/Build.md")
+    file(READ "${_cf_profile_root}/docs/Build.md" readme)
   endif()
   string(REGEX MATCHALL
                "[|] `CF_WITH_[A-Z_]+` [|] [^|\n]+ [|] [0-9]+\\.[0-9]+ KB [|]"
@@ -374,7 +374,7 @@ function(cf_profile_report)
   if(NOT rows OR NOT readme MATCHES "from ([0-9]+) KB to")
     message(
       STATUS
-        "profile: library code size not estimated (the README's table was not "
+        "profile: library code size not estimated (docs/Build.md's table was not "
         "found)")
     return()
   endif()
@@ -403,7 +403,7 @@ function(cf_profile_report)
   else()
     message(
       STATUS
-        "profile: library code about ${size} KB (README table; parts overlap, "
+        "profile: library code about ${size} KB (the table in docs/Build.md; parts overlap, "
         "so a build with several off is a little larger)")
   endif()
 endfunction()

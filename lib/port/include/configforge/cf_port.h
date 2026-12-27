@@ -183,12 +183,15 @@ typedef int cf_bool;
  * inline
  * ------------------------------------------------------------------ */
 
-#if CF_HAVE_C99
+/* clang says that one in a .c file is not used; in the single file every one is. */
+#if CF_HAVE_C99 && (CF_GNUC != 0)
+#define CF_INLINE static inline __attribute__((unused))
+#elif CF_HAVE_C99
 #define CF_INLINE static inline
 #elif defined(_MSC_VER)
 #define CF_INLINE static __inline
 #elif (CF_GNUC != 0)
-#define CF_INLINE static __inline__
+#define CF_INLINE static __inline__ __attribute__((unused))
 #else
 #define CF_INLINE static
 #endif
@@ -328,6 +331,14 @@ typedef int cf_bool;
 #define CF_ANALYZER_FILLED ((void)0)
 #endif
 
+/* And of GCC's (-fanalyzer, which has the check since 13): -Wanalyzer-out-of-bounds, a
+   read past an object, in a function that reads by a count its caller gives. The
+   analyzer takes the branch of a longer count with an object that is shorter. The
+   pragma stands around the function, with the reason. */
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 13)
+#define CF_ANALYZER_BOUNDS 1
+#endif
+
 /* ------------------------------------------------------------------ *
  * Bits of a word
  *
@@ -344,6 +355,8 @@ typedef int cf_bool;
 #if CF_HAVE_CLZ64 && defined(__BYTE_ORDER__) &&                                        \
     (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
 #define CF_WORD_LITTLE 1
+/* The word's bytes the other way about, by one instruction. */
+#define CF_WORD_SWAP(w) ((cf_u64)__builtin_bswap64(w))
 #else
 #define CF_WORD_LITTLE 0
 #endif

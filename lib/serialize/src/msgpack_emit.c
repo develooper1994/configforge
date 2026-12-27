@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 #include "msgpack_internal.h"
+#include "sink_internal.h"
 
 #include <float.h>
 #include <string.h>
@@ -22,28 +23,16 @@
  * Writing
  * ================================================================== */
 
-/* A first byte and the n bytes of `arg` after it, big-endian. */
-static void mp_put(cf_sink* out, unsigned first, cf_u64 arg, size_t n) {
-    unsigned char b[9];
-    size_t        i;
-
-    b[0] = (unsigned char)first;
-    for (i = 0; i < n; ++i) {
-        b[1 + i] = (unsigned char)((arg >> (8u * (unsigned)(n - 1 - i))) & 0xFFu);
-    }
-    cf_sink_write(out, (const char*)b, n + 1);
-}
-
 /* A string's head in its shortest form; false past 32 bits. */
 static cf_bool mp_put_str_head(cf_sink* out, cf_u64 n) {
     if (n < 32u) {
-        mp_put(out, 0xA0u | (unsigned)n, 0, 0);
+        cfi_sink_putc(out, (char)(unsigned char)(0xA0u | (unsigned)n));
     } else if (n <= 0xFFu) {
-        mp_put(out, 0xD9u, n, 1);
+        cfi_sink_head(out, 0xD9u, n, 1);
     } else if (n <= 0xFFFFu) {
-        mp_put(out, 0xDAu, n, 2);
+        cfi_sink_head(out, 0xDAu, n, 2);
     } else if (n <= 0xFFFFFFFFu) {
-        mp_put(out, 0xDBu, n, 4);
+        cfi_sink_head(out, 0xDBu, n, 4);
     } else {
         return CF_FALSE;
     }
@@ -57,41 +46,33 @@ static cf_bool mp_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
     if (!mp_put_str_head(out, (cf_u64)n + (cf_u64)extra)) {
         return CF_FALSE;
     }
-    cfi_sink_text_refs(out, p, n, extra);
+    if (extra == 0u) {
+        cfi_sink_put(out, p, n);
+    } else {
+        cfi_sink_text_refs(out, p, n, extra);
+    }
     return CF_TRUE;
 }
 
 /* An integer in its shortest form. */
 static void mp_put_int(cf_sink* out, cf_i64 i) {
-    if (i >= 0) {
-        cf_u64 u = (cf_u64)i;
+    /* Two's complement: (cf_u64)i is i modulo 2^64, and what is written is its low n
+       bytes. */
+    const cf_u64 u    = (cf_u64)i;
+    const cf_u64 most = (i < 0) ? ~u : u;
+    const cf_u64 bit  = (i < 0) ? 1u : 0u; /* a sign takes one of the bits */
+    unsigned     head = (i < 0) ? 0xD0u : 0xCCu;
+    unsigned     size = 0u;
 
-        if (u <= 0x7Fu) {
-            mp_put(out, (unsigned)u, 0, 0);
-        } else if (u <= 0xFFu) {
-            mp_put(out, 0xCCu, u, 1);
-        } else if (u <= 0xFFFFu) {
-            mp_put(out, 0xCDu, u, 2);
-        } else if (u <= 0xFFFFFFFFu) {
-            mp_put(out, 0xCEu, u, 4);
-        } else {
-            mp_put(out, 0xCFu, u, 8);
-        }
+    if ((i >= -32) && (i <= 127)) {
+        cfi_sink_putc(out, (char)(unsigned char)(u & 0xFFu));
         return;
     }
-    /* Two's complement: (cf_u64)i is i modulo 2^64, and mp_put writes its
-       low n bytes. */
-    if (i >= -32) {
-        mp_put(out, (unsigned)(i + 256), 0, 0);
-    } else if (i >= -128) {
-        mp_put(out, 0xD0u, (cf_u64)i, 1);
-    } else if (i >= -32768) {
-        mp_put(out, 0xD1u, (cf_u64)i, 2);
-    } else if (i >= -2147483647L - 1) {
-        mp_put(out, 0xD2u, (cf_u64)i, 4);
-    } else {
-        mp_put(out, 0xD3u, (cf_u64)i, 8);
-    }
+    /* Each size is asked about in its turn, with nothing to foresee. */
+    size += (most > (0xFFu >> bit)) ? 1u : 0u;
+    size += (most > (0xFFFFu >> bit)) ? 1u : 0u;
+    size += (most > (0xFFFFFFFFu >> bit)) ? 1u : 0u;
+    cfi_sink_head(out, head + size, u, (size_t)1u << size);
 }
 
 #if CF_WITH_REAL
@@ -111,7 +92,7 @@ static void mp_put_real(cf_sink* out, double d) {
         } else {
             single = ((bits >> 63) != 0) ? 0xFF800000u : 0x7F800000u;
         }
-        mp_put(out, 0xCAu, single, 4);
+        cfi_sink_head(out, 0xCAu, single, 4);
         return;
     }
     /* A double past FLT_MAX is not converted: that is undefined. The
@@ -120,11 +101,11 @@ static void mp_put_real(cf_sink* out, double d) {
         f = (float)d;
         memcpy(&single, &f, sizeof single);
         if (cf_f64_from_f32_bits(single) == d) {
-            mp_put(out, 0xCAu, single, 4);
+            cfi_sink_head(out, 0xCAu, single, 4);
             return;
         }
     }
-    mp_put(out, 0xCBu, bits, 8);
+    cfi_sink_head(out, 0xCBu, bits, 8);
 }
 
 #endif /* CF_WITH_REAL */
@@ -158,7 +139,7 @@ static cf_bool mp_enc_open(mp_enc* e, const char* name, size_t n, unsigned head)
     if (at > 0xFFFFFFFFu && e->out->buf != NULL && at + 4u < e->out->cap) {
         return CF_FALSE; /* a count stored where 32 bits cannot say */
     }
-    mp_put(e->out, head, 0, 4);
+    cfi_sink_head(e->out, head, 0, 4);
     ++e->depth;
     e->open[e->depth].at = (cf_u32)at;
     e->open[e->depth].n  = 0;
@@ -194,10 +175,10 @@ static cf_bool mp_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
                            ((e->head.flags & CF_ENCODE_ESCAPE_REFS) != 0) ? CF_TRUE
                                                                           : CF_FALSE);
     case CF_TYPE_NULL:
-        mp_put(e->out, 0xC0u, 0, 0);
+        cfi_sink_putc(e->out, (char)(unsigned char)(0xC0u));
         break;
     case CF_TYPE_BOOL:
-        mp_put(e->out, v->u.b ? 0xC3u : 0xC2u, 0, 0);
+        cfi_sink_putc(e->out, (char)(unsigned char)(v->u.b ? 0xC3u : 0xC2u));
         break;
     case CF_TYPE_INT:
         mp_put_int(e->out, v->u.i);

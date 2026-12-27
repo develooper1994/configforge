@@ -1,7 +1,7 @@
-configforge msgpack strict
-configforge msgpack loose
-configforge bson strict
-configforge bson loose
+configforge msgpack strict invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
+configforge msgpack loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
+configforge bson strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
+configforge bson loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge ubjson strict
 configforge ubjson loose
 configforge smile strict
@@ -56,6 +56,12 @@ tomlpp toml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=refus
 tomlpp toml loose invalid-utf8=refuse duplicate-key=refuse int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read
 tinycbor cbor strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read
 tinycbor cbor loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=read nesting-100=read lone-surrogate=read nul-in-string=read
+mpack msgpack strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read
+mpack msgpack loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=read nesting-100=read lone-surrogate=read nul-in-string=read
+msgpack-c msgpack strict invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=read nul-in-string=read
+msgpack-c msgpack loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=read nesting-100=refuse lone-surrogate=read nul-in-string=read
+libbson bson strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse
+libbson bson loose invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=read nul-in-string=read
 inih ini strict invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
 inih ini loose invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
 libconfig libconfig strict

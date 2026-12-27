@@ -114,6 +114,19 @@ static size_t utf8_ascii(const char* p, size_t n) {
     size_t i = 0u;
 
 #ifdef VECTOR_BYTES
+    /* From 16 to 64 bytes by four loads that lie over each other, whatever n is: a loop
+       would guess its end wrong once for each short document. */
+    if ((n >= VECTOR_BYTES) && (n <= UTF8_ASCII_STEP)) {
+        const size_t rest = n - VECTOR_BYTES;
+        const size_t a    = (rest < VECTOR_BYTES) ? rest : VECTOR_BYTES;
+        const vector top =
+            vector_or(vector_or(vector_load(p), vector_load(&p[a])),
+                      vector_or(vector_load(&p[rest - a]), vector_load(&p[rest])));
+
+        if (vector_mask(top) == 0u) {
+            return n;
+        }
+    }
     /* The first two words are asked alone: a run between two letters is often short. */
     if ((n >= UTF8_ASCII_STEP) &&
         (((word_load(p) | word_load(&p[WORD_BYTES])) & WORD_TOP) == 0u)) {
