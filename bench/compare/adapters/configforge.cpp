@@ -1,4 +1,4 @@
-// ConfigForge: cf_codec_by_name(<format>) and cf_codec_decode into a
+// ConfigForge: cf_codec_by_name(<format>), once, and cf_codec_decode into a
 // cf_doc_sink whose callbacks touch the value, supplying reserve_text from
 // one buffer kept between documents and, in strict mode, reserve_work from
 // blocks freed between documents.
@@ -106,11 +106,11 @@ void release_work(Ctx& x) {
 
 Ctx g_ctx;
 
-bool run(const char* format, const char* p, size_t n, bool work, Touch& t) {
-    const cf_codec* codec = cf_codec_by_name(format);
-    cf_blob         blob;
-    cf_doc_sink     sink;
-    cf_error        err = CF_ERROR_INIT;
+bool run(const cf_codec* codec, const char* format, const char* p, size_t n, bool work,
+         Touch& t) {
+    cf_blob     blob;
+    cf_doc_sink sink;
+    cf_error    err = CF_ERROR_INIT;
     if (!codec)
         return false;
     cf_blob_mem(&blob, p, n, format);
@@ -135,26 +135,32 @@ bool run(const char* format, const char* p, size_t n, bool work, Touch& t) {
 }
 
 bool parse_json(const char* p, size_t n, bool s, Touch& t) {
-    return run("json", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("json");
+    return run(codec, "json", p, n, s, t);
 }
 bool parse_yaml(const char* p, size_t n, bool s, Touch& t) {
     (void)s; // it cannot read without room to work in
-    return run("yaml", p, n, true, t);
+    static const cf_codec* const codec = cf_codec_by_name("yaml");
+    return run(codec, "yaml", p, n, true, t);
 }
 // TOML checks what it defined twice only when it is given room.
 bool parse_toml(const char* p, size_t n, bool s, Touch& t) {
-    return run("toml", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("toml");
+    return run(codec, "toml", p, n, s, t);
 }
 bool parse_cbor(const char* p, size_t n, bool s, Touch& t) {
-    return run("cbor", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("cbor");
+    return run(codec, "cbor", p, n, s, t);
 }
 bool parse_ini(const char* p, size_t n, bool s, Touch& t) {
-    return run("ini", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("ini");
+    return run(codec, "ini", p, n, s, t);
 }
 // The formats that no other library is measured with (D-149): `records` alone.
 #define CFB_ALONE(format)                                                                \
     bool parse_##format(const char* p, size_t n, bool, Touch& t) {                       \
-        return run(#format, p, n, true, t);                                              \
+        static const cf_codec* const codec = cf_codec_by_name(#format);                  \
+        return run(codec, #format, p, n, true, t);                                       \
     }                                                                                    \
     const Adapter   a_##format = {"configforge", "configforge", #format, CFB_CF_VERSION, \
                                   parse_##format};                                       \
@@ -174,7 +180,8 @@ CFB_ALONE(plist)
 #undef CFB_ALONE
 #if CFB_WITH_XML
 bool parse_xml(const char* p, size_t n, bool s, Touch& t) {
-    return run("xml", p, n, s, t);
+    static const cf_codec* const codec = cf_codec_by_name("xml");
+    return run(codec, "xml", p, n, s, t);
 }
 #endif
 

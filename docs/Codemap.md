@@ -5221,13 +5221,13 @@
 - cf_text_utf8_decode 17-59
 - utf8_ascii_from 67-100
 - utf8_ascii_long 106-110
-- utf8_ascii 113-129
-- utf8_length 133-161
-- utf8_blocks 197-224
-- utf8_wrong 237-249
-- utf8_steps 254-293
-- cf_text_utf8_valid 296-327
-- cf_text_utf8_encode 329-350
+- utf8_ascii 113-142
+- utf8_length 146-174
+- utf8_blocks 210-237
+- utf8_wrong 250-262
+- utf8_steps 267-306
+- cf_text_utf8_valid 309-340
+- cf_text_utf8_encode 342-363
 `lib/text/src/vector_internal.h`
 - typedef vector 38
 - vector_load 40-44

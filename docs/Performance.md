@@ -603,6 +603,40 @@ and values are, SSE2 is half as fast. And the readers no longer call lanes
 its own beside `CF_LANES_BACKENDS`, off by default, never in `misra` or
 `minimal`. With nothing to put behind it, it is not added.
 
+### A compiler taught by a run (PGO)
+
+The library's code is the same; the compiler is told which way its tests go. GCC 13,
+built with `-fprofile-generate`, run once over `records`, `mixed`, `strings-utf8` and
+`many-tiny` of six formats, built again with `-fprofile-use`; measured on twelve
+documents that the run had not seen (1 MiB, GCC, 2026-12-27; work is instructions,
+time the median of five).
+
+| Document | Work | Time |
+| --- | --- | --- |
+| INI `table-wide` | 1.07 | 1.21 times |
+| YAML `table-wide` | 1.06 | 1.19 |
+| JSON `array-huge` | 1.06 | 1.17 |
+| YAML `nest-deep` | 1.04 | 1.09 |
+| JSON `numbers-int` | 1.04 | 1.08 |
+| XML `nest-deep` | 1.05 | 1.07 |
+| TOML `table-wide`, `nest-deep` | 1.05 | 1.06 |
+| XML `table-wide` | 1.07 | 1.04 |
+| CBOR `table-wide` | 1.02 | 1.04 |
+| JSON `nest-deep` | 1.00 | 1.01 |
+| JSON `table-wide` | 0.91 | 0.99 |
+
+A program that builds the library itself can have it by its own documents:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-fprofile-generate
+cmake --build build && <run your program over your own files>
+cmake -S . -B build -DCMAKE_C_FLAGS="-fprofile-use -fprofile-correction"
+cmake --build build
+```
+
+`-flto` alone is not worth it: YAML and INI gained 3 to 14%, JSON `array-huge` lost 17%
+and `numbers-int` 5%.
+
 ## The ways to read
 
 `cf_bench ways` reads one 4 MiB document in each way the reader has (M-17):
@@ -968,7 +1002,7 @@ Each library's sources are compiled by this project's compiler with one set of f
 
 | Library | Version | Commit | Licence | Reads | Settings |
 | ------- | ------- | ------ | ------- | ----- | -------- |
-| ConfigForge | this tree | - | MIT | JSON, YAML, TOML, CBOR, INI, XML, MessagePack, BSON, UBJSON, Smile, Bencode, property list, binary, Ion, Avro, HCL, HOCON, KDL, property list, XML | cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306). |
+| ConfigForge | this tree | - | MIT | JSON, YAML, TOML, CBOR, INI, XML, MessagePack, BSON, UBJSON, Smile, Bencode, property list, binary, Ion, Avro, HCL, HOCON, KDL, property list, XML | cf_codec_by_name(<format>) once, as other readers keep their parser between documents, and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306). |
 | [yyjson](https://github.com/ibireme/yyjson) | 0.13.0 | `6447536015f3` | MIT | JSON | yyjson_read with no flag: it validates structure and UTF-8, and reads a copy of the input. Strict and loose are the same: the library has no option that checks more. |
 | [simdjson](https://github.com/simdjson/simdjson) | v5.5.0 | `a4d43ea36203` | Apache-2.0 OR MIT | JSON | The runtime-dispatched kernel it picks, padded input, one parser reused between documents (its documented fast path). dom::parser, and ondemand::parser, which is lazy: the adapter touches every value, so the work is equal. UTF-8 is always validated; no option checks more. |
 | [RapidJSON](https://github.com/Tencent/rapidjson) | commit of 2026-11-03 | `297637bc0a0f` | MIT | JSON | Document::Parse over the bytes and their length. `rapidjson`: kParseValidateEncodingFlag in strict mode (ConfigForge refuses invalid UTF-8 from A-5 on, D-108), the default flags in loose; `rapidjson-nocheck`: the default flags (kParseDefaultFlags), which do not check the encoding. No SSE define in `shipped` (a generic target); RAPIDJSON_SSE42 in `native`. |
