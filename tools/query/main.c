@@ -858,7 +858,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         } else {
             print_table(&r);
         }
-        if (fflush(stdout) != 0) {
+        /* A write that failed is not asked of the flush, which may have nothing left.
+         */
+        if (fflush(stdout) != 0 || ferror(stdout) != 0) {
             (void)cf_fmt(err, cap, "cannot write the result");
             rc = 2;
         } else {

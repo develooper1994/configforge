@@ -342,4 +342,25 @@ if("xml" IN_LIST written)
   q_refused(xml_one "xml cannot hold a list of 1" "${ROWS} LIMIT 1" ${REG}
             --format xml --name n)
 endif()
+
+# Standard output that takes nothing is said, for each format, by a result longer than
+# the stream's buffer: its write fails at once and leaves the last flush nothing to do.
+if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
+  string(REPEAT "x" 9000 LONG)
+  foreach(format IN LISTS written ITEMS table csv)
+    set(name --name n)
+    if(format MATCHES "^(table|csv|tsv)$")
+      set(name)
+    endif()
+    execute_process(
+      COMMAND "${QUERY}" "SELECT '${LONG}' AS x FROM registrations" ${REG}
+              --format ${format} ${name}
+      OUTPUT_FILE /dev/full
+      ERROR_VARIABLE err
+      RESULT_VARIABLE rc)
+    if(NOT rc EQUAL 2 OR NOT "${err}" MATCHES "cannot write the result")
+      message(FATAL_ERROR "${format} to a full disk: exit ${rc}\n${err}")
+    endif()
+  endforeach()
+endif()
 file(REMOVE "${DB}")
