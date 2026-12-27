@@ -620,7 +620,10 @@ bits, or a number of more digits than a double has, is its digits as text. The
 tables `_configforge` and `_configforge_columns` say what the script made.
 
 The whole script is one transaction, and a table that is there already stops
-it. Nothing is written to a database: the script is a text, to be read and
+it with nothing written. The `sqlite3` program goes on behind an error, so in the
+`sqlite` dialect the script counts its tables, in the temporary table
+`_configforge_made`, and undoes all of it at the end when one was not made; the
+errors after the first come from that. Nothing is written to a database: the script is a text, to be read and
 then run. A NaN, or a text with a NUL byte, is exit 1 with its path. In the
 `sqlite` dialect a number that an older SQLite would read a last place wrong
 (up to 3.45 at the least, some three in 10,000) is written as an exact

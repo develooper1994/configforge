@@ -1,4 +1,6 @@
 BEGIN;
+CREATE TEMP TABLE "_configforge_made" ("n" INTEGER NOT NULL);
+INSERT INTO "_configforge_made" SELECT count(*) FROM main.sqlite_master WHERE type = 'table';
 CREATE TABLE "_configforge" ("version" INTEGER NOT NULL, "name" TEXT NOT NULL, "shape" TEXT NOT NULL, "parent" TEXT, "path" TEXT NOT NULL, "key" TEXT);
 CREATE TABLE "_configforge_columns" ("table" TEXT NOT NULL, "column" TEXT NOT NULL, "path" TEXT NOT NULL, "type" TEXT NOT NULL, "made" INTEGER NOT NULL, "null" TEXT);
 INSERT INTO "_configforge" VALUES
@@ -61,4 +63,6 @@ INSERT INTO "orders.items.parts" VALUES
 INSERT INTO "colours" VALUES
 (1,0,'red'),
 (2,1,'blue');
+INSERT OR ROLLBACK INTO "_configforge_made" SELECT CASE WHEN (SELECT count(*) FROM main.sqlite_master WHERE type = 'table') = "n" + 8 THEN 0 END FROM "_configforge_made";
+DROP TABLE "_configforge_made";
 COMMIT;

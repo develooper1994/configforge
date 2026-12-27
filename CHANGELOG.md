@@ -17,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- A value of a `cf_dom` read from a binary document has its own byte as its place; it had the first value's
 - `configforge query --format` refuses text and column names that are not UTF-8; they were written as they were
 - `configforge query --format` ends with exit 2 where a long result cannot be written, as on a full disk; it could end with 0. `configforge diff` asks the same of its output
 - The YAML writer gives an empty list at the top as `[]`; it wrote nothing, which reads as an empty table

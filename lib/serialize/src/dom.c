@@ -139,7 +139,10 @@ static cf_bool dom_place(cf_dom* d, cf_dom_node* node, const cf_loc* at) {
     if (at->file == NULL) {
         return CF_TRUE;
     }
-    if (at->file != d->file_in) {
+    /* A binary reader, whose places have no line, writes the text of each into the same
+       bytes. */
+    if ((at->file != d->file_in) ||
+        ((at->line == 0u) && (strcmp(at->file, d->file_copy) != 0))) {
         d->file_copy = cf_arena_dup(d->ar, at->file, strlen(at->file));
         if (d->file_copy == NULL) {
             d->nomem = CF_TRUE;
@@ -585,9 +588,10 @@ static const cf_dom_node* dom_record(cf_doc_sink* s, const dom_columns* c,
     return s->end(s->ctx) ? NULL : r;
 }
 
-/* The tree, whose one member is the list, into the writer of `c`. */
-static cf_bool dom_write_rows(const cf_dom* d, cf_doc_sink* s, const cf_codec* c,
-                              cf_error* err) {
+/* The tree, whose one member is the list, into the writer of `c`; `ar` is for as long
+   as this is written. */
+static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, cf_doc_sink* s,
+                           const cf_codec* c, cf_error* err) {
     const cf_dom_node*  rows = d->root->first;
     const cf_dom_node*  bad  = rows;
     const cf_dom_node*  r;
@@ -609,9 +613,9 @@ static cf_bool dom_write_rows(const cf_dom* d, cf_doc_sink* s, const cf_codec* c
         cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
         return CF_FALSE;
     }
-    why   = dom_columns_of(&cols, d->ar, rows, &bad);
+    why   = dom_columns_of(&cols, ar, rows, &bad);
     cells = (why == NULL)
-                ? (const cf_dom_node**)cf_arena_alloc(d->ar, cols.n * sizeof *cells)
+                ? (const cf_dom_node**)cf_arena_alloc(ar, cols.n * sizeof *cells)
                 : NULL;
     if ((why != NULL) && (*why != '\0')) {
         (void)cf_error_set(
@@ -645,6 +649,20 @@ static cf_bool dom_write_rows(const cf_dom* d, cf_doc_sink* s, const cf_codec* c
                             "the '%s' encoder refused the document", c->name);
     }
     return CF_TRUE;
+}
+
+static cf_bool dom_write_rows(const cf_dom* d, cf_doc_sink* s, const cf_codec* c,
+                              cf_error* err) {
+    cf_arena* const ar = cf_arena_new(cf_arena_allocator(d->ar), 0);
+    cf_bool         ok;
+
+    if (ar == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, c->name,
+                            "no room for the columns of the table");
+    }
+    ok = dom_rows_in(d, ar, s, c, err);
+    cf_arena_free(ar);
+    return ok;
 }
 #endif
 

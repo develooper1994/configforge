@@ -198,6 +198,14 @@ void sq_begin(sq_out* o) {
     const cf_bool lite = (o->dialect == SQ_SQLITE) ? CF_TRUE : CF_FALSE;
 
     sq_puts(o, "BEGIN;\n");
+    /* The program sqlite3 goes on behind an error, into a table that was there already,
+       and would commit; so how many tables there are is kept for sq_commit. PostgreSQL
+       refuses the rest of a transaction by itself. */
+    if (lite) {
+        sq_puts(o, "CREATE TEMP TABLE \"_configforge_made\" (\"n\" INTEGER NOT NULL);\n"
+                   "INSERT INTO \"_configforge_made\" SELECT count(*) FROM "
+                   "main.sqlite_master WHERE type = 'table';\n");
+    }
     if (!lite) {
         sq_puts(o, "SET LOCAL standard_conforming_strings = on;\n"
                    "SET LOCAL client_encoding = 'UTF8';\n");
@@ -209,9 +217,28 @@ void sq_begin(sq_out* o) {
                "\"column\" TEXT NOT NULL, \"path\" TEXT NOT NULL, "
                "\"type\" TEXT NOT NULL, \"made\" INTEGER NOT NULL, "
                "\"null\" TEXT);\n");
+    o->tables = 2u;
+}
+
+void sq_table(sq_out* o, const char* name, size_t n) {
+    sq_puts(o, "CREATE TABLE ");
+    sq_name(o, name, n);
+    ++o->tables;
 }
 
 void sq_commit(sq_out* o) {
+    if (o->dialect == SQ_SQLITE) {
+        char num[CF_VALUE_TEXT_MAX + 1];
+
+        (void)cf_fmt(num, sizeof num, "%zu", o->tables);
+        /* A table less than were made: a NULL that is refused, and all is undone. */
+        sq_puts(o, "INSERT OR ROLLBACK INTO \"_configforge_made\" SELECT CASE WHEN "
+                   "(SELECT count(*) FROM main.sqlite_master WHERE type = 'table') = "
+                   "\"n\" + ");
+        sq_puts(o, num);
+        sq_puts(o, " THEN 0 END FROM \"_configforge_made\";\n"
+                   "DROP TABLE \"_configforge_made\";\n");
+    }
     sq_puts(o, "COMMIT;\n");
 }
 
@@ -291,9 +318,11 @@ int sq_table_ok(const char* p, size_t n, sq_dialect dialect, cf_error* err) {
         why = "a table needs a name: give it with --table";
     } else if (memchr(p, '\0', n) != NULL || memchr(p, '\r', n) != NULL) {
         why = "a table's name cannot hold a NUL or a carriage return";
-    } else if ((n == 12u || n == 20u) && sq_starts(p, n, "_configforge") &&
-               (n == 12u || sq_starts(p + 12, n - 12u, "_columns"))) {
-        why = "the tables _configforge and _configforge_columns are the script's own";
+    } else if ((n == 12u || n == 17u || n == 20u) && sq_starts(p, n, "_configforge") &&
+               (n == 12u || (n == 17u && sq_starts(p + 12, n - 12u, "_made")) ||
+                (n == 20u && sq_starts(p + 12, n - 12u, "_columns")))) {
+        why = "the tables _configforge, _configforge_columns and _configforge_made are "
+              "the script's own";
     } else if (dialect == SQ_SQLITE && sq_starts(p, n, "sqlite_")) {
         why = "SQLite keeps the names that begin with sqlite_ for itself";
     } else if (dialect == SQ_POSTGRES && n > 63u) {
@@ -655,8 +684,8 @@ int sq_nodes(sq_out* o, const cv_tree* t, const char* table, cf_error* err) {
         sq_begin(o);
         sq_puts(o, "INSERT INTO \"_configforge\" VALUES\n(1,");
         sq_text(o, table, strlen(table));
-        sq_puts(o, ",'nodes',NULL,'',NULL);\nCREATE TABLE ");
-        sq_name(o, table, strlen(table));
+        sq_puts(o, ",'nodes',NULL,'',NULL);\n");
+        sq_table(o, table, strlen(table));
         sq_puts(o, (o->dialect == SQ_SQLITE)
                        ? " (\"seq\" INTEGER PRIMARY KEY, \"path\" TEXT NOT NULL, "
                          "\"type\" TEXT NOT NULL, \"value\");\n"

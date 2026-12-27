@@ -314,7 +314,15 @@ static cf_bool w_is(const char* a, const char* b) {
    columns. The functions are what a script of `convert` and one of sqlite3's .dump
    write a line's end with. */
 static cf_bool w_allowed(w_guard* g, int action, const char* a, const char* b) {
+    /* The count of its tables that a script of `convert` keeps beside them. */
+    const cf_bool count = w_is(a, "_configforge_made");
+
     switch (action) {
+    case SQLITE_CREATE_TEMP_TABLE:
+        g->makes = CF_TRUE;
+        return count;
+    case SQLITE_DROP_TEMP_TABLE:
+        return count;
     case SQLITE_CREATE_TABLE:
     case SQLITE_CREATE_INDEX:
         g->makes = CF_TRUE;
@@ -326,15 +334,17 @@ static cf_bool w_allowed(w_guard* g, int action, const char* a, const char* b) {
     case SQLITE_SELECT: /* no CREATE TABLE ... AS SELECT, which reads another */
         return g->makes ? CF_FALSE : CF_TRUE;
     case SQLITE_READ:
-        return g->makes || w_is(a, "sqlite_master") || w_is(a, "sqlite_sequence");
+        return g->makes || count || w_is(a, "sqlite_master") ||
+               w_is(a, "sqlite_temp_master") || w_is(a, "sqlite_sequence");
     case SQLITE_UPDATE:
-        return w_is(a, "sqlite_master");
+        return w_is(a, "sqlite_master") || w_is(a, "sqlite_temp_master");
     case SQLITE_DELETE:
-        return w_is(a, "sqlite_sequence");
+        return count || w_is(a, "sqlite_temp_master") || w_is(a, "sqlite_sequence");
     case SQLITE_PRAGMA:
         return w_is(a, "foreign_keys");
     case SQLITE_FUNCTION:
-        return w_is(b, "replace") || w_is(b, "char") || w_is(b, "unistr");
+        return w_is(b, "replace") || w_is(b, "char") || w_is(b, "unistr") ||
+               w_is(b, "count");
     default:
         return CF_FALSE;
     }
@@ -612,6 +622,7 @@ int w_open(w_db* w, w_kind kind, const char* rest, const q_entries* list, char* 
         return w_entries(w, list, &b, err, cap);
     }
     if (kind == W_SCHEMA) {
+        w->exact = CF_TRUE;
 #if defined(CF_WITH_PQ) && CF_WITH_PQ
         return q_pg_whole(w, rest, &b, err, cap);
 #else
