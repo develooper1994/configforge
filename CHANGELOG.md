@@ -25,6 +25,15 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Very small documents of every text format and of CBOR are read faster, 3 to 22% by time: a short UTF-8 text is checked without a loop, and JSON asks less before its first value (P-20)
 - Strings of many escapes are read faster: JSON by 13% with GCC and 6% with Clang, TOML by 5% and 3% (P-20)
 - `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
+- The README is a page to begin with; building, profiles and targets are in `docs/Build.md`
+
+### Added
+
+- `llms.txt` and `docs/AI.md`, for a program that writes code with the library: what to call for what, and recipes that the tests build and run
+
+### Fixed
+
+- `configforge codec get`, `set` and `unset` take a path as `query` prints it (`services[1].port`); `set` made a key called `services[1]`
 
 ## 2.11.0 — 2026-12-27
 

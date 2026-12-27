@@ -12,6 +12,71 @@ environments, before the deployment happens.
 
 ---
 
+## By example
+
+```sh
+$ configforge doctor lint staging.json
+CFD001  error   server.port  app.ini:2:1 always loses to app.ini:9:1, set later
+                             by the same source; editing it has no effect
+CFD010  warning user-file    supplies 2 value(s) and wins none; everything it
+                             sets is shadowed, e.g. staging.ini:3:1
+CFD007  error   api.token    sensitive, and supplied on the command line at
+                             argv[1], which every user of the machine can read
+
+$ configforge doctor diff prod.json staging.json
+CFD002  warning server.host  same value, from 'env' here and 'user-file' there
+CFD014  info    db.password  sensitive value differs (by digest)
+
+$ configforge doctor blame server.port prod.json staging.json   # oldest first
+BLAME   info    server.port  from 'cli' since staging.json: value changed, now
+                             from 'cli' rather than 'env'
+```
+
+```sh
+$ configforge doctor lint prod.json --baseline .configforge-baseline --fail-on warning
+CFD008  warning log.level    no source configured this; the default applies
+
+1 new finding(s): 0 error, 1 warning, 0 info; 1 accepted by the baseline
+
+$ configforge doctor lint prod.json --format sarif > doctor.sarif   # for the pull request
+```
+
+The same rules are a library, `cf_doctor.h`, for a program that lints
+itself in process - a service refusing to start in production with a
+password from the command line, a test asserting there are no findings.
+
+A baseline records what is already there as accepted, one line per
+finding, so only new ones fail. The commonest way a lint tool dies is
+two hundred findings on its first run against a repository that already
+exists: nobody fixes two hundred things, so everybody turns the tool off
+and the fifteen that mattered go with the rest. An entry that no longer
+matches anything is reported — a rule that stopped firing is either a
+fix worth noticing or a rule that quietly broke — but it does not fail
+the build, because failing would make people stop keeping the file
+rather than start pruning it.
+
+Severity is the project's to choose, in a file of the same shape:
+`CFD010 error`, `CFD011 off`, or `CFD008 error production` for one
+profile. That last form is what profiles are here - a label on the
+report that a rule's severity can follow, not a concept in the library.
+
+Reports do not have to come from this library. `configforge doctor import-git` turns
+`git config --list --show-origin --show-scope` into one, and every
+command above runs on it unchanged - a scope that wins nothing is
+CFD010 there too. `configforge doctor import-spring` does the same for Spring Boot's
+`/actuator/env`, `configforge doctor import-dotnet` for .NET's `GetDebugView()`,
+and `configforge doctor import-systemd` for `systemd-analyze cat-config`; none
+re-implements its ecosystem's precedence, and each writes down only
+what the ecosystem itself published.
+
+Doctor reads provenance reports and never resolves configuration itself,
+which is what keeps it from becoming a second implementation of every
+ecosystem's precedence rules. Reports can be value-blind: presence,
+origin, length and a digest, which is everything an audit needs and
+nothing a leak would want.
+
+---
+
 ## 1. Purpose
 
 Three questions motivate the tool. None of them can be answered by looking at a

@@ -36,7 +36,7 @@ three kinds, and the kind says who keeps it from going stale:
 
 <!-- limits:2:begin -->
 
-These are the options of "Limits and the stack budget" in the [README](../README.md#limits-and-the-stack-budget) (D-37). Each is a fixed buffer, so each is stack. The default, the range and the check are read from `cmake/ConfigForgeOptions.cmake`, `lib/port/include/configforge/cf_build_options.h` and `lib/port/include/configforge/cf_port.h`, and the build fails if the three disagree.
+These are the options of "Limits and the stack budget" in the [Building](Build.md#limits-and-the-stack-budget) (D-37). Each is a fixed buffer, so each is stack. The default, the range and the check are read from `cmake/ConfigForgeOptions.cmake`, `lib/port/include/configforge/cf_build_options.h` and `lib/port/include/configforge/cf_port.h`, and the build fails if the three disagree.
 
 | Option | Default | Range | What it bounds |
 | ------ | ------: | ----- | -------------- |

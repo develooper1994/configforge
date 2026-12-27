@@ -1,0 +1,29 @@
+# ConfigForge
+
+> A C89 library that merges configuration from files, environment, command line and defaults, and says why each value is what it is. It has its own readers and writers for JSON, TOML, YAML, INI, XML, CSV, CBOR, MessagePack and more, a command-line program (`configforge`), and bindings for C++, Rust, Python, Go and .NET. zlib licence, no mandatory dependency.
+
+Start with docs/AI.md. Do not read docs/API.md or docs/Guide.md whole: they are long; search them for the name you need. Links follow the main branch, which can be ahead of the latest release.
+
+## Docs
+
+- [For AI assistants](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/AI.md): which call does what, short tested recipes, ownership, errors, common mistakes, build lines
+- [README](https://raw.githubusercontent.com/develooper1994/configforge/main/README.md): what it is, one program with its output, the formats, the command line
+- [Guide](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Guide.md): every feature by situation; its first table maps the example programs to sections
+- [API](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/API.md): every public function with its header comment (generated; search, do not read whole)
+- [Tools](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Tools.md): the `configforge` commands: convert, diff, patch, redact, codec, gen, query
+- [Formats](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Formats.md): which standard each format follows and what it refuses
+- [Building](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Build.md): options, profiles, limits, packaging, amalgamation
+
+## Examples
+
+- [Recipes](https://github.com/develooper1994/configforge/tree/main/examples/ai): the complete programs behind docs/AI.md
+- [C, C++ and binding examples](https://github.com/develooper1994/configforge/tree/main/examples): built and run by the test suite
+
+## Optional
+
+- [Design](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Design.md): the full specification (long)
+- [Architecture](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Architecture.md): layers and how to add a format or a source
+- [Decisions](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Decisions.md): each decision, numbered D-n
+- [Doctor](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Doctor.md): checks over provenance reports
+- [Performance](https://raw.githubusercontent.com/develooper1994/configforge/main/docs/Performance.md): measurements
+- [Changelog](https://raw.githubusercontent.com/develooper1994/configforge/main/CHANGELOG.md): what each version changed

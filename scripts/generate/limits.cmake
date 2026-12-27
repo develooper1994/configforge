@@ -247,7 +247,7 @@ function(cf_limits_section2 out)
     CONCAT
       text
       "These are the options of \"Limits and the stack budget\" in the "
-      "[README](../README.md#limits-and-the-stack-budget) (D-37). Each is a "
+      "[Building](Build.md#limits-and-the-stack-budget) (D-37). Each is a "
       "fixed buffer, so each is stack. The default, the range "
       "and the check are "
       "read from `${options}`, `${buildh}` and `${porth}`, and the build fails "

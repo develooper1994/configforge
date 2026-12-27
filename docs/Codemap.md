@@ -5467,15 +5467,16 @@
 - enum ed_op 22-34
 - ed_parse 44-83
 - ed_find 88-119
-- ed_get 121-144
-- ed_type 149-164
-- ed_value 167-189
-- ed_change 192-241
-- ed_run 243-284
-- codec_get 286-288
-- codec_set 290-292
-- codec_unset 294-296
-- codec_uncomment 298-300
+- ed_key 124-168
+- ed_get 170-193
+- ed_type 198-213
+- ed_value 216-238
+- ed_change 241-290
+- ed_run 292-347
+- codec_get 349-351
+- codec_set 353-355
+- codec_unset 357-359
+- codec_uncomment 361-363
 `tools/codec/edit_out.c`
 - eo_format 13-53
 - eo_may 55-61
@@ -6945,26 +6946,27 @@
 `tools/stdout_done.h`
 - tool_stdout_done 12-18
 `docs/Architecture.md`
-- The one decision everything else follows from 12-24
-- Layers 25-86
-- Data flow 87-115
-- Construction is two-phase 116-128
-- Source kinds 129-145
-- Extension points, with recipes 146-338
-- Adding a format 148-185
-- Adding a platform capability 186-214
-- Features by platform 215-235
-- Writing a configuration out 236-262
-- Adding a flat source 263-279
-- Adding a definition attribute 280-287
-- Adding an error code, a value type, or an outcome 288-295
-- Options with defaults 296-330
-- Adding a Doctor rule 331-338
-- Where things live 339-368
-- The gates 369-396
-- Run time 397-423
-- Compile time 424-448
-- What is deliberately not here 449-466
+- The design in brief 12-25
+- The one decision everything else follows from 26-38
+- Layers 39-100
+- Data flow 101-129
+- Construction is two-phase 130-142
+- Source kinds 143-159
+- Extension points, with recipes 160-352
+- Adding a format 162-199
+- Adding a platform capability 200-228
+- Features by platform 229-249
+- Writing a configuration out 250-276
+- Adding a flat source 277-293
+- Adding a definition attribute 294-301
+- Adding an error code, a value type, or an outcome 302-309
+- Options with defaults 310-344
+- Adding a Doctor rule 345-352
+- Where things live 353-382
+- The gates 383-410
+- Run time 411-437
+- Compile time 438-462
+- What is deliberately not here 463-480
 `scripts/verify.cmake`
 - sizes 498-510
 - profiles 511-549

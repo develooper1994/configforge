@@ -4,6 +4,30 @@ What the library costs, measured, with the machine and the compiler
 beside every number. A change that is meant to make something faster is
 judged against the numbers here, and adds its own.
 
+## Lead lines
+
+ConfigForge against the best other library of each format, on the `mixed`
+document at 16 MiB: written by `scripts/bench/lead.py` from `bench/lead.json`.
+
+<!-- bench:lead:begin -->
+- **JSON memory:** 148.9x simdjson-ondemand
+- **TOML parse:** 4.3x tomlpp
+- **TOML memory:** 3.4x tomlpp
+- **INI parse:** 3.2x inih
+- **YAML memory:** 1.6x libyaml
+- **YAML parse:** 1.4x libyaml
+- **CBOR parse:** 1.3x tinycbor
+- INI memory: behind inih by 2.1x
+- XML parse: behind expat by 2.1x
+- CBOR memory: behind tinycbor by 2.1x
+- XML memory: behind expat by 2.4x
+- JSON parse: behind simdjson-ondemand by 5.5x
+
+The measurements behind these lines, with the machine and compiler, are below.
+<!-- bench:lead:end -->
+
+## The benchmark
+
 The benchmark is `bench/bench.c`. It is not a test and not a gate and
 is not built by default:
 

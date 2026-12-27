@@ -24,6 +24,8 @@ endfunction()
 # One directory a language, so a reader looking for the C++ wrapper in
 # use does not have to pick it out from among the C programs.
 add_subdirectory(c)
+add_subdirectory(readme)
+add_subdirectory(ai)
 if(CF_WITH_CXX)
   add_subdirectory(cpp)
 endif()

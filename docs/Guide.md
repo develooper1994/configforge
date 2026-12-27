@@ -64,6 +64,8 @@ lines.
 | `migration.c`, `migration.cpp` | a key renamed in version 2, and the files written for version 1 still working | 3 |
 | `fields.c`, `settings.cpp`, `settings.rs` | the program's own struct, filled in one call | 2, 13 |
 | `embedded.c` | a fixed buffer and an image, no heap, still explaining itself | 12 |
+| `readme/why.c` | the [README](../README.md#ask-why)'s program: a file, a contract, `--cf.explain` | 5 |
+| `ai/*.c`, `ai/*.cpp`, `ai/*.py` | the recipes of [For AI assistants](AI.md) | - |
 
 ## 1. Getting it into a build
 
@@ -118,8 +120,8 @@ with the rest of your program.
 
 The library is C89 and needs nothing but the C library. It is built and
 tested with GCC, Clang and MSVC, against glibc and musl, and compiles
-with the Tiny C Compiler and the Portable C Compiler. The build options are in the README's
-"Leaving parts out" and "Limits and the stack budget" sections.
+with the Tiny C Compiler and the Portable C Compiler. The build options are in [Building](Build.md#leaving-parts-out), with the
+[limits and the stack budget](Build.md#limits-and-the-stack-budget).
 
 ## 2. The first program
 
@@ -660,7 +662,7 @@ system's file from the places its platform keeps them (D-124) adds them on
 the builder; it writes no XDG, `%APPDATA%` or `~/Library` code:
 
 ```c
-cf_builder* b = cf_app_builder("myapp", argc, argv, &err);
+cf_builder* b = cf_app_builder("myapp", argc, argv);
 cf_builder_app_files(b, "myapp", "toml");     /* config.toml, conf.d/ */
 cf_config* c = cf_builder_create(b, &err);
 ```
@@ -3119,6 +3121,78 @@ old - and the file a program opens is a link that is never written.
 links, and the watcher's directory sees the rename (`test_live`). In C++
 it is `cf::Live`, whose build under C++11 can be a lambda returning a
 `cf::Builder`.
+
+### The rest of a setting's life
+
+Reading a value is the first half. `examples/c/settings.c` is the second:
+change one, save it, and notice the file moving underneath you.
+
+```
+$ settings
+0.0.0.0:8080  log=info tls=off
+
+$ settings --set=server.port=9000
+saved settings.json
+0.0.0.0:9000  log=info tls=off
+
+$ cat settings.json
+{
+  "server": {
+    "port": 9000
+  }
+}
+```
+
+The file holds what somebody configured and nothing else, so a later
+release can still move a default the user never touched.
+
+```
+$ settings --explain=server.port
+server.port = 9000  (int)
+  settings    9000                  selected   settings.json:3:13
+  default     8080                  shadowed
+  cli         not present
+  env         not present
+
+$ settings --set=server.port=99999
+settings: server.port: 99999 is outside 1..65535
+```
+
+Changing a setting derives a new configuration rather than altering the
+old one, and the contract travels with it — so a value the original
+would have refused is refused before anything is written. The old
+snapshot stays valid, which is what lets another thread go on reading
+it without a lock.
+
+```
+$ settings --watch
+watching 1 file(s)
+  settings.json
+changed: no
+after an edit, changed: yes
+reloaded, changed: no
+```
+
+Change notification is a question you ask, never a callback: a library
+that owns a thread and calls you back has made a threading decision that
+belongs to you. Every line above is produced by the test suite, so none
+of it can drift from the code.
+
+A program that already has an event loop can wait instead of polling:
+
+```c
+cf_watcher* w = cf_watcher_open(cfg, NULL, &err);
+/* add cf_watcher_fd(w) - or cf_watcher_handle(w) on Windows - to the loop */
+
+cf_watcher_drain(w);            /* when it is ready */
+if (cf_changed(cfg)) { /* rebuild, swap, reopen the watcher */ }
+```
+
+It watches each file's directory, because editors save by renaming a
+new file over the old one, so a wake-up means "ask now" and `cf_changed`
+stays the answer. inotify on Linux, kqueue on macOS and the BSDs, one
+event HANDLE on Windows; anywhere else opening it says so, and polling
+works as before.
 
 ## 11. The editor, the report and Doctor
 

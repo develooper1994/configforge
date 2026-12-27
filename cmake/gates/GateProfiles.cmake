@@ -123,7 +123,7 @@ foreach(file IN LISTS actual)
   violation("${file}" "unexpected file in cmake/profiles")
 endforeach()
 
-file(READ "${SRC}/README.md" readme)
+file(READ "${SRC}/docs/Build.md" readme)
 string(REGEX MATCHALL
              "[|] `CF_WITH_[A-Z_]+` [|] [^|\n]+ [|] [0-9]+\\.[0-9]+ KB [|]"
              rows "${readme}")
@@ -131,11 +131,11 @@ list(LENGTH rows count)
 if(NOT EXISTS "${SRC}/docs/sizes.txt")
   foreach(part IN LISTS CF_SIZE_PARTS)
     if(NOT readme MATCHES "[|] `${part}` [|] [^|\n]+ [|] - [|]")
-      violation("README" "size table needs an unmeasured row for ${part}")
+      violation("docs/Build.md" "size table needs an unmeasured row for ${part}")
     endif()
   endforeach()
 elseif(count LESS 8 OR NOT readme MATCHES "from [0-9]+ KB to")
-  violation("README" "library size table needs eight rows and a starting size")
+  violation("docs/Build.md" "library size table needs eight rows and a starting size")
 endif()
 
 if(failed)

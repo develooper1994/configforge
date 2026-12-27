@@ -9,6 +9,20 @@ For a quick ownership, CMake target and test index, see the
 Read `docs/Conventions.md` next: this document is the structure, that one
 is the house style.
 
+## The design in brief
+
+* **C89 baseline**, opportunistic upgrades where the toolchain offers them
+* **Flat sorted key space**, five value types; structure is a key naming convention
+* **Provenance retained per key** — `get()` is the winner of the chain, not a separate path
+* **One error site** — construction is fallible, reads are not
+* **The declaration decides the type** — inference runs only where no contract exists
+* **Serialization layer** shared by configuration files, provenance reports and replay
+* **Binary snapshot image** that loads without parsing or allocating, optionally
+  carrying the provenance chain so a device with no filesystem can still explain itself
+* **Report Replay** — a captured production report loads as a source, reproducing
+  exactly the configuration a process was running
+* **Zero mandatory dependencies** in the default build
+
 ## The one decision everything else follows from
 
 **The provenance chain is the core data structure, and `get()` is the
@@ -384,7 +398,7 @@ exists because something in the design is otherwise only a sentence.
 | `gate.formats` | every format string against what `cf_fmt` supports |
 | `gate.apiref` | `docs/API.md` regenerated from the header comments, and equal to the committed one |
 | `gate.limits` | `docs/Limits.md`'s generated blocks regenerated from the build options and the sources, and equal to the page; the decisions, tests and links it names exist |
-| `gate.matrix` | regenerates the README feature tables and checks each target's evidence |
+| `gate.matrix` | regenerates the feature tables of [Building](Build.md) and checks each target's evidence |
 | `gate.abi` | `cmake/configforge.symbols` lists every promised `CF_API` function and `cmake/configforge.internal.symbols` every one declared under `CF_INTERNAL_API`, and nothing else; each is defined in the built library, and a shared library exports no other |
 | `gate.format.c`, `gate.format.cmake`, `gate.cmake.lint` | one style, checked not agreed |
 | conformance | `-std=c89 -pedantic -Werror` plus the D-32 warning set |
