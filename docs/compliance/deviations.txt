@@ -21,7 +21,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 5.9 | lib/port/include/configforge/cf_port.h | 8 | deviation | D-151: the ASCII class helpers (cf_is_digit and its kin) are CF_INLINE in the header so every unit that includes it has its own copy, the C89 way to inline them. Making them external changes the ABI
 5.9 | lib/serialize/src/digits_internal.h | 5 | deviation | D-151: the helpers are CF_INLINE in a private header so every reader that includes it has its own copy, the C89 way to inline them, as window_internal.h does
 5.9 | lib/serialize/src/doc_sink_internal.h | 2 | deviation | D-151: the two checks for the sink's optional storage are CF_INLINE in a private header so every reader that includes it has its own copy, the C89 way to inline them, as cf_port.h's helpers are
-5.9 | lib/serialize/src/escapes_internal.h | 4 | deviation | D-151: the helpers are CF_INLINE in a private header so every reader that includes it has its own copy, the C89 way to inline them, as window_internal.h does
+5.9 | lib/serialize/src/escapes_internal.h | 7 | deviation | D-151: the helpers are CF_INLINE, and the table of digits static, in a private header so every reader that includes it has its own copy, the C89 way to inline them, as window_internal.h does
 5.9 | lib/serialize/src/window_internal.h | 13 | deviation | D-151: the two checks for the sink's optional storage are CF_INLINE in a private header so every reader that includes it has its own copy, the C89 way to inline them, as cf_port.h's helpers are
 5.9 | lib/text/src/word_internal.h | 2 | deviation | D-151: a word's load and the test for its bytes that are not zero are CF_INLINE in a private header so every scan that includes it has its own copy, the C89 way to inline them, as cf_port.h's helpers are
 7.1 | lib/platform/src/posix/file.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -67,6 +67,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 8.9 | lib/platform/src/errno_text.c | 1 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
 8.9 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.9 | lib/serialize/src/detect.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+8.9 | lib/serialize/src/escapes_internal.h | 1 | deviation | the table of what a hexadecimal digit stands for is at the head of the file beside the function that asks it, where a reader looks for it
 8.9 | lib/serialize/src/hcl.c | 3 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
 8.9 | lib/serialize/src/hocon.c | 2 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
 8.9 | lib/serialize/src/ion.c | 1 | deviation | a table of constants or a message used in one place stands at the head of the file beside the grammar it says, where a reader looks for it
@@ -129,6 +130,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/serialize/src/cbor.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/detect.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/dom.c | 1 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
+10.4 | lib/serialize/src/escapes_internal.h | 1 | deviation | escapes_letter gives a character or NUL and is compared with NUL as '\0': both are char, and no value changes
 10.4 | lib/serialize/src/ini.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/json.c | 25 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/serialize/src/plist_xml.c | 1 | deviation | a character of the document is compared with an escaped character constant of ASCII, and both are of the character type
@@ -170,6 +172,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.8 | lib/serialize/src/codec.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/serialize/src/csv.c | 4 | deviation | the operand is the distance of two places in one buffer, the later less the earlier: it is not negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/digits_internal.h | 5 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
+10.8 | lib/serialize/src/escapes_internal.h | 9 | deviation | the operand is a code point below 0x110000 shifted and masked to the six, five, four or three bits that a byte of UTF-8 carries, under its lead: at most 0xF4, so it fits the byte it is cast to
 10.8 | lib/serialize/src/hcl.c | 11 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/hocon.c | 5 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/ini.c | 8 | deviation | the operand is the distance of two places in one buffer, the later less the earlier: it is not negative, and an unsigned size is what the next call takes
@@ -360,7 +363,6 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.4 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/serialize/src/cbor.c | 3 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/csv.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
-15.4 | lib/serialize/src/escapes_internal.h | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/hcl.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/json.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/kdl.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
@@ -441,7 +443,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/detect.c | 26 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/digits_internal.h | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/dom.c | 43 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/escapes_internal.h | 6 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/escapes_internal.h | 9 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/flatbuffers.c | 91 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/hcl.c | 58 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/hocon.c | 58 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -569,7 +571,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 18.4 | lib/serialize/src/codec.c | 5 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/csv.c | 19 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/digits_internal.h | 5 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
-18.4 | lib/serialize/src/escapes_internal.h | 2 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/serialize/src/escapes_internal.h | 4 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/hcl.c | 8 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/hocon.c | 4 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/ini.c | 27 | deviation | a reader holds its place in a buffer and the end of it, and a name its offset and length in one: what is added or subtracted stays inside, compared before use and fuzzed under AddressSanitizer

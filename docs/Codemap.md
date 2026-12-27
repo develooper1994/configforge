@@ -3582,9 +3582,11 @@
 - dom_write_rows 589-648
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
-- escapes_hex4 32-46
-- escapes_unicode 50-75
-- escapes_run 82-116
+- escapes_digit 38-42
+- escapes_hex4 45-53
+- escapes_write 57-78
+- escapes_unicode 82-107
+- escapes_run 114-165
 `lib/serialize/src/flatbuffers.c`
 - struct fb_bytes 33-36
 - struct fb_str 38-41
