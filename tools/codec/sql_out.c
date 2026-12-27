@@ -389,10 +389,8 @@ static const char* sq_type(const cv_node* n) {
         return "bool";
     case CF_TYPE_INT:
         return "int";
-#if CF_WITH_REAL
     case CF_TYPE_REAL:
         return "real";
-#endif
     case CF_TYPE_TEXT:
         return "string";
     case CF_TYPE_NULL:

@@ -5612,16 +5612,16 @@
 - sq_next 349-370
 - sq_is_nan 373-375
 - sq_is_nan 377-380
-- sq_type 383-402
-- sq_probe 406-417
-- sq_near_middle 422-464
-- sq_exact 468-498
-- sq_real 503-523
-- sq_node_value 528-553
-- sq_check 556-581
-- sq_depth 583-600
-- sq_kept 602-626
-- sq_nodes 628-679
+- sq_type 383-400
+- sq_probe 404-415
+- sq_near_middle 420-462
+- sq_exact 466-496
+- sq_real 501-521
+- sq_node_value 526-551
+- sq_check 554-579
+- sq_depth 581-598
+- sq_kept 600-624
+- sq_nodes 626-677
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-29
 - struct sq_records 74-80
