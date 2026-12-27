@@ -71,6 +71,44 @@ CF_INLINE char* js_place(const js_enc* e, size_t n) {
     return &out->buf[out->len];
 }
 
+#if CF_WORD_LITTLE
+/* A name of one to eight bytes that needs no escape, as most are: it and its quotes in
+   one step, and how long they are; 0 where a byte needs one. */
+static CF_NOINLINE size_t js_short_name(char* to, const char* p, size_t n) {
+    const cf_u64 ones = CF_U64_MAX / (cf_u64)0xFFu;
+    const cf_u64 low7 = ones * 0x7Fu;
+    cf_u64       w;
+    cf_u64       full;
+    cf_u64       plain;
+
+    if (n >= 4u) {
+        cf_u32 first;
+        cf_u32 last;
+
+        (void)memcpy(&first, p, sizeof first);
+        (void)memcpy(&last, &p[n - 4u], sizeof last);
+        w = (cf_u64)first | ((cf_u64)last << (8u * (n - 4u)));
+    } else {
+        w = (cf_u64)(unsigned char)p[0] |
+            ((cf_u64)(unsigned char)p[n >> 1] << (8u * (n >> 1))) |
+            ((cf_u64)(unsigned char)p[n - 1u] << (8u * (n - 1u)));
+    }
+    /* 'a' where the text has ended. */
+    full  = w | ((n < 8u) ? ((ones * 0x61u) << (8u * n)) : (cf_u64)0);
+    plain = (((full & low7) + (ones * 0x60u)) | full) &
+            ((((full ^ (ones * 0x22u)) & low7) + low7) | full) &
+            ((((full ^ (ones * 0x5Cu)) & low7) + low7) | full) &
+            ((((full ^ (ones * 0x7Fu)) & low7) + low7) | full);
+    if ((plain & (ones * 0x80u)) != (ones * 0x80u)) {
+        return 0u;
+    }
+    to[0] = '"';
+    (void)memcpy(&to[1], &w, sizeof w);
+    to[n + 1u] = '"';
+    return n + 2u;
+}
+#endif
+
 /* The comma and the name at `to`, from js_place, and how long they are. The sink's
    length moves once a member and not once a mark: each move waits for the last. */
 CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
@@ -79,7 +117,13 @@ CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
     to[0]                   = ',';
     e->need_comma[e->depth] = 1;
     if (name != NULL) {
+#if CF_WORD_LITTLE
+        const size_t few = ((n - 1u) < 8u) ? js_short_name(&to[at], name, n) : 0u;
+
+        at += (few != 0u) ? few : cfi_json_string_at(&to[at], name, n);
+#else
         at += cfi_json_string_at(&to[at], name, n);
+#endif
         to[at] = ':';
         ++at;
     }

@@ -9,7 +9,6 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
-#include "number_internal.h"
 #include "toml_internal.h"
 #include "sink_internal.h"
 

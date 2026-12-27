@@ -309,7 +309,7 @@ static cf_bool sr_value(sr_ctx* c, sr_member* m, const cv_node* n) {
     case CF_TYPE_REAL:
         type = SR_REAL;
 #if CF_WITH_REAL
-        if (!(n->value.u.r <= 0.0) && !(n->value.u.r >= 0.0)) {
+        if (sq_nan(n->value.u.r)) {
             return sr_refuse(c, n, "a NaN, which SQL cannot hold", "");
         }
         if (c->dialect == SQ_SQLITE && n->value.u.r == 0.0 &&

@@ -1034,9 +1034,59 @@ static void test_yaml_long(void) {
     check(bad == 0, "what a short text escapes a long one does, wherever it stands");
 }
 
+/* A name and a text of the same bytes, which other code writes: the one as the other,
+   for each byte at each place of what one step takes and one past it. */
+static void test_json_names(void) {
+    const cf_codec* const json = cf_codec_by_name("json");
+    unsigned              bad  = 0;
+    unsigned              b;
+    size_t                n;
+    size_t                at;
+
+    if (json == NULL || json->encoder == NULL) {
+        return;
+    }
+    for (n = 0; n <= 10u; ++n) {
+        for (at = 0; at < n || at == 0u; ++at) {
+            for (b = 0; b < 256u; ++b) {
+                static char   out[512];
+                static double state[CF_ENCODER_STATE_MAX / sizeof(double)];
+                void* const   at_state = state;
+                char          name[16];
+                cf_doc_sink   to;
+                cf_sink       sink;
+                cf_value      v;
+                size_t        half;
+
+                memset(name, 'n', sizeof name);
+                name[at] = (char)(unsigned char)b;
+                cf_value_text(&v, name, n);
+                memset(&to, 0, sizeof to);
+                cf_sink_init(&sink, out, sizeof out);
+                if (!json->encoder(&sink, state, &to)) {
+                    ++bad;
+                    continue;
+                }
+                ((cf_encoder_head*)at_state)->flags = CF_ENCODE_COMPACT;
+                bad += to.begin_table(to.ctx, NULL, 0) ? 0u : 1u;
+                bad += to.scalar(to.ctx, name, n, &v, CF_FALSE, NULL) ? 0u : 1u;
+                bad += to.end(to.ctx) ? 0u : 1u;
+                /* {"name":"name"} */
+                half = (sink.len - 3u) / 2u;
+                bad += ((sink.len & 1u) == 1u && out[1u + half] == ':' &&
+                        memcmp(&out[1], &out[2u + half], half) == 0)
+                           ? 0u
+                           : 1u;
+            }
+        }
+    }
+    check(bad == 0, "a name is written as a text of its bytes is");
+}
+
 int main(void) {
     test_yaml_breaks();
     test_yaml_long();
+    test_json_names();
     test_files();
     test_decoder();
     test_writers();

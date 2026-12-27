@@ -15,7 +15,6 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
-#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
 
