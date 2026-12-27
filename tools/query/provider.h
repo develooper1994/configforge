@@ -44,7 +44,8 @@ typedef enum q_takes {
     Q_T_TEXT,
     Q_T_BOOL,
     Q_T_BLOB, /* which no literal is */
-    Q_T_NONE  /* a type that is not read */
+    Q_T_NONE, /* a type that is not read */
+    Q_T_MADE  /* the database's own to compute */
 } q_takes;
 
 typedef struct q_column {
@@ -99,7 +100,9 @@ typedef struct q_changes {
     size_t         cols;
     const q_datum* key; /* a row's key after another's, or its number */
     size_t         rows;
-    size_t         at; /* the row that was not changed, after an error */
+    size_t         at;   /* the row that was not changed, after an error */
+    size_t         more; /* rows that triggers and foreign keys changed with them, where
+                            the database counts them */
 } q_changes;
 
 /* Each returns 0, or 2 with the reason in `err`. `close` takes what `open`

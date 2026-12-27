@@ -118,6 +118,13 @@ if(TOML)
        "# top\n[[s]]\nn = 'a' # one\np = 1\n\n[[s]]\nn = 'b'\np = 17 # hex\n"
        "UPDATE s SET p = 17 WHERE n = 'b'")
   up(2 "" "a.toml" "UPDATE s SET p = NULL" --source "s=a.toml#s" --write)
+  # A date is no string, and a string does not take its place.
+  file(WRITE "${WORK}/date.toml" "[[s]]\nd = 1979-05-27T07:32:00Z\nn = '1979-05-27'\n")
+  up(2 "" "'s\\[0\\].d' is no string in the file" "UPDATE s SET d = 'soon'" --source
+     "s=date.toml#s" --write)
+  both(date.toml "s=date.toml#s" "s[0].n: \"1979-05-27\" -> \"1980-01-01\"\n"
+       "[[s]]\nd = 1979-05-27T07:32:00Z\nn = '1980-01-01'\n"
+       "UPDATE s SET n = '1980-01-01'")
 endif()
 if(JSON)
   file(WRITE "${WORK}/a.json" "{ \"s\": { \"x\": {\"v\":1}, \"y\": {\"v\": 2} } }\n")
@@ -166,6 +173,15 @@ if(INI)
   both(b.ini "s=b.ini#s" "s.b.on: false -> true\ns.b.n: \"web\" -> \"7 z\"\n"
        "[s.a]\non = true\nn = db\n[s.b]\non = true\nn = \"7 z\"\n"
        "UPDATE s SET \"on\" = TRUE, n = '7 z' WHERE n = 'web'")
+  # A text that the file could only give back as something else.
+  file(WRITE "${WORK}/t.ini" "[s.a]\nn = alpha\n[s.b]\nn = beta\n")
+  foreach(text 5 true 1.5)
+    up(2 "" "'s.a.n' would read back as" "UPDATE s SET n = '${text}' WHERE n = 'alpha'"
+       --source "s=t.ini#s" --write)
+  endforeach()
+  up(2 "" "'s.a.n' would read back as int" "UPDATE s SET value = '5' WHERE path = 's.a.n'"
+     --source "s=t.ini")
+  is(t.ini "[s.a]\nn = alpha\n[s.b]\nn = beta\n")
   up(2 "" "ini has no null" "UPDATE s SET value = NULL WHERE path = 'web.port'"
      --source "s=a.ini")
 endif()

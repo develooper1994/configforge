@@ -236,6 +236,32 @@ static int lite_key(lite_state* s, char* err, size_t cap) {
     return 0;
 }
 
+/* The columns that SQLite computes, told before the change and not by it. */
+static int lite_made(lite_state* s, char* err, size_t cap) {
+    sqlite3_stmt* st = NULL;
+    int           step;
+    size_t        i;
+
+    if (sqlite3_prepare_v2(s->src,
+                           "SELECT name FROM pragma_table_xinfo(?1) WHERE hidden > 1",
+                           -1, &st, NULL) != SQLITE_OK ||
+        sqlite3_bind_text(st, 1, s->e->table, -1, SQLITE_STATIC) != SQLITE_OK) {
+        (void)sqlite3_finalize(st);
+        return said(s, err, cap);
+    }
+    while ((step = sqlite3_step(st)) == SQLITE_ROW) {
+        const char* name = (const char*)sqlite3_column_text(st, 0);
+
+        for (i = 0; i < s->count; ++i) {
+            if (name != NULL && strcmp(name, s->column[i].name) == 0) {
+                s->column[i].takes = Q_T_MADE;
+            }
+        }
+    }
+    (void)sqlite3_finalize(st);
+    return (step == SQLITE_DONE) ? 0 : said(s, err, cap);
+}
+
 /* How a row is found again, and the scan that gives it. */
 static int lite_rows(lite_state* s, const char* sql, char* err, size_t cap) {
     static const char* const names[] = {"rowid", "_rowid_", "oid"};
@@ -256,6 +282,9 @@ static int lite_rows(lite_state* s, const char* sql, char* err, size_t cap) {
     }
     if (rc != SQLITE_ROW) {
         return said(s, err, cap);
+    }
+    if (lite_made(s, err, cap) != 0) {
+        return 2;
     }
     for (i = 0; i < sizeof names / sizeof names[0] && s->number == NULL; ++i) {
         for (k = 0; k < s->count && sqlite3_stricmp(s->column[k].name, names[i]) != 0;
@@ -534,6 +563,7 @@ static int lite_change(void* state, q_changes* c, char* err, size_t cap) {
     sqlite3_stmt*     st   = NULL;
     cf_sink           sql;
     char*             text;
+    const int         all = sqlite3_total_changes(s->src);
     size_t            i, k;
     int               rc = 0;
 
@@ -575,7 +605,8 @@ static int lite_change(void* state, q_changes* c, char* err, size_t cap) {
     }
     (void)sqlite3_finalize(st);
     if (rc == 0) {
-        c->at = c->rows;
+        c->at   = c->rows;
+        c->more = (size_t)(sqlite3_total_changes(s->src) - all) - c->rows;
         if (sqlite3_exec(s->src, "COMMIT", NULL, NULL, NULL) != SQLITE_OK) {
             rc = said(s, err, cap);
         }

@@ -98,6 +98,7 @@ foreach(
   "services|UPDATE t SET id = 9 WHERE id = 1|t.1.: .*FOREIGN KEY.*nothing is changed"
   "replacing|UPDATE t SET v = 'b' WHERE id = 1|t.1.: .*UNIQUE.*nothing is changed"
   "replacing|UPDATE t SET n = NULL WHERE id = 1|t.1.: .*NOT NULL.*nothing is changed"
+  "computed|UPDATE t SET b = 10|the database computes 'b'"
   "skipping|UPDATE t SET v = 'new' WHERE v = 'picked'|its key is of 0 rows"
   "watched|UPDATE t SET v = 5|t.2.: .*UNIQUE.*nothing is changed"
   "services|DELETE FROM t|UPDATE is the one statement")
@@ -152,3 +153,10 @@ execute_process(
 if(NOT "${all}" STREQUAL "0;0")
   message(FATAL_ERROR "held: ${all}\n${err}")
 endif()
+# Rows that follow by a foreign key are counted beside the one that was chosen.
+up(1 "t[1].code: \"x\" -> \"y\"\n" "^$" "UPDATE t SET code = 'y'" --source
+   "t=sqlite:a.db/coded")
+up(0 "t[1].code: \"x\" -> \"y\"\n" "2 more change" "UPDATE t SET code = 'y'" --source
+   "t=sqlite:a.db/coded" --write)
+up(0 "code\ny\ny\n" "^$" "SELECT code FROM follows" --source "sqlite:a.db/follows"
+   --format csv)

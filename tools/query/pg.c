@@ -448,7 +448,11 @@ static const char pg_select[] =
     "coalesce(to_jsonb(d) ->> 'datlocprovider', 'c') = 'c'), "
     "quote_ident(n.nspname) || '.' || quote_ident(c.relname), "
     "current_setting('transaction_read_only'), tn.nspname = 'pg_catalog', "
-    "a.atttypmod, c.relkind ";
+    "a.atttypmod, c.relkind";
+/* Whether the server alone computes the column; both are of later servers than the
+   oldest that is read. */
+static const char pg_made[] = ", coalesce(to_jsonb(a) ->> 'attgenerated', '') <> '' "
+                              "OR coalesce(to_jsonb(a) ->> 'attidentity', '') = 'a' ";
 static const char pg_from[] =
     "FROM pg_class c "
     "JOIN pg_namespace n ON n.oid = c.relnamespace "
@@ -490,6 +494,9 @@ static void pg_takes(const pg_state* s, size_t i, const pg_type* t, q_column* c)
     cf_i64 mod = 0;
 
     c->takes = (t != NULL) ? t->takes : Q_T_NONE;
+    if (PQgetvalue(s->desc, (int)i, 9)[0] == 't') {
+        c->takes = Q_T_MADE;
+    }
     if (c->takes == Q_T_INT || c->takes == Q_T_REAL) {
         c->width = (unsigned)width_of(t);
     } else if (c->takes == Q_T_TEXT) {
@@ -507,12 +514,12 @@ static void pg_takes(const pg_state* s, size_t i, const pg_type* t, q_column* c)
 
 static int describe(pg_state* s, char* err, size_t cap) {
     const char* value[2];
-    char        sql[sizeof pg_select + sizeof pg_from];
+    char        sql[sizeof pg_select + sizeof pg_made + sizeof pg_from];
     PGresult*   more = NULL;
     size_t      i;
     int         rc;
 
-    (void)cf_fmt(sql, sizeof sql, "%s%s", pg_select, pg_from);
+    (void)cf_fmt(sql, sizeof sql, "%s%s%s", pg_select, pg_made, pg_from);
     value[0] = s->e->space;
     value[1] = s->e->table;
     if (!PQsendQueryParams(s->conn, sql, 2, NULL, value, NULL, NULL, 0)) {

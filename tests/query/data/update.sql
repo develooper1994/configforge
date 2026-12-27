@@ -39,3 +39,10 @@ CREATE TABLE skipping(k TEXT COLLATE NOCASE, v TEXT, PRIMARY KEY (k COLLATE BINA
 INSERT INTO skipping VALUES ('A', 'picked'), ('a', 'other');
 CREATE TRIGGER skip BEFORE UPDATE ON skipping WHEN old.k = 'A' COLLATE BINARY
     BEGIN SELECT RAISE(IGNORE); END;
+-- What the database computes, and rows that change with others.
+CREATE TABLE computed(id INTEGER PRIMARY KEY, a INT, b INT GENERATED ALWAYS AS (a * 2));
+INSERT INTO computed(id, a) VALUES (1, 1);
+CREATE TABLE coded(id INTEGER PRIMARY KEY, code TEXT UNIQUE);
+CREATE TABLE follows(code TEXT REFERENCES coded(code) ON UPDATE CASCADE);
+INSERT INTO coded VALUES (1, 'x');
+INSERT INTO follows VALUES ('x'), ('x');

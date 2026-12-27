@@ -316,6 +316,8 @@ foreach(
   "kinds|UPDATE t SET small = 32768|one past the largest"
   "kinds|UPDATE t SET single = 1e39|one past the largest"
   "kinds|UPDATE t SET short = 'abc '|longer than its type"
+  "computed|UPDATE t SET b = 4|the database computes 'b'"
+  "computed|UPDATE t SET c = 4|the database computes 'c'"
   "kinds|UPDATE t SET amount = 1|numeric"
   "kinds|UPDATE t SET id = NULL WHERE id = 3|t.3.: .*null value.*nothing is changed"
   "kinds|UPDATE t SET port = 70000|t.[123].: .*check constraint.*nothing is changed"

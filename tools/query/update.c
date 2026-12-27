@@ -279,6 +279,7 @@ static long target(const q_update* u, const q_plan* plan, const seen* d, cf_i64 
 }
 
 typedef struct edits {
+    long*          at; /* the node that each changes, in order of the changes */
     cf_doc_change* ch;
     cf_value*      was;
     const char**   path;
@@ -340,7 +341,8 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
     e->ch   = (cf_doc_change*)cf_arena_calloc(u->ar, (most + 1u) * sizeof *e->ch);
     e->was  = (cf_value*)cf_arena_calloc(u->ar, (most + 1u) * sizeof *e->was);
     e->path = (const char**)cf_arena_calloc(u->ar, (most + 1u) * sizeof *e->path);
-    if (e->ch == NULL || e->was == NULL || e->path == NULL) {
+    e->at   = (long*)cf_arena_calloc(u->ar, (most + 1u) * sizeof *e->at);
+    if (e->at == NULL || e->ch == NULL || e->was == NULL || e->path == NULL) {
         (void)cf_fmt(err, cap, "no room for the changes");
         return 2;
     }
@@ -364,6 +366,15 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
             if (same(&ch->value, &v->rows[at].value)) {
                 continue;
             }
+            if (v->rows[at].bare != CF_FALSE && ch->value.type == CF_TYPE_TEXT &&
+                (u->codec->caps & CF_CODEC_TYPED) != 0u) {
+                (void)cf_fmt(err, cap,
+                             "%s: '%s' is no string in the file (a date, a time or a "
+                             "number that is kept as its text), and one would take its "
+                             "place",
+                             u->e->locator, v->rows[at].path);
+                return 2;
+            }
             ch->op  = CF_DOC_SET;
             ch->key = key_kept(u->ar, d, at);
             if (ch->key == NULL) {
@@ -373,6 +384,7 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
                              u->e->locator, v->rows[at].path);
                 return 2;
             }
+            e->at[e->n]   = at;
             e->was[e->n]  = v->rows[at].value;
             e->path[e->n] = v->rows[at].path;
             if (d->member != NULL &&
@@ -383,6 +395,53 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
         }
     }
     return 0;
+}
+
+/* Whether the file that is to be, read again, has what was asked and nothing else that
+   is new: a format of texts alone reads some as a number, and a value may stand in more
+   places than one. */
+static int reads_back(q_update* u, const q_view* was, const edits* e, const char* out,
+                      size_t n, const q_limits* lim, char* err, size_t cap) {
+    q_view           is;
+    cf_blob          in;
+    const cf_value** want =
+        (const cf_value**)cf_arena_calloc(u->ar, (was->count + 1u) * sizeof *want);
+    size_t i;
+    int    rc;
+
+    if (want == NULL) {
+        (void)cf_fmt(err, cap, "no room for the changes");
+        return 2;
+    }
+    for (i = 0; i < e->n; ++i) {
+        want[e->at[i]] = &e->ch[i].value;
+    }
+    cf_blob_mem(&in, out, n, u->e->locator);
+    rc = q_view_of(&is, u->e->locator, &in, lim->staging, lim, err, cap);
+    if (rc == 0 && is.count != was->count) {
+        (void)cf_fmt(err, cap, "%s: with the changes it would read as another document",
+                     u->e->locator);
+        rc = 2;
+    }
+    for (i = 0; i < was->count && rc == 0; ++i) {
+        const cf_value* v = (want[i] != NULL) ? want[i] : &was->rows[i].value;
+
+        if (same(v, &is.rows[i].value) == CF_FALSE) {
+            if (want[i] != NULL) {
+                (void)cf_fmt(err, cap, "%s: '%s' would read back as %s, for %s has %s",
+                             u->e->locator, was->rows[i].path,
+                             q_type_name(is.rows[i].type), u->codec->name,
+                             "no way to say otherwise");
+            } else {
+                (void)cf_fmt(err, cap,
+                             "%s: '%s' would change too, which was not chosen",
+                             u->e->locator, was->rows[i].path);
+            }
+            rc = 2;
+        }
+    }
+    q_view_free(&is);
+    return rc;
 }
 
 /* The run's deadline, met where the editor asks for memory: it then fails whole. */
@@ -429,6 +488,8 @@ int q_update_make(q_update* u, const q_plan* plan, const q_result* r,
                 (void)cf_fmt(err, cap, "%s: %s", u->e->locator, why.message);
             }
             rc = 2;
+        } else if (reads_back(u, &d.v, &e, out, n, lim, err, cap) != 0) {
+            rc = 2;
         } else if (write && cf_platform_write_file_if(u->e->locator, out, n, u->in.p,
                                                       u->in.n, NULL, &why) != 1) {
             (void)cf_fmt(err, cap, "%s: %s", u->e->locator, why.message);
@@ -448,7 +509,8 @@ int q_update_make(q_update* u, const q_plan* plan, const q_result* r,
     }
     q_view_free(&d.v);
     if (rc == 0 && (fflush(stdout) != 0 || ferror(stdout) != 0)) {
-        (void)cf_fmt(err, cap, "cannot write the result");
+        (void)cf_fmt(err, cap, "cannot write the result%s",
+                     (write && e.n > 0u) ? "; the changes are made" : "");
         rc = 2;
     }
     return (rc == 0 && e.n > 0u && !write) ? 1 : rc;

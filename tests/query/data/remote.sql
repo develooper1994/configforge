@@ -99,6 +99,10 @@ INSERT INTO changed.pairs VALUES ('x', 1, 'one'), ('y', 1, 'two'), ('x', 2, 'thr
 CREATE TABLE changed.plain(a integer);
 INSERT INTO changed.plain VALUES (1);
 CREATE VIEW changed.seen AS SELECT id, port FROM changed.kinds;
+-- What the server alone computes.
+CREATE TABLE changed.computed(id integer PRIMARY KEY, a integer,
+  b integer GENERATED ALWAYS AS (a * 2) STORED, c integer GENERATED ALWAYS AS IDENTITY);
+INSERT INTO changed.computed(id, a) VALUES (1, 1);
 CREATE TABLE changed.watched(id integer PRIMARY KEY, v integer);
 INSERT INTO changed.watched VALUES (1, 10), (2, 20);
 CREATE FUNCTION changed.no_op() RETURNS trigger LANGUAGE plpgsql AS

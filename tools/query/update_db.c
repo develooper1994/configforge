@@ -147,6 +147,11 @@ static int datum_of(q_datum* d, const q_update* u, const q_column* c, const q_se
     if (c->takes == Q_T_NONE) {
         return no_fit(u, c, "one of a type that is not read", err, cap);
     }
+    if (c->takes == Q_T_MADE) {
+        (void)cf_fmt(err, cap, "%s: the database computes '%s', and nothing sets it",
+                     u->e->locator, c->name);
+        return 2;
+    }
     if (set->as == NULL && strcmp(set->word, "null") == 0) {
         return 0;
     }
@@ -487,6 +492,12 @@ int q_update_table(sqlite3* db, q_update* u, q_staged* s, const q_plan* plan,
         fprintf(stderr, "query: %s has %lu trigger(s), which %s\n",
                 plan->rel[0].table->name, s->d.triggers,
                 write ? "the change ran" : "--write will run");
+    }
+    if (rc == 0 && f.c.more != 0u) {
+        fprintf(stderr,
+                "query: %lu more change(s) of rows came with them, from triggers or "
+                "foreign keys\n",
+                (unsigned long)f.c.more);
     }
     return (rc == 0 && f.c.rows > 0u && !write) ? 1 : rc;
 }

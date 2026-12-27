@@ -1446,7 +1446,8 @@ configforge query "UPDATE app SET value = 8081 WHERE path = 'server.port'" --sou
 * One `--source`: a document in a format that `codec set`
   [edits](#editing-a-document), or [a table](#a-table-of-a-database).
 * Refused with exit 2 and the file as it was: a member that a chosen row does
-  not have, a NULL in TOML, a name with a dot in it, `INSERT` and `DELETE`.
+  not have, a NULL in TOML, a name with a dot in it, a string for a date of TOML,
+  a string that INI would read back as a number, `INSERT` and `DELETE`.
 * The run's limits hold: the editor reads the document again for each change, so
   thousands of changes in a large file can run past the time.
 
@@ -1474,7 +1475,10 @@ transaction, or none is.
 * What the database refuses (a constraint, a lock held past the run's time, a row
   that another session changed meanwhile) is exit 2 with its message and the
   row's name, and nothing is changed.
-* Triggers run, as for any program; standard error says how many the table has.
+* A column that the database computes is refused, without `--write` too.
+* Triggers and foreign keys run, as for any program, and may change more than the
+  lines show; standard error says how many triggers the table has and, for SQLite,
+  how many changes came with the ones shown.
 * `INSERT` and `DELETE` are refused.
 
 ### A database as a document

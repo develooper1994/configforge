@@ -64,9 +64,11 @@ typedef struct q_node {
     const char* path; /* reversible: see q_path_write */
     const char* key;  /* the key as the document holds it; NULL for an
                          array's element and for the root */
-    size_t   keylen;  /* bytes of `key` */
-    long     parent;  /* the parent's index; -1 for the root */
-    q_type   type;
+    size_t  keylen;   /* bytes of `key` */
+    long    parent;   /* the parent's index; -1 for the root */
+    q_type  type;
+    cf_bool bare;   /* a text that the file has as something else: a date of TOML, or
+                       anything in a format of texts alone */
     cf_value value; /* a scalar's value; text in the view's arena */
 } q_node;
 
@@ -87,8 +89,11 @@ typedef struct q_view {
    are `file`'s. The view's rows, paths, keys and texts may take `budget`
    bytes, and a view still being built when the run's time is up is
    refused. `v` is freed by q_view_free in either case. */
-int  q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
-                 const q_limits* lim, char* err, size_t cap);
+int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
+                const q_limits* lim, char* err, size_t cap);
+/* The same of the bytes `in`, as `file` would be read if it had them. */
+int  q_view_of(q_view* v, const char* file, const cf_blob* in, size_t budget,
+               const q_limits* lim, char* err, size_t cap);
 void q_view_free(q_view* v);
 
 /* The row whose path is `path`, or -1. */
