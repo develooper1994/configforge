@@ -146,7 +146,8 @@ server.host  127.0.0.1
 server.port  9100
 ```
 
-`query` needs a build with `-DCF_WITH_SQLITE=ON`. `configforge doctor lint` reads
+`query` changes a file too, with its comments kept: `"update app set value = 9200 where
+path = 'server.port'" --source app=app.toml --write`. It needs a build with `-DCF_WITH_SQLITE=ON`. `configforge doctor lint` reads
 the reports of running programs and finds the settings that can never win
 ([Doctor](docs/Doctor.md)). Every command: [The tools](docs/Tools.md).
 

@@ -180,6 +180,14 @@ typedef struct q_sort {
     struct q_sort* next;
 } q_sort;
 
+/* column = value, of an UPDATE. */
+typedef struct q_set {
+    q_expr*       to;   /* the column, bound as any */
+    const q_expr* as;   /* a number or a string; NULL for a word */
+    const char*   word; /* "null", "true" or "false" */
+    struct q_set* next;
+} q_set;
+
 typedef struct q_plan {
     const char* sql; /* the statement the plan was read from */
     q_item*     items;
@@ -190,6 +198,7 @@ typedef struct q_plan {
     q_expr*     having;
     q_sort*     order;
     const char* limit; /* the row limit's digits, or NULL */
+    q_set*      set;   /* an UPDATE's; NULL for a SELECT. Its one item is the row */
 } q_plan;
 
 /* `sql` read as a statement of the portable subset into a plan kept in

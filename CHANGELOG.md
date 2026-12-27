@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.13.0 — unreleased
+
+### Added
+
+- `configforge query "UPDATE ..."` changes the values of a document and keeps its comments; without `--write` it shows what would change (D-320)
+
 ## 2.12.0 — unreleased
 
 ### Changed

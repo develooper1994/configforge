@@ -4,40 +4,7 @@ The maintainer, 2026-12-27: every format that is read may be treated as a databa
 no language of our own. The study is
 [data-as-a-database.md](../research/data-as-a-database.md) and, for many files at once,
 [parallel-formats.md](../research/parallel-formats.md); this page is the five cards chosen from
-them, in the maintainer's order. The cards before them (Q-1 to Q-7) are in [Done.md](Done.md).
-
-<a id="q-8"></a>
-## Q-8 - `UPDATE` of a document, its comments kept
-
-* **id**: Q-8
-* **goal**: `configforge query "UPDATE t SET c = <literal> [WHERE ...]" --source t=<file>[#<selector>]` shows what would change, and with `--write` changes the file, every other byte as it was.
-* **why**: `query` reads every format and changes none; no tool in the study states that SQL changes a commented YAML or TOML file.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.13.0
-* **status**: open
-* **decided**:
-  * Our parser (`tools/query/subset.c`) reads the statement. SQLite only selects the rows, by a `SELECT` made from the same `WHERE`; the authorizer goes on refusing every statement that writes. `cf_docedit_bytes` makes the change.
-  * One source, a document; a database table, `source()` and a second source are refused. `SET` takes literals and `NULL`, several columns with commas; no expression, no `FROM`, no `RETURNING`, no `LIMIT`.
-  * A row carries the key of its table in the document (`services.1`), made when the row is read. A key that `cf_docedit` cannot name (a name with a dot in it) is exit 2 before anything is changed: never another key.
-  * A column whose member is absent in a selected row is refused with that row's path. Adding a member is not in this card.
-  * The type is the literal's; a format that has only text gets its text, as `codec set` does. What the format cannot hold is refused.
-  * Without `--write`: the lines that differ, in the form of `configforge diff`, and exit 1 when there are any, 0 when none. With `--write`: the file replaced whole or not at all (D-127), exit 0, and the number of rows on stderr. An `UPDATE` without `WHERE` is allowed; the dry run is its guard.
-  * Formats: those `codec set` edits. Any other is refused by name. A compressed file is packed again as it was.
-  * `INSERT` and `DELETE` stay refused, with a message that names them: they need editors that change a list's length.
-* **files**: `tools/query/subset.c`, `query.h`, `main.c`, `node_view.c`, a new `tools/query/update.c`, `tools/query/CMakeLists.txt`; `tests/query/update.cmake`; touched last: `docs/Tools.md`, `docs/AI.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. `tests/query/update.cmake`: a YAML, TOML, JSON5 and INI file with comments, one value and many, the dry run, each refusal above. See it fail.
-  2. The statement in the parser; the refusals with line and column.
-  3. The key of each row; the `SELECT`; the changes given to `cf_docedit_bytes` in one call.
-  4. The dry run, then `--write`.
-  5. The documents, and a decision.
-* **accept**: ACCEPT; in every fixture only the bytes of the changed values differ, and after `--write` the same statement's dry run is exit 0.
-* **stop if**: `cf_docedit` cannot take all the changes in one call.
-* **docs**: `docs/Tools.md` (query), a new decision, `CHANGELOG.md` "Added".
-* **notes**: empty.
-
----
+them, in the maintainer's order. The cards before them (Q-1 to Q-7), and Q-8 (`UPDATE`), are in [Done.md](Done.md).
 
 <a id="q-9"></a>
 ## Q-9 - Many files as one table

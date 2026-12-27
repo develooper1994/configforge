@@ -83,7 +83,7 @@ the program's exit code.
 | `configforge-diff` | Compares two documents by value. | [below](#configforge-diff) |
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
-| `configforge-query` | One read-only SQL statement over documents and SQLite tables; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
+| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
 | `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
@@ -1327,11 +1327,12 @@ language is written here, because it would not be tested.
 
 ## configforge query
 
-One read-only SQL statement over documents read by ConfigForge's own
+One SQL statement over documents read by ConfigForge's own
 readers and tables of SQLite and PostgreSQL, with no JSON in between
 (D-246). Built only with `CF_WITH_SQLITE` (the `full` profile turns it on),
 from the sqlite3 the library's build found; the library gains nothing from
-it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)).
+it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)). A statement
+only reads, but for [`UPDATE`](#update) of a document.
 
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
@@ -1339,6 +1340,8 @@ configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
+configforge query "UPDATE <name> SET <column> = <value>[, ...] [WHERE ...]"
+                  --source <entry> [--write]
 configforge query --document --source <what> --format <format>
                   [--nest <table>.<column>]...
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
@@ -1382,6 +1385,36 @@ tables: one row a member, its columns every member's scalar keys in order
 of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
+
+### UPDATE
+
+A document's values are changed where they are, every comment, quote and blank
+line around them as it was (D-320):
+
+```text
+$ configforge query "UPDATE s SET port = 8081 WHERE name = 'web'" --source s=app.yaml#services
+services[0].port: 8080 -> 8081
+$ configforge query "UPDATE s SET port = 8081 WHERE name = 'web'" --source s=app.yaml#services --write
+services[0].port: 8080 -> 8081
+```
+
+Without `--write` nothing is written, and exit 1 says that something would
+change. With it the file is replaced whole or not at all, and not when another
+program wrote it meanwhile. Without a selector the table is the node view, and
+one value is set by its path:
+
+```sh
+configforge query "UPDATE app SET value = 8081 WHERE path = 'server.port'" --source app.toml --write
+```
+
+* A value is a number, a string, `TRUE`, `FALSE` or `NULL`. A column of the
+  records keeps its one type; a whole number in a column of reals is a real.
+* One `--source`, a document in a format that `codec set`
+  [edits](#editing-a-document). Tables of a database are not changed.
+* Refused with exit 2 and the file as it was: a member that a chosen row does
+  not have, a NULL in TOML, a name with a dot in it, `INSERT` and `DELETE`.
+* The run's limits hold: the editor reads the document again for each change, so
+  thousands of changes in a large file can run past the time.
 
 ### A database as a document
 

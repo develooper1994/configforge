@@ -6556,49 +6556,49 @@
 - lite_next 190-233
 - lite_close 235-245
 `tools/query/main.c`
-- struct q_guard 46-50
-- q_authorize 57-77
-- q_late 79-84
-- q_progress 86-88
-- result_free 94-109
-- dup_bytes 111-120
-- collect 123-211
-- shown 217-219
-- shown_len 221-226
-- print_blob 228-239
-- pad 241-247
-- print_table 250-289
-- json_text 291-310
-- json_number 313-323
-- print_json 326-352
-- csv_field 356-376
-- print_csv 378-399
-- usage 405-434
-- statement_of 438-475
-- enum q_format 477-482
-- struct q_options 485-502
-- struct q_catalog 506-511
-- adapter_of 514-524
-- kept 526-534
-- table_info_sql 536-551
-- columns_of 555-608
-- catalog_sources 611-637
-- open_views 644-680
-- standard_like 684-698
-- execute 701-737
-- fill_rest 740-761
-- run 763-873
-- budget 877-888
-- whole_source 891-919
-- option 922-1000
-- format_ready 1003-1018
-- uses_source 1021-1030
-- answer 1033-1060
-- whole_ready 1063-1088
-- whole_write 1091-1125
-- whole 1127-1153
-- whole_limits 1156-1164
-- tool_main 1166-1234
+- struct q_guard 47-51
+- q_authorize 58-78
+- q_late 80-85
+- q_progress 87-89
+- result_free 95-110
+- dup_bytes 112-121
+- collect 124-212
+- shown 218-220
+- shown_len 222-227
+- print_blob 229-240
+- pad 242-248
+- print_table 251-290
+- q_print_text 292-311
+- json_number 314-324
+- print_json 327-353
+- csv_field 357-377
+- print_csv 379-400
+- usage 406-440
+- statement_of 444-481
+- enum q_format 483-488
+- struct q_options 491-509
+- struct q_catalog 513-518
+- adapter_of 521-531
+- kept 533-541
+- table_info_sql 543-558
+- columns_of 562-615
+- catalog_sources 618-644
+- open_views 651-687
+- standard_like 691-705
+- execute 708-744
+- fill_rest 747-768
+- run 770-893
+- budget 897-908
+- whole_source 911-939
+- option 942-1020
+- format_ready 1023-1038
+- uses_source 1041-1050
+- answer 1053-1087
+- whole_ready 1090-1115
+- whole_write 1118-1152
+- whole 1154-1180
+- whole_limits 1183-1191
+- tool_main 1193-1264
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-46
@@ -6693,7 +6693,8 @@
 - struct q_relation 150-164
 - struct q_item 166-173
 - struct q_sort 175-181
-- struct q_plan 183-193
+- struct q_set 184-189
+- struct q_plan 191-202
 `tools/query/resolve.c`
 - look_up 31-62
 - struct lookup 66-70
@@ -6840,57 +6841,82 @@
 - closing 157-169
 - decode 172-182
 - lex 185-289
-- tokens 293-336
-- peek 343-347
-- take 349-356
-- is_word 358-360
-- is_punct 362-364
-- accept_word 366-372
-- accept_punct 374-380
-- expect_punct 382-388
-- reserved 391-407
-- is_name 409-411
-- take_name 413-419
-- node 421-430
-- taken_end 433-435
-- is_value 437-440
-- need_value 442-447
-- need_condition 449-454
-- number 459-481
-- call 484-530
-- column 533-554
-- primary 556-609
-- one_character 612-617
-- predicate 620-732
-- parse_not 734-755
-- joined 758-781
-- parse_and 783-785
-- parse_or 787-789
-- items 791-823
-- relation 826-868
-- from 870-908
-- group_by 910-928
-- order_by 930-967
-- row_count 970-978
-- fetch 981-1003
-- statement 1005-1040
-- q_parse 1042-1060
-- q_bind_locators 1066-1085
-- struct binder 1087-1090
-- names 1093-1100
-- bind_column 1103-1129
-- bind_expr 1134-1156
-- check_grouped 1160-1184
-- find_table 1188-1219
-- reserved_name 1222-1232
-- name_taken 1235-1249
-- two_tables 1253-1256
-- write_names 1260-1294
-- name_relations 1298-1345
-- expand_stars 1348-1394
-- name_items 1398-1418
-- bind_sort 1421-1442
-- q_bind 1444-1509
+- tokens 293-344
+- peek 351-355
+- take 357-364
+- is_word 366-368
+- is_punct 370-372
+- accept_word 374-380
+- accept_punct 382-388
+- expect_punct 390-396
+- reserved 399-415
+- is_name 417-419
+- take_name 421-427
+- node 429-438
+- taken_end 441-443
+- is_value 445-448
+- need_value 450-455
+- need_condition 457-462
+- number 467-489
+- call 492-538
+- column 541-562
+- primary 564-617
+- one_character 620-625
+- predicate 628-740
+- parse_not 742-763
+- joined 766-789
+- parse_and 791-793
+- parse_or 795-797
+- items 799-831
+- relation 834-878
+- from 880-918
+- group_by 920-938
+- order_by 940-977
+- row_count 980-988
+- fetch 991-1013
+- setting 1016-1051
+- update 1055-1077
+- finished 1080-1093
+- statement 1095-1125
+- q_parse 1127-1145
+- q_bind_locators 1151-1170
+- struct binder 1172-1175
+- names 1178-1185
+- bind_column 1188-1214
+- bind_expr 1219-1241
+- check_grouped 1245-1269
+- find_table 1273-1304
+- reserved_name 1307-1317
+- name_taken 1320-1334
+- two_tables 1338-1341
+- write_names 1345-1379
+- name_relations 1383-1430
+- expand_stars 1433-1479
+- name_items 1483-1503
+- bind_sort 1506-1527
+- q_bind 1529-1598
+`tools/query/update.c`
+- q_update_open 17-39
+- q_update_close 41-44
+- q_update_row 46-61
+- struct seen 64-68
+- look 70-100
+- key_of 104-126
+- key_kept 128-143
+- value_of 146-203
+- same 205-226
+- show 228-239
+- target 242-274
+- struct edits 276-281
+- column_type 284-298
+- type_of 300-306
+- types_kept 310-323
+- gather 325-372
+- timed_alloc 375-377
+- timed_release 379-382
+- q_update_make 384-441
+`tools/query/update.h`
+- struct q_update 11-16
 `tools/query/whole.c`
 - enum w_type 18-25
 - enum w_gap 27-35

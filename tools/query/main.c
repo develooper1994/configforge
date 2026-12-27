@@ -26,6 +26,7 @@
 #include "provider.h"
 #include "result.h"
 #include "stats.h"
+#include "update.h"
 #include "whole.h"
 
 #include <stdlib.h>
@@ -288,7 +289,7 @@ static void print_table(const q_result* r) {
     free(width);
 }
 
-static void json_text(const char* p, size_t n) {
+void q_print_text(const char* p, size_t n) {
     static const char hex[] = "0123456789abcdef";
     size_t            i;
 
@@ -333,7 +334,7 @@ static void print_json(const q_result* r) {
         for (j = 0; j < r->cols; ++j) {
             const q_cell* c = &r->cells[(size_t)i * (size_t)r->cols + (size_t)j];
             fputs((j == 0) ? "" : ", ", stdout);
-            json_text(r->names[j].text, r->names[j].n);
+            q_print_text(r->names[j].text, r->names[j].n);
             fputs(": ", stdout);
             if (c->type == SQLITE_INTEGER || c->type == SQLITE_FLOAT) {
                 /* A number JSON cannot spell (inf, nan) is written null. */
@@ -343,7 +344,7 @@ static void print_json(const q_result* r) {
             } else if (c->type == SQLITE_BLOB) {
                 print_blob(c, CF_TRUE);
             } else {
-                json_text(c->text, c->n);
+                q_print_text(c->text, c->n);
             }
         }
         putchar('}');
@@ -403,7 +404,7 @@ static void print_csv(const q_result* r) {
  * ------------------------------------------------------------------ */
 
 static int usage(void) {
-    fputs("ConfigForge query: one read-only SQL statement over documents and "
+    fputs("ConfigForge query: one SQL statement over documents and "
           "database tables\n\n",
           stderr);
     fputs("  configforge query <sql-or-file> --source <entry>[,<entry>...] "
@@ -416,6 +417,9 @@ static int usage(void) {
           "[--timeout-ms <n>]\n",
           stderr);
     fputs("                    [--pushdown on|off] [--explain] [--stats]\n\n", stderr);
+    fputs("  configforge query \"UPDATE <name> SET <column> = <value>[, ...] "
+          "[WHERE ...]\"\n                    --source <entry> [--write]\n\n",
+          stderr);
     fputs("  configforge query --document --source <what> --format <format>\n"
           "                    [--nest <table>.<column>]... [--max-rows <n>]\n"
           "                    [--max-input-bytes <n>] [--timeout-ms <n>]\n\n",
@@ -429,7 +433,9 @@ static int usage(void) {
     fputs("With --document, <what> is sqlite:<db>, sql:<file>, "
           "postgres:<profile>/<schema> or\nentries that are tables.\n",
           stderr);
-    fputs("Exit codes: 0 done, with rows or without; 2 any error.\n", stderr);
+    fputs("Exit codes: 0 done, with rows or without; 1 an UPDATE without "
+          "--write that would change something; 2 any error.\n",
+          stderr);
     return 2;
 }
 
@@ -488,6 +494,7 @@ typedef struct q_options {
     const char*     name;     /* --name */
     const cf_codec* codec;
     int             emit;  /* --emit-sql standard */
+    cf_bool         write; /* --write, of an UPDATE */
     cf_bool         whole; /* --pushdown off */
     cf_bool         explain;
     cf_bool         stats;
@@ -773,6 +780,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     q_budget         b;
     q_result         r;
     q_stats          st;
+    q_update         u;
     size_t           i;
     int              rc = 0;
 
@@ -780,6 +788,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     memset(&b, 0, sizeof b);
     memset(&r, 0, sizeof r);
     memset(&st, 0, sizeof st);
+    memset(&u, 0, sizeof u);
     st.on = opt->stats;
     g.lim = &opt->lim;
     b.lim = &opt->lim;
@@ -793,6 +802,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
                      (db != NULL) ? sqlite3_errmsg(db) : "no room");
         (void)sqlite3_close(db);
         return 2;
+    }
+    if (plan->set != NULL) {
+        rc = q_update_open(&u, list, err, cap);
     }
     for (i = 0; i < list->count && rc == 0; ++i) {
         q_stats_begin(&st);
@@ -822,6 +834,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     if (rc == 0) {
         rc = q_bind(ar, plan, c.table, list->count, c.views, err, cap);
     }
+    if (rc == 0 && plan->set != NULL) {
+        rc = q_update_row(plan, err, cap);
+    }
     if (rc == 0 && opt->emit) {
         text = q_emit(plan, err, cap);
         rc   = (text == NULL) ? 2 : 0;
@@ -846,7 +861,12 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     if (rc == 0 && !opt->emit && opt->format == Q_FORMAT_DOC) {
         rc = q_result_document(&r, opt->codec, opt->name, &text, &len, err, cap);
     }
-    if (rc == 0) {
+    if (plan->set != NULL) {
+        if (rc == 0) {
+            rc = q_update_make(&u, plan, &r, &opt->lim, opt->write, err, cap);
+        }
+        q_update_close(&u);
+    } else if (rc == 0) {
         if (opt->emit) {
             fputs(text, stdout);
         } else if (opt->format == Q_FORMAT_DOC) {
@@ -1045,7 +1065,14 @@ static int answer(const char* what, const q_entries* list, const q_options* opt,
             plan = q_parse(ar, sql, err, cap);
         }
     }
-    if (plan != NULL) {
+    if (plan != NULL && plan->set != NULL &&
+        (opt->emit || opt->explain || opt->format != Q_FORMAT_TABLE)) {
+        (void)cf_fmt(err, cap,
+                     "UPDATE prints its changes: --format, --emit-sql and --explain "
+                     "are a SELECT's");
+    } else if (plan != NULL && plan->set == NULL && opt->write) {
+        (void)cf_fmt(err, cap, "--write is for an UPDATE");
+    } else if (plan != NULL) {
         /* A statement needs a source: --source, or source() in it. */
         *no_source = list->count == 0 && !uses_source(plan);
         /* source()'s locators are held to their policy before any file of
@@ -1195,6 +1222,9 @@ int tool_main(int argc, char** argv) {
         if (strcmp(argv[i], "--explain") == 0) {
             opt.explain   = CF_TRUE;
             opt.statement = CF_TRUE;
+        } else if (strcmp(argv[i], "--write") == 0) {
+            opt.write     = CF_TRUE;
+            opt.statement = CF_TRUE;
         } else if (strcmp(argv[i], "--stats") == 0) {
             opt.stats     = CF_TRUE;
             opt.statement = CF_TRUE;
@@ -1227,7 +1257,7 @@ int tool_main(int argc, char** argv) {
     if (rc == -1 || no_source) {
         return usage();
     }
-    if (rc != 0) {
+    if (rc != 0 && err[0] != '\0') {
         fprintf(stderr, "query: %s\n", err);
     }
     return rc;

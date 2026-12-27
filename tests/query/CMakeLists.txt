@@ -39,6 +39,15 @@ add_test(
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
 
+# Q-8: a document changed by UPDATE.
+add_test(
+  NAME query.update
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/update_work -DYAML=${CF_WITH_YAML}
+    -DTOML=${CF_WITH_TOML} -DJSON=${CF_WITH_JSON} -DINI=${CF_WITH_INI}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/update.cmake)
+
 # Q-4: a database, or a script of SQL, as a document, and the documents that
 # `convert --to sql` made a script of, back.
 add_test(

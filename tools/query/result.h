@@ -37,4 +37,7 @@ const cf_codec* q_result_codec(const char* format, const char* name, char* err,
 int q_result_document(const q_result* r, const cf_codec* c, const char* name,
                       char** out, size_t* n, char* err, size_t cap);
 
+/* A text as JSON writes it, on standard output (main.c). */
+void q_print_text(const char* p, size_t n);
+
 #endif

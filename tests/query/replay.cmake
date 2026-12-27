@@ -700,7 +700,7 @@ endif()
 refused(insert "not allowed"
         "INSERT INTO inventory.registrations VALUES ('a', 1)" ${INV})
 refused(delete "not allowed" "DELETE FROM inventory.registrations" ${INV})
-refused(update "not allowed" "UPDATE inventory.registrations SET port = 1"
+refused(update "UPDATE takes one --source, a document" "UPDATE inventory.registrations SET port = 1"
         ${INV})
 refused(drop "not allowed" "DROP TABLE inventory.registrations" ${INV})
 refused(attach "not allowed" "ATTACH DATABASE 'x.db' AS x" ${INV})
