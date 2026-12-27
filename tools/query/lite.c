@@ -27,7 +27,8 @@ typedef struct lite_state {
     const char* number; /* the name of that number, or NULL where a row has none */
     cf_i64*     ids;    /* each row's */
     size_t      room;
-    size_t*     key; /* the primary key of a table without them */
+    size_t*     key;  /* the primary key of a table without them */
+    char**      rule; /* the collation that the key holds each of its columns to */
     size_t      nkey;
 } lite_state;
 
@@ -182,19 +183,24 @@ static int said(const lite_state* s, char* err, size_t cap) {
     return 2;
 }
 
-/* The primary key's columns, for a table whose rows have no number. */
+/* The primary key's columns, for a table whose rows have no number, and the collation
+   of each in the key: it need not be the column's, by which two rows may be one. */
 static int lite_key(lite_state* s, char* err, size_t cap) {
     sqlite3_stmt* st = NULL;
     int           step;
     size_t        i;
 
-    s->key = (size_t*)calloc(s->count + 1u, sizeof *s->key);
-    if (s->key == NULL) {
+    s->key  = (size_t*)calloc(s->count + 1u, sizeof *s->key);
+    s->rule = (char**)calloc(s->count + 1u, sizeof *s->rule);
+    if (s->key == NULL || s->rule == NULL) {
         (void)cf_fmt(err, cap, "no room for '%s'", s->e->locator);
         return 2;
     }
     if (sqlite3_prepare_v2(
-            s->src, "SELECT name FROM pragma_table_info(?1) WHERE pk > 0 ORDER BY pk",
+            s->src,
+            "SELECT x.name, x.coll FROM pragma_index_list(?1) AS l, "
+            "pragma_index_xinfo(l.name) AS x WHERE l.origin = 'pk' AND x.key = 1 "
+            "ORDER BY x.seqno",
             -1, &st, NULL) != SQLITE_OK ||
         sqlite3_bind_text(st, 1, s->e->table, -1, SQLITE_STATIC) != SQLITE_OK) {
         (void)sqlite3_finalize(st);
@@ -202,9 +208,17 @@ static int lite_key(lite_state* s, char* err, size_t cap) {
     }
     while ((step = sqlite3_step(st)) == SQLITE_ROW && s->nkey < s->count) {
         const char* name = (const char*)sqlite3_column_text(st, 0);
+        const char* rule = (const char*)sqlite3_column_text(st, 1);
 
         for (i = 0; i < s->count; ++i) {
             if (name != NULL && strcmp(name, s->column[i].name) == 0) {
+                s->rule[s->nkey] =
+                    sqlite3_mprintf("%s", (rule != NULL) ? rule : "BINARY");
+                if (s->rule[s->nkey] == NULL) {
+                    (void)sqlite3_finalize(st);
+                    (void)cf_fmt(err, cap, "no room for '%s'", s->e->locator);
+                    return 2;
+                }
                 s->key[s->nkey++] = i;
                 break;
             }
@@ -448,6 +462,7 @@ static int lite_next(void* state, q_batch* out, char* err, size_t cap) {
 
 static void lite_close(void* state) {
     lite_state* s = (lite_state*)state;
+    size_t      i;
 
     if (s != NULL) {
         (void)sqlite3_finalize(s->from);
@@ -457,6 +472,10 @@ static void lite_close(void* state) {
         free(s->row);
         free(s->ids);
         free(s->key);
+        for (i = 0; s->rule != NULL && i < s->nkey; ++i) {
+            sqlite3_free(s->rule[i]);
+        }
+        free((void*)s->rule);
         free(s);
     }
 }
@@ -468,7 +487,9 @@ static cf_i64 lite_number(void* state, size_t row) {
 static void change_sql(cf_sink* out, const lite_state* s, const q_changes* c) {
     size_t i;
 
-    cf_sink_puts(out, "UPDATE main.");
+    /* ABORT in the place of what a constraint says: REPLACE would take another row
+       away, or write another value. */
+    cf_sink_puts(out, "UPDATE OR ABORT main.");
     q_name_sql(out, s->e->table);
     for (i = 0; i < c->cols; ++i) {
         cf_sink_puts(out, (i == 0u) ? " SET " : ", ");
@@ -481,7 +502,8 @@ static void change_sql(cf_sink* out, const lite_state* s, const q_changes* c) {
     for (i = 0; i < s->nkey; ++i) {
         cf_sink_puts(out, (i == 0u) ? " WHERE " : " AND ");
         q_name_sql(out, s->column[s->key[i]].name);
-        cf_sink_fmt(out, " = ?%zu", c->cols + i + 1u);
+        cf_sink_fmt(out, " = ?%zu COLLATE ", c->cols + i + 1u);
+        q_name_sql(out, s->rule[i]);
     }
 }
 

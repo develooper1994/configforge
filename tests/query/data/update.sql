@@ -24,3 +24,18 @@ CREATE TABLE child(up INTEGER REFERENCES services(id));
 INSERT INTO child VALUES (1);
 CREATE TABLE tight(k ANY PRIMARY KEY, i INT, a ANY) STRICT, WITHOUT ROWID;
 INSERT INTO tight VALUES ('k', 1, '1');
+-- Constraints that would take another row away, or another value, without a word.
+CREATE TABLE replacing(
+    id INTEGER PRIMARY KEY, v TEXT UNIQUE ON CONFLICT REPLACE,
+    n INTEGER NOT NULL ON CONFLICT REPLACE DEFAULT 42);
+INSERT INTO replacing VALUES (1, 'a', 1), (2, 'b', 2);
+-- A key whose rows its column's own collation takes for one, and a trigger that
+-- leaves one of them out.
+CREATE TABLE folded(k TEXT COLLATE NOCASE, v TEXT, PRIMARY KEY (k COLLATE BINARY))
+    WITHOUT ROWID;
+INSERT INTO folded VALUES ('A', 'picked'), ('a', 'other');
+CREATE TABLE skipping(k TEXT COLLATE NOCASE, v TEXT, PRIMARY KEY (k COLLATE BINARY))
+    WITHOUT ROWID;
+INSERT INTO skipping VALUES ('A', 'picked'), ('a', 'other');
+CREATE TRIGGER skip BEFORE UPDATE ON skipping WHEN old.k = 'A' COLLATE BINARY
+    BEGIN SELECT RAISE(IGNORE); END;

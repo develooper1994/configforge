@@ -74,6 +74,8 @@ both("odd \"table" "t[1].a \"b: 1 -> 2\nt[1].ö: \"x\" -> null\n" "^$"
      "UPDATE t SET \"a \"\"b\" = 2, \"ö\" = NULL")
 both(tight "t[\"k\"].a: \"1\" -> 1\n" "^$" "SELECT a FROM t WHERE a = 1" "a\n1\n"
      "UPDATE t SET a = 1")
+both(folded "t[\"A\"].v: \"picked\" -> \"new\"\n" "^$" "SELECT k, v FROM t ORDER BY v"
+     "k,v\nA,new\na,other\n" "UPDATE t SET v = 'new' WHERE v = 'picked'")
 up(0 "" "^$" "UPDATE t SET port = 1 WHERE name = 'no'" --source
    "t=sqlite:a.db/services" --write)
 
@@ -94,6 +96,9 @@ foreach(
   "services|UPDATE t SET load = TRUE|'load' takes a number, not a boolean"
   "services|UPDATE t SET name = NULL|t.1.: .*NOT NULL.*nothing is changed"
   "services|UPDATE t SET id = 9 WHERE id = 1|t.1.: .*FOREIGN KEY.*nothing is changed"
+  "replacing|UPDATE t SET v = 'b' WHERE id = 1|t.1.: .*UNIQUE.*nothing is changed"
+  "replacing|UPDATE t SET n = NULL WHERE id = 1|t.1.: .*NOT NULL.*nothing is changed"
+  "skipping|UPDATE t SET v = 'new' WHERE v = 'picked'|its key is of 0 rows"
   "watched|UPDATE t SET v = 5|t.2.: .*UNIQUE.*nothing is changed"
   "services|DELETE FROM t|UPDATE is the one statement")
   string(REPLACE "|" ";" case "${case}")

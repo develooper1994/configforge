@@ -6590,26 +6590,26 @@
 - export_text 313-333
 - q_emit 335-360
 `tools/query/lite.c`
-- struct lite_state 14-32
-- plain_type 36-46
-- copy_strict 50-74
-- source_progress 78-85
-- has_word 87-96
-- takes_of 100-117
-- lite_columns 120-156
-- ask 160-173
-- said 175-183
-- lite_key 186-223
-- lite_rows 226-272
-- lite_begin 276-289
-- lite_open 291-359
-- lite_datum 363-386
-- lite_next 388-447
-- lite_close 449-462
-- lite_number 464-466
-- change_sql 468-486
-- bound 488-506
-- lite_change 509-562
+- struct lite_state 14-33
+- plain_type 37-47
+- copy_strict 51-75
+- source_progress 79-86
+- has_word 88-97
+- takes_of 101-118
+- lite_columns 121-157
+- ask 161-174
+- said 176-184
+- lite_key 188-237
+- lite_rows 240-286
+- lite_begin 290-303
+- lite_open 305-373
+- lite_datum 377-400
+- lite_next 402-461
+- lite_close 463-481
+- lite_number 483-485
+- change_sql 487-508
+- bound 510-528
+- lite_change 531-584
 `tools/query/main.c`
 - struct q_guard 48-52
 - q_authorize 59-79
