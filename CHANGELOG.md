@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.14.0 — unreleased
+## 2.14.0 — 2026-12-27
 
 ### Added
 
@@ -12,7 +12,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - BSON's datetime, the timestamps of MessagePack and Ion and a property list's date are read, as RFC 3339 text; a file with one was refused before (D-326)
 - Python: a field of a dataclass may be a `datetime.datetime`, a `date` or a `time`, read by `fromisoformat` (D-326)
 
-## 2.13.0 — unreleased
+## 2.13.0 — 2026-12-27
+
+Not published by itself: it is a part of 2.14.0.
 
 ### Added
 

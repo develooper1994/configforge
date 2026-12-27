@@ -281,7 +281,7 @@ of a card's CI.
 <!-- index begin (scripts/work/index.py) -->
 | Order | Card | Version | Size | Needs | Status |
 | ----: | ---- | ------- | ----- | ----- | ------ |
-| 1 | [P-20](plan/P-measured.md#p-20) Where we are weakest first, by code that every format shares | 2.14.0 | large | nothing | open |
+| 1 | [P-20](plan/P-measured.md#p-20) Where we are weakest first, by code that every format shares | 2.15.0 | large | nothing | parked: put off by the maintainer, 2026-12-27 |
 | 2 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 3 | [P-21-m](plan/P-measured.md#p-21-m) One large document on many cores (parked) | 2.14.0 | large | [P-20](plan/P-measured.md#p-20) | parked: when asked |
 | 4 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |

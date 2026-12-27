@@ -6,6 +6,17 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
+## 0. Where it stopped, 2026-12-27 evening
+
+The maintainer: put speed (P-20) off, publish what is ready, stop.
+
+- **2.12.0**: `dev` is `78dec50b`, its full CI green; PR 387 takes it to `main`.
+- **2.13.0 and 2.14.0** go out as one version, 2.14.0: PR 385 (`claude/batch-19` to `dev`), its
+  full CI and the rehearsal of the release on the head that dated it. After 2.12.0 is in `main`:
+  merge 385, then a release PR from `dev`.
+- Tags are the maintainer's, on the merge commit in `main`: v2.11.0 is `bbe13d85`.
+- Then nothing is open: P-20 is parked. What is below this section is older.
+
 ## 1. What holds
 
 2.9.0 is released and is "Latest"; `main` and `dev` are at `ed612b1e`.

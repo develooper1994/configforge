@@ -7,7 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.14.0}: speed, what 2.12.0 does not have of it: P-20.
+1. {2.15.0}: speed, what 2.12.0 does not have of it: P-20 (put off).
 
 2.11.0 and 2.12.0 have no card left: what is to do before their releases is in
 `HANDOFF.md`.

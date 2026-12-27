@@ -49,8 +49,8 @@ rule of [Performance](../Performance.md). The other cards are in
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
 * **needs**: nothing
 * **size**: large
-* **version**: 2.14.0
-* **status**: open
+* **version**: 2.15.0
+* **status**: parked: put off by the maintainer, 2026-12-27
 * **decided**:
   * The list, of 2026-12-27, one reading of 1 MiB counted by callgrind (GCC; `--mode count`, which reads once: the `speed` mode chooses its rounds by the clock, so its counts do not compare). Instructions of ours for one of the rival's, where it does less: JSON `many-tiny` 1.8 (simdjson) and 1.3 (yyjson), `whitespace` 1.8 (simdjson), `strings-escape` 1.7 (simdjson) and 1.35 (yyjson), `mixed` 1.3 and `array-huge` 1.2 (yyjson); XML `nest-deep` 1.8, `mixed` 1.3 and `strings-escape` 1.1 (pugixml); JSON `numbers-edge` 1.13 and `records` 1.07. simdjson is its `ondemand` reader; by its `dom` one `many-tiny` is 1.46. Not behind, against what stood here: YAML `aliases` is an attack that we expand to its bound and refuse, and the others do not expand; tomlc17 refuses `nest-deep`.
   * A gain is judged by two measures side by side, the maintainer's, 2026-12-27: the work (instructions, simulated wrong guesses and misses) and the time (medians, rounds won in turn). It is one when they agree; where they do not, the reason is looked for first. Valgrind has no AVX-512: on a processor that has it the work counted is of the AVX2 path and the time is of the wider one. A writer is measured as a reader is, against the last release and with the same bench program: a change of the bench makes old numbers useless. An auditor who did not write the code goes over a group of gains before its release.
