@@ -649,8 +649,14 @@ CF_INLINE f64_wide f64_power(int q) {
 /* m, which is not 0 and has at most 17 digits, without its zeros at the end; `d` of its
    digits are behind the point. */
 static void gen_digits_whole(cf_u64 m, int d, cf_digits* out) {
-    size_t n = cf_u64_to_text(m, out->d, sizeof out->d);
+    size_t n;
 
+    /* A few digits, as most have, come with eight zeros or more. */
+    if ((m % (cf_u64)100000000u) == (cf_u64)0) {
+        m /= (cf_u64)100000000u;
+        d -= 8;
+    }
+    n      = cf_u64_to_text(m, out->d, sizeof out->d);
     out->k = (int)n - d;
     while (out->d[n - 1u] == '0') {
         --n;

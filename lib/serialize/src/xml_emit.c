@@ -53,24 +53,55 @@ static cf_bool xe_trimmed(const char* p, size_t n) {
     return (n == 0 || (!xe_blank(p[0]) && !xe_blank(p[n - 1]))) ? CF_TRUE : CF_FALSE;
 }
 
+/* Below this many bytes a look at each costs less than a scan by blocks does. */
+#define XE_SHORT 16u
+
 /* Whether the bytes are UTF-8 and every character of them is one XML has. */
 static cf_bool xe_chars(const char* p, size_t n) {
-    size_t i = 0u;
+    size_t   next = (n < XE_SHORT) ? n : 0u;
+    size_t   gap  = XE_SHORT;
+    unsigned high = 0u;
+    size_t   i;
 
-    for (;;) {
-        i += cfi_text_markup(&p[i], n - i, '<');
-        if (i >= n) {
-            break;
+    i = 0u;
+    if (n < XE_SHORT) { /* most are, and of ASCII */
+        while ((i < n) && ((unsigned char)p[i] >= 0x20u) &&
+               ((unsigned char)p[i] < 0x80u)) {
+            ++i;
         }
-        if ((unsigned char)p[i] < 0x20u && p[i] != '\t' && p[i] != '\n' &&
-            p[i] != '\r') {
+        if (i == n) {
+            return CF_TRUE;
+        }
+    }
+    /* By blocks, and byte by byte behind each place where a scan stops. */
+    for (; i < n; ++i) {
+        unsigned char c;
+
+        if (i >= next) {
+            const size_t run = cfi_text_markup(&p[i], n - i, '<');
+
+            gap = (run < XE_SHORT) ? (gap + gap) : XE_SHORT;
+            if (run != 0u) {
+                high = 0x80u; /* bytes past ASCII are not asked for there */
+            }
+            i += run;
+            if (i >= n) {
+                break;
+            }
+            next = i + gap;
+        }
+        c = (unsigned char)p[i];
+        if ((c < 0x20u) && (c != '\t') && (c != '\n') && (c != '\r')) {
             return CF_FALSE;
         }
-        if (p[i] == '\xEF' && (n - i) > 2u && (unsigned char)p[i + 1u] == 0xBFu &&
-            (unsigned char)p[i + 2u] >= 0xBEu) { /* U+FFFE and U+FFFF */
+        if ((c == 0xEFu) && ((n - i) > 2u) && ((unsigned char)p[i + 1u] == 0xBFu) &&
+            ((unsigned char)p[i + 2u] >= 0xBEu)) { /* U+FFFE and U+FFFF */
             return CF_FALSE;
         }
-        ++i;
+        high |= c;
+    }
+    if (high < 0x80u) {
+        return CF_TRUE;
     }
     return (cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
 }
@@ -159,49 +190,62 @@ cf_bool cfi_xml_declares(const char* name, size_t n) {
 static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
                       cf_bool refs) {
     /* The scan stops at all that is escaped but a quote and a dollar sign: a text that
-       has one where it counts goes byte by byte, and so do three bytes behind an
-       escape, for where they stand close the scan's start would cost more. */
-    const cf_bool scan =
-        ((attr && memchr(p, '"', n) != NULL) || (refs && memchr(p, '$', n) != NULL))
-            ? CF_FALSE
-            : CF_TRUE;
+       has one where it counts goes byte by byte, and so do a short text and the bytes
+       behind an escape, for where they stand close the scan's start would cost more. */
     size_t from = 0;
     size_t next = 0;
+    size_t gap  = XE_SHORT;
     size_t i;
 
+    if ((n < XE_SHORT) || (attr && memchr(p, '"', n) != NULL) ||
+        (refs && memchr(p, '$', n) != NULL)) {
+        next = n;
+    }
     for (i = 0; i < n; ++i) {
         const char* as;
+        size_t      len = 0u;
 
-        if (scan && i >= next) {
-            i += cfi_text_markup(&p[i], n - i, '>');
+        if (i >= next) {
+            const size_t run = cfi_text_markup(&p[i], n - i, '>');
+
+            gap = (run < XE_SHORT) ? (gap + gap) : XE_SHORT;
+            i += run;
             if (i >= n) {
                 break;
             }
+            next = i + gap;
         }
         if ((unsigned char)p[i] > (unsigned char)'>') {
             continue;
         }
         switch (p[i]) {
         case '&':
-            as = "&amp;";
+            as  = "&amp;";
+            len = 5u;
             break;
         case '<':
-            as = "&lt;";
+            as  = "&lt;";
+            len = 4u;
             break;
         case '>':
-            as = "&gt;";
+            as  = "&gt;";
+            len = 4u;
             break;
         case '\r':
-            as = "&#13;";
+            as  = "&#13;";
+            len = 5u;
             break;
         case '"':
-            as = attr ? "&quot;" : NULL;
+            as  = attr ? "&quot;" : NULL;
+            len = 6u;
             break;
         case '\n':
-            as = attr ? "&#10;" : NULL;
+            as  = attr ? "&#10;" : NULL;
+            len = 5u;
             break;
         case '\t':
-            as = attr ? "&#9;" : NULL;
+            as  = attr ? "&#9;" : NULL;
+            len = 4u;
             break;
         case '$': /* "${" is written "$${": one '$' more, before it */
             if (refs && i + 1u < n && p[i + 1u] == '{') {
@@ -217,9 +261,8 @@ static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
         }
         if (as != NULL) {
             cf_sink_write(out, p + from, i - from);
-            cfi_sink_puts(out, as);
+            cfi_sink_put(out, as, len);
             from = i + 1u;
-            next = i + 4u;
         }
     }
     cf_sink_write(out, p + from, n - from);

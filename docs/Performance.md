@@ -609,7 +609,9 @@ The library's code is the same; the compiler is told which way its tests go. GCC
 built with `-fprofile-generate`, run once over `records`, `mixed`, `strings-utf8` and
 `many-tiny` of six formats, built again with `-fprofile-use`; measured on twelve
 documents that the run had not seen (1 MiB, GCC, 2026-12-27; work is instructions,
-time the median of five).
+time the median of five). Work is the measure to trust here: the two rows of
+`nest-deep` for XML and JSON were read again in noisy rounds as 0.84 and 0.81 by time,
+with the same work.
 
 | Document | Work | Time |
 | --- | --- | --- |
@@ -629,10 +631,17 @@ A program that builds the library itself can have it by its own documents:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-fprofile-generate
-cmake --build build && <run your program over your own files>
-cmake -S . -B build -DCMAKE_C_FLAGS="-fprofile-use -fprofile-correction"
-cmake --build build
+cmake --build build --target configforge
+# link your program with build/libconfigforge.a and -fprofile-generate, and run it
+# over your own files
+cmake -S . -B build \
+    -DCMAKE_C_FLAGS="-fprofile-use -fprofile-correction -Wno-missing-profile"
+cmake --build build --target configforge
 ```
+
+`-Wno-missing-profile`: the library is built with warnings as errors, and a file that
+your program never ran has no profile. The library alone is built this way: the
+tests, inlined by a profile, meet false warnings of GCC's.
 
 `-flto` alone is not worth it: YAML and INI gained 3 to 14%, JSON `array-huge` lost 17%
 and `numbers-int` 5%.

@@ -7,13 +7,15 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
-- The writers of every text format copy runs of bytes, not a byte at a time, and find what they escape with the readers' scans: texts are written 14 to 16 times as fast as JSON and 60 to 75 times as YAML and TOML, records 2.9, 7 and 8 times, numbers 1.1 to 1.5 times; the bytes written are the same (P-20, D-319)
-- The binary formats are read faster: CBOR 1.3 to 2 times where values are small, MessagePack, BSON, UBJSON, Smile, Ion, Avro and bencode by 6 to 23% (P-20, D-319)
-- Very small JSON documents are read 10 to 13% faster (P-20)
-- Very small documents of every text format and of CBOR are read 2 to 21% faster again: a short UTF-8 text is checked without a loop (P-20)
+- The writers of every text format copy runs of bytes, not a byte at a time, and find what they escape with the readers' scans; the bytes written are the same. Against 2.11.0, 1 MiB, by time, GCC and Clang (P-20, D-319):
+  - long texts: JSON 12 to 17 times as fast, YAML about 60 (14 where they are not ASCII), TOML 38 to 79, XML 5 to 32
+  - records: JSON 3.6 and 3.9 times, YAML 10.8 and 10.4, TOML 7.6 and 11
+  - tables of many names: 1.5 to 3.8 times
+  - whole numbers 1.4 to 2 times; reals of a few digits 1.1 to 1.5, of 17 digits 1.4 to 1.9; one that is a power of two is turned to text about 30 times as fast
+  - texts of many escapes: JSON 1.6 and 1.7 times, YAML 1.2, TOML 1.1 and 1.2; XML 1.0 to 1.2
+- The binary formats are read faster: CBOR 1.3 to 1.8 times where values are small, MessagePack, BSON, UBJSON, Smile, Ion, Avro and bencode by 6 to 23% (P-20, D-319)
+- Very small documents of every text format and of CBOR are read faster, 3 to 22% by time and 1 to 4% by instructions: a short UTF-8 text is checked without a loop, and JSON asks less before its first value (P-20)
 - Strings of many escapes are read faster: JSON by 13% with GCC and 6% with Clang, TOML by 5% and 3% (P-20)
-- XML is written up to 20 times as fast where values are long, YAML 5 times where text is not ASCII and 1.3 to 3 times where names are many, TOML 1.1 to 1.6 times (P-20, D-319)
-- Numbers are written faster in every text format: a real of 17 digits or a power of two 2.6 times, a whole number by eight digits at once; compact JSON of small values 1.3 to 1.7 times, and its short names in one step (P-20, D-319)
 - `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
 
 ## 2.11.0 — 2026-12-27

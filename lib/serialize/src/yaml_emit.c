@@ -93,6 +93,18 @@ static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
     size_t first = 0u;
     size_t look  = 0u;
 
+    if (n < YAML_LONG) { /* most are short and have nothing to escape */
+        while ((i < n) && ((unsigned char)p[i] >= 0x20u) &&
+               ((unsigned char)p[i] < 0x7Fu) && (p[i] != '"') && (p[i] != '\\')) {
+            ++i;
+        }
+        if (i == n) {
+            cfi_sink_putc(out, '"');
+            cfi_sink_put(out, p, n);
+            cfi_sink_putc(out, '"');
+            return CF_TRUE;
+        }
+    }
     if (cf_text_utf8_valid(p, n) != n) {
         return CF_FALSE;
     }
