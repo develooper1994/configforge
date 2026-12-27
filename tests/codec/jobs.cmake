@@ -96,6 +96,7 @@ if(UNIX AND MKFIFO AND SH)
       TIMEOUT 20
       RESULT_VARIABLE rc
       OUTPUT_VARIABLE out)
+    file(REMOVE "${WORK}/pipe${n}") # a package of the tree takes no pipe
     string(REPLACE "pipe${n}" "pipe" said${n} "${rc}\n${out}")
   endforeach()
   if(NOT said1 STREQUAL said2 OR NOT said1 MATCHES "^1\npipe: .*g1.json: ok")
