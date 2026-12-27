@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 #include "cbor_internal.h"
+#include "sink_internal.h"
 
 #include <float.h>
 #include <string.h>
@@ -29,34 +30,21 @@
  * The keys are in the walk's order, not deterministic encoding's.
  * ================================================================== */
 
-/* An initial byte and the n bytes of `arg` after it, big-endian. */
-static void cbor_put(cf_sink* out, unsigned first, cf_u64 arg, size_t n) {
-    unsigned char b[9];
-    size_t        i;
-
-    b[0] = (unsigned char)first;
-    for (i = 0; i < n; ++i) {
-        b[1 + i] = (unsigned char)((arg >> (8u * (unsigned)(n - 1 - i))) & 0xFFu);
-    }
-    cf_sink_write(out, (const char*)b, n + 1);
-}
-
 /* A head in its shortest form: the argument in the initial byte below
    24, else in the fewest of 1, 2, 4 or 8 bytes after it. */
 static void cbor_put_head(cf_sink* out, unsigned major, cf_u64 arg) {
-    unsigned m = major << 5;
+    const unsigned m    = major << 5;
+    unsigned       size = 0u;
 
     if (arg < 24u) {
-        cbor_put(out, m | (unsigned)arg, 0, 0);
-    } else if (arg <= 0xFFu) {
-        cbor_put(out, m | 24u, arg, 1);
-    } else if (arg <= 0xFFFFu) {
-        cbor_put(out, m | 25u, arg, 2);
-    } else if (arg <= 0xFFFFFFFFu) {
-        cbor_put(out, m | 26u, arg, 4);
-    } else {
-        cbor_put(out, m | 27u, arg, 8);
+        cfi_sink_putc(out, (char)(unsigned char)(m | (unsigned)arg));
+        return;
     }
+    /* Each size is asked about in its turn, with nothing to foresee. */
+    size += (arg > 0xFFu) ? 1u : 0u;
+    size += (arg > 0xFFFFu) ? 1u : 0u;
+    size += (arg > 0xFFFFFFFFu) ? 1u : 0u;
+    cfi_sink_head(out, m | (24u + size), arg, (size_t)1u << size);
 }
 
 /* A text string; with `escape`, each ${ as $${, which the length counts. */
@@ -64,7 +52,11 @@ static void cbor_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape)
     const size_t extra = (escape != CF_FALSE) ? cf_text_ref_count(p, n) : 0u;
 
     cbor_put_head(out, 3, (cf_u64)n + (cf_u64)extra);
-    cfi_sink_text_refs(out, p, n, extra);
+    if (extra == 0u) {
+        cfi_sink_put(out, p, n);
+    } else {
+        cfi_sink_text_refs(out, p, n, extra);
+    }
 }
 
 static void cbor_put_int(cf_sink* out, cf_i64 i) {
@@ -125,7 +117,7 @@ static void cbor_put_real(cf_sink* out, double d) {
         } else {
             half = ((bits >> 63) != 0) ? 0xFC00u : 0x7C00u;
         }
-        cbor_put(out, 0xF9u, half, 2);
+        cfi_sink_head(out, 0xF9u, half, 2);
         return;
     }
     /* A double past FLT_MAX is not converted: that is undefined. The
@@ -136,20 +128,20 @@ static void cbor_put_real(cf_sink* out, double d) {
         memcpy(&single, &f, sizeof single);
         if (cf_f64_from_f32_bits(single) == d) {
             if (cbor_half(single, &half)) {
-                cbor_put(out, 0xF9u, half, 2);
+                cfi_sink_head(out, 0xF9u, half, 2);
             } else {
-                cbor_put(out, 0xFAu, single, 4);
+                cfi_sink_head(out, 0xFAu, single, 4);
             }
             return;
         }
     }
-    cbor_put(out, 0xFBu, bits, 8);
+    cfi_sink_head(out, 0xFBu, bits, 8);
 }
 
 #endif /* CF_WITH_REAL */
 
 static void cbor_put_byte(cf_sink* out, unsigned b) {
-    cbor_put(out, b, 0, 0);
+    cfi_sink_putc(out, (char)(unsigned char)b);
 }
 
 /* A map or an array: the document's own map has no name. Refused at the

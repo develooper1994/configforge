@@ -68,6 +68,51 @@ CF_INLINE void cfi_sink_putc(cf_sink* s, char c) {
     s->len += 1u;
 }
 
+/* The low n bytes of v, which are eight at most, the lowest first. With room for all
+   eight they go as one word, what is past the n being room that is written later. */
+CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
+    char   b[8];
+    size_t i;
+
+#if CF_WORD_LITTLE
+    if ((s->buf != NULL) && (s->len < s->cap) && ((s->cap - s->len) > 8u)) {
+        (void)memcpy(&s->buf[s->len], &v, 8u);
+        s->len += n;
+        return;
+    }
+#endif
+    for (i = 0; i < n; ++i) {
+        b[i] = (char)(unsigned char)((v >> (8u * (unsigned)i)) & 0xFFu);
+    }
+    cf_sink_write(s, b, n);
+}
+
+/* What a value of a binary format begins with: the byte `first`, and the low n bytes of
+   `arg`, which are eight at most, the highest first. */
+CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
+    char   b[9];
+    size_t i;
+
+#if CF_WORD_LITTLE
+    /* All eight whatever n is, for that is what a processor cannot foresee; none of
+       them counts for an n of 0. */
+    if ((s->buf != NULL) && (s->len < s->cap) && ((s->cap - s->len) > 9u)) {
+        const cf_u64 w  = CF_WORD_SWAP(arg << (8u * ((8u - (unsigned)n) & 7u)));
+        char* const  to = &s->buf[s->len];
+
+        to[0] = (char)(unsigned char)first;
+        (void)memcpy(&to[1], &w, 8u);
+        s->len += n + 1u;
+        return;
+    }
+#endif
+    b[0] = (char)(unsigned char)first;
+    for (i = 0; i < n; ++i) {
+        b[n - i] = (char)(unsigned char)((arg >> (8u * (unsigned)i)) & 0xFFu);
+    }
+    cf_sink_write(s, b, n + 1u);
+}
+
 /* The byte b in each of eight, and the top bit of each byte of w, all below 0x80, that
    is 0x80 less `below` or more. */
 #define NAME_ALL(b)                                                                    \
