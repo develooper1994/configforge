@@ -2875,22 +2875,22 @@
 - u64_eight 186-194
 - u64_lead 197-204
 - u64_all_eight 206-210
-- u64_words 214-235
-- cf_u64_to_text 238-280
-- cf_i64_to_text 282-305
-- struct cf_fmt_out 314-318
-- cf_put 320-325
-- cf_puts_n 328-335
-- cf_put_hex 337-351
-- cf_vformat 353-465
-- cf_vfmt 467-474
-- cf_fmt 476-489
-- cf_fmt_append 491-513
-- fmt_control 517-530
-- fmt_put_shown 533-548
-- cfi_fmt_shown 550-578
-- cfi_text_plain 580-587
-- cf_port_description 593-603
+- u64_words 214-238
+- cf_u64_to_text 241-283
+- cf_i64_to_text 285-319
+- struct cf_fmt_out 328-332
+- cf_put 334-339
+- cf_puts_n 342-349
+- cf_put_hex 351-365
+- cf_vformat 367-479
+- cf_vfmt 481-488
+- cf_fmt 490-503
+- cf_fmt_append 505-527
+- fmt_control 531-544
+- fmt_put_shown 547-562
+- cfi_fmt_shown 564-592
+- cfi_text_plain 594-601
+- cf_port_description 607-617
 `lib/serialize/include/configforge/cf_docedit.h`
 - #define CONFIGFORGE_CF_DOCEDIT_H 29
 - enum cf_doc_op 43-51

@@ -40,6 +40,29 @@ static void test_i64(void) {
     check_text(buf, "9223372036854775807", "i64 max");
     cf_i64_to_text(CF_I64_MIN, buf, sizeof buf);
     check_text(buf, "-9223372036854775808", "i64 min");
+    {
+        /* Room for a word behind the digits: another way than the one above. */
+        static const struct {
+            cf_i64      v;
+            const char* text;
+        } all[] = {{0, "0"},
+                   {9, "9"},
+                   {-9, "-9"},
+                   {10, "10"},
+                   {-10, "-10"},
+                   {99999999, "99999999"},
+                   {-100000000, "-100000000"},
+                   {CF_I64_MAX, "9223372036854775807"},
+                   {CF_I64_MIN, "-9223372036854775808"}};
+        char   wide[64];
+        size_t k;
+
+        for (k = 0; k < (sizeof all / sizeof all[0]); ++k) {
+            check(cf_i64_to_text(all[k].v, wide, sizeof wide) == strlen(all[k].text),
+                  "how long an integer's text is");
+            check_text(wide, all[k].text, "an integer with room behind it");
+        }
+    }
 
     check(cf_text_to_i64("9223372036854775807", 19, &v, NULL) && v == CF_I64_MAX,
           "parse i64 max");

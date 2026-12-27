@@ -215,7 +215,10 @@ static size_t u64_words(cf_u64 v, char* to) {
     const cf_u64 part = (cf_u64)100000000u;
     size_t       n;
 
-    if (v < part) {
+    if (v < (cf_u64)10) { /* the number met most, and lists hold nothing else */
+        to[0] = (char)('0' + (int)v);
+        n     = 1u;
+    } else if (v < part) {
         n = u64_lead(to, (cf_u32)v);
     } else {
         const cf_u64 up = v / part;
@@ -285,6 +288,17 @@ size_t cf_i64_to_text(cf_i64 v, char* buf, size_t cap) {
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
+#if CF_WORD_LITTLE
+    if (cap > U64_TEXT_ROOM) {
+        /* The sign without a question: signs come in no order that a processor could
+           guess. The mark is written always and stands only under 0. */
+        const size_t under = (size_t)((cf_u64)v >> 63);
+        const cf_u64 all   = (cf_u64)0 - (cf_u64)under;
+
+        buf[0] = '-';
+        return under + u64_words(((cf_u64)v ^ all) + (cf_u64)under, &buf[under]);
+    }
+#endif
     if (v < 0) {
         size_t n;
         /* Negate through the unsigned domain: defined for CF_I64_MIN. */
