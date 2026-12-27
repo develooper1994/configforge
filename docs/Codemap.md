@@ -2844,36 +2844,37 @@
 - #define CF_ANALYZER_FILLED 328
 - #define CF_ANALYZER_COUNTED 330
 - #define CF_ANALYZER_FILLED 331
-- #define CF_HAVE_CLZ64 343
-- #define CF_HAVE_CLZ64 345
-- #define CF_WORD_LITTLE 349
-- #define CF_WORD_SWAP 351
-- #define CF_WORD_LITTLE 353
-- #define CF_HAVE_AVX2_ASKED 366
-- #define CF_HAVE_AVX2_ASKED 368
-- #define CF_HAVE_AVX512_ASKED 371
-- #define CF_HAVE_AVX512_ASKED 373
-- #define CF_ATOMIC_KIND 386
-- #define CF_ATOMIC_GCC_ATOMIC 389
-- #define CF_ATOMIC_KIND 390
-- #define CF_ATOMIC_GCC_SYNC 393
+- #define CF_ANALYZER_BOUNDS 339
+- #define CF_HAVE_CLZ64 351
+- #define CF_HAVE_CLZ64 353
+- #define CF_WORD_LITTLE 357
+- #define CF_WORD_SWAP 359
+- #define CF_WORD_LITTLE 361
+- #define CF_HAVE_AVX2_ASKED 374
+- #define CF_HAVE_AVX2_ASKED 376
+- #define CF_HAVE_AVX512_ASKED 379
+- #define CF_HAVE_AVX512_ASKED 381
 - #define CF_ATOMIC_KIND 394
-- #define CF_ATOMIC_WIN32 396
-- #define CF_ATOMIC_KIND 397
-- #define CF_ATOMIC_C11 401
+- #define CF_ATOMIC_GCC_ATOMIC 397
+- #define CF_ATOMIC_KIND 398
+- #define CF_ATOMIC_GCC_SYNC 401
 - #define CF_ATOMIC_KIND 402
-- #define CF_ATOMIC_NONE 404
+- #define CF_ATOMIC_WIN32 404
 - #define CF_ATOMIC_KIND 405
-- struct cf_refcount 414-416
-- cf_is_digit 438-440
-- cf_is_upper 441-443
-- cf_is_lower 444-446
-- cf_is_alpha 447-449
-- cf_is_alnum 450-452
-- cf_is_space 453-456
-- cf_to_lower 457-459
-- cf_to_upper 460-462
-- #define CF_I64_DIGITS 475
+- #define CF_ATOMIC_C11 409
+- #define CF_ATOMIC_KIND 410
+- #define CF_ATOMIC_NONE 412
+- #define CF_ATOMIC_KIND 413
+- struct cf_refcount 422-424
+- cf_is_digit 446-448
+- cf_is_upper 449-451
+- cf_is_lower 452-454
+- cf_is_alpha 455-457
+- cf_is_alnum 458-460
+- cf_is_space 461-464
+- cf_to_lower 465-467
+- cf_to_upper 468-470
+- #define CF_I64_DIGITS 483
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -4261,13 +4262,13 @@
 `lib/serialize/src/schema_internal.h`
 - struct cfi_schema_order 75-78
 `lib/serialize/src/sink_internal.h`
-- cfi_sink_copy 16-46
-- cfi_sink_put 49-56
-- cfi_sink_puts 59-61
-- cfi_sink_putc 64-69
-- cfi_sink_low 73-91
-- cfi_sink_head 95-119
-- cfi_name_bare 130-160
+- cfi_sink_copy 21-51
+- cfi_sink_put 57-64
+- cfi_sink_puts 67-69
+- cfi_sink_putc 72-77
+- cfi_sink_low 81-99
+- cfi_sink_head 103-127
+- cfi_name_bare 138-168
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51

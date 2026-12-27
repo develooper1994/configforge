@@ -1129,7 +1129,7 @@ static void test_binary_room(void) {
         size_t          cap;
         size_t          bad = 0;
 
-        if (c == NULL) {
+        if (c == NULL || !can_write(c)) {
             continue;
         }
         cf_sink_init(&all, whole, sizeof whole);
