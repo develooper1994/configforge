@@ -371,9 +371,10 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b, const char* name,
             return CF_FALSE;
         }
     } else {
-        static const cf_u64 lengths[] = {1u, 2u, 4u, 8u, 16u};
+        /* d4 to d8 alone come here; the mask says it to an analyzer. */
+        static const cf_u64 lengths[8] = {1u, 2u, 4u, 8u, 16u, 0u, 0u, 0u};
 
-        len = lengths[b - 0xD4u];
+        len = lengths[(b - 0xD4u) & 7u];
     }
     if (!mp_arg(s, start, 1, &type)) {
         return CF_FALSE;

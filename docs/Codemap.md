@@ -4085,13 +4085,13 @@
 - mp_map 252-299
 - mp_array 301-331
 - mp_timestamp 335-358
-- mp_ext 362-391
-- mp_item 393-511
-- mp_document 514-548
-- mp_decode_with 550-558
-- mp_decode_stream 562-573
-- mp_decode 579-581
-- cfi_msgpack_decode_writeback 584-587
+- mp_ext 362-392
+- mp_item 394-512
+- mp_document 515-549
+- mp_decode_with 551-559
+- mp_decode_stream 563-574
+- mp_decode 580-582
+- cfi_msgpack_decode_writeback 585-588
 `lib/serialize/src/msgpack_emit.c`
 - mp_put_str_head 27-40
 - mp_put_text 43-55
