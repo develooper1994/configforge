@@ -6,6 +6,9 @@ cf_component_tests(serialize configforge_serialize)
 cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu test_lazy
               test_stream test_inplace test_csv test_html
               test_stream_native)
+# Under Valgrind on a slow machine its reads, each document cut at each byte, take
+# about as long as verify.cmake lets a test run, 900 seconds. None of them is left out.
+set_tests_properties(unit.test_stream_native PROPERTIES TIMEOUT 2400)
 # M-14: it reads tests/codec/pairs.manifest and its documents from the root.
 set_tests_properties(unit.test_dom PROPERTIES WORKING_DIRECTORY
                                                 ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
