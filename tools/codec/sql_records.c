@@ -568,6 +568,20 @@ static cf_bool sr_reserved(const sr_ctx* c, const char* p, size_t n) {
     return CF_FALSE;
 }
 
+/* The columns that every table of PostgreSQL has already, whatever the quotes. */
+static cf_bool sr_system(const char* p, size_t n) {
+    static const char* const its[] = {"ctid", "xmin", "cmin",
+                                      "xmax", "cmax", "tableoid"};
+    size_t                   i;
+
+    for (i = 0; i < sizeof its / sizeof its[0]; ++i) {
+        if (strlen(its[i]) == n && memcmp(its[i], p, n) == 0) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
 static cf_bool sr_names(sr_ctx* c) {
     const size_t most  = (c->dialect == SQ_SQLITE) ? 1990u : 1590u;
     size_t       count = 0, room;
@@ -611,6 +625,9 @@ static cf_bool sr_names(sr_ctx* c) {
                                SR_NODES);
             } else if (c->dialect == SQ_POSTGRES && m->plen > 63u) {
                 ok = sr_refuse(c, m->seen, "PostgreSQL cuts a name at 63 bytes",
+                               SR_NODES);
+            } else if (c->dialect == SQ_POSTGRES && sr_system(m->path, m->plen)) {
+                ok = sr_refuse(c, m->seen, "a column of PostgreSQL's own has that name",
                                SR_NODES);
             } else {
                 /* a name for a column */

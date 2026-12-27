@@ -142,6 +142,11 @@ no("a\\[1\\]\\.b: is an empty list, and other"
 no("a\\[0\\]\\.b: a number of more digits" "{\"a\": [{\"b\": 18446744073709551615}]}")
 no("a\\[0\\]\\.b: -0\\.0, whose sign" "{\"a\": [{\"b\": -0.0}]}")
 no("a\\[0\\]\\._pos: _id, _pos and _parent are" "{\"a\": [{\"_pos\": 1}]}")
+foreach(name ctid xmin cmin xmax cmax tableoid)
+  no("a\\[0\\]\\.${name}: a column of PostgreSQL's own has that name${nodes}"
+     "{\"a\": [{\"${name}\": 1}]}" --dialect postgres)
+  sq(0 - no.json --to sql)
+endforeach()
 no("'(B|b)': another name differs from it in case" "{\"a\": [{\"b\": 1, \"B\": 1}]}")
 no("'(A|a)': another name differs from it in case"
    "{\"a\": [{\"b\": 1}], \"A\": [{\"b\": 1}]}")

@@ -39,11 +39,20 @@
 #ifndef CF_WITH_JSON
 #define CF_WITH_JSON 1
 #endif
+#ifndef CF_WITH_JSONL
+#define CF_WITH_JSONL CF_WITH_JSON
+#endif
+#if CF_WITH_JSONL && !CF_WITH_JSON
+#error "CF_WITH_JSONL needs CF_WITH_JSON"
+#endif
 #ifndef CF_WITH_TOML
 #define CF_WITH_TOML 1
 #endif
 #ifndef CF_WITH_PROPERTIES
 #define CF_WITH_PROPERTIES 1
+#endif
+#ifndef CF_WITH_CSV
+#define CF_WITH_CSV 1
 #endif
 #ifndef CF_WITH_CBOR
 #define CF_WITH_CBOR 1
@@ -127,7 +136,13 @@
 #define CF_WITH_PATTERN 0
 #endif
 #ifndef CF_WITH_XML
-#define CF_WITH_XML 0
+#define CF_WITH_XML 1
+#endif
+#ifndef CF_WITH_HTML
+#define CF_WITH_HTML CF_WITH_JSON
+#endif
+#if CF_WITH_HTML && !CF_WITH_JSON
+#error "CF_WITH_HTML needs CF_WITH_JSON"
 #endif
 /* On by default: read by the built-in parser, which needs nothing
    (D-69); libfyaml or libyaml only when the build asks for one. */
@@ -151,6 +166,9 @@
 #endif
 #ifndef CF_WITH_EMIT
 #define CF_WITH_EMIT 1
+#endif
+#ifndef CF_WITH_DOCEDIT
+#define CF_WITH_DOCEDIT 1
 #endif
 #ifndef CF_WITH_DOM
 #define CF_WITH_DOM 1

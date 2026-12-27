@@ -114,7 +114,7 @@ void tool_jobs_run(unsigned threads, size_t count, tool_job job, void* ctx) {
 #if defined(CF_TOOL_PTHREADS)
     pthread_t thread[TOOL_JOBS_MOST];
 #else
-    HANDLE thread[TOOL_JOBS_MOST];
+    HANDLE thread[TOOL_JOBS_MOST] = {NULL};
 #endif
 
     if ((size_t)want > count) {
