@@ -331,6 +331,14 @@ typedef int cf_bool;
 #define CF_ANALYZER_FILLED ((void)0)
 #endif
 
+/* And of GCC's (-fanalyzer, which has the check since 13): -Wanalyzer-out-of-bounds, a
+   read past an object, in a function that reads by a count its caller gives. The
+   analyzer takes the branch of a longer count with an object that is shorter. The
+   pragma stands around the function, with the reason. */
+#if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 13)
+#define CF_ANALYZER_BOUNDS 1
+#endif
+
 /* ------------------------------------------------------------------ *
  * Bits of a word
  *

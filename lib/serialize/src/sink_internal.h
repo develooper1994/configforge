@@ -12,7 +12,12 @@
 
 /* Most of what a writer writes is a mark, a name or a number: up to sixteen bytes are
    two halves that may overlap, without a call. All is read before any is written, for a
-   caller's bytes may lie in the sink's own buffer. */
+   caller's bytes may lie in the sink's own buffer. `p` has `n` bytes, which an analyzer
+   does not hold against the branch it takes. */
+#if defined(CF_ANALYZER_BOUNDS)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wanalyzer-out-of-bounds"
+#endif
 CF_INLINE void cfi_sink_copy(char* to, const char* p, size_t n) {
     if (n > 16u) {
         (void)memmove(to, p, n);
@@ -44,6 +49,9 @@ CF_INLINE void cfi_sink_copy(char* to, const char* p, size_t n) {
         /* nothing */
     }
 }
+#if defined(CF_ANALYZER_BOUNDS)
+#pragma GCC diagnostic pop
+#endif
 
 /* As cf_sink_write. */
 CF_INLINE void cfi_sink_put(cf_sink* s, const char* p, size_t n) {
