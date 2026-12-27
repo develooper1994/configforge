@@ -184,7 +184,7 @@ branch is posted in issue 151; it is then taken into this one.
 Dr. Memory 2.6.0 (September 2023, its newest release) was tried on Linux at the
 maintainer's wish. It ends with SIGFPE inside libc before the program starts, on a
 program of one line too, where Valgrind is right in each of seven known cases. It is
-not taken. Windows is where a checker is missing: a job of the full tier that builds
-with MSVC's `/fsanitize=address` and runs the unit tests, to be added with 2.12.0's
-pull request. It does not find reads of memory that was never written; Valgrind on
+not taken. On Windows a checker was missing: the job `sanitize-windows` of the full
+tier builds the preset `sanitize` with MSVC and runs the unit tests. It has not run
+yet; its first run is 2.12.0's full CI. It does not find reads of memory that was never written; Valgrind on
 Linux does.
