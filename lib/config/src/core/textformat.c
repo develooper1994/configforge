@@ -290,87 +290,28 @@ static cf_bool format_uuid(const char* p, size_t n) {
     return CF_TRUE;
 }
 
-/* The two digits at `p`, or 100. */
-static int format_two(const char* p) {
-    return (format_digit(p[0]) && format_digit(p[1]))
-               ? (((p[0] - '0') * 10) + (p[1] - '0'))
-               : 100;
-}
-
 /* RFC 3339, 5.6, full-date, and 5.7: a day that the month has. */
 static cf_bool format_date(const char* p, size_t n) {
-    int century;
-    int year;
-    int month;
-    int day;
-    int days = 31;
+    cf_datetime d;
 
-    if ((n != 10u) || (p[4] != '-') || (p[7] != '-')) {
-        return CF_FALSE;
-    }
-    century = format_two(p);
-    year    = format_two(p + 2);
-    month   = format_two(p + 5);
-    day     = format_two(p + 8);
-    if ((century > 99) || (year > 99) || (month < 1) || (month > 12)) {
-        return CF_FALSE;
-    }
-    if (month == 2) {
-        /* A year of a full century leaps when the century does. */
-        const int leaps = (year == 0) ? century : year;
-
-        days = ((leaps % 4) == 0) ? 29 : 28;
-    } else if ((month == 4) || (month == 6) || (month == 9) || (month == 11)) {
-        days = 30;
-    } else {
-        /* 31 */
-    }
-    return ((day >= 1) && (day <= days)) ? CF_TRUE : CF_FALSE;
+    return (cf_datetime_parse(p, n, &d, NULL) && (d.has == CF_DATETIME_DATE))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
-/* RFC 3339, 5.6, date-time. A leap second is the last of a day in UTC; whether that
-   day had one is a table's to say, and there is none here. */
+/* RFC 3339, 5.6, date-time: seconds and an offset, and no space for the T. A leap
+   second is the last of a day in UTC; whether that day had one is a table's to say, and
+   there is none here. */
 static cf_bool format_date_time(const char* p, size_t n) {
-    size_t i = 19;
-    int    hour;
-    int    minute;
-    int    second;
-    int    utc; /* the minute of the day */
+    cf_datetime d;
+    int         utc; /* the minute of the day */
 
-    if ((n < 20u) || !format_date(p, 10) || ((p[10] != 'T') && (p[10] != 't')) ||
-        (p[13] != ':') || (p[16] != ':')) {
+    if ((n < 20u) || (p[10] == ' ') || (p[16] != ':') ||
+        !cf_datetime_parse(p, n, &d, NULL) || ((d.has & CF_DATETIME_OFFSET) == 0u)) {
         return CF_FALSE;
     }
-    hour   = format_two(p + 11);
-    minute = format_two(p + 14);
-    second = format_two(p + 17);
-    if ((hour > 23) || (minute > 59) || (second > 60)) {
-        return CF_FALSE;
-    }
-    if (p[i] == '.') {
-        const size_t k = format_digits(p, n, i + 1u);
-
-        if (k == 0u) {
-            return CF_FALSE;
-        }
-        i += k + 1u;
-    }
-    utc = (hour * 60) + minute;
-    if (((n - i) == 6u) && ((p[i] == '+') || (p[i] == '-')) && (p[i + 3u] == ':')) {
-        const int hours   = format_two(p + i + 1u);
-        const int minutes = format_two(p + i + 4u);
-        const int away    = (hours * 60) + minutes;
-
-        if ((hours > 23) || (minutes > 59)) {
-            return CF_FALSE;
-        }
-        utc += (p[i] == '+') ? (1440 - away) : away;
-    } else if (((n - i) != 1u) || ((p[i] != 'Z') && (p[i] != 'z'))) {
-        return CF_FALSE;
-    } else {
-        /* UTC */
-    }
-    return ((second < 60) || ((utc % 1440) == 1439)) ? CF_TRUE : CF_FALSE;
+    utc = ((d.hour * 60) + d.minute + 1440) - d.offset;
+    return ((d.second < 60) || ((utc % 1440) == 1439)) ? CF_TRUE : CF_FALSE;
 }
 
 cf_bool cfi_text_format_holds(cf_text_format f, const char* p, size_t n) {

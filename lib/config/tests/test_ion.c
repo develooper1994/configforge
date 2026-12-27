@@ -284,12 +284,44 @@ static void test_heads(void) {
     one_refused("82 ff fe", "a string that is not UTF-8", "ff fe");
 }
 
+static void one_date(const char* value, const char* want) {
+    static char hex[512];
+    cf_config*  c;
+
+    one(hex, value);
+    c = reads(hex);
+    if (c != NULL) {
+        check_text(cf_get_text(c, "name", ""), want, want);
+    }
+    cf_config_free(c);
+}
+
+/* Parts in UTC, and a text in the timestamp's own offset (D-326). */
+static void test_dates(void) {
+    one_date("65 c0 0f d0 81 81", "2000-01-01");
+    one_date("67 80 0f d0 81 81 80 80", "2000-01-01T00:00:00Z");
+    one_date("68 c0 0f d0 81 81 80 80 81", "2000-01-01T00:00:01-00:00");
+    one_date("69 01 b4 0f d0 81 81 80 80 81", "2000-01-01T03:00:01+03:00");
+    one_date("69 41 b4 0f d0 81 81 80 80 81", "1999-12-31T21:00:01-03:00");
+    one_date("6a 80 0f d0 81 81 80 80 81 c3 7b", "2000-01-01T00:00:01.123Z");
+    one_date("69 80 0f d0 81 81 80 80 81 80", "2000-01-01T00:00:01Z");
+    one_date("6b 80 0f d0 81 81 80 80 81 ca 03 e8", "2000-01-01T00:00:01.0000001Z");
+}
+
 static void test_refusals(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c;
 
-    one_refused("63 80 0f d0", "a timestamp, which a configuration has no type for",
-                "a timestamp");
+    one_refused("63 80 0f d0", "a year or a month alone", "a year");
+    one_refused("64 80 0f d0 81", "a year or a month alone", "and a month");
+    one_refused("65 80 0f d0 82 9e", "no date and time", "the 30th of February");
+    one_refused("66 80 0f d0 81 81 81", "no date and time", "an hour without minutes");
+    one_refused("68 80 0f d0 81 81 81 81 bc", "no date and time", "a second 60");
+    one_refused("6a 80 0f d0 81 81 81 81 81 c1 0a", "not under a second", "10 tenths");
+    one_refused("6a 80 0f d0 81 81 81 81 81 c1 81", "with a sign", "minus a tenth");
+    one_refused("6a 80 0f d0 81 81 81 81 81 ca 01", "finer than a nanosecond",
+                "a tenth of one");
+    one_refused("69 80 0f d0 81 81 81 81 81 01", "longer than", "an exponent cut");
     one_refused("61 80", "a length that values", "one of a byte");
     one_refused("91 61", "a byte string, which a configuration has no type for",
                 "clob");
@@ -384,6 +416,7 @@ int main(void) {
     test_decimals();
     test_symbols();
     test_heads();
+    test_dates();
     test_refusals();
 #if CF_KEY_MAX > (CF_MAX_DEPTH * 5)
     test_depth();

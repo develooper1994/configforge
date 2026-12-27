@@ -99,6 +99,7 @@ static void test_launch_agent(void) {
 
 static void test_text(void) {
     one_text("<string/>", "");
+    one_text("<date>2026-12-24T00:00:00Z</date>", "2026-12-24T00:00:00Z");
     one_text("<string></string>", "");
     one_text("<string> as it stands </string>", " as it stands ");
     one_text("<string>&lt;&gt;&amp;&quot;&apos;</string>", "<>&\"'");
@@ -211,8 +212,9 @@ static void test_structure(void) {
     refused(with("<b/>"), "an element that a property list does not have here, <...>");
     refused(with("<plist/>"), "does not have here, <plist>");
     refused(with("text"), "text where an element belongs");
-    refused(with("<date>2026-12-24T00:00:00Z</date>"),
-            "a date, which a configuration has");
+    refused(with("<date>2026-02-30T00:00:00Z</date>"), "a date that is not YYYY-MM-DD");
+    refused(with("<date>2026-12-24</date>"), "a date that is not YYYY-MM-DD");
+    refused(with("<date/>"), "a date that is not YYYY-MM-DD");
     refused(with("<data>AAAA</data>"), "data, which a configuration has no type for");
     /* A name with a capital is no key of a configuration, in every format. */
     refused("<plist><dict><key>Label</key><true/></dict></plist>",

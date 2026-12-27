@@ -11,7 +11,8 @@
  * its own is refused, so that no entity can be declared: neither the attacks by
  * expansion nor those by a file named from outside have anything to work with.
  *
- * Dates and data are refused by name. Values are placed by line and column.
+ * A date is its text (D-326); data is refused by name. Values are placed by line and
+ * column.
  */
 
 #include "codecs_internal.h"
@@ -705,6 +706,16 @@ static cf_bool px_scalar(px_scan* s, const cfi_spot* w, const px_tag* t,
     } else if (t->name == PX_REAL) {
         ok     = px_real(s, w, p, len, &v, &textual);
         number = (textual == CF_FALSE) ? CF_TRUE : CF_FALSE;
+    } else if (t->name == PX_DATE) {
+        cf_datetime d;
+
+        textual = CF_TRUE;
+        ok      = (cf_datetime_parse(p, len, &d, NULL) &&
+                   ((d.has & CF_DATETIME_OFFSET) != 0u))
+                      ? CF_TRUE
+                      : cfi_cur_fail_at(&s->c, w, CF_REASON_SYNTAX,
+                                        "a date that is not YYYY-MM-DDTHH:MM:SSZ");
+        cf_value_text(&v, p, len);
     } else if (len != 0u) {
         ok = px_fail_tag(s, w, CF_REASON_SYNTAX, "text inside", t);
     } else {
@@ -757,12 +768,10 @@ static cf_bool px_value(px_scan* s, const cfi_spot* w, const px_tag* t,
     case PX_STRING:
     case PX_INTEGER:
     case PX_REAL:
+    case PX_DATE:
     case PX_TRUE:
     case PX_FALSE:
         return px_scalar(s, w, t, name, nlen);
-    case PX_DATE:
-        return cfi_cur_fail_at(&s->c, w, CF_REASON_UNSUPPORTED,
-                               "a date, which a configuration has no type for");
     case PX_DATA:
         return cfi_cur_fail_at(&s->c, w, CF_REASON_UNSUPPORTED,
                                "data, which a configuration has no type for");

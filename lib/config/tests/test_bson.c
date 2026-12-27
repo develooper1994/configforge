@@ -170,7 +170,6 @@ static void test_kinds(void) {
     } kinds[] = {{"05", "a byte string"},
                  {"06", "undefined"},
                  {"07", "an ObjectId"},
-                 {"09", "a datetime"},
                  {"0b", "a regular expression"},
                  {"0c", "a DBPointer"},
                  {"0d", "JavaScript"},
@@ -188,6 +187,28 @@ static void test_kinds(void) {
         sprintf(hex, "{ %s 61 00 00 00 00 00 }", kinds[i].element);
         refused(hex, kinds[i].says, kinds[i].says);
     }
+}
+
+static void test_dates(void) {
+    cf_error err = CF_ERROR_INIT;
+    /* 2012-12-24T12:15:30.501Z, the epoch, a millisecond before it, and the last */
+    cf_config* c =
+        read("{ 09 61 00 c5 d8 d6 cc 3b 01 00 00  09 62 00 00 00 00 00 00 00 "
+             "00 00  09 63 00 ff ff ff ff ff ff ff ff  "
+             "09 64 00 ff db 1f d2 77 e6 00 00 }",
+             &err);
+
+    check(c != NULL, err.message);
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), "2012-12-24T12:15:30.501Z", "a date");
+        check_text(cf_get_text(c, "b", ""), "1970-01-01T00:00:00Z", "the epoch");
+        check_text(cf_get_text(c, "c", ""), "1969-12-31T23:59:59.999Z", "before it");
+        check_text(cf_get_text(c, "d", ""), "9999-12-31T23:59:59.999Z", "the last");
+    }
+    cf_config_free(c);
+    refused("{ 09 61 00 00 dc 1f d2 77 e6 00 00 }",
+            "a date outside the years 0 to 9999", "a millisecond later");
+    refused("{ 09 61 00 00 00 }", "longer than its document", "a short one");
 }
 
 static void test_refusals(void) {
@@ -418,6 +439,7 @@ int main(void) {
     test_containers();
     test_reals();
     test_kinds();
+    test_dates();
     test_refusals();
     test_nul();
     test_long_array();

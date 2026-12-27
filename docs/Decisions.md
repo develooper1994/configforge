@@ -345,6 +345,7 @@ gets reopened every six months.
 | [D-323](decisions/D-323.md) | `codec check` reads many files on threads of the tool's own | adds to D-73 | Built |
 | [D-324](decisions/D-324.md) | A script of SQL for DuckDB | adds to D-315, D-316 | Built |
 | [D-325](decisions/D-325.md) | `UPDATE` changes a table of SQLite or PostgreSQL | adds to D-320, amends D-246 | Built |
+| [D-326](decisions/D-326.md) | One reader of dates and times, whose value is a text | adds to D-62, amends D-141, D-142, D-143, D-288 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

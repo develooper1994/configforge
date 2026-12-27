@@ -1382,100 +1382,27 @@ static int toml_fixed(const char* p, const char* end, size_t n) {
                                                                                : -1;
 }
 
-/* HH:MM[:SS[.fraction]] at s->t.p, as TOML 1.1 writes a time: seconds
-   are optional, a fraction only after them, and 60 is a leap second. */
-static cf_bool toml_time(toml_scan* s) {
-    int h = toml_fixed(s->t.p, s->t.end, 2), m, sec;
-    if ((h < 0) || ((s->t.end - s->t.p) < 5) || (s->t.p[2] != ':')) {
-        return CF_FALSE;
-    }
-    m = toml_fixed(s->t.p + 3, s->t.end, 2);
-    if ((h > 23) || (m < 0) || (m > 59)) {
-        return CF_FALSE;
-    }
-    if (((s->t.end - s->t.p) < 6) || (s->t.p[5] != ':')) {
-        s->t.p += 5;
-        return CF_TRUE; /* no seconds */
-    }
-    sec = ((s->t.end - s->t.p) >= 8) ? toml_fixed(s->t.p + 6, s->t.end, 2) : -1;
-    if ((sec < 0) || (sec > 60)) {
-        return CF_FALSE;
-    }
-    s->t.p += 8;
-    if ((s->t.p < s->t.end) && (*s->t.p == '.')) {
-        ++s->t.p;
-        if ((s->t.p >= s->t.end) || !cf_is_digit((unsigned char)*s->t.p)) {
-            return CF_FALSE;
-        }
-        while ((s->t.p < s->t.end) && cf_is_digit((unsigned char)*s->t.p)) {
-            ++s->t.p;
-        }
-    }
-    return CF_TRUE;
-}
-
 /* A date, a time, or both, with or without an offset: TOML's four kinds
-   of date-time (RFC 3339, the date checked against its month, leap years
-   included). The library has no date type, so the value is its text, as
-   written, for a definition to type: a key defined as text takes it as
-   it is, and nothing reads it as a number. Called only where the text
-   begins as a date or a time does. */
+   of date-time (RFC 3339, read by cfi_datetime_read as every date is). The library has
+   no date type, so the value is its text, as written, for a definition to type: a key
+   defined as text takes it as it is, and nothing reads it as a number. Called only
+   where the text begins as a date or a time does. */
 static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
-    static const int days[12] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    const char*      start    = s->t.p;
+    const char* start = s->t.p;
+    const char* why   = NULL;
+    cf_datetime d;
+    size_t      n = cfi_datetime_read(start, (size_t)(s->t.end - start), &d, &why);
 
-    if ((toml_fixed(s->t.p, s->t.end, 4) >= 0) && ((s->t.end - s->t.p) >= 10) &&
-        (s->t.p[4] == '-') && (s->t.p[7] == '-')) {
-        int y    = toml_fixed(s->t.p, s->t.end, 4),
-            mo   = toml_fixed(s->t.p + 5, s->t.end, 2),
-            d    = toml_fixed(s->t.p + 8, s->t.end, 2);
-        int leap = (((y % 4) == 0) && ((y % 100) != 0)) || ((y % 400) == 0);
-        if ((mo < 1) || (mo > 12) || (d < 1) || (d > days[mo - 1]) ||
-            ((mo == 2) && (d == 29) && !leap)) {
-            return toml_fail(s, start, CF_REASON_NUMBER,
-                             "not a date: the month or the day is out of range");
-        }
-        s->t.p += 10;
-        /* A space is the delimiter only when a time follows it. */
-        if ((s->t.p < s->t.end) &&
-            ((*s->t.p == 'T') || (*s->t.p == 't') ||
-             ((*s->t.p == ' ') && (toml_fixed(s->t.p + 1, s->t.end, 2) >= 0) &&
-              ((s->t.end - s->t.p) > 3) && (s->t.p[3] == ':')))) {
-            ++s->t.p;
-            if (!toml_time(s)) {
-                return toml_fail(s, start, CF_REASON_NUMBER,
-                                 "not a date-time: the time is malformed");
-            }
-            if ((s->t.p < s->t.end) && ((*s->t.p == 'Z') || (*s->t.p == 'z'))) {
-                ++s->t.p;
-            } else if ((s->t.p < s->t.end) && ((*s->t.p == '+') || (*s->t.p == '-'))) {
-                int oh = toml_fixed(s->t.p + 1, s->t.end, 2);
-                int om;
-                if ((oh < 0) || ((s->t.end - s->t.p) < 6) || (s->t.p[3] != ':')) {
-                    return toml_fail(s, start, CF_REASON_NUMBER,
-                                     "not a date-time: the offset is malformed");
-                }
-                om = toml_fixed(s->t.p + 4, s->t.end, 2);
-                if ((oh > 23) || (om < 0) || (om > 59)) {
-                    return toml_fail(s, start, CF_REASON_NUMBER,
-                                     "not a date-time: the offset is out of range");
-                }
-                s->t.p += 6;
-            } else {
-                /* every other case needs nothing */
-            }
-        }
-    } else if (!toml_time(s)) {
-        return toml_fail(s, start, CF_REASON_NUMBER, "not a time: HH:MM or HH:MM:SS");
-    } else {
-        /* every other case needs nothing */
+    if (n == 0u) {
+        return toml_fail(s, start, CF_REASON_NUMBER, why);
     }
+    s->t.p += n;
     if ((s->t.p < s->t.end) &&
         (cf_is_alnum((unsigned char)*s->t.p) || (*s->t.p == '.') || (*s->t.p == ':') ||
          (*s->t.p == '-') || (*s->t.p == '+'))) {
         return toml_fail(s, start, CF_REASON_NUMBER, "malformed date or time");
     }
-    cf_value_text(v, start, (size_t)(s->t.p - start));
+    cf_value_text(v, start, n);
     return CF_TRUE;
 }
 

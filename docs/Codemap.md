@@ -1891,10 +1891,9 @@
 - format_uri_authority 210-242
 - format_uri 245-273
 - format_uuid 276-291
-- format_two 294-298
-- format_date 301-329
-- format_date_time 333-374
-- cfi_text_format_holds 376-408
+- format_date 294-300
+- format_date_time 305-315
+- cfi_text_format_holds 317-349
 `lib/config/src/core/validate.c`
 - sealed 35-38
 - value_asked 41-52
@@ -2262,13 +2261,33 @@
 - #define CF_F64_UNDERFLOW 95
 - #define CF_F64_OVERFLOW 96
 - enum cf_scalar_kind 128-133
-- #define CF_UNIT_BASE_DEFAULT 160
-- #define CF_UNIT_BASE_S 161
-- #define CF_UNIT_BASE_US 162
-- struct cf_unit_options 164-172
-- struct cf_unit 178-191
-- struct cf_unit_term 216-219
-- struct cf_unit_table 221-233
+- #define CF_DATETIME_DATE 150
+- #define CF_DATETIME_TIME 151
+- #define CF_DATETIME_OFFSET 152
+- #define CF_DATETIME_NO_ZONE 153
+- #define CF_DATETIME_TEXT_MAX 157
+- struct cf_datetime 161-171
+- #define CF_UNIT_BASE_DEFAULT 224
+- #define CF_UNIT_BASE_S 225
+- #define CF_UNIT_BASE_US 226
+- struct cf_unit_options 228-236
+- struct cf_unit 242-255
+- struct cf_unit_term 280-283
+- struct cf_unit_table 285-297
+`lib/numeric/src/datetime.c`
+- digits_at 17-31
+- leap 33-37
+- date_holds 39-51
+- time_at 54-85
+- offset_at 89-119
+- cfi_datetime_read 121-156
+- cf_datetime_parse 158-178
+- datetime_holds 181-201
+- put 204-218
+- cf_datetime_format 220-266
+- days_to 270-276
+- cf_datetime_to_unix 278-288
+- cf_datetime_from_unix 290-322
 `lib/numeric/src/numeric.c`
 - cf_text_to_u64 29-56
 - cf_text_to_i64 58-101
@@ -3056,22 +3075,24 @@
 - cfi_bin_text 129-156
 - cfi_bin_emit 158-165
 - cfi_bin_real 168-191
-- cfi_bin_marker 194-208
-- cfi_bin_fail_u 210-216
-- cfi_bin_next 218-226
-- cfi_bin_big 228-242
-- cfi_bin_work 247-255
-- cfi_bin_share 259-269
-- cfi_bin_levels 273-282
-- seen_room 287-315
-- cfi_seen_keep 317-336
-- cfi_seen_get 338-347
-- cfi_bin_end 350-356
+- cfi_bin_datetime 195-205
+- cfi_bin_date 207-220
+- cfi_bin_marker 224-238
+- cfi_bin_fail_u 240-246
+- cfi_bin_next 248-256
+- cfi_bin_big 258-272
+- cfi_bin_work 277-285
+- cfi_bin_share 289-299
+- cfi_bin_levels 303-312
+- seen_room 317-345
+- cfi_seen_keep 347-366
+- cfi_seen_get 368-377
+- cfi_bin_end 380-386
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-35
 - cfi_bin_fits 70-76
-- struct cfi_seen_at 122-125
-- struct cfi_seen 127-134
+- struct cfi_seen_at 131-134
+- struct cfi_seen 136-143
 `lib/serialize/src/blob.c`
 - cf_blob_mem 23-30
 - feed_mem_read 36-47
@@ -3111,40 +3132,41 @@
 - cfi_sink_text_refs 585-598
 - cf_loc_text 608-637
 `lib/serialize/src/bplist.c`
-- struct bp_level 43-48
-- struct bp_scan 50-62
-- bp_big 65-73
-- bp_trailer_fail 75-81
-- bp_open 84-143
-- bp_goto 147-170
-- bp_count 173-188
-- bp_spend 191-198
-- bp_text 201-243
-- bp_begin 246-282
-- bp_int 285-309
-- bp_foreign 312-327
-- bp_value 330-378
-- bp_item 381-407
-- bp_decode 409-447
+- struct bp_level 44-49
+- struct bp_scan 51-63
+- bp_big 66-74
+- bp_trailer_fail 76-82
+- bp_open 85-144
+- bp_goto 148-171
+- bp_count 174-189
+- bp_spend 192-199
+- bp_text 202-244
+- bp_begin 247-283
+- bp_int 286-310
+- bp_foreign 313-326
+- bp_date 330-373
+- bp_value 376-427
+- bp_item 430-456
+- bp_decode 458-496
 `lib/serialize/src/bson.c`
 - struct bs_level 41-44
 - struct bs_scan 46-50
 - bs_at 52-54
-- bs_kind 57-83
-- bs_wrong 86-91
-- bs_need 95-105
-- bs_take 108-118
-- bs_signed32 121-123
-- bs_name 127-181
-- bs_index 184-198
-- bs_string 200-225
-- bs_enter 229-266
-- bs_value 269-327
-- bs_elements 330-369
-- bs_document 372-399
-- bs_decode 401-406
-- bs_decode_stream 410-420
-- cfi_bson_decode_writeback 428-435
+- bs_kind 57-82
+- bs_wrong 85-90
+- bs_need 94-104
+- bs_take 107-117
+- bs_signed32 120-122
+- bs_name 126-180
+- bs_index 183-197
+- bs_string 199-224
+- bs_enter 228-265
+- bs_value 268-342
+- bs_elements 345-384
+- bs_document 387-414
+- bs_decode 416-421
+- bs_decode_stream 425-435
+- cfi_bson_decode_writeback 443-450
 `lib/serialize/src/bson_emit.c`
 - bs_head 29-49
 - bs_put_text 53-67
@@ -3829,18 +3851,21 @@
 - ion_symbol_table 384-429
 - ion_magnitude 436-455
 - ion_int 457-481
-- ion_exponent 486-511
-- ion_decimal 515-571
-- ion_float 573-584
-- ion_open 591-608
-- ion_value 611-673
-- ion_item 676-701
-- ion_items 704-718
-- ion_marker 721-746
-- ion_next_top 750-779
-- ion_document 783-819
-- ion_decode 821-826
-- ion_decode_stream 830-840
+- ion_exponent 486-513
+- ion_field 516-524
+- ion_fraction 527-576
+- ion_timestamp 580-633
+- ion_decimal 638-695
+- ion_float 697-708
+- ion_open 715-732
+- ion_value 735-796
+- ion_item 799-824
+- ion_items 827-841
+- ion_marker 844-869
+- ion_next_top 873-902
+- ion_document 906-942
+- ion_decode 944-949
+- ion_decode_stream 953-963
 `lib/serialize/src/json.c`
 - struct js_scan 71-92
 - js_loc 97-101
@@ -4059,13 +4084,14 @@
 - mp_key 227-250
 - mp_map 252-299
 - mp_array 301-331
-- mp_ext 335-356
-- mp_item 358-476
-- mp_document 479-513
-- mp_decode_with 515-523
-- mp_decode_stream 527-538
-- mp_decode 544-546
-- cfi_msgpack_decode_writeback 549-552
+- mp_timestamp 335-358
+- mp_ext 362-391
+- mp_item 393-511
+- mp_document 514-548
+- mp_decode_with 550-558
+- mp_decode_stream 562-573
+- mp_decode 579-581
+- cfi_msgpack_decode_writeback 584-587
 `lib/serialize/src/msgpack_emit.c`
 - mp_put_str_head 27-40
 - mp_put_text 43-55
@@ -4086,43 +4112,43 @@
 `lib/serialize/src/number_internal.h`
 - cfi_value_nonfinite 20-24
 `lib/serialize/src/plist_xml.c`
-- enum px_name 35-48
-- struct px_tag 55-63
-- struct px_scan 65-71
-- px_fail_tag 75-82
-- px_is_space 84-87
-- px_says 90-101
-- px_spaces 103-107
-- px_past 110-122
-- px_comment 125-135
-- px_declares 138-143
-- px_instruction 146-152
-- px_declaration 155-188
-- px_doctype 192-221
-- px_misc 226-257
-- px_name_byte 259-268
-- px_name_len 270-278
-- px_attribute 281-315
-- px_tag_read 318-368
-- px_is_char 371-376
-- px_number_char 379-404
-- px_reference 407-429
-- px_before 436-440
-- px_stands 443-448
-- px_plain 452-477
-- px_piece 480-522
-- px_text 526-578
-- px_integer 581-637
-- px_not_finite 641-656
-- px_real 658-676
-- px_scalar 679-716
-- px_open 719-738
-- px_close 740-745
-- px_value 748-781
-- px_inner 784-798
-- px_item 801-831
-- px_document 834-906
-- px_decode 908-921
+- enum px_name 36-49
+- struct px_tag 56-64
+- struct px_scan 66-72
+- px_fail_tag 76-83
+- px_is_space 85-88
+- px_says 91-102
+- px_spaces 104-108
+- px_past 111-123
+- px_comment 126-136
+- px_declares 139-144
+- px_instruction 147-153
+- px_declaration 156-189
+- px_doctype 193-222
+- px_misc 227-258
+- px_name_byte 260-269
+- px_name_len 271-279
+- px_attribute 282-316
+- px_tag_read 319-369
+- px_is_char 372-377
+- px_number_char 380-405
+- px_reference 408-430
+- px_before 437-441
+- px_stands 444-449
+- px_plain 453-478
+- px_piece 481-523
+- px_text 527-579
+- px_integer 582-638
+- px_not_finite 642-657
+- px_real 659-677
+- px_scalar 680-727
+- px_open 730-749
+- px_close 751-756
+- px_value 759-790
+- px_inner 793-807
+- px_item 810-840
+- px_document 843-915
+- px_decode 917-930
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
@@ -4562,57 +4588,56 @@
 - toml_number_put 1331-1339
 - toml_digits 1346-1366
 - toml_fixed 1377-1383
-- toml_time 1387-1415
-- toml_datetime 1423-1480
-- toml_number_part 1484-1492
-- toml_radix_int 1496-1544
-- toml_long_real 1549-1579
-- toml_number_ends 1583-1588
-- toml_short_real 1593-1628
-- toml_short_number 1635-1661
-- toml_number 1663-1806
-- toml_key_ends 1826-1869
-- toml_string_ends 1882-1931
-- toml_word_ends 1935-1953
-- toml_hold 1956-1969
-- toml_keyval 1973-2019
-- toml_numeric 2022-2024
-- toml_comma 2029-2054
-- toml_numbers 2060-2096
-- toml_array 2101-2172
-- toml_inline_table 2177-2236
-- toml_lies 2242-2252
-- toml_emit_text 2254-2261
-- toml_value 2263-2371
-- toml_line_first 2398-2407
-- cfi_toml_has_tables 2411-2427
-- toml_plan_room 2430-2464
-- toml_plan_append 2468-2481
-- toml_plan_add 2489-2530
-- toml_plan_init 2533-2552
-- toml_plan_order 2556-2601
-- toml_track_reset 2604-2613
-- toml_remember_closed 2628-2666
-- toml_closed_prefix 2669-2696
-- toml_close_to 2698-2728
-- toml_push 2730-2771
-- toml_header 2773-2869
-- toml_next_line 2873-2884
-- toml_pairs_may 2892-2897
-- toml_short_value 2902-2932
-- toml_pairs 2937-2994
-- toml_lines 2997-3036
-- toml_read 3040-3082
-- toml_dry_open 3085-3090
-- toml_dry_scalar 3092-3101
-- toml_dry_end 3103-3106
-- toml_plan 3114-3145
-- toml_document 3148-3189
-- toml_decode_scan 3191-3197
-- toml_decode_stream 3201-3216
-- cfi_toml_decode_ordered 3222-3228
-- cfi_toml_decode_include 3233-3245
-- toml_decode 3247-3249
+- toml_datetime 1390-1407
+- toml_number_part 1411-1419
+- toml_radix_int 1423-1471
+- toml_long_real 1476-1506
+- toml_number_ends 1510-1515
+- toml_short_real 1520-1555
+- toml_short_number 1562-1588
+- toml_number 1590-1733
+- toml_key_ends 1753-1796
+- toml_string_ends 1809-1858
+- toml_word_ends 1862-1880
+- toml_hold 1883-1896
+- toml_keyval 1900-1946
+- toml_numeric 1949-1951
+- toml_comma 1956-1981
+- toml_numbers 1987-2023
+- toml_array 2028-2099
+- toml_inline_table 2104-2163
+- toml_lies 2169-2179
+- toml_emit_text 2181-2188
+- toml_value 2190-2298
+- toml_line_first 2325-2334
+- cfi_toml_has_tables 2338-2354
+- toml_plan_room 2357-2391
+- toml_plan_append 2395-2408
+- toml_plan_add 2416-2457
+- toml_plan_init 2460-2479
+- toml_plan_order 2483-2528
+- toml_track_reset 2531-2540
+- toml_remember_closed 2555-2593
+- toml_closed_prefix 2596-2623
+- toml_close_to 2625-2655
+- toml_push 2657-2698
+- toml_header 2700-2796
+- toml_next_line 2800-2811
+- toml_pairs_may 2819-2824
+- toml_short_value 2829-2859
+- toml_pairs 2864-2921
+- toml_lines 2924-2963
+- toml_read 2967-3009
+- toml_dry_open 3012-3017
+- toml_dry_scalar 3019-3028
+- toml_dry_end 3030-3033
+- toml_plan 3041-3072
+- toml_document 3075-3116
+- toml_decode_scan 3118-3124
+- toml_decode_stream 3128-3143
+- cfi_toml_decode_ordered 3149-3155
+- cfi_toml_decode_include 3160-3172
+- toml_decode 3174-3176
 `lib/serialize/src/toml_edit.c`
 - te_at 34-39
 - te_line_end 41-46

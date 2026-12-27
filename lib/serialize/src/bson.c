@@ -5,9 +5,9 @@
  * strings, int32 and int64, doubles, booleans and null. A document says its length
  * first and ends with a zero byte, and both have to agree; an array is a document
  * whose names are "0", "1" and so on, and has to be. What a configuration has no type
- * for - an ObjectId, a datetime, a byte string - is refused by its name, never read as
- * something else. Infinity and NaN are text, typed by the contract (D-62). A later
- * duplicate name wins.
+ * for - an ObjectId, a regular expression, a byte string - is refused by its name,
+ * never read as something else. Infinity and NaN are text, typed by the contract
+ * (D-62). A later duplicate name wins.
  *
  * Every value is placed by the byte its element starts at, "<name>, byte <n>",
  * counted from 0. Strings and names are slices of the document.
@@ -62,7 +62,6 @@ static const char* bs_kind(unsigned type) {
         {0x05u, "a byte string, which a configuration has no type for"},
         {0x06u, "undefined, which a configuration has no type for"},
         {0x07u, "an ObjectId, which a configuration has no type for"},
-        {0x09u, "a datetime, which a configuration has no type for"},
         {0x0Bu, "a regular expression, which a configuration has no type for"},
         {0x0Cu, "a DBPointer, which a configuration has no type for"},
         {0x0Du, "JavaScript, which a configuration has no type for"},
@@ -300,6 +299,22 @@ static cf_bool bs_value(bs_scan* s, size_t start, unsigned type, const char* nam
         }
         cf_value_bool(&v, (n != 0u) ? CF_TRUE : CF_FALSE);
         break;
+    case 0x09u: {
+        cf_i64 ms;
+        cf_i64 part;
+
+        if (!bs_need(s, start, 8u)) {
+            return CF_FALSE;
+        }
+        n    = bs_take(s, 8u);
+        ms   = ((n >> 63) != 0u) ? (-(cf_i64)(~n) - 1) : (cf_i64)n;
+        part = ms % 1000;
+        if (part < 0) {
+            part += 1000;
+        }
+        return cfi_bin_datetime(&s->b, start, (ms / 1000) - (((ms % 1000) < 0) ? 1 : 0),
+                                (cf_u32)part * 1000000u, name, nlen);
+    }
     case 0x0Au:
         cf_value_null(&v);
         break;

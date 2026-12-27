@@ -5,10 +5,10 @@
  * A version marker, then values, each a byte with its type and its length in it
  * (D-142). The names of a struct, and symbols, are numbers in a table: nine that Ion
  * has itself and those of the symbol table that the document begins with. A decimal,
- * which is what Ion makes of 1.5, is read as JSON reads the same number. Timestamps,
- * blobs, clobs and S-expressions are refused by their names; annotations are read
- * past, and so is padding. Infinity and NaN are text, typed by the contract (D-62). A
- * later duplicate name wins.
+ * which is what Ion makes of 1.5, is read as JSON reads the same number. A
+ * timestamp is its text (D-326). Blobs, clobs and S-expressions are refused by their
+ * names; annotations are read past, and so is padding. Infinity and NaN are text, typed
+ * by the contract (D-62). A later duplicate name wins.
  *
  * Every value is placed by the byte it starts at, "<name>, byte <n>", counted from 0.
  * Strings and names are slices of the document.
@@ -480,10 +480,11 @@ static cf_bool ion_int(ion_scan* s, const ion_head* h, cf_value* v) {
     return CF_TRUE;
 }
 
-#if CF_WITH_REAL
-/* The exponent of a decimal: seven bits a byte, the last marked, the first with a
-   sign. One past what any real has is as good as any other. */
-static cf_bool ion_exponent(ion_scan* s, size_t start, size_t end, cf_i64* e) {
+/* The exponent of a decimal, or an offset in minutes: seven bits a byte, the last
+   marked, the first with a sign. One past what any real has is as good as any other.
+   `minus` is its sign, which a zero has too. */
+static cf_bool ion_exponent(ion_scan* s, size_t start, size_t end, cf_i64* e,
+                            cf_bool* sign) {
     cf_i64   v     = 0;
     cf_bool  minus = CF_FALSE;
     cf_bool  first = CF_TRUE;
@@ -506,10 +507,132 @@ static cf_bool ion_exponent(ion_scan* s, size_t start, size_t end, cf_i64* e) {
             /* past any real already */
         }
     }
-    *e = (minus != CF_FALSE) ? -v : v;
+    *sign = minus;
+    *e    = (minus != CF_FALSE) ? -v : v;
     return CF_TRUE;
 }
 
+/* A field of a timestamp, or its last. */
+static cf_bool ion_field(ion_scan* s, size_t start, size_t end, int* out) {
+    cf_u64 v = 0u;
+
+    if (!ion_varuint(s, start, end, &v)) {
+        return CF_FALSE;
+    }
+    *out = (v > 9999u) ? 10000 : (int)v;
+    return CF_TRUE;
+}
+
+/* The fraction of a second, as a decimal: a sum of nanoseconds under a second. */
+static cf_bool ion_fraction(ion_scan* s, size_t start, size_t end, cf_u32* out) {
+    static const char what[] = "a timestamp's fraction that is not under a second";
+    cf_i64            e      = 0;
+    cf_u64            u      = 0u;
+    cf_bool           minus  = CF_FALSE;
+
+    if (!ion_exponent(s, start, end, &e, &minus)) {
+        return CF_FALSE;
+    }
+    if (ion_at(s) < end) {
+        const size_t n = end - ion_at(s);
+
+        if (n > 8u) {
+            return cfi_bin_fail(&s->b, start, CF_REASON_NUMBER_RANGE,
+                                "a timestamp finer than a nanosecond, which a "
+                                "configuration does not hold");
+        }
+        if (!cfi_bin_big(&s->b, start, n, &u)) {
+            return CF_FALSE;
+        }
+        if ((u >> ((8u * (unsigned)n) - 1u)) != 0u) {
+            return ion_bad(s, start, "a timestamp's fraction with a sign");
+        }
+    }
+    while ((u != 0u) && (e < -9) && ((u % 10u) == 0u)) {
+        u /= 10u;
+        ++e;
+    }
+    if (u == 0u) {
+        *out = 0u;
+        return CF_TRUE;
+    }
+    if (e >= 0) {
+        return ion_bad(s, start, what);
+    }
+    if (e < -9) {
+        return cfi_bin_fail(&s->b, start, CF_REASON_NUMBER_RANGE,
+                            "a timestamp finer than a nanosecond, which a "
+                            "configuration does not hold");
+    }
+    while ((e > -9) && (u < 1000000000u)) {
+        u *= 10u;
+        --e;
+    }
+    if ((e != -9) || (u > 999999999u)) {
+        return ion_bad(s, start, what);
+    }
+    *out = (cf_u32)u;
+    return CF_TRUE;
+}
+
+/* A timestamp: its offset, and its parts in UTC, as many as it is precise to. As a text
+   it stands in its own offset. */
+static cf_bool ion_timestamp(ion_scan* s, const ion_head* h, const char* name,
+                             size_t nlen) {
+    const size_t end    = ion_at(s) + (size_t)h->len;
+    cf_i64       offset = 0;
+    cf_i64       at     = 0;
+    cf_bool      minus  = CF_FALSE;
+    int          part[6];
+    size_t       n;
+    char         t[CF_DATETIME_TEXT_MAX];
+    cf_datetime  d;
+
+    (void)memset(&d, 0, sizeof d);
+    (void)memset(part, 0, sizeof part);
+    if (!ion_exponent(s, h->start, end, &offset, &minus)) {
+        return CF_FALSE;
+    }
+    for (n = 0; (n < 6u) && (ion_at(s) < end); ++n) {
+        if (!ion_field(s, h->start, end, &part[n])) {
+            return CF_FALSE;
+        }
+    }
+    if ((n == 6u) && (ion_at(s) < end) &&
+        !ion_fraction(s, h->start, end, &d.nanosecond)) {
+        return CF_FALSE;
+    }
+    if ((n == 1u) || (n == 2u)) {
+        return ion_kind(s, h->start,
+                        "a timestamp of a year or a month alone, which is no date");
+    }
+    d.has    = CF_DATETIME_DATE | CF_DATETIME_TIME | CF_DATETIME_OFFSET;
+    d.year   = part[0];
+    d.month  = part[1];
+    d.day    = part[2];
+    d.hour   = part[3];
+    d.minute = part[4];
+    d.second = part[5];
+    if ((n == 4u) || (d.year == 0) || (d.second > 59) || (offset > 1439) ||
+        (offset < -1439) || !cf_datetime_to_unix(&d, &at)) {
+        return ion_bad(s, h->start, "a timestamp that is no date and time");
+    }
+    if (n == 3u) {
+        d.has = CF_DATETIME_DATE;
+    } else {
+        if (!cf_datetime_from_unix(at + (offset * 60), d.nanosecond, &d)) {
+            return ion_bad(s, h->start, "a timestamp that is no date and time");
+        }
+        d.offset = (int)offset;
+        if ((minus != CF_FALSE) && (offset == 0)) {
+            d.has |= CF_DATETIME_NO_ZONE;
+        }
+    }
+    return cfi_bin_date(&s->b, h->start, t, cf_datetime_format(&d, t, sizeof t), name,
+                        nlen);
+}
+
+#if CF_WITH_REAL
 /* A decimal: an exponent, and an integer with its sign in the first bit. It is read
    as JSON's reader has the same digits (D-142). */
 static cf_bool ion_decimal(ion_scan* s, const ion_head* h, const char* name,
@@ -519,6 +642,7 @@ static cf_bool ion_decimal(ion_scan* s, const ion_head* h, const char* name,
     const size_t end = ion_at(s) + (size_t)h->len;
     char         t[64];
     cf_i64       e     = 0;
+    cf_bool      minus = CF_FALSE;
     cf_u64       u     = 0u;
     unsigned     flags = 0u;
     double       d     = 0.0;
@@ -528,7 +652,7 @@ static cf_bool ion_decimal(ion_scan* s, const ion_head* h, const char* name,
     if (h->len != 0u) {
         cf_u64 left;
 
-        if (!ion_exponent(s, h->start, end, &e)) {
+        if (!ion_exponent(s, h->start, end, &e, &minus)) {
             return CF_FALSE;
         }
         left = (cf_u64)(end - ion_at(s));
@@ -659,8 +783,7 @@ static cf_bool ion_value(ion_scan* s, const ion_head* h, const char* name,
         if (h->len < 2u) {
             return ion_bad(s, h->start, "a length that values of the type do not have");
         }
-        return ion_kind(s, h->start,
-                        "a timestamp, which a configuration has no type for");
+        return ion_timestamp(s, h, name, nlen);
     case ION_CLOB:
     case ION_BLOB:
         return ion_kind(s, h->start,

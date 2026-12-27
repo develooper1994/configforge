@@ -8,6 +8,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge query "UPDATE ..."` changes a table of SQLite or PostgreSQL too, all of it or nothing; a PostgreSQL profile has to say `write = true` (D-325)
+- One reader of dates and times for every format and platform: `cf_datetime_parse`, `cf_datetime_format`, `cf_datetime_to_unix` and `cf_datetime_from_unix` (D-326)
+- BSON's datetime, the timestamps of MessagePack and Ion and a property list's date are read, as RFC 3339 text; a file with one was refused before (D-326)
+- Python: a field of a dataclass may be a `datetime.datetime`, a `date` or a `time`, read by `fromisoformat` (D-326)
 
 ## 2.13.0 — unreleased
 
