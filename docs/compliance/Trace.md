@@ -310,8 +310,8 @@
 | D-311 | XML's writer declares prefixes | `unit.test_xml_emit`, `unit.test_xml`. |
 | D-312 | CSV and TSV are one table of records | `unit.test_csv`, `unit.test_stream_native`, `unit.test_text_vector`, `unit.test_fuzz`, `codec.convert`. |
 | D-313 | An HTML page is read for the data it carries | `unit.test_html`, `unit.test_fuzz`. |
-| D-314 | The rows of a query in every format that is written | `query.pilot`. |
-| D-315 | A document as a script of SQL, by its nodes | `codec.sql`, `codec.sql_run`. |
-| D-316 | A document's lists as related tables | `codec.sql`, `codec.sql_run`. |
-| D-317 | A database, or a script of SQL, as a document | `query.document`, `query.remote`. |
-| D-318 | Documents and SQL held together, and COPY | `codec.sql`, `query.remote`. |
+| D-314 | The rows of a query in every format that is written | `query.pilot` [sqlite]. |
+| D-315 | A document as a script of SQL, by its nodes | `codec.sql`, `codec.sql_run` [sqlite]. |
+| D-316 | A document's lists as related tables | `codec.sql`, `codec.sql_run` [sqlite]. |
+| D-317 | A database, or a script of SQL, as a document | `query.document` [sqlite], `query.remote` [postgres]. |
+| D-318 | Documents and SQL held together, and COPY | `codec.sql`, `query.remote` [postgres]. |
