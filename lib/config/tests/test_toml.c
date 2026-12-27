@@ -984,6 +984,7 @@ static void test_simple_lines(void) {
     const unsigned           count   = (unsigned)(sizeof lines / sizeof lines[0]);
     static told              loop;
     static told              plain;
+    static char              text[512];
     unsigned                 i;
     int                      bad = 0;
 
@@ -992,7 +993,6 @@ static void test_simple_lines(void) {
         const char* const two  = lines[(i / count) % count];
         const int         own  = (int)((i / (count * count)) % 2u);
         const int         many = (int)(i / (count * count * 2u));
-        char              text[512];
         char*             doc;
         size_t            n;
 
