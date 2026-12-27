@@ -2275,19 +2275,19 @@
 - struct cf_unit_term 280-283
 - struct cf_unit_table 285-297
 `lib/numeric/src/datetime.c`
-- digits_at 17-31
-- leap 33-37
-- date_holds 39-51
-- time_at 54-85
-- offset_at 89-119
-- cfi_datetime_read 121-156
-- cf_datetime_parse 158-178
-- datetime_holds 181-201
-- put 204-218
-- cf_datetime_format 220-266
-- days_to 270-276
-- cf_datetime_to_unix 278-288
-- cf_datetime_from_unix 290-322
+- digits_at 18-32
+- leap 34-38
+- date_holds 40-52
+- time_at 55-86
+- offset_at 90-120
+- cfi_datetime_read 122-157
+- cf_datetime_parse 159-179
+- datetime_holds 182-202
+- put 205-219
+- cf_datetime_format 221-267
+- days_to 271-277
+- cf_datetime_to_unix 279-289
+- cf_datetime_from_unix 291-323
 `lib/numeric/src/numeric.c`
 - cf_text_to_u64 29-56
 - cf_text_to_i64 58-101
@@ -3075,19 +3075,19 @@
 - cfi_bin_text 129-156
 - cfi_bin_emit 158-165
 - cfi_bin_real 168-191
-- cfi_bin_datetime 195-205
-- cfi_bin_date 207-220
-- cfi_bin_marker 224-238
-- cfi_bin_fail_u 240-246
-- cfi_bin_next 248-256
-- cfi_bin_big 258-272
-- cfi_bin_work 277-285
-- cfi_bin_share 289-299
-- cfi_bin_levels 303-312
-- seen_room 317-345
-- cfi_seen_keep 347-366
-- cfi_seen_get 368-377
-- cfi_bin_end 380-386
+- cfi_bin_datetime 195-207
+- cfi_bin_date 209-222
+- cfi_bin_marker 226-240
+- cfi_bin_fail_u 242-248
+- cfi_bin_next 250-258
+- cfi_bin_big 260-274
+- cfi_bin_work 279-287
+- cfi_bin_share 291-301
+- cfi_bin_levels 305-314
+- seen_room 319-347
+- cfi_seen_keep 349-368
+- cfi_seen_get 370-379
+- cfi_bin_end 382-388
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-35
 - cfi_bin_fits 70-76
@@ -3854,18 +3854,18 @@
 - ion_exponent 486-513
 - ion_field 516-524
 - ion_fraction 527-576
-- ion_timestamp 580-633
-- ion_decimal 638-695
-- ion_float 697-708
-- ion_open 715-732
-- ion_value 735-796
-- ion_item 799-824
-- ion_items 827-841
-- ion_marker 844-869
-- ion_next_top 873-902
-- ion_document 906-942
-- ion_decode 944-949
-- ion_decode_stream 953-963
+- ion_timestamp 580-634
+- ion_decimal 639-696
+- ion_float 698-709
+- ion_open 716-733
+- ion_value 736-797
+- ion_item 800-825
+- ion_items 828-842
+- ion_marker 845-870
+- ion_next_top 874-903
+- ion_document 907-943
+- ion_decode 945-950
+- ion_decode_stream 954-964
 `lib/serialize/src/json.c`
 - struct js_scan 71-92
 - js_loc 97-101

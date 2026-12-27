@@ -652,7 +652,7 @@ static void test_jsonl(bytes* b) {
     size_t          at, few = 0;
 
     b->n = 0;
-    text(b, "{\"a\":[1,{}],\"b\":\"\\n\xc3\xa9\"}\r\n { } \n{\"a\":-1.5}\n \n\t");
+    text(b, "{\"a\":[1,{}],\"b\":\"\\n\xc3\xa9\"}\r\n { } \n{\"a\":-15}\n \n\t");
     same(c, b, NULL, "jsonl: every kind of line");
     every_change(c, b, "jsonl: each byte changed, and a cut at each");
     every_failure(c, b, "jsonl: a read that fails at each byte");

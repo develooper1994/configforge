@@ -196,12 +196,14 @@ cf_bool cfi_bin_datetime(cfi_bin* s, size_t start, cf_i64 seconds, cf_u32 nanose
                          const char* name, size_t nlen) {
     char        t[CF_DATETIME_TEXT_MAX];
     cf_datetime d;
+    size_t      len;
 
     if (!cf_datetime_from_unix(seconds, nanosecond, &d)) {
         return cfi_bin_fail(s, start, CF_REASON_NUMBER_RANGE,
                             "a date outside the years 0 to 9999");
     }
-    return cfi_bin_date(s, start, t, cf_datetime_format(&d, t, sizeof t), name, nlen);
+    len = cf_datetime_format(&d, t, sizeof t);
+    return cfi_bin_date(s, start, t, len, name, nlen);
 }
 
 cf_bool cfi_bin_date(cfi_bin* s, size_t start, const char* t, size_t n,

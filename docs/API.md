@@ -6063,7 +6063,7 @@ same everywhere. (2.14)
 CF_NODISCARD CF_API cf_bool cf_datetime_parse(const char* s, size_t n, cf_datetime* out, const char** reason);
 ```
 
-Implementation: [`cf_datetime_parse` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L158).
+Implementation: [`cf_datetime_parse` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L159).
 
 All of a text as a date, a time or both. What is finer than a nanosecond is cut. On a
 refusal `out` is as it was and `reason`, which may be NULL, is a sentence of the
@@ -6074,7 +6074,7 @@ Guarantee: strong.
 CF_API size_t cf_datetime_format(const cf_datetime* d, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_datetime_format` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L220).
+Implementation: [`cf_datetime_format` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L221).
 
 As RFC 3339 has it: `T`, seconds always, a fraction where there is one without zeros
 at its end, `Z` for UTC. Returns the length written (the text is terminated), or 0
@@ -6085,7 +6085,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_datetime_to_unix(const cf_datetime* d, cf_i64* seconds);
 ```
 
-Implementation: [`cf_datetime_to_unix` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L278).
+Implementation: [`cf_datetime_to_unix` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L279).
 
 The seconds from 1970-01-01T00:00:00Z to a date and time with its offset, as POSIX
 counts them: a leap second is the one after it. Without an offset no one can say, and
@@ -6096,7 +6096,7 @@ Guarantee: strong.
 CF_NODISCARD CF_API cf_bool cf_datetime_from_unix(cf_i64 seconds, cf_u32 nanosecond, cf_datetime* out);
 ```
 
-Implementation: [`cf_datetime_from_unix` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L290).
+Implementation: [`cf_datetime_from_unix` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L291).
 
 The way back, in UTC, for the years 0 to 9999; CF_FALSE outside them.
 Guarantee: strong.
@@ -6107,7 +6107,7 @@ CF_NODISCARD CF_API size_t cfi_datetime_read(const char* p, size_t n, cf_datetim
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_datetime_read` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L121).
+Implementation: [`cfi_datetime_read` (lib/numeric/src/datetime.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/datetime.c#L122).
 
 The date, the time or both that `p` begins with: its bytes, or 0 with the reason.
 

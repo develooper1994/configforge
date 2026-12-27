@@ -586,6 +586,7 @@ static cf_bool ion_timestamp(ion_scan* s, const ion_head* h, const char* name,
     int          part[6];
     size_t       n;
     char         t[CF_DATETIME_TEXT_MAX];
+    size_t       len;
     cf_datetime  d;
 
     (void)memset(&d, 0, sizeof d);
@@ -628,8 +629,8 @@ static cf_bool ion_timestamp(ion_scan* s, const ion_head* h, const char* name,
             d.has |= CF_DATETIME_NO_ZONE;
         }
     }
-    return cfi_bin_date(&s->b, h->start, t, cf_datetime_format(&d, t, sizeof t), name,
-                        nlen);
+    len = cf_datetime_format(&d, t, sizeof t);
+    return cfi_bin_date(&s->b, h->start, t, len, name, nlen);
 }
 
 #if CF_WITH_REAL
