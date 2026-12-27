@@ -46,7 +46,7 @@ cmake -S . -B \$B -G Ninja > /dev/null 2>&1 && cmake --build \$B -j3 > /dev/null
 ctest --test-dir \$B -R '^gate\\.' --output-on-failure 2>&1 | grep -E '\\[[CEWR][0-9]+\\]|Failed|tests passed' | head -30
 EOF
 MSYS_NO_PATHCONV=1 "$WSL" -d configforge-dev -- sh "/mnt/d/cf-work/$ID-gen.sh"
-for f in docs/API.md docs/Codemap.md docs/Limits.md README.md; do
+for f in docs/API.md docs/Codemap.md docs/Limits.md docs/Build.md README.md; do
   [ -f "$SRC/$f" ] && ! cmp -s "$SRC/$f" "$f" && cp "$SRC/$f" "$f" && say "regenerated $f"
 done
 git add -A

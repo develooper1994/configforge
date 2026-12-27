@@ -150,48 +150,135 @@ int cf_cmp_ascii_ci(const char* a, size_t alen, const char* b, size_t blen) {
  * Integers
  * ------------------------------------------------------------------ */
 
+/* How many digits v has: sums and no branches where it is of 32 bits, for a list of
+   numbers of any lengths is what a processor cannot foresee. */
+static size_t u64_digits(cf_u64 v) {
+    size_t n    = 1u;
+    cf_u64 left = v;
+    cf_u32 low;
+
+    while (left > (cf_u64)0xFFFFFFFFu) {
+        left = left / (cf_u64)10000;
+        n += 4u;
+    }
+    low = (cf_u32)left;
+    n += (low >= 10u) ? 1u : 0u;
+    n += (low >= 100u) ? 1u : 0u;
+    n += (low >= 1000u) ? 1u : 0u;
+    n += (low >= 10000u) ? 1u : 0u;
+    if (low >= 100000u) {
+        n += 1u;
+        n += (low >= 1000000u) ? 1u : 0u;
+        n += (low >= 10000000u) ? 1u : 0u;
+        n += (low >= 100000000u) ? 1u : 0u;
+        n += (low >= 1000000000u) ? 1u : 0u;
+    }
+    return n;
+}
+
+#if CF_WORD_LITTLE
+/* Room for the twenty digits of 64 bits, and for a word written whole behind them. */
+#define U64_TEXT_ROOM 24u
+#define EIGHT_ZEROS (((cf_u64)0x30303030u << 32) | (cf_u64)0x30303030u)
+
+/* The eight digits of v, which is below 10^8, one a byte and the first in the lowest:
+   fours, then twos, then ones, each step on all parts of the word at once. */
+CF_INLINE cf_u64 u64_eight(cf_u32 v) {
+    cf_u64 all = (cf_u64)(v / 10000u) | ((cf_u64)(v % 10000u) << 32);
+    cf_u64 up = ((all * (cf_u64)10486) >> 20) & (((cf_u64)0x7Fu << 32) | (cf_u64)0x7Fu);
+
+    all = up | ((all - (up * (cf_u64)100)) << 16);
+    up  = ((all * (cf_u64)103) >> 10) &
+          (((cf_u64)0x000F000Fu << 32) | (cf_u64)0x000F000Fu);
+    return up | ((all - (up * (cf_u64)10)) << 8);
+}
+
+/* v, which is below 10^8, without the zeros in front, and how many digits that is. */
+CF_INLINE size_t u64_lead(char* to, cf_u32 v) {
+    const cf_u64 word  = u64_eight(v);
+    const int    zeros = __builtin_ctzll(word | ((cf_u64)1 << 56)) / 8;
+    const cf_u64 text  = (word + EIGHT_ZEROS) >> (8 * zeros);
+
+    (void)memcpy(to, &text, sizeof text);
+    return 8u - (size_t)zeros;
+}
+
+CF_INLINE void u64_all_eight(char* to, cf_u32 v) {
+    const cf_u64 text = u64_eight(v) + EIGHT_ZEROS;
+
+    (void)memcpy(to, &text, sizeof text);
+}
+
+/* The digits of v into U64_TEXT_ROOM bytes: no step asks how many there are, which in a
+   list of numbers of any lengths is what a processor cannot foresee. */
+static size_t u64_words(cf_u64 v, char* to) {
+    const cf_u64 part = (cf_u64)100000000u;
+    size_t       n;
+
+    if (v < (cf_u64)10) { /* the number met most, and lists hold nothing else */
+        to[0] = (char)('0' + (int)v);
+        n     = 1u;
+    } else if (v < part) {
+        n = u64_lead(to, (cf_u32)v);
+    } else {
+        const cf_u64 up = v / part;
+
+        if (up < part) {
+            n = u64_lead(to, (cf_u32)up);
+        } else {
+            n = u64_lead(to, (cf_u32)(up / part));
+            u64_all_eight(&to[n], (cf_u32)(up % part));
+            n += 8u;
+        }
+        u64_all_eight(&to[n], (cf_u32)(v % part));
+        n += 8u;
+    }
+    to[n] = '\0';
+    return n;
+}
+#endif
+
 size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
-    char   tmp[CF_I64_DIGITS];
-    size_t at = sizeof tmp;
     cf_u32 low;
     size_t n;
+    size_t at;
 
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
-    if ((v < 10u) && (cap > 1u)) { /* an index, a column */
-        buf[0] = (char)('0' + (int)v);
-        buf[1] = '\0';
-        return 1;
+#if CF_WORD_LITTLE
+    if (cap >= U64_TEXT_ROOM) {
+        return u64_words(v, buf);
     }
-    /* Two digits a division, and none wider than what is left needs. */
+#endif
+    n = u64_digits(v);
+    if (n >= cap) {
+        buf[0] = '\0';
+        return 0;
+    }
+    /* Two digits a division from the last on, and none wider than what is left
+       needs. */
+    at      = n;
+    buf[at] = '\0';
     while (v > (cf_u64)0xFFFFFFFFu) {
         low       = (cf_u32)(v % (cf_u64)100);
         v         = v / (cf_u64)100;
-        tmp[--at] = (char)('0' + (int)(low % 10u));
-        tmp[--at] = (char)('0' + (int)(low / 10u));
+        buf[--at] = (char)('0' + (int)(low % 10u));
+        buf[--at] = (char)('0' + (int)(low / 10u));
     }
     low = (cf_u32)v;
     while (low >= 100u) {
         const cf_u32 pair = low % 100u;
 
         low       = low / 100u;
-        tmp[--at] = (char)('0' + (int)(pair % 10u));
-        tmp[--at] = (char)('0' + (int)(pair / 10u));
+        buf[--at] = (char)('0' + (int)(pair % 10u));
+        buf[--at] = (char)('0' + (int)(pair / 10u));
     }
     if (low >= 10u) {
-        tmp[--at] = (char)('0' + (int)(low % 10u));
+        buf[--at] = (char)('0' + (int)(low % 10u));
         low       = low / 10u;
     }
-    tmp[--at] = (char)('0' + (int)low);
-    n         = sizeof tmp - at;
-
-    if ((n + 1u) > cap) {
-        buf[0] = '\0';
-        return 0;
-    }
-    (void)memcpy(buf, &tmp[at], n);
-    buf[n] = '\0';
+    buf[at - 1u] = (char)('0' + (int)low);
     return n;
 }
 
@@ -201,6 +288,17 @@ size_t cf_i64_to_text(cf_i64 v, char* buf, size_t cap) {
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
+#if CF_WORD_LITTLE
+    if (cap > U64_TEXT_ROOM) {
+        /* The sign without a question: signs come in no order that a processor could
+           guess. The mark is written always and stands only under 0. */
+        const size_t under = (size_t)((cf_u64)v >> 63);
+        const cf_u64 all   = (cf_u64)0 - (cf_u64)under;
+
+        buf[0] = '-';
+        return under + u64_words(((cf_u64)v ^ all) + (cf_u64)under, &buf[under]);
+    }
+#endif
     if (v < 0) {
         size_t n;
         /* Negate through the unsigned domain: defined for CF_I64_MIN. */
@@ -269,7 +367,7 @@ static void cf_put_hex(cf_fmt_out* o, unsigned int v) {
 static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
     const char* p    = fmt;
     cf_bool     lost = CF_FALSE; /* what the arguments left are is not known */
-    char        num[CF_I64_DIGITS];
+    char        num[32]; /* more than a number has: with room it is written by words */
     size_t      n;
 
     while (*p != '\0') {

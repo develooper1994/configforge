@@ -632,6 +632,18 @@ jobs:
       - run: cmake --preset sanitize && cmake --build --preset sanitize
       - run: ctest --preset sanitize
 
+  # The same preset on Windows, where neither Valgrind nor the job above runs: every
+  # unit test under MSVC's own AddressSanitizer.
+  sanitize-windows:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: cmake --preset sanitize
+      - run: cmake --build --preset sanitize --parallel
+      - run: ctest --preset sanitize --no-tests=error -j 4 -R "^unit[.]"
+
   # The packages, built by their package managers from this checkout
   # and used by a project that knows only the package.
   conan:

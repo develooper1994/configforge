@@ -5965,7 +5965,7 @@ CF_API size_t cf_f64_to_text(double v, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1034).
+Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1076).
 
 Write the shortest decimal string that reads back as exactly v, the sign
 of a zero included; of two shortest strings as near to v, the one whose
@@ -5982,7 +5982,7 @@ CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* ou
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1408).
+Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1401).
 
 Parse a C-locale floating point number. The decimal separator is
 always '.', never the locale's. Accepts the forms produced by
@@ -6000,7 +6000,7 @@ CF_NODISCARD CF_API cf_bool cf_text_to_f64_flags(const char* s, size_t len, doub
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_to_f64_flags` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1412).
+Implementation: [`cf_text_to_f64_flags` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1405).
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_f64_from_decimal(cf_u64 digits, int exp10, double* out);
@@ -6008,7 +6008,7 @@ CF_NODISCARD CF_API cf_bool cf_f64_from_decimal(cf_u64 digits, int exp10, double
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_from_decimal` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1384).
+Implementation: [`cf_f64_from_decimal` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1377).
 
 digits x 10^exp10 for a reader that has the digits already, 19 at most: the
 double that cf_text_to_f64 gives for their text, or CF_FALSE where one step
@@ -6021,7 +6021,7 @@ CF_API double cf_f64_from_bits(cf_u64 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1601), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1607).
+Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1594), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1600).
 
 A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5)
 
@@ -6032,7 +6032,7 @@ CF_API double cf_f64_from_f32_bits(cf_u32 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1616), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1633).
+Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1609), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1626).
 
 A half- and a single-precision pattern (in the low 16 and 32 bits) as
 a double, exactly, the non-finite ones included. (1.5)
@@ -6048,7 +6048,7 @@ CF_API cf_scalar_kind cf_infer_scalar(const char* s, size_t len);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1738).
+Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1731).
 
 ### Units: durations and sizes (D-113, D-222)
 
@@ -6071,7 +6071,7 @@ largest cf_i64 before it is made; an overflow is a refusal.
 CF_API void cf_unit_options_init(cf_unit_options* o);
 ```
 
-Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2090).
+Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2083).
 
 The defaults above. A NULL pointer is accepted and left alone.
 Guarantee: nothrow.
@@ -6081,7 +6081,7 @@ CF_API const cf_unit* cf_unit_duration_get(void);
 CF_API const cf_unit* cf_unit_size_get(void);
 ```
 
-Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2497), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2501).
+Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2490), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2494).
 
 The two built-in units, valid for the life of the program.
 Guarantee: nothrow.
@@ -6090,7 +6090,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2101).
+Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2094).
 
 `u->parse`, usable alone: NULL arguments (no unit, no text, no place for the
 number) are refused. `reason` may be NULL, and is NULL on a refusal that has
@@ -6101,7 +6101,7 @@ Guarantee: strong.
 CF_API size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2112).
+Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2105).
 
 `u->format`: a duration as "1h30m", a size as "512MiB" (the largest exact
 suffix), a negative number as the bare number. Returns the length written
@@ -6113,7 +6113,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2027).
+Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L2020).
 
 One term, or a sum of terms, `number` and an abbreviation, read exactly (no
 floating point): the notation above, over this table. A bare number
@@ -7013,7 +7013,7 @@ CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L198), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L153).
+Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L285), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L241).
 
 Write the decimal form of v. Returns the length written, or 0 when
 cap is too small. Always terminates when cap > 0.
@@ -7041,7 +7041,7 @@ when cap > 0.
 CF_API size_t cf_fmt(char* buf, size_t cap, const char* fmt, ...);
 ```
 
-Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L392).
+Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L490).
 
 Guarantee: nothrow. The text is cut to `cap`, NUL-terminated; the return is the full
 length.
@@ -7050,7 +7050,7 @@ length.
 CF_API size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...);
 ```
 
-Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L407).
+Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L505).
 
 Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
 
@@ -7060,7 +7060,7 @@ CF_API size_t cfi_fmt_shown(char* buf, size_t cap, size_t at, const char* p, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_fmt_shown` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L466).
+Implementation: [`cfi_fmt_shown` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L564).
 
 Guarantee: nothrow. As cf_fmt_append, of p[0, n) as a line of a terminal or a log may
 have it: a control character, a NUL, DEL and one of C1 as "\\n", "\\x1b" and
@@ -7072,7 +7072,7 @@ CF_NODISCARD CF_API cf_bool cfi_text_plain(const char* s, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_text_plain` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L496).
+Implementation: [`cfi_text_plain` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L594).
 
 Guarantee: nothrow. Whether s[0, n) has no such character.
 
@@ -7080,7 +7080,7 @@ Guarantee: nothrow. Whether s[0, n) has no such character.
 CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
 ```
 
-Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L383).
+Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L481).
 
 Guarantee: nothrow. As cf_fmt.
 
@@ -7092,7 +7092,7 @@ report so that a restricted build is distinguishable from a full one.
 CF_API const char* cf_port_description(void);
 ```
 
-Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L509).
+Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L607).
 
 Guarantee: nothrow.
 
@@ -7252,7 +7252,7 @@ first, so cf_codec_decode_stream works with every codec.
 CF_API void cf_blob_mem(cf_blob* b, const char* p, size_t n, const char* name);
 ```
 
-Implementation: [`cf_blob_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L22).
+Implementation: [`cf_blob_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L23).
 
 Guarantee: nothrow.
 
@@ -7260,7 +7260,7 @@ Guarantee: nothrow.
 CF_API cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n, const char* name);
 ```
 
-Implementation: [`cf_feed_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L48).
+Implementation: [`cf_feed_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L49).
 
 A feed over `n` bytes in memory, which must outlive it, for tests and
 for input already in memory that a streaming reader is to read as it
@@ -7272,7 +7272,7 @@ Guarantee: nothrow.
 CF_API void cf_feed_file(cf_feed* f, void* file, const char* name);
 ```
 
-Implementation: [`cf_feed_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L89).
+Implementation: [`cf_feed_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L90).
 
 A feed over an open file: `file` is a FILE* opened for reading, passed
 as void* so that this header needs no &lt;stdio.h> (as cf_platform_fopen
@@ -7285,7 +7285,7 @@ Guarantee: nothrow.
 CF_API size_t cf_blob_skip_bom(const cf_blob* b);
 ```
 
-Implementation: [`cf_blob_skip_bom` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L128).
+Implementation: [`cf_blob_skip_bom` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L129).
 
 How many bytes a reader skips at the start of a document: 3 when it
 begins with a UTF-8 byte order mark (EF BB BF), else 0. A mark is not
@@ -7296,7 +7296,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_text_is_utf8(const char* p, size_t n);
 ```
 
-Implementation: [`cf_text_is_utf8` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L136).
+Implementation: [`cf_text_is_utf8` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L137).
 
 Whether n bytes are UTF-8 as RFC 3629 has it: no overlong form, no
 surrogate (U+D800 to U+DFFF), nothing past U+10FFFF, no sequence cut
@@ -7307,7 +7307,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_NODISCARD CF_API cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_blob_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L246).
+Implementation: [`cf_blob_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L247).
 
 Reads a whole file into the arena. CF_E_SOURCE when it cannot be
 opened or read; the caller decides whether that is fatal.
@@ -7318,7 +7318,7 @@ valid; nothing leaks.
 CF_API cf_arena* cf_blob_arena(cf_arena* ar);
 ```
 
-Implementation: [`cf_blob_arena` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L140).
+Implementation: [`cf_blob_arena` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L141).
 
 Where a file's bytes go for one reading (D-61): an arena of their own,
 from `ar`'s allocator, so that they are gone once the reader is done -
@@ -7331,7 +7331,7 @@ Guarantee: strong. NULL when there is no room; `ar` is as it was.
 CF_API void cf_blob_arena_done(cf_arena* bytes, cf_arena* ar);
 ```
 
-Implementation: [`cf_blob_arena_done` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L149).
+Implementation: [`cf_blob_arena_done` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L150).
 
 Guarantee: nothrow.
 
@@ -7345,7 +7345,7 @@ by rendering once into nothing.
 CF_API void cf_sink_init(cf_sink* s, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L292).
+Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L293).
 
 Guarantee: nothrow.
 
@@ -7353,16 +7353,16 @@ Guarantee: nothrow.
 CF_API void cf_sink_write(cf_sink* s, const char* p, size_t n);
 ```
 
-Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L298).
+Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L299).
 
 Guarantee: basic. The sink stays valid; past its room the text is cut and the length
-still counts.
+still counts. `p` may lie in the sink's own buffer: it is read before it is written.
 
 ```c
 CF_API void cf_sink_putc(cf_sink* s, char c);
 ```
 
-Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L310).
+Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L303).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -7370,7 +7370,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_puts(cf_sink* s, const char* z);
 ```
 
-Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L317).
+Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L354).
 
 Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
 
@@ -7378,7 +7378,7 @@ Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
 CF_API void cf_sink_fmt(cf_sink* s, const char* fmt, ...);
 ```
 
-Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L323).
+Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L360).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -7386,7 +7386,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_terminate(cf_sink* s);
 ```
 
-Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L343).
+Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L380).
 
 Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a NUL.
 
@@ -7394,7 +7394,7 @@ Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a 
 CF_NODISCARD CF_API cf_bool cf_sink_overflowed(const cf_sink* s);
 ```
 
-Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L349).
+Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L386).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -7402,7 +7402,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_API void cf_sink_json_string(cf_sink* out, const char* p, size_t n);
 ```
 
-Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L391).
+Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L460).
 
 JSON, written by hand where a document is not the key space's (a
 report, a diff): text as a JSON string, escaped; a value as JSON.
@@ -7412,7 +7412,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_json_value(cf_sink* out, const cf_value* v);
 ```
 
-Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L419).
+Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L488).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -7422,7 +7422,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L540).
+Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L608).
 
 "app.toml:14:3"; "app.toml:14" when the column is 0, not counted, and
 just the file when there is no position.
@@ -7571,7 +7571,7 @@ CF_API void cfi_feed_close(cf_feed* f);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_feed_open` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L100), [`cfi_feed_close` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L111).
+Implementation: [`cfi_feed_open` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L101), [`cfi_feed_close` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L112).
 
 The file at `path` opened as a feed, and closed again (D-174).
 
@@ -7581,7 +7581,7 @@ CF_NODISCARD CF_API cf_bool cfi_blob_rest(cf_blob* b, cf_arena* ar, const char* 
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_blob_rest` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L171).
+Implementation: [`cfi_blob_rest` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L172).
 
 What is left of an open FILE*, which it closes, as cf_blob_file reads `path`.
 
@@ -8647,7 +8647,7 @@ CF_API size_t cf_text_utf8_valid(const char* p, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L296).
+Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L309).
 
 The length of the longest valid prefix of p[0..n).
 
@@ -8657,7 +8657,7 @@ CF_API size_t cf_text_utf8_encode(cf_u32 cp, char out[4]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L329).
+Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L342).
 
 Writes cp into out[0..3] and returns 1 to 4; the caller has refused
 surrogates and values above 0x10FFFF.
@@ -8802,7 +8802,7 @@ CF_API size_t cf_text_plain_ascii(const char* p, size_t n, char quote);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L97), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L171).
+Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L97), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L176).
 
 How many bytes from p a quoted string takes as they are: up to the first
 that is a control byte (below 0x20, or DEL), `quote` or a backslash, n when
@@ -8814,7 +8814,7 @@ CF_API size_t cfi_text_markup(const char* p, size_t n, char other);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L255).
+Implementation: [`cfi_text_markup` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L275).
 
 How many bytes from p a scan of markup takes as they are: up to the first that is a
 control byte below 0x20, '&lt;', '&', `other`, or 0xEF, which begins the two characters

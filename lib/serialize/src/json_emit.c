@@ -10,6 +10,7 @@
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "json_internal.h"
+#include "sink_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -24,20 +25,22 @@
    sits at the container's own level. Both are depth + 1 once the
    bracket has been accounted for, which is why there is one function
    and not two. */
-static void js_indent(js_enc* e) {
-    int i;
-    if ((e->head.flags & CF_ENCODE_COMPACT) != 0u) {
-        return;
-    }
-    cf_sink_putc(e->out, '\n');
-    for (i = 0; i <= e->depth; ++i) {
-        cf_sink_puts(e->out, "  ");
+static void js_new_line(js_enc* e) {
+    cfi_sink_putc(e->out, '\n');
+    if (e->depth >= 0) {
+        cfi_sink_indent(e->out, (size_t)e->depth + 1u);
     }
 }
 
-static void js_sep(js_enc* e) {
+CF_INLINE void js_indent(js_enc* e) {
+    if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
+        js_new_line(e);
+    }
+}
+
+CF_INLINE void js_sep(js_enc* e) {
     if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH && e->need_comma[e->depth]) {
-        cf_sink_putc(e->out, ',');
+        cfi_sink_putc(e->out, ',');
     }
     js_indent(e);
     if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH) {
@@ -45,10 +48,116 @@ static void js_sep(js_enc* e) {
     }
 }
 
-static void js_name(js_enc* e, const char* name, size_t n) {
+CF_INLINE void js_name(js_enc* e, const char* name, size_t n) {
     if (name != NULL) {
         cf_sink_json_string(e->out, name, n);
-        cf_sink_puts(e->out, ((e->head.flags & CF_ENCODE_COMPACT) != 0u) ? ":" : ": ");
+        cfi_sink_putc(e->out, ':');
+        if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
+            cfi_sink_putc(e->out, ' ');
+        }
+    }
+}
+
+/* The place of a member without blanks, or NULL: with blanks, or where the sink has not
+   room for a comma, a name of n bytes, its colon and a number whatever they hold. */
+CF_INLINE char* js_place(const js_enc* e, size_t n) {
+    const cf_sink* const out = e->out;
+
+    if (((e->head.flags & CF_ENCODE_COMPACT) == 0u) || (e->depth < 0) ||
+        (e->depth > JS_MAX_DEPTH) || (out->buf == NULL) || (out->len >= out->cap) ||
+        (((out->cap - out->len) / 8u) <= (n + 8u))) {
+        return NULL;
+    }
+    return &out->buf[out->len];
+}
+
+#if CF_WORD_LITTLE
+/* A name of one to eight bytes that needs no escape, as most are: it and its quotes in
+   one step, and how long they are; 0 where a byte needs one. */
+static CF_NOINLINE size_t js_short_name(char* to, const char* p, size_t n) {
+    const cf_u64 ones = CF_U64_MAX / (cf_u64)0xFFu;
+    const cf_u64 low7 = ones * 0x7Fu;
+    cf_u64       w;
+    cf_u64       full;
+    cf_u64       plain;
+
+    if (n >= 4u) {
+        cf_u32 first;
+        cf_u32 last;
+
+        (void)memcpy(&first, p, sizeof first);
+        (void)memcpy(&last, &p[n - 4u], sizeof last);
+        w = (cf_u64)first | ((cf_u64)last << (8u * (n - 4u)));
+    } else {
+        w = (cf_u64)(unsigned char)p[0] |
+            ((cf_u64)(unsigned char)p[n >> 1] << (8u * (n >> 1))) |
+            ((cf_u64)(unsigned char)p[n - 1u] << (8u * (n - 1u)));
+    }
+    /* 'a' where the text has ended. */
+    full  = w | ((n < 8u) ? ((ones * 0x61u) << (8u * n)) : (cf_u64)0);
+    plain = (((full & low7) + (ones * 0x60u)) | full) &
+            ((((full ^ (ones * 0x22u)) & low7) + low7) | full) &
+            ((((full ^ (ones * 0x5Cu)) & low7) + low7) | full) &
+            ((((full ^ (ones * 0x7Fu)) & low7) + low7) | full);
+    if ((plain & (ones * 0x80u)) != (ones * 0x80u)) {
+        return 0u;
+    }
+    to[0] = '"';
+    (void)memcpy(&to[1], &w, sizeof w);
+    to[n + 1u] = '"';
+    return n + 2u;
+}
+#endif
+
+/* The comma and the name at `to`, from js_place, and how long they are. The sink's
+   length moves once a member and not once a mark: each move waits for the last. */
+CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
+    size_t at = (e->need_comma[e->depth] != 0u) ? 1u : 0u;
+
+    to[0]                   = ',';
+    e->need_comma[e->depth] = 1;
+    if (name != NULL) {
+#if CF_WORD_LITTLE
+        const size_t few = ((n - 1u) < 8u) ? js_short_name(&to[at], name, n) : 0u;
+
+        at += (few != 0u) ? few : cfi_json_string_at(&to[at], name, n);
+#else
+        at += cfi_json_string_at(&to[at], name, n);
+#endif
+        to[at] = ':';
+        ++at;
+    }
+    return at;
+}
+
+CF_INLINE cf_bool js_number_in(js_enc* e, const char* name, size_t n, cf_i64 v) {
+    char* const to = js_place(e, n);
+
+    if (to != NULL) {
+        const size_t at = js_head_at(e, to, name, n);
+
+        e->out->len += at + cf_i64_to_text(v, &to[at], 32u);
+        return CF_TRUE;
+    }
+    return CF_FALSE;
+}
+
+/* The comma and the name of a member, and `mark` behind them unless it is 0. */
+static void js_head(js_enc* e, const char* name, size_t n, char mark) {
+    char* const to = js_place(e, n);
+
+    if (to != NULL) {
+        size_t at = js_head_at(e, to, name, n);
+
+        to[at] = mark;
+        at += (mark != '\0') ? 1u : 0u;
+        e->out->len += at;
+        return;
+    }
+    js_sep(e);
+    js_name(e, name, n);
+    if (mark != '\0') {
+        cfi_sink_putc(e->out, mark);
     }
 }
 
@@ -64,10 +173,11 @@ static cf_bool js_enc_open(js_enc* e, const char* name, size_t n, char brace) {
     }
     level = e->depth + 1;
     if (e->depth >= 0) {
-        js_sep(e);
+        js_head(e, name, n, brace);
+    } else {
+        js_name(e, name, n);
+        cfi_sink_putc(e->out, brace);
     }
-    js_name(e, name, n);
-    cf_sink_putc(e->out, brace);
     e->depth             = level;
     e->need_comma[level] = 0;
     e->brace[level]      = brace;
@@ -80,7 +190,7 @@ static cf_bool js_enc_table(void* ctx, const char* name, size_t n) {
         e->depth         = 0;
         e->need_comma[0] = 0;
         e->brace[0]      = '{';
-        cf_sink_putc(e->out, '{');
+        cfi_sink_putc(e->out, '{');
         return CF_TRUE;
     }
     return js_enc_open(e, name, n, '{');
@@ -103,23 +213,19 @@ static cf_bool js5_native_number(const char* p, size_t n) {
 }
 
 void cfi_json_put_value(cf_sink* out, const cf_value* v) {
-    char   tmp[CF_VALUE_TEXT_MAX];
-    size_t len;
-
     switch (v->type) {
     case CF_TYPE_TEXT:
         cf_sink_json_string(out, v->u.t.p, v->u.t.n);
         break;
     case CF_TYPE_NULL:
-        cf_sink_puts(out, "null");
+        cfi_sink_put(out, "null", 4u);
         break;
     case CF_TYPE_BOOL:
-        cf_sink_puts(out, v->u.b ? "true" : "false");
+        cfi_sink_put(out, v->u.b ? "true" : "false", v->u.b ? 4u : 5u);
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(out, tmp, len);
+        cfi_sink_value(out, v);
         break;
     }
 }
@@ -129,11 +235,13 @@ static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     js_enc* e = (js_enc*)ctx;
 
     (void)at;
+    if ((v->type == CF_TYPE_INT) && js_number_in(e, name, n, v->u.i)) {
+        return CF_TRUE;
+    }
     if (cfi_value_nonfinite(v)) {
         return CF_FALSE; /* JSON has no spelling for it */
     }
-    js_sep(e);
-    js_name(e, name, n);
+    js_head(e, name, n, '\0');
 
     if (v->type != CF_TYPE_TEXT) {
         cfi_json_put_value(e->out, v);
@@ -165,9 +273,9 @@ static cf_bool js_enc_end(void* ctx) {
     if (had_any) {
         js_indent(e);
     }
-    cf_sink_putc(e->out, (open_brace == '[') ? ']' : '}');
+    cfi_sink_putc(e->out, (open_brace == '[') ? ']' : '}');
     if (e->depth < 0 && (e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
+        cfi_sink_putc(e->out, '\n');
     }
     return CF_TRUE;
 }

@@ -64,8 +64,7 @@ typedef struct cbor_scan {
     cf_cbor_ignore_chunked_text ignore_chunked_text;
     size_t                      text_cap;
 #endif
-    char   where[CF_PATH_MAX + 32];
-    size_t placed; /* how much of `where` every place has, 0 before the first */
+    cfi_place place;
 } cbor_scan;
 
 /* One data item's head: its major type, the argument it carries, and
@@ -132,25 +131,9 @@ static const char* cbor_kind(unsigned major, unsigned info) {
     return ((info >= 25u) && (info <= 27u)) ? "a float" : "a simple value";
 }
 
-/* One head, advancing past it, with everything RFC 8949 section 3 makes
-   not well-formed refused here. */
-static cf_bool cbor_head_read(cbor_scan* s, cbor_head* h) {
-    unsigned b;
-
-    h->off   = cbor_at(s);
-    h->arg   = 0;
-    h->indef = CF_FALSE;
-    h->brk   = CF_FALSE;
-    if (!cfi_view_has(&s->v, 1u)) {
-        return cbor_short(s, h->off);
-    }
-    b        = *s->v.p++;
-    h->major = b >> 5;
-    h->info  = b & 31u;
-    if (h->info < 24u) {
-        h->arg = h->info;
-        return CF_TRUE;
-    }
+/* What follows the first byte of a head, when that does not have the argument: with
+   everything RFC 8949 section 3 makes not well-formed refused here. */
+static cf_bool cbor_head_more(cbor_scan* s, cbor_head* h) {
     if (h->info <= 27u) {
         size_t nb;
         size_t i;
@@ -192,26 +175,31 @@ static cf_bool cbor_head_read(cbor_scan* s, cbor_head* h) {
     return CF_TRUE;
 }
 
-/* The place a scalar is explained by. */
-static void cbor_place(cbor_scan* s, size_t off, cf_loc* at) {
-    if (s->placed == 0u) {
-        /* What every place begins with, written once. */
-        static const char tail[] = ", byte ";
-        size_t            room   = sizeof s->where - 1u - (sizeof tail - 1u) - 20u;
-        size_t            n      = strlen(s->name);
+/* One head, advancing past it: most are a byte. */
+CF_IN_PLACE cf_bool cbor_head_near(cbor_scan* s, cbor_head* h) {
+    unsigned b;
 
-        if (n > room) {
-            n = room;
-        }
-        (void)memcpy(s->where, s->name, n);
-        (void)memcpy(s->where + n, tail, sizeof tail - 1u);
-        s->placed = n + sizeof tail - 1u;
+    h->off   = cbor_at(s);
+    h->arg   = 0;
+    h->indef = CF_FALSE;
+    h->brk   = CF_FALSE;
+    if (!cfi_view_has(&s->v, 1u)) {
+        (void)cbor_short(s, h->off);
+        return CF_FALSE;
     }
-    (void)cf_u64_to_text((cf_u64)off, s->where + s->placed,
-                         sizeof s->where - s->placed);
-    at->file = s->where;
-    at->line = 0;
-    at->col  = 0;
+    b        = *s->v.p++;
+    h->major = b >> 5;
+    h->info  = b & 31u;
+    if (h->info < 24u) {
+        h->arg = h->info;
+        return CF_TRUE;
+    }
+    return cbor_head_more(s, h);
+}
+
+/* The same, where a call a head is not what counts. */
+static cf_bool cbor_head_read(cbor_scan* s, cbor_head* h) {
+    return cbor_head_near(s, h);
 }
 
 /* The sink refused something named, or not named. */
@@ -228,10 +216,8 @@ static cf_bool cbor_refused(cbor_scan* s, size_t off, const char* name, size_t n
 
 static cf_bool cbor_emit(cbor_scan* s, size_t start, const char* name, size_t nlen,
                          const cf_value* v, cf_bool textual) {
-    cf_loc at;
-
-    cbor_place(s, start, &at);
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual, &at)) {
+    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                        cfi_place_at(&s->place, s->name, start))) {
         return cbor_refused(s, start, name, nlen);
     }
     return CF_TRUE;
@@ -256,12 +242,13 @@ static cf_bool cbor_definite(cbor_scan* s, const cbor_head* h, const char** p,
     if (h->arg > (cf_u64)cbor_left(s)) {
         cfi_view_fill(&s->v, h->arg);
         if (h->arg > (cf_u64)cbor_left(s)) {
-            return cbor_long(s, h, cbor_left(s));
+            (void)cbor_long(s, h, cbor_left(s));
+            return CF_FALSE;
         }
     }
     *n = (size_t)h->arg;
     *p = (const char*)s->v.p;
-    if (!cf_text_is_utf8(*p, *n)) {
+    if (!cfi_view_utf8(&s->v, *n)) {
         return cbor_fail(s, h->off, CF_REASON_UTF8, "a text string that is not UTF-8");
     }
     s->v.p += *n;
@@ -603,7 +590,7 @@ static void cbor_key_wrong(cbor_scan* s, const cbor_head* h) {
 
 /* A map key's head: a text string's. */
 CF_INLINE cf_bool cbor_key_head(cbor_scan* s, cbor_head* k) {
-    if (!cbor_head_read(s, k)) {
+    if (!cbor_head_near(s, k)) {
         return CF_FALSE;
     }
     if (k->major != 3u) {
@@ -724,7 +711,8 @@ static cf_bool cbor_value(cbor_scan* s, const cbor_head* h, size_t start,
                              "an integer past the 64-bit signed range, which "
                              "a configuration does not hold");
         }
-        cf_value_int(&v, (h->major == 0u) ? (cf_i64)h->arg : (-(cf_i64)h->arg - 1));
+        v.type = CF_TYPE_INT; /* cf_value_int, without the call */
+        v.u.i  = (h->major == 0u) ? (cf_i64)h->arg : (-(cf_i64)h->arg - 1);
         return cbor_emit(s, start, name, nlen, &v, CF_FALSE);
     case 2:
         return cbor_fail(s, h->off, CF_REASON_UNSUPPORTED,
@@ -858,7 +846,7 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     cbor_head    h;
 
     (void)memset(&h, 0, sizeof h);
-    if (!cbor_head_read(s, &h) || (((h.major == 6u) || h.brk) && !cbor_tagged(s, &h))) {
+    if (!cbor_head_near(s, &h) || (((h.major == 6u) || h.brk) && !cbor_tagged(s, &h))) {
         return CF_FALSE;
     }
     return cbor_value(s, &h, start, name, nlen);
@@ -934,12 +922,12 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
 #endif
     cbor_scan s;
 
-    (void)memset(&s, 0, offsetof(cbor_scan, where));
-    s.v.base    = (const unsigned char*)in->p;
-    s.v.p       = s.v.base;
-    s.v.end     = s.v.base + ((in->p != NULL) ? in->n : 0);
-    s.name      = (in->name != NULL) ? in->name : "<cbor>";
-    s.placed    = 0;
+    (void)memset(&s, 0, offsetof(cbor_scan, place));
+    s.v.base = (const unsigned char*)in->p;
+    s.v.p    = s.v.base;
+    s.v.end  = s.v.base + ((in->p != NULL) ? in->n : 0);
+    s.name   = (in->name != NULL) ? in->name : "<cbor>";
+    cfi_place_none(&s.place);
     s.out       = out;
     s.err       = err;
     s.depth     = 0;
@@ -1017,13 +1005,13 @@ cf_bool cfi_cbor_decode_insitu(char* buf, size_t n, const char* name,
  * ------------------------------------------------------------------ */
 
 static void cbor_lazy_scan(cbor_scan* s, const cf_blob* in, size_t at, cf_error* err) {
-    (void)memset(s, 0, offsetof(cbor_scan, where));
+    (void)memset(s, 0, offsetof(cbor_scan, place));
     s->v.base = (const unsigned char*)in->p;
     s->v.end  = s->v.base + ((in->p != NULL) ? in->n : 0);
     s->v.p    = s->v.base + at;
     s->name   = (in->name != NULL) ? in->name : "<cbor>";
-    s->placed = 0;
-    s->err    = err;
+    cfi_place_none(&s->place);
+    s->err = err;
 }
 
 /* Past a string's bytes. */

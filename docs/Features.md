@@ -3,8 +3,8 @@
 What ConfigForge does for a program and for the people who run it, one line a
 feature. The number in brackets is the version that brought it, where the
 [CHANGELOG](../CHANGELOG.md) says so. Many features are build options, and some are off by
-default: the [Guide](Guide.md#12-small-targets) and the README's "Leaving parts
-out" say which.
+default: the [Guide](Guide.md#12-small-targets) and [Leaving parts
+out](Build.md#leaving-parts-out) say which.
 
 ## Sources and precedence
 
@@ -160,3 +160,65 @@ The whole table, with what each one refuses, is in [Formats](Formats.md).
 - What a document may make is bounded for every reader ([Limits](Limits.md), 1.5)
 - Snapshots read from any thread without a lock ([Guide](Guide.md#14-threads), 0.2)
 - What is proved, tested and not claimed ([Safety](Safety.md), [Guarantees](Guarantees.md), [Limits](Limits.md))
+
+## Status
+
+From 1.0 the C interface follows semantic versioning: within one major
+version, a program built against an earlier release links and runs with
+a later one. What counts as breaking, and the `abidiff` check that holds
+it before every release, are D-56.
+
+| Component | State |
+| --------- | ----- |
+| built and tested with GCC, Clang and MSVC; against glibc and musl; with tcc and pcc | done |
+| portability layer, numeric conversion with exact shortest round-trip | done |
+| value model, flat key space, provenance chain, resolver | done |
+| definitions, validation, `cf_config` facade | done |
+| `explain()` and `inspect()` | done |
+| serialization layer: blob, sink, codecs, document events | done |
+| INI and JSON codecs; file, `.env` and drop-in directory sources | done |
+| command line: `--key=value`, `--key value`, `--no-key`, aliases, `@file` (opt-in) | done |
+| environment with both spellings; UTF-8 arguments on Windows | done |
+| provenance report, schema v1, and Report Replay | done |
+| binary snapshot image, optionally carrying provenance | done |
+| prefix iteration, children, array helpers | done |
+| C++ wrapper, one header from C++98 to C++23 (D-47); amalgamation; ConfigForge Doctor | done |
+| a value read without repeating its default: `cf::Key`, `cfg["a"]["b"]`, a bound struct (D-46) | done |
+| reloading in a mode the program chooses, keys that wait for a restart (`cf_live`, D-48) | done |
+| Rust binding (`bindings/rust`), no dependencies: typed keys, `settings!`, `Live` | done |
+| Python binding (`bindings/python`), ctypes, standard library only (D-49); Doctor from Python | done |
+| per-parameter policy (D-33) | done |
+| writing an overrides file (`cf_emit`) | done |
+| threading contract (D-14), reference-counted snapshots | done |
+| `cf_derive`: changing a value without mutating a snapshot | done |
+| change notification (`cf_changed`) | done |
+| a handle an event loop can wait on (`cf_watcher`): inotify, kqueue, Windows | done |
+| Doctor: SARIF, `--fail-on`, per-project and per-profile severity | done |
+| TOML, as the D-23 subset: tables, arrays of tables, inline tables, every scalar but dates | done |
+| a codec defined in the program, not the library (`cf_builder_file_codec`), or registered on the builder so its extension, its name and `cf_emit` know it (D-68) | done |
+| what a reload changed, and where each new value came from (`cf_diff`) | done |
+| the definitions as a JSON Schema for editors (`cf_schema`) | done |
+| limits and the stack budget as build options, measured per feature (D-37) | done |
+| parts a program can leave out, each refusing by name (D-38) | done |
+| secrets kept out of diagnostics and out of freed memory | done |
+| YAML 1.2 through a parser of the library's own, on by default, all of yaml-test-suite (D-69); libfyaml or libyaml by `CF_YAML_BACKEND`; typed by the contract (D-39) | done |
+| XML, read and written, behind `CF_WITH_XML` (D-23, D-308) | done |
+| a SQLite store - typed, written in one transaction, each value with its writer's note - behind `CF_WITH_SQLITE` | done |
+| a directory of secrets, one file a key, as containers and systemd hand them over | done |
+| The settings inside an HTML page, its JSON scripts and `meta` values, behind `CF_WITH_HTML` | done |
+| CSV and TSV, read and written as a table of records, behind `CF_WITH_CSV` | done |
+| Java `.properties`, read as java.util.Properties reads it, behind `CF_WITH_PROPERTIES` | done |
+| CBOR (RFC 8949), read with each value placed by its byte, written, and chosen from content, behind `CF_WITH_CBOR` (D-91) | done |
+| TLV by a layout the program gives - fixed widths or BER-TLV, nests, lists - each value placed by its tag's byte, behind `CF_WITH_TLV` (D-93) | done |
+| JSON5 and JSONC (`tsconfig.json`'s dialect), a mode of the JSON reader, held to json5-tests (D-66) | done |
+| the Windows Registry as a source, a subkey a section (D-30) | done |
+| references between values, `${key}`, after precedence and explained (D-10) | done |
+| keeping a change: `cf_write`, asking capability, permission and the contract (D-42) | done |
+| a renamed key whose old spelling still configures it (D-43) | done |
+| Doctor as a library (`cf_doctor.h`), and adapters for git, Spring Boot, .NET and systemd | done |
+| `explain()` as JSON for one key; the report names the build that wrote it | done |
+| the public interface as a symbol list, held to the headers and the library (`gate.abi`) | done |
+| gsettings, macOS defaults | deferred, see D-30 |
+
+Every line marked done is covered by the suite and by [the gates](Build.md#gates);
+`cmake -P scripts/verify.cmake` is what says so.

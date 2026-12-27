@@ -969,14 +969,160 @@ static void test_yaml_breaks(void) {
           "a name that is not UTF-8 is refused");
 }
 
+/* The bytes of `value` as YAML quotes it, without the quotes; 0 when it is refused. */
+static size_t yaml_text(const char* value, size_t n, char* out, size_t cap) {
+    const cf_codec* yaml = cf_codec_by_name("yaml");
+    const cf_loc    none = {NULL, 0, 0};
+    cf_doc_sink     enc;
+    cf_value        v;
+    cf_sink         s;
+    union {
+        cf_i64 align;
+        char   b[CF_ENCODER_STATE_MAX];
+    } state;
+
+    memset(&enc, 0, sizeof enc);
+    cf_sink_init(&s, out, cap);
+    cf_value_text(&v, value, n);
+    if (yaml == NULL || yaml->encoder == NULL || !yaml->encoder(&s, state.b, &enc) ||
+        !enc.begin_table(enc.ctx, NULL, 0u) ||
+        !enc.scalar(enc.ctx, "a", 1u, &v, CF_FALSE, &none) || !enc.end(enc.ctx) ||
+        s.len < 6u) {
+        return 0u;
+    }
+    memmove(out, out + 4, s.len - 6u); /* a: " before it, a quote and a line behind */
+    return s.len - 6u;
+}
+
+/* A long text is looked through for what is escaped past ASCII before it is written:
+   each such character and its neighbours read the same there as they do alone. */
+static void test_yaml_long(void) {
+    static const char* const odd[] = {"\xC2\x80",     "\xC2\x85",     "\xC2\x9F",
+                                      "\xC2\xA0",     "\xE2\x80\xA7", "\xE2\x80\xA8",
+                                      "\xE2\x80\xA9", "\xE2\x80\xAA", "\xE2\x82\xAC",
+                                      "\xEF\xBB\xBF", "\xEF\xBF\xBD", "\xEF\xBF\xBE",
+                                      "\xEF\xBF\xBF", "\xC3\xA9",     "\n",
+                                      "\x7F",         "\"",           "\\"};
+    unsigned                 bad   = 0;
+    size_t                   i;
+    size_t                   at;
+
+    if (cf_codec_by_name("yaml") == NULL || cf_codec_by_name("yaml")->encoder == NULL) {
+        return;
+    }
+    for (i = 0; i < sizeof odd / sizeof odd[0]; ++i) {
+        const size_t n = strlen(odd[i]);
+        char         alone[32];
+        const size_t len = yaml_text(odd[i], n, alone, sizeof alone);
+
+        for (at = 0; at <= 70u; at += 7u) {
+            char   text[80];
+            char   out[160];
+            size_t got;
+
+            memset(text, 'x', sizeof text);
+            memcpy(text + at, odd[i], n);
+            got = yaml_text(text, 70u + n, out, sizeof out);
+            bad +=
+                (len != 0u && got == 70u + len && memcmp(out + at, alone, len) == 0 &&
+                 (at == 0u || out[at - 1u] == 'x') &&
+                 (at == 70u || out[at + len] == 'x'))
+                    ? 0u
+                    : 1u;
+        }
+    }
+    check(bad == 0, "what a short text escapes a long one does, wherever it stands");
+}
+
+/* A name and a text of the same bytes, which other code writes: the one as the other,
+   for each byte at each place of what one step takes and one past it. */
+static void test_json_names(void) {
+    const cf_codec* const json = cf_codec_by_name("json");
+    unsigned              bad  = 0;
+    unsigned              b;
+    size_t                n;
+    size_t                at;
+
+    if (json == NULL || json->encoder == NULL) {
+        return;
+    }
+    for (n = 0; n <= 10u; ++n) {
+        for (at = 0; at < n || at == 0u; ++at) {
+            for (b = 0; b < 256u; ++b) {
+                static char   out[512];
+                static double state[CF_ENCODER_STATE_MAX / sizeof(double)];
+                void* const   at_state = state;
+                char          name[16];
+                cf_doc_sink   to;
+                cf_sink       sink;
+                cf_value      v;
+                size_t        half;
+
+                memset(name, 'n', sizeof name);
+                name[at] = (char)(unsigned char)b;
+                cf_value_text(&v, name, n);
+                memset(&to, 0, sizeof to);
+                cf_sink_init(&sink, out, sizeof out);
+                if (!json->encoder(&sink, state, &to)) {
+                    ++bad;
+                    continue;
+                }
+                ((cf_encoder_head*)at_state)->flags = CF_ENCODE_COMPACT;
+                bad += to.begin_table(to.ctx, NULL, 0) ? 0u : 1u;
+                bad += to.scalar(to.ctx, name, n, &v, CF_FALSE, NULL) ? 0u : 1u;
+                bad += to.end(to.ctx) ? 0u : 1u;
+                /* {"name":"name"} */
+                half = (sink.len - 3u) / 2u;
+                bad += ((sink.len & 1u) == 1u && out[1u + half] == ':' &&
+                        memcmp(&out[1], &out[2u + half], half) == 0)
+                           ? 0u
+                           : 1u;
+            }
+        }
+    }
+    check(bad == 0, "a name is written as a text of its bytes is");
+}
+
+/* A text in the sink's own buffer is read before it is written over: one byte ahead,
+   where the opening quote takes, and with room for the quick way. */
+static void test_own_buffer(void) {
+    static const char text[] = "a\x7f"
+                               "bc~ plain words, and more of them than a step takes";
+    static char       buf[1024];
+    cf_sink           s;
+
+    memset(buf, 0, sizeof buf);
+    memcpy(buf + 1, text, sizeof text - 1u);
+    cf_sink_init(&s, buf, sizeof buf);
+    cf_sink_json_string(&s, buf + 1, sizeof text - 1u);
+    check(s.len == sizeof text + 1u && buf[0] == '"' &&
+              memcmp(buf + 1, text, sizeof text - 1u) == 0 && buf[s.len - 1u] == '"',
+          "a text one byte ahead in the sink's own buffer");
+    /* Escapes that end before the place of the text. */
+    memcpy(buf + 64,
+           "\"\n\x7f"
+           "b",
+           4u);
+    cf_sink_init(&s, buf, sizeof buf);
+    cf_sink_json_string(&s, buf + 64, 4u);
+    check(s.len == 8u && memcmp(buf,
+                                "\"\\\"\\n\x7f"
+                                "b\"",
+                                8u) == 0,
+          "escapes before the text");
+}
+
 int main(void) {
     test_yaml_breaks();
+    test_yaml_long();
+    test_json_names();
     test_files();
     test_decoder();
     test_writers();
     test_json_sink_caps();
     test_refs();
     test_places();
+    test_own_buffer();
     test_tag();
     return cf_test_done();
 }

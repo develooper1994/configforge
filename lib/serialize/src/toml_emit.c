@@ -9,8 +9,8 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
-#include "number_internal.h"
 #include "toml_internal.h"
+#include "sink_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -46,37 +46,40 @@ static const cf_text_escaper toml_escaper = {"\"\""
                                              0x20u, 0x7Fu, 0x7Fu, 0u};
 
 static void toml_quote(cf_sink* out, const char* p, size_t n) {
-    size_t i;
+    size_t i     = 0u;
+    size_t first = 0u;
 
-    cf_sink_putc(out, '"');
-    for (i = 0; i < n; ++i) {
+    cfi_sink_putc(out, '"');
+    for (;;) {
         char   esc[8];
-        size_t len = cf_text_escape(&toml_escaper, (unsigned char)p[i], esc);
+        size_t len;
 
-        if (len == 0) {
-            cf_sink_putc(out, p[i]);
-        } else {
-            cf_sink_write(out, esc, len);
+        i += cf_text_plain(&p[i], n - i, '"'); /* it stops at all that is escaped */
+        if (i > first) {
+            cf_sink_write(out, &p[first], i - first);
         }
+        if (i >= n) {
+            break;
+        }
+        len = cf_text_escape(&toml_escaper, (unsigned char)p[i], esc);
+        cf_sink_write(out, esc, len);
+        ++i;
+        first = i;
     }
-    cf_sink_putc(out, '"');
+    cfi_sink_putc(out, '"');
 }
 
 /* A name the writer can spell, bare or quoted: a quoted key is a string,
    and a string is UTF-8. */
 static cf_bool toml_name_ok(const char* p, size_t n) {
-    return (cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
+    return (cfi_name_bare(p, n) || (cf_text_utf8_valid(p, n) == n)) ? CF_TRUE
+                                                                    : CF_FALSE;
 }
 
 /* One segment of a key: bare where TOML allows it, else quoted. */
 void cfi_toml_put_name(cf_sink* out, const char* p, size_t n) {
-    size_t i = 0;
-
-    while (i < n && (cf_is_alnum((unsigned char)p[i]) || p[i] == '_' || p[i] == '-')) {
-        ++i;
-    }
-    if (n > 0 && i == n) {
-        cf_sink_write(out, p, n);
+    if ((n > 0u) && cfi_name_bare(p, n)) {
+        cfi_sink_put(out, p, n);
     } else {
         toml_quote(out, p, n);
     }
@@ -93,7 +96,7 @@ static void toml_enc_dotted(toml_enc* e) {
         const size_t to   = (i + 1 < e->depth) ? (size_t)e->stack[i + 1] : e->plen;
 
         cfi_toml_put_name(e->out, e->path + from, to - from);
-        cf_sink_putc(e->out, '.');
+        cfi_sink_putc(e->out, '.');
     }
 }
 
@@ -128,12 +131,12 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
     }
     if (e->inl > 0) {
         if (!e->first[e->inl]) {
-            cf_sink_puts(e->out, toml_compact(e) ? "," : ", ");
+            cfi_sink_puts(e->out, toml_compact(e) ? "," : ", ");
         }
         e->first[e->inl] = CF_FALSE;
         if (!e->is_array[e->inl] && name != NULL) {
             cfi_toml_put_name(e->out, name, n);
-            cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
+            cfi_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
         }
         return CF_TRUE;
     }
@@ -143,9 +146,9 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
         return CF_FALSE;
     }
     if (e->header_pending) {
-        cf_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
+        cfi_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
         cfi_toml_put_name(e->out, e->path, e->hlen);
-        cf_sink_puts(e->out, "]\n");
+        cfi_sink_puts(e->out, "]\n");
         e->header_pending = CF_FALSE;
         e->headed         = CF_TRUE;
     }
@@ -153,7 +156,7 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
     if (name != NULL) {
         cfi_toml_put_name(e->out, name, n);
     }
-    cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
+    cfi_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
     return CF_TRUE;
 }
 
@@ -167,7 +170,7 @@ static cf_bool toml_enc_open_inline(toml_enc* e, const char* name, size_t n,
     if (!toml_enc_lead(e, name, n)) {
         return CF_FALSE;
     }
-    cf_sink_puts(e->out, array ? "[" : (toml_compact(e) ? "{" : "{ "));
+    cfi_sink_puts(e->out, array ? "[" : (toml_compact(e) ? "{" : "{ "));
     ++e->inl;
     e->first[e->inl]    = CF_TRUE;
     e->is_array[e->inl] = (cf_u8)(array ? 1 : 0);
@@ -232,30 +235,20 @@ static cf_bool toml_radix(cf_sink* out, const char* p, size_t n) {
             return CF_FALSE;
         }
     }
-    cf_sink_puts(out, (base == 16) ? "0x" : ((base == 8) ? "0o" : "0b"));
+    cfi_sink_puts(out, (base == 16) ? "0x" : ((base == 8) ? "0o" : "0b"));
     for (i = 2; i < n; ++i) {
         if (p[i] != '_') {
-            cf_sink_putc(out, p[i]);
+            cfi_sink_putc(out, p[i]);
         }
     }
     return CF_TRUE;
 }
 
 void cfi_toml_put_value(cf_sink* out, const cf_value* v) {
-    char   tmp[CF_VALUE_TEXT_MAX];
-    size_t n;
-
     if (v->type == CF_TYPE_TEXT) {
         toml_quote(out, v->u.t.p, v->u.t.n);
-        return;
-    }
-    n = cf_value_to_text(v, tmp, sizeof tmp);
-    cf_sink_write(out, tmp, n);
-    /* A real must look like one, or it reads back as an integer. */
-    if (v->type == CF_TYPE_REAL && !cfi_value_nonfinite(v) &&
-        memchr(tmp, '.', n) == NULL && memchr(tmp, 'e', n) == NULL &&
-        memchr(tmp, 'E', n) == NULL) {
-        cf_sink_puts(out, ".0");
+    } else {
+        cfi_sink_value(out, v); /* a real has a point always, and reads back as one */
     }
 }
 
@@ -304,7 +297,7 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
         break;
     }
     if (e->inl == 0) {
-        cf_sink_putc(e->out, '\n');
+        cfi_sink_putc(e->out, '\n');
     }
     return CF_TRUE;
 }
@@ -313,11 +306,11 @@ static cf_bool toml_enc_end(void* ctx) {
     toml_enc* e = (toml_enc*)ctx;
 
     if (e->inl > 0) {
-        cf_sink_puts(e->out,
-                     e->is_array[e->inl] ? "]" : (toml_compact(e) ? "}" : " }"));
+        cfi_sink_puts(e->out,
+                      e->is_array[e->inl] ? "]" : (toml_compact(e) ? "}" : " }"));
         --e->inl;
         if (e->inl == 0) {
-            cf_sink_putc(e->out, '\n');
+            cfi_sink_putc(e->out, '\n');
         }
         return CF_TRUE;
     }

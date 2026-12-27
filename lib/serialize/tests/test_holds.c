@@ -558,6 +558,122 @@ static void test_reads(void) {
     }
 }
 
+#define PLACES 3000u
+
+static unsigned char g_many[PLACES * 32u];
+static unsigned long g_offsets[PLACES];
+static size_t        g_seen;
+static int           g_wrong;
+
+static cf_bool places_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                             cf_bool textual, const cf_loc* at) {
+    char want[64];
+
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    if (g_seen >= PLACES) {
+        return CF_FALSE;
+    }
+    sprintf(want, "places, byte %lu", g_offsets[g_seen]);
+    if (strcmp(want, at->file) != 0) {
+        g_wrong = 1;
+    }
+    ++g_seen;
+    return CF_TRUE;
+}
+
+static cf_bool decode_with(const cf_codec* c, const unsigned char* bytes, size_t n,
+                           cf_error* err) {
+    cf_arena*   ar = cf_arena_new(NULL, 0);
+    cf_doc_sink sink;
+    cf_blob     in;
+    cf_bool     ok;
+
+    if (ar == NULL) {
+        return CF_FALSE;
+    }
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = on_open;
+    sink.begin_array  = on_open;
+    sink.scalar       = places_scalar;
+    sink.end          = on_end;
+    sink.ctx          = ar;
+    sink.reserve_text = on_text;
+    sink.reserve_work = on_work;
+    cf_blob_mem(&in, (const char*)bytes, n, "places");
+    ok = cf_codec_decode(c, &in, &sink, err);
+    cf_arena_free(ar);
+    return ok;
+}
+
+/* The places of a long array of values of 1 to 31 bytes: they go over 99, 999 and 9999
+   by steps of any size, and are what counting from the start gives. Then a name of 1 to
+   20 bytes with one that is no UTF-8 at either end: refused, whatever stands behind it.
+ */
+static void test_binary_places(const char* format, unsigned text, unsigned array) {
+    const cf_codec* c    = cf_codec_by_name(format);
+    unsigned long   seed = 7u;
+    size_t          n    = 0;
+    size_t          i;
+    size_t          len;
+    unsigned        end;
+    cf_error        err = CF_ERROR_INIT;
+
+    if (c == NULL) {
+        return;
+    }
+    g_many[n++] = (unsigned char)((text == 0x60u) ? 0xA1u : 0x81u);
+    g_many[n++] = (unsigned char)(text | 1u);
+    g_many[n++] = (unsigned char)'a';
+    g_many[n++] = (unsigned char)array;
+    g_many[n++] = 0;
+    g_many[n++] = 0;
+    g_many[n++] = (unsigned char)(PLACES >> 8);
+    g_many[n++] = (unsigned char)(PLACES & 255u);
+    for (i = 0; i < PLACES; ++i) {
+        g_offsets[i] = (unsigned long)n;
+        seed         = (seed * 1103515245ul + 12345ul) & 0x7FFFFFFFul;
+        if (((seed >> 16) & 1u) != 0u) {
+            g_many[n++] = 5; /* the number, in both */
+        } else {
+            len         = (size_t)((seed >> 17) % 23u);
+            g_many[n++] = (unsigned char)(text | (unsigned)len);
+            memset(&g_many[n], 'x', len);
+            n += len;
+        }
+    }
+    g_seen  = 0;
+    g_wrong = 0;
+    check(decode_with(c, g_many, n, &err), "a long array of small values reads");
+    check(n > 10000u && g_seen == PLACES, "the places go over 9999");
+    check(!g_wrong, "each place is the offset of its value");
+
+    for (len = 1; len <= 20u; ++len) {
+        for (end = 0; end < 3u; ++end) {
+            n           = 0;
+            g_many[n++] = (unsigned char)((text == 0x60u) ? 0xA1u : 0x81u);
+            g_many[n++] = (unsigned char)(text | (unsigned)len);
+            memset(&g_many[n], 'k', len);
+            if (end != 2u) {
+                g_many[n + ((end == 0u) ? 0u : (len - 1u))] = 0xFFu;
+            }
+            n += len;
+            g_many[n++] = (unsigned char)(text | 20u);
+            memset(&g_many[n], 'v', 20);
+            n += 20u;
+            g_seen       = 0;
+            g_offsets[0] = (unsigned long)(len + 2u);
+            cf_error_clear(&err);
+            check(decode_with(c, g_many, n, &err) == ((end == 2u) ? CF_TRUE : CF_FALSE),
+                  "a name is taken whole or refused for its bytes");
+        }
+    }
+}
+
 int main(void) {
     test_known();
     test_reads();
@@ -566,6 +682,8 @@ int main(void) {
     test_limits();
     test_format_at();
     test_cbor_place();
+    test_binary_places("cbor", 0x60u, 0x9Au);
+    test_binary_places("msgpack", 0xA0u, 0xDDu);
     if (g_failed) {
         return 1;
     }

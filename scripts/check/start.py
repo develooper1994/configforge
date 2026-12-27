@@ -10,8 +10,9 @@ A region is the lines between a "start:<n>" and an "end:<n>" comment
 (/* */, // or #) in the example, its common indentation removed. A block
 must equal its region, or the whole expected output, line for line,
 trailing blanks ignored. A page with no marker fails; no docs/start/, or
-an empty one, passes. docs/Guide.md may use the markers too (G-7): there a
-block without one is not looked at.
+an empty one, passes. README.md, docs/Guide.md (G-7) and docs/AI.md may use
+the markers too: there a block without one is not looked at, except that in
+docs/AI.md every C, C++ and Python block is tied.
 
 Usage: start.py [source root]
 """
@@ -59,7 +60,7 @@ def fenced(lines, at):
     return None, at
 
 
-def check(root, page, every=True):
+def check(root, page, every=True, code=()):
     name = page.relative_to(root).as_posix()
     lines = page.read_text(encoding="utf-8").splitlines()
     tied = 0
@@ -67,7 +68,8 @@ def check(root, page, every=True):
     while i < len(lines):
         m = MARKER.match(lines[i])
         if not m:
-            if every and FENCE.match(lines[i]):
+            fence = FENCE.match(lines[i])
+            if fence and (every or lines[i][fence.end() :].strip() in code):
                 return f"{name}:{i + 1}: fenced block without a source marker"
             i += 1
             continue
@@ -102,12 +104,15 @@ def check(root, page, every=True):
 
 def main():
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parents[2]
-    guide = root / "docs" / "Guide.md"
-    pages = sorted((root / "docs" / "start").glob("*.md"))
-    if guide.is_file():
-        pages.append(guide)
-    for page in pages:
-        reason = check(root, page, every=page != guide)
+    pages = [(page, True, ()) for page in sorted((root / "docs" / "start").glob("*.md"))]
+    tied = [
+        ("README.md", ()),
+        ("docs/Guide.md", ()),
+        ("docs/AI.md", ("c", "cpp", "python")),
+    ]
+    pages += [(root / name, False, code) for name, code in tied if (root / name).is_file()]
+    for page, every, code in pages:
+        reason = check(root, page, every=every, code=code)
         if reason:
             print(f"start: {reason}")
             return 1

@@ -1095,6 +1095,80 @@ static void test_name_not_utf8(void) {
     check(!enc.begin_table(enc.ctx, "a\xff", 2u), "a table's");
 }
 
+/* A binary writer keeps to its room, whatever that is: what fits is what it writes with
+   more, the length is the whole one, and no byte past the room is touched. */
+static void test_binary_room(void) {
+    static const char* const format[] = {"cbor", "msgpack", "bson", "ubjson", "smile"};
+    static const char        text[] =
+        "{\"a\":[0,23,24,127,128,255,256,32767,32768,65535,65536,2147483647,2147483648,"
+        "4294967295,4294967296,9223372036854775807,-1,-24,-25,-32,-33,-128,-129,-256,"
+        "-257,-32768,-32769,-65536,-65537,-2147483648,-2147483649,-4294967296,"
+        "-4294967297,-9223372036854775808,"
+#if CF_WITH_REAL
+        "0.5,0.1,1e300,"
+#endif
+        "true,false,null],"
+        "\"text\":{\"b\":\"\",\"c\":\"0123456789012345678901234567890123456789\"}}";
+    static char whole[1024];
+    static char part[1024];
+    cf_error    err = CF_ERROR_INIT;
+    cf_blob     in;
+    cf_dom*     d;
+    size_t      f;
+
+    if (cf_codec_by_name("json") == NULL) {
+        return;
+    }
+    cf_blob_mem(&in, text, sizeof text - 1u, "t");
+    d = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(d != NULL, "every size of a number");
+    for (f = 0; d != NULL && f < sizeof format / sizeof format[0]; ++f) {
+        const cf_codec* c = cf_codec_by_name(format[f]);
+        cf_sink         all;
+        cf_dom*         back;
+        size_t          cap;
+        size_t          bad = 0;
+
+        if (c == NULL || !can_write(c)) {
+            continue;
+        }
+        cf_sink_init(&all, whole, sizeof whole);
+        check(cf_dom_write(d, c, &all, &err) && !cf_sink_overflowed(&all), format[f]);
+        cf_blob_mem(&in, whole, all.len, format[f]);
+        back = cf_dom_read(c, &in, NULL, &err);
+        check(back != NULL, "it is read back");
+        for (cap = 0; cap < 2u && back != NULL; ++cap) {
+            cf_sink out;
+
+            cf_sink_init(&out, part + cap * 512u, 512u);
+            check(cf_dom_write((cap == 0u) ? d : back, cf_codec_by_name("json5"), &out,
+                               &err),
+                  "as a text");
+            cf_sink_terminate(&out);
+        }
+        check(back == NULL || strcmp(part, part + 512) == 0, "and is the same");
+        cf_dom_free(back);
+        for (cap = 0; cap <= all.len + 12u; ++cap) {
+            const size_t kept = (cap == 0u) ? 0u : (all.len < cap) ? all.len : cap - 1u;
+            cf_sink      out;
+            size_t       i;
+
+            (void)memset(part, '#', sizeof part);
+            cf_sink_init(&out, part, cap);
+            (void)cf_dom_write(d, c, &out, &err);
+            for (i = cap; i < sizeof part; ++i) {
+                bad += (part[i] != '#') ? 1u : 0u;
+            }
+            bad += (out.len != all.len) ? 1u : 0u;
+            if (strcmp(format[f], "msgpack") != 0 && strcmp(format[f], "bson") != 0) {
+                bad += (memcmp(part, whole, kept) != 0) ? 1u : 0u;
+            }
+        }
+        check(bad == 0u, "within every room");
+    }
+    cf_dom_free(d);
+}
+
 /* A value of a binary document has its own byte, not the first one's. */
 static void test_binary_places(void) {
 #if CF_WITH_MSGPACK
@@ -1121,6 +1195,7 @@ static void test_binary_places(void) {
 
 int main(void) {
     test_fixtures();
+    test_binary_room();
     test_binary_places();
     test_names();
     test_name_not_utf8();

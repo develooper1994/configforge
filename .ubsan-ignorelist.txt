@@ -21,6 +21,14 @@ fun:sip_round
 fun:sha_block
 # A character below '0' wraps to a large digit that the next test refuses.
 fun:cf_defset_find
+# The sign as a mask: 0 - 1 is all ones.
+fun:cf_i64_to_text
+# A character below '0' wraps past every digit, as in cf_defset_find.
+fun:escapes_digit
+# A length of 0 wraps past the eight that are asked for.
+fun:js_head_at
+# A place before the last one wraps past the 10^8 that may be counted on.
+fun:cfi_place_at
 # The lanes' word bodies (P-2): a zero byte is found by (x - 0x0101..)
 # & ~x & 0x8080.., which wraps on purpose, and flags are summed into the
 # top byte by a multiplication that drops the bytes above it. Each body is
@@ -56,8 +64,16 @@ fun:next
 fun:random15
 fun:fnv
 fun:fnv64
+# The numbers next to each power of ten, up to 64 bits and round.
+fun:test_whole_by_words
 
 [unsigned-shift-base]
+# All ones shifted up by the bytes in hand: a mask of the ones past them.
+fun:cfi_view_utf8
+# The low n bytes of a number to the top of a word; what is above them is the sign's.
+fun:cfi_sink_head
+# A filler in the bytes past a name's end; its others go out at the top.
+fun:js_short_name
 # A multi-limb shift: the bits shifted out of a limb go to the carry.
 fun:big_shl
 # A product of 128 bits in two words: the bit shifted out of the lower one goes

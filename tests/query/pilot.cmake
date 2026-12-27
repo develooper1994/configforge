@@ -364,3 +364,18 @@ if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
   endforeach()
 endif()
 file(REMOVE "${DB}")
+
+# A table that is opened in several places is one: no row of it is lost.
+if(TOML)
+  file(WRITE "${WORK}/apart.toml"
+       "[s.a]\nn = 1\n[t]\nz = 1\n[s.b]\nn = 2\n[t.u.v]\nn = 5\n[s.a.x]\ny = 1\n[s.c]\nn = 3\n")
+  q_run(apart 0 "SELECT n FROM s" --source "s=apart.toml#s" --format csv)
+  expect(apart "${q_out}" "^n\r?\n1\r?\n2\r?\n3\r?\n$")
+  q_run(apart_nodes 0 "SELECT path FROM s" --source "s=apart.toml" --format json)
+  string(REGEX REPLACE "[^a-z0-9.,]" "" paths "${q_out}")
+  string(REPLACE "path" "" paths "${paths}")
+  if(NOT paths STREQUAL
+     ",s,s.a,s.a.n,s.a.x,s.a.x.y,s.b,s.b.n,s.c,s.c.n,t,t.z,t.u,t.u.v,t.u.v.n")
+    message(FATAL_ERROR "apart: ${paths}\n${q_out}")
+  endif()
+endif()

@@ -26,7 +26,7 @@
         "kdl",
         "plist"
       ],
-      "settings": "cf_codec_by_name(<format>) and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306).",
+      "settings": "cf_codec_by_name(<format>) once, as other readers keep their parser between documents, and cf_codec_decode into a cf_doc_sink whose callbacks touch the value; reserve_text from one buffer kept between documents; strict supplies reserve_work (TOML's duplicate check; YAML cannot be read without it) from blocks freed between documents. The readers library (configforge_serialize), built with CF_HARDEN=ON in `shipped`, OFF in `bare` and `native`; its own YAML reader (D-69), and its own XML reader (D-306).",
       "notes": "The root container, and YAML's empty second one, are not counted. The size rows use the default build; the `minimal` row waits for CF_PROFILE (A-11).",
       "refuses": [],
       "touch_exempt": []
@@ -172,6 +172,45 @@
       ],
       "settings": "cbor_parser_init and the iteration calls, with cbor_value_validate first. Strict: CborValidateUtf8 | CborValidateCompleteData, the checks ConfigForge's CBOR reader also makes. The check for unique keys exists only with sorted keys (CborValidateMapIsSorted), which a document is not, so a duplicate key is not checked.",
       "notes": "",
+      "refuses": [],
+      "touch_exempt": []
+    },
+    "mpack": {
+      "title": "mpack",
+      "adapters": [
+        "mpack"
+      ],
+      "formats": [
+        "msgpack"
+      ],
+      "settings": "mpack_reader_init_data and mpack_read_tag, an element at a time, with no tree. Strict: each string by mpack_read_utf8_inplace, and nothing after the document. It has no check for a duplicate key.",
+      "notes": "",
+      "refuses": [],
+      "touch_exempt": []
+    },
+    "msgpack-c": {
+      "title": "msgpack-c",
+      "adapters": [
+        "msgpack-c"
+      ],
+      "formats": [
+        "msgpack"
+      ],
+      "settings": "msgpack_unpack_next into its zone, and a walk over the tree. Strict: nothing after the document.",
+      "notes": "it does not check that a string is UTF-8, which ConfigForge's MessagePack reader does for each, so a document of long strings compares a check with none.",
+      "refuses": [],
+      "touch_exempt": []
+    },
+    "libbson": {
+      "title": "libbson",
+      "adapters": [
+        "libbson"
+      ],
+      "formats": [
+        "bson"
+      ],
+      "settings": "bson_init_static and its iterators, a string in place. Strict: bson_validate with BSON_VALIDATE_UTF8 first, the check ConfigForge's BSON reader also makes. It has no check for a duplicate key.",
+      "notes": "built from the MongoDB C driver's repository, without the driver.",
       "refuses": [],
       "touch_exempt": []
     },

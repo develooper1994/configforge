@@ -188,7 +188,7 @@ cf_bool cfi_thrift_check(const cf_codec_schema* schema, cf_error* err) {
     cf_bool           name  = CF_FALSE; /* after the "name" of one */
     cf_bool           found = CF_FALSE;
     cf_bool           ok    = CF_FALSE;
-    th_str            s;
+    th_str            s     = {NULL, 0u};
 
     while ((p != end) && th_blank(*p)) {
         ++p;

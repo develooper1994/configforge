@@ -8,6 +8,7 @@
  */
 
 #include "ubjson_internal.h"
+#include "sink_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_numeric.h"
@@ -23,32 +24,20 @@
 
 #if CF_WITH_UBJSON && CF_WITH_EMIT
 
-/* A marker and the low n bytes of `v` after it, big-endian. */
-static void ub_put(cf_sink* out, char marker, cf_u64 v, size_t n) {
-    char   b[9];
-    size_t i;
-
-    b[0] = marker;
-    for (i = 0; i < n; ++i) {
-        b[1u + i] = (char)(unsigned char)((v >> (8u * ((n - 1u) - i))) & 0xFFu);
-    }
-    cf_sink_write(out, b, n + 1u);
-}
-
 /* Two's complement: (cf_u64)i is i modulo 2^64, its low bytes written. */
 static void ub_put_int(cf_sink* out, cf_i64 i) {
     const cf_u64 v = (cf_u64)i;
 
     if ((i >= -128) && (i <= 127)) {
-        ub_put(out, 'i', v, 1u);
+        cfi_sink_head(out, (unsigned char)'i', v, 1u);
     } else if ((i >= 0) && (i <= 255)) {
-        ub_put(out, 'U', v, 1u);
+        cfi_sink_head(out, (unsigned char)'U', v, 1u);
     } else if ((i >= -32768) && (i <= 32767)) {
-        ub_put(out, 'I', v, 2u);
+        cfi_sink_head(out, (unsigned char)'I', v, 2u);
     } else if ((i >= (-2147483647 - 1)) && (i <= 2147483647)) {
-        ub_put(out, 'l', v, 4u);
+        cfi_sink_head(out, (unsigned char)'l', v, 4u);
     } else {
-        ub_put(out, 'L', v, 8u);
+        cfi_sink_head(out, (unsigned char)'L', v, 8u);
     }
 }
 
@@ -62,11 +51,11 @@ static void ub_put_real(cf_sink* out, double d) {
 
         (void)memcpy(&single, &f, sizeof single);
         if (cf_f64_bits(cf_f64_from_f32_bits(single)) == cf_f64_bits(d)) {
-            ub_put(out, 'd', (cf_u64)single, 4u);
+            cfi_sink_head(out, (unsigned char)'d', (cf_u64)single, 4u);
             return;
         }
     }
-    ub_put(out, 'D', cf_f64_bits(d), 8u);
+    cfi_sink_head(out, (unsigned char)'D', cf_f64_bits(d), 8u);
 }
 #endif
 
@@ -75,7 +64,11 @@ static void ub_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape) {
     const size_t extra = (escape != CF_FALSE) ? cf_text_ref_count(p, n) : 0u;
 
     ub_put_int(out, (cf_i64)n + (cf_i64)extra);
-    cfi_sink_text_refs(out, p, n, extra);
+    if (extra == 0u) {
+        cfi_sink_put(out, p, n);
+    } else {
+        cfi_sink_text_refs(out, p, n, extra);
+    }
 }
 
 static cf_bool ub_enc_open(ub_enc* e, const char* name, size_t n, char opens,
@@ -86,7 +79,7 @@ static cf_bool ub_enc_open(ub_enc* e, const char* name, size_t n, char opens,
     if ((e->depth >= 0) && (name != NULL)) {
         ub_put_text(e->out, name, n, CF_FALSE);
     }
-    cf_sink_putc(e->out, opens);
+    cfi_sink_putc(e->out, opens);
     ++e->depth;
     e->closes[e->depth] = closes;
     return CF_TRUE;
@@ -116,16 +109,16 @@ static cf_bool ub_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     }
     switch (v->type) {
     case CF_TYPE_TEXT:
-        cf_sink_putc(e->out, 'S');
+        cfi_sink_putc(e->out, 'S');
         ub_put_text(e->out, v->u.t.p, v->u.t.n,
                     ((e->head.flags & CF_ENCODE_ESCAPE_REFS) != 0u) ? CF_TRUE
                                                                     : CF_FALSE);
         return CF_TRUE;
     case CF_TYPE_NULL:
-        cf_sink_putc(e->out, 'Z');
+        cfi_sink_putc(e->out, 'Z');
         return CF_TRUE;
     case CF_TYPE_BOOL:
-        cf_sink_putc(e->out, (v->u.b != CF_FALSE) ? 'T' : 'F');
+        cfi_sink_putc(e->out, (v->u.b != CF_FALSE) ? 'T' : 'F');
         return CF_TRUE;
     case CF_TYPE_INT:
         ub_put_int(e->out, v->u.i);
@@ -149,7 +142,7 @@ static cf_bool ub_enc_end(void* ctx) {
     if (e->depth < 0) {
         return CF_FALSE;
     }
-    cf_sink_putc(e->out, e->closes[e->depth]);
+    cfi_sink_putc(e->out, e->closes[e->depth]);
     --e->depth;
     return CF_TRUE;
 }

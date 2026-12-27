@@ -31,8 +31,7 @@ typedef struct cfi_bin {
     cfi_gather         text;      /* a stream's string longer than its window */
     cfi_gather         key;       /* and its keys */
     size_t             shared;    /* what cfi_bin_share has counted */
-    size_t placed; /* how much of `where` every place has, 0 before the first */
-    char   where[CF_PATH_MAX + 32];
+    cfi_place          place;
 } cfi_bin;
 
 /* Over a whole document; `unnamed` is what a blob with no name is called. */
@@ -66,8 +65,15 @@ cf_bool cfi_bin_unrecorded(cfi_bin* s);
 
 /* Whether `n` units of `unit` bytes can be there: held to the bytes that are left. A
    stream shows what a window holds. */
-CF_NODISCARD cf_bool cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
-                                  const char* of);
+CF_NODISCARD cf_bool cfi_bin_fits_not(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                                      const char* of);
+CF_INLINE cf_bool    cfi_bin_fits(cfi_bin* s, size_t start, cf_u64 n, size_t unit,
+                                  const char* of) {
+    return ((n <= (cf_u64)(cfi_view_left(&s->v) / unit)) ||
+            cfi_bin_fits_not(s, start, n, unit, of))
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
 /* The next `n` bytes, UTF-8: a slice of the document; of a stream, a slice of the
    window, or gathered in `g` when they are more or `kept` for longer. */

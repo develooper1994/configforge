@@ -769,7 +769,8 @@ $ configforge codec unset app.toml server.debug
 ```
 
 * A key is the names joined by `.`; an array's element is its index
-  (`ports.0`). A key that is not there is added at the end of its table, and a
+  (`ports.0`), or written as `configforge query` prints it (`ports[0]`, and a name
+  in quotes). A key that is not there is added at the end of its table, and a
   missing table is made.
 * The value's type is text where a text was, or in a format without types; else
   what it reads as: `true`, `false`, `null`, a number, or text. `--type` says

@@ -135,7 +135,8 @@ typedef struct cf_sink {
 /* Guarantee: nothrow. */
 CF_API void cf_sink_init(cf_sink* s, char* buf, size_t cap);
 /* Guarantee: basic. The sink stays valid; past its room the text is cut and the length
- * still counts. */
+ * still counts. `p` may lie in the sink's own buffer: it is read before it is written.
+ */
 CF_API void cf_sink_write(cf_sink* s, const char* p, size_t n);
 /* Guarantee: basic. As cf_sink_write. */
 CF_API void cf_sink_putc(cf_sink* s, char c);
@@ -481,6 +482,11 @@ enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
    that is no number. */
 cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n);
 
+/* A value that is no text, as cf_value_to_text writes it. */
+void cfi_sink_value(cf_sink* out, const cf_value* v);
+
+/* Two blanks for each level. */
+void cfi_sink_indent(cf_sink* out, size_t levels);
 /* The bytes of a text, each ${ in it as $${ when `extra` is not 0: cf_text_ref_count
    of them, which a format whose length comes first has counted already. */
 void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra);

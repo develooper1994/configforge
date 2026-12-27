@@ -88,23 +88,17 @@ static const char* mp_kind(unsigned b) {
     return "an extension type";
 }
 
-/* n bytes big-endian after the byte at s->b.v.p, s->b.v.p left past them; false,
-   with the refusal, when the document ends first. */
+/* n bytes, 1, 2, 4 or 8, big-endian after the byte at s->b.v.p, s->b.v.p left past
+   them; false, with the refusal, when the document ends first. */
 static cf_bool mp_arg(mp_scan* s, size_t start, size_t n, cf_u64* arg) {
-    size_t i;
-    cf_u64 v = 0;
-
     if (!cfi_view_has(&s->b.v, n)) {
         /* false in sight of the caller, for a compiler that asks what *arg is */
         (void)cfi_bin_fail(&s->b, start, CF_REASON_TRUNCATED,
                            "the document ends inside an item");
         return CF_FALSE;
     }
-    for (i = 0; i < n; ++i) {
-        v = (v << 8) | (cf_u64)s->b.v.p[i];
-    }
+    *arg = cfi_big_at(s->b.v.p, n);
     s->b.v.p += n;
-    *arg = v;
     return CF_TRUE;
 }
 
@@ -158,6 +152,65 @@ static cf_bool mp_float(mp_scan* s, size_t start, unsigned b, const char* name,
 
 #endif /* CF_WITH_REAL */
 
+/* From this byte to 0xD3 the lowest two bits say how wide a number is. */
+#if CF_WITH_REAL
+#define MP_NEAR_FIRST 0xCBu
+#else
+#define MP_NEAR_FIRST 0xCCu
+#endif
+
+/* The number that begins at the cursor, and past it: where it began in *at. False, with
+   nothing done, for what is none, a float of four bytes, and one near the document's
+   end or past what a value holds, which mp_item reads or refuses. */
+CF_INLINE cf_bool mp_near(mp_scan* s, size_t* at, cf_value* v) {
+    const unsigned char* const p = s->b.v.p;
+    cf_u64                     arg;
+    unsigned                   b;
+    size_t                     w;
+
+    if (cfi_view_left(&s->b.v) < 9u) {
+        return CF_FALSE;
+    }
+    b = *p;
+    if ((b <= 0x7Fu) || (b >= 0xE0u)) {
+        *at      = mp_at(s);
+        v->type  = CF_TYPE_INT;
+        v->u.i   = (b <= 0x7Fu) ? (cf_i64)b : ((cf_i64)b - 256);
+        s->b.v.p = &p[1];
+        return CF_TRUE;
+    }
+    if ((b < MP_NEAR_FIRST) || (b > 0xD3u)) {
+        return CF_FALSE;
+    }
+    /* Eight bytes whatever its width is, which only moves them. */
+    w   = (size_t)1 << (b & 3u);
+    arg = cfi_big_at(&p[1], 8u) >> (64u - (8u * w));
+#if CF_WITH_REAL
+    if (b == 0xCBu) {
+        if (((arg >> 52) & 0x7FFu) == 0x7FFu) {
+            return CF_FALSE; /* not finite: a text, or refused */
+        }
+        *at = mp_at(s);
+        cf_value_real(v, cf_f64_from_bits(arg));
+        s->b.v.p = &p[9];
+        return CF_TRUE;
+    }
+#endif
+    if ((b >= 0xD0u) && ((p[1] & 0x80u) != 0u)) {
+        /* Two's complement of w bytes: -(its complement) - 1, with no conversion of a
+           value past the signed range. */
+        v->u.i = -(cf_i64)(~arg & (~(cf_u64)0 >> (64u - (8u * w)))) - 1;
+    } else if (arg <= (cf_u64)CF_I64_MAX) {
+        v->u.i = (cf_i64)arg;
+    } else {
+        return CF_FALSE;
+    }
+    *at      = mp_at(s);
+    v->type  = CF_TYPE_INT;
+    s->b.v.p = &p[1u + w];
+    return CF_TRUE;
+}
+
 static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen);
 
 static cf_bool mp_enter(mp_scan* s, size_t start) {
@@ -201,6 +254,7 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
     cf_bool      root = (s->depth == 0) ? CF_TRUE : CF_FALSE;
     const size_t body = mp_at(s);
     cf_u64       left = pairs;
+    cf_value     v;
 
     if (!cfi_bin_fits(&s->b, start, pairs, 2, "pairs")) {
         return CF_FALSE;
@@ -220,6 +274,8 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
     while (left > 0u) {
         const char* key  = NULL;
         size_t      klen = 0;
+        size_t      at;
+        cf_bool     ok;
 
         if (!mp_key(s, &key, &klen)) {
             return mp_recount(s, start, body, pairs, 2u, "pairs");
@@ -229,7 +285,12 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
                                "the document ends after a key, before its value");
             return mp_recount(s, start, body, pairs, 2u, "pairs");
         }
-        if (!mp_item(s, key, klen)) {
+        if (mp_near(s, &at, &v)) {
+            ok = cfi_bin_emit(&s->b, at, key, klen, &v, CF_FALSE);
+        } else {
+            ok = mp_item(s, key, klen);
+        }
+        if (!ok) {
             return mp_recount(s, start, body, pairs, 2u, "pairs");
         }
         --left;
@@ -241,6 +302,7 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
                         size_t nlen) {
     const size_t body = mp_at(s);
     cf_u64       left = items;
+    cf_value     v;
 
     if (!cfi_bin_fits(&s->b, start, items, 1, "items")) {
         return CF_FALSE;
@@ -252,7 +314,15 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
         return cfi_bin_refused(&s->b, start, name, nlen);
     }
     while (left > 0u) {
-        if (!mp_item(s, NULL, 0)) {
+        cf_bool ok;
+        size_t  at;
+
+        if (mp_near(s, &at, &v)) {
+            ok = cfi_bin_emit(&s->b, at, NULL, 0u, &v, CF_FALSE);
+        } else {
+            ok = mp_item(s, NULL, 0);
+        }
+        if (!ok) {
             return mp_recount(s, start, body, items, 1u, "items");
         }
         --left;
@@ -298,11 +368,13 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     }
     b = *s->b.v.p++;
     if (b <= 0x7Fu) {
-        cf_value_int(&v, (cf_i64)b);
+        v.type = CF_TYPE_INT; /* cf_value_int, without the call */
+        v.u.i  = (cf_i64)b;
         return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
     }
     if (b >= 0xE0u) {
-        cf_value_int(&v, (cf_i64)b - 256);
+        v.type = CF_TYPE_INT; /* cf_value_int, without the call */
+        v.u.i  = (cf_i64)b - 256;
         return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
     }
     if (b <= 0x8Fu) {

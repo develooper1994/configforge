@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The README's speed lines, written from the numbers (P-12, D-168).
+"""The lead lines of docs/Performance.md, written from the numbers (P-12, D-168).
 
     lead.py --cut <results>        print bench/lead.json's form of a full results file
-    lead.py --write README.md      rewrite the block between the markers
-    lead.py --check README.md      exit 1 when --write would change the file
+    lead.py --write docs/Performance.md    rewrite the block between the markers
+    lead.py --check docs/Performance.md    exit 1 when --write would change the file
 
 For each format and each measure (`parse`: MiB/s of the `speed` cells; `memory`:
 `peak_growth_kib`; `print`: MiB/s of the `write` cells), all of `mixed` at 16 MiB,
@@ -25,12 +25,14 @@ LEAD_JSON = os.path.normpath(os.path.join(HERE, "..", "..", "bench", "lead.json"
 BEGIN = "<!-- bench:lead:begin -->"
 END = "<!-- bench:lead:end -->"
 EMPTY = "No weekly run has finished yet; the lines appear here after the first."
-TAIL = "All lines, with the machine and compiler: [the benchmark page](docs/Performance.md)."
+TAIL = "The measurements behind these lines, with the machine and compiler, are below."
 NAMES = {
     "json": "JSON",
     "yaml": "YAML",
     "toml": "TOML",
     "cbor": "CBOR",
+    "msgpack": "MessagePack",
+    "bson": "BSON",
     "ini": "INI",
     "xml": "XML",
 }
@@ -171,7 +173,7 @@ def cut(doc):
 
 
 def rewritten(path, doc):
-    """README's text with the block rewritten, or None when it has no markers."""
+    """The page's text with the block rewritten, or None when it has no markers."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     b, e = text.find(BEGIN), text.find(END)
@@ -193,7 +195,7 @@ def main(argv):
         argv = argv[:i] + argv[i + 2 :]
     if len(argv) != 2 or argv[0] not in ("--cut", "--write", "--check"):
         print(__doc__.strip().split("\n")[0])
-        print("usage: lead.py --cut <results> | --write README.md | --check README.md")
+        print("usage: lead.py --cut <results> | --write <page> | --check <page>")
         return 2
     mode, path = argv
     try:

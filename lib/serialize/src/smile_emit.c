@@ -7,6 +7,7 @@
  */
 
 #include "smile_internal.h"
+#include "sink_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_numeric.h"
@@ -21,7 +22,7 @@
 #if CF_WITH_SMILE && CF_WITH_EMIT
 
 static void sm_byte(cf_sink* out, unsigned b) {
-    cf_sink_putc(out, (char)(unsigned char)b);
+    cfi_sink_putc(out, (char)(unsigned char)b);
 }
 
 /* Its zigzag form in six bits after as many sevens as it takes, the last byte
@@ -37,7 +38,7 @@ static void sm_put_vint(cf_sink* out, cf_u64 z) {
         b[at] = (char)(unsigned char)(v & 0x7Fu);
         v     = v >> 7;
     }
-    cf_sink_write(out, &b[at], sizeof b - at);
+    cfi_sink_put(out, &b[at], sizeof b - at);
 }
 
 static void sm_put_int(cf_sink* out, cf_i64 i) {
@@ -63,7 +64,7 @@ static void sm_put_real(cf_sink* out, double d) {
     for (i = 0; i < 10u; ++i) {
         b[1u + i] = (char)(unsigned char)((bits >> (7u * (9u - i))) & 0x7Fu);
     }
-    cf_sink_write(out, b, sizeof b);
+    cfi_sink_put(out, b, sizeof b);
 }
 #endif
 
@@ -84,7 +85,11 @@ static cf_bool sm_put_long(cf_sink* out, unsigned mark, const char* p, size_t n,
         return CF_FALSE;
     }
     sm_byte(out, mark);
-    cfi_sink_text_refs(out, p, n, extra);
+    if (extra == 0u) {
+        cfi_sink_put(out, p, n);
+    } else {
+        cfi_sink_text_refs(out, p, n, extra);
+    }
     sm_byte(out, 0xFCu);
     return CF_TRUE;
 }
@@ -101,7 +106,7 @@ static cf_bool sm_put_key(cf_sink* out, const char* p, size_t n) {
     } else {
         return sm_put_long(out, 0x34u, p, n, 0u);
     }
-    cf_sink_write(out, p, n);
+    cfi_sink_put(out, p, n);
     return CF_TRUE;
 }
 
@@ -122,7 +127,11 @@ static cf_bool sm_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
     } else {
         return sm_put_long(out, (ascii != CF_FALSE) ? 0xE0u : 0xE4u, p, n, extra);
     }
-    cfi_sink_text_refs(out, p, n, extra);
+    if (extra == 0u) {
+        cfi_sink_put(out, p, n);
+    } else {
+        cfi_sink_text_refs(out, p, n, extra);
+    }
     return CF_TRUE;
 }
 
@@ -132,7 +141,7 @@ static cf_bool sm_enc_open(sm_enc* e, const char* name, size_t n, unsigned opens
         return CF_FALSE;
     }
     if (e->depth < 0) {
-        cf_sink_write(e->out, ":)\n\0", 4u);
+        cfi_sink_put(e->out, ":)\n\0", 4u);
     } else if ((name != NULL) && !sm_put_key(e->out, name, n)) {
         return CF_FALSE;
     } else {

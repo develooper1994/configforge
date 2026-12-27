@@ -113,7 +113,7 @@ function(cf_targets_read file workflow out)
       PARENT_SCOPE)
 endfunction()
 
-# Replace the named generated blocks in the README.
+# Replace the named generated blocks in docs/Build.md.
 function(
   cf_matrix_replace
   readme
@@ -131,14 +131,14 @@ function(
       set(kind "${CMAKE_MATCH_1}")
       set(name "${CMAKE_MATCH_2}")
       if(NOT name IN_LIST names)
-        message(FATAL_ERROR "README.md: marker '${name}' is unknown")
+        message(FATAL_ERROR "docs/Build.md: marker '${name}' is unknown")
       endif()
       if(kind STREQUAL "begin")
         if(name IN_LIST seen)
-          message(FATAL_ERROR "README.md: marker '${name}' is duplicated")
+          message(FATAL_ERROR "docs/Build.md: marker '${name}' is duplicated")
         endif()
         if(NOT active STREQUAL "")
-          message(FATAL_ERROR "README.md: marker '${active}' is unpaired")
+          message(FATAL_ERROR "docs/Build.md: marker '${active}' is unpaired")
         endif()
         set(active "${name}")
         list(APPEND seen "${name}")
@@ -146,9 +146,9 @@ function(
       else()
         if(NOT name STREQUAL active)
           if(name IN_LIST seen)
-            message(FATAL_ERROR "README.md: marker '${name}' is duplicated")
+            message(FATAL_ERROR "docs/Build.md: marker '${name}' is duplicated")
           endif()
-          message(FATAL_ERROR "README.md: marker '${name}' is unpaired")
+          message(FATAL_ERROR "docs/Build.md: marker '${name}' is unpaired")
         endif()
         set(active "")
         string(APPEND result "${line}")
@@ -158,11 +158,11 @@ function(
     endif()
   endwhile()
   if(NOT active STREQUAL "")
-    message(FATAL_ERROR "README.md: marker '${active}' is unpaired")
+    message(FATAL_ERROR "docs/Build.md: marker '${active}' is unpaired")
   endif()
   foreach(name IN LISTS names)
     if(NOT name IN_LIST seen)
-      message(FATAL_ERROR "README.md: marker '${name}' is missing")
+      message(FATAL_ERROR "docs/Build.md: marker '${name}' is missing")
     endif()
   endforeach()
   # cmake-lint: disable=C0103
@@ -377,7 +377,7 @@ function(cf_matrix_targets root out)
       PARENT_SCOPE)
 endfunction()
 
-# Generate the README blocks from the repository inputs.
+# Generate the blocks of docs/Build.md from the repository inputs.
 function(cf_matrix_tables root prefix)
   # cmake-lint: disable=C0103
   # Size keys combine the report variant and target name.
@@ -430,10 +430,10 @@ endfunction()
 if(NOT MATRIX_LIB)
   get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
   if(NOT DEFINED OUT)
-    set(OUT "${root}/README.md")
+    set(OUT "${root}/docs/Build.md")
   endif()
   cf_matrix_tables("${root}" block)
-  file(READ "${root}/README.md" readme)
+  file(READ "${root}/docs/Build.md" readme)
   cf_matrix_replace("${readme}" "targets;profiles;features;options;parts" block
                     generated)
   if(EXISTS "${OUT}")

@@ -26,23 +26,55 @@ CF_INLINE char escapes_letter(const char* letters, char c) {
     return letters[k];
 }
 
-/* The four hexadecimal digits at p, or CF_FALSE. All four are looked at together, a
-   byte of the word for each: a digit has its top bit set by the first pair of sums, a
-   letter by the second, and a word where one byte has neither is refused. */
-CF_INLINE cf_bool escapes_hex4(const char* p, cf_u32* out) {
-    const cf_u32 w = (cf_u32)(unsigned char)p[0] | ((cf_u32)(unsigned char)p[1] << 8) |
-                     ((cf_u32)(unsigned char)p[2] << 16) |
-                     ((cf_u32)(unsigned char)p[3] << 24);
-    const cf_u32 low   = w & 0x7F7F7F7Fu;
-    const cf_u32 lower = low | 0x20202020u;
-    const cf_u32 digit = (low + 0x50505050u) & ~(low + 0x46464646u);
-    const cf_u32 alpha = ((low & 0x40404040u) << 1) & (lower + 0x1F1F1F1Fu) &
-                         ~(lower + 0x19191919u) & 0x80808080u;
-    cf_u32       v     = (w & 0x0F0F0F0Fu) + ((alpha >> 7) * 9u);
+/* What a hexadecimal digit stands for, from '0' to 'g', and 16 for no digit. */
+#define ESCAPES_DIGITS 56u
+static const cf_u8 escapes_digits[ESCAPES_DIGITS] = {
+    0u,  1u,  2u,  3u,  4u,  5u,  6u,  7u,  8u,  9u,  16u, 16u, 16u, 16u,
+    16u, 16u, 16u, 10u, 11u, 12u, 13u, 14u, 15u, 16u, 16u, 16u, 16u, 16u,
+    16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u, 16u,
+    16u, 16u, 16u, 16u, 16u, 16u, 16u, 10u, 11u, 12u, 13u, 14u, 15u, 16u};
 
-    v    = ((v << 4) | (v >> 8)) & 0x00FF00FFu;
-    *out = ((v & 0xFFu) << 8) | (v >> 16);
-    return ((((digit | alpha) & ~w) & 0x80808080u) == 0x80808080u) ? CF_TRUE : CF_FALSE;
+/* A byte that is no digit, whatever it is, is the last of the table's. */
+CF_INLINE cf_u32 escapes_digit(char c) {
+    const unsigned k = (unsigned)(unsigned char)c - 0x30u;
+
+    return (cf_u32)escapes_digits[(k < ESCAPES_DIGITS) ? k : (ESCAPES_DIGITS - 1u)];
+}
+
+/* The four hexadecimal digits at p, or CF_FALSE. */
+CF_INLINE cf_bool escapes_hex4(const char* p, cf_u32* out) {
+    const cf_u32 a = escapes_digit(p[0]);
+    const cf_u32 b = escapes_digit(p[1]);
+    const cf_u32 c = escapes_digit(p[2]);
+    const cf_u32 d = escapes_digit(p[3]);
+
+    *out = (a << 12) | (b << 8) | (c << 4) | d;
+    return ((a | b | c | d) < 16u) ? CF_TRUE : CF_FALSE;
+}
+
+/* A character that is no surrogate, as cf_text_utf8_encode writes it, without a call.
+ */
+CF_INLINE size_t escapes_write(cf_u32 cp, char* to) {
+    if (cp < 0x80u) {
+        to[0] = (char)cp;
+        return 1u;
+    }
+    if (cp < 0x800u) {
+        to[0] = (char)(0xC0u | (cp >> 6));
+        to[1] = (char)(0x80u | (cp & 0x3Fu));
+        return 2u;
+    }
+    if (cp < 0x10000u) {
+        to[0] = (char)(0xE0u | (cp >> 12));
+        to[1] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
+        to[2] = (char)(0x80u | (cp & 0x3Fu));
+        return 3u;
+    }
+    to[0] = (char)(0xF0u | (cp >> 18));
+    to[1] = (char)(0x80u | ((cp >> 12) & 0x3Fu));
+    to[2] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
+    to[3] = (char)(0x80u | (cp & 0x3Fu));
+    return 4u;
 }
 
 /* The \u at p, twelve bytes before the end or more: past it, or NULL. With `pairs` a
@@ -82,24 +114,41 @@ CF_INLINE const char* escapes_unicode(const char* p, cf_bool pairs, cf_u32* cp) 
 CF_INLINE size_t escapes_run(const char* letters, cf_bool pairs, const char** pp,
                              const char* end, char* dst, size_t room, size_t cap,
                              size_t from) {
-    const char* p = *pp;
-    size_t      n = from;
-    char        spare[4];
+    const size_t least = (room < cap) ? room : cap;
+    const char*  p     = *pp;
+    size_t       n     = from;
+    char         spare[4];
 
-    while (((end - p) >= 12) && (*p == '\\') && ((cap - n) > sizeof spare)) {
-        char*       to = spare;
-        const char  e  = escapes_letter(letters, p[1]);
-        const char* after;
-        cf_u32      cp = 0u;
+    /* Where the four bytes have room before either end, one test asks for both. */
+    if ((dst != NULL) && (least > sizeof spare)) {
+        const size_t stop = least - sizeof spare;
 
-        if ((dst != NULL) && (n < room)) {
-            if ((room - n) <= sizeof spare) {
+        while (((end - p) >= 12) && (n < stop) && (*p == '\\')) {
+            const char  e     = escapes_letter(letters, p[1]);
+            cf_u32      cp    = 0u;
+            const char* after = NULL;
+
+            if (e != '\0') {
+                dst[n] = e;
+                ++n;
+                p += 2;
+                continue;
+            }
+            after = escapes_unicode(p, pairs, &cp);
+            if (after == NULL) {
                 break;
             }
-            to = &dst[n];
+            n += escapes_write(cp, &dst[n]);
+            p = after;
         }
-        if (e != '\0') {
-            *to = e;
+    }
+    /* Past the room, or without any, the rest is measured. */
+    while (((end - p) >= 12) && (*p == '\\') && ((dst == NULL) || (n >= room)) &&
+           ((cap - n) > sizeof spare)) {
+        cf_u32      cp    = 0u;
+        const char* after = NULL;
+
+        if (escapes_letter(letters, p[1]) != '\0') {
             ++n;
             p += 2;
             continue;
@@ -108,7 +157,7 @@ CF_INLINE size_t escapes_run(const char* letters, cf_bool pairs, const char** pp
         if (after == NULL) {
             break;
         }
-        n += cf_text_utf8_encode(cp, to);
+        n += escapes_write(cp, spare);
         p = after;
     }
     *pp = p;

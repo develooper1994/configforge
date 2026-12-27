@@ -153,7 +153,7 @@ class LeadTest(unittest.TestCase):
             "- **JSON parse:** 1.2x yyjson\n- YAML parse: behind libyaml by 1.3x\n",
             self.block(),
         )
-        self.assertIn("[the benchmark page](docs/Performance.md).", self.block())
+        self.assertIn("with the machine and compiler, are below.", self.block())
         self.assertEqual(run(["--check", self.readme, "--lead", self.json])[0], 0)
         changed = json.loads(json.dumps(FIXTURE))
         changed["cells"][0]["mib_s"] = 300.0

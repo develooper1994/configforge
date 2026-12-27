@@ -61,6 +61,8 @@ nav:
       - .NET: docs/start/dotnet.md
   - Playground: docs/playground.md
   - Guide: docs/Guide.md
+  - Building: docs/Build.md
+  - For AI assistants: docs/AI.md
   - API: docs/API.md
   - Doctor: docs/Doctor.md
   - Tools: docs/Tools.md

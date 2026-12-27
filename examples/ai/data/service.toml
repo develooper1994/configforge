@@ -1,0 +1,11 @@
+# the service
+[server]
+host = "127.0.0.1"
+port = 8000   # public
+hosts = ["a.example", "b.example"]
+
+[plugins.auth]
+timeout = 30
+
+[plugins.cache]
+size = 64

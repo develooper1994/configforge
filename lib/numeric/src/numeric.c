@@ -469,8 +469,12 @@ static const double cf_pow10_exact[23] = {
  * and no shorter string reads back as the same double.
  * ------------------------------------------------------------------ */
 
+/* Seventeen digits at most, and room to copy seventeen from any of them on. */
+#define DIGITS_MOST 17
+#define DIGITS_ROOM 40
+
 typedef struct cf_digits {
-    char d[24];
+    char d[DIGITS_ROOM];
     int  n;
     int  k;
 } cf_digits;
@@ -645,48 +649,19 @@ CF_INLINE f64_wide f64_power(int q) {
 /* m, which is not 0 and has at most 17 digits, without its zeros at the end; `d` of its
    digits are behind the point. */
 static void gen_digits_whole(cf_u64 m, int d, cf_digits* out) {
-    char   text[20];
-    size_t at = sizeof text;
     size_t n;
 
-    while ((m % (cf_u64)100000000u) == (cf_u64)0) {
+    /* A few digits, as most have, come with eight zeros or more. */
+    if ((m % (cf_u64)100000000u) == (cf_u64)0) {
         m /= (cf_u64)100000000u;
         d -= 8;
     }
-    if ((m % (cf_u64)10000u) == (cf_u64)0) {
-        m /= (cf_u64)10000u;
-        d -= 4;
-    }
-    if ((m % (cf_u64)100u) == (cf_u64)0) {
-        m /= (cf_u64)100u;
-        d -= 2;
-    }
-    if ((m % (cf_u64)10u) == (cf_u64)0) {
-        m /= (cf_u64)10u;
-        d -= 1;
-    }
-    while (m > (cf_u64)0xFFFFFFFFu) {
-        cf_u32 low = (cf_u32)(m % (cf_u64)100000000u);
-        int    i;
-
-        m /= (cf_u64)100000000u;
-        for (i = 0; i < 8; ++i) {
-            text[--at] = (char)('0' + (int)(low % 10u));
-            low /= 10u;
-        }
-    }
-    {
-        cf_u32 low = (cf_u32)m;
-
-        do { /* m is not 0 here either */
-            text[--at] = (char)('0' + (int)(low % 10u));
-            low /= 10u;
-        } while (low != 0u);
-    }
-    n = (sizeof text) - at;
-    (void)memcpy(out->d, &text[at], n);
-    out->n = (int)n;
+    n      = cf_u64_to_text(m, out->d, sizeof out->d);
     out->k = (int)n - d;
+    while (out->d[n - 1u] == '0') {
+        --n;
+    }
+    out->n = (int)n;
 }
 
 #if CF_F64_PRODUCT
@@ -694,9 +669,10 @@ static void gen_digits_whole(cf_u64 m, int d, cf_digits* out) {
    that v's gap times 10^q, `gap`, is 1 or more and below 10, the numbers that read back
    as v are half a gap to each side of v x 10^q. One of them at most is a multiple of
    ten, and any shorter text is that one; else it is the nearest whole number, of two as
-   near the even one. The product is less than 3 of its last bits below the true one:
-   CF_FALSE where that leaves an answer open, and for a power of two, whose gaps are
-   two. */
+   near the even one. A power of two has half that gap below it: there q is such that
+   the three quarters of a gap between its ends are 1 or more and below 10. The product
+   is less than 3 of its last bits below the true one: CF_FALSE where that leaves an
+   answer open. */
 static cf_bool gen_digits_product(double v, cf_digits* out) {
     const cf_u64 bits = cf_f64_bits(v);
     const int    top  = (int)(bits >> 52) & 0x7FF;
@@ -710,27 +686,33 @@ static cf_bool gen_digits_product(double v, cf_digits* out) {
     cf_u64       a;
     cf_u64       b;
     cf_u64       half;
+    cf_u64       under;
     int          q;
     int          h;
+    const int    narrow = ((f == (cf_u64)0) && (top > 1)) ? 1 : 0;
 
-    if ((f == (cf_u64)0) || (v > DBL_MAX)) {
+    if (v > DBL_MAX) {
         return CF_FALSE;
     }
     f |= (top == 0) ? (cf_u64)0 : ((cf_u64)1 << 52);
-    /* floor(e x log10 2) and floor(q x log2 10), each turned about 0 by a bias. */
-    q    = 400 - (int)((((cf_i64)e * 1262611) + ((cf_i64)400 << 22)) >> 22);
-    h    = e + (int)((((cf_i64)q * 1741647) + ((cf_i64)1400 << 19)) >> 19) - 1400 + 1;
-    w    = f64_power(q);
-    r    = f64_mul_wide(w, f << h);
-    tens = r.hi / (cf_u64)10;
-    a    = ((r.hi - (tens * (cf_u64)10)) << 60) | (r.lo >> 4);
-    b    = ((cf_u64)10 * one) - a;
-    half = w.hi >> (5 - h);
-    if ((q != 0) && ((((a > half) ? (a - half) : (half - a)) <= (cf_u64)3) ||
+    /* floor(e x log10 2) and floor(q x log2 10), each turned about 0 by a bias; and
+       log10(4/3) less for the narrow. */
+    q     = 400 - (int)((((cf_i64)e * 1262611) + ((cf_i64)400 << 22) -
+                         ((narrow != 0) ? (cf_i64)524031 : (cf_i64)0)) >>
+                        22);
+    h     = e + (int)((((cf_i64)q * 1741647) + ((cf_i64)1400 << 19)) >> 19) - 1400 + 1;
+    w     = f64_power(q);
+    r     = f64_mul_wide(w, f << h);
+    tens  = r.hi / (cf_u64)10;
+    a     = ((r.hi - (tens * (cf_u64)10)) << 60) | (r.lo >> 4);
+    b     = ((cf_u64)10 * one) - a;
+    half  = w.hi >> (5 - h);
+    under = half >> narrow;
+    if ((q != 0) && ((((a > under) ? (a - under) : (under - a)) <= (cf_u64)3) ||
                      (((b > half) ? (b - half) : (half - b)) <= (cf_u64)3))) {
         return CF_FALSE;
     }
-    if ((a + odd) <= half) {
+    if ((a + odd) <= under) {
         gen_digits_whole(tens, q - 1, out);
     } else if ((b + odd) <= half) {
         gen_digits_whole(tens + (cf_u64)1, q - 1, out);
@@ -740,6 +722,19 @@ static cf_bool gen_digits_product(double v, cf_digits* out) {
         if (((q < 0) || (q >= F64_POW_STEP)) &&
             (((r.lo > middle) ? (r.lo - middle) : (middle - r.lo)) <= (cf_u64)4)) {
             return CF_FALSE;
+        }
+        if (narrow != 0) {
+            /* The one below may lie outside where it is the nearer: then the next. */
+            const cf_u64 part = r.lo >> 4;
+
+            if ((q != 0) &&
+                (((part > under) ? (part - under) : (under - part)) <= (cf_u64)3)) {
+                return CF_FALSE;
+            }
+            if (part > under) {
+                gen_digits_whole(r.hi + (cf_u64)1, q, out);
+                return CF_TRUE;
+            }
         }
         gen_digits_whole(r.hi +
                              (((r.lo > middle) ||
@@ -1024,17 +1019,65 @@ static void cf_gen_digits(double v, cf_digits* out) {
  * CF_INT.
  * ------------------------------------------------------------------ */
 
-static size_t put(char* buf, size_t cap, size_t at, char c) {
-    if (at + 1 < cap) {
-        buf[at] = c;
+/* The longest: a sign, seventeen digits, a point and an exponent of three; and what a
+   copy of all seventeen writes past it. */
+#define F64_TEXT_ROOM 48
+
+/* The digits of g as text at `to`, which has F64_TEXT_ROOM less a sign. */
+static size_t f64_layout(const cf_digits* g, char* to) {
+    const int exp10 = g->k - 1;
+    size_t    at;
+
+    if ((exp10 >= -4) && (exp10 < 16)) {
+        if (g->k <= 0) {
+            (void)memcpy(to, "0.000", 5);
+            at = 2u + (size_t)(-g->k);
+            (void)memcpy(&to[at], g->d, DIGITS_MOST);
+            at += (size_t)g->n;
+        } else if (g->k >= g->n) {
+            (void)memcpy(to, g->d, DIGITS_MOST);
+            at = (size_t)g->n;
+            (void)memset(&to[at], '0', DIGITS_MOST);
+            at     = (size_t)g->k;
+            to[at] = '.';
+            at += 2u;
+        } else {
+            at = (size_t)g->k;
+            (void)memcpy(to, g->d, DIGITS_MOST);
+            to[at] = '.';
+            (void)memcpy(&to[at + 1u], &g->d[at], DIGITS_MOST);
+            at = (size_t)g->n + 1u;
+        }
+    } else {
+        const int away = (exp10 < 0) ? -exp10 : exp10;
+
+        to[0] = g->d[0];
+        to[1] = '.';
+        to[2] = '0';
+        at    = 3u;
+        if (g->n > 1) {
+            (void)memcpy(&to[2], &g->d[1], DIGITS_MOST);
+            at = (size_t)g->n + 1u;
+        }
+        to[at] = 'e';
+        ++at;
+        to[at] = (exp10 < 0) ? '-' : '+';
+        ++at;
+        if (away < 10) {
+            to[at] = '0';
+            ++at;
+        }
+        at += cf_u64_to_text((cf_u64)away, &to[at], 8u);
     }
-    return at + 1;
+    to[at] = '\0';
+    return at;
 }
 
 size_t cf_f64_to_text(double v, char* buf, size_t cap) {
     cf_digits g;
+    char      room[F64_TEXT_ROOM];
+    char*     to;
     size_t    at = 0;
-    int       exp10, i;
 
     if (buf == NULL || cap == 0) {
         return 0;
@@ -1057,72 +1100,22 @@ size_t cf_f64_to_text(double v, char* buf, size_t cap) {
         memcpy(buf, zero, len + 1);
         return len;
     }
+    to = (cap >= sizeof room) ? buf : room;
     if (v < 0.0) {
-        at = put(buf, cap, at, '-');
-        v  = -v;
+        to[0] = '-';
+        at    = 1u;
+        v     = -v;
     }
-
+    (void)memset(&g, 0, sizeof g);
     cf_gen_digits(v, &g);
-    exp10 = g.k - 1;
-
-    if (exp10 >= -4 && exp10 < 16) {
-        int z;
-        if (g.k <= 0) {
-            at = put(buf, cap, at, '0');
-            at = put(buf, cap, at, '.');
-            for (z = 0; z < -g.k; ++z) {
-                at = put(buf, cap, at, '0');
-            }
-            for (i = 0; i < g.n; ++i) {
-                at = put(buf, cap, at, g.d[i]);
-            }
-        } else if (g.k >= g.n) {
-            for (i = 0; i < g.n; ++i) {
-                at = put(buf, cap, at, g.d[i]);
-            }
-            for (z = 0; z < g.k - g.n; ++z) {
-                at = put(buf, cap, at, '0');
-            }
-            at = put(buf, cap, at, '.');
-            at = put(buf, cap, at, '0');
-        } else {
-            for (i = 0; i < g.k; ++i) {
-                at = put(buf, cap, at, g.d[i]);
-            }
-            at = put(buf, cap, at, '.');
-            for (; i < g.n; ++i) {
-                at = put(buf, cap, at, g.d[i]);
-            }
-        }
-    } else {
-        char   eb[8];
-        size_t en, ei;
-
-        at = put(buf, cap, at, g.d[0]);
-        at = put(buf, cap, at, '.');
-        if (g.n == 1) {
-            at = put(buf, cap, at, '0');
-        } else {
-            for (i = 1; i < g.n; ++i) {
-                at = put(buf, cap, at, g.d[i]);
-            }
-        }
-        at = put(buf, cap, at, 'e');
-        at = put(buf, cap, at, (exp10 < 0) ? '-' : '+');
-        en = cf_u64_to_text((cf_u64)((exp10 < 0) ? -exp10 : exp10), eb, sizeof eb);
-        if (en < 2) {
-            at = put(buf, cap, at, '0');
-        }
-        for (ei = 0; ei < en; ++ei) {
-            at = put(buf, cap, at, eb[ei]);
-        }
-    }
-
-    if (at + 1 > cap) {
+    at += f64_layout(&g, &to[at]);
+    if (at >= cap) {
         buf[0] = '\0';
         return 0;
     }
-    buf[at] = '\0';
+    if (to != buf) {
+        (void)memcpy(buf, to, at + 1u);
+    }
     return at;
 }
 

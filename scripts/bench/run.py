@@ -54,8 +54,10 @@ COMPARE = os.path.join(ROOT, "bench", "compare")
 QUICK_DOCS = ["mixed", "strings-plain", "strings-escape", "whitespace", "numbers-edge"]
 # The formats that have `records` alone (D-149): counted for the gate, and in the
 # page's own table timed by `cf_bench docs`.
-ALONE = ["msgpack", "bson", "ubjson", "smile", "bencode", "bplist", "ion", "avro",
+ALONE = ["ubjson", "smile", "bencode", "bplist", "ion", "avro",
          "hcl", "hocon", "kdl", "plist"]
+# The formats that the gate counts by `records` alone.
+BY_RECORDS = ["msgpack", "bson"] + ALONE
 WRITE_DOCS = ["mixed", "strings-plain", "strings-escape", "numbers-edge"]
 SKIP_TOUCH = ("invalid-late", "yaml-aliases")  # refused by design, or expanded
 COUNTERS = ["containers", "strings", "string_bytes", "numbers", "bools", "nulls"]
@@ -239,8 +241,10 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
         if size not in sizes and not (size == 1 and name == "yaml-aliases"):
             continue
         if kind == "quick":
-            ok = ((size == 4 and (name in QUICK_DOCS or fmt in ALONE))
-                  or (size == 1 and name == "mixed"))
+            if fmt in BY_RECORDS:
+                ok = size == 4 and name == "records"
+            else:
+                ok = (size == 4 and name in QUICK_DOCS) or (size == 1 and name == "mixed")
             if not ok:
                 continue
         elif args.mixed_only and name != "mixed":
@@ -267,7 +271,7 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
                 continue
             modes = []
             if kind == "quick":
-                if fmt in ALONE:
+                if fmt in BY_RECORDS:
                     modes = ["count"]
                 elif size == 4:
                     modes = ["speed", "count"]
