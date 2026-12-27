@@ -162,7 +162,7 @@ static cf_bool csv_enc_end(void* ctx) {
         ok = ((e->cols != 0u) && ((e->at == CSV_AT_NAME) || (e->col == e->cols)))
                  ? CF_TRUE
                  : CF_FALSE;
-        cf_sink_puts(e->out, "\r\n");
+        cfi_sink_puts(e->out, "\r\n");
         e->at = CSV_AT_RECORDS;
     } else if (e->at == CSV_AT_RECORDS) {
         e->at = CSV_AT_END;

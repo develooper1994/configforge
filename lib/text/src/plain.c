@@ -265,6 +265,13 @@ CF_IN_PLACE size_t markup_from(const char* p, size_t n, char other, size_t i,
 }
 #endif
 
+/* The top bit of each byte that XML's text takes as it is. */
+static cf_u64 markup_bytes(cf_u64 w, cf_u64 last) {
+    return (((w & WORD_LOW) + WORD_ALL(0x60u)) | w) & word_nonzero(w ^ last) &
+           word_nonzero(w ^ WORD_ALL(0x3Cu)) & word_nonzero(w ^ WORD_ALL(0x26u)) &
+           word_nonzero(w ^ WORD_ALL(0xEFu));
+}
+
 size_t cfi_text_markup(const char* p, size_t n, char other) {
     const cf_u64 last = WORD_ALL((unsigned char)other);
     size_t       i    = 0u;
@@ -276,10 +283,7 @@ size_t cfi_text_markup(const char* p, size_t n, char other) {
 #endif
     while ((n - i) >= WORD_BYTES) {
         const cf_u64 w = word_load(&p[i]);
-        const cf_u64 m = (((w & WORD_LOW) + WORD_ALL(0x60u)) | w) &
-                         word_nonzero(w ^ last) & word_nonzero(w ^ WORD_ALL(0x3Cu)) &
-                         word_nonzero(w ^ WORD_ALL(0x26u)) &
-                         word_nonzero(w ^ WORD_ALL(0xEFu));
+        const cf_u64 m = markup_bytes(w, last);
 
         if ((m & WORD_TOP) != WORD_TOP) {
 #if CF_WORD_LITTLE
@@ -290,9 +294,13 @@ size_t cfi_text_markup(const char* p, size_t n, char other) {
         }
         i += WORD_BYTES;
     }
+#if CF_WORD_LITTLE
+    return i + word_first(~markup_bytes(word_short(&p[i], n - i), last) & WORD_TOP);
+#else
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && (p[i] != '<') &&
            (p[i] != '&') && (p[i] != other) && (p[i] != '\xEF')) {
         ++i;
     }
     return i;
+#endif
 }

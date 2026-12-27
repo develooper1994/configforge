@@ -108,9 +108,9 @@ static cf_bool ini_enc_header(ini_enc* e) {
     if (e->plen == 0 || ini_blank(e->path[0]) || ini_blank(e->path[e->plen - 1])) {
         return CF_FALSE;
     }
-    cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
+    cfi_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
     cf_sink_write(e->out, e->path, e->plen);
-    cf_sink_puts(e->out, "]\n");
+    cfi_sink_puts(e->out, "]\n");
     e->section = e->depth;
     return CF_TRUE;
 }
@@ -263,8 +263,8 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     }
     if (e->arrays) {
         cf_sink_write(e->out, e->path + e->arr_from, e->plen - e->arr_from);
-        cf_sink_puts(e->out, "[]");
-        cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
+        cfi_sink_puts(e->out, "[]");
+        cfi_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
     } else {
         ini_name_eq(e->out, name, n, ini_compact(e));
     }

@@ -29,6 +29,56 @@ static const cf_text_escaper yaml_escaper = {"\"\""
                                              0x20u, 0x7Fu, 0x9Fu,
                                              CF_ESCAPER_X | CF_ESCAPER_NONCHARS};
 
+/* Whether a character that begins with `lead` and is escaped is in the n bytes, which
+   are UTF-8. */
+static cf_bool yaml_odd_from(const char* p, size_t n, char lead) {
+    const char* const end = &p[n];
+    const char*       at  = (const char*)memchr(p, (int)(unsigned char)lead, n);
+
+    while (at != NULL) {
+        const unsigned char second = (unsigned char)at[1];
+
+        /* C2 80 to 9F; E2 80 A8 and A9; EF BB BF, EF BF BE and BF. */
+        if (((lead == '\xC2') && (second < 0xA0u)) ||
+            ((lead == '\xE2') && (second == 0x80u) &&
+             (((unsigned char)at[2] & 0xFEu) == 0xA8u)) ||
+            ((lead == '\xEF') &&
+             ((second == 0xBBu) ||
+              ((second == 0xBFu) && ((unsigned char)at[2] >= 0xBEu))))) {
+            return CF_TRUE;
+        }
+        ++at;
+        at = (const char*)memchr(at, (int)(unsigned char)lead, (size_t)(end - at));
+    }
+    return CF_FALSE;
+}
+
+/* From so many bytes on a text is asked first whether it has an escape past ASCII. */
+#define YAML_LONG 32u
+
+/* A long text whose escapes are all of ASCII, the first `plain` bytes none. */
+static void yaml_quote_plain(cf_sink* out, const char* p, size_t n, size_t plain) {
+    size_t i     = plain;
+    size_t first = 0u;
+
+    for (;;) {
+        char   esc[8];
+        size_t len;
+
+        if (i < n) {
+            i += cf_text_plain(&p[i], n - i, '"');
+        }
+        cf_sink_write(out, &p[first], i - first);
+        if (i >= n) {
+            break;
+        }
+        len = cf_text_escape(&yaml_escaper, (cf_u32)(unsigned char)p[i], esc);
+        cf_sink_write(out, esc, len);
+        ++i;
+        first = i;
+    }
+}
+
 /* One double-quoted scalar. Escaped is what a reader would not give
    back as written: the C0 controls, DEL, and the C1 controls, which
    libyaml refuses outright - but for U+0085, which it takes for a line
@@ -47,6 +97,17 @@ static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
         return CF_FALSE;
     }
     cfi_sink_putc(out, '"');
+    if (n >= YAML_LONG) {
+        const size_t plain = cf_text_plain_ascii(p, n, '"');
+
+        if ((plain == n) ||
+            (!yaml_odd_from(p, n, '\xC2') && !yaml_odd_from(p, n, '\xE2') &&
+             !yaml_odd_from(p, n, '\xEF'))) {
+            yaml_quote_plain(out, p, n, plain);
+            cfi_sink_putc(out, '"');
+            return CF_TRUE;
+        }
+    }
     while (i < n) {
         const unsigned char c = (unsigned char)p[i];
 
@@ -106,8 +167,14 @@ static cf_bool yaml_reserved(const char* p, size_t n) {
                                         "true", "false", "null", "~",  NULL};
     size_t                   i;
 
+    if (n > 5u) { /* none is longer */
+        return CF_FALSE;
+    }
     for (i = 0; words[i] != NULL; ++i) {
-        if (cf_cmp_ascii_ci(p, n, words[i], strlen(words[i])) == 0) {
+        if ((n != 0u) &&
+            (((unsigned char)p[0] | 0x20u) == (unsigned char)words[i][0] ||
+             p[0] == words[i][0]) &&
+            (cf_cmp_ascii_ci(p, n, words[i], strlen(words[i])) == 0)) {
             return CF_TRUE;
         }
     }
@@ -116,18 +183,8 @@ static cf_bool yaml_reserved(const char* p, size_t n) {
 
 /* False for a name that is not UTF-8, as yaml_quote says it. */
 cf_bool cfi_yaml_put_key(cf_sink* out, const char* p, size_t n) {
-    size_t  i;
-    cf_bool bare = (n > 0 && !yaml_reserved(p, n) && cf_is_alpha((unsigned char)p[0]))
-                       ? CF_TRUE
-                       : CF_FALSE;
-
-    for (i = 0; bare && i < n; ++i) {
-        unsigned char c = (unsigned char)p[i];
-        if (!cf_is_alnum(c) && c != '_' && c != '-') {
-            bare = CF_FALSE;
-        }
-    }
-    if (bare) {
+    if ((n > 0u) && cf_is_alpha((unsigned char)p[0]) && cfi_name_bare(p, n) &&
+        !yaml_reserved(p, n)) {
         cfi_sink_put(out, p, n);
         return CF_TRUE;
     }
@@ -153,7 +210,7 @@ static cf_bool yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
         if (!cfi_yaml_put_key(e->out, name, n)) {
             return CF_FALSE;
         }
-        cf_sink_puts(e->out, ": ");
+        cfi_sink_puts(e->out, ": ");
     }
     return CF_TRUE;
 }
@@ -239,10 +296,10 @@ static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n, cf_bool f
 cf_bool cfi_yaml_put_value(cf_sink* out, const cf_value* v) {
     switch (v->type) {
     case CF_TYPE_NULL:
-        cf_sink_puts(out, "null");
+        cfi_sink_puts(out, "null");
         break;
     case CF_TYPE_BOOL:
-        cf_sink_puts(out, v->u.b ? "true" : "false");
+        cfi_sink_puts(out, v->u.b ? "true" : "false");
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
@@ -250,8 +307,8 @@ cf_bool cfi_yaml_put_value(cf_sink* out, const cf_value* v) {
             char tmp[CF_VALUE_TEXT_MAX];
 
             (void)cf_value_to_text(v, tmp, sizeof tmp);
-            cf_sink_puts(out, (tmp[0] == '-') ? "-." : ".");
-            cf_sink_puts(out, (tmp[0] == '-') ? tmp + 1 : tmp);
+            cfi_sink_puts(out, (tmp[0] == '-') ? "-." : ".");
+            cfi_sink_puts(out, (tmp[0] == '-') ? tmp + 1 : tmp);
             break;
         }
         cfi_sink_value(out, v);
@@ -275,10 +332,10 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
         cfi_sink_putc(e->out, ' ');
     }
     if (writeback) {
-        cf_sink_puts(e->out, (v->type == CF_TYPE_BOOL)   ? "!!bool "
-                             : (v->type == CF_TYPE_INT)  ? "!!int "
-                             : (v->type == CF_TYPE_REAL) ? "!!float "
-                                                         : "");
+        cfi_sink_puts(e->out, (v->type == CF_TYPE_BOOL)   ? "!!bool "
+                              : (v->type == CF_TYPE_INT)  ? "!!int "
+                              : (v->type == CF_TYPE_REAL) ? "!!float "
+                                                          : "");
     }
     if ((v->type == CF_TYPE_TEXT) && (textual == CFI_TEXTUAL_NUMBER)) {
         if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
@@ -309,7 +366,7 @@ static cf_bool yaml_enc_end(void* ctx) {
         if (e->depth > 1 || !e->empty[1]) {
             cfi_sink_putc(e->out, e->is_seq[e->depth] ? ']' : '}');
         } else if (e->is_seq[1]) {
-            cf_sink_puts(e->out, "[]");
+            cfi_sink_puts(e->out, "[]");
         } else {
             /* an empty table: nothing, as below */
         }
@@ -317,9 +374,9 @@ static cf_bool yaml_enc_end(void* ctx) {
         return CF_TRUE;
     }
     if (e->depth > 1 && e->empty[e->depth]) {
-        cf_sink_puts(e->out, e->is_seq[e->depth] ? " []\n" : " {}\n");
+        cfi_sink_puts(e->out, e->is_seq[e->depth] ? " []\n" : " {}\n");
     } else if (e->empty[e->depth] && e->is_seq[e->depth]) {
-        cf_sink_puts(e->out, "[]\n"); /* a list is no empty document */
+        cfi_sink_puts(e->out, "[]\n"); /* a list is no empty document */
     } else {
         /* a member has been written, or it is an empty document */
     }

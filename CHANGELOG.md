@@ -10,6 +10,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The writers of every text format copy runs of bytes, not a byte at a time, and find what they escape with the readers' scans: texts are written 14 to 16 times as fast as JSON and 60 to 75 times as YAML and TOML, records 2.9, 7 and 8 times, numbers 1.1 to 1.5 times; the bytes written are the same (P-20, D-319)
 - The binary formats are read faster: CBOR 1.3 to 2 times where values are small, MessagePack, BSON, UBJSON, Smile, Ion, Avro and bencode by 6 to 23% (P-20, D-319)
 - Very small JSON documents are read 10 to 13% faster (P-20)
+- XML is written up to 20 times as fast where values are long, YAML 5 times where text is not ASCII and 1.3 to 3 times where names are many, TOML 1.1 to 1.6 times (P-20, D-319)
 - Numbers are written faster in every text format: a real of 17 digits or a power of two 2.6 times, a whole number by eight digits at once; compact JSON of small values 1.3 to 1.7 times (P-20, D-319)
 - `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
 

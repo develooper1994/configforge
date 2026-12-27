@@ -4238,7 +4238,9 @@
 `lib/serialize/src/sink_internal.h`
 - cfi_sink_copy 16-46
 - cfi_sink_put 49-56
-- cfi_sink_putc 59-64
+- cfi_sink_puts 59-61
+- cfi_sink_putc 64-69
+- cfi_name_bare 80-110
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -4610,20 +4612,20 @@
 - cfi_toml_edit 576-611
 `lib/serialize/src/toml_emit.c`
 - toml_quote 49-71
-- toml_name_ok 75-77
-- cfi_toml_put_name 80-91
-- toml_enc_dotted 96-106
-- toml_compact 108-110
-- toml_key_fits 115-127
-- toml_enc_lead 132-166
-- toml_enc_open_inline 168-183
-- toml_enc_table 185-215
-- toml_enc_array 217-219
-- toml_radix 224-250
-- cfi_toml_put_value 252-272
-- toml_enc_scalar 274-322
-- toml_enc_end 324-345
-- cfi_toml_encoder 347-362
+- toml_name_ok 75-78
+- cfi_toml_put_name 81-87
+- toml_enc_dotted 92-102
+- toml_compact 104-106
+- toml_key_fits 111-123
+- toml_enc_lead 128-162
+- toml_enc_open_inline 164-179
+- toml_enc_table 181-211
+- toml_enc_array 213-215
+- toml_radix 220-246
+- cfi_toml_put_value 248-254
+- toml_enc_scalar 256-304
+- toml_enc_end 306-327
+- cfi_toml_encoder 329-344
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 23-36
 - typedef toml_enc_fits 39
@@ -4852,30 +4854,30 @@
 `lib/serialize/src/xml_emit.c`
 - xe_blank 48-50
 - xe_trimmed 52-54
-- xe_chars 57-82
-- xe_name 86-107
-- xe_owner 112-115
-- xe_declared 118-130
-- xe_known 133-138
-- xe_settled 142-150
-- cfi_xml_declares 152-157
-- xe_escape 161-213
-- xe_attribute 215-222
-- xe_insert 226-253
-- xe_turn 255-264
-- xe_settle 268-283
-- xe_add 288-309
-- xe_line 312-317
-- xe_tag 319-326
-- xe_push 329-337
-- xe_room 340-343
-- xe_declare 347-379
-- xe_table 382-415
-- xe_array 417-433
-- xe_count 436-440
-- xe_scalar 442-521
-- xe_end 523-573
-- cfi_xml_encoder 575-592
+- xe_chars 57-76
+- xe_name 80-105
+- xe_owner 110-113
+- xe_declared 116-128
+- xe_known 131-136
+- xe_settled 140-148
+- cfi_xml_declares 150-155
+- xe_escape 159-226
+- xe_attribute 228-235
+- xe_insert 239-266
+- xe_turn 268-277
+- xe_settle 281-296
+- xe_add 301-322
+- xe_line 325-330
+- xe_tag 332-339
+- xe_push 342-350
+- xe_room 353-356
+- xe_declare 360-392
+- xe_table 395-428
+- xe_array 430-446
+- xe_count 449-453
+- xe_scalar 455-534
+- xe_end 536-586
+- cfi_xml_encoder 588-605
 `lib/serialize/src/xml_internal.h`
 - struct xml_enc 23-42
 - typedef xml_enc_fits 45
@@ -4973,20 +4975,22 @@
 - ye_tag_of 675-681
 - cfi_yaml_edit 683-759
 `lib/serialize/src/yaml_emit.c`
-- yaml_quote 41-100
-- yaml_reserved 104-115
-- cfi_yaml_put_key 118-135
-- yaml_compact 137-139
-- yaml_lead_flow 145-159
-- yaml_lead 164-184
-- yaml_enc_open 186-202
-- yaml_enc_table 204-206
-- yaml_enc_array 208-210
-- yaml_write_plain 215-236
-- cfi_yaml_put_value 239-263
-- yaml_enc_scalar 265-300
-- yaml_enc_end 302-330
-- cfi_yaml_encoder 332-347
+- yaml_odd_from 34-54
+- yaml_quote_plain 60-80
+- yaml_quote 91-161
+- yaml_reserved 165-182
+- cfi_yaml_put_key 185-192
+- yaml_compact 194-196
+- yaml_lead_flow 202-216
+- yaml_lead 221-241
+- yaml_enc_open 243-259
+- yaml_enc_table 261-263
+- yaml_enc_array 265-267
+- yaml_write_plain 272-293
+- cfi_yaml_put_value 296-320
+- yaml_enc_scalar 322-357
+- yaml_enc_end 359-387
+- cfi_yaml_encoder 389-404
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 24-30
 - typedef yaml_enc_fits 33
@@ -5147,7 +5151,8 @@
 - markup_stops 216-221
 - markup_long 232-237
 - markup_from 240-265
-- cfi_text_markup 268-298
+- markup_bytes 269-273
+- cfi_text_markup 275-306
 `lib/text/src/refs.c`
 - cf_text_ref_count 14-24
 - cf_text_ref_next 26-35

@@ -55,12 +55,58 @@ CF_INLINE void cfi_sink_put(cf_sink* s, const char* p, size_t n) {
     s->len += n;
 }
 
+/* As cf_sink_puts, for a text the compiler sees the length of. */
+CF_INLINE void cfi_sink_puts(cf_sink* s, const char* z) {
+    cfi_sink_put(s, z, strlen(z));
+}
+
 /* As cf_sink_putc. */
 CF_INLINE void cfi_sink_putc(cf_sink* s, char c) {
     if ((s->buf != NULL) && ((s->len + 1u) < s->cap)) {
         s->buf[s->len] = c;
     }
     s->len += 1u;
+}
+
+/* The byte b in each of eight, and the top bit of each byte of w, all below 0x80, that
+   is 0x80 less `below` or more. */
+#define NAME_ALL(b)                                                                    \
+    (((((cf_u64)0x01010101u) << 32) | (cf_u64)0x01010101u) * (cf_u64)(b))
+#define NAME_FROM(w, below) ((w) + NAME_ALL(below))
+
+/* Whether a name is letters, digits, underscores and hyphens of ASCII alone, as TOML
+   and YAML write one without quotes; one of no byte is. All of the last seven are
+   looked at, for where a short name ends is what a processor cannot foresee. */
+CF_INLINE cf_bool cfi_name_bare(const char* p, size_t n) {
+    static const cf_u32 bare[8] = {0u, 0x03FF2000u, 0x87FFFFFEu, 0x07FFFFFEu,
+                                   0u, 0u,          0u,          0u};
+    cf_u32              all     = 1u;
+    size_t              i       = 0u;
+
+    while ((n - i) >= 8u) {
+        cf_u64 w;
+        cf_u64 low; /* the letters as small ones */
+        cf_u64 good;
+
+        (void)memcpy(&w, &p[i], sizeof w);
+        low  = w | NAME_ALL(0x20u);
+        good = (NAME_FROM(low, 0x1Fu) & ~NAME_FROM(low, 0x05u)) |
+               (NAME_FROM(w, 0x50u) & ~NAME_FROM(w, 0x46u)) |
+               (NAME_FROM(w, 0x21u) & ~NAME_FROM(w, 0x20u)) |
+               (NAME_FROM(w, 0x53u) & ~NAME_FROM(w, 0x52u));
+        if ((good & ~w & NAME_ALL(0x80u)) != NAME_ALL(0x80u)) {
+            all = 0u;
+            i   = n;
+        } else {
+            i += 8u;
+        }
+    }
+    for (; i < n; ++i) {
+        const unsigned char c = (unsigned char)p[i];
+
+        all &= bare[c >> 5] >> (c & 31u);
+    }
+    return (all != 0u) ? CF_TRUE : CF_FALSE;
 }
 
 /* cf_sink_json_string's text at `to`, where six bytes for each of the n and the two

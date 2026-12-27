@@ -55,30 +55,24 @@ static cf_bool xe_trimmed(const char* p, size_t n) {
 
 /* Whether the bytes are UTF-8 and every character of them is one XML has. */
 static cf_bool xe_chars(const char* p, size_t n) {
-    unsigned high = 0u;
-    size_t   i;
+    size_t i = 0u;
 
-    for (i = 0; i < n; ++i) {
-        const unsigned char c = (unsigned char)p[i];
-
-        if (c < 0x20u && c != '\t' && c != '\n' && c != '\r') {
+    for (;;) {
+        i += cfi_text_markup(&p[i], n - i, '<');
+        if (i >= n) {
+            break;
+        }
+        if ((unsigned char)p[i] < 0x20u && p[i] != '\t' && p[i] != '\n' &&
+            p[i] != '\r') {
             return CF_FALSE;
         }
-        high |= c;
-    }
-    if (high < 0x80u) {
-        return CF_TRUE;
-    }
-    if (cf_text_utf8_valid(p, n) != n) {
-        return CF_FALSE;
-    }
-    for (i = 0; i + 2u < n; ++i) { /* U+FFFE and U+FFFF */
-        if ((unsigned char)p[i] == 0xEFu && (unsigned char)p[i + 1u] == 0xBFu &&
-            (unsigned char)p[i + 2u] >= 0xBEu) {
+        if (p[i] == '\xEF' && (n - i) > 2u && (unsigned char)p[i + 1u] == 0xBFu &&
+            (unsigned char)p[i + 2u] >= 0xBEu) { /* U+FFFE and U+FFFF */
             return CF_FALSE;
         }
+        ++i;
     }
-    return CF_TRUE;
+    return (cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
 }
 
 /* A name as the reader takes it back, and the length of its prefix where that has to
@@ -89,6 +83,10 @@ static cf_bool xe_name(const char* p, size_t n, size_t* pre) {
     *pre = 0u;
     if (p == NULL) {
         return CF_FALSE;
+    }
+    if (n != 0u && (cf_is_alpha((unsigned char)p[0]) || p[0] == '_') &&
+        cfi_name_bare(p, n)) {
+        return CF_TRUE; /* as nearly all are */
     }
     colon = (const char*)memchr(p, ':', n);
     if (colon != NULL) {
@@ -160,12 +158,26 @@ cf_bool cfi_xml_declares(const char* name, size_t n) {
    where the reader makes a space of a blank that is written as itself. */
 static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
                       cf_bool refs) {
+    /* The scan stops at all that is escaped but a quote and a dollar sign: a text that
+       has one where it counts goes byte by byte, and so do three bytes behind an
+       escape, for where they stand close the scan's start would cost more. */
+    const cf_bool scan =
+        ((attr && memchr(p, '"', n) != NULL) || (refs && memchr(p, '$', n) != NULL))
+            ? CF_FALSE
+            : CF_TRUE;
     size_t from = 0;
+    size_t next = 0;
     size_t i;
 
     for (i = 0; i < n; ++i) {
         const char* as;
 
+        if (scan && i >= next) {
+            i += cfi_text_markup(&p[i], n - i, '>');
+            if (i >= n) {
+                break;
+            }
+        }
         if ((unsigned char)p[i] > (unsigned char)'>') {
             continue;
         }
@@ -205,8 +217,9 @@ static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
         }
         if (as != NULL) {
             cf_sink_write(out, p + from, i - from);
-            cf_sink_puts(out, as);
+            cfi_sink_puts(out, as);
             from = i + 1u;
+            next = i + 4u;
         }
     }
     cf_sink_write(out, p + from, n - from);
@@ -216,7 +229,7 @@ static void xe_attribute(cf_sink* out, const char* name, size_t n, const char* p
                          size_t len, cf_bool refs) {
     cfi_sink_putc(out, ' ');
     cfi_sink_put(out, name, n);
-    cf_sink_puts(out, "=\"");
+    cfi_sink_puts(out, "=\"");
     xe_escape(out, p, len, CF_TRUE, refs);
     cfi_sink_putc(out, '"');
 }
@@ -385,7 +398,7 @@ static cf_bool xe_table(void* ctx, const char* name, size_t n) {
     size_t   pre;
 
     if (e->frames == 0u) {
-        cf_sink_puts(e->out, "<config>");
+        cfi_sink_puts(e->out, "<config>");
         xe_push(e, NULL, 0u, 0u);
         e->level = 1u;
         return CF_TRUE;
