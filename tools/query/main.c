@@ -1,6 +1,7 @@
 /*
- * main.c - configforge-query (Y-43, Y-44, Y-45, D-246): one read-only SQL
- * statement over documents and tables of SQLite and PostgreSQL.
+ * main.c - configforge-query (Y-43, Y-44, Y-45, D-246): one SQL statement that
+ * reads documents and tables of SQLite and PostgreSQL, or changes one of them
+ * (D-320, D-325).
  *
  *     configforge query <sql-or-file> --source <entry>[,<entry>...]
  *                       [--source ...] [--format table|json|csv|<format>] [--name
@@ -754,17 +755,31 @@ static int fill_rest(sqlite3* db, cf_arena* ar, const q_plan* plan, const q_cata
     int    rc = 0;
 
     for (i = 0; i < Q_MAX_SOURCES && rc == 0; ++i) {
-        if (staged[i].p == NULL) {
-            continue;
+        if (staged[i].p == NULL || !staged[i].p->pushes) {
+            continue; /* or its rows are there */
         }
         memset(&want, 0, sizeof want);
         want.explain = opt->explain;
         rc = q_push_plan(ar, plan, &c->table[i], &staged[i].d, !opt->whole, &want, err,
                          cap);
+        if (rc == 0 && b->use != Q_READS) {
+            /* What the rows are found by, and what they have now. */
+            const q_set* set;
+            size_t       k;
+
+            for (k = 0; k < staged[i].d.nkey; ++k) {
+                want.want[staged[i].d.key[k]] = 1u;
+            }
+            for (set = plan->set; set != NULL; set = set->next) {
+                want.want[set->to->col] = 1u;
+            }
+        }
         if (rc == 0) {
             rc = q_fill(db, &staged[i], &want, b, err, cap);
         }
-        q_staged_free(&staged[i]);
+        if (b->use == Q_READS) {
+            q_staged_free(&staged[i]);
+        }
     }
     return rc;
 }
@@ -807,6 +822,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     }
     if (plan->set != NULL) {
         rc = q_update_open(&u, list, err, cap);
+        if (u.table) {
+            b.use = opt->write ? Q_CHANGES : Q_LOOKS;
+        }
     }
     for (i = 0; i < list->count && rc == 0; ++i) {
         q_stats_begin(&st);
@@ -818,7 +836,9 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
             q_stats_begin(&st);
             rc = q_fill(db, &staged[i], &want, &b, err, cap);
             q_stats_end(&st, Q_STAGING);
-            q_staged_free(&staged[i]);
+            if (b.use == Q_READS) {
+                q_staged_free(&staged[i]);
+            }
         }
         if (rc == 0 && q_late(&g)) {
             (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
@@ -852,6 +872,10 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
             q_stats_end(&st, Q_OPERATORS);
         }
     }
+    if (rc == 0 && u.table) {
+        rc = q_update_table(db, &u, &staged[0], plan, &r, &opt->lim, opt->write, err,
+                            cap);
+    }
     for (i = 0; i < Q_MAX_SOURCES; ++i) {
         q_staged_free(&staged[i]);
     }
@@ -864,7 +888,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         rc = q_result_document(&r, opt->codec, opt->name, &text, &len, err, cap);
     }
     if (plan->set != NULL) {
-        if (rc == 0) {
+        if (rc == 0 && !u.table) {
             rc = q_update_make(&u, plan, &r, &opt->lim, opt->write, err, cap);
         }
         q_update_close(&u);

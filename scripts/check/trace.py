@@ -38,6 +38,7 @@ SCOPED_TESTS = {
     "query.replay": "sqlite",
     "query.document": "sqlite",
     "query.update": "sqlite",
+    "query.update_db": "sqlite",
     "query.files": "sqlite",
     "codec.sql_run": "sqlite",
     "query.remote": "postgres",

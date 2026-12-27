@@ -4,6 +4,7 @@
  * members for the limit of a source.
  *
  *     make_db <sql-file> <db>          the database, replaced
+ *     make_db --hold <db>             another program's lock
  *     make_db --members <n> <yaml>     services: n members of {name, port}
  */
 
@@ -115,6 +116,34 @@ static int script_on(const char* sql_file, const char* db_file) {
     return rc;
 }
 
+/* The database locked until the file <db>.done is there, <db>.held saying so. */
+static int hold(const char* db_file) {
+    sqlite3* db   = NULL;
+    char*    held = sqlite3_mprintf("%s.held", db_file);
+    char*    done = sqlite3_mprintf("%s.done", db_file);
+    FILE*    f    = NULL;
+    int      i;
+    int      rc = 1;
+
+    if (held != NULL && done != NULL && sqlite3_open(db_file, &db) == SQLITE_OK &&
+        sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL) == SQLITE_OK &&
+        (f = fopen(held, "wb")) != NULL && fclose(f) == 0) {
+        for (i = 0; i < 600 && rc != 0; ++i) {
+            f = fopen(done, "rb");
+            if (f != NULL) {
+                (void)fclose(f);
+                rc = 0;
+            } else {
+                (void)sqlite3_sleep(50);
+            }
+        }
+    }
+    (void)sqlite3_close(db);
+    sqlite3_free(held);
+    sqlite3_free(done);
+    return rc;
+}
+
 int main(int argc, char** argv) {
     if (argc == 2 && strcmp(argv[1], "--sqlite-version") == 0) {
         puts(sqlite3_libversion());
@@ -126,9 +155,13 @@ int main(int argc, char** argv) {
     if (argc == 4 && strcmp(argv[1], "--on") == 0) {
         return script_on(argv[2], argv[3]);
     }
+    if (argc == 3 && strcmp(argv[1], "--hold") == 0) {
+        return hold(argv[2]);
+    }
     if (argc == 3) {
         return database(argv[1], argv[2]);
     }
-    fprintf(stderr, "make_db: [--on] <sql-file> <db> | --members <n> <yaml>\n");
+    fprintf(stderr, "make_db: [--on] <sql-file> <db> | --members <n> <yaml> | "
+                    "--hold <db>\n");
     return 2;
 }

@@ -258,3 +258,121 @@ foreach(shape records nodes)
     endif()
   endforeach()
 endforeach()
+
+# 7. UPDATE (Q-13, D-325): shown through any profile, written through one that
+# says so, and all of it or nothing.
+file(WRITE "${WORK}/profiles/write.conf" "${CONF}\nwrite = true\n")
+# q_both(<name> <table> <stdout> <select> <csv> <statement>)
+function(q_both name table want select rows sql)
+  q_run(${name}_shown 1 "${sql}" --source "t=postgres:good/changed.${table}")
+  if(NOT "${q_out}" STREQUAL "${want}")
+    message(FATAL_ERROR "${name}: would change\n${q_out}not\n${want}")
+  endif()
+  q_run(${name} 0 "${sql}" --source "t=postgres:write/changed.${table}" --write)
+  if(NOT "${q_out}" STREQUAL "${want}")
+    message(FATAL_ERROR "${name}: changed\n${q_out}not\n${want}")
+  endif()
+  q_run(${name}_read 0 "${select}" --source "t=postgres:good/changed.${table}"
+        --format csv)
+  if(NOT "${q_out}" STREQUAL "${rows}")
+    message(FATAL_ERROR "${name}: the rows are\n${q_out}not\n${rows}")
+  endif()
+  q_run(${name}_again 0 "${sql}" --source "t=postgres:write/changed.${table}"
+        --write)
+  if(NOT "${q_out}" STREQUAL "")
+    message(FATAL_ERROR "${name}: changed again\n${q_out}")
+  endif()
+endfunction()
+
+# The table as it was loaded, whatever an earlier run left.
+string(CONCAT SQL "UPDATE t SET small = 1, yes = TRUE, ratio = 0.5, single = 0.25, "
+              "padded = 'ab', short = 'x', \"Odd \"\"name\" = 'q', port = 80 WHERE id = 1")
+q_run(reset 0 "${SQL}" --source "t=postgres:write/changed.kinds" --write)
+q_run(reset2 0 "UPDATE t SET v = 'two' WHERE a = 'y'" --source
+      "t=postgres:write/changed.pairs" --write)
+q_run(reset3 0 "UPDATE t SET v = 10 WHERE id = 1" --source
+      "t=postgres:write/changed.watched" --write)
+q_both(
+  update_kinds kinds
+  "t[1].small: 1 -> -32768\nt[1].yes: true -> false\nt[1].ratio: 0.5 -> -1.5\nt[1].single: 0.25 -> 3.0\nt[1].padded: \"ab  \" -> \"xyz\"\nt[1].short: \"x\" -> \"äöü\"\nt[1].Odd \"name: \"q\" -> null\n"
+  "SELECT small, yes, ratio, single, padded, short, \"Odd \"\"name\" AS o FROM t WHERE id = 1"
+  "small,yes,ratio,single,padded,short,o\n-32768,0,-1.5,3.0,xyz ,äöü,\n"
+  "UPDATE t SET small = -32768, yes = FALSE, ratio = -1.5, single = 3, padded = 'xyz', short = 'äöü', \"Odd \"\"name\" = NULL WHERE port = 80"
+)
+q_both(update_pairs pairs "t[1, \"y\"].v: \"two\" -> \"2\"\n"
+       "SELECT b, a, v FROM t ORDER BY b, a" "b,a,v\n1,x,one\n1,y,2\n2,x,three\n"
+       "UPDATE t SET v = '2' WHERE a = 'y'")
+q_both(update_trigger watched "t[1].v: 10 -> 11\n" "SELECT v FROM t WHERE id = 1"
+       "v\n11\n" "UPDATE t SET v = 11 WHERE v = 10")
+q_run(before 0 "SELECT id, small, port FROM t ORDER BY id" --source
+      "t=postgres:good/changed.kinds" --format csv)
+set(BEFORE "${q_out}")
+q_refused(update_profile "does not say .write = true" "UPDATE t SET port = 1"
+          --source "t=postgres:good/changed.kinds" --write)
+foreach(
+  case
+  "plain|UPDATE t SET a = 2|without a primary key"
+  "seen|UPDATE t SET port = 2|a table, and no view"
+  "kinds|UPDATE t SET small = 32768|one past the largest"
+  "kinds|UPDATE t SET single = 1e39|one past the largest"
+  "kinds|UPDATE t SET short = 'abc '|longer than its type"
+  "kinds|UPDATE t SET amount = 1|numeric"
+  "kinds|UPDATE t SET id = NULL WHERE id = 3|t.3.: .*null value.*nothing is changed"
+  "kinds|UPDATE t SET port = 70000|t.[123].: .*check constraint.*nothing is changed"
+  "kinds|UPDATE t SET id = 3|t.[12].: .*duplicate key.*nothing is changed"
+  "watched|UPDATE t SET v = 99|changed 0 rows by its key.*nothing is changed")
+  string(REGEX REPLACE "^([^|]*)[|]([^|]*)[|](.*)$" "\\1;\\2;\\3" case "${case}")
+  list(GET case 0 table)
+  list(GET case 1 sql)
+  list(GET case 2 why)
+  q_refused(update_no "${why}" "${sql}" --source
+            "t=postgres:write/changed.${table}" --write)
+endforeach()
+q_run(after 0 "SELECT id, small, port FROM t ORDER BY id" --source
+      "t=postgres:good/changed.kinds" --format csv)
+if(NOT "${q_out}" STREQUAL "${BEFORE}")
+  message(FATAL_ERROR "a refused UPDATE changed the table:\n${q_out}not\n${BEFORE}")
+endif()
+
+# A row that another session changes between the read and the change: the server
+# refuses it, and what the other wrote stays.
+find_program(PSQL psql)
+if(PSQL)
+  foreach(key host port database user)
+    if(NOT CONF MATCHES "(^|\n)${key} *= *([^\n]+)")
+      message(FATAL_ERROR "the profile has no ${key}")
+    endif()
+    set(pg_${key} "${CMAKE_MATCH_2}")
+  endforeach()
+  set(ENV{PGPASSWORD} "${PASSWORD}")
+  file(WRITE "${WORK}/later.cmake" [=[
+execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 1)
+execute_process(
+  COMMAND "${QUERY}" "UPDATE t SET v = 21 WHERE id = 2" --source
+          "t=postgres:write/changed.watched" --write
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT "${rc}" STREQUAL "2" OR NOT "${out}" STREQUAL ""
+   OR NOT "${err}" MATCHES "t.2.: .*concurrent update.*nothing is changed")
+  message(FATAL_ERROR "raced: ${rc}\n${out}${err}")
+endif()
+]=])
+  q_run(raced_from 0 "UPDATE t SET v = 20 WHERE id = 2" --source
+        "t=postgres:write/changed.watched" --write)
+  execute_process(
+    COMMAND
+      "${PSQL}" -w -q -h ${pg_host} -p ${pg_port} -U ${pg_user} -d ${pg_database}
+      -c "BEGIN; UPDATE changed.watched SET v = 77 WHERE id = 2; SELECT pg_sleep(4); COMMIT"
+    COMMAND "${CMAKE_COMMAND}" "-DQUERY=${QUERY}" -P later.cmake
+    WORKING_DIRECTORY "${WORK}"
+    RESULTS_VARIABLE all
+    ERROR_VARIABLE err)
+  unset(ENV{PGPASSWORD})
+  if(NOT "${all}" STREQUAL "0;0")
+    message(FATAL_ERROR "raced: ${all}\n${err}")
+  endif()
+  q_run(raced 0 "SELECT v FROM t WHERE id = 2" --source
+        "t=postgres:good/changed.watched" --format csv)
+  if(NOT "${q_out}" STREQUAL "v\n77\n")
+    message(FATAL_ERROR "raced: the other session's value is gone: ${q_out}")
+  endif()
+endif()

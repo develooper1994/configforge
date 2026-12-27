@@ -48,6 +48,15 @@ add_test(
     -DTOML=${CF_WITH_TOML} -DJSON=${CF_WITH_JSON} -DINI=${CF_WITH_INI}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/update.cmake)
 
+# Q-13: a table of a SQLite database changed by UPDATE.
+add_test(
+  NAME query.update_db
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DMAKE_DB=$<TARGET_FILE:query_make_db>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/update_db_work -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/update_db.cmake)
+
 # Q-9: many files as one table.
 add_test(
   NAME query.files

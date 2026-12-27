@@ -704,8 +704,8 @@ endif()
 refused(insert "not allowed"
         "INSERT INTO inventory.registrations VALUES ('a', 1)" ${INV})
 refused(delete "not allowed" "DELETE FROM inventory.registrations" ${INV})
-refused(update "UPDATE takes one --source, a document" "UPDATE inventory.registrations SET port = 1"
-        ${INV})
+refused(update "UPDATE takes one --source" "UPDATE inventory.registrations SET port = 1"
+        ${INV} ${SVC})
 refused(drop "not allowed" "DROP TABLE inventory.registrations" ${INV})
 refused(attach "not allowed" "ATTACH DATABASE 'x.db' AS x" ${INV})
 refused(pragma "not allowed" "PRAGMA case_sensitive_like = OFF" ${INV})

@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.14.0 — unreleased
+
+### Added
+
+- `configforge query "UPDATE ..."` changes a table of SQLite or PostgreSQL too, all of it or nothing; a PostgreSQL profile has to say `write = true` (D-325)
+
 ## 2.13.0 — unreleased
 
 ### Added

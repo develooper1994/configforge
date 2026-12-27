@@ -457,3 +457,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-10 | JSON Lines | 347de73e | Q-data.md |
 | Q-11 | `--jobs` where a command checks many files | a413cbde | Q-data.md |
 | Q-12 | `convert --to sql --dialect duckdb` | 79d3f0a4 | Q-data.md |
+| Q-13 | `UPDATE` of a table in SQLite and PostgreSQL | bf28fd24 | Q-data.md |

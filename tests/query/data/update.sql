@@ -1,0 +1,26 @@
+-- The tables query.update_db changes (Q-13, D-325).
+CREATE TABLE services(
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, port INTEGER CHECK (port < 70000),
+    load REAL, note, size NUMERIC(8, 2), raw BLOB);
+INSERT INTO services VALUES
+    (1, 'web', 80, 0.5, 'front', 10, x'00ff'),
+    (2, 'db', 5432, 2.5, NULL, 2.25, NULL),
+    (7, 'it''s', NULL, NULL, 3, NULL, x'');
+CREATE TABLE pairs(a TEXT, b INTEGER, v TEXT, PRIMARY KEY (b, a)) WITHOUT ROWID;
+INSERT INTO pairs VALUES ('x', 1, 'one'), ('y', 1, 'two'), ('x', 2, 'three');
+-- No key, and columns that take a row's number's names.
+CREATE TABLE plain(rowid TEXT, oid INTEGER);
+INSERT INTO plain VALUES ('same', 1), ('same', 1), ('other', 2);
+CREATE TABLE hidden(rowid, _rowid_, oid);
+CREATE VIEW ports AS SELECT name, port FROM services;
+CREATE TABLE log(n INTEGER);
+INSERT INTO log VALUES (0);
+CREATE TABLE watched(id INTEGER PRIMARY KEY, v INTEGER UNIQUE);
+INSERT INTO watched VALUES (1, 10), (2, 20), (3, 30);
+CREATE TRIGGER seen AFTER UPDATE ON watched BEGIN UPDATE log SET n = n + 1; END;
+CREATE TABLE "odd ""table"("a ""b" INTEGER, "ö" TEXT);
+INSERT INTO "odd ""table" VALUES (1, 'x');
+CREATE TABLE child(up INTEGER REFERENCES services(id));
+INSERT INTO child VALUES (1);
+CREATE TABLE tight(k ANY PRIMARY KEY, i INT, a ANY) STRICT, WITHOUT ROWID;
+INSERT INTO tight VALUES ('k', 1, '1');

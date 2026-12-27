@@ -39,8 +39,16 @@ typedef struct q_entries {
     size_t  count;
 } q_entries;
 
+/* What the run is to its one table of a database (Q-13). */
+typedef enum q_use {
+    Q_READS,  /* a SELECT */
+    Q_LOOKS,  /* an UPDATE that is shown: the rows have to be found again */
+    Q_CHANGES /* one that is written: a transaction from the first read on */
+} q_use;
+
 /* What the run has staged, against its budget. */
 typedef struct q_budget {
+    q_use           use;
     size_t          staged;
     size_t          rows; /* put in the coordinator, of every source */
     const q_limits* lim;

@@ -86,7 +86,7 @@ if(YAML)
     "s=app.yaml#services|DROP TABLE s|only reads"
     "s=app.yaml|UPDATE s SET path = 'x'|only `value` can be set"
     "s=app.yaml|UPDATE s SET value = 1 WHERE path = 'services'|has no value to set"
-    "s=sqlite:a.db/t|UPDATE s SET a = 1|a document")
+    "s=*.yaml#services|UPDATE s SET port = 1|a document in one file, or a table")
     string(REPLACE "|" ";" case "${case}")
     list(GET case 0 source)
     list(GET case 1 sql)

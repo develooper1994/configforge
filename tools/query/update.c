@@ -19,17 +19,22 @@ int q_update_open(q_update* u, const q_entries* list, char* err, size_t cap) {
     cf_error       why = CF_ERROR_INIT;
 
     memset(u, 0, sizeof *u);
-    if (list->count != 1u || e->kind != Q_E_DOCUMENT || e->file != NULL) {
-        (void)cf_fmt(err, cap, "UPDATE takes one --source, a document in one file");
+    if (list->count != 1u || e->file != NULL) {
+        (void)cf_fmt(err, cap,
+                     "UPDATE takes one --source: a document in one file, or a table");
         return 2;
     }
     u->e     = e;
-    u->codec = cf_codec_by_path(e->locator);
+    u->table = (e->kind != Q_E_DOCUMENT) ? CF_TRUE : CF_FALSE;
     u->ar    = cf_arena_new(NULL, 0);
     if (u->ar == NULL) {
         (void)cf_fmt(err, cap, "no room for the changes");
         return 2;
     }
+    if (u->table) {
+        return 0;
+    }
+    u->codec = cf_codec_by_path(e->locator);
     if (!cf_blob_file(&u->in, u->ar, e->locator, &why)) {
         (void)cf_fmt(err, cap, "%s", why.message);
         cf_error_clear(&why);

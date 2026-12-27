@@ -543,7 +543,7 @@ fill them, so no SQL engine is written here and the dialect is SQLite's.
 
 SQL stays the language, over every format that is read: `UPDATE` with the comments kept, many
 files as one table, JSON Lines, `--jobs`, a DuckDB script: Q-8 to Q-12, which are built. In 2.14.0
-`UPDATE` reaches a table of SQLite and PostgreSQL too: [Q-13](plan/Q-data.md#q-13).
+`UPDATE` reaches a table of SQLite and PostgreSQL too: Q-13, built.
 
 ## Open decisions
 

@@ -1364,7 +1364,7 @@ The first argument is a file of SQL when a file of that name exists, and
 the statement itself otherwise. An entry is
 `[name=|schema.name=]<file>[#<selector>]`, a document read by the reader
 its name picks, `[name=|schema.name=]sqlite:<db>/<table>`, a table of a
-database opened read-only, or
+database opened to be read, or
 `[name=|schema.name=]postgres:<profile>/<schema>.<table>`. A document's table is named by its file's stem
 unless the entry names it; a SQLite table by its own name, and a PostgreSQL
 one by its schema and its name. `\,` is a comma
@@ -1443,12 +1443,39 @@ configforge query "UPDATE app SET value = 8081 WHERE path = 'server.port'" --sou
 
 * A value is a number, a string, `TRUE`, `FALSE` or `NULL`. A column of the
   records keeps its one type; a whole number in a column of reals is a real.
-* One `--source`, a document in a format that `codec set`
-  [edits](#editing-a-document). Tables of a database are not changed.
+* One `--source`: a document in a format that `codec set`
+  [edits](#editing-a-document), or [a table](#a-table-of-a-database).
 * Refused with exit 2 and the file as it was: a member that a chosen row does
   not have, a NULL in TOML, a name with a dot in it, `INSERT` and `DELETE`.
 * The run's limits hold: the editor reads the document again for each change, so
   thousands of changes in a large file can run past the time.
+
+### A table of a database
+
+The same statement changes a table of SQLite or PostgreSQL:
+
+```sh
+$ configforge query "UPDATE s SET port = 8081 WHERE name = 'web'" --source s=sqlite:app.db/services
+s[1].port: 8080 -> 8081
+```
+
+A row is named by its primary key (`s["web", 2]` for one of two columns), or by
+its number in a SQLite table. Without `--write` the database is opened to be read
+and exit 1 says that something would change. With it every row is changed in one
+transaction, or none is.
+
+* The rows are the ones `SELECT` gives for the same `WHERE`.
+* A PostgreSQL profile has to say `write = true`, and the table needs a primary
+  key. A view is refused.
+* A value the column would not give back as it was given is refused before
+  anything is changed: a real for an integer, a text for a number, a text longer
+  than `varchar(n)`. So is a column of a type that is not read, such as `numeric`
+  in PostgreSQL.
+* What the database refuses (a constraint, a lock held past the run's time, a row
+  that another session changed meanwhile) is exit 2 with its message and the
+  row's name, and nothing is changed.
+* Triggers run, as for any program; standard error says how many the table has.
+* `INSERT` and `DELETE` are refused.
 
 ### A database as a document
 
@@ -1518,13 +1545,14 @@ password_env = STOCK_PASSWORD
 | Key | What it is |
 | --- | --- |
 | `host`, `port` | The server, one name or address; `localhost` and 5432 without them. |
-| `database`, `user` | Required. The user needs no right but to read the table. |
+| `database`, `user` | Required. The user needs no right but to read the table, and to change it for an `UPDATE`. |
 | `password_env` | The name of the environment variable that holds the password, never the password. Without it libpq looks where it always does, such as `~/.pgpass`. |
+| `write` | `true` lets an `UPDATE` with `--write` change tables through this profile. Without it nothing is written. |
 | `sslmode`, `sslrootcert` | libpq's own. Without `sslmode` a server on this machine is `prefer` and any other is `verify-full`: its certificate must be good for its name. |
 
 The password is never on the command line, in the SQL, in an export or in
-a message, and an error names the profile. The connection is read-only by
-the server's own setting, which the tool asks back before it reads. A
+a message, and an error names the profile. But for an `UPDATE` with `--write`
+the connection is read-only by the server's own setting, which the tool asks back before it reads. A
 connection that fails, a table that is not there and a scan that passes the
 run's deadline are each exit 2, never an empty table.
 

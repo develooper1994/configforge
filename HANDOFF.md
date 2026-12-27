@@ -21,18 +21,19 @@ maintainer's (a session on their machine can push one, the cloud session cannot)
 published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
 GitHub deletes a branch when it is merged, `dev` too: push `dev` again from `main`'s commit.
 
-2.11.0, 2026-12-27: PR 382 is its way from `dev` to `main`. PR 383 is in `dev`; PR 384 (`84da1087`) holds the
-fixes of the five findings of 382's last review, and goes into `dev` when its full CI (run 52104578592) is
-green; then 382, then the tag, which is the maintainer's.
+2.11.0, 2026-12-27: PR 382 is its way from `dev` to `main`, at `555bd9f1` (full CI green, no finding open): merge
+it when `main`'s required checks are green, push `dev` again from `main`'s commit, then the tag, which is
+the maintainer's.
 
 **The order from here** (the maintainer, 2026-12-26, in place of the earlier word to stop after
 2.10.0): every planned feature first, then speed, the weakest cells first. The cards, in order:
 2.11.0 has all of its cards done (Q-7 CSV and TSV, Q-6 HTML, Q-1 to Q-5 SQL both ways): a code
 review, the full CI and its release are left. 2.12.0 has what P-20 (speed) gained so far and is
 released after it. 2.12.0's head is `b7b18b58`, and it needs
-`f89eb125` (what CI found red) picked onto it and `dev` merged; what else follows on `claude/batch-19` is 2.13.0.
-Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (docs/plan/Q-data.md: `UPDATE` of a
-database's table; the maintainer, 2026-12-27), and P-20's rest after them;
+`f89eb125` (what CI found red) picked onto it, of `bf28fd24` what is not about 2.13.0 (`blob.c`, `test_text_escape.c`,
+`test_dom.c`, `test_place`'s line, `.eva-accepted.txt`), and `dev` merged. 2.13.0's head is `bf28fd24`, reviewed in
+PR 385; what follows on `claude/batch-19` is 2.14.0 and is not to go with it.
+Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (`UPDATE` of a database's table, done), and P-20's rest after them;
 P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
 `claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
 Claude-Speed's work (`work/speed-binary`) is the first step of P-20.

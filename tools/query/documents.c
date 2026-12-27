@@ -376,4 +376,5 @@ static void doc_close(void* state) {
     }
 }
 
-const q_provider q_provider_documents = {CF_FALSE, doc_open, NULL, doc_next, doc_close};
+const q_provider q_provider_documents = {CF_FALSE,  doc_open, NULL, doc_next,
+                                         doc_close, NULL,     NULL};

@@ -528,6 +528,17 @@ static void insert_sql(cf_sink* out, const void* ctx) {
 
 /* The value, bound for the step that follows: SQLite copies it into the
    table then. */
+void q_name_sql(cf_sink* out, const char* name) {
+    cf_sink_putc(out, '"');
+    for (; *name != '\0'; ++name) {
+        if (*name == '"') {
+            cf_sink_putc(out, '"');
+        }
+        cf_sink_putc(out, *name);
+    }
+    cf_sink_putc(out, '"');
+}
+
 static int bind_datum(sqlite3_stmt* st, int col, const q_datum* d) {
     const char* p = (d->p != NULL) ? d->p : "";
 

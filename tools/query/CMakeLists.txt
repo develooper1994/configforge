@@ -7,6 +7,7 @@ add_executable(
   main.c
   result_doc.c
   update.c
+  update_db.c
   script.c
   whole.c
   ../codec/convert_core.c
