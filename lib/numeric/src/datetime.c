@@ -54,7 +54,6 @@ static cf_bool date_holds(int year, int month, int day) {
 /* HH:MM, HH:MM:SS or HH:MM:SS.f at `p`: its bytes, or 0. */
 static size_t time_at(const char* p, size_t left, cf_datetime* d) {
     size_t at = 5;
-    cf_u32 part;
 
     d->hour   = digits_at(p, left, 2);
     d->minute = ((left >= 5u) && (p[2] == ':')) ? digits_at(&p[3], left - 3u, 2) : -1;
@@ -70,12 +69,13 @@ static size_t time_at(const char* p, size_t left, cf_datetime* d) {
     }
     at = 8;
     if ((left > at) && (p[at] == '.')) {
+        /* What is finer than a nanosecond is cut, as TOML asks. */
+        cf_u32 part = 100000000u;
+
         ++at;
         if ((left <= at) || !cf_is_digit((unsigned char)p[at])) {
             return 0;
         }
-        /* What is finer than a nanosecond is cut, as TOML asks. */
-        part = 100000000u;
         while ((left > at) && cf_is_digit((unsigned char)p[at])) {
             d->nanosecond += part * (cf_u32)(p[at] - '0');
             part /= 10u;
