@@ -154,6 +154,15 @@ INSERT INTO p VALUES ('A'), ('b'); INSERT INTO c VALUES ('a', 1), ('B', 2), ('A'
 string(REGEX REPLACE "[ \n]" "" out "${out}")
 equal("a key by its collation"
       "{\"p\":[{\"k\":\"A\",\"c\":[{\"n\":1},{\"n\":3}]},{\"k\":\"b\",\"c\":[{\"n\":2}]}]}")
+# The cell that names a row is itself a key that others name.
+script(0 - "CREATE TABLE p(k TEXT COLLATE NOCASE PRIMARY KEY);
+CREATE TABLE c(k TEXT COLLATE NOCASE PRIMARY KEY REFERENCES p);
+CREATE TABLE g(k TEXT REFERENCES c, n INT);
+INSERT INTO p VALUES ('A'); INSERT INTO c VALUES ('a'); INSERT INTO g VALUES ('a', 1), ('A', 2);"
+       --nest c.k --nest g.k)
+string(REGEX REPLACE "[ \n]" "" out "${out}")
+equal("a key that is a link too"
+      "{\"p\":[{\"k\":\"A\",\"c\":[{\"g\":[{\"n\":1},{\"n\":2}]}]}]}")
 script(0 - "CREATE TABLE p(k INTEGER PRIMARY KEY); CREATE TABLE c(k TEXT REFERENCES p, n INT);
 INSERT INTO p VALUES (1), (2); INSERT INTO c VALUES ('2', 1), ('1', 2);" --nest c.k)
 string(REGEX REPLACE "[ \n]" "" out "${out}")

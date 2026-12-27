@@ -337,9 +337,11 @@ static int w_remember(w_ctx* c, const w_plan* p, w_plan* child, sqlite3_stmt* st
 /* The list that the statement's row of `p` goes into. */
 static int w_list_of(w_ctx* c, w_plan* p, sqlite3_stmt* st, size_t row,
                      w_place** last) {
-    cf_bool     taken = CF_FALSE;
-    w_place     want;
-    const char* what = w_value(st, (int)p->own, &want.key);
+    cf_bool taken = CF_FALSE;
+    w_place want;
+    /* The key that w_select_linked found is behind the table's own columns. */
+    const char* what =
+        w_value(st, (int)(p->by_link ? p->rel->ncols : p->own), &want.key);
 
     if (what != NULL) {
         return w_bad_cell(c, p, row, p->own, what);
@@ -429,9 +431,10 @@ static int w_row(w_ctx* c, w_plan* p, sqlite3_stmt* st, size_t row, cv_node* lis
     return rc;
 }
 
-/* The same where SQLite has the foreign key: the cell that names a row is the key of
-   that row, found as SQLite finds it, by the collation and the type of the key's column
-   (the + takes the cell's own type off), or is as it is when there is none. */
+/* The same where SQLite has the foreign key: behind the table's columns is the key of
+   the row that the cell names, found as SQLite finds it, by the collation and the type
+   of the key's column (the + takes the cell's own type off), or the cell when there is
+   none. The cell itself stays as it is: other rows may name this one by it. */
 static char* w_select_linked(const w_plan* p) {
     const w_rel* r   = p->rel;
     const char*  key = p->parent->rel->col[p->up].sql;
@@ -440,20 +443,15 @@ static char* w_select_linked(const w_plan* p) {
     size_t       i;
 
     for (i = 0; i < r->ncols && sql != NULL; ++i) {
-        const char* comma = (i == 0u) ? "" : ",";
-
-        sql =
-            (i != p->own)
-                ? sqlite3_mprintf("%z%sc.%s", sql, comma, r->col[i].sql)
-                : sqlite3_mprintf("%z%scoalesce((SELECT k.%s FROM %s AS k WHERE k.%s = "
-                                  "+c.%s),c.%s)",
-                                  sql, comma, key, p->parent->rel->sql, key, own, own);
+        sql = sqlite3_mprintf("%zc.%s,", sql, r->col[i].sql);
     }
     if (sql == NULL) {
         return NULL;
     }
-    return sqlite3_mprintf("%z FROM %s AS c ORDER BY %d%s%s", sql, r->sql,
-                           (int)p->own + 1, (*r->order != '\0') ? "," : "", r->order);
+    return sqlite3_mprintf("%zcoalesce((SELECT k.%s FROM %s AS k WHERE k.%s = +c.%s),"
+                           "c.%s) FROM %s AS c ORDER BY %d%s%s",
+                           sql, key, p->parent->rel->sql, key, own, own, r->sql,
+                           (int)r->ncols + 1, (*r->order != '\0') ? "," : "", r->order);
 }
 
 /* `SELECT *` in the order of the rows, those of one list beside each other. */
