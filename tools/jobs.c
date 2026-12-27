@@ -83,6 +83,15 @@ static DWORD WINAPI begin(LPVOID arg) {
 
 #endif /* THREADED */
 
+#if defined(CF_TOOL_WIN32_THREADS)
+/* A function of its own: MSVC's analysis holds what CloseHandle was given for lost,
+   and in one loop the next thread's handle for the same one. */
+static void finish(HANDLE thread) {
+    (void)WaitForSingleObject(thread, INFINITE);
+    (void)CloseHandle(thread);
+}
+#endif
+
 int tool_jobs_threaded(void) {
     return THREADED;
 }
@@ -150,12 +159,7 @@ void tool_jobs_run(unsigned threads, size_t count, tool_job job, void* ctx) {
     }
     work(&j);
     for (i = 0; i < n; ++i) {
-        /* A copy: MSVC's analysis holds what CloseHandle was given for lost, and the
-           next turn's place in the array for the same one. */
-        const HANDLE one = thread[i];
-
-        (void)WaitForSingleObject(one, INFINITE);
-        (void)CloseHandle(one);
+        finish(thread[i]);
     }
     DeleteCriticalSection(&j.lock);
 #endif

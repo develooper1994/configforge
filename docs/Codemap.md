@@ -6515,9 +6515,10 @@
 - work 64-70
 - begin 73-76
 - begin 78-81
-- tool_jobs_threaded 86-88
-- tool_jobs_processors 90-106
-- tool_jobs_run 108-170
+- finish 89-92
+- tool_jobs_threaded 95-97
+- tool_jobs_processors 99-115
+- tool_jobs_run 117-174
 `tools/jobs.h`
 - typedef tool_job 14
 `tools/node_path.c`
