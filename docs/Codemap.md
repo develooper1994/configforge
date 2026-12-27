@@ -5371,11 +5371,11 @@
 - cv_opened 256-300
 - cv_sql_target 307-313
 - cv_by_nodes 315-317
-- cv_sql_ready 321-353
-- cv_stem 357-377
-- cv_sql_write 380-437
-- cv_to_sql 439-498
-- codec_convert 500-589
+- cv_sql_ready 321-355
+- cv_stem 359-379
+- cv_sql_write 382-444
+- cv_to_sql 446-505
+- codec_convert 507-597
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -5720,33 +5720,34 @@
 - struct sr_name 511-514
 - sr_low 516-518
 - sr_name_order 520-533
-- sr_apart 536-551
-- sr_reserved 553-569
-- sr_system 572-583
-- sr_names 585-640
-- sr_nulls 643-662
-- sr_cell 665-681
-- sr_order 683-696
-- sr_distinct 700-737
-- sr_named 741-769
-- sr_keys 771-803
-- sr_points 806-822
-- sr_refs 824-872
-- sr_type 878-885
-- sr_type_name 887-893
-- sr_label 896-899
-- sr_key_name 901-907
-- sr_reference 909-916
-- sr_column 918-943
-- sr_create 945-974
-- sr_alter 977-995
-- sr_about 998-1017
-- sr_abouts 1019-1070
-- sr_number 1072-1077
-- sr_scalar 1079-1107
-- sr_cells 1110-1126
-- sr_write 1128-1174
-- sq_tables 1176-1208
+- sr_folds 536-538
+- sr_apart 541-559
+- sr_reserved 561-577
+- sr_system 580-591
+- sr_names 593-648
+- sr_nulls 651-670
+- sr_cell 673-689
+- sr_order 691-704
+- sr_distinct 708-745
+- sr_named 749-777
+- sr_keys 779-811
+- sr_points 814-830
+- sr_refs 832-880
+- sr_type 886-893
+- sr_type_name 895-901
+- sr_label 904-907
+- sr_key_name 909-915
+- sr_reference 917-924
+- sr_column 926-951
+- sr_create 953-982
+- sr_alter 987-1005
+- sr_about 1008-1027
+- sr_abouts 1029-1080
+- sr_number 1082-1087
+- sr_scalar 1089-1117
+- sr_cells 1120-1136
+- sr_write 1138-1184
+- sq_tables 1186-1218
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6516,7 +6517,7 @@
 - begin 78-81
 - tool_jobs_threaded 86-88
 - tool_jobs_processors 90-106
-- tool_jobs_run 108-166
+- tool_jobs_run 108-170
 `tools/jobs.h`
 - typedef tool_job 14
 `tools/node_path.c`

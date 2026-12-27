@@ -1,0 +1,3 @@
+# DuckDB, which runs what `convert --to sql --dialect duckdb` writes (codec.duckdb).
+# `python3 scripts/buildenv/requirements-lock.py duckdb` makes duckdb-requirements.txt.
+duckdb==2.0.1

@@ -43,7 +43,7 @@ set(cf_codec_scripts
     textconv
     train)
 if(CF_WITH_EMIT)
-  list(APPEND cf_codec_scripts combine convert embed patch select split sql)
+  list(APPEND cf_codec_scripts combine convert duckdb embed patch select split sql)
   if(CF_WITH_DOCEDIT)
     list(APPEND cf_codec_scripts edit)
   endif()

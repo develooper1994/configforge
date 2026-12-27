@@ -556,10 +556,17 @@ jobs:
           echo "CONFIGFORGE_CONFIG_DIR=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
           psql -h 127.0.0.1 -p 55432 -U postgres -v ON_ERROR_STOP=1 \
             -f tests/query/data/remote.sql
-      # A skip would pass: the run must say that the test ran.
+      - name: Install DuckDB
+        run: |
+          python3 -m venv "$RUNNER_TEMP/duckdb"
+          "$RUNNER_TEMP/duckdb/bin/pip" install --quiet --require-hashes --no-deps \
+            -r scripts/buildenv/duckdb-requirements.txt
+          echo "CF_TEST_DUCKDB=$RUNNER_TEMP/duckdb/bin/python" >> "$GITHUB_ENV"
+      # A skip would pass: the run must say that the tests ran.
       - run: |
-          ctest --preset full -R '^query[.]' --no-tests=error -V | tee query.txt
+          ctest --preset full -R '^query[.]|^codec[.]duckdb$' --no-tests=error -V | tee query.txt
           grep -E 'query[.]remote [.]+ +Passed' query.txt
+          grep -E 'DuckDB [0-9.]+: [0-9]+ documents' query.txt
 
   sizes:
     needs: changes
@@ -1014,7 +1021,7 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
           echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/osv-scanner"
-      - run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=bindings/rust/Cargo.lock --lockfile=scripts/docs/requirements.txt --lockfile=scripts/buildenv/semgrep-requirements.txt --lockfile=scripts/buildenv/tools-requirements.txt'
+      - run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=bindings/rust/Cargo.lock --lockfile=scripts/docs/requirements.txt --lockfile=scripts/buildenv/semgrep-requirements.txt --lockfile=scripts/buildenv/tools-requirements.txt --lockfile=scripts/buildenv/duckdb-requirements.txt'
 
   # Coverage-guided fuzzing of every reader of untrusted bytes.
   # A finding leaves its input as crash-<hash>, kept as an artifact.

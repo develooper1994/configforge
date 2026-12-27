@@ -114,7 +114,7 @@ void tool_jobs_run(unsigned threads, size_t count, tool_job job, void* ctx) {
 #if defined(CF_TOOL_PTHREADS)
     pthread_t thread[TOOL_JOBS_MOST];
 #else
-    HANDLE thread[TOOL_JOBS_MOST] = {NULL};
+    HANDLE thread[TOOL_JOBS_MOST];
 #endif
 
     if ((size_t)want > count) {
@@ -150,8 +150,12 @@ void tool_jobs_run(unsigned threads, size_t count, tool_job job, void* ctx) {
     }
     work(&j);
     for (i = 0; i < n; ++i) {
-        (void)WaitForSingleObject(thread[i], INFINITE);
-        (void)CloseHandle(thread[i]);
+        /* A copy: MSVC's analysis holds what CloseHandle was given for lost, and the
+           next turn's place in the array for the same one. */
+        const HANDLE one = thread[i];
+
+        (void)WaitForSingleObject(one, INFINITE);
+        (void)CloseHandle(one);
     }
     DeleteCriticalSection(&j.lock);
 #endif

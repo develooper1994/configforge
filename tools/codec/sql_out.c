@@ -200,13 +200,13 @@ void sq_begin(sq_out* o) {
     sq_puts(o, "BEGIN;\n");
     /* The program sqlite3 goes on behind an error, into a table that was there already,
        and would commit; so how many tables there are is kept for sq_commit. PostgreSQL
-       refuses the rest of a transaction by itself. */
+       and DuckDB refuse the rest of a transaction by themselves. */
     if (lite) {
         sq_puts(o, "CREATE TEMP TABLE \"_configforge_made\" (\"n\" INTEGER NOT NULL);\n"
                    "INSERT INTO temp.\"_configforge_made\" SELECT count(*) FROM "
                    "main.sqlite_master WHERE type = 'table';\n");
     }
-    if (!lite) {
+    if (o->dialect == SQ_POSTGRES) {
         sq_puts(o, "SET LOCAL standard_conforming_strings = on;\n"
                    "SET LOCAL client_encoding = 'UTF8';\n");
     }

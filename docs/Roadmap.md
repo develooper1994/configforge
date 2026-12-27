@@ -542,8 +542,8 @@ fill them, so no SQL engine is written here and the dialect is SQLite's.
 ### 2.13.0: documents as a database (accepted by the maintainer, 2026-12-27)
 
 SQL stays the language, over every format that is read: `UPDATE` with the comments kept, many
-files as one table, JSON Lines, `--jobs`, a DuckDB script. The cards are Q-8 to [Q-12](plan/Q-data.md#q-12) in
-[Q-data.md](plan/Q-data.md).
+files as one table, JSON Lines, `--jobs`, a DuckDB script: Q-8 to Q-12, which are built. In 2.14.0
+`UPDATE` reaches a table of SQLite and PostgreSQL too: [Q-13](plan/Q-data.md#q-13).
 
 ## Open decisions
 

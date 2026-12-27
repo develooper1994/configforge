@@ -324,8 +324,10 @@ static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
     *dialect = SQ_SQLITE;
     if (a->dialect != NULL && strcmp(a->dialect, "postgres") == 0) {
         *dialect = SQ_POSTGRES;
+    } else if (a->dialect != NULL && strcmp(a->dialect, "duckdb") == 0) {
+        *dialect = SQ_DUCKDB;
     } else if (a->dialect != NULL && strcmp(a->dialect, "sqlite") != 0) {
-        why = "--dialect is sqlite or postgres";
+        why = "--dialect is sqlite, postgres or duckdb";
     } else {
         /* sqlite */
     }
@@ -421,6 +423,11 @@ static int cv_sql_write(const cv_args* a, cv_tree* t, cf_arena* ar, const char* 
         rc = (rc == 0) ? codec_write_bytes(a->out, bytes, n) : rc;
     } else {
         /* written */
+    }
+    if (rc == 0 && dialect == SQ_DUCKDB && a->records.nrefs != 0u) {
+        fputs("codec convert: --ref holds in the document and is no foreign key of the "
+              "script: DuckDB adds none to a table that is there\n",
+              stderr);
     }
     sq_close(&o);
     if (stage != NULL && stage != stdout) {
@@ -528,7 +535,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
                 "[--strict] [--compact] [--compress gzip|zstd] [--rows <key>] " EM_USAGE
-                "\n                [--dialect sqlite|postgres] [--shape records|nodes] "
+                "\n                [--dialect sqlite|postgres|duckdb] [--shape "
+                "records|nodes] "
                 "[--table <name>] [--copy]\n                [--key "
                 "<table>=<column>]... "
                 "[--ref <table>.<column>=<table>.<column>]..."

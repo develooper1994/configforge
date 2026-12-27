@@ -331,7 +331,7 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape records|nodes] [--table <name>] [--copy] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres|duckdb] [--shape records|nodes] [--table <name>] [--copy] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -596,8 +596,13 @@ A column has one type, which all its values have. What the tables could not give
 back is exit 1, with its path, and `--shape nodes` holds it: a member that is no
 list of tables, a column of two types (integers and reals too), a null where
 other records have no such member, an empty table, a list in a list, a number
-past 64 bits, two names that differ in case alone and a -0.0 (both in SQLite
-only). The order of a record's members is not kept.
+past 64 bits, two names that differ in case alone (in SQLite and DuckDB) and a -0.0 (in
+SQLite). The order of a record's members is not kept.
+
+`--dialect duckdb` writes a script that DuckDB runs (D-324). DuckDB cannot add a
+foreign key to a table that is there, so what `--ref` named is held in the
+document and is not in the script, which a note says. The way back is DuckDB's
+own: `COPY (SELECT ...) TO 'out.csv'`, which `convert` reads.
 
 `--copy`, with `--dialect postgres`, writes the rows as `COPY ... FROM stdin` in
 place of `INSERT`, which the server reads several times as fast. `psql` reads
@@ -623,7 +628,7 @@ COMMIT;
 node view, but a type is what this command reads: INI's `port = 8080` is a
 text. The table has the file's stem for its name, or `--table`. `--dialect` is
 `sqlite`, the default, whose `value` has each scalar in its own type, or
-`postgres`, whose `value` is text. A boolean is 1 or 0, and an integer past 64
+`postgres` or `duckdb`, whose `value` is text. A boolean is 1 or 0, and an integer past 64
 bits, or a number of more digits than a double has, is its digits as text. The
 tables `_configforge` and `_configforge_columns` say what the script made.
 

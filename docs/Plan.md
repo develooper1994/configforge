@@ -281,7 +281,7 @@ of a card's CI.
 <!-- index begin (scripts/work/index.py) -->
 | Order | Card | Version | Size | Needs | Status |
 | ----: | ---- | ------- | ----- | ----- | ------ |
-| 1 | [Q-12](plan/Q-data.md#q-12) `convert --to sql --dialect duckdb` | 2.13.0 | medium | nothing | open |
+| 1 | [Q-13](plan/Q-data.md#q-13) `UPDATE` of a table in SQLite and PostgreSQL | 2.14.0 | large | nothing | open |
 | 2 | [P-20](plan/P-measured.md#p-20) Where we are weakest first, by code that every format shares | 2.14.0 | large | nothing | open |
 | 3 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
 | 4 | [P-21-m](plan/P-measured.md#p-21-m) One large document on many cores (parked) | 2.14.0 | large | [P-20](plan/P-measured.md#p-20) | parked: when asked |

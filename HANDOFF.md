@@ -31,8 +31,8 @@ green; then 382, then the tag, which is the maintainer's.
 review, the full CI and its release are left. 2.12.0 has what P-20 (speed) gained so far and is
 released after it. 2.12.0's head is `b7b18b58`, and it needs
 `f89eb125` (what CI found red) picked onto it and `dev` merged; what else follows on `claude/batch-19` is 2.13.0.
-Then 2.13.0's five cards, Q-8 to Q-11 (done) and Q-12 (docs/plan/Q-data.md), in that order (the
-maintainer, 2026-12-27), and P-20's rest after them;
+Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (docs/plan/Q-data.md: `UPDATE` of a
+database's table; the maintainer, 2026-12-27), and P-20's rest after them;
 P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
 `claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
 Claude-Speed's work (`work/speed-binary`) is the first step of P-20.
