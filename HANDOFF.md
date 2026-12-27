@@ -1,6 +1,6 @@
 # Handoff
 
-Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so.
+Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so. And `clang-tidy` over `lib/` and `tools/`, whole and not its first lines, and `gate.semgrep` with the version of `scripts/buildenv/semgrep-requirements.txt` in a virtual environment: `clang` and `lint` run them, and neither is in a plain build.
 
 State of 2026-12-26, by Claude-Platform. Check each line against the tree and the runs
 before you build on it. Delete this file in the commit that finishes its last step

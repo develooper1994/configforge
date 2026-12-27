@@ -409,13 +409,14 @@ static cf_bool html_attributes(html_scan* s, const char* tag, html_attrs* a) {
 static const char* html_raw_end(const html_scan* s, const char* p, const char* word,
                                 size_t n) {
     while (p < s->t.end) {
-        p = (const char*)memchr(p, '<', (size_t)(s->t.end - p));
-        if (p == NULL) {
+        const char* const lt = (const char*)memchr(p, '<', (size_t)(s->t.end - p));
+
+        if (lt == NULL) {
             break;
         }
-        ++p;
+        p += (size_t)(lt - p) + 1u;
         if ((p < s->t.end) && (*p == '/') && html_named(s, &p[1], word, n)) {
-            return p - 1;
+            return lt;
         }
     }
     return NULL;
@@ -430,15 +431,17 @@ static const char* html_script_end(const html_scan* s, const char* p) {
 
     while (p < end) {
         const char* const lt = (const char*)memchr(p, '<', (size_t)(end - p));
+        size_t            past; /* the '<', from p: p is moved and not set to it */
 
         if (lt == NULL) {
             break;
         }
+        past = (size_t)(lt - p) + 1u;
         if ((shut != NULL) && (lt > shut)) {
             shut   = NULL;
             nested = CF_FALSE;
         }
-        p = &lt[1];
+        p += past;
         if ((p < end) && (*p == '/') && html_named(s, &p[1], "script", 6u)) {
             if (!nested) {
                 return lt;

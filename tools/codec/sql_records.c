@@ -13,6 +13,7 @@
 #include "../node_path.h"
 
 #include <stdlib.h>
+#include <float.h>
 #include <string.h>
 
 enum { SR_INT = 1, SR_REAL = 2, SR_BOOL = 4, SR_TEXT = 8 };
@@ -261,8 +262,9 @@ static sr_member* sr_place(sr_ctx* c, sr_table* t, sr_member* in, const cv_node*
     in->last = m;
     if (n->kind == CVN_VALUE) {
         if (t->ncolumns == t->ccap) {
-            const size_t cap  = (t->ccap == 0u) ? 16u : t->ccap * 2u;
-            sr_member**  grow = (sr_member**)realloc(t->columns, cap * sizeof *grow);
+            const size_t cap = (t->ccap == 0u) ? 16u : t->ccap * 2u;
+            sr_member**  grow =
+                (sr_member**)realloc((void*)t->columns, cap * sizeof *grow);
 
             if (grow == NULL) {
                 (void)sr_nomem(c);
@@ -304,7 +306,7 @@ static cf_bool sr_value(sr_ctx* c, sr_member* m, const cv_node* n) {
     case CF_TYPE_REAL:
         type = SR_REAL;
 #if CF_WITH_REAL
-        if (n->value.u.r != n->value.u.r) {
+        if (!(n->value.u.r <= 0.0) && !(n->value.u.r >= 0.0)) {
             return sr_refuse(c, n, "a NaN, which SQL cannot hold", "");
         }
         if (c->dialect == SQ_SQLITE && n->value.u.r == 0.0 &&
@@ -573,7 +575,7 @@ static cf_bool sr_names(sr_ctx* c) {
             return CF_FALSE;
         }
     }
-    names = (sr_name*)malloc(((room > count) ? room : count) * sizeof *names);
+    names = (sr_name*)malloc((((room > count) ? room : count) + 1u) * sizeof *names);
     if (names == NULL) {
         return sr_nomem(c);
     }
@@ -690,7 +692,7 @@ static cf_bool sr_distinct(sr_ctx* c, const sr_table* t, const sr_member* m,
         qsort((void*)v, n, sizeof *v, sr_order);
     }
     for (i = 1; i < n; ++i) {
-        if (sr_order(&v[i - 1u], &v[i]) == 0) {
+        if (sr_order((const void*)&v[i - 1u], (const void*)&v[i]) == 0) {
             const cv_node* k =
                 (v[i]->line > v[i - 1u]->line || v[i]->id > v[i - 1u]->id) ? v[i]
                                                                            : v[i - 1u];
@@ -779,7 +781,8 @@ static cf_bool sr_points(sr_ctx* c, const sr_ref* ref) {
         const cv_node* k = sr_cell(ref->column, ref->from->rows[i].node);
 
         if (k != NULL && k->value.type != CF_TYPE_NULL &&
-            (n == 0u || bsearch(&k, (const void*)v, n, sizeof *v, sr_order) == NULL)) {
+            (n == 0u || bsearch((const void*)&k, (const void*)v, n, sizeof *v,
+                                sr_order) == NULL)) {
             ok = sr_refuse(c, k, "no record has the value it refers to", "");
         }
     }
@@ -1055,11 +1058,11 @@ static void sr_scalar(sq_out* o, const cv_node* n) {
                                              : (n->value.u.b ? "TRUE" : "FALSE"));
 #if CF_WITH_REAL
     } else if (n->value.type == CF_TYPE_REAL) {
-        const double  r = n->value.u.r;
-        const cf_bool words =
-            (o->dialect == SQ_POSTGRES && !o->data && (r == 0.0 || r - r != 0.0))
-                ? CF_TRUE
-                : CF_FALSE;
+        const double  r     = n->value.u.r;
+        const cf_bool words = (o->dialect == SQ_POSTGRES && !o->data &&
+                               (r == 0.0 || r > DBL_MAX || r < -DBL_MAX))
+                                  ? CF_TRUE
+                                  : CF_FALSE;
 
         /* An infinity is a word there, and a bare -0.0 has no sign. */
         sq_puts(o, words ? "'" : "");
@@ -1093,10 +1096,11 @@ static void sr_cells(const sr_ctx* c, sr_member* in, const cv_node* n,
 }
 
 static cf_bool sr_write(sr_ctx* c, sq_out* o, sr_table* t) {
+    const size_t    wide = t->ncolumns;
     const cv_node** cells;
     size_t          i, j;
 
-    cells = (const cv_node**)malloc((t->ncolumns + 1u) * sizeof *cells);
+    cells = (const cv_node**)calloc(wide + 1u, sizeof *cells);
     if (cells == NULL) {
         return sr_nomem(c);
     }
@@ -1123,11 +1127,11 @@ static cf_bool sr_write(sr_ctx* c, sq_out* o, sr_table* t) {
             sq_comma(o);
             sr_scalar(o, row->node);
         } else {
-            for (j = 0; j < t->ncolumns; ++j) {
+            for (j = 0; j < wide; ++j) {
                 cells[j] = NULL;
             }
             sr_cells(c, &t->outline, row->node, cells);
-            for (j = 0; j < t->ncolumns; ++j) {
+            for (j = 0; j < wide; ++j) {
                 sq_comma(o);
                 sr_scalar(o, cells[j]);
             }

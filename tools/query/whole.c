@@ -165,7 +165,9 @@ static cf_bool w_real(const char* p, size_t n, cf_value* v) {
         cf_value_real(v, minus ? -1e300 * 1e300 : 1e300 * 1e300);
         return CF_TRUE;
     }
-    return cf_value_from_text(CF_TYPE_REAL, p, n, v) && v->u.r == v->u.r;
+    /* No order holds for a NaN. */
+    return cf_value_from_text(CF_TYPE_REAL, p, n, v) &&
+           ((v->u.r <= 0.0) || (v->u.r >= 0.0));
 }
 #endif
 
