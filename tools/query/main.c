@@ -1086,7 +1086,8 @@ static int whole_ready(q_options* opt, const q_entries* list, char* err, size_t 
 }
 
 /* The document written: 0, or 2 with the reason and nothing on standard output. */
-static CF_NOINLINE int whole_write(cv_tree* t, const cf_codec* to, char* err, size_t cap) {
+static CF_NOINLINE int whole_write(cv_tree* t, const cf_codec* to, char* err,
+                                   size_t cap) {
     cv_result res;
     cf_error  e  = CF_ERROR_INIT;
     int       rc = cv_write(t, to, &res, 0u, &e);
@@ -1121,7 +1122,8 @@ static CF_NOINLINE int whole_write(cv_tree* t, const cf_codec* to, char* err, si
     return 0;
 }
 
-static CF_NOINLINE int whole(const q_entries* list, const q_options* opt, char* err, size_t cap) {
+static CF_NOINLINE int whole(const q_entries* list, const q_options* opt, char* err,
+                             size_t cap) {
     w_db    w;
     cv_tree t;
     int     rc;

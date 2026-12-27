@@ -6587,10 +6587,10 @@
 - uses_source 1019-1028
 - answer 1031-1058
 - whole_ready 1061-1086
-- whole_write 1089-1122
-- whole 1124-1149
-- whole_limits 1152-1160
-- tool_main 1162-1230
+- whole_write 1089-1123
+- whole 1125-1151
+- whole_limits 1154-1162
+- tool_main 1164-1232
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-46
