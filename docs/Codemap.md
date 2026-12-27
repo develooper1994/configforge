@@ -2806,69 +2806,70 @@
 - #define CF_GNUC_MINOR 176
 - #define CF_GNUC 178
 - #define CF_GNUC_MINOR 179
-- #define CF_INLINE 187
-- #define CF_INLINE 189
-- #define CF_INLINE 191
-- #define CF_INLINE 193
-- #define CF_NODISCARD 212
-- #define CF_NODISCARD 214
-- #define CF_API 237
-- #define CF_API 239
+- #define CF_INLINE 188
+- #define CF_INLINE 190
+- #define CF_INLINE 192
+- #define CF_INLINE 194
+- #define CF_INLINE 196
+- #define CF_NODISCARD 215
+- #define CF_NODISCARD 217
+- #define CF_API 240
 - #define CF_API 242
-- #define CF_API 244
+- #define CF_API 245
 - #define CF_API 247
-- #define CF_INTERNAL_API 257
-- #define CF_EXPERIMENTAL 264
-- #define CF_STATIC_ASSERT 274
-- #define CF_SA_CAT2 276
-- #define CF_SA_CAT 277
-- #define CF_STATIC_ASSERT 278
-- #define CF_PRINTFLIKE 287
-- #define CF_UNUSED_RESULT 288
-- #define CF_LIKELY 289
-- #define CF_UNLIKELY 290
-- #define CF_PRINTFLIKE 292
-- #define CF_UNUSED_RESULT 293
-- #define CF_LIKELY 294
-- #define CF_UNLIKELY 295
-- #define CF_NOINLINE 302
-- #define CF_NOINLINE 304
-- #define CF_IN_PLACE 310
-- #define CF_IN_PLACE 312
-- #define CF_ANALYZER_COUNTED 324
-- #define CF_ANALYZER_FILLED 325
+- #define CF_API 250
+- #define CF_INTERNAL_API 260
+- #define CF_EXPERIMENTAL 267
+- #define CF_STATIC_ASSERT 277
+- #define CF_SA_CAT2 279
+- #define CF_SA_CAT 280
+- #define CF_STATIC_ASSERT 281
+- #define CF_PRINTFLIKE 290
+- #define CF_UNUSED_RESULT 291
+- #define CF_LIKELY 292
+- #define CF_UNLIKELY 293
+- #define CF_PRINTFLIKE 295
+- #define CF_UNUSED_RESULT 296
+- #define CF_LIKELY 297
+- #define CF_UNLIKELY 298
+- #define CF_NOINLINE 305
+- #define CF_NOINLINE 307
+- #define CF_IN_PLACE 313
+- #define CF_IN_PLACE 315
 - #define CF_ANALYZER_COUNTED 327
 - #define CF_ANALYZER_FILLED 328
-- #define CF_HAVE_CLZ64 340
-- #define CF_HAVE_CLZ64 342
-- #define CF_WORD_LITTLE 346
-- #define CF_WORD_SWAP 348
-- #define CF_WORD_LITTLE 350
-- #define CF_HAVE_AVX2_ASKED 363
-- #define CF_HAVE_AVX2_ASKED 365
-- #define CF_HAVE_AVX512_ASKED 368
-- #define CF_HAVE_AVX512_ASKED 370
-- #define CF_ATOMIC_KIND 383
-- #define CF_ATOMIC_GCC_ATOMIC 386
-- #define CF_ATOMIC_KIND 387
-- #define CF_ATOMIC_GCC_SYNC 390
-- #define CF_ATOMIC_KIND 391
-- #define CF_ATOMIC_WIN32 393
+- #define CF_ANALYZER_COUNTED 330
+- #define CF_ANALYZER_FILLED 331
+- #define CF_HAVE_CLZ64 343
+- #define CF_HAVE_CLZ64 345
+- #define CF_WORD_LITTLE 349
+- #define CF_WORD_SWAP 351
+- #define CF_WORD_LITTLE 353
+- #define CF_HAVE_AVX2_ASKED 366
+- #define CF_HAVE_AVX2_ASKED 368
+- #define CF_HAVE_AVX512_ASKED 371
+- #define CF_HAVE_AVX512_ASKED 373
+- #define CF_ATOMIC_KIND 386
+- #define CF_ATOMIC_GCC_ATOMIC 389
+- #define CF_ATOMIC_KIND 390
+- #define CF_ATOMIC_GCC_SYNC 393
 - #define CF_ATOMIC_KIND 394
-- #define CF_ATOMIC_C11 398
-- #define CF_ATOMIC_KIND 399
-- #define CF_ATOMIC_NONE 401
+- #define CF_ATOMIC_WIN32 396
+- #define CF_ATOMIC_KIND 397
+- #define CF_ATOMIC_C11 401
 - #define CF_ATOMIC_KIND 402
-- struct cf_refcount 411-413
-- cf_is_digit 435-437
-- cf_is_upper 438-440
-- cf_is_lower 441-443
-- cf_is_alpha 444-446
-- cf_is_alnum 447-449
-- cf_is_space 450-453
-- cf_to_lower 454-456
-- cf_to_upper 457-459
-- #define CF_I64_DIGITS 472
+- #define CF_ATOMIC_NONE 404
+- #define CF_ATOMIC_KIND 405
+- struct cf_refcount 414-416
+- cf_is_digit 438-440
+- cf_is_upper 441-443
+- cf_is_lower 444-446
+- cf_is_alpha 447-449
+- cf_is_alnum 450-452
+- cf_is_space 453-456
+- cf_to_lower 457-459
+- cf_to_upper 460-462
+- #define CF_I64_DIGITS 475
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -3233,55 +3234,55 @@
 - cbor_short 103-109
 - cbor_kind 112-132
 - cbor_head_more 136-176
-- cbor_head_near 179-197
-- cbor_head_read 200-202
-- cbor_refused 205-214
-- cbor_emit 216-223
-- cbor_long 226-235
-- cbor_definite 239-254
-- cbor_chunk_ok 257-264
-- cbor_chunks 270-299
-- cbor_take 303-319
-- cbor_gathered 323-359
-- cbor_string 364-420
-- cbor_text 423-428
-- cbor_text_value 430-459
-- cbor_float 465-497
-- cbor_count 505-516
-- cbor_counted 520-535
-- cbor_recount 540-544
-- cbor_enter 548-557
-- cbor_close 559-568
-- cbor_stray 570-574
-- cbor_key_wrong 577-587
-- cbor_key_head 590-599
-- cbor_key 602-609
-- cbor_key_alone 612-616
-- cbor_map 618-664
-- cbor_array 666-696
-- cbor_value 699-767
-- cbor_tagged 773-839
-- cbor_item 842-851
-- cbor_top 854-890
-- cbor_document 893-910
-- cbor_decode_with 913-939
-- cbor_decode_in 942-949
-- cbor_decode 951-953
-- cbor_decode_stream 957-975
-- cfi_cbor_projection_pilot 982-986
-- cfi_cbor_decode_insitu 990-996
-- cbor_lazy_scan 1005-1013
-- cbor_lazy_bytes 1016-1022
-- cbor_lazy_string 1025-1046
-- cbor_lazy_name 1049-1059
-- cbor_lazy_next 1062-1080
-- cbor_lazy_enter 1083-1098
-- cbor_lazy_item 1101-1127
-- cfi_cbor_lazy_index 1129-1166
-- cfi_cbor_lazy_named 1168-1199
-- cfi_cbor_lazy_name 1201-1224
-- cfi_cbor_lazy_value 1226-1252
-- cfi_cbor_decode_writeback 1257-1260
+- cbor_head_near 179-198
+- cbor_head_read 201-203
+- cbor_refused 206-215
+- cbor_emit 217-224
+- cbor_long 227-236
+- cbor_definite 240-256
+- cbor_chunk_ok 259-266
+- cbor_chunks 272-301
+- cbor_take 305-321
+- cbor_gathered 325-361
+- cbor_string 366-422
+- cbor_text 425-430
+- cbor_text_value 432-461
+- cbor_float 467-499
+- cbor_count 507-518
+- cbor_counted 522-537
+- cbor_recount 542-546
+- cbor_enter 550-559
+- cbor_close 561-570
+- cbor_stray 572-576
+- cbor_key_wrong 579-589
+- cbor_key_head 592-601
+- cbor_key 604-611
+- cbor_key_alone 614-618
+- cbor_map 620-666
+- cbor_array 668-698
+- cbor_value 701-769
+- cbor_tagged 775-841
+- cbor_item 844-853
+- cbor_top 856-892
+- cbor_document 895-912
+- cbor_decode_with 915-941
+- cbor_decode_in 944-951
+- cbor_decode 953-955
+- cbor_decode_stream 959-977
+- cfi_cbor_projection_pilot 984-988
+- cfi_cbor_decode_insitu 992-998
+- cbor_lazy_scan 1007-1015
+- cbor_lazy_bytes 1018-1024
+- cbor_lazy_string 1027-1048
+- cbor_lazy_name 1051-1061
+- cbor_lazy_next 1064-1082
+- cbor_lazy_enter 1085-1100
+- cbor_lazy_item 1103-1129
+- cfi_cbor_lazy_index 1131-1168
+- cfi_cbor_lazy_named 1170-1201
+- cfi_cbor_lazy_name 1203-1226
+- cfi_cbor_lazy_value 1228-1254
+- cfi_cbor_decode_writeback 1259-1262
 `lib/serialize/src/cbor_emit.c`
 - cbor_put_head 35-48
 - cbor_put_text 51-60

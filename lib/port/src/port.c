@@ -367,7 +367,7 @@ static void cf_put_hex(cf_fmt_out* o, unsigned int v) {
 static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
     const char* p    = fmt;
     cf_bool     lost = CF_FALSE; /* what the arguments left are is not known */
-    char        num[CF_I64_DIGITS];
+    char        num[32]; /* more than a number has: with room it is written by words */
     size_t      n;
 
     while (*p != '\0') {
