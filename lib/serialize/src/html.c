@@ -124,10 +124,10 @@ static cf_bool html_is(const char* p, size_t n, const char* word) {
     size_t i;
 
     for (i = 0u; i < n; ++i) {
-        const char c =
-            ((p[i] >= 'A') && (p[i] <= 'Z')) ? (char)(p[i] + ('a' - 'A')) : p[i];
+        const int c   = (int)(unsigned char)p[i];
+        const int low = ((c >= 'A') && (c <= 'Z')) ? (c + ('a' - 'A')) : c;
 
-        if ((word[i] == '\0') || (c != word[i])) {
+        if ((word[i] == '\0') || (low != (int)(unsigned char)word[i])) {
             return CF_FALSE;
         }
     }
@@ -192,9 +192,9 @@ static const char* html_number(const char* p, const char* end, cf_u32* cp) {
     return &p[1];
 }
 
-/* The reference at p, an '&': its character in out, *n bytes, and past it; NULL where
-   what stands there stays as it is. */
-static const char* html_ref(const char* p, const char* end, char* out, size_t* n) {
+/* The reference at p, an '&': its character in out, *n bytes, and how long it is; 0
+   where what stands there stays as it is. */
+static size_t html_ref(const char* p, const char* end, char* out, size_t* n) {
     static const struct {
         const char* name;
         size_t      n;
@@ -208,23 +208,24 @@ static const char* html_ref(const char* p, const char* end, char* out, size_t* n
     size_t       i;
 
     if ((left > 2u) && (p[1] == '#')) {
-        cf_u32 cp = 0u;
+        cf_u32            cp   = 0u;
+        const char* const past = html_number(&p[2], end, &cp);
 
-        p = html_number(&p[2], end, &cp);
-        if (p != NULL) {
-            out[0] = (char)cp;
-            *n     = (cp < 0x80u) ? 1u : cf_text_utf8_encode(cp, out);
+        if (past == NULL) {
+            return 0u;
         }
-        return p;
+        out[0] = (char)cp;
+        *n     = (cp < 0x80u) ? 1u : cf_text_utf8_encode(cp, out);
+        return (size_t)(past - p);
     }
     for (i = 0u; i < (sizeof refs / sizeof refs[0]); ++i) {
         if ((left >= refs[i].n) && (memcmp(p, refs[i].name, refs[i].n) == 0)) {
             out[0] = refs[i].is;
             *n     = 1u;
-            return &p[refs[i].n];
+            return refs[i].n;
         }
     }
-    return NULL;
+    return 0u;
 }
 
 /* An attribute's value without its references: where it lies, when it has none. */
@@ -245,13 +246,13 @@ static cf_bool html_text(html_scan* s, html_str* v) {
     n = (size_t)(p - v->p);
     (void)memcpy(to, v->p, n);
     while (p < end) {
-        char              c[4];
-        size_t            k    = 0u;
-        const char* const past = (*p == '&') ? html_ref(p, end, c, &k) : NULL;
+        char         c[4];
+        size_t       k   = 0u;
+        const size_t ref = (*p == '&') ? html_ref(p, end, c, &k) : 0u;
 
-        if (past != NULL) {
+        if (ref != 0u) {
             (void)memcpy(&to[n], c, k);
-            p = past;
+            p += ref;
         } else {
             const char* const next =
                 (const char*)memchr(&p[1], '&', (size_t)(end - p) - 1u);
