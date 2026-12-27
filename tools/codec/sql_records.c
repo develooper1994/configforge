@@ -141,14 +141,17 @@ static cf_bool sr_refuse_name(sr_ctx* c, const char* name, size_t n, const char*
  * ------------------------------------------------------------------ */
 
 static size_t sr_hash(const sr_ctx* c, const sr_member* in, const char* p, size_t n) {
-    size_t h = c->seed ^ ((size_t)in >> 4);
-    size_t i;
+    /* Of 32 bits in a word of 64, so that no product is more than the word holds. */
+    const cf_u64 low = (cf_u64)0xFFFFFFFFu;
+    cf_u64       h   = (cf_u64)(c->seed ^ ((size_t)in >> 4));
+    size_t       i;
 
+    h = (h ^ (h >> 32)) & low;
     for (i = 0; i < n; ++i) {
-        h = (h ^ (size_t)(unsigned char)p[i]) * (size_t)16777619u;
+        h = ((h ^ (cf_u64)(unsigned char)p[i]) * (cf_u64)16777619u) & low;
         h ^= h >> 15;
     }
-    return h;
+    return (size_t)h;
 }
 
 static cf_bool sr_slots(sr_ctx* c) {
